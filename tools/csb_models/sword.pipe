@@ -1,18 +1,22 @@
 # G479 broadside reflected to point along +X. The G511 floor fit
 # shears the guard and compresses the broad faces of the blade.
 # A low central ridge and two thin, distinct honed edges.
-def section(x,w,h) = [(x,w*u,1.48+h*v) for (u,v) in
-    [(1,0),(0.84,0.42),(0.62,0.66),(0.19,0.83),(0,1),(-0.19,0.83),
+_distant = 0
+# Keep the edge, both flanks of the dark ridge and its peak at distance.
+_cross = [(1,0),(0.62,0.66),(0.19,0.83),(0,1),(-0.19,0.83),(-0.62,0.66),
+    (-1,0),(-0.62,-0.66),(-0.19,-0.83),(0,-1),(0.19,-0.83),(0.62,-0.66)] if _distant else [(1,0),(0.84,0.42),(0.62,0.66),(0.19,0.83),(0,1),(-0.19,0.83),
      (-0.62,0.66),(-0.84,0.42),(-1,0),(-0.84,-0.42),(-0.62,-0.66),
-     (-0.19,-0.83),(0,-1),(0.19,-0.83),(0.62,-0.66),(0.84,-0.42)]]
+     (-0.19,-0.83),(0,-1),(0.19,-0.83),(0.62,-0.66),(0.84,-0.42)]
+def section(x,w,h) = [(x,w*u,1.48+h*v) for (u,v) in _cross]
 blade = loft([section(x,w,h) for (x,w,h) in [
     (-21.32,2.1,0.73),(-20.2,2.24,0.74),(-19.1,2.2,0.71),(-17,2.18,0.67),
     (-9,2.14,0.63),(2,2.12,0.59),(19,2.1,0.55),(29,2.08,0.53),
     (32.06,2.06,0.51),(34.6,1.98,0.48),(36.55,1.78,0.42),(39.1,1.17,0.3),
     (40.68,0.52,0.17),(41.5,0.04,0.04)]]) | mat("blade",color="#efefef",metallic=0.92)
 # G479 tips curl in opposite directions and taper to a single pixel.
+_guard_sides = 8 if _distant else 12
 def guard_ring(y,x,r,h) = [(x-r*cos(t),y,1.48+h*sin(t)) for t in
-    [j*pi/6 for j in range(12)]]
+    [j*pi/(_guard_sides/2) for j in range(_guard_sides)]]
 guard = loft([guard_ring(y,x,r,h) for (y,x,r,h) in [
     (-8.5,-22.46,0.38,0.29),(-8.1,-22.29,0.6,0.47),(-7.3,-21.89,1.14,0.55),
     (-6.2,-21.46,1.19,0.59),(-5.3,-21.67,1.22,0.62),(-4,-21.1,0.99,0.68),
@@ -22,14 +26,16 @@ guard = loft([guard_ring(y,x,r,h) for (y,x,r,h) in [
     (6.2,-20.54,1.06,0.59),(7.3,-20.11,1.05,0.55),(8.1,-19.71,0.6,0.47),
     (8.5,-19.54,0.38,0.29)]]) | mat("guard",color="#c29d42",metallic=0.85)
 # Five slanting bindings spaced three pixels apart on G479.
+_grip_sides = 8 if _distant else 16
 def wrap(x,r) = [(x+0.57*cos(t),r*cos(t),1.48+0.55*r*sin(t)) for t in
-    [j*pi/8 for j in range(16)]]
+    [j*pi/(_grip_sides/2) for j in range(_grip_sides)]]
+_wrap = [(-37.28,1.89),(-36.27,2.06),(-34.76,1.84)] if _distant else [(-37.28,1.89),(-37,2.02),(-36.27,2.06),(-36.05,1.9),(-34.76,1.84)]
 grip = loft([wrap(x,r) for (x,r) in [(-37.92,1.82)]
-    + [(i*3+x,r) for i in range(5) for (x,r) in
-      [(-37.28,1.89),(-37,2.02),(-36.27,2.06),(-36.05,1.9),(-34.76,1.84)]]
+    + [(i*3+x,r) for i in range(5) for (x,r) in _wrap]
     + [(-21.7,1.8)]]) | mat("grip",color="#784826",roughness=0.72)
+_pommel_sides = 8 if _distant else 14
 def knob(x,r) = [(x,r*cos(t)+0.089,1.48+0.48*r*sin(t)) for t in
-    [j*pi/7 for j in range(14)]]
+    [j*pi/(_pommel_sides/2) for j in range(_pommel_sides)]]
 pommel = loft([knob(x,r) for (x,r) in [
     (-41.5,1.37),(-41.22,1.8),(-40.43,2.78),(-39.79,2.85),(-39,2.85),
     (-38.14,2.62),(-37.49,2.29),(-37.16,2.02),(-36.87,1.82)]])

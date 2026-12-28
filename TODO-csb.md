@@ -5029,3 +5029,8 @@ C14, especially when the branch is nearly edge-on.
 ## CSB Rock and Flamitt flight review
 
 Review natural throws and close-up rotation against the source aspects.
+
+## CSB G511 distance review
+
+Compare the G479 guard tips and pommel with the 25 differing silhouette
+samples. Check the five grip wraps in natural motion across C14.

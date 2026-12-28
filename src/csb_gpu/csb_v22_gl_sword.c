@@ -39,6 +39,7 @@ static void sword_triangle(float *out, SwordPoint a, SwordPoint b,
  * G0238:268-269,272-278,280 gives ordinal 9, G0210:1520 selects
  * G477-479. Fit the G479 broadside to the G511 floor landmarks. */
 #include "csb_v22_sword_mesh.inc"
+#include "csb_v22_sword_far_mesh.inc"
 
 typedef struct { float xx, xz, x0, zz, z0; } SwordFit;
 
@@ -56,20 +57,35 @@ static SwordPoint sword_floor_point(SwordPoint p, SwordFit fit)
     return (SwordPoint){fit.xx*p.x + fit.xz*p.z + fit.x0, p.y, fit.zz*p.z + fit.z0};
 }
 
+static void sword_floor_triangle(float *triangle, const SwordPoint *points,
+    int a, int b, int c, int strip)
+{
+    SwordFit fit = sword_floor[strip/2];
+    sword_triangle(triangle, sword_floor_point(points[a], fit),
+        sword_floor_point(points[b], fit), sword_floor_point(points[c], fit), 0);
+    for (int j = 0; j < 3; ++j)
+        triangle[j*8+3] = 0.125f*strip + 0.5f*triangle[j*8+3];
+}
+
 int csb_v22_sword_build(float *vertices, size_t capacity, int *vertex_count)
 {
     size_t faces = sizeof(sword_faces)/sizeof(sword_faces[0]);
     if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
     for (size_t i = 0; i < faces; ++i) {
-        float *triangle = vertices+i*24u;
-        int strip = sword_faces[i].material;
-        SwordFit fit = sword_floor[strip/2];
-        sword_triangle(triangle,
-            sword_floor_point(sword_points[sword_faces[i].a], fit),
-            sword_floor_point(sword_points[sword_faces[i].b], fit),
-            sword_floor_point(sword_points[sword_faces[i].c], fit), 0);
-        for (int j = 0; j < 3; ++j)
-            triangle[j*8+3] = 0.125f*strip + 0.5f*triangle[j*8+3];
+        sword_floor_triangle(vertices+i*24u, sword_points,
+            sword_faces[i].a, sword_faces[i].b, sword_faces[i].c, sword_faces[i].material);
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_distant_sword_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(sword_far_faces)/sizeof(sword_far_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        sword_floor_triangle(vertices+i*24u, sword_far_points,
+            sword_far_faces[i].a, sword_far_faces[i].b, sword_far_faces[i].c, sword_far_faces[i].material);
     }
     *vertex_count = (int)(faces*3u);
     return 1;

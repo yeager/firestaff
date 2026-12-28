@@ -13,7 +13,7 @@ def main():
     parser.add_argument("--model", default="morningstar",
                         choices=("morningstar", "stone_club", "rock", "wood_club",
                                  "stick", "stick_far", "throwing_star", "dart", "flamitt", "crossbow",
-                                 "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword", "mace",
+                                 "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword", "sword_far", "mace",
                                  "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn", "wand", "ring",
                                  "complete_staff", "magnifier", "lock_picks", "choker",
                                  "rabbit_foot", "rope", "dawn_mirror", "moonstone", "pendant",
@@ -32,6 +32,7 @@ def main():
     bread = model in ("bread", "bread_far")
     round_bottle = model in ("round_potion", "round_potion_far")
     script, settings = {
+        "sword_far": ("sword", ["--set", "_distant=1"]),
         "bones_far": ("bones", ["--set", "_distant=1"]),
         "stick_far": ("stick", ["--set", "_distant=1"]),
         "bread_far": ("bread", ["--set", "_distant=1"]),
@@ -69,7 +70,7 @@ def main():
         materials = {"shaft": 0, "socket": 3, "head": 2, "vanes": 4, "nock": 6}
     elif model == "staff":
         materials = {"shaft": 0, "ferrule": 2}
-    elif model == "sword":
+    elif model in ("sword", "sword_far"):
         materials = {"blade": 0, "guard": 2, "pommel": 4, "grip": 6}
     elif model == "mace":
         materials = {"haft": 0, "head": 2, "rib": 4}
@@ -175,7 +176,7 @@ def main():
                 raise ValueError("Invalid face")
             indices = [source_indices[j] for j in indices]
             cap = len(indices) > 4 and (slice_sides or steak or bread or round_bottle or model in (
-                "gem", "stick_far", "corn_far", "cheese_far", "chest_far", "shank_far", "apple_far", "waterskin_far"))
+                "gem", "stick_far", "sword_far", "corn_far", "cheese_far", "chest_far", "shank_far", "apple_far", "waterskin_far"))
             if cap:
                 # Fan out from an interior point and verify the winding
                 # even where the food profile is concave.
@@ -350,7 +351,7 @@ def main():
                             band = 0
                     elif model == "dart" and material == 6:
                         band = 7 if cross[1] > 0.65*math.sqrt(sum(t*t for t in cross)) else 6
-                    elif model == "sword":
+                    elif model in ("sword", "sword_far"):
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
                         if material == 0:
                             # Dark ridge on the broadside, light cutting edges.

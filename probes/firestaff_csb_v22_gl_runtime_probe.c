@@ -8771,6 +8771,8 @@ int main(int argc, char **argv)
                 size_t directional_changed = 0;
                 for (i = 0; i < pixels; i += 4u)
                     directional_changed += memcmp(saved + i, second + i, 3u) != 0;
+                if (!check_floor_distance(&viewport, profile, runtime, initial_palette,
+                        view_projection, first, second, saved, group, next, 479)) goto cleanup;
                 for (int subtype = 27; subtype <= 28; ++subtype) {
                     expanded[old_size + 10] = (uint8_t)subtype;
                     if (!csb_v22_scene_weapon_projectile_image_pc34(
@@ -9358,6 +9360,9 @@ int main(int argc, char **argv)
                     if (model_changed != 0 ||
                         !write_capture(getenv("FIRESTAFF_CSB_V22_SWORD_CAPTURE"),
                                        second)) goto cleanup;
+                    if (!check_floor_distance(&viewport, profile, runtime, initial_palette,
+                            view_projection, first, second, saved, group_record, old_next,
+                            511)) goto cleanup;
                     printf("CSB V2.2 F31 shared sword volume: difference=%zu\n",
                            model_changed);
                 }

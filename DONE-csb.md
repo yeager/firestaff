@@ -15936,3 +15936,25 @@ controlled visible lateral cell, primitive queries reported 1,540 extra
 primitives for the Rock and 1,576 for the Flamitt relative to the empty
 scene. Before the fix the Rock added only 84. The test also checks visible
 pixels. Natural throws, rotation and close-up motion remain unreviewed.
+
+## CSB G511 shared sword at C14
+
+The two original F31 editions agree on G511 (8021beb4) and G479
+(8d297a39). The Bob mesh retains all five grip wraps, the curled
+guard tips and eight palette bands while reducing the triangle count
+from 2,004 to 1,056. The near mesh packet was byte-identical.
+Both meshes matched all 576 overhead G511 samples including 230
+non-shadow pixels. Both differed at the same 25 of 1,512 samples in
+the horizontally reflected G479 broadside. Near and distant projected
+silhouettes overlapped by 95.6% to 99.5% across four angles in each pose.
+
+Both editions passed the default and software GL probes with all 180
+floor objects drawn. The controlled G479 throw and G511 floor sequence
+submitted 6,012, 3,168 and 6,012 vertices and restored D1 exactly.
+Sword and Falchion produced identical draws. All four flight directions
+passed winding and tip tests. DM1 item rendering passed on CPU and both
+GL paths. Axe and Dagger retained one shape each per direction.
+
+Median CPU packet time across three runs of 2,000 placements fell from
+3.40 to 1.70 microseconds on the floor and 31.11 to 16.33 in side flight.
+These local measurements exclude GPU drawing.

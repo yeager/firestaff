@@ -664,48 +664,65 @@ int main(void)
         assert(stamp == stamps[subtype-6]);
         check_coin_contour(front, n);
     }
-    assert(!csb_v22_sword_build(front, 1, &n));
-    assert(csb_v22_sword_build(front, capacity, &n) && n == 6012);
-    assert(!csb_v22_sword_build(front, (size_t)n*8u-1, &n));
-    unsigned sword_bands = 0;
-    int up_faces = 0, down_faces = 0;
-    float sword_left = 0, sword_right = 0, sword_height = 0, sword_width = 0;
-    for (int i = 0; i < n; ++i) {
-        const float *v = front + i*8;
-        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
-        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        assert(v[3] > 0 && v[3] < 1);
-        unsigned strip = (unsigned)(8*v[3]);
-        sword_bands |= 1u << strip;
-        if (strip < 2) {
-            up_faces += v[6] > 0.5f;
-            down_faces += v[6] < -0.5f;
+    for (int distant = 0; distant <= 1; ++distant) {
+        int (*build)(float *, size_t, int *) =
+            distant ? csb_v22_distant_sword_build : csb_v22_sword_build;
+        assert(!build(front, 1, &n));
+        assert(build(front, capacity, &n) && n == (distant ? 3168 : 6012));
+        assert(!build(front, (size_t)n*8u-1, &n));
+        unsigned sword_bands = 0;
+        int up_faces = 0, down_faces = 0;
+        float sword_left = 0, sword_right = 0, sword_height = 0, sword_width = 0;
+        for (int i = 0; i < n; ++i) {
+            const float *v = front + i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            assert(v[3] > 0 && v[3] < 1);
+            unsigned strip = (unsigned)(8*v[3]);
+            sword_bands |= 1u << strip;
+            if (strip < 2) {
+                up_faces += v[6] > 0.5f;
+                down_faces += v[6] < -0.5f;
+            }
+            if (v[2] < -0.04f) assert(v[0] > -0.19f);
+            if (v[2] > 0.04f) assert(v[0] < -0.235f);
+            sword_left = fminf(sword_left, v[0]);
+            sword_right = fmaxf(sword_right, v[0]);
+            sword_height = fmaxf(sword_height, v[1]);
+            sword_width = fmaxf(sword_width, fabsf(v[2]));
+            assert(v[1] >= 0);
         }
-        if (v[2] < -0.04f) assert(v[0] > -0.19f);
-        if (v[2] > 0.04f) assert(v[0] < -0.235f);
-        sword_left = fminf(sword_left, v[0]);
-        sword_right = fmaxf(sword_right, v[0]);
-        sword_height = fmaxf(sword_height, v[1]);
-        sword_width = fmaxf(sword_width, fabsf(v[2]));
-        assert(v[1] >= 0);
-    }
-    assert(fabsf(sword_left + 0.9f*35.5325f/82) < 0.00001f);
-    assert(fabsf(sword_right - 0.9f*35.5533f/82) < 0.00001f);
-    assert(fabsf(sword_width - 0.9f*4.0025f/82) < 0.00001f);
-    assert(sword_height > 0.9f*1.9f/82);
-    int mapped_triangles = 0;
-    for (int i = 0; i < n; i += 3) {
-        const float *a = front+i*8, *b = a+8, *c = b+8;
-        assert(a[3] > 0 && a[3] < 1 && a[4] > 0 && a[4] < 1);
-        assert((int)(a[3]*4) == (int)(b[3]*4) &&
-               (int)(a[3]*4) == (int)(c[3]*4));
-        float determinant = (b[3]-a[3])*(c[4]-a[4]) -
-                            (b[4]-a[4])*(c[3]-a[3]);
-        mapped_triangles += fabsf(determinant) > 1e-9f;
-    }
-    assert(mapped_triangles > n/3*95/100);
+        assert(fabsf(sword_left + 0.9f*35.5325f/82) < 0.00001f);
+        assert(fabsf(sword_right - 0.9f*35.5533f/82) < 0.00001f);
+        assert(fabsf(sword_width - 0.9f*4.0025f/82) < 0.00001f);
+        assert(sword_height > 0.9f*1.9f/82);
+        int mapped_triangles = 0;
+        for (int i = 0; i < n; i += 3) {
+            const float *a = front+i*8, *b = a+8, *c = b+8;
+            assert(a[3] > 0 && a[3] < 1 && a[4] > 0 && a[4] < 1);
+            assert((int)(a[3]*4) == (int)(b[3]*4) &&
+                   (int)(a[3]*4) == (int)(c[3]*4));
+            float determinant = (b[3]-a[3])*(c[4]-a[4]) -
+                                (b[4]-a[4])*(c[3]-a[3]);
+            mapped_triangles += fabsf(determinant) > 1e-9f;
+        }
+        assert(mapped_triangles > n/3*95/100);
 
-    assert(sword_bands == 255 && up_faces > 0 && down_faces > 0);
+        assert(sword_bands == 255 && up_faces > 0 && down_faces > 0);
+        /* G511 non-shadow spans. The two guard tips extend past opposite
+         * edges of the blade and must survive the C14 reduction. */
+        static const int spans[8][4] = {
+            {19,22,-1,-1}, {1,3,17,21}, {0,67,-1,-1}, {0,71,-1,-1},
+            {0,65,-1,-1}, {1,2,13,15}, {11,14,-1,-1}, {10,12,-1,-1}
+        };
+        for (int row = 0; row < 8; ++row) {
+            const int *r = spans[row];
+            for (int x = 0; x < 72; ++x) {
+                int solid = (x >= r[0] && x <= r[1]) || (x >= r[2] && x <= r[3]);
+                assert(!!isfinite(item_surface(front, n, x-35.5f, row-3.5f, 8, NULL)) == solid);
+            }
+        }
+    }
     assert(!csb_v22_dagger_build(front, 1, &n));
     assert(csb_v22_dagger_build(front, capacity, &n) && n == 4908);
     assert(!csb_v22_dagger_build(front, (size_t)n*8u-1, &n));
@@ -1129,10 +1146,11 @@ int main(void)
         }
     }
     {
-        const int graphics[] = {511, 516, 512};
+        const int graphics[] = {511, 516, 512, 511};
         const float dx[] = {0, 1, 0, -1}, dz[] = {-1, 0, 1, 0};
-        for (int model = 0; model < 3; ++model) {
-            assert((model == 0 ? csb_v22_sword_build(front, capacity, &n) :
+        for (int model = 0; model < 4; ++model) {
+            assert((model == 3 ? csb_v22_distant_sword_build(front, capacity, &n) :
+                    model == 0 ? csb_v22_sword_build(front, capacity, &n) :
                     model == 1 ? csb_v22_dagger_build(front, capacity, &n) :
                                  csb_v22_axe_build(front, capacity, &n)));
             for (int dir = 0; dir < 4; ++dir) {
@@ -1156,7 +1174,7 @@ int main(void)
                         }
                         tip = fmaxf(tip, forward);
                         guard = fmaxf(guard, fabsf(b[1]-0.5f));
-                        if (forward > (model == 0 ? 0.455f : 0.169f)) assert(fabsf(b[1]-0.5f) < 0.001f);
+                        if (forward > (graphics[model] == 511 ? 0.455f : 0.169f)) assert(fabsf(b[1]-0.5f) < 0.001f);
                     } else assert(fabsf(forward-a[0]) < 0.00001f);
                     assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1) < 0.0001f);
                 }

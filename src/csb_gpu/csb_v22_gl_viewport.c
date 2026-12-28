@@ -148,6 +148,8 @@ enum {
     BONES_FAR_SHAPE = CSB_WEAPON_MODELS, STICK_FAR_SHAPE, CSB_WEAPON_SHAPES
 };
 
+enum { BLADE_SWORD, BLADE_AXE, BLADE_DAGGER, BLADE_SWORD_FAR, BLADE_SHAPES };
+
 /* Each distance has its own lazily populated shape slots. Both use
  * the same eight source palettes. */
 enum { FOOD_VARIANTS = 8, FOOD_SHAPE_COUNT = 2*FOOD_VARIANTS };
@@ -321,12 +323,12 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t waterskin_texture_id;
     uint8_t waterskin_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t waterskin_detail[CSB_V22_CHEST_TEXTURE_BYTES];
-    float *sword_template, *dagger_template, *axe_template, *weapon_template[CSB_WEAPON_SHAPES];
+    float *blade_template[BLADE_SHAPES], *weapon_template[CSB_WEAPON_SHAPES];
     int weapon_vertex_count[CSB_WEAPON_SHAPES], weapon_texture_valid[CSB_WEAPON_MODELS];
     uint64_t weapon_texture_id[CSB_WEAPON_MODELS];
     uint8_t weapon_color[CSB_WEAPON_MODELS][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t weapon_detail[CSB_WEAPON_MODELS][CSB_V22_CHEST_TEXTURE_BYTES];
-    int sword_vertex_count, dagger_vertex_count, axe_vertex_count;
+    int blade_vertex_count[BLADE_SHAPES];
     int blade_texture_valid[3];
     uint64_t blade_texture_id[3];
     uint8_t blade_color[3][CSB_V22_CHEST_TEXTURE_BYTES];
@@ -439,9 +441,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->plate_gauntlets_template);
     free(state->plate_cuirass_template);
     free(state->mail_aketon_template);
-    free(state->sword_template);
-    free(state->dagger_template);
-    free(state->axe_template);
+    for (slot = 0; slot < BLADE_SHAPES; ++slot) free(state->blade_template[slot]);
     for (slot = 0; slot < CSB_WEAPON_SHAPES; ++slot)
         free(state->weapon_template[slot]);
     free(state->waterskin_template[0]);
@@ -1672,22 +1672,30 @@ static int prepare_blade_texture(CSB_V22_GLViewportState *state, int graphic,
     return 1;
 }
 
-static int prepare_flying_blade(CSB_V22_GLViewportState *state,
-    int graphic, int direction, float x, float z, const uint8_t palette[16][3],
+/* Floor and projectile poses share one source palette and one cached
+ * geometry per detail level. Direction -1 selects the G0209 floor fit. */
+static int prepare_blade(CSB_V22_GLViewportState *state,
+    int graphic, int direction, int distant, float x, float z, const uint8_t palette[16][3],
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
 {
-    const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
-    float **model = graphic == 512 ? &state->axe_template :
-                    graphic == 516 ? &state->dagger_template : &state->sword_template;
-    int *count = graphic == 512 ? &state->axe_vertex_count :
-                 graphic == 516 ? &state->dagger_vertex_count : &state->sword_vertex_count;
+    static int (*const builds[])(float *, size_t, int *) = {
+        csb_v22_sword_build, csb_v22_axe_build, csb_v22_dagger_build, csb_v22_distant_sword_build
+    };
+    static const uint32_t shapes[] = {
+        UINT32_C(0x53575244), UINT32_C(0x41584520), UINT32_C(0x44414752), UINT32_C(0x53575246)
+    };
     if ((graphic != 511 && graphic != 512 && graphic != 516) ||
-        direction < 0 || direction > 3) return 0;
+        direction < -1 || direction > 3) return 0;
+    _Static_assert(BLADE_SHAPES == sizeof(builds)/sizeof(builds[0]) &&
+                   BLADE_SHAPES == sizeof(shapes)/sizeof(shapes[0]), "blade cache size");
+    const int slot = graphic == 512 ? BLADE_AXE : graphic == 516 ? BLADE_DAGGER :
+                     distant ? BLADE_SWORD_FAR : BLADE_SWORD;
+    const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+    float **model = &state->blade_template[slot];
+    int *count = &state->blade_vertex_count[slot];
     if (!*model) {
         *model = malloc(capacity * sizeof(float));
-        if (!*model || !(graphic == 512 ? csb_v22_axe_build(*model, capacity, count)
-                    : graphic == 516 ? csb_v22_dagger_build(*model, capacity, count)
-                    : csb_v22_sword_build(*model, capacity, count))) {
+        if (!*model || !builds[slot](*model, capacity, count)) {
             free(*model);
             *model = NULL;
             return 0;
@@ -1696,12 +1704,18 @@ static int prepare_flying_blade(CSB_V22_GLViewportState *state,
     if (!prepare_blade_texture(state, graphic, palette, draw)) return 0;
     packet->vertex_count = *count;
     packet->extended_vertices = NULL;
-    packet->extended_shape_id = graphic == 512 ? UINT32_C(0x41584520) :
-        graphic == 516 ? UINT32_C(0x44414752) : UINT32_C(0x53575244);
-    packet->extended_shape_id ^= (uint32_t)(direction + 1) * UINT32_C(0x9e3779b9);
+    packet->extended_shape_id = shapes[slot];
     memcpy(packet->vertices, *model, (size_t)*count * 8u * sizeof(float));
-    if (!csb_v22_blade_flight_transform(packet->vertices, *count, graphic,
-                                         direction, x, z)) return 0;
+    if (direction >= 0) {
+        packet->extended_shape_id ^= (uint32_t)(direction + 1) * UINT32_C(0x9e3779b9);
+        if (!csb_v22_blade_flight_transform(packet->vertices, *count, graphic,
+                                             direction, x, z)) return 0;
+    } else {
+        for (int vertex = 0; vertex < *count; ++vertex) {
+            packet->vertices[vertex*8] += x;
+            packet->vertices[vertex*8+2] += z;
+        }
+    }
     draw->packet = packet;
     return 1;
 }
@@ -2643,39 +2657,11 @@ static int prepare_scene_actors(
             if (group->type == 5 &&
                 (native_graphic == 511 || native_graphic == 516 ||
                  native_graphic == 512)) {
-                const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
-                CSB_V22_ActorPacket *packet = &state->actor_packets[count];
-                float **model = native_graphic == 512 ? &state->axe_template :
-                    native_graphic == 516
-                    ? &state->dagger_template : &state->sword_template;
-                int *vertex_count = native_graphic == 512 ? &state->axe_vertex_count :
-                    native_graphic == 516 ? &state->dagger_vertex_count : &state->sword_vertex_count;
-                if (!*model) {
-                    *model = malloc(capacity * sizeof(float));
-                    if (!*model || !(native_graphic == 512
-                        ? csb_v22_axe_build(*model, capacity, vertex_count)
-                        : native_graphic == 516
-                        ? csb_v22_dagger_build(*model, capacity, vertex_count)
-                        : csb_v22_sword_build(*model, capacity, vertex_count))) {
-                        free(*model);
-                        *model = NULL;
-                        return -1;
-                    }
-                }
-                if (!prepare_blade_texture(state, native_graphic, active_palette_rgb6,
-                                           &draws[count])) return -1;
-                packet->vertex_count = *vertex_count;
-                packet->extended_vertices = NULL;
-                packet->extended_shape_id = native_graphic == 512 ? UINT32_C(0x41584520) :
-                    native_graphic == 516
-                    ? UINT32_C(0x44414752) : UINT32_C(0x53575244);
-                memcpy(packet->vertices, *model,
-                       (size_t)packet->vertex_count * 8u * sizeof(float));
-                for (int vertex = 0; vertex < packet->vertex_count; ++vertex) {
-                    packet->vertices[vertex*8] += actor_x;
-                    packet->vertices[vertex*8+2] += actor_z;
-                }
-                draws[count].packet = packet;
+                if (!prepare_blade(state, native_graphic, -1,
+                        csb_v22_item_is_distant(group->depth,
+                            (group->cell - runtime->party_dir + 4) & 3),
+                        actor_x, actor_z, active_palette_rgb6,
+                        &state->actor_packets[count], &draws[count])) return -1;
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                 ++count;
@@ -3314,8 +3300,10 @@ static int prepare_scene_actors(
                                       (floor_graphic == 512 && graphic >= 460 && graphic <= 462);
                         if (matches) {
                             packet = &state->actor_packets[count];
-                            if (!prepare_flying_blade(state, floor_graphic,
+                            if (!prepare_blade(state, floor_graphic,
                                     (direction - runtime->party_dir + 4) & 3,
+                                    csb_v22_item_is_distant(group->depth,
+                                        (group->cell - runtime->party_dir + 4) & 3),
                                     actor_x, actor_z, active_palette_rgb6,
                                     packet, &draws[count])) return -1;
                             draws[count].actor_key =
