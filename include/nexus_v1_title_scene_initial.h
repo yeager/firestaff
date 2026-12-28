@@ -215,15 +215,15 @@ int nexus_v1_title_zoom_step_apply(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_zoom_camera_word_from_work_ram(
     const uint8_t *ram, size_t ram_size, int16_t *word);
 
-/* External calls made by the bounded state-two path. Their hardware and
- * audio effects must be executed in order by the caller. */
+/* Calls made by the bounded state-two path. Execute their display effects
+ * in source order. */
 typedef enum {
     NEXUS_V1_TITLE_STATE2_FADE = 0x06038d60,
     NEXUS_V1_TITLE_STATE2_RESET_SPRITE_PRIORITIES = 0x060388cc,
     NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL = 0x06038794,
     NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL = 0x060387f4,
     NEXUS_V1_TITLE_STATE2_CLEAR_SPRITE_PRIORITIES = 0x06038908,
-    NEXUS_V1_TITLE_STATE2_SOUND = 0x0603f5ee
+    NEXUS_V1_TITLE_STATE2_MAP_UPLOAD = 0x0603f5ee
 } Nexus_V1_TitleState2Call;
 
 typedef struct {
@@ -468,33 +468,32 @@ int nexus_v1_title_state12_step(const uint8_t *dm, size_t dm_size,
     uint16_t buttons, int probe_result, Nexus_V1_TitleState12Plan *plan);
 
 /* Copy an authenticated MAPD record to a caller-owned high-RAM allocation.
- * Relocate its five relative sound pointers and publish the table at 06082D08.
+ * Relocate its five relative map pointers and publish the table at 06082D08.
  * The address includes the eight-byte record header. The caller owns allocation
  * and lifetime. Failure leaves RAM unchanged. */
-int nexus_v1_title_mapd_load_sound_table(const uint8_t *mapd, size_t mapd_size,
+int nexus_v1_title_mapd_load_transfer_table(const uint8_t *mapd, size_t mapd_size,
     uint8_t *ram, size_t ram_size, uint32_t record_address);
 
 typedef struct {
     const uint8_t *bytes;
     size_t size;
     uint32_t destination;
-} Nexus_V1_TitleSoundTransfer;
+} Nexus_V1_TitleMapTransfer;
 
-/* Resolve a state-two sound command to its loaded source data. The returned
- * bytes borrow the work RAM and remain valid while that image is unchanged.
- * The sound transport and driver execution remain the caller's responsibility.
- * Unsupported commands or invalid bank pointers leave the output unchanged. */
-int nexus_v1_title_sound_transfer(const uint8_t *dm, size_t dm_size,
+/* Resolve a state-two MAPD index to its 64x28 NBG1 tilemap. The bytes
+ * borrow work RAM and remain valid while that image is unchanged.
+ * Unsupported indices or invalid pointers leave the output unchanged. */
+int nexus_v1_title_map_transfer(const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int verified, int32_t command,
-    Nexus_V1_TitleSoundTransfer *transfer);
+    Nexus_V1_TitleMapTransfer *transfer);
 
 typedef struct {
-    int processed, sound_pending;
-    int32_t sound_command;
+    int processed, map_pending;
+    int32_t map_index;
 } Nexus_V1_TitleState2Result;
 
 /* Apply the state-two stores and supported display effects transactionally.
- * A pending sound command must be delivered to the audio transport by the
+ * A pending map index must be uploaded to VDP2 by the
  * caller. Failure leaves RAM and the result unchanged. */
 int nexus_v1_title_state2_apply(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, uint32_t mask,

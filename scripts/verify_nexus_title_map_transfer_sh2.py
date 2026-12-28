@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify title sound transfer arguments using the retail SH instructions."""
+"""Verify title map transfer arguments using the retail SH instructions."""
 import argparse
 from pathlib import Path
 import shutil
@@ -33,7 +33,7 @@ bank_copy:
     mov.l bank_dst,r0
     mov.l r0,@r1
     mov #{command},r4
-    mov.l sound_ptr,r1
+    mov.l map_ptr,r1
     jsr @r1
     nop
 """
@@ -48,7 +48,7 @@ bank_src: .long bank_data
 bank_dst: .long 0x060b8020
 bank_count: .long 0x8c2c / 4
 table_ptr: .long 0x06082d08
-sound_ptr: .long 0x0603f5ee
+map_ptr: .long 0x0603f5ee
 trace_stub:
     mov.l trace_ptr,r1
     mov.l r4,@r1
@@ -86,8 +86,8 @@ def main():
         source = int.from_bytes(ram[table + command*4:table + command*4 + 4], "big")
         offset = source - 0x06000000
         if ram[offset:offset+4] != bytes.fromhex("0040001c"):
-            raise ValueError("Unexpected title sound dimensions")
-        with tempfile.TemporaryDirectory(prefix="nexus-title-sound-", dir=args.scratch) as tmp:
+            raise ValueError("Unexpected title map dimensions")
+        with tempfile.TemporaryDirectory(prefix="nexus-title-map-", dir=args.scratch) as tmp:
             work = Path(tmp)
             (work / "dm.bin").symlink_to(dm)
             (work / "bank.bin").write_bytes(ram[0xb8020:0xc0c4c])

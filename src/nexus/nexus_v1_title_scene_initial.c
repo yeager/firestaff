@@ -1420,7 +1420,7 @@ int nexus_v1_title_state2_step(const uint8_t *dm, size_t dm_size,
                 title_state2_event(&result, NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL, 1, 0);
                 word = (uint16_t)(word + 1U);
                 initial_store_word(ram + 0x82d2e, word);
-                title_state2_event(&result, NEXUS_V1_TITLE_STATE2_SOUND,
+                title_state2_event(&result, NEXUS_V1_TITLE_STATE2_MAP_UPLOAD,
                     word < 0x8000U ? word : (uint32_t)word | 0xffff0000U, 0);
                 initial_store_long(ram + 0x82d64, 10);
                 initial_store_long(ram + 0x82d28, counter ^ mask);
@@ -1886,7 +1886,7 @@ int nexus_v1_title_state12_step(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
-int nexus_v1_title_mapd_load_sound_table(const uint8_t *mapd, size_t mapd_size,
+int nexus_v1_title_mapd_load_transfer_table(const uint8_t *mapd, size_t mapd_size,
     uint8_t *ram, size_t ram_size, uint32_t record_address)
 {
     const size_t record_size = 0x8c74u, table_offset = 0x28u;
@@ -1904,7 +1904,7 @@ int nexus_v1_title_mapd_load_sound_table(const uint8_t *mapd, size_t mapd_size,
         hash *= UINT64_C(1099511628211);
     }
     if (hash != UINT64_C(0x480274ce59a8c684)) return 0;
-    /* MAPD stores offsets relative to the sound table itself. Each
+    /* MAPD stores offsets relative to the map table itself. Each
      * destination begins with the retail 64 by 28 word dimensions. */
     for (size_t i = 0; i < 5; ++i) {
         relative[i] = (uint32_t)initial_long(mapd + table_offset + i * 4);
@@ -1920,19 +1920,19 @@ int nexus_v1_title_mapd_load_sound_table(const uint8_t *mapd, size_t mapd_size,
     return 1;
 }
 
-int nexus_v1_title_sound_transfer(const uint8_t *dm, size_t dm_size,
+int nexus_v1_title_map_transfer(const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int verified, int32_t command,
-    Nexus_V1_TitleSoundTransfer *transfer)
+    Nexus_V1_TitleMapTransfer *transfer)
 {
     uint32_t table, source, offset;
-    Nexus_V1_TitleSoundTransfer result;
+    Nexus_V1_TitleMapTransfer result;
     if (!verified || ram_size != 0x100000U || command < 0 || command > 4 ||
         !initial_separate(dm, dm_size, ram, ram_size) ||
         !initial_separate(dm, dm_size, (const uint8_t *)transfer, sizeof(*transfer)) ||
         !initial_separate(ram, ram_size, (const uint8_t *)transfer, sizeof(*transfer)) ||
         !initial_dm_verified(dm, dm_size)) return 0;
     /* 0603F5EE indexes the loaded table, reads two word dimensions and
-     * transfers their product in longwords to the sound RAM window. */
+     * transfers their product in longwords to the VDP2 NBG1 map. */
     table = (uint32_t)initial_long(ram + 0x82d08);
     if ((table & 3U) || table < 0x06000000U || table > 0x060fffecU) return 0;
     source = (uint32_t)initial_long(ram + (table - 0x06000000U) + (unsigned)command * 4U);
@@ -1982,10 +1982,10 @@ int nexus_v1_title_state2_apply(const uint8_t *dm, size_t dm_size,
             if (!nexus_v1_title_state2_normal_display(dm, dm_size, staged,
                     ram_size, verified, event->call, event->r4)) goto done;
             break;
-        case NEXUS_V1_TITLE_STATE2_SOUND:
-            if (output.sound_pending || event->r5) goto done;
-            output.sound_pending = 1;
-            output.sound_command = event->r4 <= INT32_MAX ? (int32_t)event->r4 :
+        case NEXUS_V1_TITLE_STATE2_MAP_UPLOAD:
+            if (output.map_pending || event->r5) goto done;
+            output.map_pending = 1;
+            output.map_index = event->r4 <= INT32_MAX ? (int32_t)event->r4 :
                 -1 - (int32_t)(UINT32_MAX - event->r4);
             break;
         default:

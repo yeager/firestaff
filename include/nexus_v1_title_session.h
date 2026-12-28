@@ -215,20 +215,22 @@ int nexus_v1_title_session_step_state0(Nexus_TitleScreen *title,
     Nexus_V1_TitleState0ApplyCall call, void *context, int *processed);
 
 /* Advance the source state-two path in the owned session. The caller supplies
- * the current menu presentation and must deliver any returned sound command.
- * An existing fade advances once before the state handler. Do not separately
- * advance the fade during state two. The session publishes the updated RAM
- * only after render validation.
- * Other title states and the audio transport remain separate. */
+ * the current menu presentation. The session applies NBG1 map uploads and
+ * advances an existing fade once before the state handler. The updated RAM
+ * and map are published together after render validation. */
 int nexus_v1_title_session_step_state2(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
     Nexus_V1_TitleState2Result *result);
 
-/* Resolve a pending title sound command against the current owned work RAM.
+/* Copy the owned NBG1 map in Saturn bus byte order. */
+int nexus_v1_title_session_copy_nbg1_map(const Nexus_TitleScreen *title,
+    uint8_t *map, size_t map_size);
+
+/* Resolve a title map index against the current owned work RAM.
  * The returned bytes remain valid until the next session update or clear.
- * The caller owns delivery to the sound transport. */
-int nexus_v1_title_session_sound_transfer(const Nexus_TitleScreen *title,
-    int32_t command, Nexus_V1_TitleSoundTransfer *transfer);
+ * The destination is VDP2 VRAM at 25E5C000. */
+int nexus_v1_title_session_map_transfer(const Nexus_TitleScreen *title,
+    int32_t command, Nexus_V1_TitleMapTransfer *transfer);
 
 /* Advance the state-three wait and fade, or apply the TITL transfers and
  * publish RAM and bitmap after render validation. Remaining external effects

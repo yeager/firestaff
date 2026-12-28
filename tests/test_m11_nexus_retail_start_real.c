@@ -139,7 +139,7 @@ static int title_state2_test_call(void *context,
     const Nexus_V1_TitleState0Event *event, uint8_t *ram, size_t size)
 {
     TitleState2Calls *calls = context;
-    Nexus_V1_TitleSoundTransfer transfer;
+    Nexus_V1_TitleMapTransfer transfer;
     uint32_t timer, expected;
     if (!calls->seed) return 0;
     timer = ((uint32_t)ram[0x82d64] << 24) | ((uint32_t)ram[0x82d65] << 16) |
@@ -147,10 +147,10 @@ static int title_state2_test_call(void *context,
     expected = (((uint32_t)calls->seed[0x82d64] << 24) |
         ((uint32_t)calls->seed[0x82d65] << 16) |
         ((uint32_t)calls->seed[0x82d66] << 8) | calls->seed[0x82d67]) - 1U;
-    if (size != 0x100000u || event->call != NEXUS_V1_TITLE_STATE2_SOUND ||
+    if (size != 0x100000u || event->call != NEXUS_V1_TITLE_STATE2_MAP_UPLOAD ||
         event->arguments != 1 || event->r4 != 1 || timer != expected ||
         memcmp(ram + 0x82d28, calls->seed + 0x82d28, 4) ||
-        !nexus_v1_title_sound_transfer(calls->dm, calls->dm_size, ram, size, 1, 1,
+        !nexus_v1_title_map_transfer(calls->dm, calls->dm_size, ram, size, 1, 1,
             &transfer) || transfer.size != 0x1c00u) return 0;
     ++calls->count;
     ram[0x79810] ^= 0x80;
@@ -515,14 +515,14 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
         }
         installed = 1;
         if (!nexus_v1_title_session_step_state2(title, menu, 1, 1, &result) ||
-            !result.processed || result.sound_pending ||
+            !result.processed || result.map_pending ||
             title->scene_binding->scene->work_ram_high[0x80af1] != 4 ||
             title->scene_binding->scene->work_ram_high[0x82d67] != 2) {
             free(saved);
             goto done;
         }
         {
-            Nexus_V1_TitleSoundTransfer transfer;
+            Nexus_V1_TitleMapTransfer transfer;
             const uint8_t *ram;
             uint32_t table, source;
             /* The initial VDP2 map permits the first NBG1 transition. */
@@ -543,7 +543,7 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
                 calls.fail = 0;
                 if (!nexus_v1_title_session_step_frame_with_calls(title, menu, 1, 1, 0, 0,
                         title_state2_test_call, &calls, &frame) || calls.count != 1 ||
-                    !frame.processed || frame.state2.sound_pending ||
+                    !frame.processed || frame.state2.map_pending ||
                     title->scene_binding->scene->work_ram_high[0x79810] != (seed[0x79810] ^ 0x80) ||
                     !nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu)) {
                     free(saved);
@@ -552,7 +552,7 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
             }
             if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu) ||
                 !nexus_v1_title_session_step_state2(title, menu, 1, 1, &result) ||
-                !result.processed || !result.sound_pending || result.sound_command != 1) {
+                !result.processed || result.map_pending || result.map_index != 1) {
                 free(saved);
                 goto done;
             }
@@ -567,10 +567,10 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
             source = ((uint32_t)ram[table+4] << 24) | ((uint32_t)ram[table+5] << 16) |
                      ((uint32_t)ram[table+6] << 8) | ram[table+7];
             if (source < 0x06000000u || source > 0x060fe3fcu ||
-                !nexus_v1_title_session_sound_transfer(title, result.sound_command, &transfer) ||
+                !nexus_v1_title_session_map_transfer(title, result.map_index, &transfer) ||
                 transfer.size != 0x1c00u || transfer.destination != 0x25e5c000u ||
                 transfer.bytes != ram + (source - 0x06000000u) + 4u ||
-                nexus_v1_title_session_sound_transfer(title, 5, &transfer)) {
+                nexus_v1_title_session_map_transfer(title, 5, &transfer)) {
                 free(saved);
                 goto done;
             }
@@ -582,7 +582,7 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
         goto done;
     installed = 1;
     if (!nexus_v1_title_session_step_state2(title, menu, 1, 1, &result) ||
-        !result.processed || result.sound_pending) goto done;
+        !result.processed || result.map_pending) goto done;
     {
         const uint8_t *ram = title->scene_binding->scene->work_ram_high;
         if (ram[0x82d1b] != 3 || ram[0x80af1] != 7 || ram[0x80af7] != 4 ||
@@ -738,7 +738,7 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
                 !nexus_v1_title_session_step_frame(title, menu, 1, 1, 0, 0, &frame_result) ||
                 frame_result.source_state != 2 || !frame_result.processed) goto done;
             result = frame_result.state2;
-            if (!result.processed || !result.sound_pending || result.sound_command != 1)
+            if (!result.processed || result.map_pending || result.map_index != 1)
                 goto done;
         }
         ram = title->scene_binding->scene->work_ram_high;

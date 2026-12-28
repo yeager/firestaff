@@ -23,7 +23,7 @@
 
 typedef struct {
     int calls, accept, valid;
-} TitleSoundProbe;
+} TitleMapProbe;
 
 /* Count requests handled by the retail callback's idle branch. */
 static int observe_bounds_callback(void *context, uint8_t *ram, size_t size,
@@ -510,12 +510,12 @@ done:
     return ok;
 }
 
-static int title_sound_probe(void *context, const Nexus_V1_TitleState0Event *event,
+static int title_map_probe(void *context, const Nexus_V1_TitleState0Event *event,
     uint8_t *ram, size_t size)
 {
-    TitleSoundProbe *probe = context;
+    TitleMapProbe *probe = context;
     ++probe->calls;
-    probe->valid = size == 0x100000u && event->call == NEXUS_V1_TITLE_STATE2_SOUND &&
+    probe->valid = size == 0x100000u && event->call == NEXUS_V1_TITLE_STATE2_MAP_UPLOAD &&
         event->r4 == 0 && ram[0x82d28] == 0 && ram[0x82d29] == 0 &&
         ram[0x82d2a] == 0 && ram[0x82d2b] == 0 &&
         ram[0x82d64] == 0xff && ram[0x82d65] == 0xff &&
@@ -529,16 +529,16 @@ typedef struct {
     unsigned calls;
     int accept, valid;
     uint8_t payload[0x1c00];
-} TitleSourceAudioProbe;
+} TitleSourceMapProbe;
 
-static int title_source_audio_probe(void *context, const Nexus_V1_TitleState0Event *event,
+static int title_source_map_probe(void *context, const Nexus_V1_TitleState0Event *event,
     uint8_t *ram, size_t size)
 {
-    TitleSourceAudioProbe *probe = context;
-    Nexus_V1_TitleSoundTransfer transfer;
+    TitleSourceMapProbe *probe = context;
+    Nexus_V1_TitleMapTransfer transfer;
     ++probe->calls;
-    probe->valid = event->call == NEXUS_V1_TITLE_STATE2_SOUND && !event->r5 &&
-        nexus_v1_title_sound_transfer(probe->dm, probe->dm_size, ram, size, 1,
+    probe->valid = event->call == NEXUS_V1_TITLE_STATE2_MAP_UPLOAD && !event->r5 &&
+        nexus_v1_title_map_transfer(probe->dm, probe->dm_size, ram, size, 1,
             (int32_t)event->r4, &transfer) &&
         transfer.size == sizeof(probe->payload) && transfer.destination == 0x25e5c000u;
     if (!probe->valid || !probe->accept) return 0;
@@ -731,31 +731,31 @@ int main(int argc, char **argv)
             nexus_v1_scene_pool_initialize_from_work_ram(ram, sizeof(ram), 1,
                 vram, sizeof(vram), &head))) { fprintf(stderr, "Input or pool initialization failed\n"); return 1; }
     {
-        static uint8_t sound_ram[0x100000], saved_ram[0x100000];
-        Nexus_V1_TitleSoundTransfer transfer;
-        memset(sound_ram, 0x5a, sizeof(sound_ram));
-        memcpy(saved_ram, sound_ram, sizeof(sound_ram));
-        if (nexus_v1_title_mapd_load_sound_table(title_bin + 0xe278, sizeof(title_bin) - 0xe278,
-                sound_ram, sizeof(sound_ram), 0x060ffffcu) ||
-            nexus_v1_title_mapd_load_sound_table(title_bin + 0xe278, sizeof(title_bin) - 0xe278,
-                sound_ram, sizeof(sound_ram), 0x06082d08u) ||
-            memcmp(sound_ram, saved_ram, sizeof(sound_ram))) return 1;
-        if (!nexus_v1_title_mapd_load_sound_table(title_bin + 0xe278, sizeof(title_bin) - 0xe278,
-                sound_ram, sizeof(sound_ram), 0x060b7ff8u) ||
-            (((uint32_t)sound_ram[0x82d08] << 24) | ((uint32_t)sound_ram[0x82d09] << 16) |
-             ((uint32_t)sound_ram[0x82d0a] << 8) | sound_ram[0x82d0b]) != 0x060b8020u)
+        static uint8_t map_ram[0x100000], saved_map_ram[0x100000];
+        Nexus_V1_TitleMapTransfer transfer;
+        memset(map_ram, 0x5a, sizeof(map_ram));
+        memcpy(saved_map_ram, map_ram, sizeof(map_ram));
+        if (nexus_v1_title_mapd_load_transfer_table(title_bin + 0xe278, sizeof(title_bin) - 0xe278,
+                map_ram, sizeof(map_ram), 0x060ffffcu) ||
+            nexus_v1_title_mapd_load_transfer_table(title_bin + 0xe278, sizeof(title_bin) - 0xe278,
+                map_ram, sizeof(map_ram), 0x06082d08u) ||
+            memcmp(map_ram, saved_map_ram, sizeof(map_ram))) return 1;
+        if (!nexus_v1_title_mapd_load_transfer_table(title_bin + 0xe278, sizeof(title_bin) - 0xe278,
+                map_ram, sizeof(map_ram), 0x060b7ff8u) ||
+            (((uint32_t)map_ram[0x82d08] << 24) | ((uint32_t)map_ram[0x82d09] << 16) |
+             ((uint32_t)map_ram[0x82d0a] << 8) | map_ram[0x82d0b]) != 0x060b8020u)
             return 1;
         /* Hash of the complete relocated MAPD in the retained retail frame. */
         uint64_t hash = UINT64_C(1469598103934665603);
         for (size_t i = 0; i < 0x8c74u; ++i) {
-            hash ^= sound_ram[0xb7ff8u + i];
+            hash ^= map_ram[0xb7ff8u + i];
             hash *= UINT64_C(1099511628211);
         }
         if (hash != UINT64_C(0x5461f5d79b188bb3)) return 1;
         for (int32_t command = 0; command < 5; ++command) {
-            if (!nexus_v1_title_sound_transfer(dm, sizeof(dm), sound_ram, sizeof(sound_ram),
+            if (!nexus_v1_title_map_transfer(dm, sizeof(dm), map_ram, sizeof(map_ram),
                     1, command, &transfer) ||
-                transfer.bytes != sound_ram + 0xb803c + command * 0x1c04 ||
+                transfer.bytes != map_ram + 0xb803c + command * 0x1c04 ||
                 transfer.size != 0x1c00u || transfer.destination != 0x25e5c000u)
                 return 1;
         }
@@ -1042,38 +1042,38 @@ int main(int argc, char **argv)
                     }
                     if (installed && gate == 32 && steps <= 16) {
                         static uint8_t prior_ram[0x100000];
-                        TitleSourceAudioProbe audio = {0};
-                        audio.dm = dm;
-                        audio.dm_size = sizeof(dm);
+                        TitleSourceMapProbe map_probe = {0};
+                        map_probe.dm = dm;
+                        map_probe.dm_size = sizeof(dm);
                         memcpy(prior_ram, source_title.scene_binding->scene->work_ram_high,
                             sizeof(prior_ram));
                         installed = !nexus_v1_title_session_step_frame_from_work_ram(&source_title,
-                            &initial, 1, 0, 0, 0, title_source_audio_probe, &audio, &frame_result) &&
-                            audio.calls == 1 && audio.valid &&
+                            &initial, 1, 0, 0, 0, title_source_map_probe, &map_probe, &frame_result) &&
+                            map_probe.calls == 1 && map_probe.valid &&
                             !memcmp(prior_ram, source_title.scene_binding->scene->work_ram_high,
                                 sizeof(prior_ram));
-                        audio.accept = 1;
+                        map_probe.accept = 1;
                         installed = installed &&
                             nexus_v1_title_session_step_frame_from_work_ram(&source_title,
-                                &initial, 1, 0, 0, 0, title_source_audio_probe, &audio, &frame_result) &&
-                            audio.calls == 2 && audio.valid &&
+                                &initial, 1, 0, 0, 0, title_source_map_probe, &map_probe, &frame_result) &&
+                            map_probe.calls == 2 && map_probe.valid &&
                             frame_result.source_state == 1 && frame_result.zoom_processed &&
-                            frame_result.state2.processed && !frame_result.state2.sound_pending &&
-                            !memcmp(audio.payload, title_bin + 0xe2bcu, sizeof(audio.payload));
+                            frame_result.state2.processed && !frame_result.state2.map_pending &&
+                            !memcmp(map_probe.payload, title_bin + 0xe2bcu, sizeof(map_probe.payload));
                         /* Controlled timer and mask values exercise every source
-                         * sound selection and the state-two exit. */
+                         * map selection and the state-two exit. */
                         unsigned frames = 0, commands = 1;
                         while (installed && source_title.scene_binding->scene->work_ram_high[0x82d1b] == 2 &&
                                frames < 16) {
-                            unsigned previous_calls = audio.calls;
+                            unsigned previous_calls = map_probe.calls;
                             installed = nexus_v1_title_session_step_frame_from_work_ram(&source_title,
-                                &initial, 32, 1, 0, 0, title_source_audio_probe, &audio, &frame_result) &&
+                                &initial, 32, 1, 0, 0, title_source_map_probe, &map_probe, &frame_result) &&
                                 frame_result.source_state == 2;
-                            if (installed && audio.calls != previous_calls) {
-                                installed = audio.calls == previous_calls + 1 && audio.valid &&
-                                    commands < 5 && !memcmp(audio.payload,
+                            if (installed && map_probe.calls != previous_calls) {
+                                installed = map_probe.calls == previous_calls + 1 && map_probe.valid &&
+                                    commands < 5 && !memcmp(map_probe.payload,
                                         title_bin + 0xe2bcu + commands * 0x1c04u,
-                                        sizeof(audio.payload));
+                                        sizeof(map_probe.payload));
                                 ++commands;
                             }
                             ++frames;
@@ -1108,12 +1108,6 @@ int main(int argc, char **argv)
                         }
                     } else {
                         installed = 0;
-                    }
-                    if (installed) {
-                        Nexus_V1_TitleSoundTransfer transfer;
-                        installed = nexus_v1_title_session_sound_transfer(&source_title,
-                            frame_result.state2.sound_command, &transfer) &&
-                            transfer.size == 0x1c00u && transfer.destination == 0x25e5c000u;
                     }
                     if (!installed) fprintf(stderr, "Source title gate failed at %d after %u steps\n",
                         gate, steps);
@@ -1190,6 +1184,11 @@ int main(int argc, char **argv)
         int good = before && after;
         if (good) {
             memcpy(before, title.scene_binding->scene->work_ram_high, 0x100000u);
+            /* This controlled frame uses a separately installed MAPD record
+             * when the platform-only seed has no title allocation. */
+            if (!nexus_v1_title_mapd_load_transfer_table(title_bin + 0xe278,
+                    sizeof(title_bin) - 0xe278, before, 0x100000u, 0x06001000u))
+                good = 0;
             before[0x82d18] = before[0x82d19] = before[0x82d1a] = 0;
             before[0x82d1b] = 1;
             memset(before + 0x64634, 0, 4);
@@ -1222,7 +1221,11 @@ int main(int argc, char **argv)
                 !memcmp(after, title.scene_binding->scene->work_ram_high, 0x100000u);
         }
         if (good) {
-            TitleSoundProbe probe = {0, 0, 0};
+            TitleMapProbe probe = {0, 0, 0};
+            static uint8_t prior_map[NEXUS_V1_TITLE_NBG1_MAP_BYTES];
+            static uint8_t next_map[NEXUS_V1_TITLE_NBG1_MAP_BYTES];
+            Nexus_V1_TitleMapTransfer transfer;
+            good = nexus_v1_title_session_copy_nbg1_map(&title, prior_map, sizeof(prior_map));
             /* The platform bootstrap supplies the retail normal-layer descriptors. */
             static const uint8_t configs[2][32] = {
                 {[1]=1,[5]=1,[6]=1,[12]=0x25,[13]=0xe0,[16]=0x25,[17]=0xe0,
@@ -1236,14 +1239,21 @@ int main(int argc, char **argv)
             }
             good = good && nexus_v1_title_session_update_from_work_ram(&title, before, 0x100000u, 1, &state) &&
                 !nexus_v1_title_session_step_frame_with_input(&title, &state, 1, 1, 32,
-                    0, 0, title_sound_probe, &probe, &owned_result) &&
+                    0, 0, title_map_probe, &probe, &owned_result) &&
                 probe.calls == 1 && probe.valid &&
-                !memcmp(before, title.scene_binding->scene->work_ram_high, 0x100000u);
+                !memcmp(before, title.scene_binding->scene->work_ram_high, 0x100000u) &&
+                nexus_v1_title_session_copy_nbg1_map(&title, next_map, sizeof(next_map)) &&
+                !memcmp(prior_map, next_map, sizeof(prior_map));
             probe.accept = 1;
             if (good) good = nexus_v1_title_session_step_frame_with_input(&title, &state, 1, 1, 32,
-                    0, 0, title_sound_probe, &probe, &owned_result) &&
-                probe.calls == 2 && probe.valid && !owned_result.state2.sound_pending;
-            if (!good) fprintf(stderr, "Zoom sound probe calls=%d valid=%d\n", probe.calls, probe.valid);
+                    0, 0, title_map_probe, &probe, &owned_result) &&
+                probe.calls == 2 && probe.valid && !owned_result.state2.map_pending &&
+                nexus_v1_title_session_map_transfer(&title, 0, &transfer) &&
+                nexus_v1_title_session_copy_nbg1_map(&title, next_map, sizeof(next_map)) &&
+                !memcmp(next_map, transfer.bytes, transfer.size) &&
+                !memcmp(next_map + transfer.size, prior_map + transfer.size,
+                    sizeof(next_map) - transfer.size);
+            if (!good) fprintf(stderr, "Zoom map probe calls=%d valid=%d\n", probe.calls, probe.valid);
         }
         free(before); free(after);
         if (!good) { fprintf(stderr, "Owned title camera dispatch differs\n"); goto done; }

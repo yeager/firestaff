@@ -4543,23 +4543,20 @@ path with that sprite call stubbed, including both completion boundaries.
 
 `nexus_v1_title_state2_apply` stages the state-two stores and supported
 display operations together. It publishes the work RAM only after every
-operation succeeds. The result carries a pending source sound command for
-the caller to deliver through the audio transport. It does not play audio.
-The active fade can subsequently be advanced with `nexus_v1_title_fade_advance`.
+operation succeeds. The result carries a pending MAPD index for the caller
+to upload to NBG1 VRAM. The active fade can subsequently be advanced with
+`nexus_v1_title_fade_advance`.
 
-The title sound transfer resolver follows the loaded command pointer table
-at 06082D08. For the five observed commands it validates the two source
-dimensions and returns the borrowed 7168-byte payload and sound RAM
-destination. The SH verifier checks the original transfer arguments against
-the captured RAM for all five commands. The sound mailbox, driver and SCSP
-execution remain separate from this resolver.
+The map transfer resolver follows the loaded pointer table at 06082D08.
+For the five observed indices it validates the 64x28 dimensions and returns
+the borrowed 7168-byte tilemap and VDP2 destination 25E5C000. The SH verifier
+checks the original transfer arguments against the captured RAM for all
+five indices.
 
-The owned title session exposes `nexus_v1_title_session_step_state2` to
-apply the state-two path and publish the resulting RAM after render
-validation. The caller supplies the current menu presentation and handles
-any returned audio command. The real-data host test exercises a fade
-transition with diagnostic state-two counters and restores the capture.
-The host input loop and other title states still require integration.
+The owned title session applies the map upload when stepping state two.
+The remaining map bytes are preserved. A rejected callback or failed render
+leaves both the work RAM and the map unchanged. The real-data tests exercise
+the upload and the fade transition.
 
 State three waits while the fade descriptor has a nonzero mode. When the
 fade completes, `nexus_v1_title_state3_step` stages state 12 and returns
@@ -4662,12 +4659,11 @@ frame. The real-data M11 test checks the state transitions and fade values
 with diagnostic counter values. Live runtime scheduling and audio transport
 still require integration.
 
-The owned session can resolve a pending title sound command with
-`nexus_v1_title_session_sound_transfer`. The returned payload borrows the
+The owned session can resolve a title map index with
+`nexus_v1_title_session_map_transfer`. The returned tilemap borrows the
 current work RAM and expires on the next session update. M11 verifies the
-source address, length, destination and rejection of an unsupported command
-against the retained retail data. Audio delivery remains the caller's
-responsibility.
+source address, length, destination and rejection of an unsupported index
+against the retained retail data.
 
 The title compositor now accepts the NBG1-only interval with cleared
 sprite priorities and the title background priorities. It uses the existing
@@ -4972,11 +4968,11 @@ original effect plan. The SH-2 verifier
 operations with the retail instructions. M11 checks callback failure rollback
 and successful publication of the selection and queue stores.
 
-The frame dispatcher accepts state-two sound transfers and the state-three
+The frame dispatcher accepts state-two map uploads and the state-three
 full-queue diagnostic through its optional callback. Both run against staged
 RAM. A rejected callback leaves the owned session unchanged. Without a callback,
-the existing state-two pending sound and state-three diagnostic plan remain
-available to callers. The sound callback observes the subtracted timer and
+the state-two map upload is applied locally and the state-three diagnostic
+plan remains available to callers. The map callback observes the subtracted timer and
 previous selection, as in the retail SH-2 routine.
 
 The state-two and state-three SH-2 verifiers compare native control stores and
@@ -5704,7 +5700,7 @@ hardware state.
 
 The general title frame dispatcher now resolves the state-one camera word
 from owned work RAM. When zoom enters state two in the same frame, its
-sound callback runs at the same staged boundary as a direct state-two
+map callback runs at the same staged boundary as a direct state-two
 dispatch. A rejected callback preserves the previous session. The platform
 regression checks both the general zoom path and callback acceptance using
 the retail normal-layer descriptors.
@@ -5712,7 +5708,7 @@ the retail normal-layer descriptors.
 The NBG1 display operation now admits byte five of the descriptor as
 initialized by 06037D98 and observed in the retail work-RAM captures.
 The platform-to-title test uses the bootstrap's own descriptors when
-exercising the immediate zoom-to-sound transition.
+exercising the immediate zoom-to-map transition.
 
 The bootstrap-backed title installer allocates the authenticated TITLE.BIN
 in the high work-RAM arena and registers its category-four resource pointer.
@@ -6366,25 +6362,23 @@ bootstrap. The first state-one camera word is 39 for this retail fixture,
 so the zoom transition remains pending until camera motion is published
 to work RAM. A controlled real-level test now applies northward movement
 through the collision and placement routines until the camera word reaches
-32, then verifies the state-one zoom and state-two sound request. The test
-supplies movement inputs and leaves sound pending. The launcher does not
-yet schedule the original title movement or sound.
+32, then verifies the state-one zoom and state-two map upload. The test
+supplies movement inputs. The launcher does not yet schedule the original
+title movement.
 
-The title sound transfer table is embedded in the MAPD record of TITLE.BIN.
+The title map transfer table is embedded in the MAPD record of TITLE.BIN.
 The five longwords at record offset 0x28 are relative to the table itself.
 In the retained title frame, the loaded record begins at 060B7FF8, the
 table is at 060B8020, and 06082D08 points to the table. The complete loaded
 record differs from the source only in these five relocated pointers.
 
-`nexus_v1_title_mapd_load_sound_table` copies the authenticated record to a
-caller-owned work-RAM allocation, relocates the pointers and publishes the
-table address. The platform session test checks the complete record against
-the retained frame's hash and resolves all five sound payloads. The allocation
-and its lifetime still need to be established in the live startup path.
-The helper does not initialize the audio driver or play the payload.
+`nexus_v1_title_mapd_load_transfer_table` copies the authenticated record
+to a caller-owned work-RAM allocation, relocates the pointers and publishes
+the table address. The platform session test checks the complete record
+against the retained frame's hash and resolves all five tilemaps.
 
-The source bootstrap now applies this relocation inside its existing
-TITLE.BIN allocation. The retained MAPD address agrees with the record's
-offset within that allocation. The bootstrapped title test resolves the
-sound request after the controlled camera crosses the zoom gate. Audio
-transport and playback remain separate from this source binding.
+The source bootstrap applies this relocation inside its existing TITLE.BIN
+allocation. The retained MAPD address agrees with the record's offset within
+that allocation. The bootstrapped title test crosses the zoom gate, verifies
+all five map uploads and advances through the prompt acceptance. The owned
+session publishes each NBG1 upload with the corresponding work-RAM frame.

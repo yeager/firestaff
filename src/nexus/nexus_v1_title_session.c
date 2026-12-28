@@ -729,33 +729,64 @@ static int title_session_apply_state2(const uint8_t *dm, size_t dm_size,
 
 static int title_session_apply_state2_with_calls(struct Nexus_V1_TitleSession *session,
     uint8_t *staged, uint32_t ticks, uint32_t mask, Nexus_V1_TitleState0ApplyCall call,
-    void *context, Nexus_V1_TitleState2Result *output)
+    void *context, Nexus_V1_TitleState2Result *output, uint8_t *map, int *map_updated)
 {
     uint8_t counter[4], timer[4], next_counter[4], next_timer[4];
     memcpy(counter, staged + 0x82d28, sizeof(counter));
     memcpy(timer, staged + 0x82d64, sizeof(timer));
     if (!title_session_apply_state2(session->host.dm, session->host.dm_size,
             staged, ticks, mask, output)) return 0;
-    if (output->sound_pending && call) {
-        Nexus_V1_TitleState0Event event = {NEXUS_V1_TITLE_STATE2_SOUND,
-            (uint32_t)output->sound_command, 0, 0, 1};
+    if (output->map_pending) {
+        Nexus_V1_TitleMapTransfer transfer;
+        if (!nexus_v1_title_map_transfer(session->host.dm, session->host.dm_size,
+                staged, 0x100000u, 1, output->map_index, &transfer) ||
+            transfer.size != 0x1c00u || transfer.destination != 0x25e5c000u)
+            return 0;
+        Nexus_V1_TitleState0Event event = {NEXUS_V1_TITLE_STATE2_MAP_UPLOAD,
+            (uint32_t)output->map_index, 0, 0, 1};
         uint32_t remaining = (((uint32_t)timer[0] << 24) | ((uint32_t)timer[1] << 16) |
             ((uint32_t)timer[2] << 8) | timer[3]) - ticks;
         memcpy(next_counter, staged + 0x82d28, sizeof(next_counter));
         memcpy(next_timer, staged + 0x82d64, sizeof(next_timer));
-        /* The subtraction precedes the sound call. The replacement timer
+        /* The subtraction precedes the map upload. The replacement timer
          * and selection are stored after it. */
         memcpy(staged + 0x82d28, counter, sizeof(counter));
         staged[0x82d64] = (uint8_t)(remaining >> 24);
         staged[0x82d65] = (uint8_t)(remaining >> 16);
         staged[0x82d66] = (uint8_t)(remaining >> 8);
         staged[0x82d67] = (uint8_t)remaining;
-        if (!call(context, &event, staged, 0x100000u)) return 0;
+        memcpy(map, transfer.bytes, transfer.size);
+        *map_updated = 1;
+        if (call && !call(context, &event, staged, 0x100000u)) return 0;
         memcpy(staged + 0x82d28, next_counter, sizeof(next_counter));
         memcpy(staged + 0x82d64, next_timer, sizeof(next_timer));
-        output->sound_pending = 0;
+        output->map_pending = 0;
     }
     return 1;
+}
+
+/* Publish a staged NBG1 upload together with the work-RAM frame. */
+static int title_session_publish_map(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, const uint8_t *ram,
+    const uint8_t *map, int map_updated)
+{
+    struct Nexus_V1_TitleSession *session = title->owned_scene_session;
+    const uint8_t *previous = session->menu.source_nbg1_map;
+    size_t previous_size = session->menu.source_nbg1_map_size;
+    int ok;
+    if (map_updated) {
+        session->menu.source_nbg1_map = map;
+        session->menu.source_nbg1_map_size = sizeof(session->title_nbg1_map);
+    }
+    ok = nexus_v1_title_session_update_from_work_ram(title, ram, 0x100000u, 1, state);
+    session->menu.source_nbg1_map = previous;
+    session->menu.source_nbg1_map_size = previous_size;
+    if (ok && map_updated) {
+        memcpy(session->title_nbg1_map, map, sizeof(session->title_nbg1_map));
+        session->menu.source_nbg1_map = session->title_nbg1_map;
+        session->menu.source_nbg1_map_size = sizeof(session->title_nbg1_map);
+    }
+    return ok;
 }
 
 typedef struct {
@@ -903,19 +934,20 @@ static int title_session_step_state2_with_calls(Nexus_TitleScreen *title,
 {
     struct Nexus_V1_TitleSession *session;
     Nexus_V1_TitleState2Result output;
-    uint8_t *staged;
-    int ok = 0;
+    uint8_t *staged, map[NEXUS_V1_TITLE_NBG1_MAP_BYTES];
+    int ok = 0, map_updated = 0;
     if (!title || !(session = title->owned_scene_session) ||
         title->scene_binding != &session->host || !state || !result ||
         !session->host.dm || !session->ram) return 0;
     staged = malloc(0x100000u);
     if (!staged) return 0;
     memcpy(staged, session->ram, 0x100000u);
+    memcpy(map, session->title_nbg1_map, sizeof(map));
     /* A newly initialized fade starts on the next frame. */
     if (!title_session_apply_state2_with_calls(session, staged, ticks, mask,
-            call, context, &output)) goto done;
+            call, context, &output, map, &map_updated)) goto done;
     if (output.processed &&
-        !nexus_v1_title_session_update_from_work_ram(title, staged, 0x100000u, 1, state))
+        !title_session_publish_map(title, state, staged, map, map_updated))
         goto done;
     *result = output;
     ok = 1;
@@ -931,8 +963,22 @@ int nexus_v1_title_session_step_state2(Nexus_TitleScreen *title,
     return title_session_step_state2_with_calls(title, state, ticks, mask, NULL, NULL, result);
 }
 
-int nexus_v1_title_session_sound_transfer(const Nexus_TitleScreen *title,
-    int32_t command, Nexus_V1_TitleSoundTransfer *transfer)
+int nexus_v1_title_session_copy_nbg1_map(const Nexus_TitleScreen *title,
+    uint8_t *map, size_t map_size)
+{
+    const struct Nexus_V1_TitleSession *session;
+    if (!title || !(session = title->owned_scene_session) ||
+        title->scene_binding != &session->host || !map ||
+        map_size != sizeof(session->title_nbg1_map) ||
+        !session->menu.source_nbg1_map ||
+        session->menu.source_nbg1_map_size != map_size ||
+        map == session->menu.source_nbg1_map) return 0;
+    memmove(map, session->menu.source_nbg1_map, map_size);
+    return 1;
+}
+
+int nexus_v1_title_session_map_transfer(const Nexus_TitleScreen *title,
+    int32_t command, Nexus_V1_TitleMapTransfer *transfer)
 {
     const struct Nexus_V1_TitleSession *session;
     if (!title || !(session = title->owned_scene_session) ||
@@ -943,7 +989,7 @@ int nexus_v1_title_session_sound_transfer(const Nexus_TitleScreen *title,
         (uintptr_t)transfer - (uintptr_t)session->ram < 0x100000u) ||
         ((uintptr_t)transfer < (uintptr_t)session->ram &&
          (uintptr_t)session->ram - (uintptr_t)transfer < sizeof(*transfer))) return 0;
-    return nexus_v1_title_sound_transfer(session->host.dm, session->host.dm_size,
+    return nexus_v1_title_map_transfer(session->host.dm, session->host.dm_size,
         session->ram, 0x100000u, 1, command, transfer);
 }
 
@@ -1243,9 +1289,9 @@ static int title_session_step_zoom_frame_with_calls(Nexus_TitleScreen *title,
 {
     struct Nexus_V1_TitleSession *session;
     Nexus_V1_TitleFrameResult output = {0};
-    uint8_t *ram;
+    uint8_t *ram, map[NEXUS_V1_TITLE_NBG1_MAP_BYTES];
     const uint8_t *p;
-    int ok = 0;
+    int ok = 0, map_updated = 0;
     if (!title || !(session = title->owned_scene_session) ||
         title->scene_binding != &session->host || !session->ram ||
         !session->host.dm || !state || !result) return 0;
@@ -1259,6 +1305,7 @@ static int title_session_step_zoom_frame_with_calls(Nexus_TitleScreen *title,
     ram = malloc(0x100000u);
     if (!ram) return 0;
     memcpy(ram, session->ram, 0x100000u);
+    memcpy(map, session->title_nbg1_map, sizeof(map));
     p = ram + 0x82d18;
     output.source_state = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
         ((uint32_t)p[2] << 8) | p[3];
@@ -1269,10 +1316,9 @@ static int title_session_step_zoom_frame_with_calls(Nexus_TitleScreen *title,
     }
     /* The source falls through to the state-two test even if zoom was skipped. */
     if (!title_session_apply_state2_with_calls(session, ram, ticks, mask,
-            call, context, &output.state2)) goto done;
+            call, context, &output.state2, map, &map_updated)) goto done;
     output.processed = output.zoom_processed || output.state2.processed;
-    if (output.processed &&
-        !nexus_v1_title_session_update_from_work_ram(title, ram, 0x100000u, 1, state))
+    if (output.processed && !title_session_publish_map(title, state, ram, map, map_updated))
         goto done;
     title_session_outer_handoff(session->ram, &output);
     *result = output;
@@ -1599,7 +1645,7 @@ static int title_session_load_resource(const Nexus_TitleScreen *title,
     /* MAPD is relocated in the loaded TITLE.BIN allocation. The retained
      * title frame places the record at 060B7FF8 within that allocation. */
     if (size < 0xe278u + 0x8c74u ||
-        !nexus_v1_title_mapd_load_sound_table(title->retail_menu_source_bytes + 0xe278u,
+        !nexus_v1_title_mapd_load_transfer_table(title->retail_menu_source_bytes + 0xe278u,
             size - 0xe278u, ram, 0x100000u, address + 0xe278u)) return 0;
     record = ram + 0x798d4;
     record[0] = (uint8_t)(address >> 24);
