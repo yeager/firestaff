@@ -10954,6 +10954,37 @@ only from the two sides. Setting its attack bit changed only the front.
 The close view from the east still crops the lower loop at the screen
 edge. Moving encounters and matched emulator frames remain open.
 
+## CSB Modern Couatl G625 rear pose
+
+ReDMCSB `DUNVIEW.C` G0219:1640 and F0115:5313-5331,5356-5359
+with `DUNGEON.C` G0243:706 select G625 at delta zero even if
+the group is attacking. Both F31 editions decode a 64 by 96 image
+with indexed FNV-1a `833dc674`. CSB reuses the shared Bob rear
+sample, tapers the inside bends and raises both wings above the
+head. The fork reaches the bottom row. The back shows dark bands
+and the turn low on the left shows the gold belly. The last grey
+tile now also supplies inks 1 and 2 at its edges.
+
+Unlit silhouette intersection over union including the painted shadows
+rose from 2239/3425 to 2274/2977. Visible ink matches rose from 663
+to 1169. Cyan matches rose from 259 to 477 and blue from 49 to 116.
+Both masks are `7cf7`. The placement of the grey marks and the
+painted floor and wing shadows remain approximate.
+
+Repeated runs of `python3 tools/csb_models/export_couatl_profile.py`
+matched byte for byte. GCC and Clang positions matched Bob within
+0.00002 native units. The 3,258 vertices and 6,292 triangles formed
+56 closed components in contact. The previous rear coil had 69
+intersecting triangle pairs without shared vertices. The new pose had
+none and all 2,048 coil triangles faced their smooth normals. G623,
+G624 and G626 retained byte-identical vertex packets.
+
+Shared geometry and original scene checks passed. Default and
+software GL probes on F31E and F31J checked all four views and
+restored the original Rockpile frame. On MINI map 5 only the rear
+view north from (26,23) changed in either edition. Controlled camera
+checks did not cover natural turns or matching emulator frames.
+
 ## CSB Modern Couatl poses and square bounds
 
 ReDMCSB `DUNVIEW.C` G0219:1640 and F0115:5321-5360,5465-5468

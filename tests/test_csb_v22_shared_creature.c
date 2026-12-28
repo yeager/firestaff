@@ -130,7 +130,7 @@ int main(void)
                     const float unit = type == 23 ? 0.99f/97 : type == 13 ? 0.99f/96 : 0.9f/82;
                     float top = 0, bottom = 1, left = 0, right = 0;
                     int near_tip = 0, far_tip = 0, fin = 0;
-                    int high_wing = 0, low_wing = 0, tongue = 0;
+                    int high_wing = 0, low_wing = 0, tongue = 0, rear_head = 0;
                     int upper_fixed = 0, upper_finger = 0, lower_fixed = 0, lower_finger = 0;
                     unsigned planted = 0;
                     for (int i = 0; i < count; ++i) {
@@ -144,6 +144,17 @@ int main(void)
                             high_wing += x > 60 && row < 12;
                             low_wing += x < 3 && row > 54 && row < 65;
                             tongue += x > 40 && row > 45 && row < 50 && v[2] > 43*unit;
+                        }
+                        if (type == 13 && direction == 0) {
+                            /* DUNVIEW.C G0219:1640, F0115:5356-5359.
+                             * In G625 the raised wings clear the skull and
+                             * both branches of the fin reach the floor. */
+                            float x = 32 + v[0]/unit, row = 96 - v[1]/unit;
+                            if (x > 19 && x < 44 && v[2] < -12*unit) assert(row >= 20);
+                            rear_head += x > 14 && x < 25 && row >= 21 && row < 32 &&
+                                        v[2] < -16*unit;
+                            near_tip += row > 93 && x < 30;
+                            far_tip += row > 93 && x > 43;
                         }
                         if (type == 13 && (direction & 1)) {
                             float x = 55.5f + v[0]*111/0.98f, row = 93 - v[1]/unit;
@@ -241,6 +252,10 @@ int main(void)
                                lower_fixed > 80 && lower_finger > 100);
                     if (type == 13 && direction == 2 && !attack) {
                         assert(high_wing > 280 && low_wing > 120 && tongue > 75);
+                        check_couatl_coil(vertices, count);
+                    }
+                    if (type == 13 && direction == 0) {
+                        assert(rear_head > 4200 && near_tip > 35 && far_tip > 35);
                         check_couatl_coil(vertices, count);
                     }
                     if (type == 13 && (direction & 1))
@@ -775,6 +790,15 @@ int main(void)
         }
         if (type == 3 || type == 4 || type == 13 || type == 16 || type == 17 ||
             type == 22 || type == 23) {
+            if (type == 13) {
+                /* Flanking marks in the final G625 tile. */
+                for (int ink = 1; ink <= 2; ++ink) {
+                    int x = ink == 1 ? 456 : 552;
+                    const uint8_t *pixel = texture + (320*576 + x)*4;
+                    for (int c = 0; c < 3; ++c)
+                        assert(pixel[c] == (uint8_t)(palette[ink][c]*(255.0f/63.0f)));
+                }
+            }
             const int eye[] = {9, 10, 0, 8, 11, 15, 7, 6, 13, 12, 5, 3};
             const int hound[] = {0, 12, 8, 11, 1, 15, 3, 15};
             const int couatl[] = {6, 14, 0, 4, 15, 3, 8, 11, 7, 10, 5, 12};

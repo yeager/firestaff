@@ -1,4 +1,4 @@
-# CSB G623 (s = 0) and G624 (s = -1) on the shared Bob 13-couatl.pipe.
+# CSB G623 (s = 0), G624 (s = -1) and G625 (s = 1) on the shared Bob 13-couatl.pipe.
 # Units are original columns, rows down from the top, and depth in rows.
 # The shared spine has four segments per interval between its 17 knots.
 # Each knot moves the section centre and scales its cross section.
@@ -18,7 +18,17 @@ front_guide = [
     (1.4039,-0.3053,0.6274), (-1,-1.7028,0.876), (-0.8,-1.8,0.776),
     (1,-1,0.898), (2.5,-0.1,0.95), (3.45,-0.2,0.978),
     (3.95,0,1.108), (4,1.8,0.892)]
-sections = spline(side_guide if s<0 else front_guide,n=4)
+# G625 turns away. The high arch passes between the wing roots.
+# Narrow the inner turns near sections 44 and 56 before bending them.
+rear_guide = [
+    (0.25,-1.45,1), (0.75,1.4,1.1875), (0.76,4.85,1.209),
+    (0.68,3.56,1.1839), (1.7,0.45,0.91175), (1.45,-2.3,0.66625),
+    (-0.1800001,0.2499999,0.965), (-1.261494,0.3790401,0.6990937), (-1.747268,1.704846,0.8975171),
+    (-1.682295,2.762617,0.6368233), (0.4422894,0.9966388,0.8997548), (0.2407028,-0.8417312,0.5917821),
+    (2.580041,0.5125147,0.7801251), (0.7983034,-0.86288,0.829681), (2.026463,0.2987151,0.5459493),
+    (0.5530567,2.210421,0.9138467), (0.25,3.2,0.88275)]
+guide = rear_guide if s>0 else (side_guide if s<0 else front_guide)
+sections = spline(guide,n=4)
 def coil_point(q,c,k) = (c[0]+k[0]+(q[0]-c[0])*k[2],c[1]+k[1]+(q[1]-c[1])*k[2],c[2]+(q[2]-c[2])*k[2])
 
 # Sweep the two wings about their own roots, keeping the spars,
@@ -45,6 +55,18 @@ muzzle = hinge((31.25,37.48,24.09),(0.146663,-0.096222,-0.168919),
     (0.022058,-0.077396,-0.065211),sections[64][0],sections[64][1])
 def tongue_joint(d) = ((muzzle[0][0],muzzle[0][1],muzzle[0][2]+0.205,muzzle[0][3]-29*0.205),
     (muzzle[1][0],muzzle[1][1],muzzle[1][2]+0.09,muzzle[1][3]-29*0.09+d))
+
+# The two G625 wings reach the top corners. Hold the tongue against
+# the far side of the muzzle and tilt the fin down to the last row.
+rear_right = hinge((33.73,30.84,-7.62),(-0.077844,-0.097307,0),
+    (0,-0.00408,-0.05956),-0.35,1.3)
+rear_left = hinge((30,31.35,-7.6),(-0.028779,0.163262,0.051766),
+    (0.096705,-0.268948,-0.253475),2.7,0.65)
+rear_fin = hinge((35.9,82.9,11.8),(0.0533,0,0),
+    (0,0.112577,0.013685),sections[0][0],sections[0][1])
+rear_head = hinge((27.86,24.88,-18.61),(-0.21244,0.05,0.3922),
+    (0.0487,-0.36086,-0.1015),sections[64][0],sections[64][1])
 print(sections)
 print([near_wing,far_wing,tail_fin] if s<0 else
-    [low_wing,high_wing,front_fin,muzzle,tongue_joint(0.9),tongue_joint(0)])
+    ([rear_right,rear_left,rear_fin,rear_head] if s>0 else
+    [low_wing,high_wing,front_fin,muzzle,tongue_joint(0.9),tongue_joint(0)]))

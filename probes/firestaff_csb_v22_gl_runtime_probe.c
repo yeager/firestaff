@@ -912,7 +912,6 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
     static const uint8_t eye[] = {9, 10, 0, 8, 11, 15, 7, 6, 13, 12, 5, 3};
     static const uint8_t hound[] = {0, 12, 8, 11, 1, 15, 3, 15};
     static const uint8_t rive[] = {13, 15, 0, 8, 11, 12};
-    static const uint8_t couatl[] = {6, 14, 0, 4, 15, 3, 8, 11, 7, 10, 5, 12};
     static const uint8_t vexirk[] = {1, 8, 0, 11};
     static const uint8_t ant[] = {9, 10, 0, 14, 8, 15, 3, 5, 12, 13};
     static const uint8_t muncher[] = {3, 5, 0, 8, 15, 11, 12, 13};
@@ -920,16 +919,16 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
     static const uint8_t chaos[] = {12, 1, 0, 9, 8, 11, 13, 10, 2};
     const uint8_t *slots = type == 1 ? slime : type == 3 ? eye :
                            type == 4 ? hound : type == 8 ? rive :
-                           type == 13 ? couatl : type == 14 ? vexirk :
+                           type == 14 ? vexirk :
                            type == 16 ? ant : type == 22 ? viper :
                            type == 23 ? chaos : muncher;
     const size_t slot_count = type == 1 ? sizeof(slime) : type == 3 ? sizeof(eye) :
                               type == 4 ? sizeof(hound) : type == 8 ? sizeof(rive) :
-                              type == 13 ? sizeof(couatl) : type == 14 ? sizeof(vexirk) :
+                              type == 14 ? sizeof(vexirk) :
                               type == 16 ? sizeof(ant) : type == 22 ? sizeof(viper) :
                               type == 23 ? sizeof(chaos) : sizeof(muncher);
     const int rows = type == 14 ? 1 :
-                     type == 3 || type == 13 || type == 16 || type == 22 || type == 23 ? 3 : 2;
+                     type == 3 || type == 16 || type == 22 || type == 23 ? 3 : 2;
     /* G0219:1627..1629,1633,1640 pack clear indices D, B, B, D and D. */
     const uint8_t clear = type == 1 || type == 2 ? 11 :
                           type == 0 || type == 6 || type == 13 ? 13 : 4;
@@ -948,7 +947,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {8, 607, 64, 13, 2, 0, 100}, {8, 608, 64, 93, 2, 1, 100},
         {11, 617, 53, 80, 2, 0, 77}, {11, 618, 64, 99, 2, 1, 74},
         {13, 623, 64, 96, 2, 0, 75}, {13, 624, 111, 93, 3, 0, 69},
-        {13, 625, 64, 96, 0, 0, 63}, {13, 626, 64, 90, 2, 1, 65},
+        {13, 625, 64, 96, 0, 0, 75}, {13, 626, 64, 90, 2, 1, 65},
         {14, 630, 64, 56, 2, 1, 84},
         {16, 635, 63, 80, 2, 0, 71}, {16, 636, 56, 74, 3, 0, 79},
         {16, 637, 62, 80, 0, 0, 71}, {16, 638, 49, 74, 2, 1, 70},
@@ -967,8 +966,9 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
     const float unit = 0.9f / 82.0f;
     int ok = 0, checked = 0;
     uint8_t *atlas = NULL;
-    if (type == 0 || type == 2 || type == 6 || type == 11 || type == 20 || type == 26) {
-        /* These models use continuous UVs. Recover DAC indices
+    if (type == 0 || type == 2 || type == 6 || type == 11 || type == 13 ||
+        type == 20 || type == 26) {
+        /* Continuous UVs or subdivided tiles. Recover DAC indices
          * from the generated atlas with a distinct red level per ink. */
         uint8_t palette[16][3] = {{0}};
         for (int i = 0; i < 16; ++i) palette[i][0] = 4*i;
@@ -1078,6 +1078,11 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                     cyan += projected == 4 && source == 4;
                     lip += projected == 3 && source == 3;
                 }
+                if (item == 625) {
+                    /* The head clears the 21-row gap between the wings. */
+                    wing_gap += y < 21 && x >= 26 && x < 38 && projected != clear;
+                    cyan += projected == 4 && source == 4;
+                }
                 if (item == 624) {
                     /* The blue and cyan primaries meet below row five.
                      * The forked tail reaches up to row 52. */
@@ -1117,7 +1122,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
             }
         }
         if (type == 13) {
-            /* G623 uses every original ink. Other poses need both
+            /* G623 and G625 use every original ink. Other poses need both
              * wing tones and the bite must show white teeth. */
             printf("CSB Couatl G%d: overlap=%d/%d colors=%04x/%04x white=%d\n",
                    item, intersection, combined, mesh_colors, source_colors, white);
@@ -1128,6 +1133,12 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                        wing_tips, cyan, blue, lip, red);
                 if (mesh_colors != source_colors || wing_tips < 225 ||
                     cyan < 220 || blue < 175 || lip != 2 || red < 4) goto done;
+            }
+            if (item == 625) {
+                printf("CSB G625 gap=%d cyan=%d blue=%d black=%d yellow=%d\n",
+                       wing_gap, cyan, blue, dark, yellow_hits);
+                if (mesh_colors != source_colors || wing_gap || cyan < 455 ||
+                    blue < 100 || dark < 240 || yellow_hits < 20) goto done;
             }
             if (item == 624) {
                 printf("CSB G624 tips=%d gap=%d cyan_fin=%d blue=%d\n",

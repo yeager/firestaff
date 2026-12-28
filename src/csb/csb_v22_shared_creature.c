@@ -168,17 +168,22 @@ static int couatl_joint(unsigned i)
     return i >= 3020;               /* coverts */
 }
 
-/* ReDMCSB DUNVIEW.C G0219:1640, F0115:5313-5331,5387-5394,5465-5468
- * and DUNGEON.C G0243:706 give G623 for the resting front and G624
- * for the profile. The viewport applies the reflection. The bottom
- * nine and five rows respectively contain only painted floor shadow. */
+/* ReDMCSB DUNVIEW.C G0219:1640, F0115:5313-5331,5356-5359,
+ * 5387-5394,5465-5468 and DUNGEON.C G0243:706 give G623 for the
+ * resting front, G624 for the profile and G625 for the rear even
+ * with the attack bit set. Only the rear uses all 96 rows. Turn its
+ * X and Z axes here to read Bob's offsets in view coordinates. */
 static int couatl_pose(DM1ModernCreatureMesh *mesh, float centre, float width,
-                       int front)
+                       int delta)
 {
-    const float columns = front ? 64 : 111, rows = front ? 87 : 88;
+    const int side = delta == 3, rear = delta == 0;
+    const float sign = rear ? -1 : 1;
+    const float columns = side ? 111 : 64, rows = rear ? 96 : side ? 88 : 87;
     const float column = width/columns, row = 1.8f/rows, depth = 1.8f/96;
-    const float (*sections)[3] = front ? couatl_front_sections : couatl_sections;
-    const float (*joints)[2][4] = front ? couatl_front_joints : couatl_joints;
+    const float (*sections)[3] = rear ? couatl_rear_sections :
+                                 side ? couatl_sections : couatl_front_sections;
+    const float (*joints)[2][4] = rear ? couatl_rear_joints :
+                                  side ? couatl_joints : couatl_front_joints;
     if (mesh->vertexCount != 3258 || mesh->indexCount != 18876) return 0;
     for (unsigned i = 0; i < mesh->indexCount; ++i)
         if (mesh->indices[i] >= mesh->vertexCount) return 0;
@@ -194,35 +199,35 @@ static int couatl_pose(DM1ModernCreatureMesh *mesh, float centre, float width,
         for (int j = 0; j < 16; ++j) {
             ring[j].x += (ring[j].x - x/16)*(k[2]-1);
             ring[j].y += (ring[j].y - y/16)*(k[2]-1) - k[1]*row;
-            ring[j].z += (ring[j].z - z/16)*(k[2]-1) + (front ? 0 : k[0]*column);
-            if (front) ring[j].x += k[0]*column;
+            ring[j].z += (ring[j].z - z/16)*(k[2]-1) + (side ? k[0]*column : 0);
+            if (!side) ring[j].x += sign*k[0]*column;
         }
     }
     for (unsigned i = DM1_MODERN_COUATL_COIL; i < mesh->vertexCount; ++i) {
         int joint = couatl_joint(i);
         if (joint < 0) {
-            if (!front) continue;
+            if (side) continue;
             /* The shared front uses separate tongue and fork pieces. */
-            joint = i < 1082 ? 4 : i < 1127 ? 5 : 3;
+            joint = rear ? 3 : i < 1082 ? 4 : i < 1127 ? 5 : 3;
         }
         DM1ModernCreatureVertex *v = mesh->vertices + i;
-        float *axis = front ? &v->x : &v->z;
-        float x = columns*0.5f + (*axis-centre)/column, y = rows - v->y/row;
-        float z = (front ? v->z : -v->x)/depth;
+        float *axis = side ? &v->z : &v->x;
+        float x = columns*0.5f + (sign*(*axis)-centre)/column, y = rows - v->y/row;
+        float z = (side ? -v->x : sign*v->z)/depth;
         const float *a = joints[joint][0], *b = joints[joint][1];
-        *axis += column*(a[0]*x + a[1]*y + a[2]*z + a[3]);
+        *axis += sign*column*(a[0]*x + a[1]*y + a[2]*z + a[3]);
         v->y -= row*(b[0]*x + b[1]*y + b[2]*z + b[3]);
     }
     /* Rebuild area-weighted normals on the moved Bob parts.
      * Each part has its own indices. G624 keeps the original head. */
     for (unsigned i = 0; i < mesh->vertexCount; ++i) {
         DM1ModernCreatureVertex *v = mesh->vertices + i;
-        if (front || i < DM1_MODERN_COUATL_COIL || couatl_joint(i) >= 0)
+        if (!side || i < DM1_MODERN_COUATL_COIL || couatl_joint(i) >= 0)
             v->nx = v->ny = v->nz = 0;
     }
     for (unsigned i = 0; i < mesh->indexCount; i += 3) {
         unsigned first = mesh->indices[i];
-        if (!front && first >= DM1_MODERN_COUATL_COIL && couatl_joint(first) < 0) continue;
+        if (side && first >= DM1_MODERN_COUATL_COIL && couatl_joint(first) < 0) continue;
         DM1ModernCreatureVertex *a = mesh->vertices + first;
         DM1ModernCreatureVertex *b = mesh->vertices + mesh->indices[i+1];
         DM1ModernCreatureVertex *c = mesh->vertices + mesh->indices[i+2];
@@ -237,7 +242,7 @@ static int couatl_pose(DM1ModernCreatureMesh *mesh, float centre, float width,
         }
     }
     for (unsigned i = 0; i < mesh->vertexCount; ++i) {
-        if (!front && i >= DM1_MODERN_COUATL_COIL && couatl_joint(i) < 0) continue;
+        if (side && i >= DM1_MODERN_COUATL_COIL && couatl_joint(i) < 0) continue;
         DM1ModernCreatureVertex *v = mesh->vertices + i;
         float len = sqrtf(v->nx*v->nx + v->ny*v->ny + v->nz*v->nz);
         if (!(len > 0)) return 0;
@@ -248,6 +253,43 @@ static int couatl_pose(DM1ModernCreatureMesh *mesh, float centre, float width,
     return 1;
 }
 
+/* F31E/J G625 exposes the dark back, the yellow turn low on the
+ * left and cyan wing vanes bordered in blue. Keep the bands attached
+ * to the 16-point rings of 13-couatl.pipe as the spine turns. */
+static unsigned couatl_rear_slot(unsigned i, const DM1ModernCreatureVertex *v)
+{
+    if (i < DM1_MODERN_COUATL_COIL) {
+        const unsigned ring = i/16, scale = i%16, band = (2*ring + scale)%7;
+        if (ring >= 7 && ring <= 12 && (scale < 4 || scale >= 14))
+            return scale == 14 || !(ring%3) ? 10 : 7;
+        /* Small grey scales at the upper bend and on the neck. */
+        if (ring == 48 && scale == 13) return 12;
+        if ((ring == 49 || ring == 50) && (scale == 12 || scale == 3)) return 13;
+        if ((ring == 54 || ring == 60) && scale == 14) return 11;
+        if (ring >= 20) {
+            if ((scale == 2 || scale == 11) && v->nz > -0.7f) return 9;
+            if (band == 2 || band == 4 || band == 6 ||
+                ((scale == 6 || scale >= 14) && band != 1)) return 2;
+        }
+        return !band ? 9 : band == 1 && !(ring%3) ? 8 : 0;
+    }
+    if (i < 2183) return v->ny < -0.85f ? 7 : 9;
+    if (i < 2303) {
+        unsigned edge = (i - 2183)%12;
+        if (i < 2243) {
+            if (v->nx > 0.76f && v->ny > 0.1f) return 0;
+            return !edge || edge == 11 || v->nx < -0.16f ? 1 : 3;
+        }
+        if (v->nx < -0.3f && edge >= 8) return 0;
+        return edge <= 5 || v->nx > 0.65f ? 1 : 3;
+    }
+    if (i < 2383) return 0; /* spars */
+    if (i < 2623) return 3; /* vanes */
+    if (i < 2674) return v->ny < -0.77f ? 1 : 3; /* fork */
+    if (i < 2782) return 9;
+    return 1; /* coverts */
+}
+
 /* Bob part boundaries are checked by bake_dm1_bob_creatures.py for
  * 13-couatl.pipe. Keep each triangle inside one CSB palette tile. */
 static unsigned couatl_slot(const DM1ModernCreatureMesh *mesh, unsigned i,
@@ -255,6 +297,7 @@ static unsigned couatl_slot(const DM1ModernCreatureMesh *mesh, unsigned i,
 {
     const unsigned index = mesh->indices[i];
     const DM1ModernCreatureVertex *v = &mesh->vertices[index];
+    if (delta == 0) return couatl_rear_slot(index, v);
     const int front = delta == 2 && !attack;
     if (index < DM1_MODERN_COUATL_COIL) {
         /* G626 turns the gold belly towards the party on the rising
@@ -295,7 +338,7 @@ static unsigned couatl_slot(const DM1ModernCreatureMesh *mesh, unsigned i,
             return 0;
         return joint == 1 && v->ny > -0.3f ? 3 : 1;
     }
-    /* G623 banks the right wing towards us. G625 and G626 show
+    /* G623 banks the right wing towards us. G626 shows
      * the cyan upper surfaces with a narrow blue trailing edge. */
     if (index >= 2623 && index < 2674) return 3;
     if (front) {
@@ -843,8 +886,8 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         if (!(right > left)) { free(mesh); return 0; }
         centre = 0.5f * (left + right);
         stretch = width / (right - left);
-        if (type == 13 && (delta == 3 || (delta == 2 && !attack)) &&
-            !couatl_pose(mesh, centre/scale, (right-left)/scale, delta == 2)) {
+        if (type == 13 && !attack &&
+            !couatl_pose(mesh, centre/scale, (right-left)/scale, delta)) {
             free(mesh);
             return 0;
         }
@@ -929,8 +972,15 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
             unsigned first = mesh->indices[i - i%3];
             unsigned slot = type == 13 ? couatl_slot(mesh, i - i%3, delta, attack) :
                 chaos_slot(&mesh->vertices[first], first, delta, attack);
-            out[3] = (slot%4 + 0.5f) / 4;
-            out[4] = (slot/4 + 0.5f) / 3;
+            /* G625 adds dark greys 1 and 2 either side of the grey
+             * C tile. Its centre stays at x=504 for every pose. */
+            if (type == 13 && slot >= 12) {
+                out[3] = (slot == 12 ? 456.0f : 552.0f)/576;
+                out[4] = 320.0f/384;
+            } else {
+                out[3] = (slot%4 + 0.5f) / 4;
+                out[4] = (slot/4 + 0.5f) / 3;
+            }
         }
         if (giggler) {
             const DM1ModernCreatureSurface *s = &giggler->surfaces[giggler->corners[i]];
@@ -1555,6 +1605,8 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
                       : type == 13 ? couatl_lower[(row - 1)*4 + material]
                       : type == 16 ? ant_lower[(row - 1)*4 + material]
                       : type == 8 ? rive_lower[material] : muncher_lower[material];
+            if (type == 13 && row == 2 && material == 3)
+                color = x < 480 ? 1 : x >= 528 ? 2 : 12;
             size_t dst = ((size_t)y * 576u + x) * 4u;
             if (type == 14 && material == 0 && y >= 98 && y <= 178) {
                 /* Reconstruct the narrow sash edges at subpixel scale.
