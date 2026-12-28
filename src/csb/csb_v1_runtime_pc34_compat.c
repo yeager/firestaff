@@ -30360,6 +30360,9 @@ static void csb_v1_runtime_requeue_square_state_event(
     (void)dm1v1_event_add(&profile->timeline_queue, &event);
 }
 
+static void csb_v1_runtime_party_crossing_projectile_f0266(
+    CSB_V1_RuntimeProfile *profile, int nx, int ny);
+
 static void csb_v1_runtime_apply_open_square_party_consequences(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_DispatchRecord_V1 *record,
@@ -30384,8 +30387,10 @@ static void csb_v1_runtime_apply_open_square_party_consequences(
     result.old_party_y = record->mapY;
     result.old_party_dir = profile->party_dir & 3;
     /* F0249 calls F0267 with the same source and destination. After
-     * resolving the chain, F0267 records scent on a location change and
+     * F0266 scans that source before F0267 resolves the chain. F0267
+     * records scent on a location change and
      * processes source/final F0276 sensors, including a same-square turn. */
+    csb_v1_runtime_party_crossing_projectile_f0266(profile, record->mapX, record->mapY);
     csb_v1_runtime_apply_destination_chain(profile, &result, 0);
     if (!csb_v1_runtime_party_at_move_source(profile, &result)) {
         csb_v1_runtime_record_party_scent(profile, result.old_party_level, result.old_party_x,
@@ -45079,13 +45084,14 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
     uint8_t *raw_before = NULL;
     int x, y, level, primary, slots[PROJECTILE_LIST_CAPACITY];
     int targets[PROJECTILE_LIST_CAPACITY];
-    int i, count = 0;
+    int i, count = 0, same_square;
 
     if (!profile || !profile->party_state_valid ||
         !profile->csbwin_random_seed_valid || !(d = profile->dungeon_handle))
         return;
     x = profile->party_x; y = profile->party_y; level = profile->current_level;
-    if (abs(nx - x) + abs(ny - y) != 1) return;
+    same_square = nx == x && ny == y;
+    if (!same_square && abs(nx - x) + abs(ny - y) != 1) return;
     {
         int a = csb_v1_dungeon_get_raw_square(d, level, x, y);
         int b = csb_v1_dungeon_get_raw_square(d, level, nx, ny);
@@ -45093,7 +45099,11 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
          * destination. F0366 can leave an open door or fake wall as well
          * as a corridor or closed pit. F0266 scans both Thing lists before
          * F0267 processes destination geometry or transit. */
-        if (d->square_bytes != 1 || a < 0 || b < 0 ||
+        if (same_square && d->square_bytes == 1 && a >= 0 &&
+            (a & 8) && (((a >> 5) & 7) == 2 || ((a >> 5) & 7) == 5)) {
+            /* F0249 calls F0267 on the newly opened pit/teleporter.
+             * F0266 scans the source even without an adjacent destination. */
+        } else if (same_square || d->square_bytes != 1 || a < 0 || b < 0 ||
             !(((a >> 5) & 7) == 1 || (((a >> 5) & 7) == 2 && !(a & 8)) ||
               /* F0366 takes stairs immediately only for a backward
                * command. Other exits call F0267 with this source.
@@ -45111,7 +45121,7 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
     primary = nx > x ? 1 : nx < x ? 3 : ny > y ? 2 : 0;
     /* F0266 walks each square's intrusive list in order. The source
      * map fills empty leading cells only after the destination map is built. */
-    for (i = 0; i < 2; ++i) {
+    for (i = 0; i < (same_square ? 1 : 2); ++i) {
         int px = i ? nx : x, py = i ? ny : y;
         int thing = csb_v1_dungeon_get_first_thing(d, level, px, py);
         int mask = csb_v1_runtime_party_champion_cell_mask(profile);
@@ -45158,7 +45168,9 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
                     p->projectileSubtype == PROJECTILE_SUBTYPE_POISON_CLOUD))) ||
                 !csb_v1_runtime_projectile_has_f0216_source(profile->variant_id, p, d))
                 return;
-            if (!i) {
+            if (same_square) {
+                target = cell;
+            } else if (!i) {
                 target = cell;
                 if (!(mask & (1 << target))) {
                     if (target == primary) target = (primary + 3) & 3;

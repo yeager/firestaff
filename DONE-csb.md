@@ -21272,3 +21272,17 @@ first fallback failed against the previous runtime. The focused MINI
 test and controlled F31E/J door, fake-wall and stair crossing tests pass
 afterward. The fixture controls formation and projectile placement;
 natural combat timing remains unverified.
+
+## CSB F0266 impacts when a pit opens under the party
+
+TIMELINE.C F0249:1388-1390 calls F0267 with identical source and
+destination coordinates. MOVESENS.C F0267 calls F0266 before resolving
+the newly opened square. F0266 scans the source even when the squares
+are identical, using the exact champion cell without an adjacent pass.
+
+The original MINI fixture opens a controlled pit beneath the party with
+an owned C14. Before the fix the matching projectile remained active.
+Afterward it is retired and its C05 lands below the pit; a projectile
+in a different cell remains active. Existing controlled F31E/J crossing
+tests also pass. Natural encounters and other unsupported projectile
+chains remain unverified.
