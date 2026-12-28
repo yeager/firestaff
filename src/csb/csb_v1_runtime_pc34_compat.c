@@ -17780,8 +17780,10 @@ static int csb_v1_runtime_process_object_wall_sensors_at(
     }
     if (pending_local_effect == DM1_EFFECT_CLEAR ||
         pending_local_effect == DM1_EFFECT_TOGGLE) {
+        /* F0276:1790 passes CM1_CELL_ANY to F0272, even on a wall.
+         * F0271 therefore rotates the full sensor run across cells. */
         (void)csb_v1_runtime_rotate_wall_cell_sensors(
-            dungeon, level, map_x, map_y, cell);
+            dungeon, level, map_x, map_y, -1);
     }
     return success;
 }

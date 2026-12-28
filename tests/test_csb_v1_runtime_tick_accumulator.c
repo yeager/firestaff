@@ -23315,7 +23315,7 @@ static void test_f0276_object_local_rotation(void)
 
     for (wall = 0; wall <= 1; ++wall) {
         uint16_t first = (uint16_t)((2u << 14) | (3u << 10));
-        uint16_t second = (uint16_t)(((wall ? 2u : 3u) << 14) |
+        uint16_t second = (uint16_t)((3u << 14) |
                                      (3u << 10) | 4u);
         int dropped;
         make_real_format_c011_rotation_dungeon(&dungeon, raw, sizeof(raw));
@@ -23340,7 +23340,7 @@ static void test_f0276_object_local_rotation(void)
                        : csb_v1_runtime_drop_leader_hand_for_view_cell_pc34(&profile, 2);
         CHECK(dropped, "F0276 fixture drops an object");
         CHECK(test_get_le16(raw, 66) == second,
-              "F0271 rotates matching wall cell or all floor sensors");
+              "F0276 rotates the full sensor run on wall or floor");
         CHECK(profile.timeline_queue.eventCount == 0,
               "F0276 local rotation does not schedule a remote event");
     }
@@ -25767,6 +25767,110 @@ static int test_original_f0373_alcove_group_guard(const char *path)
  * and the two leading destination cells before F0267 commits movement. */
 /* Original C001 and C01 records, with a controlled live C15 and target.
  * F0267 invokes F0276 at the destination of a teleported C15. */
+/* F0276 passes CM1_CELL_ANY to F0272 for wall object arrivals. */
+static int test_original_f0276_wall_rotation(const char *path)
+{
+    static const int dx[4]={0,1,0,-1}, dy[4]={-1,0,1,0};
+    CSB_V1_DungeonData d;
+    CSB_V1_RuntimeProfile p;
+    uint8_t bytes[32684];
+    FILE *f=fopen(path,"rb");
+    int level=-1,x=-1,y=-1,dir=-1,sensor=-1,first=-1,second=-1,weapon=-1;
+    unsigned checksum=0;
+    if (!f) return 77;
+    if (fseek(f,10092,SEEK_SET) || fread(bytes,1,sizeof(bytes),f)!=sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i=0;i<sizeof(bytes)-2;++i) checksum+=bytes[i];
+    if ((checksum&65535u)!=0x62dfu || test_get_le16(bytes,sizeof(bytes)-2)!=0x62dfu) return 1;
+    memset(&d,0,sizeof(d));
+    if (csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes)) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) return 1;
+    csb_v1_dungeon_set_current(&d);
+    for (int l=0;l<d.level_count && level<0;++l)
+        for (int xx=0;xx<d.level_widths[l] && level<0;++xx)
+            for (int yy=0;yy<d.level_heights[l] && level<0;++yy) {
+                int t=csb_v1_dungeon_get_first_thing(&d,l,xx,yy), head=t, next=-1;
+                if (((csb_v1_dungeon_get_raw_square(&d,l,xx,yy)>>5)&7)!=0) continue;
+                for (int n=0;n<128 && t>=0 && t!=THING_NONE && t!=THING_ENDOFLIST;++n) {
+                    int type,size;
+                    const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,(uint16_t)t,&type,NULL,&size);
+                    if (!r || size<2 || type!=3) break;
+                    if (n==0) next=test_get_le16(r,0);
+                    if (n==0 && size>=8 && next!=THING_ENDOFLIST && next!=THING_NONE) {
+                        int face=(((t>>14)&3)+2)&3;
+                        int px=xx-dx[face], py=yy-dy[face];
+                        int raw=csb_v1_dungeon_get_raw_square(&d,l,px,py);
+                        if (next>=0 && raw>=0 && ((raw>>5)&7)==1) {
+                            level=l; x=xx; y=yy; dir=face; sensor=t; first=head; second=next;
+                            break;
+                        }
+                    }
+                    t=test_get_le16(r,0);
+                }
+            }
+    for (int i=0;i<d.thing_type_counts[THING_TYPE_WEAPON];++i) {
+        uint16_t t=(uint16_t)((THING_TYPE_WEAPON<<10)|i);
+        const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,t,NULL,NULL,NULL);
+        if (r && test_get_le16(r,0)==THING_NONE) { weapon=t; break; }
+    }
+    if (level<0 || weapon<0) goto fail;
+    {
+        const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,(uint16_t)sensor,NULL,NULL,NULL);
+        const uint8_t *w=csb_v1_dungeon_get_thing_record(&d,(uint16_t)weapon,NULL,NULL,NULL);
+        int t=first;
+        if (!r || !w) goto fail;
+        /* Give the other original sensor records a different packed cell.
+         * F0276 triggers the first cell, then F0271 rotates all cells. */
+        if (first!=sensor || second<0) goto fail;
+        test_put_le16(d.raw_data,(int)(r-d.raw_data),
+            (uint16_t)((second&0x3fffu)|((((first>>14)+1)&3)<<14)));
+        second=(second&0x3fffu)|((((first>>14)+1)&3)<<14);
+        /* Isolate the source local CLEAR while retaining the original
+         * sensor records and list order. */
+        for (int n=0;n<128 && t>=0 && t!=THING_NONE && t!=THING_ENDOFLIST;++n) {
+            int type,size;
+            const uint8_t *v=csb_v1_dungeon_get_thing_record(&d,(uint16_t)t,&type,NULL,&size);
+            if (!v || size<2 || type!=3) break;
+            int next=test_get_le16(v,0);
+            if (next!=THING_NONE && next!=THING_ENDOFLIST) {
+                int next_type;
+                const uint8_t *nr=csb_v1_dungeon_get_thing_record(&d,(uint16_t)next,&next_type,NULL,NULL);
+                if (nr && next_type==3) {
+                    next=(next&0x3fffu)|((((first>>14)+1)&3)<<14);
+                    test_put_le16(d.raw_data,(int)(v-d.raw_data),(uint16_t)next);
+                }
+            }
+            if (t!=sensor) test_put_le16(d.raw_data,(int)(v-d.raw_data)+2,
+                (uint16_t)(test_get_le16(v,2)&0xff80u));
+            t=next;
+        }
+        test_put_le16(d.raw_data,(int)(r-d.raw_data)+2,
+            (uint16_t)((test_get_le16(r,2)&0xff80u)|1u));
+        test_put_le16(d.raw_data,(int)(r-d.raw_data)+4,(uint16_t)(0x800u|(DM1_EFFECT_SET<<3)));
+        test_put_le16(d.raw_data,(int)(r-d.raw_data)+6,0x0010u);
+        test_put_le16(d.raw_data,(int)(w-d.raw_data)+2,0);
+    }
+    csb_v1_runtime_init(&p,NULL);
+    p.dungeon_handle=&d; p.current_level=level; p.party_x=x-dx[dir]; p.party_y=y-dy[dir];
+    p.party_dir=dir; p.party_state_valid=1; p.leader_index=0;
+    p.party_state.ChampionCount=1; p.party_state.LeaderHandThing=(uint16_t)weapon;
+    if (!csb_v1_runtime_drop_leader_hand_into_alcove_pc34(&p,0) ||
+        csb_v1_dungeon_get_first_thing(&d,level,x,y)!=second) {
+        fprintf(stderr,"F0276 wall rotation failed at %d,%d,%d cell %d\n",
+            level,x,y,(sensor>>14)&3);
+        p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p); goto fail;
+    }
+    p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+    puts("Original CSB wall object arrival rotates sensors across cells.");
+    return 0;
+fail:
+    csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d); return 1;
+}
+
 static int test_original_f0267_c15_sensor_case(const char *path, int once)
 {
     CSB_V1_DungeonData d;
@@ -27223,6 +27327,8 @@ int main(int argc, char **argv)
         return test_original_self_teleporter_arrival(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0366-map-context") == 0)
         return test_original_f0366_map_context(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0276-wall-rotation") == 0)
+        return test_original_f0276_wall_rotation(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0267-c15-sensor") == 0)
         return test_original_f0267_c15_sensor(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0275-storage-load") == 0)

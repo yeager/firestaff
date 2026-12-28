@@ -17303,3 +17303,15 @@ and the longer end appears slightly broad.
 The available Tsugaru state reproduced the prison entrance. The admitted
 Japanese user save also starts on map 0. No matched map 8 emulator frame,
 walked approach or naturally timed cast was verified.
+
+## CSB wall object sensor rotation
+
+MOVESENS.C F0276:1790 passes CM1_CELL_ANY to F0272 for both
+floor and wall object arrivals. F0271 consequently rotates the full
+sensor run on the wall, even when only one cell was triggered.
+
+A controlled original F31E wall fixture retains the source sensor
+records, assigns distinct packed cells and drops an object through the
+alcove path. The corrected runtime rotates the run; the prior runtime
+leaves the first sensor in place. The local accumulator suite passed.
+Natural multi-sensor encounters and other local effects remain unreviewed.
