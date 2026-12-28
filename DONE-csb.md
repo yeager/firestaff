@@ -17731,3 +17731,11 @@ periodic component. The F31E/J source and focused texture tests passed.
 The measured red-channel range was 83–120 with the test palette. The
 1792×1088 PBR/HDRI arrival capture retains the original palette and shape.
 Long fragments still show some directional stretching.
+
+## CSB PCRecomp differential recheck
+
+The local PCRecomp harness compared the authenticated CSB.EXE load module
+at windows 0x400, 0x800, 0xc00 and 0x1000. All 2,768, 2,048, 1,920
+and 2,000 instruction-vector pairs respectively agreed with x86 execution.
+This checks isolated instruction semantics. It does not establish
+whole-game execution or visual parity.
