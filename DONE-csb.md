@@ -17695,6 +17695,13 @@ timer injection remain unverified. Local effects remain deferred.
 
 ## CSB Modern Vexirk woven materials
 
+The sash mask now uses 4×4 subpixel sampling around the original
+G627–630 row and arc coordinates. This smooths the narrow knot and band
+edges at larger output sizes while retaining the source palette. The
+focused test checks the original interior colors and 1,939 blended atlas
+texels. The controlled 1792×1088 view and F31E/J GL tests passed. The
+subpixel edge width is a Modern interpretation.
+
 The Vexirk's robe and sash now have separate roughness and tangent-space
 weave normals. The source-derived sash mask selects the smoother fabric.
 The eye, hood and discharge bands retain flat normals with separate

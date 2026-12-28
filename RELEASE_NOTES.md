@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern smooths the Vexirk's sash edges at high resolutions.
+
 - CSB Modern Vexirk lightning has a warm HDR core and a subtle bloom.
 
 - CSB Modern Vexirk robes and sashes have distinct woven surface detail.

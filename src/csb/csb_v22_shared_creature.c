@@ -859,7 +859,22 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
                       : type == 16 ? ant_lower[(row - 1)*4 + material]
                       : type == 8 ? rive_lower[material] : muncher_lower[material];
             size_t dst = ((size_t)y * 576u + x) * 4u;
-            if (type == 1 && row == 0 && material < 2) {
+            if (type == 14 && material == 0 && y >= 98 && y <= 178) {
+                /* Reconstruct the narrow sash edges at subpixel scale.
+                 * The source row and arc coordinates remain unchanged. */
+                float u0 = (x - 1.0f)/141.0f, v0 = (y - 1.0f)/381.0f;
+                int inks[16], samples = 0;
+                for (int sy = 0; sy < 4; ++sy) for (int sx = 0; sx < 4; ++sx) {
+                    float du = ((sx + 0.5f)/4 - 0.5f) * 0.7f / 50.0f;
+                    float dv = ((sy + 0.5f)/4 - 0.5f) * 0.7f * 1.765f / (49*1.8f);
+                    inks[samples++] = vexirk_tie(u0 + du, v0 + dv);
+                }
+                for (int c = 0; c < 3; ++c) {
+                    int sum = 0;
+                    for (int k = 0; k < samples; ++k) sum += palette[inks[k]][c];
+                    rgba[dst+c] = (uint8_t)((sum/(float)samples)*(255.0f/63.0f));
+                }
+            } else if (type == 1 && row == 0 && material < 2) {
                 /* Blend green 6/7 and the mottled patches of A from the
                  * active DAC. Keep B transparent in the source mask. */
                 v = y/191.0f;

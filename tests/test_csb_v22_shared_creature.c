@@ -393,6 +393,22 @@ int main(void)
             assert(gold > 30000 && gold < 40000);
         }
         if (type == 14) {
+            int blended = 0;
+            for (int y = 98; y <= 178; ++y) for (int x = 0; x < 144; ++x) {
+                const uint8_t *p = texture + 4*(576*y+x);
+                int matches = 0;
+                for (int ink = 0; ink < 3; ++ink) {
+                    int color = ink == 0 ? 1 : ink == 1 ? 10 : 11;
+                    int same = 1;
+                    for (int c = 0; c < 3; ++c)
+                        same &= p[c] == (uint8_t)(palette[color][c]*(255.0f/63.0f));
+                    matches |= same;
+                }
+                blended += !matches;
+            }
+            if (blended <= 50 || blended >= 2500)
+                fprintf(stderr, "Vexirk sash blended texels: %d\n", blended);
+            assert(blended > 50 && blended < 2500);
             for (int i = 0; i <= 4; ++i) {
                 check_tie(texture, palette[11], i*0.25f, 29);
                 check_tie(texture, palette[10], i*0.25f, 30);
