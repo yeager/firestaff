@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern can focus on the Flying Eye's visible iris.
+
 - CSB Modern preserves structural contact shading in planar reflections.
 
 - CSB Modern retains filtered source ceiling tint variation.

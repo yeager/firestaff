@@ -1,3 +1,18 @@
+## CSB Modern Flying Eye focus
+
+The cinematic focus pass now samples the authored iris atlas cell on the
+Flying Eye. Each actor uses its visible iris when available and otherwise
+uses upper-body samples. Scene depth rejects hidden samples before the
+nearest actor is selected. Other creatures retain the upper-body proxy.
+
+F31E/J wide GL tests passed on default and software GL. The controlled
+Flying Eye comparison changed 168/163 pixels against upper-body focus.
+Removing the iris assignment produced a byte-identical body fallback.
+The existing 128-candidate GPU budget is unchanged. Flying Eye packets
+can require an additional triangle scan to identify the iris cell.
+The anchor follows the Modern authored mesh, and live motion and
+sustained CPU/GPU cost remain unmeasured.
+
 ## CSB Modern reflected structural contact
 
 The planar pass now retains ambient contact shading on source masonry and

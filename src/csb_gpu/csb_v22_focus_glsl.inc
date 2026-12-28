@@ -1,11 +1,16 @@
-/* Each candidate is a pixel center inside a projected upper-body triangle.
- * Compare against the completed scene depth to reject hidden subjects. */
+/* Candidates are grouped by actor. Prefer a visible iris for each actor,
+ * then select the nearest subject across the resulting focus depths. */
 "#version 330 core\n"
 "out float result;uniform sampler2D scene_depth;"
 "uniform vec4 candidates[128];uniform int candidate_count;"
-"void main(){float nearest=2.0;ivec2 size=textureSize(scene_depth,0);"
+"void main(){float nearest=2.0,body=2.0,eye=2.0;int group=0;"
+"ivec2 size=textureSize(scene_depth,0);"
 "for(int i=0;i<candidate_count;i++){vec4 c=candidates[i];"
+"int id=int(abs(c.w));if(id!=group){"
+"nearest=min(nearest,eye<2.0?eye:body);body=2.0;eye=2.0;group=id;}"
 "ivec2 p=clamp(ivec2(c.xy*vec2(size)),ivec2(0),size-1);"
 "float d=texelFetch(scene_depth,p,0).r;"
-"if(d<0.99999&&abs(d-c.z)<=c.w)nearest=min(nearest,d);}"
+"if(d<0.99999&&abs(d-c.z)<=0.00003){"
+"if(c.w<0.0)eye=min(eye,d);else body=min(body,d);}}"
+"nearest=min(nearest,eye<2.0?eye:body);"
 "result=nearest<=1.0?nearest:-1.0;}\n"

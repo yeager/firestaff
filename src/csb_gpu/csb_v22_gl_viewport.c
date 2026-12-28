@@ -4169,6 +4169,9 @@ static int prepare_scene_actors(
                 draws[count].actor_key =
                     csb_v22_scene_creature_key(group->handle, member);
                 draws[count].dof_subject = 1;
+                /* Flying Eye G594/595 uses atlas cell 7 for the iris,
+                 * as defined in export_flying_eye.py. */
+                if (group->creature_type == 3) draws[count].dof_eye_slot = 8;
                 ++count;
                 continue;
             }

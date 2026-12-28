@@ -1,3 +1,9 @@
+## CSB Modern Flying Eye focus review
+
+Review iris focus during turns and partial occlusion. Measure the extra
+triangle scans in crowded scenes. Add anchors to other creatures only
+when their authored meshes identify reliable eye regions.
+
 ## CSB Modern reflected contact review
 
 Review reflected masonry and ceiling joins during camera movement.

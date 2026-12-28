@@ -2577,63 +2577,85 @@ static int creature_focus_pixel(float q[3][3], int width, int height, float out[
     return found;
 }
 
-/* Sample upper-body triangle interiors. The GPU checks their depth against
- * the completed scene, so a creature behind a wall cannot pull focus.
- * Eight evenly spaced triangles per subject bound both upload and GPU work. */
+/* The authored iris occupies one atlas cell on the Flying Eye. */
+static int focus_triangle_matches(const float *v, float low, float high,
+                                  int eye_slot, int eye)
+{
+    const int stride=CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+    if (eye) {
+        float u=(v[3]+v[stride+3]+v[2*stride+3])/3.0f;
+        float t=(v[4]+v[stride+4]+v[2*stride+4])/3.0f;
+        if (!isfinite(u)||!isfinite(t)||u<0||u>=1||t<0||t>=1) return 0;
+        return (int)(t*3)*4+(int)(u*4)+1 == eye_slot;
+    }
+    float y=(v[1]+v[stride+1]+v[2*stride+1])/3.0f;
+    return y>=low && y<=high;
+}
+
+/* Project triangle interiors and check their depth on the GPU. An
+ * occluded iris falls back to the same actor's upper-body samples. */
 static int creature_focus_candidates(const CSB_V22_GLActorDraw *actors, int count,
                                      const float vp[16], const float jitter[2],
                                      const float *bottoms, const float *tops,
                                      int width, int height,
                                      float out[CSB_V22_FOCUS_CAPACITY][4])
 {
-    int written = 0;
-    int subjects = 0;
-    for (int a = 0; a < count; ++a)
-        if (actors[a].dof_subject) ++subjects;
-    int sample_budget = csb_v22_focus_samples_per_subject(subjects);
-    for (int a = 0; a < count; ++a) {
-        const CSB_V22_ActorPacket *packet = actors[a].packet;
+    int written=0, subjects=0;
+    for (int a=0;a<count;++a) if (actors[a].dof_subject) ++subjects;
+    int budget=csb_v22_focus_samples_per_subject(subjects);
+    for (int a=0;a<count;++a) {
+        const CSB_V22_ActorPacket *packet=actors[a].packet;
         const float *vertices;
-        int eligible = 0, ordinal = 0, sample = 0;
-        float bottom, top, low, high;
-        if (!actors[a].dof_subject || !packet || packet->vertex_count < 3 ||
-            packet->vertex_count > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
-            !(vertices = csb_v22_actor_packet_vertices(packet))) continue;
-        bottom = bottoms[a]; top = tops[a];
-        if (!isfinite(bottom) || !isfinite(top) || top <= bottom) continue;
-        low = bottom + (top-bottom)*0.65f;
-        high = bottom + (top-bottom)*0.92f;
-        for (int i = 0; i+2 < packet->vertex_count; i += 3) {
-            const float *v = vertices + i*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
-            float y = (v[1]+v[CSB_V22_ACTOR_PACKET_VERTEX_FLOATS+1]+
-                       v[2*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS+1])/3.0f;
-            if (y >= low && y <= high) ++eligible;
-        }
-        int samples = eligible < sample_budget ? eligible : sample_budget;
-        for (int i = 0; i+2 < packet->vertex_count && sample < samples; i += 3) {
-            const float *v = vertices + i*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
-            float y = (v[1]+v[CSB_V22_ACTOR_PACKET_VERTEX_FLOATS+1]+
-                       v[2*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS+1])/3.0f;
-            if (y < low || y > high) continue;
-            int selected = ordinal++ == ((2*sample+1)*eligible)/(2*samples);
-            if (!selected) continue;
-            ++sample;
-            float q[3][3];
-            int valid = 1;
-            for (int k = 0; k < 3; ++k) {
-                const float *u = v + k*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
-                float w = vp[3]*u[0]+vp[7]*u[1]+vp[11]*u[2]+vp[15];
-                if (!isfinite(w) || w <= 0.00001f) { valid = 0; break; }
-                for (int c = 0; c < 3; ++c)
-                    q[k][c] = (vp[c]*u[0]+vp[4+c]*u[1]+vp[8+c]*u[2]+vp[12+c])/w;
-                q[k][0] = (q[k][0]+jitter[0])*0.5f+0.5f;
-                q[k][1] = (q[k][1]+jitter[1])*0.5f+0.5f;
-                q[k][2] = q[k][2]*0.5f+0.5f;
+        if (!actors[a].dof_subject || !packet || packet->vertex_count<3 ||
+            packet->vertex_count>CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
+            !(vertices=csb_v22_actor_packet_vertices(packet))) continue;
+        float bottom=bottoms[a], top=tops[a];
+        if (!isfinite(bottom)||!isfinite(top)||top<=bottom) continue;
+        float low=bottom+(top-bottom)*0.65f, high=bottom+(top-bottom)*0.92f;
+        int has_eye=actors[a].dof_eye_slot>=1 && actors[a].dof_eye_slot<=12 &&
+                    budget>=2;
+        if (has_eye) {
+            has_eye=0;
+            for (int i=0;i+2<packet->vertex_count;i+=3) {
+                const float *v=vertices+i*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+                if (focus_triangle_matches(v,low,high,actors[a].dof_eye_slot,1)) {
+                    has_eye=1; break;
+                }
             }
-            if (!valid) continue;
-            if (written == CSB_V22_FOCUS_CAPACITY) return written;
-            if (!creature_focus_pixel(q, width, height, out[written])) continue;
-            ++written;
+        }
+        for (int pass=has_eye ? 1 : 0;pass>=0;--pass) {
+            int limit=has_eye ? (pass ? budget/2 : budget-budget/2) : budget;
+            int eligible=0, ordinal=0, sample=0;
+            for (int i=0;i+2<packet->vertex_count;i+=3) {
+                const float *v=vertices+i*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+                if (focus_triangle_matches(v,low,high,actors[a].dof_eye_slot,pass))
+                    ++eligible;
+            }
+            int samples=eligible<limit ? eligible : limit;
+            for (int i=0;i+2<packet->vertex_count && sample<samples;i+=3) {
+                const float *v=vertices+i*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+                if (!focus_triangle_matches(v,low,high,actors[a].dof_eye_slot,pass))
+                    continue;
+                if (ordinal++ != ((2*sample+1)*eligible)/(2*samples)) continue;
+                ++sample;
+                float q[3][3];
+                int valid=1;
+                for (int k=0;k<3;++k) {
+                    const float *u=v+k*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+                    float w=vp[3]*u[0]+vp[7]*u[1]+vp[11]*u[2]+vp[15];
+                    if (!isfinite(w)||w<=0.00001f) { valid=0; break; }
+                    for (int c=0;c<3;++c)
+                        q[k][c]=(vp[c]*u[0]+vp[4+c]*u[1]+vp[8+c]*u[2]+vp[12+c])/w;
+                    q[k][0]=(q[k][0]+jitter[0])*0.5f+0.5f;
+                    q[k][1]=(q[k][1]+jitter[1])*0.5f+0.5f;
+                    q[k][2]=q[k][2]*0.5f+0.5f;
+                }
+                if (!valid) continue;
+                if (written==CSB_V22_FOCUS_CAPACITY) return written;
+                if (!creature_focus_pixel(q,width,height,out[written])) continue;
+                out[written][3]=(pass ? -1.0f : 1.0f)*(float)(a+1);
+                ++written;
+            }
         }
     }
     return written;

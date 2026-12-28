@@ -62,6 +62,9 @@ typedef struct CSB_V22_GLActorDraw {
     /* A creature may supply the cinematic focus point. Other Thing classes
      * remain ordinary scene geometry. */
     int dof_subject;
+    /* Optional one-based cell in a 4-column, 3-row authored atlas.
+     * Zero uses the upper-body proxy. Hidden eye cells fall back to it. */
+    int dof_eye_slot;
     /* Optional object-space projection for Rockpile and Stone Golem.
      * The basis reverses the source pose rotation and optional X reflection. */
     int rock_surface;
