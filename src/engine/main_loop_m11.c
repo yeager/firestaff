@@ -4011,6 +4011,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             m11_dm1_pc34_golem_pose(&primitive, draw, sourceDepth);
                         } else if (single && draw->creatureType == DM1_CREATURE_PAIN_RAT) {
                             m11_dm1_pc34_pain_rat_pose(&primitive, draw);
+                        } else if (draw->creatureType == DM1_CREATURE_COUATL) {
+                            m11_dm1_pc34_couatl_pose(&primitive, draw);
                         } else if (draw->creatureType == 19) {
                             primitive.creatureAttack = (float)dm1_modern_materializer_cast(draw->graphicsId);
                         } else if (draw->creatureType == 23) {

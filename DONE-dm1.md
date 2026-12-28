@@ -803,6 +803,15 @@ fixtures check both faces, Lord Order's blue shoulders and the Grey
 Lord's blue eyes, gold cuffs and gold hem. These are isolated front
 views. The fusion sequence was not exercised.
 
+## PC34 Couatl approach and retreat
+
+On [map 4](docs/dm1/modern_couatl_bite.md#active-approach-and-retreat-on-map-4),
+Halk approached a turning Couatl through G840, G841 and G624, then
+retreated from G626 to G845. The controlled G844 camera used the
+same live bite. All six CPU and OpenGL masks agreed. The centred
+single creature uses PC34 scaling, offsets and inclusive bottom
+coordinates. Both Modern presenters share the profile and bite fit.
+
 ## Modern Couatl flight and bite
 
 The [editable Couatl](assets-v2/creatures/modern3d/bob/README.md#couatl-g623g626)

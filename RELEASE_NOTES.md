@@ -1,4 +1,5 @@
 # Unreleased development notes
+- DM1 PC 3.4 positions and scales lone Couatls directly ahead using their active offsets. Modern keeps the open jaw in frame as the party backs away.
 - DM1 PC 3.4 follows a lone Materializer’s facing and attack directly ahead. Modern now shows its sparks and retreating core at medium and long range.
 - DM1 PC 3.4 corrects centred Lord Chaos casts and distant crown and cloak projection.
 - DM1 Modern keeps the map 13 Dragon visible in 3D during the verified fireball cast and in profile when approaching from the west.

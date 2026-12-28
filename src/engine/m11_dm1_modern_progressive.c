@@ -2340,15 +2340,6 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             primitive.previousZ=primitive.z+=shift*dy[(direction+1)&3];
             primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
         }
-        /* ReDMCSB DUNVIEW.C G0219:1640. The lower nine G623 rows
-         * contain only the black floor shadow. Fit the hovering coil
-         * above them and let Modern cast its own shadow. */
-        if (draw.creatureType == 13 && (draw.graphicsId == 623 ||
-            draw.graphicsId == 839 || draw.graphicsId == 838)) {
-            float shadow = primitive.height * (9.0f / 96.0f);
-            primitive.height -= shadow;
-            primitive.previousY = primitive.y += 0.5f * shadow;
-        }
         if (draw.creatureType == 19)
             dm1_modern_fit_materializer(&primitive,direction,draw.depthIndex,
                 draw.graphicsId,draw.mirrored,(int)width,(int)height);
@@ -2398,25 +2389,9 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             m11_dm1_pc34_golem_pose(&primitive,&draw,single?depth:0.0f);
         else if(draw.creatureType==DM1_CREATURE_SKELETON)
             m11_dm1_pc34_skeleton_pose(&primitive,&draw);
-        else if(draw.creatureType==13){
-            /* DUNVIEW.C G0219:1640, F0115:5321–5331 and STARTUP2.C
-             * F0460:907–926. Side and rear precede ACTIVE's attack. */
-            int g=draw.graphicsId;
-            primitive.creatureAttack=(float)(g==626 || g==844 || g==845);
-            if(g==624 || g==840 || g==841)
-                primitive.sourceCouatlForm=DM1_COUATL_PROFILE;
-            if(g==625 || g==842 || g==843)
-                primitive.sourceCouatlForm=DM1_COUATL_REAR;
-            primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
-            /* The open jaw projects six rows beyond the 90-row
-             * D1 frame. Leave room above it and fix the coil base. */
-            if(g==626){
-                float excess=primitive.height*(6.0f/90.0f);
-                primitive.height-=excess;
-                primitive.y-=0.5f*excess;
-                primitive.previousY=primitive.y;
-            }
-        }else if(draw.creatureType==DM1_CREATURE_TROLIN)
+        else if(draw.creatureType==DM1_CREATURE_COUATL)
+            m11_dm1_pc34_couatl_pose(&primitive,&draw);
+        else if(draw.creatureType==DM1_CREATURE_TROLIN)
             m11_dm1_pc34_trolin_pose(&primitive,&draw);
         else if(draw.creatureType==DM1_CREATURE_ANIMATED_ARMOUR)
             m11_dm1_pc34_armour_pose(&primitive,&draw);

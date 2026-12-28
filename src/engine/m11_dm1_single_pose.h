@@ -36,6 +36,7 @@ static inline int m11_dm1_pc34_center_pose(const M11_GameViewState *s,
 {
     return (type==DM1_CREATURE_PAIN_RAT || type==DM1_CREATURE_STONE_GOLEM ||
             type==DM1_CREATURE_SKELETON || type==DM1_CREATURE_ANIMATED_ARMOUR ||
+            type==DM1_CREATURE_COUATL ||
             type==DM1_CREATURE_MATERIALIZER || type==DM1_CREATURE_LORD_CHAOS ||
             type==DM1_CREATURE_TROLIN || m11_dm1_pc34_front_only(type)) &&
         m11_dm1_pc34_center_lane(s,x,y,depth);
@@ -53,6 +54,32 @@ static inline void m11_dm1_pc34_front_pose(Dm1ModernPrimitive *p,
     p->creatureAttack=(float)(g==606 || g==804 || g==805 || g==608 || g==808 || g==809 ||
                               g==618 || g==828 || g==829 || g==652 || g==896 || g==897);
     p->sourceOituProfileMirror=(uint8_t)draw->mirrored;
+}
+
+/* I34E DUNVIEW.C G0219:1670, F0115:5321–5344,5560–5606.
+ * The selected side and rear images supersede a latched attack.
+ * G623 includes nine rows of floor shadow. Keep the hovering coil
+ * above them as Modern casts its own shadow. The open jaw projects
+ * six rows above G626. Reserve the same fraction in both derivatives. */
+static inline void m11_dm1_pc34_couatl_pose(Dm1ModernPrimitive *p,
+    const M11_Dm1CreatureHostPresentationReceipt *draw)
+{
+    int g=draw->graphicsId;
+    p->sourceOituProfileMirror=(uint8_t)draw->mirrored;
+    p->creatureAttack=(float)(g==626 || g==844 || g==845);
+    if(g==624 || g==840 || g==841)
+        p->sourceCouatlForm=DM1_COUATL_PROFILE;
+    else if(g==625 || g==842 || g==843)
+        p->sourceCouatlForm=DM1_COUATL_REAR;
+    else if(p->creatureAttack){
+        float excess=p->height*(6.0f/90.0f);
+        p->height-=excess;
+        p->previousY=p->y-=0.5f*excess;
+    }else if(g==623 || g==839 || g==838){
+        float shadow=p->height*(9.0f/96.0f);
+        p->height-=shadow;
+        p->previousY=p->y+=0.5f*shadow;
+    }
 }
 
 /* G0219:1643, F0115:5321–5331 and F0460:907–926. G636 holds

@@ -29,7 +29,8 @@ and overlapping group members separately.
 
 ## PC34 Couatl
 
-Verify distant G840–841 profiles and G844–845 bites on a native route.
+Find a live G844 bite at D3. On the [map 4 route](docs/dm1/modern_couatl_bite.md)
+the attack ends before Halk can take the second backward step.
 Review the lower loop in profile and the moving wing tips against the
 PC34 shadows. Check overlapping members and retail bite timing.
 

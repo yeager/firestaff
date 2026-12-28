@@ -77032,7 +77032,7 @@ static int m11_draw_creature_sprite_source_anchored(
         placement->source_depth_index > 2) {
         return 0;
     }
-    /* G0219:1631–1632,1636,1639,1643,1645,1681, F0115:5242–5255. Restrict the
+    /* G0219:1631–1632,1636,1639,1643,1645,1670,1681, F0115:5242–5255. Restrict the
      * verified C696 centre cells to D1C–D3C. */
     int centerPose =
         (creatureType == DM1_CREATURE_RUSTER && m11_dm1_pc34_center_lane(
@@ -77092,7 +77092,7 @@ static int m11_draw_creature_sprite_source_anchored(
         return 0;
     }
     M11_AssetSlot clipped;
-    unsigned char crop[73 * 52]; /* G897 is the largest D2 bitmap here. */
+    unsigned char crop[73 * 61]; /* G841 is the largest D2 bitmap here. */
     if (centerPose && active && placement->source_depth_index) {
         /* F0115:5560-5606, F0675/M078. G795 is 52 pixels wide.
          * Use the shared F0129 sampler on the native bitmap so the
@@ -77121,6 +77121,9 @@ static int m11_draw_creature_sprite_source_anchored(
             expectedHeight = graphic == 652 ? 80 : 27;
         } else if (creatureType == DM1_CREATURE_TROLIN) {
             expectedHeight = (graphic == 636 || graphic == 638) ? 74 : 83;
+        } else if (creatureType == DM1_CREATURE_COUATL) {
+            expectedWidth = graphic == 624 ? 112 : 64;
+            expectedHeight = graphic == 624 ? 93 : graphic == 626 ? 90 : 96;
         } else if (creatureType == DM1_CREATURE_MATERIALIZER) {
             expectedHeight = 84;
         } else if (creatureType == DM1_CREATURE_LORD_CHAOS) {

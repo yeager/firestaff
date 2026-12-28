@@ -5014,9 +5014,9 @@ static int oitu_pair_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int
     return 1;
 }
 
-/* Recruit Tiggy through the mirror and use a controlled F0003 entry. */
-static int creature_approach(M11_GameViewState *s,const char *archive,uint8_t *frame,
-                        int map,int x,int y,int direction)
+/* Recruit through the mirror and use a controlled F0003 entry. */
+static int creature_approach_with_champion(M11_GameViewState *s,const char *archive,uint8_t *frame,
+                        int map,int x,int y,int direction,int halk)
 {
     uint8_t palette6[256][3];
     int left=M11_DM1_MOUSE_MASK_LEFT;
@@ -5024,10 +5024,10 @@ static int creature_approach(M11_GameViewState *s,const char *archive,uint8_t *f
     M11_GameView_Init(s);
     if(!M11_GameView_StartDm1(s,archive))return 0;
     s->presentationMode=M12_PRESENTATION_V22_MODERN;
-    s->world.party.mapX=9;s->world.party.mapY=13;s->world.party.direction=1;
+    s->world.party.mapX=halk?7:9;s->world.party.mapY=halk?9:13;s->world.party.direction=halk?0:1;
     if(!pointer_click(s,frame,112,83,left)||!s->candidateMirrorPanelActive||
        !pointer_click(s,frame,130,115,left)||s->world.party.championCount!=1 ||
-       memcmp(s->world.party.champions[0].name,"TIGGY",5))return 0;
+       memcmp(s->world.party.champions[0].name,halk?"HALK":"TIGGY",halk?4:5))return 0;
     s->world.party.mapIndex=s->world.newPartyMapIndex=map;
     s->world.party.mapX=x;s->world.party.mapY=y;s->world.party.direction=direction;
     if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED ||
@@ -5036,6 +5036,12 @@ static int creature_approach(M11_GameViewState *s,const char *archive,uint8_t *f
             &s->world.dungeon->maps[map],palette6) ||
        M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)return 0;
     return 1;
+}
+
+static int creature_approach(M11_GameViewState *s,const char *archive,uint8_t *frame,
+                        int map,int x,int y,int direction)
+{
+    return creature_approach_with_champion(s,archive,frame,map,x,y,direction,0);
 }
 
 /* The original map 2 placement lacks a complete G78 floor underlay.
@@ -6457,7 +6463,7 @@ static int wizard_eye_check(M11_GameViewState *s,const char *archive,
 
 /* Compare the four D1 wing poses with the original writer, including
  * both mirrored profiles. G623–626 contain their own floor shadows. */
-static int couatl_d1_frame(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
+static int couatl_frame(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
                            uint64_t *mask)
 {
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
@@ -6471,6 +6477,57 @@ static int couatl_d1_frame(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
     silhouetteWriters=NULL;
 #endif
     return ok;
+}
+
+/* Start Halk on map 4 so he can survive the first bite and retreat.
+ * Leave group 45 and its ACTIVE direction, offset and attack untouched. */
+static int couatl_approach_check(M11_GameViewState *s,const char *archive,
+                                 uint8_t *indexed,uint8_t *rgba)
+{
+    static const struct {int tick,g,x,y,w,h,pixels;} frames[]={
+        {1,840,88,67,49,40,683}, {2,841,76,62,73,61,1510},
+        {4,624,58,60,112,93,3546}, {11,626,80,63,64,90,2557},
+        {12,845,91,64,42,59,1093}, {12,844,98,68,28,39,493}
+    };
+    if(!creature_approach_with_champion(s,archive,indexed,4,28,19,0,1))return 0;
+    int tick=0;
+    for(unsigned i=0;i<sizeof(frames)/sizeof(*frames);i++){
+        while(tick<frames[i].tick){
+            int result;
+            if(tick==1 || tick==3)result=M11_GameView_HandleInput(s,M12_MENU_INPUT_UP);
+            else if(tick==11)result=M11_GameView_HandleInput(s,M12_MENU_INPUT_DOWN);
+            else result=M11_GameView_AdvanceIdleTick(s);
+            if(result==M11_GAME_INPUT_IGNORED)return 0;
+            tick++;
+        }
+        /* The attack ends before a second backward step is possible.
+         * Replay the same live aspect at D3 as a controlled view only. */
+        int replay=frames[i].g==844;
+        int y=tick==1?19:tick==2||tick==12?18:17;
+        if(s->world.party.mapX!=28 || s->world.party.mapY!=y)return 0;
+        if(replay)s->world.party.mapY=19;
+        M11_GameView_Draw(s,indexed,320,200);
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
+        uint8_t writers[224*136];
+        if(!r.valid || r.creatureType!=13 || r.groupThing!=0x102d || !r.mirrored ||
+           r.graphicsId!=frames[i].g || r.depthIndex!=s->world.party.mapY-17 ||
+           r.destinationX!=frames[i].x || r.destinationY!=frames[i].y ||
+           r.destinationW!=frames[i].w || r.destinationH!=frames[i].h ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)))return 0;
+        int pixels=0;
+        for(size_t j=0;j<sizeof(writers);j++)pixels+=writers[j]==1;
+        uint64_t mask=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        if(pixels!=frames[i].pixels || !couatl_frame(s,indexed,rgba,&mask) || mask!=1u)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)return 0;
+#endif
+        if(replay)s->world.party.mapY=y;
+    }
+    return 1;
 }
 
 /* The live map 4 Couatl turns and attacks without a host damage cue.
@@ -6504,7 +6561,7 @@ static int couatl_bite_check(M11_GameViewState *s,const char *archive,
                 int before=presentSuccess;
 #endif
                 if(active<0 || !(active&0x80) || s->attackCueTimer ||
-                   !couatl_d1_frame(s,indexed,rgba,&mask) ||
+                   !couatl_frame(s,indexed,rgba,&mask) ||
                    mask!=1u)goto finished;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
                 if(gpu&&presentSuccess!=before+1)goto finished;
@@ -6514,6 +6571,7 @@ static int couatl_bite_check(M11_GameViewState *s,const char *archive,
         }
         if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)break;
     }
+    if(ok)ok=couatl_approach_check(s,archive,indexed,rgba);
 finished:
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     if(gpu){
@@ -10385,7 +10443,7 @@ int main(void)
            draw.graphicsId!=ids[rear][depth] || draw.depthIndex!=depth ||
            !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(&view,writers,sizeof(writers)) ||
            !(depth?M11_Dm1ModernProgressiveComposeWithCreatures(&view,indexed,rgba,sizeof(rgba),&mask):
-                   couatl_d1_frame(&view,indexed,rgba,&mask)) ||
+                   couatl_frame(&view,indexed,rgba,&mask)) ||
            mask!=1u)goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)goto done;
@@ -10452,7 +10510,7 @@ int main(void)
               view.world.creatureAICount,view.world.partyMapIndex,4,THING_GET_INDEX(draw.groupThing),
               &directions) || directions ||
            dm1_modern_creature_draw_facing(13,0,dir,0,draw.graphicsId,draw.mirrored)!=0 ||
-           !couatl_d1_frame(&view,indexed,rgba,&mask) ||
+           !couatl_frame(&view,indexed,rgba,&mask) ||
            mask!=1u)goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)goto done;
