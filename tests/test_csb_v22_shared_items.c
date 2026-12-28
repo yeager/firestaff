@@ -723,25 +723,38 @@ int main(void)
             }
         }
     }
-    assert(!csb_v22_dagger_build(front, 1, &n));
-    assert(csb_v22_dagger_build(front, capacity, &n) && n == 4908);
-    assert(!csb_v22_dagger_build(front, (size_t)n*8u-1, &n));
-    unsigned dagger_bands = 0;
-    float dagger_left = 0, dagger_right = 0, dagger_min_z = 0, dagger_max_z = 0;
-    for (int i = 0; i < n; ++i) {
-        const float *v = front+i*8;
-        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
-        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        assert(v[1] > 0 && v[1] < 0.024f && v[3] > 0 && v[3] < 1);
-        dagger_bands |= 1u << (unsigned)(4*v[3]);
-        if (v[0] > 0.135f) assert(v[2] < -0.04f);
-        if (v[0] < -0.135f) assert(v[2] > 0.01f);
-        dagger_left = fminf(dagger_left, v[0]); dagger_right = fmaxf(dagger_right, v[0]);
-        dagger_min_z = fminf(dagger_min_z, v[2]); dagger_max_z = fmaxf(dagger_max_z, v[2]);
+    int dagger_outline[9][26];
+    for (int distant = 0; distant <= 1; ++distant) {
+        int (*build)(float *, size_t, int *) =
+            distant ? csb_v22_distant_dagger_build : csb_v22_dagger_build;
+        assert(!build(front, 1, &n));
+        assert(build(front, capacity, &n) && n == (distant ? 2880 : 4908));
+        assert(!build(front, (size_t)n*8u-1, &n));
+        unsigned dagger_bands = 0;
+        float dagger_left = 0, dagger_right = 0, dagger_min_z = 0, dagger_max_z = 0;
+        for (int i = 0; i < n; ++i) {
+            const float *v = front+i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            assert(v[1] > 0 && v[1] < 0.024f && v[3] > 0 && v[3] < 1);
+            dagger_bands |= 1u << (unsigned)(4*v[3]);
+            if (v[0] > 0.135f) assert(v[2] < -0.04f);
+            if (v[0] < -0.135f) assert(v[2] > 0.01f);
+            dagger_left = fminf(dagger_left, v[0]); dagger_right = fmaxf(dagger_right, v[0]);
+            dagger_min_z = fminf(dagger_min_z, v[2]); dagger_max_z = fmaxf(dagger_max_z, v[2]);
+        }
+        assert(dagger_bands == 15);
+        assert(dagger_right-dagger_left > 0.25f && dagger_right-dagger_left < 0.30f);
+        assert(dagger_max_z-dagger_min_z > 0.08f && dagger_max_z-dagger_min_z < 0.13f);
+        /* Preserve the diagonal G516 floor fit at each native sample. */
+        for (int row = 0; row < 9; ++row) {
+            for (int x = 0; x < 26; ++x) {
+                int solid = !!isfinite(item_surface(front, n, x-12.5f, row-4, 4, NULL));
+                if (distant) assert(solid == dagger_outline[row][x]);
+                else dagger_outline[row][x] = solid;
+            }
+        }
     }
-    assert(dagger_bands == 15);
-    assert(dagger_right-dagger_left > 0.25f && dagger_right-dagger_left < 0.30f);
-    assert(dagger_max_z-dagger_min_z > 0.08f && dagger_max_z-dagger_min_z < 0.13f);
     int axe_outline[17][64];
     for (int distant = 0; distant <= 1; ++distant) {
         int (*build)(float *, size_t, int *) =
@@ -1255,23 +1268,30 @@ int main(void)
         }
     }
     {
-        const int graphics[] = {511, 516, 512, 511, 512};
+        const int graphics[] = {511, 516, 512, 511, 512, 516};
+        int (*const builds[])(float *, size_t, int *) = {
+            csb_v22_sword_build, csb_v22_dagger_build, csb_v22_axe_build,
+            csb_v22_distant_sword_build, csb_v22_distant_axe_build, csb_v22_distant_dagger_build
+        };
         const float dx[] = {0, 1, 0, -1}, dz[] = {-1, 0, 1, 0};
-        for (int model = 0; model < 5; ++model) {
-            assert((model == 4 ? csb_v22_distant_axe_build(front, capacity, &n) :
-                    model == 3 ? csb_v22_distant_sword_build(front, capacity, &n) :
-                    model == 0 ? csb_v22_sword_build(front, capacity, &n) :
-                    model == 1 ? csb_v22_dagger_build(front, capacity, &n) :
-                                 csb_v22_axe_build(front, capacity, &n)));
+        for (size_t model = 0; model < sizeof(graphics)/sizeof(graphics[0]); ++model) {
+            assert(builds[model](front, capacity, &n));
             for (int dir = 0; dir < 4; ++dir) {
                 memcpy(mirror, front, (size_t)n*8u*sizeof(float));
                 assert(csb_v22_blade_flight_transform(
                     mirror, n, graphics[model], dir, 0.3f, -0.7f));
                 float tip = 0, guard = 0;
+                unsigned bindings = 0;
                 for (int i = 0; i < n; ++i) {
                     int source = i - i%3 + (i%3 ? 3-i%3 : 0);
                     const float *a = front+source*8, *b = mirror+i*8;
                     float forward = (b[0]-0.3f)*dx[dir]+(b[2]+0.7f)*dz[dir];
+                    if (graphics[model] == 516 && (int)(b[3]*4) == 1 && forward < -0.08f) {
+                        /* The three G459 grip bindings sit 2.88 pixels apart. */
+                        int ring = (int)roundf((forward*82/0.9f+13.51f)/2.88f);
+                        assert(ring >= 0 && ring < 3);
+                        bindings |= 1u << ring;
+                    }
                     if (graphics[model] != 512) {
                         if (!(i%3)) {
                             /* After undoing the floor fit, the normal still
@@ -1292,6 +1312,7 @@ int main(void)
                     assert(fabsf(tip-41.5f*0.9f/82) < 0.00001f);
                     assert(fabsf(guard-8.5f*0.9f/82) < 0.00001f);
                 } else if (graphics[model] == 516) {
+                    assert(bindings == 7);
                     assert(fabsf(tip-15.5f*0.9f/82) < 0.00001f);
                     assert(fabsf(guard-5.15f*0.9f/82) < 0.00001f);
                 }

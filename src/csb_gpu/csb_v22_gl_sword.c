@@ -97,6 +97,7 @@ int csb_v22_distant_sword_build(float *vertices, size_t capacity, int *vertex_co
  * Fit the G459 broadside to the diagonal G516 floor silhouette using
  * the point, grip and guard tips as landmarks in native pixels. */
 #include "csb_v22_dagger_mesh.inc"
+#include "csb_v22_dagger_far_mesh.inc"
 static const float dagger_xx = 0.8f, dagger_xz = 0.7f, dagger_x0 = 0.08f;
 static const float dagger_zx = -0.21f, dagger_zz = 0.565f, dagger_z0 = -0.68f;
 
@@ -106,16 +107,32 @@ static SwordPoint dagger_floor_point(SwordPoint p)
                         dagger_zx*p.x + dagger_zz*p.z + dagger_z0};
 }
 
+static void dagger_floor_triangle(float *triangle, const SwordPoint *points,
+    int a, int b, int c, int material)
+{
+    sword_triangle(triangle, dagger_floor_point(points[a]), dagger_floor_point(points[b]),
+                   dagger_floor_point(points[c]), material);
+}
+
 int csb_v22_dagger_build(float *vertices, size_t capacity, int *vertex_count)
 {
     size_t faces = sizeof(dagger_faces)/sizeof(dagger_faces[0]);
     if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
     for (size_t i = 0; i < faces; ++i) {
-        sword_triangle(vertices+i*24u,
-            dagger_floor_point(dagger_points[dagger_faces[i].a]),
-            dagger_floor_point(dagger_points[dagger_faces[i].b]),
-            dagger_floor_point(dagger_points[dagger_faces[i].c]),
-            dagger_faces[i].material);
+        dagger_floor_triangle(vertices+i*24u, dagger_points, dagger_faces[i].a,
+            dagger_faces[i].b, dagger_faces[i].c, dagger_faces[i].material);
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_distant_dagger_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(dagger_far_faces)/sizeof(dagger_far_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        dagger_floor_triangle(vertices+i*24u, dagger_far_points, dagger_far_faces[i].a,
+            dagger_far_faces[i].b, dagger_far_faces[i].c, dagger_far_faces[i].material);
     }
     *vertex_count = (int)(faces*3u);
     return 1;

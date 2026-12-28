@@ -16306,3 +16306,18 @@ The focused F31 English and Japanese spell checks passed. The unscoped
 handoff executable reported earlier dialog and combat checks failing and
 terminated with a segmentation fault in this local build. Its complete
 handoff coverage remains unverified.
+
+
+## CSB G516 Dagger at C14
+
+Both original F31 editions agree on G516 (ce0b1883) and the three
+G457 through G459 projectile graphics. The distant Bob mesh uses
+960 triangles instead of 1,636. All six pieces have closed edges and
+nonzero triangle areas. The near packet remained byte-identical.
+Both meshes matched the same 210 of 234 G516 floor samples excluding
+the black shadow and 346 of 352 reflected G459 broadside samples.
+
+A local GL harness checked the floor pose and all four flight directions
+on X11 and software GL with both editions. It hid the creature during
+the flight measurement to isolate the projectile. All views restored
+the near frame. The full 180 floor routes and DM1 item checks passed.

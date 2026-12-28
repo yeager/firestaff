@@ -150,7 +150,10 @@ enum {
     ARROW_FAR_SHAPE, SLAYER_FAR_SHAPE, CSB_WEAPON_SHAPES
 };
 
-enum { BLADE_SWORD, BLADE_AXE, BLADE_DAGGER, BLADE_SWORD_FAR, BLADE_AXE_FAR, BLADE_SHAPES };
+enum {
+    BLADE_SWORD, BLADE_AXE, BLADE_DAGGER,
+    BLADE_SWORD_FAR, BLADE_AXE_FAR, BLADE_DAGGER_FAR, BLADE_SHAPES
+};
 
 /* Each distance has its own lazily populated shape slots. Both use
  * the same eight source palettes. */
@@ -1714,18 +1717,18 @@ static int prepare_blade(CSB_V22_GLViewportState *state,
 {
     static int (*const builds[])(float *, size_t, int *) = {
         csb_v22_sword_build, csb_v22_axe_build, csb_v22_dagger_build,
-        csb_v22_distant_sword_build, csb_v22_distant_axe_build
+        csb_v22_distant_sword_build, csb_v22_distant_axe_build, csb_v22_distant_dagger_build
     };
     static const uint32_t shapes[] = {
         UINT32_C(0x53575244), UINT32_C(0x41584520), UINT32_C(0x44414752),
-        UINT32_C(0x53575246), UINT32_C(0x41584546)
+        UINT32_C(0x53575246), UINT32_C(0x41584546), UINT32_C(0x44414746)
     };
     if ((graphic != 511 && graphic != 512 && graphic != 516) ||
         direction < -1 || direction > 3) return 0;
     _Static_assert(BLADE_SHAPES == sizeof(builds)/sizeof(builds[0]) &&
                    BLADE_SHAPES == sizeof(shapes)/sizeof(shapes[0]), "blade cache size");
     const int slot = graphic == 512 ? (distant ? BLADE_AXE_FAR : BLADE_AXE) :
-                     graphic == 516 ? BLADE_DAGGER :
+                     graphic == 516 ? (distant ? BLADE_DAGGER_FAR : BLADE_DAGGER) :
                      distant ? BLADE_SWORD_FAR : BLADE_SWORD;
     const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
     float **model = &state->blade_template[slot];
