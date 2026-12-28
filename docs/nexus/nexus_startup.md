@@ -6387,3 +6387,7 @@ The source scene compositor now copies the MAPD palette to CRAM bank two
 alongside the NBG0 palette. The 32 bytes match the retained Ymir title
 capture at CRAM offset 0x400. The platform test verifies this hash and
 checks that adjacent CRAM bytes remain unchanged.
+
+The source bootstrap regression also checks the state-four timeout after
+prompt acceptance. Once the outer handoff is requested, subsequent title
+steps preserve the work RAM until the outer owner handles the transition.

@@ -1127,6 +1127,22 @@ int main(int argc, char **argv)
                                     &idle_calls, &frame_result) && idle_calls == 1 &&
                                 !frame_result.state12.count &&
                                 source_title.scene_binding->scene->work_ram_high[0x82d1b] == 4;
+                            if (installed) {
+                                installed = nexus_v1_title_session_step_frame_from_work_ram(&source_title,
+                                    &initial, 1801, 0, 0, 0, NULL, NULL, &frame_result) &&
+                                    frame_result.source_state == 4 && frame_result.processed &&
+                                    frame_result.outer_handoff;
+                                if (installed) {
+                                    static uint8_t handoff_ram[0x100000];
+                                    memcpy(handoff_ram, source_title.scene_binding->scene->work_ram_high,
+                                        sizeof(handoff_ram));
+                                    installed = nexus_v1_title_session_step_frame_from_work_ram(&source_title,
+                                        &initial, 1, 0, 0, 0, NULL, NULL, &frame_result) &&
+                                        frame_result.outer_handoff && !frame_result.processed &&
+                                        !memcmp(handoff_ram, source_title.scene_binding->scene->work_ram_high,
+                                            sizeof(handoff_ram));
+                                }
+                            }
                         }
                     } else {
                         installed = 0;
