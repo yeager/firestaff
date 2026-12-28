@@ -4535,10 +4535,11 @@ remain outside its timing budget.
 ## CSB Modern torch shadow review
 
 Review wall joins and grazing-angle penumbrae in natural torch
-encounters. Door cutouts still use hard source coverage. Actor
-floor shadows use bounded ellipsoids, including elevated bodies. Review
-their silhouettes and flight in natural encounters. Actor shadows on
-walls and physically sampled area-light visibility remain open.
+encounters. Door cutouts still use hard source coverage. Compare the
+ellipsoid shadows on floors, walls and ornaments with detailed creature
+silhouettes, including natural flight. Evaluate sampled area lights
+and sustained performance with multiple nearby torches.
+
 ## CSB F31J inscription framebuffer
 
 Verify a naturally displayed leading-space wrap against Tsugaru.

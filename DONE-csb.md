@@ -1100,8 +1100,7 @@ The F31E/J original-media GL probe isolates source floor triangles
 and a source-derived Couatl mesh. Toggling the proxy changed 61 and
 59 pixels respectively, and restoring it reproduced the frame exactly
 on both tested driver configurations. The complete scene probe also
-passed. This approximation covers floor shadows only. Actor shadows
-on walls and detailed silhouettes remain open.
+passed. This first check covered the floor only.
 
 At 640×400 the optional isolated-floor benchmark measured 20 frames
 per setting, including readback. RadeonSI p50 was 0.572 ms with the
@@ -1111,8 +1110,33 @@ This short controlled run does not measure crowded scenes or 4K.
 The proxy now retains the body's bottom height for elevated actors.
 The source Couatl mesh lifted by 0.22 units produced a distinct floor
 shadow under a controlled light, and toggling the proxy restored the
-frame exactly. This is a geometric test pose. Natural flight and
-shadows on walls remain open.
+frame exactly. This is a geometric test pose.
+
+## CSB Modern torch shadows on walls and ornaments
+
+ReDMCSB PANEL.C F0337 lines 373–433 selects the dungeon palette.
+DUNVIEW.C F0124 lines 7839–7843 draws the F31 front wall and calls
+F0107 for its ornament. Modern applies its local torch visibility to
+both vertical layers. Identical actor bounds now count once so a
+duplicate cannot darken the same soft edge twice.
+
+The wide GL original-media test places a G613 Mummy between a controlled
+light and a G097 wall with an optional G261 plaque at 448×272. Moving
+the light from left to right moved the shadow to the opposite side.
+The previous shader darkened zero wall or plaque pixels. Both F31E and
+F31J now showed 658 and 862 darker wall pixels, and 1,467 and 2,043
+darker plaque pixels with the default driver. Software rendering gave
+655 and 855 on the wall and 1,499 and 2,025 on the plaque. Counts require
+a red-channel drop above two levels. A light inside the body produced
+identical frames with shadows on and off. Duplicating the body without
+adding light also preserved every byte. The Modern GL probe passed on
+both drivers and editions, including floor, volume and door-mask checks.
+
+A local timing check placed 16 separate light-bearing bodies in a grid
+in the same fixture. Median frame time including readback changed from
+2.69 to 2.82 ms on the default driver and 7.09 to 7.67 ms in software
+(median of three 20-frame runs after three warm-ups). This controlled
+scene does not establish natural encounter quality or 4K frame pacing.
 
 ## CSB saved-game Tsugaru palette verification
 

@@ -28,6 +28,9 @@
 
 - Floor shadows in CSB Modern no longer darken the faces of coins or other thin objects.
 
+- CSB Modern casts soft shadows on walls and their decorations when a
+  creature stands between them and a torch.
+
 - CSB Modern separates floor shadows under widely spaced feet, including
   side views of Animated Armour and Mummies.
 

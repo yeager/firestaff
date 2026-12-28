@@ -274,8 +274,8 @@ static const char scene_fragment_source[] =
     "occlusion=min(1.0,occlusion+horizontal*vertical);"
     "if(occlusion>=1.0)return 0.0;}}"
     "return 1.0-occlusion;}\n"
-    /* Body proxies cast onto the floor. A torch inside its own
-     * actor proxy does not shadow its light. */
+    /* Body proxies cast onto the floor and walls. A torch inside
+     * its own actor proxy does not shadow its light. */
     "float actor_visibility(vec3 light,vec3 point){float visibility=1.0;"
     "for(int j=0;j<actor_shadow_count;j++){vec4 b=actor_shadows[j];"
     "vec2 margin=vec2(b.z*1.65);"
@@ -621,7 +621,12 @@ static const char scene_fragment_source[] =
     "if(d2<2.25&&d2>1e-8){"
     "float visibility=torch_visibility(i,world_pos);"
     "if(pit_shaft)visibility*=pit_light_visibility(world_pos,torch_lights[i].xyz);"
-    "if(abs(world_pos.y)<0.015&&n0.y>0.85&&actor_shadow_count>0)"
+    /* ReDMCSB PANEL.C F0337:373-433 selects the dungeon palette.
+     * Modern adds local light. Let walls and ornaments (DUNVIEW.C
+     * F0107:3502) receive the same shadow, excluding actor surfaces. */
+    "if(visibility>0.0&&actor_shadow_count>0&&"
+    "((abs(world_pos.y)<0.015&&n0.y>0.85)||"
+    "((source_mask!=0||decal_mode!=0)&&abs(n0.y)<0.05)))"
     "visibility*=actor_visibility(torch_lights[i].xyz,world_pos);"
     "if(visibility<=0.0)continue;"
     "float fade=1.0-smoothstep(0.81,2.25,d2);"
@@ -2854,6 +2859,14 @@ static int draw_internal(
             for (i = 0; i < actor_count; ++i) {
                 float bounds[5];
                 if (csb_v22_actor_shadow_bounds(actors[i].packet, bounds)) {
+                    /* Coincident proxies obscure the same part of a flame.
+                     * Counting them twice would darken the penumbra. */
+                    int j;
+                    for (j = 0; j < shadow_count; ++j)
+                        if (actor_shadow_bottoms[j] == bounds[4] &&
+                            !memcmp(&actor_shadows[j * 4], bounds, 4 * sizeof(float)))
+                            break;
+                    if (j < shadow_count) continue;
                     memcpy(&actor_shadows[shadow_count * 4], bounds, 4 * sizeof(float));
                     actor_shadow_bottoms[shadow_count++] = bounds[4];
                 }
