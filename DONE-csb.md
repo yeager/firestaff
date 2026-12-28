@@ -1,3 +1,13 @@
+## CSB Modern perpendicular wall contacts
+
+Floor and ceiling contact occlusion now combines the nearest walls on
+perpendicular axes. Parallel segments retain only their nearest distance.
+
+F31E/J wall-contact and wide GL checks passed on default and software GL.
+The wall test covered 48 source views and 40,176 distance samples per
+edition, including 2,996 samples where corner occlusion differs from the
+single-wall result. Natural motion and sustained GPU cost remain unverified.
+
 ## CSB Modern environment specular occlusion
 
 Material occlusion now attenuates environment reflections using a

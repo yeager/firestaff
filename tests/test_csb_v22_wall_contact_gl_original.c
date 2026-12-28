@@ -39,19 +39,27 @@ static int read_square(void *ctx,int level,int x,int y)
 {
     return csb_v1_dungeon_f0151_get_square_pc34(ctx,level,x,y);
 }
-static float expected(const CSB_V22_DrawPacket *packet,float x,float z)
+static float expected(const CSB_V22_DrawPacket *packet,float x,float z,float *single)
 {
-    float distance=10.0f;
+    float distance[2]={10.0f,10.0f};
     for (int i=0;i<packet->wall_count;++i) {
         const CSB_V22_DrawWall *w=&packet->walls[i];
         if (w->masked||w->bottom>0.0001f||w->top<0.9999f) continue;
         float dx=w->x1-w->x0,dz=w->z1-w->z0,l=dx*dx+dz*dz;
         if (l<0.99f||l>1.01f) continue;
         float t=fminf(1,fmaxf(0,((x-w->x0)*dx+(z-w->z0)*dz)/l));
-        distance=fminf(distance,hypotf(x-w->x0-t*dx,z-w->z0-t*dz));
+        int axis=fabsf(dx)<fabsf(dz) ? 0 : 1;
+        distance[axis]=fminf(distance[axis],hypotf(x-w->x0-t*dx,z-w->z0-t*dz));
     }
-    float t=fminf(1,fmaxf(0,distance/CSB_V22_CONTACT_RADIUS));
-    return 0.55f+0.45f*t*t*(3-2*t);
+    float nearest=fminf(distance[0],distance[1]);
+    float t=fminf(1,fmaxf(0,nearest/CSB_V22_CONTACT_RADIUS));
+    *single=0.55f+0.45f*t*t*(3-2*t);
+    float visibility=1.0f;
+    for (int axis=0;axis<2;++axis) {
+        float t=fminf(1,fmaxf(0,distance[axis]/CSB_V22_CONTACT_RADIUS));
+        visibility*=0.55f+0.45f*t*t*(3-2*t);
+    }
+    return visibility;
 }
 static uint8_t *read_file(const char *path,size_t *size)
 {
@@ -77,7 +85,7 @@ int main(int argc,char **argv)
     uint8_t *graphics=NULL;size_t size=0;
     SDL_Window *window=NULL;SDL_GLContext context=NULL;
     GLuint vs=0,fs=0,program=0,vao=0,fbo=0,texture=0;
-    GLint linked=0;int result=1,scenes=0,samples=0;
+    GLint linked=0;int result=1,scenes=0,samples=0,corners=0;
     if (argc!=3) return 1;
     {
         /* Masked doors, partial panels and non-grid segments must not
@@ -142,7 +150,8 @@ int main(int argc,char **argv)
             /* The grid deliberately ignores walls outside the view. Compare
              * inner cells where every adjacent source cell is representable. */
             if (i%33==0||i%33==32||i/33==0||i/33==4) continue;
-            float want=expected(&packet,px,pz),got=pixels[(j*165+i)*4];
+            float single, want=expected(&packet,px,pz,&single),got=pixels[(j*165+i)*4];
+            corners+=want<single-0.001f;
             if (fabsf(want-got)>0.001f) {
                 fprintf(stderr,"contact level %d at %.2f %.2f: %.4f != %.4f\n",
                         level,px,pz,got,want);goto done;
@@ -151,8 +160,9 @@ int main(int argc,char **argv)
         }
         ++scenes;
     }
-    if (!scenes||!samples) goto done;
-    printf("F31 wall contacts: %d source views, %d GPU distance samples passed\n",scenes,samples);
+    if (!scenes||!samples||!corners) goto done;
+    printf("F31 wall contacts: %d source views, %d GPU distance samples, %d corner samples passed\n",
+           scenes,samples,corners);
     result=0;
 done:
     if (context) {

@@ -1,3 +1,8 @@
+## CSB Modern corner contact review
+
+Review the stronger indirect occlusion at perpendicular wall corners
+during movement and measure its sustained GPU cost.
+
 ## CSB Modern environment specular occlusion review
 
 Review reflected highlights in floor contacts and material recesses during

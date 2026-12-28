@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern combines indirect occlusion at perpendicular wall contacts.
+
 - CSB Modern occludes environment highlights in material recesses.
 
 - CSB Modern adjusts flame shadow footprints on oblique walls.
