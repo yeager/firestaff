@@ -70,8 +70,7 @@ ReDMCSB `GROUP.C` F0209:1998–2003 computes F0228 before its
 reaction switch. `PROJEXPL.C` F0228:1231–1253 consumes M006
 even for an axis-aligned party. The C30 bridge now performs that
 entry calculation before its attack/flee early return or visibility
-gate, preserving the shared random stream. The C29 entry still has
-separate incomplete RNG ownership.
+gate, preserving the shared random stream. C29 uses the same entry calculation.
 
 The original F31E/J regression controls an attacking group on an
 original dungeon square with the party on the same axis. It checks
@@ -79,3 +78,15 @@ one entry draw, unchanged group linkage and no C37. Both editions fail
 against baseline and pass with the fix. Existing C30 route tests and
 the full focused runtime accumulator pass. This does not establish
 natural projectile encounter timing or full F0209 parity.
+
+## C29 reaction entry random state
+
+F0209 computes F0228 at GROUP.C:2000 before selecting a C29 danger
+direction. The C29 bridge now executes that calculation on the shared
+random stream before its escape direction and cadence checks.
+
+The original F31E/J controlled group cadence test checks the entry draw
+and deferred RNG state at byte wrap, plus movement at the half-tick
+boundary. Both editions fail against baseline and pass after the change.
+The focused runtime accumulator passes. Natural encounter timing and
+other F0209 event types remain outside this correction.

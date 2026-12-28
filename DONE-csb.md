@@ -20038,5 +20038,11 @@ the change. C30 and archenemy escape timing remain outside this fix.
 F0209 C30 now executes the source F0228 entry calculation before its
 reaction gate, including when an attacking group ignores the hit.
 Controlled original F31E/J tests fail on baseline and pass after the
-fix. The focused runtime accumulator passes. C29 entry RNG ownership
-and natural encounters remain open.
+fix. The focused runtime accumulator passes. Natural encounters remain open.
+
+## CSB C29 entry random state
+
+The C29 bridge now performs F0209's F0228 entry calculation before
+choosing the danger escape direction. The controlled original F31E/J
+cadence regression fails on baseline and passes after the correction.
+The full focused runtime accumulator passes.

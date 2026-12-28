@@ -6196,7 +6196,7 @@ static void test_c29_danger_reaction_uses_absolute_escape_direction(void)
     profile.champion_count = 1;
     profile.csbwin_character_tail_invisible = 1u;
     profile.csbwin_random_seed_valid = 1;
-    profile.csbwin_random_seed = 29u;
+    profile.csbwin_random_seed = UINT32_C(0x6ae24d9a); /* F0228 advances to 29. */
     expected_random_state =
         29u * UINT32_C(0xbb40e62d) + UINT32_C(11);
     expected_random_state =
@@ -6215,7 +6215,7 @@ static void test_c29_danger_reaction_uses_absolute_escape_direction(void)
               test_get_le16(raw, 68) == (uint16_t)(4u << 10),
           "C29 uses its absolute M004 east escape direction");
     CHECK(profile.csbwin_random_seed == expected_random_state,
-          "C29 consumes its direction and source C37-delay M004 draws");
+          "C29 consumes F0228 and its direction/C37-delay draws");
     CHECK(count_queued_event_type(&profile,
                                   DM1_EVENT_UPDATE_BEHAVIOR_GROUP) == 1,
           "C29 escape schedules a follow-up C37 group update");
@@ -6258,7 +6258,7 @@ static void test_c29_danger_escape_stops_attacking(void)
     profile.champion_count = 1;
     profile.csbwin_character_tail_invisible = 1u;
     profile.csbwin_random_seed_valid = 1;
-    profile.csbwin_random_seed = 29u;
+    profile.csbwin_random_seed = UINT32_C(0x6ae24d9a); /* F0228 advances to 29. */
     expected_random_state =
         29u * UINT32_C(0xbb40e62d) + UINT32_C(11);
     expected_random_state =
@@ -6292,7 +6292,7 @@ static void test_c29_danger_escape_stops_attacking(void)
     CHECK((test_get_le16(raw, 84) & 0x000fu) == 7u,
           "C29 successful escape changes attacking behavior to approach");
     CHECK(profile.csbwin_random_seed == expected_random_state,
-          "C29 consumes its direction and source C37-delay M004 draws");
+          "C29 consumes F0228 and its direction/C37-delay draws");
     CHECK(count_queued_event_type(&profile,
                                   DM1_EVENT_UPDATE_BEHAVIOR_GROUP) == 1,
           "C29 escape schedules a follow-up C37 group update");
@@ -25528,7 +25528,7 @@ static int test_original_c29_recent_move(const char *path)
                 CSB_V1_F0175GroupThingReceiptPc34 group;
                 if (!csb_v1_runtime_f0175_group_thing_receipt_pc34(
                         &d, l, x, y, &group)) continue;
-                /* Seed 29 selects west on the first M004 draw. */
+                /* After F0228, seed 29 selects west for the escape. */
                 if (csb_v1_dungeon_get_raw_square(&d, l, x-1, y) != 0x20 ||
                     csb_v1_dungeon_get_first_thing(&d, l, x, y) != group.group_thing)
                     continue;
@@ -25537,7 +25537,7 @@ static int test_original_c29_recent_move(const char *path)
                     CSB_V1_RuntimeProfile p;
                     CSB_V1_DungeonData copy = d;
                     struct DM1_Event_V1 event;
-                    uint32_t expected = 29u;
+                    uint32_t expected = UINT32_C(0x6ae24d9a);
                     copy.raw_data = malloc((size_t)d.raw_size);
                     if (!copy.raw_data) { failed_case = 1; break; }
                     memcpy(copy.raw_data, d.raw_data, (size_t)d.raw_size);
@@ -25553,7 +25553,7 @@ static int test_original_c29_recent_move(const char *path)
                     p.party_y = y;
                     p.game_time = 256;
                     p.csbwin_random_seed_valid = 1;
-                    p.csbwin_random_seed = 29u;
+                    p.csbwin_random_seed = UINT32_C(0x6ae24d9a); /* F0228 advances to 29. */
                     seed_test_active_group_target(&p, group.group_thing, x, y, x, y, 0);
                     p.active_group_state[0].map_index = l;
                     p.active_group_state[0].last_move_time = p.game_time - (unsigned)elapsed;
@@ -25564,7 +25564,7 @@ static int test_original_c29_recent_move(const char *path)
                     event.b_mapY = (uint8_t)y;
                     if (csb_v1_runtime_add_timeline_event(&p, &event) < 0 ||
                         csb_v1_runtime_tick_v1(&p) != 1) failed_case = 1;
-                    for (int k = 0; k < 2; ++k)
+                    for (int k = 0; k < 3; ++k)
                         expected = expected * UINT32_C(0xbb40e62d) + 11u;
                     if ((elapsed == 0 && p.csbwin_random_seed != expected) ||
                         (elapsed != 0 && p.csbwin_random_seed == expected) ||

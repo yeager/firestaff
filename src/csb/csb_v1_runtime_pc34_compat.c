@@ -9840,6 +9840,15 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
             creature_size = creature_profile
                 ? (int)(creature_profile->attributes & 0x0003u)
                 : 0;
+            if (record->eventType == DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE) {
+                int primary_direction = 0, secondary_direction = 0;
+                /* GROUP.C F0209:2000 computes F0228 before C29 selects
+                 * its random escape direction. Preserve its shared RNG draw. */
+                (void)csb_v1_runtime_c7_f0228_directions(
+                    profile, record->mapX, record->mapY,
+                    profile->party_x, profile->party_y,
+                    &primary_direction, &secondary_direction);
+            }
             if (record->eventType == DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) {
                 int visible_distance;
                 int primary_direction = 0, secondary_direction = 0;
