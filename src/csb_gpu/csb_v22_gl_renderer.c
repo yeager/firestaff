@@ -508,7 +508,8 @@ static const char scene_fragment_source[] =
     /* Invert the UV Jacobian before normalizing. Determine handedness
      * from both world-space derivatives so mirrored UVs retain direction. */
     "vec3 n=n0;\n"
-    "if(abs(det)>1e-8){"
+    "float uv_scale=max(abs(dudx.x),abs(dudx.y))*max(abs(dudy.x),abs(dudy.y));"
+    "if(abs(det)>max(1e-20,uv_scale*1e-5)){"
     "vec3 tangent=(dpdx*dudy.y-dpdy*dudx.y)/det;"
     "vec3 bitangent_ref=(dpdy*dudx.x-dpdx*dudy.x)/det;"
     "tangent-=n0*dot(n0,tangent);"

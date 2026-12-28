@@ -15124,3 +15124,10 @@ Longer routes and other destination effects remain guarded.
 The controlled map 0 (14,6,E) pose matches Tsugaru at all 30,464
 indexed viewport pixels. The extracted-media route suite passed.
 Interaction and traversal remain unverified.
+
+## CSB Modern resolution-independent UV frame
+
+The tangent and wall parallax Jacobian checks now use a relative
+degeneracy threshold, allowing small valid derivatives at high resolution.
+Focused wall parallax, frame projection and F31E/J Modern GL tests passed.
+A dedicated high-resolution visual comparison remains open.
