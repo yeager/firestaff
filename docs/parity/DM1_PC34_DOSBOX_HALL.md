@@ -2,21 +2,48 @@
 
 The English DOS 3.4 game ran in DOSBox-X 2026.08.02 (e522642)
 with `machine=svga_paradise`, `core=normal`, `cycles=fixed 12000`,
-surface output and `DM -vv -sn -pm`. Three private captures show the
-Hall before recruitment. Every 2×2 block of each 640×400 capture
-contained four equal RGB triples. Taking one triple per block produced
-320×200 frames without filtering, cropping or recoloring.
+surface output and `DM -vv -sn -pm`. After a fresh launch, a left
+click on the green ENTER diamond opened the Hall of Champions. Firestaff
+Original started with the same English PC34 archive through
+`M11_GameView_StartDm1`. Both games entered map 0 at (1,3,S) without
+champions. Firestaff used the initial game state throughout the replay.
+The test never assigns the party position or facing.
 
-The reference checksums below come from the captures. Each normalized
-frame was also compared byte for byte with the corresponding Firestaff
-Original rendering, including the movement arrows and black borders.
-All 64,000 pixels matched in each pair.
+## Mouse route
 
-| Map 0 pose | View | MD5 of 192,000 row-major RGB bytes |
+The first capture precedes movement. Each subsequent capture follows
+one left click in the movement panel. Coordinates are zero-based in the
+320×200 game image. Directions and coordinates are checked separately
+from RGB because several walls look identical.
+
+| Steps | Arrow and click point | Result |
 | --- | --- | --- |
-| (1,3,S) | Corridor | `809e98741a7182297ae7607427dea461` |
-| (1,3,W) | Wall | `d3b06e660cc11a829bf8d3819f303f66` |
-| (1,3,N) | Door | `60d5cdafe8ecd270b535c4adbdb5724f` |
+| 0 | Entry | (1,3,S) |
+| 1–2 | Turn right (306,135) twice | (1,3,W), then (1,3,N) facing the door |
+| 3–4 | Turn left (248,135) twice | (1,3,S) |
+| 5–6 | Forward (277,135), backward (277,157) | (1,4,S), then (1,3,S) |
+| 7–10 | Forward four times | (1,7,S) |
+| 11–12 | Strafe left (248,157), right (306,157) | (2,7,S), then (1,7,S) |
+| 13–16 | Turn left, forward three times | (4,7,E) |
+| 17–22 | Turn left, forward five times | (4,2,N) |
+| 23 | Forward against the wall | Still (4,2,N) |
+
+DOSBox-X ran on a private 1280×800 Xvfb screen. The 640×400 game
+image began at (320,217), below the emulator menu. Each click used
+the doubled coordinates relative to that origin. The left button went
+down 220 ms after moving and stayed down for 120 ms. After another
+160 ms the pointer moved to the last pixel of the game image, clear
+of the visible scene. Captures followed 650 ms later. No cursor pixels
+were removed. Each 2×2 block contained four equal RGB triples. Taking
+one per block produced 320×200 frames without filtering or recoloring.
+
+The [regression test](../../tests/test_m11_dm1_pc34_dosbox_hall_real.c)
+replays all 23 button presses and releases, draining pending source
+commands. It also checks the first four turns through the native turn
+commands in an independent session. The private comparison matched all
+192,000 RGB bytes including the HUD and borders in each of 24 frames.
+The route stores the 15 distinct capture MD5 values at their
+corresponding steps. No game data or screenshots are needed in Git.
 
 The [earlier door study](DM1_PC34_HALL_DOOR_FRAME_FLIP_2026-12-22.md)
 documents the D1C right frame in ReDMCSB DUNVIEW.C F0124:7887–7892.
@@ -25,11 +52,10 @@ RGB expansion for the entire screen. It discards alpha only.
 
 ## Scope and reproduction
 
-The camera coordinates and directions were selected by matching rendered
-candidates to the captures. The test sets the initial pose directly, then
-uses native right and left turn inputs to visit the three views and return.
-It does not replay the original approach to this position or establish
-forward movement, timing, cursor overlay, Modern rendering or other editions' parity.
+The comparison begins at the first playable frame. It checks ordered
+input and settled output. It does not cover the launcher, the entrance
+animation, tick synchronization, cursor rendering, recruitment, Modern
+rendering or other editions.
 
 With the English Version-34 ZIP in `FIRESTAFF_DM1_WORKSPACE_DATA_DIR`
 as configured in CMake, run the focused target in a configured build.

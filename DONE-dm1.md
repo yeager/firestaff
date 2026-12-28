@@ -39,9 +39,11 @@ remains open.
 
 ## PC34 Hall full-screen RGB
 
-All three [controlled Hall views](docs/parity/DM1_PC34_DOSBOX_HALL.md)
-matched the original DOSBox-X RGB captures across all 64,000 pixels
-each. The Original regression checks the corridor, wall and door.
+The [PC34 mouse replay](docs/parity/DM1_PC34_DOSBOX_HALL.md) matched
+24 full DOSBox-X frames from the initial Hall pose through 23 movement
+clicks, including both strafes and the blocked step at (4,2,N).
+All 64,000 pixels matched in each frame. The route starts with native
+party coordinates. The original turn command checks remain separate.
 
 ## PC34 Dragon profiles from the west
 

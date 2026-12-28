@@ -12,9 +12,9 @@ the 2848×800 HDR side limit.
 
 ## PC34 Hall input replay
 
-Compare a synchronized original input sequence with Firestaff from
-startup through the three [Hall poses](docs/parity/DM1_PC34_DOSBOX_HALL.md).
-The full-screen RGB checks place the camera directly.
+Extend the [Hall mouse replay](docs/parity/DM1_PC34_DOSBOX_HALL.md)
+to entrance timing, cursor motion and recruitment. The current sequence
+compares settled frames beginning with the first playable view.
 
 ## PC34 Lord Chaos
 

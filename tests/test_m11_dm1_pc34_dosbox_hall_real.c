@@ -1,6 +1,5 @@
-/* DOSBox-X reference capture procedure and limits are documented in
- * docs/parity/DM1_PC34_DOSBOX_HALL.md. The initial position is controlled.
- * Native turns are checked against the captured views. */
+/* Full-screen references from a fresh PC34 DOSBox-X Hall entry.
+ * See docs/parity/DM1_PC34_DOSBOX_HALL.md for capture and timing scope. */
 #include "asset_status_m12.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 #include "m11_game_view.h"
@@ -13,15 +12,60 @@
 
 static M11_GameViewState view;
 
-static int check_pose(int direction, const char *expected)
+enum Arrow {
+    HALL_ENTRY, HALL_FORWARD, HALL_STRAFE_LEFT, HALL_STRAFE_RIGHT,
+    HALL_TURN_LEFT, HALL_BACKWARD, HALL_TURN_RIGHT
+};
+
+typedef struct {
+    enum Arrow arrow;
+    int x, y, direction;
+    const char *rgb;
+} HallPose;
+
+/* Repeat checksums are intentional. Different squares can show the
+ * same wall, so check the party location independently of the pixels. */
+static const HallPose route[] = {
+    { HALL_ENTRY,        1, 3, 2, "809e98741a7182297ae7607427dea461" },
+    { HALL_TURN_RIGHT,   1, 3, 3, "d3b06e660cc11a829bf8d3819f303f66" },
+    { HALL_TURN_RIGHT,   1, 3, 0, "60d5cdafe8ecd270b535c4adbdb5724f" },
+    { HALL_TURN_LEFT,    1, 3, 3, "d3b06e660cc11a829bf8d3819f303f66" },
+    { HALL_TURN_LEFT,    1, 3, 2, "809e98741a7182297ae7607427dea461" },
+    { HALL_FORWARD,      1, 4, 2, "d9e9f64e7940e13b44cc249411ced242" },
+    { HALL_BACKWARD,     1, 3, 2, "809e98741a7182297ae7607427dea461" },
+    { HALL_FORWARD,      1, 4, 2, "d9e9f64e7940e13b44cc249411ced242" },
+    { HALL_FORWARD,      1, 5, 2, "109fac2a5e58faf399dc70eb421cc6e7" },
+    { HALL_FORWARD,      1, 6, 2, "6d3324902d533a55348e7071e095fc4b" },
+    { HALL_FORWARD,      1, 7, 2, "0d8915a3e6955c74bacf2e6424a0ea8c" },
+    { HALL_STRAFE_LEFT,  2, 7, 2, "d3b06e660cc11a829bf8d3819f303f66" },
+    { HALL_STRAFE_RIGHT, 1, 7, 2, "0d8915a3e6955c74bacf2e6424a0ea8c" },
+    { HALL_TURN_LEFT,    1, 7, 1, "7740c9229e60d8b9235093cc609c7bb7" },
+    { HALL_FORWARD,      2, 7, 1, "acd338153f1585772dd537cde38a1e18" },
+    { HALL_FORWARD,      3, 7, 1, "6d3324902d533a55348e7071e095fc4b" },
+    { HALL_FORWARD,      4, 7, 1, "0d8915a3e6955c74bacf2e6424a0ea8c" },
+    { HALL_TURN_LEFT,    4, 7, 0, "132ef3ca1732e0682c80c9399397bd49" },
+    { HALL_FORWARD,      4, 6, 0, "872cff118cdd9ccb97ee617df1de0043" },
+    { HALL_FORWARD,      4, 5, 0, "fb46119a7aaca08c8b41e98b2f133b50" },
+    { HALL_FORWARD,      4, 4, 0, "f53aef47c3e4438c47ac144cb907db8c" },
+    { HALL_FORWARD,      4, 3, 0, "23826dbfb34d63af431592f66e7e5d3c" },
+    { HALL_FORWARD,      4, 2, 0, "ae76bf976768f21b6d806de1d534680f" },
+    { HALL_FORWARD,      4, 2, 0, "ae76bf976768f21b6d806de1d534680f" },
+};
+
+static int check_pose(size_t step)
 {
+    const HallPose *pose = &route[step];
     static uint8_t indexed[320 * 200], rgba[320 * 200 * 4], rgb[320 * 200 * 3];
     uint8_t palette[256][3];
     char actual[33] = {0};
 
-    if (view.world.party.mapX != 1 || view.world.party.mapY != 3 ||
-        view.world.party.direction != direction) {
-        fprintf(stderr, "Unexpected PC34 Hall pose for direction %d\n", direction);
+    if (view.world.party.mapIndex != 0 || view.world.party.mapX != pose->x ||
+        view.world.party.mapY != pose->y || view.world.party.direction != pose->direction ||
+        view.world.party.championCount != 0) {
+        fprintf(stderr, "PC34 Hall step %zu expected (0,%d,%d,%d), got (%d,%d,%d,%d) with %d champions\n",
+                step, pose->x, pose->y, pose->direction, view.world.party.mapIndex,
+                view.world.party.mapX, view.world.party.mapY, view.world.party.direction,
+                view.world.party.championCount);
         return 0;
     }
     M11_GameView_Draw(&view, indexed, 320, 200);
@@ -29,18 +73,48 @@ static int check_pose(int direction, const char *expected)
             M11_GameView_GetDungeonPaletteIndex(&view), &view.world.dungeon->maps[0], palette) ||
         M11_Render_SetIndexedPaletteRgb6(palette) != M11_RENDER_OK ||
         !M11_Render_ExpandIndexedRGBA(indexed, 320, 200, rgba, 320 * 4)) {
-        fprintf(stderr, "PC34 palette expansion failed at (1,3,%d)\n", direction);
+        fprintf(stderr, "PC34 palette expansion failed at step %zu\n", step);
         return 0;
     }
     /* The captures contain full-screen RGB, including the HUD. */
     for (size_t i = 0; i < sizeof(indexed); ++i)
         memcpy(rgb + 3 * i, rgba + 4 * i, 3);
-    if (!m12_bytes_md5_hex(rgb, sizeof(rgb), actual) || strcmp(actual, expected)) {
-        fprintf(stderr, "PC34 (1,3,%d) RGB MD5 %s, expected DOSBox-X %s\n",
-                direction, actual, expected);
+    if (!m12_bytes_md5_hex(rgb, sizeof(rgb), actual) || strcmp(actual, pose->rgb)) {
+        fprintf(stderr, "PC34 Hall step %zu RGB MD5 %s, expected DOSBox-X %s\n",
+                step, actual, pose->rgb);
         return 0;
     }
-    printf("PC34 map 0 (1,3,%d) matches DOSBox-X RGB MD5 %s\n", direction, actual);
+    return 1;
+}
+
+static int drain_click(void)
+{
+    for (int i = 0; i < 64 && view.dm1V1MovementPipeline.commandQueue.count; ++i)
+        M11_GameView_PollDm1SourceCommands(&view);
+    return !view.dm1V1MovementPipeline.commandQueue.count;
+}
+
+static int replay_arrows(void)
+{
+    static const int point[][2] = {
+        [HALL_FORWARD] = {277,135}, [HALL_BACKWARD] = {277,157},
+        [HALL_STRAFE_LEFT] = {248,157}, [HALL_STRAFE_RIGHT] = {306,157},
+        [HALL_TURN_LEFT] = {248,135}, [HALL_TURN_RIGHT] = {306,135}
+    };
+    if (!check_pose(0)) return 0;
+    for (size_t step = 1; step < sizeof(route) / sizeof(route[0]); ++step) {
+        int x = point[route[step].arrow][0], y = point[route[step].arrow][1];
+        M11_GameInputResult result = M11_GameView_HandlePointerButton(
+            &view, x, y, M11_DM1_MOUSE_MASK_LEFT);
+        if (result == M11_GAME_INPUT_IGNORED || !drain_click()) {
+            fprintf(stderr, "PC34 Hall step %zu failed at arrow (%d,%d)\n", step, x, y);
+            return 0;
+        }
+        M11_GameView_HandlePointerButtonRelease(&view, x, y, M11_DM1_MOUSE_MASK_LEFT);
+        if (!drain_click() || !check_pose(step)) return 0;
+    }
+    printf("PC34 Hall matched %zu DOSBox-X RGB frames from native entry\n",
+           sizeof(route) / sizeof(route[0]));
     return 1;
 }
 
@@ -63,18 +137,22 @@ int main(void)
         fprintf(stderr, "PC34 Hall initialization failed\n");
     } else {
         view.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
-        view.world.party.mapX = 1;
-        view.world.party.mapY = 3;
-        view.world.party.direction = 2;
-        ok = check_pose(2, "809e98741a7182297ae7607427dea461");
-        ok &= M11_GameView_HandleInput(&view, M12_MENU_INPUT_TURN_RIGHT) != M11_GAME_INPUT_IGNORED;
-        ok &= check_pose(3, "d3b06e660cc11a829bf8d3819f303f66");
-        ok &= M11_GameView_HandleInput(&view, M12_MENU_INPUT_TURN_RIGHT) != M11_GAME_INPUT_IGNORED;
-        ok &= check_pose(0, "60d5cdafe8ecd270b535c4adbdb5724f");
-        ok &= M11_GameView_HandleInput(&view, M12_MENU_INPUT_TURN_LEFT) != M11_GAME_INPUT_IGNORED;
-        ok &= check_pose(3, "d3b06e660cc11a829bf8d3819f303f66");
-        ok &= M11_GameView_HandleInput(&view, M12_MENU_INPUT_TURN_LEFT) != M11_GAME_INPUT_IGNORED;
-        ok &= check_pose(2, "809e98741a7182297ae7607427dea461");
+        /* Keep the native turn command checks independent of mouse input. */
+        ok = check_pose(0);
+        for (size_t step = 1; ok && step <= 4; ++step) {
+            M12_MenuInput turn = route[step].arrow == HALL_TURN_RIGHT
+                                     ? M12_MENU_INPUT_TURN_RIGHT : M12_MENU_INPUT_TURN_LEFT;
+            ok = M11_GameView_HandleInput(&view, turn) != M11_GAME_INPUT_IGNORED &&
+                 check_pose(step);
+        }
+        M11_GameView_Shutdown(&view);
+        M11_GameView_Init(&view);
+        if (ok && M11_GameView_StartDm1(&view, archive)) {
+            view.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
+            ok = replay_arrows();
+        } else {
+            ok = 0;
+        }
         M11_Render_Shutdown();
     }
     M11_GameView_Shutdown(&view);
