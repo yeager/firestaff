@@ -1,7 +1,9 @@
 /* Opt-in benchmark for the real wide viewport. Each sample includes a GL
  * completion wait. Original assets remain in memory; the corridor is controlled.
  * Run with DUNGEON.DAT GRAPHICS.DAT CHTWE/J.EXP E/J WIDTH HEIGHT FRAMES
- * and optionally SCENE_SCALE in the range 0.5 to 1.0. */
+ * and optionally SCENE_SCALE in the range 0.5 to 1.0. Set
+ * FIRESTAFF_CSB_WIDE_BENCH_TEMPORAL=1 for the live presenter's temporal
+ * AA and motion blur settings. */
 #define GL_GLEXT_PROTOTYPES
 #include <GL/gl.h>
 #include <SDL3/SDL.h>
@@ -93,6 +95,8 @@ int main(int argc, char **argv)
     size_t graphics_size=0,exe_size=0;
     float projection[16];
     int result=1, level=-1, x, y, width, height, frames;
+    const char *temporal_env=getenv("FIRESTAFF_CSB_WIDE_BENCH_TEMPORAL");
+    int temporal=temporal_env && !strcmp(temporal_env,"1");
     float scene_scale=1.0f;
     size_t bytes;
     FILE *f;
@@ -153,13 +157,15 @@ int main(int argc, char **argv)
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE);
     window=SDL_CreateWindow("CSB wide viewport benchmark",32,32,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
     if (!window || !(context=SDL_GL_CreateContext(window))) { result=77; FAIL(); }
-    printf("scene_scale=%.3f GL vendor=%s renderer=%s version=%s\n",scene_scale,
+    printf("scene_scale=%.3f temporal=%d GL vendor=%s renderer=%s version=%s\n",scene_scale,temporal,
         (const char *)glGetString(GL_VENDOR),(const char *)glGetString(GL_RENDERER),
         (const char *)glGetString(GL_VERSION));
     pixels=malloc(bytes);
     if (!pixels || !csb_v22_source_projection(width,height,projection) ||
         !csb_v22_gl_viewport_open(&viewport,width,height,&profile,palette) ||
         !csb_v22_gl_viewport_set_scene_scale(&viewport,scene_scale) ||
+        (temporal && (!csb_v22_gl_viewport_set_temporal_aa(&viewport,1) ||
+                      !csb_v22_gl_viewport_set_motion_blur(&viewport,0.15f))) ||
         !benchmark(&viewport,&profile,runtime,palette,projection,width,height,frames,
                    pixels,bytes,1) ||
         !benchmark(&viewport,&profile,runtime,palette,projection,width,height,frames,

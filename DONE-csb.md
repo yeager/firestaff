@@ -14963,3 +14963,13 @@ the wide frame when their source object aspect is selected. F31E/J wide
 projectile tests check each subtype and CPU/shared texture equality. Those
 tests and the Modern GL smoke tests passed on default and software GL.
 Controlled source poses do not establish natural throw appearance.
+
+## CSB Modern presenter-setting benchmark
+
+The opt-in wide benchmark now accepts FIRESTAFF_CSB_WIDE_BENCH_TEMPORAL=1
+to enable the live presenter's TAA and 0.15 motion blur. On the local
+Radeon, three-frame shared-texture medians were 43.94/44.01 ms for E/J
+at 3840x2160 native and 115.88/109.50 ms at 7680x2160 with 70% scene
+scale. The controlled corridor has no moving camera or actors. These
+synchronous samples exclude SDL composition and do not establish real-time
+performance on other GPUs.

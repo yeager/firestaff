@@ -4755,3 +4755,9 @@ The ceiling remains visibly foreshortened in the fixed dungeon camera.
 ## CSB G541 Vorpal Blade review
 
 Inspect the black blade and pale ridge in natural flight and close views.
+
+## CSB Modern presenter performance
+
+Measure the temporal-enabled presenter on discrete GPUs during natural
+movement and with multiple actors and torches. Local 4K and 32:9 timings
+remain above a 60 Hz frame budget.
