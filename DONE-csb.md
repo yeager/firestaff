@@ -16137,3 +16137,19 @@ or performance on a discrete GPU. The CPU readback path was slower
 in each case. The benchmark can be repeated with
 `bench_csb_v22_wide_viewport_gl_original` and
 `FIRESTAFF_CSB_WIDE_BENCH_TEMPORAL=1`.
+
+## CSB Modern temporal history sampling
+
+The temporal resolve now uses a single hardware-linear color sample when
+all four history depths pass the existing compatibility test. At depth
+boundaries it retains the individual weighted, depth-tested color samples.
+The history textures are linear-filtered and clamp at their edges.
+
+F31E/J Modern, shared-PBR and shared-output GL probes passed on Radeon
+and software GL. A local software A/B of the fixed temporal viewport
+changed 8 of 256,000 RGB pixels, by at most one 8-bit channel value.
+Alternating hardware 4K controlled-corridor runs at 70 percent scene scale
+gave 29.73–30.93 ms before and 28.13–28.20 ms after for shared output.
+Each run measured eight frames with temporal AA and motion blur enabled.
+The result is local and does not establish a general frame-rate gain.
+Natural moving-view and disocclusion review remains open.
