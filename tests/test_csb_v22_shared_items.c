@@ -864,6 +864,7 @@ int main(void)
     assert(csb_v22_stone_club_textures(palette, color, detail,
                                         CSB_V22_CHEST_TEXTURE_BYTES));
     assert(detail[3] >= 192);
+    int wood_near[10][64];
     for (int distant = 0; distant <= 1; ++distant) {
         int (*build)(float *, size_t, int *) =
             distant ? csb_v22_distant_wood_club_build : csb_v22_wood_club_build;
@@ -883,7 +884,11 @@ int main(void)
             wood_left = fminf(wood_left, v[0]);
             wood_right = fmaxf(wood_right, v[0]);
             if (v[0] < -0.20f) wood_grip = fmaxf(wood_grip, v[1]);
-            if (band == 3) {
+            if (band == 3 && v[2] > 0) {
+                /* The short split on the lower shoulder is separate
+                 * from the recessed knot above the head. */
+                assert(v[0] > 0.09f && v[0] < 0.11f);
+            } else if (band == 3) {
                 assert(v[0] > 0.13f && v[2] < 0);
                 knot_floor = fminf(knot_floor, v[1]);
             }
@@ -892,10 +897,24 @@ int main(void)
         }
         assert(wood_bands == 15 && wood_grip > 0 && 2*wood_grip < wood_height);
         assert(knot_floor > 0.06f && knot_floor < wood_height-0.02f);
-        assert(fabsf(wood_left + 31.5f*0.9f/82) < 0.00001f);
+        assert(fabsf(wood_left + 31.7f*0.9f/82) < 0.00001f);
         assert(fabsf(wood_right - 30.9f*0.9f/82) < 0.00001f);
         assert(wood_width > 0.054f && wood_width < 0.057f);
         assert(wood_height > 0.10f && wood_height < 0.12f);
+        /* G542 (F31E/J 93c349ec). All four materials and both the
+         * knot and the smaller split must survive the C14 switch. */
+        int counts[4] = {0};
+        for (int y = 0; y < 10; ++y) {
+            for (int x = 0; x < 64; ++x) {
+                int band = -1;
+                item_surface(front, n, x-31.5f, y-4.5f, 4, &band);
+                if (distant) assert(band == wood_near[y][x]);
+                else wood_near[y][x] = band;
+                if (band >= 0) ++counts[band];
+                if ((x == 40 && y == 8) || (x == 50 && y == 2)) assert(band == 3);
+            }
+        }
+        assert(counts[0] == 120 && counts[1] == 249 && counts[2] == 39 && counts[3] == 11);
         /* G542 shoulder tip and recessed knot in the broad head. */
         assert(isfinite(item_surface(front, n, -0.5f, -4.5f, 4, NULL)));
         assert(!isfinite(item_surface(front, n, -1.5f, -4.5f, 4, NULL)));

@@ -6,6 +6,35 @@ import pathlib
 import subprocess
 
 
+def wood_club_band(station, edge, triangle):
+    """G542. The top eleven bark strips share their layout through C14."""
+    # The grain opens around the knot. A smaller dark split crosses
+    # the pale lower rim between the shoulder and the flared head.
+    if (22 <= station <= 26 and edge == 3) or (station, edge) == (18, 7):
+        return 3
+    if ((station <= 4 and edge >= 8) or
+            (station <= 3 and edge == 7) or
+            (6 <= station <= 8 and edge >= 9) or
+            (station == 7 and edge in (7, 8)) or
+            (station == 8 and edge in (6, 8)) or
+            (11 <= station <= 19 and edge >= 9) or
+            (station, edge) in ((18, 8), (27, 10))):
+        return 2
+
+    # Individual ridges run along the grip, fork at the shoulder and
+    # taper across the diagonal of a loft quad where the fibres end.
+    ridges = ((), (), (5,), (6,), (3,), (4, 6, 7), (3, 7), (5,),
+              (4,), (3, 6, 9), (3, 4, 6), (3, 4, 7), (2, 5, 6, 8),
+              (4, 7), (4, 6), (4, 6, 7), (2, 5), (2, 4), (3, 5),
+              (4, 6), (3, 4, 5), (5, 7), (2, 6), (5, 6), (2, 5, 6),
+              (2, 5), (5, 6), (2, 5, 8), (5, 7), (3, 4, 5, 6),
+              (3, 6), (), ())
+    tips = ((4, 4, 1), (4, 7, 2), (7, 4, 2), (17, 5, 2), (17, 6, 1),
+            (18, 4, 2), (19, 2, 1), (19, 3, 1), (21, 2, 2), (21, 3, 1),
+            (22, 4, 1), (27, 4, 2), (28, 3, 1), (30, 4, 1))
+    return 0 if edge in ridges[station] or (station, edge, triangle) in tips else 1
+
+
 def stone_club_band(station, edge):
     """G543. Follow the chipped rim and shoulders of the descending haft."""
     # The light grey lip runs around the striking face and reappears
@@ -898,16 +927,15 @@ def main():
                         x, _, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
                         band = int(ny < 0.6 or math.sin(4*z+math.sin(0.55*x)) < 0.2)
                     elif model in ("wood_club", "wood_club_far"):
-                        # G542: recessed knot, lower shaded edge and alternating
-                        # dark/light bark ridges. Coordinates are native pixels.
-                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
-                        ny = cross[1] / math.sqrt(sum(t*t for t in cross))
-                        if y > 5 and ((x-18.5)/3.5)**2 + ((z+2.2)/1.1)**2 < 1:
-                            band = 3
-                        elif z > 1 and ny < 0.3:
-                            band = 2
-                        elif ny < 0.45 or math.sin(3*z+0.65*math.sin(0.55*x)) < 0:
-                            band = 1
+                        sides = 16 if model == "wood_club_far" else 30
+                        station, edge = divmod(a-part_start, sides)
+                        if len(indices) == 4 and edge < 11:
+                            band = wood_club_band(station, edge, i)
+                        else:
+                            # Carry the shaded rim under the wood and
+                            # leave both end-grain caps the bark colour.
+                            rim_end = 13 if model == "wood_club_far" else 19
+                            band = 2 if len(indices) == 4 and edge < rim_end else 1
                     triangles.append((a, b, c, band))
     if len(vertices) != len(source_indices):
         # Capped lofts must use every source and centre vertex, with
