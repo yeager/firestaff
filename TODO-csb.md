@@ -4921,3 +4921,7 @@ Review the wax cap and drips in close views and natural throws.
 
 Extend source cursor ownership beyond the candidate panel and verify
 interactive transitions in the native SDL host.
+
+## CSB G526 apple review
+
+Review leaf depth and natural throws.

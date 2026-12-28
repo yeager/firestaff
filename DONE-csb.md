@@ -15617,3 +15617,10 @@ Original-mode candidate panels can composite the authenticated F31 arrow
 from the local CHTWE/J executable. The host cursor remains available when
 the executable is absent or invalid. Focused F31E/J tests passed raster
 and tamper checks. Other F31 cursor states remain open.
+
+## CSB G526 apple
+
+GPT-6.3 Astra added a hooked Bob stem and two leaves to the shared fruit.
+The front contour matched 247 of 247 samples in both editions after
+excluding shadow. Original floor and flight GL and DM1 food CPU/GL tests
+passed. Leaf depth and natural play remain open.

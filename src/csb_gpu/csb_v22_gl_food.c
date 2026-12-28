@@ -6,6 +6,71 @@
 typedef struct { float x, y, z; } Point;
 #include "csb_v22_corn_husk_mesh.inc"
 #include "csb_v22_cheese_wax_mesh.inc"
+#include "csb_v22_apple_stem_mesh.inc"
+
+/* ReDMCSB DUNGEON.C G0237:237 and DUNVIEW.C G0209:1451,
+ * F0115:4927-4933 select G526 for C168. Both F31 sprites show a
+ * broad fruit and a notched shoulder. The two leaves and the bend in
+ * the stalk are clearer in icon C168 (G047, column 8). */
+static int apple_build(const DM1ModernCreatureMesh *mesh, float *vertices,
+                       size_t capacity, int *vertex_count)
+{
+    enum { FACES = sizeof(apple_stem_faces)/sizeof(apple_stem_faces[0]) };
+    const float unit = 0.9f/82;
+    size_t count = FACES*3u, n = 0;
+    for (unsigned i = 0; i < mesh->indexCount; ++i)
+        if (!mesh->vertices[mesh->indices[i]].material) ++count;
+    if (count > capacity/8u) return 0;
+    /* Fit the shared lobes by height. The right shoulder rises
+     * slightly higher and the left side flares out at row 4. */
+    static const struct { float height, scale, shift; } fit[] = {
+        {0,1.6f,0},{1.5f,1.39f,0},{2.5f,1.43f,0},{4.5f,1.45f,0},
+        {5.75f,1.54f,0},{7.5f,1.54f,0},{8.5f,1.55f,-0.5f},
+        {9.5f,1.57f,0},{10.5f,1.60f,0},{12,1.86f,0.75f}
+    };
+    for (unsigned i = 0; i < mesh->indexCount; ++i) {
+        const DM1ModernCreatureVertex *p = mesh->vertices + mesh->indices[i];
+        if (p->material) continue;
+        float *v = vertices+8u*n++;
+        float x = p->x*(13/1.8f), h = p->y*(13/1.8f)*0.97f;
+        size_t k = 1;
+        while (k+1 < sizeof(fit)/sizeof(fit[0]) && h > fit[k].height) ++k;
+        float dh = fit[k].height-fit[k-1].height;
+        float ds = (fit[k].scale-fit[k-1].scale)/dh;
+        float dc = (fit[k].shift-fit[k-1].shift)/dh;
+        float scale = fit[k-1].scale+ds*(h-fit[k-1].height);
+        float col = x*scale+fit[k-1].shift+dc*(h-fit[k-1].height);
+        float notch = h > 10 ? 0.465f*expf(-(col-1)*(col-1)/(0.92f*0.92f)) : 0;
+        /* Apply the inverse transpose of the fit and stem depression. */
+        float ny = (p->ny/0.97f-(x*ds+dc)*p->nx/scale)/(1-notch);
+        float nx = p->nx/scale-ny*2*(col-1)*notch*(h-10)/(0.92f*0.92f);
+        float nz = p->nz/1.43f;
+        float inv = 1.0f/sqrtf(nx*nx+ny*ny+nz*nz);
+        v[0] = col*unit; v[1] = (h-notch*(h-10))*unit;
+        v[2] = p->z*(13/1.8f)*1.43f*unit;
+        v[3] = h < 1.6f || h > 9.5f || nx*inv > 0.8f ? 0.375f : 0.125f;
+        v[4] = 0.25f;
+        v[5] = nx*inv; v[6] = ny*inv; v[7] = nz*inv;
+    }
+    for (unsigned i = 0; i < FACES; ++i) {
+        Point p[] = {apple_stem_points[apple_stem_faces[i].a],
+                     apple_stem_points[apple_stem_faces[i].b],
+                     apple_stem_points[apple_stem_faces[i].c]};
+        Point a = {p[1].x-p[0].x,p[1].y-p[0].y,p[1].z-p[0].z};
+        Point b = {p[2].x-p[0].x,p[2].y-p[0].y,p[2].z-p[0].z};
+        float x = a.y*b.z-a.z*b.y, y = a.z*b.x-a.x*b.z, z = a.x*b.y-a.y*b.x;
+        float inv = 1.0f/sqrtf(x*x+y*y+z*z);
+        for (int j = 0; j < 3; ++j) {
+            float *v = vertices+8u*n++;
+            v[0] = p[j].x*unit; v[1] = p[j].y*unit; v[2] = p[j].z*unit;
+            v[3] = (apple_stem_faces[i].material+0.5f)*0.25f;
+            v[4] = apple_stem_faces[i].material == 2 ? 0.76f : 0.49f;
+            v[5] = x*inv; v[6] = y*inv; v[7] = z*inv;
+        }
+    }
+    *vertex_count = (int)n;
+    return n == count;
+}
 
 /* ReDMCSB DUNGEON.C G0237:240 and DUNVIEW.C G0209:1450,
  * F0115:4927-4933 select G525 for C171. The wheel fills 25 of the
@@ -157,6 +222,7 @@ int csb_v22_shared_food_build(int subtype, float *vertices, size_t capacity,
     const DM1ModernItemImport *asset = dm1_modern_item_import_checked(10, subtype);
     if (!asset || asset->rest->indexCount > capacity / 8u ||
         asset->materialCount > 4) return 0;
+    if (subtype == 29) return apple_build(asset->rest, vertices, capacity, vertex_count);
     if (subtype == 30) return corn_build(asset->rest, vertices, capacity, vertex_count);
     if (subtype == 32) return cheese_build(asset->rest, vertices, capacity, vertex_count);
     float scale = (0.9f * height[subtype-29] / 82.0f) / 1.8f;
@@ -187,7 +253,10 @@ int csb_v22_shared_food_textures(int subtype, const uint8_t palette[16][3],
     int nearest[4] = {0};
     for (int i = 0; i < 16; ++i)
         for (int c = 0; c < 3; ++c) if (palette[i][c] > 63) return 0;
-    if (subtype == 30) {
+    if (subtype == 29) {
+        /* Native G526 skin and shoulder, G047 stem and leaves. */
+        nearest[0] = 8; nearest[1] = 5; nearest[2] = 3; nearest[3] = 7;
+    } else if (subtype == 30) {
         /* Native G527 kernels, husk, exposed cob and leaf undersides. */
         nearest[0] = 11; nearest[1] = 7; nearest[2] = 5; nearest[3] = 6;
     } else if (subtype == 32) {

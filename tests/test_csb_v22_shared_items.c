@@ -37,6 +37,13 @@
  * spans in the husk. G525 is symmetric except for its lower right rim. */
 static void check_food_contour(const float *vertices, int count, int subtype)
 {
+    /* Retain the black G526 stem and blossom end. Only the black
+     * pixels trailing to the right of the fruit are its cast shadow. */
+    static const int apple[13][4] = {
+        {8,8,-1,-1},{4,7,9,11},{2,12,-1,-1},{1,13,-1,-1},{0,13,-1,-1},
+        {0,14,-1,-1},{0,14,-1,-1},{0,14,-1,-1},{1,13,-1,-1},{1,13,-1,-1},
+        {2,12,-1,-1},{3,11,-1,-1},{4,10,-1,-1}
+    };
     static const int corn[10][4] = {
         {0,5,-1,-1},{1,9,19,19},{2,13,18,19},{3,20,-1,-1},{6,21,-1,-1},
         {10,22,-1,-1},{14,24,-1,-1},{15,25,-1,-1},{14,21,23,25},{14,15,-1,-1}
@@ -46,8 +53,19 @@ static void check_food_contour(const float *vertices, int count, int subtype)
         {0,24,-1,-1},{0,24,-1,-1},{0,24,-1,-1},{0,24,-1,-1},{0,24,-1,-1},
         {0,24,-1,-1},{1,23,-1,-1},{2,22,-1,-1},{4,19,-1,-1},{9,15,-1,-1}
     };
-    int width = subtype == 30 ? 27 : 29, height = subtype == 30 ? 10 : 15;
-    int centre = subtype == 30 ? 13 : 12;
+    static const struct {
+        int width, height, centre, vertices;
+        unsigned bands;
+        const int (*spans)[4];
+    } cases[] = {
+        {19,13,7,8700,15,apple},
+        {27,10,13,14460,15,corn},
+        {29,15,12,12552,7,cheese}
+    };
+    int index = subtype == 29 ? 0 : subtype == 30 ? 1 : 2;
+    int width = cases[index].width, height = cases[index].height;
+    int centre = cases[index].centre;
+    assert(count == cases[index].vertices);
     unsigned rows[15] = {0}, bands = 0;
     for (int i = 0; i < count; i += 3) {
         const float *p = vertices+i*8;
@@ -67,10 +85,10 @@ static void check_food_contour(const float *vertices, int count, int subtype)
             if (u <= 0 && v <= 0 && u+v >= nz) rows[y] |= 1u<<x;
         }
     }
-    assert(bands == (subtype == 30 ? 15 : 7));
+    assert(bands == cases[index].bands);
     int differences = 0;
     for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
-        const int *s = subtype == 30 ? corn[y] : cheese[y];
+        const int *s = cases[index].spans[y];
         int inside = (x >= s[0] && x <= s[1]) || (x >= s[2] && x <= s[3]);
         differences += ((rows[y] >> x) & 1u) != (unsigned)inside;
     }
@@ -204,8 +222,7 @@ int main(void)
             height = fmaxf(height, v[1]);
         }
         assert(fabsf(height - 0.9f*food_heights[subtype-29]/82.0f) < 0.00001f);
-        if (subtype == 30 || subtype == 32) {
-            assert(n == (subtype == 30 ? 14460 : 12552));
+        if (subtype == 29 || subtype == 30 || subtype == 32) {
             check_food_contour(front, n, subtype);
             assert(!csb_v22_shared_food_build(subtype, front, (size_t)n*8u-1, &n));
         }
