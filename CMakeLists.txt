@@ -83913,3 +83913,15 @@ if(BUILD_TESTING AND TARGET SDL3::SDL3)
     add_test(NAME dm1_modern_hdr10_gpu COMMAND test_dm1_modern_hdr10_gpu)
     set_tests_properties(dm1_modern_hdr10_gpu PROPERTIES SKIP_RETURN_CODE 77)
 endif()
+
+# Capture tools use Pillow, which is optional for building the game.
+if(BUILD_TESTING AND Python3_Interpreter_FOUND)
+    foreach(_test IN ITEMS test_csb_tsugaru_capture test_compare_csb_fmtowns_route)
+        add_test(NAME ${_test}
+            COMMAND "${CMAKE_COMMAND}" -E env "PYTHONDONTWRITEBYTECODE=1"
+                "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_csb_capture_test.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/${_test}.py")
+        set_tests_properties(${_test} PROPERTIES
+            SKIP_RETURN_CODE 77 LABELS "csb;fmtowns;capture")
+    endforeach()
+endif()
