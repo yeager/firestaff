@@ -29063,18 +29063,28 @@ done:
     return !ok;
 }
 
-static int test_original_f0266_party_crossing(const char *path)
+static int test_original_f0266_party_crossing(const char *path, int destination_only)
 {
     CSB_V1_DungeonData d;
     memset(&d, 0, sizeof(d));
     FILE *f = fopen(path, "rb");
     uint8_t bytes[32684];
+    int japanese = 0;
     if (!f) return 77;
-    if (fseek(f,10092,SEEK_SET) || fread(bytes,1,sizeof(bytes),f)!=sizeof(bytes)) {
-        fclose(f); return 1;
-    }
-    fclose(f);
-    {
+    if (destination_only) {
+        size_t count = fread(bytes, 1, sizeof(bytes), f);
+        uint32_t hash = 2166136261u;
+        fclose(f);
+        for (size_t i = 0; i < count; ++i) hash = (hash ^ bytes[i]) * 16777619u;
+        if (!((count == 2098 && hash == 0x00c2bc4eu) ||
+              (count == 2065 && hash == 0x267cd6d5u))) return 1;
+        japanese = count == 2065;
+        if (csb_v1_dungeon_load_from_file(&d, path) != 0) return 1;
+    } else {
+        if (fseek(f,10092,SEEK_SET) || fread(bytes,1,sizeof(bytes),f)!=sizeof(bytes)) {
+            fclose(f); return 1;
+        }
+        fclose(f);
         unsigned checksum = 0;
         for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
         if ((checksum & 65535u) != 0x62dfu ||
@@ -29084,12 +29094,13 @@ static int test_original_f0266_party_crossing(const char *path)
     if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
         csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0)
         goto fail;
-    for (int scenario = 0; scenario < 39; ++scenario) {
-        int bomb = scenario >= 27;
+    for (int scenario = destination_only ? 39 : 0; scenario < 45; ++scenario) {
+        int destination_barrier = scenario >= 39 && scenario < 44;
+        int bomb = scenario >= 27 && scenario < 39;
         int bomb_ven = bomb && (scenario < 29 ||
             (scenario >= 31 && scenario < 33) || (scenario >= 35 && scenario < 37));
         int zero_power = scenario >= 31 && scenario < 35;
-        int invalid_power = scenario >= 35;
+        int invalid_power = scenario >= 35 && scenario < 39;
         int source_barrier = scenario >= 23 && scenario < 27;
         int teleporter_case = scenario == 21 || scenario == 22;
         int pit = scenario >= 15 && scenario <= 20, open_pit = scenario >= 19 && pit;
@@ -29098,10 +29109,10 @@ static int test_original_f0266_party_crossing(const char *path)
         int subtype = spell == 1 ? PROJECTILE_SUBTYPE_LIGHTNING_BOLT :
             spell == 2 ? PROJECTILE_SUBTYPE_POISON_BOLT :
             spell == 3 ? PROJECTILE_SUBTYPE_POISON_CLOUD : PROJECTILE_SUBTYPE_FIREBALL;
-        int destination = bomb ? (scenario - 27) & 1 :
+        int destination = scenario >= 39 ? 1 : bomb ? (scenario - 27) & 1 :
             source_barrier ? (scenario - 23) & 1 : explosive ? (scenario - 7) & 1 :
             teleporter_case ? (scenario - 21) & 1 : pit ? (scenario - 15) & 1 : scenario & 1;
-        int slime = scenario >= 2 && !explosive && !pit && !teleporter_case && !bomb;
+        int slime = scenario >= 2 && scenario < 39 && !explosive && !pit && !teleporter_case && !bomb;
         int pair = scenario >= 4 && scenario <= 6, same_square = scenario >= 5, grace = scenario == 6;
         if (pair) destination = 0;
         CSB_V1_RuntimeProfile p;
@@ -29147,8 +29158,10 @@ static int test_original_f0266_party_crossing(const char *path)
                     if (level < 0 && xx + 1 < d.level_widths[l] &&
                         (csb_v1_dungeon_get_raw_square(&d,l,xx,yy) & 0xe0) == 0x20 &&
                         (csb_v1_dungeon_get_raw_square(&d,l,xx+1,yy) & 0xe0) == 0x20 &&
-                        (csb_v1_dungeon_get_raw_square(&d,l,xx,yy) & 0x10) &&
-                        (csb_v1_dungeon_get_raw_square(&d,l,xx+1,yy) & 0x10)) {
+                        (destination_only ?
+                         !(csb_v1_dungeon_get_raw_square(&d,l,xx,yy) & 0x10) :
+                         ((csb_v1_dungeon_get_raw_square(&d,l,xx,yy) & 0x10) &&
+                          (csb_v1_dungeon_get_raw_square(&d,l,xx+1,yy) & 0x10)))) {
                         int a = csb_v1_dungeon_get_first_thing(&d,l,xx,yy);
                         int b = csb_v1_dungeon_get_first_thing(&d,l,xx+1,yy);
                         int clear = 1;
@@ -29167,9 +29180,21 @@ static int test_original_f0266_party_crossing(const char *path)
                         if (clear) { level=l; x=xx; y=yy; }
                     }
                 }
+        if (destination_only && weapon < 0) {
+            /* The full dungeon may keep its weapons in containers. Copy an
+             * original C05 to an unused record without disturbing its owner. */
+            int kind, size;
+            uint16_t free_thing=csb_v1_dungeon_f0166_get_unused_thing_pc34(&d,5,NULL,NULL);
+            const uint8_t *src=csb_v1_dungeon_get_thing_record(&d,0x1400u,&kind,NULL,&size);
+            const uint8_t *dst=csb_v1_dungeon_get_thing_record(&d,free_thing,NULL,NULL,NULL);
+            if (!src || kind != 5 || size < 4 || !dst || free_thing == THING_NONE) goto fail_current;
+            memcpy(d.raw_data+(dst-d.raw_data)+2,src+2,(size_t)size-2);
+            test_put_le16(d.raw_data,(int)(dst-d.raw_data),THING_ENDOFLIST);
+            weapon=free_thing;
+        }
         if (level < 0 || weapon < 0 || d.thing_type_counts[14] < 1) goto fail_current;
-        csb_v1_dungeon_set_current_level(wl);
-        if (csb_dungeon_move_thing_between_levels_default((uint16_t)weapon,
+        if (wl >= 0) csb_v1_dungeon_set_current_level(wl);
+        if (wl >= 0 && csb_dungeon_move_thing_between_levels_default((uint16_t)weapon,
                 wl, wx, wy, wl, -1, 0) != 0) goto fail_current;
         if (bomb) {
             if (potion < 0 || csb_dungeon_move_thing_between_levels_default(
@@ -29210,6 +29235,30 @@ static int test_original_f0266_party_crossing(const char *path)
             d.raw_data[offset]=(uint8_t)((d.raw_data[offset]&0x10u) |
                 (scenario >= 25 ? 0x80u : 0xc4u));
         }
+        /* Scenario 44 leaves the destination a corridor, isolating the
+         * empty-source scan from the destination geometry admission. */
+        if (destination_barrier) {
+            int offset=d.level_offsets[level]+(x+1)*d.level_heights[level]+y;
+            if (scenario < 41 || scenario == 43) {
+                /* C00 is the original door record, placed before the C14.
+                 * F0366 permits door states 1 and 5, and F0266 scans the
+                 * destination list before F0267 resolves the square. */
+                for (int guard=0;guard<128;++guard) {
+                    int t=csb_v1_dungeon_get_first_thing(&d,level,x+1,y);
+                    if (t<0 || t==THING_ENDOFLIST) break;
+                    if (csb_dungeon_move_thing_between_levels_default(
+                            (uint16_t)t,level,x+1,y,level,-1,0) != 0) goto fail_current;
+                }
+                if (door<0 || csb_dungeon_move_thing_between_levels_default(
+                        (uint16_t)door,dl,dx,dy,level,x+1,y) != 0) goto fail_current;
+                d.raw_data[offset]=(uint8_t)((d.raw_data[offset]&0x10u)|0x80u|
+                    (scenario == 39 ? 1u : scenario == 40 ? 5u : 0u));
+            } else {
+                /* F0366 admits both open and imaginary fake walls. */
+                d.raw_data[offset]=(uint8_t)((d.raw_data[offset]&0x10u)|0xc0u|
+                    (scenario == 41 ? 4u : 1u));
+            }
+        }
         if (teleporter_case) {
             int size, offset;
             const uint8_t *record;
@@ -29242,7 +29291,7 @@ static int test_original_f0266_party_crossing(const char *path)
                     level, -1, 0, level, x + !same_square, y) != 0) goto fail_current;
         }
         csb_v1_runtime_init(&p, NULL);
-        p.dungeon_handle=&d; p.variant_id=CSB_V1_VARIANT_FMTOWNS_EN;
+        p.dungeon_handle=&d; p.variant_id=japanese ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
         p.current_level=level; p.party_x=x; p.party_y=y; p.party_dir=1;
         p.party_state_valid=1; p.champion_count=p.party_state.ChampionCount=1;
         p.party_state.Champions[0].CurrentHealth=100;
@@ -29348,8 +29397,9 @@ static int test_original_f0266_party_crossing(const char *path)
         /* Reload for the next independent crossing. */
         csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
         memset(&d,0,sizeof(d));
-        if (scenario < 38 &&
-            (csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes)) != 0 ||
+        if (scenario < 44 &&
+            ((destination_only ? csb_v1_dungeon_load_from_file(&d, path) :
+              csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes))) != 0 ||
              csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
              csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0)) goto fail;
         continue;
@@ -29357,7 +29407,10 @@ fail_profile:
         p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
         goto fail_current;
     }
-    puts("Original CSB corridors pass F0266 projectile and Ven/Ful Bomb crossings.");
+    if (destination_only)
+        puts("Original CSB F31 dungeon records pass controlled F0266 door and fake-wall crossings.");
+    else
+        puts("Original CSB corridors pass F0266 projectile and Ven/Ful Bomb crossings.");
     return 0;
 fail_current:
     csb_v1_dungeon_unload();
@@ -30455,7 +30508,9 @@ int main(int argc, char **argv)
     if (argc == 3 && strcmp(argv[1], "--original-f0266-kinetic-pair") == 0)
         return test_original_f0266_kinetic_chain(argv[2], 1);
     if (argc == 3 && strcmp(argv[1], "--original-f0266-party-crossing") == 0)
-        return test_original_f0266_party_crossing(argv[2]);
+        return test_original_f0266_party_crossing(argv[2], 0);
+    if (argc == 3 && strcmp(argv[1], "--original-f0266-destination-barrier") == 0)
+        return test_original_f0266_party_crossing(argv[2], 1);
     if (argc == 3 && strcmp(argv[1], "--original-cross-map-scent") == 0)
         return test_original_cross_map_scent(argv[2]);
     if (argc == 2 && strcmp(argv[1], "--cross-map-scent") == 0) {

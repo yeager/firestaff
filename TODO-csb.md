@@ -5257,8 +5257,10 @@ Owned kinetic pairs now resolve F0216 independently in F0266 scan order.
 A single adjacent fireball, lightning, poison bolt or poison cloud can
 follow owned kinetic impacts on a corridor. A single source explosive can
 also precede an adjacent kinetic or explosive impact. Extend source-backed
-tests to other mixed chains and non-corridor crossings. Review natural
-encounters and the remaining unowned projectile fallback.
+tests to other mixed chains and non-corridor crossings. Destination open
+doors and open or imaginary fake walls now use the same bounded scan.
+The F31E/J dungeon tests control projectile placement and geometry;
+review natural encounters and the remaining unowned projectile fallback.
 
 - Review floor and ceiling stability during continuous movement in Tsugaru-matched views, including wide and 4K output. The floor regression currently covers one fixed pose.
 

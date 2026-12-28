@@ -21694,6 +21694,18 @@ if(BUILD_TESTING)
         "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
     set_tests_properties(csb_f0266_party_crossing_original_E
         PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    foreach(_edition E J)
+        if(_edition STREQUAL "E")
+            set(_csb_data_dir CDATA)
+        else()
+            set(_csb_data_dir CJDATA)
+        endif()
+        add_test(NAME csb_f0266_destination_barrier_original_${_edition}
+            COMMAND test_csb_v1_runtime_tick_accumulator --original-f0266-destination-barrier
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_csb_data_dir}/DUNGEON.DAT")
+        set_tests_properties(csb_f0266_destination_barrier_original_${_edition}
+            PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    endforeach()
     add_test(NAME csb_cross_map_scent_original_E
         COMMAND test_csb_v1_runtime_tick_accumulator --original-cross-map-scent
         "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")

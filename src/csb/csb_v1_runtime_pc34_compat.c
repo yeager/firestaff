@@ -45091,14 +45091,18 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
         int b = csb_v1_dungeon_get_raw_square(d, level, nx, ny);
         /* MOVESENS.C F0267:433-435 calls F0266 before resolving the
          * destination. F0366 can leave an open door or fake wall as well
-         * as a corridor or closed pit. */
+         * as a corridor or closed pit. F0266 scans both Thing lists before
+         * F0267 processes destination geometry or transit. */
         if (d->square_bytes != 1 || a < 0 || b < 0 ||
             !(((a >> 5) & 7) == 1 || (((a >> 5) & 7) == 2 && !(a & 8)) ||
               (((a >> 5) & 7) == 4 &&
                ((a & 7) == 0 || (a & 7) == 1 || (a & 7) == 5)) ||
               (((a >> 5) & 7) == 6 && (a & 5))) ||
             !(((b >> 5) & 7) == 1 || ((b >> 5) & 7) == 2 ||
-              ((b >> 5) & 7) == 5)) return;
+              ((b >> 5) & 7) == 5 ||
+              (((b >> 5) & 7) == 4 &&
+               ((b & 7) == 0 || (b & 7) == 1 || (b & 7) == 5)) ||
+              (((b >> 5) & 7) == 6 && (b & 5)))) return;
     }
     primary = nx > x ? 1 : nx < x ? 3 : ny > y ? 2 : 0;
     /* F0266 walks each square's intrusive list in order. The source
@@ -45108,6 +45112,11 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
         int thing = csb_v1_dungeon_get_first_thing(d, level, px, py);
         int mask = csb_v1_runtime_party_champion_cell_mask(profile);
         int guard;
+        /* An unlisted square has no first-Thing table entry. F0161
+         * returns the end sentinel there; the bounded accessor returns -1.
+         * Continue to the destination scan when the source is empty. */
+        if (thing < 0 && !(csb_v1_dungeon_get_raw_square(d, level, px, py) & 0x10))
+            continue;
         for (guard = 0; guard < 1024 && thing != THING_ENDOFLIST; ++guard) {
             int type, index, size, cell, event, target = -1;
             const uint8_t *record;

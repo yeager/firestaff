@@ -21117,3 +21117,17 @@ four directions at one position. RAM-confirmed routes through the
 native probe matched all 182,784 viewport pixels with no nonuniform
 blocks. This verifies the captured destinations, including repeated
 turns. Turn timing and dynamic encounters remain unverified.
+
+## CSB F0266 destination doors and fake walls
+
+The party crossing scan now admits open, partly closed and destroyed
+destination doors and open or imaginary destination fake walls. It also
+continues past an unlisted source square to inspect the destination list.
+ReDMCSB MOVESENS.C F0266/F0267 scans before destination transit and
+CLIKMENU.C F0366 admits these geometry states.
+
+Focused F31E/J dungeon tests use authenticated original dungeon records
+with controlled door states, fake walls and an owned C14. Both editions
+failed with the previous runtime and passed with the change. The existing
+MINI crossing test also passed. Natural encounters and other unsupported
+projectile chains remain unverified.
