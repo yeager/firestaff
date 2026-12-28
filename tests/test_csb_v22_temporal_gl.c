@@ -8,8 +8,8 @@
 
 static const char vertex[] =
     "#version 330 core\n"
-    "out vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);"
-    "uv=p;gl_Position=vec4(p*2.0-1.0,0,1);}";
+    "uniform vec2 offset;out vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);"
+    "uv=p+offset;gl_Position=vec4(p*2.0-1.0,0,1);}";
 static const char fragment[] =
 #include "../src/csb_gpu/csb_v22_temporal_glsl.inc"
     ;
@@ -143,6 +143,13 @@ int main(void)
      * velocity and depth from the silhouette case, only current color
      * may reach the new history. */
     glUniform1f(glGetUniformLocation(program,"history_weight"),0.0f);
+    /* Exaggerate a subtexel rounding error to 1/128 of a texel. The
+     * scaled scene is linearly filtered, but its temporal copy must
+     * still contain the exact center of this cell. */
+    glActiveTexture(GL_TEXTURE0);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+    glUniform2f(glGetUniformLocation(program,"offset"),1.0f/384.0f,0.0f);
     glDrawArrays(GL_TRIANGLES,0,3);
     glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
     if (glGetError()!=GL_NO_ERROR || !isfinite(pixel[0]) ||
@@ -150,6 +157,7 @@ int main(void)
         fprintf(stderr,"Temporal reset: got %f expected 0.25\n",pixel[0]);
         goto cleanup;
     }
+    glUniform2f(glGetUniformLocation(program,"offset"),0.0f,0.0f);
     glUniform1f(glGetUniformLocation(program,"history_weight"),0.8f);
     /* The history depth on a projected plane varies across the four
      * reconstruction taps. Reproject by 3/8 of a texel on each axis.
@@ -230,6 +238,37 @@ int main(void)
         if (glGetError()!=GL_NO_ERROR || !isfinite(pixel[0]) ||
             fabsf(pixel[0]-owners[k].expected)>0.0001f || pixel[3]!=owners[k].owner) {
             fprintf(stderr,"Temporal ownership %u: got %f alpha %f\n",k,pixel[0],pixel[3]);
+            goto cleanup;
+        }
+    }
+    /* The history belongs to this pixel. A bright neighbor with a
+     * different owner must not let a stale highlight persist. Exercise
+     * the lower bound with a stale shadow on the green channel too.
+     * Same-owner neighbors still allow both changes. */
+    static const struct {float owner,neighbor;} bounds[]={
+        {-2,-1},{-1,1},{1,-2},{1,0},{-2,0},{1,1},{-32,-32}
+    };
+    glUniform1f(glGetUniformLocation(program,"history_weight"),0.8f);
+    for (unsigned k=0;k<sizeof(bounds)/sizeof(bounds[0]);++k) {
+        for (int i=0;i<9;++i) {
+            current[i*4]=i==5?1.0f:0.25f;
+            current[i*4+1]=i==3?0.0f:0.75f;
+            current[i*4+3]=i==5||i==3?bounds[k].neighbor:bounds[k].owner;
+            history[i*4]=0.75f; history[i*4+1]=0.25f;
+            history[i*4+3]=bounds[k].owner;
+        }
+        glActiveTexture(GL_TEXTURE0);
+        glTexSubImage2D(GL_TEXTURE_2D,0,0,0,3,3,GL_RGBA,GL_FLOAT,current);
+        glActiveTexture(GL_TEXTURE2);
+        glTexSubImage2D(GL_TEXTURE_2D,0,0,0,3,3,GL_RGBA,GL_FLOAT,history);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+        float red=bounds[k].owner==bounds[k].neighbor?0.65f:0.25f;
+        if (glGetError()!=GL_NO_ERROR ||
+            !(fabsf(pixel[0]-red)<0.0001f && fabsf(pixel[1]-(1-red))<0.0001f &&
+              pixel[3]==bounds[k].owner)) {
+            fprintf(stderr,"Temporal clamp %u: got %.5f, %.5f, owner %.1f\n",
+                    k,pixel[0],pixel[1],pixel[3]);
             goto cleanup;
         }
     }

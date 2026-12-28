@@ -277,6 +277,7 @@
   speed up camera pans.
 - CSB Modern reduces color trails when nearby creatures overlap
   and move apart.
+- CSB Modern reduces lingering highlights and shadows at overlapping creature edges.
 - CSB Modern tightens temporal depth rejection in distant scenes.
 - CSB Modern temporal anti-aliasing reduces flicker on sloping
   surfaces while checking for abrupt depth changes.

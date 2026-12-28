@@ -3,9 +3,14 @@
     "uniform sampler2D current_hdr,motion_map,history_hdr,history_depth;"
     "uniform float history_weight;\n"
 #include "csb_v22_post_glsl.inc"
-    "void main(){vec4 sample_now=texture(current_hdr,uv);"
+    /* Scaled scene color is linearly filtered for display. At the
+     * temporal grid even a slight subtexel error can import a bright
+     * neighbor before the owner checks. Read the current texel exactly. */
+    "void main(){ivec2 size=textureSize(current_hdr,0);"
+    "ivec2 cell=clamp(ivec2(uv*vec2(size)),ivec2(0),size-1);"
+    "vec4 sample_now=texelFetch(current_hdr,cell,0);"
     "vec3 current=sample_now.rgb;float owner=round(sample_now.a);"
-    /* Scaled first frames still filter color but produce no motion. */
+    /* Scaled first frames copy scene color without reprojecting. */
     "if(history_weight<=0.0||owner==0.0){result=vec4(current,owner);return;}"
     "vec4 motion=texture(motion_map,uv);"
     "vec2 old_uv=uv+motion.xy;"
@@ -16,7 +21,6 @@
     /* Reconstruct bilinear history only from depth-compatible texels.
      * Filtering color before testing depth leaks the other surface into
      * silhouettes during subpixel reprojection. */
-    "ivec2 size=textureSize(history_hdr,0);"
     "vec2 position=old_uv*vec2(size)-0.5;"
     "ivec2 base=ivec2(floor(position));vec2 f=fract(position);"
     "float predicted_depth=1.0-motion.z,coverage=0.0;"
@@ -57,11 +61,13 @@
     "if(tap.a==owner){prior+=tap.rgb*w;coverage+=w;}}}}"
     "if(coverage<0.01){result=vec4(current,owner);return;}"
     "prior/=coverage;"
-    "vec2 px=1.0/vec2(textureSize(current_hdr,0));"
+    /* The current neighborhood can include an independently lit
+     * actor or reactive surface. Neither can supply a bound for this
+     * owner's history, even at matching depths. */
     "vec3 lo=current,hi=current;"
     "for(int k=0;k<4;k++){"
-    "vec2 o=k==0?vec2(px.x,0.0):k==1?vec2(-px.x,0.0):"
-    "k==2?vec2(0.0,px.y):vec2(0.0,-px.y);"
-    "vec3 c=texture(current_hdr,uv+o).rgb;lo=min(lo,c);hi=max(hi,c);}"
+    "ivec2 o=k==0?ivec2(1,0):k==1?ivec2(-1,0):k==2?ivec2(0,1):ivec2(0,-1);"
+    "vec4 tap=texelFetch(current_hdr,clamp(cell+o,ivec2(0),size-1),0);"
+    "if(tap.a==owner){lo=min(lo,tap.rgb);hi=max(hi,tap.rgb);}}"
     "prior=clamp(prior,lo,hi);"
     "result=vec4(mix(current,prior,history_weight*coverage),owner);}\n"

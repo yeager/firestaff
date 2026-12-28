@@ -400,6 +400,47 @@ whose average matches a third. The motion test uses a controlled
 translation and artificial emission. It does not simulate changing
 visibility throughout a shutter exposure.
 
+## CSB Modern temporal color bounds
+
+Temporal AA now reads exact current texels. Only neighbors with the
+center's owner can constrain reprojected color. Previously another
+creature's bright or dark colors could allow stale shading to persist
+even when every accepted history sample had the right owner. The GL
+regression checks highlights, shadows, reactive neighbors, matching
+owners and an exaggerated 1/128-texel coordinate error on a scaled
+first frame. The old shader failed both checks on both drivers.
+
+A private diagnostic used the two 640 × 400 F31 G624 Couatl copies
+from the motion probe. ReDMCSB DUNVIEW.C G0219 and F0115 select that
+side view. The nearer copy slid right by 1/8 square. Only the stationary
+copy's emission differed between trials. With bloom, motion blur and
+depth of field off and history weight 0.85, the diagnostic compared
+the second RGBA16F temporal attachment before display filtering.
+
+| Driver | Scale | Moving actor pixels changed before | Static pixels changed before |
+| --- | --- | --- | --- |
+| RadeonSI | 100% | 44 | 9 |
+| RadeonSI | 70% | 24 | 13 |
+| llvmpipe | 100% | 45 | 12 |
+| llvmpipe | 70% | 86 | 36 |
+
+Both columns fell to zero on F31E and F31J. With history weight zero,
+the old scaled llvmpipe copy alone affected 57 moving and 24 static
+pixels. Those differences also fell to zero. The display still filters
+across silhouettes. These counts describe the history buffer only.
+
+A private 3840 × 2160 F31E Stone Golem comparison alternated a one-pixel
+horizontal projection shift. Over 16 frames of paired ABBA and BAAB
+draws with identical inputs, the median RadeonSI temporal-pass cost
+increased by 0.058 ms at native scale and 0.065 ms at 70%. This single
+scene excludes display processing and readback.
+
+The F31E/J Modern and wide GL checks passed on both drivers, including
+the G624 reveal and linear HDR controls. In the G624 one-pixel pan,
+RadeonSI's aligned mean RGB difference rose from 1.6629 to 1.6635 at
+native scale and from 2.4021 to 2.4057 at 70%. Thin features still need
+review during natural motion.
+
 ## CSB Modern overlapping creature history
 
 ReDMCSB DEFS.H M014 and M015 preserve thing type and index when a

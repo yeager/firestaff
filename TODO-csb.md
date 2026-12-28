@@ -66,6 +66,9 @@ square, other destination categories and more complex chains remain guarded.
 
 Inspect disocclusion and distant floor stability during fast turns and
 moving creature encounters. Measure temporal stability on physical displays.
+Check the stricter color bounds during natural overlaps and inspect
+thin features for shimmer after display scaling. Static geometry and
+separate parts of a single actor still share their respective tags.
 
 Check motion blur during natural attacks and turns with nearby actors.
 Check fine repeating patterns during slow acceleration, especially at
