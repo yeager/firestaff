@@ -18,7 +18,7 @@ def main():
                                  "complete_staff", "magnifier", "lock_picks", "choker",
                                  "rabbit_foot", "rope", "dawn_mirror", "moonstone", "pendant",
                                  "magical_box", "ashes", "bones", "corbum", "amulet", "key",
-                                 "coin_stamp", "waterskin_strap", "flask_stop", "corn_husk",
+                                 "coin_stamp", "waterskin_strap", "flask_stop", "corn_husk", "corn_far",
                                  "cheese_wax", "apple_stem", "bread", "worm_round", "worm_round_far", "screamer_slice",
                                  "screamer_slice_far", "shank_bone", "dragon_steak", "gem", "round_potion"))
     parser.add_argument("--bob", default="bob")
@@ -125,6 +125,8 @@ def main():
         materials = {"stem": 2, "leaves": 3}
     elif model == "cheese_wax":
         materials = {"wax": 2}
+    elif model == "corn_far":
+        materials = {"cob": 0, "husk": 1}
     elif model == "corn_husk":
         materials = {"husk": 1}
     elif model == "round_potion":
@@ -157,7 +159,7 @@ def main():
                 raise ValueError("Invalid face")
             indices = [source_indices[j] for j in indices]
             cap = len(indices) > 4 and (slice_sides or model in (
-                "bread", "dragon_steak", "gem", "round_potion"))
+                "bread", "dragon_steak", "gem", "round_potion", "corn_far"))
             if cap:
                 # Fan out from an interior point and verify the winding
                 # even where the food profile is concave.
@@ -208,6 +210,15 @@ def main():
                                 band = 6
                         elif abs(x) > 2.03:
                             band = 5
+                    elif model == "corn_far":
+                        if material == 1:
+                            band = 3 if cross[2] < 0 else 1
+                        elif not cap:
+                            # Narrow brown clefts between the golden ridges.
+                            x = (p[0]+q[0]+r[0])/3
+                            angle = (indices[0] % 12 + 0.5)*math.pi/6
+                            if math.cos(2.1*x+3*angle) < -0.75:
+                                band = 2
                     elif model == "gem":
                         # Offset table, reflected ridge, pavilion and lower rim.
                         x = (p[0]+q[0]+r[0])/3+5
@@ -620,7 +631,7 @@ def main():
                         elif ny < 0.45 or math.sin(3*z+0.65*math.sin(0.55*x)) < 0:
                             band = 1
                     triangles.append((a, b, c, band))
-    food_heights = {"bread": 16, "worm_round": 23, "worm_round_far": 23,
+    food_heights = {"corn_far": 10, "bread": 16, "worm_round": 23, "worm_round_far": 23,
                     "screamer_slice": 23,
                     "screamer_slice_far": 23, "dragon_steak": 10}
     if model in food_heights and vertices:

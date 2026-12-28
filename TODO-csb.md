@@ -4962,3 +4962,7 @@ frame times in crowded 4K and 32:9 scenes.
 ## CSB G569 distance transition
 
 Review natural transitions and sustained 4K and 32:9 frame times.
+
+## CSB G527 distance transition
+
+Review natural transitions and sustained frame times on 4K and 32:9.

@@ -145,7 +145,9 @@ enum {
     CSB_WEAPON_MODELS = FIRST_FIXED_ITEM + FIXED_ITEM_COUNT
 };
 
-enum { FOOD_SLICE_FAR = 8, FOOD_WORM_FAR, FOOD_SHAPE_COUNT };
+/* Each distance has its own lazily populated shape slots. Both use
+ * the same eight source palettes. */
+enum { FOOD_VARIANTS = 8, FOOD_SHAPE_COUNT = 2*FOOD_VARIANTS };
 
 typedef struct CSB_V22_GLViewportState {
     CSB_V22_GLRenderer renderer;
@@ -213,10 +215,10 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t gem_color[3][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t gem_detail[3][CSB_V22_CHEST_TEXTURE_BYTES];
     float *food_templates[FOOD_SHAPE_COUNT];
-    int food_vertex_count[FOOD_SHAPE_COUNT], food_texture_valid[8];
-    uint64_t food_texture_id[8];
-    uint8_t food_color[8][CSB_V22_CHEST_TEXTURE_BYTES];
-    uint8_t food_detail[8][CSB_V22_CHEST_TEXTURE_BYTES];
+    int food_vertex_count[FOOD_SHAPE_COUNT], food_texture_valid[FOOD_VARIANTS];
+    uint64_t food_texture_id[FOOD_VARIANTS];
+    uint8_t food_color[FOOD_VARIANTS][CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t food_detail[FOOD_VARIANTS][CSB_V22_CHEST_TEXTURE_BYTES];
     float *potion_template, *round_potion_template, *scroll_template, *coin_template[3];
     float *key_template[2], *waterskin_template, *amulet_template, *wooden_shield_template, *round_shield_template, *iron_helmet_template;
     int wooden_shield_vertex_count, round_shield_vertex_count, wooden_shield_texture_valid;
@@ -1445,9 +1447,9 @@ static int prepare_food_actor(CSB_V22_GLViewportState *state, int count,
 {
     const size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
     int food = subtype - 29;
-    int shape = distant ? (subtype == 33 ? FOOD_SLICE_FAR : FOOD_WORM_FAR) : food;
+    int shape = food + (distant ? FOOD_VARIANTS : 0);
     int world_pose = (flying ? -3000 : -2000) - shape;
-    if (food < 0 || food >= 8) return 0;
+    if (food < 0 || food >= FOOD_VARIANTS) return 0;
     if (!state->food_templates[shape]) {
         size_t limit = distant ? CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u : capacity;
         float *local = malloc(limit * sizeof(float));

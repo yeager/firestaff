@@ -15718,3 +15718,11 @@ All 54 exports were audited. Six models used generated centres, and
 only the round flask had subsequent objects. All six passed edge
 pairing, positive volume, nonzero area and vertex usage checks. The
 flask bounds regression failed before the fix. F31E/J and DM1 tests passed.
+
+## CSB G527 distance detail
+
+GPT-6.3 Astra authored a 704-triangle C14 mesh versus 4,820 near.
+Both matched 270 silhouette samples per edition. The cob and leaves
+passed closed-volume checks. Controlled GL verified the D1/D2/D1 switch
+and exact near restoration. CSB and DM1 tests passed. Natural transitions
+and sustained performance remain open.

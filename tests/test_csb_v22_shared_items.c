@@ -124,7 +124,7 @@ static void check_gem_cut(const float *vertices, int count)
 
 /* F31 native sample centres without the cast shadows. G527 has split
  * spans in the husk. G525 is symmetric except for its lower right rim. */
-static void check_food_contour(const float *vertices, int count, int subtype, int distant)
+static void check_food_contour(const float *vertices, int count, int subtype, int distant_vertices)
 {
     /* Retain the black G526 stem and blossom end. Only the black
      * pixels trailing to the right of the fruit are its cast shadow. */
@@ -196,8 +196,7 @@ static void check_food_contour(const float *vertices, int count, int subtype, in
     int index = subtype-29;
     int width = cases[index].width, height = cases[index].height;
     int centre = cases[index].centre;
-    assert(!distant || subtype == 33 || subtype == 34);
-    assert(count == (distant ? (subtype == 33 ? 1824 : 2304) : cases[index].vertices));
+    assert(count == (distant_vertices ? distant_vertices : cases[index].vertices));
     unsigned rows[24] = {0}, bands = 0;
     int band_count = subtype >= 33 ? 8 : 4;
     int centre_band[24] = {0};
@@ -212,6 +211,13 @@ static void check_food_contour(const float *vertices, int count, int subtype, in
             const float *v = p+j*8;
             assert(nx*v[5]+ny*v[6]+nz*v[7] > 0);
             assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            if (distant_vertices && subtype == 30) {
+                /* Separate cap centres for the ear and each folded leaf. */
+                int husk = i >= 14*12*6;
+                assert(((int)(4*v[3]) & 1) == husk);
+                assert(v[4] == (husk ? 0.63f : 0.37f));
+                if (husk) assert(v[0] > 0);
+            }
             bands |= 1u << (unsigned)(band_count*v[3]);
         }
         if (nz <= 0) continue;
@@ -391,7 +397,11 @@ int main(void)
                                              CSB_V22_CHEST_TEXTURE_BYTES));
     }
     /* F0115 switches to C14 for the farther half of D2 and all of D3. */
-    for (int subtype = 33; subtype <= 34; ++subtype) {
+    static const struct { int subtype, vertices; } distant[] = {
+        {30,2112}, {33,1824}, {34,2304}
+    };
+    for (size_t j = 0; j < sizeof(distant)/sizeof(distant[0]); ++j) {
+        int subtype = distant[j].subtype;
         for (int cell = 0; cell < 4; ++cell) {
             assert(!csb_v22_food_uses_distant_model(subtype, 0, cell));
             assert(!csb_v22_food_uses_distant_model(subtype, 1, cell));
@@ -399,10 +409,10 @@ int main(void)
             assert(csb_v22_food_uses_distant_model(subtype, 3, cell));
             assert(csb_v22_food_uses_distant_model(subtype, 4, cell));
         }
-        size_t limit = (subtype == 33 ? 1824u : 2304u)*8u;
+        size_t limit = (size_t)distant[j].vertices*8u;
         assert(!csb_v22_distant_food_build(subtype, front, limit-1, &n));
         assert(csb_v22_distant_food_build(subtype, front, limit, &n));
-        check_food_contour(front, n, subtype, 1);
+        check_food_contour(front, n, subtype, distant[j].vertices);
     }
     assert(!csb_v22_food_uses_distant_model(35, 3, 0));
     assert(!csb_v22_distant_food_build(35, front, capacity, &n));

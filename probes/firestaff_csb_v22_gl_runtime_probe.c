@@ -5700,7 +5700,7 @@ int main(int argc, char **argv)
                 fprintf(stderr, "Floor item probe %d changed only %zu pixels\n", subtype, changed);
                 goto cleanup;
             }
-            if (subtype == 33 || subtype == 34) {
+            if (subtype == 30 || subtype == 33 || subtype == 34) {
                 /* C10 cell 0 faces west as view cell 1. Step back to D2,
                  * compare with the empty tile, then restore the D1 model. */
                 int near_x = runtime->party_x;
@@ -5723,7 +5723,7 @@ int main(int argc, char **argv)
                         view_projection, first, pixels, WIDTH * 4, &viewport_quads) ||
                     memcmp(first, second, pixels)) goto cleanup;
                 printf("CSB Modern G%d D2: changed=%zu near restored=yes\n",
-                       subtype == 33 ? 570 : 569, distant);
+                       csb_v1_viewport_f0115_first_object_native_graphic_pc34(10, subtype), distant);
             }
             printf("CSB Modern floor item %d: changed=%zu\n", subtype, changed);
         }
