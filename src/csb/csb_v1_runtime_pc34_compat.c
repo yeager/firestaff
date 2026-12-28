@@ -45379,8 +45379,8 @@ static int csb_v1_runtime_f0225_inert_teleporter(
 
 /* MOVESENS.C F0267:475-535,850-887 stops following a self-target C01.
  * F0262:78-107 rotates the group and GROUP.C F0180 restarts wandering.
- * Admit relative or absolute rotation for one centered, active,
- * non-attacking Chaos. */
+ * Admit relative or absolute rotation for one active, non-attacking
+ * Chaos. F0262 rotates the occupied cell for its full-square size. */
 static int csb_v1_runtime_f0225_self_teleporter(
     CSB_V1_RuntimeProfile *profile, uint16_t group,
     int level, int x, int y, int nx, int ny)
@@ -45407,7 +45407,9 @@ static int csb_v1_runtime_f0225_self_teleporter(
         active && active->map_index == level && active->map_x == x &&
         active->map_y == y &&
         csb_v1_runtime_f0176_effective_creature_ordinal_receipt_pc34(
-            profile, group, level, x, y, 0, &ordinal) && ordinal.group_cells == 0xff))
+            profile, group, level, x, y, 0, &ordinal) &&
+        (ordinal.group_cells == 0xff ||
+         (ordinal.creature_attributes.attributes & 3u) == 2u)))
         return 0;
     /* Encode the four rotations in each of four absolute/audible
      * combinations, plus one to reserve zero for unsupported C01s. */
@@ -45791,14 +45793,23 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
           }
           { CSB_V1_RuntimeActiveGroupState *active =
                 csb_v1_runtime_active_group_state_for_thing(profile, group);
-            /* Same-map F0267 retains LastMoveTime. F0262 reduces a
-             * centered self-target's directions to its low two bits. */
+            /* Same-map F0267 retains LastMoveTime. F0262 rotates the
+             * full-square Chaos cell and normalizes its direction. */
             if (active) {
                 if (self_teleporter) {
                     int rotation = (self_teleporter - 1) & 3;
-                    /* F0262 assigns the rotation for absolute C01s. */
-                    active->directions = (uint16_t)(((self_teleporter - 1) & 4)
-                        ? rotation : (active->directions + rotation) & 3u);
+                    int old_direction = active->directions & 3;
+                    int direction = ((self_teleporter - 1) & 4)
+                        ? rotation : (old_direction + rotation) & 3;
+                    /* F0262:78-98 uses the relative difference even for
+                     * an absolute rotation when the creature is full-sized.
+                     * F0178 updates only the first packed cell. */
+                    if (active->cells != 0xff) {
+                        int delta = (4 + direction - old_direction) & 3;
+                        active->cells = (uint8_t)((active->cells & 0xfcu) |
+                            ((active->cells + delta) & 3));
+                    }
+                    active->directions = (uint16_t)direction;
                 }
                 active->prior_map_x = active->map_x;
                 active->prior_map_y = active->map_y;

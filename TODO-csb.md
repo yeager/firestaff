@@ -4696,7 +4696,7 @@ including masked doors and grazing penumbrae, on additional GPU drivers.
 
 ## CSB F0267 self-target teleporter limits
 
-Off-map, noncentered and attacking cases remain guarded. Original CSB dungeons have no C01 records for a natural
+Off-map and attacking cases remain guarded. Original CSB dungeons have no C01 records for a natural
 encounter comparison.
 
 ## CSB G545 and G515 flight review
@@ -4718,7 +4718,8 @@ presentation.
 ## CSB F0267 remaining self-target limits
 
 Absolute and relative rotations cover centered active non-attacking
-groups on silent and audible self-target C01. Other teleporter and group states
+groups and single full-size noncentered groups on silent and audible
+self-target C01. Other teleporter and group states
 remain guarded and need separate source-backed evidence.
 
 ## CSB G511 sword review
