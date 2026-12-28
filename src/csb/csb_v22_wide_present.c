@@ -1,5 +1,6 @@
 #include "csb_v22_wide_present.h"
 #include "csb_v22_source_projection.h"
+#include "csb_v22_render_extent.h"
 
 #include <stdint.h>
 #include <string.h>
@@ -9,18 +10,16 @@ int csb_v22_wide_frame_build(int width, int height, int source_x, int source_y,
 {
     CSB_V22_WideFrame next = {0};
     if (!output || source_x != 0 || percent < 50 || percent > 100 ||
+        !csb_v22_render_extent_valid(width, height) ||
         !csb_v22_wide_hud_layout(width, height, source_y, &next.hud) ||
         !csb_v22_source_projection(width, height, next.projection)) return 0;
     next.world = (CSB_V22_PickViewport){0, 0, width, height};
     next.render_percent = percent;
-    next.render_width = (int)(((int64_t)width * percent + 99) / 100);
-    next.render_height = (int)(((int64_t)height * percent + 99) / 100);
-    /* The wide scene also requires at least a 16:10 aspect. */
-    if ((int64_t)next.render_width * 5 < (int64_t)next.render_height * 8)
-        next.render_width = (next.render_height * 8 + 4) / 5;
-    /* Independent rounding must not exceed the wide scene's 32:9 bound. */
-    if ((int64_t)next.render_width * 9 > (int64_t)next.render_height * 32)
-        next.render_height = (next.render_width * 9 + 31) / 32;
+    /* Match the GL renderer's independently rounded framebuffer dimensions.
+     * The projection and HUD use the drawable aspect, even when rounding
+     * changes the internal framebuffer aspect by a fraction of a pixel. */
+    next.render_width = csb_v22_scaled_dimension(width, percent / 100.0f);
+    next.render_height = csb_v22_scaled_dimension(height, percent / 100.0f);
     *output = next;
     return 1;
 }

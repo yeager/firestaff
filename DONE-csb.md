@@ -15756,3 +15756,12 @@ GPT-6.3 Astra authored a 918-triangle C14 Shank versus 2,968 near.
 Both matched the 253 silhouette samples in E/J. Controlled GL verified
 the detail switch and exact near restoration. CSB and DM1 tests passed.
 Natural throws and sustained performance remain open.
+
+## CSB Modern panoramic framebuffer dimensions
+
+The F31 source projection and HUD remain calibrated to the drawable. The
+panoramic frame now reports the same independently rounded internal dimensions
+as the GL renderer and rejects extents outside its allocation budget. The
+local regression covers 4K, 32:9, odd dimensions and every 50–100% scale.
+The original-media E/J panoramic GL tests passed with software OpenGL.
+Physical-display performance remains unmeasured by these tests.

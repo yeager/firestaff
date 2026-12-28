@@ -4982,3 +4982,8 @@ Review natural side views and sustained frame times.
 ## CSB G504 distance transition
 
 Review natural throws and sustained frame times.
+
+## CSB Modern panoramic framebuffer review
+
+Measure sustained frame times on physical 4K and 32:9 displays with the
+adaptive scaler and effects enabled.

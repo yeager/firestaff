@@ -11038,3 +11038,5 @@ through $D1F6. Interactive native movement remains under verification.
 - CSB Modern adds shared 3D Corbum and Zokathra Spell geometry.
 
 - CSB Modern updates the shared 3D amulet chain and bezel for all four G514 entries.
+
+- CSB Modern reports consistent panoramic framebuffer sizes at odd window dimensions.
