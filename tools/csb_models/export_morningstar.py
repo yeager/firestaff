@@ -19,7 +19,7 @@ def main():
                                  "rabbit_foot", "rope", "dawn_mirror", "moonstone", "pendant",
                                  "magical_box", "ashes", "bones", "corbum", "amulet", "key",
                                  "coin_stamp", "waterskin_strap", "flask_stop", "corn_husk",
-                                 "cheese_wax", "apple_stem", "bread", "worm_round", "screamer_slice",
+                                 "cheese_wax", "apple_stem", "bread", "worm_round", "worm_round_far", "screamer_slice",
                                  "screamer_slice_far", "shank_bone", "dragon_steak", "gem", "round_potion"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
@@ -114,7 +114,7 @@ def main():
         materials = {"bone": 2, "cut": 3}
     elif slice_sides:
         materials = {"slice_body": 0}
-    elif model == "worm_round":
+    elif model in ("worm_round", "worm_round_far"):
         materials = {"rounds": 0}
     elif model == "bread":
         materials = {"loaf": 0}
@@ -261,11 +261,17 @@ def main():
                                 band = 5
                             else:
                                 band = 4 if fleck < -0.61 else 3 if fleck > 0.17 else 2
-                    elif model == "worm_round":
-                        # Closed 46-point cross section in worm_round.pipe.
-                        # Keep the bore, rim and exposed folds distinct.
-                        row = indices[0] % 46
-                        angle = (indices[0] // 46 + 0.5)*math.pi/32
+                    elif model in ("worm_round", "worm_round_far"):
+                        # The C14 profile retains these rows of the full
+                        # cut so the bore, lip, folds and wall keep their bands.
+                        if model == "worm_round_far":
+                            rows = (0,5,7,9,12,16,18,21,25,26,29,32,36,38,41,45)
+                            sector, slot = divmod(indices[0], len(rows))
+                            row = rows[slot]
+                            angle = (sector+0.5)*math.pi/12
+                        else:
+                            row = indices[0] % 46
+                            angle = (indices[0] // 46 + 0.5)*math.pi/32
                         if row < 5 or row == 45:
                             band = 7
                         elif row < 9:
@@ -609,7 +615,8 @@ def main():
                         elif ny < 0.45 or math.sin(3*z+0.65*math.sin(0.55*x)) < 0:
                             band = 1
                     triangles.append((a, b, c, band))
-    food_heights = {"bread": 16, "worm_round": 23, "screamer_slice": 23,
+    food_heights = {"bread": 16, "worm_round": 23, "worm_round_far": 23,
+                    "screamer_slice": 23,
                     "screamer_slice_far": 23, "dragon_steak": 10}
     if model in food_heights and vertices:
         # G570 has 24 rows but its uppermost row contains only shadow.

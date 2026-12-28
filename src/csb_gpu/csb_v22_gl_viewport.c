@@ -145,7 +145,7 @@ enum {
     CSB_WEAPON_MODELS = FIRST_FIXED_ITEM + FIXED_ITEM_COUNT
 };
 
-enum { FOOD_SLICE_FAR = 8, FOOD_SHAPE_COUNT };
+enum { FOOD_SLICE_FAR = 8, FOOD_WORM_FAR, FOOD_SHAPE_COUNT };
 
 typedef struct CSB_V22_GLViewportState {
     CSB_V22_GLRenderer renderer;
@@ -1445,7 +1445,7 @@ static int prepare_food_actor(CSB_V22_GLViewportState *state, int count,
 {
     const size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
     int food = subtype - 29;
-    int shape = distant ? FOOD_SLICE_FAR : food;
+    int shape = distant ? (subtype == 33 ? FOOD_SLICE_FAR : FOOD_WORM_FAR) : food;
     int world_pose = (flying ? -3000 : -2000) - shape;
     if (food < 0 || food >= 8) return 0;
     if (!state->food_templates[shape]) {
@@ -1453,7 +1453,7 @@ static int prepare_food_actor(CSB_V22_GLViewportState *state, int count,
         float *local = malloc(limit * sizeof(float));
         if (!local) return 0;
         int *n = &state->food_vertex_count[shape];
-        if (!(distant ? csb_v22_distant_slice_build(local, limit, n) :
+        if (!(distant ? csb_v22_distant_food_build(subtype, local, limit, n) :
                         csb_v22_shared_food_build(subtype, local, limit, n))) {
             free(local);
             return 0;
@@ -2727,7 +2727,7 @@ static int prepare_scene_actors(
                 int food = group->object_subtype - 29;
                 if (native_graphic == graphics[food]) {
                     if (!prepare_food_actor(state, count, group->object_subtype, 0,
-                            csb_v22_food_uses_distant_slice(group->object_subtype, group->depth,
+                            csb_v22_food_uses_distant_model(group->object_subtype, group->depth,
                                 (group->cell - runtime->party_dir + 4) & 3),
                             actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count])) return -1;
@@ -3037,7 +3037,7 @@ static int prepare_scene_actors(
                     static const int graphics[8] = {526,527,524,525,570,569,504,565};
                     if (native_graphic == graphics[object.subtype_index - 29]) {
                         if (!prepare_food_actor(state, count, object.subtype_index, 1,
-                                csb_v22_food_uses_distant_slice(object.subtype_index, group->depth,
+                                csb_v22_food_uses_distant_model(object.subtype_index, group->depth,
                                     (group->cell - runtime->party_dir + 4) & 3),
                                 actor_x, actor_z, active_palette_rgb6,
                                 &state->actor_packets[count], &draws[count])) return -1;

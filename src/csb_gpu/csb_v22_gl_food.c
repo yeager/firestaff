@@ -10,6 +10,7 @@ typedef struct { float x, y, z; } Point;
 typedef struct { unsigned short a, b, c; unsigned char material; } FoodFace;
 #include "csb_v22_bread_mesh.inc"
 #include "csb_v22_worm_round_mesh.inc"
+#include "csb_v22_worm_round_far_mesh.inc"
 #include "csb_v22_screamer_slice_mesh.inc"
 #include "csb_v22_screamer_slice_far_mesh.inc"
 #include "csb_v22_shank_bone_mesh.inc"
@@ -101,7 +102,7 @@ static int shank_build(const DM1ModernCreatureMesh *mesh, float *vertices,
  * row is shadow, leaving 23 rows of flesh, blue rim and green skin.
  * G0237:244 and G0209:1490 select G565 for C175. The fork visible
  * on G047 runs across the cut above the pale lower rim. */
-enum { CUT_BREAD, CUT_SLICE, CUT_WORM, CUT_STEAK, CUT_SLICE_FAR };
+enum { CUT_BREAD, CUT_SLICE, CUT_WORM, CUT_STEAK, CUT_SLICE_FAR, CUT_WORM_FAR };
 
 static int cut_food_build(int index, float *vertices, size_t capacity, int *vertex_count)
 {
@@ -119,7 +120,9 @@ static int cut_food_build(int index, float *vertices, size_t capacity, int *vert
         {dragon_steak_points,dragon_steak_faces,
          sizeof(dragon_steak_faces)/sizeof(FoodFace),25,10,10,8},
         {screamer_slice_far_points,screamer_slice_far_faces,
-         sizeof(screamer_slice_far_faces)/sizeof(FoodFace),21,16,23,8}
+         sizeof(screamer_slice_far_faces)/sizeof(FoodFace),21,16,23,8},
+        {worm_round_far_points,worm_round_far_faces,
+         sizeof(worm_round_far_faces)/sizeof(FoodFace),27,28,23,8}
     };
     const Point *points = food[index].points;
     const FoodFace *faces = food[index].faces;
@@ -354,18 +357,19 @@ static int corn_build(const DM1ModernCreatureMesh *mesh, float *vertices,
     return n == count;
 }
 
-int csb_v22_food_uses_distant_slice(int subtype, int depth, int view_cell)
+int csb_v22_food_uses_distant_model(int subtype, int depth, int view_cell)
 {
     /* ReDMCSB DUNVIEW.C F0115:5001-5026, MEDIA671. Keep full detail at
      * native size and C21. Use the reduced cut only at C14 or beyond. */
-    return subtype == 33 && view_cell >= 0 && view_cell < 4 &&
+    return (subtype == 33 || subtype == 34) && view_cell >= 0 && view_cell < 4 &&
            (depth >= 3 || (depth == 2 && view_cell < 2));
 }
 
-int csb_v22_distant_slice_build(float *vertices, size_t capacity, int *vertex_count)
+int csb_v22_distant_food_build(int subtype, float *vertices, size_t capacity, int *vertex_count)
 {
-    return vertices && vertex_count &&
-        cut_food_build(CUT_SLICE_FAR, vertices, capacity, vertex_count);
+    if (!vertices || !vertex_count || (subtype != 33 && subtype != 34)) return 0;
+    return cut_food_build(subtype == 33 ? CUT_SLICE_FAR : CUT_WORM_FAR,
+                          vertices, capacity, vertex_count);
 }
 
 int csb_v22_shared_food_build(int subtype, float *vertices, size_t capacity,

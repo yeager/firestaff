@@ -15698,3 +15698,11 @@ Controlled GL verified the D1/D2/D1 switch and restoration. CSB and DM1
 tests passed. The isolated placement benchmark improved, but does not
 measure game frame rate. Natural transitions remain open.
 Post-recruit turns and strafe passed in both original F31 routes.
+
+## CSB G569 distance detail
+
+GPT-6.3 Astra authored a 768-triangle C14 mesh versus 5,888 near.
+The bore and eight material bands remain. Both meshes matched 690
+silhouette samples per edition. Controlled GL verified D1/D2/D1 restoration.
+CSB and DM1 tests passed. Moving-packet CPU time improved in an isolated
+benchmark. Natural transitions and sustained frame times remain open.

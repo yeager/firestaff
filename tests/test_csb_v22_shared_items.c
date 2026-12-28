@@ -189,8 +189,8 @@ static void check_food_contour(const float *vertices, int count, int subtype, in
     int index = subtype-29;
     int width = cases[index].width, height = cases[index].height;
     int centre = cases[index].centre;
-    assert(!distant || subtype == 33);
-    assert(count == (distant ? 1824 : cases[index].vertices));
+    assert(!distant || subtype == 33 || subtype == 34);
+    assert(count == (distant ? (subtype == 33 ? 1824 : 2304) : cases[index].vertices));
     unsigned rows[24] = {0}, bands = 0;
     int band_count = subtype >= 33 ? 8 : 4;
     int centre_band[24] = {0};
@@ -384,17 +384,21 @@ int main(void)
                                              CSB_V22_CHEST_TEXTURE_BYTES));
     }
     /* F0115 switches to C14 for the farther half of D2 and all of D3. */
-    for (int cell = 0; cell < 4; ++cell) {
-        assert(!csb_v22_food_uses_distant_slice(33, 0, cell));
-        assert(!csb_v22_food_uses_distant_slice(33, 1, cell));
-        assert(csb_v22_food_uses_distant_slice(33, 2, cell) == (cell < 2));
-        assert(csb_v22_food_uses_distant_slice(33, 3, cell));
-        assert(csb_v22_food_uses_distant_slice(33, 4, cell));
-        assert(!csb_v22_food_uses_distant_slice(34, 3, cell));
+    for (int subtype = 33; subtype <= 34; ++subtype) {
+        for (int cell = 0; cell < 4; ++cell) {
+            assert(!csb_v22_food_uses_distant_model(subtype, 0, cell));
+            assert(!csb_v22_food_uses_distant_model(subtype, 1, cell));
+            assert(csb_v22_food_uses_distant_model(subtype, 2, cell) == (cell < 2));
+            assert(csb_v22_food_uses_distant_model(subtype, 3, cell));
+            assert(csb_v22_food_uses_distant_model(subtype, 4, cell));
+        }
+        size_t limit = (subtype == 33 ? 1824u : 2304u)*8u;
+        assert(!csb_v22_distant_food_build(subtype, front, limit-1, &n));
+        assert(csb_v22_distant_food_build(subtype, front, limit, &n));
+        check_food_contour(front, n, subtype, 1);
     }
-    assert(!csb_v22_distant_slice_build(front, 1824u*8u-1, &n));
-    assert(csb_v22_distant_slice_build(front, 1824u*8u, &n));
-    check_food_contour(front, n, 33, 1);
+    assert(!csb_v22_food_uses_distant_model(35, 3, 0));
+    assert(!csb_v22_distant_food_build(35, front, capacity, &n));
     assert(!csb_v22_shared_food_build(37, front, capacity, &n));
     assert(!csb_v22_f31_flask_build(front, 5832u*8u-1, &n));
     assert(csb_v22_f31_flask_build(front, capacity, &n) && n == 5832);
