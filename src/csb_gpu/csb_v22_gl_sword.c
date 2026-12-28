@@ -1144,7 +1144,7 @@ int csb_v22_sceptre_textures(const uint8_t palette[16][3], uint8_t *color,
 }
 
 /* ReDMCSB DUNGEON.C G0237:145 maps weapon 41 to aspect 32.
- * DUNVIEW.C G0209:1455 adds 33 to DEFS.H M612:2391 for G531.
+ * DUNVIEW.C G0209:1456 adds 33 to DEFS.H M612:2391 for G531.
  * F31E M564 entry 65 names Dragon Spit. G0238:304 and
  * F0142:1219-1226 keep the same object aspect in flight. */
 #include "csb_v22_dragon_spit_mesh.inc"

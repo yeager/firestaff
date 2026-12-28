@@ -597,9 +597,10 @@ def main():
                         elif material == 2:
                             band = 3 if p[1] > 3 else 2
                     elif model in ("dragon_spit", "dragon_spit_far") and material == 2:
-                        # G531 darkens the lower facets and the very end.
-                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
-                        band = 3 if z > 0.06 or x + 0.78*z > 21.51 else 2
+                        # G531. The sloped shoulder in dragon_spit.pipe
+                        # crosses row 1 (z=-0.5) at column 45.56.
+                        x, z = ((p[k]+q[k]+r[k])/3 for k in (0, 2))
+                        band = 3 if z > 0.06 or x + 0.625*(z+0.5) > 21.56 else 2
                     elif model in ("sceptre", "sceptre_far"):
                         # G529. Keep the red inlay on the lower stem and
                         # stagger its two cuts at the neck of the fork.

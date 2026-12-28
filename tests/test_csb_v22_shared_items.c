@@ -1695,8 +1695,7 @@ int main(void)
     for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[sceptre_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[6*64+3] < detail[3]);
-    /* G531 silhouette without the cast shadow. The existing tip extends the red
-       band through column 46 on row 1, one sample beyond the source. */
+    /* G531. The red facet ends at column 46 in row 0 and 45 in row 1. */
     static const int spit_spans[4][2] = {{39,46}, {0,47}, {39,46}, {41,42}};
     for (int distant = 0; distant <= 1; ++distant) {
         int (*build)(float *, size_t, int *) = distant ?
@@ -1737,8 +1736,17 @@ int main(void)
                 if (!solid) continue;
                 if (x < 39) assert(band == 0);
                 else if (row == 3 || x < (row == 1 ? 41 : 42)) assert(band == 1);
-                else assert(band == (row == 2 || x == 47 ? 3 : 2));
+                else assert(band == (row == 2 || (row == 1 && x >= 46) ? 3 : 2));
             }
+        }
+        /* Follow both sides of the bevel between source sample centres. */
+        for (int row = 0; row <= 1; ++row) {
+            float shoulder = 21.56f + (1-row)*0.625f;
+            int band = -1;
+            assert(isfinite(item_surface(front, n, shoulder-0.05f, row-1.5f, 4, &band)));
+            assert(band == 2);
+            assert(isfinite(item_surface(front, n, shoulder+0.05f, row-1.5f, 4, &band)));
+            assert(band == 3);
         }
     }
     assert(!csb_v22_dragon_spit_textures(palette, color, detail, 1));
