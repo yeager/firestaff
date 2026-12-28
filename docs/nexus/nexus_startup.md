@@ -6382,3 +6382,9 @@ table address. The platform session test checks the complete record against
 the retained frame's hash and resolves all five sound payloads. The allocation
 and its lifetime still need to be established in the live startup path.
 The helper does not initialize the audio driver or play the payload.
+
+The source bootstrap now applies this relocation inside its existing
+TITLE.BIN allocation. The retained MAPD address agrees with the record's
+offset within that allocation. The bootstrapped title test resolves the
+sound request after the controlled camera crosses the zoom gate. Audio
+transport and playback remain separate from this source binding.

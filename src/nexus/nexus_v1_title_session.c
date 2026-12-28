@@ -1596,6 +1596,11 @@ static int title_session_load_resource(const Nexus_TitleScreen *title,
     memcpy(record, title->retail_menu_source_bytes, size);
     record[10] = 0;
     record[11] = 1;
+    /* MAPD is relocated in the loaded TITLE.BIN allocation. The retained
+     * title frame places the record at 060B7FF8 within that allocation. */
+    if (size < 0xe278u + 0x8c74u ||
+        !nexus_v1_title_mapd_load_sound_table(title->retail_menu_source_bytes + 0xe278u,
+            size - 0xe278u, ram, 0x100000u, address + 0xe278u)) return 0;
     record = ram + 0x798d4;
     record[0] = (uint8_t)(address >> 24);
     record[1] = (uint8_t)(address >> 16);

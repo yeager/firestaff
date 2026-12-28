@@ -1012,6 +1012,12 @@ int main(int argc, char **argv)
                             &initial, 1, 0, 0, 0, NULL, NULL, &frame_result) &&
                         frame_result.source_state == 1 && frame_result.zoom_processed &&
                         frame_result.state2.processed && frame_result.state2.sound_pending;
+                    if (installed) {
+                        Nexus_V1_TitleSoundTransfer transfer;
+                        installed = nexus_v1_title_session_sound_transfer(&source_title,
+                            frame_result.state2.sound_command, &transfer) &&
+                            transfer.size == 0x1c00u && transfer.destination == 0x25e5c000u;
+                    }
                     if (!installed) fprintf(stderr, "Source title gate failed at %d after %u steps\n",
                         gate, steps);
                 }
