@@ -81,8 +81,9 @@ int csb_v22_gl_renderer_create_scaled(
 /* Resize only the HDR scene targets. The output size stays fixed.
  * Requires the renderer's current context. Failure retains the old targets.
  * Successful changes discard temporal history. */
-/* Optional horizontal planar reflection on existing upward-facing surfaces
- * within 0.002 world units of height. Strength 0 disables the extra scene
+/* Optional horizontal planar reflection on structural source floor surfaces
+ * within 0.002 world units of height. Actors and decals do not receive it.
+ * Strength 0 disables the extra scene
  * pass. Allocates a half-output-resolution HDR target on first enable.
  * Requires the renderer's current GL context. No water geometry is created. */
 int csb_v22_gl_renderer_set_planar_reflection(

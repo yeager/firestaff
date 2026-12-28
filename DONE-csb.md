@@ -16955,3 +16955,19 @@ For both editions the controlled scene RGB sum changed from 56,267,107
 to 7,226,376 and returned to the exact original frame after restoring
 row 0. This verifies material refresh and a bounded brightness response.
 It does not establish a natural torch depletion transition.
+## CSB optional planar reflection receivers
+
+The optional planar pass now applies its reflection only to the structural
+source floor atlas region at the selected height. Source floor ornaments and
+upward-facing actor triangles retain their own materials. Decals above the
+plane can still appear in the reflected scene.
+
+ReDMCSB DUNVIEW.C G0193/F0107 identifies the fountain as wall ornament
+35. CSB has no independent water terrain plane, so this change does not add
+water or enable planar reflections in gameplay.
+
+The F31E/J software GL test retained 9,495 reflection-only wall-decal
+pixels in each edition. Of 8,863 visible floor-decal samples, four differed
+with reflection enabled in the controlled scene. The previous shader
+altered all 8,745 comparable samples in the English test. Physical GPU
+rasterization and any future water material remain unverified.

@@ -635,8 +635,13 @@ static const char scene_fragment_source[] =
     "vec3 scattered=torch_inscatter(eye,world_pos,distance_to_eye);"
     "radiance=mix(fog_light,radiance,transmission)+scattered;"
     "bool ripple_pixel=false;"
-    "if(planar_pass==0 && planar_strength>0.0 &&"
-    "abs(world_pos.y-planar_height)<0.002 && n0.y>0.95){"
+    /* Only the structural source floor receives the optional reflection.
+     * Floor ornaments and upward-facing actor triangles have their own
+     * materials even when they lie on the same plane. */
+    "if(planar_pass==0&&planar_strength>0.0&&source_mask!=0&&decal_mode==0&&"
+    "all(greaterThanEqual(uv,floor_source_rect.xy))&&"
+    "all(lessThanEqual(uv,floor_source_rect.zw))&&"
+    "abs(world_pos.y-planar_height)<0.002&&n0.y>0.95){"
     "vec2 ruv=gl_FragCoord.xy/scene_extent;"
     "if(planar_ripple_amplitude>0.0){"
     "vec2 p=world_pos.xz;float t=planar_ripple_phase;"
