@@ -19299,3 +19299,21 @@ ordinary junk record with a controlled champion. It checks selected
 and inactive inventory ownership. The prior runtime fails the selected
 chest case. This verifies redraw flags and successful throw state,
 not the final panel raster or open-chest contents.
+
+## CSB Modern G543 Stone Club shape
+
+The Stone Club mesh follows the G543 head and haft, with separate chipped
+rims. ReDMCSB DUNGEON.C G0237/G0238 and F0142 identify subtype 24, and
+DUNVIEW.C G0209/G0210 identify the directional projectile graphics.
+No matching DM1 model was found during the asset review.
+
+The F31E/J source contour check matched all 1,197 samples at both
+distance cuts, down from 31 mismatches. Of 495 occupied samples, 396
+matched the original shade and 99 differed. The Bob exports contain nine
+closed positive volumes each, with at least 98.97% near/far silhouette
+agreement across five side views. Shared-item and original-media GL tests
+passed on the default and software drivers. All 180 floor cases restored
+the near model and all four flight directions rendered.
+
+These controlled checks do not establish natural throw timing or exact
+projectile pixel parity.
