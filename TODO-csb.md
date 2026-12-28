@@ -4925,3 +4925,7 @@ interactive transitions in the native SDL host.
 ## CSB G526 apple review
 
 Review leaf depth and natural throws.
+
+## CSB G524 bread review
+
+Review scoring and depth during natural play.

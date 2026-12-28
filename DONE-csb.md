@@ -15633,3 +15633,10 @@ focused routes passed the cursor transition regression.
 F0282 now publishes the native name and localized confirmation suffix
 through the CSB text owner. Original F31E/J routes passed message and
 color checks. Full interactive text timing remains open.
+
+## CSB G524 bread
+
+GPT-6.3 Astra authored a Bob cut loaf using the shared scored style.
+All 432 sampled front contours matched both original editions after
+excluding shadow. Floor and flight GL and DM1 food CPU/GL tests passed.
+Depth and scoring remain inferred pending natural visual review.

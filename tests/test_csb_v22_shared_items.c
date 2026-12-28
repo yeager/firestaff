@@ -48,6 +48,12 @@ static void check_food_contour(const float *vertices, int count, int subtype)
         {0,5,-1,-1},{1,9,19,19},{2,13,18,19},{3,20,-1,-1},{6,21,-1,-1},
         {10,22,-1,-1},{14,24,-1,-1},{15,25,-1,-1},{14,21,23,25},{14,15,-1,-1}
     };
+    static const int bread[16][4] = {
+        {16,18,-1,-1},{14,22,-1,-1},{11,23,-1,-1},{8,24,-1,-1},
+        {6,24,-1,-1},{3,23,-1,-1},{1,23,-1,-1},{0,22,-1,-1},
+        {0,22,-1,-1},{1,22,-1,-1},{1,21,-1,-1},{1,19,-1,-1},
+        {1,17,-1,-1},{1,15,-1,-1},{2,13,-1,-1},{7,10,-1,-1}
+    };
     static const int cheese[15][4] = {
         {9,15,-1,-1},{4,20,-1,-1},{2,22,-1,-1},{1,23,-1,-1},{0,24,-1,-1},
         {0,24,-1,-1},{0,24,-1,-1},{0,24,-1,-1},{0,24,-1,-1},{0,24,-1,-1},
@@ -60,13 +66,15 @@ static void check_food_contour(const float *vertices, int count, int subtype)
     } cases[] = {
         {19,13,7,8700,15,apple},
         {27,10,13,14460,15,corn},
+        {27,16,12,7128,15,bread},
         {29,15,12,12552,7,cheese}
     };
-    int index = subtype == 29 ? 0 : subtype == 30 ? 1 : 2;
+    assert(subtype >= 29 && subtype <= 32);
+    int index = subtype-29;
     int width = cases[index].width, height = cases[index].height;
     int centre = cases[index].centre;
     assert(count == cases[index].vertices);
-    unsigned rows[15] = {0}, bands = 0;
+    unsigned rows[16] = {0}, bands = 0;
     for (int i = 0; i < count; i += 3) {
         const float *p = vertices+i*8;
         float a = p[8]-p[0], b = p[9]-p[1], c = p[10]-p[2];
@@ -222,7 +230,7 @@ int main(void)
             height = fmaxf(height, v[1]);
         }
         assert(fabsf(height - 0.9f*food_heights[subtype-29]/82.0f) < 0.00001f);
-        if (subtype == 29 || subtype == 30 || subtype == 32) {
+        if (subtype <= 32) {
             check_food_contour(front, n, subtype);
             assert(!csb_v22_shared_food_build(subtype, front, (size_t)n*8u-1, &n));
         }

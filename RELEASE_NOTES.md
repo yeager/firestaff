@@ -1,4 +1,6 @@
 # Unreleased development notes
+- CSB Modern adds a sculpted cut loaf.
+- CSB Original publishes native recruitment confirmation messages.
 - CSB Modern adds a sculpted apple stem and leaves.
 - CSB Original candidate panels can display the authenticated F31 cursor.
 - CSB Modern adds a sculpted wax cap to cheese.
