@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern draws up to 32 actors in crowded scenes while retaining bounded lighting and shadow budgets.
+
 - CSB Modern keeps neutral ceilings closer to the source palette and broadens indirect light at intermediate torch distances.
 - CSB Modern starts large panoramic displays at a lower adaptive scene scale and can recover resolution as timing permits.
 - CSB HDR presentation rejects invalid display white points and keeps its opt-in independent of DM1.

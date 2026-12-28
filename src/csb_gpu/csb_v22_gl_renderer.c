@@ -21,7 +21,8 @@
 _Static_assert(CSB_V22_WIDE_MAX_WALLS == 372, "Update the wall shader bound");
 _Static_assert(CSB_V22_WALL_UBO_MAX_MASKS == 186, "Update the mask shader bound");
 _Static_assert(CSB_V22_TORCH_MASK_WORDS == 12 &&
-               CSB_V22_TORCH_MASK_LIGHTS == CSB_V22_GL_MAX_ACTORS,
+               CSB_V22_TORCH_MASK_LIGHTS == 16 &&
+               CSB_V22_GL_MAX_ACTORS >= CSB_V22_TORCH_MASK_LIGHTS,
                "Update the torch wall mask shader layout");
 _Static_assert(CSB_V22_ENV_PREFILTER_LEVELS == 7,
                "Update the environment roughness shader scale");
@@ -2323,6 +2324,7 @@ static int creature_focus_candidates(const CSB_V22_GLActorDraw *actors, int coun
                 float dx = (uz*vy-vz*uy)/det, dy = (ux*vz-vx*uz)/det;
                 tolerance += 0.75f*(fabsf(dx)+fabsf(dy));
             }
+            if (written == 128) return written;
             out[written][0] = x; out[written][1] = sy; out[written][2] = z;
             out[written][3] = fminf(tolerance, 0.0015f);
             ++written;
@@ -2740,7 +2742,10 @@ static int draw_internal(
             return 0;
         for (i = 0; i < 3; ++i)
             if (!isfinite(actor->torch_light_position[i])) return 0;
-        if (actor->torch_light_intensity > 0) {
+        /* Lighting and shadow uniforms have a separate 16-entry budget.
+         * Additional actors still render with depth and their own material. */
+        if (actor->torch_light_intensity > 0 &&
+            torch_light_count < CSB_V22_TORCH_MASK_LIGHTS) {
             memcpy(&torch_lights[torch_light_count * 4],
                    actor->torch_light_position, 3 * sizeof(float));
             torch_lights[torch_light_count * 4 + 3] = actor->torch_light_intensity;
@@ -2769,7 +2774,7 @@ static int draw_internal(
         }
         /* Use the grounded portion of the mesh, so an extended weapon
          * or arm does not enlarge the shadow under the feet. */
-        if (csb_v22_actor_contact_bounds(actor->packet,
+        if (contact_count < 16 && csb_v22_actor_contact_bounds(actor->packet,
                 &actor_contacts[contact_count * 4])) ++contact_count;
         actor_order[actor_index] = actor_index;
         if (!actor->actor_key) keyed = 0;
@@ -2778,7 +2783,8 @@ static int draw_internal(
         if (state->torch_actor_shadows) {
             for (i = 0; i < actor_count; ++i) {
                 float bounds[5];
-                if (csb_v22_actor_shadow_bounds(actors[i].packet, bounds)) {
+                if (shadow_count < 16 &&
+                    csb_v22_actor_shadow_bounds(actors[i].packet, bounds)) {
                     memcpy(&actor_shadows[shadow_count * 4], bounds, 4 * sizeof(float));
                     actor_shadow_bottoms[shadow_count++] = bounds[4];
                 }

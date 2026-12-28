@@ -59,8 +59,9 @@ typedef struct CSB_V22_GLActorDraw {
 } CSB_V22_GLActorDraw;
 
 /* ReDMCSB DUNVIEW.C F0115:4547-4579 traverses visible Thing chains
- * without an eight-actor cap. Keep a bounded sixteen-draw V2.2 set. */
-#define CSB_V22_GL_MAX_ACTORS 16
+ * without an eight-actor cap. Keep draw capacity separate from the
+ * smaller per-frame lighting and shadow budgets. */
+#define CSB_V22_GL_MAX_ACTORS 32
 
 /* Requires a current OpenGL 3.3 core context. Owns only GPU resources and a
  * bounded readback buffer; the caller owns source media and game state. */

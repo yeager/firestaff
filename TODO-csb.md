@@ -6,10 +6,10 @@ at rest. They do not measure motion, timing or display performance.
 
 ## CSB Modern crowded Ant Man corridors
 
-Review actor capacity in F31 MINI map 6. The views at (11,17) east,
-(12,17) east and (15,17) west exceed 16 actors even after group identities
-are distinct. Preserve real placements and check temporal history during
-movement through large groups.
+Check temporal history during movement through large groups in F31 MINI
+map 6. Draw capacity is now 32. Measure lighting and shadow differences
+when more than 16 candidates are present, and investigate any scenes
+exceeding 32 draws.
 
 ## CSB Modern Viper Demon follow-up
 

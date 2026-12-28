@@ -167,6 +167,38 @@ int main(int argc, char **argv)
     draw.detail_rgba = detail; draw.detail_size = sizeof(detail);
     if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
             projection, image, sizeof(image), W*4)) goto done;
+    /* A crowded scene must retain actors beyond the lighting budget.
+     * Place the first 31 outside the view and compare the last actor with
+     * the same scene without it. All use the original F31-derived armour. */
+    {
+        CSB_V22_GLActorDraw crowded[CSB_V22_GL_MAX_ACTORS];
+        CSB_V22_ActorPacket *outside = calloc(1, sizeof(*outside));
+        int visible = 0;
+        if (!outside || !csb_v22_actor_packet_from_mummy(mesh, 10.0f, 0, outside)) {
+            free(outside); goto done;
+        }
+        for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i) {
+            crowded[i] = draw;
+            crowded[i].packet = outside;
+            crowded[i].torch_light_intensity = 0.1f;
+        }
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, crowded,
+                CSB_V22_GL_MAX_ACTORS, projection, prior, sizeof(prior), W*4)) {
+            free(outside); goto done;
+        }
+        crowded[CSB_V22_GL_MAX_ACTORS - 1].packet = packet;
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, crowded,
+                CSB_V22_GL_MAX_ACTORS, projection, hostile, sizeof(hostile), W*4)) {
+            free(outside); goto done;
+        }
+        free(outside);
+        for (size_t i = 0; i < sizeof(prior); i += 4)
+            visible += memcmp(prior+i, hostile+i, 3) != 0;
+        if (visible < 20) {
+            fprintf(stderr, "Crowded scene lost its final actor: %d pixels\n", visible);
+            goto done;
+        }
+    }
     /* A fully metallic authored surface still has independently authored
      * roughness. Hold F31-derived color, geometry and normal detail fixed
      * while changing only the linear roughness channel. */

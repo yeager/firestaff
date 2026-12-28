@@ -17542,3 +17542,17 @@ source C05 on it in memory. It checks the destination object and
 the vacated source flag. The old path failed the flag check; the
 corrected path passed. Natural play and other consequence paths
 remain outside this test.
+## CSB Modern crowded scene capacity
+
+The renderer now accepts 32 actor draws. Torch lights, contact ellipses
+and actor shadow proxies retain their separate 16-entry shader budgets.
+Additional actors retain their geometry, depth and material. Focus
+sampling stops at the existing 128-sample texture capacity.
+
+The original English MINI campaign at map 6 (11,17) east renders through
+the full viewport. An F31-derived armour test puts the first 31 draws
+outside the view and verifies that the final draw changes visible pixels.
+The F31E/J material and controlled viewport tests pass. The Japanese
+campaign needs a separate original-media probe.
+This does not establish parity for lighting beyond the budget or scenes
+with more than 32 draws.
