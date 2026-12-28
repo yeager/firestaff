@@ -45,7 +45,15 @@ frame at its edition's viewport origin before comparing.
 
 The older directory labeled as a Japanese route contained English
 frames after the language toggle. Its frames must not be used as F31J
-evidence. A new Tsugaru run kept the Japanese menu selected and used
+evidence.
+
+For standard 640×480 gameplay captures, the optional
+`csb_tsugaru_capture.py --edition f31e` or `--edition f31j` check
+rejects captures whose movement-control positions do not establish
+the requested edition. It checks the cyan control bands and rejects
+ambiguous layouts. Menus, hidden controls and other layouts require
+separate verification. The check does not authenticate the game
+executable or RAM pose. A new Tsugaru run kept the Japanese menu selected and used
 the Japanese movement controls. All 30 RAM-verified F31J poses matched
 the current native raster, with zero differing pixels out of 913,920
 and zero nonuniform blocks. The English route also matched 913,920

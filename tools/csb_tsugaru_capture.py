@@ -29,6 +29,26 @@ def normalize(image, crop, scale):
     return reduced
 
 
+def validate_game_controls(image, edition):
+    """Check the standard 640x480 Tsugaru gameplay control positions.
+
+    This is an optional language check for the ordinary movement HUD.
+    Menus, hidden controls and other layouts require separate evidence.
+    """
+    if edition not in ("f31e", "f31j") or image.size != (640, 480):
+        raise ValueError("edition check requires a standard 640x480 gameplay capture")
+    image = image.convert("RGB")
+    def cyan_count(box):
+        colors = image.crop(box).getcolors(640 * 480) or []
+        return sum(count for count, (r, g, b) in colors
+                   if r < 64 and g > 128 and b > 128)
+    upper = cyan_count((466, 290, 640, 345))
+    lower = cyan_count((466, 390, 640, 435))
+    expected, other = (upper, lower) if edition == "f31e" else (lower, upper)
+    if expected < 256 or other > expected // 4:
+        raise ValueError("movement controls do not establish the requested edition")
+
+
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -39,6 +59,8 @@ def main():
     parser.add_argument("--crop", required=True, help="x,y,width,height in capture pixels")
     parser.add_argument("--scale", type=int, required=True)
     parser.add_argument("--out-dir", type=Path, required=True)
+    parser.add_argument("--edition", choices=("f31e", "f31j"),
+                        help="check the standard gameplay movement controls")
     args = parser.parse_args()
     try:
         crop = tuple(int(part) for part in args.crop.split(","))
@@ -48,6 +70,8 @@ def main():
         from io import BytesIO
         source = args.capture.read_bytes()
         with Image.open(BytesIO(source)) as image:
+            if args.edition:
+                validate_game_controls(image, args.edition)
             frame = normalize(image, crop, args.scale)
         buffer = BytesIO()
         frame.save(buffer, format="PNG")
@@ -60,6 +84,8 @@ def main():
             "scale": args.scale,
             "size": frame.size,
         }
+        if args.edition:
+            receipt["editionControlCheck"] = args.edition
         directory = _safe_output_dir(args.out_dir)
         directory.mkdir(parents=True, exist_ok=True)
         if (directory / "viewport.png").exists() or (directory / "receipt.json").exists():

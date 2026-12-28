@@ -5,7 +5,7 @@ from pathlib import Path
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from tools.csb_tsugaru_capture import normalize
+from tools.csb_tsugaru_capture import normalize, validate_game_controls
 
 
 class TsugaruCaptureTest(unittest.TestCase):
@@ -24,6 +24,22 @@ class TsugaruCaptureTest(unittest.TestCase):
                             ((0, 0, 3, 4), 2), ((0, 0, 4, 4), 0)):
             with self.assertRaises(ValueError):
                 normalize(image, crop, scale)
+
+
+    def test_edition_controls_reject_wrong_or_ambiguous_layout(self):
+        image = Image.new("RGB", (640, 480))
+        image.paste((0, 204, 204), (470, 300, 630, 330))
+        validate_game_controls(image, "f31e")
+        with self.assertRaises(ValueError):
+            validate_game_controls(image, "f31j")
+        image.paste((0, 204, 204), (470, 395, 630, 425))
+        for edition in ("f31e", "f31j"):
+            with self.assertRaises(ValueError):
+                validate_game_controls(image, edition)
+        image.paste((0, 0, 0), (466, 290, 640, 345))
+        validate_game_controls(image, "f31j")
+        with self.assertRaises(ValueError):
+            validate_game_controls(image.resize((320, 240)), "f31j")
 
 
 if __name__ == "__main__":
