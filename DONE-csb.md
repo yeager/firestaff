@@ -10315,8 +10315,12 @@ probe passed. The centered substitution restored the scene exactly.
 On MINI map 2, original groups `0x107d`, `0x107e` and `0x1082` gave
 identical adjacent views between editions. From (4,16) facing north
 the four controlled aspect combinations of `0x107e` also matched.
-The separate wall-item rejection at (4,17), a naturally triggered
-attack and matched emulator comparisons remain open.
+The earlier narrow fallback rejected wall item `0xa004` at (4,17).
+After routing native F31 through the layout-backed scene path, a private
+original MINI probe with C696 bound drew `0x107f` from (6,16) west.
+Both editions produced identical frames, and the other three sampled
+groups also drew. The probe placed the camera directly. Natural attacks
+and matched emulator comparisons remain open.
 
 ## V2.2 original F31 Black Flame in the isolated 3D viewport
 

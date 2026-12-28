@@ -4053,10 +4053,9 @@ F31 startup maps contain only Rockpile and Mummy groups.
 ## V2.2 live Black Flame verification
 
 Verify a naturally triggered Black Flame attack and compare matched
-emulator frames. On MINI map 2 the existing narrow viewport rejects
-group `0x107f` at (5,16) from (4,16) east and (6,16) west before actor
-preparation. Both views include wall item `0xa004` at (4,17). Resolve
-its source wall or alcove visibility before retrying those views.
+emulator frames. The native F31 scene path now admits MINI map 2 group
+`0x107f` with its neighboring wall item when the original C696 layout
+is bound. The legacy fallback still rejects wall Things without that layout.
 
 ## V2.2 live Couatl verification
 
