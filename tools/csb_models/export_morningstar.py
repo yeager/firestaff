@@ -14,7 +14,7 @@ def main():
                         choices=("morningstar", "stone_club", "rock", "wood_club",
                                  "stick", "throwing_star", "dart", "flamitt", "crossbow",
                                  "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword", "mace",
-                                 "vorpal_blade", "serpent_staff"))
+                                 "vorpal_blade", "serpent_staff", "sceptre"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -57,6 +57,9 @@ def main():
         materials = {"grip": 0, "blade": 2, "guard": 4, "band": 6}
     elif model == "serpent_staff":
         materials = {"coil": 0, "head": 0, "rod": 2, "eye": 6}
+    elif model == "sceptre":
+        materials = {"stem": 0, "arch": 0, "crest": 0, "spur": 0,
+                     "upper": 0, "lower": 0, "stone": 2}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -106,6 +109,15 @@ def main():
                         else:
                             # G479 shows a dark wrap every three pixels.
                             band = 7 if (x + 0.30*z + 37.28) % 3 < 1.23 else 6
+                    elif model == "sceptre":
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        # G529 shows a red underside and a pale rim on the stone.
+                        if material == 2:
+                            band = 3 if abs(z+0.38) < 1 and x < 33 else 2
+                        elif -26 < x < 20 and 0.53 < z < 2:
+                            band = 1
+                        elif 21.6 < x < 23.8 and z > 0:
+                            band = 1
                     elif model == "serpent_staff":
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
                         if material == 0:

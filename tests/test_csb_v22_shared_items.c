@@ -836,6 +836,37 @@ int main(void)
     for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[serpent_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[6*64+3] < detail[3]);
+    assert(!csb_v22_sceptre_build(front, 1, &n));
+    assert(csb_v22_sceptre_build(front, capacity, &n) && n == 5316);
+    assert(!csb_v22_sceptre_build(front, (size_t)n*8u-1, &n));
+    unsigned sceptre_bands = 0, sceptre_parts = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        unsigned band = (unsigned)(4*v[3]);
+        sceptre_bands |= 1u << band;
+        float column = 36 + v[0]*82/0.9f;
+        float row = 4 + v[2]*82/0.9f;
+        assert(column > -0.5f && column < 71.5f);
+        if (band >= 2) {
+            assert(column > 60 && row > 1 && row < 7);
+            if (column > 71) sceptre_parts |= 1u;
+        } else {
+            if (column < 0) sceptre_parts |= 2u;
+            if (column > 40 && column < 50 && row < 2) sceptre_parts |= 4u;
+            if (column > 54 && column < 58 && row < 0) sceptre_parts |= 8u;
+            if (column > 50 && column < 54 && row > 8) sceptre_parts |= 16u;
+        }
+    }
+    assert(sceptre_bands == 15 && sceptre_parts == 31);
+    assert(!csb_v22_sceptre_textures(palette, color, detail, 1));
+    assert(csb_v22_sceptre_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    const int sceptre_indices[] = {11,11,8,8,14,14,4,4};
+    for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
+        assert(color[i*64+c] == (uint8_t)(palette[sceptre_indices[i]][c]*255.0f/63.0f+0.5f));
+    assert(detail[6*64+3] < detail[3]);
     assert(!csb_v22_mace_build(front, 1, &n));
     assert(csb_v22_mace_build(front, capacity, &n) && n == 5916);
     assert(!csb_v22_mace_build(front, (size_t)n*8u-1, &n));

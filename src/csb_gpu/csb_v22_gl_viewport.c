@@ -135,7 +135,8 @@ typedef struct CSB_V22_ViewportMaterialCacheEntry {
 } CSB_V22_ViewportMaterialCacheEntry;
 
 enum {
-    FIXED_ROCK, FIXED_STICK, FIXED_FLAMITT, FIXED_MACE, FIXED_VORPAL, FIXED_SERPENT_STAFF,
+    FIXED_ROCK, FIXED_STICK, FIXED_FLAMITT, FIXED_MACE, FIXED_VORPAL,
+    FIXED_SERPENT_STAFF, FIXED_SCEPTRE,
     FIXED_WEAPON_COUNT, FIRST_FIXED_WEAPON = 10,
     CSB_WEAPON_MODELS = FIRST_FIXED_WEAPON + FIXED_WEAPON_COUNT
 };
@@ -1685,6 +1686,7 @@ static int fixed_weapon_kind(int type, int subtype, int graphic)
     if ((subtype == 20 || subtype == 21) && graphic == 520) return FIXED_MACE;
     if (subtype == 16 && graphic == 541) return FIXED_VORPAL;
     if (subtype == 40 && graphic == 550) return FIXED_SERPENT_STAFF;
+    if (subtype == 42 && graphic == 529) return FIXED_SCEPTRE;
     return -1;
 }
 
@@ -1694,18 +1696,20 @@ static int prepare_fixed_weapon(CSB_V22_GLViewportState *state, int kind, int fl
 {
     static int (*const builds[])(float *, size_t, int *) = {
         csb_v22_rock_build, csb_v22_stick_build, csb_v22_flamitt_build,
-        csb_v22_mace_build, csb_v22_vorpal_blade_build, csb_v22_serpent_staff_build
+        csb_v22_mace_build, csb_v22_vorpal_blade_build, csb_v22_serpent_staff_build,
+        csb_v22_sceptre_build
     };
     static int (*const textures[])(const uint8_t [16][3], uint8_t *, uint8_t *, size_t) = {
         csb_v22_stone_club_textures, csb_v22_wood_club_textures,
         csb_v22_flamitt_textures, csb_v22_mace_textures, csb_v22_vorpal_blade_textures,
-        csb_v22_serpent_staff_textures
+        csb_v22_serpent_staff_textures, csb_v22_sceptre_textures
     };
     static const uint32_t shapes[] = {
         UINT32_C(0x524f434b), UINT32_C(0x5354494b), UINT32_C(0x464c414d),
-        UINT32_C(0x4d414345), UINT32_C(0x564f5250), UINT32_C(0x53525054)
+        UINT32_C(0x4d414345), UINT32_C(0x564f5250), UINT32_C(0x53525054),
+        UINT32_C(0x4c594620)
     };
-    static const unsigned metal[] = {0, 0, 0, 6, 14, 6};
+    static const unsigned metal[] = {0, 0, 0, 6, 14, 6, 3};
     _Static_assert(FIXED_WEAPON_COUNT == sizeof(metal)/sizeof(metal[0]) &&
                    FIXED_WEAPON_COUNT == sizeof(builds)/sizeof(builds[0]) &&
                    FIXED_WEAPON_COUNT == sizeof(textures)/sizeof(textures[0]) &&
@@ -3057,7 +3061,8 @@ static int prepare_scene_actors(
                 int kind = fixed_weapon_kind(object.thing_type, object.subtype_index, native_graphic);
                 /* Keep the native raster flight path for the other object
                  * aspects. Only use metadata after F0142 resolved it. */
-                if (kind == FIXED_MACE || kind == FIXED_VORPAL || kind == FIXED_SERPENT_STAFF) {
+                if (kind == FIXED_MACE || kind == FIXED_VORPAL ||
+                    kind == FIXED_SERPENT_STAFF || kind == FIXED_SCEPTRE) {
                     if (!prepare_fixed_weapon(state, kind, 1, actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count])) return -1;
                     draws[count].actor_key =

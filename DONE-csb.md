@@ -15039,3 +15039,15 @@ suite passed 5,210 checks. The F31E/J original-dungeon probes passed
 484 dispatched cases, including 32 new controlled two-hop cases.
 Mixed chains, audible or absolute links, pits and cross-map destinations
 remain guarded. Natural timing and lethal outcomes remain unverified.
+
+## CSB G529 Sceptre of Lyf
+
+GPT-6.3 Astra authored a Bob model from the original G529 contour.
+DUNGEON.C G0237 maps weapon 42 to aspect 30, and DUNVIEW.C G0209
+and DEFS.H M612 select G529. G0238 and F0142 retain it in flight.
+The F31E M564 name at index 66 confirms the identity.
+
+Seven closed parts match the 73 by 9 native pixel centres in both
+editions after excluding the black cast shadow. Depth and finish are
+inferred. Deterministic export and six focused geometry, floor and flight
+tests passed on default and software GL. Natural throws remain open.

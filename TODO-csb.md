@@ -4770,3 +4770,8 @@ Inspect the serpent eye and coil in natural throws and close views.
 
 Verify natural timing and lethal outcomes. Mixed and longer chains and
 cross-map destinations remain guarded.
+
+## CSB G529 Sceptre of Lyf review
+
+Inspect the forked setting and reflections at close range and during a
+natural throw. The flight test uses a staged projectile.

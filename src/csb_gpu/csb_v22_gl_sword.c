@@ -873,6 +873,32 @@ int csb_v22_serpent_staff_textures(const uint8_t palette[16][3], uint8_t *color,
     return blade_palette(palette, color, detail, capacity, indices, roughness);
 }
 
+/* ReDMCSB DUNGEON.C G0237:146 maps weapon 42 to aspect 30.
+ * DUNVIEW.C G0209:1453 adds 31 to DEFS.H M612:2391 for G529.
+ * F31E M564 entry 66 names the Sceptre of Lyf. G0238:305 and
+ * F0142:1219-1226 keep the same object aspect in flight. */
+#include "csb_v22_sceptre_mesh.inc"
+
+int csb_v22_sceptre_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(sceptre_faces)/sizeof(sceptre_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i)
+        sword_triangle(vertices+i*24u, sceptre_points[sceptre_faces[i].a],
+                       sceptre_points[sceptre_faces[i].b],
+                       sceptre_points[sceptre_faces[i].c], sceptre_faces[i].material);
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_sceptre_textures(const uint8_t palette[16][3], uint8_t *color,
+                             uint8_t *detail, size_t capacity)
+{
+    static const int indices[8] = {11,11,8,8,14,14,4,4};
+    static const uint8_t roughness[8] = {97,97,128,128,65,65,53,53};
+    return blade_palette(palette, color, detail, capacity, indices, roughness);
+}
+
 /* Bob-authored geometry follows F31 bitmap 532. The editable source and
  * deterministic export live in tools/csb_models. */
 #include "csb_v22_morningstar_mesh.inc"
