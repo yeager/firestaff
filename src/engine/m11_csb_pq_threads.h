@@ -39,14 +39,15 @@ static inline void m11_csb_pq_pack(const M11_PQTable *table,const uint16_t *src,
     if (count>MAX_WORKERS) count=MAX_WORKERS;
     if (count>limit) count=limit;
     if (count>height) count=height;
-    if (count<2) {
-        m11_pq_pack(table,src,dst,width,height,pitch);
-        return;
-    }
     int avx2=0;
 #if CSB_PQ_HAS_AVX2
     avx2=SDL_HasAVX2();
 #endif
+    if (count<2) {
+        M11_CsbPqStripe stripe={table,src,dst,width,height,pitch,avx2};
+        m11_csb_pq_stripe(&stripe);
+        return;
+    }
     for (int i=0;i<count;++i) {
         int first=height*i/count, end=height*(i+1)/count;
         stripes[i]=(M11_CsbPqStripe){table,src+(size_t)first*width*4u,

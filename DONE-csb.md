@@ -20972,3 +20972,15 @@ The save writer and F7090 publication now use the native replacement
 operation on Windows as well as POSIX. The English and Japanese
 original-media tests pass on Linux. Win32 replacement remains untested
 locally.
+
+## CSB HDR10 single-worker SIMD dispatch
+
+The CSB PQ upload now selects the guarded AVX2 encoder for eligible
+single-worker images as well as multi-worker images. Other CPUs and
+builds retain the portable encoder. The focused test compares padded
+single-worker and multi-worker results with the scalar output.
+
+An isolated 1920×1080 CPU benchmark using a captured scene and small
+input perturbations measured about 24 ms scalar and 9 ms AVX2 with GCC
+on this host. This excludes rendering, upload and presentation. Physical
+HDR display latency and sustained frame cost remain unmeasured.

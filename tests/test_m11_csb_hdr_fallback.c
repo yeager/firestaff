@@ -187,6 +187,11 @@ static int check_pq_parallel(void)
         memset(serial,0xa5,packed_count*sizeof(*serial));
         memset(parallel,0xa5,packed_count*sizeof(*parallel));
         m11_pq_prepare(&table,pass?80.0f:203.0f);
+        /* A sub-two-megapixel image uses the single-worker dispatch.
+         * Compare its entire padded output before testing multiple workers. */
+        m11_pq_pack(&table,src,serial,W,H/2,PITCH);
+        m11_csb_pq_pack(&table,src,parallel,W,H/2,PITCH);
+        if (memcmp(serial,parallel,packed_count*sizeof(*serial))) goto done;
         m11_pq_pack(&table,src,serial,W,H,PITCH);
         m11_csb_pq_pack(&table,src,parallel,W,H,PITCH);
         if (memcmp(serial,parallel,packed_count*sizeof(*serial))) goto done;
