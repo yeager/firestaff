@@ -783,6 +783,36 @@ int csb_v22_staff_textures(const uint8_t palette[16][3], uint8_t *color,
     return weapon_wood_palette(palette, color, detail, capacity, indices, roughness);
 }
 
+/* ReDMCSB DUNGEON.C G0237:124-125 maps Mace and Mace of Order
+ * to object aspect 21. DUNVIEW.C G0209:1445 and F0115:4927-4933
+ * add 22 to DEFS.H M612:2391 for G520. The two 0x2000 entries
+ * in G0238:283-284 keep this aspect in flight (F0142:1219-1226). */
+#include "csb_v22_mace_mesh.inc"
+
+int csb_v22_mace_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(mace_faces)/sizeof(mace_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        float *triangle = vertices+i*24u;
+        sword_triangle(triangle, mace_points[mace_faces[i].a],
+                       mace_points[mace_faces[i].b], mace_points[mace_faces[i].c], 0);
+        /* Split each metal-mask band into two 16-texel palette strips. */
+        for (int j = 0; j < 3; ++j)
+            triangle[j*8+3] = 0.125f*mace_faces[i].material + 0.5f*triangle[j*8+3];
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_mace_textures(const uint8_t palette[16][3], uint8_t *color,
+                           uint8_t *detail, size_t capacity)
+{
+    static const int indices[8] = {5,3,0,15,1,12,12,12};
+    static const int roughness[8] = {172,184,121,75,140,110,110,110};
+    return weapon_wood_palette(palette, color, detail, capacity, indices, roughness);
+}
+
 /* Bob-authored geometry follows F31 bitmap 532. The editable source and
  * deterministic export live in tools/csb_models. */
 #include "csb_v22_morningstar_mesh.inc"

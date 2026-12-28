@@ -4736,3 +4736,7 @@ on a physical 4K or ultrawide display.
 Review moving depth edges and measure sustained native 4K and 32:9
 performance on discrete GPUs. The controlled corridor A/B is not a
 substitute for natural-scene visual review.
+
+## CSB G520 mace review
+
+Inspect the Mace and Mace of Order in natural throws and close views.

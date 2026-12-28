@@ -134,6 +134,8 @@ typedef struct CSB_V22_ViewportMaterialCacheEntry {
     size_t graphics_size;
 } CSB_V22_ViewportMaterialCacheEntry;
 
+enum { CSB_WEAPON_MODELS = 14 };
+
 typedef struct CSB_V22_GLViewportState {
     CSB_V22_GLRenderer renderer;
     int shared_output;
@@ -303,11 +305,11 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t waterskin_texture_id;
     uint8_t waterskin_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t waterskin_detail[CSB_V22_CHEST_TEXTURE_BYTES];
-    float *sword_template, *dagger_template, *axe_template, *weapon_template[13];
-    int weapon_vertex_count[13], weapon_texture_valid[13];
-    uint64_t weapon_texture_id[13];
-    uint8_t weapon_color[13][CSB_V22_CHEST_TEXTURE_BYTES];
-    uint8_t weapon_detail[13][CSB_V22_CHEST_TEXTURE_BYTES];
+    float *sword_template, *dagger_template, *axe_template, *weapon_template[CSB_WEAPON_MODELS];
+    int weapon_vertex_count[CSB_WEAPON_MODELS], weapon_texture_valid[CSB_WEAPON_MODELS];
+    uint64_t weapon_texture_id[CSB_WEAPON_MODELS];
+    uint8_t weapon_color[CSB_WEAPON_MODELS][CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t weapon_detail[CSB_WEAPON_MODELS][CSB_V22_CHEST_TEXTURE_BYTES];
     int sword_vertex_count, dagger_vertex_count, axe_vertex_count;
     int blade_texture_valid[3];
     uint64_t blade_texture_id[3];
@@ -422,19 +424,8 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->sword_template);
     free(state->dagger_template);
     free(state->axe_template);
-    free(state->weapon_template[0]);
-    free(state->weapon_template[1]);
-    free(state->weapon_template[2]);
-    free(state->weapon_template[3]);
-    free(state->weapon_template[4]);
-    free(state->weapon_template[5]);
-    free(state->weapon_template[6]);
-    free(state->weapon_template[7]);
-    free(state->weapon_template[8]);
-    free(state->weapon_template[9]);
-    free(state->weapon_template[10]);
-    free(state->weapon_template[11]);
-    free(state->weapon_template[12]);
+    for (slot = 0; slot < CSB_WEAPON_MODELS; ++slot)
+        free(state->weapon_template[slot]);
     free(state->waterskin_template);
     free(state->amulet_template);
     for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot)
@@ -1684,15 +1675,20 @@ static int prepare_fixed_weapon(CSB_V22_GLViewportState *state, int kind, int fl
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
 {
     static int (*const builds[])(float *, size_t, int *) = {
-        csb_v22_rock_build, csb_v22_stick_build, csb_v22_flamitt_build
+        csb_v22_rock_build, csb_v22_stick_build, csb_v22_flamitt_build, csb_v22_mace_build
     };
     static int (*const textures[])(const uint8_t [16][3], uint8_t *, uint8_t *, size_t) = {
-        csb_v22_stone_club_textures, csb_v22_wood_club_textures, csb_v22_flamitt_textures
+        csb_v22_stone_club_textures, csb_v22_wood_club_textures,
+        csb_v22_flamitt_textures, csb_v22_mace_textures
     };
     static const uint32_t shapes[] = {
-        UINT32_C(0x524f434b), UINT32_C(0x5354494b), UINT32_C(0x464c414d)
+        UINT32_C(0x524f434b), UINT32_C(0x5354494b), UINT32_C(0x464c414d), UINT32_C(0x4d414345)
     };
-    if (kind < 0 || kind > 2) return 0;
+    enum { kinds = sizeof(builds)/sizeof(builds[0]) };
+    _Static_assert(kinds == sizeof(textures)/sizeof(textures[0]) &&
+                   kinds == sizeof(shapes)/sizeof(shapes[0]) &&
+                   10 + kinds <= CSB_WEAPON_MODELS, "fixed weapon cache size");
+    if (kind < 0 || kind >= kinds) return 0;
     const int model = 10 + kind;
     const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
     if (!state->weapon_template[model]) {
@@ -1723,7 +1719,7 @@ static int prepare_fixed_weapon(CSB_V22_GLViewportState *state, int kind, int fl
     draw->texture_id = state->weapon_texture_id[model];
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
-    draw->metallic_bands = 0u;
+    draw->metallic_bands = kind == 3 ? 6u : 0u;
     return 1;
 }
 
@@ -2402,9 +2398,11 @@ static int prepare_scene_actors(
                 continue;
             }
             if (group->type == 5 && ((group->object_subtype == 30 && native_graphic == 546) ||
+                ((group->object_subtype == 20 || group->object_subtype == 21) && native_graphic == 520) ||
                 (group->object_subtype == 33 && native_graphic == 549) ||
                 (group->object_subtype == 3 && native_graphic == 536))) {
-                if (!prepare_fixed_weapon(state, native_graphic == 536 ? 2 : native_graphic == 549, 0, actor_x, actor_z, active_palette_rgb6,
+                int kind = native_graphic == 520 ? 3 : native_graphic == 536 ? 2 : native_graphic == 549;
+                if (!prepare_fixed_weapon(state, kind, 0, actor_x, actor_z, active_palette_rgb6,
                         &state->actor_packets[count], &draws[count])) return -1;
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
@@ -3021,6 +3019,15 @@ static int prepare_scene_actors(
                     if (!prepare_firestaff(state, 1, actor_x, actor_z,
                             active_palette_rgb6, &state->actor_packets[count],
                             &draws[count])) return -1;
+                    draws[count].actor_key =
+                        (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                    ++count;
+                    continue;
+                }
+                if (object.thing_type == 5 && native_graphic == 520 &&
+                    (object.subtype_index == 20 || object.subtype_index == 21)) {
+                    if (!prepare_fixed_weapon(state, 3, 1, actor_x, actor_z, active_palette_rgb6,
+                            &state->actor_packets[count], &draws[count])) return -1;
                     draws[count].actor_key =
                         (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                     ++count;

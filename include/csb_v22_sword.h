@@ -61,6 +61,9 @@ int csb_v22_club_flight_transform(float *vertices, int vertex_count,
 int csb_v22_staff_build(float *vertices, size_t capacity, int *vertex_count);
 int csb_v22_staff_textures(const uint8_t palette[16][3], uint8_t *color,
                            uint8_t *detail, size_t capacity);
+int csb_v22_mace_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_mace_textures(const uint8_t palette[16][3], uint8_t *color,
+                          uint8_t *detail, size_t capacity);
 int csb_v22_morningstar_build(float *vertices, size_t capacity, int *vertex_count);
 int csb_v22_morningstar_textures(const uint8_t palette[16][3], uint8_t *color,
                                  uint8_t *detail, size_t capacity);

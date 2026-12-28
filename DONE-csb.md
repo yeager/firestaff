@@ -14904,3 +14904,11 @@ on the local Radeon gave median ranges of 34.15–34.67 ms before and
 and 141.74–148.58 ms. These measurements do not establish sustained
 frame rate. Extent tests, F31E/J default and software GL, and a scaled
 32:9 render passed.
+
+## CSB G520 shared mace
+
+GPT-6.3 Astra authored a Bob mace with 1,972 triangles for Mace and
+Mace of Order. The floor contour matched the source without its shadow.
+Geometry, original floor data and F31E/J Modern GL passed on default and
+software GL. Controlled flight was visible for both types. Natural throws
+and close views remain to be reviewed.

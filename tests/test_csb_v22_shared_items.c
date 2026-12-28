@@ -766,6 +766,34 @@ int main(void)
     for (int i = 0; i < 5; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[staff_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[3*64+3] < detail[0*64+3]);
+    assert(!csb_v22_mace_build(front, 1, &n));
+    assert(csb_v22_mace_build(front, capacity, &n) && n == 5916);
+    assert(!csb_v22_mace_build(front, (size_t)n*8u-1, &n));
+    unsigned mace_bands = 0;
+    float mace_left = 0, mace_right = 0, top_corner = 0, bottom_corner = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        unsigned band = (unsigned)(8*v[3]);
+        mace_bands |= 1u << band;
+        if (band >= 2) assert(v[0] > 0.15f);
+        if (v[0] < -0.3f) assert(v[2] > 0.01f);
+        if (v[2] < -0.072f) top_corner = v[0];
+        if (v[2] > 0.072f) bottom_corner = v[0];
+        mace_left = fminf(mace_left, v[0]);
+        mace_right = fmaxf(mace_right, v[0]);
+    }
+    assert(mace_bands == 0x3f && top_corner > 0.22f && bottom_corner > top_corner+0.04f);
+    assert(fabsf(mace_left + 0.9f*31.5f/82) < 0.00001f);
+    assert(fabsf(mace_right - 0.9f*30.78f/82) < 0.00001f);
+    assert(!csb_v22_mace_textures(palette, color, detail, 1));
+    assert(csb_v22_mace_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    const int mace_indices[] = {5,3,0,15,1,12};
+    for (int i = 0; i < 6; ++i) for (int c = 0; c < 3; ++c)
+        assert(color[i*64+c] == (uint8_t)(palette[mace_indices[i]][c]*255.0f/63.0f+0.5f));
+    assert(detail[3*64+3] < detail[3]);
     assert(!csb_v22_morningstar_build(front, 1, &n));
     assert(csb_v22_morningstar_build(front, capacity, &n) && n == 2820);
     float morning_left = 0, morning_right = 0;

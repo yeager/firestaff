@@ -8426,7 +8426,8 @@ int main(int argc, char **argv)
             for (i = 0; i < pixels; i += 4u)
                 weapon_changed += memcmp(saved + i, second + i, 3u) != 0;
             {
-                const int subtypes[] = {4, 22, 25, 26, 30, 33, 3}, graphics[] = {510, 532, 513, 544, 546, 549, 536};
+                const int subtypes[] = {4, 22, 25, 26, 30, 33, 3, 20, 21};
+                const int graphics[] = {510, 532, 513, 544, 546, 549, 536, 520, 520};
                 for (size_t fixed = 0; fixed < sizeof(subtypes)/sizeof(subtypes[0]); ++fixed) {
                     size_t visible = 0;
                     expanded[old_size + 10] = (uint8_t)subtypes[fixed];
@@ -9180,6 +9181,15 @@ int main(int argc, char **argv)
                             type, subtype) != 510 || changed < 20u) goto cleanup;
                     printf("CSB V2.2 F31 staff %d viewport: changed=%zu\n",
                            subtype, changed);
+                }
+                if (type == 5 && (subtype == 20 || subtype == 21)) {
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 520 || changed < 20u) goto cleanup;
+                    if (subtype == 20) memcpy(first, second, pixels);
+                    else {
+                        if (memcmp(first, second, pixels)) goto cleanup;
+                        printf("CSB V2.2 F31 shared mace volume: difference=0 changed=%zu\n", changed);
+                    }
                 }
                 if (type == 5 && subtype == 22) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(

@@ -13,7 +13,7 @@ def main():
     parser.add_argument("--model", default="morningstar",
                         choices=("morningstar", "stone_club", "rock", "wood_club",
                                  "stick", "throwing_star", "dart", "flamitt", "crossbow",
-                                 "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword"))
+                                 "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword", "mace"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -50,6 +50,8 @@ def main():
         materials = {"shaft": 0, "ferrule": 2}
     elif model == "sword":
         materials = {"blade": 0, "guard": 2, "pommel": 4, "grip": 6}
+    elif model == "mace":
+        materials = {"haft": 0, "head": 2, "rib": 4}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -99,6 +101,20 @@ def main():
                         else:
                             # G479 shows a dark wrap every three pixels.
                             band = 7 if (x + 0.30*z + 37.28) % 3 < 1.23 else 6
+                    elif model == "mace":
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        if material == 0:
+                            # G520's narrow highlight follows the rising shaft.
+                            centre = 2.5 if x < -18 else 1.5 if x < -3.5 else 0.5 if x < 10.5 else -0.5
+                            band = int(cross[1] < 0 or abs(z-centre) > 0.57)
+                        elif material == 2:
+                            # Bright rolled edges and a diagonal glint on
+                            # the upper left cheek of the black head.
+                            ny = abs(cross[1])/math.sqrt(sum(t*t for t in cross))
+                            if ny < 0.80 or (x < 24 and abs(z+0.39*x-5.75) < 0.54):
+                                band = 3
+                        else:
+                            band = 5 if z > 1 or x > 30.52 else 4
                     elif model == "staff":
                         # G510 highlights the upper left quadrant in row 1.
                         # The wooden end from column 60 is uniformly dark.
