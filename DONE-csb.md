@@ -1,3 +1,16 @@
+## CSB PC-9801 static candidate differential checks
+
+The local original CSB.EXE was checked with the pcrecomp differential
+harness at five additional static entry-reachable candidate windows
+starting at 0x400, 0x800, 0xC00, 0x1400 and 0x1C00. Each window
+selected 32 distinct instruction encodings and compared 16 vectors per
+instruction. All 2,560 comparisons agreed. The 160 selected offsets
+were distinct across these runs.
+
+This is isolated instruction agreement. Static reachability assumes
+calls and interrupts return. It does not prove execution of these paths,
+CSBGAME behavior, or video output.
+
 ## CSB Modern HDR world readback
 
 The panoramic HDR presenter can read only the world spans outside the
