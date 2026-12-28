@@ -119,6 +119,26 @@ def main():
                     len(raster) != 224 * 136 or max(raster) > 15 or
                     hashlib.sha256(raster).hexdigest() != digest):
                 raise AssertionError(f"F31J upper corridor route step {step} changed")
+        # A separate F31J walk continues north through the upper corridor
+        # and turns east. Check the actual movement prefixes against the
+        # paused Tsugaru poses and LIGHT0 viewport captures.
+        north_route = "FFFFFFLFFLFFFRFFFLFFRFF"
+        for step, (x, y, direction), digest in (
+            (19, (14, 2, 0), "ac52a863398964f6c068c9d8660078b5b630b65f8baf035159d7c240c0137561"),
+            (20, (14, 1, 0), "4d4b5ade3209c12bf92308b410f4c9d9b5a0d9539e82f16d93baddd48420c960"),
+            (21, (14, 1, 1), "80cccfb9e73f7c9117a5c7d1b6fd3a2cab39761c0a959c772fae0f212bcf0060"),
+            (22, (15, 1, 1), "b5587e0beea50f9d39d17e1c3c01f525a6e2db4f7615fe6e30d26859c642db89"),
+            (23, (16, 1, 1), "666d3a2c14f142a1c5bdc07d72c813e1a7686d67d3097e9bd64e0b480ebcaee0"),
+        ):
+            output = Path(directory) / f"japanese-north-route-{step}.raw"
+            run = subprocess.run(
+                [probe, "ja", data, "--route", str(output), north_route[:step]],
+                capture_output=True, text=True, check=True)
+            raster = output.read_bytes()
+            if (run.stdout.strip() != f"level=0 x={x} y={y} direction={direction}" or
+                    len(raster) != 224 * 136 or max(raster) > 15 or
+                    hashlib.sha256(raster).hexdigest() != digest):
+                raise AssertionError(f"F31J north corridor route step {step} changed")
         # A separate F31J saved-game Tsugaru route exposes stair and wall
         # views on map 0. Its viewport matches the original new-game map at
         # these poses with the live page-1 palette. These camera overrides

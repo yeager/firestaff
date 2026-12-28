@@ -15310,3 +15310,8 @@ Depth and finish are inferred. Close views and natural throws remain open.
 GPT-6.3 Astra authored the Bob Moonstone from both original contours.
 Geometry, export, original floor and staged flight passed on default and
 software GL. Depth and finish are inferred. Natural throws remain open.
+
+## CSB F31J north corridor runtime route
+
+Five further prefixes matched Tsugaru. All 23 captured frames matched
+across 700,672 indexed pixels. The route test passed.
