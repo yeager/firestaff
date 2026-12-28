@@ -4746,3 +4746,8 @@ Inspect the Mace and Mace of Order in natural throws and close views.
 Source-test chained, occupied and cross-map C01 targets and projectile
 interactions before admitting them. Original CSB has no native C01 records
 for natural encounter comparison.
+
+## CSB Modern grazing ceiling review
+
+Review the bounded anisotropic normal attenuation during camera motion.
+The ceiling remains visibly foreshortened in the fixed dungeon camera.

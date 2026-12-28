@@ -11,10 +11,12 @@
 static const char fragment[] =
     "#version 330 core\n"
     "uniform float r,l,footprint; uniform int use_mip,mode,layer,masked;"
-    "uniform vec3 stone,source; uniform sampler2D details; out vec4 color;\n"
+    "uniform vec3 stone,source,footprint_dx,footprint_dy; uniform sampler2D details; out vec4 color;\n"
 #include "../src/csb_gpu/csb_v22_normal_filter_glsl.inc"
 #include "../src/csb_gpu/csb_v22_material_tint_glsl.inc"
-    "void main(){if(mode==2){color=vec4(shared_material_tint(stone,source,layer,masked),1);return;}"
+    "void main(){if(mode==3){color=vec4(vec3(100.0*ceiling_pixel_footprint("
+    "footprint_dx,footprint_dy,footprint)),1);return;}"
+    "if(mode==2){color=vec4(shared_material_tint(stone,source,layer,masked),1);return;}"
     "if(mode!=0){vec3 n=ceiling_filtered_normal(normalize(vec3(0.6,0.0,0.8)),footprint);"
     "color=vec4(n*0.5+0.5,1);return;}float n=use_mip!=0?filtered_normal_length(textureLod(details,vec2(0.5),1.0).rgb):l;"
     "color=vec4(filtered_roughness(r,n),n,0,1);}\n";
@@ -130,6 +132,33 @@ int main(void)
                 abs((int)pixel[0]-(int)lroundf(255*(x*inv*0.5f+0.5f)))>1 ||
                 abs((int)pixel[2]-(int)lroundf(255*(z*inv*0.5f+0.5f)))>1)
                 goto cleanup;
+        }
+    }
+    /* A long grazing footprint should retain detail across its short axis,
+     * bounded by the actual anisotropic sampler capability. */
+    {
+        static const struct {
+            float dx[3],dy[3],anisotropy,expected;
+        } footprints[]={
+            {{0.001f,0,0},{0,0,0.008f},8,0.001f},
+            {{0.001f,0,0},{0,0,0.032f},8,0.004f},
+            {{0.001f,0,0},{0,0,0.008f},1,0.008f},
+            {{0.003f,0,0},{0.003f,0,0.004f},2,0.002695f},
+            {{0,0,0},{0,0,0},8,0}
+        };
+        glUniform1i(glGetUniformLocation(program,"mode"),3);
+        for (unsigned i=0;i<sizeof(footprints)/sizeof(footprints[0]);++i) {
+            unsigned char pixel[4]={0};
+            glUniform3fv(glGetUniformLocation(program,"footprint_dx"),1,footprints[i].dx);
+            glUniform3fv(glGetUniformLocation(program,"footprint_dy"),1,footprints[i].dy);
+            glUniform1f(glGetUniformLocation(program,"footprint"),footprints[i].anisotropy);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
+            int expected=(int)lroundf(25500.0f*footprints[i].expected);
+            if (glGetError()!=GL_NO_ERROR || abs((int)pixel[0]-expected)>1) {
+                fprintf(stderr,"ceiling footprint %u: %u != %d\n",i,pixel[0],expected);
+                goto cleanup;
+            }
         }
     }
     /* A neutral source iron palette should suppress the warm shared-map

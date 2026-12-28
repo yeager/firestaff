@@ -14929,3 +14929,13 @@ real or imaginary pit without falling. The tick suite passed 4,965 checks
 and 228 F31E/J integer-dispatched probes passed. New probes inject pit states
 and C01 into original C04 scenes. Natural C01 encounters, occupied pit
 squares, chained targets and cross-map movement remain open.
+
+## CSB Modern grazing ceiling normals
+
+The ceiling uses its own granular rock maps. Its normal attenuation now
+accounts for the short axis of a grazing pixel footprint, bounded to 2x
+to avoid streaks even when the material sampler supports 8x anisotropy.
+The production GLSL test covers aligned, skewed and degenerate footprints.
+F31E/J Modern GL passed on default and software GL. A controlled 4K crop
+was inspected. Grazing ceiling streaks remain visible, and natural motion
+needs review.

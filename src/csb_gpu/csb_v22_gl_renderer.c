@@ -146,6 +146,7 @@ typedef struct CSB_V22_GLState {
     GLuint shared_maps[3];
     GLfloat shared_rects[11][4];
     int shared_ready;
+    float shared_anisotropy;
     CSB_V22_GLActorTexture actor_textures[CSB_V22_GL_MAX_ACTORS];
     uint64_t actor_texture_epoch, actor_texture_uploads;
     GLuint hdr_fbo, hdr_color, hdr_depth, motion_color;
@@ -197,6 +198,7 @@ static const char scene_fragment_source[] =
     "uniform sampler2D diffuse_irradiance;\n"
     "uniform sampler2D brdf_lut;\n"
     "uniform sampler2DArray shared_color,shared_normal,shared_orm;\n"
+    "uniform float shared_anisotropy;"
     "uniform vec4 shared_rects[11]; uniform int shared_enabled,source_mask,actor_detail_mips;\n"
     "uniform float material_metallic,emissive_strength; uniform int metallic_bands,emissive_bands;\n"
     "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
@@ -513,7 +515,10 @@ static const char scene_fragment_source[] =
     "bitangent*=dot(bitangent,bitangent_ref)<0.0?-1.0:1.0;"
     "vec3 map_n=normalize(detail.rgb*2.0-1.0);"
     "if(source_mask!=0&&n0.y< -0.95&&planar_pass==0){"
-    "float footprint=max(length(dpdx),length(dpdy));"
+    /* Retain short-axis detail conservatively. Even with 8x texture
+     * filtering, steeper normal slopes can streak at grazing angles. */
+    "float footprint=map_active?ceiling_pixel_footprint(dpdx,dpdy,min(shared_anisotropy,2.0)):"
+    "max(length(dpdx),length(dpdy));"
     "map_n=ceiling_filtered_normal(map_n,footprint);}"
     "n=normalize(mat3(tangent,bitangent,n0)*map_n);}}\n"
     /* ORM/actor detail alpha is perceptual roughness. Metalness changes
@@ -918,6 +923,7 @@ int csb_v22_gl_renderer_load_shared_dungeon(
     memcpy(state->shared_maps, maps, sizeof(maps));
     memcpy(state->shared_rects, bounds, sizeof(bounds));
     state->shared_ready = 1;
+    state->shared_anisotropy = anisotropy;
     state->history_valid = 0;
     memset(maps, 0, sizeof(maps));
     ok = 1;
@@ -2878,6 +2884,8 @@ static int draw_internal(
     glUniform1i(glGetUniformLocation(state->scene_program, "shared_orm"), 7);
     glUniform1i(glGetUniformLocation(state->scene_program, "shared_enabled"),
                 state->shared_ready);
+    glUniform1f(glGetUniformLocation(state->scene_program, "shared_anisotropy"),
+                state->shared_anisotropy);
     glUniform1i(glGetUniformLocation(state->scene_program, "decal_mode"), 0);
     glUniform1i(glGetUniformLocation(state->scene_program, "source_mask"), 1);
     glUniform1i(glGetUniformLocation(state->scene_program, "actor_detail_mips"), 0);
