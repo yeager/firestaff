@@ -939,7 +939,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {0, 584, 100, 84, 2, 0, 61}, {0, 585, 105, 84, 3, 0, 83},
         {0, 586, 104, 70, 0, 0, 64}, {0, 587, 110, 83, 2, 1, 67},
         {1, 588, 53, 64, 2, 0, 86}, {1, 589, 64, 67, 2, 1, 84},
-        {2, 590, 47, 48, 2, 0, 47}, {2, 591, 48, 48, 3, 0, 52},
+        {2, 590, 47, 48, 2, 0, 59}, {2, 591, 48, 48, 3, 0, 52},
         {2, 592, 48, 48, 0, 0, 47},
         {3, 594, 64, 61, 2, 0, 81}, {3, 595, 63, 61, 2, 1, 78},
         {4, 596, 62, 64, 2, 0, 77}, {4, 597, 109, 64, 3, 0, 75},
@@ -989,6 +989,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                         type == 11 || type == 13 || type == 23 ? dy_unit : unit;
         int raw_hits = 0, raw_union = 0, yellow = 0, white = 0;
         int arch = 0, bulb = 0, upper_finger = 0, lower_claw = 0;
+        int body_hits = 0, body_union = 0;
         int wing_tips = 0, wing_gap = 0, fin = 0;
         unsigned source_colors = 0, mesh_colors = 0;
         int bark = 0, leaves = 0, arms = 0, navy = 0;
@@ -1040,6 +1041,13 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                     bulb += x >= 73 && x <= 83 && y >= 22 && y <= 31;
                     upper_finger += x > 88 && y >= 28 && y < 40;
                     lower_claw += x > 92 && y >= 46 && y < 54;
+                }
+                if (item == 590) {
+                    /* The black face marks end above row 23. G590
+                     * paints a long black shadow behind the legs. */
+                    int body = source != clear && !(y >= 23 && source == 0);
+                    body_hits += body && projected != clear;
+                    body_union += body || projected != clear;
                 }
                 if (item == 624) {
                     /* The blue and cyan primaries meet below row five.
@@ -1103,6 +1111,12 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
              * G590 and G591 show the pupils, grey rims and tongue. */
             printf("CSB Giggler G%d: overlap=%d/%d colors=%04x/%04x hide=%d arms=%d legs=%d\n",
                    item, intersection, combined, mesh_colors, source_colors, bark, arms, leaves);
+            if (item == 590) {
+                printf("CSB G590 body=%d/%d white=%d grey=%d black=%d\n",
+                       body_hits, body_union, sclera, silver, dark);
+                if (body_hits*100 < body_union*72 || arms < 88 || leaves < 40 ||
+                    sclera < 6 || silver < 6 || dark < 18) goto done;
+            }
             if (mesh_colors != (delta ? source_colors : source_colors & ~1u) ||
                 bark < 40 || arms < 44 || leaves < 21 ||
                 (item == 591 && (bark < 50 || arms < 90 || leaves < 90)) ||

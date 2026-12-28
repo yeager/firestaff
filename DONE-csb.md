@@ -11345,6 +11345,38 @@ The English GPU capture was visually inspected. This verifies the
 isolated viewport path, not a live Swamp Slime encounter or matched
 emulator parity.
 
+## CSB Modern Giggler G590 front
+
+ReDMCSB `DUNVIEW.C` G0219:1629, F0115:5321-5356 and `DUNGEON.C`
+G0243:680 select G590 at delta two. C02 has no attack image. F31E
+and F31J both decode 47 by 48 pixels with indexed FNV-1a `2d2e1f14`.
+The CSB adapter uses the shared Tripo model and its forward stride.
+The 53 front controls in `tools/csb_models/giggler_profile.pipe` raise
+the hand and knees and bring the torso up behind the legs. The eyes
+and mouth follow the posed face. Regenerate both guides with
+`python3 tools/csb_models/export_giggler_profile.py`.
+
+Unlit silhouette intersection over union rose from 560/1167 to 634/1054.
+Excluding the 203 black samples below the face as an estimate of the
+painted floor shadow gives 556/968 before and 628/857 after. Exact arm
+and leg ink matches rose from 58 and 27 to 94 and 44. Brown matches fell
+from 111 to 96. The model covers seven of eight white and seven of eight
+grey marks with the matching ink. Both index sets remain `e9f9`.
+
+Two exports matched byte for byte. GCC and Clang positions matched Bob
+within 0.00001 native units. The connected mesh has 2,667 vertices,
+5,346 faces and no boundary or nonmanifold edges. Offline checks found
+no flipped faces or new intersections. Of 79 intersecting triangle pairs
+without shared vertices in the previous pose, 72 remain.
+
+The shared geometry and F31 scene checks passed. Default and software GL
+probes in both editions restored the Rockpile frame exactly. G591 and
+G592 packets matched their previous versions byte for byte. On MINI map 6 the
+camera at (18,26) facing east saw group `1096` with palette sets 4 and
+5. Both editions matched. Only the diagnostic front changed. The saved
+profile and the other directions stayed unchanged. Live movement and
+matched emulator frames remain open.
+
 ## CSB Modern Giggler G591 profile
 
 ReDMCSB DUNVIEW.C G0219:1629, F0115:5321-5324,5465-5468 and

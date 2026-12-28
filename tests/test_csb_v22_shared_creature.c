@@ -174,6 +174,7 @@ int main(void)
                     float low = 1, high = 0;
                     unsigned bands = 0;
                     int elbow = 0, wrist = 0, heel = 0;
+                    int fingers = 0, knee = 0;
                     assert(count == 16038);
                     for (int i = 0; i < count; ++i) {
                         const float *v = vertices + i*8;
@@ -184,14 +185,17 @@ int main(void)
                         if (band < 2) {
                             elbow += v[0] < -7*unit && v[1] > 41*unit && v[2] > 12*unit;
                             wrist += v[0] > 12*unit && v[1] > 34*unit && v[2] < -12*unit;
+                            fingers += v[0] < -21.5f*unit && v[1] > 43*unit && v[2] > 17*unit;
                         } else if (band == 4 || band == 5) {
                             heel += v[0] < -17*unit && v[1] > 10*unit && v[1] < 20*unit;
+                            knee += v[0] > 0 && v[1] > 21*unit;
                         }
                         low = fminf(low,v[1]);
                         high = fmaxf(high,v[1]);
                     }
                     assert(bands == (direction ? 0x7fu : 0x3fu));
                     if (direction & 1) assert(elbow > 100 && wrist > 500 && heel > 20);
+                    if (direction == 2) assert(fingers > 10 && knee > 80);
                     assert(low == 0 && fabsf(high-48*unit) < 0.0001f);
                     assert(!csb_v22_shared_creature_build(type, direction, attack,
                         vertices, count*8u - 1u, &count));

@@ -482,27 +482,32 @@ static void giggler_fit(int delta, float *out, float *nx, float *ny)
     out[0] = sx*out[0] + shift*weight - (delta == 0 ? 3 : 0)*unit;
 }
 
-/* ReDMCSB DUNVIEW.C G0219:1629, F0115:5321-5324,5465-5468 and
- * DUNGEON.C G0243:680 select a single G591 profile. The viewport
- * reflects it for direction delta one.
+/* ReDMCSB DUNVIEW.C G0219:1629, F0115:5321-5346,5465-5468 and
+ * DUNGEON.C G0243:680 select G590 at delta two even on attack.
+ * The viewport reflects G591 for delta one.
  * The Bob controls use native columns, rows and depth, after the hip
  * shift above. Pin the grounded foot and high elbow in the last five
  * rows at either end. Apply the inverse transpose to the normals. */
-static int giggler_profile_vertex(float *v)
+static int giggler_pose_vertex(float *v, int side)
 {
+    const CSB_GigglerControl *guide = side ? giggler_profile : giggler_front;
+    const size_t count = side ? sizeof(giggler_profile)/sizeof(giggler_profile[0])
+                              : sizeof(giggler_front)/sizeof(giggler_front[0]);
+    const float radius2 = side ? giggler_profile_radius_squared : giggler_front_radius_squared;
     const float unit = 0.9f/82;
-    float x = 24 + v[0]/unit, row = 48 - v[1]/unit, depth = v[2]/unit;
+    float x = (side ? 24 : 23.5f) + v[0]/unit;
+    float row = 48 - v[1]/unit, depth = v[2]/unit;
     float edge = fminf(row, 48-row);
     float t = fmaxf(0, fminf(1, edge/5));
     float pin = t*t*(3-2*t), slope = 6*t*(1-t)*(row < 24 ? 0.2f : -0.2f);
     float dx = 0, dy = 0, xx = 1, xy = 0, xz = 0, yx = 0, yy = 0, yz = 0;
-    for (size_t j = 0; j < sizeof(giggler_profile)/sizeof(giggler_profile[0]); ++j) {
-        float a = x - giggler_profile[j].x;
-        float b = row - giggler_profile[j].row;
-        float c = depth - giggler_profile[j].depth;
-        float inv = 1/(giggler_radius_squared + a*a + b*b + c*c);
-        float wx = giggler_radius_squared*inv*giggler_profile[j].dx;
-        float wy = giggler_radius_squared*inv*giggler_profile[j].dy;
+    for (size_t j = 0; j < count; ++j) {
+        float a = x - guide[j].x;
+        float b = row - guide[j].row;
+        float c = depth - guide[j].depth;
+        float inv = 1/(radius2 + a*a + b*b + c*c);
+        float wx = radius2*inv*guide[j].dx;
+        float wy = radius2*inv*guide[j].dy;
         dx += wx; dy += wy;
         wx *= -2*inv; wy *= -2*inv;
         xx += wx*a; xy += wx*b; xz += wx*c;
@@ -511,8 +516,8 @@ static int giggler_profile_vertex(float *v)
     yx *= pin; yy = 1 + yy*pin + dy*slope; yz *= pin;
     float det = xx*yy - xy*yx;
     if (!(det > 0)) return 0;
-    /* Rows point down. Reflect depth to put the high elbow in front
-     * and reveal the mouth. The caller also reverses the winding. */
+    /* Rows point down. Only G591 reflects depth to put the high elbow
+     * in front and reveal the mouth. The caller reverses its winding. */
     float nx = (yy*v[5] + yx*v[6])/det;
     float ny = (xy*v[5] + xx*v[6])/det;
     float nz = xz*nx - yz*ny - v[7];
@@ -520,25 +525,25 @@ static int giggler_profile_vertex(float *v)
     if (!(length > 0) || !isfinite(length)) return 0;
     v[0] += dx*unit;
     v[1] -= dy*pin*unit;
-    v[2] = -v[2];
+    if (side) v[2] = -v[2];
     v[5] = nx/length;
     v[6] = ny/length;
-    v[7] = nz/length;
+    v[7] = (side ? nz : -nz)/length;
     return 1;
 }
 
 /* Fit once per shared vertex. Keep the corner UVs at material seams. */
-static int giggler_side(const DM1ModernCreatureMesh *mesh, float *vertices)
+static int giggler_pose(const DM1ModernCreatureMesh *mesh, float *vertices, int side)
 {
     enum { points = 2667 };
     uint16_t first[points] = {0};
     if (mesh->vertexCount != points || mesh->indexCount > UINT16_MAX) return 0;
     for (unsigned i = 0; i < mesh->indexCount; ++i) {
         unsigned index = mesh->indices[i];
-        unsigned corner = i - i%3 + (2 - i%3);
+        unsigned corner = side ? i - i%3 + (2 - i%3) : i;
         float *v = vertices + corner*8;
         if (!first[index]) {
-            if (!giggler_profile_vertex(v)) return 0;
+            if (!giggler_pose_vertex(v, side)) return 0;
             first[index] = (uint16_t)(corner + 1);
         } else {
             const float *prev = vertices + (first[index]-1)*8;
@@ -546,6 +551,15 @@ static int giggler_side(const DM1ModernCreatureMesh *mesh, float *vertices)
                 v[c] = prev[c];
                 v[c+5] = prev[c+5];
             }
+        }
+        if (!side && v[3] >= 0.5f && v[4] >= 0.5f) {
+            /* The face occupies the last two atlas tiles. The two
+             * pupils in G590 straddle column 22.5 in the 47-wide
+             * frame. Reproject the eyes and mouth after posing. */
+            const float unit = 0.9f/82;
+            float x = v[0]/unit + 0.5f, y = 31 - v[1]/unit;
+            v[3] = (432.5f + 14*fminf(10, fmaxf(-10, x)))/576;
+            v[4] = (288.5f + 9*fminf(10, fmaxf(-10, y)))/384;
         }
     }
     return 1;
@@ -915,20 +929,17 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         if (giggler) {
             const DM1ModernCreatureSurface *s = &giggler->surfaces[giggler->corners[i]];
             if (i%3 == 0) giggler_band = giggler_slot(giggler, i, delta);
-            if (giggler_band == 6) {
-                /* Map the eyes, mouth and tongue across UV seams. */
-                float x = 48*v->x/1.8f, y = 48 - 48*v->y/1.8f;
-                if (delta == 3) {
-                    /* G591 has one lower eye, on the near cheek. */
-                    x = fminf(0, 48*v->z/1.8f - 12);
-                    y -= 1.5f;
-                    /* Lower the eye into rows 14..17 while keeping the
-                     * tongue at its original height across UV seams. */
-                    float t = fmaxf(0, fminf(1, (20-y)/3));
-                    float eye = t*t*(3-2*t);
-                    x -= 0.25f*(x+4.1f)*eye;
-                    y -= 1.2f*eye;
-                }
+            if (giggler_band == 6 && delta == 3) {
+                /* G591 has one lower eye, on the near cheek. G590
+                 * projects the face after moving the head. */
+                float x = fminf(0, 48*v->z/1.8f - 12);
+                float y = 48 - 48*v->y/1.8f - 1.5f;
+                /* Lower the eye into rows 14..17 while keeping the
+                 * tongue at its original height across UV seams. */
+                float t = fmaxf(0, fminf(1, (20-y)/3));
+                float eye = t*t*(3-2*t);
+                x -= 0.25f*(x+4.1f)*eye;
+                y -= 1.2f*eye;
                 out[3] = (432 + 14*fminf(10,fmaxf(-10,x)))/576;
                 out[4] = (288 + 9*fminf(10,fmaxf(-10,y - 17)))/384;
             } else {
@@ -1005,7 +1016,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         out[6] = ny / length;
         out[7] = nz / length;
     }
-    if (giggler && delta == 3 && !giggler_side(mesh, vertices)) {
+    if (giggler && delta && !giggler_pose(mesh, vertices, delta == 3)) {
         free(mesh);
         return 0;
     }
