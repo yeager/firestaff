@@ -1,3 +1,15 @@
+## CSB Modern bloom threshold knee
+
+Bloom extraction now uses a quadratic transition between luminance 0.8
+and 1.2. The response joins zero and the original linear excess with
+matching slopes, reducing pulses as small sparks cross the threshold.
+
+The F31E/J G630 bloom GL tests passed on default and software GL. The
+original mask and palette were also tested at controlled luminances
+0.9, 1.0 and 1.1. Near-knee inputs use float32 to isolate extraction;
+bright inputs retain the half-float scene test. Natural motion remains
+unverified. The extraction tap count is unchanged.
+
 ## CSB Modern continuous filtered aperture
 
 The filtered depth-of-field gather now follows the continuous circle

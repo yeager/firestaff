@@ -6,7 +6,12 @@
 "vec3 highlight(ivec2 p){"
 "vec3 c=texelFetch(hdr_scene,p,0).rgb;"
 "float l=dot(c,vec3(0.2126,0.7152,0.0722));"
-"return c*max(l-1.0,0.0)/max(l,0.0001);}"
+/* A quadratic knee joins zero and the linear excess with matching
+ * slopes. This keeps small moving highlights from crossing a hard
+ * derivative at the bloom threshold. */
+"float knee=clamp(l-0.8,0.0,0.4);"
+"float excess=max(l-1.0,knee*knee/0.8);"
+"return c*excess/max(l,0.0001);}"
 "void main(){ivec2 size=textureSize(hdr_scene,0),grid=(size+3)/4;"
 "ivec2 cell=ivec2(gl_FragCoord.xy);vec3 glow=vec3(0);"
 "if(all(equal(grid*4,size))){"

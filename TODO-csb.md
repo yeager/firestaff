@@ -1,3 +1,8 @@
+## CSB Modern bloom knee motion
+
+Review near-threshold sparks during natural motion and check the halo
+strength against bright source surfaces.
+
 ## CSB Modern filtered aperture motion
 
 Review the continuous filtered aperture during focus changes and camera

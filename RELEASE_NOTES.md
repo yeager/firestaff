@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern smooths bloom as small highlights cross its threshold.
+
 - CSB Modern smooths filtered depth-of-field radius changes.
 
 - CSB Modern shades source wall faces at floor and ceiling joins.

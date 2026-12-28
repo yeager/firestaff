@@ -81,7 +81,7 @@ static int check_glow(GLuint program, GLuint input, GLuint output,
     static float after[(W/4)*(H/4)*4];
     double energy[2] = {0}, x[2] = {0}, y[2] = {0}, xx[2] = {0}, yy[2] = {0};
     glBindTexture(GL_TEXTURE_2D, output);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, w, h, 0, GL_RGBA, GL_FLOAT, NULL);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, w, h, 0, GL_RGBA, GL_FLOAT, NULL);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, output, 0);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) return 0;
     glBindTexture(GL_TEXTURE_2D, input);
@@ -111,6 +111,14 @@ static int check_glow(GLuint program, GLuint input, GLuint output,
            fabs(vx-2) < 0.03 && fabs(vy-2) < 0.03;
 }
 
+/* Independent quadratic transition from zero at 0.8 to luma-1 at 1.2. */
+static double bloom_excess(double luma)
+{
+    if (luma <= 0.8) return 0.0;
+    if (luma >= 1.2) return luma-1.0;
+    return (luma-0.8)*(luma-0.8)/0.8;
+}
+
 static int check_scale(GLuint extract, GLuint resolve, const GLuint tex[3], float scale,
                        const uint8_t *indices, const float spark[3])
 {
@@ -120,7 +128,7 @@ static int check_scale(GLuint extract, GLuint resolve, const GLuint tex[3], floa
     int h = csb_v22_scaled_dimension(H, scale);
     int bw = (w+3)/4, bh = (h+3)/4;
     float luma = spark[0]*0.2126f + spark[1]*0.7152f + spark[2]*0.0722f;
-    if (luma <= 1.0f) return 0;
+    if (luma <= 0.8f) return 0;
     GLuint source = tex[0], target = tex[1];
     glBindTexture(GL_TEXTURE_2D, target);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -142,14 +150,18 @@ static int check_scale(GLuint extract, GLuint resolve, const GLuint tex[3], floa
             if (indices[y*SW+x] != 11) continue;
             int k = ((bottom+SH-1-y)*w+left+x)*4;
             memcpy(input+k, spark, 3*sizeof(float));
-            add_spark(ref, left+x, bottom+SH-1-y, w, h, bw, bh, luma-1.0);
+            add_spark(ref, left+x, bottom+SH-1-y, w, h, bw, bh, bloom_excess(luma));
             ++count;
         }
         if (count != 401) return 0;
         glUseProgram(extract);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target, 0);
         glBindTexture(GL_TEXTURE_2D, source);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, w, h, 0, GL_RGBA, GL_FLOAT, input);
+        /* Preserve the half-float scene test for bright sparks. Near the
+         * threshold, use full precision to isolate the knee from input
+         * quantization. The renderer still stores its scene in half float. */
+        glTexImage2D(GL_TEXTURE_2D, 0, luma < 1.2f ? GL_RGBA32F : GL_RGBA16F,
+                     w, h, 0, GL_RGBA, GL_FLOAT, input);
         glDrawArrays(GL_TRIANGLES, 0, 3);
         glReadPixels(0, 0, bw, bh, GL_RGBA, GL_FLOAT, output);
         if (glGetError() != GL_NO_ERROR) return 0;
@@ -159,10 +171,10 @@ static int check_scale(GLuint extract, GLuint resolve, const GLuint tex[3], floa
             max_error = fmax(max_error, fabs(actual-ref[i]));
             total += actual;
         }
-        double ratio = total * w*h / (bw*bh) / (count*(luma-1.0));
+        double ratio = total * w*h / (bw*bh) / (count*bloom_excess(luma));
         printf("G630 bloom %dx%d offset %d sparks %d retained %.5f max error %.5f\n",
                w, h, move, count, ratio, max_error);
-        /* Input and output are both rounded to half precision. */
+        /* Output and bright scene samples use half precision. */
         if (!isfinite(ratio) || fabs(ratio-1.0) > 0.005 || max_error > 0.003) ok = 0;
         /* The last placement touches the edge, so its halo clips. */
         if (move != 2 && !check_glow(resolve, target, tex[2], bw, bh, output)) ok = 0;
@@ -221,6 +233,15 @@ int main(int argc, char **argv)
     result = 0;
     for (size_t i = 0; i < sizeof(scales)/sizeof(scales[0]); ++i)
         if (!check_scale(program, resolve, tex, scales[i], indices, spark)) result = 1;
+    /* Use the original G630 mask and palette at controlled near-threshold
+     * gains. The soft knee should retain a continuous halo. */
+    float luma=spark[0]*0.2126f+spark[1]*0.7152f+spark[2]*0.0722f;
+    const float levels[3]={0.9f,1.0f,1.1f};
+    for (int i=0;i<3;++i) {
+        float near[3];
+        for (int c=0;c<3;++c) near[c]=spark[c]*levels[i]/luma;
+        if (!check_scale(program,resolve,tex,1.0f,indices,near)) result=1;
+    }
 done:
     if (vao) glDeleteVertexArrays(1, &vao);
     if (fbo) glDeleteFramebuffers(1, &fbo);
