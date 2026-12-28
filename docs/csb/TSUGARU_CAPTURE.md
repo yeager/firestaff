@@ -100,6 +100,13 @@ The work directory must already exist. Temporary indexed viewports
 are removed after each comparison. The probe changes only the camera
 pose and does not advance the saved simulation.
 
+To check bounded runtime movement instead of overriding the camera,
+add a `route` string to each relevant frame, such as `"route": "LFF"`.
+This requires the native probe. Each command string starts from the
+selected save or new-game state. The probe must reach the RAM pose
+declared for that frame. It rejects blocked moves and level changes.
+The comparison does not replay elapsed ticks or other game events.
+
 For poses in the original new-game state, use `--new-game` instead of
 `--save`. The `--data-dir` argument also accepts the local FM Towns
 JA-EN archive. The probe selects the manifest's language explicitly.
@@ -206,7 +213,7 @@ blocks. The first capture still had the pointer over the floor and
 differed at 180 pixels. This check covers the initial saved frame
 only and does not establish movement or combat timing.
 
-Using the generated wrapper, three additional paused F31J frames
+Using the generated wrapper and the route comparison tool, three paused F31J frames
 after turning left and moving forward twice matched the native saved
 route probe. The RAM poses were (13,13,0), (13,12,0) and (13,11,0).
 All 91,392 viewport pixels matched with zero nonuniform blocks.

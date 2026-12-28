@@ -60,20 +60,29 @@ def read_tsugaru_palettes(path, page):
     return palettes
 
 
-def read_probe_viewport(probe, data_dir, save, edition, pose, work_dir, new_game=False):
+def read_probe_viewport(probe, data_dir, save, edition, pose, work_dir, new_game=False,
+                        route=None):
     """Render a verified pose in a private, explicitly selected work directory."""
     with tempfile.TemporaryDirectory(dir=work_dir) as directory:
         output = Path(directory) / "viewport.idx"
         language = "en" if edition == "f31e" else "ja"
-        source = "--new-game" if new_game else str(save.resolve())
-        command = [str(probe.resolve()), language, str(data_dir.resolve()),
-                   source, str(output), *map(str, pose)]
+        source = ("--route" if route is not None else "--new-game") if new_game else str(save.resolve())
+        command = [str(probe.resolve()), language, str(data_dir.resolve()), source, str(output)]
+        if route is not None:
+            command.extend([route] if new_game else ["--route", route])
+        else:
+            command.extend(map(str, pose))
         env = os.environ.copy()
         env["FIRESTAFF_CSB_FMTOWNS_GAME_LANGUAGE"] = language
         try:
-            subprocess.run(command, check=True, capture_output=True, env=env)
+            run = subprocess.run(command, check=True, capture_output=True, env=env)
         except subprocess.CalledProcessError as exc:
             raise ValueError(f"viewport probe failed with exit {exc.returncode}") from exc
+        if route is not None:
+            match = re.fullmatch(rb"level=\d+ x=(\d+) y=(\d+) direction=(\d+)",
+                                 run.stdout.strip())
+            if not match or tuple(map(int, match.groups())) != pose:
+                raise ValueError("viewport probe route did not reach the declared pose")
         return output.read_bytes()
 
 
@@ -113,6 +122,12 @@ def compare_route(manifest_path, *, probe=None, data_dir=None, save=None, work_d
     offset = manifest["memory_offset"]
     results = []
     for index, frame in enumerate(frames):
+        if not isinstance(frame, dict):
+            raise ValueError("each frame must be an object")
+        commands = frame.get("route")
+        if commands is not None and (probe is None or not isinstance(commands, str) or
+                not 1 <= len(commands) <= 32 or any(c not in "FLRBlr" for c in commands)):
+            raise ValueError("frame route requires a probe and 1..32 valid commands")
         pose = frame["pose"]
         if (not isinstance(pose, list) or len(pose) != 3 or
                 any(type(value) is not int for value in pose)):
@@ -123,7 +138,8 @@ def compare_route(manifest_path, *, probe=None, data_dir=None, save=None, work_d
         with Image.open(root / frame["capture"]) as image:
             if check_controls:
                 validate_game_controls(image, edition)
-            indices = (read_probe_viewport(probe, data_dir, save, edition, actual, work_dir, new_game)
+            indices = (read_probe_viewport(probe, data_dir, save, edition, actual, work_dir,
+                                           new_game, commands)
                        if probe is not None else (root / frame["indexed"]).read_bytes())
             if palettes is None and light == 3 and 7 in indices:
                 raise ValueError("LIGHT3 leaves register 7 undefined")
