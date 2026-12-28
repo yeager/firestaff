@@ -18329,3 +18329,13 @@ source ordering. This extends the controlled allocated-Thing checks to an
 original floor chain. The party position and champion are controlled, and
 the test does not establish a naturally travelled route, M11 pointer or
 animation timing. The Japanese MINI.DAT is not the same dungeon segment.
+
+## CSB F0193 original Giggler ownership
+
+The focused F31E MINI.DAT test authenticates the embedded dungeon and finds a
+linked C04 Giggler at map 2 (0,4). It checks the F0175/F0193 receipt against
+the actual group record, rejects an out-of-range creature and wrong square,
+and rejects a dead champion. Only the behavior nibble is set to the F0193
+attack state in the loaded copy. GROUP.C F0193 and F0175 supply the ownership
+and creature-count rules. This checks source ownership, not a naturally
+executed theft or its combat timing.

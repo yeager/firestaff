@@ -25704,6 +25704,76 @@ done:
     return !ok;
 }
 
+/* GROUP.C F0193 obtains the attacking C04 through F0175 and uses its
+ * current creature count. Keep the authentic linked record and change only
+ * its behavior nibble to model the attack entry point. */
+static int test_original_f0193_group_owner(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_F0193GigglerStealReceiptPc34 receipt;
+    uint8_t bytes[32684];
+    unsigned checksum = 0;
+    int level = -1, x = -1, y = -1, ok = 0;
+    uint16_t group = THING_NONE;
+    FILE *source = fopen(path, "rb");
+    if (!source) return 77;
+    if (fseek(source, 10092, SEEK_SET) ||
+        fread(bytes, 1, sizeof(bytes), source) != sizeof(bytes)) {
+        fclose(source); return 1;
+    }
+    fclose(source);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes))) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    csb_v1_dungeon_set_current(&d);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d;
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    p.party_state.Champions[0].CurrentHealth = 100;
+    for (int l = 0; l < d.level_count && level < 0; ++l)
+        for (int xx = 0; xx < d.level_widths[l] && level < 0; ++xx)
+            for (int yy = 0; yy < d.level_heights[l] && level < 0; ++yy) {
+                CSB_V1_F0175GroupThingReceiptPc34 g;
+                const uint8_t *r;
+                if (!csb_v1_runtime_f0175_group_thing_receipt_pc34(
+                        &d, l, xx, yy, &g)) continue;
+                r = csb_v1_dungeon_get_thing_record(&d, g.group_thing, NULL, NULL, NULL);
+                if (!r || r[4] != DM1_CREATURE_TYPE_GIGGLER || g.group_record_size < 16) continue;
+                level = l; x = xx; y = yy; group = g.group_thing;
+            }
+    if (level >= 0) {
+        const uint8_t *r = csb_v1_dungeon_get_thing_record(&d, group, NULL, NULL, NULL);
+        size_t off = (size_t)(r - d.raw_data) + 14u;
+        uint16_t flags = test_get_le16(d.raw_data, off);
+        int count = ((flags >> 5) & 3) + 1;
+        test_put_le16(d.raw_data, off, (flags & 0xfff0u) | 6u);
+        ok = csb_v1_runtime_f0193_giggler_steal_receipt_pc34(
+                &p, group, level, x, y, count - 1, 0, &receipt) &&
+            receipt.valid && receipt.group_thing == group &&
+            receipt.group_record_offset == (int)(off - 14u) &&
+            !csb_v1_runtime_f0193_giggler_steal_receipt_pc34(
+                &p, group, level, x, y, count, 0, &receipt) &&
+            !csb_v1_runtime_f0193_giggler_steal_receipt_pc34(
+                &p, group, level, -1, y, 0, 0, &receipt);
+        p.party_state.Champions[0].CurrentHealth = 0;
+        ok = ok && !csb_v1_runtime_f0193_giggler_steal_receipt_pc34(
+                &p, group, level, x, y, 0, 0, &receipt);
+    }
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_unload();
+done:
+    csb_v1_dungeon_free(&d);
+    if (ok) printf("F31 original C04 Giggler F0193 ownership at %d,%d,%d passed.\n", level, x, y);
+    return !ok;
+}
+
 /* Bind the original C07 Firestaff record to F0303's PARRY lookup.
  * The loaded copy is restored; the source file is never written. */
 static int test_original_f0303_firestaff_parry(const char *path)
@@ -28270,6 +28340,8 @@ int main(int argc, char **argv)
         return test_original_f0217_door(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0349-floor-food") == 0)
         return test_original_f0349_floor_food(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0193-group-owner") == 0)
+        return test_original_f0193_group_owner(argv[2]);
     if (argc == 4 && strcmp(argv[1], "--original-f0349-charged-consumables") == 0)
         return test_original_f0349_charged_consumables(argv[2], strcmp(argv[3], "J") == 0);
     if (argc == 3 && strcmp(argv[1], "--original-f0303-firestaff-parry") == 0)
