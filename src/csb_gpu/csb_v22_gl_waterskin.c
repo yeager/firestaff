@@ -1,6 +1,10 @@
 #include "csb_v22_waterskin.h"
 
+#include "dm1_modern_item_mesh.h"
 #include <math.h>
+
+typedef struct { float x, y, z; } Point;
+#include "csb_v22_waterskin_strap_mesh.inc"
 
 static void skin_vertex(float *v, float x, float y, float z,
                         float nx, float ny, float nz, int material)
@@ -58,6 +62,127 @@ int csb_v22_waterskin_build(float *vertices, size_t capacity, int *vertex_count)
             skin_vertex(vertices+n++*8, 15, 4+1.6f*cosf(a),
                         1.6f*sinf(a), 1, 0, 0, 2);
         }
+    }
+    *vertex_count = n;
+    return n == count;
+}
+
+/* G0237:209 and G0209:1430 select G505 for both states of C10/1.
+ * Fit the shared stitched leather to the broad heel and curved neck.
+ * The samples give the centre line and half-width scale by column. */
+static void fit_pouch(float x, float z, float *row, float *width, float *slope)
+{
+    static const struct { float column, centre, scale; } profile[] = {
+        {4.65f,6.5f,1.38f}, {7,6.5f,1.17f}, {10,6.51f,1.07f},
+        {12,6.17f,1.06f}, {16,5.91f,0.94f}, {19,5.4f,0.84f},
+        {22,4.52f,0.69f}, {25,4.04f,0.64f}, {28,4.43f,0.62f},
+        {30,5.19f,0.71f}, {32,6.26f,0.92f}, {35,6.20f,1.16f}
+    };
+    size_t i = 1;
+    while (i+1 < sizeof(profile)/sizeof(profile[0]) && x > profile[i].column) ++i;
+    float span = profile[i].column-profile[i-1].column;
+    float t = (x-profile[i-1].column)/span;
+    float dc = profile[i].centre-profile[i-1].centre;
+    float ds = profile[i].scale-profile[i-1].scale;
+    *width = profile[i-1].scale+t*ds;
+    *row = profile[i-1].centre+t*dc+z*(*width);
+    *slope = (dc+z*ds)/span;
+}
+
+/* The F31 thong replaces the flat elliptical strap. Keep the outer
+ * ferrule of the DM1 cap. Its inner ring is buried in the bent neck. */
+static int keep_face(const DM1ModernCreatureMesh *mesh, unsigned i)
+{
+    const DM1ModernCreatureVertex *p = mesh->vertices + mesh->indices[i];
+    if (p->material == 1 && p->y < 0.1f) return 0;
+    for (int j = 0; j < 3; ++j) {
+        p = mesh->vertices + mesh->indices[i+j];
+        if (p->material != 2 || p->x < 10.8f*1.8f/40 || p->x > 11.2f*1.8f/40)
+            return 1;
+    }
+    return 0;
+}
+
+/* Derive thread and strap normals from their bent cross sections. */
+static void cord_face(float *vertices, const Point p[3])
+{
+    Point a = {p[1].x-p[0].x,p[1].y-p[0].y,p[1].z-p[0].z};
+    Point b = {p[2].x-p[0].x,p[2].y-p[0].y,p[2].z-p[0].z};
+    float x = a.y*b.z-a.z*b.y, y = a.z*b.x-a.x*b.z, z = a.x*b.y-a.y*b.x;
+    float inv = 1.0f/sqrtf(x*x+y*y+z*z);
+    for (int j = 0; j < 3; ++j)
+        skin_vertex(vertices+j*8,p[j].x,p[j].y,p[j].z,x*inv,y*inv,z*inv,3);
+}
+
+int csb_v22_f31_waterskin_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    if (!vertices || !vertex_count) return 0;
+    const DM1ModernItemImport *asset = dm1_modern_item_import_checked(10, 1);
+    if (!asset) return 0;
+    const DM1ModernCreatureMesh *mesh = asset->rest;
+    enum { FACES = sizeof(waterskin_strap_faces)/sizeof(waterskin_strap_faces[0]),
+           CAP = 24 };
+    const float c = 0.6691306f, s = 0.7431448f;
+    const float cap_x = 32.81f, cap_row = 6.61f;
+    int count = (FACES+CAP)*3, n = 0;
+    for (unsigned i = 0; i < mesh->indexCount; i += 3)
+        if (keep_face(mesh, i)) count += 3;
+    if (capacity < (size_t)count*8u) return 0;
+    for (unsigned i = 0; i < mesh->indexCount; i += 3) {
+        if (!keep_face(mesh, i)) continue;
+        Point thread[3];
+        int stitch = mesh->vertices[mesh->indices[i]].material == 3;
+        for (int j = 0; j < 3; ++j) {
+            const DM1ModernCreatureVertex *p = mesh->vertices + mesh->indices[i+j];
+            float x = p->x*40/1.8f, y = p->y*8/1.8f, z = p->z*40/1.8f;
+            float nx = p->nx, ny = p->ny*5, nz = p->nz;
+            float column, row;
+            if (p->material == 2) {
+                /* Turn the cap towards the near right corner. */
+                column = cap_x + c*1.09f*(x-10)-s*1.38f*z;
+                row = cap_row + s*1.09f*(x-10)+c*1.38f*z;
+                y = 4+1.38f*(y-4);
+                nx = c*p->nx/1.09f-s*p->nz/1.38f;
+                nz = s*p->nx/1.09f+c*p->nz/1.38f;
+                ny /= 1.38f;
+            } else {
+                float width, slope;
+                column = 4.65f+1.14f*(x+15);
+                fit_pouch(column,z,&row,&width,&slope);
+                /* Inverse transpose of longitudinal scale, taper and bend. */
+                nz /= width;
+                nx = nx/1.14f-slope*nz;
+            }
+            if (stitch) {
+                thread[j] = (Point){column-19.5f,y,row-6};
+                continue;
+            }
+            float inv = 1.0f/sqrtf(nx*nx+ny*ny+nz*nz);
+            skin_vertex(vertices+n++*8, column-19.5f,y,row-6,
+                        nx*inv,ny*inv,nz*inv,p->material);
+        }
+        if (stitch) {
+            cord_face(vertices+n*8, thread);
+            n += 3;
+        }
+    }
+    /* The wider, angled closure exposes part of the shared cylinder's
+     * open base. Close it against the leather at the original 24 sides. */
+    for (int i = 0; i < CAP; ++i) {
+        skin_vertex(vertices+n++*8,cap_x-19.5f,4,cap_row-6,-c,0,-s,2);
+        for (int j = 1; j >= 0; --j) {
+            float angle = 6.28318530718f*(i+j)/CAP;
+            float radius = 1.6f*1.38f, z = radius*sinf(angle);
+            skin_vertex(vertices+n++*8,cap_x-19.5f-s*z,4+radius*cosf(angle),
+                        cap_row-6+c*z,-c,0,-s,2);
+        }
+    }
+    for (int i = 0; i < FACES; ++i) {
+        Point p[] = {waterskin_strap_points[waterskin_strap_faces[i].a],
+                     waterskin_strap_points[waterskin_strap_faces[i].b],
+                     waterskin_strap_points[waterskin_strap_faces[i].c]};
+        cord_face(vertices+n*8, p);
+        n += 3;
     }
     *vertex_count = n;
     return n == count;

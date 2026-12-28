@@ -1520,6 +1520,32 @@ int main(void)
     assert(fabsf(skin_top - 0.9f*8.0f/82.0f) < 0.0001f);
     assert(csb_v22_waterskin_textures(palette, color, detail,
                                       CSB_V22_CHEST_TEXTURE_BYTES));
+    /* The F31 derivative must fit the normal packet, including the
+     * independent looped strap, stitches and closed angled cap. */
+    assert(csb_v22_f31_waterskin_build(front, CSB_V22_ACTOR_PACKET_MAX_VERTICES*8u, &n));
+    assert(n == 6144);
+    assert(!csb_v22_f31_waterskin_build(front, (size_t)n*8u-1, &m));
+    int left_strap = 0, right_strap = 0, neck = 0, heel = 0, closure = 0;
+    for (int i = 0; i < n; i += 3) {
+        const float *p = front+i*8, *q = p+8, *r = q+8;
+        float ax = q[0]-p[0], ay = q[1]-p[1], az = q[2]-p[2];
+        float bx = r[0]-p[0], by = r[1]-p[1], bz = r[2]-p[2];
+        for (int j = 0; j < 3; ++j) {
+            const float *v = p+j*8;
+            for (int k = 0; k < 8; ++k) assert(isfinite(v[k]));
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            assert((ay*bz-az*by)*v[5]+(az*bx-ax*bz)*v[6]+(ax*by-ay*bx)*v[7] > 0);
+            float column = 19.5f+v[0]*82/0.9f, row = 6+v[2]*82/0.9f;
+            assert(column >= -0.5f && column <= 39.5f && row >= -0.5f && row <= 12.5f);
+            assert(v[1] >= 0);
+            left_strap |= v[3] == 0.875f && column < 0.5f && row < 4;
+            right_strap |= v[3] == 0.875f && column > 38.5f && row < 5;
+            heel |= v[3] == 0.125f && column < 16 && row > 11;
+            neck |= v[3] == 0.125f && column > 23 && row < 1;
+            closure |= v[3] == 0.625f && column > 34 && row > 11;
+        }
+    }
+    assert(left_strap && right_strap && neck && heel && closure);
     assert(!csb_v22_amulet_build(front, 1, &n));
     assert(csb_v22_amulet_build(front, capacity, &n) && n == 5520);
     assert(!csb_v22_amulet_build(front, (size_t)n*8u-1, &n));

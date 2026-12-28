@@ -1407,7 +1407,7 @@ static int prepare_amulet_or_skin(CSB_V22_GLViewportState *state, int skin,
     uint8_t *detail = skin ? state->waterskin_detail : state->amulet_detail;
     if (!*shape) {
         *shape = malloc(capacity * sizeof(float));
-        if (!*shape || !(skin ? csb_v22_waterskin_build(*shape, capacity, vertices)
+        if (!*shape || !(skin ? csb_v22_f31_waterskin_build(*shape, capacity, vertices)
                              : csb_v22_amulet_build(*shape, capacity, vertices))) {
             free(*shape);
             *shape = NULL;
@@ -1433,7 +1433,7 @@ static int prepare_amulet_or_skin(CSB_V22_GLViewportState *state, int skin,
     draw->texture_id = *id;
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
-    draw->metallic_bands = skin ? 0 : 2;
+    draw->metallic_bands = skin ? 4 : 2;
     return 1;
 }
 
@@ -5079,6 +5079,7 @@ static int draw_wide_contents_internal(
                     int graphic=csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                         object.thing_type,object.subtype_index);
                     carried=(object.thing_type==7 && object.subtype_index==0 && graphic==500) ||
+                        (object.thing_type==10 && object.subtype_index==1 && graphic==505) ||
                         (object.thing_type==10 && is_coin_aspect(object.subtype_index, graphic)) ||
                         (object.thing_type==10 && is_amulet(object.subtype_index, graphic)) ||
                         (object.thing_type==10 && is_key_aspect(object.subtype_index, graphic)) ||

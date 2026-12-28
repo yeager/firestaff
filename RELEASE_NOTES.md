@@ -1,4 +1,6 @@
 # Unreleased development notes
+- CSB Modern adds a sculpted waterskin strap.
+- CSB F31 candidate panels draw the original body slot frames and icons.
 - CSB F31 candidate panels show the original identity and statistics.
 - CSB Modern depth of field follows sloping surfaces more consistently.
 - CSB Modern adds distinct sculpted Sar, Silver and Gor coin stamps.

@@ -4896,3 +4896,7 @@ compare the full candidate panel with Tsugaru captures.
 ## CSB adjacent poison cloud follow-up
 
 Verify natural cloud timing and lethal effects.
+
+## CSB G505 waterskin review
+
+Inspect the strap and closure in close views and natural throws.

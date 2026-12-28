@@ -15549,3 +15549,11 @@ The candidate compositor draws F0291 slots before the C040 overlay.
 F31E/J original ZIP routes passed independent frame and icon decoding
 checks for all six body slots. Both failed before the change.
 Right-side controls and the complete panel comparison remain open.
+
+## CSB G505 waterskin
+
+GPT-6.3 Astra authored a Bob strap around the shared sewn DM1 pouch.
+F31E/J floor and wide-flight GL tests and DM1 waterskin CPU and GL tests
+passed. Default and software GL passed. The tilted contour differed at
+11 of 520 sampled points after excluding the source shadow edges.
+Strap depth is inferred from the source image.
