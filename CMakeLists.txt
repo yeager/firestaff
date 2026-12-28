@@ -19875,6 +19875,7 @@ if(BUILD_TESTING)
 
     add_executable(test_csb_v1_boot_profile_smoke
         tests/test_csb_v1_boot_profile_smoke.c
+        src/csb/csb_v22_floor_ornament_ordinal.c
         src/csb/csb_v1_boot.c
         src/csb/csb_v1_amiga_graphics_dat.c
         src/csb/csb_v1_fmtowns_portrait.c
