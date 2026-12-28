@@ -1,3 +1,20 @@
+## CSB Modern Ant Man wall clearance
+
+F31 G0243:710 gives C16 quarter-square occupancy. Packed copies now
+shrink only where they exceed 0.48 square. The front narrows from 0.691
+to 0.48 and the side from 0.615 to 0.48. Both retain their original
+depth and height. The strike also shortens in depth from 0.560 to 0.48.
+Reflected copies have a distinct cache identity. Centered singletons and
+the model source are unchanged.
+
+In controlled F31E/J MINI map 6 views looking south from (15,18),
+members zero and three of group 0x1073 at (15,19) each put 1,044
+submitted vertex entries inside the east wall. Neither does now. The 12
+accepted RadeonSI views per edition showed no C16 wall crossings after
+the change. These cameras were inside occupied group squares. The same
+three over-capacity views were unavailable before and after the change.
+The scene Things and wide creature tests passed for both editions.
+
 ## CSB Modern four-member group identity
 
 F31 MINI map 6 groups 0x1074 and 0x1075 both produced key 0x41d4 for

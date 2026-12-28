@@ -3807,7 +3807,7 @@ static int prepare_scene_actors(
                 const int quarter = csb_v22_scene_needs_quarter_fit(group);
                 /* Distinguish the fitted copy in both world and GPU caches. */
                 const int variant = quarter ? 0x20000 : 0;
-                world_pose = reflect ? -(17 + pose) : 17 + pose + variant;
+                world_pose = reflect ? -(17 + pose + variant) : 17 + pose + variant;
                 if (!state->shared_templates[pose]) {
                     state->shared_templates[pose] = (float *)malloc(
                         capacity * sizeof(float));

@@ -74,6 +74,43 @@ static int check_creature_keys(void)
     return 1;
 }
 
+static int check_ant_man_group(void)
+{
+    /* F31 MINI map 6 group 0x1073 at (15,19), facing the camera at
+     * (15,18). The east wall is 0.25 square from members zero and three. */
+    CSB_V22_SceneThing g = {0};
+    g.type = 4;
+    g.creature_type = 16;
+    g.active_group_resolved = 1;
+    g.depth = 1;
+    g.creature_count = 1;
+    g.active_cells = 0xff;
+    if (csb_v22_scene_needs_quarter_fit(&g)) return 0;
+    g.creature_count = 4;
+    g.active_cells = 0xb1;
+    if (!csb_v22_scene_needs_quarter_fit(&g)) return 0;
+    const float sizes[][2] = {
+        {0.69146f, 0.41707f}, {0.61463f, 0.37317f},
+        {0.68049f, 0.41707f}, {0.53781f, 0.55976f}
+    };
+    for (int pose = 0; pose < 4; ++pose) {
+        const float width = sizes[pose][0], depth = sizes[pose][1];
+        float v[] = {0, 0, 0, 0, 0, 1, 0, 0,
+                     width, 1, depth, 1, 1, 0, 0, 1};
+        if (!csb_v22_scene_fit_quarter_copy(v, 2) ||
+            fabsf(v[0] + 0.24f) > 1e-6f || fabsf(v[8] - 0.24f) > 1e-6f ||
+            fabsf(v[10] - v[2] - fminf(0.48f, depth)) > 1e-6f ||
+            v[1] != 0 || v[9] != 1) return 0;
+    }
+    for (int member = 0; member < 4; ++member) {
+        float x, z;
+        if (!csb_v22_scene_creature_position_pc34(&g, 2, member, &x, &z) ||
+            x != (member == 0 || member == 3 ? -0.25f : 0.25f) ||
+            z != (member < 2 ? -0.75f : -1.25f)) return 0;
+    }
+    return 1;
+}
+
 static int check_demon_group(void)
 {
     /* F31 MINI map 0 group 0x1078 at (15,27), viewed south from (15,26).
@@ -326,6 +363,7 @@ done:
 int main(int argc, char **argv)
 {
     if (!check_creature_keys()) { fputs("group key failed\n", stderr); return 1; }
+    if (!check_ant_man_group()) { fputs("C16 footprint failed\n", stderr); return 1; }
     if (!check_demon_group()) { fputs("C22 footprint failed\n", stderr); return 1; }
     if (!check_rockpile_pair()) { fputs("C07 footprint failed\n", stderr); return 1; }
     if (!check_worm_placement()) { fputs("C15 footprint failed\n", stderr); return 1; }

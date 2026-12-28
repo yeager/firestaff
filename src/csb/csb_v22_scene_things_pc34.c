@@ -623,7 +623,8 @@ int csb_v22_scene_creature_position_pc34(
     return 1;
 }
 
-static int fit_footprint(float *vertices, int count, float width, float depth)
+static int fit_footprint(float *vertices, int count, float width, float depth,
+                         int shrink_only)
 {
     float min_x, max_x, min_z, max_z;
     if (!vertices || count <= 0) return 0;
@@ -642,8 +643,13 @@ static int fit_footprint(float *vertices, int count, float width, float depth)
      * template is already rotated and has its F31 pose height. */
     const float mid_x = (min_x + max_x) * 0.5f;
     const float mid_z = (min_z + max_z) * 0.5f;
-    const float sx = width / (max_x - min_x);
-    const float sz = depth / (max_z - min_z);
+    float sx = width / (max_x - min_x);
+    float sz = depth / (max_z - min_z);
+    /* C16 already fits in depth except during its club strike. */
+    if (shrink_only) {
+        sx = fminf(1.0f, sx);
+        sz = fminf(1.0f, sz);
+    }
     for (int i = 0; i < count; ++i) {
         float *v = vertices + (size_t)i * 8;
         const float nx = v[5] / sx, ny = v[6], nz = v[7] / sz;
@@ -662,12 +668,12 @@ int csb_v22_scene_fit_worm_template(float *vertices, int count, int delta)
 {
     if (delta < 0 || delta > 3) return 0;
     return fit_footprint(vertices, count, delta & 1 ? 0.98f : 0.48f,
-                         delta & 1 ? 0.48f : 0.98f);
+                         delta & 1 ? 0.48f : 0.98f, 0);
 }
 
 int csb_v22_scene_fit_quarter_copy(float *vertices, int count)
 {
-    return fit_footprint(vertices, count, 0.48f, 0.48f);
+    return fit_footprint(vertices, count, 0.48f, 0.48f, 1);
 }
 
 static int cell_in_f0115_order(int view_square, int view_cell)

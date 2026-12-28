@@ -1,3 +1,9 @@
+## CSB Modern Ant Man clearance follow-up
+
+Compare the narrower Ant Man side view and reduced club reach against
+Tsugaru during live combat. The fixed map 6 checks establish wall clearance
+at rest. They do not measure motion, timing or display performance.
+
 ## CSB Modern crowded Ant Man corridors
 
 Review actor capacity in F31 MINI map 6. The views at (11,17) east,

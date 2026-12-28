@@ -101,12 +101,14 @@ int csb_v22_scene_creature_position_pc34(
 /* Fit a newly built C15 position/UV/normal stream to its occupied half. */
 int csb_v22_scene_fit_worm_template(float *vertices, int count, int delta);
 
-/* F31 DUNGEON.C G0243:668,686,722 gives C07 and C22 quarter-square size.
+/* F31 DUNGEON.C G0243:668,686,710,722 gives C07, C16 and C22
+ * quarter-square size.
  * DUNVIEW.C F0115:5225,5244 treats the centered sentinel separately. */
 static inline int csb_v22_scene_needs_quarter_fit(const CSB_V22_SceneThing *group)
 {
     return group->active_cells != 0xffu &&
-           (group->creature_type == 7 || group->creature_type == 22);
+           (group->creature_type == 7 || group->creature_type == 16 ||
+            group->creature_type == 22);
 }
 
 /* Fit only the local copy, before translating to the source cell pivot. */
