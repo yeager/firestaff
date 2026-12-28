@@ -15265,3 +15265,8 @@ sampled frames matched across 335,104 pixels. The route test passed.
 
 F0266 scans up to four distinct occupied cells in order. The local tick
 suite and 34 F31E/J controlled probes passed. Same-cell chains remain guarded.
+
+## CSB F31J fakewall runtime movement
+
+Three runtime route suffixes matched fresh Tsugaru captures at 91,392
+pixels. The focused original-media route test passed.

@@ -82,6 +82,22 @@ def main():
                         len(raster) != 224 * 136 or max(raster) > 15 or
                         hashlib.sha256(raster).hexdigest() != digest):
                     raise AssertionError(f"{language} extended route step {step} changed")
+        # A separate F31J Tsugaru run turned toward the closed fakewall
+        # after reaching the eastern corridor. RAM confirmed each pose.
+        for suffix, (x, y, direction), digest in (
+            ("L", (14, 7, 0), "ead5092fd385437720997542d2272c6fe539c051ab0bba05fca54a1b7ca797ef"),
+            ("LF", (14, 6, 0), "920ecbcc71cafec9c1a1fae5fbed0b63a8eaf49c6beb147c509f8fa82ccd5724"),
+            ("LFR", (14, 6, 1), "3e2dfbbbf2d60f5ecd6e0251eb2685cf83ce4a1630e34b0e6a32437aa8355e66"),
+        ):
+            output = Path(directory) / f"japanese-fakewall-{suffix}.raw"
+            commands = "FFFFFFLFFFRFLFF" + suffix
+            run = subprocess.run([probe, "ja", data, "--route", str(output), commands],
+                                 capture_output=True, text=True, check=True)
+            raster = output.read_bytes()
+            if (run.stdout.strip() != f"level=0 x={x} y={y} direction={direction}" or
+                    len(raster) != 224 * 136 or max(raster) > 15 or
+                    hashlib.sha256(raster).hexdigest() != digest):
+                raise AssertionError(f"F31J fakewall route {suffix} changed")
         # A separate F31J saved-game Tsugaru route exposes stair and wall
         # views on map 0. Its viewport matches the original new-game map at
         # these poses with the live page-1 palette. These camera overrides
