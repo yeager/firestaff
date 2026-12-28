@@ -25764,6 +25764,112 @@ static int test_original_f0373_alcove_group_guard(const char *path)
 /* Original CSB dungeon and weapon record, with a controlled C14 crossing.
  * Only the in-memory copy is modified. F0266 checks both the source cell
  * and the two leading destination cells before F0267 commits movement. */
+/* F0245 -> F0185 -> F0267. The original C006 is activated with
+ * controlled occupancy; only the private in-memory dungeon is changed. */
+static int test_original_f0245_occupied_generator(const char *path)
+{
+    CSB_V1_DungeonData d;
+    uint8_t bytes[32684];
+    FILE *f = fopen(path, "rb");
+    int level = -1, x = -1, y = -1, sensor = -1;
+    int group = -1, gl = -1, gx = -1, gy = -1;
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    {
+        unsigned checksum = 0;
+        for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+        if ((checksum & 65535u) != 0x62dfu ||
+            test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu) return 1;
+    }
+    for (int mode = 0; mode < 3; ++mode) {
+        CSB_V1_RuntimeProfile p;
+        struct DM1_Event_V1 event;
+        int original_first, size, type, generated = -1;
+        const uint8_t *r;
+        memset(&d, 0, sizeof(d));
+        if (csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) != 0 ||
+            csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+            csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) return 1;
+        csb_v1_dungeon_set_current(&d);
+        if (mode == 0) {
+            for (int l = 0; l < d.level_count; ++l)
+                for (int xx = 0; xx < d.level_widths[l]; ++xx)
+                    for (int yy = 0; yy < d.level_heights[l]; ++yy) {
+                        int t = csb_v1_dungeon_get_first_thing(&d, l, xx, yy);
+                        int candidate = -1, has_group = 0;
+                        for (int n = 0; n < 128 && t >= 0 && t != THING_ENDOFLIST &&
+                             t != THING_NONE; ++n) {
+                            r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)t, &type, NULL, &size);
+                            if (!r || size < 2) break;
+                            if (type == THING_TYPE_GROUP) {
+                                has_group = 1;
+                                if (group < 0) { group = t; gl = l; gx = xx; gy = yy; }
+                            }
+                            if (type == THING_TYPE_SENSOR && size >= 8 &&
+                                (test_get_le16(r, 2) & 127) == 6) candidate = t;
+                            t = test_get_le16(r, 0);
+                        }
+                        if (level < 0 && candidate >= 0 && !has_group &&
+                            ((csb_v1_dungeon_get_raw_square(&d, l, xx, yy) >> 5) & 7) == 1) {
+                            level = l; x = xx; y = yy; sensor = candidate;
+                        }
+                    }
+        }
+        if (level < 0 || sensor < 0 || (mode == 2 && group < 0)) goto fail;
+        csb_v1_dungeon_set_current_level(level);
+        if (mode == 2 && csb_dungeon_move_thing_between_levels_default(
+                (uint16_t)group, gl, gx, gy, level, x, y) != 0) goto fail;
+        r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)sensor, NULL, NULL, &size);
+        if (!r || size < 8) goto fail;
+        /* One fixed creature, once-only, silent. */
+        test_put_le16(d.raw_data, (int)(r - d.raw_data) + 2, (9u << 7) | 6u);
+        test_put_le16(d.raw_data, (int)(r - d.raw_data) + 4, 4u);
+        original_first = csb_v1_dungeon_get_first_thing(&d, level, x, y);
+        csb_v1_runtime_init(&p, NULL);
+        p.dungeon_handle = &d; p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+        p.current_level = level; p.party_x = mode == 1 ? x : -1;
+        p.party_y = mode == 1 ? y : -1;
+        p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 123;
+        memset(&event, 0, sizeof(event));
+        event.map_time = DM1_MAP_TIME_MAKE(level, p.game_time);
+        event.type = DM1_EVENT_CORRIDOR; event.b_mapX = x; event.b_mapY = y;
+        event.c_effect = DM1_EFFECT_SET;
+        if (csb_v1_runtime_add_timeline_event(&p, &event) < 0 ||
+            !csb_v1_runtime_tick_v1(&p)) goto fail_profile;
+        for (int i = 0; i < p.timeline_queue.eventCount; ++i) {
+            int e = p.timeline_queue.timeline[i];
+            struct DM1_Event_V1 *q = &p.timeline_queue.events[e];
+            if (q->type == DM1_EVENT_MOVE_GROUP_SILENT) {
+                generated = ((int)q->c_effect << 8) | q->c_cell;
+                if (q->map_time != DM1_MAP_TIME_MAKE(level, p.game_time + 4u) ||
+                    q->b_mapX != x || q->b_mapY != y) goto fail_profile;
+            }
+        }
+        r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)sensor, NULL, NULL, &size);
+        if (!r || (test_get_le16(r, 2) & 127u) != 0 ||
+            (mode == 0 && (generated >= 0 || count_queued_event_type(&p, DM1_EVENT_UPDATE_BEHAVIOR_GROUP) != 1)) ||
+            (mode != 0 && (generated < 0 ||
+             csb_v1_dungeon_get_first_thing(&d, level, x, y) != original_first ||
+             test_get_le16(d.raw_data, d.thing_data_bases[4] + (generated & 1023) * 16) != THING_ENDOFLIST ||
+             count_queued_event_type(&p, DM1_EVENT_UPDATE_BEHAVIOR_GROUP) != 0 ||
+             p.audio_runtime.totalRequests != 0))) goto fail_profile;
+        p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
+        csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+        continue;
+fail_profile:
+        fprintf(stderr, "F0245 occupied generator failed mode %d at %d,%d,%d\n", mode, level, x, y);
+        p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
+fail:
+        csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+        return 1;
+    }
+    puts("Original CSB C006 defers placement on party or group, with no premature C37 or buzz.");
+    return 0;
+}
+
 static int test_original_f0266_party_crossing(const char *path)
 {
     CSB_V1_DungeonData d;
@@ -26781,6 +26887,8 @@ int main(int argc, char **argv)
         return test_original_self_teleporter_arrival(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0366-map-context") == 0)
         return test_original_f0366_map_context(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0245-occupied-generator") == 0)
+        return test_original_f0245_occupied_generator(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0266-party-crossing") == 0)
         return test_original_f0266_party_crossing(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-cross-map-scent") == 0)

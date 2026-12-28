@@ -16935,3 +16935,16 @@ also passed. The test shader had referenced a removed spline helper;
 it now invokes the production source cubic filter and its independent
 16-tap comparison passes. Physical ultrawide palette transitions remain
 open for visual review.
+## CSB corridor generator occupied placement
+
+F0245 calls F0185, which places its C04 through F0267. If the party or
+another group occupies the destination, F0265 schedules a silent C60 retry
+five ticks later. The generator must leave the new group detached until
+that retry, without starting C37 or playing the placement buzz.
+
+The focused original F31E dungeon test covers an unoccupied square and
+squares occupied by the party or an original group, with a controlled
+once-only silent C006. It verifies the allocated C04, unchanged square list,
+retry timing and absence of premature C37 or buzz. The prior runtime fails
+the party case. This checks placement and scheduling, not continuous play
+or later retry resolution.

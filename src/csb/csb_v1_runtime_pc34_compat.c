@@ -30554,7 +30554,7 @@ static void csb_v1_runtime_materialize_corridor_generator_group(
     }
     previous_first = csb_v1_runtime_read_u16(first_thing_ptr);
     group_thing = admission.allocated_group_thing;
-    csb_v1_runtime_write_u16(group_record + 0, previous_first);
+    csb_v1_runtime_write_u16(group_record + 0, THING_ENDOFLIST);
     csb_v1_runtime_write_u16(group_record + 2, 0xFFFEu);
     group_record[4] = (uint8_t)(result.spawnedCreatureType & 0xFF);
     group_record[5] = (uint8_t)(result.spawnedGroupCells & 0xFF);
@@ -30572,6 +30572,19 @@ static void csb_v1_runtime_materialize_corridor_generator_group(
     group_flags = (uint16_t)(((result.spawnedCreatureCount & 0x03) << 5) |
                              ((result.spawnedDirection & 0x03) << 8));
     csb_v1_runtime_write_u16(group_record + 14, group_flags);
+    /* GROUP.C F0185 calls F0267 with no source square. When the party
+     * or another C04 occupies the destination, MOVESENS.C:830-844
+     * transfers the allocated group to C60 for five ticks. F0185
+     * returns before its buzz, active-group setup and C37 scheduling.
+     * The caller F0245 still handles its own audible and cooldown. */
+    if (csb_v1_runtime_group_destination_has_party_or_group(
+            profile, record->mapIndex, record->mapX, record->mapY)) {
+        csb_v1_runtime_schedule_move_group_event(
+            profile, group_thing, record->mapIndex, record->mapX,
+            record->mapY, 0);
+        return;
+    }
+    csb_v1_runtime_write_u16(group_record + 0, previous_first);
     csb_v1_runtime_write_u16(first_thing_ptr, group_thing);
     if (record->mapIndex == profile->current_level) {
         CSB_V1_RuntimeActiveGroupState *active;

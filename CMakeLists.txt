@@ -21497,6 +21497,11 @@ if(BUILD_TESTING)
         "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
     set_tests_properties(csb_f0366_map_context_original_E
         PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    add_test(NAME csb_f0245_occupied_generator_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-f0245-occupied-generator
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_f0245_occupied_generator_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
     add_test(NAME csb_f0266_party_crossing_original_E
         COMMAND test_csb_v1_runtime_tick_accumulator --original-f0266-party-crossing
         "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
