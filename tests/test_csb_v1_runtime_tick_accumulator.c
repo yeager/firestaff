@@ -29179,6 +29179,83 @@ static int test_original_action_light_palette(const char *path)
     return !ok;
 }
 
+/* PANEL.C F0338/F0337: borrow a genuine F31 C05 torch from the
+ * private MINI dungeon, then control its hand and charge at the tick edge. */
+static int test_original_torch_charge_boundary(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    uint8_t bytes[32684];
+    FILE *f = fopen(path, "rb");
+    unsigned checksum = 0;
+    uint16_t torch = THING_NONE;
+    int level = -1, offset = -1, ok = 0;
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) goto done;
+    for (int l = 0; l < d.level_count; ++l)
+        if (d.map_difficulty[l]) { level = l; break; }
+    for (int i = 0; i < d.thing_type_counts[THING_TYPE_WEAPON]; ++i) {
+        uint16_t candidate = (uint16_t)((THING_TYPE_WEAPON << 10) | i);
+        const uint8_t *r;
+        int type, size;
+        r = csb_v1_dungeon_get_thing_record(&d, candidate, &type, NULL, &size);
+        if (r && type == THING_TYPE_WEAPON && size >= 4 &&
+            test_get_le16(r, 0) != THING_NONE &&
+            (test_get_le16(r, 2) & 127u) == 2u) {
+            torch = candidate;
+            offset = (int)(r - d.raw_data);
+            break;
+        }
+    }
+    if (level < 0 || offset < 0) goto done;
+    /* This fixture borrows the record without changing its original chain.
+     * Only the private loaded copy is modified. */
+    test_put_le16(d.raw_data, offset + 2, 0x0c02u); /* unlit, charge 3 */
+    csb_v1_runtime_init(&p, NULL);
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.dungeon_handle = &d; p.current_level = level;
+    p.party_state_valid = 1; p.champion_count = p.party_state.ChampionCount = 1;
+    {
+        CSB_V1_Champion *c = &p.party_state.Champions[0];
+        memset(c->Slots, 0xff, sizeof(c->Slots));
+        c->CurrentHealth = c->MaximumHealth = 100;
+        c->CurrentStamina = c->MaximumStamina = 500;
+        c->EnableActionEventIndex = -1;
+        p.game_time = 510;
+        if (csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+                &p, 0, CSB_V1_SLOT_READY_HAND, torch) &&
+            p.dungeon_view_palette_index == 4 &&
+            csb_v1_runtime_tick_v1(&p) == 1 && p.game_time == 511 &&
+            ((test_get_le16(d.raw_data, offset + 2) >> 10) & 15u) == 3u &&
+            csb_v1_runtime_tick_v1(&p) == 1 && p.game_time == 512 &&
+            ((test_get_le16(d.raw_data, offset + 2) >> 10) & 15u) == 2u &&
+            p.dungeon_view_palette_index == 4)
+            ok = 1;
+        /* Charge 1 -> 0 clears DoNotDiscard and restores darkness. */
+        test_put_le16(d.raw_data, offset + 2, 0x8482u);
+        p.game_time = 1023;
+        p.dungeon_view_palette_index = 4;
+        if (!ok || csb_v1_runtime_tick_v1(&p) != 1 ||
+            (test_get_le16(d.raw_data, offset + 2) & 0x3c80u) != 0 ||
+            p.dungeon_view_palette_index != 5) ok = 0;
+    }
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+done:
+    csb_v1_dungeon_free(&d);
+    if (ok) puts("F0338/F0337 original torch charges and palette change at 512 ticks.");
+    return !ok;
+}
+
 static int test_original_zokathra_transit_sensor(const char *path,
     uint32_t spell_id, uint8_t base_skill, uint8_t skill, uint16_t attributes)
 {
@@ -29402,6 +29479,8 @@ fail:
 
 int main(int argc, char **argv)
 {
+    if (argc == 3 && strcmp(argv[1], "--original-torch-charge-boundary") == 0)
+        return test_original_torch_charge_boundary(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-action-light-palette") == 0)
         return test_original_action_light_palette(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-zokathra-transit-sensor") == 0)

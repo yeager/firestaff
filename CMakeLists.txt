@@ -21541,6 +21541,11 @@ if(BUILD_TESTING)
         PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
     add_test(NAME csb_self_teleporter_rotation
         COMMAND test_csb_v1_runtime_tick_accumulator --self-teleporter-rotation)
+    add_test(NAME csb_torch_charge_boundary_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-torch-charge-boundary
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_torch_charge_boundary_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
     add_test(NAME csb_action_light_palette_original_E
         COMMAND test_csb_v1_runtime_tick_accumulator --original-action-light-palette
         "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")

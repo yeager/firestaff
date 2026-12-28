@@ -5244,3 +5244,11 @@ The controlled tests cover the floor and flight projections only.
 Compare the food/water/poisoned panel's final raster during natural
 consumption against Tsugaru. The focused original-media checks verify
 source redraw ownership and controlled consumable effects.
+
+
+## CSB F0338 torch timing follow-up
+
+The original MINI fixture checks the 512-tick charge boundary and
+palette refresh, including the final charge clearing DoNotDiscard.
+It borrows a real C05 record and controls the hand and charge; natural
+torch depletion and visual comparison during play remain open.
