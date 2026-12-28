@@ -298,6 +298,55 @@ done:
     return ok;
 }
 
+Nexus_V1_LowExecutionResult nexus_v1_title_low_execute(const uint8_t *dm,
+    size_t dm_size, uint8_t *high_ram, size_t high_size, uint8_t *low_ram,
+    size_t low_size, uint32_t index, uint32_t argument,
+    Nexus_V1_LowErrorCall call, void *context, uint32_t *result)
+{
+    uint8_t *high = NULL, *low = NULL;
+    Nexus_V1_LowDispatchCall dispatch;
+    Nexus_V1_LowDispatchResult selected;
+    Nexus_V1_LowExecutionResult status = NEXUS_V1_LOW_EXECUTION_UNAVAILABLE;
+    if (high_size != 0x100000u || low_size != 0x100000u ||
+        !angle_dm_verified(dm, dm_size) ||
+        !angle_separate(dm, dm_size, high_ram, high_size) ||
+        !angle_separate(dm, dm_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        !angle_separate(result, sizeof(*result), dm, dm_size) ||
+        !angle_separate(result, sizeof(*result), high_ram, high_size) ||
+        !angle_separate(result, sizeof(*result), low_ram, low_size)) return status;
+    high = malloc(high_size);
+    low = malloc(low_size);
+    if (!high || !low) goto done;
+    memcpy(high, high_ram, high_size);
+    memcpy(low, low_ram, low_size);
+    selected = nexus_v1_title_low_dispatch(low, low_size, index, argument, &dispatch);
+    if (selected == NEXUS_V1_LOW_DISPATCH_UNAVAILABLE) goto done;
+    if (selected == NEXUS_V1_LOW_DISPATCH_REJECTED) {
+        status = NEXUS_V1_LOW_EXECUTION_REJECTED;
+    } else {
+        int ok;
+        /* Dispatch uses the live table target. Both admitted routines ignore
+         * their incoming argument. */
+        if (dispatch.target == 0x002000c2U)
+            ok = nexus_v1_title_low_mode1_execute(dm, dm_size, high, high_size,
+                low, low_size, call, context);
+        else if (dispatch.target == 0x0020017eU)
+            ok = nexus_v1_title_low_mode3_execute(dm, dm_size, high, high_size,
+                low, low_size, call, context);
+        else goto done;
+        if (!ok) goto done;
+        status = NEXUS_V1_LOW_EXECUTION_DONE;
+    }
+    memcpy(high_ram, high, high_size);
+    memcpy(low_ram, low, low_size);
+    *result = status == NEXUS_V1_LOW_EXECUTION_DONE ? 0 : UINT32_MAX;
+done:
+    free(low);
+    free(high);
+    return status;
+}
+
 static int angle_loader_header(uint32_t address)
 {
     return address >= UINT32_C(0x00200000) &&
@@ -512,6 +561,50 @@ int nexus_v1_title_outer_loader_prepare_with_state(const uint8_t *dm, size_t dm_
             &loader, target)) return 0;
     *state = loader.state;
     return 1;
+}
+
+Nexus_V1_LowExecutionResult nexus_v1_title_outer_execute(const uint8_t *dm,
+    size_t dm_size, uint8_t *high_ram, size_t high_size, uint8_t *low_ram,
+    size_t low_size, uint32_t mode, uint32_t argument,
+    Nexus_V1_TitleLoaderCall loader_error, Nexus_V1_LowErrorCall low_call,
+    void *context, Nexus_V1_TitleSystemState *system, uint32_t *result)
+{
+    uint8_t *high = NULL, *low = NULL;
+    Nexus_V1_TitleSystemState staged_system;
+    Nexus_V1_LowExecutionResult status = NEXUS_V1_LOW_EXECUTION_UNAVAILABLE;
+    uint32_t target, value;
+    if (high_size != 0x100000u || low_size != 0x100000u ||
+        !angle_dm_verified(dm, dm_size) ||
+        !angle_separate(dm, dm_size, high_ram, high_size) ||
+        !angle_separate(dm, dm_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        !angle_separate(system, sizeof(*system), dm, dm_size) ||
+        !angle_separate(system, sizeof(*system), high_ram, high_size) ||
+        !angle_separate(system, sizeof(*system), low_ram, low_size) ||
+        !angle_separate(result, sizeof(*result), system, sizeof(*system)) ||
+        !angle_separate(result, sizeof(*result), dm, dm_size) ||
+        !angle_separate(result, sizeof(*result), high_ram, high_size) ||
+        !angle_separate(result, sizeof(*result), low_ram, low_size)) return status;
+    high = malloc(high_size);
+    low = malloc(low_size);
+    if (!high || !low) goto done;
+    memcpy(high, high_ram, high_size);
+    memcpy(low, low_ram, low_size);
+    staged_system = *system;
+    if (!nexus_v1_title_outer_loader_prepare_with_state(dm, dm_size,
+            high, high_size, low, low_size, mode, loader_error, context,
+            &staged_system, &target) || target != 0x00200010U) goto done;
+    status = nexus_v1_title_low_execute(dm, dm_size, high, high_size, low, low_size,
+        mode, argument, low_call, context, &value);
+    if (status == NEXUS_V1_LOW_EXECUTION_UNAVAILABLE) goto done;
+    memcpy(high_ram, high, high_size);
+    memcpy(low_ram, low, low_size);
+    *system = staged_system;
+    *result = value;
+done:
+    free(low);
+    free(high);
+    return status;
 }
 
 int nexus_v1_title_initial_mode(const uint8_t *dm, size_t size,

@@ -164,7 +164,16 @@ def main():
             'return nexus_v1_title_low_mode1_execute(d,n,h,hs,l,ls,cb,ctx); }\n'
             '__attribute__((visibility("default"))) int execute3(const uint8_t *d,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,Nexus_V1_LowErrorCall cb,void *ctx) {'
-            'return nexus_v1_title_low_mode3_execute(d,n,h,hs,l,ls,cb,ctx); }\n')
+            'return nexus_v1_title_low_mode3_execute(d,n,h,hs,l,ls,cb,ctx); }\n'
+            '__attribute__((visibility("default"))) int execute_low(const uint8_t *d,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t i,uint32_t a,'
+            'Nexus_V1_LowErrorCall cb,void *ctx,uint32_t *r) {'
+            'return nexus_v1_title_low_execute(d,n,h,hs,l,ls,i,a,cb,ctx,r); }\n'
+            '__attribute__((visibility("default"))) int execute_outer(const uint8_t *d,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t m,uint32_t a,'
+            'Nexus_V1_TitleLoaderCall err,Nexus_V1_LowErrorCall cb,void *ctx,'
+            'Nexus_V1_TitleSystemState *s,uint32_t *r) {'
+            'return nexus_v1_title_outer_execute(d,n,h,hs,l,ls,m,a,err,cb,ctx,s,r); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
                         "-ffunction-sections", "-Wl,--gc-sections", "-I", str(root / "include"),
                         str(work / "native.c"),
@@ -620,6 +629,68 @@ def main():
         if second.low[offset:offset+8] != bytes.fromhex("000004011d2f8000"):
             raise ValueError("Second mode-three packet differs from SH-2")
         print("PASS: mode-three second packet, reset and transactional recovery")
+        execute_low = ctypes.CDLL(str(work / "native.so")).execute_low
+        execute_low.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p,
+            ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32,
+            ctypes.c_uint32, error_type, ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+        @error_type
+        def unexpected(_ctx, _event, _hp, _lp):
+            return 0
+        for index, remap, expected in ((1, None, 2), (3, None, 2), (2, 0x20017e, 2),
+                                       (4, None, 1), (0, None, 0)):
+            high_seed = bytearray(high)
+            high_seed[0x792ec:0x794ec] = b"\xff" * 512
+            high_seed[0x4be24:0x4be28] = bytes(4)
+            low_seed = bytearray(low)
+            if remap is not None:
+                low_seed[0x8fc+4*index:0x900+4*index] = remap.to_bytes(4, "big")
+            h = (ctypes.c_ubyte * len(high_seed)).from_buffer_copy(high_seed)
+            l = (ctypes.c_ubyte * len(low_seed)).from_buffer_copy(low_seed)
+            result = ctypes.c_uint32(0xabcdef01)
+            status = execute_low(source, len(dm), h, len(h), l, len(l), index,
+                                 0x12345678, unexpected, None, ctypes.byref(result))
+            if status != expected:
+                raise ValueError(f"Low execution status differs for {index}")
+            if status == 0:
+                if bytes(h) != high_seed or bytes(l) != low_seed or result.value != 0xabcdef01:
+                    raise ValueError("Unsupported target published state")
+            elif (int.from_bytes(bytes(l)[0x7f4:0x7f8], "big") != index or
+                  result.value != (0 if status == 2 else 0xffffffff)):
+                raise ValueError("Low execution return or index differs")
+            elif status == 2 and bytes(h)[0x792ec:0x792fc] == b"\xff" * 16:
+                raise ValueError("Low execution did not queue sound")
+        print("PASS: live low dispatch, remapping, rejection and execution")
+        outer = ctypes.CDLL(str(work / "native.so")).execute_outer
+        outer.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p,
+            ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32,
+            ctypes.c_uint32, callback_type, error_type, ctypes.c_void_p,
+            ctypes.POINTER(SystemState), ctypes.POINTER(ctypes.c_uint32)]
+        @callback_type
+        def loader_error(_ctx, address, hp, lp):
+            return int(address == 0x0601f50e and reset_header(source, len(dm),
+                hp, 0x100000, lp, 0x100000))
+        for mode, expected in ((1, 2), (3, 2), (0, 0)):
+            high_seed = bytearray(high)
+            high_seed[0x792ec:0x794ec] = b"\xff" * 512
+            high_seed[0x4be24:0x4be28] = bytes(4)
+            h = (ctypes.c_ubyte * len(high_seed)).from_buffer_copy(high_seed)
+            l = (ctypes.c_ubyte * len(low)).from_buffer_copy(low)
+            system = SystemState()
+            system.handlers[0] = 0x1234
+            initial_system = bytes(system)
+            result = ctypes.c_uint32(0xabcdef01)
+            status = outer(source, len(dm), h, len(h), l, len(l), mode, 0,
+                           loader_error, unexpected, None, ctypes.byref(system), ctypes.byref(result))
+            if status != expected:
+                raise ValueError(f"Outer execution status differs for mode {mode}")
+            if not status:
+                if bytes(h) != high_seed or bytes(l) != low or bytes(system) != initial_system or result.value != 0xabcdef01:
+                    raise ValueError("Unsupported outer execution published state")
+            elif (result.value != 0 or system.handlers[0] != 0x1234 or
+                  int.from_bytes(bytes(l)[0x7f4:0x7f8], "big") != mode or
+                  bytes(h)[0x792ec:0x792fc] == b"\xff" * 16):
+                raise ValueError("Outer execution did not publish loader and sound state")
+        print("PASS: outer loader through live low dispatch and system state")
 
 
 if __name__ == "__main__":

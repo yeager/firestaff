@@ -143,6 +143,30 @@ int nexus_v1_title_low_mode3_execute(const uint8_t *dm, size_t dm_size,
     Nexus_V1_LowErrorCall call, void *context);
 
 typedef enum {
+    NEXUS_V1_LOW_EXECUTION_UNAVAILABLE = 0,
+    NEXUS_V1_LOW_EXECUTION_REJECTED,
+    NEXUS_V1_LOW_EXECUTION_DONE
+} Nexus_V1_LowExecutionResult;
+
+/* Dispatch through the live low RAM table and execute the admitted
+ * index-one or index-three target. A source rejection returns FFFFFFFF;
+ * successful execution returns zero. Unsupported targets leave RAM and
+ * the result unchanged. */
+Nexus_V1_LowExecutionResult nexus_v1_title_low_execute(const uint8_t *dm,
+    size_t dm_size, uint8_t *high_ram, size_t high_size, uint8_t *low_ram,
+    size_t low_size, uint32_t index, uint32_t argument,
+    Nexus_V1_LowErrorCall call, void *context, uint32_t *result);
+
+/* Prepare the outer loader and execute its low RAM target in one
+ * transaction. The caller supplies the live low RAM image and the R5
+ * argument at the tail jump. Unsupported targets leave all state intact. */
+Nexus_V1_LowExecutionResult nexus_v1_title_outer_execute(const uint8_t *dm,
+    size_t dm_size, uint8_t *high_ram, size_t high_size, uint8_t *low_ram,
+    size_t low_size, uint32_t mode, uint32_t argument,
+    Nexus_V1_TitleLoaderCall loader_error, Nexus_V1_LowErrorCall low_call,
+    void *context, Nexus_V1_TitleSystemState *system, uint32_t *result);
+
+typedef enum {
     NEXUS_V1_TITLE_ENTRY_UNAVAILABLE = 0,
     NEXUS_V1_TITLE_ENTRY_READY,
     NEXUS_V1_TITLE_ENTRY_INVALID_HEADER_CALL,

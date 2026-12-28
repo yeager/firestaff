@@ -6556,3 +6556,13 @@ the source. An enabled sound service is delegated to the host after the
 reset. Callback rejection rolls back both work RAM images. The verifier
 checks the second packet against SH-2 instructions and exercises queue-full
 recovery and service rejection.
+
+`nexus_v1_title_outer_execute` connects loader preparation, master system
+state, the live low RAM dispatch table and the admitted mode-one and
+mode-three routines. It stages the work RAM and system state until the
+whole operation succeeds. Empty or out-of-range entries retain the source
+rejection behavior. Other target routines remain unavailable. The caller
+supplies the live low RAM image and handles external callbacks. The verifier
+covers both admitted modes, a changed table entry, rejection and rollback.
+The title session still needs a source-owned low RAM image and a connection
+to this entry point for automatic handoff.
