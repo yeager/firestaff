@@ -29179,7 +29179,8 @@ static int test_original_action_light_palette(const char *path)
     return !ok;
 }
 
-static int test_original_zokathra_transit_sensor(const char *path)
+static int test_original_zokathra_transit_sensor(const char *path,
+    uint32_t spell_id, uint8_t base_skill, uint8_t skill, uint16_t attributes)
 {
     CSB_V1_DungeonData d = {0};
     CSB_V1_RuntimeProfile p;
@@ -29280,7 +29281,7 @@ static int test_original_zokathra_transit_sensor(const char *path)
         c->Incantation[0] = 0x60; c->Incantation[1] = 0x6b;
         c->Incantation[2] = 0x6e; c->Incantation[3] = 0x76;
         if (csb_v1_runtime_cast_zokathra_pc34(
-                &p, 0, 0x006b6e76u, 0, 3, 0x3c73u, &receipt) &&
+                &p, 0, spell_id, base_skill, skill, attributes, &receipt) &&
             receipt.result == 1) {
             arrived = csb_v1_dungeon_get_first_thing(&d, level, tx, ty);
             junk_record = csb_v1_dungeon_get_thing_record(
@@ -29298,6 +29299,34 @@ done:
     csb_v1_dungeon_free(&d);
     if (ok) puts("F0412/F0267 places Zokathra without triggering the transit sensor.");
     return !ok;
+}
+
+
+/* F31 G0487 is an executable-owned table. Authenticate the entire table
+ * before supplying its Zokathra record to the original MINI transit fixture. */
+static int test_original_zokathra_spell_record(const char *mini_path,
+    const char *exe_path, int japanese)
+{
+    uint8_t table[29 * 8];
+    uint32_t hash = 2166136261u, id;
+    const uint8_t *record;
+    FILE *f = fopen(exe_path, "rb");
+    if (!f) return 77;
+    if (fseek(f, japanese ? 0x2a254L : 0x2a07cL, SEEK_SET) ||
+        fread(table, 1, sizeof(table), f) != sizeof(table)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(table); ++i)
+        hash = (hash ^ table[i]) * 16777619u;
+    if (hash != 0x9fd916c2u) return 1;
+    record = table + 24 * 8;
+    id = (uint32_t)record[0] | ((uint32_t)record[1] << 8) |
+         ((uint32_t)record[2] << 16) | ((uint32_t)record[3] << 24);
+    if (id != 0x006b6e76u || record[4] != 0 || record[5] != 3 ||
+        test_get_le16(record, 6) != 0x3c73u) return 1;
+    return test_original_zokathra_transit_sensor(mini_path, id, record[4],
+        record[5], test_get_le16(record, 6));
 }
 
 
@@ -29376,7 +29405,10 @@ int main(int argc, char **argv)
     if (argc == 3 && strcmp(argv[1], "--original-action-light-palette") == 0)
         return test_original_action_light_palette(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-zokathra-transit-sensor") == 0)
-        return test_original_zokathra_transit_sensor(argv[2]);
+        return test_original_zokathra_transit_sensor(argv[2], 0x006b6e76u, 0, 3, 0x3c73u);
+    if (argc == 5 && strcmp(argv[1], "--original-zokathra-spell-record") == 0)
+        return test_original_zokathra_spell_record(argv[2], argv[3],
+            strcmp(argv[4], "JA") == 0);
     if (argc == 3 && strcmp(argv[1], "--original-projectile-transit-sensor") == 0)
         return test_original_projectile_transit_sensor(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-pickup-compaction") == 0)

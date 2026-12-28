@@ -21551,6 +21551,20 @@ if(BUILD_TESTING)
         "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
     set_tests_properties(csb_zokathra_transit_sensor_original_E
         PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    foreach(csb_zokathra_language IN ITEMS E J)
+        if(csb_zokathra_language STREQUAL "J")
+            set(csb_zokathra_language_code JA)
+        else()
+            set(csb_zokathra_language_code EN)
+        endif()
+        add_test(NAME csb_zokathra_spell_record_original_${csb_zokathra_language}
+            COMMAND test_csb_v1_runtime_tick_accumulator --original-zokathra-spell-record
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT"
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CHTW${csb_zokathra_language}.EXP"
+            "${csb_zokathra_language_code}")
+        set_tests_properties(csb_zokathra_spell_record_original_${csb_zokathra_language}
+            PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    endforeach()
     add_test(NAME csb_projectile_transit_sensor_original_E
         COMMAND test_csb_v1_runtime_tick_accumulator --original-projectile-transit-sensor
         "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
