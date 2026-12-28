@@ -50,6 +50,10 @@ while the 2,896 blue water fragments reflected the room.
 
 ## Modern direct PQ output
 
+Metal now gets tightly packed HDR10 upload rows. A Vulkan probe
+emulating SDL Metal's upload stride reproduced the second-row
+readback failure and passed the original pixel checks after the fix.
+
 AUTO now negotiates HDR when the launch window has active HDR,
 valid SDR white and headroom above 1. The offscreen PC34 GPU probe
 reproduced the G630 cast with both automatic selection and explicit
