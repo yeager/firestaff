@@ -20046,3 +20046,12 @@ The C29 bridge now performs F0209's F0228 entry calculation before
 choosing the danger escape direction. The controlled original F31E/J
 cadence regression fails on baseline and passes after the correction.
 The full focused runtime accumulator passes.
+
+## CSB C30 visible-party movement cadence
+
+The native C30 bridge now defers a visible-party escape until the
+source half-MovementTicks interval and applies the source's optional
+facing change on deferral. Controlled original F31E/J regressions
+fail on baseline and pass after the change. The focused runtime
+accumulator passes. Other C30 branches and natural encounters remain
+outside this verification.

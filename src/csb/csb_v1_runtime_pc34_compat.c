@@ -9837,6 +9837,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
             group_thing = (uint16_t)thing;
             creature_count = (int)((flags >> 5) & 0x03u) + 1;
             creature_profile = CREATURE_GetProfile_Compat((int)thing_record[4]);
+            int c30_visible_distance = 0;
             creature_size = creature_profile
                 ? (int)(creature_profile->attributes & 0x0003u)
                 : 0;
@@ -9876,6 +9877,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                         return;
                     }
                     if (csb_v1_runtime_main_random2(profile) != 0) return;
+                    c30_visible_distance = visible_distance;
                 }
                 /* The admitted C30 route deliberately shares C29's
                  * source-defined random escape transaction below. */
@@ -9927,6 +9929,33 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                          * be too early. For non-archenemy C29, line 2217
                          * draws M004 before rejecting the direction branch,
                          * and line 2226 returns without moving or requeuing. */
+                        if (record->eventType ==
+                                DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE &&
+                            c30_visible_distance > 0 && creature_profile &&
+                            !(creature_profile->attributes & DM1_ATTR_ARCHENEMY)) {
+                            int ticks = csb_v1_runtime_creature_movement_ticks(
+                                profile, (int)thing_record[4]);
+                            if (ticks == 255) ticks = 100;
+                            if (csb_v1_runtime_c0_wander_remaining_ticks(
+                                    profile, active_state, ticks) > 0) {
+                                struct DM1CreatureInfo_Compat info;
+                                int roll = csb_v1_runtime_main_random2(profile);
+                                int smell = 0;
+                                if (F0890d_ORCH_GetCreatureInfoPc34Compat(
+                                        (int)thing_record[4], &info))
+                                    smell = (info.ranges >> 8) & 15;
+                                /* F0209:2217-2226 can turn a C30 group
+                                 * toward the rejected candidate without
+                                 * moving or scheduling another C37. */
+                                if (!roll || c30_visible_distance <= smell)
+                                    csb_v1_runtime_set_active_group_direction_group(
+                                        profile, group_thing, thing_record,
+                                        record->mapIndex, record->mapX,
+                                        record->mapY, direction, creature_count,
+                                        creature_size);
+                                return;
+                            }
+                        }
                         if (record->eventType ==
                                 DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE &&
                             creature_profile &&

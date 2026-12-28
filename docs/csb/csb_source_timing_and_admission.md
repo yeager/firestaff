@@ -90,3 +90,20 @@ and deferred RNG state at byte wrap, plus movement at the half-tick
 boundary. Both editions fail against baseline and pass after the change.
 The focused runtime accumulator passes. Natural encounter timing and
 other F0209 event types remain outside this correction.
+
+## C30 visible-party escape cadence
+
+ReDMCSB `GROUP.C` F0209:2027–2044 and 2168–2184 applies the
+half-MovementTicks cadence after a visible-party C30 passes both
+random gates. A non-archenemy with a legal direction can be too
+early to move. Lines 2217–2226 still consume M004 and may turn the
+group when that draw is zero or the visible party is within smell
+range. No C37 is scheduled on that return.
+
+The CSB bridge now handles this bounded visible-party case before
+moving. Original F31E/J dungeon tests control a single Mummy on an
+original group square, test both turning outcomes at byte wrap and
+verify movement at the half-tick boundary. Both editions fail against
+baseline and pass with the fix. First-gate-zero, archenemy and
+blocked-direction cases remain outside this correction. Natural
+projectile encounters have not been compared.
