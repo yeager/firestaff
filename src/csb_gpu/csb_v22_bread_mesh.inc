@@ -1191,7 +1191,7 @@ static const Point bread_points[] = {
     {-6.2406883f,5.3755342f,5.8000000f},
     {7.1074222f,10.7051046f,-5.8000000f},
 };
-static const struct { unsigned short a,b,c; unsigned char material; }
+static const FoodFace
 bread_faces[] = {
     {0,1,37,0},
     {0,37,36,0},

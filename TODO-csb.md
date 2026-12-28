@@ -4929,3 +4929,7 @@ Review leaf depth and natural throws.
 ## CSB G524 bread review
 
 Review scoring and depth during natural play.
+
+## CSB G569 Worm Round review
+
+Review bore depth and folds during natural throws.

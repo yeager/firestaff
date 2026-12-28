@@ -59,6 +59,14 @@ static void check_food_contour(const float *vertices, int count, int subtype)
         {0,24,-1,-1},{0,24,-1,-1},{0,24,-1,-1},{0,24,-1,-1},{0,24,-1,-1},
         {0,24,-1,-1},{1,23,-1,-1},{2,22,-1,-1},{4,19,-1,-1},{9,15,-1,-1}
     };
+    static const int worm[23][4] = {
+        {10,16,-1,-1},{6,20,-1,-1},{4,22,-1,-1},{3,23,-1,-1},
+        {2,24,-1,-1},{2,25,-1,-1},{1,25,-1,-1},{1,25,-1,-1},
+        {0,26,-1,-1},{0,26,-1,-1},{0,26,-1,-1},{0,26,-1,-1},
+        {0,26,-1,-1},{0,26,-1,-1},{0,26,-1,-1},{0,26,-1,-1},
+        {1,25,-1,-1},{1,25,-1,-1},{2,24,-1,-1},{3,23,-1,-1},
+        {4,22,-1,-1},{6,20,-1,-1},{10,16,-1,-1}
+    };
     static const struct {
         int width, height, centre, vertices;
         unsigned bands;
@@ -67,14 +75,19 @@ static void check_food_contour(const float *vertices, int count, int subtype)
         {19,13,7,8700,15,apple},
         {27,10,13,14460,15,corn},
         {27,16,12,7128,15,bread},
-        {29,15,12,12552,7,cheese}
+        {29,15,12,12552,7,cheese},
+        {30,23,13,17664,255,worm}
     };
-    assert(subtype >= 29 && subtype <= 32);
-    int index = subtype-29;
+    assert((subtype >= 29 && subtype <= 32) || subtype == 34);
+    int index = subtype == 34 ? 4 : subtype-29;
     int width = cases[index].width, height = cases[index].height;
     int centre = cases[index].centre;
     assert(count == cases[index].vertices);
-    unsigned rows[16] = {0}, bands = 0;
+    unsigned rows[23] = {0}, bands = 0;
+    int band_count = subtype == 34 ? 8 : 4;
+    int centre_band[23] = {0};
+    float depth[23];
+    for (int y = 0; y < height; ++y) depth[y] = -INFINITY;
     for (int i = 0; i < count; i += 3) {
         const float *p = vertices+i*8;
         float a = p[8]-p[0], b = p[9]-p[1], c = p[10]-p[2];
@@ -84,16 +97,30 @@ static void check_food_contour(const float *vertices, int count, int subtype)
             const float *v = p+j*8;
             assert(nx*v[5]+ny*v[6]+nz*v[7] > 0);
             assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-            bands |= 1u << (unsigned)(4*v[3]);
+            bands |= 1u << (unsigned)(band_count*v[3]);
         }
-        if (nz >= 0) continue;
+        if (nz <= 0) continue;
         for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
             float dx = (x-centre)*0.9f/82-p[0], dy = (height-0.5f-y)*0.9f/82-p[1];
             float u = dx*e-dy*d, v = a*dy-b*dx;
-            if (u <= 0 && v <= 0 && u+v >= nz) rows[y] |= 1u<<x;
+            if (u < 0 || v < 0 || u+v > nz) continue;
+            rows[y] |= 1u<<x;
+            if (subtype == 34 && x == centre) {
+                float z = p[2]+(u*c+v*f)/nz;
+                if (z > depth[y]) {
+                    depth[y] = z;
+                    centre_band[y] = (int)(band_count*p[3]);
+                }
+            }
         }
     }
     assert(bands == cases[index].bands);
+    if (subtype == 34) {
+        /* C173 cut surface, pale border, recessed channel and red wall. */
+        assert(centre_band[2] >= 3 && centre_band[2] <= 5);
+        assert(centre_band[4] == 6 && centre_band[5] == 7);
+        assert(depth[5] < depth[4] && centre_band[17] == 0);
+    }
     int differences = 0;
     for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
         const int *s = cases[index].spans[y];
@@ -230,7 +257,7 @@ int main(void)
             height = fmaxf(height, v[1]);
         }
         assert(fabsf(height - 0.9f*food_heights[subtype-29]/82.0f) < 0.00001f);
-        if (subtype <= 32) {
+        if (subtype <= 32 || subtype == 34) {
             check_food_contour(front, n, subtype);
             assert(!csb_v22_shared_food_build(subtype, front, (size_t)n*8u-1, &n));
         }

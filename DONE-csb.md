@@ -15640,3 +15640,10 @@ GPT-6.3 Astra authored a Bob cut loaf using the shared scored style.
 All 432 sampled front contours matched both original editions after
 excluding shadow. Floor and flight GL and DM1 food CPU/GL tests passed.
 Depth and scoring remain inferred pending natural visual review.
+
+## CSB G569 Worm Round
+
+GPT-6.3 Astra authored a Bob ring with an open bore, green cut face and
+red shell. All 690 sampled contour points matched both editions.
+Floor and flight GL and DM1 food CPU/GL tests passed. Bore depth and
+folds are inferred and natural throws remain open.

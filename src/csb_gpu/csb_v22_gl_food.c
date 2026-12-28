@@ -7,34 +7,43 @@ typedef struct { float x, y, z; } Point;
 #include "csb_v22_corn_husk_mesh.inc"
 #include "csb_v22_cheese_wax_mesh.inc"
 #include "csb_v22_apple_stem_mesh.inc"
+typedef struct { unsigned short a, b, c; unsigned char material; } FoodFace;
 #include "csb_v22_bread_mesh.inc"
+#include "csb_v22_worm_round_mesh.inc"
 
 /* ReDMCSB DUNGEON.C G0237:239 and DUNVIEW.C G0209:1449,
  * F0115:4927-4933 select G524. The F31 loaf has a straight cut face
- * (G047, C170) and a raised lip above the lower crust. */
-static int bread_build(float *vertices, size_t capacity, int *vertex_count)
+ * (G047, C170) and a raised lip above the lower crust.
+ * G0237:242 and G0209:1494 select G569 for C173. Both F31 editions
+ * show a green cut surface, a dark bore and a red outer wall. */
+static int cut_food_build(int subtype, float *vertices, size_t capacity, int *vertex_count)
 {
-    enum { FACES = sizeof(bread_faces)/sizeof(bread_faces[0]) };
-    if (capacity < FACES*3u*8u) return 0;
+    const int worm = subtype == 34;
+    const Point *points = worm ? worm_round_points : bread_points;
+    const FoodFace *faces = worm ? worm_round_faces : bread_faces;
+    size_t count = worm ? sizeof(worm_round_faces)/sizeof(*faces) :
+                          sizeof(bread_faces)/sizeof(*faces);
+    const float width = worm ? 27 : 26, depth = worm ? 28 : 12;
+    const float height = worm ? 23 : 16, bands = worm ? 8 : 4;
+    if (capacity < count*3u*8u) return 0;
     const float unit = 0.9f/82;
-    for (unsigned i = 0; i < FACES; ++i) {
-        Point p[] = {bread_points[bread_faces[i].a],bread_points[bread_faces[i].b],
-                     bread_points[bread_faces[i].c]};
+    for (size_t i = 0; i < count; ++i) {
+        Point p[] = {points[faces[i].a],points[faces[i].b],points[faces[i].c]};
         Point a = {p[1].x-p[0].x,p[1].y-p[0].y,p[1].z-p[0].z};
         Point b = {p[2].x-p[0].x,p[2].y-p[0].y,p[2].z-p[0].z};
         float x = a.y*b.z-a.z*b.y, y = a.z*b.x-a.x*b.z, z = a.x*b.y-a.y*b.x;
         float inv = 1.0f/sqrtf(x*x+y*y+z*z);
         for (int j = 0; j < 3; ++j) {
             float *v = vertices+(i*3+j)*8u;
-            float u = fabsf(x) > fabsf(z) && fabsf(x) > fabsf(y) ? p[j].z/12 : p[j].x/26;
-            float t = fabsf(y) > fabsf(z) && fabsf(y) >= fabsf(x) ? p[j].z/12 : p[j].y/16-0.5f;
+            float u = fabsf(x) > fabsf(z) && fabsf(x) > fabsf(y) ? p[j].z/depth : p[j].x/width;
+            float t = fabsf(y) > fabsf(z) && fabsf(y) >= fabsf(x) ? p[j].z/depth : p[j].y/height-0.5f;
             v[0] = p[j].x*unit; v[1] = p[j].y*unit; v[2] = p[j].z*unit;
-            v[3] = (bread_faces[i].material+0.5f+0.92f*u)*0.25f;
+            v[3] = (faces[i].material+0.5f+0.92f*u)/bands;
             v[4] = 0.5f+0.96f*t;
             v[5] = x*inv; v[6] = y*inv; v[7] = z*inv;
         }
     }
-    *vertex_count = FACES*3;
+    *vertex_count = (int)count*3;
     return 1;
 }
 
@@ -249,7 +258,8 @@ int csb_v22_shared_food_build(int subtype, float *vertices, size_t capacity,
 {
     static const int height[8] = {13,10,16,15,24,23,11,10};
     if (subtype < 29 || subtype > 36 || !vertices || !vertex_count) return 0;
-    if (subtype == 31) return bread_build(vertices, capacity, vertex_count);
+    if (subtype == 31 || subtype == 34)
+        return cut_food_build(subtype, vertices, capacity, vertex_count);
     const DM1ModernItemImport *asset = dm1_modern_item_import_checked(10, subtype);
     if (!asset || asset->rest->indexCount > capacity / 8u ||
         asset->materialCount > 4) return 0;
@@ -279,10 +289,7 @@ int csb_v22_shared_food_textures(int subtype, const uint8_t palette[16][3],
 {
     if (subtype < 29 || subtype > 36 || !palette || !color || !detail ||
         capacity < CSB_V22_CHEST_TEXTURE_BYTES) return 0;
-    const DM1ModernItemImport *asset = subtype == 31 ? NULL :
-        dm1_modern_item_import_checked(10, subtype);
-    if (subtype != 31 && (!asset || asset->materialCount > 4)) return 0;
-    int nearest[4] = {0};
+    int nearest[8] = {0};
     for (int i = 0; i < 16; ++i)
         for (int c = 0; c < 3; ++c) if (palette[i][c] > 63) return 0;
     if (subtype == 29) {
@@ -297,24 +304,38 @@ int csb_v22_shared_food_textures(int subtype, const uint8_t palette[16][3],
     } else if (subtype == 32) {
         /* Native G525 rind, darker heel and red wax. */
         nearest[0] = 5; nearest[1] = 3; nearest[2] = 8;
-    } else for (unsigned m = 0; m < asset->materialCount; ++m) {
-        float best = INFINITY;
-        for (int i = 0; i < 16; ++i) {
-            float error = 0;
-            for (int c = 0; c < 3; ++c) {
-                float s = palette[i][c] / 63.0f;
-                float linear = s <= 0.04045f ? s/12.92f : powf((s+0.055f)/1.055f, 2.4f);
-                float d = linear-asset->materials[m].baseColor[c];
-                error += d*d;
+    } else if (subtype == 34) {
+        nearest[0] = 8; nearest[1] = 5; nearest[2] = 3; nearest[3] = 7;
+        nearest[4] = 6; nearest[5] = 11; nearest[6] = 13; nearest[7] = 1;
+    } else {
+        const DM1ModernItemImport *asset = dm1_modern_item_import_checked(10, subtype);
+        if (!asset || asset->materialCount > 4) return 0;
+        for (unsigned m = 0; m < asset->materialCount; ++m) {
+            float best = INFINITY;
+            for (int i = 0; i < 16; ++i) {
+                float error = 0;
+                for (int c = 0; c < 3; ++c) {
+                    float s = palette[i][c] / 63.0f;
+                    float linear = s <= 0.04045f ? s/12.92f : powf((s+0.055f)/1.055f, 2.4f);
+                    float d = linear-asset->materials[m].baseColor[c];
+                    error += d*d;
+                }
+                if (error < best) { best = error; nearest[m] = i; }
             }
-            if (error < best) { best = error; nearest[m] = i; }
         }
     }
     for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) {
         size_t i = ((size_t)y*128u+x)*4u;
-        int material = x / 32;
+        int material = x / (subtype == 34 ? 16 : 32);
         float shade = 0.72f + 0.28f*(float)(x % 32)/31.0f;
-        if (subtype == 31) {
+        if (subtype == 34) {
+            float grain = cosf(4*x-7*y)*sinf(5*x+3*y);
+            shade = 0.93f+0.06f*grain;
+            detail[i] = (uint8_t)(128+grain*10);
+            detail[i+1] = (uint8_t)(128+cosf(4*x+7*y)*12);
+            detail[i+2] = 254;
+            detail[i+3] = (uint8_t)((material < 3 ? 136 : 93)+grain*9);
+        } else if (subtype == 31) {
             float grain = sinf(17*x+3*y)*cosf(11*y-2*x);
             float pore = material == 2 && grain < -0.75f ? 0.34f : 0;
             shade = 0.91f + 0.08f*grain - pore;
