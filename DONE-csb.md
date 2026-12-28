@@ -17315,3 +17315,28 @@ records, assigns distinct packed cells and drops an object through the
 alcove path. The corrected runtime rotates the run; the prior runtime
 leaves the first sensor in place. The local accumulator suite passed.
 Natural multi-sensor encounters and other local effects remain unreviewed.
+
+## CSB Modern Armoured Worm pose heights
+
+ReDMCSB DUNVIEW.C G0219:1642 and F0115:5321-5346 select G631..634.
+The original English and Japanese frames decoded identically at 62x59,
+112x43, 57x58 and 64x67. The shared mesh previously had the same
+59-row height for every pose. The CSB adapter now applies 59 rows at
+rest from the front, 43 from either side, 58 from behind and 67 when
+striking from the front. Side and rear aspects take precedence over a
+strike. The adapter adjusts normals with the height scale.
+
+The focused geometry regression failed on the old adapter and passed
+after the change. The original F31 material and scene Things checks
+passed for both editions. Bob strict checks passed for both shared poses.
+The mesh and DM1 code are unchanged.
+
+Private GL checks used the checksum-verified F31E/J MINI.DAT dungeon
+tails. Map 4 has C15 groups at (21,18), (23,18) and (22,13). The map
+order 15, 3, 9, 0 selected LIGHT0 replacement sets 0 and 2 for slots
+9 and 10. Cameras at (20,18) looking east and (24,18) looking west
+showed placed groups. A separate diagnostic facing and attack override
+for 0x1097 showed the lower side profile and raised jaws. The frontal
+rest view from (20,18) remained unchanged in F31E. Wall intersections
+and rejected nearby camera views remain open. No natural attack timing
+or matching Tsugaru encounter was verified.

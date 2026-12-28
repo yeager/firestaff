@@ -4054,6 +4054,15 @@ area of the GPU capture. Verify a real Worm encounter, source cell
 placement and occlusion, then compare matched emulator frames after M11
 integration. The F31 startup maps contain only Rockpile and Mummy groups.
 
+
+## V2.2 live Armoured Worm corridor verification
+
+Check the C15 Armoured Worm tail against the corridor walls. The F31E
+map 4 camera at (24,18) looking west still shows the foreground tail
+entering the left wall. Review both side orientations, body segmentation
+and group spacing. Investigate rejected views at (22,18) looking east
+and west. Verify movement and attack timing against a live F31 encounter.
+
 ## V2.2 live Ant Man verification
 
 Compare C16 movement, the leading foot, the club swing and the active

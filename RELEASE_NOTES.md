@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- CSB Modern Armoured Worms have a lower side profile and raise their jaws higher when attacking from the front.
 - CSB Modern Vexirks wear the original yellow waist tie, keep red eyes, raise red hands beneath yellow sparks and reach the original casting height relative to rest.
 - CSB Modern adds source-light-aware diffuse bounce to grazing dungeon walls.
 - CSB Modern ambient haze dims with the dungeon lighting palette.

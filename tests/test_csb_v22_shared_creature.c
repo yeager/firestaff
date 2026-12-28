@@ -75,6 +75,23 @@ int main(void)
                     assert(count != reference_count);
                 else
                     assert(count == reference_count);
+                if (type == 15) {
+                    /* F31E/J G631..634. Only the front has a strike view. */
+                    const int heights[] = {58, 43, 59, 43};
+                    int pixels = direction == 2 && attack ? 67 : heights[direction];
+                    float top = 0;
+                    for (int i = 0; i < count; ++i)
+                        top = fmaxf(top, vertices[i*8+1]);
+                    assert(fabsf(top - pixels * 0.9f/82.0f) < 0.0001f);
+                    if (direction != 2 && attack) {
+                        assert(csb_v22_shared_creature_build(type, direction, 0,
+                            reference, capacity, &reference_count));
+                        assert(reference_count == count);
+                        assert(memcmp(vertices, reference, count*8u*sizeof(float)) == 0);
+                        assert(csb_v22_shared_creature_build(type, 2, 0,
+                            reference, capacity, &reference_count));
+                    }
+                }
                 if (type == 8 && !attack)
                     assert(memcmp(vertices, reference, (size_t)count * 8u * sizeof(float)) == 0);
                 else if (count == reference_count && (direction != 2 || attack))

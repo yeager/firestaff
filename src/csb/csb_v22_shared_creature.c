@@ -134,6 +134,9 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         int pose = delta & 1 ? 1 : delta == 2 && attack ? 2 : 0;
         return slot_mesh_build(&muncher[pose], 2, delta == 0, vertices, capacity, vertex_count);
     }
+    /* ReDMCSB DUNVIEW.C G0219:1642, F0115:5321-5346. G632 and
+     * G633 take precedence over the front-only G634 strike. */
+    if (type == 15 && delta != 2) attack = 0;
     cs = cosine[delta];
     sn = sine[delta];
     mesh = (DM1ModernCreatureMesh *)malloc(sizeof(*mesh));
@@ -151,10 +154,16 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     /* ReDMCSB DUNVIEW.C G0219:1641, F0115:5319-5394. F31E/J
      * G627..629 are 49 px high. G630 reaches 56 with raised sparks.
      * The shared builder normalizes each pose independently. */
-    const float rise = type == 1 ? (attack ? 67.0f/64.0f : 1.0f) :
+    float rise = type == 1 ? (attack ? 67.0f/64.0f : 1.0f) :
                        type == 11 ? (attack ? 99.0f/80.0f : 1.0f) :
                        type == 14 && attack ? 56.0f/49.0f :
                        type == 20 ? (attack ? 1.0f : 26.0f/80.0f) : 1.0f;
+    if (type == 15) {
+        /* Both shared poses span 1.8 units. F31E/J G631..634 use
+         * 59/43/58/67 rows, including a distinct rear height. */
+        const float heights[] = {58, 43, 59, 43};
+        rise = (attack ? 67.0f : heights[delta]) / shared_creatures[asset].height;
+    }
     for (unsigned i = 0; i < mesh->indexCount; ++i) {
         const unsigned index = mesh->indices[i];
         if (index >= mesh->vertexCount) { free(mesh); return 0; }
