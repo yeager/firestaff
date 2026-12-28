@@ -232,6 +232,33 @@ tolerance as temporal reprojection. F31E/J standard and wide GPU tests
 passed on default and software GL. The tests cover rendering and blur
 precision, with natural depth-edge quality still open for visual review.
 
+## CSB Modern blur across depth boundaries
+
+The motion and aperture filters previously tested one nearest depth,
+then read a color that could include three other texels. On filtered
+HDR scenes each tap now compares all four depths with the local
+projected plane. The renderer weights compatible colors by their
+coverage and retains hardware interpolation within continuous surfaces.
+At native resolution without temporal AA, aperture depth and color
+come from the same nearest texel.
+
+ReDMCSB DUNVIEW.C F0111 lines 4301–4336 draws doors with transparent
+index 10. The G248 door GL test puts controlled contrasting colors and
+depths on the bars and openings of the original F31E/J mask. The old
+sampling rule mixed the opposite surface into all 8,904 boundary
+samples out of 67,584. Both filters now preserve the expected color
+at all samples on the default and software drivers. The sloped-plane
+test verifies partial and rejected diagonal contributions. Both
+drivers passed the temporal, contact, aperture and original Modern
+GL probes. This isolates blur taps from the earlier scene upscale.
+
+A short F31E Couatl check at 640×400 alternated the projection with
+temporal AA, 0.15 motion blur, 0.65 depth of field and 70 percent
+scene scale. Median draw time including readback changed from 2.68
+to 3.19 ms on the default driver and 4.59 to 5.70 ms in software.
+These medians cover three 12-frame runs after three warm-ups.
+Natural motion and sustained high-resolution performance remain open.
+
 ## CSB F0266 same-cell projectile pair
 
 F0266 admits two nonexplosive kinetic C49s in one source or destination

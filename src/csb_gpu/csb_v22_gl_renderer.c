@@ -771,11 +771,12 @@ static const char display_fragment_source[] =
     "uniform float use_contact_map;"
     "uniform float exposure,bloom_strength,motion_blur_strength,history_ready,contact_occlusion_strength;"
     "uniform float hdr_headroom;"
-    "uniform float dof_strength,dof_has_focus;"
+    "uniform float dof_strength,dof_has_focus;uniform bool dof_linear;"
     "uniform vec4 dof_projection_z;uniform float dof_pixels_per_unit;"
     "uniform vec2 jitter_delta_uv,display_extent;\n"
 #include "csb_v22_dof_glsl.inc"
 #include "csb_v22_post_glsl.inc"
+#include "csb_v22_blur_glsl.inc"
 #include "csb_v22_contact_glsl.inc"
     "void main(){vec2 sample_uv=vec2(uv.x,1.0-uv.y);"
     "vec3 radiance=post_spatial_resolve(hdr_scene,sample_uv,display_extent);\n"
@@ -791,19 +792,16 @@ static const char display_fragment_source[] =
     "ivec2 dc=clamp(ivec2(sample_uv*vec2(ds)),ivec2(0),ds-1);"
     "float center_depth=texelFetch(scene_depth,dc,0).r;"
     "vec2 slope=post_depth_plane(scene_depth,dc,ds,center_depth);"
-    "vec3 total=radiance;float count=1.0;"
+    "vec4 total=vec4(radiance,1.0);"
     "int taps=clamp(int(ceil(length(velocity/px)/2.0)),4,8);"
     "for(int k=1;k<=8;k++){if(k>taps)break;"
     "vec2 p=sample_uv-velocity*(float(k)/float(taps));"
     "if(all(greaterThanEqual(p,vec2(0.0)))&&all(lessThanEqual(p,vec2(1.0)))){"
-    "ivec2 sc=clamp(ivec2(p*vec2(ds)),ivec2(0),ds-1);"
-    "float sd=texelFetch(scene_depth,sc,0).r;"
-    "if(post_depth_matches(sd,center_depth,slope,vec2(sc-dc))){"
-    "total+=texture(hdr_scene,p).rgb;count+=1.0;}}}"
-    "radiance=total/count;}}}\n"
+    "total+=post_blur_tap(hdr_scene,scene_depth,p,ds,dc,center_depth,slope,false);}}"
+    "radiance=total.rgb/total.a;}}}\n"
     /* Gather a depth-compatible disc using a bounded thin-lens
      * approximation. The focus is the visible upper-body proxy. */
-     "if(dof_strength>0.0&&dof_has_focus>0.5){"
+    "if(dof_strength>0.0&&dof_has_focus>0.5){"
     "float dof_focus_depth=texelFetch(focus_scene,ivec2(0),0).r;"
     "if(dof_focus_depth>=0.0){"
     "ivec2 ds=textureSize(scene_depth,0);"
@@ -819,18 +817,20 @@ static const char display_fragment_source[] =
     "radius=floor(radius*16.0+0.5)/16.0;"
     "if(radius>0.75){vec2 px=1.0/display_extent;"
     "vec2 slope=post_depth_plane(scene_depth,dc,ds,depth);"
-    "vec3 sum=radiance*2.0;float weight=2.0;"
+    "vec4 sum=vec4(radiance,1.0)*2.0;"
     "int taps=radius>4.0?16:8;"
     "for(int k=0;k<16;k++){if(k>=taps)break;"
     "int index=taps==8&&k>=4?k+8:k;"
     "vec2 p=sample_uv+post_bokeh_offset(index)*px*radius;"
     "if(all(greaterThanEqual(p,vec2(0.0)))&&all(lessThanEqual(p,vec2(1.0)))){"
-    /* Resolve exact texel-edge ties consistently. */
-    "ivec2 sc=clamp(ivec2((p+px*0.001)*vec2(ds)),ivec2(0),ds-1);"
+    "if(dof_linear){sum+=post_blur_tap(hdr_scene,scene_depth,p,ds,dc,depth,slope,true);}"
+    /* Native non-temporal color uses nearest filtering. Read the same
+     * texel as depth, resolving boundary ties consistently. */
+    "else{ivec2 sc=clamp(ivec2((p+px*0.001)*vec2(ds)),ivec2(0),ds-1);"
     "float sd=texelFetch(scene_depth,sc,0).r;"
     "float w=post_depth_weight(sd,depth,slope,vec2(sc-dc));"
-    "sum+=texture(hdr_scene,p).rgb*w;weight+=w;}}"
-    "radiance=mix(radiance,sum/weight,smoothstep(0.75,1.5,radius));}}}\n"
+    "sum+=vec4(texelFetch(hdr_scene,sc,0).rgb,1)*w;}}}"
+    "radiance=mix(radiance,sum.rgb/sum.a,smoothstep(0.75,1.5,radius));}}}\n"
     "if(contact_occlusion_strength>0.0){"
     "float center=texture(scene_depth,sample_uv).r;"
     "float scale=max(fwidth(center),0.00005);"
@@ -3802,6 +3802,9 @@ static int draw_internal(
         glActiveTexture(GL_TEXTURE5);
         glBindTexture(GL_TEXTURE_2D, state->focus_color);
         glUniform1i(glGetUniformLocation(state->display_program, "focus_scene"), 5);
+        glUniform1i(glGetUniformLocation(state->display_program, "dof_linear"),
+                    state->temporal_aa || state->width != state->scene_width ||
+                    state->height != state->scene_height);
         glUniform1f(glGetUniformLocation(state->display_program, "dof_strength"),
                     state->depth_of_field_strength);
         glUniform1f(glGetUniformLocation(state->display_program, "dof_has_focus"),

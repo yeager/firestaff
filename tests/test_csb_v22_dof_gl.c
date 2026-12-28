@@ -15,7 +15,14 @@ static const char fragment[] =
     "uniform sampler2D depth_map,spatial_scene;\n"
 #include "../src/csb_gpu/csb_v22_dof_glsl.inc"
 #include "../src/csb_gpu/csb_v22_post_glsl.inc"
-    "void main(){if(post_test==7){color=vec4(post_spatial_resolve(spatial_scene,velocity,extent),1);return;}"
+#include "../src/csb_gpu/csb_v22_blur_glsl.inc"
+    "void main(){if(post_test>=8){"
+    "ivec2 ds=textureSize(spatial_scene,0),dc=ivec2(1);"
+    "float d=texelFetch(spatial_scene,dc,0).r;"
+    "vec2 slope=post_depth_plane(spatial_scene,dc,ds,d);"
+    "color=post_blur_tap(spatial_scene,spatial_scene,vec2(0.5)+velocity/vec2(ds),"
+    "ds,dc,d,slope,post_test==9);return;}"
+    "if(post_test==7){color=vec4(post_spatial_resolve(spatial_scene,velocity,extent),1);return;}"
     "if(post_test==6){ivec2 p=ivec2(extent),ds=textureSize(depth_map,0);"
     "ivec2 q=clamp(p+ivec2(velocity),ivec2(0),ds-1);"
     "float c=texelFetch(depth_map,p,0).r,sd=texelFetch(depth_map,q,0).r;"
@@ -329,6 +336,37 @@ int main(void)
         glDrawArrays(GL_TRIANGLES,0,3);
         glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
         if (glGetError()!=GL_NO_ERROR || fabsf(pixel[0]-4.0f)>0.0001f) goto cleanup;
+        /* A subpixel sample on a sloped plane includes the diagonal
+         * texel with weight 1/16. Check partial aperture support, a
+         * rejected diagonal and a fully occluded sample. */
+        static const struct { float jump, offset, motion, aperture; } taps[] = {
+            {0, 0.25f, 1, 1}, {0.00375f, 0.25f, 0, 0.5f},
+            {0.4f, 0.25f, 0, 0}, {0.4f, 1, 0, 0}
+        };
+        for (unsigned j=0;j<sizeof(taps)/sizeof(taps[0]);++j) {
+            for (int i=0;i<9;++i) {
+                samples[4*i]=0.5f+(i%3-1)*0.004f-(i/3-1)*0.002f;
+                samples[4*i+1]=i==8?1.0f:0.0f;
+            }
+            samples[4*8]+=taps[j].jump;
+            glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,3,3,0,GL_RGBA,GL_FLOAT,samples);
+            glUniform2f(glGetUniformLocation(program,"velocity"),taps[j].offset,taps[j].offset);
+            for (int aperture=0;aperture<2;++aperture) {
+                float weight=aperture?taps[j].aperture:taps[j].motion;
+                float diagonal=taps[j].offset*taps[j].offset;
+                glUniform1i(glGetUniformLocation(program,"post_test"),8+aperture);
+                glDrawArrays(GL_TRIANGLES,0,3);
+                glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+                if (glGetError()!=GL_NO_ERROR ||
+                    !isfinite(pixel[1]) || !isfinite(pixel[3]) ||
+                    fabsf(pixel[1]-weight*diagonal)>0.0001f ||
+                    fabsf(pixel[3]-(1-diagonal+weight*diagonal))>0.0001f) {
+                    fprintf(stderr,"Blur tap %u aperture %d: green %.5f weight %.5f\n",
+                            j,aperture,pixel[1],pixel[3]);
+                    goto cleanup;
+                }
+            }
+        }
         glActiveTexture(GL_TEXTURE0);
     }
     puts("CSB DOF and spatial resolve GLSL passed");

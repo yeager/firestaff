@@ -87,8 +87,10 @@ Compare G542 floor and flight views in a natural encounter with Tsugaru.
 
 ## CSB Modern aperture review
 
-Inspect bright out-of-focus objects and depth boundaries in natural scenes.
-The disk is a bounded approximation and does not model lens aberrations.
+Review the final image around moving bars and partially obscured
+creatures at changing scene scales. The depth-filtering check isolates
+individual samples with controlled depths. The aperture disk remains
+a bounded approximation without lens aberrations.
 
 ## CSB F0266 occupied-cell follow-up
 

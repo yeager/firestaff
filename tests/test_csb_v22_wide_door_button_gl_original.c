@@ -53,8 +53,15 @@ static int check_door_materials(const uint8_t *indices,
         "uniform sampler2D atlas,details;uniform float crop;uniform vec4 panel;"
         "out vec4 color;"
 #include "../src/csb_gpu/csb_v22_grate_mask_glsl.inc"
+#include "../src/csb_gpu/csb_v22_post_glsl.inc"
+#include "../src/csb_gpu/csb_v22_blur_glsl.inc"
         "void main(){vec4 r=vec4(0.5/96.0,0.5/88.0,95.5/96.0,87.5/88.0);"
         "vec4 m=r;vec2 uv=gl_FragCoord.xy/vec2(384,176);"
+        "if(crop< -1.5){ivec2 ds=textureSize(atlas,0),dc=ivec2(uv*vec2(ds));"
+        "vec4 center=texelFetch(atlas,dc,0);"
+        "vec4 m=post_blur_tap(atlas,atlas,uv,ds,dc,center.r,vec2(0),false);"
+        "vec4 a=post_blur_tap(atlas,atlas,uv,ds,dc,center.r,vec2(0),true);"
+        "color=vec4(m.b/max(m.a,0.001),a.b/max(a.a,0.001),center.b,min(m.a,a.a));return;}"
         "if(crop<0.0){"
         /* Include a central ray exactly on the leaf join. */
         "if(gl_FragCoord.x==192.5)uv.x=0.5;"
@@ -186,6 +193,28 @@ static int check_door_materials(const uint8_t *indices,
     }
     printf("G248 split shadow: %d shared samples, %d seams\n",across,seams);
     if (across<100 || seams) goto done;
+    /* Use the real G248 openings with controlled foreground and
+     * background depths in red and contrasting colors in blue. An
+     * interpolated tap must not admit light through an opaque bar. */
+    for (int i=0;i<SW*SH*4;i+=4) {
+        rgba[i]=rgba[i+3]?64:192;
+        rgba[i+2]=rgba[i+3];
+    }
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,SW,SH,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba);
+    glUniform1f(crop_location,-2.0f);
+    glDrawArrays(GL_TRIANGLES,0,3);
+    glReadPixels(0,0,TW,TH,GL_RGBA,GL_UNSIGNED_BYTE,plain);
+    if (glGetError()!=GL_NO_ERROR) goto done;
+    int motion=0, aperture=0, partial=0;
+    for (int k=0;k<TW*TH*4;k+=4) {
+        motion+=plain[k]!=plain[k+2];
+        aperture+=plain[k+1]!=plain[k+2];
+        if (!plain[k+3]) goto done;
+        partial+=plain[k+3]<255;
+    }
+    printf("G248 blur leaks: motion=%d aperture=%d partial=%d\n",motion,aperture,partial);
+    if (motion || aperture || partial!=fractional) goto done;
+    for (int i=0;i<SW*SH*4;i+=4) rgba[i]=rgba[i+2]=0;
     /* Transparent texels have zero detail. Filtering must not invert
      * the visible iron's normal or introduce a polished rim. */
     if (!csb_v22_live_material_build_f31(profile,palette,&material)) goto done;
