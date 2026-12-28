@@ -15444,3 +15444,10 @@ supported kinetic C14s in intrusive-list order. The focused suite passed
 6,160 checks, including all 16 grace masks for four projectiles. The baseline
 failed 71 assertions. Related F31E/J group-record probes passed. Natural
 combat timing and magical projectiles remain open.
+
+## CSB magical projectile grace events
+
+Ordered F0266 scans now also skip C48-owned magical C14s. All 16 grace
+masks passed in the focused 6,160-check suite. The previous runtime failed
+75 cases. Related F31E/J group-record probes passed. Natural magic combat
+remains unverified.

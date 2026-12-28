@@ -22230,6 +22230,10 @@ static void test_csb_f0225_mixed_four(void)
             input.mapX = i < source_count ? 1 : 2;
             input.cell = cells[i];
             input.firstMoveGraceFlag = (grace_mask >> i) & 1;
+            input.category = input.firstMoveGraceFlag
+                ? PROJECTILE_CATEGORY_MAGICAL : PROJECTILE_CATEGORY_KINETIC;
+            input.subtype = input.firstMoveGraceFlag
+                ? PROJECTILE_SUBTYPE_FIREBALL : PROJECTILE_SUBTYPE_KINETIC_ARROW;
             memset(&first, 0, sizeof(first));
             if (F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &slot, &first)) {
                 CHECK(slot == i, "mixed C14 owns its source slot");

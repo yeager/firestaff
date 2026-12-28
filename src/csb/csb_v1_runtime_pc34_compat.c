@@ -45337,7 +45337,7 @@ static int csb_v1_runtime_f0225_projectile_only_chain(
 
 /* F0266 scans the intrusive list, not cell order. Admit independently
  * owned kinetic C49s and retain both cell and slot for interleaved hits.
- * C48 events are ignored by F0266 even when another C49 shares the square. */
+ * C48 events of any projectile category are ignored by F0266. */
 static int csb_v1_runtime_f0225_ordered_projectiles(
     const CSB_V1_RuntimeProfile *p, int level, int x, int y, int *cells, int *slots)
 {
@@ -45357,8 +45357,9 @@ static int csb_v1_runtime_f0225_ordered_projectiles(
             if (!csb_v1_runtime_projectile_instance_active(projectile) ||
                 projectile->mapIndex != level || projectile->mapX != x ||
                 projectile->mapY != y || (projectile->cell & 3) != cell ||
-                projectile->projectileCategory != PROJECTILE_CATEGORY_KINETIC ||
-                (projectile->flags & PROJECTILE_FLAG_CREATES_EXPLOSION) ||
+                (!projectile->firstMoveGraceFlag &&
+                 (projectile->projectileCategory != PROJECTILE_CATEGORY_KINETIC ||
+                  (projectile->flags & PROJECTILE_FLAG_CREATES_EXPLOSION))) ||
                 (event = csb_v1_runtime_find_c14_move_event(p, index, projectile)) < 0 ||
                 (projectile->firstMoveGraceFlag
                     ? p->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS
@@ -45712,8 +45713,9 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
                         nx, ny, destination_projectile_cell, slots, PROJECTILE_LIST_CAPACITY);
                     uint8_t *g = csb_v1_runtime_mutable_thing_record(d, group, NULL, NULL);
                     if (n == destination_projectile && g &&
-                        profile->projectiles.entries[slots[0]].projectileCategory == PROJECTILE_CATEGORY_KINETIC &&
-                        !(profile->projectiles.entries[slots[0]].flags & PROJECTILE_FLAG_CREATES_EXPLOSION)) {
+                        (destination_ignore_impacts ||
+                         (profile->projectiles.entries[slots[0]].projectileCategory == PROJECTILE_CATEGORY_KINETIC &&
+                          !(profile->projectiles.entries[slots[0]].flags & PROJECTILE_FLAG_CREATES_EXPLOSION)))) {
                         int primary = nx > x ? 1 : nx < x ? 3 : ny > y ? 2 : 0;
                         int source_cell = -1;
                         CSB_V1_F0176CreatureOrdinalReceiptPc34 ordinal;
