@@ -119,7 +119,7 @@ int main(void){
   }
   if(t==8){
    CHECK(asset&&asset->materialCount==4&&asset->surfaceCount==a.vertexCount);
-   CHECK(a.vertexCount==2798&&a.indexCount==16332);
+   CHECK(a.vertexCount==1509&&a.indexCount==8778);
    CHECK(asset->corners==asset->rest->indices);
    CHECK(asset->materials[1].emissive[0]>1.0f);
    CHECK(asset->materials[3].emissive[1]>0.5f);
@@ -401,7 +401,7 @@ int main(void){
    CHECK(eyeRest<0.4f&&eyeStrike>1.3f);
    CHECK(arcRest<0.7f&&arcStrike>1.78f);
   }else if(t==8){
-   unsigned left=0,right=0,mouth=0,eyes=0,tail=0;
+   unsigned left=0,right=0,mouth=0,eyes=0,tail=0,advance[2]={0};
    float front=0,back=0;
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
@@ -413,12 +413,14 @@ int main(void){
     if(p->material==3&&p->y>1.7f&&q->y<1.39f)mouth++;
     if(p->y<0.05f&&q->x-p->x>0.28f)tail++;
     if(p->y<1.0f&&q->y>1.55f){
+     if(fabsf(q->x)>0.35f&&q->z>p->z+0.05f)advance[q->x>0]++;
      if(q->x>0.35f)right++;
      if(q->x<-0.35f)left++;
     }
    }
    /* G608 raises four hooked fingers per hand and sweeps the tail right. */
-   CHECK(eyes>130&&mouth>100&&left>105&&right>105&&tail>=12);
+   CHECK(eyes==173&&mouth>100&&left>105&&right>105&&tail>=12);
+   CHECK(advance[0]>=35&&advance[1]>=35);
    CHECK(front-back>0.6f);
   }else if(t==11){
    float front=0,back=0;
@@ -1025,9 +1027,10 @@ int main(void){
    }
    CHECK(seams>600&&scales>1600);
   }else CHECK(b.vertices[b.vertexCount/2].y==a.vertices[a.vertexCount/2].y);
-  /* Check the Golem club, Couatl fangs, rising Water Elemental and Dragon
-   * above. Their middle vertices can recede during the strike. */
-  if(t!=9&&t!=13&&t!=20&&t!=24){
+  /* Check both Ghost hands, the Golem club, Couatl fangs, rising Water
+   * Elemental and Dragon above. Their middle vertices can recede during
+   * the strike. The Ghost midpoint is now on a hooked fingertip. */
+  if(t!=8&&t!=9&&t!=13&&t!=20&&t!=24){
    /* Follow the Skeleton blade tip, Vexirk waist fold and Trolin
     * club tip. A midpoint on a trailing leg may move backwards. */
    unsigned landmark=t==12?3237:t==14?1694+7*50+9:t==16?3403+5*13:a.vertexCount/2;

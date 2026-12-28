@@ -487,9 +487,24 @@ at all three distances. G608 starts at (80,52), G809 at (91,58)
 and G808 at (98,66). At D3 the same ceiling check as Animated Armour
 keeps the head and claws within the source square. Both red eyes
 stay level and the claws rise into the band above the resting Ghost.
-CPU and OpenGL material masks differed by at most one sample in all
-twelve views. The initial 3D wisps were considerably thicker than
-the keyed image, with only 13–15% intersection over union.
+The [articulated shroud](../dm1/tripo-creature-import.md#ghost-id-8)
+keeps the two eye shells and gives each hand four fine hooks. G607
+occupies columns 1–60 of the 64-column frame. G608 uses the full width.
+At four times the original resolution, dividing the number of mesh
+samples by 16 gives a D1 resting area of 390 pixels against 388 in the
+original. The earlier mesh covered 1,144. The strike covers 466 against
+502 in the original, down from 1,300.
+
+| Intersection over union | D1 | D2 | D3 |
+| --- | ---: | ---: | ---: |
+| G607 and derivatives, previous | 13% | 15% | 15% |
+| G607 and derivatives, revised | 34% | 24% | 19% |
+| G608 and derivatives, previous | 15% | 14% | 15% |
+| G608 and derivatives, revised | 32% | 27% | 22% |
+
+The fine outlines still miss individual dots, particularly at D3.
+CPU and OpenGL material masks agreed exactly in eleven of twelve
+views. One sample differed on the unreflected D1 strike.
 
 From the D1 entry square, ordinary host idle ticks selected G608
 at +3, reflected it at +5, changed it back at +6 and restored G607

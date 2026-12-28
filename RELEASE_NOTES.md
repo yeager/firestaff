@@ -1,5 +1,5 @@
 # Unreleased development notes
-- DM1 PC 3.4 corrects the position and reflections of Ghosts directly ahead, including claw strikes in teleporters.
+- DM1 PC 3.4 corrects the position and reflections of Ghosts directly ahead, including claw strikes in teleporters. Modern Ghosts now have thin, trailing green wisps and eight hooked fingers.
 - DM1 Modern keeps the map 3 Rockpile in 3D during attacks from the eastward and southward approaches.
 - DM1 PC 3.4 positions Rockpiles at the original height and shows the lightning strike even without a global attack cue.
 - DM1 PC 3.4 corrects the position and reflections of Water Elementals directly ahead. Modern shows a wider, deep blue pool. Original and Modern now agree when it rises into a wave.

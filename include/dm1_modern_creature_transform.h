@@ -96,9 +96,12 @@ static inline float dm1_creature_pose_horizontal_scale(
     /* The 2.47-unit resting profile occupies 105 of G585's
      * 112 columns. Keep this scale when the G587 sting reaches out. */
     if (type == 0) return width * (105.0f / 112.0f) / 2.47f;
-    /* The Slime's siphons, Rockpile's arcs, Ghost's claws and Mummy's
+    /* G607 spans 60 of 64 columns. G608 opens the hands to the full
+     * width, retaining the scale of the 1.312-unit shroud. */
+    if (type == 8) return width / 1.312f;
+    /* The Slime's siphons, Rockpile's arcs and Mummy's
      * hands extend beyond the rest volume. Keep their scale on attack. */
-    if (type == 1 || type == 7 || type == 8 || type == 10) {
+    if (type == 1 || type == 7 || type == 10) {
         const DM1ModernCreatureImport *asset = dm1_modern_creature_import(type);
         if (asset) return dm1_creature_horizontal_scale(asset->rest, width);
     }
@@ -361,10 +364,10 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         mat.baseColor[2] += blue*(1.0f-mat.baseColor[2]);
     }
     /* Each red eye has one yellow pixel in both G607 and G608.
-     * Slot 3 belongs to those glints on the original 1,946 vertices
+     * Slot 3 belongs to those glints on the 193 Tripo eye vertices
      * and to the green mouth on the appended Bob shroud. */
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 8 &&
-        !p->sourceItemMesh && point->material == 3 && index < 1946) {
+        !p->sourceItemMesh && point->material == 3 && index < 193) {
         mat.emissive[0] = 1.51f;
         mat.emissive[1] = 1.51f;
         mat.emissive[2] = 0.001f;

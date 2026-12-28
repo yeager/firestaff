@@ -583,7 +583,7 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             else if(p->sourceCreatureType==8){
                 /* G806 has only 77 opaque pixels. Also require the
                  * eyes and raised claws in the presented frame. */
-                minimum=p->sprite.width==64?12:13;
+                minimum=p->sprite.width==64?31:p->sprite.width==42?23:18;
             }
             else if(p->sourceCreatureType==9){
                 /* G810/812/814/816 occupy just 28x44 source pixels.
@@ -641,6 +641,14 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 both+=source&&meshPixel;
                 either+=source||meshPixel;
                 different+=meshPixel!=(frame->materialId[i]==6);
+            }
+            if(p->sourceCreatureType==8 && p->sprite.width==64){
+                /* G607 has 388 opaque pixels and G608 has 502. A thick
+                 * double shroud could cover the right pixels three times
+                 * over. Also constrain the projected area at 4x scale. */
+                unsigned source=(p->creatureAttack>0.5f?502u:388u)*16;
+                unsigned area=both+either-source;
+                if(area*100<source*88 || area*100>source*110)return 0;
             }
             if(p->sourceCreatureType==8 && p->sprite.width==28){
                 float distance=camera->x-p->x; /* West from (30,17). */

@@ -333,11 +333,12 @@ splinters remain angular in close-up.
 The private G607-guided Tripo export has SHA-256
 `3cbc8ba36f25ce0a24283dca771de10130f6f052c1b3243d6f40452d4f78b9da`.
 The original sprite leaves the torso open between a dotted green outline
-and red eyes. Seven disconnected hand fragments in the 4,496-triangle
-Tripo study flatten into loops when raised. The importer replaces those
-676 triangles with articulated fingers, retaining the eyes and the long
-trails around the open shroud. It uses averaged atlas color and one PBR
-sample per welded vertex. Gaps in the geometry keep the torso transparent.
+and red eyes. The long Tripo trails overlapped the Bob shroud and
+made the arms and tail too thick. The importer keeps both complete
+eye shells from the 4,496-triangle study. It rejects a mesh that
+joins either eye to the surrounding trails. The eyes use averaged
+atlas color and one PBR sample per welded vertex. The open geometry
+leaves the torso transparent.
 
 ```sh
 python3 tools/import_dm1_tripo_glb.py "$GHOST_GLB" \
@@ -347,23 +348,26 @@ python3 tools/import_dm1_tripo_glb.py "$GHOST_GLB" \
 
 Bob 1.3.1 evaluates `assets-v2/creatures/modern3d/bob/details/08-ghost.pipe`
 at rest and on attack. Its hood, wisps, arms, eight hooked fingers and
-tapered mouth add 1,624 triangles. G608 raises the hands above the hood,
-lowers the eyes, opens the green mouth and curls the tail to the right.
-The runtime applies signed offsets in Bob units and recalculates geometric
-normals during the strike. Both renderers keep the resting horizontal
-scale. The lower wisps drift as the creature moves. The displacement and
-its slope go to zero at the waist so the hood and eyes remain unaffected.
+tapered mouth add 2,548 triangles. Each control point in `p` gives the
+rest position followed by the strike position in Bob coordinates.
+G608 raises the hands above the hood and opens the green mouth. The
+eyes stay level on screen in the taller frame. The tail curls right.
+The runtime applies signed offsets in Bob units and recalculates
+geometric normals during the strike. Both renderers fit the 64-column
+frame to 1.312 units. The lower wisps drift as the creature moves.
+The displacement and its slope go to zero at the waist so the hood
+and eyes remain unaffected.
 
 G607 and G608 each use index 11 for one yellow pixel per red eye.
 The 20 Tripo eye highlight vertices and the Bob mouth share material
-slot 3. Only the highlights among the first 1,946 vertices emit yellow.
-The remaining 852 vertices come from Bob and retain their green shading.
+slot 3. Only the highlights among the first 193 vertices emit yellow.
+The remaining 1,316 vertices come from Bob and retain their green shading.
 If the import order changes, update the boundary in
 `dm1_creature_vertex_material` and check both poses in darkness.
 
-Bob reports 40 closed components across 2,798 vertices and 5,444
-triangles at rest, on attack and at both gait extremes. G607 repeats for
-all resting views. Side and back depth are interpretations, and the fine
+Bob reports 24 closed components across 1,509 vertices and 2,926
+triangles at rest, midway through the strike, at full extension and
+at both gait extremes. G607 repeats for all resting views. Side and back depth are interpretations, and the fine
 disconnected wisps can break into dots at a distance.
 
 ## Stone Golem (ID 9)

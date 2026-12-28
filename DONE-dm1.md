@@ -2,7 +2,10 @@
 
 The [map 3 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-ghost-projection)
 covers the resting Ghost at D1–D3. Map 7 portal tests check both
-attack reflections against the field and the nearer wall.
+attack reflections against the field and the nearer wall. The new
+Bob shroud keeps the two Tripo eyes and narrows the arms and tail.
+D1 silhouette overlap rose from 13% to 34% at rest and from 15% to
+32% on attack.
 
 ## PC34 centred Rockpile
 
