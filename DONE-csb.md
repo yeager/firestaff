@@ -20279,3 +20279,12 @@ F0201-directed C37 movement no longer permits imaginary barriers or
 draws M005 for the disabled secondary flag. Controlled original
 F31E/J regressions fail on baseline and pass after the fix. The
 focused runtime accumulator passes.
+
+## CSB saved-route viewport probe
+
+The F31 viewport probe can dispatch bounded movement and turn commands after
+an authenticated save handoff. The original Japanese save regression checks
+LFF and LFFR poses and compares their indexed output with fixed-pose renders.
+It also rejects an invalid command and protects existing output. No clock
+ticks are inserted, so the test does not establish emulator timing or
+creature updates.

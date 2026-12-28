@@ -163,6 +163,15 @@ simulate movement, time, doors or creature updates. Compare only
 frames whose other state still matches the saved state. Bind each
 capture to its paused Tsugaru RAM pose using the batch manifest above.
 
+To exercise bounded movement after loading the save, append `--route`
+and a command string after the output path. `F`, `B`, `l`, `r`, `L` and
+`R` mean forward, backward, strafe left, strafe right, turn left and turn
+right. The probe rejects blocked or unsupported steps and writes no
+viewport on failure. It accepts at most 32 commands and inserts no clock
+ticks. For example, append `--route LFF` to turn left and move twice.
+The original F31J save regression compares two such routes with their
+fixed-pose viewports. It does not establish emulator movement timing.
+
 For the tested Japanese save, a FAT12 disk image with 1024-byte sectors,
 8 sectors per track, 2 heads and 192 root entries let Tsugaru load the
 local `CSBGAME-JP.DAT` as `CSBGAME.DAT`. The captured saved pose at

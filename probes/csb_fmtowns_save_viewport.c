@@ -188,12 +188,13 @@ int main(int argc, char **argv)
     uint8_t frame[320 * 200] = {0};
     int vx, vy, result = 1;
     FILE *output = NULL;
-    if ((argc != 5 && argc != 6 && argc != 8 && argc != 9) ||
+    if ((argc != 5 && argc != 6 && argc != 7 && argc != 8 && argc != 9) ||
         (argc == 9 && strcmp(argv[3], "--new-game")) ||
         (argc == 6 && strcmp(argv[3], "--walk-forward") && strcmp(argv[3], "--route")) ||
+        (argc == 7 && (strcmp(argv[5], "--route") || argv[3][0] == '-')) ||
         (argc != 6 && (!strcmp(argv[3], "--walk-forward") || !strcmp(argv[3], "--route"))) ||
         (strcmp(argv[1], "en") && strcmp(argv[1], "ja"))) {
-        fprintf(stderr, "Usage: %s en|ja DATA_DIR SAVE|--new-game|--walk-forward|--route OUTPUT [X Y DIR [LEVEL]|STEPS|FLRBlr]\n", argv[0]);
+        fprintf(stderr, "Usage: %s en|ja DATA_DIR SAVE|--new-game|--walk-forward|--route OUTPUT [X Y DIR [LEVEL]|STEPS|FLRBlr|--route FLRBlr]\n", argv[0]);
         free(state);
         return 2;
     }
@@ -214,17 +215,20 @@ int main(int argc, char **argv)
          !csb_v1_fmtowns_game_apply_startup_state(state, &profile->runtime))) goto done;
     dungeon = profile->runtime.dungeon_handle;
     if (!dungeon) goto done;
-    if (argc == 6) {
+    if (argc == 6 || argc == 7) {
         if (!strcmp(argv[3], "--walk-forward")) {
             int steps = parse_coordinate(argv[5], 32);
             if (steps < 0) goto done;
             for (int step = 0; step < steps; ++step)
                 if (!dispatch_probe_command(&profile->runtime, 'F')) goto done;
         } else {
-            size_t length = strlen(argv[5]);
-            if (!length || length > 32 || strspn(argv[5], "FLRBlr") != length) goto done;
+            /* A saved route runs the same bounded commands after the
+             * authenticated save handoff. No clock ticks are inserted. */
+            const char *commands = argv[argc == 7 ? 6 : 5];
+            size_t length = strlen(commands);
+            if (!length || length > 32 || strspn(commands, "FLRBlr") != length) goto done;
             for (size_t step = 0; step < length; ++step)
-                if (!dispatch_probe_command(&profile->runtime, argv[5][step])) goto done;
+                if (!dispatch_probe_command(&profile->runtime, commands[step])) goto done;
         }
     }
     /* A camera override may select another source map. This does not
