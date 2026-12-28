@@ -4265,6 +4265,19 @@ static void f31_check_candidate_cursor(M11_GameViewState *view)
                 expected[(100 + y) * 320 + 100 + x] = hand[y * 18 + x];
         M11_GameView_DrawLeaderHandCursor(view, frame, 320, 200);
         CHECK(memcmp(frame, expected, sizeof(frame)) == 0, "F31 dungeon hand raster");
+        {
+            CSB_V1_BootProfile *mutable_profile = (CSB_V1_BootProfile *)profile;
+            int leader = mutable_profile->runtime.leader_index;
+            mutable_profile->runtime.leader_index = -1;
+            memset(frame, 12, sizeof(frame)); memset(expected, 12, sizeof(expected));
+            for (int y = 0; y < 18; ++y) for (int x = 0; x < 18; ++x)
+                if (arrow[y * 18 + x] != 1)
+                    expected[(100 + y) * 320 + 100 + x] = arrow[y * 18 + x];
+            M11_GameView_DrawLeaderHandCursor(view, frame, 320, 200);
+            CHECK(memcmp(frame, expected, sizeof(frame)) == 0,
+                  "F0282 without a leader restores the arrow");
+            mutable_profile->runtime.leader_index = leader;
+        }
         CHECK(!csb_v1_fmtowns_cursor_is_hand(280, 100, 1, 0, 1) &&
               !csb_v1_fmtowns_cursor_is_hand(10, 5, 1, 0, 1) &&
               !csb_v1_fmtowns_cursor_is_hand(10, 15, 1, 1, 1) &&

@@ -88045,8 +88045,11 @@ static int m11_draw_csb_f31_cursor(const M11_GameViewState *s,
     const int inventory = s->inventoryPanelActive ? m11_inventory_champion_index(s) + 1 : 0;
     /* F0073 selects by screen zone. F0456 restores the arrow while
      * menus are disabled; F0072 selects the hand for dungeon interaction. */
-    const int use_hand = !s->candidateMirrorPanelActive &&
-        !s->candidateMirrorRenameActive && !s->resting && !s->csbGameFrozen;
+    /* F0282 restores the hand only when G0411 still names a leader.
+     * Rejecting the first candidate leaves the arrow over the dungeon. */
+    const int use_hand = p->runtime.leader_index >= 0 &&
+        !s->candidateMirrorPanelActive && !s->candidateMirrorRenameActive &&
+        !s->resting && !s->csbGameFrozen;
     const int hand = csb_v1_fmtowns_cursor_is_hand(s->pointerX, s->pointerY,
         p->runtime.party_state.ChampionCount, inventory, use_hand);
     const uint8_t *pixels = hand ? s_csb_f31_hand : s_csb_f31_arrow;

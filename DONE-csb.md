@@ -15624,3 +15624,6 @@ GPT-6.3 Astra added a hooked Bob stem and two leaves to the shared fruit.
 The front contour matched 247 of 247 samples in both editions after
 excluding shadow. Original floor and flight GL and DM1 food CPU/GL tests
 passed. Leaf depth and natural play remain open.
+
+F0282 now restores the arrow when no leader exists. Both original-media
+focused routes passed the cursor transition regression.
