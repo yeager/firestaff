@@ -19213,3 +19213,17 @@ with food, skills and other panel ownership. The original F31E floor-food
 pickup also checks the redraw flag. All three tests fail with the prior
 runtime. This checks source redraw flags, not the final displayed pixels
 or a natural campaign consumption sequence.
+
+## CSB Modern G548 throwing star blade shape
+
+The throwing star now uses the G481 broadside blade outline in both
+projected directions. The Bob meshes retain closed blade volumes and the
+existing runtime flight ownership. The focused shared-item test and F31E/J
+wide-projectile GL tests passed. The source image comparison matched
+182 of 182 sampled points in both editions. Angular level-of-detail
+comparisons reached at least 99.04% intersection over union in the
+controlled projection tests.
+
+The floor image, edge-on view and naturally occurring combat remain
+unverified against the original. These checks cover controlled geometry
+and rendering, including restoration of the nearby model.
