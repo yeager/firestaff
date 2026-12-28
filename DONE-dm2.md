@@ -5358,3 +5358,13 @@ The seeded interface sensor test also verifies complete timer-queue exhaustion l
 A seeded type 2 directional sensor also verifies matching-facing arrival and departure timers.
 
 The directional fixture also checks mismatched facing and its inverse arrival action.
+
+## DOS floor sensor sound requests
+
+Supported type 1/2 floor sensors now plan sound requests alongside timer
+updates for walking and interface transitions. The source floor decoration
+ordinal is resolved through the active map's floor graphics list, following
+SKULLWIN/c_record.cpp:1288-1313 and c_moverec.cpp:1938-1969.
+A seeded DOS interface test verifies the undecorated sound class, priority,
+volume and duplicate suppression using a private sample binding. Decorated
+sound playback and natural encounters remain unverified.
