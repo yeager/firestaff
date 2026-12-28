@@ -451,8 +451,23 @@ The Bob far_step guide brings the trailing toe forward by the resting
 toe separation of 0.167 model units. The sole stays flat. The calf and
 thigh rolls use the same deformation as the underlying leg. The depth
 and interpolation are inferred. Bob checked the exported mesh at rest,
-half strike and full strike. The earlier CPU and OpenGL checks predate
-this step.
+half strike and full strike.
+
+PC34 DUNVIEW.C F0115:5522–5533 reflects the D2 front when both
+0x0080 and 0x0100 are set. Only G819 receives that reflection here.
+In the first native torch encounter, the 1280×800 readback shows
+the bottom row of each dark sole strip in full canvas coordinates.
+
+| Tick | Indexed draw | CPU left / right | OpenGL left / right |
+|---|---|---|---|
+| 427 | G819 mirrored | 470 / 473 | 471 / 473 |
+| 446 | G613 | 583 / 574 | 583 / 575 |
+| 464 | G613, Modern strike | 583 / 584 | 583 / 584 |
+
+The floor tests sample the contact below each new sole position.
+The native indexed combat receipt still reports G613 on the Modern
+strike. This comparison checks the 3D step against the decoded G616
+pose. It does not establish indexed attack timing or emulator parity.
 
 G613 has two black pixels at columns 33–34 on row 14 below the eye
 sockets. G616 extends the opening to row 13. The renderer shades the

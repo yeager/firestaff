@@ -322,7 +322,7 @@ int main(void){
    /* G614 separates the hands vertically and the knees in depth. */
    CHECK(hands[0]>40&&hands[1]>40&&knees[0]>30&&knees[1]>30);
    CHECK(height[0]/hands[0]-height[1]/hands[1]>0.13f);
-   CHECK(reach[1]/knees[1]-reach[0]/knees[0]>0.17f);
+   CHECK(reach[0]/knees[0]-reach[1]/knees[1]>0.17f);
    unsigned shadow=0,highlight=0;
    for(unsigned i=0;i<sizeof(dm1_modern_mummy_cloth);i++){
     unsigned value=dm1_modern_mummy_cloth[i];
@@ -1166,8 +1166,8 @@ int main(void){
     float toe[2]={-1,-1};
     for(unsigned i=0;i<b.vertexCount;i++){
      const DM1ModernCreatureVertex *p=asset->rest->vertices+i,*q=b.vertices+i;
-     if(p->y>=0.75f)continue;
-     int lead=p->x>0;
+     if(p->y>=0.78f)continue;
+     int lead=p->x<0;
      float z=q->z-b.shearZ*q->y;
      if(p->y<0.15f){
       CHECK(q->y==p->y);
@@ -1177,7 +1177,7 @@ int main(void){
      }
      /* The last 80 vertices belong to the two rolled calf bands. */
      if(i>=b.vertexCount-160&&!lead){
-      float u=(p->y-0.15f)/0.60f;
+      float u=fminf(1.0f,(p->y-0.15f)/0.60f);
       CHECK(fabsf(z-p->z-0.167f*hit*(1-u*u*(3-2*u)))<0.0002f);
       if(p->y<0.5f)calf++;else thigh++;
      }

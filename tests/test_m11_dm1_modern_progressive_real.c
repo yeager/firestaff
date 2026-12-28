@@ -474,7 +474,7 @@ static unsigned vexirkShotCount;
 static int missingVexirkBackground;
 static int observedCut,observedPreviousPoses,observedPoseMotion;
 static float observedScreamerDepth[4],observedTrioX[3];
-static int observedMummyFacing,observedMummyAttack,observedWallRing;
+static int observedMummyFacing,observedMummyAttack,observedMummyMirror,observedWallRing;
 static uint16_t observedMummyWall[44*48];
 static int observedMummyWallValid;
 static int observedTrioFacing[3],observedTrioGaps;
@@ -874,10 +874,11 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
         observedEyeMirror=dm1_creature_mirrors_stance(p);
         observedEyeAttack=p->creatureAttack>0.5f;
     }
-    observedMummyFacing=-1;observedMummyAttack=0;
+    observedMummyFacing=-1;observedMummyAttack=0;observedMummyMirror=-1;
     if(scene->primitiveCount==1 && scene->primitives[0].sourceCreatureMesh &&
        scene->primitives[0].sourceCreatureType==10){
         observedMummyFacing=scene->primitives[0].sourceCreatureFacing;
+        observedMummyMirror=dm1_creature_mirrors_stance(scene->primitives);
         observedMummyAttack=scene->primitives[0].creatureAttack>0.5f;
     }
     observedVexirkMirror=observedVexirkCast=observedVexirkFacing=-1;
@@ -4226,7 +4227,7 @@ static int torch_threshold_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *
         for(int foot=0;foot<2;foot++){
             int sole=0,gap=0;
             for(int y=0;y<4;y++)for(int x=-5;x<5;x++){
-                int pos=(132+340+foot*2+y)*w+x;
+                int pos=(132+342-foot*2+y)*w+x;
                 sole+=canvas[(pos+424+foot*48)*4];
                 gap+=canvas[(pos+448)*4];
             }
@@ -4416,7 +4417,7 @@ static int torch_combat_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
         M11_Dm1CreatureHostPresentationReceipt r={0};
         M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
         if(!r.valid || r.graphicsId!=poses[n].graphic || r.groupThing!=0x10a9 ||
-           r.sourceMapX!=6 || r.sourceMapY!=r.depthIndex+1)return 0;
+           r.mirrored!=(r.graphicsId==819) || r.sourceMapX!=6 || r.sourceMapY!=r.depthIndex+1)return 0;
         if(n==0){
             static uint8_t owners[224*136];
             uint64_t creatures=0,items=0;
@@ -4455,7 +4456,8 @@ static int torch_combat_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
         if(!M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100))return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
-            if(presentSuccess!=before+1 || (poses[n].click&&!observedCut))return 0;
+            if(presentSuccess!=before+1 || observedMummyMirror!=r.mirrored ||
+               (poses[n].click&&!observedCut))return 0;
             /* The D2 to D1 step cuts pose velocity once. Preserve
              * animation within D1 through the former T447 probe. */
             if(poses[n].tick==446 && (!observedCut || observedPreviousPoses))return 0;
@@ -4465,6 +4467,21 @@ static int torch_combat_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
 #endif
         const uint8_t *canvas=M11_Render_GetPresentedRGBA(&w,&h);
         if(!canvas || w!=1280 || h!=800)return 0;
+        /* G613 and G616 have the same left sole on row 81. G819
+         * reverses the stance. Locate the last dark strip of each sole
+         * against the lit G78 floor on the actual 1280x800 canvas. */
+        if(poses[n].tick==427 || poses[n].tick==446 || poses[n].tick==464){
+            int d2=poses[n].tick==427,sole[2]={0};
+            for(int y=d2?450:550;y<(d2?490:600);y++){
+                int dark[2]={0};
+                for(int x=390;x<505;x++)dark[x>=448]+=canvas[(y*w+x)*4]<65;
+                for(int foot=0;foot<2;foot++)if(dark[foot]>=4)sole[foot]=y;
+            }
+            if(!sole[0] || !sole[1] ||
+               (d2 && sole[1]<=sole[0]) ||
+               (poses[n].tick==446 && sole[0]-sole[1]<5) ||
+               (poses[n].tick==464 && abs(sole[0]-sole[1])>2))return 0;
+        }
         unsigned total=0;
         for(int y=160;y<280;y++)for(int x=420;x<476;x++)
             total+=canvas[((y+132)*w+x)*4];
@@ -4539,7 +4556,7 @@ static int torch_combat_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
             int rear=r.graphicsId==822;
             for(int foot=0;foot<2;foot++){
                 int x=rear?(foot?465:431):(foot?473:423);
-                int y=rear?289:(foot?344:341);
+                int y=rear?289:(foot?343:341);
                 int radius=rear?4:6,rows=rear?2:4,sole=0,gap=0;
                 for(int dy=0;dy<rows;dy++)for(int dx=-radius;dx<radius;dx++){
                     int offset=(132+y+dy)*w+dx;

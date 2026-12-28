@@ -146,6 +146,9 @@ The [PC34 sole comparison](docs/dm1/tripo-creature-import.md#mummy-foot-placemen
 shows the trailing foot catching up in G616. Bob verified closed geometry
 at three attack weights. The mesh test checks both feet and the trailing
 calf and thigh rolls at each weight and both extremes of body sway.
+The first native PC34 torch encounter now reflects G819 on D2. CPU
+and OpenGL readbacks verify the mirrored step, the lead foot at D1
+and the even stance in the Modern strike.
 
 ## Modern Mummy anatomy and linen
 

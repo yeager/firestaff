@@ -2230,6 +2230,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
          * G591 puts the high elbow in front of the brow. */
         if (draw.creatureType == 2)
             primitive.sourceOituProfileMirror = (uint8_t)(((meshFacing+4-direction)&3)<2);
+        if (draw.creatureType == DM1_CREATURE_MUMMY && draw.graphicsId == 819)
+            primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
         /* G632 mirrors the whole coil, including the offset jaw. */
         if (draw.creatureType == 15 && ((meshFacing ^ direction) & 1))
             primitive.sourceOituProfileMirror = (uint8_t)draw.mirrored;
@@ -2238,7 +2240,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         if(count==1 && !floorSide && draw.groupThing==0x10a9 && !draw.creatureOrdinal &&
            draw.sourceMapIndex==1 && draw.sourceMapX==6 && draw.sourceMapY==forward &&
            view->world.party.mapX==6 && view->world.party.mapY==0 && direction==2 &&
-           draw.creatureType==10 && !draw.mirrored &&
+           draw.creatureType==10 && draw.mirrored==(draw.graphicsId==819) &&
            ((floorSensor->mummyRear && forward==3) ||
             (forward==2 && draw.graphicsId==819 && draw.depthIndex==1 &&
              width==42 && height==54 && meshFacing==0)) &&

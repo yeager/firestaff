@@ -76816,6 +76816,10 @@ static unsigned int m11_host_creature_sprite_for_view(
 {
     unsigned int graphic = dm1_creature_sprite_for_view(
         type, depth, facing, party, attacking, mirror);
+    /* PC34 DUNVIEW.C F0115:5522-5533, DUNGEON.C G0243:694.
+     * The Mummy's D2 front uses a reflected G613 even at rest. */
+    if (type == DM1_CREATURE_MUMMY && depth == 1 && graphic == 819 &&
+        m11_dm1_pc34_layout_active(state)) *mirror = 1;
     if (facing >= 0 && party >= 0 && ((facing ^ party) & 1) &&
         dm1_creature_has_side_bitmap(type) && !m11_dm1_pc34_layout_active(state)) {
         *mirror = ((facing - party) & 3) == 1;

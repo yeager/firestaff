@@ -40,9 +40,10 @@ the explosions, the alternation with Lord Chaos or the final transition.
 
 ## Modern Mummy
 
-Verify the G616 step and moving linen in native CPU and OpenGL combat.
-Check which foot leads against G613 and the mirrored D2 front. PC34
-has no separate frames for an alternating walk or free cloth movement.
+Check why the native indexed combat receipt still selects G613 at
+ticks 464 and 480 while Modern shows an attack. Compare the ACTIVE
+aspect and the GROUP direction against F0115 before changing the
+indexed attack selection.
 
 ## Modern floor magical boxes
 

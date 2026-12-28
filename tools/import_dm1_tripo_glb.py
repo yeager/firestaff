@@ -794,7 +794,7 @@ def pose_mummy(data, indices, seams):
         # foot rigid and blend the step through the calf into the thigh.
         # Apply the same depth shear to the body and its separate linen.
         u = np.clip((points[:, 1]-.15)/.60, 0, 1)
-        reach = np.where(points[:, 0] < 0, distance, 0.)
+        reach = np.where(points[:, 0] > 0, distance, 0.)
         return reach*(1-u*u*(3-2*u)), -reach*6*u*(1-u)/.60
 
     def pose(guides):
