@@ -969,7 +969,9 @@ int main(int argc, char **argv)
                     Nexus_V1_SceneWindow window;
                     initial.menu_active = 1;
                     installed = nexus_v1_title_session_render_menu(&source_title,
-                        &initial, pixels, sizeof(pixels));
+                        &initial, pixels, sizeof(pixels)) &&
+                        nexus_v1_title_session_update_from_work_ram(&source_title,
+                            host->scene->work_ram_high, 0x100000u, 1, &initial);
                     camera = host->camera;
                     window = host->window;
                     memset(pixels, 0x5a, sizeof(pixels));

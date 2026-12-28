@@ -255,6 +255,9 @@ static int title_session_validate(const Nexus_TitleScreen *title,
 {
     if (!state->menu_active)
         return title_session_render_scene(title, session, host, rgba, capacity);
+    if (session->source_bootstrap_menu)
+        return title_session_render_scene(title, session, host, rgba, capacity) &&
+            nexus_v1_retail_title_menu_overlay_rgba(title, state, 0, rgba, capacity);
     if (state->configuration_active)
         return nexus_v1_title_host_render_configuration(title, state, rgba, capacity);
     return nexus_v1_title_host_render_menu(title, state, rgba, capacity);
