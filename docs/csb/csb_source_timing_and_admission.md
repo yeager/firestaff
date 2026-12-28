@@ -123,3 +123,17 @@ direction toward the party. Both editions fail against baseline and
 pass after the correction, including the C6 state and one creature
 follow-up event. The focused runtime accumulator passes. Naturally
 timed impacts and unsupported terrain interactions remain unverified.
+
+## Party-blocked reaction target
+
+ReDMCSB `GROUP.C` F0202:1536 and F0209:2188–2197 set the active
+group's target to the party when a legal candidate is blocked by the
+party and the attack branch is not taken. The CSB bridge now publishes
+that target before continuing its direction scan.
+
+The original F31E/J regression controls a C29 on a real group square,
+forces its first candidate toward the adjacent party and checks the
+retarget without moving or scheduling C37. Both editions fail against
+baseline and pass with the correction. The focused runtime accumulator
+passes. This checks ordinary corridor admission, not every terrain
+or teleporter interaction.

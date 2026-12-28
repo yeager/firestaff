@@ -9949,6 +9949,21 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                         return;
                     }
                     if (prior_allowed &&
+                        profile->current_level == record->mapIndex &&
+                        candidate_x == profile->party_x &&
+                        candidate_y == profile->party_y &&
+                        !csb_v1_runtime_f0202_destination_is_blocked(
+                            profile, dungeon, record->mapIndex,
+                            candidate_x, candidate_y, creature_profile, 0)) {
+                        /* GROUP.C F0209:2188-2197 retargets the party
+                         * when F0202 reports a party block without entering
+                         * attack. This includes C29 danger reactions. */
+                        csb_v1_runtime_set_active_group_target(
+                            profile, group_thing, record->mapIndex,
+                            record->mapX, record->mapY,
+                            profile->party_x, profile->party_y);
+                    }
+                    if (prior_allowed &&
                         !csb_v1_runtime_f0202_destination_is_blocked(
                             profile, dungeon, record->mapIndex,
                             candidate_x, candidate_y,

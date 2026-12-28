@@ -20134,3 +20134,10 @@ attack when the creature can attack, using the F0228 party direction.
 Controlled original F31E/J tests fail on baseline and pass after the
 fix. The focused runtime accumulator passes. Natural encounter
 timing remains open.
+
+## CSB party-blocked reaction target
+
+F0209 now retargets the party when an admitted candidate is blocked
+by the party and the reaction does not enter attack. Controlled
+original F31E/J C29 regressions fail on baseline and pass after the
+fix. The focused runtime accumulator passes.
