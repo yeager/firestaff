@@ -4808,6 +4808,12 @@ Source-test mixed chains, occupied and cross-map C01 targets and projectile
 interactions before admitting them. Original CSB has no native C01 records
 for natural encounter comparison.
 
+## CSB Modern normal-map rounding review
+
+Check glints on glossy actors and iron doors during camera movement.
+Review subtle surface variation near the 8-bit rounding bound at mip
+transitions and reduced scene scales.
+
 ## CSB Modern grazing ceiling review
 
 Review the bounded anisotropic normal attenuation during camera motion.

@@ -14084,6 +14084,30 @@ open cases. Original F31E/J closed-square checks still pass. The loaded
 original corpus contained no C01 records, so open-scope coverage is
 controlled rather than a naturally captured encounter.
 
+## CSB Modern normal-map rounding
+
+The CSB shader allows half a byte step of encoding error per normal
+component before estimating surface variance. In signed normal space,
+that is 1/255 per component. It uses the longest plausible vector,
+bounded by one. This preserves the authored roughness of a uniform
+normal field while retaining the roughness increase for opposing
+normal directions.
+
+The production normal-filter test builds mipmaps over four identical
+texels. On both GL drivers the previous 8-bit roughness results were
+51, 73 and 138. The new results match the three inputs of 26, 51 and
+136. The third pair uses the shared iron-door normal and ORM roughness
+at (1178,780) before rescaling. The opposing-normal control passed.
+
+The F31E/J original Modern GL probes passed with shared materials
+enabled on default and software GL, including all eight door regions.
+In the controlled 640×400 shared-material frame, 1,060 pixels changed
+on the default GPU and 1,095 in software in each edition. The maximum
+channel difference was one 8-bit step. The corresponding source-only
+frames matched byte for byte. Very weak real variation within the
+rounding bound can also be suppressed. Highlight stability during
+natural movement remains unverified.
+
 ## CSB Modern shared normal filtering
 
 The shared PBR shader now retains the sampled tangent normal length

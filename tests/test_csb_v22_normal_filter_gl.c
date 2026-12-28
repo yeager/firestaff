@@ -97,7 +97,8 @@ int main(void)
         const unsigned char normals[16]={204,128,230,128,51,128,230,128,
                                          51,128,230,128,204,128,230,128};
         unsigned char pixel[4]={0};
-        float nx=1.0f/255.0f, ny=1.0f/255.0f, nz=205.0f/255.0f;
+        /* Include half a decoded RGBA8 step in the length bound. */
+        float nx=2.0f/255.0f, ny=2.0f/255.0f, nz=206.0f/255.0f;
         float len=sqrtf(nx*nx+ny*ny+nz*nz);
         float variance=fminf((1-len)/fmaxf(len,0.5f),0.25f);
         int expected=(int)lroundf(255*sqrtf(sqrtf(0.04f*0.04f+variance)));
@@ -114,6 +115,28 @@ int main(void)
             fprintf(stderr,"normal mip: got %u,%u expected %d,%.1f\n",
                     pixel[0],pixel[1],expected,255*len);
             goto cleanup;
+        }
+    }
+    /* Mip generation over four equal normals cannot introduce variance.
+     * The first two directions encode normalized (1,1,1) and (3,-2,10).
+     * The third uses a sampled shared iron-door normal and roughness. */
+    {
+        static const unsigned char uniform_normals[][4]={
+            {201,201,201,26}, {163,104,247,51}, {31,82,196,136}
+        };
+        for (unsigned i=0;i<sizeof(uniform_normals)/sizeof(uniform_normals[0]);++i) {
+            unsigned char normals[16],pixel[4]={0};
+            for (int k=0;k<16;++k) normals[k]=uniform_normals[i][k%4];
+            glTexSubImage2D(GL_TEXTURE_2D,0,0,0,2,2,GL_RGBA,GL_UNSIGNED_BYTE,normals);
+            glGenerateMipmap(GL_TEXTURE_2D);
+            glUniform1f(glGetUniformLocation(program,"r"),uniform_normals[i][3]/255.0f);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
+            if (glGetError()!=GL_NO_ERROR || pixel[0]!=uniform_normals[i][3] || pixel[1]!=255) {
+                fprintf(stderr,"Uniform normal mip %u: roughness %u expected %u, length %u\n",
+                        i,pixel[0],uniform_normals[i][3],pixel[1]);
+                goto cleanup;
+            }
         }
     }
     /* Near detail survives and distant ceiling slopes converge toward

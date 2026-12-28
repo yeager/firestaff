@@ -2,7 +2,12 @@
      * within a mip footprint. Add bounded variance to GGX alpha squared
      * before converting back to perceptual roughness. Source atlas and
      * unmipped materials pass length 1 and retain their original response. */
-    "float filtered_normal_length(vec3 encoded){return length(encoded*2.0-1.0);}"
+    /* Each RGBA8 channel rounded to the nearest byte can differ by
+     * 1/255 after decoding to [-1,1]. Use the largest plausible length
+     * so rounding alone cannot make a uniform normal map look rough. */
+    "float filtered_normal_length(vec3 encoded){"
+    "vec3 upper=abs(encoded*2.0-1.0)+vec3(1.0/255.0);"
+    "return min(1.0,length(upper));}"
     "float filtered_roughness(float rough,float normal_length){"
     "if(normal_length>=1.0)return rough;"
     "float variance=clamp((1.0-normal_length)/max(normal_length,0.5),0.0,0.25);"

@@ -229,6 +229,8 @@
 - CSB Modern adapts scene resolution from native output using GPU timings when available.
 - CSB handles bounded absolute self-target teleporter rotation.
 - CSB Modern adds a sculpted shared G510 weapon shaft.
+- CSB Modern preserves glossy highlights on uniform surfaces when
+  normal maps are rounded to 8-bit color channels.
 - CSB Modern uses a higher-resolution HDR environment and GGX prefilter.
 - CSB Modern adds separate sculpted Slayer and Arrow models.
 - CSB resolves bounded centered self-target teleporter rotations.
