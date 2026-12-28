@@ -219,7 +219,7 @@
 - CSB Modern uses consistent whole-percentage scene dimensions on wide displays.
 - CSB resolves a single owned source projectile before Chaos relocation.
 - CSB Modern shows a recessed stone door track when looking sideways from inside a doorway.
-- CSB Modern aligns iron-grate torch shadows with the visible contour.
+- CSB Modern keeps torch shadows aligned with the visible iron grate as it rises.
 - CSB Modern adds source-fitted timber boards and filtered grain to closed set-one doors.
 - CSB Modern smooths the closed iron grate contour between source texels.
 - CSB suppresses direct Chaos group reactions after victory on the party map.

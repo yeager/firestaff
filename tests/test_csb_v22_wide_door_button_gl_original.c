@@ -46,13 +46,14 @@ static int check_door_materials(const uint8_t *indices)
         "gl_Position=vec4(p*2.0-1.0,0,1);}";
     static const char *fragment =
         "#version 330 core\n"
-        "uniform sampler2D atlas;out vec4 color;"
+        "uniform sampler2D atlas;uniform float crop;out vec4 color;"
 #include "../src/csb_gpu/csb_v22_grate_mask_glsl.inc"
         "void main(){vec4 r=vec4(0.5/96.0,0.5/88.0,95.5/96.0,87.5/88.0);"
-        "float a=grate_coverage(atlas,gl_FragCoord.xy/vec2(384,176),r);"
-        "vec2 uv=gl_FragCoord.xy/vec2(384,176);"
-        "float shadow=door_shadow_coverage(atlas,uv,r,r);"
-        "float other=door_shadow_coverage(atlas,uv,r,vec4(0));"
+        "vec4 m=r;vec2 uv=gl_FragCoord.xy/vec2(384,176);"
+        "if(crop>0.0){m.w=mix(r.y,r.w,crop);uv=mix(m.xy,m.zw,uv);}"
+        "float a=grate_coverage(atlas,uv,r);"
+        "float shadow=door_shadow_coverage(atlas,uv,m,r);"
+        "float other=door_shadow_coverage(atlas,uv,m,vec4(0));"
         "color=vec4(a,shadow,other,1);}";
     static const char *metal_fragment =
         "#version 330 core\n"
@@ -123,6 +124,31 @@ static int check_door_materials(const uint8_t *indices)
     if (fractional<=100 || !contour_changes) goto done;
     printf("G248 contour: fractional=%d, threshold changes=%d, max error=%d\n",
            fractional,contour_changes,max_error);
+    /* F0111 bottom anchors in G696 zones 3791..3, 3761..3 and 3731..3.
+     * Each cropped shadow must still test the same contour as the panel. */
+    static const int rows[3][3]={{23,45,67},{17,32,47},{11,21,31}};
+    static const int heights[3]={88,61,38};
+    GLint crop_location=glGetUniformLocation(program,"crop");
+    if (crop_location<0) goto done;
+    int mismatches=0;
+    for (int d=0;d<3;++d) for (int s=0;s<3;++s) {
+        float crop=(rows[d][s]-1)/(float)(heights[d]-1);
+        glUniform1f(crop_location,crop);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(0,0,TW,TH,GL_RGBA,GL_UNSIGNED_BYTE,plain);
+        if (glGetError()!=GL_NO_ERROR) goto done;
+        int distinct=0;
+        for (int k=0;k<TW*TH*4;k+=4) {
+            int visible=plain[k]>=128;
+            if (plain[k+2]!=0 && plain[k+2]!=255) goto done;
+            mismatches+=visible!=(plain[k+1]>=128);
+            distinct+=visible!=(plain[k+2]>=128);
+        }
+        if (!distinct) goto done;
+    }
+    printf("G248 moving shadow: %d mismatches across %d samples\n",
+           mismatches,9*TW*TH);
+    if (mismatches) goto done;
     glDeleteProgram(program); program=0;
     glShaderSource(fs,1,&metal_fragment,NULL); glCompileShader(fs);
     glGetShaderiv(fs,GL_COMPILE_STATUS,&ok); if (!ok) goto done;
