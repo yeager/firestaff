@@ -147,6 +147,13 @@ CPU and OpenGL checks cover [stairs and a pit beyond the crop](docs/dm1/DM1_MODE
 Objects and creatures still require full-width validation. A drawable
 resize drops the old crop before it can expose unverified columns.
 
+## Modern Mirror of Dawn
+
+[Two Bob poses](docs/dm1/tripo-item-import.md#mirror-of-dawn) preserve
+the blue back of G563 and silver face of icon 134. CPU and GL passed
+a controlled map 4 pickup, Hall drop, second pickup, cursor and backpack
+check with the original Thing 0x2895. The TP50 exit keeps native G563.
+
 ## Modern Corbamite
 
 The [map 8 Corbamite](docs/dm1/tripo-item-import.md#corbamite) now

@@ -4737,12 +4737,12 @@ static int held_item_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,
 {
     static uint8_t before[320*200],restored[320*200],native[320*200];
     static uint8_t base[1280*800*4],epx[640*400*4];
-    int l,t,w,h,at=0,stone=graphic==573;
+    int l,t,w,h,at=0,treasure=graphic==573||graphic==563;
     unsigned type,sub,changed=0,shadow=0;
     M11_GameView_HandlePointerMove(s,x,y);
     M11_GameView_Draw(s,before,320,200);
     if(!M11_Dm1ModernProgressiveCompose(s,before,base,sizeof(base))){
-        if(!s->inventoryPanelActive||(graphic!=501&&!stone)||
+        if(!s->inventoryPanelActive||(graphic!=501&&!treasure)||
            !M11_Render_ExpandEpxIndexedRGBA(before,320,200,epx,640*4))return 0;
         for(int j=0;j<800;j++)for(int i=0;i<1280;i++)
             memcpy(base+(j*1280+i)*4,epx+(j/2*640+i/2)*4,4);
@@ -4752,7 +4752,7 @@ static int held_item_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,
     memcpy(native,frame,sizeof(native));
     if(!M11_GameView_Dm1ModernLeaderCursorFrame(s,frame,restored,&l,&t,&w,&h,&type,&sub)||
        memcmp(before,restored,sizeof(before))||t!=y-8||
-       (stone ? l!=x-8||w!=16||h!=15||type!=THING_TYPE_JUNK||sub!=47 :
+       (treasure ? l!=x-8||w!=16||h!=15||type!=THING_TYPE_JUNK||sub!=(graphic==563?44u:47u) :
                 l!=x-6||w!=12||h!=16||type!=THING_TYPE_POTION)||
        dm1_item_sprite_index(type,sub)!=graphic)return 0;
     while(at<320*200 && native[at]==before[at])at++;
@@ -7716,10 +7716,13 @@ static int oitu_pickup_check(M11_GameViewState *s,const char *archive,uint8_t *f
     return oitu_distance_check(s,archive,frame,rgba);
 }
 
-/* Original map 8 Corbamite, with the party placed at the false wall
- * west of it. F0373 picks up the floor Thing. F0702 uses icon 138. */
-static int corbamite_pickup_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
+/* Original map 4 Mirror of Dawn at the teleporter exit, or map 8
+ * Corbamite viewed from the false wall. F0373 picks up each Thing. */
+static int treasure_pickup_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int mirror)
 {
+    int map=mirror?4:8,graphic=mirror?563:573,icon=mirror?134:138;
+    unsigned short thing=mirror?0x2895:0x284f;
+    int x0=mirror?53:71,y0=mirror?151:133,w=mirror?30:13;
     static uint8_t base[640*400*4];
     uint8_t palette[256][3];
     int left=M11_DM1_MOUSE_MASK_LEFT,slot=CHAMPION_SLOT_BACKPACK_1;
@@ -7728,53 +7731,78 @@ static int corbamite_pickup_check(M11_GameViewState *s,uint8_t *frame,uint8_t *r
     if(!source_hud_matches(s,frame) || !pointer_click(s,frame,112,83,left) ||
        !s->candidateMirrorPanelActive || !pointer_click(s,frame,130,115,left) ||
        s->world.party.championCount!=1)return 0;
-    s->world.party.mapIndex=s->world.newPartyMapIndex=8;
-    s->world.party.mapX=2;s->world.party.mapY=1;s->world.party.direction=1;
+    s->world.party.mapIndex=s->world.newPartyMapIndex=map;
+    s->world.party.mapX=mirror?7:2;s->world.party.mapY=mirror?19:1;
+    s->world.party.direction=mirror?0:1;
     if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED ||
-       s->world.partyMapIndex!=8 || !dm1_viewport_3d_build_pc34_indexed_palette_for_map(
-           M11_GameView_GetDungeonPaletteIndex(s),&s->world.dungeon->maps[8],palette) ||
+       s->world.partyMapIndex!=map || !dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+           M11_GameView_GetDungeonPaletteIndex(s),&s->world.dungeon->maps[map],palette) ||
        M11_Render_SetIndexedPaletteRgb6(palette)!=M11_RENDER_OK)return 0;
     M11_GameView_Draw(s,frame,320,200);
     M11_Dm1FloorItemHostPresentationReceipt r={0};
     M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+    if(mirror){
+        /* TP50 leaves non-floor writers behind G563. Keep the native
+         * draw there and use F0374 to drop it on bare Hall floor. */
+        uint64_t drawn=0;
+        if(!r.valid || r.sourceThing!=thing || r.graphicsId!=graphic ||
+           !M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,NULL,&drawn) ||
+           drawn || !pointer_click(s,frame,68,157,left) ||
+           DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=thing)return 0;
+        s->world.party.mapIndex=s->world.newPartyMapIndex=0;
+        s->world.party.mapX=9;s->world.party.mapY=13;s->world.party.direction=0;
+        if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED ||
+           s->world.partyMapIndex!=0)return 0;
+        M11_GameView_Draw(s,frame,320,200);
+        if(!pointer_click(s,frame,68,157,left) ||
+           DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=THING_NONE)return 0;
+        M11_GameView_Draw(s,frame,320,200);
+        M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+    }
     uint64_t creatures=0,items=0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     int previous=presentSuccess;
 #endif
-    if(!r.valid || r.sourceThing!=0x284f || r.graphicsId!=573 ||
-       r.destinationX!=71 || r.destinationY!=133 || r.destinationW!=13 || r.destinationH!=13 ||
+    if(!r.valid || r.sourceThing!=thing || r.graphicsId!=graphic ||
+       r.destinationX!=x0 || r.destinationY!=y0 || r.destinationW!=w || r.destinationH!=13 ||
        !M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&creatures,&items) ||
        creatures || items!=1)return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=previous+1)return 0;
 #endif
-    unsigned red=0,yellow=0,cyan=0;
-    for(int y=133*4;y<146*4;y++)for(int x=71*4;x<84*4;x++){
+    unsigned red=0,yellow=0,cyan=0,blue=0;
+    for(int y=y0*4;y<(y0+13)*4;y++)for(int x=x0*4;x<(x0+w)*4;x++){
         const uint8_t *c=rgba+(y*1280+x)*4;
+        blue+=c[2]>80 && c[2]>2*c[1] && c[2]>2*c[0];
         red+=c[0]>80 && c[0]>2*c[1];
         yellow+=c[0]>100 && c[1]>80 && c[2]<50;
         cyan+=c[0]<60 && c[1]>100 && c[2]>100;
     }
-    if(red<300 || yellow<150 || cyan<40 || !pointer_click(s,frame,77,139,left) ||
-       DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=0x284f ||
-       DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(s)!=138 ||
-       !held_item_check(s,frame,rgba,573,270,163) ||
+    if(cyan<40 || (mirror?blue<1500:red<300 || yellow<150) ||
+       !pointer_click(s,frame,x0+w/2,y0+6,left) ||
+       DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=thing ||
+       DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(s)!=icon ||
+       !held_item_check(s,frame,rgba,graphic,270,163) ||
        !pointer_click(s,frame,112,83,M11_DM1_MOUSE_MASK_RIGHT) || !s->inventoryPanelActive ||
-       !held_item_check(s,frame,rgba,573,112,83) ||
-       !backpack_click(s,frame,slot) || s->world.party.champions[0].inventory[slot]!=0x284f ||
+       !held_item_check(s,frame,rgba,graphic,112,83) ||
+       !backpack_click(s,frame,slot) || s->world.party.champions[0].inventory[slot]!=thing ||
        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=THING_NONE)return 0;
     M11_GameView_HandlePointerMove(s,219,140);
     M11_GameView_Draw(s,frame,320,200);
-    int x,y,changed=0;
+    int x,y,changed=0,silver=0;
     unsigned type,sub;
     if(!M11_GameView_Dm1ModernInventoryIcon(s,frame,slot,&x,&y,&type,&sub) ||
-       type!=THING_TYPE_JUNK || sub!=47 ||
+       type!=THING_TYPE_JUNK || sub!=(mirror?44u:47u) ||
        !M11_Render_ExpandEpxIndexedRGBA(frame,320,200,base,640*4) ||
        !M11_Dm1ModernProgressiveCompose(s,frame,rgba,1280*800*4))return 0;
-    for(int j=4*y;j<4*y+64;j++)for(int i=4*x;i<4*x+64;i++)
-        changed+=memcmp(rgba+(j*1280+i)*4,base+(j/2*640+i/2)*4,4)!=0;
-    printf("PC34 G573 red=%u yellow=%u cyan=%u icon138 changed=%d\n",red,yellow,cyan,changed);
-    return changed>500;
+    for(int j=4*y;j<4*y+64;j++)for(int i=4*x;i<4*x+64;i++){
+        const uint8_t *c=rgba+(j*1280+i)*4;
+        changed+=memcmp(c,base+(j/2*640+i/2)*4,4)!=0;
+        silver+=c[0]>175 && c[1]>175 && c[2]>175;
+    }
+    printf("PC34 G%d blue=%u red=%u yellow=%u cyan=%u icon%d changed=%d\n",
+           graphic,blue,red,yellow,cyan,icon,changed);
+    return changed>500 && (!mirror || silver>500);
 }
 
 /* Controlled approaches, actual mirror recruitment and F0003 handoffs.
@@ -10969,7 +10997,9 @@ int main(void)
     if(!wall_ring_check(&view,indexed,rgba))goto done;
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);
-    if(!M11_GameView_StartDm1(&view,archive)||!corbamite_pickup_check(&view,indexed,rgba))goto done;
+    if(!M11_GameView_StartDm1(&view,archive)||!treasure_pickup_check(&view,indexed,rgba,0))goto done;
+    M11_GameView_Shutdown(&view);M11_GameView_Init(&view);
+    if(!M11_GameView_StartDm1(&view,archive)||!treasure_pickup_check(&view,indexed,rgba,1))goto done;
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);
     if(!M11_GameView_StartDm1(&view,archive)||!flask_pickup_check(&view,indexed,rgba))goto done;

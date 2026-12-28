@@ -2564,11 +2564,11 @@ static int progressive_sandal_drop(const M11_GameViewState *view)
            progressive_bare_item_floor(view,&r,4);
 }
 
-/* F0127:8294, F0115:5109. A lone folded garment on the near floor can
+/* F0127:8294, F0115:5109. A folded garment or Mirror of Dawn can
  * be resolved locally even with equipment behind a mirror wall.
- * Require the entire draw rectangle and a margin for the cuff
+ * Require the entire draw rectangle and a margin around the model
  * to reveal only G78 floor under the item. */
-static int progressive_garment_drop(const M11_GameViewState *view)
+static int progressive_single_near_item(const M11_GameViewState *view)
 {
     M11_Dm1FloorItemHostPresentationReceipt r={0};
     unsigned type,subtype;
@@ -2577,8 +2577,8 @@ static int progressive_garment_drop(const M11_GameViewState *view)
         return 0;
     M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
     int cell=(r.sourceCell+4-view->world.party.direction)&3;
-    int blue=r.graphicsId==568;
-    int width=blue?61:64,height=blue?18:16;
+    int blue=r.graphicsId==568,mirror=r.graphicsId==563;
+    int width=mirror?30:blue?61:64,height=mirror?13:blue?18:16;
     if(!r.valid || !r.floorItemLane || r.sourceZone!=2500 ||
        r.sourceZoneRow!=dm1_viewport_3d_f0115_c2500_c2900_row(0,0) ||
        r.sourceMapIndex!=view->world.party.mapIndex || r.sourceMapX!=view->world.party.mapX ||
@@ -2590,8 +2590,10 @@ static int progressive_garment_drop(const M11_GameViewState *view)
         * minus half the width rounded up (COORD.C F0635:2355-2357). */
        r.destinationX!=(cell?158:66)+((r.sourceCell&1)?-3:2)-(width+1)/2 ||
        !dm1_modern_item_identity(view->world.things,r.sourceThing,r.graphicsId,&type,&subtype) ||
-       type!=THING_TYPE_ARMOUR)return 0;
-    if(blue){
+       type!=(mirror?THING_TYPE_JUNK:THING_TYPE_ARMOUR))return 0;
+    if(mirror){
+        if(subtype!=44u)return 0;
+    }else if(blue){
         if(dm1_modern_blue_garment_icon(subtype)<0)return 0;
     }else if(r.graphicsId==506){
         /* DUNGEON.C G0237:163-164. Both elven garments use aspect 7. */
@@ -2608,7 +2610,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
     const struct DungeonDatState_Compat *dungeon,
     const struct DungeonMapDesc_Compat *map,const Dm1ModernCamera *camera,
     Dm1ModernScene *scene,const uint8_t *indexed,const uint8_t palette[256][3],
-    uint8_t *writers,uint8_t *bound,int oituOnly,int stripSide,int garmentDrop,int sandals,
+    uint8_t *writers,uint8_t *bound,int oituOnly,int stripSide,int singleNearItem,int sandals,
     uint64_t admittedActors,int *greavesWall)
 {
     static uint8_t arena[SOURCE_W*SOURCE_H*4*8];
@@ -2675,8 +2677,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
             item.sourceScaleIndex==-1 && item.sourceScaleUnits==32 && !item.sourcePaletteIndex &&
             width==16 && width==(unsigned)item.assetWidth && height==(unsigned)item.assetHeight &&
             ((item.graphicsId==566 && height==18) || (item.graphicsId==567 && height==17));
-        if(garmentDrop && (item.graphicsId==506 || item.graphicsId==522 ||
-                           item.graphicsId==523 || item.graphicsId==568))d0=1;
+        if(singleNearItem)d0=1;
         if(sandals && item.sourceScaleIndex==-1)d0=1;
         if(stripSide && !d0 && !(item.graphicsId==551 &&
            item.assetWidth==34 && item.assetHeight==20 && width==19 && height==11 &&
@@ -2767,7 +2768,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
         /* Keep the original writer when a floor-only item falls outside
          * its verified views or the receipt fails the fit checks. */
         if(!primitive.sourceItemMesh&&
-           ((type==THING_TYPE_JUNK&&(subtype==46u||subtype==47u||subtype==50u||subtype==51u))||
+           ((type==THING_TYPE_JUNK&&(subtype==44u||subtype==46u||subtype==47u||subtype==50u||subtype==51u))||
             (type==THING_TYPE_ARMOUR&&(dm1_modern_elven_garment_icon(subtype)>=0||
                                        dm1_modern_floor_mail_icon(subtype)>=0||
                                        dm1_modern_folded_robe_icon(subtype)>=0||
@@ -3072,6 +3073,10 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
     }
     if(type==THING_TYPE_ARMOUR&&subtype==3u){
         p.height=p.width*(3.6f/44.0f);
+        p.sourceItemDisplayTilt=1;
+    }
+    if(type==THING_TYPE_JUNK&&subtype==44u){
+        p.height=p.width*(4.59f/21.0f);
         p.sourceItemDisplayTilt=1;
     }
     if(type==THING_TYPE_JUNK&&subtype==43u){
@@ -3577,9 +3582,9 @@ static int progressive_compose(const M11_GameViewState *view,
     uint64_t admittedActors=0;
     for(unsigned i=0;i<M11_DM1_CREATURE_DRAW_MAX;i++)
         if(creatureBound[i])admittedActors|=UINT64_C(1)<<i;
-    int garmentDrop=progressive_garment_drop(view);
+    int singleNearItem=progressive_single_near_item(view);
     int sandals=progressive_sandal_drop(view);
-    int normalItems=sandals || garmentDrop || progressive_source_scope(view,dungeon,map,tiles,NULL);
+    int normalItems=sandals || singleNearItem || progressive_source_scope(view,dungeon,map,tiles,NULL);
     int stripSide=!normalItems && floorSensor.oituProfiles && floorSensor.forward==3 &&
         ((creatures==1 && M11_GameView_GetDm1CreatureDrawCount()==2 &&
           !creatureBound[0] && creatureBound[1]) ||
@@ -3588,7 +3593,7 @@ static int progressive_compose(const M11_GameViewState *view,
        (creatures>=2 && (unsigned)creatures==M11_GameView_GetDm1CreatureDrawCount() &&
         floorSensor.oituProfiles && !floorSensor.side))
         itemMeshes=progressive_bind_items(view,dungeon,map,&camera,&scene,indexed,palette,
-                               itemWriters,itemBound,!normalItems,stripSide,garmentDrop,sandals,admittedActors,&greavesWall);
+                               itemWriters,itemBound,!normalItems,stripSide,singleNearItem,sandals,admittedActors,&greavesWall);
     int allItems=itemMeshes && itemMeshes==M11_GameView_GetDm1FloorItemDrawCount() &&
         !M11_GameView_GetDm1CreatureDrawCount() && !M11_GameView_GetDm1CreatureDrawOverflow();
     if(!allItems)scene.sourceFlaskStack=0;

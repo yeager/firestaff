@@ -48,6 +48,12 @@ ticks 464 and 480 while Modern shows an attack. Compare the ACTIVE
 aspect and the GROUP direction against F0115 before changing the
 indexed attack selection.
 
+## Modern Mirror of Dawn
+
+Review the original map 4 TP50 exit. At (7,19,N) some pixels behind
+G563 have no confirmed G78 owner. Preserve the native image until the
+underlying writers can be identified. Check distant views and piles.
+
 ## Modern Corbamite
 
 Check a normal walk to the map 8 stone, the Door100 alcove and a

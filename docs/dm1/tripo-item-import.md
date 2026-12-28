@@ -311,6 +311,36 @@ red surface, a dark meniscus and a metallic grey stopper. It does not provide
 physical transmission or refraction. The regular live Thing, graphic, draw
 order and occlusion checks still own admission. Projectile presentation retains its existing path.
 
+## Mirror of Dawn
+
+ReDMCSB DUNGEON.C G0237:252 and OBJECT.C F0033:147–213 associate
+JUNK 44 with icon 134. DUNVIEW.C G0209:1487 and F0115:4922–4933
+select aspect 64 and G563. The 30×13 floor image has a blue oval
+and cyan inlay. The 16×16 icon has a rounder white face crossed by
+a grey reflection. Treating the blue oval as the back of the mirror
+is an interpretation. The relief and material response are inferred.
+
+The Bob scene adapts the CSB Mirror of Dawn from 0aa578717d. Both
+poses share the rim and grip profiles. The pane and raised inlay
+are separate closed pieces. Bob 1.3.1 verified both exports with
+1,072 vertices and 2,128 triangles each.
+
+```sh
+python3 tools/bob/export_dm1_dawn_mirror.py --work-dir build-dawn \
+  --output src/engine/dm1_modern_dawn_mirror_mesh.inc
+bob inspect build-dawn/dawn_mirror.obj
+bob inspect build-dawn/dawn_icon.obj
+```
+
+The focused CPU and OpenGL test recruits Tiggy and places the party at
+(7,19,N) on map 4. The original 0x2895 is picked up via F0373 from
+its native image because part of the footprint lacks G78 ownership.
+A controlled move to (9,13,N) in the Hall allows F0374 to drop the
+same item on bare floor. The single model at (53,151) produced over
+2,000 blue samples and 100 cyan samples at 1280×800 on both paths.
+A second pickup verified the F0702 pointer and backpack icon 134.
+This test does not traverse the teleporter.
+
 ## Corbamite
 
 ReDMCSB DUNGEON.C G0237:255,259 and DUNVIEW.C G0209:1497 select

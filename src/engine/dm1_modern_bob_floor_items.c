@@ -9,6 +9,7 @@ typedef struct { float p[3],n[3]; unsigned char mat; } BobItemPoint;
 #include "dm1_modern_rabbit_foot_mesh.inc"
 #include "dm1_modern_magnifier_mesh.inc"
 #include "dm1_modern_corbamite_mesh.inc"
+#include "dm1_modern_dawn_mirror_mesh.inc"
 #include "dm1_modern_leg_plate_mesh.inc"
 #include "dm1_modern_elven_garment_mesh.inc"
 #include "dm1_modern_silk_shirt_mesh.inc"
@@ -455,4 +456,44 @@ const DM1ModernItemImport *dm1_modern_floor_mail_import(unsigned subtype)
     if(!dm1_modern_item_import_valid(&mithral))return NULL;
     assets[1]=mithral;
     return &assets[1];
+}
+
+/* G563 shows blue enamel where icon 134 shows the reflective face.
+ * Both retain the cyan inlay down the diagonal grip. */
+const DM1ModernItemImport *dm1_modern_dawn_mirror_import(int icon)
+{
+    static const DM1ModernCreatureMaterial finishes[2][3]={
+        {
+            {{0.004f,0.038f,0.92f},0.28f,0.31f,{0}},
+            {{0.009f,0.021f,0.82f},0.24f,0.24f,{0}},
+            {{0,0.79f,0.79f},0.19f,0.16f,{0}}
+        },{
+            {{0.004f,0.038f,0.92f},0.28f,0.31f,{0}},
+            {{0.91f,0.94f,1},0.12f,0.33f,{0}},
+            {{0,0.79f,0.79f},0.19f,0.16f,{0}}
+        }
+    };
+    static DM1ModernCreatureMesh mesh[2];
+    static DM1ModernItemImport asset[2];
+    static DM1ModernCreatureSurface floorSurface[COUNT(dawn_mirror_vertices)];
+    static DM1ModernCreatureSurface iconSurface[COUNT(dawn_icon_vertices)];
+    if(icon){
+        if(asset[1].rest)return &asset[1];
+        if(!build_item(dawn_icon_vertices,COUNT(dawn_icon_vertices),
+            dawn_icon_indices,COUNT(dawn_icon_indices),finishes[1],3,
+            0,0,4.59f,&mesh[1],iconSurface,&asset[1]))return NULL;
+        /* Icon 134 has a diagonal grey band (13) across white (15).
+         * Tint the curved pane only. Z increases towards the grip. */
+        for(unsigned i=0;i<COUNT(dawn_icon_vertices);i++){
+            const BobItemPoint *v=dawn_icon_vertices+i;
+            if(v->mat!=1)continue;
+            float d=v->p[0]+0.55f*v->p[2]+3.7f;
+            float shade=1.17f-0.65f*expf(-0.74f*d*d);
+            for(int c=0;c<3;c++)iconSurface[i].baseColor[c]*=shade;
+        }
+        return &asset[1];
+    }
+    return build_item(dawn_mirror_vertices,COUNT(dawn_mirror_vertices),
+        dawn_mirror_indices,COUNT(dawn_mirror_indices),finishes[0],3,
+        0,0,14.0f,&mesh[0],floorSurface,&asset[0]);
 }
