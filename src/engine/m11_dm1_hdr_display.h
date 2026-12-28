@@ -2,6 +2,8 @@
 #define FIRESTAFF_M11_DM1_HDR_DISPLAY_H
 
 #include <SDL3/SDL.h>
+#include <string.h>
+#include "dm1_modern_scene.h"
 #include "dm1_modern_hdr10.h"
 
 /* The supported postprocessed linear scene is 896x544 within the 4x
@@ -62,6 +64,52 @@ static inline int m11_hdr_encode(const unsigned char *canvas, const unsigned cha
                 SDL_PIXELFORMAT_RGBA128_FLOAT,SDL_COLORSPACE_SRGB_LINEAR,0,row,M11_HDR_WIDTH*16,
                 SDL_PIXELFORMAT_RGBA64_FLOAT,SDL_COLORSPACE_SRGB_LINEAR,0,
                 pixels+y*M11_HDR_WIDTH*4,M11_HDR_WIDTH*8)) return 0;
+    }
+    return 1;
+}
+
+/* Exactly the same nearest-neighbour taps as progressive composition.
+ * Only authenticated scene owners may replace SDR pixels. The GL page
+ * is upside down and its alpha marks source edge resolves done in SDR. */
+static inline int m11_hdr_overlay(const unsigned char *canvas,int scale,
+                                 const unsigned char *ownership,
+                                 const Dm1ModernHdrPlane *scene,uint16_t *pixels)
+{
+    if (!canvas || !pixels || !ownership || !scene || !scene->pixels || !scene->valid ||
+        scale<4 || scale>12 || scale%2 || scene->width<1 || scene->width%224 ||
+        scene->brightness<50 || scene->brightness>150) return 0;
+    int sample=scene->width/224;
+    if (sample<4 || sample>scale || sample%2 || scene->height!=136*sample ||
+        scene->capacity<(size_t)scene->width*scene->height) return 0;
+    float linear[256];
+    uint16_t lut[256];
+    for (int i=0;i<256;i++) {
+        int value=i*scene->brightness/100;
+        linear[i]=dm1_modern_srgb8_linear((uint8_t)(value>255?255:value));
+    }
+    if (!SDL_ConvertPixelsAndColorspace(64,1,SDL_PIXELFORMAT_RGBA128_FLOAT,
+        SDL_COLORSPACE_SRGB_LINEAR,0,linear,sizeof(linear),SDL_PIXELFORMAT_RGBA64_FLOAT,
+        SDL_COLORSPACE_SRGB_LINEAR,0,lut,sizeof(lut))) return 0;
+    int columns[224*12];
+    for (int x=0;x<224*scale;x++) columns[x]=((2*x+1)*sample)/(2*scale);
+    for (int y=0;y<200*scale;y++) {
+        int v=y-33*scale;
+        const uint16_t *row=NULL;
+        if (v>=0 && v<136*scale) {
+            int sy=scene->height-1-((2*v+1)*sample)/(2*scale);
+            row=scene->pixels+4*sy*scene->width;
+        }
+        for (int x=0;x<320*scale;x++,canvas+=4,pixels+=4) {
+            if (row && x<224*scale && ownership[(v/scale)*224+x/scale]==1) {
+                const uint16_t *src=row+4*columns[x];
+                if (src[3]==0x3c00) {
+                    memcpy(pixels,src,8);
+                    continue;
+                }
+            }
+            for (int c=0;c<3;c++) pixels[c]=lut[canvas[c]];
+            pixels[3]=0x3c00;
+        }
     }
     return 1;
 }

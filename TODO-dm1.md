@@ -2,8 +2,8 @@
 
 Verify [HDR output](docs/dm1/DM1_MODERN_HDR_DISPLAY.md) on physical
 Direct3D and Metal displays, including moves between monitors. Extend
-linear scene readback to progressive and ultrawide output and measure
-4K frame time before enabling higher internal resolutions in HDR.
+linear scene readback to the ultrawide side bands. Measure the complete
+4K frame including SDL upload and display synchronization.
 
 ## PC34 Lord Chaos
 

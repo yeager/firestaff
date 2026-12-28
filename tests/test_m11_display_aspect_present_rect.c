@@ -2209,8 +2209,58 @@ static void check_dm1_hdr_display(void)
     M11_Render_SetBackendPreference(0);
 }
 
+static void check_dm1_hdr_adaptive_display(void)
+{
+    /* A 6x scene on the 8x canvas exercises non-integer image expansion.
+     * Each source row and column has a unique, exactly testable marker. */
+    enum { S=8, R=6, W=320*S, H=200*S, SW=224*R, SH=136*R };
+    static uint8_t owners[224*136];
+    uint8_t *canvas=malloc(W*H*4u);
+    uint16_t *half=malloc(W*H*8u);
+    uint16_t *scene=malloc(SW*SH*8u);
+    CHECK(canvas && half && scene);
+    if (!canvas || !half || !scene) goto done;
+    memset(canvas,255,W*H*4u);
+    memset(owners,1,sizeof(owners));
+    owners[1]=0;
+    owners[2]=2;
+    for (int y=0;y<SH;y++) for (int x=0;x<SW;x++) {
+        uint16_t *pixel=scene+4*(y*SW+x);
+        pixel[0]=(uint16_t)(0x4000+x);
+        pixel[1]=(uint16_t)(0x4000+y);
+        pixel[2]=0;
+        pixel[3]=0x3c00;
+    }
+    scene[4*(SH-1)*SW+3]=0; /* Resolved wall edge */
+    Dm1ModernHdrPlane plane={scene,SW*SH,SW,SH,4,100,1};
+    CHECK(m11_hdr_overlay(canvas,S,owners,&plane,half));
+    for (int y=0;y<H;y++) for (int x=0;x<W;x++) {
+        int v=y-33*S;
+        int sx=(int)((x+0.5)*R/S),sy=(int)((v+0.5)*R/S);
+        int owned=v>=0 && v<136*S && x<224*S && (sx || sy) &&
+                  owners[(v/S)*224+x/S]==1;
+        const uint16_t *p=half+4*(y*W+x);
+        if (p[0]!=(owned?0x4000+sx:0x3c00) ||
+            p[1]!=(owned?0x4000+SH-1-sy:0x3c00) ||
+            p[2]!=(owned?0:0x3c00) || p[3]!=0x3c00) {
+            CHECK(0 && "HDR display sample or ownership mismatch");
+            goto done;
+        }
+    }
+    plane.capacity--;
+    CHECK(!m11_hdr_overlay(canvas,S,owners,&plane,half));
+    plane.capacity++;
+    plane.valid=0;
+    CHECK(!m11_hdr_overlay(canvas,S,owners,&plane,half));
+done:
+    free(scene);
+    free(canvas);
+    free(half);
+}
+
 int main(void) {
     check_dm1_hdr_display();
+    check_dm1_hdr_adaptive_display();
     check_rect(1920, 1080, M11_SCALE_STRETCH, 0, M11_DISPLAY_ASPECT_16_9,
                0, 0, 1920, 1080);
     check_rect(1920, 1080, M11_SCALE_STRETCH, 0, M11_DISPLAY_ASPECT_4_3,

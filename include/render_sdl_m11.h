@@ -280,6 +280,13 @@ int M11_Render_Dm1HDRAvailable(void);
 int M11_Render_QueueDm1HDR(const unsigned char *canvas,int scale,
                            const unsigned char *ownership,const float *cpuRgb,float exposure);
 
+/* Progressive GL presentation. The renderer owns the borrowed bottom-up
+ * readback page until the next acquire or shutdown. */
+struct Dm1ModernHdrPlane;
+struct Dm1ModernHdrPlane *M11_Render_AcquireDm1HDRPlane(int scale, int sceneScale);
+int M11_Render_QueueDm1HDRPlane(const unsigned char *canvas,int scale,
+                               const unsigned char *ownership,struct Dm1ModernHdrPlane *plane);
+
 unsigned char* M11_Render_AcquireRGBA(int logicalWidth, int logicalHeight);
 
 /* Present a caller-owned or acquired 32-bit RGBA framebuffer, skipping the

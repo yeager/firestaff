@@ -99,6 +99,9 @@ typedef struct {
     SDL_Texture*  nextViewportTexture;
     SDL_Texture *dm1HdrTexture;
     uint16_t *dm1HdrPixels;
+    size_t dm1HdrCapacity;
+    int dm1HdrFailedScale;
+    Dm1ModernHdrPlane dm1HdrScene;
     const unsigned char *dm1HdrCanvas;
     int dm1HdrEnabled,dm1HdrBrightness;
     float dm1HdrHeadroom;
@@ -1387,23 +1390,31 @@ int M11_Render_Dm1HDRAvailable(void)
 #endif
 }
 
-int M11_Render_QueueDm1HDR(const unsigned char *canvas,int scale,
-                           const unsigned char *ownership,const float *cpuRgb,float exposure)
-{
-    g_state.dm1HdrCanvas=NULL;
 #if SDL_VERSION_ATLEAST(3, 0, 0)
-    float headroom=m11_dm1_hdr_headroom();
-    if (!headroom || scale!=M11_HDR_SCALE || !canvas || !cpuRgb ||
-        !isfinite(exposure) || exposure<=0) return 0;
-    if (!g_state.dm1HdrTexture) {
+static int m11_hdr_reserve(uint16_t **pixels,size_t *capacity,int width,int height)
+{
+    size_t count=(size_t)width*height;
+    if (*capacity<count) {
+        uint16_t *next=realloc(*pixels,count*8u);
+        if (!next) return 0;
+        *pixels=next;
+        *capacity=count;
+    }
+    return 1;
+}
+
+static int m11_hdr_upload(const unsigned char *canvas,int width,int height,float headroom)
+{
+    if (!g_state.dm1HdrTexture || g_state.dm1HdrTexture->w!=width ||
+        g_state.dm1HdrTexture->h!=height) {
         SDL_PropertiesID props=SDL_CreateProperties();
         SDL_Texture *texture=NULL;
         if (props &&
             SDL_SetNumberProperty(props,SDL_PROP_TEXTURE_CREATE_COLORSPACE_NUMBER,SDL_COLORSPACE_SRGB_LINEAR) &&
             SDL_SetNumberProperty(props,SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER,SDL_PIXELFORMAT_RGBA64_FLOAT) &&
             SDL_SetNumberProperty(props,SDL_PROP_TEXTURE_CREATE_ACCESS_NUMBER,SDL_TEXTUREACCESS_STREAMING) &&
-            SDL_SetNumberProperty(props,SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER,M11_HDR_WIDTH) &&
-            SDL_SetNumberProperty(props,SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER,M11_HDR_HEIGHT) &&
+            SDL_SetNumberProperty(props,SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER,width) &&
+            SDL_SetNumberProperty(props,SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER,height) &&
             SDL_SetFloatProperty(props,SDL_PROP_TEXTURE_CREATE_SDR_WHITE_POINT_FLOAT,1.0f))
             texture=SDL_CreateTextureWithProperties(g_state.renderer,props);
         if (props) SDL_DestroyProperties(props);
@@ -1413,23 +1424,79 @@ int M11_Render_QueueDm1HDR(const unsigned char *canvas,int scale,
             !SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_NONE) ||
             !SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_LINEAR)) {
             if (texture) SDL_DestroyTexture(texture);
-            g_state.dm1HdrEnabled=0;
             return 0;
         }
+        if (g_state.dm1HdrTexture) SDL_DestroyTexture(g_state.dm1HdrTexture);
         g_state.dm1HdrTexture=texture;
     }
-    if (!g_state.dm1HdrPixels)
-        g_state.dm1HdrPixels=malloc(M11_HDR_WIDTH*M11_HDR_HEIGHT*8u);
-    if (!g_state.dm1HdrPixels ||
-        !m11_hdr_encode(canvas,ownership,cpuRgb,exposure,headroom,g_state.globalBrightness,
-                        g_state.dm1HdrPixels) ||
-        !SDL_UpdateTexture(g_state.dm1HdrTexture,NULL,g_state.dm1HdrPixels,M11_HDR_WIDTH*8)) {
-        g_state.dm1HdrEnabled=0;
-        return 0;
-    }
+    if (!SDL_UpdateTexture(g_state.dm1HdrTexture,NULL,g_state.dm1HdrPixels,width*8)) return 0;
     g_state.dm1HdrCanvas=canvas;
     g_state.dm1HdrBrightness=g_state.globalBrightness;
     g_state.dm1HdrHeadroom=headroom;
+    return 1;
+}
+#endif
+
+Dm1ModernHdrPlane *M11_Render_AcquireDm1HDRPlane(int scale,int sceneScale)
+{
+    g_state.dm1HdrCanvas=NULL;
+    Dm1ModernHdrPlane *plane=&g_state.dm1HdrScene;
+    plane->valid=0;
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    float headroom=m11_dm1_hdr_headroom();
+    if (!headroom || scale<4 || scale>12 || scale%2 || sceneScale<4 ||
+        sceneScale>scale || sceneScale%2 ||
+        (g_state.dm1HdrFailedScale && scale>=g_state.dm1HdrFailedScale)) return NULL;
+    if (!m11_hdr_reserve(&plane->pixels,&plane->capacity,224*sceneScale,136*sceneScale) ||
+        !m11_hdr_reserve(&g_state.dm1HdrPixels,&g_state.dm1HdrCapacity,320*scale,200*scale)) {
+        g_state.dm1HdrFailedScale=scale;
+        return NULL;
+    }
+    plane->width=224*sceneScale;
+    plane->height=136*sceneScale;
+    plane->headroom=headroom;
+    plane->brightness=g_state.globalBrightness;
+    return plane;
+#else
+    (void)scale;(void)sceneScale;
+    return NULL;
+#endif
+}
+
+int M11_Render_QueueDm1HDRPlane(const unsigned char *canvas,int scale,
+                               const unsigned char *ownership,Dm1ModernHdrPlane *plane)
+{
+    g_state.dm1HdrCanvas=NULL;
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    if (plane!=&g_state.dm1HdrScene || !plane->pixels || !plane->headroom ||
+        plane->headroom!=m11_dm1_hdr_headroom() || plane->brightness!=g_state.globalBrightness ||
+        scale<4 || scale>12 || scale%2 || g_state.dm1HdrCapacity<320u*200u*scale*scale) return 0;
+    int ok=m11_hdr_overlay(canvas,scale,ownership,plane,g_state.dm1HdrPixels) &&
+        m11_hdr_upload(canvas,320*scale,200*scale,plane->headroom);
+    plane->valid=0;
+    if (!ok) g_state.dm1HdrFailedScale=scale;
+    return ok;
+#else
+    (void)canvas;(void)scale;(void)ownership;(void)plane;
+    return 0;
+#endif
+}
+
+int M11_Render_QueueDm1HDR(const unsigned char *canvas,int scale,
+                           const unsigned char *ownership,const float *cpuRgb,float exposure)
+{
+    g_state.dm1HdrCanvas=NULL;
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    float headroom=m11_dm1_hdr_headroom();
+    if (!headroom || scale!=M11_HDR_SCALE || !canvas || !cpuRgb ||
+        !isfinite(exposure) || exposure<=0) return 0;
+    if (!m11_hdr_reserve(&g_state.dm1HdrPixels,&g_state.dm1HdrCapacity,M11_HDR_WIDTH,M11_HDR_HEIGHT) ||
+        !m11_hdr_encode(canvas,ownership,cpuRgb,exposure,headroom,g_state.globalBrightness,
+                        g_state.dm1HdrPixels) ||
+        !m11_hdr_upload(canvas,M11_HDR_WIDTH,M11_HDR_HEIGHT,headroom)) {
+        g_state.dm1HdrEnabled=0;
+        return 0;
+    }
     return 1;
 #else
     (void)canvas;(void)scale;(void)ownership;(void)cpuRgb;(void)exposure;
@@ -1653,6 +1720,10 @@ void M11_Render_Shutdown(void) {
     g_state.dm1HdrTexture=NULL;
     free(g_state.dm1HdrPixels);
     g_state.dm1HdrPixels=NULL;
+    g_state.dm1HdrCapacity=0;
+    free(g_state.dm1HdrScene.pixels);
+    g_state.dm1HdrScene=(Dm1ModernHdrPlane){0};
+    g_state.dm1HdrFailedScale=0;
     g_state.dm1HdrCanvas=NULL;
     g_state.dm1HdrEnabled=0;
     if (g_state.dm1LateralTexture) {
@@ -3145,7 +3216,8 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
                            int logicalHeight) {
 #if SDL_VERSION_ATLEAST(3, 0, 0)
     int hdr=rgba && rgba==g_state.dm1HdrCanvas &&
-        logicalWidth==M11_HDR_WIDTH && logicalHeight==M11_HDR_HEIGHT &&
+        g_state.dm1HdrTexture && logicalWidth==g_state.dm1HdrTexture->w &&
+        logicalHeight==g_state.dm1HdrTexture->h &&
         g_state.globalBrightness==g_state.dm1HdrBrightness &&
         m11_dm1_hdr_headroom()==g_state.dm1HdrHeadroom;
     g_state.dm1HdrCanvas=NULL;

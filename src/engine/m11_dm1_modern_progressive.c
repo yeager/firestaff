@@ -3375,7 +3375,12 @@ static int progressive_compose(const M11_GameViewState *view,
             cursorLeft,cursorTop,cursorWidth,cursorHeight);
         return ok;
     }
-    Dm1ModernPostFx fx = {0.12f,1.0f,0.20f,0.15f,0,0.0f,0.0f,1,NULL,0.0f,0.0f};
+    Dm1ModernPostFx fx = {0.12f,1.0f,0.20f,0.15f,0,0.0f,0.0f,1,NULL,0.0f,0.0f,NULL};
+    int hdrOutput=live && M11_Render_Dm1HDRAvailable();
+    if(hdrOutput){
+        fx.hdrOutput=M11_Render_AcquireDm1HDRPlane(scale,sceneScale);
+        if(!fx.hdrOutput && scale>4)return 0;
+    }
     if(live)fx.motionBlurStrength=dm1_modern_motion_blur_strength(
         getenv("FIRESTAFF_DM1_MODERN_MOTION_BLUR"));
     uint64_t poseKeys[DM1_MODERN_PRIMITIVE_CAPACITY]={0};
@@ -3976,6 +3981,19 @@ static int progressive_compose(const M11_GameViewState *view,
     if(panelBound)*panelBound=doorPresented;
     if(cursorModel)progressive_cursor(cursorModel,rgba,scale,
         cursorLeft,cursorTop,cursorWidth,cursorHeight);
+    if(hdrOutput){
+        /* Kind 1 is the scene. The indexed overlays and composited door
+         * stay in SDR. Protect the cursor and its two-pixel shadow too. */
+        if(cursorModel)for(int y=0;y<SOURCE_H;y++)for(int x=0;x<SOURCE_W;x++)
+            if((unsigned)(x-cursorLeft)<(unsigned)(cursorWidth+2) &&
+               (unsigned)(y+VIEW_Y-cursorTop)<(unsigned)(cursorHeight+2))
+                sourceKind[y*SOURCE_W+x]=0;
+        int queued=gpuPresented?
+            M11_Render_QueueDm1HDRPlane(rgba,scale,sourceKind,fx.hdrOutput):
+            M11_Render_QueueDm1HDR(rgba,scale,sourceKind,frame.hdrRgb,1.0f);
+        /* Give the fixed full presenter a chance to supply linear data. */
+        if(!queued && scale>4)return 0;
+    }
     (void)M11_Dm1ModernQueueLateral(view,&scene,&camera,1.0f);
     return 1;
 }

@@ -467,6 +467,17 @@ typedef struct Dm1ModernMaterialRegion {
     int valid;
 } Dm1ModernMaterialRegion;
 
+/* Optional second presentation attachment. The renderer owns the pixels.
+ * GL rows start at the bottom. Alpha zero requests the resolved SDR sample
+ * at a source silhouette edge. Capacity counts complete RGBA16F pixels. */
+typedef struct Dm1ModernHdrPlane {
+    uint16_t *pixels;
+    size_t capacity;
+    int width,height;
+    float headroom;
+    int brightness,valid;
+} Dm1ModernHdrPlane;
+
 typedef struct Dm1ModernPostFx {
     float bloomStrength;      /* 0..1, local bright-pass diffusion */
     float bloomThreshold;     /* linear HDR threshold */
@@ -478,6 +489,7 @@ typedef struct Dm1ModernPostFx {
     Dm1ModernMaterialRegion *materialRegion; /* Optional caller-owned output. */
     float dofFocusDistance; /* Forward camera distance in world units. */
     float dofAperture; /* Maximum background blur radius at 448 pixels wide. */
+    Dm1ModernHdrPlane *hdrOutput;
 } Dm1ModernPostFx;
 
 typedef struct Dm1ModernExposure {

@@ -162,6 +162,7 @@ int dm1_modern_gl_adapter_present(Dm1ModernGlAdapter *adapter,
  PreviousContext previous;
  int contacts,taa,ok=0;
  if(post&&post->materialRegion)post->materialRegion->valid=0;
+ if(post&&post->hdrOutput)post->hdrOutput->valid=0;
  if(!adapter||!adapter->state||adapter->unavailable||!scene||!camera||
     !rgba8||!post||strideBytes<1||!isfinite(exposure)||exposure<=0.0f||
     !isfinite(historyWeight)||!isfinite(post->bloomStrength)||
@@ -188,10 +189,10 @@ int dm1_modern_gl_adapter_present(Dm1ModernGlAdapter *adapter,
  if(!taa)dm1_modern_gl_temporal_reset(&state->backend);
  else if(!dm1_modern_gl_temporal_resolve(&state->backend,historyWeight,cameraCut))
   goto finish;
- ok=dm1_modern_gl_present_dof_rgba8(&state->backend,rgba8,strideBytes,
+ ok=dm1_modern_gl_present_dof_dual(&state->backend,rgba8,strideBytes,
                        exposure,post->bloomStrength,post->bloomThreshold,
                        post->motionBlurStrength,post->contactAoStrength,
-                       post->gaussianBloom,post->dofFocusDistance,post->dofAperture);
+                       post->gaussianBloom,post->dofFocusDistance,post->dofAperture,post->hdrOutput);
  /* Presentation already synchronized the draw. Keep the optional
   * overlay readback separate from the full material attachment. */
  if(ok&&post->materialRegion)

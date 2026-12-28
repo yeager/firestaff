@@ -30,13 +30,44 @@ backend, missing scene data and failed HDR uploads use the existing
 SDR frame. A session started on an SDR display requires a restart to
 select the HDR renderer. Screenshots remain SDR.
 
-## Current limits
+## Progressive output
 
-The HDR scene occupies 896×544 pixels in the 1280×800 canvas, including
-when SDL scales it to a 4K display. This path uses full linear readback
-and CPU postprocessing. Progressive fallback scenes and the lateral
-extensions on wide displays retain SDR highlights. The normal adaptive
-high-resolution path remains available with HDR disabled.
+The GPU can write a second FP16 attachment in the same pass as the
+SDR screenshot. It takes the scene after depth of field, bloom and
+exposure and before SDR tonemapping. The progressive compositor
+repeats the same scene sample at each adaptive canvas pixel. Only
+samples with a verified scene owner use this attachment. The cursor
+rectangle and shadow, composited door samples, resolved source edges,
+unmodelled artwork and interface keep the original SDR values.
+
+This path accepts even canvas scales from 4 through 12. Failure to
+allocate or read back a larger page returns control to the fixed
+1280×800 presenter. The fixed path uses 896×544 linear scene pixels and
+CPU postprocessing. Side bands on wide displays retain SDR highlights.
+At scale 12, the extra CPU staging space peaks at about 104 MiB for
+a 3840×2400 canvas and a full-scale 2688×1632 scene. GPU resources
+and SDL texture storage are additional.
+
+## Verification
+
+A controlled PC34 map 8 entry at (22,25,E) followed by three idle
+ticks reached the Vexirk cast. A local probe simulated display
+headroom of four and inspected the staged pixels before upload.
+The real offscreen GL scene produced the following results.
+
+| Canvas | Scene scale | Pixels above SDR white |
+| --- | --- | ---: |
+| 1280×800 | 4 | 1,855 |
+| 2560×1600 | 6 | 7,428 |
+| 3840×2400 | 6 | 17,164 |
+
+All canvas pixels were opaque. Every highlight fell inside the
+viewport. The quieter Black Flame at (14,4,N) on map 12 had no
+samples above white on these grids. The GL adapter test compares
+a post-bloom impulse against the CPU mapping and checks that enabling
+the second attachment leaves all SDR bytes unchanged. The SDL
+test separately checks all 4,096,000 pixels of the 8× canvas against
+6× scene taps, source masks, edge markers and HUD boundaries.
 
 The SDL 3.4.14 dummy-driver display test passed with the option enabled
 and disabled. It checks display properties, binary16 conversion above

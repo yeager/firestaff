@@ -1,5 +1,6 @@
 #include "dm1_modern_gl_adapter.h"
 #include "dm1_modern_gl.h"
+#include "dm1_modern_hdr10.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_opengl.h>
@@ -8,6 +9,61 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
+
+static int check_display_hdr(void){
+  enum {IW=7,IH=7,IN=IW*IH};
+  Dm1ModernGl impulseGl={0};Dm1ModernPostFx post={0};
+  float hdr[IN*3]={0},depth[IN]={0},normal[IN*3]={0};
+  float velocity[IN*2]={0},scratch[IN*3];uint16_t ids[IN]={0};
+  uint8_t cpuLdr[IN*4],gpuLdr[IN*4],plain[IN*4];
+  Dm1ModernFrame frame={IW,IH,hdr,depth,normal,velocity,ids};
+  int channel;
+  for(channel=0;channel<3;channel++)hdr[(3*IW+3)*3+channel]=4.0f;
+  post.bloomStrength=0.12f;post.bloomThreshold=1.0f;
+  post.gaussianBloom=1;
+  if(!dm1_modern_gl_create(&impulseGl,IW,IH)||
+     !dm1_modern_gl_upload_reference_hdr(&impulseGl,&frame)||
+     !dm1_modern_gl_present_bloom_rgba8(&impulseGl,plain,IW*4,1.0f,
+          0.0f,post.bloomThreshold,0.0f,0.0f,1)||
+     !dm1_modern_gl_present_bloom_rgba8(&impulseGl,gpuLdr,IW*4,1.0f,
+          post.bloomStrength,post.bloomThreshold,0.0f,0.0f,1)||
+     !dm1_modern_postprocess(&frame,scratch,&post)||
+     !dm1_modern_tonemap_rgba8(&frame,cpuLdr,IW*4,1.0f))return 44;
+  /* A second linear attachment preserves highlights without changing
+   * the SDR screenshot. Compare every post-bloom sample before clipping. */
+  {
+   uint16_t half[IN*4];
+   float linear[IN*4];
+   uint8_t sdr[IN*4];
+   Dm1ModernHdrPlane output={half,IN,IW,IH,4.0f,100,0};
+   if(!dm1_modern_gl_present_dof_dual(&impulseGl,sdr,IW*4,1.0f,
+      post.bloomStrength,post.bloomThreshold,0,0,1,0,0,&output) ||
+      !output.valid || memcmp(sdr,gpuLdr,sizeof(sdr)) ||
+      !SDL_ConvertPixelsAndColorspace(IW,IH,SDL_PIXELFORMAT_RGBA64_FLOAT,
+        SDL_COLORSPACE_SRGB_LINEAR,0,half,IW*8,SDL_PIXELFORMAT_RGBA128_FLOAT,
+        SDL_COLORSPACE_SRGB_LINEAR,0,linear,IW*16))return 51;
+   for(int i=0;i<IN;i++){
+    float expected[3];
+    int row=IH-1-i/IW,at=4*(row*IW+i%IW);
+    dm1_modern_hdr_linear_rgb(hdr+3*i,1,4,expected);
+    for(int c=0;c<3;c++)
+     if(fabsf(linear[at+c]-expected[c])>0.003f || linear[at+3]!=1)return 52;
+   }
+   if(linear[4*(IW*3+3)]<=2.5f)return 53;
+   output.capacity=IN-1;
+   if(!dm1_modern_gl_present_dof_dual(&impulseGl,sdr,IW*4,1.0f,
+      post.bloomStrength,post.bloomThreshold,0,0,1,0,0,&output) ||
+      output.valid || memcmp(sdr,gpuLdr,sizeof(sdr)))return 54;
+   memset(hdr,0,sizeof(hdr));hdr[0]=4;hdr[1]=2;hdr[2]=1;
+   output.capacity=IN;output.brightness=50;
+   if(!dm1_modern_gl_upload_reference_hdr(&impulseGl,&frame) ||
+      !dm1_modern_gl_present_dof_dual(&impulseGl,sdr,IW*4,2,0,0,0,0,0,0,0,&output) ||
+      !output.valid || half[0] || half[(IH-1)*IW*4]!=0x4100 ||
+      half[(IH-1)*IW*4+1]!=0x3d00 || half[(IH-1)*IW*4+2]!=0x3900)return 55;
+  }
+  dm1_modern_gl_destroy(&impulseGl);
+  return 0;
+}
 
 int main(void){
     enum { W=448,H=272,N=W*H };
@@ -57,6 +113,8 @@ int main(void){
     original=SDL_GL_CreateContext(window);
     if(!original)return 77;
     if(!SDL_GL_MakeCurrent(window,original))return 16;
+    int hdrError=check_display_hdr();
+    if(hdrError)return hdrError;
     setViewport=(void *)SDL_GL_GetProcAddress("glViewport");
     getInteger=(void *)SDL_GL_GetProcAddress("glGetIntegerv");
     if(!setViewport||!getInteger)return 4;
@@ -72,6 +130,20 @@ int main(void){
        !dm1_modern_tonemap_rgba8(&frame,cpuLdr,W*4,1.3f)||
        !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,gpuLdr,W*4,1.3f,
                                       &post,0.0f,0))return 7;
+    {
+        static uint16_t half[N*4];
+        static uint8_t sdr[N*4];
+        Dm1ModernHdrPlane plane={half,N,W,H,4,100,0};
+        post.hdrOutput=&plane;
+        if(!dm1_modern_gl_adapter_present(&adapter,&scene,&camera,sdr,W*4,1.3f,
+                                          &post,0,0)||!plane.valid||memcmp(sdr,gpuLdr,N*4))return 115;
+        if(dm1_modern_gl_adapter_present(&adapter,&scene,&camera,sdr,W*4-1,1.3f,
+                                         &post,0,0)||plane.valid)return 116;
+        plane.width--;
+        if(!dm1_modern_gl_adapter_present(&adapter,&scene,&camera,sdr,W*4,1.3f,
+                                          &post,0,0)||plane.valid||memcmp(sdr,gpuLdr,N*4))return 117;
+        post.hdrOutput=NULL;
+    }
     {
         uint16_t ids[7*5];
         Dm1ModernMaterialRegion patch={W/2-3,H/2-1,7,5,ids,7*5,0};

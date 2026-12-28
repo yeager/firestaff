@@ -2,8 +2,9 @@
 
 [Opt-in linear output](docs/dm1/DM1_MODERN_HDR_DISPLAY.md) preserves
 scene highlights in FP16 while keeping interface colours at SDR white.
-The SDL tests cover conversion and SDR fallback. Physical display
-validation remains open.
+The GPU returns a second linear image for adaptive progressive scenes.
+The map 8 Vexirk cast preserved highlights at 4×, 8× and 12× canvas
+scales with simulated headroom. Physical display validation remains open.
 
 ## PC34 centred Black Flame
 
