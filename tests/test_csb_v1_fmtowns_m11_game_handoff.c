@@ -380,20 +380,21 @@ static void check_f31j_message_geometry(M11_GameViewState *view)
 {
     CSB_V1_BootProfile *profile = view
         ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
-    CSB_V1_RuntimeTextMessageReceipt saved;
+    CSB_F31JMessageArea *saved;
     unsigned char empty[320 * 200], rendered[320 * 200];
     int changed = 0, right_changed = 0, old_debug;
     if (!profile || profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return;
-    saved = profile->runtime.csbwin_text_message_receipt;
+    saved = malloc(sizeof(*saved));
+    CHECK(saved != NULL, "F31J C015 fixture allocates native raster snapshot");
+    if (!saved) return;
+    *saved = profile->runtime.csb_f31j_message_area;
     old_debug = view->showDebugHUD;
     view->showDebugHUD = 0;
-    memset(&profile->runtime.csbwin_text_message_receipt, 0, sizeof(saved));
+    csb_f31j_message_init(&profile->runtime.csb_f31j_message_area);
     M11_GameView_Draw(view, empty, 320, 200);
-    profile->runtime.csbwin_text_message_receipt.valid = 1;
-    profile->runtime.csbwin_text_message_receipt.text_thing = THING_NONE;
-    profile->runtime.csbwin_text_message_receipt.source_color = 15;
-    profile->runtime.csbwin_text_message_receipt.source_game_time = profile->runtime.game_time;
-    strcpy(profile->runtime.csbwin_text_message_receipt.text, "TEST MESSAGE");
+    CHECK(csb_f31j_message_print(&profile->runtime.csb_f31j_message_area,
+        (const uint8_t *)"TEST MESSAGE", sizeof("TEST MESSAGE"), 15,
+        profile->runtime.game_time), "F31J C015 stages source F0047 text");
     M11_GameView_Draw(view, rendered, 320, 200);
     for (int y = 167; y < 200; ++y)
         for (int x = 0; x < 320; ++x) {
@@ -426,11 +427,17 @@ static void check_f31j_message_geometry(M11_GameViewState *view)
               "F31J C015 uses opaque M653 cells at the F0644 baseline");
     }
 
-    strcpy(profile->runtime.csbwin_text_message_receipt.text, "\x82\xa0");
-    M11_GameView_Draw(view, rendered, 320, 200);
-    CHECK(memcmp(empty, rendered, sizeof(empty)) == 0,
-          "F31J C015 does not substitute host glyphs for unavailable JIS");
-    profile->runtime.csbwin_text_message_receipt = saved;
+    if (!getenv("FIRESTAFF_FMTOWNS_FONT_ROM")) {
+        csb_f31j_message_init(&profile->runtime.csb_f31j_message_area);
+        CHECK(csb_f31j_message_print(&profile->runtime.csb_f31j_message_area,
+            (const uint8_t *)"\x82\xa0", 3u, 15, profile->runtime.game_time),
+            "F31J C015 stages source JIS text");
+        M11_GameView_Draw(view, rendered, 320, 200);
+        CHECK(memcmp(empty, rendered, sizeof(empty)) == 0,
+              "F31J C015 does not substitute host glyphs for unavailable JIS");
+    }
+    profile->runtime.csb_f31j_message_area = *saved;
+    free(saved);
     view->showDebugHUD = old_debug;
 }
 
@@ -2646,12 +2653,12 @@ static void check_f31_japanese_champion_bones(M11_GameViewState *view)
                 ++j; tw += 16;
             } else tw += 8;
         }
-        CHECK(tw > 0 && csb_v1_media720_f0635_object_origin(
+        CHECK(tw > 0 && csb_v1_media720_f0635_amiga_panel_anchor(
             bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
-            506, tw, 16, 0, 0, &nx, &ny), "F31J bones resolves C506");
-        if (!tw || !csb_v1_media720_f0635_object_origin(
+            506, -1, tw, 16, &nx, &ny), "F31J bones resolves C506");
+        if (!tw || !csb_v1_media720_f0635_amiga_panel_anchor(
             bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
-            506, tw, 16, 0, 0, &nx, &ny)) return;
+            506, -1, tw, 16, &nx, &ny)) return;
         record[2] = (uint8_t)((lo & 0x80u) | 5u);
         record[3] = (uint8_t)((hi & 0x3fu) | ((unsigned)index << 6));
         csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
@@ -2710,12 +2717,12 @@ static void check_f31_japanese_champion_bones(M11_GameViewState *view)
             int weight = csb_v1_runtime_get_object_weight_pc34_compat(&bp->runtime, thing);
             char text[32];
             wrong = 0;
-            CHECK(weight >= 0 && csb_v1_media720_f0635_object_origin(
+            CHECK(weight >= 0 && csb_v1_media720_f0635_amiga_panel_anchor(
                 bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
-                556, 1, 1, 0, 0, &tx, &ty), "F31J bones resolves weight origin");
-            if (weight >= 0 && csb_v1_media720_f0635_object_origin(
+                556, -1, 1, 1, &tx, &ty), "F31J bones resolves weight origin");
+            if (weight >= 0 && csb_v1_media720_f0635_amiga_panel_anchor(
                 bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
-                556, 1, 1, 0, 0, &tx, &ty)) {
+                556, -1, 1, 1, &tx, &ty)) {
                 (void)snprintf(text, sizeof(text), " %d.%d KG.", weight / 10, weight % 10);
                 /* F0335/F0052/F0644: ASCII source Y=98, F31J
                  * G2086_=1 and G2083_=6, six rows begin at Y-4. */

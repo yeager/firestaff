@@ -617,25 +617,29 @@ int csb_v1_media720_f0635_amiga_panel_anchor(
     int found[3] = {0};
     uint16_t ranges;
     size_t off;
-    int ax, ay;
+    int ax, ay, be;
     if (!layout || size < 4 || !x || !y || w <= 0 || h <= 0 ||
-        zone < 102 || zone > 32767 || layout_u16(layout, 1) != 0xfc0d) return 0;
-    ranges = layout_u16(layout + 2, 1);
+        zone < 102 || zone > 32767) return 0;
+    /* C696 uses the platform byte order. FM Towns and Amiga share
+     * the C100/C101 panel alignment rules. */
+    be = layout_u16(layout, 1) == 0xfc0d ? 1 : 0;
+    if (layout_u16(layout, be) != 0xfc0d) return 0;
+    ranges = layout_u16(layout + 2, be);
     if (!ranges || ranges > (size - 4) / 4) return 0;
     off = 4 + (size_t)ranges * 4;
     for (unsigned r = 0; r < ranges; ++r) {
-        unsigned first = layout_u16(layout + 4 + 4*r, 1);
-        unsigned last = layout_u16(layout + 6 + 4*r, 1);
+        unsigned first = layout_u16(layout + 4 + 4*r, be);
+        unsigned last = layout_u16(layout + 6 + 4*r, be);
         if (last < first || (size_t)(last-first+1) > (size-off)/8) return 0;
         for (unsigned n = first; n <= last; ++n, off += 8) {
             int k = n == 100 ? 0 : n == 101 ? 1 : n == (unsigned)zone ? 2 : -1;
             if (k < 0) continue;
             if (found[k]) return 0;
             found[k] = 1;
-            rec[k].type = layout_u16(layout + off, 1);
-            rec[k].parent = layout_u16(layout + off + 2, 1);
-            rec[k].data1 = (int16_t)layout_u16(layout + off + 4, 1);
-            rec[k].data2 = (int16_t)layout_u16(layout + off + 6, 1);
+            rec[k].type = layout_u16(layout + off, be);
+            rec[k].parent = layout_u16(layout + off + 2, be);
+            rec[k].data1 = (int16_t)layout_u16(layout + off + 4, be);
+            rec[k].data2 = (int16_t)layout_u16(layout + off + 6, be);
         }
     }
     if (!found[0] || !found[1] || !found[2] ||

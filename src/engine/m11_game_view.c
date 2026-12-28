@@ -46838,6 +46838,17 @@ static int m11_csb_fmtowns_resume_glyph(void *context, uint8_t lead,
         size == 32u && width == 16u && height == 16u;
 }
 
+/* F31J F0952 obtains these glyphs from the Towns font device. Without
+ * the optional ROM, retain the native dialog geometry and input ownership
+ * while leaving unavailable glyph cells blank. Never substitute host fonts. */
+static int m11_csb_fmtowns_resume_missing_glyph(void *context, uint8_t lead,
+                                                uint8_t trail, uint8_t glyph[32])
+{
+    (void)context; (void)lead; (void)trail;
+    memset(glyph, 0, 32u);
+    return 1;
+}
+
 static int m11_csb_fmtowns_prepare_resume_dialog(M11_GameViewState *state)
 {
     const CSB_V1_BootProfile *profile;
@@ -46869,10 +46880,15 @@ static int m11_csb_fmtowns_prepare_resume_dialog(M11_GameViewState *state)
     }
     /* In-place expansion preserves the original 224x136 graphic while
      * replacing the F0427 patch and printing into the same owned surface. */
+    /* The source bitmap is expanded in place, so select the glyph provider
+     * before rendering. Missing F31J font hardware must not cancel F0435's
+     * modal input state. Its unavailable glyph cells remain blank. */
     return csb_v1_fmtowns_resume_dialog_render(&text, state->csbFmtownsResumeDialogActive != 1,
         state->csbFmtownsUtilityPixels,
-        224u * 136u, font, sizeof(font), m11_csb_fmtowns_resume_glyph, NULL,
-        state->csbFmtownsUtilityPixels, sizeof(state->csbFmtownsUtilityPixels));
+        224u * 136u, font, sizeof(font),
+        text.japanese && !m11_csb_bind_fmtowns_font_rom()
+            ? m11_csb_fmtowns_resume_missing_glyph : m11_csb_fmtowns_resume_glyph,
+        NULL, state->csbFmtownsUtilityPixels, sizeof(state->csbFmtownsUtilityPixels));
 }
 
 /* F0435 opens the primary then backup. F31 F0452 always reports the
@@ -102094,7 +102110,10 @@ static int m11_csb_f31j_message_glyph(void *context, int japanese,
 {
     const M11_GameViewState *state = context;
     if (japanese) return m11_csb_f31j_inscription_glyph(NULL, lead, trail, bits);
-    if (!m11_dm1_pc34_hud_font_is_source_bound(state)) return 0;
+    /* F31J's M653 is graphic 695, not the PC3.4 graphic index. */
+    if (!state || !state->originalFontAvailable || !g_activeOriginalFont ||
+        !M11_Font_IsLoaded(g_activeOriginalFont) ||
+        M11_Font_ResolvedGraphicIndex(g_activeOriginalFont) != 695) return 0;
     memset(bits, 0, 32);
     for (int row = 0; row < 6; ++row)
         for (int col = 0; col < 6; ++col)
