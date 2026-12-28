@@ -506,6 +506,59 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 pc += 2
         raise ValueError("SWTCHR service execution budget exceeded")
 
+    def object_service(self, destination, responses):
+        self.r[4], self.pr = destination, 0xffffffff
+        pc = 0x002069e0
+        for _ in range(1024):
+            if pc == 0xffffffff:
+                return self.r[0]
+            op = self.read(pc, 2)
+            high = op >> 8
+            if high in (0x89, 0x8b, 0x8d, 0x8f):
+                taken = self.t if high in (0x89, 0x8d) else not self.t
+                dest = pc + 4 + signed(op & 255, 8)*2 if taken else pc + (
+                    4 if high in (0x8d, 0x8f) else 2)
+                if high in (0x8d, 0x8f):
+                    self.plain(pc + 2)
+                pc = dest
+            elif op >> 12 in (10, 11):
+                dest = pc + 4 + signed(op & 4095, 12)*2
+                if op >> 12 == 11:
+                    self.pr = pc + 4
+                self.plain(pc + 2)
+                if op >> 12 == 11 and dest in responses:
+                    self.calls.append((dest, (self.r[4], 0, 0), None))
+                    self.r[0] = responses[dest]
+                    pc += 4
+                else:
+                    pc = dest
+            elif op & 0xf0ff == 0x400b:
+                dest = self.r[(op >> 8) & 15]
+                self.pr = pc + 4
+                self.plain(pc + 2)
+                if dest == 0x00200418:
+                    data = [self.read(self.r[2] + i, 1) for i in range(self.r[0])]
+                    for i, value in enumerate(data):
+                        self.write(self.r[1] + i, 1, value)
+                elif dest in responses:
+                    packet = bytes(self.read(self.r[6] + i, 1) for i in range(6)) if dest == 0x00207320 else None
+                    args = tuple(self.r[4:7]) if dest == 0x00207866 else (
+                        self.r[4], self.r[5] if dest == 0x00207320 else 0, 0)
+                    self.calls.append((dest, args, packet))
+                    self.r[0] = responses[dest]
+                else:
+                    pc = dest
+                    continue
+                pc += 4
+            elif op == 0x000b:
+                dest = self.pr
+                self.plain(pc + 2)
+                pc = dest
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR object service budget exceeded")
+
     def plain(self, pc):
         op = self.read(pc, 2)
         if op >> 8 == 0x84:
@@ -531,6 +584,14 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
         elif op & 0xf00f == 0x0006:
             n, m = (op >> 8) & 15, (op >> 4) & 15
             self.write((self.r[0] + self.r[n]) & 0xffffffff, 4, self.r[m])
+        elif op & 0xf00f == 0x000c:
+            n, m = (op >> 8) & 15, (op >> 4) & 15
+            self.r[n] = signed(self.read((self.r[0] + self.r[m]) & 0xffffffff, 1), 8) & 0xffffffff
+        elif op & 0xf00f == 0x0004:
+            n, m = (op >> 8) & 15, (op >> 4) & 15
+            self.write((self.r[0] + self.r[n]) & 0xffffffff, 1, self.r[m] & 255)
+        elif op & 0xf00f == 0x3003:
+            self.t = signed(self.r[(op >> 8) & 15], 32) >= signed(self.r[(op >> 4) & 15], 32)
         elif op & 0xf00f == 0x0007:
             self.macl = (self.r[(op >> 8) & 15] * self.r[(op >> 4) & 15]) & 0xffffffff
         elif op & 0xf0ff == 0x001a:
@@ -699,6 +760,13 @@ def main():
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t a,Nexus_V1_SwtchrRamInvoke cb,'
             'void *ctx,Nexus_V1_SwtchrCall *next,uint32_t *r) {'
             'return nexus_v1_title_swtchr_record_execute_native(s,n,h,hs,l,ls,a,cb,ctx,next,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_objects(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t a,Nexus_V1_SwtchrObjectInvoke cb,'
+            'void *ctx,Nexus_V1_SwtchrCall *next,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_record_execute_objects(s,n,h,hs,l,ls,a,cb,ctx,next,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_object(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t d,Nexus_V1_SwtchrObjectInvoke cb,'
+            'void *ctx,uint32_t *r) {return nexus_v1_title_swtchr_object_execute(s,n,h,hs,l,ls,d,cb,ctx,r); }\n'
             '__attribute__((visibility("default"))) int boot_header(const uint8_t *s,size_t n,'
             'uint8_t *l,size_t z) { return nexus_v1_title_low_boot_header(s,n,l,z); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
@@ -1642,6 +1710,88 @@ def main():
                       next_call.r4 != (0 if expected_record else 0xfffffff6)):
                     raise ValueError("Native SWTCHR record sequence differs")
             print("PASS: native SWTCHR record and service composition")
+            object_fn = lib.swtchr_object
+            object_invoke_type = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p,
+                ctypes.POINTER(SwtchrCall), ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+                ctypes.POINTER(ctypes.c_uint32))
+            object_fn.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, object_invoke_type,
+                ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+            for pool_address in (0x00280000, 0x06080000):
+                for first_full, second_full, fail_at in ((False, False, 0), (True, False, 0),
+                    (False, True, 0), (False, False, 1), (False, False, 2),
+                    (False, False, 3), (False, False, 4)):
+                    seed = bytearray(before)
+                    seed[0x10:0x10+len(swtchr)] = swtchr
+                    seed[0x9640:0x9644] = pool_address.to_bytes(4, "big")
+                    high_case = bytearray(high_seed)
+                    storage = seed if pool_address < 0x06000000 else high_case
+                    storage[0x80000:0x80030] = bytes([int(first_full)]) * 24 + bytes([int(second_full)]) * 24
+                    seed[0xa0000:0xa0060] = bytes(range(96))
+                    responses = {target: int(fail_at == i) for i, target in enumerate(
+                        (0x00207320, 0x00207866, 0x00207c06, 0x00206bcc), 1)}
+                    responses[0x0020720a] = 0
+                    machine = SwtchrStatusMachine(seed, high_case)
+                    try:
+                        expected = machine.object_service(0x002a0000, responses)
+                    except ValueError as exc:
+                        raise ValueError(f"Object SH-2 fixture {pool_address:x}, {first_full}, "
+                            f"{second_full}, {fail_at}, calls={machine.calls}: {exc}") from exc
+                    ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                    hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                    calls = []
+                    @object_invoke_type
+                    def object_call(_ctx, event, packet, _hp, _lp, result):
+                        call = event.contents
+                        calls.append((call.target, (call.r4, call.r5, call.r6),
+                                      ctypes.string_at(packet, 6) if packet else None))
+                        result[0] = responses[call.target]
+                        return 1
+                    result = ctypes.c_uint32()
+                    if (not object_fn(swtchr, len(swtchr), hr, len(hr), ram, len(ram), 0x002a0000,
+                                      object_call, None, ctypes.byref(result)) or
+                        result.value != expected or bytes(ram) != machine.low or
+                        bytes(hr) != machine.high or calls != machine.calls):
+                        raise ValueError(f"SWTCHR object service differs: {pool_address:x}, "
+                            f"{first_full}, {second_full}, {fail_at}: {calls}/{machine.calls}; "
+                            f"result={result.value}/{expected}; low="
+                            f"{[(i, a, b) for i, (a, b) in enumerate(zip(ram, machine.low)) if a != b][:30]}; high="
+                            f"{[(i, a, b) for i, (a, b) in enumerate(zip(hr, machine.high)) if a != b][:30]}")
+            print("PASS: SWTCHR object pools and service routing against retail SH-2")
+            objects = lib.swtchr_objects
+            objects.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, object_invoke_type,
+                ctypes.c_void_p, ctypes.POINTER(SwtchrCall), ctypes.POINTER(ctypes.c_uint32)]
+            for accept in (True, False):
+                seed = bytearray(before)
+                seed[0x10:0x10+len(swtchr)] = swtchr
+                for off, value in ((0x961c, 0x00280000), (0x9640, 0x002a0000),
+                    (0x80000, 2), (0x80098, 1), (0x800a0, 0x00290000),
+                    (0x800a4, 2), (0x90000, 0x1234), (0x90004, 0x123456),
+                    (0x90008, 0x01020300), (0x80c60, 0), (0x80d08, 0)):
+                    seed[off:off+4] = value.to_bytes(4, "big")
+                seed[0xa0000:0xa0030] = bytes(48)
+                high_case = bytearray(high_seed)
+                ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                calls = []
+                @object_invoke_type
+                def composed_call(_ctx, event, packet, _hp, _lp, result):
+                    call = event.contents
+                    calls.append((call.target, ctypes.string_at(packet, 6) if packet else None))
+                    result[0] = 0
+                    return int(accept)
+                next_call, result = SwtchrCall(), ctypes.c_uint32(0xabcdef01)
+                ok = objects(swtchr, len(swtchr), hr, len(hr), ram, len(ram), 0,
+                    composed_call, None, ctypes.byref(next_call), ctypes.byref(result))
+                if not accept:
+                    if ok or bytes(ram) != seed or bytes(hr) != high_case or result.value != 0xabcdef01:
+                        raise ValueError("SWTCHR object composition published rejected state")
+                else:
+                    if (not ok or not result.value or next_call.target != 0x00204660 or
+                        [target for target, _ in calls] != [0x00207320, 0x00207866, 0x00207c06, 0x00206bcc]):
+                        raise ValueError(f"SWTCHR object composition failed: {calls}")
+            print("PASS: native SWTCHR record, descriptor and object composition")
         if args.boot:
             boot = args.boot.read_bytes()
             if hashlib.sha256(boot).hexdigest() != "8a026f155af27cfd43a33b29f7da5b75ee7b09b2c4f016fc3be1ebb4787d20b6":

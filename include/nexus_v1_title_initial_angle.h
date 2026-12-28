@@ -143,6 +143,21 @@ int nexus_v1_title_swtchr_record_execute_native(const uint8_t *source, size_t so
     uint32_t argument, Nexus_V1_SwtchrRamInvoke invoke, void *context,
     Nexus_V1_SwtchrCall *next, uint32_t *record_result);
 
+/* The six-byte packet is supplied to 00207320 in place of its SH-2
+ * stack pointer. Other calls receive a null packet. */
+typedef int (*Nexus_V1_SwtchrObjectInvoke)(void *context, const Nexus_V1_SwtchrCall *call,
+    const uint8_t *packet, uint8_t *high_ram, uint8_t *low_ram, uint32_t *result);
+int nexus_v1_title_swtchr_object_execute(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t destination, Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result);
+
+/* Execute the record, descriptor service and object initialization together.
+ * The callback handles the remaining object services on staged RAM. */
+int nexus_v1_title_swtchr_record_execute_objects(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t argument, Nexus_V1_SwtchrObjectInvoke invoke, void *context,
+    Nexus_V1_SwtchrCall *next, uint32_t *record_result);
+
 /* The callback handles the source error handler or hardware initialization
  * on staged RAM only. Returning zero rejects the entire transfer. */
 typedef int (*Nexus_V1_TitleLoaderCall)(void *context, uint32_t address,

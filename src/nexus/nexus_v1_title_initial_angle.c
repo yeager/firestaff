@@ -610,6 +610,109 @@ int nexus_v1_title_swtchr_record_execute_native(const uint8_t *source, size_t so
         low_ram, low_size, argument, angle_swtchr_service_bridge, &bridge, next, record_result);
 }
 
+int nexus_v1_title_swtchr_object_execute(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t destination, Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result)
+{
+    uint64_t hash = UINT64_C(1469598103934665603);
+    uint8_t *high, *low, *dest, *pool;
+    uint8_t packet[6] = { 0 };
+    uint32_t pool_address, response = 0;
+    unsigned first, second;
+    Nexus_V1_SwtchrCall call;
+    if (!invoke || !result || (destination & 3) || source_size != 38640u ||
+        high_size != 0x100000u || low_size != 0x100000u ||
+        !angle_separate(source, source_size, high_ram, high_size) ||
+        !angle_separate(source, source_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        memcmp(low_ram + 0x69e0, source + 0x69d0, 0xdc)) return 0;
+    for (size_t i = 0; i < source_size; ++i) {
+        hash ^= source[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0xdb4e26f74a83c107)) return 0;
+    high = malloc(high_size);
+    low = malloc(low_size);
+    if (!high || !low) goto fail;
+    memcpy(high, high_ram, high_size);
+    memcpy(low, low_ram, low_size);
+    dest = angle_mapped_bytes(high, low, destination, 96);
+    if (!dest) goto fail;
+    angle_put_long(dest + 28, 0);
+    angle_put_long(dest + 52, 1);
+    packet[0] = dest[14];
+    memcpy(dest + 44, packet, sizeof(packet));
+    angle_put_long(dest + 56, UINT32_MAX);
+    for (unsigned i = 60; i <= 72; i += 4) angle_put_long(dest + i, 0);
+    pool_address = angle_long(low + 0x9640);
+    pool = angle_mapped_bytes(high, low, pool_address, 48);
+    if (!pool) goto fail;
+    for (first = 0; first < 24 && pool[first]; ++first) {}
+    if (first == 24) goto done;
+    pool[first] = 1;
+    angle_put_long(dest + 32, first);
+    for (second = 0; second < 24 && pool[24 + second]; ++second) {}
+    if (second == 24) {
+        call = (Nexus_V1_SwtchrCall){ 0x0020720au, first, 0, 0 };
+        if (!invoke(context, &call, NULL, high, low, &response)) goto fail;
+        response = 0;
+        goto done;
+    }
+    pool[24 + second] = 1;
+    angle_put_long(dest + 40, second);
+    /* R6 points to the six bytes saved on the source stack. */
+    call = (Nexus_V1_SwtchrCall){ 0x00207320u, first, 1, 0 };
+    if (!invoke(context, &call, packet, high, low, &response)) goto fail;
+    if (response) { response = 0; goto done; }
+    call = (Nexus_V1_SwtchrCall){ 0x00207866u, second, first, 255 };
+    if (!invoke(context, &call, NULL, high, low, &response)) goto fail;
+    if (response) { response = 0; goto done; }
+    call = (Nexus_V1_SwtchrCall){ 0x00207c06u, 0, 0, 0 };
+    if (!invoke(context, &call, NULL, high, low, &response)) goto fail;
+    if (response) { response = 0; goto done; }
+    call = (Nexus_V1_SwtchrCall){ 0x00206bccu, destination + 28, 0, 0 };
+    if (!invoke(context, &call, NULL, high, low, &response)) goto fail;
+    response = response == 0;
+done:
+    memcpy(high_ram, high, high_size);
+    memcpy(low_ram, low, low_size);
+    *result = response;
+    free(high);
+    free(low);
+    return 1;
+fail:
+    free(high);
+    free(low);
+    return 0;
+}
+
+typedef struct {
+    const uint8_t *source;
+    size_t size;
+    Nexus_V1_SwtchrObjectInvoke invoke;
+    void *context;
+} AngleSwtchrObjectBridge;
+
+static int angle_swtchr_object_bridge(void *context, const Nexus_V1_SwtchrCall *call,
+    uint8_t *high, uint8_t *low, uint32_t *result)
+{
+    AngleSwtchrObjectBridge *bridge = context;
+    if (!bridge || call->target != 0x002069e0u) return 0;
+    return nexus_v1_title_swtchr_object_execute(bridge->source, bridge->size,
+        high, 0x100000u, low, 0x100000u, call->r4, bridge->invoke, bridge->context, result);
+}
+
+int nexus_v1_title_swtchr_record_execute_objects(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t argument, Nexus_V1_SwtchrObjectInvoke invoke, void *context,
+    Nexus_V1_SwtchrCall *next, uint32_t *record_result)
+{
+    AngleSwtchrObjectBridge bridge = { source, source_size, invoke, context };
+    if (!invoke) return 0;
+    return nexus_v1_title_swtchr_record_execute_native(source, source_size, high_ram, high_size,
+        low_ram, low_size, argument, angle_swtchr_object_bridge, &bridge, next, record_result);
+}
+
 int nexus_v1_title_low_boot_header(const uint8_t *boot, size_t boot_size,
     uint8_t *low_ram, size_t low_size)
 {

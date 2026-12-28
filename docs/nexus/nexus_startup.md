@@ -6668,3 +6668,16 @@ across format flags and service results.
 record allocation and initialization. The remaining 002069E0 operation
 is supplied by the host. The verifier checks the combined sequence and
 rollback on callback rejection.
+
+`nexus_v1_title_swtchr_object_execute` models the 002069E0 object
+initialization and both 24-entry pools. It forwards the remaining calls
+to the host on staged RAM. The six-byte source stack packet is passed
+explicitly to the 00207320 callback. The verifier compares pool allocation,
+stores, call order and failure paths against the retail SH-2 code using
+both work RAM regions.
+
+`nexus_v1_title_swtchr_record_execute_objects` connects the record,
+descriptor service and object initialization. The hardware-facing calls
+at 00207320, 00207866, 00207C06 and 00206BCC still require host
+implementations. The descriptor service's zero-pointer path remains
+unavailable.
