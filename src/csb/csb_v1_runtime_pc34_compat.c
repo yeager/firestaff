@@ -28494,9 +28494,8 @@ static int csb_v1_runtime_bind_f0216_weapon_source(
         things, associated_thing, &weight);
 }
 
-/* F0216 reads a thrown C10's F0140 weight from the same raw thing
- * table. Unlike a container, a junk object has no recursive contents. */
-static int csb_v1_runtime_bind_f0216_junk_source(
+/* F0216 reads a thrown C08/C10's F0140 weight from its raw thing table. */
+static int csb_v1_runtime_bind_f0216_nonweapon_source(
     const CSB_V1_DungeonData *dungeon, uint16_t thing,
     struct DungeonThings_Compat *things)
 {
@@ -28504,10 +28503,11 @@ static int csb_v1_runtime_bind_f0216_junk_source(
     int type = -1, index = -1, size = 0, base, count, weight;
 
     if (!dungeon || !dungeon->raw_data || !things ||
-        THING_GET_TYPE(thing) != THING_TYPE_JUNK) return 0;
+        (THING_GET_TYPE(thing) != THING_TYPE_JUNK &&
+         THING_GET_TYPE(thing) != THING_TYPE_POTION)) return 0;
     record = csb_v1_dungeon_get_thing_record(
         dungeon, thing, &type, &index, &size);
-    if (!record || type != THING_TYPE_JUNK || size < 4 || index < 0 ||
+    if (!record || type != THING_GET_TYPE(thing) || size < 4 || index < 0 ||
         index >= dungeon->thing_type_counts[type]) return 0;
     base = dungeon->thing_data_bases[type];
     count = dungeon->thing_type_counts[type];
@@ -28519,6 +28519,44 @@ static int csb_v1_runtime_bind_f0216_junk_source(
     things->thingCounts[type] = count;
     things->loaded = 1;
     return dm1_v1_dungeon_get_object_weight_f0140_pc34(things, thing, &weight);
+}
+
+/* F0217 consumes only Ven and Ful Bomb potions. Authenticate the live C08
+ * rather than trusting the projectile's cached subtype or power alone. */
+static int csb_v1_runtime_projectile_bomb_source(
+    const struct ProjectileInstance_Compat *p, const CSB_V1_DungeonData *d)
+{
+    const uint8_t *record;
+    int type, size, potion_type, subtype;
+    uint16_t word;
+    if (!p || !d || p->ownerKind != PROJECTILE_OWNER_CHAMPION ||
+        p->projectileCategory != PROJECTILE_CATEGORY_KINETIC ||
+        !(p->flags & PROJECTILE_FLAG_REMOVE_POTION_ON_IMPACT) ||
+        THING_GET_TYPE((uint16_t)p->reserved1) != THING_TYPE_POTION) return 0;
+    record = csb_v1_dungeon_get_thing_record(
+        d, (uint16_t)p->reserved1, &type, NULL, &size);
+    if (!record || type != THING_TYPE_POTION || size < 4 ||
+        (csb_v1_runtime_read_u16(record) != THING_ENDOFLIST &&
+         csb_v1_runtime_read_u16(record) != THING_NONE)) return 0;
+    word = csb_v1_runtime_read_u16(record + 2);
+    potion_type = (word >> 8) & 0x7f;
+    subtype = potion_type == 3 ? PROJECTILE_SUBTYPE_POISON_CLOUD :
+              potion_type == 19 ? PROJECTILE_SUBTYPE_FIREBALL : -1;
+    return subtype >= 0 && p->projectileSubtype == subtype &&
+           p->associatedPotionPower == (word & 0xff);
+}
+
+static int csb_v1_runtime_consume_projectile_bomb(
+    CSB_V1_DungeonData *d, const struct ProjectileInstance_Compat *p)
+{
+    uint8_t *record;
+    int size;
+    if (!csb_v1_runtime_projectile_bomb_source(p, d)) return 0;
+    record = csb_v1_runtime_mutable_thing_record(
+        d, (uint16_t)p->reserved1, NULL, &size);
+    if (!record || size < 4) return 0;
+    csb_v1_runtime_write_u16(record, THING_NONE);
+    return 1;
 }
 
 /* ReDMCSB PROJEXPL.C F0216 receives the source C14 slot and consumes the
@@ -28568,6 +28606,8 @@ int csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
             projectile->projectileSubtype == PROJECTILE_SUBTYPE_KINETIC_ARROW &&
             THING_GET_TYPE(associated_thing) == THING_TYPE_WEAPON) {
             object_source = 1;
+        } else if (csb_v1_runtime_projectile_bomb_source(projectile, dungeon)) {
+            object_source = 3;
         } else if (projectile->ownerKind == PROJECTILE_OWNER_CHAMPION &&
                    projectile->projectileCategory == PROJECTILE_CATEGORY_KINETIC &&
                    projectile->projectileSubtype == PROJECTILE_SUBTYPE_KINETIC_ARROW &&
@@ -28617,7 +28657,7 @@ int csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
             !(object_source == 1
                 ? csb_v1_runtime_bind_f0216_weapon_source(
                       dungeon, associated_thing, &things)
-                : csb_v1_runtime_bind_f0216_junk_source(
+                : csb_v1_runtime_bind_f0216_nonweapon_source(
                       dungeon, associated_thing, &things))) {
             return 0;
         }
@@ -28748,13 +28788,19 @@ static int csb_v1_runtime_projectile_has_f0216_source(
         return csb_v1_runtime_bind_f0216_weapon_source(
             dungeon, (unsigned short)projectile->reserved1, &things);
     }
+    if (csb_v1_runtime_projectile_bomb_source(projectile, dungeon)) {
+        struct DungeonThings_Compat things;
+        memset(&things, 0, sizeof(things));
+        return csb_v1_runtime_bind_f0216_nonweapon_source(
+            dungeon, (unsigned short)projectile->reserved1, &things);
+    }
     if (projectile->ownerKind == PROJECTILE_OWNER_CHAMPION &&
         projectile->projectileCategory == PROJECTILE_CATEGORY_KINETIC &&
         projectile->projectileSubtype == PROJECTILE_SUBTYPE_KINETIC_ARROW &&
         THING_GET_TYPE((unsigned short)projectile->reserved1) == THING_TYPE_JUNK) {
         struct DungeonThings_Compat things;
         memset(&things, 0, sizeof(things));
-        return csb_v1_runtime_bind_f0216_junk_source(
+        return csb_v1_runtime_bind_f0216_nonweapon_source(
             dungeon, (unsigned short)projectile->reserved1, &things);
     }
     switch (projectile->projectileSubtype) {
@@ -29097,10 +29143,13 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
         }
     }
     if (tick_result.despawn) {
-        (void)csb_v1_runtime_materialize_projectile_associated_object(
-            profile,
-            projectile,
-            &tick_result);
+        /* F0217 removes a bomb potion only on impact. Energy exhaustion
+         * still uses F0215 to place the associated object. */
+        if (!(tick_result.emittedExplosion &&
+              csb_v1_runtime_consume_projectile_bomb(
+                  profile->dungeon_handle, projectile)))
+            (void)csb_v1_runtime_materialize_projectile_associated_object(
+                profile, projectile, &tick_result);
         (void)F0813_PROJECTILE_Despawn_Compat(&profile->projectiles, slot);
         return;
     }
@@ -44614,7 +44663,8 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
                 continue;
             }
             if (profile->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE ||
-                (p->flags & PROJECTILE_FLAG_REMOVE_POTION_ON_IMPACT) ||
+                ((p->flags & PROJECTILE_FLAG_REMOVE_POTION_ON_IMPACT) &&
+                 !csb_v1_runtime_projectile_bomb_source(p, d)) ||
                 (p->projectileCategory != PROJECTILE_CATEGORY_KINETIC &&
                  !(p->projectileCategory == PROJECTILE_CATEGORY_MAGICAL &&
                    (p->projectileSubtype == PROJECTILE_SUBTYPE_SLIME ||
@@ -44692,7 +44742,8 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
             struct ExplosionCreateInput_Compat input;
             struct TimelineEvent_Compat first;
             int explosion_slot = -1;
-            if (p->projectileSubtype != PROJECTILE_SUBTYPE_FIREBALL &&
+            if (!csb_v1_runtime_projectile_bomb_source(p, d) &&
+                p->projectileSubtype != PROJECTILE_SUBTYPE_FIREBALL &&
                 p->projectileSubtype != PROJECTILE_SUBTYPE_LIGHTNING_BOLT &&
                 p->projectileSubtype != PROJECTILE_SUBTYPE_POISON_BOLT &&
                 p->projectileSubtype != PROJECTILE_SUBTYPE_POISON_CLOUD) goto rollback;
@@ -44726,8 +44777,12 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
                 d, thing, level, p->mapX, p->mapY)) goto rollback;
         record = csb_v1_runtime_mutable_thing_record(d, thing, NULL, &size);
         if (!record || size < 2) goto rollback;
-        /* Spell pseudo-Things are deleted without placing a C05. */
-        if (p->projectileCategory == PROJECTILE_CATEGORY_KINETIC &&
+        /* F0217:602-606 removes Ven/Ful Bomb C08 after the explosion.
+         * The potion is consumed, never dropped by F0215. */
+        if (csb_v1_runtime_projectile_bomb_source(p, d)) {
+            if (!csb_v1_runtime_consume_projectile_bomb(d, p)) goto rollback;
+        /* Spell pseudo-Things are deleted without placing an object. */
+        } else if (p->projectileCategory == PROJECTILE_CATEGORY_KINETIC &&
             !csb_v1_runtime_materialize_projectile_associated_object(profile, p, &impact))
             goto rollback;
         csb_v1_runtime_write_u16(record, 0xffffu);

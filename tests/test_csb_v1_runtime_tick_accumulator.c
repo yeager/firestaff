@@ -25785,8 +25785,13 @@ static int test_original_f0266_party_crossing(const char *path)
     if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
         csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0)
         goto fail;
-    for (int scenario = 0; scenario < 27; ++scenario) {
-        int source_barrier = scenario >= 23;
+    for (int scenario = 0; scenario < 39; ++scenario) {
+        int bomb = scenario >= 27;
+        int bomb_ven = bomb && (scenario < 29 ||
+            (scenario >= 31 && scenario < 33) || (scenario >= 35 && scenario < 37));
+        int zero_power = scenario >= 31 && scenario < 35;
+        int invalid_power = scenario >= 35;
+        int source_barrier = scenario >= 23 && scenario < 27;
         int teleporter_case = scenario == 21 || scenario == 22;
         int pit = scenario >= 15 && scenario <= 20, open_pit = scenario >= 19 && pit;
         int explosive = scenario >= 7 && scenario <= 14;
@@ -25794,9 +25799,10 @@ static int test_original_f0266_party_crossing(const char *path)
         int subtype = spell == 1 ? PROJECTILE_SUBTYPE_LIGHTNING_BOLT :
             spell == 2 ? PROJECTILE_SUBTYPE_POISON_BOLT :
             spell == 3 ? PROJECTILE_SUBTYPE_POISON_CLOUD : PROJECTILE_SUBTYPE_FIREBALL;
-        int destination = source_barrier ? (scenario - 23) & 1 : explosive ? (scenario - 7) & 1 :
+        int destination = bomb ? (scenario - 27) & 1 :
+            source_barrier ? (scenario - 23) & 1 : explosive ? (scenario - 7) & 1 :
             teleporter_case ? (scenario - 21) & 1 : pit ? (scenario - 15) & 1 : scenario & 1;
-        int slime = scenario >= 2 && !explosive && !pit && !teleporter_case;
+        int slime = scenario >= 2 && !explosive && !pit && !teleporter_case && !bomb;
         int pair = scenario >= 4 && scenario <= 6, same_square = scenario >= 5, grace = scenario == 6;
         if (pair) destination = 0;
         CSB_V1_RuntimeProfile p;
@@ -25807,7 +25813,7 @@ static int test_original_f0266_party_crossing(const char *path)
         int level = -1, x = -1, y = -1, wx = -1, wy = -1, weapon = -1, wl = -1;
         int teleporter=-1, tl=-1, tx=-1, ty=-1;
         int door=-1, dl=-1, dx=-1, dy=-1;
-        int slot = -1, c14;
+        int slot = -1, c14, potion = -1, pl = -1, px = -1, py = -1, power = -1;
         /* Use an original corridor pair with allocated square-list entries,
          * and an original C05 removed from its old square. */
         csb_v1_dungeon_set_current(&d);
@@ -25818,6 +25824,17 @@ static int test_original_f0266_party_crossing(const char *path)
                     for (int g = 0; g < 128 && t >= 0 && t != 0xfffe && t != 0xffff; ++g) {
                         if (((t >> 10) & 15) == THING_TYPE_WEAPON && weapon < 0) {
                             weapon = t; wl = l; wx = xx; wy = yy;
+                        }
+                        if (bomb && ((t >> 10) & 15) == THING_TYPE_POTION && potion < 0) {
+                            int size;
+                            const uint8_t *r = csb_v1_dungeon_get_thing_record(
+                                &d, (uint16_t)t, NULL, NULL, &size);
+                            if (r && size >= 4 &&
+                                ((test_get_le16(r, 2) >> 8) & 0x7f) ==
+                                    (bomb_ven ? 3 : 19)) {
+                                potion=t; pl=l; px=xx; py=yy;
+                                power=test_get_le16(r, 2) & 255;
+                            }
                         }
                         if (((t >> 10) & 15) == 1 && teleporter < 0) {
                             teleporter=t; tl=l; tx=xx; ty=yy;
@@ -25855,6 +25872,20 @@ static int test_original_f0266_party_crossing(const char *path)
         csb_v1_dungeon_set_current_level(wl);
         if (csb_dungeon_move_thing_between_levels_default((uint16_t)weapon,
                 wl, wx, wy, wl, -1, 0) != 0) goto fail_current;
+        if (bomb) {
+            if (potion < 0 || csb_dungeon_move_thing_between_levels_default(
+                    (uint16_t)potion, pl, px, py, pl, -1, 0) != 0)
+                goto fail_current;
+            if (zero_power) {
+                int size;
+                const uint8_t *r = csb_v1_dungeon_get_thing_record(
+                    &d, (uint16_t)potion, NULL, NULL, &size);
+                if (!r || size < 4) goto fail_current;
+                test_put_le16(d.raw_data, (int)(r - d.raw_data) + 2,
+                    (uint16_t)(test_get_le16(r, 2) & 0xff00u));
+                power = 0;
+            }
+        }
         csb_v1_dungeon_set_current_level(level);
         if (pit) {
             int pit_x=x+(scenario < 17 || open_pit);
@@ -25928,16 +25959,21 @@ static int test_original_f0266_party_crossing(const char *path)
         p.csbwin_random_seed_valid=1; p.csbwin_random_seed=0x216u;
         memset(&input,0,sizeof(input)); memset(&first,0,sizeof(first));
         input.category=slime || explosive ? PROJECTILE_CATEGORY_MAGICAL : PROJECTILE_CATEGORY_KINETIC;
-        input.subtype=explosive ? subtype :
+        input.subtype=bomb ? (bomb_ven ? PROJECTILE_SUBTYPE_POISON_CLOUD :
+                                        PROJECTILE_SUBTYPE_FIREBALL) : explosive ? subtype :
             slime ? PROJECTILE_SUBTYPE_SLIME : PROJECTILE_SUBTYPE_KINETIC_ARROW;
-        input.ownerKind=slime || explosive ? PROJECTILE_OWNER_CREATURE : PROJECTILE_OWNER_LAUNCHER;
+        input.ownerKind=bomb ? PROJECTILE_OWNER_CHAMPION :
+            slime || explosive ? PROJECTILE_OWNER_CREATURE : PROJECTILE_OWNER_LAUNCHER;
         input.ownerIndex=0;
+        p.party_state.Champions[0].Cell=destination ? 1 : 0;
         input.mapIndex=level; input.mapX=x+destination; input.mapY=y;
         input.cell=0; input.direction=3; input.kineticEnergy=80;
         input.attack=40; input.launcherStrength=40; input.stepEnergy=1;
-        input.associatedThing=explosive ? (0xff00 | subtype) : slime ? 0xff81 : weapon;
+        input.associatedThing=bomb ? potion : explosive ? (0xff00 | subtype) : slime ? 0xff81 : weapon;
+        if (bomb) input.potionPower=power;
         if (!F0810_PROJECTILE_Create_Compat(&input,&p.projectiles,&slot,&first) || slot != 0)
             goto fail_profile;
+        if (invalid_power) ++p.projectiles.entries[slot].associatedPotionPower;
         queue_projectile_move_event(&p,&first);
         if (pair) {
             input.mapX=x+!same_square;
@@ -25963,8 +25999,23 @@ static int test_original_f0266_party_crossing(const char *path)
             !result.movement_step_applied ||
             (teleporter_case ? !result.teleporter_transition_applied || p.party_x != x || p.party_y != y :
              open_pit ? !result.pit_fall_applied || p.current_level == level : p.party_x != x+1) ||
-            p.projectiles.count != (grace ? 1 : 0) ||
-            (spell == 3 ? p.champion_pending_damage[0] != 0 : p.champion_pending_damage[0] == 0) ||
+            p.projectiles.count != (grace || invalid_power ? 1 : 0) ||
+            (invalid_power || (!bomb && spell == 3) ?
+                p.champion_pending_damage[0] != 0 : p.champion_pending_damage[0] == 0) ||
+            (invalid_power && (p.explosions.count != 0 ||
+             count_queued_event_type(&p, DM1_EVENT_MOVE_PROJECTILE) != 1 ||
+             test_get_le16(d.raw_data, d.thing_data_bases[8] +
+                 (((unsigned)potion & 0x3ffu) * 4)) != THING_ENDOFLIST)) ||
+            (bomb && !invalid_power && (p.explosions.count != 1 ||
+             count_queued_event_type(&p, DM1_EVENT_EXPLOSION) != 1 ||
+             p.explosions.entries[0].explosionType !=
+                (bomb_ven ? C007_EXPLOSION_POISON_CLOUD : C000_EXPLOSION_FIREBALL) ||
+             p.explosions.entries[0].attack != power ||
+             p.explosions.entries[0].mapX != x+destination ||
+             p.explosions.entries[0].mapY != y ||
+             (bomb_ven && p.explosions.entries[0].cell != EXPLOSION_CELL_CENTERED) ||
+             test_get_le16(d.raw_data, d.thing_data_bases[8] +
+                 (((unsigned)potion & 0x3ffu) * 4)) != THING_NONE)) ||
             (explosive && (p.explosions.count != 1 ||
              count_queued_event_type(&p, DM1_EVENT_EXPLOSION) != 1 ||
              p.explosions.entries[0].explosionType !=
@@ -25977,7 +26028,8 @@ static int test_original_f0266_party_crossing(const char *path)
              p.explosions.entries[0].mapX != x+destination || p.explosions.entries[0].mapY != y)) ||
             (grace && count_queued_event_type(&p, DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS) != 1) ||
             (pair && !same_square && p.champion_pending_damage[1] == 0) ||
-            (spell == 3 ? p.csbwin_random_seed != 0x216u : p.csbwin_random_seed == 0x216u)) {
+            ((invalid_power || (!bomb && spell == 3)) ?
+                p.csbwin_random_seed != 0x216u : p.csbwin_random_seed == 0x216u)) {
             fprintf(stderr,"cross result applied %d x %d count %d damage %u seed %u\n",
                 result.movement_step_applied,p.party_x,p.projectiles.count,p.champion_pending_damage[0],p.csbwin_random_seed);
             fprintf(stderr,"scenario %d explosions %d type %d cell %d owner %d events %d\n",
@@ -25997,7 +26049,7 @@ static int test_original_f0266_party_crossing(const char *path)
         /* Reload for the next independent crossing. */
         csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
         memset(&d,0,sizeof(d));
-        if (scenario < 26 &&
+        if (scenario < 38 &&
             (csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes)) != 0 ||
              csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
              csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0)) goto fail;
@@ -26006,7 +26058,7 @@ fail_profile:
         p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
         goto fail_current;
     }
-    puts("Original CSB corridors pass F0266 arrow/slime source and destination crossings.");
+    puts("Original CSB corridors pass F0266 projectile and Ven/Ful Bomb crossings.");
     return 0;
 fail_current:
     csb_v1_dungeon_unload();
