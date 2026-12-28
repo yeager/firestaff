@@ -115,8 +115,10 @@ static inline bool gr_low_jp_scene_wait_step(TheronV1SceneColdMappedBus *b,
  for(unsigned i=0;i<sizeof call;i++) if(!lus_eq(b,(uint16_t)(ptr-2u+i),call[i])) return false;
  for(unsigned i=0;i<sizeof entry;i++) if(!lus_eq(b,(uint16_t)(0xc1dfu+i),entry[i])) return false;
  for(unsigned i=0;i<sizeof code;i++) if(!lus_eq(b,(uint16_t)(0x5981u+i),code[i])) return false;
- if ((cpu->pc==0xc1e2 || (cpu->pc>=0x5995 && cpu->pc<=0x59a0)) ?
-     !ljw_word(b,0x2001,ptr) : !ljw_word(b,0x21e3,ptr)) return false;
+ if ((cpu->pc==0xc1e2 || (cpu->pc>=0x5995 && cpu->pc<=0x59a0)) &&
+     !ljw_word(b,0x2001,ptr)) return false;
+ if ((cpu->pc==0xc1dfu || (cpu->pc>=0x5981u && cpu->pc<=0x598fu)) &&
+     !ljw_word(b,0x21e3,ptr)) return false;
  TheronV1ColdCpu c=*cpu; unsigned n;
  if(c.pc==0xc1df) {
   if(c.sp!=0xe2 ||
