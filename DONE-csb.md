@@ -14854,3 +14854,10 @@ excluding the shadow. Sword and Falchion produced identical controlled
 images, while dagger geometry and textures remained unchanged. Geometry,
 flight winding and F31E/J Modern GL passed on default and software GL.
 Natural throws and close views remain to be reviewed.
+
+## CSB D1C map-1 stair viewport
+
+The original-media route test now checks the forward-facing stair at
+map 1 (18,5,N). All 30,464 indexed pixels match the Tsugaru reference.
+This controlled camera verifies the native viewport, without establishing
+a natural stair traversal.
