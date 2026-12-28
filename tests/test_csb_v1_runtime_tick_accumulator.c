@@ -10408,6 +10408,140 @@ static void test_c38_giggler_steals_hand_slots_into_group_slot_chain(void)
           "C38 Giggler theft search stays within the bounded regression window");
 }
 
+/* GROUP.C F0193 calls DUNGEON.C F0163 for an already carrying Giggler.
+ * The old head stays in GROUP.Slot; the stolen thing is appended, not
+ * prepended. Use two different existing dungeon objects in the live test. */
+static int test_original_f0193_queued_append(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    uint8_t bytes[32684], group_before[16], head_before[4], item_before[4];
+    unsigned checksum = 0;
+    int level = -1, gx = -1, gy = -1, px = -1, py = -1;
+    int found = 0, ok = 0;
+    uint16_t group = THING_NONE, items[2] = {THING_NONE, THING_NONE};
+    uint8_t *gr = NULL, *head = NULL, *item = NULL;
+    FILE *source = fopen(path, "rb");
+    if (!source) return 77;
+    if (fseek(source, 10092, SEEK_SET) ||
+        fread(bytes, 1, sizeof(bytes), source) != sizeof(bytes)) {
+        fclose(source); return 1;
+    }
+    fclose(source);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes))) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    csb_v1_dungeon_set_current(&d);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d;
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    p.leader_index = 0;
+    p.party_state.LeaderHandThing = THING_NONE;
+    p.party_state.Champions[0].CurrentHealth = 500;
+    for (int l = 0; l < d.level_count && level < 0; ++l)
+        for (int x = 0; x < d.level_widths[l] && level < 0; ++x)
+            for (int y = 0; y < d.level_heights[l] && level < 0; ++y) {
+                CSB_V1_F0175GroupThingReceiptPc34 g;
+                const uint8_t *r;
+                if (!csb_v1_runtime_f0175_group_thing_receipt_pc34(&d, l, x, y, &g)) continue;
+                r = csb_v1_dungeon_get_thing_record(&d, g.group_thing, NULL, NULL, NULL);
+                if (!r || r[4] != DM1_CREATURE_TYPE_GIGGLER || g.group_record_size < 16) continue;
+                for (int dir = 0; dir < 4; ++dir) {
+                    static const int dx[] = {0, 1, 0, -1}, dy[] = {-1, 0, 1, 0};
+                    int xx = x + dx[dir], yy = y + dy[dir];
+                    if (xx < 0 || yy < 0 || xx >= d.level_widths[l] ||
+                        yy >= d.level_heights[l] ||
+                        (csb_v1_dungeon_get_raw_square(&d, l, xx, yy) & 0xe0) != 0x20) continue;
+                    level = l; gx = x; gy = y; px = xx; py = yy; group = g.group_thing;
+                    break;
+                }
+            }
+    if (level < 0) goto cleanup;
+    /* Pick up two real, singly linked floor foods through F0373. */
+    for (int l = 0; l < d.level_count && found < 2; ++l)
+        for (int x = 0; x < d.level_widths[l] && found < 2; ++x)
+            for (int y = 0; y < d.level_heights[l] && found < 2; ++y) {
+                int t = csb_v1_dungeon_get_first_thing(&d, l, x, y);
+                int type, size, icon;
+                const uint8_t *r;
+                uint16_t grabbed = THING_NONE;
+                if ((csb_v1_dungeon_get_raw_square(&d, l, x, y) & 0xf0) != 0x30 || t < 0) continue;
+                r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)t, &type, NULL, &size);
+                if (!r || type != THING_TYPE_JUNK || size < 4 ||
+                    test_get_le16(r, 0) != THING_ENDOFLIST) continue;
+                icon = csb_v1_runtime_object_icon_index(&p, (uint16_t)t);
+                if (icon < 168 || icon > 175) continue;
+                csb_v1_dungeon_set_current_level(l);
+                p.current_level = l; p.party_x = x; p.party_y = y; p.party_dir = (t >> 14) & 3;
+                if (!csb_v1_runtime_grab_floor_object_for_view_cell_pc34(&p, 0, &grabbed)) continue;
+                items[found++] = grabbed;
+                p.party_state.LeaderHandThing = THING_NONE;
+                p.party_state.Champions[0].Load = 0;
+            }
+    if (found != 2) goto cleanup;
+    csb_v1_dungeon_set_current_level(level);
+    p.current_level = level; p.party_x = px; p.party_y = py;
+    p.party_dir = 0;
+    gr = (uint8_t *)csb_v1_dungeon_get_thing_record(&d, group, NULL, NULL, NULL);
+    head = (uint8_t *)csb_v1_dungeon_get_thing_record(&d, items[0], NULL, NULL, NULL);
+    item = (uint8_t *)csb_v1_dungeon_get_thing_record(&d, items[1], NULL, NULL, NULL);
+    if (!gr || !head || !item) goto cleanup;
+    gr[5] = 0xffu;
+    test_put_le16(gr, 2, items[0]);
+    test_put_le16(gr, 14, (uint16_t)((test_get_le16(gr, 14) & ~0x006fu) | 6u));
+    test_put_le16(head, 0, THING_ENDOFLIST);
+    test_put_le16(item, 0, THING_ENDOFLIST);
+    memcpy(group_before, gr, sizeof(group_before));
+    memcpy(head_before, head, sizeof(head_before));
+    memcpy(item_before, item, sizeof(item_before));
+    for (uint32_t seed = 0; seed < 512u && !ok; ++seed) {
+        struct DM1_Event_V1 ev;
+        CSB_V1_Champion *c = &p.party_state.Champions[0];
+        memcpy(gr, group_before, sizeof(group_before));
+        memcpy(head, head_before, sizeof(head_before));
+        memcpy(item, item_before, sizeof(item_before));
+        dm1v1_event_queue_init(&p.timeline_queue, 0);
+        memset(c->Slots, 0xff, sizeof(c->Slots));
+        c->Slots[CSB_V1_SLOT_READY_HAND] = items[1];
+        c->CurrentHealth = c->MaximumHealth = 500;
+        c->Load = (uint16_t)csb_v1_runtime_get_object_weight_pc34_compat(&p, items[1]);
+        c->Cell = 0;
+        c->Statistics[CSB_V1_STAT_DEX][CSB_V1_STAT_CUR] = 1;
+        c->Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_MIN] = 10;
+        c->Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_CUR] = 10;
+        c->Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_MAX] = 10;
+        p.csbwin_random_seed_valid = 1;
+        p.csbwin_random_seed = seed * UINT32_C(2654435761);
+        p.game_time = 0; p.timeline_queue.gameTick = 0;
+        memset(&ev, 0, sizeof(ev));
+        ev.type = DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0;
+        ev.map_time = DM1_MAP_TIME_MAKE(level, 0);
+        ev.b_mapX = gx; ev.b_mapY = gy;
+        if (csb_v1_runtime_add_timeline_event(&p, &ev) < 0) break;
+        (void)csb_v1_runtime_tick_v1(&p);
+        if (c->Slots[CSB_V1_SLOT_READY_HAND] == THING_NONE) {
+            ok = test_get_le16(gr, 2) == items[0] &&
+                 test_get_le16(head, 0) == items[1] &&
+                 test_get_le16(item, 0) == THING_ENDOFLIST &&
+                 c->CurrentHealth == 500 && c->Load == 0;
+            break;
+        }
+    }
+cleanup:
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_unload();
+done:
+    csb_v1_dungeon_free(&d);
+    if (ok) printf("F31 original queued F0193 appended to C04 at %d,%d,%d.\n", level, gx, gy);
+    return !ok;
+}
+
 static void test_c38_giggler_removes_equipped_object_modifiers(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -28342,6 +28476,8 @@ int main(int argc, char **argv)
         return test_original_f0349_floor_food(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0193-group-owner") == 0)
         return test_original_f0193_group_owner(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0193-queued-append") == 0)
+        return test_original_f0193_queued_append(argv[2]);
     if (argc == 4 && strcmp(argv[1], "--original-f0349-charged-consumables") == 0)
         return test_original_f0349_charged_consumables(argv[2], strcmp(argv[3], "J") == 0);
     if (argc == 3 && strcmp(argv[1], "--original-f0303-firestaff-parry") == 0)

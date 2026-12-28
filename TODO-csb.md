@@ -5148,3 +5148,9 @@ Review temporal stability and fine detail during natural movement at 70
 percent scale on 4K and 32:9 displays. The focused shader test covers
 bounded contrast and chroma, and the controlled corridor timing covers
 one local GPU and scene.
+
+## CSB Giggler magic-map panel selection
+
+Verify the F0193 magic-map-panel branch and its random hand selection against
+a naturally reached encounter. The queued original-media test covers the
+normal action-hand path and possession ordering.

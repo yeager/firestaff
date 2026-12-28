@@ -13726,24 +13726,30 @@ static int csb_v1_runtime_link_stolen_thing_to_group_slot(
     }
 
     group_slot = csb_v1_runtime_read_u16(group_record + 2);
-    if (group_slot != 0xFFFFu && group_slot != 0xFFFEu) {
-        uint8_t *stolen_record;
-        int thing_type;
-        int thing_size;
-
+    /* F0193 calls F0163 for a nonempty GROUP.Slot. F0163 appends to
+     * the tail and terminates the new object, preserving possession order.
+     * The empty case deliberately retains F0193's BUG0_12 Next behavior. */
+    if (group_slot == THING_ENDOFLIST) {
+        csb_v1_runtime_write_u16(group_record + 2, stolen_thing);
+    } else {
+        uint8_t *tail = NULL, *stolen_record;
+        uint16_t current = group_slot;
+        int type, size, remaining = 1 << 14;
         stolen_record = csb_v1_runtime_mutable_thing_record(
-            dungeon,
-            stolen_thing,
-            &thing_type,
-            &thing_size);
-        if (!stolen_record || thing_size < 2) return 0;
-        csb_v1_runtime_write_u16(stolen_record, group_slot);
+            dungeon, stolen_thing, &type, &size);
+        if (!stolen_record || size < 2) return 0;
+        while (current != THING_ENDOFLIST && remaining-- > 0) {
+            if (current == THING_NONE ||
+                (current & 0x3fffu) == (stolen_thing & 0x3fffu)) return 0;
+            tail = csb_v1_runtime_mutable_thing_record(
+                dungeon, current, &type, &size);
+            if (!tail || size < 2) return 0;
+            current = csb_v1_runtime_read_u16(tail);
+        }
+        if (current != THING_ENDOFLIST || !tail) return 0;
+        csb_v1_runtime_write_u16(stolen_record, THING_ENDOFLIST);
+        csb_v1_runtime_write_u16(tail, stolen_thing);
     }
-    /* ReDMCSB GROUP.C F0193 lines 1041-1054 links a stolen object into
-     * GROUP.Slot.  It intentionally preserves BUG0_12 for an empty Giggler:
-     * the first stolen object's Next word is not cleared before becoming the
-     * group slot head. */
-    csb_v1_runtime_write_u16(group_record + 2, stolen_thing);
     return 1;
 }
 

@@ -18433,3 +18433,18 @@ translation, avoiding artificial atlas jumps in the material footprint.
 The original F31E/J Modern GL and wide door tests passed with software GL,
 along with the DOF shader test. The mirrored-normal test does not validate
 natural door destruction timing.
+
+## CSB F0193 carried-object order
+
+ReDMCSB GROUP.C F0193 calls DUNGEON.C F0163 when a Giggler already
+carries a possession. The runtime now appends the stolen object at the
+end of that chain instead of replacing its head. The empty-group case
+retains the source's documented BUG0_12 behavior. Invalid or cyclic
+chains are rejected without modifying the links.
+
+The original F31E MINI.DAT regression uses a linked C04 Giggler and two
+original floor foods, with controlled party placement, inventory and RNG.
+It dispatches a queued C38 attack and checks the unchanged head, appended
+object, terminator, load and health. The previous implementation fails
+this check. This does not establish a natural theft encounter or the
+F31 magic-map-panel slot-selection branch.
