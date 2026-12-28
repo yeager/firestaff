@@ -1361,14 +1361,16 @@ done:
     return ok;
 }
 
-/* ReDMCSB DUNVIEW.C G0219:1636, F0115:5321-5360. In G611 and
- * G612 the club clears the crown. Compare both silhouettes at the
- * G609 scale before lighting. Align the 100-row G612 at the feet. */
+/* ReDMCSB DUNVIEW.C G0219:1636, F0115:5321-5360,5529. Compare the
+ * profiles (G610 mirrored for delta 1), rear and attack at G609 scale
+ * before lighting. Align the 100-row G612 at the feet. */
 static int check_golem_projection(const uint8_t *graphics, size_t graphics_size,
-                                  int attack)
+                                  int delta)
 {
     enum { clear = 4 };
-    const int width = attack ? 57 : 63, height = attack ? 100 : 101;
+    const int side = delta & 1, attack = delta == 2;
+    const int graphic = side ? 610 : 611 + attack;
+    const int width = side ? 51 : attack ? 57 : 63, height = attack ? 100 : 101;
     const float unit = 0.9f/101;
     int count = csb_v22_tripo_golem_vertex_count();
     size_t capacity = (size_t)count * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
@@ -1376,13 +1378,15 @@ static int check_golem_projection(const uint8_t *graphics, size_t graphics_size,
     uint8_t indexed[63*101];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
     int hits = 0, combined = 0, crown = 0, covered = 0, stray = 0, ok = 0;
+    int club = 0, club_hits = 0;
     if (!vertices || !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
-            611 + attack, indexed, sizeof(indexed), &receipt) ||
+            graphic, indexed, sizeof(indexed), &receipt) ||
         receipt.width != width || receipt.height != height ||
-        !csb_v22_tripo_golem_build(attack ? 2 : 0, attack, vertices, capacity)) goto done;
+        !csb_v22_tripo_golem_build(delta, attack, vertices, capacity)) goto done;
     for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
         float sx = (x + 0.5f - width*0.5f)*unit, sy = (height-y-0.5f)*unit;
-        int source = indexed[y*width+x] != clear, projected = 0;
+        int column = delta == 1 ? width-1-x : x;
+        int source = indexed[y*width+column] != clear, projected = 0;
         for (int i = 0; i < count; i += 3) {
             const float *a = vertices + i*8, *b = a+8, *c = b+8;
             float bx = b[0]-a[0], by = b[1]-a[1];
@@ -1397,15 +1401,23 @@ static int check_golem_projection(const uint8_t *graphics, size_t graphics_size,
         }
         hits += source && projected;
         combined += source || projected;
+        if (side && y < 50 && column >= 35) {
+            club += source;
+            club_hits += source && projected;
+        }
         if (y < 12) {
             crown += source;
             covered += source && projected;
-            stray += projected && (attack ? !source : (x < 21 || x > 42));
+            stray += projected && (attack || side ? !source : (x < 21 || x > 42));
         }
     }
     printf("CSB Stone Golem G%d: overlap=%d/%d crown=%d/%d stray=%d\n",
-           611 + attack, hits, combined, covered, crown, stray);
-    if (attack)
+           graphic, hits, combined, covered, crown, stray);
+    if (side) {
+        printf("CSB G610 delta=%d club region=%d/%d\n", delta, club_hits, club);
+        ok = 100*hits >= 85*combined && crown == 251 && covered >= 235 &&
+             stray <= 12 && club == 418 && club_hits >= 340;
+    } else if (attack)
         ok = 100*hits >= 84*combined && crown == 210 && covered >= 200 && stray <= 15;
     else
         ok = 100*hits >= 81*combined && crown == 212 && covered >= 200 && !stray;
@@ -5508,7 +5520,9 @@ int main(int argc, char **argv)
                     0x100au) golem = &runtime->active_group_state[slot];
         if (!golem || golem->aspect[0] & 0x80u ||
             !check_golem_projection(graphics, graphics_size, 0) ||
-            !check_golem_projection(graphics, graphics_size, 1)) goto cleanup;
+            !check_golem_projection(graphics, graphics_size, 1) ||
+            !check_golem_projection(graphics, graphics_size, 2) ||
+            !check_golem_projection(graphics, graphics_size, 3)) goto cleanup;
         old_directions = golem->directions;
         golem->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         record[4] = 9u; /* Source creature #09 on original C07 group. */
@@ -5583,8 +5597,17 @@ int main(int argc, char **argv)
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
+        if (!write_capture(getenv("FIRESTAFF_CSB_V22_GOLEM_SIDE_CAPTURE"), saved))
+            goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             golem_side_changed += memcmp(saved + i, first + i, 3u) != 0;
+        golem->directions = (old_directions & ~3u) | ((runtime->party_dir + 1) & 3);
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, saved, pixels, WIDTH * 4,
+                &viewport_quads) || memcmp(first, saved, pixels) == 0 ||
+            !write_capture(getenv("FIRESTAFF_CSB_V22_GOLEM_PROFILE_CAPTURE"), saved))
+            goto cleanup;
         golem->directions = (old_directions & ~3u) | (runtime->party_dir & 3);
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,

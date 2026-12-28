@@ -4252,7 +4252,7 @@ static int prepare_scene_actors(
                  * rotation so the stone stays fixed to that source pose. */
                 if (golem) {
                     static const float cosine[4] = {-1, 0, 1, 0};
-                    static const float sine[4] = {0, 1, 0, -1};
+                    static const float sine[4] = {0, -1, 0, 1};
                     draws[count].rock_surface = attack ? CSB_V22_GOLEM_ATTACK_STONE
                                                        : CSB_V22_GOLEM_STONE;
                     draws[count].rock_origin[0] = actor_x;

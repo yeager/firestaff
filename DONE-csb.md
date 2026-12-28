@@ -13383,6 +13383,35 @@ and restoration. They do not prove matched emulator parity or natural
 encounter animation. The attack deformation and material boundaries
 remain interpreted approximations.
 
+## CSB Modern Stone Golem profiles
+
+ReDMCSB DUNVIEW.C F0115:5242,5321–5324,5529 selects G610 at odd
+direction deltas and mirrors it at delta 1. The native graphic faces
+right. Both Modern profiles previously faced the other way. The model
+and its material now use the same corrected rotation. In both F31E
+and F31J the decoded image measures 51 by 101 (pixel FNV-1a f385b62b).
+
+The Bob recipe in `tools/csb_models/golem_side.pipe` braces the pelvis,
+shifts the crown back and carries the club ahead of the brow. The
+existing CSB Tripo mesh keeps its original X coordinates. The shader
+receives rest YZ in the UV slot, as in G612. The signed offsets from
+`python3 tools/csb_models/export_golem_rear.py` change 3,515 points.
+Strict Bob regeneration reproduced all three pose tables. The mesh
+retains its 4,002 vertices, 7,999 faces, three boundary edges and 33
+non-manifold edges. GCC and Clang geometry checks found no reversed
+faces. The index map and front and rear vertex buffers, including the
+front attack, matched the previous build byte for byte.
+
+At G609 scale with feet aligned, side intersection over union rose
+from 1,975/3,268 to 2,558/3,003 in each direction. Covered pixels in
+the club region (source columns 35–50, rows 0–49) rose from 171/418
+to 343/418. The original F31E/J probes passed with default and software
+GL. Indexed and expanded F31E frames matched for both profiles, front
+and attack. The scene substitutes C09 for a C07 group. A second member
+faces sideways even during the first member's attack, so correcting
+its profile also changes that part of the frame. Natural turns and
+club clearance remain open.
+
 ## CSB Modern Stone Golem front attack
 
 ReDMCSB DUNVIEW.C G0219:1636, F0115:5321–5349 and DEFS.H M618:2392

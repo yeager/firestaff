@@ -4519,7 +4519,9 @@ overlap. The original-media tests exercise selected poses separately.
 Review the volumetric Golem during a natural encounter and compare its
 front, side, rear and attack poses with matched original frames. The
 original-media GL probe uses a synthetic group substitution. Compare the
-G611 club clearance at oblique angles and through turns. Review the
+G610 club clearance near walls and between adjacent Golems during
+turns, along with the stance and stone bands on the bent legs.
+Check the G611 club at oblique angles. Review the
 G612 club against the forearm in motion, especially the foreshortened
 tip and the stone detail across the bent shoulder. The fixed projection
 check covers the silhouette and crown only.

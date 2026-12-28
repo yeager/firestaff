@@ -10,6 +10,7 @@ typedef struct CSB_TripoTriangle {
 } CSB_TripoTriangle;
 #include "csb_v22_tripo_golem.inc"
 #include "csb_v22_tripo_golem_rear.inc"
+#include "csb_v22_tripo_golem_side.inc"
 #include "csb_v22_tripo_golem_attack.inc"
 #include "csb_v22_tripo_golem_albedo.inc"
 #include "csb_v22_tripo_golem_pbr.inc"
@@ -29,7 +30,9 @@ int csb_v22_tripo_golem_vertex_count(void)
 static void pose_vertex(const CSB_TripoVertex *v, int delta, int attack, float p[3])
 {
     static const float cosine[4] = {-1, 0, 1, 0};
-    static const float sine[4] = {0, 1, 0, -1};
+    /* ReDMCSB DUNVIEW.C F0115:5242,5321-5324,5529 mirrors G610
+     * for delta 1. The native profile (delta 3) faces +X. */
+    static const float sine[4] = {0, -1, 0, 1};
     float x = v->x, y = v->y, z = v->z;
     if (attack) {
         /* ReDMCSB DUNVIEW.C F0115:5321-5349 only shows the attack
@@ -128,8 +131,20 @@ int csb_v22_tripo_golem_build(int delta, int attack, float *vertices,
         !vertices || capacity < TRIPO_FACE_COUNT * 3 * 8 ||
         TRIPO_FACE_COUNT * 3 > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES)
         return 0;
-    for (int i = 0; i < vertex_count; ++i)
-        pose_vertex(&tripo_golem_vertices[i], delta, attack, posed[i]);
+    /* G0219:1636 and DEFS.H M618:2392 give G584 + 25 + 1 = G610.
+     * Both profiles use the same Bob stance. The side table stores
+     * signed YZ offsets in hundred-thousandths of a dungeon square. */
+    _Static_assert(sizeof(tripo_golem_side)/sizeof(tripo_golem_side[0]) == vertex_count,
+                   "Regenerate the G610 pose after editing the mesh");
+    int profile = (delta & 1) && !attack;
+    for (int i = 0; i < vertex_count; ++i) {
+        CSB_TripoVertex v = tripo_golem_vertices[i];
+        if (profile) {
+            v.y += tripo_golem_side[i][0] * 0.00001f;
+            v.z += tripo_golem_side[i][1] * 0.00001f;
+        }
+        pose_vertex(&v, delta, attack, posed[i]);
+    }
     /* ReDMCSB DUNVIEW.C G0219:1636, F0115:5321-5360 and DEFS.H
      * M618:2392 select G611 for C09 from behind. Unlike G609, the
      * club clears the crown. Pose just the shoulder and club before
@@ -178,8 +193,8 @@ int csb_v22_tripo_golem_build(int delta, int attack, float *vertices,
             u = fminf(1, fmaxf(0, (p[ua]-low[ua])/(high[ua]-low[ua])));
             t = fminf(1, fmaxf(0, (p[va]-low[va])/(high[va]-low[va])));
             for (int c = 0; c < 3; ++c) vertices[cursor++] = posed[index][c];
-            if (delta == 2 && attack) {
-                /* G612 uses triplanar projection. Pass the original YZ
+            if (profile || (delta == 2 && attack)) {
+                /* G610 and G612 use triplanar projection. Pass the original YZ
                  * in the UV slot, biased into (0,1). X never changes. */
                 vertices[cursor++] = v->y + 0.01f;
                 vertices[cursor++] = v->z + 0.5f;

@@ -37,6 +37,7 @@ static const char fragment[] =
     "vec2 arm=swing?vec2(-0.15,0.115)*smoothstep(0.55,0.65,p.y):vec2(0);"
     "vec2 posed=lean*(p.yz+arm-vec2(0.45,0))+vec2(0.45,0);"
     "vec3 yza=rock_surface==3?golem_rest(posed,p.yz+vec2(0.01,0.5),rock_basis.x):vec3(0);"
+    "if(rock_surface==2&&rock_basis.x==0.0){yza.xy=p.yz;posed+=vec2(-0.09,0.15);}"
     "n=normalize(facing);n.yz=lean*n.yz;"
     "world=rock_world(vec3(p.x,posed))+vec3(rock_origin.x,0,rock_origin.y);"
     "float len;golem_project(world,rock_world(n),yza,color,mapped,rough,len);"

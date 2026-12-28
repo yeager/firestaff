@@ -99,6 +99,32 @@ int main(void)
         assert(fabsf(world[i*8+6] - local[i*8+6]) < 0.00001f);
         assert(fabsf(world[i*8+7] + local[i*8+7]) < 0.00001f);
     }
+    /* F0115:5242,5529. G610 points to +X at delta 3. Check the
+     * club, braced stance, stone coordinates and rotated winding. */
+    assert(csb_v22_tripo_golem_build(2, 0, world, floats));
+    int club_tip = 0, braced = 0;
+    for (int i = 0; i < count; ++i) {
+        const float *rest = world + 8*i, *side = local + 8*i;
+        assert(side[2] == -rest[0]);
+        assert(fabsf(side[3] - 0.01f - rest[1]) < 1e-6f);
+        assert(fabsf(side[4] - 0.5f - rest[2]) < 1e-6f);
+        assert(fabsf(side[0]) < 0.25f);
+        if (rest[0] < -0.2f && rest[1] > 0.85f) {
+            assert(side[0] > rest[2] + 0.1f && side[1] < rest[1] - 0.06f);
+            ++club_tip;
+        }
+        if (rest[1] < 0.3f) {
+            assert(side[0] < rest[2] - 0.04f && side[1] == rest[1]);
+            ++braced;
+        }
+    }
+    assert(club_tip > 0 && braced > 0);
+    for (int i = 0; i < count; i += 3) {
+        float a[3], b[3];
+        triangle_normal(world + 8*i, a);
+        triangle_normal(local + 8*i, b);
+        assert(a[2]*b[0] + a[1]*b[1] - a[0]*b[2] > 0);
+    }
     /* G611 lowers only the raised club and shoulder. Compare to the
      * rigid half-turn, including winding and the rest-space UVs. */
     assert(csb_v22_tripo_golem_build(0, 0, world, floats));
