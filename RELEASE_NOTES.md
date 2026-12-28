@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern retains filtered source ceiling tint variation.
+
 - CSB Modern smooths the transition to subpixel wall relief.
 
 - CSB Modern smooths bloom as small highlights cross its threshold.

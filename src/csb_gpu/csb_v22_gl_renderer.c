@@ -433,7 +433,8 @@ static const char scene_fragment_source[] =
     "vec4 fr=shared_rects[0];bool skip_tint=shared_enabled!=0&&"
     "horizontal_weight==0.0&&all(greaterThanEqual(uv,fr.xy))&&"
     "all(lessThanEqual(uv,fr.zw));"
-    "source=world_normal.y<0.0?vec4(ceiling_source_mean,1.0):"
+    "source=world_normal.y<0.0?vec4(horizontal_ceiling_source_tint("
+    "albedo_atlas,tint_uv,r,ceiling_source_mean,horizontal_weight),1.0):"
     "skip_tint?vec4(floor_source_mean,1.0):"
     "source_spline_tint(albedo_atlas,tint_uv,r,true);"
     /* F0098 copies perspective-painted floor and ceiling rasters.

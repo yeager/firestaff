@@ -1,3 +1,8 @@
+## CSB Modern source ceiling tint review
+
+Compare the restrained G079 tint with natural F31 ceiling views during
+turns. Measure the additional filtered samples on physical GPUs.
+
 ## CSB Modern subpixel wall relief review
 
 Review mortar relief at the subpixel transition during turns and at

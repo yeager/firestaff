@@ -92,3 +92,9 @@
 "ivec2 b=min(a+ivec2(1),ivec2(round(hi)));vec2 f=clamp(t-vec2(a),0.0,1.0);"
 "return mix(mix(texelFetch(atlas,a,0),texelFetch(atlas,ivec2(b.x,a.y),0),f.x),"
 "mix(texelFetch(atlas,ivec2(a.x,b.y),0),texelFetch(atlas,b,0),f.x),f.y);}"
+
+/* The ceiling's source stipple is filtered before a restrained tint is
+ * mixed into the world-space material. Outside the source aperture the
+ * mean remains stable. */
+"vec3 horizontal_ceiling_source_tint(sampler2D atlas,vec2 p,vec4 rect,vec3 mean,float weight){"
+"return mix(mean,source_spline_tint(atlas,p,rect,true).rgb,0.25*weight);}\n"

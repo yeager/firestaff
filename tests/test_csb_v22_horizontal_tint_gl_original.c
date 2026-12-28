@@ -17,12 +17,16 @@ static const char fragment[] =
     "#version 330 core\n"
     "uniform sampler2D atlas;uniform vec2 extent;"
     "uniform int flipped,filtered,relief_test;uniform vec4 floor_rect,ceiling_rect;"
-    "uniform vec3 map_pose;out vec4 color;\n"
+    "uniform vec3 map_pose;uniform float ceiling_mean_test;out vec4 color;\n"
 #include "../src/csb_gpu/csb_v22_horizontal_tint_glsl.inc"
 #include "../src/csb_gpu/csb_v22_horizontal_relief_glsl.inc"
 #include "../src/csb_gpu/csb_v22_horizontal_map_glsl.inc"
 #include "../src/csb_gpu/csb_v22_stone_grain_glsl.inc"
-    "void main(){if(filtered==9){float w=horizontal_source_weight("
+    "void main(){if(filtered==13||filtered==14){"
+    "vec2 p=mix(ceiling_rect.xy,ceiling_rect.zw,gl_FragCoord.xy/extent);"
+    "vec3 v=filtered==13?horizontal_ceiling_source_tint(atlas,p,ceiling_rect,"
+    "vec3(ceiling_mean_test),1.0):source_spline_tint(atlas,p,ceiling_rect,true).rgb;"
+    "color=vec4(v,1);return;}if(filtered==9){float w=horizontal_source_weight("
     "gl_FragCoord.xy/16.0*extent,extent);color=vec4(vec3(w),1);return;}"
     "if(filtered==12){vec2 p=mix(floor_rect.xy,floor_rect.zw,gl_FragCoord.xy/extent);"
     "color=source_spline_tint(atlas,p,floor_rect,true);return;}"
@@ -184,6 +188,36 @@ int main(int argc,char **argv)
     glUniform4f(glGetUniformLocation(program,"ceiling_rect"),
         (CSB_V22_F31_CEILING_X+.5f)/aw,(CSB_V22_F31_HORIZONTAL_Y+.5f)/ah,
         (CSB_V22_F31_CEILING_X+223.5f)/aw,(CSB_V22_F31_HORIZONTAL_Y+38.5f)/ah);
+    /* The original G079 retains low-frequency variation after its
+     * alternating stipple is filtered. Check the restrained source tint. */
+    float ceiling_mean=0.0f;
+    for (int y=0;y<39;++y) for (int x=0;x<224;++x)
+        ceiling_mean+=atlas[(CSB_V22_F31_HORIZONTAL_Y+y)*CSB_V22_F31_ATLAS_WIDTH+
+                            CSB_V22_F31_CEILING_X+x]/255.0f/(224.0f*39.0f);
+    glBindTexture(GL_TEXTURE_2D,source);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+    glBindTexture(GL_TEXTURE_2D,target);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,16,16,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
+    glBindTexture(GL_TEXTURE_2D,source);
+    glUniform1f(glGetUniformLocation(program,"ceiling_mean_test"),ceiling_mean);
+    glUniform2f(glGetUniformLocation(program,"extent"),16,16);
+    glViewport(0,0,16,16);
+    glUniform1i(glGetUniformLocation(program,"filtered"),14);
+    glDrawArrays(GL_TRIANGLES,0,3);
+    glReadPixels(0,0,16,16,GL_RGBA,GL_UNSIGNED_BYTE,reference_pixels);
+    glUniform1i(glGetUniformLocation(program,"filtered"),13);
+    glDrawArrays(GL_TRIANGLES,0,3);
+    glReadPixels(0,0,16,16,GL_RGBA,GL_UNSIGNED_BYTE,result_pixels);
+    int low=255,high=0;
+    for (int i=0;i<16*16;++i) {
+        int want=(int)lroundf(0.75f*ceiling_mean*255.0f+0.25f*reference_pixels[i*4]);
+        if (abs((int)result_pixels[i*4]-want)>2) goto done;
+        if (result_pixels[i*4]<low) low=result_pixels[i*4];
+        if (result_pixels[i*4]>high) high=result_pixels[i*4];
+    }
+    printf("F31 G079 restrained ceiling tint range: %d..%d/255\n",low,high);
+    if (high-low<2) goto done;
     for (int x=0;x<4;++x) for (int y=0;y<4;++y)
         for (int dir=0;dir<4;++dir)
             if (csb_v22_source_horizontal_flip(x,y,dir) != ((x+y+dir)&1))

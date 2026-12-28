@@ -1,3 +1,15 @@
+## CSB Modern source ceiling tint
+
+The ceiling now retains a quarter-strength, stipple-filtered G079 source
+tint inside the original aperture. The source mean remains outside it.
+World-space material detail and the original coverage remain unchanged.
+
+F31E/J horizontal tint and wide GL checks passed on default and software
+GL. The controlled grayscale G079 filter test produced a 64–124/255
+range. This is a source-sampling measurement, not a lit-scene comparison.
+The ceiling adds four filtered texture fetches. Natural motion and
+sustained GPU cost remain unverified.
+
 ## CSB Modern subpixel wall relief
 
 Wall parallax now fades continuously between a quarter-pixel and
