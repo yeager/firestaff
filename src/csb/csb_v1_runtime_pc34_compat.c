@@ -45299,11 +45299,11 @@ static int csb_v1_runtime_f0225_projectile_only_chain(
     const CSB_V1_DungeonData *d, int level, int x, int y)
 {
     int thing = csb_v1_dungeon_get_first_thing(d, level, x, y);
-    for (int count = 0; count <= 2; ++count) {
+    for (int count = 0; count <= 4; ++count) {
         int type, size;
         const uint8_t *record;
         if (thing == THING_ENDOFLIST) return count > 0;
-        if (thing < 0 || count == 2) return 0;
+        if (thing < 0 || count == 4) return 0;
         record = csb_v1_dungeon_get_thing_record(d, (uint16_t)thing, &type, NULL, &size);
         if (!record || type != THING_TYPE_PROJECTILE || size < 2) return 0;
         thing = csb_v1_runtime_read_u16(record);
@@ -45311,10 +45311,10 @@ static int csb_v1_runtime_f0225_projectile_only_chain(
     return 0;
 }
 
-/* F0266 scans the intrusive list, not cell order. Admit exactly two
- * independently owned kinetic C49s in distinct cells and preserve that order. */
-static int csb_v1_runtime_f0225_distinct_pair(
-    const CSB_V1_RuntimeProfile *p, int level, int x, int y, int cells[2])
+/* F0266 scans the intrusive list, not cell order. Admit independently
+ * owned kinetic C49s in distinct cells and preserve that order. */
+static int csb_v1_runtime_f0225_distinct_projectiles(
+    const CSB_V1_RuntimeProfile *p, int level, int x, int y, int cells[4])
 {
     const CSB_V1_DungeonData *d = p->dungeon_handle;
     int thing = csb_v1_dungeon_get_first_thing(d, level, x, y), count = 0;
@@ -45327,8 +45327,8 @@ static int csb_v1_runtime_f0225_distinct_pair(
         if (type == THING_TYPE_PROJECTILE) {
             const struct ProjectileInstance_Compat *projectile;
             int cell = (thing >> 14) & 3;
-            if (count == 2 || index < 0 || index >= PROJECTILE_LIST_CAPACITY ||
-                (count && cells[0] == cell)) return 0;
+            if (count == 4 || index < 0 || index >= PROJECTILE_LIST_CAPACITY) return 0;
+            for (int i = 0; i < count; ++i) if (cells[i] == cell) return 0;
             projectile = &p->projectiles.entries[index];
             if (!csb_v1_runtime_projectile_instance_active(projectile) ||
                 projectile->mapIndex != level || projectile->mapX != x ||
@@ -45342,7 +45342,7 @@ static int csb_v1_runtime_f0225_distinct_pair(
         }
         thing = csb_v1_runtime_read_u16(record);
     }
-    return thing == THING_ENDOFLIST && count == 2;
+    return thing == THING_ENDOFLIST && count >= 2 ? count : 0;
 }
 
 /* F0223 admits door squares without checking the door state. F0267
@@ -45539,7 +45539,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
     int source_ignore_impacts = 0;
     int destination_projectile_cell = -1, destination_projectile = 0;
     int destination_ignore_impacts = 0;
-    int source_pair_cells[2] = {-1, -1}, destination_pair_cells[2] = {-1, -1};
+    int source_pair_cells[4] = {-1, -1, -1, -1}, destination_pair_cells[4] = {-1, -1, -1, -1};
     int source_pair = 0, destination_pair = 0, teleporter_route = 0;
     int final_x = 0, final_y = 0;
     CSB_F0267_Buzzes teleporter_buzzes = {0};
@@ -45642,23 +45642,22 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
         source_projectile = csb_v1_runtime_f0225_source_projectile(
             profile, profile->current_level, x, y, &source_projectile_cell,
             &source_ignore_impacts);
-        if (source_projectile < 0 && csb_v1_runtime_f0225_distinct_pair(
-                profile, profile->current_level, x, y, source_pair_cells)) {
-            source_pair = 1;
+        if (source_projectile < 0 && (source_pair = csb_v1_runtime_f0225_distinct_projectiles(
+                profile, profile->current_level, x, y, source_pair_cells)) > 0) {
             source_projectile = 0;
         }
         if (csb_v1_runtime_f0225_square_has_projectile(d, profile->current_level, nx, ny)) {
-            /* Bound destination impacts to up to two owned, nonexplosive kinetic
-             * C14s in one cell on an otherwise empty corridor. F0266 maps the two
-             * destination-facing cells to the source group's occupied cells. */
+            /* Admit owned, nonexplosive kinetic C14s on an otherwise empty
+             * corridor. F0266 maps destination-facing cells to occupied
+             * source cells in intrusive-list order. */
             if (square_type == 1 && csb_v1_runtime_f0225_projectile_only_chain(
                     d, profile->current_level, nx, ny)) {
                 destination_projectile = csb_v1_runtime_f0225_source_projectile(
                     profile, profile->current_level, nx, ny, &destination_projectile_cell,
                     &destination_ignore_impacts);
-                if (destination_projectile < 0 && csb_v1_runtime_f0225_distinct_pair(
-                        profile, profile->current_level, nx, ny, destination_pair_cells)) {
-                    destination_pair = 1;
+                if (destination_projectile < 0 &&
+                    (destination_pair = csb_v1_runtime_f0225_distinct_projectiles(
+                        profile, profile->current_level, nx, ny, destination_pair_cells)) > 0) {
                     destination_projectile = 0;
                     destination_only_projectile = 1;
                 }
@@ -45694,8 +45693,8 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             }
             if (!destination_only_projectile) { free(preview); return -1; }
         }
-        /* F0266 scans the source before the destination. Each square
-         * admits at most two kinetic C49s, preserving its own list order. */
+        /* F0266 scans the source before the destination, preserving
+         * the intrusive-list order within each square. */
         if (source_projectile > 0 && (destination_projectile > 0 || destination_pair) &&
             !source_ignore_impacts && !destination_ignore_impacts) {
             int slots[PROJECTILE_LIST_CAPACITY];
@@ -45778,7 +45777,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
         impact_record.mapIndex = profile->current_level;
         impact_record.mapX = x;
         impact_record.mapY = y;
-        for (int i = 0; i < 2; ++i) {
+        for (int i = 0; i < source_pair; ++i) {
             uint8_t *g = csb_v1_runtime_mutable_thing_record(d, group, NULL, NULL);
             int cell = source_pair_cells[i], impact = 0;
             int count = g ? (int)((csb_v1_runtime_read_u16(g + 14) >> 5) & 3u) + 1 : 0;
@@ -45826,7 +45825,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
         impact_record.mapIndex = profile->current_level;
         impact_record.mapX = x;
         impact_record.mapY = y;
-        for (int i = 0; i < 2; ++i) {
+        for (int i = 0; i < destination_pair; ++i) {
             uint8_t *g = csb_v1_runtime_mutable_thing_record(d, group, NULL, NULL);
             int cell = destination_pair_cells[i], impact = 0;
             int count = g ? (int)((csb_v1_runtime_read_u16(g + 14) >> 5) & 3u) + 1 : 0;

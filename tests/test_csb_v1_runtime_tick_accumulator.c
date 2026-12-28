@@ -22161,7 +22161,7 @@ static void test_csb_f0225_mixed_four(void)
     for (int distinct = 0; distinct < 2; ++distinct)
     for (int reverse = 0; reverse < (distinct ? 2 : 1); ++reverse)
     {
-        int source_count = 2;
+        int source_count = distinct ? 3 : 2;
         CSB_V1_RuntimeProfile p;
         CSB_V1_DungeonData *d = calloc(1, sizeof(*d));
         uint8_t *raw = malloc(160);
@@ -22170,7 +22170,11 @@ static void test_csb_f0225_mixed_four(void)
         int cells[4] = {1, distinct ? 2 : 1, 0, distinct ? 3 : 0};
         if (reverse) {
             int tmp = cells[0]; cells[0] = cells[1]; cells[1] = tmp;
-            tmp = cells[2]; cells[2] = cells[3]; cells[3] = tmp;
+            if (source_count == 3) {
+                tmp = cells[1]; cells[1] = cells[2]; cells[2] = tmp;
+            } else {
+                tmp = cells[2]; cells[2] = cells[3]; cells[3] = tmp;
+            }
         }
         if (!d || !raw) { free(d); free(raw); CHECK(0, "allocate mixed fixture"); return; }
         make_real_format_square_event_dungeon(d, raw, 160);

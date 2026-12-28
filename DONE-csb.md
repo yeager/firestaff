@@ -15260,3 +15260,8 @@ inferred. Natural throws and close views remain open.
 
 Three additional wall poses match live-palette Tsugaru captures. All 11
 sampled frames matched across 335,104 pixels. The route test passed.
+
+## CSB multiple kinetic projectiles
+
+F0266 scans up to four distinct occupied cells in order. The local tick
+suite and 34 F31E/J controlled probes passed. Same-cell chains remain guarded.
