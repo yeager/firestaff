@@ -16790,3 +16790,9 @@ Controlled F31E/J X11 and software GL checks restored the near frames
 exactly after D2 on the floor and in fixed flight. A separate F31E trace
 confirmed 4,368 to 3,156 vertices and back on both paths. All 180 floor
 routes and wide projectile readback checks passed.
+
+The full F31 handoff passed separately for English and Japanese with the
+original archive and supplied font ROM. The wide shared-output and wide
+viewport GL tests also passed for both editions after the horizon change.
+An extracted-only root selected English during the Japanese handoff check,
+so the archive was used to verify both native variants.
