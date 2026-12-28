@@ -16119,3 +16119,21 @@ probe also passed with both F31E and F31J dungeon files, exercising
 controlled F0325 restoration and underflow alongside original C07
 records. Champion values in this probe are controlled, so it does not
 establish natural gameplay recovery timing or visual parity.
+
+## CSB Modern GPU timing at 4K and 32:9
+
+The wide GL benchmark used original F31E graphics and a controlled
+corridor in the decoded dungeon. On the local AMD Radeon integrated
+GPU (Mesa 26.2.4), with temporal AA and motion blur enabled, shared
+output completed in a median 44.86 ms at 3840x2160 and native scene
+resolution. At 70 percent scene scale it took 25.68 ms. At 3840x1080
+the corresponding medians were 30.40 and 16.94 ms. Three frames at
+7680x2160 and 55 percent took 44.16 ms median.
+
+These are GL completion times with a finish per frame, excluding
+SDL composition and gameplay. The first four cases used eight
+measured frames after warm-up. They do not establish sustained 60 fps
+or performance on a discrete GPU. The CPU readback path was slower
+in each case. The benchmark can be repeated with
+`bench_csb_v22_wide_viewport_gl_original` and
+`FIRESTAFF_CSB_WIDE_BENCH_TEMPORAL=1`.
