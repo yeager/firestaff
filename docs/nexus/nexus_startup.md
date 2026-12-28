@@ -6764,3 +6764,8 @@ cover the state transitions, callback outcomes and source counter.
 transfer, status masks, error transfer and counter updates. The native
 tick bridge dispatches slot four through it. Retail SH-2 comparisons
 cover the tested state and callback outcomes.
+
+`nexus_v1_title_swtchr_slot_five` models 002080F8 and connects the
+native tick bridge to its state transitions. The verifier compares
+the state, counter, callback routing and both work RAM images against
+retail SH-2 execution. Transfer services remain delegated to the host.

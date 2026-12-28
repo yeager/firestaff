@@ -554,6 +554,56 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 pc += 2
         raise ValueError("SWTCHR slot-four budget exceeded")
 
+    def slot_five_service(self, pointer, respond):
+        self.r[4], self.pr = pointer, 0xffffffff
+        pc = 0x002080f8
+        for _ in range(256):
+            if pc == 0xffffffff:
+                return self.r[0]
+            op = self.read(pc, 2)
+            high = op >> 8
+            if high in (0x89, 0x8b, 0x8d, 0x8f):
+                taken = self.t if high in (0x89, 0x8d) else not self.t
+                dest = pc + 4 + signed(op & 255, 8)*2 if taken else pc + (
+                    4 if high in (0x8d, 0x8f) else 2)
+                if high in (0x8d, 0x8f):
+                    self.plain(pc + 2)
+                pc = dest
+            elif op >> 12 in (10, 11) or op & 0xf0ff == 0x400b:
+                if op >> 12 in (10, 11):
+                    dest = pc + 4 + signed(op & 4095, 12)*2
+                    is_call = op >> 12 == 11
+                else:
+                    dest, is_call = self.r[(op >> 8) & 15], True
+                if is_call:
+                    self.pr = pc + 4
+                self.plain(pc + 2)
+                if not is_call:
+                    pc = dest
+                    continue
+                if dest == 0x00208610:
+                    saved_pr = self.pr
+                    self.r[0] = self.slot_io(dest, respond)
+                    self.pr = saved_pr
+                elif dest in (0x002089e4, 0x002089ba, 0x00208df6, 0x00208572):
+                    args = tuple(self.r[4:7]) if dest in (0x002089e4, 0x002089ba, 0x00208df6) else (
+                        self.r[4], 0, 0)
+                    if dest in (0x002089ba, 0x002089e4):
+                        args = (args[0], args[1], 0)
+                    self.calls.append((dest, args))
+                    self.r[0] = respond(dest, args, None)[0]
+                else:
+                    raise ValueError(f"Unexpected SWTCHR slot-five call {dest:x}")
+                pc += 4
+            elif op == 0x000b:
+                dest = self.pr
+                self.plain(pc + 2)
+                pc = dest
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR slot-five budget exceeded")
+
     def slot_three_service(self, pointer, respond, full_args=False):
         self.r[4], self.pr = pointer, 0xffffffff
         pc = 0x00207f56
@@ -837,14 +887,16 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                     saved_pr, pointer = self.pr, self.r[5]
                     handler, actual_pointer = self.slot_dispatch(self.r[4], pointer)
                     self.pr = saved_pr
-                    if handler in (0x00207da0, 0x00207f56, 0x00207fe4):
+                    if handler in (0x00207da0, 0x00207f56, 0x00207fe4, 0x002080f8):
                         saved_pr = self.pr
                         if handler == 0x00207da0:
                             self.r[0] = self.slot_one_service(actual_pointer, respond)
                         elif handler == 0x00207f56:
                             self.r[0] = self.slot_three_service(actual_pointer, respond)
-                        else:
+                        elif handler == 0x00207fe4:
                             self.r[0] = self.slot_four_service(actual_pointer, respond)
+                        else:
+                            self.r[0] = self.slot_five_service(actual_pointer, respond)
                         self.pr = saved_pr
                     else:
                         count = self.read(actual_pointer, 4)
@@ -1298,6 +1350,10 @@ def main():
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t a,Nexus_V1_SwtchrRamInvoke cb,'
             'void *ctx,Nexus_V1_SwtchrCall *next,uint32_t *r) {'
             'return nexus_v1_title_swtchr_record_execute_native(s,n,h,hs,l,ls,a,cb,ctx,next,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_slot_five(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t *count,Nexus_V1_SwtchrTickInvoke cb,'
+            'void *ctx,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_slot_five(s,n,h,hs,l,ls,count,cb,ctx,r); }\n'
             '__attribute__((visibility("default"))) int swtchr_slot_four(const uint8_t *s,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t *count,Nexus_V1_SwtchrTickInvoke cb,'
             'void *ctx,uint32_t *r) {'
@@ -2406,6 +2462,53 @@ def main():
                             f"{result.value}/{expected} calls_diff={[(a,b) for a,b in zip(calls, normalized) if a != b][:5]} lengths={len(calls)}/{len(normalized)} "
                             f"low={[(i, ram[i], machine.low[i]) for i in range(len(ram)) if ram[i] != machine.low[i]][:20]} "
                             f"high={[(i, hr[i], machine.high[i]) for i in range(len(hr)) if hr[i] != machine.high[i]][:20]}")
+            slot_five = lib.swtchr_slot_five
+            slot_five.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_uint32), tick_invoke_type,
+                ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+            for state in range(7):
+                for mode in range(3):
+                    seed = bytearray(before)
+                    seed[0x10:0x10+len(swtchr)] = swtchr
+                    for off, value in ((0x9640, 0x00280000), (0x80348, state), (0x8034c, 0x1234),
+                        (0x80350, 0x5678), (0x80354, 0x9abc)):
+                        seed[off:off+4] = value.to_bytes(4, "big")
+                    high_case = bytearray(high_seed)
+                    def respond_five(target, args, unused=None):
+                        return int((mode == 1 and target in (0x002089ba, 0x00208df6)) or
+                                   (mode == 2 and target == 0x00208572)), None
+                    machine = SwtchrStatusMachine(seed, high_case)
+                    machine.write(0x00290000, 4, 0)
+                    seed = bytearray(machine.low)
+                    expected = machine.slot_five_service(0x00290000, respond_five)
+                    expected_count = machine.read(0x00290000, 4)
+                    machine.write(0x00290000, 4, 0)
+                    ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                    hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                    calls = []
+                    @tick_invoke_type
+                    def five_call(_ctx, event, packet, output, _hp, _lp, result):
+                        call = event.contents
+                        if call.target == 0x00208610:
+                            calls.append((0x00204d12, 0, None, None))
+                            ctypes.memmove(_lp + 0x80040, bytes([0]), 1)
+                            result[0] = 0
+                        else:
+                            args = (call.r4, call.r5, call.r6)
+                            calls.append((call.target, args))
+                            result[0] = respond_five(call.target, args)[0]
+                        return 1
+                    count, result = ctypes.c_uint32(), ctypes.c_uint32()
+                    ok = slot_five(swtchr, len(swtchr), hr, len(hr), ram, len(ram),
+                        ctypes.byref(count), five_call, None, ctypes.byref(result))
+                    if (not ok or result.value != expected or count.value != expected_count or
+                        bytes(ram) != machine.low or bytes(hr) != machine.high or calls != machine.calls):
+                        raise ValueError(f"SWTCHR slot five differs: {state,mode} "
+                            f"{result.value}/{expected} {count.value}/{expected_count} {calls}/{machine.calls} "
+                            f"diff={[(i, ram[i], machine.low[i]) for i in range(len(ram)) if ram[i] != machine.low[i]][:20]} "
+                            f"high={[(i, hr[i], machine.high[i]) for i in range(len(hr)) if hr[i] != machine.high[i]][:20]} "
+                            f"calls_diff={[(a,b) for a,b in zip(calls,machine.calls) if a != b]} lengths={len(calls)}/{len(machine.calls)}")
+            print("PASS: SWTCHR slot-five state transitions against retail SH-2")
             slot_four = lib.swtchr_slot_four
             slot_four.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
                 ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_uint32), tick_invoke_type,
@@ -2605,12 +2708,17 @@ def main():
                         count[0] = new_count
                     return 1
                 result = ctypes.c_uint32()
-                normalized = [(entry[0], entry[1], None, entry[2]) if len(entry) == 3 else entry
+                normalized = [(0x002032ea if entry[0] == 0x00208572 else entry[0],
+                               entry[1][0], None, None) if len(entry) == 2 and isinstance(entry[1], tuple)
+                              else (entry[0], entry[1], None, entry[2]) if len(entry) == 3 else entry
                               for entry in machine.calls]
                 if (not native_tick(swtchr, len(swtchr), hr, len(hr), ram, len(ram), native_call,
                     None, ctypes.byref(result)) or result.value != expected or calls != normalized or
                     bytes(ram) != machine.low or bytes(hr) != machine.high):
-                    raise ValueError(f"SWTCHR native tick helpers differ: {calls}/{normalized}")
+                    raise ValueError(f"SWTCHR native tick helpers differ: {calls}/{normalized}; "
+                        f"result={result.value}/{expected} "
+                        f"low={[(i, ram[i], machine.low[i]) for i in range(len(ram)) if ram[i] != machine.low[i]][:20]} "
+                        f"high={[(i, hr[i], machine.high[i]) for i in range(len(hr)) if hr[i] != machine.high[i]][:20]}")
             print("PASS: SWTCHR native slot and status helpers against retail SH-2")
             print("PASS: SWTCHR full tick routing and loop against retail SH-2")
             tick_error = lib.swtchr_tick_error

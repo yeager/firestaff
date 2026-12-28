@@ -171,6 +171,11 @@ int nexus_v1_title_swtchr_tick_execute(const uint8_t *source, size_t source_size
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     Nexus_V1_SwtchrTickInvoke invoke, void *context, uint32_t *result);
 
+/* Execute slot five at 002080F8 using the source loop counter. */
+int nexus_v1_title_swtchr_slot_five(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t *count, Nexus_V1_SwtchrTickInvoke invoke, void *context, uint32_t *result);
+
 /* Execute slot four at 00207FE4 using the source loop counter. */
 int nexus_v1_title_swtchr_slot_four(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
