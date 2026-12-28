@@ -15069,3 +15069,12 @@ uses the same derivatives for the normal-map tangent frame. The GPU
 projection test covers both orientations of all three planes. It and
 the F31E/J wall and Modern GL tests passed with default and software GL.
 The appearance of individual returns in natural encounters remains open.
+
+## CSB G531 Dragon Spit
+
+GPT-6.3 Astra authored a Bob model using the original 49 by 4 contour
+and flared head. Weapon 41 maps to aspect 32 and M564 name 65. Both
+F31 editions retain the source color fields before lighting, excluding
+the cast shadow. Depth and finish are inferred. Geometry, export, original
+floor objects and staged flight passed six focused tests on default and
+software GL. Natural throws and close views remain open.

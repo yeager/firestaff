@@ -899,6 +899,32 @@ int csb_v22_sceptre_textures(const uint8_t palette[16][3], uint8_t *color,
     return blade_palette(palette, color, detail, capacity, indices, roughness);
 }
 
+/* ReDMCSB DUNGEON.C G0237:145 maps weapon 41 to aspect 32.
+ * DUNVIEW.C G0209:1455 adds 33 to DEFS.H M612:2391 for G531.
+ * F31E M564 entry 65 names Dragon Spit. G0238:304 and
+ * F0142:1219-1226 keep the same object aspect in flight. */
+#include "csb_v22_dragon_spit_mesh.inc"
+
+int csb_v22_dragon_spit_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(dragon_spit_faces)/sizeof(dragon_spit_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i)
+        sword_triangle(vertices+i*24u, dragon_spit_points[dragon_spit_faces[i].a],
+                       dragon_spit_points[dragon_spit_faces[i].b],
+                       dragon_spit_points[dragon_spit_faces[i].c], dragon_spit_faces[i].material);
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_dragon_spit_textures(const uint8_t palette[16][3], uint8_t *color,
+                                 uint8_t *detail, size_t capacity)
+{
+    static const int indices[8] = {12,12,12,12,8,8,5,5};
+    static const uint8_t roughness[8] = {124,124,80,80,59,59,101,101};
+    return blade_palette(palette, color, detail, capacity, indices, roughness);
+}
+
 /* Bob-authored geometry follows F31 bitmap 532. The editable source and
  * deterministic export live in tools/csb_models. */
 #include "csb_v22_morningstar_mesh.inc"

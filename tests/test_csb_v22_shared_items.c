@@ -867,6 +867,40 @@ int main(void)
     for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[sceptre_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[6*64+3] < detail[3]);
+    assert(!csb_v22_dragon_spit_build(front, 1, &n));
+    assert(csb_v22_dragon_spit_build(front, capacity, &n) && n == 4884);
+    assert(!csb_v22_dragon_spit_build(front, (size_t)n*8u-1, &n));
+    unsigned spit_bands = 0, spit_parts = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        unsigned band = (unsigned)(4*v[3]);
+        spit_bands |= 1u << band;
+        float column = 24 + v[0]*82/0.9f;
+        float row = 1.5f + v[2]*82/0.9f;
+        assert(column > -0.5f && column < 47.5f);
+        if (!band) {
+            assert(row > 0 && row < 2 && column < 39);
+            if (column < 0) spit_parts |= 1u;
+        } else if (band == 1) {
+            assert(column > 38 && column < 43);
+            if (row > 3 && column > 41) spit_parts |= 2u;
+            if (row < 0 && column > 41) spit_parts |= 4u;
+        } else {
+            assert(column > 40 && row < 2.5f);
+            if (band == 2 && column > 45 && row < 0) spit_parts |= 8u;
+            if (band == 3 && column > 47) spit_parts |= 16u;
+        }
+    }
+    assert(spit_bands == 15 && spit_parts == 31);
+    assert(!csb_v22_dragon_spit_textures(palette, color, detail, 1));
+    assert(csb_v22_dragon_spit_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    const int spit_indices[] = {12,12,12,12,8,8,5,5};
+    for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
+        assert(color[i*64+c] == (uint8_t)(palette[spit_indices[i]][c]*255.0f/63.0f+0.5f));
+    assert(detail[4*64+3] < detail[2*64+3] && detail[2*64+3] < detail[3]);
     assert(!csb_v22_mace_build(front, 1, &n));
     assert(csb_v22_mace_build(front, capacity, &n) && n == 5916);
     assert(!csb_v22_mace_build(front, (size_t)n*8u-1, &n));

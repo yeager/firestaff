@@ -14,7 +14,7 @@ def main():
                         choices=("morningstar", "stone_club", "rock", "wood_club",
                                  "stick", "throwing_star", "dart", "flamitt", "crossbow",
                                  "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword", "mace",
-                                 "vorpal_blade", "serpent_staff", "sceptre"))
+                                 "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -60,6 +60,8 @@ def main():
     elif model == "sceptre":
         materials = {"stem": 0, "arch": 0, "crest": 0, "spur": 0,
                      "upper": 0, "lower": 0, "stone": 2}
+    elif model == "dragon_spit":
+        materials = {"rod": 0, "socket": 1, "lip": 1, "rim": 1, "tip": 2}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -109,6 +111,10 @@ def main():
                         else:
                             # G479 shows a dark wrap every three pixels.
                             band = 7 if (x + 0.30*z + 37.28) % 3 < 1.23 else 6
+                    elif model == "dragon_spit" and material == 2:
+                        # G531 darkens the lower facets and the very end.
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        band = 3 if z > 0.06 or x + 0.78*z > 21.51 else 2
                     elif model == "sceptre":
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
                         # G529 shows a red underside and a pale rim on the stone.

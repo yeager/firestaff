@@ -4779,3 +4779,7 @@ natural throw. The flight test uses a staged projectile.
 ## CSB Modern masonry frame review
 
 Inspect side returns and lintels at close range in natural wall encounters.
+
+## CSB G531 Dragon Spit review
+
+Inspect the flared head in close views and natural throws.
