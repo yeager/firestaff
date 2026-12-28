@@ -624,6 +624,71 @@ done:
     return ok;
 }
 
+/* Time complete shared-output frames with motion. A stationary camera
+ * isolates actor movement. The pan moves the whole view, including the
+ * actors, 112 pixels per frame so 0.15 blur reaches its 2160p cap. */
+static int bench_motion_extent(const CSB_V22_DrawPacket *packet,
+    const CSB_V22_LiveMaterialF31 *material, const float *environment,
+    int width, const CSB_V22_MummyMesh *mesh, CSB_V22_GLActorDraw subject,
+    CSB_V22_ActorPacket *poses)
+{
+    enum { HEIGHT_PX = 2160, ACTORS = 3, FRAMES = 9 };
+    CSB_V22_GLRenderer renderer = {0};
+    CSB_V22_GLActorDraw actors[2][ACTORS];
+    float projection[16], pan[2][16];
+    int ok = 0;
+    if (!csb_v22_gl_frame_bridge_projection(width, HEIGHT_PX, projection)) return 0;
+    for (int side = 0; side < 2; ++side) {
+        float sign = side ? 1.0f : -1.0f;
+        memcpy(pan[side], projection, sizeof(projection));
+        for (int k = 0; k < 16; k += 4)
+            pan[side][k] += sign * (112.0f / width) * projection[k+3];
+        for (int i = 0; i < ACTORS; ++i) {
+            CSB_V22_ActorPacket *pose = poses + side * ACTORS + i;
+            if (!csb_v22_actor_packet_from_mummy(mesh,
+                    (i-1)*0.625f + sign/32.0f, -0.5f, pose)) return 0;
+            actors[side][i] = subject;
+            actors[side][i].packet = pose;
+            actors[side][i].actor_key = i + 1u;
+        }
+    }
+    if (!csb_v22_gl_renderer_create(&renderer, width, HEIGHT_PX,
+            material->albedo_rgba, sizeof(material->albedo_rgba),
+            material->detail_rgba, sizeof(material->detail_rgba),
+            environment, CSB_V22_ENV_FLOATS) ||
+        !csb_v22_gl_renderer_set_temporal_aa(&renderer, 1) ||
+        !csb_v22_gl_renderer_set_motion_blur(&renderer, 0.15f) ||
+        !csb_v22_gl_renderer_shared_output(&renderer, 1)) goto done;
+    printf("CSB G624 shared motion renderer=%s\n", glGetString(GL_RENDERER));
+    for (int level = 0; level < 2; ++level) {
+        float scale = level ? 0.70f : 1.0f;
+        if (!csb_v22_gl_renderer_set_scene_scale(&renderer, scale)) goto done;
+        for (int camera = 0; camera < 2; ++camera) {
+            double samples[FRAMES];
+            if (!csb_v22_gl_renderer_reset_temporal_aa(&renderer)) goto done;
+            for (int frame = 0; frame < FRAMES + 3; ++frame) {
+                int side = frame & 1;
+                Uint64 start = SDL_GetTicksNS();
+                if (!csb_v22_gl_renderer_draw_with_actors(&renderer, packet,
+                        actors[camera ? 0 : side], ACTORS,
+                        camera ? pan[side] : projection, NULL, 0, 0)) goto done;
+                glFinish();
+                if (frame >= 3)
+                    samples[frame-3] = (double)(SDL_GetTicksNS()-start) / 1000000.0;
+            }
+            qsort(samples, FRAMES, sizeof(*samples), compare_milliseconds);
+            printf("CSB G624 shared motion %dx%d scale=%.2f mode=%s "
+                   "median_ms=%.3f max_ms=%.3f frames=%d readback=no\n",
+                   width, HEIGHT_PX, scale, camera ? "pan" : "actors",
+                   samples[FRAMES/2], samples[FRAMES-1], FRAMES);
+        }
+    }
+    ok = 1;
+done:
+    csb_v22_gl_renderer_destroy(&renderer);
+    return ok;
+}
+
 static int check_wide_extent(const CSB_V22_DrawPacket *packet,
     const CSB_V22_LiveMaterialF31 *material, const float *environment)
 {
@@ -1892,7 +1957,7 @@ int main(int argc, char **argv)
                         strcmp(argv[4], "--bench-palette") == 0;
     int ok = 0, skipped = 0;
     if (argc < 4 || argc > 13) {
-        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-crowded | --bench-ghost | --bench-skeleton | --all-floor | --bench-temporal | --bench-motion | --bench-bridge | --bench-palette | --bench-readback | --bench-live-4k | --bench-live-32-9 | --bench-4k | --bench-32-9 | --bench-4k-shared | --bench-32-9-shared | --check-live-scale]\n",
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-crowded | --bench-ghost | --bench-skeleton | --all-floor | --bench-temporal | --bench-motion | --bench-bridge | --bench-palette | --bench-readback | --bench-live-4k | --bench-live-32-9 | --bench-4k | --bench-32-9 | --bench-4k-shared | --bench-32-9-shared | --bench-motion-4k-shared | --bench-motion-32-9-shared | --check-live-scale]\n",
               stderr);
         return 2;
     }
@@ -2108,6 +2173,21 @@ int main(int argc, char **argv)
                 &runtime->party_dir)) goto cleanup;
         ok = bench_live_extent(profile, runtime, initial_palette,
                                wide ? 7680 : 3840, 2160);
+        goto cleanup;
+    }
+    if (argc == 5 && (!strcmp(argv[4], "--bench-motion-4k-shared") ||
+                      !strcmp(argv[4], "--bench-motion-32-9-shared"))) {
+        int wide = !strcmp(argv[4], "--bench-motion-32-9-shared");
+        CSB_V22_GLActorDraw subject = {0};
+        if (!csb_v22_fmtowns_couatl_aspect_build(graphics, graphics_size,
+                palette, CSB_V22_F31_COUATL_SIDE, active_rgba[0], sizeof(active_rgba[0]),
+                &subject.width, &subject.height)) goto cleanup;
+        subject.rgba = active_rgba[0];
+        subject.rgba_size = (size_t)subject.width * subject.height * 4u;
+        if (!csb_v22_mummy_mesh_build(subject.rgba, subject.rgba_size,
+                subject.width, subject.height, mummy_mesh)) goto cleanup;
+        ok = bench_motion_extent(&packet, material, environment, wide ? 7680 : 3840,
+                                 mummy_mesh, subject, group_packets);
         goto cleanup;
     }
     if (argc == 5 && (!strcmp(argv[4], "--bench-4k") ||

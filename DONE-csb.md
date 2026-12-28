@@ -294,6 +294,48 @@ The source floor and flight colors remain distinct. Geometry and repeat-export
 checks passed, as did controlled agent views and integrated F31E/J GPU tests
 on AMD and software GL. Natural combat remains unreviewed.
 
+## CSB Modern shared motion benchmark
+
+Run `test_csb_v22_modern_gl_original` with the F31 dungeon, graphics and
+executable followed by `--bench-motion-4k-shared` or
+`--bench-motion-32-9-shared`. Three G624 Couatl profiles alternate by
+1/16 square with a fixed view. A separate pan shifts the entire view
+by 112 output pixels, reaching the 16-pixel blur cap at strength 0.15.
+Each case uses temporal AA and measures nine frames after three warmups.
+
+These are complete shared-output draw times in milliseconds through
+glFinish on F31E RadeonSI, averaged over two run medians in opposite
+orders. The same probe was linked against the renderer before and after
+the motion ownership check in 5828405c29.
+
+| Output | Scale | Actors before | Actors after | Pan before | Pan after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 3840 × 2160 | 100% | 102.29 | 103.59 | 114.29 | 117.62 |
+| 3840 × 2160 | 70% | 93.70 | 101.10 | 112.93 | 119.96 |
+| 7680 × 2160 | 100% | 241.04 | 232.26 | 313.58 | 308.72 |
+| 7680 × 2160 | 70% | 155.63 | 159.47 | 224.17 | 239.24 |
+
+At 70 percent, motion ownership cost about 2–8 percent per frame.
+Native ultrawide timing varied by more than the observed difference.
+The scene uses controlled motion and original materials. These short
+runs exclude display presentation, readback and the HUD.
+
+A separate private comparison rotated three display shaders on identical
+inputs within each frame. It timed only the display draw and completion
+with the same warmup and sample counts. Starting the static color read
+alongside the depth reads lowered median paired pan time by 5.7% and
+2.0% at 4K native and 70%, and 9.3% and 11.7% at the ultrawide scales,
+relative to 5828405c29. The actor-only display pass took 0.6–1.1% longer.
+A textureGather depth experiment was slower on identical inputs and was
+discarded. The new read order retains the ownership and depth tests.
+
+Separate F31E comparisons hashed eight complete shared RGBA frames per
+extent, two directions for each motion and scale. The hashes matched
+5828405c29 at both full output sizes on RadeonSI and at 640 × 360 and
+1280 × 360 on llvmpipe. F31E/J reusable GL, G248 and focused shader
+tests passed on both drivers. These checks do not establish the cost
+of natural turns or sustained performance on another GPU.
+
 ## CSB Modern motion blur between nearby creatures
 
 Motion blur now checks the current frame's actor identity as well as
