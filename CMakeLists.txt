@@ -21452,6 +21452,11 @@ if(BUILD_TESTING)
 
     add_test(NAME csb_f0267_transit_fixtures
         COMMAND test_csb_v1_runtime_tick_accumulator --f0267-transit-fixtures)
+    add_test(NAME csb_pickup_compaction_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-pickup-compaction
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_pickup_compaction_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
     add_test(NAME csb_f0164_compaction_original_E
         COMMAND test_csb_v1_runtime_tick_accumulator --original-f0164-compaction
         "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
@@ -21469,6 +21474,11 @@ if(BUILD_TESTING)
         PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
     add_test(NAME csb_self_teleporter_rotation
         COMMAND test_csb_v1_runtime_tick_accumulator --self-teleporter-rotation)
+    add_test(NAME csb_zokathra_transit_sensor_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-zokathra-transit-sensor
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_zokathra_transit_sensor_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
     add_test(NAME csb_projectile_transit_sensor_original_E
         COMMAND test_csb_v1_runtime_tick_accumulator --original-projectile-transit-sensor
         "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")

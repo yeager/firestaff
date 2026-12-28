@@ -16346,3 +16346,24 @@ ceiling of a fixed corridor pose. On software GL the old shader measured
 on both editions and 3.571 on the local hardware GL run. A Tsugaru capture
 of the corresponding pose also showed reduced banding in Modern.
 Continuous camera motion and physical ultrawide display review remain open.
+
+## CSB floor pickup slot ownership
+
+F0373 floor pickup now reclaims the source first-thing slot when the
+picked object was alone. The F31E original-dungeon test verifies the
+leader receives the object and the square no longer has a Thing list.
+The previous implementation fails that check. The full local CSB runtime
+test passed. Other non-F0267 unlink paths remain to be audited.
+
+
+### Zokathra floor placement through transit
+
+ReDMCSB MENU.C F0412 calls F0267 with CM1_MAPX_NOT_ON_A_SQUARE when both
+hands are occupied. The runtime now resolves the complete object transit
+before linking the new junk and processing arrival sensors, matching
+MOVESENS.C F0267/F0276. The original FM Towns English MINI probe inserts
+a teleporter ahead of an original floor sensor and checks the final junk
+placement and unchanged transit sensor. The probe also passes before this
+change, so it establishes the resulting state for this case and does not
+independently distinguish the prior implementation. Full visual parity and
+other sensor types remain unverified.

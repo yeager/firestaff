@@ -19019,8 +19019,10 @@ static int csb_v1_runtime_grab_object_for_view_cell_untracked(
         }
         thing = csb_v1_runtime_next_thing(dungeon, thing);
     }
+    /* CLIKVIEW.C F0373 calls F0267 for removal. F0164 reclaims
+     * the first-thing slot if this is the square's last Thing. */
     if (pile_top == THING_NONE ||
-        !csb_v1_runtime_unlink_thing_from_square(
+        !csb_v1_runtime_f0164_unlink_object(
             dungeon, pile_top, profile->current_level, map_x, map_y)) {
         return 0;
     }
@@ -24763,13 +24765,16 @@ int csb_v1_runtime_cast_zokathra_pc34(
         } else {
             int map = staged->current_level, x = staged->party_x, y = staged->party_y;
             uint16_t placed = thing;
+            /* MENU.C F0412 calls F0267 with CM1_MAPX_NOT_ON_A_SQUARE.
+             * Resolve the complete transit before F0276 observes arrival. */
+            (void)csb_v1_runtime_resolve_object_transit_chain(
+                staged, &dungeon_copy, -1, &map, &x, &y, &placed, 0, 0);
             if (csb_v1_dungeon_get_raw_square(&dungeon_copy, map, x, y) < 0 ||
                 !csb_v1_runtime_append_thing_to_square_tail(
                     &dungeon_copy, placed, map, x, y)) goto fail;
-            csb_v1_runtime_process_object_floor_sensors_at(
-                staged, &dungeon_copy, placed, map, x, y, 1);
-            (void)csb_v1_runtime_apply_object_consequences_at_square(
-                staged, &dungeon_copy, &placed, -1, &map, &x, &y);
+            csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
+                staged, &dungeon_copy, placed, map, x, y, 1,
+                map == staged->current_level && x == staged->party_x && y == staged->party_y);
         }
     }
     receipt.result = 1;
