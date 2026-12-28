@@ -8,8 +8,7 @@
 #include "dm1_v1_creature_render_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 
-/* C696 zones 3268/3269, 3293/3294 and 3308/3309 apply only
- * to the straight centre lane of coordinate set 1. */
+/* Centre-lane C696 anchors are valid only directly ahead. */
 static inline int m11_dm1_pc34_center_lane(const M11_GameViewState *s,
     int x,int y,int depth)
 {
@@ -18,6 +17,27 @@ static inline int m11_dm1_pc34_center_lane(const M11_GameViewState *s,
     return depth>=0 && depth<=2 &&
         x==s->world.party.mapX+(depth+1)*dx[dir] &&
         y==s->world.party.mapY+(depth+1)*dy[dir];
+}
+
+/* These species share the indexed ACTIVE selection in both Modern
+ * presenters for a single centred owner on the party map. */
+static inline int m11_dm1_pc34_center_pose(const M11_GameViewState *s,
+    int type,int x,int y,int depth)
+{
+    return (type==DM1_CREATURE_PAIN_RAT || type==DM1_CREATURE_STONE_GOLEM ||
+            type==DM1_CREATURE_SKELETON) && m11_dm1_pc34_center_lane(s,x,y,depth);
+}
+
+/* G0219:1639, F0115:5321–5331. Both profiles carry the shield
+ * ahead of the lead foot, including during a strike. */
+static inline void m11_dm1_pc34_skeleton_pose(Dm1ModernPrimitive *p,
+    const M11_Dm1CreatureHostPresentationReceipt *draw)
+{
+    int g=draw->graphicsId;
+    p->creatureAttack=(float)(g==622 || g==836 || g==837);
+    p->sourceOituProfileMirror=(uint8_t)draw->mirrored;
+    if(g==620 || g==832 || g==833)p->sourceSkeletonForm=DM1_SKELETON_PROFILE;
+    if(g==621 || g==834 || g==835)p->sourceSkeletonForm=DM1_SKELETON_REAR;
 }
 
 /* G0219:1631, F0115:5321-5331,5524-5533. The two profiles
@@ -68,6 +88,7 @@ static inline const struct CreatureAIState_Compat *m11_dm1_pc34_single_active(
         things->groups[group].creatureType!=10 &&
         things->groups[group].creatureType!=DM1_CREATURE_RUSTER &&
         things->groups[group].creatureType!=DM1_CREATURE_STONE_GOLEM &&
+        things->groups[group].creatureType!=DM1_CREATURE_SKELETON &&
         things->groups[group].creatureType!=DM1_CREATURE_PAIN_RAT) ||
        things->groups[group].count || !things->groups[group].health[0] ||
        mapIndex!=state->world.partyMapIndex || mapIndex!=state->world.party.mapIndex ||

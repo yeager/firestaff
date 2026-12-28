@@ -1,3 +1,10 @@
+## PC34 centred Skeleton
+
+The [map 9 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-skeleton-projection)
+matches all four headings at D1–D3. The Skeleton uses the original
+D2 height and both sword swing reflections. Modern keeps the indexed
+actor in the two distant views with an inscription and floor item.
+
 ## PC34 centred Stone Golem
 
 The [map 6 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-stone-golem-projection)

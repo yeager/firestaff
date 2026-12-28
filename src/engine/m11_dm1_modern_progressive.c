@@ -1911,9 +1911,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         forward=(draw.sourceMapX-view->world.party.mapX)*dx[direction]+
                 (draw.sourceMapY-view->world.party.mapY)*dy[direction];
         if(!found || forward<1 || forward>5) goto fail;
-        int centerPose=(draw.creatureType==DM1_CREATURE_PAIN_RAT ||
-                        draw.creatureType==DM1_CREATURE_STONE_GOLEM) &&
-            m11_dm1_pc34_center_lane(view,draw.sourceMapX,draw.sourceMapY,draw.depthIndex);
+        int centerPose=m11_dm1_pc34_center_pose(view,draw.creatureType,
+            draw.sourceMapX,draw.sourceMapY,draw.depthIndex);
         const struct CreatureAIState_Compat *single=(draw.creatureType==21 || draw.creatureType==14 ||
                                                      draw.creatureType==13 || draw.creatureType==24 || centerPose)?
             m11_dm1_pc34_single_active(view,draw.groupThing,draw.sourceMapIndex,
@@ -2168,18 +2167,9 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             primitive.creatureAttack=(float)m11_dm1_pc34_vexirk_cast(draw.graphicsId);
         else if(draw.creatureType==DM1_CREATURE_STONE_GOLEM)
             m11_dm1_pc34_golem_pose(&primitive,&draw);
-        else if(draw.creatureType==12){
-            /* G0219:1639, F0115:5321–5331. Both profiles carry the
-             * shield ahead of the lead foot, including during a strike. */
-            int g=draw.graphicsId;
-            primitive.creatureAttack=(float)(g==622 || g==836 || g==837);
-            if(g==620 || g==832 || g==833){
-                primitive.sourceSkeletonForm=DM1_SKELETON_PROFILE;
-                primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
-            }
-            if(g==621 || g==834 || g==835)
-                primitive.sourceSkeletonForm=DM1_SKELETON_REAR;
-        }else if(draw.creatureType==13){
+        else if(draw.creatureType==DM1_CREATURE_SKELETON)
+            m11_dm1_pc34_skeleton_pose(&primitive,&draw);
+        else if(draw.creatureType==13){
             /* DUNVIEW.C G0219:1640, F0115:5321–5331 and STARTUP2.C
              * F0460:907–926. Side and rear precede ACTIVE's attack. */
             int g=draw.graphicsId;

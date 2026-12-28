@@ -77028,13 +77028,13 @@ static int m11_draw_creature_sprite_source_anchored(
         placement->source_depth_index > 2) {
         return 0;
     }
-    /* G0219:1631–1632,1636, F0115:5242–5255. In coordinate set 1
-     * only half-square creatures use cell 3 in profile. The full-square
-     * Stone Golem stays in cell 4. Restrict C696 to D1C–D3C. */
-    int centerSet1 =
-        (creatureType == DM1_CREATURE_RUSTER || creatureType == DM1_CREATURE_PAIN_RAT ||
-         creatureType == DM1_CREATURE_STONE_GOLEM) &&
-        m11_dm1_pc34_center_lane(state, sourceMapX, sourceMapY, placement->source_depth_index);
+    /* G0219:1631–1632,1636,1639, F0115:5242–5255. Restrict the
+     * verified C696 centre cells to D1C–D3C. */
+    int centerPose =
+        (creatureType == DM1_CREATURE_RUSTER && m11_dm1_pc34_center_lane(
+             state, sourceMapX, sourceMapY, placement->source_depth_index)) ||
+        m11_dm1_pc34_center_pose(state, creatureType, sourceMapX, sourceMapY,
+                                 placement->source_depth_index);
     const struct CreatureAIState_Compat *active = NULL;
     M11_Dm1VexirkMember pair;
     int pairMember = creatureType == 14 && m11_dm1_pc34_layout_active(state) &&
@@ -77046,7 +77046,7 @@ static int m11_draw_creature_sprite_source_anchored(
         creatureDir = pair.facing;
         useAttackPose = pair.attacking;
     } else if ((creatureType == 21 || creatureType == 14 || creatureType == 13 ||
-                creatureType == 24 || centerSet1) &&
+                creatureType == 24 || centerPose) &&
         creatureOrdinal == 0 &&
         m11_dm1_pc34_layout_active(state)) {
         active = m11_dm1_pc34_single_active(
@@ -77086,7 +77086,7 @@ static int m11_draw_creature_sprite_source_anchored(
     }
     M11_AssetSlot clipped;
     unsigned char crop[64 * 56];
-    if (centerSet1 && active && placement->source_depth_index) {
+    if (centerPose && active && placement->source_depth_index) {
         /* F0115:5560-5606, F0675/M078. G795 is 52 pixels wide.
          * Use the shared F0129 sampler on the native bitmap so the
          * legacy derived cache cannot supply a different width. */
@@ -77101,6 +77101,8 @@ static int m11_draw_creature_sprite_source_anchored(
         } else if (creatureType == DM1_CREATURE_RUSTER) {
             expectedWidth = graphic == 601 ? 80 : 48;
             expectedHeight = 49;
+        } else if (creatureType == DM1_CREATURE_SKELETON) {
+            expectedHeight = graphic == 622 ? 76 : 80;
         }
         if (!native || !native->loaded || !native->pixels ||
             native->width != expectedWidth || native->height != expectedHeight) return 0;
@@ -77139,18 +77141,22 @@ static int m11_draw_creature_sprite_source_anchored(
     int assetWidth = (int)slot->width;
     drawX = M11_VIEWPORT_X + placement->source_anchor_x - assetWidth / 2;
     drawY = M11_VIEWPORT_Y + placement->source_anchor_y - (int)slot->height;
-    if (centerSet1 && active) {
-        /* C696 zones 3308/3309, 3293/3294, 3268/3269. COORD.C
-         * F0635:2355-2358 uses an inclusive bottom for type 7.
-         * DUNVIEW.C:5616-5620 applies the ACTIVE offsets via G0223. */
-        static const int bottom[3][2] = {{119,111}, {89,85}, {73,70}};
+    if (centerPose && active) {
+        /* F0115:5616-5620, COORD.C F0635:2355-2358. Set 0 uses
+         * cell 4 (zones 3244,3229,3204). Set 1 uses cell 4 (zones
+         * 3309,3294,3269) except for half-square profiles in cell 3
+         * (3308,3293,3268). Type 7 bottom coordinates are inclusive. */
+        static const int set0[3] = {111,85,72};
+        static const int set1[3][2] = {{119,111}, {89,85}, {73,70}};
         int depth = placement->source_depth_index;
-        int halfProfile = creatureType != DM1_CREATURE_STONE_GOLEM &&
+        int halfProfile = (creatureType == DM1_CREATURE_RUSTER ||
+                           creatureType == DM1_CREATURE_PAIN_RAT) &&
             ((creatureDir ^ state->world.party.direction) & 1);
+        int bottom = creatureType == DM1_CREATURE_SKELETON ? set0[depth] : set1[depth][halfProfile];
         unsigned char aspect = active->aspect[0];
         drawX = M11_VIEWPORT_X + 112 - (assetWidth + 1) / 2 +
             dm1_viewport_3d_object_source_shift_value(depth, dm1_creature_aspect_horizontal_offset(aspect));
-        drawY = M11_VIEWPORT_Y + bottom[depth][halfProfile] + 1 - (int)slot->height +
+        drawY = M11_VIEWPORT_Y + bottom + 1 - (int)slot->height +
             dm1_viewport_3d_object_source_shift_value(depth, dm1_creature_aspect_vertical_offset(aspect));
     } else if (pairMember) {
         /* PC34 C696 type 7 has an inclusive bottom and rounds half-width

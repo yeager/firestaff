@@ -242,9 +242,10 @@ Follow the Stone Golem’s G612 swing through a natural turn on map 6.
 cover the centred profiles at D1–D3 and both swing reflections.
 
 Follow map 9 Skeleton group 126 through a natural turn and attack.
-Compare the G830–837 silhouettes at D2 and D3, especially the rear
-heel and the shield rim. The controlled PC34 checks cover D1 poses
-and selection of the derived images.
+Verify the G259 wall inscription and floor item together before
+enabling 3D G830–837 silhouettes at D2 and D3. Check the rear heel
+and shield rim. The [controlled projections](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-skeleton-projection)
+cover the D1 mesh and D2/D3 indexed fallback.
 
 Check Animated Armour’s G646 during a live attack on map 11. Group
 20 turned through G645, mirrored G644 and G643 on approach, but no

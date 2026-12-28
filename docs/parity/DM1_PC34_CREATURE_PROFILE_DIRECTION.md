@@ -192,6 +192,45 @@ by at most two samples. Profile intersection over union with the
 source mask was about 72% at D1, 73% at D2 and 64% at D3. The meshes
 and their fit are unchanged.
 
+## Centred Skeleton projection
+
+G0219 line 1639 assigns coordinate set 0 to G619–622. On map 9,
+GROUP 126 at (3,11) has one member in cell 0xff. F0115 lines
+5242–5255 and 5616–5620 select cell 4 in C696 zones 3244, 3229
+and 3204. The inclusive bottom rows are 111, 85 and 72. At D2
+F0675/M078 scales 80 rows to 52, since
+`(80 * 21 + (21 >> 1)) >> 5` is 52. The previous projection had
+53 rows and placed the top at 65. The corrected image starts at 67.
+
+Repeat the illuminated DOSBox-X setup above, exchanging slots 0 and
+9 and facing north from (3,12), (3,13) and (3,14). Set the direction
+bits of GROUP 126 to 0 through 3 in separate runs. The east-facing D1
+diagnostic copy had MD5 `b086d0e0a700550c96e18b1092ce0797`.
+The original executable and graphics were unchanged. All twelve
+captures matched on every opaque RGB texel at the measured X offsets
+below, with zero vertical shift. These offsets do not establish which
+ACTIVE bits the retail game used.
+
+| Distance | Base X,Y | Size | North | East | South | West |
+| --- | --- | --- | --- | --- | --- | --- |
+| D1 | 80,65 | 64×80 | G621 0 | G620 +1 | G619 −1 | G620 +1 |
+| D2 | 91,67 | 42×52 | G835 −1 | G833 0 | G831 0 | G833 0 |
+| D3 | 98,71 | 28×35 | G834 +1 | G832 0 | G830 −1 | G832 +1 |
+
+The host test compares the retail digests and complete Original and
+Modern indexed viewports. It also checks the two reflections of the
+sword swing without a global cue. The shorter swing bitmaps start at
+Y=69, 69 and 73. Those six checks use controlled ACTIVE aspects.
+A natural attack was not captured.
+
+Modern draws the existing mesh at D1. CPU and OpenGL differed by at
+most one material sample across all six D1 poses. At D2 and D3 the
+scene includes a visible G259 inscription on the wall at (2,12),
+TextString 74, and a floor item. This combination retains the indexed
+actor. The regression checks its final EPX output on every sample
+whose four neighbours also belong to the actor. Mesh coverage in
+those two views remains open.
+
 ## Regression scope
 
 `test_dm1_v1_creature_render_pc34_compat_integration` checks both
@@ -211,4 +250,4 @@ Both map 11 views leave six G654 texels behind the flask. The
 [ultrawide tests](../dm1/DM1_MODERN_ULTRAWIDE.md#ruster-turns-in-the-side-bands)
 verify both Ruster and Demon orientations against walls. The retail
 comparisons cover the centred Ruster, the visible Pain Rat poses
-and the illuminated Stone Golem views above. The ultrawide extensions are host-only.
+and the illuminated Stone Golem and Skeleton views above. The ultrawide extensions are host-only.
