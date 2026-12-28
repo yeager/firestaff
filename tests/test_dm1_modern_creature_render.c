@@ -1227,6 +1227,10 @@ int main(void)
     unsigned shoulders = creature_span(material);
     if (shoulders < 110 || !render(9, 3, 1) || creature_span(material) < shoulders*9/10 ||
         !render(9, 2, 0) || !render(9, 1, 0)) return 1;
+    /* The coverage checks above use the default atmosphere. Measure
+     * material colours and emission in clear air. Blue in-scattering
+     * masks the G669 red lining and the Wizard Eye's dark pupil. */
+    scene.atmosphere.density = 0.0f;
     /* Compare G584-G587 pincers, G588-G599 atlas channels, G600-G602 shell, G603-G604 foliage,
      * G605-G612 rubble, shroud and stone, G619-G622 bone and oak, G623-G626 wings, G627-G630 robes, G631-G634 hide, G635-G638 club,
      * G639-G642 wing veins, G643-G646 steel, G651-G652 spray, G653-G656 claws, G657-G660 coils and G665-G668 scales at front,
