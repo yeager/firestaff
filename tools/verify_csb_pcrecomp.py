@@ -19,6 +19,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pcrecomp", type=pathlib.Path, required=True)
     parser.add_argument("--exe", type=pathlib.Path, required=True)
+    parser.add_argument("--offset", action="append", type=lambda s: int(s, 0),
+                        help="load-module window offset, repeatable")
+    parser.add_argument("--work-dir", type=pathlib.Path,
+                        help="existing private directory for temporary original bytes")
     args = parser.parse_args()
     exe = args.exe.read_bytes()
     if exe[:2] != b"MZ" or len(exe) < 28:
@@ -27,6 +31,11 @@ def main():
     load = exe[header:]
     if hashlib.sha256(load).hexdigest() != LOAD_SHA256:
         raise ValueError("Unexpected CSB load module")
+    offsets = args.offset or (0x400, 0x800, 0xc00, 0x1000)
+    if any(offset < 0 or offset + 0x400 > len(load) for offset in offsets):
+        parser.error("each 0x400-byte window must fit in the load module")
+    if args.work_dir and not args.work_dir.is_dir():
+        parser.error("--work-dir must be an existing private directory")
     root = args.pcrecomp.resolve()
     here = root / "tools/lift"
     script = (here / "difftest16.py").read_text()
@@ -41,13 +50,13 @@ def main():
         if script.count(old) != 1:
             raise ValueError("Unsupported pcrecomp harness revision")
         script = script.replace(old, new)
-    with tempfile.TemporaryDirectory(prefix="csb-pcrecomp-") as directory:
+    with tempfile.TemporaryDirectory(prefix="csb-pcrecomp-", dir=args.work_dir) as directory:
         work = pathlib.Path(directory)
         harness = work / "difftest16.py"
         image = work / "load.bin"
         harness.write_text(script)
         image.write_bytes(load)
-        for offset in (0x400, 0x800, 0xc00, 0x1000):
+        for offset in offsets:
             print(f"Load-module window {offset:#x}", flush=True)
             subprocess.run([sys.executable, str(harness), "--raw", str(image),
                             "--offset", hex(offset), "--length", "0x400",

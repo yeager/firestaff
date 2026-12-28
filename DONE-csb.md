@@ -18923,3 +18923,11 @@ creation leaves the affected rows to the caller. A 2048×1024 test compares
 all packed bytes and padding with serial output. A synthetic 4K encode took
 about 8–10 ms versus 49–50 ms serial on this host. It excludes readback,
 upload and display time.
+
+## CSB additional pcrecomp windows
+
+The authenticated PC-98 CSB load module passed isolated pcrecomp checks
+at 0x1400 and 0x1800, totaling 3,824 instruction/vector pairs. The checker
+now accepts explicit window offsets and a private temporary directory.
+Invalid windows are rejected. This does not execute the full game or
+establish FM Towns video parity.
