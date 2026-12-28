@@ -13,6 +13,13 @@ the GL result back to CPU memory and uploads it to SDL, so it has a bandwidth
 cost, particularly at 4K and 32:9. Unsupported scene overlays fall back to SDR.
 CPU screenshots are converted to clipped sRGB on demand.
 
+The panoramic presenter composites the source HUD in linear light and retains
+the same pointer mapping as SDR. Its HDR path uses the configured fixed scene
+scale. Adaptive GPU timing remains available on the shared SDR path.
+
 The SDL dummy/software fallback test verifies that requesting HDR does not
 prevent SDR presentation. Physical HDR output, monitor negotiation and color
 accuracy require testing on an HDR-capable display and supported backend.
+The E and J original-media OpenGL tests cover panoramic extended highlights,
+short-read rejection and the return to SDR. They do not verify a physical
+HDR10 signal.

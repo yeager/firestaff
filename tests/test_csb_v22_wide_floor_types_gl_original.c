@@ -10,9 +10,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 
 enum { W=704, H=216 };
 static uint8_t plain[W*H*4], decorated[sizeof(plain)], shared[sizeof(plain)];
+static float hdr[W*H*4];
 static uint8_t layout[65536];
 
 static uint8_t *read_file(const char *path, size_t *size)
@@ -185,6 +187,24 @@ int main(int argc, char **argv)
     glBindTexture(GL_TEXTURE_2D,texture);
     glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
     if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
+    /* The panoramic target must retain extended highlights and reject short
+     * reads. Returning to SDR must invalidate the HDR attachment. */
+    if (!csb_v22_gl_viewport_set_hdr_output(&viewport,4.0f) ||
+        !csb_v22_gl_viewport_draw_wide_contents_shared(&viewport,&profile,runtime,
+            palette,projection,&shared_quads) ||
+        csb_v22_gl_viewport_read_hdr(&viewport,hdr,W*H*4-1) ||
+        !csb_v22_gl_viewport_read_hdr(&viewport,hdr,W*H*4)) FAIL();
+    {
+        float peak=0.0f;
+        for (size_t i=0;i<W*H*4u;++i) {
+            if (!isfinite(hdr[i]) || hdr[i]<0.0f || hdr[i]>4.01f) FAIL();
+            if (hdr[i]>peak) peak=hdr[i];
+        }
+        if (peak<=1.01f) FAIL();
+        printf("F31%s panoramic linear HDR peak %.3f\n",argv[4],peak);
+    }
+    if (!csb_v22_gl_viewport_set_hdr_output(&viewport,0.0f) ||
+        csb_v22_gl_viewport_read_hdr(&viewport,hdr,W*H*4)) FAIL();
     /* Open fake walls fall through F0170's random floor selection.
      * Pits and teleporters only consult floor sensors, even with bit 3 set. */
     dungeon.map_floor_ornament_count[level]=1;

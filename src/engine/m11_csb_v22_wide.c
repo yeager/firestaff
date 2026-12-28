@@ -1,6 +1,7 @@
 #include "m11_csb_v22_wide.h"
 #include "csb_v22_wide_present.h"
 #include "csb_v22_gl_viewport.h"
+#include "csb_v22_gl_session.h"
 #include "csb_v22_dynamic_scale.h"
 #include "csb_v22_gpu_timer.h"
 #include "render_sdl_m11.h"
@@ -25,7 +26,24 @@ static struct {
     CSB_V22_DynamicScale dynamic;
     CSB_V22_GpuTimer timer;
     SDL_GLContext timer_context;
+    CSB_V22_GLSession hdr_session;
+    CSB_V22_WideFrame hdr_frame;
+    float *hdr_pixels;
+    size_t hdr_count;
+    int hdr_active;
+    float hdr_headroom;
 } s_wide;
+
+static void close_hdr(void)
+{
+    if (s_wide.hdr_active) M11_Render_ReleaseCsbHdr();
+    csb_v22_gl_session_close(&s_wide.hdr_session);
+    free(s_wide.hdr_pixels);
+    s_wide.hdr_pixels=NULL;
+    s_wide.hdr_count=0;
+    s_wide.hdr_active=0;
+    s_wide.hdr_headroom=0;
+}
 
 int M11_CsbV22Wide_Requested(void)
 {
@@ -41,6 +59,7 @@ int M11_CsbV22Wide_Requested(void)
 
 void M11_CsbV22Wide_Close(void)
 {
+    close_hdr();
     if (s_wide.viewport.state || s_wide.presenter.active) {
         /* Resolve any pending capture and release SDL's borrowed wrapper
          * while the GL texture still exists. */
@@ -51,6 +70,53 @@ void M11_CsbV22Wide_Close(void)
     if (s_wide.timer_context && s_wide.timer_context == SDL_GL_GetCurrentContext())
         csb_v22_gpu_timer_destroy(&s_wide.timer);
     memset(&s_wide,0,sizeof(s_wide));
+}
+
+static int draw_hdr(const M11_GameViewState *view,
+    const CSB_V1_BootProfile *profile, const CSB_V1_RuntimeProfile *runtime,
+    const uint8_t palette[256][3], const uint8_t viewport_palette[16][3],
+    const uint8_t *indices, int w, int h, int ox, int oy, int percent,
+    int discontinuity, float headroom)
+{
+    CSB_V22_WideFrame frame;
+    size_t count;
+    int quads=0;
+    if (!csb_v22_wide_frame_build(w,h,ox,oy,percent,&frame) ||
+        (size_t)w > SIZE_MAX / (size_t)h / 4u) return 0;
+    count=(size_t)w*(size_t)h*4u;
+    if (count > SIZE_MAX / sizeof(float)) return 0;
+    if (!s_wide.hdr_session.state) {
+        s_wide.hdr_pixels=malloc(count*sizeof(float));
+        if (!s_wide.hdr_pixels) return 0;
+        s_wide.hdr_count=count;
+        if (!csb_v22_gl_session_open_scaled(&s_wide.hdr_session,w,h,percent/100.0f,
+                profile,viewport_palette) ||
+            !csb_v22_gl_session_set_temporal_aa(&s_wide.hdr_session,1) ||
+            !csb_v22_gl_session_set_motion_blur(&s_wide.hdr_session,0.15f)) return 0;
+        s_wide.width=w; s_wide.height=h; s_wide.percent=percent;
+        s_wide.profile=profile; s_wide.runtime=runtime;
+        s_wide.graphics=profile->fmtowns_graphics_bytes;
+        s_wide.executable=profile->fmtowns_executable_bytes;
+        memcpy(s_wide.palette_copy,viewport_palette,sizeof(s_wide.palette_copy));
+    }
+    if (s_wide.hdr_headroom!=headroom) {
+        if (!csb_v22_gl_session_set_hdr_output(&s_wide.hdr_session,headroom)) return 0;
+        s_wide.hdr_headroom=headroom;
+        discontinuity=1;
+    }
+    if (((discontinuity || !s_wide.hdr_active) &&
+          !csb_v22_gl_session_reset_temporal_aa(&s_wide.hdr_session)) ||
+        !csb_v22_gl_session_set_fluxcages_suppressed(&s_wide.hdr_session,
+            view->endgameDoNotDrawFluxcages) ||
+        !csb_v22_gl_session_draw_wide(&s_wide.hdr_session,profile,runtime,
+            viewport_palette,frame.projection,&quads) ||
+        !csb_v22_gl_session_read_hdr(&s_wide.hdr_session,s_wide.hdr_pixels,s_wide.hdr_count) ||
+        !csb_v22_wide_hud_composite_hdr(&frame.hud,indices,palette,
+            s_wide.hdr_pixels,s_wide.hdr_count) ||
+        !M11_Render_PresentCsbHdrFull(s_wide.hdr_pixels,w,h)) return 0;
+    s_wide.hdr_frame=frame;
+    s_wide.hdr_active=1;
+    return 1;
 }
 
 static unsigned produce(void *context, const CSB_V22_WideFrame *frame)
@@ -167,13 +233,25 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
         view->leaderHandObjectPresent || !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&w,&h))
         goto fail;
     csb_v1_boot_viewport_origin_pc34(profile,&ox,&oy);
-    if (s_wide.viewport.state && (s_wide.width!=w || s_wide.height!=h ||
+    if ((s_wide.viewport.state || s_wide.hdr_session.state) && (s_wide.width!=w || s_wide.height!=h ||
         s_wide.profile!=profile || s_wide.runtime!=runtime ||
         s_wide.graphics!=profile->fmtowns_graphics_bytes ||
         s_wide.executable!=profile->fmtowns_executable_bytes ||
         s_wide.percent!=percent || s_wide.adaptive_requested!=adaptive ||
         memcmp(s_wide.palette_copy,viewport_palette,sizeof(s_wide.palette_copy))))
         M11_CsbV22Wide_Close();
+    float headroom=M11_Render_CsbHdrHeadroom();
+    if (headroom>1.0f) {
+        if (s_wide.viewport.state) M11_CsbV22Wide_Close();
+        if (draw_hdr(view,profile,runtime,palette,viewport_palette,indices,w,h,ox,oy,
+                percent,discontinuity,headroom)) {
+            s_wide.adaptive_requested=adaptive;
+            return 1;
+        }
+        M11_CsbV22Wide_Close();
+        return 0;
+    }
+    if (s_wide.hdr_session.state || s_wide.hdr_pixels) M11_CsbV22Wide_Close();
     if (!M11_Render_BeginSharedGL() ||
         !(renderer=M11_Render_GetSharedSDLRenderer())) goto fail;
     if (!s_wide.viewport.state) {
@@ -220,7 +298,7 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
     s_wide.accepted=1;
     return 1;
 fail:
-    if (!s_wide.width) {
+    if (s_wide.hdr_session.state || s_wide.hdr_pixels || !s_wide.width) {
         M11_CsbV22Wide_Close();
     } else {
         /* Retain the sized GPU owner for a later supported scene. Drop
@@ -237,8 +315,14 @@ fail:
 int M11_CsbV22Wide_MapPointer(int x, int y, int *source_x, int *source_y)
 {
     int ww,wh,dw,dh;
-    if (!s_wide.presenter.active) return -1;
+    if (!s_wide.presenter.active && !s_wide.hdr_active) return -1;
     if (!M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh) ||
         dw!=s_wide.width || dh!=s_wide.height) return 0;
+    if (s_wide.hdr_active) {
+        CSB_V22_WidePresenter mapping={0};
+        mapping.frame=s_wide.hdr_frame;
+        mapping.active=1;
+        return csb_v22_wide_present_map_source(&mapping,ww,wh,x,y,source_x,source_y);
+    }
     return csb_v22_wide_present_map_source(&s_wide.presenter,ww,wh,x,y,source_x,source_y);
 }

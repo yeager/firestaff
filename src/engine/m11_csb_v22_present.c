@@ -217,7 +217,7 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
     M11_Render_SetV2PresentationActive(0);
     M11_Render_SetModernPresentationActive(0);
     hdr_headroom = M11_Render_CsbHdrHeadroom();
-    /* Wide output currently requires the shared GL renderer. */
+    /* Wide output owns its HDR session; use SDR for a source-framed fallback. */
     if (M11_CsbV22Wide_Requested()) hdr_headroom = 0.0f;
     if (s_csb_v22_presenter.bridge.session.state &&
         (s_csb_v22_presenter.profile != profile ||
