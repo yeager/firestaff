@@ -15697,3 +15697,4 @@ Projected near/far IoU was 96.8 percent or better at four angles.
 Controlled GL verified the D1/D2/D1 switch and restoration. CSB and DM1
 tests passed. The isolated placement benchmark improved, but does not
 measure game frame rate. Natural transitions remain open.
+Post-recruit turns and strafe passed in both original F31 routes.

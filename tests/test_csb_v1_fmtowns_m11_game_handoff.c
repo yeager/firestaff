@@ -4416,6 +4416,8 @@ static int test_f31_new_game_route(void)
         profile->runtime.leader_index == 0;
     CHECK(ready, "F31 resurrects DEMA as leader");
     if (!ready) goto done;
+    CHECK(M11_GameView_GetFrontMirrorOrdinal(view) != 4,
+          "F31 F0282 disables the confirmed mirror sensor");
     CHECK(profile->runtime.csbwin_last_party_move_time == profile->runtime.game_time,
           "F31 F0282 resets G0362 when the first champion joins");
     {
@@ -4428,6 +4430,25 @@ static int test_f31_new_game_route(void)
               strncmp(message->text, "DEMA", 4) == 0 &&
               strcmp(message->text + 4, suffix) == 0,
               "F31 F0282 publishes native resurrection message");
+    }
+    /* F0457 restores movement after C160. Reverse the final turn and
+     * strafe from the original approach route without reloading the world. */
+    {
+        static const M12_MenuInput departure[] = {
+            M12_MENU_INPUT_TURN_LEFT, M12_MENU_INPUT_TURN_LEFT,
+            M12_MENU_INPUT_STRAFE_RIGHT
+        };
+        for (size_t i = 0; i < sizeof(departure) / sizeof(departure[0]); ++i) {
+            for (int wait = 0; view->world.disabledMovementTicks > 0 && wait < 32; ++wait)
+                (void)M11_GameView_AdvanceIdleTick(view);
+            CHECK(M11_GameView_HandleInput(view, departure[i]) == M11_GAME_INPUT_REDRAW,
+                  "F31 post-recruit movement resumes");
+        }
+        CHECK(profile->runtime.party_x == 9 && profile->runtime.party_y == 8 &&
+              profile->runtime.party_dir == 2 &&
+              profile->runtime.party_state.ChampionCount == 1 &&
+              profile->runtime.leader_index == 0,
+              "F31 F0457 restores movement with the recruited leader");
     }
     ready = test_set_env("FIRESTAFF_QUICKSAVE_PATH",
                          view->csbFmtownsGameHandoffReceipt.startup_mini_path) &&
