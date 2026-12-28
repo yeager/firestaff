@@ -44547,11 +44547,11 @@ static int csb_v1_runtime_apply_wall_collision_f0366(
 }
 
 /* F0267 calls F0266 before moving the party. Bound the crossing to
- * ordinary adjacent corridors and one owned kinetic C14 per square. The
+ * ordinary adjacent corridors and one owned kinetic or slime C14 per square. The
  * destination check uses the intermediary cells from MOVESENS.C F0266
- * (source scan first, then destination scan). Other projectile categories
- * retain the existing fallback until their explosion ownership is supported. */
-static void csb_v1_runtime_party_crossing_kinetic_f0266(
+ * (source scan first, then destination scan). Explosion-backed projectiles
+ * retain the existing fallback until their C15 ownership is supported. */
+static void csb_v1_runtime_party_crossing_projectile_f0266(
     CSB_V1_RuntimeProfile *profile, int nx, int ny)
 {
     CSB_V1_DungeonData *d;
@@ -44590,7 +44590,9 @@ static void csb_v1_runtime_party_crossing_kinetic_f0266(
                 p->mapIndex != level || p->mapX != px || p->mapY != py ||
                 (p->flags & (PROJECTILE_FLAG_CREATES_EXPLOSION |
                              PROJECTILE_FLAG_REMOVE_POTION_ON_IMPACT)) ||
-                p->projectileCategory != PROJECTILE_CATEGORY_KINETIC ||
+                (p->projectileCategory != PROJECTILE_CATEGORY_KINETIC &&
+                 !(p->projectileCategory == PROJECTILE_CATEGORY_MAGICAL &&
+                   p->projectileSubtype == PROJECTILE_SUBTYPE_SLIME)) ||
                 !csb_v1_runtime_projectile_has_f0216_source(profile->variant_id, p, d) ||
                 e < 0) return;
             if (profile->timeline_queue.events[e].type ==
@@ -44650,7 +44652,8 @@ static void csb_v1_runtime_party_crossing_kinetic_f0266(
         if (!F0820_PROJECTILE_ResolveCollisionForSource_Compat(
                 p, &digest, PROJECTILE_RESULT_HIT_CHAMPION, profile->game_time,
                 1, &rng, &impact, csb_v1_runtime_resolve_projectile_impact_f0216,
-                &context) || !impact.despawn || !impact.emittedCombatAction)
+                &context) || !impact.despawn || !impact.emittedCombatAction ||
+            impact.emittedExplosion)
             goto rollback;
         impact.outAction.targetCell = targets[i];
         if (!csb_v1_runtime_apply_projectile_champion_action(
@@ -44667,7 +44670,9 @@ static void csb_v1_runtime_party_crossing_kinetic_f0266(
                 d, thing, level, p->mapX, p->mapY)) goto rollback;
         record = csb_v1_runtime_mutable_thing_record(d, thing, NULL, &size);
         if (!record || size < 2) goto rollback;
-        if (!csb_v1_runtime_materialize_projectile_associated_object(profile, p, &impact))
+        /* Slime is a pseudo-Thing. F0217 deletes it without placing a C05. */
+        if (p->projectileCategory == PROJECTILE_CATEGORY_KINETIC &&
+            !csb_v1_runtime_materialize_projectile_associated_object(profile, p, &impact))
             goto rollback;
         csb_v1_runtime_write_u16(record, 0xffffu);
         if (!dm1v1_event_delete(&profile->timeline_queue, events[i]) ||
@@ -44720,7 +44725,7 @@ static int csb_v1_runtime_movement_probe_f0366(
     }
     if (csb_v1_runtime_party_destination_is_blocked(profile, x, y, NULL))
         return 1;
-    csb_v1_runtime_party_crossing_kinetic_f0266(mutable_profile, x, y);
+    csb_v1_runtime_party_crossing_projectile_f0266(mutable_profile, x, y);
     return 0;
 }
 

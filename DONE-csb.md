@@ -16537,3 +16537,16 @@ on software GL and X11, including context restoration after HDR readback and
 session close. A synthetic 3840×2160 HUD-only benchmark measured 10.7 ms/frame
 before and 7.3 ms/frame after reusing repeated source rows on one local run.
 This excludes GL readback and SDL upload and does not establish HDR frame rate.
+
+## CSB F0266 slime during party movement
+
+ReDMCSB MOVESENS.C F0266 scans the source before the destination and calls
+F0217 for an occupied champion cell. PROJEXPL.C excludes slime from explosion
+creation and deletes its C14 without placing a physical associated object.
+The bounded corridor crossing now admits one slime or kinetic projectile per
+square, using the existing source attack and poison resolution.
+
+The original F31E MINI fixture failed on slime before the change. It now
+passes source and destination crossings for both arrow and slime. The local
+accumulator suite also passed. Multiple projectiles in one square, explosive
+magic, non-corridor crossings and natural encounters remain open.

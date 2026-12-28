@@ -25785,7 +25785,8 @@ static int test_original_f0266_party_crossing(const char *path)
     if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
         csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0)
         goto fail;
-    for (int destination = 0; destination < 2; ++destination) {
+    for (int scenario = 0; scenario < 4; ++scenario) {
+        int destination = scenario & 1, slime = scenario >= 2;
         CSB_V1_RuntimeProfile p;
         CSB_V1_InputCommandRuntimeResult result;
         struct Dm1V1InputCommandQueuePc34Compat queue;
@@ -25843,13 +25844,14 @@ static int test_original_f0266_party_crossing(const char *path)
         p.party_state.Champions[0].Cell=destination ? 1 : 0;
         p.csbwin_random_seed_valid=1; p.csbwin_random_seed=0x216u;
         memset(&input,0,sizeof(input)); memset(&first,0,sizeof(first));
-        input.category=PROJECTILE_CATEGORY_KINETIC;
-        input.subtype=PROJECTILE_SUBTYPE_KINETIC_ARROW;
-        input.ownerKind=PROJECTILE_OWNER_LAUNCHER; input.ownerIndex=0;
+        input.category=slime ? PROJECTILE_CATEGORY_MAGICAL : PROJECTILE_CATEGORY_KINETIC;
+        input.subtype=slime ? PROJECTILE_SUBTYPE_SLIME : PROJECTILE_SUBTYPE_KINETIC_ARROW;
+        input.ownerKind=slime ? PROJECTILE_OWNER_CREATURE : PROJECTILE_OWNER_LAUNCHER;
+        input.ownerIndex=0;
         input.mapIndex=level; input.mapX=x+destination; input.mapY=y;
         input.cell=0; input.direction=3; input.kineticEnergy=80;
         input.attack=40; input.launcherStrength=40; input.stepEnergy=1;
-        input.associatedThing=weapon;
+        input.associatedThing=slime ? 0xff81 : weapon;
         if (!F0810_PROJECTILE_Create_Compat(&input,&p.projectiles,&slot,&first) || slot != 0)
             goto fail_profile;
         queue_projectile_move_event(&p,&first);
@@ -25868,7 +25870,7 @@ static int test_original_f0266_party_crossing(const char *path)
         /* Reload for the second independent crossing. */
         csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
         memset(&d,0,sizeof(d));
-        if (destination == 0 &&
+        if (scenario < 3 &&
             (csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes)) != 0 ||
              csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
              csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0)) goto fail;
