@@ -19139,3 +19139,12 @@ and heights across the distance transition. Strict Bob checks verified
 four closed volumes. F31E/J floor and fixed-flight probes passed on
 default and software GL, including exact restoration of the near model.
 Oblique views and natural throws remain open for visual comparison.
+
+## CSB Modern G541 Vorpal Blade
+
+GPT-6.3 Astra and Bob refined the ridge, guard, grip and metal wrap.
+The near and C14 models match all 1,200 source samples before lighting
+under the documented black-shadow interpretation. Strict checks verified
+four closed volumes per model. The F31E/J floor and fixed-flight tests
+passed with default and software GL and restored the near model exactly.
+Natural throws, oblique views and the shadow interpretation remain open.
