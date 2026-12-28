@@ -11,3 +11,11 @@
 "layer==2&&masked!=0?clamp(source_luma/0.32,0.3,1.2):"
 "min(1.0,source_luma/0.344);"
 "return mix(stone,dot(stone,weights)*tint,palette_weight)*gain;}\n"
+/* The source-derived environment contains both neutral masonry and a brown
+ * floor. Limit its color cast on near-neutral source walls. */
+"vec3 source_masonry_indirect(vec3 source,vec3 light){"
+"vec3 w=vec3(0.2126,0.7152,0.0722);"
+"float chroma=(max(max(source.r,source.g),source.b)-"
+"min(min(source.r,source.g),source.b))/max(dot(source,w),0.02);"
+"float adapt=0.82*(1.0-smoothstep(0.02,0.20,chroma));"
+"return mix(light,vec3(dot(light,w)),adapt);}\n"

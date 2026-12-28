@@ -16731,3 +16731,26 @@ Controlled F31E/J X11 and software GL checks restored each near frame
 exactly after D2 on the floor and in fixed flight. A separate F31E trace
 confirmed 2,160 to 1,440 vertices and back for both subtypes on both
 paths. All 180 floor routes and wide projectile readback checks passed.
+
+## CSB Modern neutral masonry under indirect light
+
+A fresh Tsugaru F31E capture at level 0 (9,0), facing south, showed
+neutral grey prison walls. The Modern pose at the same coordinates had a
+strong brown cast on the left wall. The shared indirect environment contains
+both wall and floor colors. Modern now reduces that cast on near-neutral
+source masonry, preserving indirect luminance and leaving direct torch light
+and colored source walls unchanged. ReDMCSB DUNVIEW.C F0128:8318-8431
+owns the original surface presentation. The color adaptation is a Modern
+interpretation.
+
+In the same 135 by 120 pixel left-wall region, mean RGB channel spread was
+0.0 in Tsugaru, 32.23 before the change and 5.28 afterward. The right-wall
+region changed from 5.5 to 1.55 against 0.0 in the capture. A GPU test checks
+neutral and colored source inputs. Both original-media Modern GL tests
+passed on software GL. The comparison covers one static pose and does not
+establish full scene or physical lighting parity. Natural movement, other
+wall sets and physical HDR display output remain open.
+
+The F31 handoff test also passed with the supplied font ROM and a local
+media root containing the original CUE/IMG. An extracted-only root lacks
+CDDA and fails its audio assertion. No ROM or game media is tracked.

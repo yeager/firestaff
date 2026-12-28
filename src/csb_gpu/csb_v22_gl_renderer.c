@@ -587,6 +587,16 @@ static const char scene_fragment_source[] =
     "vec3 env_d=texture(diffuse_irradiance,env_uv(n)).rgb;\n"
     "vec3 env_s=textureLod(environment_map,env_uv(reflect(-v,n)),"
     "rough*6.0*reflection_blur).rgb;\n"
+    /* F31 set-zero masonry is neutral grey. The source-derived environment
+     * also contains the brown floor, which can tint one wall heavily.
+     * Adapt only the indirect light on near-neutral source masonry.
+     * Direct torches and colored wall sets retain their own colors. */
+    "vec4 wall_rect=shared_rects[2];"
+    "if(source_mask!=0&&shared_enabled!=0&&decal_mode==0&&"
+    "abs(n0.y)<0.05&&all(greaterThanEqual(uv,wall_rect.xy))&&"
+    "all(lessThanEqual(uv,wall_rect.zw))){"
+    "env_d=source_masonry_indirect(source.rgb,env_d);"
+    "env_s=source_masonry_indirect(source.rgb,env_s);}"
     "vec2 brdf=texture(brdf_lut,vec2(nv,rough)).rg;\n"
     "vec3 env_f=mix(f,f0*brdf.x+brdf.y,integrated_reflection);\n"
     "radiance+=albedo*(1.0-metal)*0.96*env_d*diffuse_ibl_strength*ao+"

@@ -14,7 +14,8 @@ static const char fragment[] =
     "uniform vec3 stone,source,footprint_dx,footprint_dy; uniform sampler2D details; out vec4 color;\n"
 #include "../src/csb_gpu/csb_v22_normal_filter_glsl.inc"
 #include "../src/csb_gpu/csb_v22_material_tint_glsl.inc"
-    "void main(){if(mode==3){color=vec4(vec3(100.0*ceiling_pixel_footprint("
+    "void main(){if(mode==4){color=vec4(source_masonry_indirect(source,stone),1);return;}"
+    "if(mode==3){color=vec4(vec3(100.0*ceiling_pixel_footprint("
     "footprint_dx,footprint_dy,footprint)),1);return;}"
     "if(mode==2){color=vec4(shared_material_tint(stone,source,layer,masked),1);return;}"
     "if(mode!=0){vec3 n=ceiling_filtered_normal(normalize(vec3(0.6,0.0,0.8)),footprint);"
@@ -204,6 +205,26 @@ int main(void)
                     goto cleanup;
                 }
             }
+    }
+    /* Neutral source walls retain indirect luminance while colored walls
+     * retain the environment color. Direct torch lighting is separate. */
+    {
+        const float light[3]={0.8f,0.3f,0.1f};
+        const float sources[2][3]={{0.2f,0.2f,0.2f},{0.8f,0.2f,0.1f}};
+        float luma=light[0]*0.2126f+light[1]*0.7152f+light[2]*0.0722f;
+        glUniform1i(glGetUniformLocation(program,"mode"),4);
+        glUniform3fv(glGetUniformLocation(program,"stone"),1,light);
+        for (int i=0;i<2;++i) {
+            unsigned char pixel[4]={0};
+            glUniform3fv(glGetUniformLocation(program,"source"),1,sources[i]);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
+            for (int c=0;c<3;++c) {
+                float expected=i ? light[c] : light[c]*0.18f+luma*0.82f;
+                if (glGetError()!=GL_NO_ERROR ||
+                    abs((int)pixel[c]-(int)lroundf(255*expected))>1) goto cleanup;
+            }
+        }
     }
     puts("CSB normal filter and source material tint GLSL passed");
     result=0;
