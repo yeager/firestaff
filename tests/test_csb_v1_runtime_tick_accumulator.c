@@ -22096,9 +22096,10 @@ static void test_csb_f0225_same_cell_pair(void)
 
 /* F0266 checks an adjacent C14 before linking C04 to the destination.
  * F0217 passes the packed source/destination coordinates to F0213,
- * which creates the fireball on the source square. */
-static void test_csb_f0225_destination_fireball(void)
+ * which creates the elemental burst on the source square. */
+static void test_csb_f0225_destination_elemental_burst(void)
 {
+    for (int lightning = 0; lightning < 2; ++lightning) {
     CSB_V1_RuntimeProfile p;
     CSB_V1_DungeonData *d = calloc(1, sizeof(*d));
     uint8_t *raw = malloc(160);
@@ -22131,7 +22132,8 @@ static void test_csb_f0225_destination_fireball(void)
     seed_test_active_group_target(&p, 0x1000, 1, 1, 0, 1, 1);
     p.active_group_state[0].cells = 0xff;
     memset(&input, 0, sizeof(input));
-    input.category = PROJECTILE_CATEGORY_MAGICAL; input.subtype = PROJECTILE_SUBTYPE_FIREBALL;
+    input.category = PROJECTILE_CATEGORY_MAGICAL;
+    input.subtype = lightning ? PROJECTILE_SUBTYPE_LIGHTNING_BOLT : PROJECTILE_SUBTYPE_FIREBALL;
     input.ownerKind = PROJECTILE_OWNER_CHAMPION; input.ownerIndex = 0;
     input.mapIndex = 0; input.mapX = 2; input.mapY = 1; input.cell = 0; input.direction = 2;
     input.kineticEnergy = input.attack = 255; input.launcherStrength = 100;
@@ -22140,18 +22142,21 @@ static void test_csb_f0225_destination_fireball(void)
         queue_projectile_move_event(&p, &first);
     else CHECK(0, "create fireball");
     int result = csb_v1_runtime_fuse_pc34(&p, 0);
-    int found_fireball = 0;
+    int found_burst = 0;
     for (int i = 0; i < p.explosions.count; ++i)
-        if (p.explosions.entries[i].explosionType == C000_EXPLOSION_FIREBALL &&
-            p.explosions.entries[i].mapX == 1 && p.explosions.entries[i].mapY == 1)
-            found_fireball = 1;
+        if (p.explosions.entries[i].explosionType ==
+                (lightning ? C002_EXPLOSION_LIGHTNING_BOLT : C000_EXPLOSION_FIREBALL) &&
+            p.explosions.entries[i].mapX == 1 && p.explosions.entries[i].mapY == 1 &&
+            p.explosions.entries[i].attack == (lightning ? 127 : 255))
+            found_burst = 1;
     CHECK(result == 1 && p.projectiles.count == 0 &&
-          p.explosions.count == 2 && found_fireball &&
+          p.explosions.count == 2 && found_burst &&
           count_queued_event_type(&p, DM1_EVENT_EXPLOSION) == 2 &&
           csb_v1_f0217_find_group_thing_pc34_compat(d, 0, 2, 1, &moved_group) &&
           moved_group == 0x1000,
-          "F0266 resolves an adjacent fireball and links the surviving group");
+          "F0266 resolves an adjacent fire or lightning burst and links the surviving group");
     p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); csb_v1_dungeon_unload();
+    }
 }
 
 static void test_csb_f0225_mixed_triple(void)
@@ -25585,7 +25590,7 @@ int main(int argc, char **argv)
     test_csb_f0225_destination_impact();
     test_csb_f0225_same_cell_pair();
     test_csb_f0225_mixed_triple();
-    test_csb_f0225_destination_fireball();
+    test_csb_f0225_destination_elemental_burst();
     test_csb_f0225_mixed_four();
     test_csb_f0225_endgame_guard();
     test_csb_f0412_poison();

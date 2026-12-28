@@ -4870,3 +4870,7 @@ Verify lethal bursts and natural combat timing in original-media routes.
 ## CSB G517 and G561 key visual review
 
 Review both keys in close views and through natural throws.
+
+## CSB adjacent lightning follow-up
+
+Verify lethal lightning and natural encounter timing.

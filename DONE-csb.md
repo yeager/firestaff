@@ -15497,3 +15497,10 @@ source-selected palettes. Shared geometry, floor mapping, both original
 F31 GL routes and wide flight passed on default and software GL. The DM1
 key CPU and GL tests passed with the shared builder. Depth and surface
 detail are inferred from the source images.
+
+## CSB adjacent lightning impact
+
+The same bounded scan now admits a single adjacent lightning projectile.
+The focused suite passed 10,004 checks, including the reduced lightning
+attack and source-square explosion. Controlled original F31E/J F0217
+group probes passed. Lethal lightning and natural combat remain open.
