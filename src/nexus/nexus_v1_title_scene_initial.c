@@ -1307,6 +1307,16 @@ int nexus_v1_title_outer_prelude_apply(const uint8_t *dm, size_t dm_size,
         !initial_separate(dm, dm_size, (const uint8_t *)triggered, sizeof(*triggered)) ||
         !initial_separate(ram, ram_size, (const uint8_t *)triggered, sizeof(*triggered)) ||
         !initial_dm_verified(dm, dm_size)) return 0;
+    /* With no service call or threshold event, the only source write is
+     * the elapsed word. No callback can fail or change the staged state. */
+    elapsed = (uint32_t)initial_long(ram + 0x82d58) + ticks;
+    if (!initial_long(ram + 0x80c8c) &&
+        !(elapsed <= INT32_MAX && elapsed >= 0x528U &&
+          !initial_long(ram + 0x82d54))) {
+        initial_store_long(ram + 0x82d58, elapsed);
+        *triggered = 0;
+        return 1;
+    }
     staged = malloc(ram_size);
     if (!staged) return 0;
     memcpy(staged, ram, ram_size);
