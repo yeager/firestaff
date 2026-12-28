@@ -15051,3 +15051,11 @@ Seven closed parts match the 73 by 9 native pixel centres in both
 editions after excluding the black cast shadow. Depth and finish are
 inferred. Deterministic export and six focused geometry, floor and flight
 tests passed on default and software GL. Natural throws remain open.
+
+## CSB two-hop absolute teleporter rotation
+
+F0262 sets absolute direction or adds relative rotation at each link.
+The second absolute C01 now supersedes the first rotation. The local
+suite passed 5,258 checks and 96 additional controlled F31E/J probes
+covered absolute and relative combinations. Audible and longer chains
+remain guarded.

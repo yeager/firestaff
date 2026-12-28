@@ -45406,9 +45406,9 @@ static int csb_v1_runtime_f0225_teleporter(
     if (target_x != nx || target_y != ny) {
         int square = csb_v1_dungeon_get_raw_square(d, level, target_x, target_y);
         /* F0267 repeats its teleporter loop. Admit exactly one further
-         * silent relative C01, followed by an empty same-map corridor. */
+         * silent C01, followed by an empty same-map corridor. */
         if (square >= 0 && (square & 0xf0) == 0xb0 && (square & 8) &&
-            !(word & 0x9000u)) {
+            !(word & 0x8000u)) {
             int second = csb_v1_dungeon_get_first_thing(d, level, target_x, target_y);
             int second_type, second_size;
             const uint8_t *sr = second >= 0 ? csb_v1_dungeon_get_thing_record(
@@ -45417,10 +45417,14 @@ static int csb_v1_runtime_f0225_teleporter(
             if (!sr || second_type != THING_TYPE_TELEPORTER || second_size < 6 ||
                 csb_v1_runtime_read_u16(sr) != THING_ENDOFLIST) return 0;
             sw = csb_v1_runtime_read_u16(sr + 2);
-            if (!(sw & 0x2000u) || (sw & 0x9000u) ||
+            if (!(sw & 0x2000u) || (sw & 0x8000u) ||
                 (csb_v1_runtime_read_u16(sr + 4) >> 8) != level) return 0;
-            word = (uint16_t)((word & ~0x0c00u) |
-                (((((word >> 10) & 3u) + ((sw >> 10) & 3u)) & 3u) << 10));
+            /* F0262 assigns an absolute direction or adds a relative
+             * rotation. The second absolute rotation supersedes the first. */
+            unsigned rotation = (sw >> 10) & 3u;
+            if (!(sw & 0x1000u)) rotation += (word >> 10) & 3u;
+            word = (uint16_t)((word & ~0x0c00u) | ((rotation & 3u) << 10) |
+                (sw & 0x1000u));
             target_x = sw & 31u; target_y = (sw >> 5) & 31u;
             square = csb_v1_dungeon_get_raw_square(d, level, target_x, target_y);
             if (square < 0 || (square & 0xf0) != 0x20) return 0;

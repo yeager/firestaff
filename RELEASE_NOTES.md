@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB preserves absolute rotation through bounded two-hop silent teleporters.
 - CSB Modern renders the sculpted Sceptre of Lyf on the floor and in flight.
 - CSB follows two silent relative teleporters for levitating Chaos groups in bounded corridor cases.
 - CSB Modern adapts scene resolution from native output using GPU timings when available.
