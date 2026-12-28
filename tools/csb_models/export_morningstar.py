@@ -19,7 +19,7 @@ def main():
                                  "rabbit_foot", "rope", "dawn_mirror", "moonstone", "pendant",
                                  "magical_box", "ashes", "bones", "corbum", "amulet", "key",
                                  "coin_stamp", "waterskin_strap", "flask_stop", "corn_husk", "corn_far",
-                                 "cheese_wax", "cheese_far", "apple_stem", "apple_far", "bread", "worm_round", "worm_round_far", "screamer_slice",
+                                 "cheese_wax", "cheese_far", "apple_stem", "apple_far", "bread", "bread_far", "worm_round", "worm_round_far", "screamer_slice",
                                  "screamer_slice_far", "shank_bone", "shank_far", "dragon_steak",
                                  "dragon_steak_far", "chest_far", "gem", "round_potion"))
     parser.add_argument("--bob", default="bob")
@@ -29,8 +29,10 @@ def main():
     steak = model in ("dragon_steak", "dragon_steak_far")
     slice_sides = {"screamer_slice": 64, "screamer_slice_far": 16}.get(model)
     obj = args.work_dir / (model + ".obj")
-    source = pathlib.Path(__file__).with_name(model + ".pipe")
-    subprocess.run([args.bob, "eval", "-q", "--scene", "--out", str(obj),
+    bread = model in ("bread", "bread_far")
+    source = pathlib.Path(__file__).with_name(("bread" if bread else model) + ".pipe")
+    settings = ["--set", "_distant=1"] if model == "bread_far" else []
+    subprocess.run([args.bob, "eval", "-q", "--scene", *settings, "--out", str(obj),
                     str(source)], check=True)
     vertices, triangles = [], []
     # Cap centres are export-only vertices. A later OBJ object continues
@@ -123,7 +125,7 @@ def main():
         materials = {"slice_body": 0}
     elif model in ("worm_round", "worm_round_far"):
         materials = {"rounds": 0}
-    elif model == "bread":
+    elif bread:
         materials = {"loaf": 0}
     elif model in ("apple_stem", "apple_far"):
         materials = {"skin": 0, "stem": 2, "leaves": 3}
@@ -164,8 +166,8 @@ def main():
             if len(indices) < 3 or min(indices) < 0 or max(indices) >= len(source_indices):
                 raise ValueError("Invalid face")
             indices = [source_indices[j] for j in indices]
-            cap = len(indices) > 4 and (slice_sides or steak or model in (
-                "bread", "gem", "round_potion", "corn_far", "cheese_far", "chest_far", "shank_far", "apple_far"))
+            cap = len(indices) > 4 and (slice_sides or steak or bread or model in (
+                "gem", "round_potion", "corn_far", "cheese_far", "chest_far", "shank_far", "apple_far"))
             if cap:
                 # Fan out from an interior point and verify the winding
                 # even where the food profile is concave.
@@ -182,7 +184,7 @@ def main():
                          u[0]*v[1]-u[1]*v[0])
                 if cap and steak and cross[0]*p[0] <= 0:
                     raise ValueError("Reversed steak cap")
-                if cap and model in ("bread", "gem") and cross[2]*p[2] <= 0:
+                if cap and (bread or model == "gem") and cross[2]*p[2] <= 0:
                     raise ValueError(f"Reversed {model} cap")
                 if cap and slice_sides and cross[1]*(p[1]-11.5) <= 0:
                     raise ValueError("Reversed slice cap")
@@ -311,7 +313,7 @@ def main():
                             side = abs(math.cos(angle))
                             band = 2 if side > 0.95 or row >= 38 else (
                                 1 if side > 0.79 or row in (26, 37) else 0)
-                    elif model == "bread":
+                    elif bread:
                         # G524 has a raised lip and a darker lower crust.
                         # Retain the three scores from the DM1 bread study.
                         # C170 shows the cut crumb face.
@@ -651,7 +653,7 @@ def main():
         if len(edges) != 3*len(triangles) or any((v,u) not in edges for u,v in edges):
             raise ValueError(f"{model} has an open or reversed edge in a capped loft")
     food_heights = {"apple_far": 13, "shank_far": 11,
-                    "cheese_far": 15, "corn_far": 10, "bread": 16, "worm_round": 23, "worm_round_far": 23,
+                    "cheese_far": 15, "corn_far": 10, "bread": 16, "bread_far": 16, "worm_round": 23, "worm_round_far": 23,
                     "screamer_slice": 23,
                     "screamer_slice_far": 23, "dragon_steak": 10, "dragon_steak_far": 10}
     if model in food_heights and vertices:

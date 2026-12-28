@@ -11042,3 +11042,5 @@ through $D1F6. Interactive native movement remains under verification.
 - CSB Modern reports consistent panoramic framebuffer sizes at odd window dimensions.
 
 - CSB Modern preserves apple leaves at lower geometry cost in the distance.
+
+- CSB Modern preserves bread crust scores at lower distance geometry cost.

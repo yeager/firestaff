@@ -4991,3 +4991,7 @@ adaptive scaler and effects enabled.
 ## CSB G526 apple distance transition
 
 Review natural throws and leaf depth, and measure sustained frame times.
+
+## CSB G524 bread distance transition
+
+Review natural throws and crust depth, and measure sustained frame times.

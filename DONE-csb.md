@@ -15773,3 +15773,11 @@ Both editions matched 247 silhouette samples. The overhead test confirms
 both leaves and stalk remain visible. Controlled GL verified D1/D2/D1
 restoration. CSB shared-item and DM1 food CPU/GL tests passed.
 Natural throws and sustained performance remain open.
+
+## CSB G524 bread distance detail
+
+GPT-6.3 Astra authored a 936-triangle far mesh versus 2,376 near.
+Both editions matched 432 silhouette samples. Overhead tests verified
+three recessed crust scores. Controlled GL verified D1/D2/D1 restoration.
+CSB shared-item and DM1 food CPU/GL tests passed. Natural throws and
+sustained performance remain open.

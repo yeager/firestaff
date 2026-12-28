@@ -26,7 +26,13 @@ def ring(t,s) = [(x+(a-x)*t-12+s*(5-x),
                   11.6*t-5.8,
                   15.5-y-(b-y)*t-s*(10-y)-w*(0.66*groove(t,x)+0.08*sin(x*3+13*t)))
                  for (x,y,a,b,w) in _rim]
-loaf = loft([ring(0,0.087),ring(0.007,0.025)]+
-            [ring(0.014+i*0.035,0) for i in range(28)]+
-            [ring(0.98,0.01),ring(0.992,0.044),ring(1,0.12)])
+# At C14 the end profiles and cut face remain unchanged. Concentrate
+# the intermediate sections around the three diagonal scores.
+_distant = 0
+_scores = [0.014,0.18,0.24,0.30,0.46,0.52,0.58,0.73,0.79,0.85]
+_middle = _scores if _distant else [0.014+i*0.035 for i in range(28)]
+_lip = [] if _distant else [ring(0.007,0.025)]
+_heel = [] if _distant else [ring(0.992,0.044)]
+loaf = loft([ring(0,0.087)]+_lip+[ring(t,0) for t in _middle]+
+            [ring(0.98,0.01)]+_heel+[ring(1,0.12)])
     | mat("loaf",color="#8c5126",roughness=0.84)

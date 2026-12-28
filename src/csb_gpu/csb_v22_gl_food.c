@@ -21,6 +21,7 @@ typedef struct { unsigned short a, b, c; unsigned char material; } FoodFace;
 #include "csb_v22_dragon_steak_far_mesh.inc"
 #include "csb_v22_shank_far_mesh.inc"
 #include "csb_v22_apple_far_mesh.inc"
+#include "csb_v22_bread_far_mesh.inc"
 
 static unsigned shank_band(unsigned band, float col, float h, float z)
 {
@@ -115,7 +116,8 @@ static int shank_build(const DM1ModernCreatureMesh *mesh, float *vertices,
  * G0237:244 and G0209:1490 select G565 for C175. The fork visible
  * on G047 runs across the cut above the pale lower rim. */
 enum { CUT_BREAD, CUT_SLICE, CUT_WORM, CUT_STEAK, CUT_SLICE_FAR,
-       CUT_WORM_FAR, CUT_CORN_FAR, CUT_CHEESE_FAR, CUT_STEAK_FAR, CUT_SHANK_FAR, CUT_APPLE_FAR };
+       CUT_WORM_FAR, CUT_CORN_FAR, CUT_CHEESE_FAR, CUT_STEAK_FAR, CUT_SHANK_FAR, CUT_APPLE_FAR,
+       CUT_BREAD_FAR };
 
 static int cut_food_build(int index, float *vertices, size_t capacity, int *vertex_count)
 {
@@ -141,7 +143,8 @@ static int cut_food_build(int index, float *vertices, size_t capacity, int *vert
         {dragon_steak_far_points,dragon_steak_far_faces,
          sizeof(dragon_steak_far_faces)/sizeof(FoodFace),25,10,10,8},
         {shank_far_points,shank_far_faces,sizeof(shank_far_faces)/sizeof(FoodFace),23,9,11,8},
-        {apple_far_points,apple_far_faces,sizeof(apple_far_faces)/sizeof(FoodFace),15,14,13,4}
+        {apple_far_points,apple_far_faces,sizeof(apple_far_faces)/sizeof(FoodFace),15,14,13,4},
+        {bread_far_points,bread_far_faces,sizeof(bread_far_faces)/sizeof(FoodFace),26,12,16,4}
     };
     const Point *points = food[index].points;
     const FoodFace *faces = food[index].faces;
@@ -402,6 +405,7 @@ static int distant_food_index(int subtype)
     switch (subtype) {
     case 29: return CUT_APPLE_FAR;
     case 30: return CUT_CORN_FAR;
+    case 31: return CUT_BREAD_FAR;
     case 32: return CUT_CHEESE_FAR;
     case 33: return CUT_SLICE_FAR;
     case 34: return CUT_WORM_FAR;
