@@ -71,6 +71,7 @@ int csb_v22_club_flight_transform(float *vertices, int vertex_count,
                                   int object_graphic, int projectile_graphic,
                                   int flip_flags, float x, float z);
 int csb_v22_staff_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_distant_staff_build(float *vertices, size_t capacity, int *vertex_count);
 int csb_v22_staff_textures(const uint8_t palette[16][3], uint8_t *color,
                            uint8_t *detail, size_t capacity);
 int csb_v22_mace_build(float *vertices, size_t capacity, int *vertex_count);
@@ -113,6 +114,7 @@ int csb_v22_rabbit_foot_build(float *vertices, size_t capacity, int *vertex_coun
 int csb_v22_rabbit_foot_textures(const uint8_t palette[16][3], uint8_t *color,
                                    uint8_t *detail, size_t capacity);
 int csb_v22_rope_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_distant_rope_build(float *vertices, size_t capacity, int *vertex_count);
 int csb_v22_rope_textures(const uint8_t palette[16][3], uint8_t *color,
                                    uint8_t *detail, size_t capacity);
 int csb_v22_dawn_mirror_build(float *vertices, size_t capacity, int *vertex_count);

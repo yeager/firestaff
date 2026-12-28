@@ -1,8 +1,11 @@
 # F31E/J G510, a single metal ferrule on a straight wooden shaft.
 # The shared projectile transform rotates about a two-pixel height.
 # End grain is dark from column 60. The last column is shadow only.
+# Preserve all axial stations and the quarter-turn highlight at C14.
+_distant = 0
+_sides = 12 if _distant else 24
 def wood(x,r,g) = [(x,(r+g*cos(5*t))*cos(t),2+(r+g*cos(5*t))*sin(t))
-    for t in [i*pi/12 for i in range(24)]]
+    for t in [i*pi/(_sides/2) for i in range(_sides)]]
 shaft = loft([wood(x,r,g) for (x,r,g) in [
     (-27,1.52,0),(-26.48,1.64,0),(-25.97,1.71,0.008),(-25.43,1.73,0.01),
     (-24.63,1.76,0.013),(-23.3,1.75,0.012),(-19,1.74,0.02),(-13,1.75,0.016),
@@ -14,7 +17,7 @@ shaft = loft([wood(x,r,g) for (x,r,g) in [
 # The ferrule reaches column 6 at the silhouette, column 5 at its crown.
 # The rolled edge returns inside the shaft, leaving no exposed seam.
 def metal(x,r,lip) = [(x+lip*cos(t)*cos(t),r*cos(t),2+r*sin(t))
-    for t in [i*pi/12 for i in range(24)]]
+    for t in [i*pi/(_sides/2) for i in range(_sides)]]
 ferrule = loft([metal(x,r,lip) for (x,r,lip) in [
     (-31.5,0.82,0),(-31.46,1.13,0),(-31.28,1.46,0),(-31.02,1.7,0),
     (-30.75,1.85,0),(-30.4,1.91,0),(-30.1,1.92,0),(-29.83,1.88,0),

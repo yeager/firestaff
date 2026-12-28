@@ -1421,31 +1421,50 @@ int main(void)
     for (int i = 0; i < 7; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[arrow_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[2*64+3] < detail[4*64+3]);
-    assert(!csb_v22_staff_build(front, 1, &n));
-    assert(csb_v22_staff_build(front, capacity, &n) && n == 5880);
-    assert(!csb_v22_staff_build(front, (size_t)n*8u-1, &n));
-    unsigned staff_bands = 0;
-    float ferrule_radius = 0, shaft_radius = 0;
-    float staff_left = 0, staff_right = 0;
-    for (int i = 0; i < n; ++i) {
-        const float *v = front+i*8;
-        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
-        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
-        unsigned band = (unsigned)(8*v[3]);
-        staff_bands |= 1u << band;
-        if (band >= 2) {
-            assert(v[0] < -0.27f);
-            ferrule_radius = fmaxf(ferrule_radius, fabsf(v[2]));
-        } else {
-            if (v[0] > 0.315f) assert(band == 1);
-            shaft_radius = fmaxf(shaft_radius, fabsf(v[2]));
+    for (int distant = 0; distant <= 1; ++distant) {
+        int (*build)(float *, size_t, int *) =
+            distant ? csb_v22_distant_staff_build : csb_v22_staff_build;
+        assert(!build(front, 1, &n));
+        assert(build(front, capacity, &n) && n == (distant ? 2952 : 5880));
+        assert(!build(front, (size_t)n*8u-1, &n));
+        unsigned staff_bands = 0;
+        float ferrule_radius = 0, shaft_radius = 0;
+        float staff_left = 0, staff_right = 0;
+        for (int i = 0; i < n; ++i) {
+            const float *v = front+i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+            unsigned band = (unsigned)(8*v[3]);
+            staff_bands |= 1u << band;
+            if (band >= 2) {
+                assert(v[0] < -0.27f);
+                ferrule_radius = fmaxf(ferrule_radius, fabsf(v[2]));
+            } else {
+                if (v[0] > 0.315f) assert(band == 1);
+                shaft_radius = fmaxf(shaft_radius, fabsf(v[2]));
+            }
+            staff_left = fminf(staff_left, v[0]); staff_right = fmaxf(staff_right, v[0]);
         }
-        staff_left = fminf(staff_left, v[0]); staff_right = fmaxf(staff_right, v[0]);
+        assert(fabsf(staff_left + 0.9f*31.5f/82) < 0.00001f);
+        assert(fabsf(staff_right - 0.9f*30.74f/82) < 0.00001f);
+        assert(staff_bands == 0x1f && ferrule_radius > shaft_radius && shaft_radius > 0.018f);
+        /* G510 has a single ferrule and a dark wooden end. The last
+         * column contains only a cast shadow. */
+        for (int row = 0; row < 4; ++row) {
+            for (int x = 0; x < 64; ++x) {
+                int band = -1;
+                int solid = !!isfinite(item_surface(front, n, x-31.5f, row-1.5f, 8, &band));
+                int end_row = row == 0 || row == 3;
+                assert(solid == (x >= end_row && x <= 62-end_row));
+                if (!solid) continue;
+                int expected = x < (end_row ? 7 : 6)
+                    ? (row == 3 ? 4 : row == 1 && x > 0 ? 3 : 2)
+                    : (row == 1 && x < 60 ? 0 : 1);
+                assert(band == expected);
+            }
+        }
     }
-    assert(fabsf(staff_left + 0.9f*31.5f/82) < 0.00001f);
-    assert(fabsf(staff_right - 0.9f*30.74f/82) < 0.00001f);
-    assert(staff_bands == 0x1f && ferrule_radius > shaft_radius && shaft_radius > 0.018f);
     assert(!csb_v22_staff_textures(palette, color, detail, 1));
     assert(csb_v22_staff_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
     const int staff_indices[] = {5,3,2,13,1};
@@ -1832,24 +1851,50 @@ int main(void)
     for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[foot_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[5*64+3] < detail[4*64+3] && detail[4*64+3] < detail[3]);
-    assert(!csb_v22_rope_build(front, 1, &n));
-    assert(csb_v22_rope_build(front, capacity, &n) && n == 5964);
-    assert(!csb_v22_rope_build(front, (size_t)n*8u-1, &n));
-    unsigned rope_bands = 0, rope_parts = 0;
-    for (int i = 0; i < n; ++i) {
-        const float *v = front+i*8;
-        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
-        assert(v[1] > 0 && v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
-        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        float column = 15.5f + v[0]*82/0.9f;
-        float row = 7 + v[2]*82/0.9f;
-        rope_bands |= 1u << (unsigned)(8*v[3]);
-        if (column > 24 && row > 13 && v[1] < 0.04f) rope_parts |= 1u;
-        if (column > 28 && row > 6 && v[1] > 0.09f) rope_parts |= 2u;
-        if (row < 0) rope_parts |= 4u;
-        if (column < 0) rope_parts |= 8u;
+    /* G571 sample spans, including the small gap by the raised end. */
+    static const int rope_spans[15][6] = {
+        {14,26,-1,-1,-1,-1},{10,28,-1,-1,-1,-1},{7,29,-1,-1,-1,-1},
+        {5,30,-1,-1,-1,-1},{4,17,21,21,24,30},{2,15,21,30,-1,-1},
+        {1,14,18,31,-1,-1},{0,11,16,31,-1,-1},{0,8,14,31,-1,-1},
+        {0,28,30,31,-1,-1},{0,27,29,30,-1,-1},{1,25,28,30,-1,-1},
+        {2,23,27,29,-1,-1},{4,18,25,28,-1,-1},{6,14,25,27,-1,-1}
+    };
+    for (int distant = 0; distant <= 1; ++distant) {
+        int (*build)(float *, size_t, int *) =
+            distant ? csb_v22_distant_rope_build : csb_v22_rope_build;
+        assert(!build(front, 1, &n));
+        assert(build(front, capacity, &n) && n == (distant ? 3972 : 5964));
+        assert(!build(front, (size_t)n*8u-1, &n));
+        unsigned rope_bands = 0, rope_parts = 0, rope_sides = 0;
+        for (int i = 0; i < n; ++i) {
+            const float *v = front+i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+            assert(v[1] > 0 && v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            float column = 15.5f + v[0]*82/0.9f;
+            float row = 7 + v[2]*82/0.9f;
+            unsigned band = (unsigned)(8*v[3]);
+            rope_bands |= 1u << band;
+            float side = (128*v[3]-16*band-1.5f)*(distant ? 8 : 12)/12;
+            assert(side >= 0 && side <= (distant ? 8 : 12) && side == floorf(side));
+            rope_sides |= 1u << (unsigned)side;
+            if (column > 24 && row > 13 && v[1] < 0.04f) rope_parts |= 1u;
+            if (column > 28 && row > 6 && v[1] > 0.09f) rope_parts |= 2u;
+            if (row < 0) rope_parts |= 4u;
+            if (column < 0) rope_parts |= 8u;
+        }
+        assert(rope_bands == 7 && rope_parts == 15);
+        assert(rope_sides == (distant ? 0x1ffu : 0x1fffu));
+        for (int row = 0; row < 15; ++row) {
+            const int *span = rope_spans[row];
+            for (int x = 0; x < 32; ++x) {
+                int solid = !!isfinite(item_surface(front, n, x-15.5f, row-7, 8, NULL));
+                assert(solid == ((x >= span[0] && x <= span[1]) ||
+                                 (x >= span[2] && x <= span[3]) ||
+                                 (x >= span[4] && x <= span[5])));
+            }
+        }
     }
-    assert(rope_bands == 7 && rope_parts == 15);
     assert(!csb_v22_rope_textures(palette, color, detail, 1));
     assert(csb_v22_rope_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
     const int rope_indices[] = {5,3,12,12,5,3,5,3};

@@ -15,10 +15,10 @@ def main():
                                  "stick", "stick_far", "throwing_star", "throwing_star_far",
                                  "dart", "dart_far", "flamitt", "crossbow", "crossbow_far",
                                  "bow", "bow_far", "dagger", "dagger_far", "axe", "slayer", "slayer_far",
-                                 "arrow", "arrow_far", "staff", "sword", "sword_far", "mace",
+                                 "arrow", "arrow_far", "staff", "staff_far", "sword", "sword_far", "mace",
                                  "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn", "wand", "ring",
                                  "complete_staff", "magnifier", "lock_picks", "choker",
-                                 "rabbit_foot", "rope", "dawn_mirror", "moonstone", "pendant",
+                                 "rabbit_foot", "rope", "rope_far", "dawn_mirror", "moonstone", "pendant",
                                  "magical_box", "ashes", "bones", "bones_far", "corbum", "amulet", "key",
                                  "coin_stamp", "waterskin_far", "waterskin_strap", "flask_stop", "corn_husk", "corn_far",
                                  "cheese_wax", "cheese_far", "apple_stem", "apple_far", "bread", "bread_far", "worm_round", "worm_round_far", "screamer_slice",
@@ -34,6 +34,8 @@ def main():
     bread = model in ("bread", "bread_far")
     round_bottle = model in ("round_potion", "round_potion_far")
     script, settings = {
+        "staff_far": ("staff", ["--set", "_distant=1"]),
+        "rope_far": ("rope", ["--set", "_distant=1"]),
         "crossbow_far": ("crossbow", ["--set", "_distant=1"]),
         "bow_far": ("bow", ["--set", "_distant=1"]),
         "dagger_far": ("dagger", ["--set", "_distant=1"]),
@@ -80,7 +82,7 @@ def main():
         materials = {"shaft": 0, "socket": 1, "head": 2, "vanes": 4, "nock": 6}
     elif model in ("arrow", "arrow_far"):
         materials = {"shaft": 0, "socket": 3, "head": 2, "vanes": 4, "nock": 6}
-    elif model == "staff":
+    elif model in ("staff", "staff_far"):
         materials = {"shaft": 0, "ferrule": 2}
     elif model in ("sword", "sword_far"):
         materials = {"blade": 0, "guard": 2, "pommel": 4, "grip": 6}
@@ -112,7 +114,7 @@ def main():
         materials = {"back": 0, "front": 1, "stone": 2, "bars": 4}
     elif model == "rabbit_foot":
         materials = {"paw": 0, "cap": 4, "loop": 5}
-    elif model == "rope":
+    elif model in ("rope", "rope_far"):
         materials = {"coil": 0}
     elif model == "dawn_mirror":
         materials = {"frame": 0, "handle": 2}
@@ -190,7 +192,7 @@ def main():
             cap = len(indices) > 4 and (slice_sides or steak or bread or round_bottle or model in (
                 "gem", "slayer_far", "arrow_far", "dart_far", "throwing_star_far", "stone_club_far", "wood_club_far",
                 "crossbow_far", "bow_far", "stick_far", "sword_far", "dagger_far", "corn_far", "cheese_far", "chest_far",
-                "shank_far", "apple_far", "waterskin_far"))
+                "staff_far", "shank_far", "apple_far", "waterskin_far"))
             if cap:
                 # Fan out from an interior point and verify the winding
                 # even where the food profile is concave.
@@ -501,7 +503,7 @@ def main():
                             band = 3
                         elif x > 7 and abs(z-0.46*x+1.47) < 0.51:
                             band = 1
-                    elif model == "rope":
+                    elif model in ("rope", "rope_far"):
                         # G571 has lit ridges and dark seams between turns.
                         length = math.sqrt(sum(t*t for t in cross))
                         band = 2 if cross[1] < 0.13*length else int(cross[2] > 0.04*length)
@@ -578,7 +580,7 @@ def main():
                                 band = 3
                         else:
                             band = 5 if z > 1 or x > 30.52 else 4
-                    elif model == "staff":
+                    elif model in ("staff", "staff_far"):
                         # G510 highlights the upper left quadrant in row 1.
                         # The wooden end from column 60 is uniformly dark.
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))

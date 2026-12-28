@@ -44,5 +44,7 @@ _path = [
     (24.61,5.41,9.22,1.26),(26.12,5.41,9.56,1.21),
     (27.6,5.76,9.61,1.14),(28.79,6.49,9.57,1.07),
     (29.76,7.72,9.5,0.92)]
+# Retain all 83 stations. Eight sides preserve the G571 openings at C14.
+_distant = 0
 coil = tube([(x-15.5,7-y,z) for (x,y,z,r) in _path],
-    [r for (x,y,z,r) in _path],segs=12) | mat("coil",color="#914800")
+    [r for (x,y,z,r) in _path],segs=8 if _distant else 12) | mat("coil",color="#914800")

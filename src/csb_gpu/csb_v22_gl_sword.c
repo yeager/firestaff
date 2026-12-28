@@ -350,21 +350,12 @@ int csb_v22_wood_club_textures(const uint8_t palette[16][3], uint8_t *color,
 #include "csb_v22_bow_mesh.inc"
 #include "csb_v22_bow_far_mesh.inc"
 
-static void bow_triangle(float *triangle, const SwordPoint *points,
-    int a, int b, int c, int strip)
-{
-    sword_triangle(triangle, points[a], points[b], points[c], 0);
-    /* Split each metal-mask band into two 16-texel palette strips. */
-    for (int j = 0; j < 3; ++j)
-        triangle[j*8+3] = 0.125f*strip + 0.5f*triangle[j*8+3];
-}
-
 int csb_v22_bow_build(float *vertices, size_t capacity, int *vertex_count)
 {
     size_t faces = sizeof(bow_faces)/sizeof(bow_faces[0]);
     if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
     for (size_t i = 0; i < faces; ++i) {
-        bow_triangle(vertices+i*24u, bow_points,
+        weapon_strip_triangle(vertices+i*24u, bow_points,
             bow_faces[i].a, bow_faces[i].b, bow_faces[i].c, bow_faces[i].material);
     }
     *vertex_count = (int)(faces*3u);
@@ -376,7 +367,7 @@ int csb_v22_distant_bow_build(float *vertices, size_t capacity, int *vertex_coun
     size_t faces = sizeof(bow_far_faces)/sizeof(bow_far_faces[0]);
     if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
     for (size_t i = 0; i < faces; ++i) {
-        bow_triangle(vertices+i*24u, bow_far_points,
+        weapon_strip_triangle(vertices+i*24u, bow_far_points,
             bow_far_faces[i].a, bow_far_faces[i].b, bow_far_faces[i].c, bow_far_faces[i].material);
     }
     *vertex_count = (int)(faces*3u);
@@ -411,7 +402,7 @@ int csb_v22_crossbow_build(float *vertices, size_t capacity, int *vertex_count)
     size_t faces = sizeof(crossbow_faces)/sizeof(crossbow_faces[0]);
     if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
     for (size_t i = 0; i < faces; ++i) {
-        bow_triangle(vertices+i*24u, crossbow_points, crossbow_faces[i].a,
+        weapon_strip_triangle(vertices+i*24u, crossbow_points, crossbow_faces[i].a,
             crossbow_faces[i].b, crossbow_faces[i].c, crossbow_faces[i].material);
     }
     *vertex_count = (int)(faces*3u);
@@ -423,7 +414,7 @@ int csb_v22_distant_crossbow_build(float *vertices, size_t capacity, int *vertex
     size_t faces = sizeof(crossbow_far_faces)/sizeof(crossbow_far_faces[0]);
     if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
     for (size_t i = 0; i < faces; ++i) {
-        bow_triangle(vertices+i*24u, crossbow_far_points, crossbow_far_faces[i].a,
+        weapon_strip_triangle(vertices+i*24u, crossbow_far_points, crossbow_far_faces[i].a,
             crossbow_far_faces[i].b, crossbow_far_faces[i].c, crossbow_far_faces[i].material);
     }
     *vertex_count = (int)(faces*3u);
@@ -934,18 +925,27 @@ int csb_v22_club_flight_transform(float *vertices, int vertex_count,
  * including Sling, to aspect 11. DUNVIEW.C G0209:1435 and F0115:4927-4933
  * add 12 to DEFS.H M612:2391. G510 has one ferrule at the left. */
 #include "csb_v22_staff_mesh.inc"
+#include "csb_v22_staff_far_mesh.inc"
 
 int csb_v22_staff_build(float *vertices, size_t capacity, int *vertex_count)
 {
     size_t faces = sizeof(staff_faces)/sizeof(staff_faces[0]);
     if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
     for (size_t i = 0; i < faces; ++i) {
-        float *triangle = vertices+i*24u;
-        sword_triangle(triangle, staff_points[staff_faces[i].a],
-                       staff_points[staff_faces[i].b], staff_points[staff_faces[i].c], 0);
-        /* Split each metal-mask band into two 16-texel palette strips. */
-        for (int j = 0; j < 3; ++j)
-            triangle[j*8+3] = 0.125f*staff_faces[i].material + 0.5f*triangle[j*8+3];
+        weapon_strip_triangle(vertices+i*24u, staff_points, staff_faces[i].a,
+            staff_faces[i].b, staff_faces[i].c, staff_faces[i].material);
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_distant_staff_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(staff_far_faces)/sizeof(staff_far_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        weapon_strip_triangle(vertices+i*24u, staff_far_points, staff_far_faces[i].a,
+            staff_far_faces[i].b, staff_far_faces[i].c, staff_far_faces[i].material);
     }
     *vertex_count = (int)(faces*3u);
     return 1;
@@ -1342,26 +1342,43 @@ int csb_v22_rabbit_foot_textures(const uint8_t palette[16][3], uint8_t *color,
  * DUNVIEW.C G0209:1496 adds 73 to M612 for G571. F0142:1226
  * retains this aspect in flight. M564 entry 136 names the Rope. */
 #include "csb_v22_rope_mesh.inc"
+#include "csb_v22_rope_far_mesh.inc"
+
+static void rope_triangle(float *triangle, const SwordPoint *points,
+    unsigned a, unsigned b, unsigned c, int material, unsigned sides, size_t count)
+{
+    sword_triangle(triangle, points[a], points[b], points[c], 0);
+    /* Both Bob tubes use the same twelve-texel circumference. Unwrap
+     * the final segment onto the right edge of the same palette strip. */
+    const unsigned index[3] = {a, b, c};
+    int seam = a%sides == sides-1 || b%sides == sides-1 || c%sides == sides-1;
+    for (int j = 0; j < 3; ++j) {
+        unsigned side = index[j]%sides;
+        if (seam && !side) side = sides;
+        triangle[j*8+3] = (16*material + 1.5f + 12.0f*side/sides)/128.0f;
+        triangle[j*8+4] = 0.02f + 0.96f*(index[j]/sides)/(count/sides-1);
+    }
+}
 
 int csb_v22_rope_build(float *vertices, size_t capacity, int *vertex_count)
 {
     size_t faces = sizeof(rope_faces)/sizeof(rope_faces[0]);
     if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
     for (size_t i = 0; i < faces; ++i) {
-        float *triangle = vertices+i*24u;
-        sword_triangle(triangle, rope_points[rope_faces[i].a],
-                       rope_points[rope_faces[i].b],
-                       rope_points[rope_faces[i].c], 0);
-        /* Bob emits 12 points per cross-section. Unwrap the final
-         * segment onto the right edge of the same palette strip. */
-        const unsigned index[3] = {rope_faces[i].a, rope_faces[i].b, rope_faces[i].c};
-        int seam = index[0]%12 == 11 || index[1]%12 == 11 || index[2]%12 == 11;
-        for (int j = 0; j < 3; ++j) {
-            unsigned side = index[j]%12;
-            if (seam && !side) side = 12;
-            triangle[j*8+3] = (16*rope_faces[i].material + 1.5f + side)/128.0f;
-            triangle[j*8+4] = 0.02f + 0.96f*(index[j]/12)/(sizeof(rope_points)/sizeof(rope_points[0])/12-1);
-        }
+        rope_triangle(vertices+i*24u, rope_points, rope_faces[i].a, rope_faces[i].b,
+            rope_faces[i].c, rope_faces[i].material, 12, sizeof(rope_points)/sizeof(rope_points[0]));
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_distant_rope_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(rope_far_faces)/sizeof(rope_far_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        rope_triangle(vertices+i*24u, rope_far_points, rope_far_faces[i].a, rope_far_faces[i].b,
+            rope_far_faces[i].c, rope_far_faces[i].material, 8, sizeof(rope_far_points)/sizeof(rope_far_points[0]));
     }
     *vertex_count = (int)(faces*3u);
     return 1;

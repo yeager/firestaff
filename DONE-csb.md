@@ -16449,3 +16449,34 @@ white and gray. ReDMCSB CEDTDATA G2256 and F7072/F7030 place the outer
 white strips at rows 48–49 and 148–149, with gray inside. Correcting the
 test samples removes that contradictory assertion. The registered English
 handoff completes with 28 other failures remaining, down from 29.
+
+
+## CSB G571 Rope at C14
+
+Both original F31 editions decode the same 32 by 15 coil (4cf4dea6).
+The distant Bob tube keeps all 83 stations and reduces the cross section
+from twelve sides to eight. Both meshes reproduce all 355 occupied and
+125 empty sample centres, including the small opening by the raised end.
+The same twelve-texel wrap places all 332 shared strand coordinates at
+identical positions. The distant mesh uses 1,324 triangles instead of
+1,988. The near packet and 76 prior exports remained byte-identical.
+
+The floor and fixed flight views restored the near frame after D2 on
+X11 and software GL in both editions. All 180 floor routes, shared
+geometry and DM1 item checks passed.
+
+
+## CSB G510 Staff at C14
+
+Both original F31 editions decode the same 64 by 4 aspect (dffa179e).
+The Bob mesh keeps all shaft and ferrule sections and reduces the
+circumference from 24 sides to 12. Both shapes reproduce all 248
+occupied palette samples and eight empty samples after excluding
+the cast shadow. The distant mesh uses 984 triangles instead of 1,960.
+The near packet, both bow and crossbow packets at both distances and
+77 prior mesh exports remained byte-identical.
+
+A local GL harness checked subtypes 4, 29, 34, 37, 38 and 39 in fixed
+flight and on the floor. Every near frame returned after D2 on X11 and
+software GL in both editions. All 180 floor routes, shared geometry
+and DM1 item checks passed.
