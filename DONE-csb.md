@@ -16889,3 +16889,18 @@ The change improves mid-distance legibility but leaves a substantial
 brightness difference. Original F31E/J wide floor and shared-output GL
 tests and the normal-filter GPU test passed on software GL. Continuous
 movement and other lighting conditions still need visual review.
+## CSB G564 Horn of Fear at C14
+
+Both original F31 editions agree on G564 (32 by 14, pixel FNV-1a
+d591863d) and G046 (383cbce1, icon 135). Both Bob meshes have a
+watertight body and bell. The distance mesh preserves the rolled rim
+and recessed throat with 1,412 triangles versus 1,940. GCC and Clang
+checks matched the contour at all 448 samples, including the dark
+opening and excluding the trailing cast shadow. Both meshes project
+identical palette bands. Of the 209 covered samples, 84 differ in
+shade from G564. The near packet and repeat exports were byte-identical.
+
+Controlled F31E/J X11 and software GL checks restored the near frames
+exactly after D2 on the floor and in fixed flight. A separate F31E trace
+confirmed 5,820 to 4,236 vertices and back on both paths. All 180 floor
+routes and wide projectile readback checks passed.

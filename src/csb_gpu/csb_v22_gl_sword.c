@@ -1153,6 +1153,7 @@ int csb_v22_dragon_spit_textures(const uint8_t palette[16][3], uint8_t *color,
  * F31E M564 entry 135 names the Horn of Fear. G0238:306 and
  * F0142:1219-1226 keep the same object aspect in flight. */
 #include "csb_v22_horn_mesh.inc"
+#include "csb_v22_horn_far_mesh.inc"
 
 int csb_v22_horn_build(float *vertices, size_t capacity, int *vertex_count)
 {
@@ -1162,6 +1163,18 @@ int csb_v22_horn_build(float *vertices, size_t capacity, int *vertex_count)
         sword_triangle(vertices+i*24u, horn_points[horn_faces[i].a],
                        horn_points[horn_faces[i].b],
                        horn_points[horn_faces[i].c], horn_faces[i].material);
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_distant_horn_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(horn_far_faces)/sizeof(horn_far_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i)
+        sword_triangle(vertices+i*24u, horn_far_points[horn_far_faces[i].a],
+                       horn_far_points[horn_far_faces[i].b],
+                       horn_far_points[horn_far_faces[i].c], horn_far_faces[i].material);
     *vertex_count = (int)(faces*3u);
     return 1;
 }

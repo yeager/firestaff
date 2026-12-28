@@ -17,7 +17,7 @@ def main():
                                  "bow", "bow_far", "dagger", "dagger_far", "axe", "slayer", "slayer_far",
                                  "arrow", "arrow_far", "staff", "staff_far", "sword", "sword_far", "mace",
                                  "vorpal_blade", "vorpal_blade_far", "serpent_staff", "serpent_staff_far", "sceptre", "sceptre_far",
-                                 "dragon_spit", "dragon_spit_far", "horn", "wand", "ring",
+                                 "dragon_spit", "dragon_spit_far", "horn", "horn_far", "wand", "ring",
                                  "complete_staff", "magnifier", "lock_picks", "lock_picks_far", "choker", "choker_far",
                                  "rabbit_foot", "rope", "rope_far", "dawn_mirror", "dawn_mirror_far", "moonstone", "moonstone_far", "pendant", "pendant_far",
                                  "magical_box", "ashes", "ashes_far", "bones", "bones_far", "corbum", "corbum_far", "amulet", "key",
@@ -35,6 +35,7 @@ def main():
     bread = model in ("bread", "bread_far")
     round_bottle = model in ("round_potion", "round_potion_far")
     script, settings = {
+        "horn_far": ("horn", ["--set", "_distant=1"]),
         "dragon_spit_far": ("dragon_spit", ["--set", "_distant=1"]),
         "sceptre_far": ("sceptre", ["--set", "_distant=1"]),
         "ashes_far": ("ashes", ["--set", "_distant=1"]),
@@ -109,7 +110,7 @@ def main():
                      "upper": 0, "lower": 0, "stone": 2}
     elif model in ("dragon_spit", "dragon_spit_far"):
         materials = {"rod": 0, "socket": 1, "lip": 1, "rim": 1, "tip": 2}
-    elif model == "horn":
+    elif model in ("horn", "horn_far"):
         materials = {"body": 0, "bell": 2}
     elif model == "wand":
         materials = {"wand": 0}
@@ -204,7 +205,7 @@ def main():
             cap = len(indices) > 4 and (slice_sides or steak or bread or round_bottle or model in (
                 "gem", "slayer_far", "arrow_far", "dart_far", "throwing_star_far", "stone_club_far", "wood_club_far",
                 "crossbow_far", "bow_far", "stick_far", "sword_far", "dagger_far", "corn_far", "cheese_far", "chest_far",
-                "dragon_spit_far", "sceptre_far", "ashes_far", "corbum_far", "pendant_far", "moonstone_far", "choker_far", "lock_picks_far", "dawn_mirror_far", "vorpal_blade_far",
+                "horn_far", "dragon_spit_far", "sceptre_far", "ashes_far", "corbum_far", "pendant_far", "moonstone_far", "choker_far", "lock_picks_far", "dawn_mirror_far", "vorpal_blade_far",
                 "serpent_staff_far", "staff_far", "shank_far", "apple_far", "waterskin_far"))
             if cap:
                 # Fan out from an interior point and verify the winding
@@ -527,7 +528,7 @@ def main():
                             band = 2
                         elif 2.5 < column < 18.5:
                             band = 1
-                    elif model == "horn":
+                    elif model in ("horn", "horn_far"):
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
                         if material == 0:
                             # Alternating raised bands on G564.

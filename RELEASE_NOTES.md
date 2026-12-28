@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern preserves the Horn of Fear’s recessed opening and raised bands with 27% fewer triangles at distance.
 - CSB Modern preserves Dragon Spit’s turned grip and flared tip with 39% fewer triangles at distance.
 - CSB Modern preserves the forked setting and stone of the Sceptre of Lyf with 31% fewer triangles at distance.
 - CSB Modern preserves both ash ridges and the scattered ash with 28% fewer triangles at distance.
