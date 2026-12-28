@@ -1,4 +1,5 @@
 # Unreleased development notes
+- DM1 Modern restores Mummy linen, Screamer foliage and other creature surface details in OpenGL 32:9 side views.
 - DM1 Modern restores surface detail on Gold Keys and other floor items in OpenGL 32:9 side views.
 - DM1 Modern skips the 32:9 side view when the floor records disagree about whether an item is alone.
 - DM1 Modern hides 32:9 side views when the original Mummy or Vexirk group records disagree with their active owners.

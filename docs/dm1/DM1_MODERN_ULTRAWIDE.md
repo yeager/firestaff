@@ -705,6 +705,32 @@ half the mesh in the first two views and all of it in the third. From
 draw then owned the scene and the side pass was rejected. The test
 compares the central canvas byte for byte with the fitted view.
 
+## Creature surface detail
+
+The CPU renderer uses material 4 normal and roughness maps on creature
+meshes and gives some surfaces a separate treatment. For example, G613
+uses a cloth atlas and G603 uses bark and foliage. OpenGL previously
+required a central writer mask for these effects. The lateral renderer
+admits unmasked creature meshes as material 6. The shader now recognizes
+this combination while keeping central sprite sampling tied to the mask.
+Ruster chitin and Demon skin also select their own relief instead of the
+woven cloth branch.
+
+The following controlled map 1 checks compare the original PC34 groups
+at 2136×600. Errors are mean absolute differences per RGB channel on
+CPU creature pixels. The two meshes and their surface treatments are
+Modern interpretations. PC34 has no original side viewport.
+
+| Graphic | Party | Update | CPU samples | Before | After | Samples changed by detail |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| G603 | (6,24,N) | 2 | 30,337 | 1.924 | 0.028 | 28,501 |
+| G613 | (26,17,W) | 1 | 7,199 | 6.030 | 0.916 | 4,331 |
+
+Each regression compares the normal OpenGL render to a second render
+with mesh detail disabled. The detailed render must change creature
+samples, match CPU more closely and stay within two bytes per channel
+on average. The linen atlas remains active at zero detail strength.
+
 ## Standing Screamers in the side bands
 
 The renderer accepts a centred Screamer or a pair with member zero in
@@ -776,7 +802,8 @@ reuse the image. No side-band action or hit target is added.
 The test recruits Tiggy through the mirror and controls entry to map 1
 at (26,17,W). Native idle updates move Mummy 0x1005. At a 1600×450
 drawable the side target is 2136×600. The GPU comparison uses the same
-scene without the mesh. The CPU reference uses a 712×200 material page.
+scene without the mesh. The first update compares CPU and OpenGL at
+2136×600. The remaining poses use a 712×200 CPU material page.
 
 | Update | Mummy position | Facing | Right band |
 | --- | --- | --- | --- |

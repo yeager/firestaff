@@ -118,8 +118,12 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                      lateralExpected==603?6:lateralExpected==605?7:lateralExpected==607?8:
                      lateralExpected==658?22:(lateralExpected==601 || lateralExpected==602)?5:0;
         int exactCreature=(creature>=5 && creature<=8) || creature==22;
+        /* Match individual CPU and GL pixels for the first visible
+         * Mummy and the lone Screamer on map 1. */
+        int surfaceProbe=(creature==10 && sideX==24 && sideZ==13) ||
+                         (creature==6 && !sidePair && sideX==5 && sideZ==23);
         const int unit=width/712;
-        const int referenceScale=(exactItem || exactCreature) && unit==3 ? 3 : 1;
+        const int referenceScale=(exactItem || exactCreature || surfaceProbe) && unit==3 ? 3 : 1;
         const int scale=unit/referenceScale,w=712*referenceScale,h=200*referenceScale;
         size_t n=(size_t)w*h;
         float *buf=calloc(n*9u,sizeof(*buf));
@@ -219,7 +223,7 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
             static Dm1ModernScene empty;
             const Dm1ModernPrimitive *p=scene->primitives;
             uint8_t *base=malloc((size_t)width*height*4u);
-            unsigned object=0,changed=0,differences=0,itemError=0;
+            unsigned object=0,changed=0,differences=0,meshError=0;
             empty=*scene;empty.primitiveCount=0;
             if(creature){
                 for(int i=0;i<scene->primitiveCount;i++,p++){
@@ -278,8 +282,8 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                 int at=y*width+x;
                 int delta=memcmp(rgba+4*at,base+4*at,3)!=0;
                 int hit=ids[(y/scale)*w+x/scale]==(creature?6u:13u);
-                if(exactItem && scale==1 && hit)
-                    for(int c=0;c<3;c++)itemError+=abs((int)rgba[4*at+c]-cpu[4*at+c]);
+                if((exactItem || surfaceProbe) && scale==1 && hit)
+                    for(int c=0;c<3;c++)meshError+=abs((int)rgba[4*at+c]-cpu[4*at+c]);
                 if((hit || delta) && (x>=196*unit && x<516*unit))exit(1);
                 if((creature || lateralExpected==553 || exactItem) && (hit || delta) &&
                    (x<196*unit)!=sideLeft)exit(1);
@@ -289,19 +293,22 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
             }
             fprintf(stderr,"G%d side mesh CPU samples=%u GPU changes=%u\n",
                     lateralExpected,object,changed);
-            if(lateralExpected==561 && unit==3){
-                /* G561 is an unmasked material-13 mesh. Turning off
-                 * normal and roughness detail must affect the key even
-                 * without a central F0115 visibility texture. */
-                unsigned detailed=0;
+            if((surfaceProbe || lateralExpected==561) && unit==3){
+                /* Unmasked G561 metal, G613 linen and G603 foliage
+                 * still use mesh detail. Compare the two creature
+                 * surfaces to CPU at the same sample locations. */
+                unsigned detailed=0,flatError=0;
                 empty=*scene;empty.creatureMeshDetailStrength=0.0f;
                 if(!dm1_modern_gl_adapter_lateral(user,&empty,camera,revision,width,height,
                                                    base,exposure))exit(1);
-                for(size_t j=0;j<n;j++)
-                    if(ids[j]==13 && memcmp(rgba+4*j,base+4*j,3))detailed++;
-                fprintf(stderr,"G561 detail changes=%u of %u, RGB error=%u\n",
-                        detailed,object,itemError);
-                if(!detailed)exit(1);
+                for(size_t j=0;j<n;j++)if(ids[j]==(creature?6:13)){
+                    detailed+=memcmp(rgba+4*j,base+4*j,3)!=0;
+                    for(int c=0;c<3;c++)flatError+=abs((int)base[4*j+c]-cpu[4*j+c]);
+                }
+                fprintf(stderr,"G%d detail changes=%u of %u, RGB error=%u without=%u\n",
+                        lateralExpected,detailed,object,meshError,flatError);
+                if(!detailed || (surfaceProbe && (meshError>=flatError || meshError>3*2*object)))
+                    exit(1);
             }
             if(lateralExpected==508){
                 /* Remove only (17,2) in the CPU control. In the native
@@ -320,7 +327,7 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                  * most objects and two for bright metal highlights. */
                 unsigned limit=(lateralExpected==508 || lateralExpected==514)?2:1;
                 if(object<(lateralExpected==508?250u:40u) || changed*10<9*object ||
-                   itemError>3*limit*object)exit(1);
+                   meshError>3*limit*object)exit(1);
             }
             if(exactCreature && unit==3){
                 /* Floor contact shadows also change RGB outside the mesh.

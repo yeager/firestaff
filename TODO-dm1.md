@@ -191,6 +191,9 @@ Review kinetic scaling for other materials and CSB.
 
 ## Modern 32:9 side creatures
 
+Compare surface detail during movement at higher side resolutions.
+The matching CPU and OpenGL colour checks use 2136×600.
+
 Exercise the raw GROUP slot checks through a live map transition.
 Existing failure cases deliberately perturb individual records.
 Verify a left-side Mummy approach and attacks for both Mummies and

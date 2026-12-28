@@ -456,6 +456,14 @@ verified six CPU and OpenGL poses of 0x104a across both bands. The
 mesh followed the active turn on update 61 and remained visible after
 Tiggy cast Um Ful. The opposite band and central canvas stayed unchanged.
 
+## Modern 32:9 creature surface detail
+
+The [map 1 comparison](docs/dm1/DM1_MODERN_ULTRAWIDE.md#creature-surface-detail)
+checks the same pixels on CPU and OpenGL for a Screamer and Mummy.
+OpenGL now applies material detail without a central visibility mask.
+Mean RGB channel errors fell from 1.924 to 0.028 for the Screamer and
+from 6.030 to 0.916 for the Mummy.
+
 ## Modern 32:9 side Mummy
 
 The [map 1 right-side route](docs/dm1/DM1_MODERN_ULTRAWIDE.md#original-media-regression)
