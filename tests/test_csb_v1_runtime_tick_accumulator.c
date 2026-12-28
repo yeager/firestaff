@@ -25767,7 +25767,7 @@ static int test_original_f0373_alcove_group_guard(const char *path)
  * and the two leading destination cells before F0267 commits movement. */
 /* Original C001 and C01 records, with a controlled live C15 and target.
  * F0267 invokes F0276 at the destination of a teleported C15. */
-static int test_original_f0267_c15_sensor(const char *path)
+static int test_original_f0267_c15_sensor_case(const char *path, int once)
 {
     CSB_V1_DungeonData d;
     CSB_V1_RuntimeProfile p;
@@ -25839,7 +25839,7 @@ static int test_original_f0267_c15_sensor(const char *path)
         if (!tr || !sr || !lr || !cr) goto fail;
         test_put_le16(d.raw_data,(int)(tr-d.raw_data)+2,(uint16_t)(tx|(ty<<5)));
         test_put_le16(d.raw_data,(int)(tr-d.raw_data)+4,(uint16_t)(tl<<8));
-        test_put_le16(d.raw_data,(int)(sr-d.raw_data)+4,(uint16_t)(DM1_EFFECT_SET<<3));
+        test_put_le16(d.raw_data,(int)(sr-d.raw_data)+4,(uint16_t)((DM1_EFFECT_SET<<3)|(once ? 4u : 0u)));
         test_put_le16(d.raw_data,(int)(sr-d.raw_data)+6,make_sensor_target(fake_x,fake_y,0));
         test_put_le16(d.raw_data,(int)(lr-d.raw_data),(uint16_t)c15);
         test_put_le16(d.raw_data,(int)(cr-d.raw_data),THING_ENDOFLIST);
@@ -25866,7 +25866,8 @@ static int test_original_f0267_c15_sensor(const char *path)
     if (!csb_v1_runtime_tick_v1(&p) ||
         p.explosions.entries[slot].mapIndex!=tl ||
         p.explosions.entries[slot].mapX!=tx || p.explosions.entries[slot].mapY!=ty ||
-        !(csb_v1_dungeon_get_raw_square(&d,tl,fake_x,fake_y)&4)) {
+        !(csb_v1_dungeon_get_raw_square(&d,tl,fake_x,fake_y)&4) ||
+        (test_get_le16(csb_v1_dungeon_get_thing_record(&d,(uint16_t)sensor,NULL,NULL,NULL),2)&127u)!=(once ? 0u : 1u)) {
         fprintf(stderr,"F0267 C15 destination C001 failed: %d,%d,%d -> %d,%d,%d actual %d,%d,%d events %d\n",
             sl,sx,sy,tl,tx,ty,p.explosions.entries[slot].mapIndex,p.explosions.entries[slot].mapX,p.explosions.entries[slot].mapY,count_queued_event_type(&p,DM1_EVENT_FAKEWALL));
         goto fail_profile;
@@ -25879,6 +25880,12 @@ fail_profile:
     p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
 fail:
     csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d); return 1;
+}
+
+static int test_original_f0267_c15_sensor(const char *path)
+{
+    int result = test_original_f0267_c15_sensor_case(path, 0);
+    return result ? result : test_original_f0267_c15_sensor_case(path, 1);
 }
 
 static int test_original_f0275_storage_load(const char *path)

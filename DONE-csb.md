@@ -17145,3 +17145,14 @@ and software GL probes switched the C07 group to C08, checked the F0115
 mirror bit in both poses and restored the original frame exactly. The
 F31E idle and attack captures showed the lights and full upper strand.
 A natural encounter remains unverified.
+
+## CSB once-only teleported explosion sensor
+
+F0272 disables a OnceOnly sensor before publishing its effect. The
+bounded C15 arrival path now admits a single remote C001 with OnceOnly
+set and restores its type if timer publication fails. Audible and local
+effects remain deferred.
+
+The original F31E controlled C01/C001 test now checks both reusable and
+once-only arrivals, including the disabled sensor and opened fakewall.
+Natural timing and failure injection remain unverified.

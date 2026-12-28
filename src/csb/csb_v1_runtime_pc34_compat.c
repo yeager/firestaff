@@ -30120,14 +30120,14 @@ static int csb_v1_runtime_square_blocks_effect_move(
     return guard >= 128;
 }
 
-/* Restrict C15 arrival effects to one remote C001 with no immediate
- * side effects. This allows a failed timer allocation to roll back the
- * C15 link without having to unwind other sensor effects. */
+/* Restrict C15 arrival effects to one silent remote C001. A OnceOnly
+ * type change can be restored if timer allocation fails; local effects
+ * and sounds require additional ownership. */
 static int csb_v1_runtime_c15_arrival_sensor_supported(
-    const CSB_V1_DungeonData *dungeon, int level, int x, int y, int *has_sensor)
+    const CSB_V1_DungeonData *dungeon, int level, int x, int y, int *sensor_thing)
 {
     int thing = csb_v1_dungeon_get_first_thing(dungeon, level, x, y);
-    *has_sensor = 0;
+    *sensor_thing = -1;
     for (int n = 0; n < 128 && thing >= 0 &&
          thing != THING_NONE && thing != THING_ENDOFLIST; ++n) {
         int type, size;
@@ -30137,13 +30137,13 @@ static int csb_v1_runtime_c15_arrival_sensor_supported(
         if (type == THING_TYPE_SENSOR) {
             uint16_t data, flags;
             int square = csb_v1_dungeon_get_raw_square(dungeon, level, x, y);
-            if (size < 8 || *has_sensor || square < 0 ||
+            if (size < 8 || *sensor_thing >= 0 || square < 0 ||
                 ((square >> 5) & 7) == DM1_SQUARE_WALL) return 0;
             data = csb_v1_runtime_read_u16(record + 2);
             flags = csb_v1_runtime_read_u16(record + 4);
             if ((data & 0x7fu) != DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT ||
-                (flags & (0x0004u | 0x0040u | 0x0800u))) return 0;
-            *has_sensor = 1;
+                (flags & (0x0040u | 0x0800u))) return 0;
+            *sensor_thing = (uint16_t)thing;
         }
         thing = csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon, (uint16_t)thing);
     }
@@ -30163,6 +30163,7 @@ static int csb_v1_runtime_f0249_move_imported_c15(
     unsigned char priority;
     int type, size, scope, square, slot = -1;
     int target_square, target_level, target_x, target_y, receipt, arrival_sensor;
+    uint16_t arrival_type_data = 0;
 
     if (!dungeon || dungeon->square_bytes != 1 ||
         !csb_v1_runtime_square_contains_thing(dungeon, thing, level, x, y))
@@ -30223,7 +30224,13 @@ static int csb_v1_runtime_f0249_move_imported_c15(
         !dm1_v1_c25_owner_receipt_pack_pc34(rotation.thing, priority, &receipt))
         return 0;
     /* Restoring by appending is exact only when the source C15 is last. */
-    if (arrival_sensor && csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon, thing) !=
+    if (arrival_sensor >= 0) {
+        const uint8_t *sensor = csb_v1_dungeon_get_thing_record(
+            dungeon, (uint16_t)arrival_sensor, NULL, NULL, NULL);
+        if (!sensor) return 0;
+        arrival_type_data = csb_v1_runtime_read_u16(sensor + 2);
+    }
+    if (arrival_sensor >= 0 && csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon, thing) !=
             THING_ENDOFLIST) return 0;
     if (!csb_v1_runtime_unlink_thing_from_square(dungeon, thing, level, x, y))
         return 0;
@@ -30234,11 +30241,16 @@ static int csb_v1_runtime_f0249_move_imported_c15(
     }
     /* F0264/F0267: C15 is unlinked without source sensor processing,
      * but F0276 handles its destination unlike a C14 projectile. */
-    if (arrival_sensor &&
+    if (arrival_sensor >= 0 &&
         !csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
             profile, dungeon, rotation.thing, target_level, target_x, target_y, 1,
             target_level == profile->current_level &&
                 target_x == profile->party_x && target_y == profile->party_y)) {
+        /* F0272 disables a OnceOnly sensor before scheduling its effect.
+         * Undo that mutation if the timer could not be published. */
+        uint8_t *sensor = csb_v1_runtime_mutable_thing_record(
+            dungeon, (uint16_t)arrival_sensor, NULL, NULL);
+        if (sensor) csb_v1_runtime_write_u16(sensor + 2, arrival_type_data);
         (void)csb_v1_runtime_unlink_thing_from_square(
             dungeon, rotation.thing, target_level, target_x, target_y);
         (void)csb_v1_runtime_append_thing_to_square_tail(dungeon, thing, level, x, y);
