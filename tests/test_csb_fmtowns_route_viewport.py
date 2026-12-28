@@ -183,6 +183,17 @@ def main():
                 hashlib.sha256(raster).hexdigest() !=
                 "154f56c4ec41803a0544a5526b718fa922f4cc69e772d73ebc2101cd7564119d"):
             raise AssertionError("F31E map-1 D1 center stair viewport changed")
+        # The map-1 stair at (18,0) appears at D1R from (17,1,N).
+        stair_d1r = Path(directory) / "d1r-map1-stair.raw"
+        run = subprocess.run([probe, "en", data, "--new-game", str(stair_d1r),
+                              "17", "1", "0", "1"], capture_output=True,
+                             text=True, check=True)
+        raster = stair_d1r.read_bytes()
+        if (run.stdout.strip() != "level=1 x=17 y=1 direction=0" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "11b192bcf017f463183ad8da8ba35b7de61fdf6a47ae349ef0ff57f0c809fb55"):
+            raise AssertionError("F31E map-1 D1 right stair viewport changed")
         for level in ("-1", "999", "invalid"):
             invalid_level = Path(directory) / "invalid-level.raw"
             run = subprocess.run([probe, "en", data, "--new-game", str(invalid_level),

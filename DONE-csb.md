@@ -14948,3 +14948,9 @@ merges with the source shadow and remains an interpretation. Geometry,
 original floor data and F31E/J Modern GL passed on default and software
 GL. The object selection also avoids reading uninitialized projectile
 metadata after a failed lookup. Natural flight and close views remain open.
+
+## CSB D1R map-1 stair viewport
+
+The original-media route test checks the stair at map 1 (17,1,N). All
+30,464 indexed pixels match the Tsugaru reference. This controlled pose
+verifies the viewport after a map transition, without proving traversal.
