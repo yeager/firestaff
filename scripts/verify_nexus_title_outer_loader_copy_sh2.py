@@ -90,7 +90,11 @@ def main():
             'return nexus_v1_title_outer_loader_prepare(d,n,h,hs,l,ls,m,cb,ctx,target); }\n'
             '__attribute__((visibility("default"))) int system_calls(const uint8_t *d,size_t n,'
             'const uint8_t *h,size_t hs,Nexus_V1_TitleSystemCall *out) {'
-            'return nexus_v1_title_outer_loader_system_calls(d,n,h,hs,out); }\n')
+            'return nexus_v1_title_outer_loader_system_calls(d,n,h,hs,out); }\n'
+            '__attribute__((visibility("default"))) int prepare_system(const uint8_t *d,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t m,Nexus_V1_TitleLoaderCall err,'
+            'Nexus_V1_TitleSystemApplyCall cb,void *ctx,uint32_t *target) {'
+            'return nexus_v1_title_outer_loader_prepare_system(d,n,h,hs,l,ls,m,err,cb,ctx,target); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
                         "-ffunction-sections", "-Wl,--gc-sections", "-I", str(root / "include"),
                         str(work / "native.c"),
@@ -228,6 +232,44 @@ def main():
         if machine.run(pc, stop) != 0x0601f3e8:
             raise ValueError("Unexpected additional system call")
         print("PASS: all 28 ordered loader system calls")
+        prepare_system = ctypes.CDLL(str(work / "native.so")).prepare_system
+        system_callback = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p,
+            ctypes.POINTER(SystemCall), ctypes.c_void_p, ctypes.c_void_p)
+        prepare_system.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p,
+            ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32,
+            callback_type, system_callback, ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+        for fail_at in (0, 1, 16, 28):
+            h = (ctypes.c_ubyte * len(high)).from_buffer_copy(high)
+            l = (ctypes.c_ubyte * len(low)).from_buffer_copy(low)
+            target = ctypes.c_uint32(0xffffffff)
+            seen = []
+
+            @callback_type
+            def error(_ctx, address, hp, lp):
+                if address != 0x0601f50e:
+                    return 0
+                ptr = int.from_bytes(ctypes.string_at(hp + 0x792ac, 4), "big") - LOW
+                ctypes.memmove(lp + ptr + 4, b"Ld", 2)
+                return 1
+
+            @system_callback
+            def apply(_ctx, event, hp, _lp):
+                item = event.contents
+                seen.append((item.service, item.r4, item.r5, item.arguments))
+                if len(seen) == 1:
+                    # The next handler must be loaded after this service.
+                    ctypes.memmove(hp + 0x7923c, (0x12345678).to_bytes(4, "big"), 4)
+                return len(seen) != fail_at
+
+            ok = prepare_system(source, len(dm), h, len(h), l, len(l), 1, error, apply,
+                                None, ctypes.byref(target))
+            if fail_at:
+                if ok or len(seen) != fail_at or bytes(h) != high or bytes(l) != low or target.value != 0xffffffff:
+                    raise ValueError("System service failure published state")
+            elif (not ok or len(seen) != 28 or seen[1][2] != 0x12345678 or
+                  target.value != 0x00200010):
+                raise ValueError("System service execution differs")
+        print("PASS: ordered system execution, live handlers and rollback")
 
 
 if __name__ == "__main__":

@@ -50,6 +50,17 @@ int nexus_v1_title_outer_loader_system_calls(const uint8_t *dm, size_t dm_size,
     const uint8_t *high_ram, size_t high_size,
     Nexus_V1_TitleSystemCall calls[NEXUS_V1_TITLE_LOADER_SYSTEM_CALLS]);
 
+typedef int (*Nexus_V1_TitleSystemApplyCall)(void *context,
+    const Nexus_V1_TitleSystemCall *event, uint8_t *high_ram, uint8_t *low_ram);
+
+/* Execute the loader through the ordered system services. The error
+ * handler remains a separate callback. Callbacks must stage their effects
+ * with the supplied RAM or arrange their own rollback on failure. */
+int nexus_v1_title_outer_loader_prepare_system(const uint8_t *dm, size_t dm_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t mode, Nexus_V1_TitleLoaderCall error_call,
+    Nexus_V1_TitleSystemApplyCall system_call, void *context, uint32_t *target);
+
 typedef enum {
     NEXUS_V1_TITLE_ENTRY_UNAVAILABLE = 0,
     NEXUS_V1_TITLE_ENTRY_READY,

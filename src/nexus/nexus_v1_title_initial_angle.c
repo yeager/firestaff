@@ -54,12 +54,13 @@ static int angle_loader_header(uint32_t address)
         address <= UINT32_C(0x002ffff4) && !(address & 3u);
 }
 
+static const unsigned title_loader_vectors[12] = {110,109,108,104,105,96,97,98,99,100,101,102};
+static const unsigned title_loader_offsets[12] = {60,64,68,72,76,80,84,88,92,96,100,104};
+
 int nexus_v1_title_outer_loader_system_calls(const uint8_t *dm, size_t dm_size,
     const uint8_t *high_ram, size_t high_size,
     Nexus_V1_TitleSystemCall calls[NEXUS_V1_TITLE_LOADER_SYSTEM_CALLS])
 {
-    static const unsigned vectors[12] = {110,109,108,104,105,96,97,98,99,100,101,102};
-    static const unsigned offsets[12] = {60,64,68,72,76,80,84,88,92,96,100,104};
     Nexus_V1_TitleSystemCall result[NEXUS_V1_TITLE_LOADER_SYSTEM_CALLS] = {{0}};
     if (high_size != 0x100000u || !angle_dm_verified(dm, dm_size) ||
         !angle_separate(dm, dm_size, high_ram, high_size) ||
@@ -77,8 +78,8 @@ int nexus_v1_title_outer_loader_system_calls(const uint8_t *dm, size_t dm_size,
         result[i + 1] = (Nexus_V1_TitleSystemCall){0x06000310U, 77U - i,
             angle_long(high_ram + 0x7923c + i * 4), 3};
     for (unsigned i = 0; i < 12; ++i)
-        result[i + 15] = (Nexus_V1_TitleSystemCall){0x06000310U, vectors[i],
-            angle_long(high_ram + 0x7923c + offsets[i]), 3};
+        result[i + 15] = (Nexus_V1_TitleSystemCall){0x06000310U, title_loader_vectors[i],
+            angle_long(high_ram + 0x7923c + title_loader_offsets[i]), 3};
     result[27] = (Nexus_V1_TitleSystemCall){0x06000340U,
         angle_long(high_ram + 0x792a8), 0, 1};
     memcpy(calls, result, sizeof(result));
@@ -133,6 +134,46 @@ done:
     free(low);
     free(high);
     return ok;
+}
+
+typedef struct {
+    const uint8_t *dm;
+    size_t dm_size;
+    Nexus_V1_TitleLoaderCall error_call;
+    Nexus_V1_TitleSystemApplyCall system_call;
+    void *context;
+} TitleLoaderSystemBridge;
+
+static int angle_loader_system_bridge(void *context, uint32_t address,
+    uint8_t *high, uint8_t *low)
+{
+    TitleLoaderSystemBridge *bridge = context;
+    Nexus_V1_TitleSystemCall calls[NEXUS_V1_TITLE_LOADER_SYSTEM_CALLS];
+    if (address != 0x0601f2d8U)
+        return bridge->error_call && bridge->error_call(bridge->context, address, high, low);
+    if (!nexus_v1_title_outer_loader_system_calls(bridge->dm, bridge->dm_size,
+            high, 0x100000u, calls)) return 0;
+    for (unsigned i = 0; i < NEXUS_V1_TITLE_LOADER_SYSTEM_CALLS; ++i) {
+        /* The source reloads each handler immediately before its call. */
+        if (i >= 1 && i <= 14)
+            calls[i].r5 = angle_long(high + 0x7923c + (i - 1) * 4);
+        else if (i >= 15 && i <= 26)
+            calls[i].r5 = angle_long(high + 0x7923c + title_loader_offsets[i - 15]);
+        else if (i == 27) calls[i].r4 = angle_long(high + 0x792a8);
+        if (!bridge->system_call(bridge->context, &calls[i], high, low)) return 0;
+    }
+    return 1;
+}
+
+int nexus_v1_title_outer_loader_prepare_system(const uint8_t *dm, size_t dm_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t mode, Nexus_V1_TitleLoaderCall error_call,
+    Nexus_V1_TitleSystemApplyCall system_call, void *context, uint32_t *target)
+{
+    TitleLoaderSystemBridge bridge = {dm, dm_size, error_call, system_call, context};
+    if (!system_call) return 0;
+    return nexus_v1_title_outer_loader_prepare(dm, dm_size, high_ram, high_size,
+        low_ram, low_size, mode, angle_loader_system_bridge, &bridge, target);
 }
 
 int nexus_v1_title_initial_mode(const uint8_t *dm, size_t size,

@@ -6475,3 +6475,11 @@ The verifier executes the retail instruction sequence with caller-saved
 registers clobbered after each service and compares every call.
 The [Saturn system manual](https://www.infochunk.com/saturn/segahtml_en/prgg/sysg/prog/hon/p02_11.htm)
 describes the interrupt vector registration service.
+
+`nexus_v1_title_outer_loader_prepare_system` executes the service sequence
+through a caller-supplied callback. Handler pointers and the final mask are
+reloaded before each corresponding call, matching the source instruction
+order. Rejection rolls back the staged work RAM and leaves the target
+unpublished. The callback must stage or roll back any external effects.
+The verifier exercises live handler replacement and failures at several
+positions in the sequence. Host interrupt dispatch remains to be connected.
