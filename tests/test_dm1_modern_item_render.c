@@ -444,6 +444,8 @@ static int render(int clipped,unsigned *coverage)
   /* A grazing scatter term must vanish with the incident light. */
   scene.lightIntensity=scene.pointLightIntensity=0;
   memset(scene.environmentColor,0,sizeof(scene.environmentColor));
+  /* Atmospheric in-scattering has its own color in this isolated test. */
+  scene.atmosphere.density=0;
   if(!dm1_modern_scene_render(&scene,&camera,&frame))return 0;
   for(int i=0;i<N;i++)if(material[i]==13)
    for(int c=0;c<3;c++)if(fabsf(hdr[3*i+c])>1e-5f)return 0;
