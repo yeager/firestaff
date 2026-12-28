@@ -5,6 +5,72 @@
 
 typedef struct { float x, y, z; } Point;
 #include "csb_v22_corn_husk_mesh.inc"
+#include "csb_v22_cheese_wax_mesh.inc"
+
+/* ReDMCSB DUNGEON.C G0237:240 and DUNVIEW.C G0209:1450,
+ * F0115:4927-4933 select G525 for C171. The wheel fills 25 of the
+ * 29 columns before the cast shadow. Compress the wheel below its
+ * poured cap and round the heel over the bottom two native rows. */
+static void cheese_vertex(float *v, const DM1ModernCreatureVertex *p)
+{
+    const float unit = 0.9f/82;
+    float y = p->y/0.12f;
+    float h = 0.96f*y + 1.42f*fminf(y,0.5f)*fmaxf(0,1-y/2);
+    float slope = y < 0.5f ? 0.96f+1.42f*(1-y) : y < 2 ? 0.605f : 0.96f;
+    float nx = p->nx/1.74f, ny = p->ny/slope, nz = p->nz/1.5f;
+    float inv = 1.0f/sqrtf(nx*nx+ny*ny+nz*nz);
+    v[0] = p->x*1.74f*unit/0.12f;
+    v[1] = h*unit;
+    v[2] = p->z*1.5f*unit/0.12f;
+    v[3] = y < 0.5f || nx > 0.51f ? 0.375f : 0.125f;
+    v[4] = 0.72f;
+    v[5] = nx*inv; v[6] = ny*inv; v[7] = nz*inv;
+}
+
+static int cheese_build(const DM1ModernCreatureMesh *mesh, float *vertices,
+                        size_t capacity, int *vertex_count)
+{
+    /* bake_dm1_food.py cheese() leaves a small open ring at each
+     * pole of the 48 by 24 wheel. Close both before fitting the wax. */
+    enum { SIDES = 48, RINGS = 25, STRIDE = SIDES+1,
+           FACES = sizeof(cheese_wax_faces)/sizeof(cheese_wax_faces[0]),
+           BODY = (RINGS-1)*SIDES*6,
+           COUNT = BODY + 2*(SIDES-2)*3 + FACES*3 };
+    const float unit = 0.9f/82;
+    if (capacity < COUNT*8u || mesh->indexCount < BODY ||
+        mesh->vertexCount < STRIDE*RINGS) return 0;
+    size_t n = 0;
+    for (unsigned i = 0; i < BODY; ++i) {
+        const DM1ModernCreatureVertex *p = mesh->vertices + mesh->indices[i];
+        if (p->material) return 0;
+        cheese_vertex(vertices+8*n++, p);
+    }
+    for (int top = 0; top <= 1; ++top) {
+        const DM1ModernCreatureVertex *ring = mesh->vertices + top*(RINGS-1)*STRIDE;
+        for (int j = 1; j < SIDES-1; ++j) {
+            cheese_vertex(vertices+8*n++, ring);
+            cheese_vertex(vertices+8*n++, ring+j+top);
+            cheese_vertex(vertices+8*n++, ring+j+1-top);
+        }
+    }
+    for (unsigned i = 0; i < FACES; ++i) {
+        Point p[] = {cheese_wax_points[cheese_wax_faces[i].a],
+                     cheese_wax_points[cheese_wax_faces[i].b],
+                     cheese_wax_points[cheese_wax_faces[i].c]};
+        Point a = {p[1].x-p[0].x,p[1].y-p[0].y,1.5f*(p[1].z-p[0].z)};
+        Point b = {p[2].x-p[0].x,p[2].y-p[0].y,1.5f*(p[2].z-p[0].z)};
+        float x = a.y*b.z-a.z*b.y, y = a.z*b.x-a.x*b.z, z = a.x*b.y-a.y*b.x;
+        float inv = 1.0f/sqrtf(x*x+y*y+z*z);
+        for (int j = 0; j < 3; ++j) {
+            float *v = vertices+8u*n++;
+            v[0] = p[j].x*unit; v[1] = p[j].y*unit; v[2] = p[j].z*1.5f*unit;
+            v[3] = (cheese_wax_faces[i].material+0.5f)*0.25f; v[4] = 0.32f;
+            v[5] = x*inv; v[6] = y*inv; v[7] = z*inv;
+        }
+    }
+    *vertex_count = (int)n;
+    return n == COUNT;
+}
 
 /* ReDMCSB DUNGEON.C G0237:238 (C169, aspect 28), DUNVIEW.C G0209:1452
  * and F0115:4927-4933 select G527. Both F31 editions show the tapered
@@ -92,6 +158,7 @@ int csb_v22_shared_food_build(int subtype, float *vertices, size_t capacity,
     if (!asset || asset->rest->indexCount > capacity / 8u ||
         asset->materialCount > 4) return 0;
     if (subtype == 30) return corn_build(asset->rest, vertices, capacity, vertex_count);
+    if (subtype == 32) return cheese_build(asset->rest, vertices, capacity, vertex_count);
     float scale = (0.9f * height[subtype-29] / 82.0f) / 1.8f;
     for (unsigned i = 0; i < asset->rest->indexCount; ++i) {
         const DM1ModernCreatureVertex *v = asset->rest->vertices + asset->rest->indices[i];
@@ -123,6 +190,9 @@ int csb_v22_shared_food_textures(int subtype, const uint8_t palette[16][3],
     if (subtype == 30) {
         /* Native G527 kernels, husk, exposed cob and leaf undersides. */
         nearest[0] = 11; nearest[1] = 7; nearest[2] = 5; nearest[3] = 6;
+    } else if (subtype == 32) {
+        /* Native G525 rind, darker heel and red wax. */
+        nearest[0] = 5; nearest[1] = 3; nearest[2] = 8;
     } else for (unsigned m = 0; m < asset->materialCount; ++m) {
         float best = INFINITY;
         for (int i = 0; i < 16; ++i) {

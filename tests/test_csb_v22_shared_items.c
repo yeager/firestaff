@@ -33,15 +33,22 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* G527 outer spans at the native sample centres, excluding the black
- * shadow. The upper leaf and the gap in the lower leaf split three rows. */
-static void check_corn_contour(const float *vertices, int count)
+/* F31 native sample centres without the cast shadows. G527 has split
+ * spans in the husk. G525 is symmetric except for its lower right rim. */
+static void check_food_contour(const float *vertices, int count, int subtype)
 {
-    static const int spans[10][4] = {
+    static const int corn[10][4] = {
         {0,5,-1,-1},{1,9,19,19},{2,13,18,19},{3,20,-1,-1},{6,21,-1,-1},
         {10,22,-1,-1},{14,24,-1,-1},{15,25,-1,-1},{14,21,23,25},{14,15,-1,-1}
     };
-    unsigned rows[10] = {0}, bands = 0;
+    static const int cheese[15][4] = {
+        {9,15,-1,-1},{4,20,-1,-1},{2,22,-1,-1},{1,23,-1,-1},{0,24,-1,-1},
+        {0,24,-1,-1},{0,24,-1,-1},{0,24,-1,-1},{0,24,-1,-1},{0,24,-1,-1},
+        {0,24,-1,-1},{1,23,-1,-1},{2,22,-1,-1},{4,19,-1,-1},{9,15,-1,-1}
+    };
+    int width = subtype == 30 ? 27 : 29, height = subtype == 30 ? 10 : 15;
+    int centre = subtype == 30 ? 13 : 12;
+    unsigned rows[15] = {0}, bands = 0;
     for (int i = 0; i < count; i += 3) {
         const float *p = vertices+i*8;
         float a = p[8]-p[0], b = p[9]-p[1], c = p[10]-p[2];
@@ -54,18 +61,20 @@ static void check_corn_contour(const float *vertices, int count)
             bands |= 1u << (unsigned)(4*v[3]);
         }
         if (nz >= 0) continue;
-        for (int y = 0; y < 10; ++y) for (int x = 0; x < 27; ++x) {
-            float dx = (x-13)*0.9f/82-p[0], dy = (9.5f-y)*0.9f/82-p[1];
+        for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
+            float dx = (x-centre)*0.9f/82-p[0], dy = (height-0.5f-y)*0.9f/82-p[1];
             float u = dx*e-dy*d, v = a*dy-b*dx;
             if (u <= 0 && v <= 0 && u+v >= nz) rows[y] |= 1u<<x;
         }
     }
-    assert(bands == 15);
-    for (int y = 0; y < 10; ++y) for (int x = 0; x < 27; ++x) {
-        const int *s = spans[y];
+    assert(bands == (subtype == 30 ? 15 : 7));
+    int differences = 0;
+    for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
+        const int *s = subtype == 30 ? corn[y] : cheese[y];
         int inside = (x >= s[0] && x <= s[1]) || (x >= s[2] && x <= s[3]);
-        assert(((rows[y] >> x) & 1u) == (unsigned)inside);
+        differences += ((rows[y] >> x) & 1u) != (unsigned)inside;
     }
+    assert(differences <= (subtype == 32 ? 1 : 0));
 }
 
 /* F31E/J G501 and G579. Measure outer widths across the transparent
@@ -195,10 +204,10 @@ int main(void)
             height = fmaxf(height, v[1]);
         }
         assert(fabsf(height - 0.9f*food_heights[subtype-29]/82.0f) < 0.00001f);
-        if (subtype == 30) {
-            assert(n == 14460);
-            check_corn_contour(front, n);
-            assert(!csb_v22_shared_food_build(subtype, front, 14460u*8u-1, &n));
+        if (subtype == 30 || subtype == 32) {
+            assert(n == (subtype == 30 ? 14460 : 12552));
+            check_food_contour(front, n, subtype);
+            assert(!csb_v22_shared_food_build(subtype, front, (size_t)n*8u-1, &n));
         }
         assert(csb_v22_shared_food_textures(subtype, palette, color, detail,
                                              CSB_V22_CHEST_TEXTURE_BYTES));

@@ -15603,3 +15603,10 @@ GPT-6.3 Astra added three folded Bob leaves to the shared DM1 cob.
 All 270 sampled front contour points matched both F31 editions after
 excluding shadow. Floor and projectile GL, shared geometry and DM1 food
 CPU/GL checks passed on default and software GL. Leaf depth is inferred.
+
+## CSB G525 cheese
+
+GPT-6.3 Astra added a Bob wax cap to the shared DM1 cheese wheel.
+The source silhouette matched 434 of 435 samples in both editions.
+Original floor and wide-flight GL and DM1 food CPU/GL tests passed.
+Wax depth and natural throws remain open for visual review.

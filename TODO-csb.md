@@ -4912,3 +4912,7 @@ Review glass transmission and natural throws in close views.
 ## CSB G527 corn review
 
 Inspect leaf depth and natural throws in close views.
+
+## CSB G525 cheese review
+
+Review the wax cap and drips in close views and natural throws.
