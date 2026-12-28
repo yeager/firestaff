@@ -378,7 +378,7 @@ static const char fragment_shader[]=
  "uniform int sourceMummyLuminance; uniform int sourceWallLuminance,sourceWallTemporal; uniform int sourceDoorLuminance;\n"
  "uniform float pointShadowSoftness;\n"
  "uniform int planarPass,planarReady;uniform float planarHeight,viewHeight,waterTime;\n"
- "uniform sampler2D planarColorMap;uniform vec4 planarRows[32];\n"
+ "uniform vec2 puddleOrigin;uniform sampler2D planarColorMap;uniform vec4 planarRows[32];\n"
  "uniform int metallicMapMask;\n"
  "float skinHash(ivec2 p){uint h=uint(p.x)*0x8da6b343u ^ uint(p.y)*0xd8163841u;\n"
  " h^=h>>16;h*=0x7feb352du;h^=h>>15;h*=0x846ca68bu;h^=h>>16;\n"
@@ -755,7 +755,7 @@ static const char fragment_shader[]=
  " bool waterSurface=false;vec2 waterRipple=vec2(0);\n"
  " if(planarReady!=0&&planarPass==0&&sourceMaterial==1.0&&vSpriteLayer<0.0&&\n"
  "    abs(vWorldPosition.y-planarHeight)<0.001&&vNormal.y>0.9){\n"
- "  ivec2 cell=ivec2(floor(vWorldPosition.xz));\n"
+ "  ivec2 cell=sourceSurfaceActive==1?sourcePixel()-ivec2(puddleOrigin):ivec2(floor(vWorldPosition.xz));\n"
  "  waterSurface=all(greaterThanEqual(cell,ivec2(0)))&&all(lessThan(cell,ivec2(32)));\n"
  "  if(waterSurface)waterSurface=(int(planarRows[cell.y][cell.x/8])&(1<<(cell.x%8)))!=0;\n"
  "  if(waterSurface){vec2 p=vWorldPosition.xz;float t=waterTime;\n"
@@ -2787,14 +2787,17 @@ static int render_planar_water(GlState *s,const Dm1ModernScene *scene,
  GlApi *g=&s->gl;
  GLfloat rows[32*4]={0};
  int enabled=0;
- if(scene->sourceSurfaceOwner||scene->floorMaterialId!=1)return 0;
+ if((scene->sourceSurfaceOwner!=NULL)!=(scene->sourcePuddle!=0)||scene->floorMaterialId!=1)return 0;
  for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++){
-  int wet=scene->planarWater[z][x]&&!scene->solid[z][x]&&
-          scene->sourceClass[z][x]!=2&&scene->sourceClass[z][x]!=3;
+  int wet=scene->planarWater[z][x]&&(scene->sourcePuddle?
+      scene->sourceSurfaceOwner[(z+DM1_PUDDLE_Y)*scene->sourceSurfaceOwnerStride+x+DM1_PUDDLE_X]==2:
+      !scene->solid[z][x]&&scene->sourceClass[z][x]!=2&&scene->sourceClass[z][x]!=3);
   if(wet)rows[z*4+x/8]+=(float)(1<<(x%8));
   enabled|=wet;
  }
  if(!enabled)return 0;
+ if(scene->sourcePuddle)
+  g->Uniform2f(g->GetUniformLocation(s->program,"puddleOrigin"),DM1_PUDDLE_X,DM1_PUDDLE_Y);
  {GLint location=g->GetUniformLocation(s->program,"planarRows[0]");
   if(location>=0)g->Uniform4fv(location,32,rows);}
  if(!s->planarFbo){

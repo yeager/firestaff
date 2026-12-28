@@ -2277,6 +2277,7 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
     * requested plane, but reproject the hit just as GL does. A forced
     * height here gives a stationary camera a large vertical velocity. */
    float hitY=y;
+   int horizontalFloor=n[1]>0.9f;
    uint8_t slope[4],*floorSlope=NULL;
    if(s->sourceSurfaceOwner&&material<=1u){
     unsigned owner=s->sourceSurfaceOwner[(size_t)(py/sourceScale)*
@@ -2359,18 +2360,23 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
     const Dm1ModernMaterial *override=NULL;
     float waterNormal[3]={0,1,0};
     int wet=0;
-    if(!s->sourceSurfaceOwner&&s->floorMaterialId==1&&material==1&&
-       fabsf(y+0.5f)<0.001f&&n[1]>0.9f){
+    if((s->sourceSurfaceOwner!=NULL)==(s->sourcePuddle!=0)&&
+       s->floorMaterialId==1&&material==1&&horizontalFloor&&fabsf(hitY+0.5f)<0.001f){
      int wx=(int)floorf(x),wz=(int)floorf(z);
+     if(s->sourcePuddle){
+      wx=px/sourceScale-DM1_PUDDLE_X;wz=py/sourceScale-DM1_PUDDLE_Y;
+     }
      if(wx>=0&&wz>=0&&wx<DM1_MODERN_GRID_SIZE&&wz<DM1_MODERN_GRID_SIZE&&
-        s->planarWater[wz][wx]&&!s->solid[wz][wx]&&
-        s->sourceClass[wz][wx]!=2&&s->sourceClass[wz][wx]!=3){
+        s->planarWater[wz][wx]&&(s->sourcePuddle?
+         s->sourceSurfaceOwner[(py/sourceScale)*s->sourceSurfaceOwnerStride+px/sourceScale]==2:
+         !s->solid[wz][wx]&&s->sourceClass[wz][wx]!=2&&s->sourceClass[wz][wx]!=3)){
       float t=isfinite(s->waterTimeSeconds)?s->waterTimeSeconds:0.0f;
       waterNormal[0]=0.055f*(sinf(17*x+11*z+1.3f*t)+0.4f*sinf(31*z-2*t));
       waterNormal[2]=0.055f*(cosf(13*z-7*x+1.1f*t)+0.4f*cosf(27*x+1.7f*t));
       unit(waterNormal);
       wallMaterial=(Dm1ModernMaterial){.baseColor={0.018f,0.055f,0.052f},.roughness=0.12f};
       override=&wallMaterial;
+      floorSlope=NULL;
       wet=1;
      }
     }
@@ -2645,6 +2651,10 @@ int dm1_modern_scene_prepare_lateral(const Dm1ModernScene *scene,
   * A caller may bind one independently verified mesh after this reset. */
  *workspace=*scene;
  workspace->worldBoundaryWalls=1;
+ if(workspace->sourcePuddle){
+  workspace->sourcePuddle=0;
+  memset(workspace->planarWater,0,sizeof(workspace->planarWater));
+ }
  workspace->sourceSurfaceOwner=NULL;
  workspace->sourceSurfaceOwnerStride=0;
  workspace->sourceWallOrnamentsRgba=NULL;

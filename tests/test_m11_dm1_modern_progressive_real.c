@@ -490,10 +490,53 @@ static uint8_t *mixedMaterials;
 static int mixedReadback,mixedPresentOnly;
 static uint8_t unionOwner[224*136],unionCreature[224*136],unionItem[224*136];
 static uint64_t unionCreatureMask,unionItemMask;
+static int puddleFrames;
+
+/* Compare linear colour before postprocessing so bloom cannot cross the
+ * source boundary. Use the actual host camera, room and owner page. */
+static int puddle_render_check(void *user,const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,uint64_t revision)
+{
+    enum { W=896,H=544 };
+    static Dm1ModernScene dry;
+    static float hdr[W*H*3],before[W*H*3],depth[W*H],normal[W*H*3],velocity[W*H*2];
+    static uint16_t ids[W*H];
+    Dm1ModernFrame probe={W,H,hdr,depth,normal,velocity,ids};
+    Dm1ModernCamera wide;
+    if(!dm1_modern_scene_prepare_lateral(scene,camera,1280,192,W,&dry,&wide) ||
+       dry.sourcePuddle || dry.sourceSurfaceOwner)return 0;
+    for(int y=0;y<32;y++)for(int x=0;x<32;x++)if(dry.planarWater[y][x])return 0;
+    dry=*scene;
+    dry.sourcePuddle=0;
+    memset(dry.planarWater,0,sizeof(dry.planarWater));
+    for(int gl=0;gl<=1;gl++){
+        for(int wet=0;wet<=1;wet++){
+            const Dm1ModernScene *test=wet?scene:&dry;
+            if(!(gl?dm1_modern_gl_adapter_render(user,test,camera,revision,&probe):
+                 dm1_modern_scene_render(test,camera,&probe)))return 0;
+            if(!wet)memcpy(before,hdr,sizeof(before));
+        }
+        unsigned changed=0;
+        for(int i=0;i<W*H;i++){
+            int x=(i%W)/4-DM1_PUDDLE_X,y=(i/W)/4-DM1_PUDDLE_Y;
+            if(!memcmp(before+i*3,hdr+i*3,3*sizeof(float)))continue;
+            if(x<0 || y<0 || x>=32 || y>=32 || !scene->planarWater[y][x] || ids[i]!=1)return 0;
+            changed++;
+        }
+        if(changed<1000 || changed>181*16)return 0;
+        printf("PC34 G438 %s changed %u blue fragments\n",gl?"GL":"CPU",changed);
+    }
+    return 1;
+}
+
 static int render_gpu(void *user,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint64_t revision,Dm1ModernFrame *frame)
 {
     ++renderCalls;
+    if(scene->sourcePuddle && puddleFrames>=0){
+        if(!puddle_render_check(user,scene,camera,revision))return 0;
+        puddleFrames++;
+    }
     renderedWidth=frame->width;renderedHeight=frame->height;
     int creatures=0,items=0;
     observedChestMeshes=0;
@@ -8908,6 +8951,50 @@ int main(void)
         dm1_modern_backend_register_present(present_gpu,&adapter);
     }
 #endif
+    /* PC34 G438. Check both approaches to (16,17) and reject the
+     * occupied view of (4,10), even though all its blue marks survive. */
+    {
+        static Dm1ModernScene pond;
+        static uint8_t marks[224*136],planes[224*136];
+        view.world.party.mapIndex=view.world.newPartyMapIndex=view.world.partyMapIndex=0;
+        for(int pose=0;pose<3;pose++){
+            view.world.party.mapX=pose==2?4:pose?17:15;
+            view.world.party.mapY=pose==2?9:17;
+            view.world.party.direction=pose==2?2:pose?3:1;
+            M11_GameView_Draw(&view,indexed,320,200);
+            if(!M11_GameView_CopyDm1ModernPlanes(&view,planes,marks,sizeof(marks)) ||
+               !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)))goto done;
+            memset(&pond,0,sizeof(pond));
+            memset(pond.sourceClass,1,sizeof(pond.sourceClass));
+            pond.sourceSurfaceOwner=owner;pond.sourceSurfaceOwnerStride=224;
+            M11_Dm1ModernBindPuddle(&view,&pond,indexed,0,0);
+            if(pond.sourcePuddle!=(pose<2))goto done;
+            if(pose==2)break;
+            int samples=0,last=0;
+            for(int y=0;y<32;y++)for(int x=0;x<32;x++){
+                int at=(y+DM1_PUDDLE_Y)*224+x+DM1_PUDDLE_X;
+                if(pond.planarWater[y][x]!=(marks[at]==30))goto done;
+                if(pond.planarWater[y][x]){samples++;last=at;}
+            }
+            if(samples!=181)goto done;
+            int pixel=(last/224+33)*320+last%224;
+            indexed[pixel]^=1;
+            M11_Dm1ModernBindPuddle(&view,&pond,indexed,0,0);
+            if(pond.sourcePuddle)goto done;
+            indexed[pixel]^=1;
+            pond.sourceClass[17][16]=2;
+            M11_Dm1ModernBindPuddle(&view,&pond,indexed,0,0);
+            if(pond.sourcePuddle)goto done;
+            memcpy(M11_Render_GetFramebuffer(),indexed,320*200);
+            if(!M11_MainLoop_TestPresentDm1ModernGameFrame(&view,160,100))goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            if(gpuTest && puddleFrames!=pose+1)goto done;
+#endif
+        }
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        puddleFrames=-1;
+#endif
+    }
     /* The entrance walk alternates the orientation of G78/G79 and switches
      * between full and progressive presentation. Repeat the four poses
      * through the host presenter on the actual PC34 floor set. */

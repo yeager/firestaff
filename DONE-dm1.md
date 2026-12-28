@@ -1,3 +1,11 @@
+## Modern PC34 puddle reflections
+
+Both presenters check [G438](docs/dm1/modern_planar_water.md) against
+the actual floor writer and current frame. The two clear approaches
+to map 0 (16,17) passed the focused CPU and offscreen OpenGL checks.
+Each changed 2,440 fragments before postprocessing, all on the blue
+surface. The occupied view of (4,10) remained dry.
+
 ## Modern direct PQ output
 
 The [opt-in SDL GPU path](docs/dm1/DM1_MODERN_HDR_DISPLAY.md#direct-pq-output)
@@ -13846,7 +13854,7 @@ The [Modern lighting notes](docs/design/MODERN_3D_LIGHTING.md) describe
 bounded volumetric scattering, haze, optional metallic maps, opt-in planar
 water and depth of field. An optional canopy transmission grid controls directional sunlight and
 volumetric scattering. Six focused scene, asset, bridge and GL tests
-passed locally. Water ownership and general eye classification remain open.
+passed locally. Additional water views and general eye classification remain open.
 ## PC34 G521 leg plates on Modern floors
 
 The Leg Plate and the Poleyns of Lyte and Darc now use crossed steel

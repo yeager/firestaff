@@ -3392,6 +3392,66 @@ static void progressive_double_run(uint8_t *out,const uint8_t *in,int count)
     }
 }
 
+/* ReDMCSB DUNVIEW.C:916 names floor ornament 8 Puddle. G0191 and
+ * F0108:3995-3998 select increment 5 at D1C, hence PC34 G438
+ * (DEFS.H:2384). Require all 181 blue samples and 36 bank samples
+ * from the current F0108 writer. Never infer water from palette alone. */
+void M11_Dm1ModernBindPuddle(const M11_GameViewState *view,Dm1ModernScene *scene,
+    const uint8_t *indexed,int map,int live)
+{
+    if(scene && scene->sourcePuddle){
+        scene->sourcePuddle=0;
+        memset(scene->planarWater,0,sizeof(scene->planarWater));
+    }
+    if(!view || !indexed || !scene || !scene->sourceSurfaceOwner ||
+       scene->sourceSurfaceOwnerStride!=SOURCE_W || map<0 || map>=32 ||
+       map!=view->world.party.mapIndex || !view->ornamentCacheSourceValid[map] ||
+       view->assetLoader.cacheUsed>M11_ASSET_CACHE_SLOTS ||
+       scene->primitiveCount || M11_GameView_GetDm1FloorItemDrawCount() ||
+       M11_GameView_GetDm1CreatureDrawCount() || M11_GameView_GetDm1ProjectileDrawCount() ||
+       strcmp(view->bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e"))return;
+    int ordinal=M11_GameView_GetFloorOrnamentOrdinal(view,1,0);
+    if(ordinal<1 || ordinal>16 || view->floorOrnamentIndices[map][ordinal-1]!=8)return;
+    /* At the Modern FOV a D1C floor texel may project into D2 or D3.
+     * Reject a pit or stair anywhere along that ray. A wall clips it. */
+    static const int dx[4]={0,1,0,-1},dz[4]={-1,0,1,0};
+    int dir=view->world.party.direction&3;
+    for(int depth=1;depth<=3;depth++){
+        int x=view->world.party.mapX+depth*dx[dir],z=view->world.party.mapY+depth*dz[dir];
+        if(x<0 || z<0 || x>=DM1_MODERN_GRID_SIZE || z>=DM1_MODERN_GRID_SIZE)return;
+        if(depth>1 && scene->solid[z][x])break;
+        if(scene->sourceClass[z][x]!=1)return;
+    }
+    const M11_AssetSlot *slot=NULL;
+    for(int i=0;i<view->assetLoader.cacheUsed;i++){
+        const M11_AssetSlot *entry=&view->assetLoader.cache[i];
+        if(entry->loaded && entry->graphicIndex==438){slot=entry;break;}
+    }
+    if(!slot || !slot->pixels || slot->width!=50 || slot->height!=15)return;
+    DM1_FloorOrnamentRenderPlanPc34 plan;
+    static uint8_t planes[SOURCE_W*SOURCE_H],marks[SOURCE_W*SOURCE_H];
+    if(!dm1_v1_floor_ornament_native_plan_pc34(1,0,8,50,15,0,&plan) ||
+       plan.blit.graphicIndex!=438 || plan.blit.dstX!=87 || plan.blit.dstY!=98 ||
+       !M11_GameView_CopyDm1ModernPlanes(view,planes,marks,sizeof(marks)))return;
+    unsigned blue=0,bank=0;
+    for(int y=98;y<113;y++)for(int x=87;x<137;x++){
+        int i=y*SOURCE_W+x;
+        uint8_t ink=slot->pixels[(y-98)*50+x-87];
+        if(ink==10)continue;
+        if(scene->sourceSurfaceOwner[i]!=2 || marks[i]!=(16u|ink) ||
+           marks[i]!=indexed[(VIEW_Y+y)*320+x])return;
+        if(marks[i]==22)bank++;
+        else if(marks[i]==30 && x>=DM1_PUDDLE_X)blue++;
+        else return;
+    }
+    if(blue!=181 || bank!=36)return;
+    for(int y=98;y<113;y++)for(int x=DM1_PUDDLE_X;x<137;x++)
+        scene->planarWater[y-DM1_PUDDLE_Y][x-DM1_PUDDLE_X]=slot->pixels[(y-98)*50+x-87]==14;
+    scene->sourcePuddle=1;
+    /* The ripple frequencies are integer multiples of 0.1 rad/s. */
+    scene->waterTimeSeconds=live?(float)fmod(SDL_GetTicks()*0.001,62.83185307179586):0.0f;
+}
+
 /* This is deliberately separate from full scene admission. The source writer
  * page determines which pixels can be relit. All other pixels are copied
  * from the final source frame after postprocessing, in source draw order. */
@@ -3692,6 +3752,8 @@ static int progressive_compose(const M11_GameViewState *view,
                getenv("FIRESTAFF_DM1_MODERN_ATMOSPHERE"),getenv("FIRESTAFF_DM1_MODERN_3D")))
             dm1_modern_source_atmosphere(&scene);
     }
+    if(!flight && !creatures && !allItems)
+        M11_Dm1ModernBindPuddle(view,&scene,indexed,mapIndex,live);
     /* Bound meshes share the union of admitted source pixels. Restricting
      * each mesh to its own old sprite silhouette cuts overlapping new meshes
      * into strips. Unbound source pixels remain protected, and depth testing
@@ -3824,6 +3886,7 @@ static int progressive_compose(const M11_GameViewState *view,
         ownership=lateral_hash(ownership,creatureBound,sizeof(creatureBound));
         ownership=lateral_hash(ownership,itemBound,sizeof(itemBound));
         ownership=lateral_hash(ownership,poseKeys,sizeof(poseKeys));
+        ownership=lateral_hash(ownership,&scene.sourcePuddle,sizeof(scene.sourcePuddle));
         if(openFrame)ownership=lateral_hash(ownership,frameOwners,sizeof(frameOwners));
         temporalCut=progressive_temporal_prepare(view,&camera,&scene,poseKeys,
             SOURCE_W*sceneScale,SOURCE_H*sceneScale,ownership,taa);

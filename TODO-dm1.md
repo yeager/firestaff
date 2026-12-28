@@ -8554,7 +8554,7 @@ sprites. Held-item presentation remains open. Regenerate with
 
 ## Modern lighting integration
 
-Connect verified water geometry to the planar reflection controls, classify
-eyes for additional creature meshes and review live depth of field. Measure
+Verify distant, side and occupied [PC34 puddles](docs/dm1/modern_planar_water.md).
+Classify eyes for additional creature meshes and review live depth of field. Measure
 4K and 32:9 frame times and investigate outdoor sunlight and canopy support.
 See [Modern lighting](docs/design/MODERN_3D_LIGHTING.md).

@@ -28,11 +28,10 @@ materials accept albedo, normal, roughness and optional metallic maps.
 A missing metallic map uses the material scalar. The reviewed asset loader
 validates optional metallic maps before binding them.
 
-The OpenGL renderer can render a mirrored, clipped scene into a separate
-target for a horizontal water plane. The scene must explicitly identify the
-water material and height. Fresnel blending and world-anchored ripple
-distortion are applied before the interface. This is currently an opt-in
-renderer capability. Gameplay does not yet assign water ownership.
+OpenGL renders a mirrored, clipped room for horizontal water. Modern
+checks the original PC34 [G438 puddle](../dm1/modern_planar_water.md)
+directly ahead before applying Fresnel blending and ripple distortion
+to its visible blue floor samples. The CPU traces static room geometry.
 
 The OpenGL world pass supports depth-aware depth of field before the HUD.
 The visible creature nearest the camera centre supplies the focus distance.
@@ -53,8 +52,7 @@ smoke tests cover the new paths. The GL test uses controlled geometry
 for planar reflection and depth of field. These tests establish renderer
 behavior, not a complete visual match in a playable dungeon.
 
-Connect water ownership to verified source geometry before enabling planar
-reflections during play. Extend eye classification to other models and
+Verify distant and occupied puddles before extending reflections to them. Extend eye classification to other models and
 verify focus in live scenes. Author canopy grids in matched outdoor scenes
 and verify sunlight and atmospheric city views where applicable. See the
 [display measurements](../dm1/modern_display_scaling.md) for measured 4K

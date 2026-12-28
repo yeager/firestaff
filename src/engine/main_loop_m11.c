@@ -2475,6 +2475,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static uint8_t baseComposed[BASE_W * BASE_H * 4];
     static Dm1ModernCamera previous;
     static int previousMap = -1;
+    static int previousPuddle;
     static int previousPaletteIndex = -1;
     static float previousPointLightIntensity;
     static int previousGpu;
@@ -4680,6 +4681,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             getenv("FIRESTAFF_DM1_MODERN_WALL_RING"), enabled))
         m11_dm1_modern_wall_ring(view, indexed, &scene, &camera, direction,
             sourceWallOpaque);
+    M11_Dm1ModernBindPuddle(view,&scene,indexed,mapIndex,1);
+    if (previousPuddle != scene.sourcePuddle) cameraCut = 1;
     /* Even a failed GPU render can replace the adapter's history or
      * material resources. Do not let the progressive presenter reuse it. */
     if (gpuEligible) M11_Dm1ModernProgressiveResetTemporal();
@@ -5012,6 +5015,7 @@ ownership_verified:
         }
     previous = camera;
     previousMap = mapIndex;
+    previousPuddle = scene.sourcePuddle;
     previousPaletteIndex = paletteIndex;
     previousPointLightIntensity = scene.pointLightIntensity;
     /* Modern DM1 is a rendered scene, not a source pixel display. Let the
