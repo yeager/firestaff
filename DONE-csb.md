@@ -19676,6 +19676,11 @@ Unicorn rejecting invalid instruction encodings or an unmapped read in the
 linear decode. These windows may include data and do not establish executed
 code coverage. The wrapper now reports expected and observed counts.
 
+The reachable-candidate checker also accepts a starting load offset.
+Starting at 0x1800 selected 32 distinct static entry candidates and passed
+all 512 instruction/vector comparisons. This is isolated instruction agreement
+and does not prove that the candidates execute in the game.
+
 ## CSB F0266 adjacent explosive spells
 
 MOVESENS.C F0266 visits the source C14s before the destination C14.

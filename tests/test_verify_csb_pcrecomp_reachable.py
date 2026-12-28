@@ -28,6 +28,13 @@ class SelectionTests(unittest.TestCase):
                                      lambda off, size: [(b"A", "", "")], 2, 1)
         self.assertEqual(selected, [])
 
+    def test_start_offset_precedes_scan_limit(self):
+        image = MzImage(b"ABCDEFGH", 0, 0, frozenset())
+        selected = select_candidates(image, dict.fromkeys(range(8), 1),
+                                     lambda off, size: [(image.load[off:off+size], "", "")],
+                                     3, 2, start_offset=4)
+        self.assertEqual(selected, [(4, b"E"), (5, b"F")])
+
     def test_rejects_empty_or_incomplete_success(self):
         validate_result("2 distinct testable instructions\n4 (instruction, vector) pairs compared\nall agree", 2, 2)
         with self.assertRaises(ValueError):
