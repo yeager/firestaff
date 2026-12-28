@@ -16872,3 +16872,20 @@ Controlled F31E/J X11 and software GL checks restored the near frames
 exactly after D2 on the floor and in fixed flight. A separate F31E trace
 confirmed 4,884 to 2,976 vertices and back on both paths. All 180 floor
 routes and wide projectile readback checks passed.
+
+## CSB Modern diffuse bounce on the base floor
+
+ReDMCSB DUNVIEW.C F0098 copies the floor raster across the viewport.
+In a Tsugaru prison corridor capture it remains legible beyond the direct
+torch-lit foreground. Modern now adds a restrained diffuse bounce to the
+base floor plane, under the existing contact occlusion and PBR relief.
+This is a Modern lighting interpretation, not a change to Original mode.
+
+At the controlled (9,1) pose facing south, mean RGB brightness in the
+eight-row region at y=200 rose from 65.1 to 81.6. The original measured
+167.8 in the corresponding crop. Near the foreground at y=260 the
+Modern value rose from 205.4 to 209.8 against 197.9 in the original.
+The change improves mid-distance legibility but leaves a substantial
+brightness difference. Original F31E/J wide floor and shared-output GL
+tests and the normal-filter GPU test passed on software GL. Continuous
+movement and other lighting conditions still need visual review.

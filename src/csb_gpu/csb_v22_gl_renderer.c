@@ -566,6 +566,12 @@ static const char scene_fragment_source[] =
     "float pit_direct=pit_shaft?pit_light_visibility(world_pos,vec3(0.0,0.5,0.0)):1.0;"
     "vec3 radiance=(albedo*(1.0-metal)*(vec3(1.0)-f)/pi+spec*source_specular_light)*nl*intensity*pit_direct;\n"
     "radiance+=albedo*(1.0-metal)*0.12*ao;\n"
+    /* The source floor remains legible between the torch and the horizon.
+     * Add a diffuse bounce on the base stone plane, retaining its PBR relief. */
+    "if(source_mask!=0&&shared_enabled!=0&&decal_mode==0&&n0.y>0.95&&"
+    "abs(world_pos.y)<0.001&&all(greaterThanEqual(uv,shared_rects[0].xy))&&"
+    "all(lessThanEqual(uv,shared_rects[0].zw)))"
+    "radiance+=albedo*(1.0-metal)*0.45*ao;"
     /* The near G86 track faces away from the source key light. A neutral
      * stone bounce keeps it consistent with the surrounding masonry. */
     "if(decal_mode==3)radiance+=albedo*0.35*ao;"
