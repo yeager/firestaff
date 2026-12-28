@@ -2149,6 +2149,11 @@ static void check_dm1_hdr_display(void)
         SDL_DestroyProperties(window);
         return;
     }
+    CHECK(m11_hdr_request(0,NULL,NULL,window)==M11_HDR_OFF);
+    CHECK(m11_hdr_request(0,"pq",NULL,window)==M11_HDR_PQ);
+    CHECK(m11_hdr_request(0,"1",NULL,window)==M11_HDR_LINEAR);
+    CHECK(m11_hdr_request(1,"pq",NULL,window)==M11_HDR_OFF);
+    CHECK(m11_hdr_request(1,"1",NULL,window)==M11_HDR_OFF);
     CHECK(!m11_hdr_native_fp16(props));
     CHECK(SDL_SetPointerProperty(props,SDL_PROP_RENDERER_TEXTURE_FORMATS_POINTER,(void *)formats));
     CHECK(m11_hdr_native_fp16(props));
@@ -2156,14 +2161,36 @@ static void check_dm1_hdr_display(void)
     CHECK(SDL_SetFloatProperty(props,SDL_PROP_RENDERER_SDR_WHITE_POINT_FLOAT,1));
     CHECK(!m11_hdr_linear_range(props));
     CHECK(SDL_SetNumberProperty(props,SDL_PROP_RENDERER_OUTPUT_COLORSPACE_NUMBER,SDL_COLORSPACE_SRGB_LINEAR));
-    CHECK(!m11_hdr_keep_renderer(window,props));
+    CHECK(!m11_hdr_keep_renderer(window,props,M11_HDR_LINEAR));
     CHECK(SDL_SetStringProperty(props,SDL_PROP_RENDERER_NAME_STRING,"vulkan"));
-    CHECK(!m11_hdr_keep_renderer(window,props));
+    CHECK(!m11_hdr_keep_renderer(window,props,M11_HDR_LINEAR));
     const char *drivers[]={"direct3d11","direct3d12","metal"};
     for (int i=0;i<3;i++) {
         CHECK(SDL_SetStringProperty(props,SDL_PROP_RENDERER_NAME_STRING,drivers[i]));
-        CHECK(m11_hdr_keep_renderer(window,props));
+        CHECK(m11_hdr_keep_renderer(window,props,M11_HDR_LINEAR));
+        CHECK(!m11_hdr_keep_renderer(window,props,M11_HDR_AUTO));
     }
+    CHECK(SDL_SetBooleanProperty(window,SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN,true));
+    CHECK(SDL_SetFloatProperty(window,SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT,4));
+    CHECK(m11_hdr_request(0,NULL,NULL,window)==M11_HDR_OFF);
+    CHECK(SDL_SetFloatProperty(window,SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT,NAN));
+    CHECK(m11_hdr_request(0,NULL,NULL,window)==M11_HDR_OFF);
+    CHECK(SDL_SetFloatProperty(window,SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT,1));
+    CHECK(m11_hdr_request(0,NULL,NULL,window)==M11_HDR_AUTO);
+    CHECK(m11_hdr_request(0,"0",NULL,window)==M11_HDR_OFF);
+    CHECK(m11_hdr_request(0,"invalid",NULL,window)==M11_HDR_OFF);
+    CHECK(m11_hdr_request(0,"1",NULL,window)==M11_HDR_LINEAR);
+    CHECK(m11_hdr_request(0,"pq",NULL,window)==M11_HDR_PQ);
+    CHECK(m11_hdr_request(0,NULL,"software",window)==M11_HDR_OFF);
+    CHECK(m11_hdr_request(1,NULL,NULL,window)==M11_HDR_OFF);
+    CHECK(m11_hdr_request(2,NULL,NULL,window)==M11_HDR_OFF);
+    CHECK(m11_hdr_request(2,"pq",NULL,window)==M11_HDR_PQ);
+    CHECK(SDL_SetFloatProperty(window,SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT,1));
+    CHECK(m11_hdr_request(0,NULL,NULL,window)==M11_HDR_OFF);
+    CHECK(SDL_SetFloatProperty(window,SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT,INFINITY));
+    CHECK(m11_hdr_request(0,NULL,NULL,window)==M11_HDR_OFF);
+    CHECK(SDL_ClearProperty(window,SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT));
+    CHECK(SDL_SetBooleanProperty(window,SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN,false));
 #if SDL_VERSION_ATLEAST(3, 4, 0)
     /* The GPU path gets live HDR state from the window. Its associated
      * renderer intentionally keeps an SDR backbuffer for menus. */
@@ -2194,6 +2221,13 @@ static void check_dm1_hdr_display(void)
     CHECK(!m11_hdr_headroom(window,props));
     CHECK(SDL_SetBooleanProperty(props,SDL_PROP_RENDERER_HDR_ENABLED_BOOLEAN,true));
     CHECK(m11_hdr_headroom(window,props)==4);
+    for (int i=0;i<3;i++) {
+        CHECK(SDL_SetStringProperty(props,SDL_PROP_RENDERER_NAME_STRING,drivers[i]));
+        CHECK(m11_hdr_keep_renderer(window,props,M11_HDR_AUTO));
+    }
+    CHECK(SDL_SetStringProperty(props,SDL_PROP_RENDERER_NAME_STRING,"vulkan"));
+    CHECK(!m11_hdr_keep_renderer(window,props,M11_HDR_AUTO));
+    CHECK(m11_hdr_keep_renderer(window,props,M11_HDR_PQ));
     CHECK(SDL_SetBooleanProperty(window,SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN,false));
     CHECK(!m11_hdr_headroom(window,props));
     CHECK(SDL_SetBooleanProperty(window,SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN,true));
@@ -2205,7 +2239,7 @@ static void check_dm1_hdr_display(void)
     CHECK(m11_hdr_headroom(window,props)==4);
     CHECK(SDL_SetFloatProperty(props,SDL_PROP_RENDERER_SDR_WHITE_POINT_FLOAT,NAN));
     CHECK(!m11_hdr_linear_range(props) && !m11_hdr_headroom(window,props));
-    CHECK(!m11_hdr_keep_renderer(window,props));
+    CHECK(!m11_hdr_keep_renderer(window,props,M11_HDR_LINEAR));
     SDL_DestroyProperties(window);
     SDL_DestroyProperties(props);
 

@@ -2,7 +2,8 @@
 
 Verify [HDR output](docs/dm1/DM1_MODERN_HDR_DISPLAY.md) on physical
 Direct3D and Metal displays, including startup on SDR and moves
-between monitors. Verify the opt-in BT.2020/PQ swapchain on real
+between monitors. Verify AUTO on an HDR launch display, explicit SDR
+and the BT.2020/PQ swapchain on real
 HDR10 hardware, including whether the driver advertises ST 2084
 on SDR at launch, return to menus, clipping and reference white.
 HDR10 metadata is still missing. Check the actual Vulkan

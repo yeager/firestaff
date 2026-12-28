@@ -10,6 +10,28 @@
  * canvas. Original artwork and all other owners use the SDR transfer. */
 enum { M11_HDR_SCALE=4, M11_HDR_WIDTH=320*4, M11_HDR_HEIGHT=200*4 };
 
+enum M11_HdrRequest { M11_HDR_OFF, M11_HDR_LINEAR, M11_HDR_PQ, M11_HDR_AUTO };
+
+/* SDL_video.h lists live HDR state, SDR white and headroom on the
+ * window. Only AUTO can change the default renderer on that evidence.
+ * Explicit requests also support starting on SDR and moving later. */
+static inline enum M11_HdrRequest m11_hdr_request(int backend,const char *requested,
+    const char *driver,SDL_PropertiesID window)
+{
+    if (backend==1) return M11_HDR_OFF;
+    if (requested) {
+        if (!strcmp(requested,"pq")) return M11_HDR_PQ;
+        if (!strcmp(requested,"1")) return M11_HDR_LINEAR;
+        return M11_HDR_OFF;
+    }
+    if (backend!=0 || (driver && *driver) || !window ||
+        !SDL_GetBooleanProperty(window,SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN,false))
+        return M11_HDR_OFF;
+    float white=SDL_GetFloatProperty(window,SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT,0);
+    float range=SDL_GetFloatProperty(window,SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT,0);
+    return isfinite(white) && white>0 && isfinite(range) && range>1 ? M11_HDR_AUTO : M11_HDR_OFF;
+}
+
 static inline int m11_hdr_native_fp16(SDL_PropertiesID props)
 {
     const SDL_PixelFormat *formats=SDL_GetPointerProperty(
@@ -43,12 +65,17 @@ static inline float m11_hdr_headroom(SDL_PropertiesID window,SDL_PropertiesID re
 /* Keep standby on SDL's documented linear output backends. Vulkan in
  * SDL 3.4.14 SDL_render_vulkan.c:2193-2220 can fall back to the first
  * surface format even when the requested output property says linear. */
-static inline int m11_hdr_keep_renderer(SDL_PropertiesID window,SDL_PropertiesID renderer)
+static inline int m11_hdr_keep_renderer(SDL_PropertiesID window,SDL_PropertiesID renderer,
+                                        enum M11_HdrRequest request)
 {
-    if (!window || !m11_hdr_linear_range(renderer) || !m11_hdr_native_fp16(renderer)) return 0;
-    if (m11_hdr_headroom(window,renderer)) return 1;
+    if (request==M11_HDR_OFF || !window || !m11_hdr_linear_range(renderer) ||
+        !m11_hdr_native_fp16(renderer)) return 0;
     const char *name=SDL_GetStringProperty(renderer,SDL_PROP_RENDERER_NAME_STRING,"");
-    return !strcmp(name,"direct3d11") || !strcmp(name,"direct3d12") || !strcmp(name,"metal");
+    int documented=!strcmp(name,"direct3d11") || !strcmp(name,"direct3d12") || !strcmp(name,"metal");
+    int active=m11_hdr_headroom(window,renderer)>1;
+    /* Require both at automatic startup. Explicit requests retain the
+     * previous active-output and standby options. */
+    return request==M11_HDR_AUTO ? documented && active : documented || active;
 }
 
 /* SDL's linear renderer scales relative white (1.0) by its current

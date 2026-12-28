@@ -16,7 +16,13 @@ while the 2,896 blue water fragments reflected the room.
 
 ## Modern direct PQ output
 
-The [opt-in SDL GPU path](docs/dm1/DM1_MODERN_HDR_DISPLAY.md#direct-pq-output)
+AUTO now negotiates HDR when the launch window has active HDR,
+valid SDR white and headroom above 1. The offscreen PC34 GPU probe
+reproduced the G630 cast with both automatic selection and explicit
+PQ. Each produced 1,685 samples above reference white. Software,
+explicit SDR, forced renderer and unsupported surface checks passed.
+
+The [SDL GPU path](docs/dm1/DM1_MODERN_HDR_DISPLAY.md#direct-pq-output)
 packs the finished Modern frame and side views into 10-bit BT.2020
 with ST 2084. The transfer and gamut vectors passed. Vulkan readback
 preserved all test colours. Simulated HDR support on a real SDL GPU
@@ -27,7 +33,7 @@ and mastering metadata remain open.
 
 ## Modern HDR display
 
-[Opt-in linear output](docs/dm1/DM1_MODERN_HDR_DISPLAY.md) preserves
+[Linear output](docs/dm1/DM1_MODERN_HDR_DISPLAY.md) preserves
 scene highlights in FP16 while keeping interface colours at SDR white.
 The GPU returns a second linear image for adaptive progressive scenes.
 The map 8 Vexirk cast preserved highlights at 4×, 8× and 12× canvas

@@ -1,22 +1,38 @@
 # Modern DM1 HDR display output
 
-Enable HDR for the target monitor in the operating system. Choose
-Modern DM1 with the automatic renderer. Set the environment variable
-before launch.
+Choose **AUTO** as the renderer, enable HDR in the operating system
+and start Firestaff on the HDR display. Modern DM1 tries direct PQ
+on a compatible SDL GPU surface. If unavailable, it accepts active
+linear output on Direct3D 11, Direct3D 12 or Metal, then falls back
+to SDR. Only eligible Modern DM1 frames submit HDR. The launcher,
+other modes and screenshots keep SDR content.
+
+AUTO requires the launch window to report active HDR, finite positive
+SDR white and headroom above 1. Launching on SDR keeps the normal
+renderer for that session. Restart on the HDR monitor or use an
+explicit request to prepare for a later display change. Selecting
+**SDL** or setting `SDL_RENDER_DRIVER` skips automatic negotiation.
+**SOFTWARE** always uses SDR. Renderer selection takes effect at the
+next launch.
 
 | `FIRESTAFF_DM1_MODERN_HDR10` | Preferred output | Fallback |
 | --- | --- | --- |
-| unset | SDR | SDR |
+| unset | Automatic detection with AUTO | SDR |
+| `0` | Force SDR | SDR |
 | `1` | Linear floating point | SDR |
 | `pq` | Experimental BT.2020 with ST 2084 | Linear at startup when available, otherwise SDR |
+
+Set overrides before launch. Unknown values disable HDR. Use `pq` to
+start on SDR with an HDR10-capable device when the driver advertises
+that capability, or `1` for the linear alternative.
 
 ## Direct PQ output
 
 The PQ path requires SDL 3.4 or newer and a GPU device that supports
 [HDR10 composition](https://wiki.libsdl.org/SDL3/SDL_GPUSwapchainComposition)
 on that window and a sampleable R10G10B10A2 texture. Software rendering
-uses SDR. When the driver advertises both capabilities on SDR, the
-renderer can start there and activate PQ after moving to an HDR monitor.
+uses SDR. With an explicit `pq` request, a driver advertising both
+capabilities on SDR can activate PQ after moving to an HDR monitor.
 If the driver withholds support at launch, Firestaff tries the linear
 path. In that case restart on the HDR display to request PQ again.
 
@@ -63,8 +79,8 @@ unchanged.
 
 The renderer must support linear sRGB output and native RGBA16F
 textures, with finite positive SDR white and headroom of at least 1.
-Direct3D 11, Direct3D 12 and Metal can keep that renderer when the
-first monitor is SDR. Each frame still requires both the window
+With an explicit request, Direct3D 11, Direct3D 12 and Metal can keep
+that renderer when the first monitor is SDR. Each frame still requires both the window
 and the renderer to report active HDR with render headroom above 1.
 SDL updates the [window properties](https://wiki.libsdl.org/SDL3/SDL_GetWindowProperties)
 when the window moves between HDR and SDR outputs. SDL documents
@@ -147,8 +163,15 @@ Vulkan R10G10B10A2 target. The test device reported no HDR10
 swapchain support. A native PC34 Mummy replay with `pq` requested
 used the SDR fallback.
 
+A local startup probe tested AUTO with simulated HDR enabled and
+disabled, SOFTWARE, SDL, a forced software driver and the explicit
+overrides. Without PQ support, AUTO discarded an unverified linear
+Vulkan renderer and returned to SDR. The offscreen SDR window used
+OpenGL with the variable unset and with each of the three overrides.
+
 A separate local probe simulated display properties, swapchain
-negotiation and acquisition. It substituted a real Vulkan 10-bit
+negotiation and acquisition. It ran once with simulated HDR at AUTO
+startup and once with explicit `pq` on SDR. It substituted a real Vulkan 10-bit
 texture for the display target. The original PC34 torch encounter
 began in SDR. Both sidestep routes ran with simulated HDR enabled.
 The presenter returned to SDR before switching to PQ a second time.

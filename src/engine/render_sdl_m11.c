@@ -1367,17 +1367,17 @@ static int m11_renderer_present(void)
 
 static SDL_Renderer *m11_create_hdr_renderer(SDL_Window *window)
 {
-    const char *requested=getenv("FIRESTAFF_DM1_MODERN_HDR10");
+    enum M11_HdrRequest request=m11_hdr_request(g_state.backendPreference,
+        getenv("FIRESTAFF_DM1_MODERN_HDR10"),SDL_GetHint(SDL_HINT_RENDER_DRIVER),
+        SDL_GetWindowProperties(window));
 #if SDL_VERSION_ATLEAST(3, 4, 0)
     g_state.pq.device=NULL;
-#endif
-    if (g_state.backendPreference==1 || !requested) return NULL;
-    if (!strcmp(requested,"pq")) {
-#if SDL_VERSION_ATLEAST(3, 4, 0)
+    if (request==M11_HDR_PQ || request==M11_HDR_AUTO) {
         SDL_Renderer *native=m11_pq_create(&g_state.pq,window);
         if (native) return native;
+    }
 #endif
-    } else if (strcmp(requested,"1")) return NULL;
+    if (request==M11_HDR_OFF) return NULL;
     SDL_PropertiesID props=SDL_CreateProperties();
     if (!props) return NULL;
     SDL_Renderer *renderer=NULL;
@@ -1388,7 +1388,7 @@ static SDL_Renderer *m11_create_hdr_renderer(SDL_Window *window)
     SDL_DestroyProperties(props);
     if (renderer) {
         SDL_PropertiesID output=SDL_GetRendererProperties(renderer);
-        if (!m11_hdr_keep_renderer(SDL_GetWindowProperties(window),output)) {
+        if (!m11_hdr_keep_renderer(SDL_GetWindowProperties(window),output,request)) {
             SDL_DestroyRenderer(renderer);
             return NULL;
         }
@@ -4213,7 +4213,7 @@ int M11_Render_SetGlobalBrightness(int percent) {
 int M11_Render_GetGlobalBrightness(void) { return g_state.globalBrightness ? g_state.globalBrightness : 100; }
 
 void M11_Render_SetBackendPreference(int backend) {
-    if (!g_state.initialised) g_state.backendPreference = backend == 1 ? 1 : 0;
+    if (!g_state.initialised) g_state.backendPreference = backend;
 }
 
 void M11_Render_RaiseWindow(void) {

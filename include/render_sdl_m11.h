@@ -494,8 +494,8 @@ int  M11_Render_GetVSync(void);
  * after source pixels/palettes have been decoded, never the source data. */
 int  M11_Render_SetGlobalBrightness(int percent);
 int  M11_Render_GetGlobalBrightness(void);
-/* Must be called before M11_Render_Init.  0/2 select SDL's normal renderer;
- * 1 requests SDL's real software renderer. */
+/* Before M11_Render_Init, 0 selects AUTO with Modern DM1 HDR detection,
+ * 1 forces software SDR and 2 keeps the ordinary SDL renderer by default. */
 void M11_Render_SetBackendPreference(int backend);
 void M11_Render_RaiseWindow(void);
 
