@@ -1003,6 +1003,45 @@ int csb_v22_ring_textures(const uint8_t palette[16][3], uint8_t *color,
     return blade_palette(palette, color, detail, capacity, indices, roughness);
 }
 
+/* ReDMCSB DUNGEON.C G0237:149 maps the complete Firestaff (45)
+ * to aspect 82. DUNVIEW.C G0209:1506 adds 83 to M612 for G581.
+ * G0238:308 and F0142:1219-1226 keep this aspect in flight.
+ * Unlike the G538 form, G581 and G042 C028 show flames and a core. */
+#include "csb_v22_complete_staff_mesh.inc"
+
+int csb_v22_complete_staff_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(complete_staff_faces)/sizeof(complete_staff_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        float *triangle = vertices+i*24u;
+        sword_triangle(triangle, complete_staff_points[complete_staff_faces[i].a],
+                       complete_staff_points[complete_staff_faces[i].b],
+                       complete_staff_points[complete_staff_faces[i].c], 0);
+        /* The blue guard edge shares the green strip's lower half. */
+        unsigned band = complete_staff_faces[i].material;
+        for (int j = 0; j < 3; ++j) {
+            triangle[j*8+3] = 0.125f*(band % 8) + 0.5f*triangle[j*8+3];
+            if (band == 0 || band == 8)
+                triangle[j*8+4] = 0.5f*triangle[j*8+4] + (band == 8 ? 0.5f : 0);
+        }
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_complete_staff_textures(const uint8_t palette[16][3], uint8_t *color,
+                                 uint8_t *detail, size_t capacity)
+{
+    static const int indices[8] = {7,6,12,0,8,11,4,15};
+    static const uint8_t roughness[8] = {132,155,115,93,76,68,47,39};
+    if (!blade_palette(palette, color, detail, capacity, indices, roughness)) return 0;
+    for (int y = 32; y < 64; ++y) for (int x = 0; x < 16; ++x)
+        for (int c = 0; c < 3; ++c)
+            color[(y*128+x)*4+c] = (uint8_t)(palette[14][c]*255.0f/63.0f+0.5f);
+    return 1;
+}
+
 /* Bob-authored geometry follows F31 bitmap 532. The editable source and
  * deterministic export live in tools/csb_models. */
 #include "csb_v22_morningstar_mesh.inc"

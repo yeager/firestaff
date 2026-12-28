@@ -4800,3 +4800,7 @@ Inspect the shared shape and distinct inventory colors in natural encounters.
 ## CSB G537 ring review
 
 Inspect the Eye of Time and Stormring during natural throws and close views.
+
+## CSB G581 Firestaff review
+
+Inspect the static flame geometry in close views and natural throws.

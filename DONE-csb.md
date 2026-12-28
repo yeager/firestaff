@@ -15170,3 +15170,10 @@ controlled F31E/J dungeon probes passed. Longer routes remain guarded.
 F0267 links levitating C23 through F0163 without generic F0276 sensor
 processing. The isolated C03 guard now applies after two hops. The
 local tick suite and controlled F31E/J dungeon probes passed.
+
+## CSB G581 complete Firestaff
+
+GPT-6.3 Astra authored the charged Firestaff in Bob from the original
+G581 contour. Its bright core and flames are static. Geometry, export,
+original floor and staged flight passed on default and software GL.
+Natural throws and close views remain open.

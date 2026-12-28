@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern adds the sculpted charged Firestaff.
 - CSB Modern adds a sculpted shared ring for the Eye of Time and Stormring.
 - CSB Modern shares a sculpted model between the Wand and Teowand.
 - CSB requests both sounds for bounded two-hop creature teleporter routes.
