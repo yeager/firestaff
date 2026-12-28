@@ -50,6 +50,9 @@ const DM1ModernItemImport *dm1_modern_item_import_checked(unsigned type,unsigned
 const DM1ModernItemImport *dm1_modern_key_import_checked(unsigned subtype);
 const DM1ModernItemImport *dm1_modern_floor_box_import(unsigned subtype);
 const DM1ModernItemImport *dm1_modern_wall_ring_import(void);
+const DM1ModernItemImport *dm1_modern_pendant_import(unsigned icon);
+const DM1ModernItemImport *dm1_modern_moonstone_import(int icon);
+const DM1ModernItemImport *dm1_modern_dawn_mirror_import(int icon);
 const DM1ModernItemImport *dm1_modern_floor_rope_import(void);
 const DM1ModernItemImport *dm1_modern_rabbit_foot_import(void);
 const DM1ModernItemImport *dm1_modern_magnifier_import(void);
@@ -113,6 +116,9 @@ const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,un
     if(type==THING_TYPE_JUNK&&(subtype==37||subtype==38))
         return dm1_modern_item_import_checked(type,2);
     if(type==THING_TYPE_JUNK&&(subtype==42||subtype==43))return dm1_modern_floor_box_import(subtype);
+    if(type==THING_TYPE_JUNK&&(subtype==40||subtype==41))return dm1_modern_pendant_import(0);
+    if(type==THING_TYPE_JUNK&&subtype==39)return dm1_modern_moonstone_import(0);
+    if(type==THING_TYPE_JUNK&&subtype==44)return dm1_modern_dawn_mirror_import(0);
     if(type==THING_TYPE_JUNK&&subtype==45)return dm1_modern_floor_rope_import();
     /* DUNGEON.C G0237:255,259. Zokathra shares G573 only on the floor.
      * Its white and yellow F0033 icon 197 must retain its own artwork. */
@@ -130,9 +136,10 @@ const DM1ModernItemImport *dm1_modern_item_pose(const Dm1ModernPrimitive *p)
         return p->materialId==12&&p->sourceVisibility.rgba8?dm1_modern_wall_ring_import():NULL;
     if(p->sourceItemGreavesFloor)
         return p->sourceItemType==THING_TYPE_ARMOUR?dm1_modern_floor_greaves_import(p->sourceItemSubtype):NULL;
-    /* Icons 133 and 136 keep their original tilted display models. */
-    if(p->sourceItemType==THING_TYPE_JUNK&&(p->sourceItemSubtype==43||p->sourceItemSubtype==45)&&
-       p->sourceItemDisplayTilt)
+    /* Icons 122-124, 133, 134 and 136 keep their original tilted display models. */
+    if(p->sourceItemType==THING_TYPE_JUNK&&p->sourceItemDisplayTilt&&
+       ((p->sourceItemSubtype>=39&&p->sourceItemSubtype<=41)||
+        (p->sourceItemSubtype>=43&&p->sourceItemSubtype<=45)))
         return dm1_modern_item_import_checked(THING_TYPE_JUNK,p->sourceItemSubtype);
     /* Only the verified G554 floor pose uses the splayed pair. */
     if(p->sourceItemType==THING_TYPE_ARMOUR&&p->sourceItemSubtype==3&&

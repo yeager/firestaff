@@ -55,3 +55,27 @@ chamber. It is a bounded static original-byte correspondence, not an
 original FIRES execution trace. No pinned F0276 address was found for a
 parallel floor-sensor decode; source F0276 and the native fixture remain
 the evidence for sensor196's C002 HOLD behavior.
+
+## Targeted viewport presentation decode
+
+The pinned PCRECOMP decoder was run again on the authenticated I34E
+`FIRES` member, unpacked with its `unlzexe.py`. The unpacked SHA-256
+matches the value above. The public I34E map binding for
+`F0097_DUNGEONVIEW_DrawViewport` is `20D6:1E31`, giving file offset
+`0x25391` after the `0x2800` MZ header. Decoding the first `0x180`
+bytes yields a prologue, a mouse-coordinate bounds check, a palette
+selection branch and a viewport-driver call.
+
+At file offset `0x2545F`, the indirect far call uses driver offset
+`0x24`, consistent with the viewport blit entry in ReDMCSB
+`DRAWVIEW.C` lines 850–857. The nearby loads from data offsets
+`0x3D2A` and `0x3D2C` match the viewport bitmap pointer binding
+in the public map. The branch at `0x25402` compares the party map
+index at `0x3C8A` with `0xFF`, consistent with the entrance case in
+the palette switch. These observations support the existing source
+binding. They do not establish the behavior of the indirect driver or
+an executed VGA capture.
+
+The private decode text SHA-256 is
+`e56b7937cb7b6558810e2869c1eedac08e6a9ec8e6ae6147b31a1c2cd8c2c033`.
+Keep the original executable and decoder output outside Git.

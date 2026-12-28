@@ -255,6 +255,15 @@ a reviewed fit, and the renderer must agree with the source wall grid
 along every side ray. Multiple items, stale records, unreviewed fits
 and a central floor draw suppress the side pass.
 
+DUNVIEW.C F0115 line 5191 follows DUNGEON.C F0159 lines 1664–1676
+until the link is 0xfffe. The compact and decoded next links must both
+end the list for a single side model. The six visible catalog checks
+temporarily point only the decoded link at another PC34 key after
+rendering. They then restore it and change only the compact link to
+0xffff. Each change must suppress the bands. Restoring both records
+must admit the same view. The three G503 views exercise the same
+decoded-link guard with a second coin. These checks do not render a pile.
+
 These controlled PC34 viewpoints retain the original Things. At
 2136 × 600, every CPU item sample changed in the OpenGL comparison
 against the same scene without its item. The 1280 × 800 centre was
@@ -263,12 +272,25 @@ canvas nor the opposite band contained any changed item pixels.
 
 | Map and pose | Thing | Item | Graphic | Side | CPU samples |
 | --- | --- | --- | --- | --- | --- |
-| 1 (9,2,W) | 0xe813 | Gold Key | G561 | Left | 148 |
-| 2 (26,19,W) | 0x2821 | Gold Key | G561 | Right | 162 |
+| 1 (9,2,W) | 0xe813 | Gold Key | G561 | Left | 147 |
+| 2 (26,19,W) | 0x2821 | Gold Key | G561 | Right | 159 |
 | 3 (1,19,N) | 0x2004 | Empty Flask | G579 | Right | 1273 |
-| 4 (22,25,E) | 0xe83c | Gem of Ages | G514 | Right | 213 |
-| 5 (21,2,W) | 0xe88f | Solid Key | G517 | Left | 148 |
+| 4 (22,25,E) | 0xe83c | Gem of Ages | G514 | Right | 117 |
+| 5 (21,2,W) | 0xe88f | Solid Key | G517 | Left | 147 |
 | 8 (9,22,S) | 0x9c0d | Scroll | G500 | Left | 1415 |
+
+The CPU uses the normal and roughness maps of material 4 for mesh
+detail. OpenGL used to require a central visibility mask to sample
+those maps. A lateral floor mesh uses material 13 and has no such
+mask. The shader now recognizes that case independently of masked
+meshes. This is a Modern surface treatment of the original items.
+
+In the map 1 Gold Key comparison, all 147 CPU and OpenGL item samples
+coincided before the fix. Disabling mesh detail had no effect in
+OpenGL. With the fix, disabling detail changed 60 samples on map 1
+and 37 on map 2. At normal detail strength the sum of absolute RGB
+differences from CPU dropped from 478 to 286 on map 1. Map 2 totalled
+147. Both passed the existing mean error bound of one byte per channel.
 
 Map 1 (10,2,S) has two central draws. Map 9 (17,1,E) has a G577
 Magnifier whose fit requires the D1C rectangle. Both retain the
@@ -683,6 +705,32 @@ half the mesh in the first two views and all of it in the third. From
 draw then owned the scene and the side pass was rejected. The test
 compares the central canvas byte for byte with the fitted view.
 
+## Creature surface detail
+
+The CPU renderer uses material 4 normal and roughness maps on creature
+meshes and gives some surfaces a separate treatment. For example, G613
+uses a cloth atlas and G603 uses bark and foliage. OpenGL previously
+required a central writer mask for these effects. The lateral renderer
+admits unmasked creature meshes as material 6. The shader now recognizes
+this combination while keeping central sprite sampling tied to the mask.
+Ruster chitin and Demon skin also select their own relief instead of the
+woven cloth branch.
+
+The following controlled map 1 checks compare the original PC34 groups
+at 2136×600. Errors are mean absolute differences per RGB channel on
+CPU creature pixels. The two meshes and their surface treatments are
+Modern interpretations. PC34 has no original side viewport.
+
+| Graphic | Party | Update | CPU samples | Before | After | Samples changed by detail |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| G603 | (6,24,N) | 2 | 30,337 | 1.924 | 0.028 | 28,501 |
+| G613 | (26,17,W) | 1 | 7,199 | 6.030 | 0.916 | 4,331 |
+
+Each regression compares the normal OpenGL render to a second render
+with mesh detail disabled. The detailed render must change creature
+samples, match CPU more closely and stay within two bytes per channel
+on average. The linen atlas remains active at zero detail strength.
+
 ## Standing Screamers in the side bands
 
 The renderer accepts a centred Screamer or a pair with member zero in
@@ -731,6 +779,15 @@ the active direction on the party map. The group must be alive and alone
 on its square, and both its position and direction must match the active
 records. Any nonzero aspect, including a strike, rejects this pass.
 
+GROUP.C lines 432–435 copy the original cells to ACTIVE_GROUP and
+store the active slot in GROUP byte 5. The side pass checks the
+native slot against its unique owner. When the host timeline keeps
+the original cells in byte 5, the check compares those cells and
+validates the separate slot. For both the Mummy and Vexirks, the
+controlled tests mutate the raw type, cells or slot and member count
+individually. They also invalidate a slot and assign it to two owners.
+Each mutation must suppress the bands before restoring the live data.
+
 G0219 in DUNVIEW.C line 1637 gives the dimensions of G613. The estimated
 world scale uses 64×82 pixels at one square, with feet on the floor.
 All 16 walk phases fit a radius of 0.183 squares. A quarter-square
@@ -745,7 +802,8 @@ reuse the image. No side-band action or hit target is added.
 The test recruits Tiggy through the mirror and controls entry to map 1
 at (26,17,W). Native idle updates move Mummy 0x1005. At a 1600×450
 drawable the side target is 2136×600. The GPU comparison uses the same
-scene without the mesh. The CPU reference uses a 712×200 material page.
+scene without the mesh. The first update compares CPU and OpenGL at
+2136×600. The remaining poses use a 712×200 CPU material page.
 
 | Update | Mummy position | Facing | Right band |
 | --- | --- | --- | --- |

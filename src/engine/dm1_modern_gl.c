@@ -378,7 +378,7 @@ static const char fragment_shader[]=
  "uniform int sourceMummyLuminance; uniform int sourceWallLuminance,sourceWallTemporal; uniform int sourceDoorLuminance;\n"
  "uniform float pointShadowSoftness;\n"
  "uniform int planarPass,planarReady;uniform float planarHeight,viewHeight,waterTime;\n"
- "uniform sampler2D planarColorMap;uniform vec4 planarRows[32];\n"
+ "uniform vec2 puddleOrigin;uniform sampler2D planarColorMap;uniform vec4 planarRows[32];\n"
  "uniform int metallicMapMask;\n"
  "float skinHash(ivec2 p){uint h=uint(p.x)*0x8da6b343u ^ uint(p.y)*0xd8163841u;\n"
  " h^=h>>16;h*=0x7feb352du;h^=h>>15;h*=0x846ca68bu;h^=h>>16;\n"
@@ -580,11 +580,17 @@ static const char fragment_shader[]=
  "    float relief=fade*smoothstep(0.415,0.520,albedoSample.a);\n"
  "    vec3 broad=roughMap.gba-vec3(0.5);\n"
  "    albedo*=1.0+relief*broad.z*3.2;mapNormal.xy+=broad.xy*5.5*relief;}}}\n"
- " if(vTint< -1.5&&vSpriteLayer>=0.0&&meshDetailStrength>0.0){\n"
+ /* dm1_modern_lateral_mesh authenticates material 6 and 13 meshes
+  * without a central writer mask. They still use the same surface
+  * detail and atlas contrast as CPU draw_creature_mesh. */
+ " bool sourceMesh=vTint< -1.5&&(vSpriteLayer>=0.0||\n"
+ "  (vSpriteLayer== -1.0&&(sourceMaterial==6.0||sourceMaterial==13.0)));\n"
+ " bool meshDetail=sourceMesh&&meshDetailStrength>0.0;\n"
+ " if(meshDetail){\n"
  " vec2 detail=texture(normalMaps,vec3(vUv*8.0,4.0)).rg*2.0-1.0;\n"
  " mapNormal=normalize(vec3(detail*meshDetailStrength,1.0));}\n"
- " bool streaks=vTint< -13.5&&vTint> -21.5&&vSpriteLayer>=0.0;\n"
- " bool tree=vTint< -8.5&&vTint> -10.5&&vSpriteLayer>=0.0;\n"
+ " bool streaks=vTint< -13.5&&vTint> -21.5&&sourceMesh;\n"
+ " bool tree=vTint< -8.5&&vTint> -10.5&&sourceMesh;\n"
  " if(tree||vTint< -11.5)mapNormal=vec3(0,0,1);\n"
  " vec3 detail=vec3(0.5,0.5,0.5);\n"
  " if(vSpriteLayer< -1.5&&meshDetailStrength>0.0){\n"
@@ -740,7 +746,7 @@ static const char fragment_shader[]=
  " vec3 l=normalize(lightDirection); vec3 h=normalize(v+l);\n"
  " float rough=clamp(sourceFloor?sourceFloorRoughness:roughMap.r,0.04,1.0);\n"
  " rough=clamp(rough+stoneFinish,0.04,1.0);\n"
- " if(vTint< -1.5&&vSpriteLayer>=0.0&&meshDetailStrength>0.0){\n"
+ " if(meshDetail){\n"
  " float detail=texture(roughnessMaps,vec3(vUv*8.0,4.0)).r;\n"
  " rough=clamp(rough*(1.0+meshDetailStrength*(detail-0.82)/0.82),0.04,1.0);}\n"
  " if(vSpriteLayer< -1.5)rough=clamp(rough*(1.0+(detail.b*2.0-1.0)*meshDetailStrength*0.4),0.04,1.0);\n"
@@ -755,7 +761,7 @@ static const char fragment_shader[]=
  " bool waterSurface=false;vec2 waterRipple=vec2(0);\n"
  " if(planarReady!=0&&planarPass==0&&sourceMaterial==1.0&&vSpriteLayer<0.0&&\n"
  "    abs(vWorldPosition.y-planarHeight)<0.001&&vNormal.y>0.9){\n"
- "  ivec2 cell=ivec2(floor(vWorldPosition.xz));\n"
+ "  ivec2 cell=sourceSurfaceActive==1?sourcePixel()-ivec2(puddleOrigin):ivec2(floor(vWorldPosition.xz));\n"
  "  waterSurface=all(greaterThanEqual(cell,ivec2(0)))&&all(lessThan(cell,ivec2(32)));\n"
  "  if(waterSurface)waterSurface=(int(planarRows[cell.y][cell.x/8])&(1<<(cell.x%8)))!=0;\n"
  "  if(waterSurface){vec2 p=vWorldPosition.xz;float t=waterTime;\n"
@@ -768,23 +774,32 @@ static const char fragment_shader[]=
  " else {base*=1.0+mailGain*(-0.46+0.46*mailHeight);\n"
  "  rough=clamp(rough+mailGain*(0.10-0.18*mailHeight),0.04,1.0); }\n"
  /* Match screamer_detail in the CPU renderer. */
- " if(streaks||(vTint< -7.5&&vTint> -11.5&&vSpriteLayer>=0.0)){\n"
+ " if(streaks||(vTint< -7.5&&vTint> -11.5&&sourceMesh)){\n"
  "  if(meshDetailStrength>0.0&&vDepth<3.8){\n"
  "   float variation=(tree||streaks)?surfaceVariation:texture(meshDetailMap,vUv*12.0).a*(255.0/128.0)-1.0;\n"
  "   float detailGain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth));\n"
  "   float gain=detailGain*variation;base*=1.0+gain;\n"
  "   if(fleck>0.0)base=mix(base,vTint< -9.5?vec3(0.11):vec3(0,0.70,0.70),detailGain*fleck);\n"
  "   rough=clamp(rough-0.25*gain,0.04,1.0);}}\n"
- " else if(vTint< -6.5&&vSpriteLayer>=0.0){\n"
- "  if(vTint> -7.5&&(stoneGrainMask&1)!=0&&meshDetailStrength>0.0)\n"
- "   base*=1.0+meshDetailStrength*(texture(roughnessMaps,vec3(vUv,0.0)).a-0.5);}\n"
- " else if(vTint< -2.5&&vSpriteLayer>=0.0){\n"
+ " else if(vTint< -6.5&&sourceMesh){\n"
+ "  if(vTint> -7.5&&(stoneGrainMask&1)!=0&&meshDetailStrength>0.0){\n"
+ "   vec4 grain=texture(roughnessMaps,vec3(vUv,0.0));float pigment=grain.a-0.5;\n"
+ "   float brightness=1.0+meshDetailStrength*pigment;\n"
+ "   if(vTint< -7.125&&vDepth<3.8){\n"
+ "    float x=vUv.x,y=vUv.y,slope=grain.g-0.5;\n"
+ "    float gain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth));\n"
+ "    float bed=sin(14.0*x+9.0*y+1.5*sin(9.0*y-5.0*x)+0.4*sin(42.0*x+28.0*y)+3.0*pigment);\n"
+ "    float cut=max(0.0,1.0-9.0*abs(bed))*clamp(0.5+8.0*slope+0.5*sin(26.0*y-15.0*x),0.0,1.0);\n"
+ "    brightness+=gain*(clamp(3.2*pigment+2.0*slope,-0.36,0.36)-0.62*cut);\n"
+ "    rough=clamp(rough+gain*(0.14*cut-pigment),0.04,1.0);}\n"
+ "   base*=brightness;}}\n"
+ " else if(vTint< -2.5&&sourceMesh){\n"
  "  vec4 factor=texture(albedoMaps,vec3(vUv,float(textureSize(albedoMaps,0).z-2)));\n"
  "  float contrast=(vTint< -5.5?factor.a:vTint< -4.5?factor.b:vTint< -3.5?factor.g:factor.r)*255.0/128.0;\n"
  "  if(rat&&vTint< -5.1)contrast=1.0;\n"
  "  if(linen){float f=fract(vModelPosition.z);\n"
- "   float crease=max(0.0,1.0-abs(f-0.23)*4.35),lip=max(0.0,1.0-abs(f-0.54)*5.0);\n"
- "   contrast*=1.0+clamp((3.5-vDepth)/1.5,0.0,1.0)*(0.08-0.99*crease+0.23*lip); }\n"
+ "   float crease=max(0.0,1.0-abs(f-0.23)*7.5),lip=max(0.0,1.0-abs(f-0.54)*5.0);\n"
+ "   contrast*=1.0+clamp((3.5-vDepth)/1.5,0.0,1.0)*(0.045-0.65*crease+0.21*lip); }\n"
  "  base=min(vec3(1),base*contrast);\n"
  "  if(rat&&vModelPosition.z>0.0){float ring=max(0.0,1.0-abs(fract(vModelPosition.z)-0.50)*4.0);\n"
  "   base*=1.0-0.88*ring*clamp((3.5-vDepth)/1.5,0.0,1.0);}}\n"
@@ -822,7 +837,7 @@ static const char fragment_shader[]=
  " vec2 diffuseUv=vec2(longitude(n.xz),acos(clamp(n.y,-1.0,1.0))/3.14159265);\n"
  " vec3 envDiffuse=texture(diffuseEnvironmentMap,diffuseUv).rgb;\n"
  " vec2 brdf=texture(brdfMap,vec2(nv,rough)).rg;\n"
- " linear+=envDiffuse*base*(1.0-metal)*0.55+envSpec*(f0*brdf.x+brdf.y);\n"
+ " linear+=envDiffuse*base*(1.0-metal)*(linen?0.92:0.55)+envSpec*(f0*brdf.x+brdf.y);\n"
  " if(wool)linear+=envDiffuse*base*0.035*pow(1.0-nv,3.0);\n"
  " float room=(sourceMaterial==0.0||sourceMaterial==1.0||vTint< -1.5||vSpriteLayer< -1.5||\n"
  "  (sourceMaterial==12.0&&sourceFramePaint==1)||(sourceMaterial==7.0&&sourceCeilingReference==0.0))?roomScale:1.0;\n"
@@ -2166,7 +2181,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
          p->sourceCreatureType==22&&point->material==0?-16.0f:
          p->sourceCreatureType==24&&point->material==0?-8.0f:
          p->sourceCreatureType==13&&point->material==0?-11.0f:
-         dm1_creature_stone_surface(p,point->material)?-7.0f:
+         dm1_creature_stone_surface(p,point->material)?(p->sourceCreatureType==9?-7.25f:-7.0f):
          p->sourceCreatureType==2?-4.0f:
          p->sourceCreatureType==3&&point->material==0?-6.0f:
          p->sourceCreatureType==4&&point->material==0?-5.0f:-2.0f;
@@ -2247,7 +2262,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
    /* Keep tail rings across UV seams without sampling unrelated fur. */
    for(unsigned k=0;k<3;k++)triangle[k].tint=triangle[k].tint==-5.0f?-5.25f:-2.0f;
   for(unsigned k=0;k<3;k++){
-   if(!asset&&triangle[k].tint!=-14.0f&&triangle[k].tint!=-15.0f&&
+   if(!asset&&triangle[k].tint!=-7.25f&&triangle[k].tint!=-14.0f&&triangle[k].tint!=-15.0f&&
       triangle[k].tint!=-19.0f&&triangle[k].tint!=-20.0f&&
       hi-lo>0.5f&&triangle[k].u<0.5f)triangle[k].u+=1.0f;
    if(triangle[k].tint==-11.0f&&mesh->indices[i]<DM1_MODERN_COUATL_COIL){
@@ -2787,14 +2802,17 @@ static int render_planar_water(GlState *s,const Dm1ModernScene *scene,
  GlApi *g=&s->gl;
  GLfloat rows[32*4]={0};
  int enabled=0;
- if(scene->sourceSurfaceOwner||scene->floorMaterialId!=1)return 0;
+ if((scene->sourceSurfaceOwner!=NULL)!=(scene->sourcePuddle!=0)||scene->floorMaterialId!=1)return 0;
  for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++){
-  int wet=scene->planarWater[z][x]&&!scene->solid[z][x]&&
-          scene->sourceClass[z][x]!=2&&scene->sourceClass[z][x]!=3;
+  int wet=scene->planarWater[z][x]&&(scene->sourcePuddle?
+      scene->sourceSurfaceOwner[(z+DM1_PUDDLE_Y)*scene->sourceSurfaceOwnerStride+x+DM1_PUDDLE_X]==2:
+      !scene->solid[z][x]&&scene->sourceClass[z][x]!=2&&scene->sourceClass[z][x]!=3);
   if(wet)rows[z*4+x/8]+=(float)(1<<(x%8));
   enabled|=wet;
  }
  if(!enabled)return 0;
+ if(scene->sourcePuddle)
+  g->Uniform2f(g->GetUniformLocation(s->program,"puddleOrigin"),DM1_PUDDLE_X,DM1_PUDDLE_Y);
  {GLint location=g->GetUniformLocation(s->program,"planarRows[0]");
   if(location>=0)g->Uniform4fv(location,32,rows);}
  if(!s->planarFbo){

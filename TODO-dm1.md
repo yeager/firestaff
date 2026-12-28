@@ -1,9 +1,22 @@
 ## Modern HDR display
 
 Verify [HDR output](docs/dm1/DM1_MODERN_HDR_DISPLAY.md) on physical
-Direct3D and Metal displays, including moves between monitors. Measure
+Direct3D and Metal displays, including startup on SDR and moves
+between monitors. Verify AUTO on an HDR launch display, explicit SDR
+and the BT.2020/PQ swapchain on real
+HDR10 hardware, including whether the driver advertises ST 2084
+on SDR at launch, return to menus, clipping and reference white.
+HDR10 metadata is still missing. Check the actual Vulkan
+surface format on the linear fallback. Measure
 4K frame time and memory including the two SDL textures before raising
 the 2848×800 HDR side limit.
+
+## PC34 Hall input replay
+
+Extend the [Hall mouse replay](docs/parity/DM1_PC34_DOSBOX_HALL.md)
+to entrance timing and cursor motion. Compare F0280 food and water
+draws with the DOS run before testing the full inventory screen.
+The inventory captures still differ by 80 food and water bar pixels.
 
 ## PC34 Lord Chaos
 
@@ -41,12 +54,39 @@ Modern meshes during the early FUSE draws. Compare their order and
 timing with a retail capture. Repeat the controlled map 12 sequence
 through normal Firestaff acquisition and party input.
 
+## Modern Mummy face and linen
+
+Compare the [revised linen](docs/dm1/tripo-creature-import.md#mummy-face-and-linen)
+under alternate room lighting and at longer distances. Check the
+apparent socket separation on the two-Mummy encounter.
+
 ## Modern Mummy
 
-Check why the native indexed combat receipt still selects G613 at
-ticks 464 and 480 while Modern shows an attack. Compare the ACTIVE
-aspect and the GROUP direction against F0115 before changing the
-indexed attack selection.
+Check the distant turn against F0115. On the torch route at tick
+415 and in the doorway at tick 417, ACTIVE faces west while GROUP
+faces south. D3 and D2 still show the rear. Check C696 placement
+and ACTIVE offsets separately from the D1C attack selection.
+
+## Modern pendants
+
+Verify distant G558 views and the red stone's brightness at low light.
+Check The Hellion on a continuous campaign route to map 12.
+
+Investigate the separate PC34 real alcove sweep with a manually
+initialized champion. At (4,17,S) on map 0 the click returns ignored
+with scroll 0x1c20 in hand. This also occurs at d86484af3dd.
+
+## Modern Moonstone
+
+Check the map 9 Moonstone at (12,27), including smaller projections,
+obstructions and dark palette levels. Review the minimum brightness of
+the folded chain in those views.
+
+## Modern Mirror of Dawn
+
+Review the original map 4 TP50 exit. At (7,19,N) some pixels behind
+G563 have no confirmed G78 owner. Preserve the native image until the
+underlying writers can be identified. Check distant views and piles.
 
 ## Modern Corbamite
 
@@ -76,6 +116,8 @@ covers mirroring and clipping. The raised glass has a fixed reflection.
 ## Modern floor rope
 
 Check a naturally dropped G571 in a visible 32:9 side lane and in a pile.
+Confirm that picking up the top item restores the side bands when the
+remaining object is alone. The catalog checks perturb links directly.
 The original map 8 comparison covers the D1 centre view. The side test
 used a controlled subtype change. Review the size of the central opening
 and the overlap of the two turns from an oblique angle.
@@ -151,6 +193,11 @@ Review kinetic scaling for other materials and CSB.
 
 ## Modern 32:9 side creatures
 
+Compare surface detail during movement at higher side resolutions.
+The matching CPU and OpenGL colour checks use 2136×600.
+
+Exercise the raw GROUP slot checks through a live map transition.
+Existing failure cases deliberately perturb individual records.
 Verify a left-side Mummy approach and attacks for both Mummies and
 Vexirks. Find a side view with overlapping robes. Map 8 covers wall
 occlusion of the pair and independent motion in separate silhouettes.
@@ -278,6 +325,11 @@ Verify the Trolin’s G638 strike in live combat. The [map 10 comparison](docs/p
 covers both G864 profiles and the host tests control the swing.
 Check the trailing heel and the gap between the face and club as
 an active group turns through the two G636 profiles.
+
+Recheck the map 8 door 132 walk in a clean build. In a focused local
+replay both before and after the G630 lighting edit, group 73 stayed at
+(8,12) with direction byte 0x09 on step 214 (world tick 216). The
+lateral test expects (8,13) and 0x0a before checking the distant pair.
 
 Compare the Vexirk’s hood, hand motion and sparks at distance and
 check the G630 robe under other light levels. Map 8 LIGHT0 single
@@ -8516,7 +8568,10 @@ sprites. Held-item presentation remains open. Regenerate with
 
 ## Modern lighting integration
 
-Connect verified water geometry to the planar reflection controls, classify
-eyes for additional creature meshes and review live depth of field. Measure
+Verify distant and side [PC34 puddles](docs/dm1/modern_planar_water.md)
+and views where items overlap the water or remain partly visible
+at the viewport edge. Check other teleporter and item combinations
+beyond the map 1 chest.
+Classify eyes for additional creature meshes and review live depth of field. Measure
 4K and 32:9 frame times and investigate outdoor sunlight and canopy support.
 See [Modern lighting](docs/design/MODERN_3D_LIGHTING.md).

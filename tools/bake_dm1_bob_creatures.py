@@ -292,6 +292,13 @@ def vexirk_visibility(pose):
     faces = np.vstack(faces)
     if len(xyz) != 3863:
         raise ValueError("Check Vexirk vertex ranges after changing the Bob scene")
+    return patch_visibility(xyz, faces)
+
+
+def patch_visibility(xyz, faces):
+    """Integrate nearby opaque triangle patches at each surface vertex."""
+    import numpy as np
+
     a, b, c = xyz[faces].transpose(1, 0, 2)
     cross = np.cross(b-a, c-a)
     area = np.linalg.norm(cross, axis=1)*0.5
@@ -357,6 +364,51 @@ def vexirk_eye_light(pose):
     return np.rint(255*np.minimum(1, light)).astype(int).tolist()
 
 
+def vexirk_arc_light(pose):
+    """Irradiance from the two G630 ribbons on the raised wool folds."""
+    import numpy as np
+
+    # Keep the outer blue arc separate from the inner trail because the
+    # latter's hue depends on the projected PC34 cutout. Ignore the sparks.
+    receivers, count = [], 0
+    for name, (vertices, indices) in pose.items():
+        if name == "light_cast":
+            break
+        if name.startswith("body_"):
+            xyz = np.asarray(vertices, dtype=float)/SCALE
+            triangles = np.asarray(indices).reshape(-1, 3)
+            a, b, c = xyz[triangles].transpose(1, 0, 2)
+            normals = np.zeros_like(xyz)
+            cross = np.cross(b-a, c-a)
+            for corner in triangles.T:
+                np.add.at(normals, corner, cross)
+            normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-12)
+            receivers.append((count, xyz, normals))
+        count += len(vertices)
+    if count != 3863:
+        raise ValueError("Check Vexirk arc receivers after changing the Bob scene")
+
+    result = []
+    for name in ("light_cast", "light_trail"):
+        vertices, indices = pose[name]
+        xyz = np.asarray(vertices, dtype=float)/SCALE
+        a, b, c = xyz[np.asarray(indices).reshape(-1, 3)].transpose(1, 0, 2)
+        patch = 0.5*np.cross(b-a, c-a)
+        area = np.linalg.norm(patch, axis=1)
+        centres = (a+b+c)/3
+        light = np.zeros(count)
+        for start, surface, normals in receivers:
+            delta = centres - surface[:, None, :]
+            r2 = np.maximum(1e-9, np.einsum("ijk,ijk->ij", delta, delta))
+            incident = np.einsum("ijk,ik->ij", delta, normals)
+            receive = np.maximum(0, incident+0.15*np.sqrt(r2))
+            emit = np.maximum(0, -np.einsum("ijk,jk->ij", delta, patch))
+            weight = receive*emit/(r2*(np.pi*r2+area))
+            light[start:start+len(surface)] = np.sum(weight*np.maximum(0, 1-r2/1.1**2)**2, axis=1)
+        result.append(np.rint(255*np.minimum(1, 18*light)).astype(int))
+    return result
+
+
 def bake(directory):
     sources = sorted(SCENES.glob("[0-9][0-9]-*.pipe"))
     if [int(p.name[:2]) for p in sources] != list(range(27)):
@@ -375,6 +427,7 @@ def bake(directory):
                 raise ValueError(f"{path}: check the Vexirk eye focus range")
             visibility = [vexirk_visibility(pose) for pose in (rest, strike)]
             eye_light = vexirk_eye_light(strike)
+            arc_light = vexirk_arc_light(strike)
         eye_ranges = {16: (544, 628), 22: (1104, 1188), 23: (2698, 2782),
                       25: (1435, 1519), 26: (1778, 1862)}
         creature = int(path.name[:2])
@@ -488,13 +541,14 @@ def bake(directory):
     for i in range(0, len(eye_light), 32):
         lines.append(" " + ",".join(map(str, eye_light[i:i + 32])) + ",")
     lines += ["};"]
-    lines += ["const uint8_t dm1_modern_vexirk_visibility[2][3863] = {"]
-    for pose in visibility:
-        lines.append(" {")
-        for i in range(0, len(pose), 32):
-            lines.append("  " + ",".join(map(str, pose[i:i + 32])) + ",")
-        lines.append(" },")
-    lines += ["};"]
+    for name, fields in (("visibility", visibility), ("arc_light", arc_light)):
+        lines += [f"const uint8_t dm1_modern_vexirk_{name}[2][3863] = {{"]
+        for field in fields:
+            lines.append(" {")
+            for i in range(0, len(field), 32):
+                lines.append("  " + ",".join(map(str, field[i:i + 32])) + ",")
+            lines.append(" },")
+        lines += ["};"]
     return "\n".join(lines) + "\n"
 
 

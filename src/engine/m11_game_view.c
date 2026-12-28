@@ -2301,12 +2301,14 @@ static uint8_t s_m11_dm1_creature_background_item[224u * 136u];
 /* An opaque D0C flask can cover a D1 creature after its floor capture. */
 static uint8_t s_m11_dm1_creature_under_flask[224u * 136u];
 static uint8_t s_m11_dm1_progressive_item_pixels[224u * 136u];
-/* 1 excludes a button. 2 preserves a thrown G523. 16..47 encode
- * the open frame and its button.
+/* 1 excludes a button. 2 preserves a thrown G523. 3 and 4 retain
+ * the two D2C G076 inks over an item. 16..47 encode the open frame
+ * and its button.
  * F0113 uses the remaining 192 tags for four writer states (room or
  * F0115 draws 1..3), three room surfaces and sixteen palette entries.
  * Use contiguous ranges here to keep one byte per viewport pixel. */
-enum { M11_DM1_THROWN_SHIRT = 2, M11_DM1_FIELD_UNDERLAY = 64, M11_DM1_FIELD_WRITER_RANGE = 3 * 16 };
+enum { M11_DM1_THROWN_SHIRT = 2, M11_DM1_ITEM_FIELD_4 = 3,
+       M11_DM1_ITEM_FIELD_14 = 4, M11_DM1_FIELD_UNDERLAY = 64, M11_DM1_FIELD_WRITER_RANGE = 3 * 16 };
 static uint8_t m11_dm1_field_underlay(unsigned writer,unsigned owner,unsigned index)
 {
     if(writer>3 || !owner || owner>3)return 0;
@@ -28238,6 +28240,7 @@ static void m11_discard_transient_dm1_action_effects_after_resume(
     int i;
     int c11Counts[CHAMPION_MAX_PARTY] = {0};
     if (!state) return;
+    memset(state->dm1Pc34MovementBar, 0, sizeof(state->dm1Pc34MovementBar));
     {
         char graphicsMd5[33];
         snprintf(graphicsMd5, sizeof(graphicsMd5), "%s", state->bootAssetMd5);
@@ -36172,6 +36175,9 @@ static void m11_apply_champion_time_effects(M11_GameViewState* state)
     for(int hero=0;hero<CHAMPION_MAX_PARTY;hero++)
         if(beforeFacing[hero]!=state->world.party.champions[hero].direction)m11_c71_refresh_icon(state,hero);
     passes = DM1_V1_Needs_TimeEffectsPassCountForSource(state->world.gameTick, resting, policy);
+    /* CHAMPION.C F0331:2499 dispatches F0293 even at full stamina. */
+    if (passes > 0)
+        memset(state->dm1Pc34MovementBar, 0, sizeof(state->dm1Pc34MovementBar));
     while (passes-- > 0) m11_apply_champion_time_effects_pass(state, policy, resting);
 }
 
@@ -49299,6 +49305,46 @@ static void m11_publish_dm1_v1_movement_outcome(M11_GameViewState* state)
         ? SDL_GetPerformanceCounter() : 0;
 }
 
+/* CLIKMENU.C:248 calls F0325. CHAMPION.C:2048 sets LOAD|STATISTICS,
+ * leaving the previous F0287 pixels on screen until a champion redraw.
+ * Preserve only ordinary movement costs. Other stat changes (including
+ * F0320 damage), equipment load changes and different owners use live bars. */
+static int m11_pc34_movement_bar_matches(const M11_Pc34MovementBar *bar,
+                                         const struct ChampionState_Compat *champ)
+{
+    return bar->pending && champ->present && champ->hp.current > 0 &&
+        champ->portraitIndex == bar->portrait && champ->hp.current == bar->health &&
+        champ->mana.current == bar->mana && champ->load == bar->load &&
+        champ->stamina.current == bar->current && champ->stamina.maximum == bar->maximum;
+}
+
+static void m11_pc34_defer_movement_bar(M11_GameViewState *state,
+                                        const struct PartyState_Compat *before)
+{
+    const struct Dm1V1MovementCommandCoreResultPc34Compat *core =
+        &state->lastDm1V1MovementPipelineResult.core;
+    if (!core->staminaAffectedCount || !m11_dm1_english_input_identity(state))
+        return;
+    for (int i = 0; i < before->championCount && i < CHAMPION_MAX_PARTY; ++i) {
+        const struct ChampionState_Compat *old = &before->champions[i];
+        const struct ChampionState_Compat *now = &state->world.party.champions[i];
+        M11_Pc34MovementBar *bar = &state->dm1Pc34MovementBar[i];
+        if (!(core->staminaAppliedAttributeMask[i] & 0x0100) ||
+            core->staminaCost[i] <= 0 ||
+            old->stamina.current - core->staminaCost[i] != now->stamina.current)
+            continue;
+        if (!m11_pc34_movement_bar_matches(bar, old))
+            bar->displayed = old->stamina.current;
+        bar->pending = 1;
+        bar->portrait = old->portraitIndex;
+        bar->current = now->stamina.current;
+        bar->maximum = old->stamina.maximum;
+        bar->health = old->hp.current;
+        bar->mana = old->mana.current;
+        bar->load = old->load;
+    }
+}
+
 static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
                                             const char* actionLabel,
                                             int elapsedWait) {
@@ -49373,6 +49419,8 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
         m11_publish_dm1_v1_movement_outcome(state);
         return 0;
     }
+
+    m11_pc34_defer_movement_bar(state, &beforeParty);
 
     if (m11_is_dm1_source_kind(state->sourceKind) &&
         state->lastDm1V1MovementPipelineResult.core.stepApplied) {
@@ -49872,6 +49920,16 @@ static int m11_end_source_input_phase(M11_GameViewState* state)
     }
     /* ORCH_PARTY_DEAD / ORCH_GAME_WON still own their real terminal
      * emissions. They are distinct from an incomplete native source phase. */
+    /* GAMELOOP.C:69,116,124. F0261 expires the previous icon before
+     * F0320 schedules a new one at T+5. In English PC34 sessions without
+     * native C12 events, age only the previous overlay on the source
+     * clock. Newly emitted damage must remain visible through input T+5. */
+    if (m11_dm1_english_input_identity(state) &&
+        !F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) &&
+        state->lastTickResult.postTick != state->lastTickResult.preTick) {
+        for (int i = 0; i < CHAMPION_MAX_PARTY; ++i)
+            if (state->championDamageTimer[i] > 0) --state->championDamageTimer[i];
+    }
     M11_GameView_ProcessTickEmissions(state);
     if (m11_native_command_failed(state, "WAIT")) return 0;
     m11_check_party_death(state);
@@ -65669,12 +65727,33 @@ static int m11_c080_grab_leader_hand(M11_GameViewState* state,
         return 0;
     }
 
-    item = m11_find_pile_top_item_on_square(
-        &state->world,
-        state->world.party.mapIndex,
-        targetMapX, targetMapY,
-        viewCell,
-        state->world.party.direction);
+    if (viewCell == 2 && m11_dm1_english_input_identity(state)) {
+        /* PC34 DUNVIEW.C F0115:4821-4824,4868-4869,5178 updates
+         * G0292[C04] after each grabbable alcove draw. CLIKVIEW.C
+         * F0373:117-125 takes the last one, not the first chain link. */
+        const M11_Dm1FloorItemHostPresentationReceipt *alcove =
+            &s_m11_dm1_alcove_item_host_presentation_receipt;
+        if (!alcove->valid || alcove->floorItemLane || !alcove->usesF0791Blit ||
+            alcove->sourceMapIndex != state->world.party.mapIndex ||
+            alcove->sourceMapX != targetMapX || alcove->sourceMapY != targetMapY ||
+            (int)THING_GET_CELL(alcove->sourceThing) != ((state->world.party.direction + 2) & 3) ||
+            !dm1_v1_thing_type_is_floor_item_pc34(THING_GET_TYPE(alcove->sourceThing)))
+            return 0;
+        item = alcove->sourceThing;
+        DM1_F0115AlcoveItemMaterialPlanPc34 plan;
+        int subtype = dm1_v1_dungeon_get_object_subtype_pc34(state->world.things, item);
+        if (subtype < 0 || !dm1_v1_f0115_alcove_item_material_plan_pc34(
+                &plan, THING_GET_TYPE(item), subtype, 1, 0, 2) ||
+            !plan.coordinate_binding_ready || plan.source_zone != alcove->sourceZone ||
+            (int)plan.graphic_index != alcove->graphicsId) return 0;
+    } else {
+        item = m11_find_pile_top_item_on_square(
+            &state->world,
+            state->world.party.mapIndex,
+            targetMapX, targetMapY,
+            viewCell,
+            state->world.party.direction);
+    }
     if (item == THING_NONE) return 0;
 
     if (!m11_unlink_thing_from_square(&state->world,
@@ -66904,9 +66983,10 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
             if (!facingAlcove)
                 (void)m11_c080_process_front_wall_sensor_click(state, &frontCell);
             return M11_GAME_INPUT_REDRAW;
-        } else if (facingWall && !facingAlcove) {
-            /* F0377: Wall ahead, not alcove → drop at party-square cells
-             * 0..1, then check wall ornament zone for sensor. */
+        }
+        /* CLIKVIEW.C F0377:452-478 checks the two party-square drop
+         * zones before C05 even when the wall contains an alcove. */
+        if (facingWall && (!facingAlcove || m11_dm1_english_input_identity(state))) {
             int vc;
             for (vc = 0; vc < 2; ++vc) {
                 if (m11_point_in_source_box(localX, localY, g_objectPileBoxes[vc])) {
@@ -66916,6 +66996,8 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
                     break;
                 }
             }
+        }
+        if (facingWall && !facingAlcove) {
             /* Wall ornament zone → wall sensor touch */
             if (alcoveItemHit ||
                 m11_dm1_front_wall_click_point(state, &frontCell, localX, localY)) {
@@ -69994,7 +70076,20 @@ static int m11_draw_dm1_field_zone(M11_GameViewState* state,
                     s_m11_dm1_creature_background_owner[at])
                     tag=m11_dm1_field_underlay(writer,s_m11_dm1_creature_background_owner[at],
                         s_m11_dm1_creature_background_index[at]);
+                /* DUNVIEW.C:6816,7386,8499-8521. Record an actual
+                 * opaque D2C F0113 write over F0115 item one before
+                 * clearing its ordinal. Never restore this as room. */
+                if (tag==M11_DM1_ITEM_FIELD_4 || tag==M11_DM1_ITEM_FIELD_14)tag=0;
+                if (!tag && owner==2 && !writer && !s_m11_dm1_progressive_door_pixels[at] &&
+                    s_m11_dm1_floor_item_draw_count==1 && s_m11_dm1_floor_item_draws[0].graphicsId==498 &&
+                    s_m11_dm1_progressive_item_pixels[at]==1 && plan->relForward==2 &&
+                    !plan->relSide && binding.fieldGraphicIndex==76) {
+                    if (pixel==4) tag=M11_DM1_ITEM_FIELD_4;
+                    if (pixel==14) tag=M11_DM1_ITEM_FIELD_14;
+                }
                 m11_dm1_modern_static_object_pixel(state, dstX+x, dstY+y);
+                if (tag==M11_DM1_ITEM_FIELD_4 || tag==M11_DM1_ITEM_FIELD_14)
+                    s_m11_dm1_progressive_overlay_pixels[at]=tag;
                 if (tag>=M11_DM1_FIELD_UNDERLAY) {
                     s_m11_dm1_progressive_overlay_pixels[at]=tag;
                     s_m11_dm1_modern_static_ownership.haveField=1;
@@ -71583,6 +71678,18 @@ static void m11_draw_dm1_alcove_wall_items(const M11_GameViewState* state,
             alcoveCellRelativeToParty, ii, cell->relForward - 1,
             material.source_zone, material.source_zone,
             material.transparent_color, 1, M11_F0115_PRESENTATION_ALCOVE)) {
+            /* Keep the C04 identity separate from floor admission.
+             * The last visible object owns this alcove's pickup. */
+            M11_Dm1FloorItemHostPresentationReceipt *item =
+                &s_m11_dm1_alcove_item_host_presentation_receipt;
+            if (m11_is_dm1_source_kind(state->sourceKind) && item->valid &&
+                (m11_dm1_english_input_identity(state) || item->graphicsId == 499)) {
+                item->sourceThing = cell->floorItemThings[ii];
+                item->sourceMapIndex = state->world.party.mapIndex;
+                item->sourceMapX = cell->mapX;
+                item->sourceMapY = cell->mapY;
+                item->sourceCell = (int)THING_GET_CELL(item->sourceThing);
+            }
             /* F0121/F0124 presents G499 through C2548, separately
              * from the C2500 floor lane (DUNVIEW.C F0115:4932-5078). */
             if (m11_is_dm1_source_kind(state->sourceKind) &&
@@ -71591,13 +71698,6 @@ static void m11_draw_dm1_alcove_wall_items(const M11_GameViewState* state,
                 s_m11_dm1_alcove_item_host_presentation_receipt.valid &&
                 s_m11_dm1_alcove_item_host_presentation_receipt.graphicsId == 499 &&
                 s_m11_dm1_floor_item_draw_count < M11_DM1_FLOOR_ITEM_DRAW_MAX) {
-                M11_Dm1FloorItemHostPresentationReceipt *item =
-                    &s_m11_dm1_alcove_item_host_presentation_receipt;
-                item->sourceThing = cell->floorItemThings[ii];
-                item->sourceMapIndex = state->world.party.mapIndex;
-                item->sourceMapX = cell->mapX;
-                item->sourceMapY = cell->mapY;
-                item->sourceCell = (int)THING_GET_CELL(item->sourceThing);
                 item->drawSequence = ++s_m11_dm1_cross_lane_draw_sequence;
                 m11_dm1_record_progressive_item(state,item,s_m11_dm1_floor_item_draw_count);
                 s_m11_dm1_floor_item_draws[s_m11_dm1_floor_item_draw_count++] = *item;
@@ -72000,31 +72100,28 @@ static int m11_restore_dm1_f0107_inscription_wall_patch(
     int fbH)
 {
     const M11_AssetSlot* wall;
-    const int dstX = dm1_v1_g0202_get_pc34(0);
-    const int dstRight = dm1_v1_g0202_get_pc34(1);
-    const int dstY = dm1_v1_g0202_get_pc34(2);
-    const int dstBottom = dm1_v1_g0202_get_pc34(3);
-    const int width = dstRight - dstX + 1;
-    const int height = dstBottom - dstY + 1;
-    const int sourceX = 94;
+    /* I34E DUNVIEW.C F0107:3682 uses M712 (-36) and C735.
+     * COORD.C G2002:157 gives (90,28,4,26).
+     * STARTUP2.C:656 binds the unflipped D1C bitmap. F0635 resolves
+     * the English GRAPHICS.DAT 696 zone 735 to (110,65). */
+    const int pc34 = m11_dm1_english_input_identity(state);
+    const int dstX = pc34 ? 110 : dm1_v1_g0202_get_pc34(0);
+    const int dstY = pc34 ? 65 : dm1_v1_g0202_get_pc34(2);
+    const int width = pc34 ? 4 : dm1_v1_g0202_get_pc34(1) - dstX + 1;
+    const int height = pc34 ? 26 : dm1_v1_g0202_get_pc34(3) - dstY + 1;
+    const int sourceX = pc34 ? 90 : 94;
     const int sourceY = 28;
-    const int flipped = m11_dm1_use_flipped_walls(state);
+    const int flipped = !pc34 && m11_dm1_use_flipped_walls(state);
     const unsigned int graphicIndex = m11_wallset_graphic_index_for_state(
         state, M11_GFX_WALLSET0_D1C);
     int y;
 
-    /* ReDMCSB's F20E/F20J F0107 route writes M648 directly into the
-     * F0635 C1000 inscription zones. G0202 is only used by the PC34
-     * MEDIA008/413 route; applying its patch admission to F20 can reject
-     * the native inscription before any glyph is drawn. */
+    /* Preserve the separate F20 inscription path. */
     if (state && state->assetLoader.dm1Fmtowns) {
         return 1;
     }
 
-    /* ReDMCSB DUNVIEW.C F0107:778 restores G202 from the current C10 D1C
-     * wall bitmap before M648 overlays its C10-transparent cells.  This is
-     * not a generic text backdrop: it is a 4x26 source crop whose position
-     * and pixels are part of the original wall composition. */
+    /* Apply the patch before M648 overlays its C10-transparent cells. */
     if (!state || !framebuffer || graphicIndex == M11_GFX_UNAVAILABLE ||
         width != 4 || height != 26 || sourceX + width > 160 ||
         sourceY + height > 111 || dstX < 0 || dstY < 0 ||
@@ -72043,6 +72140,7 @@ static int m11_restore_dm1_f0107_inscription_wall_patch(
         for (x = 0; x < width; ++x) {
             const int sx = flipped ? 159 - (sourceX + x) : sourceX + x;
             uint8_t pixel = wall->pixels[(sourceY + y) * (int)wall->width + sx];
+            if (pc34 && pixel == 10) continue; /* F0104:3145 */
             framebuffer[(M11_VIEWPORT_Y + dstY + y) * fbW +
                         M11_VIEWPORT_X + dstX + x] = pixel;
             if (s_m11_dm1_modern_wall_ornaments.allowInscriptions)
@@ -77217,6 +77315,12 @@ static int m11_draw_creature_sprite_source_anchored(
              state, sourceMapX, sourceMapY, placement->source_depth_index)) ||
         m11_dm1_pc34_center_pose(state, creatureType, sourceMapX, sourceMapY,
                                  placement->source_depth_index);
+    /* PC34 DUNVIEW.C F0115:5242-5244,5299,5321-5331,5524-5533.
+     * A lone D1C Mummy can be attacking without a damage cue. Use
+     * the member direction and aspect before selecting G613-G616.
+     * The side and rear images still take precedence over a strike. */
+    int closeMummy = m11_dm1_pc34_close_mummy(
+        state, creatureType, sourceMapX, sourceMapY, placement->source_depth_index);
     const struct CreatureAIState_Compat *active = NULL;
     M11_Dm1VexirkMember pair;
     int pairMember = creatureType == 14 && m11_dm1_pc34_layout_active(state) &&
@@ -77228,7 +77332,7 @@ static int m11_draw_creature_sprite_source_anchored(
         creatureDir = pair.facing;
         useAttackPose = pair.attacking;
     } else if ((creatureType == 21 || creatureType == 14 || creatureType == 13 ||
-                creatureType == 24 || centerPose) &&
+                creatureType == 24 || closeMummy || centerPose) &&
         creatureOrdinal == 0 &&
         m11_dm1_pc34_layout_active(state)) {
         active = m11_dm1_pc34_single_active(
@@ -77238,7 +77342,7 @@ static int m11_draw_creature_sprite_source_anchored(
             creatureDir = active->groupDirection & 3;
             useAttackPose = (active->aspect[0] & 0x80u) != 0;
         }
-        else if ((creatureType == 14 || creatureType == 13 || creatureType == 24 ||
+        else if ((closeMummy || creatureType == 14 || creatureType == 13 || creatureType == 24 ||
                   creatureType == DM1_CREATURE_MATERIALIZER ||
                   creatureType == DM1_CREATURE_TROLIN || creatureType == DM1_CREATURE_LORD_CHAOS ||
                   m11_dm1_pc34_front_only(creatureType)) &&
@@ -96904,6 +97008,20 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
          state->dm1PressingClosedWall))
         return M11_GAME_INPUT_IGNORED;
 
+    /* I34E PANEL.C F0355:2316-2321,2425-2433 repaints the previous
+     * and selected status boxes via F0292. F0623 only draws on damage.
+     * Do not turn an earlier name hit into a new portrait hit, or vice
+     * versa. Leave pending F0320 damage and the C12 event untouched. */
+    if (m11_dm1_english_input_identity(state)) {
+        const int previous = state->inventoryPanelActive
+            ? m11_inventory_champion_index(state) : -1;
+        for (int i = 0; i < CHAMPION_MAX_PARTY; ++i) {
+            if (i != championIndex && i != previous) continue;
+            state->dm1Pc34MovementBar[i].pending = 0;
+            state->championDamageTimer[i] = 0;
+            state->championDamageAmount[i] = 0;
+        }
+    }
     sameOpen = state->inventoryPanelActive &&
                m11_inventory_champion_index(state) == championIndex;
     state->mapOverlayActive = 0;
@@ -98048,6 +98166,7 @@ static void m11_clear_dm1_v1_status_bar_receipt_zones(
  * there is no host color mapping or procedural-bar fallback on this route. */
 static int m11_draw_dm1_v1_status_bar_frame_receipt(
     const M11_GameViewState* state,
+    const struct PartyState_Compat *displayParty,
     const Dm1V1ChampionTopRowAssetsReceiptPc34* assets,
     unsigned char* framebuffer,
     int framebufferWidth,
@@ -98081,11 +98200,11 @@ static int m11_draw_dm1_v1_status_bar_frame_receipt(
     memset(&portraitPolicy, 0, sizeof(portraitPolicy));
     memset(&redraw, 0, sizeof(redraw));
     if (!dm1_v1_champion_leader_ownership_handoff_pc34(
-            &state->world.party, &ownershipInput, &ownership) ||
+            displayParty, &ownershipInput, &ownership) ||
         !dm1_v1_champion_portrait_status_redraw_policy_pc34(
-            &state->world.party, &ownership, assets, &portraitPolicy) ||
+            displayParty, &ownership, assets, &portraitPolicy) ||
         !dm1_v1_champion_status_bar_redraw_receipt_pc34(
-            &state->world.party, &portraitPolicy, &redraw)) {
+            displayParty, &portraitPolicy, &redraw)) {
         return 0;
     }
 
@@ -98141,6 +98260,7 @@ static int m11_draw_dm1_v1_status_bar_frame_receipt(
  * to admit them to this M11 frame. */
 static int m11_dm1_v1_top_row_atomic_host_consume(
     const M11_GameViewState* state,
+    const struct PartyState_Compat *displayParty,
     const Dm1V1ChampionTopRowAssetsReceiptPc34* assets,
     unsigned char* framebuffer,
     int framebufferWidth,
@@ -98190,11 +98310,11 @@ static int m11_dm1_v1_top_row_atomic_host_consume(
     memset(&policy, 0, sizeof(policy));
     memset(&redraw, 0, sizeof(redraw));
     if (!dm1_v1_champion_leader_ownership_handoff_pc34(
-            &state->world.party, &ownershipInput, &ownership) ||
+            displayParty, &ownershipInput, &ownership) ||
         !dm1_v1_champion_portrait_status_redraw_policy_pc34(
-            &state->world.party, &ownership, assets, &policy) ||
+            displayParty, &ownership, assets, &policy) ||
         !dm1_v1_champion_status_bar_redraw_receipt_pc34(
-            &state->world.party, &policy, &redraw)) {
+            displayParty, &policy, &redraw)) {
         return 0;
     }
     memset(&commandMaterials, 0, sizeof(commandMaterials));
@@ -98231,7 +98351,7 @@ static int m11_dm1_v1_top_row_atomic_host_consume(
     clearAssets.c028Accepted = 0;
     memset(&clearFrame, 0, sizeof(clearFrame));
     if (!dm1_v1_champion_top_row_atomic_frame_pc34(
-            &state->world.party, &policy, &clearAssets, &statusBars,
+            displayParty, &policy, &clearAssets, &statusBars,
             &clearFrame) || !clearFrame.valid || !clearFrame.clearOnly ||
         !dm1_v1_champion_top_row_atomic_lifecycle_step_pc34(
             &runtime->atomicLifecycle, &clearFrame, &lifecycle) ||
@@ -98255,7 +98375,7 @@ static int m11_dm1_v1_top_row_atomic_host_consume(
 
     memset(&compositionFrame, 0, sizeof(compositionFrame));
     if (!dm1_v1_champion_top_row_atomic_frame_pc34(
-            &state->world.party, &policy, assets, &statusBars,
+            displayParty, &policy, assets, &statusBars,
             &compositionFrame) || !compositionFrame.valid ||
         compositionFrame.clearOnly || !compositionFrame.originalMaterialsPublished ||
         !dm1_v1_champion_top_row_atomic_lifecycle_step_pc34(
@@ -98704,6 +98824,16 @@ static int m11_draw_dm1_fmtowns_top_row_zones(
     return 1;
 }
 
+/* I34E and F31 C696, CHAMDRAW.C F0623/F0650. C167 is centered in
+ * C155 (43x7), C179 in C171 (32x29). F0635 clips C015 (45x7)
+ * to the name zone, preserving its source offset. */
+typedef struct M11_Media720DamageGeometry {
+    int x, y, source_x, width, height, text_x, text_baseline;
+} M11_Media720DamageGeometry;
+
+static int m11_media720_damage_geometry(const M11_GameViewState *state,
+    int slot, int big, int amount, M11_Media720DamageGeometry *out);
+
 static int m11_draw_dm1_v1_top_row_receipt(
     const M11_GameViewState* state,
     unsigned char* framebuffer,
@@ -98767,8 +98897,24 @@ static int m11_draw_dm1_v1_top_row_receipt(
             state, framebuffer, framebufferWidth, framebufferHeight);
         return 0;
     }
+    /* All F0287 passes must see the same last drawn values. Keep live
+     * stats intact for F0310, inventory numbers and the next F0331. */
+    struct PartyState_Compat pendingParty;
+    const struct PartyState_Compat *displayParty = &state->world.party;
+    if (m11_dm1_english_input_identity(state)) {
+        for (int i = 0; i < displayParty->championCount && i < CHAMPION_MAX_PARTY; ++i) {
+            const M11_Pc34MovementBar *bar = &state->dm1Pc34MovementBar[i];
+            if (!m11_pc34_movement_bar_matches(bar, &state->world.party.champions[i]))
+                continue;
+            if (displayParty != &pendingParty) {
+                pendingParty = state->world.party;
+                displayParty = &pendingParty;
+            }
+            pendingParty.champions[i].stamina.current = bar->displayed;
+        }
+    }
     if (!dm1_v1_champion_top_row_frame_from_party_pc34(
-            &state->world.party, (int)state->actingChampionOrdinal,
+            displayParty, (int)state->actingChampionOrdinal,
             (int)state->world.magic.event71CountInvisibility,
             &assets.assets, &frame)) {
         m11_debug_dm1_hud_visibility(state, NULL,
@@ -98803,7 +98949,7 @@ static int m11_draw_dm1_v1_top_row_receipt(
     }
 
     if (!m11_dm1_v1_top_row_atomic_host_consume(
-            state, &assets, framebuffer, framebufferWidth, framebufferHeight)) {
+            state, displayParty, &assets, framebuffer, framebufferWidth, framebufferHeight)) {
         m11_debug_dm1_hud_visibility(state, NULL,
             "pc34-top-row-atomic-consume-rejected");
         m11_clear_dm1_v1_top_row_receipt_zones(
@@ -99084,7 +99230,7 @@ static int m11_draw_dm1_v1_top_row_receipt(
     }
 
     statusBarFrameReady = m11_draw_dm1_v1_status_bar_frame_receipt(
-        state, &assets, framebuffer, framebufferWidth, framebufferHeight);
+        state, displayParty, &assets, framebuffer, framebufferWidth, framebufferHeight);
     if (!statusBarFrameReady) {
         m11_debug_dm1_hud_visibility(state, NULL,
             "pc34-top-row-status-bar-frame-rejected");
@@ -99112,6 +99258,24 @@ static int m11_draw_dm1_v1_top_row_receipt(
                 source->kind == DM1_V1_CHAMPION_REDRAW_DAMAGE_PC34) {
                 const M11_AssetSlot* slot =
                     m11_dm1_v1_redraw_receipt_source_slot(state, source);
+                if (source->kind == DM1_V1_CHAMPION_REDRAW_DAMAGE_PC34 &&
+                    m11_dm1_english_input_identity(state)) {
+                    M11_Media720DamageGeometry geometry;
+                    char number[8];
+                    if (!m11_media720_damage_geometry(state, source->championSlot,
+                            source->graphicIndex == 16, source->pendingDamageAmount,
+                            &geometry))
+                        continue;
+                    M11_AssetLoader_BlitRegion(slot, geometry.source_x, 0,
+                        geometry.width, geometry.height,
+                        framebuffer, framebufferWidth, framebufferHeight,
+                        geometry.x, geometry.y, M11_COLOR_FLESH);
+                    snprintf(number, sizeof(number), "%d", source->pendingDamageAmount);
+                    m11_draw_v1_damage_number_text(
+                        framebuffer, framebufferWidth, framebufferHeight,
+                        geometry.text_x, geometry.text_baseline, number);
+                    continue;
+                }
                 M11_AssetLoader_BlitRegion(slot, 0, 0,
                     source->width, source->height,
                     framebuffer, framebufferWidth, framebufferHeight,
@@ -99160,27 +99324,43 @@ static int m11_draw_dm1_v1_top_row_receipt(
     return 1;
 }
 
-/* F31 C696, CHAMDRAW.C F0623/F0650. C167 is centered in
- * C155 (43x7), C179 in C171 (32x29). F0635 clips C015 (45x7)
- * to the name zone, preserving its source offset. */
-typedef struct M11_CsbF31DamageGeometry {
-    int x, y, source_x, width, height, text_x, text_baseline;
-} M11_CsbF31DamageGeometry;
-
-static int m11_csb_f31_damage_geometry(const M11_GameViewState *state,
-    int slot, int big, int amount, M11_CsbF31DamageGeometry *out)
+static int m11_media720_damage_geometry(const M11_GameViewState *state,
+    int slot, int big, int amount, M11_Media720DamageGeometry *out)
 {
-    const CSB_V1_BootProfile *boot;
     const unsigned char *data;
     size_t size, offset;
     unsigned ranges, i;
     int seen = 0, ids[5], types[5], parents[5], xs[5], ys[5];
     int zone_x, zone_w, zone_h, anchor_x, anchor_y, left, text_w;
+    unsigned char pc34Layout[9160]; /* English GRAPHICS.DAT record 696. */
     int image_w = big ? 32 : 45, image_h = big ? 29 : 7;
-    if (!state || !out || slot < 0 || slot >= 4 || amount <= 0 ||
-        !(boot = state->csbBootProfile) || !m11_csb_is_fmtowns_profile(boot))
+    if (!state || !out || slot < 0 || slot >= 4 || amount <= 0)
         return 0;
-    data = boot->fmtowns_layout696_bytes; size = boot->fmtowns_layout696_size;
+    if (m11_dm1_english_input_identity(state)) {
+        const M11_AssetLoader *loader = &state->assetLoader;
+        const struct MemoryGraphicsDatRuntimeState_Compat *rt = loader->runtimeState;
+        struct MemoryGraphicsDatHeader_Compat header = {0};
+        struct MemoryGraphicsDatSelection_Compat item;
+        if (!rt || !loader->fileState) return 0;
+        header.format = rt->format;
+        header.graphicCount = rt->graphicCount;
+        header.compressedByteCounts = rt->compressedByteCounts;
+        header.decompressedByteCounts = rt->decompressedByteCounts;
+        header.widthHeight = rt->widthHeight;
+        if (!F0490_MEMORY_SelectGraphicFromHeader_Compat(&header, 696, &item) ||
+            item.compressedByteCount != item.decompressedByteCount ||
+            item.compressedByteCount != sizeof(pc34Layout) ||
+            !F0474_MEMORY_LoadGraphic_CPSDF_Compat(item.offset,
+                item.compressedByteCount, loader->fileState, pc34Layout))
+            return 0;
+        data = pc34Layout;
+        size = sizeof(pc34Layout);
+    } else {
+        const CSB_V1_BootProfile *boot = state->csbBootProfile;
+        if (!boot || !m11_csb_is_fmtowns_profile(boot)) return 0;
+        data = boot->fmtowns_layout696_bytes;
+        size = boot->fmtowns_layout696_size;
+    }
     if (!data || size < 4 || (data[0] | data[1] << 8) != 0xfc0d) return 0;
     ranges = data[2] | data[3] << 8;
     if (!ranges || ranges > (size - 4) / 4) return 0;
@@ -99795,11 +99975,11 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                          ? m11_inventory_champion_index(state)
                          : state->world.party.activeChampionIndex));
                 int drewDamageSurface = 0;
-                M11_CsbF31DamageGeometry f31Geometry = {0};
+                M11_Media720DamageGeometry f31Geometry = {0};
                 int f31Damage = state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
                     m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile);
                 int haveF31Geometry = f31Damage &&
-                    m11_csb_f31_damage_geometry(state, slot, useBigDamage,
+                    m11_media720_damage_geometry(state, slot, useBigDamage,
                         state->championDamageAmount[slot], &f31Geometry);
                 /* F0623 presents C015/C016 and its F0053 number as one
                  * source-owned operation.  A loaded but non-M653 768-byte
@@ -108581,8 +108761,9 @@ void M11_GameView_TickAnimation(M11_GameViewState* state) {
          * renderer its display cadence independently of the 55ms V1 tick. */
         csb_v2_runtime_render_frame(state->animTick * 16u);
     }
-    /* Native F0254, not host frame cadence, owns the damage graphic. */
-    if (!F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
+    /* Native F0254 or the English PC34 source phase owns the damage graphic. */
+    if (!F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) &&
+        !m11_dm1_english_input_identity(state)) {
         for (int ci = 0; ci < 4; ++ci)
             if (state->championDamageTimer[ci] > 0) state->championDamageTimer[ci]--;
     }
@@ -109619,6 +109800,19 @@ int M11_GameView_CopyDm1ModernProgressiveItemOwners(
        s_m11_dm1_progressive_item_invalid ||
        s_m11_dm1_floor_item_draw_count>=M11_DM1_FLOOR_ITEM_DRAW_MAX)return 0;
     memcpy(pixels,s_m11_dm1_progressive_item_pixels,224u*136u);
+    return 1;
+}
+
+int M11_GameView_CopyDm1ModernItemFieldOwners(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity)
+{
+    if(s_m11_dm1_floor_item_draw_count!=1 ||
+       !M11_GameView_CopyDm1ModernProgressiveItemOwners(state,pixels,capacity))return 0;
+    for(size_t i=0;i<224u*136u;i++){
+        uint8_t tag=s_m11_dm1_progressive_overlay_pixels[i];
+        if(tag==M11_DM1_ITEM_FIELD_4)pixels[i]=16u|4u;
+        if(tag==M11_DM1_ITEM_FIELD_14)pixels[i]=16u|14u;
+    }
     return 1;
 }
 

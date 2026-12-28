@@ -818,17 +818,20 @@ It presents the native PC34 frame at 1280×800.
 
 | Tick | Mummy graphic | F0115 creature pixels | West G542 pixels | East G542 pixels |
 | --- | --- | ---: | ---: | ---: |
-| 464 | G614 profile | 1635 | 155 | 280 |
+| 464 | G614 profile | 1635 | 163 | 240 |
 | 480 | G613 front | 1880 | 163 | 275 |
 | 487 | G613 front | 1880 | 163 | 275 |
-| 499 | G613 front, active attack | 1880 | 163 | 275 |
+| 499 | G616 attack | 2076 | 164 | 278 |
 
 Group 169 leaves the grate for the weapon square at (6,0).
-G614 is mirrored in the west view. The Mummy turns before its
+G614 is mirrored in the east view. The Mummy turns before its
 attack at tick 483. Its next attack at tick 498 takes Chani from
-47 to 29 HP. The indexed graphic remains
-G613. The arm motion comes from the existing 3D animation driven by
-the active attack bit. Both renderers preserve all 16 output samples
+47 to 29 HP. ReDMCSB DUNVIEW.C F0115 lines 5242–5244, 5299,
+5321–5331 and 5524–5533 select the member's direction and aspect.
+The indexed D1C view uses G616 when the lone Mummy attacks facing
+the party. Side and rear images take precedence during a turn.
+Both Modern presenters follow the selected strike and mirror.
+Both renderers preserve all 16 output samples
 for every surviving native weapon pixel. The OpenGL callback also
 checks facing, pose continuity and the attack bit.
 
@@ -938,7 +941,7 @@ the entrance and uses native movement, pointer and idle commands.
 | --- | --- | ---: | --- | ---: | ---: |
 | 417 | G823 rear at (6,3) | 747 | 6 / 10 / 26 / 42 | 13 | 47 |
 | 427 | G613 front at (6,2) | 1880 | 4 / 10 / 26 / 39 | 5 | 47 |
-| 447 | G613 attack at (6,2) | 1880 | 4 / 10 / 26 / 39 | 5 | 31 |
+| 447 | G616 attack at (6,2) | 2076 | 0 / 5 / 9 / 15 | 6 | 31 |
 
 The D3C wall at (6,4) contains two sensors and a Falchion, Thing
 `0x144c`. ReDMCSB DEFS.H line 1405 identifies weapon type 9.
@@ -953,8 +956,10 @@ F0115 line 4929 selects C2500 for the four floor objects at (6,3).
 Line 4837 starts G516 and G526 in separate piles. G527 and G500
 advance their corresponding counters. The test replays the projected
 opacity of all four draws and the final creature coverage at each
-pixel. In the default cellar light, the rear pose has 135 warm cloth
-samples on CPU and 136 on OpenGL. The two front views each exceed
+pixel. At tick 447 the attack hides G516 completely. Each opaque
+item pixel must still have a matching writer from the item, a later
+drop or the nearer Mummy. The rear pose has 126 warm cloth
+samples on CPU and 132 on OpenGL. The two front views each exceed
 1,000 warm samples.
 The presenter verifies each surviving item writer against its own
 projected opacity and colour. Every source pixel must belong to
@@ -964,15 +969,11 @@ Changing one visible item or ornament pixel in the test buffer prevents
 mesh admission.
 
 At tick 417 the active AI direction is west but the stored GROUP
-direction is south. F0115 and F0460 select G823. The mesh checks the
+direction is south. The current indexed draw selects G823. The mesh checks the
 stored direction against the actual graphic and mirror flag before
 showing the rear pose. The [G78 contact test](MODERN_CONTACT_SHADOWS.md#first-mummy-at-the-open-grate)
 covers both feet at this distance. The attack recorded at tick 446
-is visible at tick 447. A local 1280 × 800 comparison with the previous
-OpenGL build found identical indexed screens, surface ownership and
-palettes at all three checkpoints. The largest mean absolute CPU
-versus OpenGL RGB difference across the three dungeon views was 0.88
-levels. This route covers the original four items and one centred
+is visible at tick 447. This route covers the original four items and one centred
 Mummy. Other item counts and other wall fixtures remain unverified.
 
 #### The wall behind the Mummy
@@ -987,9 +988,9 @@ original EPX colour, as do all four floor items.
 
 | Tick | G358 samples at 4× | Covered by CPU mesh | Covered by OpenGL mesh |
 | --- | ---: | ---: | ---: |
-| 417 | 208 | 164 | 165 |
-| 427 | 80 | 12 | 12 |
-| 447 | 80 | 25 | 25 |
+| 417 | 208 | 159 | 162 |
+| 427 | 80 | 8 | 9 |
+| 447 | 96 | 50 | 51 |
 
 CPU and full material captures already have the depth result.
 For presentation without a full material capture, OpenGL reads the
