@@ -98,6 +98,20 @@ def main():
                     len(raster) != 224 * 136 or max(raster) > 15 or
                     hashlib.sha256(raster).hexdigest() != digest):
                 raise AssertionError(f"F31J fakewall route {suffix} changed")
+        # CLIKMENU.C F0366:287-290 permits an IMAGINARY fakewall
+        # even while its OPEN bit is clear. Both Tsugaru editions crossed
+        # the visually closed wall at (15,6), facing east.
+        for language in ("en", "ja"):
+            output = Path(directory) / f"{language}-imaginary-wall.raw"
+            run = subprocess.run(
+                [probe, language, data, "--route", str(output), "FFFFFFLFFFRFLFFLFRF"],
+                capture_output=True, text=True, check=True)
+            raster = output.read_bytes()
+            if (run.stdout.strip() != "level=0 x=15 y=6 direction=1" or
+                    len(raster) != 224 * 136 or max(raster) > 15 or
+                    hashlib.sha256(raster).hexdigest() !=
+                    "d8cee0bf3abf9535af2cee160af7bb63f07b59d2c5b5a997aa9a6d93f2172674"):
+                raise AssertionError(f"{language} imaginary fakewall traversal changed")
         # A separate F31J Tsugaru walk turns north at (11,6), then
         # approaches the upper stair corridor from the west. Each command
         # prefix below matches a paused RAM pose and full LIGHT0 viewport.

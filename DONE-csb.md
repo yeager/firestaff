@@ -15384,3 +15384,9 @@ GPT-6.3 Astra authored a Bob ash pile from the original contour, distinct
 from the intact creature skeleton. Geometry, export, original floor and
 staged flight passed on default and software GL. Height and grain are
 inferred. Close views and natural throws remain open.
+
+## CSB F31 imaginary fakewall traversal
+
+Both editions allow passage through the visually closed imaginary fakewall
+at the tested coordinates. The native command and viewport matched Tsugaru
+at 30,464 pixels per edition. CLIKMENU.C F0366 distinguishes imaginary walls.
