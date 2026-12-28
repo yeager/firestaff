@@ -19073,3 +19073,13 @@ and poison clouds, plus mixed fire/cloud in both orders and lightning/bolt.
 They verify invalid-owner rollback, C15 types and powers, and reaction
 counts. The new cases fail against the previous runtime. Natural encounters
 and lethal outcomes remain unverified.
+
+## CSB Modern G550 Serpent Staff
+
+GPT-6.3 Astra and Bob revised the shaft, coils, brow and tapered jaw.
+The near and C14 models match all 868 source samples under the cast
+shadow interpretation. The 232 occupied samples retain identical bands
+and heights across the distance transition. Strict Bob checks verified
+four closed volumes. F31E/J floor and fixed-flight probes passed on
+default and software GL, including exact restoration of the near model.
+Oblique views and natural throws remain open for visual comparison.
