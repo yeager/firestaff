@@ -3,6 +3,8 @@
 - CSB Modern projects Rockpile stone grain across its surfaces without
   stretching the sculpt's texture islands.
 
+- CSB HDR skips SDL renderers without linear output or native floating-point textures and retains SDR fallback.
+
 - CSB Modern draws up to 32 actors in crowded scenes while retaining bounded lighting and shadow budgets.
 
 - CSB Modern keeps neutral ceilings closer to the source palette and broadens indirect light at intermediate torch distances.

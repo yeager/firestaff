@@ -1,6 +1,7 @@
 #include "render_sdl_m11.h"
 #include <math.h>
 #include "../src/engine/m11_dm1_hdr_display.h"
+#include "../src/engine/m11_csb_hdr_display.h"
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <string.h>
@@ -15,7 +16,17 @@ static int check_display_properties(void)
         !SDL_SetBooleanProperty(props,SDL_PROP_RENDERER_HDR_ENABLED_BOOLEAN,true) ||
         !SDL_SetFloatProperty(props,SDL_PROP_RENDERER_HDR_HEADROOM_FLOAT,4.0f) ||
         !SDL_SetFloatProperty(props,SDL_PROP_RENDERER_SDR_WHITE_POINT_FLOAT,1.0f)) goto done;
-    if (m11_hdr_headroom(props)!=4.0f) goto done;
+    if (m11_hdr_headroom(props)!=4.0f || m11_csb_hdr_renderer_supported(props)) goto done;
+    static const SDL_PixelFormat no_float[] = {SDL_PIXELFORMAT_RGBA32, SDL_PIXELFORMAT_UNKNOWN};
+    static const SDL_PixelFormat float_formats[] = {SDL_PIXELFORMAT_RGBA64_FLOAT, SDL_PIXELFORMAT_UNKNOWN};
+    if (!SDL_SetPointerProperty(props, SDL_PROP_RENDERER_TEXTURE_FORMATS_POINTER, (void *)no_float) ||
+        m11_csb_hdr_renderer_supported(props) ||
+        !SDL_SetPointerProperty(props, SDL_PROP_RENDERER_TEXTURE_FORMATS_POINTER, (void *)float_formats) ||
+        !m11_csb_hdr_renderer_supported(props)) goto done;
+    /* An SDR display may later become HDR without recreating the renderer. */
+    if (!SDL_SetBooleanProperty(props, SDL_PROP_RENDERER_HDR_ENABLED_BOOLEAN, false) ||
+        !m11_csb_hdr_renderer_supported(props) || m11_hdr_headroom(props)!=0.0f ||
+        !SDL_SetBooleanProperty(props, SDL_PROP_RENDERER_HDR_ENABLED_BOOLEAN, true)) goto done;
     if (!SDL_SetFloatProperty(props,SDL_PROP_RENDERER_SDR_WHITE_POINT_FLOAT,0.0f) ||
         m11_hdr_headroom(props)!=0.0f) goto done;
     if (!SDL_SetFloatProperty(props,SDL_PROP_RENDERER_SDR_WHITE_POINT_FLOAT,NAN) ||
@@ -26,7 +37,7 @@ static int check_display_properties(void)
     if (!SDL_SetBooleanProperty(props,SDL_PROP_RENDERER_HDR_ENABLED_BOOLEAN,true) ||
         !SDL_SetNumberProperty(props,SDL_PROP_RENDERER_OUTPUT_COLORSPACE_NUMBER,
                                SDL_COLORSPACE_SRGB) ||
-        m11_hdr_headroom(props)!=0.0f) goto done;
+        m11_hdr_headroom(props)!=0.0f || m11_csb_hdr_renderer_supported(props)) goto done;
     ok=1;
 done:
     SDL_DestroyProperties(props);

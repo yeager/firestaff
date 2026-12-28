@@ -17815,3 +17815,17 @@ rotated and reflected poses. F31E/J wide GL tests passed. A natural
 editions. An English before/after comparison confined changed pixels to
 the actors' bounding region and found no changes in the sampled background.
 Live attack appearance and sustained GPU performance remain unverified.
+
+## CSB HDR renderer capability fallback
+
+The CSB opt-in driver loop now checks the created renderer's linear
+output colorspace and native FP16 texture support before accepting it.
+An unsuitable renderer is destroyed and the next driver is tried. If no
+driver qualifies, normal SDL renderer creation remains the fallback.
+Headroom is checked separately at presentation so an SDR window can move
+to an HDR display without recreating a suitable renderer.
+
+The focused SDL property test rejects missing FP16 formats and nonlinear
+output, and retains a suitable renderer across an SDR/HDR property change.
+The dummy-driver test also passed with SDR presentation. Physical HDR
+driver selection and monitor signaling remain unverified.

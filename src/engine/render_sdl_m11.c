@@ -20,6 +20,7 @@
 #include <SDL3/SDL.h>
 #if SDL_VERSION_ATLEAST(3, 0, 0)
 #include "m11_dm1_hdr_display.h"
+#include "m11_csb_hdr_display.h"
 #endif
 
 #if !SDL_VERSION_ATLEAST(3, 0, 0)
@@ -1615,6 +1616,11 @@ int M11_Render_InitWithWindowMode(int windowWidth, int windowHeight,
                                           SDL_COLORSPACE_SRGB_LINEAR))
                     g_state.renderer = SDL_CreateRendererWithProperties(props);
                 SDL_DestroyProperties(props);
+                if (g_state.renderer && !m11_csb_hdr_renderer_supported(
+                        SDL_GetRendererProperties(g_state.renderer))) {
+                    SDL_DestroyRenderer(g_state.renderer);
+                    g_state.renderer = NULL;
+                }
                 if (g_state.renderer) break;
             }
         }
@@ -3515,6 +3521,7 @@ float M11_Render_CsbHdrHeadroom(void)
         SDL_PropertiesID props = SDL_GetRendererProperties(g_state.renderer);
         /* SDL's linear output uses its SDR white point automatically.
          * Reject invalid display properties before submitting HDR pixels. */
+        if (!m11_csb_hdr_renderer_supported(props)) return 0.0f;
         float headroom = m11_hdr_headroom(props);
         return headroom > 16.0f ? 16.0f : headroom;
     }
