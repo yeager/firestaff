@@ -18876,3 +18876,16 @@ and exterior trailing black was interpreted as shadow. Bob verifies two
 closed solids per cut. GCC, Clang and original-media floor and flight GL
 tests passed with standard and software rendering. Natural throws and the
 depth interpretation still need comparison with Tsugaru.
+
+## CSB Modern native HDR10 transport
+
+An explicit `FIRESTAFF_CSB_HDR10=pq` request can use SDL 3.4's native
+R10G10B10A2 ST2084 swapchain. It stages the linear Rec.709 scene and
+source HUD through the existing BT.2020/PQ encoder. The linear request
+and SDR fallback remain available. Native mode is opt-in because CPU
+encoding adds substantial cost at 4K.
+
+The staging regression covers source-page conversion, viewport bounds and
+5120-wide padded PQ output. The DM1 PQ numeric test passed. An X11 native
+request returned safely to SDR on this host. Physical HDR10 signaling,
+swapchain color accuracy and sustained throughput remain unverified.

@@ -5186,3 +5186,8 @@ oblique views against Tsugaru.
 
 Compare G564 Horn of Fear depth and flight against Tsugaru during natural
 throws.
+
+## CSB native HDR10 validation
+
+Verify ST2084 swapchain negotiation and output on a physical HDR display.
+Profile the CPU PQ encoder at 4K and 32:9 and investigate GPU encoding.

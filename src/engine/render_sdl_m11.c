@@ -21,6 +21,7 @@
 #if SDL_VERSION_ATLEAST(3, 0, 0)
 #include "m11_dm1_hdr_display.h"
 #include "m11_csb_hdr_display.h"
+#include "m11_csb_pq.h"
 #include "m11_dm1_pq_gpu.h"
 #endif
 
@@ -104,6 +105,8 @@ typedef struct {
     const unsigned char *csb_hdr_capture_page;
     unsigned char *csb_hdr_page_copy;
     size_t csb_hdr_page_capacity;
+    uint16_t *csb_pq_pixels;
+    size_t csb_pq_capacity;
     int csb_hdr_capture_w, csb_hdr_capture_h, csb_hdr_capture_x, csb_hdr_capture_y;
     SDL_Texture*  nextViewportTexture;
 #if SDL_VERSION_ATLEAST(3, 4, 0)
@@ -1640,8 +1643,13 @@ int M11_Render_InitWithWindowMode(int windowWidth, int windowHeight,
     {
         const char *request = getenv("FIRESTAFF_CSB_HDR10");
         static const char *const drivers[] = {"direct3d12", "direct3d11", "metal"};
-        if (!g_state.renderer && request && strcmp(request, "1") == 0 && g_state.backendPreference != 1) {
-            for (size_t i = 0; i < sizeof(drivers) / sizeof(drivers[0]); ++i) {
+        if (!g_state.renderer && request &&
+            (!strcmp(request,"1") || !strcmp(request,"pq")) && g_state.backendPreference != 1) {
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+            if (!strcmp(request,"pq"))
+                g_state.renderer=m11_pq_create(&g_state.pq,g_state.window);
+#endif
+            for (size_t i = 0; !g_state.renderer && i < sizeof(drivers) / sizeof(drivers[0]); ++i) {
                 SDL_PropertiesID props = SDL_CreateProperties();
                 if (!props) break;
                 if (SDL_SetStringProperty(props, SDL_PROP_RENDERER_CREATE_NAME_STRING, drivers[i]) &&
@@ -1845,6 +1853,9 @@ void M11_Render_Shutdown(void) {
     free(g_state.csb_hdr_page_copy);
     g_state.csb_hdr_page_copy = NULL;
     g_state.csb_hdr_page_capacity = 0;
+    free(g_state.csb_pq_pixels);
+    g_state.csb_pq_pixels=NULL;
+    g_state.csb_pq_capacity=0;
 #endif
     for (int i = 0; i < g_state.retiredTextureCount; ++i) {
         if (g_state.retiredTextures[i]) {
@@ -3639,7 +3650,14 @@ float M11_Render_CsbHdrHeadroom(void)
 #if SDL_VERSION_ATLEAST(3, 0, 0)
     const char *request = getenv("FIRESTAFF_CSB_HDR10");
     /* A linear renderer may also be owned by the independent DM1 path. */
-    if (request && strcmp(request, "1") == 0 && g_state.initialised && g_state.renderer) {
+    if (request && (!strcmp(request,"1") || !strcmp(request,"pq")) &&
+        g_state.initialised && g_state.renderer) {
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+        if (g_state.pq.device) {
+            float range=m11_pq_display_range(&g_state.pq,g_state.window);
+            return range>16.0f?16.0f:range;
+        }
+#endif
         SDL_PropertiesID props = SDL_GetRendererProperties(g_state.renderer);
         /* SDL's linear output uses its SDR white point automatically.
          * Reject invalid display properties before submitting HDR pixels. */
@@ -3650,6 +3668,29 @@ float M11_Render_CsbHdrHeadroom(void)
 #endif
     return 0.0f;
 }
+
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+/* Native ST2084 uses the same 10-bit swapchain transport as DM1. The
+ * caller retains ownership of its linear input for screenshot capture. */
+static int m11_csb_pq_present(const uint16_t *pixels,int width,int height,SDL_Rect rect)
+{
+    int ww,wh,dw,dh;
+    float white=m11_pq_white(SDL_GetWindowProperties(g_state.window));
+    if (!g_state.pq.device || !white ||
+        !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh) ||
+        width<=0 || height<=0 || width>7680 || height>4320 ||
+        rect.x<0 || rect.y<0 || rect.w<=0 || rect.h<=0 ||
+        rect.x>dw-rect.w || rect.y>dh-rect.h) return 0;
+    m11_pq_prepare(&g_state.pq.table,white);
+    if (!m11_pq_stage(&g_state.pq,&g_state.pq.center,pixels,width,height)) return 0;
+    int result=m11_pq_present(&g_state.pq,g_state.window,g_state.vsync,dw,dh,rect,NULL,0);
+    if (result<=0) {
+        m11_pq_switch(&g_state.pq,g_state.window,g_state.vsync,0);
+        return 0;
+    }
+    return 1;
+}
+#endif
 
 #if SDL_VERSION_ATLEAST(3, 0, 0)
 /* SDR screenshot encoding only. HDR presentation keeps the float values.
@@ -3711,11 +3752,25 @@ int M11_Render_PresentCsbHdr(const unsigned char *page, int page_width,
         origin_y > page_height - viewport_height ||
         g_state.globalBrightness != 100 || g_state.nextViewportTexture ||
         SDL_GetRenderTarget(g_state.renderer)) return 0;
-    if (m11_recreate_texture_if_needed(page_width, page_height) != M11_RENDER_OK ||
-        !m11_reserve_rgba(&g_state.csb_hdr_page_copy, &g_state.csb_hdr_page_capacity,
+    if (!m11_reserve_rgba(&g_state.csb_hdr_page_copy, &g_state.csb_hdr_page_capacity,
                           page_width, page_height)) return 0;
     if (g_state.csb_hdr_capture_page)
         g_state.csb_hdr_capture_page = g_state.csb_hdr_page_copy;
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+    if (g_state.pq.device) {
+        if (page_width>7680 || page_height>4320 ||
+            !m11_hdr_reserve(&g_state.csb_pq_pixels,&g_state.csb_pq_capacity,
+                             page_width,page_height) ||
+            !m11_csb_pq_page(page,page_width,page_height,viewport,viewport_width,
+                             viewport_height,origin_x,origin_y,g_state.csb_pq_pixels,
+                             g_state.csb_pq_capacity)) return 0;
+        m11_compute_present_rect(&x,&y,&w,&h);
+        if (!m11_csb_pq_present(g_state.csb_pq_pixels,page_width,page_height,
+                                (SDL_Rect){x,y,w,h})) return 0;
+        goto presented;
+    }
+#endif
+    if (m11_recreate_texture_if_needed(page_width, page_height) != M11_RENDER_OK) return 0;
     if (!m11_csb_hdr_texture(viewport_width, viewport_height, SDL_PIXELFORMAT_RGBA128_FLOAT)) return 0;
     update = (SDL_Rect){0, 0, page_width, page_height};
     if (!SDL_UpdateTexture(g_state.texture, &update, page, page_width * 4) ||
@@ -3735,6 +3790,9 @@ int M11_Render_PresentCsbHdr(const unsigned char *page, int page_width,
                            &(SDL_FRect){0, 0, (float)page_width, (float)page_height}, &dst) ||
         !SDL_RenderTexture(g_state.renderer, g_state.csb_hdr_view, NULL, &view) ||
         !SDL_RenderPresent(g_state.renderer)) return 0;
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+presented:
+#endif
     g_state.contentW = g_state.presentedW = page_width;
     g_state.contentH = g_state.presentedH = page_height;
     g_state.shared_capture = NULL;
@@ -3763,12 +3821,31 @@ static int present_csb_hdr_full(const void *pixels, int width, int height, int h
     if (!M11_Render_CsbHdrHeadroom() || !pixels || width <= 0 || height <= 0 ||
         width > INT_MAX / (4 * (int)sizeof(float)) ||
         g_state.globalBrightness != 100 || g_state.nextViewportTexture ||
-        SDL_GetRenderTarget(g_state.renderer) ||
-        !m11_csb_hdr_texture(width, height, half ? SDL_PIXELFORMAT_RGBA64_FLOAT : SDL_PIXELFORMAT_RGBA128_FLOAT) ||
+        SDL_GetRenderTarget(g_state.renderer)) return 0;
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+    if (g_state.pq.device) {
+        int ww,wh,dw,dh;
+        const uint16_t *input=pixels;
+        if (width>7680 || height>4320 ||
+            !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh)) return 0;
+        if (!half) {
+            if (!m11_hdr_reserve(&g_state.csb_pq_pixels,&g_state.csb_pq_capacity,width,height))
+                return 0;
+            m11_csb_pq_float_to_half(pixels,g_state.csb_pq_pixels,(size_t)width*height);
+            input=g_state.csb_pq_pixels;
+        }
+        if (!m11_csb_pq_present(input,width,height,(SDL_Rect){0,0,dw,dh})) return 0;
+        goto presented;
+    }
+#endif
+    if (!m11_csb_hdr_texture(width, height, half ? SDL_PIXELFORMAT_RGBA64_FLOAT : SDL_PIXELFORMAT_RGBA128_FLOAT) ||
         !SDL_UpdateTexture(g_state.csb_hdr_view, NULL, pixels, width * 4 * (int)(half ? sizeof(uint16_t) : sizeof(float))) ||
         !SDL_RenderClear(g_state.renderer) ||
         !SDL_RenderTexture(g_state.renderer, g_state.csb_hdr_view, NULL, NULL) ||
         !SDL_RenderPresent(g_state.renderer)) return 0;
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+presented:
+#endif
     g_state.contentW = g_state.presentedW = width;
     g_state.contentH = g_state.presentedH = height;
     g_state.shared_capture = NULL;

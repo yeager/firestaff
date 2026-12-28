@@ -124,7 +124,7 @@ static inline int m11_pq_switch(M11_PQDisplay *pq,SDL_Window *window,int vsync,i
 static inline int m11_pq_stage(M11_PQDisplay *pq,M11_PQImage *image,
                                const uint16_t *src,int w,int h)
 {
-    if (!src || w<=0 || h<=0 || w>3840 || h>2400 || !pq->table.white) return 0;
+    if (!src || w<=0 || h<=0 || w>7680 || h>4320 || !pq->table.white) return 0;
     SDL_GPUDevice *device=pq->device;
     int pitch=(w+63)&~63; /* D3D12 256-byte alignment */
     if (w!=image->w || h!=image->h) {

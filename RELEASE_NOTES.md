@@ -11249,3 +11249,5 @@ through $D1F6. Interactive native movement remains under verification.
 - CSB Modern refines the shared Mace and Mace of Order bevels and shaft
   highlights against the original G520 aspect.
 - CSB Modern revises the Horn of Fear opening and ribs at both detail levels.
+- CSB Modern can request native HDR10 ST2084 output with
+  `FIRESTAFF_CSB_HDR10=pq` on supported SDL 3.4 backends.

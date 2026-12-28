@@ -2,9 +2,48 @@
 #include <math.h>
 #include "../src/engine/m11_dm1_hdr_display.h"
 #include "../src/engine/m11_csb_hdr_display.h"
+#include "../src/engine/m11_csb_pq.h"
+#include "../src/engine/m11_dm1_pq.h"
 #include <SDL3/SDL.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+static int check_pq_staging(void)
+{
+    uint8_t page[4*4*4];
+    float view[2*2*4];
+    uint16_t output[4*4*4], converted[2*2*4];
+    static M11_PQTable table;
+    enum { W=5120, PITCH=5184 };
+    uint16_t *wide=calloc((size_t)W*2*4,sizeof(*wide));
+    uint32_t *packed=calloc((size_t)PITCH*2,sizeof(*packed));
+    int ok=0;
+    if (!wide || !packed) goto done;
+    memset(page,128,sizeof(page));
+    for (int i=0;i<16;++i) view[i]=(i%4==0)?2.0f:(i%4==3?1.0f:0.25f);
+    if (!m11_csb_pq_page(page,4,4,view,2,2,1,1,output,16) ||
+        m11_csb_pq_page(page,4,4,view,2,2,3,1,output,16) ||
+        m11_csb_pq_page(page,4,4,view,2,2,1,1,output,15)) goto done;
+    m11_csb_pq_float_to_half(view,converted,4);
+    if (output[0]!=csb_v22_float_to_half(dm1_modern_srgb8_linear(128)) ||
+        output[(1*4+1)*4]!=converted[0] || output[(1*4+1)*4+3]!=0x3c00)
+        goto done;
+    for (int i=0;i<W*2;++i) {
+        wide[4*i]=0x4000;
+        wide[4*i+1]=wide[4*i+2]=0x3c00;
+        wide[4*i+3]=0x3c00;
+    }
+    m11_pq_prepare(&table,203.0f);
+    m11_pq_pack(&table,wide,packed,W,2,PITCH);
+    if (packed[W-1]!=m11_pq_pixel(&table,wide) ||
+        packed[PITCH+W-1]!=packed[0] || packed[W]!=0) goto done;
+    ok=1;
+done:
+    free(wide);
+    free(packed);
+    return ok;
+}
 
 static int check_display_properties(void)
 {
@@ -50,19 +89,28 @@ done:
     return ok;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     unsigned char page[4 * 4 * 4];
     float viewport[2 * 2 * 4] = {0};
     uint16_t half[2 * 2 * 4] = {0};
     int w = 0, h = 0, result = 1;
-    if (!check_display_properties()) return 1;
+    if (!check_display_properties() || !check_pq_staging()) return 1;
     memset(page, 127, sizeof(page));
-    SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "FIRESTAFF_CSB_HDR10", "1", true);
-    M11_Render_SetBackendPreference(1);
+    int native=argc==2 && !strcmp(argv[1],"--native");
+    SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "FIRESTAFF_CSB_HDR10",
+                               native?"pq":"1", true);
+    M11_Render_SetBackendPreference(native?0:1);
     if (M11_Render_InitWithWindowMode(320, 200, M11_SCALE_STRETCH,
                                       M11_WINDOW_MODE_WINDOWED) != M11_RENDER_OK)
         return 1;
+    if (native) {
+        float range=M11_Render_CsbHdrHeadroom();
+        if (range>1.0f && !M11_Render_PresentCsbHdrFullHalf(half,2,2)) goto done;
+        if (M11_Render_PresentRGBA(page,4,4)!=M11_RENDER_OK) goto done;
+        result=0;
+        goto done;
+    }
     if (M11_Render_CsbHdrHeadroom() != 0.0f ||
         M11_Render_PresentCsbHdr(page, 4, 4, viewport, 2, 2, 1, 1) ||
         M11_Render_PresentCsbHdr(NULL, 4, 4, viewport, 2, 2, 1, 1) ||
@@ -76,6 +124,7 @@ int main(void)
     result = 0;
 done:
     M11_Render_Shutdown();
-    if (!result) puts("CSB HDR unavailable on software renderer; SDR presentation retained");
+    if (!result) puts(native ? "CSB HDR requested; SDR presentation restored" :
+        "CSB HDR unavailable on software renderer; SDR presentation retained");
     return result;
 }

@@ -73,8 +73,8 @@ static inline uint32_t m11_pq_pixel(const M11_PQTable *table,const uint16_t *src
 static inline void m11_pq_pack(const M11_PQTable *table,const uint16_t *src,
                                uint32_t *dst,int w,int h,int pitch)
 {
-    uint32_t repeated[3840];
-    if (w<1 || w>3840 || pitch<w) return;
+    uint32_t repeated[7680];
+    if (w<1 || w>7680 || pitch<w) return;
     for (int y=0;y<h;) {
         int count=1;
         while (count<h-y && !memcmp(src,src+count*w*4,(size_t)w*8)) count++;
