@@ -1,4 +1,5 @@
 #include "csb_v22_shared_creature.h"
+#include "csb_v1_fmtowns_f0093_viewport_palette.h"
 #include "dm1_modern_creature_mesh.h"
 
 #include <assert.h>
@@ -1011,14 +1012,31 @@ int main(void)
             assert(!(socket[0] | socket[1] | socket[2]));
             for (int c = 0; c < 3; ++c) assert(fang[c] >= 254);
         }
-        if (type == 24)
-            assert(texture[0] > 200 && texture[1] > 100 && texture[2] == 0);
-        int red_marks = 0;
-        for (int y = 0; y < 384; ++y) for (int x = 0; x < 144; ++x) {
-            size_t i = ((size_t)y * 576u + x) * 4u;
-            red_marks += texture[i] > 200 && texture[i+1] < 100;
+        if (type == 24) {
+            /* F31 MINI map 9. G0219:1651 sets 0xCB. F0093 replaces
+             * 9 and 10 only, leaving the eyes and claws bright. */
+            uint8_t active[256][3] = {0};
+            memcpy(active, palette, sizeof(palette));
+            csb_v1_fmtowns_f0093_viewport_palette(active, 0, 10, 11);
+            assert(csb_v22_shared_creature_texture(24, active, texture,
+                                                     CSB_V22_SHARED_TEXTURE_BYTES));
+            int dark = 0, body = 0, flecks = 0;
+            for (int y = 0; y < 384; ++y) for (int x = 0; x < 144; ++x) {
+                const uint8_t *scale = texture + 4*(y*576+x);
+                const uint8_t *claw = scale + 4*144;
+                const uint8_t *mouth = scale + 4*288;
+                const uint8_t *eye = scale + 4*432;
+                assert(scale[1] == 0 && scale[2] == 0);
+                dark += scale[0] < 110;
+                body += scale[0] == 129;
+                flecks += scale[0] > 200;
+                assert(claw[0] > 220 && claw[0] == claw[1] && claw[1] == claw[2]);
+                assert(mouth[0] == (y < 192 ? 0 : 109) &&
+                       mouth[0] == mouth[1] && mouth[1] == mouth[2]);
+                assert(eye[0] >= 254 && eye[1] >= 254 && !eye[2]);
+            }
+            assert(dark > 100 && body > 1000 && flecks > 100);
         }
-        if (type == 24) assert(red_marks > 100);
         for (size_t i = 3; i < CSB_V22_SHARED_TEXTURE_BYTES; i += 4)
             assert(texture[i] == 255);
     }

@@ -4319,8 +4319,9 @@ Modern GL probe and map 0 review both use substituted groups.
 Verify the centred Modern dragon in a natural encounter against a
 matched F31 emulator frame. Check side clearance next to a wall, the
 scale markings, attack reach and occlusion at a doorway. Measure frame
-times during the encounter. Current GL checks use a single full-square
-dragon substituted into a Rockpile encounter.
+times during the encounter. The controlled GL poses use a substituted
+group. The separate MINI map 9 test uses the placed dragon with a fixed
+camera in each edition. Reaching it through gameplay remains open.
 
 ## V2.2 Lord Order source-image discrepancy
 

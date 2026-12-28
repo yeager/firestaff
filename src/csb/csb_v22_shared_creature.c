@@ -33,7 +33,7 @@ static const struct {
     {16, 80, {9,10,0,14}}, {17, 34, {3,5,0,8}},
     {20, 80, {9,14,10,15}},
     {21, 77, {10,9,0,2}}, {22, 87, {5,3,12,0}},
-    {23, 97, {12,1,0,9}}, {24, 94, {9,10,0,8}},
+    {23, 97, {12,1,0,9}}, {24, 94, {9,15,0,11}},
     {26, 90, {13,2,0,15}}
 };
 
@@ -1184,6 +1184,11 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         out[3] = (material*144.0f + 1.5f +
                   141.0f*fminf(1, fmaxf(0, v->u))) / 576.0f;
         out[4] = (1.5f + 381.0f*fminf(1, fmaxf(0, v->v))) / 384.0f;
+        if (type == 24 && material == 2) {
+            /* The first 90 vertices of 24-red-dragon.pipe are the
+             * tongue. G668 rows 45..70 show grey inside a black mouth. */
+            out[4] = index < 90 ? 0.75f : 0.25f;
+        }
         if (type == 0) {
             float ny = v->ny / sqrtf(v->nx*v->nx + v->ny*v->ny + v->nz*v->nz);
             if (dm1_modern_scorpion_shell(type, index)) {
@@ -1936,11 +1941,13 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
             float b = fabsf(sinf(3.14159265f * v*34.0f));
             float seam = fminf(a, b);
             shade = material < 2 ? 0.88f + 0.12f*fminf(1, seam*3.0f) : 1;
+            if (type == 24 && material == 0) shade = fminf(1, seam*2);
         }
         float fleck = 0;
         if (material == 0 && type == 24) {
-            /* The F31 front has scattered red markings on the gold body.
-             * Use smooth dots so the marks survive filtering at distance. */
+            /* G665..668 use 8 for highlights, 9 and 10 for scales,
+             * 11 for eyes and 15 for teeth and claws. G0219:1651
+             * selects 0xCB for the two map-dependent body colours. */
             float sx = u*36.0f, sy = v*70.0f;
             unsigned ix = (unsigned)floorf(sx), iy = (unsigned)floorf(sy);
             unsigned hash = (ix*73856093u) ^ (iy*19349663u);
@@ -1954,8 +1961,11 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
         }
         size_t dst = ((size_t)y * 576u + (size_t)x) * 4u;
         for (int c = 0; c < 3; ++c) {
-            float base = palette[shared_creatures[asset].colors[material]][c] *
-                         (255.0f/63.0f) * shade;
+            int ink = shared_creatures[asset].colors[material];
+            if (type == 24 && material == 2 && y >= 192) ink = 1;
+            float base = palette[ink][c] * (255.0f/63.0f) * shade;
+            if (type == 24 && material == 0)
+                base += palette[10][c] * (255.0f/63.0f) * (1-shade);
             float red = palette[8][c] * (255.0f/63.0f);
             rgba[dst+c] = (uint8_t)(base*(1-fleck) + red*fleck);
         }

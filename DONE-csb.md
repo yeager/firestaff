@@ -13842,8 +13842,27 @@ review and matched emulator captures remain open.
 CSB now reuses the existing Bob Dragon geometry through a CSB adapter.
 ReDMCSB DUNVIEW.C G0219:1651 selects M618+81 through M618+84, and
 DUNGEON.C G0243 identifies creature 24. The adapter follows the active
-direction and attack aspect and uses the F31 front's gold, tan, black and
-red colors. The red markings and scales are procedurally interpreted.
+direction and attack aspect. The scale pattern and markings are procedural.
+
+The former yellow dragon capture came from using the base palette in
+the substituted Rockpile probe. Registers 9 and 10 were still RGB6
+(63,45,0) and (54,36,27). On MINI map 9 the original allowed types
+are 2, 15, 24. C24 owns both registers. DUNVIEW.C G0219:1651 (0xCB)
+and F0093:2805-2815 select sets 10 and 11. DRAWVIEW.C F0695:682-697
+supplies (32,0,0) and (24,0,0) in full light. M11 already applies
+these map replacements in m11_csb_source_frame_and_panel and passes
+the dungeon registers to Modern through m11_csb_v22_present.c.
+
+The probe now uses those two reds. The CSB material uses both scale
+colours, bright red markings, yellow eyes and pale claws and teeth.
+G668 has a grey tongue inside the dark mouth. The controlled G665
+frame had 39,995 red pixels on default GL and 40,007 on software GL.
+Both counted 503 yellow pixels. A separate original-media test uses
+the actual map 9 group 0x106a with the camera at (6,19,N) for F31E
+and (3,18,E) for F31J. It resolves both colour owners from MINI.DAT.
+The lower central region contained 10,584 and 10,617 red pixels on
+default and software GL respectively, in both editions. These camera
+positions were set directly for the test.
 
 G0243:731 and F0115:5242-5244 put one C24 in the middle of a full
 square. Applying the Mummy scale to the shared dragon had produced a

@@ -668,6 +668,8 @@
 - The Red Dragon in CSB Modern now fits inside its square. Its head
   and tail stay clear of corridor walls as it turns, and its profile
   and attack follow the original game’s facing and flip cues.
+  Its scales use both map colours, with yellow eyes and pale fangs
+  and claws.
 - CSB Modern shows the Oitu in a wider stride from the side. Its
   raised knees and lifted foot now follow the original pose in both
   directions.

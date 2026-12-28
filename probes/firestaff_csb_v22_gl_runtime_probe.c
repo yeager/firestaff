@@ -13,6 +13,7 @@
 #include "csb_v22_corbum.h"
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
+#include "csb_v1_fmtowns_f0093_viewport_palette.h"
 #include "csb_v1_inscription_presentation.h"
 #include "csb_v22_fmtowns_mummy_material.h"
 #include "csb_v22_gl_renderer.h"
@@ -5918,6 +5919,14 @@ int main(int argc, char **argv)
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) dragon = &runtime->active_group_state[slot];
         if (!dragon || !check_dragon_projection(graphics, graphics_size)) goto cleanup;
+        /* This substituted group uses the palette of MINI map 9.
+         * DUNVIEW.C G0219:1651 (0xCB), F0093:2805-2815 and DRAWVIEW.C
+         * F0695:682-697 replace base gold/tan with two reds. The live
+         * viewport receives these registers from M11. */
+        uint8_t dragon_palette[256][3] = {0};
+        memcpy(dragon_palette, initial_palette, sizeof(initial_palette));
+        csb_v1_fmtowns_f0093_viewport_palette(dragon_palette, 0, 10, 11);
+        size_t red = 0, yellow = 0;
         /* G0243:731 and F0115:5242-5244 centre one full-square C24. */
         static const char *const captures[] = {
             "FIRESTAFF_CSB_V22_DRAGON_CAPTURE", "FIRESTAFF_CSB_V22_DRAGON_FLIP_CAPTURE",
@@ -5938,11 +5947,20 @@ int main(int argc, char **argv)
             dragon->aspect[0] = (old_aspect & 0x3fu) |
                 (pose >= 5 ? 0x80u : 0u) | (pose == 1 || pose == 6 ? 0x40u : 0u);
             if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
-                    initial_palette, view_projection, first, pixels,
+                    dragon_palette, view_projection, first, pixels,
                     WIDTH * 4, &viewport_quads) ||
                 !write_capture(getenv(captures[pose]), first)) goto cleanup;
             for (i = 0; i < pixels; i += 4u)
                 changes[pose] += memcmp(first + i, second + i, 3u) != 0;
+            if (pose == 0) {
+                for (i = 0; i < pixels; i += 4u) {
+                    const uint8_t *rgb = first + i;
+                    red += rgb[0] > 80 && rgb[0] > 2*rgb[1] && rgb[0] > 2*rgb[2];
+                    yellow += rgb[0] > 80 && 2*rgb[1] > rgb[0] && rgb[1] > 2*rgb[2];
+                }
+                printf("CSB G665 MINI map 9 palette red=%zu yellow=%zu\n", red, yellow);
+                if (red < 20000 || yellow > 1000) goto cleanup;
+            }
             /* Compare each reflection with its own unflipped capture. */
             if (pose)
                 for (i = 0; i < pixels; i += 4u)
