@@ -29094,9 +29094,10 @@ static int test_original_f0266_party_crossing(const char *path, int destination_
     if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
         csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0)
         goto fail;
-    for (int scenario = destination_only ? 39 : 0; scenario < 47; ++scenario) {
+    for (int scenario = destination_only ? 39 : 0; scenario < (destination_only ? 47 : 49); ++scenario) {
         int destination_barrier = scenario >= 39 && scenario < 44;
-        int source_stairs = scenario >= 45;
+        int source_stairs = scenario == 45 || scenario == 46;
+        int source_teleporter = scenario >= 47;
         int bomb = scenario >= 27 && scenario < 39;
         int bomb_ven = bomb && (scenario < 29 ||
             (scenario >= 31 && scenario < 33) || (scenario >= 35 && scenario < 37));
@@ -29110,7 +29111,8 @@ static int test_original_f0266_party_crossing(const char *path, int destination_
         int subtype = spell == 1 ? PROJECTILE_SUBTYPE_LIGHTNING_BOLT :
             spell == 2 ? PROJECTILE_SUBTYPE_POISON_BOLT :
             spell == 3 ? PROJECTILE_SUBTYPE_POISON_CLOUD : PROJECTILE_SUBTYPE_FIREBALL;
-        int destination = source_stairs ? scenario - 45 : scenario >= 39 ? 1 : bomb ? (scenario - 27) & 1 :
+        int destination = source_teleporter ? scenario - 47 :
+            source_stairs ? scenario - 45 : scenario >= 39 ? 1 : bomb ? (scenario - 27) & 1 :
             source_barrier ? (scenario - 23) & 1 : explosive ? (scenario - 7) & 1 :
             teleporter_case ? (scenario - 21) & 1 : pit ? (scenario - 15) & 1 : scenario & 1;
         int slime = scenario >= 2 && scenario < 39 && !explosive && !pit && !teleporter_case && !bomb;
@@ -29242,6 +29244,23 @@ static int test_original_f0266_party_crossing(const char *path, int destination_
             int offset=d.level_offsets[level]+x*d.level_heights[level]+y;
             d.raw_data[offset]=(uint8_t)((d.raw_data[offset]&0x10u)|0x60u|
                 (scenario == 45 ? 4u : 0u));
+        }
+        if (source_teleporter) {
+            /* F0267 tests destination teleporters only. An open source
+             * scoped to creatures or a closed source can hold the party. */
+            int size, offset;
+            const uint8_t *record;
+            if (teleporter < 0 || csb_dungeon_move_thing_between_levels_default(
+                    (uint16_t)teleporter,tl,tx,ty,level,x,y) != 0) goto fail_current;
+            record=csb_v1_dungeon_get_thing_record(&d,(uint16_t)teleporter,NULL,NULL,&size);
+            if (!record || size<6) goto fail_current;
+            offset=(int)(record-d.raw_data);
+            test_put_le16(d.raw_data,offset+2,(uint16_t)((x+1)|(y<<5)|
+                ((scenario == 47 ? 1u : 2u)<<13)));
+            d.raw_data[offset+5]=(uint8_t)level;
+            offset=d.level_offsets[level]+x*d.level_heights[level]+y;
+            d.raw_data[offset]=(uint8_t)((d.raw_data[offset]&0x10u)|
+                (scenario == 47 ? 0xa8u : 0xa0u));
         }
         /* Scenario 44 leaves the destination a corridor, isolating the
          * empty-source scan from the destination geometry admission. */
@@ -29407,7 +29426,7 @@ static int test_original_f0266_party_crossing(const char *path, int destination_
         /* Reload for the next independent crossing. */
         csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
         memset(&d,0,sizeof(d));
-        if (scenario < 46 &&
+        if (scenario < 48 &&
             ((destination_only ? csb_v1_dungeon_load_from_file(&d, path) :
               csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes))) != 0 ||
              csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
@@ -29420,7 +29439,7 @@ fail_profile:
     if (destination_only)
         puts("Original CSB F31 dungeon records pass controlled F0266 door, fake-wall and stair crossings.");
     else
-        puts("Original CSB corridors pass F0266 projectile and Ven/Ful Bomb crossings.");
+        puts("Original CSB MINI passes F0266 projectile, teleporter and Ven/Ful Bomb crossings.");
     return 0;
 fail_current:
     csb_v1_dungeon_unload();

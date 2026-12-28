@@ -21193,3 +21193,16 @@ stair with a source C14 and a sideways exit from a down stair with a
 destination C14. Both failed before the change and passed afterward.
 The original MINI crossing test also passed before the final test
 extension. Natural stair encounters remain unverified.
+
+## CSB F0266 departures from teleporters
+
+F0267 examines the destination for teleporter transit after the F0266
+projectile scan. A party can stand on a closed or creature-only teleporter
+and leave it by an ordinary movement command. The source square must
+therefore remain eligible for the crossing scan.
+
+The focused original MINI test places an original teleporter record under
+the party, with a source or destination C14. The source case failed against
+the previous runtime and both cases pass with the change. Controlled F31E/J
+dungeon door, fake-wall and stair crossing tests also pass. Natural
+teleporter encounters and more complex projectile chains remain unverified.
