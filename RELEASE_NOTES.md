@@ -1,4 +1,5 @@
 # Unreleased development notes
+- DM1 PC 3.4 picks up the last item drawn in an alcove first and lets you drop items at your feet while facing the alcove.
 - DM1 Modern brightens Mummy linen under room light, separates the eye openings and opens the mouth during the strike.
 - DM1 PC 3.4 shows a lone Mummy striking directly ahead even when the attack cue has expired. Modern preserves the visible floor items behind it.
 - DM1 Modern focuses on the posed eyes of Giant Wasps, Vexirks, Trolins, Demons and the three Lords when visible. All depth-of-field targets use the same visibility and framing rules.

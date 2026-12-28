@@ -340,7 +340,20 @@ cord on the source plane. At 1280×800 the renderers produced 508 and
 505 black samples respectively, with 67 red samples each. F0373 took
 Thing 0x68a4 into the leader's hand with icon 124. Separate controlled
 backpack checks use this record and the map 12 Hellion 0x2873.
-Acquisition of the Hellion remains untested.
+
+A second CPU and OpenGL replay recruits Tiggy and sets (18,1,S)
+on map 12 with magical light 99. Sensor 0x0d39 links The Hellion
+before weapon 0x1456. DUNVIEW.C F0115:4821–4824,4868–4869,5178
+updates the C04 pickup target as each object draws. CLIKVIEW.C
+F0373:117–125 takes the last drawn item. Stowing the weapon exposes
+G558 at (107,86) in C2561. The alcove keeps its original bitmap.
+
+CLIKVIEW.C F0377:452–478 checks both party-square drop zones
+before the wall. Dropping The Hellion while facing the alcove draws
+one G558 floor mesh at (60,157) in C2500. Picking up 0xa873 retains
+icon 123 in the hand and then backpack slot 2. Both renderers showed
+121 red samples there. This uses native clicks at a controlled pose
+and does not test the campaign route to the alcove.
 
 ## Moonstone
 

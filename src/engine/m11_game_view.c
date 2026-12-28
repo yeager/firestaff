@@ -65500,12 +65500,33 @@ static int m11_c080_grab_leader_hand(M11_GameViewState* state,
         return 0;
     }
 
-    item = m11_find_pile_top_item_on_square(
-        &state->world,
-        state->world.party.mapIndex,
-        targetMapX, targetMapY,
-        viewCell,
-        state->world.party.direction);
+    if (viewCell == 2 && m11_dm1_english_input_identity(state)) {
+        /* PC34 DUNVIEW.C F0115:4821-4824,4868-4869,5178 updates
+         * G0292[C04] after each grabbable alcove draw. CLIKVIEW.C
+         * F0373:117-125 takes the last one, not the first chain link. */
+        const M11_Dm1FloorItemHostPresentationReceipt *alcove =
+            &s_m11_dm1_alcove_item_host_presentation_receipt;
+        if (!alcove->valid || alcove->floorItemLane || !alcove->usesF0791Blit ||
+            alcove->sourceMapIndex != state->world.party.mapIndex ||
+            alcove->sourceMapX != targetMapX || alcove->sourceMapY != targetMapY ||
+            (int)THING_GET_CELL(alcove->sourceThing) != ((state->world.party.direction + 2) & 3) ||
+            !dm1_v1_thing_type_is_floor_item_pc34(THING_GET_TYPE(alcove->sourceThing)))
+            return 0;
+        item = alcove->sourceThing;
+        DM1_F0115AlcoveItemMaterialPlanPc34 plan;
+        int subtype = dm1_v1_dungeon_get_object_subtype_pc34(state->world.things, item);
+        if (subtype < 0 || !dm1_v1_f0115_alcove_item_material_plan_pc34(
+                &plan, THING_GET_TYPE(item), subtype, 1, 0, 2) ||
+            !plan.coordinate_binding_ready || plan.source_zone != alcove->sourceZone ||
+            (int)plan.graphic_index != alcove->graphicsId) return 0;
+    } else {
+        item = m11_find_pile_top_item_on_square(
+            &state->world,
+            state->world.party.mapIndex,
+            targetMapX, targetMapY,
+            viewCell,
+            state->world.party.direction);
+    }
     if (item == THING_NONE) return 0;
 
     if (!m11_unlink_thing_from_square(&state->world,
@@ -66735,9 +66756,10 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
             if (!facingAlcove)
                 (void)m11_c080_process_front_wall_sensor_click(state, &frontCell);
             return M11_GAME_INPUT_REDRAW;
-        } else if (facingWall && !facingAlcove) {
-            /* F0377: Wall ahead, not alcove → drop at party-square cells
-             * 0..1, then check wall ornament zone for sensor. */
+        }
+        /* CLIKVIEW.C F0377:452-478 checks the two party-square drop
+         * zones before C05 even when the wall contains an alcove. */
+        if (facingWall && (!facingAlcove || m11_dm1_english_input_identity(state))) {
             int vc;
             for (vc = 0; vc < 2; ++vc) {
                 if (m11_point_in_source_box(localX, localY, g_objectPileBoxes[vc])) {
@@ -66747,6 +66769,8 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
                     break;
                 }
             }
+        }
+        if (facingWall && !facingAlcove) {
             /* Wall ornament zone → wall sensor touch */
             if (alcoveItemHit ||
                 m11_dm1_front_wall_click_point(state, &frontCell, localX, localY)) {
@@ -71414,6 +71438,18 @@ static void m11_draw_dm1_alcove_wall_items(const M11_GameViewState* state,
             alcoveCellRelativeToParty, ii, cell->relForward - 1,
             material.source_zone, material.source_zone,
             material.transparent_color, 1, M11_F0115_PRESENTATION_ALCOVE)) {
+            /* Keep the C04 identity separate from floor admission.
+             * The last visible object owns this alcove's pickup. */
+            M11_Dm1FloorItemHostPresentationReceipt *item =
+                &s_m11_dm1_alcove_item_host_presentation_receipt;
+            if (m11_is_dm1_source_kind(state->sourceKind) && item->valid &&
+                (m11_dm1_english_input_identity(state) || item->graphicsId == 499)) {
+                item->sourceThing = cell->floorItemThings[ii];
+                item->sourceMapIndex = state->world.party.mapIndex;
+                item->sourceMapX = cell->mapX;
+                item->sourceMapY = cell->mapY;
+                item->sourceCell = (int)THING_GET_CELL(item->sourceThing);
+            }
             /* F0121/F0124 presents G499 through C2548, separately
              * from the C2500 floor lane (DUNVIEW.C F0115:4932-5078). */
             if (m11_is_dm1_source_kind(state->sourceKind) &&
@@ -71422,13 +71458,6 @@ static void m11_draw_dm1_alcove_wall_items(const M11_GameViewState* state,
                 s_m11_dm1_alcove_item_host_presentation_receipt.valid &&
                 s_m11_dm1_alcove_item_host_presentation_receipt.graphicsId == 499 &&
                 s_m11_dm1_floor_item_draw_count < M11_DM1_FLOOR_ITEM_DRAW_MAX) {
-                M11_Dm1FloorItemHostPresentationReceipt *item =
-                    &s_m11_dm1_alcove_item_host_presentation_receipt;
-                item->sourceThing = cell->floorItemThings[ii];
-                item->sourceMapIndex = state->world.party.mapIndex;
-                item->sourceMapX = cell->mapX;
-                item->sourceMapY = cell->mapY;
-                item->sourceCell = (int)THING_GET_CELL(item->sourceThing);
                 item->drawSequence = ++s_m11_dm1_cross_lane_draw_sequence;
                 m11_dm1_record_progressive_item(state,item,s_m11_dm1_floor_item_draw_count);
                 s_m11_dm1_floor_item_draws[s_m11_dm1_floor_item_draw_count++] = *item;

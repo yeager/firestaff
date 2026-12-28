@@ -67,9 +67,12 @@ and ACTIVE offsets separately from the D1C attack selection.
 
 ## Modern pendants
 
-Verify the Hellion's native acquisition on map 12, the distant G558
-views and the red stone's brightness at low light. Icon 123 currently
-has a controlled inventory test.
+Verify distant G558 views and the red stone's brightness at low light.
+Check The Hellion on a continuous campaign route to map 12.
+
+Investigate the separate PC34 real alcove sweep with a manually
+initialized champion. At (4,17,S) on map 0 the click returns ignored
+with scroll 0x1c20 in hand. This also occurs at d86484af3dd.
 
 ## Modern Moonstone
 

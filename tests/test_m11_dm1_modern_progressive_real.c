@@ -4774,6 +4774,7 @@ static int held_item_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,
     static uint8_t before[320*200],restored[320*200],native[320*200];
     static uint8_t base[1280*800*4],epx[640*400*4];
     int l,t,w,h,at=0,treasure=graphic==573||graphic==563||graphic==557||graphic==558;
+    int hellion=graphic==558&&DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(s)==123;
     unsigned type,sub,changed=0,shadow=0;
     M11_GameView_HandlePointerMove(s,x,y);
     M11_GameView_Draw(s,before,320,200);
@@ -4788,8 +4789,8 @@ static int held_item_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,
     memcpy(native,frame,sizeof(native));
     if(!M11_GameView_Dm1ModernLeaderCursorFrame(s,frame,restored,&l,&t,&w,&h,&type,&sub)||
        memcmp(before,restored,sizeof(before))||t!=y-8||
-       (treasure ? l!=x-8||w!=16||h!=(graphic==557||graphic==558?16:15)||type!=THING_TYPE_JUNK||
-                   sub!=(graphic==557?39u:graphic==558?41u:graphic==563?44u:47u) :
+       (treasure ? l!=x-8||w!=16||h!=(hellion?13:graphic==557||graphic==558?16:15)||type!=THING_TYPE_JUNK||
+                   sub!=(graphic==557?39u:hellion?40u:graphic==558?41u:graphic==563?44u:47u) :
                 l!=x-6||w!=12||h!=16||type!=THING_TYPE_POTION)||
        dm1_item_sprite_index(type,sub)!=graphic)return 0;
     while(at<320*200 && native[at]==before[at])at++;
@@ -7806,6 +7807,85 @@ static int moonstone_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
     return moonstone_colors(rgba,r.destinationX,r.destinationY,1)&&
            pointer_click(s,frame,65,162,left)&&
            DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(s)==122;
+}
+
+/* Native PC34 map 12 alcove. F0115 draws 0x1456 over 0x2873 even
+ * though the sensor links the necklace first. Only the map handoff
+ * and room light are controlled after the mirror recruitment. */
+static int hellion_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
+{
+    int left=M11_DM1_MOUSE_MASK_LEFT,right=M11_DM1_MOUSE_MASK_RIGHT;
+    int slot=CHAMPION_SLOT_BACKPACK_2;
+    uint8_t palette[256][3];
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    s->world.party.mapX=9;s->world.party.mapY=13;s->world.party.direction=1;
+    if(!source_hud_matches(s,frame)||!pointer_click(s,frame,112,83,left)||
+       !s->candidateMirrorPanelActive||!pointer_click(s,frame,130,115,left)||
+       s->world.party.championCount!=1)return 0;
+    s->world.party.mapIndex=s->world.newPartyMapIndex=12;
+    s->world.party.mapX=18;s->world.party.mapY=1;s->world.party.direction=2;
+    s->world.magic.magicalLightAmount=99;
+    if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||
+       s->world.partyMapIndex!=12||!dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+           M11_GameView_GetDungeonPaletteIndex(s),&s->world.dungeon->maps[12],palette)||
+       M11_Render_SetIndexedPaletteRgb6(palette)!=M11_RENDER_OK)return 0;
+    M11_Dm1FloorItemHostPresentationReceipt r={0};
+    M11_GameView_Draw(s,frame,320,200);
+    M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(&r);
+    if(!r.valid||r.floorItemLane||r.sourceThing!=0x1456||r.graphicsId!=536||
+       r.sourceZone!=2554||r.sourceMapIndex!=12||r.sourceMapX!=18||r.sourceMapY!=2||
+       F0512_DUNGEON_GetThingNext_Compat(s->world.things,0x0d39)!=0x2873||
+       F0512_DUNGEON_GetThingNext_Compat(s->world.things,0x2873)!=0x1456||
+       !pointer_click(s,frame,115,119,left)||
+       DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=0x1456||
+       !pointer_click(s,frame,112,83,right)||!backpack_click(s,frame,CHAMPION_SLOT_BACKPACK_1)||
+       !pointer_click(s,frame,112,83,right))return 0;
+    M11_GameView_Draw(s,frame,320,200);
+    M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(&r);
+    if(!r.valid||r.floorItemLane||r.sourceThing!=0x2873||r.graphicsId!=558||
+       r.sourceZone!=2561||r.destinationX!=107||r.destinationY!=86||
+       r.destinationW!=16||r.destinationH!=7||M11_GameView_GetDm1FloorItemDrawCount()||
+       !pointer_click(s,frame,114,89,left)||
+       DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=0x2873||
+       DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(s)!=123||
+       F0512_DUNGEON_GetThingNext_Compat(s->world.things,0x0d39)!=THING_ENDOFLIST||
+       !held_item_check(s,frame,rgba,558,270,163)||
+       !pointer_click(s,frame,68,158,left)||s->leaderHandObjectPresent)return 0;
+    /* F0377 checks the party-square drop zones before the wall. */
+    M11_GameView_Draw(s,frame,320,200);
+    M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+    uint64_t creatures=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    int previous=presentSuccess;
+#endif
+    if(!r.valid||!r.floorItemLane||r.sourceThing!=0xa873||r.graphicsId!=558||
+       r.sourceZone!=2500||r.sourceMapX!=18||r.sourceMapY!=1||r.sourceCell!=2||
+       r.destinationX!=60||r.destinationY!=157||r.destinationW!=16||r.destinationH!=7||
+       !M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&creatures,&items)||
+       creatures||items!=1)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")&&presentSuccess!=previous+1)return 0;
+#endif
+    if(!pointer_click(s,frame,68,158,left)||
+       DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=0xa873||
+       !pointer_click(s,frame,112,83,right)||!held_item_check(s,frame,rgba,558,112,83)||
+       !backpack_click(s,frame,slot)||s->leaderHandObjectPresent||
+       s->world.party.champions[0].inventory[CHAMPION_SLOT_BACKPACK_1]!=0x1456||
+       s->world.party.champions[0].inventory[slot]!=0xa873)return 0;
+    M11_GameView_HandlePointerMove(s,219,140);
+    M11_GameView_Draw(s,frame,320,200);
+    int x,y;
+    unsigned type,sub;
+    if(!M11_GameView_Dm1ModernInventoryIcon(s,frame,slot,&x,&y,&type,&sub)||
+       type!=THING_TYPE_JUNK||sub!=40||
+       !M11_Dm1ModernProgressiveCompose(s,frame,rgba,1280*800*4))return 0;
+    unsigned red=0;
+    for(int j=y*4;j<(y+16)*4;j++)for(int i=x*4;i<(x+16)*4;i++){
+        const uint8_t *c=rgba+(j*1280+i)*4;
+        red+=c[0]>100&&c[0]>2*c[1]&&c[0]>2*c[2];
+    }
+    printf("PC34 The Hellion backpack red=%u\n",red);
+    return red>45;
 }
 
 /* Original Pendant Feral at (18,25) on map 8. Use a controlled F0003
@@ -11136,6 +11216,8 @@ int main(void)
     if(!wall_ring_check(&view,indexed,rgba))goto done;
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);
+    if(!M11_GameView_StartDm1(&view,archive)||!hellion_check(&view,indexed,rgba))goto done;
+    M11_GameView_Shutdown(&view);M11_GameView_Init(&view);
     if(!M11_GameView_StartDm1(&view,archive)||!pendant_check(&view,indexed,rgba))goto done;
     M11_GameView_Shutdown(&view);M11_GameView_Init(&view);
     if(!M11_GameView_StartDm1(&view,archive)||!moonstone_check(&view,indexed,rgba))goto done;

@@ -170,8 +170,10 @@ resize drops the old crop before it can expose unverified columns.
 
 [The Hellion and Pendant Feral](docs/dm1/tripo-item-import.md#the-hellion-and-pendant-feral)
 share G558 and use separate inventory models. The focused CPU and GL
-tests covered a controlled map 8 pickup and cursor. Controlled backpack
-slots verified both icons.
+tests covered pickups at controlled positions on maps 8 and 12. On
+map 12 the party took the weapon first, moved The Hellion from the
+alcove to the floor at their feet, then picked it up and packed it.
+Both cursor views and the backpack retained icon 123.
 
 ## Modern Moonstone
 
