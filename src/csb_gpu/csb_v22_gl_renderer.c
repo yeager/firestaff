@@ -152,7 +152,7 @@ typedef struct CSB_V22_GLState {
     GLuint vao, vbo, scene_vao, scene_vbo, wall_ubo, index_buffer;
     float *scene_vertices;
     size_t scene_vertex_bytes;
-    uint64_t scene_uploads;
+    uint64_t scene_uploads, scene_vertex_hash;
     float *indexed_vertices;
     GLuint albedo, detail, environment, irradiance, brdf_lut;
     GLuint shared_maps[3];
@@ -2454,13 +2454,22 @@ typedef struct CSB_V22_Submission {
 
 /* Exact comparison also supports callers that edit a packet in place.
  * If the CPU copy cannot be allocated, upload without caching. */
-static void upload_scene_vertices(CSB_V22_GLState *state,
-                                  const CSB_V22_Submission *packet)
+static int scene_vertices_match(const CSB_V22_GLState *state,
+                                const CSB_V22_Submission *packet)
 {
     size_t bytes = (size_t)packet->vertex_count *
         CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float);
-    if (state->scene_vertex_bytes == bytes && state->scene_vertices &&
-        !memcmp(state->scene_vertices, packet->vertices, bytes)) return;
+    return state->scene_vertex_bytes == bytes && state->scene_vertices &&
+        !memcmp(state->scene_vertices, packet->vertices, bytes);
+}
+
+static void upload_scene_vertices(CSB_V22_GLState *state,
+                                  const CSB_V22_Submission *packet, int matches,
+                                  uint64_t vertex_hash)
+{
+    size_t bytes = (size_t)packet->vertex_count *
+        CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float);
+    if (matches) return;
     glBindBuffer(GL_ARRAY_BUFFER, state->scene_vbo);
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)bytes, packet->vertices, GL_STATIC_DRAW);
     ++state->scene_uploads;
@@ -2474,6 +2483,7 @@ static void upload_scene_vertices(CSB_V22_GLState *state,
     }
     memcpy(state->scene_vertices, packet->vertices, bytes);
     state->scene_vertex_bytes = bytes;
+    state->scene_vertex_hash = vertex_hash;
 }
 
 #include "csb_v22_front_frame.inc"
@@ -2718,6 +2728,8 @@ static int draw_internal(
     int wall_count = 0;
     int keyed = actor_count > 0;
     uint64_t signature = UINT64_C(14695981039346656037);
+    uint64_t vertex_hash;
+    int vertices_match;
     float jitter[2] = {0.0f, 0.0f};
     int temporal_index = 0;
     int decal_failed = 0;
@@ -3010,12 +3022,16 @@ static int draw_internal(
         for (actor_index = 1; actor_index < actor_count; ++actor_index)
             if (actors[actor_order[actor_index - 1]].actor_key ==
                 actors[actor_order[actor_index]].actor_key) return 0;
+    /* Reuse the digest only after exact comparison with the uploaded bytes.
+     * The temporal signature needs content identity even for mutable packets. */
+    vertices_match = scene_vertices_match(state, packet);
+    vertex_hash = vertices_match ? state->scene_vertex_hash :
+        hash_bytes(UINT64_C(14695981039346656037), packet->vertices,
+            (size_t)packet->vertex_count * CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float));
     if (state->temporal_aa) {
         signature = hash_bytes(signature, &packet->vertex_count,
                                sizeof(packet->vertex_count));
-        signature = hash_bytes(signature, packet->vertices,
-            (size_t)packet->vertex_count * CSB_V22_DRAW_VERTEX_FLOATS *
-            sizeof(float));
+        signature = hash_bytes(signature, &vertex_hash, sizeof(vertex_hash));
         signature = hash_bytes(signature, &actor_count,
                                sizeof(actor_count));
         signature = hash_bytes(signature, &decal_count, sizeof(decal_count));
@@ -3199,7 +3215,7 @@ static int draw_internal(
     glDepthRange(0.0, 1.0);
     glBindVertexArray(state->vao);
     glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
-    upload_scene_vertices(state, packet);
+    upload_scene_vertices(state, packet, vertices_match, vertex_hash);
     glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
     /* The optional mirrored scene is drawn first. The normal pass then
      * samples its HDR color only on the chosen horizontal plane. */

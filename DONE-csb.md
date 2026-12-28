@@ -18764,3 +18764,9 @@ pixels. Wide door and floor probes passed with software GL. M11 built.
 The counter measures uploads, and does not establish a frame-time gain on
 a physical GPU during movement. The CPU comparison and temporal signature
 still traverse scene data.
+
+The temporal signature now reuses a scene vertex digest only after the
+exact byte comparison succeeds. Changed vertices receive a fresh digest.
+The F31E/J Modern GL temporal, camera and actor motion probes and the wide
+GL probes passed with software GL. The digest change has no separate
+end-to-end timing measurement.
