@@ -21353,3 +21353,17 @@ a controlled opening pit. The matching C14 is retired and requests
 C30; a C14 in an unoccupied cell survives. The matching case failed
 before the change. Existing MINI and F31E/J crossing checks pass.
 Multiple, magical, unowned and natural encounters remain unverified.
+
+## CSB F0249 paired group projectile impacts
+
+The opening-square C04 bridge now admits two owned kinetic C14s.
+MOVESENS.C F0266 restarts the source scan after each impact, so
+the runtime resolves the occupied creature cell again after each hit.
+C48 events remain untouched. A failed impact rolls back both hits.
+
+The original MINI Skeleton fixture covers two matching C14s and a
+C48 alongside a matching C49. The pair failed with the single-C14
+bridge and passes with the change. The original MINI crossing and
+F31E/J geometry tests also pass. F31E/J DUNGEON.DAT contains no
+suitable C04/C05 owners for this fixture. Larger and magical chains
+remain unverified.

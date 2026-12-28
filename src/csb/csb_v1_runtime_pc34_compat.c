@@ -30365,7 +30365,7 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
 
 /* F0249 moves the C04 through F0267 on its own square after moving
  * the party. On the party map F0267 first calls F0266 for that C04.
- * Bound this bridge to a single owned kinetic C14. */
+ * Bound this bridge to two owned kinetic C14s. */
 static int csb_v1_runtime_open_square_group_impact(
     CSB_V1_RuntimeProfile *profile, int level, int x, int y, uint16_t group)
 {
@@ -30374,7 +30374,7 @@ static int csb_v1_runtime_open_square_group_impact(
     struct DM1_DispatchRecord_V1 record = {0};
     CSB_V1_RuntimeProfile *before;
     uint8_t *raw_before, *g;
-    int thing, slot = -1, cell = -1, size, count, result;
+    int thing, slots[2], cells[2], n = 0, size, result = 0;
     if (!profile || level != profile->current_level ||
         !profile->csbwin_random_seed_valid || !(d = profile->dungeon_handle))
         return 0;
@@ -30388,38 +30388,53 @@ static int csb_v1_runtime_open_square_group_impact(
         if (type == THING_TYPE_PROJECTILE) {
             const struct ProjectileInstance_Compat *p;
             int event;
-            if (slot >= 0 || index < 0 || index >= PROJECTILE_LIST_CAPACITY)
+            if (n >= 2 || index < 0 || index >= PROJECTILE_LIST_CAPACITY)
                 return 0;
             p = &profile->projectiles.entries[index];
             if (!csb_v1_runtime_projectile_instance_active(p) ||
                 p->mapIndex != level || p->mapX != x || p->mapY != y ||
                 (p->cell & 3) != ((thing >> 14) & 3) ||
-                p->projectileCategory != PROJECTILE_CATEGORY_KINETIC ||
                 (event = csb_v1_runtime_find_c14_move_event(profile, index, p)) < 0 ||
-                profile->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE ||
-                !csb_v1_runtime_projectile_has_f0216_source(profile->variant_id, p, d))
+                (profile->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE &&
+                 profile->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS))
                 return 0;
-            if (p->firstMoveGraceFlag) return 0;
-            slot = index; cell = (thing >> 14) & 3;
+            if (profile->timeline_queue.events[event].type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS) {
+                if (!p->firstMoveGraceFlag) return 0;
+            } else {
+                if (p->projectileCategory != PROJECTILE_CATEGORY_KINETIC ||
+                    !csb_v1_runtime_projectile_has_f0216_source(profile->variant_id, p, d))
+                    return 0;
+                slots[n] = index; cells[n++] = (thing >> 14) & 3;
+            }
         }
         thing = csb_v1_runtime_read_u16(r);
     }
-    if (thing != THING_ENDOFLIST || slot < 0 ||
-        !csb_v1_runtime_f0176_effective_creature_ordinal_receipt_pc34(
-            profile, group, level, x, y, cell, &ordinal) ||
-        ordinal.creature_ordinal <= 0) return 0;
+    if (thing != THING_ENDOFLIST || !n) return 0;
     g = csb_v1_runtime_mutable_thing_record(d, group, NULL, &size);
     if (!g || size < 16) return -1;
-    count = (int)((csb_v1_runtime_read_u16(g + 14) >> 5) & 3u) + 1;
     before = malloc(sizeof(*before));
     raw_before = malloc((size_t)d->raw_size);
     if (!before || !raw_before) { free(before); free(raw_before); return -1; }
     *before = *profile;
     memcpy(raw_before, d->raw_data, (size_t)d->raw_size);
     record.mapIndex = level; record.mapX = x; record.mapY = y;
-    result = csb_v1_runtime_f0218_group_cell_impacts_selected(
-        profile, &record, group, g, count, ordinal.creature_ordinal - 1,
-        cell, x, y, cell, slot, CSB_IMPACT_F0216_REQUIRED);
+    for (int i = 0; i < n; ++i) {
+        int count;
+        /* F0266 restarts its scan after an impact. F0190 may have
+         * compacted the group, so resolve the occupied cell again. */
+        if (!csb_v1_runtime_f0176_effective_creature_ordinal_receipt_pc34(
+                profile, group, level, x, y, cells[i], &ordinal)) {
+            result = -1; break;
+        }
+        if (!ordinal.creature_ordinal) continue;
+        g = csb_v1_runtime_mutable_thing_record(d, group, NULL, &size);
+        if (!g || size < 16) { result = -1; break; }
+        count = (int)((csb_v1_runtime_read_u16(g + 14) >> 5) & 3u) + 1;
+        result = csb_v1_runtime_f0218_group_cell_impacts_selected(
+            profile, &record, group, g, count, ordinal.creature_ordinal - 1,
+            cells[i], x, y, cells[i], slots[i], CSB_IMPACT_F0216_REQUIRED);
+        if (result < 0 || result == 1) break;
+    }
     if (result < 0) {
         memcpy(d->raw_data, raw_before, (size_t)d->raw_size);
         *profile = *before;

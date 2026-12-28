@@ -5294,8 +5294,8 @@ Forward and sideways departures from stairs and departures from
 teleporters also scan the source and destination. Destination impacts
 now use the source rear-cell fallback when a leading cell is empty.
 Opening a pit under the party also scans the same source square.
-Opening-square group moves on the party map now handle one owned kinetic
-C14. Other group projectile chains remain open. The F31E/J dungeon
+Opening-square group moves on the party map now handle two owned kinetic
+C14s. Other group projectile chains remain open. The F31E/J dungeon
 tests control projectile placement and geometry;
 review natural encounters and the remaining unowned projectile fallback.
 

@@ -28389,14 +28389,15 @@ static int test_original_open_pit_group_impact(const char *path)
     for (size_t i=0;i<sizeof(bytes)-2;++i) checksum += bytes[i];
     if ((checksum & 65535u)!=0x62dfu ||
         test_get_le16(bytes,sizeof(bytes)-2)!=0x62dfu) return 1;
-    for (int miss=0;miss<2;++miss) {
+    for (int mode=0;mode<4;++mode) {
         CSB_V1_RuntimeProfile p;
         CSB_V1_F0175GroupThingReceiptPc34 group={0};
         struct ProjectileCreateInput_Compat input;
         struct TimelineEvent_Compat first;
         struct DM1_Event_V1 event={0};
-        int gl=-1,gx=-1,gy=-1,wl=-1,wx=-1,wy=-1,level=-1,x=-1,y=-1;
-        int weapon=-1,slot=-1,cell=-1,size;
+        int gl=-1,gx=-1,gy=-1,level=-1,x=-1,y=-1;
+        int weapons[2]={-1,-1}, weapon_levels[2], weapon_x[2], weapon_y[2];
+        int slot=-1,cell=-1,size, weapon_count=0;
         uint16_t projectile;
         uint8_t *gr;
         if (csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes)) ||
@@ -28422,17 +28423,21 @@ static int test_original_open_pit_group_impact(const char *path)
                             gl=l; gx=xx; gy=yy;
                             group.group_thing=(uint16_t)t;
                         }
-                        if (type==THING_TYPE_WEAPON && weapon<0)
-                            { weapon=t; wl=l; wx=xx; wy=yy; }
+                        if (type==THING_TYPE_WEAPON && weapon_count<2) {
+                            weapons[weapon_count]=t; weapon_levels[weapon_count]=l;
+                            weapon_x[weapon_count]=xx; weapon_y[weapon_count]=yy;
+                            ++weapon_count;
+                        }
                         t=csb_v1_dungeon_f0159_get_next_thing_pc34(&d,(uint16_t)t);
                     }
                 }
-        if (level<0 || gl<0 || weapon<0) goto done;
+        if (level<0 || gl<0 || weapon_count<(mode>=2 ? 2 : 1)) goto done;
         csb_v1_dungeon_set_current(&d);
         csb_v1_dungeon_set_current_level(level);
-        if (csb_dungeon_move_thing_between_levels_default((uint16_t)weapon,
-                wl,wx,wy,wl,-1,0) ||
-            csb_dungeon_move_thing_between_levels_default(group.group_thing,
+        for (int i=0;i<(mode>=2 ? 2 : 1);++i)
+            if (csb_dungeon_move_thing_between_levels_default((uint16_t)weapons[i],
+                    weapon_levels[i],weapon_x[i],weapon_y[i],weapon_levels[i],-1,0)) goto done;
+        if (csb_dungeon_move_thing_between_levels_default(group.group_thing,
                 gl,gx,gy,level,x,y)) goto done;
         gr=(uint8_t *)csb_v1_dungeon_get_thing_record(&d,group.group_thing,NULL,NULL,&size);
         if (!gr || size<16) goto done;
@@ -28450,38 +28455,51 @@ static int test_original_open_pit_group_impact(const char *path)
             CSB_V1_F0176CreatureOrdinalReceiptPc34 ord;
             if (!csb_v1_runtime_f0176_effective_creature_ordinal_receipt_pc34(
                     &p,group.group_thing,level,x,y,c,&ord)) goto profile_done;
-            if ((miss && !ord.creature_ordinal) || (!miss && ord.creature_ordinal)) {
+            if ((mode==1 && !ord.creature_ordinal) || (mode!=1 && ord.creature_ordinal)) {
                 cell=c; break;
             }
         }
-        projectile=csb_v1_dungeon_f0166_get_unused_thing_pc34(&d,THING_TYPE_PROJECTILE,NULL,NULL);
-        if (cell<0 || projectile==THING_NONE) goto profile_done;
-        {
-            uint8_t *pr=(uint8_t *)csb_v1_dungeon_get_thing_record(&d,projectile,NULL,NULL,&size);
-            if (!pr || size<8) goto profile_done;
-            test_put_le16(pr,0,THING_ENDOFLIST);
+        if (cell<0) goto profile_done;
+        for (int i=0;i<(mode>=2 ? 2 : 1);++i) {
+            projectile=csb_v1_dungeon_f0166_get_unused_thing_pc34(&d,THING_TYPE_PROJECTILE,NULL,NULL);
+            if (projectile==THING_NONE) goto profile_done;
+            {
+                uint8_t *pr=(uint8_t *)csb_v1_dungeon_get_thing_record(&d,projectile,NULL,NULL,&size);
+                if (!pr || size<8) goto profile_done;
+                test_put_le16(pr,0,THING_ENDOFLIST);
+            }
+            projectile=(uint16_t)((projectile & 0x3fffu) | (cell << 14));
+            if (csb_dungeon_move_thing_between_levels_default(projectile,
+                    level,-1,0,level,x,y)) goto profile_done;
+            memset(&input,0,sizeof(input)); memset(&first,0,sizeof(first));
+            input.category=PROJECTILE_CATEGORY_KINETIC;
+            input.subtype=PROJECTILE_SUBTYPE_KINETIC_ARROW;
+            input.ownerKind=PROJECTILE_OWNER_LAUNCHER; input.ownerIndex=0;
+            input.mapIndex=level; input.mapX=x; input.mapY=y; input.cell=cell;
+            input.direction=1; input.kineticEnergy=255; input.attack=255;
+            input.launcherStrength=100; input.stepEnergy=1; input.associatedThing=weapons[i];
+            input.firstMoveGraceFlag=(mode==3 && i==0);
+            if (!F0810_PROJECTILE_Create_Compat(&input,&p.projectiles,&slot,&first) ||
+                slot!=(int)(projectile & 0x3ffu)) goto profile_done;
+            first.fireAtTick=100; p.projectiles.entries[slot].scheduledAtTick=100;
+            queue_projectile_move_event(&p,&first);
+            if (input.firstMoveGraceFlag) {
+                for (int e=0;e<p.timeline_queue.maxEvents;++e)
+                    if (p.timeline_queue.events[e].type==DM1_EVENT_MOVE_PROJECTILE &&
+                        p.timeline_queue.events[e].priority==slot)
+                        p.timeline_queue.events[e].type=DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS;
+            }
         }
-        projectile=(uint16_t)((projectile & 0x3fffu) | (cell << 14));
-        if (csb_dungeon_move_thing_between_levels_default(projectile,
-                level,-1,0,level,x,y)) goto profile_done;
-        memset(&input,0,sizeof(input)); memset(&first,0,sizeof(first));
-        input.category=PROJECTILE_CATEGORY_KINETIC;
-        input.subtype=PROJECTILE_SUBTYPE_KINETIC_ARROW;
-        input.ownerKind=PROJECTILE_OWNER_LAUNCHER; input.ownerIndex=0;
-        input.mapIndex=level; input.mapX=x; input.mapY=y; input.cell=cell;
-        input.direction=1; input.kineticEnergy=255; input.attack=255;
-        input.launcherStrength=100; input.stepEnergy=1; input.associatedThing=weapon;
-        if (!F0810_PROJECTILE_Create_Compat(&input,&p.projectiles,&slot,&first) ||
-            slot!=(int)(projectile & 0x3ffu)) goto profile_done;
-        first.fireAtTick=100; p.projectiles.entries[slot].scheduledAtTick=100;
-        queue_projectile_move_event(&p,&first);
         event.type=DM1_EVENT_PIT; event.map_time=DM1_MAP_TIME_MAKE(level,p.game_time);
         event.b_mapX=(uint8_t)x; event.b_mapY=(uint8_t)y; event.c_effect=DM1_EFFECT_SET;
         if (csb_v1_runtime_add_timeline_event(&p,&event)<0 ||
             !csb_v1_runtime_tick_v1(&p) ||
-            p.projectiles.count!=(miss ? 1 : 0) ||
-            count_queued_event_type(&p,DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE)!=(miss ? 0 : 1))
+            p.projectiles.count!=(mode==1 || mode==3 ? 1 : 0) ||
+            count_queued_event_type(&p,DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE)!=(mode==1 ? 0 : mode==2 ? 2 : 1)) {
+            fprintf(stderr,"opening group mode %d projectiles %d reactions %d\n",mode,
+                p.projectiles.count,count_queued_event_type(&p,DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE));
             goto profile_done;
+        }
         ok=1;
 profile_done:
         p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
