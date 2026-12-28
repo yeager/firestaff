@@ -4714,3 +4714,9 @@ The lighting study remains bounded to a 256×128 input PFM.
 
 Inspect the six shared shaft variants during natural throws and in-hand
 presentation.
+
+## CSB F0267 remaining self-target limits
+
+Absolute and relative rotations cover centered active non-attacking
+groups on silent self-target C01. Other teleporter and group states
+remain guarded and need separate source-backed evidence.

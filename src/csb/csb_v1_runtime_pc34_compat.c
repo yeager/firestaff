@@ -45379,8 +45379,8 @@ static int csb_v1_runtime_f0225_inert_teleporter(
 
 /* MOVESENS.C F0267:475-535,850-887 stops following a self-target C01.
  * F0262:78-107 rotates the group and GROUP.C F0180 restarts wandering.
- * Admit relative rotation for one centered, active, non-attacking
- * Chaos with no audible effect. */
+ * Admit relative or absolute rotation for one centered, active,
+ * non-attacking Chaos with no audible effect. */
 static int csb_v1_runtime_f0225_self_teleporter(
     CSB_V1_RuntimeProfile *profile, uint16_t group,
     int level, int x, int y, int nx, int ny)
@@ -45396,7 +45396,7 @@ static int csb_v1_runtime_f0225_self_teleporter(
         type != THING_TYPE_TELEPORTER || size < 6 ||
         csb_v1_runtime_read_u16(r) != THING_ENDOFLIST) return 0;
     word = csb_v1_runtime_read_u16(r + 2);
-    if (!(word & 0x2000u) || (word & 0x9000u) ||
+    if (!(word & 0x2000u) || (word & 0x8000u) ||
         (word & 31u) != (unsigned)nx || ((word >> 5) & 31u) != (unsigned)ny ||
         (csb_v1_runtime_read_u16(r + 4) >> 8) != level) return 0;
     g = csb_v1_dungeon_get_thing_record(d, group, &type, NULL, &size);
@@ -45409,9 +45409,9 @@ static int csb_v1_runtime_f0225_self_teleporter(
         csb_v1_runtime_f0176_effective_creature_ordinal_receipt_pc34(
             profile, group, level, x, y, 0, &ordinal) && ordinal.group_cells == 0xff))
         return 0;
-    /* Return rotation + 1 so an identity rotation is distinguishable
-     * from an unsupported C01. */
-    return ((word >> 10) & 3u) + 1;
+    /* Encode relative rotation as 1..4 and absolute rotation as 5..8.
+     * Zero remains the unsupported result. */
+    return ((word >> 10) & 3u) + 1 + ((word & 0x1000u) ? 4 : 0);
 }
 
 /* F0267 links the group through F0276, which handles C001/C002/C007 floor
@@ -45789,9 +45789,12 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             /* Same-map F0267 retains LastMoveTime. F0262 reduces a
              * centered self-target's directions to its low two bits. */
             if (active) {
-                if (self_teleporter)
-                    active->directions = (uint16_t)(
-                        (active->directions + self_teleporter - 1) & 3u); /* F0262 */
+                if (self_teleporter) {
+                    int rotation = (self_teleporter - 1) & 3;
+                    /* F0262 assigns the rotation for absolute C01s. */
+                    active->directions = (uint16_t)(self_teleporter > 4
+                        ? rotation : (active->directions + rotation) & 3u);
+                }
                 active->prior_map_x = active->map_x;
                 active->prior_map_y = active->map_y;
                 active->map_index = profile->current_level;

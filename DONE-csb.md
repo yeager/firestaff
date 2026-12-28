@@ -14811,3 +14811,13 @@ source-linked weapon subtypes. The top-down projection matched the
 original silhouette and color indices after excluding the shadow.
 Geometry and F31E/J Modern GL passed on default and software GL.
 Natural throws and hand views remain open.
+
+## CSB F0267 absolute self-target rotation
+
+Centered self-target C01 now accepts absolute rotation and assigns the
+F0262 direction. The tick suite passed 4,685 checks and all 52 F31E/J
+integer-dispatched probes passed. Modes 22–25 cover four absolute
+directions with a controlled in-memory C01 in the original C04 scene.
+CSB has no native C01 records, so these are source-backed synthetic
+teleporter cases. Noncentered, attacking, audible and off-map cases
+remain guarded.
