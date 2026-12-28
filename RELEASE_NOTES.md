@@ -1,4 +1,5 @@
 # Unreleased development notes
+- DM1 Modern skips the 32:9 side view when the floor records disagree about whether an item is alone.
 - DM1 Modern hides 32:9 side views when the original Mummy or Vexirk group records disagree with their active owners.
 - DM1 PC 3.4 picks up the last item drawn in an alcove first and lets you drop items at your feet while facing the alcove.
 - DM1 Modern reflects the room in unobstructed PC 3.4 puddles directly ahead, including the view with an apple beyond the water. The green edges and wall fountains retain their original treatment.

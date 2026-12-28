@@ -3457,6 +3457,10 @@ static int lateral_coin_check(M11_GameViewState *s,const char *archive,
         accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
         t->junks[idx].type=sub;
         raw[2]=saved;
+        if(t->junks[idx].next!=THING_ENDOFLIST)return 0;
+        t->junks[idx].next=poses[i ? 0 : 1].thing;
+        accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+        t->junks[idx].next=THING_ENDOFLIST;
         if(accepted || !M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
         if(m==13){
             /* A left strafe moves the same SAR coin to D1C. */
@@ -3637,6 +3641,26 @@ static int lateral_catalog_check(M11_GameViewState *s,const char *archive,
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         sideFloor=NULL;
 #endif
+        /* F0115 walks the entire pile. Neither representation may
+         * report another link after the single mesh has been cached. */
+        int idx=THING_GET_INDEX(thing),type=THING_GET_TYPE(thing);
+        unsigned short *next;
+        switch(type){
+            case THING_TYPE_JUNK:next=&t->junks[idx].next;break;
+            case THING_TYPE_POTION:next=&t->potions[idx].next;break;
+            case THING_TYPE_SCROLL:next=&t->scrolls[idx].next;break;
+            default:return 0;
+        }
+        if(*next!=THING_ENDOFLIST || F0512_DUNGEON_GetThingNext_Compat(t,thing)!=THING_ENDOFLIST)
+            return 0;
+        *next=poses[i ? 0 : 1].thing;
+        int accepted=M11_Dm1ModernLateralSourceVisible(s,&camera);
+        *next=THING_ENDOFLIST;
+        unsigned char *raw=t->rawThingData[type]+idx*s_thingDataByteCount[type];
+        raw[0]^=1;
+        accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+        raw[0]^=1;
+        if(accepted || !M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
     }
     printf("PC34 32:9 floor catalog keys, flask, necklace, scroll and two rejected poses\n");
     return 1;

@@ -255,6 +255,15 @@ a reviewed fit, and the renderer must agree with the source wall grid
 along every side ray. Multiple items, stale records, unreviewed fits
 and a central floor draw suppress the side pass.
 
+DUNVIEW.C F0115 line 5191 follows DUNGEON.C F0159 lines 1664–1676
+until the link is 0xfffe. The compact and decoded next links must both
+end the list for a single side model. The six visible catalog checks
+temporarily point only the decoded link at another PC34 key after
+rendering. They then restore it and change only the compact link to
+0xffff. Each change must suppress the bands. Restoring both records
+must admit the same view. The three G503 views exercise the same
+decoded-link guard with a second coin. These checks do not render a pile.
+
 These controlled PC34 viewpoints retain the original Things. At
 2136 × 600, every CPU item sample changed in the OpenGL comparison
 against the same scene without its item. The 1280 × 800 centre was
@@ -269,6 +278,11 @@ canvas nor the opposite band contained any changed item pixels.
 | 4 (22,25,E) | 0xe83c | Gem of Ages | G514 | Right | 213 |
 | 5 (21,2,W) | 0xe88f | Solid Key | G517 | Left | 148 |
 | 8 (9,22,S) | 0x9c0d | Scroll | G500 | Left | 1415 |
+
+The table records the original comparison. The later offscreen OpenGL
+recheck of the first Gold Key reached 147 changed samples and exceeded
+the RGB error bound on both sides of the link change. The issue is
+tracked in TODO-dm1.md.
 
 Map 1 (10,2,S) has two central draws. Map 9 (17,1,E) has a G577
 Magnifier whose fit requires the D1C rectangle. Both retain the

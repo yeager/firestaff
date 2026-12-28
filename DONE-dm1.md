@@ -356,7 +356,10 @@ uses the original PC34 subtype and graphic dimensions to place one
 reviewed floor model. CPU and OpenGL checks covered six side views
 with Gold and Solid Keys, an Empty Flask, the Gem of Ages and a Scroll.
 Central floor draws, the D1C Magnifier fit and stale compact records
-keep the fitted view.
+keep the fitted view. The CPU replay of all six catalog views rejected
+a stale decoded next link and recovered after restoring both records.
+The three G503 coin views verified this rejection on CPU and OpenGL.
+The separate G561 OpenGL colour check remains open.
 The [outer edge test](docs/dm1/DM1_MODERN_ULTRAWIDE.md#items-outside-the-view)
 keeps the bands when a nearby model is entirely behind the camera or
 outside the widest view. Five original PC34 items passed the CPU and

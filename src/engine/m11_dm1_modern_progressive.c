@@ -271,7 +271,11 @@ static int lateral_mesh(const M11_GameViewState *view,const Dm1ModernCamera *cam
     if(!lateral_pc34_pose(view,camera,fx,fz))return 0;
     if(THING_GET_TYPE(thing)==THING_TYPE_GROUP)
         return lateral_creature(view,camera,thing,x,z,fx,fz,focal,p);
-    if(!lateral_floor_model(view,thing,focal,p))return 0;
+    /* DUNVIEW.C F0115:5191 follows F0159 until C0xFFFE. Only one
+     * model is supported. Require the decoded link to agree with the
+     * compact end marker even when the item is visible. */
+    if(!lateral_floor_model(view,thing,focal,p) ||
+       !lateral_item_ends_chain(view->world.things,thing))return 0;
     unsigned cell=THING_GET_CELL(thing);
     p->x=p->previousX=x+((cell==1||cell==2)?0.75f:0.25f);
     p->z=p->previousZ=z+(cell<2?0.25f:0.75f);
@@ -288,8 +292,7 @@ static int lateral_mesh(const M11_GameViewState *view,const Dm1ModernCamera *cam
         float edge=(side<0?LATERAL_VIEW_CENTER:LATERAL_W-LATERAL_VIEW_CENTER)+1.0f;
         float bound=radius+0.0001f;
         if(p->sourceItemDisplayTilt || !(depth+bound<0.0f ||
-           (depth-bound>0.05f && fabsf(side)*focal-depth*edge>bound*hypotf(focal,edge))) ||
-           !lateral_item_ends_chain(view->world.things,thing))return 0;
+           (depth-bound>0.05f && fabsf(side)*focal-depth*edge>bound*hypotf(focal,edge))))return 0;
         *p=(Dm1ModernPrimitive){0};
         return LATERAL_ITEM_OUTSIDE;
     }
