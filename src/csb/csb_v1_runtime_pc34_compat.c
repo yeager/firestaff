@@ -10378,6 +10378,20 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                                     profile, active_state, movement_ticks);
                             if (cadence_remaining > 0) {
                                 movement_ticks = cadence_remaining;
+                                /* F0209:2180–2184,2217–2221: the
+                                 * direction is not found yet, but the
+                                 * deferred move sets elapsed to -1. The
+                                 * invisible-party distance is zero, so
+                                 * the M004 gate is consumed and F0206
+                                 * turns toward this candidate. */
+                                if (behavior == 0) {
+                                    (void)csb_v1_runtime_main_random2(profile);
+                                    csb_v1_runtime_set_active_group_direction_group(
+                                        profile, group_thing, thing_record,
+                                        record->mapIndex, record->mapX,
+                                        record->mapY, wander_dir,
+                                        creature_count, creature_size);
+                                }
                                 break;
                             }
                             wandered = csb_v1_runtime_move_group_thing_to_square(

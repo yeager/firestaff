@@ -168,3 +168,18 @@ and a forced westward wander. It checks C6, the target and one
 creature follow-up event. Both editions fail against baseline and
 pass after the correction. The focused runtime accumulator passes.
 Other behavior states and special terrain remain outside this test.
+
+## C37 deferred wander facing
+
+ReDMCSB `GROUP.C` F0209:2180–2184,2217–2221 marks a
+legal but premature move with elapsed time -1. The source then
+consumes the M004 facing gate and calls F0206 with the selected
+candidate direction. The CSB random-wander path now turns before
+scheduling its remaining cadence.
+
+The original F31E/J regression controls a Ruster on a real group
+square with the party outside its facing and smell range. It checks
+unchanged linkage and LastMoveTime, the F0205 quarter-turn result,
+and shared random state. Both editions fail against baseline and
+pass after the correction. The focused runtime accumulator passes.
+Scent-directed and archenemy deferrals remain outside this fix.

@@ -20185,3 +20185,10 @@ A wandering group whose legal candidate is blocked by the party now
 enters source C6 attack when capable. Controlled original F31E/J
 regressions fail on baseline and pass after the change. The focused
 runtime accumulator passes.
+
+## CSB deferred C37 wander facing
+
+A premature random wander now turns toward its candidate using
+the source facing gate and F0206. Controlled original F31E/J tests
+fail on baseline and pass after the correction. The focused runtime
+accumulator passes. Scent-directed deferrals remain open.
