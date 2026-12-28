@@ -19593,6 +19593,16 @@ instruction/vector comparisons. The two windows contributed 1,440 and
 instructions against the harness reference. It does not execute the
 complete game or verify video output.
 
+## CSB pcrecomp window limits
+
+The original PC-98 load module at 0x2400 passed all 2,224 selected
+instruction/vector comparisons. The 0x2800, 0x2c00 and 0x3000 windows
+reported 2,272/2,288, 1,984/2,032 and 2,064/2,080 comparisons. The strict
+wrapper rejected those incomplete results. A private diagnostic showed
+Unicorn rejecting invalid instruction encodings or an unmapped read in the
+linear decode. These windows may include data and do not establish executed
+code coverage. The wrapper now reports expected and observed counts.
+
 ## CSB F0266 adjacent explosive spells
 
 MOVESENS.C F0266 visits the source C14s before the destination C14.

@@ -38,6 +38,11 @@ class SelectionTests(unittest.TestCase):
             with self.subTest(output=output), self.assertRaises(ValueError):
                 validate_result(output, 2, 2)
 
+    def test_incomplete_result_reports_counts(self):
+        with self.assertRaisesRegex(ValueError, r"instructions 2/2, pairs 3/4"):
+            validate_result("2 distinct testable instructions\n"
+                            "3 (instruction, vector) pairs compared\nall agree", 2, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

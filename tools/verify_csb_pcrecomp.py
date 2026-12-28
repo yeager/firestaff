@@ -20,10 +20,14 @@ def validate_result(output, count, vectors):
     """Reject a successful harness run that skipped any requested vectors."""
     instructions = re.search(r"(\d+) distinct testable instructions", output)
     pairs = re.search(r"(\d+) \(instruction, vector\) pairs compared", output)
-    if (count < 1 or vectors < 1 or not instructions or not pairs
-            or int(instructions[1]) != count or int(pairs[1]) != count * vectors
-            or "all agree" not in output):
-        raise ValueError("pcrecomp did not compare every selected vector")
+    actual_instructions = int(instructions[1]) if instructions else None
+    actual_pairs = int(pairs[1]) if pairs else None
+    if (count < 1 or vectors < 1 or actual_instructions != count
+            or actual_pairs != count * vectors or "all agree" not in output):
+        raise ValueError(
+            "pcrecomp did not compare every selected vector "
+            f"(instructions {actual_instructions}/{count}, "
+            f"pairs {actual_pairs}/{count * vectors})")
 
 
 def main():
