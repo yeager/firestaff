@@ -506,6 +506,38 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 pc += 2
         raise ValueError("SWTCHR service execution budget exceeded")
 
+    def flush_service(self, responses):
+        self.pr = 0xffffffff
+        pc = 0x00207c06
+        remaining = iter(responses)
+        for _ in range(256):
+            if pc == 0xffffffff:
+                return self.r[0]
+            op = self.read(pc, 2)
+            if op >> 8 in (0x8d, 0x8f):
+                taken = self.t if op >> 8 == 0x8d else not self.t
+                self.plain(pc + 2)
+                pc = pc + 4 + signed(op & 255, 8)*2 if taken else pc + 4
+            elif op >> 12 in (10, 11):
+                dest = pc + 4 + signed(op & 4095, 12)*2
+                if op >> 12 == 11:
+                    self.pr = pc + 4
+                self.plain(pc + 2)
+                if dest == 0x00207a5c:
+                    self.calls.append(dest)
+                    self.r[0] = next(remaining)
+                    pc += 4
+                else:
+                    pc = dest
+            elif op == 0x000b:
+                dest = self.pr
+                self.plain(pc + 2)
+                pc = dest
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR flush budget exceeded")
+
     def object_service(self, destination, responses):
         self.r[4], self.pr = destination, 0xffffffff
         pc = 0x002069e0
@@ -560,6 +592,10 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
         raise ValueError("SWTCHR object service budget exceeded")
 
     def plain(self, pc):
+        op = self.read(pc, 2)
+        if op >> 8 == 0x88:
+            self.t = self.r[0] == (op & 255)
+            return
         op = self.read(pc, 2)
         if op >> 8 == 0x84:
             self.r[0] = signed(self.read(self.r[(op >> 4) & 15] + (op & 15), 1), 8) & 0xffffffff
@@ -760,6 +796,10 @@ def main():
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t a,Nexus_V1_SwtchrRamInvoke cb,'
             'void *ctx,Nexus_V1_SwtchrCall *next,uint32_t *r) {'
             'return nexus_v1_title_swtchr_record_execute_native(s,n,h,hs,l,ls,a,cb,ctx,next,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_flush(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,unsigned budget,Nexus_V1_SwtchrObjectInvoke cb,'
+            'void *ctx,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_flush_execute(s,n,h,hs,l,ls,budget,cb,ctx,r); }\n'
             '__attribute__((visibility("default"))) int swtchr_objects(const uint8_t *s,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t a,Nexus_V1_SwtchrObjectInvoke cb,'
             'void *ctx,Nexus_V1_SwtchrCall *next,uint32_t *r) {'
@@ -1758,6 +1798,42 @@ def main():
                             f"{[(i, a, b) for i, (a, b) in enumerate(zip(ram, machine.low)) if a != b][:30]}; high="
                             f"{[(i, a, b) for i, (a, b) in enumerate(zip(hr, machine.high)) if a != b][:30]}")
             print("PASS: SWTCHR object pools and service routing against retail SH-2")
+            flush = lib.swtchr_flush
+            flush.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint, object_invoke_type,
+                ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+            for address in (0x00280000, 0x06080000):
+                for responses in ((0,), (1, 1, 3), (0xffffffff,)):
+                    seed = bytearray(before)
+                    seed[0x10:0x10+len(swtchr)] = swtchr
+                    seed[0x9640:0x9644] = address.to_bytes(4, "big")
+                    high_case = bytearray(high_seed)
+                    machine = SwtchrStatusMachine(seed, high_case)
+                    expected = machine.flush_service(responses)
+                    ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                    hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                    calls = []
+                    @object_invoke_type
+                    def flush_call(_ctx, event, packet, _hp, _lp, result):
+                        calls.append(event.contents.target)
+                        result[0] = responses[len(calls)-1]
+                        return 1
+                    result = ctypes.c_uint32(0xabcdef01)
+                    ok = flush(swtchr, len(swtchr), hr, len(hr), ram, len(ram), len(responses),
+                               flush_call, None, ctypes.byref(result))
+                    if (not ok or result.value != expected or bytes(ram) != machine.low or
+                        bytes(hr) != machine.high or calls != machine.calls):
+                        raise ValueError("SWTCHR flush differs from retail SH-2")
+                    if len(responses) > 1:
+                        ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                        hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                        calls.clear()
+                        result.value = 0xabcdef01
+                        if (flush(swtchr, len(swtchr), hr, len(hr), ram, len(ram), 1, flush_call,
+                                  None, ctypes.byref(result)) or bytes(ram) != seed or
+                            bytes(hr) != high_case or result.value != 0xabcdef01):
+                            raise ValueError("SWTCHR flush budget published state")
+            print("PASS: SWTCHR flush loop and bounded rollback against retail SH-2")
             objects = lib.swtchr_objects
             objects.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
                 ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, object_invoke_type,

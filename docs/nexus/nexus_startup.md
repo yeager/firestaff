@@ -6681,3 +6681,10 @@ descriptor service and object initialization. The hardware-facing calls
 at 00207320, 00207866, 00207C06 and 00206BCC still require host
 implementations. The descriptor service's zero-pointer path remains
 unavailable.
+
+`nexus_v1_title_swtchr_flush_execute` models 00207C06, including the
+temporary timer value, repeated 00207A5C calls and timer reset through the
+live global pointer. The caller supplies a call budget. Callback rejection
+or budget exhaustion leaves the original RAM unchanged. The verifier
+compares the loop against retail SH-2 execution with low and high RAM
+pointers. The 00207A5C work remains delegated.

@@ -686,6 +686,54 @@ fail:
     return 0;
 }
 
+int nexus_v1_title_swtchr_flush_execute(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    unsigned call_budget, Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result)
+{
+    uint64_t hash = UINT64_C(1469598103934665603);
+    uint8_t *high, *low, *timer;
+    uint32_t address, response = 1;
+    const Nexus_V1_SwtchrCall call = { 0x00207a5cu, 0, 0, 0 };
+    if (!invoke || !result || !call_budget || source_size != 38640u ||
+        high_size != 0x100000u || low_size != 0x100000u ||
+        !angle_separate(source, source_size, high_ram, high_size) ||
+        !angle_separate(source, source_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        memcmp(low_ram + 0x7bfe, source + 0x7bee, 0x28) ||
+        memcmp(low_ram + 0x7d88, source + 0x7d78, 8)) return 0;
+    for (size_t i = 0; i < source_size; ++i) {
+        hash ^= source[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0xdb4e26f74a83c107)) return 0;
+    high = malloc(high_size);
+    low = malloc(low_size);
+    if (!high || !low) goto fail;
+    memcpy(high, high_ram, high_size);
+    memcpy(low, low_ram, low_size);
+    address = angle_long(low + 0x9640);
+    if ((address & 3) || !(timer = angle_mapped_bytes(high, low, address, 64))) goto fail;
+    angle_put_long(timer + 60, 0x30000u);
+    for (unsigned i = 0; i < call_budget && response == 1; ++i) {
+        if (!invoke(context, &call, NULL, high, low, &response)) goto fail;
+    }
+    if (response == 1) goto fail;
+    /* The source reloads the global after the callbacks. */
+    address = angle_long(low + 0x9640);
+    if ((address & 3) || !(timer = angle_mapped_bytes(high, low, address, 64))) goto fail;
+    angle_put_long(timer + 60, 0);
+    memcpy(high_ram, high, high_size);
+    memcpy(low_ram, low, low_size);
+    *result = response;
+    free(high);
+    free(low);
+    return 1;
+fail:
+    free(high);
+    free(low);
+    return 0;
+}
+
 typedef struct {
     const uint8_t *source;
     size_t size;
