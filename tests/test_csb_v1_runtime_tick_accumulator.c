@@ -25994,6 +25994,110 @@ static int test_original_f0267_c15_sensor(const char *path)
     return result ? result : test_original_f0267_c15_sensor_case(path, 1);
 }
 
+/* F0267 resolves a held object's transit before F0276 notifies sensors. */
+static int test_original_f0267_drop_transit(const char *path)
+{
+    static const int dx[4]={0,1,0,-1}, dy[4]={-1,0,1,0};
+    CSB_V1_DungeonData d;
+    CSB_V1_RuntimeProfile p;
+    uint8_t bytes[32684];
+    FILE *f=fopen(path,"rb");
+    int l=-1,x=-1,y=-1,dir=-1,tele=-1,tail=-1,tl=-1,tx=-1,ty=-1;
+    int sl=-1,sx=-1,sy=-1,sensor=-1,prev=-1,fake=-1,fx=-1,fy=-1,weapon=-1;
+    unsigned checksum=0;
+    if (!f) return 77;
+    if (fseek(f,10092,SEEK_SET) || fread(bytes,1,sizeof(bytes),f)!=sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i=0;i<sizeof(bytes)-2;++i) checksum+=bytes[i];
+    if ((checksum&65535u)!=0x62dfu || test_get_le16(bytes,sizeof(bytes)-2)!=0x62dfu) return 1;
+    memset(&d,0,sizeof(d));
+    if (csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes)) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) return 1;
+    csb_v1_dungeon_set_current(&d);
+    for (int z=0;z<d.level_count;++z)
+        for (int xx=0;xx<d.level_widths[z];++xx)
+            for (int yy=0;yy<d.level_heights[z];++yy) {
+                int raw=csb_v1_dungeon_get_raw_square(&d,z,xx,yy);
+                int t=csb_v1_dungeon_get_first_thing(&d,z,xx,yy), first=t, last=-1, prior=-1;
+                if (tl<0 && ((raw>>5)&7)==1 && !(raw&16)) { tl=z; tx=xx; ty=yy; }
+                if (fake<0 && ((raw>>5)&7)==6) { fake=z; fx=xx; fy=yy; }
+                for (int n=0;n<128 && t>=0 && t!=THING_NONE && t!=THING_ENDOFLIST;++n) {
+                    int type,size;
+                    const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,(uint16_t)t,&type,NULL,&size);
+                    if (!r || size<2) break;
+                    if (sl<0 && type==3 && size>=8 && prior>=0 && ((raw>>5)&7)==1) {
+                        sl=z; sx=xx; sy=yy; sensor=t; prev=prior;
+                    }
+                    prior=t; last=t; t=test_get_le16(r,0);
+                }
+                if (l<0 && ((raw>>5)&7)==5 && (raw&8) && first>=0 &&
+                    ((first>>10)&15)==1 && last>=0) {
+                    for (int k=0;k<4;++k) {
+                        int r=csb_v1_dungeon_get_raw_square(&d,z,xx-dx[k],yy-dy[k]);
+                        if (r>=0 && ((r>>5)&7)==1) {
+                            l=z; x=xx; y=yy; dir=k; tele=first; tail=last; break;
+                        }
+                    }
+                }
+            }
+    for (int i=0;i<d.thing_type_counts[THING_TYPE_WEAPON];++i) {
+        uint16_t t=(uint16_t)((THING_TYPE_WEAPON<<10)|i);
+        const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,t,NULL,NULL,NULL);
+        if (r && test_get_le16(r,0)==THING_NONE) { weapon=t; break; }
+    }
+    if (l<0 || tl<0 || fake<0 || sensor<0 || weapon<0) goto fail;
+    {
+        const uint8_t *tr=csb_v1_dungeon_get_thing_record(&d,(uint16_t)tele,NULL,NULL,NULL);
+        const uint8_t *sr=csb_v1_dungeon_get_thing_record(&d,(uint16_t)sensor,NULL,NULL,NULL);
+        const uint8_t *pr=csb_v1_dungeon_get_thing_record(&d,(uint16_t)prev,NULL,NULL,NULL);
+        const uint8_t *lr=csb_v1_dungeon_get_thing_record(&d,(uint16_t)tail,NULL,NULL,NULL);
+        const uint8_t *wr=csb_v1_dungeon_get_thing_record(&d,(uint16_t)weapon,NULL,NULL,NULL);
+        if (!tr || !sr || !pr || !lr || !wr) goto fail;
+        /* Move an original C001 to the intermediate teleporter. */
+        test_put_le16(d.raw_data,(int)(pr-d.raw_data),test_get_le16(sr,0));
+        test_put_le16(d.raw_data,(int)(lr-d.raw_data),(uint16_t)sensor);
+        test_put_le16(d.raw_data,(int)(sr-d.raw_data),THING_ENDOFLIST);
+        test_put_le16(d.raw_data,(int)(sr-d.raw_data)+2,(uint16_t)((test_get_le16(sr,2)&0xff80u)|1u));
+        test_put_le16(d.raw_data,(int)(sr-d.raw_data)+4,(uint16_t)(0x44u|(DM1_EFFECT_SET<<3)));
+        test_put_le16(d.raw_data,(int)(sr-d.raw_data)+6,make_sensor_target(fx,fy,0));
+        test_put_le16(d.raw_data,(int)(tr-d.raw_data)+2,(uint16_t)(tx|(ty<<5)));
+        test_put_le16(d.raw_data,(int)(tr-d.raw_data)+4,(uint16_t)(tl<<8));
+        test_put_le16(d.raw_data,(int)(wr-d.raw_data)+2,0);
+        d.raw_data[d.level_offsets[fake]+fx*d.level_heights[fake]+fy] &= (uint8_t)~4u;
+    }
+    csb_v1_runtime_init(&p,NULL);
+    p.dungeon_handle=&d; p.variant_id=CSB_V1_VARIANT_FMTOWNS_EN;
+    p.current_level=l; p.party_x=x-dx[dir]; p.party_y=y-dy[dir]; p.party_dir=dir;
+    p.party_state_valid=1; p.leader_index=0; p.party_state.ChampionCount=1;
+    p.party_state.LeaderHandThing=(uint16_t)weapon;
+    if (!csb_v1_runtime_drop_leader_hand_for_view_cell_pc34(&p,2) ||
+        !csb_v1_runtime_tick_v1(&p) ||
+        (test_get_le16(csb_v1_dungeon_get_thing_record(&d,(uint16_t)sensor,NULL,NULL,NULL),2)&127u)!=1 ||
+        (csb_v1_dungeon_get_raw_square(&d,fake,fx,fy)&4)) {
+        fprintf(stderr,"F0267 intermediate teleporter unexpectedly notified sensor\n");
+        p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p); goto fail;
+    }
+    {
+        int found=0,t=csb_v1_dungeon_get_first_thing(&d,tl,tx,ty);
+        for (int n=0;n<128 && t>=0 && t!=THING_NONE && t!=THING_ENDOFLIST;++n) {
+            const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,(uint16_t)t,NULL,NULL,NULL);
+            if (!r) break;
+            if ((t&0x3fff)==weapon) found=1;
+            t=test_get_le16(r,0);
+        }
+        if (!found) { p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p); goto fail; }
+    }
+    p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+    puts("Original CSB held object reaches final square without intermediate sensor activation.");
+    return 0;
+fail:
+    csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d); return 1;
+}
+
 static int test_original_f0275_storage_load(const char *path)
 {
     CSB_V1_DungeonData d;
@@ -27331,6 +27435,8 @@ int main(int argc, char **argv)
         return test_original_f0276_wall_rotation(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0267-c15-sensor") == 0)
         return test_original_f0267_c15_sensor(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0267-drop-transit") == 0)
+        return test_original_f0267_drop_transit(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0275-storage-load") == 0)
         return test_original_f0275_storage_load(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0245-generated-floor-sensor") == 0)

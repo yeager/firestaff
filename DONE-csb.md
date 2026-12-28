@@ -17340,3 +17340,17 @@ for 0x1097 showed the lower side profile and raised jaws. The frontal
 rest view from (20,18) remained unchanged in F31E. Wall intersections
 and rejected nearby camera views remain open. No natural attack timing
 or matching Tsugaru encounter was verified.
+
+## CSB held-object transit and floor sensors
+
+CLIKVIEW.C F0374:171 places the held object via F0267 with
+CM1_MAPX_NOT_ON_A_SQUARE. MOVESENS.C F0267 resolves the destination
+chain before calling F0276 at the final destination (lines 441–538,
+896). It does not notify the intermediate teleporter square.
+
+A controlled original F31E fixture moves a C001 onto an original
+teleporter and drops a held weapon through it. The prior runtime
+incorrectly activates the intermediate sensor; the corrected runtime
+links the weapon at the destination without activating it. The local
+accumulator suite passed. Natural chained drops, special altar effects,
+and resource-exhaustion behavior remain unverified.

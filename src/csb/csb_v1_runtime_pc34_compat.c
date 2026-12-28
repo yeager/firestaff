@@ -19133,6 +19133,10 @@ static int csb_v1_runtime_drop_leader_hand_at_cell_untracked(
     profile->party_state.LeaderHandThing = THING_NONE;
     if (profile->csbwin_gameblock2_summary_valid)
         profile->csbwin_object_in_hand = THING_NONE;
+    /* MOVESENS.C F0267 resolves pits, stairs and teleporters before
+     * linking a held object. Only the final square receives F0276. */
+    (void)csb_v1_runtime_resolve_object_transit_chain(
+        profile, dungeon, -1, &level, &x, &y, &placed, 0, 0);
     if (!csb_v1_runtime_append_thing_to_square_tail(dungeon, placed, level, x, y)) {
         leader->Load = old_load;
         leader->Attributes = old_attributes;
@@ -19143,8 +19147,6 @@ static int csb_v1_runtime_drop_leader_hand_at_cell_untracked(
     }
     csb_v1_runtime_process_object_floor_sensors_at(profile, dungeon, placed,
                                                    level, x, y, 1);
-    (void)csb_v1_runtime_apply_object_consequences_at_square(
-        profile, dungeon, &placed, -1, &level, &x, &y);
     if (rebirth_index >= 0) {
         struct DM1_Event_V1 event = {0};
         /* CLIKVIEW.C F0374 schedules C13 after the alcove move. */
