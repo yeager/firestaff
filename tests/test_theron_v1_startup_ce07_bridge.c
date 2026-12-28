@@ -1,3 +1,4 @@
+#include "theron_v1_startup_low_us_4b45_bitmap.h"
 #include "theron_v1_scene_jp_bios_glyph.h"
 #include "theron_v1_native_scene_main_gate.h"
 #include "theron_v1_host_physical_pad.h"
@@ -3315,6 +3316,56 @@ static void check_us_second_clip(const uint8_t *raw,size_t len,const char *md5,
     ram[0x1e0]^=1;
     assert(!theron_v1_startup_low_us_4b33_draw_frame(&bus,&cpu));
     assert(!startup_low_us_draw_phase_owns(26,&bus));
+    /* The alternate sprite-bank call retains $4B50 above the caller. */
+    memset(ram,0,sizeof ram);
+    memcpy(ram+0x1e2,outer,sizeof outer);
+    ram[0]=0x68; ram[0x1e3]=0x50; ram[0x1e4]=0x4b;
+    cpu=(TheronV1ColdCpu){.pc=0x450b,.sp=0xe2,.p=0,.a=1};
+    ram[0x1e6]^=1;
+    assert(!theron_v1_startup_low_us_4b45_bank_step(&bus,&cpu,&cycles));
+    ram[0x1e6]^=1;
+    steps=0;
+    while(cpu.pc!=0x4b51 && steps++<20)
+        assert(theron_v1_startup_low_us_4b45_bank_step(&bus,&cpu,&cycles) && cycles);
+    assert(cpu.pc==0x4b51 && cpu.sp==0xe4 && cpu.a==1 && bus.mpr[6]==0x69);
+    /* A zero sprite selects the bitmap wrapper with a $4B5E return. */
+    ram[0x1e5]=0xff;
+    cpu.pc=0x4b5c;
+    assert(theron_v1_startup_low_us_4b45_tail_step(&bus,&cpu,&cycles));
+    assert(cpu.pc==0x48ae && cpu.sp==0xe2);
+    steps=0;
+    while(cpu.pc!=0xb9a3 && steps++<20)
+        assert(theron_v1_startup_low_us_4b45_bank_step(&bus,&cpu,&cycles) && cycles);
+    assert(cpu.pc==0xb9a3 && cpu.sp==0xe2 && bus.mpr[5]==0x70);
+    /* $B9A3 also accepts the $4B5E caller, with the stack shifted two bytes. */
+    TheronV1NativeLoadedTia tia={0};
+    cpu=(TheronV1ColdCpu){.pc=0xb9a3,.sp=0xe2,.p=0};
+    ram[0x1e3]^=1;
+    assert(!theron_v1_startup_low_us_4b45_bitmap_begin(&tia,&bus,&cpu,3));
+    ram[0x1e3]^=1;
+    assert(theron_v1_startup_low_us_4b45_bitmap_begin(&tia,&bus,&cpu,3));
+    assert(tia.src==0x20a7 && tia.dst==0x2f09 && tia.len==21);
+    cpu.pc=0xb9aa;
+    assert(theron_v1_startup_low_us_4b45_bitmap_call(&bus,&cpu,&cycles));
+    steps=0;
+    while(cpu.pc!=0xb9ad && steps++<40)
+        assert(theron_v1_startup_low_us_4b45_bitmap_helper(&bus,&cpu,&cycles) && cycles);
+    assert(cpu.pc==0xb9ad && cpu.sp==0xe2 && ram[1]==0x5e && ram[2]==0x4b);
+    assert(theron_v1_startup_low_us_4b45_bitmap_body_step(&bus,&cpu,&cycles));
+    /* The alternate bitmap retains its shifted frame through the scan. */
+    cpu.pc=0xb9d3; cpu.sp=0xe2;
+    assert(theron_v1_startup_low_us_4b45_bitmap_body_step(&bus,&cpu,&cycles));
+    assert(cpu.pc==0xb9d5);
+    tia=(TheronV1NativeLoadedTia){0};
+    assert(theron_v1_startup_low_us_4b45_bitmap_resume_tii(&tia,&bus,&cpu,3));
+    assert(tia.src==0x20aa && tia.dst==0x20b4 && tia.len==2);
+    cpu.pc=0xb962; cpu.sp=0xe0;
+    ram[0x1e1]=0xca; ram[0x1e2]=0xb9;
+    ram[1]=0x5e; ram[2]=0x4b;
+    assert(theron_v1_startup_low_us_4b45_bitmap_scan_step(&bus,&cpu,&cycles));
+    assert(cpu.pc==0xb964);
+    ram[0x1e1]^=1; cpu.pc=0xb962;
+    assert(!theron_v1_startup_low_us_4b45_bitmap_scan_step(&bus,&cpu,&cycles));
     /* $C1FD jumps to $59A5 with the original caller frame on the stack. */
     memset(ram,0,sizeof ram);
     memcpy(ram+0x1e2,outer,sizeof outer);

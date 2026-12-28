@@ -1,5 +1,12 @@
 ## 2026-12-28 — verify Modern input and regional continuations
 
+## 2026-12-28 — verify regional pose and bitmap continuations
+
+The JP scene attribute path and US bitmap scan and return continuations pass
+focused source-backed tests and native debug checks. Strict original-media
+replay remains partial at JP $DC2B (frame 3385) and US $59B5 (frame 3147),
+with zero position changes. Interactive dungeon parity remains open.
+
 Modern presentation geometry and SDL pointer mapping pass the 4K and 32:9
 regressions. The physical pad test covers individual directions, buttons and
 chords. The JP inline bitmap pointer and US clip continuations use their

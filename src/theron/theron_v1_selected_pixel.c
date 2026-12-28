@@ -5,6 +5,7 @@
 #include <string.h>
 #include "theron_v1_startup_low_us_wait_scan.h"
 #include "theron_v1_startup_low_us_scene_bitmap.h"
+#include "theron_v1_startup_low_us_4b45_bitmap.h"
 #define TAG UINT32_C(0x50584c31)
 bool theron_v1_selected_pixel_read(const uint8_t *raw,size_t n,const char *md5,
     TheronV1SelectedPixelSource *out)
@@ -118,7 +119,8 @@ unsigned theron_v1_selected_pixel_low_jp_draw_shift(TheronV1SceneColdMappedBus *
 bool theron_v1_selected_pixel_step(const TheronV1SelectedPixelSource *s,
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
-    bool scene=s && !s->jp && theron_v1_startup_low_us_scene_bitmap_scan_frame(b);
+    bool alt=s && !s->jp && theron_v1_startup_low_us_4b45_bitmap_scan_frame(b);
+    bool scene=alt || (s && !s->jp && theron_v1_startup_low_us_scene_bitmap_scan_frame(b));
     bool wait=scene || (s && !s->jp && b && b->mpr[6]==0x69u && lub_wait_scan_frame(b,cpu));
     unsigned draw=s && s->jp ? theron_v1_selected_pixel_low_jp_draw_shift(b) : 0u;
     uint8_t glyph_sp=0;
@@ -129,7 +131,7 @@ bool theron_v1_selected_pixel_step(const TheronV1SelectedPixelSource *s,
         b->mpr[2]!=0x68u || b->mpr[5]!=0x70u ||
         (!wait && !glyph && !low && !draw && (b->mpr[6]!=0x6bu || !theron_v1_selected_bitmap_frame(b,s->jp))))
         return false;
-    unsigned shift=draw?draw:scene?1u:wait?7u:(s->jp && theron_v1_startup_low_jp_48_bitmap_frame(b))?7u:low?(theron_v1_startup_4e44_outline_pixel_frame(b)?theron_v1_startup_4e44_outline_shift(b):
+    unsigned shift=draw?draw:alt?3u:scene?1u:wait?7u:(s->jp && theron_v1_startup_low_jp_48_bitmap_frame(b))?7u:low?(theron_v1_startup_4e44_outline_pixel_frame(b)?theron_v1_startup_4e44_outline_shift(b):
         theron_v1_startup_jp_shape_frame(b)?(theron_v1_startup_jp_shape_direct_frame(b)?4u:2u):(s->jp ? theron_v1_startup_jp_c100_bitmap_caller(b) :
         theron_v1_startup_us_c100_bitmap_caller(b))?5u:8u):glyph?(unsigned)((int)glyph_sp-0xdf):
         theron_v1_selected_bitmap_stack_offset(b,s->jp);
@@ -229,13 +231,14 @@ bool theron_v1_selected_pixel_transfer_begin(TheronV1NativeLoadedTia *t,
     const TheronV1SelectedPixelSource *s,TheronV1SceneColdMappedBus *b,
     const TheronV1ColdCpu *cpu,unsigned ratio)
 {
-    bool scene=s && !s->jp && theron_v1_startup_low_us_scene_bitmap_scan_frame(b);
+    bool alt=s && !s->jp && theron_v1_startup_low_us_4b45_bitmap_scan_frame(b);
+    bool scene=alt || (s && !s->jp && theron_v1_startup_low_us_scene_bitmap_scan_frame(b));
     bool wait=scene || (s && !s->jp && b && b->mpr[6]==0x69u && lub_wait_scan_frame(b,cpu));
     unsigned draw=s && s->jp ? theron_v1_selected_pixel_low_jp_draw_shift(b) : 0u;
     uint8_t glyph_sp=0;
     bool glyph=s && theron_v1_selected_bitmap_glyph_frame(b,s->jp,&glyph_sp);
     bool low=s && (s->jp ? (theron_v1_startup_4e2c_pixel_frame(b) || theron_v1_startup_jp_shape_frame(b) || theron_v1_startup_low_jp_48_bitmap_frame(b)) : theron_v1_startup_4e44_pixel_frame(b));
-    unsigned shift=draw?draw:scene?1u:wait?7u:(s->jp && theron_v1_startup_low_jp_48_bitmap_frame(b))?7u:low?(theron_v1_startup_4e44_outline_pixel_frame(b)?theron_v1_startup_4e44_outline_shift(b):
+    unsigned shift=draw?draw:alt?3u:scene?1u:wait?7u:(s->jp && theron_v1_startup_low_jp_48_bitmap_frame(b))?7u:low?(theron_v1_startup_4e44_outline_pixel_frame(b)?theron_v1_startup_4e44_outline_shift(b):
         theron_v1_startup_jp_shape_frame(b)?(theron_v1_startup_jp_shape_direct_frame(b)?4u:2u):(s->jp ? theron_v1_startup_jp_c100_bitmap_caller(b) :
         theron_v1_startup_us_c100_bitmap_caller(b))?5u:8u):glyph?(unsigned)((int)glyph_sp-0xdf):
         (b?theron_v1_selected_bitmap_stack_offset(b,s?s->jp:false):0);
