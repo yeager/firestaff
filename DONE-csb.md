@@ -21394,3 +21394,17 @@ bridge and passes with the change. The original MINI crossing and
 F31E/J geometry tests also pass. F31E/J DUNGEON.DAT contains no
 suitable C04/C05 owners for this fixture. Larger and magical chains
 remain unverified.
+
+## CSB F0249 fire and lightning group impacts
+
+The opening-square C04 bridge now admits one owned fireball or
+lightning C14. F0266 calls F0217 before moving the group; F0217
+applies the direct hit and creates the F0213 explosion at the
+projectile square. The source-aware path checks the C14/C15/C25
+receipt and initial burst before completing the impact.
+
+The original MINI Skeleton fixture covers both spells, checking the
+retired C14, C30, explosion type, initial-burst receipt and C25.
+Both spell cases failed with the kinetic-only bridge. Existing paired
+kinetic and C48 cases and F31E/J crossing checks pass. Mixed spell
+chains, poison, bombs and natural encounters remain unverified.

@@ -28389,7 +28389,7 @@ static int test_original_open_pit_group_impact(const char *path)
     for (size_t i=0;i<sizeof(bytes)-2;++i) checksum += bytes[i];
     if ((checksum & 65535u)!=0x62dfu ||
         test_get_le16(bytes,sizeof(bytes)-2)!=0x62dfu) return 1;
-    for (int mode=0;mode<4;++mode) {
+    for (int mode=0;mode<6;++mode) {
         CSB_V1_RuntimeProfile p;
         CSB_V1_F0175GroupThingReceiptPc34 group={0};
         struct ProjectileCreateInput_Compat input;
@@ -28431,10 +28431,10 @@ static int test_original_open_pit_group_impact(const char *path)
                         t=csb_v1_dungeon_f0159_get_next_thing_pc34(&d,(uint16_t)t);
                     }
                 }
-        if (level<0 || gl<0 || weapon_count<(mode>=2 ? 2 : 1)) goto done;
+        if (level<0 || gl<0 || weapon_count<((mode==2 || mode==3) ? 2 : 1)) goto done;
         csb_v1_dungeon_set_current(&d);
         csb_v1_dungeon_set_current_level(level);
-        for (int i=0;i<(mode>=2 ? 2 : 1);++i)
+        for (int i=0;i<((mode==2 || mode==3) ? 2 : 1);++i)
             if (csb_dungeon_move_thing_between_levels_default((uint16_t)weapons[i],
                     weapon_levels[i],weapon_x[i],weapon_y[i],weapon_levels[i],-1,0)) goto done;
         if (csb_dungeon_move_thing_between_levels_default(group.group_thing,
@@ -28460,7 +28460,7 @@ static int test_original_open_pit_group_impact(const char *path)
             }
         }
         if (cell<0) goto profile_done;
-        for (int i=0;i<(mode>=2 ? 2 : 1);++i) {
+        for (int i=0;i<((mode==2 || mode==3) ? 2 : 1);++i) {
             projectile=csb_v1_dungeon_f0166_get_unused_thing_pc34(&d,THING_TYPE_PROJECTILE,NULL,NULL);
             if (projectile==THING_NONE) goto profile_done;
             {
@@ -28472,12 +28472,15 @@ static int test_original_open_pit_group_impact(const char *path)
             if (csb_dungeon_move_thing_between_levels_default(projectile,
                     level,-1,0,level,x,y)) goto profile_done;
             memset(&input,0,sizeof(input)); memset(&first,0,sizeof(first));
-            input.category=PROJECTILE_CATEGORY_KINETIC;
-            input.subtype=PROJECTILE_SUBTYPE_KINETIC_ARROW;
-            input.ownerKind=PROJECTILE_OWNER_LAUNCHER; input.ownerIndex=0;
+            input.category=mode>=4 ? PROJECTILE_CATEGORY_MAGICAL : PROJECTILE_CATEGORY_KINETIC;
+            input.subtype=mode==4 ? PROJECTILE_SUBTYPE_FIREBALL :
+                mode==5 ? PROJECTILE_SUBTYPE_LIGHTNING_BOLT : PROJECTILE_SUBTYPE_KINETIC_ARROW;
+            input.ownerKind=mode>=4 ? PROJECTILE_OWNER_CREATURE : PROJECTILE_OWNER_LAUNCHER;
+            input.ownerIndex=0;
             input.mapIndex=level; input.mapX=x; input.mapY=y; input.cell=cell;
             input.direction=1; input.kineticEnergy=255; input.attack=255;
-            input.launcherStrength=100; input.stepEnergy=1; input.associatedThing=weapons[i];
+            input.launcherStrength=100; input.stepEnergy=1;
+            input.associatedThing=mode>=4 ? (0xff00 | input.subtype) : weapons[i];
             input.firstMoveGraceFlag=(mode==3 && i==0);
             if (!F0810_PROJECTILE_Create_Compat(&input,&p.projectiles,&slot,&first) ||
                 slot!=(int)(projectile & 0x3ffu)) goto profile_done;
@@ -28495,6 +28498,10 @@ static int test_original_open_pit_group_impact(const char *path)
         if (csb_v1_runtime_add_timeline_event(&p,&event)<0 ||
             !csb_v1_runtime_tick_v1(&p) ||
             p.projectiles.count!=(mode==1 || mode==3 ? 1 : 0) ||
+            (mode>=4 && (p.explosions.count!=1 ||
+             p.explosions.entries[0].explosionType!=(mode==4 ? C000_EXPLOSION_FIREBALL : C002_EXPLOSION_LIGHTNING_BOLT) ||
+             p.explosions.entries[0].sourceC25Priority!=EXPLOSION_CSB_INITIAL_BURST_APPLIED_PC34 ||
+             count_queued_event_type(&p,DM1_EVENT_EXPLOSION)!=1)) ||
             count_queued_event_type(&p,DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE)!=(mode==1 ? 0 : mode==2 ? 2 : 1)) {
             fprintf(stderr,"opening group mode %d projectiles %d reactions %d\n",mode,
                 p.projectiles.count,count_queued_event_type(&p,DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE));

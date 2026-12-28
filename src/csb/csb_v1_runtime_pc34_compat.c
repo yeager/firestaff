@@ -16287,14 +16287,19 @@ static int csb_v1_runtime_f0218_group_cell_impacts_selected(
             if (F0821_EXPLOSION_Create_Compat(
                     &explosion_input, &profile->explosions,
                     &explosion_slot, &first_advance)) {
+                if (source_aware == CSB_IMPACT_F0216_REQUIRED &&
+                    !csb_v1_runtime_projectile_c15_c25_publish_matches_c14(
+                        profile, projectile, slot, explosion_slot, &first_advance))
+                    return -1;
                 csb_v1_runtime_request_f0213_creation_sound(
                     profile, &profile->explosions.entries[explosion_slot]);
-                (void)csb_v1_runtime_apply_f0213_initial_burst(
-                    profile, &profile->explosions.entries[explosion_slot],
-                    &rng);
+                if (!csb_v1_runtime_apply_f0213_initial_burst(
+                        profile, &profile->explosions.entries[explosion_slot], &rng) &&
+                    source_aware == CSB_IMPACT_F0216_REQUIRED)
+                    return -1;
                 csb_v1_runtime_schedule_explosion_advance_event(
                     profile, &first_advance);
-            }
+            } else if (source_aware == CSB_IMPACT_F0216_REQUIRED) return -1;
         }
 
         impact.newMapIndex = projectile->mapIndex;
@@ -30365,7 +30370,7 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
 
 /* F0249 moves the C04 through F0267 on its own square after moving
  * the party. On the party map F0267 first calls F0266 for that C04.
- * Bound this bridge to two owned kinetic C14s. */
+ * Bound this bridge to two owned kinetic C14s or one fire/lightning spell. */
 static int csb_v1_runtime_open_square_group_impact(
     CSB_V1_RuntimeProfile *profile, int level, int x, int y, uint16_t group)
 {
@@ -30374,7 +30379,7 @@ static int csb_v1_runtime_open_square_group_impact(
     struct DM1_DispatchRecord_V1 record = {0};
     CSB_V1_RuntimeProfile *before;
     uint8_t *raw_before, *g;
-    int thing, slots[2], cells[2], n = 0, size, result = 0;
+    int thing, slots[2], cells[2], n = 0, size, result = 0, spell = 0;
     if (!profile || level != profile->current_level ||
         !profile->csbwin_random_seed_valid || !(d = profile->dungeon_handle))
         return 0;
@@ -30401,9 +30406,14 @@ static int csb_v1_runtime_open_square_group_impact(
             if (profile->timeline_queue.events[event].type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS) {
                 if (!p->firstMoveGraceFlag) return 0;
             } else {
-                if (p->projectileCategory != PROJECTILE_CATEGORY_KINETIC ||
+                int is_spell = p->projectileCategory == PROJECTILE_CATEGORY_MAGICAL &&
+                    (p->projectileSubtype == PROJECTILE_SUBTYPE_FIREBALL ||
+                     p->projectileSubtype == PROJECTILE_SUBTYPE_LIGHTNING_BOLT);
+                if ((p->projectileCategory != PROJECTILE_CATEGORY_KINETIC && !is_spell) ||
+                    (n && (spell || is_spell)) ||
                     !csb_v1_runtime_projectile_has_f0216_source(profile->variant_id, p, d))
                     return 0;
+                spell = is_spell;
                 slots[n] = index; cells[n++] = (thing >> 14) & 3;
             }
         }
