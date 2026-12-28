@@ -18795,3 +18795,15 @@ The dynamic-scale unit test covers successful and failed fallback state.
 The GL timer test and F31E/J Modern GL probes passed with software GL,
 and M11 built. The unit test does not force a driver error in a live
 shared SDL window.
+
+## CSB Modern G520 Mace
+
+GPT-6.3 Astra and Bob revised the shared Mace and Mace of Order model.
+G0237/G0238 select G520 for both, and F0142 retains the flight aspect.
+The revised shaft highlights and bevels remove 35 mismatches in the
+896-sample F31E/J projection. Exterior black beneath the shaft and right
+bevel was interpreted as cast shadow. Bob verifies four closed volumes.
+
+The shared-item and original-media GL floor and flight tests passed with
+both standard and software rendering. D1 restoration was exact.
+Natural throws and oblique views remain unreviewed.

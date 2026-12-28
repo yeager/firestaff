@@ -11243,3 +11243,5 @@ through $D1F6. Interactive native movement remains under verification.
   cut for floor and flight presentation.
 - CSB Modern retains unchanged structural vertices on the GPU across
   frames and shares them between reflection and primary passes.
+- CSB Modern refines the shared Mace and Mace of Order bevels and shaft
+  highlights against the original G520 aspect.

@@ -5180,3 +5180,6 @@ continuous movement and planar reflection at 4K and 32:9.
 
 Verify the invalid-query fallback with a live shared SDL window on
 drivers that report unusable elapsed times.
+
+Compare G520 Mace bevels and shaft highlights during natural throws and
+oblique views against Tsugaru.
