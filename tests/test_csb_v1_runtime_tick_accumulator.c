@@ -23475,6 +23475,63 @@ static void test_csb_f0329_cursor_throw_ownership(void)
     test_csb_f0329_cursor_throw_ownership_for_variant(CSB_V1_VARIANT_FMTOWNS_EN);
 }
 
+/* CHAMPION.C F0322 marks only G0423's food/water/poisoned panel.
+ * Dispatch an immediate C75 against a controlled champion in the F31 map. */
+static int test_original_f0322_poison_panel(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile *p = calloc(1, sizeof(*p));
+    uint8_t bytes[32684];
+    unsigned checksum = 0;
+    int ok = 0;
+    FILE *source = fopen(path, "rb");
+    if (!source) { free(p); return 77; }
+    if (!p || fseek(source, 10092, SEEK_SET) ||
+        fread(bytes, 1, sizeof(bytes), source) != sizeof(bytes)) {
+        fclose(source); free(p); return 1;
+    }
+    fclose(source);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    for (int mode = 0; mode < 4; ++mode) {
+        struct DM1_Event_V1 event;
+        CSB_V1_Champion *c;
+        csb_v1_runtime_init(p, NULL);
+        p->dungeon_handle = &d;
+        p->variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+        p->party_state_valid = 1;
+        p->champion_count = p->party_state.ChampionCount = 1;
+        p->csbwin_inventory_champion_ordinal = mode == 2 ? 0 : 1;
+        p->csbwin_inventory_time_effect_panel = mode == 1
+            ? CSB_V1_INVENTORY_PANEL_STATS : CSB_V1_INVENTORY_PANEL_FOOD;
+        p->candidate_champion_ordinal = mode == 3 ? 1 : 0;
+        c = &p->party_state.Champions[0];
+        c->CurrentHealth = c->MaximumHealth = 100;
+        c->PoisonEventCount = 1;
+        c->Attributes = 0;
+        memset(&event, 0, sizeof(event));
+        event.type = DM1_EVENT_POISON_CHAMPION;
+        event.map_time = DM1_MAP_TIME_MAKE(0, p->game_time);
+        event.b_mapX = 5; /* F31 native little-endian Attack */
+        ok = csb_v1_runtime_add_timeline_event(p, &event) >= 0 &&
+             csb_v1_runtime_tick_v1(p) == 1 &&
+             !!(c->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_PANEL) == (mode == 0) &&
+             c->CurrentHealth == (mode == 3 ? 100 : 99);
+        p->dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(p);
+        if (!ok) goto done;
+    }
+done:
+    csb_v1_dungeon_free(&d);
+    free(p);
+    printf("F0322 original-map poison panel ownership: %s\n", ok ? "PASS" : "FAIL");
+    return !ok;
+}
+
 /* PANEL.C F0338 calls F0296 on a changed torch charge. The
  * selected inventory owns its viewport instead of a status box. */
 static int test_original_f0338_torch_redraw(const char *path)
@@ -29103,6 +29160,8 @@ int main(int argc, char **argv)
         return test_original_f0217_door(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0349-floor-food") == 0)
         return test_original_f0349_floor_food(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0322-poison-panel") == 0)
+        return test_original_f0322_poison_panel(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0338-torch-redraw") == 0)
         return test_original_f0338_torch_redraw(argv[2]);
     if (argc == 4 && strcmp(argv[1], "--original-f0328-throw-redraw") == 0)

@@ -11866,6 +11866,11 @@ static int csb_v1_runtime_apply_poison_attack_with_event(
             profile->champion_pending_damage[champion_index] + poison_damage);
     }
     champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
+    /* CHAMPION.C F0322:1950-1953 marks the selected food/water/
+     * poisoned panel even when F0321 rejects the damage. */
+    if (profile->csbwin_inventory_champion_ordinal == champion_index + 1 &&
+        profile->csbwin_inventory_time_effect_panel == CSB_V1_INVENTORY_PANEL_FOOD)
+        champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_PANEL;
 
     if (champion->CurrentHealth > 0 && !profile->victory) {
         dose = (unsigned int)champion->PoisonDose +

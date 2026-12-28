@@ -19397,3 +19397,16 @@ The local F31E capture completed at native 4K. Close inspection still
 shows faceted areas on the golem and soft masonry detail. This is a
 controlled viewport diagnostic without the HUD. It does not establish
 wide-scene composition, natural combat or sustained 4K performance.
+
+## CSB F0322 poison panel redraw
+
+CHAMPION.C F0322:1950-1953 marks the selected champion's
+food/water/poisoned panel when poison is applied. The CSB poison
+path now publishes that flag independently of F0321 damage acceptance.
+Other panels and unselected champions do not receive it.
+
+A focused test dispatches a controlled C75 in the original F31E
+MINI.DAT dungeon. Selected food, selected statistics, no inventory
+and candidate cases pass. The previous runtime fails the selected
+food case. This checks panel ownership and damage, not the final
+panel raster or a naturally occurring poison encounter.
