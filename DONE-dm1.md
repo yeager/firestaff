@@ -781,6 +781,18 @@ views of map 12 groups `0x1081` and `0x1082` retained their original
 source ownership masks with room lighting on and off. Two G617 views
 covered 2,023 pixels each and five G827 views covered 899 each.
 
+## PC34 FUSE visibility and Grey Lord handoff
+
+The F0444 champion screen no longer covers the I34 dungeon while
+F0445 is drawing. The [map 12 regression](tests/test_m11_dm1_modern_progressive_real.c)
+uses controlled cage positions and cooldowns with Halk. It invokes
+the Fluxcage and Fuse actions directly, then checks all 43 dungeon
+draws, their sound flushes, the 12 Chaos/Order switches and the
+phase 3 handoff. The first G670 still has visible cages. Modern
+admits the Grey Lord mesh on the last two draws after G0077 hides
+the remaining C050 fields. The focused CPU and OpenGL runs passed.
+This setup bypasses campaign travel, inventory and action menus.
+
 ## Modern Lord Order anatomy and clothing
 
 The [editable G669 model](assets-v2/creatures/modern3d/bob/README.md#lord-order-g669-and-grey-lord-g670)

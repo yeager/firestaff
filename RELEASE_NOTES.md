@@ -1,5 +1,6 @@
 # Unreleased development notes
 - DM1 Modern focuses on the posed eyes of Giant Wasps, Vexirks, Trolins, Demons and the three Lords when visible. All depth-of-field targets use the same visibility and framing rules.
+- DM1 PC 3.4 keeps the FUSE sequence visible until the ending begins. Modern shows the Grey Lord in 3D once the fluxcages disappear.
 - DM1 PC 3.4 positions and scales lone Couatls directly ahead using their active offsets. Modern keeps the open jaw in frame as the party backs away.
 - DM1 PC 3.4 follows a lone Materializer’s facing and attack directly ahead. Modern now shows its sparks and retreating core at medium and long range.
 - DM1 PC 3.4 corrects centred Lord Chaos casts and distant crown and cloak projection.

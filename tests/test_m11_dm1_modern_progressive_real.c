@@ -6381,6 +6381,69 @@ static int fuse_lord_check(M11_GameViewState *s,const char *archive,
     return ok&&meshes==1&&!items;
 }
 
+/* Controlled F0407 setup on map 12. Move the party and clear cooldowns
+ * to deploy cages without a campaign inventory. Leave C23, its actual
+ * escape queries, the F0446 mutations and the F0445 draw clock intact. */
+static int fuse_sequence_check(M11_GameViewState *s,const char *archive,
+                               uint8_t *indexed,uint8_t *rgba)
+{
+    static const int cages[][2]={{16,0},{15,1},{15,0},{14,1},{16,1},{15,2}};
+    if(!creature_approach_with_champion(s,archive,indexed,12,15,1,0,1))return 0;
+    for(unsigned i=0;i<sizeof(cages)/sizeof(*cages);i++){
+        s->world.party.mapX=cages[i][0];
+        s->world.party.mapY=cages[i][1]+1;
+        s->world.party.champions[0].direction=0;
+        s->actionDisabledTicks[0]=0;
+        if(!M11_GameView_TriggerNonMeleeActionByIndex(s,0,35))return 0;
+    }
+    s->world.party.mapX=15;
+    s->world.party.mapY=2;
+    s->actionDisabledTicks[0]=0;
+    if(!M11_GameView_TriggerNonMeleeActionByIndex(s,0,43) ||
+       !M11_GameView_IsGameWon(s))return 0;
+    /* ENDGAME.C F0446:819-924. After both burst sequences the
+     * alternation holds each form for three, two then one update. */
+    static const int lengths[]={8,7,3,3,3,3,2,2,2,2,1,1,1,2,3};
+    int step=0;
+    for(unsigned run=0;run<sizeof(lengths)/sizeof(*lengths);run++)for(int j=0;j<lengths[run];j++,step++){
+        int type=step>=40?26:(run&1)?25:23;
+        if(s->dm1Pc34F0446Phase!=1 || s->dm1Pc34F0446Step!=step ||
+           M11_GameView_GetEndgameFinalPresentationReady(s))return 0;
+        M11_GameView_Draw(s,indexed,320,200);
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
+        if(!r.valid || r.groupThing!=0x105f || r.creatureType!=type ||
+           r.graphicsId!=(type==26?670:type==25?669:step?661:662) ||
+           s->dm1Pc34F0446Phase!=2 || s->dm1Pc34F0445DrawCount!=step+1 ||
+           s->dm1Pc34F0445SoundFlushCount!=step+1 ||
+           M11_GameView_GetEndgameFinalPresentationReady(s) ||
+           M11_GameView_GetEndgameDoNotDrawFluxcages(s)!=(step>=41))return 0;
+        if(step==8 || step>=39){
+            uint8_t palette6[256][3];
+            if(!dm1_viewport_3d_build_pc34_indexed_palette_for_map(M11_GameView_GetDungeonPaletteIndex(s),
+                 &s->world.dungeon->maps[12],palette6) ||
+               M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)return 0;
+            uint64_t meshes=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            int before=presentSuccess;
+            uint8_t writers[224*136];
+            if(!M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)))return 0;
+            if(step>=41)silhouetteWriters=writers;
+#endif
+            int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            silhouetteWriters=NULL;
+            if(step>=41 && getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)return 0;
+#endif
+            if(!ok || meshes!=(step>=41) || items)return 0;
+        }
+        for(int i=0;i<16 && s->dm1Pc34F0446Phase==2;i++)
+            M11_GameView_AdvanceDm1Pc34EndgameClockMs(s,55);
+    }
+    return step==43 && s->dm1Pc34F0446Phase==3 && s->endgameChaosOrderSwitchCount==12 &&
+           M11_GameView_GetEndgameFinalHandoffReady(s) && M11_GameView_GetEndgameFinalPresentationReady(s);
+}
+
 /* Controlled entry, then native idle ticks. During the turn F0147
  * reports south while the indexed GROUP draw still shows G591. */
 static int giggler_turn_check(M11_GameViewState *s,const char *archive,
@@ -10881,6 +10944,7 @@ int main(void)
     }
     if(!elven_huke_check(&view,archive,indexed,rgba))goto done;
     if(!floor_equipment_check(&view,archive,indexed,rgba))goto done;
+    if(!fuse_sequence_check(&view,archive,indexed,rgba))goto done;
     if(!dragon_pose_check(&view,archive,indexed,rgba))goto done;
     if(!chaos_pose_check(&view,archive,indexed,rgba))goto done;
     if(!fuse_lord_check(&view,archive,indexed,rgba,25) ||

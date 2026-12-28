@@ -9,6 +9,7 @@
 #include "dm1_v1_center_door_render_pc34_compat.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "dm1_v1_floor_ornament_pc34_compat.h"
+#include "dm1_v1_f0446_cage_cleanup_pc34_compat.h"
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
 #include "dm1_v1_field_teleporter_effect_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
@@ -1598,6 +1599,24 @@ static int progressive_source_scope(const M11_GameViewState *view,
                 if((floorSensor->spellSlots&bit) || live->mapX!=x || live->mapY!=y ||
                    live->cell!=(int)THING_GET_CELL(thing))return 0;
                 floorSensor->spellSlots|=bit;
+            }else if(type==THING_TYPE_EXPLOSION){
+                /* I34 ENDGAME.C F0446:910-924 leaves C050 in the list.
+                 * DUNVIEW.C F0115:6199-6203 skips the field only after
+                 * G0077 is set. Keep all visible bursts and cages indexed. */
+                if(!floorSensor || drawCount!=1 || view->dm1Pc34F0446Phase!=2 ||
+                   !view->endgameDoNotDrawFluxcages ||
+                   !dm1_v1_f0446_source_program_admitted_pc34(view->bootAssetMd5) ||
+                   !things->explosions || things->explosionCount<=0 ||
+                   index>=(unsigned)things->explosionCount)return 0;
+                M11_Dm1CreatureHostPresentationReceipt lord={0};
+                M11_GameView_GetDm1CreatureHostPresentationReceipt(&lord);
+                const unsigned char *raw=dm1_v1_dungeon_get_thing_data_pc34(things,thing);
+                const struct DungeonExplosion_Compat *cage=&things->explosions[index];
+                if(!lord.valid || lord.graphicsId!=670 || lord.creatureType!=DM1_CREATURE_GREY_LORD ||
+                   lord.groupThing!=view->dm1Pc34F0446ChaosThing || lord.depthIndex ||
+                   !raw || raw[2]!=C050_EXPLOSION_FLUXCAGE || raw[3] ||
+                   cage->type!=C050_EXPLOSION_FLUXCAGE || cage->centered || cage->attack ||
+                   cage->next!=(unsigned)(raw[0]|raw[1]<<8))return 0;
             }else if(type!=THING_TYPE_GROUP &&
                 !(element==DUNGEON_ELEMENT_CORRIDOR &&
                   type>=THING_TYPE_WEAPON && type<=THING_TYPE_JUNK) &&

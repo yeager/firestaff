@@ -36,9 +36,10 @@ PC34 shadows. Check overlapping members and retail bite timing.
 
 ## PC34 Lord Order and Grey Lord
 
-Verify G669 and G670 during a full native FUSE sequence. The controlled
-map 12 checks reproduce the F0446 poses separately. They do not cover
-the explosions, the alternation with Lord Chaos or the final transition.
+Preserve the visible fluxcage fields and explosion pixels while fitting
+Modern meshes during the early FUSE draws. Compare their order and
+timing with a retail capture. Repeat the controlled map 12 sequence
+through normal Firestaff acquisition and party input.
 
 ## Modern Mummy
 

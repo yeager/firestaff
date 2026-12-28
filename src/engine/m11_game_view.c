@@ -47532,6 +47532,15 @@ static int m11_begin_dm1_loss(M11_GameViewState *state)
 static void m11_dm1_endgame_owned_decide(const M11_GameViewState *state,
     const DM1_V1_EndgamePresentationInputPc34 *input,DM1_V1_EndgamePresentationDecisionPc34 *out)
 {
+    /* I34E/I34M ENDGAME.C F0445:749-758, F0446:805-819,894-924,962-965.
+     * GameWon is set before the first dungeon draw. Zero legacy delays
+     * do not authorize the F0444 champion screen during the F0445 loop. */
+    if(state->dm1Pc34F0446Phase && !state->endgameFinalHandoffReady &&
+       state->sourceKind!=M11_GAME_SOURCE_CSB_BOOT &&
+       dm1_v1_f0446_source_program_admitted_pc34(state->bootAssetMd5)){
+        dm1_v1_endgame_presentation_decide_pc34(NULL,out);
+        return;
+    }
     if(m11_dm1_loss_owner(state))dm1_v1_endgame_loss_presentation_decide_pc34(input,out);
     else dm1_v1_endgame_presentation_decide_pc34(input,out);
 }
