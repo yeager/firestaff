@@ -15213,3 +15213,9 @@ regression passed. These static poses do not establish saved-state replay.
 
 F0267 applies the second rotation and breaks when C01 targets itself.
 Local tick tests and controlled F31E/J dungeon probes passed.
+
+## CSB F31J southern turn poses
+
+Three additional static turn poses match Tsugaru-validated indexed
+rasters. Six captured frames matched across 182,784 pixels. The focused
+route regression passed. Saved-state replay remains unverified.
