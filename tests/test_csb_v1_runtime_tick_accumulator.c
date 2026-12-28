@@ -25782,6 +25782,8 @@ static int test_original_f0349_charged_consumables(const char *path, int japanes
     c = &p.party_state.Champions[0];
     c->CurrentHealth = c->MaximumHealth = 100;
     c->CurrentStamina = c->MaximumStamina = 100;
+    p.csbwin_inventory_champion_ordinal = 1;
+    p.csbwin_inventory_time_effect_panel = CSB_V1_INVENTORY_PANEL_FOOD;
     {
         const uint8_t *r = csb_v1_dungeon_get_thing_record(&d, skin, NULL, NULL, NULL);
         size_t off = (size_t)(r - d.raw_data) + 2u;
@@ -25791,11 +25793,15 @@ static int test_original_f0349_charged_consumables(const char *path, int japanes
         c->Water = 1800;
         ok = csb_v1_runtime_drink_waterskin_from_leader_hand_pc34(&p, 0) &&
             c->Water == 2048 && c->Load == 5 && p.party_state.LeaderHandThing == skin &&
-            test_get_le16(d.raw_data, off) == (1u | (1u << 14));
+            test_get_le16(d.raw_data, off) == (1u | (1u << 14)) &&
+            (c->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_PANEL);
         c->Water = 0;
+        c->Attributes &= ~CSB_V1_CHAMPION_ATTRIBUTE_PANEL;
+        p.csbwin_inventory_time_effect_panel = CSB_V1_INVENTORY_PANEL_STATS;
         ok = ok && csb_v1_runtime_drink_waterskin_from_leader_hand_pc34(&p, 0) &&
             c->Water == 800 && c->Load == 3 &&
             test_get_le16(d.raw_data, off) == 1u &&
+            !(c->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_PANEL) &&
             !csb_v1_runtime_drink_waterskin_from_leader_hand_pc34(&p, 0);
     }
     {
@@ -25806,16 +25812,22 @@ static int test_original_f0349_charged_consumables(const char *path, int japanes
         c->Load = 3;
         c->CurrentMana = 895;
         c->MaximumMana = 900;
+        p.csbwin_inventory_time_effect_panel = CSB_V1_INVENTORY_PANEL_FOOD;
+        c->Attributes &= ~CSB_V1_CHAMPION_ATTRIBUTE_PANEL;
         ok = ok && csb_v1_runtime_consume_potion_from_leader_hand_pc34(&p, 0) &&
             c->CurrentMana == 900 && c->Load == 1 &&
             p.party_state.LeaderHandThing == potion &&
-            test_get_le16(d.raw_data, off) == ((20u << 8) | 250u);
+            test_get_le16(d.raw_data, off) == ((20u << 8) | 250u) &&
+            (c->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_PANEL);
         test_put_le16(d.raw_data, off, (13u << 8) | 250u);
         c->Load = 3;
         c->CurrentMana = c->MaximumMana = 100;
+        p.csbwin_inventory_time_effect_panel = CSB_V1_INVENTORY_PANEL_OTHER;
+        c->Attributes &= ~CSB_V1_CHAMPION_ATTRIBUTE_PANEL;
         ok = ok && csb_v1_runtime_consume_potion_from_leader_hand_pc34(&p, 0) &&
             c->CurrentMana == 114 && c->Load == 1 &&
-            test_get_le16(d.raw_data, off) == ((20u << 8) | 250u);
+            test_get_le16(d.raw_data, off) == ((20u << 8) | 250u) &&
+            !(c->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_PANEL);
     }
     p.dungeon_handle = NULL;
     csb_v1_runtime_cleanup(&p);
@@ -25884,6 +25896,8 @@ static int test_original_f0349_floor_food(const char *path)
     c->CurrentHealth = c->MaximumHealth = 100;
     c->CurrentStamina = c->MaximumStamina = 100;
     c->Food = 0;
+    p.csbwin_inventory_champion_ordinal = 1;
+    p.csbwin_inventory_time_effect_panel = CSB_V1_INVENTORY_PANEL_FOOD;
     weight = csb_v1_runtime_get_object_weight_pc34_compat(&p, food);
     ok = weight > 0 &&
         csb_v1_runtime_grab_floor_object_for_view_cell_pc34(&p, 0, &grabbed) &&
@@ -25893,6 +25907,7 @@ static int test_original_f0349_floor_food(const char *path)
         csb_v1_dungeon_get_first_thing(&d, level, x, y) < 0 &&
         csb_v1_runtime_consume_food_from_leader_hand_pc34(&p, 0) &&
         c->Food == amounts[icon - 168] && c->Load == 0 &&
+        (c->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_PANEL) &&
         p.party_state.LeaderHandThing == THING_NONE &&
         test_get_le16(csb_v1_dungeon_get_thing_record(&d, food, NULL, NULL, NULL), 0) == THING_NONE &&
         !csb_v1_runtime_consume_food_from_leader_hand_pc34(&p, 0);
@@ -26118,7 +26133,7 @@ static int test_original_f0331_panel(const char *path)
     for (int i = 0; i < 3; ++i)
         p.party_state.Champions[i].Attributes &= (uint16_t)~CSB_V1_CHAMPION_ATTRIBUTE_PANEL;
     p.csbwin_inventory_champion_ordinal = 2;
-    p.csbwin_inventory_time_effect_panel = 0; /* chest or scroll */
+    p.csbwin_inventory_time_effect_panel = CSB_V1_INVENTORY_PANEL_OTHER; /* chest or scroll */
     p.game_time = 127;
     if (csb_v1_runtime_tick_v1(&p) != 1) goto done;
     for (int i = 0; i < 3; ++i)

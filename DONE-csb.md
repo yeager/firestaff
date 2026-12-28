@@ -19199,3 +19199,17 @@ F31E and F31J. A fresh Japanese Tsugaru capture verified all four
 directions at (9,0), using the Japanese RAM offset and control layout.
 Both editions produce the same four indexed raster digests. Both
 original-media CTest cases passed, including output protection.
+
+## CSB F0349 food-panel redraw ownership
+
+PANEL.C F0349:1946 marks the consumed champion's panel dirty when
+G0424 contains food, water and poison. The runtime now distinguishes that
+panel from skills/statistics and other panels. M11 publishes the current
+selection before consumption and before source ticks. All four native
+consumable paths mark the panel after successful consumption.
+
+Controlled F31E/J dungeon tests cover charged waterskins and mana potions
+with food, skills and other panel ownership. The original F31E floor-food
+pickup also checks the redraw flag. All three tests fail with the prior
+runtime. This checks source redraw flags, not the final displayed pixels
+or a natural campaign consumption sequence.

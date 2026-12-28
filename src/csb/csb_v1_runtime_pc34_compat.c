@@ -19425,6 +19425,16 @@ int csb_v1_runtime_decode_visible_inscription_text_pc34(
     return used > 0;
 }
 
+/* PANEL.C F0349:1946 marks the consumed champion's panel only
+ * while G0424 contains food/water/poisoned. Skills/statistics also
+ * receives F0331 time updates, but does not own this F0349 redraw. */
+static void csb_v1_runtime_f0349_mark_food_panel(
+    const CSB_V1_RuntimeProfile *profile, CSB_V1_Champion *champion)
+{
+    if (profile->csbwin_inventory_time_effect_panel == CSB_V1_INVENTORY_PANEL_FOOD)
+        champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_PANEL;
+}
+
 /* PANEL.C F0349 clamps both vitals after every successful consumption,
  * including the water, waterskin and food branches. */
 static void csb_v1_runtime_f0349_clamp_vitals(CSB_V1_Champion *champion)
@@ -19492,6 +19502,7 @@ int csb_v1_runtime_consume_water_potion_from_leader_hand_pc34(
     leader->Load = (uint16_t)(leader->Load - (old_weight - new_weight));
     leader->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
     champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
+    csb_v1_runtime_f0349_mark_food_panel(profile, champion);
     memset(&swallow, 0, sizeof(swallow));
     swallow.soundIndex = CSB_V1_SOUND_SWALLOW;
     swallow.mapX = (int16_t)profile->party_x;
@@ -19569,6 +19580,7 @@ int csb_v1_runtime_drink_waterskin_from_leader_hand_pc34(
     leader->Load = (uint16_t)(leader->Load - (old_weight - new_weight));
     leader->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
     champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
+    csb_v1_runtime_f0349_mark_food_panel(profile, champion);
 
     memset(&swallow, 0, sizeof(swallow));
     swallow.soundIndex = CSB_V1_SOUND_SWALLOW;
@@ -19729,6 +19741,7 @@ int csb_v1_runtime_consume_potion_from_leader_hand_pc34(
     leader->Load = (uint16_t)(leader->Load - (old_weight - new_weight));
     leader->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
     champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
+    csb_v1_runtime_f0349_mark_food_panel(profile, champion);
     memset(&swallow, 0, sizeof(swallow));
     swallow.soundIndex = CSB_V1_SOUND_SWALLOW;
     swallow.mapX = (int16_t)profile->party_x;
@@ -19798,6 +19811,7 @@ int csb_v1_runtime_consume_food_from_leader_hand_pc34(
     leader->Load = (uint16_t)(leader->Load - object_weight);
     leader->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
     champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
+    csb_v1_runtime_f0349_mark_food_panel(profile, champion);
 
     return 1;
 }

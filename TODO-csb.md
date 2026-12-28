@@ -5211,3 +5211,9 @@ Profile the CPU PQ encoder at 4K and 32:9 and investigate GPU encoding.
 
 Compare G529 during natural throws against matched Tsugaru frames.
 The controlled tests cover the floor and flight projections only.
+
+## CSB F0349 panel presentation follow-up
+
+Compare the food/water/poisoned panel's final raster during natural
+consumption against Tsugaru. The focused original-media checks verify
+source redraw ownership and controlled consumable effects.

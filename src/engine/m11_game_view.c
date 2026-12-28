@@ -48608,7 +48608,9 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
         /* F0331 marks G0424 only for food/water or skills/statistics.
          * Other panels keep their source content during time effects. */
         ((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.csbwin_inventory_time_effect_panel =
-            state->v1FoodWaterPanelActive || state->v1ChampionStatsPanelActive;
+            state->v1FoodWaterPanelActive ? CSB_V1_INVENTORY_PANEL_FOOD :
+            (state->v1ChampionStatsPanelActive ? CSB_V1_INVENTORY_PANEL_STATS :
+                                                CSB_V1_INVENTORY_PANEL_OTHER);
         /* COMMAND.C C145/C146 owns G0300. Publish the M11 input state
          * before F0002 so F0303/F0331 and damage see the resting party. */
         ((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.csbwin_party_sleeping =
@@ -89391,6 +89393,12 @@ static int m11_process_v1_mouth_click(M11_GameViewState* state) {
          * Commit only source-complete native families; all other authentic
          * object types fail closed without partial vitals/record/hand writes. */
         if (!profile) return 0;
+        /* F0349 reads the current G0424 panel at input time. A panel
+         * switch may have occurred since the last source tick. */
+        profile->runtime.csbwin_inventory_time_effect_panel =
+            state->v1FoodWaterPanelActive ? CSB_V1_INVENTORY_PANEL_FOOD :
+            (state->v1ChampionStatsPanelActive ? CSB_V1_INVENTORY_PANEL_STATS :
+                                                CSB_V1_INVENTORY_PANEL_OTHER);
         consumed_water =
             csb_v1_runtime_consume_water_potion_from_leader_hand_pc34(
                 &profile->runtime, championIndex);
