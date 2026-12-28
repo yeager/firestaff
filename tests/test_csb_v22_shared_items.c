@@ -55,6 +55,13 @@ static void check_round_bottle(const float *vertices, int count)
             for (int k = 0; k < 8; ++k) assert(isfinite(v[k]));
             assert(nx*v[5]+ny*v[6]+nz*v[7] > 0);
             assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            /* Three independent closed lofts in round_potion.pipe. A
+             * generated cap centre must never shift the OBJ indices of
+             * the next loft into the previous one. */
+            float h = v[1]*82/0.9f;
+            if (i < 19*32*6) assert(h >= 0 && h < 13.281f);
+            else if (i < (19+7)*32*6) assert(h > 12.919f && h < 14.821f);
+            else assert(h > 14.609f && h < 16.001f);
             top = fmaxf(top, v[1]);
             radius = fmaxf(radius, hypotf(v[0], v[2]));
             assert(v[3] > 0 && v[3] < 1);

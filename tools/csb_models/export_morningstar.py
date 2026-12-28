@@ -31,6 +31,9 @@ def main():
     subprocess.run([args.bob, "eval", "-q", "--scene", "--out", str(obj),
                     str(source)], check=True)
     vertices, triangles = [], []
+    # Cap centres are export-only vertices. A later OBJ object continues
+    # numbering its own vertices without counting those generated points.
+    source_indices = []
     material = None
     materials = {"wood": 0, "iron": 1, "head": 2}
     if model in ("stone_club", "rock"):
@@ -144,13 +147,15 @@ def main():
             x, y, z = map(float, fields[1:4])
             if not all(map(math.isfinite, (x, y, z))):
                 raise ValueError("Nonfinite vertex")
+            source_indices.append(len(vertices))
             vertices.append((x, z, -y))
         elif fields[0] == "f":
             if material is None:
                 raise ValueError("Missing material")
             indices = [int(f.split("/")[0])-1 for f in fields[1:]]
-            if len(indices) < 3 or min(indices) < 0 or max(indices) >= len(vertices):
+            if len(indices) < 3 or min(indices) < 0 or max(indices) >= len(source_indices):
                 raise ValueError("Invalid face")
+            indices = [source_indices[j] for j in indices]
             cap = len(indices) > 4 and (slice_sides or model in (
                 "bread", "dragon_steak", "gem", "round_potion"))
             if cap:

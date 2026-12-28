@@ -15710,3 +15710,11 @@ benchmark. Natural transitions and sustained frame times remain open.
 F0280/F0282 now stage and commit supported weapon and armour items.
 Focused F31E/J tests use the original object tables with injected
 equipment and check occupied slots and malformed chains.
+
+## CSB Bob export cap indexing
+
+Corrected generated cap-centre indexing before subsequent OBJ objects.
+All 54 exports were audited. Six models used generated centres, and
+only the round flask had subsequent objects. All six passed edge
+pairing, positive volume, nonzero area and vertex usage checks. The
+flask bounds regression failed before the fix. F31E/J and DM1 tests passed.
