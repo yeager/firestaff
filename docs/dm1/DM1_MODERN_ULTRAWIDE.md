@@ -36,9 +36,10 @@ item, one verified group, one hidden wall fitting, one bare closed
 fake wall, up to four closed pits, up to two clear teleporter squares
 or unmarked floor sensors as described below. The Hall also allows
 up to four invisible champion records in plain corridors. Supported groups
-include a lone Rockpile, Ghost, Mummy or Vexirk, one or two Screamers,
-and the map 8 Vexirk pair. Additional Things, visible projectiles, doors and
-unsupported terrain retain the fitted central canvas.
+include a lone Rockpile, Ghost, Mummy or Vexirk, a lone Demon in profile,
+one or two Screamers, and the map 8 Vexirk pair. Additional Things,
+visible projectiles, doors and unsupported terrain retain the fitted
+central canvas.
 
 ## Terrain outside a cropped view
 
@@ -591,6 +592,32 @@ the four fitted rectangles above, rejects clicks just outside the center,
 and forces both an 8× to 6× GPU retry and a complete 11× to CPU fallback.
 It does not measure sustained frame rate
 or the final physical display scaling.
+
+## Demon profiles in the side bands
+
+PC34 DUNVIEW.C G0219 line 1649 gives the Demon profile G658 a size
+of 64×89. F0115 lines 5321–5329 and 5529–5533 select it for an odd
+direction difference and mirror it for a difference of one. The side
+pass uses the same profile orientation as the central renderer. It
+requires a single centred member with a unique live ACTIVE owner,
+zero aspect and an unmarked corridor. Front, rear, shifted and attacking
+poses keep the fitted view.
+
+The original-media test uses controlled party entries to map 12 and a
+host idle update. At tick 1 group 0x105d stands at (13,17) facing north.
+Both views place it to the left of the central canvas. The test compares
+the CPU and offscreen OpenGL material masks at 2136×600 before
+post-processing. A separate CPU control removes walls from a scene copy.
+
+| Party entry | G658 mirror | Visible samples | Without walls | CPU/GL differences |
+| --- | --- | ---: | ---: | ---: |
+| (12,18,E) | No | 34,513 | 34,513 | 0 |
+| (17,13,W) | Yes | 889 | 2,153 | 0 |
+
+At tick 2 of the eastward view the Demon moves to (12,17), level with
+the camera. The side pass rejects that position. The central output
+matches the fitted canvas byte for byte. These observations cover the
+host timeline. The original game has no side bands.
 
 ## Rockpile and Ghost in the side bands
 

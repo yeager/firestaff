@@ -35,8 +35,8 @@ enum { SOURCE_W = 224, SOURCE_H = 136, VIEW_Y = 33,
 enum { LATERAL_W=712,LATERAL_H=200,LATERAL_CENTER_X=196,
        LATERAL_VIEW_CENTER=308 };
 
-/* DUNVIEW.C G0219:1633–1635,1637,1641. All five use 32-byte
- * (64-pixel) front images at D1. */
+/* DUNVIEW.C G0219:1633–1635,1637,1641,1649. The checked D1
+ * images are 32 bytes (64 pixels) wide, including the Demon profile. */
 static int lateral_creature_height(int type)
 {
     switch(type){
@@ -45,6 +45,7 @@ static int lateral_creature_height(int type)
         case 8:return 83;
         case 10:return 82;
         case 14:return 49;
+        case 22:return 89;
         default:return 0;
     }
 }
@@ -89,14 +90,15 @@ static int lateral_creature(const M11_GameViewState *view,const Dm1ModernCamera 
        M11_GameView_GetDm1CreatureDrawCount() || M11_GameView_GetDm1CreatureDrawOverflow())return 0;
     int type=things->groups[index].creatureType;
     int slot;
-    if(type==6 || type==7 || type==8){
+    if(type==6 || type==7 || type==8 || type==22){
         /* G603, G605 and G607 have no separate profile or rear.
-         * Admit the resting mesh only, using the F0147 direction. */
+         * For the Demon admit only a source-verified G658 profile. */
         const unsigned char *raw=dm1_v1_dungeon_get_thing_data_pc34(things,thing);
         unsigned short width,height;
         int members=1+things->groups[index].count;
-        int graphic=type==6?603:type==7?605:607;
-        if(type!=6 && (members!=1 || !dm1_modern_creature_import(type)))return 0;
+        int graphic=type==6?603:type==7?605:type==8?607:658;
+        if(type!=6 && members!=1)return 0;
+        if((type==7 || type==8) && !dm1_modern_creature_import(type))return 0;
         if(!raw || raw[4]!=type || ((raw[14]>>5)&3)!=members-1 ||
            !M11_AssetLoader_QuerySize(&view->assetLoader,graphic,&width,&height) ||
            width!=64 || height!=lateral_creature_height(type))return 0;
@@ -115,6 +117,15 @@ static int lateral_creature(const M11_GameViewState *view,const Dm1ModernCamera 
         if(members==1){
             int facing=view->world.pc34ActiveGroupDirections[slot-1];
             if(facing&~3)return 0;
+            if(type==22){
+                /* F0115:5321–5329,5529–5533. G658 looks right before
+                 * mirroring. Use the same mesh convention as the central
+                 * renderer, leaving the ACTIVE direction unchanged. */
+                int party=view->world.party.direction,mirror=0;
+                if(M11_GameView_GetCreatureSpriteForView(type,0,facing,party,0,&mirror)!=658)return 0;
+                facing=dm1_modern_creature_draw_facing(type,facing,party,0,658,mirror);
+                if(facing<0)return 0;
+            }
             return lateral_creature_pose(view,camera,thing,x+0.5f,z+0.5f,
                 fx,fz,focal,type,facing,0,type==6?32.0f/focal+0.0001f:0.25f,p);
         }
@@ -582,8 +593,8 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
                     /* A group on the floor does not suppress F0172's
                      * ornament or footprints. Keep unmodelled marks fitted. */
                     if(result==LATERAL_ITEM_OUTSIDE ||
-                       (mesh->sourceCreatureMesh && mesh->sourceCreatureType>=6 &&
-                        mesh->sourceCreatureType<=8)){
+                       (mesh->sourceCreatureMesh && (mesh->sourceCreatureType==22 ||
+                        (mesh->sourceCreatureType>=6 && mesh->sourceCreatureType<=8)))){
                         int mx,mz,elementType,ordinal;
                         float dx=x-view->world.party.mapX,dz=z-view->world.party.mapY;
                         int forward=(int)lroundf(dx*fx+dz*fz),side=(int)lroundf(dz*fx-dx*fz);

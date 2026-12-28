@@ -115,8 +115,9 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
          * helmet silhouette near the edge of a wall. */
         int exactItem=sideFloor || lateralExpected==503 || lateralExpected==508;
         int creature=lateralExpected==613?10:lateralExpected==627?14:
-                     lateralExpected==603?6:lateralExpected==605?7:lateralExpected==607?8:0;
-        int exactCreature=creature>=6 && creature<=8;
+                     lateralExpected==603?6:lateralExpected==605?7:lateralExpected==607?8:
+                     lateralExpected==658?22:0;
+        int exactCreature=(creature>=6 && creature<=8) || creature==22;
         const int unit=width/712;
         const int referenceScale=(exactItem || exactCreature) && unit==3 ? 3 : 1;
         const int scale=unit/referenceScale,w=712*referenceScale,h=200*referenceScale;
@@ -224,10 +225,10 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                 for(int i=0;i<scene->primitiveCount;i++,p++){
                     float x=sideX+(sidePair?(i?0.25f:0.75f):0.5f);
                     float z=sideZ+(sidePair?0.25f:0.5f);
-                    if(creature==7 || creature==8){
+                    if(creature==7 || creature==8 || creature==22){
                         float focal=112.0f/tanf(0.55f);
                         if(fabsf(p->width*focal-64)>0.001f ||
-                           fabsf(p->height*focal-(creature==7?43:83))>0.001f)exit(1);
+                           fabsf(p->height*focal-(creature==7?43:creature==8?83:89))>0.001f)exit(1);
                     }
                     if(!dm1_modern_lateral_mesh(scene,p,width,height) || p->sourceCreatureType!=creature ||
                        !p->sourceCreatureMesh || p->x!=x || p->z!=z ||
@@ -316,15 +317,18 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                 if(1000*mismatch>object || (sideVisible && (object<500 || 10*changed<9*object)))
                     exit(1);
             }
-            if(creature==7 && unit==3){
-                /* The same Rockpile is partly hidden from the westward
-                 * view and entirely behind the wall when looking south. */
+            if((creature==7 || creature==22) && unit==3){
+                /* Removing walls exposes the Rockpile and the distant
+                 * Demon. The nearer Demon must remain unchanged. */
                 unsigned open=0;
                 empty=*scene;
                 memset(empty.solid,0,sizeof(empty.solid));
                 if(!dm1_modern_scene_render(&empty,&reference,&frame))exit(1);
                 for(size_t j=0;j<n;j++)open+=ids[j]==6;
-                if(!open || (sideVisible && (5*object<2*open || 5*object>3*open)))exit(1);
+                if(!open)exit(1);
+                if(creature==22 && !sideClipped){
+                    if(object!=open)exit(1);
+                }else if(sideVisible && (5*object<2*open || 5*object>3*open))exit(1);
             }
             if(creature==6 && sidePair && !sideLeft){
                 /* At (20,14,S), the second crown just enters the outer
@@ -5648,6 +5652,12 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
            s->world.pc34ActiveGroupDirections[ai]!=poses[k].facing ||
            (active->groupDirection&3)!=(poses[k].facing&3) || M11_GameView_GetDm1CreatureDrawCount() ||
            !M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
+        if(route->type==22){
+            int mirror=0;
+            if(poses[k].facing!=0 ||
+               M11_GameView_GetCreatureSpriteForView(22,0,poses[k].facing,route->dir,0,&mirror)!=658 ||
+               mirror!=(route->dir==3))return 0;
+        }
         /* DUNGEON.C F0147:1303-1310. On this tick ACTIVE faces
          * east while the stored GROUP direction still reads south. */
         if(route->type==14 && tick==61 && s->world.things->groups[index].direction!=2)return 0;
@@ -5659,6 +5669,9 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
         lateralExpected=route->graphic;
         sideLeft=poses[k].side<0;
         sideX=poses[k].x;sideZ=poses[k].z;sideFacing=poses[k].facing;
+        /* Both north-facing witnesses select the south-facing mesh
+         * from opposite camera directions, with opposite G658 mirrors. */
+        if(route->type==22)sideFacing=2;
         sideVisible=poses[k].side!=0;
         sidePair=pair;sideHidden=poses[k].hidden;sideClipped=poses[k].clipped;
 #endif
@@ -5707,7 +5720,19 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
                 accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
                 active->groupCells=1;
             }
-            if(route->type>=6 && route->type<=8){
+            if(route->type==22){
+                /* A coherent axial direction selects G657 or G659,
+                 * neither of which is a verified side-band pose. */
+                int saved=active->groupDirection;
+                for(int offset=0;offset<=2;offset+=2){
+                    active->groupDirection=(route->dir+offset)&3;
+                    s->world.pc34ActiveGroupDirections[ai]=(uint8_t)active->groupDirection;
+                    accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+                }
+                active->groupDirection=saved;
+                s->world.pc34ActiveGroupDirections[ai]=(uint8_t)poses[k].facing;
+            }
+            if((route->type>=6 && route->type<=8) || route->type==22){
                 unsigned char *raw=s->world.things->rawThingData[THING_TYPE_GROUP]+16*index;
                 raw[4]^=1;
                 accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
@@ -5717,9 +5742,9 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
                 raw[5]^=1;
                 raw[14]^=32;
                 accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
-                if(route->type==7 || route->type==8){
+                if(route->type!=6){
                     /* A coherent second member still has no reviewed
-                     * placement for either of these two creatures. */
+                     * placement for these creatures. */
                     unsigned short otherHealth=group->health[1];
                     group->count=1;group->health[1]=hp;active->groupCells=1;
                     accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
@@ -7384,6 +7409,8 @@ int main(void)
         if(!lateral_catalog_check(&view,archive,indexed,rgba))goto done;
         if(!lateral_outside_item_check(&view,archive,indexed,rgba))goto done;
         static const LateralRoute routes[]={
+            {12,12,18,1,0x105d,22,658,89,{{1,13,17,0,-1,0,0}},2,12,17},
+            {12,17,13,3,0x105d,22,658,89,{{1,13,17,0,-1,0,1}},0,0,0},
             {3,28,26,3,0x101d,7,605,43,{{1,26,28,0,-1,0,0},{2,26,28,3,-1,0,0}},0,0,0},
             {3,29,26,2,0x101d,7,605,43,{{1,26,28,0,0,0,0}},0,0,0},
             {3,29,19,0,0x1020,8,607,83,{{1,27,17,0,-1,0,0}},3,28,17},

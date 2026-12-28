@@ -1,3 +1,10 @@
+## Modern ultrawide Demon profiles
+
+A lone Demon can appear in profile beside the central view. [Map 12
+tests](docs/dm1/DM1_MODERN_ULTRAWIDE.md#demon-profiles-in-the-side-bands)
+cover both mirror states, partial wall occlusion and rejection when the
+Demon moves level with the camera.
+
 ## Modern ultrawide Rockpile and Ghost
 
 A lone Rockpile or Ghost can appear beside the central view on an
