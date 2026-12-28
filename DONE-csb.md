@@ -16076,3 +16076,46 @@ the CPU-only overlay fallback. GPU timer and scale-policy tests cover
 query ownership and hysteresis separately. These checks do not prove
 sustained 4K throughput or natural dynamic transitions. Shared GL remains
 opt-in through FIRESTAFF_CSB_SHARED_GL=1.
+
+
+## CSB G548 Throwing Star at C14
+
+Both original F31 editions agree on G548 (eedf2bc6), G480 (4d08e9a9)
+and G481 (e34346cf). The Bob mesh retains twelve cross sections on
+each swept blade, both cutting edges and the concentric hub. At C14 it
+uses 960 triangles instead of 2,000. All 68 previous exports and the
+near packet remained unchanged.
+
+The projected near and distant silhouettes overlapped by at least 97.9%
+across four angles. At the G481 broadside sampling grid they matched
+each other at all 182 positions. Both matched 124 of 182 original samples
+when counting every nontransparent pixel. The 3D blades are thinner
+than the source artwork. All four tips, palette changes and outward
+winding passed tests in each flight direction.
+
+The F31E/J default and software GL runs drew all 180 floor objects and
+restored the D1 frame exactly. A creature in the test cell hid both
+broadside poses even when forcing the near mesh. A separate local
+scenario omitted the creature draw to isolate the projectile. D2
+changed 126 to 130 pixels edge-on and 436 to 450 broadside. All four
+directions and the floor submitted 6,000, 2,880 and 6,000 vertices
+at D1, D2 and D1. DM1 item rendering passed on CPU and both GL paths.
+
+Median CPU packet time across three runs of 2,000 placements fell from
+3.49 to 1.26 microseconds on the floor and 10.69 to 5.09 in flight.
+These local measurements exclude GPU drawing.
+
+
+## Signed F0325 stamina adjustments
+
+ReDMCSB CHAMPION.C F0325 accepts signed stamina decrements. Negative
+values restore stamina up to the champion's maximum, and zero still
+marks load and statistics for redraw. The CSB runtime now admits these
+source-defined adjustments. Underflow continues to queue F0321 damage
+for F0320.
+
+The focused runtime suite passed 11,760 checks. The F0303 original-media
+probe also passed with both F31E and F31J dungeon files, exercising
+controlled F0325 restoration and underflow alongside original C07
+records. Champion values in this probe are controlled, so it does not
+establish natural gameplay recovery timing or visual parity.

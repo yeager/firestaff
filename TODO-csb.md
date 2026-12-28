@@ -5053,3 +5053,9 @@ Compare the 31 remaining outline differences along the head and haft
 with the original G543 image. Review the pale patches in natural flight.
 
 - Measure sustained shared-output adaptive scaling and transitions at 4K and 32:9 on physical GPUs.
+
+
+## CSB G548 distance review
+
+Compare the four blade widths with the 58 differing G481 silhouette
+samples. Check edge visibility during natural throws across C14.

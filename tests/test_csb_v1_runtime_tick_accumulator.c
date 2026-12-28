@@ -1045,8 +1045,20 @@ static void test_csb_f0325_pending_stamina_damage(void)
     c->CurrentStamina = 1;
     c->MaximumStamina = 100;
     CHECK(!csb_v1_runtime_decrement_stamina_pc34(&p, 1, 8) &&
-          !csb_v1_runtime_decrement_stamina_pc34(&p, 0, 0),
-          "F0325 rejects invalid champion and cost");
+          !csb_v1_runtime_decrement_stamina_pc34(&p, 0, -32769),
+          "F0325 rejects invalid champion and out-of-range cost");
+    c->Attributes = 0;
+    CHECK(csb_v1_runtime_decrement_stamina_pc34(&p, 0, 0) &&
+          c->CurrentStamina == 1 &&
+          (c->Attributes & (CSB_V1_CHAMPION_ATTRIBUTE_LOAD |
+                            CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS)) ==
+              (CSB_V1_CHAMPION_ATTRIBUTE_LOAD |
+               CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS),
+          "F0325 zero cost still refreshes load and statistics");
+    CHECK(csb_v1_runtime_decrement_stamina_pc34(&p, 0, -200) &&
+          c->CurrentStamina == 100 && p.champion_pending_damage[0] == 0,
+          "F0325 restores stamina and clamps it to the maximum");
+    c->CurrentStamina = 1;
     CHECK(csb_v1_runtime_decrement_stamina_pc34(&p, 0, 8) &&
           c->CurrentStamina == 0 && c->CurrentHealth == 100 &&
           p.champion_pending_damage[0] == 3,
@@ -25293,10 +25305,17 @@ static int test_original_f0303_firestaff_parry(const char *path)
     p.party_state.ChampionCount = 1;
     c = &p.party_state.Champions[0];
     c->SkillExperienceValid = 1;
+    c->CurrentHealth = c->MaximumHealth = 100;
+    c->CurrentStamina = 10;
+    c->MaximumStamina = 100;
+    ok = csb_v1_runtime_decrement_stamina_pc34(&p, 0, -200) &&
+         c->CurrentStamina == 100 &&
+         csb_v1_runtime_decrement_stamina_pc34(&p, 0, 106) &&
+         c->CurrentStamina == 0 && p.champion_pending_damage[0] == 3;
     memset(c->SkillExperience, 0, sizeof(c->SkillExperience));
     memset(c->SkillTemporaryExperience, 0, sizeof(c->SkillTemporaryExperience));
     for (int slot = 0; slot < CSB_V1_SLOT_COUNT; ++slot) c->Slots[slot] = THING_NONE;
-    ok = csb_v1_runtime_get_champion_skill_level(&p, 0, 7) == 1;
+    ok = ok && csb_v1_runtime_get_champion_skill_level(&p, 0, 7) == 1;
     for (int index = 0; index < d.thing_type_counts[THING_TYPE_WEAPON] && !found; ++index) {
         uint16_t item = (uint16_t)((THING_TYPE_WEAPON << 10) | index);
         int type, size;

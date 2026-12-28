@@ -26,18 +26,19 @@ int main(void)
 {
     int (*build[])(float *, size_t, int *) = {
         csb_v22_sword_build, csb_v22_axe_build,
-        csb_v22_dagger_build, csb_v22_throwing_star_build, csb_v22_distant_sword_build
+        csb_v22_dagger_build, csb_v22_throwing_star_build, csb_v22_distant_sword_build,
+        csb_v22_distant_throwing_star_build
     };
-    const int graphics[] = {511, 512, 516, 0, 511};
+    const int graphics[] = {511, 512, 516, 0, 511, 0};
     enum { capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8 };
     static float mesh[capacity], original[capacity];
-    for (int k = 0; k < 5; ++k) {
+    for (int k = 0; k < 6; ++k) {
         int count = 0;
         if (!build[k](original, capacity, &count) || count % 3 ||
             !outward(original, count)) return 1;
         for (int direction = 0; direction < 4; ++direction) {
             memcpy(mesh, original, (size_t)count*8*sizeof(float));
-            int ok = k == 3 ?
+            int ok = graphics[k] == 0 ?
                 csb_v22_throwing_star_flight_transform(mesh, count, direction, 2, 3) :
                 csb_v22_blade_flight_transform(mesh, count, graphics[k], direction, 2, 3);
             if (!ok || !outward(mesh, count)) {
@@ -47,7 +48,7 @@ int main(void)
             }
         }
         memcpy(mesh, original, (size_t)count*8*sizeof(float));
-        int ok = k == 3 ?
+        int ok = graphics[k] == 0 ?
             csb_v22_throwing_star_flight_transform(mesh, count-1, 0, 0, 0) :
             csb_v22_blade_flight_transform(mesh, count-1, graphics[k], 0, 0, 0);
         if (ok || memcmp(mesh, original, (size_t)count*8*sizeof(float))) return 1;

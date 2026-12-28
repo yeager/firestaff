@@ -23214,13 +23214,14 @@ int csb_v1_runtime_f0266_group_move_projectile_receipt_pc34(
     return 1;
 }
 
-/* F0325 queues half of any stamina underflow for F0320. */
+/* CHAMPION.C F0325 accepts signed decrements. Negative values restore
+ * stamina up to MaximumStamina; even a zero decrement marks the HUD dirty.
+ * Underflow queues half the deficit for F0320. */
 static void csb_v1_runtime_decrement_stamina_f0325(
     CSB_V1_RuntimeProfile *profile, int champion_index, int decrement)
 {
     CSB_V1_Champion *champion = &profile->party_state.Champions[champion_index];
     int remaining;
-    if (decrement <= 0) return;
     remaining = (int)champion->CurrentStamina - decrement;
     if (remaining <= 0) {
         champion->CurrentStamina = 0;
@@ -23243,7 +23244,7 @@ static void csb_v1_runtime_decrement_stamina_f0325(
 int csb_v1_runtime_decrement_stamina_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index, int decrement)
 {
-    if (!profile || !profile->party_state_valid || decrement <= 0 ||
+    if (!profile || !profile->party_state_valid || decrement < -32768 ||
         decrement > 32767 || champion_index < 0 ||
         champion_index >= profile->party_state.ChampionCount ||
         champion_index >= CSB_V1_MAX_CHAMPIONS ||

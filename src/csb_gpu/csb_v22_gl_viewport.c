@@ -146,7 +146,7 @@ enum {
     CSB_WEAPON_MODELS = FIRST_FIXED_ITEM + FIXED_ITEM_COUNT,
     /* C14 shapes reuse the palette of their near model. */
     BONES_FAR_SHAPE = CSB_WEAPON_MODELS, STICK_FAR_SHAPE,
-    WOOD_CLUB_FAR_SHAPE, STONE_CLUB_FAR_SHAPE, CSB_WEAPON_SHAPES
+    WOOD_CLUB_FAR_SHAPE, STONE_CLUB_FAR_SHAPE, STAR_FAR_SHAPE, CSB_WEAPON_SHAPES
 };
 
 enum { BLADE_SWORD, BLADE_AXE, BLADE_DAGGER, BLADE_SWORD_FAR, BLADE_SHAPES };
@@ -1871,21 +1871,22 @@ static int prepare_fixed_item(CSB_V22_GLViewportState *state, int kind, int flyi
     return 1;
 }
 
-static int prepare_small_weapon(CSB_V22_GLViewportState *state, int star, int direction,
+static int prepare_small_weapon(CSB_V22_GLViewportState *state, int star, int direction, int distant,
     float x, float z, const uint8_t palette[16][3],
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
 {
     const int model = star ? 9 : 8;
+    const int reduced = star && distant;
+    const int shape = reduced ? STAR_FAR_SHAPE : model;
     const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
-    if (!state->weapon_template[model]) {
-        state->weapon_template[model] = malloc(capacity * sizeof(float));
-        if (!state->weapon_template[model] ||
-            !(star ? csb_v22_throwing_star_build(state->weapon_template[model], capacity,
-                                &state->weapon_vertex_count[model]) :
-                      csb_v22_dart_build(state->weapon_template[model], capacity,
-                                &state->weapon_vertex_count[model]))) {
-            free(state->weapon_template[model]);
-            state->weapon_template[model] = NULL;
+    if (!state->weapon_template[shape]) {
+        int (*build)(float *, size_t, int *) = reduced ? csb_v22_distant_throwing_star_build :
+            star ? csb_v22_throwing_star_build : csb_v22_dart_build;
+        state->weapon_template[shape] = malloc(capacity * sizeof(float));
+        if (!state->weapon_template[shape] ||
+            !build(state->weapon_template[shape], capacity, &state->weapon_vertex_count[shape])) {
+            free(state->weapon_template[shape]);
+            state->weapon_template[shape] = NULL;
             return 0;
         }
     }
@@ -1898,11 +1899,12 @@ static int prepare_small_weapon(CSB_V22_GLViewportState *state, int star, int di
         state->weapon_texture_id[model] = state->next_texture_id;
         state->weapon_texture_valid[model] = 1;
     }
-    packet->vertex_count = state->weapon_vertex_count[model];
+    packet->vertex_count = state->weapon_vertex_count[shape];
     packet->extended_vertices = NULL;
+    /* One floor pose and four flight directions per detail level. */
     packet->extended_shape_id = (star ? UINT32_C(0x53544152) : UINT32_C(0x44415254)) +
-        (unsigned)(direction + 1);
-    memcpy(packet->vertices, state->weapon_template[model],
+        (unsigned)(direction + 1) + 5u*reduced;
+    memcpy(packet->vertices, state->weapon_template[shape],
            (size_t)packet->vertex_count * 8u * sizeof(float));
     if (direction >= 0) {
         if (!(star ? csb_v22_throwing_star_flight_transform(packet->vertices,
@@ -2579,7 +2581,9 @@ static int prepare_scene_actors(
             }
             if (group->type == 5 && ((group->object_subtype == 31 && native_graphic == 547) ||
                  (group->object_subtype == 32 && native_graphic == 548))) {
-                if (!prepare_small_weapon(state, native_graphic == 548, -1, actor_x, actor_z,
+                if (!prepare_small_weapon(state, native_graphic == 548, -1,
+                        csb_v22_item_is_distant(group->depth,
+                            (group->cell - runtime->party_dir + 4) & 3), actor_x, actor_z,
                         active_palette_rgb6, &state->actor_packets[count],
                         &draws[count])) return -1;
                 draws[count].actor_key =
@@ -3278,6 +3282,8 @@ static int prepare_scene_actors(
                             packet = &state->actor_packets[count];
                             if (!prepare_small_weapon(state, floor_graphic == 548,
                                     (direction - runtime->party_dir + 4) & 3,
+                                    csb_v22_item_is_distant(group->depth,
+                                        (group->cell - runtime->party_dir + 4) & 3),
                                     actor_x, actor_z, active_palette_rgb6,
                                     packet, &draws[count])) return -1;
                             draws[count].actor_key =

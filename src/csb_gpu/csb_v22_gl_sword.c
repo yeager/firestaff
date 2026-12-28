@@ -611,6 +611,23 @@ int csb_v22_throwing_star_build(float *vertices, size_t capacity, int *vertex_co
     return 1;
 }
 
+#include "csb_v22_throwing_star_far_mesh.inc"
+
+int csb_v22_distant_throwing_star_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(throwing_star_far_faces)/sizeof(throwing_star_far_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        sword_triangle(vertices+i*24u,
+            throwing_star_far_points[throwing_star_far_faces[i].a],
+            throwing_star_far_points[throwing_star_far_faces[i].b],
+            throwing_star_far_points[throwing_star_far_faces[i].c],
+            throwing_star_far_faces[i].material);
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
 int csb_v22_throwing_star_textures(const uint8_t palette[16][3], uint8_t *color,
                                     uint8_t *detail, size_t capacity)
 {

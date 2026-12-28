@@ -44,6 +44,7 @@ int csb_v22_distant_stick_build(float *vertices, size_t capacity, int *vertex_co
 int csb_v22_rock_build(float *vertices, size_t capacity, int *vertex_count);
 /* F31 G548 throwing star and its directional projectile pose. */
 int csb_v22_throwing_star_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_distant_throwing_star_build(float *vertices, size_t capacity, int *vertex_count);
 int csb_v22_throwing_star_textures(const uint8_t palette[16][3], uint8_t *color,
                                     uint8_t *detail, size_t capacity);
 int csb_v22_throwing_star_flight_transform(float *vertices, int vertex_count,
