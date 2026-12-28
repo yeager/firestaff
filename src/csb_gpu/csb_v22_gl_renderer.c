@@ -114,7 +114,7 @@ typedef struct CSB_V22_GLState {
     int horizontal_source_flip;
     int floor_normal_filter;
     int horizontal_map_x, horizontal_map_y, horizontal_map_direction;
-    float ceiling_source_mean[3];
+    float ceiling_source_mean[3], floor_source_mean[3];
     int hdr_lighting;
     float exposure;
     float source_specular_light;
@@ -211,7 +211,7 @@ static const char scene_fragment_source[] =
     "uniform sampler2D planar_map; uniform int planar_pass;\n"
     "uniform float planar_height,planar_strength,planar_ripple_amplitude,planar_ripple_phase;"
     "uniform vec2 scene_extent;uniform vec4 floor_source_rect,ceiling_source_rect;\n"
-    "uniform vec3 ceiling_source_mean;\n"
+    "uniform vec3 ceiling_source_mean,floor_source_mean;\n"
     "uniform int horizontal_source_flip;\n"
     "uniform vec3 horizontal_map_pose;\n"
     "uniform float environment_turn;\n"
@@ -390,7 +390,7 @@ static const char scene_fragment_source[] =
     "horizontal_weight==0.0&&all(greaterThanEqual(uv,fr.xy))&&"
     "all(lessThanEqual(uv,fr.zw));"
     "source=world_normal.y<0.0?vec4(ceiling_source_mean,1.0):"
-    "skip_tint?vec4(0.344,0.344,0.344,1.0):"
+    "skip_tint?vec4(floor_source_mean,1.0):"
     "source_cubic_tint(albedo_atlas,tint_uv,r);"
     /* F0098 copies perspective-painted floor and ceiling rasters.
      * Their pixel gradients are not world-space heights. Use the
@@ -1261,6 +1261,7 @@ int csb_v22_gl_renderer_create_scaled(
                    GL_RGBA, GL_UNSIGNED_BYTE, albedo_rgba,
                    GL_LINEAR, GL_CLAMP_TO_EDGE);
     csb_v22_ceiling_source_mean(albedo_rgba, state->ceiling_source_mean);
+    csb_v22_floor_source_mean(albedo_rgba, state->floor_source_mean);
     glActiveTexture(GL_TEXTURE1);
     upload_texture(state->detail, GL_RGBA8,
                    CSB_V22_F31_ATLAS_WIDTH, CSB_V22_F31_ATLAS_HEIGHT,
@@ -1685,6 +1686,7 @@ int csb_v22_gl_renderer_update_materials(
     restore_host_bindings(&host_bindings);
     if (upload_error != GL_NO_ERROR || glGetError() != GL_NO_ERROR) return 0;
     csb_v22_ceiling_source_mean(albedo_rgba, state->ceiling_source_mean);
+    csb_v22_floor_source_mean(albedo_rgba, state->floor_source_mean);
     if (cache_slot < 0) {
         for (cache_slot = 0; cache_slot < CSB_V22_ENV_CACHE_SLOTS;
              ++cache_slot)
@@ -3072,6 +3074,8 @@ static int draw_internal(
                 (float)state->scene_width, (float)state->scene_height);
     glUniform3fv(glGetUniformLocation(state->scene_program, "ceiling_source_mean"),
                  1, state->ceiling_source_mean);
+    glUniform3fv(glGetUniformLocation(state->scene_program, "floor_source_mean"),
+                 1, state->floor_source_mean);
     /* Atlas layout is shared with the F31 decoder. Texel-center bounds
      * prevent filtering into the adjacent atlas entries. */
     const float atlas_w = CSB_V22_F31_ATLAS_WIDTH;

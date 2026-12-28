@@ -24,7 +24,7 @@ static const char fragment[] =
     "void main(){if(filtered==9){float w=horizontal_source_weight("
     "gl_FragCoord.xy/16.0*extent,extent);color=vec4(vec3(w),1);return;}"
     "if(filtered==8){vec2 p=mix(floor_rect.xy,floor_rect.zw,gl_FragCoord.xy/extent);"
-    "color=horizontal_floor_smooth_tint(atlas,p,floor_rect);return;}"
+    "color=source_cubic_tint(atlas,p,floor_rect);return;}"
     "if(filtered==7){vec3 p=vec3(gl_FragCoord.x*0.25-2.0,0,"
     "gl_FragCoord.y*0.25-2.0);color=vec4(fract(horizontal_map_uv(p,map_pose)),0,1);return;}"
     "if(filtered>=5){vec2 p=mix(floor_rect.xy,floor_rect.zw,gl_FragCoord.xy/extent);"
@@ -114,16 +114,19 @@ int main(int argc,char **argv)
             atlas[(CSB_V22_F31_HORIZONTAL_Y+y)*CSB_V22_F31_ATLAS_WIDTH+ax+x]=
                 (uint8_t)(indexed[(h-1-y)*224+x]*17);
     }
-    /* Check the production linear-space mean against the original G79
-     * stipple histogram. Other atlas regions must not affect the result. */
-    {
+    /* Check both production linear-space means against the original G78/G79
+     * histograms. Other atlas regions must not affect the result. */
+    for (int c=0;c<2;++c) {
         static uint8_t rgba[CSB_V22_F31_ATLAS_RGBA_BYTES];
         unsigned histogram[256]={0};
         float mean[3],expected=0;
-        for (int y=0;y<CSB_V22_F31_CEILING_HEIGHT;++y)
+        int height=c ? CSB_V22_F31_CEILING_HEIGHT : CSB_V22_F31_FLOOR_HEIGHT;
+        int source_x=c ? CSB_V22_F31_CEILING_X : CSB_V22_F31_FLOOR_X;
+        memset(rgba,0,sizeof(rgba));
+        for (int y=0;y<height;++y)
             for (int x=0;x<CSB_V22_F31_HORIZONTAL_WIDTH;++x) {
                 size_t p=(size_t)(CSB_V22_F31_HORIZONTAL_Y+y)*CSB_V22_F31_ATLAS_WIDTH+
-                         CSB_V22_F31_CEILING_X+x;
+                         source_x+x;
                 unsigned value=atlas[p];
                 ++histogram[value];
                 rgba[p*4]=rgba[p*4+1]=rgba[p*4+2]=(uint8_t)value;
@@ -132,12 +135,14 @@ int main(int argc,char **argv)
         for (int i=0;i<256;++i) {
             float s=i/255.0f;
             float linear=s<=0.04045f?s/12.92f:powf((s+0.055f)/1.055f,2.4f);
-            expected+=histogram[i]*linear/(224.0f*39.0f);
+            expected+=histogram[i]*linear/(224.0f*height);
         }
-        csb_v22_ceiling_source_mean(rgba,mean);
+        if (c) csb_v22_ceiling_source_mean(rgba,mean);
+        else csb_v22_floor_source_mean(rgba,mean);
         for (int c=0;c<3;++c) if (fabsf(mean[c]-expected)>0.00001f) goto done;
         memset(rgba,255,4);
-        csb_v22_ceiling_source_mean(rgba,mean);
+        if (c) csb_v22_ceiling_source_mean(rgba,mean);
+        else csb_v22_floor_source_mean(rgba,mean);
         for (int c=0;c<3;++c) if (fabsf(mean[c]-expected)>0.00001f) goto done;
     }
     if (!SDL_Init(SDL_INIT_VIDEO) ||

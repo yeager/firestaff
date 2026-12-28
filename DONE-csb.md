@@ -16920,3 +16920,18 @@ that both HDR formats reject unsupported presentation while SDR works.
 Application-side pixel storage and transfer are halved. Physical HDR
 presentation, backend conversions and real-device performance remain
 unverified.
+
+## CSB Modern floor color outside the source aperture
+
+The wide view uses world-space material detail beyond the original
+224-pixel viewport. Its floor tint previously substituted a fixed neutral
+value there. It now uses the linear-light mean of the active F31 G78 floor
+raster, as the ceiling already does for G79. Palette changes therefore
+reach the peripheral floor without sampling stretched source pixels.
+
+Original F31E/J horizontal-tint tests checked both raster means against
+their decoded histograms and passed. The wide shared-output GL tests
+also passed. The test shader had referenced a removed spline helper;
+it now invokes the production source cubic filter and its independent
+16-tap comparison passes. Physical ultrawide palette transitions remain
+open for visual review.
