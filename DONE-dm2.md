@@ -5354,3 +5354,5 @@ test records. Other actuator types, creature interactions, resumed mutable
 maps and natural-play equivalence remain unverified.
 
 The seeded interface sensor test also verifies complete timer-queue exhaustion leaves the party and queue unchanged.
+
+A seeded type 2 directional sensor also verifies matching-facing arrival and departure timers.

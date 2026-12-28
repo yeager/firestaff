@@ -105,11 +105,11 @@ int main(int argc, char **argv)
         }
         REQUIRE(dm2_v1_runtime_test_interface_fixture(2));
         if (strcmp(argv[1], "sensors") == 0 || strcmp(argv[1], "sensor-sound") == 0 ||
-            strcmp(argv[1], "sensor-full") == 0) {
+            strcmp(argv[1], "sensor-full") == 0 || strcmp(argv[1], "sensor-direction") == 0) {
             int full = strcmp(argv[1], "sensor-full") == 0;
             int reject = strcmp(argv[1], "sensor-sound") == 0;
             uint32_t before;
-            REQUIRE(dm2_v1_runtime_test_interface_sensors(reject));
+            REQUIRE(dm2_v1_runtime_test_interface_sensors(strcmp(argv[1], "sensor-direction") == 0 ? 2 : reject));
             REQUIRE(dm2_v1_runtime_test_clear_hand_cooldown(0, 0));
             if (full) REQUIRE(dm2_v1_runtime_test_fill_enchant_timer_queue());
             before = dm2_v1_runtime_test_timer_queue_fingerprint();
