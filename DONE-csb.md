@@ -16518,3 +16518,16 @@ The near packet and 78 previous mesh exports remained byte-identical.
 On X11 and software GL in both editions the floor and fixed flight views
 restored their near frames after D2. All 180 floor routes, shared geometry
 and DM1 item checks passed.
+
+## CSB Modern panoramic HDR output
+
+The opt-in SDL linear output path carries the Modern world and source HUD in
+linear Rec.709. The panoramic path retains the SDR pointer mapping and uses a
+fixed scene scale. E and J original-media GL tests passed for the panoramic
+floor scene, extended highlights, short read rejection and restoration of SDR.
+The local HUD test checks linear palette conversion and untouched world pixels.
+The SDL software test passed with the HDR request and verified SDR fallback.
+
+Physical HDR10 signaling, monitor calibration and performance on a supported
+HDR display remain unverified. CPU readback and upload can be expensive at 4K
+and 32:9. The Original presenter continues to use source SDR content.
