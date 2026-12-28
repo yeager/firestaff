@@ -3513,15 +3513,10 @@ float M11_Render_CsbHdrHeadroom(void)
     /* A linear renderer may also be owned by the independent DM1 path. */
     if (request && strcmp(request, "1") == 0 && g_state.initialised && g_state.renderer) {
         SDL_PropertiesID props = SDL_GetRendererProperties(g_state.renderer);
-        float headroom;
-        if (!props ||
-            SDL_GetNumberProperty(props, SDL_PROP_RENDERER_OUTPUT_COLORSPACE_NUMBER, 0) !=
-                SDL_COLORSPACE_SRGB_LINEAR ||
-            !SDL_GetBooleanProperty(props, SDL_PROP_RENDERER_HDR_ENABLED_BOOLEAN, false))
-            return 0.0f;
-        headroom = SDL_GetFloatProperty(props, SDL_PROP_RENDERER_HDR_HEADROOM_FLOAT, 1.0f);
-        if (isfinite(headroom) && headroom > 1.0f)
-            return headroom > 16.0f ? 16.0f : headroom;
+        /* SDL's linear output uses its SDR white point automatically.
+         * Reject invalid display properties before submitting HDR pixels. */
+        float headroom = m11_hdr_headroom(props);
+        return headroom > 16.0f ? 16.0f : headroom;
     }
 #endif
     return 0.0f;

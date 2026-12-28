@@ -1,7 +1,37 @@
 #include "render_sdl_m11.h"
+#include <math.h>
+#include "../src/engine/m11_dm1_hdr_display.h"
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <string.h>
+
+static int check_display_properties(void)
+{
+    SDL_PropertiesID props=SDL_CreateProperties();
+    int ok=0;
+    if (!props) return 0;
+    if (!SDL_SetNumberProperty(props,SDL_PROP_RENDERER_OUTPUT_COLORSPACE_NUMBER,
+                                SDL_COLORSPACE_SRGB_LINEAR) ||
+        !SDL_SetBooleanProperty(props,SDL_PROP_RENDERER_HDR_ENABLED_BOOLEAN,true) ||
+        !SDL_SetFloatProperty(props,SDL_PROP_RENDERER_HDR_HEADROOM_FLOAT,4.0f) ||
+        !SDL_SetFloatProperty(props,SDL_PROP_RENDERER_SDR_WHITE_POINT_FLOAT,1.0f)) goto done;
+    if (m11_hdr_headroom(props)!=4.0f) goto done;
+    if (!SDL_SetFloatProperty(props,SDL_PROP_RENDERER_SDR_WHITE_POINT_FLOAT,0.0f) ||
+        m11_hdr_headroom(props)!=0.0f) goto done;
+    if (!SDL_SetFloatProperty(props,SDL_PROP_RENDERER_SDR_WHITE_POINT_FLOAT,NAN) ||
+        m11_hdr_headroom(props)!=0.0f) goto done;
+    if (!SDL_SetFloatProperty(props,SDL_PROP_RENDERER_SDR_WHITE_POINT_FLOAT,1.0f) ||
+        !SDL_SetBooleanProperty(props,SDL_PROP_RENDERER_HDR_ENABLED_BOOLEAN,false) ||
+        m11_hdr_headroom(props)!=0.0f) goto done;
+    if (!SDL_SetBooleanProperty(props,SDL_PROP_RENDERER_HDR_ENABLED_BOOLEAN,true) ||
+        !SDL_SetNumberProperty(props,SDL_PROP_RENDERER_OUTPUT_COLORSPACE_NUMBER,
+                               SDL_COLORSPACE_SRGB) ||
+        m11_hdr_headroom(props)!=0.0f) goto done;
+    ok=1;
+done:
+    SDL_DestroyProperties(props);
+    return ok;
+}
 
 int main(void)
 {
@@ -9,6 +39,7 @@ int main(void)
     float viewport[2 * 2 * 4] = {0};
     uint16_t half[2 * 2 * 4] = {0};
     int w = 0, h = 0, result = 1;
+    if (!check_display_properties()) return 1;
     memset(page, 127, sizeof(page));
     SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "FIRESTAFF_CSB_HDR10", "1", true);
     M11_Render_SetBackendPreference(1);

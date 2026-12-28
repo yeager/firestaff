@@ -4,6 +4,9 @@ Set `FIRESTAFF_CSB_HDR10=1` before starting Firestaff to request SDL's linear
 HDR renderer. The supported SDL backends are Direct3D 12, Direct3D 11 and Metal.
 Software rendering and unsupported drivers retain the normal SDR path. CSB
 Modern checks the active renderer's HDR state and display headroom at runtime.
+It also requires a finite, positive SDR white point and rejects invalid
+display properties. The CSB and DM1 HDR requests are independent when the
+shared SDL renderer is linear.
 Source-owned screens and the Original presenter remain SDR content.
 
 The GL renderer produces extended-range linear Rec.709 pixels. SDL and the
@@ -21,7 +24,9 @@ to select a fixed scale, or set `FIRESTAFF_CSB_WIDE_DYNAMIC_SCALE=0` to disable
 adaptation. The shared SDR path measures GPU time instead.
 
 The SDL dummy/software fallback test verifies that requesting HDR does not
-prevent SDR presentation. Physical HDR output, monitor negotiation and color
+prevent SDR presentation. It also checks the shared display-property
+validation with synthetic HDR, invalid white-point and SDR properties.
+Physical HDR output, monitor negotiation and color
 accuracy require testing on an HDR-capable display and supported backend.
 The E and J original-media OpenGL tests cover panoramic extended highlights,
 short-read rejection and the return to SDR. They do not verify a physical
