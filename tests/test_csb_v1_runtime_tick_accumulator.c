@@ -7801,7 +7801,7 @@ static void test_c37_archenemy_blocked_scent_double_step(void)
           "F0209 requests the double-step buzz");
 }
 
-static void test_c37_st21_blocked_scent_turns_to_primary(void)
+static void test_c37_st21_blocked_scent_random_facing(void)
 {
     CSB_V1_RuntimeProfile profile;
     CSB_V1_DungeonData dungeon;
@@ -7848,9 +7848,10 @@ static void test_c37_st21_blocked_scent_turns_to_primary(void)
           "blocked scent C37 dispatches");
     CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 1, 1) == (int)(4u << 10),
           "blocked scent group stays in its square");
-    CHECK((profile.active_group_state[0].directions & 3u) == 1u ||
-              (profile.active_group_state[0].directions & 3u) == 3u,
-          "F0206 turns an opposite-facing blocked group one step toward primary");
+    CHECK((test_get_le16(raw, 98) & 0x0300u) == 0x0200u,
+          "F0209 uses its fresh random facing when scent steps are blocked");
+    CHECK(profile.csbwin_random_seed == UINT32_C(2492387514),
+          "blocked scent preserves the source facing and scheduling draws");
 }
 
 static void test_c37_st21_wander_smells_current_party(void)
@@ -25647,7 +25648,9 @@ static int test_original_c37_scent_barrier(const char *path)
                     csb_v1_runtime_tick_v1(&p) != 1 ||
                     csb_v1_dungeon_get_first_thing(&copy, l, x, y) != group.group_thing ||
                     p.active_group_state[0].map_x != x ||
-                    p.active_group_state[0].map_y != y)
+                    p.active_group_state[0].map_y != y ||
+                    (test_get_le16(copy.raw_data, group.group_record_offset + 14) & 0x0300u) != 0 ||
+                    p.csbwin_random_seed != UINT32_C(1066901889))
                     failed_case = 1;
                 p.dungeon_handle = NULL;
                 csb_v1_runtime_cleanup(&p);
@@ -30598,7 +30601,7 @@ int main(int argc, char **argv)
     test_c37_visible_diagonal_party_starts_pursuit();
     test_c32_visible_adjacent_party_enters_attack();
     test_c37_archenemy_blocked_scent_double_step();
-    test_c37_st21_blocked_scent_turns_to_primary();
+    test_c37_st21_blocked_scent_random_facing();
     test_c37_st21_wander_smells_current_party();
     test_c37_wander_follows_fresh_party_scent();
     test_c37_fmtowns_follows_fresh_party_scent();

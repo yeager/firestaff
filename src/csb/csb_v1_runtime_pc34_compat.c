@@ -10281,14 +10281,17 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                     if (scent_route_selected && scent_direction < 0 &&
                         creature_profile &&
                         !(creature_profile->attributes & CREATURE_ATTR_MASK_ARCHENEMY)) {
-                        /* T0209085 falls through to F0206 when every
-                         * candidate is blocked, using the original primary. */
+                        /* GROUP.C F0209:2217–2221: no candidate and
+                         * invisible party. Evaluate M004, then choose a
+                         * fresh random facing because elapsed is nonnegative. */
+                        (void)csb_v1_runtime_main_random2(profile);
                         csb_v1_runtime_sync_active_group_state_from_record(
                             profile, group_thing, thing_record,
                             record->mapIndex, record->mapX, record->mapY, 1, 0);
                         csb_v1_runtime_set_active_group_direction_group(
                             profile, group_thing, thing_record, record->mapIndex,
-                            record->mapX, record->mapY, scent_primary,
+                            record->mapX, record->mapY,
+                            csb_v1_runtime_main_random2(profile),
                             creature_count, creature_size);
                     }
                     if (scent_route_selected && scent_direction >= 0) {

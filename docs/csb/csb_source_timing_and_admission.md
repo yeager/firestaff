@@ -215,3 +215,17 @@ secondary steps. The other step is a solid wall. Both editions fail
 against baseline and pass after the correction. The focused runtime
 accumulator passes. This tests controlled terrain and does not
 establish natural scent-history behavior.
+
+## C37 fully blocked scent facing
+
+ReDMCSB `GROUP.C` F0209:2217–2221 evaluates M004 when
+F0201 finds no scent step and the party is invisible. The elapsed
+time comparison then selects a fresh random facing for F0206.
+The CSB bridge previously faced the primary scent direction.
+It now preserves both random draws and uses the fresh direction.
+
+Controlled original F31E/J Mummy regressions at map 1 (17,6)
+check the requested facing, random state, and unchanged location.
+Both fail against the previous runtime and pass after the change.
+The focused runtime accumulator passes. These checks do not prove
+natural scent-history generation or archenemy behavior.

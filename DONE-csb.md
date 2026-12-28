@@ -20288,3 +20288,10 @@ LFF and LFFR poses and compares their indexed output with fixed-pose renders.
 It also rejects an invalid command and protects existing output. No clock
 ticks are inserted, so the test does not establish emulator timing or
 creature updates.
+
+## CSB fully blocked scent facing
+
+F0209 now consumes the facing gate and selects a fresh random
+direction when all scent steps are blocked and the party is invisible.
+Controlled original F31E/J regressions fail on baseline and pass
+after the correction. The focused runtime accumulator passes.
