@@ -16331,3 +16331,18 @@ fails on the previous implementation. Other unlink callers still use the
 existing non-compacting helper.
 
 full when the source slot cannot be reclaimed. It fails on the previous implementation.
+
+## CSB Modern grazing ceiling color
+
+The F31 ceiling uses a separate granular material above the source wall
+geometry. At shallow angles, anisotropic color sampling stretched the grain
+into horizontal bands. The shader now fades unresolved ceiling color toward
+its material mean using the same footprint bounds as the normal filter.
+Floor, wall, actor and original presentation paths remain unchanged.
+
+The bundled-PBR original E/J GL checks measure vertical curvature in the
+ceiling of a fixed corridor pose. On software GL the old shader measured
+7.985 and failed the new bound of 5.5. The updated shader measured 3.774
+on both editions and 3.571 on the local hardware GL run. A Tsugaru capture
+of the corresponding pose also showed reduced banding in Modern.
+Continuous camera motion and physical ultrawide display review remain open.

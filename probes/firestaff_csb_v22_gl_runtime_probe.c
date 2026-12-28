@@ -2972,6 +2972,35 @@ int main(int argc, char **argv)
                     after += abs((int)filtered[p-4*WIDTH] -
                                  2*(int)filtered[p] + (int)filtered[p+4*WIDTH]);
                 }
+        /* F31's ceiling is stippled, while the grazing projection can
+         * stretch color grain into horizontal bands. Check the original
+         * corridor pose before releasing the bundled viewport. */
+        if (drawn) {
+            unsigned long ceiling_curvature = 0, samples = 0;
+            int saved_quads = viewport_quads;
+            runtime->party_x = 9;
+            runtime->party_y = 2;
+            runtime->party_dir = 1;
+            drawn = csb_v22_gl_viewport_draw(&bundle, profile, runtime,
+                initial_palette, view_projection, filtered, pixels,
+                WIDTH * 4, &viewport_quads);
+            for (int y = 3; drawn && y < 25; ++y)
+                for (int x = 30; x < 610; ++x)
+                    for (int c = 0; c < 3; ++c) {
+                        size_t p = ((size_t)y * WIDTH + x) * 4u + c;
+                        ceiling_curvature += abs((int)filtered[p-4*WIDTH] -
+                            2*(int)filtered[p] + (int)filtered[p+4*WIDTH]);
+                        ++samples;
+                    }
+            if (!samples || ceiling_curvature * 10u >= samples * 55u)
+                drawn = 0;
+            printf("CSB shared ceiling grazing: vertical curvature %.3f\n",
+                   samples ? (double)ceiling_curvature / samples : 0.0);
+            runtime->party_x = 9;
+            runtime->party_y = 0;
+            runtime->party_dir = 2;
+            viewport_quads = saved_quads;
+        }
         csb_v22_gl_viewport_close(&bundle);
         free(filtered);
         free(restored);

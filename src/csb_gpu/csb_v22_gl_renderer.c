@@ -484,6 +484,14 @@ static const char scene_fragment_source[] =
     "albedo=shared_material_tint(stone,source.rgb,i,source_mask);"
     "if(source_mask!=0&&i<2&&abs(world_normal.y)>0.95)"
     "albedo=mix(stone,albedo,horizontal_weight);"
+    /* At grazing angles anisotropic color samples stretch the ceiling
+     * grain into horizontal bands. Match the normal filter's footprint
+     * and retain the material mean as the grain becomes unresolved. */
+    "if(source_mask!=0&&i==1&&world_normal.y< -0.95&&map_active){"
+    "float footprint=ceiling_pixel_footprint(wall_px,wall_py,min(shared_anisotropy,2.0));"
+    "float detail_weight=1.0-smoothstep(0.001,0.008,footprint);"
+    "vec3 average=shared_material_tint(vec3(0.20),source.rgb,1,1);"
+    "albedo=mix(average,albedo,detail_weight);}"
     "vec3 orm=textureGrad(shared_orm,vec3(p,layer),gx,gy).rgb;"
     "detail=vec4(textureGrad(shared_normal,vec3(p,layer),gx,gy).rgb,orm.g);"
     /* The original wall joints define the large-scale relief. The shared
