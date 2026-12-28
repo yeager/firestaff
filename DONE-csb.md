@@ -15404,3 +15404,11 @@ The contour matched 1,452 of 1,600 source pixel centers. Geometry, export,
 original floor and staged flight passed on default and software GL.
 The rib placement and depth are inferred. Close views and natural throws
 remain open.
+
+## CSB Modern post-processing timing
+
+A controlled F31E corridor with temporal AA and motion blur measured
+50.77 ms median shared completion at 3840x2160 native and 69.37 ms
+at 7680x2160 with 70% scene scale. These three-frame samples used
+Mesa radeonsi on the local AMD system. They do not establish sustained
+frame pacing or 60 Hz. Natural scenes with multiple torches remain open.
