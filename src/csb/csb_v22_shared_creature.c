@@ -348,6 +348,45 @@ static unsigned chaos_slot(const DM1ModernCreatureVertex *v, unsigned index,
     return attack && index < 442 && fabsf(v->x) < 0.20f ? 2 : 0;
 }
 
+/* The Giggler's shared import has one material and independent
+ * corner colors. Choose one F31 palette band per triangle, so an
+ * interpolated UV never crosses into another part of the body. */
+static unsigned giggler_slot(const DM1ModernCreatureImport *model,
+                              unsigned first, int delta)
+{
+    float r = 0, g = 0, b = 0, forward = 0;
+    for (unsigned i = first; i < first + 3; ++i) {
+        const DM1ModernCreatureSurface *s = &model->surfaces[model->corners[i]];
+        r += s->baseColor[0];
+        g += s->baseColor[1];
+        b += s->baseColor[2];
+        forward += model->rest->vertices[model->rest->indices[i]].z;
+    }
+    if (b > r && b > g) return g > 0.45f ? 1 : 0;
+    if (g > r) return g > 0.49f ? 5 : 4;
+    if (delta && forward > (delta == 3 ? 0.53f : 1.14f)) return 6;
+    return r > 0.46f ? 3 : 2;
+}
+
+/* G590 and G592 bring the knees under the head, G591 opens the
+ * stride to the right. Blend over the hips in native 48-row units
+ * and use the inverse transpose for the same shear and taper. */
+static void giggler_fit(int delta, float *out, float *nx, float *ny)
+{
+    const float unit = 0.9f/82;
+    float row = 48 - out[1]/unit;
+    float t = fminf(1, fmaxf(0, (row - 20)/12));
+    float weight = t*t*(3 - 2*t);
+    float dw = -6*t*(1-t)/(12*unit);
+    float taper = delta == 3 ? 0 : -0.21f;
+    float shift = delta == 3 ? 6*unit : 0;
+    float sx = 1 + taper*weight;
+    *nx /= sx;
+    *ny -= *nx*(taper*out[0] + shift)*dw;
+    /* G592 shifts left to leave room for the painted shadow. */
+    out[0] = sx*out[0] + shift*weight - (delta == 0 ? 3 : 0)*unit;
+}
+
 int csb_v22_shared_creature_build(int type, int delta, int attack,
                                   float *vertices, size_t capacity,
                                   int *vertex_count)
@@ -385,7 +424,18 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     /* G0243:673 (0x623D) uses G585 and G586 before G587.
      * F0115:5465-5468 also allows front and attack flips. */
     if ((type == 0 || type == 23) && delta != 2) attack = 0;
-    if ((type == 0 || type == 13 || type == 23) && delta == 1) delta = 3;
+    /* G0243:680 (0x6198) selects only G590, G591 and G592.
+     * G590 plants the right foot. G591 and G592 plant the left.
+     * Use the two Bob stride endpoints of the shared import. */
+    const DM1ModernCreatureImport *giggler = NULL;
+    float phase = 0;
+    if (type == 2) {
+        giggler = dm1_modern_creature_import(type);
+        if (!giggler || !giggler->rest || !giggler->corners || !giggler->surfaces) return 0;
+        attack = 0;
+        phase = delta == 2 ? 1.5707963f : -1.5707963f;
+    }
+    if ((type == 0 || type == 2 || type == 13 || type == 23) && delta == 1) delta = 3;
     /* DUNVIEW.C G0219:1633, F0115:5321-5346 and DUNGEON.C G0243:685.
      * Screamer has no side or rear view, including during attacks. */
     if (type == 6) delta = 2;
@@ -395,8 +445,10 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     if (!mesh) return 0;
     int built = type == 13 && delta != 2
         ? dm1_modern_couatl_mesh(delta ? DM1_COUATL_PROFILE : DM1_COUATL_REAR, 0, mesh)
-        : dm1_modern_creature_mesh_build_pose(type, 0, (float)attack, mesh);
-    if (!built || mesh->indexCount > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
+        : dm1_modern_creature_mesh_build_pose(type, phase, (float)attack, mesh);
+    if (!built || (giggler && (giggler->rest->indexCount != mesh->indexCount ||
+                               mesh->indexCount % 3)) ||
+        mesh->indexCount > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
         capacity < (size_t)mesh->indexCount * 8u) {
         free(mesh);
         return 0;
@@ -438,7 +490,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
                        type == 14 && attack ? 56.0f/49.0f :
                        type == 20 ? (attack ? 1.0f : 26.0f/80.0f) : 1.0f;
     float stretch = 1, centre = 0, lift = 0;
-    if (type == 6 || type == 13 || type == 23) {
+    if (giggler || type == 6 || type == 13 || type == 23) {
         /* F31E/J G603/604 keep their normal scale. Leave 0.01 at the
          * ceiling for taller actors. G623..626 leave 9/5/0/5 rows of
          * shadow below the body and G624 spans a full square.
@@ -446,8 +498,12 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
          * decoded F31 dimensions, including the 97-row G661. */
         const float unit = 0.99f/shared_creatures[asset].height;
         float width, left = INFINITY, right = -INFINITY;
-        if (type != 6) scale = 0.99f/1.8f;
-        if (type == 6) {
+        if (type != 6 && !giggler) scale = 0.99f/1.8f;
+        if (giggler) {
+            /* G591 stretches the lifted heel to the opposite edge
+             * from the claw. G590 and G592 share a tighter stance. */
+            width = (delta == 3 ? 47 : 42)*(0.9f/82);
+        } else if (type == 6) {
             width = (attack ? 60 : 61)*(0.9f/82);
         } else if (type == 13) {
             const int rows = attack ? 90 : delta == 3 ? 93 : 96;
@@ -475,11 +531,16 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         const float heights[] = {58, 43, 59, 43};
         rise = (attack ? 67.0f : heights[delta]) / shared_creatures[asset].height;
     }
+    unsigned giggler_band = 0;
+    const int reverse = giggler && delta == 0;
     for (unsigned i = 0; i < shared_count; ++i) {
         const unsigned index = mesh->indices[i];
         if (index >= mesh->vertexCount) { free(mesh); return 0; }
         const DM1ModernCreatureVertex *v = &mesh->vertices[index];
-        float *out = vertices + (size_t)i * 8u;
+        /* G592 keeps the high elbow on the viewer's right as in
+         * G590. Reflect the rear stance and preserve winding. */
+        unsigned corner = reverse ? i - i%3 + (2 - i%3) : i;
+        float *out = vertices + (size_t)corner * 8u;
         if (v->material >= 4 || !isfinite(v->u) || !isfinite(v->v)) {
             free(mesh);
             return 0;
@@ -547,6 +608,24 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
             out[3] = (slot%4 + 0.5f) / 4;
             out[4] = (slot/4 + 0.5f) / 3;
         }
+        if (giggler) {
+            const DM1ModernCreatureSurface *s = &giggler->surfaces[giggler->corners[i]];
+            if (i%3 == 0) giggler_band = giggler_slot(giggler, i, delta);
+            if (giggler_band == 6) {
+                /* Map the eyes, mouth and tongue across UV seams. */
+                float x = 48*v->x/1.8f, y = 48 - 48*v->y/1.8f;
+                if (delta == 3) {
+                    /* G591 has one lower eye, on the near cheek. */
+                    x = fminf(0, 48*v->z/1.8f - 12);
+                    y -= 1.5f;
+                }
+                out[3] = (432 + 14*fminf(10,fmaxf(-10,x)))/576;
+                out[4] = (288 + 9*fminf(10,fmaxf(-10,y - 17)))/384;
+            } else {
+                out[3] = (144*(giggler_band%4) + 1.5f + 141*s->u)/576;
+                out[4] = (192*(giggler_band/4) + 1.5f + 189*s->v)/384;
+            }
+        }
         if (type == 14 && material == 0) {
             /* 14-vexirk.pipe body_robe and body_sash (Bob parts 437/438).
              * The shared cylindrical V is 1.5 times rest height. Undo
@@ -567,6 +646,11 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         float nx = (cs*v->nx + sn*v->nz) / stretch;
         float ny = v->ny / rise;
         float nz = -sn*v->nx + cs*v->nz;
+        if (reverse) {
+            out[0] = -out[0];
+            nx = -nx;
+        }
+        if (giggler) giggler_fit(delta, out, &nx, &ny);
         if (casting) {
             /* F31E/J G630 spans columns 10..55 and rows 8..21 in red.
              * The right hand reaches further. Move its cuff with it. */
@@ -651,6 +735,29 @@ static float slime_field(float u, float v, int period)
     float bottom = slime_noise(ix, iy+1, period)*(1-a) +
                    slime_noise(ix+1, iy+1, period)*a;
     return top*(1-b) + bottom*b;
+}
+
+/* G0219:1629 and M618+6 give G590..592. The clear index is B.
+ * Use the shared contrast atlas for the cyan/blue arms, brown hide
+ * and green legs. Keep the paired pupils clear of the skin grain. */
+static uint8_t giggler_ink(int x, int y)
+{
+    if (x >= 288 && y >= 192) {
+        float u = (x - 432)/14.0f, v = 17 + (y - 288)/9.0f;
+        float dx = fabsf(u) - 4.1f, dy = v - 14.3f;
+        float eye = dx*dx + dy*dy;
+        if (eye < 1.35f) return 0;
+        if (eye < 4.0f) return dy < -0.65f ? 15 : 13;
+        if (fabsf(u) < 4.8f && fabsf(v - 19.1f + 0.04f*u*u) < 0.78f) return 0;
+        if (v >= 19.1f && v < 22 && fabsf(u + 0.45f*(v - 19)) < 0.97f) return 8;
+        return fabsf(u) + 0.5f*fabsf(v-16) < 7 ? 5 : 3;
+    }
+    static const uint8_t tones[] = {14,4,3,5,6,7};
+    unsigned slot = 4*(y/192) + x/144;
+    const int size = DM1_MODERN_CREATURE_ATLAS_SIZE;
+    int sample = ((y%192)*size/192)*size + (x%144)*size/144;
+    int contrast = dm1_modern_giggler_detail[sample];
+    return tones[(slot & ~1u) + (contrast > (slot & 1 ? 114 : 142))];
 }
 
 /* G584..587 show yellow ridges over a gold and brown shell. Cyan
@@ -970,7 +1077,7 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
         int material = x / 144;
         float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
         float shade;
-        if (type == 0 || type == 1 || type == 3 || type == 4 || type == 6 || type == 8 ||
+        if (type == 0 || type == 1 || type == 2 || type == 3 || type == 4 || type == 6 || type == 8 ||
             type == 13 || type == 16 || type == 17 || type == 22 || type == 23 ||
             (type == 14 && material == 0)) {
             /* C03, C13, C16, C22 and C23 need two extra rows.
@@ -986,6 +1093,7 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
             static const uint8_t muncher_lower[] = {15, 11, 12, 13};
             int row = y / (type == 3 || type == 13 || type == 16 || type == 22 || type == 23 ? 128 : 192);
             int color = type == 0 ? scorpion_ink(material, u, v)
+                      : type == 2 ? giggler_ink(x, y)
                       : type == 6 ? screamer_ink(material, u, v)
                       : type == 14 ? vexirk_tie((x - 1.0f) / 141.0f,
                                                 (y - 1.0f) / 381.0f)

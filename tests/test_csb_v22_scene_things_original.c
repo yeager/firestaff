@@ -842,24 +842,20 @@ static int check_edition(const char *path)
                 slime_aspect != CSB_V22_F31_SWAMP_SLIME_FRONT || !mirrored)
                 goto cleanup;
             rock.creature_type = 2;
-            rock.active_aspects[0] = 0;
-            rock.active_directions = 3u;
-            if (!csb_v22_giggler_aspect_for_group_pc34(
-                    &rock, 1, 0, &giggler_aspect, &mirrored) ||
-                giggler_aspect != CSB_V22_F31_GIGGLER_FRONT) goto cleanup;
-            rock.active_directions = 0u;
-            if (!csb_v22_giggler_aspect_for_group_pc34(
-                    &rock, 1, 0, &giggler_aspect, &mirrored) ||
-                giggler_aspect != CSB_V22_F31_GIGGLER_SIDE) goto cleanup;
-            rock.active_directions = 1u;
-            if (!csb_v22_giggler_aspect_for_group_pc34(
-                    &rock, 1, 0, &giggler_aspect, &mirrored) ||
-                giggler_aspect != CSB_V22_F31_GIGGLER_BACK) goto cleanup;
-            rock.active_aspects[0] = 0x80u;
-            rock.active_directions = 3u;
-            if (!csb_v22_giggler_aspect_for_group_pc34(
-                    &rock, 1, 0, &giggler_aspect, &mirrored) ||
-                giggler_aspect != CSB_V22_F31_GIGGLER_FRONT) goto cleanup;
+            /* G0243:680, F0115:5321-5346 and 5465-5468. G591
+             * reflects only at delta 1. No separate attack aspect. */
+            for (int flags = 0; flags < 4; ++flags) {
+                rock.active_aspects[0] = flags << 6;
+                for (int delta = 0; delta < 4; ++delta) {
+                    CSB_V22_F31_GigglerAspect expected = (delta & 1)
+                        ? CSB_V22_F31_GIGGLER_SIDE : delta == 2
+                        ? CSB_V22_F31_GIGGLER_FRONT : CSB_V22_F31_GIGGLER_BACK;
+                    rock.active_directions = (5 - delta) & 3;
+                    if (!csb_v22_giggler_aspect_for_group_pc34(
+                            &rock, 1, 0, &giggler_aspect, &mirrored) ||
+                        giggler_aspect != expected || mirrored != (delta == 1)) goto cleanup;
+                }
+            }
             rock.creature_type = 3;
             rock.active_aspects[0] = 0;
             if (!csb_v22_wizard_eye_aspect_for_group_pc34(

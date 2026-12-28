@@ -4207,11 +4207,10 @@ Devils close together in a Rockpile group.
 
 ## V2.2 live Giggler verification
 
-The isolated 3D viewport draws original F31 Giggler front/side/back
-images; source GraphicInfo `0x6198` does not select an attack bitmap.
-Verify a live encounter after M11 integration and compare a matching
-original emulator frame. The GPU probe constructs type 2 on a
-Rockpile pose.
+Compare G590..592 against matched emulator frames during a live chase.
+Review the arm angles, silhouette, ground shadow and changes of stride
+as C02 turns. The MINI map 6 check uses a placed group and a selected
+camera. The front, rear and opposite profile use diagnostic directions.
 
 ## V2.2 live Flying Eye height verification
 
@@ -4441,7 +4440,7 @@ Review the shared Bob Red Dragon in a natural CSB encounter. Compare the
 F31 silhouette, scale markings and attack with a matched emulator frame.
 Review the shared Oitu in a natural encounter. Check its active-map
 colors, scale and attack pose against matched source frames.
-Review the shared Giggler, Rockpile, Couatl, Magenta
+Review the shared Rockpile, Couatl, Magenta
 Worm and Grey Lord against matched F31 frames, including close-up
 materials and source-specific placement.
 

@@ -10712,6 +10712,38 @@ The English GPU capture was visually inspected. This verifies the
 isolated viewport path, not a live Swamp Slime encounter or matched
 emulator parity.
 
+## CSB Modern Giggler palette and stride
+
+ReDMCSB `DUNVIEW.C` G0219:1629, F0115:5321–5346,5465–5468 and
+`DUNGEON.C` G0243:680 select G590..592 and reflect G591 at delta 1.
+The F31E/J indexed FNV-1a hashes are `2d2e1f14`, `9ce84f56` and
+`e71a71fd`. The attack bit leaves all three views unchanged.
+
+The shared import has a single material. CSB now reads the corner
+colors and contrast atlas to separate the cyan and blue arms, brown
+hide and green legs. The eyes, mouth and tongue use a local projection
+to keep them together across UV seams. The two Bob stride endpoints
+place the raised foot on opposite sides in G590 and G592. Both rear
+and front keep the high elbow on the viewer's right. Noncentered
+groups use the quarter-square fit. Strict Bob checks passed for the
+shared study and stride guides at −1, 0 and 1 and for all three fitted
+exports. Each watertight export had 2,667 vertices and 5,346 triangles.
+
+Unlit silhouette intersection over union at native pixel centers rose
+from 43.5/34.0/43.9% to 48.0/42.4/47.9% including painted shadows.
+The visible palette sets match G590 and G591. G592 omits black
+from the shadow. The checks cover both arm shades, brown hide, green
+legs and facial details. Arm angles and the floor shadow still differ.
+
+GCC and Clang shared creature tests and the F31E/J scene test passed.
+The original-media GL probe passed on the default driver and with
+software rendering in both editions. It substitutes C02 on a Rockpile
+group, checks both profile directions and restores the original frame
+byte for byte. A separate MINI dungeon check placed the camera at
+(18,26) facing east on map 6 with F0093 sets 4 and 5. Centered group
+`0x1096` at (19,26) faced north. Its reflected profile matched across
+editions, as did the three other directions selected in memory.
+
 ## V2.2 original F31 Giggler in the isolated 3D viewport
 
 ReDMCSB `DUNVIEW.C` G0219:1629 maps creature type 2 to native

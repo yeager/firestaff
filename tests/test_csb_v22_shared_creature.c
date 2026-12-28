@@ -18,6 +18,12 @@ static void check_tie(const uint8_t *texture, const uint8_t rgb[3],
         assert(pixel[c] == (uint8_t)(rgb[c]*(255.0f/63.0f)));
 }
 
+static int giggler_band(const float *vertex)
+{
+    int slot = 4*(int)(2*vertex[4]) + (int)(4*vertex[3]);
+    return slot == 7 ? 6 : slot;
+}
+
 int main(void)
 {
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
@@ -142,6 +148,33 @@ int main(void)
                             reference, capacity, &reference_count));
                     }
                 }
+                if (type == 2) {
+                    const float unit = 0.9f/82;
+                    float low = 1, high = 0;
+                    unsigned bands = 0;
+                    assert(count == 16038);
+                    for (int i = 0; i < count; ++i) {
+                        const float *v = vertices + i*8;
+                        int band = giggler_band(v);
+                        assert(band == giggler_band(vertices + (i-i%3)*8));
+                        bands |= 1u << band;
+                        assert(fabsf(v[0]) <= 24*unit + 0.0001f);
+                        low = fminf(low,v[1]);
+                        high = fmaxf(high,v[1]);
+                    }
+                    assert(bands == (direction ? 0x7fu : 0x3fu));
+                    assert(low == 0 && fabsf(high-48*unit) < 0.0001f);
+                    assert(!csb_v22_shared_creature_build(type, direction, attack,
+                        vertices, count*8u - 1u, &count));
+                    /* G591 is reflected by the viewport. The attack
+                     * flag alone never changes G590, G591 or G592. */
+                    assert(csb_v22_shared_creature_build(type, direction == 1 ? 3 : direction,
+                        0, reference, capacity, &reference_count));
+                    assert(count == reference_count && !memcmp(vertices, reference,
+                        count*8u*sizeof(float)));
+                    assert(csb_v22_shared_creature_build(type, 2, 0,
+                        reference, capacity, &reference_count));
+                }
                 if (type == 6) {
                     const float unit = 0.9f/82;
                     float left = 0, right = 0, top = 0;
@@ -164,13 +197,13 @@ int main(void)
                 }
                 if ((type == 1 || type == 3 || type == 6 || type == 8) && !attack)
                     assert(memcmp(vertices, reference, (size_t)count * 8u * sizeof(float)) == 0);
-                else if (count == reference_count && (direction != 2 || attack))
+                else if (count == reference_count && (direction != 2 || (attack && type != 2)))
                     assert(memcmp(vertices, reference, (size_t)count * 8u * sizeof(float)));
                 for (int i = 0; i < count; ++i) {
                     const float *v = vertices + i*8;
                     const float *front = reference + i*8;
-                    if (!attack && type != 0 && type != 1 && type != 3 && type != 4 &&
-                        type != 6 && type != 8 &&
+                    if (!attack && type != 0 && type != 1 && type != 2 && type != 3 &&
+                        type != 4 && type != 6 && type != 8 &&
                         type != 13 && type != 16 && type != 17 && type != 22 && type != 23) {
                         /* +Z is model forward. Delta 3 means the creature
                          * faces the viewer's right, delta 1 the left. */

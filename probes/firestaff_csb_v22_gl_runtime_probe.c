@@ -780,14 +780,17 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                               type == 23 ? sizeof(chaos) : sizeof(muncher);
     const int rows = type == 14 ? 1 :
                      type == 3 || type == 13 || type == 16 || type == 22 || type == 23 ? 3 : 2;
-    /* G0219:1627,1628,1633,1640 pack clear indices D, B, D and D. */
-    const uint8_t clear = type == 1 ? 11 : type == 0 || type == 6 || type == 13 ? 13 : 4;
+    /* G0219:1627..1629,1633,1640 pack clear indices D, B, B, D and D. */
+    const uint8_t clear = type == 1 || type == 2 ? 11 :
+                          type == 0 || type == 6 || type == 13 ? 13 : 4;
     static const struct {
         int type, item, width, height, delta, attack, min_overlap;
     } poses[] = {
         {0, 584, 100, 84, 2, 0, 61}, {0, 585, 105, 84, 3, 0, 60},
         {0, 586, 104, 70, 0, 0, 64}, {0, 587, 110, 83, 2, 1, 67},
         {1, 588, 53, 64, 2, 0, 86}, {1, 589, 64, 67, 2, 1, 84},
+        {2, 590, 47, 48, 2, 0, 47}, {2, 591, 48, 48, 3, 0, 41},
+        {2, 592, 48, 48, 0, 0, 47},
         {3, 594, 64, 61, 2, 0, 81}, {3, 595, 63, 61, 2, 1, 78},
         {4, 596, 62, 64, 2, 0, 77}, {4, 597, 109, 64, 3, 0, 75},
         {4, 598, 64, 64, 0, 0, 68}, {4, 599, 64, 64, 2, 1, 72},
@@ -811,7 +814,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
     const float unit = 0.9f / 82.0f;
     int ok = 0, checked = 0;
     uint8_t *atlas = NULL;
-    if (type == 0 || type == 6) {
+    if (type == 0 || type == 2 || type == 6) {
         /* These models use continuous UVs. Recover DAC indices
          * from the generated atlas with a distinct red level per ink. */
         uint8_t palette[16][3] = {{0}};
@@ -833,7 +836,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                         type == 13 || type == 23 ? dy_unit : unit;
         int raw_hits = 0, raw_union = 0, yellow = 0, white = 0;
         unsigned source_colors = 0, mesh_colors = 0;
-        int bark = 0, leaves = 0;
+        int bark = 0, leaves = 0, arms = 0;
         int red = 0, sclera = 0, silver = 0;
         int gold = 0, different = 0, intersection = 0, combined = 0, yellow_hits = 0, dark = 0;
         if (!vertices ||
@@ -890,6 +893,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 silver += projected == 13 && source == 13;
                 bark += projected == source && (source == 3 || source == 5);
                 leaves += projected == source && (source == 6 || source == 7);
+                arms += projected == source && (source == 4 || source == 14);
                 yellow += projected == 11;
                 white += projected == 15;
             }
@@ -911,6 +915,15 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                    item, intersection, combined, mesh_colors, source_colors, gold, yellow_hits, sclera);
             if (mesh_colors != source_colors || gold < 300 || yellow_hits < 40 ||
                 (delta == 2 && sclera < 4)) goto done;
+        } else if (type == 2) {
+            /* The rear's black pixels belong to the painted shadow.
+             * G590 and G591 show the pupils, grey rims and tongue. */
+            printf("CSB Giggler G%d: overlap=%d/%d colors=%04x/%04x hide=%d arms=%d legs=%d\n",
+                   item, intersection, combined, mesh_colors, source_colors, bark, arms, leaves);
+            if (mesh_colors != (delta ? source_colors : source_colors & ~1u) ||
+                bark < 40 || arms < 44 || leaves < 21 ||
+                (delta && (dark < 2 || silver < 2)) ||
+                (delta == 2 && (red < 2 || sclera < 4))) goto done;
         } else if (type == 6) {
             printf("CSB Screamer G%d: overlap=%d/%d bark=%d leaves=%d collar=%d dark=%d\n",
                    item, intersection, combined, bark, leaves, yellow_hits, dark);
@@ -956,11 +969,12 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
             if (item == 599 && (yellow < 130 || white < 150)) goto done;
         }
         if (100*intersection < poses[pose].min_overlap*combined) goto done;
-        if ((type == 3 || type == 6) && !check_quarter_placement(type, vertices, count))
+        if ((type == 2 || type == 3 || type == 6) && !check_quarter_placement(type, vertices, count))
             goto done;
         ++checked;
     }
-    ok = checked == (type == 14 ? 1 : type == 1 || type == 3 || type == 6 || type == 8 ? 2 : 4);
+    ok = checked == (type == 14 ? 1 : type == 2 ? 3 :
+                     type == 1 || type == 3 || type == 6 || type == 8 ? 2 : 4);
 done:
     free(atlas);
     free(vertices);
@@ -5048,7 +5062,7 @@ int main(int argc, char **argv)
             }
             /* F0115 reflects the side for delta 1. The front and
              * attack bits have different rules for these groups. */
-            if (types[type] == 0 || types[type] == 4 || types[type] == 6 ||
+            if (types[type] == 0 || types[type] == 2 || types[type] == 4 || types[type] == 6 ||
                 types[type] == 13 || types[type] == 16 ||
                 types[type] == 17 || types[type] == 22 || types[type] == 23) {
                 size_t flipped[3] = {0};
@@ -5065,15 +5079,17 @@ int main(int argc, char **argv)
                     }
                     for (i = 0; i < pixels; i += 4u)
                         flipped[pose] += memcmp(saved + i, first + i, 3u) != 0;
-                    /* G0243:683,685,710,730 ignore 0x40 on the front.
+                    /* G0243:680,683,685,710,730 ignore 0x40 on the front.
+                     * C02 has no attack aspect.
                      * C06 has no separate side image to reflect. */
-                    int unchanged = types[type] == 6 ? pose != 2 :
+                    int unchanged = types[type] == 2 ? pose != 1 :
+                        types[type] == 6 ? pose != 2 :
                         (types[type] == 4 || types[type] == 16 || types[type] == 23) && pose == 0;
                     if (unchanged ? flipped[pose] != 0 : flipped[pose] < 100)
                         goto cleanup;
                 }
                 printf("CSB %s front/side/attack flips=%zu/%zu/%zu\n",
-                       types[type] == 0 ? "Giant Scorpion" :
+                       types[type] == 0 ? "Giant Scorpion" : types[type] == 2 ? "Giggler" :
                        types[type] == 4 ? "Hellhound" : types[type] == 6 ? "Screamer" :
                        types[type] == 13 ? "Couatl" :
                        types[type] == 16 ? "Ant Man" : types[type] == 22 ? "Viper Demon" :
@@ -5876,13 +5892,14 @@ int main(int argc, char **argv)
             if (runtime->active_group_state[slot].valid &&
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) giggler = &runtime->active_group_state[slot];
-        if (!giggler || giggler->aspect[0] & 0xc0u) goto cleanup;
+        if (!giggler || giggler->aspect[0] & 0xc0u ||
+            !check_slot_projection(graphics, graphics_size, 2)) goto cleanup;
         old_directions = giggler->directions;
         record[4] = 2u; /* ReDMCSB DUNVIEW.C G0219:1629 Giggler. */
         for (pose = 0; pose < 3; ++pose) {
+            const int delta = pose == 0 ? 2 : pose == 1 ? 3 : 0;
             giggler->directions = (old_directions & ~3u) |
-                                  (unsigned)(pose == 0 ? 3 :
-                                             pose == 1 ? 0 : 1);
+                                  ((runtime->party_dir + 4 - delta) & 3);
             if (!csb_v22_gl_viewport_draw(
                     &viewport, profile, runtime, initial_palette,
                     view_projection, first, pixels, WIDTH * 4,
