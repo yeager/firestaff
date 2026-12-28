@@ -6794,3 +6794,9 @@ Its 00203392 callback receives the eight-byte command packet, two writable
 words containing the device response and R6 set to one for the source
 transfer mode. The helper decodes the three output values in source order.
 The device service remains a host callback.
+
+The composed native tick verifier also enables all eight dispatch entries
+in the same iteration, with the work area placed in each WRAM bank.
+It compares the return value, callback order and both RAM images with
+retail SH-2 execution. Individual state and error paths remain covered by
+the separate slot comparisons.

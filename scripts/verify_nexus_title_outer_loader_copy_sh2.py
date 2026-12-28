@@ -1066,7 +1066,7 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                     saved_pr, pointer = self.pr, self.r[5]
                     handler, actual_pointer = self.slot_dispatch(self.r[4], pointer)
                     self.pr = saved_pr
-                    if handler in (0x00207da0, 0x00207f56, 0x00207fe4, 0x002080f8, 0x0020821c):
+                    if handler in (0x00207da0, 0x00207f56, 0x00207fe4, 0x002080f8, 0x0020821c, 0x00207e02, 0x002083f4):
                         saved_pr = self.pr
                         if handler == 0x00207da0:
                             self.r[0] = self.slot_one_service(actual_pointer, respond)
@@ -1074,6 +1074,10 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                             self.r[0] = self.slot_three_service(actual_pointer, respond)
                         elif handler == 0x00207fe4:
                             self.r[0] = self.slot_four_service(actual_pointer, respond)
+                        elif handler == 0x00207e02:
+                            self.r[0] = self.slot_two_service(actual_pointer, respond)
+                        elif handler == 0x002083f4:
+                            self.r[0] = self.slot_six_service(actual_pointer, respond)
                         elif handler == 0x0020821c:
                             self.r[0] = self.slot_seven_service(actual_pointer, respond, native_query=True)
                         else:
@@ -3143,6 +3147,45 @@ def main():
                         f"result={result.value}/{expected} "
                         f"low={[(i, ram[i], machine.low[i]) for i in range(len(ram)) if ram[i] != machine.low[i]][:20]} "
                         f"high={[(i, hr[i], machine.high[i]) for i in range(len(hr)) if hr[i] != machine.high[i]][:20]}")
+            for address in (0x00280000, 0x06080000):
+                seed = bytearray(before)
+                seed[0x10:0x10+len(swtchr)] = swtchr
+                high_case = bytearray(high_seed)
+                seed[0x9640:0x9644] = address.to_bytes(4, "big")
+                seed[0x9644:0x9648] = bytes(4)
+                seed[0x963c:0x9640] = bytes(4)
+                storage = seed if address < 0x06000000 else high_case
+                storage[0x80000:0x8036c] = bytes(0x36c)
+                for off, value in ((88, 1), (0x304, 3), (0x30c, 4), (0x328, 4),
+                                   (0x338, 5), (0x348, 6), (0x1e0, 1), (0x360, 6)):
+                    storage[0x80000+off:0x80004+off] = value.to_bytes(4, "big")
+                def respond_all(target, arg, count):
+                    return 0, count
+                machine = SwtchrStatusMachine(seed, high_case)
+                expected = machine.tick_full(respond_all, {0x00204d18: 0, 0x002032ea: 0},
+                                             native_helpers=True)
+                ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                calls = []
+                @tick_invoke_type
+                def all_call(_ctx, event, packet, count, hp, lp, result):
+                    call = event.contents
+                    calls.append((call.target, call.r4, count[0] if count else None,
+                                  ctypes.string_at(packet, 8) if packet else None))
+                    result[0] = 0
+                    return 1
+                result = ctypes.c_uint32()
+                normalized = [(0x002032ea if c[0] == 0x00208572 else c[0], c[1], c[2], None)
+                              if len(c) == 3 else
+                              (0x002032ea if c[0] == 0x00208572 else c[0], *c[1:])
+                              for c in machine.calls]
+                if (not native_tick(swtchr, len(swtchr), hr, len(hr), ram, len(ram),
+                                    all_call, None, ctypes.byref(result)) or
+                    result.value != expected or calls != normalized or bytes(ram) != machine.low or
+                    bytes(hr) != machine.high):
+                    raise ValueError(f"SWTCHR all-slot tick differs: {result.value}/{expected} "
+                                     f"{calls}/{normalized}")
+            print("PASS: SWTCHR all-slot native tick against retail SH-2")
             print("PASS: SWTCHR native slot and status helpers against retail SH-2")
             print("PASS: SWTCHR full tick routing and loop against retail SH-2")
             tick_error = lib.swtchr_tick_error
