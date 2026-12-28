@@ -6158,3 +6158,7 @@ PBR, planar water, atmospheric depth and camera focus paths only after
 source-owned scene geometry is available. The experimental GPU preview
 does not establish playable Modern coverage. See
 [Modern lighting](docs/design/MODERN_3D_LIGHTING.md).
+
+Verify DM2 interface transitions on natural sensor-bearing floors, including
+sound-enabled sensors and resumed mutable maps. Seeded type 1/2 timer
+transactions are covered; other actuator and creature interactions remain open.

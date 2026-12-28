@@ -12,6 +12,9 @@ extern int dm2_v1_runtime_test_interface_fixture(int);
 extern int dm2_v1_runtime_test_interface_window(int);
 extern int dm2_v1_runtime_test_interface_sound(int *, int *, int *);
 extern int dm2_v1_runtime_test_interface_sound_seed(void);
+extern int dm2_v1_runtime_test_interface_sensors(int);
+extern int dm2_v1_runtime_test_interface_sensor_timer(int, int, int, int);
+extern uint32_t dm2_v1_runtime_test_timer_queue_fingerprint(void);
 extern int dm2_v1_runtime_test_clear_hand_cooldown(int, int);
 extern int dm2_v1_runtime_test_hand_menu_slot(int, int, int);
 
@@ -100,6 +103,30 @@ int main(int argc, char **argv)
             goto done;
         }
         REQUIRE(dm2_v1_runtime_test_interface_fixture(2));
+        if (strcmp(argv[1], "sensors") == 0 || strcmp(argv[1], "sensor-sound") == 0) {
+            int reject = strcmp(argv[1], "sensor-sound") == 0;
+            uint32_t before;
+            REQUIRE(dm2_v1_runtime_test_interface_sensors(reject));
+            REQUIRE(dm2_v1_runtime_test_clear_hand_cooldown(0, 0));
+            before = dm2_v1_runtime_test_timer_queue_fingerprint();
+            if (reject) {
+                REQUIRE(!dm2_v1_runtime_proceed_hand_command(menu, &receipt));
+                REQUIRE(receipt.fail_closed && !receipt.interface_loaded);
+                REQUIRE(dm2_v1_runtime_test_timer_queue_fingerprint() == before);
+                REQUIRE(dm2_v1_runtime_get_party_pose(&map, &px, &py, &dir));
+                REQUIRE(map == old_map && px == old_x && py == old_y && dir == old_dir);
+            } else {
+                REQUIRE(dm2_v1_runtime_proceed_hand_command(menu, &receipt));
+                REQUIRE(receipt.interface_loaded && !receipt.fail_closed);
+                REQUIRE(dm2_v1_runtime_get_party_pose(&map, &px, &py, &dir));
+                REQUIRE(map > 0 && dir == old_dir);
+                REQUIRE(dm2_v1_runtime_test_interface_sensor_timer(old_map, 7, 9, 1) == 1);
+                REQUIRE(dm2_v1_runtime_test_interface_sensor_timer(map, 8, 10, 0) == 1);
+            }
+            puts("PASS: interface floor sensor transaction");
+            ok = 1;
+            goto done;
+        }
         REQUIRE(dm2_v1_runtime_test_clear_hand_cooldown(0, 0));
         REQUIRE(dm2_v1_runtime_proceed_hand_command(menu, &receipt));
         REQUIRE(receipt.interface_loaded && !receipt.fail_closed);

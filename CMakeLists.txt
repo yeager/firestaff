@@ -23221,6 +23221,15 @@ endif()
         ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
         LABELS "dm2;dos;engage;real-media;seeded")
 
+    foreach(mode IN ITEMS sensors sensor-sound)
+        add_test(NAME dm2_v1_dos_interface_${mode}_real_media
+            COMMAND test_dm2_v1_dos_engage_interface_real_media ${mode})
+        set_tests_properties(dm2_v1_dos_interface_${mode}_real_media PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+            LABELS "dm2;dos;engage;real-media;seeded")
+    endforeach()
+
     add_executable(test_dm2_v1_dos_interface_clear_targets_real_media
         tests/test_dm2_v1_dos_interface_clear_targets_real_media.c
         $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>)

@@ -5341,3 +5341,14 @@ SKW_QUEUE_NOISE_GEN2. The original-media New Game test verifies the movement
 with a private two-entry sound binding and checks the selected sample, priority
 and volume. Cross-map and rejected-actuator cases also pass. The binding is
 synthetic and does not establish audible playback or retail sample availability.
+
+## DOS interface floor sensors
+
+Interface movement now plans supported DB3 type 1/2 floor transitions
+before committing the party move, using the same sensor planner as walking.
+SKWINDOS/dm2bya.cpp:3397-3426 and SKULLWIN/c_moverec.cpp:1790-1914
+describe the transition and sensor dispatch. Seeded DOS original-media tests
+verify source departure and destination arrival timers across maps and
+rollback when a sensor requires unsupported sound. The sensors are private
+test records. Other actuator types, creature interactions, resumed mutable
+maps and natural-play equivalence remain unverified.
