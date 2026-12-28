@@ -44391,8 +44391,12 @@ int csb_v1_runtime_set_leader(CSB_V1_RuntimeProfile *profile,
         if (champion_index >= 0) {
             profile->party_state.Champions[champion_index].Load =
                 (uint16_t)(profile->party_state.Champions[champion_index].Load + weight);
-            profile->party_state.Champions[champion_index].Attributes |=
-                CSB_V1_CHAMPION_ATTRIBUTE_LOAD | 0x0080u | CSB_V1_CHAMPION_ATTRIBUTE_ICON;
+            /* CLIKCHAM.C F0368 updates the leader and held-object load
+             * even for G0299, but skips the new leader's DrawState flags
+             * while that champion is the open mirror candidate. */
+            if (champion_index + 1 != profile->candidate_champion_ordinal)
+                profile->party_state.Champions[champion_index].Attributes |=
+                    CSB_V1_CHAMPION_ATTRIBUTE_LOAD | 0x0080u | CSB_V1_CHAMPION_ATTRIBUTE_ICON;
         }
     }
     if (champion_index < 0) {

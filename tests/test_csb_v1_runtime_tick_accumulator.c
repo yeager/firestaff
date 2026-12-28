@@ -29,6 +29,7 @@
 #include "csb_v1_dungeon_loader_pc34_compat.h"
 #include "csb_v1_dungeon_world_pc34_compat.h"
 #include "memory_combat_pc34_compat.h"
+#include "memory_champion_state_pc34_compat.h"
 #include "memory_runtime_dynamics_pc34_compat.h"
 #include "memory_creature_ai_pc34_compat.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
@@ -25908,6 +25909,81 @@ done:
 /* GROUP.C F0193 obtains the attacking C04 through F0175 and uses its
  * current creature count. Keep the authentic linked record and change only
  * its behavior nibble to model the attack entry point. */
+/* F0368 skips only the new candidate's DrawState flags. Use original
+ * F31 mirror records, then exercise the leader selector independently of
+ * the host panel. No game media is written. */
+static int test_original_f0368_candidate(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    struct GameWorld_Compat *world = calloc(1, sizeof(*world));
+    struct ChampionMirrorCatalog_Compat *catalog = calloc(1, sizeof(*catalog));
+    struct ChampionState_Compat champion;
+    uint8_t bytes[32684];
+    unsigned checksum = 0;
+    int ok = 0, appended = 0, initialized = 0, stage = 0;
+    FILE *source = fopen(path, "rb");
+    if (!source) { free(world); free(catalog); return 77; }
+    if (!world || !catalog || fseek(source, 10092, SEEK_SET) ||
+        fread(bytes, 1, sizeof(bytes), source) != sizeof(bytes)) {
+        fclose(source); free(world); free(catalog); return 1;
+    }
+    fclose(source);
+    stage = 1;
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes))) goto done;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    stage = 2;
+    csb_v1_dungeon_set_current(&d);
+    csb_v1_runtime_init(&p, NULL);
+    initialized = 1;
+    p.dungeon_handle = &d;
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    if (!F0882_WORLD_InitFromAuthenticatedRuntimeDungeonBodyBuffer_Compat(
+            d.raw_data, d.raw_size - 2, (uint32_t)d.ornament_random_seed, world))
+        goto done;
+    stage = 3;
+    if (!world->things || F0652_CHAMPION_BuildMirrorCatalog_Compat(
+            world->things, catalog) < 1) goto done;
+    stage = 4;
+    for (int i = 0; i < 2 && catalog->count > 0; ++i) {
+        memset(&champion, 0, sizeof(champion));
+        if (F0675_CHAMPION_MirrorCatalogCopyRecord_Compat(
+                catalog, catalog->records[i % catalog->count].mirrorOrdinal, &champion) &&
+            F0634_CHAMPION_HasValidEncodedMirrorFields_Compat(&champion) &&
+            csb_v1_runtime_append_mirror_candidate_source_compat(&p, &champion) == 0)
+            ++appended;
+    }
+    stage = 5;
+    if (appended != 2 || csb_v1_runtime_set_leader(&p, -1) ||
+        csb_v1_runtime_set_candidate_champion_ordinal(&p, 1)) goto done;
+    stage = 6;
+    p.party_state.Champions[0].Attributes = 0;
+    p.party_state.Champions[1].Attributes = 0;
+    ok = csb_v1_runtime_set_leader(&p, 0) == 0 &&
+        p.leader_index == 0 && p.party_state.LeaderIndex == 0 &&
+        p.party_state.Champions[0].Direction == (p.party_dir & 3) &&
+        p.party_state.Champions[0].Attributes == 0 &&
+        csb_v1_runtime_set_leader(&p, 1) == 0 &&
+        p.leader_index == 1 &&
+        (p.party_state.Champions[0].Attributes & (CSB_V1_CHAMPION_ATTRIBUTE_LOAD | 0x0080u)) ==
+            (CSB_V1_CHAMPION_ATTRIBUTE_LOAD | 0x0080u) &&
+        (p.party_state.Champions[1].Attributes &
+            (CSB_V1_CHAMPION_ATTRIBUTE_LOAD | 0x0080u | CSB_V1_CHAMPION_ATTRIBUTE_ICON)) ==
+            (CSB_V1_CHAMPION_ATTRIBUTE_LOAD | 0x0080u | CSB_V1_CHAMPION_ATTRIBUTE_ICON);
+done:
+    if (!ok) fprintf(stderr, "stage=%d count=%d appended=%d leader=%d candidate=%d flags=%x,%x\n", stage, catalog->count, appended, initialized ? p.leader_index : -9, initialized ? p.candidate_champion_ordinal : -9, initialized ? p.party_state.Champions[0].Attributes : 0, initialized ? p.party_state.Champions[1].Attributes : 0);
+    F0883_WORLD_Free_Compat(world);
+    if (initialized) { p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); }
+    csb_v1_dungeon_free(&d);
+    free(world); free(catalog);
+    printf("F0368 original candidate redraw ownership: %s\n", ok ? "PASS" : "FAIL");
+    return ok ? 0 : 1;
+}
+
 static int test_original_f0193_group_owner(const char *path)
 {
     CSB_V1_DungeonData d = {0};
@@ -28541,6 +28617,8 @@ int main(int argc, char **argv)
         return test_original_f0217_door(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0349-floor-food") == 0)
         return test_original_f0349_floor_food(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0368-candidate") == 0)
+        return test_original_f0368_candidate(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0193-group-owner") == 0)
         return test_original_f0193_group_owner(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0193-queued-append") == 0)

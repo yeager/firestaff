@@ -18619,3 +18619,19 @@ is requested only for the selected action-hand scroll or chest, and
 that ready-hand theft and inactive inventory do not request it. This test
 does not exercise the complete SDL panel presentation or a natural theft.
 The focused M11 target also compiled and linked.
+
+
+## CSB F0368 candidate leader redraw ownership
+
+CLIKCHAM.C F0368:51-68 assigns the leader and transfers the held
+object's load even for the open G0299 candidate. It requests the new
+leader's icon, load and name redraw only when that champion is not the
+candidate. The CSB runtime now preserves that distinction without clearing
+existing candidate flags or suppressing the previous leader's redraw.
+
+The focused original F31E MINI.DAT test imports a decoded mirror record
+into a controlled party and exercises candidate and ordinary leader
+selection. It checks direction, leader identity and both redraw owners.
+The previous runtime fails the candidate flag check. The fixture reuses
+the single decoded mirror record and does not establish a natural
+candidate-panel death or full SDL presentation.
