@@ -15202,3 +15202,9 @@ GPT-6.3 Astra authored the Bob model from the original contour, excluding
 the cast shadow. The lens is opaque. Geometry, export, original floor and
 staged flight passed on default and software GL. Close views and natural
 throws remain open.
+
+## CSB F31J northern corridor poses
+
+Eight representative camera overrides match Tsugaru-validated indexed
+rasters. All 20 captured frames matched across 609,280 pixels. The route
+regression passed. These static poses do not establish saved-state replay.

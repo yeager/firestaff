@@ -104,6 +104,30 @@ def main():
                     len(raster) != 224 * 136 or max(raster) > 15 or
                     hashlib.sha256(raster).hexdigest() != digest):
                 raise AssertionError(f"F31J stair pose {(x, y, direction)} changed")
+        # A separate saved-game capture follows the northern corridor and
+        # turns at its end. At these poses the original new-game map matches
+        # the capture with the live page-1 palette. This checks static
+        # viewport composition without claiming saved-state replay.
+        japanese_north_poses = (
+            ((13, 11, 0), "13b3a198e7db339b0b96b82392f8abe14b828781e6c88666fb3a341f95932f58"),
+            ((14, 11, 0), "b02c106f25cf30e834d67200978b7d188d1b46d0a3483f29585314ddcff774c0"),
+            ((14, 9, 0), "74f088debfeb6915efb793a65a244064d9146206b6f763b050c8665e78bbf6a3"),
+            ((14, 7, 0), "ead5092fd385437720997542d2272c6fe539c051ab0bba05fca54a1b7ca797ef"),
+            ((14, 5, 0), "270a95887012f59395e87003b12d4c7f7a7d64c2147afd33b78f0f59a77d5fa0"),
+            ((14, 3, 0), "80c4635b3c13303cf9d50197b5ebc3c92fb99c1d0d1d0846bf92e1ebe662dafa"),
+            ((14, 1, 1), "80cccfb9e73f7c9117a5c7d1b6fd3a2cab39761c0a959c772fae0f212bcf0060"),
+            ((15, 1, 0), "5aef71518ba6742b96cdecdcb723dc0f2f50830c4c7e651dc18c91ae33cd4d0e"),
+        )
+        for i, ((x, y, direction), digest) in enumerate(japanese_north_poses):
+            output = Path(directory) / f"japanese-north-{i}.raw"
+            run = subprocess.run(
+                [probe, "ja", data, "--new-game", str(output),
+                 str(x), str(y), str(direction)], capture_output=True, text=True, check=True)
+            raster = output.read_bytes()
+            if (run.stdout.strip() != f"level=0 x={x} y={y} direction={direction}" or
+                    len(raster) != 224 * 136 or max(raster) > 15 or
+                    hashlib.sha256(raster).hexdigest() != digest):
+                raise AssertionError(f"F31J northern pose {(x, y, direction)} changed")
         # Tsugaru reached (17,6) east via normal movement. Its complete
         # viewport matched this canonical raster, including the door button
         # whose native framebuffer uses palette registers 0x10..0x1f.
