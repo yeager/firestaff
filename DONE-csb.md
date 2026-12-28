@@ -19541,3 +19541,17 @@ The F31E/J projection matches all 5,952 source samples, compared with
 5,700 triangles and 264 closed positive components. Default and software
 GL tests cover attack rendering, mirroring and restoration. Natural
 attack timing and the inferred depth remain unverified.
+
+## CSB Modern 32:9 presentation check
+
+The original F31E/J wide presentation tests pass on the default and
+software GL drivers. They compare the SDL output with the controlled
+world and original movement panel, and verify pointer routing and lazy
+capture. The extent test separately accepts 7680x2160.
+
+A three-frame F31E corridor benchmark at 3840x1080 on local Mesa measured
+shared-path median completion times of 21.31 ms at 70% scene scale without
+temporal effects, 29.23 ms with temporal effects, 40.56 ms at 85% with
+temporal effects, and 57.83 ms at native scene scale with temporal effects.
+The benchmark includes a GL completion wait. These short static samples
+do not establish sustained performance or visual quality on a 32:9 display.
