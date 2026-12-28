@@ -16995,3 +16995,17 @@ four poses. The controlled probe exercised both side directions and the
 independent front and attack flip bits, then restored the previous frames
 exactly. Front and attack captures from the substituted F31E group were
 reviewed. A natural encounter remains open.
+## CSB generated groups and floor sensors
+
+F0185 places a group through F0267. F0264 distinguishes levitating
+creatures, and F0276 processes floor sensors for a nonlevitating group
+before F0163 appends it to the square list. Generated groups now retain
+the existing list order and process the applicable creature sensors.
+
+A controlled original F31E dungeon test moves a C002 onto a C006 square.
+A nonlevitating generation disables the once-only C002 and queues its
+effect, while a levitating generation leaves it untouched. The test
+also checks the group is at the list tail. The previous runtime fails
+the nonlevitating case. The full local accumulator suite passed after
+updating its list-order expectations to match F0163. This does not
+establish natural encounter timing or all floor-sensor interactions.

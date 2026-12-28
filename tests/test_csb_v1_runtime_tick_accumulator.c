@@ -5021,7 +5021,7 @@ static void test_csb_f0245_generator_shared_stream(void)
         } else {
             CHECK(p.csbwin_random_seed == expected &&
                   test_get_le16(raw, 88) == creature->baseHealth * 7 + jitter &&
-                  test_get_le16(raw, 66) == (4u << 10),
+                  test_get_le16(raw, 74) == (4u << 10),
                   "F0185 uses shared RNG, map difficulty and edition capacity");
         }
         p.dungeon_handle = NULL;
@@ -5243,10 +5243,11 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
     type_data = (uint16_t)(raw[76] | ((uint16_t)raw[77] << 8));
     CHECK((type_data & 0x007fu) == 0u && (type_data >> 7) == 9u,
           "C05 C006 generator disables sensor while preserving creature data");
-    CHECK((uint16_t)(raw[66] | ((uint16_t)raw[67] << 8)) == (uint16_t)(4u << 10),
-          "C05 C006 generator links the materialized group at the square head");
-    CHECK((uint16_t)(raw[82] | ((uint16_t)raw[83] << 8)) == (uint16_t)(2u << 10),
-          "materialized group preserves the previous textstring chain as Next");
+    CHECK(test_get_le16(raw, 66) == (uint16_t)(2u << 10) &&
+              test_get_le16(raw, 74) == (uint16_t)(4u << 10),
+          "F0163 appends the generated group after the existing text and sensor");
+    CHECK(test_get_le16(raw, 82) == THING_ENDOFLIST,
+          "materialized group terminates the square list");
     CHECK(profile.csbwin_random_seed == generationRng.seed,
           "generated group consumes F0183/F0179 draws after health");
     CHECK(raw[86] == 9u,
@@ -25766,6 +25767,126 @@ static int test_original_f0373_alcove_group_guard(const char *path)
  * and the two leading destination cells before F0267 commits movement. */
 /* F0245 -> F0185 -> F0267. The original C006 is activated with
  * controlled occupancy; only the private in-memory dungeon is changed. */
+static int test_original_f0245_generated_floor_sensor(const char *path)
+{
+    CSB_V1_DungeonData d;
+    uint8_t bytes[32684];
+    FILE *f = fopen(path, "rb");
+    int level = -1, x = -1, y = -1, generator = -1;
+    int sensor = -1, sl = -1, sx = -1, sy = -1, levitating = -1;
+    unsigned checksum = 0;
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu) return 1;
+    for (int type = 0; type < 27; ++type) {
+        const struct CreatureBehaviorProfile_Compat *c = CREATURE_GetProfile_Compat(type);
+        if (c && (c->attributes & CREATURE_ATTR_MASK_LEVITATION)) {
+            levitating = type; break;
+        }
+    }
+    for (int mode = 0; mode < 2; ++mode) {
+        CSB_V1_RuntimeProfile p;
+        struct DM1_Event_V1 event;
+        const uint8_t *r;
+        int size;
+        memset(&d, 0, sizeof(d));
+        if (csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) != 0 ||
+            csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+            csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) return 1;
+        csb_v1_dungeon_set_current(&d);
+        if (mode == 0) {
+            for (int l = 0; l < d.level_count; ++l)
+                for (int xx = 0; xx < d.level_widths[l]; ++xx)
+                    for (int yy = 0; yy < d.level_heights[l]; ++yy) {
+                        int t = csb_v1_dungeon_get_first_thing(&d, l, xx, yy);
+                        int candidate = -1, only_fixtures = 1;
+                        for (int n = 0; n < 128 && t >= 0 &&
+                             t != THING_ENDOFLIST && t != THING_NONE; ++n) {
+                            int type;
+                            r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)t, &type, NULL, &size);
+                            if (!r || size < 2) { only_fixtures = 0; break; }
+                            if (type >= THING_TYPE_GROUP) only_fixtures = 0;
+                            if (type == THING_TYPE_SENSOR && size >= 8) {
+                                int st = test_get_le16(r, 2) & 127;
+                                if (st == 6) candidate = t;
+                                if (st == 2 && sensor < 0) {
+                                    sensor = t; sl = l; sx = xx; sy = yy;
+                                }
+                            }
+                            t = test_get_le16(r, 0);
+                        }
+                        if (level < 0 && candidate >= 0 && only_fixtures &&
+                            ((csb_v1_dungeon_get_raw_square(&d, l, xx, yy) >> 5) & 7) == 1) {
+                            level = l; x = xx; y = yy; generator = candidate;
+                        }
+                    }
+        }
+        if (level < 0 || sensor < 0 || generator < 0 || levitating < 0) goto fail;
+        csb_v1_dungeon_set_current_level(level);
+        if (csb_dungeon_move_thing_between_levels_default(
+                (uint16_t)sensor, sl, sx, sy, level, x, y) != 0) goto fail;
+        r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)sensor, NULL, NULL, &size);
+        if (!r || size < 8) goto fail;
+        /* Once-only C002 sends a SET to the corridor itself. */
+        test_put_le16(d.raw_data, (int)(r - d.raw_data) + 2, 2u);
+        test_put_le16(d.raw_data, (int)(r - d.raw_data) + 4, 4u | (1u << 7));
+        test_put_le16(d.raw_data, (int)(r - d.raw_data) + 6, (x << 6) | (y << 11));
+        r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)generator, NULL, NULL, &size);
+        if (!r || size < 8) goto fail;
+        test_put_le16(d.raw_data, (int)(r - d.raw_data) + 2,
+                      ((mode ? levitating : 9) << 7) | 6u);
+        test_put_le16(d.raw_data, (int)(r - d.raw_data) + 4, 4u);
+        csb_v1_runtime_init(&p, NULL);
+        p.dungeon_handle = &d; p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+        p.current_level = level; p.party_x = -1; p.party_y = -1;
+        p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 123;
+        memset(&event, 0, sizeof(event));
+        event.map_time = DM1_MAP_TIME_MAKE(level, p.game_time);
+        event.type = DM1_EVENT_CORRIDOR; event.b_mapX = x; event.b_mapY = y;
+        event.c_effect = DM1_EFFECT_SET;
+        if (csb_v1_runtime_add_timeline_event(&p, &event) < 0 ||
+            !csb_v1_runtime_tick_v1(&p)) goto fail_profile;
+        {
+            int t = csb_v1_dungeon_get_first_thing(&d, level, x, y);
+            int saw_sensor = 0, saw_group = 0;
+            for (int n = 0; n < 128 && t >= 0 &&
+                 t != THING_ENDOFLIST && t != THING_NONE; ++n) {
+                int type;
+                const uint8_t *entry = csb_v1_dungeon_get_thing_record(
+                    &d, (uint16_t)t, &type, NULL, &size);
+                if (!entry || size < 2) goto fail_profile;
+                if (t == sensor && !saw_group) saw_sensor = 1;
+                if (type == THING_TYPE_GROUP) {
+                    saw_group = 1;
+                    if (test_get_le16(entry, 0) != THING_ENDOFLIST) goto fail_profile;
+                }
+                t = test_get_le16(entry, 0);
+            }
+            if (!saw_sensor || !saw_group) goto fail_profile;
+        }
+        r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)sensor, NULL, NULL, &size);
+        if (!r || (test_get_le16(r, 2) & 127u) != (mode ? 2u : 0u) ||
+            count_queued_event_type(&p, DM1_EVENT_CORRIDOR) != (mode ? 0 : 1) ||
+            count_queued_event_type(&p, DM1_EVENT_UPDATE_BEHAVIOR_GROUP) != 1)
+            goto fail_profile;
+        p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
+        csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+        continue;
+fail_profile:
+        fprintf(stderr, "F0245 generated floor sensor failed mode %d at %d,%d,%d\n", mode, level, x, y);
+        p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
+fail:
+        csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d); return 1;
+    }
+    puts("Original CSB generated nonlevitating groups trigger C002; levitating groups do not.");
+    return 0;
+}
+
 static int test_original_f0245_occupied_generator(const char *path)
 {
     CSB_V1_DungeonData d;
@@ -26887,6 +27008,8 @@ int main(int argc, char **argv)
         return test_original_self_teleporter_arrival(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0366-map-context") == 0)
         return test_original_f0366_map_context(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0245-generated-floor-sensor") == 0)
+        return test_original_f0245_generated_floor_sensor(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0245-occupied-generator") == 0)
         return test_original_f0245_occupied_generator(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0266-party-crossing") == 0)

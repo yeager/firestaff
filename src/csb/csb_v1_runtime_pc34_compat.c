@@ -30454,7 +30454,6 @@ static void csb_v1_runtime_materialize_corridor_generator_group(
     struct GeneratorResult_Compat result;
     struct RngState_Compat rng;
     CSB_V1_F0185GeneratedGroupReceiptPc34 admission;
-    uint16_t previous_first;
     uint16_t group_thing;
     uint16_t group_flags;
     int group_index;
@@ -30552,7 +30551,6 @@ static void csb_v1_runtime_materialize_corridor_generator_group(
             admission.allocated_group_record_fnv1a) {
         return;
     }
-    previous_first = csb_v1_runtime_read_u16(first_thing_ptr);
     group_thing = admission.allocated_group_thing;
     csb_v1_runtime_write_u16(group_record + 0, THING_ENDOFLIST);
     csb_v1_runtime_write_u16(group_record + 2, 0xFFFEu);
@@ -30584,8 +30582,15 @@ static void csb_v1_runtime_materialize_corridor_generator_group(
             record->mapY, 0);
         return;
     }
-    csb_v1_runtime_write_u16(group_record + 0, previous_first);
-    csb_v1_runtime_write_u16(first_thing_ptr, group_thing);
+    /* MOVESENS.C F0264/F0267/F0276: nonlevitating groups process
+     * floor sensors before F0163 appends the C04 to the square list.
+     * Levitating groups use F0163 directly. Keep the existing sensors
+     * ahead of the group so later floor events can still visit them. */
+    if (!csb_v1_runtime_append_thing_to_square_tail(
+            dungeon, group_thing, record->mapIndex, record->mapX, record->mapY)) {
+        csb_v1_runtime_write_u16(group_record, 0xFFFFu);
+        return;
+    }
     if (record->mapIndex == profile->current_level) {
         CSB_V1_RuntimeActiveGroupState *active;
         struct DM1CreatureInfo_Compat info;
@@ -30603,6 +30608,14 @@ static void csb_v1_runtime_materialize_corridor_generator_group(
                 profile, active, group_thing, group_record,
                 result.spawnedCreatureCount + 1, -1, &info, 0);
         }
+    }
+    {
+        const struct CreatureBehaviorProfile_Compat *creature =
+            CREATURE_GetProfile_Compat(result.spawnedCreatureType);
+        if (creature && !(creature->attributes & CREATURE_ATTR_MASK_LEVITATION))
+            csb_v1_runtime_process_group_creature_floor_sensors_at(
+                profile, dungeon, group_thing, record->mapIndex,
+                record->mapX, record->mapY, 1);
     }
     /* ReDMCSB GROUP.C F0180 lines 311-340 starts wandering by scheduling
      * C37 at game_time + 1 and prioritizes faster creatures as
