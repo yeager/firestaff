@@ -87984,7 +87984,8 @@ int M11_GameView_CsbFmtownsCursorReady(const M11_GameViewState *s)
     int japanese, ok;
     if (!s || !s->active || s->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
         s->presentationMode != M12_PRESENTATION_V1_ORIGINAL ||
-        !s->pointerPositionKnown || !s->candidateMirrorPanelActive ||
+        !s->pointerPositionKnown || s->csbState.startup_entrance_active ||
+        s->csbState.startup_title_active || s->leaderHandObjectPresent ||
         !(p = (const CSB_V1_BootProfile *)s->csbBootProfile) ||
         !m11_csb_is_fmtowns_profile(p)) return 0;
     japanese = p->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
@@ -88040,11 +88041,18 @@ static int m11_draw_csb_f31_cursor(const M11_GameViewState *s,
                                   unsigned char *fb, int w, int h)
 {
     if (!fb || !M11_GameView_CsbFmtownsCursorReady(s)) return 0;
-    /* F0456 restores the arrow on the candidate dialog. F0073
-     * subsequently selects it over C040 and the right column. */
+    const CSB_V1_BootProfile *p = s->csbBootProfile;
+    const int inventory = s->inventoryPanelActive ? m11_inventory_champion_index(s) + 1 : 0;
+    /* F0073 selects by screen zone. F0456 restores the arrow while
+     * menus are disabled; F0072 selects the hand for dungeon interaction. */
+    const int use_hand = !s->candidateMirrorPanelActive &&
+        !s->candidateMirrorRenameActive && !s->resting && !s->csbGameFrozen;
+    const int hand = csb_v1_fmtowns_cursor_is_hand(s->pointerX, s->pointerY,
+        p->runtime.party_state.ChampionCount, inventory, use_hand);
+    const uint8_t *pixels = hand ? s_csb_f31_hand : s_csb_f31_arrow;
     for (int y = 0; y < 18; ++y) for (int x = 0; x < 18; ++x) {
         int dx = s->pointerX + x, dy = s->pointerY + y;
-        uint8_t c = s_csb_f31_arrow[y * 18 + x];
+        uint8_t c = pixels[y * 18 + x];
         if (c != 1 && dx >= 0 && dx < w && dy >= 0 && dy < h)
             fb[dy * w + dx] = c;
     }
