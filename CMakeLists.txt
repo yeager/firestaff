@@ -80929,6 +80929,7 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
     add_executable(test_nexus_title_platform_session
         tests/test_nexus_title_platform_session.c)
     target_link_libraries(test_nexus_title_platform_session PRIVATE firestaff_nexus)
+    add_dependencies(test_nexus_title_platform_session test_nexus_v1_vdp2_shadow_real)
     add_test(NAME nexus_title_platform_session
         COMMAND ${Python3_EXECUTABLE} -B
             ${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_nexus_title_platform_handoff.py
