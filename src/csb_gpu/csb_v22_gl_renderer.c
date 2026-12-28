@@ -237,6 +237,7 @@ static const char scene_fragment_source[] =
     "uniform vec4 previous_offset_owner;uniform vec3 scene_eye;\n"
     "uniform int actor_contact_count; uniform vec4 actor_contacts[32];\n"
     "uniform int actor_shadow_count; uniform vec4 actor_shadows[32];\n"
+    "uniform uvec4 torch_actor_masks[4];\n"
     "uniform float actor_shadow_bottoms[32];\n"
     "uniform int torch_light_count; uniform vec4 torch_lights[16];\n"
     "uniform vec3 torch_colors[16];\n"
@@ -284,8 +285,11 @@ static const char scene_fragment_source[] =
     "return 1.0-occlusion;}\n"
     /* Body proxies cast onto the floor, ceiling and walls. A torch inside
      * its own actor proxy does not shadow its light. */
-    "float actor_visibility(vec3 light,vec3 point){float visibility=1.0;"
-    "for(int j=0;j<actor_shadow_count;j++){vec4 b=actor_shadows[j];"
+    "float actor_visibility(int index,vec3 point){float visibility=1.0;"
+    "vec3 light=torch_lights[index].xyz;"
+    "uint bits=torch_actor_masks[index/4][index%4];"
+    "for(int j=0;bits!=0u;j++){uint include_body=bits&1u;bits>>=1;"
+    "if(include_body==0u)continue;vec4 b=actor_shadows[j];"
     "vec2 margin=vec2(b.z*1.65);"
     "if(any(lessThan(b.xy+margin,min(light.xz,point.xz)))||"
     "any(greaterThan(b.xy-margin,max(light.xz,point.xz))))continue;"
@@ -328,7 +332,7 @@ static const char scene_fragment_source[] =
     /* Match surface lighting: a creature between a flame and a
      * scattering sample also occludes that sample's incident light. */
     "if(actor_shadow_count>0&&visibility>0.0)"
-    "visibility*=actor_visibility(torch_lights[i].xyz,sample_pos);"
+    "visibility*=actor_visibility(i,sample_pos);"
     /* Light traverses the medium on both legs of the scattering path. */
     "integral+=atmospheric_transmission(atmosphere_density,t+sqrt(d2))*torch_lights[i].w*fade*"
     "visibility*phase*step_length/max(d2,0.04)*torch_colors[i];}}"
@@ -643,7 +647,7 @@ static const char scene_fragment_source[] =
     "((abs(world_pos.y)<0.015&&n0.y>0.85)||"
     "(source_mask!=0&&abs(world_pos.y-1.0)<0.001&&n0.y< -0.95)||"
     "((source_mask!=0||decal_mode!=0)&&abs(n0.y)<0.05)))"
-    "visibility*=actor_visibility(torch_lights[i].xyz,world_pos);"
+    "visibility*=actor_visibility(i,world_pos);"
     "if(visibility<=0.0)continue;"
     "float fade=1.0-smoothstep(0.81,2.25,d2);"
     "float power=torch_lights[i].w*fade*visibility/max(d2,0.04)*"
@@ -2789,6 +2793,7 @@ static int draw_internal(
     float focus_bottoms[CSB_V22_GL_MAX_ACTORS], focus_tops[CSB_V22_GL_MAX_ACTORS];
     float torch_lights[CSB_V22_GL_MAX_ACTORS * 4];
     float torch_colors[CSB_V22_TORCH_MASK_LIGHTS * 3];
+    uint32_t torch_actor_masks[CSB_V22_TORCH_MASK_LIGHTS] = {0};
     uint32_t torch_wall_masks[CSB_V22_TORCH_MASK_LIGHTS][CSB_V22_TORCH_MASK_WORDS];
     float wall_segments[CSB_V22_WIDE_MAX_WALLS * 4];
     float wall_heights[CSB_V22_WIDE_MAX_WALLS * 2];
@@ -3075,6 +3080,22 @@ static int draw_internal(
     if (!csb_v22_wall_ubo_pack(selected_walls, wall_count, &wall_block)) return 0;
     csb_v22_torch_wall_masks(wall_segments, wall_count, torch_lights,
                              torch_light_count, torch_wall_masks);
+    if (shadow_count) {
+        /* Direct and scattered torch light both fade to zero at 1.5
+         * squares. A ray inside that sphere cannot meet a body farther
+         * away horizontally than this range plus its widest penumbra
+         * (1.65 times the radius). Allow 0.001 for rounding. */
+        for (int light = 0; light < torch_light_count; ++light) {
+            for (int j = 0; j < shadow_count; ++j) {
+                const float *body = &actor_shadows[j * 4];
+                float dx = torch_lights[light * 4] - body[0];
+                float dz = torch_lights[light * 4 + 2] - body[1];
+                float reach = 1.501f + 1.65f * body[2];
+                if (dx * dx + dz * dz <= reach * reach)
+                    torch_actor_masks[light] |= UINT32_C(1) << j;
+            }
+        }
+    }
     if (!csb_v22_wall_contact_build(packet->walls, packet->wall_count,
                                      contact_tiles)) return 0;
     /* Source GROUP member identity is stable across a view-cell change:
@@ -3448,6 +3469,9 @@ static int draw_internal(
     if (torch_light_count)
         glUniform4uiv(glGetUniformLocation(state->scene_program, "torch_wall_masks"),
                       torch_light_count * 3, &torch_wall_masks[0][0]);
+    if (shadow_count)
+        glUniform4uiv(glGetUniformLocation(state->scene_program, "torch_actor_masks"),
+                      (torch_light_count + 3) / 4, torch_actor_masks);
     glUniform1i(glGetUniformLocation(state->scene_program, "wall_count"),
                 wall_count);
     glUniform4uiv(glGetUniformLocation(state->scene_program, "contact_tiles"),

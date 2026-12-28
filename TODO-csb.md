@@ -4586,7 +4586,9 @@ ornaments with detailed creature silhouettes, including natural flight.
 Check how shadows cross the ceiling and wall join as a light passes a
 tall creature. The G079 check isolates the ceiling in a fixed view.
 Evaluate sampled area lights and sustained performance with multiple
-nearby torches.
+nearby torches. The 4K G613 mask comparison uses a fixed formation.
+Measure dynamic crowds with changing light counts and atmospheric
+scattering on other GPUs.
 
 ## CSB F31J inscription framebuffer
 

@@ -100,6 +100,32 @@ static int check_actor_ceiling_shadow(CSB_V22_GLRenderer *renderer,
         if (side && (dark < 100 || same_side > dark/8 || bright)) return 0;
         if (!side && memcmp(lit, shadow, size)) return 0;
     }
+    /* Move the only visible shadow to bit 31 of light 15. All earlier
+     * bodies are distinct so the coincident-proxy filter keeps them.
+     * Their distant lights must not alter any pixel of the last view. */
+    CSB_V22_GLActorDraw crowded[CSB_V22_GL_MAX_ACTORS];
+    int last = CSB_V22_GL_MAX_ACTORS - 1;
+    CSB_V22_ActorPacket *outside = calloc((size_t)last, sizeof(*outside));
+    if (!outside || draw.packet->vertex_count > CSB_V22_ACTOR_PACKET_MAX_VERTICES) {
+        free(outside);
+        return 0;
+    }
+    for (int i = 0; i < last; ++i) {
+        outside[i] = *draw.packet;
+        for (int v = 0; v < outside[i].vertex_count; ++v)
+            outside[i].vertices[v * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS] += 24.0f + i;
+        crowded[i] = draw;
+        crowded[i].packet = &outside[i];
+        crowded[i].torch_light_position[0] += 24.0f + i;
+        if (i >= 15) crowded[i].torch_light_intensity = 0.0f;
+    }
+    crowded[last] = draw;
+    int exact = csb_v22_gl_renderer_draw_wide_with_actors(renderer, &ceiling,
+        crowded, CSB_V22_GL_MAX_ACTORS, projection, lit, size, w*4) &&
+        !memcmp(lit, shadow, size);
+    free(outside);
+    if (!exact) return 0;
+    puts("F31 actor ceiling shadow at light 15, body 31: exact");
     return csb_v22_gl_renderer_set_bloom(renderer, 0.04f);
 }
 

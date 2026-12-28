@@ -1292,6 +1292,48 @@ The source Couatl mesh lifted by 0.22 units produced a distinct floor
 shadow under a controlled light, and toggling the proxy restored the
 frame exactly. This is a geometric test pose.
 
+## CSB Modern torch shadow cost at 4K
+
+A private F31E probe placed one G613 body and one controlled flame per
+occupied square in the open room on map 1 at (2,9) facing south. The
+first body occupied D1C. Four bodies used D1C, D1R, D2L and D2C.
+The stress case filled depths 1–4 at lateral offsets −2 through 1.
+Flames were 0.25 squares high and offset by 0.38 at strength 0.65.
+This tests full source geometry with controlled lighting and placement.
+
+The probe alternated two scene shaders in the same RadeonSI context
+for seven measured frame pairs after two warmup pairs. Values below
+are median differences in completed shared-output draw time in ms
+at 3840 × 2160. The first pair isolates adding ceiling shadows. A
+separate pair compares the per-light mask with the ceiling shader
+in 7bbdc3617f. Both variants of that pair built the mask on the CPU.
+Timings exclude readback, HUD, temporal AA and fog.
+
+| Scale | Bodies and flames | Ceiling change | Mask change |
+| --- | ---: | ---: | ---: |
+| 100% | 1 | +0.42 | +0.37 |
+| 100% | 4 | +1.39 | −0.19 |
+| 100% | 16 | +8.79 | −14.48 |
+| 70% | 1 | +0.03 | +0.03 |
+| 70% | 4 | +0.59 | −0.17 |
+| 70% | 16 | +4.00 | −7.10 |
+
+Each light now has a 32-bit mask of possible shadow casters. Direct
+and scattered light both vanish at 1.5 squares. The mask retains the
+largest possible penumbra and a 0.001 square rounding margin. At most
+512 distance checks run on the CPU per submission. Three earlier
+16-light runs saved 14.8–14.9 ms at native scene scale. The smaller
+cases showed no consistent gain. Even with the mask, the 16-light
+native scene took about 120 ms on this device.
+
+F31E/J shared RGBA frames matched the unmasked shader byte for byte
+in all six cases on RadeonSI. The same comparisons with fog density
+0.18 at 640 × 360 matched on RadeonSI and llvmpipe. Wide GL tests
+also compare light 15 and body 31 against the single-body ceiling
+shadow. A private build dropping bit 31 failed this check.
+Wide, armour and reusable GL tests passed for both editions
+and drivers. Natural encounters and other GPUs remain unmeasured.
+
 ## CSB Modern torch shadows on ceilings
 
 ReDMCSB DEFS.H M651 and DUNVIEW.C F0094 lines 2053–2054 select G079
