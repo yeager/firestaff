@@ -112,6 +112,7 @@ typedef struct CSB_V22_GLState {
     float volumetric_scattering;
     int environment_quarter_turn;
     int horizontal_source_flip;
+    int floor_normal_filter;
     int horizontal_map_x, horizontal_map_y, horizontal_map_direction;
     float ceiling_source_mean[3];
     int hdr_lighting;
@@ -201,6 +202,7 @@ static const char scene_fragment_source[] =
     "uniform sampler2DArray shared_color,shared_normal,shared_orm;\n"
     "uniform float shared_anisotropy;"
     "uniform vec4 shared_rects[11]; uniform int shared_enabled,source_mask,actor_detail_mips;\n"
+    "uniform int floor_normal_filter;\n"
     "uniform float material_metallic,emissive_strength; uniform int metallic_bands,emissive_bands;\n"
     "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
     "uniform float volumetric_scattering,source_specular_light;\n"
@@ -525,6 +527,9 @@ static const char scene_fragment_source[] =
      * filtering, steeper normal slopes can streak at grazing angles. */
     "float footprint=map_active?ceiling_pixel_footprint(dpdx,dpdy,min(shared_anisotropy,2.0)):"
     "max(length(dpdx),length(dpdy));"
+    "map_n=ceiling_filtered_normal(map_n,footprint);}"
+    "if(floor_normal_filter!=0&&source_mask!=0&&n0.y>0.95&&map_active&&planar_pass==0){"
+    "float footprint=ceiling_pixel_footprint(dpdx,dpdy,min(shared_anisotropy,2.0));"
     "map_n=ceiling_filtered_normal(map_n,footprint);}"
     "n=normalize(mat3(tangent,bitangent,n0)*map_n);}}\n"
     /* ORM/actor detail alpha is perceptual roughness. Metalness changes
@@ -1132,6 +1137,7 @@ int csb_v22_gl_renderer_create_scaled(
     state->integrated_reflection = 1.0f;
     state->temporal_weight = 0.85f;
     state->contact_occlusion_strength = 0.3f;
+    state->floor_normal_filter = 1;
     state->volumetric_scattering = 1.0f;
     state->torch_shadow_radius = 0.04f;
     state->torch_actor_shadows = 1;
@@ -1902,6 +1908,17 @@ int csb_v22_gl_renderer_set_contact_occlusion(
         !isfinite(strength) || strength < 0.0f || strength > 1.0f)
         return 0;
     state->contact_occlusion_strength = strength;
+    state->history_valid = 0;
+    state->jitter_index = 0;
+    return 1;
+}
+
+int csb_v22_gl_renderer_set_floor_normal_filter(
+    CSB_V22_GLRenderer *renderer, int enabled)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    if (!state || (enabled != 0 && enabled != 1)) return 0;
+    state->floor_normal_filter = enabled;
     state->history_valid = 0;
     state->jitter_index = 0;
     return 1;
@@ -2955,6 +2972,8 @@ static int draw_internal(
                 state->shared_anisotropy);
     glUniform1i(glGetUniformLocation(state->scene_program, "decal_mode"), 0);
     glUniform1i(glGetUniformLocation(state->scene_program, "source_mask"), 1);
+    glUniform1i(glGetUniformLocation(state->scene_program, "floor_normal_filter"),
+                state->floor_normal_filter);
     glUniform1i(glGetUniformLocation(state->scene_program, "actor_detail_mips"), 0);
     glUniform1f(glGetUniformLocation(state->scene_program, "material_metallic"), 0);
     glUniform1i(glGetUniformLocation(state->scene_program, "metallic_bands"), 0);

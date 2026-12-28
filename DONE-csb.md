@@ -16007,3 +16007,22 @@ source and destination squares. Before the fix the projectile remained
 active and the champion took no pending damage. CJDATA MINI lacks the
 required campaign tail. Multiple projectiles, non-kinetic impacts and
 non-corridor crossings remain on the existing fallback.
+
+## Modern floor grazing-angle normal filtering
+
+A Tsugaru FM Towns capture of the original prison entrance at level 0,
+(9, 0), facing south was compared with the Modern viewport at the same
+pose. The original shows grey flagstones receding toward the dark passage.
+The shared PBR floor produced pronounced screen-space streaks at grazing
+angles. Modern now attenuates unresolved floor normal slopes using the
+same anisotropic pixel-footprint estimate already used for ceilings.
+The source tint, geometry, reflected pass and actor materials are unchanged.
+
+The original-media shared-PBR GL probes compare filtering on and off in
+the central floor region and verify exact restoration. On the local Mesa
+software renderer, the sum of vertical second differences fell from
+334,873 to 194,490. Both English and Japanese probes and the ordinary
+Modern GL probes passed. Disabling the shader change made the regression
+fail. This measures reduced high-frequency variation in one view. It
+does not establish temporal stability during free movement or full
+visual parity with the original.

@@ -2934,6 +2934,48 @@ int main(int argc, char **argv)
                                   &viewport_quads) ||
         viewport_quads != 60 || memcmp(first, second, pixels) == 0)
         goto cleanup;
+    if (getenv("FIRESTAFF_CSB_PBR_TEST_DIR")) {
+        CSB_V22_GLViewport bundle = {0};
+        unsigned long before = 0, after = 0;
+        uint8_t *filtered = malloc(pixels), *restored = malloc(pixels);
+        SDL_unsetenv_unsafe("FIRESTAFF_CSB_HDRI");
+        SDL_unsetenv_unsafe("FIRESTAFF_CSB_PBR_DIR");
+        int drawn = filtered && restored && csb_v22_gl_viewport_open(&bundle, WIDTH, HEIGHT,
+                profile, initial_palette) &&
+            !csb_v22_gl_viewport_set_floor_normal_filter(&bundle, 2) &&
+            csb_v22_gl_viewport_set_floor_normal_filter(&bundle, 0) &&
+            csb_v22_gl_viewport_draw(&bundle, profile, runtime,
+                initial_palette, view_projection, saved, pixels,
+                WIDTH * 4, &viewport_quads) &&
+            csb_v22_gl_viewport_set_floor_normal_filter(&bundle, 1) &&
+            csb_v22_gl_viewport_draw(&bundle, profile, runtime,
+                initial_palette, view_projection, filtered, pixels,
+                WIDTH * 4, &viewport_quads) &&
+            csb_v22_gl_viewport_set_floor_normal_filter(&bundle, 0) &&
+            csb_v22_gl_viewport_draw(&bundle, profile, runtime,
+                initial_palette, view_projection, restored, pixels,
+                WIDTH * 4, &viewport_quads) &&
+            memcmp(saved, restored, pixels) == 0;
+        /* Central original F31 corridor floor, away from wall edges.
+         * Measure second differences to catch unresolved grazing slopes. */
+        for (int y = 250; drawn && y < 300; ++y)
+            for (int x = 260; x < 380; ++x)
+                for (int c = 0; c < 3; ++c) {
+                    size_t p = ((size_t)y * WIDTH + x) * 4u + c;
+                    before += abs((int)saved[p-4*WIDTH] - 2*(int)saved[p] +
+                                  (int)saved[p+4*WIDTH]);
+                    after += abs((int)filtered[p-4*WIDTH] -
+                                 2*(int)filtered[p] + (int)filtered[p+4*WIDTH]);
+                }
+        csb_v22_gl_viewport_close(&bundle);
+        free(filtered);
+        free(restored);
+        SDL_setenv_unsafe("FIRESTAFF_CSB_HDRI", "", 1);
+        SDL_setenv_unsafe("FIRESTAFF_CSB_PBR_DIR", "", 1);
+        if (!drawn || !before || after * 10 >= before * 9) goto cleanup;
+        printf("CSB shared floor grazing: second difference %lu -> %lu, restored=exact\n",
+               before, after);
+    }
     runtime->party_x = 8;
     runtime->party_y = 15;
     runtime->party_dir = 3;

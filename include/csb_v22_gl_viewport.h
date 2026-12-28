@@ -74,6 +74,8 @@ int csb_v22_gl_viewport_set_motion_blur(
     CSB_V22_GLViewport *viewport, float strength);
 int csb_v22_gl_viewport_set_contact_occlusion(
     CSB_V22_GLViewport *viewport, float strength);
+int csb_v22_gl_viewport_set_floor_normal_filter(
+    CSB_V22_GLViewport *viewport, int enabled);
 
 /* Bind the source G0077 endgame flag. A change resets temporal history. */
 int csb_v22_gl_viewport_set_fluxcages_suppressed(

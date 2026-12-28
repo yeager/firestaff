@@ -458,6 +458,15 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     viewport->state = NULL;
 }
 
+int csb_v22_gl_viewport_set_floor_normal_filter(
+    CSB_V22_GLViewport *viewport, int enabled)
+{
+    CSB_V22_GLViewportState *state = viewport
+        ? (CSB_V22_GLViewportState *)viewport->state : NULL;
+    return state && state->healthy &&
+        csb_v22_gl_renderer_set_floor_normal_filter(&state->renderer, enabled);
+}
+
 int csb_v22_gl_viewport_set_temporal_aa(
     CSB_V22_GLViewport *viewport, int enabled)
 {

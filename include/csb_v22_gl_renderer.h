@@ -207,6 +207,9 @@ int csb_v22_gl_renderer_set_torch_actor_shadows(
  * This is a local ambient darkening term, not a light-space shadow map. */
 int csb_v22_gl_renderer_set_contact_occlusion(
     CSB_V22_GLRenderer *renderer, float strength);
+/* Filter unresolved world-space floor normal slopes at grazing angles. */
+int csb_v22_gl_renderer_set_floor_normal_filter(
+    CSB_V22_GLRenderer *renderer, int enabled);
 
 /* Subtle depth-aware display blur around the nearest visible creature's
  * upper body. Zero disables it. Does not affect scene depth or HUD. */

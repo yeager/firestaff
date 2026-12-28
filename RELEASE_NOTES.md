@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern filters unresolved floor normal detail at grazing angles.
 - CSB party movement now resolves supported kinetic projectile crossings.
 - CSB Modern preserves the shoulder and knot of the Wooden Club with fewer triangles at distance.
 - CSB combat now applies equipped Firestaff skill modifiers to parry and action critical rolls.

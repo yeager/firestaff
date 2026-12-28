@@ -5043,3 +5043,5 @@ knot as the club turns in natural flight across C14.
 ## CSB F0266 remaining crossings
 
 Extend source-backed tests to multiple projectiles, non-kinetic impacts and non-corridor crossings. Review natural encounters.
+
+- Review floor and ceiling stability during continuous movement in Tsugaru-matched views, including wide and 4K output. The floor regression currently covers one fixed pose.
