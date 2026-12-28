@@ -15794,3 +15794,12 @@ frames gave median times of 61.25 / 35.11 ms at 100 / 70% scene scale for
 3840x2160 and 148.76 / 64.45 ms for 7680x2160. Readback medians were
 67.73 / 42.96 ms and 160.23 / 83.03 ms respectively. These short samples
 use one original scene and do not establish sustained real-time performance.
+
+## CSB G566/G567 round bottle distance detail
+
+GPT-6.3 Astra authored a shared 768-triangle far mesh versus 2,048 near.
+Both editions matched 256 silhouette samples per bottle. Ten subtypes
+passed controlled D1/D2/D1 restoration, with distinct source palettes.
+The CSB original-media GL and shared-item tests and DM1 red-potion CPU/GL
+tests passed. The G505 waterskin and long flasks retain separate models.
+Natural throws and sustained performance remain open.

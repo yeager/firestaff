@@ -779,6 +779,37 @@ static int bench_readback(const CSB_V22_DrawPacket *packet,
     return 1;
 }
 
+/* Cell 0 faces west as view cell 1. Compare D2 with an empty tile
+ * and require pixel-exact D1 restoration after the return step. */
+static int check_floor_distance(CSB_V22_GLViewport *viewport,
+    const CSB_V1_BootProfile *profile, CSB_V1_RuntimeProfile *runtime,
+    const uint8_t palette[16][3], const float projection[16],
+    uint8_t *frame, const uint8_t *near_frame, uint8_t *empty,
+    uint8_t *group, const uint8_t old_next[2], int graphic)
+{
+    size_t bytes = WIDTH*HEIGHT*4u, changed = 0;
+    int near_x = runtime->party_x, quads;
+    uint8_t handle[2] = {group[0], group[1]};
+    runtime->party_x = runtime->party_state.PartyMapX = near_x + 1;
+    int ok = csb_v22_gl_viewport_draw(viewport, profile, runtime, palette,
+        projection, frame, bytes, WIDTH*4, &quads);
+    memcpy(group, old_next, 2);
+    if (ok && csb_v22_gl_viewport_draw(viewport, profile, runtime, palette,
+            projection, empty, bytes, WIDTH*4, &quads)) {
+        for (size_t i = 0; i < bytes; i += 4u)
+            changed += memcmp(empty+i, frame+i, 3u) != 0;
+    }
+    runtime->party_x = runtime->party_state.PartyMapX = near_x;
+    ok = changed >= 10 && csb_v22_gl_viewport_draw(viewport, profile, runtime,
+        palette, projection, empty, bytes, WIDTH*4, &quads);
+    memcpy(group, handle, 2);
+    if (!ok || !csb_v22_gl_viewport_draw(viewport, profile, runtime, palette,
+            projection, frame, bytes, WIDTH*4, &quads) ||
+        memcmp(frame, near_frame, bytes)) return 0;
+    printf("CSB Modern G%d D2: changed=%zu near restored=yes\n", graphic, changed);
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     /* Baseline comparisons use source materials even in a bundled build. */
@@ -5694,7 +5725,7 @@ int main(int argc, char **argv)
             potion_viewport_changed +=
                 memcmp(saved + i, second + i, 3u) != 0;
         {
-            const int subtypes[] = {0, 5, 6, 15, 16, 18, 19, 20};
+            const int subtypes[] = {0, 1, 2, 3, 4, 5, 6, 15, 16, 17, 18, 19, 20};
             for (unsigned test = 0; test < sizeof(subtypes)/sizeof(subtypes[0]); ++test) {
                 size_t changed = 0;
                 expanded[old_size + 3] = (uint8_t)subtypes[test];
@@ -5704,6 +5735,11 @@ int main(int argc, char **argv)
                 for (i = 0; i < pixels; i += 4u)
                     changed += memcmp(saved+i, second+i, 3u) != 0;
                 if (changed < 50u) goto cleanup;
+                if (subtypes[test] <= 5 || (subtypes[test] >= 16 && subtypes[test] <= 19)) {
+                    if (!check_floor_distance(&viewport, profile, runtime, initial_palette,
+                            view_projection, first, second, saved, group_record, old_next,
+                            subtypes[test] <= 5 ? 566 : 567)) goto cleanup;
+                }
                 printf("CSB Modern flask %d: changed=%zu\n", subtypes[test], changed);
             }
             expanded[old_size + 3] = 0;
@@ -5766,29 +5802,10 @@ int main(int argc, char **argv)
                 goto cleanup;
             }
             if (subtype >= 29 && subtype <= 36) {
-                /* C10 cell 0 faces west as view cell 1. Step back to D2,
-                 * compare with the empty tile, then restore the D1 model. */
-                int near_x = runtime->party_x;
-                uint8_t handle[2] = {group_record[0], group_record[1]};
-                runtime->party_x = runtime->party_state.PartyMapX = near_x + 1;
-                if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
-                        view_projection, first, pixels, WIDTH * 4, &viewport_quads)) goto cleanup;
-                group_record[0] = old_next[0]; group_record[1] = old_next[1];
-                if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
-                        view_projection, saved, pixels, WIDTH * 4, &viewport_quads)) goto cleanup;
-                size_t distant = 0;
-                for (i = 0; i < pixels; i += 4u)
-                    distant += memcmp(saved+i, first+i, 3u) != 0;
-                runtime->party_x = runtime->party_state.PartyMapX = near_x;
-                if (distant < 10u || !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
-                        initial_palette, view_projection, saved, pixels, WIDTH * 4,
-                        &viewport_quads)) goto cleanup;
-                group_record[0] = handle[0]; group_record[1] = handle[1];
-                if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
-                        view_projection, first, pixels, WIDTH * 4, &viewport_quads) ||
-                    memcmp(first, second, pixels)) goto cleanup;
-                printf("CSB Modern G%d D2: changed=%zu near restored=yes\n",
-                       csb_v1_viewport_f0115_first_object_native_graphic_pc34(10, subtype), distant);
+                if (!check_floor_distance(&viewport, profile, runtime, initial_palette,
+                    view_projection, first, second, saved, group_record, old_next,
+                    csb_v1_viewport_f0115_first_object_native_graphic_pc34(10, subtype)))
+                    goto cleanup;
             }
             printf("CSB Modern floor item %d: changed=%zu\n", subtype, changed);
         }
@@ -5845,26 +5862,9 @@ int main(int argc, char **argv)
                 memcmp(saved + i, second + i, 3u) != 0;
         if (!write_capture(getenv("FIRESTAFF_CSB_V22_CHEST_CAPTURE"),
                            second)) goto cleanup;
-        int near_x = runtime->party_x;
-        uint8_t handle[2] = {group_record[0], group_record[1]};
-        runtime->party_x = runtime->party_state.PartyMapX = near_x + 1;
-        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
-                view_projection, first, pixels, WIDTH * 4, &viewport_quads)) goto cleanup;
-        group_record[0] = old_next[0]; group_record[1] = old_next[1];
-        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
-                view_projection, saved, pixels, WIDTH * 4, &viewport_quads)) goto cleanup;
-        size_t distant = 0;
-        for (i = 0; i < pixels; i += 4u)
-            distant += memcmp(saved+i, first+i, 3u) != 0;
-        runtime->party_x = runtime->party_state.PartyMapX = near_x;
-        if (distant < 10u || !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
-                initial_palette, view_projection, saved, pixels, WIDTH * 4,
-                &viewport_quads)) goto cleanup;
-        group_record[0] = handle[0]; group_record[1] = handle[1];
-        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
-                view_projection, first, pixels, WIDTH * 4, &viewport_quads) ||
-            memcmp(first, second, pixels)) goto cleanup;
-        printf("CSB Modern G498 D2: changed=%zu near restored=yes\n", distant);
+        if (!check_floor_distance(&viewport, profile, runtime, initial_palette,
+                view_projection, first, second, saved, group_record, old_next,
+                498)) goto cleanup;
         group_record[0] = old_next[0];
         group_record[1] = old_next[1];
         dungeon.thing_type_counts[9] = old_count;

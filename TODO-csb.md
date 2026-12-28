@@ -5001,3 +5001,7 @@ Review natural throws and crust depth, and measure sustained frame times.
 The integrated GPU benchmark remains below 60 fps at 70% scene scale.
 Profile the scene and post passes separately on discrete and integrated GPUs,
 then measure sustained gameplay with the HUD and presentation enabled.
+
+## CSB G566/G567 distance transition
+
+Review natural throws and closure detail, and measure sustained frame times.

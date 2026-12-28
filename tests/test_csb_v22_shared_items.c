@@ -35,7 +35,7 @@
 
 /* G566 and G567. Exclude the blank top row of G566 and both black
  * cast shadows. Keep the dark patch inside the foot. */
-static void check_round_bottle(const float *vertices, int count)
+static void check_round_bottle(const float *vertices, int count, int sides)
 {
     static const int spans[16][2] = {
         {3,8},{2,9},{3,8},{4,7},{4,7},{4,7},{3,8},{2,9},
@@ -59,8 +59,8 @@ static void check_round_bottle(const float *vertices, int count)
              * generated cap centre must never shift the OBJ indices of
              * the next loft into the previous one. */
             float h = v[1]*82/0.9f;
-            if (i < 19*32*6) assert(h >= 0 && h < 13.281f);
-            else if (i < (19+7)*32*6) assert(h > 12.919f && h < 14.821f);
+            if (i < 19*sides*6) assert(h >= 0 && h < 13.281f);
+            else if (i < (19+7)*sides*6) assert(h > 12.919f && h < 14.821f);
             else assert(h > 14.609f && h < 16.001f);
             top = fmaxf(top, v[1]);
             radius = fmaxf(radius, hypotf(v[0], v[2]));
@@ -513,7 +513,10 @@ int main(void)
     assert(!csb_v22_shared_round_potion_build(front, 1, &n));
     assert(csb_v22_shared_round_potion_build(front, capacity, &n) && n == 6144);
     assert(!csb_v22_shared_round_potion_build(front, (size_t)n*8u-1, &n));
-    check_round_bottle(front, n);
+    check_round_bottle(front, n, 32);
+    assert(csb_v22_distant_round_potion_build(front, capacity, &n) && n == 2304);
+    assert(!csb_v22_distant_round_potion_build(front, (size_t)n*8u-1, &n));
+    check_round_bottle(front, n, 12);
     assert(!csb_v22_shared_scroll_build(front, 1, &n));
     assert(csb_v22_shared_scroll_build(front, capacity, &n) && n == 6012);
     assert(!csb_v22_shared_scroll_build(front, (size_t)n*8u-1, &n));

@@ -1,7 +1,8 @@
 # G566 and G567. Sixteen visible rows in both editions after removing
 # the green bottle's top padding and the black shadow under both bases.
 # Height above the foot, radius and lateral offset in native units.
-def ring(h,r,x) = [(x+r*cos(t),r*sin(t),h) for t in [i*pi/16 for i in range(32)]]
+_sides = 32
+def ring(h,r,x) = [(x+r*cos(t),r*sin(t),h) for t in [i*pi/(_sides/2) for i in range(_sides)]]
 def turn(rows) = loft([ring(h,r,x) for (h,r,x) in rows])
 bottle = turn([
     (0,2.38,-0.25),(0.17,3.04,-0.25),(0.5,3.97,-0.69),

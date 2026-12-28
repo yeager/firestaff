@@ -220,7 +220,7 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t food_texture_id[FOOD_VARIANTS];
     uint8_t food_color[FOOD_VARIANTS][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t food_detail[FOOD_VARIANTS][CSB_V22_CHEST_TEXTURE_BYTES];
-    float *potion_template, *round_potion_template, *scroll_template, *coin_template[3];
+    float *potion_template, *round_potion_template[2], *scroll_template, *coin_template[3];
     float *key_template[2], *waterskin_template, *amulet_template, *wooden_shield_template, *round_shield_template, *iron_helmet_template;
     int wooden_shield_vertex_count, round_shield_vertex_count, wooden_shield_texture_valid;
     uint64_t wooden_shield_texture_id;
@@ -341,7 +341,7 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t scroll_texture_id;
     uint8_t scroll_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t scroll_detail[CSB_V22_CHEST_TEXTURE_BYTES];
-    int potion_vertex_count, round_potion_vertex_count, potion_texture_valid[4];
+    int potion_vertex_count, round_potion_vertex_count[2], potion_texture_valid[4];
     uint64_t potion_texture_id[4];
     uint8_t potion_color[4][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t potion_detail[4][CSB_V22_CHEST_TEXTURE_BYTES];
@@ -409,7 +409,8 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     for (slot = 0; slot < 3; ++slot) free(state->gem_templates[slot]);
     for (slot = 0; slot < FOOD_SHAPE_COUNT; ++slot) free(state->food_templates[slot]);
     free(state->potion_template);
-    free(state->round_potion_template);
+    free(state->round_potion_template[0]);
+    free(state->round_potion_template[1]);
     free(state->scroll_template);
     for (int i = 0; i < 3; ++i) free(state->coin_template[i]);
     free(state->key_template[0]);
@@ -2100,23 +2101,23 @@ int csb_v22_gl_viewport_open(
 }
 
 static int prepare_potion_actor(
-    CSB_V22_GLViewportState *state, int count, int variant,
+    CSB_V22_GLViewportState *state, int count, int variant, int distant,
     float actor_x, float actor_z, float height_offset, uint32_t actor_key,
     const uint8_t active_palette_rgb6[16][3], CSB_V22_GLActorDraw *draws)
 {
     const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
     CSB_V22_ActorPacket *packet = &state->actor_packets[count];
     const int round_flask = variant == 1 || variant == 3;
-    float **template = round_flask ? &state->round_potion_template
+    const int lod = round_flask && distant;
+    float **template = round_flask ? &state->round_potion_template[lod]
                                    : &state->potion_template;
-    int *vertex_count = round_flask ? &state->round_potion_vertex_count
+    int *vertex_count = round_flask ? &state->round_potion_vertex_count[lod]
                                      : &state->potion_vertex_count;
     if (!*template) {
+        int (*build)(float *, size_t, int *) = !round_flask ? csb_v22_f31_flask_build :
+            lod ? csb_v22_distant_round_potion_build : csb_v22_shared_round_potion_build;
         *template = malloc(capacity * sizeof(float));
-        if (!*template ||
-            !(round_flask
-              ? csb_v22_shared_round_potion_build(*template, capacity, vertex_count)
-              : csb_v22_f31_flask_build(*template, capacity, vertex_count))) {
+        if (!*template || !build(*template, capacity, vertex_count)) {
             free(*template);
             *template = NULL;
             return 0;
@@ -2132,7 +2133,7 @@ static int prepare_potion_actor(
     }
     packet->vertex_count = *vertex_count;
     packet->extended_vertices = NULL;
-    packet->extended_shape_id = UINT32_C(0x504f5400) + (uint32_t)variant;
+    packet->extended_shape_id = UINT32_C(0x504f5400) + (uint32_t)variant + 4u*lod;
     memcpy(packet->vertices, *template,
            (size_t)packet->vertex_count * 8u * sizeof(float));
     for (int vertex = 0; vertex < packet->vertex_count; ++vertex) {
@@ -2718,8 +2719,9 @@ static int prepare_scene_actors(
                 int variant = group->object_subtype <= 5 ? 3 :
                               group->object_subtype <= 15 ? 0 :
                               group->object_subtype <= 19 ? 1 : 2;
-                if (!prepare_potion_actor(state, count, variant, actor_x, actor_z,
-                        0.0f, (((uint32_t)group->handle & 0x3fffu) << 2) | 1u,
+                if (!prepare_potion_actor(state, count, variant,
+                        csb_v22_item_is_distant(group->depth, (group->cell - runtime->party_dir + 4) & 3),
+                        actor_x, actor_z, 0.0f, (((uint32_t)group->handle & 0x3fffu) << 2) | 1u,
                         active_palette_rgb6, draws)) return -1;
                 ++count;
                 continue;
@@ -3170,6 +3172,8 @@ static int prepare_scene_actors(
                                   object.subtype_index <= 19 ? 1 : 2;
                     float height = (variant == 1 || variant == 3 ? 16.0f : 18.0f) * 0.9f / 82.0f;
                     if (!prepare_potion_actor(state, count, variant,
+                            csb_v22_item_is_distant(group->depth,
+                                (group->cell - runtime->party_dir + 4) & 3),
                             actor_x, actor_z, 0.5f - height * 0.5f,
                             (((uint32_t)group->handle & 0x3fffu) << 2) | 1u,
                             active_palette_rgb6, draws)) return -1;
