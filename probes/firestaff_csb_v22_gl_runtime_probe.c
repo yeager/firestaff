@@ -947,7 +947,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {6, 603, 61, 60, 2, 0, 73}, {6, 604, 60, 60, 2, 1, 71},
         {8, 607, 64, 13, 2, 0, 100}, {8, 608, 64, 93, 2, 1, 100},
         {11, 617, 53, 80, 2, 0, 77}, {11, 618, 64, 99, 2, 1, 74},
-        {13, 623, 64, 96, 2, 0, 57}, {13, 624, 111, 93, 3, 0, 56},
+        {13, 623, 64, 96, 2, 0, 57}, {13, 624, 111, 93, 3, 0, 69},
         {13, 625, 64, 96, 0, 0, 63}, {13, 626, 64, 90, 2, 1, 65},
         {14, 630, 64, 56, 2, 1, 84},
         {16, 635, 63, 80, 2, 0, 71}, {16, 636, 56, 74, 3, 0, 62},
@@ -988,6 +988,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         float dx_unit = type == 0 || item == 624 || item == 651 ? 0.98f/width :
                         type == 11 || type == 13 || type == 23 ? dy_unit : unit;
         int raw_hits = 0, raw_union = 0, yellow = 0, white = 0;
+        int wing_tips = 0, wing_gap = 0, fin = 0;
         unsigned source_colors = 0, mesh_colors = 0;
         int bark = 0, leaves = 0, arms = 0, navy = 0;
         int red = 0, sclera = 0, silver = 0, blue = 0, ash = 0;
@@ -1031,6 +1032,13 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 mesh_colors |= 1u << projected;
                 raw_hits += projected != clear && source != clear;
                 raw_union += projected != clear || source != clear;
+                if (item == 624) {
+                    /* The blue and cyan primaries meet below row five.
+                     * The forked tail reaches up to row 52. */
+                    wing_tips += y < 7 && projected != clear && source != clear;
+                    wing_gap += y < 4 && x >= 47 && x <= 51 && projected != clear;
+                    fin += y >= 52 && y <= 67 && x <= 28 && projected == 4 && source == 4;
+                }
                 /* F31 paints a long floor shadow under G635-638.
                  * Estimate body coverage independently of that shadow
                  * by excluding indices 0/C in the lower two fifths. */
@@ -1063,6 +1071,11 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                    item, intersection, combined, mesh_colors, source_colors, white);
             if ((mesh_colors & ~source_colors) || (mesh_colors & 0x4010) != 0x4010 ||
                 (attack && white < 40)) goto done;
+            if (item == 624) {
+                printf("CSB G624 tips=%d gap=%d cyan_fin=%d blue=%d\n",
+                       wing_tips, wing_gap, fin, blue);
+                if (wing_tips < 140 || wing_gap || fin < 70 || blue < 340) goto done;
+            }
         } else if (type == 14) {
             /* F31E/J G630 has 401 yellow samples above the waist,
              * including (12,20). The sash uses the robe atlas. */

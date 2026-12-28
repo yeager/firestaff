@@ -10634,6 +10634,32 @@ original Rockpile group pose: front/attack/mirror differ by
 31,434/3,505/1,115 RGB pixels, and restoring type 7 restores the frame
 exactly. The English GPU capture was visually inspected. This verifies
 isolated rendering, not a live encounter or matched emulator parity.
+
+## CSB Modern Couatl G624 side profile
+
+ReDMCSB `DUNVIEW.C` G0219:1640 and F0115:5321-5324,5465-5468
+with `DUNGEON.C` G0243:706 select one side graphic for C13, reflected
+at delta one even when the attack bit is set. Both F31 editions decode
+G624 to 111 by 93 pixels with FNV-1a `6a5226ce`. The CSB adapter uses
+the shared Bob profile with separate wing roots, a forked tail fin and
+65 coil sections. Run `python3 tools/csb_models/export_couatl_profile.py`
+to rebuild the guides from `couatl_profile.pipe`. Strict Bob evaluation
+confirmed 34 watertight named parts. Bob inspection of the posed mesh
+found 6,292 triangles and no boundary or nonmanifold edges.
+
+Unlit silhouette intersection over union including the painted shadow
+rose from 2431/4133 to 2665/3798. The top seven rows cover 144 of 151
+source wing pixels, up from 73. The 20 samples between the tips are
+clear. Cyan matches on the fin rose from 24 to 75. Width remains 0.98
+square with five shadow rows below the coil. The front, rear and bite
+packets stayed byte-identical.
+
+GCC and Clang checks and default and software GL probes passed on F31E
+and F31J. Fixed MINI map 5 views of group `108c` at (26,22) changed
+only from the two sides. Setting its attack bit changed only the front.
+The close view from the east still crops the lower loop at the screen
+edge. Moving encounters and matched emulator frames remain open.
+
 ## CSB Modern Couatl poses and square bounds
 
 ReDMCSB `DUNVIEW.C` G0219:1640 and F0115:5321-5360,5465-5468

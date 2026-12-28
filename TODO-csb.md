@@ -4096,9 +4096,11 @@ is bound. The legacy fallback still rejects wall Things without that layout.
 
 Compare a moving and biting C13 with matched F31 emulator frames. On
 MINI map 5 use the placed Couatl at (26,22) and the wall beside (27,6).
-Check the banked wing, tail position, palette and contact shadow as the
-party turns. The fixed views and controlled attack bit leave flight,
-live attack timing and occlusion during movement open.
+Check the G624 wing clearance, palette and shadow as the party turns.
+At (27,22) facing west, the near view crops the bottom of the loop
+both before and after the wing change. Compare the framing with the
+original before changing scale. The fixed views and controlled attack
+bit leave flight, live attack timing and occlusion during movement open.
 
 ## V2.2 live Vexirk verification
 

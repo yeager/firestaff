@@ -110,10 +110,17 @@ int main(void)
                     const int pose = direction == 2 && attack ? 4 : direction;
                     const float unit = type == 23 ? 0.99f/97 : type == 13 ? 0.99f/96 : 0.9f/82;
                     float top = 0, bottom = 1, left = 0, right = 0;
+                    int near_tip = 0, far_tip = 0, fin = 0;
                     for (int i = 0; i < count; ++i) {
                         const float *v = vertices + i*8;
                         top = fmaxf(top, v[1]);
                         if (!fitted) continue;
+                        if (type == 13 && (direction & 1)) {
+                            float x = 55.5f + v[0]*111/0.98f, row = 93 - v[1]/unit;
+                            near_tip += row < 4 && x < 46 && v[2] > 0;
+                            far_tip += row < 4 && x >= 52 && v[2] < -5*unit;
+                            fin += x > 18 && x < 27 && row > 50 && row < 56;
+                        }
                         bottom = fminf(bottom, v[1]);
                         left = fminf(left, v[0]);
                         right = fmaxf(right, v[0]);
@@ -127,6 +134,8 @@ int main(void)
                         assert(v[4] == vertices[(i-i%3)*8+4]);
                     }
                     assert(fabsf(top - unit*heights[pose]) < 0.0001f);
+                    if (type == 13 && (direction & 1))
+                        assert(near_tip > 100 && far_tip > 100 && fin > 30);
                     if (fitted) {
                         const int shadow[] = {0, 5, 9, 5, 5};
                         const int widths[] = {64, 64, 54, 64, 59};
