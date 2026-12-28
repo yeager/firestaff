@@ -587,14 +587,16 @@ static const char scene_fragment_source[] =
     "vec3 env_d=texture(diffuse_irradiance,env_uv(n)).rgb;\n"
     "vec3 env_s=textureLod(environment_map,env_uv(reflect(-v,n)),"
     "rough*6.0*reflection_blur).rgb;\n"
-    /* F31 set-zero masonry is neutral grey. The source-derived environment
-     * also contains the brown floor, which can tint one wall heavily.
-     * Adapt only the indirect light on near-neutral source masonry.
-     * Direct torches and colored wall sets retain their own colors. */
-    "vec4 wall_rect=shared_rects[2];"
+    /* The source-derived environment includes warm floor samples. Limit
+     * their cast on neutral source masonry and floor surfaces. Direct
+     * torches and colored source surfaces retain their own colors. */
+    "vec4 wall_rect=shared_rects[2],floor_rect=shared_rects[0];"
+    "bool neutral_wall=abs(n0.y)<0.05&&all(greaterThanEqual(uv,wall_rect.xy))&&"
+    "all(lessThanEqual(uv,wall_rect.zw));"
+    "bool neutral_floor=n0.y>0.95&&abs(world_pos.y)<0.001&&"
+    "all(greaterThanEqual(uv,floor_rect.xy))&&all(lessThanEqual(uv,floor_rect.zw));"
     "if(source_mask!=0&&shared_enabled!=0&&decal_mode==0&&"
-    "abs(n0.y)<0.05&&all(greaterThanEqual(uv,wall_rect.xy))&&"
-    "all(lessThanEqual(uv,wall_rect.zw))){"
+    "(neutral_wall||neutral_floor)){"
     "env_d=source_masonry_indirect(source.rgb,env_d);"
     "env_s=source_masonry_indirect(source.rgb,env_s);}"
     "vec2 brdf=texture(brdf_lut,vec2(nv,rough)).rg;\n"

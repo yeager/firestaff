@@ -16796,3 +16796,18 @@ original archive and supplied font ROM. The wide shared-output and wide
 viewport GL tests also passed for both editions after the horizon change.
 An extracted-only root selected English during the Japanese handoff check,
 so the archive was used to verify both native variants.
+
+## CSB Modern neutral floor indirect lighting
+
+The F31 prison entrance floor is neutral in the original Tsugaru capture.
+The source-derived environment cast a warm tint over the Modern floor.
+The same source-aware indirect adaptation used for walls now applies to
+the base floor plane within its atlas rectangle. Colored source samples
+retain their color response, and direct torch lighting is unchanged.
+
+At (9,0), facing south, mean RGB channel spread in the 170 by 70 floor
+region was 0.00 in the original, 19.64 before the change and 3.33 after it.
+The normal-filter GPU test and both English and Japanese original-media
+wide shared-output GL tests passed, as did the atmosphere GPU test on
+software GL. The capture is a controlled static pose. Other floor sets,
+continuous movement and physical HDR output still need visual review.
