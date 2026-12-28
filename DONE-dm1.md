@@ -1,3 +1,9 @@
+## Modern Red Dragon eyes
+
+Shaded the [two lenses](assets-v2/creatures/modern3d/bob/README.md#red-dragon-g665g668)
+on the posed mesh. The map 13 fireball and five isolated views passed
+on CPU and offscreen OpenGL. The rear frame was byte-identical on both.
+
 ## Modern Vexirk spell reflections
 
 Baked [G630 arc lighting](assets-v2/creatures/modern3d/bob/README.md#vexirk-g627g630)

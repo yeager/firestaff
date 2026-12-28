@@ -936,6 +936,23 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         mat.roughness += (1.0f-mat.roughness)*(1.0f-front);
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 24 &&
+        !p->sourceItemMesh && point->material == 3) {
+        /* G665 and G668 retain a dark slit across the yellow eye.
+         * Follow each convex Bob lens, with a warmer rim beneath the
+         * swept brow and a small reflection on the upper surface. */
+        float outward = point->x < 0.0f ? -point->nx : point->nx;
+        float dome = fmaxf(0.0f,0.44f*outward+0.89f*point->nz-0.09f*point->ny);
+        float glint = fmaxf(0.0f,-0.36f*point->nx+0.54f*point->ny+0.76f*point->nz);
+        glint *= glint;
+        glint *= glint;
+        glint *= glint;
+        glint *= glint;
+        mat.emissive[0] = 0.10f+0.87f*dome+1.5f*glint;
+        mat.emissive[1] = 0.028f+0.64f*dome*dome+1.15f*glint;
+        mat.emissive[2] = 0.004f+0.022f*dome+0.48f*glint;
+        mat.roughness = 0.18f;
+    }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 24 &&
         !p->sourceItemMesh && point->material == 0) {
         /* G665–G668 place copper highlights next to deep red scales.
          * The six throat plates are softer than the polished brow,
