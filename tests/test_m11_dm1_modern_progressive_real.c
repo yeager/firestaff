@@ -8951,16 +8951,17 @@ int main(void)
         dm1_modern_backend_register_present(present_gpu,&adapter);
     }
 #endif
-    /* PC34 G438. Check both approaches to (16,17) and reject the
-     * occupied view of (4,10), even though all its blue marks survive. */
+    /* PC34 G438 at (16,17) and (4,10). The northern view from (4,11)
+     * has an intact D2C apple. The opposite view has clipped cheese. */
     {
         static Dm1ModernScene pond;
         static uint8_t marks[224*136],planes[224*136];
         view.world.party.mapIndex=view.world.newPartyMapIndex=view.world.partyMapIndex=0;
-        for(int pose=0;pose<3;pose++){
-            view.world.party.mapX=pose==2?4:pose?17:15;
-            view.world.party.mapY=pose==2?9:17;
-            view.world.party.direction=pose==2?2:pose?3:1;
+        static const int poses[][3]={{15,17,1},{17,17,3},{4,11,0},{4,9,2}};
+        for(int pose=0;pose<4;pose++){
+            view.world.party.mapX=poses[pose][0];
+            view.world.party.mapY=poses[pose][1];
+            view.world.party.direction=poses[pose][2];
             M11_GameView_Draw(&view,indexed,320,200);
             if(!M11_GameView_CopyDm1ModernPlanes(&view,planes,marks,sizeof(marks)) ||
                !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)))goto done;
@@ -8968,8 +8969,8 @@ int main(void)
             memset(pond.sourceClass,1,sizeof(pond.sourceClass));
             pond.sourceSurfaceOwner=owner;pond.sourceSurfaceOwnerStride=224;
             M11_Dm1ModernBindPuddle(&view,&pond,indexed,0,0);
-            if(pond.sourcePuddle!=(pose<2))goto done;
-            if(pose==2)break;
+            if(pond.sourcePuddle!=(pose<3))goto done;
+            if(pose==3)break;
             int samples=0,last=0;
             for(int y=0;y<32;y++)for(int x=0;x<32;x++){
                 int at=(y+DM1_PUDDLE_Y)*224+x+DM1_PUDDLE_X;
@@ -8981,12 +8982,54 @@ int main(void)
             indexed[pixel]^=1;
             M11_Dm1ModernBindPuddle(&view,&pond,indexed,0,0);
             if(pond.sourcePuddle)goto done;
+            if(pose==2){
+                /* A single stale puddle sample forces a dry reference. */
+                if(!M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,
+                       sizeof(rgba),NULL,NULL))goto done;
+            }
             indexed[pixel]^=1;
-            pond.sourceClass[17][16]=2;
+            if(pose==2){
+                M11_Dm1FloorItemHostPresentationReceipt apple;
+                M11_GameView_GetDm1FloorItemHostPresentationReceipt(&apple);
+                if(apple.graphicsId!=526 || apple.sourceThing!=0x2894 ||
+                   !M11_GameView_CopyDm1ModernProgressiveItemOwners(&view,writers,sizeof(writers)))goto done;
+                int count=0,lastItem=0;
+                for(int i=0;i<224*136;i++)if(writers[i]){
+                    if(writers[i]!=1 || owner[i] || marks[i])goto done;
+                    count++;lastItem=i;
+                }
+                if(count!=28)goto done;
+                int at=(lastItem/224+33)*320+lastItem%224;
+                indexed[at]^=1;
+                M11_Dm1ModernBindPuddle(&view,&pond,indexed,0,0);
+                if(pond.sourcePuddle)goto done;
+                indexed[at]^=1;
+                owner[lastItem]=2;
+                M11_Dm1ModernBindPuddle(&view,&pond,indexed,0,0);
+                if(pond.sourcePuddle)goto done;
+                owner[lastItem]=0;
+            }
+            pond.sourceClass[pose==2?10:17][pose==2?4:16]=2;
             M11_Dm1ModernBindPuddle(&view,&pond,indexed,0,0);
             if(pond.sourcePuddle)goto done;
             memcpy(M11_Render_GetFramebuffer(),indexed,320*200);
             if(!M11_MainLoop_TestPresentDm1ModernGameFrame(&view,160,100))goto done;
+            if(pose==2){
+                int w,h;
+                const uint8_t *canvas=M11_Render_GetPresentedRGBA(&w,&h);
+                if(!canvas || w!=1280 || h!=800)goto done;
+                int changed=0;
+                for(int i=0;i<224*136;i++)if(writers[i] || marks[i]==30){
+                    for(int row=0;row<4;row++){
+                        int at=(((i/224+33)*4+row)*1280+(i%224)*4)*4;
+                        if(writers[i] && memcmp(canvas+at,rgba+at,16))goto done;
+                        if(marks[i]==30)for(int col=0;col<4;col++)
+                            changed+=memcmp(canvas+at+col*4,rgba+at+col*4,3)!=0;
+                    }
+                }
+                printf("PC34 G438 beside G526 changed %d water pixels, 0 apple pixels\n",changed);
+                if(changed<1000)goto done;
+            }
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
             if(gpuTest && puddleFrames!=pose+1)goto done;
 #endif

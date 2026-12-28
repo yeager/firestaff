@@ -4,7 +4,9 @@ Both presenters check [G438](docs/dm1/modern_planar_water.md) against
 the actual floor writer and current frame. The two clear approaches
 to map 0 (16,17) passed the focused CPU and offscreen OpenGL checks.
 Each changed 2,440 fragments before postprocessing, all on the blue
-surface. The occupied view of (4,10) remained dry.
+surface. The north-facing approach to (4,10) also passed. All 448
+output pixels of the G526 apple matched the dry reference. The
+opposite approach retained the clipped G525 cheese and stayed dry.
 
 ## Modern direct PQ output
 

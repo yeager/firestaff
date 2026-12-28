@@ -3380,6 +3380,44 @@ static void progressive_double_run(uint8_t *out,const uint8_t *in,int count)
     }
 }
 
+/* ReDMCSB DUNVIEW.C:8521-8533 draws the D2C item (F0115:7368)
+ * before the D1C floor ornament (F0108:7926). A single fully visible
+ * sprite above G438 stays on the original EPX layer. Require
+ * its entire projected bitmap to match the final item writer page,
+ * including transparent holes. The reflected room has no primitives. */
+static int puddle_distant_item(const M11_GameViewState *view,const Dm1ModernScene *scene,
+    const uint8_t *indexed,int x,int z,uint8_t *writers)
+{
+    M11_Dm1FloorItemHostPresentationReceipt r;
+    uint8_t pixels[32*32];
+    unsigned w,h;
+    int transparent;
+    if(!progressive_single_item() || x<0 || z<0 || x>=DM1_MODERN_GRID_SIZE ||
+       z>=DM1_MODERN_GRID_SIZE || scene->solid[z][x] || scene->sourceClass[z][x]!=1 ||
+       !M11_GameView_CopyDm1ModernProgressiveItemOwners(view,writers,SOURCE_W*SOURCE_H))return 0;
+    M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+    if(!r.valid || !r.floorItemLane || !r.sourceThing || r.sourceZone!=2500 ||
+       r.sourceZoneRow!=dm1_viewport_3d_f0115_c2500_c2900_row(2,0) ||
+       r.sourceMapIndex!=view->world.party.mapIndex || r.sourceMapX!=x || r.sourceMapY!=z ||
+       r.destinationX<0 || r.destinationY<VIEW_Y ||
+       !M11_GameView_CopyDm1FloorItemProjectedIndexed((M11_GameViewState *)view,
+           pixels,sizeof(pixels),&w,&h,&transparent) ||
+       w>SOURCE_W || h>98 || r.destinationX>SOURCE_W-(int)w ||
+       r.destinationY>VIEW_Y+98-(int)h)return 0;
+    unsigned visible=0;
+    for(int i=0;i<SOURCE_W*SOURCE_H;i++){
+        unsigned col=i%SOURCE_W-r.destinationX,row=i/SOURCE_W+VIEW_Y-r.destinationY;
+        if(col>=w || row>=h || pixels[row*w+col]==transparent){
+            if(writers[i])return 0;
+            continue;
+        }
+        if(writers[i]!=1 || scene->sourceSurfaceOwner[i] ||
+           indexed[(i/SOURCE_W+VIEW_Y)*320+i%SOURCE_W]!=(16u|pixels[row*w+col]))return 0;
+        visible++;
+    }
+    return visible>0;
+}
+
 /* ReDMCSB DUNVIEW.C:916 names floor ornament 8 Puddle. G0191 and
  * F0108:3995-3998 select increment 5 at D1C, hence PC34 G438
  * (DEFS.H:2384). Require all 181 blue samples and 36 bank samples
@@ -3395,7 +3433,7 @@ void M11_Dm1ModernBindPuddle(const M11_GameViewState *view,Dm1ModernScene *scene
        scene->sourceSurfaceOwnerStride!=SOURCE_W || map<0 || map>=32 ||
        map!=view->world.party.mapIndex || !view->ornamentCacheSourceValid[map] ||
        view->assetLoader.cacheUsed>M11_ASSET_CACHE_SLOTS ||
-       scene->primitiveCount || M11_GameView_GetDm1FloorItemDrawCount() ||
+       scene->primitiveCount || M11_GameView_GetDm1CreatureDrawOverflow() ||
        M11_GameView_GetDm1CreatureDrawCount() || M11_GameView_GetDm1ProjectileDrawCount() ||
        strcmp(view->bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e"))return;
     int ordinal=M11_GameView_GetFloorOrnamentOrdinal(view,1,0);
@@ -3421,6 +3459,9 @@ void M11_Dm1ModernBindPuddle(const M11_GameViewState *view,Dm1ModernScene *scene
     if(!dm1_v1_floor_ornament_native_plan_pc34(1,0,8,50,15,0,&plan) ||
        plan.blit.graphicIndex!=438 || plan.blit.dstX!=87 || plan.blit.dstY!=98 ||
        !M11_GameView_CopyDm1ModernPlanes(view,planes,marks,sizeof(marks)))return;
+    if(M11_GameView_GetDm1FloorItemDrawCount() &&
+       !puddle_distant_item(view,scene,indexed,view->world.party.mapX+2*dx[dir],
+                            view->world.party.mapY+2*dz[dir],planes))return;
     unsigned blue=0,bank=0;
     for(int y=98;y<113;y++)for(int x=87;x<137;x++){
         int i=y*SOURCE_W+x;

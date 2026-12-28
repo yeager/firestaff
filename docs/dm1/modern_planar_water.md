@@ -12,9 +12,16 @@ the map's original metadata and the decoded 50 × 15 G438 bitmap. All
 217 opaque samples must still belong to the floor, match the current
 F0108 marks and agree with the presented indexed frame. The 181 blue
 samples (ink 14) can reflect the room. The 36 green samples (ink 6)
-keep their previous shading. Views with creatures, items, projectiles
-or other scene primitives are excluded. The renderer also checks the
-central path for pits and stairs. A wall clips the visible floor.
+keep their previous shading. The renderer checks the central path for
+pits and stairs. A wall clips the visible floor.
+
+DUNVIEW.C:8521–8533 draws the item two squares ahead (F0115:7368)
+before the nearer floor ornament (F0108:7926). One such item can
+remain on the original sprite layer when its rectangle ends above
+G438. Every opaque sample must match the final item writer and the
+indexed frame. Transparent holes must also agree. The reflected room
+excludes this sprite. Creatures, projectiles, clipped or overlapping
+items and scenes with mesh primitives still disable the effect.
 
 The source mask uses a 32 × 32 crop of the 224 × 136 viewport, starting
 at (105,96). It applies only to actual horizontal floor hits. A source
@@ -33,9 +40,13 @@ rays against static dungeon walls and ceilings. Both use
 
 ## Verification
 
-The original PC34 map 0 host test views (16,17) from east and west.
-At 896 × 544, CPU and offscreen OpenGL each changed 2,440 fragments per
-view before postprocessing. All changes were on blue samples. The test
-also checks the occupied view of (4,10), a modified indexed sample, a
-pit and the lateral mask reset. Distant and side puddles, occupied
-views and hardware frame costs remain open.
+The original PC34 map 0 host test views (16,17) from east and west
+and (4,10) from the south. At 896 × 544, CPU and offscreen OpenGL each
+changed 2,440 fragments per view before postprocessing. All changes
+were on blue samples. Looking north from (4,11), the G526 apple at
+(4,9) retained all 28 source samples. All 448 output pixels matched
+the dry reference at 4×. Looking south from (4,9), the clipped G525
+cheese kept the reflection disabled. The test also checks modified
+indexed samples, incorrect item ownership, a pit and the lateral mask
+reset. Distant and side puddles, overlapping items and hardware frame
+costs remain open.
