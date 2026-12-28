@@ -1292,6 +1292,8 @@ static int check_fixed_item_projection(const uint8_t *graphics, size_t graphics_
         {531, 49, 4, 4, {12,12,8,5}, {csb_v22_dragon_spit_build, csb_v22_distant_dragon_spit_build}},
         {536, 24, 8, 4, {8,0,12,1}, {csb_v22_flamitt_build, csb_v22_distant_flamitt_build}},
         {546, 13, 7, 4, {13,12,2,1}, {csb_v22_rock_build, csb_v22_distant_rock_build}},
+        {550, 62, 14, 8, {7,6,13,1,2,2,8,8},
+         {csb_v22_serpent_staff_build, csb_v22_distant_serpent_staff_build}},
         {564, 32, 14, 4, {3,5,3,0}, {csb_v22_horn_build, csb_v22_distant_horn_build}},
     };
     const size_t count = sizeof(models)/sizeof(models[0]);
@@ -1325,8 +1327,9 @@ static int check_fixed_item_projection(const uint8_t *graphics, size_t graphics_
              * the bevel. The other black pixels belong to the iron head. */
             if (graphic == 520 && expected == 0 &&
                 ((y >= 11 && x < 54) || x+y >= 70)) expected = 10;
-            /* Black is the cast shadow under the G529 fork and G531 rod. */
-            if ((graphic == 529 || graphic == 531) && expected == 0) expected = 10;
+            /* These three weapons use black only for the cast shadow. */
+            if ((graphic == 529 || graphic == 531 || graphic == 550) && expected == 0)
+                expected = 10;
             if (graphic == 546 && expected == 0) expected = (x == 2 && y == 4) ? 1 : 10;
             float top = -INFINITY;
             for (int i = 0; i < n; i += 3) {
@@ -9691,7 +9694,8 @@ int main(int argc, char **argv)
                     if ((graphics[fixed] == 546 || graphics[fixed] == 536 ||
                          graphics[fixed] == 549 || graphics[fixed] == 541 ||
                          graphics[fixed] == 529 || graphics[fixed] == 531 ||
-                         graphics[fixed] == 564 || graphics[fixed] == 520) &&
+                         graphics[fixed] == 564 || graphics[fixed] == 520 ||
+                         graphics[fixed] == 550) &&
                         !check_floor_distance(&viewport, profile, runtime, initial_palette,
                             view_projection, second, first, saved, group, next, graphics[fixed])) goto cleanup;
                     printf("CSB Modern fixed flying weapon %d: visible=%zu\n",
@@ -10478,7 +10482,12 @@ int main(int argc, char **argv)
                 }
                 if (type == 5 && subtype == 40) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
-                            type, subtype) != 550 || changed < 20u) goto cleanup;
+                            type, subtype) != 550 || changed < 20u ||
+                        !check_fixed_item_projection(graphics, graphics_size, 550, actor_packet))
+                        goto cleanup;
+                    if (!check_floor_distance(&viewport, profile, runtime, initial_palette,
+                            view_projection, first, second, saved, group_record, old_next,
+                            550)) goto cleanup;
                     printf("CSB V2.2 F31 Serpent Staff viewport: changed=%zu\n", changed);
                 }
                 if (type == 5 && subtype == 42) {

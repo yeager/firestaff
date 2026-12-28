@@ -51,6 +51,54 @@ def horn_band(material, distant, start, p, end):
     return 2 if glint else 3
 
 
+def serpent_band(material, distant, start, p, end):
+    """G550. The front faces of each Bob section are shared at C21 and C14."""
+    x = 30.5 + (p[0]+end[0])/2
+    if material == 1:
+        # Dark jaw below the eye, tapering to the narrow snout.
+        edge = start % (8 if distant else 12)
+        jaw = 4 if x < 55.29 else 3 if x < 57.69 else 2
+        return 3 if edge >= jaw else 0
+
+    edge = start % (7 if distant else 10)
+    if material == 0:
+        # The tail rolls from its dark underside over the shaft. Its
+        # next turn passes underneath, exposing the pale lower flank.
+        if x < 5.66:
+            return 1
+        if x < 6.32:
+            return int(edge >= 3)
+        if 17.51 < x < 20.36:
+            return int(edge < 2 or x > 19.39)
+        if x < 26.3:
+            return 0
+        # Dark scales break the long reflection at the lower bend.
+        narrow = (x < 31.46 or 37.56 < x < 38.56 or
+                  40.56 < x < 41.51 or 43.48 < x < 44.52)
+        return int(edge >= (2 if narrow else 3))
+
+    # Polished upper bevel, dark reflected stripe and grey shaft.
+    if x < 21.58:
+        if x < 0.5:
+            return 4
+        if 8.64 < x < 11.52 and edge == 3:
+            return 3
+        if 14.63 < x < 17.58 and edge == (1 if x < 15.53 else 2):
+            return 3
+        return 2 if edge < 2 else 4
+    if x < 32.55:
+        dark = edge < 2 or (edge == 2 and (x < 22.55 or 24.12 < x < 27.5))
+        return 3 if dark else 4
+    if x < 33.55:
+        return 3
+    if x < 47.03:
+        if edge < 2:
+            return 2
+        if edge == 2 and x > 43.38:
+            return 3
+    return 3 if x > 57.36 and edge < 3 else 4
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--work-dir", required=True, type=pathlib.Path)
@@ -151,7 +199,7 @@ def main():
     elif model in ("vorpal_blade", "vorpal_blade_far"):
         materials = {"grip": 0, "blade": 2, "guard": 4, "band": 6}
     elif model in ("serpent_staff", "serpent_staff_far"):
-        materials = {"coil": 0, "head": 0, "rod": 2, "eye": 6}
+        materials = {"coil": 0, "head": 1, "rod": 2, "eye": 6}
     elif model in ("sceptre", "sceptre_far"):
         materials = {"stem": 1, "arch": 0, "crest": 0, "spur": 0, "clasp": 0,
                      "upper": 0, "lower": 0, "stone": 2}
@@ -621,14 +669,13 @@ def main():
                                 bright = x < 69.12 and edge in (0, 2)
                             band = 3 if bright else 2
                     elif model in ("serpent_staff", "serpent_staff_far"):
-                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
-                        if material == 0:
-                            # G550 highlights the upper edge of each coil.
-                            band = int(cross[2] > 0.18*math.sqrt(sum(t*t for t in cross)))
+                        if len(indices) == 4:
+                            band = serpent_band(material, model == "serpent_staff_far",
+                                                a-part_start, p, vertices[indices[-1]])
                         elif material == 2:
-                            # Pale reflection, dark middle and grey lower edge.
-                            side = z - (1.14-0.161*x)
-                            band = 2 if side < -0.5 and x < 17 else 3 if side < 0.16 else 4
+                            band = 4
+                        elif material == 1:
+                            band = 3
                     elif model in ("vorpal_blade", "vorpal_blade_far"):
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
                         if material == 0:

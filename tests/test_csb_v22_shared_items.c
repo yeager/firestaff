@@ -1579,13 +1579,16 @@ int main(void)
         {21,45,-1,-1},{15,29,38,43},{7,23,-1,-1},{3,20,-1,-1},
         {0,19,-1,-1},{0,6,-1,-1}
     };
+    int serpent_near[14][62];
+    float serpent_height[14][62];
     for (int distant = 0; distant <= 1; ++distant) {
         int (*build)(float *, size_t, int *) =
             distant ? csb_v22_distant_serpent_staff_build : csb_v22_serpent_staff_build;
         assert(!build(front, 1, &n));
-        assert(build(front, capacity, &n) && n == (distant ? 3984 : 5940));
+        assert(build(front, capacity, &n) && n == (distant ? 3984 : 5604));
         assert(!build(front, (size_t)n*8u-1, &n));
         unsigned serpent_bands = 0, coil_turns = 0;
+        int serpent_samples[7] = {0};
         float serpent_left = 0, serpent_right = 0;
         for (int i = 0; i < n; ++i) {
             const float *v = front+i*8;
@@ -1615,12 +1618,28 @@ int main(void)
             const int *span = serpent_spans[row];
             for (int x = 0; x < 62; ++x) {
                 int band = -1;
-                int solid = !!isfinite(item_surface(front, n, x-30.5f, row-6.5f, 8, &band));
+                float top = item_surface(front, n, x-30.5f, row-6.5f, 8, &band);
+                int solid = !!isfinite(top);
                 assert(solid == ((x >= span[0] && x <= span[1]) ||
                                  (x >= span[2] && x <= span[3])));
+                if (solid) {
+                    assert(band >= 0 && band < 7);
+                    ++serpent_samples[band];
+                }
                 assert((band == 6) == (row == 1 && (x == 52 || x == 53)));
+                if (band == 6) assert(top > 6.8f);
+                if (distant) {
+                    assert(band == serpent_near[row][x]);
+                    if (solid) assert(fabsf(top-serpent_height[row][x]) < 0.0001f);
+                } else {
+                    serpent_near[row][x] = band;
+                    serpent_height[row][x] = top;
+                }
             }
         }
+        assert(serpent_samples[0] == 72 && serpent_samples[1] == 32);
+        assert(serpent_samples[2] == 27 && serpent_samples[3] == 34);
+        assert(serpent_samples[4] == 65 && serpent_samples[6] == 2);
     }
     assert(!csb_v22_serpent_staff_textures(palette, color, detail, 1));
     assert(csb_v22_serpent_staff_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
