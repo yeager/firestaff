@@ -91,8 +91,8 @@ int main(int argc, char **argv)
         }
         if (found != 1) return 1;
     }
-    /* The prison gate is a vertical set-zero door. Select the Ra set
-     * only in this private map copy and drive all three moving states.
+    /* Keep the original vertical prison gate first. Then substitute
+     * the other three sets to check that only Ra can reflect.
      * C3791..3, C3761..3 and C3731..3 use inclusive bottom anchors. */
     {
         static const int rows[3][3] = {{23,45,67}, {17,32,47}, {11,21,31}};
@@ -100,8 +100,8 @@ int main(int argc, char **argv)
         size_t offset = dungeon.level_offsets[0] + 18*dungeon.level_heights[0] + 6;
         uint8_t raw = dungeon.raw_data[offset];
         if (raw != 0x94 || dungeon.map_door_set0[0] != 0) return 1;
-        dungeon.map_door_set0[0] = 3;
-        for (int depth = 1; depth <= 3; ++depth) {
+        for (int set = 0; set <= 3; ++set) for (int depth = 1; depth <= 3; ++depth) {
+            dungeon.map_door_set0[0] = set;
             runtime->party_x = 18 - depth;
             for (int state = 1; state <= 3; ++state) {
                 int faces = 0, masks = 0, mask_index = -1;
@@ -115,7 +115,7 @@ int main(int argc, char **argv)
                     const CSB_V22_WideCell *cell = &scene.cells.cells[q->source_square];
                     if (cell->depth != depth || cell->lateral ||
                         q->surface != CSB_V22_MESH_DOOR) continue;
-                    if (q->door_set != 3) return 1;
+                    if (q->door_set != set) return 1;
                     ++faces;
                     for (int j = 0; j < 4; ++j) {
                         const CSB_V22_MeshVertex *v = &q->vertices[j];
@@ -147,8 +147,8 @@ int main(int argc, char **argv)
                             &scene, &frame) || mask_index >= scene.packet.wall_count)
                         return 1;
                     const CSB_V22_DrawWall *wall = &scene.packet.walls[mask_index];
-                    float start = stale ? 0.1f : 0.9f;
-                    float end = stale ? 0.9f : 0.1f;
+                    float start = stale || set != 3 ? 0.1f : 0.9f;
+                    float end = stale || set != 3 ? 0.9f : 0.1f;
                     if (!wall->masked || fabsf(wall->u0 - start) > 1e-5f ||
                         fabsf(wall->u1 - end) > 1e-5f || fabsf(wall->v0 - start) > 1e-5f ||
                         fabsf(wall->v1 - (start + (end-start)*top_v)) > 1e-5f)

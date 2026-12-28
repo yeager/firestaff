@@ -379,6 +379,34 @@ int main(int argc, char **argv)
     if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
                     &quads,&flat_primitives) || frame_primitives!=flat_primitives ||
         memcmp(decorated,plain,sizeof(plain))) FAIL();
+    /* The prison gate rises vertically. Compare the projected lower
+     * boundary of each C3791..3 crop with the same gate fully open. */
+    size_t gate=dungeon.level_offsets[0]+18*dungeon.level_heights[0]+6;
+    if (dungeon.raw_data[gate]!=0x94 || !(door[2]&0x20)) FAIL();
+    dungeon.raw_data[gate]=0x90;
+    if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
+                    &quads,&flat_primitives)) FAIL();
+    for (int state=1;state<=3;++state) {
+        dungeon.raw_data[gate]=(uint8_t)(0x90|state);
+        if (!draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
+                        &quads,&frame_primitives)) FAIL();
+        const double w=projection[15]-0.98*projection[11];
+        const double bottom=1.0-(22*state+1)/88.0;
+        const double last=(1-(bottom*projection[5]-0.98*projection[9]+projection[13])/w)*H/2;
+        int changed[2]={0};
+        for (int i=0;i<2;++i) {
+            int y=(int)round(last)-1+i;
+            if (y<0 || y>=H) FAIL();
+            for (int x=285;x<419;++x) {
+                int k=4*(y*W+x);
+                changed[i]+=abs((int)decorated[k]-plain[k])>12;
+            }
+        }
+        printf("F31%s G248 state %d last row and below: %d/%d\n",
+               argv[4],state,changed[0],changed[1]);
+        if (changed[0]<4 || changed[1]>1) FAIL();
+    }
+    dungeon.raw_data[gate]=0x94;
     /* The same original door is two squares ahead from (16,6). F0121
      * selects the D2 frame graphics and C724/C725/C730 layout zones. */
     runtime->party_x=16;

@@ -202,7 +202,7 @@
 - CSB Modern uses a sculpted stone head and haft for the Stone Club.
 - CSB Modern retains a neutral stone appearance on the near side-facing door track.
 - CSB Modern adds faceted highlights to closed Ra doors while preserving the original transparent pattern.
-- In wide CSB Modern views, closed and rising Ra doors and their shadows now follow the original flips and panel crop at all three front distances.
+- In wide CSB Modern views, rising doors and their shadows now follow the original panel crop at all three front distances. Closed and rising Ra doors also follow the original flips.
 - CSB Modern gives the round shield a distinct forged rim and twin grips.
 - CSB Modern adds a filtered forged-metal finish to riveted doors.
 - CSB Modern adds recessed panels and raised rivets to closed set-two doors.

@@ -132,8 +132,9 @@ depth and twin grips during flight.
 ## CSB Modern riveted door review
 
 Find a natural set-two encounter and compare G254 against Tsugaru.
-Review oblique views, moving leaves and destruction. Only complete closed
-front panels have modeled rails and fasteners.
+Review oblique views, natural movement and destruction. Controlled front
+views cover all three rising states. Only complete closed front panels
+have modeled rails and fasteners.
 
 ## CSB Modern door frame
 

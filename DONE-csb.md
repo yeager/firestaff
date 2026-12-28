@@ -327,6 +327,26 @@ controlled original-dungeon probes passed. The probes check projectile
 consumption, C30 scheduling and movement with Chaos defense rejecting damage.
 Natural impact timing and lethal outcomes remain unverified.
 
+## CSB Modern rising front gates
+
+F31E/J DUNVIEW.C F0111 chooses the vertical crop by state and view
+distance for all sets. G246–254 repeat the same 44×38, 64×61 and 96×88
+dimensions. The wide renderer now uses G696's inclusive anchors for
+sets zero through two as well. This keeps the panel edges and shadows
+aligned at D1C, D2C and D3C.
+
+At the original G248 prison gate (18,6), looking east from (17,6),
+the old quarter-height approximation missed the last 2, 1 and 2 display
+rows at 704×216. With only the gate state controlled in memory, default
+GL now detects 7, 12 and 9 changed pixels on the expected last row
+relative to the open gate. Software GL also passed. Neither edition
+showed changes above the test threshold on the following row.
+
+A private MINI packet check covered 93 vertical gates in sets zero
+through two per edition, with 531 controlled D1C crops from 177 adjacent
+views. Some viewpoints were teleporters. These checks cover geometry
+and shadow bounds without establishing natural movement or timing.
+
 ## CSB Modern Ra door
 
 Closed front set-three panels use 18 faceted highlights fitted to the

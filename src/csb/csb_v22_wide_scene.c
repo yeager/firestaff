@@ -27,9 +27,9 @@ static void fit_center_panels(CSB_V22_WideScene *scene, int direction,
         155 - (44 + 25), 141 - (65 + 18), 132 - (82 + 10)
     };
     /* F0111 anchors rising leaves at an inclusive bottom row. Convert
-     * the source crop to a fraction before fitting the full-size G257
+     * the source crop to a fraction before fitting the full-size D1
      * texture used at every distance. Atlas V starts at the bottom. */
-    float ra_visible[4] = {0}, ra_top_v[4] = {0};
+    float visible_height[4] = {0}, top_v[4] = {0};
     for (int i = 0; i < CSB_V22_SCENE_SNAPSHOT_CELLS; ++i) {
         const CSB_V22_SnapshotCell *cell = &scene->snapshot.cells[i];
         const int depth = cell->local.depth;
@@ -42,9 +42,9 @@ static void fit_center_panels(CSB_V22_WideScene *scene, int direction,
         if (csb_v1_viewport_f31_center_door_blits_pc34(depth - 1,
                 cell->door_state, 1, panel_width[depth-1], panel_height[depth-1],
                 blits) == 1) {
-            ra_visible[depth] = (float)blits[0].height / panel_height[depth-1];
+            visible_height[depth] = (float)blits[0].height / panel_height[depth-1];
             /* Atlas bounds are texel centers, so N rows span N-1 intervals. */
-            ra_top_v[depth] = (float)(blits[0].height - 1) / (panel_height[depth-1] - 1);
+            top_v[depth] = (float)(blits[0].height - 1) / (panel_height[depth-1] - 1);
         }
     }
     for (int i = 0; i < scene->mesh.quad_count; ++i) {
@@ -68,9 +68,9 @@ static void fit_center_panels(CSB_V22_WideScene *scene, int direction,
         for (int v = 0; v < 4; ++v) {
             CSB_V22_MeshVertex *vertex = &quad->vertices[v];
             vertex->x *= scale;
-            if (quad->door_set == 3 && ra_visible[cell->depth] > 0) {
-                if (vertex->y < 1) vertex->y = 1 - ra_visible[cell->depth];
-                else vertex->v = ra_top_v[cell->depth];
+            if (visible_height[cell->depth] > 0) {
+                if (vertex->y < 1) vertex->y = 1 - visible_height[cell->depth];
+                else vertex->v = top_v[cell->depth];
             }
             if (flip & 1) vertex->u = 1 - vertex->u;
             if (flip & 2) vertex->v = 1 - vertex->v;
