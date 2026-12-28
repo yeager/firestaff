@@ -77,8 +77,8 @@ other side of the corridor. The floor checks cover the original map
 
 Compare the G601 feet and feelers during a natural map 8 turn. The
 controlled D1 profile still has the largest gap in silhouette coverage.
-Verify the D2 and D3 silhouettes separately from the checked sprite
-indices and mirror flags.
+Check side lanes and two-member groups separately from the
+[centred D1–D3 views](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-ruster-projection).
 
 ## Modern Giggler
 
@@ -116,14 +116,6 @@ Verify odd-cell pile
 shifts for the near pickup targets and side lanes. Check the Hall
 corridor text and nearby mirror payload before showing a landed shirt in 3D.
 Review kinetic scaling for other materials and CSB.
-
-## PC34 Ruster D1 height
-
-[The DOSBox-X profile comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md)
-places G601 at (72,96) in front of the north-facing party at (23,11)
-on map 8. The host draws the same 80×49 image at (72,103). Verify the
-F0115 anchor, member cell, shift and animation phase before changing
-projection. Check other sizes and distances independently.
 
 ## Modern 32:9 side creatures
 

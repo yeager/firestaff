@@ -51,22 +51,72 @@ a diagnostic dungeon copy. It does not reproduce campaign movement.
 | West | Reflected | 0 | 188 | 0 / 20 |
 
 The dark scene left 132 nonblack samples, including 12 cyan ones.
-The host places the rectangle at (72,103), seven rows lower. The
-test compares local columns independently of this open anchor issue.
 No emulator images or game data are in the repository.
+
+## Centred Ruster projection
+
+The old D1 host placed every Ruster at Y=103. It always chose cell 4
+and treated the bottom coordinate as exclusive. In `DUNVIEW.C` F0115
+lines 5244–5255, a single centred half-square creature viewed from
+the side uses cell 3. Other directions use cell 4. F0115 lines
+5616–5627 apply G0223 aspect shifts to the C696 zone. `COORD.C`
+F0635 lines 2355–2358 give type 7 an inclusive bottom and round
+half the width up. G601 therefore starts at 33 + 111 + 1 − 49 = 96.
+For G600 and G602 the same calculation with 119 gives 104.
+
+The D2 and D3 checks use the same creature at (23,10). In the
+diagnostic copy set the party word to `23 + (y << 5) + (2 << 10)`
+for y=8 or y=7, facing south. Use directions 0 through 3 in each
+of the three positions. Capture the first complete view, before
+the Ruster turns. The existing `tools/extract_zones_layout_696.py`
+reads these centre-lane zones directly from the original GRAPHICS.DAT.
+
+| Depth | Graphic | C696 | Top left | Width × height | Opaque samples | Nonblack |
+| --- | --- | ---: | --- | --- | ---: | ---: |
+| D1 | G600 front | 3309 | 88,104 | 48×49 | 1,411 | 155 |
+| D1 | G601 profile | 3308 | 72,96 | 80×49 | 1,601 | 132 |
+| D1 | G602 rear | 3309 | 88,104 | 48×49 | 1,249 | 40 |
+| D2 | G793 front | 3294 | 96,91 | 31×32 | 595 | 67 |
+| D2 | G795 profile | 3293 | 86,87 | 52×32 | 689 | 61 |
+| D2 | G797 rear | 3294 | 96,91 | 31×32 | 521 | 18 |
+| D3 | G792 front | 3269 | 101,86 | 21×21 | 269 | 8 |
+| D3 | G794 profile | 3268 | 94,83 | 35×21 | 303 | 8 |
+| D3 | G796 rear | 3269 | 101,86 | 21×21 | 245 | 3 |
+
+Each profile was checked in both directions. All twelve comparisons
+had zero RGB differences under the projected opaque mask and zero
+cyan fork differences across the rectangle. Dark captures alone
+cannot distinguish black texels from black background. The mask
+comes from the original graphic and the F0129 source sampling rule.
+
+F0675 uses `M078_SCALED_DIMENSION` with scale 21 or 14 and half the
+scale as the rounding bias. F0129 samples from half an increment
+using six fractional bits. The old 53-pixel D2 profile and its
+extra cyan pixels came from fixed rounding, corner sampling and
+a per-creature palette. The corrected draw samples the native
+graphic into existing scratch space and uses the map's F0093/G2025
+slot 9 and 10 replacements. It leaves the general derived cache
+unchanged. This applies only to a verified single centred Ruster
+in the straight PC34 lane. Other species, side lanes and CSB keep
+their existing paths.
 
 ## Regression scope
 
 `test_dm1_v1_creature_render_pc34_compat_integration` checks both
 profiles for every side-bearing species, four camera directions,
 D1–D3 and both attack requests. The real-media progressive Ruster
-test checks every fork coordinate against native G601. Its lighting
-is controlled independently of the dark emulator capture.
+test compares Original and Modern indexed viewports, the projected
+writer mask and a row-major FNV-1a digest of opaque RGB in the dark
+scene. It also checks a stale ACTIVE record, controlled shifts and
+every bright G601 fork coordinate. All 13 tested Modern poses
+including one attack had identical CPU and OpenGL material masks.
+The profile mesh covered 56% of the union with its D1 bitmap, 64%
+at D2 and 65% at D3, rounded to the nearest percent.
 
 Focused CPU and OpenGL runs also cover the G614 torch sidestep,
 G820/G821 Mummy trio, G821 portal, map 11 Oitu overlap and G648.
 Both map 11 views leave six G654 texels behind the flask. The
 [ultrawide tests](../dm1/DM1_MODERN_ULTRAWIDE.md#ruster-turns-in-the-side-bands)
 verify both Ruster and Demon orientations against walls. The retail
-comparison establishes G601 orientation only. Other species use
+comparison covers the centred Ruster only. Other species use
 the same F0115 rule and the ultrawide extensions are host-only.

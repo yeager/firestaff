@@ -1,3 +1,10 @@
+## PC34 Ruster position and distance
+
+A centred Ruster uses the original profile height and derived scaling.
+[The controlled DOSBox-X comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-ruster-projection)
+covers four headings at each of three distances. The Original and
+Modern indexed views agree in all twelve cases.
+
 ## PC34 creature profile direction
 
 The indexed viewport and Modern meshes now agree on which way a
