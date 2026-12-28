@@ -45378,7 +45378,7 @@ static int csb_v1_runtime_f0225_inert_teleporter(
 }
 
 /* MOVESENS.C F0267:475-535,850-887 follows a C01 and stops on a
- * self-target, plain corridor, door or pit crossed by levitating Chaos.
+ * self-target, plain corridor, door, pit or sensor crossed by levitating Chaos.
  * Reject additional chained effects.
  * F0262:78-107 rotates the group and GROUP.C F0180 restarts wandering.
  * Admit relative or absolute rotation for one active, non-attacking
@@ -45416,8 +45416,20 @@ static int csb_v1_runtime_f0225_teleporter(
          * door state. F0223's initial door admission uses the same guard. */
         int plain_door = square >= 0 && (square & 0xf0) == 0x90 &&
             csb_v1_runtime_f0225_plain_door(d, level, target_x, target_y);
+        int levitated_sensor = 0;
+        if (square >= 0 && (square & 0xf0) == 0x30 && chaos &&
+            (chaos->attributes & CREATURE_ATTR_MASK_LEVITATION)) {
+            int sensor = csb_v1_dungeon_get_first_thing(d, level, target_x, target_y);
+            int sensor_type, sensor_size;
+            const uint8_t *sr = sensor >= 0 ? csb_v1_dungeon_get_thing_record(
+                d, (uint16_t)sensor, &sensor_type, NULL, &sensor_size) : NULL;
+            /* F0267 uses F0163 for levitating groups, without F0276.
+             * Admit one isolated C03 and leave its state untouched. */
+            levitated_sensor = sr && sensor_type == CSB_THING_TYPE_SENSOR &&
+                sensor_size >= 8 && csb_v1_runtime_read_u16(sr) == THING_ENDOFLIST;
+        }
         if ((target_x == x && target_y == y) || square < 0 ||
-            (!plain_corridor && !levitated_pit && !plain_door) ||
+            (!plain_corridor && !levitated_pit && !plain_door && !levitated_sensor) ||
             csb_v1_runtime_group_destination_has_party_or_group(
                 profile, level, target_x, target_y)) return 0;
     }
@@ -45804,8 +45816,13 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             }
         }
     }
-    moved = csb_v1_runtime_move_group_thing_to_square(profile, d, group,
-        profile->current_level, x, y, profile->current_level, final_x, final_y);
+    /* F0267 uses F0164/F0163 directly for levitating C23. In particular,
+     * a teleported arrival must not activate a floor sensor. */
+    moved = teleporter_route
+        ? csb_dungeon_move_thing_between_levels_default(group,
+            profile->current_level, x, y, profile->current_level, final_x, final_y) == 0
+        : csb_v1_runtime_move_group_thing_to_square(profile, d, group,
+            profile->current_level, x, y, profile->current_level, final_x, final_y);
     if (!moved) {
         memcpy(d->raw_data, raw_before, (size_t)d->raw_size);
         *profile = *before;

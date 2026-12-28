@@ -15020,3 +15020,12 @@ serpent visible in the original G550 contour. Geometry, export, original
 floor data and F31E/J Modern GL passed on default and software GL. The
 wide projectile test also admits its fixed object aspect. Natural throws
 and close views remain to be reviewed.
+
+## CSB creature teleporter floor-sensor landing
+
+F0267 uses F0163/F0164 directly for a levitating C23, bypassing
+generic floor-sensor processing. One isolated C03 corridor target now
+accepts Chaos without activating the sensor. The tick suite passed 5,189
+checks and 452 F31E/J integer-dispatched probes passed. Controlled probes
+relocate an original sensor and inject C01. Mixed chains and cross-map
+landings remain guarded.

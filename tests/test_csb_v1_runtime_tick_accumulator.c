@@ -21653,10 +21653,10 @@ static void test_csb_f0225_self_teleporter(void)
 /* F0267 follows one same-map C01 to an empty corridor. */
 static void test_csb_f0225_one_hop_teleporter(void)
 {
-    for (int mode = 0; mode < 164; ++mode) {
-        int variant = mode >= 68 ? (mode - 68) & 15 :
+    for (int mode = 0; mode < 180; ++mode) {
+        int variant = mode >= 164 ? mode - 164 : mode >= 68 ? (mode - 68) & 15 :
             mode >= 20 ? (mode - 20) & 15 : mode;
-        int target_square = mode >= 68 ? 0x90 | ((mode - 68) >> 4) :
+        int target_square = mode >= 164 ? 0x30 : mode >= 68 ? 0x90 | ((mode - 68) >> 4) :
             mode >= 20 ? (int[]){0x40, 0x48, 0x49}[(mode - 20) >> 4] :
             mode == 16 ? 0xb8 : 0x20;
         CSB_V1_RuntimeProfile p;
@@ -21675,10 +21675,17 @@ static void test_csb_f0225_one_hop_teleporter(void)
         raw[real_format_square_offset(2, 2)] = (uint8_t)target_square;
         test_put_le16(raw, 60, 0); test_put_le16(raw, 62, 0); test_put_le16(raw, 64, 1);
         test_put_le16(raw, 112, 0x1000); test_put_le16(raw, 114, 0x0400);
-        test_put_le16(raw, 116, mode >= 68 ? 0 : 0xffff);
+        test_put_le16(raw, 116, mode >= 164 ? 0x0c00 : mode >= 68 ? 0 : 0xffff);
         if (mode >= 68) {
-            d->thing_data_bases[0] = 120; d->thing_type_counts[0] = 1;
             test_put_le16(raw, 118, 0xffff); test_put_le16(raw, 120, 0xfffe);
+            if (mode >= 164) {
+                d->thing_data_bases[3] = 120; d->thing_type_counts[3] = 1;
+                test_put_le16(raw, 122, DM1_SENSOR_FLOOR_CREATURE);
+                test_put_le16(raw, 124, (1 << 6) | (DM1_EFFECT_SET << 3));
+                test_put_le16(raw, 126, 0);
+            } else {
+                d->thing_data_bases[0] = 120; d->thing_type_counts[0] = 1;
+            }
         }
         test_put_le16(raw, 70, 0xfffe); raw[74] = 23; raw[75] = 0xff;
         test_put_le16(raw, 84, 0x0207); test_put_le16(raw, 100, 0xfffe);
@@ -21708,11 +21715,13 @@ static void test_csb_f0225_one_hop_teleporter(void)
         memcpy(before, raw, sizeof(before));
         if (mode < 16 || mode >= 20) {
             int direction = (variant & 4) ? variant & 3 : (1 + variant) & 3;
-            CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == 1 &&
+            int result = csb_v1_runtime_fuse_pc34(&p, 0);
+            CHECK(result == 1 &&
                   csb_v1_dungeon_get_first_thing(d, 0, 2, 1) == 0x0400 &&
                   test_get_le16(raw, 100) == 0xfffe &&
-                  csb_v1_dungeon_get_first_thing(d, 0, 2, 2) == (mode >= 68 ? 0 : 0x1000) &&
+                  csb_v1_dungeon_get_first_thing(d, 0, 2, 2) == (mode >= 164 ? 0x0c00 : mode >= 68 ? 0 : 0x1000) &&
                   (mode < 68 || test_get_le16(raw, 120) == 0x1000) &&
+                  (mode < 164 || memcmp(raw + 122, before + 122, 6) == 0) &&
                   p.active_group_state[0].map_x == 2 && p.active_group_state[0].map_y == 2 &&
                   p.active_group_state[0].directions == direction &&
                   (csb_v1_dungeon_get_raw_square(d, 0, 2, 2) & ~0x10) == (target_square & ~0x10) &&
@@ -24264,7 +24273,7 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
             p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); goto fail_current;
         }
     }
-    if (probe_mode >= 17 && probe_mode <= 209) {
+    if (probe_mode >= 17 && probe_mode <= 225) {
         /* CSB's original dungeon has no C01 records. Append a controlled
          * C01 to the in-memory dungeon and retain the original C04. */
         int old_size = d.raw_size;
@@ -24299,7 +24308,32 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                 int target_offset = d.level_offsets[level] + (tx + 1) * d.level_heights[level] + ty;
                 raw[target_offset] = (uint8_t)((int[]){0x40, 0x48, 0x49}[(probe_mode - 66) >> 4]);
             }
-            if (ok && probe_mode >= 114) {
+            uint8_t sensor_data[6] = {0};
+            if (ok && probe_mode >= 210) {
+                int sl = -1, sx = -1, sy = -1, kind, size;
+                for (int l = 0; l < d.level_count && !door_record; ++l)
+                    for (int x = 0; x < d.level_widths[l] && !door_record; ++x)
+                        for (int y = 0; y < d.level_heights[l] && !door_record; ++y) {
+                            int thing = csb_v1_dungeon_get_first_thing(&d, l, x, y);
+                            if (thing < 0 || thing == 0xfffe || ((thing >> 10) & 15) != 3) continue;
+                            const uint8_t *r = csb_v1_dungeon_get_thing_record(
+                                &d, (uint16_t)thing, &kind, NULL, &size);
+                            if (r && kind == 3 && size >= 8 && test_get_le16(r, 0) == 0xfffe) {
+                                door_record = r; door_thing = (uint16_t)thing;
+                                sl = l; sx = x; sy = y;
+                            }
+                        }
+                ok = door_record && csb_dungeon_move_thing_between_levels_default(
+                    door_thing, sl, sx, sy, level, tx + 1, ty) == 0;
+                raw[d.level_offsets[level] + (tx + 1) * d.level_heights[level] + ty] = 0x30;
+                if (ok) {
+                    uint8_t *sensor = (uint8_t *)door_record;
+                    test_put_le16(sensor, 2, DM1_SENSOR_FLOOR_CREATURE);
+                    test_put_le16(sensor, 4, (1 << 6) | (DM1_EFFECT_SET << 3));
+                    memcpy(sensor_data, sensor + 2, sizeof(sensor_data));
+                }
+            }
+            if (ok && probe_mode >= 114 && probe_mode < 210) {
                 int dl = -1, dx = -1, dy = -1, kind, size;
                 for (int l = 0; l < d.level_count && !door_record; ++l)
                     for (int x = 0; x < d.level_widths[l] && !door_record; ++x)
@@ -24338,8 +24372,9 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                         &d, level, tx + 1, ty) == (probe_mode >= 114 ? door_thing : group.group_thing)) &&
                     (probe_mode < 114 || (door_record &&
                         test_get_le16(door_record, 0) == group.group_thing &&
-                        (csb_v1_dungeon_get_raw_square(&d, level, tx + 1, ty) & ~0x10) ==
-                         ((0x90 | ((probe_mode - 114) >> 4)) & ~0x10))) &&
+                        (probe_mode >= 210 ? memcmp(door_record + 2, sensor_data, 6) == 0 :
+                         (csb_v1_dungeon_get_raw_square(&d, level, tx + 1, ty) & ~0x10) ==
+                         ((0x90 | ((probe_mode - 114) >> 4)) & ~0x10)))) &&
                     p.active_group_state[0].map_x == tx + (probe_mode >= 50) &&
                     (probe_mode < 66 || probe_mode >= 114 ||
                      (csb_v1_dungeon_get_raw_square(&d, level, tx + 1, ty) & ~0x10) ==
