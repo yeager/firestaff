@@ -127,8 +127,10 @@ clock and creature updates are outside this comparison.
 An attempted F31E saved-game comparison did not reach gameplay.
 The local save passed the header checksum and identified platform 7,
 but Tsugaru reported an unsupported descriptor call during loading.
-The native viewport probe also did not render that save. The cause
-remains unverified, so this attempt supplies no visual parity evidence.
+The native reader passed the save-part checksums but rejected a party
+map index of 4 against a dungeon tail declaring two maps. The cause
+of that mismatch remains unverified, so this attempt supplies no
+visual parity evidence.
 
 For poses in the original new-game state, use `--new-game` instead of
 `--save`. The `--data-dir` argument also accepts the local FM Towns
