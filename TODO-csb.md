@@ -4860,7 +4860,8 @@ Inspect rib placement in close views and natural throws.
 
 ## CSB Corbum visual review
 
-Inspect facets and sparks in close views and natural throws.
+Review the core colors against G573. Inspect the sparks and facets of
+Corbum and Zokathra in close views and natural throws through C14.
 
 ## CSB G514 amulet visual review
 

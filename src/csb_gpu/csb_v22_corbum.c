@@ -8,6 +8,7 @@ typedef struct Point { float x,y,z; } Point;
  * DUNVIEW.C G0209:1498 adds 75 to M612 (498). F0142:1226 retains
  * this aspect in flight. M564 entries 138 and 197 name the two objects. */
 #include "csb_v22_corbum_mesh.inc"
+#include "csb_v22_corbum_far_mesh.inc"
 
 static void triangle(float *out, Point a, Point b, Point c, int band)
 {
@@ -35,6 +36,18 @@ int csb_v22_corbum_build(float *vertices, size_t capacity, int *count)
         triangle(vertices+i*24u,corbum_points[corbum_faces[i].a],
                  corbum_points[corbum_faces[i].b],corbum_points[corbum_faces[i].c],
                  corbum_faces[i].material);
+    *count=(int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_distant_corbum_build(float *vertices, size_t capacity, int *count)
+{
+    const size_t faces=sizeof(corbum_far_faces)/sizeof(corbum_far_faces[0]);
+    if (!vertices || !count || capacity<faces*24u) return 0;
+    for (size_t i=0;i<faces;++i)
+        triangle(vertices+i*24u,corbum_far_points[corbum_far_faces[i].a],
+                 corbum_far_points[corbum_far_faces[i].b],corbum_far_points[corbum_far_faces[i].c],
+                 corbum_far_faces[i].material);
     *count=(int)(faces*3u);
     return 1;
 }

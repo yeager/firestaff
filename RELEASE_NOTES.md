@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern preserves all nine sparks around Corbum and Zokathra with one third fewer triangles at distance.
 - CSB Modern preserves the crossed cord and red stone of The Hellion and Pendant Feral with 35% fewer triangles at distance.
 - CSB Modern preserves the Moonstone’s chain and pale reflection with 33% fewer triangles at distance.
 - CSB Modern preserves the Choker’s blue stone and black band with 30% fewer triangles at distance.

@@ -16715,3 +16715,19 @@ frames and restored each near frame exactly after D2 on the floor and
 in fixed flight. A separate F31E trace confirmed 5,916 to 3,816 vertices
 and back for both subtypes on both paths. All 180 floor routes and wide
 projectile readback checks passed. Depth and finish remain inferred.
+
+## CSB G573 Corbum and Zokathra at C14
+
+Both original F31 editions agree on G573 (16 by 15, pixel FNV-1a
+42ece3cb). Corbum and Zokathra retain distinct icons 138 and 197.
+Their shared Bob distance mesh uses 480 triangles versus 720. The
+reduction preserves all upper facets and the outlines of nine sparks.
+GCC and Clang checks matched the original silhouette and spark locations
+at all 240 samples. Both meshes project identical palette bands, with
+52 of 99 core samples differing in shade from G573. The near vertex
+packet and repeat exports were byte-identical.
+
+Controlled F31E/J X11 and software GL checks restored each near frame
+exactly after D2 on the floor and in fixed flight. A separate F31E trace
+confirmed 2,160 to 1,440 vertices and back for both subtypes on both
+paths. All 180 floor routes and wide projectile readback checks passed.

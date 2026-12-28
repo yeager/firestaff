@@ -45,25 +45,40 @@ static int projected_band(const float *v, int n, int column, int row)
 
 int main(int argc,char **argv)
 {
-    enum { VERTICES=2160 };
+    enum { VERTICES=2160, DISTANT_VERTICES=1440 };
     float vertices[VERTICES*8], again[VERTICES*8];
     uint8_t palette[16][3], color[128*64*4], detail[128*64*4];
     const int indices[]={8,11,5,0,4};
-    int n=0,m=0;
-    unsigned bands=0;
-    CHECK(!csb_v22_corbum_build(vertices,VERTICES*8-1,&n));
-    CHECK(csb_v22_corbum_build(vertices,VERTICES*8,&n) && n==VERTICES);
-    CHECK(csb_v22_corbum_build(again,VERTICES*8,&m) && m==n &&
-          !memcmp(vertices,again,sizeof(vertices)));
-    for (int i=0;i<n;++i) {
-        const float *v=vertices+i*8;
-        float length=v[5]*v[5]+v[6]*v[6]+v[7]*v[7];
-        for (int c=0;c<8;++c) CHECK(isfinite(v[c]));
-        CHECK(fabsf(length-1.0f)<0.0001f && v[1]>0 && v[1]<0.073f);
-        CHECK(v[3]>0 && v[3]<1 && v[4]==0.5f);
-        bands|=1u<<(unsigned)(v[3]*8);
+    int projection[240];
+    for (int distant=0;distant<=1;++distant) {
+        int (*build)(float *,size_t,int *)=
+            distant ? csb_v22_distant_corbum_build : csb_v22_corbum_build;
+        int expected=distant ? DISTANT_VERTICES : VERTICES;
+        int n=0,m=0;
+        unsigned bands=0;
+        CHECK(!build(vertices,expected*8-1,&n));
+        CHECK(build(vertices,expected*8,&n) && n==expected);
+        CHECK(build(again,VERTICES*8,&m) && m==n &&
+              !memcmp(vertices,again,(size_t)n*8*sizeof(float)));
+        for (int i=0;i<n;++i) {
+            const float *v=vertices+i*8;
+            float length=v[5]*v[5]+v[6]*v[6]+v[7]*v[7];
+            for (int c=0;c<8;++c) CHECK(isfinite(v[c]));
+            CHECK(fabsf(length-1.0f)<0.0001f && v[1]>0 && v[1]<0.073f);
+            CHECK(v[3]>0 && v[3]<1 && v[4]==0.5f);
+            bands|=1u<<(unsigned)(v[3]*8);
+        }
+        CHECK(bands==31);
+        int sparks=0;
+        for (int i=0;i<240;++i) {
+            int band=projected_band(vertices,n,i%16,i/16);
+            CHECK(band>=-1 && band<=4);
+            sparks+=band==4;
+            if (distant) CHECK(projection[i]==band);
+            else projection[i]=band;
+        }
+        CHECK(sparks==15);
     }
-    CHECK(bands==31);
     CHECK(csb_v1_viewport_f0115_first_object_native_graphic_pc34(10,47)==573);
     CHECK(csb_v1_viewport_f0115_first_object_native_graphic_pc34(10,51)==573);
     CHECK(csb_v1_viewport_f0115_first_object_native_graphic_pc34(10,46)==572);
@@ -91,7 +106,7 @@ int main(int argc,char **argv)
         CHECK(ok && receipt.width==16 && receipt.height==15 && receipt.pixel_count==240);
         CHECK(receipt.pixel_fnv1a==0x42ece3cbu);
         for (int i=0;i<240;++i) {
-            int band=projected_band(vertices,n,i%16,i/16);
+            int band=projection[i];
             CHECK((band<0)==(pixels[i]==10));
             CHECK((band==4)==(pixels[i]==4));
         }
