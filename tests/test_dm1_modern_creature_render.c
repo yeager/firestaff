@@ -1190,6 +1190,8 @@ int main(void)
     }
     memset(mask, 255, sizeof(mask));
     dm1_modern_scene_init(&scene);
+    /* Isolate authored material colors from the scene's blue atmospheric haze. */
+    scene.atmosphere.density = 0.0f;
     for (int type = 0; type < DM1_MODERN_CREATURE_TYPES; ++type) {
         unsigned count = render(type, (unsigned)type & 3u, 0);
         if (count < 20) {
