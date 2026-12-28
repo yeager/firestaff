@@ -135,7 +135,7 @@ typedef struct CSB_V22_GLState {
     float planar_height, planar_strength, planar_ripple_amplitude, planar_ripple_phase;
     GLuint planar_fbo, planar_color, planar_depth;
     float torch_shadow_radius;
-    int torch_actor_shadows;
+    int torch_actor_shadows, key_actor_shadows;
     int temporal_aa, history_valid, history_index;
     unsigned int jitter_index;
     float previous_view_projection[16], previous_jitter[2];
@@ -236,7 +236,7 @@ static const char scene_fragment_source[] =
     "uniform mat4 previous_view_projection; uniform vec2 previous_jitter;\n"
     "uniform vec4 previous_offset_owner;uniform vec3 scene_eye;\n"
     "uniform int actor_contact_count; uniform vec4 actor_contacts[32];\n"
-    "uniform int actor_shadow_count; uniform vec4 actor_shadows[32];\n"
+    "uniform int actor_shadow_count,key_actor_shadows; uniform vec4 actor_shadows[32];\n"
     "uniform uvec4 torch_actor_masks[4];\n"
     "uniform float actor_shadow_bottoms[32];\n"
     "uniform int torch_light_count; uniform vec4 torch_lights[16];\n"
@@ -285,9 +285,7 @@ static const char scene_fragment_source[] =
     "return 1.0-occlusion;}\n"
     /* Body proxies cast onto the floor, ceiling and walls. A torch inside
      * its own actor proxy does not shadow its light. */
-    "float actor_visibility(int index,vec3 point){float visibility=1.0;"
-    "vec3 light=torch_lights[index].xyz;"
-    "uint bits=torch_actor_masks[index/4][index%4];"
+    "float body_visibility(vec3 light,vec3 point,uint bits,float radius){float visibility=1.0;"
     "for(int j=0;bits!=0u;j++){uint include_body=bits&1u;bits>>=1;"
     "if(include_body==0u)continue;vec4 b=actor_shadows[j];"
     "vec2 margin=vec2(b.z*1.65);"
@@ -300,9 +298,12 @@ static const char scene_fragment_source[] =
     "float t=clamp(-dot(a,d)/max(dot(d,d),1e-8),0.0,1.0);"
     "if(t<=0.01||t>=0.99)continue;"
     "float distance=length(a+t*d);"
-    "float penumbra=clamp(torch_shadow_radius*(1.0-t)/b.z,0.001,0.65);"
+    "float penumbra=clamp(radius*(1.0-t)/b.z,0.001,0.65);"
     "visibility*=smoothstep(1.0-penumbra,1.0+penumbra,distance);"
     "if(visibility<=0.001)return 0.0;}return visibility;}\n"
+    "float actor_visibility(int index,vec3 point){"
+    "return body_visibility(torch_lights[index].xyz,point,"
+    "torch_actor_masks[index/4][index%4],torch_shadow_radius);}\n"
 #include "csb_v22_pit_lighting_glsl.inc"
 #include "csb_v22_atmosphere_glsl.inc"
     /* Integrate only the ray interval inside each flame's finite light
@@ -641,7 +642,15 @@ static const char scene_fragment_source[] =
     "vec3 spec=d*g*f/max(4.0*nl*nv,0.001);\n"
     "float intensity=hdr_lighting!=0?5.0/max(dot(light_delta,light_delta),0.25):5.0;\n"
     "float pit_direct=pit_shaft?pit_light_visibility(world_pos,vec3(0.0,0.5,0.0)):1.0;"
-    "vec3 radiance=(albedo*(1.0-metal)*(vec3(1.0)-f)/pi+spec*source_specular_light)*nl*intensity*pit_direct;\n"
+    /* The camera-space key illuminates masonry too. Only receivers use
+     * body proxies, so actors retain their own material lighting. */
+    "float key_visibility=1.0;"
+    "if(nl>0.0&&key_actor_shadows!=0&&actor_shadow_count>0&&((source_mask!=0&&decal_mode==0)||decal_mode!=0)&&"
+    "((abs(world_pos.y)<0.015&&n0.y>0.85)||"
+    "(abs(world_pos.y-1.0)<0.001&&n0.y< -0.95)||abs(n0.y)<0.05)){"
+    "uint bits=actor_shadow_count==32?0xffffffffu:((1u<<uint(actor_shadow_count))-1u);"
+    "key_visibility=body_visibility(vec3(0.0,0.5,0.0),world_pos,bits,0.045);}"
+    "vec3 radiance=(albedo*(1.0-metal)*(vec3(1.0)-f)/pi+spec*source_specular_light)*nl*intensity*pit_direct*key_visibility;\n"
     "radiance+=albedo*(1.0-metal)*0.12*ao;\n"
     /* The source floor remains legible between the torch and the horizon.
      * Add a diffuse bounce on the base stone plane, retaining its PBR relief. */
@@ -1311,6 +1320,7 @@ int csb_v22_gl_renderer_create_scaled(
     state->volumetric_scattering = 1.0f;
     state->torch_shadow_radius = 0.04f;
     state->torch_actor_shadows = 1;
+    state->key_actor_shadows = 1;
     state->scene_program = link_program(scene_vertex_source,
                                         scene_fragment_source);
     state->temporal_program = link_program(display_vertex_source,
@@ -2100,6 +2110,17 @@ int csb_v22_gl_renderer_set_torch_actor_shadows(
     CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
     if (!state || (enabled != 0 && enabled != 1)) return 0;
     state->torch_actor_shadows = enabled;
+    state->history_valid = 0;
+    state->jitter_index = 0;
+    return 1;
+}
+
+int csb_v22_gl_renderer_set_key_actor_shadows(
+    CSB_V22_GLRenderer *renderer, int enabled)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    if (!state || (enabled != 0 && enabled != 1)) return 0;
+    state->key_actor_shadows = enabled;
     state->history_valid = 0;
     state->jitter_index = 0;
     return 1;
@@ -3016,8 +3037,9 @@ static int draw_internal(
         actor_order[actor_index] = actor_index;
         if (!actor->actor_key) keyed = 0;
     }
-    if (torch_light_count) {
-        if (state->torch_actor_shadows) {
+    /* The camera key also needs body bounds without local flames. */
+    if (torch_light_count || ((state->torch_actor_shadows || state->key_actor_shadows) && actor_count)) {
+        if (state->torch_actor_shadows || state->key_actor_shadows) {
             for (i = 0; i < actor_count; ++i) {
                 float bounds[5];
                 if (csb_v22_actor_shadow_bounds(actors[i].packet, bounds)) {
@@ -3036,7 +3058,7 @@ static int draw_internal(
         }
         if (packet->wall_count < 0 || packet->wall_count > packet->max_walls ||
             (packet->wall_count && !packet->walls)) return 0;
-        for (i = 0; i < packet->wall_count; ++i) {
+        for (i = 0; torch_light_count && i < packet->wall_count; ++i) {
             const CSB_V22_DrawWall *wall = &packet->walls[i];
             int nearby = 0, duplicate = 0;
             if (!isfinite(wall->x0) || !isfinite(wall->z0) ||
@@ -3097,7 +3119,7 @@ static int draw_internal(
     if (!csb_v22_wall_ubo_pack(selected_walls, wall_count, &wall_block)) return 0;
     csb_v22_torch_wall_masks(wall_segments, wall_count, torch_lights,
                              torch_light_count, torch_wall_masks);
-    if (shadow_count) {
+    if (shadow_count && state->torch_actor_shadows) {
         /* Direct and scattered torch light both fade to zero at 1.5
          * squares. A ray inside that sphere cannot meet a body farther
          * away horizontally than this range plus its widest penumbra
@@ -3554,6 +3576,8 @@ static int draw_internal(
                                     "actor_contact_count"), contact_count);
     glUniform1i(glGetUniformLocation(state->scene_program,
                                     "actor_shadow_count"), shadow_count);
+    glUniform1i(glGetUniformLocation(state->scene_program,
+                                    "key_actor_shadows"), state->key_actor_shadows);
     if (shadow_count) {
         glUniform4fv(glGetUniformLocation(state->scene_program,
                                          "actor_shadows"), shadow_count, actor_shadows);

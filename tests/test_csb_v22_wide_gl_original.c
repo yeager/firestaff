@@ -126,6 +126,24 @@ static int check_actor_ceiling_shadow(CSB_V22_GLRenderer *renderer,
     free(outside);
     if (!exact) return 0;
     puts("F31 actor ceiling shadow at light 15, body 31: exact");
+    /* The camera key remains when the local flame is extinguished.
+     * Its shadow must still be present on the source ceiling. */
+    draw.torch_light_intensity = 0.0f;
+    if (!csb_v22_gl_renderer_set_key_actor_shadows(renderer, 0) ||
+        !csb_v22_gl_renderer_draw_wide_with_actors(renderer, &ceiling,
+            &draw, 1, projection, lit, size, w*4) ||
+        !csb_v22_gl_renderer_set_key_actor_shadows(renderer, 1) ||
+        !csb_v22_gl_renderer_draw_wide_with_actors(renderer, &ceiling,
+            &draw, 1, projection, shadow, size, w*4)) return 0;
+    size_t key_dark = 0, key_bright = 0;
+    for (size_t i = 0; i < size; i += 4) {
+        key_dark += lit[i] > shadow[i]+2;
+        key_bright += shadow[i] > lit[i]+2;
+    }
+    printf("F31 camera key ceiling shadow: dark=%zu bright=%zu\n",
+           key_dark, key_bright);
+    if (key_dark < 100 || key_bright) return 0;
+    draw.torch_light_intensity = 0.65f;
     return csb_v22_gl_renderer_set_bloom(renderer, 0.04f);
 }
 

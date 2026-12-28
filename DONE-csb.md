@@ -1,3 +1,16 @@
+## CSB Modern camera-key actor shadows
+
+The camera-space key now uses the existing actor body proxies to shadow
+source masonry and decals. Local flame shadows retain their independent
+control. F31E/J wide GL tests passed on default and software GL. The
+controlled ceiling comparison darkened 1,631–1,633 pixels and brightened
+none. This uses ellipsoids and does not resolve individual mesh features.
+
+A 20-frame readback-inclusive controlled ceiling sample measured 0.510
+to 0.521 ms on default GL and 1.063 to 1.084 ms on software GL with the
+key shadows enabled. These short measurements are not sustained GPU
+frame timings.
+
 ## CSB Modern wall stipple filtering
 
 The F31 G097 wall color and joint normals now use the same bounded

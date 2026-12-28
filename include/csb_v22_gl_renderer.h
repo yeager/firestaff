@@ -229,6 +229,10 @@ int csb_v22_gl_renderer_set_torch_shadow_radius(
 int csb_v22_gl_renderer_set_torch_actor_shadows(
     CSB_V22_GLRenderer *renderer, int enabled);
 
+/* Enable actor proxy shadows from the camera-space key light. */
+int csb_v22_gl_renderer_set_key_actor_shadows(
+    CSB_V22_GLRenderer *renderer, int enabled);
+
 /* Small-radius screen-space contact occlusion from the shared scene depth.
  * This is a local ambient darkening term, not a light-space shadow map. */
 int csb_v22_gl_renderer_set_contact_occlusion(

@@ -1,3 +1,10 @@
+## CSB Modern camera-key shadow review
+
+Review actor shadows from the camera key on floors, walls and ceilings
+during natural encounters, especially large Stone Golems near corners.
+The controlled F31E/J ceiling checks use ellipsoidal body proxies.
+Measure sustained frame cost in crowded scenes on physical GPUs.
+
 ## CSB Modern G546 natural throws
 
 Compare the rock's floor and flight silhouettes during a natural
