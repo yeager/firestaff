@@ -524,6 +524,29 @@ static int title_sound_probe(void *context, const Nexus_V1_TitleState0Event *eve
 }
 
 typedef struct {
+    const uint8_t *dm;
+    size_t dm_size;
+    unsigned calls;
+    int accept, valid;
+    uint8_t payload[0x1c00];
+} TitleSourceAudioProbe;
+
+static int title_source_audio_probe(void *context, const Nexus_V1_TitleState0Event *event,
+    uint8_t *ram, size_t size)
+{
+    TitleSourceAudioProbe *probe = context;
+    Nexus_V1_TitleSoundTransfer transfer;
+    ++probe->calls;
+    probe->valid = event->call == NEXUS_V1_TITLE_STATE2_SOUND && !event->r5 &&
+        nexus_v1_title_sound_transfer(probe->dm, probe->dm_size, ram, size, 1,
+            (int32_t)event->r4, &transfer) &&
+        transfer.size == sizeof(probe->payload) && transfer.destination == 0x25e5c000u;
+    if (!probe->valid || !probe->accept) return 0;
+    memcpy(probe->payload, transfer.bytes, transfer.size);
+    return 1;
+}
+
+typedef struct {
     unsigned calls;
     int reject_resource;
 } TitleInitialProbe;
@@ -1007,11 +1030,29 @@ int main(int argc, char **argv)
                                 0x100000u, &gate) && gate <= previous;
                         ++steps;
                     }
-                    installed = installed && gate == 32 && steps <= 16 &&
-                        nexus_v1_title_session_step_frame_from_work_ram(&source_title,
-                            &initial, 1, 0, 0, 0, NULL, NULL, &frame_result) &&
-                        frame_result.source_state == 1 && frame_result.zoom_processed &&
-                        frame_result.state2.processed && frame_result.state2.sound_pending;
+                    if (installed && gate == 32 && steps <= 16) {
+                        static uint8_t prior_ram[0x100000];
+                        TitleSourceAudioProbe audio = {0};
+                        audio.dm = dm;
+                        audio.dm_size = sizeof(dm);
+                        memcpy(prior_ram, source_title.scene_binding->scene->work_ram_high,
+                            sizeof(prior_ram));
+                        installed = !nexus_v1_title_session_step_frame_from_work_ram(&source_title,
+                            &initial, 1, 0, 0, 0, title_source_audio_probe, &audio, &frame_result) &&
+                            audio.calls == 1 && audio.valid &&
+                            !memcmp(prior_ram, source_title.scene_binding->scene->work_ram_high,
+                                sizeof(prior_ram));
+                        audio.accept = 1;
+                        installed = installed &&
+                            nexus_v1_title_session_step_frame_from_work_ram(&source_title,
+                                &initial, 1, 0, 0, 0, title_source_audio_probe, &audio, &frame_result) &&
+                            audio.calls == 2 && audio.valid &&
+                            frame_result.source_state == 1 && frame_result.zoom_processed &&
+                            frame_result.state2.processed && !frame_result.state2.sound_pending &&
+                            !memcmp(audio.payload, title_bin + 0xe2bcu, sizeof(audio.payload));
+                    } else {
+                        installed = 0;
+                    }
                     if (installed) {
                         Nexus_V1_TitleSoundTransfer transfer;
                         installed = nexus_v1_title_session_sound_transfer(&source_title,
