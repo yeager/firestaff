@@ -15,6 +15,13 @@ The focused mesh test covers all four directions, stair orientations,
 windings and both slopes. The route and visual limitations are recorded
 in [the capture guide](docs/csb/TSUGARU_CAPTURE.md#slogar-and-the-rockpile-stairs).
 
+The landing now follows the opaque outline inside G114 instead of filling
+its entire bounding box. After F0104/F0105 transparency, the artwork
+spans one column at the tip, 30 in the middle and nine at the foot.
+The original wide mesh test checks these widths on both sides. Both
+editions passed a second 27-frame route check with shared PBR maps and
+HDR lighting active. The red attack count stayed unchanged.
+
 ## CSB Modern mirrored Rockpile combat
 
 F31 G0243 gives C07 GraphicInfo 0x0220. F0115:5466 flips an attack when

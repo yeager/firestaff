@@ -125,6 +125,7 @@ static int check_stair_landing(CSB_V1_DungeonData *d)
     CSB_V22_SceneMesh mesh;
     float p[16];
     int sides[2] = {0, 0}, floor = 0, ceiling = 0;
+    float top[2] = {0}, middle[2] = {0}, bottom[2] = {0};
     if (!csb_v22_source_projection(224, 136, p) ||
         !csb_v22_scene_snapshot_build_with_doors(read_square,
             csb_v22_door_vertical_from_dungeon, d, 1, 18, 4, 2, &snapshot) ||
@@ -144,11 +145,21 @@ static int check_stair_landing(CSB_V1_DungeonData *d)
             float offset = 112.0f * p[0] * vertex->x / w;
             float y = 68.0f * (1.0f - (p[5] * vertex->y +
                 p[9] * vertex->z + p[13]) / w);
-            if ((right ? offset : -offset) < 82.0f - 0.001f ||
-                y < 57.999f || y > 102.001f) return 0;
+            float width = 112.0f - (right ? offset : -offset);
+            if (width > 30.001f || y < 57.999f || y > 102.001f) return 0;
+            if (y < 58.001f) top[right] = fmaxf(top[right], width);
+            if (y >= 75.999f && y <= 88.001f)
+                middle[right] = fmaxf(middle[right], width);
+            if (y > 101.999f) bottom[right] = fmaxf(bottom[right], width);
         }
         ++sides[right];
     }
+    /* G114 with C10 transparency reaches column 0 at the top, 29
+     * across the middle and 8 at the foot. Allow one pixel at the edges. */
+    for (int side = 0; side < 2; ++side)
+        if (top[side] <= 0 || top[side] > 2.001f ||
+            middle[side] < 28.999f ||
+            bottom[side] < 7.999f || bottom[side] > 10.001f) return 0;
     return floor == 1 && ceiling == 1 && sides[0] && sides[0] == sides[1];
 }
 
@@ -272,7 +283,7 @@ int main(void)
     if (!csb_v1_dungeon_initial_party_pose_pc34(&dungeon, &level, &x, &y, &dir))
         goto fail;
     if (!check_stair_landing(&dungeon)) {
-        fputs("F31 map 1 stair landing blocks the Rockpile view\n", stderr);
+        fputs("F31 map 1 stair landing projection mismatch\n", stderr);
         goto fail;
     }
     if (!check_stair_horizon(&dungeon) || !check_door_pit_horizon(&dungeon) ||

@@ -12,7 +12,7 @@
 
 - CSB Modern can draw adjacent four-member groups without confusing their last members and dropping the scene.
 - CSB Modern keeps Ant Man groups clear of corridor walls and preserves their height.
-- CSB Modern keeps the center of the stair landing open so the Rockpiles ahead and their red attacks remain visible.
+- CSB Modern tapers the stair edges to match the original artwork and keeps the Rockpiles and their red attacks visible ahead.
 - CSB Modern handles mirrored Rockpile attacks without rejecting the combat frame.
 - CSB Modern keeps grouped Viper Demons within their own quarter cells so adjacent bodies stay separate. Centered demons retain their size.
 - CSB Modern keeps Rockpile groups in their own quarter cells so adjacent piles stay distinct and clear of walls. Centered Rockpiles keep their size.

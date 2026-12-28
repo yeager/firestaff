@@ -1,8 +1,8 @@
 ## CSB Modern Slogar route follow-up
 
 Review the thinner, less branched Rockpile attack arcs and weaker amber
-highlights on map 1 (18,4) south. Check the landing's visible side seams
-under brighter light and during real-time movement. Verify the
+highlights on map 1 (18,4) south. Review the landing's slightly heavy
+middle step during movement and on ultrawide displays. Verify the
 mirror portrait at (16,2) east and door button at (17,6) east in the full
 presentation path. Both were absent from the isolated central GL capture.
 

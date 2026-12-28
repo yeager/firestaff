@@ -339,3 +339,31 @@ thresholds. Visual review confirmed the opening and both attacks. The
 Modern arcs are thinner and less branched, with weaker amber highlights.
 The brighter landing also showed side seams. The probe did not measure
 real-time presentation or align combat timing with Tsugaru.
+
+### Shared materials and stair edge coverage
+
+The first manual route build used source materials. For a build without
+a compiled source directory, set the following overrides from the project
+root before opening the viewport.
+
+```sh
+export FIRESTAFF_CSB_PBR_DIR="$PWD/assets-v2/environment/shared-dungeon-pbr-v1/maps"
+export FIRESTAFF_CSB_HDRI="$PWD/assets-v2/environment/shared-dungeon-hdri-v1/dungeon-light.pfm"
+```
+
+On the second run the PFM loader succeeded. All three texture arrays
+passed `glIsTexture` and the scene shader's `shared_enabled` uniform was
+one during the environment pass in all 27 draws per edition. Both native
+replays retained the 42 recorded poses and the LIGHT5 attack counts.
+
+To check the stair silhouette, decode G114 with index 10 transparent
+as in F0104/F0105. Reflect its right copy and sample both at pixel
+centers with the native vertical scale and symmetric horizontal crop.
+The masks were identical in F31E and F31J. For the English arrival
+at tick 67, compare the 640 by 400 readback against a diagnostic run
+with just the floor and ceiling on the landing. Count a pixel as
+covered if any RGB channel changed by more than 30. The intersection
+over union with the original stair mask rose from 0.51 to 0.93 after
+tapering the edges. This measures the footprint, with small differences
+from shading and threshold choice. The three steps approximate the
+outline and the middle band remains slightly heavy.

@@ -61,21 +61,30 @@ static void add_up_landing(CSB_V22_SceneMesh *mesh, int square)
     const float up[3] = {0, 1, 0}, front[3] = {0, 0, 1};
     float p[16];
     csb_v22_source_projection(224, 136, p);
-    const float inner = (82.0f / 112.0f) / p[0];
-    /* Three steps per edge across the middle half tile. At the far
-     * cell boundary the clearance ray would already be outside D0C. */
-    const float bottom = ((1.0f - 102.0f / 68.0f) * (p[15] + 0.25f*p[11])
-                          - p[13] - 0.25f*p[9]) / p[5];
-    const float top = ((1.0f - 58.0f / 68.0f) * (p[15] - 0.25f*p[11])
-                       - p[13] + 0.25f*p[9]) / p[5];
+    /* F31E/J G114 outer spans, bottom to top. Alternate riser and
+     * tread endpoints at native y ~= 102, 88, 80, 76, 75, 59, 58.
+     * Keep the one-column tip at tile center so it fits inside D0C. */
+    const float width[7] = {9, 30, 30, 30, 9, 1, 1};
+    const float depth[4] = {0.25f, 0.07f, 0.04f, 0.0f};
+    const float row[4] = {102, 88, 76, 58};
+    const int anchor[4] = {0, 0, 1, 3};
+    float x[7], y[4];
+    for (int i = 0; i < 7; ++i) {
+        float z = depth[i / 2];
+        float w = p[15] + z*p[11];
+        x[i] = (112.0f - width[i]) * w / (112.0f * p[0]);
+    }
+    for (int i = 0; i < 4; ++i) {
+        /* Anchor the first two treads at the front and the last at the back. */
+        float z = depth[anchor[i]];
+        y[i] = ((1.0f - row[i] / 68.0f) * (p[15] + z*p[11])
+                - p[13] - z*p[9]) / p[5];
+    }
     add_quad(mesh, square, CSB_V22_MESH_FLOOR, up, floor);
     for (int step = 0; step < 3; ++step) {
-        float z0 = 0.25f - step / 6.0f;
-        float z1 = 0.25f - (step + 1) / 6.0f;
-        float x0 = inner * (p[15] + z0*p[11]);
-        float x1 = inner * (p[15] + z1*p[11]);
-        float y0 = bottom + (top - bottom) * step / 3.0f;
-        float y1 = bottom + (top - bottom) * (step + 1) / 3.0f;
+        float z0 = depth[step], z1 = depth[step + 1];
+        float base = x[2*step], x0 = x[2*step + 1], x1 = x[2*step + 2];
+        float y0 = y[step], y1 = y[step + 1];
         for (int right = 0; right < 2; ++right) {
             float l = right ? x0 : -0.5f, r = right ? 0.5f : -x0;
             const float tread[4][3] = {
@@ -83,7 +92,8 @@ static void add_up_landing(CSB_V22_SceneMesh *mesh, int square)
                 {right ? 0.5f : -x1, y1, z1}, {right ? x1 : -0.5f, y1, z1}
             };
             const float riser[4][3] = {
-                {l, y0, z0}, {r, y0, z0}, {r, y1, z0}, {l, y1, z0}
+                {right ? base : -0.5f, y0, z0}, {right ? 0.5f : -base, y0, z0},
+                {r, y1, z0}, {l, y1, z0}
             };
             add_quad(mesh, square, CSB_V22_MESH_STAIR_TREAD, up, tread);
             map_last_floor_piece(mesh, -0.5f, 0.5f);
