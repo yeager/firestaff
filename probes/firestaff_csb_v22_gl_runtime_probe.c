@@ -40,6 +40,25 @@
 
 enum { WIDTH = 640, HEIGHT = 400 };
 
+/* Count actual submitted primitives so a visible raster quad cannot satisfy
+ * the fixed-item flight mesh regression. */
+static int viewport_primitive_count(CSB_V22_GLViewport *viewport,
+    const CSB_V1_BootProfile *profile, const CSB_V1_RuntimeProfile *runtime,
+    const uint8_t palette[16][3], const float projection[16],
+    uint8_t *frame, size_t bytes, int *quads, GLuint *count)
+{
+    GLuint query = 0;
+    glGenQueries(1, &query);
+    if (!query) return 0;
+    glBeginQuery(GL_PRIMITIVES_GENERATED, query);
+    int ok = csb_v22_gl_viewport_draw(viewport, profile, runtime, palette,
+                                     projection, frame, bytes, WIDTH * 4, quads);
+    glEndQuery(GL_PRIMITIVES_GENERATED);
+    glGetQueryObjectuiv(query, GL_QUERY_RESULT, count);
+    glDeleteQueries(1, &query);
+    return ok;
+}
+
 /* Compare the real source viewport rendered through the shared session
  * with the existing CPU readback and SDL's OpenGL texture consumer. */
 static int check_shared_output(CSB_V1_BootProfile *profile,
@@ -8661,7 +8680,8 @@ int main(int argc, char **argv)
                     size_t visible = 0;
                     expanded[old_size + 10] = (uint8_t)subtypes[fixed];
                     /* The tiny G537 ring is hidden in cell zero of this scene. */
-                    group[1] = graphics[fixed] == 537 ? 0x78u : 0x38u;
+                    group[1] = (graphics[fixed] == 537 || graphics[fixed] == 546 ||
+                                graphics[fixed] == 536) ? 0x78u : 0x38u;
                     if (!csb_v22_scene_projectile_object_pc34(
                             &projectile, runtime, &object) ||
                         csb_v1_viewport_f0115_first_object_native_graphic_pc34(
@@ -8674,6 +8694,25 @@ int main(int argc, char **argv)
                     if (visible < (subtypes[fixed] == 30 ? 1u : 20u)) {
                         fprintf(stderr, "Fixed flying weapon %d visible=%zu\n", subtypes[fixed], visible);
                         goto cleanup;
+                    }
+                    if (subtypes[fixed] == 30 || subtypes[fixed] == 3) {
+                        GLuint empty_count = 0, flight_count = 0;
+                        group[0] = next[0]; group[1] = next[1];
+                        int empty_ok = viewport_primitive_count(&viewport, profile,
+                            runtime, initial_palette, view_projection, first,
+                            pixels, &viewport_quads, &empty_count);
+                        group[0] = 0;
+                        group[1] = 0x78u;
+                        if (!empty_ok || !viewport_primitive_count(&viewport, profile,
+                                runtime, initial_palette, view_projection, first,
+                                pixels, &viewport_quads, &flight_count) ||
+                            flight_count < empty_count + 100u) {
+                            fprintf(stderr, "Fixed flight %d primitives=%u/%u\n",
+                                    subtypes[fixed], empty_count, flight_count);
+                            goto cleanup;
+                        }
+                        printf("CSB fixed flight %d primitives=%u\n",
+                               subtypes[fixed], flight_count - empty_count);
                     }
                     if (graphics[fixed] == 549 &&
                         !check_floor_distance(&viewport, profile, runtime, initial_palette,

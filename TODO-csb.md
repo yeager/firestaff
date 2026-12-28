@@ -5025,3 +5025,7 @@ the original floor graphic before adjusting the thinner shafts.
 
 Inspect the spur and bark of the Stick during natural throws across
 C14, especially when the branch is nearly edge-on.
+
+## CSB Rock and Flamitt flight review
+
+Review natural throws and close-up rotation against the source aspects.

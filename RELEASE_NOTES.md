@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern renders thrown Rocks and Flamitts using their 3D meshes.
 - CSB Modern shows a three-dimensional Stick in flight and reduces its triangle count at distance.
 - CSB FM Towns Japanese spell failures now use the original Japanese message fragments.
 - CSB Modern preserves both rows of ribs and the recessed eye sockets on distant bone piles.

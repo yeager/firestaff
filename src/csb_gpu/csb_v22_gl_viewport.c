@@ -3160,7 +3160,8 @@ static int prepare_scene_actors(
                 int kind = fixed_item_kind(object.thing_type, object.subtype_index, native_graphic);
                 /* Keep the native raster flight path for the other object
                  * aspects. Only use metadata after F0142 resolved it. */
-                if (kind == FIXED_STICK || kind == FIXED_MACE || kind == FIXED_VORPAL ||
+                if (kind == FIXED_ROCK || kind == FIXED_STICK ||
+                    kind == FIXED_FLAMITT || kind == FIXED_MACE || kind == FIXED_VORPAL ||
                     kind == FIXED_SERPENT_STAFF || kind == FIXED_SCEPTRE ||
                     kind == FIXED_DRAGON_SPIT || kind == FIXED_HORN ||
                     kind == FIXED_WAND || kind == FIXED_RING || kind == FIXED_COMPLETE_STAFF ||

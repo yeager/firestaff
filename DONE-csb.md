@@ -15923,3 +15923,16 @@ floor objects. DM1 item rendering passed on CPU and both GL paths.
 Three runs of 2,000 placements measured median floor packet CPU time
 of 2.89 microseconds nearby and 1.47 at distance. Flight took 7.47
 and 3.69 microseconds. These timings exclude GPU drawing.
+
+## CSB Rock and Flamitt flight submission
+
+F0142 resolves the Rock (C05 subtype 30, G546) and Flamitt (subtype 3,
+G536) as object projectiles. Their floor meshes were already available,
+but the fixed flight dispatch still used the raster fallback. Both now
+use their existing Bob meshes in the source-framed and wide scene paths.
+
+The original F31E/J GL probes passed on default and software GL. In a
+controlled visible lateral cell, primitive queries reported 1,540 extra
+primitives for the Rock and 1,576 for the Flamitt relative to the empty
+scene. Before the fix the Rock added only 84. The test also checks visible
+pixels. Natural throws, rotation and close-up motion remain unreviewed.
