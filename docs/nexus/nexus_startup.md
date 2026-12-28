@@ -6870,3 +6870,11 @@ live work table and scans the record flag through the source's 12-byte or
 Retail SH-2 comparisons cover both RAM banks, both record layouts, early
 termination, exhaustion and a negative count. The setup and boot comparisons
 use controlled host device responses. Live device integration remains open.
+
+`nexus_v1_title_swtchr_device_mark` implements the 00207BFE store through
+the live device pointer. `nexus_v1_title_swtchr_device_close` executes
+00207C06 with the initial marker, repeated 00207A5C service calls and the
+final marker. The host supplies the service result. The call budget bounds
+busy responses and failure preserves both RAM images. Retail SH-2 comparisons
+cover both RAM banks, immediate and repeated responses, and bounded rollback.
+The object path still delegates its close call to the host.

@@ -208,6 +208,16 @@ int nexus_v1_title_swtchr_work_bind(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     uint32_t control, Nexus_V1_SwtchrInvoke invoke, void *context, uint32_t *result);
 
+/* Execute 00207BFE, storing the device marker through the live SWTCHR pointer. */
+int nexus_v1_title_swtchr_device_mark(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size, uint32_t marker);
+
+/* Execute 00207C06. The host services 00207A5C until it returns a value
+ * other than one. Exhausting the call budget leaves both RAM images unchanged. */
+int nexus_v1_title_swtchr_device_close(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    unsigned call_budget, Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result);
+
 /* Execute 00206190 around the device transfer at 00206F68. */
 int nexus_v1_title_swtchr_device_enable(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,

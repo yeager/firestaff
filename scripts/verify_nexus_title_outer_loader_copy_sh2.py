@@ -359,6 +359,42 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 pc += 2
         raise ValueError("SWTCHR work bind budget exceeded")
 
+    def close_device(self, responses):
+        self.pr, self.r[15] = 0xffffffff, 0x060ff080
+        pc = 0x00207c06
+        replies = iter(responses)
+        for _ in range(512):
+            if pc == 0xffffffff:
+                return self.r[0]
+            op = self.read(pc, 2)
+            if op >> 8 in (0x89, 0x8b, 0x8d, 0x8f):
+                high = op >> 8
+                taken = self.t if high in (0x89, 0x8d) else not self.t
+                target = pc + 4 + signed(op & 255, 8)*2 if taken else pc + (4 if high in (0x8d, 0x8f) else 2)
+                if high in (0x8d, 0x8f):
+                    self.plain(pc + 2)
+                pc = target
+            elif op >> 12 == 11:
+                target = pc + 4 + signed(op & 4095, 12)*2
+                self.pr = pc + 4
+                self.plain(pc + 2)
+                if target == 0x00207a5c:
+                    self.calls.append(target)
+                    self.r[0] = next(replies)
+                    pc = self.pr
+                elif target == 0x00207bfe:
+                    pc = target
+                else:
+                    raise ValueError(f"Unexpected SWTCHR close call {target:x}")
+            elif op == 0x000b:
+                target = self.pr
+                self.plain(pc + 2)
+                pc = target
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR close budget exceeded")
+
     def setup_device(self, control, probe, check, initialized):
         self.r[4], self.pr, self.r[15] = control, 0xffffffff, 0x060ff080
         pc = 0x002043e0
@@ -2034,6 +2070,13 @@ def main():
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t control,Nexus_V1_SwtchrInvoke cb,'
             'void *ctx,uint32_t *r) {'
             'return nexus_v1_title_swtchr_work_bind(s,n,h,hs,l,ls,control,cb,ctx,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_mark(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t marker) {'
+            'return nexus_v1_title_swtchr_device_mark(s,n,h,hs,l,ls,marker); }\n'
+            '__attribute__((visibility("default"))) int swtchr_close(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,unsigned budget,Nexus_V1_SwtchrObjectInvoke cb,'
+            'void *ctx,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_device_close(s,n,h,hs,l,ls,budget,cb,ctx,r); }\n'
             '__attribute__((visibility("default"))) int swtchr_enable(const uint8_t *s,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t mode,Nexus_V1_SwtchrRamInvoke cb,'
             'void *ctx,uint32_t *r) {'
@@ -4182,6 +4225,67 @@ def main():
                                 f"{kind}, {count:x}, {marked}: {result.value:x}/{expected:x} "
                                 f"{diff} high={bytes(hr) == machine.high} calls={calls}/{machine.calls}")
             print("PASS: SWTCHR descriptor binding and record scan against retail SH-2")
+            mark = lib.swtchr_mark
+            mark.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                             ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32]
+            for address in (0x00280000, 0x06080000, 0x002fff80, 0x060fff80):
+                for marker in (0, 0x30000, 0xffffffff):
+                    seed, high_case = bytearray(before), bytearray(high_seed)
+                    seed[0x10:0x10+len(swtchr)] = swtchr
+                    seed[0x9640:0x9644] = address.to_bytes(4, "big")
+                    machine = SwtchrStatusMachine(seed, high_case)
+                    machine.r[4] = marker
+                    machine.plain(0x00207bfe)
+                    machine.plain(0x00207c00)
+                    if machine.read(0x00207c02, 2) != 0x000b:
+                        raise ValueError("SWTCHR marker return changed")
+                    op = machine.read(0x00207c04, 2)
+                    if op >> 12 != 1:
+                        raise ValueError("SWTCHR marker delay store changed")
+                    machine.write(machine.r[(op >> 8) & 15] + (op & 15)*4, 4,
+                                  machine.r[(op >> 4) & 15])
+                    ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                    hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                    if (not mark(swtchr, len(swtchr), hr, len(hr), ram, len(ram), marker) or
+                            bytes(ram) != machine.low or bytes(hr) != machine.high):
+                        raise ValueError(f"SWTCHR marker differs: {address:x}, {marker:x}")
+            print("PASS: SWTCHR device marker against retail SH-2")
+            close = lib.swtchr_close
+            close.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint, object_invoke_type,
+                ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+            for address in (0x00280000, 0x06080000):
+                for replies in ((0,), (0xffffffff,), (1, 0), (1, 1, 2)):
+                    seed, high_case = bytearray(before), bytearray(high_seed)
+                    seed[0x10:0x10+len(swtchr)] = swtchr
+                    seed[0x9640:0x9644] = address.to_bytes(4, "big")
+                    machine = SwtchrStatusMachine(seed, high_case)
+                    expected = machine.close_device(replies)
+                    ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                    hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                    calls = []
+                    @object_invoke_type
+                    def close_call(_ctx, event, _packet, _hp, _lp, result):
+                        calls.append(event.contents.target)
+                        result[0] = replies[len(calls)-1]
+                        return 1
+                    result = ctypes.c_uint32()
+                    if (not close(swtchr, len(swtchr), hr, len(hr), ram, len(ram), len(replies),
+                            close_call, None, ctypes.byref(result)) or result.value != expected or
+                        bytes(ram) != machine.low or bytes(hr) != machine.high or calls != machine.calls):
+                        raise ValueError("SWTCHR device close differs")
+                ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                @object_invoke_type
+                def busy_close(_ctx, _event, _packet, _hp, _lp, result):
+                    result[0] = 1
+                    return 1
+                result = ctypes.c_uint32(0x1234)
+                if (close(swtchr, len(swtchr), hr, len(hr), ram, len(ram), 2, busy_close,
+                        None, ctypes.byref(result)) or bytes(ram) != seed or
+                        bytes(hr) != high_case or result.value != 0x1234):
+                    raise ValueError("SWTCHR device close published a busy state")
+            print("PASS: SWTCHR device close and bounded rollback against retail SH-2")
             enable = lib.swtchr_enable
             enable.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
                 ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ram_invoke_type, ctypes.c_void_p,
