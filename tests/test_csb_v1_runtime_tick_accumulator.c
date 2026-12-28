@@ -25469,10 +25469,10 @@ static int test_original_f0221_square_types(const char *path)
                         clear = 0;
                 if (!clear) continue;
                 found = 1;
-                d.raw_data[group.group_record_offset + 4] = 23;
-                for (int case_index = 0; case_index < 6; ++case_index) {
+                for (int case_index = 0; case_index < 12; ++case_index) {
                     int excluded = (int[]){0, 1, 3}[case_index % 3];
-                    int won = case_index / 3;
+                    int won = (case_index / 3) & 1;
+                    int creature_type = case_index < 6 ? 23 : 26;
                     CSB_V1_RuntimeProfile p;
                     int reactions = 0, ok = 1;
                     /* Restore the loaded original bytes for each case. */
@@ -25480,6 +25480,8 @@ static int test_original_f0221_square_types(const char *path)
                     copy.raw_data = malloc((size_t)d.raw_size);
                     if (!copy.raw_data) { failed_case = 1; break; }
                     memcpy(copy.raw_data, d.raw_data, (size_t)d.raw_size);
+                    /* F0222 recognizes only C23, never C26 Grey Lord. */
+                    copy.raw_data[group.group_record_offset + 4] = (uint8_t)creature_type;
                     csb_v1_runtime_init(&p, NULL);
                     p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
                     p.dungeon_handle = &copy;
@@ -25500,12 +25502,12 @@ static int test_original_f0221_square_types(const char *path)
                     for (int i = 0; i < p.timeline_queue.eventCount; ++i)
                         if (p.timeline_queue.events[p.timeline_queue.timeline[i]].type ==
                             DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE) ++reactions;
-                    if (!ok || reactions != (excluded == 1 && !won ? 1 : 0)) failed_case = 1;
+                    if (!ok || reactions != (excluded == 1 && !won && creature_type == 23 ? 1 : 0)) failed_case = 1;
                     p.dungeon_handle = NULL; /* The fixture owns the copy. */
                     csb_v1_runtime_cleanup(&p);
                     free(copy.raw_data);
                 }
-                printf("Original F0221 wall/stair exclusion at map %d (%d,%d).\n", l, x, y);
+                printf("Original F0221/F0222 wall/stair and creature-type exclusion at map %d (%d,%d).\n", l, x, y);
             }
     csb_v1_dungeon_free(&d);
     return !found || failed_case;
