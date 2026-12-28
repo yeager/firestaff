@@ -36592,6 +36592,7 @@ static int dm2_runtime_hand_load_interface(void *ctx)
         DM2_V1_SoundQueueEnv env = rt->sound_env;
         DM2_V1_SoundQueueReceipt sound;
         env.current_map = (int16_t)target_map;
+        env.facing = (uint16_t)(game->party_dir & 3);
         env.party_x = (int16_t)tx;
         env.party_y = (int16_t)ty;
         env.gametick = (int32_t)rt->tick_count;
