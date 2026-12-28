@@ -1,3 +1,8 @@
+## CSB Modern binary-mask shadow review
+
+Review moving flames near non-grate door cutouts. The controlled GL
+continuity test uses original G248 alpha through the binary-mask path.
+
 ## CSB Modern grazing grate shadow review
 
 Review shadows from moving flames at oblique G248 openings during play.

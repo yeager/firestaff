@@ -16,6 +16,15 @@
 "return grate_coverage(atlas,uv,grate);"
 "ivec2 sz=textureSize(atlas,0);"
 "return texelFetch(atlas,clamp(ivec2(floor(uv*vec2(sz))),ivec2(0),sz-1),0).a;}\n"
+/* Finite shadows integrate the source alpha between texel centers.
+ * The point test remains exact. Clamp to the mask to avoid sampling the
+ * neighboring atlas entry at the edge of a cropped leaf. */
+"float door_shadow_soft_coverage(sampler2D atlas,vec2 uv,vec4 mask,vec4 grate){"
+"if(all(greaterThanEqual(min(mask.xy,mask.zw),grate.xy))&&"
+"all(lessThanEqual(max(mask.xy,mask.zw),grate.zw)))"
+"return grate_coverage(atlas,uv,grate);"
+"return textureLod(atlas,clamp(uv,min(mask.xy,mask.zw),"
+"max(mask.xy,mask.zw)),0.0).a;}\n"
 /* ReDMCSB DUNVIEW.C F0111:4301-4336 combines the destroyed mask
  * and moving door zones with index 10 transparency. Modern projects
  * nine points of the flame onto that same cutout. Rotate the grid so
@@ -30,8 +39,7 @@
  * the hard point test below half a source texel. A grazing projection
  * may cover many texels on one axis only. Use its widest axis to retain
  * continuous coverage there. Use the actual mask span so splitting a
- * leaf does not change the projected footprint.
- * Other door masks return binary texels, unchanged by this blend. */
+ * leaf does not change the projected footprint. */
 "vec2 span=radius*abs(mask.zw-mask.xy)*vec2(textureSize(atlas,0));"
 "float blend=smoothstep(0.0,0.5,max(span.x,span.y));"
 "float total=0.0;"
@@ -40,5 +48,7 @@
 "if(any(lessThan(f,vec2(0)))||any(greaterThanEqual(f,vec2(1))))continue;"
 "vec2 uv=mix(mask.xy,mask.zw,f);"
 "float a=door_shadow_coverage(atlas,uv,mask,grate);"
-"total+=mix(step(0.5,a),a,blend);}"
+"if(blend>0.0)a=mix(step(0.5,a),"
+"door_shadow_soft_coverage(atlas,uv,mask,grate),blend);"
+"else a=step(0.5,a);total+=a;}"
 "return total/9.0;}\n"

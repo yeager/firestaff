@@ -1,3 +1,14 @@
+## CSB Modern finite binary-mask shadows
+
+Finite flame shadows now interpolate source alpha for non-grate door
+masks. Point shadows retain the exact texel test. The atlas sample is
+clamped to the cropped mask.
+
+F31E/J door GL tests passed on default and software GL. The controlled
+binary path uses original G248 alpha as a test texture. A 1/16-texel shift
+changed 36,782 and 36,792 samples respectively, with a peak of 9/255.
+Natural motion and other door masks still need review.
+
 ## CSB Modern grazing grate shadows
 
 Finite G248 shadow coverage now follows the widest projected footprint

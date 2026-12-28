@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern smooths finite flame shadows through door cutouts.
+
 - CSB Modern smooths grazing flame shadows through grates.
 
 - CSB Modern uses roughness-dependent diffuse response for direct light.
