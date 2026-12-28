@@ -418,8 +418,13 @@ bool theron_v1_startup_5be4_pose_child_owns(TheronV1SceneColdMappedBus *b,
  uint16_t scan_site=project?0x5b83u:0x5b80u;
  bool scan=jp && sw(b,sp,1,scan_site+2u) && eq(b,scan_site,0x20) &&
   eq(b,scan_site+1u,(uint8_t)dest) && eq(b,scan_site+2u,(uint8_t)(dest>>8));
- if(scan) for(unsigned i=0;i<sizeof scan_outer;i++)
-  if(!eq(b,st(sp,5u+i),scan_outer[i])) return false;
+ if(scan) {
+  bool second=sw(b,sp,5u,0xdc51u);
+  if(second && !(eq(b,0xdc4fu,0x20u) && eq(b,0xdc50u,0x62u) &&
+                  eq(b,0xdc51u,0x5bu))) return false;
+  for(unsigned i=second?2u:0u;i<sizeof scan_outer;i++)
+   if(!eq(b,st(sp,5u+i),scan_outer[i])) return false;
+ }
  bool wrapped=sw(b,sp,1,sub+site+2u) && sw(b,sp,3,wrap+2u) &&
   (low_us || pose_frame(b,sp,4,jp)) && eq(b,sub+site,0x20) &&
   eq(b,sub+site+1u,(uint8_t)dest) && eq(b,sub+site+2u,(uint8_t)(dest>>8));

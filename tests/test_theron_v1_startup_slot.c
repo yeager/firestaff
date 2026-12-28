@@ -1,6 +1,7 @@
 #include "theron_v1_startup_slot.h"
 #include "theron_v1_native_game_command.h"
 #include "theron_v1_startup_5b60.h"
+#include "theron_v1_startup_5be4.h"
 #include "theron_v1_track02.h"
 #include "theron_v1_dungeon_handoff.h"
 #include <stdio.h>
@@ -98,6 +99,17 @@ static bool run_scan(const char *path)
  CHECK(theron_v1_native_pose_draw_step(&bus,&cpu,true,&far,&cycles));
  CHECK(cpu.pc==0x5b62 && cpu.sp==0xe7);
  CHECK(theron_v1_startup_5b60_step(&bus,&cpu,&cycles,true) && cpu.pc==0x5b63);
+ for(unsigned i=0;cpu.pc!=0xdc2c && i<1000;i++) {
+  bool stepped=(cpu.pc>=0x5b60 && cpu.pc<=0x5b96) ?
+    theron_v1_startup_5b60_step(&bus,&cpu,&cycles,true) :
+    theron_v1_startup_5be4_pose_owns(&bus,&cpu,true) ?
+    theron_v1_startup_5be4_step(&bus,&cpu,&cycles,true) :
+    theron_v1_startup_5be4_pose_child_owns(&bus,&cpu,true) ?
+    theron_v1_startup_5be4_pose_child_step(&bus,&cpu,&cycles,true) :
+    theron_v1_native_pose_draw_step(&bus,&cpu,true,&far,&cycles);
+  CHECK(stepped && cycles);
+ }
+ CHECK(cpu.pc==0xdc2c && cpu.sp==0xe9);
  cpu=(TheronV1ColdCpu){.pc=0xdc46,.sp=0xe9};
  CHECK(theron_v1_native_pose_draw_step(&bus,&cpu,true,&far,&cycles));
  CHECK(cpu.pc==0x45dd && cpu.sp==0xe7);

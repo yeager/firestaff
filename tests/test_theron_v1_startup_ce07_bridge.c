@@ -1,3 +1,4 @@
+#include "theron_v1_startup_low_us_4b88_bitmap.h"
 #include "theron_v1_startup_low_us_4b75.h"
 #include "theron_v1_startup_low_us_4ba7_bitmap.h"
 #include "theron_v1_startup_low_us_4ba7.h"
@@ -3449,6 +3450,24 @@ static void check_us_second_clip(const uint8_t *raw,size_t len,const char *md5,
     while(cpu.pc!=0x48ae && steps++<20)
         assert(theron_v1_startup_low_us_4b75_step(&bus,&cpu,&cycles));
     assert(cpu.sp==0xe3 && ram[0x1e4]==0x8a && ram[0x1e5]==0x4b);
+    /* The direct $4B8A bitmap caller has a third stack layout. */
+    memset(ram,0,sizeof ram);
+    memcpy(ram+0x1e2,outer,sizeof outer);
+    ram[0]=0x68;
+    cpu=(TheronV1ColdCpu){.pc=0x4b88,.sp=0xe5,.p=0};
+    assert(theron_v1_startup_low_us_4b75_step(&bus,&cpu,&cycles));
+    assert(cpu.pc==0x48ae && cpu.sp==0xe3 && ram[0x1e4]==0x8a);
+    steps=0;
+    while(cpu.pc!=0xb9a3 && steps++<20)
+        assert(theron_v1_startup_low_us_4b88_bitmap_wrapper_step(&bus,&cpu,&cycles));
+    tia=(TheronV1NativeLoadedTia){0};
+    assert(theron_v1_startup_low_us_4b88_bitmap_begin(&tia,&bus,&cpu,3));
+    cpu.pc=0xb9aa; /* Complete the inline TIA before the helper call. */
+    assert(theron_v1_startup_low_us_4b88_bitmap_call(&bus,&cpu,&cycles));
+    steps=0;
+    while(cpu.pc!=0xb9ad && steps++<40)
+        assert(theron_v1_startup_low_us_4b88_bitmap_helper(&bus,&cpu,&cycles));
+    assert(cpu.sp==0xe3 && ram[1]==0x8a && ram[2]==0x4b);
     /* $C1FD jumps to $59A5 with the original caller frame on the stack. */
     memset(ram,0,sizeof ram);
     memcpy(ram+0x1e2,outer,sizeof outer);

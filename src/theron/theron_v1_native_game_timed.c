@@ -4,6 +4,7 @@
 #include "theron_v1_native_save_boot.h"
 #include "theron_v1_native_startup_ddb3.h"
 #include "theron_v1_startup_slot.h"
+#include "theron_v1_startup_46f9.h"
 #include "theron_v1_native_save_manager.h"
 #include "theron_v1_native_game_command.h"
 #include "theron_v1_startup_5be4.h"
@@ -2049,7 +2050,10 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             ((cpu->pc>=0xcc77u && cpu->pc<=0xcca0u) ||
              (cpu->pc>=0x453au && cpu->pc<=0x459eu));
         uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH?3u:12u;
-        uint64_t max_cycles=slot_child && (cpu->pc==0x456cu ||
+        bool sprite_child=jp && f->phase==2 && f->caller==0xdc46u &&
+            ((cpu->pc>=0x46d4u && cpu->pc<=0x4700u) ||
+             (cpu->pc>=0x44e7u && cpu->pc<=0x44f0u));
+        uint64_t max_cycles=sprite_child ? 8u : slot_child && (cpu->pc==0x456cu ||
             (cpu->pc>=0x4578u && cpu->pc<=0x459eu)) ? 209u : 7u;
         TheronV1AdpcmSchedule probe=*t->audio->audio;
         if (!theron_v1_host_line_clock_can_advance(t->audio->line,max_cycles*ratio,budget) ||
@@ -2058,7 +2062,9 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         uint8_t previous=cpu->p;
         unsigned cycles=0;
         bool ok;
-        if (slot_child && cpu->pc>=0x4578u && cpu->pc<=0x459eu) {
+        if (sprite_child) {
+            ok=theron_v1_startup_46f9_step(&t->host->bus,cpu,&cycles,jp);
+        } else if (slot_child && cpu->pc>=0x4578u && cpu->pc<=0x459eu) {
             ok=theron_v1_native_game_command_reference_restore_step(&t->host->bus,cpu,jp,&cycles);
         } else if (slot_child) {
             ok=theron_v1_startup_slot_step(&t->host->bus,cpu,&cycles,jp);

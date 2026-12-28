@@ -48,7 +48,7 @@ static inline bool theron_v1_startup_low_us_4b88_bitmap_helper(TheronV1SceneCold
     !lub_eq(b,0x4036,0x50)) return false;
  unsigned off=cpu->pc-0x5983u;
  uint8_t sp=off==0 ? 0xe1 : off==1 ? 0xe2 : off<=14 ? 0xe3 :
-    off<=17 ? 0xe3 : off<=20 ? 0xe4 : off==21 ? 0xe3 : 0xe3;
+    off<=17 ? 0xe4 : off<=20 ? 0xe5 : off==21 ? 0xe4 : 0xe3;
  if(cpu->sp!=sp || (off<=14 && !lub_word(b,0x21e2,0xb9ac)) ||
     (off<=20 && !lub_word(b,0x21e4,0x4b8a)) ||
     (off>=10 && (!lub_eq(b,0x2003,0xad) || !lub_eq(b,0x2004,0xb9))) ||

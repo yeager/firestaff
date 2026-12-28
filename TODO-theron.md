@@ -11,7 +11,7 @@
   declaring gameplay parity.
 
 The latest strict original-media replay reaches JP $DC2B at frame 3385
-and US $43C2 at frame 3148. Both report zero position changes.
+and US $4628 at frame 3148. Both report zero position changes.
 Continue the source-qualified JP pose trampoline and US second sprite descriptor and bitmap.
 Modern supports UHD and 32:9 presentation scaling. Selector, geometry and
 SDL inventory pointer tests cover the corresponding settings and mapping.
