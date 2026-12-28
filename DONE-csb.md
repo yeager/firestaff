@@ -19586,8 +19586,8 @@ The three poses each use 984 of 1,024 available mesh records.
 The original-media armour test compares an orthographic projection
 with each original image's alpha mask. Intersection over union improved
 from 53.2% to 76.8% in front, 38.6% to 72.5% in profile, 60.4% to 69.8%
-from behind and 42.7% to 78.4% in attack. The rear reuses the guard.
-Depth and finish are inferred.
+from behind and 42.7% to 78.4% in attack. That first rear view used
+the guard. Depth and finish are inferred.
 
 Strict Bob checks reported watertight parts and the repeat export matched
 byte for byte. GCC and Clang verified normals, mirrored winding and UVs.
@@ -19596,6 +19596,24 @@ four poses. The controlled probe exercised both side directions and the
 independent front and attack flip bits, then restored the previous frames
 exactly. Front and attack captures from the substituted F31E group were
 reviewed. A natural encounter remains open.
+
+## CSB Animated Armour rear and paired placement
+
+G645 now has a distinct Bob pose with curled helmet trim, two backplate
+ribs, a raised right blade and staggered heels. DUNVIEW.C G0219:1645
+and F0115:5331-5334 select the rear before the attack flag. The F31E/J
+silhouette overlap rose from 2,219/3,181 to 2,501/2,817 (88.8%).
+Strict Bob inspection found 934 vertices and closed parts. The export
+uses 1,008 of 1,024 records. The other three exports stayed identical.
+
+G0243:712 and DEFS.H:1597,1612 assign C18 a quarter square. In a group
+the local packet now fits 0.48 square on each horizontal axis. A single
+centred actor retains its original width. GCC and Clang geometry checks
+passed. F31E/J default and software GL tested silhouettes, normals and
+bounds, then drew the paired, single and paired rear views. The paired
+frames matched exactly even with attack and flip flags set. Four F31E
+Zytaz captures matched the earlier default GL frames byte for byte.
+These were controlled substitutions. A natural encounter remains open.
 ## CSB generated groups and floor sensors
 
 F0185 places a group through F0267. F0264 distinguishes levitating

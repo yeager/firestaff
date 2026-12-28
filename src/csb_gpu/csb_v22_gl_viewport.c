@@ -4359,9 +4359,11 @@ static int prepare_scene_actors(
                     cached->height = CSB_V22_BOB_TEXTURE_HEIGHT;
                     cached->valid = 1;
                 }
-                /* G0243:718 gives C19 quarter-square size. Shrink the
-                 * local copy only for a noncentered group. */
-                int packed = group->creature_type == 19 && group->active_cells != 0xffu;
+                /* DUNGEON.C G0243:712,718 and DEFS.H:1597,1612 give
+                 * C18 and C19 quarter-square size. Fit the local copy
+                 * only when F0115:5242-5244 does not centre the actor. */
+                int packed = (group->creature_type == 18 || group->creature_type == 19) &&
+                             group->active_cells != 0xffu;
                 CSB_V22_ActorPacket *packet = &state->actor_packets[count];
                 if (!viewport_creature_position(group, runtime->party_dir, member,
                         wide, cells, item, &actor_x, &actor_z) ||

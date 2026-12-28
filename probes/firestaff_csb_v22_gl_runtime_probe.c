@@ -5828,7 +5828,8 @@ int main(int argc, char **argv)
             if (runtime->active_group_state[slot].valid &&
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) armour = &runtime->active_group_state[slot];
-        if (!armour) goto cleanup;
+        if (!armour || armour->cells == 0xffu) goto cleanup;
+        const uint8_t old_cells = armour->cells, old_count = record[14];
         old_directions = armour->directions;
         old_aspect = armour->aspect[0];
         record[4] = 18u;
@@ -5844,6 +5845,27 @@ int main(int argc, char **argv)
             if (pose == 0) memcpy(saved, first, pixels);
             else for (i = 0; i < pixels; i += 4u)
                 pose_changes[pose] += memcmp(first + i, saved + i, 3u) != 0;
+            if (pose == 2) {
+                /* Visit the same G645 template as a single centred
+                 * actor and then restore its paired placement. */
+                if (!write_capture(getenv("FIRESTAFF_CSB_V22_ARMOUR_BACK_CAPTURE"), first))
+                    goto cleanup;
+                memcpy(saved, first, pixels);
+                armour->cells = 0xffu;
+                record[14] &= 0x9fu;
+                if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                        initial_palette, view_projection, first, pixels,
+                        WIDTH * 4, &viewport_quads) || !memcmp(first, saved, pixels) ||
+                    !write_capture(getenv("FIRESTAFF_CSB_V22_ARMOUR_SINGLE_CAPTURE"), first))
+                    goto cleanup;
+                armour->cells = old_cells;
+                record[14] = old_count;
+                armour->aspect[0] |= 0xc0u;
+                if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                        initial_palette, view_projection, first, pixels,
+                        WIDTH * 4, &viewport_quads) || memcmp(first, saved, pixels))
+                    goto cleanup;
+            }
             if (pose == 3 && !write_capture(
                     getenv("FIRESTAFF_CSB_V22_ARMOUR_ATTACK_CAPTURE"), first))
                 goto cleanup;
@@ -5880,7 +5902,7 @@ int main(int argc, char **argv)
                 initial_palette, view_projection, first, pixels, WIDTH * 4,
                 &viewport_quads) || memcmp(first, second, pixels) != 0)
             goto cleanup;
-        printf("CSB V2.2 Bob Animated Armour on original F31 scene: front/side/back/attack=%zu/%zu/%zu/%zu restored=yes mirrors=yes\n",
+        printf("CSB V2.2 Bob Animated Armour on original F31 scene: front/side/back/attack=%zu/%zu/%zu/%zu restored=yes mirrors=yes paired/centred=yes\n",
                changes[0], changes[1], changes[2], changes[3]);
     }
     {

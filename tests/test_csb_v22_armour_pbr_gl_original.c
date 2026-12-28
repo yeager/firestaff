@@ -6,6 +6,7 @@
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_fmtowns_mummy_material.h"
 #include "csb_v22_shared_creature.h"
+#include "csb_v22_scene_things_pc34.h"
 #include "csb_v22_gl_renderer.h"
 #include <SDL3/SDL.h>
 #define GL_GLEXT_PROTOTYPES
@@ -117,7 +118,10 @@ static int bob_silhouette(const CSB_V22_MummyMesh *mesh,
         }
     }
     printf("CSB G%d silhouette overlap=%d union=%d\n", graphic, overlap, combined);
-    return combined > 0 && overlap*100 >= combined*(graphic < 617 ? 80 : 65);
+    /* G645 has its own rear pose, including the curled helmet trim
+     * and raised right blade. A reversed G643 guard reaches only 69.8%. */
+    int minimum = graphic == 645 ? 87 : graphic < 617 ? 80 : 65;
+    return combined > 0 && overlap*100 >= combined*minimum;
 }
 
 int main(int argc, char **argv)
@@ -167,6 +171,18 @@ int main(int argc, char **argv)
             !csb_v22_bob_creature_build(18, direction[a], a == 3, palette,
                 albedo, sizeof(albedo), NULL, 0, 0, 0, mesh) ||
             !bob_silhouette(mesh, source, width, height, 643+a)) goto done;
+        /* G0243:712. In a pair the blades and boot tips must fit
+         * around their own quarter-square pivot in every direction. */
+        if (!csb_v22_actor_packet_from_mummy(mesh, 0, 0, packet) ||
+            !csb_v22_scene_fit_quarter_copy(packet->vertices, packet->vertex_count))
+            goto done;
+        for (int i = 0; i < packet->vertex_count; ++i) {
+            const float *v = packet->vertices + 8*i;
+            float norm = v[5]*v[5]+v[6]*v[6]+v[7]*v[7];
+            if (!(v[0] >= -0.241f && v[0] <= 0.241f &&
+                  v[2] >= -0.241f && v[2] <= 0.241f &&
+                  norm > 0.999f && norm < 1.001f)) goto done;
+        }
         if (a == 1) {
             /* G644 row 83 separates the rear and leading boots. */
             float feet[8];

@@ -4598,8 +4598,8 @@ check covers the silhouette and crown only.
 
 Compare the Animated Armour's stride, sword clearance and attack flip
 during a natural encounter with matched F31 frames. Check the rear
-silhouette, which still reuses the guard pose. Current measurements use
-orthographic projections and a substituted group in the GL probe.
+blade against a wall at both sides of the corridor. Current measurements
+use orthographic projections and a substituted group in the GL probe.
 
 Review the shared Oitu in a natural encounter. Check its active-map
 colors, scale and attack pose against matched source frames.

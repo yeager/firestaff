@@ -4,21 +4,27 @@
 # 18-animated-armour.pipe study to the CSB 1.80-unit figure.
 attack = 0
 walk = 0
+rear = 0
 def gem(x, y, z, p) = icosphere(1, 0) | scale(x, y, z) | move(p[0], p[1], p[2])
 def plate(x, y, z, p) = icosphere(1, 1) | scale(x, y, z) | move(p[0], p[1], p[2])
 def lean(k) = k | rot(0,12*attack,0,origin=(0,0,0.89)) | scale(1,1+0.56*walk,1) | move(0.035*attack,0.076*walk,0)
 def pose(front,side,strike) = side if walk else (strike if attack else front)
 def shoulder(s) = (s*0.275+0.137*attack,0.158*walk,1.395-0.057*s*attack)
-def elbow(s) = pose(
+# G645 looks down the back of the helmet. The raised hilt is on
+# screen right (negative Bob X), opposite the low, bent arm.
+def elbow(s) = ((-0.392,0.055,1.08) if s<0 else (0.453,0.07,1.099)) if rear else pose(
     ((-0.47,-0.06,1.10) if s<0 else (0.38,-0.11,1.13)),
     ((-0.333,0.461,1.103) if s<0 else (0.282,0.063,1.07)),
     ((-0.44,0.11,1.24) if s<0 else (0.382,-0.076,0.99)))
-def grip(s) = pose(
+def grip(s) = ((-0.48,-0.22,1.127) if s<0 else (0.362,-0.22,0.99)) if rear else pose(
     ((-0.438,-0.29,0.912) if s<0 else (0.493,-0.202,1.455)),
     ((-0.33,0.193,0.863) if s<0 else (0.251,-0.103,0.968)),
     ((-0.495,0.23,1.693) if s<0 else (0.177,-0.342,1.04)))
 # The G644 rear foot lifts behind a bent knee.
-def leg(s) = [(s*0.131+0.036*attack, 0.13*walk, 0.91),
+# Separate the heels in depth. The farther boot ends four rows
+# above the nearer boot in G645.
+def leg(s) = [(s*0.124+0.006,0,0.91),(s*0.135-0.012,-0.086,0.50),
+              (s*0.144-0.016,0.10*s,0.15 if s>0 else 0.231)] if rear else [(s*0.131+0.036*attack, 0.13*walk, 0.91),
               (s*0.147+0.09*attack-0.035, pose((-0.08 if s<0 else 0.07),
                 (0.249 if s<0 else -0.159),0.01*s), 0.52),
               (s*0.15+0.079*attack-0.036, pose((-0.13 if s<0 else 0.12),
@@ -50,11 +56,11 @@ _helm = lean(loft([armet(z,w,f,b) for (z,w,f,b) in [
     (1.82,0.037,0.031,0.032)]]))
 _crest = lean(tube([(0,0.119,1.767),(0,0.038,1.817),(0,-0.047,1.814),
     (0,-0.124,1.781),(0,-0.176,1.698)], [0.008,0.014,0.015,0.014,0.007],segs=5))
-_shoulders = [gem(0.17, 0.18, 0.132, shoulder(s)) for s in (-1, 1)]
+_shoulders = [gem(0.17-0.015*rear, 0.18, 0.132, shoulder(s)) for s in (-1, 1)]
 _arms = [tube([shoulder(s),elbow(s)], [0.126,0.114], segs=8) for s in (-1,1)]
 _bracers = [tube([elbow(s),grip(s)], [0.126,0.083], segs=8) for s in (-1,1)]
-_fists = [gem(0.113,0.11,0.128,grip(s)) for s in (-1,1)]
-_legs = [tube(leg(s), [0.145, 0.117, 0.099], segs=8) for s in (-1, 1)]
+_fists = [gem(0.113-0.024*rear,0.11,0.128-0.022*rear,grip(s)) for s in (-1,1)]
+_legs = [tube(leg(s), [0.145+0.018*rear, 0.117, 0.099], segs=8) for s in (-1, 1)]
 _boots = [boot(s) for s in (-1,1)]
 steel = join(_breast, _waist, _helm, _shoulders, _arms, _bracers, _fists, _legs, _boots) | mat("armour_steel", color="#77777b", metallic=0.75)
 _knees = [gem(0.13, 0.121, 0.111, leg(s)[1]) for s in (-1, 1)]
@@ -62,22 +68,31 @@ _elbows = [gem(0.134, 0.14, 0.125, elbow(s)) for s in (-1,1)]
 _ridges = [lean(tube([(-0.2, -0.133, z), (0, -0.201, z-0.025),
                  (0.2, -0.133, z)], 0.014, segs=5))
            for z in (1.19, 1.29, 1.39)]
-_spikes = [lean(tube([(s*0.284, 0.035, 1.43), (s*0.33, 0.04, 1.64)],
+_spikes = [tube([(s*0.16,0.01,1.46),(s*0.239,0.044,1.516),
+                 (s*0.286,0.056,1.555),(s*0.322,0.062,1.635)],
+                [0.063,0.061,0.041,0.009],segs=5) for s in (-1,1)] if rear else [lean(tube([(s*0.284, 0.035, 1.43), (s*0.33, 0.04, 1.64)],
                  [0.052, 0.008], segs=5)) for s in (-1, 1)]
-edges = join(_knees, _elbows, _crest, _ridges, _spikes,
+# Rolled ribs on the backplate and curled tips beside the helm.
+def trim(s) = tube([(s*0.159,0.012,1.724),(s*0.207,0.014,1.736),
+    (s*0.241,0.028,1.712),(s*0.239,0.035,1.672),(s*0.207,0.035,1.643)],
+    [0.036,0.036,0.031,0.024,0.007],segs=5)
+_back = [tube([(-0.2,0.134,z),(0,0.196,z-0.034),(0.2,0.134,z)],
+              0.016,segs=5) for z in (1.2,1.37)] if rear else _ridges
+_trim = [trim(s) for s in (-1,1)] if rear else []
+edges = join(_knees, _elbows, _crest, _back, _spikes, _trim,
   lean(cone(0.12, 0.13, 0.035, segs=8) | move(0, 0, 1.49))) | mat("armour_edges", color="#a6a4a0", metallic=0.65)
 # G643 holds one blade nearly upright and the other towards the viewer.
 # G646 sweeps one sword across behind the helm and raises the other.
 # In G644 the far blade rises and the near blade sweeps down.
-def rake(s) = pose((0 if s<0 else -32), 0, (90 if s<0 else 30))
-def pitch(s) = pose((16 if s<0 else 78), (109 if s<0 else 47), (0 if s<0 else 17))
-def twist(s) = pose((56 if s<0 else 17), (86 if s<0 else 81), (0 if s<0 else -13))
+def rake(s) = (0 if s<0 else -28) if rear else pose((0 if s<0 else -32), 0, (90 if s<0 else 30))
+def pitch(s) = (14 if s<0 else 70) if rear else pose((16 if s<0 else 78), (109 if s<0 else 47), (0 if s<0 else 17))
+def twist(s) = (60 if s<0 else 14) if rear else pose((56 if s<0 else 17), (86 if s<0 else 81), (0 if s<0 else -13))
 def hold(k,s) = k | rot(0,0,twist(s)) | rot(0,rake(s),0) | rot(pitch(s),0,0)
     | move(grip(s)[0],grip(s)[1],grip(s)[2])
 def diamond(h,w,r) = [(w,0,h),(0,r,h),(-w,0,h),(0,-r,h)]
 def sword(s) = hold(loft([diamond(0.095,0.035,0.013),diamond(0.147,0.054,0.017),
     diamond(0.232,0.046,0.014),diamond(0.631,0.037,0.01),
-    diamond(0.739,0.026,0.008),[(0,0,0.817)]]) | scale(1,1,1+0.08*walk),s)
+    diamond(0.739,0.026,0.008),[(0,0,0.817)]]) | scale(1,1,1+0.08*walk-0.14*rear),s)
 def guard(s) = hold(tube([(-0.13,0,0.15),(-0.07,0,0.118),(0,0,0.11),
     (0.07,0,0.118),(0.13,0,0.15)],[0.012,0.019,0.027,0.019,0.012],segs=5),s)
 def hilt(s) = hold(tube([(0,0,-0.168),(0,0,-0.14),(0,0,-0.106),(0,0,0.125)],
@@ -87,4 +102,4 @@ weapons = join([sword(s) for s in (-1,1)], [guard(s) for s in (-1,1)],
 _eyes = [lean(gem(0.066, 0.027, 0.023, (s*0.062, -0.151, 1.67))) for s in (-1, 1)]
 _visor = [lean(tube([(x, -0.138, 1.554), (1.25*x, -0.161, 1.629)], 0.012, segs=4))
           for x in (-0.065, -0.022, 0.022, 0.065)]
-visor = join(_eyes, _visor) | mat("armour_visor", color="#29272a")
+visor = join(_eyes, [] if rear else _visor) | mat("armour_visor", color="#29272a")

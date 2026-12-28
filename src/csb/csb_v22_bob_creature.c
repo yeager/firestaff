@@ -33,6 +33,7 @@ static const CSB_BobModel mummy_rear = BOB_MODEL(mummy_rear);
 static const CSB_BobModel mummy_attack = BOB_MODEL(mummy_attack);
 static const CSB_BobModel armour = BOB_MODEL(animated_armour);
 static const CSB_BobModel armour_walk = BOB_MODEL(animated_armour_walk);
+static const CSB_BobModel armour_rear = BOB_MODEL(animated_armour_rear);
 static const CSB_BobModel armour_attack = BOB_MODEL(animated_armour_attack);
 
 static int nearest_color(const unsigned char color[3],
@@ -336,6 +337,9 @@ int csb_v22_bob_creature_build(
         break;
     case 18:
         if (direction_delta & 1) model = &armour_walk;
+        /* G0243:712 (0xA3BD) selects G645 before the attack
+         * bit at delta zero (DUNVIEW.C F0115:5331-5334). */
+        else if (!direction_delta) model = &armour_rear;
         else model = attacking ? &armour_attack : &armour;
         break;
     default: return 0;

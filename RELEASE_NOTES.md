@@ -142,7 +142,7 @@
 - CSB Modern gives the Ant Man its curved antennae, red eyes, segmented shell and a descending club strike. In profile the antennae curl forward above a larger red eye, the jaws part and the trailing foot lifts as the Ant Man steps.
 - CSB Modern now shows the Muncher with three sets of snapping jaws and a hooked tail. The side mouths rise and the tail uncoils during an attack. A dedicated rear view shows the ridges behind the jaws and the three barbs on the curled tail.
 - CSB Modern Mummies now stride with one foot lifted, reach with staggered hands and raise both fists to attack. The four views follow the original poses and wrapped linen folds.
-- CSB Modern gives Animated Armour a walking stance, overlapping waist plates and separate sword movements for guard and attack. Side views and mirrored strikes now follow the original facing.
+- CSB Modern gives Animated Armour a walking stance, overlapping waist plates and separate sword movements for guard and attack. Side views and mirrored strikes now follow the original facing. From behind, one blade rises beside the curled helmet trim. Paired suits keep their swords inside their own cells.
 - CSB Modern preserves the Horn of Fear’s recessed opening and raised bands with 27% fewer triangles at distance.
 - CSB Modern preserves Dragon Spit’s turned grip and flared tip with 39% fewer triangles at distance.
 - CSB Modern preserves the forked setting and stone of the Sceptre of Lyf with 31% fewer triangles at distance.

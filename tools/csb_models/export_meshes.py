@@ -12,6 +12,10 @@ import subprocess
 ZYTAZ = (83 * 0.9 / 82, {
     "shroud": "#121016", "iris": "#994623", "rim": "#ff3030", "pupil": "#0b0809"})
 
+ARMOUR = (0.90, {
+    "steel": "#77777b", "edges": "#a6a4a0", "weapons": "#c6c5c2",
+    "visor": "#29272a"})
+
 MODELS = {
     "ruster": (0.538, {
         "shell": "#a46a37", "legs": "#68401f", "feelers": "#83a049", "scutes": "#788793"}),
@@ -27,15 +31,10 @@ MODELS = {
         "cloth": "#a6a29a", "wraps": "#d0ccc1", "eyes": "#302824"}),
     "mummy_attack": (0.90, {
         "cloth": "#a6a29a", "wraps": "#d0ccc1", "eyes": "#302824"}),
-    "animated_armour": (0.90, {
-        "steel": "#77777b", "edges": "#a6a4a0", "weapons": "#c6c5c2",
-        "visor": "#29272a"}),
-    "animated_armour_walk": (0.90, {
-        "steel": "#77777b", "edges": "#a6a4a0", "weapons": "#c6c5c2",
-        "visor": "#29272a"}),
-    "animated_armour_attack": (0.90, {
-        "steel": "#77777b", "edges": "#a6a4a0", "weapons": "#c6c5c2",
-        "visor": "#29272a"}),
+    "animated_armour": ARMOUR,
+    "animated_armour_walk": ARMOUR,
+    "animated_armour_rear": ARMOUR,
+    "animated_armour_attack": ARMOUR,
 }
 
 

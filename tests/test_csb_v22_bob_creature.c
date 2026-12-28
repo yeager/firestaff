@@ -64,6 +64,28 @@ int main(void)
     assert(csb_v22_bob_creature_build(18, 2, 1, palette, rgba,
                                       sizeof(rgba), NULL, 0, 0, 0, mesh));
     assert(memcmp(mesh, previous, sizeof(*mesh)) != 0);
+    /* F0115:5331-5334. G645 wins even if both the front flip
+     * and attack bits are present. Its upright blade is on the right. */
+    assert(csb_v22_bob_creature_build(18, 0, 0, palette, rgba,
+                                      sizeof(rgba), NULL, 0, 0, 0, previous));
+    assert(csb_v22_bob_creature_build(18, 0, 1, palette, rgba,
+                                      sizeof(rgba), NULL, 0, 0, 1, mesh));
+    assert(!memcmp(mesh, previous, sizeof(*mesh)));
+    {
+        float near_heel = 1, far_heel = 1, blade = 0;
+        for (int q = 0; q < mesh->quad_count; ++q)
+            for (int k = 0; k < 4; ++k) {
+                const CSB_V22_MummyMeshVertex *v = &mesh->quads[q].vertices[k];
+                if (v->x < 0) near_heel = fminf(near_heel, v->y);
+                else far_heel = fminf(far_heel, v->y);
+                if (v->v > 0.5f && v->u < 0.75f && v->x > 0.23f)
+                    blade = fmaxf(blade, v->y);
+                assert(fabsf(v->z) < 0.41f);
+            }
+        assert(near_heel >= 0 && near_heel < 0.02f);
+        assert(far_heel - near_heel > 0.04f && far_heel - near_heel < 0.041f);
+        assert(blade > 0.90f && blade < 0.91f);
+    }
     /* The F31 mask must retain single clear texels within the shroud. */
     uint8_t shroud[64*83*4] = {0};
     uint8_t *eye = shroud + (16*64+32)*4;
