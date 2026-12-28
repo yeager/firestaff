@@ -19529,3 +19529,15 @@ expiry with and without a selected inventory champion. The previous
 runtime fails the selected case. The full local runtime accumulator
 passes. This checks redraw requests and the counter, without claiming
 a naturally timed spell cast or pixel comparison.
+
+## CSB Modern G608 Rive attack
+
+The CSB Rive attack mesh now follows the G608 front projection, including
+the red and white burst and isolated yellow details. ReDMCSB DUNVIEW.C
+G0219/F0115 and DUNGEON.C G0243 identify the aspect and mirroring.
+
+The F31E/J projection matches all 5,952 source samples, compared with
+1,372 mismatches before the change. The repeatable Bob export contains
+5,700 triangles and 264 closed positive components. Default and software
+GL tests cover attack rendering, mirroring and restoration. Natural
+attack timing and the inferred depth remain unverified.
