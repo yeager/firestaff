@@ -181,6 +181,22 @@ static bool selected_present_copy_frame(TheronV1SceneColdMappedBus *b,bool jp,ui
 {
     uint8_t v;
     const uint8_t frame[]={0xca,0xd5,jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,0x7e,0x40};
+    /* The JP $C141 inline copier has the same trampoline with a
+     * different enclosing play frame. The trampoline advances the
+     * saved JSR address to $C144, the inline length byte. */
+    static const uint8_t play_frame[]={
+        0x44,0xc1,0x77,0x45,0x21,0x46,0x69,0x89,0x5d,0x09,0x42,0x3f,0x40
+    };
+    if (jp && b->mpr[6]==0x6eu && sp==0xf2u) {
+        bool matches=true;
+        for (unsigned i=0;i<sizeof play_frame;i++)
+            if (!rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+i+1u)),&v) ||
+                v!=play_frame[i]) { matches=false; break; }
+        static const uint8_t call[]={0x20,0x3a,0x45,0x18};
+        for (unsigned i=0;matches && i<sizeof call;i++)
+            if (!rd(b,(uint16_t)(0xc141u+i),&v) || v!=call[i]) matches=false;
+        if (matches) return true;
+    }
     for (unsigned i=0;i<sizeof frame;i++)
         if (!rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+i+1u)),&v) || v!=frame[i]) return false;
     const uint8_t call[]={0x20,jp?0x3a:0x40,0x45,0x06,0x64,0xbb};

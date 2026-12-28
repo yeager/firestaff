@@ -3295,6 +3295,38 @@ static void check_us_second_clip(const uint8_t *raw,size_t len,const char *md5,
             THERON_NATIVE_CLIP_FINISH_STEP && cycles);
     }
     assert(steps<2000 && cpu.pc==0xc4a8 && cpu.sp==0xe0);
+    /* The post-clip bitmap call saves MPR5 before its JSR. */
+    static const uint8_t outer[]={0x70,0,0,0xff,0x27,0x46,0x6a,0x5a,0xc6,
+        0xc0,0xc6,0xbf,0xdb,0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
+        0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+    memcpy(ram+0x1e2,outer,sizeof outer);
+    cpu=(TheronV1ColdCpu){.pc=0xc1f1,.sp=0xe1,.p=0,.a=0x70};
+    ram[0x1e2]^=1;
+    assert(!theron_v1_startup_low_us_4b33_clip_post(&bus,&cpu,&cycles));
+    ram[0x1e2]^=1;
+    assert(theron_v1_startup_low_us_4b33_clip_post(&bus,&cpu,&cycles));
+    assert(cpu.pc==0xc515 && cpu.sp==0xdf && cycles==7 &&
+        ram[0x1e0]==0xf3 && ram[0x1e1]==0xc1);
+    assert(theron_v1_startup_low_us_4b33_draw_frame(&bus,&cpu));
+    assert(startup_low_us_draw_phase_owns(26,&bus));
+    assert(startup_low_us_draw_phase_owns(36,&bus));
+    assert(!startup_low_us_draw_phase_owns(25,&bus));
+    assert(!startup_low_us_draw_phase_owns(37,&bus));
+    ram[0x1e0]^=1;
+    assert(!theron_v1_startup_low_us_4b33_draw_frame(&bus,&cpu));
+    assert(!startup_low_us_draw_phase_owns(26,&bus));
+    /* $C1FD jumps to $59A5 with the original caller frame on the stack. */
+    memset(ram,0,sizeof ram);
+    memcpy(ram+0x1e2,outer,sizeof outer);
+    ram[1]=0x35; ram[2]=0x4b; ram[3]=0xe2; ram[4]=0xc1;
+    cpu=(TheronV1ColdCpu){.pc=0x59a5,.sp=0xe2,.p=0,.a=1};
+    ram[0x1e3]^=1;
+    assert(!theron_v1_startup_low_us_4b33_zero_step(&bus,&cpu,&cycles));
+    ram[0x1e3]^=1;
+    steps=0;
+    while(cpu.pc!=0x4b36 && steps++<20)
+        assert(theron_v1_startup_low_us_4b33_zero_step(&bus,&cpu,&cycles) && cycles);
+    assert(cpu.pc==0x4b36 && cpu.sp==0xe4 && ram[1]==0 && ram[2]==0);
 }
 
 /* Exercise the second JP scene setup using the original code and stack. */

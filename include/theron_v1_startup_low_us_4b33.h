@@ -132,7 +132,9 @@ static inline bool theron_v1_startup_low_us_4b33_clip_post(
        0x43,0x20,0x48,0x20,0x15,0xc5,0x68,0x53,0x20,0x20,0x19,0x59,
        0xad,0x2b,0x27,0x4c,0xa5,0x59},27)) return false;
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t lo,hi;
- if(c.pc==0xc1f4 ? c.sp!=0xe1 : c.sp!=0xe2) return false;
+ if(c.pc==0xc1f1 || c.pc==0xc1f4) {
+  if(c.sp!=0xe1 || !lub_eq(b,0x21e2,0x70)) return false;
+ } else if(c.sp!=0xe2) return false;
  switch(c.pc) {
  case 0xc1e5: c.pc+=(c.p&2u)?0x12u:2u; n=(c.p&2u)?4:2; break;
  case 0xc1ee: c.a=b->mpr[5]; c.pc+=2; n=4; break;
@@ -149,6 +151,105 @@ static inline bool theron_v1_startup_low_us_4b33_clip_post(
  default: return false;
  }
  (void)lo; (void)hi; *cpu=c; *cycles=n; return true;
+}
+/* The bitmap setup keeps the saved MPR5 and $C1F3 return above its
+ * temporary frames. */
+static inline bool theron_v1_startup_low_us_4b33_draw_frame(
+ TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
+{
+ if(!b || !b->bound || !c || (c->p&0x28u) ||
+    (b->mpr[5]!=0x70 && b->mpr[5]!=0x69) || b->mpr[6]!=0x69 ||
+    !lub_word(b,0x21e0,0xc1f3) || !lub_eq(b,0x21e2,0x70)) return false;
+ TheronV1SceneColdMappedBus anchor=*b;
+ anchor.mpr[5]=0x70;
+ if(!theron_v1_startup_low_us_4b33_frame(&anchor)) return false;
+ uint16_t pc=c->pc;
+ if(pc==0xc515 || (pc>=0xc518 && pc<0xc51f)) return c->sp==0xdf;
+ if(pc==0xc51f || pc==0xc521) return c->sp==0xde;
+ if(!lub_word(b,0x21de,0xc517)) return false;
+ if(pc>=0xc4ab && pc<=0xc514)
+  return c->sp==((pc>=0xc4b5 && pc<=0xc4ba)?0xdcu:0xddu);
+ if(pc>=0xc597 && pc<=0xc5a4)
+  return (c->sp==0xda && lub_word(b,0x21db,0xc4b9)) ||
+         (c->sp==0xdb && lub_word(b,0x21dc,0xc4d2));
+ if(pc>=0xc567 && pc<=0xc596)
+  return (c->sp==0xd8 && lub_word(b,0x21d9,0xc59e) &&
+          lub_word(b,0x21db,0xc4b9)) ||
+         (c->sp==0xd9 && lub_word(b,0x21da,0xc59e) &&
+          lub_word(b,0x21dc,0xc4d2));
+ return false;
+}
+/* Tile and row workers can replace MPR5 and MPR6. Check the original
+ * low-US caller with a temporary mapping view. */
+static inline bool theron_v1_startup_low_us_4b33_draw_root(
+ TheronV1SceneColdMappedBus *b)
+{
+ if(!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+    b->mpr[2]!=0x68 || b->mpr[7]!=0 ||
+    !lub_word(b,0x21e0,0xc1f3) || !lub_eq(b,0x21e2,0x70)) return false;
+ TheronV1SceneColdMappedBus anchor=*b;
+ anchor.mpr[5]=0x70; anchor.mpr[6]=0x69;
+ return theron_v1_startup_low_us_4b33_frame(&anchor);
+}
+static inline bool theron_v1_startup_low_us_4b33_tile_frame(
+ TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
+{
+ if(!c || (c->p&0x28u) || !b || (b->mpr[5]!=0x70 && b->mpr[5]!=0x69) ||
+    b->mpr[6]!=0x69 || !theron_v1_startup_low_us_4b33_draw_root(b)) return false;
+ if(b->mpr[5]==0x70) {
+  uint8_t lo,hi;
+  if(!lub_r(b,0x2021,&lo) || !lub_r(b,0x2022,&hi) ||
+     !lub_word(b,0x21de,(uint16_t)(lo|((unsigned)hi<<8)))) return false;
+ } else if(!lus_c12c_bytes(b,0xc51c,(const uint8_t[]){0xa5,0x22,0x48,0xa5,
+      0x21,0x48,0x20,0x18,0xc6,0xc6,0xc4,0xd0,0xf9},13)) return false;
+ if(c->pc==0xc522) return c->sp==0xdd;
+ if(!lub_word(b,0x21dc,0xc524)) return false;
+ if(c->pc>=0xc618 && c->pc<=0xc62f) return c->sp==0xdb;
+ if(c->pc==0xc630 || c->pc==0xc632) return c->sp==0xda;
+ if(c->pc==0xc633 || c->pc==0xc635) return c->sp==0xd9;
+ if((c->pc>=0xc636 && c->pc<=0xc642) || (c->pc>=0xc645 && c->pc<=0xc64b))
+  return c->sp==0xd8;
+ if(c->pc>=0x44ed && c->pc<0x44f7) {
+  unsigned off=c->pc-0x44ed;
+  if(off==4 || off==6) return false;
+  uint8_t sp=off==0 || off==9?0xd6:off==1 || off==8?0xd5:0xd4;
+  return c->sp==sp && lub_word(b,0x21d7,0xc644);
+ }
+ return false;
+}
+static inline bool theron_v1_startup_low_us_4b33_render_frame(
+ TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
+{
+ return c && !(c->p&0x28u) && c->sp<=0xdb && b && b->mpr[6]==0x69 &&
+  theron_v1_startup_low_us_4b33_draw_root(b) && lub_word(b,0x21dc,0xc524);
+}
+static inline bool theron_v1_startup_low_us_4b33_row_frame(
+ TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
+{
+ return c && !(c->p&0x28u) && c->sp>=0xd4 && c->sp<=0xdd && b &&
+  (b->mpr[6]==0x69 || b->mpr[6]==0x6d) &&
+  theron_v1_startup_low_us_4b33_draw_root(b);
+}
+static inline bool theron_v1_startup_low_us_4b33_row_resume_frame(
+ TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,unsigned phase)
+{
+ if(!c || (c->p&0x28u) || !b || b->mpr[6]!=0x69 ||
+    !theron_v1_startup_low_us_4b33_draw_root(b)) return false;
+ uint16_t pc=c->pc;
+ if(phase==33u) {
+  if(pc==0xc52e || pc==0xc530) return c->sp==0xdd;
+  if(pc==0xc531 || pc==0xc532 || pc==0xc534 || pc==0xc536) return c->sp==0xde;
+  if(pc==0xc537 || pc==0xc539 || pc==0xc53b || pc==0xc53d || pc==0xc540 ||
+     pc==0xc542 || pc==0xc544 || pc==0xc546) return c->sp==0xdf;
+ } else if(phase==35u) {
+  if(pc>=0xc597 && pc<=0xc5a4) return c->sp==0xdd && lub_word(b,0x21de,0xc53f);
+  if(pc>=0xc567 && pc<=0xc596) return c->sp==0xdb && lub_word(b,0x21dc,0xc59e) &&
+    lub_word(b,0x21de,0xc53f);
+ } else if(phase==36u) {
+  if(pc==0xc518 || pc==0xc51a || pc==0xc51c || pc==0xc51e) return c->sp==0xdf;
+  if(pc==0xc51f || pc==0xc521) return c->sp==0xde;
+ }
+ return false;
 }
 static inline bool theron_v1_startup_low_us_4b33_clip_tii(
  TheronV1NativeLoadedTia *t,TheronV1SceneColdMappedBus *b,
@@ -202,7 +303,12 @@ static inline bool theron_v1_startup_low_us_4b33_zero_step(TheronV1SceneColdMapp
   else { c.pc=0x59a5; n=4; }
  } else {
   uint8_t sp=c.pc<=0x59b2?0xe0:c.pc<=0x59b5?0xe1:0xe2;
-  if(c.pc<0x59a5 || c.pc>0x59b8 || c.sp!=sp) return false;
+  /* The clip postamble jumps here without a JSR. Its two saved bytes
+   * remain on the stack, two slots above the bitmap-call frame. */
+  bool post_frame=c.sp==(uint8_t)(sp+2u) && lub_word(b,0x21e3,0x0000) &&
+      lub_eq(b,0x21e5,0xff) && lub_word(b,0x21e6,0x4627);
+  if(c.pc<0x59a5 || c.pc>0x59b8 || (c.sp!=sp && !post_frame)) return false;
+  if(post_frame && c.pc==0x59a5 && !lub_word(b,0x2003,0xc1e2)) return false;
   if(c.pc<=0x59b2 && !(lub_word(b,0x2001,0x4b35) || lub_word(b,0x2001,0x4b3e))) return false;
   switch(c.pc) {
   case 0x59a5: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;

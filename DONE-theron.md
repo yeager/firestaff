@@ -7,6 +7,10 @@ source-qualified stack frames. Focused tests and native debug checks pass
 on trv2. Strict original-media replay remains partial at JP $4B6F (frame
 3385) and US $C2EB (frame 3147), with zero position changes.
 
+## 2026-12-28 — verify native presentation and regional handoffs
+
+Modern supports UHD and 32:9 through the host presentation pipeline. Native input, geometry and selector regressions pass. JP play returns and inline-copy timing and US bitmap and clip continuations pass focused and native debug checks. Strict original-media replay remains partial at JP $C258 (frame 3385) and US $4B45 (frame 3147), with zero position changes.
+
 ## 2026-12-28 — verify regional return frames
 
 The JP bitmap reverse trampoline and US final clip return pass focused source-backed tests and native debug checks. Strict original-media replay reaches a new JP $4622 frame at frame 3385 and US $C1F1 at frame 3147. Both remain partial with zero position changes.
