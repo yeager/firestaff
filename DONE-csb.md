@@ -15412,3 +15412,9 @@ A controlled F31E corridor with temporal AA and motion blur measured
 at 7680x2160 with 70% scene scale. These three-frame samples used
 Mesa radeonsi on the local AMD system. They do not establish sustained
 frame pacing or 60 Hz. Natural scenes with multiple torches remain open.
+
+## CSB F31J portcullis collision
+
+After crossing the imaginary wall, the native route reached the closed
+portcullis and rejected the next step as in Tsugaru. Four frames matched
+across 121,856 pixels. The focused route regression passed.

@@ -135,6 +135,24 @@ def main():
                              capture_output=True)
         if run.returncode == 0 or blocked.exists():
             raise AssertionError("F31J solid wall accepted forward traversal")
+        # F31J Tsugaru reaches the portcullis at (18,6) after crossing
+        # the imaginary wall. The next forward input leaves the party
+        # at (17,6,E), consistent with F0366's closed-door gate.
+        door_route = "FFFFFFLFFFRFLFFLFRFFF"
+        door = Path(directory) / "japanese-door-approach.raw"
+        run = subprocess.run([probe, "ja", data, "--route", str(door), door_route],
+                             capture_output=True, text=True, check=True)
+        raster = door.read_bytes()
+        if (run.stdout.strip() != "level=0 x=17 y=6 direction=1" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "b913ddbf611fc0a82553be55316138a56147ec83e2871054eea24d1f341cf354"):
+            raise AssertionError("F31J portcullis approach changed")
+        blocked = Path(directory) / "japanese-closed-door.raw"
+        run = subprocess.run([probe, "ja", data, "--route", str(blocked), door_route + "F"],
+                             capture_output=True)
+        if run.returncode == 0 or blocked.exists():
+            raise AssertionError("F31J closed portcullis accepted forward traversal")
         # A separate F31J Tsugaru walk turns north at (11,6), then
         # approaches the upper stair corridor from the west. Each command
         # prefix below matches a paused RAM pose and full LIGHT0 viewport.
