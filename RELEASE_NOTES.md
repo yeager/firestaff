@@ -4,6 +4,7 @@
 
 - CSB Modern keeps neutral ceilings closer to the source palette and broadens indirect light at intermediate torch distances.
 - CSB Modern shows champion portraits in nearby mirrors and clears the portrait after resurrection.
+- CSB Modern keeps English messages together when the movement panel moves to the right edge of a wide display.
 - CSB Modern starts large panoramic displays at a lower adaptive scene scale and can recover resolution as timing permits.
 - CSB HDR presentation rejects invalid display white points and keeps its opt-in independent of DM1.
 - CSB wall object arrivals now activate local sensors across all source cells.

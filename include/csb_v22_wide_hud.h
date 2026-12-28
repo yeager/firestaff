@@ -14,10 +14,11 @@ typedef struct CSB_V22_WideHud {
     CSB_V22_HudRect source[3], destination[3];
 } CSB_V22_WideHud;
 
-/* Layout for the F31 Modern full-screen world proposal. Source page
+/* Layout for the F31 Modern full-screen world. Source page
  * coordinates remain 320x200 with the C007 aperture at (0,31) or (0,33).
  * HUD strips retain their height-relative scale and the right panel is
- * anchored to the display edge. This does not change the active presenter. */
+ * anchored to the display edge. The message area stays contiguous at
+ * the left edge, 320 source columns for F31E and 224 for F31J. */
 int csb_v22_wide_hud_layout(int width, int height, int viewport_y,
                             CSB_V22_WideHud *output);
 

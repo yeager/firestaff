@@ -22,6 +22,19 @@ The original wide mesh test checks these widths on both sides. Both
 editions passed a second 27-frame route check with shared PBR maps and
 HDR lighting active. The red attack count stayed unchanged.
 
+## CSB Modern wide message area
+
+The F31E movement panel ends at row 168. Its four spacer rows and
+F0696's 320 by 27 C015 now stay together on the left. F31J retains its
+224 by 33 text area and full-height right panel. Rendering, capture and
+pointer routing share these rectangles. On wider displays the world
+continues to the right of the English message area. Rounding the shorter
+right panel can move a control edge by one display pixel.
+
+HUD, pointer, SDL, presenter and both original 32:9 integration tests
+passed. The two original tests now select the actual C007 origin for
+each language. See the [full HUD replay](docs/csb/TSUGARU_CAPTURE.md#wide-message-area-check).
+
 ## CSB Modern Slogar mirror
 
 The wide GL viewport now draws the C127 champion portrait over the front

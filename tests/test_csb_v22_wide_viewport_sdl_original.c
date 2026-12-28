@@ -70,6 +70,8 @@ int main(int argc, char **argv)
     int result=1, level=-1, x, y, quads=-1, shared_quads=-2, mismatches=0;
     FILE *f;
     if (argc!=5) return 1;
+    const int japanese=strcmp(argv[4],"J")==0;
+    const int viewport_y=japanese ? 31 : 33;
     graphics=read_file(argv[2],&graphics_size);
     exe=read_file(argv[3],&exe_size);
     f=fopen(argv[1],"rb");
@@ -116,7 +118,7 @@ int main(int argc, char **argv)
     if (!window || !(renderer=SDL_CreateRenderer(window,"opengl"))) { result=77; FAIL(); }
     compositor=calloc(1,sizeof(*compositor));
     if (!compositor || !SDL_GL_GetCurrentContext() ||
-        !csb_v22_wide_hud_layout(W,H,31,&hud) ||
+        !csb_v22_wide_hud_layout(W,H,viewport_y,&hud) ||
         !csb_v22_source_projection(W,H,projection) ||
         !SDL_RenderClear(renderer) || !SDL_FlushRenderer(renderer) ||
         !csb_v22_gl_viewport_open(&viewport,W,H,&profile,palette) ||
@@ -130,7 +132,6 @@ int main(int argc, char **argv)
          * This is a partial HUD page, with the remaining lanes cleared. */
         static uint8_t movement[96*45];
         CSB_V1_FmtownsItemDecodeReceipt receipt={0};
-        int japanese=strcmp(argv[4],"J")==0;
         int source_width=japanese ? 96 : 87;
         int height=japanese ? 41 : 45;
         int top=japanese ? 159 : 124;

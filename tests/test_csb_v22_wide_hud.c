@@ -6,14 +6,14 @@
 #include <string.h>
 #include <math.h>
 
-static void check_hdr(void)
+static void check_hdr(int vy)
 {
     CSB_V22_WideHud layout;
     uint8_t indices[320 * 200] = {0}, palette[256][3] = {{0}};
     size_t count = 640u * 400u * 4u;
     float *pixels = malloc(count * sizeof(*pixels));
     assert(pixels);
-    assert(csb_v22_wide_hud_layout(640, 400, 31, &layout));
+    assert(csb_v22_wide_hud_layout(640, 400, vy, &layout));
     for (size_t i = 0; i < count; ++i) pixels[i] = 2.0f;
     palette[0][0] = 63; palette[0][1] = 32;
     assert(!csb_v22_wide_hud_composite_hdr(&layout, indices, palette, pixels, count - 1));
@@ -71,8 +71,10 @@ static void check_layout(int vy)
     assert(sx == -1 && sy == -1);
     assert(csb_v22_wide_hud_layout(3840, 1080, vy, &wide));
     assert(wide.destination[2].x + wide.destination[2].width == 3840);
-    assert(csb_v22_wide_hud_hit(&wide, 3839, 1079, &sx, &sy));
+    int last = vy == 33 ? 1727 : 3839;
+    assert(csb_v22_wide_hud_hit(&wide, last, 1079, &sx, &sy));
     assert(sx == 319 && sy == 199);
+    if (vy == 33) assert(!csb_v22_wide_hud_hit(&wide, 3839, 1079, &sx, &sy));
     assert(!csb_v22_wide_hud_hit(&wide, 2000, 500, &sx, &sy));
     assert(csb_v22_wide_hud_layout(3840, 2160, vy, &uhd));
     assert(uhd.destination[2].x + uhd.destination[2].width == 3840);
@@ -81,6 +83,29 @@ static void check_layout(int vy)
     assert(!memcmp(&layout, &unchanged, sizeof(layout)));
     assert(!csb_v22_wide_hud_layout(320, 200, 32, &layout));
     assert(!csb_v22_wide_hud_layout(0, 200, vy, &layout));
+}
+
+static void check_message_rows(void)
+{
+    CSB_V22_WideHud layout;
+    int sx, sy;
+    /* At 2x scale and 720 by 400 there are 80 extra world columns. */
+    assert(csb_v22_wide_hud_layout(720, 400, 33, &layout));
+    for (int y = 338; y < 400; ++y) {
+        for (int x = 0; x < 640; ++x) {
+            assert(csb_v22_wide_hud_hit(&layout, x, y, &sx, &sy));
+            assert(sx == x / 2 && sy == y / 2);
+        }
+        assert(!csb_v22_wide_hud_hit(&layout, 640, y, &sx, &sy));
+    }
+    assert(csb_v22_wide_hud_hit(&layout, 719, 337, &sx, &sy));
+    assert(sx == 319 && sy == 168);
+    assert(csb_v22_wide_hud_layout(720, 400, 31, &layout));
+    assert(csb_v22_wide_hud_hit(&layout, 447, 399, &sx, &sy));
+    assert(sx == 223 && sy == 199);
+    assert(!csb_v22_wide_hud_hit(&layout, 448, 399, &sx, &sy));
+    assert(csb_v22_wide_hud_hit(&layout, 528, 399, &sx, &sy));
+    assert(sx == 224 && sy == 199);
 }
 
 static void check_composite(int width, int height, int vy)
@@ -130,8 +155,9 @@ int main(void)
         if ((h & 0x7c00u)!=0x7c00u)
             assert(csb_v22_float_to_half(csb_v22_half_to_float((uint16_t)h))==h);
 
-    check_hdr();
+    check_message_rows();
     for (int vy = 31; vy <= 33; vy += 2) {
+        check_hdr(vy);
         check_layout(vy);
         check_composite(320, 200, vy);
         check_composite(800, 400, vy);

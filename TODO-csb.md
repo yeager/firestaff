@@ -2,9 +2,10 @@
 
 Review the thinner, less branched Rockpile attack arcs and weaker amber
 highlights on map 1 (18,4) south. Review the landing's slightly heavy
-middle step during movement and on ultrawide displays. Review Slogar's
-slightly brighter portrait in the full HUD. The wide GL replay shows the
-portrait at (16,2) east and the door button at (17,6) east.
+middle step during movement and on ultrawide displays. The full HUD replay
+shows the door button and Slogar's slightly brighter portrait. Compare
+Japanese C015 against a matching Tsugaru F31J replay. Its indexed page
+already had a blank message area in the five sampled frames.
 
 ## CSB Modern Ant Man clearance follow-up
 

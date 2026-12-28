@@ -334,6 +334,22 @@ frames. The additional post-resurrection frame matched the previous empty
 mirror exactly. The face looked slightly brighter than in Tsugaru. This
 comparison covers the dungeon viewport independently of the HUD.
 
+### Wide message area check
+
+Draw M11's 320 by 200 indexed game page at the first door, Slogar's
+mirror, after resurrection, on activating the door and on reaching the
+stairs. Present each through the wide SDL path at 960 by 540. The
+English instruction about saving the game crosses column 224. Moving
+the last 96 columns to the right panel used to insert a 96-display-pixel
+gap in the line at this resolution.
+
+With shared PBR maps and HDR lighting, all five English frames matched
+the page's bottom 31 rows across the entire 864 by 84 message strip.
+Use source x = floor(x × 320 / 864) and y = 169 + floor(y × 31 / 84)
+relative to the strip. All five Japanese frames were unchanged. Their
+indexed message area was already blank. These are native presentation
+checks against the indexed page, independent of Tsugaru message timing.
+
 ### Landing visibility check
 
 The original F31E attack capture contained red arcs. Before the landing
