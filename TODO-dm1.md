@@ -91,7 +91,9 @@ Review kinetic scaling for other materials and CSB.
 Verify a left-side Mummy approach and attacks for both Mummies and
 Vexirks. Find a side view with overlapping robes. Map 8 covers wall
 occlusion of the pair and independent motion in separate silhouettes.
-Check other species and multiple Things against native movement.
+Verify Rockpile groups and shifted or attacking Ghosts. Check these
+side views against a native PC34 saved timeline as well as controlled
+host entries. Check other species and multiple Things against native movement.
 
 ## Normal-resource campaign continuation
 

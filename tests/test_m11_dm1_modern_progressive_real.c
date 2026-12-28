@@ -114,8 +114,11 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
         /* Use equal resolution at 3x for small floor meshes and the
          * helmet silhouette near the edge of a wall. */
         int exactItem=sideFloor || lateralExpected==503 || lateralExpected==508;
+        int creature=lateralExpected==613?10:lateralExpected==627?14:
+                     lateralExpected==603?6:lateralExpected==605?7:lateralExpected==607?8:0;
+        int exactCreature=creature>=6 && creature<=8;
         const int unit=width/712;
-        const int referenceScale=(exactItem || lateralExpected==603) && unit==3 ? 3 : 1;
+        const int referenceScale=(exactItem || exactCreature) && unit==3 ? 3 : 1;
         const int scale=unit/referenceScale,w=712*referenceScale,h=200*referenceScale;
         size_t n=(size_t)w*h;
         float *buf=calloc(n*9u,sizeof(*buf));
@@ -216,12 +219,16 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
             const Dm1ModernPrimitive *p=scene->primitives;
             uint8_t *base=malloc((size_t)width*height*4u);
             unsigned object=0,changed=0,differences=0,itemError=0;
-            int creature=lateralExpected==613?10:lateralExpected==627?14:lateralExpected==603?6:0;
             empty=*scene;empty.primitiveCount=0;
             if(creature){
                 for(int i=0;i<scene->primitiveCount;i++,p++){
                     float x=sideX+(sidePair?(i?0.25f:0.75f):0.5f);
                     float z=sideZ+(sidePair?0.25f:0.5f);
+                    if(creature==7 || creature==8){
+                        float focal=112.0f/tanf(0.55f);
+                        if(fabsf(p->width*focal-64)>0.001f ||
+                           fabsf(p->height*focal-(creature==7?43:83))>0.001f)exit(1);
+                    }
                     if(!dm1_modern_lateral_mesh(scene,p,width,height) || p->sourceCreatureType!=creature ||
                        !p->sourceCreatureMesh || p->x!=x || p->z!=z ||
                        p->sourceCreatureFacing!=((sideFacing>>(2*i))&3) ||
@@ -294,8 +301,8 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                 if(object<(lateralExpected==508?250u:40u) || changed*10<9*object ||
                    itemError>3*limit*object)exit(1);
             }
-            if(creature==6 && unit==3){
-                /* Floor contact shadows also change RGB outside the crown.
+            if(exactCreature && unit==3){
+                /* Floor contact shadows also change RGB outside the mesh.
                  * Compare the two material masks before post-processing. */
                 Dm1ModernFrame gl={0};
                 unsigned mismatch=0;
@@ -305,9 +312,19 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                 for(size_t j=0;j<n;j++)
                     mismatch+=(ids[j]==6)!=(gl.materialId[j]==6);
                 free(gl.materialId);
-                fprintf(stderr,"G603 CPU/GL coverage mismatch %u of %u\n",mismatch,object);
+                fprintf(stderr,"G%d CPU/GL coverage mismatch %u of %u\n",lateralExpected,mismatch,object);
                 if(1000*mismatch>object || (sideVisible && (object<500 || 10*changed<9*object)))
                     exit(1);
+            }
+            if(creature==7 && unit==3){
+                /* The same Rockpile is partly hidden from the westward
+                 * view and entirely behind the wall when looking south. */
+                unsigned open=0;
+                empty=*scene;
+                memset(empty.solid,0,sizeof(empty.solid));
+                if(!dm1_modern_scene_render(&empty,&reference,&frame))exit(1);
+                for(size_t j=0;j<n;j++)open+=ids[j]==6;
+                if(!open || (sideVisible && (5*object<2*open || 5*object>3*open)))exit(1);
             }
             if(creature==6 && sidePair && !sideLeft){
                 /* At (20,14,S), the second crown just enters the outer
@@ -5639,7 +5656,7 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
                 accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
                 active->groupCells=1;
             }
-            if(route->type==6){
+            if(route->type>=6 && route->type<=8){
                 unsigned char *raw=s->world.things->rawThingData[THING_TYPE_GROUP]+16*index;
                 raw[4]^=1;
                 accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
@@ -5649,6 +5666,14 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
                 raw[5]^=1;
                 raw[14]^=32;
                 accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+                if(route->type==7 || route->type==8){
+                    /* A coherent second member still has no reviewed
+                     * placement for either of these two creatures. */
+                    unsigned short otherHealth=group->health[1];
+                    group->count=1;group->health[1]=hp;active->groupCells=1;
+                    accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+                    group->count=0;group->health[1]=otherHealth;active->groupCells=0xff;
+                }
                 raw[14]^=32;
                 int saved=s->world.pc34ActiveGroupSourceSlot[ai];
                 s->world.pc34ActiveGroupSourceSlot[ai]=-1;
@@ -5693,12 +5718,13 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
                route->graphic,tick,poses[k].x,poses[k].z,poses[k].facing);
     }
     if(!route->rejectTick)return 1;
-    /* The next step enters the central canvas or reaches zero depth. */
+    /* The next step enters the central canvas or reaches zero depth.
+     * The Ghost and paired Vexirk routes each produce one indexed draw. */
     for(;tick<route->rejectTick;tick++)
         if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
     M11_GameView_Draw(s,frame,320,200);
     return active->groupMapX==route->rejectX && active->groupMapY==route->rejectZ &&
-        M11_GameView_GetDm1CreatureDrawCount()==(unsigned)pair &&
+        M11_GameView_GetDm1CreatureDrawCount()==(unsigned)(pair || route->type==8) &&
         !M11_Dm1ModernLateralSourceVisible(s,&camera);
 }
 
@@ -7304,6 +7330,11 @@ int main(void)
         if(!lateral_catalog_check(&view,archive,indexed,rgba))goto done;
         if(!lateral_outside_item_check(&view,archive,indexed,rgba))goto done;
         static const LateralRoute routes[]={
+            {3,28,26,3,0x101d,7,605,43,{{1,26,28,0,-1,0,0},{2,26,28,3,-1,0,0}},0,0,0},
+            {3,29,26,2,0x101d,7,605,43,{{1,26,28,0,0,0,0}},0,0,0},
+            {3,29,19,0,0x1020,8,607,83,{{1,27,17,0,-1,0,0}},3,28,17},
+            {3,30,21,3,0x1020,8,607,83,
+             {{1,27,17,0,1,0,0},{15,28,17,1,1,0,0},{26,28,18,2,1,0,0}},0,0,0},
             /* The singleton moves north into the left band. The NE
              * member of the pair turns east while the NW one stays north. */
             {1,6,24,0,0x109a,6,603,60,{{2,5,23,0,-1,0,0}},0,0,0},

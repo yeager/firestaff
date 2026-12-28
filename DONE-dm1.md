@@ -1,3 +1,10 @@
+## Modern ultrawide Rockpile and Ghost
+
+A lone Rockpile or Ghost can appear beside the central view on an
+unmarked corridor square. [PC34 map 3 tests](docs/dm1/DM1_MODERN_ULTRAWIDE.md#rockpile-and-ghost-in-the-side-bands)
+cover the Rockpile turning behind a wall and the Ghost entering the
+indexed viewport.
+
 ## Modern ultrawide Screamers
 
 One standing Screamer or a northeast/northwest pair can appear in the

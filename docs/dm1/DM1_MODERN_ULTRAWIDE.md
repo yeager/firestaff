@@ -36,8 +36,8 @@ item, one verified group, one hidden wall fitting, one bare closed
 fake wall, up to four closed pits, up to two clear teleporter squares
 or unmarked floor sensors as described below. The Hall also allows
 up to four invisible champion records in plain corridors. Supported groups
-include a lone walking Mummy, one or two Screamers, a lone Vexirk and the
-map 8 Vexirk pair. Additional Things, visible projectiles, doors and
+include a lone Rockpile, Ghost, Mummy or Vexirk, one or two Screamers,
+and the map 8 Vexirk pair. Additional Things, visible projectiles, doors and
 unsupported terrain retain the fitted central canvas.
 
 ## Terrain outside a cropped view
@@ -591,6 +591,37 @@ the four fitted rectangles above, rejects clicks just outside the center,
 and forces both an 8× to 6× GPU retry and a complete 11× to CPU fallback.
 It does not measure sustained frame rate
 or the final physical display scaling.
+
+## Rockpile and Ghost in the side bands
+
+PC34 DUNVIEW.C G0219 lines 1634–1635 give G605 (64×43) and G607
+(64×83). Neither creature has a distinct side or rear sprite. The side
+pass places the existing mesh at the centre of its source square, uses
+the live F0147 direction and checks every walk phase against a quarter
+square of clearance from the central canvas. The same ownership checks
+as for Screamers apply. Only a lone member with zero aspect is supported.
+Additional members, attacks and shifts keep the fitted view.
+
+The original-media test uses controlled party entries to map 3 and host
+idle updates. A 2136×600 CPU and offscreen OpenGL comparison checks
+material IDs before post-processing.
+
+| Party entry | Tick | Observation | CPU samples | Mask differences |
+| --- | --- | --- | ---: | ---: |
+| (28,26,W) | 1 | Rockpile 0x101d at (26,28), north | 2,621 | 0 |
+| (28,26,W) | 2 | Same Rockpile turns west | 3,096 | 0 |
+| (29,26,S) | 1 | Same Rockpile behind a wall | 0 | 0 |
+| (29,19,N) | 1 | Ghost 0x1020 at (27,17), left | 3,659 | 1 |
+| (30,21,W) | 1 | Same Ghost at (27,17), right | 2,014 | 0 |
+| (30,21,W) | 15 | Ghost moves to (28,17) | 5,744 | 0 |
+| (30,21,W) | 26 | Ghost moves to (28,18) | 4,954 | 0 |
+
+Removing walls only in a CPU control exposed 5,517, 5,713 and 6,618
+Rockpile samples respectively. The live wall therefore obscured about
+half the mesh in the first two views and all of it in the third. From
+(29,19,N) the Ghost reached (28,17) at tick 3. One indexed creature
+draw then owned the scene and the side pass was rejected. The test
+compares the central canvas byte for byte with the fitted view.
 
 ## Standing Screamers in the side bands
 
