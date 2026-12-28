@@ -637,6 +637,36 @@ static int vexirk_tie(float u, float v)
     return 1;
 }
 
+/* F31 G627-630 show a grey robe and a yellow woven sash. The
+ * source colors define their borders. The weave is a Modern material
+ * interpretation in the robe's rest-space UVs. */
+int csb_v22_vexirk_detail(uint8_t *detail, size_t capacity)
+{
+    if (!detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
+        int slot = x / 144;
+        float nx = 0, ny = 0;
+        float rough = slot == 1 ? 0.34f : slot == 2 ? 0.70f : 0.28f;
+        if (slot == 0) {
+            float u = (x - 1.0f) / 141.0f, v = (y - 1.0f) / 381.0f;
+            int sash = vexirk_tie(u, v) != 1;
+            float warp = 6.2831853f * 32.0f * u;
+            float weft = 6.2831853f * 96.0f * v;
+            float crossing = cosf(warp * 0.5f) * cosf(weft * 0.5f);
+            nx = (sash ? 0.09f : 0.14f) * sinf(warp) * (0.75f + 0.25f*crossing);
+            ny = (sash ? 0.09f : 0.14f) * sinf(weft) * (0.75f - 0.25f*crossing);
+            rough = (sash ? 0.48f : 0.82f) + 0.025f*crossing;
+        }
+        float inv = 1.0f / sqrtf(1 + nx*nx + ny*ny);
+        size_t i = ((size_t)y * 576 + x)*4;
+        detail[i] = (uint8_t)(128 + 127*nx*inv);
+        detail[i+1] = (uint8_t)(128 + 127*ny*inv);
+        detail[i+2] = (uint8_t)(128 + 127*inv);
+        detail[i+3] = (uint8_t)(255*rough + 0.5f);
+    }
+    return 1;
+}
+
 /* Infer a damp, uneven membrane from the mottled green in G588-589.
  * The edged horns and the inside of the mouth scatter more light. */
 int csb_v22_slime_devil_detail(uint8_t *detail, size_t capacity)

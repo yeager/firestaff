@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern Vexirk robes and sashes have distinct woven surface detail.
+
 - CSB Modern Vexirk spells illuminate nearby surfaces in the source yellow.
 
 - CSB mixed fireball crossings use source projectile attack rolls and the shared random stream.

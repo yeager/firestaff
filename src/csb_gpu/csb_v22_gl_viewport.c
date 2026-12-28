@@ -218,6 +218,7 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t *slime_devil_detail;
     uint8_t *flying_eye_detail;
     uint8_t *hellhound_detail;
+    uint8_t *vexirk_detail;
     uint8_t *ant_man_detail;
     uint8_t *viper_demon_detail;
     uint8_t *oitu_detail;
@@ -430,6 +431,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->slime_devil_detail);
     free(state->flying_eye_detail);
     free(state->hellhound_detail);
+    free(state->vexirk_detail);
     free(state->ant_man_detail);
     free(state->viper_demon_detail);
     free(state->oitu_detail);
@@ -3936,6 +3938,16 @@ static int prepare_scene_actors(
                         return -1;
                     }
                 }
+                if (group->creature_type == 14 && !state->vexirk_detail) {
+                    state->vexirk_detail = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
+                    if (!state->vexirk_detail ||
+                        !csb_v22_vexirk_detail(state->vexirk_detail,
+                                              CSB_V22_SHARED_TEXTURE_BYTES)) {
+                        free(state->vexirk_detail);
+                        state->vexirk_detail = NULL;
+                        return -1;
+                    }
+                }
                 if (group->creature_type == 16 && !state->ant_man_detail) {
                     state->ant_man_detail = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
                     if (!state->ant_man_detail ||
@@ -4040,6 +4052,10 @@ static int prepare_scene_actors(
                         draws[count].emissive_bands = (1u << 2) | (1u << 3);
                         draws[count].emissive_strength = 0.56f;
                     }
+                }
+                if (group->creature_type == 14) {
+                    draws[count].detail_rgba = state->vexirk_detail;
+                    draws[count].detail_size = CSB_V22_SHARED_TEXTURE_BYTES;
                 }
                 if (group->creature_type == 16) {
                     draws[count].detail_rgba = state->ant_man_detail;

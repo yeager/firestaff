@@ -17673,6 +17673,20 @@ audible once-only C001. The latter opens the fakewall, disables the
 sensor and plays the FM Towns switch sound. Natural timing and failed
 timer injection remain unverified. Local effects remain deferred.
 
+## CSB Modern Vexirk woven materials
+
+The Vexirk's robe and sash now have separate roughness and tangent-space
+weave normals. The source-derived sash mask selects the smoother fabric.
+The eye, hood and discharge bands retain flat normals with separate
+roughness. The atlas is generated once per viewport and uses the existing
+filtered actor-detail path.
+
+The focused test checks normal length, distinct cloth and sash roughness,
+and the unchanged flat bands. F31E/J Modern GL, wide door GL, wide scene
+and native door animation tests passed. The weave is an interpretation
+of G627–630. Its appearance during natural movement and at physical 4K
+display distances remains unverified.
+
 ## CSB Modern G630 Vexirk discharge
 
 The Modern cast gives only the yellow discharge an emissive contribution.

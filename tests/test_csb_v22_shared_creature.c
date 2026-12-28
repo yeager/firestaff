@@ -536,6 +536,26 @@ int main(void)
         assert(stone_detail > 100 && bark_detail > 100);
     }
     int count = 0;
+    assert(!csb_v22_vexirk_detail(NULL, CSB_V22_SHARED_TEXTURE_BYTES));
+    assert(!csb_v22_vexirk_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
+    assert(csb_v22_vexirk_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES));
+    {
+        int cloth = 0, sash = 0, weave = 0;
+        for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
+            const uint8_t *p = texture + 4*(576*y+x);
+            float nx = (p[0]-128.0f)/127, ny = (p[1]-128.0f)/127;
+            float nz = (p[2]-128.0f)/127;
+            assert(fabsf(nx*nx+ny*ny+nz*nz-1) < 0.025f);
+            if (x < 144) {
+                cloth += p[3] > 200;
+                sash += p[3] < 140;
+                weave += abs((int)p[0]-128) > 5 || abs((int)p[1]-128) > 5;
+            } else {
+                assert(p[0] == 128 && p[1] == 128 && p[2] == 255);
+            }
+        }
+        assert(cloth > 40000 && sash > 100 && weave > 10000);
+    }
     assert(!csb_v22_slime_devil_detail(NULL, CSB_V22_SHARED_TEXTURE_BYTES));
     assert(!csb_v22_slime_devil_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
     assert(csb_v22_slime_devil_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES));
