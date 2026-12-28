@@ -124,4 +124,15 @@ static inline bool gr_low_jp_scene_bitmap_row_return_step(
  return gr_low_jp_scene_bitmap_row_return_frame(b,c) &&
      gr_low_jp_draw_row_return_step(b,c,cycles);
 }
+
+/* $B952 copies the two row-address bytes before the $B959 pixel
+ * writer call. The direct caller retains $4B58 and SP $E2. The timed
+ * transfer advances PC to $B959 only when its byte budget completes. */
+static inline bool gr_low_jp_scene_bitmap_row_return_tii(
+ TheronV1NativeLoadedTia *t,TheronV1SceneColdMappedBus *b,
+ const TheronV1ColdCpu *c,unsigned ratio)
+{
+ return gr_low_jp_scene_bitmap_row_return_frame(b,c) &&
+     gr_low_jp_draw_row_return_tii(t,b,c,ratio);
+}
 #endif

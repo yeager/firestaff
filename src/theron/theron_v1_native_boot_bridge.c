@@ -99,6 +99,7 @@
 #include "theron_v1_startup_low_jp_clip.h"
 #include "theron_v1_startup_low_jp_scene_bitmap.h"
 #include "theron_v1_startup_low_us_c12c.h"
+#include "theron_v1_startup_low_us_c12c_restore.h"
 #include "theron_v1_startup_low_jp_slot_render.h"
 #include "theron_v1_startup_low_jp_product_setup.h"
 #include "theron_v1_startup_low_jp_product_return.h"
@@ -4622,6 +4623,18 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             unsigned cycles=0; uint8_t prior=h->cpu.p;
             if (!theron_v1_startup_low_us_c12c_step(&h->bus,&h->cpu,&cycles) || !cycles)
                 return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            !b->startup_far_source.jp && !b->startup_scene_active &&
+            !b->borrowed_game_irq && !t->service_wait && !t->pending_master &&
+            h->cpu.sp==0xe8u && h->cpu.pc>=0x457eu && h->cpu.pc<=0x45a4u &&
+            lus_c12c_frame(&h->bus) && lus_c12c_word(&h->bus,0x21e9u,0xc652u)) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (!theron_v1_startup_low_us_c12c_restore_step(&h->bus,&h->cpu,&cycles) ||
+                !cycles) return boundary(b,0);
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
@@ -9589,6 +9602,11 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 }
                 owned=gr_low_jp_scene_bitmap_row_loop_step(&h->bus,&h->cpu,&cycles);
             } else if (gr_low_jp_scene_bitmap_row_return_frame(&h->bus,&h->cpu)) {
+                if (h->cpu.pc==0xb952u) {
+                    if (!gr_low_jp_scene_bitmap_row_return_tii(&b->tia,&h->bus,&h->cpu,
+                            b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
+                    return step_loaded_tia(b,budget);
+                }
                 owned=gr_low_jp_scene_bitmap_row_return_step(&h->bus,&h->cpu,&cycles);
             }
             if (owned && cycles) {
