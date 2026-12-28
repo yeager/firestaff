@@ -4775,8 +4775,8 @@ cross-map destinations remain guarded.
 
 ## CSB G529 Sceptre of Lyf review
 
-Inspect the forked setting and reflections at close range and during a
-natural throw. The flight test uses a staged projectile.
+Inspect the forked setting and reflections through the C21 to C14
+transition during a natural throw. The flight test uses a staged projectile.
 
 ## CSB Modern masonry frame review
 

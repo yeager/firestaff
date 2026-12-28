@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern preserves the forked setting and stone of the Sceptre of Lyf with 31% fewer triangles at distance.
 - CSB Modern preserves both ash ridges and the scattered ash with 28% fewer triangles at distance.
 - CSB Modern preserves all nine sparks around Corbum and Zokathra with one third fewer triangles at distance.
 - CSB Modern preserves the crossed cord and red stone of The Hellion and Pendant Feral with 35% fewer triangles at distance.

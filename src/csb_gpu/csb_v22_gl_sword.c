@@ -1075,6 +1075,7 @@ int csb_v22_serpent_staff_textures(const uint8_t palette[16][3], uint8_t *color,
  * F31E M564 entry 66 names the Sceptre of Lyf. G0238:305 and
  * F0142:1219-1226 keep the same object aspect in flight. */
 #include "csb_v22_sceptre_mesh.inc"
+#include "csb_v22_sceptre_far_mesh.inc"
 
 int csb_v22_sceptre_build(float *vertices, size_t capacity, int *vertex_count)
 {
@@ -1084,6 +1085,18 @@ int csb_v22_sceptre_build(float *vertices, size_t capacity, int *vertex_count)
         sword_triangle(vertices+i*24u, sceptre_points[sceptre_faces[i].a],
                        sceptre_points[sceptre_faces[i].b],
                        sceptre_points[sceptre_faces[i].c], sceptre_faces[i].material);
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_distant_sceptre_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(sceptre_far_faces)/sizeof(sceptre_far_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i)
+        sword_triangle(vertices+i*24u, sceptre_far_points[sceptre_far_faces[i].a],
+                       sceptre_far_points[sceptre_far_faces[i].b],
+                       sceptre_far_points[sceptre_far_faces[i].c], sceptre_far_faces[i].material);
     *vertex_count = (int)(faces*3u);
     return 1;
 }

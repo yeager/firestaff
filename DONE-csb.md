@@ -16811,3 +16811,18 @@ The normal-filter GPU test and both English and Japanese original-media
 wide shared-output GL tests passed, as did the atmosphere GPU test on
 software GL. The capture is a controlled static pose. Other floor sets,
 continuous movement and physical HDR output still need visual review.
+## CSB G529 Sceptre of Lyf at C14
+
+Both original F31 editions agree on G529 (73 by 9, pixel FNV-1a
+895c385f) and G044 (559e20fa, icon 66). Both Bob meshes have seven
+watertight parts. The distant mesh keeps the stone and two extra facets
+on the stem at the red boundary near column 59, using 1,216 triangles
+versus 1,772. GCC and Clang checks matched the silhouette without the
+cast shadow and found identical near and distant palette bands at all
+657 samples. Both differ in shade from G529 at 15 of 214 covered samples.
+The near packet and repeat exports were byte-identical.
+
+Controlled F31E/J X11 and software GL checks restored the near frames
+exactly after D2 on the floor and in fixed flight. A separate F31E trace
+confirmed 5,316 to 3,648 vertices and back on both paths. All 180 floor
+routes and wide projectile readback checks passed.

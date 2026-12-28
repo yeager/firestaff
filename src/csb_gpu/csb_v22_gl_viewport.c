@@ -150,7 +150,7 @@ enum {
     ARROW_FAR_SHAPE, SLAYER_FAR_SHAPE, BOW_FAR_SHAPE, CROSSBOW_FAR_SHAPE,
     ROPE_FAR_SHAPE, STAFF_FAR_SHAPE, SERPENT_STAFF_FAR_SHAPE, VORPAL_FAR_SHAPE,
     DAWN_MIRROR_FAR_SHAPE, LOCK_PICKS_FAR_SHAPE, CHOKER_FAR_SHAPE, MOONSTONE_FAR_SHAPE,
-    PENDANT_FAR_SHAPE, CORBUM_FAR_SHAPE, ASHES_FAR_SHAPE, CSB_WEAPON_SHAPES
+    PENDANT_FAR_SHAPE, CORBUM_FAR_SHAPE, ASHES_FAR_SHAPE, SCEPTRE_FAR_SHAPE, CSB_WEAPON_SHAPES
 };
 
 enum {
@@ -1861,6 +1861,7 @@ static int prepare_fixed_item(CSB_V22_GLViewportState *state, int kind, int flyi
         int shape;
         int (*build)(float *, size_t, int *);
     } far_models[FIXED_ITEM_COUNT] = {
+        [FIXED_SCEPTRE] = {SCEPTRE_FAR_SHAPE, csb_v22_distant_sceptre_build},
         [FIXED_ASHES] = {ASHES_FAR_SHAPE, csb_v22_distant_ashes_build},
         [FIXED_CORBUM] = {CORBUM_FAR_SHAPE, csb_v22_distant_corbum_build},
         [FIXED_PENDANT] = {PENDANT_FAR_SHAPE, csb_v22_distant_pendant_build},
