@@ -8387,6 +8387,12 @@ int main(int argc, char **argv)
                     initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads);
             if (valid) for (size_t p = 0; p < pixels; p += 4u)
                 if (memcmp(first + p, second + p, 3u)) valid = 0;
+            if (valid) {
+                valid = csb_v22_gl_viewport_shared_output(&viewport, 1) &&
+                    csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                        initial_palette, view_projection, NULL, 0, 0, &viewport_quads);
+                if (!csb_v22_gl_viewport_shared_output(&viewport, 0)) valid = 0;
+            }
             dungeon.raw_data[offsets[4]] = 0u;
             if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
                 initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads))

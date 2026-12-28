@@ -6042,6 +6042,16 @@ int csb_v22_gl_viewport_draw(
         }
         mesh.quad_count = kept;
     }
+    if (d3_center_d2_wall_occlusion) {
+        int left, top;
+        /* F0121 uses F0765 for the opaque center wall. C704's
+         * 70x49 field at (77,25) lies inside C709's 106x74 wall.
+         * Its plane was removed above, and no post layer is needed. */
+        if (!csb_v1_fmtowns_media720_floorpit_origin(graphics, graphics_size,
+                102, 709, 106, 74, &left, &top) || left != 59 || top != 19)
+            return reject_frame(state);
+        d3_teleporter = 0;
+    }
     if (d0c_count || d0c_teleporter || d1c_teleporter || d1c_fluxcage ||
         d1_side_teleporter || d1_side_fluxcage ||
         d0_side_teleporter || d0_side_fluxcage || d2c_teleporter || d2c_fluxcage ||
@@ -6341,17 +6351,6 @@ int csb_v22_gl_viewport_draw(
                     memcpy(state->d0c_overlay + pixel,
                            state->d0c_pattern + pixel, 4u);
         }
-    }
-    if (d3_center_d2_wall_occlusion) {
-        int left, top;
-        /* F0121 uses F0765 for the opaque center wall. C704's
-         * 70x49 field at (77,25) lies inside C709's 106x74 wall. */
-        if (!csb_v1_fmtowns_media720_floorpit_origin(graphics, graphics_size,
-                102, 709, 106, 74, &left, &top) || left != 59 || top != 19)
-            return reject_frame(state);
-        for (int y = top; y < top + 74; ++y)
-            for (int x = left; x < left + 106; ++x)
-                state->d0c_overlay[((size_t)y * 224u + (size_t)x) * 4u + 3u] = 0;
     }
     if (d3_d1c_wall_occlusion) {
         uint8_t wall[160u * 111u];

@@ -18253,6 +18253,10 @@ group 0x104E in both editions after the previous renderer rejected it.
 This is a controlled camera placement. Matching emulator frames and
 natural movement remain open.
 
+The fully covered field is now omitted before compositing. The same
+original-media tests also exercise shared GPU output, which otherwise
+rejects CPU-only field overlays.
+
 
 ## CSB F0349 original floor-food pickup
 
