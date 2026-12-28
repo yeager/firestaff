@@ -19358,3 +19358,15 @@ and champion ownership checks selected, other, candidate-only and
 unchanged-icon cases. The previous runtime fails the selected case.
 The test verifies redraw flags and charge changes, not final raster
 pixels or natural torch decay timing.
+
+## CSB Modern creature dispatch coverage
+
+The original-media wide GL regression now exercises all 27 F31 creature
+types through the viewport. It retains an original map and group record,
+changes the type and count in memory, and checks for visible pixels against
+the same scene without the group. F31E and F31J passed with the default
+and software GL drivers.
+
+This is a controlled dispatch test. It does not establish natural group
+placement, every attack aspect, original silhouette accuracy or visual
+quality for each model.
