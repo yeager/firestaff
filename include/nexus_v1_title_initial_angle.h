@@ -218,6 +218,14 @@ int nexus_v1_title_swtchr_device_close(const uint8_t *source, size_t source_size
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     unsigned call_budget, Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result);
 
+/* Execute 00205112. The first stack word is supplied by the caller.
+ * The 002077E6 callback receives the eight-byte source stack packet.
+ * Other callbacks receive null. The budget bounds retries and close polling. */
+int nexus_v1_title_swtchr_device_probe(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t argument, uint32_t stack_word, unsigned call_budget,
+    Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result);
+
 /* Execute 00206190 around the device transfer at 00206F68. */
 int nexus_v1_title_swtchr_device_enable(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,

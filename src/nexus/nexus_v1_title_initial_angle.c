@@ -1338,6 +1338,57 @@ fail:
     return 0;
 }
 
+int nexus_v1_title_swtchr_device_probe(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t argument, uint32_t stack_word, unsigned call_budget,
+    Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result)
+{
+    uint8_t *high, *low, packet[8];
+    uint32_t response = 0, service, value = 0;
+    Nexus_V1_SwtchrCall call = { 0x002077e6u, argument, 23, 0 };
+    if (!invoke || !result || !call_budget || high_size != 0x100000u ||
+        low_size != 0x100000u || !angle_separate(source, source_size, high_ram, high_size) ||
+        !angle_separate(source, source_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        source_size != 38640u || memcmp(low_ram + 0x5112, source + 0x5102, 0x68)) return 0;
+    high = malloc(high_size);
+    low = malloc(low_size);
+    if (!high || !low) goto fail;
+    memcpy(high, high_ram, high_size);
+    memcpy(low, low_ram, low_size);
+    angle_put_long(packet, stack_word);
+    angle_put_long(packet + 4, argument);
+    if (!nexus_v1_title_swtchr_device_mark(source, source_size, high, high_size,
+            low, low_size, 0x30000u)) goto fail;
+    for (unsigned i = 0; i < call_budget; ++i) {
+        call = (Nexus_V1_SwtchrCall){ 0x002077e6u, argument, 23, 0 };
+        if (!invoke(context, &call, packet, high, low, &response)) goto fail;
+        if (response == UINT32_C(0xfffffffb)) { value = UINT32_C(0xfffffff9); goto done; }
+        call = (Nexus_V1_SwtchrCall){ 0x00207a5cu, response, 0, 0 };
+        if (!invoke(context, &call, NULL, high, low, &service)) goto fail;
+        if (service == UINT32_C(0xfffffff4)) { value = UINT32_C(0xffffffea); goto done; }
+        if (service == UINT32_C(0xfffffff0)) { value = UINT32_C(0xffffffe7); goto done; }
+        if (service) continue;
+        if (!nexus_v1_title_swtchr_device_close(source, source_size, high, high_size,
+                low, low_size, call_budget, invoke, context, &service)) goto fail;
+        value = service == UINT32_C(0xfffffff0) ? UINT32_C(0xffffffe7) :
+            service ? UINT32_MAX : stack_word;
+        goto done;
+    }
+    goto fail;
+done:
+    memcpy(high_ram, high, high_size);
+    memcpy(low_ram, low, low_size);
+    *result = value;
+    free(high);
+    free(low);
+    return 1;
+fail:
+    free(high);
+    free(low);
+    return 0;
+}
+
 int nexus_v1_title_swtchr_device_setup(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     uint32_t control, Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result)

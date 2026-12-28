@@ -395,6 +395,52 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 pc += 2
         raise ValueError("SWTCHR close budget exceeded")
 
+    def probe_device(self, argument, stack_word, replies):
+        self.r[4], self.pr, self.r[15] = argument, 0xffffffff, 0x060ff080
+        self.write(self.r[15] - 20, 4, stack_word)
+        pc = 0x00205112
+        replies = iter(replies)
+        for _ in range(1024):
+            if pc == 0xffffffff:
+                return self.r[0]
+            op = self.read(pc, 2)
+            n = (op >> 8) & 15
+            if op >> 8 in (0x89, 0x8b, 0x8d, 0x8f):
+                high = op >> 8
+                taken = self.t if high in (0x89, 0x8d) else not self.t
+                target = pc + 4 + signed(op & 255, 8)*2 if taken else pc + (4 if high in (0x8d, 0x8f) else 2)
+                if high in (0x8d, 0x8f):
+                    self.plain(pc + 2)
+                pc = target
+            elif op >> 12 in (10, 11) or op & 0xf0ff == 0x400b:
+                direct = op >> 12 in (10, 11)
+                target = pc + 4 + signed(op & 4095, 12)*2 if direct else self.r[n]
+                if op >> 12 == 11 or not direct:
+                    self.pr = pc + 4
+                self.plain(pc + 2)
+                if target in (0x002077e6, 0x00207a5c):
+                    reply = next(replies, None)
+                    if reply is None:
+                        raise ValueError(f"SWTCHR probe extra call {target:x} at {pc:x}: {self.calls}")
+                    expected_target, response = reply
+                    if target != expected_target:
+                        raise ValueError("SWTCHR probe service order changed")
+                    packet = self.read(self.r[6], 8).to_bytes(8, "big") if target == 0x002077e6 else None
+                    self.calls.append((target, self.r[4] if packet else None,
+                                       self.r[5] if packet else None, packet))
+                    self.r[0] = response
+                    pc = self.pr
+                else:
+                    pc = target
+            elif op == 0x000b:
+                target = self.pr
+                self.plain(pc + 2)
+                pc = target
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR probe instruction budget exceeded")
+
     def setup_device(self, control, probe, check, initialized):
         self.r[4], self.pr, self.r[15] = control, 0xffffffff, 0x060ff080
         pc = 0x002043e0
@@ -2077,6 +2123,10 @@ def main():
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,unsigned budget,Nexus_V1_SwtchrObjectInvoke cb,'
             'void *ctx,uint32_t *r) {'
             'return nexus_v1_title_swtchr_device_close(s,n,h,hs,l,ls,budget,cb,ctx,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_probe(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t a,uint32_t word,unsigned budget,'
+            'Nexus_V1_SwtchrObjectInvoke cb,void *ctx,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_device_probe(s,n,h,hs,l,ls,a,word,budget,cb,ctx,r); }\n'
             '__attribute__((visibility("default"))) int swtchr_enable(const uint8_t *s,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t mode,Nexus_V1_SwtchrRamInvoke cb,'
             'void *ctx,uint32_t *r) {'
@@ -4286,6 +4336,60 @@ def main():
                         bytes(hr) != high_case or result.value != 0x1234):
                     raise ValueError("SWTCHR device close published a busy state")
             print("PASS: SWTCHR device close and bounded rollback against retail SH-2")
+            probe_fn = lib.swtchr_probe
+            probe_fn.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint,
+                object_invoke_type, ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+            submit, tick = 0x002077e6, 0x00207a5c
+            cases = (((submit, 0xfffffffb),),
+                     ((submit, 0), (tick, 0xfffffff4)),
+                     ((submit, 0), (tick, 0xfffffff0)),
+                     ((submit, 1), (tick, 1), (submit, 0), (tick, 0), (tick, 1), (tick, 0)),
+                     ((submit, 0), (tick, 0), (tick, 0xfffffff0)),
+                     ((submit, 0), (tick, 0), (tick, 2)))
+            for address in (0x00280000, 0x06080000):
+                for replies in cases:
+                    seed, high_case = bytearray(before), bytearray(high_seed)
+                    seed[0x10:0x10+len(swtchr)] = swtchr
+                    seed[0x9640:0x9644] = address.to_bytes(4, "big")
+                    machine = SwtchrStatusMachine(seed, high_case)
+                    try:
+                        expected = machine.probe_device(0x12345678, 0x89abcdef, replies)
+                    except ValueError as error:
+                        raise ValueError(f"{replies}: {error}") from error
+                    ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                    hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                    calls = []
+                    @object_invoke_type
+                    def probe_call(_ctx, event, packet, _hp, _lp, result):
+                        call = event.contents
+                        calls.append((call.target, call.r4 if packet else None,
+                            call.r5 if packet else None, ctypes.string_at(packet, 8) if packet else None))
+                        target, response = replies[len(calls)-1]
+                        if call.target != target:
+                            return 0
+                        result[0] = response
+                        return 1
+                    result = ctypes.c_uint32()
+                    if (not probe_fn(swtchr, len(swtchr), hr, len(hr), ram, len(ram),
+                            0x12345678, 0x89abcdef, 4, probe_call, None, ctypes.byref(result)) or
+                        result.value != expected or bytes(ram) != machine.low or
+                        bytes(hr) != machine.high or calls != machine.calls):
+                        raise ValueError(f"SWTCHR device probe differs: {replies} "
+                            f"{result.value:x}/{expected:x} {calls}/{machine.calls}")
+            print("PASS: SWTCHR device probe routing against retail SH-2")
+            ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+            hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+            @object_invoke_type
+            def busy_probe(_ctx, event, _packet, _hp, _lp, result):
+                result[0] = 1 if event.contents.target == tick else 0
+                return 1
+            result = ctypes.c_uint32(0x1234)
+            if (probe_fn(swtchr, len(swtchr), hr, len(hr), ram, len(ram), 7, 8, 2,
+                    busy_probe, None, ctypes.byref(result)) or bytes(ram) != seed or
+                bytes(hr) != high_case or result.value != 0x1234):
+                raise ValueError("SWTCHR device probe published a busy state")
+            print("PASS: SWTCHR device probe bounded rollback")
             enable = lib.swtchr_enable
             enable.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
                 ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ram_invoke_type, ctypes.c_void_p,

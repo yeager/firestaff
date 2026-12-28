@@ -6878,3 +6878,13 @@ final marker. The host supplies the service result. The call budget bounds
 busy responses and failure preserves both RAM images. Retail SH-2 comparisons
 cover both RAM banks, immediate and repeated responses, and bounded rollback.
 The object path still delegates its close call to the host.
+
+`nexus_v1_title_swtchr_device_probe` executes the 00205112 routing used
+by the 0020510E entry and the device initialization path. It marks the device,
+submits the eight-byte source stack packet and handles the service results,
+including the native close path. The caller supplies the first stack word
+and the argument stored in the second word. The 0020510E entry supplies
+FFFFFFFF as its argument. Retail SH-2 comparisons cover error mapping,
+retry and close paths. The caller must provide the live stack word and
+device services before this can replace the setup host call. The budget
+limits retries and close polling.
