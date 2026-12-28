@@ -86,16 +86,38 @@ int main(void)
                     assert(count != reference_count);
                 else
                     assert(count == reference_count);
-                if (type == 15) {
-                    /* F31E/J G631..634. Only the front has a strike view. */
-                    const int heights[] = {58, 43, 59, 43};
-                    int pixels = direction == 2 && attack ? 67 : heights[direction];
-                    float top = 0;
-                    for (int i = 0; i < count; ++i)
-                        top = fmaxf(top, vertices[i*8+1]);
-                    assert(fabsf(top - pixels * 0.9f/82.0f) < 0.0001f);
-                    if (direction != 2 && attack) {
-                        assert(csb_v22_shared_creature_build(type, direction, 0,
+                if (type == 13 || type == 15) {
+                    /* G623..626 and G631..634. Only the front has a strike view. */
+                    const int couatl[] = {96, 93, 96, 93, 90};
+                    const int worm[] = {58, 43, 59, 43, 67};
+                    const int pose = direction == 2 && attack ? 4 : direction;
+                    const float unit = type == 13 ? 0.99f/96 : 0.9f/82;
+                    float top = 0, bottom = 1, left = 0, right = 0;
+                    for (int i = 0; i < count; ++i) {
+                        const float *v = vertices + i*8;
+                        top = fmaxf(top, v[1]);
+                        if (type != 13) continue;
+                        bottom = fminf(bottom, v[1]);
+                        left = fminf(left, v[0]);
+                        right = fmaxf(right, v[0]);
+                        assert(fabsf(v[2]) <= 0.4901f);
+                        /* No interpolation across the palette tiles. */
+                        assert(v[3] == vertices[(i-i%3)*8+3]);
+                        assert(v[4] == vertices[(i-i%3)*8+4]);
+                    }
+                    assert(fabsf(top - unit*(type == 13 ? couatl : worm)[pose]) < 0.0001f);
+                    if (type == 13) {
+                        const int shadow[] = {0, 5, 9, 5, 5};
+                        float half = direction & 1 ? 0.49f : 32*unit;
+                        assert(fabsf(bottom - shadow[pose]*unit) < 0.0001f);
+                        assert(fabsf(left + half) < 0.0001f && fabsf(right - half) < 0.0001f);
+                        assert(!csb_v22_shared_creature_build(type, direction, attack,
+                            vertices, count*8u - 1u, &count));
+                    }
+                    if ((direction != 2 && attack) || (type == 13 && direction == 1)) {
+                        /* The C13 viewport reflects a single profile. */
+                        int rest = type == 13 && direction == 1 ? 3 : direction;
+                        assert(csb_v22_shared_creature_build(type, rest, 0,
                             reference, capacity, &reference_count));
                         assert(reference_count == count);
                         assert(memcmp(vertices, reference, count*8u*sizeof(float)) == 0);
@@ -111,7 +133,7 @@ int main(void)
                     const float *v = vertices + i*8;
                     const float *front = reference + i*8;
                     if (!attack && type != 1 && type != 3 && type != 4 && type != 8 &&
-                        type != 16 && type != 17 && type != 22) {
+                        type != 13 && type != 16 && type != 17 && type != 22) {
                         /* +Z is model forward. Delta 3 means the creature
                          * faces the viewer's right, delta 1 the left. */
                         float x = direction == 0 ? -front[0] :
@@ -311,16 +333,18 @@ int main(void)
                     assert(pixel[c] == (uint8_t)(palette[colors[slot]][c]*(255.0f/63.0f)));
             }
         }
-        if (type == 3 || type == 4 || type == 16 || type == 17 || type == 22) {
+        if (type == 3 || type == 4 || type == 13 || type == 16 || type == 17 || type == 22) {
             const int eye[] = {9, 10, 0, 8, 11, 15, 7, 6, 13, 12, 5, 3};
             const int hound[] = {0, 12, 8, 11, 1, 15, 3, 15};
+            const int couatl[] = {6, 14, 0, 4, 15, 3, 8, 11, 7, 10, 5, 0};
             const int ant[] = {9, 10, 0, 14, 8, 15, 3, 5, 12, 13};
             const int muncher[] = {3, 5, 0, 8, 15, 11, 12, 13};
             const int viper[] = {5, 3, 12, 0, 9, 10, 8, 11, 15, 13, 1, 2};
             const int *colors = type == 3 ? eye : type == 4 ? hound :
-                                type == 16 ? ant : type == 22 ? viper : muncher;
-            int height = type == 3 || type == 16 || type == 22 ? 128 : 192;
-            int slots = type == 3 || type == 22 ? 12 : type == 16 ? 10 : 8;
+                                type == 13 ? couatl : type == 16 ? ant :
+                                type == 22 ? viper : muncher;
+            int height = type == 3 || type == 13 || type == 16 || type == 22 ? 128 : 192;
+            int slots = type == 3 || type == 13 || type == 22 ? 12 : type == 16 ? 10 : 8;
             for (int slot = 0; slot < slots; ++slot) {
                 size_t x = 72 + 144*(slot % 4), y = height/2 + height*(slot / 4);
                 const uint8_t *pixel = texture + (y*576 + x)*4;

@@ -158,6 +158,39 @@ static int slot_mesh_build(const CSB_SlotMesh *mesh, int type, int rear, float *
     return 1;
 }
 
+/* Bob part boundaries are checked by bake_dm1_bob_creatures.py for
+ * 13-couatl.pipe. Keep each triangle inside one CSB palette tile. */
+static unsigned couatl_slot(const DM1ModernCreatureMesh *mesh, unsigned i,
+                            int delta, int attack)
+{
+    const unsigned index = mesh->indices[i];
+    const DM1ModernCreatureVertex *v = &mesh->vertices[index];
+    if (index < DM1_MODERN_COUATL_COIL) {
+        /* G626 turns the gold belly towards the party on the rising
+         * arch. The returning loop keeps its green scales. */
+        const unsigned ring = index / 16;
+        int raised = attack && ring >= 25 && ring < 56;
+        float underside = delta == 2 && !attack ? -0.45f : -0.86f;
+        if (raised ? v->nz > 0.64f : v->ny < underside)
+            return ring % 3 == 0 ? 10 : 7;
+        unsigned patch = (ring + index%16/2) % 6;
+        return patch == 0 ? 9 : patch == 1 && ring%2 ? 8 : 0;
+    }
+    if (index < 1127) return delta == 2 ? 6 : 2; /* forked tongue */
+    if (index < 1339 || (index >= 2674 && index < 2722)) return 4;
+    if (attack && index >= 2099 && index < 2183) return 5; /* palate */
+    if (v->material == 3) return 7; /* lower jaw */
+    if (v->material != 1) return v->material;
+    /* G623 banks the right wing towards us. G625 and G626 show
+     * the cyan upper surfaces with a narrow blue trailing edge. */
+    if (index >= 2623 && index < 2674) return 3;
+    if (index >= 2383 && index < 2623 && (index-2383)%24 >= 16) return 1;
+    if (delta == 3) return v->ny < 0.5f ? 1 : 3;
+    if (delta == 2 && !attack) return v->x > 0 ? 1 : 3;
+    if (attack) return index >= 2782 && (index-2782)%34 < 17 ? 1 : 3;
+    return index >= 2383 && index < 2623 ? 1 : 3;
+}
+
 int csb_v22_shared_creature_build(int type, int delta, int attack,
                                   float *vertices, size_t capacity,
                                   int *vertex_count)
@@ -186,21 +219,26 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         int pose = delta & 1 ? 1 : delta == 2 && attack ? 2 : 0;
         return slot_mesh_build(&muncher[pose], type, delta == 0, vertices, capacity, vertex_count);
     }
-    /* ReDMCSB DUNVIEW.C G0219:1642, F0115:5321-5346. G632 and
-     * G633 take precedence over the front-only G634 strike. */
-    if (type == 15 && delta != 2) attack = 0;
+    /* ReDMCSB DUNVIEW.C G0219:1640,1642 and F0115:5321-5346.
+     * Side and rear take precedence over the G626 and G634 strikes. */
+    if ((type == 13 || type == 15) && delta != 2) attack = 0;
+    /* C13 uses the right-facing profile at both side deltas. The
+     * viewport applies the F0115 reflection at delta 1. */
+    if (type == 13 && delta == 1) delta = 3;
     cs = cosine[delta];
     sn = sine[delta];
     mesh = (DM1ModernCreatureMesh *)malloc(sizeof(*mesh));
     if (!mesh) return 0;
-    if (!dm1_modern_creature_mesh_build_pose(type, 0, (float)attack, mesh) ||
-        mesh->indexCount > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
+    int built = type == 13 && delta != 2
+        ? dm1_modern_couatl_mesh(delta ? DM1_COUATL_PROFILE : DM1_COUATL_REAR, 0, mesh)
+        : dm1_modern_creature_mesh_build_pose(type, 0, (float)attack, mesh);
+    if (!built || mesh->indexCount > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
         capacity < (size_t)mesh->indexCount * 8u) {
         free(mesh);
         return 0;
     }
     /* The nominal Mummy reference is 82 pixels for 0.9 scene units. */
-    const float scale = (0.9f * shared_creatures[asset].height / 82.0f) / 1.8f;
+    float scale = (0.9f * shared_creatures[asset].height / 82.0f) / 1.8f;
     /* F31 M618+33/34 and +67/68 have distinct
      * front and attack heights. */
     /* ReDMCSB DUNVIEW.C G0219:1641, F0115:5319-5394. F31E/J
@@ -209,6 +247,28 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     float rise = type == 11 ? (attack ? 99.0f/80.0f : 1.0f) :
                        type == 14 && attack ? 56.0f/49.0f :
                        type == 20 ? (attack ? 1.0f : 26.0f/80.0f) : 1.0f;
+    float stretch = 1, centre = 0, lift = 0;
+    if (type == 13) {
+        /* F31E/J G623..626 leave 9/5/0/5 rows of painted shadow
+         * below the body. Modern casts its own. Leave 0.01 at the
+         * ceiling and keep the 111-pixel profile inside one square. */
+        const float unit = 0.99f/96;
+        const int rows = attack ? 90 : delta == 3 ? 93 : 96;
+        const int shadow = attack || delta == 3 ? 5 : delta == 2 ? 9 : 0;
+        float left = INFINITY, right = -INFINITY;
+        scale = 0.99f/1.8f;
+        rise = (rows - shadow)/96.0f;
+        lift = shadow * unit;
+        for (unsigned i = 0; i < mesh->vertexCount; ++i) {
+            const DM1ModernCreatureVertex *v = &mesh->vertices[i];
+            float x = scale * (cs*v->x + sn*v->z);
+            left = fminf(left, x);
+            right = fmaxf(right, x);
+        }
+        if (!(right > left)) { free(mesh); return 0; }
+        centre = 0.5f * (left + right);
+        stretch = (delta == 3 ? 0.98f : 64 * unit) / (right - left);
+    }
     if (type == 15) {
         /* Both shared poses span 1.8 units. F31E/J G631..634 use
          * 59/43/58/67 rows, including a distinct rear height. */
@@ -224,8 +284,8 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
             free(mesh);
             return 0;
         }
-        out[0] = scale * (cs*v->x + sn*v->z);
-        out[1] = scale * v->y * rise;
+        out[0] = (scale * (cs*v->x + sn*v->z) - centre) * stretch;
+        out[1] = scale * v->y * rise + lift;
         out[2] = scale * (-sn*v->x + cs*v->z);
         unsigned material = v->material;
         if (type == 14) {
@@ -240,6 +300,11 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         out[3] = (material*144.0f + 1.5f +
                   141.0f*fminf(1, fmaxf(0, v->u))) / 576.0f;
         out[4] = (1.5f + 381.0f*fminf(1, fmaxf(0, v->v))) / 384.0f;
+        if (type == 13) {
+            unsigned slot = couatl_slot(mesh, i - i%3, delta, attack);
+            out[3] = (slot%4 + 0.5f) / 4;
+            out[4] = (slot/4 + 0.5f) / 3;
+        }
         if (type == 14 && material == 0) {
             /* 14-vexirk.pipe body_robe and body_sash (Bob parts 437/438).
              * The shared cylindrical V is 1.5 times rest height. Undo
@@ -257,7 +322,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
                     a[3] = b[3] = out[3] = 1.5f / 576.0f;
             }
         }
-        float nx = cs*v->nx + sn*v->nz;
+        float nx = (cs*v->nx + sn*v->nz) / stretch;
         float ny = v->ny / rise;
         float nz = -sn*v->nx + cs*v->nz;
         float length = sqrtf(nx*nx + ny*ny + nz*nz);
@@ -516,18 +581,19 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
         float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
         float shade;
         if (type == 1 || type == 3 || type == 4 || type == 8 ||
-            type == 16 || type == 17 || type == 22 ||
+            type == 13 || type == 16 || type == 17 || type == 22 ||
             (type == 14 && material == 0)) {
-            /* C03, C16 and C22 need two extra rows. C01, C04, C08
+            /* C03, C13, C16 and C22 need two extra rows. C01, C04, C08
              * and C17 use one extra row each. */
             static const uint8_t eye_lower[] = {11, 15, 7, 6, 13, 12, 5, 3};
             static const uint8_t slime_lower[] = {9, 5, 12, 3};
             static const uint8_t hound_lower[] = {1, 15, 3, 15};
             static const uint8_t viper_lower[] = {9, 10, 8, 11, 15, 13, 1, 2};
+            static const uint8_t couatl_lower[] = {15, 3, 8, 11, 7, 10, 5, 0};
             static const uint8_t ant_lower[] = {8, 15, 3, 5, 12, 13, 0, 0};
             static const uint8_t rive_lower[] = {11, 12, 0, 8};
             static const uint8_t muncher_lower[] = {15, 11, 12, 13};
-            int row = y / (type == 3 || type == 16 || type == 22 ? 128 : 192);
+            int row = y / (type == 3 || type == 13 || type == 16 || type == 22 ? 128 : 192);
             int color = type == 14 ? vexirk_tie((x - 1.0f) / 141.0f,
                                                 (y - 1.0f) / 381.0f)
                       : !row ? shared_creatures[asset].colors[material]
@@ -535,6 +601,7 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
                       : type == 3 ? eye_lower[(row - 1)*4 + material]
                       : type == 4 ? hound_lower[material]
                       : type == 22 ? viper_lower[(row - 1)*4 + material]
+                      : type == 13 ? couatl_lower[(row - 1)*4 + material]
                       : type == 16 ? ant_lower[(row - 1)*4 + material]
                       : type == 8 ? rive_lower[material] : muncher_lower[material];
             size_t dst = ((size_t)y * 576u + x) * 4u;

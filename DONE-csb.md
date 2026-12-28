@@ -10179,6 +10179,38 @@ original Rockpile group pose: front/attack/mirror differ by
 31,434/3,505/1,115 RGB pixels, and restoring type 7 restores the frame
 exactly. The English GPU capture was visually inspected. This verifies
 isolated rendering, not a live encounter or matched emulator parity.
+## CSB Modern Couatl poses and square bounds
+
+ReDMCSB `DUNVIEW.C` G0219:1640 and F0115:5321-5360,5465-5468
+select G623-626 and their reflections using `DUNGEON.C` G0243:706
+(`0xB23D`). F31E and F31J decoded index hashes (FNV-1a) agree at
+`389456d4`, `6a5226ce`, `833dc674` and `76f7619b`. Strict Bob
+evaluation of the shared Couatl gave 34 watertight parts in each
+pose. The CSB adapter now selects the profile and rear joints, reflects
+the profile at delta 1, honors the front and bite flips, and colors
+the feathers, scales, belly, palate and fangs from the active palette.
+The shared Bob model stays unchanged.
+
+The four 18,876-vertex packets fit below the ceiling. The 111-pixel
+profile spans 0.98 square. The body clears 9/5/0/5 bottom rows where
+only the source shadow remains. The original-media probe maps each
+packet back to its native frame and measures unlit silhouette
+intersection over union, including painted shadow pixels in the source.
+Front, side, rear and bite gave 1835/3102, 2431/4133, 2239/3425 and
+2044/3025. Both wing colors appear in every view. The default and
+software GL probes passed in both languages and restored the original
+Rockpile frame after controlled C13 substitution.
+
+A separate local check of the placed groups on MINI map 5 examined
+37 Couatl packets at 15 fixed camera positions per edition. All stayed
+inside their source squares. Previously 84 submitted vertices of group
+`103c` entered the wall beside (27,6) in three views. The four captures
+around `108c` at (26,22) matched across editions. Setting only its attack
+bit changed the front and preserved both profiles and the rear exactly.
+GCC, Clang and an address and undefined behavior sanitizer run passed
+the shared creature checks. Live combat and emulator comparison remain
+open.
+
 ## V2.2 original F31 Couatl and wide actor image support
 
 ReDMCSB `DUNVIEW.C` G0219:1640 maps type 13 front/side/back/attack

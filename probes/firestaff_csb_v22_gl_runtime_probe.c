@@ -751,26 +751,30 @@ done:
 
 /* Compare the visible atlas slots at native pixel centres, before lighting.
  * G607 has isolated points. G608 has overlapping translucent-looking veils,
- * so test its silhouette and yellow eyes. For other creatures check the
- * silhouette and the complete visible palette of each aspect. */
+ * so test its silhouette and yellow eyes. Compare C13's shared Bob poses
+ * with their native frames, including the painted shadows in the original.
+ * Check the silhouette and all visible colors of the other creatures. */
 static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, int type)
 {
     static const uint8_t slime[] = {7, 6, 10, 0, 9, 5, 12, 3};
     static const uint8_t eye[] = {9, 10, 0, 8, 11, 15, 7, 6, 13, 12, 5, 3};
     static const uint8_t hound[] = {0, 12, 8, 11, 1, 15, 3, 15};
     static const uint8_t rive[] = {13, 15, 0, 8, 11, 12};
+    static const uint8_t couatl[] = {6, 14, 0, 4, 15, 3, 8, 11, 7, 10, 5, 0};
     static const uint8_t ant[] = {9, 10, 0, 14, 8, 15, 3, 5, 12, 13};
     static const uint8_t muncher[] = {3, 5, 0, 8, 15, 11, 12, 13};
     static const uint8_t viper[] = {5, 3, 12, 0, 9, 10, 8, 11, 15, 13, 1, 2};
     const uint8_t *slots = type == 1 ? slime : type == 3 ? eye :
                            type == 4 ? hound : type == 8 ? rive :
-                           type == 16 ? ant : type == 22 ? viper : muncher;
+                           type == 13 ? couatl : type == 16 ? ant :
+                           type == 22 ? viper : muncher;
     const size_t slot_count = type == 1 ? sizeof(slime) : type == 3 ? sizeof(eye) :
                               type == 4 ? sizeof(hound) : type == 8 ? sizeof(rive) :
-                              type == 16 ? sizeof(ant) : type == 22 ? sizeof(viper) : sizeof(muncher);
-    const int rows = type == 3 || type == 16 || type == 22 ? 3 : 2;
-    /* DUNVIEW.C G0219:1628 uses packed 0x0B for the Slime Devil. */
-    const uint8_t clear = type == 1 ? 11 : 4;
+                              type == 13 ? sizeof(couatl) : type == 16 ? sizeof(ant) :
+                              type == 22 ? sizeof(viper) : sizeof(muncher);
+    const int rows = type == 3 || type == 13 || type == 16 || type == 22 ? 3 : 2;
+    /* G0219:1628,1640 pack 0x0B for Slime Devil and 0x1D for Couatl. */
+    const uint8_t clear = type == 1 ? 11 : type == 13 ? 13 : 4;
     static const struct {
         int type, item, width, height, delta, attack, min_overlap;
     } poses[] = {
@@ -779,6 +783,8 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {4, 596, 62, 64, 2, 0, 77}, {4, 597, 109, 64, 3, 0, 75},
         {4, 598, 64, 64, 0, 0, 68}, {4, 599, 64, 64, 2, 1, 72},
         {8, 607, 64, 13, 2, 0, 100}, {8, 608, 64, 93, 2, 1, 55},
+        {13, 623, 64, 96, 2, 0, 57}, {13, 624, 111, 93, 3, 0, 56},
+        {13, 625, 64, 96, 0, 0, 63}, {13, 626, 64, 90, 2, 1, 65},
         {16, 635, 63, 80, 2, 0, 71}, {16, 636, 56, 74, 3, 0, 62},
         {16, 637, 62, 80, 0, 0, 71}, {16, 638, 49, 74, 2, 1, 70},
         {17, 639, 46, 34, 2, 0, 81}, {17, 640, 42, 35, 3, 0, 77},
@@ -786,7 +792,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {22, 657, 64, 87, 2, 0, 80}, {22, 658, 62, 90, 3, 0, 78},
         {22, 659, 64, 87, 0, 0, 81}, {22, 660, 64, 88, 2, 1, 78}
     };
-    uint8_t indexed[109 * 64];
+    uint8_t indexed[111 * 93];
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
     float *vertices = malloc(capacity * sizeof(float));
     const float unit = 0.9f / 82.0f;
@@ -797,6 +803,9 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         int attack = poses[pose].attack, item = poses[pose].item;
         int width = poses[pose].width, height = poses[pose].height;
         int delta = poses[pose].delta, count;
+        /* G624 fits the full square. G623 and G625 clear the ceiling. */
+        float dy_unit = type == 13 ? 0.99f/96 : item == 608 ? 0.99f/height : unit;
+        float dx_unit = type == 13 ? (item == 624 ? 0.98f/111 : dy_unit) : unit;
         int raw_hits = 0, raw_union = 0, yellow = 0, white = 0;
         unsigned source_colors = 0, mesh_colors = 0;
         int red = 0, sclera = 0;
@@ -808,9 +817,9 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
             !csb_v22_shared_creature_build(type, delta, attack, vertices, capacity, &count))
             goto done;
         for (int y = 0; y < height; ++y) {
-            float sy = (height - y - 0.5f) * (item == 608 ? 0.99f / height : unit);
+            float sy = (height - y - 0.5f) * dy_unit;
             for (int x = 0; x < width; ++x) {
-                float sx = (x + 0.5f - width*0.5f) * unit, nearest = -INFINITY;
+                float sx = (x + 0.5f - width*0.5f) * dx_unit, nearest = -INFINITY;
                 uint8_t source = indexed[y*width + x], projected = clear;
                 if (source > 15) goto done;
                 for (int i = 0; i < count; i += 3) {
@@ -849,7 +858,14 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 white += projected == 15;
             }
         }
-        if (type == 8) {
+        if (type == 13) {
+            /* The shared mesh samples a subset of the native inks. Both
+             * wing tones must be visible, plus white teeth in the bite. */
+            printf("CSB Couatl G%d: overlap=%d/%d colors=%04x/%04x white=%d\n",
+                   item, intersection, combined, mesh_colors, source_colors, white);
+            if ((mesh_colors & ~source_colors) || (mesh_colors & 0x4010) != 0x4010 ||
+                (attack && white < 40)) goto done;
+        } else if (type == 8) {
             printf("CSB Rive G%d: differences=%d overlap=%d/%d yellow=%d black=%d\n",
                    item, different, intersection, combined, eyes, dark);
             if ((!attack && different) || (attack && (eyes < 200 || dark < 600)))
@@ -4886,8 +4902,8 @@ int main(int argc, char **argv)
             }
             /* F0115 reflects the side for delta 1. The front and
              * attack bits have different rules for these groups. */
-            if (types[type] == 4 || types[type] == 16 || types[type] == 17 ||
-                types[type] == 22) {
+            if (types[type] == 4 || types[type] == 13 || types[type] == 16 ||
+                types[type] == 17 || types[type] == 22) {
                 size_t flipped[3] = {0};
                 for (int pose = 0; pose < 3; ++pose) {
                     for (int flip = 0; flip < 2; ++flip) {
@@ -4908,8 +4924,8 @@ int main(int argc, char **argv)
                         goto cleanup;
                 }
                 printf("CSB %s front/side/attack flips=%zu/%zu/%zu\n",
-                       types[type] == 4 ? "Hellhound" : types[type] == 16 ? "Ant Man" :
-                       types[type] == 22 ? "Viper Demon" : "Muncher",
+                       types[type] == 4 ? "Hellhound" : types[type] == 13 ? "Couatl" :
+                       types[type] == 16 ? "Ant Man" : types[type] == 22 ? "Viper Demon" : "Muncher",
                        flipped[0], flipped[1], flipped[2]);
             }
             printf("CSB shared creature %u front/side/back/attack=%zu/%zu/%zu/%zu\n",
@@ -4989,7 +5005,9 @@ int main(int argc, char **argv)
             if (runtime->active_group_state[slot].valid &&
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) couatl = &runtime->active_group_state[slot];
-        if (!couatl || couatl->aspect[0] & 0x80u) goto cleanup;
+        if (!couatl || couatl->aspect[0] & 0x80u ||
+            !check_slot_projection(profile->fmtowns_graphics_bytes,
+                                   profile->fmtowns_graphics_size, 13)) goto cleanup;
         old_directions = couatl->directions;
         couatl->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         record[4] = 13u; /* Source creature #13 on original C07 pose. */
@@ -5022,18 +5040,22 @@ int main(int argc, char **argv)
                    milliseconds[60], milliseconds[114],
                    (const char *)glGetString(GL_RENDERER));
         }
-        couatl->directions = (old_directions & ~3u) | ((runtime->party_dir + 3) & 3);
+        couatl->directions = (old_directions & ~3u) | ((runtime->party_dir + 1) & 3);
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
-                &viewport_quads)) goto cleanup;
+                &viewport_quads) ||
+            !write_capture(getenv("FIRESTAFF_CSB_V22_COUATL_SIDE_CAPTURE"), saved))
+            goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             couatl_side_changed += memcmp(saved + i, first + i, 3u) != 0;
         couatl->directions = (old_directions & ~3u) | (runtime->party_dir & 3);
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
-                &viewport_quads)) goto cleanup;
+                &viewport_quads) ||
+            !write_capture(getenv("FIRESTAFF_CSB_V22_COUATL_REAR_CAPTURE"), saved))
+            goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             couatl_back_changed += memcmp(saved + i, first + i, 3u) != 0;
         couatl->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
@@ -5041,7 +5063,9 @@ int main(int argc, char **argv)
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
-                &viewport_quads)) goto cleanup;
+                &viewport_quads) ||
+            !write_capture(getenv("FIRESTAFF_CSB_V22_COUATL_ATTACK_CAPTURE"), saved))
+            goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             couatl_attack_changed += memcmp(saved + i, first + i, 3u) != 0;
         couatl->aspect[0] &= 0x7fu;

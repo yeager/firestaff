@@ -22,6 +22,7 @@
 - CSB Modern tapers the stair edges to match the original artwork and keeps the Rockpiles and their red attacks visible ahead.
 - CSB Modern handles mirrored Rockpile attacks without rejecting the combat frame.
 
+- CSB Modern Couatls bank their wings and change their coils as they turn. Their wings clear the ceiling and their jaws stay inside the corridor.
 - CSB Modern Zytaz now show a single fiery eye inside a dark shroud that grows denser as they attack.
 - CSB Modern Viper Demons coil their spiked tails beneath an armored torso and raise both sets of claws to attack.
 - CSB Modern keeps grouped Viper Demons within their own quarter cells so adjacent bodies stay separate. Centered demons retain their size.

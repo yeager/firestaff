@@ -4056,12 +4056,12 @@ The current GPU probe constructs type 11 in an original dungeon pose;
 F31 startup maps contain only Rockpile and Mummy groups.
 ## V2.2 live Couatl verification
 
-The isolated 3D viewport draws original F31 Couatl front/side/back/
-attack aspects, including its 111-pixel side image. Verify authentic
-moving and attacking encounters after M11 integration, inspect framing
-and occlusion in other source cells, and compare matched emulator frames.
-The current GPU probe constructs type 13 in an original Rockpile pose;
-F31 startup maps contain only Rockpile and Mummy groups.
+Compare a moving and biting C13 with matched F31 emulator frames. On
+MINI map 5 use the placed Couatl at (26,22) and the wall beside (27,6).
+Check the banked wing, tail position, palette and contact shadow as the
+party turns. The fixed views and controlled attack bit leave flight,
+live attack timing and occlusion during movement open.
+
 ## V2.2 live Vexirk verification
 
 Check the shared C14 Bob mesh in a natural moving and casting group

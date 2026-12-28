@@ -3832,14 +3832,15 @@ static int prepare_scene_actors(
                     break;
                 }
                 pose = asset * 8 + delta * 2 + attack;
-                /* Preserve explicit front and attack flips. C04, C16, C17 and C22
-                 * also use F0115's reflected side pose for delta 1. */
+                /* Preserve explicit front and attack flips. C04, C13, C16,
+                 * C17 and C22 also reflect the side at delta 1 (F0115). */
                 reflect = !!mirror && (group->creature_type == 1 ||
                                        group->creature_type == 3 ||
                                        group->creature_type == 4 ||
                                        group->creature_type == 7 ||
                                        group->creature_type == 8 ||
                                        group->creature_type == 11 ||
+                                       group->creature_type == 13 ||
                                        group->creature_type == 16 ||
                                        group->creature_type == 17 ||
                                        group->creature_type == 20 ||
