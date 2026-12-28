@@ -1,0 +1,44 @@
+# CSB F31 G608. Four burning eyes, a ragged white lip around a
+# black fissure and a broken red veil rising from the floor.
+# Bob Z points up. Negative Y faces the party.
+def flame(x,z,dx,dz,size) = tube([
+    (x-0.18*dx,-4,z-0.18*dz), (x,-5,z),
+    (x+dx*0.34,-4.5,z+dz*0.39), (x+dx*0.72,-3,z+dz*0.75),
+    (x+dx,-2,z+dz)], [0.6,size,0.87*size,0.34*size,0.09],segs=10)
+eyes = join(flame(-14,73,-3,10,3.8), flame(7,77,10,10,4.0),
+            flame(-17,58,-9,4,3.3), flame(13,59,11,6,3.7)
+            ) | mat("eyes",color="#ffff00")
+
+# Two offset, pointed lobes taper at the throat of the rift.
+def thorn(i) = 1.05+0.48*(1+cos(pi*i))*(0.68+0.29*sin(1.8*i))
+def rim(i,a,r,d) = (r*thorn(i)*(8.0-1.6*sin(a)+1.15*cos(5*a))*cos(a)-1.5,
+                     d+1.25*sin(4*a),44+r*(18.0+2.9*thorn(i))*sin(a))
+def ring(r,d) = [rim(i,i*pi/15,r,d) for i in range(30)]
+_rift = loft([[(0,7,44)],ring(0.85,4),ring(1.01,0),ring(0.90,-1.4),
+              ring(0.55,-0.5),[(0,3,44)]])
+_shadow = icosphere(1,1) | scale(9,4,4) | move(0,0,12)
+body = join(_rift,_shadow) | mat("body",color="#000000")
+_lip = loft([ring(0.94,-2),ring(1.04,-3),ring(1.16,-2),ring(1.03,1),ring(0.90,0)],closed=true)
+def glint(x,z) = icosphere(1,1) | scale(1.25,0.76,1.1) | move(x,-8.5,z)
+def spray(i) = icosphere(1,0) | scale(1.7,0.83,0.57) | rotate(0,16*sin(i),i*60) | move(
+               28*cos(i*2.4),9*sin(i*2.4),1.2+5.0*abs(sin(i*0.8)))
+light = join(_lip, glint(-14,73), glint(7,77), glint(-17,58), glint(13,59),
+             [spray(i) for i in range(24)]) | mat("light",color="#ffffff")
+
+def veil(s,a,t) = (s*(27+1.6*cos(t*11)+1.8*sin(29*t+a)-10*t*t*t*t),
+                   4.8*sin(t*16+a)+1.8*cos(31*t+a),3+82*t+2.7*s*t)
+def strand(s,a) = tube([veil(s,a,i/20) for i in range(21)],
+                       [0.44+0.35*cos(i*2.7+a) for i in range(21)],segs=6)
+def crown(s) = tube([(s*18,1,84+3*s),(s*16,2,86+3*s),
+                     (s*8,-2,86+3*s),(s*3,2,82+3*s),(-3,-2,79)],
+                    [0.12,0.74,0.92,0.62,0.15],segs=6)
+def spark(s,i) = icosphere(1,0) | scale(0.62,0.75,1.0) | rotate(0,35*sin(i),0) | move(
+    s*(24+2*sin(3.21*i)+3.6*cos(i*1.72)),3*sin(i),6+i*2.7)
+veil_red = join([spark(s,i) for s in (-1,1) for i in range(26)],
+                [strand(s,a) for s in (-1,1) for a in (0,2.1,4.2)],
+                crown(-1),crown(1),
+                [icosphere(1,0) | scale(0.66,1.08,0.8) | move(
+                   26*cos(i*2.35),8*sin(i*2.35),4+3.2*cos(i*4.8))
+                 for i in range(17)]) | mat("veil_red",color="#ff0000")
+ash = join([icosphere(1,0) | scale(1.6,1.9,1.0) | move(12*cos(i*2.4),
+           3*sin(i*2.4),11+6*sin(1.6*i)) for i in range(13)]) | mat("ash",color="#494949")

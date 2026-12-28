@@ -6,7 +6,9 @@ import json
 from pathlib import Path
 import re
 import struct
+import subprocess
 import sys
+import tempfile
 
 from PIL import Image
 
@@ -50,8 +52,25 @@ def read_tsugaru_palettes(path, page):
     return palettes
 
 
-def compare_route(manifest_path):
+def read_probe_viewport(probe, data_dir, save, edition, pose, work_dir):
+    """Render a verified pose in a private, explicitly selected work directory."""
+    with tempfile.TemporaryDirectory(dir=work_dir) as directory:
+        output = Path(directory) / "viewport.idx"
+        language = "en" if edition == "f31e" else "ja"
+        command = [str(probe.resolve()), language, str(data_dir.resolve()),
+                   str(save.resolve()), str(output), *map(str, pose)]
+        try:
+            subprocess.run(command, check=True, capture_output=True)
+        except subprocess.CalledProcessError as exc:
+            raise ValueError(f"save viewport probe failed with exit {exc.returncode}") from exc
+        return output.read_bytes()
+
+
+def compare_route(manifest_path, *, probe=None, data_dir=None, save=None, work_dir=None):
     """Return per-frame counts after checking each declared pose against RAM."""
+    if any(value is not None for value in (probe, data_dir, save, work_dir)) and not all(
+            value is not None for value in (probe, data_dir, save, work_dir)):
+        raise ValueError("probe, data_dir, save and work_dir must be supplied together")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     edition = manifest["edition"]
     if edition not in ("f31e", "f31j"):
@@ -83,7 +102,8 @@ def compare_route(manifest_path):
         actual = read_pose(root / frame["memory"], offset)
         if tuple(pose) != actual:
             raise ValueError(f"pose mismatch: declared {pose}, memory {actual}")
-        indices = (root / frame["indexed"]).read_bytes()
+        indices = (read_probe_viewport(probe, data_dir, save, edition, actual, work_dir)
+                   if probe is not None else (root / frame["indexed"]).read_bytes())
         if palettes is None and light == 3 and 7 in indices:
             raise ValueError("LIGHT3 leaves register 7 undefined")
         with Image.open(root / frame["capture"]) as image:
@@ -97,9 +117,14 @@ def compare_route(manifest_path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path, help="private JSON route manifest")
+    parser.add_argument("--probe", type=Path, help="native csb_fmtowns_save_viewport executable")
+    parser.add_argument("--data-dir", type=Path, help="local original F31 media directory")
+    parser.add_argument("--save", type=Path, help="matching original F31 save")
+    parser.add_argument("--work-dir", type=Path, help="existing private directory for temporary viewports")
     args = parser.parse_args()
     try:
-        results = compare_route(args.manifest)
+        results = compare_route(args.manifest, probe=args.probe, data_dir=args.data_dir,
+                                save=args.save, work_dir=args.work_dir)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         print(f"Invalid route: {exc}", file=sys.stderr)
         return 2

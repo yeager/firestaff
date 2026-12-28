@@ -4,11 +4,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* Most source aspects are small. The authored Golem uses a six-face
+/* Most source aspects are small. G86 is the tall D0C door frame.
+ * The authored Golem uses a six-face
  * projected atlas, with one explicitly bounded larger size. */
 static inline int csb_v22_actor_texture_size_valid(int width, int height)
 {
     return (width >= 1 && width <= 160 && height >= 1 && height <= 112) ||
+           (width == 32 && height == 123) ||
            (width == 576 && height == 384);
 }
 

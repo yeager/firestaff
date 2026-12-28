@@ -239,6 +239,8 @@ static int c06_japanese_text(int x, int y, uint8_t foreground,
         uint8_t glyph_height = 0u;
         int row, column, width;
         uint8_t lead = sjis[at++];
+        /* CEDT030.C F0952 returns zero width for these controls. */
+        if (lead == 0x1bu || lead == 0x7cu) continue;
         if ((lead >= 0x81u && lead <= 0x9fu) ||
             (lead >= 0xe0u && lead <= 0xfcu)) {
             if (at >= byte_count ||
@@ -272,10 +274,16 @@ static int c06_japanese_button(C06_Box box, const uint8_t *sjis,
                                size_t byte_count, uint8_t *pixels)
 {
     size_t at;
+    const uint8_t *terminator;
     int width = 0;
     if (!sjis) return 0;
+    /* F7072 centers the label before its terminator. The final choice
+     * may be supplied as a bounded span that includes that terminator. */
+    terminator = memchr(sjis, 0, byte_count);
+    if (terminator) byte_count = (size_t)(terminator - sjis);
     for (at = 0u; at < byte_count;) {
         uint8_t lead = sjis[at++];
+        if (lead == 0x1bu || lead == 0x7cu) continue;
         if ((lead >= 0x81u && lead <= 0x9fu) ||
             (lead >= 0xe0u && lead <= 0xfcu)) {
             if (at >= byte_count) return 0;
@@ -361,10 +369,11 @@ static int c06_japanese_dialog_title(const uint8_t *message, size_t size,
     int baseline = 69;
     while (start < size && message[start]) {
         size_t end = start;
-        int width = 0, japanese = 0;
+        int width = 0, japanese = message[start] == 0x1bu;
         while (end < size && message[end] && message[end] != '\n') {
             uint8_t c = message[end++];
             japanese |= c >= 0x80u;
+            if (c == 0x1bu || c == 0x7cu) continue;
             if ((c >= 0x81u && c <= 0x9fu) ||
                 (c >= 0xe0u && c <= 0xfcu)) {
                 if (end >= size || !message[end] || message[end] == '\n')
@@ -858,6 +867,52 @@ int csb_v1_fmtowns_utility_render_japanese_editor(
         int bottom = (edit_field ? 108 : 95)*2+1;
         c06_japanese_fill((C06_Box){x,x+1,top,bottom}, C15_WHITE, pixels);
     }
+    return 1;
+}
+
+int csb_v1_fmtowns_utility_render_japanese_disk_prompt(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityJapaneseDiskPrompt *prompt,
+    uint8_t *pixels, size_t pixel_capacity)
+{
+    uint8_t message[sizeof(prompt->message)];
+    uint8_t *device;
+    if (!handoff || !handoff->valid || !handoff->static_art_verified ||
+        handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !prompt || !prompt->valid || !pixels ||
+        pixel_capacity < CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS ||
+        !fmtowns_bios_host_current_pc34()) return 0;
+    /* F7246 substitutes F7136's drive path into %DEVICE%.
+     * G2282_[1] is A:\\ for the shared save drive. */
+    memcpy(message, prompt->message, sizeof(message));
+    if (!memchr(message, 0, sizeof(message))) return 0;
+    device = (uint8_t *)strstr((char *)message, "%DEVICE%");
+    if (!device) return 0;
+    memcpy(device, "A:\\", 3);
+    memmove(device + 3, device + 8,
+            sizeof(message) - (size_t)(device - message) - 8u);
+    if (prompt->choices[4] != '\n' || prompt->choices[10] != 0u) return 0;
+    memset(pixels, C00_BLACK, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+    c06_japanese_source_box((C06_Box){124,511,96,299}, -2,
+                            C15_WHITE, C12_DARKEST_GRAY, pixels);
+    return c06_japanese_dialog_title(message, sizeof(message), 11, pixels) &&
+        c06_japanese_button((C06_Box){160,297,252,287}, prompt->choices, 4, pixels) &&
+        c06_japanese_button((C06_Box){330,475,252,287}, prompt->choices + 5, 5, pixels);
+}
+
+int csb_v1_fmtowns_utility_invert_japanese_csb_choice(
+    uint8_t *pixels, size_t pixel_capacity, int cancel)
+{
+    int x, y;
+    int left = cancel ? 330 : 160;
+    int right = cancel ? 475 : 297;
+    if (!pixels || pixel_capacity < CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS ||
+        (cancel != 0 && cancel != 1)) return 0;
+    /* F7072/F7243/F7244 use F7248 and F0698 on the logical button box. The F31J
+     * capture maps black to cyan and white to yellow in this box. */
+    for (y = 252; y <= 287; ++y)
+        for (x = left; x <= right; ++x)
+            pixels[y * 640 + x] ^= 4u;
     return 1;
 }
 

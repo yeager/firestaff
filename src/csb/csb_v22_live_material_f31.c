@@ -1,6 +1,7 @@
 #include "csb_v22_live_material_f31.h"
 
 #include "csb_v1_boot.h"
+#include "csb_v22_fmtowns_material.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -35,12 +36,43 @@ int csb_v22_live_material_build_f31(
     if (!next) return 0;
     if (!csb_v22_fmtowns_build_albedo_atlas(
             graphics, graphics_size, palette, next->albedo_rgba,
-            sizeof(next->albedo_rgba), next->rects) ||
-        !csb_v22_fmtowns_estimate_detail_atlas(
-            next->albedo_rgba, sizeof(next->albedo_rgba), next->rects,
-            next->detail_rgba, sizeof(next->detail_rgba))) {
+            sizeof(next->albedo_rgba), next->rects)) {
         free(next);
         return 0;
+    }
+    {
+        uint8_t reference_palette[256][3];
+        uint8_t *reference_atlas = NULL;
+        const uint8_t *detail_source = next->albedo_rgba;
+        /* VIDEODRV.C G8151 is the brightest original F31 dungeon row.
+         * Use its fixed gradients for the Modern normal/roughness estimate.
+         * F0337 changes the active palette with light, which must not change
+         * apparent physical surface shape. Loose profiles without an original
+         * executable retain the previous active-palette estimate. */
+        if (csb_v22_fmtowns_base_palette_rgb6(
+                profile->fmtowns_executable_bytes,
+                profile->fmtowns_executable_size, 0, reference_palette) &&
+            memcmp(palette, reference_palette, 16u * 3u) != 0) {
+            CSB_V22_AtlasRect reference_rects[CSB_V22_F31_SURFACE_COUNT];
+            reference_atlas = (uint8_t *)malloc(sizeof(next->albedo_rgba));
+            if (!reference_atlas || !csb_v22_fmtowns_build_albedo_atlas(
+                    graphics, graphics_size, reference_palette,
+                    reference_atlas, sizeof(next->albedo_rgba),
+                    reference_rects)) {
+                free(reference_atlas);
+                free(next);
+                return 0;
+            }
+            detail_source = reference_atlas;
+        }
+        int estimated = csb_v22_fmtowns_estimate_detail_atlas(
+            detail_source, sizeof(next->albedo_rgba), next->rects,
+            next->detail_rgba, sizeof(next->detail_rgba));
+        free(reference_atlas);
+        if (!estimated) {
+            free(next);
+            return 0;
+        }
     }
     *output = next;
     return 1;

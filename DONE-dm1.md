@@ -1,3 +1,22 @@
+## Modern source-creature focus
+
+Autofocus considers the projected lower edge of a source creature when
+estimating the floor distance beneath its feet. The adjustment is bounded
+to twice the creature's forward distance. The focus unit test covers flat,
+truncated and non-source primitives. Native Mummy CPU and OpenGL captures
+showed less blur on the floor beneath the feet. The CPU reference measured
+a 3.019 to 0.039 pixel blur radius at the sampled floor point.
+
+## Modern source texture uploads
+
+The OpenGL renderer retains bounded copies of the packed source surface and
+ornament pages. Unchanged pages skip texture replacement. Content changes,
+including in-place edits and temporarily absent pages, remain visible. The
+OpenGL adapter test exercises both page types and restores their original
+contents. Six original-media Vexirk views matched the uncached OpenGL
+captures byte for byte. The focused CPU and OpenGL encounter checks passed.
+Sustained frame-rate improvement remains unmeasured.
+
 ## PC34 map 8 Vexirk pair
 
 [Original-media checks](docs/dm1/modern_progressive_creature_ownership.md#map-8-pair-0x1049)
@@ -48,7 +67,9 @@ and full projectile pool paths passed separate synthetic checks.
 [Silk shirt projection](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#silk-shirt-projection)
 matched twelve DOSBox-X views across the two front cells and eight
 [adjacent-corridor images](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#silk-shirt-seen-from-the-adjacent-corridor)
-through D3R in both indexed modes. CPU, OpenGL and
+through D3R in both indexed modes. The [Modern shirt](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#modern-shirt-visibility)
+retained every source colour in fifteen views and preserved the
+nearer wall in two controlled views. CPU, OpenGL and
 the host agreed on the map 1 launch and next-frame masks. Three
 [matched throws](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#matched-throw-timing)
 reproduced the four, five and six updates to landing with the recorded
@@ -289,7 +310,9 @@ G78 floor at both feet in G822 and G819 and retain the G613 result.
 Original-media CPU and OpenGL runs followed group `0x10a9` through
 G822, G819 and G613 at the first open door. The rear view retained
 337 source owner pixels. The [combat replay](docs/dm1/modern_source_local_light.md#first-mummy-encounter)
-covered torch removal and replacement during attacks. A separate
+covered torch removal and replacement during attacks. The default
+cellar lighting check distinguishes the actual rear pose from an
+incorrect west-facing mesh and verifies both dim frames. A separate
 run reached burnout between two attacks.
 
 ## Modern torch burnout
@@ -317,6 +340,32 @@ samples the lower legs below the knee plates. The previous renderer had
 zero cyan samples there. Bob reproduced all 632 moving vertices’ gait
 deltas across the two stride extremes.
 
+## Modern Giggler stride
+
+Bob 1.3.1 verified the 5,346-triangle Giggler as watertight at rest,
+in both strides and on attack. The independent shoulder, knee and
+ankle guides now carry the asymmetric reach and running pose. Both
+white eyes reflect light more sharply beneath the lowered brow.
+
+With the turn correction held constant, the original and Modern
+silhouettes on map 9 overlapped by 43.2% from behind, 36.7% in
+profile and 47.7% from the front. Before the refit they overlapped
+by 41.7%, 27.1% and 38.1%. These figures measure intersection over
+union at entry and after three and eight idle ticks. They include
+the painted PC34 shadow in the source mask. Modern casts a separate
+shadow. CPU and GL differed by at most one creature sample at 896×544.
+
+## Modern Giggler turns
+
+On map 9 at (7,7) looking north, group `0x104e` turned from G592
+through a reflected G591 to G590. F0147 already reported south
+during the five profile ticks. Both Modern paths now use the
+selected graphic to orient the body. The white eye in G591 faces
+right before reflection, and G592 keeps the raised hand on the same
+side as G590. The CPU and GL checks cover the native turn after a
+controlled party entry. The heading tests also cover G774–G779.
+The group directions, theft and movement rules are unchanged.
+
 ## Modern Giggler arm colors
 
 Map 9 group 0x104e kept identical PC34 ownership masks from (7,7)
@@ -332,6 +381,29 @@ lighting and with fixed lighting. The G598 render check looks for
 three separate bands on the visible outer curl. The previous renderer
 showed none. Bob reproduced the 306 articulated additions to the
 imported body.
+
+## Modern Wizard Eye silhouette
+
+The globe now spans 52.9 of the original 53 columns at the iris centre
+in the north view on map 5. The ten Bob stalks bend around the wider
+globe. The cornea has a sharper reflection than the surrounding scales.
+The silhouette overlap with PC34, measured as intersection over union,
+rose from about 69–73% to 82–84% across the two orientations and the
+two poses. CPU and GL produced identical creature masks at 896×544
+under source and fixed lighting. The attack checks used a controlled
+cue. The importer reproduced the 5,440 triangles and 580 motion
+records from the existing Tripo globe and the revised Bob scene.
+
+## Modern Wizard Eye orientation
+
+The PC34 Wizard Eye has no side or rear graphic. In controlled map 5
+views from (1,7), the groups at (1,6) and (0,7) both faced north.
+Looking north had shown the back of the model and looking west had
+shown its side. Both views now show the iris with the original crown
+reflection. G594 retained 2,570 source pixels in both views. Selecting
+G595 with a controlled attack cue retained 2,554 pixels and opened the
+pupil. CPU and GL passed these views and the G781 and G783 pair checks
+from (1,8,N) and (2,7,W). The group directions and AI were unchanged.
 
 ## Modern Wizard Eye attack iris
 
@@ -587,6 +659,15 @@ legs in PC34 G639–G642. Eight map 10 views and a controlled front and
 strike comparison at (25,13) facing south kept the original ownership
 masks. The raised forelegs retain their markings during the strike.
 
+## Modern Giant Scorpion profile and strike
+
+The G585 profiles at (17,31,E) and (7,17,E) on map 9 face right,
+matching PC34. The controlled G587 strike at (18,30,S) keeps both
+hooked pincers visible as the wrists drop. Only the 456 pincer
+vertices move differently. All four pose bounds and every forward
+coordinate match the previous bake. CPU and OpenGL retained the
+original masks in eight map 9 views, including controlled turns.
+
 ## Modern Giant Scorpion pincer joints
 
 The blue and cyan markings stay on both moving fingers in G584 and
@@ -672,6 +753,33 @@ now uses the same filtered PC34 lighting on CPU and OpenGL. A stationary
 camera no longer creates false vertical motion over projected floor and
 ceiling pixels. Tests cover jitter, protected marks and a bright G78
 patch beside the Boots of Speed on map 11.
+
+## Modern foreground stone
+
+[Nearby stone surfaces](docs/dm1/modern_stone_grain.md#close-stone-surfaces)
+use two perpendicular samples of the rock scan. The CPU and OpenGL
+tests measure the visible detail inside 37 flat G78 samples beneath the
+first Mummy. The native map 8 Vexirk check preserves the original black
+floor behind the left opening. The source joint and ownership checks
+remain in place.
+
+## Modern wall outlines
+
+[Diagonal stone edges](docs/dm1/modern_stone_grain.md#sloping-wall-edges)
+follow the original wall and floor or ceiling boundary at 4× and above.
+The first Mummy encounter checks the diagonal on both CPU and OpenGL.
+The interface and indexed ownership remain unchanged.
+
+OpenGL now holds the width constant while restoring opaque alpha and
+flipping the readback rows. A host test used the native T446 owner page
+and scaled color samples in place of a GPU transfer. Over 31 warm trials
+with GCC 15.3 at -O3, median time for the edge pass and row copy fell
+from 1.00 to 0.34 ms at 2688 × 1632 and from 0.27 to 0.12 ms at
+1344 × 816. These are the central scenes for 3840 × 2160 and 3840 × 1080
+at full scale. The timings exclude GPU work, the transfer and display.
+GCC and Clang produced identical RGBA bytes to the CPU reference at
+4× through 12×, including checks with an unaligned destination and
+untouched row padding.
 
 ## Modern floor cracks
 
@@ -764,7 +872,24 @@ The center floor renderer uses G2027 view depth for PC34 object bitmaps.
 CHANI's sandals now occupy 217 changed pixels near D1C, 127 far D1C
 and 59 far D2C, matching the original English DOS capture counts.
 [The paired Hall measurements](docs/parity/DM1_PC34_C2500_CENTER_DEPTH_2026-12-27.md)
-record the remaining origin and sampling differences.
+record the F0635 origin correction. All six original occupied views
+match the DOSBox-X viewport.
+
+## PC34 floor piles by cell
+
+[The odd-cell Hall check](docs/parity/DM1_PC34_C2500_CENTER_DEPTH_2026-12-27.md#odd-cells-and-mixed-piles)
+covers six opposite-lane placements and two-item drops. F0115 now starts
+each PC34 floor pile in its own absolute cell. DOSBox-X confirmed all
+990 sandal pixels and four complete shirt and mixed-pile views. A click
+at (135,157) picks up the sandals at the corrected edge.
+
+## Modern Hall sandals
+
+[The native Hall route](docs/parity/DM1_PC34_C2500_CENTER_DEPTH_2026-12-27.md#modern-sandal-ownership)
+now shows the G554 pair on verified floor in twelve views, including
+the clipped D1L and D1R draws. The pickup and drop test checks all
+1,995 original background samples and rejects a stale armour subtype
+at either edge. CPU and OpenGL agreed on every item sample.
 
 ## Modern screen-space floor reflections
 
@@ -969,9 +1094,9 @@ See [long-neck flasks](docs/dm1/tripo-item-import.md#long-neck-flasks).
 Recruited TIGGY through her mirror and used normal pointer input to pick up
 G501, G579 and G567 at controlled map approaches. The three backpack slots
 showed the correct meshes once the pointer moved away. Two drops onto the
-same map 7 cell produced 38 overlapping opaque pixels at the corrected
-27/32 scale. CPU and OpenGL restored the original floor indices for
-all 38, including four shadow pixels. Restoration requires models for
+same map 7 cell produced 47 overlapping opaque pixels with the
+corrected cell counter at 27/32 scale. CPU and OpenGL restored the
+original floor indices for all 47, including six shadow pixels. Restoration requires models for
 every draw and no creature writes.
 
 ## Modern long-neck flasks
@@ -11705,12 +11830,13 @@ resource refills; this does not establish a normal-resource campaign.
 
 ## PC 3.4 mirror depth material oracle
 
-The original-media C127 viewport-material test passes after correcting its
-expected native backing offset for view indices 10 and 11. The renderer
-already selected C346 and suppressed the side/depth portrait as the test
-requires; the previous failure came from an expected C345 in those two rows.
-The separate original-media mirror skills/equipment test also passes. These
-checks do not establish exact rendered pixels for every mirror pose.
+The PC34 host now uses G345 for D1 side mirrors and G346 for the
+front. The previous material check expected G346 in all three views.
+[Two DOSBox-X Hall views](docs/parity/DM1_PC34_C2500_CENTER_DEPTH_2026-12-27.md#side-facing-hall-ornaments)
+confirmed the D1L mirror and D1R grate at every viewport pixel. The
+original-media C127 side and depth material test, mirror skills and
+equipment test, and shared ornament unit checks passed.
+
 ## Normal PC34 map8 Door122 and Door132 checkpoint (2026-12-21)
 
 A focused continuous original-media replay with
@@ -12769,6 +12895,90 @@ source and CPU/OpenGL tests verify the two finishes and ring relief.
 PC34 robe bodies reuse the matching Bob-authored G523 mesh. Source subtype
 and icon checks exclude other garments sharing the graphic. Focused CPU and
 OpenGL tests cover cloth relief and source binding.
+
+## Modern PC34 G554 sandal pose
+
+A DM1 floor model gives the sandals the splayed pose and brown
+footbeds visible in G554. The shared CSB model and inventory pose
+are unchanged. With the Hall floor ownership changes, all six
+[original-media views](docs/parity/DM1_PC34_C2500_CENTER_DEPTH_2026-12-27.md)
+had identical CPU and GL material masks. Comparing each 896 × 544
+mask with the original opaque pixels at 4× scale, the mean
+intersection over union improved from 0.376 to 0.535. The clipped
+D1L view has the lowest overlap at 0.446.
+
+## Modern PC34 blue clothing
+
+TIGGY’s Kirtle, CHANI’s Gunna, GANDO’s Blue Pants and STAMM’s Tunic
+produced identical G568 images in controlled Hall views. The
+[Bob model](tools/bob/README.md#pc34-g568-blue-garments) preserves
+the separate torso and leg identities. Native inventory clicks and
+drops in both near cells verified icons 69, 86, 89 and 73. A stale
+decoded record for another garment in the same slot blocked the model.
+
+The 61 × 18 images at (37,146) and (124,146) each retained all 667
+indexed samples. CPU and GL material masks matched at 896 × 544 in
+all eight views. The 10,903 left and 10,782 right mask pixels gave
+85.7% and 86.1% intersection over union with the 4× source silhouettes.
+
+## Modern PC34 folded robes, Tabard, Ghi and Ghi Trousers
+
+The [Bob model](tools/bob/README.md#pc34-g523-robe-skirts) replaces
+G523 on the floor for armour subtypes 6, 8, 11, 21 and 22. The PC34
+media test used native inputs and controlled camera positions. It took
+ELIJA’s Robe skirt (0x5809) from his leg slot and picked up the Fine
+Robe skirt (0x9872) from beneath 0x9871 on map 2 in a separate run.
+The original pile in cell 2 stayed indexed. Other runs removed IAIDO’s
+Ghi (0x9810) and Ghi Trousers (0x9811) and the Tabards of SYRA (0x180f)
+and WU TSE (0x1803). Each kept its original slot and inventory icon.
+A stale decoded subtype blocked substitution even between garments
+sharing a slot and floor image.
+
+All twelve Hall drops retained the 638 indexed samples at (36,148) or
+(123,148). CPU and GL material masks matched at 896 × 544, with 10,132
+pixels on the left and 10,119 on the right. Raising the left fold and
+reshaping the hem increased intersection over union with the 4× source
+mask from 78.3% to 86.6% on the left and from 78.7% to 86.9% on the
+right. The Robe and Fine Robe bodies and Silk Shirt remain separate.
+
+## Modern PC34 Leather Pants, Barbarian Hide and Cloak of Night
+
+The [folded G522 model](tools/bob/README.md#pc34-g522-leather-pants)
+uses the same floor silhouette for three distinct garments. Native
+input removed STAMM’s Leather Pants (0x181e), the Barbarian Hides
+worn by HALK (0x9801) and AZIZI (0x1805), and GOTHMOG’s Cloak of
+Night (0x9876). Controlled Hall views covered both near cells. All
+eight drops retained 638 source pixels at (36,148) or (123,148).
+The three icons stayed indexed. A stale decoded subtype blocked
+the model even when the replacement shared G522.
+
+Raising the folded edge and widening the hem increased intersection
+over union with the 4× source silhouette from 61.9% to 89.2% on the
+left and from 61.3% to 88.0% on the right. At 896 × 544, CPU and GL
+material masks matched at 9,985 and 10,112 pixels respectively.
+On map 3, views from (15,0,E) and (16,1,N) admitted both 0x5849 and
+the shared CSB jerkin 0x584a. Looking north or east from (16,0)
+kept their overlapping near views indexed.
+
+## Modern PC34 Silk Shirt floor model
+
+The Silk Shirt uses a separate Bob model for subtype 10. PC34 original-media
+checks on CPU and GL lifted CHANI’s shirt and dropped it on both sides of
+her square. Each drop kept all 638 original G523 pixels in the source
+ownership map and selected one mesh. A stale decoded subtype selected
+none. The inventory, cursor and keyed floor image matched the baseline
+byte for byte. The inferred folds and cyan seams use a two-sided
+non-emissive material. The upright icon still uses the original artwork.
+
+## PC34 Silk Shirt in flight
+
+[Centred G523 throws](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#silk-shirt-in-flight)
+use the folded Silk Shirt through D3C. CPU and OpenGL agreed on every
+mesh sample in twelve poses. The keyed edges reveal the pre-throw room.
+Eight [right-lane views](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#right-edge-and-wall-occlusion)
+retain the full projection when the viewport clips the model. The two
+backends agreed on 18,450 mesh samples. Wall occlusion and other robes
+retain their native art.
 
 ## Modern velocity shutter
 

@@ -11,6 +11,14 @@ static bool sw(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint16_t v)
 { return eq(b,st(sp,off),(uint8_t)v) && eq(b,st(sp,off+1),(uint8_t)(v>>8)); }
 static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned d,bool jp)
 {
+ if(!jp && b->mpr[6]==0x6a && sw(b,sp,d+1,0xc67f)) {
+  static const uint8_t outer[]={0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
+   0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+  if(!sw(b,sp,d+3,0xdbbf)) return false;
+  for(unsigned i=0;i<sizeof outer;i++)
+   if(!eq(b,st(sp,d+5+i),outer[i])) return false;
+  return eq(b,0xc67d,0x20) && eq(b,0xc67e,0x62) && eq(b,0xc67f,0x5b);
+ }
  if(b->mpr[6]==0x6a) {
   /* $D81E/$D831 in the selected scene calls this lookup directly.
    * The gateway's seven saved bytes remain below the scene return. */
@@ -84,8 +92,9 @@ static bool selected_type_tail(TheronV1SceneColdMappedBus *b,
   0xc9,0xfa,0xd0,0x02,0x80,0x04,0xc9,0xfa,0xd0,0x07,0x20,0xa6,0x52,
   0xf0,0x02,0xe6,0x8a,0xa5,0x8a,0x60
  };
- bool low=jp && cpu->sp==0xe7u && b->mpr[5]==0x70u;
- uint16_t base=jp?0x5c1f:0x5c21, callsite=low?0x5b7c:jp?0xd81e:0xd831;
+ bool low=cpu->sp==0xe7u && b->mpr[5]==0x70u;
+ uint16_t base=jp?0x5c1f:0x5c21,
+  callsite=low?(jp?0x5b7c:0x5b7e):jp?0xd81e:0xd831;
  unsigned off=(uint16_t)(cpu->pc-base),len=0;
  switch(off) {
  case 0: case 2: case 7: case 9: case 14: case 16: case 18:
@@ -99,7 +108,7 @@ static bool selected_type_tail(TheronV1SceneColdMappedBus *b,
  default: return false;
  }
  if((!low && cpu->sp!=0xf0) || !sw(b,cpu->sp,1,(uint16_t)(callsite+2u)) ||
-    !(low?low_bitmap_frame(b,cpu->sp,0):frame(b,cpu->sp,2,jp)) || !eq(b,callsite,0x20) ||
+    !(low && jp?low_bitmap_frame(b,cpu->sp,0):frame(b,cpu->sp,low?3:2,jp)) || !eq(b,callsite,0x20) ||
     !eq(b,callsite+1,0xe4u+(jp?0u:2u)) || !eq(b,callsite+2,0x5b))
   return false;
  const uint8_t *code=jp?jp_code:us_code;
@@ -178,12 +187,15 @@ bool theron_v1_startup_5be4_step(TheronV1SceneColdMappedBus *b,
   b->mpr[7]!=0) return false;
  bool pose=theron_v1_startup_5be4_pose_owns(b,cpu,jp);
  bool selected=b->mpr[6]==0x6a && b->mpr[3]>=0x68 && b->mpr[3]<=0x87;
+ bool us_wait=!jp && selected && b->mpr[5]==0x70 &&
+  ((cpu->sp==0xe7 && sw(b,cpu->sp,1,0x5b80)) ||
+   (cpu->sp==0xe5 && sw(b,cpu->sp,1,0x5be8) && sw(b,cpu->sp,3,0x5b80)));
  if(!selected && (b->mpr[3]!=0x6b || b->mpr[6]!=0x6b)) return false;
  if(!pose && selected && cpu->pc>=(jp?0x5c1fu:0x5c21u) &&
     cpu->pc<=(jp?0x5c6fu:0x5c71u))
   return selected_type_tail(b,cpu,cycles,jp);
  uint16_t base=jp?0x5bc6:0x5bc8,
-  callsite=pose?(jp?0xdc1b:0xdc2e):selected?(jp?0xd81e:0xd831):(jp?0x5b7c:0x5b7e);
+  callsite=us_wait?0x5b7e:pose?(jp?0xdc1b:0xdc2e):selected?(jp?0xd81e:0xd831):(jp?0x5b7c:0x5b7e);
  if(pose && sw(b,cpu->sp,((uint16_t)(cpu->pc-base)<30u)?3u:1u,
                jp?0x5c78u:0x5c7au))
   callsite=jp?0x5c76u:0x5c78u;
@@ -204,8 +216,8 @@ bool theron_v1_startup_5be4_step(TheronV1SceneColdMappedBus *b,
  if(selected && (cpu->pc==tail || cpu->pc==tail+2u)) {
   bool low=jp && cpu->sp==0xe7u && b->mpr[5]==0x70u;
   if(low) callsite=0x5b7cu;
-  if((!low && cpu->sp!=0xf0u) || !sw(b,cpu->sp,1,(uint16_t)(callsite+2u)) ||
-   !(low?low_bitmap_frame(b,cpu->sp,0):frame(b,cpu->sp,2,jp)) ||
+  if((!low && !us_wait && cpu->sp!=0xf0u) || !sw(b,cpu->sp,1,(uint16_t)(callsite+2u)) ||
+   !(low && jp?low_bitmap_frame(b,cpu->sp,0):frame(b,cpu->sp,low?3:2,jp)) ||
    !eq(b,callsite,0x20) || !eq(b,callsite+1,jp?0xe4:0xe6) || !eq(b,callsite+2,0x5b) ||
    !eq(b,tail,0xa5) || !eq(b,tail+1,0x8a) || !eq(b,tail+2,0x60)) return false;
   TheronV1ColdCpu c=*cpu;
@@ -241,12 +253,12 @@ bool theron_v1_startup_5be4_step(TheronV1SceneColdMappedBus *b,
  TheronV1ColdCpu c=*cpu; unsigned off=(uint16_t)(c.pc-base),n=0;
  uint8_t lo,hi,v;
  if(off>0x3cu) return false;
- uint8_t nested_sp=selected?0xee:0xe8, wrapper_sp=selected?0xf0:0xea;
+ uint8_t nested_sp=us_wait?0xe5:selected?0xee:0xe8, wrapper_sp=us_wait?0xe7:selected?0xf0:0xea;
  if(off<0x1eu) {
   /* $5BC6/$5BC8 is called by $5BE4/$5BE6. */
   if((!pose && c.sp!=nested_sp) || !sw(b,c.sp,1,jp?0x5be6:0x5be8) ||
    !sw(b,c.sp,3,(uint16_t)(callsite+2u)) ||
-   (!pose && !frame(b,c.sp,selected?4u:5u,jp))) return false;
+   (!pose && !frame(b,c.sp,us_wait?5u:selected?4u:5u,jp))) return false;
   switch(off) {
   case 0: case 6:
    if(!rd(b,off==0?0x2036:0x2037,&c.a)) return false;
@@ -270,7 +282,7 @@ bool theron_v1_startup_5be4_step(TheronV1SceneColdMappedBus *b,
  } else {
   /* $5BE4 wrapper after its nested lookup has returned. */
   if((!pose && c.sp!=wrapper_sp) || !sw(b,c.sp,1,(uint16_t)(callsite+2u)) ||
-   (!pose && !frame(b,c.sp,selected?2u:3u,jp))) return false;
+   (!pose && !frame(b,c.sp,us_wait?3u:selected?2u:3u,jp))) return false;
   switch(off) {
   case 30: if(!call(b,&c,base)) return false; n=7; break;
   case 33: case 42: cmp(&c,off==33?0xff:0); c.pc+=2; n=2; break;
@@ -366,9 +378,17 @@ bool theron_v1_startup_5be4_pose_child_owns(TheronV1SceneColdMappedBus *b,
  if(inleaf && !sw(b,c->sp,1,dec+2u)) return false;
  uint16_t dest=project?(jp?0x5434:0x5436):dec;
  unsigned site=project?19u:12u;
- return sw(b,sp,1,sub+site+2u) && sw(b,sp,3,wrap+2u) &&
-  pose_frame(b,sp,4,jp) && eq(b,sub+site,0x20) &&
-  eq(b,sub+site+1u,(uint8_t)dest) && eq(b,sub+site+2u,(uint8_t)(dest>>8)) &&
+ bool low_us=!jp && b->mpr[5]==0x70 && sw(b,sp,5,0x5b80) &&
+  frame(b,sp,7,false) && eq(b,0x5b7e,0x20) &&
+  eq(b,0x5b7f,0xe6) && eq(b,0x5b80,0x5b);
+ uint16_t direct_site=project?0x5b85:0x5b82;
+ bool direct_us=!jp && b->mpr[5]==0x70 && sw(b,sp,1,direct_site+2u) &&
+  frame(b,sp,4,false) && eq(b,direct_site,0x20) &&
+  eq(b,direct_site+1u,(uint8_t)dest) && eq(b,direct_site+2u,(uint8_t)(dest>>8));
+ bool wrapped=sw(b,sp,1,sub+site+2u) && sw(b,sp,3,wrap+2u) &&
+  (low_us || pose_frame(b,sp,4,jp)) && eq(b,sub+site,0x20) &&
+  eq(b,sub+site+1u,(uint8_t)dest) && eq(b,sub+site+2u,(uint8_t)(dest>>8));
+ return (direct_us || wrapped) &&
   eq(b,dec,0x20) && eq(b,dec+1u,(uint8_t)leaf) && eq(b,dec+2u,0x51) &&
   eq(b,dec+3u,0xaa) && eq(b,dec+4u,0xe0) && eq(b,dec+5u,7) &&
   eq(b,dec+6u,0xd0) && eq(b,dec+7u,3) && eq(b,dec+8u,0xa9) &&

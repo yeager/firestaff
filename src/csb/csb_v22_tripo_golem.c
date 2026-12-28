@@ -74,6 +74,48 @@ static void accumulate_normals(const float (*points)[3], float (*normals)[3],
     }
 }
 
+/* A projected texture tile is part of vertex identity at UV seams.
+ * Normals are accumulated per source vertex, so (vertex,tile) identifies
+ * an exact expanded vertex for every pose. */
+static int golem_face_tile(const CSB_TripoTriangle *face)
+{
+    const CSB_TripoVertex *a = &tripo_golem_vertices[face->vertex[0]];
+    const CSB_TripoVertex *b = &tripo_golem_vertices[face->vertex[1]];
+    const CSB_TripoVertex *c = &tripo_golem_vertices[face->vertex[2]];
+    float ab[3] = {b->x-a->x,b->y-a->y,b->z-a->z};
+    float ac[3] = {c->x-a->x,c->y-a->y,c->z-a->z};
+    float n[3] = {ab[1]*ac[2]-ab[2]*ac[1],
+                  ab[2]*ac[0]-ab[0]*ac[2],
+                  ab[0]*ac[1]-ab[1]*ac[0]};
+    int axis = fabsf(n[0]) > fabsf(n[1]) ? 0 : 1;
+    if (fabsf(n[2]) > fabsf(n[axis])) axis = 2;
+    return axis*2 + (n[axis] < 0);
+}
+
+int csb_v22_tripo_golem_index_map(uint16_t *indices, uint16_t *representatives,
+                                size_t capacity)
+{
+    enum { vertices = sizeof(tripo_golem_vertices)/sizeof(tripo_golem_vertices[0]) };
+    int lookup[vertices][6], count = 0;
+    if (!indices || !representatives || capacity < TRIPO_FACE_COUNT*3 ||
+        TRIPO_FACE_COUNT*3 > UINT16_MAX) return 0;
+    memset(lookup, 0xff, sizeof(lookup));
+    for (size_t f = 0; f < TRIPO_FACE_COUNT; ++f) {
+        int tile = golem_face_tile(&tripo_golem_faces[f]);
+        for (int k = 0; k < 3; ++k) {
+            int v = tripo_golem_faces[f].vertex[k];
+            int *slot = &lookup[v][tile];
+            size_t corner = f*3 + (size_t)k;
+            if (*slot < 0) {
+                *slot = count;
+                representatives[count++] = (uint16_t)corner;
+            }
+            indices[corner] = (uint16_t)*slot;
+        }
+    }
+    return count;
+}
+
 int csb_v22_tripo_golem_build(int delta, int attack, float *vertices,
                               size_t capacity)
 {

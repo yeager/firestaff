@@ -7602,11 +7602,64 @@ int main(int argc, char **argv)
             &view, 320, 204, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
                   !view.csbFmtownsUtilityGameSourceDialogActive &&
-                  view.csbFmtownsUtilityCsbDialogStage == 1,
-              "F31J C06 displays the native retry dialog for an absent CSB save");
+                  view.csbFmtownsUtilityCsbDialogStage == 19,
+              "F31J C06 requests the absent CSB save disk");
+        result = M11_GameView_HandlePointerButton(
+            &view, 220, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        CHECK(result == M11_GAME_INPUT_REDRAW &&
+                  view.csbFmtownsUtilityCsbDialogStage == 20,
+              "F31J disk OK inverts the selected box");
+        (void)M11_GameView_HandlePointerButton(
+            &view, 400, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        (void)M11_GameView_TickSessionTimerMs(&view, 83u);
+        CHECK(view.csbFmtownsUtilityCsbDialogStage == 20,
+              "F31J disk OK ignores input during its five VBlanks");
+        (void)M11_GameView_TickSessionTimerMs(&view, 1u);
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        CHECK(view.csbFmtownsUtilityCsbDialogStage == 1,
+              "F31J disk OK opens the missing-file dialog");
+        result = M11_GameView_HandlePointerButton(
+            &view, 220, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        CHECK(result == M11_GAME_INPUT_REDRAW &&
+                  view.csbFmtownsUtilityCsbDialogStage == 24,
+              "F31J missing-file retry inverts the selected box");
+        (void)M11_GameView_HandlePointerButton(
+            &view, 400, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        (void)M11_GameView_TickSessionTimerMs(&view, 83u);
+        CHECK(view.csbFmtownsUtilityCsbDialogStage == 24,
+              "F31J missing-file retry ignores input during acknowledgement");
+        (void)M11_GameView_TickSessionTimerMs(&view, 1u);
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        CHECK(
+                  view.csbFmtownsUtilityCsbDialogStage == 19,
+              "F31J retry requests the absent disk again");
         result = M11_GameView_HandlePointerButton(
             &view, 400, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
+                  view.csbFmtownsUtilityCsbDialogStage == 21,
+              "F31J disk cancel inverts the selected box");
+        (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        CHECK(
+                  view.csbFmtownsUtilityGameSourceDialogActive &&
+                  view.csbFmtownsUtilityCsbDialogStage == 0,
+              "F31J disk cancel returns to the source chooser");
+        (void)M11_GameView_HandlePointerButton(
+            &view, 320, 204, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        (void)M11_GameView_HandlePointerButton(
+            &view, 220, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        result = M11_GameView_HandlePointerButton(
+            &view, 400, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        CHECK(result == M11_GAME_INPUT_REDRAW &&
+                  view.csbFmtownsUtilityCsbDialogStage == 25,
+              "F31J missing-file cancel inverts the selected box");
+        (void)M11_GameView_HandlePointerButton(
+            &view, 220, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        CHECK(
                   view.csbFmtownsUtilityGameSourceDialogActive &&
                   view.csbFmtownsUtilityCsbDialogStage == 0,
               "F31J C06 cancel returns from the retry dialog");
@@ -9653,8 +9706,9 @@ int main(int argc, char **argv)
                         if (!decoded.valid || decoded.width != 256 || decoded.height != 32) continue;
                     }
                     /* OBJECT.C F0036:32 icons per atlas,16 per row;
-                     * ACTIDRAW.C F0386:264-281 uses MEDIA609 G0498:
-                     * 11 becomes 4, every other color becomes 0. */
+                     * ACTIDRAW.C F0386:264-281 draws a cyan backdrop.
+                     * Decoded F31 C201 uses index 12 for that backdrop,
+                     * verified against the Tsugaru F31J display. */
                     for (int y = 0; y < cellH; ++y)
                         for (int x = 0; x < 20; ++x) {
                             uint8_t expected = champ->hp.current ? 4 : 0;
@@ -9662,7 +9716,7 @@ int main(int argc, char **argv)
                             if (icon >= 0 && x >= 2 && x < 18 && iy >= 0 && iy < 16) {
                                 int sx = (icon % 16) * 16 + x - 2;
                                 int sy = ((icon % 32) / 16) * 16 + iy;
-                                expected = atlas[sy * 256 + sx] == 11u ? 4u : 0u;
+                                expected = atlas[sy * 256 + sx] == 12u ? 4u : 0u;
                             }
                             if (framebuffer[(cellY + y) * 320 + 233 + 22 * slot + x] != expected)
                                 ++mismatch;

@@ -1,0 +1,23 @@
+    /* Filtered tangent-space normals shorten when their directions vary
+     * within a mip footprint. Add bounded variance to GGX alpha squared
+     * before converting back to perceptual roughness. Source atlas and
+     * unmipped materials pass length 1 and retain their original response. */
+    "float filtered_normal_length(vec3 encoded){return length(encoded*2.0-1.0);}"
+    "float filtered_roughness(float rough,float normal_length){"
+    "if(normal_length>=1.0)return rough;"
+    "float variance=clamp((1.0-normal_length)/max(normal_length,0.5),0.0,0.25);"
+    "float alpha=rough*rough;"
+    "return sqrt(sqrt(min(alpha*alpha+variance,1.0)));}\n"
+
+    /* A grazing pixel covers a long, narrow region. The material sampler
+     * filters along its major axis, so retain detail resolved across the
+     * minor axis up to the sampler's anisotropy limit. */
+    "float ceiling_pixel_footprint(vec3 dx,vec3 dy,float anisotropy){"
+    "float a=dot(dx,dx),b=dot(dy,dy),c=dot(dx,dy);"
+    "float major=sqrt(max(0.0,0.5*(a+b+sqrt((a-b)*(a-b)+4.0*c*c))));"
+    "float minor=length(cross(dx,dy))/max(major,1e-8);"
+    "return max(minor,major/max(anisotropy,1.0));}\n"
+    /* Reduce unresolved tangent slopes as the effective footprint grows. */
+    "vec3 ceiling_filtered_normal(vec3 n,float footprint){"
+    "n.xy*=mix(1.0,0.12,smoothstep(0.001,0.008,footprint));"
+    "return normalize(n);}\n"

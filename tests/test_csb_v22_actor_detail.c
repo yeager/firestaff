@@ -110,6 +110,9 @@ int main(void)
         free(normal);
         free(large);
     }
+    assert(csb_v22_actor_texture_size_valid(32,123));
+    assert(!csb_v22_actor_texture_size_valid(32,124));
+    assert(!csb_v22_actor_texture_size_valid(33,123));
     puts("CSB V2.2 actor detail: source gradient, transparency, bounds ok");
     return 0;
 }

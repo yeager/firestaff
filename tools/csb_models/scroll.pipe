@@ -1,0 +1,16 @@
+# CSB G500. export_scroll.py prepends the editable DM1 G500 Bob
+# extrusions. Here the two rolls lie almost together, offset along
+# their axes, with brown handles exposed beyond the paper at both ends.
+def roll(profile,s) = profile | move(0.78*s,0,0) | scale(15,12,15)
+    | rotate(0,0,-90) | move(2*s,1.77*s,1.61)
+# The short visible saddle joins the outer wraps at their top tangent.
+_bridge = _sheet | scale(2.28,10,15) | rotate(0,0,-90) | move(0,0,1.61)
+paper = join(roll(_left,1),roll(_right,-1),_bridge)
+    | mat("paper",color="#fffceb",roughness=0.84)
+# The flared wooden lips and turned handles follow the long axis.
+def rod(s) = tube([(x+2*s,1.77*s,1.61) for x in
+    [-17.5,-17.16,-16.73,-12.52,-12.22,-11.74,-11.05,-10.85,
+      -10.58,10.58,10.85,11.05,11.74,12.22,12.52,16.73,17.16,17.5]],
+    [0.55,0.84,0.94,0.94,1.07,1.32,1.36,1.28,0.42,
+     0.42,1.28,1.36,1.32,1.07,0.94,0.94,0.84,0.55],segs=10)
+wood = join(rod(1),rod(-1)) | mat("wood",color="#90542b",roughness=0.68)

@@ -1,0 +1,84 @@
+#include "csb_v22_wide_hud.h"
+
+#include <assert.h>
+#include <stdlib.h>
+#include <string.h>
+
+static void check_layout(int vy)
+{
+    CSB_V22_WideHud layout, wide, uhd, unchanged;
+    int sx = -1, sy = -1;
+    assert(csb_v22_wide_hud_layout(320, 200, vy, &layout));
+    assert(layout.destination[2].x == 224);
+    assert(csb_v22_wide_hud_hit(&layout, 223, vy - 1, &sx, &sy));
+    assert(sx == 223 && sy == vy - 1);
+    assert(csb_v22_wide_hud_hit(&layout, 0, vy + 136, &sx, &sy));
+    assert(sx == 0 && sy == vy + 136);
+    assert(csb_v22_wide_hud_hit(&layout, 319, 199, &sx, &sy));
+    assert(sx == 319 && sy == 199);
+    sx = sy = -1;
+    assert(!csb_v22_wide_hud_hit(&layout, 100, vy, &sx, &sy));
+    assert(sx == -1 && sy == -1);
+    assert(csb_v22_wide_hud_layout(3840, 1080, vy, &wide));
+    assert(wide.destination[2].x + wide.destination[2].width == 3840);
+    assert(csb_v22_wide_hud_hit(&wide, 3839, 1079, &sx, &sy));
+    assert(sx == 319 && sy == 199);
+    assert(!csb_v22_wide_hud_hit(&wide, 2000, 500, &sx, &sy));
+    assert(csb_v22_wide_hud_layout(3840, 2160, vy, &uhd));
+    assert(uhd.destination[2].x + uhd.destination[2].width == 3840);
+    unchanged = layout;
+    assert(!csb_v22_wide_hud_layout(3841, 1080, vy, &layout));
+    assert(!memcmp(&layout, &unchanged, sizeof(layout)));
+    assert(!csb_v22_wide_hud_layout(320, 200, 32, &layout));
+    assert(!csb_v22_wide_hud_layout(0, 200, vy, &layout));
+}
+
+static void check_composite(int width, int height, int vy)
+{
+    CSB_V22_WideHud layout, corrupt;
+    const int ss = 1288, ds = width * 4 + 8;
+    size_t sn = (size_t)ss * 200, dn = (size_t)ds * height;
+    unsigned char *src = malloc(sn), *dst = malloc(dn), *saved = malloc(dn);
+    assert(src && dst && saved);
+    assert(csb_v22_wide_hud_layout(width, height, vy, &layout));
+    memset(src, 0xAA, sn);
+    for (int y = 0; y < 200; ++y)
+        for (int x = 0; x < 320; ++x) {
+            unsigned char *p = src + (size_t)y * ss + x * 4;
+            p[0] = (unsigned char)x; p[1] = (unsigned char)(x >> 8);
+            p[2] = (unsigned char)y; p[3] = 255;
+        }
+    memset(dst, 0x53, dn);
+    memcpy(saved, dst, dn);
+    corrupt = layout;
+    corrupt.destination[0].width++;
+    assert(!csb_v22_wide_hud_composite(&corrupt, src, sn, ss, dst, dn, ds));
+    assert(!csb_v22_wide_hud_composite(&layout, src, sn - 100, ss, dst, dn, ds));
+    assert(!csb_v22_wide_hud_composite(&layout, src, sn, ss, dst, dn - 100, ds));
+    assert(!csb_v22_wide_hud_composite(&layout, src, sn, ss, src, sn, ds));
+    assert(!memcmp(saved, dst, dn));
+    assert(csb_v22_wide_hud_composite(&layout, src, sn, ss, dst, dn, ds));
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            int sx, sy;
+            const unsigned char *p = dst + (size_t)y * ds + x * 4;
+            if (csb_v22_wide_hud_hit(&layout, x, y, &sx, &sy))
+                assert(!memcmp(p, src + (size_t)sy * ss + sx * 4, 4));
+            else
+                assert(!memcmp(p, saved + (size_t)y * ds + x * 4, 4));
+        }
+        assert(!memcmp(dst + (size_t)y * ds + width * 4,
+                       saved + (size_t)y * ds + width * 4, 8));
+    }
+    free(saved); free(dst); free(src);
+}
+
+int main(void)
+{
+    for (int vy = 31; vy <= 33; vy += 2) {
+        check_layout(vy);
+        check_composite(320, 200, vy);
+        check_composite(800, 400, vy);
+    }
+    return 0;
+}

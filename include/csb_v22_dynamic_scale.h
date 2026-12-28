@@ -1,5 +1,14 @@
 #ifndef FIRESTAFF_CSB_V22_DYNAMIC_SCALE_H
 #define FIRESTAFF_CSB_V22_DYNAMIC_SCALE_H
+#include <string.h>
+
+/* A fixed percentage takes precedence. Automatic scaling is the default
+ * when the host can measure GPU time. */
+static inline int csb_v22_dynamic_scale_requested(const char *mode,
+                                                    const char *fixed)
+{
+    return (!fixed || !*fixed) && (!mode || !*mode || !strcmp(mode, "1"));
+}
 
 /* Measure completed scene draws, including the synchronous GPU readback.
  * Thirty-frame windows and a cooldown limit framebuffer reallocations. */

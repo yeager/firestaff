@@ -1,0 +1,207 @@
+/* Check production depth reconstruction and thin-lens radius on the GPU. */
+#include "csb_v22_source_projection.h"
+#include <SDL3/SDL.h>
+#define GL_GLEXT_PROTOTYPES
+#include <GL/gl.h>
+#include <GL/glext.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+static const char fragment[] =
+    "#version 330 core\n"
+    "uniform vec4 projection_z;uniform float depth,focus,scale,strength;out vec4 color;\n"
+    "uniform int post_test,sample_index;uniform vec2 extent,velocity;\n"
+#include "../src/csb_gpu/csb_v22_dof_glsl.inc"
+#include "../src/csb_gpu/csb_v22_post_glsl.inc"
+    "void main(){if(post_test==3){color=vec4(post_history_depth_tolerance(extent.x),0,0,1);return;}"
+    "if(post_test==2){color=vec4(post_bokeh_offset(sample_index),0,1);return;}"
+    "if(post_test!=0){vec2 v=post_blur_velocity(velocity,extent);"
+    "color=vec4(v,post_dof_limit(extent.y),1.0);return;}"
+    "float d=dof_distance(depth,projection_z);"
+    "float f=dof_distance(focus,projection_z);"
+    "color=vec4(d,f,dof_radius(d,f,scale,strength),1.0); }\n";
+static const char vertex[] =
+    "#version 330 core\n"
+    "void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);"
+    "gl_Position=vec4(p*2.0-1.0,0,1);}\n";
+
+static GLuint compile(GLenum type, const char *source)
+{
+    GLuint shader=glCreateShader(type);
+    GLint ok=0;
+    glShaderSource(shader,1,&source,NULL);
+    glCompileShader(shader);
+    glGetShaderiv(shader,GL_COMPILE_STATUS,&ok);
+    if (!ok) {
+        char log[2048];
+        glGetShaderInfoLog(shader,sizeof(log),NULL,log);
+        fprintf(stderr,"%s\n",log);
+        glDeleteShader(shader);
+        return 0;
+    }
+    return shader;
+}
+
+
+int main(void)
+{
+    static const float cases[][3]={{0.1f,0.5f,0.65f},{0.5f,0.5f,1},
+        {2,0.5f,0.65f},{10,2,1},{0.25f,4,0.3f},{4,4,0},{1,2,0}};
+    /* OpenGL perspective with two different near/far ranges. */
+    static const float planes[][2]={{0.05f,10.0f},{0.1f,100.0f}};
+    SDL_Window *window=NULL;
+    SDL_GLContext context=NULL;
+    GLuint vs=0,fs=0,program=0,vao=0,fbo=0,texture=0;
+    GLint linked=0;
+    int result=1;
+    if (!SDL_Init(SDL_INIT_VIDEO) ||
+        !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3) ||
+        !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3) ||
+        !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE) ||
+        !(window=SDL_CreateWindow("CSB depth of field",16,16,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN)) ||
+        !(context=SDL_GL_CreateContext(window))) {
+        result=77;
+        goto cleanup;
+    }
+    vs=compile(GL_VERTEX_SHADER,vertex);
+    fs=compile(GL_FRAGMENT_SHADER,fragment);
+    if (!vs || !fs) goto cleanup;
+    program=glCreateProgram();
+    glAttachShader(program,vs); glAttachShader(program,fs);
+    glLinkProgram(program); glGetProgramiv(program,GL_LINK_STATUS,&linked);
+    if (!linked) goto cleanup;
+    glGenTextures(1,&texture); glBindTexture(GL_TEXTURE_2D,texture);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,1,1,0,GL_RGBA,GL_FLOAT,NULL);
+    glGenFramebuffers(1,&fbo); glBindFramebuffer(GL_FRAMEBUFFER,fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,texture,0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE) goto cleanup;
+    glGenVertexArrays(1,&vao); glBindVertexArray(vao);
+    glViewport(0,0,1,1); glUseProgram(program);
+    {
+        /* Equal vertical resolution gives equal pixel budgets on 16:9
+         * and 32:9. Diagonal clipping preserves the motion direction. */
+        static const float cases[][4] = {
+            {1920,1080,0.01f,0.01f}, {3840,2160,0.01f,0.01f},
+            {7680,2160,0.01f,0.01f}, {640,360,0.0001f,0.0002f}
+        };
+        glUniform1i(glGetUniformLocation(program,"post_test"),1);
+        for (unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);++i) {
+            float w=cases[i][0],h=cases[i][1],x=cases[i][2],y=cases[i][3];
+            float length=hypotf(x*w,y*h),scale=fmaxf(1,h/1080);
+            float factor=fminf(1,8*scale/length),pixel[4]={0};
+            glUniform2f(glGetUniformLocation(program,"extent"),w,h);
+            glUniform2f(glGetUniformLocation(program,"velocity"),x,y);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+            if (glGetError()!=GL_NO_ERROR || fabsf(pixel[0]-x*factor)>1e-6f ||
+                fabsf(pixel[1]-y*factor)>1e-6f ||
+                fabsf(pixel[2]-24*scale)>1e-5f) {
+                fprintf(stderr,"Post scale case %u failed\n",i);
+                goto cleanup;
+            }
+        }
+        {
+            float sx=0,sy=0,r2=0,xx=0,yy=0;
+            glUniform1i(glGetUniformLocation(program,"post_test"),2);
+            for (int i=0;i<16;++i) {
+                float pixel[4]={0};
+                glUniform1i(glGetUniformLocation(program,"sample_index"),i);
+                glDrawArrays(GL_TRIANGLES,0,3);
+                glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+                float r=pixel[0]*pixel[0]+pixel[1]*pixel[1];
+                if (glGetError()!=GL_NO_ERROR || !isfinite(r) || r>1.0f)
+                    goto cleanup;
+                sx+=pixel[0]; sy+=pixel[1]; r2+=r;
+                xx+=pixel[0]*pixel[0]; yy+=pixel[1]*pixel[1];
+            }
+            if (fabsf(sx)>1e-5f || fabsf(sy)>1e-5f ||
+                fabsf(r2-8)>1e-4f || fabsf(xx-yy)>1.0f) {
+                fprintf(stderr,"Unbalanced bokeh disk\n");
+                goto cleanup;
+            }
+        }
+        {
+            static const float depths[]={0.5f,0.9f,0.99f,0.999f,1.0f};
+            float previous=1.0f;
+            glUniform1i(glGetUniformLocation(program,"post_test"),3);
+            for (unsigned i=0;i<sizeof(depths)/sizeof(depths[0]);++i) {
+                float pixel[4]={0};
+                glUniform2f(glGetUniformLocation(program,"extent"),depths[i],1);
+                glDrawArrays(GL_TRIANGLES,0,3);
+                glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+                float expected=fminf(0.0025f,fmaxf(0.00003f,(1-depths[i])*0.01f));
+                if (glGetError()!=GL_NO_ERROR || !isfinite(pixel[0]) ||
+                    fabsf(pixel[0]-expected)>1e-7f || pixel[0]>previous)
+                    goto cleanup;
+                previous=pixel[0];
+            }
+        }
+        glUniform1i(glGetUniformLocation(program,"post_test"),0);
+    }
+    for (unsigned p=0;p<sizeof(planes)/sizeof(planes[0]);++p) {
+        double n=planes[p][0], far=planes[p][1];
+        float a=(float)((far+n)/(n-far)), b=(float)(2*far*n/(n-far));
+        for (unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);++i) {
+            double d=cases[i][0], f=cases[i][1], strength=cases[i][2];
+            float depth=(float)(((-a*d+b)/d+1)*0.5);
+            float focus=(float)(((-a*f+b)/f+1)*0.5);
+            double radius=540*0.04*strength*fabs(1/d-1/f)/(1-0.025/f);
+            float pixel[4]={0};
+            glUniform4f(glGetUniformLocation(program,"projection_z"),a,b,-1,0);
+            glUniform1f(glGetUniformLocation(program,"depth"),depth);
+            glUniform1f(glGetUniformLocation(program,"focus"),focus);
+            glUniform1f(glGetUniformLocation(program,"scale"),540);
+            glUniform1f(glGetUniformLocation(program,"strength"),(float)strength);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+            if (glGetError()!=GL_NO_ERROR || !isfinite(pixel[0]) ||
+                !isfinite(pixel[1]) || !isfinite(pixel[2]) ||
+                fabs(pixel[0]-d)>0.001 || fabs(pixel[1]-f)>0.001 ||
+                fabs(pixel[2]-radius)>0.001) {
+                fprintf(stderr,"DOF case %u/%u: got %.6f %.6f %.6f expected %.6f %.6f %.6f\n",
+                        p,i,pixel[0],pixel[1],pixel[2],d,f,radius);
+                goto cleanup;
+            }
+        }
+    }
+    {
+        float p[16], eye[3];
+        if (!csb_v22_source_projection(224,136,p) ||
+            !csb_v22_projection_eye(p,eye)) goto cleanup;
+        for (unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);++i) {
+            double d=cases[i][0], f=cases[i][1], strength=cases[i][2];
+            double zd=eye[2]-d,zf=eye[2]-f;
+            float depth=(float)(0.5*((p[10]*zd+p[14])/(p[11]*zd+p[15])+1));
+            float focus=(float)(0.5*((p[10]*zf+p[14])/(p[11]*zf+p[15])+1));
+            float scale=540*fabsf(p[5]/p[11]), pixel[4]={0};
+            double radius=scale*0.04*strength*fabs(1/d-1/f)/(1-0.025/f);
+            glUniform4f(glGetUniformLocation(program,"projection_z"),p[10],p[14],p[11],p[15]);
+            glUniform1f(glGetUniformLocation(program,"depth"),depth);
+            glUniform1f(glGetUniformLocation(program,"focus"),focus);
+            glUniform1f(glGetUniformLocation(program,"scale"),scale);
+            glUniform1f(glGetUniformLocation(program,"strength"),(float)strength);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+            if (glGetError()!=GL_NO_ERROR || !isfinite(pixel[2]) ||
+                fabs(pixel[0]-d)>0.001 || fabs(pixel[1]-f)>0.001 ||
+                fabs(pixel[2]-radius)>0.03) {
+                fprintf(stderr,"Calibrated DOF case %u: %.6f %.6f %.6f expected %.6f %.6f %.6f\n",
+                    i,pixel[0],pixel[1],pixel[2],d,f,radius);
+                goto cleanup;
+            }
+        }
+    }
+    puts("CSB DOF GLSL: perspective distances and thin-lens radii passed");
+    result=0;
+cleanup:
+    if (context) {
+        glDeleteVertexArrays(1,&vao); glDeleteFramebuffers(1,&fbo);
+        glDeleteTextures(1,&texture); glDeleteProgram(program);
+        glDeleteShader(vs); glDeleteShader(fs);
+        SDL_GL_DestroyContext(context);
+    }
+    if (window) SDL_DestroyWindow(window);
+    SDL_Quit();
+    return result;
+}

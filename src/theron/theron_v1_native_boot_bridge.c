@@ -186,6 +186,15 @@ struct TheronV1NativeBootBridge {
     bool startup_low_us_wait_draw_active;
     bool startup_low_us_wait_bacd_active;
     bool startup_low_us_wait_nested_active;
+    bool startup_low_us_wait_finish_active;
+    bool startup_low_us_wait_bitmap_active;
+    bool startup_low_us_wait_tile_active;
+    bool startup_low_us_wait_planes_active;
+    bool startup_low_us_wait_address_active;
+    bool startup_low_us_wait_vdc_active;
+    bool startup_low_us_wait_cursor_active;
+    bool startup_low_us_wait_row_active, startup_low_us_wait_row_resume_active;
+    bool startup_low_us_wait_row_skip_active;
     bool startup_low_us_collision_far, startup_display_glyph_far, startup_us_display_caller;
     bool startup_low_us_next_inline;
     bool startup_low_us_draw_active, startup_low_jp_draw_active;
@@ -2145,6 +2154,16 @@ static bool startup_wait_instruction(TheronV1NativeBootBridge *b,
                 if (io->peek(io->context,startup_stack(c->core.sp,i+3u))!=frame[i])
                     return false;
         }
+        bool low_us_nested_wait=b->startup_low_us_resume && !jp &&
+            bus->mpr[6]==0x6a && ret==0xcaceu && c->core.sp==0xe8u;
+        if(low_us_nested_wait) {
+            static const uint8_t frame[]={0xba,0xc6,0xbf,0xdb,0x7d,0x45,0x6f,0xce,
+                0x7d,0x45,0xbc,0xcc,0x7d,0x45,
+                0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+            for(unsigned i=0;i<sizeof frame;i++)
+                if(io->peek(io->context,startup_stack(c->core.sp,i+3u))!=frame[i])
+                    return false;
+        }
         bool low_us_wait=b->startup_low_us_resume && !jp &&
             bus->mpr[6]==0x6a && ret==0x48bau;
         if (low_us_wait) {
@@ -2163,7 +2182,7 @@ static bool startup_wait_instruction(TheronV1NativeBootBridge *b,
             gr_word(bus,0x21ebu,0xc6a7u) && gr_word(bus,0x21edu,0xdbacu);
         bool low_jp_wait=jp && b->startup_low_jp_resume &&
             ret==0x48b4u && c->core.sp==0xe7u && gr_low_jp_48b0_frame(bus);
-        if (!target_wait && !low_us_wait && !low_jp_wait && !low_jp_display_wait && !low_jp_c643_wait && ret!=(jp?0xd87au:0xd8b5u) && ret!=(jp?0xd893u:0xd8ceu) &&
+        if (!target_wait && !low_us_wait && !low_us_nested_wait && !low_jp_wait && !low_jp_display_wait && !low_jp_c643_wait && ret!=(jp?0xd87au:0xd8b5u) && ret!=(jp?0xd893u:0xd8ceu) &&
             ret!=0xd636u && ret!=0xd648u && ret!=(jp?0xd9e8u:0xda23u) &&
             ret!=(jp?0xd9fdu:0xda38u))
             return false;
@@ -2506,6 +2525,14 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
             }
             else if (b->startup_far_source.jp && c.core.pc==0xd221u) {
                 b->startup_low_jp_resume=true;
+                b->startup_phase=START_IDLE;
+            }
+            else if (!b->startup_far_source.jp && c.core.pc==0xd22fu) {
+                b->startup_low_us_resume=true;
+                b->startup_phase=START_IDLE;
+            }
+            else if (!b->startup_far_source.jp && c.core.pc==0xd765u) {
+                b->startup_low_us_resume=true;
                 b->startup_phase=START_IDLE;
             }
             else if (b->startup_far_source.jp && c.core.pc==0xd765u) {
@@ -2959,7 +2986,7 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
                 h->bus.mpr[6]==0x6au) {
                 b->startup_low_jp_restore=false; b->startup_phase=START_IDLE;
             } else if (b->startup_low_us_restore &&
-                (c.core.pc==0xda3au || c.core.pc==0xda47u || c.core.pc==0xd9d4u ||
+                (c.core.pc==0xcac4u || c.core.pc==0xcac9u || c.core.pc==0xda3au || c.core.pc==0xda47u || c.core.pc==0xd9d4u ||
                  c.core.pc==0xdb1au || c.core.pc==0xdb3du || c.core.pc==0xdb44u || c.core.pc==0xdb98u || c.core.pc==0xdbbbu || c.core.pc==0xdbd8u) && h->bus.mpr[6]==0x6au) {
                 b->startup_low_us_restore=false; b->startup_low_us_resume=true;
                 b->startup_phase=START_IDLE;
@@ -3321,6 +3348,17 @@ static void observe_gameplay_entry(TheronV1NativeBootBridge *b)
 bool theron_v1_native_boot_bridge_gameplay_ready(const TheronV1NativeBootBridge *b)
 {
     return b && !b->failed && !b->boundary && (b->gameplay_ready || gameplay_entry(b));
+}
+
+/* The selected tile routines remap MPR5 while retaining the
+ * wait caller's original bank and outer frame. */
+static bool lub_wait_scene_frame(TheronV1SceneColdMappedBus *bus,
+    const TheronV1ColdCpu *cpu)
+{
+    if (!bus || bus->mpr[5]<0x68u || bus->mpr[5]>0x87u) return false;
+    TheronV1SceneColdMappedBus anchor=*bus;
+    anchor.mpr[5]=0x70u;
+    return lub_wait_zero_frame(&anchor,cpu);
 }
 
 TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBridge *b,uint64_t budget)
@@ -3818,7 +3856,13 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->startup_low_jp_resume && !b->startup_scene_active &&
             !b->borrowed_game_irq && !t->service_wait && !t->pending_master &&
             ((h->cpu.pc>=0xb9a1u && h->cpu.pc<=0xb9ccu) ||
-             (h->cpu.pc>=0xba05u && h->cpu.pc<=0xba49u))) {
+             (h->cpu.pc>=0xba05u && h->cpu.pc<=0xba49u &&
+              (theron_v1_selected_pixel_low_jp_draw_shift(&h->bus) ||
+               theron_v1_startup_4e2c_pixel_frame(&h->bus) ||
+               theron_v1_startup_jp_shape_frame(&h->bus) ||
+               theron_v1_startup_low_jp_48_bitmap_frame(&h->bus) ||
+               (h->bus.mpr[6]==0x6bu &&
+                theron_v1_selected_bitmap_frame(&h->bus,true)))))) {
             if (h->cpu.pc==0xb9bcu || h->cpu.pc==0xb9c5u) {
                 if (!theron_v1_selected_pixel_transfer_begin(&b->tia,
                         &b->startup_pixel_source,&h->bus,&h->cpu,
@@ -3831,6 +3875,53 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     &h->bus,&h->cpu,&cycles) || !cycles) return boundary(b,0);
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master && h->bus.mpr[5]==0x70u &&
+            h->bus.mpr[6]==0x69u && (h->cpu.sp>=0xe0u && h->cpu.sp<=0xe4u) &&
+            h->cpu.pc>=0x59a3u && h->cpu.pc<=0x59b6u &&
+            startup_jp_stack_word(&h->bus,0x21e3u,0x4b2cu) &&
+            startup_jp_stack_word(&h->bus,0x21e6u,0x4621u)) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (theron_v1_native_scene_main_step(&b->game.scene_main_source,
+                    &h->bus,&h->cpu,&cycles)!=THERON_NATIVE_MAIN_STEP || !cycles)
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master && h->bus.mpr[6]==0x69u &&
+            h->cpu.pc==0x4b9au && h->cpu.sp==0xe2u &&
+            startup_jp_stack_word(&h->bus,0x21e3u,0x4b2cu) &&
+            startup_jp_stack_word(&h->bus,0x21e6u,0x4621u)) {
+            static const uint8_t code[]={0xba,0x68,0xda,0x34,0x7b,0xff,0x60};
+            for(unsigned i=0;i<sizeof code;i++) {
+                uint8_t v=0;
+                if (!theron_v1_scene_cold_bus_read(&h->bus,(uint16_t)(0x4b94u+i),&v) ||
+                    v!=code[i]) return boundary(b,0);
+            }
+            unsigned cycles=0; uint8_t prior=h->cpu.p,lo,hi;
+            if (!gr_pop(&h->bus,&h->cpu,&lo) || !gr_pop(&h->bus,&h->cpu,&hi))
+                return boundary(b,0);
+            h->cpu.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u);
+            cycles=7; b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master && h->bus.mpr[6]==0x69u &&
+            h->cpu.pc==0x4b2du && h->cpu.sp==0xe4u &&
+            startup_jp_stack_word(&h->bus,0x21e6u,0x4621u)) {
+            static const uint8_t call[]={0x20,0xdf,0xc1};
+            if (!gr_code(&h->bus,0x4b2du,call,sizeof call) ||
+                !gr_jsr(&h->bus,&h->cpu,0xc1dfu)) return boundary(b,0);
+            b->previous=h->cpu.p;
+            b->remaining=(uint64_t)7u*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
         /* The low-JP bitmap returns to its rectangle loop with the
@@ -4014,6 +4105,21 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
             b->startup_low_jp_resume && !b->startup_scene_active &&
             !b->borrowed_game_irq && !t->service_wait && !t->pending_master &&
+            (h->cpu.pc==0x4b8bu || h->cpu.pc==0x4b8du ||
+             h->cpu.pc==0x4b90u || h->cpu.pc==0x4b92u ||
+             (h->cpu.pc>=0x44fbu && h->cpu.pc<=0x4504u &&
+              gr_word(&h->bus,0x21e1u,0x4b8fu))) &&
+            gr_word(&h->bus,0x21e3u,0x4b2cu)) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (!gr_low_jp_4b8b_step(&h->bus,&h->cpu,&cycles) || !cycles)
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            b->startup_low_jp_resume && !b->startup_scene_active &&
+            !b->borrowed_game_irq && !t->service_wait && !t->pending_master &&
             (((h->cpu.pc>=0x4505u && h->cpu.pc<=0x450eu) ||
               (h->cpu.pc>=0x44fbu && h->cpu.pc<=0x4504u) ||
               (h->cpu.pc>=0x48a8u && h->cpu.pc<=0x48adu))) &&
@@ -4025,10 +4131,17 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The bitmap's far return can relinquish the resume owner.
+         * Reacquire it only from the authenticated $4B1C BSR frame. */
         if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
-            b->startup_low_jp_resume && !b->startup_scene_active &&
-            !b->borrowed_game_irq && !t->service_wait && !t->pending_master &&
-            (h->cpu.pc==0x4b29u || h->cpu.pc==0x4b0cu ||
+            (b->startup_low_jp_resume ||
+             (b->startup_far_source.jp && h->cpu.pc==0x4b1cu &&
+              h->cpu.sp==0xe2u && h->bus.mpr[6]==0x69u &&
+              gr_word(&h->bus,0x21e3u,0x4b2au))) &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            (h->cpu.pc==0x4b1cu || h->cpu.pc==0x4b2bu ||
+             h->cpu.pc==0x4b29u || h->cpu.pc==0x4b0cu ||
              h->cpu.pc==0x4b0eu || h->cpu.pc==0x4b3fu ||
              h->cpu.pc==0x4b40u || h->cpu.pc==0x4b41u ||
              h->cpu.pc==0x4b44u || h->cpu.pc==0x4b46u ||
@@ -4037,6 +4150,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             unsigned cycles=0; uint8_t prior=h->cpu.p;
             if (!gr_low_jp_4b29_step(&h->bus,&h->cpu,&cycles) || !cycles)
                 return boundary(b,0);
+            b->startup_low_jp_resume=true;
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
@@ -6533,7 +6647,27 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             return THERON_BOOT_BRIDGE_STEP;
         }
         if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            !b->startup_far_source.jp && b->startup_low_us_resume &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            (h->cpu.pc==0xc6bbu || h->cpu.pc==0xc6beu ||
+             h->cpu.pc==0xc650u || h->cpu.pc==0xc6c1u || h->cpu.pc==0xc6c8u) &&
+            gr_word(&h->bus,0x21edu,0xdbbfu) &&
+            (h->cpu.pc!=0xc650u || h->cpu.sp==0xeau)) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (!gr_low_us_c6bb_step(&h->bus,&h->cpu,&cycles) || !cycles)
+                return boundary(b,0);
+            if (h->cpu.pc==0xc12cu) b->startup_low_us_resume=false;
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
             b->startup_low_us_resume && !b->startup_far_source.jp &&
+            !b->startup_low_us_wait_tile_active && !b->startup_low_us_wait_planes_active &&
+            !b->startup_low_us_wait_address_active && !b->startup_low_us_wait_vdc_active &&
+            !b->startup_low_us_wait_cursor_active &&
+            !b->startup_low_us_wait_row_active && !b->startup_low_us_wait_row_resume_active &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master &&
             (h->cpu.pc==0xc650u || h->cpu.pc==0xc661u ||
@@ -6543,8 +6677,66 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             unsigned cycles=0; uint8_t prior=h->cpu.p;
             if (!lub_wait_clip_sub_step(&h->bus,&h->cpu,&cycles) || !cycles)
                 return boundary(b,0);
-            if (h->cpu.pc==0xc12cu || h->cpu.pc==0xc66bu || h->cpu.pc==0x5b62u)
+            if (h->cpu.pc==0xc12cu || h->cpu.pc==0xc66bu)
                 b->startup_low_us_resume=false;
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_low_us_resume &&
+            !b->startup_far_source.jp && !b->startup_scene_active &&
+            !b->borrowed_game_irq && !t->service_wait && !t->pending_master &&
+            theron_v1_startup_5be4_pose_child_owns(&h->bus,&h->cpu,false)) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (!theron_v1_startup_5be4_pose_child_step(&h->bus,&h->cpu,&cycles,false) || !cycles)
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            b->startup_low_us_resume && !b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master && h->bus.mpr[6]==0x6au &&
+            h->cpu.pc>=0x5bc8u && h->cpu.pc<=0x5c74u) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (!theron_v1_startup_5be4_step(&h->bus,&h->cpu,&cycles,false) || !cycles)
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            b->startup_low_us_resume && !b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            h->bus.mpr[6]==0x6au && h->cpu.pc>=0x5b62u && h->cpu.pc<=0x5b98u) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (!theron_v1_startup_5b60_step(&h->bus,&h->cpu,&cycles,false) || !cycles)
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_low_us_resume &&
+            !b->startup_far_source.jp && !b->startup_scene_active &&
+            !b->borrowed_game_irq && !t->service_wait && !t->pending_master &&
+            h->cpu.pc==0xcabfu && h->cpu.sp==0xeau) {
+            b->startup_low_us_resume=false;
+            b->startup_saved_mpr6=h->bus.mpr[6];
+            b->startup_phase=START_FAR;
+            TheronV1BootBridgeResult q;
+            if (!step_startup_scene(b,&q)) return boundary(b,0);
+            return q;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_low_us_resume &&
+            !b->startup_far_source.jp && !b->startup_scene_active &&
+            !b->borrowed_game_irq && !t->service_wait && !t->pending_master &&
+            ((h->cpu.pc>=0xc680u && h->cpu.pc<=0xc6b8u && h->cpu.sp==0xecu) ||
+             (h->cpu.pc==0xcabfu && h->cpu.sp==0xeau) ||
+             (h->cpu.pc>=0x5111u && h->cpu.pc<=0x5117u && h->cpu.sp==0xeau))) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (!lub_wait_clip_sub_return(&h->bus,&h->cpu,&cycles)) return boundary(b,0);
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
@@ -6577,9 +6769,93 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 b->startup_low_us_resume=false;
                 b->startup_low_us_restore=true;
                 b->startup_phase=START_FAR;
-            } else if (h->cpu.pc==0xc650u || h->cpu.pc==0xc661u ||
-                       h->cpu.pc==0xdbb6u)
+            } else if (h->cpu.pc==0xdbb6u)
                 b->startup_low_us_resume=false;
+            /* Keep the resume owner for the C650/C661 subcall. */
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            b->startup_low_us_resume && !b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master && h->bus.mpr[6]==0x6bu &&
+            gr_low_us_d22f_outer(&h->bus) &&
+            (h->cpu.pc==0x46d8u || (h->cpu.pc>=0x46dau && h->cpu.pc<=0x4706u) ||
+             (h->cpu.pc>=0x44edu && h->cpu.pc<=0x44f6u))) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p,sp=h->cpu.sp;
+            bool scan=h->cpu.pc>=0x46dau && h->cpu.pc<=0x46ffu;
+            bool mapper=h->cpu.pc>=0x44edu && h->cpu.pc<=0x44f6u;
+            bool entry=h->cpu.pc>=0x46ffu && h->cpu.pc<=0x4706u;
+            bool direct3=gr_word(&h->bus,0x21e4u,0xd232u) &&
+                ((scan && sp==0xe3u) || (mapper && sp>=0xdfu && sp<=0xe1u));
+            bool direct2=gr_word(&h->bus,0x21e3u,0xd244u) &&
+                ((scan && sp==0xe2u) || (mapper && sp>=0xdeu && sp<=0xe0u));
+            bool wrap2=gr_word(&h->bus,0x21e3u,0xd250u) &&
+                ((scan && sp==0xdfu) || (mapper && sp>=0xdbu && sp<=0xddu) ||
+                 (entry && sp>=0xe1u && sp<=0xe2u));
+            bool wrap5=!gr_word(&h->bus,0x21e1u,0xd25cu) &&
+                gr_word(&h->bus,0x21e6u,0x4627u) &&
+                ((scan && sp==0xe2u) || (mapper && sp>=0xdeu && sp<=0xe0u) ||
+                 (entry && sp>=0xe4u && sp<=0xe5u));
+            bool ok=h->cpu.pc==0x46d8u ? gr_low_us_d22f_step(&h->bus,&h->cpu,&cycles) :
+                direct3 || direct2 ? theron_v1_startup_46ff_direct_step(
+                    &h->bus,&h->cpu,&cycles,direct3?0xe3u:0xe2u) :
+                wrap2 || wrap5 ? theron_v1_startup_46ff_wrapped_step(
+                    &h->bus,&h->cpu,&cycles,wrap2?0xe2u:0xe5u) :
+                theron_v1_startup_46f9_step(&h->bus,&h->cpu,&cycles,false);
+            if (!ok || !cycles) return boundary(b,0);
+            if (h->cpu.pc==0x4628u) {
+                b->startup_low_us_resume=false; b->startup_low_us_restore=true;
+                b->startup_saved_mpr6=0x6au; b->startup_phase=START_RESTORE;
+            }
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            b->startup_low_us_resume && !b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master && h->bus.mpr[6]==0x6bu &&
+            h->cpu.pc>=0xd22fu && h->cpu.pc<=0xd276u) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (!gr_low_us_d22f_step(&h->bus,&h->cpu,&cycles) || !cycles)
+                return boundary(b,0);
+            if (h->cpu.pc==0x4628u) {
+                b->startup_low_us_resume=false; b->startup_low_us_restore=true;
+                b->startup_saved_mpr6=0x6au; b->startup_phase=START_RESTORE;
+            }
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            b->startup_low_us_resume && !b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master && h->bus.mpr[6]==0x6du &&
+            h->cpu.pc>=0xd749u && h->cpu.pc<=0xd767u) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (!gr_low_us_d765_step(&h->bus,&h->cpu,&cycles) || !cycles)
+                return boundary(b,0);
+            if (h->cpu.pc==0x4628u) {
+                b->startup_low_us_resume=false; b->startup_low_us_restore=true;
+                b->startup_saved_mpr6=0x6au; b->startup_phase=START_RESTORE;
+            }
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_phase!=START_WAIT &&
+            !b->startup_far_source.jp && b->startup_low_us_resume &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            (h->cpu.pc==0xcac9u || h->cpu.pc==0xcaccu || h->cpu.pc==0xcacfu)) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (!gr_low_us_cac9_step(&h->bus,&h->cpu,&cycles) || !cycles)
+                return boundary(b,0);
+            if (h->cpu.pc==0x452cu) {
+                b->startup_wait_resume=START_IDLE; b->startup_phase=START_WAIT;
+            }
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
@@ -6588,6 +6864,14 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->startup_low_us_resume && !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master) {
             unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (h->cpu.pc==0xcac4u && h->cpu.sp==0xeau &&
+                h->bus.mpr[6]==0x6au) {
+                b->startup_low_us_resume=false;
+                b->startup_saved_mpr6=0x6au; b->startup_phase=START_FAR;
+                TheronV1BootBridgeResult q;
+                if (!step_startup_scene(b,&q)) return boundary(b,0);
+                return q;
+            }
             if (b->startup_low_us_restore && h->cpu.sp==0xe7u &&
                 h->cpu.pc>=0xcc89u && h->cpu.pc<=0xcca9u &&
                 theron_v1_native_game_command_us_cc85_frame(&h->bus,h->cpu.sp,2u)) {
@@ -6698,6 +6982,236 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
                 return THERON_BOOT_BRIDGE_STEP;
             }
+            /* The bounds continuation retains the wait caller's $C1E4
+             * return. Qualify its outer frame while the finish helper
+             * temporarily pushes its own return words. */
+            if (b->startup_low_us_wait_row_skip_active) {
+                if (!lub_wait_scene_frame(&h->bus,&h->cpu) ||
+                    !lub_word(&h->bus,0x21e4u,0xc1f3u) ||
+                    !lub_eq(&h->bus,0x21e6u,0x70u)) return boundary(b,0);
+                TheronV1NativeBitmapSetupResult r=
+                    theron_v1_native_scene_bitmap_setup_step(
+                        &b->game.scene_bitmap_setup,&h->bus,&h->cpu,&cycles);
+                if (r==THERON_NATIVE_BITMAP_SETUP_INVALID ||
+                    r==THERON_NATIVE_BITMAP_SETUP_TILE || !cycles)
+                    return boundary(b,0);
+                if (h->cpu.pc==0xc540u) {
+                    b->startup_low_us_wait_row_skip_active=false;
+                    b->startup_low_us_wait_row_resume_active=true;
+                }
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+            if (b->startup_low_us_wait_row_resume_active) {
+                if (!lub_wait_scene_frame(&h->bus,&h->cpu) ||
+                    !lub_word(&h->bus,0x21e4u,0xc1f3u) ||
+                    !lub_eq(&h->bus,0x21e6u,0x70u)) return boundary(b,0);
+                TheronV1NativeRowResumeResult r=theron_v1_native_scene_row_resume_step(
+                    &b->game.scene_row_resume,&h->bus,&h->cpu,&cycles);
+                if (r==THERON_NATIVE_ROW_RESUME_INVALID || !cycles) return boundary(b,0);
+                if (r==THERON_NATIVE_ROW_RESUME_ROW) {
+                    if (h->cpu.pc!=0xc518u) return boundary(b,0);
+                    b->startup_low_us_wait_row_resume_active=false;
+                    b->startup_low_us_wait_bitmap_active=true;
+                } else if (r==THERON_NATIVE_ROW_RESUME_SKIP) {
+                    if (h->cpu.pc!=0xc597u) return boundary(b,0);
+                    b->startup_low_us_wait_row_resume_active=false;
+                    b->startup_low_us_wait_row_skip_active=true;
+                } else if (r==THERON_NATIVE_ROW_RESUME_RETURN) {
+                    if (h->cpu.pc!=0xc1f4u || h->cpu.sp!=0xe5u) return boundary(b,0);
+                    b->startup_low_us_wait_row_resume_active=false;
+                    b->startup_low_us_wait_nested_active=true;
+                }
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+            if (b->startup_low_us_wait_row_active) {
+                /* The row callback temporarily maps MPR6 to D.
+                 * Validate the enclosing wait frame with its saved mapping;
+                 * the row owner checks the live callback and trampoline. */
+                TheronV1SceneColdMappedBus anchor=h->bus;
+                if (anchor.mpr[6]==0x6du &&
+                    ((h->cpu.pc>=0x45e3u && h->cpu.pc<0x4630u) ||
+                     (h->cpu.pc>=0xd64du && h->cpu.pc<0xd6edu)))
+                    anchor.mpr[6]=0x69u;
+                if (!lub_wait_scene_frame(&anchor,&h->cpu) ||
+                    !lub_word(&h->bus,0x21e4u,0xc1f3u) ||
+                    !lub_eq(&h->bus,0x21e6u,0x70u)) return boundary(b,0);
+                TheronV1NativeRowCallResult r=theron_v1_native_scene_row_call_step(
+                    &b->game.scene_row_call,&h->bus,&h->cpu,&cycles);
+                if (r==THERON_NATIVE_ROW_CALL_INVALID || !cycles) return boundary(b,0);
+                if (r==THERON_NATIVE_ROW_CALL_TILE) {
+                    if (h->cpu.pc!=0xc522u) return boundary(b,0);
+                    b->startup_low_us_wait_row_active=false;
+                    b->startup_low_us_wait_tile_active=true;
+                } else if (r==THERON_NATIVE_ROW_CALL_RETURN) {
+                    if (h->cpu.pc!=0xc52eu) return boundary(b,0);
+                    b->startup_low_us_wait_row_active=false;
+                    b->startup_low_us_wait_row_resume_active=true;
+                } else if (r==THERON_NATIVE_ROW_CALL_FAR) return boundary(b,0);
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+            if (b->startup_low_us_wait_cursor_active) {
+                if (!lub_wait_scene_frame(&h->bus,&h->cpu) ||
+                    !lub_word(&h->bus,0x21e4u,0xc1f3u) ||
+                    !lub_eq(&h->bus,0x21e6u,0x70u))
+                    return boundary(b,0);
+                TheronV1NativeTileCursorResult r=
+                    theron_v1_native_scene_tile_cursor_step(
+                        &b->game.scene_tile_cursor,&h->bus,&h->cpu,&cycles);
+                if (r==THERON_NATIVE_TILE_CURSOR_INVALID || !cycles)
+                    return boundary(b,0);
+                if (r==THERON_NATIVE_TILE_CURSOR_RETURN) {
+                    if (h->cpu.pc!=0xc525u) return boundary(b,0);
+                    b->startup_low_us_wait_cursor_active=false;
+                    b->startup_low_us_wait_row_active=true;
+                }
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+            if (b->startup_low_us_wait_vdc_active) {
+                /* The kernel calls the source-qualified MPR5 mapper.
+                 * The mapped bank may change until its RTS. */
+                if (h->cpu.pc>=0x4501u && h->cpu.pc<=0x450au) {
+                    if (!lub_wait_scene_frame(&h->bus,&h->cpu) ||
+                        !lub_word(&h->bus,0x21e4u,0xc1f3u) ||
+                        !lub_eq(&h->bus,0x21e6u,0x70u))
+                        return boundary(b,0);
+                    TheronV1NativeTilePlanesResult mr=
+                        theron_v1_native_scene_tile_planes_step(
+                            &b->game.scene_tile_planes,&h->bus,&h->cpu,&cycles);
+                    if (mr==THERON_NATIVE_TILE_PLANES_INVALID || !cycles)
+                        return boundary(b,0);
+                    b->previous=prior;
+                    b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                    return THERON_BOOT_BRIDGE_STEP;
+                }
+
+                if (!lub_wait_scene_frame(&h->bus,&h->cpu) ||
+                    !lub_word(&h->bus,0x21e4u,0xc1f3u) ||
+                    !lub_eq(&h->bus,0x21e6u,0x70u))
+                    return boundary(b,0);
+                TheronV1NativeVdcKernelResult r=
+                    theron_v1_native_scene_vdc_kernel_step(
+                        &b->game.scene_vdc_kernel,&h->bus,&h->cpu,&cycles);
+                if (r==THERON_NATIVE_VDC_KERNEL_INVALID || !cycles)
+                    return boundary(b,0);
+                if (r==THERON_NATIVE_VDC_KERNEL_DONE) {
+                    if (h->cpu.pc!=0xc71au) return boundary(b,0);
+                    b->startup_low_us_wait_vdc_active=false;
+                    b->startup_low_us_wait_cursor_active=true;
+                }
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+            if (b->startup_low_us_wait_address_active) {
+                if (!lub_wait_scene_frame(&h->bus,&h->cpu) ||
+                    !lub_word(&h->bus,0x21e4u,0xc1f3u) ||
+                    !lub_eq(&h->bus,0x21e6u,0x70u))
+                    return boundary(b,0);
+                TheronV1NativeTileAddressResult r=
+                    theron_v1_native_scene_tile_address_step(
+                        &b->game.scene_tile_address,&h->bus,&h->cpu,&cycles);
+                if (r==THERON_NATIVE_TILE_ADDRESS_INVALID || !cycles)
+                    return boundary(b,0);
+                if (r==THERON_NATIVE_TILE_ADDRESS_TRANSFER) {
+                    if (h->cpu.pc!=0xc70du) return boundary(b,0);
+                    b->startup_low_us_wait_address_active=false;
+                    b->startup_low_us_wait_vdc_active=true;
+                }
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+            if (b->startup_low_us_wait_planes_active) {
+                if (!lub_wait_scene_frame(&h->bus,&h->cpu) ||
+                    !lub_word(&h->bus,0x21e4u,0xc1f3u) ||
+                    !lub_eq(&h->bus,0x21e6u,0x70u))
+                    return boundary(b,0);
+                TheronV1NativeTilePlanesResult r=
+                    theron_v1_native_scene_tile_planes_step(
+                        &b->game.scene_tile_planes,&h->bus,&h->cpu,&cycles);
+                if (r==THERON_NATIVE_TILE_PLANES_INVALID || !cycles)
+                    return boundary(b,0);
+                if (r==THERON_NATIVE_TILE_PLANES_READY) {
+                    if (h->cpu.pc!=0xc6b2u) return boundary(b,0);
+                    b->startup_low_us_wait_planes_active=false;
+                    b->startup_low_us_wait_address_active=true;
+                }
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+            if (b->startup_low_us_wait_tile_active) {
+                if (!lub_wait_scene_frame(&h->bus,&h->cpu) ||
+                    !lub_word(&h->bus,0x21e4u,0xc1f3u) ||
+                    !lub_eq(&h->bus,0x21e6u,0x70u))
+                    return boundary(b,0);
+                TheronV1NativeTileEntryResult r=
+                    theron_v1_native_scene_tile_entry_step(
+                        &b->game.scene_tile_entry,&h->bus,&h->cpu,&cycles);
+                if (r==THERON_NATIVE_TILE_ENTRY_INVALID || !cycles)
+                    return boundary(b,0);
+                if (r==THERON_NATIVE_TILE_ENTRY_EMPTY ||
+                    r==THERON_NATIVE_TILE_ENTRY_PLANES) {
+                    if (h->cpu.pc!=(r==THERON_NATIVE_TILE_ENTRY_EMPTY ? 0xc612u : 0xc64du))
+                        return boundary(b,0);
+                    b->startup_low_us_wait_tile_active=false;
+                    if (r==THERON_NATIVE_TILE_ENTRY_PLANES)
+                        b->startup_low_us_wait_planes_active=true;
+                }
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+            if (b->startup_low_us_wait_bitmap_active) {
+                if (!lub_wait_scene_frame(&h->bus,&h->cpu) ||
+                    !lub_word(&h->bus,0x21e4u,0xc1f3u) ||
+                    !lub_eq(&h->bus,0x21e6u,0x70u))
+                    return boundary(b,0);
+                TheronV1NativeBitmapSetupResult r=
+                    theron_v1_native_scene_bitmap_setup_step(
+                        &b->game.scene_bitmap_setup,&h->bus,&h->cpu,&cycles);
+                if (r==THERON_NATIVE_BITMAP_SETUP_INVALID || !cycles)
+                    return boundary(b,0);
+                if (r==THERON_NATIVE_BITMAP_SETUP_TILE) {
+                    if (h->cpu.pc!=0xc522u || h->cpu.sp!=0xe1u)
+                        return boundary(b,0);
+                    b->startup_low_us_wait_bitmap_active=false;
+                    b->startup_low_us_wait_tile_active=true;
+                }
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+            if (b->startup_low_us_wait_finish_active) {
+                TheronV1ColdCpu anchor=h->cpu;
+                anchor.pc=0xc3f6u;
+                anchor.sp=0xe4u;
+                if (!b->startup_low_us_wait_nested_active ||
+                    !lub_wait_clip_bounds_frame(&h->bus,&anchor))
+                    return boundary(b,0);
+                TheronV1NativeSceneClipFinishResult r=
+                    theron_v1_native_scene_clip_finish_step(
+                        &b->game.scene_clip_finish,&h->bus,&h->cpu,&cycles);
+                if (r==THERON_NATIVE_CLIP_FINISH_INVALID || !cycles)
+                    return boundary(b,0);
+                if (r==THERON_NATIVE_CLIP_FINISH_REJECT ||
+                    r==THERON_NATIVE_CLIP_FINISH_DRAW) {
+                    if (h->cpu.pc!=0xc1e5u || h->cpu.sp!=0xe6u)
+                        return boundary(b,0);
+                    b->startup_low_us_wait_finish_active=false;
+                }
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
             if (b->startup_low_us_wait_nested_active &&
                 ((h->cpu.pc>=0xc3a8u && h->cpu.pc<=0xc3f6u) ||
                  (h->cpu.pc>=0xc2bfu && h->cpu.pc<=0xc2d1u))) {
@@ -6714,7 +7228,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                         (h->cpu.pc!=0xc3f8u || h->cpu.sp!=0xe4u))
                         return boundary(b,0);
                     if (r==THERON_NATIVE_CLIP_BOUNDS_CONTINUE)
-                        b->startup_low_us_wait_nested_active=false;
+                        b->startup_low_us_wait_finish_active=true;
                 }
                 b->previous=prior;
                 b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
@@ -6737,6 +7251,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 uint16_t pc=h->cpu.pc;
                 if (!lub_wait_clip_caller_step(&h->bus,&h->cpu,&cycles) || !cycles)
                     return boundary(b,0);
+                if (pc==0xc1f1u && h->cpu.pc==0xc515u && h->cpu.sp==0xe3u)
+                    b->startup_low_us_wait_bitmap_active=true;
                 if (pc==0xc1f1u || pc==0x4918u || (pc==0x59b8u && h->cpu.pc!=0x4917u))
                     b->startup_low_us_wait_nested_active=false;
                 if (pc==0x4918u && h->cpu.pc==0x4628u && h->cpu.sp==0xebu &&
@@ -7309,6 +7825,348 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* The low-bank bitmap's saved Y and $4B2C frame remain below
+         * the horizontal writer and its stride helpers. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            h->bus.mpr[5]==0x70u && h->bus.mpr[6]==0x69u &&
+            startup_jp_stack_word(&h->bus,0x21e3u,0x4b2cu) &&
+            startup_jp_stack_word(&h->bus,0x21e6u,0x4621u) &&
+            (startup_jp_stack_word(&h->bus,0x21deu,0xba85u) ||
+             startup_jp_stack_word(&h->bus,0x21deu,0xba93u)) &&
+            startup_jp_stack_word(&h->bus,0x21dcu,0xbaceu) &&
+            ((h->cpu.sp==0xdbu && h->cpu.pc>=0xbae5u && h->cpu.pc<0xbb5du) ||
+             (h->cpu.sp==0xd9u && h->cpu.pc>=0xb8a9u && h->cpu.pc<=0xb8c2u &&
+              (startup_jp_stack_word(&h->bus,0x21dau,0xbae1u) ||
+               startup_jp_stack_word(&h->bus,0x21dau,0xb8f4u) ||
+               startup_jp_stack_word(&h->bus,0x21dau,0xb908u))))) {
+            const TheronV1NativeSceneMainSource *source=&b->game.scene_main_source;
+            unsigned off=(uint16_t)(h->cpu.pc-0xbae5u), cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (off==3u || off==12u || off==102u || off==111u) {
+                if (!theron_v1_native_scene_horizontal_transfer_begin(source,&b->tia,
+                        &h->bus,&h->cpu,b->speed==THERON_CPU_CLOCK_HIGH?3u:12u))
+                    return boundary(b,0);
+                return step_loaded_tia(b,budget);
+            }
+            TheronV1NativeSceneMainResult r=h->cpu.pc>=0xbae5u ?
+                theron_v1_native_scene_horizontal_step(source,&h->bus,&h->cpu,&cycles) :
+                theron_v1_native_scene_main_step(source,&h->bus,&h->cpu,&cycles);
+            if (r!=THERON_NATIVE_MAIN_STEP || !cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* The second outline's horizontal writer retains a deeper far frame.
+         * Resume its caller and clock its block transfers through the shared owner. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            theron_v1_startup_bacf_owns(&h->bus,&h->cpu)) {
+            const TheronV1NativeSceneMainSource *source=&b->game.scene_main_source;
+            uint16_t pc=h->cpu.pc;
+            unsigned cycles=0, ratio=b->speed==THERON_CPU_CLOCK_HIGH?3u:12u;
+            uint8_t prior=h->cpu.p;
+            if (pc>=0xbae5u && pc<0xbb5du) {
+                unsigned off=pc-0xbae5u;
+                if (off==3u || off==12u || off==102u || off==111u) {
+                    if (!theron_v1_native_scene_horizontal_transfer_begin(
+                        source,&b->tia,&h->bus,&h->cpu,ratio)) return boundary(b,0);
+                    return step_loaded_tia(b,budget);
+                }
+                if (theron_v1_native_scene_horizontal_step(source,&h->bus,&h->cpu,
+                        &cycles)!=THERON_NATIVE_MAIN_STEP) return boundary(b,0);
+            } else if (pc>=0xb8b7u && pc<=0xb8c2u) {
+                if (theron_v1_native_scene_main_step(source,&h->bus,&h->cpu,
+                        &cycles)!=THERON_NATIVE_MAIN_STEP) return boundary(b,0);
+            } else if (!theron_v1_startup_bacf_step(&h->bus,&h->cpu,&cycles))
+                return boundary(b,0);
+            if (!cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*ratio;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* The horizontal caller retains the second record return above
+         * the low-bank bitmap frame. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            h->bus.mpr[5]==0x70u && h->bus.mpr[6]==0x69u &&
+            startup_jp_stack_word(&h->bus,0x21deu,0xba93u) &&
+            startup_jp_stack_word(&h->bus,0x21e3u,0x4b2cu) &&
+            startup_jp_stack_word(&h->bus,0x21e6u,0x4621u) &&
+            ((h->cpu.sp==0xddu && h->cpu.pc>=0xbabfu && h->cpu.pc<0xbae5u) ||
+             (h->cpu.sp==0xdbu && h->cpu.pc>=0xb8dfu && h->cpu.pc<=0xb91fu &&
+              startup_jp_stack_word(&h->bus,0x21dcu,0xbac7u)) ||
+             (h->cpu.sp==0xdbu && h->cpu.pc>=0xb8b7u && h->cpu.pc<=0xb8c2u &&
+              startup_jp_stack_word(&h->bus,0x21dcu,0xbae1u)) ||
+             (h->cpu.sp==0xd9u && h->cpu.pc>=0xb8a9u && h->cpu.pc<=0xb8c2u &&
+              startup_jp_stack_word(&h->bus,0x21dcu,0xbac7u) &&
+              (startup_jp_stack_word(&h->bus,0x21dau,0xb8f4u) ||
+               startup_jp_stack_word(&h->bus,0x21dau,0xb908u))))) {
+            const TheronV1NativeSceneMainSource *source=&b->game.scene_main_source;
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (h->cpu.pc==0xb8f8u || h->cpu.pc==0xb90cu) {
+                if (!theron_v1_native_scene_surface_transfer_begin(source,&b->tia,
+                        &h->bus,&h->cpu,b->speed==THERON_CPU_CLOCK_HIGH?3u:12u))
+                    return boundary(b,0);
+                return step_loaded_tia(b,budget);
+            }
+            TheronV1NativeSceneMainResult r=
+                theron_v1_native_scene_main_step(source,&h->bus,&h->cpu,&cycles);
+            if (r!=THERON_NATIVE_MAIN_STEP || !cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* The vertical half of the same low-bank record retains its
+         * $BAA1 return above the saved Y and $4B2C frame. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            h->bus.mpr[5]==0x70u && h->bus.mpr[6]==0x69u &&
+            (startup_jp_stack_word(&h->bus,0x21deu,0xbaa1u) ||
+             startup_jp_stack_word(&h->bus,0x21deu,0xbab0u)) &&
+            startup_jp_stack_word(&h->bus,0x21e3u,0x4b2cu) &&
+            startup_jp_stack_word(&h->bus,0x21e6u,0x4621u) &&
+            ((h->cpu.sp==0xddu && h->cpu.pc>=0xbb5du && h->cpu.pc<=0xbb7du) ||
+             (h->cpu.sp==0xdbu && h->cpu.pc>=0xbb86u && h->cpu.pc<0xbb86u+55u &&
+              startup_jp_stack_word(&h->bus,0x21dcu,0xbb67u)) ||
+             (h->cpu.sp==0xd9u && h->cpu.pc>=0xba05u && h->cpu.pc<0xba05u+69u &&
+              startup_jp_stack_word(&h->bus,0x21dau,0xbba7u) &&
+              startup_jp_stack_word(&h->bus,0x21dcu,0xbb67u)) ||
+             (h->cpu.sp==0xdbu && h->cpu.pc>=0xb8a9u && h->cpu.pc<=0xb8c2u &&
+              startup_jp_stack_word(&h->bus,0x21dcu,0xbb7au)) ||
+             (h->cpu.sp==0xdbu && h->cpu.pc>=0xb8dfu && h->cpu.pc<=0xb91fu &&
+              startup_jp_stack_word(&h->bus,0x21dcu,0xbb65u)) ||
+             (h->cpu.sp==0xd9u && h->cpu.pc>=0xb8a9u && h->cpu.pc<=0xb8c2u &&
+              startup_jp_stack_word(&h->bus,0x21dcu,0xbb65u) &&
+              (startup_jp_stack_word(&h->bus,0x21dau,0xb8f4u) ||
+               startup_jp_stack_word(&h->bus,0x21dau,0xb908u))))) {
+            const TheronV1NativeSceneMainSource *source=&b->game.scene_main_source;
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (h->cpu.pc==0xbb89u || h->cpu.pc==0xbb92u ||
+                h->cpu.pc==0xbbabu || h->cpu.pc==0xbbb4u) {
+                if (!theron_v1_native_scene_vertical_transfer_begin(source,&b->tia,
+                        &h->bus,&h->cpu,b->speed==THERON_CPU_CLOCK_HIGH?3u:12u))
+                    return boundary(b,0);
+                return step_loaded_tia(b,budget);
+            }
+            if (h->cpu.pc==0xb8f8u || h->cpu.pc==0xb90cu) {
+                if (!theron_v1_native_scene_surface_transfer_begin(source,&b->tia,
+                        &h->bus,&h->cpu,b->speed==THERON_CPU_CLOCK_HIGH?3u:12u))
+                    return boundary(b,0);
+                return step_loaded_tia(b,budget);
+            }
+            if (theron_v1_native_scene_main_step(source,&h->bus,&h->cpu,&cycles)
+                    !=THERON_NATIVE_MAIN_STEP || !cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* The low-bank outline record resumes after the horizontal writer
+         * with its saved Y and the original $4B2C frame still on the stack. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            h->bus.mpr[5]==0x70u && h->bus.mpr[6]==0x69u &&
+            ((h->cpu.sp==0xdfu && h->cpu.pc>=0xba86u && h->cpu.pc<=0xbabcu &&
+              startup_jp_stack_word(&h->bus,0x21e3u,0x4b2cu) &&
+              startup_jp_stack_word(&h->bus,0x21e6u,0x4621u)) ||
+             (h->cpu.sp==0xe0u &&
+              (h->cpu.pc==0xbab2u || h->cpu.pc==0xbab4u ||
+               h->cpu.pc==0xbabbu || h->cpu.pc==0xbabcu) &&
+              startup_jp_stack_word(&h->bus,0x21e3u,0x4b2cu) &&
+              startup_jp_stack_word(&h->bus,0x21e6u,0x4621u)))) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (h->cpu.pc==0xbab4u) {
+                if (!theron_v1_native_scene_outline_transfer_begin(&b->game.scene_main_source,
+                        &b->tia,&h->bus,&h->cpu,b->speed==THERON_CPU_CLOCK_HIGH?3u:12u))
+                    return boundary(b,0);
+                return step_loaded_tia(b,budget);
+            }
+            if (theron_v1_native_scene_main_step(&b->game.scene_main_source,
+                    &h->bus,&h->cpu,&cycles)!=THERON_NATIVE_MAIN_STEP || !cycles)
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master && h->bus.mpr[6]==0x69u &&
+            gr_low_jp_scene_caller_root(&h->bus) &&
+            gr_word(&h->bus,0x21e3u,0x4b58u) &&
+            (((h->cpu.pc>=0x48a8u && h->cpu.pc<=0x48adu) && h->cpu.sp==0xe2u) ||
+             ((h->cpu.pc>=0x44fbu && h->cpu.pc<=0x4504u) &&
+              gr_word(&h->bus,0x21e1u,0x48acu)))) {
+            static const uint8_t setup[]={0xa9,0x08,0x20,0xfb,0x44,0x4c,0x20,0xb9};
+            static const uint8_t map[]={0x08,0x48,0x18,0x65,0,0x53,0x20,0x68,0x28,0x60};
+            if (!gr_code(&h->bus,0x48a8u,setup,sizeof setup) ||
+                !gr_code(&h->bus,0x44fbu,map,sizeof map) ||
+                !gr_word(&h->bus,0x21e3u,0x4b58u)) return boundary(b,0);
+            TheronV1ColdCpu c=h->cpu; unsigned cycles=0; uint8_t prior=c.p,v,lo,hi;
+            switch(c.pc) {
+            case 0x48a8:
+                if(c.sp!=0xe2u) return boundary(b,0);
+                c.a=8; gr_nz(&c,c.a); c.pc+=2; cycles=2; break;
+            case 0x48aa:
+                if(c.sp!=0xe2u || !gr_jsr(&h->bus,&c,0x44fbu)) return boundary(b,0);
+                cycles=7; break;
+            case 0x48ad:
+                if(c.sp!=0xe2u || h->bus.mpr[5]!=0x70u) return boundary(b,0);
+                c.pc=0xb920u; cycles=4; break;
+            case 0x44fb:
+                if(c.sp!=0xe0u || !gr_word(&h->bus,0x21e1u,0x48acu) ||
+                   !gr_push(&h->bus,&c,(uint8_t)(c.p|0x10u))) return boundary(b,0);
+                ++c.pc; cycles=3; break;
+            case 0x44fc:
+                if(c.sp!=0xdfu || !gr_push(&h->bus,&c,c.a)) return boundary(b,0);
+                ++c.pc; cycles=3; break;
+            case 0x44fd:
+                if(c.sp!=0xdeu) return boundary(b,0);
+                c.p&=(uint8_t)~1u; ++c.pc; cycles=2; break;
+            case 0x44fe:
+                if(c.sp!=0xdeu || !lus_r(&h->bus,0x2000u,&v)) return boundary(b,0);
+                gr_adc(&c,v); c.pc+=2; cycles=4; break;
+            case 0x4500:
+                if(c.sp!=0xdeu || !theron_v1_scene_cold_bus_set_mpr(&h->bus,5,c.a))
+                    return boundary(b,0);
+                c.pc+=2; cycles=5; break;
+            case 0x4502:
+                if(c.sp!=0xdeu || !gr_pop(&h->bus,&c,&c.a)) return boundary(b,0);
+                gr_nz(&c,c.a); ++c.pc; cycles=4; break;
+            case 0x4503:
+                if(c.sp!=0xdfu || !gr_pop(&h->bus,&c,&c.p)) return boundary(b,0);
+                c.p&=(uint8_t)~0x10u; ++c.pc; cycles=4; break;
+            case 0x4504:
+                if(c.sp!=0xe0u || !gr_pop(&h->bus,&c,&lo) || !gr_pop(&h->bus,&c,&hi) ||
+                   (lo|((unsigned)hi<<8))!=0x48acu) return boundary(b,0);
+                c.pc=0x48adu; cycles=7; break;
+            default: return boundary(b,0);
+            }
+            h->cpu=c; b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master && h->bus.mpr[6]==0x69u &&
+            gr_low_jp_scene_caller_root(&h->bus) &&
+            (h->cpu.pc==0x4b3fu || h->cpu.pc==0x4b40u ||
+             h->cpu.pc==0x4b41u || h->cpu.pc==0x4b44u ||
+             h->cpu.pc==0x4b46u || h->cpu.pc==0x4b48u ||
+             h->cpu.pc==0x4b4bu || h->cpu.pc==0x4b56u)) {
+            static const uint8_t code[]={0xfa,0xda,0xbd,0x63,0x29,0xf0,0x10,
+                0xa9,0x01,0x20,0x05,0x45,0x20,0xdf,0xc1};
+            TheronV1ColdCpu c=h->cpu; unsigned cycles=0; uint8_t prior=c.p;
+            if (!gr_code(&h->bus,0x4b3fu,code,sizeof code)) return boundary(b,0);
+            switch(c.pc) {
+            case 0x4b3f:
+                if(c.sp!=0xe4u || !gr_pop(&h->bus,&c,&c.x)) return boundary(b,0);
+                gr_nz(&c,c.x); ++c.pc; cycles=4; break;
+            case 0x4b40:
+                if(c.sp!=0xe5u || !gr_push(&h->bus,&c,c.x)) return boundary(b,0);
+                ++c.pc; cycles=3; break;
+            case 0x4b41:
+                if(c.sp!=0xe4u || !lus_r(&h->bus,(uint16_t)(0x2963u+c.x),&c.a))
+                    return boundary(b,0);
+                gr_nz(&c,c.a); c.pc+=3; cycles=5; break;
+            case 0x4b44:
+                if(c.sp!=0xe4u) return boundary(b,0);
+                c.pc=(c.p&2u)?0x4b56u:0x4b46u; cycles=(c.p&2u)?4:2; break;
+            case 0x4b46:
+                if(c.sp!=0xe4u) return boundary(b,0);
+                c.a=1; gr_nz(&c,c.a); c.pc+=2; cycles=2; break;
+            case 0x4b48: case 0x4b4b: case 0x4b56:
+                if(c.sp!=0xe4u || !gr_jsr(&h->bus,&c,
+                    c.pc==0x4b48u?0x4505u:c.pc==0x4b4bu?0xc1dfu:0x48a8u))
+                    return boundary(b,0);
+                cycles=7; break;
+            default: return boundary(b,0);
+            }
+            h->cpu=c; b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master && h->bus.mpr[6]==0x69u &&
+            h->cpu.sp==0xe4u && gr_low_jp_scene_caller_root(&h->bus) &&
+            (h->cpu.pc==0x4b36u || h->cpu.pc==0x4b4bu)) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p; uint16_t pc=h->cpu.pc;
+            if (!gr_code(&h->bus,pc,(const uint8_t[]){0x20,0xdf,0xc1},3) ||
+                !gr_jsr(&h->bus,&h->cpu,0xc1dfu)) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)7u*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master && h->bus.mpr[6]==0x69u &&
+            gr_word(&h->bus,0x21e6u,0x4621u) &&
+            (gr_low_jp_scene_inline_word(&h->bus,0x21e3u) ||
+             gr_low_jp_scene_inline_word(&h->bus,0x2001u)) &&
+            (h->cpu.pc==0xc1dfu || h->cpu.pc==0xc1e2u ||
+             (h->cpu.pc>=0x5981u && h->cpu.pc<=0x59a0u))) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (!gr_low_jp_scene_wait_step(&h->bus,&h->cpu,&cycles) || !cycles)
+                return boundary(b,0);
+            if (h->cpu.pc==0xc39eu) b->startup_low_jp_resume=false;
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master && h->bus.mpr[6]==0x69u &&
+            h->cpu.pc==0xc39eu && h->cpu.sp==0xe0u &&
+            gr_word(&h->bus,0x21e1u,0xc1e4u) &&
+            gr_low_jp_scene_inline_word(&h->bus,0x2001u) &&
+            gr_word(&h->bus,0x2003u,0xc1e2u) &&
+            gr_word(&h->bus,0x21e6u,0x4621u) &&
+            gr_code(&h->bus,0xc39eu,(const uint8_t[]){0xf3,0x1d,0x41,0x62,0x20,0x20,0x00},7)) {
+            b->tia=(TheronV1NativeLoadedTia){.src=0x411du,.dst=0x2062u,.mode=1u,
+                .len=32u,.ratio=b->speed==THERON_CPU_CLOCK_HIGH?3u:12u,
+                .cpu=h->cpu,.active=true};
+            b->tia.left=17u*b->tia.ratio;
+            memcpy(b->tia.mpr,h->bus.mpr,sizeof b->tia.mpr);
+            return step_loaded_tia(b,budget);
+        }
+        /* The bitmap continuation owns its source-qualified instructions
+         * before the general low-JP continuation handles shared addresses. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            b->startup_low_jp_resume && !b->startup_scene_active &&
+            !b->borrowed_game_irq && !t->service_wait && !t->pending_master) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (theron_v1_startup_ba4a_owns(&h->bus,&h->cpu)) {
+                if (h->cpu.pc==0xba4au) {
+                    if (!theron_v1_startup_ba4a_tii(&b->tia,&h->bus,&h->cpu,
+                            b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
+                    return step_loaded_tia(b,budget);
+                }
+                if (!theron_v1_startup_ba4a_step(&h->bus,&h->cpu,&cycles)) return boundary(b,0);
+            } else if (theron_v1_startup_ba74_owns(&h->bus,&h->cpu)) {
+                if (!theron_v1_startup_ba74_step(&h->bus,&h->cpu,&cycles)) return boundary(b,0);
+            } else if (theron_v1_startup_ba56_owns(&h->bus,&h->cpu)) {
+                if (!theron_v1_startup_ba56_step(&h->bus,&h->cpu,&cycles)) return boundary(b,0);
+            } else if (theron_v1_startup_b920_row_owns(&h->bus,&h->cpu)) {
+                if (h->cpu.pc==0xb8f8u || h->cpu.pc==0xb90cu || h->cpu.pc==0xb952u) {
+                    if (!theron_v1_startup_b920_row_tii(&b->tia,&h->bus,&h->cpu,
+                            b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
+                    return step_loaded_tia(b,budget);
+                }
+                if (!theron_v1_startup_b920_row_step(&h->bus,&h->cpu,&cycles)) return boundary(b,0);
+            } else if (theron_v1_startup_b8c3_rect_owns(&h->bus,&h->cpu)) {
+                if (!theron_v1_startup_b8c3_rect_step(&h->bus,&h->cpu,&cycles)) return boundary(b,0);
+            }
+            if (cycles) {
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
         }
         if (b->phase==BOOT_LOADED && b->startup_phase!=START_WAIT &&
             b->startup_low_jp_resume &&
@@ -8127,35 +8985,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*ratio;
             return THERON_BOOT_BRIDGE_STEP;
         }
-        /* The second outline's horizontal writer retains a deeper far frame.
-         * Resume its caller and clock its block transfers through the shared owner. */
-        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
-            !b->startup_scene_active && !b->borrowed_game_irq &&
-            !t->service_wait && !t->pending_master &&
-            theron_v1_startup_bacf_owns(&h->bus,&h->cpu)) {
-            const TheronV1NativeSceneMainSource *source=&b->game.scene_main_source;
-            uint16_t pc=h->cpu.pc;
-            unsigned cycles=0, ratio=b->speed==THERON_CPU_CLOCK_HIGH?3u:12u;
-            uint8_t prior=h->cpu.p;
-            if (pc>=0xbae5u && pc<0xbb5du) {
-                unsigned off=pc-0xbae5u;
-                if (off==3u || off==12u || off==102u || off==111u) {
-                    if (!theron_v1_native_scene_horizontal_transfer_begin(
-                        source,&b->tia,&h->bus,&h->cpu,ratio)) return boundary(b,0);
-                    return step_loaded_tia(b,budget);
-                }
-                if (theron_v1_native_scene_horizontal_step(source,&h->bus,&h->cpu,
-                        &cycles)!=THERON_NATIVE_MAIN_STEP) return boundary(b,0);
-            } else if (pc>=0xb8b7u && pc<=0xb8c2u) {
-                if (theron_v1_native_scene_main_step(source,&h->bus,&h->cpu,
-                        &cycles)!=THERON_NATIVE_MAIN_STEP) return boundary(b,0);
-            } else if (!theron_v1_startup_bacf_step(&h->bus,&h->cpu,&cycles))
-                return boundary(b,0);
-            if (!cycles) return boundary(b,0);
-            b->previous=prior;
-            b->remaining=(uint64_t)cycles*ratio;
-            return THERON_BOOT_BRIDGE_STEP;
-        }
+
         /* Resume the horizontal caller after the startup draw. */
         if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
@@ -8267,20 +9097,21 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             (b->startup_sprite_clip_phase==33u || b->startup_sprite_clip_phase==35u ||
              b->startup_sprite_clip_phase==36u)) {
             unsigned cycles=0; uint8_t prior=h->cpu.p;
-            if (!gr_low_jp_row_resume_frame(&h->bus,&h->cpu,b->startup_sprite_clip_phase))
+            bool scene=gr_low_jp_scene_caller_root(&h->bus);
+            if (!((scene?gr_low_jp_scene_row_resume_frame:gr_low_jp_row_resume_frame)(&h->bus,&h->cpu,b->startup_sprite_clip_phase)))
                 return boundary(b,0);
             if (b->startup_sprite_clip_phase==33u) {
                 TheronV1NativeRowResumeResult r=theron_v1_native_scene_row_resume_step(
                     &b->game.scene_row_resume,&h->bus,&h->cpu,&cycles);
                 if (r==THERON_NATIVE_ROW_RESUME_INVALID) return boundary(b,0);
                 if (r==THERON_NATIVE_ROW_RESUME_SKIP) {
-                    if (h->cpu.pc!=0xc597u || h->cpu.sp!=0xe1u) return boundary(b,0);
+                    if (h->cpu.pc!=0xc597u || h->cpu.sp!=(scene?0xddu:0xe1u)) return boundary(b,0);
                     b->startup_sprite_clip_phase=35u;
                 } else if (r==THERON_NATIVE_ROW_RESUME_ROW) {
-                    if (h->cpu.pc!=0xc518u || h->cpu.sp!=0xe3u) return boundary(b,0);
+                    if (h->cpu.pc!=0xc518u || h->cpu.sp!=(scene?0xdfu:0xe3u)) return boundary(b,0);
                     b->startup_sprite_clip_phase=36u;
                 } else if (r==THERON_NATIVE_ROW_RESUME_RETURN) {
-                    if (h->cpu.pc!=0xc1f4u || h->cpu.sp!=0xe5u) return boundary(b,0);
+                    if (h->cpu.pc!=0xc1f4u || h->cpu.sp!=(scene?0xe1u:0xe5u)) return boundary(b,0);
                     b->startup_sprite_clip_phase=25u;
                 }
             } else {
@@ -8291,7 +9122,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     b->startup_sprite_clip_phase=33u;
                 else if (r==THERON_NATIVE_BITMAP_SETUP_TILE) {
                     if (b->startup_sprite_clip_phase!=36u ||
-                        h->cpu.pc!=0xc522u || h->cpu.sp!=0xe1u) return boundary(b,0);
+                        h->cpu.pc!=0xc522u || h->cpu.sp!=(scene?0xddu:0xe1u)) return boundary(b,0);
                     b->startup_sprite_clip_phase=27u;
                 }
             }
@@ -8308,16 +9139,17 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             !b->startup_sprite_far && !t->service_wait && !t->pending_master &&
             b->startup_sprite_clip_phase==32u) {
             unsigned cycles=0; uint8_t prior=h->cpu.p;
-            if (!gr_low_jp_row_frame(&h->bus,&h->cpu) ||
-                (h->cpu.pc==0xc525u && h->cpu.sp!=0xe1u)) return boundary(b,0);
+            bool scene=gr_low_jp_scene_caller_root(&h->bus);
+            if (!((scene?gr_low_jp_scene_row_frame:gr_low_jp_row_frame)(&h->bus,&h->cpu)) ||
+                (h->cpu.pc==0xc525u && h->cpu.sp!=(scene?0xddu:0xe1u))) return boundary(b,0);
             TheronV1NativeRowCallResult r=theron_v1_native_scene_row_call_step(
                 &b->game.scene_row_call,&h->bus,&h->cpu,&cycles);
             if (r==THERON_NATIVE_ROW_CALL_INVALID || !cycles) return boundary(b,0);
             if (r==THERON_NATIVE_ROW_CALL_TILE) {
-                if (h->cpu.pc!=0xc522u || h->cpu.sp!=0xe1u) return boundary(b,0);
+                if (h->cpu.pc!=0xc522u || h->cpu.sp!=(scene?0xddu:0xe1u)) return boundary(b,0);
                 b->startup_sprite_clip_phase=27u;
             } else if (r==THERON_NATIVE_ROW_CALL_RETURN) {
-                if (h->cpu.pc!=0xc52eu || h->cpu.sp!=0xe1u) return boundary(b,0);
+                if (h->cpu.pc!=0xc52eu || h->cpu.sp!=(scene?0xddu:0xe1u)) return boundary(b,0);
                 b->startup_sprite_clip_phase=33u; /* resume bitmap */
             } else if (r==THERON_NATIVE_ROW_CALL_FAR) {
                 b->startup_sprite_clip_phase=34u; /* external callee boundary */
@@ -8334,7 +9166,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             !b->startup_sprite_far && !t->service_wait && !t->pending_master &&
             b->startup_sprite_clip_phase>=28u && b->startup_sprite_clip_phase<=31u) {
             unsigned cycles=0; uint8_t prior=h->cpu.p;
-            if (!gr_low_jp_render_frame(&h->bus,&h->cpu)) return boundary(b,0);
+            bool scene=gr_low_jp_scene_caller_root(&h->bus);
+            if (!((scene?gr_low_jp_scene_render_frame:gr_low_jp_render_frame)(&h->bus,&h->cpu))) return boundary(b,0);
             switch (b->startup_sprite_clip_phase) {
             case 28: {
                 TheronV1NativeTilePlanesResult r=theron_v1_native_scene_tile_planes_step(
@@ -8371,7 +9204,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     &b->game.scene_tile_cursor,&h->bus,&h->cpu,&cycles);
                 if (r==THERON_NATIVE_TILE_CURSOR_INVALID) return boundary(b,0);
                 if (r==THERON_NATIVE_TILE_CURSOR_RETURN) {
-                    if (h->cpu.pc!=0xc525u || h->cpu.sp!=0xe1u) return boundary(b,0);
+                    if (h->cpu.pc!=0xc525u || h->cpu.sp!=(scene?0xddu:0xe1u)) return boundary(b,0);
                     b->startup_sprite_clip_phase=32u; /* row-call handoff */
                 }
                 break;
@@ -8390,7 +9223,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             !b->startup_sprite_far && !t->service_wait && !t->pending_master &&
             b->startup_sprite_clip_phase==27u) {
             unsigned cycles=0; uint8_t prior=h->cpu.p;
-            if (!gr_low_jp_tile_frame(&h->bus,&h->cpu)) return boundary(b,0);
+            bool scene=gr_low_jp_scene_caller_root(&h->bus);
+            if (!((scene?gr_low_jp_scene_tile_frame:gr_low_jp_tile_frame)(&h->bus,&h->cpu))) return boundary(b,0);
             TheronV1NativeTileEntryResult r=theron_v1_native_scene_tile_entry_step(
                 &b->game.scene_tile_entry,&h->bus,&h->cpu,&cycles);
             if (r==THERON_NATIVE_TILE_ENTRY_INVALID || !cycles) return boundary(b,0);
@@ -8412,12 +9246,13 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             !b->startup_sprite_far && !t->service_wait && !t->pending_master &&
             b->startup_sprite_clip_phase==26u) {
             unsigned cycles=0; uint8_t prior=h->cpu.p;
-            if (!gr_low_jp_draw_frame(&h->bus,&h->cpu)) return boundary(b,0);
+            bool scene=gr_low_jp_scene_caller_root(&h->bus);
+            if (!((scene?gr_low_jp_scene_draw_frame:gr_low_jp_draw_frame)(&h->bus,&h->cpu))) return boundary(b,0);
             TheronV1NativeBitmapSetupResult r=theron_v1_native_scene_bitmap_setup_step(
                 &b->game.scene_bitmap_setup,&h->bus,&h->cpu,&cycles);
             if (r==THERON_NATIVE_BITMAP_SETUP_INVALID || !cycles) return boundary(b,0);
             if (r==THERON_NATIVE_BITMAP_SETUP_TILE) {
-                if (h->cpu.pc!=0xc522u || h->cpu.sp!=0xe1u) return boundary(b,0);
+                if (h->cpu.pc!=0xc522u || h->cpu.sp!=(scene?0xddu:0xe1u)) return boundary(b,0);
                 b->startup_sprite_clip_phase=27u;
             }
             b->previous=prior;
@@ -8432,16 +9267,17 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             !b->startup_sprite_far && !t->service_wait && !t->pending_master &&
             (b->startup_sprite_clip_phase==23u || b->startup_sprite_clip_phase==24u)) {
             unsigned cycles=0; uint8_t prior=h->cpu.p;
+            bool scene=gr_low_jp_scene_clip_root(&h->bus);
             if (b->startup_sprite_clip_phase==23u) {
                 if (!gr_low_jp_bounds_frame(&h->bus,&h->cpu)) return boundary(b,0);
                 TheronV1NativeClipBoundsResult r=theron_v1_native_scene_clip_bounds_step(
                     &b->game.scene_clip_bounds,&h->bus,&h->cpu,&cycles);
                 if (r==THERON_NATIVE_CLIP_BOUNDS_INVALID) return boundary(b,0);
                 if (r==THERON_NATIVE_CLIP_BOUNDS_CONTINUE) {
-                    if (h->cpu.pc!=0xc3f8u || h->cpu.sp!=0xe4u) return boundary(b,0);
+                    if (h->cpu.pc!=0xc3f8u || h->cpu.sp!=(scene?0xe0u:0xe4u)) return boundary(b,0);
                     b->startup_sprite_clip_phase=24u;
                 } else if (r==THERON_NATIVE_CLIP_BOUNDS_RETURN) {
-                    if (h->cpu.pc!=0xc1e5u || h->cpu.sp!=0xe6u) return boundary(b,0);
+                    if (h->cpu.pc!=0xc1e5u || h->cpu.sp!=(scene?0xe2u:0xe6u)) return boundary(b,0);
                     b->startup_sprite_clip_phase=25u;
                 }
             } else {
@@ -8450,7 +9286,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     &b->game.scene_clip_finish,&h->bus,&h->cpu,&cycles);
                 if (r==THERON_NATIVE_CLIP_FINISH_INVALID) return boundary(b,0);
                 if (r==THERON_NATIVE_CLIP_FINISH_REJECT || r==THERON_NATIVE_CLIP_FINISH_DRAW) {
-                    if (h->cpu.pc!=0xc1e5u || h->cpu.sp!=0xe6u) return boundary(b,0);
+                    if (h->cpu.pc!=0xc1e5u || h->cpu.sp!=(scene?0xe2u:0xe6u)) return boundary(b,0);
                     b->startup_sprite_clip_phase=25u;
                 }
             }
@@ -8469,7 +9305,9 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->startup_sprite_clip_phase==25u) {
             uint16_t pc=h->cpu.pc;
             unsigned cycles=0; uint8_t prior=h->cpu.p;
-            if (!gr_low_jp_caller_frame(&h->bus,&h->cpu,
+            bool scene=gr_low_jp_scene_caller_frame(&h->bus,&h->cpu,
+                    b->game.scene_far.clear_pc,b->game.scene_far.resume_pc);
+            if (!scene && !gr_low_jp_caller_frame(&h->bus,&h->cpu,
                     b->game.scene_far.clear_pc,b->game.scene_far.resume_pc))
                 return boundary(b,0);
             if (pc==0xc1e7u) {
@@ -8487,10 +9325,10 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 &b->game.scene_far,&h->bus,&h->cpu,&cycles);
             if (r==THERON_NATIVE_FAR_INVALID || !cycles) return boundary(b,0);
             if (r==THERON_NATIVE_FAR_DRAW) {
-                if (h->cpu.pc!=0xc515u || h->cpu.sp!=0xe3u) return boundary(b,0);
+                if (h->cpu.pc!=0xc515u || h->cpu.sp!=(scene?0xdfu:0xe3u)) return boundary(b,0);
                 b->startup_sprite_clip_phase=26u;
             } else if (r==THERON_NATIVE_FAR_RETURN) {
-                if (h->cpu.sp!=0xe8u) return boundary(b,0);
+                if (h->cpu.sp!=(scene?0xe4u:0xe8u)) return boundary(b,0);
                 b->startup_sprite_clip_phase=0u; /* inline caller continuation */
             }
             b->previous=prior;
@@ -8514,7 +9352,9 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     &b->game.scene_clip_descriptor,&h->bus,&h->cpu,&cycles);
                 if (r==THERON_NATIVE_CLIP_DESCRIPTOR_INVALID) return boundary(b,0);
                 if (r==THERON_NATIVE_CLIP_DESCRIPTOR_RETURN) {
-                    if (h->cpu.pc!=0xc3a8u || h->cpu.sp!=0xe4u) return boundary(b,0);
+                    if (h->cpu.pc!=0xc3a8u ||
+                        h->cpu.sp!=(gr_low_jp_scene_clip_root(&h->bus)?0xe0u:0xe4u))
+                        return boundary(b,0);
                     b->startup_sprite_clip_phase=23u;
                 }
             } else {
@@ -8533,7 +9373,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master &&
             (h->cpu.pc==0xc39eu || h->cpu.pc==0xc3a5u) &&
-            gr_low_jp_clip_frame(&h->bus,&h->cpu)) {
+            (gr_low_jp_clip_frame(&h->bus,&h->cpu) ||
+             gr_low_jp_scene_clip_frame(&h->bus,&h->cpu))) {
             if (h->cpu.pc==0xc39eu) {
                 if (!gr_low_jp_clip_begin(&b->tia,&h->bus,&h->cpu,
                         b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);

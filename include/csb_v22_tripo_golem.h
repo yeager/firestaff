@@ -13,6 +13,10 @@
  * contains position, UV and normal, in the common actor packet layout. */
 const uint8_t *csb_v22_tripo_golem_pbr(void);
 int csb_v22_tripo_golem_vertex_count(void);
+/* Build a seam-aware index map into the expanded pose. Both arrays have
+ * capacity entries (at least vertex_count). Returns the unique count or 0. */
+int csb_v22_tripo_golem_index_map(uint16_t *indices, uint16_t *representatives,
+                                size_t capacity);
 int csb_v22_tripo_golem_build(int direction_delta, int attacking,
                               float *vertices, size_t float_capacity);
 int csb_v22_tripo_golem_texture(const uint8_t palette[16][3],

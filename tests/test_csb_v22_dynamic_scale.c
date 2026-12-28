@@ -5,6 +5,12 @@
 int main(void)
 {
     CSB_V22_DynamicScale s;
+    assert(csb_v22_dynamic_scale_requested(NULL, NULL));
+    assert(csb_v22_dynamic_scale_requested("", ""));
+    assert(csb_v22_dynamic_scale_requested("1", NULL));
+    assert(!csb_v22_dynamic_scale_requested("0", NULL));
+    assert(!csb_v22_dynamic_scale_requested("invalid", NULL));
+    assert(!csb_v22_dynamic_scale_requested("1", "100"));
     csb_v22_dynamic_scale_init(&s, 1);
     assert(csb_v22_dynamic_scale_observe(&s, -1) == -1);
     for (int i = 0; i < 29; ++i)

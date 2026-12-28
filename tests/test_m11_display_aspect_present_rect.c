@@ -84,6 +84,25 @@ static void check_modern_ultrawide_policy(void)
         &x, &y, &w, &h) == M11_RENDER_OK);
     CHECK(x == 192 && y == 0 && w == 3456 && h == 2160);
     CHECK(M11_Render_ComputeDrawablePresentationRect(
+        5120, 1440, 5120, 1440, 1280, 800, scale, integer, aspect,
+        &x, &y, &w, &h) == M11_RENDER_OK);
+    CHECK(x == 1408 && y == 0 && w == 2304 && h == 1440);
+    CHECK(M11_Render_ComputeDrawablePresentationRect(
+        7680, 2160, 7680, 2160, 1280, 800, scale, integer, aspect,
+        &x, &y, &w, &h) == M11_RENDER_OK);
+    CHECK(x == 2112 && y == 0 && w == 3456 && h == 2160);
+    CHECK(M11_Render_MapPointToDrawableFramebuffer(
+        2112, 0, 7680, 2160, 7680, 2160, 1280, 800,
+        scale, integer, aspect, &fx, &fy) == 1);
+    CHECK(fx == 0 && fy == 0);
+    CHECK(M11_Render_MapPointToDrawableFramebuffer(
+        5567, 2159, 7680, 2160, 7680, 2160, 1280, 800,
+        scale, integer, aspect, &fx, &fy) == 1);
+    CHECK(fx == 1279 && fy == 799);
+    CHECK(M11_Render_MapPointToDrawableFramebuffer(
+        2111, 0, 7680, 2160, 7680, 2160, 1280, 800,
+        scale, integer, aspect, &fx, &fy) == 0);
+    CHECK(M11_Render_ComputeDrawablePresentationRect(
         3840, 1080, 7680, 2160, 1280, 800, scale, integer, aspect,
         &x, &y, &w, &h) == M11_RENDER_OK);
     CHECK(x == 2112 && y == 0 && w == 3456 && h == 2160);

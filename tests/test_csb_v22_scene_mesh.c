@@ -1,6 +1,7 @@
 #include "csb_v22_scene_mesh.h"
 
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -78,11 +79,26 @@ int main(void)
     assert(mesh.quads[30].surface == CSB_V22_MESH_DOOR_DESTROYED);
     assert(mesh.quads[31].surface == CSB_V22_MESH_DOOR_DESTROYED);
     assert(mesh.quads[30].vertices[0].y == 0.0f);
+    /* A destroyed mask must cut the same world-space holes on both faces. */
+    for (int i = 0; i < 4; ++i) {
+        static const int opposite[4] = {1, 0, 3, 2};
+        assert(mesh.quads[30].vertices[i].u ==
+               mesh.quads[31].vertices[opposite[i]].u);
+        assert(mesh.quads[30].vertices[i].v ==
+               mesh.quads[31].vertices[opposite[i]].v);
+    }
     check_winding(&mesh);
     snapshot.cells[14].raw_square &= ~8;
     assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
     assert(mesh.quads[30].normal[0] == -1.0f);
     assert(mesh.quads[30].surface == CSB_V22_MESH_DOOR_DESTROYED);
+    for (int i = 0; i < 4; ++i) {
+        static const int opposite[4] = {1, 0, 3, 2};
+        assert(mesh.quads[30].vertices[i].u ==
+               mesh.quads[31].vertices[opposite[i]].u);
+        assert(mesh.quads[30].vertices[i].v ==
+               mesh.quads[31].vertices[opposite[i]].v);
+    }
     check_winding(&mesh);
     snapshot.cells[14].door_state = 0;
     snapshot.cells[14].raw_square = (4 << 5) | 8;
@@ -128,6 +144,10 @@ int main(void)
                    mesh.quads[32].vertices[0].x);
             assert(mesh.quads[30].vertices[1].u == 0.5f);
             assert(mesh.quads[32].vertices[0].u == 0.5f);
+            assert(mesh.quads[31].vertices[0].u == 0.5f);
+            assert(mesh.quads[31].vertices[1].u == 1.0f);
+            assert(mesh.quads[33].vertices[0].u == 0.0f);
+            assert(mesh.quads[33].vertices[1].u == 0.5f);
             check_winding(&mesh);
         }
     }
@@ -135,6 +155,10 @@ int main(void)
     assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
     assert(mesh.quad_count == 50);
     assert(mesh.quads[30].normal[0] == -1.0f);
+    assert(mesh.quads[31].vertices[0].u == 0.5f);
+    assert(mesh.quads[31].vertices[1].u == 1.0f);
+    assert(mesh.quads[33].vertices[0].u == 0.0f);
+    assert(mesh.quads[33].vertices[1].u == 0.5f);
     check_winding(&mesh);
     snapshot.cells[14].square_type = 6;
     snapshot.cells[14].raw_square = 6 << 5;
@@ -155,6 +179,25 @@ int main(void)
     assert(mesh.quad_count == 45);
     assert(mesh.quads[29].surface == CSB_V22_MESH_PIT_RIM);
     assert(mesh.quads[30].surface == CSB_V22_MESH_PIT_SHAFT);
+    /* All rim vertices retain the intact tile's floor UVs. */
+    for (int side = 0; side < 4; ++side) {
+        const CSB_V22_MeshQuad *rim = &mesh.quads[29 + side * 2];
+        const CSB_V22_MeshQuad *wall = &mesh.quads[30 + side * 2];
+        float left = (float)snapshot.cells[14].local.lateral - 0.5f;
+        float near_z = -(float)snapshot.cells[14].local.depth + 0.5f;
+        assert(rim->surface == CSB_V22_MESH_PIT_RIM);
+        assert(wall->surface == CSB_V22_MESH_PIT_SHAFT);
+        assert(wall->vertices[0].u == 0.2f && wall->vertices[3].u == 0.2f);
+        assert(wall->vertices[1].u == 0.8f && wall->vertices[2].u == 0.8f);
+        assert(wall->vertices[0].v == 0.0f && wall->vertices[1].v == 0.0f);
+        assert(wall->vertices[2].v == 1.0f && wall->vertices[3].v == 1.0f);
+        for (int vertex = 0; vertex < 4; ++vertex) {
+            assert(fabsf(rim->vertices[vertex].u -
+                         (rim->vertices[vertex].x - left)) < 0.0001f);
+            assert(fabsf(rim->vertices[vertex].v -
+                         (near_z - rim->vertices[vertex].z)) < 0.0001f);
+        }
+    }
     check_winding(&mesh);
     snapshot.cells[14].raw_square |= 4;
     assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
@@ -208,6 +251,32 @@ int main(void)
     assert(mesh.quads[29].normal[0] == 1.0f);
     assert(mesh.quads[34].vertices[0].y == -1.0f);
     check_winding(&mesh);
+    /* Each tread samples its own part of the floor tile in either view. */
+    for (int direction = 0; direction < 4; ++direction) {
+        for (int bits = 0; bits < 4; ++bits) {
+            float left = (float)snapshot.cells[14].local.lateral - 0.5f;
+            float near_z = -(float)snapshot.cells[14].local.depth + 0.5f;
+            snapshot.party_direction = direction;
+            snapshot.cells[14].raw_square = (3 << 5) |
+                ((bits & 1) ? 8 : 0) | ((bits & 2) ? 4 : 0);
+            assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+            for (int step = 0; step < 4; ++step) {
+                const CSB_V22_MeshQuad *tread = &mesh.quads[28 + step * 2];
+                assert(tread->surface == CSB_V22_MESH_STAIR_TREAD);
+                for (int vertex = 0; vertex < 4; ++vertex) {
+                    const CSB_V22_MeshVertex *v = &tread->vertices[vertex];
+                    assert(fabsf(v->u - (v->x - left)) < 0.0001f);
+                    assert(fabsf(v->v - (near_z - v->z)) < 0.0001f);
+                    /* Each riser samples its height within one wall tile. */
+                    const CSB_V22_MeshQuad *riser = &mesh.quads[29 + step * 2];
+                    float expected_v = (bits & 2) ? riser->vertices[vertex].y
+                        : 1.0f + riser->vertices[vertex].y;
+                    assert(riser->surface == CSB_V22_MESH_STAIR_RISER);
+                    assert(fabsf(riser->vertices[vertex].v - expected_v) < 0.0001f);
+                }
+            }
+        }
+    }
     puts("csb_v22_scene_mesh: quads, normals and admission passed");
     return 0;
 }

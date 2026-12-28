@@ -2,6 +2,20 @@
 #include "csb_v22_gl_viewport.h"
 
 #include "csb_v22_draw_packet.h"
+#include "csb_v22_source_projection.h"
+#include "csb_v22_source_horizontal.h"
+#include "csb_v22_wide_scene.h"
+#include "csb_v22_wide_creature.h"
+#include "csb_v22_wide_effects.h"
+#include "csb_v22_wide_floor_object.h"
+#include "csb_v22_wide_alcove.h"
+#include "csb_v22_wide_potion.h"
+#include "csb_v22_wide_floor_ornament.h"
+#include "csb_v22_wide_floor_footprints.h"
+#include "csb_v22_floor_ornament_world.h"
+#include "csb_v1_inscription_presentation.h"
+#include "csb_v22_inscription_world.h"
+#include "dm1_v1_viewport_wall_ornament_ordinal_pc34_compat.h"
 #include "csb_v22_gl_renderer.h"
 #include "csb_v22_live_material_f31.h"
 #include "csb_v22_live_scene_pc34.h"
@@ -44,6 +58,10 @@
 #include "csb_v22_boots.h"
 #include "csb_v22_mail_aketon.h"
 #include "csb_v1_viewport_pc34_compat.h"
+#include "csb_v1_fmtowns_graphics_dat.h"
+#include "csb_v1_inscription_presentation.h"
+#include "csb_v22_inscription_world.h"
+#include "dm1_v1_viewport_wall_ornament_ordinal_pc34_compat.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -53,6 +71,7 @@
 
 #define CSB_V22_VIEWPORT_CREATURE_ASPECTS 396
 #define CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS 4
+#define CSB_V22_FLOOR_DECAL_PIXELS (224u * 136u)
 
 /* Find installed resources relative to the executable, then the source tree
  * in developer builds. An explicit empty environment override disables
@@ -115,18 +134,65 @@ typedef struct CSB_V22_ViewportMaterialCacheEntry {
     size_t graphics_size;
 } CSB_V22_ViewportMaterialCacheEntry;
 
+enum {
+    FIXED_ROCK, FIXED_STICK, FIXED_FLAMITT, FIXED_MACE, FIXED_VORPAL,
+    FIXED_SERPENT_STAFF, FIXED_SCEPTRE, FIXED_DRAGON_SPIT, FIXED_HORN,
+    FIXED_WEAPON_COUNT, FIRST_FIXED_WEAPON = 10,
+    CSB_WEAPON_MODELS = FIRST_FIXED_WEAPON + FIXED_WEAPON_COUNT
+};
+
 typedef struct CSB_V22_GLViewportState {
     CSB_V22_GLRenderer renderer;
+    int shared_output;
     CSB_V22_ViewportMaterialCacheEntry material_cache[
         CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS];
     int material_cache_current;
     CSB_V22_ActorPacket *actor_packets;
+    CSB_V22_WideScene *wide_scene;
+    uint8_t teleporter_rgba[CSB_V22_TELEPORTER_RGBA_BYTES];
+    uint8_t fluxcage_rgba[CSB_V22_TELEPORTER_RGBA_BYTES];
+    int fluxcage_texture_valid;
+    uint8_t teleporter_palette[16][3];
+    const uint8_t *teleporter_graphics;
+    size_t teleporter_graphics_size;
+    int teleporter_texture_valid;
+    CSB_V22_FloorOrnamentWorld floor_world[CSB_V22_GL_MAX_FLOOR_DECALS];
+    uint8_t *floor_rgba[CSB_V22_GL_MAX_FLOOR_DECALS];
+    int floor_graphic[CSB_V22_GL_MAX_FLOOR_DECALS];
+    int floor_width[CSB_V22_GL_MAX_FLOOR_DECALS];
+    int floor_height[CSB_V22_GL_MAX_FLOOR_DECALS];
+    CSB_V22_WallOrnamentWorld wall_world[CSB_V22_GL_MAX_WALL_DECALS];
+    CSB_V22_WallClippedOrnament wall_clips[CSB_V22_GL_MAX_WALL_DECALS];
+    uint8_t *wall_rgba[CSB_V22_GL_MAX_WALL_DECALS];
+    int wall_graphic[CSB_V22_GL_MAX_WALL_DECALS];
+    int wall_width[CSB_V22_GL_MAX_WALL_DECALS];
+    int wall_height[CSB_V22_GL_MAX_WALL_DECALS];
+    const uint8_t *wall_graphics;
+    size_t wall_graphics_size;
+    uint8_t wall_palette[16][3];
+    CSB_V22_InscriptionWorld inscription_world;
+    uint8_t inscription_font[65536];
+    size_t inscription_font_size;
+    int inscription_font_width, inscription_plaque_width, inscription_font_variant;
+
+    const uint8_t *floor_graphics;
+    size_t floor_graphics_size;
+    uint8_t floor_palette[16][3];
     float *tripo_templates[16];
+    uint16_t golem_indices[CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES];
+    uint16_t golem_representatives[CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES];
+    int golem_index_count;
+    int indexed_golem;
     float *shared_templates[CSB_V22_SHARED_CREATURE_COUNT * 8];
     int shared_vertex_count[CSB_V22_SHARED_CREATURE_COUNT * 8];
     uint8_t *shared_rgba[CSB_V22_SHARED_CREATURE_COUNT];
+    uint8_t *rockpile_attack_rgba;
+    uint8_t *rockpile_detail;
+    int rockpile_attack_texture_valid;
+    uint64_t rockpile_attack_texture_id;
     uint8_t *oitu_detail;
     uint8_t mummy_detail[CSB_V22_BOB_TEXTURE_BYTES];
+    uint8_t armour_detail[CSB_V22_BOB_TEXTURE_BYTES];
     int shared_texture_valid[CSB_V22_SHARED_CREATURE_COUNT];
     uint64_t shared_texture_id[CSB_V22_SHARED_CREATURE_COUNT];
     uint64_t next_texture_id;
@@ -147,7 +213,7 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t food_detail[8][CSB_V22_CHEST_TEXTURE_BYTES];
     float *potion_template, *round_potion_template, *scroll_template, *coin_template;
     float *key_template, *waterskin_template, *amulet_template, *wooden_shield_template, *round_shield_template, *iron_helmet_template;
-    int wooden_shield_vertex_count, wooden_shield_texture_valid;
+    int wooden_shield_vertex_count, round_shield_vertex_count, wooden_shield_texture_valid;
     uint64_t wooden_shield_texture_id;
     uint8_t wooden_shield_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t wooden_shield_detail[CSB_V22_CHEST_TEXTURE_BYTES];
@@ -244,15 +310,16 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t waterskin_texture_id;
     uint8_t waterskin_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t waterskin_detail[CSB_V22_CHEST_TEXTURE_BYTES];
-    float *sword_template, *dagger_template, *axe_template, *weapon_template[13];
-    int weapon_vertex_count[13], weapon_texture_valid[13];
-    uint64_t weapon_texture_id[13];
-    uint8_t weapon_color[13][CSB_V22_CHEST_TEXTURE_BYTES];
-    uint8_t weapon_detail[13][CSB_V22_CHEST_TEXTURE_BYTES];
-    int sword_vertex_count, axe_vertex_count, sword_texture_valid;
-    uint64_t sword_texture_id;
-    uint8_t sword_color[CSB_V22_CHEST_TEXTURE_BYTES];
-    uint8_t sword_detail[CSB_V22_CHEST_TEXTURE_BYTES];
+    float *sword_template, *dagger_template, *axe_template, *weapon_template[CSB_WEAPON_MODELS];
+    int weapon_vertex_count[CSB_WEAPON_MODELS], weapon_texture_valid[CSB_WEAPON_MODELS];
+    uint64_t weapon_texture_id[CSB_WEAPON_MODELS];
+    uint8_t weapon_color[CSB_WEAPON_MODELS][CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t weapon_detail[CSB_WEAPON_MODELS][CSB_V22_CHEST_TEXTURE_BYTES];
+    int sword_vertex_count, dagger_vertex_count, axe_vertex_count;
+    int blade_texture_valid[3];
+    uint64_t blade_texture_id[3];
+    uint8_t blade_color[3][CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t blade_detail[3][CSB_V22_CHEST_TEXTURE_BYTES];
     int key_vertex_count, key_texture_valid[2];
     uint64_t key_texture_id[2];
     uint8_t key_color[2][CSB_V22_CHEST_TEXTURE_BYTES];
@@ -316,11 +383,18 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
         csb_v22_live_material_free_f31(
             state->material_cache[slot].material);
     free(state->actor_packets);
+    free(state->wide_scene);
+    for (slot = 0; slot < CSB_V22_GL_MAX_FLOOR_DECALS; ++slot)
+        free(state->floor_rgba[slot]);
+    for (slot = 0; slot < CSB_V22_GL_MAX_WALL_DECALS; ++slot)
+        free(state->wall_rgba[slot]);
     for (slot = 0; slot < 16; ++slot) free(state->tripo_templates[slot]);
     for (slot = 0; slot < CSB_V22_SHARED_CREATURE_COUNT * 8; ++slot)
         free(state->shared_templates[slot]);
     for (slot = 0; slot < CSB_V22_SHARED_CREATURE_COUNT; ++slot)
         free(state->shared_rgba[slot]);
+    free(state->rockpile_attack_rgba);
+    free(state->rockpile_detail);
     free(state->oitu_detail);
     for (slot = 0; slot < 2; ++slot) free(state->chest_templates[slot]);
     for (slot = 0; slot < 3; ++slot) free(state->gem_templates[slot]);
@@ -355,19 +429,8 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->sword_template);
     free(state->dagger_template);
     free(state->axe_template);
-    free(state->weapon_template[0]);
-    free(state->weapon_template[1]);
-    free(state->weapon_template[2]);
-    free(state->weapon_template[3]);
-    free(state->weapon_template[4]);
-    free(state->weapon_template[5]);
-    free(state->weapon_template[6]);
-    free(state->weapon_template[7]);
-    free(state->weapon_template[8]);
-    free(state->weapon_template[9]);
-    free(state->weapon_template[10]);
-    free(state->weapon_template[11]);
-    free(state->weapon_template[12]);
+    for (slot = 0; slot < CSB_WEAPON_MODELS; ++slot)
+        free(state->weapon_template[slot]);
     free(state->waterskin_template);
     free(state->amulet_template);
     for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot)
@@ -485,13 +548,14 @@ static int prepare_wooden_shield(CSB_V22_GLViewportState *state, int round, int 
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
 {
     const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
-    if (!state->wooden_shield_template) {
-        state->wooden_shield_template = malloc(capacity * sizeof(float));
-        if (!state->wooden_shield_template ||
-            !csb_v22_wooden_shield_build(state->wooden_shield_template, capacity,
-                &state->wooden_shield_vertex_count)) {
-            free(state->wooden_shield_template);
-            state->wooden_shield_template = NULL;
+    float **shape = round ? &state->round_shield_template : &state->wooden_shield_template;
+    int *count = round ? &state->round_shield_vertex_count : &state->wooden_shield_vertex_count;
+    if (!*shape) {
+        *shape = malloc(capacity * sizeof(float));
+        if (!*shape || !(round ? csb_v22_round_shield_build : csb_v22_wooden_shield_build)(
+                *shape, capacity, count)) {
+            free(*shape);
+            *shape = NULL;
             return 0;
         }
     }
@@ -502,26 +566,7 @@ static int prepare_wooden_shield(CSB_V22_GLViewportState *state, int round, int 
         state->wooden_shield_texture_id = state->next_texture_id;
         state->wooden_shield_texture_valid = 1;
     }
-    if (round && !state->round_shield_template) {
-        /* G553 is 57x23, compared with G509's 70x20. Keep the shared
-         * construction and transform normals by the inverse scale. */
-        const float sx = 57.0f/70.0f, sz = 23.0f/20.0f;
-        int n = state->wooden_shield_vertex_count;
-        float *shape = malloc((size_t)n * 8u * sizeof(float));
-        if (!shape) return 0;
-        memcpy(shape, state->wooden_shield_template, (size_t)n * 8u * sizeof(float));
-        for (int i = 0; i < n; ++i) {
-            float *v = shape + i*8;
-            float nx = v[5]/sx, ny = v[6], nz = v[7]/sz;
-            float length = sqrtf(nx*nx + ny*ny + nz*nz);
-            v[0] *= sx; v[2] *= sz;
-            v[5] = nx/length; v[6] = ny/length; v[7] = nz/length;
-        }
-        state->round_shield_template = shape;
-    }
-    place_small_object(packet, round ? state->round_shield_template :
-        state->wooden_shield_template, state->wooden_shield_vertex_count,
-        flying, x, z);
+    place_small_object(packet, *shape, *count, flying, x, z);
     packet->extended_shape_id = UINT32_C(0x57534844) +
         (unsigned)!!flying + 2u*(unsigned)!!round;
     draw->packet = packet;
@@ -1523,6 +1568,7 @@ static int prepare_flying_weapon(CSB_V22_GLViewportState *state,
         int built = model == 1 ? csb_v22_stone_club_textures(palette, color, detail, size) :
                     model == 2 ? csb_v22_bow_textures(palette, color, detail, size) :
                     model == 3 ? csb_v22_crossbow_textures(palette, color, detail, size) :
+                    model == 6 ? csb_v22_staff_textures(palette, color, detail, size) :
                     model == 7 ? csb_v22_morningstar_textures(palette, color, detail, size) :
                                  csb_v22_wood_club_textures(palette, color, detail, size);
         if (!built || ++state->next_texture_id == 0) return 0;
@@ -1566,7 +1612,32 @@ static int prepare_flying_weapon(CSB_V22_GLViewportState *state,
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
     draw->metallic = model == 1 ? 0.05f : 0;
-    draw->metallic_bands = model == 7 ? 6u : model == 3 ? 2u : 0u;
+    draw->metallic_bands = (model == 7 || model == 6 || model == 3) ? 6u : 0u;
+    return 1;
+}
+
+static int prepare_blade_texture(CSB_V22_GLViewportState *state, int graphic,
+    const uint8_t palette[16][3], CSB_V22_GLActorDraw *draw)
+{
+    const int slot = graphic == 512 ? 1 : graphic == 516 ? 2 : 0;
+    if (!state->blade_texture_valid[slot]) {
+        if (!(graphic == 512 ? csb_v22_axe_textures :
+              graphic == 516 ? csb_v22_dagger_textures : csb_v22_sword_textures)(
+                palette, state->blade_color[slot], state->blade_detail[slot],
+                sizeof(state->blade_color[slot])) || ++state->next_texture_id == 0)
+            return 0;
+        state->blade_texture_id[slot] = state->next_texture_id;
+        state->blade_texture_valid[slot] = 1;
+    }
+    draw->rgba = state->blade_color[slot];
+    draw->rgba_size = sizeof(state->blade_color[slot]);
+    draw->detail_rgba = state->blade_detail[slot];
+    draw->detail_size = sizeof(state->blade_detail[slot]);
+    draw->texture_id = state->blade_texture_id[slot];
+    draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
+    draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+    draw->metallic = 0;
+    draw->metallic_bands = 7u;
     return 1;
 }
 
@@ -1578,7 +1649,7 @@ static int prepare_flying_blade(CSB_V22_GLViewportState *state,
     float **model = graphic == 512 ? &state->axe_template :
                     graphic == 516 ? &state->dagger_template : &state->sword_template;
     int *count = graphic == 512 ? &state->axe_vertex_count :
-                 &state->sword_vertex_count;
+                 graphic == 516 ? &state->dagger_vertex_count : &state->sword_vertex_count;
     if ((graphic != 511 && graphic != 512 && graphic != 516) ||
         direction < 0 || direction > 3) return 0;
     if (!*model) {
@@ -1591,13 +1662,7 @@ static int prepare_flying_blade(CSB_V22_GLViewportState *state,
             return 0;
         }
     }
-    if (!state->sword_texture_valid) {
-        if (!csb_v22_sword_textures(palette, state->sword_color,
-                state->sword_detail, sizeof(state->sword_color)) ||
-            ++state->next_texture_id == 0) return 0;
-        state->sword_texture_id = state->next_texture_id;
-        state->sword_texture_valid = 1;
-    }
+    if (!prepare_blade_texture(state, graphic, palette, draw)) return 0;
     packet->vertex_count = *count;
     packet->extended_vertices = NULL;
     packet->extended_shape_id = graphic == 512 ? UINT32_C(0x41584520) :
@@ -1607,16 +1672,24 @@ static int prepare_flying_blade(CSB_V22_GLViewportState *state,
     if (!csb_v22_blade_flight_transform(packet->vertices, *count, graphic,
                                          direction, x, z)) return 0;
     draw->packet = packet;
-    draw->rgba = state->sword_color;
-    draw->rgba_size = sizeof(state->sword_color);
-    draw->detail_rgba = state->sword_detail;
-    draw->detail_size = sizeof(state->sword_detail);
-    draw->texture_id = state->sword_texture_id;
-    draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
-    draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
-    draw->metallic = 0;
-    draw->metallic_bands = 7u;
     return 1;
+}
+
+/* G0237 assigns the same object aspect to the floor and to thrown
+ * weapons whose G0238 M066 ordinal is zero (F0142:1219-1226). */
+static int fixed_weapon_kind(int type, int subtype, int graphic)
+{
+    if (type != 5) return -1;
+    if (subtype == 30 && graphic == 546) return FIXED_ROCK;
+    if (subtype == 33 && graphic == 549) return FIXED_STICK;
+    if (subtype == 3 && graphic == 536) return FIXED_FLAMITT;
+    if ((subtype == 20 || subtype == 21) && graphic == 520) return FIXED_MACE;
+    if (subtype == 16 && graphic == 541) return FIXED_VORPAL;
+    if (subtype == 40 && graphic == 550) return FIXED_SERPENT_STAFF;
+    if (subtype == 42 && graphic == 529) return FIXED_SCEPTRE;
+    if (subtype == 41 && graphic == 531) return FIXED_DRAGON_SPIT;
+    if (subtype == 43 && graphic == 564) return FIXED_HORN;
+    return -1;
 }
 
 static int prepare_fixed_weapon(CSB_V22_GLViewportState *state, int kind, int flying,
@@ -1624,16 +1697,29 @@ static int prepare_fixed_weapon(CSB_V22_GLViewportState *state, int kind, int fl
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
 {
     static int (*const builds[])(float *, size_t, int *) = {
-        csb_v22_sling_build, csb_v22_stick_build, csb_v22_flamitt_build
+        csb_v22_rock_build, csb_v22_stick_build, csb_v22_flamitt_build,
+        csb_v22_mace_build, csb_v22_vorpal_blade_build, csb_v22_serpent_staff_build,
+        csb_v22_sceptre_build, csb_v22_dragon_spit_build, csb_v22_horn_build
     };
     static int (*const textures[])(const uint8_t [16][3], uint8_t *, uint8_t *, size_t) = {
-        csb_v22_sling_textures, csb_v22_wood_club_textures, csb_v22_flamitt_textures
+        csb_v22_stone_club_textures, csb_v22_wood_club_textures,
+        csb_v22_flamitt_textures, csb_v22_mace_textures, csb_v22_vorpal_blade_textures,
+        csb_v22_serpent_staff_textures, csb_v22_sceptre_textures, csb_v22_dragon_spit_textures,
+        csb_v22_horn_textures
     };
     static const uint32_t shapes[] = {
-        UINT32_C(0x534c494e), UINT32_C(0x5354494b), UINT32_C(0x464c414d)
+        UINT32_C(0x524f434b), UINT32_C(0x5354494b), UINT32_C(0x464c414d),
+        UINT32_C(0x4d414345), UINT32_C(0x564f5250), UINT32_C(0x53525054),
+        UINT32_C(0x4c594620), UINT32_C(0x44535054), UINT32_C(0x484f524e)
     };
-    if (kind < 0 || kind > 2) return 0;
-    const int model = 10 + kind;
+    static const unsigned metal[] = {0, 0, 0, 6, 14, 6, 3, 3, 0};
+    _Static_assert(FIXED_WEAPON_COUNT == sizeof(metal)/sizeof(metal[0]) &&
+                   FIXED_WEAPON_COUNT == sizeof(builds)/sizeof(builds[0]) &&
+                   FIXED_WEAPON_COUNT == sizeof(textures)/sizeof(textures[0]) &&
+                   FIXED_WEAPON_COUNT == sizeof(shapes)/sizeof(shapes[0]),
+                   "fixed weapon cache size");
+    if (kind < 0 || kind >= FIXED_WEAPON_COUNT) return 0;
+    const int model = FIRST_FIXED_WEAPON + kind;
     const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
     if (!state->weapon_template[model]) {
         state->weapon_template[model] = malloc(capacity * sizeof(float));
@@ -1663,7 +1749,7 @@ static int prepare_fixed_weapon(CSB_V22_GLViewportState *state, int kind, int fl
     draw->texture_id = state->weapon_texture_id[model];
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
-    draw->metallic_bands = kind == 2 ? 7u : 0u;
+    draw->metallic_bands = metal[kind];
     return 1;
 }
 
@@ -1686,7 +1772,7 @@ static int prepare_small_weapon(CSB_V22_GLViewportState *state, int star, int di
         }
     }
     if (!state->weapon_texture_valid[model]) {
-        if (!(star ? csb_v22_sword_textures(palette, state->weapon_color[model],
+        if (!(star ? csb_v22_throwing_star_textures(palette, state->weapon_color[model],
                 state->weapon_detail[model], sizeof(state->weapon_color[model])) :
                 csb_v22_dart_textures(palette, state->weapon_color[model],
                 state->weapon_detail[model], sizeof(state->weapon_color[model]))) ||
@@ -1703,7 +1789,7 @@ static int prepare_small_weapon(CSB_V22_GLViewportState *state, int star, int di
     if (direction >= 0) {
         if (!(star ? csb_v22_throwing_star_flight_transform(packet->vertices,
                 packet->vertex_count, direction, x, z) :
-                csb_v22_slayer_flight_transform(packet->vertices,
+                csb_v22_dart_flight_transform(packet->vertices,
                 packet->vertex_count, direction, x, z))) return 0;
     } else for (int i = 0; i < packet->vertex_count; ++i) {
         packet->vertices[i*8] += x;
@@ -1717,7 +1803,7 @@ static int prepare_small_weapon(CSB_V22_GLViewportState *state, int star, int di
     draw->texture_id = state->weapon_texture_id[model];
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
-    draw->metallic_bands = star ? 7u : 2u;
+    draw->metallic_bands = star ? 15u : 10u;
     return 1;
 }
 
@@ -1741,9 +1827,9 @@ static int prepare_flying_arrow(
         }
     }
     if (!state->weapon_texture_valid[model]) {
-        if (!csb_v22_slayer_textures(palette, state->weapon_color[model],
-                                    state->weapon_detail[model],
-                                    sizeof(state->weapon_color[model])) ||
+        if (!(slayer ? csb_v22_slayer_textures : csb_v22_arrow_textures)(
+                palette, state->weapon_color[model], state->weapon_detail[model],
+                sizeof(state->weapon_color[model])) ||
             ++state->next_texture_id == 0) return 0;
         state->weapon_texture_id[model] = state->next_texture_id;
         state->weapon_texture_valid[model] = 1;
@@ -1847,18 +1933,23 @@ int csb_v22_gl_viewport_set_scene_scale(
     return state && csb_v22_gl_renderer_set_scene_scale(&state->renderer, scene_scale);
 }
 
-int csb_v22_gl_viewport_open(
-    CSB_V22_GLViewport *viewport, int width, int height,
+int csb_v22_gl_viewport_open_scaled(
+    CSB_V22_GLViewport *viewport, int width, int height, float scene_scale,
     const CSB_V1_BootProfile *profile,
     const uint8_t active_palette_rgb6[16][3])
 {
     CSB_V22_GLViewportState *state;
     float environment[CSB_V22_ENV_FLOATS];
-    if (!viewport || viewport->state || !profile || !active_palette_rgb6)
+    if (!viewport || viewport->state || !profile || !active_palette_rgb6 ||
+        !(scene_scale >= 0.5f && scene_scale <= 1.0f))
         return 0;
     state = (CSB_V22_GLViewportState *)calloc(1, sizeof(*state));
     if (!state) return 0;
     viewport->state = state;
+    {
+        const char *indexed = getenv("CSB_MODERN_INDEXED_GOLEM");
+        state->indexed_golem = indexed && strcmp(indexed, "1") == 0;
+    }
     {
         char resource[2048];
         const char *path = csb_bundle_path("FIRESTAFF_CSB_HDRI",
@@ -1884,17 +1975,30 @@ int csb_v22_gl_viewport_open(
         !state->creature_aspects ||
         !csb_v22_bob_mummy_detail(state->mummy_detail,
                                   sizeof(state->mummy_detail)) ||
+        !csb_v22_bob_armour_detail(state->armour_detail,
+                                   sizeof(state->armour_detail)) ||
         !csb_v22_live_material_build_f31(profile, active_palette_rgb6,
                                           &state->material_cache[0].material) ||
         !viewport_environment(state, state->material_cache[0].material,
                               environment) ||
         !csb_v22_gl_renderer_create_scaled(
-            &state->renderer, width, height, csb_modern_scene_scale(),
+            &state->renderer, width, height, scene_scale,
             state->material_cache[0].material->albedo_rgba,
             sizeof(state->material_cache[0].material->albedo_rgba),
             state->material_cache[0].material->detail_rgba,
             sizeof(state->material_cache[0].material->detail_rgba),
             environment, CSB_V22_ENV_FLOATS)) {
+        csb_v22_gl_viewport_close(viewport);
+        return 0;
+    }
+    /* Modern has a thin indoor haze. Original mode never enters this
+     * renderer. Density is measured per dungeon tile. */
+    /* ReDMCSB DUNVIEW.C F0098:2992 clears the F31 viewport's central
+     * black area before drawing floor, ceiling and walls. Keep uncovered
+     * pixels black in the enclosed dungeon while retaining lit scene fog. */
+    if (!csb_v22_gl_renderer_set_background(&state->renderer, 0, 0, 0) ||
+        !csb_v22_gl_renderer_set_atmosphere(&state->renderer, 0.045f) ||
+        !csb_v22_gl_renderer_set_depth_of_field(&state->renderer, 0.65f)) {
         csb_v22_gl_viewport_close(viewport);
         return 0;
     }
@@ -1924,6 +2028,15 @@ int csb_v22_gl_viewport_open(
     }
     state->healthy = 1;
     return 1;
+}
+
+int csb_v22_gl_viewport_open(
+    CSB_V22_GLViewport *viewport, int width, int height,
+    const CSB_V1_BootProfile *profile,
+    const uint8_t active_palette_rgb6[16][3])
+{
+    return csb_v22_gl_viewport_open_scaled(viewport, width, height,
+        csb_modern_scene_scale(), profile, active_palette_rgb6);
 }
 
 static int prepare_potion_actor(
@@ -1979,11 +2092,46 @@ static int prepare_potion_actor(
     return 1;
 }
 
+/* Wide candidates retain their source view ID where one exists. Extra
+ * candidates use the same live group owner and quarter-cell placement. */
+static int viewport_creature_visible(
+    const CSB_V22_SceneThing *group, int direction, int member,
+    const CSB_V22_WideThings *wide, const CSB_V22_WideCells *cells,
+    int index, int *visible)
+{
+    if (wide) {
+        CSB_V22_WideCreaturePlacement placement;
+        if (!csb_v22_wide_creature_placement(wide, index, cells, direction,
+                                             member, &placement)) return 0;
+        *visible = placement.visible;
+        return 1;
+    }
+    return csb_v22_scene_creature_in_f0115_order_pc34(
+        group, direction, member, visible);
+}
+
+static int viewport_creature_position(
+    const CSB_V22_SceneThing *group, int direction, int member,
+    const CSB_V22_WideThings *wide, const CSB_V22_WideCells *cells,
+    int index, float *x, float *z)
+{
+    if (wide) {
+        CSB_V22_WideCreaturePlacement placement;
+        if (!csb_v22_wide_creature_placement(wide, index, cells, direction,
+                                             member, &placement)) return 0;
+        *x = placement.x;
+        *z = placement.z;
+        return 1;
+    }
+    return csb_v22_scene_creature_position_pc34(group, direction, member, x, z);
+}
+
 static int prepare_scene_actors(
     CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime,
     const uint8_t active_palette_rgb6[16][3],
     const CSB_V22_SceneThings *things,
+    const CSB_V22_WideThings *wide, const CSB_V22_WideCells *cells,
     CSB_V22_GLActorDraw draws[CSB_V22_GL_MAX_ACTORS])
 {
     CSB_V22_SceneThings resolved;
@@ -1991,10 +2139,13 @@ static int prepare_scene_actors(
     const uint8_t *graphics;
     size_t graphics_size;
     int pile_ordinals[CSB_V22_SCENE_SNAPSHOT_CELLS][4] = {{0}};
+    int wide_pile_ordinals[CSB_V22_WIDE_MAX_CELLS][4] = {{0}};
     int item, count = 0;
-    if (!state || !profile || !runtime || !things || !draws ||
-        !csb_v22_scene_things_resolve_active_groups_pc34(
-            runtime, things, &resolved)) return -1;
+    if (!state || !profile || !runtime || !draws ||
+        (wide ? (!cells || wide->count < 0 ||
+                 wide->count > CSB_V22_WIDE_MAX_THINGS) :
+         (!things || !csb_v22_scene_things_resolve_active_groups_pc34(
+             runtime, things, &resolved)))) return -1;
     memset(draws, 0, CSB_V22_GL_MAX_ACTORS * sizeof(draws[0]));
     graphics = profile->fmtowns_graphics_bytes
         ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
@@ -2015,7 +2166,7 @@ static int prepare_scene_actors(
         memset(state->potion_texture_valid, 0, sizeof(state->potion_texture_valid));
         state->scroll_texture_valid = 0;
         memset(state->coin_texture_valid, 0, sizeof(state->coin_texture_valid));
-        state->sword_texture_valid = 0;
+        memset(state->blade_texture_valid, 0, sizeof(state->blade_texture_valid));
         memset(state->weapon_texture_valid, 0, sizeof(state->weapon_texture_valid));
         memset(state->key_texture_valid, 0, sizeof(state->key_texture_valid));
         state->waterskin_texture_valid = 0;
@@ -2039,6 +2190,7 @@ static int prepare_scene_actors(
         state->mail_aketon_texture_valid = 0;
         state->boots_texture_valid[0] = state->boots_texture_valid[1] = 0;
         memset(state->shared_texture_valid, 0, sizeof(state->shared_texture_valid));
+        state->rockpile_attack_texture_valid = 0;
         for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
             if (state->creature_aspects[slot])
                 state->creature_aspects[slot]->valid = 0;
@@ -2049,38 +2201,72 @@ static int prepare_scene_actors(
         state->actor_cache_valid = 1;
     }
     memcpy(palette, active_palette_rgb6, sizeof(palette[0]) * 16u);
-    for (item = 0; item < resolved.count; ++item) {
-        const CSB_V22_SceneThing *group = &resolved.items[item];
+    for (item = 0; item < (wide ? wide->count : resolved.count); ++item) {
+        const CSB_V22_SceneThing *group = wide ? &wide->items[item] :
+                                                &resolved.items[item];
         int member;
         if (group->type >= 5 && group->type <= 10) {
             int native_graphic, slot;
             CSB_V22_ViewportCreatureAspect *cached;
             float actor_x, actor_z;
             int visible, mirror = 0, width, height;
-            native_graphic =
-                csb_v1_viewport_f0115_first_object_native_graphic_pc34(
-                    group->type, group->object_subtype);
-            if (native_graphic < 498 || native_graphic > 583 ||
-                !csb_v22_scene_floor_object_position_pc34(
-                    group, runtime->party_dir, native_graphic,
-                    &visible, &mirror, &actor_x, &actor_z)) return -1;
-            if (!visible) continue;
-            if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
-            {
-                int shift_x, shift_y;
-                int ordinal = pile_ordinals[group->view_square]
-                                           [group->cell]++;
-                float depth_scale = -actor_z > 0.5f ? -actor_z : 0.5f;
-                if (!csb_v22_scene_floor_pile_shift_pc34(
-                        group->view_square, group->cell,
-                        runtime->party_dir, ordinal,
-                        &shift_x, &shift_y)) return -1;
-                /* The F31 pixel shifts are exact source table values.
-                 * This bounded world-space projection keeps objects on
-                 * the floor while separating them in the 3D view. */
-                actor_x += (float)shift_x * depth_scale * 0.010f;
-                actor_z += (float)shift_y * 0.025f;
+            if (wide) {
+                int cell = wide->cell_indices[item];
+                if (cell < 0 || cell >= cells->count || group->cell > 3) return -1;
+                if (group->type == 8) {
+                    static const int depth_view[5] = {0, 3, 6, 11, 11};
+                    CSB_V22_WidePotionPlacement placement;
+                    int shift_x, shift_y, source_view;
+                    if (!csb_v22_wide_potion_placement(wide, item, cells,
+                            runtime->party_dir, &placement)) return -1;
+                    if (!placement.visible) continue;
+                    native_graphic =
+                        csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            group->type, group->object_subtype);
+                    mirror = 0;
+                    actor_x = placement.x;
+                    actor_z = placement.z;
+                    source_view = group->view_square == CSB_V22_NO_SOURCE_VIEW_SQUARE
+                        ? depth_view[cells->cells[cell].depth] : group->view_square;
+                    if (!csb_v22_scene_floor_pile_shift_pc34(source_view, group->cell,
+                            runtime->party_dir, wide_pile_ordinals[cell][group->cell],
+                            &shift_x, &shift_y)) return -1;
+                    float depth_scale = -actor_z > 0.5f ? -actor_z : 0.5f;
+                    actor_x += (float)shift_x * depth_scale * 0.010f;
+                    actor_z += (float)shift_y * 0.025f;
+                } else {
+                    CSB_V22_WideFloorObjectPlacement placement;
+                    if (!csb_v22_wide_floor_object_placement(wide, item, cells,
+                            runtime->party_dir, wide_pile_ordinals[cell][group->cell],
+                            &placement)) return -1;
+                    if (!placement.visible) continue;
+                    native_graphic = placement.native_graphic;
+                    mirror = placement.mirror;
+                    actor_x = placement.x;
+                    actor_z = placement.z;
+                }
+                ++wide_pile_ordinals[cell][group->cell];
+            } else {
+                native_graphic =
+                    csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                        group->type, group->object_subtype);
+                if (native_graphic < 498 || native_graphic > 583 ||
+                    !csb_v22_scene_floor_object_position_pc34(
+                        group, runtime->party_dir, native_graphic,
+                        &visible, &mirror, &actor_x, &actor_z)) return -1;
+                if (!visible) continue;
+                {
+                    int shift_x, shift_y;
+                    int ordinal = pile_ordinals[group->view_square][group->cell]++;
+                    float depth_scale = -actor_z > 0.5f ? -actor_z : 0.5f;
+                    if (!csb_v22_scene_floor_pile_shift_pc34(
+                            group->view_square, group->cell, runtime->party_dir,
+                            ordinal, &shift_x, &shift_y)) return -1;
+                    actor_x += (float)shift_x * depth_scale * 0.010f;
+                    actor_z += (float)shift_y * 0.025f;
+                }
             }
+            if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
             if (group->type == 10 &&
                 (group->object_subtype == 2 || group->object_subtype == 3) &&
                 native_graphic == 514) {
@@ -2251,10 +2437,9 @@ static int prepare_scene_actors(
                 ++count;
                 continue;
             }
-            if (group->type == 5 && ((group->object_subtype == 30 && native_graphic == 546) ||
-                (group->object_subtype == 33 && native_graphic == 549) ||
-                (group->object_subtype == 3 && native_graphic == 536))) {
-                if (!prepare_fixed_weapon(state, native_graphic == 536 ? 2 : native_graphic == 549, 0, actor_x, actor_z, active_palette_rgb6,
+            int kind = fixed_weapon_kind(group->type, group->object_subtype, native_graphic);
+            if (kind >= 0) {
+                if (!prepare_fixed_weapon(state, kind, 0, actor_x, actor_z, active_palette_rgb6,
                         &state->actor_packets[count], &draws[count])) return -1;
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
@@ -2315,11 +2500,12 @@ static int prepare_scene_actors(
                             state->weapon_color[model], state->weapon_detail[model],
                             sizeof(state->weapon_color[model]))
                         : staff
-                        ? csb_v22_wood_club_textures(active_palette_rgb6,
+                        ? csb_v22_staff_textures(active_palette_rgb6,
                             state->weapon_color[model], state->weapon_detail[model],
                             sizeof(state->weapon_color[model]))
                         : (arrow || slayer)
-                        ? csb_v22_slayer_textures(active_palette_rgb6,
+                        ? (slayer ? csb_v22_slayer_textures : csb_v22_arrow_textures)(
+                            active_palette_rgb6,
                             state->weapon_color[model], state->weapon_detail[model],
                             sizeof(state->weapon_color[model]))
                         : crossbow
@@ -2361,8 +2547,8 @@ static int prepare_scene_actors(
                 draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
                 draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
                 draws[count].metallic = stone ? 0.05f : 0.0f;
-                draws[count].metallic_bands = morningstar ? 6u :
-                    (arrow || slayer || crossbow) ? 2u : 0u;
+                draws[count].metallic_bands = (morningstar || staff || crossbow) ? 6u :
+                    (arrow || slayer) ? 2u : 0u;
                 draws[count].actor_key = (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                 ++count;
                 continue;
@@ -2376,8 +2562,8 @@ static int prepare_scene_actors(
                 float **model = native_graphic == 512 ? &state->axe_template :
                     native_graphic == 516
                     ? &state->dagger_template : &state->sword_template;
-                int *vertex_count = native_graphic == 512
-                    ? &state->axe_vertex_count : &state->sword_vertex_count;
+                int *vertex_count = native_graphic == 512 ? &state->axe_vertex_count :
+                    native_graphic == 516 ? &state->dagger_vertex_count : &state->sword_vertex_count;
                 if (!*model) {
                     *model = malloc(capacity * sizeof(float));
                     if (!*model || !(native_graphic == 512
@@ -2390,14 +2576,8 @@ static int prepare_scene_actors(
                         return -1;
                     }
                 }
-                if (!state->sword_texture_valid) {
-                    if (!csb_v22_sword_textures(active_palette_rgb6,
-                            state->sword_color, state->sword_detail,
-                            sizeof(state->sword_color)) ||
-                        ++state->next_texture_id == 0) return -1;
-                    state->sword_texture_id = state->next_texture_id;
-                    state->sword_texture_valid = 1;
-                }
+                if (!prepare_blade_texture(state, native_graphic, active_palette_rgb6,
+                                           &draws[count])) return -1;
                 packet->vertex_count = *vertex_count;
                 packet->extended_vertices = NULL;
                 packet->extended_shape_id = native_graphic == 512 ? UINT32_C(0x41584520) :
@@ -2410,15 +2590,6 @@ static int prepare_scene_actors(
                     packet->vertices[vertex*8+2] += actor_z;
                 }
                 draws[count].packet = packet;
-                draws[count].rgba = state->sword_color;
-                draws[count].rgba_size = sizeof(state->sword_color);
-                draws[count].detail_rgba = state->sword_detail;
-                draws[count].detail_size = sizeof(state->sword_detail);
-                draws[count].texture_id = state->sword_texture_id;
-                draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
-                draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
-                draws[count].metallic = 0.0f;
-                draws[count].metallic_bands = 7u;
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                 ++count;
@@ -2646,8 +2817,14 @@ static int prepare_scene_actors(
                 native_graphic =
                     csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                         object.thing_type, object.subtype_index);
-                if (native_graphic < 498 || native_graphic > 583 ||
-                    !csb_v22_scene_projectile_position_pc34(
+                if (native_graphic < 498 || native_graphic > 583) return -1;
+                if (wide) {
+                    CSB_V22_WideEffectPlacement placement;
+                    if (!csb_v22_wide_effect_placement(wide,item,cells,
+                            runtime->party_dir,&placement)) return -1;
+                    visible=placement.visible;
+                    actor_x=placement.x; actor_z=placement.z;
+                } else if (!csb_v22_scene_projectile_position_pc34(
                         group, runtime->party_dir, &visible, &actor_x, &actor_z))
                     return -1;
                 if (!visible) continue;
@@ -2884,6 +3061,19 @@ static int prepare_scene_actors(
                     ++count;
                     continue;
                 }
+                int kind = fixed_weapon_kind(object.thing_type, object.subtype_index, native_graphic);
+                /* Keep the native raster flight path for the other object
+                 * aspects. Only use metadata after F0142 resolved it. */
+                if (kind == FIXED_MACE || kind == FIXED_VORPAL ||
+                    kind == FIXED_SERPENT_STAFF || kind == FIXED_SCEPTRE ||
+                    kind == FIXED_DRAGON_SPIT || kind == FIXED_HORN) {
+                    if (!prepare_fixed_weapon(state, kind, 1, actor_x, actor_z, active_palette_rgb6,
+                            &state->actor_packets[count], &draws[count])) return -1;
+                    draws[count].actor_key =
+                        (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                    ++count;
+                    continue;
+                }
                 if (object.thing_type == 5 && (native_graphic == 510 ||
                         native_graphic == 532 || native_graphic == 513 ||
                         native_graphic == 544)) {
@@ -2955,26 +3145,24 @@ static int prepare_scene_actors(
                 CSB_V22_ActorPacket *packet;
                 float actor_x, actor_z;
                 int visible, graphic, flags, width, height;
-                if (!csb_v22_scene_projectile_position_pc34(
+                if (wide) {
+                    CSB_V22_WideEffectPlacement placement;
+                    if (!csb_v22_wide_effect_placement(wide,item,cells,
+                            runtime->party_dir,&placement)) return -1;
+                    visible=placement.visible;
+                    actor_x=placement.x; actor_z=placement.z;
+                } else if (!csb_v22_scene_projectile_position_pc34(
                         group, runtime->party_dir, &visible, &actor_x, &actor_z))
                     return -1;
                 if (!visible) continue;
-                /* G0238 gives the sling no G0210 projectile aspect.
-                 * F0115 draws such projectiles as their object aspect. */
-                if (object.thing_type == 5 && (object.subtype_index == 3 || object.subtype_index == 30 || object.subtype_index == 33) &&
-                    csb_v1_viewport_f0115_first_object_native_graphic_pc34(5, object.subtype_index) ==
-                        (object.subtype_index == 3 ? 536 : object.subtype_index == 33 ? 549 : 546) &&
-                    count < CSB_V22_GL_MAX_ACTORS) {
-                    if (!prepare_fixed_weapon(state, object.subtype_index == 3 ? 2 : object.subtype_index == 33, 1, actor_x, actor_z,
-                            active_palette_rgb6, &state->actor_packets[count],
-                            &draws[count])) return -1;
-                    draws[count].actor_key =
-                        (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
-                    ++count;
-                    continue;
-                }
-                if (!csb_v22_scene_weapon_projectile_image_pc34(
-                        group, runtime, runtime->party_dir, &graphic, &flags) ||
+                int image_ok = wide ?
+                    csb_v22_scene_weapon_projectile_image_lane_pc34(
+                        group,runtime,runtime->party_dir,
+                        group->lateral < -2 ? -2 : group->lateral > 2 ? 2 : group->lateral,
+                        &graphic,&flags) :
+                    csb_v22_scene_weapon_projectile_image_pc34(
+                        group,runtime,runtime->party_dir,&graphic,&flags);
+                if (!image_ok ||
                     graphic < 454 || graphic >= 482 || flags < 0 || flags > 3 ||
                     count >= CSB_V22_GL_MAX_ACTORS) return -1;
                 {
@@ -3112,8 +3300,14 @@ static int prepare_scene_actors(
                         &image_delta, &flip_horizontal)) return -1;
                 aspect_slot = 248 + image_delta * 2 + flip_horizontal;
             }
-            if (aspect_slot < 0 ||
-                !csb_v22_scene_projectile_position_pc34(
+            if (aspect_slot < 0) return -1;
+            if (wide) {
+                CSB_V22_WideEffectPlacement placement;
+                if (!csb_v22_wide_effect_placement(wide,item,cells,
+                        runtime->party_dir,&placement)) return -1;
+                visible=placement.visible;
+                actor_x=placement.x; actor_z=placement.z;
+            } else if (!csb_v22_scene_projectile_position_pc34(
                     group, runtime->party_dir, &visible,
                     &actor_x, &actor_z)) return -1;
             if (!visible) continue;
@@ -3202,11 +3396,23 @@ static int prepare_scene_actors(
             int visible, aspect, width, height;
             /* ReDMCSB DUNVIEW.C F0115:6025-6054 uses M636's source
              * explosion-pattern bitmap at D0C, not M614's image. */
-            if (group->view_square == 0) return -1;
-            if (!csb_v22_scene_explosion_position_pc34(
-                    group, runtime->party_dir, &visible,
-                    &actor_x, &actor_z)) return -1;
-            if (!visible) continue;
+            int wide_scale=0, wide_depth=-1;
+            if (wide) {
+                CSB_V22_WideEffectPlacement placement;
+                if (!csb_v22_wide_effect_placement(wide,item,cells,
+                        runtime->party_dir,&placement)) return -1;
+                if (!placement.visible) continue;
+                visible=placement.visible;
+                actor_x=placement.x; actor_z=placement.z;
+                wide_scale=placement.explosion_scale;
+                wide_depth=cells->cells[wide->cell_indices[item]].depth;
+            } else {
+                if (group->view_square == 0) return -1;
+                if (!csb_v22_scene_explosion_position_pc34(
+                        group, runtime->party_dir, &visible,
+                        &actor_x, &actor_z)) return -1;
+                if (!visible) continue;
+            }
             /* ReDMCSB DUNVIEW.C F0115:5955-5964,6020 selects the
              * fire/spell/poison/smoke image. Other families need their
              * own source palette and timing rules before admission. */
@@ -3247,8 +3453,9 @@ static int prepare_scene_actors(
                  * The scene projection supplies distance. Apply the source
                  * size ratio around the effect's center in world space. */
                 int vertex;
-                int source_scale = csb_v22_scene_explosion_scale_pc34(group);
-                int depth = group->view_square <= 5 ? 1 :
+                int source_scale = wide ? wide_scale : csb_v22_scene_explosion_scale_pc34(group);
+                int depth = wide ? (wide_depth < 2 ? 1 : wide_depth) :
+                            group->view_square <= 5 ? 1 :
                             group->view_square <= 10 ? 2 : 3;
                 float base = depth == 1 ? 32.0f : depth == 2 ? 21.0f : 14.0f;
                 float factor = (float)source_scale / base;
@@ -3320,8 +3527,8 @@ static int prepare_scene_actors(
             float actor_x, actor_z;
             CSB_V22_ViewportCreatureAspect *cached;
             uint8_t *rgba;
-            if (!csb_v22_scene_creature_in_f0115_order_pc34(
-                    group, runtime->party_dir, member, &visible)) return -1;
+            if (!viewport_creature_visible(group, runtime->party_dir, member,
+                    wide, cells, item, &visible)) return -1;
             if (!visible) continue;
             if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
             if (csb_v22_shared_creature_index(group->creature_type) >= 0) {
@@ -3467,6 +3674,27 @@ static int prepare_scene_actors(
                     state->shared_texture_id[asset] = state->next_texture_id;
                     state->shared_texture_valid[asset] = 1;
                 }
+                if (group->creature_type == 7 && attack &&
+                    !state->rockpile_attack_texture_valid) {
+                    if (!state->rockpile_attack_rgba)
+                        state->rockpile_attack_rgba = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
+                    if (!state->rockpile_attack_rgba ||
+                        !csb_v22_rockpile_attack_texture(active_palette_rgb6,
+                            state->rockpile_attack_rgba, CSB_V22_SHARED_TEXTURE_BYTES) ||
+                        ++state->next_texture_id == 0) return -1;
+                    state->rockpile_attack_texture_id = state->next_texture_id;
+                    state->rockpile_attack_texture_valid = 1;
+                }
+                if (group->creature_type == 7 && !state->rockpile_detail) {
+                    state->rockpile_detail = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
+                    if (!state->rockpile_detail ||
+                        !csb_v22_rockpile_detail(state->rockpile_detail,
+                            CSB_V22_SHARED_TEXTURE_BYTES)) {
+                        free(state->rockpile_detail);
+                        state->rockpile_detail = NULL;
+                        return -1;
+                    }
+                }
                 if (group->creature_type == 21 && !state->oitu_detail) {
                     state->oitu_detail = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
                     if (!state->oitu_detail ||
@@ -3477,9 +3705,8 @@ static int prepare_scene_actors(
                         return -1;
                     }
                 }
-                if (!csb_v22_scene_creature_position_pc34(
-                        group, runtime->party_dir, member, &actor_x, &actor_z))
-                    return -1;
+                if (!viewport_creature_position(group, runtime->party_dir, member,
+                        wide, cells, item, &actor_x, &actor_z)) return -1;
                 vertex_count = state->shared_vertex_count[pose];
                 if (!state->tripo_world[count])
                     state->tripo_world[count] = (float *)malloc(
@@ -3538,9 +3765,21 @@ static int prepare_scene_actors(
                 draws[count].width = CSB_V22_SHARED_TEXTURE_WIDTH;
                 draws[count].height = CSB_V22_SHARED_TEXTURE_HEIGHT;
                 draws[count].texture_id = state->shared_texture_id[asset];
+                if (group->creature_type == 7) {
+                    draws[count].detail_rgba = state->rockpile_detail;
+                    draws[count].detail_size = CSB_V22_SHARED_TEXTURE_BYTES;
+                }
+                if (group->creature_type == 7 && attack) {
+                    draws[count].rgba = state->rockpile_attack_rgba;
+                    draws[count].texture_id = state->rockpile_attack_texture_id;
+                    /* Only the red arc slot emits. The eye stays lit normally. */
+                    draws[count].emissive_bands = 1u << 3;
+                    draws[count].emissive_strength = 0.6f;
+                }
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) |
                     (uint32_t)(member + 1);
+                draws[count].dof_subject = 1;
                 ++count;
                 continue;
             }
@@ -3585,9 +3824,8 @@ static int prepare_scene_actors(
                         state->tripo_texture_valid = 1;
                     }
                 }
-                if (!csb_v22_scene_creature_position_pc34(
-                        group, runtime->party_dir, member, &actor_x, &actor_z))
-                    return -1;
+                if (!viewport_creature_position(group, runtime->party_dir, member,
+                        wide, cells, item, &actor_x, &actor_z)) return -1;
                 pose = golem * 8 + delta * 2 + attack;
                 floats = (size_t)vertex_count * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
                 if (!state->tripo_templates[pose]) {
@@ -3627,9 +3865,23 @@ static int prepare_scene_actors(
                 draws[count].height = golem ? CSB_V22_TRIPO_GOLEM_TEXTURE_HEIGHT : 96;
                 draws[count].detail_rgba = golem ? csb_v22_tripo_golem_pbr() : NULL;
                 draws[count].detail_size = golem ? CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES : 0;
+                if (golem && state->indexed_golem) {
+                    if (!state->golem_index_count) {
+                        state->golem_index_count = csb_v22_tripo_golem_index_map(
+                            state->golem_indices, state->golem_representatives,
+                            CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES);
+                        if (!state->golem_index_count) state->golem_index_count = -1;
+                    }
+                    if (state->golem_index_count > 0) {
+                        draws[count].indices = state->golem_indices;
+                        draws[count].representatives = state->golem_representatives;
+                        draws[count].indexed_vertex_count = state->golem_index_count;
+                    }
+                }
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) |
                     (uint32_t)(member + 1);
+                draws[count].dof_subject = 1;
                 ++count;
                 continue;
             }
@@ -3689,8 +3941,8 @@ static int prepare_scene_actors(
                     cached->height = CSB_V22_BOB_TEXTURE_HEIGHT;
                     cached->valid = 1;
                 }
-                if (!csb_v22_scene_creature_position_pc34(
-                        group, runtime->party_dir, member, &actor_x, &actor_z) ||
+                if (!viewport_creature_position(group, runtime->party_dir, member,
+                        wide, cells, item, &actor_x, &actor_z) ||
                     !csb_v22_actor_packet_from_mummy(
                         &cached->mesh, actor_x, actor_z,
                         &state->actor_packets[count])) return -1;
@@ -3700,6 +3952,10 @@ static int prepare_scene_actors(
                 draws[count].width = cached->width;
                 draws[count].height = cached->height;
                 draws[count].metallic = group->creature_type == 18 ? 0.65f : 0.0f;
+                if (group->creature_type == 18) {
+                    draws[count].detail_rgba = state->armour_detail;
+                    draws[count].detail_size = sizeof(state->armour_detail);
+                }
                 if (group->creature_type == 10) {
                     draws[count].detail_rgba = state->mummy_detail;
                     draws[count].detail_size = sizeof(state->mummy_detail);
@@ -3707,6 +3963,7 @@ static int prepare_scene_actors(
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) |
                     (uint32_t)(member + 1);
+                draws[count].dof_subject = 1;
                 ++count;
                 continue;
             }
@@ -4015,8 +4272,8 @@ static int prepare_scene_actors(
             }
             width = cached->width;
             height = cached->height;
-            if (!csb_v22_scene_creature_position_pc34(
-                    group, runtime->party_dir, member, &actor_x, &actor_z) ||
+            if (!viewport_creature_position(group, runtime->party_dir, member,
+                    wide, cells, item, &actor_x, &actor_z) ||
                 !csb_v22_actor_packet_from_mummy(
                     &cached->mesh, actor_x, actor_z,
                     &state->actor_packets[count])) return -1;
@@ -4030,10 +4287,857 @@ static int prepare_scene_actors(
             draws[count].actor_key =
                 (((uint32_t)group->handle & 0x3fffu) << 2) |
                 (uint32_t)(member + 1);
+            draws[count].dof_subject = 1;
             ++count;
         }
     }
     return count;
+}
+
+static int prepare_wide_floor_decals(
+    CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime, const uint8_t palette[16][3],
+    const uint8_t *graphics, size_t graphics_size, const CSB_V22_WideScene *scene,
+    CSB_V22_GLFloorDecal draws[CSB_V22_GL_MAX_FLOOR_DECALS])
+{
+    uint8_t indices[CSB_V22_FLOOR_DECAL_PIXELS];
+    int count = 0;
+    if (state->floor_graphics != graphics ||
+        state->floor_graphics_size != graphics_size ||
+        memcmp(state->floor_palette, palette, sizeof(state->floor_palette))) {
+        memset(state->floor_graphic, 0, sizeof(state->floor_graphic));
+        state->floor_graphics = graphics;
+        state->floor_graphics_size = graphics_size;
+        memcpy(state->floor_palette, palette, sizeof(state->floor_palette));
+    }
+    for (int i = 0; i < scene->cells.count; ++i) {
+        const CSB_V22_WideCell *cell = &scene->cells.cells[i];
+        /* F31 F0128 calls F0115 for D4 objects only. No F0108
+         * floor ornament or footprint is drawn at this depth. */
+        if (cell->depth == 4) continue;
+        int raw = cell->raw_square;
+        CSB_V22_WideFloorOrnament ornament = {0};
+        CSB_V22_WideFloorFootprints footprints;
+        if ((raw >> 5) == 0 || ((raw >> 5) == 6 && !(raw & 4)))
+            continue; /* ordinary and closed fake walls use wall faces */
+        /* F0172 routes pits and teleporters through the floor sensor
+         * scan, and open fake walls through the corridor case. F0124
+         * explicitly draws ornaments over open pits. Preserve the raw
+         * square for the separate field and pit geometry owners. */
+        int type = raw >> 5;
+        /* F0172 bypasses ordinary ornaments for doors, but permits
+         * footprints. F0124/F0121/F0118 draw the front door's floor
+         * before the panel; the GPU depth buffer retains panel occlusion.
+         * Side-lane door views also draw the floor. Stairs bypass both. */
+        if (type == 3) continue;
+        if (!(type == 1 || type == 2 || type == 4 || type == 5 ||
+              (type == 6 && (raw & 4)))) return -1;
+        if (type == 1 && (raw & 7)) return -1;
+        if (cell->depth < 1 || cell->depth > 3) continue;
+        /* Both F0172 lookups must use the profile's live pose. */
+        if (runtime != &profile->runtime) {
+            if ((raw & 0x18) || runtime->pc34_party_scents.count) return -1;
+            continue;
+        }
+        if ((type != 4 && !csb_v22_wide_floor_ornament_build(
+                profile, &scene->cells, i, &ornament)) ||
+            !csb_v22_wide_floor_footprints_build(profile, &scene->cells, i,
+                                                 &footprints)) return -1;
+        /* F0108 draws the ordinary ornament before its C15 recursion. */
+        for (int pass = 0; pass < 2; ++pass) {
+            int present = pass ? footprints.present : ornament.present;
+            int graphic = pass ? footprints.graphic_index : ornament.graphic_index;
+            CSB_V1_FmtownsItemDecodeReceipt receipt;
+            if (!present) continue;
+            if (count >= CSB_V22_GL_MAX_FLOOR_DECALS || !graphics ||
+                !profile->fmtowns_layout696_bytes) return -1;
+            if (state->floor_graphic[count] != graphic) {
+                /* A failed decode must invalidate the previous cache key. */
+                state->floor_graphic[count] = 0;
+                if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+                        (uint16_t)graphic, indices, sizeof(indices),
+                        &receipt) || !receipt.width || !receipt.height ||
+                    receipt.width > 512 || receipt.height > 512 ||
+                    receipt.pixel_count > CSB_V22_FLOOR_DECAL_PIXELS ||
+                    receipt.pixel_count != (size_t)receipt.width * receipt.height)
+                    return -1;
+                if (!state->floor_rgba[count])
+                    state->floor_rgba[count] = malloc(CSB_V22_FLOOR_DECAL_PIXELS * 4u);
+                if (!state->floor_rgba[count]) return -1;
+                for (size_t p = 0; p < receipt.pixel_count; ++p) {
+                    unsigned index = indices[p];
+                    uint8_t *rgba = state->floor_rgba[count] + p * 4u;
+                    if (index >= 16) return -1;
+                    for (int c = 0; c < 3; ++c) {
+                        if (palette[index][c] > 63) return -1;
+                        rgba[c] = (uint8_t)((palette[index][c] * 255u + 31u) / 63u);
+                    }
+                    rgba[3] = index == 10 ? 0 : 255;
+                }
+                state->floor_graphic[count] = graphic;
+                state->floor_width[count] = receipt.width;
+                state->floor_height[count] = receipt.height;
+            }
+            int width = state->floor_width[count], height = state->floor_height[count];
+            int placed = pass ? csb_v22_floor_footprints_world_build(
+                profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+                &footprints, cell, width, height, &state->floor_world[count]) :
+                csb_v22_floor_ornament_world_build(profile->fmtowns_layout696_bytes,
+                profile->fmtowns_layout696_size, &ornament, cell, width, height,
+                &state->floor_world[count]);
+            if (!placed) return -1;
+            draws[count].world = &state->floor_world[count];
+            draws[count].rgba = state->floor_rgba[count];
+            draws[count].rgba_size = (size_t)width * height * 4u;
+            draws[count].width = width;
+            draws[count].height = height;
+            ++count;
+        }
+    }
+    return count;
+}
+
+/* F31 DUNVIEW.C G0194 maps the global wall ornament to its C696
+ * coordinate set. G0192 marks alcoves and G0193 marks fountains. F0107
+ * draws their native bitmaps through the same F0675/F0791 path as other
+ * ornaments. Alcove contents require the additional F0115 pass. */
+static const uint8_t f31_wall_coordinate_sets[60] = {
+    7,1,1,1,0,0,0,8,0,8,0,2,2,0,0,0,0,0,0,0,
+    0,0,0,0,0,0,0,0,0,0,0,0,0,2,2,1,1,1,1,1,
+    4,4,4,5,0,0,1,0,0,0,2,0,0,0,0,2,6,6,6,6
+};
+
+static int wide_wall_slot(const CSB_V22_WideCell *cell, CSB_V22_WallOrnamentFace face)
+{
+    if (face == CSB_V22_WALL_ORNAMENT_FRONT) {
+        if (cell->depth == 3) return cell->lateral < 0 ? 4 : cell->lateral > 0 ? 6 : 5;
+        if (cell->depth == 2) return cell->lateral < 0 ? 9 : cell->lateral > 0 ? 11 : 10;
+        return 14;
+    }
+    if (face == CSB_V22_WALL_ORNAMENT_RIGHT && cell->lateral < 0)
+        return cell->depth == 3 ? (cell->lateral <= -2 ? 0 : 2) :
+               cell->depth == 2 ? 7 : 12;
+    if (face == CSB_V22_WALL_ORNAMENT_LEFT && cell->lateral > 0)
+        return cell->depth == 3 ? (cell->lateral >= 2 ? 1 : 3) :
+               cell->depth == 2 ? 8 : 13;
+    return -1;
+}
+
+/* F0171/F0172 select the ornament independently for each wall face.
+ * The existing inscription resolver includes the ordered C02/C03 overrides
+ * and random face permissions. F0172 T0172010 treats closed fake walls
+ * as walls for explicit C02/C03 assignments, but bypasses F0171 random
+ * decoration. The resolver preserves that distinction. */
+static int prepare_wide_wall_decals(
+    CSB_V22_GLViewportState *state, const CSB_V1_RuntimeProfile *runtime,
+    const CSB_V1_BootProfile *profile, const uint8_t palette[16][3],
+    const uint8_t *graphics, size_t graphics_size, const CSB_V22_WideScene *scene,
+    CSB_V22_GLWallDecal draws[CSB_V22_GL_MAX_WALL_DECALS])
+{
+    uint8_t indices[CSB_V22_FLOOR_DECAL_PIXELS];
+    int count = 0;
+    if (state->wall_graphics != graphics ||
+        state->wall_graphics_size != graphics_size ||
+        memcmp(state->wall_palette, palette, sizeof(state->wall_palette))) {
+        memset(state->wall_graphic, 0, sizeof(state->wall_graphic));
+        state->inscription_font_variant = 0;
+        state->wall_graphics = graphics;
+        state->wall_graphics_size = graphics_size;
+        memcpy(state->wall_palette, palette, sizeof(state->wall_palette));
+    }
+    for (int i = 0; i < scene->cells.count; ++i) {
+        const CSB_V22_WideCell *cell = &scene->cells.cells[i];
+        int type = (cell->raw_square >> 5) & 7;
+        if (type != 0 && !(type == 6 && !(cell->raw_square & 4))) continue;
+        if (cell->depth < 1 || cell->depth > 3) continue;
+        for (int f = 0; f < 3; ++f) {
+            CSB_V22_WallOrnamentFace face = (CSB_V22_WallOrnamentFace)f;
+            int slot = wide_wall_slot(cell, face), nx, ny, raw, ordinal, global;
+            int depth = cell->depth - (face == CSB_V22_WALL_ORNAMENT_FRONT);
+            int side = cell->lateral +
+                (face == CSB_V22_WALL_ORNAMENT_RIGHT ? 1 :
+                 face == CSB_V22_WALL_ORNAMENT_LEFT ? -1 : 0);
+            CSB_V1_FmtownsItemDecodeReceipt receipt;
+            if (slot < 0) continue;
+            if (csb_v1_dungeon_f0150_get_relative_location_pc34(
+                    runtime->party_dir, depth, side, runtime->party_x,
+                    runtime->party_y, &nx, &ny)) return -1;
+            raw = csb_v1_dungeon_f0151_get_square_pc34(
+                runtime->dungeon_handle, runtime->current_level, nx, ny);
+            if (raw < 0) return -1;
+            if ((raw >> 5) == 0 || ((raw >> 5) == 6 && !(raw & 4))) continue;
+            ordinal = csb_v1_wall_aspect_inscription_ordinal_callback(
+                (void *)runtime, cell->map_x, cell->map_y, slot, NULL);
+            if (ordinal < 0) {
+                /* F0107 renders readable text only on D1C's front face.
+                 * Side plaques and Japanese glyphs requiring an external
+                 * EGB provider remain on the native fallback. */
+                CSB_V1_FmtownsItemDecodeReceipt font_receipt;
+                CSB_V22_InscriptionWorld *inscription = &state->inscription_world;
+                CSB_V22_WallOrnamentWorld *world;
+                int width, height;
+                if (slot != DM1_V1_VIEW_WALL_D1C_FRONT_PC34 ||
+                    face != CSB_V22_WALL_ORNAMENT_FRONT || cell->depth != 1 ||
+                    runtime != &profile->runtime ||
+                    count >= CSB_V22_GL_MAX_WALL_DECALS || !graphics) return -1;
+                if (state->inscription_font_variant != (int)profile->variant_id) {
+                    if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN) {
+                        if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+                                258, state->inscription_font, sizeof(state->inscription_font),
+                                &font_receipt) || font_receipt.height != 8) return -1;
+                        state->inscription_font_width = font_receipt.width;
+                        state->inscription_font_size = (size_t)font_receipt.width * 8u;
+                        state->inscription_plaque_width = 0;
+                    } else if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+                        if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+                                260, indices, sizeof(indices), &font_receipt)) return -1;
+                        state->inscription_plaque_width = font_receipt.width;
+                        if (!csb_v1_fmtowns_graphics_copy_raw_item(graphics, graphics_size,
+                                695, state->inscription_font, sizeof(state->inscription_font),
+                                &font_receipt) || !font_receipt.valid ||
+                            font_receipt.stream_byte_count != 768u) return -1;
+                        state->inscription_font_size = 768u;
+                        state->inscription_font_width = 0;
+                    } else return -1;
+                    state->inscription_font_variant = (int)profile->variant_id;
+                }
+                if (!csb_v22_inscription_world_build(profile, cell,
+                        state->inscription_font, state->inscription_font_size,
+                        state->inscription_font_width, state->inscription_plaque_width,
+                        NULL, NULL, inscription)) return -1;
+                width = inscription->right - inscription->left;
+                height = inscription->bottom - inscription->top;
+                if (width <= 0 || height <= 0 ||
+                    (size_t)width * height > CSB_V22_FLOOR_DECAL_PIXELS) return -1;
+                if (!state->wall_rgba[count])
+                    state->wall_rgba[count] = malloc(CSB_V22_FLOOR_DECAL_PIXELS * 4u);
+                if (!state->wall_rgba[count]) return -1;
+                state->wall_graphic[count] = 0;
+                for (int py = 0; py < height; ++py) for (int px = 0; px < width; ++px) {
+                    unsigned index = inscription->pixels[
+                        (inscription->top + py) * 224 + inscription->left + px];
+                    uint8_t *rgba = state->wall_rgba[count] + ((size_t)py * width + px) * 4u;
+                    if (index == CSB_V22_INSCRIPTION_CLEAR) {
+                        memset(rgba, 0, 4);
+                        continue;
+                    }
+                    if (index >= 16) return -1;
+                    for (int c = 0; c < 3; ++c) {
+                        if (palette[index][c] > 63) return -1;
+                        rgba[c] = (uint8_t)((palette[index][c] * 255u + 31u) / 63u);
+                    }
+                    rgba[3] = 255;
+                }
+                world = &state->wall_world[count];
+                memset(world, 0, sizeof(*world));
+                world->source_slot = slot;
+                world->width = width; world->height = height;
+                world->normal[2] = 1.0f;
+                for (int corner = 0; corner < 4; ++corner) {
+                    memcpy(world->position[corner], inscription->position[corner],
+                           sizeof(world->position[corner]));
+                    world->q[corner] = inscription->q[corner];
+                    world->uv[corner][0] = (float)(corner == 1 || corner == 2);
+                    world->uv[corner][1] = (float)(corner >= 2);
+                }
+                if (!csb_v22_wall_ornament_clip(world, cell, face,
+                        &state->wall_clips[count])) return -1;
+                if (!state->wall_clips[count].count) continue;
+                draws[count].world = world;
+                draws[count].rgba = state->wall_rgba[count];
+                draws[count].rgba_size = (size_t)width * height * 4u;
+                draws[count].width = width; draws[count].height = height;
+                ++count;
+                continue;
+            }
+            if (!ordinal) continue;
+            global = ordinal - 1;
+            if (global < 1 || global >= 60) return -1;
+            int graphic = 259 + 2 * global +
+                (face == CSB_V22_WALL_ORNAMENT_FRONT);
+            if (count >= CSB_V22_GL_MAX_WALL_DECALS || !graphics ||
+                !profile->fmtowns_layout696_bytes) return -1;
+            if (state->wall_graphic[count] != graphic) {
+                state->wall_graphic[count] = 0;
+                if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+                        (uint16_t)graphic, indices, sizeof(indices), &receipt) ||
+                    !receipt.width || !receipt.height || receipt.width > 160 ||
+                    receipt.height > 112 ||
+                    receipt.pixel_count > CSB_V22_FLOOR_DECAL_PIXELS ||
+                    receipt.pixel_count != (size_t)receipt.width * receipt.height)
+                    return -1;
+                if (!state->wall_rgba[count])
+                    state->wall_rgba[count] = malloc(CSB_V22_FLOOR_DECAL_PIXELS * 4u);
+                if (!state->wall_rgba[count]) return -1;
+                for (size_t p = 0; p < receipt.pixel_count; ++p) {
+                    unsigned index = indices[p];
+                    uint8_t *rgba = state->wall_rgba[count] + p * 4u;
+                    if (index >= 16) return -1;
+                    for (int c = 0; c < 3; ++c) {
+                        if (palette[index][c] > 63) return -1;
+                        rgba[c] = (uint8_t)((palette[index][c] * 255u + 31u) / 63u);
+                    }
+                    rgba[3] = index == 10 ? 0 : 255;
+                }
+                state->wall_graphic[count] = graphic;
+                state->wall_width[count] = receipt.width;
+                state->wall_height[count] = receipt.height;
+            }
+            int width = state->wall_width[count], height = state->wall_height[count];
+            if (!csb_v22_wall_ornament_world_build(profile->fmtowns_layout696_bytes,
+                    profile->fmtowns_layout696_size, f31_wall_coordinate_sets[global],
+                    cell, face, width, height, 0, &state->wall_world[count]) ||
+                state->wall_world[count].source_slot != slot ||
+                !csb_v22_wall_ornament_clip(&state->wall_world[count], cell, face,
+                    &state->wall_clips[count])) return -1;
+            if (!state->wall_clips[count].count) continue;
+            draws[count].world = &state->wall_world[count];
+            draws[count].rgba = state->wall_rgba[count];
+            draws[count].rgba_size = (size_t)width * height * 4u;
+            draws[count].width = width; draws[count].height = height;
+            ++count;
+            /* F0107 returns alcove only to the front-wall caller. F0115
+             * then traverses C05..C10 on the cell opposite the view direction.
+             * Side-wall calls ignore the return value. */
+            if (face == CSB_V22_WALL_ORNAMENT_FRONT && global >= 1 && global <= 3) {
+                int pile = 0;
+                for (int t = 0; t < scene->things.count; ++t) {
+                    const CSB_V22_SceneThing *thing = &scene->things.items[t];
+                    CSB_V1_F0115AlcovePlan plan;
+                    CSB_V22_WideAlcoveObject object;
+                    int native, width, height;
+                    if (thing->map_x != cell->map_x || thing->map_y != cell->map_y ||
+                        thing->cell != ((runtime->party_dir + 2) & 3)) continue;
+                    if (thing->type == 4) continue; /* F0115 breaks before creatures. */
+                    if (thing->type < 5 || thing->type > 10) return -1;
+                    native = csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                        thing->type, thing->object_subtype);
+                    if (!csb_v1_viewport_f0115_alcove_plan_pc34(native, slot,
+                            runtime->party_dir, pile, &plan) ||
+                        count >= CSB_V22_GL_MAX_WALL_DECALS) return -1;
+                    if (state->wall_graphic[count] != plan.graphic) {
+                        state->wall_graphic[count] = 0;
+                        if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+                                (uint16_t)plan.graphic, indices, sizeof(indices), &receipt) ||
+                            !receipt.width || !receipt.height || receipt.width > 160 ||
+                            receipt.height > 112 ||
+                            receipt.pixel_count > CSB_V22_FLOOR_DECAL_PIXELS ||
+                            receipt.pixel_count != (size_t)receipt.width * receipt.height)
+                            return -1;
+                        if (!state->wall_rgba[count])
+                            state->wall_rgba[count] = malloc(CSB_V22_FLOOR_DECAL_PIXELS * 4u);
+                        if (!state->wall_rgba[count]) return -1;
+                        for (size_t px = 0; px < receipt.pixel_count; ++px) {
+                            unsigned index = indices[px];
+                            uint8_t *rgba = state->wall_rgba[count] + px * 4u;
+                            if (index >= 16) return -1;
+                            for (int c = 0; c < 3; ++c) {
+                                if (palette[index][c] > 63) return -1;
+                                rgba[c] = (uint8_t)((palette[index][c] * 255u + 31u) / 63u);
+                            }
+                            rgba[3] = index == 10 ? 0 : 255;
+                        }
+                        state->wall_graphic[count] = plan.graphic;
+                        state->wall_width[count] = receipt.width;
+                        state->wall_height[count] = receipt.height;
+                    }
+                    width = state->wall_width[count];
+                    height = state->wall_height[count];
+                    if (!csb_v22_wide_alcove_object_build(profile->fmtowns_layout696_bytes,
+                            profile->fmtowns_layout696_size, cell, thing,
+                            runtime->party_dir, slot, pile++, width, height, &object) ||
+                        !csb_v22_wall_ornament_clip(&object.world, cell, face,
+                            &state->wall_clips[count])) return -1;
+                    if (!state->wall_clips[count].count) continue;
+                    state->wall_world[count] = object.world;
+                    /* Draw objects in front of their plaque, in F0115 list
+                     * order. Clip on the exact wall plane before biasing. */
+                    for (int v = 0; v < state->wall_clips[count].count; ++v)
+                        state->wall_clips[count].vertex[v].position[2] +=
+                            0.0001f * (float)(pile + 1);
+                    draws[count].world = &state->wall_world[count];
+                    draws[count].rgba = state->wall_rgba[count];
+                    draws[count].rgba_size = (size_t)width * height * 4u;
+                    draws[count].width = width; draws[count].height = height;
+                    ++count;
+                }
+            }
+        }
+    }
+    return count;
+}
+
+/* F31 F0118/F0121/F0124 paint front-door frames at the C696
+ * depth-specific zones. F0095 loads the wall-set jambs and tops;
+ * F1000 mirrors the left jamb for the right side. */
+static int append_wide_front_frame_part(
+    CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
+    const uint8_t palette[16][3], const uint8_t *graphics, size_t graphics_size,
+    int graphic, int zone, int mirror, int depth, CSB_V22_GLWallDecal *draws, int count)
+{
+    uint8_t indices[CSB_V22_FLOOR_DECAL_PIXELS];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    int sx,sy,width,height,cache_key=mirror ? -graphic : graphic;
+    if (count>=CSB_V22_GL_MAX_WALL_DECALS) return -1;
+    if (state->wall_graphic[count]==cache_key) {
+        width=state->wall_width[count]; height=state->wall_height[count];
+    } else {
+        if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,(uint16_t)graphic,
+                indices,sizeof(indices),&receipt) ||
+            !receipt.width || !receipt.height || receipt.pixel_count>sizeof(indices))
+            return -1;
+        width=receipt.width; height=receipt.height;
+        state->wall_graphic[count]=0;
+        if (!state->wall_rgba[count])
+            state->wall_rgba[count]=malloc(CSB_V22_FLOOR_DECAL_PIXELS*4u);
+        if (!state->wall_rgba[count]) return -1;
+        for (int y=0;y<height;++y) for (int x=0;x<width;++x) {
+            unsigned index=indices[y*width+(mirror ? width-1-x : x)];
+            uint8_t *rgba=state->wall_rgba[count]+(y*width+x)*4;
+            if (index>=16) return -1;
+            /* G86 uses scattered 2/15 over stone 13. Keep the paired
+             * joint highlights and let the wall material supply grain. */
+            if (graphic==86 && zone==728 && width==32 && height==123 &&
+                (index==2 || (index==15 && y!=35 && y!=65 && y!=92)))
+                index=13;
+            for (int c=0;c<3;++c) {
+                if (palette[index][c]>63) return -1;
+                rgba[c]=(uint8_t)((palette[index][c]*255u+31u)/63u);
+            }
+            rgba[3]=index==10 ? 0 : 255;
+        }
+        state->wall_graphic[count]=cache_key;
+        state->wall_width[count]=width; state->wall_height[count]=height;
+    }
+    if (!csb_v1_media720_f0635_object_origin(profile->fmtowns_layout696_bytes,
+            profile->fmtowns_layout696_size,zone,width,height,0,0,&sx,&sy)) return -1;
+    CSB_V22_WallOrnamentWorld *world=&state->wall_world[count];
+    CSB_V22_WallClippedOrnament *clip=&state->wall_clips[count];
+    memset(world,0,sizeof(*world)); memset(clip,0,sizeof(*clip));
+    world->source_slot=14; world->zone_index=zone; world->source_graphic=graphic;
+    world->width=width; world->height=height; world->normal[2]=1;
+    clip->count=4; clip->normal[2]=1;
+    const float z=0.5f-(float)depth+0.0005f;
+    const float w=CSB_V22_PROJECTION_A-CSB_V22_PROJECTION_B*z;
+    for (int v=0;v<4;++v) {
+        int right=v==1 || v==2, bottom=v>=2;
+        float nx=2.0f*(float)(sx+(right?width:0))/224.0f-1.0f;
+        float ny=1.0f-2.0f*(float)(sy+(bottom?height:0))/136.0f;
+        world->position[v][0]=nx*w/(160.0f/224.0f);
+        world->position[v][1]=CSB_V22_PROJECTION_EYE_Y+
+            (ny-CSB_V22_PROJECTION_HORIZON)*w/(111.0f/136.0f);
+        world->position[v][2]=z;
+        world->uv[v][0]=(float)right; world->uv[v][1]=(float)bottom;
+        world->q[v]=w;
+        memcpy(clip->vertex[v].position,world->position[v],sizeof(world->position[v]));
+        memcpy(clip->vertex[v].uv,world->uv[v],sizeof(world->uv[v]));
+        clip->vertex[v].q=w;
+    }
+    draws[count].world=world; draws[count].rgba=state->wall_rgba[count];
+    draws[count].rgba_size=(size_t)width*height*4u;
+    draws[count].width=width; draws[count].height=height;
+    return count+1;
+}
+
+/* F31 F0118/F0121/F0124 and F0110 draw front frame buttons when
+ * DOOR.Button is set. Its C696 anchor is independent of door state.
+ * Project the native rectangle onto the Modern door plane. */
+static int append_wide_front_door_frames(
+    CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime, const uint8_t palette[16][3],
+    const uint8_t *graphics, size_t graphics_size, const CSB_V22_WideScene *scene,
+    CSB_V22_GLWallDecal *draws, int count)
+{
+    const CSB_V1_DungeonData *d=runtime->dungeon_handle;
+    const uint8_t *record;
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    uint8_t indices[8*9];
+    int type, bytes, thing, raw, sx, sy;
+    if (!d || !graphics) return -1;
+    for (int i=0;i<scene->cells.count;++i) {
+        const CSB_V22_WideCell *cell=&scene->cells.cells[i];
+        /* DUNGEON.C F0172:2698-2703 selects C16 for a side view.
+         * DUNVIEW.C F0095:2196 and F0127:8185-8235 place the first
+         * frame graphic at C728. Keep the Thieves' Eye composite on
+         * the source path until its C736 cutout is supported here. */
+        if (cell->depth==0 && cell->lateral==0 && (cell->raw_square>>5)==4 &&
+            ((cell->raw_square>>3)&1)==(runtime->party_dir&1)) {
+            if (runtime->csbwin_character_tail_see_thru_walls ||
+                !profile->fmtowns_layout696_bytes || runtime->current_level<0 ||
+                runtime->current_level>=d->level_count) return -1;
+            int set=d->map_wall_set[runtime->current_level];
+            if (set<0 || set>15) return -1;
+            count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
+                                              86+40*set,728,0,0,draws,count);
+            if (count<0) return -1;
+            continue;
+        }
+        /* F0116..F0124 have distinct lateral zones only for the
+         * immediate left and right lanes. */
+        if (cell->depth<1 || cell->depth>3 || cell->lateral< -1 ||
+            cell->lateral>1) continue;
+        raw=cell->raw_square;
+        /* F0172 chooses C17_DOOR_FRONT when orientation differs
+         * from the direction parity. Side doors have no F0110 call. */
+        if ((raw>>5)!=4 || ((raw>>3)&1)==(runtime->party_dir&1)) continue;
+        thing=csb_v1_dungeon_get_first_thing(d,runtime->current_level,
+                                            cell->map_x,cell->map_y);
+        if (thing<0 || thing>=0xfffe) return -1;
+        record=csb_v1_dungeon_get_thing_record(d,(uint16_t)thing,&type,NULL,&bytes);
+        if (!record || type!=0 || bytes<4) return -1;
+        if (!profile->fmtowns_layout696_bytes ||
+            runtime->current_level < 0 || runtime->current_level >= d->level_count)
+            return -1;
+        int wall_set=d->map_wall_set[runtime->current_level];
+        if (wall_set<0 || wall_set>15) return -1;
+        int first=86+40*wall_set;
+        int lateral=cell->lateral, depth=cell->depth;
+        if (depth<3) {
+            /* F0122/F0123 and F0119/F0120 use separate top slices
+             * from the same native D1/D2 top bitmap. */
+            count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
+                                             first+(depth==1 ? 5 : 6),
+                                             (depth==1 ? 733 : 730)+lateral,
+                                             0,depth,draws,count);
+            if (count<0) return -1;
+        }
+        if (depth==3 && lateral!=0) {
+            /* STARTUP2.C F0753 aliases G2121/G2122 to G2120.
+             * F0116/F0117 draw both jamb slices for the lateral views. */
+            int left_zone=lateral<0 ? 718 : 720;
+            count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
+                                             first+4,left_zone,0,depth,draws,count);
+            if (count<0) return -1;
+            count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
+                                             first+4,left_zone+1,1,depth,draws,count);
+            if (count<0) return -1;
+        } else if (lateral==0) {
+            count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
+                                             first+depth,depth==1 ? 726 :
+                                             depth==2 ? 724 : 722,0,depth,draws,count);
+            if (count<0) return -1;
+            count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
+                                             first+depth,depth==1 ? 727 :
+                                             depth==2 ? 725 : 723,1,depth,draws,count);
+            if (count<0) return -1;
+        }
+        /* F0110:4159-4210 uses native G453 at D1 and F0675
+         * C21_SCALE_ with G0199 at D2. F0129 uses 6.6 centered
+         * sampling (BLTSHRNK.C:1129-1143,150-196). C1952/C1953
+         * independently anchor the resulting bitmap. */
+        /* Only D3R has a lateral F0110 call (F0117). D1L/R,
+         * D2L/R and D3L draw no button in the source. */
+        if (!(record[2]&0x40) || (lateral!=0 && !(depth==3 && lateral==1)))
+            continue;
+        int width=depth==1 ? 8 : depth==2 ? 5 : 4;
+        int height=depth==1 ? 9 : depth==2 ? 6 : 4;
+        int zone=depth==3 && lateral==1 ? 1950 : 1954-depth;
+        int cache_key=depth==1 ? 453 : depth*10000+453;
+        if (!profile->fmtowns_layout696_bytes || count>=CSB_V22_GL_MAX_WALL_DECALS ||
+            !csb_v1_media720_f0635_object_origin(profile->fmtowns_layout696_bytes,
+                profile->fmtowns_layout696_size,zone,width,height,0,0,&sx,&sy)) return -1;
+        if (state->wall_graphic[count]!=cache_key) {
+            /* F31 G0199 (DUNVIEW.C:1043) is a direct nibble map. */
+            static const uint8_t d2_palette[16]={0,12,1,3,4,3,6,7,5,9,10,11,0,2,14,13};
+            static const uint8_t d3_palette[16]={0,0,12,3,4,3,0,6,3,9,10,11,0,1,0,2};
+            state->wall_graphic[count]=0;
+            if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,453,
+                    indices,sizeof(indices),&receipt) ||
+                receipt.width!=8 || receipt.height!=9 || receipt.pixel_count!=72)
+                return -1;
+            if (!state->wall_rgba[count])
+                state->wall_rgba[count]=malloc(CSB_V22_FLOOR_DECAL_PIXELS*4u);
+            if (!state->wall_rgba[count]) return -1;
+            for (int y=0;y<height;++y) for (int x=0;x<width;++x) {
+                int ix=x,iy=y;
+                if (depth>1) {
+                    const int dx=(8<<6)/width, dy=(9<<6)/height;
+                    ix=((dx>>1)+x*dx)>>6;
+                    iy=((dy>>1)+y*dy)>>6;
+                }
+                unsigned index=indices[iy*8+ix];
+                uint8_t *rgba=state->wall_rgba[count]+(y*width+x)*4;
+                if (index>=16) return -1;
+                if (depth==2) index=d2_palette[index];
+                if (depth==3) index=d3_palette[index];
+                for (int c=0;c<3;++c) {
+                    if (palette[index][c]>63) return -1;
+                    rgba[c]=(uint8_t)((palette[index][c]*255u+31u)/63u);
+                }
+                rgba[3]=index==10 ? 0 : 255;
+            }
+            state->wall_graphic[count]=cache_key;
+            state->wall_width[count]=width; state->wall_height[count]=height;
+        }
+        CSB_V22_WallOrnamentWorld *world=&state->wall_world[count];
+        CSB_V22_WallClippedOrnament *clip=&state->wall_clips[count];
+        memset(world,0,sizeof(*world)); memset(clip,0,sizeof(*clip));
+        world->source_slot=14; world->zone_index=zone; world->source_graphic=453;
+        world->width=width; world->height=height; world->normal[2]=1;
+        clip->count=4; clip->normal[2]=1;
+        /* Mount on the near face of the frame, ahead of the recessed panel. */
+        const float z=0.5f-(float)depth+0.002f;
+        const float w=CSB_V22_PROJECTION_A-CSB_V22_PROJECTION_B*z;
+        for (int v=0;v<4;++v) {
+            int right=v==1 || v==2, bottom=v>=2;
+            float nx=2.0f*(float)(sx+(right?width:0))/224.0f-1.0f;
+            float ny=1.0f-2.0f*(float)(sy+(bottom?height:0))/136.0f;
+            world->position[v][0]=nx*w/(160.0f/224.0f);
+            world->position[v][1]=CSB_V22_PROJECTION_EYE_Y+
+                (ny-CSB_V22_PROJECTION_HORIZON)*w/(111.0f/136.0f);
+            world->position[v][2]=z;
+            world->uv[v][0]=(float)right; world->uv[v][1]=(float)bottom;
+            world->q[v]=w;
+            memcpy(clip->vertex[v].position,world->position[v],sizeof(world->position[v]));
+            memcpy(clip->vertex[v].uv,world->uv[v],sizeof(world->uv[v]));
+            clip->vertex[v].q=w;
+        }
+        draws[count].world=world; draws[count].rgba=state->wall_rgba[count];
+        draws[count].rgba_size=(size_t)width*height*4u;
+        draws[count].width=width; draws[count].height=height;
+        ++count;
+    }
+    return count;
+}
+
+static int draw_wide_contents_internal(
+    CSB_V22_GLViewport *viewport, const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime, const uint8_t active_palette_rgb6[16][3],
+    const float view_projection[16], uint8_t *output_rgba,
+    size_t output_size, int output_stride, int *out_quads, unsigned int *texture)
+{
+    CSB_V22_GLViewportState *state = viewport ? viewport->state : NULL;
+    CSB_V22_GLActorDraw draws[CSB_V22_GL_MAX_ACTORS];
+    CSB_V22_GLFloorDecal decals[CSB_V22_GL_MAX_FLOOR_DECALS];
+    CSB_V22_GLWallDecal wall_decals[CSB_V22_GL_MAX_WALL_DECALS];
+    CSB_V22_WideTeleporters fields;
+    const CSB_V22_ViewportMaterialCacheEntry *material;
+    const uint8_t *graphics;
+    size_t graphics_size;
+    int count, decal_count, wall_count, level;
+    static const float light_floor[6] = {99.0f,75.0f,50.0f,25.0f,1.0f,0.0f};
+    if (!state || !state->healthy || state->shared_output || !profile ||
+        !runtime || !runtime->dungeon_handle || !active_palette_rgb6 ||
+        !view_projection || (!texture && !output_rgba) || !out_quads) return 0;
+    level = runtime->current_level;
+    if (level < 0 || level >= runtime->dungeon_handle->level_count ||
+        runtime->dungeon_view_palette_index >= 6) return 0;
+    material = &state->material_cache[state->material_cache_current];
+    graphics = profile->fmtowns_graphics_bytes
+        ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
+    graphics_size = profile->fmtowns_graphics_bytes
+        ? profile->fmtowns_graphics_size : profile->media_graphics_size;
+    if (!material->material || material->graphics != graphics ||
+        material->graphics_size != graphics_size ||
+        memcmp(material->palette_rgb6, active_palette_rgb6,
+               sizeof(material->palette_rgb6))) return 0;
+    if (!state->wide_scene)
+        state->wide_scene = (CSB_V22_WideScene *)malloc(sizeof(*state->wide_scene));
+    if (!state->wide_scene || !csb_v22_wide_scene_prepare_full(runtime,
+            state->width, state->height, material->material->rects,
+            state->wide_scene)) return 0;
+    {
+        const CSB_V22_WideScene *scene = state->wide_scene;
+        /* The standalone visibility proof assumes the original eye. Keep
+         * full geometry until it is calibrated for the supplied projection. */
+        if (scene->unresolved_groups) return 0;
+        decal_count = prepare_wide_floor_decals(state, profile, runtime,
+            active_palette_rgb6, graphics, graphics_size, scene, decals);
+        if (decal_count < 0) return 0;
+        if (!csb_v22_wide_fields_build(&scene->cells, &scene->things,
+                state->fluxcages_suppressed, &fields)) return 0;
+        if (fields.count && (!state->teleporter_texture_valid ||
+            state->teleporter_graphics != graphics ||
+            state->teleporter_graphics_size != graphics_size ||
+            memcmp(state->teleporter_palette, active_palette_rgb6,
+                   sizeof(state->teleporter_palette)))) {
+            state->teleporter_texture_valid=0;
+            if (!csb_v22_teleporter_texture(graphics,graphics_size,active_palette_rgb6,
+                    state->teleporter_rgba)) return 0;
+            state->teleporter_graphics=graphics;
+            state->teleporter_graphics_size=graphics_size;
+            memcpy(state->teleporter_palette,active_palette_rgb6,sizeof(state->teleporter_palette));
+            state->teleporter_texture_valid=1;
+            state->fluxcage_texture_valid=0;
+        }
+        int have_flux=0;
+        for (int i=0;i<fields.count;++i) have_flux |= fields.fields[i].fluxcage;
+        if (have_flux && !state->fluxcage_texture_valid) {
+            if (!csb_v22_fluxcage_texture(graphics,graphics_size,active_palette_rgb6,
+                    state->fluxcage_rgba)) return 0;
+            state->fluxcage_texture_valid=1;
+        }
+        wall_count = prepare_wide_wall_decals(state, runtime, profile,
+            active_palette_rgb6, graphics, graphics_size, scene, wall_decals);
+        if (wall_count < 0) return 0;
+        wall_count = append_wide_front_door_frames(state, profile, runtime,
+            active_palette_rgb6, graphics, graphics_size, scene, wall_decals, wall_count);
+        if (wall_count < 0) return 0;
+        /* Wall Things are handled by F0107/F0115 above. Ordinary walls
+         * return without a Thing pass; groups are never drawn in alcoves. */
+        CSB_V22_WideThings floor_things = {0};
+        for (int i = 0; i < scene->things.count; ++i) {
+            const CSB_V22_SceneThing *thing = &scene->things.items[i];
+            if (thing->type == 15 && thing->explosion_type == 50u) continue;
+            int ci = scene->things.cell_indices[i];
+            if (ci < 0 || ci >= scene->cells.count) return 0;
+            /* F31 DUNVIEW.C G2028/G2035 and F0115:5668-5677,
+             * 5920-5923 have no D4 object, projectile, explosion or
+             * field zone. G2034 still admits creature groups at D4.
+             * Keep the original chain for simulation and other poses. */
+            if (scene->cells.cells[ci].depth == 4 && thing->type != 4) continue;
+            int raw = scene->cells.cells[ci].raw_square;
+            if ((raw >> 5) == 0 || ((raw >> 5) == 6 && !(raw & 4))) continue;
+            if (thing->type == 15) {
+                /* F0115 ordinary fire, spell, poison and smoke use the
+                 * source-scaled C15 aspect. D0C has a separate pattern.
+                 * Keep special terrain and other C15 families unadmitted. */
+                int type=raw>>5;
+                CSB_V22_WideEffectPlacement placement;
+                if (scene->cells.cells[ci].depth>3 ||
+                    !(type==1 || type==5 || (type==6 && (raw&4))) ||
+                    f31_explosion_aspect(thing->explosion_type)<0 ||
+                    !csb_v22_wide_effect_placement(&scene->things,i,&scene->cells,
+                        runtime->party_dir,&placement)) return 0;
+            } else if (thing->type == 14) {
+                /* F0142/G0210 fixed pseudo-Thing aspects. Lightning
+                 * depends on source direction and lane, and carried
+                 * objects/weapons need their own aspect selection. */
+                int slot=thing->projectile_slot;
+                int type=raw>>5;
+                CSB_V22_WideEffectPlacement placement;
+                CSB_V1_RuntimeObjectOverlayInfo object;
+                int fixed = slot==0xff80 || slot==0xff83 || slot==0xff84 ||
+                    slot==0xff81 || slot==0xff86 || slot==0xff87;
+                int carried=0;
+                if (!fixed && csb_v22_scene_projectile_object_pc34(
+                        thing,runtime,&object)) {
+                    int graphic=csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                        object.thing_type,object.subtype_index);
+                    carried=(object.thing_type==7 && object.subtype_index==0 && graphic==500) ||
+                        (object.thing_type==10 && object.subtype_index>=9 &&
+                         object.subtype_index<=23 &&
+                         graphic==(object.subtype_index<=16 ? 517 : 561)) ||
+                        (object.thing_type==5 &&
+                         (fixed_weapon_kind(object.thing_type,
+                             object.subtype_index, graphic)>=0 ||
+                          (object.subtype_index==7 && graphic==538) ||
+                          (object.subtype_index==25 && graphic==513) ||
+                          (object.subtype_index==22 && graphic==532) ||
+                          ((object.subtype_index==4 || object.subtype_index==29 ||
+                            object.subtype_index==34 ||
+                            (object.subtype_index>=37 && object.subtype_index<=39)) &&
+                           graphic==510) ||
+                          ((object.subtype_index==26 || object.subtype_index==44) &&
+                           graphic==544)));
+                }
+                if (!fixed && !carried && ((slot >> 10) & 15)==5 &&
+                    csb_v1_runtime_object_overlay_info(runtime,slot,&object) &&
+                    object.thing_type==5) {
+                    int graphic, flags;
+                    int floor_graphic=csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                        5,object.subtype_index);
+                    int lane=thing->lateral < -2 ? -2 :
+                        thing->lateral > 2 ? 2 : thing->lateral;
+                    if (csb_v22_scene_weapon_projectile_image_lane_pc34(
+                            thing,runtime,runtime->party_dir,lane,&graphic,&flags)) {
+                        carried=(object.subtype_index==27 || object.subtype_index==28) &&
+                            graphic>=454 && graphic<482;
+                        /* F0115 selects the dart and throwing star
+                         * source aspects before their directional models. */
+                        carried |= (object.subtype_index==31 && floor_graphic==547 &&
+                                    graphic>=474 && graphic<=476) ||
+                                   (object.subtype_index==32 && floor_graphic==548 &&
+                                    graphic>=480 && graphic<=481);
+                        /* F0115's dagger aspect uses the live projectile
+                         * direction and the existing dagger flight model. */
+                        carried |= object.subtype_index==8 && floor_graphic==516 &&
+                            graphic>=457 && graphic<=459;
+                        /* F0115 selects the shared axe aspect for both axe
+                         * variants. The flight builder below already handles
+                         * its source-selected 460..462 orientation. */
+                        carried |= (object.subtype_index==18 || object.subtype_index==19) &&
+                            floor_graphic==512 && graphic>=460 && graphic<=462;
+                        /* ReDMCSB DUNGEON.C G0237/G0238 and DUNVIEW.C
+                         * F0115 select the shared 511 sword object aspect
+                         * and 477–479 projectile images, including The
+                         * Inquisitor (weapon type 17). */
+                        carried |= (object.subtype_index==5 || object.subtype_index==6 ||
+                            object.subtype_index==17 ||
+                            (object.subtype_index>=9 && object.subtype_index<=15)) &&
+                            floor_graphic==511 && graphic>=477 && graphic<=479;
+                        /* F0115 selects distinct wood and stone club
+                         * images and flip flags for the club flight transform. */
+                        carried |= (object.subtype_index==23 && floor_graphic==542 &&
+                                    graphic>=471 && graphic<=473) ||
+                                   (object.subtype_index==24 && floor_graphic==543 &&
+                                    graphic>=468 && graphic<=470);
+                    }
+                }
+                if (scene->cells.cells[ci].depth>3 ||
+                    !(type==1 || type==5 || (type==6 && (raw&4))) ||
+                    !(fixed || carried) ||
+                    !csb_v22_wide_effect_placement(&scene->things,i,&scene->cells,
+                        runtime->party_dir,&placement)) return 0;
+            } else if ((thing->type == 4 && !thing->active_group_resolved) ||
+                (thing->type != 4 && (thing->type < 5 || thing->type > 10))) return 0;
+            floor_things.items[floor_things.count] = *thing;
+            floor_things.cell_indices[floor_things.count++] = ci;
+        }
+        count = floor_things.count ? prepare_scene_actors(state, profile, runtime,
+            active_palette_rgb6, NULL, &floor_things, &scene->cells, draws) : 0;
+        if (count < 0 ||
+            !csb_v22_gl_renderer_set_source_specular_light(&state->renderer,
+                light_floor[runtime->dungeon_view_palette_index] / light_floor[0]) ||
+            !csb_v22_gl_renderer_set_horizontal_source_flip(&state->renderer,
+                csb_v22_source_horizontal_flip(runtime->party_x, runtime->party_y,
+                                               runtime->party_dir)) ||
+            !csb_v22_gl_renderer_set_horizontal_map_pose(&state->renderer,
+                runtime->party_x,runtime->party_y,runtime->party_dir) ||
+            !csb_v22_gl_renderer_set_environment_quarter_turn(&state->renderer,
+                state->hdr_active ? runtime->party_dir : 0)) return 0;
+        if (texture) {
+            unsigned int result = csb_v22_gl_renderer_draw_wide_shared_with_field_layers(
+                &state->renderer, &scene->packet, draws, count, decals,
+                decal_count, wall_decals, state->wall_clips, wall_count, &fields,
+                fields.count ? state->teleporter_rgba : NULL,
+                have_flux ? state->fluxcage_rgba : NULL, runtime->tick_count & 31u,
+                view_projection);
+            if (!result) return 0;
+            *texture = result;
+        } else if (!csb_v22_gl_renderer_draw_wide_with_field_layers(&state->renderer,
+                &scene->packet, draws, count, decals, decal_count,
+                wall_decals, state->wall_clips, wall_count, &fields,
+                fields.count ? state->teleporter_rgba : NULL,
+                have_flux ? state->fluxcage_rgba : NULL, runtime->tick_count & 31u, view_projection,
+                output_rgba, output_size, output_stride)) return 0;
+        *out_quads = scene->packet.vertex_count / 6;
+    }
+    return 1;
+}
+
+
+int csb_v22_gl_viewport_draw_wide_contents(
+    CSB_V22_GLViewport *viewport, const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime, const uint8_t active_palette_rgb6[16][3],
+    const float view_projection[16], uint8_t *output_rgba,
+    size_t output_size, int output_stride, int *out_quads)
+{
+    return draw_wide_contents_internal(viewport, profile, runtime,
+        active_palette_rgb6, view_projection, output_rgba, output_size,
+        output_stride, out_quads, NULL);
+}
+
+unsigned int csb_v22_gl_viewport_draw_wide_contents_shared(
+    CSB_V22_GLViewport *viewport, const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime, const uint8_t active_palette_rgb6[16][3],
+    const float view_projection[16], int *out_quads)
+{
+    unsigned int texture = 0;
+    if (!draw_wide_contents_internal(viewport, profile, runtime,
+            active_palette_rgb6, view_projection, NULL, 0, 0, out_quads, &texture))
+        return 0;
+    return texture;
 }
 
 int csb_v22_gl_viewport_draw(
@@ -4064,6 +5168,9 @@ int csb_v22_gl_viewport_draw(
     int d2_side_tele_mask = 0, d2_side_flux_mask = 0;
     int d3_teleporter = 0, d3_fluxcage = 0;
     int d3_outer_pair = 0, d3_inner_mask = 0, d3_inner_flux_mask = 0;
+    int d3_outer_tele_mask = 0, d3_outer_flux_pair = 0, d3_mixed_fields = 0;
+    int d3_outer_flux_mask = 0, d3_mixed_flux = 0, d3_outer_mixed = 0;
+    int d3_d1c_wall_occlusion = 0, d3_d2c_wall_disjoint = 0;
     int d2_outer_teleporters = 0; /* Bits 0 and 1 select D2L2 and D2R2. */
     CSB_V22_GLActorDraw actor_draws[CSB_V22_GL_MAX_ACTORS];
     CSB_V22_LiveMaterialF31 *next = NULL;
@@ -4109,12 +5216,13 @@ int csb_v22_gl_viewport_draw(
         }
         if (thing->type == 15 && thing->explosion_type == 50u &&
             thing->view_square >= 11 && thing->view_square <= 15) {
-            if (d3_fluxcage && d3_fluxcage != thing->view_square &&
-                (d3_fluxcage > 13 || thing->view_square > 13))
-                return reject_frame(state);
-            if (!d3_fluxcage) d3_fluxcage = thing->view_square;
-            if (thing->view_square <= 13)
+            if (thing->view_square >= 14) {
+                d3_outer_flux_mask |= 1 << (thing->view_square - 14);
+                d3_outer_flux_pair = d3_outer_flux_mask == 3;
+            } else {
                 d3_inner_flux_mask |= 1 << (thing->view_square - 11);
+            }
+            if (!d3_fluxcage) d3_fluxcage = thing->view_square;
             memmove(thing, thing + 1,
                     (size_t)(drawable_things.count - item - 1) * sizeof(*thing));
             --drawable_things.count;
@@ -4185,7 +5293,7 @@ int csb_v22_gl_viewport_draw(
     }
     actor_count = drawable_things.count ? prepare_scene_actors(
         state, profile, runtime, active_palette_rgb6, &drawable_things,
-        actor_draws) : 0;
+        NULL, NULL, actor_draws) : 0;
     if (actor_count < 0) return reject_frame(state);
     /* ReDMCSB DUNVIEW.C F0093:1996-2020 changes active color registers;
      * F0128:2750-2814 draws the current source square view. Do not retain
@@ -4335,12 +5443,17 @@ int csb_v22_gl_viewport_draw(
     for (int square = 11; square <= 15; ++square)
         if (snapshot.cells[square].square_type == 5 &&
             (snapshot.cells[square].raw_square & 12) == 12) {
+            if (square >= 14) d3_outer_tele_mask |= 1 << (square - 14);
             if (d3_teleporter) {
-                /* F0676/F0677 draw the two outer D3 fields before
-                 * F0116-F0118. Keep mixed inner/outer cases guarded. */
-                if (d3_fluxcage && (d3_fluxcage > 13 || square > 13))
-                    return reject_frame(state);
-                if (d3_teleporter == 14 && square == 15)
+                /* F0676/F0677 draw the outer fields before F0116-F0118. */
+                if (d3_teleporter <= 13 && square >= 14 && d3_fluxcage <= 13) {
+                    /* F0128 draws F0676/F0677 before F0116-F0118.
+                     * Keep the outer fields separate from the inner mask. */
+                    d3_mixed_fields = 1;
+                    d3_inner_mask |= 1 << (d3_teleporter - 11);
+                } else if (d3_mixed_fields && square >= 14) {
+                    /* The outer mask already records this field. */
+                } else if (d3_teleporter == 14 && square == 15)
                     d3_outer_pair = 1;
                 else if (d3_teleporter <= 13 && square <= 13)
                     d3_inner_mask |= (1 << (d3_teleporter - 11)) |
@@ -4350,11 +5463,45 @@ int csb_v22_gl_viewport_draw(
                 d3_teleporter = square;
             }
         }
-    if (d3_fluxcage > 13 && d3_inner_mask) return reject_frame(state);
+    /* F0676/F0677 precede F0116-F0118. Outer fluxcages can
+     * therefore be composed before inner teleporters and fluxcages. */
+    d3_mixed_flux = d3_outer_flux_mask &&
+        (d3_inner_flux_mask || (d3_teleporter && d3_teleporter <= 13));
+    if (d3_outer_flux_mask && d3_teleporter) {
+        if (d3_teleporter <= 13) {
+            if (d3_outer_tele_mask) return reject_frame(state);
+            d3_inner_mask |= 1 << (d3_teleporter - 11);
+        } else {
+            if (d3_inner_mask || d3_inner_flux_mask) return reject_frame(state);
+            d3_outer_mixed = 1;
+            d3_outer_pair = 0;
+        }
+    }
+    if (d3_outer_flux_mask &&
+        ((snapshot.cells[14].square_type != 1 && snapshot.cells[14].square_type != 5) ||
+         (snapshot.cells[15].square_type != 1 && snapshot.cells[15].square_type != 5)))
+        return reject_frame(state);
+    if (d3_outer_tele_mask && d3_inner_flux_mask) {
+        d3_mixed_fields = 1;
+        d3_outer_pair = 0;
+    }
+    if (d3_mixed_fields) {
+        /* The late composite can cover only empty outer squares. Other
+         * outer geometry or things may have been drawn between the fields. */
+        for (int square = 14; square <= 15; ++square)
+            if (!(d3_outer_tele_mask & (1 << (square - 14))) &&
+                snapshot.cells[square].square_type != 1)
+                return reject_frame(state);
+        for (int item = 0; item < drawable_things.count; ++item)
+            if (drawable_things.items[item].view_square >= 14 &&
+                drawable_things.items[item].view_square <= 15)
+                return reject_frame(state);
+    }
     if (d3_inner_flux_mask) {
-        if (d3_teleporter > 13) return reject_frame(state);
+        if (d3_teleporter > 13 && !d3_mixed_fields) return reject_frame(state);
         d3_inner_mask |= d3_inner_flux_mask;
-        if (d3_teleporter) d3_inner_mask |= 1 << (d3_teleporter - 11);
+        if (d3_teleporter && d3_teleporter <= 13)
+            d3_inner_mask |= 1 << (d3_teleporter - 11);
     }
     for (int square = 11; square <= 13; ++square)
         if ((d3_inner_mask & (1 << (square - 11))) &&
@@ -4363,13 +5510,35 @@ int csb_v22_gl_viewport_draw(
             return reject_frame(state);
     if (d3_teleporter || d3_fluxcage) {
         int square = d3_teleporter ? d3_teleporter : d3_fluxcage;
-        if ((d3_fluxcage && d3_fluxcage != square && !d3_inner_mask) ||
+        if (d3_mixed_flux || d3_outer_mixed) square = 14;
+        if ((!d3_outer_mixed && d3_fluxcage && d3_fluxcage != square && !d3_inner_mask) ||
             (snapshot.cells[square].square_type != 1 &&
              snapshot.cells[square].square_type != 5))
             return reject_frame(state);
+        /* F0121/F0124 draw D2C/D1C after F0676/F0677. D2C's
+         * C709 wall (x=59..164) is disjoint from the outer field
+         * masks (x=0..35 or 188..223). D1C needs source masking,
+         * including when D2C is also present. */
+        if (((d3_teleporter >= 14 && !d3_fluxcage) ||
+             (d3_fluxcage >= 14 && !d3_teleporter)) &&
+            !d3_outer_pair && !d3_outer_flux_pair &&
+            !d3_mixed_flux && !d3_outer_mixed && !d3_mixed_fields &&
+            !d3_inner_mask && !drawable_things.count &&
+            runtime->dungeon_handle && runtime->current_level >= 0 &&
+            runtime->current_level < runtime->dungeon_handle->level_count &&
+            runtime->dungeon_handle->map_wall_set[runtime->current_level] == 0 &&
+            runtime->dungeon_handle->map_random_wall_ornament_count[runtime->current_level] == 0) {
+            d3_d1c_wall_occlusion = snapshot.cells[3].raw_square == 0;
+            d3_d2c_wall_disjoint = snapshot.cells[6].raw_square == 0;
+        }
         /* F0116-F0118 precede all nearer squares. */
         for (int i = 0; i <= (square >= 14 ? 15 : 13); ++i)
-            if (i != square && !(d3_outer_pair && i == 15) &&
+            if (i != square && !(d3_d1c_wall_occlusion && i == 3) &&
+                !(d3_d2c_wall_disjoint && i == 6) &&
+                !(d3_outer_pair && i == 15) &&
+                !(i >= 14 && (d3_outer_flux_mask & (1 << (i - 14)))) &&
+                !((d3_mixed_fields || d3_outer_mixed) && i >= 14 &&
+                  (d3_outer_tele_mask & (1 << (i - 14)))) &&
                 !(i >= 11 && i <= 13 && (d3_inner_mask & (1 << (i - 11)))) &&
                 snapshot.cells[i].square_type != 1)
                 return reject_frame(state);
@@ -4379,8 +5548,11 @@ int csb_v22_gl_viewport_draw(
                           (d3_inner_mask & 4) ? 13 : 11;
         for (int i = 0; i < drawable_things.count; ++i)
             if (drawable_things.items[i].view_square < (square >= 14 ? 16 : 14) &&
-                (d3_outer_pair || drawable_things.items[i].view_square !=
-                    (d3_inner_mask ? first_inner : square)))
+                (d3_outer_pair || d3_outer_flux_pair || d3_mixed_flux ||
+                 (d3_outer_mixed && drawable_things.items[i].view_square !=
+                  (((d3_outer_flux_mask | d3_outer_tele_mask) & 1) ? 14 : 15)) ||
+                 (!d3_outer_mixed && drawable_things.items[i].view_square !=
+                    (d3_inner_mask ? first_inner : square))))
                 return reject_frame(state);
         if (d0c_count || d0c_teleporter || d0_side_teleporter || d0_side_fluxcage ||
             d1c_teleporter || d1c_fluxcage || d1_side_teleporter || d1_side_fluxcage ||
@@ -4406,6 +5578,9 @@ int csb_v22_gl_viewport_draw(
                   (d2_side_tele_mask & (1 << (current_quad->source_square - 7)))) ||
                  (d3_teleporter && current_quad->source_square == d3_teleporter) ||
                  (d3_outer_pair && current_quad->source_square == 15) ||
+                 ((d3_mixed_fields || d3_outer_mixed) && current_quad->source_square >= 14 &&
+                  current_quad->source_square <= 15 &&
+                  (d3_outer_tele_mask & (1 << (current_quad->source_square - 14)))) ||
                  (current_quad->source_square >= 11 && current_quad->source_square <= 13 &&
                   (d3_inner_mask & (1 << (current_quad->source_square - 11)))) ||
                  (current_quad->source_square >= 9 && current_quad->source_square <= 10 &&
@@ -4434,12 +5609,64 @@ int csb_v22_gl_viewport_draw(
                 if (state->d0c_pattern[pixel + 3u])
                     memcpy(state->d0c_overlay + pixel, state->d0c_pattern + pixel, 4u);
         }
+        if (d3_outer_mixed) {
+            int phase = 0;
+            for (int side = 0; side < 2; ++side)
+                for (int flux = 1; flux >= 0; --flux) {
+                    int mask = flux ? d3_outer_flux_mask : d3_outer_tele_mask;
+                    if (!(mask & (1 << side))) continue;
+                    if (!csb_v22_fmtowns_outer_field_fill(
+                            graphics, graphics_size, (const uint8_t (*)[3])palette,
+                            3, flux, side ? 1 : -1,
+                            (int)((runtime->tick_count >> 1) & 1u),
+                            (int)((runtime->tick_count + (unsigned)phase++) & 31u),
+                            state->d0c_pattern, 224u * 136u * 4u))
+                        return reject_frame(state);
+                    for (size_t pixel = 0; pixel < 224u * 136u * 4u; pixel += 4u)
+                        if (state->d0c_pattern[pixel + 3u])
+                            memcpy(state->d0c_overlay + pixel, state->d0c_pattern + pixel, 4u);
+                }
+        }
+        if (!d3_outer_mixed && (d3_outer_flux_pair || d3_mixed_flux)) {
+            int phase_offset = 0;
+            for (int side = 0; side < 2; ++side) {
+                if (!(d3_outer_flux_mask & (1 << side))) continue;
+                if (!csb_v22_fmtowns_outer_field_fill(
+                        graphics, graphics_size, (const uint8_t (*)[3])palette,
+                        3, 1, side ? 1 : -1,
+                        (int)((runtime->tick_count >> 1) & 1u),
+                        (int)((runtime->tick_count + (unsigned)phase_offset++) & 31u),
+                        state->d0c_pattern, 224u * 136u * 4u))
+                    return reject_frame(state);
+                for (size_t pixel = 0; pixel < 224u * 136u * 4u; pixel += 4u)
+                    if (state->d0c_pattern[pixel + 3u])
+                        memcpy(state->d0c_overlay + pixel, state->d0c_pattern + pixel, 4u);
+            }
+        }
         if (d3_outer_pair || d3_inner_mask) {
             /* F0676/F0677 draw outer fields left then right. F0116,
              * F0117 and F0118 draw inner squares left, right, center.
              * F0115 draws each fluxcage before its teleporter field. */
             static const int inner_order[] = {12, 13, 11};
-            int phase_offset = 0;
+            int phase_offset = d3_mixed_flux
+                ? ((d3_outer_flux_mask & 1) != 0) + ((d3_outer_flux_mask & 2) != 0)
+                : 0;
+            if (d3_mixed_fields) {
+                for (int side = 0; side < 2; ++side) {
+                    if (!(d3_outer_tele_mask & (1 << side))) continue;
+                    if (!csb_v22_fmtowns_outer_field_fill(
+                            graphics, graphics_size, (const uint8_t (*)[3])palette,
+                            3, 0, side ? 1 : -1,
+                            (int)((runtime->tick_count >> 1) & 1u),
+                            (int)((runtime->tick_count + (unsigned)phase_offset) & 31u),
+                            state->d0c_pattern, 224u * 136u * 4u))
+                        return reject_frame(state);
+                    ++phase_offset;
+                    for (size_t pixel = 0; pixel < 224u * 136u * 4u; pixel += 4u)
+                        if (state->d0c_pattern[pixel + 3u])
+                            memcpy(state->d0c_overlay + pixel, state->d0c_pattern + pixel, 4u);
+                }
+            }
             for (int part = 0; part < (d3_outer_pair ? 2 : 3); ++part) {
                 int square = inner_order[part];
                 int side = d3_outer_pair ? (part ? 1 : -1)
@@ -4474,7 +5701,8 @@ int csb_v22_gl_viewport_draw(
                 }
             }
         }
-        if (!d3_outer_pair && !d3_inner_mask && (d3_fluxcage || d3_teleporter)) {
+        if (!d3_outer_pair && !d3_outer_flux_pair && !d3_mixed_flux && !d3_outer_mixed && !d3_inner_mask &&
+            (d3_fluxcage || d3_teleporter)) {
             int square = d3_fluxcage ? d3_fluxcage : d3_teleporter;
             int side = square == 11 ? 0 : square == 12 || square == 14 ? -1 : 1;
             if (d3_fluxcage &&
@@ -4662,6 +5890,26 @@ int csb_v22_gl_viewport_draw(
                            state->d0c_pattern + pixel, 4u);
         }
     }
+    if (d3_d1c_wall_occlusion) {
+        uint8_t wall[160u * 111u];
+        CSB_V1_FmtownsItemDecodeReceipt receipt;
+        int left, top;
+        /* F0104/F0124 blits wall-set 0 graphic 97 in C712, with
+         * C10_COLOR_FLESH transparent. Preserve the GL wall wherever
+         * the original raster covers the earlier field. */
+        if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+                97u, wall, sizeof(wall), &receipt) ||
+            receipt.width != 160 || receipt.height != 111 ||
+            !csb_v1_fmtowns_media720_floorpit_origin(graphics, graphics_size,
+                97, 712, 160, 111, &left, &top) ||
+            left != 32 || top != 9)
+            return reject_frame(state);
+        for (int y = 0; y < 111; ++y)
+            for (int x = 0; x < 160; ++x)
+                if (wall[y * 160 + x] != 10u)
+                    state->d0c_overlay[((size_t)(top + y) * 224u +
+                                        (size_t)(left + x)) * 4u + 3u] = 0;
+    }
     current = &state->material_cache[state->material_cache_current];
     palette_changed = memcmp(current->palette_rgb6, active_palette_rgb6,
                              sizeof(current->palette_rgb6)) != 0 ||
@@ -4730,11 +5978,37 @@ int csb_v22_gl_viewport_draw(
         }
         state->material_cache_current = cache_slot;
     }
+    /* PANEL.C F0337 selects G0304 from DATA.C G0040's light thresholds.
+     * The active RGB6 row already shades albedo. Apply its normalized light
+     * floor only to Modern specular and environment reflections, which would
+     * otherwise stay bright in a dark source row. This is a Modern estimate,
+     * not a physical intensity encoded by the original palette. */
+    {
+        static const float light_floor[6] = {99.0f,75.0f,50.0f,25.0f,1.0f,0.0f};
+        int row = runtime->dungeon_view_palette_index;
+        if (row < 0 || row >= 6 ||
+            !csb_v22_gl_renderer_set_source_specular_light(
+                &state->renderer, light_floor[row] / light_floor[0]))
+            return reject_frame(state);
+    }
     /* ReDMCSB DUNGEON.C F0150 defines north/east/south/west as the
      * cardinal directions. The HDR panorama is north-facing at turn zero.
      * Source-derived lighting remains in its original view-relative frame. */
-    if (!csb_v22_gl_renderer_set_environment_quarter_turn(
+    if (!csb_v22_gl_renderer_set_horizontal_source_flip(&state->renderer,
+            csb_v22_source_horizontal_flip(runtime->party_x, runtime->party_y,
+                                           runtime->party_dir)) ||
+        !csb_v22_gl_renderer_set_horizontal_map_pose(&state->renderer,
+            runtime->party_x,runtime->party_y,runtime->party_dir) ||
+        !csb_v22_gl_renderer_set_environment_quarter_turn(
             &state->renderer, state->hdr_active ? runtime->party_dir : 0))
+        return reject_frame(state);
+    /* Source post overlays are composited on the CPU below. Until they have
+     * a GPU compositor, reject this path before consuming temporal history. */
+    if (state->shared_output && (d0c_count || d0c_teleporter || d1c_teleporter ||
+        d1c_fluxcage || d1_side_teleporter || d1_side_fluxcage ||
+        d0_side_teleporter || d0_side_fluxcage || d2c_teleporter ||
+        d2c_fluxcage || d2_side_teleporter || d2_side_fluxcage ||
+        d3_teleporter || d3_fluxcage || d2_outer_teleporters))
         return reject_frame(state);
     if (!(actor_count ? csb_v22_gl_renderer_draw_with_actors(
               &state->renderer, &packet, actor_draws, actor_count,
@@ -4778,4 +6052,12 @@ int csb_v22_gl_viewport_draw(
     }
     *out_quads = csb_v22_scene_mesh_source_quad_count(&mesh);
     return 1;
+}
+
+unsigned int csb_v22_gl_viewport_shared_output(CSB_V22_GLViewport *viewport, int enabled)
+{
+    CSB_V22_GLViewportState *state = viewport ? (CSB_V22_GLViewportState *)viewport->state : NULL;
+    if (!state) return 0;
+    state->shared_output = !!enabled;
+    return csb_v22_gl_renderer_shared_output(&state->renderer, enabled);
 }

@@ -407,6 +407,13 @@ typedef struct {
     uint32_t source_fnv1a;
 } CSB_V1_FmtownsUtilityJapaneseFileDialogReceipt;
 
+typedef struct {
+    int valid;
+    uint8_t message[41];
+    uint8_t choices[11];
+    uint32_t source_fnv1a;
+} CSB_V1_FmtownsUtilityJapaneseDiskPrompt;
+
 typedef struct CSB_V1_FmtownsUtilityGameSourceReceipt {
     int valid;
     CSB_V1_FmtownsSwitchLanguage language;
@@ -662,6 +669,9 @@ int csb_v1_fmtowns_utility_japanese_empty_name_status_open(
 int csb_v1_fmtowns_utility_japanese_file_dialog_open(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
     CSB_V1_FmtownsUtilityJapaneseFileDialogReceipt *out_receipt);
+int csb_v1_fmtowns_utility_japanese_disk_prompt_open(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilityJapaneseDiskPrompt *out);
 
 int csb_v1_fmtowns_utility_missing_csb_open(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,

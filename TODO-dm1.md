@@ -1,3 +1,13 @@
+## Modern Giggler
+
+Check the G774–G779 silhouettes in live distant groups.
+
+## Modern Wizard Eye
+
+Verify G595 during an unassisted attack and compare its D3 projection
+with the PC34 source. The two near-map checks use a controlled attack
+cue.
+
 ## Light shafts in Modern DM1
 
 Identify any source-supported daylight opening before binding directional
@@ -17,9 +27,12 @@ The [Hall control](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md)
 covers player casts at D0C through D3C and D1R through D3R.
 Check the movement lock after firing a bow or using a magic item.
 Check G523 throws in the left corridor and other thrown object aspects.
-Verify progressive ownership of the flying shirt. Verify odd-cell pile
+Check mixed projectile ownership, left-lane Silk Shirt meshes and other
+garments sharing G523 in flight. Keep a partially hidden shirt on the
+original sprite until bloom leaves the foreground wall unchanged.
+Verify odd-cell pile
 shifts for the near pickup targets and side lanes. Check the Hall
-corridor text and nearby mirror payload before admitting the 3D shirt.
+corridor text and nearby mirror payload before showing a landed shirt in 3D.
 Review kinetic scaling for other materials and CSB.
 
 ## Modern 32:9 side creatures
@@ -38,10 +51,9 @@ distinct profile.
 
 ## PC34 floor-object pixel alignment
 
-Check the C2500 object origin against COORD.C and F0791. The English
-[Hall sandals comparison](docs/parity/DM1_PC34_C2500_CENTER_DEPTH_2026-12-27.md)
-still has a one-pixel placement offset and six D2C mask differences
-after registration. Verify the unclipped and clipped lanes independently.
+Verify Modern clipping, per-item floor restoration and occlusion for
+[separate and stacked G554/G523 pairs](docs/parity/DM1_PC34_C2500_CENTER_DEPTH_2026-12-27.md#odd-cells-and-mixed-piles)
+in the same square.
 
 Check the [G555 greaves](docs/parity/DM1_PC34_G555_SUPPORT_2026-12-27.md)
 in left lanes and mixed groups. Check the squared toe on the D1R
@@ -55,6 +67,10 @@ drawables can use higher GPU scene targets with adaptive scaling. Source
 ownership still limits ornament outlines and unregistered objects retain
 source artwork. Verify full live visual parity and frame time on target
 GPUs, and continue authoring individual non-weapon item and ornament geometry.
+Check distant G568 blue garments, G522 and G523 folded garments and the
+Fine Robe pile on map 2 before extending the near-floor tests to stacks.
+Find a genuine PC34 Cape before admitting subtype 0 alongside the Cloak
+of Night on the floor.
 Check the G271 side projection and distant views of the wood-mounted
 ring against native movement before extending the full-size G272 model.
 The source-owned interface remains reconstructed from the original grid.

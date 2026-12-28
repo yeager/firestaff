@@ -136,8 +136,12 @@ static inline float dm1_creature_pose_horizontal_scale(
      * The common height preserves its longer body and tail in both. */
     if (type == 5 && dm1_modern_creature_import(type))
         return fminf(width / (1.8f * 48.0f/49.0f), height / 1.8f);
-    /* Keep the shoulders at the same scale as the G590 hand and G612
-     * grip move forward. The G639-G642 Wasp likewise fills the frame
+    /* G590–G592 share a 48x48 frame. The raised hand reaches 1.00
+     * forward while either heel reaches 0.99 behind. Fit that stride
+     * with a small margin instead of using the narrower arm span. */
+    if (type == 2 && dm1_modern_creature_import(type)) return width / 2.03f;
+    /* Keep the shoulders at the same scale as the G612 grip moves
+     * forward. The G639-G642 Wasp likewise fills the frame
      * with its wings, even when the tips sweep back in depth. */
     if (type == 2 || type == 9 || type == 17) {
         float halfWidth = 0.0f;
@@ -166,7 +170,9 @@ static inline void dm1_greaves_floor_yaw(const Dm1ModernPrimitive *p,
 static inline int dm1_creature_mirrors_stance(const Dm1ModernPrimitive *p)
 {
     return p->sourceCreatureMesh && p->sourceOituProfileMirror &&
-           (p->sourceCreatureType == 15 || p->sourceCreatureType == 21 ||
+           (p->sourceCreatureType == 2 || p->sourceCreatureType == 3 ||
+            p->sourceCreatureType == 15 ||
+            p->sourceCreatureType == 21 ||
             (p->sourceCreatureType == 14 && p->creatureAttack > 0.0f));
 }
 
@@ -218,12 +224,16 @@ static inline void dm1_creature_transform(
     float normalY = v->ny * (1.8f / p->height);
     float normalZ = nz / horizontalScale;
     if (p->sourceItemMesh && p->sourceItemDisplayTilt) {
-        /* 55 degrees toward the viewer exposes the dial in inventory. */
+        /* G554 shows the footbeds at an inferred 18 degree pitch.
+         * The other display poses use the 55 degree inventory tilt. */
+        int sandals = p->sourceItemDisplayTilt == DM1_MODERN_SANDAL_FLOOR_TILT;
+        float c = sandals ? 0.9510565f : 0.5735764f;
+        float s = sandals ? 0.3090170f : 0.8191520f;
         float y = localY, ny = normalY;
-        localY = 0.5735764f*y - 0.8191520f*localZ;
-        localZ = 0.8191520f*y + 0.5735764f*localZ;
-        normalY = 0.5735764f*ny - 0.8191520f*normalZ;
-        normalZ = 0.8191520f*ny + 0.5735764f*normalZ;
+        localY = c*y - s*localZ;
+        localZ = s*y + c*localZ;
+        normalY = c*ny - s*normalZ;
+        normalZ = s*ny + c*normalZ;
     }
     horizontalScale = dm1_creature_lateral_scale(p, horizontalScale);
     position[0] = p->x + horizontalScale * rightX * vx * lateral + forwardX * localZ;

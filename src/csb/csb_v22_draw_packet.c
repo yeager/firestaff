@@ -8,6 +8,10 @@ static int surface_family(CSB_V22_MeshSurface surface)
     switch (surface) {
     case CSB_V22_MESH_FLOOR:
     case CSB_V22_MESH_STAIR_TREAD:
+    case CSB_V22_MESH_PIT_RIM:
+        /* F31 graphic 55 is the complete projected pit (DUNVIEW.C:7005-7013).
+         * The Modern rim is horizontal solid floor around a geometric shaft,
+         * so applying that image to each strip repeats the painted hole. */
         return CSB_V22_F31_FLOOR_SET0;
     case CSB_V22_MESH_CEILING:
         return CSB_V22_F31_CEILING_SET0;
@@ -16,9 +20,6 @@ static int surface_family(CSB_V22_MeshSurface surface)
     case CSB_V22_MESH_DOOR_DESTROYED:
         /* ReDMCSB DUNVIEW.C F0111:4301-4302 applies the C15 mask. */
         return CSB_V22_F31_DOOR_DESTROYED_D1C_SET0;
-    case CSB_V22_MESH_PIT_RIM:
-        /* ReDMCSB DUNVIEW.C:7005-7013 selects visible pit item 55. */
-        return CSB_V22_F31_PIT_VISIBLE_D1C;
     case CSB_V22_MESH_PIT_INVISIBLE_FLOOR:
         /* The same F31 call selects invisible pit item 61. */
         return CSB_V22_F31_PIT_INVISIBLE_D1C;

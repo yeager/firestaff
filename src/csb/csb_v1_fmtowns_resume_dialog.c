@@ -28,6 +28,19 @@ static int read_source(const CSB_V1_FmtownsGameHandoffReceipt *game,
     }
     return out[source->size - 1u] == 0u && source_hash(out, source->size) == source->hash;
 }
+CSB_V1_FmtownsResumePhase csb_v1_fmtowns_resume_dialog_failure_phase(
+    int load_result, int japanese)
+{
+    /* F0435 repeats the missing-save message after a failed open.
+     * The F31J capture presents it as a separate acknowledgement before
+     * returning to the load prompt. A damaged save ends at its own notice. */
+    if (load_result == -1) return CSB_FMTOWNS_RESUME_DAMAGED_NOTICE;
+    if (load_result == 0)
+        return japanese ? CSB_FMTOWNS_RESUME_MISSING_NOTICE
+                        : CSB_FMTOWNS_RESUME_PROMPT;
+    return CSB_FMTOWNS_RESUME_CLOSED;
+}
+
 int csb_v1_fmtowns_resume_dialog_text_open(
     const CSB_V1_FmtownsGameHandoffReceipt *game,
     CSB_V1_FmtownsResumeDialogText *out)
@@ -223,9 +236,10 @@ int csb_v1_fmtowns_resume_dialog_render(
         lines[i] = widths[i] <= 165 ? 1 : 2;
         total += lines[i] * (heights[i] + (jp[i] ? 3 : 2));
     }
-    /* F0427 F31E/J uses separate baseline formulae for the
-     * ASCII font and the Japanese BIOS font. */
-    y = (notice ? 14 : 12) + (((notice ? 36 : 73) - (total - 2)) >> 1) +
+    /* DIALOG.C F0427 selects C469 for one choice and C471 for two.
+     * C696 C469 is the 188x73 zone at y=12; C471 is 188x36 at y=14.
+     * The baseline offset depends on the text font. */
+    y = (notice ? 12 : 14) + (((notice ? 73 : 36) - (total - 2)) >> 1) +
         (jp[start] ? 15 : 5);
     for (i = start; i < end; ++i) {
         const uint8_t *remaining = messages[i];

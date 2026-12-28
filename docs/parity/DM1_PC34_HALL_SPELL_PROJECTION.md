@@ -322,6 +322,123 @@ Modern indexed draws. This isolates projection. The DOS side throws
 had independent random states. The progressive scene display is a
 separate check.
 
+## Modern shirt visibility
+
+At 46b2689bdd5 the indexed G523 shirt matched the retail captures.
+The progressive scene still treated it as a lighting sample for the
+underlying room. An offscreen CPU and OpenGL check found that only
+three of 4,640 pixels in the D1R near shirt matched its original colour.
+
+The PC34 F0115 raster now marks the actual opaque G523 writes on the
+progressive overlay page. Later native wall and fitting draws remove
+the marks in source order. The strict static page is unchanged. For a
+single recorded throw over static surfaces with a valid C14 and matching
+camera and tick, EPX omits these samples from edge smoothing. The final
+colour on the fallback path comes from the current indexed frame.
+No cached sprite is painted over the wall.
+
+Before enabling the mesh, fifteen distinct positions covered 57,472
+opaque output samples per backend on a 1280 × 800 canvas. Every 4 × 4
+block matched its current PC34 source colour on CPU and OpenGL. The
+committed regression walks to CHANI, checks 638 writes at launch and
+23 after stepping left, then switches to a controlled camera at
+(12,4,E) on the same live throw. The wall there hides 38 of 202 samples
+and then all 23. Every hidden output block matched a pre-throw view
+of the wall byte for byte. A stale camera or invalid C14 slot rejected
+the exact writer mask.
+
+The controlled camera checks native draw order in M11. It is separate
+from the DOSBox-X corridor captures. The source fallback keeps the
+shirt visible without admitting a 3D model.
+
+## Silk Shirt in flight
+
+ReDMCSB DUNVIEW.C F0115 lines 5896–5900 return object projectiles to
+the front object raster. G2028 selects the C2900 row. G2027 and the
+relative half-cell determine the scale. DUNGEON.C G0237 row 79
+(line 160) selects the Silk Shirt, armour subtype 10 and icon 70.
+Rows 74 and 76 also use G523 but represent different robes. A
+controlled Hall throw of robe 0x5808 retained the original sprite
+at all five visible positions. Its existing mesh showed 56–59%
+coverage at the shirt pose and did not match the G523 trim.
+
+Modern uses the folded Bob Silk Shirt only for one unobstructed
+champion throw in the centre or right lane, moving along the viewing
+direction.
+The projection uses the actual F0115 rectangle, the existing
+55-degree display tilt and 53% of the projected height. This pose
+was fitted to the visible sprite. The original does not specify a
+3D angle. The projectile has no floor pickup zone or contact shadow.
+
+The single-throw writer page now contains the pre-blit surface and
+its four-bit palette index. Each mesh sample requires a final opaque
+write. The old silhouette exposes the restored room between folds.
+A mismatched subtype, incomplete silhouette or changed indexed colour
+keeps the original art. A cut at the viewport edge is handled
+separately from occlusion by a nearer wall.
+
+For the comparison, start at CHANI's mirror (14,3,N), resurrect her
+and face south. Lift the shirt, set the recorded seed 0x4fe388f2
+and throw left or right as in the Hall control. Draw at launch and
+once per idle tick for five more ticks. The comparison used controlled
+mirror approaches. The committed test walks to the mirror by input.
+At 1280 × 800 the offscreen CPU and OpenGL material masks agreed on
+every sample in both throws. All 3,526 packed backdrop samples matched
+the original view without the projectile.
+
+| Position | Native opaque pixels | Left 4× mesh samples | Right 4× mesh samples |
+| --- | ---: | ---: | ---: |
+| D0C | 638 | 9,478 | 9,733 |
+| D1C near | 441 | 6,666 | 6,794 |
+| D1C far | 267 | 4,052 | 4,102 |
+| D2C near | 202 | 3,049 | 3,099 |
+| D2C far | 123 | 1,850 | 1,875 |
+| D3C near | 92 | 1,392 | 1,407 |
+
+Two local warm loops of 2,048 D0C iterations at `-O1` measured
+25–26 microseconds for the writer page, authenticated binding and
+backdrop preparation together, including 7–8 microseconds for backdrop
+preparation alone. These exclude rendering and presentation. DOSBox-X
+verifies the indexed projection. It does not render this Modern model.
+
+### Right edge and wall occlusion
+
+The [eight right-lane projections](#silk-shirt-seen-from-the-adjacent-corridor)
+matched the original DOSBox-X captures again after applying each
+F0115 cutout to the empty side view. No viewport pixels differed.
+The progressive test walks left to (15,3,S) for that reference,
+returns to (14,3,S), then throws and strafes. The two outer D1R
+half-cells have no draw, in agreement with DUNVIEW.C line 7691.
+
+C2900 positions the full image before F0791 clips it. The 3D shirt
+keeps its full projected width and centre, even when only six columns
+remain visible at the right edge. Each clipped texture is bounded by
+the viewport. The mesh remains inside the final opaque writer mask.
+The 1,191 visible source pixels had the same pre-blit owner and colour
+as the empty side view. At 4× both CPU and OpenGL covered 18,450 of
+19,056 output samples with the folded shirt. The remaining samples
+showed the room between the folds. No mesh samples escaped the mask.
+
+| Throw | Lane | Full width | Visible width | CPU and GL mesh samples |
+| --- | --- | ---: | ---: | ---: |
+| Left | D1R near | 54 | 31 | 4,513 |
+| Left | D1R far | 42 | 42 | 4,144 |
+| Left | D2R near | 36 | 36 | 3,140 |
+| Left | D2R far | 28 | 28 | 1,894 |
+| Left | D3R near | 24 | 24 | 1,416 |
+| Right | D2R near | 36 | 6 | 338 |
+| Right | D2R far | 28 | 20 | 1,577 |
+| Right | D3R near | 24 | 24 | 1,428 |
+
+In a separate diagnostic at (12,4,E), forcing a partial mesh into
+the 164 surviving pixels left 38 pixels behind the foreground wall.
+The material masks did not cross the wall, but bloom changed three
+of the 152 four-sample wall rows on both backends. Disabling depth of
+field left all three differences. Disabling bloom removed them.
+The production path therefore retains the original 164 visible pixels
+and leaves all 38 hidden pixels unchanged. The next 23-pixel cutout
+is fully hidden. Neither lighting effect was changed.
+
 ## Matched throw timing
 
 The first left throw in DOSBox-X landed after D2C. M11 reached D3C.

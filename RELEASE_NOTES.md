@@ -1,4 +1,128 @@
 # Unreleased development notes
+- CSB requests both sounds for bounded two-hop creature teleporter routes.
+- CSB Modern renders the sculpted Horn of Fear on the floor and in flight.
+- CSB Modern checks creature visibility before selecting depth-of-field focus.
+- CSB Modern renders the sculpted Dragon Spit on the floor and in flight.
+- CSB Modern maps masonry detail onto the sides and lintels of wall frames.
+- CSB preserves absolute rotation through bounded two-hop silent teleporters.
+- CSB Modern renders the sculpted Sceptre of Lyf on the floor and in flight.
+- CSB follows two silent relative teleporters for levitating Chaos groups in bounded corridor cases.
+- CSB Modern adapts scene resolution from native output using GPU timings when available.
+- CSB handles bounded absolute self-target teleporter rotation.
+- CSB Modern adds a sculpted shared G510 weapon shaft.
+- CSB Modern uses a higher-resolution HDR environment and GGX prefilter.
+- CSB Modern adds separate sculpted Slayer and Arrow models.
+- CSB resolves bounded centered self-target teleporter rotations.
+- CSB Modern filters wall visibility candidates per torch.
+- CSB Modern adds a sculpted twin-crescent Axe and Hardcleave.
+- CSB Modern caches contact occlusion for large scaled outputs.
+- CSB Modern adds a sculpted Dagger with source-aligned flight.
+- CSB resolves up to two kinetic projectiles per relocation square.
+- CSB Modern adds a sculpted Claw Bow.
+- CSB Modern sculpts the shared Crossbow and Speedbow and the double-roll scroll.
+- CSB resolves bounded mixed-square kinetic projectile triples.
+- CSB Modern resolves multiscale bloom before display composition.
+- CSB Modern wide views retain Flamitt, Rock and Stick during object-as-projectile flight.
+- CSB Modern models the Flamitt as a sculpted dark glove.
+- CSB resolves bounded kinetic pairs across distinct creature cells.
+- CSB Modern uses distance-sensitive depth checks for blur and depth of field.
+- CSB resolves bounded kinetic projectile pairs in the same cell.
+- CSB Modern sculpts the Poison Dart and distinguishes its flight colors.
+- CSB Modern sculpts the throwing star and distinguishes its floor and flight bevels.
+- CSB resolves bounded source and destination kinetic impacts in order.
+- CSB Modern tightens temporal depth rejection in distant scenes.
+- CSB Modern sculpts the wooden stick with a hooked tip and forked branch.
+- CSB preserves source projectile grace events during Chaos movement.
+- CSB preserves destination projectile grace events during Chaos movement.
+- CSB Modern gives the wooden club a sculpted bark surface and recessed knot.
+- CSB Modern uses a balanced aperture disk for depth of field.
+- CSB Modern gameplay resolves bounded destination impacts against occupied creature cells.
+- CSB Modern identifies G546 as the Rock and renders a sculpted stone mesh.
+- CSB Modern scales motion blur and depth-of-field limits with render height.
+- CSB resolves a bounded adjacent kinetic projectile impact during Chaos relocation.
+- CSB Modern uses a sculpted stone head and haft for the Stone Club.
+- CSB Modern retains a neutral stone appearance on the near side-facing door track.
+- CSB Modern adds faceted highlights to closed Ra doors while preserving the original transparent pattern.
+- CSB Modern gives the round shield a distinct forged rim and twin grips.
+- CSB Modern adds a filtered forged-metal finish to riveted doors.
+- CSB Modern adds recessed panels and raised rivets to closed set-two doors.
+- CSB Modern uses consistent whole-percentage scene dimensions on wide displays.
+- CSB resolves a single owned source projectile before Chaos relocation.
+- CSB Modern shows a recessed stone door track when looking sideways from inside a doorway.
+- CSB Modern aligns iron-grate torch shadows with the visible contour.
+- CSB Modern adds source-fitted timber boards and filtered grain to closed set-one doors.
+- CSB Modern smooths the closed iron grate contour between source texels.
+- CSB suppresses direct Chaos group reactions after victory on the party map.
+- CSB Modern adds a raised switch and recessed surround to front-door buttons.
+- CSB Modern adds source-fitted iron relief to closed front grates.
+- CSB Modern avoids unused floor tint samples in the outer panorama.
+- CSB Modern fades panoramic floor tint into continuous material outside the original view.
+- CSB Modern adds source-specific masonry relief to lateral front-door views.
+- CSB Modern panoramic scenes now admit staff and Morningstar flight aspects.
+- CSB Modern adds source-specific masonry relief to centered D2 and D3 door frames.
+- CSB Modern panoramic scenes now show flying bows and crossbows.
+- CSB Modern panoramic scenes now show the source-selected Inquisitor projectile.
+- CSB Modern adds beveled masonry to the nearest centered G87/G91 door frame.
+- CSB Modern panoramic scenes now admit both source-selected flying axe variants.
+- CSB Modern adds a source-fitted Rive attack model and preserves its front-only facing.
+- CSB Modern offers opt-in GPU-timed panoramic resolution scaling.
+- CSB Modern renders the Rive idle aspect as a source-fitted 3D light field.
+
+- CSB Modern panoramic scenes now show supported fixed projectile aspects.
+
+- CSB Modern panoramic scenes now show supported fire, spell, poison and smoke effects.
+
+- CSB Modern ceilings use world-space rock relief without projected stipple normals.
+
+- CSB Modern adds shallow, view-dependent relief to nearby stone walls.
+
+- CSB Modern panoramic corridors now show animated fluxcages.
+
+- CSB Modern panoramic alcoves now display source-selected object contents.
+
+- CSB Modern open pit shafts now shade with depth and block light outside their openings.
+
+- CSB Modern panoramic scenes now show animated, translucent teleporter fields.
+
+- CSB Modern automatically uses panoramic 3D on supported wide displays.
+  Unsupported scenes retain source framing. FIRESTAFF_CSB_WIDE_MODERN=0
+  disables panoramic selection.
+- CSB Modern adds source-selected front-door frames and buttons, continuous
+  floor and ceiling material detail, and actor shadows in torch scattering.
+
+- CSB Modern adds source-guided floor and ceiling relief, clips wall
+  ornaments to their physical faces and supports source-selected scent
+  footprints on the experimental wide scene path.
+
+- CSB Modern frames the dungeon floor and ceiling with a camera fitted
+  to the original perspective tables. Surface detail stays stable as
+  the source light changes.
+- CSB projectile impacts use the occupied creature cells, Harm Non-Material
+  checks attacking Zytaz slots, and alcove pickup checks the front group.
+
+- CSB Modern dims camera and environment specular highlights with the
+  source light level. Torch lighting and emissive materials remain active.
+
+- CSB Modern preserves the original floor and ceiling perspective tint
+  while adding soft contact shading where solid walls meet those surfaces.
+  Wide views extend the source tint by horizontal mirroring.
+- CSB projectile and explosion impacts now check the door's destruction
+  flags, state and defense. Open Door impacts toggle only doors with buttons.
+
+- Modern DM1 keeps the floor beneath nearby source-projected creatures sharper during cinematic focus.
+
+- Modern DM1 avoids replacing unchanged dungeon surface and ornament textures each frame.
+
+- In Modern DM1, the Giggler now turns in time with the original
+  images and keeps its raised hand on the correct side. It crouches
+  lower and kicks its trailing foot back as it runs.
+
+- The Wizard Eye in Modern DM1 now shows its iris from every direction.
+  Its ten eye stalks curl around a wider globe and the pupil opens
+  when the original attack image appears.
+
+- In Modern DM1, Giant Scorpions face the original direction in profile
+  and keep both hooked pincers visible during a strike.
 
 - In Modern DM1, Magenta Worms now face the same way as the original
   side views, with the teeth visible from either side.
@@ -6,6 +130,26 @@
 - A lone map 4 Couatl now uses its live attack aspect to show its bite
   in Modern, even when the party has not taken damage.
 
+- In Modern DM1, diagonal walls meet the floor and ceiling more
+  smoothly at higher resolutions.
+
+- Nearby stone walls and floors in Modern DM1 show more grain while
+  retaining the original cracks and dark passages.
+- In PC DM1, mirrors and grates on nearby side walls now show the
+  original angled artwork.
+- In PC DM1, items dropped on opposite sides of a square now land
+  independently. Their pickup areas follow the corrected positions.
+- Dropped sandals in Modern DM1 now point apart, with brown leather
+  straps and loose ties between the heels. They remain visible in 3D
+  as you pass them on either side in the Hall of Champions.
+- In Modern DM1, the Kirtle, Gunna, Blue Pants and Tunic now show
+  blue folds and cyan edging when dropped on the dungeon floor.
+- In Modern DM1, the Tabard, Ghi, Ghi Trousers and lower halves of
+  both robes now show folded cloth with a cyan border when dropped.
+- Dropped Leather Pants, Barbarian Hide and Cloak of Night now
+  show gathered folds, stitching and grey lining in Modern DM1.
+- In Modern DM1, a dropped Silk Shirt now shows pale folds and cyan
+  trim that catch the dungeon light.
 - Modern DM1 now uses image lighting sampled from a real castle cellar.
   The original dungeon palette and the older presentation are preserved.
 - Modern DM1 Skeletons now have distinct, connected ribs that remain
@@ -41,7 +185,9 @@
 - Ordinary thrown objects in the centre corridor now start at full size
   and shrink with each half-step, matching the DOS silk shirt throw.
   Stepping left keeps the shirt at the correct size and position as it
-  enters from the right edge.
+  enters from the right edge. Modern shows the folded Silk Shirt in
+  3D in the centre and at the right edge. A nearer wall still hides
+  the correct part of the shirt.
 - Floor objects two or three squares straight ahead use the DOS pile
   positions. A shirt landing on corridor text in the Hall of Champions
   stays visible in both Original and Modern.
@@ -62,6 +208,52 @@
 - Authored Modern DM1 scenes can admit sunlight through a masked
   ceiling opening. Solid walls block sunlight in the air and on surfaces.
   Native PC34 rooms retain their existing lighting.
+- CSB creatures can move onto closed teleporter squares in the supported
+  isolated case. Open teleporters and mixed destination lists remain guarded.
+- CSB Modern uses perspective-based cinematic focus and matching Smith
+  GGX masking for direct and environment lighting.
+
+- CSB restored action timers retain their source ownership when
+  rescheduled. Atari altar rebirth preserves the source inventory state.
+
+- CSB Modern shared creatures face the correct side when turning.
+
+- CSB antivenin and death clear restored poison timer handles for the
+  affected champion.
+
+- CSB Modern aligns the cutouts on both sides of destroyed doors.
+
+- CSB Lord Chaos can attempt a neighboring square when a movement
+  destination is occupied, following the source random branch.
+
+- CSB Modern preserves wall texture scale inside inset pit shafts.
+
+- CSB Modern maps split-door rear faces to the corresponding half of
+  the door texture.
+
+- CSB groups can teleport onto isolated closed doors while retaining
+  destination occupancy checks.
+
+- CSB Modern stair treads and risers use continuous texture coordinates.
+
+- CSB groups now rotate once on a self-targeting teleporter before
+  the teleport chain stops.
+
+- CSB Modern uses continuous floor textures around geometric pit shafts.
+
+- CSB Modern filters specular highlights on shared dungeon materials
+  using normal-map variation.
+
+- CSB creatures can move onto closed or creature-excluding teleporter
+  squares in the supported isolated case. Mixed lists remain guarded.
+
+- CSB Modern can opt into shared OpenGL viewport presentation on supported
+  Linux SDL OpenGL setups. Unsupported frames retain the CPU path.
+
+- CSB Modern shows red Rockpile attack arcs and a white eye using
+  the active dungeon palette.
+- CSB Modern offers optional seam-aware indexed Tripo Golem geometry,
+  reducing its uploaded vertex count by about 68 percent.
 
 - Modern DM1 gently blurs the distant background when a creature is
   visible, keeping the focus plane sharp during camera movement.
@@ -115,6 +307,16 @@
   now casts small shadows beneath its feet in the rear view. The
   Mummy’s shoulders also hide the wall decoration behind them.
 
+- CSB Modern adds shadowed torch scattering, cool distance haze and
+  subtle creature-focused depth of field.
+- CSB Modern gives animated armour a brushed normal and roughness
+  material and accepts bounded 32:9 output up to 7680x2160.
+- The CSB Modern renderer exposes an optional horizontal planar
+  reflection pass with animated ripple controls. Live CSB has no water
+  plane using it yet.
+
+- Preserve CSB launcher objects when a wall-sensor effect cannot be queued.
+
 - The first Mummy remains visible when you close the grate on it in
   PC 3.4 DM1. Modern keeps the floor visible beneath the moving grate
   and shows the original cloud when the Mummy dies.
@@ -130,6 +332,41 @@
 - Keep the three Mummies on map 1 in separate rows when they turn.
   Modern DM1 now preserves the blue floor marking beside them and
   removes the dark outlines left by their original sprites.
+
+- Hold F31J missing-file RETRY/CANCEL highlights for five VBlanks.
+
+- Preserve CSB launcher source objects when discard sensor publication fails.
+
+- Allow disjoint outer CSB Modern fields behind the supported D2C wall.
+
+- Hold the F31J utility disk-choice highlight for five VBlanks.
+
+- Apply the supported D1C wall mask to outer CSB Modern fluxcages.
+
+- Mask outer CSB Modern teleporters behind the supported nearer D1C wall.
+
+- Restore the F31J utility disk prompt on retry and center its Cancel label.
+
+- Show the F31J utility save-disk prompt before the missing-file notice.
+
+- Compact CSB dungeon square lists when the last creature group is removed, preserving later object lookups.
+
+- Compose outer D3 fluxcages before inner teleporters in CSB Modern.
+
+- Compose outer D3 fluxcages and teleporters on the same square in CSB Modern.
+
+- Compose mixed outer and inner D3 fluxcages in CSB Modern.
+
+- Repeat the F31J missing-save notice after a failed resume retry.
+
+- Process CSB object sensors after other objects on the same square.
+
+- Recover eligible distant objects for CSB fixed creature drops when
+  the corresponding item pool is full.
+
+- Compose paired outer D3 fluxcages in source order in CSB Modern.
+
+- Correct the F31 resume notice position for one-choice and two-choice dialogs.
 
 - Render the four Screamers in the map 1 corridor in two rows in
   Modern DM1. An inscription on a hidden wall face no longer forces
@@ -148,6 +385,19 @@
 
 - Keep the map 7 Ghost in 3D as it walks into a teleporter in
   Modern DM1. The original blue shimmer stays in front.
+
+- Respect zero-width controls in F31J utility dialog text.
+
+- Continue F31J inscription rendering after a leading-space wrap.
+
+- Prevent CSB archenemy bump reactions after victory while retaining
+  movement blocking.
+
+- Composite mixed outer and inner D3 teleporter fields in CSB Modern
+  when the intervening viewport is clear.
+
+- Allow an empty CSB party to enter a creature group square and remove
+  the group on arrival, following the original movement code.
 
 - Keep a lone creature in 3D beside a separate teleporter field in
   Modern DM1 and correct which way the Mummy faces from the side.
@@ -355,6 +605,9 @@
 - Reuse identical output rows during adaptive Modern scaling when no door
   overlay requires per-pixel composition. At 2× enlargement, copy scene
   pixels directly to the canvas within each source-owned region.
+- Correct F31 CSB outer-square draw order so nearer walls cover
+  farther stairs and objects. Apply source order to D2 outer fields
+  and verify saved-view routes against Tsugaru.
 
 - Share motion-blur setting validation between the Modern DM1 presenters,
   retaining the existing 0.20 default and the zero-strength override.
@@ -10578,3 +10831,12 @@ through $D1F6. Interactive native movement remains under verification.
   27-creature PC34 roster. Runtime visual verification remains in progress.
 - Modern DM1 creature geometry now has connected joints, more varied
   silhouettes and an optional strike pose.
+
+- CSB has an experimental panoramic GPU path for resolved creature groups
+  in plain corridors. The gameplay presenter remains unchanged.
+
+- CSB Modern now mirrors floor and ceiling source tint together when
+  the original dungeon pose selects the flipped horizontal images.
+
+- CSB Modern uses granular rock relief on dungeon ceilings and filters
+  magnified source stippling while retaining the original ceiling tint.

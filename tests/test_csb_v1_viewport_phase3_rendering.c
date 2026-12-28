@@ -11642,8 +11642,25 @@ static void test_csb_native_alcove_plan(void)
     check_int("alcove.plan.scroll", csb_v1_viewport_f0115_alcove_plan_pc34(
         500, 10, 2, 0, &p), 1);
     check_int("alcove.plan.scroll.graphic", p.graphic, 500);
-    check_int("alcove.plan.scroll.zone", p.zone, 2559);
+    check_int("alcove.plan.scroll.zone", p.zone, 2558);
     check_int("alcove.plan.scroll.scale", p.scale_index, 2);
+    /* Independent G2029 rows for MEDIA720 M600..M606. Wall slots are
+     * D3L/C/R, D2L/C/R, D1C; the source square order is C/L/R. */
+    {
+        static const int wall_slots[7] = {4, 5, 6, 9, 10, 11, 14};
+        static const int source_rows[7] = {1, 0, 2, 4, 3, 5, 6};
+        for (int i = 0; i < 7; ++i) {
+            for (int direction = 0; direction < 4; ++direction) {
+                check_int("alcove.plan.source_row.valid",
+                    csb_v1_viewport_f0115_alcove_plan_pc34(
+                        498, wall_slots[i], direction, 0, &p), 1);
+                check_int("alcove.plan.source_row.zone", p.zone,
+                          2548 + source_rows[i]);
+                check_int("alcove.plan.source_row.scale", p.scale_index,
+                          i < 3 ? 4 : i < 6 ? 2 : 0);
+            }
+        }
+    }
     check_int("alcove.plan.side_rejected", csb_v1_viewport_f0115_alcove_plan_pc34(
         498, 12, 0, 0, &p), 0);
     check_int("alcove.plan.invalid_rejected", csb_v1_viewport_f0115_alcove_plan_pc34(
@@ -11652,7 +11669,8 @@ static void test_csb_native_alcove_plan(void)
         /* Synthetic big-endian C696: C2548 is a type-0 bitmap anchor in
          * viewport C004. Exercise the actual zone selected for the scroll. */
         uint8_t layout[8 + 68 * 8] = {0};
-        int x = 0, y = 0, offset = 8 + (2559 - 2500) * 8;
+        int x = 0, y = 0, offset = 8 + (2558 - 2500) * 8;
+        (void)csb_v1_viewport_f0115_alcove_plan_pc34(500, 10, 2, 0, &p);
         layout[0] = 0xfc; layout[1] = 0x0d;
         layout[3] = 1;
         layout[4] = 2500 >> 8; layout[5] = 2500 & 255;
@@ -11809,6 +11827,41 @@ static void test_f31_extra_wall_order(void)
     for (int i = 0; i < order.count; ++i)
         if (order.order[i] == DM1_VIEW_SQUARE_D3R2) ++occurrences;
     check_int("F31 outer wall dispatched once", occurrences, 1);
+    occurrences = 0;
+    for (int i = 0; i < order.count; ++i)
+        if (order.order[i] == DM1_VIEW_SQUARE_D3L2) ++occurrences;
+    check_int("F31 left outer wall dispatched once", occurrences, 1);
+
+    /* Non-wall D3L2/R2 elements use the same F0676/F0677 order. */
+    memset(&order, 0, sizeof(order));
+    state.dungeon_grid = grid;
+    grid[5 * 16 + 6] = 19;  /* north-facing front stair */
+    grid[5 * 16 + 10] = 19;
+    dm1_viewport_3d_draw_frame(&state, 0, 8, 8);
+    l3 = f31_wall_order_index(&order, DM1_VIEW_SQUARE_D3L2);
+    r3 = f31_wall_order_index(&order, DM1_VIEW_SQUARE_D3R2);
+    c3 = f31_wall_order_index(&order, DM1_VIEW_SQUARE_D3C);
+    check_true("F31 outer stairs precede D3 center",
+               l3 >= 0 && l3 < r3 && r3 < c3);
+    occurrences = 0;
+    for (int i = 0; i < order.count; ++i)
+        if (order.order[i] == DM1_VIEW_SQUARE_D3R2) ++occurrences;
+    check_int("F31 outer stair dispatched once", occurrences, 1);
+
+    /* F0678/F0679 also dispatch visible teleporter fields before D2L/R. */
+    memset(&order, 0, sizeof(order));
+    grid[6 * 16 + 6] = 5;
+    grid[6 * 16 + 10] = 5;
+    dm1_viewport_3d_draw_frame(&state, 0, 8, 8);
+    l2 = f31_wall_order_index(&order, DM1_VIEW_SQUARE_D2L2);
+    r2 = f31_wall_order_index(&order, DM1_VIEW_SQUARE_D2R2);
+    c2 = f31_wall_order_index(&order, DM1_VIEW_SQUARE_D2C);
+    check_true("F31 outer fields precede D2 center",
+               l2 >= 0 && l2 < r2 && r2 < c2);
+    occurrences = 0;
+    for (int i = 0; i < order.count; ++i)
+        if (order.order[i] == DM1_VIEW_SQUARE_D2R2) ++occurrences;
+    check_int("F31 outer field dispatched once", occurrences, 1);
 }
 
 int main(void)

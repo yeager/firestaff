@@ -1,3 +1,4 @@
+#include "dm1_modern_source_edges.h"
 #include "dm1_modern_creature_mesh.h"
 #include "dm1_modern_dof.h"
 #include "dm1_modern_item_mesh.h"
@@ -116,6 +117,7 @@
 #include "csb_v1_boot.h"
 #if defined(FIRESTAFF_CSB_V22_GL)
 #include "m11_csb_v22_present.h"
+#include "m11_csb_v22_wide.h"
 #endif
 #include "csb_native_rest_pointer.h"
 #include "m11_csb_amiga_credits_input.h"
@@ -1731,6 +1733,13 @@ static int m11_map_window_pointer_to_game_source(
     int framebufferX;
     int framebufferY;
 
+#if defined(FIRESTAFF_CSB_V22_GL)
+    if (gameView && gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        gameView->presentationMode == M12_PRESENTATION_V22_MODERN) {
+        int wide = M11_CsbV22Wide_MapPointer(windowX,windowY,outX,outY);
+        if (wide >= 0) return wide;
+    }
+#endif
     if (!gameView || !outX || !outY ||
         !M11_Render_MapWindowToFramebuffer(windowX, windowY,
                                            &framebufferX, &framebufferY)) {
@@ -3945,6 +3954,10 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             draw->depthIndex, draw->graphicsId, draw->mirrored);
                         if (meshFacing < 0) return 0;
                         primitive.sourceCreatureFacing = (uint8_t)meshFacing;
+                        /* G592 keeps the raised hand on the same side as G590.
+                         * G591 puts the high elbow in front of the brow. */
+                        if (draw->creatureType == 2)
+                            primitive.sourceOituProfileMirror = (uint8_t)(((meshFacing+4-facing)&3)<2);
                         /* G632 mirrors the whole coil, including the offset jaw. */
                         if (draw->creatureType == 15 && ((meshFacing ^ facing) & 1))
                             primitive.sourceOituProfileMirror = (uint8_t)draw->mirrored;
@@ -3969,7 +3982,12 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             }
                         }
                         if (vexirkPair) m11_dm1_pc34_vexirk_unclip(&primitive, draw, facing);
-                        if ((single || vexirkPair) && draw->creatureType == 14) {
+                        if (draw->creatureType == 3) {
+                            /* F0115:5330-5350 selects G594/G595 without a side or back. */
+                            primitive.sourceOituProfileMirror = (uint8_t)draw->mirrored;
+                            primitive.creatureAttack = (float)dm1_modern_wizard_eye_pose(
+                                draw->depthIndex, draw->graphicsId);
+                        } else if ((single || vexirkPair) && draw->creatureType == 14) {
                             if (vexirkPair || sourceCreatureCount == 1) ++verifiedVexirks;
                             primitive.creatureAttack = (float)m11_dm1_pc34_vexirk_cast(draw->graphicsId);
                         }
@@ -4897,6 +4915,9 @@ ownership_verified:
         (!dm1_modern_postprocess(&frame, scratch, &fx) ||
          !dm1_modern_tonemap_rgba8(&frame, viewport, W * 4, toneExposure)))
         return 0;
+    if (!gpuPresented && frame.materialId && dm1_modern_source_stone_active(&scene))
+        dm1_modern_resolve_source_edges(scene.sourceSurfaceOwner, frame.materialId,
+                                        viewport, W, H);
     if (scene.sourceWallBevel)
         M11_GameView_ResolveDm1ModernWallFittingEdges(view, sourceStaticOwnership,
             frame.materialId, viewport, S);
@@ -5879,8 +5900,15 @@ static int m11_present_game_frame_and_publish_startup_capture(
     /* M11_Render_GetPresentedRGBA is populated in the renderer immediately
      * before SDL_RenderPresent.  Do not promote a CSB startup receipt when
      * that actual host buffer is absent, even if SDL still has a window. */
-    presented_rgba = M11_Render_GetPresentedRGBA(&presented_width,
-                                                  &presented_height);
+    /* Modern CSB shared frames resolve on demand. Startup receipts and
+     * V2.0 filtering do not apply to this path. An opted-in evidence capture
+     * still requests the exact CPU composite before it is consumed. */
+    if (!M11_Render_HasSharedGLPresentation() ||
+        (getenv("FIRESTAFF_CSB_PRESENTED_CAPTURE_DIR") &&
+         getenv("FIRESTAFF_CSB_PRESENTED_CAPTURE_DIR")[0])) {
+        presented_rgba = M11_Render_GetPresentedRGBA(&presented_width,
+                                                      &presented_height);
+    }
     if (!m11_present_csb_v20_rgba_filter_if_enabled(gameView,
                                                     &presented_rgba,
                                                     &presented_width,

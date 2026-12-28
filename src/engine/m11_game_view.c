@@ -2212,7 +2212,7 @@ static struct {
     struct {
         M11_Dm1ProjectileHostPresentationReceipt receipt;
         unsigned int offset, width, height;
-        unsigned short spell;
+        unsigned short spell, object;
         int cell, direction;
     } draws[M11_DM1_PROJECTILE_DRAW_MAX];
     unsigned char indexed[M11_DM1_PROJECTILE_DRAW_ARENA_BYTES];
@@ -2288,11 +2288,12 @@ static uint8_t s_m11_dm1_creature_background_item[224u * 136u];
 /* An opaque D0C flask can cover a D1 creature after its floor capture. */
 static uint8_t s_m11_dm1_creature_under_flask[224u * 136u];
 static uint8_t s_m11_dm1_progressive_item_pixels[224u * 136u];
-/* 1 excludes a button. 16..47 encode the open frame and its button.
+/* 1 excludes a button. 2 preserves a thrown G523. 16..47 encode
+ * the open frame and its button.
  * F0113 uses the remaining 192 tags for four writer states (room or
  * F0115 draws 1..3), three room surfaces and sixteen palette entries.
  * Use contiguous ranges here to keep one byte per viewport pixel. */
-enum { M11_DM1_FIELD_UNDERLAY = 64, M11_DM1_FIELD_WRITER_RANGE = 3 * 16 };
+enum { M11_DM1_THROWN_SHIRT = 2, M11_DM1_FIELD_UNDERLAY = 64, M11_DM1_FIELD_WRITER_RANGE = 3 * 16 };
 static uint8_t m11_dm1_field_underlay(unsigned writer,unsigned owner,unsigned index)
 {
     if(writer>3 || !owner || owner>3)return 0;
@@ -15161,98 +15162,19 @@ static int m11_csb_fmtowns_floor_pit_geometry(
 {
     const M11_GameViewState *state = (const M11_GameViewState *)user_data;
     const CSB_V1_BootProfile *profile;
+    const CSB_V1_DungeonData *dungeon;
+    int level, wall_set = -1;
     if (!state || !(profile = (const CSB_V1_BootProfile *)state->csbBootProfile) ||
         !m11_csb_is_fmtowns_profile(profile) ||
         !profile->fmtowns_layout696_bytes || !profile->fmtowns_layout696_size)
         return 0;
-    if ((zone_index == 716 && graphic_index == 94) ||
-        (zone_index == 717 && graphic_index == 93)) {
-        return csb_v1_media720_f0635_object_origin(
-            profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
-            zone_index, bitmap_width, bitmap_height, 0, 0, out_x, out_y);
-    }
-    if ((zone_index == 702 && graphic_index == 104) ||
-        (zone_index == 703 && graphic_index == 103) ||
-        (zone_index == 707 && graphic_index == 99) ||
-        (zone_index == 708 && graphic_index == 98)) {
-        return csb_v1_media720_f0635_object_origin(
-            profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
-            zone_index, bitmap_width, bitmap_height, 0, 0, out_x, out_y);
-    }
-    if ((zone_index == 704 && graphic_index == 107) ||
-        (zone_index == 709 && graphic_index == 102) ||
-        (zone_index == 712 && graphic_index == 97) ||
-        (zone_index == 710 && graphic_index == 101) ||
-        (zone_index == 711 && graphic_index == 100) ||
-        (zone_index == 713 && graphic_index == 96) ||
-        (zone_index == 714 && graphic_index == 95)) {
-        return csb_v1_media720_f0635_object_origin(
-            profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
-            zone_index, bitmap_width, bitmap_height, 0, 0, out_x, out_y);
-    }
-    if (zone_index == 811 || zone_index == 812 ||
-        zone_index == 824 || zone_index == 825) {
-        const CSB_V1_DungeonData *dungeon = profile->runtime.dungeon_handle;
-        int level = profile->runtime.current_level;
-        int wall_set, down = zone_index >= 824;
-        if (!dungeon || level < 0 || level >= dungeon->level_count) return 0;
+    dungeon = profile->runtime.dungeon_handle;
+    level = profile->runtime.current_level;
+    if (dungeon && level >= 0 && level < dungeon->level_count)
         wall_set = dungeon->map_wall_set[level];
-        if (wall_set < 0 || wall_set >= 4 ||
-            graphic_index != 108 + wall_set * 40 + (down ? 13 : 6)) return 0;
-        return csb_v1_media720_f0635_stairs_front_d12_origin(
-            profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
-            0, zone_index, bitmap_width, bitmap_height, out_x, out_y);
-    }
-    if ((zone_index >= 805 && zone_index <= 810) ||
-        (zone_index >= 818 && zone_index <= 823)) {
-        static const int offsets[6] = { 2, 3, 2, 4, 5, 4 };
-        const CSB_V1_DungeonData *dungeon = profile->runtime.dungeon_handle;
-        int level = profile->runtime.current_level;
-        int down = zone_index >= 818;
-        int lane = zone_index - (down ? 818 : 805);
-        int wall_set;
-        if (!dungeon || level < 0 || level >= dungeon->level_count) return 0;
-        wall_set = dungeon->map_wall_set[level];
-        if (wall_set < 0 || wall_set >= 4 ||
-            graphic_index != 108 + wall_set * 40 + (down ? 7 : 0) +
-                offsets[lane]) return 0;
-        return csb_v1_media720_f0635_stairs_front_d12_origin(
-            profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
-            0, zone_index, bitmap_width, bitmap_height, out_x, out_y);
-    }
-    /* F0116..F0118 use C802..C804/C815..C817 for the visible
-     * D3 front stairs, alongside F0676/F0677's C800/C801 and C813/C814. */
-    if ((zone_index >= 800 && zone_index <= 804) ||
-        (zone_index >= 813 && zone_index <= 817)) {
-        const CSB_V1_DungeonData *dungeon = profile->runtime.dungeon_handle;
-        int level = profile->runtime.current_level;
-        int wall_set, expected;
-        if (!dungeon || level < 0 || level >= dungeon->level_count) return 0;
-        wall_set = dungeon->map_wall_set[level];
-        if (wall_set < 0 || wall_set >= 4) return 0;
-        expected = 108 + wall_set * 40 + (zone_index < 813 ? 0 : 7) +
-            (zone_index == 803 || zone_index == 816 ? 1 : 0);
-        if (graphic_index != expected) return 0;
-        return csb_v1_media720_f0635_stairs_front_d3_origin(
-            profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
-            0, zone_index, bitmap_width, bitmap_height, out_x, out_y);
-    }
-    /* F0119/F0120, F0122/F0123 and F0125/F0126 draw C14..C17
-     * side stairs at C826..C833 through F0104/F0105 and F0635. */
-    if (zone_index >= 826 && zone_index <= 833) {
-        const CSB_V1_DungeonData *dungeon = profile->runtime.dungeon_handle;
-        int level = profile->runtime.current_level;
-        if (!dungeon || level < 0 || level >= dungeon->level_count ||
-            dungeon->map_wall_set[level] >= 4) return 0;
-        return csb_v1_fmtowns_stairs_side_origin(profile->fmtowns_layout696_bytes,
-            profile->fmtowns_layout696_size, dungeon->map_wall_set[level],
-            graphic_index, zone_index, bitmap_width, bitmap_height, out_x, out_y);
-    }
-    /* F0104/F0635 use the same boot-owned C696 as F0108. Avoid copying
-     * the complete graphics data record for every visible pit each frame. */
-    return csb_v1_fmtowns_media720_floorpit_layout_origin(
-        profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
-        graphic_index, zone_index, bitmap_width, bitmap_height, out_x, out_y);
+    return csb_v1_fmtowns_floor_pit_origin(profile->fmtowns_layout696_bytes,
+        profile->fmtowns_layout696_size, wall_set, graphic_index, zone_index,
+        bitmap_width, bitmap_height, out_x, out_y);
 }
 
 static int m11_csb_fmtowns_floor_ornament_geometry(
@@ -22246,7 +22168,26 @@ static int m11_csb_redraw_fmtowns_utility(M11_GameViewState *state)
             return drawn;
         }
         if (state->csbFmtownsUtilityCsbDialogStage) {
-            if (state->csbFmtownsUtilityCsbDialogStage >= 2) {
+            if (state->csbFmtownsUtilityCsbDialogStage >= 19 &&
+                state->csbFmtownsUtilityCsbDialogStage <= 21) {
+                CSB_V1_FmtownsUtilityJapaneseDiskPrompt prompt;
+                int drawn = state->csbFmtownsUtilityJapanesePixels &&
+                    csb_v1_fmtowns_utility_japanese_disk_prompt_open(
+                        &state->csbFmtownsUtilityHandoffReceipt, &prompt) &&
+                    csb_v1_fmtowns_utility_render_japanese_disk_prompt(
+                        &state->csbFmtownsUtilityHandoffReceipt, &prompt,
+                        state->csbFmtownsUtilityJapanesePixels,
+                        CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+                if (drawn && state->csbFmtownsUtilityCsbDialogStage != 19)
+                    drawn = csb_v1_fmtowns_utility_invert_japanese_csb_choice(
+                        state->csbFmtownsUtilityJapanesePixels,
+                        CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS,
+                        state->csbFmtownsUtilityCsbDialogStage == 21);
+                return drawn;
+            }
+            if (state->csbFmtownsUtilityCsbDialogStage >= 2 &&
+                state->csbFmtownsUtilityCsbDialogStage != 24 &&
+                state->csbFmtownsUtilityCsbDialogStage != 25) {
                 CSB_V1_FmtownsUtilityLoadStatusReceipt status;
                 return state->csbFmtownsUtilityJapanesePixels &&
                     csb_v1_fmtowns_utility_load_status_open(
@@ -22259,13 +22200,20 @@ static int m11_csb_redraw_fmtowns_utility(M11_GameViewState *state)
                         CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &rendered);
             }
             CSB_V1_FmtownsUtilityMissingCsbReceipt missing;
-            return state->csbFmtownsUtilityJapanesePixels &&
+            int drawn = state->csbFmtownsUtilityJapanesePixels &&
                 csb_v1_fmtowns_utility_missing_csb_open(
                     &state->csbFmtownsUtilityHandoffReceipt, &missing) &&
                 csb_v1_fmtowns_utility_render_japanese_missing_csb(
                     &state->csbFmtownsUtilityHandoffReceipt, &missing,
                     state->csbFmtownsUtilityJapanesePixels,
                     CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &rendered);
+            if (drawn && (state->csbFmtownsUtilityCsbDialogStage == 24 ||
+                          state->csbFmtownsUtilityCsbDialogStage == 25))
+                drawn = csb_v1_fmtowns_utility_invert_japanese_csb_choice(
+                    state->csbFmtownsUtilityJapanesePixels,
+                    CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS,
+                    state->csbFmtownsUtilityCsbDialogStage == 25);
+            return drawn;
         }
         return state->csbFmtownsUtilityGameSourceDialogActive &&
             state->csbFmtownsUtilityJapanesePixels &&
@@ -23208,7 +23156,6 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
         state->csbFmtownsUtilityPaletteDragActive = 0;
     }
     if (state->csbFmtownsUtilityCsbDialogStage) {
-        char path[FSP_PATH_MAX];
         int japanese = state->csbFmtownsUtilityJapaneseActive;
         /* F31E G2259/G2258 uses 128..136, F31J uses 252..287
          * in the doubled framebuffer. Keep the two hit regions distinct. */
@@ -23217,6 +23164,33 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
         if (!japanese) { x *= 2; y = 256; }
         if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0)
             return M11_GAME_INPUT_REDRAW;
+        if (japanese && state->csbFmtownsUtilityCsbDialogStage == 19) {
+            /* F7072/F7244 invert the selected box for five VBlanks
+             * before OK retries the open or CANCEL returns to selection. */
+            if (y < 252 || y > 287) return M11_GAME_INPUT_REDRAW;
+            if (x >= 330 && x <= 475)
+                state->csbFmtownsUtilityCsbDialogStage = 21;
+            else if (x >= 160 && x <= 297)
+                state->csbFmtownsUtilityCsbDialogStage = 20;
+            else return M11_GAME_INPUT_REDRAW;
+            state->csbFmtownsUtilityAckVblanksRemaining = 5u;
+            state->csbFmtownsUtilityAckVblankPhase = 0u;
+            return m11_csb_redraw_fmtowns_utility(state)
+                ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+        }
+        if (japanese && state->csbFmtownsUtilityCsbDialogStage == 1) {
+            /* F7243 inverts RETRY/CANCEL and waits five VBlanks. */
+            if (y < 252 || y > 287) return M11_GAME_INPUT_REDRAW;
+            if (x >= 330 && x <= 475)
+                state->csbFmtownsUtilityCsbDialogStage = 25;
+            else if (x >= 160 && x <= 297)
+                state->csbFmtownsUtilityCsbDialogStage = 24;
+            else return M11_GAME_INPUT_REDRAW;
+            state->csbFmtownsUtilityAckVblanksRemaining = 5u;
+            state->csbFmtownsUtilityAckVblankPhase = 0u;
+            return m11_csb_redraw_fmtowns_utility(state)
+                ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+        }
         if (state->csbFmtownsUtilityCsbDialogStage == 2 ||
             state->csbFmtownsUtilityCsbDialogStage >= 4)
             return M11_GAME_INPUT_IGNORED;
@@ -23243,20 +23217,7 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
             return m11_csb_redraw_fmtowns_utility(state)
                 ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
         }
-        if (x >= 330 && x <= 475 && y >= 252 && y <= 287) {
-            /* F7243 returns 0x1810 on CANCEL. F7051 returns to the
-             * C06 startup loop, which asks for the source again. */
-            state->csbFmtownsUtilityCsbDialogStage = 0;
-            state->csbFmtownsUtilityGameSourceDialogActive = 1;
-        } else if (x >= 160 && x <= 297 && y >= 252 && y <= 287) {
-            /* F7243 RETRY repeats M742. A present file proceeds through
-             * F7072's loading presentation before native validation. */
-            if (m11_csb_fmtowns_native_save_path(path, sizeof(path)) &&
-                FSP_FileExists(path))
-                state->csbFmtownsUtilityCsbDialogStage = 2;
-        } else return M11_GAME_INPUT_REDRAW;
-        return m11_csb_redraw_fmtowns_utility(state)
-            ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+        return M11_GAME_INPUT_IGNORED;
     }
     if (state->csbFmtownsUtilityGameSourceDialogActive) {
         if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0)
@@ -23277,11 +23238,11 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
                 char path[FSP_PATH_MAX];
                 if (m11_csb_fmtowns_native_save_path(path, sizeof(path)) &&
                     !FSP_FileExists(path)) {
-                    /* F7051 selects M742. A failed F7296 open returns 4;
-                     * F7243/F7247 select the C file-not-found message
-                     * and RETRY/CANCEL, with no synthetic disk prompt. */
+                    /* F7051 selects M742. With no save medium available,
+                     * F7244 presents the G disk-needed OK/CANCEL prompt
+                     * before F7243's file-not-found retry dialog. */
                     state->csbFmtownsUtilityGameSourceDialogActive = 0;
-                    state->csbFmtownsUtilityCsbDialogStage = 1;
+                    state->csbFmtownsUtilityCsbDialogStage = 19;
                     if (!m11_csb_redraw_fmtowns_utility(state)) {
                         state->csbFmtownsUtilityCsbDialogStage = 0;
                         state->csbFmtownsUtilityGameSourceDialogActive = 1;
@@ -46845,9 +46806,10 @@ static M11_GameInputResult m11_csb_fmtowns_finish_resume_request(
     result = m11_csb_fmtowns_resume_attempt(state);
     if (result > 0) return M11_GAME_INPUT_REDRAW;
     if (result == -1 || result == 0) {
-        state->csbFmtownsResumeDialogActive = result == -1 ? 3 :
-            (state->csbFmtownsGameHandoffReceipt.language ==
-                CSB_FMTOWNS_SWITCH_JAPANESE ? 2 : 1);
+        state->csbFmtownsResumeDialogActive =
+            csb_v1_fmtowns_resume_dialog_failure_phase(result,
+                state->csbFmtownsGameHandoffReceipt.language ==
+                    CSB_FMTOWNS_SWITCH_JAPANESE);
         if (!m11_csb_fmtowns_prepare_resume_dialog(state)) {
             state->csbFmtownsResumeDialogActive = 0;
             return M11_GAME_INPUT_IGNORED;
@@ -47214,6 +47176,11 @@ SessionTimerRuntimeEvent M11_GameView_TickSessionTimerMs(
     m11_csb_advance_fmtowns_cdda_clock_ms(state, elapsedMs);
     if (state->csbFmtownsUtilityBound &&
         (state->csbFmtownsUtilityCsbDialogStage == 4 ||
+         (state->csbFmtownsUtilityJapaneseActive &&
+          (state->csbFmtownsUtilityCsbDialogStage == 20 ||
+           state->csbFmtownsUtilityCsbDialogStage == 21 ||
+           state->csbFmtownsUtilityCsbDialogStage == 24 ||
+           state->csbFmtownsUtilityCsbDialogStage == 25)) ||
          (!state->csbFmtownsUtilityJapaneseActive &&
           state->csbFmtownsUtilityCsbDialogStage >= 6 &&
           state->csbFmtownsUtilityCsbDialogStage <= 10)) &&
@@ -47222,8 +47189,9 @@ SessionTimerRuntimeEvent M11_GameView_TickSessionTimerMs(
             &state->csbFmtownsUtilityAckVblanksRemaining,
             elapsedMs > 1000u ? 1000000u : elapsedMs * 1000u)) {
         int stage = state->csbFmtownsUtilityCsbDialogStage;
-        /* 14..18 are pending continuations, executed on the idle path. */
-        state->csbFmtownsUtilityCsbDialogStage = stage == 4 ? 5 : stage + 8;
+        /* 22/23 continue the Japanese disk choice on the idle path. */
+        state->csbFmtownsUtilityCsbDialogStage =
+            stage == 4 ? 5 : stage >= 20 ? stage + 2 : stage + 8;
     }
     if (state->sessionTimerRuntime.limitSeconds <= 0 ||
         state->sessionTimerRuntime.forcedPauseLatched) {
@@ -48873,6 +48841,40 @@ M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state)
         state->csbFmtownsUtilitySaveDialogActive = 0;
         if (choice == 1) m11_csb_fmtowns_utility_save_game(state);
         if (choice == 2) return m11_csb_fmtowns_utility_save_portrait(state);
+        return m11_csb_redraw_fmtowns_utility(state)
+            ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+    }
+    if (state && state->csbFmtownsUtilityBound &&
+        state->csbFmtownsUtilityJapaneseActive &&
+        (state->csbFmtownsUtilityCsbDialogStage == 26 ||
+         state->csbFmtownsUtilityCsbDialogStage == 27)) {
+        int cancel = state->csbFmtownsUtilityCsbDialogStage == 27;
+        char path[FSP_PATH_MAX];
+        if (cancel) {
+            state->csbFmtownsUtilityCsbDialogStage = 0;
+            state->csbFmtownsUtilityGameSourceDialogActive = 1;
+        } else {
+            state->csbFmtownsUtilityCsbDialogStage =
+                m11_csb_fmtowns_native_save_path(path, sizeof(path)) &&
+                FSP_FileExists(path) ? 2 : 19;
+        }
+        return m11_csb_redraw_fmtowns_utility(state)
+            ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+    }
+    if (state && state->csbFmtownsUtilityBound &&
+        state->csbFmtownsUtilityJapaneseActive &&
+        (state->csbFmtownsUtilityCsbDialogStage == 22 ||
+         state->csbFmtownsUtilityCsbDialogStage == 23)) {
+        int cancel = state->csbFmtownsUtilityCsbDialogStage == 23;
+        char path[FSP_PATH_MAX];
+        if (cancel) {
+            state->csbFmtownsUtilityCsbDialogStage = 0;
+            state->csbFmtownsUtilityGameSourceDialogActive = 1;
+        } else {
+            state->csbFmtownsUtilityCsbDialogStage =
+                m11_csb_fmtowns_native_save_path(path, sizeof(path)) &&
+                FSP_FileExists(path) ? 2 : 1;
+        }
         return m11_csb_redraw_fmtowns_utility(state)
             ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
     }
@@ -59141,6 +59143,22 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 if (choice == CSB_FMTOWNS_RESUME_RETRY) {
                     int result = m11_csb_fmtowns_resume_attempt(state);
                     if (result > 0) return M11_GAME_INPUT_REDRAW;
+                    /* F0435 repeats the missing-save message after each
+                     * failed load. F31J presents it as the separate
+                     * one-choice notice before returning to the prompt. */
+                    if (result == 0 &&
+                        csb_v1_fmtowns_resume_dialog_failure_phase(result,
+                            state->csbFmtownsGameHandoffReceipt.language ==
+                                CSB_FMTOWNS_SWITCH_JAPANESE) ==
+                            CSB_FMTOWNS_RESUME_MISSING_NOTICE) {
+                        state->csbFmtownsResumeDialogActive =
+                            CSB_FMTOWNS_RESUME_MISSING_NOTICE;
+                        if (!m11_csb_fmtowns_prepare_resume_dialog(state)) {
+                            state->csbFmtownsResumeDialogActive = 1;
+                            return M11_GAME_INPUT_IGNORED;
+                        }
+                        return M11_GAME_INPUT_REDRAW;
+                    }
                     if (result == -1) {
                         state->csbFmtownsResumeDialogActive = 3;
                         if (!m11_csb_fmtowns_prepare_resume_dialog(state)) {
@@ -62865,14 +62883,17 @@ static void m11_dm1_record_projectile_draw(const M11_GameViewState* state)
         s_m11_dm1_projectile_host_presentation_receipt;
     int slot = s_m11_dm1_projectile_host_presentation_receipt.sourceProjectileSlot;
     s_m11_dm1_projectile_draws.draws[ordinal].spell = 0;
+    s_m11_dm1_projectile_draws.draws[ordinal].object = THING_NONE;
     if (slot >= 0 && slot < PROJECTILE_LIST_CAPACITY) {
         const struct ProjectileInstance_Compat *live = &state->world.projectiles.entries[slot];
         if (live->reserved1 == DM1_PROJECTILE_THING_FIREBALL ||
             live->reserved1 == DM1_PROJECTILE_THING_HARM_NON_MATERIAL) {
             s_m11_dm1_projectile_draws.draws[ordinal].spell = (unsigned short)live->reserved1;
-            s_m11_dm1_projectile_draws.draws[ordinal].cell = live->cell;
-            s_m11_dm1_projectile_draws.draws[ordinal].direction = live->direction;
+        } else if (s_m11_dm1_projectile_host_presentation_receipt.objectMaterial) {
+            s_m11_dm1_projectile_draws.draws[ordinal].object = (unsigned short)live->reserved1;
         }
+        s_m11_dm1_projectile_draws.draws[ordinal].cell = live->cell;
+        s_m11_dm1_projectile_draws.draws[ordinal].direction = live->direction;
     }
     s_m11_dm1_projectile_draws.draws[ordinal].offset =
         s_m11_dm1_projectile_draws.used;
@@ -62919,9 +62940,28 @@ static int m11_draw_pc34_projectile_raster(const M11_GameViewState *state,
             pixels, width, h, width, 0, 0, width, h, slot->pixels,
             slot->width, slot->height, slot->width, 0, 0, scale, scale,
             10, mirror, palette)) return 0;
+    /* F0115:5896-5900 returns to the object raster for the C2900
+     * shirt. Keep its actual opaque writes out of room lighting. The
+     * later wall, door and ornament blits clear this overlay in source
+     * order even when they replace a pixel with the same index. */
+    int shirt = slot->graphicIndex == 523 && s_m11_dm1_modern_static_ownership.owner == state;
     for (int v = 0; v < h; ++v) for (int u = 0; u < width; ++u) {
         uint8_t color = pixels[v * width + u];
-        if (color != 255u) frame[(y + v) * stride + x + u] = color;
+        if (color == 255u) continue;
+        if (shirt) {
+            unsigned at = (y + v - M11_VIEWPORT_Y) * M11_VIEWPORT_W + x + u;
+            if (s_m11_dm1_modern_static_ownership.pixels[at] &&
+                !s_m11_dm1_progressive_overlay_pixels[at] &&
+                !s_m11_dm1_progressive_door_pixels[at] &&
+                !s_m11_dm1_progressive_creature_pixels[at] &&
+                !s_m11_dm1_progressive_item_pixels[at]) {
+                /* No earlier creature, floor item or field owns this
+                 * sample. Reuse the pre-blit page for the single throw. */
+                s_m11_dm1_creature_background_index[at] = frame[(y + v) * stride + x + u];
+                s_m11_dm1_progressive_overlay_pixels[at] = M11_DM1_THROWN_SHIRT;
+            }
+        }
+        frame[(y + v) * stride + x + u] = color;
     }
     s_m11_dm1_projectile_projected.owner = state;
     s_m11_dm1_projectile_projected.width = (unsigned)width;
@@ -67455,11 +67495,25 @@ static int m11_dm1_authenticated_viewport_source_active(void)
     return 1;
 }
 
-static int m11_dm1_pc34_floor_layout_active(const M11_GameViewState* state)
+static int m11_dm1_pc34_layout_active(const M11_GameViewState* state)
 {
     return state == g_drawState && m11_dm1_authenticated_viewport_source_active() &&
         (strcmp(state->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 ||
          strcmp(state->bootAssetMd5, "f934d97e43e1ba6e5159839acbcd0611") == 0);
+}
+
+/* DUNVIEW.C F0115:4826-4837,5077-5090. The object shift counter
+ * resets for each absolute cell. G0217 starts at 8 for odd cells.
+ * Candidate order preserves the original Thing chain within each cell. */
+static int m11_dm1_pc34_floor_pile(const M11_GameViewState* state,
+                                    const M11_ViewportCell* cell, int index)
+{
+    if (!m11_dm1_pc34_layout_active(state)) return index;
+    int pile = (THING_GET_CELL(cell->floorItemThings[index]) & 1) << 3;
+    for (int previous = 0; previous < index; ++previous)
+        if (cell->floorItemCells[previous] == cell->floorItemCells[index])
+            ++pile;
+    return pile & 15;
 }
 
 /* Forward declarations for asset-backed rendering helpers */
@@ -67803,7 +67857,7 @@ static void m11_draw_wall_contents(unsigned char* framebuffer,
              * center pane index would give D1C the full D0C bitmap. */
             int objectDepth = depthIndex;
             int pc34Center = cell->relSide == 0 && cell->relForward >= 1 &&
-                cell->relForward <= 3 && m11_dm1_pc34_floor_layout_active(g_drawState);
+                cell->relForward <= 3 && m11_dm1_pc34_layout_active(g_drawState);
             if (pc34Center) objectDepth = cell->relForward;
             for (ii = 0; ii < itemsToShow; ++ii) {
                 if (cell->floorItemTypes[ii] < 0 ||
@@ -67811,17 +67865,7 @@ static void m11_draw_wall_contents(unsigned char* framebuffer,
                      !m11_dm1_f0115_order_includes_cell(
                          f0115CellOrder, cell->floorItemCells[ii]))) continue;
                 if (g_drawState) {
-                    int pile = ii;
-                    /* DUNVIEW.C F0115:4826-4837,5077-5090. Distant C2500
-                     * objects start at shift 8 in odd absolute cells. Only
-                     * preceding objects in the same cell move the pile.
-                     * Leave the separate near pickup routes unchanged. */
-                    if (pc34Center && objectDepth >= 2) {
-                        pile = (THING_GET_CELL(cell->floorItemThings[ii]) & 1) << 3;
-                        for (int previous = 0; previous < ii; ++previous)
-                            if (cell->floorItemCells[previous] == cell->floorItemCells[ii])
-                                ++pile;
-                    }
+                    int pile = m11_dm1_pc34_floor_pile(g_drawState, cell, ii);
                     /* ReDMCSB DUNVIEW.C F0115 has no synthetic object route:
                      * missing PC34 aspect/material deliberately draws nothing. */
                     (void)m11_draw_dm1_f0115_floor_item_sprite(
@@ -72766,6 +72810,12 @@ static int m11_dm1_ornament_material(const M11_GameViewState* state,
     if (!m11_dm1_pc_wall_ornaments(state))
         return dm1_v1_wall_ornament_host_material_receipt_pc34(global, view, maxHeight, out);
     if (!dm1_v1_wall_ornament_native_material_pc34(global, view, out)) return 0;
+    /* I34E/I34M DUNVIEW.C F0107:3576,3608-3610,3722-3750.
+     * Only D1C advances to the front bitmap. The shared material
+     * selected that bitmap for all D1 lanes, so restore the first
+     * of the F0174 pair for either PC34 side. Retain the D1R flip. */
+    if ((view == 10 || view == 11) && m11_dm1_pc34_layout_active(state))
+        --out->plan.graphicIndex;
     /* F0791's unreadable-inscription seed overrides only its zone height. */
     out->plan.height = maxHeight;
     return 1;
@@ -75659,7 +75709,7 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
     if (publishFloorItemHostReceipt && usesF0791Blit && sourceZone == -1 &&
         effectiveSourceZoneRow >= 0 && effectiveSourceZoneRow < 12 &&
         x >= M11_VIEWPORT_X && y >= M11_VIEWPORT_Y &&
-        m11_dm1_pc34_floor_layout_active(state) &&
+        m11_dm1_pc34_layout_active(state) &&
         dm1_viewport_3d_c2500_object_raw_zone_point(
             effectiveSourceZoneRow, relativeCell, NULL, NULL)) {
         plan.draw_x -= plan.draw_w & 1;
@@ -75860,13 +75910,17 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
         /* ReDMCSB DUNVIEW.C F0115:5109 draws the keyed floor item before
          * the creature at :5627. Save only bare static pixels. A transparent
          * texel cannot qualify because the subsequent opaque writer page
-         * must independently identify this exact item ordinal. */
+         * must independently identify this exact item ordinal.
+         * F0791:3423 clips to the parent viewport. A D1L G554
+         * starts at -12 but still covers 25 columns of the floor. */
         if(presentation->floorItemLane && s_m11_dm1_modern_static_ownership.owner==state &&
            s_m11_dm1_floor_item_draw_count<M11_DM1_FLOOR_ITEM_DRAW_MAX &&
-           plan.draw_x>=0 && plan.draw_y>=33 && plan.draw_x<224 && plan.draw_w<=224 &&
+           (plan.draw_x>=0 || (gfxIdx==554u && plan.draw_x>-plan.draw_w)) &&
+           plan.draw_y>=33 && plan.draw_x<224 && plan.draw_w<=224 &&
            plan.draw_y+plan.draw_h<=169 && fbW>=224 && fbH>=169){
+            int left=plan.draw_x<0 ? 0 : plan.draw_x;
             for(int y=plan.draw_y;y<plan.draw_y+plan.draw_h;y++)
-                for(int x=plan.draw_x;x<224 && x<plan.draw_x+plan.draw_w;x++){
+                for(int x=left;x<224 && x<plan.draw_x+plan.draw_w;x++){
                     size_t at=(size_t)(y-33)*224u+(unsigned)x;
                     if(!s_m11_dm1_modern_static_ownership.pixels[at] ||
                        s_m11_dm1_progressive_item_pixels[at] ||
@@ -76886,7 +76940,7 @@ static int m11_draw_creature_sprite_source_anchored(
     }
     const struct CreatureAIState_Compat *active = NULL;
     M11_Dm1VexirkMember pair;
-    int pairMember = creatureType == 14 && m11_dm1_pc34_floor_layout_active(state) &&
+    int pairMember = creatureType == 14 && m11_dm1_pc34_layout_active(state) &&
         m11_dm1_pc34_vexirk_member(state,groupThing,sourceMapIndex,sourceMapX,sourceMapY,
                                    placement->source_depth_index,creatureOrdinal,&pair) > 0;
     if (pairMember) {
@@ -76896,7 +76950,7 @@ static int m11_draw_creature_sprite_source_anchored(
         useAttackPose = pair.attacking;
     } else if ((creatureType == 21 || creatureType == 14 || creatureType == 13) &&
         creatureOrdinal == 0 &&
-        m11_dm1_pc34_floor_layout_active(state)) {
+        m11_dm1_pc34_layout_active(state)) {
         active = m11_dm1_pc34_single_active(
             state, groupThing, sourceMapIndex, sourceMapX, sourceMapY);
         if (active) {
@@ -77260,7 +77314,8 @@ static void m11_draw_side_feature(unsigned char* framebuffer,
                         g_drawState, framebuffer, framebufferWidth, framebufferHeight,
                         paneX + 1, itemBaseY, paneW - 2, itemArea,
                         cell->floorItemTypes[ii], cell->floorItemSubtypes[ii],
-                        cell->floorItemCells[ii], ii, depthIndex + 1,
+                        cell->floorItemCells[ii], m11_dm1_pc34_floor_pile(g_drawState, cell, ii),
+                        depthIndex + 1,
                         sourceZoneRow, cell->floorItemThings[ii],
                         cell->mapX, cell->mapY);
                 }
@@ -77447,7 +77502,7 @@ static void m11_draw_dm1_side_contents_at_depth(
                             framebufferHeight, paneX + 1, itemBaseY,
                             paneW - 2, itemArea, cell->floorItemTypes[ii],
                             cell->floorItemSubtypes[ii], cell->floorItemCells[ii],
-                            ii, depth + 1, sourceZoneRow,
+                            m11_dm1_pc34_floor_pile(g_drawState, cell, ii), depth + 1, sourceZoneRow,
                             cell->floorItemThings[ii], cell->mapX, cell->mapY);
                     }
                 }
@@ -77574,7 +77629,7 @@ static void m11_draw_dm1_d3_outer_f0115_objects(
             state, framebuffer, framebufferWidth, framebufferHeight,
             M11_VIEWPORT_X, M11_VIEWPORT_Y, M11_VIEWPORT_W, M11_VIEWPORT_H,
             cell.floorItemTypes[itemIndex], cell.floorItemSubtypes[itemIndex],
-            sourceCell, itemIndex, 2, sourceZoneRow,
+            sourceCell, m11_dm1_pc34_floor_pile(state, &cell, itemIndex), 2, sourceZoneRow,
             cell.floorItemThings[itemIndex], cell.mapX, cell.mapY);
     }
     if (cell.creatureGroupCount > 0) {
@@ -78013,7 +78068,8 @@ static void m11_draw_dm1_d0c_floor_item_pass(const M11_GameViewState* state,
             state, framebuffer, framebufferWidth, framebufferHeight,
             M11_VIEWPORT_X, M11_VIEWPORT_Y, M11_VIEWPORT_W, M11_VIEWPORT_H,
             cell.floorItemTypes[itemIndex], cell.floorItemSubtypes[itemIndex],
-            cell.floorItemCells[itemIndex], itemIndex, 0, sourceZoneRow,
+            cell.floorItemCells[itemIndex], m11_dm1_pc34_floor_pile(state, &cell, itemIndex),
+            0, sourceZoneRow,
             cell.floorItemThings[itemIndex], cell.mapX, cell.mapY);
     }
 }
@@ -94417,7 +94473,7 @@ static void m11_dm1_draw_quarter_door_occupant(const M11_Dm1F0128DispatchContext
     if (!cell->valid || cell->elementType != DUNGEON_ELEMENT_DOOR ||
         cell->doorState != 1 || !cell->hasDoorThing || !cell->doorVertical ||
         cell->creatureGroupCount != 1 || cell->creatureCountsPerGroup[0] != 1 ||
-        cell->creatureTypes[0] != 10 || !m11_dm1_pc34_floor_layout_active(state) ||
+        cell->creatureTypes[0] != 10 || !m11_dm1_pc34_layout_active(state) ||
         !state->world.things || !state->world.things->groups ||
         state->world.creatureAICount < 0 ||
         state->world.creatureAICount > GAMEWORLD_CREATURE_AI_CAPACITY) return;
@@ -108984,6 +109040,34 @@ int M11_GameView_CopyDm1ModernProgressiveOpenDoorFrame(
        !m11_dm1_modern_static_page_current(state) ||
        s_m11_dm1_progressive_item_invalid)return 0;
     return m11_dm1_copy_progressive_frame_tags(pixels);
+}
+
+int M11_GameView_CopyDm1ModernProgressiveProjectileOwners(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity)
+{
+    if(!state || !pixels || capacity<224u*136u ||
+       !m11_dm1_modern_general_static_capture(state) ||
+       !m11_dm1_modern_static_page_current(state) ||
+       s_m11_dm1_projectile_draws.owner!=state ||
+       s_m11_dm1_projectile_draws.count!=1 || s_m11_dm1_projectile_draws.overflow ||
+       s_m11_dm1_creature_draws.count || s_m11_dm1_floor_item_draw_count)return 0;
+    const M11_Dm1ProjectileHostPresentationReceipt *r=&s_m11_dm1_projectile_draws.draws[0].receipt;
+    int slot=r->sourceProjectileSlot;
+    if(!r->valid || !r->objectMaterial || r->graphicsId!=523 ||
+       slot<0 || slot>=PROJECTILE_LIST_CAPACITY || slot>=state->world.projectiles.count ||
+       !F0890g_ORCH_ValidateF0218ImpactOwner_Compat(&state->world,slot))return 0;
+    const struct ProjectileInstance_Compat *live=&state->world.projectiles.entries[slot];
+    if(live->mapIndex!=r->sourceMapIndex || live->mapX!=r->sourceMapX ||
+       live->mapY!=r->sourceMapY ||
+       live->reserved1!=s_m11_dm1_projectile_draws.draws[0].object ||
+       live->cell!=s_m11_dm1_projectile_draws.draws[0].cell ||
+       live->direction!=s_m11_dm1_projectile_draws.draws[0].direction)return 0;
+    for(size_t i=0;i<224u*136u;i++){
+        unsigned surface=s_m11_dm1_modern_static_ownership.pixels[i];
+        pixels[i]=s_m11_dm1_progressive_overlay_pixels[i]==M11_DM1_THROWN_SHIRT ?
+            (uint8_t)((surface<<4) | (s_m11_dm1_creature_background_index[i]&15u)) : 0u;
+    }
+    return 1;
 }
 
 int M11_GameView_CopyDm1ModernProgressiveItemOwners(

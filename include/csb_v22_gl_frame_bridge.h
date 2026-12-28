@@ -18,7 +18,7 @@ typedef struct CSB_V22_GLFrameBridge {
 } CSB_V22_GLFrameBridge;
 
 /* Column-major projection for the party-relative scene mesh. The camera
- * looks along negative Z from half the source square's height. */
+ * looks along negative Z and fits the native F31 perspective rectangles. */
 int csb_v22_gl_frame_bridge_projection(int width, int height,
                                        float out_projection[16]);
 

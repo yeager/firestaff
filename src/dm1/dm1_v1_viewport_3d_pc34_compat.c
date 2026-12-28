@@ -2307,8 +2307,11 @@ static void draw_f31_extra_wall_pair(DM1_Viewport3DState *state,
         cell = dm1_viewport_3d_get_dungeon_element(state, x, y);
         element = state->dungeon_aspect_grid ? cell :
             dm1_viewport_3d_classify_grid_cell(cell);
-        /* Only move walls. Other elements retain their existing handoff. */
-        if (element != DM1_VP_ELEMENT_WALL) continue;
+        /* F0128 calls F0676/F0677 before F0116/F0117 and
+         * F0678/F0679 before F0119/F0120. At D2 the outer
+         * functions draw only walls and teleporter fields. */
+        if (depth != 3 && element != DM1_VP_ELEMENT_WALL &&
+            element != DM1_VP_ELEMENT_TELEPORTER) continue;
         dm1_viewport_3d_notify_pre_square_draw(state, squares[side], depth, lateral);
         if (depth == 3)
             dm1_viewport_3d_draw_csb_back_wall(state, squares[side], direction, x, y);
@@ -2941,6 +2944,12 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
     for (size_t i = 0; i < dm1_viewport_3d_draw_order_count(); ++i) {
         const DM1_ViewportDrawStep *step = &s_draw_order[i];
 
+        /* F31 D3 outer squares were dispatched before the D3 side walls. */
+        if (state->fmtowns_background_parity &&
+            state->csb_native_wall_front_ornaments &&
+            (step->square == DM1_VIEW_SQUARE_D3L2 ||
+             step->square == DM1_VIEW_SQUARE_D3R2)) continue;
+
         if (state->fmtowns_background_parity && state->csb_native_wall_front_ornaments &&
             (step->square == DM1_VIEW_SQUARE_D3L2 || step->square == DM1_VIEW_SQUARE_D3R2 ||
              step->square == DM1_VIEW_SQUARE_D2L2 || step->square == DM1_VIEW_SQUARE_D2R2)) {
@@ -2952,7 +2961,10 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             cell = dm1_viewport_3d_get_dungeon_element(state, x, y);
             element = state->dungeon_aspect_grid ? cell :
                 dm1_viewport_3d_classify_grid_cell(cell);
-            if (element == DM1_VP_ELEMENT_WALL) continue;
+            if (element == DM1_VP_ELEMENT_WALL ||
+                ((step->square == DM1_VIEW_SQUARE_D2L2 ||
+                  step->square == DM1_VIEW_SQUARE_D2R2) &&
+                 element == DM1_VP_ELEMENT_TELEPORTER)) continue;
         }
 
         /* Skip object-only positions */

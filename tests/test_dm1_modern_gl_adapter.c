@@ -325,6 +325,49 @@ int main(void){
             if(memcmp(ids[0],ids[1],sizeof(ids[0])) ||
                memcmp(rgba[0],rgba[1],sizeof(rgba[0])))return 51;
         }
+        /* Source pages are mutable in place. Cached uploads must observe
+         * changed contents, including after the page was temporarily absent. */
+        static uint8_t mutableOwner[224*136],ornaments[224*136*4];
+        memset(mutableOwner,1,sizeof(mutableOwner));
+        memset(ornaments,0,sizeof(ornaments));
+        for(size_t p=0;p<224u*136u;p++){
+            ornaments[4*p]=220;ornaments[4*p+3]=255;
+        }
+        scene.sourceSurfaceOwner=mutableOwner;
+        scene.sourceWallOrnamentsRgba=ornaments;
+        scene.sourceSmoothSurfaces=0;
+        viewport.materialId=ids[0];
+        if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,3,&viewport) ||
+           !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,rgba[0],
+               VW*4,1.3f,&fx,0,1))return 61;
+        scene.sourceWallOrnamentsRgba=NULL;
+        if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,3,&viewport))return 62;
+        for(size_t p=0;p<224u*136u;p++){
+            ornaments[4*p]=0;ornaments[4*p+1]=220;
+        }
+        scene.sourceWallOrnamentsRgba=ornaments;
+        if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,3,&viewport) ||
+           !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,rgba[1],
+               VW*4,1.3f,&fx,0,1) || !memcmp(rgba[0],rgba[1],sizeof(rgba[0])))return 63;
+        for(size_t p=0;p<224u*136u;p++){
+            ornaments[4*p]=220;ornaments[4*p+1]=0;
+        }
+        if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,3,&viewport) ||
+           !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,rgba[2],
+               VW*4,1.3f,&fx,0,1) || memcmp(rgba[0],rgba[2],sizeof(rgba[0])))return 64;
+        scene.sourceWallOrnamentsRgba=NULL;
+        if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,3,&viewport) ||
+           !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,rgba[0],
+               VW*4,1.3f,&fx,0,1))return 65;
+        memset(mutableOwner,2,sizeof(mutableOwner));
+        if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,3,&viewport) ||
+           !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,rgba[1],
+               VW*4,1.3f,&fx,0,1) || !memcmp(rgba[0],rgba[1],sizeof(rgba[0])))return 66;
+        memset(mutableOwner,1,sizeof(mutableOwner));
+        if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,3,&viewport) ||
+           !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,rgba[2],
+               VW*4,1.3f,&fx,0,1) || memcmp(rgba[0],rgba[2],sizeof(rgba[0])))return 67;
+        scene.sourceSurfaceOwner=NULL;
     }
     /* A dynamic scale change must retain the adapter and reproduce a fresh
      * target, including a temporal reset and subsequent presentation. */

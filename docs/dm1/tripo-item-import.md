@@ -267,13 +267,15 @@ The PC34 input check recruits TIGGY at her mirror and uses controlled
 map approaches. It clicks G501, G579 and G567 on the floor, opens the
 inventory with the right button and places each item in a backpack slot.
 After two drops at (120, 133) on map 7 the two long-neck flasks share
-38 opaque source pixels at 27/32 scale, including four shadow pixels.
+47 opaque source pixels at 27/32 scale, including six shadow pixels.
+F0115 starts each pile independently, so the adjacent red flask leaves
+the two projected origins at (145, 131) and (143, 132).
 The check compares the saved floor color with the original indexed
-frame and the 4×4 rendered floor patch at (153, 137) before and after
-the drops. At (143, 143) the empty flask transmits the blue potion.
-On the 1280×800 test canvas the mean RGB of that patch changed from
-about (81, 83, 85) to (58, 66, 127) on CPU and OpenGL. This is a
-controlled original-media render. The glass shading is a Modern effect.
+frame and the 4×4 rendered floor patch at (155, 136) before and after
+the drops. At (145, 142) the empty flask transmits the blue potion.
+Both CPU and OpenGL check the blue contribution in the dim room and
+under fixed lighting. This is a controlled original-media render.
+The glass shading is a Modern effect.
 
 ## Green and red flasks
 

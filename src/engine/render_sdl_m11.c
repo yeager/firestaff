@@ -85,6 +85,11 @@ typedef struct {
     SDL_Window*   window;
     SDL_Renderer* renderer;
     SDL_Texture*  texture;
+    SDL_Texture *shared_hud, *shared_view, *shared_page;
+    int shared_page_w, shared_page_h;
+    unsigned int shared_name;
+    M11_SharedCapture shared_capture;
+    void *shared_context;
     SDL_Texture*  nextViewportTexture;
     SDL_Texture*  dm1LateralTexture;
     unsigned char *dm1LateralPixels;
@@ -1515,6 +1520,8 @@ int M11_Render_InitWithWindowMode(int windowWidth, int windowHeight,
     g_state.contentH = M11_FB_HEIGHT;
     g_state.textureW = m11_min_texture_w();
     g_state.textureH = m11_min_texture_h();
+    g_state.shared_capture = NULL;
+    g_state.shared_context = NULL;
     g_state.presentedW = 0;
     g_state.presentedH = 0;
     g_state.initialised = 1;
@@ -1529,6 +1536,7 @@ void M11_Render_Shutdown(void) {
     if (!g_state.initialised) {
         return;
     }
+    M11_Render_ReleaseSharedGL();
     M11_Render_ClearNextViewportTexture();
     if (g_state.dm1LateralTexture) {
         SDL_DestroyTexture(g_state.dm1LateralTexture);
@@ -2125,6 +2133,8 @@ int M11_Render_PresentScaledIndexed(const unsigned char* framebuffer,
     if (m11_recreate_texture_if_needed(uploadW, uploadH) != M11_RENDER_OK) {
         return M11_RENDER_ERR_TEXTURE;
     }
+    g_state.shared_capture = NULL;
+    g_state.shared_context = NULL;
     g_state.presentedW = uploadW;
     g_state.presentedH = uploadH;
     if (g_state.v2_dither_enabled
@@ -2286,6 +2296,8 @@ int M11_Render_PresentIndexedToResolution(const unsigned char* framebuffer,
     if (m11_recreate_texture_if_needed(uploadW, uploadH) != M11_RENDER_OK) {
         return M11_RENDER_ERR_TEXTURE;
     }
+    g_state.shared_capture = NULL;
+    g_state.shared_context = NULL;
     g_state.presentedW = uploadW;
     g_state.presentedH = uploadH;
     stageStart = m11_present_timing_now();
@@ -2461,6 +2473,8 @@ int M11_Render_PresentIndexedToResolutionWithSpecialPalette(
     if (m11_recreate_texture_if_needed(uploadW, uploadH) != M11_RENDER_OK) {
         return M11_RENDER_ERR_TEXTURE;
     }
+    g_state.shared_capture = NULL;
+    g_state.shared_context = NULL;
     g_state.presentedW = uploadW;
     g_state.presentedH = uploadH;
     m11_framebuffer_to_rgba_special_resampled(framebuffer,
@@ -2598,6 +2612,8 @@ int M11_Render_PresentIndexed(const unsigned char* framebuffer,
     if (m11_recreate_texture_if_needed(uploadW, uploadH) != M11_RENDER_OK) {
         return M11_RENDER_ERR_TEXTURE;
     }
+    g_state.shared_capture = NULL;
+    g_state.shared_context = NULL;
     g_state.presentedW = uploadW;
     g_state.presentedH = uploadH;
     stageStart = m11_present_timing_now();
@@ -2835,6 +2851,8 @@ int M11_Render_PresentIndexedWithSpecialPalette(const unsigned char* framebuffer
     if (m11_recreate_texture_if_needed(uploadW, uploadH) != M11_RENDER_OK) {
         return M11_RENDER_ERR_TEXTURE;
     }
+    g_state.shared_capture = NULL;
+    g_state.shared_context = NULL;
     g_state.presentedW = uploadW;
     g_state.presentedH = uploadH;
     if (cpuNearestPresent) {
@@ -2976,6 +2994,16 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
     if (!rgba || logicalWidth <= 0 || logicalHeight <= 0) {
         return M11_RENDER_ERR_INVALID_ARG;
     }
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    /* A failed shared-page restore may leave our target selected.
+     * Recover it before the CPU fallback tries to present the window. */
+    if (g_state.shared_page &&
+        SDL_GetRenderTarget(g_state.renderer) == g_state.shared_page &&
+        (!SDL_SetRenderTarget(g_state.renderer, NULL) ||
+         SDL_GetRenderTarget(g_state.renderer))) {
+        return M11_RENDER_ERR_RENDERER;
+    }
+#endif
 
     const int acquired = rgba == g_state.pendingRGBA;
     const int repeat = rgba == g_state.presentBuffer;
@@ -3090,6 +3118,8 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
         g_state.presentCapacity = g_state.pendingCapacity;
         g_state.pendingCapacity = previousCapacity;
     }
+    g_state.shared_capture = NULL;
+    g_state.shared_context = NULL;
     g_state.presentedW = logicalWidth;
     g_state.presentedH = logicalHeight;
     return M11_RENDER_OK;
@@ -3315,7 +3345,10 @@ int M11_Render_SetWindowSize(int width, int height) {
     if (!g_state.initialised) {
         return M11_RENDER_ERR_NOT_INIT;
     }
-    if (width <= 0 || height <= 0 || width > 4096 || height > 4096) {
+    /* Wide displays may exceed 4096 pixels horizontally. Retain the
+     * previous maximum pixel budget while admitting 5120x1440 and 32:9. */
+    if (width <= 0 || height <= 0 || width > 8192 || height > 4096 ||
+        (int64_t)width * height > 16777216) {
         return M11_RENDER_ERR_INVALID_ARG;
     }
     if (g_state.windowMode != M11_WINDOW_MODE_WINDOWED) {
@@ -3740,6 +3773,216 @@ void M11_Render_RaiseWindow(void) {
     SDL_RaiseWindow(g_state.window);
 }
 
+/* Resolve the exact source-page composite only when a CPU consumer asks.
+ * Failure leaves the previous CPU buffer unpublished. */
+static int m11_resolve_shared(void)
+{
+    size_t bytes;
+    if (!g_state.shared_capture) return 1;
+    if (!m11_reserve_rgba(&g_state.presentBuffer, &g_state.presentCapacity,
+                          g_state.presentedW, g_state.presentedH)) return 0;
+    bytes = (size_t)g_state.presentedW * g_state.presentedH * 4u;
+    if (!g_state.shared_capture(g_state.shared_context, g_state.presentBuffer,
+                                bytes, g_state.presentedW * 4)) return 0;
+    g_state.shared_capture = NULL;
+    g_state.shared_context = NULL;
+    return 1;
+}
+
+void M11_Render_ReleaseSharedGL(void)
+{
+    if (!m11_resolve_shared()) g_state.presentedW = g_state.presentedH = 0;
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    if (g_state.shared_view) SDL_DestroyTexture(g_state.shared_view);
+    if (g_state.shared_hud) SDL_DestroyTexture(g_state.shared_hud);
+    if (g_state.shared_page) SDL_DestroyTexture(g_state.shared_page);
+#endif
+    g_state.shared_view = g_state.shared_hud = g_state.shared_page = NULL;
+    g_state.shared_page_w = g_state.shared_page_h = 0;
+    g_state.shared_name = 0;
+    g_state.shared_capture = NULL;
+    g_state.shared_context = NULL;
+}
+
+int M11_Render_HasSharedGLPresentation(void)
+{
+    return g_state.shared_capture != NULL;
+}
+
+int M11_Render_BeginSharedGL(void)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    const char *name;
+    if (!g_state.initialised || !g_state.renderer || g_state.globalBrightness != 100 ||
+        g_state.scaleFilter != M11_SCALE_FILTER_NEAREST ||
+        !(name = SDL_GetRendererName(g_state.renderer)) || strcmp(name, "opengl")) return 0;
+    /* Flush through SDL to activate its own GL context. This also clears
+     * the backbuffer, which the subsequent normal or shared present replaces. */
+    if (SDL_GetRenderTarget(g_state.renderer) ||
+        !SDL_RenderClear(g_state.renderer) || !SDL_FlushRenderer(g_state.renderer) ||
+        SDL_GL_GetCurrentWindow() != g_state.window ||
+        !SDL_GL_GetCurrentContext()) return 0;
+    /* The preceding frame is no longer available once the producer draws. */
+    g_state.shared_capture = NULL;
+    g_state.shared_context = NULL;
+    g_state.presentedW = g_state.presentedH = 0;
+    return 1;
+#else
+    return 0;
+#endif
+}
+
+struct SDL_Renderer *M11_Render_GetSharedSDLRenderer(void)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    if (g_state.initialised && g_state.renderer &&
+        SDL_GL_GetCurrentWindow() == g_state.window && SDL_GL_GetCurrentContext())
+        return g_state.renderer;
+#endif
+    return NULL;
+}
+
+int M11_Render_PresentWideSharedGL(int width, int height,
+    M11_SharedCapture capture, void *context)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    int w, h;
+    if (!capture || g_state.nextViewportTexture || !M11_Render_GetSharedSDLRenderer() ||
+        !SDL_GetRenderOutputSize(g_state.renderer, &w, &h) ||
+        w != width || h != height || !SDL_RenderPresent(g_state.renderer)) return 0;
+    g_state.contentW = width;
+    g_state.contentH = height;
+    g_state.presentedW = width;
+    g_state.presentedH = height;
+    g_state.shared_capture = capture;
+    g_state.shared_context = context;
+    return 1;
+#else
+    (void)width; (void)height; (void)capture; (void)context;
+    return 0;
+#endif
+}
+
+int M11_Render_PresentSharedGL(unsigned int texture, int viewport_width,
+    int viewport_height, int scale, int origin_x, int origin_y,
+    const unsigned char *indices, const unsigned char palette[256][3],
+    M11_SharedCapture capture, void *context)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    SDL_PropertiesID props;
+    SDL_FRect destination, page_destination;
+    unsigned char hud[320 * 200 * 4];
+    int dx, dy, dw, dh;
+    if (!g_state.initialised || !texture || !indices || !palette || !capture ||
+        scale < 1 || viewport_width != 224 * scale || viewport_height != 136 * scale ||
+        origin_x < 0 || origin_y < 0 || origin_x + 224 > 320 || origin_y + 136 > 200 ||
+        g_state.globalBrightness != 100 || g_state.scaleFilter != M11_SCALE_FILTER_NEAREST ||
+        SDL_GL_GetCurrentWindow() != g_state.window) return 0;
+    g_state.contentW = 320 * scale;
+    g_state.contentH = 200 * scale;
+    m11_compute_present_rect(&dx, &dy, &dw, &dh);
+    /* Compose at the CPU bridge resolution before SDL scales the whole page.
+     * Scaling the layers independently changes nearest sampling at fractional
+     * display scales and can expose seams at the viewport boundary. */
+    if (dw <= 0 || dh <= 0 || SDL_GetRenderTarget(g_state.renderer)) return 0;
+    if (g_state.shared_view && g_state.shared_name != texture) {
+        SDL_DestroyTexture(g_state.shared_view);
+        g_state.shared_view = NULL;
+    }
+    if (!g_state.shared_view) {
+        props = SDL_CreateProperties();
+        if (!props) return 0;
+        if (SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_RGBA32) &&
+            SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_ACCESS_NUMBER, SDL_TEXTUREACCESS_STATIC) &&
+            SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, viewport_width) &&
+            SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, viewport_height) &&
+            SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_OPENGL_TEXTURE_NUMBER, texture))
+            g_state.shared_view = SDL_CreateTextureWithProperties(g_state.renderer, props);
+        SDL_DestroyProperties(props);
+        if (!g_state.shared_view ||
+            !SDL_SetTextureBlendMode(g_state.shared_view, SDL_BLENDMODE_NONE) ||
+            !SDL_SetTextureScaleMode(g_state.shared_view, SDL_SCALEMODE_NEAREST)) {
+            if (g_state.shared_view) SDL_DestroyTexture(g_state.shared_view);
+            g_state.shared_view = NULL;
+            return 0;
+        }
+        g_state.shared_name = texture;
+    }
+    if (!g_state.shared_hud) {
+        g_state.shared_hud = SDL_CreateTexture(g_state.renderer, SDL_PIXELFORMAT_RGBA32,
+                                                 SDL_TEXTUREACCESS_STREAMING, 320, 200);
+        if (!g_state.shared_hud ||
+            !SDL_SetTextureBlendMode(g_state.shared_hud, SDL_BLENDMODE_NONE) ||
+            !SDL_SetTextureScaleMode(g_state.shared_hud, SDL_SCALEMODE_NEAREST)) {
+            if (g_state.shared_hud) SDL_DestroyTexture(g_state.shared_hud);
+            g_state.shared_hud = NULL;
+            return 0;
+        }
+    }
+    for (int i = 0; i < 320 * 200; ++i) {
+        unsigned int color = indices[i];
+        for (int c = 0; c < 3; ++c) {
+            unsigned char v = palette[color][c];
+            hud[i*4+c] = (unsigned char)((v << 2) | (v >> 4));
+        }
+        hud[i*4+3] = 255;
+    }
+    if (g_state.shared_page &&
+        (g_state.shared_page_w != 320 * scale || g_state.shared_page_h != 200 * scale)) {
+        SDL_DestroyTexture(g_state.shared_page);
+        g_state.shared_page = NULL;
+    }
+    if (!g_state.shared_page) {
+        g_state.shared_page = SDL_CreateTexture(g_state.renderer, SDL_PIXELFORMAT_RGBA32,
+            SDL_TEXTUREACCESS_TARGET, 320 * scale, 200 * scale);
+        if (!g_state.shared_page ||
+            !SDL_SetTextureBlendMode(g_state.shared_page, SDL_BLENDMODE_NONE) ||
+            !SDL_SetTextureScaleMode(g_state.shared_page, SDL_SCALEMODE_NEAREST)) {
+            if (g_state.shared_page) SDL_DestroyTexture(g_state.shared_page);
+            g_state.shared_page = NULL;
+            return 0;
+        }
+        g_state.shared_page_w = 320 * scale;
+        g_state.shared_page_h = 200 * scale;
+    }
+    page_destination.x = (float)dx;
+    page_destination.y = (float)dy;
+    page_destination.w = (float)dw;
+    page_destination.h = (float)dh;
+    destination.x = (float)(origin_x * scale);
+    destination.y = (float)(origin_y * scale);
+    destination.w = (float)viewport_width;
+    destination.h = (float)viewport_height;
+    {
+        SDL_FRect page_rect = {0, 0, (float)(320 * scale), (float)(200 * scale)};
+        int composed;
+        if (!SDL_UpdateTexture(g_state.shared_hud, NULL, hud, 320 * 4) ||
+            !SDL_SetRenderTarget(g_state.renderer, g_state.shared_page)) return 0;
+        composed = SDL_RenderClear(g_state.renderer) &&
+            SDL_RenderTexture(g_state.renderer, g_state.shared_hud, NULL, &page_rect) &&
+            SDL_RenderTexture(g_state.renderer, g_state.shared_view, NULL, &destination);
+        /* Retry a transient restore failure. The CPU fallback also checks
+         * for a stranded shared target before presenting. */
+        if ((!SDL_SetRenderTarget(g_state.renderer, NULL) &&
+             !SDL_SetRenderTarget(g_state.renderer, NULL)) ||
+            SDL_GetRenderTarget(g_state.renderer) || !composed) return 0;
+    }
+    if (!SDL_RenderClear(g_state.renderer) ||
+        !m11_draw_dm1_lateral(dx, dy, dw, dh) ||
+        !SDL_RenderTexture(g_state.renderer, g_state.shared_page, NULL, &page_destination)) return 0;
+    m11_apply_pixel_grid_overlay(dx, dy, dw, dh, 320 * scale, 200 * scale);
+    if (!m11_draw_next_viewport_texture(dx, dy, dw, dh) ||
+        !SDL_RenderPresent(g_state.renderer)) return 0;
+    g_state.presentedW = 320 * scale;
+    g_state.presentedH = 200 * scale;
+    g_state.shared_capture = capture;
+    g_state.shared_context = context;
+    return 1;
+#else
+    return 0;
+#endif
+}
+
 const unsigned char* M11_Render_GetPresentedRGBA(int* outWidth, int* outHeight) {
     if (outWidth) {
         *outWidth = 0;
@@ -3747,7 +3990,7 @@ const unsigned char* M11_Render_GetPresentedRGBA(int* outWidth, int* outHeight) 
     if (outHeight) {
         *outHeight = 0;
     }
-    if (!g_state.initialised || !g_state.presentBuffer ||
+    if (!g_state.initialised || !m11_resolve_shared() || !g_state.presentBuffer ||
         g_state.presentedW <= 0 || g_state.presentedH <= 0) {
         return NULL;
     }

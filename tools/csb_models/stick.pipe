@@ -1,0 +1,28 @@
+# F31E/J G549, 60x11. X, upper and lower outline rows and local height
+# of the shaft. Omit the shadow. The right end hooks back below the fork.
+_profile = [(0,8.9,9.1,0.72),(1,9,10,1.52),(3,9,10,1.75),
+    (4,9,10,1.86),(5,8,10,2.1),(6,8,10,2.28),(7,8,9,2.11),
+    (10,8,9,2),(12,8,9,2.12),(13,7,9,2.35),(15,7,9,2.55),
+    (18,7,9,2.37),(19,7,8,2.06),(23,7,8,1.97),(27,7,8,2.14),
+    (28,6,8,2.38),(31,6,8,2.61),(34,6,8,2.77),(35,5,7,2.86),
+    (37,5,7,3.04),(39,5,7,3.2),(41,5,7,3.1),(44,5,7,2.75),
+    (45,6,7,2.32),(46,6,8,2.5),(48,6,8,2.61),(49,6,9,2.68),
+    (50,7,9,2.39),(53,7,9,2.18),(54,7,8,1.85),(56,7,8,1.52),
+    (57.25,6.9,7.15,0.89)]
+# Offset the bark ridges slightly between rings, retaining a rough break.
+def ridge(x,t) = 1+0.074*cos(7*t+0.55*sin(x/2))+0.034*sin(x+3*t)
+def ring(x,a,b,h) = [(x-29.5,5-(a+b)/2+0.5*(b-a+0.8)*cos(t)*ridge(x,t),
+    0.13+0.5*h*(1+sin(t))*ridge(x,t))
+    for t in [i*pi/12+0.06*cos(x) for i in range(24)]]
+_shaft = loft([ring(x,a,b,h) for (x,a,b,h) in _profile])
+# Turn the section plane through ninety degrees for the rising spur.
+# The flattened tip is offset toward column 42.
+_spur = [(6.1,38.5,1.13,1.65),(5.5,39.12,1.4,1.74),
+    (5,39.45,1.52,1.82),(4.5,39.7,1.65,1.87),(4,39.74,1.91,1.92),
+    (3,40.5,1.92,2.09),(2.6,41.01,1.52,2.24),(2,41.5,1.01,2.32),
+    (1.45,41.85,0.75,2.29),(1,42,0.62,2.19),(0.5,42.1,0.53,2.11),
+    (-0.12,42,0.38,1.99)]
+def bud(y,x,r,h) = [(x-29.5-r*cos(t)*ridge(y,t),5-y,
+    h+0.76*r*sin(t)*ridge(y,t)) for t in [i*pi/10 for i in range(20)]]
+wood = join(_shaft,loft([bud(y,x,r,h) for (y,x,r,h) in _spur]))
+    | mat("wood",color="#78512e",roughness=0.73)

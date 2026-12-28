@@ -34,9 +34,44 @@ static inline int dm1_modern_elven_garment_icon(unsigned subtype)
     return subtype==13?71:subtype==14?87:-1;
 }
 
+/* ReDMCSB DUNGEON.C G0237:151-152,167. F0033 keeps the
+ * Cloak of Night, Barbarian Hide and Leather Pants icons separate. */
+static inline int dm1_modern_folded_hide_icon(unsigned subtype)
+{
+    return subtype==1u?81:subtype==2u?82:subtype==17u?88:-1;
+}
+
+/* ReDMCSB DUNGEON.C G0237:156,158,161,171-172. These five
+ * garments use the same G523 floor folds and distinct F0033 icons. */
+static inline int dm1_modern_folded_robe_icon(unsigned subtype)
+{
+    switch(subtype){
+    case 6:return 83;
+    case 8:return 84;
+    case 11:return 85;
+    case 21:return 74;
+    case 22:return 90;
+    default:return -1;
+    }
+}
+
+/* ReDMCSB DUNGEON.C G0237:159,162,169-170. These four inventory
+ * icons have a single blue cloth aspect (69) on the PC34 floor. */
+static inline int dm1_modern_blue_garment_icon(unsigned subtype)
+{
+    switch(subtype){
+    case 9:return 69;
+    case 12:return 86;
+    case 19:return 89;
+    case 20:return 73;
+    default:return -1;
+    }
+}
+
 static inline int dm1_modern_woven_surface(unsigned subtype,unsigned material)
 {
-    return subtype==5u||subtype==7u||
+    return subtype==5u||subtype==7u||subtype==10u||dm1_modern_folded_robe_icon(subtype)>=0||
+           (dm1_modern_blue_garment_icon(subtype)>=0&&material<2)||
            (dm1_modern_elven_garment_icon(subtype)>=0&&material==0);
 }
 #define DM1_MODERN_KEY_HEIGHT_RATIO ((1.0f+3.8f*(0.2f/10.6f))/14.6f)

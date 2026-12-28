@@ -39,9 +39,15 @@ int csb_v22_amulet_build(float *vertices, size_t capacity, int *vertex_count)
                 float rise = 0.28f*sv;
                 float across_xz = across*ct-rise*st;
                 float across_y = across*st+rise*ct;
-                float normal_xz = cv*dv*ct-sv*st;
-                float normal_y = cv*dv*st+sv*ct;
-                float normal_t = cv*du;
+                /* The link has an elliptical centreline. The circular-torus
+                 * normal is not perpendicular to its surface tangents. */
+                float inv_a = 1.0f/(1.45f+0.28f*cv);
+                float inv_b = 1.0f/(0.85f+0.28f*cv);
+                float normal_t = cv*du*inv_a;
+                float normal_across = cv*dv*inv_b;
+                float normal_rise = sv*(du*du*inv_a+dv*dv*inv_b);
+                float normal_xz = normal_across*ct-normal_rise*st;
+                float normal_y = normal_across*st+normal_rise*ct;
                 float nx = tx*normal_t+sx*normal_xz;
                 float nz = tz*normal_t+sz*normal_xz;
                 float invn = 1.0f/sqrtf(nx*nx+normal_y*normal_y+nz*nz);
