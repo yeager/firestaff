@@ -315,6 +315,41 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
         else:
             super().write(address, size, value)
 
+    def initialize_work(self, count):
+        self.r[4], self.pr, self.r[15] = count, 0xffffffff, 0x060ff080
+        pc = 0x002044c0
+        for _ in range(10000):
+            if pc == 0xffffffff:
+                return
+            op = self.read(pc, 2)
+            n, m = (op >> 8) & 15, (op >> 4) & 15
+            if op & 0xf00f == 0x3003:
+                self.t = signed(self.r[n], 32) >= signed(self.r[m], 32)
+                pc += 2
+            elif op & 0xf00f == 0x0006:
+                self.write((self.r[0] + self.r[n]) & 0xffffffff, 4, self.r[m])
+                pc += 2
+            elif op >> 8 in (0x89, 0x8b, 0x8d, 0x8f):
+                high = op >> 8
+                taken = self.t if high in (0x89, 0x8d) else not self.t
+                target = pc + 4 + signed(op & 255, 8)*2 if taken else pc + (4 if high in (0x8d, 0x8f) else 2)
+                if high in (0x8d, 0x8f):
+                    self.plain(pc + 2)
+                pc = target
+            elif op >> 12 in (10, 11):
+                target = pc + 4 + signed(op & 4095, 12)*2
+                if op >> 12 == 11:
+                    self.pr = pc + 4
+                self.plain(pc + 2)
+                pc = target
+            elif op == 0x000b:
+                target = self.pr
+                self.plain(pc + 2)
+                pc = target
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR work initialization budget exceeded")
     def finish_start(self, frame, status_word):
         self.r[12], self.r[14] = 0x06010000, 0
         self.r[15] = 0x060ff080
@@ -1726,6 +1761,9 @@ def main():
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint8_t *frame,uint32_t mode,uint8_t device,'
             'const uint16_t *status,Nexus_V1_SwtchrObjectInvoke cb,void *ctx,Nexus_V1_SwtchrCall *next) {'
             'return nexus_v1_title_swtchr_start_boot(s,n,h,hs,l,ls,frame,mode,device,status,cb,ctx,next); }\n'
+            '__attribute__((visibility("default"))) int swtchr_work_init(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t count) {'
+            'return nexus_v1_title_swtchr_work_initialize(s,n,h,hs,l,ls,count); }\n'
             '__attribute__((visibility("default"))) int boot_header(const uint8_t *s,size_t n,'
             'uint8_t *l,size_t z) { return nexus_v1_title_low_boot_header(s,n,l,z); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
@@ -3769,6 +3807,22 @@ def main():
                         raise ValueError(f"SWTCHR boot handoff differs: {mode}, {index}, {calls} "
                             f"{next_call.target:x}/{handoff} {bytes(fr).hex()}/{expected_frame.hex()} {diff}")
             print("PASS: SWTCHR composed cold boot handoff against retail SH-2")
+            work_init = lib.swtchr_work_init
+            work_init.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32]
+            for base in (0x002005c0, 0x00280000, 0x06080000):
+                for count in (0, 1, 2, 24, 0xffffffff):
+                    seed = bytearray(before)
+                    seed[0x10:0x10+len(swtchr)] = swtchr
+                    seed[0x961c:0x9620] = base.to_bytes(4, "big")
+                    machine = SwtchrStatusMachine(seed, high_seed)
+                    machine.initialize_work(count)
+                    ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                    hr = (ctypes.c_ubyte * len(high_seed)).from_buffer_copy(high_seed)
+                    if (not work_init(swtchr, len(swtchr), hr, len(hr), ram, len(ram), count) or
+                        bytes(ram) != machine.low or bytes(hr) != machine.high):
+                        raise ValueError(f"SWTCHR work initialization differs: {base:x}, {count:x}")
+            print("PASS: SWTCHR work-table initialization against retail SH-2")
         if args.boot:
             boot = args.boot.read_bytes()
             if hashlib.sha256(boot).hexdigest() != "8a026f155af27cfd43a33b29f7da5b75ee7b09b2c4f016fc3be1ebb4787d20b6":

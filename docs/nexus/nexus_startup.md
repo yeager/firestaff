@@ -6831,3 +6831,10 @@ and the two live stack words. Retail SH-2 comparisons cover the composed
 handoff for both modes and the tested error path. Device callbacks and stack
 contents must come from the host runtime. The platform title bootstrap does
 not yet supply these inputs or execute this entry point.
+
+`nexus_v1_title_swtchr_work_initialize` implements the internal 002044C0
+work-table initialization and its 00204480 callback table setup. It writes
+the source function addresses and clears the source fields and record flags.
+The SH-2 verifier covers both WRAM banks, the cold descriptor address, and
+zero, positive and negative counts. Device initialization around this routine
+remains delegated to the host.

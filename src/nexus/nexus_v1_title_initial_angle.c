@@ -927,6 +927,54 @@ fail:
     return 0;
 }
 
+int nexus_v1_title_swtchr_work_initialize(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size, uint32_t count)
+{
+    static const uint32_t zero_offsets[] = { 0x94, 0xb4, 0xa8, 0xb0, 0xac, 0xb8, 0xc4 };
+    static const uint32_t callbacks[] = { 0x002063a2, 0x00206508, 0x002065fe, 0x002065f2 };
+    uint64_t hash = UINT64_C(1469598103934665603);
+    uint8_t *high, *low;
+    uint32_t base, ignored, records = count < UINT32_C(0x80000000) ? count : 0;
+    if (source_size != 38640u || high_size != 0x100000u || low_size != 0x100000u ||
+        !angle_separate(source, source_size, high_ram, high_size) ||
+        !angle_separate(source, source_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        memcmp(low_ram + 0x4480, source + 0x4470, 0xbc)) return 0;
+    for (size_t i = 0; i < source_size; ++i) {
+        hash ^= source[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0xdb4e26f74a83c107)) return 0;
+    base = angle_long(low_ram + 0x961c);
+    if (base > UINT32_MAX - 0xc60u || records > (0x100000u - 0xc60u) / 0xa8u ||
+        !angle_mapped_long(high_ram, low_ram, base, &ignored)) return 0;
+    high = malloc(high_size);
+    low = malloc(low_size);
+    if (!high || !low) goto fail;
+    memcpy(high, high_ram, high_size);
+    memcpy(low, low_ram, low_size);
+    if (!angle_mapped_put(high, low, base, count)) goto fail;
+    /* 00204480 installs the four source callbacks. */
+    for (unsigned i = 0; i < 4; ++i)
+        if (!angle_mapped_put(high, low, base + 4u + i * 4u, callbacks[i])) goto fail;
+    for (size_t i = 0; i < sizeof(zero_offsets) / sizeof(zero_offsets[0]); ++i)
+        if (!angle_mapped_put(high, low, base + zero_offsets[i], 0)) goto fail;
+    for (uint32_t i = 0; i < records; ++i)
+        if (!angle_mapped_put(high, low, base + 0xc60u + i * 0xa8u, 0)) goto fail;
+    for (unsigned i = 0; i < 5; ++i)
+        if (!angle_mapped_put(high, low, base + 0x438u + i * 4u, 0) ||
+            !angle_mapped_put(high, low, base + 0x44cu + i * 4u, 0)) goto fail;
+    memcpy(high_ram, high, high_size);
+    memcpy(low_ram, low, low_size);
+    free(high);
+    free(low);
+    return 1;
+fail:
+    free(high);
+    free(low);
+    return 0;
+}
+
 int nexus_v1_title_swtchr_slot_dispatch(const uint8_t *source, size_t source_size,
     const uint8_t *low_ram, size_t low_size, uint32_t index, uint32_t *target)
 {
