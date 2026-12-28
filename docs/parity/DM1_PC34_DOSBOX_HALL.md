@@ -11,10 +11,11 @@ The test never assigns the party position or facing.
 
 ## Mouse route
 
-The first capture precedes movement. Each subsequent capture follows
-one left click. Coordinates are zero-based in the
-320×200 game image. Directions and coordinates are checked separately
-from RGB because several walls look identical.
+The first capture precedes movement. Each capture through step 50 then follows
+one left click. The last capture follows an additional nine-second wait.
+Coordinates are zero-based in the 320×200 game image. Directions and
+coordinates are checked separately from RGB because several walls
+look identical.
 
 | Steps | Action and click point | Result |
 | --- | --- | --- |
@@ -36,6 +37,8 @@ from RGB because several walls look identical.
 | 38 | Turn right | (10,4,E) with Iaido and the message still visible |
 | 39–40 | Forward twice | (11,4,E), then (12,4,E) |
 | 41–44 | Wait through the next recovery, backward four times | (8,4,E) |
+| 45–50 | Backward six times against the wall | Still (8,4,E), one damage per click |
+| 51 | Wait without input | Iaido's name visible again |
 
 DOSBox-X ran on a private 1280×800 Xvfb screen. The 640×400 game
 image began at (320,217), below the emulator menu. Each click used
@@ -47,11 +50,11 @@ were removed. Each 2×2 block contained four equal RGB triples. Taking
 one per block produced 320×200 frames without filtering or recoloring.
 
 The [regression test](../../tests/test_m11_dm1_pc34_dosbox_hall_real.c)
-replays all 44 button presses and releases, draining pending source
+replays all 50 button presses and releases, draining pending source
 commands. It also checks the first four turns through the native turn
 commands in an independent session. The private comparison matched all
-192,000 RGB bytes including the HUD and borders in each of 45 frames.
-The route stores the 34 distinct capture MD5 values at their
+192,000 RGB bytes including the HUD and borders in each of 52 frames.
+The route stores the 40 distinct capture MD5 values at their
 corresponding steps. No game data or screenshots are needed in Git.
 
 At step 31, 90 pixels differed before correcting the wall behind the
@@ -76,7 +79,8 @@ in G0308 direction and G0306 map X. The champion record was identified by
 Iaido's name, title and the DEFS.H health, stamina and mana fields.
 Consecutive samples surrounding the screenshots bound the capture time.
 The replay advances the game with idle updates from the final mirror
-approach. It uses the earlier tick of each pair for the RGB comparison.
+approach. It uses the earlier tick of each pair except at step 47,
+where recovery is visible on the later tick.
 Click timing is approximate within a sampling interval.
 
 | Step | Native tick before click | DOS capture ticks | Current stamina out of 650 |
@@ -90,6 +94,13 @@ Click timing is approximate within a sampling interval.
 | 42 | 285 | 291–292 | 648 |
 | 43 | 292 | 296–297 | 647 |
 | 44 | 297 | 303–304 | 646 |
+| 45 | 304 | 308–309 | 645 |
+| 46 | 310 | 313–314 | 644 |
+| 47 | 315 | 319–320 | 650 |
+| 48 | 321 | 324–325 | 649 |
+| 49 | 326 | 330–331 | 648 |
+| 50 | 332 | 336 | 647 |
+| 51 | Wait | 377–378 | 647 |
 
 CLIKMENU.C:248 spends stamina immediately. CHAMPION.C F0325:2048
 marks load and statistics dirty. At steps 39 and 40, Iaido's flags
@@ -104,18 +115,36 @@ champion until a statistics refresh. It checks the champion identity,
 load and current stats before reusing the display value. Gameplay and
 saves continue to use live stamina. F0287 still uses integer division.
 
+## Wall damage
+
+Iaido lost one health point at each collision, falling from 48 to 42.
+CHAMDRAW.C F0623 draws C015 through BASE.C F0660 and centers the
+number through TEXT.C F0650. The English PC34 layout in GRAPHICS.DAT
+record 696 anchors C167 at the center of C159 within C155. COORD.C
+F0635 clips the 45×7 bitmap to 43×7 starting at source column 1.
+For the first champion this places it at (0,0) over the name. The
+previous placement at (11,11) obscured the hands and stamina bar.
+The PC34 and CSB F31 renderers now use the same zone calculation
+with each edition's own layout data. The separate
+[source gate](../../tests/test_m11_dm1_damage_indicator_source_gate.c)
+uses an original C026 portrait and controlled stats. It checks both
+C015 and the larger inventory C016 outside the number cells against
+GRAPHICS.DAT. The DOSBox-X route covers C015 only.
+
+CHAMPION.C F0320 schedules C12 for T+5. GAMELOOP.C runs F0261
+before F0320 and then increments G0313. A hit at T=315 therefore
+remains visible during input at 320. The next update hides it before
+input at 321. The ordinary Hall session uses a compatibility countdown.
+It ages an existing icon before publishing new damage. Previously
+it counted the publication frame itself and hid the icon a tick early.
+The separate native C12 event path still owns its own expiration.
+
 ## Scope and reproduction
 
 The comparison begins at the first playable frame. It checks ordered
 input and settled output. It does not cover the launcher, the entrance
 animation, exact input timing, cursor rendering, other champions,
 Modern rendering or other editions.
-
-A separate backward click against the wall at (8,4,E) left Iaido
-at 47 health and 645 stamina. F0320 damage refreshed the bar. The
-test checks those values and the four grey pixels at tick 308. The
-damage overlay differed within x=0–55, y=0–17 in the follow-up
-capture at ticks 308–309. This frame is outside the 45 full matches.
 
 With the English Version-34 ZIP in `FIRESTAFF_DM1_WORKSPACE_DATA_DIR`
 as configured in CMake, run the focused target in a configured build.

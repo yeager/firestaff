@@ -49783,6 +49783,16 @@ static int m11_end_source_input_phase(M11_GameViewState* state)
     }
     /* ORCH_PARTY_DEAD / ORCH_GAME_WON still own their real terminal
      * emissions. They are distinct from an incomplete native source phase. */
+    /* GAMELOOP.C:69,116,124. F0261 expires the previous icon before
+     * F0320 schedules a new one at T+5. In English PC34 sessions without
+     * native C12 events, age only the previous overlay on the source
+     * clock. Newly emitted damage must remain visible through input T+5. */
+    if (m11_dm1_english_input_identity(state) &&
+        !F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) &&
+        state->lastTickResult.postTick != state->lastTickResult.preTick) {
+        for (int i = 0; i < CHAMPION_MAX_PARTY; ++i)
+            if (state->championDamageTimer[i] > 0) --state->championDamageTimer[i];
+    }
     M11_GameView_ProcessTickEmissions(state);
     if (m11_native_command_failed(state, "WAIT")) return 0;
     m11_check_party_death(state);
@@ -98530,6 +98540,16 @@ static int m11_draw_dm1_fmtowns_top_row_zones(
     return 1;
 }
 
+/* I34E and F31 C696, CHAMDRAW.C F0623/F0650. C167 is centered in
+ * C155 (43x7), C179 in C171 (32x29). F0635 clips C015 (45x7)
+ * to the name zone, preserving its source offset. */
+typedef struct M11_Media720DamageGeometry {
+    int x, y, source_x, width, height, text_x, text_baseline;
+} M11_Media720DamageGeometry;
+
+static int m11_media720_damage_geometry(const M11_GameViewState *state,
+    int slot, int big, int amount, M11_Media720DamageGeometry *out);
+
 static int m11_draw_dm1_v1_top_row_receipt(
     const M11_GameViewState* state,
     unsigned char* framebuffer,
@@ -98954,6 +98974,24 @@ static int m11_draw_dm1_v1_top_row_receipt(
                 source->kind == DM1_V1_CHAMPION_REDRAW_DAMAGE_PC34) {
                 const M11_AssetSlot* slot =
                     m11_dm1_v1_redraw_receipt_source_slot(state, source);
+                if (source->kind == DM1_V1_CHAMPION_REDRAW_DAMAGE_PC34 &&
+                    m11_dm1_english_input_identity(state)) {
+                    M11_Media720DamageGeometry geometry;
+                    char number[8];
+                    if (!m11_media720_damage_geometry(state, source->championSlot,
+                            source->graphicIndex == 16, source->pendingDamageAmount,
+                            &geometry))
+                        continue;
+                    M11_AssetLoader_BlitRegion(slot, geometry.source_x, 0,
+                        geometry.width, geometry.height,
+                        framebuffer, framebufferWidth, framebufferHeight,
+                        geometry.x, geometry.y, M11_COLOR_FLESH);
+                    snprintf(number, sizeof(number), "%d", source->pendingDamageAmount);
+                    m11_draw_v1_damage_number_text(
+                        framebuffer, framebufferWidth, framebufferHeight,
+                        geometry.text_x, geometry.text_baseline, number);
+                    continue;
+                }
                 M11_AssetLoader_BlitRegion(slot, 0, 0,
                     source->width, source->height,
                     framebuffer, framebufferWidth, framebufferHeight,
@@ -99002,27 +99040,43 @@ static int m11_draw_dm1_v1_top_row_receipt(
     return 1;
 }
 
-/* F31 C696, CHAMDRAW.C F0623/F0650. C167 is centered in
- * C155 (43x7), C179 in C171 (32x29). F0635 clips C015 (45x7)
- * to the name zone, preserving its source offset. */
-typedef struct M11_CsbF31DamageGeometry {
-    int x, y, source_x, width, height, text_x, text_baseline;
-} M11_CsbF31DamageGeometry;
-
-static int m11_csb_f31_damage_geometry(const M11_GameViewState *state,
-    int slot, int big, int amount, M11_CsbF31DamageGeometry *out)
+static int m11_media720_damage_geometry(const M11_GameViewState *state,
+    int slot, int big, int amount, M11_Media720DamageGeometry *out)
 {
-    const CSB_V1_BootProfile *boot;
     const unsigned char *data;
     size_t size, offset;
     unsigned ranges, i;
     int seen = 0, ids[5], types[5], parents[5], xs[5], ys[5];
     int zone_x, zone_w, zone_h, anchor_x, anchor_y, left, text_w;
+    unsigned char pc34Layout[9160]; /* English GRAPHICS.DAT record 696. */
     int image_w = big ? 32 : 45, image_h = big ? 29 : 7;
-    if (!state || !out || slot < 0 || slot >= 4 || amount <= 0 ||
-        !(boot = state->csbBootProfile) || !m11_csb_is_fmtowns_profile(boot))
+    if (!state || !out || slot < 0 || slot >= 4 || amount <= 0)
         return 0;
-    data = boot->fmtowns_layout696_bytes; size = boot->fmtowns_layout696_size;
+    if (m11_dm1_english_input_identity(state)) {
+        const M11_AssetLoader *loader = &state->assetLoader;
+        const struct MemoryGraphicsDatRuntimeState_Compat *rt = loader->runtimeState;
+        struct MemoryGraphicsDatHeader_Compat header = {0};
+        struct MemoryGraphicsDatSelection_Compat item;
+        if (!rt || !loader->fileState) return 0;
+        header.format = rt->format;
+        header.graphicCount = rt->graphicCount;
+        header.compressedByteCounts = rt->compressedByteCounts;
+        header.decompressedByteCounts = rt->decompressedByteCounts;
+        header.widthHeight = rt->widthHeight;
+        if (!F0490_MEMORY_SelectGraphicFromHeader_Compat(&header, 696, &item) ||
+            item.compressedByteCount != item.decompressedByteCount ||
+            item.compressedByteCount != sizeof(pc34Layout) ||
+            !F0474_MEMORY_LoadGraphic_CPSDF_Compat(item.offset,
+                item.compressedByteCount, loader->fileState, pc34Layout))
+            return 0;
+        data = pc34Layout;
+        size = sizeof(pc34Layout);
+    } else {
+        const CSB_V1_BootProfile *boot = state->csbBootProfile;
+        if (!boot || !m11_csb_is_fmtowns_profile(boot)) return 0;
+        data = boot->fmtowns_layout696_bytes;
+        size = boot->fmtowns_layout696_size;
+    }
     if (!data || size < 4 || (data[0] | data[1] << 8) != 0xfc0d) return 0;
     ranges = data[2] | data[3] << 8;
     if (!ranges || ranges > (size - 4) / 4) return 0;
@@ -99637,11 +99691,11 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                          ? m11_inventory_champion_index(state)
                          : state->world.party.activeChampionIndex));
                 int drewDamageSurface = 0;
-                M11_CsbF31DamageGeometry f31Geometry = {0};
+                M11_Media720DamageGeometry f31Geometry = {0};
                 int f31Damage = state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
                     m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile);
                 int haveF31Geometry = f31Damage &&
-                    m11_csb_f31_damage_geometry(state, slot, useBigDamage,
+                    m11_media720_damage_geometry(state, slot, useBigDamage,
                         state->championDamageAmount[slot], &f31Geometry);
                 /* F0623 presents C015/C016 and its F0053 number as one
                  * source-owned operation.  A loaded but non-M653 768-byte
@@ -108406,8 +108460,9 @@ void M11_GameView_TickAnimation(M11_GameViewState* state) {
          * renderer its display cadence independently of the 55ms V1 tick. */
         csb_v2_runtime_render_frame(state->animTick * 16u);
     }
-    /* Native F0254, not host frame cadence, owns the damage graphic. */
-    if (!F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
+    /* Native F0254 or the English PC34 source phase owns the damage graphic. */
+    if (!F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) &&
+        !m11_dm1_english_input_identity(state)) {
         for (int ci = 0; ci < 4; ++ci)
             if (state->championDamageTimer[ci] > 0) state->championDamageTimer[ci]--;
     }
