@@ -25331,6 +25331,70 @@ static int test_original_f0255_last_bones(const char *path)
     return !ok;
 }
 
+/* F0212's C14 exhaustion fallback uses CM1 and rotates a dropped
+ * object on a relative teleporter before linking it. */
+static int test_original_f0212_full_transit(const char *path)
+{
+    CSB_V1_DungeonData d;
+    CSB_V1_RuntimeProfile p;
+    uint8_t bytes[32684];
+    FILE *f=fopen(path,"rb");
+    int l=-1,x=-1,y=-1,tele=-1,tl=-1,tx=-1,ty=-1,weapon=-1,slot=-1,ok;
+    unsigned checksum=0;
+    if (!f) return 77;
+    if (fseek(f,10092,SEEK_SET) || fread(bytes,1,sizeof(bytes),f)!=sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i=0;i<sizeof(bytes)-2;++i) checksum+=bytes[i];
+    if ((checksum&65535u)!=0x62dfu || test_get_le16(bytes,sizeof(bytes)-2)!=0x62dfu) return 1;
+    memset(&d,0,sizeof(d));
+    if (csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes)) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) return 1;
+    csb_v1_dungeon_set_current(&d);
+    for (int z=0;z<d.level_count;++z)
+        for (int xx=0;xx<d.level_widths[z];++xx)
+            for (int yy=0;yy<d.level_heights[z];++yy) {
+                int raw=csb_v1_dungeon_get_raw_square(&d,z,xx,yy);
+                int t=csb_v1_dungeon_get_first_thing(&d,z,xx,yy);
+                if (l<0 && ((raw>>5)&7)==5 && (raw&8) && t>=0 &&
+                    ((t>>10)&15)==1) { l=z; x=xx; y=yy; tele=t; }
+                if (tl<0 && ((raw>>5)&7)==1 && !(raw&16)) { tl=z; tx=xx; ty=yy; }
+            }
+    for (int i=0;i<d.thing_type_counts[THING_TYPE_WEAPON];++i) {
+        uint16_t t=(uint16_t)((THING_TYPE_WEAPON<<10)|i);
+        const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,t,NULL,NULL,NULL);
+        if (r && test_get_le16(r,0)==THING_NONE) { weapon=t; break; }
+    }
+    if (l<0 || tl<0 || weapon<0) {
+        csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d); return 1;
+    }
+    {
+        const uint8_t *tr=csb_v1_dungeon_get_thing_record(&d,(uint16_t)tele,NULL,NULL,NULL);
+        const uint8_t *wr=csb_v1_dungeon_get_thing_record(&d,(uint16_t)weapon,NULL,NULL,NULL);
+        test_put_le16(d.raw_data,(int)(tr-d.raw_data)+2,(uint16_t)(tx|(ty<<5)|(1<<10)));
+        test_put_le16(d.raw_data,(int)(tr-d.raw_data)+4,(uint16_t)(tl<<8));
+        test_put_le16(d.raw_data,(int)(wr-d.raw_data)+2,0u);
+    }
+    csb_v1_runtime_init(&p,NULL);
+    p.dungeon_handle=&d; p.variant_id=CSB_V1_VARIANT_FMTOWNS_EN;
+    p.current_level=l; p.party_x=x; p.party_y=y; p.party_dir=0;
+    p.party_state_valid=1; p.champion_count=p.party_state.ChampionCount=1;
+    p.party_state.Champions[0].CurrentHealth=100;
+    p.party_state.Champions[0].MaximumHealth=100;
+    p.party_state.Champions[0].CurrentStamina=500;
+    p.party_state.Champions[0].MaximumStamina=500;
+    p.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND]=(uint16_t)weapon;
+    p.projectiles.count=PROJECTILE_LIST_CAPACITY;
+    ok=csb_v1_runtime_throw_action_hand_from_side_pc34(&p,0,0,&slot) &&
+       slot<0 && csb_v1_dungeon_get_first_thing(&d,tl,tx,ty)==(weapon|0x4000);
+    p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+    if (ok) puts("F0212 full projectile list drops through a relative teleporter.");
+    return !ok;
+}
+
 /* Use a real source Thing as the inventory marker in a controlled C13
  * rebirth. The original dungeon remains untouched. */
 static int test_original_f0283_inventory(const char *path)
@@ -27497,6 +27561,8 @@ int main(int argc, char **argv)
         return test_original_f0267_drop_transit(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0255-last-bones") == 0)
         return test_original_f0255_last_bones(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0212-full-transit") == 0)
+        return test_original_f0212_full_transit(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0275-storage-load") == 0)
         return test_original_f0275_storage_load(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0245-generated-floor-sensor") == 0)

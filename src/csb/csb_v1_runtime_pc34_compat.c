@@ -13214,16 +13214,17 @@ static int csb_v1_runtime_materialize_launcher_create_failure(
     map_x = receipt.map_x;
     map_y = receipt.map_y;
     placed_thing = receipt.thing;
+    /* PROJEXPL.C F0212 overflow calls F0267 with CM1, not CM2.
+     * Resolve transit before linking or notifying any floor sensor. */
+    (void)csb_v1_runtime_resolve_object_transit_chain(
+        profile, dungeon, -1, &map_index, &map_x, &map_y, &placed_thing, 0, 0);
     if (!csb_v1_runtime_append_thing_to_square_tail(
             dungeon, placed_thing, map_index, map_x, map_y)) {
         return 0;
     }
     csb_v1_runtime_process_object_floor_sensors_at(
         profile, dungeon, placed_thing, map_index, map_x, map_y, 1);
-    return csb_v1_runtime_apply_object_consequences_at_square(
-               profile, dungeon, &placed_thing,
-               CSB_V1_TELEPORTER_ROTATION_SOURCE_PROJECTILE_ASSOCIATED_OBJECT_PC34,
-               &map_index, &map_x, &map_y) >= 0;
+    return 1;
 }
 
 static int csb_v1_runtime_collect_square_launcher_things(

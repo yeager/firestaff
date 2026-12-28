@@ -17443,3 +17443,17 @@ looking south and (17,7) looking west remained byte-identical to their
 baselines. The focused scene and wide placement checks passed with the
 original English and Japanese data. A controlled attack flag does not
 verify natural combat timing or a matched emulator frame.
+
+## CSB F0212 projectile exhaustion placement
+
+PROJEXPL.C F0212 calls F0267 with CM1_MAPX_NOT_ON_A_SQUARE when
+a non-C15 projectile cannot be allocated (lines 60–66). MOVESENS.C
+F0267 rotates ordinary objects on relative teleporters and notifies
+only the final square. CM2's rotation exemption applies to F0215
+projectile-associated objects instead.
+
+A controlled original F31E fixture fills the projectile list and
+throws a weapon on a relative teleporter. The previous fallback left
+the weapon's cell unrotated; the corrected fallback places it in the
+rotated cell at the destination. The focused accumulator passed.
+Natural exhaustion and chained launcher cases remain unverified.
