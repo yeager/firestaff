@@ -306,7 +306,7 @@ int main(void){
   }
   if(t==10){
    /* G614's forearms reach past the chest. Both fists rise beside the
-    * head in G616 while the split stance stays grounded. */
+    * head in G616 while the trailing sole advances along the floor. */
    unsigned raised[2]={0},hands[2]={0},knees[2]={0};
    float height[2]={0},reach[2]={0};
    for(unsigned i=0;i<a.vertexCount;i++){
@@ -1154,6 +1154,36 @@ int main(void){
      if(p->x<0&&p->y<0.15f&&q->y>p->y+0.18f)raised++;
     }
     CHECK(raised>150&&sideHand>rearHand+0.25f);
+   }
+  }
+  if(t==10)for(int phase=-1;phase<=1;phase++){
+   /* G613 and G616 share the planted sole on row 81. Remove body sway
+    * before comparing the trailing foot and its two separate Bob wraps. */
+   for(int strike=0;strike<=2;strike++){
+    float hit=strike*0.5f;
+    CHECK(dm1_modern_creature_mesh_build_pose(t,phase*1.57079633f,hit,&b));
+    unsigned soles[2]={0},calf=0,thigh=0;
+    float toe[2]={-1,-1};
+    for(unsigned i=0;i<b.vertexCount;i++){
+     const DM1ModernCreatureVertex *p=asset->rest->vertices+i,*q=b.vertices+i;
+     if(p->y>=0.75f)continue;
+     int lead=p->x>0;
+     float z=q->z-b.shearZ*q->y;
+     if(p->y<0.15f){
+      CHECK(q->y==p->y);
+      CHECK(fabsf(z-p->z-(lead?0.0f:0.167f*hit))<0.0002f);
+      toe[lead]=fmaxf(toe[lead],z);
+      soles[lead]++;
+     }
+     /* The last 80 vertices belong to the two rolled calf bands. */
+     if(i>=b.vertexCount-160&&!lead){
+      float u=(p->y-0.15f)/0.60f;
+      CHECK(fabsf(z-p->z-0.167f*hit*(1-u*u*(3-2*u)))<0.0002f);
+      if(p->y<0.5f)calf++;else thigh++;
+     }
+    }
+    CHECK(calf==40&&thigh==40&&soles[0]>90&&soles[1]>90);
+    CHECK(fabsf(toe[1]-toe[0]-0.167f*(1-hit))<0.001f);
    }
   }
   if(t==14)for(int phase=-1;phase<=1;phase++){

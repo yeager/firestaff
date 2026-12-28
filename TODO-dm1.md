@@ -40,8 +40,9 @@ the explosions, the alternation with Lord Chaos or the final transition.
 
 ## Modern Mummy
 
-Check alternating foot plants and cloth motion against PC34 views before
-replacing the fixed split stance.
+Verify the G616 step and moving linen in native CPU and OpenGL combat.
+Check which foot leads against G613 and the mirrored D2 front. PC34
+has no separate frames for an alternating walk or free cloth movement.
 
 ## Modern floor magical boxes
 

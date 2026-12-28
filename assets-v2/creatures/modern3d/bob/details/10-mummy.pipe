@@ -10,7 +10,9 @@ bind_wrist = joint(0.120,0.858)
 elbow = joint(0.068+0.127*hit,1.125+0.300*hit)
 wrist_high = joint(0.357+0.003*hit,1.163+0.504*hit)
 wrist_low = joint(0.357+0.003*hit,1.004+0.663*hit)
-# Hold a split stance and lean forward above the shoulder.
+# G613 staggers the soles. In G616 the far foot reaches the same
+# baseline as the planted foot. Advance by their model-space separation.
+far_step = joint(0.167*hit,0.083)
 ankle = joint(0.091,0.083)
 knee = joint(0.096,0.498)
 crown = joint(0.073,1.784)

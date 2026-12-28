@@ -789,6 +789,14 @@ def pose_mummy(data, indices, seams):
         c, s = np.cos(a), np.sin(a)
         return points @ np.array([[c, s], [-s, c]])
 
+    def advance(points, distance):
+        # PC34 G613/G616: one sole moves from row 76 to 81. Keep the
+        # foot rigid and blend the step through the calf into the thigh.
+        # Apply the same depth shear to the body and its separate linen.
+        u = np.clip((points[:, 1]-.15)/.60, 0, 1)
+        reach = np.where(points[:, 0] < 0, distance, 0.)
+        return reach*(1-u*u*(3-2*u)), -reach*6*u*(1-u)/.60
+
     def pose(guides):
         p = guides["shoulder"]
         e, wrist = guides["bind_elbow"], guides["bind_wrist"]
@@ -816,6 +824,7 @@ def pose_mummy(data, indices, seams):
         out[:, 2] += np.sign(x)*(leg*guides["ankle"][1]+knee*guides["knee"][1])
         out[:, 0] *= 1 + .085*(1-arm)*ramp(.18, .64, y)*ramp(1.50, 1.32, y)
         out[:, 2] += ramp(1.09, 1.78, y)*guides["crown"][1]
+        out[:, 2] += advance(out, guides["far_step"][1])[0]
         return out
 
     rest, strike, wraps = {}, {}, []
@@ -871,6 +880,15 @@ def pose_mummy(data, indices, seams):
         radial = rim-rim.mean(axis=1, keepdims=True)
         radial[:, :, 1] = 0
         block[:, 3:6] = normalized(.48*block[:, 3:6] + .52*normalized(radial.reshape(-1, 3)))
+        # Inverse transpose of z += advance(y) for the rolled edges.
+        dz, slope = advance(block, strike["far_step"][1])
+        turned = block[:, 3:6].copy()
+        turned[:, 1] -= slope*turned[:, 2]
+        turned = normalized(turned)
+        change = np.zeros((len(block), 6))
+        change[:, 2] = dz
+        change[:, 3:] = turned-block[:, 3:6]
+        motion = np.vstack((motion, np.rint(change*8192).astype(int)))
         block[:, 8] = .95
         block[:, 10:13] = np.repeat([.33, .85, .65, .40], n)[:, None]*[1, .972, .910]
         indices.extend((triangles+len(data)).tolist())

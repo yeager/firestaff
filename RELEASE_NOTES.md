@@ -200,7 +200,7 @@
 
 - The Modern DM1 Red Dragon now crouches over splayed talons, curls its tail around its haunch and shows overlapping throat and shoulder scales.
 
-- The Modern DM1 Mummy has overlapping linen folds, a staggered reach and a clearer stride in profile.
+- The Modern DM1 Mummy has overlapping linen folds, a staggered reach and a clearer stride in profile. The trailing foot steps forward with its leg wraps during the attack.
 
 - Modern DM1 keeps the floor beneath nearby source-projected creatures sharper during cinematic focus.
 

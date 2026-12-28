@@ -435,9 +435,24 @@ folds and the linen uses zero metallic weight across the UV seams.
 
 The native checks cover the Mummy trio, both sidesteps, torch combat,
 the doorstep and the grate on the original PC34 data. Bob reported
-watertight geometry for rest, two gait extremes and the strike. The wraps
-overlap the body and remain fixed relative to it. The knees separate in
-profile, but the soles still move with the body in a fixed split stance.
+watertight geometry for rest, two gait extremes and the strike.
+
+### Mummy foot placement
+
+The PC34 loader decodes G613 at 64×82 and G616 at 64×83. In zero-based
+coordinates, columns 0–31 on rows 64–81 are identical. The left sole
+ends at x=23–28 on row 81 in both images. The right sole ends at x=38–42
+on row 76 at rest and x=40–44 on row 81 during the strike. G614 and G615
+are the profile and rear views. ReDMCSB DUNGEON.C G0243:694 sets
+GraphicInfo to 0x11B8. GROUP.C F0179:265 and DUNVIEW.C F0115:5321–5371
+show why there is no alternating non-attack frame for this creature.
+
+The Bob far_step guide brings the trailing toe forward by the resting
+toe separation of 0.167 model units. The sole stays flat. The calf and
+thigh rolls use the same deformation as the underlying leg. The depth
+and interpolation are inferred. Bob checked the exported mesh at rest,
+half strike and full strike. The earlier CPU and OpenGL checks predate
+this step.
 
 G613 has two black pixels at columns 33–34 on row 14 below the eye
 sockets. G616 extends the opening to row 13. The renderer shades the

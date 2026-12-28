@@ -140,6 +140,13 @@ CPU and OpenGL checks cover [stairs and a pit beyond the crop](docs/dm1/DM1_MODE
 Objects and creatures still require full-width validation. A drawable
 resize drops the old crop before it can expose unverified columns.
 
+## Modern Mummy attack step
+
+The [PC34 sole comparison](docs/dm1/tripo-creature-import.md#mummy-foot-placement)
+shows the trailing foot catching up in G616. Bob verified closed geometry
+at three attack weights. The mesh test checks both feet and the trailing
+calf and thigh rolls at each weight and both extremes of body sway.
+
 ## Modern Mummy anatomy and linen
 
 The existing realistic Tripo body now carries ten modeled Bob linen
