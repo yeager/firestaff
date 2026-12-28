@@ -1,3 +1,9 @@
+## PC34 centred Animated Armour
+
+The [map 11 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-animated-armour-projection)
+covers four headings at D1–D3 and both D1 fronts. Modern now shows
+the distant armour with its full helmet on the eastward approach.
+
 ## PC34 centred Skeleton
 
 The [map 9 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-skeleton-projection)

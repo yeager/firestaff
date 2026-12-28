@@ -77028,7 +77028,7 @@ static int m11_draw_creature_sprite_source_anchored(
         placement->source_depth_index > 2) {
         return 0;
     }
-    /* G0219:1631–1632,1636,1639, F0115:5242–5255. Restrict the
+    /* G0219:1631–1632,1636,1639,1645, F0115:5242–5255. Restrict the
      * verified C696 centre cells to D1C–D3C. */
     int centerPose =
         (creatureType == DM1_CREATURE_RUSTER && m11_dm1_pc34_center_lane(
@@ -77103,6 +77103,8 @@ static int m11_draw_creature_sprite_source_anchored(
             expectedHeight = 49;
         } else if (creatureType == DM1_CREATURE_SKELETON) {
             expectedHeight = graphic == 622 ? 76 : 80;
+        } else if (creatureType == DM1_CREATURE_ANIMATED_ARMOUR) {
+            expectedHeight = 89;
         }
         if (!native || !native->loaded || !native->pixels ||
             native->width != expectedWidth || native->height != expectedHeight) return 0;
@@ -77152,7 +77154,9 @@ static int m11_draw_creature_sprite_source_anchored(
         int halfProfile = (creatureType == DM1_CREATURE_RUSTER ||
                            creatureType == DM1_CREATURE_PAIN_RAT) &&
             ((creatureDir ^ state->world.party.direction) & 1);
-        int bottom = creatureType == DM1_CREATURE_SKELETON ? set0[depth] : set1[depth][halfProfile];
+        int bottom = (creatureType == DM1_CREATURE_SKELETON ||
+                      creatureType == DM1_CREATURE_ANIMATED_ARMOUR) ?
+            set0[depth] : set1[depth][halfProfile];
         unsigned char aspect = active->aspect[0];
         drawX = M11_VIEWPORT_X + 112 - (assetWidth + 1) / 2 +
             dm1_viewport_3d_object_source_shift_value(depth, dm1_creature_aspect_horizontal_offset(aspect));

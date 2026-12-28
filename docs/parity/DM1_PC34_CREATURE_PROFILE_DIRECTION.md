@@ -231,6 +231,55 @@ actor. The regression checks its final EPX output on every sample
 whose four neighbours also belong to the actor. Mesh coverage in
 those two views remains open.
 
+## Centred Animated Armour projection
+
+G0219 line 1645 selects coordinate set 0. GROUP 20 on map 11 at
+(9,23) uses the same centred C696 cells as the Skeleton. The native
+64×89 art has four poses. F0115 lines 5321–5344 and 5524–5533 keep
+the side or rear view during an attack and reflect the special D2
+front independently of the ACTIVE flip. Both flags together still
+produce one reflection.
+
+Use the illuminated diagnostic setup above with map 11 exchanged
+with slot 0. For D1 face north from (9,24). For D2 and D3 face east
+from (7,23) and (6,23). Set GROUP 20 to each heading in turn. The
+south-facing D1 test copy had MD5 `768e2d2f1a13931868de58beeae8b85f`.
+Frame 13 had the reflected front and frame 17 the ordinary front
+in that run. Compare offsets relative to the original rectangle,
+ignoring index 4. Every opaque RGB sample matched in all 13 poses.
+
+| Distance | Base X,Y | Size | Rear | Right-facing profile | Front | Left-facing profile |
+| --- | --- | --- | --- | --- | --- | --- |
+| D1 | 80,56 | 64×89 | G645 (0,0) | G644 (+1,0) | G643 (−1,0), reflected (0,+1) | G644 (0,+1) |
+| D2 | 91,61 | 42×58 | G883 (+1,−1) | G881 (+1,0) | G879 (0,0) | G881 (0,+1) |
+| D3 | 98,67 | 28×39 | G882 (+1,0) | G880 (+1,−1) | G878 (+1,0) | G880 (0,+1) |
+
+The host test compares opaque RGB digests, the source writer mask
+and both indexed viewports. It also exercises both sword strikes at
+each distance and the non-attacking reflection. These controlled
+checks do not establish attack timing.
+
+The D2 and D3 approaches have closed invisible pits at (10,26)
+and (10,27), with (10,28) also in the D3 scan. At D2 four type 3
+sensors at (12,25) share ornament ordinal 1. F0128 lines 8466–8542
+never schedule those squares. The Modern check requires a single
+matching ACTIVE owner, a dispatched source plan, no projected items
+or missiles and no F0115 slot for the remote square. It authenticates
+all four sensor records and the end marker. Opening a pit, moving
+the closed pit into D1C, changing the second sensor or invalidating
+the ACTIVE owner restores indexed fallback.
+
+At the D3 square centre, projecting the crown 34 source rows above
+the horizon put it at world Y=0.558, above the ceiling at 0.5.
+The Modern presenter fits the same rectangle at the greatest depth
+up to the square centre that keeps its top at or below 0.499.
+With focal length `112 / tan(1.10 / 2)`, the unshifted depth is
+about 2.68 squares. A fit nearer than 2.5 is rejected. This changes
+only presentation. The source rectangle and game coordinates stay
+fixed. CPU and OpenGL material masks agreed exactly in all 21 poses.
+Both renderers wrote the upper helmet in the first two source rows,
+and the D3 front intersection over union rose from 66.8% to 69.0%.
+
 ## Regression scope
 
 `test_dm1_v1_creature_render_pc34_compat_integration` checks both
@@ -250,4 +299,5 @@ Both map 11 views leave six G654 texels behind the flask. The
 [ultrawide tests](../dm1/DM1_MODERN_ULTRAWIDE.md#ruster-turns-in-the-side-bands)
 verify both Ruster and Demon orientations against walls. The retail
 comparisons cover the centred Ruster, the visible Pain Rat poses
-and the illuminated Stone Golem and Skeleton views above. The ultrawide extensions are host-only.
+and the illuminated Stone Golem, Skeleton and Animated Armour views
+above. The ultrawide extensions are host-only.

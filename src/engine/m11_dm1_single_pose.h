@@ -1,6 +1,8 @@
 #ifndef M11_DM1_SINGLE_POSE_H
 #define M11_DM1_SINGLE_POSE_H
 
+#include <math.h>
+
 #include "m11_game_view.h"
 #include "dm1_modern_scene.h"
 #include "dm1_modern_creature_mesh.h"
@@ -25,7 +27,27 @@ static inline int m11_dm1_pc34_center_pose(const M11_GameViewState *s,
     int type,int x,int y,int depth)
 {
     return (type==DM1_CREATURE_PAIN_RAT || type==DM1_CREATURE_STONE_GOLEM ||
-            type==DM1_CREATURE_SKELETON) && m11_dm1_pc34_center_lane(s,x,y,depth);
+            type==DM1_CREATURE_SKELETON || type==DM1_CREATURE_ANIMATED_ARMOUR) &&
+        m11_dm1_pc34_center_lane(s,x,y,depth);
+}
+
+/* G0219:1645, F0115:5321–5331,5524–5533. G646 crosses both
+ * swords. G879 reflects the front even without the ACTIVE flip. */
+static inline void m11_dm1_pc34_armour_pose(Dm1ModernPrimitive *p,
+    const M11_Dm1CreatureHostPresentationReceipt *draw)
+{
+    int g=draw->graphicsId;
+    p->creatureAttack=(float)(g==646 || g==884 || g==885);
+    p->sourceOituProfileMirror=(uint8_t)draw->mirrored;
+    if(g==644 || g==880 || g==881)p->sourceArmourForm=DM1_ARMOUR_PROFILE;
+    if(g==645 || g==882 || g==883)p->sourceArmourForm=DM1_ARMOUR_REAR;
+    /* The toe and the high tip of the swords are closer
+     * than the cuirass. Fit those extremes at D1. */
+    if(g==643 || g==646){
+        float row=p->height/89.0f;
+        p->height-=row*(g==643?4.0f:5.0f);
+        p->previousY=p->y+=row*(g==643?2.0f:0.75f);
+    }
 }
 
 /* G0219:1639, F0115:5321–5331. Both profiles carry the shield
@@ -89,6 +111,7 @@ static inline const struct CreatureAIState_Compat *m11_dm1_pc34_single_active(
         things->groups[group].creatureType!=DM1_CREATURE_RUSTER &&
         things->groups[group].creatureType!=DM1_CREATURE_STONE_GOLEM &&
         things->groups[group].creatureType!=DM1_CREATURE_SKELETON &&
+        things->groups[group].creatureType!=DM1_CREATURE_ANIMATED_ARMOUR &&
         things->groups[group].creatureType!=DM1_CREATURE_PAIN_RAT) ||
        things->groups[group].count || !things->groups[group].health[0] ||
        mapIndex!=state->world.partyMapIndex || mapIndex!=state->world.party.mapIndex ||
@@ -323,6 +346,28 @@ static inline int m11_dm1_pc34_single_facing(const struct CreatureAIState_Compat
        m11_dm1_pc34_single_mirror(active,partyDirection,draw->depthIndex)!=draw->mirrored)
         return -1;
     return facing;
+}
+
+/* C696 zone 3204 puts the D3 Armour crown 34 source rows above
+ * the horizon. At the square centre that projects to y=0.558, above
+ * the room ceiling. Invert the same perspective as the source rect
+ * builder, leaving 0.001 room units for depth precision. The projected
+ * centre must stay in the original square. A zero depth rejects it. */
+static inline float m11_dm1_pc34_armour_depth(const M11_GameViewState *view,
+    const M11_Dm1CreatureHostPresentationReceipt *draw,const Dm1ModernCamera *camera,
+    float depth)
+{
+    if(draw->creatureType!=DM1_CREATURE_ANIMATED_ARMOUR || draw->depthIndex!=2 ||
+       !m11_dm1_pc34_center_lane(view,draw->sourceMapX,draw->sourceMapY,2))return depth;
+    const struct CreatureAIState_Compat *actor=m11_dm1_pc34_single_active(view,
+        draw->groupThing,draw->sourceMapIndex,draw->sourceMapX,draw->sourceMapY);
+    if(!actor || m11_dm1_pc34_single_facing(actor,draw,view->world.party.direction)<0 ||
+       depth!=3.0f || draw->destinationW!=28 || draw->destinationH!=39)return 0.0f;
+    float rise=101.0f-draw->destinationY;
+    if(rise<=0.0f)return depth;
+    float focal=112.0f/tanf(camera->fieldOfViewRadians*0.5f);
+    float fitted=fminf(depth,0.499f*focal/rise);
+    return fitted>=2.5f?fitted:0.0f;
 }
 
 /* ReDMCSB DUNVIEW.C G0219:1650, F0115:5314-5344 and STARTUP2.C

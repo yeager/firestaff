@@ -3903,6 +3903,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                     sourceCamera.z = view->world.party.mapY + 0.5f;
                     sourceCamera.yawRadians = (facing - 1) * 1.570796327f;
                     sourceCamera.fieldOfViewRadians = 1.10f;
+                    if (sourceCreatureCount == 1)
+                        sourceDepth = m11_dm1_pc34_armour_depth(view, draw, &sourceCamera, sourceDepth);
                     if (draw->sourceMapX != x || draw->sourceMapY != z ||
                         draw->creatureType != primitive.sourceCreatureType ||
                         sourceDepth < 0.5f || sourceDepth > 5.0f ||
@@ -3990,6 +3992,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             primitive.sourceOituProfileMirror = (uint8_t)draw->mirrored;
                             primitive.creatureAttack = (float)dm1_modern_wizard_eye_pose(
                                 draw->depthIndex, draw->graphicsId);
+                        } else if (single && draw->creatureType == DM1_CREATURE_ANIMATED_ARMOUR) {
+                            m11_dm1_pc34_armour_pose(&primitive, draw);
                         } else if (single && draw->creatureType == DM1_CREATURE_SKELETON) {
                             m11_dm1_pc34_skeleton_pose(&primitive, draw);
                         } else if (single && draw->creatureType == DM1_CREATURE_STONE_GOLEM) {

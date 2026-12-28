@@ -249,8 +249,8 @@ cover the D1 mesh and D2/D3 indexed fallback.
 
 Check Animated Armour’s G646 during a live attack on map 11. Group
 20 turned through G645, mirrored G644 and G643 on approach, but no
-G646 appeared in 180 sampled frames. The controlled test covers
-the strike. Compare the derived D2 and D3 silhouettes separately.
+G646 appeared in 180 sampled frames. The [controlled projections](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-animated-armour-projection)
+cover the strike and the D1–D3 silhouettes.
 
 Verify the Trolin’s G638 strike in live combat and compare its G864
 far profile with the original. Map 2 tests control the G637 turn and

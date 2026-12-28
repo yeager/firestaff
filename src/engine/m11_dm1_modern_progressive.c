@@ -942,6 +942,27 @@ static int progressive_visible_field(const struct DungeonMapDesc_Compat *map,
            dm1_v1_field_square_is_visible_open_pc34(cell);
 }
 
+/* Map 11's eastward approach to a lone Animated Armour has four
+ * C003 pressure sensors on one remote D5 floor square. F0128 has no
+ * D5 pass. Authenticate the entire chain before omitting its F0108
+ * ornament from the centre view. */
+static int progressive_remote_armour_sensors(const struct DungeonThings_Compat *things,
+    const struct DungeonMapDesc_Compat *map,unsigned short thing)
+{
+    if(!things->sensors || things->sensorCount<4 ||
+       things->thingCounts[THING_TYPE_SENSOR]<4 || map->floorOrnamentCount<1)return 0;
+    for(int i=0;i<4;i++){
+        unsigned index=THING_GET_INDEX(thing);
+        if(THING_GET_TYPE(thing)!=THING_TYPE_SENSOR || THING_GET_CELL(thing) ||
+           index>=(unsigned)things->sensorCount ||
+           index>=(unsigned)things->thingCounts[THING_TYPE_SENSOR] ||
+           things->sensors[index].sensorType!=3 ||
+           things->sensors[index].ornamentOrdinal!=1)return 0;
+        thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+    }
+    return thing==THING_ENDOFLIST;
+}
+
 static int progressive_source_scope(const M11_GameViewState *view,
     const struct DungeonDatState_Compat *dungeon,
     const struct DungeonMapDesc_Compat *map,
@@ -959,7 +980,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
     unsigned short fieldActor=THING_ENDOFLIST;
     int wallOrnamentsVerified=0,outerFieldSide=0,splitSide=0;
     int oituProfile=0,mummyLane=0,singleCreature=0,centerField=0;
-    int mummyItems=0;
+    int mummyItems=0,distantArmour=0;
     unsigned drawCount=M11_GameView_GetDm1CreatureDrawCount();
     unsigned short fullGroup=0,pair=0;
     if(floorSensor && drawCount>=1 && drawCount<=4){
@@ -1002,6 +1023,13 @@ static int progressive_source_scope(const M11_GameViewState *view,
                 }
             }
             singleCreature=planned && drawCount==1 && !M11_GameView_GetDm1FloorItemDrawCount();
+            if(singleCreature && !shots && draw.creatureType==DM1_CREATURE_ANIMATED_ARMOUR &&
+               draw.depthIndex>=1 && m11_dm1_pc34_center_lane(view,draw.sourceMapX,
+                   draw.sourceMapY,draw.depthIndex)){
+                const struct CreatureAIState_Compat *actor=m11_dm1_pc34_single_active(view,
+                    draw.groupThing,draw.sourceMapIndex,draw.sourceMapX,draw.sourceMapY);
+                distantArmour=actor && m11_dm1_pc34_single_facing(actor,&draw,direction)>=0;
+            }
             if(planned && !M11_GameView_GetDm1FloorItemDrawCount() && draw.creatureType==14 &&
                ((drawCount==1 && draw.depthIndex==1) || (drawCount==2 && draw.depthIndex==2))){
                 M11_Dm1VexirkMember member;
@@ -1082,6 +1110,11 @@ static int progressive_source_scope(const M11_GameViewState *view,
          * slots cannot contribute pixels. Keep D4C and its neighbors
          * guarded even if they have no F0115 object row. */
         int outside=forward>4 || (forward>=2 && abs(side)>2);
+        /* F0128:8466–8542 visits at most D4L/R and D3L2/R2.
+         * These closed invisible pits have no Things. Keep open pits,
+         * all scheduled squares and every source writer guarded. */
+        if(distantArmour && outside && (forward==3 || forward==4) &&
+           square==0x44 && M11_GameView_GetF0115ViewSquareIndex(forward,side)<0)continue;
         /* F0128:8466-8542 has no D5 pass. A D4 outer pit
          * without a Thing list has no floor or content pass either. */
         if(spellPair && (forward>4 || (forward==4 && abs(side)>2 &&
@@ -1180,6 +1213,12 @@ static int progressive_source_scope(const M11_GameViewState *view,
         if(element==DUNGEON_ELEMENT_DOOR && (square&7u)>4u) return 0;
         unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(
             dungeon,things,view->world.party.mapIndex,x,y);
+        if(distantArmour && forward==5 && abs(side)==2 && element==DUNGEON_ELEMENT_CORRIDOR &&
+           THING_GET_TYPE(thing)==THING_TYPE_SENSOR &&
+           M11_GameView_GetF0115ViewSquareIndex(forward,side)<0){
+            if(!progressive_remote_armour_sensors(things,map,thing))return 0;
+            continue;
+        }
         int guard,frontOrnament=-1;
         for(guard=0;guard<64 && thing!=THING_NONE && thing!=THING_ENDOFLIST;guard++){
             unsigned type=THING_GET_TYPE(thing),index=THING_GET_INDEX(thing);
@@ -2028,6 +2067,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
              * so the two rows do not share a depth plane. */
             depth+=ordinal<2?0.25f:-0.25f;
         }
+        if(count==1)depth=m11_dm1_pc34_armour_depth(view,&draw,camera,depth);
         if(!dm1_modern_source_creature_from_pc34_rect(camera,depth,
                 draw.destinationX,draw.destinationY,(int)width,(int)height,
                 (uint8_t)draw.creatureType,&texture,&primitive))goto fail;
@@ -2207,26 +2247,9 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             }
             if(g==637 || g==866 || g==867)
                 primitive.sourceTrolinForm=DM1_TROLIN_REAR;
-        }else if(draw.creatureType==18){
-            /* G0219:1645, F0115:5321–5331 and F0460:907–926.
-             * The two swords cross in G646 alone. The side and rear
-             * frames use separate arm and leg poses. */
-            int g=draw.graphicsId;
-            primitive.creatureAttack=(float)(g==646 || g==884 || g==885);
-            /* The toe and the high tip of the swords are closer
-             * than the cuirass. Fit those extremes at D1. */
-            if(g==643 || g==646){
-                float row=primitive.height/89.0f;
-                primitive.height-=row*(g==643?4.0f:5.0f);
-                primitive.previousY=primitive.y+=row*(g==643?2.0f:0.75f);
-            }
-            if(g==644 || g==880 || g==881){
-                primitive.sourceArmourForm=DM1_ARMOUR_PROFILE;
-                primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
-            }
-            if(g==645 || g==882 || g==883)
-                primitive.sourceArmourForm=DM1_ARMOUR_REAR;
-        }else if(pairFirst)primitive.creatureAttack=draw.graphicsId==656?1.0f:0.0f;
+        }else if(draw.creatureType==DM1_CREATURE_ANIMATED_ARMOUR)
+            m11_dm1_pc34_armour_pose(&primitive,&draw);
+        else if(pairFirst)primitive.creatureAttack=draw.graphicsId==656?1.0f:0.0f;
         else for(int ai=0;ai<view->world.creatureAICount;ai++){
             const struct CreatureAIState_Compat *active=&view->world.creatureAI[ai];
             if(active->reserved0==(int)index &&
