@@ -4052,6 +4052,12 @@ static int prepare_scene_actors(
                 draws[count].width = CSB_V22_SHARED_TEXTURE_WIDTH;
                 draws[count].height = CSB_V22_SHARED_TEXTURE_HEIGHT;
                 draws[count].texture_id = state->shared_texture_id[asset];
+                if (group->creature_type == 14 && attack) {
+                    /* G630's yellow discharge occupies slot 3. The red
+                     * eyes and hands use slot 1 and retain ordinary lighting. */
+                    draws[count].emissive_bands = 1u << 3;
+                    draws[count].emissive_strength = 0.8f;
+                }
                 if (group->creature_type == 7) {
                     static const float cosine[4] = {-1, 0, 1, 0};
                     static const float sine[4] = {0, -1, 0, 1};

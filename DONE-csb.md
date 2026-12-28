@@ -17576,6 +17576,14 @@ timer injection remain unverified. Local effects remain deferred.
 
 ## CSB Modern G630 Vexirk discharge
 
+The Modern cast gives only the yellow discharge an emissive contribution.
+The red eyes and hands retain ordinary lighting. The fourth atlas band is
+reserved for the appended G630 sparks during a cast. The shared creature
+test checks every preceding body corner stays outside that band. Both F31
+original-media GL probes passed with the cast, flip and restoration checks.
+The emissive strength is a Modern interpretation. It does not create a
+physical light source or establish the original game's cast timing.
+
 ReDMCSB `DUNVIEW.C` G0219:1641 and F0115:5321-5346,5465-5468
 select the frontal cast and its flip for C14 (`DUNGEON.C` G0243:708).
 Both F31 editions decode G630 to 64 by 56 with index FNV-1a

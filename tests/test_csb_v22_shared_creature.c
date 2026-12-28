@@ -287,6 +287,9 @@ int main(void)
                         unsigned slot = mesh->vertices[index].material;
                         int rest = (int)(reference[i*8+3] * 4);
                         int cast = (int)(vertices[i*8+3] * 4);
+                        /* Only the appended G630 sparks use the emissive
+                         * fourth atlas band during a cast. */
+                        assert(cast != 3);
                         if (slot == 0) {
                             /* Only robe and overlap cross the belt rows.
                              * No rear triangle may span the front knot. */
