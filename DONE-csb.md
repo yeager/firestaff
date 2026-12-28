@@ -16633,3 +16633,12 @@ returns zero direct attack, so F0217 skips the champion damage call and
 leaves the random seed unchanged at impact. The F31E MINI fixture checks
 both source and destination, the centered C15 and its C25 event. The local
 accumulator suite passed. Potion impacts and non-corridor crossings remain open.
+
+## CSB F0266 closed-pit crossings
+
+F0366 admits closed pits, and F0267 checks F0266 before resolving movement.
+The bounded projectile crossing now accepts closed pits on either side of
+an adjacent corridor. The F31E MINI fixture failed on the closed-pit source
+case before the change and passed source/destination projectile cases with
+the pit on either side afterward. The accumulator suite passed. Open pits,
+teleporters, stairs and their transition chains remain unverified here.

@@ -25785,14 +25785,16 @@ static int test_original_f0266_party_crossing(const char *path)
     if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
         csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0)
         goto fail;
-    for (int scenario = 0; scenario < 15; ++scenario) {
-        int explosive = scenario >= 7;
+    for (int scenario = 0; scenario < 19; ++scenario) {
+        int closed_pit = scenario >= 15;
+        int explosive = scenario >= 7 && !closed_pit;
         int spell = explosive ? (scenario - 7) / 2 : 0;
         int subtype = spell == 1 ? PROJECTILE_SUBTYPE_LIGHTNING_BOLT :
             spell == 2 ? PROJECTILE_SUBTYPE_POISON_BOLT :
             spell == 3 ? PROJECTILE_SUBTYPE_POISON_CLOUD : PROJECTILE_SUBTYPE_FIREBALL;
-        int destination = explosive ? (scenario - 7) & 1 : scenario & 1;
-        int slime = scenario >= 2 && !explosive;
+        int destination = explosive ? (scenario - 7) & 1 :
+            closed_pit ? (scenario - 15) & 1 : scenario & 1;
+        int slime = scenario >= 2 && !explosive && !closed_pit;
         int pair = scenario >= 4 && scenario <= 6, same_square = scenario >= 5, grace = scenario == 6;
         if (pair) destination = 0;
         CSB_V1_RuntimeProfile p;
@@ -25838,6 +25840,11 @@ static int test_original_f0266_party_crossing(const char *path)
         if (csb_dungeon_move_thing_between_levels_default((uint16_t)weapon,
                 wl, wx, wy, wl, -1, 0) != 0) goto fail_current;
         csb_v1_dungeon_set_current_level(level);
+        if (closed_pit) {
+            int pit_x=x+(scenario < 17);
+            int offset=d.level_offsets[level]+pit_x*d.level_heights[level]+y;
+            d.raw_data[offset]=(uint8_t)((d.raw_data[offset]&0x10u)|0x40u);
+        }
         test_put_le16(d.raw_data, d.thing_data_bases[14], 0xfffe);
         c14 = 14 << 10;
         if (csb_dungeon_move_thing_between_levels_default((uint16_t)c14,
@@ -25925,7 +25932,7 @@ static int test_original_f0266_party_crossing(const char *path)
         /* Reload for the next independent crossing. */
         csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
         memset(&d,0,sizeof(d));
-        if (scenario < 14 &&
+        if (scenario < 18 &&
             (csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes)) != 0 ||
              csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
              csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0)) goto fail;
