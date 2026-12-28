@@ -112,6 +112,7 @@
 #include "theron_v1_startup_low_us_4b45.h"
 #include "theron_v1_startup_low_us_4b45_bitmap.h"
 #include "theron_v1_startup_low_us_4b64.h"
+#include "theron_v1_startup_low_us_4ba7.h"
 #include "theron_v1_startup_low_us_bb4b.h"
 #include "theron_v1_startup_low_us_c12c.h"
 #include "theron_v1_startup_low_us_c12c_restore.h"
@@ -7387,6 +7388,21 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (h->cpu.pc==0x452cu) {
                 b->startup_wait_resume=START_IDLE; b->startup_phase=START_WAIT;
             }
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* Resident sprite helper with a source-qualified inline descriptor. */
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            !b->startup_far_source.jp && b->startup_low_us_resume &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            ((h->cpu.pc>=0x4ba7u && h->cpu.pc<=0x4bfbu) ||
+             h->cpu.pc==0x4c40u || h->cpu.pc==0x4c41u) &&
+            theron_v1_startup_low_us_4ba7_frame(&h->bus)) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (!theron_v1_startup_low_us_4ba7_step(&h->bus,&h->cpu,&cycles) ||
+                !cycles) return boundary(b,0);
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;

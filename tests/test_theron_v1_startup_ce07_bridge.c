@@ -1,3 +1,4 @@
+#include "theron_v1_startup_low_us_4ba7.h"
 #include "theron_v1_startup_low_us_4b64.h"
 #include "theron_v1_startup_low_us_4b45_bitmap.h"
 #include "theron_v1_scene_jp_bios_glyph.h"
@@ -3379,6 +3380,20 @@ static void check_us_second_clip(const uint8_t *raw,size_t len,const char *md5,
         assert(theron_v1_startup_low_us_4b64_step(&bus,&cpu,&cycles) && cycles);
     assert(cpu.pc==0x4ba7 && cpu.sp==0xe3 && ram[0x1e5]==0x4b &&
         ram[0x1e4]==0x74 && cpu.y==0x4a && cpu.a==7);
+    /* The sprite helper patches its inline bitmap descriptor in RAM. */
+    memset(ram,0,sizeof ram);
+    memcpy(ram+0x1e2,outer,sizeof outer);
+    ram[0x1e4]=0x74; ram[0x1e5]=0x4b;
+    cpu=(TheronV1ColdCpu){.pc=0x4ba7,.sp=0xe3,.p=0,.a=7,.x=0xff,.y=0x4a};
+    ram[0x1e4]^=1;
+    assert(!theron_v1_startup_low_us_4ba7_step(&bus,&cpu,&cycles));
+    ram[0x1e4]^=1;
+    steps=0;
+    while(cpu.pc!=0x4bfb && cpu.pc!=0x4c40 && steps++<100)
+        assert(theron_v1_startup_low_us_4ba7_step(&bus,&cpu,&cycles) && cycles);
+    assert(steps<100 && cpu.sp==0xe2);
+    uint8_t patched=0;
+    assert(theron_v1_scene_cold_bus_read(&bus,0x4c00,&patched) && patched==0x4a);
     /* $C1FD jumps to $59A5 with the original caller frame on the stack. */
     memset(ram,0,sizeof ram);
     memcpy(ram+0x1e2,outer,sizeof outer);

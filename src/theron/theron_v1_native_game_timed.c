@@ -867,7 +867,8 @@ static bool scene_command_tii_begin(TheronV1NativeGameTimed *g,
         return true;
     }
     bool init_copy=g->scene_init_active && !g->scene_init.inner &&
-        g->scene_init.target==0xc141u && pc==0xc14fu;
+        g->scene_init.target==0xc141u && pc==0xc14fu &&
+        g->scene_phase!=72u;
     bool slot_copy=g->scene_phase==81u && g->pose_far.caller==0x5d5cu &&
         !g->pose_far.phase && pc==0xc14fu;
     if (g->scene_tii.active || (!init_copy && !slot_copy && !g->scene_command_reference_active) ||
@@ -1880,6 +1881,23 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 g->scene_main_waiting=true;
                 g->scene_main_resume_pc=cpu->pc;
                 g->scene_main_resume_sp=cpu->sp;
+            } else if (r==THERON_MAIN_INIT_STEP && initial_pc==0xc44au &&
+                cpu->pc==0xc44cu && g->scene_init_source.wrapper_pc==0x45ddu &&
+                g->scene_init.target==0xc141u && !g->scene_init.inner) {
+                static const uint8_t frame[]={
+                    0x4d,0xc1,0x77,0x45,0x21,0x46,0x69,0x89,0x5d,0x09,0x42,0x3f,0x40
+                };
+                uint8_t v;
+                if (!g->scene_chain_enabled || cpu->sp!=0xf2u ||
+                    bus->mpr[2]!=0x68u || bus->mpr[6]!=0x6eu) goto fault;
+                for (unsigned i=0;i<sizeof frame;i++)
+                    if (!theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x21f3u+i),&v) ||
+                        v!=frame[i]) goto fault;
+                /* The initializer's alternate exit uses the command's
+                 * bit test and timed copy with this outer frame live. */
+                g->scene_init_subphase=15u;
+                g->scene_command_reference_active=true;
+                g->scene_phase=71u;
             } else if (r==THERON_MAIN_INIT_STEP && initial_pc==0xc44au &&
                 cpu->pc==0xc44cu) {
                 g->scene_main_waiting=true;
