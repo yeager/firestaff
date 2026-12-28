@@ -19157,3 +19157,15 @@ G573 samples before lighting. Strict geometry checks verified ten closed
 volumes. F31E/J floor and fixed-flight tests passed on default and
 software GL and restored the near model exactly after the distance cut.
 Natural throws and oblique close views remain open.
+
+## CSB F31J Tsugaru route correction
+
+An older private route labeled Japanese had toggled the initially
+Japanese menu to English. Its crop matched F31E and cannot establish
+F31J parity. A fresh Japanese run retained the Japanese menu and used
+the lower movement controls. The 30 captured poses were confirmed
+against the F31J RAM words at 0x904E6. Native re-exports matched all
+913,920 viewport pixels, with no nonuniform scaled blocks. The F31E
+re-export also matched its 30 recorded poses. These checks establish
+fixed-pose raster parity under the captured lighting, not movement
+timing or Modern shading parity. Captures and RAM remain private.

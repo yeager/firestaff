@@ -41,9 +41,16 @@ Confirm the pose against movement before reusing them.
 The 2× captures use viewport origins (0,106) for F31E and (0,102)
 for F31J. The Japanese movement controls are lower on the screen.
 Capture the language-selected game, and crop the native Firestaff
-frame at its edition's viewport origin before comparing. Both routes
-matched all 913,920 logical pixels each, with no nonuniform 2× blocks.
-These comparisons cover the recorded lighting and route only.
+frame at its edition's viewport origin before comparing.
+
+The older directory labeled as a Japanese route contained English
+frames after the language toggle. Its frames must not be used as F31J
+evidence. A new Tsugaru run kept the Japanese menu selected and used
+the Japanese movement controls. All 30 RAM-verified F31J poses matched
+the current native raster, with zero differing pixels out of 913,920
+and zero nonuniform blocks. The English route also matched 913,920
+pixels on re-export using its recorded poses. These checks cover the
+recorded lighting and camera poses, and do not test movement timing.
 
 ## Batch comparison
 
