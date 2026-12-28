@@ -1132,6 +1132,36 @@ int csb_v22_choker_textures(const uint8_t palette[16][3], uint8_t *color,
     return blade_palette(palette, color, detail, capacity, indices, roughness);
 }
 
+/* ReDMCSB DUNGEON.C G0237:254 maps junk 46 to aspect 73.
+ * DUNVIEW.C G0209:1497 adds 74 to M612 for G572. F0142:1226
+ * retains this aspect in flight. M564 entry 137 names the Rabbit's Foot. */
+#include "csb_v22_rabbit_foot_mesh.inc"
+
+int csb_v22_rabbit_foot_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(rabbit_foot_faces)/sizeof(rabbit_foot_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        float *triangle = vertices+i*24u;
+        sword_triangle(triangle, rabbit_foot_points[rabbit_foot_faces[i].a],
+                       rabbit_foot_points[rabbit_foot_faces[i].b],
+                       rabbit_foot_points[rabbit_foot_faces[i].c], 0);
+        /* Split each metal-mask band into two 16-texel palette strips. */
+        for (int j = 0; j < 3; ++j)
+            triangle[j*8+3] = 0.125f*rabbit_foot_faces[i].material + 0.5f*triangle[j*8+3];
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_rabbit_foot_textures(const uint8_t palette[16][3], uint8_t *color,
+                                 uint8_t *detail, size_t capacity)
+{
+    static const int indices[8] = {15,13,0,0,11,11,11,11};
+    static const uint8_t roughness[8] = {213,195,180,180,95,71,71,71};
+    return blade_palette(palette, color, detail, capacity, indices, roughness);
+}
+
 /* Bob-authored geometry follows F31 bitmap 532. The editable source and
  * deterministic export live in tools/csb_models. */
 #include "csb_v22_morningstar_mesh.inc"

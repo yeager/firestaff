@@ -8586,12 +8586,12 @@ int main(int argc, char **argv)
                 projectile.projectile_slot = 0x2800u;
                 static const int subtypes[] = {
                     6, 7, 8, 9, 17, 0, 26, 27, 28, 1, 2, 3,
-                    29, 30, 31, 32, 33, 34, 35, 36, 50, 49, 48, 30, 28, 25, 4, 18, 32
+                    29, 30, 31, 32, 33, 34, 35, 36, 50, 49, 48, 46, 30, 28, 25, 4, 18, 32
                 };
                 for (int variant = 0; variant < (int)(sizeof(subtypes)/sizeof(subtypes[0])); ++variant) {
                     int subtype = subtypes[variant];
                     int scroll = variant == 5;
-                    int shield = variant >= 23;
+                    int shield = variant >= 24;
                     int old_base7 = dungeon.thing_data_bases[7];
                     int old_count7 = dungeon.thing_type_counts[7];
                     int old_base6 = dungeon.thing_data_bases[6];
@@ -9234,6 +9234,11 @@ int main(int argc, char **argv)
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                             type, subtype) != 574 || changed < 20u) goto cleanup;
                     printf("CSB V2.2 F31 Choker viewport: changed=%zu\n", changed);
+                }
+                if (type == 10 && subtype == 46) {
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 572 || changed < 20u) goto cleanup;
+                    printf("CSB V2.2 F31 Rabbit foot viewport: changed=%zu\n", changed);
                 }
                 if (type == 5 && subtype == 16) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(

@@ -15270,3 +15270,9 @@ suite and 34 F31E/J controlled probes passed. Same-cell chains remain guarded.
 
 Three runtime route suffixes matched fresh Tsugaru captures at 91,392
 pixels. The focused original-media route test passed.
+
+## CSB G572 Rabbit's Foot
+
+GPT-6.3 Astra authored the Bob charm from both original contours. Geometry,
+export, original floor and staged flight passed on default and software GL.
+The shape and finish are inferred. Natural throws and close views remain open.

@@ -4816,3 +4816,7 @@ Inspect the case and clasp during natural throws and close views.
 ## CSB G574 Choker review
 
 Inspect the setting in close views and natural throws.
+
+## CSB G572 Rabbit's Foot review
+
+Inspect the charm in close views and natural throws.

@@ -1115,6 +1115,37 @@ int main(void)
     for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[choker_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[3*64+3] < detail[4*64+3] && detail[4*64+3] < detail[3]);
+    assert(!csb_v22_rabbit_foot_build(front, 1, &n));
+    assert(csb_v22_rabbit_foot_build(front, capacity, &n) && n == 5328);
+    assert(!csb_v22_rabbit_foot_build(front, (size_t)n*8u-1, &n));
+    unsigned foot_bands = 0, foot_parts = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        float column = 7.5f + v[0]*82/0.9f;
+        float row = 3 + v[2]*82/0.9f;
+        unsigned band = (unsigned)(8*v[3]);
+        foot_bands |= 1u << band;
+        if (band == 5) {
+            assert(column > 9 && row < 2);
+            if (column > 11) foot_parts |= 1u;
+        } else if (band == 4) {
+            assert(column > 6 && row < 4);
+            if (row > 3) foot_parts |= 2u;
+        } else {
+            if (row > 6 && column < 4) foot_parts |= 4u;
+            if (row < 2 && column > 5) foot_parts |= 8u;
+        }
+    }
+    assert(foot_bands == 0x37 && foot_parts == 15);
+    assert(!csb_v22_rabbit_foot_textures(palette, color, detail, 1));
+    assert(csb_v22_rabbit_foot_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    const int foot_indices[] = {15,13,0,0,11,11,11,11};
+    for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
+        assert(color[i*64+c] == (uint8_t)(palette[foot_indices[i]][c]*255.0f/63.0f+0.5f));
+    assert(detail[5*64+3] < detail[4*64+3] && detail[4*64+3] < detail[3]);
     assert(!csb_v22_mace_build(front, 1, &n));
     assert(csb_v22_mace_build(front, capacity, &n) && n == 5916);
     assert(!csb_v22_mace_build(front, (size_t)n*8u-1, &n));

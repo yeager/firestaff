@@ -15,7 +15,8 @@ def main():
                                  "stick", "throwing_star", "dart", "flamitt", "crossbow",
                                  "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword", "mace",
                                  "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn", "wand", "ring",
-                                 "complete_staff", "magnifier", "lock_picks", "choker"))
+                                 "complete_staff", "magnifier", "lock_picks", "choker",
+                                 "rabbit_foot"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -78,6 +79,8 @@ def main():
         materials = {"casebody": 0, "strap": 3, "stud": 4}
     elif model == "choker":
         materials = {"back": 0, "front": 1, "stone": 2, "bars": 4}
+    elif model == "rabbit_foot":
+        materials = {"paw": 0, "cap": 4, "loop": 5}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -167,6 +170,19 @@ def main():
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
                         if x < -2.35 and z < 2.45 and y > 2.8:
                             band = 3
+                    elif model == "rabbit_foot":
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        # Dark upper edge and pale grey folds on white fur.
+                        side = z+0.5*x
+                        if side < -2.45 or (1 < x < 1.94 and z < -2.67):
+                            band = 2
+                        elif x > -0.94 and z < -1.55 and material == 0:
+                            band = 4
+                        elif material == 0:
+                            band = int(side < -2.29 or side > 0.81 or
+                                       (y < 2.8 and z < 1.4) or x > -0.02)
+                        elif material == 4 and x < 1 and z > -1.42:
+                            band = 1
                     elif model == "wand":
                         # Black tips, dark wood and the two bright G530 collars.
                         column = 10.5+(p[0]+q[0]+r[0])/3
