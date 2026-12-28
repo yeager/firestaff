@@ -4703,3 +4703,9 @@ encounter comparison.
 ## CSB G545 and G515 flight review
 
 Compare the Slayer vanes and Arrow feather strips in natural flight.
+
+## CSB Modern higher-resolution environment review
+
+Measure uncached palette changes and startup on slower CPUs. Inspect
+rough and polished reflections in natural scenes on 4K displays.
+The lighting study remains bounded to a 256×128 input PFM.

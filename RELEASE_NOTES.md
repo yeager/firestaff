@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern uses a higher-resolution HDR environment and GGX prefilter.
 - CSB Modern adds separate sculpted Slayer and Arrow models.
 - CSB resolves bounded centered self-target teleporter rotations.
 - CSB Modern filters wall visibility candidates per torch.

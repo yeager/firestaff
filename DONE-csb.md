@@ -14788,3 +14788,18 @@ original aspect after excluding the shadow. Geometry and reproducible
 export checks passed. F31E/J Modern GL passed on default and software
 GL with the controlled floor and flight paths. Natural flight and close
 views remain open.
+
+## CSB Modern environment resolution
+
+The HDRI and source-light environment now use 128×64 texels, with seven
+GGX prefilter levels through 2×1. The 256×128 PFM is integrated over
+2×2 source footprints in solid angle. The shader roughness mapping
+matches the seven levels.
+
+New CTest checks cover every bundled PFM footprint, constant irradiance,
+hemisphere response, prefilter bounds and invalid input preservation.
+F31E/J Modern GL passed with the bundled HDRI on default and software GL.
+An isolated O2 CPU run measured about 92 ms for diffuse convolution and
+8 ms for specular prefiltering, versus 6 ms and 2 ms at 64×32.
+The renderer caches four environments and prewarms source light rows.
+Dynamic uncached palette changes may still incur this startup cost.

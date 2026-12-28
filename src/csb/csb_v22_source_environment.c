@@ -7,7 +7,7 @@
 int csb_v22_source_environment_load_pfm(
     const char *path, float *output_rgb, size_t output_count)
 {
-    enum { width = 256, height = 128, factor = 4 };
+    enum { width = 256, height = 128, factor = width / CSB_V22_ENV_WIDTH };
     float next[CSB_V22_ENV_FLOATS] = {0};
     float weights[CSB_V22_ENV_HEIGHT] = {0};
     uint8_t row[width * 3 * 4];
@@ -15,6 +15,9 @@ int csb_v22_source_environment_load_pfm(
     FILE *file;
     int ok = 0;
     _Static_assert(sizeof(float) == 4, "PFM requires 32-bit float");
+    _Static_assert(width % CSB_V22_ENV_WIDTH == 0 &&
+                   height == CSB_V22_ENV_HEIGHT * factor,
+                   "PFM and environment must have matching integer scales");
     if (!path || !output_rgb || output_count < CSB_V22_ENV_FLOATS ||
         !(file = fopen(path, "rb"))) return 0;
     /* Accept only the fixed study format, including its little-endian

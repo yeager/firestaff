@@ -8135,6 +8135,17 @@ if(BUILD_TESTING)
         target_compile_options(test_csb_v22_render_extent PRIVATE -UNDEBUG)
     endif()
     add_test(NAME csb_v22_render_extent COMMAND test_csb_v22_render_extent)
+    foreach(_environment_test IN ITEMS irradiance prefilter)
+        add_executable(test_csb_v22_source_${_environment_test}
+            tests/test_csb_v22_source_${_environment_test}.c)
+        target_link_libraries(test_csb_v22_source_${_environment_test} PRIVATE firestaff_csb_v2)
+        add_test(NAME csb_v22_source_${_environment_test}
+            COMMAND test_csb_v22_source_${_environment_test})
+    endforeach()
+    add_executable(test_csb_v22_source_pfm tests/test_csb_v22_source_pfm.c)
+    target_link_libraries(test_csb_v22_source_pfm PRIVATE firestaff_csb_v2)
+    add_test(NAME csb_v22_source_pfm COMMAND test_csb_v22_source_pfm
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets-v2/environment/shared-dungeon-hdri-v1/dungeon-light.pfm")
     add_executable(test_csb_v22_dynamic_scale tests/test_csb_v22_dynamic_scale.c)
     target_include_directories(test_csb_v22_dynamic_scale PRIVATE include)
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")

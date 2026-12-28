@@ -23,6 +23,8 @@ _Static_assert(CSB_V22_WALL_UBO_MAX_MASKS == 186, "Update the mask shader bound"
 _Static_assert(CSB_V22_TORCH_MASK_WORDS == 12 &&
                CSB_V22_TORCH_MASK_LIGHTS == CSB_V22_GL_MAX_ACTORS,
                "Update the torch wall mask shader layout");
+_Static_assert(CSB_V22_ENV_PREFILTER_LEVELS == 7,
+               "Update the environment roughness shader scale");
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -556,7 +558,7 @@ static const char scene_fragment_source[] =
     "*vec3(1.0,0.36,0.08)*power;}}\n"
     "vec3 env_d=texture(diffuse_irradiance,env_uv(n)).rgb;\n"
     "vec3 env_s=textureLod(environment_map,env_uv(reflect(-v,n)),"
-    "rough*5.0*reflection_blur).rgb;\n"
+    "rough*6.0*reflection_blur).rgb;\n"
     "vec2 brdf=texture(brdf_lut,vec2(nv,rough)).rg;\n"
     "vec3 env_f=mix(f,f0*brdf.x+brdf.y,integrated_reflection);\n"
     "radiance+=albedo*(1.0-metal)*0.96*env_d*diffuse_ibl_strength*ao+"
@@ -1188,7 +1190,7 @@ int csb_v22_gl_renderer_create_scaled(
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 5);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, CSB_V22_ENV_PREFILTER_LEVELS - 1);
     glActiveTexture(GL_TEXTURE3);
     upload_texture(state->irradiance, GL_RGB16F,
                    CSB_V22_ENV_WIDTH, CSB_V22_ENV_HEIGHT,
