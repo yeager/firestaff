@@ -312,68 +312,28 @@ static void test_v1_passthrough(void) {
     CHECK_INT("unknown mode preserves y", y, 50);
 }
 
-/* Negative source coordinates must clamp to 0, and source coordinates
- * at or beyond 319 / 199 must clamp to the active presented extent
- * minus 1. Without this clamp a source touch overlay that walks off
- * the dungeon viewport would jump to a wildly wrong presented point
- * (e.g. negative x multiplied by the V22 scale = a huge positive
- * value, which then triggers the overflow clamp in the inverse
- * direction). */
+/* Out-of-range source coordinates select the center of the nearest
+ * valid source cell. This survives a second presentation transform. */
 static void test_negative_and_overflow_source_clamps(void) {
-    int x, y;
-
-    /* V20 negative src: must clamp to 0 (the V20 surface is 640x400). */
-    x = -10; y = -5;
-    CHECK(M11_MapSourcePointToPresentedForPresentation(
-              M12_PRESENTATION_V20_FILTERED, 640, 400, &x, &y) == 1);
-    CHECK_INT("V20 negative src x clamps to 0", x, 0);
-    CHECK_INT("V20 negative src y clamps to 0", y, 0);
-
-    /* V21 negative src: must clamp to 0 on a 1920x1080 surface. */
-    x = -1; y = -1;
-    CHECK(M11_MapSourcePointToPresentedForPresentation(
-              M12_PRESENTATION_V21_UPSCALED, 1920, 1080, &x, &y) == 1);
-    CHECK_INT("V21 negative src x clamps to 0", x, 0);
-    CHECK_INT("V21 negative src y clamps to 0", y, 0);
-
-    /* V22 negative src: must clamp to 0 on a 4K surface. */
-    x = -1; y = -1;
-    CHECK(M11_MapSourcePointToPresentedForPresentation(
-              M12_PRESENTATION_V22_MODERN, 3840, 2160, &x, &y) == 1);
-    CHECK_INT("V22 negative src x clamps to 0", x, 0);
-    CHECK_INT("V22 negative src y clamps to 0", y, 0);
-
-    /* Source (320, 200) is one past the source max (319, 199); the
-     * pre-multiply source clamp catches it to (319, 199), then
-     * integer-truncating division produces (319 * 640 / 320 = 638,
-     * 199 * 400 / 200 = 398). The post-multiply clamp at the V20
-     * extent is intentionally lax because the inverse helper still
-     * maps presented 638 back to source 319 (638 * 320 / 640 = 319
-     * exact), so the symmetry round-trip contract holds. */
-    x = 320; y = 200;
-    CHECK(M11_MapSourcePointToPresentedForPresentation(
-              M12_PRESENTATION_V20_FILTERED, 640, 400, &x, &y) == 1);
-    CHECK_INT("V20 overflow src x clamps to 638 (319*2 integer-rounded)", x, 638);
-    CHECK_INT("V20 overflow src y clamps to 398 (199*2 integer-rounded)", y, 398);
-
-    /* Source (1e6, 1e6) overflows into the pre-multiply clamp to
-     * (319, 199); V21 1920x1080 produces (319 * 6 = 1914,
-     * 199 * 5.4 = 1074.6 -> 1074). */
-    x = 1000000; y = 1000000;
-    CHECK(M11_MapSourcePointToPresentedForPresentation(
-              M12_PRESENTATION_V21_UPSCALED, 1920, 1080, &x, &y) == 1);
-    CHECK_INT("V21 overflow src x clamps to 1914 (319*6 integer-rounded)", x, 1914);
-    CHECK_INT("V21 overflow src y clamps to 1074 (199*1080/200 trunc)", y, 1074);
-
-    /* V22 4K: source (1000000, 1000000) must clamp via the source-side
-     * pre-multiply clamp to (319, 199) first, then scale to (3828,
-     * 2149). The pre-multiply clamp keeps the `src * targetW` step
-     * safe from int overflow on 4K presentations. */
-    x = 1000000; y = 1000000;
-    CHECK(M11_MapSourcePointToPresentedForPresentation(
-              M12_PRESENTATION_V22_MODERN, 3840, 2160, &x, &y) == 1);
-    CHECK_INT("V22 4K overflow src x clamps via pre-multiply (319*12)", x, 3828);
-    CHECK_INT("V22 4K overflow src y clamps via pre-multiply (199*10.8)", y, 2149);
+    static const struct {
+        int mode, width, height, first_x, first_y, last_x, last_y;
+    } cases[] = {
+        {M12_PRESENTATION_V20_FILTERED, 640, 400, 0, 0, 638, 398},
+        {M12_PRESENTATION_V21_UPSCALED, 1920, 1080, 2, 2, 1916, 1077},
+        {M12_PRESENTATION_V22_MODERN, 3840, 2160, 5, 5, 3833, 2154}
+    };
+    for (unsigned i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        int x = -10, y = -5;
+        CHECK(M11_MapSourcePointToPresentedForPresentation(
+            cases[i].mode, cases[i].width, cases[i].height, &x, &y) == 1);
+        CHECK_INT("first cell x", x, cases[i].first_x);
+        CHECK_INT("first cell y", y, cases[i].first_y);
+        x = 1000000; y = 1000000;
+        CHECK(M11_MapSourcePointToPresentedForPresentation(
+            cases[i].mode, cases[i].width, cases[i].height, &x, &y) == 1);
+        CHECK_INT("last cell x", x, cases[i].last_x);
+        CHECK_INT("last cell y", y, cases[i].last_y);
+    }
 }
 
 /* Determinism contract: a given (mode, w, h, src_x, src_y) tuple must
@@ -456,58 +416,32 @@ static void test_null_output_pointer(void) {
               1);
 }
 
-/* The source-to-screen direction must scale cleanly into every
- * presentation extent the user can select in M12, including the
- * integer-multiple / aspect-mismatched extents. Pin a few canaries so
- * a regression that mis-scales by an off-by-one or drops a row lands
- * a clean FAIL. */
+/* Source cell centers remain inside the selected cell at each extent. */
 static void test_user_selected_extent_scaling(void) {
-    int x, y;
-
-    /* 1280x800 (16:10, exact 4x source scale). Source (160, 100)
-     * (geometric center) -> presented (640, 400). */
-    x = 160; y = 100;
-    CHECK(M11_MapSourcePointToPresentedForPresentation(
-              M12_PRESENTATION_V21_UPSCALED, 1280, 800, &x, &y) == 1);
-    CHECK_INT("V21 1280x800 center x", x, 640);
-    CHECK_INT("V21 1280x800 center y", y, 400);
-
-    /* 1920x1080 (16:9, exact 6x source x / 5.4x source y). Source
-     * center (160, 100) -> presented (960, 540). */
-    x = 160; y = 100;
-    CHECK(M11_MapSourcePointToPresentedForPresentation(
-              M12_PRESENTATION_V21_UPSCALED, 1920, 1080, &x, &y) == 1);
-    CHECK_INT("V21 1920x1080 center x", x, 960);
-    CHECK_INT("V21 1920x1080 center y", y, 540);
-
-    /* 3840x2160 (16:9, 4K, exact 12x source x / 10.8x source y).
-     * Source center (160, 100) -> presented (1920, 1080). */
-    x = 160; y = 100;
-    CHECK(M11_MapSourcePointToPresentedForPresentation(
-              M12_PRESENTATION_V22_MODERN, 3840, 2160, &x, &y) == 1);
-    CHECK_INT("V22 4K center x", x, 1920);
-    CHECK_INT("V22 4K center y", y, 1080);
-
-    /* V22 top-row source (y == 0) must land on the top of the
-     * presented extent (y == 0) so a touch overlay at the dungeon
-     * viewport top still routes to the HUD. */
-    x = 80; y = 0;
-    CHECK(M11_MapSourcePointToPresentedForPresentation(
-              M12_PRESENTATION_V22_MODERN, 3840, 2160, &x, &y) == 1);
-    CHECK_INT("V22 4K top-row y maps to 0", y, 0);
-
-    /* V22 bottom-row source (y == 199) must land on or just above
-     * the bottom of the presented extent. Integer truncation of
-     * `199 * 2160 / 200 = 2149` means the presented y is one short
-     * of 2159; the runtime clamp is intentionally lax because the
-     * inverse helper still maps presented 2149 back to source 199
-     * (2149 * 200 / 2160 = 198.9... -> 198, which is why the
-     * symmetry test above uses a ±1 pixel tolerance rather than
-     * demanding exact identity on the edges). */
-    x = 80; y = 199;
-    CHECK(M11_MapSourcePointToPresentedForPresentation(
-              M12_PRESENTATION_V22_MODERN, 3840, 2160, &x, &y) == 1);
-    CHECK_INT("V22 4K bottom-row y maps to 2149 (199*2160/200 trunc)", y, 2149);
+    static const struct {
+        int mode, width, height, center_x, center_y;
+    } cases[] = {
+        {M12_PRESENTATION_V21_UPSCALED, 1280, 800, 641, 401},
+        {M12_PRESENTATION_V21_UPSCALED, 1920, 1080, 962, 542},
+        {M12_PRESENTATION_V22_MODERN, 3840, 2160, 1925, 1085}
+    };
+    for (unsigned i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        int x = 160, y = 100;
+        CHECK(M11_MapSourcePointToPresentedForPresentation(
+            cases[i].mode, cases[i].width, cases[i].height, &x, &y) == 1);
+        CHECK_INT("center cell x", x, cases[i].center_x);
+        CHECK_INT("center cell y", y, cases[i].center_y);
+    }
+    {
+        int x = 80, y = 0;
+        CHECK(M11_MapSourcePointToPresentedForPresentation(
+            M12_PRESENTATION_V22_MODERN, 3840, 2160, &x, &y) == 1);
+        CHECK_INT("first row cell center", y, 5);
+        y = 199;
+        CHECK(M11_MapSourcePointToPresentedForPresentation(
+            M12_PRESENTATION_V22_MODERN, 3840, 2160, &x, &y) == 1);
+        CHECK_INT("last row cell center", y, 2154);
+    }
 }
 
 int main(void) {
