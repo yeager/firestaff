@@ -15889,11 +15889,21 @@ static int csb_v1_runtime_resolve_projectile_impact_f0216(
     void *opaque, const struct ProjectileInstance_Compat *projectile,
     int impact_target, struct RngState_Compat *rng,
     DM1ProjectileImpactReceipt_Compat *out_receipt);
+static int csb_v1_runtime_projectile_has_f0216_source(
+    CSB_V1_VariantId variant_id,
+    const struct ProjectileInstance_Compat *projectile,
+    const CSB_V1_DungeonData *dungeon);
 
 /* ReDMCSB PROJEXPL.C F0218 scans C14s at the exact current square/cell and
  * resolves F0217 before C38 commits a quarter-creature cell change. Return
  * 1 when the group died, 2 after F0190 compacted a survivor, 0 when there was
  * no impact/only damage, and -1 for a stale or malformed owner. */
+enum {
+    CSB_IMPACT_LEGACY = 0,
+    CSB_IMPACT_F0216_REQUIRED = 1,
+    CSB_IMPACT_F0216_IF_OWNED = 2
+};
+
 static int csb_v1_runtime_f0218_group_cell_impacts_selected(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_DispatchRecord_V1 *record,
@@ -16002,7 +16012,13 @@ static int csb_v1_runtime_f0218_group_cell_impacts_selected(
          * source's direct F0217 current-cell collision check. */
         impact_projectile.firstMoveGraceFlag = 0;
         if (!profile->csbwin_random_seed_valid) return -1;
-        if (source_aware) {
+        /* F0266 calls F0217 directly for each C14. Resolve the real
+         * F0216 source independently for every owned projectile, including
+         * mixed source/destination scans. Mode 1 requires ownership;
+         * mode 2 retains the old approximation for unowned test fixtures. */
+        if (source_aware == CSB_IMPACT_F0216_REQUIRED ||
+            (source_aware == CSB_IMPACT_F0216_IF_OWNED && csb_v1_runtime_projectile_has_f0216_source(
+                profile->variant_id, projectile, dungeon))) {
             /* F0217:535 calls F0216 before F0190. Keep its G0349 draws
              * in the same stream as damage and subsequent C15 bursts. */
             CSB_V1_F0216ProjectileImpactContext context;
@@ -16140,7 +16156,7 @@ static int csb_v1_runtime_f0218_group_cell_impacts_at(
 {
     return csb_v1_runtime_f0218_group_cell_impacts_selected(profile, record,
         group_thing, group_record, creature_count, creature_index, creature_cell,
-        projectile_x, projectile_y, projectile_cell, -1, 0);
+        projectile_x, projectile_y, projectile_cell, -1, CSB_IMPACT_LEGACY);
 }
 
 /* Ordinary F0218 checks the projectile and creature in the same square.
@@ -46517,7 +46533,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             profile, &impact_record, group, group_record,
             (int)((csb_v1_runtime_read_u16(group_record + 14) >> 5) & 3u) + 1,
             0, source_projectile_cell, x, y, source_projectile_cell, -1,
-            mixed_fireball) : -1;
+            mixed_fireball ? CSB_IMPACT_F0216_REQUIRED : CSB_IMPACT_F0216_IF_OWNED) : -1;
         if (impact < 0) {
             memcpy(d->raw_data, raw_before, (size_t)d->raw_size);
             *profile = *before;
@@ -46544,7 +46560,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             if (!g) impact = -1;
             else impact = csb_v1_runtime_f0218_group_cell_impacts_selected(
                 profile, &impact_record, group, g, count, 0, cell, x, y, cell,
-                source_pair_slots[i], mixed_fireball);
+                source_pair_slots[i], mixed_fireball ? CSB_IMPACT_F0216_REQUIRED : CSB_IMPACT_F0216_IF_OWNED);
             if (impact < 0) {
                 memcpy(d->raw_data, raw_before, (size_t)d->raw_size);
                 *profile = *before;
@@ -46569,7 +46585,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             profile, &impact_record, group, group_record,
             intermediary_creature_count, intermediary_creature_index,
             intermediary_source_cell, nx, ny, destination_projectile_cell, -1,
-            mixed_fireball) : -1;
+            mixed_fireball ? CSB_IMPACT_F0216_REQUIRED : CSB_IMPACT_F0216_IF_OWNED) : -1;
         if (impact < 0) {
             memcpy(d->raw_data, raw_before, (size_t)d->raw_size);
             *profile = *before;
@@ -46600,7 +46616,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
                     cell == ((primary + 2) & 3) ? ((primary + 1) & 3) : -1;
                 if (source_cell >= 0) impact = csb_v1_runtime_f0218_group_cell_impacts_selected(
                     profile, &impact_record, group, g, count, 0, source_cell, nx, ny, cell,
-                    destination_pair_slots[i], mixed_fireball);
+                    destination_pair_slots[i], mixed_fireball ? CSB_IMPACT_F0216_REQUIRED : CSB_IMPACT_F0216_IF_OWNED);
             }
             if (impact < 0) {
                 memcpy(d->raw_data, raw_before, (size_t)d->raw_size);

@@ -27454,7 +27454,7 @@ fail:
 
 /* MOVESENS.C F0266 scans source before destination. Use a real C04
  * and original corridor pair, with controlled C49s in the original slots. */
-static int test_original_f0266_kinetic_fireball(const char *path)
+static int test_original_f0266_kinetic_fireball(const char *path, int kinetic_pair)
 {
     CSB_V1_DungeonData d;
     CSB_V1_F0175GroupThingReceiptPc34 group;
@@ -27489,7 +27489,8 @@ static int test_original_f0266_kinetic_fireball(const char *path)
     }
     if (level < 0) goto done;
     csb_v1_dungeon_set_current(&d);
-    int weapon = -1;
+    int weapon = -1, second_weapon = -1;
+    uint32_t expected_seed = 6;
     csb_v1_dungeon_set_current_level(level);
     /* C05s may be inside containers. Copy an original record to a free
      * C05 slot, preserving the original container's ownership. */
@@ -27504,6 +27505,15 @@ static int test_original_f0266_kinetic_fireball(const char *path)
         memcpy(d.raw_data + (dest - d.raw_data) + 2, source + 2, (size_t)size - 2);
         test_put_le16(d.raw_data, (int)(dest - d.raw_data), THING_ENDOFLIST);
         weapon = free_thing;
+        if (kinetic_pair) {
+            uint16_t second = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 5, NULL, NULL);
+            const uint8_t *second_record = csb_v1_dungeon_get_thing_record(
+                &d, second, NULL, NULL, NULL);
+            if (!second_record || second == 0xffffu || second == free_thing) goto done;
+            memcpy(d.raw_data + (second_record - d.raw_data) + 2, source + 2, (size_t)size - 2);
+            test_put_le16(d.raw_data, (int)(second_record - d.raw_data), THING_ENDOFLIST);
+            second_weapon = second;
+        }
     }
     if (csb_dungeon_move_thing_between_levels_default(group.group_thing,
             level, gx, gy, level, x, y) != 0) goto done;
@@ -27539,47 +27549,76 @@ static int test_original_f0266_kinetic_fireball(const char *path)
         if (csb_dungeon_move_thing_between_levels_default(thing, level, -1, 0,
                 level, x+i, y) != 0) goto cleanup;
         input.mapX = x+i; input.cell = i ? 0 : 1;
-        input.category = i ? PROJECTILE_CATEGORY_MAGICAL : PROJECTILE_CATEGORY_KINETIC;
-        input.subtype = i ? PROJECTILE_SUBTYPE_FIREBALL : PROJECTILE_SUBTYPE_KINETIC_ARROW;
-        input.associatedThing = i ? 0xff80 : weapon;
+        input.category = i && !kinetic_pair ? PROJECTILE_CATEGORY_MAGICAL : PROJECTILE_CATEGORY_KINETIC;
+        input.subtype = i && !kinetic_pair ? PROJECTILE_SUBTYPE_FIREBALL : PROJECTILE_SUBTYPE_KINETIC_ARROW;
+        input.associatedThing = i ? (kinetic_pair ? second_weapon : 0xff80) : weapon;
         if (!F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &slot, &first) ||
             slot != index) goto cleanup;
         slots[i] = slot;
         queue_projectile_move_event(&p, &first);
     }
-    /* Reject corrupt source and destination Slot identities before F0266
-     * changes the original dungeon, RNG, events, or group. */
-    {
-        uint8_t *before = malloc((size_t)d.raw_size);
-        if (!before) goto cleanup;
-        memcpy(before, d.raw_data, (size_t)d.raw_size);
-        for (int bad = 0; bad < 2; ++bad) {
-            struct ProjectileInstance_Compat *owner = &p.projectiles.entries[slots[bad]];
-            int saved = owner->reserved1;
-            owner->reserved1 = bad ? 0xff82 : THING_NONE;
-            int result = csb_v1_runtime_fuse_pc34(&p, 0);
-            owner->reserved1 = saved;
-            if (result != -1 || p.projectiles.count != 2 || p.explosions.count != 0 ||
-                p.csbwin_random_seed != 6 ||
-                count_queued_event_type(&p, DM1_EVENT_MOVE_PROJECTILE) != 2 ||
-                memcmp(before, d.raw_data, (size_t)d.raw_size) != 0) {
-                free(before); goto cleanup;
+    if (kinetic_pair) {
+        const struct CreatureBehaviorProfile_Compat *creature = CREATURE_GetProfile_Compat(23);
+        struct RngState_Compat rng;
+        /* F0225 selects the east destination with the first G0349 draw
+         * for this controlled original-square fixture. Lord Chaos has
+         * defense 255, so F0190 leaves its health unchanged. */
+        rng.seed = expected_seed * UINT32_C(0xbb40e62d) + UINT32_C(11);
+        if (!creature || creature->baseDefense != 255) goto cleanup;
+        for (int i = 0; i < 2; ++i) {
+            DM1ProjectileImpactReceipt_Compat receipt;
+            if (!csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
+                    &p.projectiles.entries[slots[i]], &d, p.variant_id, 0,
+                    PROJECTILE_RESULT_HIT_CREATURE, &rng, &receipt)) {
+                fprintf(stderr, "F0216 source rejected slot %d weapon %x kind %d\n",
+                    slots[i], (unsigned)p.projectiles.entries[slots[i]].reserved1,
+                    p.projectiles.entries[slots[i]].ownerKind);
+                goto cleanup;
             }
         }
-        free(before);
+        expected_seed = rng.seed;
     }
-    if (csb_v1_runtime_fuse_pc34(&p, 0) == 1 && p.projectiles.count == 0 &&
-        p.explosions.count == 2 &&
+    if (!kinetic_pair) {
+        /* Reject corrupt source and destination Slot identities before F0266
+         * changes the original dungeon, RNG, events, or group. */
+        {
+            uint8_t *before = malloc((size_t)d.raw_size);
+            if (!before) goto cleanup;
+            memcpy(before, d.raw_data, (size_t)d.raw_size);
+            for (int bad = 0; bad < 2; ++bad) {
+                struct ProjectileInstance_Compat *owner = &p.projectiles.entries[slots[bad]];
+                int saved = owner->reserved1;
+                owner->reserved1 = bad ? 0xff82 : THING_NONE;
+                int result = csb_v1_runtime_fuse_pc34(&p, 0);
+                owner->reserved1 = saved;
+                if (result != -1 || p.projectiles.count != 2 || p.explosions.count != 0 ||
+                    p.csbwin_random_seed != 6 ||
+                    count_queued_event_type(&p, DM1_EVENT_MOVE_PROJECTILE) != 2 ||
+                    memcmp(before, d.raw_data, (size_t)d.raw_size) != 0) {
+                    free(before); goto cleanup;
+                }
+            }
+            free(before);
+        }
+    }
+    int fuse_status = csb_v1_runtime_fuse_pc34(&p, 0);
+    if (fuse_status == 1 && p.projectiles.count == 0 &&
+        p.explosions.count == (kinetic_pair ? 1 : 2) &&
         count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 2) {
         uint16_t moved = THING_NONE;
         ok = csb_v1_f0217_find_group_thing_pc34_compat(&d, level, x+1, y, &moved) &&
              moved == group.group_thing;
+        if (kinetic_pair)
+            ok = ok && test_get_le16(d.raw_data + group.group_record_offset, 6) == 10000 &&
+                 p.csbwin_random_seed == expected_seed;
     }
 cleanup:
     p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
 done:
     csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
-    if (ok) puts("Original CSB C04 resolves source kinetic then adjacent C49 fireball.");
+    if (ok) puts(kinetic_pair
+        ? "Original CSB C04 resolves two kinetic C14s using F0216 in scan order."
+        : "Original CSB C04 resolves source kinetic then adjacent C49 fireball.");
     return !ok;
 }
 
@@ -28824,7 +28863,9 @@ int main(int argc, char **argv)
     if (argc == 3 && strcmp(argv[1], "--original-f0245-occupied-generator") == 0)
         return test_original_f0245_occupied_generator(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0266-kinetic-fireball") == 0)
-        return test_original_f0266_kinetic_fireball(argv[2]);
+        return test_original_f0266_kinetic_fireball(argv[2], 0);
+    if (argc == 3 && strcmp(argv[1], "--original-f0266-kinetic-pair") == 0)
+        return test_original_f0266_kinetic_fireball(argv[2], 1);
     if (argc == 3 && strcmp(argv[1], "--original-f0266-party-crossing") == 0)
         return test_original_f0266_party_crossing(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-cross-map-scent") == 0)

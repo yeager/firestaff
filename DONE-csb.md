@@ -18951,3 +18951,19 @@ at 0x1400 and 0x1800, totaling 3,824 instruction/vector pairs. The checker
 now accepts explicit window offsets and a private temporary directory.
 Invalid windows are rejected. This does not execute the full game or
 establish FM Towns video parity.
+
+## CSB F0266 owned kinetic chains
+
+MOVESENS.C F0266 scans source before destination and PROJEXPL.C F0217
+calls F0216 for each C14. The bounded Chaos relocation bridge now resolves
+the authentic F0216 source independently for each owned projectile instead
+of using the cached legacy attack. The existing strict mixed-fireball
+ownership checks and unsupported-square guards remain in place. Unowned
+legacy fixtures retain their previous approximation.
+
+The controlled original F31E/J dungeon tests allocate two C14s and
+original C05 records on adjacent squares. They check scan completion,
+queued reactions, unchanged immune Chaos health and the F0216 RNG stream.
+The kinetic-pair test fails with the previous runtime. The existing
+kinetic/fireball tests also pass. Natural encounters and other magic or
+square types remain unverified.
