@@ -1,3 +1,21 @@
+## CSB Modern AVX2 HDR10 packing
+
+The CSB upload path can pack rows in eight-pixel AVX2 blocks on supported
+x86 builds. Flat blocks and repeated rows retain their single-encode
+fast paths. Other architectures, compilers, and builds using fused
+arithmetic or fast math retain the portable encoder.
+
+The focused HDR test compares scalar and AVX2 output across all binary16
+channel bit patterns, three white levels, odd widths, repeated rows and
+padded destinations. GCC and Clang passed the same comparison. Builds
+with native fused arithmetic selected the portable path.
+
+On this host, an eight-worker 3840 by 2160 CPU-only benchmark using a
+converted controlled CSB capture took 16.6–17.4 ms with the portable
+packer and 7.6–8.7 ms with AVX2. The capture was converted from SDR
+and perturbed to vary adjacent samples. This does not measure HDR
+display output or complete frame time.
+
 ## CSB Modern grounded contact profile
 
 Actor floor contacts now use a graded core and edge, with strength fading

@@ -2,18 +2,25 @@
 #define FIRESTAFF_M11_CSB_PQ_THREADS_H
 
 #include "m11_dm1_pq.h"
+#include "m11_csb_pq_avx2.h"
 #include <SDL3/SDL.h>
 
 typedef struct M11_CsbPqStripe {
     const M11_PQTable *table;
     const uint16_t *src;
     uint32_t *dst;
-    int width, height, pitch;
+    int width, height, pitch, avx2;
 } M11_CsbPqStripe;
 
 static int SDLCALL m11_csb_pq_stripe(void *data)
 {
     const M11_CsbPqStripe *s=data;
+#if CSB_PQ_HAS_AVX2
+    if (s->avx2) {
+        m11_csb_pq_pack_avx2(s->table,s->src,s->dst,s->width,s->height,s->pitch);
+        return 0;
+    }
+#endif
     m11_pq_pack(s->table,s->src,s->dst,s->width,s->height,s->pitch);
     return 0;
 }
@@ -36,10 +43,14 @@ static inline void m11_csb_pq_pack(const M11_PQTable *table,const uint16_t *src,
         m11_pq_pack(table,src,dst,width,height,pitch);
         return;
     }
+    int avx2=0;
+#if CSB_PQ_HAS_AVX2
+    avx2=SDL_HasAVX2();
+#endif
     for (int i=0;i<count;++i) {
         int first=height*i/count, end=height*(i+1)/count;
         stripes[i]=(M11_CsbPqStripe){table,src+(size_t)first*width*4u,
-            dst+(size_t)first*pitch,width,end-first,pitch};
+            dst+(size_t)first*pitch,width,end-first,pitch,avx2};
         if (i) threads[i]=SDL_CreateThread(m11_csb_pq_stripe,"CSB PQ", &stripes[i]);
     }
     m11_csb_pq_stripe(&stripes[0]);

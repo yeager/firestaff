@@ -199,6 +199,52 @@ done:
     return ok;
 }
 
+static int check_pq_avx2(void)
+{
+#if CSB_PQ_HAS_AVX2
+    enum { W=1027, H=71, PITCH=1041 };
+    static M11_PQTable table;
+    uint16_t *src;
+    uint32_t *serial, *vector;
+    int ok=0;
+    if (!SDL_HasAVX2()) return 1;
+    src=malloc((size_t)W*H*8u);
+    serial=malloc((size_t)PITCH*H*4u);
+    vector=malloc((size_t)PITCH*H*4u);
+    if (!src || !serial || !vector) goto done;
+    for (int y=0;y<H;++y) for (int x=0;x<W;++x) {
+        size_t i=(size_t)y*W+x;
+        /* Cover every binary16 bit pattern in each color channel, including
+         * negative, nonfinite and subnormal values. Include flat blocks,
+         * repeated rows and a width with a scalar tail. */
+        unsigned v=(unsigned)((y>=66 && y<=68 ? 67 : y)*W+x);
+        if (y>=64 && x%32<8) v=0x3400u;
+        src[4*i]=(uint16_t)v;
+        src[4*i+1]=(uint16_t)(v*40503u+17u);
+        src[4*i+2]=(uint16_t)(v*25173u+91u);
+        src[4*i+3]=0x3c00;
+    }
+    for (int white=0;white<3;++white) {
+        m11_pq_prepare(&table,white==0?80.0f:white==1?203.0f:1000.0f);
+        for (int width=1;width<=W;width=width<17?width+1:W) {
+            memset(serial,0xa5,(size_t)PITCH*H*4u);
+            memset(vector,0xa5,(size_t)PITCH*H*4u);
+            /* A packed input has the selected width as its row stride. */
+            m11_pq_pack(&table,src,serial,width,H,PITCH);
+            m11_csb_pq_pack_avx2(&table,src,vector,width,H,PITCH);
+            if (memcmp(serial,vector,(size_t)PITCH*H*4u)) goto done;
+            if (width==W) break;
+        }
+    }
+    ok=1;
+done:
+    free(src); free(serial); free(vector);
+    return ok;
+#else
+    return 1;
+#endif
+}
+
 int main(int argc, char **argv)
 {
     unsigned char page[4 * 4 * 4];
@@ -210,7 +256,7 @@ int main(int argc, char **argv)
         !check_upload_pitch() ||
 #endif
         !check_display_properties() || !check_pq_staging() || !check_pq_page_layout() ||
-        !check_pq_parallel()) return 1;
+        !check_pq_parallel() || !check_pq_avx2()) return 1;
     memset(page, 127, sizeof(page));
     int native=argc==2 && !strcmp(argv[1],"--native");
     SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "FIRESTAFF_CSB_HDR10",
