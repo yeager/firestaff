@@ -35,6 +35,21 @@ int nexus_v1_title_outer_loader_prepare(const uint8_t *dm, size_t dm_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     uint32_t mode, Nexus_V1_TitleLoaderCall call, void *context, uint32_t *target);
 
+typedef struct {
+    uint32_t service, r4, r5;
+    unsigned arguments;
+} Nexus_V1_TitleSystemCall;
+
+#define NEXUS_V1_TITLE_LOADER_SYSTEM_CALLS 28
+
+/* Resolve the ordered system services called by 0601F2D8. Service
+ * addresses identify system vectors for the host to implement. Only
+ * arguments marked present are defined by the source. Bit zero marks
+ * R4 and bit one marks R5. */
+int nexus_v1_title_outer_loader_system_calls(const uint8_t *dm, size_t dm_size,
+    const uint8_t *high_ram, size_t high_size,
+    Nexus_V1_TitleSystemCall calls[NEXUS_V1_TITLE_LOADER_SYSTEM_CALLS]);
+
 typedef enum {
     NEXUS_V1_TITLE_ENTRY_UNAVAILABLE = 0,
     NEXUS_V1_TITLE_ENTRY_READY,

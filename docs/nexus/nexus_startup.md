@@ -6465,3 +6465,13 @@ leaves both images and the target unchanged.
 The loader verifier uses pinned high and low RAM captures. It compares
 the header and mode stores with the source instructions while modeling
 the hardware callback, and checks rollback and pointer replacement.
+
+The 0601F2D8 initializer calls 28 system services in order. The
+`nexus_v1_title_outer_loader_system_calls` projection supplies their
+vector addresses and defined arguments from the live high RAM image.
+The host can use this plan inside the loader callback. It owns the
+interrupt mask, vector registration and final system operation.
+The verifier executes the retail instruction sequence with caller-saved
+registers clobbered after each service and compares every call.
+The [Saturn system manual](https://www.infochunk.com/saturn/segahtml_en/prgg/sysg/prog/hon/p02_11.htm)
+describes the interrupt vector registration service.

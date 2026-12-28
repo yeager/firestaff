@@ -54,6 +54,37 @@ static int angle_loader_header(uint32_t address)
         address <= UINT32_C(0x002ffff4) && !(address & 3u);
 }
 
+int nexus_v1_title_outer_loader_system_calls(const uint8_t *dm, size_t dm_size,
+    const uint8_t *high_ram, size_t high_size,
+    Nexus_V1_TitleSystemCall calls[NEXUS_V1_TITLE_LOADER_SYSTEM_CALLS])
+{
+    static const unsigned vectors[12] = {110,109,108,104,105,96,97,98,99,100,101,102};
+    static const unsigned offsets[12] = {60,64,68,72,76,80,84,88,92,96,100,104};
+    Nexus_V1_TitleSystemCall result[NEXUS_V1_TITLE_LOADER_SYSTEM_CALLS] = {{0}};
+    if (high_size != 0x100000u || !angle_dm_verified(dm, dm_size) ||
+        !angle_separate(dm, dm_size, high_ram, high_size) ||
+        !angle_separate(calls, sizeof(result), dm, dm_size) ||
+        !angle_separate(calls, sizeof(result), high_ram, high_size) ||
+        angle_long(dm + 0xf448) != 0x06000344U ||
+        angle_long(dm + 0xf450) != 0x06000310U ||
+        angle_long(dm + 0xf454) != 0x0607923cU ||
+        angle_long(dm + 0xf458) != 0x06000340U ||
+        angle_long(dm + 0xf45c) != 0x060792a8U) return 0;
+    result[0] = (Nexus_V1_TitleSystemCall){0x06000344U, UINT32_MAX, 0x0000bfffU, 3};
+    /* SYS_SETSINT registrations follow the source instruction order.
+     * The final handler comes through the pointer at 060792A0. */
+    for (unsigned i = 0; i < 14; ++i)
+        result[i + 1] = (Nexus_V1_TitleSystemCall){0x06000310U, 77U - i,
+            angle_long(high_ram + 0x7923c + i * 4), 3};
+    for (unsigned i = 0; i < 12; ++i)
+        result[i + 15] = (Nexus_V1_TitleSystemCall){0x06000310U, vectors[i],
+            angle_long(high_ram + 0x7923c + offsets[i]), 3};
+    result[27] = (Nexus_V1_TitleSystemCall){0x06000340U,
+        angle_long(high_ram + 0x792a8), 0, 1};
+    memcpy(calls, result, sizeof(result));
+    return 1;
+}
+
 int nexus_v1_title_outer_loader_prepare(const uint8_t *dm, size_t dm_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     uint32_t mode, Nexus_V1_TitleLoaderCall call, void *context, uint32_t *target)

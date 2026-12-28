@@ -35,6 +35,35 @@ class LoaderMachine(CopyMachine):
             super().plain(pc)
 
 
+class SystemMachine(LoaderMachine):
+    def read(self, address, size):
+        if (0x06000000 <= address <= 0x0600ffff - size + 1 or
+                0x0607923c <= address <= 0x060792ac - size + 4):
+            return int.from_bytes(self.high[address-0x06000000:address-0x06000000+size], "big")
+        return super().read(address, size)
+
+    def plain(self, pc):
+        op = self.read(pc, 2)
+        if op == 0x0002:  # STC SR,R0
+            self.r[0] = 0
+        elif op == 0x400e:  # LDC R0,SR
+            pass
+        elif op == 0x2039:  # AND R3,R0
+            self.r[0] &= self.r[3]
+        elif op == 0xcbf0:  # OR #F0,R0
+            self.r[0] |= 0xf0
+        elif op & 0xf00f == 0x000e:  # MOV.L @(R0,Rm),Rn
+            n, m = (op >> 8) & 15, (op >> 4) & 15
+            self.r[n] = self.read((self.r[0] + self.r[m]) & 0xffffffff, 4)
+        else:
+            super().plain(pc)
+
+
+class SystemCall(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in ("service", "r4", "r5")] + [
+        ("arguments", ctypes.c_uint)]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dm", type=Path)
@@ -58,7 +87,10 @@ def main():
             '__attribute__((visibility("default"))) int prepare(const uint8_t *d,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t m,'
             'Nexus_V1_TitleLoaderCall cb,void *ctx,uint32_t *target) {'
-            'return nexus_v1_title_outer_loader_prepare(d,n,h,hs,l,ls,m,cb,ctx,target); }\n')
+            'return nexus_v1_title_outer_loader_prepare(d,n,h,hs,l,ls,m,cb,ctx,target); }\n'
+            '__attribute__((visibility("default"))) int system_calls(const uint8_t *d,size_t n,'
+            'const uint8_t *h,size_t hs,Nexus_V1_TitleSystemCall *out) {'
+            'return nexus_v1_title_outer_loader_system_calls(d,n,h,hs,out); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
                         "-ffunction-sections", "-Wl,--gc-sections", "-I", str(root / "include"),
                         str(work / "native.c"),
@@ -98,8 +130,17 @@ def main():
         prepare.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
                             ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32,
                             callback_type, ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
-        for mode in (1, 3):
-            m = LoaderMachine(dm, low, high)
+        for mode in (1, 2, 3):
+            low_input = bytearray(low)
+            if mode == 2:
+                # Exercise the copy before the header check with captured bytes.
+                low_input[0x4000:0x4004] = (0x9000).to_bytes(4, "big")
+                copier = CopyMachine(dm, low_input)
+                copier.copy(LOW + 0xc000, LOW + 0x4000, 0x9004)
+                after_copy = copier.low
+            else:
+                after_copy = low_input
+            m = LoaderMachine(dm, after_copy, high)
             m.r[14] = mode
             m.r[15] = LOW + 0xff000
             pc = m.run(0x0601f418, {0x0601f42a, 0x0601f42e})
@@ -124,7 +165,7 @@ def main():
                 return 1
 
             h = (ctypes.c_ubyte * len(high)).from_buffer_copy(high)
-            l = (ctypes.c_ubyte * len(low)).from_buffer_copy(low)
+            l = (ctypes.c_ubyte * len(low_input)).from_buffer_copy(low_input)
             target = ctypes.c_uint32()
             if (not prepare(source, len(dm), h, len(h), l, len(l), mode, initialize,
                             None, ctypes.byref(target)) or
@@ -155,6 +196,38 @@ def main():
                   bytes(l)[0x108:0x10c] != (3).to_bytes(4, "big")):
                 raise ValueError("Reloaded header pointer was not used")
         print("PASS: loader rollback and reloaded header pointer")
+        system = ctypes.CDLL(str(work / "native.so")).system_calls
+        system.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p,
+                           ctypes.c_size_t, ctypes.POINTER(SystemCall)]
+        events = (SystemCall * 28)()
+        if not system(source, len(dm), high, len(high), events):
+            raise ValueError("System call plan rejected")
+        machine = SystemMachine(dm, low, high)
+        machine.r[15] = LOW + 0xff000
+        stop = {0x0601f3e8}
+        for pc in range(0x0601f2d8, 0x0601f3e8, 2):
+            if machine.read(pc, 2) & 0xf0ff == 0x400b:
+                stop.add(pc)
+        pc = 0x0601f2d8
+        vectors = {int.from_bytes(high[o:o+4], "big"): 0x06000000 + o
+                   for o in (0x310, 0x340, 0x344)}
+        for event in events:
+            pc = machine.run(pc, stop)
+            if pc == 0x0601f3e8:
+                raise ValueError("Source system calls ended early")
+            reg = (machine.read(pc, 2) >> 8) & 15
+            machine.plain(pc+2)
+            if (vectors.get(machine.r[reg]) != event.service or machine.r[4] != event.r4 or
+                    (event.arguments & 2 and machine.r[5] != event.r5)):
+                raise ValueError(f"System call differs at {pc:08x} target={machine.r[reg]:08x} "
+                                 f"r4={machine.r[4]:08x} r5={machine.r[5]:08x} "
+                                 f"expected={event.service:08x},{event.r4:08x},{event.r5:08x}")
+            # System calls may clobber the caller-saved registers.
+            machine.r[:8] = [0xdead0000 + i for i in range(8)]
+            pc += 4
+        if machine.run(pc, stop) != 0x0601f3e8:
+            raise ValueError("Unexpected additional system call")
+        print("PASS: all 28 ordered loader system calls")
 
 
 if __name__ == "__main__":
