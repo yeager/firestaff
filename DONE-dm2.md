@@ -5352,3 +5352,5 @@ verify source departure and destination arrival timers across maps and
 rollback when a sensor requires unsupported sound. The sensors are private
 test records. Other actuator types, creature interactions, resumed mutable
 maps and natural-play equivalence remain unverified.
+
+The seeded interface sensor test also verifies complete timer-queue exhaustion leaves the party and queue unchanged.

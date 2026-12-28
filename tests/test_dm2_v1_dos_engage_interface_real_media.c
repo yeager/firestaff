@@ -15,6 +15,7 @@ extern int dm2_v1_runtime_test_interface_sound_seed(void);
 extern int dm2_v1_runtime_test_interface_sensors(int);
 extern int dm2_v1_runtime_test_interface_sensor_timer(int, int, int, int);
 extern uint32_t dm2_v1_runtime_test_timer_queue_fingerprint(void);
+extern int dm2_v1_runtime_test_fill_enchant_timer_queue(void);
 extern int dm2_v1_runtime_test_clear_hand_cooldown(int, int);
 extern int dm2_v1_runtime_test_hand_menu_slot(int, int, int);
 
@@ -103,13 +104,16 @@ int main(int argc, char **argv)
             goto done;
         }
         REQUIRE(dm2_v1_runtime_test_interface_fixture(2));
-        if (strcmp(argv[1], "sensors") == 0 || strcmp(argv[1], "sensor-sound") == 0) {
+        if (strcmp(argv[1], "sensors") == 0 || strcmp(argv[1], "sensor-sound") == 0 ||
+            strcmp(argv[1], "sensor-full") == 0) {
+            int full = strcmp(argv[1], "sensor-full") == 0;
             int reject = strcmp(argv[1], "sensor-sound") == 0;
             uint32_t before;
             REQUIRE(dm2_v1_runtime_test_interface_sensors(reject));
             REQUIRE(dm2_v1_runtime_test_clear_hand_cooldown(0, 0));
+            if (full) REQUIRE(dm2_v1_runtime_test_fill_enchant_timer_queue());
             before = dm2_v1_runtime_test_timer_queue_fingerprint();
-            if (reject) {
+            if (reject || full) {
                 REQUIRE(!dm2_v1_runtime_proceed_hand_command(menu, &receipt));
                 REQUIRE(receipt.fail_closed && !receipt.interface_loaded);
                 REQUIRE(dm2_v1_runtime_test_timer_queue_fingerprint() == before);
