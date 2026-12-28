@@ -18716,6 +18716,36 @@ attack state in the loaded copy. GROUP.C F0193 and F0175 supply the ownership
 and creature-count rules. This checks source ownership, not a naturally
 executed theft or its combat timing.
 
+## CSB Modern scaled scene color bounds
+
+The display filter now limits its common sharpening gain by each
+nonzero channel of the center color. A neighboring color can have
+higher luminance and less red, for example. Luminance alone previously
+allowed red to exceed every nearby red value. Reusing the four existing
+texture samples bounds the channels while preserving their ratios.
+The native-resolution bypass is unchanged.
+
+The G248 probe scales the original 96×88 panel to 144×132 with its
+F31E/J palette. A controlled cyan background from palette index 4
+shows through the index-10 openings identified by ReDMCSB DUNVIEW.C
+F0111, lines 4301–4336. Among 19,008 pixels, the old filter exceeded
+a local channel maximum at 651 pixels and fell below a minimum at 254
+on the default GPU. Software GL gave 650 and 257. Both counts are now
+zero in both editions with a 0.0001 tolerance. The filter still adjusted
+5,178 and 5,180 pixels respectively by more than 0.001 in RGB length.
+The HDR and zero-channel cases, temporal and contact tests, original
+wide door and Modern GL probes passed on both drivers.
+
+A stationary 640×400 Couatl comparison with temporal AA produced
+identical native frames before and after the change. At 70 percent
+scene scale, 4,793 pixels changed on the default driver and 4,780
+in software in both editions. A separate F31E comparison on the
+default driver measured mean absolute RGB error against the native
+frame of 2.706 before and 2.711 after in 8-bit channel units. The
+local bound does not establish closer overall reproduction of native
+resolution. Natural movement and sustained large-display performance
+remain open.
+
 ## CSB Modern scaled scene luminance resolve
 
 The display pass now restores bounded local luminance contrast when the

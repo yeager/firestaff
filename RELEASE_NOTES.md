@@ -233,6 +233,8 @@
 - CSB resolves bounded centered self-target teleporter rotations.
 - CSB Modern filters wall visibility candidates per torch.
 - CSB Modern adds a sculpted twin-crescent Axe and Hardcleave.
+- CSB Modern limits bright and dark color fringes when sharpening
+  lower-resolution scenes for display.
 - CSB Modern caches contact occlusion for large scaled outputs.
 - CSB Modern adds a sculpted Dagger with source-aligned flight.
 - CSB resolves up to two kinetic projectiles per relocation square.

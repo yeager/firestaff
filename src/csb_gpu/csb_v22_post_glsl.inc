@@ -16,15 +16,26 @@
 "if(reduction<=0.0)return center;"
 "vec2 texel=1.0/size;vec3 luma=vec3(0.2126,0.7152,0.0722);"
 "float c=dot(center,luma);"
-"float a=dot(texture(scene,uv+vec2(texel.x,0)).rgb,luma);"
-"float b=dot(texture(scene,uv-vec2(texel.x,0)).rgb,luma);"
-"float d=dot(texture(scene,uv+vec2(0,texel.y)).rgb,luma);"
-"float e=dot(texture(scene,uv-vec2(0,texel.y)).rgb,luma);"
+"vec3 left=texture(scene,uv-vec2(texel.x,0)).rgb;"
+"vec3 right=texture(scene,uv+vec2(texel.x,0)).rgb;"
+"vec3 down=texture(scene,uv-vec2(0,texel.y)).rgb;"
+"vec3 up=texture(scene,uv+vec2(0,texel.y)).rgb;"
+"float a=dot(right,luma),b=dot(left,luma),d=dot(up,luma),e=dot(down,luma);"
 "float lo=min(c,min(min(a,b),min(d,e)));"
 "float hi=max(c,max(max(a,b),max(d,e)));"
 "float strength=0.65*smoothstep(0.0,0.30,reduction);"
 "float sharpened=clamp(c+strength*(c-0.25*(a+b+d+e)),lo,hi);"
-"return c>0.00001?center*(sharpened/c):center;}\n"
+/* A bright neighbor of a different hue can allow a single channel
+ * to overshoot even when luma is bounded. Restrict the common gain
+ * to what every nonzero channel can support without changing hue. */
+"if(c<=0.00001)return center;"
+"float gain=sharpened/c;"
+"vec3 bound=gain>1.0?max(max(left,right),max(down,up)):"
+"min(min(left,right),min(down,up));"
+"vec3 limit=mix(vec3(gain),bound/max(center,vec3(1e-20)),greaterThan(center,vec3(0)));"
+"gain=gain>1.0?clamp(min(limit.r,min(limit.g,limit.b)),1.0,gain):"
+"clamp(max(limit.r,max(limit.g,limit.b)),gain,1.0);"
+"return center*gain;}\n"
 /* Perspective depth approaches one with distance. A fixed depth tolerance
  * admits large world-space changes in the distance. Bound the tolerance
  * using reciprocal depth and allow a small precision floor. */

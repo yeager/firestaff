@@ -5162,9 +5162,9 @@ G545 head, nock and feathers. Check natural flight across C14.
 ## CSB scaled scene resolve review
 
 Review temporal stability and fine detail during natural movement at 70
-percent scale on 4K and 32:9 displays. The focused shader test covers
-bounded contrast and chroma, and the controlled corridor timing covers
-one local GPU and scene.
+percent scale on 4K and 32:9 displays. Compare colored contours against
+native rendering during motion and measure sustained frame times. The
+G248 check uses a controlled background and tests local channel bounds.
 
 ## CSB Giggler magic-map panel selection
 

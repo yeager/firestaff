@@ -57,6 +57,16 @@ static int check_door_materials(const uint8_t *indices,
 #include "../src/csb_gpu/csb_v22_blur_glsl.inc"
         "void main(){vec4 r=vec4(0.5/96.0,0.5/88.0,95.5/96.0,87.5/88.0);"
         "vec4 m=r;vec2 uv=gl_FragCoord.xy/vec2(384,176);"
+        "if(crop< -2.5){vec2 size=vec2(144,132),p=gl_FragCoord.xy/size;"
+        "vec3 c=texture(atlas,p).rgb,low=c,high=c;"
+        "for(int i=0;i<4;i++){"
+        "vec2 delta=i<2?vec2(1.0/96.0,0):vec2(0,1.0/88.0);"
+        "vec3 v=texture(atlas,p+(i%2==0?delta:-delta)).rgb;"
+        "low=min(low,v);high=max(high,v);}"
+        "vec3 v=post_spatial_resolve(atlas,p,size);"
+        "color=vec4(any(greaterThan(v-high,vec3(0.0001))),"
+        "any(greaterThan(low-v,vec3(0.0001))),"
+        "length(cross(v,c))>0.0001,length(v-c)>0.001);return;}"
         "if(crop< -1.5){ivec2 ds=textureSize(atlas,0),dc=ivec2(uv*vec2(ds));"
         "vec4 center=texelFetch(atlas,dc,0);"
         "vec2 slope=post_depth_plane(atlas,dc,ds,center.r);"
@@ -231,6 +241,33 @@ static int check_door_materials(const uint8_t *indices,
                width,height,motion,aperture,partial,edges);
         if (motion || aperture || (inset ? edges!=15 : partial!=fractional)) goto done;
     }
+    /* Scale the original G248 colors over a controlled cyan background.
+     * F0111 in DUNVIEW.C:4301-4336 blits through index 10. */
+    enum { RW=SW*3/2, RH=SH*3/2 };
+    for (int y=0;y<SH;++y) for (int x=0;x<SW;++x) {
+        int index=indices[(SH-1-y)*SW+x];
+        if (index==10) index=4;
+        for (int c=0;c<3;++c)
+            decorated[4*(y*SW+x)+c]=(palette[index][c]*255+31)/63;
+        decorated[4*(y*SW+x)+3]=255;
+    }
+    glTexImage2D(GL_TEXTURE_2D,0,GL_SRGB8_ALPHA8,SW,SH,0,GL_RGBA,GL_UNSIGNED_BYTE,decorated);
+    glUniform1f(crop_location,-3.0f);
+    glViewport(0,0,RW,RH);
+    glDrawArrays(GL_TRIANGLES,0,3);
+    glReadPixels(0,0,RW,RH,GL_RGBA,GL_UNSIGNED_BYTE,plain);
+    glViewport(0,0,TW,TH);
+    if (glGetError()!=GL_NO_ERROR) goto done;
+    int brighter=0,darker=0,hue=0,sharpened=0;
+    for (int i=0;i<RW*RH*4;i+=4) {
+        brighter+=plain[i]!=0;
+        darker+=plain[i+1]!=0;
+        hue+=plain[i+2]!=0;
+        sharpened+=plain[i+3]!=0;
+    }
+    printf("G248 upscale: above=%d below=%d hue=%d sharpened=%d\n",
+           brighter,darker,hue,sharpened);
+    if (brighter || darker || hue || sharpened<100) goto done;
     for (int i=0;i<SW*SH*4;i+=4) rgba[i]=rgba[i+2]=0;
     /* Transparent texels have zero detail. Filtering must not invert
      * the visible iron's normal or introduce a polished rim. */

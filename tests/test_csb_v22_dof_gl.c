@@ -348,6 +348,34 @@ int main(void)
         glDrawArrays(GL_TRIANGLES,0,3);
         glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
         if (glGetError()!=GL_NO_ERROR || fabsf(pixel[0]-4.0f)>0.0001f) goto cleanup;
+        /* A different hue may have higher luminance but less red.
+         * Limit the common gain at the red bound, even for HDR colors.
+         * A zero blue component should not prevent sharpening. */
+        static const struct {
+            float center[3],neighbor[3],others[3],gain;
+        } colors[]={
+            {{2,0.5f,0.25f},{0,1.5f,1},{0,0,0},1},
+            {{0.1f,0.2f,0.3f},{0.11f,0,0},{0.9f,0.9f,0.9f},1},
+            {{0.5f,0.25f,0},{0.55f,0.65f,0},{0,0,0},1.1f},
+            {{0.5f,0.25f,0},{0.45f,0,0},{1,1,1},0.9f}
+        };
+        for (unsigned k=0;k<sizeof(colors)/sizeof(colors[0]);++k) {
+            for (int i=0;i<9;++i) for (int c=0;c<3;++c)
+                samples[4*i+c]=i==4?colors[k].center[c]:
+                               i==5?colors[k].neighbor[c]:colors[k].others[c];
+            glTexSubImage2D(GL_TEXTURE_2D,0,0,0,3,3,GL_RGBA,GL_FLOAT,samples);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+            if (glGetError()!=GL_NO_ERROR) goto cleanup;
+            for (int c=0;c<3;++c) {
+                float expected=colors[k].center[c]*colors[k].gain;
+                if (!isfinite(pixel[c]) || fabsf(pixel[c]-expected)>0.0001f) {
+                    fprintf(stderr,"Spatial color %u/%d: got %f expected %f\n",
+                            k,c,pixel[c],expected);
+                    goto cleanup;
+                }
+            }
+        }
         /* A subpixel sample on a sloped plane includes the diagonal
          * texel with weight 1/16. Check partial aperture support, a
          * rejected diagonal and a fully occluded sample. */
