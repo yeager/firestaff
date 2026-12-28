@@ -67,7 +67,7 @@ def read_probe_viewport(probe, data_dir, save, edition, pose, work_dir, new_game
         try:
             subprocess.run(command, check=True, capture_output=True, env=env)
         except subprocess.CalledProcessError as exc:
-            raise ValueError(f"save viewport probe failed with exit {exc.returncode}") from exc
+            raise ValueError(f"viewport probe failed with exit {exc.returncode}") from exc
         return output.read_bytes()
 
 
@@ -132,7 +132,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path, help="private JSON route manifest")
     parser.add_argument("--probe", type=Path, help="native csb_fmtowns_save_viewport executable")
-    parser.add_argument("--data-dir", type=Path, help="local original F31 media directory")
+    parser.add_argument("--data-dir", type=Path, help="local original F31 media directory or archive")
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--save", type=Path, help="matching original F31 save")
     source.add_argument("--new-game", action="store_true", help="use the original new-game state")
