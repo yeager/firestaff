@@ -18388,6 +18388,8 @@ viewport shader tests passed with software GL. A controlled F31E corridor
 on the local Radeon at 3840x2160 measured 41.80 ms median shared at native
 scale and 27.02 ms at 70 percent, over three samples each. These include GL
 completion and do not establish sustained gameplay throughput.
+The F31J 7680x2160 corridor at 70 percent measured 61.54 ms shared and
+76.91 ms readback over two samples on the same GPU.
 
 ## CSB material remapping and mirrored normal regression
 
