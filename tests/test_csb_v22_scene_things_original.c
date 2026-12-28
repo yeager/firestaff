@@ -459,14 +459,27 @@ static int check_edition(const char *path)
             rock.active_aspects[0] = 0;
             rock.active_aspects[1] = 0x80u;
             if (!csb_v22_rockpile_aspect_for_group_pc34(
-                    &rock, 0, &rock_aspect) ||
+                    &rock, 0, &rock_aspect, &mirrored) || mirrored ||
                 rock_aspect != CSB_V22_F31_ROCKPILE_FRONT ||
                 !csb_v22_rockpile_aspect_for_group_pc34(
-                    &rock, 1, &rock_aspect) ||
+                    &rock, 1, &rock_aspect, &mirrored) || mirrored ||
                 rock_aspect != CSB_V22_F31_ROCKPILE_ATTACK ||
                 !csb_v22_scene_creature_in_f0115_order_pc34(
                     &rock, 1, 0, &visible) || !visible)
                 goto cleanup;
+            /* F0115:5466 flips a C07 attack even though the ordinary
+             * front never flips. Keep the two members independent. */
+            rock.active_aspects[0] = 0x40u;
+            rock.active_aspects[1] = 0xc0u;
+            if (!csb_v22_rockpile_aspect_for_group_pc34(
+                    &rock, 0, &rock_aspect, &mirrored) || mirrored ||
+                rock_aspect != CSB_V22_F31_ROCKPILE_FRONT ||
+                !csb_v22_rockpile_aspect_for_group_pc34(
+                    &rock, 1, &rock_aspect, &mirrored) || !mirrored ||
+                rock_aspect != CSB_V22_F31_ROCKPILE_ATTACK)
+                goto cleanup;
+            rock.active_aspects[0] = 0;
+            rock.active_aspects[1] = 0x80u;
             rock.creature_type = 6;
             if (!csb_v22_screamer_aspect_for_group_pc34(
                     &rock, 0, &screamer_aspect) ||

@@ -1,3 +1,19 @@
+## CSB Modern mirrored Rockpile combat
+
+F31 G0243 gives C07 GraphicInfo 0x0220. F0115:5466 flips an attack when
+aspect bit 0x40 is set even though the ordinary front never flips. Modern
+now reflects that member independently and keeps the mirrored bitmap in
+a separate cache slot.
+
+The F31E Tsugaru route and both native editions matched 42 position and
+facing checkpoints through Slogar's recruitment and stair descent. The
+[route notes](docs/csb/TSUGARU_CAPTURE.md#slogar-and-the-rockpile-stairs)
+describe the private captures. The central RadeonSI viewport accepted all
+27 sampled frames per edition, up from 23. Ticks 70 through 73 included
+group 0x1007 with simultaneous 0x80 and 0xc0 attacks. Previously accepted
+frames stayed byte-identical. The original scene Things and wide creature
+tests passed. The stair view still hid the attack in this capture.
+
 ## CSB Modern Ant Man wall clearance
 
 F31 G0243:710 gives C16 quarter-square occupancy. Packed copies now

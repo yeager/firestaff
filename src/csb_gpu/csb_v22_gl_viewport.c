@@ -71,7 +71,8 @@
 #include <string.h>
 #include <SDL3/SDL.h>
 
-#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 396
+#define CSB_V22_VIEWPORT_ROCKPILE_MIRRORED_ATTACK 396
+#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 397
 #define CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS 4
 #define CSB_V22_FLOOR_DECAL_PIXELS (224u * 136u)
 
@@ -3728,7 +3729,7 @@ static int prepare_scene_actors(
                     break;
                 case 7:
                     if (!csb_v22_rockpile_aspect_for_group_pc34(group,
-                        member, &rock_aspect)) return -1;
+                        member, &rock_aspect, &mirror)) return -1;
                     attack = rock_aspect == CSB_V22_F31_ROCKPILE_ATTACK;
                     break;
                 case 8:
@@ -3803,6 +3804,7 @@ static int prepare_scene_actors(
                 reflect = !!mirror && (group->creature_type == 1 ||
                                        group->creature_type == 3 ||
                                        group->creature_type == 4 ||
+                                       group->creature_type == 7 ||
                                        group->creature_type == 8 ||
                                        group->creature_type == 11 ||
                                        group->creature_type == 16 ||
@@ -4202,8 +4204,9 @@ static int prepare_scene_actors(
                 slot = (int)aspect * 2 + !!mirror;
             } else if (group->creature_type == 7) {
                 if (!csb_v22_rockpile_aspect_for_group_pc34(
-                        group, member, &rock_aspect)) return -1;
-                slot = 8 + (int)rock_aspect;
+                        group, member, &rock_aspect, &mirror)) return -1;
+                slot = mirror ? CSB_V22_VIEWPORT_ROCKPILE_MIRRORED_ATTACK
+                              : 8 + (int)rock_aspect;
             } else if (group->creature_type == 6) {
                 if (!csb_v22_screamer_aspect_for_group_pc34(
                         group, member, &screamer_aspect)) return -1;

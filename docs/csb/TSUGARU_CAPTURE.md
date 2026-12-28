@@ -287,3 +287,36 @@ registered route viewport test retains the five raster digests and
 recreates the poses using camera overrides. It does not replay the
 movement timing or establish Modern shading parity. Captures and RAM
 dumps remain private.
+
+## Slogar and the Rockpile stairs
+
+The original F31 prison starts on map 0 at (9,0) facing south. Its
+creature groups are all on map 1. The F31E run restored a paused Tsugaru
+state at the prison entrance. Both native runs started through the Game
+menu and C200 entrance with the original F31E or F31J archive.
+
+1. Move forward six times, strafe left three times, move forward once,
+   strafe left twice, back up once and strafe left three times. Turn left
+   to face the portcullis at (17,6) east.
+2. Back up three times, strafe left three times, advance twice and strafe
+   left once. Click the portrait at (16,2) east and choose Resurrect.
+3. With Slogar as leader, strafe right once, back up twice, strafe right
+   three times and advance three times. Click the wall button at (17,6)
+   east and wait for the door to rise.
+4. Advance twice to (19,6) east. Strafe right onto the stairs. The party
+   arrives on map 1 at (18,4) south facing group 0x1007 at (18,5).
+
+The F31E emulator screenshots and RAM dumps used one paused checkpoint
+after each movement, turn, portrait click, resurrection, button click and
+door wait. An exploratory button click and blocked moves before recruitment
+did not change the pose and were excluded. All 42 direction/X/Y triples matched
+both M11 replays. The replays waited for movement gates, used 20 idle ticks
+for the door and left combat to the runtime. No group, position or attack
+was injected. Emulator timing and native tick numbers are independent.
+
+The private Modern probe drew the central 640 by 400 GL viewport from the
+M11 runtime with live dungeon registers at the door, mirror, door activation,
+wait, two advances, descent and each of 20 subsequent idle ticks. This
+checks rendering of natural runtime states independently of full-screen
+HUD and overlay composition. The original capture showed red attack arcs
+in darkness. Draw acceptance alone cannot establish their visibility.

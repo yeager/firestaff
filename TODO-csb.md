@@ -1,3 +1,11 @@
+## CSB Modern Slogar route follow-up
+
+Investigate the missing red arcs on the upward stair at map 1 (18,4)
+facing south. The source attack and its mirrored partner now submit, but
+the sampled LIGHT5 output matched the resting image. Also verify the
+mirror portrait at (16,2) east and door button at (17,6) east in the full
+presentation path. Both were absent from the isolated central GL capture.
+
 ## CSB Modern Ant Man clearance follow-up
 
 Compare the narrower Ant Man side view and reduced club reach against
