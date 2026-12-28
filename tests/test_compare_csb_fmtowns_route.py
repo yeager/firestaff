@@ -86,6 +86,7 @@ class RouteComparisonTest(unittest.TestCase):
             path.write_text(json.dumps(manifest), encoding="utf-8")
             def render(command, **kwargs):
                 self.assertEqual(command[1], "ja")
+                self.assertEqual(kwargs["env"]["FIRESTAFF_CSB_FMTOWNS_GAME_LANGUAGE"], "ja")
                 self.assertEqual(command[-3:], ["9", "0", "2"])
                 Path(command[4]).write_bytes(bytes([3]) * (224 * 136))
             options = dict(probe=root / "probe", data_dir=root, save=root / "save", work_dir=root)
@@ -93,13 +94,22 @@ class RouteComparisonTest(unittest.TestCase):
                  patch.object(route.subprocess, "run", side_effect=render) as run:
                 self.assertEqual(route.compare_route(path, **options), [((9, 0, 2), 0, 0)])
                 self.assertEqual(run.call_count, 1)
+                def render_new_game(command, **kwargs):
+                    self.assertEqual(command[3], "--new-game")
+                    Path(command[4]).write_bytes(bytes([3]) * (224 * 136))
+                run.side_effect = render_new_game
+                new_options = {key: value for key, value in options.items() if key != "save"}
+                self.assertEqual(route.compare_route(path, new_game=True, **new_options),
+                                 [((9, 0, 2), 0, 0)])
                 manifest["frames"][0]["pose"] = [9, 1, 2]
                 path.write_text(json.dumps(manifest), encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "pose mismatch"):
                     route.compare_route(path, **options)
-                self.assertEqual(run.call_count, 1)
-            with self.assertRaisesRegex(ValueError, "supplied together"):
+                self.assertEqual(run.call_count, 2)
+            with self.assertRaisesRegex(ValueError, "require either"):
                 route.compare_route(path, probe=root / "probe")
+            with self.assertRaisesRegex(ValueError, "require either"):
+                route.compare_route(path, new_game=True, **options)
             self.assertFalse(any(root.glob("tmp*")))
 
     def test_invalid_memory_is_rejected(self):

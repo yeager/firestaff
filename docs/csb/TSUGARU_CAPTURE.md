@@ -99,6 +99,17 @@ python3 tools/compare_csb_fmtowns_route.py /private/route.json \
 The work directory must already exist. Temporary indexed viewports
 are removed after each comparison. The probe changes only the camera
 pose and does not advance the saved simulation.
+
+For poses in the original new-game state, use `--new-game` instead of
+`--save`. The `--data-dir` argument also accepts the local FM Towns
+JA-EN archive. The probe selects the manifest's language explicitly.
+New-game comparisons do not reproduce changes to creatures, doors or
+other dynamic state along the recorded route.
+
+The new-game probe reproduced all 30 fresh F31E poses and two sampled
+F31J poses without differing pixels. All 30 F31J frames also matched
+using their independently exported indexed viewports.
+
 Exit status 0 means every declared pose and pixel matched. Status 1
 indicates a pixel difference, and status 2 indicates invalid input or
 a pose mismatch. Keep manifests, dumps and captures outside Git.

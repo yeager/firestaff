@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import struct
@@ -53,25 +54,32 @@ def read_tsugaru_palettes(path, page):
     return palettes
 
 
-def read_probe_viewport(probe, data_dir, save, edition, pose, work_dir):
+def read_probe_viewport(probe, data_dir, save, edition, pose, work_dir, new_game=False):
     """Render a verified pose in a private, explicitly selected work directory."""
     with tempfile.TemporaryDirectory(dir=work_dir) as directory:
         output = Path(directory) / "viewport.idx"
         language = "en" if edition == "f31e" else "ja"
+        source = "--new-game" if new_game else str(save.resolve())
         command = [str(probe.resolve()), language, str(data_dir.resolve()),
-                   str(save.resolve()), str(output), *map(str, pose)]
+                   source, str(output), *map(str, pose)]
+        env = os.environ.copy()
+        env["FIRESTAFF_CSB_FMTOWNS_GAME_LANGUAGE"] = language
         try:
-            subprocess.run(command, check=True, capture_output=True)
+            subprocess.run(command, check=True, capture_output=True, env=env)
         except subprocess.CalledProcessError as exc:
             raise ValueError(f"save viewport probe failed with exit {exc.returncode}") from exc
         return output.read_bytes()
 
 
-def compare_route(manifest_path, *, probe=None, data_dir=None, save=None, work_dir=None):
+def compare_route(manifest_path, *, probe=None, data_dir=None, save=None, work_dir=None,
+                  new_game=False):
     """Return per-frame counts after checking each declared pose against RAM."""
-    if any(value is not None for value in (probe, data_dir, save, work_dir)) and not all(
-            value is not None for value in (probe, data_dir, save, work_dir)):
-        raise ValueError("probe, data_dir, save and work_dir must be supplied together")
+    if type(new_game) is not bool:
+        raise ValueError("new_game must be a boolean")
+    if any(value is not None for value in (probe, data_dir, save, work_dir)) or new_game:
+        if not all(value is not None for value in (probe, data_dir, work_dir)) or (
+                (save is not None) == new_game):
+            raise ValueError("probe, data_dir and work_dir require either save or new_game")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     edition = manifest["edition"]
     if edition not in ("f31e", "f31j"):
@@ -109,7 +117,7 @@ def compare_route(manifest_path, *, probe=None, data_dir=None, save=None, work_d
         with Image.open(root / frame["capture"]) as image:
             if check_controls:
                 validate_game_controls(image, edition)
-            indices = (read_probe_viewport(probe, data_dir, save, edition, actual, work_dir)
+            indices = (read_probe_viewport(probe, data_dir, save, edition, actual, work_dir, new_game)
                        if probe is not None else (root / frame["indexed"]).read_bytes())
             if palettes is None and light == 3 and 7 in indices:
                 raise ValueError("LIGHT3 leaves register 7 undefined")
@@ -125,12 +133,14 @@ def main():
     parser.add_argument("manifest", type=Path, help="private JSON route manifest")
     parser.add_argument("--probe", type=Path, help="native csb_fmtowns_save_viewport executable")
     parser.add_argument("--data-dir", type=Path, help="local original F31 media directory")
-    parser.add_argument("--save", type=Path, help="matching original F31 save")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--save", type=Path, help="matching original F31 save")
+    source.add_argument("--new-game", action="store_true", help="use the original new-game state")
     parser.add_argument("--work-dir", type=Path, help="existing private directory for temporary viewports")
     args = parser.parse_args()
     try:
         results = compare_route(args.manifest, probe=args.probe, data_dir=args.data_dir,
-                                save=args.save, work_dir=args.work_dir)
+                                save=args.save, work_dir=args.work_dir, new_game=args.new_game)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         print(f"Invalid route: {exc}", file=sys.stderr)
         return 2
