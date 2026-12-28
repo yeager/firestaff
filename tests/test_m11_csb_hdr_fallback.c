@@ -45,11 +45,12 @@ static int check_pq_staging(void)
     float view[2*2*4];
     uint16_t output[4*4*4], converted[2*2*4];
     static M11_PQTable table;
-    enum { W=5120, PITCH=5184 };
+    enum { W=7680, PITCH=W+64 };
     uint16_t *wide=calloc((size_t)W*2*4,sizeof(*wide));
     uint32_t *packed=calloc((size_t)PITCH*2,sizeof(*packed));
+    uint32_t *dispatched=calloc((size_t)PITCH*2,sizeof(*dispatched));
     int ok=0;
-    if (!wide || !packed) goto done;
+    if (!wide || !packed || !dispatched) goto done;
     memset(page,128,sizeof(page));
     for (int i=0;i<16;++i) view[i]=(i%4==0)?2.0f:(i%4==3?1.0f:0.25f);
     if (!m11_csb_pq_page(page,4,4,view,2,2,1,1,output,16) ||
@@ -65,13 +66,25 @@ static int check_pq_staging(void)
         wide[4*i+3]=0x3c00;
     }
     m11_pq_prepare(&table,203.0f);
-    m11_pq_pack(&table,wide,packed,W,2,PITCH);
-    if (packed[W-1]!=m11_pq_pixel(&table,wide) ||
-        packed[PITCH+W-1]!=packed[0] || packed[W]!=0) goto done;
+    /* Exercise 32:9 widths at 1440p and 2160p without allocating a
+     * full-height frame. The transport must preserve row padding. */
+    const int widths[]={5120,7680};
+    for (unsigned i=0;i<sizeof(widths)/sizeof(widths[0]);++i) {
+        int width=widths[i], pitch=width+64;
+        size_t bytes=(size_t)pitch*2u*sizeof(*packed);
+        memset(packed,0,bytes);
+        memset(dispatched,0,bytes);
+        m11_pq_pack(&table,wide,packed,width,2,pitch);
+        m11_csb_pq_pack(&table,wide,dispatched,width,2,pitch);
+        if (memcmp(packed,dispatched,bytes) ||
+            packed[width-1]!=m11_pq_pixel(&table,wide) ||
+            packed[pitch+width-1]!=packed[0] || packed[width]!=0) goto done;
+    }
     ok=1;
 done:
     free(wide);
     free(packed);
+    free(dispatched);
     return ok;
 }
 
