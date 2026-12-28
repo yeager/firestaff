@@ -64,6 +64,10 @@ class SystemCall(ctypes.Structure):
         ("arguments", ctypes.c_uint)]
 
 
+class SystemState(ctypes.Structure):
+    _fields_ = [("handlers", ctypes.c_uint32 * 128), ("scu_mask", ctypes.c_uint32)]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dm", type=Path)
@@ -94,7 +98,10 @@ def main():
             '__attribute__((visibility("default"))) int prepare_system(const uint8_t *d,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t m,Nexus_V1_TitleLoaderCall err,'
             'Nexus_V1_TitleSystemApplyCall cb,void *ctx,uint32_t *target) {'
-            'return nexus_v1_title_outer_loader_prepare_system(d,n,h,hs,l,ls,m,err,cb,ctx,target); }\n')
+            'return nexus_v1_title_outer_loader_prepare_system(d,n,h,hs,l,ls,m,err,cb,ctx,target); }\n'
+            '__attribute__((visibility("default"))) int apply_system(void *ctx,'
+            'const Nexus_V1_TitleSystemCall *event,uint8_t *h,uint8_t *l) {'
+            'return nexus_v1_title_system_apply(ctx,event,h,l); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
                         "-ffunction-sections", "-Wl,--gc-sections", "-I", str(root / "include"),
                         str(work / "native.c"),
@@ -270,6 +277,32 @@ def main():
                   target.value != 0x00200010):
                 raise ValueError("System service execution differs")
         print("PASS: ordered system execution, live handlers and rollback")
+        apply_system = ctypes.CDLL(str(work / "native.so")).apply_system
+        apply_system.argtypes = [ctypes.POINTER(SystemState), ctypes.POINTER(SystemCall),
+                                 ctypes.c_void_p, ctypes.c_void_p]
+        state = SystemState()
+        state.scu_mask = 0x12345678
+        for event in events:
+            if not apply_system(ctypes.byref(state), ctypes.byref(event), None, None):
+                raise ValueError("Valid system service rejected")
+        expected_handlers = [0] * 128
+        for event in events:
+            if event.service == 0x06000310:
+                expected_handlers[event.r4] = event.r5
+        if list(state.handlers) != expected_handlers or state.scu_mask != events[27].r4:
+            raise ValueError("System registration state differs")
+        change = SystemCall(0x06000344, 0x00ff00ff, 0x80000000, 3)
+        old_mask = state.scu_mask
+        if (not apply_system(ctypes.byref(state), ctypes.byref(change), None, None) or
+                state.scu_mask != ((old_mask & change.r4) | change.r5)):
+            raise ValueError("SCU mask change differs")
+        snapshot = bytes(state)
+        for invalid in (SystemCall(0x06000310, 128, 1, 3),
+                        SystemCall(0x06000344, 0, 0, 1),
+                        SystemCall(0, 0, 0, 0)):
+            if apply_system(ctypes.byref(state), ctypes.byref(invalid), None, None) or bytes(state) != snapshot:
+                raise ValueError("Invalid service modified system state")
+        print("PASS: master vector registration and SCU mask state")
 
 
 if __name__ == "__main__":

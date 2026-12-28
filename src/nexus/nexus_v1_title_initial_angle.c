@@ -57,6 +57,31 @@ static int angle_loader_header(uint32_t address)
 static const unsigned title_loader_vectors[12] = {110,109,108,104,105,96,97,98,99,100,101,102};
 static const unsigned title_loader_offsets[12] = {60,64,68,72,76,80,84,88,92,96,100,104};
 
+int nexus_v1_title_system_apply(void *state,
+    const Nexus_V1_TitleSystemCall *event, uint8_t *high_ram, uint8_t *low_ram)
+{
+    Nexus_V1_TitleSystemState *system = state;
+    (void)high_ram;
+    (void)low_ram;
+    if (!system || !event) return 0;
+    switch (event->service) {
+    case 0x06000310U: /* SYS_SETSINT, Saturn System Program User's Manual 1.1 */
+        if (event->arguments != 3 || event->r4 >= 128) return 0;
+        system->handlers[event->r4] = event->r5;
+        return 1;
+    case 0x06000344U: /* SYS_CHGSCUIM, manual 2.2 */
+        if (event->arguments != 3) return 0;
+        system->scu_mask = (system->scu_mask & event->r4) | event->r5;
+        return 1;
+    case 0x06000340U: /* SYS_SETSCUIM, manual 2.1 */
+        if (event->arguments != 1) return 0;
+        system->scu_mask = event->r4;
+        return 1;
+    default:
+        return 0;
+    }
+}
+
 int nexus_v1_title_outer_loader_system_calls(const uint8_t *dm, size_t dm_size,
     const uint8_t *high_ram, size_t high_size,
     Nexus_V1_TitleSystemCall calls[NEXUS_V1_TITLE_LOADER_SYSTEM_CALLS])

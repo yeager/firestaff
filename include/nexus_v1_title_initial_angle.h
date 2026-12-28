@@ -53,6 +53,17 @@ int nexus_v1_title_outer_loader_system_calls(const uint8_t *dm, size_t dm_size,
 typedef int (*Nexus_V1_TitleSystemApplyCall)(void *context,
     const Nexus_V1_TitleSystemCall *event, uint8_t *high_ram, uint8_t *low_ram);
 
+/* Master SH-2 registration state. A zero handler represents the system
+ * default. SCU delivery and CPU interrupt execution are owned by the host. */
+typedef struct {
+    uint32_t handlers[128];
+    uint32_t scu_mask;
+} Nexus_V1_TitleSystemState;
+
+/* Apply one projected loader service to caller-owned staging state. */
+int nexus_v1_title_system_apply(void *state,
+    const Nexus_V1_TitleSystemCall *event, uint8_t *high_ram, uint8_t *low_ram);
+
 /* Execute the loader through the ordered system services. The error
  * handler remains a separate callback. Callbacks must stage their effects
  * with the supplied RAM or arrange their own rollback on failure. */

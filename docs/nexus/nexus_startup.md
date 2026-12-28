@@ -6483,3 +6483,12 @@ order. Rejection rolls back the staged work RAM and leaves the target
 unpublished. The callback must stage or roll back any external effects.
 The verifier exercises live handler replacement and failures at several
 positions in the sequence. Host interrupt dispatch remains to be connected.
+
+The bounded `nexus_v1_title_system_apply` callback records master interrupt
+handler registrations and the SCU mask in caller-owned state. It implements
+the loader's SYS_SETSINT, SYS_CHGSCUIM and SYS_SETSCUIM operations using
+the [system manual](https://www.infochunk.com/saturn/segahtml_en/prgg/sysg/prog/hon/p02_11.htm).
+Callers must stage this state alongside the RAM and publish it only after
+successful preparation. Register side effects, interrupt delivery and execution
+remain host responsibilities. The verifier checks the registrations, mask
+calculation and rejection of invalid calls.
