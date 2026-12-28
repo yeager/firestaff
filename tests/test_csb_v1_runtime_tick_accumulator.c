@@ -28391,7 +28391,7 @@ static int test_original_open_pit_group_impact(const char *path)
         test_get_le16(bytes,sizeof(bytes)-2)!=0x62dfu) return 1;
     for (int miss=0;miss<2;++miss) {
         CSB_V1_RuntimeProfile p;
-        CSB_V1_F0175GroupThingReceiptPc34 group;
+        CSB_V1_F0175GroupThingReceiptPc34 group={0};
         struct ProjectileCreateInput_Compat input;
         struct TimelineEvent_Compat first;
         struct DM1_Event_V1 event={0};
@@ -28472,7 +28472,7 @@ static int test_original_open_pit_group_impact(const char *path)
         input.direction=1; input.kineticEnergy=255; input.attack=255;
         input.launcherStrength=100; input.stepEnergy=1; input.associatedThing=weapon;
         if (!F0810_PROJECTILE_Create_Compat(&input,&p.projectiles,&slot,&first) ||
-            slot!=(projectile & 0x3ffu)) goto profile_done;
+            slot!=(int)(projectile & 0x3ffu)) goto profile_done;
         first.fireAtTick=100; p.projectiles.entries[slot].scheduledAtTick=100;
         queue_projectile_move_event(&p,&first);
         event.type=DM1_EVENT_PIT; event.map_time=DM1_MAP_TIME_MAKE(level,p.game_time);
