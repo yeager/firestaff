@@ -10415,12 +10415,12 @@ static int test_original_f0193_queued_append(const char *path)
 {
     CSB_V1_DungeonData d = {0};
     CSB_V1_RuntimeProfile p;
-    uint8_t bytes[32684], group_before[16], head_before[4], item_before[4], scroll_before[4];
+    uint8_t bytes[32684], group_before[16], head_before[4], item_before[4], scroll_before[4], chest_before[8];
     unsigned checksum = 0;
     int level = -1, gx = -1, gy = -1, px = -1, py = -1;
     int found = 0, ok = 0;
-    uint16_t group = THING_NONE, items[2] = {THING_NONE, THING_NONE}, scroll = THING_NONE;
-    uint8_t *gr = NULL, *head = NULL, *item = NULL, *scroll_record = NULL;
+    uint16_t group = THING_NONE, items[2] = {THING_NONE, THING_NONE}, scroll = THING_NONE, chest = THING_NONE;
+    uint8_t *gr = NULL, *head = NULL, *item = NULL, *scroll_record = NULL, *chest_record = NULL;
     FILE *source = fopen(path, "rb");
     if (!source) return 77;
     if (fseek(source, 10092, SEEK_SET) ||
@@ -10504,6 +10504,26 @@ static int test_original_f0193_queued_append(const char *path)
                 p.party_state.Champions[0].Load = 0;
             }
     if (scroll == THING_NONE) goto cleanup;
+    /* A real floor chest exercises F0300's other panel-refresh branch. */
+    for (int l = 0; l < d.level_count && chest == THING_NONE; ++l)
+        for (int x = 0; x < d.level_widths[l] && chest == THING_NONE; ++x)
+            for (int y = 0; y < d.level_heights[l] && chest == THING_NONE; ++y) {
+                int thing = csb_v1_dungeon_get_first_thing(&d, l, x, y);
+                int type, size;
+                const uint8_t *r;
+                uint16_t grabbed = THING_NONE;
+                if ((csb_v1_dungeon_get_raw_square(&d, l, x, y) & 0xf0) != 0x30 || thing < 0) continue;
+                r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)thing, &type, NULL, &size);
+                if (!r || type != THING_TYPE_CONTAINER || size < 8 ||
+                    test_get_le16(r, 0) != THING_ENDOFLIST) continue;
+                csb_v1_dungeon_set_current_level(l);
+                p.current_level = l; p.party_x = x; p.party_y = y; p.party_dir = (thing >> 14) & 3;
+                if (!csb_v1_runtime_grab_floor_object_for_view_cell_pc34(&p, 0, &grabbed)) continue;
+                chest = grabbed;
+                p.party_state.LeaderHandThing = THING_NONE;
+                p.party_state.Champions[0].Load = 0;
+            }
+    if (chest == THING_NONE) goto cleanup;
     csb_v1_dungeon_set_current_level(level);
     p.current_level = level; p.party_x = px; p.party_y = py;
     p.party_dir = 0;
@@ -10511,7 +10531,8 @@ static int test_original_f0193_queued_append(const char *path)
     head = (uint8_t *)csb_v1_dungeon_get_thing_record(&d, items[0], NULL, NULL, NULL);
     item = (uint8_t *)csb_v1_dungeon_get_thing_record(&d, items[1], NULL, NULL, NULL);
     scroll_record = (uint8_t *)csb_v1_dungeon_get_thing_record(&d, scroll, NULL, NULL, NULL);
-    if (!gr || !head || !item || !scroll_record) goto cleanup;
+    chest_record = (uint8_t *)csb_v1_dungeon_get_thing_record(&d, chest, NULL, NULL, NULL);
+    if (!gr || !head || !item || !scroll_record || !chest_record) goto cleanup;
     gr[5] = 0xffu;
     test_put_le16(gr, 2, items[0]);
     test_put_le16(gr, 14, (uint16_t)((test_get_le16(gr, 14) & ~0x006fu) | 6u));
@@ -10521,8 +10542,10 @@ static int test_original_f0193_queued_append(const char *path)
     memcpy(head_before, head, sizeof(head_before));
     memcpy(item_before, item, sizeof(item_before));
     memcpy(scroll_before, scroll_record, sizeof(scroll_before));
-    for (int action = 0; action <= 1; ++action) {
+    memcpy(chest_before, chest_record, sizeof(chest_before));
+    for (int action = 0; action <= 2; ++action) {
         uint32_t expected_rng = 0;
+        uint16_t target = action == 2 ? chest : action == 1 ? scroll : items[1];
         for (int selected = 0; selected <= 1; ++selected) {
             int stolen = 0;
             p.csbwin_inventory_champion_ordinal = selected;
@@ -10533,15 +10556,17 @@ static int test_original_f0193_queued_append(const char *path)
                 memcpy(head, head_before, sizeof(head_before));
                 memcpy(item, item_before, sizeof(item_before));
                 memcpy(scroll_record, scroll_before, sizeof(scroll_before));
+                memcpy(chest_record, chest_before, sizeof(chest_before));
                 dm1v1_event_queue_init(&p.timeline_queue, 0);
                 p.active_group_state_count = 0;
                 memset(p.active_group_state, 0, sizeof(p.active_group_state));
                 memset(c->Slots, 0xff, sizeof(c->Slots));
                 c->Slots[action ? CSB_V1_SLOT_ACTION_HAND : CSB_V1_SLOT_READY_HAND] =
-                    action ? scroll : items[1];
+                    target;
                 c->Attributes = 0;
+                p.csb_f0193_panel_refresh_ordinal = 0;
                 c->CurrentHealth = c->MaximumHealth = 500;
-                c->Load = (uint16_t)csb_v1_runtime_get_object_weight_pc34_compat(&p, action ? scroll : items[1]);
+                c->Load = (uint16_t)csb_v1_runtime_get_object_weight_pc34_compat(&p, target);
                 c->Cell = 0;
                 c->Statistics[CSB_V1_STAT_DEX][CSB_V1_STAT_CUR] = 1;
                 c->Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_MIN] = 10;
@@ -10558,10 +10583,11 @@ static int test_original_f0193_queued_append(const char *path)
                 (void)csb_v1_runtime_tick_v1(&p);
                 if (c->Slots[action ? CSB_V1_SLOT_ACTION_HAND : CSB_V1_SLOT_READY_HAND] == THING_NONE) {
                     stolen = test_get_le16(gr, 2) == items[0] &&
-                         test_get_le16(head, 0) == (action ? scroll : items[1]) &&
-                         test_get_le16(action ? scroll_record : item, 0) == THING_ENDOFLIST &&
-                         (!action || (test_get_le16(scroll_record, 2) & 0x0400u)) &&
+                         test_get_le16(head, 0) == target &&
+                         test_get_le16(action == 2 ? chest_record : action == 1 ? scroll_record : item, 0) == THING_ENDOFLIST &&
+                         (action != 1 || (test_get_le16(scroll_record, 2) & 0x0400u)) &&
                          !!(c->Attributes & 0x0800u) == (action && selected) &&
+                         p.csb_f0193_panel_refresh_ordinal == (action && selected ? 1 : 0) &&
                          c->CurrentHealth == 500 && c->Load == 0 &&
                          !!(c->Attributes & 0x4000u) == selected;
                     break;

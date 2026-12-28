@@ -890,6 +890,7 @@ typedef struct {
     uint8_t csb_amiga_message_font[768];
     uint8_t csb_atari_message_font[768];
     int csbwin_inventory_champion_ordinal; /* G0423, zero = no inventory */
+    int csb_f0193_panel_refresh_ordinal; /* selected F0300 owner, consumed by M11 */
 } CSB_V1_RuntimeProfile;
 
 /* Bind the original 1024x6 M653 payload after runtime initialization.

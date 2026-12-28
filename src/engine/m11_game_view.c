@@ -48631,6 +48631,10 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
          * runtime still reports a processed tick, so publish its final
          * champion state without advancing the UI clock or input locks. */
         if (csb_time_after == csb_time_before) {
+            /* A fatal tick closes the selected inventory during sync.
+             * Do not carry a panel request into a later session. */
+            ((CSB_V1_BootProfile *)state->csbBootProfile)->runtime
+                .csb_f0193_panel_refresh_ordinal = 0;
             m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
             return M11_GAME_INPUT_REDRAW;
         }
@@ -48660,6 +48664,21 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
             M11_GameView_ProcessTickEmissions(state);
         }
         m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
+        {
+            CSB_V1_RuntimeProfile *runtime =
+                &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime;
+            int panel_owner = runtime->csb_f0193_panel_refresh_ordinal;
+            runtime->csb_f0193_panel_refresh_ordinal = 0;
+            /* CHAMDRAW.C F0292:1060-78 calls F0347 for the selected
+             * inventory. Restore its normal panel after theft, while
+             * leaving eye, mouth and candidate overlays in control. Their
+             * release paths already restore the current action hand. */
+            if (panel_owner > 0 && state->inventoryPanelActive &&
+                m11_inventory_champion_index(state) == panel_owner - 1 &&
+                !state->v1EyePressActive && !state->dm1PressingMouth &&
+                !state->candidateMirrorPanelActive)
+                (void)m11_restore_v1_inventory_panel(state);
+        }
         m11_csb_update_fmtowns_game_music(state);
         if (state->presentationMode != M12_PRESENTATION_V1_ORIGINAL &&
             csb_v2_runtime_is_bound()) {

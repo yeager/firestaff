@@ -18562,3 +18562,18 @@ controlled ready-hand food and action-hand scroll possessions. It checks
 selected and inactive ownership, scroll closure, carried links, load and
 identical RNG outcomes across the two ownership states. The previous
 runtime fails the ownership check.
+
+
+## CSB F0193 selected panel refresh
+
+CHAMDRAW.C F0292:1060-78 draws the normal inventory panel through
+PANEL.C F0347 when F0300 marks a selected action-hand scroll or chest.
+The CSB runtime now signals this specific refresh to M11 after the tick.
+M11 restores its normal panel and closes the chest cache through its
+existing source-backed path. Eye, mouth and candidate overlays retain
+ownership until their normal release paths restore the panel.
+
+The original F31E MINI.DAT queued theft test checks that the refresh
+is requested only for the selected action-hand scroll or chest, and
+that ready-hand theft and inactive inventory do not request it. This test
+does not exercise the complete SDL panel presentation or a natural theft.

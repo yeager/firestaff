@@ -13956,8 +13956,12 @@ static int csb_v1_runtime_apply_giggler_steal_timeline_record(
                 if (profile->csbwin_inventory_champion_ordinal == champion_index + 1) {
                     champion->Attributes |= 0x4000u;
                     if (slot == CSB_V1_SLOT_ACTION_HAND &&
-                        (stolen_icon == 144 || (stolen_icon >= 30 && stolen_icon <= 31)))
+                        (stolen_icon == 144 || (stolen_icon >= 30 && stolen_icon <= 31))) {
                         champion->Attributes |= 0x0800u;
+                        /* GROUP.C F0193 calls F0292 immediately after F0300.
+                         * M11 owns the displayed F0347 panel and chest cache. */
+                        profile->csb_f0193_panel_refresh_ordinal = champion_index + 1;
+                    }
                 }
                 champion->Slots[slot] = 0xFFFFu;
                 /* F0193 removes the item through F0300. F0337 must see
