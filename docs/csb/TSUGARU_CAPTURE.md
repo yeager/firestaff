@@ -113,9 +113,10 @@ with visible movement controls. Leave it disabled for other layouts
 and establish the edition independently. It does not authenticate
 the executable or replace the RAM pose check.
 
-The checked F31J route passed all 30 frames with zero differing pixels
-and zero nonuniform blocks. Relabeling that route as F31E was rejected.
-The standard control check also accepted the 30 recorded F31E captures.
+Fresh F31E and F31J routes passed 30 frames each with zero differing pixels
+and zero nonuniform blocks. Each pose was read from the paused RAM dump.
+Relabeling the Japanese route as F31E was rejected. These checks cover
+fixed poses and do not establish movement timing.
 
 For captures with a live palette dump, add `palette_log` and
 `palette_page` to the manifest. Run `DUMP PALETTE` once while paused
