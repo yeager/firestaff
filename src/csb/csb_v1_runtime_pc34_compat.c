@@ -45531,7 +45531,6 @@ static int csb_v1_runtime_f0225_teleporter(
     g = csb_v1_dungeon_get_thing_record(d, group, &type, NULL, &size);
     active = csb_v1_runtime_active_group_state_for_thing(profile, group);
     if (!(g && type == THING_TYPE_GROUP && size >= 16 && g[4] == 23 &&
-        (csb_v1_runtime_read_u16(g + 14) & 15u) != 6u &&
         ((csb_v1_runtime_read_u16(g + 14) >> 5) & 3u) == 0 &&
         active && active->map_index == level && active->map_x == x &&
         active->map_y == y &&
@@ -45939,7 +45938,8 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
     { uint8_t *g = csb_v1_runtime_mutable_thing_record(d, group, &type, &size);
       if (g && type == THING_TYPE_GROUP && size >= 16) {
           uint16_t flags = csb_v1_runtime_read_u16(g + 14);
-          if ((flags & 15u) >= 4u) {
+          int stop_attacking = teleporter_route && (flags & 15u) == 6u;
+          if (!stop_attacking && (flags & 15u) >= 4u) {
               flags &= (uint16_t)~15u; /* GROUP.C F0180 */
               csb_v1_runtime_write_u16(g + 14, flags);
           }
@@ -45948,6 +45948,11 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             /* Same-map F0267 retains LastMoveTime. F0262 rotates the
              * full-square Chaos cell and normalizes its direction. */
             if (active) {
+                /* F0262 returns the active group index for an attacking
+                 * group. F0267 calls F0182, which clears attack aspects
+                 * and deletes source events without starting wandering. */
+                if (stop_attacking)
+                    for (int j = 0; j < 4; ++j) active->aspect[j] &= 0x7fu;
                 if (teleporter_route) {
                     int rotation = (teleporter_route - 1) & 3;
                     int old_direction = active->directions & 3;
@@ -45969,8 +45974,9 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
                 active->map_x = final_x; active->map_y = final_y;
             }
           }
-          (void)csb_v1_runtime_schedule_c37_group_event(
-              profile, profile->current_level, final_x, final_y, 23, 1);
+          if (!stop_attacking)
+              (void)csb_v1_runtime_schedule_c37_group_event(
+                  profile, profile->current_level, final_x, final_y, 23, 1);
           /* MOVESENS.C F0267: after F0180 starts wandering, F0181
            * deletes the old square's group events for a teleported group. */
           if (teleporter_route)

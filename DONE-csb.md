@@ -15557,3 +15557,11 @@ F31E/J floor and wide-flight GL tests and DM1 waterskin CPU and GL tests
 passed. Default and software GL passed. The tilted contour differed at
 11 of 520 sampled points after excluding the source shadow edges.
 Strap depth is inferred from the source image.
+
+## CSB attacking group teleports
+
+F0267 now clears attack aspects and source attack events when an
+attacking group teleports through the supported C01 route. The focused
+suite passed 10,728 checks across 180 one-hop variants. The baseline
+failed 177 assertions. Controlled closed-teleporter probes passed with
+both original F31 dungeon records. Natural attacking teleports remain open.

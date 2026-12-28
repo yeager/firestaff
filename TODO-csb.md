@@ -4900,3 +4900,7 @@ Verify natural cloud timing and lethal effects.
 ## CSB G505 waterskin review
 
 Inspect the strap and closure in close views and natural throws.
+
+## CSB attacking teleport follow-up
+
+Verify natural attacking-group teleports and lethal outcomes.

@@ -21631,9 +21631,9 @@ static void test_csb_f0225_self_teleporter(void)
             CHECK(csb_v1_runtime_add_timeline_event(&p, &ev) >= 0, "queue old group event");
         }
         memcpy(before, raw, sizeof(before));
-        if (mode < 8 || mode >= 14) {
+        if (mode < 8 || mode == 11 || mode >= 14) {
             int rotation = mode >= 22 ? (mode - 22) & 3 :
-                mode >= 14 ? (mode - 14) & 3 : mode & 3;
+                mode >= 14 ? (mode - 14) & 3 : mode == 11 ? 0 : mode & 3;
             int absolute = mode >= 22 ? ((mode - 22) >> 2) & 1 :
                 (mode >= 4 && mode < 8) || mode >= 18;
             int audible = mode >= 22 ? ((mode - 22) >> 3) & 1 : mode >= 14;
@@ -21648,7 +21648,8 @@ static void test_csb_f0225_self_teleporter(void)
                   p.active_group_state[0].cells == cells &&
                   (p.audio_runtime.fmtownsPendingVolume[CSB_V1_SOUND_BUZZ] > 0) == audible &&
                   count_queued_c37_at(&p, 0, 1, 1) == 0 &&
-                  count_queued_c37_at(&p, 0, 2, 1) == 1,
+                  count_queued_c37_at(&p, 0, 2, 1) == (mode == 11 ? 0 : 1) &&
+                  (mode != 11 || (test_get_le16(raw, 84) & 15u) == 6u),
                   "self C01 moves Chaos and replaces old wandering events");
         } else {
             CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == -1 &&
@@ -21663,6 +21664,7 @@ static void test_csb_f0225_self_teleporter(void)
 /* F0267 follows one same-map C01 to an empty corridor. */
 static void test_csb_f0225_one_hop_teleporter(void)
 {
+    for (int attacking = 0; attacking < 2; ++attacking)
     for (int mode = 0; mode < 180; ++mode) {
         int variant = mode >= 164 ? mode - 164 : mode >= 68 ? (mode - 68) & 15 :
             mode >= 20 ? (mode - 20) & 15 : mode;
@@ -21698,7 +21700,7 @@ static void test_csb_f0225_one_hop_teleporter(void)
             }
         }
         test_put_le16(raw, 70, 0xfffe); raw[74] = 23; raw[75] = 0xff;
-        test_put_le16(raw, 84, 0x0207); test_put_le16(raw, 100, 0xfffe);
+        test_put_le16(raw, 84, attacking ? 0x0206 : 0x0207); test_put_le16(raw, 100, 0xfffe);
         test_put_le16(raw, 102, (uint16_t)(0x2000 | (mode == 18 ? 0 | (1 << 5) : 2 | (2 << 5)) |
             ((variant & 3) << 10) | ((variant & 4) ? 0x1000 : 0) |
             ((variant & 8) ? 0x8000 : 0)));
@@ -21713,6 +21715,8 @@ static void test_csb_f0225_one_hop_teleporter(void)
         p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 6;
         seed_test_active_group_target(&p, 0x1000, 1, 1, 0, 1, 1);
         p.active_group_state[0].cells = 0xff;
+        if (attacking)
+            for (int j = 0; j < 4; ++j) p.active_group_state[0].aspect[j] = (uint8_t)(0x81 + j);
         if (mode == 19) p.active_group_state[0].valid = 0;
         {
             struct DM1_Event_V1 ev;
@@ -21721,6 +21725,10 @@ static void test_csb_f0225_one_hop_teleporter(void)
             ev.map_time = DM1_MAP_TIME_MAKE(0, 110);
             ev.b_mapX = 1; ev.b_mapY = 1;
             CHECK(csb_v1_runtime_add_timeline_event(&p, &ev) >= 0, "queue old group event");
+        }
+        if (attacking) {
+            queue_future_creature_event(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE, 1, 1, 110);
+            queue_future_creature_event(&p, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0, 1, 1, 110);
         }
         memcpy(before, raw, sizeof(before));
         if (mode < 16 || mode >= 20) {
@@ -21736,7 +21744,12 @@ static void test_csb_f0225_one_hop_teleporter(void)
                   p.active_group_state[0].directions == direction &&
                   (csb_v1_dungeon_get_raw_square(d, 0, 2, 2) & ~0x10) == (target_square & ~0x10) &&
                   count_queued_c37_at(&p, 0, 1, 1) == 0 &&
-                  count_queued_c37_at(&p, 0, 2, 2) == 1 &&
+                  count_queued_c37_at(&p, 0, 2, 2) == (attacking ? 0 : 1) &&
+                  (!attacking || ((test_get_le16(raw, 84) & 15u) == 6u &&
+                   p.active_group_state[0].aspect[0] == 1 && p.active_group_state[0].aspect[1] == 2 &&
+                   p.active_group_state[0].aspect[2] == 3 && p.active_group_state[0].aspect[3] == 4 &&
+                   count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 0 &&
+                   count_queued_event_type(&p, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) == 0)) &&
                   (p.audio_runtime.fmtownsPendingVolume[CSB_V1_SOUND_BUZZ] > 0) == !!(variant & 8),
                   "one-hop C01 moves Chaos to its corridor and rotates it");
         } else {
