@@ -18,7 +18,7 @@ static const struct {
     {7, 43, {1,12,0,13}}, {8, 93, {13,15,0,8}},
     {11, 80, {1,8,0,11}},
     {13, 96, {6,14,0,4}},
-    {14, 49, {1,12,0,11}}, {15, 59, {10,5,0,9}},
+    {14, 49, {1,8,0,11}}, {15, 59, {10,5,0,9}},
     {16, 80, {9,10,0,14}}, {17, 34, {3,5,0,8}},
     {20, 80, {14,9,13,15}},
     {21, 77, {10,9,0,2}}, {22, 87, {5,3,0,8}},
@@ -97,8 +97,12 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     const float scale = (0.9f * shared_creatures[asset].height / 82.0f) / 1.8f;
     /* F31 M618+4/5, +33/34 and +67/68 have distinct
      * front and attack heights. */
+    /* ReDMCSB DUNVIEW.C G0219:1641, F0115:5319-5394. F31E/J
+     * G627..629 are 49 px high. G630 reaches 56 with raised sparks.
+     * The shared builder normalizes each pose independently. */
     const float rise = type == 1 ? (attack ? 67.0f/64.0f : 1.0f) :
                        type == 11 ? (attack ? 99.0f/80.0f : 1.0f) :
+                       type == 14 && attack ? 56.0f/49.0f :
                        type == 20 ? (attack ? 1.0f : 26.0f/80.0f) : 1.0f;
     for (unsigned i = 0; i < mesh->indexCount; ++i) {
         const unsigned index = mesh->indices[i];
@@ -112,7 +116,17 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         out[0] = scale * (cs*v->x + sn*v->z);
         out[1] = scale * v->y * rise;
         out[2] = scale * (-sn*v->x + cs*v->z);
-        out[3] = (v->material*144.0f + 1.5f +
+        unsigned material = v->material;
+        if (type == 14) {
+            /* F31E/J G627 and G630 retain red eyes (8). Only the
+             * sparks use yellow (11) in the shared light slot.
+             * bake_dm1_bob_creatures.py vexirk_eye_light requires
+             * light_eyes first, with 84 vertices. The accent hands
+             * are black at rest and red during the cast. */
+            if (material == 3 && index < 84) material = 1;
+            else if (material == 1 && !attack) material = 2;
+        }
+        out[3] = (material*144.0f + 1.5f +
                   141.0f*fminf(1, fmaxf(0, v->u))) / 576.0f;
         out[4] = (1.5f + 381.0f*fminf(1, fmaxf(0, v->v))) / 384.0f;
         float nx = cs*v->nx + sn*v->nz;
@@ -217,7 +231,9 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
             rgba[dst+3] = 255;
             continue;
         }
-        if (type == 21) {
+        if (type == 14 && material == 1) {
+            shade = 1.0f;
+        } else if (type == 21) {
             /* F31 G653/G656 show the striped shell in indices 9 and 10.
              * Keep the active CSB palette and the shared rest-space streaks. */
             shade = material == 0 ? 0.82f + 0.18f*oitu_shell(u, v) : 0.96f;

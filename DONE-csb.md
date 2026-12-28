@@ -17168,3 +17168,32 @@ differ. The production GLSL test checks the direct, grazing and dark
 limits. F31E/J wide floor-type and shared-output GL tests passed.
 A narrower horizon fade was also tried and rejected because it brightened
 the wall boundary without improving these ceiling crops.
+
+## V2.2 shared Vexirk palette and casting height
+
+F31E/J LIGHT0 decoded identically for G627..630 (30x49, 29x49,
+30x49, 64x56). ReDMCSB DUNGEON.C G0243:708 and DUNVIEW.C
+G0219:1641, F0115:5321-5343 select side and rear before frontal
+attack. The live viewport selects the shared Bob mesh before its
+bitmap fallback. CSB now routes eyes to active index 8, hands to
+0 at rest and 8 in attack, and sparks to 11. It restores the
+56/49 height ratio after per-pose normalization.
+
+Bob 1.3.1 strict checks passed for the existing 26 parts at rest and
+hit. The focused shared creature test checked packet material slots,
+palette sampling and height. The original F31 material test passed
+on both editions.
+
+A private fixed-camera GL check used the original FM Towns disc's
+CDATA and CJDATA MINI.DAT members. Both matched the boot profile's
+FNV-1a values and the dungeon tail checksums. Map 8 contains twelve
+placed C14 groups. F0195 activated 34 groups on that map. The CSB
+viewport submitted 23,994 C14 vertices per facing with the shared
+mesh and LIGHT0. All 22 pairs of 640x400 English and Japanese frames
+matched byte for byte. Looking south from (3,25) shows the original
+0x105A group at (3,26). Looking south from (4,26) shows two Vexirks.
+The captures confirm grey robes, dark hands and red eyes, though the
+eyes are faint and the yellow waist tie is missing. This check used
+camera overrides without changing group records or forcing attacks.
+Walking there, casting in live gameplay and matched emulator frames
+remain unverified.

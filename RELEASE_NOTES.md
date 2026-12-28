@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- CSB Modern Vexirks keep red eyes, raise red hands beneath yellow sparks and reach the original casting height relative to rest.
 - CSB Modern adds source-light-aware diffuse bounce to grazing dungeon walls.
 - CSB Modern ambient haze dims with the dungeon lighting palette.
 - CSB Modern preserves active floor colors across the panoramic view and limits optional planar reflections to structural floors.

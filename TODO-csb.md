@@ -4034,18 +4034,16 @@ The current GPU probe constructs type 13 in an original Rockpile pose;
 F31 startup maps contain only Rockpile and Mummy groups.
 ## V2.2 live Vexirk verification
 
-Replace the rejected C14 H3.5 candidate before runtime integration.
-Sampled textured views matched the F31E/J G627 LIGHT0 front palette
-and outline, but mesh sections through the hood and waist showed flat
-faces and stepped sides. Require a sculpted hood recess, distinct sleeves
-and robe folds in profile. Validate the replacement and its reduced mesh
-in Bob before checking poses, floor contact, clipping and caster cues.
+Check the shared C14 Bob mesh in a natural moving and casting group
+against matched F31 emulator frames. Verify cell placement, floor contact,
+clipping, hood depth, folded sleeves and eye visibility under map lighting.
+Compare the G630 discharge width and branching, the G627..630 yellow
+waist tie and the two robe greys. The current model has curved arcs and
+a body-colored sash. Keep the rejected stepped H3.5 study out of runtime.
+Use the placed map 8 group at (3,26) to check movement and attacks.
+Fixed camera checks do not establish live encounter parity. The H3.1
+export has nonfinite tangents and lacks the shared casting pose.
 
-The isolated 3D viewport draws original F31 Vexirk front/side/back/
-attack aspects. Verify a live moving and attacking encounter after M11
-integration, then compare matched original emulator frames. The probe
-constructs type 14 in an original Rockpile pose; F31 startup maps
-contain only Rockpile and Mummy groups.
 ## V2.2 live Magenta Worm and corridor occlusion
 
 The isolated 3D viewport draws original F31 Magenta Worm front/side/
@@ -4412,7 +4410,7 @@ encounter against the F31 source views.
 Review the shared Pain Rat, Trolin, Giant Wasp, Oitu, Demon and Lord
 Chaos in natural encounters. Check their active-map colors, scale and
 attack poses against matched source frames.
-Review the shared Giggler, Screamer, Rockpile, Couatl, Vexirk, Magenta
+Review the shared Giggler, Screamer, Rockpile, Couatl, Magenta
 Worm and Grey Lord against matched F31 frames, including close-up
 materials and source-specific placement.
 

@@ -68,7 +68,7 @@ int main(void)
                 }
             }
         assert(!csb_v22_shared_creature_build(type, 4, 0, vertices, capacity, &count));
-        if (type == 1 || type == 8 || type == 11 || type == 20) {
+        if (type == 1 || type == 8 || type == 11 || type == 14 || type == 20) {
             float front_height = 0, attack_height = 0;
             assert(csb_v22_shared_creature_build(type, 2, 0, reference, capacity, &count));
             for (int i = 0; i < count; ++i)
@@ -79,7 +79,8 @@ int main(void)
             float ratio = attack_height / front_height;
             float expected = type == 1 ? 67.0f/64.0f :
                              type == 8 ? 0.99f/(13.0f*0.9f/82.0f) :
-                             type == 11 ? 99.0f/80.0f : 80.0f/26.0f;
+                             type == 11 ? 99.0f/80.0f :
+                             type == 14 ? 56.0f/49.0f : 80.0f/26.0f;
             if (type == 8) {
                 /* G607 is a sparse 64x13 field of lights, independent
                  * of the geometry and pose deformation of DM1 C08. */
@@ -132,6 +133,30 @@ int main(void)
                     for (unsigned i = 0; i < mesh->vertexCount; ++i)
                         native_height[pose] = fmaxf(native_height[pose], mesh->vertices[i].y);
                 }
+                if (type == 14) {
+                    /* G627 -> G630. Compare the two CSB packets to
+                     * the authored Bob parts in the shared index stream. */
+                    int eyes = 0, hands = 0, sparks = 0;
+                    assert(mesh->indexCount == (unsigned)count);
+                    for (int i = 0; i < count; ++i) {
+                        unsigned index = mesh->indices[i];
+                        unsigned slot = mesh->vertices[index].material;
+                        int rest = (int)(reference[i*8+3] * 4);
+                        int cast = (int)(vertices[i*8+3] * 4);
+                        if (index < 84) {
+                            assert(slot == 3 && rest == 1 && cast == 1);
+                            ++eyes;
+                        } else if (slot == 1) {
+                            assert(rest == 2 && cast == 1);
+                            ++hands;
+                        } else if (slot == 3) {
+                            assert(rest == 3 && cast == 3);
+                            ++sparks;
+                        }
+                    }
+                    assert(eyes && hands && sparks);
+                    assert(fabsf(ratio - 56.0f/49.0f) < 0.001f);
+                }
                 assert(native_height[0] > 0);
                 expected *= native_height[1] / native_height[0];
                 free(mesh);
@@ -141,6 +166,14 @@ int main(void)
         assert(!csb_v22_shared_creature_build(type, 0, 0, vertices, 1, &count));
         assert(!csb_v22_shared_creature_texture(type, palette, texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
         assert(csb_v22_shared_creature_texture(type, palette, texture, CSB_V22_SHARED_TEXTURE_BYTES));
+        if (type == 14) {
+            const int colors[] = {1, 8, 0, 11};
+            for (int band = 0; band < 4; ++band) {
+                const uint8_t *pixel = texture + 4*(144*band + 72 + 576*96);
+                for (int c = 0; c < 3; ++c)
+                    assert(pixel[c] == (uint8_t)(palette[colors[band]][c]*(255.0f/63.0f)));
+            }
+        }
         if (type == 8) {
             const int colors[] = {13, 15, 0, 8, 11, 12};
             for (int slot = 0; slot < 6; ++slot) {
