@@ -4844,3 +4844,7 @@ Inspect both settings and handles in close views and natural throws.
 ## CSB Ashes visual review
 
 Inspect the pile in close views and natural throws.
+
+## CSB Bones visual review
+
+Inspect rib placement in close views and natural throws.

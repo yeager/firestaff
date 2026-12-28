@@ -17,7 +17,7 @@ def main():
                                  "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn", "wand", "ring",
                                  "complete_staff", "magnifier", "lock_picks", "choker",
                                  "rabbit_foot", "rope", "dawn_mirror", "moonstone", "pendant",
-                                 "magical_box", "ashes"))
+                                 "magical_box", "ashes", "bones"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -95,6 +95,9 @@ def main():
                      "green": 4, "blue": 6}
     elif model == "ashes":
         materials = {"pile": 0, "scattered": 1}
+    elif model == "bones":
+        materials = {"ribs": 0, "spine": 0, "pelvis": 0, "limbs": 0,
+                     "skull": 1, "jaw": 2}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -197,6 +200,16 @@ def main():
                                        (y < 2.8 and z < 1.4) or x > -0.02)
                         elif material == 4 and x < 1 and z > -1.42:
                             band = 1
+                    elif model == "bones":
+                        # G540 has paired dark sockets and a shaded nasal cavity.
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        ny = cross[1] / math.sqrt(sum(t*t for t in cross))
+                        band = 0 if ny > 0.45 else 1 if ny > 0.15 else 2 if ny > -0.5 else 3
+                        if material == 1 and y > 5:
+                            if ((x-25.43)/2.65)**2 + ((abs(z+0.83)-3.5)/1.82)**2 < 1:
+                                band = 4
+                            elif x < 23 and abs(z) < 1.65:
+                                band = 3
                     elif model == "ashes":
                         # G539 has a dark rear slope and pale ridges.
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))

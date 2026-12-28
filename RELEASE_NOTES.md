@@ -11003,3 +11003,5 @@ through $D1F6. Interactive native movement remains under verification.
 - CSB Modern adds a 3D Ashes pile for floor and flight presentation.
 
 - CSB Modern preserves motion blur on sloping surfaces and attenuates torch light along atmospheric paths.
+
+- CSB Modern adds a shared 3D Bones model for both source entries.

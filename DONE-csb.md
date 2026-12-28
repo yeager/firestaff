@@ -15396,3 +15396,11 @@ at 30,464 pixels per edition. CLIKMENU.C F0366 distinguishes imaginary walls.
 The native route crossed the imaginary wall, advanced and turned like
 Tsugaru. Four captured frames matched across 121,856 pixels. The next
 forward command was rejected at the solid wall without an output frame.
+
+## CSB G540 Bones
+
+GPT-6.3 Astra authored a shared Bob model for junk entries 5 and 52.
+The contour matched 1,452 of 1,600 source pixel centers. Geometry, export,
+original floor and staged flight passed on default and software GL.
+The rib placement and depth are inferred. Close views and natural throws
+remain open.
