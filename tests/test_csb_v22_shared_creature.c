@@ -173,6 +173,22 @@ int main(void)
                                     if (x > 8 && x < 25) planted |= 1u << foot;
                                     if (x > 74 && x < 95) planted |= 1u << (foot+3);
                                 }
+                            } else if (direction == 2) {
+                                /* F0115:5331-5343,5465-5466. The G587 strike
+                                 * opens both claws vertically below the sting. */
+                                float x = 55 + v[0]*110/0.98f, row = 83 - v[1]/unit;
+                                if (v[2] > 0.36f) {
+                                    upper_fixed += x > 27 && x < 34 && row > 30 && row < 37;
+                                    upper_finger += x > 23 && x < 29 && row > 69 && row < 76;
+                                    lower_fixed += x > 86 && x < 94 && row > 30 && row < 38;
+                                    lower_finger += x > 87 && x < 94 && row > 69 && row < 77;
+                                    near_tip += x > 71 && x < 78 && row > 23 && row < 29;
+                                }
+                                if (row > 82.98f) {
+                                    int foot = v[2] < -0.4f ? 0 : v[2] < -0.15f ? 1 : 2;
+                                    if (x > 17 && x < 28) planted |= 1u << foot;
+                                    if (x > 90 && x < 100) planted |= 1u << (foot+3);
+                                }
                             } else if (direction == 0) {
                                 /* F0115:5330-5331,5356-5359. Both G586 claws
                                  * are behind the tail even if the group strikes. */
@@ -209,6 +225,11 @@ int main(void)
                         assert(upper_fixed > 35 && upper_finger > 95 &&
                                lower_fixed > 35 && lower_finger > 75);
                         assert(planted == 0x3f);
+                    }
+                    if (type == 0 && direction == 2 && attack) {
+                        assert(upper_fixed > 75 && upper_finger > 95 &&
+                               lower_fixed > 100 && lower_finger > 145);
+                        assert(near_tip > 170 && planted == 0x3f);
                     }
                     if (type == 0 && direction == 0) {
                         assert(upper_fixed > 130 && upper_finger > 115 &&

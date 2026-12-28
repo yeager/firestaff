@@ -11526,6 +11526,38 @@ editions. The rear frame was identical with and without the attack bit
 on group `1072`. These checks did not cover a natural encounter or
 matching emulator frames.
 
+## CSB Modern Giant Scorpion G587 strike
+
+ReDMCSB `DUNVIEW.C` G0219:1627 and F0115:5313-5343,5465-5468
+with `DUNGEON.C` G0243:673 select the strike at direction delta
+two with attack bit 0x80 and reflect it with bit 0x40. Both F31
+editions decode the same 110 by 83 G587 frame with indexed FNV-1a
+`98394db9`. CSB poses the shared Bob strike mesh, keeping the open
+jaws, opening each pincer vertically and bending the sting to the
+right before reflection. Six feet touch the ground at three depths.
+
+A second run of `python3 tools/csb_models/export_scorpion_profile.py`
+produced identical tables. A strict Bob check posed all 40 G587
+ranges. Fitted GCC and Clang positions matched Bob within 0.00002
+native units. All 69 components of the 2,860 vertex, 5,444 triangle
+mesh were closed with no boundary or nonmanifold edges. A local
+triangle contact check found no disconnected parts or self-intersecting
+shells. G584 through G586 retained byte-identical vertex packets.
+
+Unlit silhouette intersection over union including the painted shadow
+rose from 3534/5135 to 4094/4845. Overlap around the lowered fingers
+rose from 222 to 442 of 531 samples. Gold hits rose from 370 to 469
+and white hits from 7 to 14 of 21. Both palette masks were `fa3f`.
+Individual blue highlights and the floor shadow remain approximate.
+
+The shared geometry and original scene checks passed. Default and
+software GL probes on F31E and F31J checked projection and reflection
+and restored the original Rockpile frame. In controlled MINI map 4
+views in both editions, setting the attack bit on group `1072` exposed
+the change only from (1,19) facing south. All checked views with
+the original group aspects stayed the same. A naturally triggered
+attack and matching emulator frames remain open.
+
 ## CSB Modern Giant Scorpion poses and shell
 
 F31E/J G584..587 decode to 100×84, 105×84, 104×70 and 110×83

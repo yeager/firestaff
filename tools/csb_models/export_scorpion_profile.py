@@ -1,4 +1,4 @@
-"""Export the CSB G584, G585 and G586 poses for the shared Bob Giant Scorpion rig."""
+"""Export the CSB G584 through G587 poses for the shared Bob Giant Scorpion rig."""
 import json
 from pathlib import Path
 import subprocess
@@ -33,6 +33,7 @@ def main():
     lines += pose_lines(source, 0, "scorpion_profile")
     lines += pose_lines(source, 1, "scorpion_front")
     lines += pose_lines(source, -1, "scorpion_rear")
+    lines += pose_lines(source, 2, "scorpion_strike")
     target = source.resolve().parents[2] / "src/csb/csb_v22_scorpion_profile.inc"
     target.write_text("\n".join(lines + [""]))
 

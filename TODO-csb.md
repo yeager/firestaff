@@ -4253,8 +4253,9 @@ front view south from (1,19), the raised claw on the right also
 reaches past the edge. Check both orientations of the front pose
 during a natural encounter. From (1,21) facing north, compare the
 G586 tail bend, claw openings and foot positions against matched
-emulator frames as the creature moves. A naturally triggered attack
-remains open.
+emulator frames as the creature moves. During a naturally triggered
+G587 strike compare the vertical pincers, exposed fangs and sting
+on both sides of the head.
 
 Compare the MINI map 4 view north from (18,4) with a matching emulator
 frame. The closed D2C fake wall covers the D3C field, so the Modern

@@ -314,11 +314,11 @@ static unsigned couatl_slot(const DM1ModernCreatureMesh *mesh, unsigned i,
     return index >= 2383 && index < 2623 ? 1 : 3;
 }
 
-/* ReDMCSB DUNVIEW.C G0219:1627, F0115:5313-5331,5356-5359,
- * 5387-5394,5465-5468 and DUNGEON.C G0243:673 select G584 at delta
- * two without an attack, G585 for both sides and G586 at delta zero
- * even during an attack. Pose the shared Bob guard in X/Y for G584
- * and G586 or Z/Y for G585. The viewport handles reflection. */
+/* ReDMCSB DUNVIEW.C G0219:1627, F0115:5313-5343,5356-5359,
+ * 5387-5394,5465-5468 and DUNGEON.C G0243:673 select G584 or the
+ * G587 strike at delta two, G585 for both sides and G586 at delta
+ * zero even during an attack. Only the side pose uses Z/Y instead
+ * of X/Y. The viewport handles reflection, including the strike. */
 static void scorpion_joint(const ScorpionJoint *joint, float *axis, float *normal,
                            DM1ModernCreatureVertex *v)
 {
@@ -338,47 +338,18 @@ static void scorpion_joint(const ScorpionJoint *joint, float *axis, float *norma
  * Pose in the rig's local axes before turning the model. */
 static void scorpion_pose(DM1ModernCreatureMesh *mesh, int delta, int attack)
 {
-    const float px = 1.8f/84;
     const int side = delta == 3, rear = delta == 0;
     float left = INFINITY, right = -INFINITY, back = INFINITY, front = -INFINITY;
     const ScorpionJoint *joint = side ? scorpion_profile : rear ? scorpion_rear :
-                                 attack ? NULL : scorpion_front;
-    float top = joint ? -INFINITY : 1.8f, bottom = joint ? INFINITY : 0;
+                                 attack ? scorpion_strike : scorpion_front;
+    float top = -INFINITY, bottom = INFINITY;
     for (unsigned i = 0; i < mesh->vertexCount; ++i) {
         DM1ModernCreatureVertex *v = &mesh->vertices[i];
-        if (joint) {
-            if (i == joint->end) ++joint;
-            if (side) scorpion_joint(joint, &v->z, &v->nz, v);
-            else scorpion_joint(joint, &v->x, &v->nx, v);
-            top = fmaxf(top, v->y);
-            bottom = fminf(bottom, v->y);
-        } else {
-            /* G587 drops the palms, turns both fingers inward and
-             * leans the venom bulb right over the open mouth. */
-            float sx = 1, sy = 1, dx = 0, dy = 0, shear = 0;
-            if (i < 947) {
-                sy = 1.1f;
-            } else if (i < 1689) {
-                float t = fmaxf(0, fminf(1, 0.5f - 1.5f*v->z));
-                sy = 1.19f + 0.3f*t;
-                if (t > 0 && t < 1) v->nz += 0.45f*v->y*v->ny/sy;
-            } else if (i < 2329) {
-                sy = 0.84f;
-                dy = 12;
-                if (i >= 1873) {
-                    shear = v->x > 0 ? -0.55f : 0.55f;
-                    dx = -shear * 33;
-                    sx = 1.08f;
-                }
-            } else {
-                sx = 1.83f;
-            }
-            v->x = sx*v->x + shear*v->z + dx*px;
-            v->y = sy*v->y + dy*px;
-            v->nx /= sx;
-            v->ny /= sy;
-            v->nz -= shear*v->nx;
-        }
+        if (i == joint->end) ++joint;
+        if (side) scorpion_joint(joint, &v->z, &v->nz, v);
+        else scorpion_joint(joint, &v->x, &v->nx, v);
+        top = fmaxf(top, v->y);
+        bottom = fminf(bottom, v->y);
         left = fminf(left, v->x);
         right = fmaxf(right, v->x);
         back = fminf(back, v->z);
