@@ -15281,3 +15281,9 @@ The shape and finish are inferred. Natural throws and close views remain open.
 
 Six further prefixes match fresh Tsugaru captures. All 19 movement frames
 matched across 578,816 indexed pixels. The route test passed.
+
+## CSB G571 Rope
+
+GPT-6.3 Astra authored the coiled Bob rope from both original contours.
+Geometry, export, original floor and staged flight passed on default and
+software GL. Height and texture are inferred. Natural throws remain open.

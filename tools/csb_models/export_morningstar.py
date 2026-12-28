@@ -16,7 +16,7 @@ def main():
                                  "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword", "mace",
                                  "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn", "wand", "ring",
                                  "complete_staff", "magnifier", "lock_picks", "choker",
-                                 "rabbit_foot"))
+                                 "rabbit_foot", "rope"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -81,6 +81,8 @@ def main():
         materials = {"back": 0, "front": 1, "stone": 2, "bars": 4}
     elif model == "rabbit_foot":
         materials = {"paw": 0, "cap": 4, "loop": 5}
+    elif model == "rope":
+        materials = {"coil": 0}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -183,6 +185,10 @@ def main():
                                        (y < 2.8 and z < 1.4) or x > -0.02)
                         elif material == 4 and x < 1 and z > -1.42:
                             band = 1
+                    elif model == "rope":
+                        # G571 has lit ridges and dark seams between turns.
+                        length = math.sqrt(sum(t*t for t in cross))
+                        band = 2 if cross[1] < 0.13*length else int(cross[2] > 0.04*length)
                     elif model == "wand":
                         # Black tips, dark wood and the two bright G530 collars.
                         column = 10.5+(p[0]+q[0]+r[0])/3

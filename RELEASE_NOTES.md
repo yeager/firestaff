@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern adds the sculpted coiled Rope.
 - CSB Modern adds the sculpted Rabbit's Foot.
 - CSB Modern adds the sculpted Choker.
 - CSB Modern adds the sculpted Lock Picks.

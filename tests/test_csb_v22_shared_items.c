@@ -1146,6 +1146,31 @@ int main(void)
     for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[foot_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[5*64+3] < detail[4*64+3] && detail[4*64+3] < detail[3]);
+    assert(!csb_v22_rope_build(front, 1, &n));
+    assert(csb_v22_rope_build(front, capacity, &n) && n == 5964);
+    assert(!csb_v22_rope_build(front, (size_t)n*8u-1, &n));
+    unsigned rope_bands = 0, rope_parts = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(v[1] > 0 && v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        float column = 15.5f + v[0]*82/0.9f;
+        float row = 7 + v[2]*82/0.9f;
+        rope_bands |= 1u << (unsigned)(8*v[3]);
+        if (column > 24 && row > 13 && v[1] < 0.04f) rope_parts |= 1u;
+        if (column > 28 && row > 6 && v[1] > 0.09f) rope_parts |= 2u;
+        if (row < 0) rope_parts |= 4u;
+        if (column < 0) rope_parts |= 8u;
+    }
+    assert(rope_bands == 7 && rope_parts == 15);
+    assert(!csb_v22_rope_textures(palette, color, detail, 1));
+    assert(csb_v22_rope_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    const int rope_indices[] = {5,3,12,12,5,3,5,3};
+    for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
+        assert(color[i*64+c] == (uint8_t)(palette[rope_indices[i]][c]*255.0f/63.0f+0.5f));
+    assert(detail[4] == detail[20] && detail[4] > 128 && detail[12] < 128);
+    assert(detail[3] < detail[2*64+3]);
     assert(!csb_v22_mace_build(front, 1, &n));
     assert(csb_v22_mace_build(front, capacity, &n) && n == 5916);
     assert(!csb_v22_mace_build(front, (size_t)n*8u-1, &n));

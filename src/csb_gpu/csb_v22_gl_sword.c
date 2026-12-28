@@ -1162,6 +1162,52 @@ int csb_v22_rabbit_foot_textures(const uint8_t palette[16][3], uint8_t *color,
     return blade_palette(palette, color, detail, capacity, indices, roughness);
 }
 
+/* ReDMCSB DUNGEON.C G0237:253 maps junk 45 to aspect 72.
+ * DUNVIEW.C G0209:1496 adds 73 to M612 for G571. F0142:1226
+ * retains this aspect in flight. M564 entry 136 names the Rope. */
+#include "csb_v22_rope_mesh.inc"
+
+int csb_v22_rope_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(rope_faces)/sizeof(rope_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        float *triangle = vertices+i*24u;
+        sword_triangle(triangle, rope_points[rope_faces[i].a],
+                       rope_points[rope_faces[i].b],
+                       rope_points[rope_faces[i].c], 0);
+        /* Bob emits 12 points per cross-section. Unwrap the final
+         * segment onto the right edge of the same palette strip. */
+        const unsigned index[3] = {rope_faces[i].a, rope_faces[i].b, rope_faces[i].c};
+        int seam = index[0]%12 == 11 || index[1]%12 == 11 || index[2]%12 == 11;
+        for (int j = 0; j < 3; ++j) {
+            unsigned side = index[j]%12;
+            if (seam && !side) side = 12;
+            triangle[j*8+3] = (16*rope_faces[i].material + 1.5f + side)/128.0f;
+            triangle[j*8+4] = 0.02f + 0.96f*(index[j]/12)/(sizeof(rope_points)/sizeof(rope_points[0])/12-1);
+        }
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_rope_textures(const uint8_t palette[16][3], uint8_t *color,
+                                 uint8_t *detail, size_t capacity)
+{
+    static const int indices[8] = {5,3,12,12,5,3,5,3};
+    static const uint8_t roughness[8] = {165,187,209,209,165,187,165,187};
+    if (!blade_palette(palette, color, detail, capacity, indices, roughness)) return 0;
+    /* Three twisted strands around each twelve-texel circumference. */
+    for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) {
+        size_t i = ((size_t)y*128u+x)*4u;
+        float slope = sinf((x%16)*1.57079633f - y*1.37444679f);
+        detail[i] = (uint8_t)(128 + 27*slope);
+        detail[i+1] = (uint8_t)(128 - 23*slope);
+        detail[i+2] = (uint8_t)(255 - 5*slope*slope);
+    }
+    return 1;
+}
+
 /* Bob-authored geometry follows F31 bitmap 532. The editable source and
  * deterministic export live in tools/csb_models. */
 #include "csb_v22_morningstar_mesh.inc"
