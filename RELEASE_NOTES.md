@@ -249,6 +249,8 @@
 - CSB Modern sculpts the throwing star and distinguishes its floor and flight bevels.
 - CSB resolves bounded source and destination kinetic impacts in order.
 - CSB Modern tightens temporal depth rejection in distant scenes.
+- CSB Modern temporal anti-aliasing reduces flicker on sloping
+  surfaces while checking for abrupt depth changes.
 - CSB Modern sculpts the wooden stick with a hooked tip and forked branch.
 - CSB preserves source projectile grace events during Chaos movement.
 - CSB preserves destination projectile grace events during Chaos movement.

@@ -17,17 +17,33 @@
     "vec2 position=old_uv*vec2(size)-0.5;"
     "ivec2 base=ivec2(floor(position));vec2 f=fract(position);"
     "float predicted_depth=1.0-motion.z,coverage=0.0;"
-    "vec4 accepted=vec4(0.0);"
+    "vec4 accepted=vec4(0.0),depths;"
     "for(int y=0;y<2;y++)for(int x=0;x<2;x++){"
     "ivec2 p=clamp(base+ivec2(x,y),ivec2(0),size-1);"
-    "float d=texelFetch(history_depth,p,0).r;"
+    "float d=texelFetch(history_depth,p,0).r;depths[y*2+x]=d;"
     "if(abs(d-predicted_depth)<post_history_depth_tolerance("
     "max(d,predicted_depth)))accepted[y*2+x]=1.0;}"
+    /* The reprojected depth is at a subpixel position. On a slope
+     * it may disagree with every texel center. Recover full history
+     * only if the local gradient also predicts all four depths. A
+     * bilinear depth match alone could straddle an occluder. */
+    "bool complete=all(equal(accepted,vec4(1.0)));"
+    "if(!complete&&all(greaterThanEqual(base,ivec2(0)))&&all(lessThan(base+1,size))){"
+    "vec2 row=mix(depths.xz,depths.yw,f.x);"
+    "float interpolated=mix(row.x,row.y,f.y);"
+    "if(abs(interpolated-predicted_depth)<post_history_depth_tolerance("
+    "max(interpolated,predicted_depth))){"
+    "ivec2 q=ivec2(f+0.5);"
+    "vec2 slope=post_depth_plane(history_depth,base+q,size,depths[q.y*2+q.x]);"
+    "vec4 plane=predicted_depth-dot(slope,f)+vec4(0.0,slope,slope.x+slope.y);"
+    "complete=true;"
+    "for(int i=0;i<4;i++)if(abs(plane[i]-depths[i])>=post_history_depth_tolerance("
+    "max(plane[i],depths[i])))complete=false;}}"
     /* Most pixels have four compatible history depths. Use the
      * hardware's linear color filter for that case. At silhouettes,
      * retain the individual depth-tested color reconstruction. */
     "vec3 prior=vec3(0.0);"
-    "if(all(equal(accepted,vec4(1.0)))){"
+    "if(complete){"
     "prior=texture(history_hdr,old_uv).rgb;coverage=1.0;}"
     "else{for(int y=0;y<2;y++)for(int x=0;x<2;x++){"
     "float w=(x==0?1.0-f.x:f.x)*(y==0?1.0-f.y:f.y)*accepted[y*2+x];"

@@ -4788,8 +4788,9 @@ Inspect the shared sword mesh in natural throws and close views.
 
 ## CSB Modern distant temporal history review
 
-Inspect distant edges during camera motion for ghosting and history loss
-on a physical 4K or ultrawide display.
+Inspect distant edges and sloping floors during camera turns for ghosting
+and history loss on a physical 4K or ultrawide display. Measure sustained
+frame times with the extra depth checks on sloping surfaces.
 
 ## CSB Modern native contact cache review
 

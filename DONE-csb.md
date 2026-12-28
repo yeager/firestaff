@@ -15813,6 +15813,31 @@ The added probes use controlled in-memory C01 and group states in original
 C04 scenes. Other creature sizes, multiple creatures and off-map targets
 remain guarded. CSB has no native C01 records for natural comparison.
 
+## CSB Modern temporal history on sloping surfaces
+
+The temporal filter can recover a complete history sample on a slope
+when its projected depth falls between texel centers. It requires the
+bilinear depth to match the prediction and the local gradient to predict
+all four depths. A failed check retains the existing coverage weights.
+The GL test moves 3/8 of a texel on both axes. With the old shader, near
+and far planes returned 0.273438 and 0.250000. Both drivers now return
+the expected 0.487500 and 0.412500. A mismatched plane and two depth
+steps with matching interpolated depth remain rejected.
+
+The original F31E/J Modern GL probes passed on default and software
+GL. A controlled stationary 640×400 Couatl view measured mean absolute
+RGB change between consecutive frames over 16 frames after eight
+warm-ups. At 70 percent scene scale this fell from 4.167 to 4.097
+on the default GPU and 4.163 to 4.093 in software, in 8-bit channel
+units for both editions. At native scale the respective changes were
+3.519 to 3.511 and 3.535 to 3.526. This comparison isolated temporal
+AA with motion blur and depth of field disabled.
+
+One 120-frame F31E actor viewport benchmark with temporal AA on the
+default GPU measured 5.40 ms median before and 5.63 ms after. The
+95th percentile changed from 9.79 to 9.13 ms. Sustained performance
+and ghosting during natural camera turns remain open.
+
 ## CSB Modern depth-aware temporal reconstruction
 
 Temporal resolve now reconstructs bilinear history from depth-compatible
