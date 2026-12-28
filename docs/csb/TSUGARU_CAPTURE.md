@@ -119,6 +119,11 @@ steps along the same corridor. Their RAM-confirmed native routes
 matched all 213,248 pixels with no nonuniform blocks. These captures
 do not establish movement timing.
 
+Five saved F31J captures also covered left and right sidesteps,
+followed by forward and backward steps. All 152,320 pixels matched
+the native routed viewports after RAM pose verification. The game
+clock and creature updates are outside this comparison.
+
 For poses in the original new-game state, use `--new-game` instead of
 `--save`. The `--data-dir` argument also accepts the local FM Towns
 JA-EN archive. The probe selects the manifest's language explicitly.
