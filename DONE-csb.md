@@ -20728,3 +20728,17 @@ Focused F31E/J dungeon tests create a cage on an original corridor and
 dispatch its due C24 in both ordinary and fuse frames. Both editions pass
 with the change and fail against the previous runtime in fuse mode.
 This is a controlled timeline test, not a natural Chaos encounter.
+
+## CSB fuse sequence ignores party-map archenemy events
+
+ReDMCSB GROUP.C F0209:1909-1951 handles off-party-map events before
+checking the archenemy's GameWon gate. During ENDGAME.C F0446, GameWon
+is already set for each F0445. The native fuse timeline now consumes
+party-map C29–C41 archenemy events without executing their AI. Ordinary
+ticks and off-party-map routing retain their existing behavior.
+
+The focused original F31E/J test uses a loaded C04 with controlled
+creature types. It checks C29 RNG against ordinary Chaos and fuse-time
+non-archenemy controls. Both editions fail on the previous runtime and
+pass with the gate. Natural Chaos encounters and off-map behavior during
+the ending remain unverified.

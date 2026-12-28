@@ -25444,6 +25444,80 @@ static void test_csb_mirror_transfer_invalid_chain(void)
     test_csb_mirror_transfer_cleanup(&fixture);
 }
 
+/* F0209 ignores on-party-map archenemy events once F0446 sets
+ * GameWon. Use an original group record with a controlled creature type
+ * and compare the ordinary and fuse owners against a non-archenemy. */
+static int test_original_f0446_archenemy_event(const char *path)
+{
+    CSB_V1_DungeonData d;
+    FILE *media = fopen(path, "rb");
+    int found = 0, failed = 0;
+    if (!media) return 77;
+    fclose(media);
+    memset(&d, 0, sizeof(d));
+    if (csb_v1_dungeon_load_from_file(&d, path) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) {
+        csb_v1_dungeon_free(&d);
+        return 1;
+    }
+    for (int l = 0; l < d.level_count && !found; ++l)
+        for (int x = 1; x + 1 < d.level_widths[l] && !found; ++x)
+            for (int y = 1; y + 1 < d.level_heights[l] && !found; ++y) {
+                CSB_V1_F0175GroupThingReceiptPc34 group;
+                if (!csb_v1_runtime_f0175_group_thing_receipt_pc34(
+                        &d, l, x, y, &group)) continue;
+                found = 1;
+                for (int variant = 0; variant < 3; ++variant) {
+                    CSB_V1_DungeonData copy = d;
+                    CSB_V1_RuntimeProfile p;
+                    struct DM1_Event_V1 event;
+                    uint32_t seed;
+                    int ok;
+                    copy.raw_data = malloc((size_t)d.raw_size);
+                    if (!copy.raw_data) { failed = 1; break; }
+                    memcpy(copy.raw_data, d.raw_data, (size_t)d.raw_size);
+                    /* Chaos is type 23. Type 0 is an ordinary creature. */
+                    copy.raw_data[group.group_record_offset + 4] = variant == 2 ? 0 : 23;
+                    csb_v1_runtime_init(&p, NULL);
+                    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+                    p.dungeon_handle = &copy;
+                    p.current_level = l;
+                    p.party_x = x + 1; p.party_y = y + 1;
+                    p.game_time = 50;
+                    p.csbwin_random_seed_valid = 1;
+                    p.csbwin_random_seed = seed = 12345u;
+                    seed_test_active_group_target(&p, group.group_thing,
+                                                   x, y, x + 1, y + 1, 0);
+                    p.active_group_state[0].map_index = l;
+                    memset(&event, 0, sizeof(event));
+                    event.type = DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE;
+                    event.map_time = DM1_MAP_TIME_MAKE(l, 50);
+                    event.b_mapX = (uint8_t)x; event.b_mapY = (uint8_t)y;
+                    ok = csb_v1_runtime_add_timeline_event(&p, &event) >= 0;
+                    if (variant == 0) {
+                        (void)csb_v1_runtime_tick_v1(&p);
+                    } else {
+                        ok &= csb_v1_runtime_f0446_begin_frame_pc34(&p);
+                    }
+                    /* C29 consumes RNG for direction on the normal path.
+                     * The fuse must skip only the archenemy, not type 0. */
+                    ok &= (p.csbwin_random_seed == seed) == (variant == 1);
+                    if (!ok) {
+                        printf("F0446 archenemy case %d seed %u (was %u).\n",
+                               variant, p.csbwin_random_seed, seed);
+                        failed = 1;
+                    }
+                    p.dungeon_handle = NULL;
+                    csb_v1_runtime_cleanup(&p);
+                    free(copy.raw_data);
+                }
+                printf("Original F0209 group at map %d (%d,%d).\n", l, x, y);
+            }
+    csb_v1_dungeon_free(&d);
+    return !found || failed;
+}
+
 /* F0446 sets GameWon before F0445 calls F0261. An expired C24
  * is consumed without unlinking C050 during the sequence, whereas the
  * same event removes its cage during an ordinary game tick. */
@@ -30456,6 +30530,8 @@ int main(int argc, char **argv)
         return test_original_c30_cadence(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-c29-cadence") == 0)
         return test_original_c29_recent_move(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0446-archenemy-event") == 0)
+        return test_original_f0446_archenemy_event(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0446-fluxcage-expiry") == 0)
         return test_original_f0446_fluxcage_expiry(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0221") == 0)

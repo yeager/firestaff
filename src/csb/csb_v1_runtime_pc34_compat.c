@@ -31794,6 +31794,20 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
         const struct DM1_DispatchRecord_V1 *record =
             &profile->last_timeline_dispatch.records[i];
 
+        /* GROUP.C F0209:1946-1951 ignores an archenemy event after
+         * GameWon on the party map. ENDGAME.C F0446 sets GameWon before
+         * F0445. Off-party events take the earlier random-movement path. */
+        if (fuse_sequence && record->mapIndex == profile->current_level &&
+            record->eventType >= DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE &&
+            record->eventType <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3) {
+            CSB_V1_F0175GroupThingReceiptPc34 group;
+            if (csb_v1_runtime_f0175_group_thing_receipt_pc34(
+                    profile->dungeon_handle, record->mapIndex,
+                    record->mapX, record->mapY, &group) &&
+                (group.creature_attributes.attributes & DM1_ATTR_ARCHENEMY))
+                continue;
+        }
+
         if (csb_v1_runtime_defer_frozen_group_event(
                 profile, record, source_queue, event_indices[i])) continue;
 
