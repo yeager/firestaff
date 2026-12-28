@@ -199,6 +199,60 @@ static int build_packet(const CSB_V1_RuntimeProfile *runtime,
     return 1;
 }
 
+/* Move from a point source to a finite flame while holding the F31
+ * receiver and original masks fixed. Disable body shadows so only the
+ * door mask can change the illumination. */
+static int check_door_penumbra(CSB_V22_GLRenderer *renderer,
+    CSB_V22_DrawPacket *packet, const CSB_V22_LiveMaterialF31 *material,
+    const CSB_V22_GLActorDraw *light, const float projection[16],
+    uint8_t *hard, uint8_t *soft, size_t size)
+{
+    int ok = 0;
+    uint8_t *clear = malloc(size), *solid = malloc(size);
+    packet->wall_count = 0;
+    if (!clear || !solid ||
+        !csb_v22_gl_renderer_set_torch_actor_shadows(renderer, 0) ||
+        !csb_v22_gl_renderer_set_torch_shadow_radius(renderer, 0) ||
+        !csb_v22_gl_renderer_draw_with_actors(renderer, packet, light,
+            1, projection, clear, size, WIDTH*4)) goto done;
+    packet->wall_count = 1;
+    packet->walls[0] = (CSB_V22_DrawWall){
+        .x0 = -100, .x1 = 100, .z0 = -1.25f, .z1 = -1.25f,
+        .bottom = -100, .top = 100};
+    if (!csb_v22_gl_renderer_draw_with_actors(renderer, packet, light,
+            1, projection, solid, size, WIDTH*4)) goto done;
+    for (int damaged = 0; damaged <= 1; ++damaged) {
+        const CSB_V22_AtlasRect *rect = &material->rects[damaged ?
+            CSB_V22_F31_DOOR_DESTROYED_D1C_SET0 : CSB_V22_F31_DOOR_D1C_SET0];
+        size_t lighter = 0, darker = 0;
+        packet->walls[0] = (CSB_V22_DrawWall){
+            -0.5f, -1.25f, 0.5f, -1.25f, 0, 1, 1,
+            rect->u0, rect->v0, rect->u1, rect->v1};
+        if (!csb_v22_gl_renderer_set_torch_shadow_radius(renderer, 0) ||
+            !csb_v22_gl_renderer_draw_with_actors(renderer, packet, light,
+                1, projection, hard, size, WIDTH*4) ||
+            !csb_v22_gl_renderer_set_torch_shadow_radius(renderer, 0.04f) ||
+            !csb_v22_gl_renderer_draw_with_actors(renderer, packet, light,
+                1, projection, soft, size, WIDTH*4)) goto done;
+        for (size_t i = 0; i < size; i += 4) {
+            /* A genuine penumbra is between the solid and unobstructed
+             * references. A shifted binary edge cannot pass this check. */
+            if (soft[i] > solid[i] + 2 && soft[i] + 2 < clear[i]) {
+                lighter += hard[i] == solid[i];
+                darker += hard[i] == clear[i];
+            }
+        }
+        printf("CSB G248 door penumbra damaged=%d lighter=%zu darker=%zu\n",
+               damaged, lighter, darker);
+        if (lighter < 20 || darker < 20) goto done;
+    }
+    ok = 1;
+done:
+    free(clear);
+    free(solid);
+    return csb_v22_gl_renderer_set_torch_actor_shadows(renderer, 1) && ok;
+}
+
 /* Rotate one real source panel into an oblique close-up. The only
  * difference between the two draws is the Modern edge geometry. */
 static int check_door_section(
@@ -2864,6 +2918,8 @@ int main(int argc, char **argv)
                                 blocked, &couatl_draw, 1, view_projection,
                                 actor_first, pixels, WIDTH * 4) ||
                                 memcmp(actor_first, actor_second, pixels))) drawn = 0;
+                        if (drawn) drawn = check_door_penumbra(&fresh, blocked, material,
+                            &couatl_draw, view_projection, actor_first, actor_second, pixels);
                         free(blocked);
                     }
                     if (shadow_pixels < 100u) drawn = 0;

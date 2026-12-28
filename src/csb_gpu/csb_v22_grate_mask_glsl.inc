@@ -16,3 +16,19 @@
 "return grate_coverage(atlas,uv,grate);"
 "ivec2 sz=textureSize(atlas,0);"
 "return texelFetch(atlas,clamp(ivec2(floor(uv*vec2(sz))),ivec2(0),sz-1),0).a;}\n"
+/* ReDMCSB DUNVIEW.C F0111:4301-4336 combines the destroyed mask
+ * and moving door zones with index 10 transparency. Modern projects
+ * nine points of the flame onto that same cutout. Rotate the grid so
+ * horizontal and vertical bars both see nine distinct sample offsets.
+ * Use half-open bounds so a sample on a split belongs to one leaf.
+ * A sample outside the leaf passes through without reading the atlas. */
+"float door_shadow_fraction(sampler2D atlas,vec2 p,vec2 radius,vec4 mask,vec4 grate){"
+"if(radius.y==0.0)return step(0.5,door_shadow_coverage(atlas,"
+"mix(mask.xy,mask.zw,clamp(p,0.0,1.0)),mask,grate));"
+"float total=0.0;"
+"for(int j=0;j<9;++j){vec2 q=vec2(j%3-1,j/3-1);"
+"vec2 f=p+radius*(mat2(0.60,0.25,-0.25,0.60)*q);"
+"if(any(lessThan(f,vec2(0)))||any(greaterThanEqual(f,vec2(1))))continue;"
+"vec2 uv=mix(mask.xy,mask.zw,f);"
+"total+=step(0.5,door_shadow_coverage(atlas,uv,mask,grate));}"
+"return total/9.0;}\n"

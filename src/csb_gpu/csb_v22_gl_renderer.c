@@ -252,26 +252,23 @@ static const char scene_fragment_source[] =
     "if(t<=0.01||t>=0.99)continue;"
     "float y=mix(light.y,point.y,t);vec4 info=wall_info[j];"
     "vec2 height=info.xy;"
-    /* Match the Modern G248 scene contour. Other moving door masks
-     * retain their exact native texel coverage. */
+    /* Project the finite flame onto solid walls and F0111 door zones.
+     * Bound the wider horizontal footprint at grazing angles. */
+    "float ry=0.0,ru=0.0;"
+    "if(torch_shadow_radius>0.0){ry=max(torch_shadow_radius*(1.0-t),1e-5);"
+    "ru=clamp(ry*length(ray)/abs(denominator),1e-5,0.25);}"
     "if(info.z>=0.0){vec4 mask=wall_masks[int(info.z)];"
-    "if(u<0.0||u>1.0||y<height.x||y>height.y)continue;"
+    "if(u< -ru||u>1.0+ru||y<height.x-ry||y>height.y+ry)continue;"
     "if(cross2(edge,light.xz-wall.xy)<0.0)u=1.0-u;"
-    "vec2 f=vec2(u,(y-height.x)/max(height.y-height.x,1e-6));"
-    "vec2 tex=mix(mask.xy,mask.zw,clamp(f,0.0,1.0));"
-    "float coverage=door_shadow_coverage(shadow_atlas,tex,mask,shared_rects[3]);"
-    "if(coverage>=0.5)return 0.0;"
-    "continue;}"
-    "if(torch_shadow_radius<=0.0){"
+    "float h=max(height.y-height.x,1e-6);"
+    "occlusion+=door_shadow_fraction(shadow_atlas,vec2(u,(y-height.x)/h),"
+    "vec2(ru,ry/h),mask,shared_rects[3]);"
+    "}else if(torch_shadow_radius<=0.0){"
     "if(u>=0.0&&u<=1.0&&y>=height.x&&y<=height.y)return 0.0;"
-    "continue;}"
-    /* Project the finite flame radius onto the wall. The wider footprint
-     * at grazing angles produces a bounded penumbra near wall ends. */
-    "float ry=max(torch_shadow_radius*(1.0-t),1e-5);"
-    "float ru=clamp(ry*length(ray)/abs(denominator),1e-5,0.25);"
+    "}else{"
     "float horizontal=smoothstep(-ru,ru,min(u,1.0-u));"
     "float vertical=smoothstep(-ry,ry,min(y-height.x,height.y-y));"
-    "occlusion=min(1.0,occlusion+horizontal*vertical);"
+    "occlusion+=horizontal*vertical;}"
     "if(occlusion>=1.0)return 0.0;}}"
     "return 1.0-occlusion;}\n"
     /* Body proxies cast onto the floor and walls. A torch inside

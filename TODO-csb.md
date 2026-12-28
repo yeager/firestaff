@@ -4521,9 +4521,10 @@ overrides do not replay simulation changes.
 
 ## CSB Modern door shadow review
 
-Review masked torch shadows in a natural encounter with split, sliding
-and destroyed doors. The controlled source-mask test uses constant UVs.
-Evaluate soft penumbrae and shadows from actors and other cutout geometry.
+Review the nine-sample torch shadows in natural encounters with
+sliding, rising and destroyed doors. Check moving shadows for visible
+steps and compare steep angles and multiple overlapping cutouts.
+Measure sustained cost with volumetric lighting at high resolutions.
 
 ## CSB Modern door edge review
 
@@ -4541,10 +4542,10 @@ remain outside its timing budget.
 ## CSB Modern torch shadow review
 
 Review wall joins and grazing-angle penumbrae in natural torch
-encounters. Door cutouts still use hard source coverage. Compare the
-ellipsoid shadows on floors, walls and ornaments with detailed creature
-silhouettes, including natural flight. Evaluate sampled area lights
-and sustained performance with multiple nearby torches.
+encounters. Compare the ellipsoid shadows on floors, walls and
+ornaments with detailed creature silhouettes, including natural flight.
+Evaluate sampled area lights and sustained performance with multiple
+nearby torches.
 
 ## CSB F31J inscription framebuffer
 

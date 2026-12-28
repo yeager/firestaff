@@ -31,6 +31,8 @@
 
 - Floor shadows in CSB Modern no longer darken the faces of coins or other thin objects.
 
+- CSB Modern softens torch shadows through grates and damaged doors.
+
 - CSB Modern casts soft shadows on walls and their decorations when a
   creature stands between them and a torch.
 

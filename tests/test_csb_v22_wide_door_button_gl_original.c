@@ -55,6 +55,16 @@ static int check_door_materials(const uint8_t *indices,
 #include "../src/csb_gpu/csb_v22_grate_mask_glsl.inc"
         "void main(){vec4 r=vec4(0.5/96.0,0.5/88.0,95.5/96.0,87.5/88.0);"
         "vec4 m=r;vec2 uv=gl_FragCoord.xy/vec2(384,176);"
+        "if(crop<0.0){"
+        /* Include a central ray exactly on the leaf join. */
+        "if(gl_FragCoord.x==192.5)uv.x=0.5;"
+        "vec2 radius=vec2(0.04);float mid=(r.x+r.z)*0.5;"
+        "float whole=door_shadow_fraction(atlas,uv,radius,r,r);"
+        "uv.x*=2.0;radius.x*=2.0;m.z=mid;"
+        "float left=door_shadow_fraction(atlas,uv,radius,m,r);"
+        "uv.x-=1.0;m=r;m.x=mid;"
+        "float right=door_shadow_fraction(atlas,uv,radius,m,r);"
+        "color=vec4(whole,left,right,1);return;}"
         "if(panel.z>0.0){"
         "uv=mix(panel.xy,panel.zw,uv);float weight=texture(atlas,uv).a;"
         "vec4 d=grate_source_detail(texture(details,uv),weight);"
@@ -162,6 +172,20 @@ static int check_door_materials(const uint8_t *indices,
     printf("G248 moving shadow: %d mismatches across %d samples\n",
            mismatches,9*TW*TH);
     if (mismatches) goto done;
+    /* Two adjoining zones with complementary UVs should block exactly
+     * the same portion of a finite flame as one continuous source panel.
+     * Check both contributions before their sum is clamped. */
+    glUniform1f(crop_location,-1.0f);
+    glDrawArrays(GL_TRIANGLES,0,3);
+    glReadPixels(0,0,TW,TH,GL_RGBA,GL_UNSIGNED_BYTE,plain);
+    if (glGetError()!=GL_NO_ERROR) goto done;
+    int across=0, seams=0;
+    for (int k=0;k<TW*TH*4;k+=4) {
+        across+=plain[k+1]>0 && plain[k+2]>0;
+        seams+=abs((int)plain[k]-plain[k+1]-plain[k+2])>1;
+    }
+    printf("G248 split shadow: %d shared samples, %d seams\n",across,seams);
+    if (across<100 || seams) goto done;
     /* Transparent texels have zero detail. Filtering must not invert
      * the visible iron's normal or introduce a polished rim. */
     if (!csb_v22_live_material_build_f31(profile,palette,&material)) goto done;

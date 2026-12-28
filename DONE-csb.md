@@ -13385,8 +13385,40 @@ The draw-packet test checked split-face deduplication, clipped UVs and
 destroyed panels. Original F31E and F31J GL sweeps passed on hardware
 and Mesa. Controlled transparent and opaque source texels reproduced
 the clear and solid shadow frames exactly, including actors. The host
-texture binding was restored. Natural encounters and soft shadows
-remain open, as do shadows from actors and other cutout geometry.
+texture binding was restored. These first checks used constant UVs.
+
+## CSB Modern soft torch shadows through door openings
+
+ReDMCSB DUNVIEW.C F0111 lines 4301–4336 applies the destroyed mask,
+moves the door zones and blits with index 10 transparency. Modern
+projects nine points of the flame onto each door for direct lighting
+and volumetric scattering. Each sample uses the existing G248 contour
+or nearest source coverage on other panels. A zero radius still tests
+one ray. Each sample on a split belongs to one leaf.
+
+The F31E and F31J Modern GL probes compared a controlled 640×400 view
+with a clear path, a solid blocker and the original G248 and G439
+cutouts. Body shadows were disabled for this comparison. With a radius
+of 0.04, 1,075 intact and 285 damaged-panel pixels on the default driver
+fell between the clear and solid references, more than two red levels
+from either endpoint. Software rendering gave 1,079 and 295. The
+previous shader produced zero intermediate pixels on the intact panel.
+The original constant transparent and opaque checks stayed exact.
+
+The F31 wide door GL test compared two adjoining halves with one
+continuous G248 panel. Both drivers and editions gave 4,556 samples
+with contributions from both halves and zero seams. Including the
+join in both halves had double-counted 176 samples on the centerline.
+The existing nine moving crops retained their point-source contour
+across 608,256 samples. The shadow placements were controlled and
+do not establish parity during a natural encounter.
+
+In the same 640×400 fixture, one torch behind G248 with volumetric
+scattering enabled took 4.50 ms before and 5.48 ms after on the
+default driver. Software rendering measured 4.94 and 4.80 ms. These
+are medians of three short 20-frame runs including readback after
+three warm-ups. Individual timings varied and the cost of multiple
+nearby torches at high resolutions remains unmeasured.
 
 ## CSB Japanese Tsugaru route
 
@@ -13436,8 +13468,7 @@ samples, not sustained physical-display measurements.
 The source wall topology now casts an approximate finite-flame
 penumbra at solid wall ends and heights. The projected radius widens
 at grazing angles and is bounded. Adjacent partial occlusions add
-to avoid light leaks at joined wall segments. Moving door masks
-continue to use exact source texel coverage.
+to avoid light leaks at joined wall segments.
 
 The F31E/J hardware and Mesa probes compared hard and soft shadows
 on a controlled wall endpoint. They found 537–541 changed pixels.
