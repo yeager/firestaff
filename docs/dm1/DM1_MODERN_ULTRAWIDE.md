@@ -731,6 +731,15 @@ the active direction on the party map. The group must be alive and alone
 on its square, and both its position and direction must match the active
 records. Any nonzero aspect, including a strike, rejects this pass.
 
+GROUP.C lines 432–435 copy the original cells to ACTIVE_GROUP and
+store the active slot in GROUP byte 5. The side pass checks the
+native slot against its unique owner. When the host timeline keeps
+the original cells in byte 5, the check compares those cells and
+validates the separate slot. For both the Mummy and Vexirks, the
+controlled tests mutate the raw type, cells or slot and member count
+individually. They also invalidate a slot and assign it to two owners.
+Each mutation must suppress the bands before restoring the live data.
+
 G0219 in DUNVIEW.C line 1637 gives the dimensions of G613. The estimated
 world scale uses 64×82 pixels at one square, with feet on the floor.
 All 16 walk phases fit a radius of 0.183 squares. A quarter-square

@@ -189,6 +189,8 @@ Review kinetic scaling for other materials and CSB.
 
 ## Modern 32:9 side creatures
 
+Exercise the raw GROUP slot checks through a live map transition.
+Existing failure cases deliberately perturb individual records.
 Verify a left-side Mummy approach and attacks for both Mummies and
 Vexirks. Find a side view with overlapping robes. Map 8 covers wall
 occlusion of the pair and independent motion in separate silhouettes.

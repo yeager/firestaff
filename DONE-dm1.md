@@ -450,7 +450,9 @@ The [map 1 right-side route](docs/dm1/DM1_MODERN_ULTRAWIDE.md#original-media-reg
 verified one live walking Mummy with CPU and OpenGL. The wall hid every
 sample on updates 2 and 20. The mesh returned on update 52, and the
 central canvas and HUD stayed byte-identical. Cache reuse, changing walk
-phase, stale records and forced CPU fallback passed.
+phase, stale records and forced CPU fallback passed. The Mummy and
+both Vexirk groups now reject a mismatch in the raw GROUP type, member
+count or active slot as well as duplicate slot ownership.
 
 ## Modern GL temporal resolve
 

@@ -91,53 +91,51 @@ static int lateral_creature(const M11_GameViewState *view,const Dm1ModernCamera 
        things->groups[index].next!=THING_ENDOFLIST ||
        M11_GameView_GetDm1CreatureDrawCount() || M11_GameView_GetDm1CreatureDrawOverflow())return 0;
     int type=things->groups[index].creatureType;
-    int slot;
-    if((type>=5 && type<=8) || type==22){
-        const unsigned char *raw=dm1_v1_dungeon_get_thing_data_pc34(things,thing);
-        unsigned short width,height;
-        int members=1+things->groups[index].count;
-        if(type!=6 && members!=1)return 0;
-        if((type==5 || type==7 || type==8) && !dm1_modern_creature_import(type))return 0;
-        if(!raw || raw[4]!=type || ((raw[14]>>5)&3)!=members-1)return 0;
-        slot=m11_dm1_pc34_active_slot(view,thing,view->world.party.mapIndex,x,z,type,members);
-        if(slot<=0 || view->world.creatureAICount>DM1_PC34_ACTIVE_GROUP_CAPACITY ||
-           view->world.pc34ActiveGroupSourceCount>DM1_PC34_ACTIVE_GROUP_CAPACITY)return 0;
-        /* Native GROUP byte 5 indexes ACTIVE_GROUP. The host timeline
-         * retains the GROUP cells in byte 5 and tracks slots separately. */
-        int sourceSlot=view->world.pc34ActiveGroupSourceSlot[slot-1];
-        if((unsigned)sourceSlot>=DM1_PC34_ACTIVE_GROUP_CAPACITY ||
-           raw[5]!=(F0729_TIMELINE_IsNativePC34_Compat(&view->world.timeline)?
-                    sourceSlot:things->groups[index].cells))return 0;
-        for(int i=0;i<view->world.creatureAICount;i++)
-            if(i!=slot-1 && view->world.pc34ActiveGroupSourceSlotValid[i] &&
-               view->world.pc34ActiveGroupSourceSlot[i]==sourceSlot)return 0;
-        int facing=view->world.pc34ActiveGroupDirections[slot-1],mirror=0;
-        if(members==1 && (facing&~3))return 0;
-        int graphic,expectedWidth=64;
-        if(type==5 || type==22){
-            /* F0115:5321–5331,5529–5533. G601 and G658 look right
-             * before mirroring. G602 uses the shorter rear frame. */
-            int party=view->world.party.direction;
-            graphic=M11_GameView_GetCreatureSpriteForView(type,0,facing,party,0,&mirror);
-            if(type==5){
-                if(graphic!=601 && graphic!=602)return 0;
-                expectedWidth=graphic==601?80:48;
-            }else if(graphic!=658)return 0;
-            facing=dm1_modern_creature_draw_facing(type,facing,party,0,graphic,mirror);
-            if(facing<0)return 0;
-        }else graphic=type==6?603:type==7?605:607;
-        if(!M11_AssetLoader_QuerySize(&view->assetLoader,graphic,&width,&height) ||
-           width!=expectedWidth || height!=lateral_creature_height(type))return 0;
-        if(members==1){
-            /* As in the central pass, reflect the Ruster's blue fork
-             * and six contacts in the rear and flipped profile views. */
-            if(type==5)p->sourceOituProfileMirror=(uint8_t)(mirror || graphic==602);
-            return lateral_creature_pose(view,camera,thing,x+0.5f,z+0.5f,
-                fx,fz,focal,type,facing,0,width,type==6?32.0f/focal+0.0001f:0.25f,p);
-        }
-    }else slot=m11_dm1_pc34_vexirk_pair_slot(view,thing,view->world.party.mapIndex,x,z);
-    if(slot<0)return 0;
-    if(slot){
+    const unsigned char *raw=dm1_v1_dungeon_get_thing_data_pc34(things,thing);
+    unsigned short width,height;
+    int members=1+things->groups[index].count;
+    if(!lateral_creature_height(type))return 0;
+    if(members!=1 && type!=6 && type!=14)return 0;
+    if((type==5 || type==7 || type==8 || type==10) && !dm1_modern_creature_import(type))return 0;
+    if(!raw || raw[4]!=type || ((raw[14]>>5)&3)!=members-1)return 0;
+    int slot=type==14 && members!=1 ?
+        m11_dm1_pc34_vexirk_pair_slot(view,thing,view->world.party.mapIndex,x,z) :
+        m11_dm1_pc34_active_slot(view,thing,view->world.party.mapIndex,x,z,type,members);
+    if(slot<=0 || view->world.creatureAICount>DM1_PC34_ACTIVE_GROUP_CAPACITY ||
+       view->world.pc34ActiveGroupSourceCount>DM1_PC34_ACTIVE_GROUP_CAPACITY)return 0;
+    /* GROUP.C:432-435. Native GROUP byte 5 indexes ACTIVE_GROUP. The host timeline
+     * retains the GROUP cells in byte 5 and tracks slots separately. */
+    int sourceSlot=view->world.pc34ActiveGroupSourceSlot[slot-1];
+    if((unsigned)sourceSlot>=DM1_PC34_ACTIVE_GROUP_CAPACITY ||
+       raw[5]!=(F0729_TIMELINE_IsNativePC34_Compat(&view->world.timeline)?
+                sourceSlot:things->groups[index].cells))return 0;
+    for(int i=0;i<view->world.creatureAICount;i++)
+        if(i!=slot-1 && view->world.pc34ActiveGroupSourceSlotValid[i] &&
+           view->world.pc34ActiveGroupSourceSlot[i]==sourceSlot)return 0;
+    int facing=view->world.pc34ActiveGroupDirections[slot-1],mirror=0;
+    if(members==1 && (facing&~3))return 0;
+    int graphic,expectedWidth=64;
+    if(type==5 || type==22){
+        /* F0115:5321–5331,5529–5533. G601 and G658 look right
+         * before mirroring. G602 uses the shorter rear frame. */
+        int party=view->world.party.direction;
+        graphic=M11_GameView_GetCreatureSpriteForView(type,0,facing,party,0,&mirror);
+        if(type==5){
+            if(graphic!=601 && graphic!=602)return 0;
+            expectedWidth=graphic==601?80:48;
+        }else if(graphic!=658)return 0;
+        facing=dm1_modern_creature_draw_facing(type,facing,party,0,graphic,mirror);
+        if(facing<0)return 0;
+    }else graphic=type==6?603:type==7?605:type==8?607:type==10?613:627;
+    if(!M11_AssetLoader_QuerySize(&view->assetLoader,graphic,&width,&height) ||
+       width!=expectedWidth || height!=lateral_creature_height(type))return 0;
+    if(members==1){
+        /* As in the central pass, reflect the Ruster's blue fork
+         * and six contacts in the rear and flipped profile views. */
+        if(type==5)p->sourceOituProfileMirror=(uint8_t)(mirror || graphic==602);
+        return lateral_creature_pose(view,camera,thing,x+0.5f,z+0.5f,
+            fx,fz,focal,type,facing,0,width,type==6?32.0f/focal+0.0001f:0.25f,p);
+    }else{
         /* F0176 (GROUP.C:86-105) uses absolute cells. The only
          * verified arrangement is member 0 NE and member 1 NW.
          * Neither may cross the centre, even behind a wall. */
@@ -150,16 +148,6 @@ static int lateral_creature(const M11_GameViewState *view,const Dm1ModernCamera 
                  fx,fz,focal,type,(packed>>(2*i))&3,i,64,radius,p+i))return 0;
         return 1;
     }
-    const struct CreatureAIState_Compat *active=m11_dm1_pc34_single_active(
-        view,thing,view->world.party.mapIndex,x,z);
-    if(!active || active->aspect[0])return 0;
-    /* The Mummy uses its imported rest mesh. The Vexirk uses the Bob
-     * rig with horizontal scale fixed by the standing height. */
-    if(type==10){
-        if(!dm1_modern_creature_import(type))return 0;
-    }else if(type!=14)return 0;
-    return lateral_creature_pose(view,camera,thing,x+0.5f,z+0.5f,fx,fz,focal,
-        type,active->groupDirection&3,0,64,0.25f,p);
 }
 
 /* ReDMCSB DUNGEON.C F0141:1136 and G0237:79-259, DUNVIEW.C

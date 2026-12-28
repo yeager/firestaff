@@ -6894,7 +6894,7 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
                 active->groupDirection=saved;
                 s->world.pc34ActiveGroupDirections[ai]=(uint8_t)poses[k].facing;
             }
-            if((route->type>=5 && route->type<=8) || route->type==22){
+            {
                 unsigned char *raw=s->world.things->rawThingData[THING_TYPE_GROUP]+16*index;
                 raw[4]^=1;
                 accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
@@ -6904,7 +6904,7 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
                 raw[5]^=1;
                 raw[14]^=32;
                 accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
-                if(route->type!=6){
+                if(route->type!=6 && !pair){
                     /* A coherent second member still has no reviewed
                      * placement for these creatures. */
                     unsigned short otherHealth=group->health[1];

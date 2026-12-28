@@ -1,4 +1,5 @@
 # Unreleased development notes
+- DM1 Modern hides 32:9 side views when the original Mummy or Vexirk group records disagree with their active owners.
 - DM1 PC 3.4 picks up the last item drawn in an alcove first and lets you drop items at your feet while facing the alcove.
 - DM1 Modern reflects the room in unobstructed PC 3.4 puddles directly ahead. The green edges and wall fountains retain their original treatment.
 - DM1 Modern brightens Mummy linen under room light, separates the eye openings and opens the mouth during the strike.
