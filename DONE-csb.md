@@ -15565,3 +15565,9 @@ attacking group teleports through the supported C01 route. The focused
 suite passed 10,728 checks across 180 one-hop variants. The baseline
 failed 177 assertions. Controlled closed-teleporter probes passed with
 both original F31 dungeon records. Natural attacking teleports remain open.
+
+## CSB focused CI regressions
+
+The Unix CI matrix now runs the self-contained runtime, render extent,
+shared item and depth-of-field checks. All four passed locally without
+configured game media. The GL check can skip when no context is available.
