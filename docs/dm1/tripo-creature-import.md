@@ -469,6 +469,27 @@ and the transition between the two original mouth shapes are inferred.
 The original-media replay checks floor and door ownership separately
 from shading. It does not compare the 3D frame pixel for pixel to DOS.
 
+### Mummy torso wraps
+
+The circular turns cut through the broad front of the Tripo torso.
+The Bob lofts now flatten over the chest, ribs, waist and hips. The
+front correction tapers to zero at the sides. The chest and rib turns
+also widen slightly. The four lofts retain their original ring counts,
+pitch, materials and strike motion. This is inferred cloth geometry.
+
+A front depth check on the resting runtime mesh counted 63,982 visible
+samples on those four turns before the edit and 88,895 after it. To
+repeat, project along −Z onto 440×640 sample centres at 0.001 spacing
+from the lower left corner (−0.220, 0.842). Keep the highest Z at each
+sample across all triangles and count those owned by vertices 2354–2569
+(zero based). This measures exposed geometry, not game pixels.
+
+The original PC34 replay at ticks 446 and 464 showed more continuous
+diagonal folds on CPU and offscreen OpenGL. The shoulders, face and
+feet retain their earlier geometry. Bob reported 14 closed components
+at rest, both gait extremes, half strike and full strike. Separate
+turns still overlap the underlying cloth.
+
 ### Mummy foot placement
 
 The PC34 loader decodes G613 at 64×82 and G616 at 64×83. In zero-based

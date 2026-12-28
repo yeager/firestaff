@@ -1,3 +1,10 @@
+## Modern Mummy torso wraps
+
+Reshaped four [Bob linen turns](docs/dm1/tripo-creature-import.md#mummy-torso-wraps)
+to follow the broad torso within the existing 5,448 triangles. Verified
+the generated mesh in five poses and the PC34 torch encounter, sidesteps,
+threshold, trio and grate on CPU and offscreen OpenGL.
+
 ## Modern PC34 puddle reflections
 
 Both presenters check [G438](docs/dm1/modern_planar_water.md) against
