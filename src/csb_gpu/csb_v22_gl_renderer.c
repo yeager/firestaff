@@ -2816,8 +2816,14 @@ static int draw_internal(
         }
         /* Use the grounded portion of the mesh, so an extended weapon
          * or arm does not enlarge the shadow under the feet. */
-        if (csb_v22_actor_contact_bounds(actor->packet,
-                &actor_contacts[contact_count * 4])) ++contact_count;
+        /* Reserve one slot per remaining actor. Only creature packets
+         * can use a spare slot for a second grounded foot. */
+        float *contact = &actor_contacts[contact_count * 4];
+        if (actor->dof_subject && contact_count + actor_count - actor_index <
+                CSB_V22_GL_MAX_ACTORS)
+            contact_count += csb_v22_actor_contact_patches(actor->packet, contact);
+        else
+            contact_count += csb_v22_actor_contact_bounds(actor->packet, contact);
         actor_order[actor_index] = actor_index;
         if (!actor->actor_key) keyed = 0;
     }

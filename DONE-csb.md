@@ -12261,7 +12261,28 @@ orientation, matched emulator placement or live M11 presentation.
 
 ## CSB grounded contact shadows
 
-The Modern renderer now derives its floor contact ellipse from the lowest
+Separated feet can now use two contact ellipses. The renderer tests the
+wider horizontal axis of the lowest 0.035 tile of creature geometry.
+A bridging triangle, small gap or ambiguous support keeps one ellipse.
+Invalid or airborne geometry still receives none. Each remaining actor
+retains a slot in the 32-contact budget, so a full grounded crowd falls
+back to one ellipse per actor.
+
+F31E/J G644 row 83 has eleven clear pixels between the boots. The Modern
+side poses for Animated Armour and Mummy leave gaps of 0.187 and 0.172
+tile in the contact band. An isolated 160×160 transparent armour probe
+measured 211 shaded pixels between the feet with the single ellipse and
+zero with two. The feet retained 59 and 242 shaded pixels on the default
+GPU. Software GL also cleared the gap and kept both contacts.
+
+A local optimized CPU probe on the 5,904-vertex G644 pose measured
+6.16 µs for the previous ellipse and 5.71 µs for the pair. Median GL
+draw and readback time for 16 batches of ten frames went from 0.239
+to 0.244 ms for one actor and 0.484 to 0.515 ms for eight overlapping
+actors with the same renderer. Run times overlapped substantially.
+This small fixed view does not establish full-resolution frame cost.
+
+The underlying single ellipse uses the lowest
 vertices of each actor. Extended arms and weapons no longer enlarge the
 footprint, and small objects use a smaller penumbra. Airborne projectiles
 above the contact threshold do not receive a floor contact ellipse.

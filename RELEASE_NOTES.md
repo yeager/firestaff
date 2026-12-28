@@ -15,6 +15,9 @@
 
 - CSB rejects mixed fireball crossings with missing or mismatched projectile sources before changing the dungeon.
 
+- CSB Modern separates floor shadows under widely spaced feet, including
+  side views of Animated Armour and Mummies.
+
 - CSB Modern contact shading follows sloping surfaces without darkening
   the surface solely because of its depth gradient.
 

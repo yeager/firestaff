@@ -136,6 +136,7 @@ int main(int argc, char **argv)
     CSB_V22_DrawPacket *scene = calloc(1, sizeof(*scene));
     CSB_V22_WideDrawPacket *wide = calloc(1, sizeof(*wide));
     CSB_V22_ActorPacket *packet = calloc(1, sizeof(*packet));
+    CSB_V22_ActorPacket *side = calloc(1, sizeof(*side));
     CSB_V22_MummyMesh *mesh = malloc(sizeof(*mesh));
     SDL_Window *window = NULL;
     SDL_GLContext context = NULL;
@@ -150,7 +151,7 @@ int main(int argc, char **argv)
         }
         fclose(g); fclose(e);
     }
-    if (argc != 3 || !scene || !wide || !packet || !mesh ||
+    if (argc != 3 || !scene || !wide || !packet || !side || !mesh ||
         !(graphics = read_file(argv[1], &gs)) ||
         !(exe = read_file(argv[2], &es)) ||
         !csb_v22_fmtowns_base_palette_rgb6(exe, es, 0, palette) ||
@@ -164,6 +165,17 @@ int main(int argc, char **argv)
             !csb_v22_bob_creature_build(18, direction[a], a == 3, palette,
                 albedo, sizeof(albedo), NULL, 0, 0, 0, mesh) ||
             !bob_silhouette(mesh, source, width, height, 643+a)) goto done;
+        if (a == 1) {
+            /* G644 row 83 separates the rear and leading boots. */
+            float feet[8];
+            if (width != 63 || height != 88 || !source[(83*width+17)*4+3] ||
+                !source[(83*width+29)*4+3]) goto done;
+            for (int x = 18; x < 29; ++x)
+                if (source[(83*width+x)*4+3]) goto done;
+            if (!csb_v22_actor_packet_from_mummy(mesh, 0, 0, side) ||
+                csb_v22_actor_contact_patches(side, feet) != 2 ||
+                feet[0]+feet[2] >= -0.15f || feet[4]-feet[6] <= -0.05f) goto done;
+        }
         if (!csb_v22_fmtowns_mummy_aspect_build(
                 graphics, gs, palette, (CSB_V22_F31_MummyAspect)a,
                 source, sizeof(source), &width, &height) ||
@@ -171,6 +183,12 @@ int main(int argc, char **argv)
             !csb_v22_bob_creature_build(10, direction[a], a == 3, palette,
                 albedo, sizeof(albedo), source, width, height, 0, mesh) ||
             !bob_silhouette(mesh, source, width, height, 613+a)) goto done;
+        if (a == 1) {
+            float feet[8];
+            if (!csb_v22_actor_packet_from_mummy(mesh, 0, 0, packet) ||
+                csb_v22_actor_contact_patches(packet, feet) != 2 ||
+                feet[0]+feet[2] >= feet[4]-feet[6]) goto done;
+        }
     }
     if (!csb_v22_bob_creature_build(18, 2, 0, (const uint8_t (*)[3])palette,
             albedo, sizeof(albedo), NULL, 0, 0, 0, mesh) ||
@@ -274,6 +292,33 @@ int main(int argc, char **argv)
                 fprintf(stderr, "Floor level %d: %d contact pixels\n", level, changed_floor);
                 goto done;
             }
+        }
+        /* G644 viewed from above. Repeating the same transparent actor
+         * exhausts the contact budget, forcing the original single ellipse.
+         * The shader takes the maximum, so duplicates cannot darken it. */
+        memcpy(scene->vertices, floor_vertices, sizeof(floor_vertices));
+        invisible.packet = side;
+        invisible.dof_subject = 1;
+        CSB_V22_GLActorDraw full[CSB_V22_GL_MAX_ACTORS];
+        for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i) full[i] = invisible;
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, NULL, 0,
+                floor_projection, prior, sizeof(prior), W*4)) goto done;
+        for (int crowded = 0; crowded <= 1; ++crowded) {
+            if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, full,
+                    crowded ? CSB_V22_GL_MAX_ACTORS : 1,
+                    floor_projection, hostile, sizeof(hostile), W*4)) goto done;
+            int left = 0, gap = 0, right = 0;
+            for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
+                size_t k = (y*W+x)*4;
+                if (!memcmp(prior+k,hostile+k,3)) continue;
+                float px = (2*x+1)/(float)W-1;
+                if (px < -0.15f) ++left;
+                else if (px > -0.05f) ++right;
+                else ++gap;
+            }
+            printf("F31 G644 contact pixels, crowded=%d: %d/%d/%d\n",
+                   crowded, left, gap, right);
+            if (left < 10 || right < 10 || (crowded ? gap < 20 : gap != 0)) goto done;
         }
         memcpy(scene->vertices, triangle, sizeof(triangle));
     }
@@ -570,6 +615,6 @@ done:
     if (context) SDL_GL_DestroyContext(context);
     if (window) SDL_DestroyWindow(window);
     SDL_Quit();
-    free(mesh); free(packet); free(wide); free(scene); free(graphics); free(exe);
+    free(mesh); free(side); free(packet); free(wide); free(scene); free(graphics); free(exe);
     return result;
 }
