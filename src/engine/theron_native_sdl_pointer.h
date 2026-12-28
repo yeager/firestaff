@@ -5,8 +5,8 @@
 #include "render_sdl_m11.h"
 #include "theron_v1_native_frontend.h"
 
-/* Map SDL content coordinates to the presented 320x200 page. A point
- * outside the presented image represents a leave. */
+/* Map SDL coordinates to the sampled content pixel. A point outside the
+ * presented image represents a leave. */
 typedef struct {
     int x,y,width,height;
 } TheronNativeSdlPoint;
@@ -37,12 +37,10 @@ static inline TheronNativeSdlPoint theron_native_sdl_point(int window_x,int wind
         upload_w=p.width;
         upload_h=p.height;
     }
-    /* m11_theron_native_present writes the 320x200 source page before
-     * the renderer resamples it into the upload texture. */
-    p.x=theron_native_sdl_source_axis(p.x,p.width,upload_w,320);
-    p.y=theron_native_sdl_source_axis(p.y,p.height,upload_h,200);
-    p.width=320;
-    p.height=200;
+    /* Preserve the content pixel resolution for the native raster
+     * hit test. The upload may itself have been nearest-resampled. */
+    p.x=theron_native_sdl_source_axis(p.x,p.width,upload_w,p.width);
+    p.y=theron_native_sdl_source_axis(p.y,p.height,upload_h,p.height);
     return p;
 }
 

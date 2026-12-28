@@ -22288,6 +22288,27 @@ static bool loaded_low_jp_wait_product_frame(TheronV1SceneColdMappedBus *b,uint8
     return sp==0xe1u && loaded_low_jp_wait_frame(b) && dir_frame(b,sp,0,0x515fu);
 }
 
+/* The selected pose's $5179 pointer reader enters the same builder
+ * with a different outer frame from the scene-slot and bitmap callers. */
+static bool loaded_pose_reader_product_frame(TheronV1SceneColdMappedBus *b,uint8_t sp)
+{
+    uint8_t region,base,bank;
+    if (!b || !b->bound || (sp!=0xe2u && sp!=0xdbu) ||
+        b->mpr[0]!=0xffu || b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u ||
+        b->mpr[6]!=0x6du || b->mpr[7]!=0u ||
+        !theron_v1_scene_cold_bus_read(b,0x4036u,&region) || region!=0x4au ||
+        !theron_v1_scene_cold_bus_read(b,0x2000u,&base) ||
+        b->mpr[3]!=(uint8_t)(base+0x0cu) ||
+        !dir_frame(b,sp,0,0x515fu) || !dir_frame(b,sp,3,0x5186u) ||
+        (!dir_frame(b,sp,5,0xc2ecu) && !dir_frame(b,sp,5,0xc310u)) ||
+        !dir_frame(b,sp,7,0x4577u) || !dir_frame(b,sp,9,0x4621u) ||
+        !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(sp+12u)),&bank) ||
+        bank!=0x6eu || !dir_frame(b,sp,12,0x5d4eu) ||
+        !dir_frame(b,sp,14,sp==0xe2u?0xc5e2u:0xc578u)) return false;
+    return loaded_cd_code_matches(b,0x515du,(const uint8_t[]){0x20,0xb9,0x59},3) &&
+        loaded_cd_code_matches(b,0x5185u,(const uint8_t[]){0x44,0xbb},2);
+}
+
 /* The source product routine uses four zero-page accumulator bytes.
  * Each instruction is a separate IRQ sampling point. */
 static TheronV1LoadedEntryResult loaded_startup_first_product(
@@ -22312,6 +22333,7 @@ static TheronV1LoadedEntryResult loaded_startup_first_product(
     unsigned off=(uint16_t)(cpu->pc-base);
     bool pose=loaded_pose_product_frame(b,cpu->sp,jp);
     bool direct_slot=jp && loaded_direct_slot_product_frame(b,cpu->sp);
+    bool pose_reader=jp && loaded_pose_reader_product_frame(b,cpu->sp);
     bool direction=(cpu->sp==0xd1u || (jp && cpu->sp==0xd3u)) && b->mpr[6]==0x6au &&
         loaded_startup_d2b7_product_frame(b,jp);
     bool first=cpu->sp==0xeau && b->mpr[6]==0x6du &&
@@ -22332,7 +22354,7 @@ static TheronV1LoadedEntryResult loaded_startup_first_product(
     bool low_jp=jp && loaded_low_jp_product_frame(b,cpu->sp);
     bool low_us=!jp && lub_product_frame(b,cpu->sp);
     if (!cycles || (cpu->p&0x28u) || off>=sizeof code ||
-        !(starts[off>>3]&(1u<<(off&7u))) || (!direction && !first && !selected && !selected_nested && !pose && !direct_slot && !low_wait && !low_jp && !low_us))
+        !(starts[off>>3]&(1u<<(off&7u))) || (!direction && !first && !selected && !selected_nested && !pose && !direct_slot && !pose_reader && !low_wait && !low_jp && !low_us))
         return THERON_LOADED_ENTRY_INVALID;
     uint8_t op=code[off],len=1;
     switch (op) {
@@ -22445,6 +22467,9 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     if (b && b->bound && cpu && cpu->pc>=0x59bbu && cpu->pc<=0x5a44u &&
         lub_product_frame(b,cpu->sp))
         return loaded_startup_first_product(b,cpu,cycles,false);
+    if (b && b->bound && cpu && cpu->pc>=0x59b9u && cpu->pc<=0x5a44u &&
+        loaded_pose_reader_product_frame(b,cpu->sp))
+        return loaded_startup_first_product(b,cpu,cycles,true);
     if (b && b->bound && cpu && cpu->pc>=0x59b9u && cpu->pc<=0x5a44u &&
         loaded_direct_slot_product_frame(b,cpu->sp))
         return loaded_startup_first_product(b,cpu,cycles,true);

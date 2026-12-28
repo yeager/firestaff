@@ -10,9 +10,9 @@
 - Resolve any remaining timing and device ownership differences before
   declaring gameplay parity.
 
-The latest strict original-media replay reaches JP $C258 at frame 3385
-and US $4B45 at frame 3147. Both report zero position changes.
-Continue the source-qualified JP scene return and US clip arithmetic.
+The latest strict original-media replay reaches JP $C2A9 at frame 3385
+and US $DC3E at frame 3149. Both report zero position changes.
+Continue the source-qualified regional scene and command continuations.
 Modern supports UHD and 32:9 presentation scaling. Selector, geometry and
 SDL inventory pointer tests cover the corresponding settings and mapping.
 Physical display and complete interactive input verification remain open.
@@ -4348,3 +4348,9 @@ The JP low-bank bitmap now retains the $4B2C caller through the $BA4A
 transfer and rectangle owner. The US $5BE6 lookup retains its $C67F
 caller through the shared type routines. Native movement and persistent
 save and reload still require end-to-end verification.
+
+The strict JP replay reaches $C313 after the selected pose builder and
+pointer return. The US replay reaches the $D156 far handoff after the
+regional initializer. Both still have zero observed position changes.
+Continue the source-qualified paths and verify interactive movement and
+persistent save and reload.

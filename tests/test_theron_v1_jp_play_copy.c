@@ -1,5 +1,7 @@
 #include "theron_v1_native_scene_tile_helper.h"
 #include "theron_v1_native_scene_main_init.h"
+#include "theron_v1_native_game_command.h"
+#include "../src/theron/theron_v1_scene_init_play_attribute.h"
 #include "theron_v1_track02.h"
 #include <assert.h>
 #include <stdio.h>
@@ -50,6 +52,36 @@ int main(void)
  assert(theron_v1_native_main_init_step(&init_source,&init,&bus,&cpu,&cycles)==
    THERON_MAIN_INIT_STEP);
  assert(cpu.pc==0xc14c && cpu.sp==0xf4 && cycles==29);
+ /* The selected initializer branches through the reference and builder.
+  * Their live JSR frames return to $C25B. */
+ cpu.pc=0xc258; cpu.sp=0xf2;
+ assert(theron_v1_native_game_command_step(&bus,&cpu,true,&cycles) && cpu.pc==0x502f);
+ assert(theron_v1_native_game_command_step(&bus,&cpu,true,&cycles) && cpu.pc==0x5034);
+ cpu.pc=0xc25b; cpu.sp=0xf4;
+ assert(theron_v1_native_main_init_step(&init_source,&init,&bus,&cpu,&cycles)==
+   THERON_MAIN_INIT_STEP);
+ assert(cpu.pc==0xc25d && cpu.sp==0xf4 && cycles==4);
+ static const uint8_t attr_frame[]={
+   0x4d,0xc1,0x77,0x45,0x21,0x46,0x69,0x89,0x5d,0x09,0x42,0x3f,0x40
+ };
+ memcpy(ram+0x1f3,attr_frame,sizeof attr_frame);
+ cpu=(TheronV1ColdCpu){.pc=0xc29e,.sp=0xf2,.p=3};
+ ram[0x1f3]^=1;
+ assert(!scene_init_play_attribute_step(&bus,&cpu,&cycles));
+ ram[0x1f3]^=1;
+ assert(theron_v1_scene_cold_bus_write(&bus,0x203a,0));
+ assert(theron_v1_scene_cold_bus_write(&bus,0x203b,0x20));
+ assert(theron_v1_scene_cold_bus_write(&bus,0x2003,0x80));
+ assert(theron_v1_scene_cold_bus_write(&bus,0x20ba,0));
+ for(unsigned i=0;cpu.pc!=0xc2dc && i<12;i++)
+   assert(scene_init_play_attribute_step(&bus,&cpu,&cycles));
+ assert(cpu.pc==0xc2dc && cpu.sp==0xf2);
+ assert(theron_v1_scene_cold_bus_write(&bus,0x20ad,0));
+ assert(theron_v1_scene_cold_bus_write(&bus,0x20b6,0));
+ for(unsigned i=0;cpu.pc!=0xc328 && i<64;i++)
+   assert(scene_init_play_attribute_step(&bus,&cpu,&cycles));
+ assert(cpu.pc==0xc328 && cpu.sp==0xf2);
+ assert(theron_v1_native_game_command_step(&bus,&cpu,true,&cycles) && cpu.pc==0xc32a);
  free(raw); free(cd); free(ram); free(backup);
  puts("JP play copy PASS"); return 0;
 }
