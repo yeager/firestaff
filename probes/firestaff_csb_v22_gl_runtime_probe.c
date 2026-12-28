@@ -5780,6 +5780,26 @@ int main(int argc, char **argv)
                 memcmp(saved + i, second + i, 3u) != 0;
         if (!write_capture(getenv("FIRESTAFF_CSB_V22_CHEST_CAPTURE"),
                            second)) goto cleanup;
+        int near_x = runtime->party_x;
+        uint8_t handle[2] = {group_record[0], group_record[1]};
+        runtime->party_x = runtime->party_state.PartyMapX = near_x + 1;
+        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH * 4, &viewport_quads)) goto cleanup;
+        group_record[0] = old_next[0]; group_record[1] = old_next[1];
+        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
+                view_projection, saved, pixels, WIDTH * 4, &viewport_quads)) goto cleanup;
+        size_t distant = 0;
+        for (i = 0; i < pixels; i += 4u)
+            distant += memcmp(saved+i, first+i, 3u) != 0;
+        runtime->party_x = runtime->party_state.PartyMapX = near_x;
+        if (distant < 10u || !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                initial_palette, view_projection, saved, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        group_record[0] = handle[0]; group_record[1] = handle[1];
+        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH * 4, &viewport_quads) ||
+            memcmp(first, second, pixels)) goto cleanup;
+        printf("CSB Modern G498 D2: changed=%zu near restored=yes\n", distant);
         group_record[0] = old_next[0];
         group_record[1] = old_next[1];
         dungeon.thing_type_counts[9] = old_count;

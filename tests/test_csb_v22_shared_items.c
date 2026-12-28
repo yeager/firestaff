@@ -332,24 +332,28 @@ int main(void)
     uint8_t palette[16][3] = {{0}};
     int n = 0, m = 0;
     assert(front && mirror && color && detail);
-    assert(!csb_v22_shared_chest_build(0, front, 1, &n));
-    assert(!csb_v22_shared_chest_build(2, front, capacity, &n));
-    assert(csb_v22_shared_chest_build(0, front, capacity, &n));
-    assert(csb_v22_shared_chest_build(1, mirror, capacity, &m));
-    assert(n == 9000 && m == n);
-    float top = 0;
-    for (int i = 0; i < n; ++i) {
-        int j = i % 3 == 0 ? i : i % 3 == 1 ? i+1 : i-1;
-        const float *a = front + j*8, *b = mirror + i*8;
-        for (int c = 0; c < 8; ++c) assert(isfinite(b[c]));
-        assert(fabsf(a[0]+b[0]) < 0.00001f);
-        assert(fabsf(a[5]+b[5]) < 0.00001f);
-        for (int c = 1; c < 8; ++c)
-            if (c != 5) assert(fabsf(a[c]-b[c]) < 0.00001f);
-        assert(b[3] > 0 && b[3] < 1 && b[4] > 0 && b[4] < 1);
-        top = fmaxf(top, b[1]);
+    for (int distant = 0; distant <= 1; ++distant) {
+        int (*build)(int, float *, size_t, int *) =
+            distant ? csb_v22_distant_chest_build : csb_v22_shared_chest_build;
+        assert(!build(0, front, 1, &n));
+        assert(!build(2, front, capacity, &n));
+        assert(build(0, front, capacity, &n));
+        assert(build(1, mirror, capacity, &m));
+        assert(n == (distant ? 2016 : 9000) && m == n);
+        float top = 0;
+        for (int i = 0; i < n; ++i) {
+            int j = i % 3 == 0 ? i : i % 3 == 1 ? i+1 : i-1;
+            const float *a = front + j*8, *b = mirror + i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(b[c]));
+            assert(fabsf(a[0]+b[0]) < 0.00001f);
+            assert(fabsf(a[5]+b[5]) < 0.00001f);
+            for (int c = 1; c < 8; ++c)
+                if (c != 5) assert(fabsf(a[c]-b[c]) < 0.00001f);
+            assert(b[3] > 0 && b[3] < 1 && b[4] > 0 && b[4] < 1);
+            top = fmaxf(top, b[1]);
+        }
+        assert(fabsf(top - 0.9f*27.0f/82.0f) < 0.001f);
     }
-    assert(fabsf(top - 0.9f*27.0f/82.0f) < 0.001f);
     palette[11][0] = palette[11][1] = 63;
     palette[15][0] = palette[15][1] = palette[15][2] = 63;
     assert(!csb_v22_shared_chest_textures(palette, color, detail, 1));

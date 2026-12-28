@@ -15742,3 +15742,9 @@ Both matched 250 silhouette samples per edition. Controlled GL verified
 the detail switch and exact near restoration. CSB and DM1 tests passed.
 Natural transitions and sustained frame times remain open.
 F0282 reincarnation now maps source RNG stat indices to runtime storage. A fixed-seed F31E/J regression passed after failing on the baseline.
+
+## CSB G498 chest distance detail
+
+GPT-6.3 Astra authored a 672-triangle C14 chest versus 3,000 near.
+Controlled GL verified D1/D2/D1 restoration in both editions. CSB and
+DM1 chest tests passed. Side views in natural play remain open.

@@ -60,3 +60,42 @@ int csb_v22_shared_chest_textures(const uint8_t palette[16][3],
     }
     return 1;
 }
+
+typedef struct { float x, y, z; } Point;
+#include "csb_v22_chest_far_mesh.inc"
+
+int csb_v22_distant_chest_build(int mirror, float *vertices, size_t capacity,
+                                int *vertex_count)
+{
+    /* Sample the same luminance and roughness ramp as the shared mesh. */
+    static const float uv[][2] = {{0.13f,0.42f}, {0.01f,0.36f},
+                                  {0.51f,0.24f}, {0.79f,0.14f}};
+    size_t faces = sizeof(chest_far_faces)/sizeof(chest_far_faces[0]);
+    if (!vertices || !vertex_count || (mirror != 0 && mirror != 1) ||
+        capacity < faces*24u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        Point p[] = {chest_far_points[chest_far_faces[i].a],
+                     chest_far_points[chest_far_faces[i].b],
+                     chest_far_points[chest_far_faces[i].c]};
+        Point a = {p[1].x-p[0].x,p[1].y-p[0].y,p[1].z-p[0].z};
+        Point b = {p[2].x-p[0].x,p[2].y-p[0].y,p[2].z-p[0].z};
+        float x = a.y*b.z-a.z*b.y, y = a.z*b.x-a.x*b.z, z = a.x*b.y-a.y*b.x;
+        float length = sqrtf(x*x+y*y+z*z);
+        if (!(length > 0) || !isfinite(length)) return 0;
+        const float *sample = uv[chest_far_faces[i].material];
+        for (int j = 0; j < 3; ++j) {
+            float *v = vertices + i*24u + j*8u;
+            Point q = p[mirror && j ? 3-j : j];
+            v[0] = (mirror ? -q.x : q.x)*0.001f;
+            v[1] = q.y*0.001f;
+            v[2] = q.z*0.001f;
+            v[3] = sample[0];
+            v[4] = sample[1];
+            v[5] = (mirror ? -x : x)/length;
+            v[6] = y/length;
+            v[7] = z/length;
+        }
+    }
+    *vertex_count = (int)faces*3;
+    return 1;
+}

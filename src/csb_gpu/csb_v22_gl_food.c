@@ -1,3 +1,4 @@
+#include "csb_v22_item_lod.h"
 #include "csb_v22_shared_food.h"
 #include "dm1_modern_item_mesh.h"
 
@@ -388,10 +389,7 @@ static int distant_food_index(int subtype)
 
 int csb_v22_food_uses_distant_model(int subtype, int depth, int view_cell)
 {
-    /* ReDMCSB DUNVIEW.C F0115:5001-5026, MEDIA671. Keep full detail at
-     * native size and C21. Use the reduced cut only at C14 or beyond. */
-    return view_cell >= 0 && view_cell < 4 &&
-           (depth >= 3 || (depth == 2 && view_cell < 2)) &&
+    return csb_v22_item_is_distant(depth, view_cell) &&
            distant_food_index(subtype) >= 0;
 }
 

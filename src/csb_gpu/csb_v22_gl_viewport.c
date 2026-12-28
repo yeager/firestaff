@@ -30,6 +30,7 @@
 #include "csb_v22_tripo_golem.h"
 #include "csb_v22_shared_creature.h"
 #include "csb_v22_shared_chest.h"
+#include "csb_v22_item_lod.h"
 #include "csb_v22_shared_gem.h"
 #include "csb_v22_shared_food.h"
 #include "csb_v22_shared_potion.h"
@@ -204,8 +205,8 @@ typedef struct CSB_V22_GLViewportState {
     int shared_texture_valid[CSB_V22_SHARED_CREATURE_COUNT];
     uint64_t shared_texture_id[CSB_V22_SHARED_CREATURE_COUNT];
     uint64_t next_texture_id;
-    float *chest_templates[2];
-    int chest_vertex_count[2], chest_texture_valid;
+    float *chest_templates[4];
+    int chest_vertex_count[4], chest_texture_valid;
     uint64_t chest_texture_id;
     uint8_t chest_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t chest_detail[CSB_V22_CHEST_TEXTURE_BYTES];
@@ -404,7 +405,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->rockpile_attack_rgba);
     free(state->rockpile_detail);
     free(state->oitu_detail);
-    for (slot = 0; slot < 2; ++slot) free(state->chest_templates[slot]);
+    for (slot = 0; slot < 4; ++slot) free(state->chest_templates[slot]);
     for (slot = 0; slot < 3; ++slot) free(state->gem_templates[slot]);
     for (slot = 0; slot < FOOD_SHAPE_COUNT; ++slot) free(state->food_templates[slot]);
     free(state->potion_template);
@@ -2755,12 +2756,15 @@ static int prepare_scene_actors(
                 native_graphic == 498) {
                 const size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
                 CSB_V22_ActorPacket *packet = &state->actor_packets[count];
-                int pose = !!mirror, world_pose = -1000 - pose;
+                int distant = csb_v22_item_is_distant(group->depth,
+                    (group->cell - runtime->party_dir + 4) & 3);
+                int pose = !!mirror + 2*distant, world_pose = -1000 - pose;
                 if (!state->chest_templates[pose]) {
-                    state->chest_templates[pose] = malloc(capacity * sizeof(float));
+                    size_t limit = distant ? CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u : capacity;
+                    state->chest_templates[pose] = malloc(limit * sizeof(float));
                     if (!state->chest_templates[pose] ||
-                        !csb_v22_shared_chest_build(pose, state->chest_templates[pose],
-                            capacity, &state->chest_vertex_count[pose])) {
+                        !(distant ? csb_v22_distant_chest_build : csb_v22_shared_chest_build)(
+                            !!mirror, state->chest_templates[pose], limit, &state->chest_vertex_count[pose])) {
                         free(state->chest_templates[pose]);
                         state->chest_templates[pose] = NULL;
                         return -1;
@@ -2774,25 +2778,30 @@ static int prepare_scene_actors(
                     state->chest_texture_id = state->next_texture_id;
                     state->chest_texture_valid = 1;
                 }
-                if (!state->tripo_world[count])
-                    state->tripo_world[count] = malloc(capacity * sizeof(float));
-                if (!state->tripo_world[count]) return -1;
                 int vertices = state->chest_vertex_count[pose];
-                if (state->tripo_world_pose[count] != world_pose ||
-                    state->tripo_world_x[count] != actor_x ||
-                    state->tripo_world_z[count] != actor_z) {
-                    memcpy(state->tripo_world[count], state->chest_templates[pose],
-                           (size_t)vertices * 8u * sizeof(float));
-                    for (int vertex = 0; vertex < vertices; ++vertex) {
-                        state->tripo_world[count][vertex*8] += actor_x;
-                        state->tripo_world[count][vertex*8+2] += actor_z;
+                if (distant) {
+                    place_small_object(packet, state->chest_templates[pose], vertices,
+                                       0, actor_x, actor_z);
+                } else {
+                    if (!state->tripo_world[count])
+                        state->tripo_world[count] = malloc(capacity * sizeof(float));
+                    if (!state->tripo_world[count]) return -1;
+                    if (state->tripo_world_pose[count] != world_pose ||
+                        state->tripo_world_x[count] != actor_x ||
+                        state->tripo_world_z[count] != actor_z) {
+                        memcpy(state->tripo_world[count], state->chest_templates[pose],
+                               (size_t)vertices * 8u * sizeof(float));
+                        for (int vertex = 0; vertex < vertices; ++vertex) {
+                            state->tripo_world[count][vertex*8] += actor_x;
+                            state->tripo_world[count][vertex*8+2] += actor_z;
+                        }
+                        state->tripo_world_pose[count] = world_pose;
+                        state->tripo_world_x[count] = actor_x;
+                        state->tripo_world_z[count] = actor_z;
                     }
-                    state->tripo_world_pose[count] = world_pose;
-                    state->tripo_world_x[count] = actor_x;
-                    state->tripo_world_z[count] = actor_z;
+                    packet->vertex_count = vertices;
+                    packet->extended_vertices = state->tripo_world[count];
                 }
-                packet->vertex_count = vertices;
-                packet->extended_vertices = state->tripo_world[count];
                 packet->extended_shape_id = UINT32_C(0x43485300) + (uint32_t)pose;
                 draws[count].packet = packet;
                 draws[count].rgba = state->chest_color;

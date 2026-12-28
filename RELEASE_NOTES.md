@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern uses a lighter chest mesh at distance.
 - CSB Modern uses a lighter Dragon Steak mesh at distance.
 - CSB Modern uses a lighter cheese mesh at distance.
 - CSB Modern uses a lighter corn mesh at distance.
