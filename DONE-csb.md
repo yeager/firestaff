@@ -19254,3 +19254,17 @@ controlled projection tests.
 The floor image, edge-on view and naturally occurring combat remain
 unverified against the original. These checks cover controlled geometry
 and rendering, including restoration of the nearby model.
+
+## CSB F0328 action-hand throw redraw ownership
+
+CHAMPION.C F0328 removes the action-hand item through F0300. F0300
+marks the action hand and the selected inventory viewport, and marks the
+panel when removing a chest or scroll. Successful CSB action-hand throws
+now publish those flags. The cursor throw route uses a temporary slot
+and does not perform F0300 on that slot.
+
+The focused original F31E MINI.DAT test uses an allocated chest and an
+ordinary junk record with a controlled champion. It checks selected
+and inactive inventory ownership. The prior runtime fails the selected
+chest case. This verifies redraw flags and successful throw state,
+not the final panel raster or open-chest contents.

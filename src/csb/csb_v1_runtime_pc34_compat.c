@@ -23711,6 +23711,16 @@ static void csb_v1_runtime_finish_throw_f0300_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index, uint16_t thing)
 {
     int icon = csb_v1_runtime_object_icon_index(profile, thing);
+    CSB_V1_Champion *champion = &profile->party_state.Champions[champion_index];
+    /* F0328 removes the action-hand item through F0300. Its slot and
+     * selected-inventory redraw flags also apply to throws. The cursor
+     * route uses a temporary slot and never calls this helper. */
+    champion->Attributes |= 0x8000u; /* MASK0x8000_ACTION_HAND */
+    if (profile->csbwin_inventory_champion_ordinal == champion_index + 1) {
+        champion->Attributes |= 0x4000u; /* MASK0x4000_VIEWPORT */
+        if (icon == 144 || (icon >= 30 && icon <= 31))
+            champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_PANEL;
+    }
     if (profile->acting_champion_ordinal == champion_index + 1) {
         profile->acting_champion_ordinal = 0;
         profile->f0388_clear_acting_pending = 1;

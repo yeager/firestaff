@@ -25922,6 +25922,76 @@ done:
     return !ok;
 }
 
+/* CHAMPION.C F0328 removes the action-hand item through F0300.
+ * Use allocated original Thing records, with a controlled champion. */
+static int test_original_f0328_throw_redraw(const char *path, int japanese)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile *p = calloc(1, sizeof(*p));
+    uint16_t items[2];
+    int ok = 0;
+    uint8_t bytes[32684];
+    unsigned checksum = 0;
+    FILE *source = fopen(path, "rb");
+    if (!source) { free(p); return 77; }
+    if (!p || fseek(source, 10092, SEEK_SET) ||
+        fread(bytes, 1, sizeof(bytes), source) != sizeof(bytes)) {
+        fclose(source); free(p); return 1;
+    }
+    fclose(source);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    items[0] = THING_NONE;
+    items[1] = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, THING_TYPE_JUNK, NULL, NULL);
+    csb_v1_runtime_init(p, NULL);
+    p->dungeon_handle = &d;
+    for (int i = 0; i < d.thing_type_counts[THING_TYPE_CONTAINER]; ++i) {
+        uint16_t t = (uint16_t)((THING_TYPE_CONTAINER << 10) | i);
+        const uint8_t *r = csb_v1_dungeon_get_thing_record(&d, t, NULL, NULL, NULL);
+        if (r && test_read_le16(r, 0) != THING_NONE &&
+            csb_v1_runtime_object_icon_index(p, t) == 144) { items[0] = t; break; }
+    }
+    p->dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(p);
+    if (items[0] == THING_NONE || items[1] == THING_NONE) {
+        fprintf(stderr, "missing items %04x %04x count=%d\n", items[0], items[1], d.thing_type_counts[THING_TYPE_CONTAINER]); goto done;
+    }
+    for (int item = 0; item < 2; ++item) {
+        for (int selected = 0; selected < 2; ++selected) {
+            CSB_V1_Champion *c;
+            int slot = -1, result;
+            csb_v1_runtime_init(p, NULL);
+            p->dungeon_handle = &d;
+            p->variant_id = japanese ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
+            p->party_state_valid = 1;
+            p->party_state.ChampionCount = 1;
+            p->csbwin_inventory_champion_ordinal = selected ? 1 : 0;
+            c = &p->party_state.Champions[0];
+            c->CurrentHealth = c->MaximumHealth = 100;
+            c->CurrentStamina = c->MaximumStamina = 100;
+            c->Slots[CSB_V1_SLOT_ACTION_HAND] = items[item];
+            c->Attributes = 0;
+            result = csb_v1_runtime_throw_action_hand_from_side_pc34(p, 0, 0, &slot);
+            ok = result && slot >= 0 && c->Slots[CSB_V1_SLOT_ACTION_HAND] == THING_NONE &&
+                (c->Attributes & (0x8000u | 0x4000u | CSB_V1_CHAMPION_ATTRIBUTE_PANEL)) ==
+                (0x8000u | (selected ? 0x4000u : 0u) |
+                 (selected && item == 0 ? CSB_V1_CHAMPION_ATTRIBUTE_PANEL : 0u));
+            p->dungeon_handle = NULL;
+            csb_v1_runtime_cleanup(p);
+            if (!ok) goto done;
+        }
+    }
+done:
+    csb_v1_dungeon_free(&d);
+    free(p);
+    printf("F0328 original action-hand redraw ownership: %s\n", ok ? "PASS" : "FAIL");
+    return !ok;
+}
+
 /* GROUP.C F0193 obtains the attacking C04 through F0175 and uses its
  * current creature count. Keep the authentic linked record and change only
  * its behavior nibble to model the attack entry point. */
@@ -28972,6 +29042,8 @@ int main(int argc, char **argv)
         return test_original_f0217_door(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0349-floor-food") == 0)
         return test_original_f0349_floor_food(argv[2]);
+    if (argc == 4 && strcmp(argv[1], "--original-f0328-throw-redraw") == 0)
+        return test_original_f0328_throw_redraw(argv[2], strcmp(argv[3], "J") == 0);
     if (argc == 3 && strcmp(argv[1], "--original-f0300-slot-redraw") == 0)
         return test_original_f0300_slot_redraw(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0284-compass-inventory") == 0)
