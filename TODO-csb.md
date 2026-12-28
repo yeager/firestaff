@@ -67,6 +67,9 @@ square, other destination categories and more complex chains remain guarded.
 Inspect disocclusion and distant floor stability during fast turns and
 moving creature encounters. Measure temporal stability on physical displays.
 
+Check native temporal AA edge softness and the cost of the four additional
+texture reads during sustained high-resolution camera movement.
+
 ## CSB Modern wooden stick review
 
 Compare G549 floor and flight views in a natural encounter with Tsugaru.

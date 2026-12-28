@@ -11,7 +11,7 @@
 static const char fragment[] =
     "#version 330 core\n"
     "uniform vec4 projection_z;uniform float depth,focus,scale,strength;out vec4 color;\n"
-    "uniform int post_test,sample_index;uniform vec2 extent,velocity;"
+    "uniform int post_test,sample_index;uniform vec2 extent,velocity,jitter;"
     "uniform sampler2D depth_map,spatial_scene;\n"
 #include "../src/csb_gpu/csb_v22_dof_glsl.inc"
 #include "../src/csb_gpu/csb_v22_post_glsl.inc"
@@ -22,7 +22,7 @@ static const char fragment[] =
     "vec2 slope=post_depth_plane(spatial_scene,dc,ds,d);"
     "color=post_blur_tap(spatial_scene,spatial_scene,vec2(0.5)+velocity/vec2(ds),"
     "ds,dc,d,slope,post_test==9);return;}"
-    "if(post_test==7){color=vec4(post_spatial_resolve(spatial_scene,velocity,extent),1);return;}"
+    "if(post_test==7){color=vec4(post_spatial_resolve(spatial_scene,velocity,extent,jitter),1);return;}"
     "if(post_test==6){ivec2 p=ivec2(extent),ds=textureSize(depth_map,0);"
     "ivec2 q=clamp(p+ivec2(velocity),ivec2(0),ds-1);"
     "float c=texelFetch(depth_map,p,0).r,sd=texelFetch(depth_map,q,0).r;"
@@ -331,15 +331,24 @@ int main(void)
         glUniform1i(glGetUniformLocation(program,"spatial_scene"),1);
         glUniform1i(glGetUniformLocation(program,"post_test"),7);
         glUniform2f(glGetUniformLocation(program,"velocity"),0.5f,0.5f);
-        for (int scaled=0;scaled<2;++scaled) {
-            float expected=scaled?0.6975f:0.6f;
+        /* At a quarter-texel shift the resampling variance is 3/16.
+         * Correct half of it along the shifted axis. The larger upscale
+         * correction already covers both axes in the final case. */
+        static const struct { float dx,dy,expected; int scaled; } offsets[]={
+            {0,0,0.6f,0}, {0.25f,0,0.61875f,0}, {0,-0.25f,0.6375f,0},
+            {0,0,0.6975f,1}, {-0.25f,0.25f,0.6975f,1}
+        };
+        for (unsigned k=0;k<sizeof(offsets)/sizeof(offsets[0]);++k) {
+            float expected=offsets[k].expected;
+            int scaled=offsets[k].scaled;
+            glUniform2f(glGetUniformLocation(program,"jitter"),offsets[k].dx/3,offsets[k].dy/3);
             glUniform2f(glGetUniformLocation(program,"extent"),scaled?8:3,scaled?4:3);
             glDrawArrays(GL_TRIANGLES,0,3);
             glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
             if (glGetError()!=GL_NO_ERROR || fabsf(pixel[0]-expected)>0.0001f ||
                 fabsf(pixel[1]-expected*0.5f)>0.0001f ||
                 fabsf(pixel[2]-expected*0.25f)>0.0001f) {
-                fprintf(stderr,"Spatial resolve %d: %.5f %.5f %.5f\n",scaled,pixel[0],pixel[1],pixel[2]);
+                fprintf(stderr,"Spatial resolve %u: %.5f %.5f %.5f\n",k,pixel[0],pixel[1],pixel[2]);
                 goto cleanup;
             }
         }

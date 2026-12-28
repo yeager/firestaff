@@ -773,13 +773,16 @@ static const char display_fragment_source[] =
     "uniform float hdr_headroom;"
     "uniform float dof_strength,dof_has_focus;uniform bool dof_linear;"
     "uniform vec4 dof_projection_z;uniform float dof_pixels_per_unit;"
-    "uniform vec2 jitter_delta_uv,display_extent;\n"
+    "uniform vec2 jitter_delta_uv,jitter_uv,display_extent;\n"
 #include "csb_v22_dof_glsl.inc"
 #include "csb_v22_post_glsl.inc"
 #include "csb_v22_blur_glsl.inc"
 #include "csb_v22_contact_glsl.inc"
-    "void main(){vec2 sample_uv=vec2(uv.x,1.0-uv.y);"
-    "vec3 radiance=post_spatial_resolve(hdr_scene,sample_uv,display_extent);\n"
+    /* Geometry and temporal history stay on the jittered scene grid.
+     * Sample that grid at the projected location of each stable output
+     * pixel. Otherwise the Halton offset moves the displayed image. */
+    "void main(){vec2 sample_uv=vec2(uv.x,1.0-uv.y)+jitter_uv;"
+    "vec3 radiance=post_spatial_resolve(hdr_scene,sample_uv,display_extent,jitter_uv);\n"
     "if(motion_blur_strength>0.0&&history_ready>0.5){"
     "vec4 motion=texture(motion_map,sample_uv);"
     "if(motion.w>0.999){"
@@ -3851,6 +3854,8 @@ static int draw_internal(
         };
         glUniform2fv(glGetUniformLocation(state->display_program,
                                           "jitter_delta_uv"), 1, delta);
+        glUniform2f(glGetUniformLocation(state->display_program, "jitter_uv"),
+                    jitter[0] * 0.5f, jitter[1] * 0.5f);
     }
     glUniform1f(glGetUniformLocation(state->display_program, "exposure"),
                 state->exposure);

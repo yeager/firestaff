@@ -15864,6 +15864,37 @@ The added probes use controlled in-memory C01 and group states in original
 C04 scenes. Other creature sizes, multiple creatures and off-map targets
 remain guarded. CSB has no native C01 records for natural comparison.
 
+## CSB Modern temporal stability during camera motion
+
+The display pass now samples the jittered scene at the projected location
+of a stable output pixel. Geometry and temporal history keep their original
+sample positions. The spatial filter compensates for linear filtering along
+each shifted axis within its existing luminance and RGB bounds. It uses
+the larger of the resampling and upscale corrections on each axis. Native
+output with temporal AA off still skips the four extra texture reads.
+
+The original F31E/J runtime probe pans its controlled G624 Couatl scene
+one output pixel per frame at every depth. After eight warmup frames it
+compares eight pairs of 640×400 images, excluding a 16-pixel border.
+Aligning the pan must remove at least a third of the mean absolute RGB
+difference while the unaligned difference stays at least one step out
+of 255. Both editions failed the native check before the fix. Aligned
+differences fell from 3.92 to 1.65 on the default driver and from 3.93
+to 1.65 on software GL. Both passed at 70% scale with 2.39 steps.
+The focused temporal, depth-of-field and original G248 door-button GL
+checks also passed on both drivers.
+
+A separate local F31E default-driver comparison used a 1280×800 frame
+with temporal AA off, averaged in 2×2 blocks of displayed RGB. The mean
+absolute error against this reference fell from 5.59 to 5.30 at native
+scale and from 7.40 to 6.66 at 70%. Native mean absolute horizontal plus
+vertical pixel differences dropped from 10.42 to 9.84, indicating some
+softening. Alternating the view-projection translation by 0.01 and
+comparing repeated poses two frames apart also reduced the native
+difference from 2.80 to 1.40 on both editions with the default driver.
+These controlled checks leave natural turns, sustained high-resolution
+cost and physical display quality unverified.
+
 ## CSB Modern temporal history on sloping surfaces
 
 The temporal filter can recover a complete history sample on a slope

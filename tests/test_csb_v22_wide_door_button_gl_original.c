@@ -63,7 +63,7 @@ static int check_door_materials(const uint8_t *indices,
         "vec2 delta=i<2?vec2(1.0/96.0,0):vec2(0,1.0/88.0);"
         "vec3 v=texture(atlas,p+(i%2==0?delta:-delta)).rgb;"
         "low=min(low,v);high=max(high,v);}"
-        "vec3 v=post_spatial_resolve(atlas,p,size);"
+        "vec3 v=post_spatial_resolve(atlas,p,size,vec2(0));"
         "color=vec4(any(greaterThan(v-high,vec3(0.0001))),"
         "any(greaterThan(low-v,vec3(0.0001))),"
         "length(cross(v,c))>0.0001,length(v-c)>0.001);return;}"

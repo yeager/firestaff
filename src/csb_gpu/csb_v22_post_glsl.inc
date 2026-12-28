@@ -9,11 +9,11 @@
 "return velocity*min(1.0,limit/max(magnitude,1e-6));}\n"
 /* Recover a little contrast after scene scaling. Work in linear luminance,
  * preserve the RGB ratios and bound the result by the local neighborhood.
- * Native-resolution frames bypass the extra texture samples. */
-"vec3 post_spatial_resolve(sampler2D scene,vec2 uv,vec2 extent){"
+ * Native frames without jitter bypass the extra texture samples. */
+"vec3 post_spatial_resolve(sampler2D scene,vec2 uv,vec2 extent,vec2 jitter){"
 "vec3 center=texture(scene,uv).rgb;vec2 size=vec2(textureSize(scene,0));"
 "float reduction=1.0-min(size.x/extent.x,size.y/extent.y);"
-"if(reduction<=0.0)return center;"
+"if(reduction<=0.0&&all(equal(jitter,vec2(0))))return center;"
 "vec2 texel=1.0/size;vec3 luma=vec3(0.2126,0.7152,0.0722);"
 "float c=dot(center,luma);"
 "vec3 left=texture(scene,uv-vec2(texel.x,0)).rgb;"
@@ -24,7 +24,13 @@
 "float lo=min(c,min(min(a,b),min(d,e)));"
 "float hi=max(c,max(max(a,b),max(d,e)));"
 "float strength=0.65*smoothstep(0.0,0.30,reduction);"
-"float sharpened=clamp(c+strength*(c-0.25*(a+b+d+e)),lo,hi);"
+/* For a subpixel offset t, linear filtering has variance t*(1-t).
+ * Restore the leading contrast loss along each shifted axis without
+ * stacking it on top of the existing upscale correction. */
+"vec2 t=abs(jitter*size);"
+"vec2 extra=max(vec2(0.0),0.5*t*(1.0-t)-0.25*strength);"
+"float corrected=c+strength*(c-0.25*(a+b+d+e));"
+"float sharpened=clamp(corrected+dot(extra,vec2(2.0*c-a-b,2.0*c-d-e)),lo,hi);"
 /* A bright neighbor of a different hue can allow a single channel
  * to overshoot even when luma is bounded. Restrict the common gain
  * to what every nonzero channel can support without changing hue. */

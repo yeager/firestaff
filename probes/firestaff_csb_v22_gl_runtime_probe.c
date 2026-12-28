@@ -1471,6 +1471,50 @@ static int check_hidden_couatl_focus(CSB_V22_GLRenderer *renderer,
     return ok;
 }
 
+/* Pan the G624 scene one output pixel per frame. Offsetting clip x by
+ * a multiple of clip w gives a known translation at every depth. Ignore
+ * the newly exposed borders and measure a full eight-frame jitter cycle. */
+static int check_temporal_pan(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_DrawPacket *scene, const CSB_V22_GLActorDraw *actor,
+    const float projection[16], uint8_t *previous, uint8_t *current, size_t bytes)
+{
+    if (!csb_v22_gl_renderer_set_depth_of_field(renderer, 0.0f) ||
+        !csb_v22_gl_renderer_set_temporal_aa(renderer, 1)) return 0;
+    for (int scaled = 0; scaled < 2; ++scaled) {
+        uint64_t aligned = 0, unaligned = 0;
+        float scale = scaled ? 0.70f : 1.0f;
+        if (!csb_v22_gl_renderer_set_scene_scale(renderer, scale) ||
+            !csb_v22_gl_renderer_reset_temporal_aa(renderer)) return 0;
+        for (int frame = -8; frame < 8; ++frame) {
+            float pan[16];
+            memcpy(pan, projection, sizeof(pan));
+            for (int k = 0; k < 16; k += 4)
+                pan[k] += (2.0f * frame / WIDTH) * projection[k+3];
+            if (!csb_v22_gl_renderer_draw_with_actors(renderer, scene, actor, 1,
+                    pan, current, bytes, WIDTH * 4)) return 0;
+            if (frame >= 0) {
+                for (int y = 16; y < HEIGHT-16; ++y) for (int x = 16; x < WIDTH-16; ++x) {
+                    int p = (y*WIDTH+x)*4;
+                    for (int c = 0; c < 3; ++c) {
+                        aligned += abs(current[p+c]-previous[p+c-4]);
+                        unaligned += abs(current[p+c]-previous[p+c]);
+                    }
+                }
+            }
+            uint8_t *tmp = previous;
+            previous = current;
+            current = tmp;
+        }
+        double samples = 8.0 * (WIDTH-32) * (HEIGHT-32) * 3;
+        printf("CSB G624 temporal pan at %.2f: aligned=%.4f unaligned=%.4f\n",
+               scale, aligned/samples, unaligned/samples);
+        /* Matching the known pan should remove at least a third of the
+         * inter-frame difference while preserving a visible moving image. */
+        if (unaligned < samples || 3 * aligned >= 2 * unaligned) return 0;
+    }
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     /* Baseline comparisons use source materials even in a bundled build. */
@@ -2676,6 +2720,8 @@ int main(int argc, char **argv)
                 if (drawn) drawn = check_hidden_couatl_focus(&fresh, &packet,
                     &couatl_draw, view_projection, actor_first, actor_second, pixels);
                 couatl_draw.dof_subject = 0;
+                if (drawn) drawn = check_temporal_pan(&fresh, &packet,
+                    &couatl_draw, view_projection, actor_first, actor_second, pixels);
             }
             csb_v22_gl_renderer_destroy(&fresh);
             if (!drawn) actor_ok = 0;
