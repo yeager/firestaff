@@ -18,8 +18,11 @@ co-visible cutouts can be admitted when their opaque pixels are disjoint
 from the wall page. Overlapping pixels and missing draw lists retain
 Classic presentation. Every admitted material mask is checked after rendering.
 Readable inscriptions require the additional
-`FIRESTAFF_DM1_MODERN_WALL_INSCRIPTIONS=1` opt-in. The native G202 wall
-patch and M648 glyph writes are captured with the ornament page. Translated
+`FIRESTAFF_DM1_MODERN_WALL_INSCRIPTIONS=1` opt-in. The ornament page captures
+the native wall patch and M648 glyph writes. English PC34 uses
+[M712 and C735](../parity/DM1_PC34_DOSBOX_HALL.md) for the patch.
+The GL inscription probe renders at 896×544 and checks the 448×272
+diagnostic grid. Translated
 host glyphs, missing material and overflow retain the original presentation.
 
 The focused original-media test uses

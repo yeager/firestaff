@@ -28,17 +28,18 @@ materials accept albedo, normal, roughness and optional metallic maps.
 A missing metallic map uses the material scalar. The reviewed asset loader
 validates optional metallic maps before binding them.
 
-The OpenGL renderer can render a mirrored, clipped scene into a separate
-target for a horizontal water plane. The scene must explicitly identify the
-water material and height. Fresnel blending and world-anchored ripple
-distortion are applied before the interface. This is currently an opt-in
-renderer capability. Gameplay does not yet assign water ownership.
+OpenGL renders a mirrored, clipped room for horizontal water. Modern
+checks the original PC34 [G438 puddle](../dm1/modern_planar_water.md)
+directly ahead before applying Fresnel blending and ripple distortion
+to its visible blue floor samples. The CPU traces static room geometry.
 
 The OpenGL world pass supports depth-aware depth of field before the HUD.
-The nearest visible creature supplies the focus distance. The Wasp mesh
-has classified eye geometry, while other creatures use their source center.
-Set `FIRESTAFF_DM1_MODERN_DOF=0` to disable the effect. Focus changes are
-smoothed over time and reset at camera cuts.
+The visible creature nearest the camera centre supplies the focus distance.
+Wasp, Vexirk, Trolin, Demon and the three Lords use posed eye geometry.
+Other creatures use their source center. Set `FIRESTAFF_DM1_MODERN_DOF=0`
+to disable the effect. Focus changes are smoothed over time and reset at
+camera cuts. See [depth of field](../dm1/modern_depth_of_field.md) for
+the visibility and lens approximation limits.
 
 CSB Modern applies distance attenuation and four-sample, shadow-aware
 scattering to its torch lighting. This does not establish outdoor sunlight
@@ -51,10 +52,11 @@ smoke tests cover the new paths. The GL test uses controlled geometry
 for planar reflection and depth of field. These tests establish renderer
 behavior, not a complete visual match in a playable dungeon.
 
-Connect water ownership to verified source geometry before enabling planar
-reflections during play. Extend eye classification to other models and
-verify focus in live scenes. Author canopy grids in matched outdoor scenes and verify sunlight and
-atmospheric city views where applicable. Measure GPU and CPU cost at
-4K and 32:9 on target hardware. CSB planar water and camera focus remain
-open. DM2 Modern still falls back to the existing presentation, and its
+Verify distant and occupied puddles before extending reflections to them. Extend eye classification to other models and
+verify focus in live scenes. Author canopy grids in matched outdoor scenes
+and verify sunlight and atmospheric city views where applicable. See the
+[display measurements](../dm1/modern_display_scaling.md) for measured 4K
+and 32:9 costs. Sustained performance on target hardware remains open.
+CSB planar water and camera focus remain open. DM2 Modern still falls
+back to the existing presentation, and its
 experimental GPU preview does not provide these Modern features.

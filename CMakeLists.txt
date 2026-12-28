@@ -15979,6 +15979,16 @@ if(BUILD_TESTING)
     set_tests_properties(m11_dm1_movement_stamina_pending PROPERTIES
         TIMEOUT 30 LABELS "dm1;source-unit;movement;stamina")
 
+    add_executable(test_m11_dm1_pc34_dosbox_hall_real
+        tests/test_m11_dm1_pc34_dosbox_hall_real.c)
+    target_link_libraries(test_m11_dm1_pc34_dosbox_hall_real PRIVATE firestaff_m11)
+    add_test(NAME m11_dm1_pc34_dosbox_hall_real
+        COMMAND test_m11_dm1_pc34_dosbox_hall_real)
+    set_tests_properties(m11_dm1_pc34_dosbox_hall_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 30
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;dos;pc34;real-media;original;render;skip-safe")
+
     add_executable(test_m11_dm1_modern_progressive_real
         tests/test_m11_dm1_modern_progressive_real.c)
     target_link_libraries(test_m11_dm1_modern_progressive_real PRIVATE firestaff_m11)
@@ -83610,4 +83620,15 @@ if(BUILD_TESTING)
         target_link_libraries(test_dm1_modern_hdr10 PRIVATE m)
     endif()
     add_test(NAME dm1_modern_hdr10 COMMAND test_dm1_modern_hdr10)
+endif()
+
+if(BUILD_TESTING AND TARGET SDL3::SDL3)
+    add_executable(test_dm1_modern_hdr10_gpu tests/test_dm1_modern_hdr10_gpu.c)
+    target_include_directories(test_dm1_modern_hdr10_gpu PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm1_modern_hdr10_gpu PRIVATE SDL3::SDL3)
+    if(NOT WIN32)
+        target_link_libraries(test_dm1_modern_hdr10_gpu PRIVATE m)
+    endif()
+    add_test(NAME dm1_modern_hdr10_gpu COMMAND test_dm1_modern_hdr10_gpu)
+    set_tests_properties(dm1_modern_hdr10_gpu PROPERTIES SKIP_RETURN_CODE 77)
 endif()

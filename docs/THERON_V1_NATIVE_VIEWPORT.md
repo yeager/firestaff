@@ -50,6 +50,7 @@ presentation and inverse axis mapping at 3840 × 2160, 3840 × 1080 and
 frame is ready. The SDL pointer adapter maps the configured content through the upload
 dimensions to the presented 320 × 200 page. The inventory SDL regression
 checks visible marker pixels through the window mapping, including letterbox
-rejection. The direct framebuffer input API also retains its own precision
+rejection, UHD and 32:9 Modern output. The SDL adapter retains the sampled
+content coordinates for precise native raster hit testing. The direct framebuffer input API also retains its own precision
 tests. These tests do not establish full native gameplay or physical display
 behavior.

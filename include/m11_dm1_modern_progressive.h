@@ -13,6 +13,9 @@ typedef struct M11_Dm1ModernMummyTrio {
     int facing;
 } M11_Dm1ModernMummyTrio;
 
+void M11_Dm1ModernBindPuddle(const M11_GameViewState *view,Dm1ModernScene *scene,
+    const uint8_t *indexed,int map,int live);
+
 int M11_Dm1ModernBindMummyTrio(const M11_GameViewState *view,const uint8_t *indexed,
     M11_Dm1ModernMummyTrio *trio);
 

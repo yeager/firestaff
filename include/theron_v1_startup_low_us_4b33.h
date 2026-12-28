@@ -44,6 +44,34 @@ static inline bool theron_v1_startup_low_us_4b33_call(TheronV1SceneColdMappedBus
  }
  *cpu=c; *cycles=n; return true;
 }
+/* The second clip can fall through to the adjacent sprite loop. */
+static inline bool theron_v1_startup_low_us_4b45_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={0xfa,0xda,0xbd,0x64,0x29,0xf0,0x10,
+                              0xa9,0x01,0x20,0x0b,0x45};
+ if(!cpu || !cycles || (cpu->p&0x28u) ||
+    !theron_v1_startup_low_us_4b33_frame(b) ||
+    !lus_c12c_bytes(b,0x4b45,code,sizeof code) ||
+    !lub_word(b,0x21e6,0x4627)) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n;
+ if(c.sp!=(c.pc==0x4b46?0xe5:0xe4)) return false;
+ switch(c.pc) {
+ case 0x4b45:
+  if(!lub_eq(b,0x21e5,0xff) || !lusdt_pop(b,&c,&c.x)) return false;
+  lub_nz(&c,c.x); ++c.pc; n=4; break;
+ case 0x4b46: if(!lusdt_push(b,&c,c.x)) return false; ++c.pc; n=3; break;
+ case 0x4b47:
+  if(!lub_r(b,(uint16_t)(0x2964u+c.x),&c.a)) return false;
+  lub_nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0x4b4a:
+  c.pc=(c.p&2u)?0x4b5c:0x4b4c; n=(c.p&2u)?4:2; break;
+ case 0x4b4c: c.a=1; lub_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0x4b4e: if(!lusdt_jsr(b,&c,0x450b)) return false; n=7; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
 static inline bool theron_v1_startup_low_us_4b33_helper(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles)
 {

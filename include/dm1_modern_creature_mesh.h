@@ -19,6 +19,8 @@ static inline unsigned dm1_modern_creature_index_limit(int type){
 extern const uint8_t dm1_modern_vexirk_visibility[2][3863];
 /* Irradiance from the white G630 eyes on the 1,092 face vertices. */
 extern const uint8_t dm1_modern_vexirk_eye_light[1092];
+/* Separate G630 outer and inner ribbon contributions on the wool. */
+extern const uint8_t dm1_modern_vexirk_arc_light[2][3863];
 
 /* G631–634. The first Bob tube has 18 annuli, four rings each plus
  * the end ring. The lip shares the material but has its own surface. */

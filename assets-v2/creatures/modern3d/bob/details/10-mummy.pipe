@@ -19,22 +19,44 @@ ankle = joint(-0.076,0.083)
 knee = joint(-0.092,0.498)
 crown = joint(0.073,1.784)
 
+# G613 rows 8-10 show separated black apertures, with the bridge
+# wrapped between them. The dark mouth extends one row in G616.
+def opening(x,d,h,w,r) = icosphere(1,0) | scale(w,0.015,r) | move(x,-d,h)
+face_left = opening(-0.044,0.195,1.661,0.029,0.016)
+face_right = opening(0.044,0.195,1.661,0.029,0.016)
+face_mouth = opening(0,0.193,1.574+0.004*hit,0.032,0.012+0.010*hit)
+
 # Uneven folds. The inner rings sink into the body, while the two outer
 # ones turn back around the edges of the linen. Vary pitch at each turn.
-def edge(x,y,z,w,d,p,t,n) = [(x+w*cos(a),-y+d*sin(a),
+# The chest and abdomen flatten across the front. Broaden the front
+# quadrant of each turn to clear the ribs while retaining the back arc.
+def depth(a,d,b) = d*sin(a)*(1+b*cos(a)*cos(a)*max(0,-sin(a)))
+def edge(x,y,z,w,d,p,t,n,b) = [(x+w*cos(a),-y+depth(a,d,b),
     z+p*cos(a)+t*sin(a)+0.004*sin(3*a+17*z)) for a in linspace(0,2*pi*(n-1)/n,n)]
-def wind(x,y,z,w,d,p,t,h,n) = loft([
-    edge(x,y,z-h,w*0.79,d*0.78,p,t,n),
-    edge(x,y,z-h+0.012,w,d,p,t,n),
-    edge(x,y,z+h-0.010,w*0.985,d*0.975,p,t,n),
-    edge(x,y,z+h,w*0.78,d*0.8,p,t,n)])
-wrap_brow = wind(0,0.108,1.725,0.089,0.113,0.016,0.003,0.028,14)
-wrap_collar = wind(0,0.055,1.503,0.088,0.092,-0.029,0.007,0.034,12)
-wrap_rib = wind(0,0.034,1.269,0.147,0.138,0.071,0.018,0.044,16)
-wrap_chest = wind(0,0.033,1.354,0.179,0.147,-0.064,-0.024,0.042,16)
-wrap_waist = wind(0,0.043,1.105,0.143,0.111,-0.042,-0.014,0.039,14)
-wrap_hip = wind(0,0.021,0.929,0.179,0.131,0.049,0.022,0.039,14)
-wrap_far_thigh = wind(0.116,-0.010,0.697,0.076,0.089,-0.034,-0.01,0.044,10)
-wrap_near_thigh = wind(-0.110,0.112,0.649,0.071,0.079,0.019,-0.013,0.043,10)
-wrap_far_calf = wind(0.128,-0.191,0.356,0.063,0.068,0.024,-0.016,0.042,10)
-wrap_near_calf = wind(-0.128,0.093,0.349,0.062,0.078,-0.016,-0.023,0.041,10)
+def wind(x,y,z,w,d,p,t,h,n,b) = loft([
+    edge(x,y,z-h,w*0.79,d*0.78,p,t,n,b),
+    edge(x,y,z-h+0.012,w,d,p,t,n,b),
+    edge(x,y,z+h-0.010,w*0.985,d*0.975,p,t,n,b),
+    edge(x,y,z+h,w*0.78,d*0.8,p,t,n,b)])
+wrap_brow = wind(0,0.108,1.725,0.111,0.113,0.016,0.003,0.028,14,0)
+wrap_collar = wind(0,0.055,1.503,0.098,0.092,-0.029,0.007,0.034,8,0)
+wrap_rib = wind(0,0.034,1.269,0.157,0.144,0.071,0.018,0.044,14,0.54)
+wrap_chest = wind(0,0.033,1.354,0.187,0.152,-0.064,-0.024,0.042,16,0.61)
+wrap_waist = wind(0,0.043,1.105,0.143,0.119,-0.042,-0.014,0.039,12,0.50)
+wrap_hip = wind(0,0.021,0.929,0.179,0.139,0.049,0.022,0.039,12,0.50)
+wrap_far_thigh = wind(0.116,-0.010,0.697,0.076,0.089,-0.034,-0.01,0.044,10,0)
+wrap_near_thigh = wind(-0.110,0.112,0.649,0.071,0.079,0.019,-0.013,0.043,10,0)
+wrap_far_calf = wind(0.128,-0.191,0.356,0.063,0.068,0.024,-0.016,0.042,8,0)
+wrap_near_calf = wind(-0.128,0.093,0.349,0.062,0.078,-0.016,-0.023,0.041,8,0)
+
+# G613 rows 10-12 show pale linen beneath both sockets. Raise the
+# leading edge over the nose and turn it down toward positive X.
+# The rear of the turn tucks under the head cloth.
+def cheek(k,h) = [(0.071*k,-0.115,1.601+h),
+    (0.064*k,-0.061,1.635+h),(0,-0.055,1.622+h),
+    (-0.065*k,-0.065,1.612+h),(-0.094*k,-0.130,1.659+h),
+    (-0.065*k,-0.111-0.084*k,1.637+h),
+    (0,-0.109-0.125*k,1.625+h),
+    (0.051*k,-0.110-0.064*k,1.611+h)]
+wrap_cheek = loft([cheek(0.78,-0.022),cheek(1,-0.017),
+    cheek(0.99,0.015),cheek(0.77,0.019)])

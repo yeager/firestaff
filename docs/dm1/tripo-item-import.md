@@ -311,6 +311,111 @@ red surface, a dark meniscus and a metallic grey stopper. It does not provide
 physical transmission or refraction. The regular live Thing, graphic, draw
 order and occlusion checks still own admission. Projectile presentation retains its existing path.
 
+## The Hellion and Pendant Feral
+
+DUNGEON.C G0237:248–249 assigns both necklaces to aspect 59.
+DUNVIEW.C G0209:1482 and F0115:4922–4933 select G558, a 16×7
+black cord with three red pixels at the upper right. G045 icon
+123 shows a black cord with a pale setting around a single red stone.
+Icon 124 shows a grey cord with two red points in a black mount.
+
+The Bob source reuses the folded CSB cord and bezel from c26421425e.
+The raised crossings, mount profile, thickness and minimum red intensity
+are inferred. The two open chains follow G045. Bob 1.3.1 verified
+closed meshes with 1,972 triangles on the floor, 1,156 for the Hellion
+and 1,016 for Pendant Feral.
+
+```sh
+python3 tools/bob/export_dm1_pendant.py --work-dir build-pendant \
+  --output src/engine/dm1_modern_pendant_mesh.inc
+bob inspect build-pendant/pendant.obj
+bob inspect build-pendant/hellion.obj
+bob inspect build-pendant/feral.obj
+```
+
+The focused CPU and OpenGL replay recruits Tiggy and places the party
+on map 8 at (18,25,N) with magical light set to 99. G558 draws at
+(147,157). Both loops remained visible after placing the back of the
+cord on the source plane. At 1280×800 the renderers produced 508 and
+505 black samples respectively, with 67 red samples each. F0373 took
+Thing 0x68a4 into the leader's hand with icon 124. Separate controlled
+backpack checks use this record and the map 12 Hellion 0x2873.
+
+A second CPU and OpenGL replay recruits Tiggy and sets (18,1,S)
+on map 12 with magical light 99. Sensor 0x0d39 links The Hellion
+before weapon 0x1456. DUNVIEW.C F0115:4821–4824,4868–4869,5178
+updates the C04 pickup target as each object draws. CLIKVIEW.C
+F0373:117–125 takes the last drawn item. Stowing the weapon exposes
+G558 at (107,86) in C2561. The alcove keeps its original bitmap.
+
+CLIKVIEW.C F0377:452–478 checks both party-square drop zones
+before the wall. Dropping The Hellion while facing the alcove draws
+one G558 floor mesh at (60,157) in C2500. Picking up 0xa873 retains
+icon 123 in the hand and then backpack slot 2. Both renderers showed
+121 red samples there. This uses native clicks at a controlled pose
+and does not test the campaign route to the alcove.
+
+## Moonstone
+
+ReDMCSB DUNGEON.C G0237:247 assigns JUNK 39 to aspect 58 and
+icon 122. DUNVIEW.C G0209:1481 and F0115:4922–4933 select G557.
+The PC34 16×8 floor image folds the chain into two loops with the
+stone at lower left. G045 icon 122 shows the same green stone in a
+vertical setting on an open chain. Both use palette entries 6 and 7
+for the stone and 15 for the bright metal.
+
+The Bob scene reuses the folded chain and bezel profiles from the CSB
+Moonstone in afe0cc7323. The second pose traces the open chain of the
+PC34 icon. Depth and reflectance are inferred. An emissive material
+term keeps the narrow folded chain and gem visible in their own shadow.
+Bob 1.3.1 found both meshes closed. The floor mesh has 744 vertices and
+1,476 triangles. The display mesh has 432 vertices and 852 triangles.
+
+```sh
+python3 tools/bob/export_dm1_moonstone.py --work-dir build-moonstone \
+  --output src/engine/dm1_modern_moonstone_mesh.inc
+bob inspect build-moonstone/moonstone.obj
+bob inspect build-moonstone/moonstone_icon.obj
+```
+
+The focused PC34 replay uses ordinary movement and clicks to recruit
+Chani. It checks icon 122 in her neck slot, removes the necklace and
+checks the F0702 pointer before dropping it in the left D0C cell via
+F0374. The original Thing 0xa802 draws G557 at (60,156) and remains
+available for pickup. At 1280×800 the CPU and OpenGL runs each counted
+130 green and 660 white floor samples. The separate map 9 instance
+and distant projections have not been verified.
+
+## Mirror of Dawn
+
+ReDMCSB DUNGEON.C G0237:252 and OBJECT.C F0033:147–213 associate
+JUNK 44 with icon 134. DUNVIEW.C G0209:1487 and F0115:4922–4933
+select aspect 64 and G563. The 30×13 floor image has a blue oval
+and cyan inlay. The 16×16 icon has a rounder white face crossed by
+a grey reflection. Treating the blue oval as the back of the mirror
+is an interpretation. The relief and material response are inferred.
+
+The Bob scene adapts the CSB Mirror of Dawn from 0aa578717d. Both
+poses share the rim and grip profiles. The pane and raised inlay
+are separate closed pieces. Bob 1.3.1 verified both exports with
+1,072 vertices and 2,128 triangles each.
+
+```sh
+python3 tools/bob/export_dm1_dawn_mirror.py --work-dir build-dawn \
+  --output src/engine/dm1_modern_dawn_mirror_mesh.inc
+bob inspect build-dawn/dawn_mirror.obj
+bob inspect build-dawn/dawn_icon.obj
+```
+
+The focused CPU and OpenGL test recruits Tiggy and places the party at
+(7,19,N) on map 4. The original 0x2895 is picked up via F0373 from
+its native image because part of the footprint lacks G78 ownership.
+A controlled move to (9,13,N) in the Hall allows F0374 to drop the
+same item on bare floor. The single model at (53,151) produced over
+2,000 blue samples and 100 cyan samples at 1280×800 on both paths.
+A second pickup verified the F0702 pointer and backpack icon 134.
+This test does not traverse the teleporter.
+
 ## Corbamite
 
 ReDMCSB DUNGEON.C G0237:255,259 and DUNVIEW.C G0209:1497 select

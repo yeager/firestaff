@@ -201,9 +201,13 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
     if(type==THING_TYPE_JUNK&&sub==45u&&
        (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=45||
         dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=136))return 0;
-    /* DUNGEON.C G0237:250-251 and OBJECT.C F0033:147-213 select
-     * icons 132 and 133 for the blue and green magical boxes. */
-    if(type==THING_TYPE_JUNK&&(sub==42u||sub==43u)&&
+    /* DUNGEON.C G0237:247-249 and OBJECT.C F0033:147-213. */
+    if(type==THING_TYPE_JUNK&&sub>=39u&&sub<=41u&&
+       (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
+        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=(int)sub+83))return 0;
+    /* DUNGEON.C G0237:250-252 and OBJECT.C F0033:147-213 select
+     * icons 132-134 for the magical boxes and Mirror of Dawn. */
+    if(type==THING_TYPE_JUNK&&(sub>=42u&&sub<=44u)&&
        (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
         dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=(int)sub+90))return 0;
     unsigned expected=dm1_item_sprite_index(type,sub);
@@ -268,6 +272,17 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     p->sourceMaskX=(int16_t)item->destinationX;
     p->sourceMaskY=(int16_t)item->destinationY;
 
+    /* DUNVIEW.C G0209:1481-1482,1487 and F0115:4922-4933. */
+    if(type==THING_TYPE_JUNK&&((subtype>=39u&&subtype<=41u)||subtype==44u)){
+        int moon=subtype==39u,mirror=subtype==44u;
+        if(item->sourceZone!=2500||item->graphicsId!=(mirror?563:moon?557:558)||
+           item->assetWidth!=(mirror?30:16)||item->assetHeight!=(mirror?13:moon?8:7)){
+            p->sourceItemMesh=0;
+            return;
+        }
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        return;
+    }
     /* DUNVIEW.C G0209:1497 and F0115:4922-4933. G573 is 16 by 15
      * including the isolated sparks. Preserve the full draw rectangle. */
     if(type==THING_TYPE_JUNK&&(subtype==47u||subtype==51u)){

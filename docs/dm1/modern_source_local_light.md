@@ -175,16 +175,16 @@ both coverage and mean brightness as well as sole contact.
 
 | Tick | Image | Torch power | Mean red on CPU / OpenGL |
 | --- | --- | --- | --- |
-| 415 | G822 rear | 100 | 45 / 45 |
-| 427 | G819 front | 100 | 56 / 56 |
-| 435 | G819 front | 0 | 7 / 7 |
-| 439 | G819 front | 100 | 53 / 53 |
-| 446 | G613 front | 100 | 79 / 79 |
-| 447 | G613 front | 100 | 79 / 79 |
-| 448 | G613 front | 100 | 78 / 79 |
+| 415 | G822 rear | 100 | 46 / 46 |
+| 427 | G819 front | 100 | 59 / 59 |
+| 435 | G819 front | 0 | 9 / 9 |
+| 439 | G819 front | 100 | 63 / 63 |
+| 446 | G613 front | 100 | 88 / 88 |
+| 447 | G613 front | 100 | 88 / 88 |
+| 448 | G613 front | 100 | 88 / 89 |
 | 460 | G613 front | 0 | 7 / 7 |
-| 464 | G613 front | 100 | 67 / 67 |
-| 480 | G613 front | 100 | 79 / 80 |
+| 464 | G616 attack | 100 | 71 / 71 |
+| 480 | G616 attack | 100 | 88 / 89 |
 
 These integer means cover x=420–475, y=160–279 relative to the
 896×544 viewport. Click Chani's action hand at (33,19) on ticks

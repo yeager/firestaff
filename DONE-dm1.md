@@ -1,12 +1,91 @@
+## Modern Vexirk spell reflections
+
+Baked [G630 arc lighting](assets-v2/creatures/modern3d/bob/README.md#vexirk-g627g630)
+on the raised sleeves and hood. Both map 8 single casts passed on CPU
+and offscreen OpenGL in the original encounter and with controlled
+bright lighting. G627 and G628 frame captures remained byte-identical.
+The separate door 132 walk still needs verification.
+
+## Modern Stone Golem relief
+
+Fitted eight [stone ledges](docs/dm1/tripo-creature-import.md#stone-golem-id-9)
+across the chest and back. Verified the controlled PC34
+views on CPU and offscreen OpenGL, including the reflected profiles and
+strike. Bob verified the emitted mesh in five poses.
+
+## Modern Mummy cheek wrap
+
+Fitted a [diagonal linen turn](docs/dm1/tripo-creature-import.md#mummy-face-and-linen)
+under the sockets and over the bridge. The mesh checks cover its slope
+and depth through the strike. The combined figure has 5,460 triangles.
+
+## Modern Mummy torso wraps
+
+Reshaped four [Bob linen turns](docs/dm1/tripo-creature-import.md#mummy-torso-wraps)
+to follow the broad torso within the existing 5,448 triangles. Verified
+the generated mesh in five poses and the PC34 torch encounter, sidesteps,
+threshold, trio and grate on CPU and offscreen OpenGL.
+
+## Modern PC34 puddle reflections
+
+Both presenters check [G438](docs/dm1/modern_planar_water.md) against
+the actual floor writer and current frame. The two clear approaches
+to map 0 (16,17) passed the focused CPU and offscreen OpenGL checks.
+Each changed 2,440 fragments before postprocessing, all on the blue
+surface. The north-facing approach to (4,10) also passed. All 448
+output pixels of the G526 apple matched the dry reference. The
+opposite approach now reflects all 2,896 blue fragments. The G525
+cheese stayed hidden behind the wall, with 1,264 identical output
+pixels in the fixed-camera comparison.
+
+Map 1 (24,29) facing east passed two teleporter phases over the G498
+chest. All 2,544 chest and field pixels matched the source EPX output
+while the 2,896 blue water fragments reflected the room.
+
+## Modern direct PQ output
+
+AUTO now negotiates HDR when the launch window has active HDR,
+valid SDR white and headroom above 1. The offscreen PC34 GPU probe
+reproduced the G630 cast with both automatic selection and explicit
+PQ. Each produced 1,685 samples above reference white. Software,
+explicit SDR, forced renderer and unsupported surface checks passed.
+
+The [SDL GPU path](docs/dm1/DM1_MODERN_HDR_DISPLAY.md#direct-pq-output)
+packs the finished Modern frame and side views into 10-bit BT.2020
+with ST 2084. The transfer and gamut vectors passed. Vulkan readback
+preserved all test colours. Simulated HDR support on a real SDL GPU
+renderer covered startup on SDR, temporary capability loss and recovery.
+The CPU encoder reuses identical rows and preserves upload padding.
+Physical HDR10 output
+and mastering metadata remain open.
+
 ## Modern HDR display
 
-[Opt-in linear output](docs/dm1/DM1_MODERN_HDR_DISPLAY.md) preserves
+[Linear output](docs/dm1/DM1_MODERN_HDR_DISPLAY.md) preserves
 scene highlights in FP16 while keeping interface colours at SDR white.
 The GPU returns a second linear image for adaptive progressive scenes.
 The map 8 Vexirk cast preserved highlights at 4×, 8× and 12× canvas
 scales with simulated headroom. CPU and GL side bands now preserve
-linear highlights on the map 0 test. Physical display validation
+linear highlights on the map 0 test. Opted-in Direct3D and Metal
+renderers can retain linear output on SDR at startup. Simulated
+SDL properties cover HDR activation, loss and recovery. Physical display validation
 remains open.
+
+## PC34 Hall full-screen RGB
+
+The [PC34 mouse replay](docs/parity/DM1_PC34_DOSBOX_HALL.md) matched
+52 full DOSBox-X frames from the initial Hall pose through Iaido's
+resurrection, a turn, six steps and six wall collisions. The stamina
+bar retains its last drawn value as movement spends stamina between
+champion redraws. The small damage indicator covers the name for
+five ticks and the final idle frame shows the name again.
+A second run matched four complete champion rows and two Hall
+frames when opening inventory before and after damage. The large
+indicator appears only when the inventory is open as damage lands.
+The inscription at (8,4,S) uses
+the English PC34 wall crop and placement from M712 and C735.
+All 64,000 pixels matched in each frame. The route starts with native
+party coordinates. The original turn command checks remain separate.
 
 ## PC34 Dragon profiles from the west
 
@@ -147,12 +226,50 @@ CPU and OpenGL checks cover [stairs and a pit beyond the crop](docs/dm1/DM1_MODE
 Objects and creatures still require full-width validation. A drawable
 resize drops the old crop before it can expose unverified columns.
 
+## Modern pendants
+
+[The Hellion and Pendant Feral](docs/dm1/tripo-item-import.md#the-hellion-and-pendant-feral)
+share G558 and use separate inventory models. The focused CPU and GL
+tests covered pickups at controlled positions on maps 8 and 12. On
+map 12 the party took the weapon first, moved The Hellion from the
+alcove to the floor at their feet, then picked it up and packed it.
+Both cursor views and the backpack retained icon 123.
+
+## Modern Moonstone
+
+The [Moonstone](docs/dm1/tripo-item-import.md#moonstone) uses separate
+neck and floor poses. Focused CPU and GL tests walked to Chani, removed
+her original necklace, dropped it on the Hall floor and picked it up.
+
+## Modern Mirror of Dawn
+
+[Two Bob poses](docs/dm1/tripo-item-import.md#mirror-of-dawn) preserve
+the blue back of G563 and silver face of icon 134. CPU and GL passed
+a controlled map 4 pickup, Hall drop, second pickup, cursor and backpack
+check with the original Thing 0x2895. The TP50 exit keeps native G563.
+
 ## Modern Corbamite
 
 The [map 8 Corbamite](docs/dm1/tripo-item-import.md#corbamite) now
 has a faceted body and nine separate cyan sparks. Native PC34 CPU
 and OpenGL checks covered the floor, pickup, leader cursor and backpack.
 The shared G573 floor model leaves Zokathra's icon 197 intact.
+
+## PC34 Mummy attack selection
+
+At ticks 464 and 480 the first Mummy faces Chani with ACTIVE aspect
+0x80 and no attack cue. The indexed D1C draw now selects G616.
+Both Modern presenters follow that choice. Native CPU and OpenGL
+checks covered the torch encounter, both sidesteps, the
+[doorway](docs/dm1/modern_general_static_ownership.md#stepping-into-the-first-doorway),
+the grate kill and the three-Mummy group in both directions.
+
+## Modern Mummy face and linen
+
+The [revised Mummy](docs/dm1/tripo-creature-import.md#mummy-face-and-linen)
+has a broader wrapped brow, two eye openings and a mouth that opens
+in G616. CPU and OpenGL check the cloth between the sockets and
+the light change when the torch goes out. Bob verified five poses.
 
 ## Modern Mummy attack step
 
@@ -289,7 +406,15 @@ uses the original PC34 subtype and graphic dimensions to place one
 reviewed floor model. CPU and OpenGL checks covered six side views
 with Gold and Solid Keys, an Empty Flask, the Gem of Ages and a Scroll.
 Central floor draws, the D1C Magnifier fit and stale compact records
-keep the fitted view.
+keep the fitted view. All six catalog views and the three G503 coin
+views rejected a stale decoded next link and recovered after restoring
+both records on CPU and OpenGL.
+
+Unmasked side items now sample the same normal and roughness maps in
+OpenGL as on CPU. The G561 map 1 RGB error dropped from 478 to 286
+across 147 samples at the existing limit of 441. Both Gold Key views
+responded to the mesh detail setting.
+
 The [outer edge test](docs/dm1/DM1_MODERN_ULTRAWIDE.md#items-outside-the-view)
 keeps the bands when a nearby model is entirely behind the camera or
 outside the widest view. Five original PC34 items passed the CPU and
@@ -379,13 +504,23 @@ verified six CPU and OpenGL poses of 0x104a across both bands. The
 mesh followed the active turn on update 61 and remained visible after
 Tiggy cast Um Ful. The opposite band and central canvas stayed unchanged.
 
+## Modern 32:9 creature surface detail
+
+The [map 1 comparison](docs/dm1/DM1_MODERN_ULTRAWIDE.md#creature-surface-detail)
+checks the same pixels on CPU and OpenGL for a Screamer and Mummy.
+OpenGL now applies material detail without a central visibility mask.
+Mean RGB channel errors fell from 1.924 to 0.028 for the Screamer and
+from 6.030 to 0.916 for the Mummy.
+
 ## Modern 32:9 side Mummy
 
 The [map 1 right-side route](docs/dm1/DM1_MODERN_ULTRAWIDE.md#original-media-regression)
 verified one live walking Mummy with CPU and OpenGL. The wall hid every
 sample on updates 2 and 20. The mesh returned on update 52, and the
 central canvas and HUD stayed byte-identical. Cache reuse, changing walk
-phase, stale records and forced CPU fallback passed.
+phase, stale records and forced CPU fallback passed. The Mummy and
+both Vexirk groups now reject a mismatch in the raw GROUP type, member
+count or active slot as well as duplicate slot ownership.
 
 ## Modern GL temporal resolve
 
@@ -13789,7 +13924,7 @@ The [Modern lighting notes](docs/design/MODERN_3D_LIGHTING.md) describe
 bounded volumetric scattering, haze, optional metallic maps, opt-in planar
 water and depth of field. An optional canopy transmission grid controls directional sunlight and
 volumetric scattering. Six focused scene, asset, bridge and GL tests
-passed locally. Water ownership and general eye classification remain open.
+passed locally. Additional water views and general eye classification remain open.
 ## PC34 G521 leg plates on Modern floors
 
 The Leg Plate and the Poleyns of Lyte and Darc now use crossed steel

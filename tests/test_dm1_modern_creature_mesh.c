@@ -126,7 +126,7 @@ int main(void){
   }
   if(t==9){
    const DM1ModernCreatureFinish *finish=dm1_modern_creature_finish(t,a.vertexCount);
-   CHECK(!asset&&finish&&a.vertexCount==3383&&a.indexCount==19134);
+   CHECK(!asset&&finish&&a.vertexCount==3583&&a.indexCount==20238);
    CHECK(!dm1_modern_creature_finish(t,a.vertexCount-1));
    unsigned pale=0,dark=0,rough=0;
    for(unsigned i=0;i<a.vertexCount;i++){
@@ -135,6 +135,15 @@ int main(void){
     pale+=finish[i].value>143;dark+=finish[i].value<100;rough+=finish[i].roughness>180;
    }
    CHECK(pale>100&&dark>100&&rough>100);
+   /* The eight new torso plates span both exposed and occluded stone.
+    * Unshadowed Tripo samples are clamped to at least 67. */
+   unsigned recess=0,ledge=0;
+   for(unsigned i=3383;i<a.vertexCount;i++){
+    CHECK(a.vertices[i].material==0);
+    recess+=finish[i].value<67;
+    ledge+=finish[i].value>100;
+   }
+   CHECK(recess>20&&ledge>20);
   }else CHECK(!dm1_modern_creature_finish(t,a.vertexCount));
   if(t==11){
    CHECK(asset&&asset->materialCount==4&&asset->surfaceCount==a.vertexCount);
@@ -145,7 +154,7 @@ int main(void){
   }
   if(t==10){
    CHECK(asset&&asset->materialCount==1&&asset->surfaceCount>a.vertexCount);
-   CHECK(a.vertexCount==2726&&a.indexCount==16356);
+   CHECK(a.vertexCount==2738&&a.indexCount==16380);
   }
   if(t==4){
    CHECK(asset&&asset->materialCount==4&&asset->surfaceCount>a.vertexCount);
@@ -1175,14 +1184,20 @@ int main(void){
       toe[lead]=fmaxf(toe[lead],z);
       soles[lead]++;
      }
-     /* The last 80 vertices belong to the two rolled calf bands. */
-     if(i>=b.vertexCount-160&&!lead){
+     /* Two 40-vertex thigh turns and two 32-vertex calf turns
+      * precede the 32 vertices of the fitted cheek wrap. */
+     if(i>=b.vertexCount-176&&!lead){
       float u=fminf(1.0f,(p->y-0.15f)/0.60f);
       CHECK(fabsf(z-p->z-0.167f*hit*(1-u*u*(3-2*u)))<0.0002f);
       if(p->y<0.5f)calf++;else thigh++;
      }
     }
-    CHECK(calf==40&&thigh==40&&soles[0]>90&&soles[1]>90);
+    /* The outer lower edge rises over the bridge below the sockets.
+     * Its sides slope down toward +X even when the mouth opens. */
+    const DM1ModernCreatureVertex *edge=b.vertices+b.vertexCount-24;
+    CHECK(edge[5].y>edge[6].y+0.01f&&edge[6].y>edge[7].y+0.01f);
+    CHECK(edge[6].z-b.shearZ*edge[6].y>0.23f);
+    CHECK(calf==32&&thigh==40&&soles[0]>90&&soles[1]>90);
     CHECK(fabsf(toe[1]-toe[0]-0.167f*(1-hit))<0.001f);
    }
   }

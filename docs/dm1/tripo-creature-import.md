@@ -409,16 +409,25 @@ python3 tools/import_dm1_tripo_glb.py "$STONE_GOLEM_GLB" \
 
 Regenerate in this order after changing the Pipe scene. The finish records
 a hash of the Golem rest coordinates because sample order follows the Bob
-bake. Bob verified 27 closed parts across 3,383 vertices and 6,378
-triangles in the guard, profile, rear and strike poses. G609–G612
-constrain the silhouette. Joint depth and intermediate poses are inferred,
-and the sculpt retains angular stone plates.
+bake. The 28 Bob parts contain 3,583 vertices and 6,746 triangles. Bob
+verified closed geometry at rest, half strike, full strike, profile and
+rear. G609–G612 constrain the silhouette. Joint depth, fractures and
+intermediate poses are inferred.
+
+Eight tapered ledges follow the chest and back as the upper body turns.
+The importer integrates nearby triangle patches in the four Bob poses.
+Only the least occluded sample at each vertex affects the stone finish,
+so a passing hand cannot bake its full shadow onto the chest. The clasp
+shadow remains dynamic. The built-in Rock 01 pigment and slope vary
+fine fractures and roughness in rest coordinates on CPU and OpenGL.
+The shin projection crosses the broad side facets. Extra contrast fades
+between 1.6 and 3.8 world units. The eyes and sockets are excluded.
 
 ## Mummy (ID 10) and Python setup
 
-The Mummy adds 968 triangles of rolled linen to the 4,484 triangles
-of the realistic Tripo study. The combined mesh uses 2,726 positions
-and 5,452 triangles. The local GLB has SHA-256
+The Mummy adds 916 triangles of rolled linen and 60 facial triangles
+to the 4,484 triangles of the realistic Tripo study. The combined
+mesh uses 2,738 positions and 5,460 triangles. The local GLB has SHA-256
 `78cf5c5026cfebba7349cca8b5ef0abf8ef29ee529309b54c443c295c77fbec2`.
 The original G613–G616 views guide its pale linen, dark sockets, forward
 reach, split stance and raised hands. The importer blends three relaxation
@@ -429,13 +438,73 @@ original corner UVs. CPU and GL apply it over the sampled vertex colors.
 Bob 1.3.1 evaluates `assets-v2/creatures/modern3d/bob/details/10-mummy.pipe`
 to position the shoulders, elbows, wrists and knees. G614 shows one wrist
 above the other. The forearms rotate separately and the two hands rise
-together for the strike. Ten closed Bob lofts form the brow, collar,
+together for the strike. Eleven closed Bob lofts form the brow, cheek, collar,
 crossed chest, waist, hip, thigh and calf turns. The inset rims darken the
 folds and the linen uses zero metallic weight across the UV seams.
 
 The native checks cover the Mummy trio, both sidesteps, torch combat,
 the doorstep and the grate on the original PC34 data. Bob reported
 watertight geometry for rest, two gait extremes and the strike.
+
+### Mummy face and linen
+
+The original PC34 G613 has 1,634 white and pale grey samples (palette
+15 and 13) among 1,880 opaque pixels. G616 has 1,859 among 2,076.
+In G613 the black eye openings occupy columns 31–32 and 36–37 on
+row 9. G616 moves them to row 8. The black mouth at columns 33–34
+on row 14 also occupies row 13 in G616. Coordinates are zero based.
+See ReDMCSB DUNVIEW.C F0115:5319–5394 for aspect selection.
+
+The Bob scene fits separate dark inserts to the two sockets and
+stretches the mouth insert vertically during the strike. The upper
+skull broadens into the existing angled brow wrap. The shoulder
+guides, asymmetrical reach and foot contacts are unchanged. Four
+lofts use two fewer samples per ring to keep the extra face geometry
+within the native triangle limit. Bob checked closed geometry at
+rest, both sway extremes, half strike and full strike.
+
+Narrower, shallower procedural creases leave the modeled folds visible
+without a thick black stripe on every turn. Both renderers increase
+diffuse room response for the linen from 0.55 to 0.92. The normal
+lighting falloff still applies. Under the default cellar lighting at
+tick 446, the mean red levels of three 6×6 patches across the face
+were 29, 90, 27 on CPU and 30, 89, 28 on OpenGL. The central patch
+measures the cloth separating the sockets. The torso patch rose from
+88 to 107, then measured 10 with the torch out at tick 460. The
+brightness windows in the native regression reflect this change.
+
+These are Modern render measurements. Face depth, cloth reflectance
+and the transition between the two original mouth shapes are inferred.
+The original-media replay checks floor and door ownership separately
+from shading. It does not compare the 3D frame pixel for pixel to DOS.
+
+The cheek wrap follows the pale strip below the eye openings in G613
+rows 10–12. A closed, four-ring loft descends from the high cheek over
+the bridge and tucks into the opposite cheek above the opening jaw.
+This diagonal and its projection are inferred. Reducing the collar and
+calf rings from ten to eight samples each recovers 48 of the 60 added
+triangles. The cheek remains fixed to the skull through the strike.
+
+### Mummy torso wraps
+
+The circular turns cut through the broad front of the Tripo torso.
+The Bob lofts now flatten over the chest, ribs, waist and hips. The
+front correction tapers to zero at the sides. The chest and rib turns
+also widen slightly. The four lofts retain their original ring counts,
+pitch, materials and strike motion. This is inferred cloth geometry.
+
+A front depth check on the resting runtime mesh counted 63,982 visible
+samples on those four turns before the edit and 88,895 after it. To
+repeat, project along −Z onto 440×640 sample centres at 0.001 spacing
+from the lower left corner (−0.220, 0.842). Keep the highest Z at each
+sample across all triangles and count those owned by vertices 2346–2561
+(zero based). This measures exposed geometry, not game pixels.
+
+The original PC34 replay at ticks 446 and 464 showed more continuous
+diagonal folds on CPU and offscreen OpenGL. The shoulders and feet retain
+their earlier geometry. Bob reported 15 closed components
+at rest, both gait extremes, half strike and full strike. Separate
+turns still overlap the underlying cloth.
 
 ### Mummy foot placement
 
@@ -462,12 +531,12 @@ the bottom row of each dark sole strip in full canvas coordinates.
 |---|---|---|---|
 | 427 | G819 mirrored | 470 / 473 | 471 / 473 |
 | 446 | G613 | 583 / 574 | 583 / 575 |
-| 464 | G613, Modern strike | 583 / 584 | 583 / 584 |
+| 464 | G616 | 583 / 584 | 583 / 584 |
 
 The floor tests sample the contact below each new sole position.
-The native indexed combat receipt still reports G613 on the Modern
-strike. This comparison checks the 3D step against the decoded G616
-pose. It does not establish indexed attack timing or emulator parity.
+At tick 464 the indexed receipt selects G616 and the Modern pose
+advances the trailing sole. This replay does not establish emulator
+timing parity.
 
 G613 has two black pixels at columns 33–34 on row 14 below the eye
 sockets. G616 extends the opening to row 13. The renderer shades the

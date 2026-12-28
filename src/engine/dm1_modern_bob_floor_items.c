@@ -9,6 +9,9 @@ typedef struct { float p[3],n[3]; unsigned char mat; } BobItemPoint;
 #include "dm1_modern_rabbit_foot_mesh.inc"
 #include "dm1_modern_magnifier_mesh.inc"
 #include "dm1_modern_corbamite_mesh.inc"
+#include "dm1_modern_dawn_mirror_mesh.inc"
+#include "dm1_modern_moonstone_mesh.inc"
+#include "dm1_modern_pendant_mesh.inc"
 #include "dm1_modern_leg_plate_mesh.inc"
 #include "dm1_modern_elven_garment_mesh.inc"
 #include "dm1_modern_silk_shirt_mesh.inc"
@@ -455,4 +458,110 @@ const DM1ModernItemImport *dm1_modern_floor_mail_import(unsigned subtype)
     if(!dm1_modern_item_import_valid(&mithral))return NULL;
     assets[1]=mithral;
     return &assets[1];
+}
+
+/* G563 shows blue enamel where icon 134 shows the reflective face.
+ * Both retain the cyan inlay down the diagonal grip. */
+const DM1ModernItemImport *dm1_modern_dawn_mirror_import(int icon)
+{
+    static const DM1ModernCreatureMaterial finishes[2][3]={
+        {
+            {{0.004f,0.038f,0.92f},0.28f,0.31f,{0}},
+            {{0.009f,0.021f,0.82f},0.24f,0.24f,{0}},
+            {{0,0.79f,0.79f},0.19f,0.16f,{0}}
+        },{
+            {{0.004f,0.038f,0.92f},0.28f,0.31f,{0}},
+            {{0.91f,0.94f,1},0.12f,0.33f,{0}},
+            {{0,0.79f,0.79f},0.19f,0.16f,{0}}
+        }
+    };
+    static DM1ModernCreatureMesh mesh[2];
+    static DM1ModernItemImport asset[2];
+    static DM1ModernCreatureSurface floorSurface[COUNT(dawn_mirror_vertices)];
+    static DM1ModernCreatureSurface iconSurface[COUNT(dawn_icon_vertices)];
+    if(icon){
+        if(asset[1].rest)return &asset[1];
+        if(!build_item(dawn_icon_vertices,COUNT(dawn_icon_vertices),
+            dawn_icon_indices,COUNT(dawn_icon_indices),finishes[1],3,
+            0,0,4.59f,&mesh[1],iconSurface,&asset[1]))return NULL;
+        /* Icon 134 has a diagonal grey band (13) across white (15).
+         * Tint the curved pane only. Z increases towards the grip. */
+        for(unsigned i=0;i<COUNT(dawn_icon_vertices);i++){
+            const BobItemPoint *v=dawn_icon_vertices+i;
+            if(v->mat!=1)continue;
+            float d=v->p[0]+0.55f*v->p[2]+3.7f;
+            float shade=1.17f-0.65f*expf(-0.74f*d*d);
+            for(int c=0;c<3;c++)iconSurface[i].baseColor[c]*=shade;
+        }
+        return &asset[1];
+    }
+    return build_item(dawn_mirror_vertices,COUNT(dawn_mirror_vertices),
+        dawn_mirror_indices,COUNT(dawn_mirror_indices),finishes[0],3,
+        0,0,14.0f,&mesh[0],floorSurface,&asset[0]);
+}
+
+/* G557 and G045 icon 122 both use green 7 and 6 on a white chain.
+ * The held pose opens the two loops and hangs the gem vertically. */
+const DM1ModernItemImport *dm1_modern_moonstone_import(int icon)
+{
+    static const DM1ModernCreatureMaterial finishes[]={
+        {{0.93f,0.93f,0.95f},0.24f,0.42f,{0}},
+        {{0.76f,0.77f,0.81f},0.21f,0.52f,{0}},
+        {{0.005f,0.63f,0.004f},0.16f,0.09f,{0}}
+    };
+    /* The tiny G557 chain has no black outline. Preserve a diffuse
+     * white reflection and the green stone in the self-shadowed bends. */
+    static const DM1ModernCreatureMaterial folded[]={
+        {{0.93f,0.93f,0.95f},0.24f,0.42f,{0.40f,0.40f,0.41f}},
+        {{0.76f,0.77f,0.81f},0.21f,0.52f,{0.31f,0.32f,0.34f}},
+        {{0.005f,0.63f,0.004f},0.16f,0.09f,{0,0.28f,0}}
+    };
+    static DM1ModernCreatureMesh mesh[2];
+    static DM1ModernItemImport asset[2];
+    static DM1ModernCreatureSurface floorSurface[COUNT(moonstone_vertices)];
+    static DM1ModernCreatureSurface iconSurface[COUNT(moonstone_icon_vertices)];
+    if(icon)return build_item(moonstone_icon_vertices,COUNT(moonstone_icon_vertices),
+        moonstone_icon_indices,COUNT(moonstone_icon_indices),finishes,COUNT(finishes),
+        0,0,2.58f,&mesh[1],iconSurface,&asset[1]);
+    return build_item(moonstone_vertices,COUNT(moonstone_vertices),
+        moonstone_indices,COUNT(moonstone_indices),folded,COUNT(folded),
+        0,0,8.2f,&mesh[0],floorSurface,&asset[0]);
+}
+
+/* G558 has a black cord and a single red stone for both necklaces.
+ * F0033 selects different mount shapes and cord colors in G045. */
+const DM1ModernItemImport *dm1_modern_pendant_import(unsigned icon)
+{
+    static const DM1ModernCreatureMaterial floorFinish[]={
+        {{0.006f,0.004f,0.003f},0.81f,0,{0}},
+        {{0.009f,0.009f,0.011f},0.35f,0.42f,{0}},
+        {{0.97f,0.003f,0.001f},0.16f,0.05f,{0.32f,0,0}}
+    };
+    static const DM1ModernCreatureMaterial hellionFinish[]={
+        {{0.005f,0.004f,0.003f},0.77f,0,{0}},
+        {{0.52f,0.53f,0.55f},0.26f,0.49f,{0}},
+        {{0.97f,0.003f,0.001f},0.16f,0.05f,{0}}
+    };
+    static const DM1ModernCreatureMaterial feralFinish[]={
+        {{0.34f,0.34f,0.35f},0.45f,0.31f,{0}},
+        {{0.009f,0.009f,0.011f},0.35f,0.42f,{0}},
+        {{0.97f,0.003f,0.001f},0.16f,0.05f,{0.09f,0,0}}
+    };
+    static DM1ModernCreatureMesh mesh[3];
+    static DM1ModernItemImport asset[3];
+    static DM1ModernCreatureSurface floorSurface[COUNT(pendant_vertices)];
+    static DM1ModernCreatureSurface hellionSurface[COUNT(hellion_vertices)];
+    static DM1ModernCreatureSurface feralSurface[COUNT(feral_vertices)];
+    if(icon==123)return build_item(hellion_vertices,COUNT(hellion_vertices),
+        hellion_indices,COUNT(hellion_indices),hellionFinish,COUNT(hellionFinish),
+        0,1.24f,2.07f,&mesh[1],hellionSurface,&asset[1]);
+    if(icon==124)return build_item(feral_vertices,COUNT(feral_vertices),
+        feral_indices,COUNT(feral_indices),feralFinish,COUNT(feralFinish),
+        0,0,1.99f,&mesh[2],feralSurface,&asset[2]);
+    if(icon)return NULL;
+    /* Place the back of the cord on the source plane. Centering
+     * its thickness there clips both low loops against the floor. */
+    return build_item(pendant_vertices,COUNT(pendant_vertices),
+        pendant_indices,COUNT(pendant_indices),floorFinish,COUNT(floorFinish),
+        0,1.05f,7.36f,&mesh[0],floorSurface,&asset[0]);
 }

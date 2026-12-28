@@ -91,53 +91,51 @@ static int lateral_creature(const M11_GameViewState *view,const Dm1ModernCamera 
        things->groups[index].next!=THING_ENDOFLIST ||
        M11_GameView_GetDm1CreatureDrawCount() || M11_GameView_GetDm1CreatureDrawOverflow())return 0;
     int type=things->groups[index].creatureType;
-    int slot;
-    if((type>=5 && type<=8) || type==22){
-        const unsigned char *raw=dm1_v1_dungeon_get_thing_data_pc34(things,thing);
-        unsigned short width,height;
-        int members=1+things->groups[index].count;
-        if(type!=6 && members!=1)return 0;
-        if((type==5 || type==7 || type==8) && !dm1_modern_creature_import(type))return 0;
-        if(!raw || raw[4]!=type || ((raw[14]>>5)&3)!=members-1)return 0;
-        slot=m11_dm1_pc34_active_slot(view,thing,view->world.party.mapIndex,x,z,type,members);
-        if(slot<=0 || view->world.creatureAICount>DM1_PC34_ACTIVE_GROUP_CAPACITY ||
-           view->world.pc34ActiveGroupSourceCount>DM1_PC34_ACTIVE_GROUP_CAPACITY)return 0;
-        /* Native GROUP byte 5 indexes ACTIVE_GROUP. The host timeline
-         * retains the GROUP cells in byte 5 and tracks slots separately. */
-        int sourceSlot=view->world.pc34ActiveGroupSourceSlot[slot-1];
-        if((unsigned)sourceSlot>=DM1_PC34_ACTIVE_GROUP_CAPACITY ||
-           raw[5]!=(F0729_TIMELINE_IsNativePC34_Compat(&view->world.timeline)?
-                    sourceSlot:things->groups[index].cells))return 0;
-        for(int i=0;i<view->world.creatureAICount;i++)
-            if(i!=slot-1 && view->world.pc34ActiveGroupSourceSlotValid[i] &&
-               view->world.pc34ActiveGroupSourceSlot[i]==sourceSlot)return 0;
-        int facing=view->world.pc34ActiveGroupDirections[slot-1],mirror=0;
-        if(members==1 && (facing&~3))return 0;
-        int graphic,expectedWidth=64;
-        if(type==5 || type==22){
-            /* F0115:5321–5331,5529–5533. G601 and G658 look right
-             * before mirroring. G602 uses the shorter rear frame. */
-            int party=view->world.party.direction;
-            graphic=M11_GameView_GetCreatureSpriteForView(type,0,facing,party,0,&mirror);
-            if(type==5){
-                if(graphic!=601 && graphic!=602)return 0;
-                expectedWidth=graphic==601?80:48;
-            }else if(graphic!=658)return 0;
-            facing=dm1_modern_creature_draw_facing(type,facing,party,0,graphic,mirror);
-            if(facing<0)return 0;
-        }else graphic=type==6?603:type==7?605:607;
-        if(!M11_AssetLoader_QuerySize(&view->assetLoader,graphic,&width,&height) ||
-           width!=expectedWidth || height!=lateral_creature_height(type))return 0;
-        if(members==1){
-            /* As in the central pass, reflect the Ruster's blue fork
-             * and six contacts in the rear and flipped profile views. */
-            if(type==5)p->sourceOituProfileMirror=(uint8_t)(mirror || graphic==602);
-            return lateral_creature_pose(view,camera,thing,x+0.5f,z+0.5f,
-                fx,fz,focal,type,facing,0,width,type==6?32.0f/focal+0.0001f:0.25f,p);
-        }
-    }else slot=m11_dm1_pc34_vexirk_pair_slot(view,thing,view->world.party.mapIndex,x,z);
-    if(slot<0)return 0;
-    if(slot){
+    const unsigned char *raw=dm1_v1_dungeon_get_thing_data_pc34(things,thing);
+    unsigned short width,height;
+    int members=1+things->groups[index].count;
+    if(!lateral_creature_height(type))return 0;
+    if(members!=1 && type!=6 && type!=14)return 0;
+    if((type==5 || type==7 || type==8 || type==10) && !dm1_modern_creature_import(type))return 0;
+    if(!raw || raw[4]!=type || ((raw[14]>>5)&3)!=members-1)return 0;
+    int slot=type==14 && members!=1 ?
+        m11_dm1_pc34_vexirk_pair_slot(view,thing,view->world.party.mapIndex,x,z) :
+        m11_dm1_pc34_active_slot(view,thing,view->world.party.mapIndex,x,z,type,members);
+    if(slot<=0 || view->world.creatureAICount>DM1_PC34_ACTIVE_GROUP_CAPACITY ||
+       view->world.pc34ActiveGroupSourceCount>DM1_PC34_ACTIVE_GROUP_CAPACITY)return 0;
+    /* GROUP.C:432-435. Native GROUP byte 5 indexes ACTIVE_GROUP. The host timeline
+     * retains the GROUP cells in byte 5 and tracks slots separately. */
+    int sourceSlot=view->world.pc34ActiveGroupSourceSlot[slot-1];
+    if((unsigned)sourceSlot>=DM1_PC34_ACTIVE_GROUP_CAPACITY ||
+       raw[5]!=(F0729_TIMELINE_IsNativePC34_Compat(&view->world.timeline)?
+                sourceSlot:things->groups[index].cells))return 0;
+    for(int i=0;i<view->world.creatureAICount;i++)
+        if(i!=slot-1 && view->world.pc34ActiveGroupSourceSlotValid[i] &&
+           view->world.pc34ActiveGroupSourceSlot[i]==sourceSlot)return 0;
+    int facing=view->world.pc34ActiveGroupDirections[slot-1],mirror=0;
+    if(members==1 && (facing&~3))return 0;
+    int graphic,expectedWidth=64;
+    if(type==5 || type==22){
+        /* F0115:5321–5331,5529–5533. G601 and G658 look right
+         * before mirroring. G602 uses the shorter rear frame. */
+        int party=view->world.party.direction;
+        graphic=M11_GameView_GetCreatureSpriteForView(type,0,facing,party,0,&mirror);
+        if(type==5){
+            if(graphic!=601 && graphic!=602)return 0;
+            expectedWidth=graphic==601?80:48;
+        }else if(graphic!=658)return 0;
+        facing=dm1_modern_creature_draw_facing(type,facing,party,0,graphic,mirror);
+        if(facing<0)return 0;
+    }else graphic=type==6?603:type==7?605:type==8?607:type==10?613:627;
+    if(!M11_AssetLoader_QuerySize(&view->assetLoader,graphic,&width,&height) ||
+       width!=expectedWidth || height!=lateral_creature_height(type))return 0;
+    if(members==1){
+        /* As in the central pass, reflect the Ruster's blue fork
+         * and six contacts in the rear and flipped profile views. */
+        if(type==5)p->sourceOituProfileMirror=(uint8_t)(mirror || graphic==602);
+        return lateral_creature_pose(view,camera,thing,x+0.5f,z+0.5f,
+            fx,fz,focal,type,facing,0,width,type==6?32.0f/focal+0.0001f:0.25f,p);
+    }else{
         /* F0176 (GROUP.C:86-105) uses absolute cells. The only
          * verified arrangement is member 0 NE and member 1 NW.
          * Neither may cross the centre, even behind a wall. */
@@ -150,16 +148,6 @@ static int lateral_creature(const M11_GameViewState *view,const Dm1ModernCamera 
                  fx,fz,focal,type,(packed>>(2*i))&3,i,64,radius,p+i))return 0;
         return 1;
     }
-    const struct CreatureAIState_Compat *active=m11_dm1_pc34_single_active(
-        view,thing,view->world.party.mapIndex,x,z);
-    if(!active || active->aspect[0])return 0;
-    /* The Mummy uses its imported rest mesh. The Vexirk uses the Bob
-     * rig with horizontal scale fixed by the standing height. */
-    if(type==10){
-        if(!dm1_modern_creature_import(type))return 0;
-    }else if(type!=14)return 0;
-    return lateral_creature_pose(view,camera,thing,x+0.5f,z+0.5f,fx,fz,focal,
-        type,active->groupDirection&3,0,64,0.25f,p);
 }
 
 /* ReDMCSB DUNGEON.C F0141:1136 and G0237:79-259, DUNVIEW.C
@@ -283,7 +271,11 @@ static int lateral_mesh(const M11_GameViewState *view,const Dm1ModernCamera *cam
     if(!lateral_pc34_pose(view,camera,fx,fz))return 0;
     if(THING_GET_TYPE(thing)==THING_TYPE_GROUP)
         return lateral_creature(view,camera,thing,x,z,fx,fz,focal,p);
-    if(!lateral_floor_model(view,thing,focal,p))return 0;
+    /* DUNVIEW.C F0115:5191 follows F0159 until C0xFFFE. Only one
+     * model is supported. Require the decoded link to agree with the
+     * compact end marker even when the item is visible. */
+    if(!lateral_floor_model(view,thing,focal,p) ||
+       !lateral_item_ends_chain(view->world.things,thing))return 0;
     unsigned cell=THING_GET_CELL(thing);
     p->x=p->previousX=x+((cell==1||cell==2)?0.75f:0.25f);
     p->z=p->previousZ=z+(cell<2?0.25f:0.75f);
@@ -300,8 +292,7 @@ static int lateral_mesh(const M11_GameViewState *view,const Dm1ModernCamera *cam
         float edge=(side<0?LATERAL_VIEW_CENTER:LATERAL_W-LATERAL_VIEW_CENTER)+1.0f;
         float bound=radius+0.0001f;
         if(p->sourceItemDisplayTilt || !(depth+bound<0.0f ||
-           (depth-bound>0.05f && fabsf(side)*focal-depth*edge>bound*hypotf(focal,edge))) ||
-           !lateral_item_ends_chain(view->world.things,thing))return 0;
+           (depth-bound>0.05f && fabsf(side)*focal-depth*edge>bound*hypotf(focal,edge))))return 0;
         *p=(Dm1ModernPrimitive){0};
         return LATERAL_ITEM_OUTSIDE;
     }
@@ -1129,10 +1120,10 @@ static int progressive_source_scope(const M11_GameViewState *view,
             mummyItems=firstMummy && view->world.party.mapIndex==1 &&
                 M11_GameView_GetDm1FloorItemDrawCount()==4 &&
                 ((draw.graphicsId==823 && draw.depthIndex==1 && draw.destinationW==42 &&
-                  draw.destinationH==54) || (draw.graphicsId==613 && draw.depthIndex==0));
+                  draw.destinationH==54) || ((draw.graphicsId==613 || draw.graphicsId==616) && draw.depthIndex==0));
             mummyLane=floorSensor->mummyRear || (planned && floorSensor->trio.floorMarks) ||
                 (planned && drawCount==1 &&
-                draw.creatureType==10 && ((draw.graphicsId==613 && draw.depthIndex==0) ||
+                draw.creatureType==10 && (((draw.graphicsId==613 || draw.graphicsId==616) && draw.depthIndex==0) ||
                 (draw.graphicsId==819 && draw.depthIndex==1)));
         }
     }
@@ -1769,13 +1760,13 @@ static int progressive_creature_writer_matches(unsigned ordinal,unsigned count,
  * approaching Mummy. Validate each final writer against its own
  * projection, leaving these objects on the indexed source page. */
 static int progressive_mummy_items(const M11_GameViewState *view,const uint8_t *indexed,
-    const uint8_t palette[256][3],uint8_t *items,uint8_t *rgba)
+    const uint8_t palette[256][3],const uint8_t *writers,uint8_t *items,uint8_t *rgba)
 {
     const unsigned pixels=SOURCE_W*SOURCE_H;
     if(!M11_GameView_CopyDm1ModernProgressiveItemOwners(view,items,pixels))return 0;
     for(unsigned j=0;j<4;j++){
         M11_Dm1FloorItemHostPresentationReceipt draw={0};
-        unsigned width,height,visible=0;
+        unsigned width,height,opaque=0;
         if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba((M11_GameViewState *)view,j,
                &draw,rgba,pixels*4u,&width,&height) ||
            !draw.valid || !draw.floorItemLane || draw.sourceZone!=2500 ||
@@ -1791,9 +1782,17 @@ static int progressive_mummy_items(const M11_GameViewState *view,const uint8_t *
             const uint8_t *p=rgba+4u*((unsigned)y*width+(unsigned)x);
             if(p[3]!=255 || memcmp(p,palette[indexed[(i/SOURCE_W+VIEW_Y)*320u+i%SOURCE_W]],3))
                 return 0;
-            visible++;
         }
-        if(!visible)return 0;
+        /* F0115:4837-4923. G616 can cover the entire first drop.
+         * Every opaque texel must still belong to this draw, a later
+         * validated item or the sole nearer creature. */
+        for(unsigned y=0;y<height;y++)for(unsigned x=0;x<width;x++){
+            if(!rgba[(y*width+x)*4u+3u])continue;
+            unsigned i=(draw.destinationY-VIEW_Y+y)*SOURCE_W+draw.destinationX+x;
+            if(writers[i]!=1u && items[i]<j+1u)return 0;
+            opaque++;
+        }
+        if(!opaque)return 0;
     }
     return 1;
 }
@@ -1912,7 +1911,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         unsigned pixels;
         if(!M11_GameView_CopyDm1ModernWallOrnamentsRgba(view,masks[0],sizeof(masks[0]),&pixels))return 0;
         if(floorSensor->mummyWall && (!pixels ||
-           !progressive_mummy_items(view,indexed,palette,masks[1],arena)))return 0;
+           !progressive_mummy_items(view,indexed,palette,writers,masks[1],arena)))return 0;
         for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
             const uint8_t *wall=masks[0]+4u*i;
             unsigned item=floorSensor->mummyWall?masks[1][i]:0;
@@ -2154,7 +2153,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         int centerPose=m11_dm1_pc34_center_pose(view,draw.creatureType,
             draw.sourceMapX,draw.sourceMapY,draw.depthIndex);
         const struct CreatureAIState_Compat *single=(draw.creatureType==21 || draw.creatureType==14 ||
-                                                     draw.creatureType==13 || draw.creatureType==24 || centerPose)?
+                                                     draw.creatureType==13 || draw.creatureType==24 || centerPose ||
+            m11_dm1_pc34_close_mummy(view,draw.creatureType,draw.sourceMapX,draw.sourceMapY,draw.depthIndex))?
             m11_dm1_pc34_single_active(view,draw.groupThing,draw.sourceMapIndex,
                                      draw.sourceMapX,draw.sourceMapY):NULL;
         int singleFacing=single?m11_dm1_pc34_single_facing(single,&draw,direction):-1;
@@ -2281,8 +2281,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         int meshFacing=vexirkPair?member.facing:single?singleFacing:dm1_modern_creature_draw_facing(draw.creatureType,
             trio->floorMarks?trio->facing:(int)((directions>>(draw.creatureOrdinal*2))&3u),direction,
             draw.depthIndex,draw.graphicsId,draw.mirrored);
-        if(floorSensor->mummyRear || floorSensor->mummyWall){
-            /* F0115:5330 and F0460:917-920 select the GROUP view.
+        if(floorSensor->mummyRear || (floorSensor->mummyWall && !single)){
+            /* The distant or inactive fallback still uses the GROUP view.
              * The indexed draw uses the stored GROUP direction, which
              * can differ from ACTIVE during the turn. Match the actual
              * selection and reject a stale group instead of rotating the mesh. */
@@ -2408,6 +2408,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             m11_dm1_pc34_golem_pose(&primitive,&draw,single?depth:0.0f);
         else if(draw.creatureType==DM1_CREATURE_SKELETON)
             m11_dm1_pc34_skeleton_pose(&primitive,&draw);
+        else if(single && draw.creatureType==DM1_CREATURE_MUMMY)
+            m11_dm1_pc34_mummy_pose(&primitive,&draw);
         else if(draw.creatureType==DM1_CREATURE_COUATL)
             m11_dm1_pc34_couatl_pose(&primitive,&draw);
         else if(draw.creatureType==DM1_CREATURE_TROLIN)
@@ -2564,11 +2566,11 @@ static int progressive_sandal_drop(const M11_GameViewState *view)
            progressive_bare_item_floor(view,&r,4);
 }
 
-/* F0127:8294, F0115:5109. A lone folded garment on the near floor can
+/* F0127:8294, F0115:5109. A garment, mirror or necklace can
  * be resolved locally even with equipment behind a mirror wall.
- * Require the entire draw rectangle and a margin for the cuff
+ * Require the entire draw rectangle and a margin around the model
  * to reveal only G78 floor under the item. */
-static int progressive_garment_drop(const M11_GameViewState *view)
+static int progressive_single_near_item(const M11_GameViewState *view)
 {
     M11_Dm1FloorItemHostPresentationReceipt r={0};
     unsigned type,subtype;
@@ -2577,8 +2579,10 @@ static int progressive_garment_drop(const M11_GameViewState *view)
         return 0;
     M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
     int cell=(r.sourceCell+4-view->world.party.direction)&3;
-    int blue=r.graphicsId==568;
-    int width=blue?61:64,height=blue?18:16;
+    int blue=r.graphicsId==568,mirror=r.graphicsId==563;
+    int necklace=r.graphicsId==557||r.graphicsId==558;
+    int width=necklace?16:mirror?30:blue?61:64;
+    int height=necklace?(r.graphicsId==557?8:7):mirror?13:blue?18:16;
     if(!r.valid || !r.floorItemLane || r.sourceZone!=2500 ||
        r.sourceZoneRow!=dm1_viewport_3d_f0115_c2500_c2900_row(0,0) ||
        r.sourceMapIndex!=view->world.party.mapIndex || r.sourceMapX!=view->world.party.mapX ||
@@ -2590,8 +2594,12 @@ static int progressive_garment_drop(const M11_GameViewState *view)
         * minus half the width rounded up (COORD.C F0635:2355-2357). */
        r.destinationX!=(cell?158:66)+((r.sourceCell&1)?-3:2)-(width+1)/2 ||
        !dm1_modern_item_identity(view->world.things,r.sourceThing,r.graphicsId,&type,&subtype) ||
-       type!=THING_TYPE_ARMOUR)return 0;
-    if(blue){
+       type!=(mirror||necklace?THING_TYPE_JUNK:THING_TYPE_ARMOUR))return 0;
+    if(necklace){
+        if(r.graphicsId==557?subtype!=39u:(subtype!=40u&&subtype!=41u))return 0;
+    }else if(mirror){
+        if(subtype!=44u)return 0;
+    }else if(blue){
         if(dm1_modern_blue_garment_icon(subtype)<0)return 0;
     }else if(r.graphicsId==506){
         /* DUNGEON.C G0237:163-164. Both elven garments use aspect 7. */
@@ -2608,7 +2616,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
     const struct DungeonDatState_Compat *dungeon,
     const struct DungeonMapDesc_Compat *map,const Dm1ModernCamera *camera,
     Dm1ModernScene *scene,const uint8_t *indexed,const uint8_t palette[256][3],
-    uint8_t *writers,uint8_t *bound,int oituOnly,int stripSide,int garmentDrop,int sandals,
+    uint8_t *writers,uint8_t *bound,int oituOnly,int stripSide,int singleNearItem,int sandals,
     uint64_t admittedActors,int *greavesWall)
 {
     static uint8_t arena[SOURCE_W*SOURCE_H*4*8];
@@ -2675,8 +2683,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
             item.sourceScaleIndex==-1 && item.sourceScaleUnits==32 && !item.sourcePaletteIndex &&
             width==16 && width==(unsigned)item.assetWidth && height==(unsigned)item.assetHeight &&
             ((item.graphicsId==566 && height==18) || (item.graphicsId==567 && height==17));
-        if(garmentDrop && (item.graphicsId==506 || item.graphicsId==522 ||
-                           item.graphicsId==523 || item.graphicsId==568))d0=1;
+        if(singleNearItem)d0=1;
         if(sandals && item.sourceScaleIndex==-1)d0=1;
         if(stripSide && !d0 && !(item.graphicsId==551 &&
            item.assetWidth==34 && item.assetHeight==20 && width==19 && height==11 &&
@@ -2767,7 +2774,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
         /* Keep the original writer when a floor-only item falls outside
          * its verified views or the receipt fails the fit checks. */
         if(!primitive.sourceItemMesh&&
-           ((type==THING_TYPE_JUNK&&(subtype==46u||subtype==47u||subtype==50u||subtype==51u))||
+           ((type==THING_TYPE_JUNK&&((subtype>=39u&&subtype<=41u)||subtype==44u||subtype==46u||subtype==47u||subtype==50u||subtype==51u))||
             (type==THING_TYPE_ARMOUR&&(dm1_modern_elven_garment_icon(subtype)>=0||
                                        dm1_modern_floor_mail_icon(subtype)>=0||
                                        dm1_modern_folded_robe_icon(subtype)>=0||
@@ -3074,6 +3081,18 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
         p.height=p.width*(3.6f/44.0f);
         p.sourceItemDisplayTilt=1;
     }
+    if(type==THING_TYPE_JUNK&&(subtype==40u||subtype==41u)){
+        p.height=p.width*(subtype==40u?2.07f/20.0f:1.99f/21.6f);
+        p.sourceItemDisplayTilt=1;
+    }
+    if(type==THING_TYPE_JUNK&&subtype==39u){
+        p.height=p.width*(2.58f/21.6f);
+        p.sourceItemDisplayTilt=1;
+    }
+    if(type==THING_TYPE_JUNK&&subtype==44u){
+        p.height=p.width*(4.59f/21.0f);
+        p.sourceItemDisplayTilt=1;
+    }
     if(type==THING_TYPE_JUNK&&subtype==43u){
         p.height=p.width*(0.9536f/2.414f);
         p.sourceItemDisplayTilt=1;
@@ -3364,6 +3383,159 @@ static void progressive_double_run(uint8_t *out,const uint8_t *in,int count)
     }
 }
 
+/* ReDMCSB DUNVIEW.C:8486 calls F0677:6353 for D3R2 before
+ * F0120/F0123 draw nearer walls. G525 can cross the right clip edge.
+ * Every on-screen opaque sample must have a later wall owner, with
+ * no remaining F0115 writes. No hidden item enters the mirror pass. */
+static int puddle_hidden_cheese(const M11_GameViewState *view,const Dm1ModernScene *scene,
+    const M11_Dm1FloorItemHostPresentationReceipt *r,const uint8_t *pixels,
+    unsigned w,unsigned h,int transparent,const uint8_t *writers)
+{
+    unsigned type,subtype;
+    if(r->graphicsId!=525 || r->assetWidth!=29 || r->assetHeight!=15 ||
+       r->sourceScaleIndex!=2 || r->sourceScaleUnits!=18 || w!=16 || h!=8 ||
+       r->destinationX!=212 || r->destinationY!=94 || r->sourceMirrored ||
+       !dm1_modern_item_identity(view->world.things,r->sourceThing,525,&type,&subtype) ||
+       type!=THING_TYPE_JUNK || subtype!=32)return 0;
+    for(int i=0;i<SOURCE_W*SOURCE_H;i++)if(writers[i])return 0;
+    unsigned hidden=0,clipped=0;
+    for(unsigned row=0;row<h;row++)for(unsigned col=0;col<w;col++){
+        if(pixels[row*w+col]==transparent)continue;
+        unsigned x=r->destinationX+col,y=r->destinationY-VIEW_Y+row;
+        if(x>=SOURCE_W){clipped++;continue;}
+        if(scene->sourceSurfaceOwner[y*SOURCE_W+x]!=1)return 0;
+        hidden++;
+    }
+    return hidden==79 && clipped==15;
+}
+
+/* ReDMCSB DUNVIEW.C:8521-8533 draws the D2C item (F0115:7368)
+ * before the D1C floor ornament (F0108:7926). A single fully visible
+ * sprite above G438 stays on the original EPX layer. Require
+ * its entire projected bitmap to match the final item writer page,
+ * including transparent holes. The reflected room has no primitives. */
+static int puddle_distant_item(const M11_GameViewState *view,const Dm1ModernScene *scene,
+    const uint8_t *indexed,int fx,int fz,uint8_t *writers)
+{
+    M11_Dm1FloorItemHostPresentationReceipt r;
+    uint8_t pixels[32*32];
+    unsigned w,h;
+    int transparent;
+    if(!progressive_single_item() ||
+       !M11_GameView_CopyDm1ModernItemFieldOwners(view,writers,SOURCE_W*SOURCE_H))return 0;
+    M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+    int x=r.sourceMapX,z=r.sourceMapY;
+    if(!r.valid || !r.floorItemLane || !r.sourceThing || r.sourceZone!=2500 ||
+       r.sourceMapIndex!=view->world.party.mapIndex || x<0 || z<0 ||
+       x>=DM1_MODERN_GRID_SIZE || z>=DM1_MODERN_GRID_SIZE ||
+       scene->solid[z][x] || scene->sourceClass[z][x]!=1 ||
+       r.destinationX<0 || r.destinationY<VIEW_Y ||
+       !M11_GameView_CopyDm1FloorItemProjectedIndexed((M11_GameViewState *)view,
+           pixels,sizeof(pixels),&w,&h,&transparent))return 0;
+    int dx=x-view->world.party.mapX,dz=z-view->world.party.mapY;
+    int forward=dx*fx+dz*fz,side=dz*fx-dx*fz;
+    if(r.sourceZoneRow!=dm1_viewport_3d_f0115_c2500_c2900_row(forward,side))return 0;
+    if(forward==3 && side==2)
+        return puddle_hidden_cheese(view,scene,&r,pixels,w,h,transparent,writers);
+    if(side || w>SOURCE_W || h>98 || r.destinationX>SOURCE_W-(int)w ||
+       r.destinationY>VIEW_Y+98-(int)h)return 0;
+    /* D3C G498 behind a D2C teleporter. Its F0113 phase can change
+     * each draw. Neither the field nor the chest enters the mirror. */
+    if(forward==3){
+        const struct DungeonDatState_Compat *d=view->world.dungeon;
+        int map=r.sourceMapIndex;
+        unsigned type,subtype;
+        if(!d || !d->maps || !d->tiles || map>=d->header.mapCount ||
+           !d->tiles[map].squareData ||
+           !progressive_visible_field(&d->maps[map],&d->tiles[map],x-fx,z-fz) ||
+           r.graphicsId!=498 || r.assetWidth!=47 || r.assetHeight!=27 ||
+           r.destinationX!=90 || r.destinationY!=93 || w!=17 || h!=10 ||
+           r.sourceScaleIndex!=4 || r.sourceScaleUnits!=12 || !r.sourceMirrored ||
+           !dm1_modern_item_identity(view->world.things,r.sourceThing,498,&type,&subtype) ||
+           type!=THING_TYPE_CONTAINER || subtype!=0)return 0;
+    }else if(forward!=2)return 0;
+    unsigned visible=0,covered=0;
+    for(int i=0;i<SOURCE_W*SOURCE_H;i++){
+        unsigned col=i%SOURCE_W-r.destinationX,row=i/SOURCE_W+VIEW_Y-r.destinationY;
+        if(col>=w || row>=h || pixels[row*w+col]==transparent){
+            if(writers[i])return 0;
+            continue;
+        }
+        if(scene->sourceSurfaceOwner[i])return 0;
+        uint8_t actual=indexed[(i/SOURCE_W+VIEW_Y)*320+i%SOURCE_W];
+        if(forward==3 && writers[i]>=16){
+            if(writers[i]!=actual)return 0;
+            covered++;
+        }else{
+            if(writers[i]!=1 || actual!=(16u|pixels[row*w+col]))return 0;
+            visible++;
+        }
+    }
+    return visible && (forward==2 || (covered && visible+covered==159));
+}
+
+/* ReDMCSB DUNVIEW.C:916 names floor ornament 8 Puddle. G0191 and
+ * F0108:3995-3998 select increment 5 at D1C, hence PC34 G438
+ * (DEFS.H:2384). Require all 181 blue samples and 36 bank samples
+ * from the current F0108 writer. Never infer water from palette alone. */
+void M11_Dm1ModernBindPuddle(const M11_GameViewState *view,Dm1ModernScene *scene,
+    const uint8_t *indexed,int map,int live)
+{
+    if(scene && scene->sourcePuddle){
+        scene->sourcePuddle=0;
+        memset(scene->planarWater,0,sizeof(scene->planarWater));
+    }
+    if(!view || !indexed || !scene || !scene->sourceSurfaceOwner ||
+       scene->sourceSurfaceOwnerStride!=SOURCE_W || map<0 || map>=32 ||
+       map!=view->world.party.mapIndex || !view->ornamentCacheSourceValid[map] ||
+       view->assetLoader.cacheUsed>M11_ASSET_CACHE_SLOTS ||
+       scene->primitiveCount || M11_GameView_GetDm1CreatureDrawOverflow() ||
+       M11_GameView_GetDm1CreatureDrawCount() || M11_GameView_GetDm1ProjectileDrawCount() ||
+       strcmp(view->bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e"))return;
+    int ordinal=M11_GameView_GetFloorOrnamentOrdinal(view,1,0);
+    if(ordinal<1 || ordinal>16 || view->floorOrnamentIndices[map][ordinal-1]!=8)return;
+    /* At the Modern FOV a D1C floor texel may project into D2 or D3.
+     * Reject a pit or stair anywhere along that ray. A wall clips it. */
+    static const int dx[4]={0,1,0,-1},dz[4]={-1,0,1,0};
+    int dir=view->world.party.direction&3;
+    for(int depth=1;depth<=3;depth++){
+        int x=view->world.party.mapX+depth*dx[dir],z=view->world.party.mapY+depth*dz[dir];
+        if(x<0 || z<0 || x>=DM1_MODERN_GRID_SIZE || z>=DM1_MODERN_GRID_SIZE)return;
+        if(depth>1 && scene->solid[z][x])break;
+        if(scene->sourceClass[z][x]!=1)return;
+    }
+    const M11_AssetSlot *slot=NULL;
+    for(int i=0;i<view->assetLoader.cacheUsed;i++){
+        const M11_AssetSlot *entry=&view->assetLoader.cache[i];
+        if(entry->loaded && entry->graphicIndex==438){slot=entry;break;}
+    }
+    if(!slot || !slot->pixels || slot->width!=50 || slot->height!=15)return;
+    DM1_FloorOrnamentRenderPlanPc34 plan;
+    static uint8_t planes[SOURCE_W*SOURCE_H],marks[SOURCE_W*SOURCE_H];
+    if(!dm1_v1_floor_ornament_native_plan_pc34(1,0,8,50,15,0,&plan) ||
+       plan.blit.graphicIndex!=438 || plan.blit.dstX!=87 || plan.blit.dstY!=98 ||
+       !M11_GameView_CopyDm1ModernPlanes(view,planes,marks,sizeof(marks)))return;
+    if(M11_GameView_GetDm1FloorItemDrawCount() &&
+       !puddle_distant_item(view,scene,indexed,dx[dir],dz[dir],planes))return;
+    unsigned blue=0,bank=0;
+    for(int y=98;y<113;y++)for(int x=87;x<137;x++){
+        int i=y*SOURCE_W+x;
+        uint8_t ink=slot->pixels[(y-98)*50+x-87];
+        if(ink==10)continue;
+        if(scene->sourceSurfaceOwner[i]!=2 || marks[i]!=(16u|ink) ||
+           marks[i]!=indexed[(VIEW_Y+y)*320+x])return;
+        if(marks[i]==22)bank++;
+        else if(marks[i]==30 && x>=DM1_PUDDLE_X)blue++;
+        else return;
+    }
+    if(blue!=181 || bank!=36)return;
+    for(int y=98;y<113;y++)for(int x=DM1_PUDDLE_X;x<137;x++)
+        scene->planarWater[y-DM1_PUDDLE_Y][x-DM1_PUDDLE_X]=slot->pixels[(y-98)*50+x-87]==14;
+    scene->sourcePuddle=1;
+    /* The ripple frequencies are integer multiples of 0.1 rad/s. */
+    scene->waterTimeSeconds=live?(float)fmod(SDL_GetTicks()*0.001,62.83185307179586):0.0f;
+}
+
 /* This is deliberately separate from full scene admission. The source writer
  * page determines which pixels can be relit. All other pixels are copied
  * from the final source frame after postprocessing, in source draw order. */
@@ -3577,9 +3749,9 @@ static int progressive_compose(const M11_GameViewState *view,
     uint64_t admittedActors=0;
     for(unsigned i=0;i<M11_DM1_CREATURE_DRAW_MAX;i++)
         if(creatureBound[i])admittedActors|=UINT64_C(1)<<i;
-    int garmentDrop=progressive_garment_drop(view);
+    int singleNearItem=progressive_single_near_item(view);
     int sandals=progressive_sandal_drop(view);
-    int normalItems=sandals || garmentDrop || progressive_source_scope(view,dungeon,map,tiles,NULL);
+    int normalItems=sandals || singleNearItem || progressive_source_scope(view,dungeon,map,tiles,NULL);
     int stripSide=!normalItems && floorSensor.oituProfiles && floorSensor.forward==3 &&
         ((creatures==1 && M11_GameView_GetDm1CreatureDrawCount()==2 &&
           !creatureBound[0] && creatureBound[1]) ||
@@ -3588,7 +3760,7 @@ static int progressive_compose(const M11_GameViewState *view,
        (creatures>=2 && (unsigned)creatures==M11_GameView_GetDm1CreatureDrawCount() &&
         floorSensor.oituProfiles && !floorSensor.side))
         itemMeshes=progressive_bind_items(view,dungeon,map,&camera,&scene,indexed,palette,
-                               itemWriters,itemBound,!normalItems,stripSide,garmentDrop,sandals,admittedActors,&greavesWall);
+                               itemWriters,itemBound,!normalItems,stripSide,singleNearItem,sandals,admittedActors,&greavesWall);
     int allItems=itemMeshes && itemMeshes==M11_GameView_GetDm1FloorItemDrawCount() &&
         !M11_GameView_GetDm1CreatureDrawCount() && !M11_GameView_GetDm1CreatureDrawOverflow();
     if(!allItems)scene.sourceFlaskStack=0;
@@ -3664,6 +3836,8 @@ static int progressive_compose(const M11_GameViewState *view,
                getenv("FIRESTAFF_DM1_MODERN_ATMOSPHERE"),getenv("FIRESTAFF_DM1_MODERN_3D")))
             dm1_modern_source_atmosphere(&scene);
     }
+    if(!flight && !creatures && !allItems)
+        M11_Dm1ModernBindPuddle(view,&scene,indexed,mapIndex,live);
     /* Bound meshes share the union of admitted source pixels. Restricting
      * each mesh to its own old sprite silhouette cuts overlapping new meshes
      * into strips. Unbound source pixels remain protected, and depth testing
@@ -3796,6 +3970,7 @@ static int progressive_compose(const M11_GameViewState *view,
         ownership=lateral_hash(ownership,creatureBound,sizeof(creatureBound));
         ownership=lateral_hash(ownership,itemBound,sizeof(itemBound));
         ownership=lateral_hash(ownership,poseKeys,sizeof(poseKeys));
+        ownership=lateral_hash(ownership,&scene.sourcePuddle,sizeof(scene.sourcePuddle));
         if(openFrame)ownership=lateral_hash(ownership,frameOwners,sizeof(frameOwners));
         temporalCut=progressive_temporal_prepare(view,&camera,&scene,poseKeys,
             SOURCE_W*sceneScale,SOURCE_H*sceneScale,ownership,taa);

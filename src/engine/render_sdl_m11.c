@@ -19,6 +19,7 @@
 #include <SDL3/SDL.h>
 #if SDL_VERSION_ATLEAST(3, 0, 0)
 #include "m11_dm1_hdr_display.h"
+#include "m11_dm1_pq_gpu.h"
 #endif
 
 #if !SDL_VERSION_ATLEAST(3, 0, 0)
@@ -97,7 +98,12 @@ typedef struct {
     M11_SharedCapture shared_capture;
     void *shared_context;
     SDL_Texture*  nextViewportTexture;
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+    M11_PQDisplay pq;
+    int pqDeferredSide;
+#endif
     SDL_Texture *dm1HdrTexture;
+    int dm1HdrWidth,dm1HdrHeight;
     uint16_t *dm1HdrPixels;
     size_t dm1HdrCapacity;
     int dm1HdrFailedScale;
@@ -1349,12 +1355,29 @@ static void m11_framebuffer_to_rgba_special_resampled(const unsigned char* src,
 /* ---------------- Public API ---------------- */
 
 #if SDL_VERSION_ATLEAST(3, 0, 0)
-static SDL_Renderer *m11_create_linear_renderer(SDL_Window *window)
+/* SDL's GPU renderer owns the SDR backbuffer. Restore its composition
+ * before it acquires a swapchain texture for a menu or fallback frame. */
+static int m11_renderer_present(void)
 {
-    const char *requested=getenv("FIRESTAFF_DM1_MODERN_HDR10");
-    if (g_state.backendPreference==1 || !requested || strcmp(requested,"1") ||
-        !SDL_GetBooleanProperty(SDL_GetWindowProperties(window),
-                                SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN,false)) return NULL;
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+    if (!m11_pq_switch(&g_state.pq,g_state.window,g_state.vsync,0)) return 0;
+#endif
+    return SDL_RenderPresent(g_state.renderer);
+}
+
+static SDL_Renderer *m11_create_hdr_renderer(SDL_Window *window)
+{
+    enum M11_HdrRequest request=m11_hdr_request(g_state.backendPreference,
+        getenv("FIRESTAFF_DM1_MODERN_HDR10"),SDL_GetHint(SDL_HINT_RENDER_DRIVER),
+        SDL_GetWindowProperties(window));
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+    g_state.pq.device=NULL;
+    if (request==M11_HDR_PQ || request==M11_HDR_AUTO) {
+        SDL_Renderer *native=m11_pq_create(&g_state.pq,window);
+        if (native) return native;
+    }
+#endif
+    if (request==M11_HDR_OFF) return NULL;
     SDL_PropertiesID props=SDL_CreateProperties();
     if (!props) return NULL;
     SDL_Renderer *renderer=NULL;
@@ -1365,7 +1388,7 @@ static SDL_Renderer *m11_create_linear_renderer(SDL_Window *window)
     SDL_DestroyProperties(props);
     if (renderer) {
         SDL_PropertiesID output=SDL_GetRendererProperties(renderer);
-        if (!m11_hdr_headroom(output) || !m11_hdr_native_fp16(output)) {
+        if (!m11_hdr_keep_renderer(SDL_GetWindowProperties(window),output,request)) {
             SDL_DestroyRenderer(renderer);
             return NULL;
         }
@@ -1377,10 +1400,12 @@ static float m11_dm1_hdr_headroom(void)
 {
     /* SDL updates these properties after a display change. Recheck at
      * submission as well as composition, even without a window resize. */
-    if (!g_state.initialised || !g_state.dm1_modern_canvas_fit || !g_state.dm1HdrEnabled ||
-        !SDL_GetBooleanProperty(SDL_GetWindowProperties(g_state.window),
-                                SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN,false)) return 0;
-    return m11_hdr_headroom(SDL_GetRendererProperties(g_state.renderer));
+    if (!g_state.initialised || !g_state.dm1_modern_canvas_fit || !g_state.dm1HdrEnabled) return 0;
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+    if (g_state.pq.device) return m11_pq_display_range(&g_state.pq,g_state.window);
+#endif
+    return m11_hdr_headroom(SDL_GetWindowProperties(g_state.window),
+                            SDL_GetRendererProperties(g_state.renderer));
 }
 #endif
 
@@ -1436,8 +1461,17 @@ static int m11_hdr_texture(SDL_Texture **slot,int width,int height)
 
 static int m11_hdr_upload(const unsigned char *canvas,int width,int height,float headroom)
 {
-    if (!m11_hdr_texture(&g_state.dm1HdrTexture,width,height)) return 0;
-    if (!SDL_UpdateTexture(g_state.dm1HdrTexture,NULL,g_state.dm1HdrPixels,width*8)) return 0;
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+    /* The PQ path uploads the staged pixels in its own command buffer.
+     * Avoid queuing SDL_Renderer texture writes until it presents. */
+    if (!g_state.pq.device)
+#endif
+    {
+        if (!m11_hdr_texture(&g_state.dm1HdrTexture,width,height)) return 0;
+        if (!SDL_UpdateTexture(g_state.dm1HdrTexture,NULL,g_state.dm1HdrPixels,width*8)) return 0;
+    }
+    g_state.dm1HdrWidth=width;
+    g_state.dm1HdrHeight=height;
     g_state.dm1HdrCanvas=canvas;
     g_state.dm1HdrBrightness=g_state.globalBrightness;
     g_state.dm1HdrHeadroom=headroom;
@@ -1587,7 +1621,7 @@ int M11_Render_InitWithWindowMode(int windowWidth, int windowHeight,
 #if SDL_VERSION_ATLEAST(3, 0, 0)
     /* SDL3 picks the best renderer when name is NULL. The software
        renderer is always available as a fallback. */
-    g_state.renderer=m11_create_linear_renderer(g_state.window);
+    g_state.renderer=m11_create_hdr_renderer(g_state.window);
     g_state.dm1HdrEnabled=g_state.renderer!=NULL;
     if (!g_state.renderer)
         g_state.renderer=SDL_CreateRenderer(g_state.window,
@@ -1724,6 +1758,10 @@ void M11_Render_Shutdown(void) {
     }
     M11_Render_ReleaseSharedGL();
     M11_Render_ClearNextViewportTexture();
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+    m11_pq_release(g_state.pq.device,&g_state.pq.center);
+    m11_pq_release(g_state.pq.device,&g_state.pq.sides);
+#endif
     if (g_state.dm1HdrTexture) SDL_DestroyTexture(g_state.dm1HdrTexture);
     g_state.dm1HdrTexture=NULL;
     free(g_state.dm1HdrPixels);
@@ -2212,6 +2250,12 @@ int M11_Render_QueueDm1LateralHDR(Dm1ModernHdrPlane *plane,uint64_t revision,
         g_state.dm1HdrSideUploaded=0;
     }
     if (!plane->valid) goto failed;
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+    if (g_state.pq.device) {
+        g_state.dm1HdrSidePending=1;
+        return 1;
+    }
+#endif
     if (!g_state.dm1HdrSideUploaded || g_state.dm1HdrSideRevision!=revision) {
         if (!m11_hdr_texture(&g_state.dm1HdrSideTexture,plane->width,plane->height) ||
             !SDL_UpdateTexture(g_state.dm1HdrSideTexture,NULL,plane->pixels,plane->width*8))
@@ -2266,7 +2310,12 @@ int M11_Render_QueueDm1LateralForTarget(const uint8_t *rgba,int width,int height
     }
     if (!g_state.dm1LateralUploadValid || g_state.dm1LateralRevision!=revision ||
         g_state.dm1LateralBrightness!=g_state.globalBrightness) {
-      if (g_state.globalBrightness != 100) {
+      int defer=0;
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+      defer=g_state.pq.device && width<=712*DM1_LATERAL_CPU_MAX_SCALE &&
+          height<=200*DM1_LATERAL_CPU_MAX_SCALE && m11_dm1_hdr_headroom()>1;
+#endif
+      if (defer || g_state.globalBrightness != 100) {
         size_t bytes=(size_t)width*(size_t)height*4u;
         if(bytes>g_state.dm1LateralCapacity) {
             unsigned char *p=realloc(g_state.dm1LateralPixels,bytes);
@@ -2274,7 +2323,8 @@ int M11_Render_QueueDm1LateralForTarget(const uint8_t *rgba,int width,int height
             g_state.dm1LateralPixels=p;
             g_state.dm1LateralCapacity=bytes;
         }
-        for(size_t i=0;i<bytes;i+=4u) {
+        if (g_state.globalBrightness==100) memcpy(g_state.dm1LateralPixels,rgba,bytes);
+        else for(size_t i=0;i<bytes;i+=4u) {
             for(int c=0;c<3;c++) {
                 int value=(rgba[i+c]*g_state.globalBrightness)/100;
                 g_state.dm1LateralPixels[i+c]=(unsigned char)(value>255?255:value);
@@ -2283,7 +2333,10 @@ int M11_Render_QueueDm1LateralForTarget(const uint8_t *rgba,int width,int height
         }
         rgba=g_state.dm1LateralPixels;
       }
-      if (!SDL_UpdateTexture(g_state.dm1LateralTexture,NULL,rgba,width*4)) {
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+      g_state.pqDeferredSide=defer;
+#endif
+      if (!defer && !SDL_UpdateTexture(g_state.dm1LateralTexture,NULL,rgba,width*4)) {
         g_state.dm1LateralUploadValid=0;
         return 0;
       }
@@ -2317,6 +2370,13 @@ static int m11_draw_dm1_lateral(int centerX,int centerY,int centerW,int centerH,
         g_state.dm1HdrSide.brightness==g_state.globalBrightness;
     M11_Render_ClearDm1Lateral();
     if (!g_state.dm1LateralTexture || !M11_Render_Dm1LateralRequested()) return 1;
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+    if (g_state.pqDeferredSide) {
+        if (!SDL_UpdateTexture(g_state.dm1LateralTexture,NULL,g_state.dm1LateralPixels,
+                               g_state.dm1LateralW*4)) return 0;
+        g_state.pqDeferredSide=0;
+    }
+#endif
     /* A resize between source validation and presentation can expose
      * unverified columns. Consume this queue entry without drawing it. */
     const M11_Dm1LateralTarget *t=&g_state.dm1LateralTarget;
@@ -2509,7 +2569,7 @@ int M11_Render_PresentScaledIndexed(const unsigned char* framebuffer,
     if (!m11_draw_next_viewport_texture(destX, destY, destW, destH)) {
         return M11_RENDER_ERR_RENDERER;
     }
-    if (!SDL_RenderPresent(g_state.renderer)) {
+    if (!m11_renderer_present()) {
         return M11_RENDER_ERR_RENDERER;
     }
 #else
@@ -2686,7 +2746,7 @@ int M11_Render_PresentIndexedToResolution(const unsigned char* framebuffer,
     if (!m11_draw_next_viewport_texture(destX, destY, destW, destH)) {
         return M11_RENDER_ERR_RENDERER;
     }
-    if (!SDL_RenderPresent(g_state.renderer)) {
+    if (!m11_renderer_present()) {
         return M11_RENDER_ERR_RENDERER;
     }
     g_last_present_timing.presentCallMs =
@@ -2840,7 +2900,7 @@ int M11_Render_PresentIndexedToResolutionWithSpecialPalette(
     if (!m11_draw_next_viewport_texture(destX, destY, destW, destH)) {
         return M11_RENDER_ERR_RENDERER;
     }
-    if (!SDL_RenderPresent(g_state.renderer)) {
+    if (!m11_renderer_present()) {
         return M11_RENDER_ERR_RENDERER;
     }
 #else
@@ -3012,7 +3072,7 @@ int M11_Render_PresentIndexed(const unsigned char* framebuffer,
     if (!m11_draw_next_viewport_texture(destX, destY, destW, destH)) {
         return M11_RENDER_ERR_RENDERER;
     }
-    if (!SDL_RenderPresent(g_state.renderer)) {
+    if (!m11_renderer_present()) {
         return M11_RENDER_ERR_RENDERER;
     }
     g_last_present_timing.presentCallMs =
@@ -3224,7 +3284,7 @@ int M11_Render_PresentIndexedWithSpecialPalette(const unsigned char* framebuffer
     if (!m11_draw_next_viewport_texture(destX, destY, destW, destH)) {
         return M11_RENDER_ERR_RENDERER;
     }
-    if (!SDL_RenderPresent(g_state.renderer)) {
+    if (!m11_renderer_present()) {
         return M11_RENDER_ERR_RENDERER;
     }
 #else
@@ -3301,13 +3361,65 @@ unsigned char* M11_Render_AcquireRGBA(int logicalWidth, int logicalHeight) {
     return g_state.pendingRGBA;
 }
 
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+static int m11_present_pq(SDL_Rect rect,int w,int h)
+{
+    M11_PQDisplay *pq=&g_state.pq;
+    int ww,wh,dw,dh;
+    Dm1LateralLayout layout;
+    int sides=g_state.dm1LateralPending;
+    /* Leave late overlays and changed crops on the SDL path. */
+    if (g_state.nextViewportTexture || SDL_GetRenderTarget(g_state.renderer) ||
+        (g_state.v2_presentation_active && g_state.v2_pixel_grid_enabled &&
+         g_state.v2_pixel_grid_intensity>0 && rect.w>=w*3 && rect.h>=h*3) ||
+        !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh) ||
+        rect.x<0 || rect.y<0 || rect.w<=0 || rect.h<=0 ||
+        rect.x>dw-rect.w || rect.y>dh-rect.h) return 0;
+    const Dm1ModernHdrPlane *side=&g_state.dm1HdrSide;
+    if (sides) {
+        const M11_Dm1LateralTarget *t=&g_state.dm1LateralTarget;
+        int left=g_state.dm1LateralCenterX;
+        if (!g_state.dm1HdrSidePending || !side->valid ||
+            side->headroom!=g_state.dm1HdrHeadroom || side->brightness!=g_state.globalBrightness ||
+            !M11_Render_Dm1LateralRequested() ||
+            (t->dw && (dw!=t->dw || dh!=t->dh || rect.x!=t->x || rect.y!=t->y ||
+                       rect.w!=t->w || rect.h!=t->h)) ||
+            !dm1_modern_lateral_layout(dw,dh,rect.x,rect.y,rect.w,rect.h,side->width,
+                side->height,left,left+g_state.dm1LateralCenterW,&layout)) return 0;
+    }
+    float white=m11_pq_white(SDL_GetWindowProperties(g_state.window));
+    if (!white) return 0;
+    if (white!=pq->table.white) g_state.dm1HdrSideUploaded=0;
+    int uploadSides=sides && (!g_state.dm1HdrSideUploaded ||
+        g_state.dm1HdrSideRevision!=g_state.dm1LateralRevision);
+    m11_pq_prepare(&pq->table,white);
+    if (!m11_pq_stage(pq,&pq->center,g_state.dm1HdrPixels,w,h) ||
+        (uploadSides && !m11_pq_stage(pq,&pq->sides,side->pixels,side->width,side->height))) {
+        g_state.dm1HdrEnabled=0;
+        return 0;
+    }
+    int result=m11_pq_present(pq,g_state.window,g_state.vsync,dw,dh,rect,
+                               sides?&layout:NULL,uploadSides);
+    if (result<=0) {
+        g_state.dm1HdrSideUploaded=0;
+        if (!result) g_state.dm1HdrEnabled=0;
+        return 0;
+    }
+    if (uploadSides) {
+        g_state.dm1HdrSideUploaded=1;
+        g_state.dm1HdrSideRevision=g_state.dm1LateralRevision;
+    }
+    M11_Render_ClearDm1Lateral();
+    return 1;
+}
+#endif
+
 int M11_Render_PresentRGBA(const unsigned char* rgba,
                            int logicalWidth,
                            int logicalHeight) {
 #if SDL_VERSION_ATLEAST(3, 0, 0)
     int hdr=rgba && rgba==g_state.dm1HdrCanvas &&
-        g_state.dm1HdrTexture && logicalWidth==g_state.dm1HdrTexture->w &&
-        logicalHeight==g_state.dm1HdrTexture->h &&
+        logicalWidth==g_state.dm1HdrWidth && logicalHeight==g_state.dm1HdrHeight &&
         g_state.globalBrightness==g_state.dm1HdrBrightness &&
         m11_dm1_hdr_headroom()==g_state.dm1HdrHeadroom;
     g_state.dm1HdrCanvas=NULL;
@@ -3369,6 +3481,13 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
     m11_compute_present_rect(&destX, &destY, &destW, &destH);
 
 #if SDL_VERSION_ATLEAST(3, 0, 0)
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+    if (g_state.pq.device) {
+        SDL_Rect rect={destX,destY,destW,destH};
+        if (hdr && m11_present_pq(rect,logicalWidth,logicalHeight)) goto published;
+        hdr=0;
+    }
+#endif
     sourceRect.x = 0.0f;
     sourceRect.y = 0.0f;
     sourceRect.w = (float)logicalWidth;
@@ -3407,7 +3526,7 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
     if (!m11_draw_next_viewport_texture(destX, destY, destW, destH)) {
         return M11_RENDER_ERR_RENDERER;
     }
-    if (!SDL_RenderPresent(g_state.renderer)) {
+    if (!m11_renderer_present()) {
         return M11_RENDER_ERR_RENDERER;
     }
 #else
@@ -3435,6 +3554,9 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
     m11_apply_pixel_grid_overlay(destX, destY, destW, destH,
                                  logicalWidth, logicalHeight);
     SDL_RenderPresent(g_state.renderer);
+#endif
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+published:
 #endif
     if (acquired) {
         /* Publish only a completed frame. Recycle the prior screenshot as
@@ -4051,6 +4173,9 @@ int M11_Render_SetVSync(int vsyncIndex) {
         return M11_RENDER_ERR_INVALID_ARG;
     }
 #if SDL_VERSION_ATLEAST(3, 0, 0)
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+    if (!m11_pq_switch(&g_state.pq,g_state.window,g_state.vsync,0)) return M11_RENDER_ERR_RENDERER;
+#endif
     (void)SDL_SetRenderVSync(g_state.renderer, vsyncIndex ? 1 : 0);
 #elif SDL_VERSION_ATLEAST(2, 0, 18)
     (void)SDL_RenderSetVSync(g_state.renderer, vsyncIndex ? 1 : 0);
@@ -4088,7 +4213,7 @@ int M11_Render_SetGlobalBrightness(int percent) {
 int M11_Render_GetGlobalBrightness(void) { return g_state.globalBrightness ? g_state.globalBrightness : 100; }
 
 void M11_Render_SetBackendPreference(int backend) {
-    if (!g_state.initialised) g_state.backendPreference = backend == 1 ? 1 : 0;
+    if (!g_state.initialised) g_state.backendPreference = backend;
 }
 
 void M11_Render_RaiseWindow(void) {
@@ -4176,7 +4301,7 @@ int M11_Render_PresentWideSharedGL(int width, int height,
     int w, h;
     if (!capture || g_state.nextViewportTexture || !M11_Render_GetSharedSDLRenderer() ||
         !SDL_GetRenderOutputSize(g_state.renderer, &w, &h) ||
-        w != width || h != height || !SDL_RenderPresent(g_state.renderer)) return 0;
+        w != width || h != height || !m11_renderer_present()) return 0;
     g_state.contentW = width;
     g_state.contentH = height;
     g_state.presentedW = width;
@@ -4300,7 +4425,7 @@ int M11_Render_PresentSharedGL(unsigned int texture, int viewport_width,
         !SDL_RenderTexture(g_state.renderer, g_state.shared_page, NULL, &page_destination)) return 0;
     m11_apply_pixel_grid_overlay(dx, dy, dw, dh, 320 * scale, 200 * scale);
     if (!m11_draw_next_viewport_texture(dx, dy, dw, dh) ||
-        !SDL_RenderPresent(g_state.renderer)) return 0;
+        !m11_renderer_present()) return 0;
     g_state.presentedW = 320 * scale;
     g_state.presentedH = 200 * scale;
     g_state.shared_capture = capture;

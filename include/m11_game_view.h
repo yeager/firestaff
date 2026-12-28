@@ -844,6 +844,13 @@ typedef struct M11_CSBRenderedFloorTarget {
     int h;
 } M11_CSBRenderedFloorTarget;
 
+/* Presentation only. F0325 marks statistics dirty before F0292 draws them. */
+typedef struct {
+    int pending, portrait;
+    int16_t displayed, current, maximum, health, mana;
+    unsigned short load;
+} M11_Pc34MovementBar;
+
 typedef struct M11_GameViewState {
     int active;
     int startedFromLauncher;
@@ -2349,7 +2356,7 @@ typedef struct M11_GameViewState {
     M11_CSBRenderedFloorTarget csbFmtownsSourceAlcoveWall;
     int csbAtariCandidatePointerReenabled; /* F0457 resets F0456 candidate arrow */
     unsigned short dm1Pc34F0446ChaosThing; /* F0446 retains the GROUP handle. */
-
+    M11_Pc34MovementBar dm1Pc34MovementBar[CHAMPION_MAX_PARTY];
 } M11_GameViewState;
 
 /* Raw F0712 admission; no semantic token or host shortcut substitutes for
@@ -3913,6 +3920,10 @@ int M11_GameView_CopyDm1ModernProgressiveProjectileOwners(
     const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
 /* One-based F0115 item draw ordinal at each final opaque write. */
 int M11_GameView_CopyDm1ModernProgressiveItemOwners(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
+/* Single-item writer page with the final banked G076 index in place
+ * of G498 samples overwritten by the D2C teleporter. */
+int M11_GameView_CopyDm1ModernItemFieldOwners(
     const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
 /* One-based source creature draw ordinal at each final opaque write.
  * Other writers clear the entry. Requires the same current source frame. */

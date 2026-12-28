@@ -56,6 +56,22 @@ static inline void m11_dm1_pc34_front_pose(Dm1ModernPrimitive *p,
     p->sourceOituProfileMirror=(uint8_t)draw->mirrored;
 }
 
+/* Share D1C pose selection without changing the existing Mummy anchor. */
+static inline int m11_dm1_pc34_close_mummy(const M11_GameViewState *s,
+    int type,int x,int y,int depth)
+{
+    return type==DM1_CREATURE_MUMMY && !depth && m11_dm1_pc34_center_lane(s,x,y,depth);
+}
+
+/* F0115:5321-5331,5524-5533. G614 already faces the selected
+ * side in 3D. Only the G616 attack can reflect the reaching arm. */
+static inline void m11_dm1_pc34_mummy_pose(Dm1ModernPrimitive *p,
+    const M11_Dm1CreatureHostPresentationReceipt *draw)
+{
+    p->creatureAttack=(float)(draw->graphicsId==616);
+    p->sourceOituProfileMirror=(uint8_t)(draw->graphicsId==616 && draw->mirrored);
+}
+
 /* I34E DUNVIEW.C G0219:1670, F0115:5321–5344,5560–5606.
  * The selected side and rear images supersede a latched attack.
  * G623 includes nine rows of floor shadow. Keep the hovering coil

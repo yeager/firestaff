@@ -81,8 +81,8 @@ The synthetic test also exercises this pose across scales 2 to 12.
 With the same mesh and camera, adding the two sole contacts changed
 494 CPU and 488 OpenGL pixels in the 1280 × 800 frame. On the right
 foot the CPU red average fell from 144 to 113 and OpenGL from 144 to
-113. The gap stayed at 136 in both. G613 at ticks 427 and 447 retained
-its world-space contact and identical output in each renderer.
+113. The gap stayed at 136 in both. The earlier comparison used G613 at
+ticks 427 and 447. The attack at tick 447 now selects G616.
 
 ## Oitu profiles
 

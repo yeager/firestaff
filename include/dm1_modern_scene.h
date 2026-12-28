@@ -167,12 +167,16 @@ typedef struct Dm1ModernSourceDoor {
 
 enum { DM1_MUMMY_BEHIND_GRATE=1, DM1_MUMMY_BEYOND_THRESHOLD=2 };
 
+/* PC34 D1C G438 fits a 32 by 32 crop of the 224 by 136 owner page. */
+enum { DM1_PUDDLE_X=105, DM1_PUDDLE_Y=96 };
+
 typedef struct Dm1ModernScene {
     uint8_t solid[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     uint8_t materialId[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     uint8_t sourceClass[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     /* Optional horizontal water surfaces at the ordinary floor height.
-     * Zero-initialized scenes retain their original dungeon geometry. */
+     * Normally indexed by world cell. With sourcePuddle set, indexed by
+     * source pixel relative to DM1_PUDDLE_X/Y, never by world cell. */
     uint8_t planarWater[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     float waterTimeSeconds;
     /* Optional final 224x136 PC34 wall/floor/ceiling owner page. */
@@ -209,6 +213,7 @@ typedef struct Dm1ModernScene {
     uint8_t sourceItemRoughness[4];
     uint8_t proceduralRoughness[DM1_MODERN_MATERIAL_CAPACITY][16];
     uint8_t floorMaterialId;
+    uint8_t sourcePuddle;
     /* Explicit authored water ownership. Disabled by default. Only fragments
      * with this material ID on the horizontal plane receive planar reflection. */
     int planarWaterEnabled;

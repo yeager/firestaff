@@ -29,25 +29,29 @@ def face(k) = upper(k | rot(-6*hit,-8*hit,4*hit-16*profile,origin=(0,-0.46,3.58)
 # Trace both sides of the spine inside the same shell and deepen the
 # central groove over the hips. The belly recedes behind the fists.
 def side(a,r,f) = max(0,cos(a))*r+min(0,cos(a))*f
-def section(a,z,w,r,f,g,d) = (w*sin(a)*(1-0.24*cos(a)**6),
-    side(a,r,f)-g*max(0,cos(a))**12+d*max(0,-cos(a))**12,
+# Break the central slabs along a narrow staggered fault. Raise the
+# shoulders of each slab on the lit face and the back, leaving the
+# lateral outline and the shoulder joint unchanged.
+def ridge(a,z) = cos(a)**2*(0.55-1.13*cos(a)**16+0.29*sin(7*a+4*z)+0.19*sin(11*a-5*z))
+def section(a,z,w,r,f,g,d,q) = (w*sin(a)*(1-0.24*cos(a)**6),
+    side(a,r,f)-g*max(0,cos(a))**12+d*max(0,-cos(a))**12+q*ridge(a,z)*cos(a),
     z+0.102*abs(sin(a))*sin(2.1*z+1.6)+0.022*sin(5*a+2.7*z)+0.31*max(0,1.91-z)*max(0,cos(a))**14)
-def mass(z,w,r,f,g,d) = [section(a,z,w,r,f,g,d) for a in linspace(0,2*pi*19/20,20)]
+def mass(z,w,r,f,g,d,q) = [section(a,z,w,r,f,g,d,q) for a in linspace(0,2*pi*19/20,20)]
 # Preserve the study's lowest points in both poses. Bob pivots the
 # stride shear at the bottom of the assembled rock.
 _base = [(0.105+0.071*sin(a),0.095+0.054*cos(a),1.17523894) for a in linspace(0,2*pi*19/20,20)]
 _hip = [(0.35536991*sin(a),0.04379567+0.125*cos(a),1.1925996+0.134*(1+sin(a)))
     for a in linspace(0,2*pi*19/20,20)]
 _core = loft([_base,_hip,
-    mass(1.449,0.685,0.671,0.35,0.376,0.025),mass(1.671,0.865,0.857,0.437,0.43,0.116),
-    mass(1.839,0.881,0.839,0.498,0.334,0.164),mass(1.963,0.799,0.717,0.461,0.213,0.093),
-    mass(2.183,0.627,0.587,0.401,0.088,0.027),
-    mass(2.362,0.673,0.674,0.479,0.137,0.038),
-    mass(2.698,0.892,0.773,0.54,0.215,0.069),mass(2.815,1.026,0.762,0.558,0.227,0.098),
-    mass(2.956,1.136,0.78,0.883,0.212,0.298),mass(3.15,1.18,0.771,0.954,0.234,0.353),
-    mass(3.327,1.232,0.758,0.833,0.198,0.269),
-    mass(3.572,1.234,0.722,0.451,0.095,0.055),mass(3.671,0.973,0.671,0.406,0.073,0.028),
-    mass(3.75,0.72,0.592,0.351,0.049,0.017),mass(3.829,0.524,0.483,0.351,0.018,0.015),
+    mass(1.449,0.685,0.671,0.35,0.376,0.025,0),mass(1.671,0.865,0.857,0.437,0.43,0.116,0),
+    mass(1.839,0.881,0.839,0.498,0.334,0.164,0),mass(1.963,0.799,0.717,0.461,0.213,0.093,0.03),
+    mass(2.183,0.627,0.587,0.401,0.088,0.027,0.185),
+    mass(2.285,0.673,0.674,0.479,0.137,0.038,0.05),
+    mass(2.604,0.892,0.773,0.54,0.215,0.069,0.22),mass(2.714,1.026,0.762,0.558,0.227,0.098,-0.03),
+    mass(2.956,1.136,0.78,0.883,0.212,0.298,0.22),mass(3.15,1.18,0.771,0.954,0.234,0.353,0.07),
+    mass(3.327,1.232,0.758,0.833,0.198,0.269,0.17),
+    mass(3.572,1.234,0.722,0.451,0.095,0.055,0.025),mass(3.671,0.973,0.671,0.406,0.073,0.028,0),
+    mass(3.75,0.72,0.592,0.351,0.049,0.017,0),mass(3.829,0.524,0.483,0.351,0.018,0.015,0),
     [(0.401*sin(a),0.367*cos(a)-0.055,4.01) for a in linspace(0,2*pi*19/20,20)]])
 def keel(z,w,y) = [(w*sin(a),y+0.099*cos(a),z) for a in linspace(0,2*pi*8/9,9)]
 _keel = loft([keel(1.349,0.087,-0.238),keel(1.717,0.184,-0.335),keel(1.925,0.128,-0.318)])
@@ -139,3 +143,20 @@ body_knuckle_a = digit(-1)
 body_knuckle_b = digit(0)
 body_knuckle_c = digit(1)
 body_knuckle_d = digit(2)
+
+# Fractured shelves follow the upper shell under the grip. Each ridge
+# sinks back into the torso at both ends. The trailing edges of the
+# scapulae turn down toward the spine in G611.
+def lip(x,y,z,w,h) = [(x,y+w,z),(x,y+0.65*w,z+0.82*h),
+    (x,y-0.60*w,z+h),(x,y-w,z-0.25*h),(x,y+0.43*w,z-h)]
+def shelf(d,k) = loft([lip(0.021*d,-0.328,2.214+k,0.038,0.051),
+    lip(0.182*d,-0.403,2.164+k,0.078,0.161),lip(0.342*d,-0.381,2.191+k,0.089,0.132),
+    lip(0.517*d,-0.301,2.325+k,0.070,0.102),lip(0.608*d,-0.124,2.389+k,0.041,0.072)])
+def ribs(d) = loft([lip(0.047*d,-0.426,2.519,0.041,0.038),
+    lip(0.193*d,-0.525,2.482,0.112,0.178),lip(0.453*d,-0.518,2.517+0.036*d,0.126,0.162),
+    lip(0.672*d,-0.402,2.603,0.079,0.124),lip(0.862*d,-0.116,2.728,0.054,0.081)])
+def vane(d,z) = loft([lip(0.058*d,0.51,z,0.061,0.079),
+    lip(0.204*d,0.578,z+0.045,0.111,0.144),lip(0.427*d,0.563,z+0.159+0.036*d,0.123,0.166),
+    lip(0.681*d,0.397,z+0.231,0.106,0.127),lip(0.809*d,0.157,z+0.454,0.059,0.104)])
+body_faults = upper(join(shelf(-1,0.051),shelf(1,-0.012),ribs(1),ribs(-1),
+    vane(1,2.536),vane(-1,2.492),vane(1,2.233),vane(-1,2.191)))

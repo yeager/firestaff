@@ -1,5 +1,46 @@
 ## 2026-12-28 — verify Modern input and regional continuations
 
+## 2026-12-28 — verify regional scene initialization
+
+The JP shifted pose builder and the US attribute and sprite continuations
+pass focused source-backed tests and native debug checks. Strict original-media
+replay remains partial at JP $C2A9 (frame 3385) and US $DC3E (frame 3149),
+with zero position changes. Interactive dungeon parity remains open.
+
+## 2026-12-28 — verify regional scan and sprite return frames
+
+JP nested sprite dispatch and US direct bitmap helper stack handling pass
+focused source-backed tests and native debug checks. Strict original-media
+replay remains partial at JP $DC5D (frame 3385) and US $4628 (frame 3148),
+with zero position changes.
+
+## 2026-12-28 — verify nested scan and second sprite pass
+
+The JP nested scan and US inline bitmap and second sprite setup pass
+focused source-backed tests and native debug checks. Strict original-media
+replay remains partial at JP $DC5D (frame 3385) and US $43C2 (frame 3148),
+with zero position changes.
+
+## 2026-12-28 — verify nested bitmap and sprite frames
+
+Regional pose return, initializer exit and US sprite descriptor helpers
+pass focused and native debug checks. Strict original-media replay remains
+partial at JP $DC2B (frame 3385) and US $48AE (frame 3147), with zero
+position changes.
+
+## 2026-12-28 — verify regional sprite handoffs
+
+The JP pose trampoline and US bitmap return pass focused tests and native
+debug checks. Strict original-media replay remains partial at JP $DC2B
+(frame 3385) and US $4BA7 (frame 3147), with zero position changes.
+
+## 2026-12-28 — verify regional pose and bitmap continuations
+
+The JP scene attribute path and US bitmap scan and return continuations pass
+focused source-backed tests and native debug checks. Strict original-media
+replay remains partial at JP $DC2B (frame 3385) and US $59B5 (frame 3147),
+with zero position changes. Interactive dungeon parity remains open.
+
 Modern presentation geometry and SDL pointer mapping pass the 4K and 32:9
 regressions. The physical pad test covers individual directions, buttons and
 chords. The JP inline bitmap pointer and US clip continuations use their
@@ -17504,3 +17545,9 @@ The JP low-bank bitmap now retains the $4B2C caller through the $BA4A
 transfer and rectangle owner. The US $5BE6 lookup retains its $C67F
 caller through the shared type routines. Native movement and persistent
 save and reload still require end-to-end verification.
+
+The JP selected pose return now follows the authenticated pointer reader,
+tile builder and mapper to $C313. The US scan retains its regional nested
+frames and reaches the $D156 far handoff. Focused source and stack tests,
+native Debug, and the strict partial replays passed on trv2. Both strict
+replays still report zero position changes.

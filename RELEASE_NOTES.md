@@ -1,13 +1,31 @@
 # Unreleased development notes
 - DM2 handles party-facing and inert floor actuators and matched inventory sensors.
+- In DM1 Modern, the Vexirk’s spell lights the rim of its hood and the folds of its raised sleeves.
+- In DM1 Modern, the Stone Golem has broken stone ridges across its chest and back, with mineral veins on its limbs and club.
+- In DM1 Modern, a raised bandage crosses the Mummy's cheeks below the eyes, and diagonal chest and waist folds remain visible during attacks.
+- English DM1 PC 3.4 clears the previous hit when you open inventory. A new hit appears over the champion's name for five ticks.
+- English DM1 PC 3.4 updates the stamina bar after walking on the original champion redraw schedule.
+- English DM1 PC 3.4 restores the original stone pattern behind wall inscriptions in the Hall of Champions.
+- DM1 Modern restores Mummy linen, Screamer foliage and other creature surface details in OpenGL 32:9 side views.
+- DM1 Modern restores surface detail on Gold Keys and other floor items in OpenGL 32:9 side views.
+- DM1 Modern skips the 32:9 side view when the floor records disagree about whether an item is alone.
+- DM1 Modern hides 32:9 side views when the original Mummy or Vexirk group records disagree with their active owners.
+- DM1 PC 3.4 picks up the last item drawn in an alcove first and lets you drop items at your feet while facing the alcove.
+- DM1 Modern reflects the room in unobstructed PC 3.4 puddles directly ahead, including both approaches to the puddle near the apple and the view of a chest behind a teleporter. The green edges and wall fountains retain their original treatment.
+- DM1 Modern brightens Mummy linen under room light, separates the eye openings and opens the mouth during the strike.
+- DM1 PC 3.4 shows a lone Mummy striking directly ahead even when the attack cue has expired. Modern preserves the visible floor items behind it.
 - DM1 Modern focuses on the posed eyes of Giant Wasps, Vexirks, Trolins, Demons and the three Lords when visible. All depth-of-field targets use the same visibility and framing rules.
 - DM1 PC 3.4 keeps the FUSE sequence visible until the ending begins. Modern shows the Grey Lord in 3D once the fluxcages disappear.
 - DM1 PC 3.4 positions and scales lone Couatls directly ahead using their active offsets. Modern keeps the open jaw in frame as the party backs away.
 - DM1 PC 3.4 follows a lone Materializer’s facing and attack directly ahead. Modern now shows its sparks and retreating core at medium and long range.
 - DM1 PC 3.4 corrects centred Lord Chaos casts and distant crown and cloak projection.
 - DM1 Modern keeps the map 13 Dragon visible in 3D during the verified fireball cast and in profile when approaching from the west.
+- DM1 Modern shows the Hellion and Pendant Feral with their distinct settings and a shared coiled cord on the floor.
+- DM1 Modern shows Chani’s green Moonstone on a silver chain that folds when dropped on clear floor.
+- DM1 Modern shows the Mirror of Dawn’s blue back on clear floor and its silver face in the leader’s hand and backpack.
 - DM1 Modern shows Corbamite as a red and yellow crystal with cyan sparks on the floor, in the leader’s hand and in the backpack.
-- DM1 Modern can send scene highlights to compatible HDR displays with `FIRESTAFF_DM1_MODERN_HDR10=1`. The experimental GPU path supports adaptive high-resolution canvases and HDR side views up to a 2848×800 side grid. Screenshots remain SDR.
+- DM1 Modern with AUTO now tries HDR when Firestaff starts on an active HDR display. Compatible SDL 3.4 GPU displays can use experimental 10-bit BT.2020/PQ. Set `FIRESTAFF_DM1_MODERN_HDR10=0` to force SDR or `pq` to prepare for a move from SDR when the driver advertises PQ at launch. Physical HDR10 verification and mastering metadata remain open.
+- DM1 Modern can send scene highlights to compatible HDR displays with `FIRESTAFF_DM1_MODERN_HDR10=1`. Direct3D 11, Direct3D 12 and Metal can activate HDR after an SDR start when the linear renderer is available. The experimental GPU path supports adaptive high-resolution canvases and HDR side views up to a 2848×800 side grid. Screenshots remain SDR.
 - DM1 PC 3.4 positions Black Flames directly ahead at the original height and shows their individual attack and reflection changes.
 - DM1 PC 3.4 corrects the position and reflections of Ghosts directly ahead, including claw strikes in teleporters. Modern Ghosts now have thin, trailing green wisps and eight hooked fingers.
 - DM1 Modern keeps the map 3 Rockpile in 3D during attacks from the eastward and southward approaches.

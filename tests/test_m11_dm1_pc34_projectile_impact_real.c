@@ -649,7 +649,7 @@ static int probe_wall_inscriptions(M11_GameViewState *s)
         window=SDL_CreateWindow("Wall inscription source",448,272,
                                 SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
         if(!window||!(context=SDL_GL_CreateContext(window))||
-           !dm1_modern_gl_create(&arrowGl,448,272))return 0;
+           !dm1_modern_gl_create(&arrowGl,896,544))return 0;
         dm1_modern_backend_register(arrow_gpu_render,NULL);
     }
 #endif

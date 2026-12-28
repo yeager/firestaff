@@ -226,6 +226,16 @@ Both renderers apply this light only during the flash. Its intensity,
 the warm reflection and the scattering at the eyelid edges are inferred.
 The effect uses the fitted surface normals without ray tracing.
 
+During G630 the wool reflects light from the raised spell. The Bob
+baker integrates the projected solid angle of the casting ribbons
+against the lifted folds. It stores two independent fields so a
+projected blue inner trail can replace the red reflection as well.
+Each field has 3,863 bytes in model vertex order up to the arcs,
+with zero contribution on skin, eyes and other non-wool parts.
+Existing pose visibility attenuates the reflected light. This
+approximates local scattering without tracing individual shadows.
+The hue and falloff on the cloth are inferred.
+
 The sleeves at [2335,2575) each have ten sections of twelve points.
 The shoulder sections spread the turn around the armpit. The diagonal
 creases narrow towards the wrist. The last ring follows the ellipse

@@ -1117,13 +1117,15 @@ static float wool_sheen(float nl,float nv,float nh){
          (2.0f*3.14159265f);
  return 0.12f*d/(4.0f*fmaxf(nl+nv-nl*nv,0.05f));
 }
+enum ClothResponse { CLOTH_DEFAULT, CLOTH_WOOL, CLOTH_LINEN };
 static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
                   const float view[3],const float position[3],const float receiver[3],float u,float v,
                   float depth,const float *pointShadow,const uint8_t *sprite,
                   float out[3],float normal[3],
                   EnvironmentDiffuseCache *environmentCache,
                   const Dm1ModernMaterial *override,const float *emissive,
-                  const uint8_t *floorSlope,int wool,int skin,int silk){
+                  const uint8_t *floorSlope,enum ClothResponse fabric,int skin,int silk){
+ int wool=fabric==CLOTH_WOOL;
  float silkPoint=0.0f;
  const Dm1ModernMaterial *m=override?override:&s->materials[id];
  int stone=!override&&m->albedo.rgba8&&
@@ -1283,7 +1285,9 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
    float wrap=fmaxf(0.0f,(dot(normal,light)+0.25f)/1.25f)-ndotl;
    direct+=base[c]*scatter[c]*wrap*s->lightColor[c]*s->lightIntensity*sunlight*canopy_visibility(s,position)/3.14159265f;
   }
-  float ambient=envDiffuse[c]*base[c]*(1.0f-metal)*0.55f+
+  /* G613-G616 are mostly white and light grey. Let the matte linen
+   * scatter more of the room light while retaining F0337 dimming. */
+  float ambient=envDiffuse[c]*base[c]*(1.0f-metal)*(fabric==CLOTH_LINEN?0.92f:0.55f)+
       envSpecular[c]*(filteredSpecular?
           f0*environmentBrdf[0]+environmentBrdf[1]:
           fresnel*(1.0f-rough));
@@ -1797,7 +1801,8 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   int plate=!p->sourceItemMesh&&dm1_modern_fluted_plate(p->sourceCreatureType,mesh->indices[i]);
   int demon=!p->sourceItemMesh&&p->sourceCreatureType==22&&
             mesh->vertices[mesh->indices[i]].material==0;
-  if(!asset&&!streaks&&fmaxf(au,fmaxf(bu,cu))-fminf(au,fminf(bu,cu))>0.5f){
+  if(!asset&&!streaks&&!(p->sourceCreatureType==9&&!p->sourceItemMesh)&&
+     fmaxf(au,fmaxf(bu,cu))-fminf(au,fminf(bu,cu))>0.5f){
    if(au<0.5f)au+=1.0f;if(bu<0.5f)bu+=1.0f;if(cu<0.5f)cu+=1.0f;
   }
   int glass=(isolatedItem || stack) &&
@@ -1887,11 +1892,11 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     if(p->sourceCreatureType==10){
      float turn=wa*a->turn+wb*b->turn+wc*c->turn;
      float f=turn-floorf(turn);
-     float occlusion=limit(1.0f-fabsf(f-0.23f)*4.35f,0.0f,1.0f);
+     float occlusion=limit(1.0f-fabsf(f-0.23f)*7.5f,0.0f,1.0f);
      float lip=limit(1.0f-fabsf(f-0.54f)*5.0f,0.0f,1.0f);
      /* Fade the subpixel seam before the far views. */
      factor*=1.0f+limit((3.5f-distance)/1.5f,0.0f,1.0f)*
-         (0.08f-0.99f*occlusion+0.23f*lip);
+         (0.045f-0.65f*occlusion+0.21f*lip);
     }
     for(int k=0;k<3;k++)mat.baseColor[k]=fminf(1.0f,mat.baseColor[k]*factor);
    }
@@ -1909,7 +1914,21 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      uint8_t sample[4];
      const uint8_t *grain=texel_linear(&s->materials[0].roughnessMap,u*.125f,v*.125f,sample);
      if(grain){
-      float brightness=1.0f+strength*(grain[3]/255.0f-0.5f);
+      float pigment=grain[3]/255.0f-0.5f;
+      float brightness=1.0f+strength*pigment;
+      if(p->sourceCreatureType==9&&distance<3.8f){
+       /* Fracture the G609 stone along the rest projection. Deflect
+        * short branches with the scan and fade before the far view. */
+       float stoneU=u*0.125f,stoneV=v*0.125f;
+       float fade=limit((3.8f-distance)/2.2f,0.0f,1.0f);
+       float gain=strength*fade*fade*(3.0f-2.0f*fade);
+       float slope=grain[1]/255.0f-0.5f;
+       float bed=sinf(14*stoneU+9*stoneV+1.5f*sinf(9*stoneV-5*stoneU)+
+                       0.4f*sinf(42*stoneU+28*stoneV)+3*pigment);
+       float cut=limit(1.0f-9*fabsf(bed),0.0f,1.0f)*limit(0.5f+8*slope+0.5f*sinf(26*stoneV-15*stoneU),0.0f,1.0f);
+       brightness+=gain*(limit(3.2f*pigment+2*slope,-0.36f,0.36f)-0.62f*cut);
+       mat.roughness=limit(mat.roughness+gain*(0.14f*cut-pigment),0.04f,1.0f);
+      }
       for(int k=0;k<3;k++)mat.baseColor[k]*=brightness;
      }
     }
@@ -2058,7 +2077,8 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     }
    }
    shade(s,p->materialId,normal,view,position,position,u,v,distance,
-         pointShadow,NULL,color,normal,cache,&mat,emissive,NULL,robe,skin,silk);
+         pointShadow,NULL,color,normal,cache,&mat,emissive,NULL,
+         mapped&&p->sourceCreatureType==10?CLOTH_LINEN:robe?CLOTH_WOOL:CLOTH_DEFAULT,skin,silk);
    modern_scene_air_shade(s,camera,position,p->materialId,pointShadow,color);
    for(int k=0;k<3;k++){
     frame->hdrRgb[at*3+k]=color[k];frame->normalXyz[at*3+k]=normal[k];
@@ -2272,6 +2292,7 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
     * requested plane, but reproject the hit just as GL does. A forced
     * height here gives a stationary camera a large vertical velocity. */
    float hitY=y;
+   int horizontalFloor=n[1]>0.9f;
    uint8_t slope[4],*floorSlope=NULL;
    if(s->sourceSurfaceOwner&&material<=1u){
     unsigned owner=s->sourceSurfaceOwner[(size_t)(py/sourceScale)*
@@ -2354,18 +2375,23 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
     const Dm1ModernMaterial *override=NULL;
     float waterNormal[3]={0,1,0};
     int wet=0;
-    if(!s->sourceSurfaceOwner&&s->floorMaterialId==1&&material==1&&
-       fabsf(y+0.5f)<0.001f&&n[1]>0.9f){
+    if((s->sourceSurfaceOwner!=NULL)==(s->sourcePuddle!=0)&&
+       s->floorMaterialId==1&&material==1&&horizontalFloor&&fabsf(hitY+0.5f)<0.001f){
      int wx=(int)floorf(x),wz=(int)floorf(z);
+     if(s->sourcePuddle){
+      wx=px/sourceScale-DM1_PUDDLE_X;wz=py/sourceScale-DM1_PUDDLE_Y;
+     }
      if(wx>=0&&wz>=0&&wx<DM1_MODERN_GRID_SIZE&&wz<DM1_MODERN_GRID_SIZE&&
-        s->planarWater[wz][wx]&&!s->solid[wz][wx]&&
-        s->sourceClass[wz][wx]!=2&&s->sourceClass[wz][wx]!=3){
+        s->planarWater[wz][wx]&&(s->sourcePuddle?
+         s->sourceSurfaceOwner[(py/sourceScale)*s->sourceSurfaceOwnerStride+px/sourceScale]==2:
+         !s->solid[wz][wx]&&s->sourceClass[wz][wx]!=2&&s->sourceClass[wz][wx]!=3)){
       float t=isfinite(s->waterTimeSeconds)?s->waterTimeSeconds:0.0f;
       waterNormal[0]=0.055f*(sinf(17*x+11*z+1.3f*t)+0.4f*sinf(31*z-2*t));
       waterNormal[2]=0.055f*(cosf(13*z-7*x+1.1f*t)+0.4f*cosf(27*x+1.7f*t));
       unit(waterNormal);
       wallMaterial=(Dm1ModernMaterial){.baseColor={0.018f,0.055f,0.052f},.roughness=0.12f};
       override=&wallMaterial;
+      floorSlope=NULL;
       wet=1;
      }
     }
@@ -2640,6 +2666,10 @@ int dm1_modern_scene_prepare_lateral(const Dm1ModernScene *scene,
   * A caller may bind one independently verified mesh after this reset. */
  *workspace=*scene;
  workspace->worldBoundaryWalls=1;
+ if(workspace->sourcePuddle){
+  workspace->sourcePuddle=0;
+  memset(workspace->planarWater,0,sizeof(workspace->planarWater));
+ }
  workspace->sourceSurfaceOwner=NULL;
  workspace->sourceSurfaceOwnerStride=0;
  workspace->sourceWallOrnamentsRgba=NULL;
