@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB follows two silent relative teleporters for levitating Chaos groups in bounded corridor cases.
 - CSB Modern adapts scene resolution from native output using GPU timings when available.
 - CSB handles bounded absolute self-target teleporter rotation.
 - CSB Modern adds a sculpted shared G510 weapon shaft.

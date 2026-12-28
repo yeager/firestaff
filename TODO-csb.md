@@ -4765,3 +4765,8 @@ remain above a 60 Hz frame budget.
 ## CSB G550 Serpent Staff review
 
 Inspect the serpent eye and coil in natural throws and close views.
+
+## CSB two-hop teleporter follow-up
+
+Verify natural timing and lethal outcomes. Mixed and longer chains and
+cross-map destinations remain guarded.

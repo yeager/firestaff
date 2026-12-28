@@ -15029,3 +15029,13 @@ accepts Chaos without activating the sensor. The tick suite passed 5,189
 checks and 452 F31E/J integer-dispatched probes passed. Controlled probes
 relocate an original sensor and inject C01. Mixed chains and cross-map
 landings remain guarded.
+
+## CSB two silent relative teleporters
+
+F0267 repeats the teleporter loop before linking a levitating C23 group.
+The bounded implementation follows two silent relative same-map C01s
+into an empty corridor and combines their rotations. The local tick
+suite passed 5,210 checks. The F31E/J original-dungeon probes passed
+484 dispatched cases, including 32 new controlled two-hop cases.
+Mixed chains, audible or absolute links, pits and cross-map destinations
+remain guarded. Natural timing and lethal outcomes remain unverified.
