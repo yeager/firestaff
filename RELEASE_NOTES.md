@@ -258,7 +258,7 @@
 - CSB Modern adds a sculpted Claw Bow.
 - CSB Modern sculpts the shared Crossbow and Speedbow and the double-roll scroll.
 - CSB resolves bounded mixed-square kinetic projectile triples.
-- CSB Modern resolves multiscale bloom before display composition.
+- CSB Modern keeps the glow centered on moving sparks and other highlights.
 - CSB Modern wide views retain Flamitt, Rock and Stick during object-as-projectile flight.
 - CSB Modern models the Flamitt as a sculpted dark glove.
 - CSB resolves bounded kinetic pairs across distinct creature cells.
@@ -1189,7 +1189,7 @@
 - Orient CSB Modern arrows and Slayers using the active projectile event.
 - Map CSB Modern weapon surfaces across their material bands for PBR detail.
 - Separate CSB Modern weapon metalness by material band.
-- Reduce CSB Modern bloom work with a quarter-resolution HDR pyramid.
+- Resolve CSB Modern bloom at quarter resolution before display composition.
 
 - Refine the Modern DM1 Ghost’s hooked fingers, drifting wisps and
   rightward attack curl using the existing Tripo study and Bob geometry.

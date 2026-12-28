@@ -4768,10 +4768,10 @@ the moving leaves retain their existing geometry.
 
 ## CSB Modern resolved bloom review
 
-Review the final glow around moving torches and Vexirk casts during
-adaptive scale changes. The G630 test isolates highlight extraction.
-Check temporal blending and the subsequent quarter-resolution blur
-in natural scenes. Measure sustained GPU timings at 4K and 32:9.
+Review moving torches and Vexirk casts during adaptive scale changes.
+Check the halo near screen edges and during temporal blending. The
+G630 centroid test covers interior placements at fixed scales.
+Measure sustained GPU timings at 4K and 32:9.
 
 ## CSB F0266 larger projectile chains
 

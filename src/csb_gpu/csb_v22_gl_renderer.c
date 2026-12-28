@@ -785,20 +785,9 @@ static const char display_vertex_source[] =
 static const char bloom_fragment_source[] =
 #include "csb_v22_bloom_glsl.inc"
     ;
-/* Resolve the multiscale glow once per bloom texel rather than repeating
- * seven filtered samples for every display pixel. */
 static const char bloom_resolve_fragment_source[] =
-    "#version 330 core\n"
-    "in vec2 uv; out vec4 result; uniform sampler2D bloom_scene;"
-    "void main(){vec2 px=2.0/vec2(textureSize(bloom_scene,0));"
-    "vec3 glow=textureLod(bloom_scene,uv,0.0).rgb*0.25;"
-    "glow+=textureLod(bloom_scene,uv,2.0).rgb*0.25;"
-    "glow+=textureLod(bloom_scene,uv,1.0).rgb*0.25;"
-    "glow+=textureLod(bloom_scene,uv+vec2(px.x,0.0),1.0).rgb*0.0625;"
-    "glow+=textureLod(bloom_scene,uv-vec2(px.x,0.0),1.0).rgb*0.0625;"
-    "glow+=textureLod(bloom_scene,uv+vec2(0.0,px.y),1.0).rgb*0.0625;"
-    "glow+=textureLod(bloom_scene,uv-vec2(0.0,px.y),1.0).rgb*0.0625;"
-    "result=vec4(glow,1.0);}";
+#include "csb_v22_bloom_resolve_glsl.inc"
+    ;
 /* Cache the neighborhood at scene resolution when upscaling. Store depth
  * alongside it so the display pass can recompute across depth boundaries. */
 static const char contact_fragment_source[] =
@@ -1465,7 +1454,6 @@ int csb_v22_gl_renderer_create_scaled(
                    (state->scene_height+3)/4,
                    GL_RGBA, GL_FLOAT, NULL, GL_LINEAR,
                    GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glGenFramebuffers(1, &state->bloom_fbo);
     glBindFramebuffer(GL_FRAMEBUFFER, state->bloom_fbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
@@ -1670,7 +1658,6 @@ int csb_v22_gl_renderer_set_scene_scale(
                        GL_RGBA, GL_FLOAT, NULL, GL_LINEAR, GL_CLAMP_TO_EDGE);
     upload_texture(textures[6], GL_RGBA16F, (width+3)/4, (height+3)/4,
                    GL_RGBA, GL_FLOAT, NULL, GL_LINEAR, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     upload_texture(textures[7], GL_RGBA16F, (width+3)/4, (height+3)/4,
                    GL_RGBA, GL_FLOAT, NULL, GL_LINEAR, GL_CLAMP_TO_EDGE);
     glBindFramebuffer(GL_FRAMEBUFFER, fbos[3]);
@@ -3893,7 +3880,6 @@ static int draw_internal(
         glDrawArrays(GL_TRIANGLES, 0, 3);
         glBindFramebuffer(GL_FRAMEBUFFER, state->bloom_resolve_fbo);
         glBindTexture(GL_TEXTURE_2D, state->bloom_color);
-        glGenerateMipmap(GL_TEXTURE_2D);
         glUseProgram(state->bloom_resolve_program);
         glUniform1i(glGetUniformLocation(state->bloom_resolve_program, "bloom_scene"), 0);
         glDrawArrays(GL_TRIANGLES, 0, 3);

@@ -16390,6 +16390,37 @@ The wide-frame contract also passes at 7680×2160 across 50–100% render
 scales. This checks dimensions and pointer routing without allocating a
 physical 4K ultrawide display or establishing frame rate.
 
+## CSB Modern glow around moving sparks
+
+The quarter-resolution bloom pass now applies the same symmetric filter
+at each texel. The previous mip levels shifted the glow as a highlight
+crossed a block boundary. The filter keeps a quarter of the center
+sample and distributes the remainder over seven rows and columns. Its
+per-axis variance matches the previous average over even-grid phases.
+Sixteen linear samples plus the center replace seven mip-filtered reads
+and mip generation. Extraction, emission strength and tone mapping are
+unchanged.
+
+The original F31E/J GL regression now follows the 401 yellow G630 sparks
+through both passes. ReDMCSB DUNVIEW.C G0219 and F0115 select that Vexirk
+attack. Two interior placements one scene pixel apart at 55, 65, 70, 85
+and 100 percent scale include 73 × 45 and 79 × 48 glow targets. Across
+RadeonSI and llvmpipe the largest centroid offset from the extracted
+light fell from 0.258 to 0.0002 glow texels. Retained luminance went
+from 95.14–103.52% to 99.96–99.97%. The third placement touches the
+viewport edge, so only extraction is checked there.
+
+In 24 alternating ABBA and BAAB batches on RadeonSI, the isolated
+resolve used a repeated G630 highlight input. Median paired GPU time
+increased by 0.101 ms at native 3840 × 2160, 0.039 ms at 70% scene
+scale and 0.210 ms at native 7680 × 2160. The comparison includes
+mip generation on the old path. It excludes extraction and display.
+
+The F31E/J wide and Modern probes passed on both drivers, including
+the linear HDR comparison. In the 640 × 400 RadeonSI F31E substituted
+cast, 6,786 pixels changed by at most three 8-bit channel steps. This
+controlled pose does not establish stability during a live attack.
+
 ## CSB Modern bloom at fractional scene scales
 
 The HDR extraction shader now thresholds individual scene texels
