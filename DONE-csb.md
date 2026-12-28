@@ -15131,3 +15131,11 @@ The tangent and wall parallax Jacobian checks now use a relative
 degeneracy threshold, allowing small valid derivatives at high resolution.
 Focused wall parallax, frame projection and F31E/J Modern GL tests passed.
 A dedicated high-resolution visual comparison remains open.
+
+## CSB G530 Wand and Teowand
+
+GPT-6.3 Astra authored a shared Bob model for subtypes 35 and 36.
+The original floor contours match in both editions. Inventory colors
+distinguish the two weapons. Geometry, export, original floor and staged
+flight passed six focused tests on default and software GL. Depth is
+inferred. Natural throws and close views remain open.

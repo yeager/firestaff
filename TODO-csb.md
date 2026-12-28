@@ -4792,3 +4792,7 @@ the eye region in natural encounters. The upper-body proxy is bounded.
 ## CSB G564 Horn of Fear review
 
 Inspect the opening and surface finish in close views and natural throws.
+
+## CSB G530 Wand and Teowand review
+
+Inspect the shared shape and distinct inventory colors in natural encounters.

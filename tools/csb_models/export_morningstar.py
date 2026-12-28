@@ -14,7 +14,7 @@ def main():
                         choices=("morningstar", "stone_club", "rock", "wood_club",
                                  "stick", "throwing_star", "dart", "flamitt", "crossbow",
                                  "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword", "mace",
-                                 "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn"))
+                                 "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn", "wand"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -64,6 +64,8 @@ def main():
         materials = {"rod": 0, "socket": 1, "lip": 1, "rim": 1, "tip": 2}
     elif model == "horn":
         materials = {"body": 0, "bell": 2}
+    elif model == "wand":
+        materials = {"wand": 0}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -113,6 +115,13 @@ def main():
                         else:
                             # G479 shows a dark wrap every three pixels.
                             band = 7 if (x + 0.30*z + 37.28) % 3 < 1.23 else 6
+                    elif model == "wand":
+                        # Black tips, dark wood and the two bright G530 collars.
+                        column = 10.5+(p[0]+q[0]+r[0])/3
+                        if 5.5 < column < 6.5 or 10.5 < column < 13.5:
+                            band = 2
+                        elif 2.5 < column < 18.5:
+                            band = 1
                     elif model == "horn":
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
                         if material == 0:
