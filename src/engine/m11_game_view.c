@@ -53021,6 +53021,10 @@ int M11_GameView_ConfirmMirrorCandidate(M11_GameViewState* state,
     if (m11_csb_is_fmtowns_profile(
             (const CSB_V1_BootProfile *)state->csbBootProfile)) {
         CSB_V1_BootProfile *profile = state->csbBootProfile;
+        /* F0282:837-845 resets G0362 when the first champion joins.
+         * F0280's provisional candidate is not yet a confirmed party. */
+        if (profile->runtime.party_state.ChampionCount == 1)
+            profile->runtime.csbwin_last_party_move_time = profile->runtime.game_time;
         (void)csb_v1_runtime_publish_fmtowns_recruit_message(
             &profile->runtime, championIndex, reincarnate);
     }

@@ -15684,3 +15684,6 @@ The original-media audit found 48 degenerate triangles per old round
 bottle across ten routes. The replacement removes them and matches
 256 sampled silhouette points per aspect and edition. Floor, wide flight
 and DM1 potion CPU/GL tests passed. Depth remains inferred.
+
+F0282 resets the last party movement time on first recruitment.
+F31E/J passed the focused stale-time regression.

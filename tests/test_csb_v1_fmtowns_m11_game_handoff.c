@@ -4408,6 +4408,7 @@ static int test_f31_new_game_route(void)
         profile->runtime.magic_caster_index == 0;
     CHECK(ready, "F31 F0280 can reopen the same mirror and spell area");
     if (!ready) goto done;
+    profile->runtime.csbwin_last_party_move_time = profile->runtime.game_time - 100u;
     ready = M11_GameView_HandlePointerButton(view,
         vx + boxes[0].x + boxes[0].width / 2, vy + boxes[0].y + boxes[0].height / 2,
         DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
@@ -4415,6 +4416,8 @@ static int test_f31_new_game_route(void)
         profile->runtime.leader_index == 0;
     CHECK(ready, "F31 resurrects DEMA as leader");
     if (!ready) goto done;
+    CHECK(profile->runtime.csbwin_last_party_move_time == profile->runtime.game_time,
+          "F31 F0282 resets G0362 when the first champion joins");
     {
         const CSB_V1_RuntimeTextMessageReceipt *message =
             &profile->runtime.csbwin_text_message_receipt;
