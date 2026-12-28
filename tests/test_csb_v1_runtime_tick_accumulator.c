@@ -25785,10 +25785,13 @@ static int test_original_f0266_party_crossing(const char *path)
     if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
         csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0)
         goto fail;
-    for (int scenario = 0; scenario < 9; ++scenario) {
-        int fireball = scenario >= 7;
-        int destination = fireball ? scenario == 8 : scenario & 1;
-        int slime = scenario >= 2 && !fireball;
+    for (int scenario = 0; scenario < 13; ++scenario) {
+        int explosive = scenario >= 7;
+        int spell = explosive ? (scenario - 7) / 2 : 0;
+        int subtype = spell == 1 ? PROJECTILE_SUBTYPE_LIGHTNING_BOLT :
+            spell == 2 ? PROJECTILE_SUBTYPE_POISON_BOLT : PROJECTILE_SUBTYPE_FIREBALL;
+        int destination = explosive ? (scenario - 7) & 1 : scenario & 1;
+        int slime = scenario >= 2 && !explosive;
         int pair = scenario >= 4 && scenario <= 6, same_square = scenario >= 5, grace = scenario == 6;
         if (pair) destination = 0;
         CSB_V1_RuntimeProfile p;
@@ -25860,15 +25863,15 @@ static int test_original_f0266_party_crossing(const char *path)
         }
         p.csbwin_random_seed_valid=1; p.csbwin_random_seed=0x216u;
         memset(&input,0,sizeof(input)); memset(&first,0,sizeof(first));
-        input.category=slime || fireball ? PROJECTILE_CATEGORY_MAGICAL : PROJECTILE_CATEGORY_KINETIC;
-        input.subtype=fireball ? PROJECTILE_SUBTYPE_FIREBALL :
+        input.category=slime || explosive ? PROJECTILE_CATEGORY_MAGICAL : PROJECTILE_CATEGORY_KINETIC;
+        input.subtype=explosive ? subtype :
             slime ? PROJECTILE_SUBTYPE_SLIME : PROJECTILE_SUBTYPE_KINETIC_ARROW;
-        input.ownerKind=slime || fireball ? PROJECTILE_OWNER_CREATURE : PROJECTILE_OWNER_LAUNCHER;
+        input.ownerKind=slime || explosive ? PROJECTILE_OWNER_CREATURE : PROJECTILE_OWNER_LAUNCHER;
         input.ownerIndex=0;
         input.mapIndex=level; input.mapX=x+destination; input.mapY=y;
         input.cell=0; input.direction=3; input.kineticEnergy=80;
         input.attack=40; input.launcherStrength=40; input.stepEnergy=1;
-        input.associatedThing=fireball ? 0xff80 : slime ? 0xff81 : weapon;
+        input.associatedThing=explosive ? (0xff00 | subtype) : slime ? 0xff81 : weapon;
         if (!F0810_PROJECTILE_Create_Compat(&input,&p.projectiles,&slot,&first) || slot != 0)
             goto fail_profile;
         queue_projectile_move_event(&p,&first);
@@ -25895,11 +25898,13 @@ static int test_original_f0266_party_crossing(const char *path)
             csb_v1_runtime_process_input_queue(&p,&queue,0,0,0,&result) != 1 ||
             !result.movement_step_applied || p.party_x != x+1 ||
             p.projectiles.count != (grace ? 1 : 0) || p.champion_pending_damage[0] == 0 ||
-            (fireball && (p.explosions.count != 1 ||
+            (explosive && (p.explosions.count != 1 ||
              count_queued_event_type(&p, DM1_EVENT_EXPLOSION) != 1 ||
-             p.explosions.entries[0].explosionType != C000_EXPLOSION_FIREBALL ||
+             p.explosions.entries[0].explosionType !=
+                (spell == 1 ? C002_EXPLOSION_LIGHTNING_BOLT :
+                 spell == 2 ? C006_EXPLOSION_POISON_BOLT : C000_EXPLOSION_FIREBALL) ||
              p.explosions.entries[0].creatorProjectileSlot != 0 ||
-             p.explosions.entries[0].sourceC25Priority != EXPLOSION_CSB_INITIAL_BURST_APPLIED_PC34 ||
+             (spell != 2 && p.explosions.entries[0].sourceC25Priority != EXPLOSION_CSB_INITIAL_BURST_APPLIED_PC34) ||
              p.explosions.entries[0].mapX != x+destination || p.explosions.entries[0].mapY != y)) ||
             (grace && count_queued_event_type(&p, DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS) != 1) ||
             (pair && !same_square && p.champion_pending_damage[1] == 0) ||
@@ -25912,7 +25917,7 @@ static int test_original_f0266_party_crossing(const char *path)
         /* Reload for the next independent crossing. */
         csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
         memset(&d,0,sizeof(d));
-        if (scenario < 8 &&
+        if (scenario < 12 &&
             (csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes)) != 0 ||
              csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
              csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0)) goto fail;

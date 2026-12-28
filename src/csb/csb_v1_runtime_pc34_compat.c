@@ -44549,8 +44549,8 @@ static int csb_v1_runtime_apply_wall_collision_f0366(
 /* F0267 calls F0266 before moving the party. Bound the crossing to
  * ordinary adjacent corridors and owned kinetic or slime C14s. The
  * destination check uses the intermediary cells from MOVESENS.C F0266
- * (source scan first, then destination scan). Fireballs also create a C15
- * at the projectile's square. Other explosive subtypes remain bounded out. */
+ * (source scan first, then destination scan). Supported explosive spells
+ * also create a C15 at the projectile's square. */
 static void csb_v1_runtime_party_crossing_projectile_f0266(
     CSB_V1_RuntimeProfile *profile, int nx, int ny)
 {
@@ -44610,7 +44610,9 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
                 (p->projectileCategory != PROJECTILE_CATEGORY_KINETIC &&
                  !(p->projectileCategory == PROJECTILE_CATEGORY_MAGICAL &&
                    (p->projectileSubtype == PROJECTILE_SUBTYPE_SLIME ||
-                    p->projectileSubtype == PROJECTILE_SUBTYPE_FIREBALL))) ||
+                    p->projectileSubtype == PROJECTILE_SUBTYPE_FIREBALL ||
+                    p->projectileSubtype == PROJECTILE_SUBTYPE_LIGHTNING_BOLT ||
+                    p->projectileSubtype == PROJECTILE_SUBTYPE_POISON_BOLT))) ||
                 !csb_v1_runtime_projectile_has_f0216_source(profile->variant_id, p, d))
                 return;
             if (!i) {
@@ -44679,7 +44681,9 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
             struct ExplosionCreateInput_Compat input;
             struct TimelineEvent_Compat first;
             int explosion_slot = -1;
-            if (p->projectileSubtype != PROJECTILE_SUBTYPE_FIREBALL) goto rollback;
+            if (p->projectileSubtype != PROJECTILE_SUBTYPE_FIREBALL &&
+                p->projectileSubtype != PROJECTILE_SUBTYPE_LIGHTNING_BOLT &&
+                p->projectileSubtype != PROJECTILE_SUBTYPE_POISON_BOLT) goto rollback;
             memset(&input, 0, sizeof(input));
             memset(&first, 0, sizeof(first));
             input.explosionType = impact.outExplosion.explosionType;

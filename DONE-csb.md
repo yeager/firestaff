@@ -16601,3 +16601,13 @@ fixture failed before this change and passes for both source and destination
 fireballs, including the explosion location, owner, initial-burst marker and
 scheduled event. The local accumulator suite passed. Other explosive subtypes,
 non-corridor movement and natural encounters remain open.
+
+## CSB F0266 lightning and poison-bolt crossings
+
+The same bounded corridor route now accepts lightning and poison bolts.
+The original projectile resolver supplies the C15 type and adjusted energy.
+Lightning uses the F0213 initial burst; poison bolts retain their own C15
+lifecycle. The F31E MINI fixture failed on lightning before the change and
+now passes source and destination cases for both spells. It verifies the C15
+owner, location and C25 event. The local accumulator suite passed. Poison
+clouds, potion impacts and non-corridor crossings remain open.
