@@ -20098,6 +20098,12 @@ int csb_v1_runtime_exchange_chest_slots_f0302(
      * F0297/F0298 separately own the cursor's load. */
     champion->Load = (uint16_t)(champion->Load - removed_weight + added_weight);
     champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
+    /* CHAMPION.C F0300:537-539 and F0301:656-658 mark G0423's
+     * viewport even for chest slots. G0425 changes the open panel, so
+     * a successful selected-champion exchange must request that redraw. */
+    if (profile->csbwin_inventory_champion_ordinal == champion_index + 1 &&
+        (removed != THING_NONE || added != THING_NONE))
+        champion->Attributes |= 0x4000u; /* MASK0x4000_VIEWPORT */
     return 1;
 }
 

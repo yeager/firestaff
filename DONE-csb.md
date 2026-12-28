@@ -19585,3 +19585,15 @@ The original-media SDL comparison now also runs at 3840x1080. Both
 editions matched all 4,147,200 output pixels on the default and software
 GL drivers, including the movement panel and the lazy capture/reset
 path. This is a controlled partial HUD and world test.
+## CSB F0302 chest viewport redraw
+
+ReDMCSB CHAMPION.C F0300:537-539 and F0301:656-658 mark
+MASK0x4000_VIEWPORT for the inventory champion after slot removal
+and addition, including chest slots. The native chest exchange now
+requests that redraw for a selected champion when an object changes.
+
+The focused original F31E MINI.DAT test covers insertion and removal
+for the selected champion and insertion for an unselected champion.
+The previous runtime fails the selected case. The full local runtime
+accumulator passes. This tests redraw ownership with controlled slots,
+and does not establish a naturally timed UI or pixel comparison.

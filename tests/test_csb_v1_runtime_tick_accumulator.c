@@ -23676,6 +23676,65 @@ done:
     return !ok;
 }
 
+/* CHAMPION.C F0300/F0301 mark the selected viewport for chest slots. */
+static int test_original_f0302_chest_viewport(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile *p = calloc(1, sizeof(*p));
+    uint8_t bytes[32684];
+    unsigned checksum = 0;
+    int ok = 0;
+    FILE *source = fopen(path, "rb");
+    if (!source) { free(p); return 77; }
+    if (!p || fseek(source, 10092, SEEK_SET) ||
+        fread(bytes, 1, sizeof(bytes), source) != sizeof(bytes)) {
+        fclose(source); free(p); return 1;
+    }
+    fclose(source);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    {
+        uint16_t chest = THING_NONE, scroll = THING_NONE, slots[8];
+        if (d.thing_type_counts[THING_TYPE_CONTAINER] > 0)
+            chest = (uint16_t)(THING_TYPE_CONTAINER << 10);
+        if (d.thing_type_counts[THING_TYPE_SCROLL] > 0)
+            scroll = (uint16_t)(THING_TYPE_SCROLL << 10);
+        if (chest == THING_NONE || scroll == THING_NONE) goto done;
+        for (int mode = 0; mode < 3; ++mode) {
+            CSB_V1_Champion *c;
+            csb_v1_runtime_init(p, NULL);
+            p->dungeon_handle = &d;
+            p->variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+            p->party_state_valid = 1;
+            p->champion_count = p->party_state.ChampionCount = 1;
+            p->csbwin_inventory_champion_ordinal = mode == 2 ? 0 : 1;
+            c = &p->party_state.Champions[0];
+            c->Load = mode == 1 ? 51 : 50;
+            c->Attributes = 0;
+            for (int i = 0; i < 8; ++i) slots[i] = THING_NONE;
+            if (mode != 1) slots[3] = scroll;
+            ok = csb_v1_runtime_exchange_chest_slots_f0302(
+                p, 0, chest, slots, mode == 1 ? scroll : THING_NONE,
+                mode == 1 ? THING_NONE : scroll) &&
+                c->Load == (mode == 1 ? 50 : 51) &&
+                (c->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_LOAD) &&
+                !!(c->Attributes & 0x4000u) == (mode != 2);
+            p->dungeon_handle = NULL;
+            csb_v1_runtime_cleanup(p);
+            if (!ok) goto done;
+        }
+    }
+done:
+    csb_v1_dungeon_free(&d);
+    free(p);
+    printf("F0302 original-map chest viewport ownership: %s\n", ok ? "PASS" : "FAIL");
+    return !ok;
+}
+
 /* CHAMPION.C F0322 marks only G0423's food/water/poisoned panel.
  * Dispatch an immediate C75 against a controlled champion in the F31 map. */
 static int test_original_f0322_poison_panel(const char *path)
@@ -29363,6 +29422,8 @@ int main(int argc, char **argv)
         return test_original_f0349_floor_food(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0259-quiver-redraw") == 0)
         return test_original_f0259_quiver_redraw(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0302-chest-viewport") == 0)
+        return test_original_f0302_chest_viewport(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0261-invisibility-status") == 0)
         return test_original_f0261_invisibility_status(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0254-hide-damage") == 0)
