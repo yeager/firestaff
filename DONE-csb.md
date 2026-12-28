@@ -19370,3 +19370,16 @@ and software GL drivers.
 This is a controlled dispatch test. It does not establish natural group
 placement, every attack aspect, original silhouette accuracy or visual
 quality for each model.
+
+## CSB Modern G542 Wooden Club shape
+
+The Wooden Club now follows the G542 grain, knot and split. ReDMCSB
+DUNGEON.C G0237/G0238 and F0142 identify the subtype, while DUNVIEW.C
+G0209/G0210 and F0115 identify the flight graphics. No matching DM1 model
+was found in the asset review.
+
+The F31E/J comparison matched all 640 contour and material samples at both
+distance cuts, excluding the cast shadow. The Bob meshes contain closed
+volumes and agree at least 99.048% in silhouette over five views. Focused
+default and software GL tests covered floor restoration and all four flight
+directions. Natural throw timing and exact flight-image fit remain open.
