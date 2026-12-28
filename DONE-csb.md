@@ -1,8 +1,8 @@
 ## CSB Modern native-aperture door layers
 
 The F31 Modern viewport now uses the same scene composition at native and
-wide aspects. ReDMCSB DUNVIEW.C F0110 draws the door frame and button
-separately. The native path previously omitted these layers at the Tsugaru
+wide aspects. ReDMCSB DUNVIEW.C F0121 draws the frame and calls
+F0110 for the button separately. The native path previously omitted these layers at the Tsugaru
 door pose on map 0 (17,6) east. Shared-texture output now retains them too.
 
 The original-media GL test passed for F31E and F31J at 448 by 272 and

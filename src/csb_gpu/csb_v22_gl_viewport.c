@@ -5639,8 +5639,8 @@ int csb_v22_gl_viewport_draw(
         !view_projection || (!state->shared_output && !output_rgba) || !out_quads ||
         !csb_v22_live_scene_build_pc34(runtime, &snapshot, &mesh))
         return reject_frame(state);
-    /* F0110 in ReDMCSB DUNVIEW.C:4159-4210 composes the door frame
-     * and button separately. Keep these layers at both aspect ratios. */
+    /* ReDMCSB DUNVIEW.C F0121:7880-7902 draws the frame and F0110
+     * button separately. Keep these layers at both aspect ratios. */
     if (profile->fmtowns_layout696_bytes) {
         unsigned int texture=0;
         if (draw_wide_contents_internal(viewport,profile,runtime,active_palette_rgb6,
