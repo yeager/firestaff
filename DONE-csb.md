@@ -15992,3 +15992,18 @@ passed on CPU and both GL paths.
 Median CPU time across three runs of 2,000 placements fell from 4.65
 to 2.58 microseconds for floor geometry and from 9.26 to 5.14 for the
 G473 flight packet. These timings exclude GPU drawing.
+
+## CSB F0266 party projectile crossing
+
+F0267 checks source and leading destination cells for kinetic C14 impacts
+before moving the party. The bounded implementation authenticates the
+projectile and event, applies F0216/F0217 damage, materializes the associated
+object and retires the event. It restores the runtime and dungeon bytes if a
+step fails. Impact RNG is published before object sensor consequences.
+
+The runtime accumulator and the original CDATA MINI corridor test passed.
+The latter uses original C05 records with controlled projectiles in the
+source and destination squares. Before the fix the projectile remained
+active and the champion took no pending damage. CJDATA MINI lacks the
+required campaign tail. Multiple projectiles, non-kinetic impacts and
+non-corridor crossings remain on the existing fallback.

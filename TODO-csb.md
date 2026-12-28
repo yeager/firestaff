@@ -5039,3 +5039,7 @@ samples. Check the five grip wraps in natural motion across C14.
 
 Inspect the six remaining silhouette differences and the bark near the
 knot as the club turns in natural flight across C14.
+
+## CSB F0266 remaining crossings
+
+Extend source-backed tests to multiple projectiles, non-kinetic impacts and non-corridor crossings. Review natural encounters.
