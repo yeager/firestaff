@@ -16523,9 +16523,9 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_TEST_DM1_NATIVE_BOOT=1;FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1;FIRESTAFF_TEST_DM1_NORMAL_MAP8_ARRIVAL_ONLY=1"
         LABELS "dm1;dos;pc34;real-media;campaign;native;skip-safe")
-    add_test(NAME m11_dm1_pc34_normal_map3_west_food_real
+    add_test(NAME m11_dm1_pc34_normal_map3_west_food_native_real
         COMMAND test_m11_dm1_pc34_campaign_first_key_real)
-    set_tests_properties(m11_dm1_pc34_normal_map3_west_food_real PROPERTIES
+    set_tests_properties(m11_dm1_pc34_normal_map3_west_food_native_real PROPERTIES
         SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_TEST_DM1_NATIVE_BOOT=1;FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1;FIRESTAFF_TEST_DM1_NORMAL_MAP9_AFTER_REST=1;FIRESTAFF_TEST_DM1_MAP8_DOOR122_NATIVE_ROUTE=1;FIRESTAFF_TEST_DM1_NORMAL_MAP3_WEST_FOOD_ONLY=1"
         LABELS "dm1;dos;pc34;real-media;campaign;native;skip-safe")
