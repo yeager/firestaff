@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern adapts scene resolution from native output using GPU timings when available.
 - CSB handles bounded absolute self-target teleporter rotation.
 - CSB Modern adds a sculpted shared G510 weapon shaft.
 - CSB Modern uses a higher-resolution HDR environment and GGX prefilter.

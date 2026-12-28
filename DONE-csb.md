@@ -14988,3 +14988,12 @@ passed 5,157 checks and 420 F31E/J integer-dispatched probes passed. New
 controlled probes relocate an original isolated door and test six raw
 states with rotation and sound. Mixed door chains and occupied or
 cross-map destinations remain guarded.
+
+## CSB Modern default adaptive resolution
+
+The live panoramic presenter now starts at native resolution and adapts
+using GPU timer queries by default. Fixed percentages take precedence,
+and disabling adaptation retains the 70 percent default. Missing timer
+support also falls back to 70 percent. Configuration tests and F31E/J
+live SDL tests passed on default and software GL, including explicit
+adaptation and fixed override. Sustained performance remains unverified.

@@ -122,13 +122,13 @@ static int render_percent(void)
     return !*end && n>=50 && n<=100 ? (int)n : 70;
 }
 
-/* Opt in independently of the fixed-percent control. A host GPU query
- * may still be pending for several frames, so only completed results
- * contribute to the existing hysteresis windows. */
+/* A host GPU query may still be pending for several frames, so only
+ * completed results contribute to the hysteresis windows. */
 static int adaptive_requested(void)
 {
-    const char *enabled=getenv("FIRESTAFF_CSB_WIDE_DYNAMIC_SCALE");
-    return enabled && !strcmp(enabled,"1") && !getenv("FIRESTAFF_CSB_WIDE_PERCENT");
+    return csb_v22_dynamic_scale_requested(
+        getenv("FIRESTAFF_CSB_WIDE_DYNAMIC_SCALE"),
+        getenv("FIRESTAFF_CSB_WIDE_PERCENT"));
 }
 
 static int adaptive_percent(void)
@@ -178,7 +178,8 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
         !(renderer=M11_Render_GetSharedSDLRenderer())) goto fail;
     if (!s_wide.viewport.state) {
         if (!csb_v22_gl_viewport_open(&s_wide.viewport,w,h,profile,viewport_palette) ||
-            !csb_v22_gl_viewport_set_scene_scale(&s_wide.viewport,percent/100.0f) ||
+            !csb_v22_gl_viewport_set_scene_scale(&s_wide.viewport,
+                adaptive ? 1.0f : percent/100.0f) ||
             !csb_v22_gl_viewport_set_temporal_aa(&s_wide.viewport,1) ||
             !csb_v22_gl_viewport_set_motion_blur(&s_wide.viewport,0.15f)) goto fail;
         s_wide.width=w; s_wide.height=h; s_wide.percent=percent;
@@ -189,9 +190,14 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
         s_wide.adaptive_requested=adaptive;
         csb_v22_dynamic_scale_init(&s_wide.dynamic,adaptive);
         if (adaptive) {
-            s_wide.dynamic.level=2; /* Start at the default 70%. */
             s_wide.timer_context=SDL_GL_GetCurrentContext();
-            if (!csb_v22_gpu_timer_init(&s_wide.timer)) s_wide.dynamic.enabled=0;
+            if (!csb_v22_gpu_timer_init(&s_wide.timer)) {
+                /* Without a timer, keep the established 70% fallback. */
+                s_wide.dynamic.enabled=0;
+                s_wide.dynamic.level=2;
+                if (!csb_v22_gl_viewport_set_scene_scale(&s_wide.viewport,0.70f))
+                    goto fail;
+            }
         }
     }
     int actual_percent=adaptive_percent();
