@@ -31,7 +31,7 @@
  * horizontal and vertical bars both see nine distinct sample offsets.
  * Use half-open bounds so a sample on a split belongs to one leaf.
  * A sample outside the leaf passes through without reading the atlas. */
-"float door_shadow_fraction(sampler2D atlas,vec2 p,vec2 radius,vec4 mask,vec4 grate){"
+"float door_shadow_fraction_projected(sampler2D atlas,vec2 p,vec2 radius,vec4 mask,vec4 grate,float correlation){"
 "if(all(lessThanEqual(radius,vec2(0))))return step(0.5,door_shadow_coverage(atlas,"
 "mix(mask.xy,mask.zw,clamp(p,0.0,1.0)),mask,grate));"
 /* Let a finite footprint integrate the visible G248 contour instead
@@ -44,7 +44,9 @@
 "float blend=smoothstep(0.0,0.5,max(span.x,span.y));"
 "float total=0.0;"
 "for(int j=0;j<9;++j){vec2 q=vec2(j%3-1,j/3-1);"
-"vec2 f=p+radius*(mat2(0.60,0.25,-0.25,0.60)*q);"
+"vec2 offset=mat2(0.60,0.25,-0.25,0.60)*q;"
+"offset.y=correlation*offset.x+sqrt(max(1.0-correlation*correlation,0.0))*offset.y;"
+"vec2 f=p+radius*offset;"
 "if(any(lessThan(f,vec2(0)))||any(greaterThanEqual(f,vec2(1))))continue;"
 "vec2 uv=mix(mask.xy,mask.zw,f);"
 "float a=door_shadow_coverage(atlas,uv,mask,grate);"
@@ -52,3 +54,5 @@
 "door_shadow_soft_coverage(atlas,uv,mask,grate),blend);"
 "else a=step(0.5,a);total+=a;}"
 "return total/9.0;}\n"
+"float door_shadow_fraction(sampler2D atlas,vec2 p,vec2 radius,vec4 mask,vec4 grate){"
+"return door_shadow_fraction_projected(atlas,p,radius,mask,grate,0.0);}\n"

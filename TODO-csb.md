@@ -1,3 +1,8 @@
+## CSB Modern oblique flame projection review
+
+Review shadows from slanted flame rays at door corners during motion.
+The projected footprint is capped and uses nine samples for masked doors.
+
 ## CSB Modern binary-mask shadow review
 
 Review moving flames near non-grate door cutouts. The controlled GL

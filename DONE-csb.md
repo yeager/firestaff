@@ -1,3 +1,15 @@
+## CSB Modern oblique flame projection
+
+A spherical flame now projects a wider vertical footprint onto oblique
+walls. Masked door samples also follow the correlation between horizontal
+and vertical projection. The footprint is bounded at grazing angles.
+
+F31E/J door GL tests passed on default and software GL. The analytic
+projection test returned 57, 23 and 153 byte levels for the encoded
+horizontal radius, vertical radius and correlation, matching the expected
+Jacobian. Mask sampling retains nine taps. Sustained GPU cost and natural
+motion remain unverified.
+
 ## CSB Modern finite binary-mask shadows
 
 Finite flame shadows now interpolate source alpha for non-grate door

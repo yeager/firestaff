@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern adjusts flame shadow footprints on oblique walls.
+
 - CSB Modern smooths finite flame shadows through door cutouts.
 
 - CSB Modern smooths grazing flame shadows through grates.

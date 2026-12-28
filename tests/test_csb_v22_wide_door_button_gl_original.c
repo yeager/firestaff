@@ -53,10 +53,13 @@ static int check_door_materials(const uint8_t *indices,
         "uniform sampler2D atlas,details;uniform float crop;uniform vec4 panel;"
         "out vec4 color;"
 #include "../src/csb_gpu/csb_v22_grate_mask_glsl.inc"
+#include "../src/csb_gpu/csb_v22_shadow_projection_glsl.inc"
 #include "../src/csb_gpu/csb_v22_post_glsl.inc"
 #include "../src/csb_gpu/csb_v22_blur_glsl.inc"
         "void main(){vec4 r=vec4(0.5/96.0,0.5/88.0,95.5/96.0,87.5/88.0);"
         "vec4 m=r;vec2 uv=gl_FragCoord.xy/vec2(384,176);"
+        "if(crop< -6.5){vec3 f=flame_wall_footprint(vec2(1,-2),vec2(2,0),1.0,0.04,0.5);"
+        "color=vec4(f.x*20.0,f.y*4.0,0.5+0.5*f.z,1);return;}"
         "if(crop< -5.5){vec2 s=vec2(0.0625)/vec2(95,87),radius=vec2(0.04);"
         "color=vec4(door_shadow_fraction(atlas,uv,radius,r,vec4(0)),"
         "door_shadow_fraction(atlas,uv+s,radius,r,vec4(0)),0,1);return;}"
@@ -270,6 +273,17 @@ static int check_door_materials(const uint8_t *indices,
     printf("Binary mask shadow motion: %d changed, peak %d/255\n",
            binary_moving,binary_peak);
     if (binary_moving<100 || binary_peak>18) goto done;
+    /* Project a spherical flame onto a wall with a slanted ray.
+     * The vertical footprint widens and correlates with the horizontal
+     * coordinate. Compare against the analytic Jacobian. */
+    glUniform1f(crop_location,-7.0f);
+    glDrawArrays(GL_TRIANGLES,0,3);
+    glReadPixels(0,0,TW,TH,GL_RGBA,GL_UNSIGNED_BYTE,plain);
+    if (glGetError()!=GL_NO_ERROR ||
+        abs((int)plain[0]-(int)(0.02*sqrt(5.0)/4.0*20.0*255.0+0.5))>1 ||
+        abs((int)plain[1]-(int)(0.02*sqrt(5.0)/2.0*4.0*255.0+0.5))>1 ||
+        abs((int)plain[2]-(int)(0.6*255.0+0.5))>1) goto done;
+    printf("Flame wall projection: %u %u %u/255\n",plain[0],plain[1],plain[2]);
     /* Use the real G248 openings with controlled foreground and
      * background depths in red and contrasting colors in blue. An
      * interpolated tap must not admit light through an opaque bar. */
