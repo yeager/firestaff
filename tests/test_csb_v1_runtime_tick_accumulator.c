@@ -986,8 +986,18 @@ static void test_csb_f0330_c11_lifecycle(void)
 {
     CSB_V1_RuntimeProfile p;
     CSB_V1_Champion *c;
+    CSB_V1_DungeonData dungeon = {0};
+    uint8_t raw[32] = {0};
     int event_index;
     csb_v1_runtime_init(&p, NULL);
+    /* F0259 now resolves the source weapon through F0300/F0301.
+     * Supply its native C05 record for the controlled quiver slot. */
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.thing_type_counts[THING_TYPE_WEAPON] = 4;
+    raw[12] = 0xfe; raw[13] = 0xff; /* Next = end of list */
+    raw[14] = 3; /* weapon subtype */
+    p.dungeon_handle = &dungeon;
     p.party_state_valid = 1;
     p.champion_count = p.party_state.ChampionCount = 1;
     c = &p.party_state.Champions[0];
@@ -1032,6 +1042,7 @@ static void test_csb_f0330_c11_lifecycle(void)
           "F0253 restores defense and F0259 moves the quiver weapon");
     CHECK(csb_v1_runtime_tick_v1(&p) && (int16_t)c->ActionDefense == 20,
           "C11 cannot restore defense twice");
+    p.dungeon_handle = NULL;
     csb_v1_runtime_cleanup(&p);
 }
 
@@ -23475,6 +23486,78 @@ static void test_csb_f0329_cursor_throw_ownership(void)
     test_csb_f0329_cursor_throw_ownership_for_variant(CSB_V1_VARIANT_FMTOWNS_EN);
 }
 
+/* TIMELINE.C F0253/F0259 move quiver weapons through F0300/F0301.
+ * The selected inventory owns its viewport on both transitions. */
+static int test_original_f0259_quiver_redraw(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile *p = calloc(1, sizeof(*p));
+    uint8_t bytes[32684];
+    unsigned checksum = 0;
+    uint16_t bow = THING_NONE, arrow = THING_NONE;
+    int ok = 0;
+    FILE *source = fopen(path, "rb");
+    if (!source) { free(p); return 77; }
+    if (!p || fseek(source, 10092, SEEK_SET) ||
+        fread(bytes, 1, sizeof(bytes), source) != sizeof(bytes)) {
+        fclose(source); free(p); return 1;
+    }
+    fclose(source);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    for (int i = 0; i < d.thing_type_counts[THING_TYPE_WEAPON]; ++i) {
+        uint16_t t = (uint16_t)((THING_TYPE_WEAPON << 10) | i);
+        const uint8_t *r = csb_v1_dungeon_get_thing_record(&d, t, NULL, NULL, NULL);
+        if (!r || test_get_le16(r, 0) == THING_NONE) continue;
+        if (bow == THING_NONE) bow = t;
+        else { arrow = t; break; }
+    }
+    if (bow == THING_NONE || arrow == THING_NONE) goto done;
+    for (int i = 0; i < 2; ++i) {
+        uint16_t t = i ? arrow : bow;
+        const uint8_t *r = csb_v1_dungeon_get_thing_record(&d, t, NULL, NULL, NULL);
+        size_t off = (size_t)(r - d.raw_data) + 2;
+        test_put_le16(d.raw_data, off, (uint16_t)(i ? 27 : 25));
+    }
+    for (int mode = 0; mode < 3; ++mode) {
+        CSB_V1_Champion *c;
+        csb_v1_runtime_init(p, NULL);
+        p->dungeon_handle = &d;
+        p->variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+        p->party_state_valid = 1;
+        p->champion_count = p->party_state.ChampionCount = 1;
+        p->csbwin_inventory_champion_ordinal = mode == 2 ? 0 : 1;
+        c = &p->party_state.Champions[0];
+        c->CurrentHealth = c->MaximumHealth = 100;
+        c->EnableActionEventIndex = -1;
+        c->ActionIndex = mode == 1 ? CSB_V1_ACTION_NONE : DM1_ACTION_SHOOT;
+        for (int slot = 0; slot < CSB_V1_SLOT_COUNT; ++slot) c->Slots[slot] = THING_NONE;
+        if (mode != 1) c->Slots[CSB_V1_SLOT_ACTION_HAND] = bow;
+        c->Slots[12] = arrow;
+        ok = csb_v1_runtime_schedule_enable_action_pc34(p, 0, 1);
+        if (mode == 1)
+            ok = ok && csb_v1_runtime_mark_enable_action_slot_pc34(
+                p, 0, CSB_V1_SLOT_ACTION_HAND + 1);
+        c->Attributes = 0;
+        ok = ok && csb_v1_runtime_tick_v1(p) && csb_v1_runtime_tick_v1(p) &&
+            c->Slots[12] == THING_NONE &&
+            c->Slots[mode == 1 ? CSB_V1_SLOT_ACTION_HAND : CSB_V1_SLOT_READY_HAND] == arrow &&
+            !!(c->Attributes & 0x4000u) == (mode != 2);
+        p->dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(p);
+        if (!ok) goto done;
+    }
+done:
+    csb_v1_dungeon_free(&d);
+    free(p);
+    printf("F0253/F0259 original quiver redraw ownership: %s\n", ok ? "PASS" : "FAIL");
+    return !ok;
+}
+
 /* CHAMPION.C F0322 marks only G0423's food/water/poisoned panel.
  * Dispatch an immediate C75 against a controlled champion in the F31 map. */
 static int test_original_f0322_poison_panel(const char *path)
@@ -29160,6 +29243,8 @@ int main(int argc, char **argv)
         return test_original_f0217_door(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0349-floor-food") == 0)
         return test_original_f0349_floor_food(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0259-quiver-redraw") == 0)
+        return test_original_f0259_quiver_redraw(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0322-poison-panel") == 0)
         return test_original_f0322_poison_panel(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0338-torch-redraw") == 0)

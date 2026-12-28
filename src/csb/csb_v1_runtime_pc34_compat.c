@@ -24314,17 +24314,17 @@ int csb_v1_runtime_refill_ready_hand_after_shoot(
         /* ReDMCSB TIMELINE.C F0253 lines ~1597-1607 moves the first
          * compatible quiver object into C00_READY_HAND when the action
          * enable event closes after SHOOT. */
-        /* F0253 calls F0300 then F0301. Both apply F0299, even
-         * when a cursed quiver weapon has the same net Luck modifier.
-         * Preserve the source's statistics/panel redraw flags as well. */
-        csb_v1_runtime_object_modifiers_pc34(profile, champion, slot, ammo_thing, -1);
-        champion->Slots[slot] = THING_NONE;
-        csb_v1_runtime_object_modifiers_pc34(
-            profile, champion, CSB_V1_SLOT_READY_HAND, ammo_thing, 1);
-        csb_v1_runtime_hand_object_state_pc34(
-            profile, CSB_V1_SLOT_READY_HAND, ammo_thing, 1);
-        champion->Slots[CSB_V1_SLOT_READY_HAND] = ammo_thing;
-        champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
+        /* F0253 calls F0300 then F0301, including G0423 viewport
+         * ownership and F0299 modifiers for both slot transitions. */
+        if (!csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+                profile, champion_index, slot, THING_NONE))
+            continue;
+        if (!csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+                profile, champion_index, CSB_V1_SLOT_READY_HAND, ammo_thing)) {
+            (void)csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+                profile, champion_index, slot, ammo_thing);
+            return 0;
+        }
         if (out_source_slot) *out_source_slot = slot;
         if (out_thing) *out_thing = ammo_thing;
         return 1;
@@ -31762,20 +31762,15 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
                         uint16_t thing = champion->Slots[quiver[q]];
                         if (thing != THING_NONE && thing != THING_ENDOFLIST &&
                             ((thing >> 10) & 0x0fu) == THING_TYPE_WEAPON) {
-                            /* F0258 moves through F0300/F0301, so a weapon
-                             * returned to the action hand gains its F0299
-                             * slot modifier. A direct slot copy loses it. */
-                            csb_v1_runtime_object_modifiers_pc34(
-                                profile, champion, quiver[q], thing, -1);
-                            champion->Slots[destination] = thing;
-                            champion->Slots[quiver[q]] = THING_NONE;
-                            csb_v1_runtime_object_modifiers_pc34(
-                                profile, champion, destination, thing, 1);
-                            csb_v1_runtime_hand_object_state_pc34(
-                                profile, destination, thing, 1);
-                            champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
-                            if (destination == CSB_V1_SLOT_ACTION_HAND)
-                                champion->Attributes |= 0x8000u;
+                            /* F0258 calls F0300 then F0301, including
+                             * selected inventory redraw and hand effects. */
+                            if (!csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+                                    profile, index, quiver[q], THING_NONE))
+                                break;
+                            if (!csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+                                    profile, index, destination, thing))
+                                (void)csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+                                    profile, index, quiver[q], thing);
                             break;
                         }
                     }
@@ -40649,13 +40644,16 @@ static int csb_v1_runtime_f0259_saved_slot_pc34(
         icon = csb_v1_runtime_object_icon_index(profile, thing);
         if (icon < 0) return 0;
         if (apply) {
-            csb_v1_runtime_object_modifiers_pc34(profile, c, slots[i], thing, -1);
-            csb_v1_runtime_object_modifiers_pc34(profile, c, destination, thing, 1);
-            csb_v1_runtime_hand_object_state_pc34(profile, destination, thing, 1);
-            c->Slots[slots[i]] = THING_NONE;
-            c->Slots[destination] = thing;
-            c->Attributes |= 0x0200u; /* load */
-            if (destination == CSB_V1_SLOT_ACTION_HAND) c->Attributes |= 0x8000u;
+            /* F0258 uses F0300/F0301 for restored timers as well. */
+            if (!csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+                    profile, (int)champion_index, slots[i], THING_NONE))
+                return 0;
+            if (!csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+                    profile, (int)champion_index, destination, thing)) {
+                (void)csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+                    profile, (int)champion_index, slots[i], thing);
+                return 0;
+            }
         }
         return 1;
     }

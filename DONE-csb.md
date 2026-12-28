@@ -19440,3 +19440,18 @@ MINI.DAT dungeon. Selected food, selected statistics, no inventory
 and candidate cases pass. The previous runtime fails the selected
 food case. This checks panel ownership and damage, not the final
 panel raster or a naturally occurring poison encounter.
+
+## CSB F0253/F0259 quiver transfer ownership
+
+TIMELINE.C F0253:1597-1607 and F0258/F0259:1770-1816 move
+weapons through CHAMPION.C F0300/F0301. Native and restored C11
+transfers now use the CSB slot owner for both transitions, including
+the selected viewport, hand effects and load flags. The SHOOT
+ready-hand refill uses the same slot transitions.
+
+The focused original F31E MINI.DAT test uses two allocated weapon
+records with controlled bow and arrow subtypes. It checks SHOOT
+refill and an explicit F0259 action-hand destination with selected
+and unselected inventory. The previous runtime fails the selected
+viewport case. This verifies slot and redraw ownership, not a
+natural firing sequence or final panel pixels.
