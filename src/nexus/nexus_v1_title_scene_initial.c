@@ -1293,6 +1293,49 @@ int nexus_v1_title_initial_titl_load(const uint8_t *dm, size_t dm_size,
         (unsigned)column, (unsigned)row, vram, vram_size);
 }
 
+int nexus_v1_title_outer_prelude_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks,
+    int probe_result, Nexus_V1_TitleState0ApplyCall call, void *context,
+    int *triggered)
+{
+    uint8_t *staged;
+    uint32_t elapsed;
+    int trigger = 0, ok = 0;
+    Nexus_V1_TitleState0Event event = {0};
+    if (!verified || !triggered || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)triggered, sizeof(*triggered)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)triggered, sizeof(*triggered)) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    staged = malloc(ram_size);
+    if (!staged) return 0;
+    memcpy(staged, ram, ram_size);
+    if (initial_long(staged + 0x80c8c)) {
+        event.call = 0x06027d0aU;
+        if (!call || !call(context, &event, staged, ram_size)) goto done;
+    }
+    elapsed = (uint32_t)initial_long(staged + 0x82d58) + ticks;
+    initial_store_long(staged + 0x82d58, elapsed);
+    /* 06040180 uses signed comparison after the wrapping long addition. */
+    if (elapsed <= INT32_MAX && elapsed >= 0x528U &&
+        !initial_long(staged + 0x82d54)) {
+        event = (Nexus_V1_TitleState0Event){0x0601ec24U,0,0,0,0};
+        if (!call || !call(context, &event, staged, ram_size)) goto done;
+        if (probe_result) {
+            event = (Nexus_V1_TitleState0Event){0x0601ebceU,0,0,0,0};
+            if (!call(context, &event, staged, ram_size)) goto done;
+        }
+        initial_store_long(staged + 0x82d54, 1);
+        trigger = 1;
+    }
+    memcpy(ram, staged, ram_size);
+    *triggered = trigger;
+    ok = 1;
+done:
+    free(staged);
+    return ok;
+}
+
 static const Nexus_V1_TitleState0Event title_state0_events[] = {
     {0x06024248,0,0,0,0}, {0x06023080,0,0,0,0}, {0x0603f644,0,0,0,0},
     {0x0603f690,32,39,0,3}, {0x06038d60,1,2,0,3},

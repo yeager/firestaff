@@ -239,6 +239,15 @@ typedef struct {
 typedef int (*Nexus_V1_TitleState0ApplyCall)(void *context,
     const Nexus_V1_TitleState0Event *event, uint8_t *staged, size_t ram_size);
 
+/* Project the 06040150 frame prefix before dispatching a title state.
+ * probe_result is the return value of 0601EC24 when called. The callback
+ * executes the service, probe and stop calls in source order. It may modify
+ * staged RAM. Failure leaves RAM and triggered unchanged. */
+int nexus_v1_title_outer_prelude_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks,
+    int probe_result, Nexus_V1_TitleState0ApplyCall call, void *context,
+    int *triggered);
+
 typedef struct {
     Nexus_V1_TitleState0Event events[9];
     size_t count;

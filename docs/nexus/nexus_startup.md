@@ -6404,3 +6404,15 @@ after the depth setup. This publishes the live scene pointers and bounds
 records at 060969AC and 060969C0. The optional real-DGN test compares the
 composed bootstrap against the independently executed stages. The test
 passes with the Japanese DM.BIN, LEV00.DGN and retained title work RAM.
+
+
+The outer title frame prefix at 06040150 adds the caller's tick count to
+06082D58 using a wrapping long addition. The signed comparison uses the
+retail word 0x0528. At or above that threshold, a clear 06082D54 latch
+causes the 0601EC24 probe, an optional 0601EBCE call, and the latch store.
+A pending service at 06080C8C runs first. The projection leaves the
+subsequent title-state dispatch separate.
+
+The SH-2 verifier compares the original prefix with the native projection
+at the threshold, with a pending service, with a set latch and across
+signed overflow. It also checks rollback on callback failure.
