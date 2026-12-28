@@ -419,6 +419,7 @@ int main(void)
                      * the authored Bob parts in the shared index stream. */
                     int eyes = 0, hands = 0, sparks = 0;
                     float left = 0, right = 0, arc_left = 0, arc_right = 0;
+                    float arc_bottom = 1, arc_near = 0, arc_far = 1;
                     const float unit = 0.9f/82;
                     assert(mesh->indexCount == (unsigned)reference_count);
                     /* All shared points before light_cast retain their
@@ -427,7 +428,10 @@ int main(void)
                         const float *v = vertices + i*8;
                         if (i >= 22938) {
                             assert((int)(v[3] * 4) == 3);
-                            assert(v[1] >= 36*unit - 0.0001f && v[1] <= 56*unit + 0.0001f);
+                            assert(v[1] <= 56*unit + 0.0001f);
+                            arc_bottom = fminf(arc_bottom, v[1]);
+                            arc_near = fmaxf(arc_near, v[2]);
+                            arc_far = fminf(arc_far, v[2]);
                             arc_left = fminf(arc_left, v[0]);
                             arc_right = fmaxf(arc_right, v[0]);
                             ++sparks;
@@ -471,6 +475,11 @@ int main(void)
                     assert(fabsf(right - 24*unit) < 0.0001f);
                     assert(fabsf(arc_left + 32*unit) < 0.0001f);
                     assert(fabsf(arc_right - 32*unit) < 0.0001f);
+                    /* G630 has a lone spark on row 20. The branches
+                     * spread behind the palms and clear the fingertips. */
+                    assert(fabsf(arc_bottom - 35*unit) < 0.0001f);
+                    assert(fabsf(arc_near - 17*unit) < 0.0001f);
+                    assert(fabsf(arc_far - 3*unit) < 0.0001f);
                     /* Fit a copy as the viewport does for a packed
                      * group. Keep the hood, texture and height intact. */
                     memcpy(reference, vertices, count*8u*sizeof(float));

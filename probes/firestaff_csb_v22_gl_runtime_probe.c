@@ -884,7 +884,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {11, 617, 53, 80, 2, 0, 77}, {11, 618, 64, 99, 2, 1, 74},
         {13, 623, 64, 96, 2, 0, 57}, {13, 624, 111, 93, 3, 0, 56},
         {13, 625, 64, 96, 0, 0, 63}, {13, 626, 64, 90, 2, 1, 65},
-        {14, 630, 64, 56, 2, 1, 70},
+        {14, 630, 64, 56, 2, 1, 84},
         {16, 635, 63, 80, 2, 0, 71}, {16, 636, 56, 74, 3, 0, 62},
         {16, 637, 62, 80, 0, 0, 71}, {16, 638, 49, 74, 2, 1, 70},
         {17, 639, 46, 34, 2, 0, 81}, {17, 640, 42, 35, 3, 0, 77},
@@ -974,7 +974,8 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 different += projected != source;
                 intersection += projected != clear && source != clear;
                 combined += projected != clear || source != clear;
-                yellow_hits += projected == 11 && source == 11;
+                yellow_hits += projected == 11 && source == 11 &&
+                               (type != 14 || y < height/2);
                 dark += projected == 0 && source == 0;
                 gold += projected == 9 && source == 9;
                 red += projected == 8 && source == 8;
@@ -997,10 +998,11 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
             if ((mesh_colors & ~source_colors) || (mesh_colors & 0x4010) != 0x4010 ||
                 (attack && white < 40)) goto done;
         } else if (type == 14) {
-            /* Only yellow above the waist comes from the modeled arcs. */
+            /* F31E/J G630 has 401 yellow samples above the waist,
+             * including (12,20). The sash uses the robe atlas. */
             printf("CSB Vexirk G630: overlap=%d/%d red=%d arc_hits=%d yellow=%d\n",
                    intersection, combined, red, yellow_hits, yellow);
-            if (red < 60 || yellow_hits < 210 || yellow < 330 || yellow > 440) goto done;
+            if (red < 70 || yellow_hits != 401 || yellow != 401) goto done;
         } else if (type == 0) {
             printf("CSB Giant Scorpion G%d: overlap=%d/%d colors=%04x/%04x gold=%d yellow=%d fangs=%d\n",
                    item, intersection, combined, mesh_colors, source_colors, gold, yellow_hits, sclera);
