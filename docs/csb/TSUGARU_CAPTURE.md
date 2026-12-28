@@ -180,6 +180,20 @@ row 0. A 512-entry root layout produced a damaged-game dialog in
 the emulator, even though a host FAT checker accepted the image.
 Keep disk wrappers and captures private.
 
+The FM Towns disk also needs its IPL4 boot sector. A host FAT12 format
+alone was rejected as an invalid save disk in Tsugaru. The local
+Tsugaru `-GENFD <private-image> 1232` template supplies the IPL4 sector
+and compatible geometry. Preserve its boot sector when inserting the
+local save, and mount the image with write access. Move the pointer
+outside the viewport before capturing.
+
+A repeated F31J capture with that wrapper and the authenticated save
+had RAM pose (13,13), direction 1. The native save probe matched all
+30,464 viewport pixels at light row 0, with zero nonuniform scaled
+blocks. The first capture still had the pointer over the floor and
+differed at 180 pixels. This check covers the initial saved frame
+only and does not establish movement or combat timing.
+
 The same Japanese save was compared over 11 paused frames, including
 the front-wall champion portrait. With the captured page 1 palette,
 all 335,104 viewport pixels matched and every 2× block was uniform.
