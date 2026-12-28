@@ -151,15 +151,29 @@ int nexus_v1_title_swtchr_object_execute(const uint8_t *source, size_t source_si
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     uint32_t destination, Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result);
 
+/* Execute the 00208598 work-area reset through the live SWTCHR pointer. */
+int nexus_v1_title_swtchr_reset(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size);
+
 /* Execute the timer-expiry branch of 00207A5C. Other timer states
  * require the caller to handle the remaining source routine. */
 int nexus_v1_title_swtchr_tick_expire(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result);
 
+/* Execute timer expiry with the native 00208598 reset. */
+int nexus_v1_title_swtchr_tick_expire_native(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size, uint32_t *result);
+
 /* Execute 00207C06. The callback runs 00207A5C on staged RAM.
  * A non-one result ends the loop. Exhausting the call budget rejects it. */
 int nexus_v1_title_swtchr_flush_execute(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    unsigned call_budget, Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result);
+
+/* Execute the flush loop, handling timer expiry and reset natively.
+ * The callback handles other 00207A5C paths. */
+int nexus_v1_title_swtchr_flush_native(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     unsigned call_budget, Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result);
 

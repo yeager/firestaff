@@ -506,7 +506,31 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 pc += 2
         raise ValueError("SWTCHR service execution budget exceeded")
 
-    def tick_expire(self):
+    def reset_work_area(self):
+        self.pr = 0xffffffff
+        pc = 0x00208598
+        for _ in range(1024):
+            if pc == 0xffffffff:
+                return
+            op = self.read(pc, 2)
+            high = op >> 8
+            if high in (0x89, 0x8b, 0x8d, 0x8f):
+                taken = self.t if high in (0x89, 0x8d) else not self.t
+                dest = pc + 4 + signed(op & 255, 8)*2 if taken else pc + (
+                    4 if high in (0x8d, 0x8f) else 2)
+                if high in (0x8d, 0x8f):
+                    self.plain(pc + 2)
+                pc = dest
+            elif op == 0x000b:
+                dest = self.pr
+                self.plain(pc + 2)
+                pc = dest
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR reset budget exceeded")
+
+    def tick_expire(self, execute_reset=False):
         self.pr = 0xffffffff
         pc = 0x00207a5c
         for _ in range(128):
@@ -528,7 +552,12 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 self.plain(pc + 2)
                 if dest == 0x00208598:
                     self.calls.append(dest)
-                    self.r[0] = 0x1234
+                    if execute_reset:
+                        saved_pr = self.pr
+                        self.reset_work_area()
+                        self.pr = saved_pr
+                    else:
+                        self.r[0] = 0x1234
                     pc += 4
                 else:
                     pc = dest
@@ -541,7 +570,7 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 pc += 2
         raise ValueError("SWTCHR expiry budget exceeded")
 
-    def flush_service(self, responses):
+    def flush_service(self, responses, execute_expiry=False):
         self.pr = 0xffffffff
         pc = 0x00207c06
         remaining = iter(responses)
@@ -560,7 +589,17 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 self.plain(pc + 2)
                 if dest == 0x00207a5c:
                     self.calls.append(dest)
-                    self.r[0] = next(remaining)
+                    if execute_expiry:
+                        address = self.read(0x00209640, 4)
+                        if self.read(address + 60, 4) == 1:
+                            saved_pr = self.pr
+                            self.r[0] = self.tick_expire(execute_reset=True)
+                            self.pr = saved_pr
+                        else:
+                            self.write(address + 60, 4, 1)
+                            self.r[0] = 1
+                    else:
+                        self.r[0] = next(remaining)
                     pc += 4
                 else:
                     pc = dest
@@ -835,6 +874,16 @@ def main():
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t a,Nexus_V1_SwtchrRamInvoke cb,'
             'void *ctx,Nexus_V1_SwtchrCall *next,uint32_t *r) {'
             'return nexus_v1_title_swtchr_record_execute_native(s,n,h,hs,l,ls,a,cb,ctx,next,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_flush_native(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,unsigned budget,Nexus_V1_SwtchrObjectInvoke cb,'
+            'void *ctx,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_flush_native(s,n,h,hs,l,ls,budget,cb,ctx,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_expire_native(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_tick_expire_native(s,n,h,hs,l,ls,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_reset(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls) {'
+            'return nexus_v1_title_swtchr_reset(s,n,h,hs,l,ls); }\n'
             '__attribute__((visibility("default"))) int swtchr_expire(const uint8_t *s,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,Nexus_V1_SwtchrObjectInvoke cb,'
             'void *ctx,uint32_t *r) {'
@@ -1841,6 +1890,26 @@ def main():
                             f"{[(i, a, b) for i, (a, b) in enumerate(zip(ram, machine.low)) if a != b][:30]}; high="
                             f"{[(i, a, b) for i, (a, b) in enumerate(zip(hr, machine.high)) if a != b][:30]}")
             print("PASS: SWTCHR object pools and service routing against retail SH-2")
+            reset = lib.swtchr_reset
+            reset.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                              ctypes.c_void_p, ctypes.c_size_t]
+            for address in (0x00280000, 0x06080000):
+                seed = bytearray(before)
+                seed[0x10:0x10+len(swtchr)] = swtchr
+                seed[0x9640:0x9644] = address.to_bytes(4, "big")
+                high_case = bytearray(high_seed)
+                machine = SwtchrStatusMachine(seed, high_case)
+                machine.reset_work_area()
+                ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                if (not reset(swtchr, len(swtchr), hr, len(hr), ram, len(ram)) or
+                    bytes(ram) != machine.low or bytes(hr) != machine.high):
+                    diff = [(i, ram[i], machine.low[i]) for i in range(len(ram))
+                            if ram[i] != machine.low[i]][:20]
+                    hdiff = [(i, hr[i], machine.high[i]) for i in range(len(hr))
+                             if hr[i] != machine.high[i]][:20]
+                    raise ValueError(f"SWTCHR reset differs from retail SH-2: {diff}/{hdiff}")
+            print("PASS: SWTCHR work-area reset against retail SH-2")
             expire = lib.swtchr_expire
             expire.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
                 ctypes.c_void_p, ctypes.c_size_t, object_invoke_type, ctypes.c_void_p,
@@ -1873,6 +1942,25 @@ def main():
                     if (not ok or result.value != expected or bytes(ram) != machine.low or
                         bytes(hr) != machine.high or calls != machine.calls):
                         raise ValueError("SWTCHR expiry differs from retail SH-2")
+            native_expire = lib.swtchr_expire_native
+            native_expire.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_uint32)]
+            for address in (0x00280000, 0x06080000):
+                seed = bytearray(before)
+                seed[0x10:0x10+len(swtchr)] = swtchr
+                seed[0x9640:0x9644] = address.to_bytes(4, "big")
+                high_case = bytearray(high_seed)
+                storage = seed if address < 0x06000000 else high_case
+                storage[0x8003c:0x80040] = (1).to_bytes(4, "big")
+                machine = SwtchrStatusMachine(seed, high_case)
+                expected = machine.tick_expire(execute_reset=True)
+                ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                result = ctypes.c_uint32()
+                if (not native_expire(swtchr, len(swtchr), hr, len(hr), ram, len(ram), ctypes.byref(result)) or
+                    result.value != expected or bytes(ram) != machine.low or bytes(hr) != machine.high):
+                    raise ValueError("SWTCHR native expiry and reset differ from retail SH-2")
+            print("PASS: SWTCHR native expiry and reset composition against retail SH-2")
             print("PASS: SWTCHR timer expiry against retail SH-2")
             flush = lib.swtchr_flush
             flush.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
@@ -1909,6 +1997,33 @@ def main():
                                   None, ctypes.byref(result)) or bytes(ram) != seed or
                             bytes(hr) != high_case or result.value != 0xabcdef01):
                             raise ValueError("SWTCHR flush budget published state")
+            native_flush = lib.swtchr_flush_native
+            native_flush.argtypes = flush.argtypes
+            for address in (0x00280000, 0x06080000):
+                seed = bytearray(before)
+                seed[0x10:0x10+len(swtchr)] = swtchr
+                seed[0x9640:0x9644] = address.to_bytes(4, "big")
+                high_case = bytearray(high_seed)
+                storage = seed if address < 0x06000000 else high_case
+                storage[0x8003c:0x80040] = (1).to_bytes(4, "big")
+                machine = SwtchrStatusMachine(seed, high_case)
+                expected = machine.flush_service((), execute_expiry=True)
+                ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                calls = []
+                @object_invoke_type
+                def continuing_call(_ctx, event, packet, hp, lp, result):
+                    calls.append(event.contents.target)
+                    target_ram = hp if address >= 0x06000000 else lp
+                    ctypes.memmove(target_ram + 0x8003c, (1).to_bytes(4, "big"), 4)
+                    result[0] = 1
+                    return 1
+                result = ctypes.c_uint32()
+                if (not native_flush(swtchr, len(swtchr), hr, len(hr), ram, len(ram), 2,
+                    continuing_call, None, ctypes.byref(result)) or result.value != expected or
+                    bytes(ram) != machine.low or bytes(hr) != machine.high or calls != [0x00207a5c]):
+                    raise ValueError("SWTCHR native flush differs from retail SH-2")
+            print("PASS: SWTCHR native flush, expiry and reset against retail SH-2")
             print("PASS: SWTCHR flush loop and bounded rollback against retail SH-2")
             objects = lib.swtchr_objects
             objects.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,

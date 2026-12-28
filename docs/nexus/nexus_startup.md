@@ -6694,3 +6694,16 @@ pointers. The 00207A5C work remains delegated.
 or less. It stores the decremented value before calling 00208598 and returns
 three. Continuing timers and the zero-timer path remain outside this
 function. Retail SH-2 comparisons cover expiry and signed wraparound.
+
+`nexus_v1_title_swtchr_reset` implements the 00208598 work-area reset.
+It preserves the two bytes skipped by the source loop and resets the
+scattered fields at their source offsets. The verifier compares the
+entire work RAM images against retail SH-2 execution.
+`nexus_v1_title_swtchr_tick_expire_native` connects this reset to the
+supported timer-expiry branch and verifies the combined execution.
+
+`nexus_v1_title_swtchr_flush_native` connects the flush loop to native
+timer expiry and work-area reset. The host callback handles continuing
+and zero-timer paths. The combined verifier uses a controlled callback
+to reach expiry on a subsequent iteration and compares both RAM images
+with the retail instruction execution.

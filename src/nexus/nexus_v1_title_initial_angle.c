@@ -686,6 +686,37 @@ fail:
     return 0;
 }
 
+int nexus_v1_title_swtchr_reset(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size)
+{
+    static const unsigned offsets[] = {
+        48, 60, 76, 80, 84, 88, 0x304, 0x30c, 0x328, 0x338, 0x348, 0x360, 0x1dc, 0x1e0
+    };
+    uint64_t hash = UINT64_C(1469598103934665603);
+    uint8_t *area;
+    uint32_t address;
+    if (source_size != 38640u || high_size != 0x100000u || low_size != 0x100000u ||
+        !angle_separate(source, source_size, high_ram, high_size) ||
+        !angle_separate(source, source_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        memcmp(low_ram + 0x8598, source + 0x8588, 0x78) ||
+        memcmp(low_ram + 0x8644, source + 0x8634, 16)) return 0;
+    for (size_t i = 0; i < source_size; ++i) {
+        hash ^= source[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0xdb4e26f74a83c107)) return 0;
+    address = angle_long(low_ram + 0x9640);
+    if ((address & 3) || !(area = angle_mapped_bytes(high_ram, low_ram, address, 0x364))) return 0;
+    memset(area, 0, 23);
+    memset(area + 24, 0, 23);
+    angle_put_long(area + 52, UINT32_MAX);
+    angle_put_long(area + 56, UINT32_MAX);
+    for (size_t i = 0; i < sizeof(offsets) / sizeof(offsets[0]); ++i)
+        angle_put_long(area + offsets[i], 0);
+    return 1;
+}
+
 int nexus_v1_title_swtchr_tick_expire(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result)
@@ -730,6 +761,31 @@ fail:
     free(high);
     free(low);
     return 0;
+}
+
+typedef struct {
+    const uint8_t *source;
+    size_t size;
+} AngleSwtchrResetBridge;
+
+static int angle_swtchr_reset_bridge(void *context, const Nexus_V1_SwtchrCall *call,
+    const uint8_t *packet, uint8_t *high, uint8_t *low, uint32_t *result)
+{
+    const AngleSwtchrResetBridge *bridge = context;
+    (void)packet;
+    if (!bridge || call->target != 0x00208598u ||
+        !nexus_v1_title_swtchr_reset(bridge->source, bridge->size, high, 0x100000u, low, 0x100000u))
+        return 0;
+    *result = 0;
+    return 1;
+}
+
+int nexus_v1_title_swtchr_tick_expire_native(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size, uint32_t *result)
+{
+    AngleSwtchrResetBridge bridge = { source, source_size };
+    return nexus_v1_title_swtchr_tick_expire(source, source_size, high_ram, high_size,
+        low_ram, low_size, angle_swtchr_reset_bridge, &bridge, result);
 }
 
 int nexus_v1_title_swtchr_flush_execute(const uint8_t *source, size_t source_size,
@@ -778,6 +834,41 @@ fail:
     free(high);
     free(low);
     return 0;
+}
+
+typedef struct {
+    const uint8_t *source;
+    size_t size;
+    Nexus_V1_SwtchrObjectInvoke invoke;
+    void *context;
+} AngleSwtchrFlushBridge;
+
+static int angle_swtchr_flush_bridge(void *context, const Nexus_V1_SwtchrCall *call,
+    const uint8_t *packet, uint8_t *high, uint8_t *low, uint32_t *result)
+{
+    const AngleSwtchrFlushBridge *bridge = context;
+    uint8_t *timer;
+    uint32_t address, value;
+    if (!bridge || call->target != 0x00207a5cu) return 0;
+    address = angle_long(low + 0x9640);
+    if ((address & 3) || !(timer = angle_mapped_bytes(high, low, address, 64))) return 0;
+    value = angle_long(timer + 60);
+    if (value) {
+        uint32_t decremented = value - 1;
+        if (!decremented || decremented >= UINT32_C(0x80000000))
+            return nexus_v1_title_swtchr_tick_expire_native(bridge->source, bridge->size,
+                high, 0x100000u, low, 0x100000u, result);
+    }
+    return bridge->invoke && bridge->invoke(bridge->context, call, packet, high, low, result);
+}
+
+int nexus_v1_title_swtchr_flush_native(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    unsigned call_budget, Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result)
+{
+    AngleSwtchrFlushBridge bridge = { source, source_size, invoke, context };
+    return nexus_v1_title_swtchr_flush_execute(source, source_size, high_ram, high_size,
+        low_ram, low_size, call_budget, angle_swtchr_flush_bridge, &bridge, result);
 }
 
 typedef struct {
