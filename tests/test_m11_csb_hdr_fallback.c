@@ -4,11 +4,40 @@
 #include "../src/engine/m11_csb_hdr_display.h"
 #include "../src/engine/m11_csb_pq.h"
 #include "../src/engine/m11_dm1_pq.h"
+#include "../src/engine/m11_dm1_pq_gpu.h"
 #include "../src/engine/m11_csb_pq_threads.h"
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+static int check_upload_pitch(void)
+{
+    enum { W=65, H=3, ALIGNED=128 };
+    uint16_t src[W*H*4];
+    uint32_t tight[W*H], padded[ALIGNED*H];
+    static M11_PQTable table;
+    if (m11_pq_upload_pitch("metal",W)!=W ||
+        m11_pq_upload_pitch("direct3d12",W)!=ALIGNED ||
+        m11_pq_upload_pitch(NULL,3840)!=3840) return 0;
+    for (int i=0;i<W*H;++i) {
+        src[4*i]=(uint16_t)(0x3000+i);
+        src[4*i+1]=0x3c00;
+        src[4*i+2]=0x3800;
+        src[4*i+3]=0x3c00;
+    }
+    memset(padded,0,sizeof(padded));
+    m11_pq_prepare(&table,203.0f);
+    m11_pq_pack(&table,src,tight,W,H,m11_pq_upload_pitch("metal",W));
+    m11_pq_pack(&table,src,padded,W,H,m11_pq_upload_pitch("direct3d12",W));
+    for (int y=0;y<H;++y) {
+        if (memcmp(tight+y*W,padded+y*ALIGNED,W*sizeof(*tight))) return 0;
+        for (int x=W;x<ALIGNED;++x) if (padded[y*ALIGNED+x]) return 0;
+    }
+    return 1;
+}
+#endif
 
 static int check_pq_staging(void)
 {
@@ -165,7 +194,11 @@ int main(int argc, char **argv)
     float viewport[2 * 2 * 4] = {0};
     uint16_t half[2 * 2 * 4] = {0};
     int w = 0, h = 0, result = 1;
-    if (!check_display_properties() || !check_pq_staging() || !check_pq_page_layout() ||
+    if (
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+        !check_upload_pitch() ||
+#endif
+        !check_display_properties() || !check_pq_staging() || !check_pq_page_layout() ||
         !check_pq_parallel()) return 1;
     memset(page, 127, sizeof(page));
     int native=argc==2 && !strcmp(argv[1],"--native");

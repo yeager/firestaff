@@ -74,6 +74,7 @@ static void verify_blits(M11_PQDisplay *pq)
     assert(!m11_pq_stage(pq,&pq->center,center,3841,1));
     assert(m11_pq_stage(pq,&pq->center,center,2,2));
     assert(m11_pq_stage(pq,&pq->sides,center,2,2));
+    assert(pq->center.pitch==m11_pq_upload_pitch(SDL_GetGPUDeviceDriver(device),2));
     SDL_GPUTextureCreateInfo targetInfo={0};
     targetInfo.type=SDL_GPU_TEXTURETYPE_2D;
     targetInfo.format=SDL_GPU_TEXTUREFORMAT_R10G10B10A2_UNORM;
@@ -125,6 +126,13 @@ int main(void)
 {
 #if SDL_VERSION_ATLEAST(3, 4, 0)
     static M11_PQDisplay pq;
+    /* Metal 3.4.14 reads tightly packed upload rows. Other drivers retain
+     * the D3D12-compatible alignment, including widths just over a boundary. */
+    assert(m11_pq_upload_pitch("metal",2)==2);
+    assert(m11_pq_upload_pitch("metal",65)==65);
+    assert(m11_pq_upload_pitch("direct3d12",2)==64);
+    assert(m11_pq_upload_pitch("direct3d12",65)==128);
+    assert(m11_pq_upload_pitch(NULL,3840)==3840);
     if (!SDL_Init(SDL_INIT_VIDEO)) return 77;
     SDL_Window *window=SDL_CreateWindow("PQ readback",320,200,SDL_WINDOW_HIDDEN);
     SDL_Renderer *renderer=window?SDL_CreateGPURenderer(NULL,window):NULL;

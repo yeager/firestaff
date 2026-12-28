@@ -93,3 +93,15 @@ The staging layout regression also uses distinct RGB channels, an offset
 viewport touching the right and bottom edges, and destination sentinels.
 It checks channel placement, forced opaque alpha and rejection without
 writes for invalid bounds or insufficient capacity.
+
+## Metal upload rows
+
+SDL 3.4.14's Metal GPU upload uses the destination width for the
+source row stride. The shared PQ staging path therefore packs Metal
+rows tightly and retains 256-byte alignment on other drivers. The
+upload descriptor uses the stored pitch.
+
+The CPU regression compares tight and padded 65-pixel rows. The GPU
+readback test exercises a two-row texture and detects the mismatch on
+Metal. The local host has no Metal device, so the macOS CI run is
+needed to verify that backend.
