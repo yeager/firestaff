@@ -14973,3 +14973,9 @@ at 3840x2160 native and 115.88/109.50 ms at 7680x2160 with 70% scene
 scale. The controlled corridor has no moving camera or actors. These
 synchronous samples exclude SDL composition and do not establish real-time
 performance on other GPUs.
+
+## CSB D1L map-1 stair viewport
+
+The original-media route test checks the stair at map 1 (17,1,E). All
+30,464 indexed pixels match the Tsugaru reference. The controlled pose
+verifies the view after transition, without proving traversal.
