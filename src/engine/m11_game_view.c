@@ -77106,6 +77106,8 @@ static int m11_draw_creature_sprite_source_anchored(
             expectedHeight = graphic == 622 ? 76 : 80;
         } else if (creatureType == DM1_CREATURE_ROCKPILE) {
             expectedHeight = graphic == 606 ? 64 : 43;
+        } else if (creatureType == DM1_CREATURE_BLACK_FLAME) {
+            expectedHeight = graphic == 618 ? 99 : 80;
         } else if (creatureType == DM1_CREATURE_GHOST) {
             expectedHeight = graphic == 608 ? 93 : 83;
         } else if (creatureType == DM1_CREATURE_WATER_ELEMENTAL) {

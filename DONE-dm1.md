@@ -1,3 +1,10 @@
+## PC34 centred Black Flame
+
+The [map 12 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-black-flame-projection)
+matches six resting views against DOSBox-X. Original and Modern now
+follow the individual attack and reflection bits. The progressive
+tests verify the surviving plate pixels in all twelve views.
+
 ## PC34 centred Ghost
 
 The [map 3 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-ghost-projection)

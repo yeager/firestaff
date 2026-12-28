@@ -1,4 +1,5 @@
 # Unreleased development notes
+- DM1 PC 3.4 positions Black Flames directly ahead at the original height and shows their individual attack and reflection changes.
 - DM1 PC 3.4 corrects the position and reflections of Ghosts directly ahead, including claw strikes in teleporters. Modern Ghosts now have thin, trailing green wisps and eight hooked fingers.
 - DM1 Modern keeps the map 3 Rockpile in 3D during attacks from the eastward and southward approaches.
 - DM1 PC 3.4 positions Rockpiles at the original height and shows the lightning strike even without a global attack cue.

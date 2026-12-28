@@ -264,6 +264,10 @@ check the G630 robe under other light levels. Map 8 LIGHT0 single
 casts are covered. Several map 8 views still use the original sprite
 fallback.
 
+Check Black Flame G618 against retail combat. The [map 12 plate](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-black-flame-projection)
+needs a 3D silhouette that stays behind its near rim and covers its
+centre without hiding surviving floor pixels.
+
 Compare the Ghost’s G608 claw strike with retail combat and check
 the thin wisps in dim light at D3. The [centred comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-ghost-projection)
 covers four retail resting views and host strikes on maps 3 and 7.

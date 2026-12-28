@@ -5825,7 +5825,7 @@ static int front_pose_check(M11_GameViewState *s,const char *archive,
     static uint8_t original[320*200],sprite[112*80*4],writers[224*136];
     uint8_t palette6[256][3],palette[256][3];
     if(!creature_approach(s,archive,indexed,v->map,v->x,v->y,v->camera))return 0;
-    int rock=type==7,fallback=rock && d==2;
+    int rock=type==7,fallback=(rock && d==2) || type==11;
     int ai=0;
     while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=v->group)ai++;
     if(ai==s->world.creatureAICount || s->world.creatureAI[ai].groupCells!=0xff)return 0;
@@ -5860,6 +5860,19 @@ static int front_pose_check(M11_GameViewState *s,const char *archive,
                                     attack?views->attackH:views->restH,original,sprite,writers,w,h,palette,
                                     v->opaque[attack],v->lit[attack],
                                     attack?0:v->retail[mirror]))return 0;
+        if(type==11){
+            /* The larger flame obscures more of the plate. Check surviving
+             * F0108 writes even when their colour matches the old floor. */
+            static const unsigned visible[3][4]={{434,434,320,316},{178,177,140,139},{79,79,63,63}};
+            static uint8_t planes[224*136],marks[224*136];
+            if(!M11_GameView_CopyDm1ModernPlanes(s,planes,marks,sizeof(marks)))return 0;
+            unsigned total=0;
+            for(unsigned i=0;i<sizeof(marks);i++)if(marks[i]){
+                if(writers[i] || marks[i]!=indexed[(33+i/224)*320+i%224])return 0;
+                total++;
+            }
+            if(total!=visible[d][k])return 0;
+        }
         if(type==20 && !d && !attack){
             /* G651 after map 10 replaces slots 9 and 10. */
             unsigned navy=0,blue=0,rim=0;
@@ -6022,6 +6035,20 @@ static int ghost_pose_check(M11_GameViewState *s,const char *archive,
         {3,32,30,17,3,98,105,28,36,40,806,808,{77,87},{77,78},{0xd2384a43u,0}}
     };
     for(int d=0;d<3;d++)if(!front_pose_check(s,archive,indexed,rgba,8,d,views))return 0;
+    return 1;
+}
+
+/* Map 12 GROUP 129. DOSBox-X captured both resting orientations
+ * at each distance. Preserve indexed ownership on this pressure plate. */
+static int black_flame_pose_check(M11_GameViewState *s,const char *archive,
+                                  uint8_t *indexed,uint8_t *rgba)
+{
+    static const FrontView views[]={
+        {12,129,14,4,0,80,152,64,80,99,617,618,{2023,3743},{543,1136},{0x5e081016u,0x9c5d3f7eu}},
+        {12,129,14,5,0,91,122,42,52,65,827,829,{861,1627},{240,484},{0x4715c9a9u,0x2a5ea7b9u}},
+        {12,129,14,6,0,98,106,28,35,43,826,828,{395,717},{33,156},{0xa5f5834au,0xb350c2aeu}}
+    };
+    for(int d=0;d<3;d++)if(!front_pose_check(s,archive,indexed,rgba,11,d,views))return 0;
     return 1;
 }
 
@@ -10543,6 +10570,7 @@ int main(void)
     if(!skeleton_pose_check(&view,archive,indexed,rgba))goto done;
     if(!armour_pose_check(&view,archive,indexed,rgba))goto done;
     if(!ghost_pose_check(&view,archive,indexed,rgba))goto done;
+    if(!black_flame_pose_check(&view,archive,indexed,rgba))goto done;
     if(!rockpile_pose_check(&view,archive,indexed,rgba))goto done;
     if(!water_elemental_pose_check(&view,archive,indexed,rgba))goto done;
     if(!trolin_pose_check(&view,archive,indexed,rgba))goto done;

@@ -21,12 +21,12 @@ static inline int m11_dm1_pc34_center_lane(const M11_GameViewState *s,
         y==s->world.party.mapY+(depth+1)*dy[dir];
 }
 
-/* I34E G0219:1664–1665,1687. F0115:5321–5344 has no side or rear
+/* I34E G0219:1664–1665,1668,1687. F0115:5321–5344 has no side or rear
  * bitmap for these single-creature projections. */
 static inline int m11_dm1_pc34_front_only(int type)
 {
     return type==DM1_CREATURE_ROCKPILE || type==DM1_CREATURE_GHOST ||
-           type==DM1_CREATURE_WATER_ELEMENTAL;
+           type==DM1_CREATURE_BLACK_FLAME || type==DM1_CREATURE_WATER_ELEMENTAL;
 }
 
 /* These species share the indexed ACTIVE selection in both Modern
@@ -40,8 +40,8 @@ static inline int m11_dm1_pc34_center_pose(const M11_GameViewState *s,
         m11_dm1_pc34_center_lane(s,x,y,depth);
 }
 
-/* DUNGEON.C:686,691 and F0115:5529–5533. G605 never flips.
- * G606, both Ghost poses and both Water Elemental poses can.
+/* DUNGEON.C:686,691,699 and F0115:5529–5533. G605 never flips.
+ * G606 and both poses for Ghosts, Black Flames and Water Elementals can.
  * G0219:1687 provides no side view of the pool. Keep its long
  * axis across the screen even on maps without an ACTIVE slot. */
 static inline void m11_dm1_pc34_front_pose(Dm1ModernPrimitive *p,
@@ -50,7 +50,7 @@ static inline void m11_dm1_pc34_front_pose(Dm1ModernPrimitive *p,
     int g=draw->graphicsId;
     p->sourceCreatureFacing=(uint8_t)((camera+2)&3);
     p->creatureAttack=(float)(g==606 || g==804 || g==805 || g==608 || g==808 || g==809 ||
-                              g==652 || g==896 || g==897);
+                              g==618 || g==828 || g==829 || g==652 || g==896 || g==897);
     p->sourceOituProfileMirror=(uint8_t)draw->mirrored;
 }
 

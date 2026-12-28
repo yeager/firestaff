@@ -513,6 +513,45 @@ the member on portal 93 strikes during four sampled frames. The
 39 original pixels behind the nearer wall stay hidden. No retail
 strike or independent retail turn timing was measured.
 
+## Centred Black Flame projection
+
+Map 12 GROUP 129 occupies (14,3). I34E G0219 line 1668 assigns
+coordinate set 1. DUNGEON.C line 699 supplies flags `0x0225`.
+F0115 lines 5321–5344 and 5529–5533 select G617 or G618 from the
+ACTIVE attack bit. Both images reflect with bit 6. Neither has a
+side or rear image. The cell 4 bottoms are inclusive at full-page
+rows 152, 122 and 106.
+
+Repeat the illuminated DOSBox-X comparison above with map 12 in
+slot 0 and GROUP 129 facing north. Face north in column 14. The D1
+diagnostic copy had MD5 `a4a97791c361176fee4ec94a1cdeff82`. Both
+orientations at each distance matched every opaque source sample
+without translation. The frame numbers are local to each capture.
+
+| Camera | Resting image and origin | Size | Opaque pixels | Retail frame, ordinary / reflected |
+| --- | --- | --- | --- | --- |
+| (14,4,N) | G617 at 80,73 | 64×80 | 2,023 | 13 / 15 |
+| (14,5,N) | G827 at 91,71 | 42×52 | 861 | 13 / 14 |
+| (14,6,N) | G826 at 98,72 | 28×35 | 395 | 14 / 15 |
+
+The old centred G617 was one row high. The previous D2 image had
+53 rows and 899 opaque samples. Even after translation 210 differed
+from the ordinary retail frame. F0129 sampling of the native image
+restores the original D2 and D3 masks. Side lanes retain their
+existing projection.
+
+After controlled host entry with TIGGY at (14,4,N), four idle
+ticks reflected G617 and eight selected G618 with no global attack
+cue. The attack starts at row 54. Its D2 and D3 images, G829 and
+G828, start at rows 58 and 64. No retail attack was captured.
+
+Modern keeps the indexed image on this pressure plate. The D1
+plate retains 434 F0108 samples at rest and 320 or 316 during the
+strike, depending on reflection. A trial mesh extended below the
+near edge of the plate. A safe replacement needs to preserve the
+overlap in both directions. The tests check final plate and creature
+writers separately for all twelve poses.
+
 ## Regression scope
 
 `test_dm1_v1_creature_render_pc34_compat_integration` checks both
@@ -533,5 +572,5 @@ Both map 11 views leave six G654 texels behind the flask. The
 verify both Ruster and Demon orientations against walls. The retail
 comparisons cover the centred Ruster, the visible Pain Rat poses
 and the illuminated Stone Golem, Skeleton, Animated Armour and Trolin
-views above, plus the Water Elemental pool and resting Rockpile and Ghost. The ultrawide
-extensions are host-only.
+views above, plus the Water Elemental pool and resting Rockpile, Ghost
+and Black Flame. The ultrawide extensions are host-only.
