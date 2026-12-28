@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- CSB Modern refines the Sceptre of Lyf and supports opt-in native HDR10 PQ output on compatible displays.
+
+- CSB resolves owned kinetic projectile chains through their source attack records.
+
 - CSB Modern reads only the world regions on eligible HDR panoramic frames.
 - CSB Modern restores G546 rock fractures and uses a lighter distance model.
 
