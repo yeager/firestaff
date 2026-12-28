@@ -6612,3 +6612,18 @@ the descriptor code. It reads the supplied 25890008 status word and
 delegates an asserted bit-five error to the live vector at 0600026C.
 The verifier executes the retail routine with clear and asserted status
 bits and compares its return value and error transfer.
+
+The descriptor path at 00200064 initializes the owner and status globals
+after the interrupt check. `nexus_v1_title_swtchr_descriptor_begin`
+resolves the call to 002036BC. The resolver reads the live table at
+0020961C, checks the type and callback, and returns either the service
+call at 00205076 or the -8 error transfer to 00204660.
+After the service returns, the descriptor resume resolves the status
+call with -9 for a negative result or zero for success.
+
+`nexus_v1_title_swtchr_status` applies the source's status remapping,
+stores the status in the live descriptor and invokes its callback when
+present. Both RAM images are staged. The SH-2 verifier checks these
+boundaries with low and high RAM tables and different status values.
+The host still needs to execute the service at 00205076 and the rest of
+the descriptor routine before returning a descriptor to the overlay entry.

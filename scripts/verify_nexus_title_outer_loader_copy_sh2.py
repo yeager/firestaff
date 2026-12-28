@@ -229,6 +229,127 @@ class SwtchrIrqMachine(SwtchrEntryMachine):
         raise ValueError("SWTCHR IRQ instruction budget exceeded")
 
 
+class SwtchrDescriptorMachine(SwtchrEntryMachine):
+    def begin(self, descriptor, owner, status):
+        self.r[4:6] = [descriptor, owner]
+        pc = 0x00200064
+        for _ in range(64):
+            if pc == 0x00200090:
+                return (self.r[3], self.r[4], 0, 0)
+            op = self.read(pc, 2)
+            if op >> 12 == 11:
+                dest = pc + 4 + signed(op & 4095, 12)*2
+                if dest != 0x002001e6:
+                    raise ValueError("Unexpected descriptor call")
+                self.plain(pc + 2)
+                irq = SwtchrIrqMachine(self.low, self.high, status)
+                self.r[0] = irq.check(0xffffffff)
+                self.calls.extend(irq.calls)
+                pc += 4
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR descriptor instruction budget exceeded")
+
+    def resolve(self, argument):
+        self.r[4] = argument
+        pc = 0x002036bc
+        for _ in range(64):
+            if pc == 0x002036fe:
+                self.plain(pc + 2)
+                return (self.r[3], *self.r[4:7])
+            if pc == 0x0020370c:
+                return (0x00204660, self.r[4], 0, 0)
+            op = self.read(pc, 2)
+            high = op >> 8
+            if high in (0x89, 0x8b):
+                taken = self.t if high == 0x89 else not self.t
+                pc = pc + 4 + signed(op & 255, 8)*2 if taken else pc + 2
+            elif op >> 12 == 10:
+                dest = pc + 4 + signed(op & 4095, 12)*2
+                self.plain(pc + 2)
+                pc = dest
+            elif op == 0x8801:
+                self.t = self.r[0] == 1
+                pc += 2
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR descriptor resolution budget exceeded")
+
+    def resume_descriptor(self, result):
+        self.r[0] = result
+        pc = 0x00203702
+        for _ in range(32):
+            if pc == 0x0020370c:
+                return (0x00204660, self.r[4], 0, 0)
+            if pc == 0x00203716:
+                self.plain(pc + 2)
+                return (self.r[2], self.r[4], 0, 0)
+            op = self.read(pc, 2)
+            if op == 0x4e11:
+                self.t = signed(self.r[14], 32) >= 0
+                pc += 2
+            elif op >> 8 in (0x89, 0x8b):
+                taken = self.t if op >> 8 == 0x89 else not self.t
+                pc = pc + 4 + signed(op & 255, 8)*2 if taken else pc + 2
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR descriptor return budget exceeded")
+
+
+class SwtchrStatusMachine(SwtchrEntryMachine):
+    def __init__(self, low, high):
+        super().__init__(low, bytearray(high), 0)
+
+    def write(self, address, size, value):
+        if 0x060ff000 <= address <= 0x060ff100 - size:
+            super().write(address, size, value)
+        elif 0x06000000 <= address <= 0x06100000 - size:
+            offset = address - 0x06000000
+            self.high[offset:offset+size] = value.to_bytes(size, "big")
+        else:
+            super().write(address, size, value)
+
+    def check_status(self, requested):
+        self.r[4], self.pr = requested, 0xffffffff
+        pc = 0x00204660
+        for _ in range(128):
+            if pc == 0xffffffff:
+                return self.r[0]
+            op = self.read(pc, 2)
+            high = op >> 8
+            if high in (0x89, 0x8b, 0x8d, 0x8f):
+                taken = self.t if high in (0x89, 0x8d) else not self.t
+                dest = pc + 4 + signed(op & 255, 8)*2 if taken else pc + (
+                    4 if high in (0x8d, 0x8f) else 2)
+                if high in (0x8d, 0x8f):
+                    self.plain(pc + 2)
+                pc = dest
+            elif high == 0x88:
+                self.t = self.r[0] == signed(op & 255, 8) & 0xffffffff
+                pc += 2
+            elif op >> 12 == 10:
+                dest = pc + 4 + signed(op & 4095, 12)*2
+                self.plain(pc + 2)
+                pc = dest
+            elif op & 0xf0ff == 0x400b:
+                dest = self.r[(op >> 8) & 15]
+                self.pr = pc + 4
+                self.plain(pc + 2)
+                self.calls.append((dest, self.r[4], self.r[5], 0))
+                pc += 4
+            elif op == 0x000b:
+                dest = self.pr
+                self.plain(pc + 2)
+                pc = dest
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR status instruction budget exceeded")
+
+
 class SystemCall(ctypes.Structure):
     _fields_ = [(name, ctypes.c_uint32) for name in ("service", "r4", "r5")] + [
         ("arguments", ctypes.c_uint)]
@@ -338,6 +459,19 @@ def main():
             'const uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint16_t w,'
             'Nexus_V1_SwtchrInvoke cb,void *ctx,uint32_t *r) {'
             'return nexus_v1_title_swtchr_irq_check(s,n,h,hs,l,ls,w,cb,ctx,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_begin(const uint8_t *s,size_t n,'
+            'const uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t d,uint32_t o,uint16_t w,'
+            'Nexus_V1_SwtchrInvoke cb,void *ctx,Nexus_V1_SwtchrCall *next) {'
+            'return nexus_v1_title_swtchr_descriptor_begin(s,n,h,hs,l,ls,d,o,w,cb,ctx,next); }\n'
+            '__attribute__((visibility("default"))) int swtchr_resolve(const uint8_t *s,size_t n,'
+            'const uint8_t *h,size_t hs,const uint8_t *l,size_t ls,uint32_t a,Nexus_V1_SwtchrCall *next) {'
+            'return nexus_v1_title_swtchr_descriptor_resolve(s,n,h,hs,l,ls,a,next); }\n'
+            '__attribute__((visibility("default"))) int swtchr_descriptor_resume(const uint8_t *s,'
+            'size_t n,uint32_t r,Nexus_V1_SwtchrCall *next) {'
+            'return nexus_v1_title_swtchr_descriptor_resume(s,n,r,next); }\n'
+            '__attribute__((visibility("default"))) int swtchr_status(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t r,Nexus_V1_SwtchrInvoke cb,'
+            'void *ctx,uint32_t *out) {return nexus_v1_title_swtchr_status(s,n,h,hs,l,ls,r,cb,ctx,out); }\n'
             '__attribute__((visibility("default"))) int boot_header(const uint8_t *s,size_t n,'
             'uint8_t *l,size_t z) { return nexus_v1_title_low_boot_header(s,n,l,z); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
@@ -982,6 +1116,94 @@ def main():
                     result.value != expected or calls != machine.calls or bytes(ram) != machine.low):
                     raise ValueError(f"SWTCHR IRQ differs for {status_word:04x}")
             print("PASS: SWTCHR interrupt check against retail SH-2")
+            begin = ctypes.CDLL(str(work / "native.so")).swtchr_begin
+            begin.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint16,
+                invoke_type, ctypes.c_void_p, ctypes.POINTER(SwtchrCall)]
+            for descriptor in (0x002005b0, 0x002005b8):
+                for status_word in (0, 0x20, 0xffff):
+                    seed = bytearray(before)
+                    seed[0x10:0x10+len(swtchr)] = swtchr
+                    machine = SwtchrDescriptorMachine(seed, high_seed, 0)
+                    expected = machine.begin(descriptor, 0x06010000, status_word)
+                    calls = []
+                    ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                    next_call = SwtchrCall()
+                    if (not begin(swtchr, len(swtchr), h, len(h), ram, len(ram), descriptor,
+                                  0x06010000, status_word, irq_call, None, ctypes.byref(next_call)) or
+                        bytes(ram) != machine.low or calls != machine.calls or
+                        tuple(getattr(next_call, key) for key in ("target", "r4", "r5", "r6")) != expected):
+                        raise ValueError("SWTCHR descriptor initialization differs from SH-2")
+            print("PASS: SWTCHR descriptor initialization against retail SH-2")
+            resolve = ctypes.CDLL(str(work / "native.so")).swtchr_resolve
+            resolve.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ctypes.POINTER(SwtchrCall)]
+            for table in (0x00280000, 0x06080000):
+                for kind, callback in ((0, 0), (1, 0), (0, 0x00290000), (1, 0x00290000)):
+                    seed = bytearray(before)
+                    seed[0x10:0x10+len(swtchr)] = swtchr
+                    seed[0x961c:0x9620] = table.to_bytes(4, "big")
+                    high_case = bytearray(high_seed)
+                    storage = seed if table < 0x06000000 else high_case
+                    offset = (table & 0x0fffffff) + 0x98
+                    offset -= 0x00200000 if table < 0x06000000 else 0x06000000
+                    storage[offset:offset+12] = (kind.to_bytes(4, "big") +
+                        (0x1234).to_bytes(4, "big") + callback.to_bytes(4, "big"))
+                    machine = SwtchrDescriptorMachine(seed, high_case, 0)
+                    expected = machine.resolve(0x002005b0)
+                    ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                    hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                    next_call = SwtchrCall()
+                    if (not resolve(swtchr, len(swtchr), hr, len(hr), ram, len(ram), 0x002005b0,
+                                    ctypes.byref(next_call)) or
+                        tuple(getattr(next_call, key) for key in ("target", "r4", "r5", "r6")) != expected):
+                        raise ValueError("SWTCHR descriptor resolution differs from SH-2")
+            print("PASS: SWTCHR live descriptor resolution against retail SH-2")
+            descriptor_resume = ctypes.CDLL(str(work / "native.so")).swtchr_descriptor_resume
+            descriptor_resume.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32,
+                ctypes.POINTER(SwtchrCall)]
+            for result in (0, 1, 0x7fffffff, 0x80000000, 0xffffffff):
+                seed = bytearray(before)
+                seed[0x10:0x10+len(swtchr)] = swtchr
+                machine = SwtchrDescriptorMachine(seed, high_seed, 0)
+                expected = machine.resume_descriptor(result)
+                next_call = SwtchrCall()
+                if (not descriptor_resume(swtchr, len(swtchr), result, ctypes.byref(next_call)) or
+                    tuple(getattr(next_call, key) for key in ("target", "r4", "r5", "r6")) != expected):
+                    raise ValueError("SWTCHR descriptor return differs from SH-2")
+            print("PASS: SWTCHR descriptor service return against retail SH-2")
+            status_fn = ctypes.CDLL(str(work / "native.so")).swtchr_status
+            status_fn.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, invoke_type, ctypes.c_void_p,
+                ctypes.POINTER(ctypes.c_uint32)]
+            for table in (0x00280000, 0x06080000):
+                for state in (0, 0xfffffff0, 0xfffffff2, 0xfffffff3):
+                    for requested in (0, 0xfffffff7, 0xfffffff8):
+                        seed = bytearray(before)
+                        seed[0x10:0x10+len(swtchr)] = swtchr
+                        seed[0x961c:0x9620] = table.to_bytes(4, "big")
+                        seed[0x963c:0x9640] = state.to_bytes(4, "big")
+                        high_case = bytearray(high_seed)
+                        storage = seed if table == 0x00280000 else high_case
+                        storage[0x800b8:0x800c0] = (0x00290000).to_bytes(4, "big") + (0x1234).to_bytes(4, "big")
+                        machine = SwtchrStatusMachine(seed, high_case)
+                        expected = machine.check_status(requested)
+                        ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                        hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                        calls = []
+                        @invoke_type
+                        def status_call(_ctx, event, _low, result):
+                            call = event.contents
+                            calls.append(tuple(getattr(call, key) for key in ("target", "r4", "r5", "r6")))
+                            result[0] = 0
+                            return 1
+                        result = ctypes.c_uint32()
+                        if (not status_fn(swtchr, len(swtchr), hr, len(hr), ram, len(ram), requested,
+                                          status_call, None, ctypes.byref(result)) or
+                            result.value != expected or bytes(ram) != machine.low or
+                            bytes(hr) != machine.high or calls != machine.calls):
+                            raise ValueError(f"SWTCHR status differs for {table:x}, {state:x}, {requested:x}")
+            print("PASS: SWTCHR status and callback against retail SH-2")
         if args.boot:
             boot = args.boot.read_bytes()
             if hashlib.sha256(boot).hexdigest() != "8a026f155af27cfd43a33b29f7da5b75ee7b09b2c4f016fc3be1ebb4787d20b6":

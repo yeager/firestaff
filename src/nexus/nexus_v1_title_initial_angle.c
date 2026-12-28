@@ -197,6 +197,150 @@ int nexus_v1_title_swtchr_irq_check(const uint8_t *source, size_t source_size,
     return 1;
 }
 
+int nexus_v1_title_swtchr_descriptor_begin(const uint8_t *source, size_t source_size,
+    const uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t descriptor, uint32_t owner, uint16_t status_word,
+    Nexus_V1_SwtchrInvoke invoke, void *context, Nexus_V1_SwtchrCall *next)
+{
+    uint8_t *stage;
+    uint32_t ignored;
+    if (!next || !source || source_size != 38640u || low_size != 0x100000u ||
+        !angle_separate(source, source_size, low_ram, low_size) ||
+        memcmp(low_ram + 0x64, source + 0x54, 0x18)) return 0;
+    stage = malloc(low_size);
+    if (!stage) return 0;
+    memcpy(stage, low_ram, low_size);
+    if (!nexus_v1_title_swtchr_irq_check(source, source_size, high_ram, high_size,
+            stage, low_size, status_word, invoke, context, &ignored)) {
+        free(stage);
+        return 0;
+    }
+    /* 0020007A..0020008A initializes the descriptor owner and status. */
+    angle_put_long(stage + 0x32dc, 0);
+    angle_put_long(stage + 0x32d8, owner);
+    angle_put_long(stage + 0x32d4, 0);
+    memcpy(low_ram, stage, low_size);
+    free(stage);
+    *next = (Nexus_V1_SwtchrCall){ 0x002036bcu, descriptor, 0, 0 };
+    return 1;
+}
+
+static int angle_mapped_long(const uint8_t *high, const uint8_t *low,
+    uint32_t address, uint32_t *value)
+{
+    if (address & 3) return 0;
+    if (address >= 0x00200000u && address <= 0x002ffffcu)
+        *value = angle_long(low + address - 0x00200000u);
+    else if (address >= 0x06000000u && address <= 0x060ffffcu)
+        *value = angle_long(high + address - 0x06000000u);
+    else return 0;
+    return 1;
+}
+
+int nexus_v1_title_swtchr_descriptor_resolve(const uint8_t *source, size_t source_size,
+    const uint8_t *high_ram, size_t high_size, const uint8_t *low_ram, size_t low_size,
+    uint32_t argument, Nexus_V1_SwtchrCall *next)
+{
+    uint64_t hash = UINT64_C(1469598103934665603);
+    uint32_t table, entry, type, callback, context;
+    if (!next || source_size != 38640u || high_size != 0x100000u ||
+        low_size != 0x100000u || !angle_separate(source, source_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        memcmp(low_ram + 0x36bc, source + 0x36ac, 0x20)) return 0;
+    for (size_t i = 0; i < source_size; ++i) {
+        hash ^= source[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0xdb4e26f74a83c107)) return 0;
+    table = angle_long(low_ram + 0x961c);
+    if (table > UINT32_MAX - 0xa0u) return 0;
+    entry = table + 0x98u;
+    if (!angle_mapped_long(high_ram, low_ram, entry + 8, &callback) ||
+        !angle_mapped_long(high_ram, low_ram, entry, &type)) return 0;
+    if (!callback || type != 1) {
+        *next = (Nexus_V1_SwtchrCall){ 0x00204660u, UINT32_C(0xfffffff8), 0, 0 };
+        return 1;
+    }
+    if (!angle_mapped_long(high_ram, low_ram, entry + 4, &context)) return 0;
+    *next = (Nexus_V1_SwtchrCall){ 0x00205076u, callback, argument, context };
+    return 1;
+}
+
+int nexus_v1_title_swtchr_descriptor_resume(const uint8_t *source, size_t source_size,
+    uint32_t service_result, Nexus_V1_SwtchrCall *next)
+{
+    uint64_t hash = UINT64_C(1469598103934665603);
+    if (!next || !source || source_size != 38640u) return 0;
+    for (size_t i = 0; i < source_size; ++i) {
+        hash ^= source[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0xdb4e26f74a83c107)) return 0;
+    *next = (Nexus_V1_SwtchrCall){ 0x00204660u,
+        service_result >= UINT32_C(0x80000000) ? UINT32_C(0xfffffff7) : 0u, 0, 0 };
+    return 1;
+}
+
+static int angle_mapped_put(uint8_t *high, uint8_t *low, uint32_t address, uint32_t value)
+{
+    if (address & 3) return 0;
+    if (address >= 0x00200000u && address <= 0x002ffffcu)
+        angle_put_long(low + address - 0x00200000u, value);
+    else if (address >= 0x06000000u && address <= 0x060ffffcu)
+        angle_put_long(high + address - 0x06000000u, value);
+    else return 0;
+    return 1;
+}
+
+int nexus_v1_title_swtchr_status(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t requested, Nexus_V1_SwtchrInvoke invoke, void *context, uint32_t *result)
+{
+    uint64_t hash = UINT64_C(1469598103934665603);
+    uint32_t status = requested, state, table, callback, argument, ignored = 0;
+    uint8_t *high, *low;
+    Nexus_V1_SwtchrCall call;
+    if (!result || !invoke || source_size != 38640u || high_size != 0x100000u ||
+        low_size != 0x100000u || !angle_separate(source, source_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        memcmp(low_ram + 0x4660, source + 0x4650, 0x30)) return 0;
+    for (size_t i = 0; i < source_size; ++i) {
+        hash ^= source[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0xdb4e26f74a83c107)) return 0;
+    high = malloc(high_size);
+    low = malloc(low_size);
+    if (!high || !low) goto fail;
+    memcpy(high, high_ram, high_size);
+    memcpy(low, low_ram, low_size);
+    state = angle_long(low + 0x963c);
+    if (state == UINT32_C(0xfffffff0)) status = UINT32_C(0xffffffe7);
+    else if (state == UINT32_C(0xfffffff2)) status = UINT32_C(0xfffffffe);
+    else if (state == UINT32_C(0xfffffff3)) status = UINT32_C(0xffffffe9);
+    table = angle_long(low + 0x961c);
+    if (table > UINT32_MAX - 0xc0u || !angle_mapped_put(high, low, table + 0xc0u, status))
+        goto fail;
+    if (status) {
+        if (!angle_mapped_long(high, low, table + 0xb8u, &callback)) goto fail;
+        if (callback) {
+            if (!angle_mapped_long(high, low, table + 0xbcu, &argument)) goto fail;
+            call = (Nexus_V1_SwtchrCall){ callback, argument, status, 0 };
+            if (!invoke(context, &call, low, &ignored)) goto fail;
+        }
+    }
+    memcpy(high_ram, high, high_size);
+    memcpy(low_ram, low, low_size);
+    *result = status;
+    free(high);
+    free(low);
+    return 1;
+fail:
+    free(high);
+    free(low);
+    return 0;
+}
+
 int nexus_v1_title_low_boot_header(const uint8_t *boot, size_t boot_size,
     uint8_t *low_ram, size_t low_size)
 {

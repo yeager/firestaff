@@ -70,6 +70,30 @@ int nexus_v1_title_swtchr_irq_check(const uint8_t *source, size_t source_size,
     uint16_t status_word, Nexus_V1_SwtchrInvoke invoke, void *context,
     uint32_t *result);
 
+/* Begin the 00200064 descriptor routine. Apply the interrupt check and
+ * initialize the three live descriptor globals before calling 002036BC. */
+int nexus_v1_title_swtchr_descriptor_begin(const uint8_t *source, size_t source_size,
+    const uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t descriptor, uint32_t owner, uint16_t status_word,
+    Nexus_V1_SwtchrInvoke invoke, void *context, Nexus_V1_SwtchrCall *next);
+
+/* Resolve 002036BC through its first service call or error tail call.
+ * The live descriptor table pointer is read from 0020961C. */
+int nexus_v1_title_swtchr_descriptor_resolve(const uint8_t *source, size_t source_size,
+    const uint8_t *high_ram, size_t high_size, const uint8_t *low_ram, size_t low_size,
+    uint32_t argument, Nexus_V1_SwtchrCall *next);
+
+/* Resume 002036BC after 00205076. A negative service result tail-calls
+ * 00204660 with -9. Success calls it with 0. */
+int nexus_v1_title_swtchr_descriptor_resume(const uint8_t *source, size_t source_size,
+    uint32_t service_result, Nexus_V1_SwtchrCall *next);
+
+/* Execute the 00204660 status update and optional descriptor callback.
+ * Both RAM images are staged. Callback arguments are R4 and R5. */
+int nexus_v1_title_swtchr_status(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t requested, Nexus_V1_SwtchrInvoke invoke, void *context, uint32_t *result);
+
 /* The callback handles the source error handler or hardware initialization
  * on staged RAM only. Returning zero rejects the entire transfer. */
 typedef int (*Nexus_V1_TitleLoaderCall)(void *context, uint32_t address,
