@@ -146,7 +146,7 @@ enum {
     CSB_WEAPON_MODELS = FIRST_FIXED_ITEM + FIXED_ITEM_COUNT,
     /* C14 shapes reuse the palette of their near model. */
     BONES_FAR_SHAPE = CSB_WEAPON_MODELS, STICK_FAR_SHAPE,
-    WOOD_CLUB_FAR_SHAPE, STONE_CLUB_FAR_SHAPE, STAR_FAR_SHAPE, CSB_WEAPON_SHAPES
+    WOOD_CLUB_FAR_SHAPE, STONE_CLUB_FAR_SHAPE, STAR_FAR_SHAPE, DART_FAR_SHAPE, CSB_WEAPON_SHAPES
 };
 
 enum { BLADE_SWORD, BLADE_AXE, BLADE_DAGGER, BLADE_SWORD_FAR, BLADE_SHAPES };
@@ -1876,12 +1876,13 @@ static int prepare_small_weapon(CSB_V22_GLViewportState *state, int star, int di
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
 {
     const int model = star ? 9 : 8;
-    const int reduced = star && distant;
-    const int shape = reduced ? STAR_FAR_SHAPE : model;
+    const int reduced = !!distant;
+    const int shape = reduced ? (star ? STAR_FAR_SHAPE : DART_FAR_SHAPE) : model;
     const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
     if (!state->weapon_template[shape]) {
-        int (*build)(float *, size_t, int *) = reduced ? csb_v22_distant_throwing_star_build :
-            star ? csb_v22_throwing_star_build : csb_v22_dart_build;
+        int (*build)(float *, size_t, int *) = star
+            ? (reduced ? csb_v22_distant_throwing_star_build : csb_v22_throwing_star_build)
+            : (reduced ? csb_v22_distant_dart_build : csb_v22_dart_build);
         state->weapon_template[shape] = malloc(capacity * sizeof(float));
         if (!state->weapon_template[shape] ||
             !build(state->weapon_template[shape], capacity, &state->weapon_vertex_count[shape])) {

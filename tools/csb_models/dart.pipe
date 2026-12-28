@@ -1,7 +1,10 @@
 # F31E/J Poison Dart. G547 has a long black needle with a red point,
 # four collars spaced two pixels apart and two short swept vanes.
 # Keep the axis at 0.85 native pixels for the shared C14 flight pose.
-def ring(x,r) = [(x,r*cos(t),0.85+0.54*r*sin(t)) for t in [i*pi/10 for i in range(20)]]
+# Preserve the four collars and the two creased vanes at C14.
+_distant = 0
+_sides = 8 if _distant else 20
+def ring(x,r) = [(x,r*cos(t),0.85+0.54*r*sin(t)) for t in [i*pi/(_sides/2) for i in range(_sides)]]
 def turned(profile) = loft([ring(x,r) for (x,r) in profile])
 tip = turned([(-13,0.035),(-12.72,0.16),(-12.38,0.20)])
     | mat("tip",color="#d30000",metallic=0.65)

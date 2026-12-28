@@ -5061,3 +5061,9 @@ Compare the four blade widths with the 58 differing G481 silhouette
 samples. Check edge visibility during natural throws across C14.
 
 - Profile the remaining 4K post-processing cost on integrated and discrete GPUs. The local controlled corridor still exceeds 16.7 ms at 70 percent scene scale.
+
+
+## CSB G547 distance review
+
+Inspect the dark sample at column 23 under the vanes and the visibility
+of the needle in natural combat across C14.

@@ -16153,3 +16153,28 @@ gave 29.73–30.93 ms before and 28.13–28.20 ms after for shared output.
 Each run measured eight frames with temporal AA and motion blur enabled.
 The result is local and does not establish a general frame-rate gain.
 Natural moving-view and disocclusion review remains open.
+
+
+## CSB G547 Poison Dart at C14
+
+Both original F31 editions agree on G547 (74753947) and the G474,
+G475 and G476 projectile graphics. The Bob model reduces the circular
+sections from 20 sides to eight while retaining all four collars, both
+creased vanes and the needle. The distant mesh uses 976 triangles
+instead of 1,972. The near packet and 69 prior exports were unchanged.
+
+Both meshes covered all 59 non-shadow G547 samples. The shaft continues
+through one additional dark sample under the vanes at column 23.
+Projected silhouettes overlapped by at least 96.6% at four angles.
+Tests verified all four flight directions and the red to white tip change.
+
+Both F31 editions passed default and software GL with all 180 floor
+objects drawn. A local scenario omitted the creature draw during flight
+to measure the dart alone. All four directions and the floor submitted
+5,916, 2,928 and 5,916 vertices at D1, D2 and D1, with exact restoration.
+The distant dart changed 68 to 319 pixels in flight and 203 to 210 on
+the floor. DM1 item rendering passed on CPU and both GL paths.
+
+Median CPU packet time across three runs of 2,000 placements fell from
+3.13 to 1.51 microseconds on the floor and 9.34 to 4.58 in flight.
+These measurements exclude GPU drawing.
