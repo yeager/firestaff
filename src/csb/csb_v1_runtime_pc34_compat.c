@@ -32621,8 +32621,9 @@ static int csb_v1_runtime_decode_mirror_value_pc34(
 
 /* REVIVE.C F0280 stages possessions from the mirror-facing cell without
  * unlinking them. F0282 unlinks the staged slots only on confirmation.
- * This boundary covers non-weapon scrolls, potions, containers and junk.
- * Other object families remain untouched. */
+ * Source F0280 handles weapons, armour, scrolls, potions, containers
+ * and junk. Other object families remain untouched. The historical
+ * function name is retained for existing callers. */
 int csb_v1_runtime_stage_mirror_nonweapon_objects(
     CSB_V1_RuntimeProfile *profile, int champion_index)
 {
@@ -32653,8 +32654,29 @@ int csb_v1_runtime_stage_mirror_nonweapon_objects(
             profile->dungeon_handle, (uint16_t)thing, &type, NULL, &size);
         if (!record || size < 4) return 0;
         if ((((unsigned)thing >> 14) & 3u) == (unsigned)cell &&
-            (type == THING_TYPE_SCROLL || type == THING_TYPE_POTION ||
+            (type == THING_TYPE_WEAPON || type == THING_TYPE_ARMOUR ||
+             type == THING_TYPE_SCROLL || type == THING_TYPE_POTION ||
              type == THING_TYPE_CONTAINER || type == THING_TYPE_JUNK)) {
+            /* F0280:292-346 puts the first weapon in the action hand.
+             * Armour uses the first matching C02..C05 mask, then the
+             * neck/backpack fallback when that slot is occupied. */
+            if (type == THING_TYPE_WEAPON) {
+                int used = champion->Slots[CSB_V1_SLOT_ACTION_HAND] != THING_NONE;
+                for (int i = 0; i < count; ++i)
+                    if (slots[i] == CSB_V1_SLOT_ACTION_HAND) used = 1;
+                if (!used) slot = CSB_V1_SLOT_ACTION_HAND;
+            } else if (type == THING_TYPE_ARMOUR) {
+                static const uint16_t masks[4] = {2u, 8u, 16u, 32u};
+                uint16_t allowed = csb_v1_runtime_object_allowed_slots(profile, (uint16_t)thing);
+                for (int i = 0; i < 4; ++i) if (allowed & masks[i]) {
+                    int candidate_slot = CSB_V1_SLOT_HEAD + i;
+                    int used = champion->Slots[candidate_slot] != THING_NONE;
+                    for (int j = 0; j < count; ++j)
+                        if (slots[j] == candidate_slot) used = 1;
+                    if (!used) slot = candidate_slot;
+                    break;
+                }
+            }
             if ((type == THING_TYPE_SCROLL || type == THING_TYPE_POTION) &&
                 champion->Slots[CSB_V1_SLOT_POUCH_1] == THING_NONE) {
                 int used = 0;
@@ -32760,7 +32782,8 @@ int csb_v1_runtime_commit_mirror_nonweapon_objects(
         int type, size, current, guard, found = 0;
         if (item == THING_NONE || item == THING_ENDOFLIST) continue;
         if (!csb_v1_dungeon_get_thing_record(profile->dungeon_handle, item, &type, NULL, &size) ||
-            size < 4 || !(type == THING_TYPE_SCROLL || type == THING_TYPE_POTION ||
+            size < 4 || !(type == THING_TYPE_WEAPON || type == THING_TYPE_ARMOUR ||
+            type == THING_TYPE_SCROLL || type == THING_TYPE_POTION ||
             type == THING_TYPE_CONTAINER || type == THING_TYPE_JUNK)) return 0;
         current = csb_v1_dungeon_get_first_thing(profile->dungeon_handle, profile->current_level, x, y);
         for (guard = 0; guard < 128 && current >= 0 && current != THING_ENDOFLIST && current != THING_NONE; ++guard) {

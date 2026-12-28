@@ -4292,6 +4292,93 @@ static void f31_check_candidate_cursor(M11_GameViewState *view)
     view->pointerX = old_x; view->pointerY = old_y;
 }
 
+/* Use the original F31 mirror sensor and object tables, with a private
+ * dungeon copy to exercise equipment absent from the prison's mirror cell. */
+static void f31_check_original_equipment_staging(CSB_V1_BootProfile *profile)
+{
+    CSB_V1_DungeonData dungeon = *profile->runtime.dungeon_handle;
+    CSB_V1_RuntimeProfile *copy = malloc(sizeof(*copy));
+    uint8_t *raw = malloc((size_t)dungeon.raw_size);
+    int x = profile->runtime.party_x, y = profile->runtime.party_y - 1;
+    int head, type, size, weapon, armour, cell, expected = -1;
+    uint8_t *sensor, *w, *a;
+    if (!copy || !raw) { free(copy); free(raw); CHECK(0, "F31 equipment fixture allocation"); return; }
+    memcpy(raw, dungeon.raw_data, (size_t)dungeon.raw_size);
+    dungeon.raw_data = raw;
+    *copy = profile->runtime;
+    copy->dungeon_handle = &dungeon;
+    head = csb_v1_dungeon_get_first_thing(&dungeon, copy->current_level, x, y);
+    sensor = head >= 0 ? (uint8_t *)csb_v1_dungeon_get_thing_record(
+        &dungeon, (uint16_t)head, &type, NULL, &size) : NULL;
+    if (!sensor || type != THING_TYPE_SENSOR || size < 4 ||
+        dungeon.thing_type_counts[THING_TYPE_WEAPON] < 1 ||
+        dungeon.thing_type_counts[THING_TYPE_ARMOUR] < 1) {
+        CHECK(0, "F31 original mirror and equipment tables available");
+        free(copy); free(raw); return;
+    }
+    cell = (copy->party_dir + 2) & 3;
+    weapon = (cell << 14) | (THING_TYPE_WEAPON << 10) |
+        (dungeon.thing_type_counts[THING_TYPE_WEAPON] - 1);
+    armour = (cell << 14) | (THING_TYPE_ARMOUR << 10) |
+        (dungeon.thing_type_counts[THING_TYPE_ARMOUR] - 1);
+    w = (uint8_t *)csb_v1_dungeon_get_thing_record(&dungeon, weapon, NULL, NULL, &size);
+    a = (uint8_t *)csb_v1_dungeon_get_thing_record(&dungeon, armour, NULL, NULL, &size);
+    if (!w || !a || size < 4) {
+        CHECK(0, "F31 original equipment record capacity");
+        free(copy); free(raw); return;
+    }
+    sensor[0] = (uint8_t)weapon; sensor[1] = (uint8_t)(weapon >> 8);
+    w[0] = (uint8_t)armour; w[1] = (uint8_t)(armour >> 8);
+    w[2] = w[3] = 0;
+    a[0] = 0xfe; a[1] = 0xff; a[2] = a[3] = 0;
+    for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i)
+        copy->party_state.Champions[0].Slots[i] = THING_NONE;
+    {
+        static const int masks[4] = {2, 8, 16, 32};
+        uint16_t allowed = csb_v1_runtime_object_allowed_slots(copy, (uint16_t)armour);
+        for (int i = 0; i < 4; ++i) if (allowed & masks[i]) { expected = CSB_V1_SLOT_HEAD + i; break; }
+        if (expected < 0) expected = (allowed & 4) ? CSB_V1_SLOT_NECK : 13;
+    }
+    CHECK(csb_v1_runtime_stage_mirror_nonweapon_objects(copy, 0) &&
+          copy->party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] == weapon &&
+          copy->party_state.Champions[0].Slots[expected] == armour,
+          "F31 F0280 stages weapon and armour in native slots");
+    /* Occupied equipment slots follow F0280's neck/backpack fallback.
+     * Reserve backpack line 1 as well to check the scan starts after it. */
+    {
+        uint16_t weapon_allowed = csb_v1_runtime_object_allowed_slots(copy, (uint16_t)weapon);
+        uint16_t armour_allowed = csb_v1_runtime_object_allowed_slots(copy, (uint16_t)armour);
+        int weapon_fallback = (weapon_allowed & 4) ? CSB_V1_SLOT_NECK : 14;
+        int armour_fallback = (armour_allowed & 4) && weapon_fallback != CSB_V1_SLOT_NECK
+            ? CSB_V1_SLOT_NECK : (weapon_fallback == 14 ? 15 : 14);
+        for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i)
+            copy->party_state.Champions[0].Slots[i] = THING_NONE;
+        copy->party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = 123;
+        copy->party_state.Champions[0].Slots[expected] = 123;
+        copy->party_state.Champions[0].Slots[13] = 123;
+        CHECK(csb_v1_runtime_stage_mirror_nonweapon_objects(copy, 0) &&
+              copy->party_state.Champions[0].Slots[weapon_fallback] == weapon &&
+              copy->party_state.Champions[0].Slots[armour_fallback] == armour,
+              "F31 F0280 occupied equipment falls back to neck or backpack");
+    }
+    /* A broken tail must reject the entire plan before modifying slots. */
+    {
+        CSB_V1_Champion before;
+        for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i)
+            copy->party_state.Champions[0].Slots[i] = THING_NONE;
+        before = copy->party_state.Champions[0];
+        w[0] = 0xff; w[1] = 0x3f;
+        CHECK(!csb_v1_runtime_stage_mirror_nonweapon_objects(copy, 0) &&
+              memcmp(&before, &copy->party_state.Champions[0], sizeof(before)) == 0,
+              "F31 F0280 malformed equipment chain leaves champion unchanged");
+        w[0] = (uint8_t)armour; w[1] = (uint8_t)(armour >> 8);
+    }
+    CHECK(csb_v1_runtime_stage_mirror_nonweapon_objects(copy, 0) &&
+          csb_v1_runtime_commit_mirror_nonweapon_objects(copy, 0),
+          "F31 F0282 unlinks staged equipment");
+    free(copy); free(raw);
+}
+
 /* Focused original-media route. This bypasses unrelated Utility, audio and
  * save-corpus fixtures in the larger handoff test. */
 static int test_f31_new_game_route(void)
@@ -4378,6 +4465,7 @@ static int test_f31_new_game_route(void)
         strcmp(profile->runtime.party_state.Champions[0].Name, "DEMA") == 0;
     CHECK(ready, "F31 original DEMA candidate opens");
     if (!ready) goto done;
+    f31_check_original_equipment_staging(profile);
     CHECK(f31_check_inventory_identity(view),
           "F31 candidate F0292 draws the original C553 identity");
     check_f31_inventory_values(view);

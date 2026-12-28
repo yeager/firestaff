@@ -15706,3 +15706,7 @@ The bore and eight material bands remain. Both meshes matched 690
 silhouette samples per edition. Controlled GL verified D1/D2/D1 restoration.
 CSB and DM1 tests passed. Moving-packet CPU time improved in an isolated
 benchmark. Natural transitions and sustained frame times remain open.
+
+F0280/F0282 now stage and commit supported weapon and armour items.
+Focused F31E/J tests use the original object tables with injected
+equipment and check occupied slots and malformed chains.
