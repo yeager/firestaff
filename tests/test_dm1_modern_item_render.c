@@ -197,6 +197,37 @@ static int glass_check(const Dm1ModernCamera *camera,int gpu)
 }
 #endif
 #ifdef DM1_ITEM_GREAVES_TEST
+/* G521. Both plates and the loose end of the tie should meet the
+ * same floor. Check the actual projected lip in both handed views. */
+static int leg_plate_support(const Dm1ModernPrimitive *p,const Dm1ModernCamera *camera)
+{
+ const DM1ModernItemImport *floor=dm1_modern_item_pose(p);
+ if(!floor||floor->materialCount!=2)return 0;
+ float scale=dm1_creature_horizontal_scale(floor->rest,p->width);
+ float lowest=-INFINITY,rough=0,smooth=1;
+ unsigned contacts=0;
+ Dm1ModernPrimitive pose=*p;
+ pose.sourceCreatureFacing=p->sourceItemFacing;
+ for(unsigned i=0;i<floor->rest->vertexCount;i++){
+  const DM1ModernCreatureVertex *v=floor->rest->vertices+i;
+  if(v->y<0||v->y>1.8001f)return 0;
+  float world[3],n[3];
+  dm1_creature_transform(&pose,v,scale,world,n);
+  float row=101.0f-world[1]*112.0f/((world[0]-camera->x)*tanf(0.55f));
+  if(!isfinite(row))return 0;
+  lowest=fmaxf(lowest,row);
+  if(!v->material){
+   rough=fmaxf(rough,floor->surfaces[i].roughness);
+   smooth=fminf(smooth,floor->surfaces[i].roughness);
+  }
+  if(v->y<0.000002f){
+   if(row<125.0f||row>131.01f)return 0;
+   contacts|=v->material?4u:v->x<0?1u:2u;
+  }
+ }
+ return contacts==7u && fabsf(lowest-131.0f)<0.01f && rough-smooth>0.15f;
+}
+
 /* Use the corresponding inventory vertices to identify each rigid plate.
  * Uniform thin-shell centroids must lie inside their support triangles. */
 static int greave_support(const Dm1ModernPrimitive *p,const Dm1ModernCamera *camera)
@@ -360,7 +391,10 @@ static int render(int clipped,unsigned *coverage)
   p.sourceItemMesh=1;p.sourceItemFacing=3;p.sourceItemMirror=greavesFloor==2;
   p.sourceMaskX=origin;p.sourceMaskY=top;
   p.sourceVisibility=(Dm1ModernTexture){mask,224,136,224*4};
-  if(plate)dm1_modern_fit_floor_leg_plate(&p);
+  if(plate){
+   dm1_modern_fit_floor_leg_plate(&p);
+   if(!leg_plate_support(&p,&camera))return 0;
+  }
   else if(!dm1_modern_fit_floor_greaves(&p)||!greave_support(&p,&camera))return 0;
  }
 #endif

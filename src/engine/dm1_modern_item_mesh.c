@@ -69,14 +69,25 @@ int dm1_modern_leg_plate_icon(unsigned subtype)
 
 void dm1_modern_fit_floor_leg_plate(Dm1ModernPrimitive *p)
 {
-    /* G521 has 53 visible columns. Fit the 46.11-unit steel span before
-     * converting to the circular XZ bound. Compress the raised knee to
-     * fit the D1C projection and keep the bottom of the receipt fixed. */
-    float scale=p->width*53.0f/(55.0f*46.11068f);
-    p->width=55.686387f*scale;
-    p->y+=0.5f*(16.6f*scale-p->height);
+    /* DUNVIEW.C F0115:4929, C2500. G521 has 53 visible columns.
+     * Fit the steel span first, then compress the raised knee to
+     * fit the D1C projection. The lip closest to the camera projects
+     * below the centre, so fit the lowest projected point of the pair. */
+    const float height=18.85f;
+    float scale=p->width*53.0f/(55.0f*46.110682f),lift=0;
+    const DM1ModernItemImport *asset=dm1_modern_leg_plate_import();
+    if(asset && p->sprite.height>0){
+        float slope=(p->sourceMaskY+p->sprite.height-101)*tanf(0.55f)/112.0f;
+        const DM1ModernCreatureMesh *m=asset->rest;
+        for(unsigned i=0;i<m->vertexCount;i++){
+            const DM1ModernCreatureVertex *v=m->vertices+i;
+            lift=fmaxf(lift,v->z*slope-v->y*height/1.8f);
+        }
+    }
+    p->width=56.079052f*scale;
+    p->y+=0.5f*(height*scale-p->height)+lift*scale;
     p->previousY=p->y;
-    p->height=16.6f*scale;
+    p->height=height*scale;
 }
 
 const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,unsigned subtype)

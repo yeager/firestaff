@@ -13617,12 +13617,15 @@ G521 at 55 × 26. The decoded and raw armour subtypes 40, 45 and 50 must
 agree with inventory icons 93, 94 and 95 respectively. Other views keep
 the source presentation. Inventory, cursor and gameplay stay unchanged.
 
-Bob produced 1,780 vertices and 3,552 triangles. The item identity check
-and CPU and OpenGL item and greaves tests passed. In an original PC34
-media probe on map 11 facing west at (24,28), both renderers admitted
-Thing 0x1868 at (124,114) in a 36 × 17 rectangle. The farther view and
-the sampled map 9 views retained the original presentation. Only the
-map 11 close view was visually checked in a live dungeon.
+The [Bob model](tools/bob/README.md#pc34-g521-leg-plates) has domed knee
+guards, rolled edges, flutes and an attached leather loop. Both plates
+share a floor plane. A controlled original PC34 check faces west at
+(24,28) on map 11. Thing 0x1868, the Poleyn of Darc, owns 377 pixels at
+(124,114) in a 36 × 17 rectangle. Silhouette intersection over union
+increased from 38.1% to 76.5%. CPU and OpenGL agreed on all 6,491 item
+samples at 896 × 544. Focused checks covered the three source identities,
+both mirrored placements, projected contacts and varying roughness.
+Only the Poleyn of Darc was visually checked in the dungeon.
 
 ## PC34 G506 elven clothing on Modern floors
 

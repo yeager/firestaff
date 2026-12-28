@@ -26,8 +26,10 @@ integrating any production mesh.
 The 55 × 26 floor image for armour subtypes 40, 45 and 50 shows crossed
 plates with a brown loop at lower left and overlapping bands at upper right.
 The shared CSB G521 study has finger and thumb geometry. The PC34 names and
-icons identify these objects as leg armour, so the Bob model uses tapered
-sleeves and knee guards. The hollow interiors and lining are inferred.
+icons identify these objects as leg armour. The [DM1 model](dm1_leg_plate.pipe)
+uses tapered sleeves with articulated knee guards. The ribs, rivets, wing,
+hollow interiors and attachment of the loop are inferred. The runtime
+varies steel roughness across the raised surfaces and shades the crossing.
 
 ```sh
 python3 -B tools/bob/export_dm1_leg_plate.py \
@@ -35,10 +37,14 @@ python3 -B tools/bob/export_dm1_leg_plate.py \
     --output src/engine/dm1_modern_leg_plate_mesh.inc
 ```
 
-The two steel pieces each reach the local floor to within 0.00002 Bob
-units. The upper piece crosses the lower one with under 0.0001 units of
-clearance. If the profile or rotations change, recompute the XZ center,
-diameter, steel span and height in the floor import and fit functions.
+Bob 1.3.1 produces 2,756 vertices and 5,436 triangles. The wing supports
+the upper knee and the two stud heads support the lower knee. Each sleeve
+lip reaches the floor within 0.00002 Bob units. Both thin-shell centroids
+project inside their respective support polygons. The two assemblies
+clear each other by about 0.000075 units. If the profile or rotations
+change, recompute the XZ center, diameter, steel span and height in the
+floor import and fit functions. Check projected floor contact on both
+sides of the corridor with the greaves render tests.
 
 ## PC34 G555 greave fastenings
 

@@ -131,9 +131,32 @@ const DM1ModernItemImport *dm1_modern_leg_plate_import(void)
     static DM1ModernCreatureMesh mesh;
     static DM1ModernCreatureSurface surfaces[COUNT(leg_plate_vertices)];
     static DM1ModernItemImport asset;
-    return build_item(leg_plate_vertices,COUNT(leg_plate_vertices),
+    if(asset.rest)return &asset;
+    if(!build_item(leg_plate_vertices,COUNT(leg_plate_vertices),
         leg_plate_indices,COUNT(leg_plate_indices),finishes,COUNT(finishes),
-        -0.517125f,-1.401453f,22.939794f,&mesh,surfaces,&asset);
+        -0.517125f,-1.131508f,26.512917f,&mesh,surfaces,&asset))return NULL;
+    /* G521 has pale highlights across the raised lames and dark iron
+     * under the crossing. Give exposed steel a smoother finish, and
+     * keep the loose brown loop distinct from the recessed lining. */
+    for(unsigned i=0;i<mesh.vertexCount;i++){
+        const BobItemPoint *v=leg_plate_vertices+i;
+        float x=v->p[0],z=v->p[2],height=v->p[1];
+        float polish=fmaxf(v->n[1],0.0f);
+        float grain=sinf(1.63f*x+1.79f*z+height);
+        float gain,rough;
+        if(v->mat){
+            gain=(x<-14.0f && z>15.0f ? 2.5f : 0.43f)+0.11f*grain;
+            rough=0.78f+0.06f*grain;
+        }else{
+            float gap=x*0.682f+z*0.731f;
+            float shade=height<11.0f ? 1.0f-0.65f*expf(-gap*gap/80.0f) : 1.0f;
+            gain=shade*(0.41f+1.10f*polish+0.12f*grain);
+            rough=0.58f-0.22f*polish+0.055f*grain;
+        }
+        surfaces[i].roughness=mesh.vertices[i].roughness=rough;
+        for(int c=0;c<3;c++)surfaces[i].baseColor[c]*=gain;
+    }
+    return &asset;
 }
 
 /* ReDMCSB DUNGEON.C G0237:160. The folded G523 Silk Shirt has

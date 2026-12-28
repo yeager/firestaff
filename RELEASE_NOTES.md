@@ -410,9 +410,9 @@
 - Modern DM1 shows the Elven Doublet and Elven Huke as folded green
   cloth with yellow stitching and red studs on the dungeon floor.
 
-- Modern DM1 shows crossed steel leg plates with leather lining in the
-  nearest center floor view for Leg Plate, Poleyn of Lyte and Poleyn of
-  Darc. Each keeps its original inventory icon.
+- In Modern DM1, Leg Plate, Poleyn of Lyte and Poleyn of Darc show
+  domed knee guards, fluted steel and a loose leather loop in the
+  nearest center floor view. Each keeps its original inventory icon.
 
 - In Modern DM1, the red and green flasks at your feet beside the
   Oitus on map 11 now appear in 3D before and after pickup. The

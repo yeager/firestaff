@@ -36,6 +36,12 @@ the explosions, the alternation with Lord Chaos or the final transition.
 Check alternating foot plants and cloth motion against PC34 views before
 replacing the fixed split stance.
 
+## Modern floor leg plates
+
+Check Leg Plate and the Poleyn of Lyte in native floor views. Compare
+the far knee and leather loop after a mirrored drop. The map 11 test
+covers the original placement of the Poleyn of Darc.
+
 ## Modern floor mail
 
 Check the folded leg armour after a native pickup and drop on the
