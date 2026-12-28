@@ -1,5 +1,16 @@
 ## 2026-12-21 — compare native facing selection and collision gate
 
+## 2026-12-28 — extend regional native bitmap continuations
+
+The JP threshold mapper, bitmap and selected pixel/mask paths retain their
+source-qualified caller frames. The US scene bitmap, second descriptor,
+clip and horizontal writer continuations use their original stack and
+mapped source bytes. Focused tests and native debug boot checks pass on
+trv2. Strict original-media replay remains partial at JP $B95B (frame
+3384) and US $BB4B (frame 3146), with no position changes. Full native
+gameplay and game-driven save and reload remain unverified.
+
+
 Two authentic JP captures per path verify 121 transitions to $C4DC
 and 123 transitions to $C4E0, including CPU, MPR, main RAM and final CD RAM.
 

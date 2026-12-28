@@ -4,6 +4,7 @@
 #include "theron_v1_scene_media_internal.h"
 #include <string.h>
 #include "theron_v1_startup_low_us_wait_scan.h"
+#include "theron_v1_startup_low_us_scene_bitmap.h"
 #define TAG UINT32_C(0x50584c31)
 bool theron_v1_selected_pixel_read(const uint8_t *raw,size_t n,const char *md5,
     TheronV1SelectedPixelSource *out)
@@ -53,9 +54,9 @@ static bool stack_pair(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned d,uint1
     return eq(b,(uint16_t)(0x2100u|(uint8_t)(sp+d)),(uint8_t)v) &&
         eq(b,(uint16_t)(0x2100u|(uint8_t)(sp+d+1u)),(uint8_t)(v>>8));
 }
-/* The low draw has an extra BSR on the $4B0C path. The
- * descriptor and enclosing frames survive the pixel helper calls. */
-unsigned theron_v1_selected_pixel_low_jp_draw_shift(TheronV1SceneColdMappedBus *b)
+/* Both scene threshold calls retain the $4B6E outer return. The
+ * inline descriptor is the JSR return of the particular threshold call. */
+static bool low_jp_draw_outer(TheronV1SceneColdMappedBus *b)
 {
  static const uint8_t outer[]={0x77,0x45,0x5c,0xce,0x77,0x45,0xa9,0xcc,
   0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
@@ -64,8 +65,30 @@ unsigned theron_v1_selected_pixel_low_jp_draw_shift(TheronV1SceneColdMappedBus *
     b->mpr[5]!=0x70 || b->mpr[7]!=0 ||
     !stack_pair(b,0xe5,1,0x4621) || !eq(b,0x21e8,0x6a) ||
     !stack_pair(b,0xe8,1,0xc647) || !stack_pair(b,0xea,1,0xc6ad) ||
-    !stack_pair(b,0xec,1,0xdbac)) return 0;
- for(unsigned i=0;i<sizeof outer;i++) if(!eq(b,(uint16_t)(0x21ef+i),outer[i])) return 0;
+    !stack_pair(b,0xec,1,0xdbac)) return false;
+ for(unsigned i=0;i<sizeof outer;i++) if(!eq(b,(uint16_t)(0x21ef+i),outer[i])) return false;
+ return true;
+}
+uint16_t theron_v1_selected_pixel_low_jp_threshold_caller(
+    TheronV1SceneColdMappedBus *b)
+{
+ if(!low_jp_draw_outer(b) || b->mpr[3]!=0x6d || b->mpr[6]!=0x69 ||
+    !stack_pair(b,0xe3,1,0x4b6e)) return 0;
+ static const uint16_t roots[]={0x4bf7,0x4c50,0x4bff,0x4c18,0x4c2c,0x4c34};
+ for(unsigned i=0;i<sizeof roots/sizeof roots[0];i++) {
+  uint16_t r=roots[i];
+  if(eq(b,0x2001,(uint8_t)r) && eq(b,0x2002,(uint8_t)(r>>8)) &&
+     eq(b,(uint16_t)(r-2u),0x20) && eq(b,(uint16_t)(r-1u),0xa8) &&
+     eq(b,r,0x48)) return r;
+ }
+ return 0;
+}
+/* The low draw has an extra BSR on the $4B0C path. The threshold
+ * scene has the same pixel stack depth as that nested path. */
+unsigned theron_v1_selected_pixel_low_jp_draw_shift(TheronV1SceneColdMappedBus *b)
+{
+ if(!low_jp_draw_outer(b)) return 0;
+ if(theron_v1_selected_pixel_low_jp_threshold_caller(b)) return 1;
  if(eq(b,0x2001,0x16) && eq(b,0x2002,0x4b) && stack_pair(b,0xe2,1,0x4b2a))
   return 1;
  if(eq(b,0x2001,0x58) && eq(b,0x2002,0x4b)) return 3;
@@ -74,7 +97,8 @@ unsigned theron_v1_selected_pixel_low_jp_draw_shift(TheronV1SceneColdMappedBus *
 bool theron_v1_selected_pixel_step(const TheronV1SelectedPixelSource *s,
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
-    bool wait=s && !s->jp && b && b->mpr[6]==0x69u && lub_wait_scan_frame(b,cpu);
+    bool scene=s && !s->jp && theron_v1_startup_low_us_scene_bitmap_scan_frame(b);
+    bool wait=scene || (s && !s->jp && b && b->mpr[6]==0x69u && lub_wait_scan_frame(b,cpu));
     unsigned draw=s && s->jp ? theron_v1_selected_pixel_low_jp_draw_shift(b) : 0u;
     uint8_t glyph_sp=0;
     bool glyph=s && theron_v1_selected_bitmap_glyph_frame(b,s->jp,&glyph_sp);
@@ -84,7 +108,7 @@ bool theron_v1_selected_pixel_step(const TheronV1SelectedPixelSource *s,
         b->mpr[2]!=0x68u || b->mpr[5]!=0x70u ||
         (!wait && !glyph && !low && !draw && (b->mpr[6]!=0x6bu || !theron_v1_selected_bitmap_frame(b,s->jp))))
         return false;
-    unsigned shift=draw?draw:wait?7u:(s->jp && theron_v1_startup_low_jp_48_bitmap_frame(b))?7u:low?(theron_v1_startup_4e44_outline_pixel_frame(b)?theron_v1_startup_4e44_outline_shift(b):
+    unsigned shift=draw?draw:scene?1u:wait?7u:(s->jp && theron_v1_startup_low_jp_48_bitmap_frame(b))?7u:low?(theron_v1_startup_4e44_outline_pixel_frame(b)?theron_v1_startup_4e44_outline_shift(b):
         theron_v1_startup_jp_shape_frame(b)?(theron_v1_startup_jp_shape_direct_frame(b)?4u:2u):(s->jp ? theron_v1_startup_jp_c100_bitmap_caller(b) :
         theron_v1_startup_us_c100_bitmap_caller(b))?5u:8u):glyph?(unsigned)((int)glyph_sp-0xdf):
         theron_v1_selected_bitmap_stack_offset(b,s->jp);
@@ -184,12 +208,13 @@ bool theron_v1_selected_pixel_transfer_begin(TheronV1NativeLoadedTia *t,
     const TheronV1SelectedPixelSource *s,TheronV1SceneColdMappedBus *b,
     const TheronV1ColdCpu *cpu,unsigned ratio)
 {
-    bool wait=s && !s->jp && b && b->mpr[6]==0x69u && lub_wait_scan_frame(b,cpu);
+    bool scene=s && !s->jp && theron_v1_startup_low_us_scene_bitmap_scan_frame(b);
+    bool wait=scene || (s && !s->jp && b && b->mpr[6]==0x69u && lub_wait_scan_frame(b,cpu));
     unsigned draw=s && s->jp ? theron_v1_selected_pixel_low_jp_draw_shift(b) : 0u;
     uint8_t glyph_sp=0;
     bool glyph=s && theron_v1_selected_bitmap_glyph_frame(b,s->jp,&glyph_sp);
     bool low=s && (s->jp ? (theron_v1_startup_4e2c_pixel_frame(b) || theron_v1_startup_jp_shape_frame(b) || theron_v1_startup_low_jp_48_bitmap_frame(b)) : theron_v1_startup_4e44_pixel_frame(b));
-    unsigned shift=draw?draw:wait?7u:(s->jp && theron_v1_startup_low_jp_48_bitmap_frame(b))?7u:low?(theron_v1_startup_4e44_outline_pixel_frame(b)?theron_v1_startup_4e44_outline_shift(b):
+    unsigned shift=draw?draw:scene?1u:wait?7u:(s->jp && theron_v1_startup_low_jp_48_bitmap_frame(b))?7u:low?(theron_v1_startup_4e44_outline_pixel_frame(b)?theron_v1_startup_4e44_outline_shift(b):
         theron_v1_startup_jp_shape_frame(b)?(theron_v1_startup_jp_shape_direct_frame(b)?4u:2u):(s->jp ? theron_v1_startup_jp_c100_bitmap_caller(b) :
         theron_v1_startup_us_c100_bitmap_caller(b))?5u:8u):glyph?(unsigned)((int)glyph_sp-0xdf):
         (b?theron_v1_selected_bitmap_stack_offset(b,s?s->jp:false):0);

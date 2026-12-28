@@ -281,6 +281,14 @@ static inline bool gr_low_jp_scene_bitmap_setup_frame(
     !gr_code(b,0x4ba1u,code,sizeof code)) return false;
  if(c->pc==0x4ba1u) return c->sp==0xe3u;
  if(c->sp!=0xe2u) return false;
+ if(c->pc>=0x4bc8u && c->pc<=0x4bdcu)
+  return gr_code(b,0x4bc8u,(const uint8_t[]){0x4a,0x66,0x8a,0x4a,
+   0x66,0x8a,0x4a,0x66,0x8a,0x4a,0x66,0x8a,0x4a,0x66,0x8a,
+   0xa5,0x8a,0xf0,0x5f},19) &&
+   (c->pc==0x4bc8u || c->pc==0x4bc9u || c->pc==0x4bcbu ||
+    c->pc==0x4bccu || c->pc==0x4bceu || c->pc==0x4bcfu ||
+    c->pc==0x4bd1u || c->pc==0x4bd2u || c->pc==0x4bd4u ||
+    c->pc==0x4bd5u || c->pc==0x4bd7u || c->pc==0x4bd9u);
  switch(c->pc) {
  case 0x4ba2: case 0x4ba5: case 0x4ba8: case 0x4bab:
  case 0x4bac: case 0x4bad: case 0x4baf: case 0x4bb2:
@@ -296,6 +304,18 @@ static inline bool gr_low_jp_scene_bitmap_setup_step(
  if(!cycles || !gr_low_jp_scene_bitmap_setup_frame(b,cpu)) return false;
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v;
  switch(c.pc) {
+ case 0x4bc8: case 0x4bcb: case 0x4bce: case 0x4bd1: case 0x4bd4:
+  c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; gr_nz(&c,c.a);
+  ++c.pc; n=2; break;
+ case 0x4bc9: case 0x4bcc: case 0x4bcf: case 0x4bd2: case 0x4bd5:
+  if(!lus_r(b,0x208au,&v)) return false;
+  { uint8_t out=(uint8_t)((v>>1)|((c.p&1u)<<7));
+    c.p=(uint8_t)((c.p&~1u)|(v&1u)); gr_nz(&c,out);
+    if(!lus_w(b,0x208au,out)) return false; }
+  c.pc+=2; n=6; break;
+ case 0x4bd7: if(!lus_r(b,0x208au,&c.a)) return false;
+  gr_nz(&c,c.a); c.pc+=2; n=4; break;
+ case 0x4bd9: c.pc+=(c.p&2u)?0x61u:2u; n=(c.p&2u)?4:2; break;
  case 0x4ba1: if(!gr_push(b,&c,c.x)) return false; ++c.pc; n=3; break;
  case 0x4ba2: case 0x4ba5: case 0x4ba8: case 0x4bb4: case 0x4bb7:
   if(!lus_w(b,c.pc==0x4ba2u?0x4bf8u:c.pc==0x4ba5u?0x4bfau:

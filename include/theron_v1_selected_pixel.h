@@ -7,6 +7,7 @@ typedef struct {
     uint32_t tag;
     bool jp;
 } TheronV1SelectedPixelSource;
+uint16_t theron_v1_selected_pixel_low_jp_threshold_caller(TheronV1SceneColdMappedBus *b);
 unsigned theron_v1_selected_pixel_low_jp_draw_shift(TheronV1SceneColdMappedBus *);
 bool theron_v1_selected_pixel_read(const uint8_t *,size_t,const char *,
     TheronV1SelectedPixelSource *);

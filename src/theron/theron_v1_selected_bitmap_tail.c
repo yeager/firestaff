@@ -42,10 +42,40 @@ static unsigned draw_shift(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *
         !eq(b,0x21eb,0xad) || !eq(b,0x21ec,0xc6) ||
         !eq(b,0x21ed,0xac) || !eq(b,0x21ee,0xdb)) return 0;
     for (unsigned i=0;i<sizeof outer;i++) if (!eq(b,(uint16_t)(0x21ef+i),outer[i])) return 0;
+    /* $59A3 has saved the dispatch target in $03/$04. */
+    if (b->mpr[3]==0x6d && b->mpr[6]==0x69 &&
+        eq(b,0x21e4,0x6e) && eq(b,0x21e5,0x4b) &&
+        c->sp==(c->pc==0x59b3u?0xe1u:0xe2u)) {
+        static const uint16_t roots[]={0x4bf7,0x4c50,0x4bff,0x4c18,0x4c2c,0x4c34};
+        for (unsigned i=0;i<sizeof roots/sizeof roots[0];i++) {
+            uint16_t root=roots[i], target=(uint16_t)(root+6u);
+            if (eq(b,0x2003,(uint8_t)target) && eq(b,0x2004,(uint8_t)(target>>8)) &&
+                eq(b,(uint16_t)(root-2u),0x20) && eq(b,(uint16_t)(root-1u),0xa8) &&
+                eq(b,root,0x48)) return 1;
+        }
+    }
     if (c->sp==(c->pc==0x59b3u?0xe1u:0xe2u) && eq(b,0x21e3,0x2a) && eq(b,0x21e4,0x4b) &&
         eq(b,0x2003,0x1c) && eq(b,0x2004,0x4b)) return 1;
     if (c->sp==(c->pc==0x59b3u?0xe3u:0xe4u) && eq(b,0x2003,0x5e) && eq(b,0x2004,0x4b)) return 3;
     return 0;
+}
+
+/* Resolve the inline descriptor before or after $59A3 restores it.
+ * Call only after draw_shift has authenticated the corresponding frame. */
+static uint16_t draw_caller(TheronV1SceneColdMappedBus *b,unsigned draw,
+    const TheronV1ColdCpu *c)
+{
+    uint16_t threshold=theron_v1_selected_pixel_low_jp_threshold_caller(b);
+    if (threshold) return threshold;
+    if (draw==1u && c && c->pc>=0x59b3u && c->pc<=0x59b6u) {
+        static const uint16_t roots[]={0x4bf7,0x4c50,0x4bff,0x4c18,0x4c2c,0x4c34};
+        for (unsigned i=0;i<sizeof roots/sizeof roots[0];i++) {
+            uint16_t target=(uint16_t)(roots[i]+6u);
+            if (eq(b,0x2003,(uint8_t)target) && eq(b,0x2004,(uint8_t)(target>>8)))
+                return roots[i];
+        }
+    }
+    return draw==1u?0x4b16u:0x4b58u;
 }
 
 static bool valid(const TheronV1SelectedBitmapSource *s,
@@ -166,7 +196,7 @@ bool theron_v1_selected_bitmap_tail_step(const TheronV1SelectedRectAddressSource
     unsigned draw=s->jp ? draw_shift(b,cpu) : 0u;
     unsigned shift=draw?draw:wait?7u:(s->jp && theron_v1_startup_low_jp_48_bitmap_frame(b))?7u:low?(theron_v1_startup_4e44_outline_pixel_frame(b)?theron_v1_startup_4e44_outline_shift(b):theron_v1_startup_jp_shape_frame(b)?(theron_v1_startup_jp_shape_direct_frame(b)?4u:2u):sprite?5u:8u):glyph?(unsigned)((int)glyph_sp-0xdf):
         theron_v1_selected_bitmap_stack_offset(b,s->jp);
-    uint16_t caller=draw?(draw==1u?0x4b16u:0x4b58u):wait?0x4904u:(s->jp && theron_v1_startup_low_jp_48_bitmap_frame(b))?0x48feu:theron_v1_startup_4e44_outline_pixel_frame(b)?(eq(b,0x2001,0x0d) || eq(b,0x2003,0x13) ? 0x4f0du : eq(b,0x2001,0x3a) || eq(b,0x2003,0x40) ? 0x4f3au:0x4f32u):sprite?sprite:glyph?(eq(b,0x2001,0x42)?0xda42u:0xda3au):low?(s->jp?(theron_v1_startup_jp_shape_frame(b)?(eq(b,0x2001,0x08)?0x4f08u:eq(b,0x2001,0x2d)?0x4f2du:0x4f35u):(eq(b,0x2001,0x41)?0x4e41u:0x4e4fu)):(eq(b,0x2001,0x46)?0x4e46u:0x4e54u)):theron_v1_selected_bitmap_caller(b,s->jp);
+    uint16_t caller=draw?draw_caller(b,draw,cpu):wait?0x4904u:(s->jp && theron_v1_startup_low_jp_48_bitmap_frame(b))?0x48feu:theron_v1_startup_4e44_outline_pixel_frame(b)?(eq(b,0x2001,0x0d) || eq(b,0x2003,0x13) ? 0x4f0du : eq(b,0x2001,0x3a) || eq(b,0x2003,0x40) ? 0x4f3au:0x4f32u):sprite?sprite:glyph?(eq(b,0x2001,0x42)?0xda42u:0xda3au):low?(s->jp?(theron_v1_startup_jp_shape_frame(b)?(eq(b,0x2001,0x08)?0x4f08u:eq(b,0x2001,0x2d)?0x4f2du:0x4f35u):(eq(b,0x2001,0x41)?0x4e41u:0x4e4fu)):(eq(b,0x2001,0x46)?0x4e46u:0x4e54u)):theron_v1_selected_bitmap_caller(b,s->jp);
     unsigned n=0; uint8_t v,lo,hi;
     if (glyph && q>=0xb946u && q<=0xb959u) {
         /* $B952 is a timed TII. The caller must start it separately. */
@@ -278,7 +308,7 @@ bool theron_v1_selected_bitmap_zero_begin(const TheronV1SelectedBitmapSource *s,
     uint16_t sprite=low?(s->jp?theron_v1_startup_jp_c100_bitmap_caller(b):
         theron_v1_startup_us_c100_bitmap_caller(b)):0;
     unsigned draw=s && s->jp ? theron_v1_selected_pixel_low_jp_draw_shift(b) : 0u;
-    uint16_t caller=draw?(draw==1u?0x4b16u:0x4b58u):(s->jp && theron_v1_startup_low_jp_48_bitmap_frame(b))?0x48feu:theron_v1_startup_4e44_outline_pixel_frame(b)?(eq(b,0x2001,0x0d) || eq(b,0x2003,0x13) ? 0x4f0du : eq(b,0x2001,0x3a) || eq(b,0x2003,0x40) ? 0x4f3au:0x4f32u):sprite?sprite:glyph?(eq(b,0x2001,0x42)?0xda42u:0xda3au):low?(s->jp?(theron_v1_startup_jp_shape_frame(b)?(eq(b,0x2001,0x08)?0x4f08u:eq(b,0x2001,0x2d)?0x4f2du:0x4f35u):(eq(b,0x2001,0x41)?0x4e41u:0x4e4fu)):(eq(b,0x2001,0x46)?0x4e46u:0x4e54u)):(b?theron_v1_selected_bitmap_caller(b,s?s->jp:false):0);
+    uint16_t caller=draw?draw_caller(b,draw,c):(s->jp && theron_v1_startup_low_jp_48_bitmap_frame(b))?0x48feu:theron_v1_startup_4e44_outline_pixel_frame(b)?(eq(b,0x2001,0x0d) || eq(b,0x2003,0x13) ? 0x4f0du : eq(b,0x2001,0x3a) || eq(b,0x2003,0x40) ? 0x4f3au:0x4f32u):sprite?sprite:glyph?(eq(b,0x2001,0x42)?0xda42u:0xda3au):low?(s->jp?(theron_v1_startup_jp_shape_frame(b)?(eq(b,0x2001,0x08)?0x4f08u:eq(b,0x2001,0x2d)?0x4f2du:0x4f35u):(eq(b,0x2001,0x41)?0x4e41u:0x4e4fu)):(eq(b,0x2001,0x46)?0x4e46u:0x4e54u)):(b?theron_v1_selected_bitmap_caller(b,s?s->jp:false):0);
     unsigned shift=draw?draw:(s->jp && theron_v1_startup_low_jp_48_bitmap_frame(b))?7u:low?(theron_v1_startup_4e44_outline_pixel_frame(b)?theron_v1_startup_4e44_outline_shift(b):theron_v1_startup_jp_shape_frame(b)?(theron_v1_startup_jp_shape_direct_frame(b)?4u:2u):sprite?5u:8u):glyph?(unsigned)((int)glyph_sp-0xdf):
         (b?theron_v1_selected_bitmap_stack_offset(b,s?s->jp:false):0);
     if (!t || t->active || (ratio!=3 && ratio!=12) || !valid(s,b,c) ||
