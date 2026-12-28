@@ -23558,6 +23558,65 @@ done:
     return !ok;
 }
 
+/* TIMELINE.C F0254:1614-1636 clears the damage receipt and redraws
+ * the portrait or requests NAME_TITLE according to the inventory owner. */
+static int test_original_f0254_hide_damage(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile *p = calloc(1, sizeof(*p));
+    uint8_t bytes[32684];
+    unsigned checksum = 0;
+    int ok = 0;
+    FILE *source = fopen(path, "rb");
+    if (!source) { free(p); return 77; }
+    if (!p || fseek(source, 10092, SEEK_SET) ||
+        fread(bytes, 1, sizeof(bytes), source) != sizeof(bytes)) {
+        fclose(source); free(p); return 1;
+    }
+    fclose(source);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    for (int mode = 0; mode < 3; ++mode) {
+        struct DM1_Event_V1 event = {0};
+        CSB_V1_Champion *c;
+        int timer;
+        csb_v1_runtime_init(p, NULL);
+        p->dungeon_handle = &d;
+        p->variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+        p->party_state_valid = 1;
+        p->champion_count = p->party_state.ChampionCount = 1;
+        p->csbwin_inventory_champion_ordinal = mode == 0 ? 1 : 0;
+        p->csbwin_party_sleeping = 1; /* isolate the timer from F0390 */
+        c = &p->party_state.Champions[0];
+        c->CurrentHealth = mode == 2 ? 0 : 100;
+        c->MaximumHealth = 100;
+        c->Attributes = 0;
+        c->HideDamageReceivedEventIndex = -1;
+        p->champion_display_damage[0] = 42;
+        event.type = DM1_EVENT_HIDE_DAMAGE_RECEIVED;
+        event.map_time = DM1_MAP_TIME_MAKE(0, p->game_time);
+        event.priority = 0;
+        timer = csb_v1_runtime_add_timeline_event(p, &event);
+        c->HideDamageReceivedEventIndex = timer;
+        ok = timer >= 0 && csb_v1_runtime_tick_v1(p) == 1 &&
+            c->HideDamageReceivedEventIndex == -1 &&
+            p->champion_display_damage[0] == 0 &&
+            !!(c->Attributes & 0x0080u) == (mode == 1);
+        p->dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(p);
+        if (!ok) goto done;
+    }
+done:
+    csb_v1_dungeon_free(&d);
+    free(p);
+    printf("F0254 original-map damage expiry redraw ownership: %s\n", ok ? "PASS" : "FAIL");
+    return !ok;
+}
+
 /* CHAMPION.C F0322 marks only G0423's food/water/poisoned panel.
  * Dispatch an immediate C75 against a controlled champion in the F31 map. */
 static int test_original_f0322_poison_panel(const char *path)
@@ -29245,6 +29304,8 @@ int main(int argc, char **argv)
         return test_original_f0349_floor_food(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0259-quiver-redraw") == 0)
         return test_original_f0259_quiver_redraw(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0254-hide-damage") == 0)
+        return test_original_f0254_hide_damage(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0322-poison-panel") == 0)
         return test_original_f0322_poison_panel(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0338-torch-redraw") == 0)

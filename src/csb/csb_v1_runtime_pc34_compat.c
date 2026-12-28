@@ -31784,6 +31784,15 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
                 record->aux0 < profile->party_state.ChampionCount) {
                 profile->party_state.Champions[record->aux0].HideDamageReceivedEventIndex = -1;
                 profile->champion_display_damage[record->aux0] = 0u;
+                /* TIMELINE.C F0254:1614-1636 calls F0292 with
+                 * NAME_TITLE for a living non-inventory champion. The
+                 * inventory champion instead receives F0354's portrait
+                 * blit; M11 derives that portrait from the cleared damage
+                 * receipt above. Dead champions receive neither redraw. */
+                if (profile->party_state.Champions[record->aux0].CurrentHealth &&
+                    profile->csbwin_inventory_champion_ordinal != record->aux0 + 1)
+                    profile->party_state.Champions[record->aux0].Attributes |=
+                        0x0080u; /* MASK0x0080_NAME_TITLE */
             }
             break;
         case DM1_EVENT_VI_ALTAR_REBIRTH:

@@ -19497,3 +19497,21 @@ from 72.9% to 84.5%. The repeatable Bob export retains 440 triangles
 and 79 closed positive volumes. Default and software GL tests covered
 casting, mirroring and restoration. Natural cast timing, depth
 interpretation and packed moving views remain unverified.
+
+## CSB F0254 damage expiry redraw ownership
+
+ReDMCSB TIMELINE.C F0254:1614-1636 clears the champion's
+hide-damage timer and returns without drawing for a dead champion.
+For a living inventory champion it redraws the portrait with F0354.
+For another living champion it marks NAME_TITLE and calls F0292
+(CHAMDRAW.C:703,843-894). Native C12 now preserves that distinction
+when clearing the M11 damage receipt. M11 derives the portrait from
+the cleared receipt.
+
+The focused original F31E MINI.DAT test dispatches C12 with a
+controlled living selected champion, living unselected champion and
+dead champion. It checks timer and damage receipt clearing and the
+NAME_TITLE request. The prior runtime fails the unselected case.
+The full local runtime accumulator also passes. This tests runtime
+redraw ownership, not a naturally timed damage encounter or pixel
+equivalence of the portrait.
