@@ -6528,3 +6528,13 @@ from the descriptor's low bytes and inserts it into the first free
 060792EC queue slot. A full queue returns slot -1 for the caller to handle
 through the source error path at 06024084. The verifier compares packet
 construction with SH-2 execution and tests both free and full queues.
+
+Index one at 002000C2 makes two ordered command-six calls through
+002004B2. `nexus_v1_title_low_mode1_prepare` applies each descriptor
+phase separately, allowing the host to handle a failed first call before
+the second stores. The second phase replaces the first longword of the
+eight-byte packet at 002007FC and clears the following longword.
+`nexus_v1_title_low_mode1_sound` checks the live command-six handler and
+queues that packet using the source's free-slot convention. A full queue
+returns slot -1 for source error handling. The SH-2 verifier compares both
+descriptor phases and both packet contents with the retail instructions.

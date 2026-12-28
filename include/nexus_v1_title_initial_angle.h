@@ -115,6 +115,17 @@ int nexus_v1_title_low_mode3_sound(const uint8_t *dm, size_t dm_size,
     uint8_t *high_ram, size_t high_size, const uint8_t *low_ram, size_t low_size,
     int *slot);
 
+/* Prepare either of the two ordered index-one descriptor calls. Execute
+ * the first call before preparing the second. */
+int nexus_v1_title_low_mode1_prepare(uint8_t *low_ram, size_t low_size,
+    unsigned phase, Nexus_V1_LowServiceCall *call);
+
+/* Execute command six for the prepared descriptor. A full queue returns
+ * slot -1 for the caller's source error handling. */
+int nexus_v1_title_low_mode1_sound(const uint8_t *dm, size_t dm_size,
+    uint8_t *high_ram, size_t high_size, const uint8_t *low_ram, size_t low_size,
+    int *slot);
+
 typedef enum {
     NEXUS_V1_TITLE_ENTRY_UNAVAILABLE = 0,
     NEXUS_V1_TITLE_ENTRY_READY,

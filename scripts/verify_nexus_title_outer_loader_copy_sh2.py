@@ -153,7 +153,12 @@ def main():
             'Nexus_V1_LowServiceCall *out) {return nexus_v1_title_low_mode3_prepare(l,n,out); }\n'
             '__attribute__((visibility("default"))) int low_sound(const uint8_t *d,size_t n,'
             'uint8_t *h,size_t hs,const uint8_t *l,size_t ls,int *slot) {'
-            'return nexus_v1_title_low_mode3_sound(d,n,h,hs,l,ls,slot); }\n')
+            'return nexus_v1_title_low_mode3_sound(d,n,h,hs,l,ls,slot); }\n'
+            '__attribute__((visibility("default"))) int mode1(uint8_t *l,size_t n,unsigned phase,'
+            'Nexus_V1_LowServiceCall *out) {return nexus_v1_title_low_mode1_prepare(l,n,phase,out); }\n'
+            '__attribute__((visibility("default"))) int sound1(const uint8_t *d,size_t n,'
+            'uint8_t *h,size_t hs,const uint8_t *l,size_t ls,int *slot) {'
+            'return nexus_v1_title_low_mode1_sound(d,n,h,hs,l,ls,slot); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
                         "-ffunction-sections", "-Wl,--gc-sections", "-I", str(root / "include"),
                         str(work / "native.c"),
@@ -493,6 +498,49 @@ def main():
                                  f"packet={packet.hex()} before={high_seed[0x792ec:0x792fc].hex()} "
                                  f"actual={bytes(h)[0x792ec:0x792fc].hex()}")
         print("PASS: low mode-three sound packet and queue insertion")
+        mode1 = ctypes.CDLL(str(work / "native.so")).mode1
+        mode1.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint,
+                          ctypes.POINTER(LowServiceCall)]
+        sound1 = ctypes.CDLL(str(work / "native.so")).sound1
+        sound1.argtypes = sound.argtypes
+        machine = SoundPacketMachine(dm, low, high)
+        machine.r[15] = LOW + 0xff000
+        l = (ctypes.c_ubyte * len(low)).from_buffer_copy(low)
+        high_seed = bytearray(high)
+        high_seed[0x792ec:0x794ec] = b"\xff" * 512
+        h = (ctypes.c_ubyte * len(high_seed)).from_buffer_copy(high_seed)
+        pc = 0x002000c2
+        for phase, stop, resume in ((0, 0x002000e8, 0x002000ec),
+                                    (1, 0x002000fc, 0x00200100)):
+            if machine.run(pc, {stop}) != stop:
+                raise ValueError("Mode-one source did not reach service")
+            machine.plain(stop + 2)
+            call = LowServiceCall()
+            if (not mode1(l, len(l), phase, ctypes.byref(call)) or
+                    (call.target, call.r4, call.r5) !=
+                    (machine.r[2] if phase == 0 else machine.r[3], machine.r[4], machine.r[5]) or
+                    bytes(l)[0x7f8:0x808] != machine.low[0x7f8:0x808]):
+                raise ValueError(f"Mode-one descriptor differs phase={phase} "
+                                 f"call={call.target:08x},{call.r4:08x},{call.r5:08x} "
+                                 f"regs={machine.r[2]:08x},{machine.r[3]:08x},"
+                                 f"{machine.r[4]:08x},{machine.r[5]:08x} "
+                                 f"native={bytes(l)[0x7f8:0x808].hex()} "
+                                 f"source={machine.low[0x7f8:0x808].hex()}")
+            handler = SoundPacketMachine(dm, machine.low, high)
+            handler.r[4] = LOW + 0x7f8
+            handler.r[15] = LOW + 0xfe000
+            if handler.run(0x060208b2, {0x060208da}) != 0x060208da:
+                raise ValueError("Mode-one sound handler did not reach queue")
+            handler.plain(0x060208dc)
+            address = handler.r[4] - LOW
+            packet = handler.low[address:address+8]
+            slot = ctypes.c_int(-2)
+            if (not sound1(source, len(dm), h, len(h), l, len(l), ctypes.byref(slot)) or
+                    slot.value != phase or bytes(h)[0x792ec+8*phase:0x792f4+8*phase] != packet):
+                raise ValueError("Mode-one sound queue differs")
+            machine.r[:8] = [0xdead0000 + i for i in range(8)]
+            pc = resume
+        print("PASS: both mode-one descriptors, calls and sound packets")
 
 
 if __name__ == "__main__":

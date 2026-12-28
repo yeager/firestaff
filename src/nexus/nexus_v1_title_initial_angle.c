@@ -105,12 +105,85 @@ int nexus_v1_title_low_mode3_prepare(uint8_t *low_ram, size_t low_size,
     return 1;
 }
 
+static void angle_store_long(uint8_t *p, uint32_t value)
+{
+    p[0] = (uint8_t)(value >> 24);
+    p[1] = (uint8_t)(value >> 16);
+    p[2] = (uint8_t)(value >> 8);
+    p[3] = (uint8_t)value;
+}
+
+int nexus_v1_title_low_mode1_prepare(uint8_t *low_ram, size_t low_size,
+    unsigned phase, Nexus_V1_LowServiceCall *call)
+{
+    uint64_t hash = UINT64_C(1469598103934665603);
+    uint32_t word;
+    if (low_size != 0x100000u || phase > 1 ||
+        !angle_separate(low_ram, low_size, call, sizeof(*call)) ||
+        angle_long(low_ram + 0x120) != 0x002007f8U ||
+        angle_long(low_ram + 0x128) != 0x002004b2U) return 0;
+    for (size_t i = 0xc2; i < 0x10c; ++i) {
+        hash ^= low_ram[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0xf30184cf7f376bfa)) return 0;
+    angle_store_long(low_ram + 0x7f8, 0);
+    if (!phase) {
+        word = angle_word(low_ram + 0x10e);
+        if (word & 0x8000u) word |= 0xffff0000u;
+        angle_store_long(low_ram + 0x7fc, word);
+        angle_store_long(low_ram + 0x800, angle_long(low_ram + 0x12c));
+    } else {
+        angle_store_long(low_ram + 0x7fc, angle_long(low_ram + 0x130));
+        angle_store_long(low_ram + 0x800, 0);
+    }
+    *call = (Nexus_V1_LowServiceCall){0x002004b2U, 6, 0x002007f8U};
+    return 1;
+}
+
+static int angle_queue_packet(uint8_t *high_ram, const uint8_t packet[8], int *slot)
+{
+    int result = -1;
+    for (unsigned i = 0; i < 64; ++i) {
+        uint8_t *entry = high_ram + 0x792ec + 8 * i;
+        if (entry[0] != 0xff || entry[1] != 0xff) continue;
+        memcpy(entry, packet, 8);
+        result = (int)i;
+        break;
+    }
+    *slot = result;
+    return 1;
+}
+
+int nexus_v1_title_low_mode1_sound(const uint8_t *dm, size_t dm_size,
+    uint8_t *high_ram, size_t high_size, const uint8_t *low_ram, size_t low_size,
+    int *slot)
+{
+    if (high_size != 0x100000u || low_size != 0x100000u ||
+        !angle_dm_verified(dm, dm_size) ||
+        !angle_separate(dm, dm_size, high_ram, high_size) ||
+        !angle_separate(dm, dm_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        !angle_separate(slot, sizeof(*slot), dm, dm_size) ||
+        !angle_separate(slot, sizeof(*slot), high_ram, high_size) ||
+        !angle_separate(slot, sizeof(*slot), low_ram, low_size) ||
+        angle_long(low_ram + 0xc) != 0x0602075cU ||
+        angle_long(high_ram + 0x2084c) != 0x0604a588U ||
+        angle_long(high_ram + 0x4a5a0) != 0x060208b2U ||
+        angle_long(high_ram + 0x209ac) != 0x0601fb3aU ||
+        angle_long(high_ram + 0x1fd50) != 0x060792ecU ||
+        memcmp(high_ram + 0x2075c, dm + 0x1075c, 0x14) ||
+        memcmp(high_ram + 0x208b2, dm + 0x108b2, 0x44) ||
+        memcmp(high_ram + 0x1fb3a, dm + 0xfb3a, 0x54) ||
+        angle_long(low_ram + 0x7f8) != 0) return 0;
+    return angle_queue_packet(high_ram, low_ram + 0x7fc, slot);
+}
+
 int nexus_v1_title_low_mode3_sound(const uint8_t *dm, size_t dm_size,
     uint8_t *high_ram, size_t high_size, const uint8_t *low_ram, size_t low_size,
     int *slot)
 {
     uint8_t packet[8] = {0, 60, 13, 0, 0, 0, 0, 0};
-    int result = -1;
     if (high_size != 0x100000u || low_size != 0x100000u ||
         !angle_dm_verified(dm, dm_size) ||
         !angle_separate(dm, dm_size, high_ram, high_size) ||
@@ -129,15 +202,7 @@ int nexus_v1_title_low_mode3_sound(const uint8_t *dm, size_t dm_size,
         memcmp(high_ram + 0x1fb3a, dm + 0xfb3a, 0x54)) return 0;
     /* 06020798 takes the low byte of each of the five descriptor longs. */
     for (unsigned i = 0; i < 5; ++i) packet[3 + i] = low_ram[0x7fb + 4 * i];
-    for (unsigned i = 0; i < 64; ++i) {
-        uint8_t *entry = high_ram + 0x792ec + 8 * i;
-        if (entry[0] != 0xff || entry[1] != 0xff) continue;
-        memcpy(entry, packet, sizeof(packet));
-        result = (int)i;
-        break;
-    }
-    *slot = result;
-    return 1;
+    return angle_queue_packet(high_ram, packet, slot);
 }
 
 static int angle_loader_header(uint32_t address)
