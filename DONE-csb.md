@@ -17237,3 +17237,15 @@ still differ, especially near the horizon.
 The normal-filter GLSL test, shared creature and Bob checks, and F31E/J
 wide shared-output GL tests passed. Natural motion and physical HDR
 display output remain unverified.
+
+
+## CSB audible teleported explosion sensor
+
+F0276 requests an audible C001 switch sound at the destination before
+F0272 publishes the effect. The bounded C15 arrival path now permits
+that sound and restores pending audio state if publication fails.
+
+The controlled original F31E test checks a reusable silent C001 and an
+audible once-only C001. The latter opens the fakewall, disables the
+sensor and plays the FM Towns switch sound. Natural timing and failed
+timer injection remain unverified. Local effects remain deferred.
