@@ -4866,3 +4866,7 @@ Verify longer fresh-dungeon routes and natural saves in the emulator.
 ## CSB adjacent fireball follow-up
 
 Verify lethal bursts and natural combat timing in original-media routes.
+
+## CSB G517 and G561 key visual review
+
+Review both keys in close views and through natural throws.

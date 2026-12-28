@@ -15487,3 +15487,13 @@ passed 10,002 checks, including source-square explosion placement and
 surviving group relocation. The prior runtime failed the new regression.
 Controlled F0217 group probes passed with both original F31 dungeon records.
 Lethal bursts and natural combat remain unverified.
+
+## CSB G517 and G561 keys
+
+GPT-6.3 Astra authored the Bob blade profile with two unequal teeth.
+The shared beveled bow retains the two shaft contacts required by DM1.
+CSB fits the mesh separately to the two F31 silhouettes and uses distinct
+source-selected palettes. Shared geometry, floor mapping, both original
+F31 GL routes and wide flight passed on default and software GL. The DM1
+key CPU and GL tests passed with the shared builder. Depth and surface
+detail are inferred from the source images.

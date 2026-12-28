@@ -216,7 +216,7 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t food_color[8][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t food_detail[8][CSB_V22_CHEST_TEXTURE_BYTES];
     float *potion_template, *round_potion_template, *scroll_template, *coin_template;
-    float *key_template, *waterskin_template, *amulet_template, *wooden_shield_template, *round_shield_template, *iron_helmet_template;
+    float *key_template[2], *waterskin_template, *amulet_template, *wooden_shield_template, *round_shield_template, *iron_helmet_template;
     int wooden_shield_vertex_count, round_shield_vertex_count, wooden_shield_texture_valid;
     uint64_t wooden_shield_texture_id;
     uint8_t wooden_shield_color[CSB_V22_CHEST_TEXTURE_BYTES];
@@ -324,7 +324,7 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t blade_texture_id[3];
     uint8_t blade_color[3][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t blade_detail[3][CSB_V22_CHEST_TEXTURE_BYTES];
-    int key_vertex_count, key_texture_valid[2];
+    int key_vertex_count[2], key_texture_valid[2];
     uint64_t key_texture_id[2];
     uint8_t key_color[2][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t key_detail[2][CSB_V22_CHEST_TEXTURE_BYTES];
@@ -407,7 +407,8 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->round_potion_template);
     free(state->scroll_template);
     free(state->coin_template);
-    free(state->key_template);
+    free(state->key_template[0]);
+    free(state->key_template[1]);
     free(state->wooden_shield_template);
     free(state->round_shield_template);
     free(state->white_boots_template);
@@ -1287,18 +1288,24 @@ static int prepare_boots(CSB_V22_GLViewportState *state, int brown, int flying,
     return 1;
 }
 
+static int is_key_aspect(int subtype, int graphic)
+{
+    return subtype >= 9 && subtype <= 24 && graphic == (subtype <= 16 ? 517 : 561);
+}
+
 static int prepare_key_or_scroll(CSB_V22_GLViewportState *state, int scroll,
     int gold, int flying, float x, float z, const uint8_t palette[16][3],
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
 {
     const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
-    float **shape = scroll ? &state->scroll_template : &state->key_template;
-    int *vertices = scroll ? &state->scroll_vertex_count : &state->key_vertex_count;
-    if (!shape || gold < 0 || gold > 1) return 0;
+    if (gold < 0 || gold > 1) return 0;
+    float **shape = scroll ? &state->scroll_template : &state->key_template[gold];
+    int *vertices = scroll ? &state->scroll_vertex_count : &state->key_vertex_count[gold];
     if (!*shape) {
         *shape = malloc(capacity * sizeof(float));
         if (!*shape || !(scroll ? csb_v22_shared_scroll_build(*shape, capacity, vertices)
-                               : csb_v22_key_build(*shape, capacity, vertices))) {
+                                : csb_v22_key_build(*shape, capacity, vertices) &&
+                                  csb_v22_key_fit_f31(*shape, *vertices, gold))) {
             free(*shape);
             *shape = NULL;
             return 0;
@@ -1334,7 +1341,7 @@ static int prepare_key_or_scroll(CSB_V22_GLViewportState *state, int scroll,
     }
     place_small_object(packet, *shape, *vertices, flying, x, z);
     packet->extended_shape_id = (scroll ? UINT32_C(0x5343524c) :
-        UINT32_C(0x4b455900)) + (unsigned)!!flying;
+        UINT32_C(0x4b455900) + 2u*(unsigned)gold) + (unsigned)!!flying;
     draw->packet = packet;
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
@@ -2666,9 +2673,8 @@ static int prepare_scene_actors(
                 ++count;
                 continue;
             }
-            if (group->type == 10 && group->object_subtype >= 9 &&
-                group->object_subtype <= 23 &&
-                native_graphic == (group->object_subtype <= 16 ? 517 : 561)) {
+            if (group->type == 10 && is_key_aspect(
+                    group->object_subtype, native_graphic)) {
                 if (!prepare_key_or_scroll(state, 0, group->object_subtype >= 17,
                         0, actor_x, actor_z, active_palette_rgb6,
                         &state->actor_packets[count], &draws[count])) return -1;
@@ -2879,9 +2885,8 @@ static int prepare_scene_actors(
                     return -1;
                 if (!visible) continue;
                 if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
-                if ((object.thing_type == 10 && object.subtype_index >= 9 &&
-                     object.subtype_index <= 23 &&
-                     native_graphic == (object.subtype_index <= 16 ? 517 : 561)) ||
+                if ((object.thing_type == 10 && is_key_aspect(
+                         object.subtype_index, native_graphic)) ||
                     (object.thing_type == 7 && object.subtype_index == 0 &&
                      native_graphic == 500)) {
                     if (!prepare_key_or_scroll(state, object.thing_type == 7,
@@ -5071,9 +5076,7 @@ static int draw_wide_contents_internal(
                         object.thing_type,object.subtype_index);
                     carried=(object.thing_type==7 && object.subtype_index==0 && graphic==500) ||
                         (object.thing_type==10 && is_amulet(object.subtype_index, graphic)) ||
-                        (object.thing_type==10 && object.subtype_index>=9 &&
-                         object.subtype_index<=23 &&
-                         graphic==(object.subtype_index<=16 ? 517 : 561)) ||
+                        (object.thing_type==10 && is_key_aspect(object.subtype_index, graphic)) ||
                         fixed_item_kind(object.thing_type, object.subtype_index, graphic)>=0 ||
                         (object.thing_type==5 &&
                          ((object.subtype_index==7 && graphic==538) ||

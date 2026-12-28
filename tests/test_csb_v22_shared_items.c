@@ -1414,19 +1414,45 @@ int main(void)
     assert(!csb_v22_key_build(front, 1, &n));
     assert(csb_v22_key_build(front, capacity, &n) && n == 1260);
     float key_left = 0, key_right = 0, key_height = 0;
+    unsigned shaft_contacts = 0;
     for (int i = 0; i < n; ++i) {
         const float *v = front + i*8;
         for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
         assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
         key_left = fminf(key_left, v[0]); key_right = fmaxf(key_right, v[0]);
         key_height = fmaxf(key_height, v[1]);
+        /* The shared DM1 tilt rests the shaft tip on both sides. */
+        if (fabsf(v[0]-0.9f*6.7f/82.0f) < 0.00001f &&
+            fabsf(v[1]-0.9f*0.2f/82.0f) < 0.00001f)
+            shaft_contacts |= v[2] < 0 ? 1u : v[2] > 0 ? 2u : 0u;
     }
+    assert(shaft_contacts == 3u);
     assert(fabsf(key_left + 0.9f*7.9f/82.0f) < 0.00001f);
     assert(fabsf(key_right - 0.9f*6.7f/82.0f) < 0.00001f);
     assert(fabsf(key_height - 0.9f/82.0f) < 0.00001f);
-    for (int gold = 0; gold <= 1; ++gold)
+    assert(!csb_v22_key_fit_f31(front, n-1, 0));
+    assert(!csb_v22_key_fit_f31(front, n, 2));
+    for (int gold = 0; gold <= 1; ++gold) {
+        memcpy(mirror, front, (size_t)n*8u*sizeof(float));
+        assert(csb_v22_key_fit_f31(mirror, n, gold));
+        float near_z = 0, far_z = 0;
+        for (int i = 0; i < n; i += 3) {
+            const float *p = mirror + i*8, *q = p+8, *r = q+8;
+            float ax = q[0]-p[0], ay = q[1]-p[1], az = q[2]-p[2];
+            float bx = r[0]-p[0], by = r[1]-p[1], bz = r[2]-p[2];
+            for (int j = 0; j < 3; ++j) {
+                const float *v = p+j*8;
+                assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+                assert((ay*bz-az*by)*v[5]+(az*bx-ax*bz)*v[6]+(ax*by-ay*bx)*v[7] > 0);
+                near_z = fminf(near_z, v[2]);
+                far_z = fmaxf(far_z, v[2]);
+            }
+        }
+        float depth = (far_z-near_z)*82/0.9f;
+        assert(fabsf(depth-(gold ? 5 : 4)) < 0.3f);
         assert(csb_v22_key_textures(gold, palette, color, detail,
                                     CSB_V22_CHEST_TEXTURE_BYTES));
+    }
     assert(!csb_v22_key_textures(2, palette, color, detail,
                                  CSB_V22_CHEST_TEXTURE_BYTES));
     assert(!csb_v22_waterskin_build(front, 1, &n));
