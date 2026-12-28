@@ -1,3 +1,8 @@
+## CSB Modern wall-face contact review
+
+Review the wall and floor joins during movement and in other source
+wall sets. Measure sustained GPU cost.
+
 ## CSB Modern corner contact review
 
 Review the stronger indirect occlusion at perpendicular wall corners

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern shades source wall faces at floor and ceiling joins.
+
 - CSB Modern combines indirect occlusion at perpendicular wall contacts.
 
 - CSB Modern occludes environment highlights in material recesses.

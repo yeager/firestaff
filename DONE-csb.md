@@ -1,3 +1,12 @@
+## CSB Modern wall-face contact
+
+Source masonry receives ambient contact shading at its floor and
+ceiling joins. The term excludes moving doors and actors.
+
+F31E/J wide GL tests passed on default and software GL. The controlled
+source scene darkened 27,579 and 27,528 pixels respectively, with no
+brightened pixels. Natural motion and sustained cost remain unverified.
+
 ## CSB Modern perpendicular wall contacts
 
 Floor and ceiling contact occlusion now combines the nearest walls on

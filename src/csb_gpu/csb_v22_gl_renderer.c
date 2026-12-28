@@ -134,7 +134,7 @@ typedef struct CSB_V22_GLState {
     float depth_of_field_strength;
     float planar_height, planar_strength, planar_ripple_amplitude, planar_ripple_phase;
     GLuint planar_fbo, planar_color, planar_depth;
-    float torch_shadow_radius, torch_floor_bounce, torch_specular_radius, rough_diffuse_strength, specular_occlusion_strength;
+    float torch_shadow_radius, torch_floor_bounce, torch_specular_radius, rough_diffuse_strength, specular_occlusion_strength, wall_vertical_contact_strength;
     int torch_actor_shadows, key_actor_shadows;
     int temporal_aa, history_valid, history_index;
     unsigned int jitter_index;
@@ -250,7 +250,7 @@ static const char scene_fragment_source[] =
     "vec4 wall_info[372]; vec4 wall_masks[186];};\n"
     "const float pi=3.14159265359;\n"
     "float cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}"
-    "uniform float torch_shadow_radius,torch_floor_bounce,torch_specular_radius,rough_diffuse_strength,specular_occlusion_strength;\n"
+    "uniform float torch_shadow_radius,torch_floor_bounce,torch_specular_radius,rough_diffuse_strength,specular_occlusion_strength,wall_vertical_contact_strength;\n"
 #include "csb_v22_grate_mask_glsl.inc"
 #include "csb_v22_shadow_projection_glsl.inc"
 #include "csb_v22_rock_projection_glsl.inc"
@@ -597,6 +597,14 @@ static const char scene_fragment_source[] =
     "if(source_mask!=0&&planar_pass==0&&abs(n0.y)>0.95&&"
     "(abs(world_pos.y)<0.001||abs(world_pos.y-1.0)<0.001))"
     "ao*=wall_contact_ao(world_pos.xz);"
+    /* The source wall face also meets the horizontal planes. Restrict
+     * the ambient term to the masonry atlas, excluding moving doors. */
+    "vec4 contact_wall_rect=shared_rects[2];"
+    "if(source_mask!=0&&planar_pass==0&&decal_mode==0&&abs(n0.y)<0.05&&"
+    "world_pos.y>=0.0&&world_pos.y<=1.0&&"
+    "all(greaterThanEqual(uv,contact_wall_rect.xy))&&"
+    "all(lessThanEqual(uv,contact_wall_rect.zw)))"
+    "ao*=mix(1.0,wall_vertical_contact(world_pos.y),wall_vertical_contact_strength);"
     /* Only the source mesh extends below the floor, along pit shafts.
      * Actors and decals retain their own material lighting. */
     "bool pit_shaft=source_mask!=0&&planar_pass==0&&pit_shaft_surface(world_pos,n0);"
@@ -1360,6 +1368,7 @@ int csb_v22_gl_renderer_create_scaled(
     state->torch_specular_radius = 0.04f;
     state->rough_diffuse_strength = 0.65f;
     state->specular_occlusion_strength = 1.0f;
+    state->wall_vertical_contact_strength = 1.0f;
     state->torch_actor_shadows = 1;
     state->key_actor_shadows = 1;
     state->scene_program = link_program(scene_vertex_source,
@@ -2131,6 +2140,18 @@ int csb_v22_gl_renderer_set_depth_of_field(
     if (!state || !isfinite(strength) || strength < 0.0f || strength > 1.0f)
         return 0;
     state->depth_of_field_strength = strength;
+    return 1;
+}
+
+int csb_v22_gl_renderer_set_wall_vertical_contact(
+    CSB_V22_GLRenderer *renderer, float strength)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    if (!state || !isfinite(strength) || strength < 0.0f || strength > 1.0f)
+        return 0;
+    state->wall_vertical_contact_strength = strength;
+    state->history_valid = 0;
+    state->jitter_index = 0;
     return 1;
 }
 
@@ -3620,6 +3641,8 @@ static int draw_internal(
                 state->rough_diffuse_strength);
     glUniform1f(glGetUniformLocation(state->scene_program, "specular_occlusion_strength"),
                 state->specular_occlusion_strength);
+    glUniform1f(glGetUniformLocation(state->scene_program, "wall_vertical_contact_strength"),
+                state->wall_vertical_contact_strength);
     glUniform1i(glGetUniformLocation(state->scene_program, "torch_light_count"),
                 torch_light_count);
     if (torch_light_count)

@@ -220,6 +220,10 @@ int csb_v22_gl_renderer_reset_temporal_aa(CSB_V22_GLRenderer *renderer);
 int csb_v22_gl_renderer_set_motion_blur(
     CSB_V22_GLRenderer *renderer, float strength);
 
+/* Ambient contact at source wall and horizontal-plane joins. */
+int csb_v22_gl_renderer_set_wall_vertical_contact(
+    CSB_V22_GLRenderer *renderer, float strength);
+
 /* Apply material occlusion to environment specular reflections. */
 int csb_v22_gl_renderer_set_specular_occlusion(
     CSB_V22_GLRenderer *renderer, float strength);

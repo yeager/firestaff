@@ -25,3 +25,8 @@
  * Parallel segments share the nearest distance and are not counted twice. */
 "vec2 visibility=mix(vec2(0.55),vec2(1.0),smoothstep(vec2(0),vec2(0.16),d));"
 "return visibility.x*visibility.y;}\n"
+/* The same source wall meets the floor and ceiling at Y=0 and Y=1.
+ * Fade ambient occlusion over the contact radius on the wall face. */
+"float wall_vertical_contact(float y){"
+"float distance=min(y,1.0-y);"
+"return mix(0.55,1.0,smoothstep(0.0,0.16,distance));}\n"

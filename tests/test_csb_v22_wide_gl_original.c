@@ -275,6 +275,20 @@ static int check_actor_ceiling_shadow(CSB_V22_GLRenderer *renderer,
     printf("F31 environment specular occlusion: %zu changed pixels\n", spec_pixels);
     if (!spec_pixels || !csb_v22_gl_renderer_set_source_specular_light(renderer, 1))
         return 0;
+    /* Source wall faces receive the same ambient contact at their
+     * floor and ceiling joins. Direct light remains unchanged. */
+    if (!csb_v22_gl_renderer_set_wall_vertical_contact(renderer, 0) ||
+        !csb_v22_gl_renderer_draw_wide(renderer, scene, projection, lit, size, w*4) ||
+        !csb_v22_gl_renderer_set_wall_vertical_contact(renderer, 1) ||
+        !csb_v22_gl_renderer_draw_wide(renderer, scene, projection, shadow, size, w*4))
+        return 0;
+    size_t wall_dark = 0, wall_bright = 0;
+    for (size_t i = 0; i < size; i += 4) {
+        wall_dark += lit[i] > shadow[i]+1;
+        wall_bright += shadow[i] > lit[i]+1;
+    }
+    printf("F31 wall vertical contact: dark=%zu bright=%zu\n", wall_dark, wall_bright);
+    if (wall_dark < 100 || wall_bright) return 0;
     return csb_v22_gl_renderer_set_bloom(renderer, 0.04f);
 }
 
