@@ -574,6 +574,11 @@ static const char scene_fragment_source[] =
     "abs(world_pos.y)<0.001&&all(greaterThanEqual(uv,shared_rects[0].xy))&&"
     "all(lessThanEqual(uv,shared_rects[0].zw)))"
     "radiance+=albedo*(1.0-metal)*0.45*ao;"
+    /* The side of a source wall seen at a grazing angle receives little
+     * direct light. Approximate diffuse stone bounce on those faces. */
+    "if(source_mask!=0&&shared_enabled!=0&&decal_mode==0&&!pit_shaft&&abs(n0.y)<0.05&&"
+    "all(greaterThanEqual(uv,shared_rects[2].xy))&&all(lessThanEqual(uv,shared_rects[2].zw)))"
+    "radiance+=albedo*(1.0-metal)*ao*source_masonry_wall_bounce(dot(n0,l),source_fog_light);"
     /* The near G86 track faces away from the source key light. A neutral
      * stone bounce keeps it consistent with the surrounding masonry. */
     "if(decal_mode==3)radiance+=albedo*0.35*ao;"

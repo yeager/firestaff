@@ -17076,3 +17076,21 @@ software GL checks, including all 180 floor routes. Strict Bob checks,
 repeat export and GCC and Clang geometry checks passed. The F31E group,
 side, rear and strike captures were reviewed. Depth and cloth finish
 remain inferred.
+
+## CSB Modern diffuse bounce on grazing walls
+
+DUNVIEW.C F0128 presents the F31 wall set. A Tsugaru comparison at
+(9,0), facing south, showed that Modern's grazing wall faces fell
+substantially below the source brightness. Modern now adds a diffuse
+bounce to structural wall faces as their geometric normal turns away
+from the key light. It fades with the source light estimate and leaves
+key-lit faces, actors, decals and pit shafts unchanged. The bounce is a
+Modern lighting interpretation.
+
+In three left-wall crops the original mean luminance was 181.64,
+152.13 and 120.89. Modern measured 204.18, 108.81 and 78.58 before,
+and 204.18, 125.40 and 120.62 after. A right-wall crop improved from
+75.50 to 100.36 against 144.07 in the original. The production GLSL
+test checked the grazing transition and dark source row. F31E/J wide
+floor-type and shared-output GL tests passed. Other wall sets and
+continuous movement still need visual review.

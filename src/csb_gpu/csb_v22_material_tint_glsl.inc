@@ -19,3 +19,7 @@
 "min(min(source.r,source.g),source.b))/max(dot(source,w),0.02);"
 "float adapt=0.82*(1.0-smoothstep(0.02,0.20,chroma));"
 "return mix(light,vec3(dot(light,w)),adapt);}\n"
+/* Grazing source walls receive a diffuse bounce as the key light
+ * becomes tangential. The source light row controls its strength. */
+"float source_masonry_wall_bounce(float normal_light,float source_light){"
+"return 0.80*(1.0-smoothstep(0.15,0.65,max(normal_light,0.0)))*source_light;}\n"

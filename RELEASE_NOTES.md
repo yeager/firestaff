@@ -1,4 +1,6 @@
 # Unreleased development notes
+
+- CSB Modern adds source-light-aware diffuse bounce to grazing dungeon walls.
 - CSB Modern ambient haze dims with the dungeon lighting palette.
 - CSB Modern preserves active floor colors across the panoramic view and limits optional planar reflections to structural floors.
 - CSB corridor groups now defer generation when their destination is occupied.
