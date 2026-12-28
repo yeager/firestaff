@@ -11,10 +11,14 @@
 static const char fragment[] =
     "#version 330 core\n"
     "uniform vec4 projection_z;uniform float depth,focus,scale,strength;out vec4 color;\n"
-    "uniform int post_test,sample_index;uniform vec2 extent,velocity;\n"
+    "uniform int post_test,sample_index;uniform vec2 extent,velocity;"
+    "uniform sampler2D depth_map;\n"
 #include "../src/csb_gpu/csb_v22_dof_glsl.inc"
 #include "../src/csb_gpu/csb_v22_post_glsl.inc"
-    "void main(){if(post_test==4){float s=post_depth_slope(depth,focus,scale);"
+    "void main(){if(post_test==5){ivec2 p=ivec2(extent),ds=textureSize(depth_map,0);"
+    "float c=texelFetch(depth_map,p,0).r;vec2 s=post_depth_plane(depth_map,p,ds,c);"
+    "color=vec4(s,post_depth_matches(strength,c,s,velocity)?1:0,1);return;}"
+    "if(post_test==4){float s=post_depth_slope(depth,focus,scale);"
     "color=vec4(s,post_depth_matches(strength,focus,vec2(s,0),extent)?1:0,0,1);return;}"
     "if(post_test==3){color=vec4(post_history_depth_tolerance(extent.x),0,0,1);return;}"
     "if(post_test==2){color=vec4(post_bokeh_offset(sample_index),0,1);return;}"
@@ -54,7 +58,7 @@ int main(void)
     static const float planes[][2]={{0.05f,10.0f},{0.1f,100.0f}};
     SDL_Window *window=NULL;
     SDL_GLContext context=NULL;
-    GLuint vs=0,fs=0,program=0,vao=0,fbo=0,texture=0;
+    GLuint vs=0,fs=0,program=0,vao=0,fbo=0,texture=0,depth_texture=0;
     GLint linked=0;
     int result=1;
     if (!SDL_Init(SDL_INIT_VIDEO) ||
@@ -164,7 +168,44 @@ int main(void)
                 if (glGetError()!=GL_NO_ERROR ||
                     fabsf(pixel[0]-cases[i].slope)>1e-6f ||
                     fabsf(pixel[1]-cases[i].match)>1e-6f) {
-                    fprintf(stderr,"Depth plane case %u failed\\n",i);
+                    fprintf(stderr,"Depth plane case %u failed\n",i);
+                    goto cleanup;
+                }
+            }
+        }
+        {
+            float depths[25];
+            static const struct {
+                int x,y,step;
+                float sx,sy,offset_x,offset_y,sample,match;
+            } cases[]={
+                {2,2,0,0.004f,-0.002f,2,-1,0.510f,1},
+                {2,2,1,0.004f,-0.002f,2,-1,0.9f,0},
+                {0,0,0,0,0,0,0,0.496f,1}
+            };
+            glGenTextures(1,&depth_texture);
+            glBindTexture(GL_TEXTURE_2D,depth_texture);
+            glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+            glUniform1i(glGetUniformLocation(program,"depth_map"),0);
+            glUniform1i(glGetUniformLocation(program,"post_test"),5);
+            for (unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);++i) {
+                float pixel[4]={0};
+                for (int y=0;y<5;++y) for (int x=0;x<5;++x)
+                    depths[y*5+x]=0.5f+(x-2)*0.004f-(y-2)*0.002f;
+                if (cases[i].step) depths[2*5+3]=0.9f;
+                glTexImage2D(GL_TEXTURE_2D,0,GL_R32F,5,5,0,GL_RED,GL_FLOAT,depths);
+                glUniform2f(glGetUniformLocation(program,"extent"),cases[i].x,cases[i].y);
+                glUniform2f(glGetUniformLocation(program,"velocity"),
+                            cases[i].offset_x,cases[i].offset_y);
+                glUniform1f(glGetUniformLocation(program,"strength"),cases[i].sample);
+                glDrawArrays(GL_TRIANGLES,0,3);
+                glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+                if (glGetError()!=GL_NO_ERROR ||
+                    fabsf(pixel[0]-cases[i].sx)>1e-6f ||
+                    fabsf(pixel[1]-cases[i].sy)>1e-6f ||
+                    fabsf(pixel[2]-cases[i].match)>1e-6f) {
+                    fprintf(stderr,"Depth texture case %u failed\n",i);
                     goto cleanup;
                 }
             }
@@ -229,7 +270,8 @@ int main(void)
 cleanup:
     if (context) {
         glDeleteVertexArrays(1,&vao); glDeleteFramebuffers(1,&fbo);
-        glDeleteTextures(1,&texture); glDeleteProgram(program);
+        glDeleteTextures(1,&texture); glDeleteTextures(1,&depth_texture);
+        glDeleteProgram(program);
         glDeleteShader(vs); glDeleteShader(fs);
         SDL_GL_DestroyContext(context);
     }

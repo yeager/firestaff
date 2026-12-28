@@ -15357,3 +15357,7 @@ Depth and finish are inferred. Close views and natural throws remain open.
 The F31E runtime strafe and backward route matched 14 Tsugaru frames
 across 426,496 indexed pixels. The focused route regression passed for
 both editions.
+
+The depth-plane GPU fixture also sampled a synthetic 5x5 depth texture,
+including a discontinuity and an image boundary. Both wide original-media
+GL tests passed with the revised shader.
