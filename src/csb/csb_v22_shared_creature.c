@@ -387,6 +387,65 @@ static void giggler_fit(int delta, float *out, float *nx, float *ny)
     out[0] = sx*out[0] + shift*weight - (delta == 0 ? 3 : 0)*unit;
 }
 
+/* 26-grey-lord.pipe and the part bounds in bake_dm1_bob_creatures.py.
+ * The 90 rows of G670 put the blue eyes at (28,10) and (34,10).
+ * Both hands reach the edges of the image, above the hanging cuffs.
+ * Keep the hem on the floor and transform the normals with the pose. */
+static void grey_lord_vertex(unsigned index, float *out, float *nx, float *ny, float nz)
+{
+    const float unit = 0.9f/82;
+    const int hand = index >= 1092 && index < 1778;
+    const int lapel = index >= 3541 && index < 3613;
+    const int eye = dm1_modern_creature_eye(26, index);
+    const int cuff = (index >= 2939 && index < 3027) ||
+                     (index >= 3205 && index < 3397);
+    float sx = 1, sy = 1;
+    if (hand) {
+        sx = 1.09f;
+        sy = 1.19f;
+        out[1] = (out[1] - 47*unit)*sy + 46*unit;
+        out[2] += 2*unit;
+    } else if (index < 2365) {
+        sx = eye ? 1.16f : 1.12f;
+        out[0] -= 0.5f*unit/sx;
+        if (index < 1910 || index >= 2153) out[1] += 2*unit;
+        if (eye) out[2] += unit;
+    } else if (cuff || (index >= 2767 && index < 2939)) {
+        sx = 1.13f;
+        if (cuff) out[1] -= 2*unit;
+    } else if (index < 2767) {
+        /* Raise the shoulder yoke into the cowl, leaving the belt fixed. */
+        sx = 1.06f;
+        if (out[1] > 45*unit) {
+            sy = 1.22f;
+            out[1] = (out[1] - 45*unit)*sy + 45*unit;
+        }
+    } else if ((index >= 3027 && index < 3149) ||
+               (index >= 3397 && index < 3541) || index >= 3653) {
+        sx = 1.06f;
+    } else if (lapel) {
+        out[2] += 0.4f*unit;
+    }
+    out[0] *= sx;
+    *nx /= sx;
+    *ny /= sy;
+
+    unsigned band;
+    if (index < 1778) band = 2;      /* Face and palms */
+    else if (eye) band = 3;
+    else if (index < 1910 || (index >= 2323 && index < 2365)) band = 4;
+    else if (index < 2323) band = 1; /* White hood and beard */
+    else if (index < 2939) band = 0; /* Grey robe and sleeves */
+    else if (index < 3149) band = 7; /* Cuffs and hem */
+    else if (index < 3205) band = 0; /* Collar */
+    else if (index < 3653) band = 5; /* Gold binding */
+    else band = 6;                   /* Belt, knot and cord */
+    float light = 0.55f*(*ny) + 0.72f*nz;
+    out[3] = (band%4 + 0.50f + 0.47f*light)/4;
+    float v = band == 5 && !lapel ? 0 : 1 - out[1]/(90*unit);
+    out[4] = (band/4 + 0.04f + 0.92f*v)/2;
+}
+
 int csb_v22_shared_creature_build(int type, int delta, int attack,
                                   float *vertices, size_t capacity,
                                   int *vertex_count)
@@ -439,6 +498,9 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     /* DUNVIEW.C G0219:1633, F0115:5321-5346 and DUNGEON.C G0243:685.
      * Screamer has no side or rear view, including during attacks. */
     if (type == 6) delta = 2;
+    /* G0243:733 gives C26 GraphicInfo 0. F0115:5321-5346
+     * selects G670 in every direction, including on attack. */
+    if (type == 26) { delta = 2; attack = 0; }
     cs = cosine[delta];
     sn = sine[delta];
     mesh = (DM1ModernCreatureMesh *)malloc(sizeof(*mesh));
@@ -457,6 +519,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         if (mesh->vertexCount != 2860) { free(mesh); return 0; }
         scorpion_pose(mesh, delta, attack);
     }
+    if (type == 26 && mesh->vertexCount != 3931) { free(mesh); return 0; }
     if (type == 6) screamer_pose(mesh);
     if (type == 23 && delta == 2) {
         if (mesh->vertexCount != 2782) { free(mesh); return 0; }
@@ -651,6 +714,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
             nx = -nx;
         }
         if (giggler) giggler_fit(delta, out, &nx, &ny);
+        if (type == 26) grey_lord_vertex(index, out, &nx, &ny, nz);
         if (casting) {
             /* F31E/J G630 spans columns 10..55 and rows 8..21 in red.
              * The right hand reaches further. Move its cuff with it. */
@@ -735,6 +799,29 @@ static float slime_field(float u, float v, int period)
     float bottom = slime_noise(ix, iy+1, period)*(1-a) +
                    slime_noise(ix+1, iy+1, period)*a;
     return top*(1-b) + bottom*b;
+}
+
+/* G0219:1653 uses palette index 4 for transparency. Preserve the
+ * folds of the shared robe and keep gold separate from white trim. */
+static uint8_t grey_lord_ink(int band, float u, float v)
+{
+    float row = (v*2 - band/4 - 0.04f)*(90/0.92f);
+    switch (band) {
+    case 0:
+        u += (slime_field(u,v,41)-0.5f)*0.15f;
+        return u < 0.38f ? 1 : u < 0.77f ? 2 : 13;
+    case 1: return u < 0.58f ? 13 : 15;
+    case 2: return u < 0.41f ? 1 : u < 0.77f ? 3 : 5;
+    case 3: return 14;
+    case 4: return 10;
+    case 5:
+        /* A red stitch on the lapel below the belt and
+         * a second mark where the binding reaches the hem. */
+        if ((row >= 50 && row < 51) || row > 85) return 8;
+        return u < 0.32f ? 1 : 11;
+    case 6: return u < 0.61f ? 3 : u < 0.85f ? 5 : 9;
+    default: return u < 0.30f ? 0 : u < 0.65f ? 13 : 15;
+    }
 }
 
 /* G0219:1629 and M618+6 give G590..592. The clear index is B.
@@ -1078,7 +1165,7 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
         float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
         float shade;
         if (type == 0 || type == 1 || type == 2 || type == 3 || type == 4 || type == 6 || type == 8 ||
-            type == 13 || type == 16 || type == 17 || type == 22 || type == 23 ||
+            type == 13 || type == 16 || type == 17 || type == 22 || type == 23 || type == 26 ||
             (type == 14 && material == 0)) {
             /* C03, C13, C16, C22 and C23 need two extra rows.
              * C01, C04, C08 and C17 use one extra row each. */
@@ -1095,6 +1182,7 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
             int color = type == 0 ? scorpion_ink(material, u, v)
                       : type == 2 ? giggler_ink(x, y)
                       : type == 6 ? screamer_ink(material, u, v)
+                      : type == 26 ? grey_lord_ink(row*4 + material, u, v)
                       : type == 14 ? vexirk_tie((x - 1.0f) / 141.0f,
                                                 (y - 1.0f) / 381.0f)
                       : !row ? shared_creatures[asset].colors[material]

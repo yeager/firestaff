@@ -10601,6 +10601,38 @@ English GPU capture was visually inspected. This verifies the isolated
 render path, not a live Red Dragon encounter, exact size and occlusion
 or matched emulator parity.
 
+## CSB Modern Grey Lord stance and robe
+
+F31E/J G670 decodes to 64×90 with indexed FNV-1a `ee1ed259`.
+ReDMCSB `DUNGEON.C` G0243:733 gives C26 a full square and
+GraphicInfo zero. `DUNVIEW.C` G0219:1653 and F0115:5321–5346
+select the front for every direction. The CSB adapter now holds
+the shared Bob model in its open-handed pose, including when
+the flip or attack bits are set.
+
+The fitted model raises the face and widens the sleeves, cuffs and
+hands. The active palette supplies blue pupils, white beard and
+hood, brown skin, grey folds, gold binding and a tied belt. Strict
+Bob checks of the fitted export found 23 watertight parts with
+7,758 triangles. The unlit silhouette intersection over union at
+native pixel centers increased from 84.8% to 88.5%. All source
+palette indices appear, with both blue pixels at (28,10) and (34,10).
+The cloth folds and small stitches remain approximations.
+
+GCC and Clang shared creature tests passed. The F31E/J scene test
+checks all 16 combinations of direction and high aspect bits.
+The Modern GL probe passed in both editions on the default driver
+and with software rendering. A centered C26 substituted for two
+Rockpiles gave identical frames across four directions and restored
+the original scene byte for byte.
+
+In both MINI dungeons the centered C26 group `0x1025` sits at
+(0,26) on map 0 with walls to the north, south and east. A separate
+corridor check used a controlled C26 substitution on centered group
+`0x1027` with the camera at (17,4) looking east. All directions and
+both editions matched with F0093 sets 10 and 11. A natural encounter
+and matched emulator comparison remain open.
+
 ## V2.2 original F31 Grey Lord front in the isolated 3D viewport
 
 ReDMCSB `DUNVIEW.C` G0219:1653 maps creature type 26 to native

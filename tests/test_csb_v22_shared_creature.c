@@ -195,7 +195,29 @@ int main(void)
                             reference, capacity, &reference_count));
                     }
                 }
-                if ((type == 1 || type == 3 || type == 6 || type == 8) && !attack)
+                if (type == 26) {
+                    const float unit = 0.9f/82;
+                    float left = 0, right = 0, low = 1, high = 0;
+                    unsigned bands = 0;
+                    assert(count == 23274 && !memcmp(vertices, reference,
+                        count*8u*sizeof(float)));
+                    for (int i = 0; i < count; ++i) {
+                        const float *v = vertices + i*8;
+                        const float *first = vertices + (i-i%3)*8;
+                        int band = 4*(int)(2*v[4]) + (int)(4*v[3]);
+                        assert(band == 4*(int)(2*first[4]) + (int)(4*first[3]));
+                        bands |= 1u << band;
+                        left = fminf(left, v[0]);
+                        right = fmaxf(right, v[0]);
+                        low = fminf(low, v[1]);
+                        high = fmaxf(high, v[1]);
+                    }
+                    assert(bands == 0xff && low == 0 && fabsf(high-90*unit) < 0.0001f);
+                    assert(left < -31.5f*unit && right > 31.5f*unit);
+                    assert(left >= -32*unit && right <= 32*unit);
+                    assert(!csb_v22_shared_creature_build(type, direction, attack,
+                        vertices, count*8u - 1u, &count));
+                } else if ((type == 1 || type == 3 || type == 6 || type == 8) && !attack)
                     assert(memcmp(vertices, reference, (size_t)count * 8u * sizeof(float)) == 0);
                 else if (count == reference_count && (direction != 2 || (attack && type != 2)))
                     assert(memcmp(vertices, reference, (size_t)count * 8u * sizeof(float)));
@@ -204,7 +226,8 @@ int main(void)
                     const float *front = reference + i*8;
                     if (!attack && type != 0 && type != 1 && type != 2 && type != 3 &&
                         type != 4 && type != 6 && type != 8 &&
-                        type != 13 && type != 16 && type != 17 && type != 22 && type != 23) {
+                        type != 13 && type != 16 && type != 17 && type != 22 &&
+                        type != 23 && type != 26) {
                         /* +Z is model forward. Delta 3 means the creature
                          * faces the viewer's right, delta 1 the left. */
                         float x = direction == 0 ? -front[0] :

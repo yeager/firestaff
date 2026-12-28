@@ -4180,10 +4180,10 @@ prove the source presentation.
 
 ## V2.2 live Grey Lord verification
 
-The isolated 3D viewport draws the original F31 Grey Lord front image.
-Verify a live encounter after M11 integration and compare the same
-state with a matching original emulator frame. The GPU probe constructs
-type 26 on an original Rockpile pose.
+Find a natural view of C26 and compare the sleeve edges, belt,
+cowl and palette with matched emulator frames. The original map 0
+MINI group at (0,26) has walls on all three in-bounds sides.
+Current Modern checks use controlled substitutions.
 
 ## V2.2 live Giant Scorpion verification
 
@@ -4440,9 +4440,8 @@ Review the shared Bob Red Dragon in a natural CSB encounter. Compare the
 F31 silhouette, scale markings and attack with a matched emulator frame.
 Review the shared Oitu in a natural encounter. Check its active-map
 colors, scale and attack pose against matched source frames.
-Review the shared Rockpile, Couatl, Magenta
-Worm and Grey Lord against matched F31 frames, including close-up
-materials and source-specific placement.
+Review the shared Rockpile, Couatl and Magenta Worm against matched
+F31 frames, including close-up materials and source-specific placement.
 
 Review the Modern C10 sword in a natural CSB encounter. Compare its
 floor placement, blade proportions and palette against matched F31

@@ -797,11 +797,16 @@ static int check_edition(const char *path)
                     &rock, 1, 0, &dragon_aspect, &mirrored) ||
                 dragon_aspect != CSB_V22_F31_RED_DRAGON_ATTACK) goto cleanup;
             rock.creature_type = 26;
-            rock.active_aspects[0] = 0x80u;
-            if (!csb_v22_grey_lord_aspect_for_group_pc34(
-                    &rock, 0, &grey_aspect, &mirrored) ||
-                grey_aspect != CSB_V22_F31_GREY_LORD_FRONT || mirrored)
-                goto cleanup;
+            /* G0243:733 gives no direction, mirror or strike variant. */
+            for (int direction = 0; direction < 4; ++direction)
+                for (int flags = 0; flags < 4; ++flags) {
+                    rock.active_directions = direction;
+                    rock.active_aspects[0] = flags << 6;
+                    if (!csb_v22_grey_lord_aspect_for_group_pc34(
+                            &rock, 0, &grey_aspect, &mirrored) ||
+                        grey_aspect != CSB_V22_F31_GREY_LORD_FRONT || mirrored)
+                        goto cleanup;
+                }
             rock.creature_type = 0;
             rock.active_aspects[0] = 0;
             rock.active_directions = 3u;

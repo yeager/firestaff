@@ -806,7 +806,8 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {22, 657, 64, 87, 2, 0, 80}, {22, 658, 62, 90, 3, 0, 78},
         {22, 659, 64, 87, 0, 0, 81}, {22, 660, 64, 88, 2, 1, 78},
         {23, 661, 54, 97, 2, 0, 86}, {23, 662, 64, 94, 3, 0, 78},
-        {23, 663, 64, 96, 0, 0, 86}, {23, 664, 59, 95, 2, 1, 87}
+        {23, 663, 64, 96, 0, 0, 86}, {23, 664, 59, 95, 2, 1, 87},
+        {26, 670, 64, 90, 2, 0, 87}
     };
     uint8_t indexed[111 * 93];
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
@@ -814,7 +815,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
     const float unit = 0.9f / 82.0f;
     int ok = 0, checked = 0;
     uint8_t *atlas = NULL;
-    if (type == 0 || type == 2 || type == 6) {
+    if (type == 0 || type == 2 || type == 6 || type == 26) {
         /* These models use continuous UVs. Recover DAC indices
          * from the generated atlas with a distinct red level per ink. */
         uint8_t palette[16][3] = {{0}};
@@ -837,7 +838,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         int raw_hits = 0, raw_union = 0, yellow = 0, white = 0;
         unsigned source_colors = 0, mesh_colors = 0;
         int bark = 0, leaves = 0, arms = 0;
-        int red = 0, sclera = 0, silver = 0;
+        int red = 0, sclera = 0, silver = 0, blue = 0;
         int gold = 0, different = 0, intersection = 0, combined = 0, yellow_hits = 0, dark = 0;
         if (!vertices ||
             !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
@@ -891,6 +892,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 red += projected == 8 && source == 8;
                 sclera += projected == 15 && source == 15;
                 silver += projected == 13 && source == 13;
+                blue += projected == 14 && source == 14;
                 bark += projected == source && (source == 3 || source == 5);
                 leaves += projected == source && (source == 6 || source == 7);
                 arms += projected == source && (source == 4 || source == 14);
@@ -939,6 +941,13 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 (item == 663 && (mesh_colors != 0x11 || dark != intersection)) ||
                 (item == 664 && (yellow_hits != 6 || red < 35 || silver < 2)))
                 goto done;
+        } else if (type == 26) {
+            /* G670 has exactly two blue pixels. Check the positions
+             * of both pupils, the white beard and the gold binding. */
+            printf("CSB Grey Lord G670: overlap=%d/%d colors=%04x/%04x eyes=%d white=%d gold=%d\n",
+                   intersection, combined, mesh_colors, source_colors, blue, sclera, yellow_hits);
+            if (mesh_colors != source_colors || blue != 2 || sclera < 160 ||
+                yellow_hits < 70 || silver < 700 || bark < 60) goto done;
         } else if (type == 8) {
             printf("CSB Rive G%d: differences=%d overlap=%d/%d yellow=%d black=%d\n",
                    item, different, intersection, combined, yellow_hits, dark);
@@ -973,7 +982,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
             goto done;
         ++checked;
     }
-    ok = checked == (type == 14 ? 1 : type == 2 ? 3 :
+    ok = checked == (type == 14 || type == 26 ? 1 : type == 2 ? 3 :
                      type == 1 || type == 3 || type == 6 || type == 8 ? 2 : 4);
 done:
     free(atlas);
@@ -5046,11 +5055,11 @@ int main(int argc, char **argv)
                     changes[pose] += memcmp(first + i,
                         pose == 0 ? second + i : saved + i, 3u) != 0;
             }
-            /* DUNGEON.C G0243:675,682,685,691 and DUNVIEW.C F0115:5321-5331.
-             * C01, C03, C06 and C08 have no side or rear graphics.
+            /* DUNGEON.C G0243:675,682,685,691,733 and DUNVIEW.C F0115:5321-5331.
+             * C01, C03, C06, C08 and C26 have no side or rear graphics.
              * Direction alone must leave every rendered pixel unchanged. */
             int direction_failed = types[type] == 1 || types[type] == 3 ||
-                                   types[type] == 6 || types[type] == 8
+                                   types[type] == 6 || types[type] == 8 || types[type] == 26
                 ? (changes[1] != 0 || changes[2] != 0)
                 : (changes[1] < 100u || changes[2] < 100);
             if (changes[0] < 100 || direction_failed ||
@@ -5808,17 +5817,40 @@ int main(int argc, char **argv)
     {
         uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
             &dungeon, 0x100au, NULL, NULL, NULL);
+        CSB_V1_RuntimeActiveGroupState *grey = NULL;
         size_t changed = 0;
-        if (!record || record[4] != 7u) goto cleanup;
-        record[4] = 26u; /* ReDMCSB DUNVIEW.C G0219:1653 Grey Lord. */
-        if (!csb_v22_gl_viewport_draw(
-                &viewport, profile, runtime, initial_palette,
-                view_projection, first, pixels, WIDTH * 4,
-                &viewport_quads) ||
-            !write_capture(getenv("FIRESTAFF_CSB_V22_GREY_CAPTURE"), first))
-            goto cleanup;
+        if (!record || record[4] != 7u ||
+            !check_slot_projection(graphics, graphics_size, 26)) goto cleanup;
+        for (int slot = 0; slot < runtime->active_group_state_count; ++slot)
+            if (runtime->active_group_state[slot].valid &&
+                (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
+                    0x100au) grey = &runtime->active_group_state[slot];
+        if (!grey) goto cleanup;
+        /* G0243:733 specifies one full-square actor. G0219:1653
+         * and F0115 select G670 with no mirror or attack variant. */
+        const uint8_t old_cells = grey->cells, old_count = record[14];
+        const uint8_t old_aspect = grey->aspect[0];
+        const uint16_t old_directions = grey->directions;
+        record[4] = 26u;
+        record[14] &= 0x9fu;
+        grey->cells = 0xffu;
+        for (int direction = 0; direction < 4; ++direction) {
+            grey->directions = (old_directions & ~3u) | direction;
+            grey->aspect[0] = (old_aspect & 0x3fu) | (direction << 6);
+            if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
+                    view_projection, first, pixels, WIDTH * 4, &viewport_quads)) goto cleanup;
+            if (!direction) {
+                memcpy(saved, first, pixels);
+                if (!write_capture(getenv("FIRESTAFF_CSB_V22_GREY_CAPTURE"), first))
+                    goto cleanup;
+            } else if (memcmp(first, saved, pixels)) goto cleanup;
+        }
         for (i = 0; i < pixels; i += 4u)
             changed += memcmp(first + i, second + i, 3u) != 0;
+        grey->directions = old_directions;
+        grey->aspect[0] = old_aspect;
+        grey->cells = old_cells;
+        record[14] = old_count;
         record[4] = 7u;
         if (changed < 100u || !csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
