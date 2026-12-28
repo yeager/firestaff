@@ -36913,16 +36913,19 @@ endif()
     add_executable(test_dm1_v2_selected_resolution_input_mapping_pc34
         tests/test_dm1_v2_selected_resolution_input_mapping_pc34.c
         src/engine/m11_game_input_mapping.c
+        src/engine/input_remap_m11.c
     )
     target_link_libraries(test_dm1_v2_selected_resolution_input_mapping_pc34 PRIVATE firestaff_v2 SDL3::SDL3)
     add_executable(test_dm1_v2_4k_input_zone_mapping_pc34
         tests/test_dm1_v2_4k_input_zone_mapping_pc34.c
         src/engine/m11_game_input_mapping.c
+        src/engine/input_remap_m11.c
     )
     target_link_libraries(test_dm1_v2_4k_input_zone_mapping_pc34 PRIVATE firestaff_v2 SDL3::SDL3)
     add_executable(test_m11_input_scale_boundary_pc34_compat
         tests/test_m11_input_scale_boundary_pc34_compat.c
         src/engine/m11_game_input_mapping.c
+        src/engine/input_remap_m11.c
     )
     target_link_libraries(test_m11_input_scale_boundary_pc34_compat PRIVATE firestaff_v2 SDL3::SDL3)
     add_executable(test_dm1_v22_modern_resolution_matrix_pc34
@@ -63327,6 +63330,7 @@ if(BUILD_TESTING AND
     add_executable(test_theron_native_keyboard_mapping
         tests/test_theron_native_keyboard_mapping.c
         src/engine/m11_game_input_mapping.c
+        src/engine/input_remap_m11.c
         src/shared/gamepad_config_m12.c
         src/shared/fs_portable_compat.c
     )
@@ -63371,6 +63375,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m11_input_scale_boundary_sourc
     add_executable(test_m11_input_scale_boundary_source_to_screen_pc34_compat
         tests/test_m11_input_scale_boundary_source_to_screen_pc34_compat.c
         src/engine/m11_game_input_mapping.c
+        src/engine/input_remap_m11.c
     )
     if(NOT MSVC)
         target_compile_options(test_m11_input_scale_boundary_source_to_screen_pc34_compat PRIVATE -Wall -Wextra -O2)
@@ -63400,6 +63405,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/probes/firestaff_m11_input_scale_boundary
     add_executable(firestaff_m11_input_scale_boundary_probe
         probes/firestaff_m11_input_scale_boundary_probe.c
         src/engine/m11_game_input_mapping.c
+        src/engine/input_remap_m11.c
     )
     target_include_directories(firestaff_m11_input_scale_boundary_probe PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -63438,6 +63444,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m11_input_scale_inverse_safety
     add_executable(test_m11_input_scale_inverse_safety_pc34_compat
         tests/test_m11_input_scale_inverse_safety_pc34_compat.c
         src/engine/m11_game_input_mapping.c
+        src/engine/input_remap_m11.c
     )
     target_link_libraries(test_m11_input_scale_inverse_safety_pc34_compat PRIVATE
         SDL3::SDL3)
