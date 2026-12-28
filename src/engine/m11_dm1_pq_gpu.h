@@ -121,10 +121,12 @@ static inline int m11_pq_switch(M11_PQDisplay *pq,SDL_Window *window,int vsync,i
                       SDL_GPU_TEXTUREFORMAT_R10G10B10A2_UNORM;
 }
 
-static inline int m11_pq_stage(M11_PQDisplay *pq,M11_PQImage *image,
-                               const uint16_t *src,int w,int h)
+typedef void (*M11_PQEncoder)(const M11_PQTable *,const uint16_t *,uint32_t *,int,int,int);
+
+static inline int m11_pq_stage_encoded(M11_PQDisplay *pq,M11_PQImage *image,
+                               const uint16_t *src,int w,int h,M11_PQEncoder encode)
 {
-    if (!src || w<=0 || h<=0 || w>7680 || h>4320 || !pq->table.white) return 0;
+    if (!src || !encode || w<=0 || h<=0 || w>7680 || h>4320 || !pq->table.white) return 0;
     SDL_GPUDevice *device=pq->device;
     int pitch=(w+63)&~63; /* D3D12 256-byte alignment */
     if (w!=image->w || h!=image->h) {
@@ -150,9 +152,15 @@ static inline int m11_pq_stage(M11_PQDisplay *pq,M11_PQImage *image,
     }
     uint32_t *dst=SDL_MapGPUTransferBuffer(device,image->upload,true);
     if (!dst) return 0;
-    m11_pq_pack(&pq->table,src,dst,w,h,pitch);
+    encode(&pq->table,src,dst,w,h,pitch);
     SDL_UnmapGPUTransferBuffer(device,image->upload);
     return 1;
+}
+
+static inline int m11_pq_stage(M11_PQDisplay *pq,M11_PQImage *image,
+                               const uint16_t *src,int w,int h)
+{
+    return m11_pq_stage_encoded(pq,image,src,w,h,m11_pq_pack);
 }
 
 static inline void m11_pq_upload(SDL_GPUCopyPass *pass,const M11_PQImage *image)

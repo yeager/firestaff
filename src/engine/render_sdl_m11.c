@@ -22,6 +22,7 @@
 #include "m11_dm1_hdr_display.h"
 #include "m11_csb_hdr_display.h"
 #include "m11_csb_pq.h"
+#include "m11_csb_pq_threads.h"
 #include "m11_dm1_pq_gpu.h"
 #endif
 
@@ -3682,7 +3683,8 @@ static int m11_csb_pq_present(const uint16_t *pixels,int width,int height,SDL_Re
         rect.x<0 || rect.y<0 || rect.w<=0 || rect.h<=0 ||
         rect.x>dw-rect.w || rect.y>dh-rect.h) return 0;
     m11_pq_prepare(&g_state.pq.table,white);
-    if (!m11_pq_stage(&g_state.pq,&g_state.pq.center,pixels,width,height)) return 0;
+    if (!m11_pq_stage_encoded(&g_state.pq,&g_state.pq.center,pixels,width,height,
+                               m11_csb_pq_pack)) return 0;
     int result=m11_pq_present(&g_state.pq,g_state.window,g_state.vsync,dw,dh,rect,NULL,0);
     if (result<=0) {
         m11_pq_switch(&g_state.pq,g_state.window,g_state.vsync,0);

@@ -4,6 +4,7 @@
 #include "../src/engine/m11_csb_hdr_display.h"
 #include "../src/engine/m11_csb_pq.h"
 #include "../src/engine/m11_dm1_pq.h"
+#include "../src/engine/m11_csb_pq_threads.h"
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -89,13 +90,38 @@ done:
     return ok;
 }
 
+static int check_pq_parallel(void)
+{
+    enum { W=2048, H=1024, PITCH=2112 };
+    size_t count=(size_t)W*H, packed_count=(size_t)PITCH*H;
+    uint16_t *src=malloc(count*8u);
+    uint32_t *serial=calloc(packed_count,sizeof(*serial));
+    uint32_t *parallel=calloc(packed_count,sizeof(*parallel));
+    static M11_PQTable table;
+    int ok=0;
+    if (!src || !serial || !parallel) goto done;
+    for (size_t i=0;i<count;++i) {
+        src[4*i]=(uint16_t)(0x3000u+(i%2048u));
+        src[4*i+1]=(uint16_t)(0x3100u+((i/W)%1024u));
+        src[4*i+2]=(uint16_t)(0x3400u+((i*7u)%1024u));
+        src[4*i+3]=0x3c00;
+    }
+    m11_pq_prepare(&table,203.0f);
+    m11_pq_pack(&table,src,serial,W,H,PITCH);
+    m11_csb_pq_pack(&table,src,parallel,W,H,PITCH);
+    ok=!memcmp(serial,parallel,packed_count*sizeof(*serial));
+done:
+    free(src); free(serial); free(parallel);
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     unsigned char page[4 * 4 * 4];
     float viewport[2 * 2 * 4] = {0};
     uint16_t half[2 * 2 * 4] = {0};
     int w = 0, h = 0, result = 1;
-    if (!check_display_properties() || !check_pq_staging()) return 1;
+    if (!check_display_properties() || !check_pq_staging() || !check_pq_parallel()) return 1;
     memset(page, 127, sizeof(page));
     int native=argc==2 && !strcmp(argv[1],"--native");
     SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "FIRESTAFF_CSB_HDR10",

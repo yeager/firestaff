@@ -82,7 +82,9 @@ The existing DM1 PQ code tests cover known ST2084 and gamut values.
 A local X11 launch with the native request retained SDR presentation. No
 physical HDR10 swapchain or signal was verified on this host.
 
-Native PQ encoding currently runs on the CPU. A synthetic 3840×2160
-single-frame encode took about 50 ms locally with an optimized build.
-This excludes GL readback, upload and presentation. Native PQ is opt-in
-while its throughput is investigated.
+Native PQ encoding runs on the CPU. Large frames are split into up to eight
+independent row ranges using SDL threads. If a thread cannot be created,
+the calling thread handles its range. A synthetic 3840×2160 encode took
+about 49–50 ms serial and 8–10 ms with the row split on this host. These
+short optimized-build measurements exclude GL readback, upload and
+presentation. Native PQ remains opt-in pending physical display tests.

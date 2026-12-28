@@ -18889,3 +18889,10 @@ The staging regression covers source-page conversion, viewport bounds and
 5120-wide padded PQ output. The DM1 PQ numeric test passed. An X11 native
 request returned safely to SDR on this host. Physical HDR10 signaling,
 swapchain color accuracy and sustained throughput remain unverified.
+
+Native CSB PQ staging now splits large images into up to eight row ranges.
+Workers share the read-only PQ table and write disjoint rows. Failed thread
+creation leaves the affected rows to the caller. A 2048×1024 test compares
+all packed bytes and padding with serial output. A synthetic 4K encode took
+about 8–10 ms versus 49–50 ms serial on this host. It excludes readback,
+upload and display time.
