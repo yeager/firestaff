@@ -5268,7 +5268,8 @@ also precede an adjacent kinetic or explosive impact. Extend source-backed
 tests to other mixed chains and non-corridor crossings. Destination open
 doors and open or imaginary fake walls now use the same bounded scan.
 Forward and sideways departures from stairs and departures from
-teleporters also scan the source and destination. The F31E/J dungeon
+teleporters also scan the source and destination. Destination impacts
+now use the source rear-cell fallback when a leading cell is empty. The F31E/J dungeon
 tests control projectile placement and geometry;
 review natural encounters and the remaining unowned projectile fallback.
 

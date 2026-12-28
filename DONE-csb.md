@@ -21236,3 +21236,17 @@ the party, with a source or destination C14. The source case failed against
 the previous runtime and both cases pass with the change. Controlled F31E/J
 dungeon door, fake-wall and stair crossing tests also pass. Natural
 teleporter encounters and more complex projectile chains remain unverified.
+
+## CSB F0266 rear-cell destination impacts
+
+MOVESENS.C F0266 enables the destination scan when either leading
+source cell is occupied. Before that scan it fills an empty leading cell
+from the adjacent rear cell. The runtime now uses that filled mapping
+when selecting the champion struck by a destination projectile.
+
+The original MINI fixture covers both rear-cell fallbacks and a
+rear-only formation that does not enable the destination scan. The
+first fallback failed against the previous runtime. The focused MINI
+test and controlled F31E/J door, fake-wall and stair crossing tests pass
+afterward. The fixture controls formation and projectile placement;
+natural combat timing remains unverified.

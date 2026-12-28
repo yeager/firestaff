@@ -45168,6 +45168,17 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
             } else {
                 target = cell == ((primary + 3) & 3) ? primary :
                          cell == ((primary + 2) & 3) ? ((primary + 1) & 3) : -1;
+                /* MOVESENS.C F0266: destination scanning is enabled only
+                 * when a source primary/secondary cell was occupied. The
+                 * source map is then filled from the adjacent rear cells
+                 * before it is copied to the destination scan. */
+                if (!(mask & ((1 << primary) | (1 << ((primary + 1) & 3)))))
+                    target = -1;
+                else if (target == primary && !(mask & (1 << primary)))
+                    target = (primary + 3) & 3;
+                else if (target == ((primary + 1) & 3) &&
+                         !(mask & (1 << ((primary + 1) & 3))))
+                    target = (primary + 2) & 3;
             }
             if (target >= 0 && (mask & (1 << target))) {
                 if (count >= PROJECTILE_LIST_CAPACITY) return;
