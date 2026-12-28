@@ -46,3 +46,14 @@ session uses the existing float32 path until it is reopened. Screenshots
 decode the borrowed half buffer only when requested. The SDL backend may
 perform its own format conversion, so this does not establish a measured
 reduction in driver or compositor bandwidth.
+
+## Local rendering check
+
+The original-media wide benchmark on Mesa llvmpipe used a controlled
+corridor, PBR/HDRI and temporal AA. Five measured shared-output frames had
+median completed times of 35.99 ms at 3840×2160 with 50% scene scale,
+90.64 ms at 3840×2160 with 100% scale, and 69.05 ms at 7680×2160 with 50%
+scale. The corresponding readback medians were 39.34, 95.27 and 74.31 ms.
+These short software-renderer measurements exclude live actors and SDL
+presentation. They do not establish sustained hardware performance or
+physical HDR output.
