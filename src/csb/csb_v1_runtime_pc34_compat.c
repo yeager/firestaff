@@ -46284,7 +46284,13 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
                     uint8_t *g = csb_v1_runtime_mutable_thing_record(d, group, NULL, NULL);
                     if (n == destination_projectile && g &&
                         (destination_ignore_impacts ||
-                         (n == 1 && source_projectile == 0 && !source_pair &&
+                         (n == 1 &&
+                          /* F0266 checks source C14s first. The validation
+                           * below admits only simple source impacts when both
+                           * squares contain C14s. A single destination
+                           * fireball uses the existing F0217 burst owner. */
+                          ((source_projectile == 0 && !source_pair) ||
+                           profile->projectiles.entries[slots[0]].projectileSubtype == PROJECTILE_SUBTYPE_FIREBALL) &&
                           profile->projectiles.entries[slots[0]].projectileCategory == PROJECTILE_CATEGORY_MAGICAL &&
                           (profile->projectiles.entries[slots[0]].projectileSubtype == PROJECTILE_SUBTYPE_FIREBALL ||
                            profile->projectiles.entries[slots[0]].projectileSubtype == PROJECTILE_SUBTYPE_LIGHTNING_BOLT ||

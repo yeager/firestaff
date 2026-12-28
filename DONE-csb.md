@@ -17919,3 +17919,16 @@ The focused SDL property test rejects missing FP16 formats and nonlinear
 output, and retains a suitable renderer across an SDR/HDR property change.
 The dummy-driver test also passed with SDR presentation. Physical HDR
 driver selection and monitor signaling remain unverified.
+
+
+## CSB F0266 source kinetic and destination fireball
+
+MOVESENS.C F0266 (lines 302–329) scans the source list before the
+destination list. A single destination fireball can now follow validated
+simple source impacts. PROJEXPL.C F0217 owns the fireball burst and its
+effects before the group is linked to the destination.
+
+The focused original F31E/J dungeon checks passed with a relocated original
+C04, controlled source arrow and destination fireball. Both failed against
+the previous runtime. The tick suite passed 11,769 checks. Natural timing,
+lethal outcomes and other mixed explosive categories remain open.
