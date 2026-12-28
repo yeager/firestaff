@@ -836,8 +836,8 @@ done:
 }
 
 /* Compare the visible atlas slots at native pixel centres, before lighting.
- * G607 has isolated points. G608 has overlapping translucent-looking veils,
- * so test its silhouette and yellow eyes. Compare C13's shared Bob poses
+ * Compare every ink for the G607 lights and the G608 attack, including
+ * the gaps in the red veil. Compare C13's shared Bob poses
  * with their native frames, including the painted shadows in the original.
  * C14 checks the cast silhouette and hand and arc positions before
  * the robe texture adds the tie. Check all colors on the other actors. */
@@ -880,7 +880,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {4, 596, 62, 64, 2, 0, 77}, {4, 597, 109, 64, 3, 0, 75},
         {4, 598, 64, 64, 0, 0, 68}, {4, 599, 64, 64, 2, 1, 72},
         {6, 603, 61, 60, 2, 0, 73}, {6, 604, 60, 60, 2, 1, 71},
-        {8, 607, 64, 13, 2, 0, 100}, {8, 608, 64, 93, 2, 1, 55},
+        {8, 607, 64, 13, 2, 0, 100}, {8, 608, 64, 93, 2, 1, 100},
         {11, 617, 53, 80, 2, 0, 77}, {11, 618, 64, 99, 2, 1, 74},
         {13, 623, 64, 96, 2, 0, 57}, {13, 624, 111, 93, 3, 0, 56},
         {13, 625, 64, 96, 0, 0, 63}, {13, 626, 64, 90, 2, 1, 65},
@@ -1058,8 +1058,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         } else if (type == 8) {
             printf("CSB Rive G%d: differences=%d overlap=%d/%d yellow=%d black=%d\n",
                    item, different, intersection, combined, yellow_hits, dark);
-            if ((!attack && different) || (attack && (yellow_hits < 200 || dark < 600)))
-                goto done;
+            if (different) goto done;
         } else {
             printf("CSB %s G%d: overlap=%d/%d colors=%04x/%04x raw=%d/%d\n",
                    type == 1 ? "Slime Devil" : type == 3 ? "Flying Eye" :

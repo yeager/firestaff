@@ -385,16 +385,34 @@ int main(void)
                 assert(!csb_v22_shared_creature_build(type, 2, 0, reference,
                     (size_t)reference_count*8u - 1u, &count));
                 /* G608 uses F, 0, 8, B and C. D belongs only to G607. */
-                unsigned mask = 0;
+                unsigned mask = 0, eyes = 0;
+                const float unit = 0.9f/82;
+                float veil_back = 0, veil_front = 0, crest = 0, floor = 1;
                 left = right = 0;
                 for (int i = 0; i < count; ++i) {
                     const float *v = vertices + i*8;
+                    int slot = (int)(4*v[3]) + 4*(int)(2*v[4]);
                     left = fminf(left, v[0]);
                     right = fmaxf(right, v[0]);
-                    mask |= 1u << ((int)(4*v[3]) + 4*(int)(2*v[4]));
+                    mask |= 1u << slot;
+                    if (slot == 1) floor = fminf(floor, v[1]);
+                    if (slot == 3) {
+                        veil_back = fminf(veil_back, v[2]);
+                        veil_front = fmaxf(veil_front, v[2]);
+                        crest = fmaxf(crest, v[1]);
+                    }
+                    if (slot == 4) {
+                        /* The upper eyes end at row 23. The lower pair
+                         * starts at row 28, on either side of the rift. */
+                        int row = v[1] > 67*0.99f/93 ? 0 : 2;
+                        assert(fabsf(v[0]) > 2*unit);
+                        eyes |= 1u << (row + (v[0] > 0));
+                    }
                 }
-                assert(fabsf(right - left - 64.0f*0.9f/82.0f) < 0.0001f);
-                assert(mask == 0x3eu);
+                assert(fabsf(right - left - 64*unit) < 0.0001f);
+                assert(mask == 0x3eu && eyes == 15u);
+                assert(fabsf(crest - attack_height) < 0.0001f && fabsf(floor) < 0.0001f);
+                assert(veil_back < -10*unit && veil_front > 5*unit);
                 assert(!csb_v22_shared_creature_build(type, 2, 1, reference,
                     (size_t)count*8u - 1u, &reference_count));
                 for (int direction = 0; direction < 4; ++direction) {
