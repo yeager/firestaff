@@ -733,21 +733,59 @@ static void flame_fork(unsigned index, float *out, float nx, float *ny)
     }
 }
 
+/* ReDMCSB DUNVIEW.C G0219:1639, F0115:5331-5352. G622 lowers the
+ * skull four rows and brings the shield across the chest. Its broad
+ * blade rises to the left of the skull. Work in the 12-skeleton.pipe
+ * strike frame, where the guard is at Y=1.27, Z=0.33. */
+static void skeleton_strike(const DM1ModernCreatureVertex *v, float *out)
+{
+    float x = v->x, y = v->y, z = v->z;
+    float nx = v->nx, ny = v->ny, nz = v->nz;
+    /* The blade is the only steel left of the rim or above its left
+     * edge. Broaden it about the spine and tip it back 20 degrees.
+     * Apply the inverse transpose to the normals before rotating. */
+    if (v->material == 1 && x < 0 && (x < -0.15f || y > 1.47f)) {
+        const float c = 0.9396926f, s = 0.3420201f;
+        float dy = y - 1.27f, dz = z - 0.33f;
+        x += 0.4f*(x + 0.288f - 0.46f*(y - 1.25f));
+        y = 1.27f + c*dy + s*dz;
+        z = 0.33f - s*dy + c*dz;
+        nx /= 1.4f;
+        ny += (0.4f*0.46f)*nx;
+        float upright = c*ny + s*nz;
+        nz = -s*ny + c*nz;
+        ny = upright;
+    }
+    /* Keep the stance inside a quarter square, with a two-column
+     * shift towards the sword and three rows of clearance in depth. */
+    const float unit = 0.9f/80, scale = 0.5f*76/80;
+    out[0] = 0.55f*x - 2*unit;
+    out[1] = scale*y;
+    out[2] = scale*z - 3*unit;
+    nx *= scale/0.55f;
+    float length = sqrtf(nx*nx + ny*ny + nz*nz);
+    out[5] = nx/length;
+    out[6] = ny/length;
+    out[7] = nz/length;
+}
+
 /* ReDMCSB DUNVIEW.C G0219:1639, F0115:5321-5324,5529. The shared
  * 12-skeleton.pipe profile strides towards +Z with the shield at -X.
  * Mirror the entire right-facing G620 pose for delta 1 so the shield
  * stays on the visible arm. The CSB 80-row Skeleton stands 0.9 high. */
-int csb_v22_shared_skeleton_profile(int delta, float *vertices,
-                                    size_t capacity, int *vertex_count)
+int csb_v22_shared_skeleton_build(int delta, int attack, float *vertices,
+                                  size_t capacity, int *vertex_count)
 {
     static const unsigned atlas[4] = {0, 3, 1, 2};
     const float sign = delta == 1 ? -1.0f : 1.0f;
     DM1ModernCreatureMesh *mesh;
-    if (!vertices || !vertex_count || (delta != 1 && delta != 3)) return 0;
+    if (!vertices || !vertex_count ||
+        (attack ? attack != 1 || delta != 2 : delta != 1 && delta != 3)) return 0;
     mesh = malloc(sizeof(*mesh));
     if (!mesh) return 0;
-    if (!dm1_modern_skeleton_mesh(DM1_SKELETON_PROFILE, 0, mesh) ||
-        !mesh->indexCount || mesh->indexCount % 3 ||
+    int built = attack ? dm1_modern_creature_mesh_build_pose(12, 0, 1, mesh)
+                       : dm1_modern_skeleton_mesh(DM1_SKELETON_PROFILE, 0, mesh);
+    if (!built || !mesh->indexCount || mesh->indexCount % 3 ||
         mesh->indexCount > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
         capacity < (size_t)mesh->indexCount * 8) goto fail;
     for (unsigned i = 0; i < mesh->indexCount; ++i) {
@@ -758,15 +796,20 @@ int csb_v22_shared_skeleton_profile(int delta, float *vertices,
         const DM1ModernCreatureVertex *v = &mesh->vertices[index];
         if (v->material >= 4 || !isfinite(v->u) || !isfinite(v->v)) goto fail;
         /* Separate the hilt from the wooden shield in the shared light slot. */
-        unsigned slot = v->material == 3 && v->x > 0 ? 3 : atlas[v->material];
-        out[0] = sign*0.5f*v->z;
-        out[1] = 0.5f*v->y;
-        out[2] = -0.5f*v->x;
+        int hilt = v->material == 3 && (attack ? v->x < -0.15f : v->x > 0);
+        unsigned slot = hilt ? 3 : atlas[v->material];
         out[3] = (slot*36 + 1.5f + 33*fminf(1, fmaxf(0, v->u)))/144;
         out[4] = (1.5f + 93*fminf(1, fmaxf(0, v->v)))/96;
-        out[5] = sign*v->nz;
-        out[6] = v->ny;
-        out[7] = -v->nx;
+        if (attack) {
+            skeleton_strike(v, out);
+        } else {
+            out[0] = sign*0.5f*v->z;
+            out[1] = 0.5f*v->y;
+            out[2] = -0.5f*v->x;
+            out[5] = sign*v->nz;
+            out[6] = v->ny;
+            out[7] = -v->nx;
+        }
     }
     *vertex_count = (int)mesh->indexCount;
     free(mesh);

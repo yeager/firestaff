@@ -1377,22 +1377,24 @@ static int projected_at(const float *vertices, int count, float sx, float sy)
     return 0;
 }
 
-/* ReDMCSB DUNVIEW.C G0219:1639, F0115:5321-5324,5529. Compare the
- * mirrored and native G620 silhouettes with the original 80-row profile. */
-static int check_skeleton_profile(const uint8_t *graphics, size_t graphics_size,
-                                  int delta)
+/* ReDMCSB DUNVIEW.C G0219:1639, F0115:5321-5352,5529. Compare
+ * both G620 profiles and the shorter G622 strike at G619 scale. */
+static int check_skeleton_projection(const uint8_t *graphics, size_t graphics_size,
+                                     int delta, int attack)
 {
-    enum { width = 60, height = 80, clear = 4 };
-    const float unit = 0.9f/height;
+    enum { clear = 4 };
+    const int width = attack ? 38 : 60, height = attack ? 76 : 80;
+    const int graphic = attack ? 622 : 620;
+    const float unit = 0.9f/80;
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
     float *vertices = malloc(capacity * sizeof(float));
-    uint8_t indexed[width*height];
+    uint8_t indexed[60*80];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
-    int hits = 0, combined = 0, blade = 0, shield = 0, count, ok = 0;
+    int hits = 0, combined = 0, blade = 0, shield = 0, skull = 0, count, ok = 0;
     if (!vertices || !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
-            620, indexed, sizeof(indexed), &receipt) ||
+            graphic, indexed, sizeof(indexed), &receipt) ||
         receipt.width != width || receipt.height != height ||
-        !csb_v22_shared_skeleton_profile(delta, vertices, capacity, &count)) goto done;
+        !csb_v22_shared_skeleton_build(delta, attack, vertices, capacity, &count)) goto done;
     for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
         float sx = (x + 0.5f - width*0.5f)*unit, sy = (height-y-0.5f)*unit;
         int column = delta == 1 ? width-1-x : x;
@@ -1401,13 +1403,22 @@ static int check_skeleton_profile(const uint8_t *graphics, size_t graphics_size,
         combined += source || projected;
         if (!source || !projected) continue;
         ++hits;
-        blade += y < 23 && column >= 40;
-        shield += y >= 23 && y < 43 && column >= 33;
+        if (attack) {
+            skull += y < 10 && column >= 16;
+            blade += indexed[y*width+column] == 12;
+            shield += y >= 12 && y < 39 && column >= 16;
+        } else {
+            blade += y < 23 && column >= 40;
+            shield += y >= 23 && y < 43 && column >= 33;
+        }
     }
-    printf("CSB Skeleton G620 delta=%d overlap=%d/%d blade=%d shield=%d\n",
-           delta, hits, combined, blade, shield);
-    if (100*hits < 55*combined || blade < 38 || shield < 360 ||
-        !csb_v22_scene_fit_quarter_copy(vertices, count)) goto done;
+    printf("CSB Skeleton G%d delta=%d overlap=%d/%d blade=%d shield=%d\n",
+           graphic, delta, hits, combined, blade, shield);
+    if (attack) {
+        printf("CSB G622 skull=%d\n", skull);
+        if (100*hits < 62*combined || skull < 90 || blade < 82 || shield < 465) goto done;
+    } else if (100*hits < 55*combined || blade < 38 || shield < 360 ||
+               !csb_v22_scene_fit_quarter_copy(vertices, count)) goto done;
     for (int i = 0; i < count; ++i) {
         const float *v = vertices + i*8;
         if (fabsf(v[0]) > 0.24001f || fabsf(v[2]) > 0.24001f ||
@@ -5486,8 +5497,9 @@ int main(int argc, char **argv)
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) skeleton = &runtime->active_group_state[slot];
         if (!skeleton || skeleton->aspect[0] & 0x80u ||
-            !check_skeleton_profile(graphics, graphics_size, 1) ||
-            !check_skeleton_profile(graphics, graphics_size, 3)) goto cleanup;
+            !check_skeleton_projection(graphics, graphics_size, 1, 0) ||
+            !check_skeleton_projection(graphics, graphics_size, 2, 1) ||
+            !check_skeleton_projection(graphics, graphics_size, 3, 0)) goto cleanup;
         old_directions = skeleton->directions;
         skeleton->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         record[4] = 12u; /* Source C12 art on the original C07 group pose. */

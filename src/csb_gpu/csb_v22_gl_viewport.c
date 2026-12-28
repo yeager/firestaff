@@ -4198,8 +4198,9 @@ static int prepare_scene_actors(
                         return -1;
                     attack = skeleton_aspect == CSB_V22_F31_SKELETON_ATTACK;
                     skeleton_profile = skeleton_aspect == CSB_V22_F31_SKELETON_SIDE;
-                    vertex_count = skeleton_profile ? CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES
-                                                    : csb_v22_tripo_skeleton_vertex_count();
+                    vertex_count = skeleton_profile || attack
+                        ? CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES
+                        : csb_v22_tripo_skeleton_vertex_count();
                     build = csb_v22_tripo_skeleton_build;
                     place = csb_v22_tripo_skeleton_place;
                     texture = state->tripo_rgba;
@@ -4220,8 +4221,8 @@ static int prepare_scene_actors(
                     floats = (size_t)vertex_count * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
                     float *local = malloc(floats * sizeof(float));
                     if (!local) return -1;
-                    int built = skeleton_profile
-                        ? csb_v22_shared_skeleton_profile(delta, local, floats, &vertex_count)
+                    int built = !golem && (skeleton_profile || attack)
+                        ? csb_v22_shared_skeleton_build(delta, attack, local, floats, &vertex_count)
                         : build(delta, attack, local, floats);
                     if (!built || (packed && !csb_v22_scene_fit_quarter_copy(local, vertex_count))) {
                         free(local);

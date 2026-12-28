@@ -47,14 +47,14 @@ static void check_skeleton_profile(float *right, float *left, size_t capacity)
 {
     int count, mirrored, blade = 0, shield = 0;
     unsigned slots = 0;
-    assert(!csb_v22_shared_skeleton_profile(0, right, capacity, &count));
-    assert(!csb_v22_shared_skeleton_profile(2, right, capacity, &count));
-    assert(!csb_v22_shared_skeleton_profile(3, NULL, capacity, &count));
-    assert(!csb_v22_shared_skeleton_profile(1, left, capacity, NULL));
-    assert(csb_v22_shared_skeleton_profile(3, right, capacity, &count));
+    assert(!csb_v22_shared_skeleton_build(0, 0, right, capacity, &count));
+    assert(!csb_v22_shared_skeleton_build(2, 0, right, capacity, &count));
+    assert(!csb_v22_shared_skeleton_build(3, 0, NULL, capacity, &count));
+    assert(!csb_v22_shared_skeleton_build(1, 0, left, capacity, NULL));
+    assert(csb_v22_shared_skeleton_build(3, 0, right, capacity, &count));
     assert(count > 0 && count % 3 == 0 && (size_t)count*8 <= capacity);
-    assert(!csb_v22_shared_skeleton_profile(1, left, (size_t)count*8-1, &mirrored));
-    assert(csb_v22_shared_skeleton_profile(1, left, (size_t)count*8, &mirrored));
+    assert(!csb_v22_shared_skeleton_build(1, 0, left, (size_t)count*8-1, &mirrored));
+    assert(csb_v22_shared_skeleton_build(1, 0, left, (size_t)count*8, &mirrored));
     assert(mirrored == count);
     for (int i = 0; i < count; ++i) {
         const float *a = right + 8*i;
@@ -73,6 +73,31 @@ static void check_skeleton_profile(float *right, float *left, size_t capacity)
     assert(slots == 15 && blade && shield);
 }
 
+static void check_skeleton_strike(float *vertices, size_t capacity)
+{
+    int count, blade = 0, shield = 0, skull = 0, foot = 0;
+    assert(!csb_v22_shared_skeleton_build(1, 1, vertices, capacity, &count));
+    assert(!csb_v22_shared_skeleton_build(2, 2, vertices, capacity, &count));
+    assert(!csb_v22_shared_skeleton_build(2, 1, vertices, 8, &count));
+    assert(csb_v22_shared_skeleton_build(2, 1, vertices, capacity, &count));
+    assert(count > 0 && count % 3 == 0 && (size_t)count*8 <= capacity);
+    for (int i = 0; i < count; ++i) {
+        const float *a = vertices + 8*i;
+        for (int k = 0; k < 8; ++k) assert(isfinite(a[k]));
+        assert(fabsf(a[0]) < 0.24f && fabsf(a[2]) < 0.24f);
+        assert(a[1] >= 0 && a[1] <= 0.856f);
+        assert(a[3] > 0 && a[3] < 1 && a[4] > 0 && a[4] < 1);
+        assert(fabsf(a[5]*a[5] + a[6]*a[6] + a[7]*a[7] - 1) < 0.001f);
+        unsigned slot = (unsigned)(4*a[3]);
+        assert(slot == (unsigned)(4*vertices[8*(i-i%3)+3]));
+        blade += slot == 3 && a[0] < 0 && a[1] > 0.82f && a[2] > 0.15f;
+        shield += slot == 2 && a[0] > 0.15f && a[1] > 0.5f && a[2] > 0.14f;
+        skull += slot == 0 && a[0] > 0 && a[1] > 0.85f;
+        foot += slot == 0 && a[1] < 0.001f;
+    }
+    assert(blade && shield && skull && foot);
+}
+
 int main(void)
 {
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
@@ -83,6 +108,7 @@ int main(void)
     const int types[] = {0, 1, 2, 3, 4, 6, 7, 8, 11, 13, 14, 15, 16, 17, 20, 21, 22, 23, 24, 26};
     assert(vertices && reference && texture);
     check_skeleton_profile(vertices, reference, capacity);
+    check_skeleton_strike(vertices, capacity);
     palette[3][0] = 27; palette[3][1] = 9;
     palette[4][1] = palette[4][2] = 54;
     palette[6][1] = 36;
