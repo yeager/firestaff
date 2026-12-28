@@ -9,7 +9,14 @@ static const char fragment[] =
     "#version 330 core\n"
     "out vec4 color;"
 #include "../src/csb_gpu/csb_v22_atmosphere_glsl.inc"
-    "void main(){if(gl_FragCoord.y>1.0){"
+#include "../src/csb_gpu/csb_v22_scatter_sampling_glsl.inc"
+    "void main(){if(gl_FragCoord.y>2.0){"
+    "float p=float(int(gl_FragCoord.x))*0.04;"
+    "vec4 interval=scatter_interval(1.0,p*p,0.0,2.0);float sum=0.0;"
+    "for(int j=0;j<6;j++){float weight;float t=scatter_sample(interval,j,weight);"
+    "sum+=weight/max(p*p+(t-1.0)*(t-1.0),0.04);}"
+    "color=vec4(sum,0,0,1);return;}"
+    "if(gl_FragCoord.y>1.0){"
     "float v=source_horizon_visibility(2.5+float(int(gl_FragCoord.x))*0.25);"
     "color=vec4(v,v,0,1);return;}"
     "float d=float(int(gl_FragCoord.x))/5.0;"
@@ -36,7 +43,7 @@ int main(void)
 {
     SDL_Window *window=NULL;SDL_GLContext context=NULL;
     GLuint vs=0,fs=0,program=0,vao=0,fbo=0,tex=0;
-    GLint linked=0;float pixels[11*2*4];int result=1;
+    GLint linked=0;float pixels[11*3*4];int result=1;
     if (!SDL_Init(SDL_INIT_VIDEO) ||
         !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3) ||
         !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3) ||
@@ -49,16 +56,29 @@ int main(void)
     glLinkProgram(program);glGetProgramiv(program,GL_LINK_STATUS,&linked);
     if (!linked) goto done;
     glGenTextures(1,&tex);glBindTexture(GL_TEXTURE_2D,tex);
-    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,11,2,0,GL_RGBA,GL_FLOAT,NULL);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,11,3,0,GL_RGBA,GL_FLOAT,NULL);
     glGenFramebuffers(1,&fbo);glBindFramebuffer(GL_FRAMEBUFFER,fbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,tex,0);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE) goto done;
     glGenVertexArrays(1,&vao);glBindVertexArray(vao);glUseProgram(program);
-    glViewport(0,0,11,2);glDrawArrays(GL_TRIANGLES,0,3);
-    glReadPixels(0,0,11,2,GL_RGBA,GL_FLOAT,pixels);
+    glViewport(0,0,11,3);glDrawArrays(GL_TRIANGLES,0,3);
+    glReadPixels(0,0,11,3,GL_RGBA,GL_FLOAT,pixels);
     if (glGetError()!=GL_NO_ERROR) goto done;
-    for (int i=0;i<22;++i) {
+    for (int i=0;i<33;++i) {
         const float *p=pixels+i*4;
+        if (i>=22) {
+            double perpendicular=(i-22)*0.04, reference=0.0;
+            for (int j=0;j<10000;++j) {
+                double d=(j+0.5)*0.0002-1.0;
+                reference+=0.0002/fmax(perpendicular*perpendicular+d*d,0.04);
+            }
+            if (!isfinite(p[0]) || fabs(p[0]/reference-1.0)>0.06 ||
+                p[1]!=0 || p[2]!=0 || p[3]!=1) {
+                fprintf(stderr,"Scatter sample %d: %f reference %f\n",i-22,p[0],reference);
+                goto done;
+            }
+            continue;
+        }
         if (i>=11) {
             float t=fminf(1.0f,fmaxf(0.0f,((float)(i%11)*0.25f-0.75f)/1.25f));
             float expected=1.0f-t*t*(3.0f-2.0f*t);

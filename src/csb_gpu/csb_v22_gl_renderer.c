@@ -309,8 +309,10 @@ static const char scene_fragment_source[] =
     "torch_actor_masks[index/4][index%4],torch_shadow_radius);}\n"
 #include "csb_v22_pit_lighting_glsl.inc"
 #include "csb_v22_atmosphere_glsl.inc"
+#include "csb_v22_scatter_sampling_glsl.inc"
     /* Integrate only the ray interval inside each flame's finite light
      * sphere. Six midpoint samples share the surface shadow geometry.
+     * Near a flame, angular sampling resolves the inverse-square peak.
      * The Henyey-Greenstein phase favors a restrained forward lobe. */
     "vec3 torch_inscatter(vec3 eye,vec3 point,float distance_to_eye,bool pit_shaft){"
     "if(atmosphere_density<=0.0||volumetric_scattering<=0.0||"
@@ -322,8 +324,10 @@ static const char scene_fragment_source[] =
     "float b=dot(to_light,ray),disc=2.25-dot(to_light,to_light)+b*b;"
     "if(disc<=0.0)continue;float root=sqrt(disc);"
     "float lo=max(0.0,b-root),hi=min(distance_to_eye,b+root);"
-    "if(hi<=lo)continue;float step_length=(hi-lo)/6.0;"
-    "for(int j=0;j<6;j++){float t=lo+(float(j)+0.5)*step_length;"
+    "if(hi<=lo)continue;"
+    "vec4 interval=scatter_interval(b,max(dot(to_light,to_light)-b*b,0.0),lo,hi);"
+    "for(int j=0;j<6;j++){float step_length;"
+    "float t=scatter_sample(interval,j,step_length);"
     "vec3 sample_pos=eye+ray*t,delta=torch_lights[i].xyz-sample_pos;"
     "float d2=dot(delta,delta);"
     "float mu=dot(delta,ray)*inversesqrt(max(d2,1e-6));"

@@ -1,3 +1,18 @@
+## CSB Modern near-flame scattering samples
+
+Volumetric torch lighting now concentrates its six samples around the
+closest ray approach when the flame is near the view ray. Distant rays
+retain uniform midpoint samples. The angular transform includes its
+distance Jacobian.
+
+The GPU atmosphere test compares the inverse-square integral with a
+10,000-sample reference. For a two-cell ray passing 0.03 cells from a
+flame, the constant-phase error fell from 13.15% to 0.29% in a CPU
+calculation. F31E/J wide GL tests passed on default and software GL.
+A 40-frame readback-inclusive ceiling sample measured 0.650 to 0.621 ms
+on default GL and 1.308 to 1.210 ms on software GL. These short samples
+do not establish sustained performance.
+
 ## CSB Modern finite flame highlights
 
 Local flame highlights now broaden the GGX distribution and masking

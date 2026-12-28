@@ -1,3 +1,9 @@
+## CSB Modern near-flame scattering review
+
+Review near-flame scattering during camera movement and across shadow
+boundaries. Six samples still approximate visibility and phase.
+Measure sustained cost with multiple nearby flames on physical GPUs.
+
 ## CSB Modern finite flame highlight review
 
 Review highlight width during natural torch motion on glossy objects.

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern samples volumetric light more closely around nearby flames.
+
 - CSB Modern broadens glossy highlights from nearby flames.
 
 - CSB Modern adds diffuse floor bounce from local flames.
