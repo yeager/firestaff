@@ -4751,3 +4751,7 @@ for natural encounter comparison.
 
 Review the bounded anisotropic normal attenuation during camera motion.
 The ceiling remains visibly foreshortened in the fixed dungeon camera.
+
+## CSB G541 Vorpal Blade review
+
+Inspect the black blade and pale ridge in natural flight and close views.

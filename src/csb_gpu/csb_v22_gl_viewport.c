@@ -134,7 +134,11 @@ typedef struct CSB_V22_ViewportMaterialCacheEntry {
     size_t graphics_size;
 } CSB_V22_ViewportMaterialCacheEntry;
 
-enum { CSB_WEAPON_MODELS = 14 };
+enum {
+    FIXED_ROCK, FIXED_STICK, FIXED_FLAMITT, FIXED_MACE, FIXED_VORPAL,
+    FIXED_WEAPON_COUNT, FIRST_FIXED_WEAPON = 10,
+    CSB_WEAPON_MODELS = FIRST_FIXED_WEAPON + FIXED_WEAPON_COUNT
+};
 
 typedef struct CSB_V22_GLViewportState {
     CSB_V22_GLRenderer renderer;
@@ -1670,26 +1674,41 @@ static int prepare_flying_blade(CSB_V22_GLViewportState *state,
     return 1;
 }
 
+/* G0237 assigns the same object aspect to the floor and to thrown
+ * weapons whose G0238 M066 ordinal is zero (F0142:1219-1226). */
+static int fixed_weapon_kind(int type, int subtype, int graphic)
+{
+    if (type != 5) return -1;
+    if (subtype == 30 && graphic == 546) return FIXED_ROCK;
+    if (subtype == 33 && graphic == 549) return FIXED_STICK;
+    if (subtype == 3 && graphic == 536) return FIXED_FLAMITT;
+    if ((subtype == 20 || subtype == 21) && graphic == 520) return FIXED_MACE;
+    if (subtype == 16 && graphic == 541) return FIXED_VORPAL;
+    return -1;
+}
+
 static int prepare_fixed_weapon(CSB_V22_GLViewportState *state, int kind, int flying,
     float x, float z, const uint8_t palette[16][3],
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
 {
     static int (*const builds[])(float *, size_t, int *) = {
-        csb_v22_rock_build, csb_v22_stick_build, csb_v22_flamitt_build, csb_v22_mace_build
+        csb_v22_rock_build, csb_v22_stick_build, csb_v22_flamitt_build,
+        csb_v22_mace_build, csb_v22_vorpal_blade_build
     };
     static int (*const textures[])(const uint8_t [16][3], uint8_t *, uint8_t *, size_t) = {
         csb_v22_stone_club_textures, csb_v22_wood_club_textures,
-        csb_v22_flamitt_textures, csb_v22_mace_textures
+        csb_v22_flamitt_textures, csb_v22_mace_textures, csb_v22_vorpal_blade_textures
     };
     static const uint32_t shapes[] = {
-        UINT32_C(0x524f434b), UINT32_C(0x5354494b), UINT32_C(0x464c414d), UINT32_C(0x4d414345)
+        UINT32_C(0x524f434b), UINT32_C(0x5354494b), UINT32_C(0x464c414d),
+        UINT32_C(0x4d414345), UINT32_C(0x564f5250)
     };
-    enum { kinds = sizeof(builds)/sizeof(builds[0]) };
-    _Static_assert(kinds == sizeof(textures)/sizeof(textures[0]) &&
-                   kinds == sizeof(shapes)/sizeof(shapes[0]) &&
-                   10 + kinds <= CSB_WEAPON_MODELS, "fixed weapon cache size");
-    if (kind < 0 || kind >= kinds) return 0;
-    const int model = 10 + kind;
+    _Static_assert(FIXED_WEAPON_COUNT == sizeof(builds)/sizeof(builds[0]) &&
+                   FIXED_WEAPON_COUNT == sizeof(textures)/sizeof(textures[0]) &&
+                   FIXED_WEAPON_COUNT == sizeof(shapes)/sizeof(shapes[0]),
+                   "fixed weapon cache size");
+    if (kind < 0 || kind >= FIXED_WEAPON_COUNT) return 0;
+    const int model = FIRST_FIXED_WEAPON + kind;
     const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
     if (!state->weapon_template[model]) {
         state->weapon_template[model] = malloc(capacity * sizeof(float));
@@ -1719,7 +1738,7 @@ static int prepare_fixed_weapon(CSB_V22_GLViewportState *state, int kind, int fl
     draw->texture_id = state->weapon_texture_id[model];
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
-    draw->metallic_bands = kind == 3 ? 6u : 0u;
+    draw->metallic_bands = kind == FIXED_VORPAL ? 14u : kind == FIXED_MACE ? 6u : 0u;
     return 1;
 }
 
@@ -2397,11 +2416,8 @@ static int prepare_scene_actors(
                 ++count;
                 continue;
             }
-            if (group->type == 5 && ((group->object_subtype == 30 && native_graphic == 546) ||
-                ((group->object_subtype == 20 || group->object_subtype == 21) && native_graphic == 520) ||
-                (group->object_subtype == 33 && native_graphic == 549) ||
-                (group->object_subtype == 3 && native_graphic == 536))) {
-                int kind = native_graphic == 520 ? 3 : native_graphic == 536 ? 2 : native_graphic == 549;
+            int kind = fixed_weapon_kind(group->type, group->object_subtype, native_graphic);
+            if (kind >= 0) {
                 if (!prepare_fixed_weapon(state, kind, 0, actor_x, actor_z, active_palette_rgb6,
                         &state->actor_packets[count], &draws[count])) return -1;
                 draws[count].actor_key =
@@ -3024,9 +3040,11 @@ static int prepare_scene_actors(
                     ++count;
                     continue;
                 }
-                if (object.thing_type == 5 && native_graphic == 520 &&
-                    (object.subtype_index == 20 || object.subtype_index == 21)) {
-                    if (!prepare_fixed_weapon(state, 3, 1, actor_x, actor_z, active_palette_rgb6,
+                int kind = fixed_weapon_kind(object.thing_type, object.subtype_index, native_graphic);
+                /* Keep the native raster flight path for the other object
+                 * aspects. Only use metadata after F0142 resolved it. */
+                if (kind == FIXED_MACE || kind == FIXED_VORPAL) {
+                    if (!prepare_fixed_weapon(state, kind, 1, actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count])) return -1;
                     draws[count].actor_key =
                         (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
@@ -3114,20 +3132,6 @@ static int prepare_scene_actors(
                         group, runtime->party_dir, &visible, &actor_x, &actor_z))
                     return -1;
                 if (!visible) continue;
-                /* ReDMCSB DUNGEON.C G0238:293, F0142:1219-1226 return the Rock
-                 * object aspect for 0x2000. DUNVIEW.C F0115:5896-5900 draws it. */
-                if (object.thing_type == 5 && (object.subtype_index == 3 || object.subtype_index == 30 || object.subtype_index == 33) &&
-                    csb_v1_viewport_f0115_first_object_native_graphic_pc34(5, object.subtype_index) ==
-                        (object.subtype_index == 3 ? 536 : object.subtype_index == 33 ? 549 : 546) &&
-                    count < CSB_V22_GL_MAX_ACTORS) {
-                    if (!prepare_fixed_weapon(state, object.subtype_index == 3 ? 2 : object.subtype_index == 33, 1, actor_x, actor_z,
-                            active_palette_rgb6, &state->actor_packets[count],
-                            &draws[count])) return -1;
-                    draws[count].actor_key =
-                        (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
-                    ++count;
-                    continue;
-                }
                 int image_ok = wide ?
                     csb_v22_scene_weapon_projectile_image_lane_pc34(
                         group,runtime,runtime->party_dir,

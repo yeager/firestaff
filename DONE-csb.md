@@ -14939,3 +14939,12 @@ The production GLSL test covers aligned, skewed and degenerate footprints.
 F31E/J Modern GL passed on default and software GL. A controlled 4K crop
 was inspected. Grazing ceiling streaks remain visible, and natural motion
 needs review.
+
+## CSB G541 Vorpal Blade
+
+GPT-6.3 Astra authored a Bob Vorpal Blade with 1,940 triangles. The
+upper contour matched all 80 original columns. The dark lower edge
+merges with the source shadow and remains an interpretation. Geometry,
+original floor data and F31E/J Modern GL passed on default and software
+GL. The object selection also avoids reading uninitialized projectile
+metadata after a failed lookup. Natural flight and close views remain open.

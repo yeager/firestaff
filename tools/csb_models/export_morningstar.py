@@ -13,7 +13,8 @@ def main():
     parser.add_argument("--model", default="morningstar",
                         choices=("morningstar", "stone_club", "rock", "wood_club",
                                  "stick", "throwing_star", "dart", "flamitt", "crossbow",
-                                 "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword", "mace"))
+                                 "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword", "mace",
+                                 "vorpal_blade"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -52,6 +53,8 @@ def main():
         materials = {"blade": 0, "guard": 2, "pommel": 4, "grip": 6}
     elif model == "mace":
         materials = {"haft": 0, "head": 2, "rib": 4}
+    elif model == "vorpal_blade":
+        materials = {"grip": 0, "blade": 2, "guard": 4, "band": 6}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -101,6 +104,23 @@ def main():
                         else:
                             # G479 shows a dark wrap every three pixels.
                             band = 7 if (x + 0.30*z + 37.28) % 3 < 1.23 else 6
+                    elif model == "vorpal_blade":
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        if material == 0:
+                            # G541 has a black pommel, then two brown tones.
+                            band = 4 if x < -35 else int(abs(z+0.5) > 1)
+                        elif material == 2:
+                            # Follow both faces of the raised ridge down the
+                            # blade. The final hook is black at the tip.
+                            section = {index % 12 for index in (a, b, c)}
+                            if x < 33 and len(section) == 2 and section & {3, 9}:
+                                band = 3
+                        elif material == 4:
+                            if y > 1.8 and ((abs(z) < 3.2 and abs(x+20.05+0.98*z) < 1.01) or
+                                            (z < -5.3 and x < -15) or (z > 4.65 and z < 6.42 and x < -27.8)):
+                                band = 5
+                        else:
+                            band = 6 if y > 2.45 and z < 0.9 else 7
                     elif model == "mace":
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
                         if material == 0:
