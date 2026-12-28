@@ -3438,7 +3438,8 @@ static void test_f0267_initial_stairs_cell(void)
     p.dungeon_handle = &dungeon;
     CHECK(csb_v1_runtime_f0267_move_original_object(
               &p, (uint16_t)(5u << 10), 0, 0, 1, 0, 1, 1) == 1 &&
-          test_get_le16(raw, 124) == (uint16_t)(5u << 10),
+          csb_v1_dungeon_get_first_thing(&dungeon, 0, 0, 1) < 0 &&
+          csb_v1_dungeon_get_first_thing(&dungeon, 0, 2, 1) == (uint16_t)(5u << 10),
           "F0267 initial stairs use the opposite exit direction for the cell");
     p.dungeon_handle = NULL;
     csb_v1_runtime_cleanup(&p);
@@ -24057,8 +24058,8 @@ static void test_f0267_public_skips_transit_sensor(void)
     p.party_x = p.party_y = 2;
     CHECK(csb_v1_runtime_f0267_move_original_object(&p, 5u << 10,
               0, 0, 1, 0, 1, 1) == 1, "F0267 moves original object");
-    CHECK(test_get_le16(raw, 120) == 0xfffeu &&
-          test_get_le16(raw, 124) == (5u << 10),
+    CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 0, 1) < 0 &&
+          csb_v1_dungeon_get_first_thing(&dungeon, 0, 2, 1) == (5u << 10),
           "F0267 links directly to the final square");
     CHECK(test_get_le16(raw, 162) == DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT,
           "F0267 does not consume a one-shot sensor on the transit square");
@@ -25983,6 +25984,86 @@ done:
  * computes actual party occupancy for addition (MOVESENS.C:806,896). */
 /* F0163 creates a first-thing entry for an empty square. Exercise both
  * direct placement and a resolved C01 destination in original F31E data. */
+/* F0164 compacts the first-thing table when its last Thing is removed.
+ * Check every unaffected original square after inserting at a new square. */
+static int test_original_f0164_compaction(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    uint8_t bytes[32684];
+    int before[64][32][32];
+    FILE *f = fopen(path, "rb");
+    unsigned checksum = 0;
+    int level = -1, sx = -1, sy = -1, tx = -1, ty = -1, ok = 0;
+    uint16_t object = 0xffffu;
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0 ||
+        d.level_count > 64) goto done;
+    for (int l = 0; l < d.level_count && level < 0; ++l) {
+        if (d.level_widths[l] > 32 || d.level_heights[l] > 32) goto done;
+        for (int x = 0; x < d.level_widths[l] && level < 0; ++x)
+            for (int y = 0; y < d.level_heights[l] && level < 0; ++y) {
+                int thing = csb_v1_dungeon_get_first_thing(&d, l, x, y);
+                int type, size;
+                const uint8_t *r;
+                if (csb_v1_dungeon_get_raw_square(&d, l, x, y) != 0x30 || thing < 0)
+                    continue;
+                r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)thing, &type, NULL, &size);
+                if (!r || type != 5 || size < 4 || test_get_le16(r, 0) != 0xfffeu)
+                    continue;
+                for (int xx = 0; xx < d.level_widths[l] && level < 0; ++xx)
+                    for (int yy = 0; yy < d.level_heights[l] && level < 0; ++yy)
+                        if (csb_v1_dungeon_get_raw_square(&d, l, xx, yy) == 0x20) {
+                            level = l; sx = x; sy = y; tx = xx; ty = yy; object = (uint16_t)thing;
+                        }
+            }
+    }
+    if (level < 0) goto done;
+    for (int l = 0; l < d.level_count; ++l) {
+        if (d.level_widths[l] > 32 || d.level_heights[l] > 32) goto done;
+        for (int x = 0; x < d.level_widths[l]; ++x)
+            for (int y = 0; y < d.level_heights[l]; ++y)
+                before[l][x][y] = csb_v1_dungeon_get_first_thing(&d, l, x, y);
+    }
+    {
+        int last = d.square_first_thing_base + (d.square_first_thing_count - 1) * 2;
+        if (test_get_le16(d.raw_data, last) != 0xffffu) goto done;
+        /* Simulate a full table. Removing the sole source object frees a slot
+         * before F0163 inserts the destination. */
+        test_put_le16(d.raw_data, last, 0u);
+        csb_v1_dungeon_set_current(&d);
+        csb_v1_dungeon_set_current_level(level);
+        csb_v1_runtime_init(&p, NULL);
+        p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+        p.dungeon_handle = &d; p.current_level = level; p.party_x = p.party_y = -100;
+        ok = csb_v1_runtime_f0267_move_original_object(&p, object,
+                 level, sx, sy, level, tx, ty) &&
+             csb_v1_dungeon_get_first_thing(&d, level, tx, ty) == object &&
+             csb_v1_dungeon_get_raw_square(&d, level, sx, sy) == 0x20;
+        p.dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(&p);
+        csb_v1_dungeon_unload();
+    }
+    for (int l = 0; l < d.level_count && ok; ++l)
+        for (int x = 0; x < d.level_widths[l] && ok; ++x)
+            for (int y = 0; y < d.level_heights[l] && ok; ++y)
+                if (l != level || ((x != sx || y != sy) && (x != tx || y != ty)))
+                    ok = csb_v1_dungeon_get_first_thing(&d, l, x, y) == before[l][x][y];
+done:
+    csb_v1_dungeon_free(&d);
+    if (ok) puts("F0164 reclaims the original source slot before F0163 insertion.");
+    return !ok;
+}
+
 static int test_original_f0267_empty_destination(const char *path)
 {
     uint8_t bytes[32684];
@@ -26247,6 +26328,13 @@ int main(int argc, char **argv)
 {
     if (argc == 3 && strcmp(argv[1], "--original-projectile-transit-sensor") == 0)
         return test_original_projectile_transit_sensor(argv[2]);
+    if (argc == 2 && strcmp(argv[1], "--f0267-transit-fixtures") == 0) {
+        test_f0267_public_skips_transit_sensor();
+        test_f0267_initial_stairs_cell();
+        return failed ? 1 : 0;
+    }
+    if (argc == 3 && strcmp(argv[1], "--original-f0164-compaction") == 0)
+        return test_original_f0164_compaction(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0267-empty-destination") == 0)
         return test_original_f0267_empty_destination(argv[2]);
     if (argc == 2 && strcmp(argv[1], "--self-teleporter-rotation") == 0) {

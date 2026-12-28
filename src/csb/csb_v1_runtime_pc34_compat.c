@@ -12249,6 +12249,65 @@ static int csb_v1_runtime_unlink_thing_from_square(
     return 0;
 }
 
+/* F0164 removes the first-thing table entry when its last Thing leaves.
+ * Return its index only when the complete table and column counters can be
+ * compacted safely. The ordinary unlink path handles multi-Thing squares. */
+static int csb_v1_runtime_f0164_last_object_slot(
+    CSB_V1_DungeonData *dungeon, uint16_t thing, int level, int x, int y)
+{
+    uint8_t *first, *record;
+    int type, size, index, columns = 0, column = x, counters;
+    if (!dungeon || level < 0 || level >= dungeon->level_count) return -1;
+    first = csb_v1_runtime_square_first_thing_ptr(dungeon, level, x, y);
+    record = csb_v1_runtime_mutable_thing_record(dungeon, thing, &type, &size);
+    if (!first || !record || size < 2 ||
+        (csb_v1_runtime_read_u16(first) & 0x3fffu) != (thing & 0x3fffu) ||
+        csb_v1_runtime_read_u16(record) != 0xfffeu) return -1;
+    index = (int)(first - (dungeon->raw_data + dungeon->square_first_thing_base)) / 2;
+    for (int i = 0; i < dungeon->level_count; ++i) {
+        if (i < level) column += dungeon->level_widths[i];
+        columns += dungeon->level_widths[i];
+    }
+    counters = 44 + dungeon->level_count * 16;
+    if (index < 0 || index >= dungeon->square_first_thing_count ||
+        counters < 0 || counters > dungeon->raw_size ||
+        columns > (dungeon->raw_size - counters) / 2 ||
+        column < 0 || column >= columns) return -1;
+    for (int i = column + 1; i < columns; ++i)
+        if (!csb_v1_runtime_read_u16(dungeon->raw_data + counters + i * 2)) return -1;
+    return index;
+}
+
+static int csb_v1_runtime_f0164_unlink_object(
+    CSB_V1_DungeonData *dungeon, uint16_t thing, int level, int x, int y)
+{
+    int index = csb_v1_runtime_f0164_last_object_slot(dungeon, thing, level, x, y);
+    int column = x, columns = 0, counters;
+    uint8_t *first, *record, *square;
+    if (index < 0)
+        return csb_v1_runtime_unlink_thing_from_square(dungeon, thing, level, x, y);
+    first = dungeon->raw_data + dungeon->square_first_thing_base + index * 2;
+    record = csb_v1_runtime_mutable_thing_record(dungeon, thing, NULL, NULL);
+    square = dungeon->raw_data + dungeon->level_offsets[level] +
+             x * dungeon->level_heights[level] + y;
+    for (int i = 0; i < dungeon->level_count; ++i) {
+        if (i < level) column += dungeon->level_widths[i];
+        columns += dungeon->level_widths[i];
+    }
+    counters = 44 + dungeon->level_count * 16;
+    memmove(first, first + 2,
+            (size_t)(dungeon->square_first_thing_count - index - 1) * 2u);
+    csb_v1_runtime_write_u16(dungeon->raw_data + dungeon->square_first_thing_base +
+                            (dungeon->square_first_thing_count - 1) * 2, 0xffffu);
+    *square &= (uint8_t)~0x10u;
+    for (int i = column + 1; i < columns; ++i) {
+        uint8_t *count = dungeon->raw_data + counters + i * 2;
+        csb_v1_runtime_write_u16(count, (uint16_t)(csb_v1_runtime_read_u16(count) - 1u));
+    }
+    csb_v1_runtime_write_u16(record, 0xfffeu);
+    return 1;
+}
+
 static int csb_v1_runtime_projectile_result_places_associated_object(
     int result_kind)
 {
@@ -12701,7 +12760,9 @@ static int csb_v1_runtime_f0267_move_original_object_with_cell(
             if ((square & 0x10) || count <= 0 || base < 0 ||
                 base > dungeon->raw_size ||
                 count > (dungeon->raw_size - base) / 2 ||
-                csb_v1_runtime_read_u16(dungeon->raw_data + base + (count - 1) * 2) != 0xffffu)
+                (csb_v1_runtime_read_u16(dungeon->raw_data + base + (count - 1) * 2) != 0xffffu &&
+                 csb_v1_runtime_f0164_last_object_slot(
+                     dungeon, thing, source_level, source_map_x, source_map_y) < 0))
                 return 0;
         }
     }
@@ -12715,7 +12776,7 @@ static int csb_v1_runtime_f0267_move_original_object_with_cell(
         if (!csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
                 profile, dungeon, thing, source_level, source_map_x, source_map_y,
                 0, same_square ? 1 : -1)) return 0;
-        if (!csb_v1_runtime_unlink_thing_from_square(
+        if (!csb_v1_runtime_f0164_unlink_object(
                 dungeon, thing, source_level, source_map_x, source_map_y)) return 0;
         /* CSBWin FindCellDestination runs STRandom again on the
          * committing pass, after FindCellSource has removed the object. */

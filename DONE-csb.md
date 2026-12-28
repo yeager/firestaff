@@ -16321,3 +16321,13 @@ A local GL harness checked the floor pose and all four flight directions
 on X11 and software GL with both editions. It hid the creature during
 the flight measurement to isolate the projectile. All views restored
 the near frame. The full 180 floor routes and DM1 item checks passed.
+
+## CSB F0164 first-thing compaction
+
+F0267 object moves reclaim the source first-thing slot when its last object
+leaves. A controlled F31E original-dungeon test verifies insertion with a
+full slot table and checks every unaffected square's first Thing. The test
+fails on the previous implementation. Other unlink callers still use the
+existing non-compacting helper.
+
+full when the source slot cannot be reclaimed. It fails on the previous implementation.
