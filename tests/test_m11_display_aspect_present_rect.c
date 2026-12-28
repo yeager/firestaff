@@ -2209,6 +2209,27 @@ static void check_dm1_hdr_display(void)
     M11_Render_SetBackendPreference(0);
 }
 
+static void check_dm1_hdr_side_display(void)
+{
+    /* The CPU fallback starts top-down. GL and the side texture store
+     * the bottom row first. Distinct corner colours pin both axes. */
+    float rgb[3*2*3]={4,2,1, 0,0,0, 0,1,0, 0,0,1, 0,0,0, 1,0,0};
+    uint16_t half[3*2*4];
+    Dm1ModernHdrPlane plane={half,6,3,2,4,50,0};
+    CHECK(m11_hdr_lateral_encode(&plane,rgb,2));
+    CHECK(!half[0] && !half[1] && half[2]==0x3c00 && half[3]==0x3c00);
+    CHECK(half[8]==0x3c00 && !half[9] && !half[10]);
+    CHECK(half[12]==0x4100 && half[13]==0x3d00 && half[14]==0x3900);
+    CHECK(!half[20] && half[21]==0x3c00 && !half[22]);
+    CHECK(!m11_hdr_lateral_encode(&plane,rgb,NAN));
+    plane.capacity--;
+    CHECK(!m11_hdr_lateral_encode(&plane,rgb,2));
+    plane.width=712*DM1_LATERAL_CPU_MAX_SCALE+1;
+    CHECK(!m11_hdr_lateral_encode(&plane,rgb,2));
+    CHECK(!M11_Render_AcquireDm1LateralHDR(2));
+    CHECK(!M11_Render_QueueDm1LateralHDR(&plane,1,rgb,2));
+}
+
 static void check_dm1_hdr_adaptive_display(void)
 {
     /* A 6x scene on the 8x canvas exercises non-integer image expansion.
@@ -2261,6 +2282,7 @@ done:
 int main(void) {
     check_dm1_hdr_display();
     check_dm1_hdr_adaptive_display();
+    check_dm1_hdr_side_display();
     check_rect(1920, 1080, M11_SCALE_STRETCH, 0, M11_DISPLAY_ASPECT_16_9,
                0, 0, 1920, 1080);
     check_rect(1920, 1080, M11_SCALE_STRETCH, 0, M11_DISPLAY_ASPECT_4_3,

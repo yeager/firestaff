@@ -145,6 +145,45 @@ int main(void){
         post.hdrOutput=NULL;
     }
     {
+        /* Use an independent lateral context. Verify both edges against
+         * its untone-mapped scene and keep the SDR attachment identical. */
+        Dm1ModernGlAdapter side={0};
+        static uint16_t half[N*4];
+        static uint8_t sdr[N*4],dual[N*4];
+        static float linear[N*4];
+        Dm1ModernHdrPlane plane={half,N,W,H,4,100,0};
+        /* The reference readback predates optional floor reflections. */
+        const char *hint=SDL_GetHint("FIRESTAFF_DM1_MODERN_SSR");
+        char *previous=hint?SDL_strdup(hint):NULL;
+        if((hint&&!previous) ||
+           !SDL_SetHintWithPriority("FIRESTAFF_DM1_MODERN_SSR","0",SDL_HINT_OVERRIDE))return 121;
+        if(!dm1_modern_gl_adapter_lateral(&side,&scene,&camera,1,W,H,sdr,32) ||
+           !dm1_modern_gl_adapter_lateral_hdr(&side,&scene,&camera,1,W,H,dual,32,&plane) ||
+           !plane.valid || memcmp(sdr,dual,sizeof(sdr)) ||
+           !SDL_ConvertPixelsAndColorspace(W,H,SDL_PIXELFORMAT_RGBA64_FLOAT,
+               SDL_COLORSPACE_SRGB_LINEAR,0,half,W*8,SDL_PIXELFORMAT_RGBA128_FLOAT,
+               SDL_COLORSPACE_SRGB_LINEAR,0,linear,W*16))return 118;
+        int bright[2]={0};
+        for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+            if(x>=W/4 && x<W*3/4)continue;
+            int at=((H-1-y)*W+x)*4;
+            float expected[3];
+            dm1_modern_hdr_linear_rgb(frame.hdrRgb+(y*W+x)*3,32,4,expected);
+            for(int c=0;c<3;c++)
+                if(fabsf(linear[at+c]-expected[c])>0.004f)return 119;
+            bright[x>=W/2]+=linear[at]>1;
+        }
+        if(!bright[0] || !bright[1] ||
+           dm1_modern_gl_adapter_lateral_hdr(&side,&scene,&camera,1,0,H,dual,32,&plane) ||
+           plane.valid)return 120;
+        dm1_modern_gl_adapter_destroy(&side);
+        SDL_ResetHint("FIRESTAFF_DM1_MODERN_SSR");
+        if(previous){
+            SDL_SetHint("FIRESTAFF_DM1_MODERN_SSR",previous);
+            SDL_free(previous);
+        }
+    }
+    {
         uint16_t ids[7*5];
         Dm1ModernMaterialRegion patch={W/2-3,H/2-1,7,5,ids,7*5,0};
         if(post.materialRegion)return 110;

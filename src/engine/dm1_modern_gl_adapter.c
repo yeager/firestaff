@@ -202,13 +202,15 @@ finish:
  return ok;
 }
 
-int dm1_modern_gl_adapter_lateral(void *user,const Dm1ModernScene *scene,
+int dm1_modern_gl_adapter_lateral_hdr(void *user,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint64_t revision,int width,int height,
-    uint8_t *rgba,float exposure){
+    uint8_t *rgba,float exposure,Dm1ModernHdrPlane *hdrOutput){
  Dm1ModernGlAdapter *adapter=(Dm1ModernGlAdapter *)user;
  Dm1ModernPostFx post={0};
  Dm1ModernFrame frame={0};
  int ok;
+ if(hdrOutput)hdrOutput->valid=0;
+ post.hdrOutput=hdrOutput;
  if(!adapter||adapter->unavailable||!scene||!camera||!rgba||
     width<1||width>712*DM1_LATERAL_GPU_MAX_SCALE||
     height<1||height>200*DM1_LATERAL_GPU_MAX_SCALE)return 0;
@@ -222,4 +224,11 @@ int dm1_modern_gl_adapter_lateral(void *user,const Dm1ModernScene *scene,
  if(!ok && height>200*DM1_LATERAL_CPU_MAX_SCALE)
     dm1_modern_gl_adapter_destroy(adapter);
  return ok;
+}
+
+int dm1_modern_gl_adapter_lateral(void *user,const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,uint64_t revision,int width,int height,
+    uint8_t *rgba,float exposure){
+ return dm1_modern_gl_adapter_lateral_hdr(user,scene,camera,revision,width,height,
+                                          rgba,exposure,NULL);
 }

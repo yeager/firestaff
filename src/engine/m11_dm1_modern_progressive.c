@@ -742,11 +742,15 @@ static int lateral_queue_at(const M11_GameViewState *view,
     int meshCount;
     uint64_t base=hash;
     hash=lateral_mesh_hash(base,mesh,&meshCount);
-    int adaptive=scale>DM1_LATERAL_CPU_MAX_SCALE && gpuRequested &&
+    int linearOutput=M11_Render_Dm1HDRAvailable();
+    int adaptive=!linearOutput && scale>DM1_LATERAL_CPU_MAX_SCALE && gpuRequested &&
         dm1_modern_source_feature_requested(view->presentationMode,
             getenv("FIRESTAFF_DM1_MODERN_DYNAMIC_SCALE"),NULL);
-    if(adaptive){
-        int target=dm1_modern_lateral_begin(&timing,scale,hash,SDL_GetTicks());
+    if(adaptive || (linearOutput && scale>DM1_LATERAL_CPU_MAX_SCALE)){
+        /* The FP16 readback and matching upload are bounded to 2848x800.
+         * Verify the full and reduced frusta before using fewer rays. */
+        int target=linearOutput?DM1_LATERAL_CPU_MAX_SCALE:
+            dm1_modern_lateral_begin(&timing,scale,hash,SDL_GetTicks());
         if(target!=scale){
             /* Validate both grids. A reduced sample may see a different
              * Thing or an unsupported tile through a narrow opening. */
@@ -759,6 +763,12 @@ static int lateral_queue_at(const M11_GameViewState *view,
     }else timing=(Dm1ModernLateralScale){0};
     hash=lateral_hash(hash,&scale,sizeof(scale));
     hash=lateral_hash(hash,&gpuRequested,sizeof(gpuRequested));
+    Dm1ModernHdrPlane *linear=linearOutput?M11_Render_AcquireDm1LateralHDR(scale):NULL;
+    if(linear){
+        hash=lateral_hash(hash,&linear->headroom,sizeof(linear->headroom));
+        hash=lateral_hash(hash,&linear->brightness,sizeof(linear->brightness));
+    }
+    const float *cpuRgb=NULL;
     int width=LATERAL_W*scale,height=LATERAL_H*scale;
     size_t pixels=(size_t)width*(size_t)height;
     if(pixels>rgbaPixels){
@@ -766,7 +776,8 @@ static int lateral_queue_at(const M11_GameViewState *view,
         if(!next){*limit=scale;return 0;}
         rgba=next;rgbaPixels=pixels;valid=0;
     }
-    if(!valid||hash!=cached){
+    if(!valid||hash!=cached||(linear&&!linear->valid)){
+        if(linear)linear->valid=0;
         side=*camera;
         side.previousX=side.x;side.previousZ=side.z;
         side.previousYawRadians=side.yawRadians;
@@ -784,7 +795,8 @@ static int lateral_queue_at(const M11_GameViewState *view,
                                        scene->materials,sizeof(scene->materials));
         revision=lateral_hash(revision,&scene->environment,sizeof(scene->environment));
         Uint64 start=adaptive?SDL_GetTicksNS():0;
-        int gpu=gpuRequested && dm1_modern_backend_lateral(&workspace,&wide,revision,width,height,rgba,exposure);
+        int gpu=gpuRequested && dm1_modern_backend_lateral(&workspace,&wide,revision,width,height,
+                                                          rgba,exposure,linear);
         if(gpu && adaptive)
             dm1_modern_lateral_record(&timing,(SDL_GetTicksNS()-start)*1e-6);
         if(!gpu){
@@ -808,11 +820,15 @@ static int lateral_queue_at(const M11_GameViewState *view,
                     LATERAL_CENTER_X*scale,SOURCE_W*scale,&workspace);
             if(!rendered ||
                !dm1_modern_tonemap_rgba8(&frame,rgba,width*4,exposure))return 0;
+            cpuRgb=frame.hdrRgb;
         }
         cached=hash;valid=1;
     }
     if(M11_Render_QueueDm1LateralForTarget(rgba,width,height,
-                                    LATERAL_CENTER_X*scale,320*scale,hash,drawable))return 1;
+                                    LATERAL_CENTER_X*scale,320*scale,hash,drawable)){
+        if(linear)(void)M11_Render_QueueDm1LateralHDR(linear,hash,cpuRgb,exposure);
+        return 1;
+    }
 smaller:
     *limit=scale;
     if(scale>DM1_LATERAL_CPU_MAX_SCALE){
@@ -824,7 +840,7 @@ smaller:
 int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
     const Dm1ModernScene *scene,const Dm1ModernCamera *camera,float exposure)
 {
-    static int requestedScale,workingScale;
+    static int requestedScale,workingScale,previousHdr;
     int ww,wh,dw,dh;
     M11_Render_ClearDm1Lateral();
     if(!M11_Render_Dm1LateralRequested()||!view||!scene||!camera||
@@ -840,11 +856,13 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
     int gpuRequested=dm1_modern_gpu_requested(view->presentationMode,
         getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU"));
     gpuRequested=gpuRequested && dm1_modern_backend_can_render_lateral();
-    if(!gpuRequested && scale>DM1_LATERAL_CPU_MAX_SCALE)
+    int hdr=M11_Render_Dm1HDRAvailable();
+    if(!gpuRequested && !hdr && scale>DM1_LATERAL_CPU_MAX_SCALE)
         scale=DM1_LATERAL_CPU_MAX_SCALE;
-    /* Remember the reduced target across camera changes. Reconsider
-     * only when resizing or switching between CPU and GPU targets. */
-    if(requestedScale!=scale)requestedScale=workingScale=scale;
+    /* Retain the reduced SDR target across camera changes. HDR validates
+     * both ray grids even when CPU fallback last rendered a smaller one. */
+    if(hdr || previousHdr || requestedScale!=scale)requestedScale=workingScale=scale;
+    previousHdr=hdr;
     for(;;){
         int result=lateral_queue_at(view,scene,camera,exposure,&workingScale,gpuRequested,drawable);
         if(result || workingScale<=DM1_LATERAL_CPU_MAX_SCALE)return result>0;

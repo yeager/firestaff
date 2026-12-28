@@ -4,7 +4,9 @@
 scene highlights in FP16 while keeping interface colours at SDR white.
 The GPU returns a second linear image for adaptive progressive scenes.
 The map 8 Vexirk cast preserved highlights at 4×, 8× and 12× canvas
-scales with simulated headroom. Physical display validation remains open.
+scales with simulated headroom. CPU and GL side bands now preserve
+linear highlights on the map 0 test. Physical display validation
+remains open.
 
 ## PC34 centred Black Flame
 

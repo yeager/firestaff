@@ -101,7 +101,10 @@ typedef struct {
     uint16_t *dm1HdrPixels;
     size_t dm1HdrCapacity;
     int dm1HdrFailedScale;
-    Dm1ModernHdrPlane dm1HdrScene;
+    Dm1ModernHdrPlane dm1HdrScene,dm1HdrSide;
+    SDL_Texture *dm1HdrSideTexture;
+    int dm1HdrSideUploaded,dm1HdrSidePending,dm1HdrSideFailed;
+    uint64_t dm1HdrSideRevision;
     const unsigned char *dm1HdrCanvas;
     int dm1HdrEnabled,dm1HdrBrightness;
     float dm1HdrHeadroom;
@@ -1403,10 +1406,9 @@ static int m11_hdr_reserve(uint16_t **pixels,size_t *capacity,int width,int heig
     return 1;
 }
 
-static int m11_hdr_upload(const unsigned char *canvas,int width,int height,float headroom)
+static int m11_hdr_texture(SDL_Texture **slot,int width,int height)
 {
-    if (!g_state.dm1HdrTexture || g_state.dm1HdrTexture->w!=width ||
-        g_state.dm1HdrTexture->h!=height) {
+    if (!*slot || (*slot)->w!=width || (*slot)->h!=height) {
         SDL_PropertiesID props=SDL_CreateProperties();
         SDL_Texture *texture=NULL;
         if (props &&
@@ -1426,9 +1428,15 @@ static int m11_hdr_upload(const unsigned char *canvas,int width,int height,float
             if (texture) SDL_DestroyTexture(texture);
             return 0;
         }
-        if (g_state.dm1HdrTexture) SDL_DestroyTexture(g_state.dm1HdrTexture);
-        g_state.dm1HdrTexture=texture;
+        if (*slot) SDL_DestroyTexture(*slot);
+        *slot=texture;
     }
+    return 1;
+}
+
+static int m11_hdr_upload(const unsigned char *canvas,int width,int height,float headroom)
+{
+    if (!m11_hdr_texture(&g_state.dm1HdrTexture,width,height)) return 0;
     if (!SDL_UpdateTexture(g_state.dm1HdrTexture,NULL,g_state.dm1HdrPixels,width*8)) return 0;
     g_state.dm1HdrCanvas=canvas;
     g_state.dm1HdrBrightness=g_state.globalBrightness;
@@ -1723,6 +1731,11 @@ void M11_Render_Shutdown(void) {
     g_state.dm1HdrCapacity=0;
     free(g_state.dm1HdrScene.pixels);
     g_state.dm1HdrScene=(Dm1ModernHdrPlane){0};
+    free(g_state.dm1HdrSide.pixels);
+    g_state.dm1HdrSide=(Dm1ModernHdrPlane){0};
+    if (g_state.dm1HdrSideTexture) SDL_DestroyTexture(g_state.dm1HdrSideTexture);
+    g_state.dm1HdrSideTexture=NULL;
+    g_state.dm1HdrSidePending=g_state.dm1HdrSideUploaded=g_state.dm1HdrSideFailed=0;
     g_state.dm1HdrFailedScale=0;
     g_state.dm1HdrCanvas=NULL;
     g_state.dm1HdrEnabled=0;
@@ -2155,8 +2168,72 @@ int M11_Render_Dm1LateralRequested(void)
     return dm1_modern_lateral_drawable(dw,dh);
 }
 
+Dm1ModernHdrPlane *M11_Render_AcquireDm1LateralHDR(int scale)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    float headroom=m11_dm1_hdr_headroom();
+    int brightness=g_state.globalBrightness;
+    Dm1ModernHdrPlane *plane=&g_state.dm1HdrSide;
+    if (!headroom || g_state.dm1HdrSideFailed || !M11_Render_Dm1LateralRequested() ||
+        scale<1 || scale>DM1_LATERAL_CPU_MAX_SCALE) return NULL;
+    int width=712*scale,height=200*scale;
+    if (!m11_hdr_reserve(&plane->pixels,&plane->capacity,width,height)) {
+        g_state.dm1HdrSideFailed=1;
+        return NULL;
+    }
+    if (plane->width!=width || plane->height!=height || plane->headroom!=headroom ||
+        plane->brightness!=brightness) {
+        plane->valid=0;
+        g_state.dm1HdrSideUploaded=0;
+    }
+    plane->width=width;
+    plane->height=height;
+    plane->headroom=headroom;
+    plane->brightness=brightness;
+    return plane;
+#else
+    (void)scale;
+    return NULL;
+#endif
+}
+
+int M11_Render_QueueDm1LateralHDR(Dm1ModernHdrPlane *plane,uint64_t revision,
+                                  const float *cpuRgb,float exposure)
+{
+    g_state.dm1HdrSidePending=0;
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    if (!g_state.dm1LateralPending || g_state.dm1HdrSideFailed ||
+        plane!=&g_state.dm1HdrSide || !plane->pixels ||
+        plane->width!=g_state.dm1LateralW || plane->height!=g_state.dm1LateralH ||
+        plane->headroom!=m11_dm1_hdr_headroom() || plane->brightness!=g_state.globalBrightness ||
+        revision!=g_state.dm1LateralRevision) return 0;
+    if (cpuRgb) {
+        plane->valid=m11_hdr_lateral_encode(plane,cpuRgb,exposure);
+        g_state.dm1HdrSideUploaded=0;
+    }
+    if (!plane->valid) goto failed;
+    if (!g_state.dm1HdrSideUploaded || g_state.dm1HdrSideRevision!=revision) {
+        if (!m11_hdr_texture(&g_state.dm1HdrSideTexture,plane->width,plane->height) ||
+            !SDL_UpdateTexture(g_state.dm1HdrSideTexture,NULL,plane->pixels,plane->width*8))
+            goto failed;
+        g_state.dm1HdrSideUploaded=1;
+        g_state.dm1HdrSideRevision=revision;
+    }
+    g_state.dm1HdrSidePending=1;
+    return 1;
+failed:
+    /* The SDR upload is still valid. Avoid retrying a failed allocation
+     * or readback on every frame of this renderer session. */
+    g_state.dm1HdrSideFailed=1;
+#else
+    (void)plane;(void)revision;(void)cpuRgb;(void)exposure;
+#endif
+    return 0;
+}
+
 void M11_Render_ClearDm1Lateral(void)
 {
+    g_state.dm1HdrSidePending=0;
     g_state.dm1LateralPending = 0;
 }
 
@@ -2175,7 +2252,7 @@ int M11_Render_QueueDm1LateralForTarget(const uint8_t *rgba,int width,int height
         centerWidth <= 0 || centerX > width - centerWidth ||
         centerX + centerWidth >= width || !M11_Render_Dm1LateralRequested())
         return 0;
-    g_state.dm1LateralPending = 0;
+    M11_Render_ClearDm1Lateral();
     if (!g_state.dm1LateralTexture || g_state.dm1LateralW != width ||
         g_state.dm1LateralH != height) {
         SDL_Texture *next=SDL_CreateTexture(g_state.renderer,SDL_PIXELFORMAT_RGBA32,
@@ -2226,7 +2303,7 @@ int M11_Render_QueueDm1LateralForTarget(const uint8_t *rgba,int width,int height
 #endif
 }
 
-static int m11_draw_dm1_lateral(int centerX,int centerY,int centerW,int centerH)
+static int m11_draw_dm1_lateral(int centerX,int centerY,int centerW,int centerH,int hdr)
 {
 #if SDL_VERSION_ATLEAST(3, 0, 0)
     int ww,wh,dw,dh;
@@ -2235,7 +2312,10 @@ static int m11_draw_dm1_lateral(int centerX,int centerY,int centerW,int centerH)
     int left=g_state.dm1LateralCenterX;
     int right=left+g_state.dm1LateralCenterW;
     if (!g_state.dm1LateralPending) return 1;
-    g_state.dm1LateralPending=0;
+    int linear=hdr && g_state.dm1HdrSidePending && g_state.dm1HdrSideTexture &&
+        g_state.dm1HdrSide.headroom==m11_dm1_hdr_headroom() &&
+        g_state.dm1HdrSide.brightness==g_state.globalBrightness;
+    M11_Render_ClearDm1Lateral();
     if (!g_state.dm1LateralTexture || !M11_Render_Dm1LateralRequested()) return 1;
     /* A resize between source validation and presentation can expose
      * unverified columns. Consume this queue entry without drawing it. */
@@ -2249,9 +2329,19 @@ static int m11_draw_dm1_lateral(int centerX,int centerY,int centerW,int centerH)
         Dm1LateralRect s=layout.source[i],d=layout.destination[i];
         src=(SDL_FRect){s.x,s.y,s.w,s.h};
         dst=(SDL_FRect){d.x,d.y,d.w,d.h};
+        if (linear) {
+            if (SDL_RenderTextureRotated(g_state.renderer,g_state.dm1HdrSideTexture,
+                                         &src,&dst,0,NULL,SDL_FLIP_VERTICAL)) continue;
+            /* If the second strip failed, overwrite the first as well. */
+            g_state.dm1HdrSideFailed=1;
+            linear=0;
+            i=-1;
+            continue;
+        }
         if (!SDL_RenderTexture(g_state.renderer,g_state.dm1LateralTexture,&src,&dst)) return 0;
     }
 #else
+    (void)hdr;
     (void)centerX;(void)centerY;(void)centerW;(void)centerH;
 #endif
     return 1;
@@ -3300,8 +3390,6 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
     if (!SDL_RenderClear(g_state.renderer)) {
         return M11_RENDER_ERR_RENDERER;
     }
-    if (!m11_draw_dm1_lateral(destX,destY,destW,destH))
-        return M11_RENDER_ERR_RENDERER;
     destRect.x = (float)destX;
     destRect.y = (float)destY;
     destRect.w = (float)destW;
@@ -3310,6 +3398,8 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
         hdr=0;
         g_state.dm1HdrEnabled=0;
     }
+    if (!m11_draw_dm1_lateral(destX,destY,destW,destH,hdr))
+        return M11_RENDER_ERR_RENDERER;
     if (!hdr && !SDL_RenderTexture(g_state.renderer,g_state.texture,&sourceRect,&destRect))
         return M11_RENDER_ERR_RENDERER;
     m11_apply_pixel_grid_overlay(destX, destY, destW, destH,
@@ -4206,7 +4296,7 @@ int M11_Render_PresentSharedGL(unsigned int texture, int viewport_width,
             SDL_GetRenderTarget(g_state.renderer) || !composed) return 0;
     }
     if (!SDL_RenderClear(g_state.renderer) ||
-        !m11_draw_dm1_lateral(dx, dy, dw, dh) ||
+        !m11_draw_dm1_lateral(dx, dy, dw, dh, 0) ||
         !SDL_RenderTexture(g_state.renderer, g_state.shared_page, NULL, &page_destination)) return 0;
     m11_apply_pixel_grid_overlay(dx, dy, dw, dh, 320 * scale, 200 * scale);
     if (!m11_draw_next_viewport_texture(dx, dy, dw, dh) ||

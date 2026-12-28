@@ -362,6 +362,11 @@ int  M11_Render_GetDisplayAspectMode(void);
 void M11_Render_SetDm1ModernCanvasFit(int enabled);
 /* Optional world-only bands behind the fitted central DM1 canvas. */
 int M11_Render_Dm1LateralRequested(void);
+/* The centre and sides use independent linear pages. Upload the validated
+ * SDR fallback first, then attach GPU data or the corresponding CPU RGB. */
+struct Dm1ModernHdrPlane *M11_Render_AcquireDm1LateralHDR(int scale);
+int M11_Render_QueueDm1LateralHDR(struct Dm1ModernHdrPlane *plane,uint64_t revision,
+                                  const float *cpuRgb,float exposure);
 void M11_Render_ClearDm1Lateral(void);
 int M11_Render_QueueDm1LateralRGBA(const uint8_t *rgba,int width,int height,
                                    int centerX,int centerWidth,uint64_t revision);

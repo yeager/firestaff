@@ -64,10 +64,11 @@ int dm1_modern_backend_can_render_lateral(void){return registeredLateral!=0;}
 
 int dm1_modern_backend_lateral(const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint64_t revision,int width,int height,
-    uint8_t *rgba,float exposure){
+    uint8_t *rgba,float exposure,Dm1ModernHdrPlane *hdrOutput){
+    if(hdrOutput)hdrOutput->valid=0;
     return registeredLateral&&scene&&camera&&rgba&&width>0&&height>0?
         registeredLateral(registeredLateralUser,scene,camera,revision,width,height,
-                          rgba,exposure):0;
+                          rgba,exposure,hdrOutput):0;
 }
 
 static Dm1ModernBackendRender registeredPresentOnly;

@@ -94,7 +94,7 @@ static void lateral_pair_layers(void *user,const Dm1ModernScene *scene,
 
 static int lateral_gpu(void *user,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint64_t revision,int width,int height,
-    uint8_t *rgba,float exposure)
+    uint8_t *rgba,float exposure,Dm1ModernHdrPlane *hdrOutput)
 {
     ++lateralCalls;
     lateralAttempts=(lateralAttempts<<4)|(unsigned)(width/712);
@@ -107,8 +107,8 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
         if(ratio<1.666f || ratio>1.667f)return 0;
     }
     if(lateralFail==1 || (lateralFail>1 && height>200*lateralFail))return 0;
-    int ok=dm1_modern_gl_adapter_lateral(user,scene,camera,revision,width,height,
-                                         rgba,exposure);
+    int ok=dm1_modern_gl_adapter_lateral_hdr(user,scene,camera,revision,width,height,
+                                             rgba,exposure,hdrOutput);
     lateralSuccess+=ok!=0;
     if(ok){
         /* Use equal resolution at 3x for small floor meshes and the

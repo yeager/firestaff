@@ -113,4 +113,33 @@ static inline int m11_hdr_overlay(const unsigned char *canvas,int scale,
     }
     return 1;
 }
+
+/* The GPU readback starts with the bottom row. Match that convention
+ * on the CPU so the same SDL flip handles either rendering path. */
+static inline int m11_hdr_lateral_encode(Dm1ModernHdrPlane *plane,const float *scene,
+                                         float exposure)
+{
+    if (!plane || !plane->pixels || !scene || !isfinite(exposure) || exposure<=0 ||
+        plane->width<=0 || plane->width>712*DM1_LATERAL_CPU_MAX_SCALE ||
+        plane->height<=0 || plane->height>200*DM1_LATERAL_CPU_MAX_SCALE ||
+        plane->capacity<(size_t)plane->width*plane->height ||
+        plane->brightness<50 || plane->brightness>150 ||
+        !isfinite(plane->headroom) || plane->headroom<=1) return 0;
+    float row[712*DM1_LATERAL_CPU_MAX_SCALE*4];
+    int width=plane->width;
+    exposure*=plane->brightness*0.01f;
+    if (!isfinite(exposure)) return 0;
+    for (int y=0;y<plane->height;y++) {
+        for (int x=0;x<width;x++) {
+            dm1_modern_hdr_linear_rgb(scene,exposure,plane->headroom,row+x*4);
+            row[x*4+3]=1.0f;
+            scene+=3;
+        }
+        if (!SDL_ConvertPixelsAndColorspace(width,1,SDL_PIXELFORMAT_RGBA128_FLOAT,
+            SDL_COLORSPACE_SRGB_LINEAR,0,row,width*16,SDL_PIXELFORMAT_RGBA64_FLOAT,
+            SDL_COLORSPACE_SRGB_LINEAR,0,plane->pixels+(plane->height-1-y)*width*4,width*8))
+            return 0;
+    }
+    return 1;
+}
 #endif

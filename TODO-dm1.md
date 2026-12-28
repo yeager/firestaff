@@ -1,9 +1,9 @@
 ## Modern HDR display
 
 Verify [HDR output](docs/dm1/DM1_MODERN_HDR_DISPLAY.md) on physical
-Direct3D and Metal displays, including moves between monitors. Extend
-linear scene readback to the ultrawide side bands. Measure the complete
-4K frame including SDL upload and display synchronization.
+Direct3D and Metal displays, including moves between monitors. Measure
+4K frame time and memory including the two SDL textures before raising
+the 2848×800 HDR side limit.
 
 ## PC34 Lord Chaos
 
