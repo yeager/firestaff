@@ -5372,3 +5372,11 @@ undecorated source. Audible playback and natural encounters remain unverified.
 
 The timer-exhaustion fixture additionally verifies that planned sound requests
 are discarded when the movement transaction fails.
+
+## DOS inert floor actuators
+
+Party movement now permits DB3 floor types 5 and 6 without invoking an
+actuator or requesting sound, following SKULLWIN/c_moverec.cpp:1858-1860.
+The planner checks both byte orders and transitions. The seeded DOS
+original-media interface test checks movement across these records without
+creating sensor timers. Natural encounters and other floor types remain open.

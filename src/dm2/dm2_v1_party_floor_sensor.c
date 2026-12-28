@@ -22,9 +22,14 @@ int dm2_v1_plan_party_floor_sensor(const uint8_t record[6], int big_endian,
     w2 = sensor_word(record + 2, big_endian);
     w4 = sensor_word(record + 4, big_endian);
     type = w2 & 0x7f;
-    if (type != 1 && type != 2) return 0;
+    if (type != 1 && type != 2 && type != 5 && type != 6) return 0;
     data = (w2 >> 7) & 0x1ff;
     plan->supported = 1;
+
+    /* SKULLWIN/c_moverec.cpp:1858-1860 has empty cases 4 and 5
+     * after decrementing the DB3 type. These floor sensors never invoke
+     * an actuator for a party transition, even with the sound bit set. */
+    if (type == 5 || type == 6) return 1;
 
     /* SKULLWIN/c_moverec.cpp:1790-1914. Type 1 checks nonfloating
      * creatures through skip00867. Type 2 with zero data takes the

@@ -25,7 +25,7 @@ static void check(int type, int data, int control, int arriving, int present,
 
 int main(void)
 {
-    uint8_t unsupported[6] = {0, 0, 3, 0, 0, 0};
+    uint8_t unsupported[6] = {0, 0, 4, 0, 0, 0};
     DM2_V1_PartyFloorSensorPlan plan;
     assert(!dm2_v1_plan_party_floor_sensor(unsupported, 0, 1, 1, 0, 0, &plan));
     assert(!plan.supported && !plan.invoke);
@@ -49,6 +49,12 @@ int main(void)
     check(2, 2, 8, 1, 1, 2, 0, 0, 0, 0);
     check(2, 2, 40, 0, 1, 1, 0, 1, 1, 0);
     check(2, 2, 24, 1, 1, 2, 0, 1, 1, 0);
+    /* Types 5 and 6 are inert in the floor-party dispatch. */
+    for (int type = 5; type <= 6; ++type)
+        for (int arriving = 0; arriving <= 1; ++arriving) {
+            check(type, 511, 0xfff8, arriving, 1, 3, 1, 0, 0, 0);
+            check(type, 0, 0x0040, arriving, 1, 0, 0, 0, 0, 0);
+        }
     puts("PASS: party floor sensor planning in both byte orders");
     return 0;
 }

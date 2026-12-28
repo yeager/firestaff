@@ -35609,7 +35609,7 @@ static int dm2_runtime_plan_party_floor(
             if (sensor_count >= (int)(sizeof(sensors) / sizeof(sensors[0])))
                 return 0;
             type = dm2_actu_type_for_pool(record, &rt->record_pools);
-            if (type != 1 && type != 2) return 0;
+            if (type != 1 && type != 2 && type != 5 && type != 6) return 0;
             sensors[sensor_count++] = record;
         } else if (pool == 4) {
             const DM2_AIDefinition *ai = NULL;
@@ -36188,10 +36188,11 @@ int dm2_v1_runtime_test_interface_sensors(int require_sound)
         /* Modes 2 and 3 seed matching and mismatching directional sensors. */
         unsigned direction = (unsigned)(((DM2_V1_GameState *)rt->boot->dm2_state)->party_dir & 3);
         unsigned sensor_direction = (direction + (require_sound == 3 ? 1u : 0u)) % 4u + 1u;
-        unsigned sensor_word = require_sound >= 2 ? (2u | (sensor_direction << 7)) : 1u;
+        unsigned sensor_word = require_sound == 8 ? (unsigned)(5 + i) :
+            require_sound >= 2 ? (2u | (sensor_direction << 7)) : 1u;
         dm2_runtime_record_wr16(rt, sensor + 2, (uint16_t)sensor_word);
         /* Action 3 invokes on both arrival and departure. */
-        dm2_runtime_record_wr16(rt, sensor + 4, (uint16_t)(0x18u | (require_sound == 1 ? 0xf040u : (require_sound == 4 || require_sound == 7) ? 0x40u : require_sound == 5 ? (i ? 0x1040u : 0x40u) : 0u)));
+        dm2_runtime_record_wr16(rt, sensor + 4, (uint16_t)(0x18u | ((require_sound == 8 || require_sound == 1) ? 0xf040u : (require_sound == 4 || require_sound == 7) ? 0x40u : require_sound == 5 ? (i ? 0x1040u : 0x40u) : 0u)));
         dm2_runtime_record_wr16(rt, sensor + 6, (uint16_t)(((9 + i) << 11) | ((7 + i) << 6)));
     }
     return 1;
