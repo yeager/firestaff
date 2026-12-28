@@ -110,6 +110,9 @@ int nexus_v1_title_bin_is_retail(const uint8_t *data, int size);
  * transfer endpoint, without selecting a display mode or advancing time. */
 int nexus_v1_title_mapd_upload(const uint8_t *mapd, size_t mapd_size,
     unsigned plane, uint8_t *vram, size_t vram_size, uint8_t *cram, size_t cram_size);
+/* Copy the authenticated MAPD palette to CRAM bank two. */
+int nexus_v1_title_mapd_palette(const uint8_t *mapd, size_t mapd_size,
+    uint8_t *cram, size_t cram_size);
 int nexus_v1_title_decode_mapd(const uint8_t *mapd, size_t mapd_size,
                                const uint8_t *title_cg,
                                size_t title_cg_bytes,

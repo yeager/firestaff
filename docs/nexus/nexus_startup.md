@@ -6382,3 +6382,8 @@ allocation. The retained MAPD address agrees with the record's offset within
 that allocation. The bootstrapped title test crosses the zoom gate, verifies
 all five map uploads and advances through the prompt acceptance. The owned
 session publishes each NBG1 upload with the corresponding work-RAM frame.
+
+The source scene compositor now copies the MAPD palette to CRAM bank two
+alongside the NBG0 palette. The 32 bytes match the retained Ymir title
+capture at CRAM offset 0x400. The platform test verifies this hash and
+checks that adjacent CRAM bytes remain unchanged.

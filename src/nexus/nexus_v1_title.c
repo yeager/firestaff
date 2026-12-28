@@ -45,6 +45,16 @@ static int nexus_title_ranges_overlap(const void *a, size_t a_size,
     return x <= y ? y - x < a_size : x - y < b_size;
 }
 
+int nexus_v1_title_mapd_palette(const uint8_t *mapd, size_t mapd_size,
+    uint8_t *cram, size_t cram_size)
+{
+    if (!cram || cram_size < 0x420u || !nexus_title_mapd_valid(mapd, mapd_size) ||
+        nexus_title_ranges_overlap(mapd, NEXUS_TITLE_MAPD_MIN_BYTES, cram, cram_size))
+        return 0;
+    memcpy(cram + 0x400u, mapd + 0x8c54u, 32u);
+    return 1;
+}
+
 int nexus_v1_title_mapd_upload(const uint8_t *mapd, size_t mapd_size,
     unsigned plane, uint8_t *vram, size_t vram_size, uint8_t *cram, size_t cram_size)
 {

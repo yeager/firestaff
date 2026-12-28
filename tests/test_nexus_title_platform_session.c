@@ -752,6 +752,28 @@ int main(int argc, char **argv)
             hash *= UINT64_C(1099511628211);
         }
         if (hash != UINT64_C(0x5461f5d79b188bb3)) return 1;
+        {
+            uint8_t cram[0x1000], original[sizeof(cram)];
+            static uint8_t damaged[0x8c74];
+            memset(cram, 0x5a, sizeof(cram));
+            memcpy(original, cram, sizeof(cram));
+            memcpy(damaged, title_bin + 0xe278u, sizeof(damaged));
+            damaged[0x8c54] ^= 1;
+            if (nexus_v1_title_mapd_palette(damaged, sizeof(damaged), cram, sizeof(cram)) ||
+                memcmp(cram, original, sizeof(cram)) ||
+                !nexus_v1_title_mapd_palette(title_bin + 0xe278u, sizeof(title_bin) - 0xe278u,
+                    cram, sizeof(cram)) ||
+                memcmp(cram, original, 0x400u) ||
+                memcmp(cram + 0x420u, original + 0x420u, sizeof(cram) - 0x420u))
+                return 1;
+            hash = UINT64_C(1469598103934665603);
+            for (size_t i = 0x400u; i < 0x420u; ++i) {
+                hash ^= cram[i];
+                hash *= UINT64_C(1099511628211);
+            }
+            /* CRAM bank two in the retained retail title frame. */
+            if (hash != UINT64_C(0xd927cc3c347d5092)) return 1;
+        }
         for (int32_t command = 0; command < 5; ++command) {
             if (!nexus_v1_title_map_transfer(dm, sizeof(dm), map_ram, sizeof(map_ram),
                     1, command, &transfer) ||

@@ -205,6 +205,9 @@ static int title_session_render_scene(const Nexus_TitleScreen *title,
             memory, 0x80000U) ||
         !nexus_v1_title_nbg0_build_palette(session->menu.title_bin, session->menu.title_size,
             memory + 0x80000U, 0x1000U) ||
+        session->menu.title_size < 0xe278u ||
+        !nexus_v1_title_mapd_palette(session->menu.title_bin + 0xe278u,
+            session->menu.title_size - 0xe278u, memory + 0x80000U, 0x1000U) ||
         !nexus_v1_title_build_back_table(host->dm, host->dm_size, memory, 0x80000U))
         goto done;
     if (session->menu.source_nbg1_map)
@@ -377,6 +380,9 @@ static int title_session_compose_recorded(const Nexus_TitleScreen *title,
             memory, 0x80000U) ||
         !nexus_v1_title_nbg0_build_palette(session->menu.title_bin, session->menu.title_size,
             memory + 0x80000U, 0x1000U) ||
+        session->menu.title_size < 0xe278u ||
+        !nexus_v1_title_mapd_palette(session->menu.title_bin + 0xe278u,
+            session->menu.title_size - 0xe278u, memory + 0x80000U, 0x1000U) ||
         !nexus_v1_title_build_back_table(session->host.dm, session->host.dm_size,
             memory, 0x80000U)) goto done;
     if (session->menu.source_nbg1_map)
