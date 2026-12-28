@@ -26,9 +26,10 @@ RGB expansion for the entire screen. It discards alpha only.
 ## Scope and reproduction
 
 The camera coordinates and directions were selected by matching rendered
-candidates to the captures. The test sets each pose directly after starting
-the game. It does not replay the inputs leading there or establish movement,
-timing, cursor overlay, Modern rendering or other editions' parity.
+candidates to the captures. The test sets the initial pose directly, then
+uses native right and left turn inputs to visit the three views and return.
+It does not replay the original approach to this position or establish
+forward movement, timing, cursor overlay, Modern rendering or other editions' parity.
 
 With the English Version-34 ZIP in `FIRESTAFF_DM1_WORKSPACE_DATA_DIR`
 as configured in CMake, run the focused target in a configured build.
