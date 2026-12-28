@@ -7956,15 +7956,33 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master && h->bus.mpr[6]==0x69u &&
-            h->cpu.pc==0xc1dfu && h->cpu.sp==0xe2u &&
-            gr_word(&h->bus,0x21e3u,0x4b2fu) &&
-            gr_word(&h->bus,0x21e7u,0x4621u) &&
-            gr_code(&h->bus,0xc1dfu,(const uint8_t[]){0x20,0x81,0x59},3)) {
-            uint8_t prior=h->cpu.p;
-            if (!gr_jsr(&h->bus,&h->cpu,0x5981u)) return boundary(b,0);
+            gr_word(&h->bus,0x21e6u,0x4621u) &&
+            (gr_word(&h->bus,0x21e3u,0x4b2fu) ||
+             gr_word(&h->bus,0x2001u,0x4b2fu)) &&
+            (h->cpu.pc==0xc1dfu || h->cpu.pc==0xc1e2u ||
+             (h->cpu.pc>=0x5981u && h->cpu.pc<=0x59a0u))) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (!gr_low_jp_scene_wait_step(&h->bus,&h->cpu,&cycles) || !cycles)
+                return boundary(b,0);
             b->previous=prior;
-            b->remaining=(uint64_t)7u*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master && h->bus.mpr[6]==0x69u &&
+            h->cpu.pc==0xc39eu && h->cpu.sp==0xe0u &&
+            gr_word(&h->bus,0x21e1u,0xc1e4u) &&
+            gr_word(&h->bus,0x2001u,0x4b2fu) &&
+            gr_word(&h->bus,0x2003u,0xc1e2u) &&
+            gr_word(&h->bus,0x21e6u,0x4621u) &&
+            gr_code(&h->bus,0xc39eu,(const uint8_t[]){0xf3,0x1d,0x41,0x62,0x20,0x20,0x00},7)) {
+            b->tia=(TheronV1NativeLoadedTia){.src=0x411du,.dst=0x2062u,.mode=1u,
+                .len=32u,.ratio=b->speed==THERON_CPU_CLOCK_HIGH?3u:12u,
+                .cpu=h->cpu,.active=true};
+            b->tia.left=17u*b->tia.ratio;
+            memcpy(b->tia.mpr,h->bus.mpr,sizeof b->tia.mpr);
+            return step_loaded_tia(b,budget);
         }
         /* The bitmap continuation owns its source-qualified instructions
          * before the general low-JP continuation handles shared addresses. */

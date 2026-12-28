@@ -1179,7 +1179,7 @@ static inline bool gr_low_us_d22f_step(TheronV1SceneColdMappedBus *b,
       !gr_word(b,0x21e3u,returned?0xd250u:0xd244u)) return false;
   switch(c.pc) {
   case 0xd245: case 0xd249: case 0xd251: case 0xd255:
-   c.a=c.pc==0xd245u?0x5bu:c.pc==0xd251u?0x61u:0x79u;
+   c.a=c.pc==0xd245u?0x5bu:c.pc==0xd251u?0x76u:0x79u;
    gr_nz(&c,c.a); c.pc+=2; n=2; break;
   case 0xd247: case 0xd24b: case 0xd253: case 0xd257:
    if(!lus_w(b,(c.pc==0xd247u || c.pc==0xd253u)?0x208au:0x208bu,c.a))
