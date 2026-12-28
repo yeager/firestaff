@@ -2471,6 +2471,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         sourceProjectileDraws[M11_DM1_PROJECTILE_DRAW_MAX];
     static size_t sourceProjectileOffsets[M11_DM1_PROJECTILE_DRAW_MAX];
     static uint8_t composed[OUT_W * OUT_H * 4];
+    static uint8_t hdrOwnership[224 * 136];
     static uint8_t baseComposed[BASE_W * BASE_H * 4];
     static Dm1ModernCamera previous;
     static int previousMap = -1;
@@ -2523,6 +2524,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     const struct DungeonMapTiles_Compat* tiles;
     int mapIndex, x, z, direction, gpuEligible, usedGpu = 0;
     int gpuPresented = 0;
+    int hdrOutput = M11_Render_Dm1HDRAvailable();
     int materialOnly = 0;
     int cameraCut;
     float toneExposure = 1.0f;
@@ -4699,7 +4701,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     } else if (gpuEligible) {
         /* Source ownership needs only material IDs when the GPU can also
          * present. Keep the full readback for exposure and CPU postprocessing. */
-        if (sourceSurfaceBound && !adaptExposure &&
+        if (!hdrOutput && sourceSurfaceBound && !adaptExposure &&
             dm1_modern_gpu_requested(view->presentationMode, enabled,
                 gpuPresentEnabled) && dm1_modern_backend_can_present() &&
             dm1_modern_backend_can_render_materials()) {
@@ -4882,7 +4884,7 @@ ownership_verified:
     if (taa && usedGpu != previousGpu) dm1_modern_temporal_reset(&history);
     /* The GPU resolves contact shadows before temporal history. Keep adaptive
      * exposure on the CPU path until its histogram can use the resolved HDR. */
-    if (usedGpu && !sourceOwnershipBound && !adaptExposure &&
+    if (!hdrOutput && usedGpu && !sourceOwnershipBound && !adaptExposure &&
         dm1_modern_gpu_requested(view->presentationMode, enabled,
             gpuPresentEnabled)) {
         gpuPresented = dm1_modern_backend_present(&scene, &camera,
@@ -4958,6 +4960,7 @@ ownership_verified:
     for (z = 0; z < H; ++z)
         memcpy(composed + ((Y + z) * OUT_W + X) * 4,
                viewport + z * W * 4, W * 4);
+    if (hdrOutput) memset(hdrOwnership, 1, sizeof(hdrOwnership));
     /* F0115 G482/G483 already use the live dungeon palette. Avoid
      * shading these small spells twice. Restore only opaque samples
      * that won the verified cross-lane draw and material checks. */
@@ -4972,6 +4975,7 @@ ownership_verified:
             int at = sy * 224 + sx;
             if (!p[3] || sourceFinalDrawLane[at] != 3u ||
                 sourceFinalDrawSequence[at] != draw->drawSequence) continue;
+            if (hdrOutput) hdrOwnership[at] = 0;
             for (int y = 0; y < S; ++y) for (int x = 0; x < S; ++x)
                 memcpy(composed + ((sy * S + Y + y) * OUT_W + sx * S + X + x) * 4, p, 4);
         }
@@ -4983,6 +4987,7 @@ ownership_verified:
         for (int i = 0; i < 224 * 136; ++i) {
             uint8_t color = trio.floorMarks[i];
             if (!color) continue;
+            if (hdrOutput) hdrOwnership[i] = 0;
             for (int y = 0; y < S; ++y) for (int x = 0; x < S; ++x)
                 memcpy(composed + (((i / 224 * S + Y + y) * OUT_W + i % 224 * S + X + x) * 4),
                        palette[color], 3);
@@ -5011,6 +5016,8 @@ ownership_verified:
         if (requestedFilter != M11_SCALE_FILTER_LINEAR)
             (void)M11_Render_SetScaleFilter(M11_SCALE_FILTER_LINEAR);
         (void)M11_Dm1ModernQueueLateral(view,&scene,&camera,toneExposure);
+        if (hdrOutput)
+            (void)M11_Render_QueueDm1HDR(composed, S, hdrOwnership, frame.hdrRgb, toneExposure);
         s_dm1_previous_eligible = M11_Render_PresentRGBA(composed, OUT_W, OUT_H) == M11_RENDER_OK;
         if (requestedFilter != M11_SCALE_FILTER_LINEAR)
             (void)M11_Render_SetScaleFilter(requestedFilter);
@@ -5138,6 +5145,7 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
      * internal scale. Keep the established presenter as the failure fallback. */
     if (gameView && gameView->presentationMode == M12_PRESENTATION_V22_MODERN &&
         !strcmp(gameView->sourceId, "dm1") &&
+        !M11_Render_Dm1HDRAvailable() &&
         dm1_modern_gpu_requested(gameView->presentationMode,
             getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU")) &&
         dm1_modern_backend_can_present()) {
