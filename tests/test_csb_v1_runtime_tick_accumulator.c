@@ -21765,7 +21765,9 @@ static void test_csb_f0225_one_hop_teleporter(void)
 /* F0267 follows two silent relative C01s before linking the group. */
 static void test_csb_f0225_two_teleporters(void)
 {
+    for (int attacking = 0; attacking < 2; ++attacking)
     for (int mode = 0; mode < 268; ++mode) {
+        if (attacking && mode >= 256) continue;
         CSB_V1_RuntimeProfile p;
         CSB_V1_DungeonData *d = calloc(1, sizeof(*d));
         uint8_t *raw = malloc(160), before[160];
@@ -21784,7 +21786,7 @@ static void test_csb_f0225_two_teleporters(void)
         test_put_le16(raw, 130, 0x1000); test_put_le16(raw, 132, 0x0400);
         test_put_le16(raw, 134, 0x0401); test_put_le16(raw, 136, 0xffff);
         test_put_le16(raw, 70, 0xfffe); raw[74] = 23; raw[75] = 0xff;
-        test_put_le16(raw, 84, 0x0207);
+        test_put_le16(raw, 84, attacking ? 0x0206 : 0x0207);
         test_put_le16(raw, 100, 0xfffe); test_put_le16(raw, 106, 0xfffe);
         test_put_le16(raw, 102, (uint16_t)((mode == 256 ? 0 : 0x2000) | 2 | (2 << 5) |
             ((mode & 3) << 10) | ((mode < 256 && (mode & 16)) ? 0x1000 : 0) |
@@ -21852,6 +21854,11 @@ static void test_csb_f0225_two_teleporters(void)
         p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 6;
         seed_test_active_group_target(&p, 0x1000, 1, 1, 0, 1, 1);
         p.active_group_state[0].cells = mode & 1 ? 0xa2 : 0xff;
+        if (attacking) {
+            p.active_group_state[0].aspect[0] = 0x85;
+            queue_future_creature_event(&p, DM1_EVENT_UPDATE_BEHAVIOR_GROUP, 1, 1, 110);
+            queue_future_creature_event(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE, 1, 1, 110);
+        }
         memcpy(before, raw, sizeof(before));
         if (mode < 256 || mode == 260 || mode == 261 || mode == 262 || mode == 263 || mode == 264 || mode == 265) {
             int second = (mode >> 2) & 3;
@@ -21870,7 +21877,11 @@ static void test_csb_f0225_two_teleporters(void)
                    csb_v1_dungeon_get_first_thing(d, 0, 1, 2) == 0x1000) &&
                   p.active_group_state[0].directions == direction &&
                   p.active_group_state[0].cells == cells &&
-                  count_queued_c37_at(&p, 0, mode == 264 ? 2 : 1, 2) == 1 &&
+                  count_queued_c37_at(&p, 0, mode == 264 ? 2 : 1, 2) == (attacking ? 0 : 1) &&
+                  (!attacking || ((test_get_le16(raw, 84) & 15u) == 6u &&
+                   p.active_group_state[0].aspect[0] == 5 &&
+                   count_queued_c37_at(&p, 0, 1, 1) == 0 &&
+                   count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 0)) &&
                   p.audio_runtime.totalRequests == (unsigned)(1 + !!(mode & 64) + !!(mode & 128)) &&
                   (p.audio_runtime.fmtownsPendingVolume[CSB_V1_SOUND_BUZZ] > 0) == !!(mode & 192),
                   "two C01s rotate, request their sounds and relocate Chaos");

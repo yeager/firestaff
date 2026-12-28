@@ -15579,3 +15579,9 @@ hatches the original spell and action control zones. F31E/J focused routes
 passed the control checks. The F31J Tsugaru comparison matched the spell,
 action and movement regions. The original-media walk and route viewport
 tests also passed against the recorded emulator hashes.
+
+## CSB two-hop attacking group regression
+
+The focused suite passed 11,496 checks including 256 two-hop attack
+rotation and sound variants. Original F31E/J closed-teleporter probes
+passed. Natural attacking teleports remain unverified.
