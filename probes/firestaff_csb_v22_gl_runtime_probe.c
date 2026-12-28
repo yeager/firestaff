@@ -376,17 +376,18 @@ done:
     return ok;
 }
 
-static int write_capture(const char *path, const uint8_t *rgba)
+static int write_capture_extent(const char *path, const uint8_t *rgba,
+                                int width, int height)
 {
     FILE *file;
     int y, x;
     if (!path) return 1;
     file = fopen(path, "wb");
     if (!file) return 0;
-    fprintf(file, "P6\n%d %d\n255\n", WIDTH, HEIGHT);
-    for (y = 0; y < HEIGHT; ++y) {
-        for (x = 0; x < WIDTH; ++x) {
-            if (fwrite(rgba + ((size_t)y * WIDTH + x) * 4u,
+    fprintf(file, "P6\n%d %d\n255\n", width, height);
+    for (y = 0; y < height; ++y) {
+        for (x = 0; x < width; ++x) {
+            if (fwrite(rgba + ((size_t)y * width + x) * 4u,
                        1, 3u, file) != 3u) {
                 fclose(file);
                 return 0;
@@ -394,6 +395,34 @@ static int write_capture(const char *path, const uint8_t *rgba)
         }
     }
     return fclose(file) == 0;
+}
+
+static int write_capture(const char *path, const uint8_t *rgba)
+{
+    return write_capture_extent(path, rgba, WIDTH, HEIGHT);
+}
+
+/* Optional diagnostic capture of the same controlled scene at native 4K.
+ * The viewport uses the currently selected materials. The caller owns
+ * the OpenGL context. */
+static int capture_4k(const char *path, const CSB_V1_BootProfile *profile,
+                           CSB_V1_RuntimeProfile *runtime,
+                           const uint8_t palette[16][3])
+{
+    const int width = 3840, height = 2160;
+    const size_t size = (size_t)width * height * 4u;
+    CSB_V22_GLViewport viewport = {0};
+    uint8_t *pixels = malloc(size);
+    float projection[16];
+    int quads = 0, ok = 0;
+    if (pixels && csb_v22_gl_frame_bridge_projection(width, height, projection) &&
+        csb_v22_gl_viewport_open(&viewport, width, height, profile, palette) &&
+        csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+            palette, projection, pixels, size, width * 4, &quads))
+        ok = write_capture_extent(path, pixels, width, height);
+    csb_v22_gl_viewport_close(&viewport);
+    free(pixels);
+    return ok;
 }
 
 /* A mirrored U coordinate and mirrored tangent-space X describe the
@@ -5105,7 +5134,8 @@ int main(int argc, char **argv)
             }
             goto cleanup;
         }
-        if (getenv("FIRESTAFF_CSB_V22_GOLEM_BUNDLED_CAPTURE")) {
+        if (getenv("FIRESTAFF_CSB_V22_GOLEM_BUNDLED_CAPTURE") ||
+            getenv("FIRESTAFF_CSB_V22_GOLEM_4K_CAPTURE")) {
             CSB_V22_GLViewport bundle = {0};
             SDL_unsetenv_unsafe("FIRESTAFF_CSB_HDRI");
             SDL_unsetenv_unsafe("FIRESTAFF_CSB_PBR_DIR");
@@ -5117,6 +5147,9 @@ int main(int argc, char **argv)
                     initial_palette, view_projection, saved, pixels,
                     WIDTH * 4, &viewport_quads);
             csb_v22_gl_viewport_close(&bundle);
+            if (drawn && getenv("FIRESTAFF_CSB_V22_GOLEM_4K_CAPTURE"))
+                drawn = capture_4k(getenv("FIRESTAFF_CSB_V22_GOLEM_4K_CAPTURE"),
+                    profile, runtime, initial_palette);
             SDL_setenv_unsafe("FIRESTAFF_CSB_HDRI", "", 1);
             SDL_setenv_unsafe("FIRESTAFF_CSB_PBR_DIR", "", 1);
             golem->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);

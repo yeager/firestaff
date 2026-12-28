@@ -19383,3 +19383,17 @@ distance cuts, excluding the cast shadow. The Bob meshes contain closed
 volumes and agree at least 99.048% in silhouette over five views. Focused
 default and software GL tests covered floor restoration and all four flight
 directions. Natural throw timing and exact flight-image fit remain open.
+
+## CSB Modern native 4K diagnostic capture
+
+The original-media GL probe can capture the controlled Stone Golem scene
+at 3840×2160 using the bundled materials. Set
+`FIRESTAFF_CSB_V22_GOLEM_4K_CAPTURE` to a private PPM output path before
+running `test_csb_v22_modern_gl_original` with the F31 dungeon, graphics
+and executable paths. The optional capture uses the viewport readback
+path and does not change the default test.
+
+The local F31E capture completed at native 4K. Close inspection still
+shows faceted areas on the golem and soft masonry detail. This is a
+controlled viewport diagnostic without the HUD. It does not establish
+wide-scene composition, natural combat or sustained 4K performance.
