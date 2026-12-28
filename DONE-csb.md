@@ -1760,6 +1760,49 @@ frame stability, failed-load retention and source restoration. This
 synthetic coverage check does not establish matched visual quality for
 every natural door encounter.
 
+## CSB Modern Stone Golem close stone detail
+
+ReDMCSB DUNVIEW.C G0219 line 1636 and F0115 lines 5319–5334 select
+the C09 aspects. A 3840 × 2160 F31E diagnostic on the C07 group pose
+showed a grid across the left figure's back. Removing the mirrored
+fine-normal layer removed the lines. Turning off all normal detail
+still left blocky magnified color patches from the 192-pixel face tiles.
+
+The C09 shader now mixes cubic reconstruction into magnified albedo
+samples, retaining some of the original bilinear contrast. A continuous
+height field in the unposed body supplies grain and shallow mineral
+veins. A common bounded RGB multiplier preserves the palette hue.
+The effect fades with the pixel footprint. These surface details are
+Modern shading choices. The mesh, silhouette and F31 palette lookup
+remain unchanged.
+
+In the affected area (1660,654) to (1770,802), end exclusive, the
+fraction of spatial power within 10 degrees of either image axis fell
+from 68.8 to 19.5 percent. This diagnostic subtracts a Gaussian blur
+of sigma two pixels from mean RGB, applies a separable Hann window
+and measures frequencies from 1/16 through 1/3 cycle per pixel.
+The unwindowed residual standard deviation rose from 2.03 to 2.33
+on the 8-bit scale. Mean brightness fell from 115.26 to 112.67 in
+that crop. These measurements describe the grid in one controlled
+frame. The model still has angular contours.
+
+The production GL test checks a cubic filter impulse and a magnified
+patch across four orientations and both body poses. It compares normals
+in rest coordinates and verifies the color ratio on a constant tile.
+The projection test and F31E/J reusable GL probes passed on default and
+software GL, including front, side, back, attack and scene restoration.
+The indexed and expanded Golem viewport outputs matched exactly.
+The two side-wall strips, ceiling and floor outside the group remained
+byte-identical in the controlled 4K comparison.
+
+Seven static F31E 4K draws per version after warm-up, including readback,
+gave medians of 154.44 ms before and 154.32 ms after. Applying cubic
+reconstruction to both color and detail took 165.87 ms and changed the
+selected crop by only 0.30 per channel on average compared with the
+color-only version. Normal and roughness sampling therefore retain
+their ordinary mip filtering. These short measurements cannot establish
+a speedup or sustained performance.
+
 ## CSB Modern Stone Golem projection seams
 
 ReDMCSB DUNVIEW.C G0219 line 1636 and F0115 lines 5319–5334 select the

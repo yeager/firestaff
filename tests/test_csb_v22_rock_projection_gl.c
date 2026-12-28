@@ -26,7 +26,11 @@ static const char fragment[] =
     "vec3 world=rock_world(p)+vec3(rock_origin.x,0,rock_origin.y);"
     "vec3 color,mapped;float rough;"
     "if(rock_surface>=2){"
-    "p=vec3(0.0,uv.y*0.9,(uv.x-0.5)*0.32);"
+    "if(output_normal==3){"
+    "vec2 tc=(vec2(220.5,235.5)+vec2(floor(gl_FragCoord.x),0.0))/vec2(576,384);"
+    "result=golem_cubic(albedo_atlas,tc);return;}"
+    "p=output_normal==2?vec3(uv*0.024+vec2(-0.012,0.65),0.083):"
+    "vec3(0.0,uv.y*0.9,(uv.x-0.5)*0.32);"
     "float angle=rock_surface==3?0.55*smoothstep(0.40,0.55,p.y):0.0;"
     "mat2 lean=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));"
     "vec2 posed=lean*(p.yz-vec2(0.45,0))+vec2(0.45,0);"
@@ -34,6 +38,9 @@ static const char fragment[] =
     "n=normalize(facing);n.yz=lean*n.yz;"
     "world=rock_world(vec3(p.x,posed))+vec3(rock_origin.x,0,rock_origin.y);"
     "float len;golem_project(world,rock_world(n),yza,color,mapped,rough,len);"
+    "if(output_normal==2){vec3 local=rock_local(mapped);"
+    "local.yz=transpose(lean)*local.yz;"
+    "result=vec4(color.rg,local.xy);return;}"
     "float error=rock_surface==3?length(yza-vec3(p.yz,angle)):0.0;"
     "result=vec4(color.r,length(rock_local(mapped)-n),error,rough);return;}"
     "rock_project(world,rock_world(n),dFdx(world),dFdy(world),color,mapped,rough);"
@@ -166,6 +173,48 @@ int main(void)
         }
     }
     puts("CSB Golem projection: six faces, blended edges and attack coordinates passed");
+    /* Magnify the same patch of the front tile. Lighting relief should
+     * stay attached to the unposed surface and preserve the palette hue.
+     * The distant flat-normal cases above also check the fade-out. */
+    glUniform1i(glGetUniformLocation(program,"output_normal"),2);
+    glUniform3f(glGetUniformLocation(program,"facing"),0.0f,0.0f,1.0f);
+    for (int surface=2;surface<=3;++surface) for (int pose=0;pose<4;++pose) {
+        float low=1.0f,high=0.0f;
+        int relief=0;
+        glUniform1i(glGetUniformLocation(program,"rock_surface"),surface);
+        glUniform2f(glGetUniformLocation(program,"rock_origin"),pose*2.3f,-pose*1.7f);
+        glUniform3fv(glGetUniformLocation(program,"rock_basis"),1,bases[pose]);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(0,0,W,H,GL_RGBA,GL_FLOAT,pixels);
+        if (glGetError()!=GL_NO_ERROR) goto cleanup;
+        for (int i=0;i<COUNT;i+=4) {
+            if (!(fabsf(pixels[i]-1.25f*pixels[i+1])<1e-5f)) goto cleanup;
+            low=fminf(low,pixels[i]);
+            high=fmaxf(high,pixels[i]);
+            relief+=hypotf(pixels[i+2],pixels[i+3])>0.02f;
+            for (int c=0;c<4;++c) {
+                if (surface==2&&!pose) reference[0][i+c]=pixels[i+c];
+                if (!(fabsf(reference[0][i+c]-pixels[i+c])<0.001f)) {
+                    fprintf(stderr,"Golem material slipped on pose %d surface %d: %g %g\n",
+                            pose,surface,reference[0][i+c],pixels[i+c]);
+                    goto cleanup;
+                }
+            }
+        }
+        if (high-low<0.02f || relief<W*H/2) goto cleanup;
+    }
+    /* A unit impulse through a separable cubic B-spline gives 4/9
+     * at the center, 1/9 one texel away and zero beyond that. */
+    for (int i=0;i<TW*TH*4;++i) map[i]=0.0f;
+    map[(235*TW+220)*4]=1.0f;
+    glActiveTexture(GL_TEXTURE0);
+    glTexSubImage2D(GL_TEXTURE_2D,0,0,0,TW,TH,GL_RGBA,GL_FLOAT,map);
+    glUniform1i(glGetUniformLocation(program,"output_normal"),3);
+    glDrawArrays(GL_TRIANGLES,0,3);
+    glReadPixels(0,0,W,H,GL_RGBA,GL_FLOAT,pixels);
+    if (glGetError()!=GL_NO_ERROR || !(fabsf(pixels[0]-4.0f/9)<0.002f &&
+        fabsf(pixels[4]-1.0f/9)<0.002f && fabsf(pixels[8])<0.0001f)) goto cleanup;
+    puts("CSB Golem magnification: cubic filter, pose stability and palette hue passed");
     result=0;
 cleanup:
     free(map);
