@@ -14,6 +14,15 @@ typedef struct CSB_V22_WideHud {
     CSB_V22_HudRect source[3], destination[3];
 } CSB_V22_WideHud;
 
+/* Three rectangles partition at most seven horizontal bands, each with
+ * at most four uncovered spans. */
+enum { CSB_V22_HUD_MAX_WORLD_RECTS = 28 };
+
+/* Return the disjoint world spans outside the three HUD rectangles.
+ * Output is unchanged on invalid input or insufficient capacity. */
+int csb_v22_wide_hud_world_rects(const CSB_V22_WideHud *layout,
+    CSB_V22_HudRect *rects, int capacity, int *count);
+
 /* Layout for the F31 Modern full-screen world. Source page
  * coordinates remain 320x200 with the C007 aperture at (0,31) or (0,33).
  * HUD strips retain their height-relative scale and the right panel is

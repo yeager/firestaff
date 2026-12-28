@@ -31,6 +31,7 @@ static struct {
     float *hdr_pixels;
     uint16_t *hdr_half_pixels;
     int hdr_half_failed;
+    int hdr_spans_failed;
     int hdr_gpu_timing;
     size_t hdr_count;
     int hdr_active;
@@ -45,6 +46,7 @@ static void close_hdr(void)
     free(s_wide.hdr_half_pixels);
     s_wide.hdr_half_pixels=NULL;
     s_wide.hdr_half_failed=0;
+    s_wide.hdr_spans_failed=0;
     s_wide.hdr_gpu_timing=0;
     s_wide.hdr_pixels=NULL;
     s_wide.hdr_count=0;
@@ -134,9 +136,30 @@ static int draw_hdr(const M11_GameViewState *view,
             view->endgameDoNotDrawFluxcages) ||
         !csb_v22_gl_session_draw_wide(&s_wide.hdr_session,profile,runtime,
             viewport_palette,frame.projection,&quads)) return 0;
-    int half_ready=!s_wide.hdr_half_failed &&
-        csb_v22_gl_session_read_hdr_half(&s_wide.hdr_session,
-            s_wide.hdr_half_pixels,s_wide.hdr_count);
+    int half_ready=0;
+    if (!s_wide.hdr_half_failed) {
+        /* At 4K the HUD covers a substantial part of a 16:9 frame.
+         * Its pixels are replaced below, so avoid reading them from GL.
+         * Wide layouts with a small HUD fraction retain one full read. */
+        CSB_V22_HudRect rects[CSB_V22_HUD_MAX_WORLD_RECTS];
+        int n=0;
+        int64_t world=0, total=(int64_t)w*h;
+        if (!s_wide.hdr_spans_failed && total>=1920LL*1080 &&
+            csb_v22_wide_hud_world_rects(&frame.hud,rects,
+                CSB_V22_HUD_MAX_WORLD_RECTS,&n) && n>0 && n<=4) {
+            for (int i=0;i<n;++i) world+=(int64_t)rects[i].width*rects[i].height;
+            if (world*100<=total*65) {
+                half_ready=csb_v22_gl_session_read_hdr_half_spans(&s_wide.hdr_session,
+                    s_wide.hdr_half_pixels,s_wide.hdr_count,rects,n);
+                if (!half_ready) s_wide.hdr_spans_failed=1;
+            }
+        }
+        /* A failed span read may have written part of the buffer. Replace
+         * the entire buffer before compositing the HUD. */
+        if (!half_ready)
+            half_ready=csb_v22_gl_session_read_hdr_half(&s_wide.hdr_session,
+                s_wide.hdr_half_pixels,s_wide.hdr_count);
+    }
     int half_presented=0;
     /* Wall time is the fallback when GPU queries are unavailable. */
     double ms = start ? (double)(SDL_GetTicksNS()-start)/1000000.0 : 0.0;

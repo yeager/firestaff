@@ -18,6 +18,7 @@ enum { W=704, H=216 };
 static uint8_t plain[W*H*4], decorated[sizeof(plain)], shared[sizeof(plain)];
 static float hdr[W*H*4];
 static uint16_t hdr_half[W*H*4];
+static uint16_t hdr_spans[W*H*4];
 static uint8_t layout[65536];
 
 static uint8_t *read_file(const char *path, size_t *size)
@@ -227,6 +228,23 @@ int main(int argc, char **argv)
                 csb_v22_gl_session_read_hdr_half(&session,hdr_half,W*H*4);
             for (size_t i=0;session_ok && i<W*H*4u;++i)
                 if (csb_v22_half_to_float(hdr_half[i])!=hdr[i]) session_ok=0;
+        }
+        if (session_ok) {
+            CSB_V22_WideHud hud;
+            CSB_V22_HudRect rects[CSB_V22_HUD_MAX_WORLD_RECTS];
+            uint8_t indices[320*200];
+            int n=0;
+            for (size_t i=0;i<sizeof(indices);++i) indices[i]=(uint8_t)(i*13u+i/320u*7u);
+            for (size_t i=0;i<W*H*4u;++i) hdr_spans[i]=0x7bffu;
+            session_ok=csb_v22_wide_hud_layout(W,H,33,&hud) &&
+                csb_v22_wide_hud_world_rects(&hud,rects,CSB_V22_HUD_MAX_WORLD_RECTS,&n) &&
+                !csb_v22_gl_session_read_hdr_half_spans(&session,hdr_spans,W*H*4-1,rects,n) &&
+                csb_v22_gl_session_read_hdr_half_spans(&session,hdr_spans,W*H*4,rects,n) &&
+                csb_v22_wide_hud_composite_hdr_half(&hud,indices,palette,hdr_half,W*H*4) &&
+                csb_v22_wide_hud_composite_hdr_half(&hud,indices,palette,hdr_spans,W*H*4) &&
+                !memcmp(hdr_half,hdr_spans,sizeof(hdr_half)) &&
+                SDL_GL_GetCurrentContext()==context;
+            printf("HDR world spans %d match full readback=%d\n",n,session_ok);
         }
         /* Adaptive HDR resizes only the scene. The full-size linear output
          * remains readable after both a reduction and a restoration. */

@@ -55,6 +55,48 @@ static int valid_layout(const CSB_V22_WideHud *layout)
     return !memcmp(layout, &expected, sizeof(expected));
 }
 
+int csb_v22_wide_hud_world_rects(const CSB_V22_WideHud *layout,
+    CSB_V22_HudRect *rects, int capacity, int *count)
+{
+    CSB_V22_HudRect result[CSB_V22_HUD_MAX_WORLD_RECTS];
+    int edges[8], n=0, edge_count=0;
+    if (!rects || !count || capacity<0 || !valid_layout(layout)) return 0;
+    edges[edge_count++]=0;
+    edges[edge_count++]=layout->height;
+    for (int i=0;i<3;++i) {
+        const CSB_V22_HudRect *d=&layout->destination[i];
+        edges[edge_count++]=d->y;
+        edges[edge_count++]=d->y+d->height;
+    }
+    for (int i=1;i<edge_count;++i) {
+        int v=edges[i],j=i;
+        while (j>0 && edges[j-1]>v) { edges[j]=edges[j-1]; --j; }
+        edges[j]=v;
+    }
+    for (int band=1;band<edge_count;++band) {
+        int y=edges[band-1], bottom=edges[band], x=0;
+        if (y==bottom) continue;
+        while (x<layout->width) {
+            int next=layout->width, covered_until=x;
+            for (int i=0;i<3;++i) {
+                const CSB_V22_HudRect *d=&layout->destination[i];
+                if (y<d->y || y>=d->y+d->height) continue;
+                if (d->x<=x && x<d->x+d->width) {
+                    if (d->x+d->width>covered_until) covered_until=d->x+d->width;
+                } else if (d->x>x && d->x<next) next=d->x;
+            }
+            if (covered_until>x) { x=covered_until; continue; }
+            if (n>=CSB_V22_HUD_MAX_WORLD_RECTS) return 0;
+            result[n++]=(CSB_V22_HudRect){x,y,next-x,bottom-y};
+            x=next;
+        }
+    }
+    if (n>capacity) return 0;
+    memcpy(rects,result,(size_t)n*sizeof(*rects));
+    *count=n;
+    return 1;
+}
+
 int csb_v22_wide_hud_hit(const CSB_V22_WideHud *layout, int x, int y,
                          int *source_x, int *source_y)
 {

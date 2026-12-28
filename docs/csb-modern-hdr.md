@@ -61,3 +61,11 @@ scale. The corresponding readback medians were 39.34, 95.27 and 74.31 ms.
 These short software-renderer measurements exclude live actors and SDL
 presentation. They do not establish sustained hardware performance or
 physical HDR output.
+
+
+For binary16 output, panoramic layouts at or above 1080p may read only
+the world regions. This requires at least 35 percent HUD coverage and
+at most four read rectangles. The source HUD fills the omitted pixels
+before presentation. A failed partial read is replaced with a full
+read. The float fallback and layouts below that coverage retain the
+full readback. The optimization does not reduce SDL's full-frame upload.

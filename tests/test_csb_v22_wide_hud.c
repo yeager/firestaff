@@ -108,6 +108,45 @@ static void check_message_rows(void)
     assert(sx == 224 && sy == 199);
 }
 
+static void check_world_rects(int width, int height, int vy)
+{
+    CSB_V22_WideHud layout, bad;
+    CSB_V22_HudRect rects[CSB_V22_HUD_MAX_WORLD_RECTS], saved[CSB_V22_HUD_MAX_WORLD_RECTS];
+    int count=-1;
+    memset(rects,0x55,sizeof(rects));
+    memcpy(saved,rects,sizeof(rects));
+    assert(csb_v22_wide_hud_layout(width,height,vy,&layout));
+    assert(!csb_v22_wide_hud_world_rects(&layout,rects,0,&count));
+    assert(count==-1 && !memcmp(rects,saved,sizeof(rects)));
+    bad=layout; ++bad.destination[0].width;
+    assert(!csb_v22_wide_hud_world_rects(&bad,rects,CSB_V22_HUD_MAX_WORLD_RECTS,&count));
+    assert(count==-1 && !memcmp(rects,saved,sizeof(rects)));
+    assert(csb_v22_wide_hud_world_rects(&layout,rects,CSB_V22_HUD_MAX_WORLD_RECTS,&count));
+    int64_t area=0, hud_area=0;
+    for (int i=0;i<3;++i)
+        hud_area+=(int64_t)layout.destination[i].width*layout.destination[i].height;
+    for (int i=0;i<count;++i) {
+        CSB_V22_HudRect a=rects[i];
+        assert(a.x>=0 && a.y>=0 && a.width>0 && a.height>0 &&
+            a.x+a.width<=width && a.y+a.height<=height);
+        area+=(int64_t)a.width*a.height;
+        for (int j=0;j<i+3;++j) {
+            CSB_V22_HudRect b=j<i ? rects[j] : layout.destination[j-i];
+            assert(a.x>=b.x+b.width || b.x>=a.x+a.width ||
+                   a.y>=b.y+b.height || b.y>=a.y+a.height);
+        }
+    }
+    assert(area+hud_area==(int64_t)width*height);
+    if (width<=800) for (int y=0;y<height;++y) for (int x=0;x<width;++x) {
+        int hits=0,sx,sy;
+        for (int i=0;i<count;++i) {
+            CSB_V22_HudRect a=rects[i];
+            hits+=x>=a.x && x<a.x+a.width && y>=a.y && y<a.y+a.height;
+        }
+        assert(hits==!csb_v22_wide_hud_hit(&layout,x,y,&sx,&sy));
+    }
+}
+
 static void check_composite(int width, int height, int vy)
 {
     CSB_V22_WideHud layout, corrupt;
@@ -159,6 +198,10 @@ int main(void)
     for (int vy = 31; vy <= 33; vy += 2) {
         check_hdr(vy);
         check_layout(vy);
+        check_world_rects(320,200,vy);
+        check_world_rects(800,400,vy);
+        check_world_rects(3840,2160,vy);
+        check_world_rects(7680,2160,vy);
         check_composite(320, 200, vy);
         check_composite(800, 400, vy);
     }

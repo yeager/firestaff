@@ -1,3 +1,39 @@
+## CSB Modern HDR world readback
+
+The panoramic HDR presenter can read only the world spans outside the
+three source HUD rectangles. It composites the HUD afterward as before.
+The path is limited to at least 1080p, at most four spans and at least
+35 percent HUD coverage. A failed span read is replaced by a full read.
+The float fallback and wide layouts with little HUD coverage retain
+the full readback.
+
+The F31E/J original-media GL test compared the complete binary16 image
+after HUD composition. All pixels matched the full readback on default
+and software GL. Layout tests cover both language layouts at native,
+1080p, 4K and 32:9 dimensions, including disjointness and coverage.
+
+A private synthetic RGBA16F texture probe measured readback plus HUD
+composition, excluding scene rendering and SDL upload. Across three
+warm runs at 3840 by 2160, median five-frame averages were 4.97 ms for
+full reads and 4.25 ms for spans on the local default GPU. At 7680 by
+2160 they were 9.08 and 9.42 ms. This motivated retaining full reads
+when the HUD occupies less of the screen. Physical HDR output and
+sustained performance remain unverified.
+
+## CSB Modern G546 rock distance model
+
+GPT-6.3 Astra and Bob corrected the G546 rock's inward-facing cap and
+restored its dark seam and pale fracture edges. The CSB source uses
+G546 at 13 by 7 pixels in both F31 editions, with FNV-1a `fd6dd8bb`.
+The separate distance model uses 728 triangles versus 1,544 near the
+camera. Strict Bob checks verified the closed stone and six chips.
+
+The near and far projections matched all 91 source pixel centers
+under the documented shadow interpretation. The original F31E/J
+floor and flight probes passed on default and software GL, including
+restoration after switching back to the near model. Natural throws
+and matched Tsugaru motion remain open.
+
 ## CSB Modern panoramic HDR timing
 
 The adaptive HDR presenter now measures the private GL draw with

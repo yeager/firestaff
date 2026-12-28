@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- CSB Modern reads only the world regions on eligible HDR panoramic frames.
+- CSB Modern restores G546 rock fractures and uses a lighter distance model.
+
 - CSB Modern HDR adapts panoramic scene scale using GPU draw timing when available.
 
 - CSB Modern retains the door frame and button at native aspect ratios.

@@ -1,3 +1,9 @@
+## CSB Modern G546 natural throws
+
+Compare the rock's floor and flight silhouettes during a natural
+throw with Tsugaru. The controlled F31E/J tests cover projection,
+distance switching and restoration, not live timing.
+
 ## CSB Modern Slogar route follow-up
 
 Review the thinner, less branched Rockpile attack arcs and weaker amber
