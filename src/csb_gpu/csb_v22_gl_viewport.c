@@ -3988,8 +3988,7 @@ static int prepare_scene_actors(
                     draws[count].emissive_strength = 0.6f;
                 }
                 draws[count].actor_key =
-                    (((uint32_t)group->handle & 0x3fffu) << 2) |
-                    (uint32_t)(member + 1);
+                    csb_v22_scene_creature_key(group->handle, member);
                 draws[count].dof_subject = 1;
                 ++count;
                 continue;
@@ -4090,8 +4089,7 @@ static int prepare_scene_actors(
                     }
                 }
                 draws[count].actor_key =
-                    (((uint32_t)group->handle & 0x3fffu) << 2) |
-                    (uint32_t)(member + 1);
+                    csb_v22_scene_creature_key(group->handle, member);
                 draws[count].dof_subject = 1;
                 ++count;
                 continue;
@@ -4172,8 +4170,7 @@ static int prepare_scene_actors(
                     draws[count].detail_size = sizeof(state->mummy_detail);
                 }
                 draws[count].actor_key =
-                    (((uint32_t)group->handle & 0x3fffu) << 2) |
-                    (uint32_t)(member + 1);
+                    csb_v22_scene_creature_key(group->handle, member);
                 draws[count].dof_subject = 1;
                 ++count;
                 continue;
@@ -4496,8 +4493,7 @@ static int prepare_scene_actors(
             /* ReDMCSB DEFS.H:396-405: low 14 Thing bits identify the
              * group while the high cell bits change with placement. */
             draws[count].actor_key =
-                (((uint32_t)group->handle & 0x3fffu) << 2) |
-                (uint32_t)(member + 1);
+                csb_v22_scene_creature_key(group->handle, member);
             draws[count].dof_subject = 1;
             ++count;
         }

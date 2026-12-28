@@ -1,3 +1,17 @@
+## CSB Modern four-member group identity
+
+F31 MINI map 6 groups 0x1074 and 0x1075 both produced key 0x41d4 for
+their fourth member. The renderer correctly rejected duplicate identities
+and marked the viewport unhealthy. All CSB creature paths now encode
+zero-based member numbers in two bits. The group type already makes the
+key nonzero. The focused test covers 1,024 group indices, four members
+and invariance under the four cell tags.
+
+Controlled RadeonSI views at (13,17) east and (15,19) north now draw on
+both F31E and F31J. These cameras occupy source group squares. Across
+15 fixed views per edition, 12 now draw, up from 10 with viewport recovery
+between failures. The remaining three exceed the 16-actor limit.
+
 ## CSB Modern Viper Demon group spacing
 
 F31 G0243 gives C22 quarter-square occupancy. F0115 distinguishes the

@@ -86,6 +86,13 @@ int csb_v22_scene_things_resolve_active_groups_pc34(
     const CSB_V22_SceneThings *input,
     CSB_V22_SceneThings *output);
 
+/* A group Thing always has type 4, so member zero already has a nonzero
+ * key. Use both low bits for members 0..3 and discard the mutable cell. */
+static inline uint32_t csb_v22_scene_creature_key(uint16_t handle, int member)
+{
+    return (((uint32_t)handle & 0x3fffu) << 2) | (uint32_t)member;
+}
+
 /* Place one live creature within its source square in view-local world units. */
 int csb_v22_scene_creature_position_pc34(
     const CSB_V22_SceneThing *group, int party_direction,

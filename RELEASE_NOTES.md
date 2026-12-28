@@ -8,6 +8,7 @@
 - CSB altars reclaim the square's object slot after consuming the last bones.
 - CSB projectile overflow placement follows ordinary teleporter transit before activating destination sensors.
 
+- CSB Modern can draw adjacent four-member groups without confusing their last members and dropping the scene.
 - CSB Modern keeps grouped Viper Demons within their own quarter cells so adjacent bodies stay separate. Centered demons retain their size.
 - CSB Modern keeps Rockpile groups in their own quarter cells so adjacent piles stay distinct and clear of walls. Centered Rockpiles keep their size.
 - CSB Modern Armoured Worms fit their half of the corridor, keeping their tails visible in tight spaces. Their side profile is lower and their jaws rise higher during frontal attacks.

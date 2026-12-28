@@ -55,6 +55,25 @@ static int check_worm_template(int delta, float height)
     return 1;
 }
 
+static int check_creature_keys(void)
+{
+    /* MINI map 6 groups 0x1074 and 0x1075 both used to give their fourth
+     * member key 0x41d4. Check every group index and cell tag. */
+    uint32_t previous = 0;
+    for (unsigned group = 0x1000; group < 0x1400; ++group) {
+        for (int member = 0; member < 4; ++member) {
+            uint32_t key = csb_v22_scene_creature_key((uint16_t)group, member);
+            if (key <= previous) return 0;
+            for (unsigned cell = 1; cell < 4; ++cell) {
+                uint16_t tagged = (uint16_t)(group | (cell << 14));
+                if (csb_v22_scene_creature_key(tagged, member) != key) return 0;
+            }
+            previous = key;
+        }
+    }
+    return 1;
+}
+
 static int check_demon_group(void)
 {
     /* F31 MINI map 0 group 0x1078 at (15,27), viewed south from (15,26).
@@ -306,6 +325,7 @@ done:
 
 int main(int argc, char **argv)
 {
+    if (!check_creature_keys()) { fputs("group key failed\n", stderr); return 1; }
     if (!check_demon_group()) { fputs("C22 footprint failed\n", stderr); return 1; }
     if (!check_rockpile_pair()) { fputs("C07 footprint failed\n", stderr); return 1; }
     if (!check_worm_placement()) { fputs("C15 footprint failed\n", stderr); return 1; }

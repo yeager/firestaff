@@ -1,3 +1,10 @@
+## CSB Modern crowded Ant Man corridors
+
+Review actor capacity in F31 MINI map 6. The views at (11,17) east,
+(12,17) east and (15,17) west exceed 16 actors even after group identities
+are distinct. Preserve real placements and check temporal history during
+movement through large groups.
+
 ## CSB Modern Viper Demon follow-up
 
 Compare moving and attacking packs with Tsugaru, especially the narrower
