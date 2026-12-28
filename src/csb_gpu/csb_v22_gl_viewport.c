@@ -2104,16 +2104,17 @@ static int prepare_potion_actor(
 {
     const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
     CSB_V22_ActorPacket *packet = &state->actor_packets[count];
-    float **template = variant == 3 ? &state->round_potion_template
+    const int round_flask = variant == 1 || variant == 3;
+    float **template = round_flask ? &state->round_potion_template
                                    : &state->potion_template;
-    int *vertex_count = variant == 3 ? &state->round_potion_vertex_count
+    int *vertex_count = round_flask ? &state->round_potion_vertex_count
                                      : &state->potion_vertex_count;
     if (!*template) {
         *template = malloc(capacity * sizeof(float));
         if (!*template ||
-            !(variant == 3
+            !(round_flask
               ? csb_v22_shared_round_potion_build(*template, capacity, vertex_count)
-              : csb_v22_shared_potion_build(*template, capacity, vertex_count))) {
+              : csb_v22_f31_flask_build(*template, capacity, vertex_count))) {
             free(*template);
             *template = NULL;
             return 0;
@@ -3154,7 +3155,7 @@ static int prepare_scene_actors(
                     int variant = object.subtype_index <= 5 ? 3 :
                                   object.subtype_index <= 15 ? 0 :
                                   object.subtype_index <= 19 ? 1 : 2;
-                    float height = (variant == 3 ? 17.0f : 18.0f) * 0.9f / 82.0f;
+                    float height = (variant == 1 ? 17.0f : 18.0f) * 0.9f / 82.0f;
                     if (!prepare_potion_actor(state, count, variant,
                             actor_x, actor_z, 0.5f - height * 0.5f,
                             (((uint32_t)group->handle & 0x3fffu) << 2) | 1u,

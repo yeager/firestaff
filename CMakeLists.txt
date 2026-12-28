@@ -10038,6 +10038,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             src/csb_gpu/csb_v22_corbum.c
             src/csb_gpu/csb_v22_gl_food.c
             src/csb_gpu/csb_v22_gl_scroll.c
+            src/csb_gpu/csb_v22_gl_flask.c
             src/csb_gpu/csb_v22_gl_waterskin.c
             src/csb/csb_v22_wall_ubo.c
             src/csb/csb_v22_wall_contact.c
@@ -10700,6 +10701,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 src/csb_gpu/csb_v22_gl_gem.c
                 src/csb_gpu/csb_v22_gl_food.c
                 src/csb_gpu/csb_v22_gl_scroll.c
+                src/csb_gpu/csb_v22_gl_flask.c
                 src/csb_gpu/csb_v22_gl_waterskin.c)
             target_include_directories(test_csb_v22_shared_items PRIVATE
                 ${CMAKE_CURRENT_SOURCE_DIR}/include)

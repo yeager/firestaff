@@ -97,7 +97,7 @@ int csb_v22_shared_potion_textures(int variant, const uint8_t palette[16][3],
      * Native 566 is a green potion. Retain the source palette roles
      * for body, stopper and outline. */
     static const int colors[4][4] = {
-        {14, 13, 3, 0}, {8, 13, 11, 0}, {13, 15, 1, 0},
+        {14, 3, 15, 13}, {8, 13, 11, 0}, {13, 3, 15, 13},
         {6, 2, 7, 0}
     };
     if (variant < 0 || variant > 3 || !palette || !color || !detail || capacity < CSB_V22_CHEST_TEXTURE_BYTES)

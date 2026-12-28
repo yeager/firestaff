@@ -15585,3 +15585,9 @@ tests also passed against the recorded emulator hashes.
 The focused suite passed 11,496 checks including 256 two-hop attack
 rotation and sound variants. Original F31E/J closed-teleporter probes
 passed. Natural attacking teleports remain unverified.
+
+## CSB G501, G579 and G567 flasks
+
+GPT-6.3 Astra fitted a Bob lip and grooved cork to the shared DM1 flask.
+F31E/J original-media floor and GL tests and DM1 potion CPU/GL tests passed
+on default and software GL. The sampled contour matched within one pixel.

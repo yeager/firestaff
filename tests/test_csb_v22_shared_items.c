@@ -33,6 +33,34 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* F31E/J G501 and G579. Measure outer widths across the transparent
+ * neck and omit the black shadow. Row 15 is asymmetric by one pixel. */
+static void check_flask_contour(const float *vertices, int count)
+{
+    static const int widths[18] = {
+        4,6,6,4,4,4,4,4,4,6,8,10,12,12,12,11,10,6
+    };
+    float radius[18] = {0};
+    unsigned bands = 0;
+    for (int i = 0; i < count; ++i) {
+        const float *v = vertices+i*8;
+        const float *w = vertices+(i-i%3+(i+1)%3)*8;
+        for (int j = 0; j < 8; ++j) assert(isfinite(v[j]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[3] > 0 && v[3] < 1);
+        bands |= 1u << (unsigned)(4*v[3]);
+        for (int row = 0; row < 18; ++row) {
+            float y = (17.5f-row)*0.9f/82;
+            if (v[1] >= y || w[1] < y) continue;
+            float t = (y-v[1])/(w[1]-v[1]);
+            radius[row] = fmaxf(radius[row], (v[0]+t*(w[0]-v[0]))*82/0.9f);
+        }
+    }
+    assert(bands == 15);
+    for (int row = 0; row < 18; ++row)
+        assert(abs(2*(int)lroundf(radius[row])-widths[row]) <= 1);
+}
+
 /* Sample the F31 coin at the flight tilt, excluding the cast shadow
  * and transparent padding. G503 and G582 both span eight metal columns. */
 static void check_coin_contour(const float *vertices, int count)
@@ -136,6 +164,9 @@ int main(void)
                                              CSB_V22_CHEST_TEXTURE_BYTES));
     }
     assert(!csb_v22_shared_food_build(37, front, capacity, &n));
+    assert(!csb_v22_f31_flask_build(front, 5832u*8u-1, &n));
+    assert(csb_v22_f31_flask_build(front, capacity, &n) && n == 5832);
+    check_flask_contour(front, n);
     assert(!csb_v22_shared_potion_build(front, 1, &n));
     assert(csb_v22_shared_potion_build(front, capacity, &n) && n == 4224);
     float potion_height = 0;

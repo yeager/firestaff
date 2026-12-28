@@ -1,0 +1,14 @@
+# F31E/J G501 and G579. Native row 0 is four pixels wide. The bright
+# lip spans six pixels below it. Fit its foot to the shared DM1 neck.
+def ring(h,r,groove) = [(a*cos(t),a*sin(t),h)
+    for t in [i*pi/16 for i in range(32)]
+    for a in [r-groove*(1-cos(8*t+0.38*h))]]
+def turn(profile) = loft([ring(h,r,g) for (h,r,g) in profile])
+lip = turn([(15,2.8,0),(15.3,3,0),
+            (15.82,2.91,0),(16,2.46,0),(15.98,2.08,0)])
+    | mat("lip",color="#bacece",roughness=0.15)
+plug = turn([(15.88,2.06,0),(16.5,2.83,0.08),
+             (17.65,2.26,0.05),
+             (18,1.9,0),(17.93,1.4,0),(17.94,1.28,0),
+             (18,1.13,0)])
+    | mat("plug",color="#784527",roughness=0.73)

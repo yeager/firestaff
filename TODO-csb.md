@@ -4904,3 +4904,7 @@ Inspect the strap and closure in close views and natural throws.
 ## CSB attacking teleport follow-up
 
 Verify natural attacking-group teleports and lethal outcomes.
+
+## CSB flask visual review
+
+Review glass transmission and natural throws in close views.
