@@ -354,6 +354,58 @@ int nexus_v1_title_swtchr_descriptor_finish(uint32_t service_result,
     return 1;
 }
 
+int nexus_v1_title_swtchr_record_prepare(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t argument, Nexus_V1_SwtchrCall *next)
+{
+    uint64_t hash = UINT64_C(1469598103934665603);
+    uint32_t base, entry, callback, limit, count, record, occupied, type, i = 0;
+    Nexus_V1_SwtchrCall call = { 0x00204660u, UINT32_C(0xfffffff6), 0, 0 };
+    if (!next || source_size != 38640u || high_size != 0x100000u ||
+        low_size != 0x100000u || !angle_separate(source, source_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        memcmp(low_ram + 0x385a, source + 0x384a, 0x90)) return 0;
+    for (size_t n = 0; n < source_size; ++n) {
+        hash ^= source[n];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0xdb4e26f74a83c107)) return 0;
+    base = angle_long(low_ram + 0x961c);
+    if (base > UINT32_MAX - 0xc60u ||
+        !angle_mapped_long(high_ram, low_ram, base + 0xa0u, &callback)) return 0;
+    if (callback) {
+        if (!angle_mapped_long(high_ram, low_ram, base + 0xa4u, &limit)) return 0;
+        if (argument >= UINT32_C(0x80000000) ||
+            (argument ^ UINT32_C(0x80000000)) >= (limit ^ UINT32_C(0x80000000))) {
+            *next = call;
+            return 1;
+        }
+    }
+    if (!angle_mapped_long(high_ram, low_ram, base, &count)) return 0;
+    record = base + 0xc60u;
+    while ((i ^ UINT32_C(0x80000000)) < (count ^ UINT32_C(0x80000000))) {
+        if (!angle_mapped_long(high_ram, low_ram, record, &occupied)) return 0;
+        if (!occupied) break;
+        ++i;
+        if (record > UINT32_MAX - 0xa8u) return 0;
+        record += 0xa8u;
+    }
+    if (i == count) {
+        call.r4 = UINT32_C(0xffffffed);
+        *next = call;
+        return 1;
+    }
+    /* A free record is claimed before the offset helper is called. */
+    entry = base + 0x98u;
+    if (!angle_mapped_long(high_ram, low_ram, entry + 8, &callback) ||
+        !angle_mapped_long(high_ram, low_ram, entry, &type) ||
+        !angle_mapped_put(high_ram, low_ram, record, 1)) return 0;
+    call = (Nexus_V1_SwtchrCall){ 0x00204774u, record,
+        callback ? callback + argument * (type ? 24u : 12u) : 0u, argument };
+    *next = call;
+    return 1;
+}
+
 int nexus_v1_title_low_boot_header(const uint8_t *boot, size_t boot_size,
     uint8_t *low_ram, size_t low_size)
 {

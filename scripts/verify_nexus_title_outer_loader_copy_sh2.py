@@ -390,6 +390,51 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 pc += 2
         raise ValueError("SWTCHR descriptor finish budget exceeded")
 
+    def prepare_record(self, argument):
+        self.r[4], self.pr = argument, 0xffffffff
+        pc = 0x0020385a
+        for _ in range(4096):
+            if pc in (0x0020387c, 0x0020388e):
+                self.plain(pc + 2)
+                return (0x00204660, self.r[4], 0, 0)
+            if pc == 0x002038be:
+                self.plain(pc + 2)
+                return (0x00204774, self.r[4], self.r[5], self.r[6])
+            op = self.read(pc, 2)
+            high = op >> 8
+            if high in (0x89, 0x8b, 0x8d, 0x8f):
+                taken = self.t if high in (0x89, 0x8d) else not self.t
+                dest = pc + 4 + signed(op & 255, 8)*2 if taken else pc + (
+                    4 if high in (0x8d, 0x8f) else 2)
+                if high in (0x8d, 0x8f):
+                    self.plain(pc + 2)
+                pc = dest
+            elif op >> 12 in (10, 11):
+                dest = pc + 4 + signed(op & 4095, 12)*2
+                if op >> 12 == 11:
+                    self.pr = pc + 4
+                self.plain(pc + 2)
+                pc = dest
+            elif op & 0xf0ff == 0x400b:
+                dest = self.r[(op >> 8) & 15]
+                self.pr = pc + 4
+                self.plain(pc + 2)
+                pc = dest
+            elif op == 0x000b:
+                dest = self.pr
+                self.plain(pc + 2)
+                pc = dest
+            elif op & 0xf0ff == 0x4011:
+                self.t = signed(self.r[(op >> 8) & 15], 32) >= 0
+                pc += 2
+            elif op & 0xf00f == 0x3003:
+                self.t = signed(self.r[(op >> 8) & 15], 32) >= signed(self.r[(op >> 4) & 15], 32)
+                pc += 2
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR record allocation budget exceeded")
+
 
 class SystemCall(ctypes.Structure):
     _fields_ = [(name, ctypes.c_uint32) for name in ("service", "r4", "r5")] + [
@@ -515,6 +560,9 @@ def main():
             'void *ctx,uint32_t *out) {return nexus_v1_title_swtchr_status(s,n,h,hs,l,ls,r,cb,ctx,out); }\n'
             '__attribute__((visibility("default"))) int swtchr_finish(uint32_t s,uint32_t r,'
             'Nexus_V1_SwtchrCall *next) {return nexus_v1_title_swtchr_descriptor_finish(s,r,next); }\n'
+            '__attribute__((visibility("default"))) int swtchr_record(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t a,Nexus_V1_SwtchrCall *next) {'
+            'return nexus_v1_title_swtchr_record_prepare(s,n,h,hs,l,ls,a,next); }\n'
             '__attribute__((visibility("default"))) int boot_header(const uint8_t *s,size_t n,'
             'uint8_t *l,size_t z) { return nexus_v1_title_low_boot_header(s,n,l,z); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
@@ -1260,6 +1308,41 @@ def main():
                         tuple(getattr(next_call, key) for key in ("target", "r4", "r5", "r6")) != expected):
                         raise ValueError("SWTCHR descriptor finish differs from SH-2")
             print("PASS: SWTCHR descriptor finish against retail SH-2")
+            record_fn = ctypes.CDLL(str(work / "native.so")).swtchr_record
+            record_fn.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ctypes.POINTER(SwtchrCall)]
+            for base in (0x00280000, 0x06080000):
+                for kind, callback, count, occupied, argument in (
+                    (0, 0x00290000, 2, 0, 0), (1, 0x00290000, 2, 1, 1),
+                    (1, 0x00290000, 2, 2, 0), (0, 0, 2, 0, 0),
+                    (0, 0x00290000, 2, 0, 2), (0, 0x00290000, 2, 0, 0xffffffff)):
+                    seed = bytearray(before)
+                    seed[0x10:0x10+len(swtchr)] = swtchr
+                    seed[0x961c:0x9620] = base.to_bytes(4, "big")
+                    high_case = bytearray(high_seed)
+                    storage = seed if base == 0x00280000 else high_case
+                    offset = 0x80000
+                    def put(offset, value):
+                        storage[offset:offset+4] = value.to_bytes(4, "big")
+                    put(offset, count)
+                    put(offset + 0x98, kind)
+                    put(offset + 0xa0, callback)
+                    put(offset + 0xa4, 2)
+                    for i in range(count):
+                        put(offset + 0xc60 + i*0xa8, int(i < occupied))
+                    machine = SwtchrStatusMachine(seed, high_case)
+                    expected = machine.prepare_record(argument)
+                    ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                    hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                    next_call = SwtchrCall()
+                    if (not record_fn(swtchr, len(swtchr), hr, len(hr), ram, len(ram), argument,
+                                      ctypes.byref(next_call)) or bytes(ram) != machine.low or
+                        bytes(hr) != machine.high or
+                        tuple(getattr(next_call, key) for key in ("target", "r4", "r5", "r6")) != expected):
+                        actual = tuple(getattr(next_call, key) for key in ("target", "r4", "r5", "r6"))
+                        raise ValueError(f"SWTCHR record allocation differs for {base:x}, "
+                            f"{kind}, {callback:x}, {count}, {occupied}, {argument:x}: {actual}/{expected}")
+            print("PASS: SWTCHR record allocation against retail SH-2")
         if args.boot:
             boot = args.boot.read_bytes()
             if hashlib.sha256(boot).hexdigest() != "8a026f155af27cfd43a33b29f7da5b75ee7b09b2c4f016fc3be1ebb4787d20b6":

@@ -99,6 +99,12 @@ int nexus_v1_title_swtchr_status(const uint8_t *source, size_t source_size,
 int nexus_v1_title_swtchr_descriptor_finish(uint32_t service_result,
     uint32_t status_result, Nexus_V1_SwtchrCall *next);
 
+/* Execute the 0020385A validation and free-record allocation. Resolve
+ * the 00204774 call or the 00204660 error call on staged work RAM. */
+int nexus_v1_title_swtchr_record_prepare(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t argument, Nexus_V1_SwtchrCall *next);
+
 /* The callback handles the source error handler or hardware initialization
  * on staged RAM only. Returning zero rejects the entire transfer. */
 typedef int (*Nexus_V1_TitleLoaderCall)(void *context, uint32_t address,

@@ -6630,3 +6630,11 @@ the descriptor routine before returning a descriptor to the overlay entry.
 `nexus_v1_title_swtchr_descriptor_finish` resolves the following
 0020385A call from the service and status returns. The verifier checks
 both signed return paths against the retail instructions.
+
+The following 0020385A routine validates the live descriptor index when
+its callback is present, then scans the record pool at base plus 0C60
+with a stride of 00A8. `nexus_v1_title_swtchr_record_prepare` claims
+the first free record and resolves the call to 00204774. An invalid
+index or full pool resolves the corresponding error call to 00204660.
+The verifier compares both RAM images and call arguments with SH-2
+execution for free, occupied, full and invalid cases.
