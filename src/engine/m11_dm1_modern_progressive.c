@@ -889,7 +889,7 @@ static void progressive_source_epx(uint8_t *out,const uint8_t *owner,
 enum { G358_WIDTH=11, G358_HEIGHT=12 };
 typedef struct ProgressiveFloorSensor {
     int forward,side,outside,oituProfiles,mummyRear,fieldForward,fieldSide,fieldTextSide;
-    int fieldPlate,splitField,mummyWall,trolinLane,waterLane;
+    int fieldPlate,splitField,mummyWall,trolinLane,isolatedLane;
     uint64_t spellSlots;
     const uint8_t *spellWriters;
     int vexirkLane; /* Signed distance, negative on the left. */
@@ -980,7 +980,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
     unsigned short fieldActor=THING_ENDOFLIST;
     int wallOrnamentsVerified=0,outerFieldSide=0,splitSide=0;
     int oituProfile=0,mummyLane=0,singleCreature=0,centerField=0;
-    int mummyItems=0,distantArmour=0,centerTrolin=0,distantWater=0;
+    int mummyItems=0,distantArmour=0,centerTrolin=0,distantWater=0,nearRock=0;
     unsigned drawCount=M11_GameView_GetDm1CreatureDrawCount();
     unsigned short fullGroup=0,pair=0;
     if(floorSensor && drawCount>=1 && drawCount<=4){
@@ -1026,6 +1026,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
             if(singleCreature && !shots &&
                (draw.creatureType==DM1_CREATURE_TROLIN ||
                 (draw.creatureType==DM1_CREATURE_WATER_ELEMENTAL && draw.depthIndex==2) ||
+                (draw.creatureType==DM1_CREATURE_ROCKPILE && draw.depthIndex==0) ||
                 (draw.creatureType==DM1_CREATURE_ANIMATED_ARMOUR && draw.depthIndex>=1)) &&
                m11_dm1_pc34_center_lane(view,draw.sourceMapX,draw.sourceMapY,draw.depthIndex)){
                 const struct CreatureAIState_Compat *actor=m11_dm1_pc34_single_active(view,
@@ -1034,6 +1035,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
                     distantArmour=draw.creatureType==DM1_CREATURE_ANIMATED_ARMOUR;
                     centerTrolin=draw.creatureType==DM1_CREATURE_TROLIN;
                     distantWater=draw.creatureType==DM1_CREATURE_WATER_ELEMENTAL;
+                    nearRock=draw.creatureType==DM1_CREATURE_ROCKPILE;
                 }
             }
             if(planned && !M11_GameView_GetDm1FloorItemDrawCount() && draw.creatureType==14 &&
@@ -1121,6 +1123,13 @@ static int progressive_source_scope(const M11_GameViewState *view,
          * all scheduled squares and every source writer guarded. */
         if(distantArmour && outside && (forward==3 || forward==4) &&
            square==0x44 && M11_GameView_GetF0115ViewSquareIndex(forward,side)<0)continue;
+        /* F0128:8466–8486 stops at D4L/C/R. The map 3 stair
+         * at (30,31) has no Thing list and no scheduled square. */
+        if(nearRock && ((forward==5 && side==3) || (forward==4 && side==-4)) &&
+           square==0x6c && M11_GameView_GetF0115ViewSquareIndex(forward,side)<0){
+            floorSensor->isolatedLane=1;
+            continue;
+        }
         /* F0128:8466-8542 has no D5 pass. A D4 outer pit
          * without a Thing list has no floor or content pass either. */
         if(spellPair && (forward>4 || (forward==4 && abs(side)>2 &&
@@ -1256,7 +1265,9 @@ static int progressive_source_scope(const M11_GameViewState *view,
                 (abs(side)==2 || (drawCount==3 && forward>=4 && abs(side)==3 &&
                                   M11_GameView_GetF0115ViewSquareIndex(forward,side)<0));
             int backText=pair && !side && forward==3;
-            if((outerText || backText) && type==THING_TYPE_TEXTSTRING && !guard &&
+            int rockText=nearRock && ((forward==5 && side==1) || (forward==4 && side==4)) &&
+                M11_GameView_GetF0115ViewSquareIndex(forward,side)<0;
+            if((outerText || backText || rockText) && type==THING_TYPE_TEXTSTRING && !guard &&
                element==DUNGEON_ELEMENT_WALL &&
                things->textStrings && things->textStringCount>0 &&
                index<(unsigned)things->textStringCount &&
@@ -1269,6 +1280,11 @@ static int progressive_source_scope(const M11_GameViewState *view,
                    frame.mapIndex!=view->world.party.mapIndex || frame.direction!=direction ||
                    frame.partyX!=view->world.party.mapX || frame.partyY!=view->world.party.mapY ||
                    frame.count || frame.overflow)return 0;
+                if(rockText){
+                    if(things->thingCounts[type]<=0 || index>=(unsigned)things->thingCounts[type] ||
+                       things->textStrings[index].next!=THING_ENDOFLIST)return 0;
+                    floorSensor->isolatedLane=1;
+                }
                 if(fullGroup)floorSensor->screamerGroup=fullGroup;
                 break;
             }
@@ -1340,7 +1356,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
                    M11_GameView_GetF0115ViewSquareIndex(forward,side)<0 &&
                    things->sensors[index].sensorType==3 && !things->sensors[index].ornamentOrdinal &&
                    F0512_DUNGEON_GetThingNext_Compat(things,thing)==THING_ENDOFLIST){
-                    floorSensor->waterLane=1;
+                    floorSensor->isolatedLane=1;
                     break;
                 }
                 /* F0128:8466-8542 has no D5 pass. Neither remote
@@ -1798,10 +1814,10 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
     }
     const uint8_t *wallOrder=floorSensor->wallOrder;
     if(floorSensor->screamerGroup && (floorSensor->side || floorSensor->fieldForward))return 0;
-    if((floorSensor->trolinLane || floorSensor->waterLane) && (floorSensor->side || floorSensor->fieldForward ||
+    if((floorSensor->trolinLane || floorSensor->isolatedLane) && (floorSensor->side || floorSensor->fieldForward ||
        floorSensor->fieldPlate || floorSensor->splitField))return 0;
     if(floorSensor->fieldPlate || floorSensor->splitField || floorSensor->screamerGroup ||
-       floorSensor->trolinLane || floorSensor->waterLane){
+       floorSensor->trolinLane || floorSensor->isolatedLane){
         static uint8_t marks[SOURCE_W*SOURCE_H];
         if(!M11_GameView_CopyDm1ModernPlanes(view,arena,marks,sizeof(marks)))return 0;
         int marked=0;
@@ -1965,8 +1981,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             }
         }else if((floorSide>0 && draw.destinationX+(int)width>floorEdge) ||
                  (floorSide<0 && draw.destinationX<=floorEdge))goto fail;
-        if(floorSensor->waterLane){
-            /* G894/G896 must be unobstructed. Every other pixel
+        if(floorSensor->isolatedLane){
+            /* G605/G606 and G894/G896 must be unobstructed. Every other pixel
              * belongs to a static surface, with no later overlay. */
             for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
                 unsigned u=i%SOURCE_W-draw.destinationX,v=i/SOURCE_W+VIEW_Y-draw.destinationY;

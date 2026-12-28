@@ -5737,8 +5737,7 @@ typedef struct FrontView {
 
 /* G606 extends above the resting stones. In the corresponding
  * band the longer red arc changes sides with the source flip. */
-static int rockpile_arcs(const FrontView *v,const uint8_t *sprite,
-                         const uint8_t *rgba,int attack,int mirror)
+static int rockpile_arcs(const FrontView *v,const uint8_t *rgba,int attack,int mirror)
 {
     unsigned left=0,right=0;
     for(int y=4*(v->bottom+1-v->attackH);y<4*(v->bottom+1-v->restH);y++)
@@ -5750,8 +5749,13 @@ static int rockpile_arcs(const FrontView *v,const uint8_t *sprite,
             }
         }
     if(!attack)return !left && !right;
-    /* G606 red becomes orange at D2. Compare the projected
-     * source itself, independently of the Modern glow. */
+    return left+right>=200 && (mirror?left>right:right>left);
+}
+
+/* Compare the projected source in the illuminated diagnostic.
+ * G606 red becomes orange at D2 and can go black in darkness. */
+static int rockpile_source_arcs(const FrontView *v,const uint8_t *sprite,int mirror)
+{
     unsigned sourceLeft=0,sourceRight=0;
     for(int y=0;y<v->attackH-v->restH;y++)for(int x=0;x<v->w;x++){
         const uint8_t *c=sprite+4*(y*v->w+x);
@@ -5761,8 +5765,7 @@ static int rockpile_arcs(const FrontView *v,const uint8_t *sprite,
         }
     }
     return sourceLeft+sourceRight==(v->w==64?94u:34u) &&
-           (mirror?sourceLeft>sourceRight:sourceRight>sourceLeft) &&
-           left+right>=200 && (mirror?left>right:right>left);
+           (mirror?sourceLeft>sourceRight:sourceRight>sourceLeft);
 }
 
 /* Both front-only species use the member aspect, regardless of
@@ -5825,7 +5828,8 @@ static int front_pose_check(M11_GameViewState *s,const char *archive,
             if(!indexed_owner_output(indexed,writers,rgba,0))return 0;
             continue;
         }
-        if(rock && !rockpile_arcs(v,sprite,rgba,attack,mirror))return 0;
+        if(rock && (!rockpile_arcs(v,rgba,attack,mirror) ||
+           (attack && !rockpile_source_arcs(v,sprite,mirror))))return 0;
         if(!rock && d==2 && !k){
             /* At (9,25) D5L3 holds a lone C003 sensor. */
             struct DungeonThings_Compat *t=s->world.things;
@@ -5866,6 +5870,70 @@ static int water_elemental_pose_check(M11_GameViewState *s,const char *archive,
     return 1;
 }
 
+/* Start beside GROUP 29 and let the host timeline choose both
+ * attack aspects. Do not edit the actor, cue or dungeon lighting. */
+static int rockpile_idle_check(M11_GameViewState *s,const char *archive,
+                                uint8_t *indexed,uint8_t *rgba,const FrontView *v)
+{
+    static uint8_t writers[224*136],sprite[64*64*4];
+    for(int south=0;south<2;south++){
+        if(!creature_approach(s,archive,indexed,3,25+south,28-south,1+south))return 0;
+        int ai=0,first=south?2:4,flip=south?3:6,end=south?6:8;
+        while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=29)ai++;
+        if(ai==s->world.creatureAICount)return 0;
+        for(int tick=0;tick<=end;tick++){
+            if(tick && M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
+            M11_GameView_Draw(s,indexed,320,200);
+            if(tick && tick!=first && tick!=flip && tick!=end)continue;
+            M11_Dm1CreatureHostPresentationReceipt r={0};
+            unsigned w,h;
+            int attack=tick==first || tick==flip,mirror=tick==flip;
+            if(s->world.creatureAI[ai].aspect[0]!=(attack?mirror?0xc0:0x80:0) ||
+               s->attackCueTimer || M11_GameView_GetDm1CreatureDrawCount()!=1 ||
+               !M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,0,&r,sprite,sizeof(sprite),&w,&h) ||
+               !r.valid || r.groupThing!=0x101d || r.graphicsId!=605+attack || r.mirrored!=mirror ||
+               w!=64 || h!=(unsigned)(attack?64:43) || r.destinationX!=80 || r.destinationY!=145-(int)h ||
+               !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)))return 0;
+            uint64_t meshes=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            int before=presentSuccess;
+            silhouetteWriters=writers;
+#endif
+            int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            silhouetteWriters=NULL;
+            if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+               (presentSuccess!=before+1 || observedSingleMirror!=mirror || observedSingleAttack!=attack))return 0;
+#endif
+            if(!ok || meshes!=1 || items || !rockpile_arcs(v,rgba,attack,mirror))return 0;
+            int samples=0;
+            for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
+                int opaque=sprite[4*(y*w+x)+3]!=0;
+                if(writers[(r.destinationY-33+y)*224+r.destinationX+x]!=opaque)return 0;
+                samples+=opaque;
+            }
+            if(samples!=v->opaque[attack])return 0;
+            if(tick!=end)continue;
+            /* Losing either remote-square receipt must restore the
+             * indexed stones. Restore each fixture before checking. */
+            struct DungeonThings_Compat *t=s->world.things;
+            int text=0x33+south;
+            uint8_t *stair=s->world.dungeon->tiles[3].squareData+30*s->world.dungeon->maps[3].height+31;
+            if(*stair!=0x6c || !t->textStrings || t->textStringCount<=text ||
+               t->textStrings[text].next!=THING_ENDOFLIST)return 0;
+            for(int change=0;change<2;change++){
+                if(change)*stair=0x64;
+                else t->textStrings[text].next=THING_NONE;
+                ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+                *stair=0x6c;
+                t->textStrings[text].next=THING_ENDOFLIST;
+                if(!ok || meshes || items || !indexed_owner_output(indexed,writers,rgba,0))return 0;
+            }
+        }
+    }
+    return 1;
+}
+
 /* Map 3 GROUP 29 at (26,28) and map 2 GROUP 11 at (8,24).
  * At D3 keep the indexed draw beside the false wall at (7,23). */
 static int rockpile_pose_check(M11_GameViewState *s,const char *archive,
@@ -5877,7 +5945,7 @@ static int rockpile_pose_check(M11_GameViewState *s,const char *archive,
         {2,11,5,24,1,98,105,28,19,28,802,804,{352,382},{261,277},{0x7f72af84u,0}}
     };
     for(int d=0;d<3;d++)if(!front_pose_check(s,archive,indexed,rgba,7,d,&views[d]))return 0;
-    return 1;
+    return rockpile_idle_check(s,archive,indexed,rgba,views);
 }
 
 /* Map 11 group 20 at (9,23). F0115:5321–5331 keeps both

@@ -419,6 +419,29 @@ masks agreed exactly in six D1/D2 poses and differed by one sample
 in each D1 attack. The D3 view beside the false wall at (7,23)
 keeps the original indexed image. No DOSBox-X attack was captured.
 
+### Rockpile attacks during map 3 idle ticks
+
+The host test starts with TIGGY, sets a controlled entry square and
+advances one tick to load map 3. From there it draws once per idle
+tick. GROUP 29 at (26,28) attacks without any edits to the creature,
+attack cue or lighting. The global cue remains zero at both strikes.
+
+| Camera | G606 | Reflected G606 | G605 again | Unscheduled wall text | Empty stair |
+| --- | --- | --- | --- | --- | --- |
+| (25,28,E) | +4 | +6 | +8 | D5R (30,29) | D5R3 (30,31) |
+| (26,27,S) | +2 | +3 | +6 | D4R4 (22,31) | D4L4 (30,31) |
+
+F0128 lines 8466–8486 visit only D4L/C/R beyond D3. The host
+previously rejected both approaches because it also scanned these
+remote records. Modern now checks that the wall text is terminal,
+the inscription and floor overlay lists are empty and each of the
+30,464 pixels belongs to the single creature or a static surface.
+Changing the stair orientation or breaking the text chain restores
+indexed fallback. The test checks the red lightning on the final
+Modern image separately from the keyed source pixels, since the
+dark original palette can obscure the arc. On these eight selected
+frames, CPU and OpenGL material masks differed by at most one sample.
+
 ## Regression scope
 
 `test_dm1_v1_creature_render_pc34_compat_integration` checks both
