@@ -4016,11 +4016,11 @@ synthetic original-dungeon pose. Verify other source cells and occlusion
 states in live gameplay.
 ## V2.2 live Screamer verification
 
-The isolated V2.2 viewport now draws original F31 Screamer C06
-front/attack aspects. Verify an authentic moving/attacking Screamer
-encounter in live M11 and compare a matched original emulator capture.
-Side and back are intentionally absent in the source aspect table;
-other unsupported species remain gated.
+Compare a moving MINI map 7 Screamer and a naturally triggered attack
+with a matched F31 emulator frame. Check the leading root, shadow and
+crown under changing light. Current map 7 views use placed groups and
+fixed cameras, with diagnostic attack bits on member zero.
+
 ## V2.2 live Ghost verification
 
 The isolated V2.2 viewport now draws original F31 Ghost C08
@@ -4439,7 +4439,7 @@ Review the shared Giant Scorpion's claws, tail and attack in a natural
 encounter against the F31 source views.
 Review the shared Oitu in a natural encounter. Check its active-map
 colors, scale and attack pose against matched source frames.
-Review the shared Giggler, Screamer, Rockpile, Couatl, Magenta
+Review the shared Giggler, Rockpile, Couatl, Magenta
 Worm and Grey Lord against matched F31 frames, including close-up
 materials and source-specific placement.
 

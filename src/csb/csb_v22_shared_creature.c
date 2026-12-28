@@ -21,7 +21,7 @@ static const struct {
 } shared_creatures[CSB_V22_SHARED_CREATURE_COUNT] = {
     {0, 84, {9,3,0,11}}, {1, 64, {7,6,10,0}},
     {2, 48, {4,14,0,15}}, {3, 61, {9,10,0,8}},
-    {4, 64, {0,12,8,11}}, {6, 60, {6,3,0,7}},
+    {4, 64, {0,12,8,11}}, {6, 60, {3,6,6,11}},
     {7, 43, {1,12,0,13}}, {8, 93, {13,15,0,8}},
     {11, 80, {1,8,0,11}},
     {13, 96, {6,14,0,4}},
@@ -195,6 +195,34 @@ static unsigned couatl_slot(const DM1ModernCreatureMesh *mesh, unsigned i,
     return index >= 2383 && index < 2623 ? 1 : 3;
 }
 
+/* G603/604 show the same dome above a moving root fan. Keep the shared
+ * Tripo offsets and Bob attack rig. Open the yellow collar to columns
+ * 10..47 and move the crown over its centre, near column 28. */
+static void screamer_pose(DM1ModernCreatureMesh *mesh)
+{
+    for (unsigned i = 0; i < mesh->vertexCount; ++i) {
+        DM1ModernCreatureVertex *v = &mesh->vertices[i];
+        if (v->material == 3) {
+            v->x *= 1.14f;
+            v->z *= 1.14f;
+            v->y = 1.22f + (v->y - 1.22f)*1.14f;
+            v->x -= 0.045f;
+        } else if (v->material) {
+            v->x -= 0.06f;
+        } else {
+            /* The roots branch out below row 41. Broaden the bend
+             * without moving the leading root tip off the floor. */
+            float t = v->y/0.55f;
+            if (t >= 1) continue;
+            float width = 1 + 0.28f*sinf(3.14159265f*t);
+            float slope = (0.28f*3.14159265f/0.55f)*cosf(3.14159265f*t);
+            v->nx /= width;
+            v->ny -= slope*v->x*v->nx;
+            v->x *= width;
+        }
+    }
+}
+
 /* G661 and G664 show the two crown points above the torn mantle.
  * Adjust only the local copy of 23-lord-chaos.pipe. Each dark fray
  * or wisp has 48 points. accent_crown starts at its left tip. */
@@ -281,6 +309,9 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
      * and honors the explicit flip on G664. */
     if (type == 23 && delta != 2) attack = 0;
     if ((type == 13 || type == 23) && delta == 1) delta = 3;
+    /* DUNVIEW.C G0219:1633, F0115:5321-5346 and DUNGEON.C G0243:685.
+     * Screamer has no side or rear view, including during attacks. */
+    if (type == 6) delta = 2;
     cs = cosine[delta];
     sn = sine[delta];
     mesh = (DM1ModernCreatureMesh *)malloc(sizeof(*mesh));
@@ -293,6 +324,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         free(mesh);
         return 0;
     }
+    if (type == 6) screamer_pose(mesh);
     if (type == 23 && delta == 2) {
         if (mesh->vertexCount != 2782) { free(mesh); return 0; }
         chaos_front(mesh, attack);
@@ -324,15 +356,18 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
                        type == 14 && attack ? 56.0f/49.0f :
                        type == 20 ? (attack ? 1.0f : 26.0f/80.0f) : 1.0f;
     float stretch = 1, centre = 0, lift = 0;
-    if (type == 13 || type == 23) {
-        /* Leave 0.01 at the ceiling. F31E/J G623..626 leave 9/5/0/5
-         * rows of shadow below the body and G624 spans a full square.
+    if (type == 6 || type == 13 || type == 23) {
+        /* F31E/J G603/604 keep their normal scale. Leave 0.01 at the
+         * ceiling for taller actors. G623..626 leave 9/5/0/5 rows of
+         * shadow below the body and G624 spans a full square.
          * DUNVIEW.C G0219:1650 and M618+77 select G661..664. Use the
          * decoded F31 dimensions, including the 97-row G661. */
         const float unit = 0.99f/shared_creatures[asset].height;
         float width, left = INFINITY, right = -INFINITY;
-        scale = 0.99f/1.8f;
-        if (type == 13) {
+        if (type != 6) scale = 0.99f/1.8f;
+        if (type == 6) {
+            width = (attack ? 60 : 61)*(0.9f/82);
+        } else if (type == 13) {
             const int rows = attack ? 90 : delta == 3 ? 93 : 96;
             const int shadow = attack || delta == 3 ? 5 : delta == 2 ? 9 : 0;
             rise = (rows - shadow)/96.0f;
@@ -383,6 +418,19 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         out[3] = (material*144.0f + 1.5f +
                   141.0f*fminf(1, fmaxf(0, v->u))) / 576.0f;
         out[4] = (1.5f + 381.0f*fminf(1, fmaxf(0, v->v))) / 384.0f;
+        if (type == 6) {
+            /* G603/604 show yellow tips down to row 29. The dome occupies
+             * rows 0..23. Use matching UVs on its core and outer fronds. */
+            if (material == 3) {
+                out[4] = fminf(0.999f, fmaxf(0.001f, (v->y - 0.84f)/0.42f));
+            } else if (material) {
+                const float unit = 0.9f/82;
+                float u = (out[0]/unit + (attack ? 27 : 27.5f))/54;
+                float vcap = (60 - out[1]/unit)/26;
+                out[3] = (1 + attack + u)/4;
+                out[4] = fmaxf(0.001f, vcap);
+            }
+        }
         if (type == 13 || type == 23) {
             /* G662 shows the single red eye at column 42. The center
              * of the G664 mask moves to 31 and the claws reach 37. */
@@ -504,6 +552,32 @@ static float slime_field(float u, float v, int period)
     float bottom = slime_noise(ix, iy+1, period)*(1-a) +
                    slime_noise(ix+1, iy+1, period)*a;
     return top*(1-b) + bottom*b;
+}
+
+/* G603 has thirteen small black gaps in its green surface. In G604
+ * they widen and a fourteenth opens on the left. Measure their centres
+ * in native columns and rows, relative to the 60-row frame. */
+static uint8_t screamer_ink(int band, float u, float v)
+{
+    if (band == 0) {
+        /* Rest-space cylindrical UVs keep the bark on the moving roots. */
+        float grain = slime_field(u + 0.008f*sinf(20*v), v*0.44f, 49);
+        return grain < 0.12f ? 12 : grain > 0.55f ? 5 : 3;
+    }
+    if (band == 3) return v > 0.38f ? 11 : 3;
+    const int attack = band == 2;
+    const float x = u*54 + 2.5f, y = v*26 - 0.5f;
+    static const float pores[][2] = {
+        {25,1}, {35,1}, {16.5f,5.5f}, {42.5f,5.5f}, {30,6.5f},
+        {19.5f,11}, {38,12}, {12.5f,13.5f}, {47,13.5f}, {25.5f,15.5f},
+        {18.5f,19.5f}, {33.5f,19.5f}, {41,19}, {8.5f,8.5f}
+    };
+    for (int i = 0; i < 13 + attack; ++i) {
+        float dx = x-pores[i][0], dy = y-pores[i][1];
+        if (dx*dx + dy*dy < (attack ? 2.45f : 0.70f)) return 0;
+    }
+    float grain = slime_field(u, v*0.48f, 60);
+    return grain > 0.84f ? 4 : grain > 0.53f ? 7 : 6;
 }
 
 /* Rest-space streaks follow the shell UVs authored for the shared Oitu.
@@ -727,7 +801,7 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
         int material = x / 144;
         float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
         float shade;
-        if (type == 1 || type == 3 || type == 4 || type == 8 ||
+        if (type == 1 || type == 3 || type == 4 || type == 6 || type == 8 ||
             type == 13 || type == 16 || type == 17 || type == 22 || type == 23 ||
             (type == 14 && material == 0)) {
             /* C03, C13, C16, C22 and C23 need two extra rows.
@@ -742,7 +816,8 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
             static const uint8_t rive_lower[] = {11, 12, 0, 8};
             static const uint8_t muncher_lower[] = {15, 11, 12, 13};
             int row = y / (type == 3 || type == 13 || type == 16 || type == 22 || type == 23 ? 128 : 192);
-            int color = type == 14 ? vexirk_tie((x - 1.0f) / 141.0f,
+            int color = type == 6 ? screamer_ink(material, u, v)
+                      : type == 14 ? vexirk_tie((x - 1.0f) / 141.0f,
                                                 (y - 1.0f) / 381.0f)
                       : !row ? shared_creatures[asset].colors[material]
                       : type == 1 ? slime_lower[material]

@@ -10117,6 +10117,41 @@ every subtype changed at least 25 RGB pixels in the chosen visible cell,
 and each family restored the base frame byte for byte after removal.
 This verifies the entire mapped image range in one pose. It does not
 verify pickup/drop, other cells, wall alcoves or emulator image parity.
+## CSB Modern Screamer bark, collar and root fan
+
+The English and Japanese F31 G603 and G604 images decode to 61×60 and
+60×60 (indexed FNV-1a `a0f8eaa3` and `87699054`). ReDMCSB
+`DUNVIEW.C` G0219:1633 and `DUNGEON.C` G0243:685 select two poses,
+key 13 and GraphicInfo `0x0020`. F0115:5321–5346,5466 selects the
+same poses at every heading. Only the attack can be mirrored.
+
+Both shared Screamer poses passed strict Bob validation, each with
+86 watertight parts. The CSB adapter retains the shared Tripo offsets
+and Bob root motion. It opens the collar, broadens the root bends and
+fits the fan to each original width. Packed copies stay inside 0.48
+units per axis. The centered model retains its full footprint.
+
+The former green trunk and brown foliage used four indices. The new
+bark, green dome with cyan highlights and yellow stalks use all eight
+opaque F31 indices. Thirteen dark spots widen and another opens on
+the left in G604. At native pixel centers the unlit projection matches
+392/350 brown and 340/292 green samples in G603/G604. The silhouette
+intersection over union improved from 71.4% in both poses to 74.7%
+and 72.5%. The projected roots and the painted shadow still differ.
+
+GCC and Clang shared creature checks and the F31E/J scene tests passed.
+The focused Modern GL probe passed both editions with the default
+driver and software rendering. A substituted prison group showed no
+change on turns or a front flip. Mirroring the attack changed the
+frame and the original Rockpile image returned byte for byte.
+
+Separate MINI map 7 checks used the actual two, four, three and one
+Screamers in groups `0x100A` through `0x100D`. The cameras looked
+east from (20,20), south from (21,21) and north from (23,24) and
+(24,22). All twelve English and Japanese frame pairs matched byte for
+byte. The rest checks used the placed groups at activation. Attack
+and mirrored attack used diagnostic aspect bits on member zero.
+
 ## V2.2 original F31 Screamer in the isolated 3D viewport
 
 ReDMCSB `DUNVIEW.C` G0219 and `DUNGEON.C` G0243 select Screamer

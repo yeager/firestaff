@@ -28,6 +28,7 @@ int main(void)
     const int types[] = {0, 1, 2, 3, 4, 6, 7, 8, 11, 13, 14, 15, 16, 17, 20, 21, 22, 23, 24, 26};
     assert(vertices && reference && texture);
     palette[3][0] = 27; palette[3][1] = 9;
+    palette[4][1] = palette[4][2] = 54;
     palette[6][1] = 36;
     palette[7][1] = 54;
     palette[8][0] = 63;
@@ -136,14 +137,34 @@ int main(void)
                             reference, capacity, &reference_count));
                     }
                 }
-                if ((type == 1 || type == 3 || type == 8) && !attack)
+                if (type == 6) {
+                    const float unit = 0.9f/82;
+                    float left = 0, right = 0, top = 0;
+                    assert(count == 16242);
+                    for (int i = 0; i < count; ++i) {
+                        left = fminf(left, vertices[i*8]);
+                        right = fmaxf(right, vertices[i*8]);
+                        top = fmaxf(top, vertices[i*8+1]);
+                    }
+                    assert(fabsf(top - 60*unit) < 0.0001f);
+                    assert(fabsf(left + right) < 0.0001f);
+                    assert(fabsf(right - left - (attack ? 60 : 61)*unit) < 0.0001f);
+                    if (attack && direction != 2) {
+                        assert(csb_v22_shared_creature_build(type, 2, 1,
+                            reference, capacity, &reference_count));
+                        assert(!memcmp(vertices, reference, count*8u*sizeof(float)));
+                        assert(csb_v22_shared_creature_build(type, 2, 0,
+                            reference, capacity, &reference_count));
+                    }
+                }
+                if ((type == 1 || type == 3 || type == 6 || type == 8) && !attack)
                     assert(memcmp(vertices, reference, (size_t)count * 8u * sizeof(float)) == 0);
                 else if (count == reference_count && (direction != 2 || attack))
                     assert(memcmp(vertices, reference, (size_t)count * 8u * sizeof(float)));
                 for (int i = 0; i < count; ++i) {
                     const float *v = vertices + i*8;
                     const float *front = reference + i*8;
-                    if (!attack && type != 1 && type != 3 && type != 4 && type != 8 &&
+                    if (!attack && type != 1 && type != 3 && type != 4 && type != 6 && type != 8 &&
                         type != 13 && type != 16 && type != 17 && type != 22 && type != 23) {
                         /* +Z is model forward. Delta 3 means the creature
                          * faces the viewer's right, delta 1 the left. */
@@ -353,6 +374,24 @@ int main(void)
         assert(!csb_v22_shared_creature_build(type, 0, 0, vertices, 1, &count));
         assert(!csb_v22_shared_creature_texture(type, palette, texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
         assert(csb_v22_shared_creature_texture(type, palette, texture, CSB_V22_SHARED_TEXTURE_BYTES));
+        if (type == 6) {
+            /* The canopy darkens in G604. Bark stays brown. The collar
+             * has yellow tips and brown stalks in both poses. */
+            int black[2] = {0}, gold = 0;
+            for (int y = 0; y < 384; ++y) for (int x = 0; x < 144; ++x) {
+                const uint8_t *pixel = texture + 4*(576*y + x);
+                assert(pixel[0] >= pixel[1] && pixel[1] > 0);
+                for (int pose = 0; pose < 2; ++pose) {
+                    const uint8_t *leaf = pixel + 4*144*(1+pose);
+                    assert(!leaf[0]);
+                    black[pose] += !leaf[1];
+                }
+                const uint8_t *tip = pixel + 4*144*3;
+                gold += tip[0] >= 254 && tip[1] >= 254 && tip[2] == 0;
+            }
+            assert(black[0] > 0 && black[1] > 2*black[0]);
+            assert(gold > 30000 && gold < 40000);
+        }
         if (type == 14) {
             for (int i = 0; i <= 4; ++i) {
                 check_tie(texture, palette[11], i*0.25f, 29);

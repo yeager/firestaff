@@ -482,10 +482,19 @@ static int check_edition(const char *path)
             rock.active_aspects[1] = 0x80u;
             rock.creature_type = 6;
             if (!csb_v22_screamer_aspect_for_group_pc34(
-                    &rock, 0, &screamer_aspect) ||
+                    &rock, 0, &screamer_aspect, &mirrored) || mirrored ||
                 screamer_aspect != CSB_V22_F31_SCREAMER_FRONT ||
                 !csb_v22_screamer_aspect_for_group_pc34(
-                    &rock, 1, &screamer_aspect) ||
+                    &rock, 1, &screamer_aspect, &mirrored) || mirrored ||
+                screamer_aspect != CSB_V22_F31_SCREAMER_ATTACK)
+                goto cleanup;
+            rock.active_aspects[0] = 0x40u;
+            rock.active_aspects[1] = 0xc0u;
+            if (!csb_v22_screamer_aspect_for_group_pc34(
+                    &rock, 0, &screamer_aspect, &mirrored) || mirrored ||
+                screamer_aspect != CSB_V22_F31_SCREAMER_FRONT ||
+                !csb_v22_screamer_aspect_for_group_pc34(
+                    &rock, 1, &screamer_aspect, &mirrored) || !mirrored ||
                 screamer_aspect != CSB_V22_F31_SCREAMER_ATTACK)
                 goto cleanup;
             rock.creature_type = 8;
