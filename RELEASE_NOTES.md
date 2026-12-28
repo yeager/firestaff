@@ -6,6 +6,7 @@
 - CSB wall object arrivals now activate local sensors across all source cells.
 - CSB held objects resolve pit and teleporter transit before notifying destination sensors.
 - CSB altars reclaim the square's object slot after consuming the last bones.
+- CSB projectile overflow placement follows ordinary teleporter transit before activating destination sensors.
 
 - CSB Modern keeps Rockpile groups in their own quarter cells so adjacent piles stay distinct and clear of walls. Centered Rockpiles keep their size.
 - CSB Modern Armoured Worms fit their half of the corridor, keeping their tails visible in tight spaces. Their side profile is lower and their jaws rise higher during frontal attacks.
