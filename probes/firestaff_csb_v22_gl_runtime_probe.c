@@ -888,7 +888,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {16, 635, 63, 80, 2, 0, 71}, {16, 636, 56, 74, 3, 0, 62},
         {16, 637, 62, 80, 0, 0, 71}, {16, 638, 49, 74, 2, 1, 70},
         {17, 639, 46, 34, 2, 0, 81}, {17, 640, 42, 35, 3, 0, 77},
-        {17, 641, 41, 35, 0, 0, 68}, {17, 642, 48, 48, 2, 1, 78},
+        {17, 641, 41, 35, 0, 0, 100}, {17, 642, 48, 48, 2, 1, 78},
         {20, 651, 95, 26, 2, 0, 81}, {20, 652, 85, 80, 2, 1, 78},
         {22, 657, 64, 87, 2, 0, 80}, {22, 658, 62, 90, 3, 0, 78},
         {22, 659, 64, 87, 0, 0, 81}, {22, 660, 64, 88, 2, 1, 78},
@@ -1055,6 +1055,13 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                    intersection, combined, mesh_colors, source_colors, blue, sclera, yellow_hits);
             if (mesh_colors != source_colors || blue != 2 || sclera < 160 ||
                 yellow_hits < 70 || silver < 700 || bark < 60) goto done;
+        } else if (item == 641) {
+            /* Both F31 editions have 558 occupied samples including
+             * 177 red ridges and 69 black seams on the rear lobes. */
+            printf("CSB Muncher G641: overlap=%d/%d differences=%d red=%d black=%d\n",
+                   intersection, combined, different, red, dark);
+            if (mesh_colors != source_colors || different > 80 || red < 160 || dark < 62)
+                goto done;
         } else if (type == 8) {
             printf("CSB Rive G%d: differences=%d overlap=%d/%d yellow=%d black=%d\n",
                    item, different, intersection, combined, yellow_hits, dark);

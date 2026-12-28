@@ -4119,8 +4119,10 @@ test uses the original C07 group and its current map palette.
 
 Compare the C17 Muncher with matched F31 emulator views at D1-D3 and
 across source cells. Check the estimated 0.26 world-unit lift, the depth
-of the raised jaws and the tail curl. The original-media probe uses a
-substituted C07 group. Verify motion and attacks in a natural encounter.
+of the raised jaws and the tail curl. Check the transition to the
+separate G641 rear view during natural movement and attacks. Review
+the 73 differing palette samples on the rear lobes and tail under live
+lighting. The original-media probe uses a substituted C07 group.
 
 ## V2.2 live Animated Armour verification
 

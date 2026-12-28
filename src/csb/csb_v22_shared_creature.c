@@ -73,9 +73,11 @@ static const CSB_SlotMesh rive[] = {SLOT_MESH(rive), SLOT_MESH(rive_burst)};
 
 /* G0219:1644 and M618+55 give G639-642, three jaws and a hooked
  * tail in CSB rather than the DM1 Giant Wasp. G0243:711 (0xF23D)
- * selects these poses. F0115 reflection is applied by the viewport. */
+ * selects these poses. DUNVIEW.C F0115:5321-5346 gives G641 priority
+ * over G642 at delta zero. The viewport handles F0115:5465-5468. */
 static const CSB_SlotMesh muncher[] = {
-    SLOT_MESH(muncher), SLOT_MESH(muncher_walk), SLOT_MESH(muncher_attack)
+    SLOT_MESH(muncher), SLOT_MESH(muncher_walk),
+    SLOT_MESH(muncher_back), SLOT_MESH(muncher_attack)
 };
 
 /* ReDMCSB DUNVIEW.C G0219:1643 identifies C16 as Ant Man in CSB.
@@ -101,7 +103,7 @@ static const CSB_SlotMesh viper_demon[] = {
     SLOT_MESH(viper_demon_rear), SLOT_MESH(viper_demon_attack)
 };
 
-static int slot_mesh_build(const CSB_SlotMesh *mesh, int type, int rear, float *vertices,
+static int slot_mesh_build(const CSB_SlotMesh *mesh, int type, float *vertices,
                            size_t capacity, int *vertex_count)
 {
     int rows = type == 3 || type == 16 || type == 22 ? 3 : 2;
@@ -143,19 +145,6 @@ static int slot_mesh_build(const CSB_SlotMesh *mesh, int type, int rear, float *
             out[5] = v[3];
             out[6] = v[4];
             out[7] = v[5];
-            if (rear) {
-                /* Turn G639 around and fit G641's 41x27 occupied area
-                 * above eight empty rows. Inverse scale the normals. */
-                const float sx = -41.0f/46.0f, sy = 27.0f/28.0f;
-                out[0] *= sx;
-                out[1] = (out[1] - 6*0.9f/82) * sy + 8*0.9f/82;
-                out[2] *= -1;
-                float nx = v[3]/sx, ny = v[4]/sy, nz = -v[5];
-                float len = sqrtf(nx*nx + ny*ny + nz*nz);
-                out[5] = nx/len;
-                out[6] = ny/len;
-                out[7] = nz/len;
-            }
         }
     }
     *vertex_count = (int)(faces * 3u);
@@ -522,17 +511,14 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     if (type == 1 || type == 3 || type == 8) {
         const CSB_SlotMesh *model = type == 1 ? slime_devil :
                                     type == 3 ? flying_eye : rive;
-        return slot_mesh_build(&model[attack], type, 0, vertices, capacity, vertex_count);
+        return slot_mesh_build(&model[attack], type, vertices, capacity, vertex_count);
     }
-    if (type == 4 || type == 16 || type == 22) {
+    if (type == 4 || type == 16 || type == 17 || type == 22) {
         int pose = delta & 1 ? 1 : delta == 0 ? 2 : attack ? 3 : 0;
         const CSB_SlotMesh *model = type == 4 ? hellhound :
-                                    type == 16 ? ant_man : viper_demon;
-        return slot_mesh_build(&model[pose], type, 0, vertices, capacity, vertex_count);
-    }
-    if (type == 17) {
-        int pose = delta & 1 ? 1 : delta == 2 && attack ? 2 : 0;
-        return slot_mesh_build(&muncher[pose], type, delta == 0, vertices, capacity, vertex_count);
+                                    type == 16 ? ant_man :
+                                    type == 17 ? muncher : viper_demon;
+        return slot_mesh_build(&model[pose], type, vertices, capacity, vertex_count);
     }
     /* ReDMCSB DUNVIEW.C G0219:1640-1642 and F0115:5321-5346.
      * Side and rear take precedence over G626, G630 and G634. */
@@ -836,7 +822,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     if (casting) {
         const CSB_SlotMesh arcs = SLOT_MESH(vexirk_cast);
         int arc_count;
-        if (!slot_mesh_build(&arcs, type, 0, vertices + shared_count*8u,
+        if (!slot_mesh_build(&arcs, type, vertices + shared_count*8u,
                              capacity - shared_count*8u, &arc_count)) {
             free(mesh);
             return 0;

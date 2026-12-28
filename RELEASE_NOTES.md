@@ -100,7 +100,7 @@
 - CSB Modern Slime Devils now raise both hands and open their mouths to attack. Their horns and mottled skin follow the original artwork.
 - CSB Modern Hellhounds have dark fur, glowing red eyes and ivory fangs. They turn in profile and breathe fire when attacking.
 - CSB Modern gives the Ant Man its curved antennae, red eyes, segmented shell and a descending club strike. The side view and attack follow the original facing.
-- CSB Modern now shows the Muncher with three sets of snapping jaws and a hooked tail. The side mouths rise and the tail uncoils during an attack.
+- CSB Modern now shows the Muncher with three sets of snapping jaws and a hooked tail. The side mouths rise and the tail uncoils during an attack. A dedicated rear view shows the ridges behind the jaws and the three barbs on the curled tail.
 - CSB Modern Mummies now stride with one foot lifted, reach with staggered hands and raise both fists to attack. The four views follow the original poses and wrapped linen folds.
 - CSB Modern gives Animated Armour a walking stance, overlapping waist plates and separate sword movements for guard and attack. Side views and mirrored strikes now follow the original facing.
 - CSB Modern preserves the Horn of Fear’s recessed opening and raised bands with 27% fewer triangles at distance.

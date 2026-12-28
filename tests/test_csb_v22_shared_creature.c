@@ -310,6 +310,22 @@ int main(void)
                 }
             }
         assert(!csb_v22_shared_creature_build(type, 4, 0, vertices, capacity, &count));
+        if (type == 17) {
+            /* DUNVIEW.C F0115:5321-5346 selects G641 even when the
+             * attack flag is set. Its rear has no exposed fangs. */
+            assert(csb_v22_shared_creature_build(type, 0, 0, reference, capacity, &reference_count));
+            assert(csb_v22_shared_creature_build(type, 0, 1, vertices, capacity, &count));
+            assert(count == reference_count && !memcmp(vertices, reference,
+                count*8u*sizeof(float)));
+            float near_z = 0, far_z = 0;
+            for (int i = 0; i < count; ++i) {
+                const float *v = vertices + i*8;
+                assert(v[4] < 0.5f);
+                near_z = fmaxf(near_z, v[2]);
+                far_z = fminf(far_z, v[2]);
+            }
+            assert(fabsf(near_z - far_z - 25*0.9f/82) < 0.0001f);
+        }
         if (type == 1 || type == 3 || type == 8 || type == 11 || type == 14 || type == 20) {
             float front_height = 0, attack_height = 0;
             assert(csb_v22_shared_creature_build(type, 2, 0, reference, capacity, &count));

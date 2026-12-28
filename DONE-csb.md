@@ -10624,8 +10624,8 @@ Both original editions have matching pixel FNV-1a hashes 618896c7,
 teeth, two small horns and a hooked tail. DM1 retains its Giant Wasp.
 
 The local Bob source gives each mouth a recessed throat and staggered
-teeth. The front and profile each use 4,406 triangles. The rear turns
-the resting pose and fits it to the occupied area in G641. The strike uses
+teeth. The front and profile each use 4,406 triangles. The first rear
+view turned and scaled the resting pose to fit G641. The strike uses
 4,886 triangles to raise both outer jaws and extend the tail. The
 viewport now applies the G0243:711 and F0115:5465-5468 mirror rules.
 
@@ -10638,6 +10638,31 @@ GCC and Clang passed the geometry checks. F31E/J X11 and software GL
 probes verified four poses, front and attack flips, both side directions
 and exact restoration of the C07 group frame. The four F31E captures
 were reviewed. Depth, surface finish and flight height remain estimates.
+
+## CSB Modern G641 Muncher rear view
+
+ReDMCSB DUNGEON.C G0243:711 gives C17 GraphicInfo 0xF23D.
+DUNVIEW.C G0219:1644 and F0115:5321-5346 select G641 at direction
+delta zero even when attacking. F0115:5465-5468 leaves the rear
+unreflected. The separate Bob pose models the three backs of the jaws,
+two horns, dark seams and three tail barbs. It preserves the eight clear
+bottom rows of the 41 by 35 image. G639, G640 and G642 retain their
+byte-identical mesh data. The DM1 Giant Wasp is unchanged.
+
+Strict Bob validation and a repeat export passed. The rear uses 2,658
+vertices and 5,092 triangles in 56 closed components with positive
+volume. The parts overlap where the ridges and barbs meet the body.
+GCC and Clang verified the pose, depth span and attack precedence.
+Before lighting the F31E/J silhouette intersection over union rose
+from 448/625 to 558/558. Palette differences fell from 486 to 73.
+The model matches 163 of 177 red and 65 of 69 black source samples.
+
+The controlled C07 substitution in both editions passed default X11
+and software GL. The rear changed 7,677 and 7,665 RGB pixels from
+the front respectively. Both runs restored the original group frame
+exactly. The front and rear captures matched between editions per
+driver. Rear captures from both drivers were visually reviewed.
+Natural movement, flight height and the estimated depth remain open.
 
 ## V2.2 original F31 Giant Wasp in the isolated 3D viewport
 
