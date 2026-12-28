@@ -17660,3 +17660,17 @@ a C004 matching the bones. The baseline consumed the intermediate
 sensor; the corrected path keeps it armed and places the protected
 bones at the destination. Natural deaths on chained transit squares
 remain unverified.
+
+## CSB Modern Rockpile surface grain
+
+The generic creature color texture put regular brick courses on C07
+boulders and timber. C07 now uses the same periodic stone and timber
+height fields as its normal map to vary the source palette colors.
+The eye and attack arc colors remain unchanged.
+
+F31E/J G605 contain 466 pixels matching the stone palette entry and
+199 matching the timber entry in the base-palette check. The generated
+stone color range was 84–121 in the test. The focused texture and original
+GL tests passed. A 1792×1088 PBR/HDRI capture at the Slogar arrival
+removed the visible brick courses. Surface detail is procedural and
+still needs review during movement and at other distances.

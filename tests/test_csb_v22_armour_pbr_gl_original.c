@@ -3,6 +3,7 @@
 #include "csb_v22_bob_creature.h"
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_fmtowns_mummy_material.h"
+#include "csb_v22_shared_creature.h"
 #include "csb_v22_gl_renderer.h"
 #include <SDL3/SDL.h>
 #define GL_GLEXT_PROTOTYPES
@@ -25,6 +26,50 @@ static unsigned char *read_file(const char *path, size_t *size)
         free(p); fclose(f); return NULL;
     }
     fclose(f); *size = (size_t)n; return p;
+}
+
+static int check_rockpile_surface(const uint8_t *graphics, size_t size,
+                                  const uint8_t palette[256][3])
+{
+    uint8_t source[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+    uint8_t *texture = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
+    int width, height, stone = 0, timber = 0, low = 255, high = 0, ok = 0;
+    if (!texture || !csb_v22_fmtowns_rockpile_aspect_build(
+            graphics, size, palette, CSB_V22_F31_ROCKPILE_FRONT,
+            source, sizeof(source), &width, &height) ||
+        width != 64 || height != 43 ||
+        !csb_v22_shared_creature_texture(7, palette, texture,
+                                         CSB_V22_SHARED_TEXTURE_BYTES)) goto done;
+    for (int i = 0; i < width*height; ++i) {
+        const uint8_t *p = source + i*4;
+        if (p[3]) {
+            int matches_stone = 1, matches_timber = 1;
+            for (int c = 0; c < 3; ++c) {
+                matches_stone &= abs((int)p[c] -
+                    (int)(palette[1][c]*(255.0f/63.0f))) <= 1;
+                matches_timber &= abs((int)p[c] -
+                    (int)(palette[12][c]*(255.0f/63.0f))) <= 1;
+            }
+            stone += matches_stone; timber += matches_timber;
+        }
+    }
+    for (int y = 0; y < CSB_V22_SHARED_TEXTURE_HEIGHT; ++y) {
+        for (int x = 0; x < 144; ++x) {
+            int value = texture[(y*CSB_V22_SHARED_TEXTURE_WIDTH+x)*4];
+            if (value < low) low = value;
+            if (value > high) high = value;
+        }
+        for (int c = 0; c < 3; ++c)
+            if (abs((int)texture[(y*CSB_V22_SHARED_TEXTURE_WIDTH)*4+c] -
+                    (int)texture[(y*CSB_V22_SHARED_TEXTURE_WIDTH+143)*4+c]) > 1)
+                goto done;
+    }
+    printf("F31 C07 source stone=%d timber=%d; relief color range=%d..%d\n",
+           stone, timber, low, high);
+    ok = stone > 0 && timber > 0 && high-low >= 8;
+done:
+    free(texture);
+    return ok;
 }
 
 /* Compare an orthographic projection of the 0.9-unit figure against
@@ -108,7 +153,8 @@ int main(int argc, char **argv)
     if (argc != 3 || !scene || !wide || !packet || !mesh ||
         !(graphics = read_file(argv[1], &gs)) ||
         !(exe = read_file(argv[2], &es)) ||
-        !csb_v22_fmtowns_base_palette_rgb6(exe, es, 0, palette)) goto done;
+        !csb_v22_fmtowns_base_palette_rgb6(exe, es, 0, palette) ||
+        !check_rockpile_surface(graphics, gs, palette)) goto done;
     for (int a = 0; a < 4; ++a) {
         static const int direction[] = {2, 3, 0, 2};
         if (!csb_v22_fmtowns_animated_armour_aspect_build(

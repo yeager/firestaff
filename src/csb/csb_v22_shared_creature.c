@@ -459,6 +459,9 @@ int csb_v22_ant_man_detail(uint8_t *detail, size_t capacity)
     return 1;
 }
 
+static float rockpile_field(float u, float v, int nx, int ny);
+static float rockpile_height(int material, float u, float v);
+
 int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
                                     uint8_t *rgba, size_t capacity)
 {
@@ -513,7 +516,15 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
             rgba[dst+3] = 255;
             continue;
         }
-        if (type == 14 && material == 1) {
+        if (type == 7 && material < 2) {
+            /* The F31 C07 body is loose stone and split timber. The generic
+             * brick pattern creates visible courses on each boulder.
+             * Match the color variation to the periodic relief field. */
+            float height = rockpile_height(material, u, v);
+            float grain = rockpile_field(u, v, 31, 63);
+            shade = material == 0 ? 0.72f + 0.36f*height + 0.12f*grain
+                                  : 0.72f + 0.40f*height + 0.08f*grain;
+        } else if (type == 14 && material == 1) {
             shade = 1.0f;
         } else if (type == 21) {
             /* F31 G653/G656 show the striped shell in indices 9 and 10.
