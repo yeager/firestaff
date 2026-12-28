@@ -2212,6 +2212,28 @@ static void test_csb_f0412_party_shield(void)
  * charge after C70 admission. F0257 removes the light in two steps. */
 static void test_csb_f0407_action_light(void)
 {
+    {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData d = {0};
+        d.level_count = 1;
+        d.map_difficulty[0] = 1;
+        csb_v1_runtime_init(&p, NULL);
+        p.dungeon_handle = &d;
+        p.current_level = 0;
+        p.party_state_valid = 1;
+        p.party_state.ChampionCount = 1;
+        p.party_state.Champions[0].CurrentHealth = 100;
+        p.party_state.Champions[0].Slots[CSB_V1_SLOT_READY_HAND] = THING_NONE;
+        p.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
+        p.party_state.MagicalLightAmount = 95;
+        p.dungeon_view_palette_index = 1;
+        CHECK(csb_v1_runtime_action_light_f0407_pc34(&p, 0) &&
+              p.party_state.MagicalLightAmount == 107 &&
+              p.dungeon_view_palette_index == 0,
+              "F0407 light refreshes the F0337 palette immediately");
+        p.dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(&p);
+    }
     static const int variants[] = {CSB_V1_VARIANT_ST20_EN,
         CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_FMTOWNS_EN};
     static const int types[] = {THING_TYPE_WEAPON, THING_TYPE_ARMOUR, THING_TYPE_JUNK};
@@ -26317,6 +26339,48 @@ done:
 }
 
 /* F0412 calls F0267 from outside the square when both hands are full. */
+/* F0407 C038 calls F0404, which refreshes F0337 immediately. */
+static int test_original_action_light_palette(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    uint8_t bytes[32684];
+    FILE *f = fopen(path, "rb");
+    unsigned checksum = 0;
+    int level = -1, ok;
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) {
+        csb_v1_dungeon_free(&d); return 1;
+    }
+    for (int l = 0; l < d.level_count; ++l)
+        if (d.map_difficulty[l]) { level = l; break; }
+    if (level < 0) { csb_v1_dungeon_free(&d); return 1; }
+    csb_v1_runtime_init(&p, NULL);
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.dungeon_handle = &d; p.current_level = level;
+    p.party_state_valid = 1; p.party_state.ChampionCount = 1;
+    p.party_state.Champions[0].CurrentHealth = 100;
+    p.party_state.Champions[0].Slots[CSB_V1_SLOT_READY_HAND] = THING_NONE;
+    p.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
+    p.party_state.MagicalLightAmount = 95;
+    p.dungeon_view_palette_index = 1;
+    ok = csb_v1_runtime_action_light_f0407_pc34(&p, 0) &&
+         p.party_state.MagicalLightAmount == 107 && p.dungeon_view_palette_index == 0;
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p); csb_v1_dungeon_free(&d);
+    if (ok) puts("F0407/F0404 refreshes the original dungeon palette immediately.");
+    return !ok;
+}
+
 static int test_original_zokathra_transit_sensor(const char *path)
 {
     CSB_V1_DungeonData d = {0};
@@ -26511,6 +26575,8 @@ fail:
 
 int main(int argc, char **argv)
 {
+    if (argc == 3 && strcmp(argv[1], "--original-action-light-palette") == 0)
+        return test_original_action_light_palette(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-zokathra-transit-sensor") == 0)
         return test_original_zokathra_transit_sensor(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-projectile-transit-sensor") == 0)

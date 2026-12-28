@@ -25140,7 +25140,8 @@ int csb_v1_runtime_action_light_f0407_pc34(
     amount = (unsigned)(profile->party_state.MagicalLightAmount + 12) & 0xffffu;
     profile->party_state.MagicalLightAmount = (int16_t)(amount >= 32768u
         ? (int)amount - 65536 : (int)amount);
-
+    /* F0404 refreshes F0337 before F0405 decrements the held charge. */
+    csb_v1_runtime_f0337_refresh_torch_palette(profile);
     csb_v1_runtime_decrement_action_hand_charges(profile, c);
     return 1;
 }

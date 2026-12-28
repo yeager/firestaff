@@ -16367,3 +16367,13 @@ placement and unchanged transit sensor. The probe also passes before this
 change, so it establishes the resulting state for this case and does not
 independently distinguish the prior implementation. Full visual parity and
 other sensor types remain unverified.
+
+### Action light refreshes the dungeon palette
+
+MENU.C F0407 C038 calls F0404 after adding light. F0404 schedules C70
+and invokes F0337 before F0405 decrements the held charge. The runtime
+now refreshes the native palette at that point. The local test and the
+original English FM Towns MINI probe cross the 99-light palette threshold
+and check the immediate palette change. The original probe fails without
+the fix. This checks palette state, and does not establish visual parity
+for all lighting and hand-item combinations.
