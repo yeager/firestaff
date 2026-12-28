@@ -18994,3 +18994,11 @@ Strict geometry checks retained five closed solids and the previous
 triangle counts. F31E/J floor and fixed-flight probes passed on default
 and software GL, including exact restoration of the near model.
 Natural throws remain open for matched emulator comparison.
+
+## CSB additional pcrecomp windows at 0x1c00 and 0x2000
+
+The authenticated PC-98 CSB load module passed another 4,288 isolated
+instruction/vector comparisons. The two windows contributed 1,440 and
+2,848 comparisons respectively. This checks the selected lifted
+instructions against the harness reference. It does not execute the
+complete game or verify video output.
