@@ -11,6 +11,7 @@
  */
 
 #include "render_sdl_m11.h"
+#include "csb_v22_half.h"
 #include "dm1_modern_lateral_layout.h"
 #include "m11_rgba_overlay.h"
 #include "firestaff_version.h"
@@ -19,6 +20,7 @@
 #include <SDL3/SDL.h>
 #if SDL_VERSION_ATLEAST(3, 0, 0)
 #include "m11_dm1_hdr_display.h"
+#include "m11_csb_hdr_display.h"
 #include "m11_dm1_pq_gpu.h"
 #endif
 
@@ -97,6 +99,12 @@ typedef struct {
     unsigned int shared_name;
     M11_SharedCapture shared_capture;
     void *shared_context;
+    const void *csb_hdr_capture_pixels;
+    int csb_hdr_capture_half;
+    const unsigned char *csb_hdr_capture_page;
+    unsigned char *csb_hdr_page_copy;
+    size_t csb_hdr_page_capacity;
+    int csb_hdr_capture_w, csb_hdr_capture_h, csb_hdr_capture_x, csb_hdr_capture_y;
     SDL_Texture*  nextViewportTexture;
 #if SDL_VERSION_ATLEAST(3, 4, 0)
     M11_PQDisplay pq;
@@ -174,6 +182,11 @@ typedef struct {
     int v2_movement_active;
     int v2_presentation_active;
     int modern_presentation_active;
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    SDL_Texture *csb_hdr_view;
+    int csb_hdr_w, csb_hdr_h;
+    SDL_PixelFormat csb_hdr_format;
+#endif
     int dm1_modern_canvas_fit;
 
     /* DM1 V2 Phase 5 smooth movement camera offset (pixels in 320x200 logical space).
@@ -1619,13 +1632,36 @@ int M11_Render_InitWithWindowMode(int windowWidth, int windowHeight,
     }
 
 #if SDL_VERSION_ATLEAST(3, 0, 0)
-    /* SDL3 picks the best renderer when name is NULL. The software
-       renderer is always available as a fallback. */
-    g_state.renderer=m11_create_hdr_renderer(g_state.window);
-    g_state.dm1HdrEnabled=g_state.renderer!=NULL;
+    /* SDL's linear renderer transports extended-range Rec.709 through
+     * the platform compositor. Request it only on supported drivers.
+     * SDR source textures remain sRGB and SDL converts them to SDR white. */
+    g_state.renderer = m11_create_hdr_renderer(g_state.window);
+    g_state.dm1HdrEnabled = g_state.renderer != NULL;
+    {
+        const char *request = getenv("FIRESTAFF_CSB_HDR10");
+        static const char *const drivers[] = {"direct3d12", "direct3d11", "metal"};
+        if (!g_state.renderer && request && strcmp(request, "1") == 0 && g_state.backendPreference != 1) {
+            for (size_t i = 0; i < sizeof(drivers) / sizeof(drivers[0]); ++i) {
+                SDL_PropertiesID props = SDL_CreateProperties();
+                if (!props) break;
+                if (SDL_SetStringProperty(props, SDL_PROP_RENDERER_CREATE_NAME_STRING, drivers[i]) &&
+                    SDL_SetPointerProperty(props, SDL_PROP_RENDERER_CREATE_WINDOW_POINTER, g_state.window) &&
+                    SDL_SetNumberProperty(props, SDL_PROP_RENDERER_CREATE_OUTPUT_COLORSPACE_NUMBER,
+                                          SDL_COLORSPACE_SRGB_LINEAR))
+                    g_state.renderer = SDL_CreateRendererWithProperties(props);
+                SDL_DestroyProperties(props);
+                if (g_state.renderer && !m11_csb_hdr_renderer_supported(
+                        SDL_GetRendererProperties(g_state.renderer))) {
+                    SDL_DestroyRenderer(g_state.renderer);
+                    g_state.renderer = NULL;
+                }
+                if (g_state.renderer) break;
+            }
+        }
+    }
     if (!g_state.renderer)
-        g_state.renderer=SDL_CreateRenderer(g_state.window,
-            g_state.backendPreference==1 ? "software" : NULL);
+        g_state.renderer = SDL_CreateRenderer(g_state.window,
+            g_state.backendPreference == 1 ? "software" : NULL);
 #else
     g_state.renderer = SDL_CreateRenderer(g_state.window, -1, 0);
 #endif
@@ -1741,6 +1777,8 @@ int M11_Render_InitWithWindowMode(int windowWidth, int windowHeight,
     g_state.textureW = m11_min_texture_w();
     g_state.textureH = m11_min_texture_h();
     g_state.shared_capture = NULL;
+    g_state.csb_hdr_capture_pixels = NULL;
+    g_state.csb_hdr_capture_page = NULL;
     g_state.shared_context = NULL;
     g_state.presentedW = 0;
     g_state.presentedH = 0;
@@ -1798,6 +1836,16 @@ void M11_Render_Shutdown(void) {
         SDL_DestroyTexture(g_state.texture);
         g_state.texture = NULL;
     }
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    if (g_state.csb_hdr_view) {
+        SDL_DestroyTexture(g_state.csb_hdr_view);
+        g_state.csb_hdr_view = NULL;
+        g_state.csb_hdr_w = g_state.csb_hdr_h = 0;
+    }
+    free(g_state.csb_hdr_page_copy);
+    g_state.csb_hdr_page_copy = NULL;
+    g_state.csb_hdr_page_capacity = 0;
+#endif
     for (int i = 0; i < g_state.retiredTextureCount; ++i) {
         if (g_state.retiredTextures[i]) {
             SDL_DestroyTexture(g_state.retiredTextures[i]);
@@ -2500,6 +2548,8 @@ int M11_Render_PresentScaledIndexed(const unsigned char* framebuffer,
         return M11_RENDER_ERR_TEXTURE;
     }
     g_state.shared_capture = NULL;
+    g_state.csb_hdr_capture_pixels = NULL;
+    g_state.csb_hdr_capture_page = NULL;
     g_state.shared_context = NULL;
     g_state.presentedW = uploadW;
     g_state.presentedH = uploadH;
@@ -2671,6 +2721,8 @@ int M11_Render_PresentIndexedToResolution(const unsigned char* framebuffer,
         return M11_RENDER_ERR_TEXTURE;
     }
     g_state.shared_capture = NULL;
+    g_state.csb_hdr_capture_pixels = NULL;
+    g_state.csb_hdr_capture_page = NULL;
     g_state.shared_context = NULL;
     g_state.presentedW = uploadW;
     g_state.presentedH = uploadH;
@@ -2848,6 +2900,8 @@ int M11_Render_PresentIndexedToResolutionWithSpecialPalette(
         return M11_RENDER_ERR_TEXTURE;
     }
     g_state.shared_capture = NULL;
+    g_state.csb_hdr_capture_pixels = NULL;
+    g_state.csb_hdr_capture_page = NULL;
     g_state.shared_context = NULL;
     g_state.presentedW = uploadW;
     g_state.presentedH = uploadH;
@@ -2988,6 +3042,8 @@ int M11_Render_PresentIndexed(const unsigned char* framebuffer,
         return M11_RENDER_ERR_TEXTURE;
     }
     g_state.shared_capture = NULL;
+    g_state.csb_hdr_capture_pixels = NULL;
+    g_state.csb_hdr_capture_page = NULL;
     g_state.shared_context = NULL;
     g_state.presentedW = uploadW;
     g_state.presentedH = uploadH;
@@ -3228,6 +3284,8 @@ int M11_Render_PresentIndexedWithSpecialPalette(const unsigned char* framebuffer
         return M11_RENDER_ERR_TEXTURE;
     }
     g_state.shared_capture = NULL;
+    g_state.csb_hdr_capture_pixels = NULL;
+    g_state.csb_hdr_capture_page = NULL;
     g_state.shared_context = NULL;
     g_state.presentedW = uploadW;
     g_state.presentedH = uploadH;
@@ -3568,10 +3626,176 @@ published:
         g_state.pendingCapacity = previousCapacity;
     }
     g_state.shared_capture = NULL;
+    g_state.csb_hdr_capture_pixels = NULL;
+    g_state.csb_hdr_capture_page = NULL;
     g_state.shared_context = NULL;
     g_state.presentedW = logicalWidth;
     g_state.presentedH = logicalHeight;
     return M11_RENDER_OK;
+}
+
+float M11_Render_CsbHdrHeadroom(void)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    const char *request = getenv("FIRESTAFF_CSB_HDR10");
+    /* A linear renderer may also be owned by the independent DM1 path. */
+    if (request && strcmp(request, "1") == 0 && g_state.initialised && g_state.renderer) {
+        SDL_PropertiesID props = SDL_GetRendererProperties(g_state.renderer);
+        /* SDL's linear output uses its SDR white point automatically.
+         * Reject invalid display properties before submitting HDR pixels. */
+        if (!m11_csb_hdr_renderer_supported(props)) return 0.0f;
+        float headroom = m11_hdr_headroom(SDL_GetWindowProperties(g_state.window), props);
+        return headroom > 16.0f ? 16.0f : headroom;
+    }
+#endif
+    return 0.0f;
+}
+
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+/* SDR screenshot encoding only. HDR presentation keeps the float values.
+ * The table avoids a power operation per channel per displayed pixel. */
+static unsigned char m11_csb_linear_to_srgb8(float value)
+{
+    static unsigned char table[65536];
+    static int ready;
+    if (!ready) {
+        for (int i = 0; i < 65536; ++i) {
+            float v = (float)i / 65535.0f;
+            float srgb = v <= 0.0031308f ? 12.92f * v :
+                1.055f * powf(v, 1.0f / 2.4f) - 0.055f;
+            table[i] = (unsigned char)(srgb * 255.0f + 0.5f);
+        }
+        ready = 1;
+    }
+    value = fminf(1.0f, fmaxf(0.0f, value));
+    return table[(unsigned int)(value * 65535.0f + 0.5f)];
+}
+
+static int m11_csb_hdr_texture(int width, int height, SDL_PixelFormat format)
+{
+    if (g_state.csb_hdr_view &&
+        (g_state.csb_hdr_w != width || g_state.csb_hdr_h != height || g_state.csb_hdr_format != format)) {
+        SDL_DestroyTexture(g_state.csb_hdr_view);
+        g_state.csb_hdr_view = NULL;
+    }
+    if (!g_state.csb_hdr_view) {
+        g_state.csb_hdr_view = SDL_CreateTexture(g_state.renderer,
+            format, SDL_TEXTUREACCESS_STREAMING, width, height);
+        if (!g_state.csb_hdr_view ||
+            !SDL_SetTextureBlendMode(g_state.csb_hdr_view, SDL_BLENDMODE_NONE)) {
+            if (g_state.csb_hdr_view) SDL_DestroyTexture(g_state.csb_hdr_view);
+            g_state.csb_hdr_view = NULL;
+            return 0;
+        }
+        g_state.csb_hdr_w = width;
+        g_state.csb_hdr_h = height;
+        g_state.csb_hdr_format = format;
+    }
+    return 1;
+}
+#endif
+
+int M11_Render_PresentCsbHdr(const unsigned char *page, int page_width,
+    int page_height, const float *viewport, int viewport_width,
+    int viewport_height, int origin_x, int origin_y)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    SDL_FRect dst, view;
+    SDL_Rect update;
+    int x, y, w, h;
+    if (!M11_Render_CsbHdrHeadroom() || !page || !viewport ||
+        page_width <= 0 || page_height <= 0 || viewport_width <= 0 ||
+        viewport_height <= 0 || origin_x < 0 || origin_y < 0 ||
+        viewport_width > page_width || viewport_height > page_height ||
+        origin_x > page_width - viewport_width ||
+        origin_y > page_height - viewport_height ||
+        g_state.globalBrightness != 100 || g_state.nextViewportTexture ||
+        SDL_GetRenderTarget(g_state.renderer)) return 0;
+    if (m11_recreate_texture_if_needed(page_width, page_height) != M11_RENDER_OK ||
+        !m11_reserve_rgba(&g_state.csb_hdr_page_copy, &g_state.csb_hdr_page_capacity,
+                          page_width, page_height)) return 0;
+    if (g_state.csb_hdr_capture_page)
+        g_state.csb_hdr_capture_page = g_state.csb_hdr_page_copy;
+    if (!m11_csb_hdr_texture(viewport_width, viewport_height, SDL_PIXELFORMAT_RGBA128_FLOAT)) return 0;
+    update = (SDL_Rect){0, 0, page_width, page_height};
+    if (!SDL_UpdateTexture(g_state.texture, &update, page, page_width * 4) ||
+        !SDL_UpdateTexture(g_state.csb_hdr_view, NULL, viewport,
+                           viewport_width * 4 * (int)sizeof(float))) return 0;
+    m11_compute_present_rect(&x, &y, &w, &h);
+    if (w <= 0 || h <= 0) return 0;
+    dst = (SDL_FRect){(float)x, (float)y, (float)w, (float)h};
+    view = (SDL_FRect){
+        x + (float)origin_x * w / page_width,
+        y + (float)origin_y * h / page_height,
+        (float)viewport_width * w / page_width,
+        (float)viewport_height * h / page_height
+    };
+    if (!SDL_RenderClear(g_state.renderer) ||
+        !SDL_RenderTexture(g_state.renderer, g_state.texture,
+                           &(SDL_FRect){0, 0, (float)page_width, (float)page_height}, &dst) ||
+        !SDL_RenderTexture(g_state.renderer, g_state.csb_hdr_view, NULL, &view) ||
+        !SDL_RenderPresent(g_state.renderer)) return 0;
+    g_state.contentW = g_state.presentedW = page_width;
+    g_state.contentH = g_state.presentedH = page_height;
+    g_state.shared_capture = NULL;
+    g_state.csb_hdr_capture_pixels = NULL;
+    g_state.csb_hdr_capture_page = NULL;
+    g_state.shared_context = NULL;
+    g_state.csb_hdr_capture_pixels = viewport;
+    g_state.csb_hdr_capture_half = 0;
+    memcpy(g_state.csb_hdr_page_copy, page, (size_t)page_width * page_height * 4u);
+    g_state.csb_hdr_capture_page = g_state.csb_hdr_page_copy;
+    g_state.csb_hdr_capture_w = viewport_width;
+    g_state.csb_hdr_capture_h = viewport_height;
+    g_state.csb_hdr_capture_x = origin_x;
+    g_state.csb_hdr_capture_y = origin_y;
+    return 1;
+#else
+    (void)page; (void)page_width; (void)page_height; (void)viewport;
+    (void)viewport_width; (void)viewport_height; (void)origin_x; (void)origin_y;
+    return 0;
+#endif
+}
+
+static int present_csb_hdr_full(const void *pixels, int width, int height, int half)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    if (!M11_Render_CsbHdrHeadroom() || !pixels || width <= 0 || height <= 0 ||
+        width > INT_MAX / (4 * (int)sizeof(float)) ||
+        g_state.globalBrightness != 100 || g_state.nextViewportTexture ||
+        SDL_GetRenderTarget(g_state.renderer) ||
+        !m11_csb_hdr_texture(width, height, half ? SDL_PIXELFORMAT_RGBA64_FLOAT : SDL_PIXELFORMAT_RGBA128_FLOAT) ||
+        !SDL_UpdateTexture(g_state.csb_hdr_view, NULL, pixels, width * 4 * (int)(half ? sizeof(uint16_t) : sizeof(float))) ||
+        !SDL_RenderClear(g_state.renderer) ||
+        !SDL_RenderTexture(g_state.renderer, g_state.csb_hdr_view, NULL, NULL) ||
+        !SDL_RenderPresent(g_state.renderer)) return 0;
+    g_state.contentW = g_state.presentedW = width;
+    g_state.contentH = g_state.presentedH = height;
+    g_state.shared_capture = NULL;
+    g_state.csb_hdr_capture_pixels = NULL;
+    g_state.csb_hdr_capture_page = NULL;
+    g_state.shared_context = NULL;
+    g_state.csb_hdr_capture_pixels = pixels;
+    g_state.csb_hdr_capture_half = half;
+    g_state.csb_hdr_capture_page = NULL;
+    g_state.csb_hdr_capture_w = width;
+    g_state.csb_hdr_capture_h = height;
+    g_state.csb_hdr_capture_x = g_state.csb_hdr_capture_y = 0;
+    return 1;
+#else
+    (void)pixels; (void)width; (void)height; (void)half;
+    return 0;
+#endif
+}
+
+int M11_Render_PresentCsbHdrFull(const float *pixels, int width, int height)
+{
+    return present_csb_hdr_full(pixels, width, height, 0);
+}
+
+int M11_Render_PresentCsbHdrFullHalf(const uint16_t *pixels, int width, int height)
+{
+    return present_csb_hdr_full(pixels, width, height, 1);
 }
 
 int M11_Render_PumpEvents(void) {
@@ -4229,6 +4453,32 @@ void M11_Render_RaiseWindow(void) {
 static int m11_resolve_shared(void)
 {
     size_t bytes;
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    if (g_state.csb_hdr_capture_pixels) {
+        int w = g_state.csb_hdr_capture_w, h = g_state.csb_hdr_capture_h;
+        if (!m11_reserve_rgba(&g_state.presentBuffer, &g_state.presentCapacity,
+                              g_state.presentedW, g_state.presentedH)) return 0;
+        if (g_state.csb_hdr_capture_page) {
+            bytes = (size_t)g_state.presentedW * g_state.presentedH * 4u;
+            memcpy(g_state.presentBuffer, g_state.csb_hdr_capture_page, bytes);
+        }
+        for (int y = 0; y < h; ++y) {
+            for (int x = 0; x < w; ++x) {
+                size_t src = ((size_t)y * w + x) * 4u;
+                size_t dst = ((size_t)(y + g_state.csb_hdr_capture_y) *
+                    g_state.presentedW + x + g_state.csb_hdr_capture_x) * 4u;
+                for (int c = 0; c < 3; ++c)
+                    g_state.presentBuffer[dst + c] =
+                        m11_csb_linear_to_srgb8(g_state.csb_hdr_capture_half ?
+                            csb_v22_half_to_float(((const uint16_t *)g_state.csb_hdr_capture_pixels)[src + c]) :
+                            ((const float *)g_state.csb_hdr_capture_pixels)[src + c]);
+                g_state.presentBuffer[dst + 3] = 255;
+            }
+        }
+        g_state.csb_hdr_capture_pixels = NULL;
+        g_state.csb_hdr_capture_page = NULL;
+    }
+#endif
     if (!g_state.shared_capture) return 1;
     if (!m11_reserve_rgba(&g_state.presentBuffer, &g_state.presentCapacity,
                           g_state.presentedW, g_state.presentedH)) return 0;
@@ -4236,8 +4486,20 @@ static int m11_resolve_shared(void)
     if (!g_state.shared_capture(g_state.shared_context, g_state.presentBuffer,
                                 bytes, g_state.presentedW * 4)) return 0;
     g_state.shared_capture = NULL;
+    g_state.csb_hdr_capture_pixels = NULL;
+    g_state.csb_hdr_capture_page = NULL;
     g_state.shared_context = NULL;
     return 1;
+}
+
+void M11_Render_ReleaseCsbHdr(void)
+{
+    /* Resolve borrowed CPU pixels before their owner resizes or frees them. */
+    if (g_state.csb_hdr_capture_pixels && !m11_resolve_shared()) {
+        g_state.csb_hdr_capture_pixels = NULL;
+        g_state.csb_hdr_capture_page = NULL;
+        g_state.presentedW = g_state.presentedH = 0;
+    }
 }
 
 void M11_Render_ReleaseSharedGL(void)
@@ -4252,6 +4514,8 @@ void M11_Render_ReleaseSharedGL(void)
     g_state.shared_page_w = g_state.shared_page_h = 0;
     g_state.shared_name = 0;
     g_state.shared_capture = NULL;
+    g_state.csb_hdr_capture_pixels = NULL;
+    g_state.csb_hdr_capture_page = NULL;
     g_state.shared_context = NULL;
 }
 
@@ -4275,6 +4539,8 @@ int M11_Render_BeginSharedGL(void)
         !SDL_GL_GetCurrentContext()) return 0;
     /* The preceding frame is no longer available once the producer draws. */
     g_state.shared_capture = NULL;
+    g_state.csb_hdr_capture_pixels = NULL;
+    g_state.csb_hdr_capture_page = NULL;
     g_state.shared_context = NULL;
     g_state.presentedW = g_state.presentedH = 0;
     return 1;

@@ -606,6 +606,13 @@ jobs:
             --parallel 2 --timeout 60 \
             -R '^(csb_f31_entrance_clock|csb_v1_viewport_phase3_rendering|csb_v1_inscription_presentation|csb_f31_door_ornament|dm1_v1_wall_ornament_pc34_compat|csb_v1_f0093_replacement_palette_pc34_compat|csb_v1_atari_st_animation_assets_unit|csb_v1_atari_st_vblank|m11_csb_leader_hand_no_dm1_fallback)$'
 
+      - name: Run focused CSB Modern and runtime regressions
+        if: matrix.full_ctest
+        run: |
+          ctest --test-dir build --output-on-failure --no-tests=error \
+            --parallel 2 --timeout 120 \
+            -R '^(csb_v1_runtime_tick_accumulator|csb_v22_render_extent|csb_v22_shared_items|csb_v22_dof_gl)$'
+
       - name: Run DM1, CSB and DM2 startup contracts (Windows)
         if: runner.os == 'Windows'
         run: |

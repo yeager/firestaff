@@ -10,10 +10,13 @@ _profile = [(0,8.9,9.1,0.72),(1,9,10,1.52),(3,9,10,1.75),
     (50,7,9,2.39),(53,7,9,2.18),(54,7,8,1.85),(56,7,8,1.52),
     (57.25,6.9,7.15,0.89)]
 # Offset the bark ridges slightly between rings, retaining a rough break.
+_distant = 0
+_sides = 12 if _distant else 24
+_tip = 8 if _distant else 20
 def ridge(x,t) = 1+0.074*cos(7*t+0.55*sin(x/2))+0.034*sin(x+3*t)
 def ring(x,a,b,h) = [(x-29.5,5-(a+b)/2+0.5*(b-a+0.8)*cos(t)*ridge(x,t),
     0.13+0.5*h*(1+sin(t))*ridge(x,t))
-    for t in [i*pi/12+0.06*cos(x) for i in range(24)]]
+    for t in [i*pi/(_sides/2)+0.06*cos(x) for i in range(_sides)]]
 _shaft = loft([ring(x,a,b,h) for (x,a,b,h) in _profile])
 # Turn the section plane through ninety degrees for the rising spur.
 # The flattened tip is offset toward column 42.
@@ -23,6 +26,6 @@ _spur = [(6.1,38.5,1.13,1.65),(5.5,39.12,1.4,1.74),
     (1.45,41.85,0.75,2.29),(1,42,0.62,2.19),(0.5,42.1,0.53,2.11),
     (-0.12,42,0.38,1.99)]
 def bud(y,x,r,h) = [(x-29.5-r*cos(t)*ridge(y,t),5-y,
-    h+0.76*r*sin(t)*ridge(y,t)) for t in [i*pi/10 for i in range(20)]]
+    h+0.76*r*sin(t)*ridge(y,t)) for t in [i*pi/(_tip/2) for i in range(_tip)]]
 wood = join(_shaft,loft([bud(y,x,r,h) for (y,x,r,h) in _spur]))
     | mat("wood",color="#78512e",roughness=0.73)

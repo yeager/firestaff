@@ -6,10 +6,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* The source ceiling is a perspective-painted stipple. Average its sRGB
- * palette in linear space before applying world-space Modern rock detail. */
-static inline void csb_v22_ceiling_source_mean(
-    const uint8_t *atlas, float rgb[3])
+/* Average one perspective-painted source raster in linear light. */
+static inline void csb_v22_horizontal_source_mean(
+    const uint8_t *atlas, int source_x, int height, float rgb[3])
 {
     float linear[256];
     for (int i = 0; i < 256; ++i) {
@@ -18,16 +17,28 @@ static inline void csb_v22_ceiling_source_mean(
             powf((s + 0.055f) / 1.055f, 2.4f);
     }
     double sum[3] = {0, 0, 0};
-    for (int y = 0; y < CSB_V22_F31_CEILING_HEIGHT; ++y)
+    for (int y = 0; y < height; ++y)
         for (int x = 0; x < CSB_V22_F31_HORIZONTAL_WIDTH; ++x) {
             const uint8_t *pixel = atlas + 4u * (
                 (size_t)(CSB_V22_F31_HORIZONTAL_Y + y) * CSB_V22_F31_ATLAS_WIDTH +
-                CSB_V22_F31_CEILING_X + x);
+                source_x + x);
             for (int c = 0; c < 3; ++c) sum[c] += linear[pixel[c]];
         }
     for (int c = 0; c < 3; ++c)
-        rgb[c] = (float)(sum[c] / (CSB_V22_F31_CEILING_HEIGHT *
+        rgb[c] = (float)(sum[c] / (height *
                                    CSB_V22_F31_HORIZONTAL_WIDTH));
+}
+
+static inline void csb_v22_ceiling_source_mean(const uint8_t *atlas, float rgb[3])
+{
+    csb_v22_horizontal_source_mean(atlas, CSB_V22_F31_CEILING_X,
+                                    CSB_V22_F31_CEILING_HEIGHT, rgb);
+}
+
+static inline void csb_v22_floor_source_mean(const uint8_t *atlas, float rgb[3])
+{
+    csb_v22_horizontal_source_mean(atlas, CSB_V22_F31_FLOOR_X,
+                                  CSB_V22_F31_FLOOR_HEIGHT, rgb);
 }
 
 #endif

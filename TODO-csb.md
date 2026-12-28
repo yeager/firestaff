@@ -1,3 +1,39 @@
+## CSB Modern G546 natural throws
+
+Compare the rock's floor and flight silhouettes during a natural
+throw with Tsugaru. The controlled F31E/J tests cover projection,
+distance switching and restoration, not live timing.
+
+## CSB Modern Slogar route follow-up
+
+Review the thinner, less branched Rockpile attack arcs and weaker amber
+highlights on map 1 (18,4) south. Review the landing's slightly heavy
+middle step during movement and on ultrawide displays. The full HUD replay
+shows the door button and Slogar's slightly brighter portrait. The
+[Japanese C015 replay](docs/csb/TSUGARU_CAPTURE.md#japanese-message-visibility)
+confirmed the message glyphs and their disappearance after expiry.
+
+## CSB Modern Ant Man clearance follow-up
+
+Compare the narrower Ant Man side view and reduced club reach against
+Tsugaru during live combat. The fixed map 6 checks establish wall clearance
+at rest. They do not measure motion, timing or display performance.
+
+## CSB Modern crowded Ant Man corridors
+
+Check temporal history during movement through large groups in F31 MINI
+map 6. Draw capacity is now 32. Measure lighting and shadow differences
+when more than 16 candidates are present, and investigate any scenes
+exceeding 32 draws.
+
+## CSB Modern Viper Demon follow-up
+
+Compare the movement, tail depth and attack timing of the C22 Bob model
+with matched Tsugaru frames. Fixed F31E/J MINI map 0 views cover the
+centered demon and a pack of four with a controlled attack. Check sustained
+performance during live play. The map 2 probe found no adjacent plain-floor
+camera for group 0x1081.
+
 ## CSB Modern Flamitt review
 
 Compare G536 glove orientation and charge appearance in natural encounters
@@ -88,8 +124,12 @@ outcomes and natural timing.
 
 ## CSB Modern Ra door review
 
-Compare natural set-three encounters with Tsugaru. Review animated flips,
-moving leaves and destruction. Static G257 relief covers closed fronts.
+Reach a set-three door in the MINI adventure and compare its opening
+and destruction with Tsugaru. Check oblique motion and flips under
+the destruction mask. The fixed D1C mask and material are verified.
+Controlled tests cover F0111 reflections on closed
+and rising front panels at D1C, D2C and D3C. Check the first preview
+before a committed F0128 page and natural timing separately.
 
 ## CSB Modern round shield review
 
@@ -99,8 +139,9 @@ depth and twin grips during flight.
 ## CSB Modern riveted door review
 
 Find a natural set-two encounter and compare G254 against Tsugaru.
-Review oblique views, moving leaves and destruction. Only complete closed
-front panels have modeled rails and fasteners.
+Review oblique views, natural movement and destruction. Controlled front
+views cover all three rising states and the damaged material at D1C.
+Only complete closed front panels have modeled rails and fasteners.
 
 ## CSB Modern door frame
 
@@ -2917,12 +2958,10 @@ remain open.
   leader champion as a second inventory owner because the authentic Atari
   Utility MINI.DAT starts with only the leader. A natural multi-champion save
   and pickup-to-mouth sequence remain unverified.
-- The F31 C13 real-media potion has power 0. Nonzero potion power, the 900 mana
-  cap, and charged C009 waterskin consumption (`+800`, decrementing charge
-  while retaining the Thing) still need source-backed media tests.
-  The local Japanese F31 campaign save used by the saved-campaign test has no
-  charged C009 waterskin, so that assertion needs another original campaign
-  save or a separately labeled controlled runtime fixture.
+- A natural F31 campaign encounter with a charged C009 waterskin or a
+  nonzero-power C13 potion remains unverified. Controlled F31 dungeon-pool
+  tests now cover their effects and the 900 mana cap. The local Japanese
+  campaign save has no charged C009 waterskin.
 - D0R/C863 Amiga floor-pit pixels and C696 geometry pass through the shared
   production viewport core with original graphics. The final M11 aperture is
   occluded by the C013 movement panel, so the latest M11 F0128 frame now also
@@ -3983,11 +4022,11 @@ synthetic original-dungeon pose. Verify other source cells and occlusion
 states in live gameplay.
 ## V2.2 live Screamer verification
 
-The isolated V2.2 viewport now draws original F31 Screamer C06
-front/attack aspects. Verify an authentic moving/attacking Screamer
-encounter in live M11 and compare a matched original emulator capture.
-Side and back are intentionally absent in the source aspect table;
-other unsupported species remain gated.
+Compare a moving MINI map 7 Screamer and a naturally triggered attack
+with a matched F31 emulator frame. Check the leading root, shadow and
+crown under changing light. Current map 7 views use placed groups and
+fixed cameras, with diagnostic attack bits on member zero.
+
 ## V2.2 live Ghost verification
 
 The isolated V2.2 viewport now draws original F31 Ghost C08
@@ -4019,50 +4058,55 @@ current probe constructs a type-9 group in an original dungeon pose;
 F31 startup maps contain only Rockpile and Mummy groups.
 ## V2.2 live Black Flame verification
 
-The isolated 3D viewport draws original F31 Black Flame front/attack
-and source mirror states. Verify a live moving and attacking encounter
-after M11 integration and compare matched original emulator frames.
-The current GPU probe constructs type 11 in an original dungeon pose;
-F31 startup maps contain only Rockpile and Mummy groups.
+Verify a naturally triggered Black Flame attack and compare matched
+emulator frames. The native F31 scene path now admits MINI map 2 group
+`0x107f` with its neighboring wall item when the original C696 layout
+is bound. The legacy fallback still rejects wall Things without that layout.
+
 ## V2.2 live Couatl verification
 
-The isolated 3D viewport draws original F31 Couatl front/side/back/
-attack aspects, including its 111-pixel side image. Verify authentic
-moving and attacking encounters after M11 integration, inspect framing
-and occlusion in other source cells, and compare matched emulator frames.
-The current GPU probe constructs type 13 in an original Rockpile pose;
-F31 startup maps contain only Rockpile and Mummy groups.
+Compare a moving and biting C13 with matched F31 emulator frames. On
+MINI map 5 use the placed Couatl at (26,22) and the wall beside (27,6).
+Check the banked wing, tail position, palette and contact shadow as the
+party turns. The fixed views and controlled attack bit leave flight,
+live attack timing and occlusion during movement open.
+
 ## V2.2 live Vexirk verification
 
-The isolated 3D viewport draws original F31 Vexirk front/side/back/
-attack aspects. Verify a live moving and attacking encounter after M11
-integration, then compare matched original emulator frames. The probe
-constructs type 14 in an original Rockpile pose; F31 startup maps
-contain only Rockpile and Mummy groups.
-## V2.2 live Magenta Worm and corridor occlusion
+Check the shared C14 Bob mesh in a natural moving and casting group
+against matched F31 emulator frames. Verify cell placement, floor contact,
+clipping, hood depth, folded sleeves and eye visibility under map lighting.
+Compare the timing and pattern of the G630 discharge and the two robe
+greys. Check the packed cast at (4,26) facing south in motion. The
+authored branches still differ from the original scattered sparks.
+Check the material tie under movement and dungeon lighting. The short
+end is partly hidden by a sleeve at rest. Keep the rejected stepped H3.5
+study out of runtime.
+Use the placed map 8 group at (3,26) to check movement and attacks.
+Fixed camera checks do not establish live encounter parity. The H3.1
+export has nonfinite tangents and lacks the shared casting pose.
 
-The isolated 3D viewport draws original F31 Magenta Worm front/side/
-back/attack art, including its 112-pixel side image. In the constructed
-original Rockpile pose, the front silhouette extends into the left wall
-area of the GPU capture. Verify a real Worm encounter, source cell
-placement and occlusion, then compare matched emulator frames after M11
-integration. The F31 startup maps contain only Rockpile and Mummy groups.
-## V2.2 live Trolin verification
+## V2.2 live Armoured Worm corridor verification
 
-The isolated 3D viewport draws original F31 Trolin front/side/back/
-attack aspects. Verify live movement and attacks after M11 integration,
-then compare matched original emulator frames. The current GPU probe
-constructs type 16 in an original Rockpile pose; F31 startup maps
-contain only Rockpile and Mummy groups.
-## V2.2 live Giant Wasp height and aspect verification
+Review the narrower Armoured Worm profile, body arch, segmentation
+and tail tip against matched F31 encounters. Check paired groups in
+motion, including tight turns near walls. Investigate rejected views at
+(22,18) looking east and west on map 4. Verify natural attack timing.
 
-The isolated 3D viewport draws original F31 Giant Wasp front/side/back/
-attack art and lifts it using the source's higher coordinate set 2.
-Calibrate the estimated 0.26 world-unit lift at D1-D3 and across source
-cells against matched original emulator frames. Verify live movement
-and attack after M11 integration. The current GPU probe constructs
-type 17 in an original Rockpile pose; F31 startup maps contain only
-Rockpile and Mummy groups.
+## V2.2 live Ant Man verification
+
+Compare C16 movement, the leading foot, the club swing and the active
+map's colors 9 and 10 against matched F31 emulator views. Check the
+antennae and leg shadows during a natural encounter. The controlled
+test uses the original C07 group and its current map palette.
+
+## V2.2 live Muncher height and aspect verification
+
+Compare the C17 Muncher with matched F31 emulator views at D1-D3 and
+across source cells. Check the estimated 0.26 world-unit lift, the depth
+of the raised jaws and the tail curl. The original-media probe uses a
+substituted C07 group. Verify motion and attacks in a natural encounter.
+
 ## V2.2 live Animated Armour verification
 
 The isolated 3D viewport draws original F31 Animated Armour front/
@@ -4071,14 +4115,13 @@ integration, then compare matching original emulator frames for scale
 and wall occlusion. The current GPU probe constructs type 18 in an
 original Rockpile pose; F31 startup maps contain only Rockpile and
 Mummy groups.
-## V2.2 Materializer back-image discrepancy
+## CSB Modern Zytaz in live play
 
-ReDMCSB `DUNVIEW.C` G0219:1646 lists type 19 front/side/back/attack,
-and `DUNGEON.C` G0243 MEDIA720:718 sets GraphicInfo `0xE23D`.
-The original F31 GRAPHICS.DAT item 649, the nominal back image, decodes
-to only 3x3 pixels while items 647/648/650 have normal dimensions.
-Resolve how F31 F0115 handles this source image before admitting type 19;
-do not treat the 3x3 image as a verified full back silhouette.
+Compare G647–650 against a natural F31 encounter in Tsugaru. In
+particular, verify the timing of the transition through the clear G649
+rear and the density of the two stippled poses at a distance. The Modern
+renderer now follows F0115 and the decoded alpha. The two MINI map 0
+groups used for the fixed camera checks were substituted.
 
 ## V2.2 Ruster source-image discrepancy
 
@@ -4097,12 +4140,13 @@ absence from saves or later dungeon data; obtain a matched emulator
 encounter before changing the three guarded 3D aspect paths.
 ## V2.2 live Water Elemental verification
 
-The isolated 3D viewport draws original F31 Water Elemental front/
-attack and mirror states. Verify a live moving and attacking encounter
-after M11 integration, then compare matching original emulator frames
-for its unusual short front aspect. The current GPU probe constructs
-type 20 in an original Rockpile pose; F31 startup maps contain only
-Rockpile and Mummy groups.
+Record a naturally triggered Water Elemental attack and movement on
+MINI map 6. Compare the pool, spray and reflections with matched
+emulator frames. Check how the new highlights behave as the party
+approaches and turns. Both editions passed adjacent views of the six
+placed groups and controlled poses for group `0x102e` at (5,25).
+Those checks set the camera directly and selected the attack bit
+for the rising wave.
 
 ## V2.2 live Oitu and wall occlusion verification
 
@@ -4114,17 +4158,16 @@ scale need a matched reference before claiming visual parity.
 
 ## V2.2 live Demon verification
 
-The isolated 3D viewport draws original F31 Demon front/side/back/
-attack images. Verify a live moving and attacking encounter after M11
-integration, then compare matching original emulator frames. The GPU
-probe uses a constructed type-22 group on a Rockpile pose.
+Check the Viper Demon against moving emulator frames as described in
+the C22 follow-up above. The four-pose Modern GL probe still substitutes
+type 22 on the Rockpile group to isolate the renderer.
 
 ## V2.2 live Lord Chaos verification
 
-The isolated 3D viewport draws original F31 Lord Chaos front/side/
-back/attack images. Verify a live encounter after M11 integration and
-compare a matching original emulator frame. The GPU probe constructs
-type 23 on an original Rockpile pose.
+Compare a moving Lord Chaos with matched F31 emulator frames. Check
+the active palette, crown clearance, side cloak and claw positions.
+Neither MINI edition had a placed C23 group in the map census. The
+Modern GL probe and map 0 review both use substituted groups.
 
 ## V2.2 live Red Dragon size and occlusion verification
 
@@ -4145,48 +4188,51 @@ prove the source presentation.
 
 ## V2.2 live Grey Lord verification
 
-The isolated 3D viewport draws the original F31 Grey Lord front image.
-Verify a live encounter after M11 integration and compare the same
-state with a matching original emulator frame. The GPU probe constructs
-type 26 on an original Rockpile pose.
+Find a natural view of C26 and compare the sleeve edges, belt,
+cowl and palette with matched emulator frames. The original map 0
+MINI group at (0,26) has walls on all three in-bounds sides.
+Current Modern checks use controlled substitutions.
 
 ## V2.2 live Giant Scorpion verification
 
-The isolated 3D viewport draws original F31 Giant Scorpion front/
-side/back/attack images. Verify a live encounter after M11 integration
-and compare matching original emulator frames. Source G0219 uses
-coordinate set 1, whose exact 3D vertical position still needs a
-matched reference; the GPU probe constructs type 0 on a Rockpile pose.
+Check the moving legs, claw tips, sting and G0219 coordinate set 1
+against matched F31 emulator frames. Map 4 checks cover saved groups
+and a diagnostic attack. A naturally triggered attack remains open.
 
-## V2.2 live Swamp Slime verification
+Compare the MINI map 4 view north from (18,4) with a matching emulator
+frame. The closed D2C fake wall covers the D3C field, so the Modern
+viewport now accepts this view. The camera and original group `0x104E`
+were checked with a controlled placement in both editions. Natural
+movement and matching emulator frames remain open. The group is also
+visible from (17,3) looking east.
 
-The isolated 3D viewport draws original F31 Swamp Slime front/attack
-and mirror states. Verify a live encounter after M11 integration and
-compare a matching original emulator frame. The GPU probe constructs
-type 1 on an original Rockpile pose.
+## V2.2 live Slime Devil verification
+
+Compare C01 at rest and attacking with matched emulator frames during
+a natural F31 encounter. Check the map palette, the height of the hands
+and clearance near walls. The original-media probe puts two Slime
+Devils close together in a Rockpile group.
 
 ## V2.2 live Giggler verification
 
-The isolated 3D viewport draws original F31 Giggler front/side/back
-images; source GraphicInfo `0x6198` does not select an attack bitmap.
-Verify a live encounter after M11 integration and compare a matching
-original emulator frame. The GPU probe constructs type 2 on a
-Rockpile pose.
+Compare G590..592 against matched emulator frames during a live chase.
+Review the arm angles, silhouette, ground shadow and changes of stride
+as C02 turns. The MINI map 6 check uses a placed group and a selected
+camera. The front, rear and opposite profile use diagnostic directions.
 
-## V2.2 live Wizard Eye height verification
+## V2.2 live Flying Eye height verification
 
-The isolated 3D viewport draws original F31 Wizard Eye front/attack
-images with source coordinate set 2. Verify a live encounter after M11
-integration and compare a matching original emulator frame to
-calibrate flying height. The GPU probe constructs type 3 on a
-Rockpile pose.
+Compare the C03 wing span, eye height, map palette and tail clearance
+with matched emulator frames during a natural F31 encounter. MINI map
+4 lists C03, but neither edition had a placed C03 group in the initial
+dungeon or MINI. The original-media probe uses a Rockpile group.
 
-## V2.2 live Pain Rat verification
+## V2.2 live Hellhound verification
 
-The isolated 3D viewport draws original F31 Pain Rat front/side/
-back/attack images. Verify a live encounter after M11 integration and
-compare a matching original emulator frame; the constructed Rockpile
-pose places its wide silhouette near a left wall.
+Compare all four C04 poses with matched F31 emulator frames during a
+natural CSB encounter. Check paw contact, the 109-pixel side view near
+walls and the reach of the flame. In the substituted Rockpile group a
+second Hellhound overlaps the first and meets the left wall.
 
 ## V2.2 live cache performance
 
@@ -4367,7 +4413,7 @@ preparation step alone does not establish parity.
 Verify every creature type and animation in live Modern gameplay, including
 overlap and occlusion.
 
-- Review the Bob-authored Ruster, Zytaz and Lord Order in interactive
+- Review the Bob-authored Ruster and Lord Order in interactive
   Modern gameplay. Compare their silhouettes and colors against the
   available original editions. Replace interpreted details where better
   source evidence exists. The remaining types use shared volumetric models
@@ -4379,6 +4425,13 @@ overlap and occlusion.
   faceted gems at close range. Remaining floor objects still use the
   source silhouette path.
 
+## CSB Modern Mummy encounter review
+
+Compare G614 foot placement, front-to-side transitions and G616 fist
+height in an uninterrupted encounter against matched F31E/J frames.
+Check the close-up cloth folds and attack flip as adjacent creatures
+overlap. The original-media tests exercise selected poses separately.
+
 ## CSB Modern Stone Golem encounter review
 
 Review the volumetric Golem during a natural encounter and compare its
@@ -4386,20 +4439,17 @@ front, side, rear and attack poses with matched original frames. The
 original-media GL probe uses a synthetic group substitution. Refine the
 club swing and material detail if the encounter review exposes differences.
 
-Review the Bob-authored Animated Armour during a natural Modern encounter.
-Compare its helmet, paired swords and attack pose with matched original
-frames. The controlled original-media probe uses a substituted group.
+Compare the Animated Armour's stride, sword clearance and attack flip
+during a natural encounter with matched F31 frames. Check the rear
+silhouette, which still reuses the guard pose. Current measurements use
+orthographic projections and a substituted group in the GL probe.
 
 Review the shared Bob Red Dragon in a natural CSB encounter. Compare the
 F31 silhouette, scale markings and attack with a matched emulator frame.
-Review the shared Giant Scorpion's claws, tail and attack in a natural
-encounter against the F31 source views.
-Review the shared Pain Rat, Trolin, Giant Wasp, Oitu, Demon and Lord
-Chaos in natural encounters. Check their active-map colors, scale and
-attack poses against matched source frames.
-Review the shared Giggler, Screamer, Rockpile, Couatl, Vexirk, Magenta
-Worm and Grey Lord against matched F31 frames, including close-up
-materials and source-specific placement.
+Review the shared Oitu in a natural encounter. Check its active-map
+colors, scale and attack pose against matched source frames.
+Review the shared Rockpile, Couatl and Magenta Worm against matched
+F31 frames, including close-up materials and source-specific placement.
 
 Review the Modern C10 sword in a natural CSB encounter. Compare its
 floor placement, blade proportions and palette against matched F31
@@ -4471,9 +4521,10 @@ overrides do not replay simulation changes.
 
 ## CSB Modern door shadow review
 
-Review masked torch shadows in a natural encounter with split, sliding
-and destroyed doors. The controlled source-mask test uses constant UVs.
-Evaluate soft penumbrae and shadows from actors and other cutout geometry.
+Review the nine-sample torch shadows in natural encounters with
+sliding, rising and destroyed doors. Check moving shadows for visible
+steps and compare steep angles and multiple overlapping cutouts.
+Measure sustained cost with volumetric lighting at high resolutions.
 
 ## CSB Modern door edge review
 
@@ -4491,10 +4542,11 @@ remain outside its timing budget.
 ## CSB Modern torch shadow review
 
 Review wall joins and grazing-angle penumbrae in natural torch
-encounters. Door cutouts still use hard source coverage. Actor
-floor shadows use bounded ellipsoids, including elevated bodies. Review
-their silhouettes and flight in natural encounters. Actor shadows on
-walls and physically sampled area-light visibility remain open.
+encounters. Compare the ellipsoid shadows on floors, walls and
+ornaments with detailed creature silhouettes, including natural flight.
+Evaluate sampled area lights and sustained performance with multiple
+nearby torches.
+
 ## CSB F31J inscription framebuffer
 
 Verify a naturally displayed leading-space wrap against Tsugaru.
@@ -4521,6 +4573,12 @@ Existing environment reflections remain available on PBR materials.
 
 
 ## CSB Modern Rockpile live attack review
+
+Check the narrower quarter-cell footprint under movement, especially
+the exposed dark floor edge at (17,5) looking east. Review the dark
+timber, rock shading and orange and white details in the G606 strike.
+The static map 1 view from (18,4) looking south has an obstructed
+sightline. It cannot replace the moving encounter below.
 
 Repeat the natural F31J route in docs/csb/TSUGARU_CAPTURE.md after the
 attack material change. Compare front and attack poses, simultaneous
@@ -4601,11 +4659,10 @@ occlusion and the source palette roles before enabling presentation.
 
 ## CSB Modern Rive attack
 
-The G607 idle and G608 attack models now follow the original light
-fields and attack palette. Verify natural encounters when a dungeon
-containing C08 is available. Review the upper attack strand against
-the ceiling in close views. The controlled F31E/J GPU probes cover
-transitions but do not prove a natural encounter.
+Verify a natural encounter when a dungeon containing C08 is available.
+Review the spacing of the red veil and the depth of the floor lights
+from several distances. The controlled F31E/J probes cover both poses
+and mirror states. The G608 upper strand now clears the ceiling.
 
 ## CSB Modern adaptive resolution performance
 
@@ -4642,10 +4699,10 @@ the moving leaves retain their existing geometry.
 
 ## CSB Modern resolved bloom review
 
-Compare small bright highlights and moving torches against the previous
-display-space bloom at multiple scene scales. The quarter-resolution
-resolve may soften the finest highlights. Measure sustained GPU timings
-on representative hardware and natural scenes before claiming a speedup.
+Review the final glow around moving torches and Vexirk casts during
+adaptive scale changes. The G630 test isolates highlight extraction.
+Check temporal blending and the subsequent quarter-resolution blur
+in natural scenes. Measure sustained GPU timings at 4K and 32:9.
 
 ## CSB F0266 larger projectile chains
 
@@ -4754,7 +4811,9 @@ The ceiling remains visibly foreshortened in the fixed dungeon camera.
 
 ## CSB G541 Vorpal Blade review
 
-Inspect the black blade and pale ridge in natural flight and close views.
+Compare the black lower edge, hooked guard and pale ridge during natural
+throws and close views, including the C21 to C14 transition. The G541
+shadow shares palette index zero with the blade and guard.
 
 ## CSB Modern presenter performance
 
@@ -4773,8 +4832,8 @@ cross-map destinations remain guarded.
 
 ## CSB G529 Sceptre of Lyf review
 
-Inspect the forked setting and reflections at close range and during a
-natural throw. The flight test uses a staged projectile.
+Inspect the forked setting and reflections through the C21 to C14
+transition during a natural throw. The flight test uses a staged projectile.
 
 ## CSB Modern masonry frame review
 
@@ -4782,7 +4841,9 @@ Inspect side returns and lintels at close range in natural wall encounters.
 
 ## CSB G531 Dragon Spit review
 
-Inspect the flared head in close views and natural throws.
+Inspect the flared head in close views and through the C21 to C14 transition
+during natural throws. Review the red tip at column 46 on row 1, which
+G531 shades brown.
 
 ## CSB Modern autofocus review
 
@@ -4791,7 +4852,8 @@ the eye region in natural encounters. The upper-body proxy is bounded.
 
 ## CSB G564 Horn of Fear review
 
-Inspect the opening and surface finish in close views and natural throws.
+Inspect the opening and surface finish in close views and through the C21 to
+C14 transition in natural throws. Review the shading of the raised bands.
 
 ## CSB G530 Wand and Teowand review
 
@@ -4800,3 +4862,324 @@ Inspect the shared shape and distinct inventory colors in natural encounters.
 ## CSB G537 ring review
 
 Inspect the Eye of Time and Stormring during natural throws and close views.
+
+## CSB G581 Firestaff review
+
+Inspect the static flame geometry in close views and natural throws.
+
+## CSB G577 Magnifier review
+
+Inspect the lens and handle in close views and natural throws.
+
+## CSB G576 Lock Picks review
+
+Inspect the leather folds and clasp during natural throws and close views.
+Check C21 to C14 visibility during motion. The controlled D2 flight probe
+showed only 12 to 15 changed pixels.
+
+## CSB G574 Choker review
+
+Inspect the blue setting and the opening in the black band during close
+views and natural throws through the C21 to C14 transition.
+
+## CSB G572 Rabbit's Foot review
+
+Inspect the charm in close views and natural throws.
+
+## CSB G571 Rope review
+
+Inspect the coil in close views and a natural throw through landing.
+
+## CSB G563 Mirror of Dawn review
+
+Inspect the Mirror of Dawn in close views and natural throws. Check the
+glint and grip through the C21 to C14 transition. The G563 black trim at
+(18,5) and (28,11) differs from both modeled projections.
+
+## CSB G557 Moonstone review
+
+Inspect the chain bends and stone reflection during close views and
+natural throws through the C21 to C14 transition.
+
+## CSB G558 pendant review
+
+Inspect the crossed cord and the red stone of both pendants in close views
+and natural throws through the C21 to C14 transition.
+
+## CSB Magical Box visual review
+
+Inspect both settings and handles in close views and natural throws.
+
+## CSB Ashes visual review
+
+Inspect the pile and grain in close views and natural throws. Check
+whether the 53 palette changes at C14 are visible during movement.
+
+## CSB Bones visual review
+
+Inspect rib placement in close views and natural throws.
+
+## CSB Corbum visual review
+
+Review the core colors against G573. Inspect the sparks and facets of
+Corbum and Zokathra in close views and natural throws through C14.
+
+## CSB G514 amulet visual review
+
+Review chain proportions and additional silhouette coverage in close views
+and natural throws.
+
+## CSB F31 new-game follow-up
+
+Investigate the pre-existing broad M11 handoff test crash and failures.
+Verify longer fresh-dungeon routes and natural saves in the emulator.
+
+## CSB adjacent fireball follow-up
+
+Verify lethal bursts and natural combat timing in original-media routes.
+
+## CSB G517 and G561 key visual review
+
+Review both keys in close views and through natural throws.
+
+## CSB adjacent lightning follow-up
+
+Verify lethal lightning and natural encounter timing.
+
+## CSB adjacent poison bolt follow-up
+
+Verify lethal poison and natural encounter timing.
+
+## CSB coin visual review
+
+Review the three stamps in close views and natural throws.
+
+## CSB Modern sloping depth of field review
+
+Review focus transitions across sloped floors and occlusion boundaries
+in natural scenes on physical displays.
+
+## CSB F31 candidate panel follow-up
+
+Complete source-backed slot frames, icons and right-side controls, then
+compare the full candidate panel with Tsugaru captures.
+
+## CSB adjacent poison cloud follow-up
+
+Verify natural cloud timing and lethal effects.
+
+## CSB G505 waterskin review
+
+Inspect the strap and closure in close views and natural throws.
+
+## CSB attacking teleport follow-up
+
+Verify natural attacking-group teleports and lethal outcomes.
+
+## CSB flask visual review
+
+Review glass transmission and natural throws in close views.
+
+## CSB G527 corn review
+
+Inspect leaf depth and natural throws in close views.
+
+## CSB G525 cheese review
+
+Review the wax cap and drips in close views and natural throws.
+
+## CSB F31 cursor follow-up
+
+Extend source cursor ownership beyond the candidate panel and verify
+interactive transitions in the native SDL host.
+
+## CSB G526 apple review
+
+Review leaf depth and natural throws.
+
+## CSB G524 bread review
+
+Review scoring and depth during natural play.
+
+## CSB G569 Worm Round review
+
+Review bore depth and folds during natural throws.
+
+## CSB G570 Screamer Slice review
+
+Review thickness and dimples during natural play.
+
+## CSB G504 Shank review
+
+Review the joint depth and natural throws.
+
+## CSB G565 Dragon Steak review
+
+Review reverse, depth and natural throws.
+
+## CSB loose gem review
+
+Review cut depth and natural throws for all three gems.
+
+## CSB round flask review
+
+Review surface finish and natural poses.
+
+## CSB G570 distance transition
+
+Review natural movement across the detail threshold and measure sustained
+frame times in crowded 4K and 32:9 scenes.
+
+## CSB G569 distance transition
+
+Review natural transitions and sustained 4K and 32:9 frame times.
+
+## CSB G527 distance transition
+
+Review natural transitions and sustained frame times on 4K and 32:9.
+
+## CSB G525 distance transition
+
+Review natural transitions and sustained frame times.
+
+## CSB G565 distance transition
+
+Review natural transitions and sustained frame times.
+
+## CSB G498 chest distance transition
+
+Review natural side views and sustained frame times.
+
+## CSB G504 distance transition
+
+Review natural throws and sustained frame times.
+
+## CSB Modern panoramic framebuffer review
+
+Measure sustained frame times on physical 4K and 32:9 displays with the
+adaptive scaler and effects enabled.
+
+## CSB G526 apple distance transition
+
+Review natural throws and leaf depth, and measure sustained frame times.
+
+## CSB G524 bread distance transition
+
+Review natural throws and crust depth, and measure sustained frame times.
+
+## CSB Modern high-resolution throughput
+
+The integrated GPU benchmark remains below 60 fps at 70% scene scale.
+Profile the scene and post passes separately on discrete and integrated GPUs,
+then measure sustained gameplay with the HUD and presentation enabled.
+
+## CSB G566/G567 distance transition
+
+Review natural throws and closure detail, and measure sustained frame times.
+
+## CSB G505 distance transition
+
+Review strap and closure during natural throws and measure sustained frame times.
+
+## CSB cross-map scent tracking
+
+Verify natural monster tracking after a party crosses a pit or teleporter.
+The controlled F31E fixture covers scent updates only.
+
+## CSB G540 distance review
+
+Inspect the gaps between ribs and the ends of long bones during natural
+throws across C14. Compare the remaining 65 silhouette differences with
+the original floor graphic before adjusting the thinner shafts.
+
+## CSB G549 distance review
+
+Inspect the spur and bark of the Stick during natural throws across
+C14, especially when the branch is nearly edge-on.
+
+## CSB Rock and Flamitt flight review
+
+Review natural throws and close-up rotation against the source aspects.
+
+## CSB G511 distance review
+
+Compare the G479 guard tips and pommel with the 25 differing silhouette
+samples. Check the five grip wraps in natural motion across C14.
+
+## CSB G542 distance review
+
+Inspect the six remaining silhouette differences and the bark near the
+knot as the club turns in natural flight across C14.
+
+## CSB F0266 remaining crossings
+
+Extend source-backed tests to multiple projectiles, non-kinetic impacts and non-corridor crossings. Review natural encounters.
+
+- Review floor and ceiling stability during continuous movement in Tsugaru-matched views, including wide and 4K output. The floor regression currently covers one fixed pose.
+
+
+## CSB G543 distance review
+
+Compare the 31 remaining outline differences along the head and haft
+with the original G543 image. Review the pale patches in natural flight.
+
+- Measure sustained shared-output adaptive scaling and transitions at 4K and 32:9 on physical GPUs.
+
+
+## CSB G548 distance review
+
+Compare the four blade widths with the 58 differing G481 silhouette
+samples. Check edge visibility during natural throws across C14.
+
+- Profile the remaining 4K post-processing cost on integrated and discrete GPUs. The local controlled corridor still exceeds 16.7 ms at 70 percent scene scale.
+
+
+## CSB G547 distance review
+
+Inspect the dark sample at column 23 under the vanes and the visibility
+of the needle in natural combat across C14.
+
+
+## CSB G515 distance review
+
+Inspect the seven feather stripes and silver point in natural arrow
+flight at the C14 transition, especially in the narrow G454 view.
+
+
+## CSB G545 distance review
+
+Compare the seven remaining outline differences with the original
+G545 head, nock and feathers. Check natural flight across C14.
+
+## CSB scaled scene resolve review
+
+Review temporal stability and fine detail during natural movement at 70
+percent scale on 4K and 32:9 displays. The focused shader test covers
+bounded contrast and chroma, and the controlled corridor timing covers
+one local GPU and scene.
+
+## CSB Giggler magic-map panel selection
+
+Verify the F0193 magic-map-panel branch and its random hand selection against
+a naturally reached encounter. The queued original-media test covers the
+normal action-hand path and possession ordering.
+
+## CSB Modern geometry reuse profiling
+
+Measure end-to-end frame times during continuous movement and door
+animation at 4K and 32:9. The current CPU measurement covers stationary
+scene preparation only.
+
+## CSB G536 natural flight review
+
+Compare the Flamitt's cuff, thumb and embers during natural throws and
+oblique views against Tsugaru.
+
+Measure static GPU upload savings and byte-comparison cost during
+continuous movement and planar reflection at 4K and 32:9.
+
+Verify the invalid-query fallback with a live shared SDL window on
+drivers that report unusable elapsed times.
+
+Compare G520 Mace bevels and shaft highlights during natural throws and
+oblique views against Tsugaru.

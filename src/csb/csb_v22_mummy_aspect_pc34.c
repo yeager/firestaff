@@ -30,47 +30,51 @@ int csb_v22_mummy_aspect_for_group_pc34(
 
 int csb_v22_rockpile_aspect_for_group_pc34(
     const CSB_V22_SceneThing *group, int creature_index,
-    CSB_V22_F31_RockpileAspect *out_aspect)
+    CSB_V22_F31_RockpileAspect *out_aspect, int *out_mirror)
 {
     CSB_V1_FmtownsF0115AspectPlan plan;
     int direction;
-    if (!group || !out_aspect || group->type != 4 ||
+    if (!group || !out_aspect || !out_mirror || group->type != 4 ||
         group->creature_type != 7 || !group->active_group_resolved ||
         group->creature_count < 1 || group->creature_count > 4 ||
         creature_index < 0 || creature_index >= group->creature_count)
         return 0;
     direction = (group->active_directions >> (creature_index * 2)) & 3;
     /* ReDMCSB DUNGEON.C G0243 MEDIA720:688 has Rockpile GraphicInfo
-     * 0x0220 (attack, no side/back). F0115:5319-5394 chooses its image. */
+     * 0x0220 (attack, no side/back). F0115:5319-5394 chooses its image.
+     * F0115:5466 flips the attack independently of the front flip flag. */
     plan = csb_v1_fmtowns_f0115_aspect_plan(
         0x0220, direction, direction,
         group->active_aspects[creature_index]);
-    if (plan.bitmap_offset < 0 || plan.bitmap_offset > 1 || plan.mirror)
+    if (plan.bitmap_offset < 0 || plan.bitmap_offset > 1)
         return 0;
     *out_aspect = (CSB_V22_F31_RockpileAspect)plan.bitmap_offset;
+    *out_mirror = plan.mirror != 0;
     return 1;
 }
 
 int csb_v22_screamer_aspect_for_group_pc34(
     const CSB_V22_SceneThing *group, int creature_index,
-    CSB_V22_F31_ScreamerAspect *out_aspect)
+    CSB_V22_F31_ScreamerAspect *out_aspect, int *out_mirror)
 {
     CSB_V1_FmtownsF0115AspectPlan plan;
     int direction;
-    if (!group || !out_aspect || group->type != 4 ||
+    if (!group || !out_aspect || !out_mirror || group->type != 4 ||
         group->creature_type != 6 || !group->active_group_resolved ||
         group->creature_count < 1 || group->creature_count > 4 ||
         creature_index < 0 || creature_index >= group->creature_count)
         return 0;
     direction = (group->active_directions >> (creature_index * 2)) & 3;
     /* ReDMCSB DUNGEON.C G0243:685 gives Screamer GraphicInfo 0x0020;
-     * DUNVIEW.C F0115:5319-5394 selects its front/attack aspect. */
+     * DUNVIEW.C F0115:5319-5394 selects its front/attack aspect.
+     * F0115:5466 can mirror G604 even when G603 cannot flip. */
     plan = csb_v1_fmtowns_f0115_aspect_plan(
         0x0020, direction, direction,
         group->active_aspects[creature_index]);
-    if (plan.bitmap_offset < 0 || plan.bitmap_offset > 1 || plan.mirror)
+    if (plan.bitmap_offset < 0 || plan.bitmap_offset > 1)
         return 0;
     *out_aspect = (CSB_V22_F31_ScreamerAspect)plan.bitmap_offset;
+    *out_mirror = plan.mirror != 0;
     return 1;
 }
 

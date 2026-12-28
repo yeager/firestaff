@@ -8,6 +8,10 @@
 
 
 static CSB_V22_GLPresenter s_csb_v22_presenter;
+static float *s_hdr_pixels;
+static size_t s_hdr_capacity;
+static void *s_hdr_session;
+static float s_hdr_headroom;
 /* The shared session is separate from the CPU fallback. A wrapped SDL
  * texture is released before its producer is closed. */
 static struct {
@@ -125,9 +129,15 @@ static int s_csb_v22_level, s_csb_v22_x, s_csb_v22_y, s_csb_v22_dir;
 
 void M11_CsbV22Present_Close(void)
 {
+    M11_Render_ReleaseCsbHdr();
     M11_CsbV22Wide_Close();
     close_shared();
     csb_v22_gl_presenter_close(&s_csb_v22_presenter);
+    free(s_hdr_pixels);
+    s_hdr_pixels = NULL;
+    s_hdr_capacity = 0;
+    s_hdr_session = NULL;
+    s_hdr_headroom = 0.0f;
     s_csb_v22_last_pose_valid = 0;
     s_csb_v22_was_shared = 0;
     s_csb_v22_unavailable_profile = NULL;
@@ -164,6 +174,7 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
     const CSB_V1_BootProfile *profile;
     const CSB_V1_RuntimeProfile *runtime;
     int discontinuity, quads, scale;
+    float hdr_headroom;
 
     /* F31 owns the source page and palette. Startup, utility and ending
      * pages keep their native presentation. The bridge replaces only C007. */
@@ -205,6 +216,32 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
         s_csb_v22_dir != runtime->party_dir;
     M11_Render_SetV2PresentationActive(0);
     M11_Render_SetModernPresentationActive(0);
+    hdr_headroom = M11_Render_CsbHdrHeadroom();
+    /* Wide output owns its HDR session; use SDR for a source-framed fallback. */
+    if (M11_CsbV22Wide_Requested()) hdr_headroom = 0.0f;
+    if (s_csb_v22_presenter.bridge.session.state &&
+        (s_csb_v22_presenter.profile != profile ||
+         s_csb_v22_presenter.runtime != runtime ||
+         s_csb_v22_presenter.graphics != profile->fmtowns_graphics_bytes ||
+         s_csb_v22_presenter.executable != profile->fmtowns_executable_bytes ||
+         s_csb_v22_presenter.bridge.scale != scale))
+        M11_Render_ReleaseCsbHdr();
+    if (s_hdr_session != s_csb_v22_presenter.bridge.session.state) {
+        s_hdr_session = NULL;
+        s_hdr_headroom = 0.0f;
+    }
+    if (s_csb_v22_presenter.bridge.session.state &&
+        s_csb_v22_presenter.profile == profile &&
+        s_csb_v22_presenter.runtime == runtime &&
+        s_csb_v22_presenter.graphics == profile->fmtowns_graphics_bytes &&
+        s_csb_v22_presenter.executable == profile->fmtowns_executable_bytes &&
+        s_csb_v22_presenter.bridge.scale == scale && hdr_headroom != s_hdr_headroom) {
+        if (csb_v22_gl_session_set_hdr_output(&s_csb_v22_presenter.bridge.session, hdr_headroom)) {
+            s_hdr_session = s_csb_v22_presenter.bridge.session.state;
+            s_hdr_headroom = hdr_headroom;
+            discontinuity = 1;
+        }
+    }
     if (M11_CsbV22Wide_Requested()) {
         close_shared();
         if (M11_CsbV22Wide_Draw(view,profile,runtime,
@@ -217,7 +254,7 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
          * presenter. Avoid reopening a second shared session each frame. */
     } else {
         M11_CsbV22Wide_Close();
-        if (draw_shared(profile, runtime, page_palette, view->csbFmtownsDungeonRegistersRgb6,
+        if (!s_hdr_headroom && draw_shared(profile, runtime, page_palette, view->csbFmtownsDungeonRegistersRgb6,
                         indexed, scale, discontinuity || !s_csb_v22_was_shared,
                         view->endgameDoNotDrawFluxcages)) {
             s_csb_v22_was_shared = 1;
@@ -231,7 +268,15 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
             view->endgameDoNotDrawFluxcages, profile, runtime,
             (const uint8_t (*)[3])page_palette, view->csbFmtownsDungeonRegistersRgb6,
             indexed, M11_FB_BYTES, M11_FB_WIDTH, NULL, 0, 0,
-            &quads)) {
+            &quads) &&
+        !(s_hdr_headroom && s_hdr_session == s_csb_v22_presenter.bridge.session.state &&
+          csb_v22_gl_session_set_hdr_output(&s_csb_v22_presenter.bridge.session, 0.0f) &&
+          (s_hdr_headroom = 0.0f, 1) &&
+          csb_v22_gl_presenter_draw_with_endgame_flag(
+            &s_csb_v22_presenter, 1, scale, 1,
+            view->endgameDoNotDrawFluxcages, profile, runtime,
+            (const uint8_t (*)[3])page_palette, view->csbFmtownsDungeonRegistersRgb6,
+            indexed, M11_FB_BYTES, M11_FB_WIDTH, NULL, 0, 0, &quads))) {
         /* A rejected scene with an open session can be retried on the next
          * source frame. Only suppress repeated context creation failures. */
         if (!s_csb_v22_presenter.bridge.session.state) {
@@ -243,6 +288,33 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
     }
     M11_Render_SetV2PresentationActive(0);
     M11_Render_SetModernPresentationActive(0);
+    if (s_hdr_headroom && s_hdr_session == s_csb_v22_presenter.bridge.session.state) {
+        size_t count = (size_t)224 * scale * 136 * scale * 4;
+        int ox, oy;
+        if (count > s_hdr_capacity) {
+            M11_Render_ReleaseCsbHdr();
+            float *pixels = realloc(s_hdr_pixels, count * sizeof(*pixels));
+            if (pixels) {
+                s_hdr_pixels = pixels;
+                s_hdr_capacity = count;
+            }
+        }
+        csb_v1_boot_viewport_origin_pc34(profile, &ox, &oy);
+        if (count <= s_hdr_capacity && ox >= 0 && oy >= 0 &&
+            csb_v22_gl_session_read_hdr(&s_csb_v22_presenter.bridge.session, s_hdr_pixels, count) &&
+            M11_Render_PresentCsbHdr(s_csb_v22_presenter.bridge.page_rgba,
+                320 * scale, 200 * scale, s_hdr_pixels, 224 * scale, 136 * scale,
+                ox * scale, oy * scale)) goto presented;
+        /* Restore the byte readback and redraw this frame before SDR fallback. */
+        if (!csb_v22_gl_session_set_hdr_output(&s_csb_v22_presenter.bridge.session, 0.0f))
+            return 0;
+        s_hdr_headroom = 0.0f;
+        if (!csb_v22_gl_presenter_draw_with_endgame_flag(
+                &s_csb_v22_presenter, 1, scale, 1,
+                view->endgameDoNotDrawFluxcages, profile, runtime,
+                (const uint8_t (*)[3])page_palette, view->csbFmtownsDungeonRegistersRgb6,
+                indexed, M11_FB_BYTES, M11_FB_WIDTH, NULL, 0, 0, &quads)) return 0;
+    }
     if (M11_Render_PresentRGBA(s_csb_v22_presenter.bridge.page_rgba, 320 * scale, 200 * scale) != M11_RENDER_OK) {
         s_csb_v22_last_pose_valid = 0;
         return 0;

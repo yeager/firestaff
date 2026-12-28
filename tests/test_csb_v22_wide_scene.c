@@ -1,3 +1,4 @@
+#include "csb_v1_boot.h"
 #include "csb_v22_wide_scene.h"
 #include "csb_v22_source_projection.h"
 
@@ -8,6 +9,35 @@
 static CSB_V22_WideScene scene;
 static CSB_V22_WideDrawPacket reference;
 static CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT];
+static CSB_V22_WideScene cached_scene;
+static CSB_V22_WideGeometryCache geometry_cache;
+
+static int check_cached_frame(CSB_V1_RuntimeProfile *runtime, int width, int height,
+    const CSB_V1_F31DoorFrame *doors, int expected_reuse)
+{
+    if (!csb_v22_wide_scene_prepare_frame_cached(runtime,width,height,rects,
+            &cached_scene,doors,&geometry_cache) ||
+        geometry_cache.reused!=expected_reuse ||
+        !csb_v22_wide_scene_prepare_frame(runtime,width,height,rects,&scene,doors))
+        return 0;
+    return cached_scene.valid && cached_scene.unresolved_groups==scene.unresolved_groups &&
+        !memcmp(&cached_scene.snapshot,&scene.snapshot,sizeof(scene.snapshot)) &&
+        !memcmp(&cached_scene.cells,&scene.cells,sizeof(scene.cells)) &&
+        cached_scene.mesh.quad_count==scene.mesh.quad_count &&
+        !memcmp(cached_scene.mesh.quads,scene.mesh.quads,
+            (size_t)scene.mesh.quad_count*sizeof(scene.mesh.quads[0])) &&
+        cached_scene.packet.vertex_count==scene.packet.vertex_count &&
+        cached_scene.packet.wall_count==scene.packet.wall_count &&
+        !memcmp(cached_scene.packet.vertices,scene.packet.vertices,
+            (size_t)scene.packet.vertex_count*CSB_V22_DRAW_VERTEX_FLOATS*sizeof(float)) &&
+        !memcmp(cached_scene.packet.walls,scene.packet.walls,
+            (size_t)scene.packet.wall_count*sizeof(scene.packet.walls[0])) &&
+        cached_scene.things.count==scene.things.count &&
+        !memcmp(cached_scene.things.items,scene.things.items,
+            (size_t)scene.things.count*sizeof(scene.things.items[0])) &&
+        !memcmp(cached_scene.things.cell_indices,scene.things.cell_indices,
+            (size_t)scene.things.count*sizeof(scene.things.cell_indices[0]));
+}
 
 int main(int argc, char **argv)
 {
@@ -68,6 +98,37 @@ int main(int argc, char **argv)
                 return 1;
         }
     }
+    /* Compare cached and uncached original geometry through source mutations.
+     * The live Thing pass must still run when the geometry is reused. */
+    {
+        CSB_V1_F31DoorFrame doors={0,17,6,1,{0},{0}};
+        size_t off=dungeon.level_offsets[0]+18*dungeon.level_heights[0]+6;
+        uint8_t raw=dungeon.raw_data[off];
+        int set=dungeon.map_door_set0[0];
+        runtime->current_level=0; runtime->party_x=17; runtime->party_y=6;
+        runtime->party_dir=1;
+        if (!check_cached_frame(runtime,16,9,&doors,0) ||
+            !check_cached_frame(runtime,16,9,&doors,1)) return 1;
+        doors.flip[0]=1;
+        if (!check_cached_frame(runtime,16,9,&doors,0) ||
+            !check_cached_frame(runtime,16,9,&doors,1)) return 1;
+        dungeon.raw_data[off]=(uint8_t)((raw&~7u)|2u);
+        if (!check_cached_frame(runtime,16,9,&doors,0) ||
+            !check_cached_frame(runtime,16,9,&doors,1)) return 1;
+        dungeon.map_door_set0[0]=(set+1)&3;
+        if (!check_cached_frame(runtime,16,9,&doors,0)) return 1;
+        rects[0].u0=0.2f;
+        if (!check_cached_frame(runtime,16,9,&doors,0)) return 1;
+        rects[0].u0=0.1f;
+        dungeon.raw_data[off]=raw; dungeon.map_door_set0[0]=set;
+        if (!check_cached_frame(runtime,32,9,&doors,0) ||
+            !check_cached_frame(runtime,32,9,&doors,1)) return 1;
+        if (!csb_v22_wide_scene_prepare_full(runtime,32,9,rects,&cached_scene) ||
+            !check_cached_frame(runtime,32,9,&doors,0)) return 1;
+        if (csb_v22_wide_scene_prepare_frame_cached(NULL,32,9,rects,&cached_scene,
+                &doors,&geometry_cache) || geometry_cache.valid || cached_scene.valid ||
+            !check_cached_frame(runtime,32,9,&doors,0)) return 1;
+    }
     /* D1C, D2C and D3C of the same original gate at (18,6). Validate
      * the clear span between jambs and that the masked shadow follows it. */
     runtime->current_level = 0;
@@ -90,6 +151,74 @@ int main(int argc, char **argv)
         }
         if (found != 1) return 1;
     }
+    /* Keep the original vertical prison gate first. Then substitute
+     * the other three sets to check that only Ra can reflect.
+     * C3791..3, C3761..3 and C3731..3 use inclusive bottom anchors. */
+    {
+        static const int rows[3][3] = {{23,45,67}, {17,32,47}, {11,21,31}};
+        static const int heights[] = {88,61,38};
+        size_t offset = dungeon.level_offsets[0] + 18*dungeon.level_heights[0] + 6;
+        uint8_t raw = dungeon.raw_data[offset];
+        if (raw != 0x94 || dungeon.map_door_set0[0] != 0) return 1;
+        for (int set = 0; set <= 3; ++set) for (int depth = 1; depth <= 3; ++depth) {
+            dungeon.map_door_set0[0] = set;
+            runtime->party_x = 18 - depth;
+            for (int state = 1; state <= 3; ++state) {
+                int faces = 0, masks = 0, mask_index = -1;
+                float fraction = (float)rows[depth-1][state-1] / heights[depth-1];
+                float top_v = (float)(rows[depth-1][state-1]-1) / (heights[depth-1]-1);
+                dungeon.raw_data[offset] = (uint8_t)((raw & ~7) | state);
+                if (!csb_v22_wide_scene_prepare_full(runtime, 16, 9, rects, &scene))
+                    return 1;
+                for (int i = 0; i < scene.mesh.quad_count; ++i) {
+                    const CSB_V22_MeshQuad *q = &scene.mesh.quads[i];
+                    const CSB_V22_WideCell *cell = &scene.cells.cells[q->source_square];
+                    if (cell->depth != depth || cell->lateral ||
+                        q->surface != CSB_V22_MESH_DOOR) continue;
+                    if (q->door_set != set) return 1;
+                    ++faces;
+                    for (int j = 0; j < 4; ++j) {
+                        const CSB_V22_MeshVertex *v = &q->vertices[j];
+                        if (fabsf(v->y - (v->v > 0 ? 1 : 1 - fraction)) > 1e-5f ||
+                            fabsf(v->v - (v->v > 0 ? top_v : 0)) > 1e-5f)
+                            return 1;
+                    }
+                }
+                for (int i = 0; i < scene.packet.wall_count; ++i) {
+                    const CSB_V22_DrawWall *wall = &scene.packet.walls[i];
+                    if (!wall->masked || fabsf(wall->z0 + depth) > 0.05f ||
+                        wall->x0 * wall->x1 >= 0.0f) continue;
+                    ++masks;
+                    mask_index = i;
+                    if (fabsf(wall->bottom - (1 - fraction)) > 1e-5f ||
+                        wall->top != 1 || fabsf(wall->v0 - 0.1f) > 1e-5f ||
+                        fabsf(wall->v1 - (0.1f + 0.8f*top_v)) > 1e-5f)
+                        return 1;
+                }
+                if (faces != 6 || masks != 1) return 1;
+                /* The shadow uses the same reflected source rows. A pose
+                 * or state change invalidates the previous F0128 page. */
+                for (int stale = 0; stale <= 2; ++stale) {
+                    CSB_V1_F31DoorFrame frame = {0,18-depth,6,1,{0},{0}};
+                    frame.flip[depth-1] = 3;
+                    frame.state[depth-1] = (uint8_t)(state + (stale == 1));
+                    if (stale == 2) ++frame.x;
+                    if (!csb_v22_wide_scene_prepare_frame(runtime, 16, 9, rects,
+                            &scene, &frame) || mask_index >= scene.packet.wall_count)
+                        return 1;
+                    const CSB_V22_DrawWall *wall = &scene.packet.walls[mask_index];
+                    float start = stale || set != 3 ? 0.1f : 0.9f;
+                    float end = stale || set != 3 ? 0.9f : 0.1f;
+                    if (!wall->masked || fabsf(wall->u0 - start) > 1e-5f ||
+                        fabsf(wall->u1 - end) > 1e-5f || fabsf(wall->v0 - start) > 1e-5f ||
+                        fabsf(wall->v1 - (start + (end-start)*top_v)) > 1e-5f)
+                        return 1;
+                }
+            }
+        }
+        dungeon.raw_data[offset] = raw;
+        dungeon.map_door_set0[0] = 0;
+    }
     if (dungeon.level_count > 1) {
         runtime->current_level = 1;
         runtime->party_x = 2; runtime->party_y = 10; runtime->party_dir = 3;
@@ -97,6 +226,8 @@ int main(int argc, char **argv)
         for (int i = 0; i < scene.things.count; ++i)
             if (scene.things.items[i].type == 4) { group = i; break; }
         if (group < 0 || scene.unresolved_groups < 1) return 1;
+        if (!check_cached_frame(runtime,32,9,NULL,0) ||
+            !check_cached_frame(runtime,32,9,NULL,1)) return 1;
         {
             const CSB_V22_SceneThing thing = scene.things.items[group];
             CSB_V1_RuntimeActiveGroupState *active = &runtime->active_group_state[0];
@@ -107,6 +238,9 @@ int main(int argc, char **argv)
             active->map_x = thing.map_x; active->map_y = thing.map_y;
             active->cells = 0xff;
             runtime->active_group_state_count = 1;
+            if (!check_cached_frame(runtime,32,9,NULL,1) ||
+                !cached_scene.things.items[group].active_group_resolved ||
+                cached_scene.things.items[group].active_cells != 0xff) return 1;
             if (!csb_v22_wide_scene_prepare(runtime, 32, 9, rects, &scene) ||
                 !scene.things.items[group].active_group_resolved ||
                 scene.things.items[group].active_cells != 0xff) return 1;

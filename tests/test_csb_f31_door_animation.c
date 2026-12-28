@@ -43,6 +43,7 @@ int main(void)
         receipt.blitCount <= receipt.frameCount) return 2;
     door[2] = 0x20;
     (void)csb_v1_viewport_draw_f31_door_panel_pc34(cfg, door, 4, DM1_VIEW_DOOR_BUTTON_D1C);
+    if (cfg->ra_state[0] != 4 || cfg->ra_flip[0] != random4) ++failures;
     if (rng != expected_rng) { fprintf(stderr, "animated door RNG was not consumed\n"); ++failures; }
     for (int i = receipt.frameCount; i < receipt.blitCount; ++i) {
         const DM1_CenterDoorBlitPc34 *b = &receipt.blits[i];
@@ -64,6 +65,9 @@ done:
     dungeon->map_door_set0[0] = 0;
     (void)csb_v1_viewport_draw_f31_door_panel_pc34(cfg, door, 4, DM1_VIEW_DOOR_BUTTON_D1C);
     if (rng != 123) ++failures;
+    cfg->viewport_pixels = NULL;
+    csb_v1_viewport_render_frame(cfg, 0, 0, 0);
+    if (cfg->ra_state[0] || cfg->ra_flip[0]) ++failures;
     free(page); free(dungeon); free(runtime); free(cfg);
     return failures ? 1 : 0;
 }

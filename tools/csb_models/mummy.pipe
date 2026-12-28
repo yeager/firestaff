@@ -1,41 +1,72 @@
-# CSB Modern Mummy. The F31 front, side, back and attack views guide
-# proportions and bandaging. Bob uses Z-up coordinates and faces -Y.
+# CSB Mummy. ReDMCSB DUNVIEW.C G0219:1637 and DEFS.H M618:2392 give
+# G613-616. Use Bob Z-up with forward reach along -Y. Adapt the shared
+# details/10-mummy.pipe wrist guides and turned linen edges to F31.
 attack = 0
+walk = 0
+rear = 0
+def pose(front,side,back,strike) = strike if attack else (side if walk else (back if rear else front))
 def oval(x, y, z, p) = icosphere(1, 1) | scale(x, y, z) | move(p[0], p[1], p[2])
 def small(x, y, z, p) = icosphere(1, 0) | scale(x, y, z) | move(p[0], p[1], p[2])
 def mixpoint(a, b, t) = (a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t)
-def sleeve(s, t) = tube([mixpoint(arm(s)[1], arm(s)[2], t),
-                        mixpoint(arm(s)[1], arm(s)[2], t+0.07)],
-                       [0.072-0.012*t, 0.072-0.012*t], segs=8)
-def band(r, z, tilt) = cone(r, r, 0.022, segs=10) | scale(1, 0.70, 1) | rot(0, tilt, 0) | move(0, 0, z)
-def arm(s) = [(s*0.18, -0.025, 1.40),
-              (s*0.30, -0.12, 1.62 if attack else 1.18),
-              (s*0.37, -0.24 if attack else -0.32, 1.84 if attack else 1.13)]
-def leg(s) = [(s*0.095, 0, 0.92),
-              (s*0.11, -0.10 if s < 0 else 0.06, 0.51),
-              (s*0.11, -0.20 if s < 0 else 0.17, 0.12)]
+# G614 separates the reaching hands in height. G615 shows the
+# elbows on either side of the torso. G616 raises both wrapped fists.
+def arm(s) = [(s*0.205,0.12*walk,1.385),
+    (s*pose(0.282,0.272,0.3,0.439),pose(-0.109,-0.109,-0.09,-0.163),
+        pose(1.158,(1.209 if s<0 else 1.109),1.14,1.474)),
+    (s*pose(0.465,0.298,0.253,0.493)-0.02*attack,pose(-0.325,-0.355,-0.344,-0.306),
+        pose((1.045 if s<0 else 0.965),(1.235 if s<0 else 1.01),1.116,1.736))]
+def leg(s) = [(s*0.119+0.023-0.045*attack, 0.161*walk, 0.926),
+    (s*0.138+0.024-0.051*attack, pose((-0.114 if s<0 else 0.078),
+        (0.173 if s<0 else -0.139),0.083*s,0.053*s),0.503),
+    (s*0.135+0.024-0.051*attack, pose((-0.155 if s<0 else 0.143),
+        (0.405 if s<0 else -0.139),0.147*s,0.032*s),
+        pose((0.097 if s<0 else 0.19),(0.21 if s<0 else 0.097),0.1,0.097))]
+def foot(s) = small(0.106,0.153,0.081,(0,-0.053,-0.019))
+    | rot(43 if walk and s<0 else 0,0,0) | move(leg(s)[2][0],leg(s)[2][1],leg(s)[2][2])
+# Offset the torso behind the planted foot in profile.
+_drift = -0.023 if attack else 0.034
+_bend = 0.162*walk
+_face = _bend-0.067+0.05*walk
 _body = join(
-  oval(0.20, 0.135, 0.30, (0, -0.015, 1.22)),
-  oval(0.17, 0.13, 0.16, (0, 0, 0.91)),
-  oval(0.145, 0.14, 0.19, (0, -0.055, 1.63)),
-  [tube(arm(s), [0.087, 0.07, 0.058], segs=8) for s in (-1, 1)],
-  [small(0.065, 0.065, 0.09, arm(s)[2]) for s in (-1, 1)],
-  [tube(leg(s), [0.10, 0.078, 0.065], segs=8) for s in (-1, 1)],
-  [small(0.075, 0.14, 0.065, (s*0.11, leg(s)[2][1]-0.06, 0.07))
-   for s in (-1, 1)])
+  oval(0.239,0.191,0.346,(_drift,_bend,1.215)),
+  oval(0.232,0.164,0.18,(_drift,_bend,0.929)),
+  oval(0.153,0.153,0.184,(_drift,_face,1.63)),
+  [tube(arm(s), [0.115, 0.083, 0.059], segs=8) for s in (-1, 1)],
+  [small(0.092,0.09,0.113 if attack else 0.08,arm(s)[2]) for s in (-1, 1)],
+  [tube(leg(s), [0.124, 0.102, 0.076], segs=8) for s in (-1, 1)],
+  [foot(s) for s in (-1,1)],
+  [small(0.109,0.113,0.108,leg(s)[1]) for s in (-1,1)])
 cloth = _body | mat("mummy_cloth", color="#a6a29a")
+# Inner edges sink into the body. Stagger the outer folds so that the
+# linen crosses the chest on alternating diagonals.
+def edge(y,z,w,d,p,t) = [(_drift+w*cos(a),y+d*sin(a),
+    z+p*cos(a)+t*sin(a)+0.004*sin(3*a+17*z)) for a in [i*pi/5 for i in range(10)]]
+def wind(y,z,w,d,p,t,h) = loft([
+    edge(y,z-h,w*0.79,d*0.78,p,t),edge(y,z-h+0.012,w,d,p,t),
+    edge(y,z+h-0.010,w*0.985,d*0.975,p,t),edge(y,z+h,w*0.78,d*0.8,p,t)])
+def sleeve(s,t) = tube([mixpoint(arm(s)[1],arm(s)[2],t),
+                       mixpoint(arm(s)[1],arm(s)[2],t+0.14)],
+                       [0.09-0.024*t,0.087-0.024*t],segs=8)
 wraps = join(
-  [band(r, z, tilt) for r,z,tilt in
-   [(0.15,0.96,9),(0.17,1.04,-10),(0.19,1.13,10),(0.20,1.23,-10),
-    (0.20,1.33,9),(0.17,1.42,-8),(0.145,1.56,6),(0.145,1.66,-7),
-    (0.12,1.76,5)]],
-  [sleeve(s, t) for s in (-1, 1) for t in (0.12, 0.38, 0.64, 0.86)],
+  wind(_face,1.714,0.151,0.153,0.012,0.003,0.031),
+  wind(_face,1.571,0.156,0.16,-0.012,-0.004,0.037),
+  wind(_bend,1.397,0.212,0.173,-0.048,0.021,0.041),
+  wind(_bend,1.271,0.248,0.186,0.069,-0.012,0.043),
+  wind(_bend,1.104,0.238,0.178,-0.038,-0.014,0.039),
+  wind(_bend,0.945,0.239,0.175,0.043,0.019,0.039),
+  [tube([mixpoint(arm(s)[0],arm(s)[1],t),
+         mixpoint(arm(s)[0],arm(s)[1],t+0.103)],
+        [0.124-0.026*t,0.121-0.026*t],segs=8)
+   for s in (-1,1) for t in (0.25,0.65)],
+  [sleeve(s,t) for s in (-1,1) for t in (0.16,0.49,0.78)],
   [tube([mixpoint(leg(s)[segment], leg(s)[segment+1], t),
-         mixpoint(leg(s)[segment], leg(s)[segment+1], t+0.06)],
-        [0.10-0.017*segment-0.017*t, 0.10-0.017*segment-0.017*t], segs=8)
-   for s in (-1, 1) for segment in (0, 1) for t in (0.25, 0.6)]
+         mixpoint(leg(s)[segment], leg(s)[segment+1], t+0.1)],
+        [0.132-0.022*segment-0.023*t,0.13-0.022*segment-0.023*t],segs=8)
+   for s in (-1,1) for segment in (0,1) for t in (0.25,0.63)]
 ) | mat("mummy_wrap", color="#d0ccc1")
-eyes = join([icosphere(1, 1) | scale(0.037, 0.023, 0.025) |
-             rot(0, s*12, 0) | move(s*0.055, -0.193, 1.65)
-             for s in (-1, 1)]) |
+# F31E and F31J G616 both show a small dark mouth under the eye slits.
+_mouth = small(0.028,0.024,0.034,(_drift,_face-0.139,1.534))
+_eyes = join([small(0.039,0.024,0.025,(0,0,0)) | rot(0,s*12,0)
+             | move(_drift+s*0.06,_face-0.14,1.654) for s in (-1,1)])
+eyes = (join(_eyes,_mouth) if attack else _eyes) |
        mat("mummy_eyes", color="#302824")

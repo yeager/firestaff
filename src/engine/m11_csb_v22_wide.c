@@ -1,6 +1,7 @@
 #include "m11_csb_v22_wide.h"
 #include "csb_v22_wide_present.h"
 #include "csb_v22_gl_viewport.h"
+#include "csb_v22_gl_session.h"
 #include "csb_v22_dynamic_scale.h"
 #include "csb_v22_gpu_timer.h"
 #include "render_sdl_m11.h"
@@ -25,7 +26,33 @@ static struct {
     CSB_V22_DynamicScale dynamic;
     CSB_V22_GpuTimer timer;
     SDL_GLContext timer_context;
+    CSB_V22_GLSession hdr_session;
+    CSB_V22_WideFrame hdr_frame;
+    float *hdr_pixels;
+    uint16_t *hdr_half_pixels;
+    int hdr_half_failed;
+    int hdr_spans_failed;
+    int hdr_gpu_timing;
+    size_t hdr_count;
+    int hdr_active;
+    float hdr_headroom;
 } s_wide;
+
+static void close_hdr(void)
+{
+    if (s_wide.hdr_active) M11_Render_ReleaseCsbHdr();
+    csb_v22_gl_session_close(&s_wide.hdr_session);
+    free(s_wide.hdr_pixels);
+    free(s_wide.hdr_half_pixels);
+    s_wide.hdr_half_pixels=NULL;
+    s_wide.hdr_half_failed=0;
+    s_wide.hdr_spans_failed=0;
+    s_wide.hdr_gpu_timing=0;
+    s_wide.hdr_pixels=NULL;
+    s_wide.hdr_count=0;
+    s_wide.hdr_active=0;
+    s_wide.hdr_headroom=0;
+}
 
 int M11_CsbV22Wide_Requested(void)
 {
@@ -41,6 +68,7 @@ int M11_CsbV22Wide_Requested(void)
 
 void M11_CsbV22Wide_Close(void)
 {
+    close_hdr();
     if (s_wide.viewport.state || s_wide.presenter.active) {
         /* Resolve any pending capture and release SDL's borrowed wrapper
          * while the GL texture still exists. */
@@ -51,6 +79,130 @@ void M11_CsbV22Wide_Close(void)
     if (s_wide.timer_context && s_wide.timer_context == SDL_GL_GetCurrentContext())
         csb_v22_gpu_timer_destroy(&s_wide.timer);
     memset(&s_wide,0,sizeof(s_wide));
+}
+
+static int draw_hdr(const M11_GameViewState *view,
+    const CSB_V1_BootProfile *profile, const CSB_V1_RuntimeProfile *runtime,
+    const uint8_t palette[256][3], const uint8_t viewport_palette[16][3],
+    const uint8_t *indices, int w, int h, int ox, int oy, int percent,
+    int discontinuity, float headroom, int adaptive)
+{
+    CSB_V22_WideFrame frame;
+    size_t count;
+    Uint64 start = 0;
+    int quads=0;
+    if (w <= 0 || h <= 0 || (size_t)w > SIZE_MAX / (size_t)h / 4u) return 0;
+    count=(size_t)w*(size_t)h*4u;
+    if (count > SIZE_MAX / sizeof(float)) return 0;
+    if (!s_wide.hdr_session.state) {
+        csb_v22_dynamic_scale_init(&s_wide.dynamic, adaptive);
+        /* Prefer the native RGBA16F render target representation. The
+         * float path remains available if readback or SDL rejects it. */
+        s_wide.hdr_half_pixels=malloc(count*sizeof(uint16_t));
+        s_wide.hdr_half_failed=!s_wide.hdr_half_pixels;
+        s_wide.hdr_count=count;
+        if (adaptive) s_wide.dynamic.level=csb_v22_dynamic_scale_initial_level(w,h);
+        for (;;) {
+            float scale=adaptive ? csb_v22_dynamic_scale_value(s_wide.dynamic.level) : percent/100.0f;
+            if (csb_v22_gl_session_open_scaled(&s_wide.hdr_session,w,h,scale,
+                                               profile,viewport_palette)) break;
+            if (!adaptive || s_wide.dynamic.level>=3) return 0;
+            ++s_wide.dynamic.level;
+        }
+        if (!csb_v22_gl_session_set_temporal_aa(&s_wide.hdr_session,1) ||
+            !csb_v22_gl_session_set_motion_blur(&s_wide.hdr_session,0.15f)) return 0;
+        /* Scene scale cannot reduce the full-size HDR readback or SDL upload.
+         * Prefer GPU draw time when the context supports timer queries. */
+        s_wide.hdr_gpu_timing=adaptive &&
+            csb_v22_gl_session_enable_wide_gpu_timer(&s_wide.hdr_session);
+        s_wide.width=w; s_wide.height=h; s_wide.percent=percent;
+        s_wide.profile=profile; s_wide.runtime=runtime;
+        s_wide.graphics=profile->fmtowns_graphics_bytes;
+        s_wide.executable=profile->fmtowns_executable_bytes;
+        memcpy(s_wide.palette_copy,viewport_palette,sizeof(s_wide.palette_copy));
+    }
+    if (!csb_v22_wide_frame_build(w,h,ox,oy,adaptive ?
+            (int)(100.0f*csb_v22_dynamic_scale_value(s_wide.dynamic.level)+0.5f) : percent,
+            &frame)) return 0;
+    if (s_wide.hdr_headroom!=headroom) {
+        if (!csb_v22_gl_session_set_hdr_output(&s_wide.hdr_session,headroom)) return 0;
+        s_wide.hdr_headroom=headroom;
+        discontinuity=1;
+    }
+    if (s_wide.dynamic.enabled) start = SDL_GetTicksNS();
+    if (((discontinuity || !s_wide.hdr_active) &&
+          !csb_v22_gl_session_reset_temporal_aa(&s_wide.hdr_session)) ||
+        !csb_v22_gl_session_set_fluxcages_suppressed(&s_wide.hdr_session,
+            view->endgameDoNotDrawFluxcages) ||
+        !csb_v22_gl_session_draw_wide(&s_wide.hdr_session,profile,runtime,
+            viewport_palette,frame.projection,&quads)) return 0;
+    int half_ready=0;
+    if (!s_wide.hdr_half_failed) {
+        /* At 4K the HUD covers a substantial part of a 16:9 frame.
+         * Its pixels are replaced below, so avoid reading them from GL.
+         * Wide layouts with a small HUD fraction retain one full read. */
+        CSB_V22_HudRect rects[CSB_V22_HUD_MAX_WORLD_RECTS];
+        int n=0;
+        int64_t world=0, total=(int64_t)w*h;
+        if (!s_wide.hdr_spans_failed && total>=1920LL*1080 &&
+            csb_v22_wide_hud_world_rects(&frame.hud,rects,
+                CSB_V22_HUD_MAX_WORLD_RECTS,&n) && n>0 && n<=4) {
+            for (int i=0;i<n;++i) world+=(int64_t)rects[i].width*rects[i].height;
+            if (world*100<=total*65) {
+                half_ready=csb_v22_gl_session_read_hdr_half_spans(&s_wide.hdr_session,
+                    s_wide.hdr_half_pixels,s_wide.hdr_count,rects,n);
+                if (!half_ready) s_wide.hdr_spans_failed=1;
+            }
+        }
+        /* A failed span read may have written part of the buffer. Replace
+         * the entire buffer before compositing the HUD. */
+        if (!half_ready)
+            half_ready=csb_v22_gl_session_read_hdr_half(&s_wide.hdr_session,
+                s_wide.hdr_half_pixels,s_wide.hdr_count);
+    }
+    int half_presented=0;
+    /* Wall time is the fallback when GPU queries are unavailable. */
+    double ms = start ? (double)(SDL_GetTicksNS()-start)/1000000.0 : 0.0;
+    if (half_ready) {
+        half_presented=csb_v22_wide_hud_composite_hdr_half(&frame.hud,indices,palette,
+                s_wide.hdr_half_pixels,s_wide.hdr_count) &&
+            M11_Render_PresentCsbHdrFullHalf(s_wide.hdr_half_pixels,w,h);
+    }
+    if (!half_presented) {
+        s_wide.hdr_half_failed=1;
+        if (!s_wide.hdr_pixels)
+            s_wide.hdr_pixels=malloc(s_wide.hdr_count*sizeof(float));
+        if (!s_wide.hdr_pixels ||
+            !csb_v22_gl_session_read_hdr(&s_wide.hdr_session,s_wide.hdr_pixels,s_wide.hdr_count))
+            return 0;
+        if (start) ms=(double)(SDL_GetTicksNS()-start)/1000000.0;
+    }
+    if (!half_presented &&
+        (!csb_v22_wide_hud_composite_hdr(&frame.hud,indices,palette,
+            s_wide.hdr_pixels,s_wide.hdr_count) ||
+         !M11_Render_PresentCsbHdrFull(s_wide.hdr_pixels,w,h))) return 0;
+    int have_ms=start!=0;
+    if (s_wide.hdr_gpu_timing) {
+        have_ms=csb_v22_gl_session_take_wide_gpu_ms(&s_wide.hdr_session,&ms);
+        if (have_ms<0) {
+            /* Fall back to the completed wall-time sample on this frame. */
+            s_wide.hdr_gpu_timing=0;
+            s_wide.dynamic.samples=0;
+            s_wide.dynamic.elapsed_ms=0.0;
+            have_ms=start!=0;
+        }
+    }
+    if (have_ms) {
+        int level=csb_v22_dynamic_scale_observe(&s_wide.dynamic,ms);
+        if (level>=0) {
+            int resized=csb_v22_gl_session_set_scene_scale(&s_wide.hdr_session,
+                csb_v22_dynamic_scale_value(level));
+            csb_v22_dynamic_scale_commit(&s_wide.dynamic,level,resized);
+        }
+    }
+    s_wide.hdr_frame=frame;
+    s_wide.hdr_active=1;
+    return 1;
 }
 
 static unsigned produce(void *context, const CSB_V22_WideFrame *frame)
@@ -142,6 +294,14 @@ static int adaptive_percent(void)
         return percentages[s_wide.dynamic.level];
     }
     while (csb_v22_gpu_timer_poll(&s_wide.timer,&ms)) {
+        if (!csb_v22_gpu_timer_sample_usable(ms)) {
+            /* Some drivers return absolute timestamps for elapsed queries.
+             * Keep a conservative fixed scale instead of using those values. */
+            csb_v22_gpu_timer_destroy(&s_wide.timer);
+            csb_v22_dynamic_scale_fallback(&s_wide.dynamic,
+                csb_v22_gl_viewport_set_scene_scale(&s_wide.viewport,0.70f));
+            return percentages[s_wide.dynamic.level];
+        }
         int level=csb_v22_dynamic_scale_observe(&s_wide.dynamic,ms);
         if (level>=0) {
             int ok=csb_v22_gl_viewport_set_scene_scale(&s_wide.viewport,
@@ -167,13 +327,25 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
         view->leaderHandObjectPresent || !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&w,&h))
         goto fail;
     csb_v1_boot_viewport_origin_pc34(profile,&ox,&oy);
-    if (s_wide.viewport.state && (s_wide.width!=w || s_wide.height!=h ||
+    if ((s_wide.viewport.state || s_wide.hdr_session.state) && (s_wide.width!=w || s_wide.height!=h ||
         s_wide.profile!=profile || s_wide.runtime!=runtime ||
         s_wide.graphics!=profile->fmtowns_graphics_bytes ||
         s_wide.executable!=profile->fmtowns_executable_bytes ||
         s_wide.percent!=percent || s_wide.adaptive_requested!=adaptive ||
         memcmp(s_wide.palette_copy,viewport_palette,sizeof(s_wide.palette_copy))))
         M11_CsbV22Wide_Close();
+    float headroom=M11_Render_CsbHdrHeadroom();
+    if (headroom>1.0f) {
+        if (s_wide.viewport.state) M11_CsbV22Wide_Close();
+        if (draw_hdr(view,profile,runtime,palette,viewport_palette,indices,w,h,ox,oy,
+                percent,discontinuity,headroom,adaptive)) {
+            s_wide.adaptive_requested=adaptive;
+            return 1;
+        }
+        M11_CsbV22Wide_Close();
+        return 0;
+    }
+    if (s_wide.hdr_session.state || s_wide.hdr_pixels) M11_CsbV22Wide_Close();
     if (!M11_Render_BeginSharedGL() ||
         !(renderer=M11_Render_GetSharedSDLRenderer())) goto fail;
     if (!s_wide.viewport.state) {
@@ -182,21 +354,19 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
         if (adaptive) {
             s_wide.timer_context=SDL_GL_GetCurrentContext();
             if (csb_v22_gpu_timer_init(&s_wide.timer)) {
-                initial_scale=1.0f;
+                s_wide.dynamic.level=csb_v22_dynamic_scale_initial_level(w,h);
             } else {
                 s_wide.dynamic.enabled=0;
-                s_wide.dynamic.level=2;
-                initial_scale=0.70f;
+                s_wide.dynamic.level=csb_v22_dynamic_scale_initial_level(w,h);
+                if (s_wide.dynamic.level<2) s_wide.dynamic.level=2;
             }
+            initial_scale=csb_v22_dynamic_scale_value(s_wide.dynamic.level);
         }
-        if (!csb_v22_gl_viewport_open_scaled(&s_wide.viewport,w,h,initial_scale,
-                profile,viewport_palette)) {
-            /* A native allocation can exceed the available GPU memory.
-             * Retry at the established fallback scale before rejecting. */
-            if (!adaptive || initial_scale!=1.0f ||
-                !csb_v22_gl_viewport_open_scaled(&s_wide.viewport,w,h,0.70f,
-                    profile,viewport_palette)) goto fail;
-            s_wide.dynamic.level=2;
+        while (!csb_v22_gl_viewport_open_scaled(&s_wide.viewport,w,h,initial_scale,
+                                                profile,viewport_palette)) {
+            if (!adaptive || s_wide.dynamic.level>=3) goto fail;
+            /* Retry at a smaller scale when the GPU cannot allocate the buffers. */
+            initial_scale=csb_v22_dynamic_scale_value(++s_wide.dynamic.level);
         }
         if (!csb_v22_gl_viewport_set_temporal_aa(&s_wide.viewport,1) ||
             !csb_v22_gl_viewport_set_motion_blur(&s_wide.viewport,0.15f)) goto fail;
@@ -220,7 +390,7 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
     s_wide.accepted=1;
     return 1;
 fail:
-    if (!s_wide.width) {
+    if (s_wide.hdr_session.state || s_wide.hdr_pixels || !s_wide.width) {
         M11_CsbV22Wide_Close();
     } else {
         /* Retain the sized GPU owner for a later supported scene. Drop
@@ -237,8 +407,14 @@ fail:
 int M11_CsbV22Wide_MapPointer(int x, int y, int *source_x, int *source_y)
 {
     int ww,wh,dw,dh;
-    if (!s_wide.presenter.active) return -1;
+    if (!s_wide.presenter.active && !s_wide.hdr_active) return -1;
     if (!M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh) ||
         dw!=s_wide.width || dh!=s_wide.height) return 0;
+    if (s_wide.hdr_active) {
+        CSB_V22_WidePresenter mapping={0};
+        mapping.frame=s_wide.hdr_frame;
+        mapping.active=1;
+        return csb_v22_wide_present_map_source(&mapping,ww,wh,x,y,source_x,source_y);
+    }
     return csb_v22_wide_present_map_source(&s_wide.presenter,ww,wh,x,y,source_x,source_y);
 }

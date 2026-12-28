@@ -16,6 +16,7 @@
 #include "dm1_v1_c15_layout_pc34_compat.h"
 #include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include "csb_v1_boot.h"
+#include "csb_v1_f0217_group_lookup_pc34_compat.h"
 #include "csb_v1_save_load_pc34_compat.h"
 #include "dm1_v1_action_xp_graphic560_pc34_compat.h"
 #include "dm1_v1_spell_casting_pc34_compat.h"
@@ -28,6 +29,8 @@
 #include "csb_v1_dungeon_loader_pc34_compat.h"
 #include "csb_v1_dungeon_world_pc34_compat.h"
 #include "memory_combat_pc34_compat.h"
+#include "memory_champion_state_pc34_compat.h"
+#include "memory_champion_state_pc34_compat.h"
 #include "memory_runtime_dynamics_pc34_compat.h"
 #include "memory_creature_ai_pc34_compat.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
@@ -1044,8 +1047,20 @@ static void test_csb_f0325_pending_stamina_damage(void)
     c->CurrentStamina = 1;
     c->MaximumStamina = 100;
     CHECK(!csb_v1_runtime_decrement_stamina_pc34(&p, 1, 8) &&
-          !csb_v1_runtime_decrement_stamina_pc34(&p, 0, 0),
-          "F0325 rejects invalid champion and cost");
+          !csb_v1_runtime_decrement_stamina_pc34(&p, 0, -32769),
+          "F0325 rejects invalid champion and out-of-range cost");
+    c->Attributes = 0;
+    CHECK(csb_v1_runtime_decrement_stamina_pc34(&p, 0, 0) &&
+          c->CurrentStamina == 1 &&
+          (c->Attributes & (CSB_V1_CHAMPION_ATTRIBUTE_LOAD |
+                            CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS)) ==
+              (CSB_V1_CHAMPION_ATTRIBUTE_LOAD |
+               CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS),
+          "F0325 zero cost still refreshes load and statistics");
+    CHECK(csb_v1_runtime_decrement_stamina_pc34(&p, 0, -200) &&
+          c->CurrentStamina == 100 && p.champion_pending_damage[0] == 0,
+          "F0325 restores stamina and clamps it to the maximum");
+    c->CurrentStamina = 1;
     CHECK(csb_v1_runtime_decrement_stamina_pc34(&p, 0, 8) &&
           c->CurrentStamina == 0 && c->CurrentHealth == 100 &&
           p.champion_pending_damage[0] == 3,
@@ -2032,6 +2047,10 @@ static void test_csb_f0412_footprints(void)
               p.pc34_party_scents.firstScentIndex == 4 &&
               p.pc34_party_scents.lastScentIndex == (ordinal == 1 ? 4 : 0),
               "F0412 Footprints selects the source scent window and duration");
+        CHECK(p.party_state.Event79CountFootprints ==
+                  p.csbwin_character_tail_magic_footprints_active &&
+              p.party_state.Event79CountFootprints == ordinal / 2 + 1,
+              "F0412 immediately increments the native party C79 counter");
     }
     CHECK(p.csbwin_character_tail_magic_footprints_active == 2,
           "overlapping Footprints retains two active effects");
@@ -2195,6 +2214,28 @@ static void test_csb_f0412_party_shield(void)
  * charge after C70 admission. F0257 removes the light in two steps. */
 static void test_csb_f0407_action_light(void)
 {
+    {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData d = {0};
+        d.level_count = 1;
+        d.map_difficulty[0] = 1;
+        csb_v1_runtime_init(&p, NULL);
+        p.dungeon_handle = &d;
+        p.current_level = 0;
+        p.party_state_valid = 1;
+        p.party_state.ChampionCount = 1;
+        p.party_state.Champions[0].CurrentHealth = 100;
+        p.party_state.Champions[0].Slots[CSB_V1_SLOT_READY_HAND] = THING_NONE;
+        p.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
+        p.party_state.MagicalLightAmount = 95;
+        p.dungeon_view_palette_index = 1;
+        CHECK(csb_v1_runtime_action_light_f0407_pc34(&p, 0) &&
+              p.party_state.MagicalLightAmount == 107 &&
+              p.dungeon_view_palette_index == 0,
+              "F0407 light refreshes the F0337 palette immediately");
+        p.dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(&p);
+    }
     static const int variants[] = {CSB_V1_VARIANT_ST20_EN,
         CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_FMTOWNS_EN};
     static const int types[] = {THING_TYPE_WEAPON, THING_TYPE_ARMOUR, THING_TYPE_JUNK};
@@ -3421,7 +3462,8 @@ static void test_f0267_initial_stairs_cell(void)
     p.dungeon_handle = &dungeon;
     CHECK(csb_v1_runtime_f0267_move_original_object(
               &p, (uint16_t)(5u << 10), 0, 0, 1, 0, 1, 1) == 1 &&
-          test_get_le16(raw, 124) == (uint16_t)(5u << 10),
+          csb_v1_dungeon_get_first_thing(&dungeon, 0, 0, 1) < 0 &&
+          csb_v1_dungeon_get_first_thing(&dungeon, 0, 2, 1) == (uint16_t)(5u << 10),
           "F0267 initial stairs use the opposite exit direction for the cell");
     p.dungeon_handle = NULL;
     csb_v1_runtime_cleanup(&p);
@@ -3667,8 +3709,8 @@ static void test_f0267_self_teleporter_rotated_cell(void)
     CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
           test_get_le16(raw, 160) == (uint16_t)((5u << 10) | (1u << 14)),
           "F0267 self teleporter rotates the object cell");
-    CHECK(p.audio_runtime.totalRequests == 0 && p.timeline_queue.eventCount == 0,
-          "F0267 self teleporter suppresses C001 with PartySquare true");
+    CHECK(p.audio_runtime.totalRequests == 1 && p.timeline_queue.eventCount == 0,
+          "F0267 self teleporter triggers C001 on arrival with the party elsewhere");
     p.dungeon_handle = NULL;
     csb_v1_runtime_cleanup(&p);
 }
@@ -3771,7 +3813,7 @@ static void test_f0249_pit_then_teleporter_skips_intermediate_sensor(void)
     p.party_x = p.party_y = 2;
     queue_square_event(&p, DM1_EVENT_PIT, DM1_EFFECT_SET, 1, 1);
     CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
-          test_get_le16(raw, 124) == (uint16_t)(5u << 10),
+          csb_v1_dungeon_get_first_thing(&dungeon, 1, 2, 1) == (5u << 10),
           "F0249 resolves a pit followed by a teleporter to the final square");
     CHECK((raw[9 + real_format_square_offset(0, 0)] & 0x04u) == 0 &&
           p.timeline_queue.eventCount == 0,
@@ -3978,6 +4020,142 @@ static void test_csb_open_pit_moves_empty_party(void)
 /* GAMELOOP.C:65-72 checks G0327 only after F0261 drains all
  * expired events. A source-map fakewall therefore still sees the party
  * coordinates at the teleporter target before the map handoff. */
+/* F0267 restores the source current map before both F0317 searches,
+ * even though the newly appended scent names the destination map. */
+static void test_csb_cross_map_scent_lookup(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData d;
+    CSB_V1_InputCommandRuntimeResult result;
+    struct Dm1V1InputCommandQueuePc34Compat queue;
+    uint8_t raw[256];
+    make_real_format_square_event_dungeon(&d, raw, sizeof(raw));
+    d.level_count = 2;
+    d.level_widths[1] = d.level_heights[1] = 3;
+    d.level_offsets[1] = 9;
+    d.map_levels[0] = 0;
+    d.map_levels[1] = 1;
+    d.square_first_thing_base = 120;
+    d.square_first_thing_count = 1;
+    d.thing_data_bases[1] = 136;
+    d.thing_type_counts[1] = 1;
+    raw[real_format_square_offset(1, 1)] = (5u << 5) | 0x18u;
+    for (int i = 0; i < 6; ++i)
+        test_put_le16(raw, 76 + i * 2, (uint16_t)(i >= 2));
+    test_put_le16(raw, 120, 1u << 10);
+    test_put_le16(raw, 136, THING_ENDOFLIST);
+    test_put_le16(raw, 138, 2u | (1u << 5) | (2u << 13));
+    test_put_le16(raw, 140, 1u << 8);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d;
+    p.current_level = 0;
+    p.party_x = 0;
+    p.party_y = 1;
+    p.party_dir = CSB_V1_DIR_EAST;
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    p.party_state.Champions[0].CurrentHealth = 100;
+    p.game_time = 10;
+    p.csbwin_last_party_move_time = 0;
+    p.pc34_party_scents.count = 2;
+    p.pc34_party_scents.entries[0] = (DM1_V1_NeedsScentPc34Compat){0, 1, 0, 60};
+    p.pc34_party_scents.entries[1] = (DM1_V1_NeedsScentPc34Compat){0, 1, 1, 20};
+    DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+    DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+        &queue, DM1_V1_COMMAND_MOVE_FORWARD, 0, 0);
+    int consumed = csb_v1_runtime_process_input_queue(&p, &queue, 0, 0, 0, &result);
+    CHECK(consumed == 1 && result.teleporter_transition_applied && p.current_level == 1,
+          "cross-map scent fixture traverses the teleporter");
+    CHECK(p.pc34_party_scents.count >= 3 &&
+          p.pc34_party_scents.entries[0].strength == 30 &&
+          p.pc34_party_scents.entries[1].strength == 30 &&
+          p.pc34_party_scents.entries[2].mapIndex == 1,
+          "F0317 searches the source map before the destination scent is appended");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
+/* Use an actual F31 dungeon pit with a walkable approach. No dungeon
+ * bytes are patched. Seed only the party and scent history. */
+static int test_original_cross_map_scent(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    int found = 0, tested = 0;
+    const int dx[] = {0, 1, 0, -1}, dy[] = {-1, 0, 1, 0};
+    /* F31E MINI.DAT's authenticated dungeon tail begins at 10092
+     * (the boot receipt verifies this offset and checksum). */
+    FILE *f = fopen(path, "rb");
+    uint8_t *bytes;
+    long size;
+    unsigned checksum = 0;
+    if (!f) return 77;
+    if (fseek(f, 0, SEEK_END) || (size = ftell(f)) != 42776 ||
+        fseek(f, 10092, SEEK_SET)) { if (f) fclose(f); return 1; }
+    size -= 10092;
+    bytes = malloc((size_t)size);
+    if (!bytes || fread(bytes, 1, (size_t)size, f) != (size_t)size) {
+        free(bytes); fclose(f); return 1;
+    }
+    fclose(f);
+    for (long i = 0; i < size - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, (int)size - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, (int)size) != 0) {
+        free(bytes); return 1;
+    }
+    free(bytes);
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) {
+        csb_v1_dungeon_free(&d); return 1;
+    }
+    csb_v1_dungeon_set_current(&d);
+    for (int l = 0; l < d.level_count && !tested; ++l)
+        for (int x = 1; x < d.level_widths[l] - 1 && !tested; ++x)
+            for (int y = 1; y < d.level_heights[l] - 1 && !tested; ++y) {
+                int square = csb_v1_dungeon_get_raw_square(&d, l, x, y);
+                if (square < 0 || (square & 0xe9) != 0x48) continue;
+                for (int dir = 0; dir < 4 && !tested; ++dir) {
+                    int sx = x - dx[dir], sy = y - dy[dir];
+                    int src = csb_v1_dungeon_get_raw_square(&d, l, sx, sy);
+                    CSB_V1_RuntimeProfile p;
+                    CSB_V1_InputCommandRuntimeResult result;
+                    struct Dm1V1InputCommandQueuePc34Compat queue;
+                    if (src < 0 || (src & 0xe0) != 0x20) continue;
+                    csb_v1_runtime_init(&p, NULL);
+                    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+                    p.dungeon_handle = &d;
+                    p.current_level = l; p.party_x = sx; p.party_y = sy;
+                    p.party_dir = dir; p.party_state_valid = 1;
+                    p.champion_count = p.party_state.ChampionCount = 1;
+                    p.party_state.Champions[0].CurrentHealth = 100;
+                    p.game_time = 10; p.csbwin_last_party_move_time = 0;
+                    p.pc34_party_scents.count = 2;
+                    p.pc34_party_scents.entries[0] = (DM1_V1_NeedsScentPc34Compat){sx, sy, l, 60};
+                    p.pc34_party_scents.entries[1] = (DM1_V1_NeedsScentPc34Compat){sx, sy, (l + 1) % d.level_count, 20};
+                    DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+                    DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(&queue, DM1_V1_COMMAND_MOVE_FORWARD, 0, 0);
+                    (void)csb_v1_runtime_process_input_queue(&p, &queue, 0, 0, 0, &result);
+                    if (result.pit_fall_applied && p.current_level != l &&
+                        !(p.party_x == sx && p.party_y == sy)) {
+                        tested = 1;
+                        found = p.pc34_party_scents.count >= 3 &&
+                            p.pc34_party_scents.entries[0].strength == 30 &&
+                            p.pc34_party_scents.entries[1].strength == 30 &&
+                            p.pc34_party_scents.entries[2].mapIndex == p.current_level;
+                        printf("original pit %d:(%d,%d) -> %d:(%d,%d), strengths %u,%u, verified %d\n",
+                            l, x, y, p.current_level, p.party_x, p.party_y,
+                            p.pc34_party_scents.entries[0].strength,
+                            p.pc34_party_scents.entries[1].strength, found);
+                    }
+                    p.dungeon_handle = NULL;
+                    csb_v1_runtime_cleanup(&p);
+                }
+            }
+    csb_v1_dungeon_set_current(NULL);
+    csb_v1_dungeon_free(&d);
+    return found ? 0 : 1;
+}
+
 static void test_csb_timeline_map_handoff_after_drain(void)
 {
     CSB_V1_RuntimeProfile p;
@@ -4845,7 +5023,7 @@ static void test_csb_f0245_generator_shared_stream(void)
         } else {
             CHECK(p.csbwin_random_seed == expected &&
                   test_get_le16(raw, 88) == creature->baseHealth * 7 + jitter &&
-                  test_get_le16(raw, 66) == (4u << 10),
+                  test_get_le16(raw, 74) == (4u << 10),
                   "F0185 uses shared RNG, map difficulty and edition capacity");
         }
         p.dungeon_handle = NULL;
@@ -5067,10 +5245,11 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
     type_data = (uint16_t)(raw[76] | ((uint16_t)raw[77] << 8));
     CHECK((type_data & 0x007fu) == 0u && (type_data >> 7) == 9u,
           "C05 C006 generator disables sensor while preserving creature data");
-    CHECK((uint16_t)(raw[66] | ((uint16_t)raw[67] << 8)) == (uint16_t)(4u << 10),
-          "C05 C006 generator links the materialized group at the square head");
-    CHECK((uint16_t)(raw[82] | ((uint16_t)raw[83] << 8)) == (uint16_t)(2u << 10),
-          "materialized group preserves the previous textstring chain as Next");
+    CHECK(test_get_le16(raw, 66) == (uint16_t)(2u << 10) &&
+              test_get_le16(raw, 74) == (uint16_t)(4u << 10),
+          "F0163 appends the generated group after the existing text and sensor");
+    CHECK(test_get_le16(raw, 82) == THING_ENDOFLIST,
+          "materialized group terminates the square list");
     CHECK(profile.csbwin_random_seed == generationRng.seed,
           "generated group consumes F0183/F0179 draws after health");
     CHECK(raw[86] == 9u,
@@ -10083,6 +10262,47 @@ static void test_csb_f0200_atari_invisible_adjacent(void)
 
 /* PROJEXPL.C F0230 MEDIA670 (F31): the hit threshold always
  * includes DungeonViewPaletteIndex << 1, even for night-vision creatures. */
+/* PROJEXPL.C F0230 calls F0303(PARRY), which includes the Firestaff
+ * action-hand modifier from CHAMPION.C:772-779. Equipping the source C027
+ * changes the hit threshold even with identical load and base experience. */
+static void test_csb_f0230_firestaff_parry(void)
+{
+    int different = 0;
+    for (unsigned tick = 0; tick < 256; ++tick) {
+        uint32_t final_seed[2];
+        for (int equipped = 0; equipped < 2; ++equipped) {
+            CSB_V1_RuntimeProfile p;
+            CSB_V1_DungeonData d;
+            uint8_t raw[160];
+            make_c38_giggler_steal_fixture(&p, &d, raw, sizeof(raw), tick);
+            raw[86] = 10; /* C10 attacks the champion in melee. */
+            p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+            CSB_V1_Champion *c = &p.party_state.Champions[0];
+            c->SkillExperienceValid = 1;
+            for (int slot = 0; slot < CSB_V1_SLOT_COUNT; ++slot)
+                c->Slots[slot] = THING_NONE;
+            memset(c->SkillExperience, 0, sizeof(c->SkillExperience));
+            memset(c->SkillTemporaryExperience, 0, sizeof(c->SkillTemporaryExperience));
+            if (equipped) {
+                d.thing_data_bases[THING_TYPE_WEAPON] = 120;
+                d.thing_type_counts[THING_TYPE_WEAPON] = 1;
+                test_put_le16(raw, 120, THING_ENDOFLIST);
+                test_put_le16(raw, 122, 7u); /* C027 Firestaff */
+                c->Slots[CSB_V1_SLOT_ACTION_HAND] = THING_TYPE_WEAPON << 10;
+                CHECK(csb_v1_runtime_object_icon_index(&p, THING_TYPE_WEAPON << 10) == 27 &&
+                      csb_v1_runtime_get_champion_skill_level(&p, 0, 7) == 2,
+                      "F0303 Firestaff increases PARRY from one to two");
+            }
+            (void)csb_v1_runtime_tick_v1(&p);
+            final_seed[equipped] = p.csbwin_random_seed;
+            p.dungeon_handle = NULL;
+            csb_v1_runtime_cleanup(&p);
+        }
+        if (final_seed[0] != final_seed[1]) ++different;
+    }
+    CHECK(different > 0, "F0230 melee uses the Firestaff-adjusted PARRY threshold");
+}
+
 static void test_csb_f0230_f31_night_vision_palette(void)
 {
     int different = 0;
@@ -10188,6 +10408,207 @@ static void test_c38_giggler_steals_hand_slots_into_group_slot_chain(void)
           "C38 Giggler theft marks champion load for redraw");
     CHECK(found_time < 512u,
           "C38 Giggler theft search stays within the bounded regression window");
+}
+
+/* GROUP.C F0193 calls DUNGEON.C F0163 for an already carrying Giggler.
+ * The old head stays in GROUP.Slot; the stolen thing is appended, not
+ * prepended. Use two different existing dungeon objects in the live test. */
+static int test_original_f0193_queued_append(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    uint8_t bytes[32684], group_before[16], head_before[4], item_before[4], scroll_before[4], chest_before[8];
+    unsigned checksum = 0;
+    int level = -1, gx = -1, gy = -1, px = -1, py = -1;
+    int found = 0, ok = 0;
+    uint16_t group = THING_NONE, items[2] = {THING_NONE, THING_NONE}, scroll = THING_NONE, chest = THING_NONE;
+    uint8_t *gr = NULL, *head = NULL, *item = NULL, *scroll_record = NULL, *chest_record = NULL;
+    FILE *source = fopen(path, "rb");
+    if (!source) return 77;
+    if (fseek(source, 10092, SEEK_SET) ||
+        fread(bytes, 1, sizeof(bytes), source) != sizeof(bytes)) {
+        fclose(source); return 1;
+    }
+    fclose(source);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes))) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    csb_v1_dungeon_set_current(&d);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d;
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    p.leader_index = 0;
+    p.party_state.LeaderHandThing = THING_NONE;
+    p.party_state.Champions[0].CurrentHealth = 500;
+    for (int l = 0; l < d.level_count && level < 0; ++l)
+        for (int x = 0; x < d.level_widths[l] && level < 0; ++x)
+            for (int y = 0; y < d.level_heights[l] && level < 0; ++y) {
+                CSB_V1_F0175GroupThingReceiptPc34 g;
+                const uint8_t *r;
+                if (!csb_v1_runtime_f0175_group_thing_receipt_pc34(&d, l, x, y, &g)) continue;
+                r = csb_v1_dungeon_get_thing_record(&d, g.group_thing, NULL, NULL, NULL);
+                if (!r || r[4] != DM1_CREATURE_TYPE_GIGGLER || g.group_record_size < 16) continue;
+                for (int dir = 0; dir < 4; ++dir) {
+                    static const int dx[] = {0, 1, 0, -1}, dy[] = {-1, 0, 1, 0};
+                    int xx = x + dx[dir], yy = y + dy[dir];
+                    if (xx < 0 || yy < 0 || xx >= d.level_widths[l] ||
+                        yy >= d.level_heights[l] ||
+                        (csb_v1_dungeon_get_raw_square(&d, l, xx, yy) & 0xe0) != 0x20) continue;
+                    level = l; gx = x; gy = y; px = xx; py = yy; group = g.group_thing;
+                    break;
+                }
+            }
+    if (level < 0) goto cleanup;
+    /* Pick up two real, singly linked floor foods through F0373. */
+    for (int l = 0; l < d.level_count && found < 2; ++l)
+        for (int x = 0; x < d.level_widths[l] && found < 2; ++x)
+            for (int y = 0; y < d.level_heights[l] && found < 2; ++y) {
+                int t = csb_v1_dungeon_get_first_thing(&d, l, x, y);
+                int type, size, icon;
+                const uint8_t *r;
+                uint16_t grabbed = THING_NONE;
+                if ((csb_v1_dungeon_get_raw_square(&d, l, x, y) & 0xf0) != 0x30 || t < 0) continue;
+                r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)t, &type, NULL, &size);
+                if (!r || type != THING_TYPE_JUNK || size < 4 ||
+                    test_get_le16(r, 0) != THING_ENDOFLIST) continue;
+                icon = csb_v1_runtime_object_icon_index(&p, (uint16_t)t);
+                if (icon < 168 || icon > 175) continue;
+                csb_v1_dungeon_set_current_level(l);
+                p.current_level = l; p.party_x = x; p.party_y = y; p.party_dir = (t >> 14) & 3;
+                if (!csb_v1_runtime_grab_floor_object_for_view_cell_pc34(&p, 0, &grabbed)) continue;
+                items[found++] = grabbed;
+                p.party_state.LeaderHandThing = THING_NONE;
+                p.party_state.Champions[0].Load = 0;
+            }
+    if (found != 2) goto cleanup;
+    /* Use an original singly linked floor scroll for the action-hand case. */
+    for (int l = 0; l < d.level_count && scroll == THING_NONE; ++l)
+        for (int x = 0; x < d.level_widths[l] && scroll == THING_NONE; ++x)
+            for (int y = 0; y < d.level_heights[l] && scroll == THING_NONE; ++y) {
+                int thing = csb_v1_dungeon_get_first_thing(&d, l, x, y);
+                int type, size;
+                const uint8_t *r;
+                uint16_t grabbed = THING_NONE;
+                if ((csb_v1_dungeon_get_raw_square(&d, l, x, y) & 0xf0) != 0x30 || thing < 0) continue;
+                r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)thing, &type, NULL, &size);
+                if (!r || type != THING_TYPE_SCROLL || size < 4 ||
+                    test_get_le16(r, 0) != THING_ENDOFLIST) continue;
+                csb_v1_dungeon_set_current_level(l);
+                p.current_level = l; p.party_x = x; p.party_y = y; p.party_dir = (thing >> 14) & 3;
+                if (!csb_v1_runtime_grab_floor_object_for_view_cell_pc34(&p, 0, &grabbed)) continue;
+                scroll = grabbed;
+                p.party_state.LeaderHandThing = THING_NONE;
+                p.party_state.Champions[0].Load = 0;
+            }
+    if (scroll == THING_NONE) goto cleanup;
+    /* A real floor chest exercises F0300's other panel-refresh branch. */
+    for (int l = 0; l < d.level_count && chest == THING_NONE; ++l)
+        for (int x = 0; x < d.level_widths[l] && chest == THING_NONE; ++x)
+            for (int y = 0; y < d.level_heights[l] && chest == THING_NONE; ++y) {
+                int thing = csb_v1_dungeon_get_first_thing(&d, l, x, y);
+                int type, size;
+                const uint8_t *r;
+                uint16_t grabbed = THING_NONE;
+                if ((csb_v1_dungeon_get_raw_square(&d, l, x, y) & 0xf0) != 0x30 || thing < 0) continue;
+                r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)thing, &type, NULL, &size);
+                if (!r || type != THING_TYPE_CONTAINER || size < 8 ||
+                    test_get_le16(r, 0) != THING_ENDOFLIST) continue;
+                csb_v1_dungeon_set_current_level(l);
+                p.current_level = l; p.party_x = x; p.party_y = y; p.party_dir = (thing >> 14) & 3;
+                if (!csb_v1_runtime_grab_floor_object_for_view_cell_pc34(&p, 0, &grabbed)) continue;
+                chest = grabbed;
+                p.party_state.LeaderHandThing = THING_NONE;
+                p.party_state.Champions[0].Load = 0;
+            }
+    if (chest == THING_NONE) goto cleanup;
+    csb_v1_dungeon_set_current_level(level);
+    p.current_level = level; p.party_x = px; p.party_y = py;
+    p.party_dir = 0;
+    gr = (uint8_t *)csb_v1_dungeon_get_thing_record(&d, group, NULL, NULL, NULL);
+    head = (uint8_t *)csb_v1_dungeon_get_thing_record(&d, items[0], NULL, NULL, NULL);
+    item = (uint8_t *)csb_v1_dungeon_get_thing_record(&d, items[1], NULL, NULL, NULL);
+    scroll_record = (uint8_t *)csb_v1_dungeon_get_thing_record(&d, scroll, NULL, NULL, NULL);
+    chest_record = (uint8_t *)csb_v1_dungeon_get_thing_record(&d, chest, NULL, NULL, NULL);
+    if (!gr || !head || !item || !scroll_record || !chest_record) goto cleanup;
+    gr[5] = 0xffu;
+    test_put_le16(gr, 2, items[0]);
+    test_put_le16(gr, 14, (uint16_t)((test_get_le16(gr, 14) & ~0x006fu) | 6u));
+    test_put_le16(head, 0, THING_ENDOFLIST);
+    test_put_le16(item, 0, THING_ENDOFLIST);
+    memcpy(group_before, gr, sizeof(group_before));
+    memcpy(head_before, head, sizeof(head_before));
+    memcpy(item_before, item, sizeof(item_before));
+    memcpy(scroll_before, scroll_record, sizeof(scroll_before));
+    memcpy(chest_before, chest_record, sizeof(chest_before));
+    for (int action = 0; action <= 2; ++action) {
+        uint32_t expected_rng = 0;
+        uint16_t target = action == 2 ? chest : action == 1 ? scroll : items[1];
+        for (int selected = 0; selected <= 1; ++selected) {
+            int stolen = 0;
+            p.csbwin_inventory_champion_ordinal = selected;
+            for (uint32_t seed = 0; seed < 512u && !stolen; ++seed) {
+                struct DM1_Event_V1 ev;
+                CSB_V1_Champion *c = &p.party_state.Champions[0];
+                memcpy(gr, group_before, sizeof(group_before));
+                memcpy(head, head_before, sizeof(head_before));
+                memcpy(item, item_before, sizeof(item_before));
+                memcpy(scroll_record, scroll_before, sizeof(scroll_before));
+                memcpy(chest_record, chest_before, sizeof(chest_before));
+                dm1v1_event_queue_init(&p.timeline_queue, 0);
+                p.active_group_state_count = 0;
+                memset(p.active_group_state, 0, sizeof(p.active_group_state));
+                memset(c->Slots, 0xff, sizeof(c->Slots));
+                c->Slots[action ? CSB_V1_SLOT_ACTION_HAND : CSB_V1_SLOT_READY_HAND] =
+                    target;
+                c->Attributes = 0;
+                p.csb_f0193_panel_refresh_ordinal = 0;
+                c->CurrentHealth = c->MaximumHealth = 500;
+                c->Load = (uint16_t)csb_v1_runtime_get_object_weight_pc34_compat(&p, target);
+                c->Cell = 0;
+                c->Statistics[CSB_V1_STAT_DEX][CSB_V1_STAT_CUR] = 1;
+                c->Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_MIN] = 10;
+                c->Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_CUR] = 10;
+                c->Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_MAX] = 10;
+                p.csbwin_random_seed_valid = 1;
+                p.csbwin_random_seed = seed * UINT32_C(2654435761);
+                p.game_time = 0; p.timeline_queue.gameTick = 0;
+                memset(&ev, 0, sizeof(ev));
+                ev.type = DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0;
+                ev.map_time = DM1_MAP_TIME_MAKE(level, 0);
+                ev.b_mapX = gx; ev.b_mapY = gy;
+                if (csb_v1_runtime_add_timeline_event(&p, &ev) < 0) break;
+                (void)csb_v1_runtime_tick_v1(&p);
+                if (c->Slots[action ? CSB_V1_SLOT_ACTION_HAND : CSB_V1_SLOT_READY_HAND] == THING_NONE) {
+                    stolen = test_get_le16(gr, 2) == items[0] &&
+                         test_get_le16(head, 0) == target &&
+                         test_get_le16(action == 2 ? chest_record : action == 1 ? scroll_record : item, 0) == THING_ENDOFLIST &&
+                         (action != 1 || (test_get_le16(scroll_record, 2) & 0x0400u)) &&
+                         !!(c->Attributes & 0x0800u) == (action && selected) &&
+                         p.csb_f0193_panel_refresh_ordinal == (action && selected ? 1 : 0) &&
+                         c->CurrentHealth == 500 && c->Load == 0 &&
+                         !!(c->Attributes & 0x4000u) == selected;
+                    break;
+                }
+            }
+            if (!stolen) goto cleanup;
+            if (!selected) expected_rng = p.csbwin_random_seed;
+            else if (p.csbwin_random_seed != expected_rng) goto cleanup;
+        }
+    }
+    ok = 1;
+cleanup:
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_unload();
+done:
+    csb_v1_dungeon_free(&d);
+    if (ok) printf("F31 original queued F0193 appended to C04 at %d,%d,%d.\n", level, gx, gy);
+    return !ok;
 }
 
 static void test_c38_giggler_removes_equipped_object_modifiers(void)
@@ -15758,6 +16179,8 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
     dungeon.square_first_thing_count = 2;
     dungeon.thing_data_bases[1] = 136;
     dungeon.thing_type_counts[1] = 1;
+    dungeon.thing_data_bases[3] = 180;
+    dungeon.thing_type_counts[3] = 1;
     dungeon.thing_data_bases[4] = 152;
     dungeon.thing_type_counts[4] = 1;
     dungeon.thing_data_bases[5] = 168;
@@ -15770,7 +16193,13 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
     test_put_le16(raw, 44 + dungeon.level_count * 16 + 4 * 2, 1);
     test_put_le16(raw, 120, (uint16_t)(4u << 10));
     test_put_le16(raw, 122, 0xfffeu);
-    test_put_le16(raw, 136, 0xfffeu);
+    /* A C004 on the transit square must not observe the dropped C05.
+     * F0267 resolves the C01 before linking the object and calling F0276. */
+    test_put_le16(raw, 136, (uint16_t)(3u << 10));
+    test_put_le16(raw, 180, THING_ENDOFLIST);
+    test_put_le16(raw, 182, (uint16_t)((51u << 7) | DM1_SENSOR_FLOOR_OBJECT));
+    test_put_le16(raw, 184, (1u << 2) | (DM1_EFFECT_SET << 3));
+
     test_put_le16(raw, 138,
                   (uint16_t)(1u | (1u << 5) | (2u << 13) | 0x8000u));
     test_put_le16(raw, 140, (uint16_t)(1u << 8));
@@ -15822,8 +16251,9 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
           "C25 cross-map object teleporter marks the real-format group record unused");
     CHECK(test_get_le16(raw, 154) == 0xfffeu,
           "C25 cross-map object teleporter clears the real-format group Slot chain");
-    CHECK(test_get_le16(raw, 136) == 0xfffeu,
-          "C25 cross-map object teleporter leaves the source C05 chain terminated");
+    CHECK(test_get_le16(raw, 136) == (uint16_t)(3u << 10) &&
+              (test_get_le16(raw, 182) & 0x7fu) == DM1_SENSOR_FLOOR_OBJECT,
+          "F0188 never triggers the object sensor on the transit square");
     CHECK(test_get_le16(raw, 168) == 0xfffeu,
           "C25 cross-map object teleporter terminates the moved carried thing chain");
     CHECK(profile.audio_runtime.totalRequests == 0u,
@@ -21621,9 +22051,9 @@ static void test_csb_f0225_self_teleporter(void)
             CHECK(csb_v1_runtime_add_timeline_event(&p, &ev) >= 0, "queue old group event");
         }
         memcpy(before, raw, sizeof(before));
-        if (mode < 8 || mode >= 14) {
+        if (mode < 8 || mode == 11 || mode >= 14) {
             int rotation = mode >= 22 ? (mode - 22) & 3 :
-                mode >= 14 ? (mode - 14) & 3 : mode & 3;
+                mode >= 14 ? (mode - 14) & 3 : mode == 11 ? 0 : mode & 3;
             int absolute = mode >= 22 ? ((mode - 22) >> 2) & 1 :
                 (mode >= 4 && mode < 8) || mode >= 18;
             int audible = mode >= 22 ? ((mode - 22) >> 3) & 1 : mode >= 14;
@@ -21638,7 +22068,8 @@ static void test_csb_f0225_self_teleporter(void)
                   p.active_group_state[0].cells == cells &&
                   (p.audio_runtime.fmtownsPendingVolume[CSB_V1_SOUND_BUZZ] > 0) == audible &&
                   count_queued_c37_at(&p, 0, 1, 1) == 0 &&
-                  count_queued_c37_at(&p, 0, 2, 1) == 1,
+                  count_queued_c37_at(&p, 0, 2, 1) == (mode == 11 ? 0 : 1) &&
+                  (mode != 11 || (test_get_le16(raw, 84) & 15u) == 6u),
                   "self C01 moves Chaos and replaces old wandering events");
         } else {
             CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == -1 &&
@@ -21653,6 +22084,7 @@ static void test_csb_f0225_self_teleporter(void)
 /* F0267 follows one same-map C01 to an empty corridor. */
 static void test_csb_f0225_one_hop_teleporter(void)
 {
+    for (int attacking = 0; attacking < 2; ++attacking)
     for (int mode = 0; mode < 180; ++mode) {
         int variant = mode >= 164 ? mode - 164 : mode >= 68 ? (mode - 68) & 15 :
             mode >= 20 ? (mode - 20) & 15 : mode;
@@ -21688,7 +22120,7 @@ static void test_csb_f0225_one_hop_teleporter(void)
             }
         }
         test_put_le16(raw, 70, 0xfffe); raw[74] = 23; raw[75] = 0xff;
-        test_put_le16(raw, 84, 0x0207); test_put_le16(raw, 100, 0xfffe);
+        test_put_le16(raw, 84, attacking ? 0x0206 : 0x0207); test_put_le16(raw, 100, 0xfffe);
         test_put_le16(raw, 102, (uint16_t)(0x2000 | (mode == 18 ? 0 | (1 << 5) : 2 | (2 << 5)) |
             ((variant & 3) << 10) | ((variant & 4) ? 0x1000 : 0) |
             ((variant & 8) ? 0x8000 : 0)));
@@ -21703,6 +22135,8 @@ static void test_csb_f0225_one_hop_teleporter(void)
         p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 6;
         seed_test_active_group_target(&p, 0x1000, 1, 1, 0, 1, 1);
         p.active_group_state[0].cells = 0xff;
+        if (attacking)
+            for (int j = 0; j < 4; ++j) p.active_group_state[0].aspect[j] = (uint8_t)(0x81 + j);
         if (mode == 19) p.active_group_state[0].valid = 0;
         {
             struct DM1_Event_V1 ev;
@@ -21711,6 +22145,10 @@ static void test_csb_f0225_one_hop_teleporter(void)
             ev.map_time = DM1_MAP_TIME_MAKE(0, 110);
             ev.b_mapX = 1; ev.b_mapY = 1;
             CHECK(csb_v1_runtime_add_timeline_event(&p, &ev) >= 0, "queue old group event");
+        }
+        if (attacking) {
+            queue_future_creature_event(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE, 1, 1, 110);
+            queue_future_creature_event(&p, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0, 1, 1, 110);
         }
         memcpy(before, raw, sizeof(before));
         if (mode < 16 || mode >= 20) {
@@ -21726,7 +22164,12 @@ static void test_csb_f0225_one_hop_teleporter(void)
                   p.active_group_state[0].directions == direction &&
                   (csb_v1_dungeon_get_raw_square(d, 0, 2, 2) & ~0x10) == (target_square & ~0x10) &&
                   count_queued_c37_at(&p, 0, 1, 1) == 0 &&
-                  count_queued_c37_at(&p, 0, 2, 2) == 1 &&
+                  count_queued_c37_at(&p, 0, 2, 2) == (attacking ? 0 : 1) &&
+                  (!attacking || ((test_get_le16(raw, 84) & 15u) == 6u &&
+                   p.active_group_state[0].aspect[0] == 1 && p.active_group_state[0].aspect[1] == 2 &&
+                   p.active_group_state[0].aspect[2] == 3 && p.active_group_state[0].aspect[3] == 4 &&
+                   count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 0 &&
+                   count_queued_event_type(&p, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) == 0)) &&
                   (p.audio_runtime.fmtownsPendingVolume[CSB_V1_SOUND_BUZZ] > 0) == !!(variant & 8),
                   "one-hop C01 moves Chaos to its corridor and rotates it");
         } else {
@@ -21742,7 +22185,9 @@ static void test_csb_f0225_one_hop_teleporter(void)
 /* F0267 follows two silent relative C01s before linking the group. */
 static void test_csb_f0225_two_teleporters(void)
 {
-    for (int mode = 0; mode < 261; ++mode) {
+    for (int attacking = 0; attacking < 2; ++attacking)
+    for (int mode = 0; mode < 268; ++mode) {
+        if (attacking && mode >= 256 && mode != 266) continue;
         CSB_V1_RuntimeProfile p;
         CSB_V1_DungeonData *d = calloc(1, sizeof(*d));
         uint8_t *raw = malloc(160), before[160];
@@ -21761,7 +22206,7 @@ static void test_csb_f0225_two_teleporters(void)
         test_put_le16(raw, 130, 0x1000); test_put_le16(raw, 132, 0x0400);
         test_put_le16(raw, 134, 0x0401); test_put_le16(raw, 136, 0xffff);
         test_put_le16(raw, 70, 0xfffe); raw[74] = 23; raw[75] = 0xff;
-        test_put_le16(raw, 84, 0x0207);
+        test_put_le16(raw, 84, attacking ? 0x0206 : 0x0207);
         test_put_le16(raw, 100, 0xfffe); test_put_le16(raw, 106, 0xfffe);
         test_put_le16(raw, 102, (uint16_t)((mode == 256 ? 0 : 0x2000) | 2 | (2 << 5) |
             ((mode & 3) << 10) | ((mode < 256 && (mode & 16)) ? 0x1000 : 0) |
@@ -21773,6 +22218,52 @@ static void test_csb_f0225_two_teleporters(void)
             ((mode < 256 && (mode & 128)) ? 0x8000 : 0)));
         test_put_le16(raw, 110, mode == 258 ? 0x100 : 0);
         if (mode == 259) test_put_le16(raw, 106, 0x1000);
+        if (mode == 261) {
+            d->thing_data_bases[0] = 120; d->thing_type_counts[0] = 1;
+            test_put_le16(raw, 120, 0xfffe);
+            test_put_le16(raw, 132, 0);
+            test_put_le16(raw, 134, 0x0400);
+            test_put_le16(raw, 136, 0x0401);
+            test_put_le16(raw, 64, 2);
+            raw[real_format_square_offset(1, 2)] = 0x98;
+        }
+        if (mode == 262) {
+            d->thing_data_bases[3] = 120; d->thing_type_counts[3] = 1;
+            test_put_le16(raw, 120, 0xfffe);
+            test_put_le16(raw, 132, 0x0c00);
+            test_put_le16(raw, 134, 0x0400);
+            test_put_le16(raw, 136, 0x0401);
+            test_put_le16(raw, 64, 2);
+            raw[real_format_square_offset(1, 2)] = 0x30;
+        }
+        if (mode == 264) test_put_le16(raw, 108, 0x2000 | 2 | (2 << 5) | (((mode >> 2) & 3) << 10));
+        if (mode == 265 || mode == 266) {
+            d->thing_type_counts[1] = 3;
+            test_put_le16(raw, 112, 0xfffe);
+            test_put_le16(raw, 114, 0x2000 | 1 | (2 << 5));
+            test_put_le16(raw, 116, 0);
+            test_put_le16(raw, 132, 0x0402);
+            test_put_le16(raw, 134, 0x0400);
+            test_put_le16(raw, 136, 0x0401);
+            test_put_le16(raw, 64, 2);
+            raw[real_format_square_offset(1, 2)] = 0xb8;
+        }
+        if (mode == 266) {
+            for (int offset = 102; offset <= 114; offset += 6)
+                test_put_le16(raw, offset, test_get_le16(raw, offset) | 0x8000);
+        }
+        if (mode == 267)
+            test_put_le16(raw, 108, 0x2000 | 2 | (1 << 5) | (((mode >> 2) & 3) << 10));
+        if (mode == 263) {
+            d->thing_type_counts[1] = 3;
+            test_put_le16(raw, 112, 0xfffe);
+            test_put_le16(raw, 114, 0);
+            test_put_le16(raw, 132, 0x0402);
+            test_put_le16(raw, 134, 0x0400);
+            test_put_le16(raw, 136, 0x0401);
+            test_put_le16(raw, 64, 2);
+            raw[real_format_square_offset(1, 2)] = 0xb0;
+        }
         csb_v1_dungeon_set_current(d);
         csb_v1_runtime_init(&p, NULL);
         p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
@@ -21783,23 +22274,60 @@ static void test_csb_f0225_two_teleporters(void)
         p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 6;
         seed_test_active_group_target(&p, 0x1000, 1, 1, 0, 1, 1);
         p.active_group_state[0].cells = mode & 1 ? 0xa2 : 0xff;
+        if (attacking) {
+            p.active_group_state[0].aspect[0] = 0x85;
+            queue_future_creature_event(&p, DM1_EVENT_UPDATE_BEHAVIOR_GROUP, 1, 1, 110);
+            queue_future_creature_event(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE, 1, 1, 110);
+        }
         memcpy(before, raw, sizeof(before));
-        if (mode < 256 || mode == 260) {
+        if (mode < 256 || mode == 260 || mode == 261 || mode == 262 || mode == 263 || mode == 264 || mode == 265) {
             int second = (mode >> 2) & 3;
             int first = mode & 3;
             int direction = (mode & 32) ? second :
                 (((mode & 16) ? first : 1 + first) + second) & 3;
             int cells = mode & 1 ? 0xa0 | ((2 + direction - 1 + 4) & 3) : 0xff;
-            CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == 1 &&
+            int result = csb_v1_runtime_fuse_pc34(&p, 0);
+            CHECK(result == 1 &&
                   csb_v1_dungeon_get_first_thing(d, 0, 2, 1) == 0x0400 &&
                   csb_v1_dungeon_get_first_thing(d, 0, 2, 2) == 0x0401 &&
-                  csb_v1_dungeon_get_first_thing(d, 0, 1, 2) == 0x1000 &&
+                  (mode == 265 ? test_get_le16(raw, 112) == 0x1000 :
+                   mode == 264 ? test_get_le16(raw, 106) == 0x1000 :
+                   mode == 263 ? test_get_le16(raw, 112) == 0x1000 :
+                   mode == 261 || mode == 262 ? test_get_le16(raw, 120) == 0x1000 :
+                   csb_v1_dungeon_get_first_thing(d, 0, 1, 2) == 0x1000) &&
                   p.active_group_state[0].directions == direction &&
                   p.active_group_state[0].cells == cells &&
-                  count_queued_c37_at(&p, 0, 1, 2) == 1 &&
+                  count_queued_c37_at(&p, 0, mode == 264 ? 2 : 1, 2) == (attacking ? 0 : 1) &&
+                  (!attacking || ((test_get_le16(raw, 84) & 15u) == 6u &&
+                   p.active_group_state[0].aspect[0] == 5 &&
+                   count_queued_c37_at(&p, 0, 1, 1) == 0 &&
+                   count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 0)) &&
                   p.audio_runtime.totalRequests == (unsigned)(1 + !!(mode & 64) + !!(mode & 128)) &&
                   (p.audio_runtime.fmtownsPendingVolume[CSB_V1_SOUND_BUZZ] > 0) == !!(mode & 192),
                   "two C01s rotate, request their sounds and relocate Chaos");
+        } else if (mode == 266) {
+            CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == 1 &&
+                  test_get_le16(raw, 112) == 0x1000 &&
+                  (!attacking || ((test_get_le16(raw, 84) & 15u) == 6u &&
+                   p.active_group_state[0].aspect[0] == 5 &&
+                   count_queued_c37_at(&p, 0, 1, 1) == 0 &&
+                   count_queued_c37_at(&p, 0, 2, 2) == 0 &&
+                   count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 0)) &&
+                  p.audio_runtime.totalRequests == 4 &&
+                  p.audio_runtime.fmtownsPendingVolume[CSB_V1_SOUND_BUZZ] > 0,
+                  "three audible C01s request each sound");
+        } else if (mode == 267) {
+            CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == 1 &&
+                  test_get_le16(raw, 106) == 0x1000 &&
+                  p.active_group_state[0].directions == 3 &&
+                  count_queued_c37_at(&p, 0, 2, 2) == 1,
+                  "C01 cycle stops at the source 999-hop limit");
+        } else if (mode == 257) {
+            CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == 1 &&
+                  test_get_le16(raw, 106) == 0x1000 &&
+                  p.active_group_state[0].directions == 2 &&
+                  count_queued_c37_at(&p, 0, 2, 2) == 1,
+                  "scope-excluding second C01 stops the chain");
         } else {
             CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == -1 &&
                   p.csbwin_random_seed == 6 && p.explosions.count == 0 &&
@@ -22015,6 +22543,197 @@ static void test_csb_f0225_same_cell_pair(void)
     }
 }
 
+/* F0266 checks an adjacent C14 before linking C04 to the destination.
+ * F0217 passes the packed source/destination coordinates to F0213,
+ * which creates the elemental burst on the source square. */
+static void test_csb_f0225_destination_elemental_burst(void)
+{
+    for (int element = 0; element < 4; ++element) {
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData *d = calloc(1, sizeof(*d));
+    uint8_t *raw = malloc(160);
+    struct ProjectileCreateInput_Compat input;
+    struct TimelineEvent_Compat first;
+    int slot = -1;
+    uint16_t moved_group = THING_NONE;
+    if (!d || !raw) { free(d); free(raw); CHECK(0, "allocate fireball fixture"); return; }
+    make_real_format_square_event_dungeon(d, raw, 160);
+    d->square_first_thing_base = 66; d->square_first_thing_count = 2;
+    d->thing_data_bases[4] = 70; d->thing_type_counts[4] = 1;
+    d->thing_data_bases[14] = 112; d->thing_type_counts[14] = 1;
+    raw[real_format_square_offset(1, 1)] = 0x30;
+    raw[real_format_square_offset(2, 1)] = 0x30;
+    raw[real_format_square_offset(0, 1)] = 0;
+    raw[real_format_square_offset(1, 0)] = 0;
+    raw[real_format_square_offset(1, 2)] = 0;
+    test_put_le16(raw, 60, 0); test_put_le16(raw, 62, 0); test_put_le16(raw, 64, 1);
+    test_put_le16(raw, 66, 0x1000); test_put_le16(raw, 68, 0x3800);
+    test_put_le16(raw, 70, THING_ENDOFLIST);
+    raw[74] = 23; raw[75] = 0xff;
+    test_put_le16(raw, 76, 10000); test_put_le16(raw, 84, 0x0207);
+    make_test_c14_record(raw, 112, 0, THING_ENDOFLIST);
+    csb_v1_dungeon_set_current(d);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = d; p.party_state_valid = 1; p.party_state.ChampionCount = 1;
+    p.party_state.Champions[0].CurrentHealth = 100;
+    p.party_x = 0; p.party_y = 1; p.party_dir = 1; p.game_time = 100;
+    p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 6;
+    seed_test_active_group_target(&p, 0x1000, 1, 1, 0, 1, 1);
+    p.active_group_state[0].cells = 0xff;
+    memset(&input, 0, sizeof(input));
+    input.category = PROJECTILE_CATEGORY_MAGICAL;
+    input.subtype = element == 3 ? PROJECTILE_SUBTYPE_POISON_CLOUD :
+        element == 2 ? PROJECTILE_SUBTYPE_POISON_BOLT :
+        element == 1 ? PROJECTILE_SUBTYPE_LIGHTNING_BOLT : PROJECTILE_SUBTYPE_FIREBALL;
+    input.ownerKind = PROJECTILE_OWNER_CHAMPION; input.ownerIndex = 0;
+    input.mapIndex = 0; input.mapX = 2; input.mapY = 1; input.cell = 0; input.direction = 2;
+    input.kineticEnergy = input.attack = 255; input.launcherStrength = 100;
+    input.stepEnergy = 8; input.currentTick = 100; input.associatedThing = THING_NONE;
+    if (F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &slot, &first))
+        queue_projectile_move_event(&p, &first);
+    else CHECK(0, "create fireball");
+    int result = csb_v1_runtime_fuse_pc34(&p, 0);
+    int found_burst = 0;
+    for (int i = 0; i < p.explosions.count; ++i)
+        if (p.explosions.entries[i].explosionType ==
+                (element == 3 ? C007_EXPLOSION_POISON_CLOUD :
+                 element == 2 ? C006_EXPLOSION_POISON_BOLT :
+                 element == 1 ? C002_EXPLOSION_LIGHTNING_BOLT : C000_EXPLOSION_FIREBALL) &&
+            p.explosions.entries[i].mapX == 1 && p.explosions.entries[i].mapY == 1 &&
+            p.explosions.entries[i].centered == (element == 3) &&
+            (element != 3 || p.explosions.entries[i].cell == EXPLOSION_CELL_CENTERED) &&
+            p.explosions.entries[i].attack == (element == 2 ? 63 : element == 1 ? 127 : 255))
+            found_burst = 1;
+    CHECK(result == 1 && p.projectiles.count == 0 &&
+          p.explosions.count == 2 && found_burst &&
+          count_queued_event_type(&p, DM1_EVENT_EXPLOSION) == 2 &&
+          csb_v1_f0217_find_group_thing_pc34_compat(d, 0, 2, 1, &moved_group) &&
+          moved_group == 0x1000,
+          "F0266 resolves an adjacent elemental projectile and links the surviving group");
+    p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); csb_v1_dungeon_unload();
+    }
+}
+
+static void test_csb_f0225_kinetic_then_fireball(void)
+{
+    for (int reverse = 0; reverse < 3; ++reverse) {
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData *d = calloc(1, sizeof(*d));
+    uint8_t *raw = malloc(160);
+    struct ProjectileCreateInput_Compat input;
+    struct TimelineEvent_Compat first;
+    int slot = -1;
+    uint16_t moved_group = THING_NONE;
+    if (!d || !raw) { free(d); free(raw); CHECK(0, "allocate fireball fixture"); return; }
+    make_real_format_square_event_dungeon(d, raw, 160);
+    d->square_first_thing_base = 66; d->square_first_thing_count = 2;
+    d->thing_data_bases[4] = 70; d->thing_type_counts[4] = 1;
+    d->thing_data_bases[5] = 140; d->thing_type_counts[5] = 1;
+    d->thing_data_bases[14] = 112; d->thing_type_counts[14] = 2;
+    raw[real_format_square_offset(1, 1)] = 0x30;
+    raw[real_format_square_offset(2, 1)] = 0x30;
+    raw[real_format_square_offset(0, 1)] = 0;
+    raw[real_format_square_offset(1, 0)] = 0;
+    raw[real_format_square_offset(1, 2)] = 0;
+    test_put_le16(raw, 60, 0); test_put_le16(raw, 62, 0); test_put_le16(raw, 64, 1);
+    test_put_le16(raw, 66, 0x1000); test_put_le16(raw, 68, (uint16_t)(0x3801 | ((reverse == 2 ? 1 : reverse ? 3 : 0) << 14)));
+    test_put_le16(raw, 70, 0x7800);
+    raw[74] = 23; raw[75] = 0xff;
+    test_put_le16(raw, 76, 10000); test_put_le16(raw, 84, 0x0207);
+    test_put_le16(raw, 140, THING_ENDOFLIST);
+    test_put_le16(raw, 142, 27); /* C05 arrow */
+    make_test_c14_record(raw, 112, 0, THING_ENDOFLIST);
+    make_test_c14_record(raw, 112, 1, THING_ENDOFLIST);
+    csb_v1_dungeon_set_current(d);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = d; p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN; p.party_state_valid = 1; p.party_state.ChampionCount = 1;
+    p.party_state.Champions[0].CurrentHealth = 100;
+    p.party_x = 0; p.party_y = 1; p.party_dir = 1; p.game_time = 100;
+    p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 6;
+    seed_test_active_group_target(&p, 0x1000, 1, 1, 0, 1, 1);
+    p.active_group_state[0].cells = 0xff;
+    memset(&input, 0, sizeof(input));
+    input.ownerKind = PROJECTILE_OWNER_CHAMPION; input.ownerIndex = 0;
+    input.mapIndex = 0; input.mapY = 1; input.direction = 2;
+    input.kineticEnergy = input.attack = 255; input.launcherStrength = 100;
+    input.stepEnergy = 8; input.currentTick = 100; input.associatedThing = 0x1400;
+    input.category = PROJECTILE_CATEGORY_KINETIC;
+    input.subtype = PROJECTILE_SUBTYPE_KINETIC_ARROW;
+    input.mapX = 1; input.cell = 1;
+    if (F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &slot, &first))
+        queue_projectile_move_event(&p, &first);
+    else CHECK(0, "create source kinetic projectile");
+    input.category = PROJECTILE_CATEGORY_MAGICAL;
+    input.subtype = PROJECTILE_SUBTYPE_FIREBALL; input.associatedThing = 0xff80;
+    input.mapX = 2; input.cell = reverse == 2 ? 1 : reverse ? 3 : 0;
+    if (F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &slot, &first))
+        queue_projectile_move_event(&p, &first);
+    else CHECK(0, "create destination fireball");
+    /* The third case has no destination intersection. Derive the
+     * source F0216 damage and G0349 state independently of F0266. */
+    struct RngState_Compat expected_rng;
+    DM1ProjectileImpactReceipt_Compat expected_hit;
+    uint32_t expected_seed = p.csbwin_random_seed;
+    int visited = 0;
+    for (int attempt = 0; attempt < 4; ++attempt) {
+        int start = test_source_random(&expected_seed, 4), k = start;
+        while (visited & (1 << k)) k = (k + 1) & 3;
+        visited |= 1 << k;
+        if (k == 1) break; /* Only the east square is open. */
+    }
+    expected_rng.seed = expected_seed;
+    memset(&expected_hit, 0, sizeof(expected_hit));
+    CHECK(csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
+              &p.projectiles.entries[0], d, p.variant_id, 0,
+              PROJECTILE_RESULT_HIT_CREATURE, &expected_rng, &expected_hit),
+          "Resolve the real C05 with F0216 for the mixed crossing oracle");
+    for (int bad = 0; bad < 4; ++bad) {
+        struct ProjectileInstance_Compat *source = &p.projectiles.entries[0];
+        struct ProjectileInstance_Compat *fireball = &p.projectiles.entries[1];
+        int saved_source = source->reserved1, saved_fireball = fireball->reserved1;
+        int saved_owner = source->ownerKind, saved_flags = fireball->flags;
+        uint8_t before[160];
+        memcpy(before, raw, sizeof(before));
+        if (bad == 0) source->reserved1 = THING_NONE;
+        if (bad == 1) fireball->reserved1 = 0xff82;
+        if (bad == 2) source->ownerKind = -1;
+        if (bad == 3) fireball->flags |= PROJECTILE_FLAG_REMOVE_POTION_ON_IMPACT;
+        int result = csb_v1_runtime_fuse_pc34(&p, 0);
+        CHECK(result == -1 && p.projectiles.count == 2 &&
+              p.explosions.count == 0 && p.csbwin_random_seed == 6 &&
+              memcmp(before, raw, sizeof(before)) == 0,
+              "Mixed fireball rejects an unauthenticated source without mutation");
+        source->reserved1 = saved_source; fireball->reserved1 = saved_fireball;
+        source->ownerKind = saved_owner; fireball->flags = saved_flags;
+    }
+    int result = csb_v1_runtime_fuse_pc34(&p, 0);
+    int found_burst = 0;
+    for (int i = 0; i < p.explosions.count; ++i)
+        if (p.explosions.entries[i].explosionType == C000_EXPLOSION_FIREBALL &&
+            p.explosions.entries[i].mapX == 1 && p.explosions.entries[i].mapY == 1)
+            found_burst = 1;
+    if (reverse == 2) {
+        CHECK(result == 1 && p.projectiles.count == 1 &&
+              expected_hit.impactAttack > 0 && expected_hit.impactAttack != 255 &&
+              CREATURE_GetProfile_Compat(23)->baseDefense == 255 &&
+              test_get_le16(raw, 76) == 10000 &&
+              count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 1 &&
+              p.csbwin_random_seed == expected_rng.seed,
+              "Mixed crossing uses F0216 source damage and shared RNG");
+        p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); csb_v1_dungeon_unload();
+        continue;
+    }
+    CHECK(result == 1 && p.projectiles.count == 0 &&
+          p.explosions.count == 2 && found_burst &&
+          count_queued_event_type(&p, DM1_EVENT_EXPLOSION) == 2 &&
+          count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) >= 1 &&
+          csb_v1_f0217_find_group_thing_pc34_compat(d, 0, 2, 1, &moved_group) &&
+          moved_group == 0x1000,
+          "F0266 resolves source kinetic before the destination fireball burst");
+    p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); csb_v1_dungeon_unload();
+    }
+}
+
 static void test_csb_f0225_mixed_triple(void)
 {
     for (int distinct = 0; distinct < 2; ++distinct)
@@ -22089,19 +22808,27 @@ static void test_csb_f0225_mixed_triple(void)
 
 static void test_csb_f0225_mixed_four(void)
 {
-    for (int distinct = 0; distinct < 2; ++distinct)
-    for (int reverse = 0; reverse < (distinct ? 2 : 1); ++reverse)
+    for (int slime = 0; slime < 3; ++slime)
+    for (int floor_object = 0; floor_object < 2; ++floor_object)
+    for (int grace_mask = 0; grace_mask < 16; ++grace_mask)
+    for (int distinct = 0; distinct < 4; ++distinct)
+    for (int reverse = 0; reverse < (distinct == 1 ? 2 : 1); ++reverse)
     {
-        int source_count = 2;
+        int source_count = distinct ? 3 : 2;
         CSB_V1_RuntimeProfile p;
         CSB_V1_DungeonData *d = calloc(1, sizeof(*d));
         uint8_t *raw = malloc(160);
         struct ProjectileCreateInput_Compat input;
         struct TimelineEvent_Compat first;
-        int cells[4] = {1, distinct ? 2 : 1, 0, distinct ? 3 : 0};
+        int cells[4] = {1, distinct == 1 || distinct == 3 ? 2 : 1, distinct == 2 || distinct == 3 ? 1 : 0,
+                        distinct == 1 || distinct == 3 ? 3 : 0};
         if (reverse) {
             int tmp = cells[0]; cells[0] = cells[1]; cells[1] = tmp;
-            tmp = cells[2]; cells[2] = cells[3]; cells[3] = tmp;
+            if (source_count == 3) {
+                tmp = cells[1]; cells[1] = cells[2]; cells[2] = tmp;
+            } else {
+                tmp = cells[2]; cells[2] = cells[3]; cells[3] = tmp;
+            }
         }
         if (!d || !raw) { free(d); free(raw); CHECK(0, "allocate mixed fixture"); return; }
         make_real_format_square_event_dungeon(d, raw, 160);
@@ -22116,6 +22843,11 @@ static void test_csb_f0225_mixed_four(void)
         test_put_le16(raw, 60, 0); test_put_le16(raw, 62, 0); test_put_le16(raw, 64, 1);
         test_put_le16(raw, 66, 0x1000);
         test_put_le16(raw, 68, (uint16_t)(0x3800 | source_count | (cells[source_count] << 14)));
+        if (floor_object) {
+            d->thing_data_bases[10] = 148; d->thing_type_counts[10] = 1;
+            test_put_le16(raw, 148, (uint16_t)(0x3800 | source_count | (cells[source_count] << 14)));
+            test_put_le16(raw, 68, 10u << 10);
+        }
         test_put_le16(raw, 70, (uint16_t)(0x3800 | (cells[0] << 14)));
         raw[74] = 23; raw[75] = 0xff;
         test_put_le16(raw, 76, 10000); test_put_le16(raw, 84, 0x0207);
@@ -22144,17 +22876,51 @@ static void test_csb_f0225_mixed_four(void)
             int slot = -1;
             input.mapX = i < source_count ? 1 : 2;
             input.cell = cells[i];
+            input.firstMoveGraceFlag = (grace_mask >> i) & 1;
+            int use_slime = slime == 1 || (slime == 2 && (i & 1));
+            input.category = input.firstMoveGraceFlag || use_slime
+                ? PROJECTILE_CATEGORY_MAGICAL : PROJECTILE_CATEGORY_KINETIC;
+            input.subtype = input.firstMoveGraceFlag
+                ? PROJECTILE_SUBTYPE_FIREBALL : use_slime
+                ? PROJECTILE_SUBTYPE_SLIME : PROJECTILE_SUBTYPE_KINETIC_ARROW;
             memset(&first, 0, sizeof(first));
             if (F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &slot, &first)) {
                 CHECK(slot == i, "mixed C14 owns its source slot");
                 queue_projectile_move_event(&p, &first);
+                if (input.firstMoveGraceFlag) {
+                    for (int e = 0; e < p.timeline_queue.maxEvents; ++e)
+                        if (p.timeline_queue.events[e].type == DM1_EVENT_MOVE_PROJECTILE &&
+                            p.timeline_queue.events[e].priority == slot)
+                            p.timeline_queue.events[e].type = DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS;
+                }
             } else CHECK(0, "create mixed C14");
         }
-        CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == 1 && p.projectiles.count == 0 &&
+        int grace_count = 0;
+        for (int i = 0; i < 4; ++i) grace_count += (grace_mask >> i) & 1;
+        int fuse_result = csb_v1_runtime_fuse_pc34(&p, 0);
+        uint16_t moved_group = THING_NONE;
+        CHECK(fuse_result == 1 && p.projectiles.count == grace_count &&
               count_queued_event_type(&p, DM1_EVENT_MOVE_PROJECTILE) == 0 &&
-              count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 4 &&
-              csb_v1_dungeon_get_first_thing(d, 0, 2, 1) == 0x1000,
-              "F0266 consumes the source and destination pairs in source order");
+              count_queued_event_type(&p, DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS) == grace_count &&
+              count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 4 - grace_count &&
+              csb_v1_f0217_find_group_thing_pc34_compat(d, 0, 2, 1, &moved_group) &&
+              moved_group == 0x1000,
+              "F0266 consumes only non-grace C14s in source and destination order");
+        if (floor_object) {
+            int thing = csb_v1_dungeon_get_first_thing(d, 0, 2, 1);
+            int found = 0;
+            for (int guard = 0; guard < 1024 && thing >= 0 &&
+                 thing != THING_ENDOFLIST && thing != THING_NONE; ++guard) {
+                int size;
+                const uint8_t *record = csb_v1_dungeon_get_thing_record(
+                    d, (uint16_t)thing, NULL, NULL, &size);
+                if (!record || size < 2) break;
+                if ((thing & 0x3fff) == (10u << 10)) found = 1;
+                thing = test_read_le16(record, 0);
+            }
+            CHECK(found && thing == THING_ENDOFLIST,
+                  "F0266 leaves the destination floor object linked");
+        }
         p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); csb_v1_dungeon_unload();
     }
 }
@@ -22872,7 +23638,7 @@ static void test_f0276_object_local_rotation(void)
 
     for (wall = 0; wall <= 1; ++wall) {
         uint16_t first = (uint16_t)((2u << 14) | (3u << 10));
-        uint16_t second = (uint16_t)(((wall ? 2u : 3u) << 14) |
+        uint16_t second = (uint16_t)((3u << 14) |
                                      (3u << 10) | 4u);
         int dropped;
         make_real_format_c011_rotation_dungeon(&dungeon, raw, sizeof(raw));
@@ -22897,7 +23663,7 @@ static void test_f0276_object_local_rotation(void)
                        : csb_v1_runtime_drop_leader_hand_for_view_cell_pc34(&profile, 2);
         CHECK(dropped, "F0276 fixture drops an object");
         CHECK(test_get_le16(raw, 66) == second,
-              "F0271 rotates matching wall cell or all floor sensors");
+              "F0276 rotates the full sensor run on wall or floor");
         CHECK(profile.timeline_queue.eventCount == 0,
               "F0276 local rotation does not schedule a remote event");
     }
@@ -23638,8 +24404,8 @@ static void test_f0267_public_skips_transit_sensor(void)
     p.party_x = p.party_y = 2;
     CHECK(csb_v1_runtime_f0267_move_original_object(&p, 5u << 10,
               0, 0, 1, 0, 1, 1) == 1, "F0267 moves original object");
-    CHECK(test_get_le16(raw, 120) == 0xfffeu &&
-          test_get_le16(raw, 124) == (5u << 10),
+    CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 0, 1) < 0 &&
+          csb_v1_dungeon_get_first_thing(&dungeon, 0, 2, 1) == (5u << 10),
           "F0267 links directly to the final square");
     CHECK(test_get_le16(raw, 162) == DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT,
           "F0267 does not consume a one-shot sensor on the transit square");
@@ -23652,7 +24418,8 @@ static void test_f0267_public_skips_transit_sensor(void)
  * reinitialize groups only when the final party map changes. */
 static void test_party_teleporter_group_handoff(void)
 {
-    for (int cross_map = 0; cross_map < 2; ++cross_map) {
+    for (int scenario = 0; scenario < 3; ++scenario) {
+        int cross_map = scenario != 0;
         CSB_V1_DungeonData d;
         CSB_V1_RuntimeProfile p;
         CSB_V1_InputCommandRuntimeResult result;
@@ -23698,6 +24465,14 @@ static void test_party_teleporter_group_handoff(void)
         }
         test_put_le16(raw, 146, 10u << 10);
         test_put_le16(raw, 176, 0xfffeu);
+        if (scenario == 2) {
+            /* A non-fixed C04 carries two junk objects. */
+            raw[148] = 1;
+            test_put_le16(raw, 146, 10u << 10);
+            d.thing_type_counts[10] = 2;
+            test_put_le16(raw, 176, (10u << 10) | 1u);
+            test_put_le16(raw, 180, THING_ENDOFLIST);
+        }
         csb_v1_runtime_init(&p, NULL);
         p.chaos_magic.magic_initialized = 1;
         p.dungeon_handle = &d;
@@ -23719,14 +24494,36 @@ static void test_party_teleporter_group_handoff(void)
         p.csbwin_random_seed_valid = 1;
         p.csbwin_random_seed = rng.seed = 0x1234u;
         cell = F0732_COMBAT_RngRandom_Compat(&rng, 4);
+        int second_cell = F0732_COMBAT_RngRandom_Compat(&rng, 4);
         DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
         CHECK(DM1_V1_InputCommandQueue_EnqueueEventPc34Compat(
                   &queue, (struct Dm1V1InputEventPc34Compat){
                       DM1_V1_INPUT_KIND_KEY, 0xAB35, 0, 0, 0 }) == 1,
               "handoff fixture queues forward movement");
-        CHECK(csb_v1_runtime_process_input_queue(&p, &queue, 0, 0, 0, &result) == 1 &&
-                  result.teleporter_transition_applied && p.current_level == cross_map,
-              "party follows the teleporter to its target map");
+        if (scenario == 2) {
+            uint16_t words[] = {0x0686u, (1u << 10) | (2u << 5) | 2u, 0x0f8bu};
+            CSB_V1_DSAImportedAction action = {0};
+            CSB_V1_CSBWinDSAFilterStackRunnerContext runner = {0};
+            p.csbwin_extended_features_valid = 1;
+            p.csbwin_extended_dsa_state.imported_actions = &action;
+            p.csbwin_extended_dsa_state.imported_action_count = 1;
+            p.csbwin_extended_dsa_state.imported_headers[7].valid = 1;
+            p.csbwin_extended_dsa_state.imported_headers[7].local_state = 1;
+            p.csbwin_extended_dsa_state.imported_headers[7].state_slot_count = 8;
+            action.dsa_id = 7; action.state_index = 4;
+            action.program_words = words; action.program_word_count = 3;
+            runner.programs = &p.csbwin_extended_dsa_state;
+            runner.dsa_id = 7; runner.state_index = 4;
+            p.csbwin_gameblock2_summary_valid = 1;
+            CHECK(csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
+                      &p, &runner, &action, NULL, 0, NULL) == 1 &&
+                      p.current_level == 1,
+                  "DSA TELEPORTPARTY removes the cross-map group with carried objects");
+        } else {
+            CHECK(csb_v1_runtime_process_input_queue(&p, &queue, 0, 0, 0, &result) == 1 &&
+                      result.teleporter_transition_applied && p.current_level == cross_map,
+                  "party follows the teleporter to its target map");
+        }
         CHECK(p.dungeon_view_palette_index == (cross_map ? 5 : 0),
               "F0003 refreshes F0337 only when the party changes maps");
         if (!cross_map) {
@@ -23743,6 +24540,12 @@ static void test_party_teleporter_group_handoff(void)
                   "cross-map arrival deletes the resident group");
             CHECK((test_get_le16(raw, 106) >> 14) == (unsigned)cell,
                   "F0188 uses the first RNG draw for the dropped possession");
+            if (scenario == 2) {
+                CHECK(test_get_le16(raw, 176) ==
+                          (uint16_t)((second_cell << 14) | (10u << 10) | 1u) &&
+                      test_get_le16(raw, 180) == THING_ENDOFLIST,
+                      "F0188 drops both objects in Slot order with consecutive RNG draws");
+            }
             CHECK(p.active_group_state_count == 1 &&
                       p.active_group_state[0].group_thing == survivor &&
                       p.active_group_state[0].map_index == 1,
@@ -24276,6 +25079,8 @@ static int test_original_f0221_square_types(const char *path)
  * corridor, changing only the destination square type in memory. */
 static int test_original_f0225_closed_teleporter(const char *path, int probe_mode)
 {
+    int with_object = probe_mode == 554;
+    if (with_object) probe_mode = 17;
     CSB_V1_DungeonData d;
     CSB_V1_F0175GroupThingReceiptPc34 group;
     CSB_V1_RuntimeProfile p;
@@ -24344,17 +25149,17 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
             p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); goto fail_current;
         }
     }
-    if (probe_mode >= 17 && probe_mode <= 546) {
+    if (probe_mode >= 17 && probe_mode <= 552) {
         /* CSB's original dungeon has no C01 records. Append a controlled
          * C01 to the in-memory dungeon and retain the original C04. */
         int old_size = d.raw_size;
-        uint8_t *raw = realloc(d.raw_data, (size_t)old_size + (probe_mode >= 226 ? 12u : 6u));
+        uint8_t *raw = realloc(d.raw_data, (size_t)old_size + (probe_mode >= 549 && probe_mode != 550 ? 18u : probe_mode >= 226 ? 12u : 6u));
         ok = raw != NULL && d.thing_type_counts[1] == 0;
         if (ok) {
             uint8_t *t, *gr;
             uint16_t teleporter = 0x0400u;
-            d.raw_data = raw; d.raw_size = old_size + (probe_mode >= 226 ? 12 : 6);
-            d.thing_data_bases[1] = old_size; d.thing_type_counts[1] = probe_mode >= 226 ? 2 : 1;
+            d.raw_data = raw; d.raw_size = old_size + (probe_mode >= 549 && probe_mode != 550 ? 18 : probe_mode >= 226 ? 12 : 6);
+            d.thing_data_bases[1] = old_size; d.thing_type_counts[1] = probe_mode >= 549 && probe_mode != 550 ? 3 : probe_mode >= 226 ? 2 : 1;
             t = raw + old_size; gr = raw + group.group_record_offset;
             memset(t, 0, 6);
             test_put_le16(t, 0, test_get_le16(gr, 0));
@@ -24373,6 +25178,16 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
             ok = csb_dungeon_move_thing_between_levels_default(teleporter,
                 level, tx - 1, ty, level, tx, ty) == 0;
             raw[d.level_offsets[level] + tx * d.level_heights[level] + ty] = 0xb8;
+            uint16_t retained_object = 0xffffu;
+            if (ok && with_object) {
+                uint16_t object = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 5, NULL, NULL);
+                int object_type, object_size;
+                const uint8_t *object_record = csb_v1_dungeon_get_thing_record(
+                    &d, object, &object_type, NULL, &object_size);
+                ok = object != 0xffffu && object_record && object_type == 5 && object_size >= 2;
+                if (ok) { retained_object = object; test_put_le16(t, 0, object); }
+            }
+
             int final_x = -1, final_y = -1;
             uint16_t door_thing = 0xffffu;
             const uint8_t *door_record = NULL;
@@ -24391,24 +25206,85 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                             (csb_v1_dungeon_get_raw_square(&d, level, x, y) & 0xf0) == 0x20) {
                             final_x = x; final_y = y; break;
                         }
+                if (probe_mode == 550) { final_x = tx + 1; final_y = ty; }
                 if (final_x < 0) { ok = 0; }
                 memset(second, 0, 6);
                 test_put_le16(second, 0, 0xfffe);
                 test_put_le16(second, 2, (uint16_t)(0x2000 | (final_x & 31) |
-                    ((final_y & 31) << 5) | (((probe_mode - 226) >> 2 & 3) << 10) |
-                    (((probe_mode - 226) & 32) ? 0x1000 : 0) |
+                    ((final_y & 31) << 5) | (((probe_mode == 550 ? 0 : probe_mode >= 547 ? 320 : probe_mode - 226) >> 2 & 3) << 10) |
+                    (((probe_mode == 550 ? 0 : probe_mode >= 547 ? 320 : probe_mode - 226) & 32) ? 0x1000 : 0) |
                     ((probe_mode >= 290 && ((probe_mode - 290) & 128)) ? 0x8000 : 0)));
                 test_put_le16(second, 4, (uint16_t)(level << 8));
                 test_put_le16(t, 2, (uint16_t)(0x2000 | ((tx + 1) & 31) |
-                    ((ty & 31) << 5) | (((probe_mode - 226) & 3) << 10) |
-                    (((probe_mode - 226) & 16) ? 0x1000 : 0) |
+                    ((ty & 31) << 5) | (((probe_mode == 550 ? 0 : probe_mode >= 547 ? 320 : probe_mode - 226) & 3) << 10) |
+                    (((probe_mode == 550 ? 0 : probe_mode >= 547 ? 320 : probe_mode - 226) & 16) ? 0x1000 : 0) |
                     ((probe_mode >= 290 && ((probe_mode - 290) & 64)) ? 0x8000 : 0)));
                 test_put_le16(t, 0, 0x0401);
                 ok = csb_dungeon_move_thing_between_levels_default(
                     0x0401, level, tx, ty, level, tx + 1, ty) == 0;
                 raw[d.level_offsets[level] + (tx + 1) * d.level_heights[level] + ty] = 0xb8;
+                if (probe_mode == 549 || probe_mode >= 551) {
+                    uint8_t *third = second + 6;
+                    memset(third, 0, 6);
+                    test_put_le16(third, 0, 0xfffe);
+                    if (probe_mode >= 551) {
+                        test_put_le16(third, 2, (uint16_t)(0x2000 | (final_x & 31) | ((final_y & 31) << 5)));
+                        test_put_le16(third, 4, (uint16_t)(level << 8));
+                    }
+                    test_put_le16(second, 0, 0x0402);
+                    ok = ok && csb_dungeon_move_thing_between_levels_default(
+                        0x0402, level, tx + 1, ty, level, final_x, final_y) == 0;
+                    raw[d.level_offsets[level] + final_x * d.level_heights[level] + final_y] =
+                        probe_mode >= 551 ? 0xb8 : 0xb0;
+                }
+                if (probe_mode == 552) {
+                    test_put_le16(t, 2, test_get_le16(t, 2) | 0x8000);
+                    test_put_le16(second, 2, test_get_le16(second, 2) | 0x8000);
+                    test_put_le16(second + 6, 2, test_get_le16(second + 6, 2) | 0x8000);
+                }
                 if (probe_mode == 546)
                     raw[d.level_offsets[level] + final_x * d.level_heights[level] + final_y] = 0x48;
+                if (probe_mode == 548) {
+                    int sl = -1, sx = -1, sy = -1, kind, size;
+                    for (int l = 0; l < d.level_count && !door_record; ++l)
+                        for (int x = 0; x < d.level_widths[l] && !door_record; ++x)
+                            for (int y = 0; y < d.level_heights[l] && !door_record; ++y) {
+                                int thing = csb_v1_dungeon_get_first_thing(&d, l, x, y);
+                                if (thing < 0 || thing == 0xfffe || ((thing >> 10) & 15) != 3) continue;
+                                const uint8_t *r = csb_v1_dungeon_get_thing_record(
+                                    &d, (uint16_t)thing, &kind, NULL, &size);
+                                if (r && kind == 3 && size >= 8 && test_get_le16(r, 0) == 0xfffe) {
+                                    door_record = r; door_thing = (uint16_t)thing;
+                                    sl = l; sx = x; sy = y;
+                                }
+                            }
+                    ok = door_record && csb_dungeon_move_thing_between_levels_default(
+                        door_thing, sl, sx, sy, level, final_x, final_y) == 0;
+                    raw[d.level_offsets[level] + final_x * d.level_heights[level] + final_y] = 0x30;
+                    if (ok) {
+                        uint8_t *sensor = (uint8_t *)door_record;
+                        test_put_le16(sensor, 2, DM1_SENSOR_FLOOR_CREATURE);
+                        test_put_le16(sensor, 4, (1 << 6) | (DM1_EFFECT_SET << 3));
+                    }
+                }
+                if (probe_mode == 547) {
+                    int dl = -1, dx = -1, dy = -1, kind, size;
+                    for (int l = 0; l < d.level_count && !door_record; ++l)
+                        for (int x = 0; x < d.level_widths[l] && !door_record; ++x)
+                            for (int y = 0; y < d.level_heights[l] && !door_record; ++y) {
+                                int thing = csb_v1_dungeon_get_first_thing(&d, l, x, y);
+                                if (thing < 0 || thing == 0xfffe || ((thing >> 10) & 15) != 0) continue;
+                                const uint8_t *r = csb_v1_dungeon_get_thing_record(
+                                    &d, (uint16_t)thing, &kind, NULL, &size);
+                                if (r && kind == 0 && size >= 2 && test_get_le16(r, 0) == 0xfffe) {
+                                    door_record = r; door_thing = (uint16_t)thing;
+                                    dl = l; dx = x; dy = y;
+                                }
+                            }
+                    ok = door_record && csb_dungeon_move_thing_between_levels_default(
+                        door_thing, dl, dx, dy, level, final_x, final_y) == 0;
+                    raw[d.level_offsets[level] + final_x * d.level_heights[level] + final_y] = 0x98;
+                }
             }
             if (ok && probe_mode >= 210 && probe_mode < 226) {
                 int sl = -1, sx = -1, sy = -1, kind, size;
@@ -24470,20 +25346,32 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                 ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
                 ev.map_time = DM1_MAP_TIME_MAKE(level, 110);
                 ev.b_mapX = (uint8_t)(tx - 1); ev.b_mapY = (uint8_t)ty;
-                int variant = probe_mode == 546 ? 0 : probe_mode >= 290 ? probe_mode - 290 : probe_mode - 226;
+                int variant = probe_mode >= 546 ? 0 : probe_mode >= 290 ? probe_mode - 290 : probe_mode - 226;
                 int result = csb_v1_runtime_add_timeline_event(&p, &ev) >= 0 ? csb_v1_runtime_fuse_pc34(&p, 0) : -9;
-                ok = result == 1 &&
+                if (with_object && result == 1) {
+                    const uint8_t *object_after = csb_v1_dungeon_get_thing_record(
+                        &d, retained_object, NULL, NULL, NULL);
+                    ok = object_after && test_get_le16(t, 0) == retained_object &&
+                        test_get_le16(object_after, 0) == group.group_thing;
+                }
+                ok = ok && result == 1 &&
                     csb_v1_dungeon_get_first_thing(&d, level, tx, ty) == 0x0400 &&
                     csb_v1_dungeon_get_first_thing(&d, level, tx + 1, ty) == 0x0401 &&
-                    csb_v1_dungeon_get_first_thing(&d, level, final_x, final_y) == group.group_thing &&
+                    (probe_mode == 550 ? test_get_le16(t + 6, 0) == group.group_thing :
+                     probe_mode >= 549 ? test_get_le16(t + 12, 0) == group.group_thing :
+                     probe_mode >= 547 ? door_record &&
+                     test_get_le16(door_record, 0) == group.group_thing :
+                     csb_v1_dungeon_get_first_thing(&d, level, final_x, final_y) == group.group_thing) &&
                     p.active_group_state[0].map_x == final_x && p.active_group_state[0].map_y == final_y &&
                     p.active_group_state[0].directions ==
                         ((variant & 32) ? ((variant >> 2) & 3) :
                          (((variant & 16) ? 0 : 1) + (variant & 3) + ((variant >> 2) & 3)) & 3) &&
                     count_queued_c37_at(&p, level, tx - 1, ty) == 0 &&
                     count_queued_c37_at(&p, level, final_x, final_y) == 1 &&
-                    (p.audio_runtime.fmtownsPendingVolume[CSB_V1_SOUND_BUZZ] > 0) == !!(variant & 192) &&
-                    p.audio_runtime.totalRequests >= (unsigned)(!!(variant & 64) + !!(variant & 128));
+                    (p.audio_runtime.fmtownsPendingVolume[CSB_V1_SOUND_BUZZ] > 0) ==
+                        (probe_mode == 552 || !!(variant & 192)) &&
+                    p.audio_runtime.totalRequests >= (unsigned)(probe_mode == 552 ? 3 :
+                        !!(variant & 64) + !!(variant & 128));
                 p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); csb_v1_dungeon_unload();
                 return !ok;
             }
@@ -24491,7 +25379,7 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                 int result = csb_v1_runtime_fuse_pc34(&p, 0);
                 ok = result == 1 &&
                     csb_v1_dungeon_get_first_thing(&d, level, tx, ty) == teleporter &&
-                    test_get_le16(t, 0) == (probe_mode >= 50 ? 0xfffe : group.group_thing) &&
+                    test_get_le16(t, 0) == (with_object ? retained_object : probe_mode >= 50 ? 0xfffe : group.group_thing) &&
                     (probe_mode < 50 || csb_v1_dungeon_get_first_thing(
                         &d, level, tx + 1, ty) == (probe_mode >= 114 ? door_thing : group.group_thing)) &&
                     (probe_mode < 114 || (door_record &&
@@ -24616,9 +25504,9 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                     const uint8_t *tr = csb_v1_dungeon_get_thing_record(&d, third, &kind, NULL, &size);
                     int third_slot = -1;
                     input.mapX = probe_mode == 9 || probe_mode == 11 || probe_mode >= 13 ? tx - 1 : tx;
-                    input.cell = probe_mode == 11 || probe_mode == 14 || probe_mode == 16 ? 2 : probe_mode == 12 ? 3 :
+                    input.cell = probe_mode == 553 ? 2 : probe_mode == 11 || probe_mode == 14 || probe_mode == 16 ? 2 : probe_mode == 12 ? 3 :
                         probe_mode == 9 ? 1 : 0;
-                    if (probe_mode >= 13 && probe_mode != 14 && probe_mode != 16) input.cell = 1;
+                    if (probe_mode >= 13 && probe_mode != 14 && probe_mode != 16 && probe_mode != 553) input.cell = 1;
                     ok = third != 0xffffu && tr && kind == 14 && size >= 2 &&
                         F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &third_slot, &first_move) == 1 &&
                         (third & 0x03ffu) == third_slot;
@@ -24627,7 +25515,7 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                         if (probe_mode == 11) third |= 0x8000u;
                         if (probe_mode == 12) third |= 0xc000u;
                         if (probe_mode == 13 || probe_mode == 15) third |= 0x4000u;
-                        if (probe_mode == 14 || probe_mode == 16) third |= 0x8000u;
+                        if (probe_mode == 14 || probe_mode == 16 || probe_mode == 553) third |= 0x8000u;
                         if (probe_mode == 9 || probe_mode == 11 || probe_mode >= 13) {
                             test_put_le16(d.raw_data, (int)(tr - d.raw_data), test_get_le16(gr, 0));
                             test_put_le16(gr, 0, third);
@@ -24642,14 +25530,20 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                     uint16_t fourth = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 14, NULL, NULL);
                     const uint8_t *fr = csb_v1_dungeon_get_thing_record(&d, fourth, &kind, NULL, &size);
                     int fourth_slot = -1;
-                    input.mapX = tx; input.cell = probe_mode >= 15 ? 3 : 0;
+                    input.mapX = probe_mode == 553 ? tx - 1 : tx; input.cell = probe_mode == 553 ? 1 : probe_mode >= 15 ? 3 : 0;
                     ok = fourth != 0xffffu && fr && kind == 14 && size >= 2 &&
                         F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &fourth_slot, &first_move) == 1 &&
                         (fourth & 0x03ffu) == fourth_slot;
                     if (ok) {
                         if (input.cell == 3) fourth |= 0xc000u;
-                        test_put_le16(d.raw_data, (int)(fr - d.raw_data), test_get_le16(d.raw_data, (int)(pr - d.raw_data)));
-                        test_put_le16(d.raw_data, (int)(pr - d.raw_data), fourth);
+                        if (probe_mode == 553) {
+                            fourth |= 0x4000u;
+                            test_put_le16(d.raw_data, (int)(fr - d.raw_data), test_get_le16(gr, 0));
+                            test_put_le16(gr, 0, fourth);
+                        } else {
+                            test_put_le16(d.raw_data, (int)(fr - d.raw_data), test_get_le16(d.raw_data, (int)(pr - d.raw_data)));
+                            test_put_le16(d.raw_data, (int)(pr - d.raw_data), fourth);
+                        }
                         queue_projectile_move_event(&p, &first_move);
                     }
                 }
@@ -24702,6 +25596,128 @@ fail:
     return 1;
 }
 
+/* F0255 calls F0164 before marking consumed bones unused. */
+static int test_original_f0255_last_bones(const char *path)
+{
+    CSB_V1_DungeonData d;
+    CSB_V1_RuntimeProfile p;
+    struct DM1_Event_V1 event;
+    int level=-1,x=-1,y=-1,thing=-1;
+    FILE *f=fopen(path,"rb");
+    uint8_t bytes[32684];
+    unsigned checksum=0;
+    int ok;
+    if (!f) return 77;
+    if (fseek(f,10092,SEEK_SET) || fread(bytes,1,sizeof(bytes),f)!=sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i=0;i<sizeof(bytes)-2;++i) checksum+=bytes[i];
+    if ((checksum&65535u)!=0x62dfu || test_get_le16(bytes,sizeof(bytes)-2)!=0x62dfu) return 1;
+    memset(&d,0,sizeof(d));
+    if (csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes)) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) return 1;
+    csb_v1_dungeon_set_current(&d);
+    for (int l=0;l<d.level_count && level<0;++l)
+        for (int xx=0;xx<d.level_widths[l] && level<0;++xx)
+            for (int yy=0;yy<d.level_heights[l] && level<0;++yy) {
+                int t=csb_v1_dungeon_get_first_thing(&d,l,xx,yy), type, size;
+                const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,(uint16_t)t,&type,NULL,&size);
+                if (r && type==THING_TYPE_JUNK && size>=4 &&
+                    test_get_le16(r,0)==THING_ENDOFLIST) {
+                    level=l; x=xx; y=yy; thing=t;
+                }
+            }
+    if (level<0) { csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d); return 1; }
+    {
+        const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,(uint16_t)thing,NULL,NULL,NULL);
+        /* F31 junk type 5 is champion bones, charge 0 identifies champion 0. */
+        test_put_le16(d.raw_data,(int)(r-d.raw_data)+2,5u);
+    }
+    csb_v1_runtime_init(&p,NULL);
+    p.dungeon_handle=&d; p.variant_id=CSB_V1_VARIANT_FMTOWNS_EN;
+    p.current_level=level; p.party_state_valid=1;
+    p.champion_count=p.party_state.ChampionCount=1;
+    p.party_state.Champions[0].MaximumHealth=100;
+    memset(&event,0,sizeof(event));
+    event.type=DM1_EVENT_VI_ALTAR_REBIRTH;
+    event.map_time=DM1_MAP_TIME_MAKE(level,0);
+    event.b_mapX=x; event.b_mapY=y; event.c_cell=(thing>>14)&3; event.c_effect=1;
+    ok=csb_v1_runtime_add_timeline_event(&p,&event)>=0 &&
+       csb_v1_runtime_tick_v1(&p)==1 &&
+       !(csb_v1_dungeon_get_raw_square(&d,level,x,y)&0x10) &&
+       count_queued_event_type(&p,DM1_EVENT_VI_ALTAR_REBIRTH)==1;
+    p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+    if (ok) puts("F0255 reclaims the original square's last-Thing slot.");
+    return !ok;
+}
+
+/* F0212's C14 exhaustion fallback uses CM1 and rotates a dropped
+ * object on a relative teleporter before linking it. */
+static int test_original_f0212_full_transit(const char *path)
+{
+    CSB_V1_DungeonData d;
+    CSB_V1_RuntimeProfile p;
+    uint8_t bytes[32684];
+    FILE *f=fopen(path,"rb");
+    int l=-1,x=-1,y=-1,tele=-1,tl=-1,tx=-1,ty=-1,weapon=-1,slot=-1,ok;
+    unsigned checksum=0;
+    if (!f) return 77;
+    if (fseek(f,10092,SEEK_SET) || fread(bytes,1,sizeof(bytes),f)!=sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i=0;i<sizeof(bytes)-2;++i) checksum+=bytes[i];
+    if ((checksum&65535u)!=0x62dfu || test_get_le16(bytes,sizeof(bytes)-2)!=0x62dfu) return 1;
+    memset(&d,0,sizeof(d));
+    if (csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes)) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) return 1;
+    csb_v1_dungeon_set_current(&d);
+    for (int z=0;z<d.level_count;++z)
+        for (int xx=0;xx<d.level_widths[z];++xx)
+            for (int yy=0;yy<d.level_heights[z];++yy) {
+                int raw=csb_v1_dungeon_get_raw_square(&d,z,xx,yy);
+                int t=csb_v1_dungeon_get_first_thing(&d,z,xx,yy);
+                if (l<0 && ((raw>>5)&7)==5 && (raw&8) && t>=0 &&
+                    ((t>>10)&15)==1) { l=z; x=xx; y=yy; tele=t; }
+                if (tl<0 && ((raw>>5)&7)==1 && !(raw&16)) { tl=z; tx=xx; ty=yy; }
+            }
+    for (int i=0;i<d.thing_type_counts[THING_TYPE_WEAPON];++i) {
+        uint16_t t=(uint16_t)((THING_TYPE_WEAPON<<10)|i);
+        const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,t,NULL,NULL,NULL);
+        if (r && test_get_le16(r,0)==THING_NONE) { weapon=t; break; }
+    }
+    if (l<0 || tl<0 || weapon<0) {
+        csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d); return 1;
+    }
+    {
+        const uint8_t *tr=csb_v1_dungeon_get_thing_record(&d,(uint16_t)tele,NULL,NULL,NULL);
+        const uint8_t *wr=csb_v1_dungeon_get_thing_record(&d,(uint16_t)weapon,NULL,NULL,NULL);
+        test_put_le16(d.raw_data,(int)(tr-d.raw_data)+2,(uint16_t)(tx|(ty<<5)|(1<<10)));
+        test_put_le16(d.raw_data,(int)(tr-d.raw_data)+4,(uint16_t)(tl<<8));
+        test_put_le16(d.raw_data,(int)(wr-d.raw_data)+2,0u);
+    }
+    csb_v1_runtime_init(&p,NULL);
+    p.dungeon_handle=&d; p.variant_id=CSB_V1_VARIANT_FMTOWNS_EN;
+    p.current_level=l; p.party_x=x; p.party_y=y; p.party_dir=0;
+    p.party_state_valid=1; p.champion_count=p.party_state.ChampionCount=1;
+    p.party_state.Champions[0].CurrentHealth=100;
+    p.party_state.Champions[0].MaximumHealth=100;
+    p.party_state.Champions[0].CurrentStamina=500;
+    p.party_state.Champions[0].MaximumStamina=500;
+    p.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND]=(uint16_t)weapon;
+    p.projectiles.count=PROJECTILE_LIST_CAPACITY;
+    ok=csb_v1_runtime_throw_action_hand_from_side_pc34(&p,0,0,&slot) &&
+       slot<0 && csb_v1_dungeon_get_first_thing(&d,tl,tx,ty)==(weapon|0x4000);
+    p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+    if (ok) puts("F0212 full projectile list drops through a relative teleporter.");
+    return !ok;
+}
+
 /* Use a real source Thing as the inventory marker in a controlled C13
  * rebirth. The original dungeon remains untouched. */
 static int test_original_f0283_inventory(const char *path)
@@ -24735,6 +25751,594 @@ static int test_original_f0283_inventory(const char *path)
     csb_v1_dungeon_free(&d);
     if (ok) puts("F0283 controlled rebirth passed with original dungeon Thing.");
     return !ok;
+}
+
+/* PANEL.C F0349:1840-1935 and DUNGEON.C F0140. Use actual allocated
+ * F31 Thing pool entries from the original dungeon, initializing controlled
+ * subtype, power and charge fields for the otherwise unavailable cases.
+ * The controlled champion is not a campaign-save fixture. */
+static int test_original_f0349_charged_consumables(const char *path, int japanese)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_Champion *c;
+    uint16_t skin = THING_NONE, potion = THING_NONE;
+    int ok = 0;
+    FILE *source = fopen(path, "rb");
+    if (!source) return 77;
+    fclose(source);
+    if (csb_v1_dungeon_load_from_file(&d, path) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    skin = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, THING_TYPE_JUNK, NULL, NULL);
+    potion = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, THING_TYPE_POTION, NULL, NULL);
+    if (skin == THING_NONE || potion == THING_NONE) goto done;
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d;
+    p.variant_id = japanese ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    p.leader_index = 0;
+    c = &p.party_state.Champions[0];
+    c->CurrentHealth = c->MaximumHealth = 100;
+    c->CurrentStamina = c->MaximumStamina = 100;
+    {
+        const uint8_t *r = csb_v1_dungeon_get_thing_record(&d, skin, NULL, NULL, NULL);
+        size_t off = (size_t)(r - d.raw_data) + 2u;
+        test_put_le16(d.raw_data, off, 1u | (2u << 14));
+        p.party_state.LeaderHandThing = skin;
+        c->Load = 7;
+        c->Water = 1800;
+        ok = csb_v1_runtime_drink_waterskin_from_leader_hand_pc34(&p, 0) &&
+            c->Water == 2048 && c->Load == 5 && p.party_state.LeaderHandThing == skin &&
+            test_get_le16(d.raw_data, off) == (1u | (1u << 14));
+        c->Water = 0;
+        ok = ok && csb_v1_runtime_drink_waterskin_from_leader_hand_pc34(&p, 0) &&
+            c->Water == 800 && c->Load == 3 &&
+            test_get_le16(d.raw_data, off) == 1u &&
+            !csb_v1_runtime_drink_waterskin_from_leader_hand_pc34(&p, 0);
+    }
+    {
+        const uint8_t *r = csb_v1_dungeon_get_thing_record(&d, potion, NULL, NULL, NULL);
+        size_t off = (size_t)(r - d.raw_data) + 2u;
+        test_put_le16(d.raw_data, off, (13u << 8) | 250u);
+        p.party_state.LeaderHandThing = potion;
+        c->Load = 3;
+        c->CurrentMana = 895;
+        c->MaximumMana = 900;
+        ok = ok && csb_v1_runtime_consume_potion_from_leader_hand_pc34(&p, 0) &&
+            c->CurrentMana == 900 && c->Load == 1 &&
+            p.party_state.LeaderHandThing == potion &&
+            test_get_le16(d.raw_data, off) == ((20u << 8) | 250u);
+        test_put_le16(d.raw_data, off, (13u << 8) | 250u);
+        c->Load = 3;
+        c->CurrentMana = c->MaximumMana = 100;
+        ok = ok && csb_v1_runtime_consume_potion_from_leader_hand_pc34(&p, 0) &&
+            c->CurrentMana == 114 && c->Load == 1 &&
+            test_get_le16(d.raw_data, off) == ((20u << 8) | 250u);
+    }
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+done:
+    csb_v1_dungeon_free(&d);
+    if (ok) puts("F31 original C09/C08 controlled F0349 charged water and mana cap passed.");
+    return !ok;
+}
+
+/* CLIKVIEW.C F0373, CHAMPION.C F0297 and PANEL.C F0349.
+ * Select an actual single-food floor chain from the unmodified original
+ * dungeon. The party and champion are controlled; this is not a recorded
+ * campaign route. */
+static int test_original_f0349_floor_food(const char *path)
+{
+    static const int amounts[8] = {500, 600, 650, 820, 550, 350, 990, 1400};
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_Champion *c;
+    int level = -1, x = -1, y = -1, icon = -1, weight, ok = 0;
+    uint16_t food = THING_NONE, grabbed = THING_NONE;
+    uint8_t bytes[32684];
+    unsigned checksum = 0;
+    FILE *source = fopen(path, "rb");
+    if (!source) return 77;
+    if (fseek(source, 10092, SEEK_SET) ||
+        fread(bytes, 1, sizeof(bytes), source) != sizeof(bytes)) {
+        fclose(source); return 1;
+    }
+    fclose(source);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes))) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    csb_v1_dungeon_set_current(&d);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d;
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    p.leader_index = 0;
+    p.party_state.LeaderHandThing = THING_NONE;
+    for (int l = 0; l < d.level_count && level < 0; ++l)
+        for (int xx = 0; xx < d.level_widths[l] && level < 0; ++xx)
+            for (int yy = 0; yy < d.level_heights[l] && level < 0; ++yy) {
+                int t = csb_v1_dungeon_get_first_thing(&d, l, xx, yy);
+                int type, size, i;
+                const uint8_t *r;
+                if ((csb_v1_dungeon_get_raw_square(&d, l, xx, yy) & 0xf0) != 0x30 || t < 0)
+                    continue;
+                r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)t, &type, NULL, &size);
+                if (!r || type != THING_TYPE_JUNK || size < 4 ||
+                    test_get_le16(r, 0) != THING_ENDOFLIST) continue;
+                i = csb_v1_runtime_object_icon_index(&p, (uint16_t)t);
+                if (i < 168 || i > 175) continue;
+                level = l; x = xx; y = yy; food = (uint16_t)t; icon = i;
+            }
+    if (level < 0) goto cleanup;
+    csb_v1_dungeon_set_current_level(level);
+    p.current_level = level; p.party_x = x; p.party_y = y;
+    /* View cell zero on the party square is the party's absolute direction. */
+    p.party_dir = (food >> 14) & 3;
+    c = &p.party_state.Champions[0];
+    c->CurrentHealth = c->MaximumHealth = 100;
+    c->CurrentStamina = c->MaximumStamina = 100;
+    c->Food = 0;
+    weight = csb_v1_runtime_get_object_weight_pc34_compat(&p, food);
+    ok = weight > 0 &&
+        csb_v1_runtime_grab_floor_object_for_view_cell_pc34(&p, 0, &grabbed) &&
+        (grabbed & 0x3fffu) == (food & 0x3fffu) &&
+        p.party_state.LeaderHandThing == grabbed && c->Load == weight &&
+        (csb_v1_dungeon_get_raw_square(&d, level, x, y) & 0xf0) == 0x20 &&
+        csb_v1_dungeon_get_first_thing(&d, level, x, y) < 0 &&
+        csb_v1_runtime_consume_food_from_leader_hand_pc34(&p, 0) &&
+        c->Food == amounts[icon - 168] && c->Load == 0 &&
+        p.party_state.LeaderHandThing == THING_NONE &&
+        test_get_le16(csb_v1_dungeon_get_thing_record(&d, food, NULL, NULL, NULL), 0) == THING_NONE &&
+        !csb_v1_runtime_consume_food_from_leader_hand_pc34(&p, 0);
+cleanup:
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_unload();
+done:
+    csb_v1_dungeon_free(&d);
+    if (ok) printf("F31 original floor food F0373/F0297/F0349 passed at %d,%d,%d (icon %d).\n",
+                   level, x, y, icon);
+    return !ok;
+}
+
+/* GROUP.C F0193 obtains the attacking C04 through F0175 and uses its
+ * current creature count. Keep the authentic linked record and change only
+ * its behavior nibble to model the attack entry point. */
+/* F0368 skips only the new candidate's DrawState flags. Use original
+ * F31 mirror records, then exercise the leader selector independently of
+ * the host panel. No game media is written. */
+/* Original F31E mirror data supplies the champion state. The panel and
+ * candidate selections are controlled here to isolate F0331 ownership. */
+static int test_original_f0300_slot_redraw(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile *p = calloc(1, sizeof(*p));
+    uint8_t bytes[32684];
+    unsigned checksum = 0;
+    uint16_t items[3] = {THING_NONE, THING_NONE, THING_NONE};
+    int ok = 0, initialized = 0;
+    FILE *source = fopen(path, "rb");
+    if (!source) { free(p); return 77; }
+    if (!p || fseek(source, 10092, SEEK_SET) ||
+        fread(bytes, 1, sizeof(bytes), source) != sizeof(bytes)) {
+        fclose(source); free(p); return 1;
+    }
+    fclose(source);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    csb_v1_runtime_init(p, NULL);
+    initialized = 1;
+    p->dungeon_handle = &d;
+    p->variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p->party_state_valid = 1;
+    p->party_state.ChampionCount = 2;
+    p->csbwin_inventory_champion_ordinal = 1;
+    for (int i = 0; i < 2; ++i)
+        for (int slot = 0; slot < CSB_V1_SLOT_COUNT; ++slot)
+            p->party_state.Champions[i].Slots[slot] = THING_NONE;
+    /* Select actual F31E records by their decoded F0033 icons. */
+    for (int type = THING_TYPE_SCROLL; type <= THING_TYPE_JUNK; ++type) {
+        for (int index = 0; index < d.thing_type_counts[type]; ++index) {
+            uint16_t thing = (uint16_t)((type << 10) | index);
+            const uint8_t *record = csb_v1_dungeon_get_thing_record(
+                &d, thing, NULL, NULL, NULL);
+            if (!record || test_read_le16(record, 0) == THING_NONE) continue;
+            int icon = csb_v1_runtime_object_icon_index(p, thing);
+            if (icon == 144) items[0] = thing;
+            else if (icon == 30 || icon == 31) items[1] = thing;
+            else if (type == THING_TYPE_JUNK && icon >= 0) items[2] = thing;
+        }
+    }
+    if (items[0] == THING_NONE || items[1] == THING_NONE ||
+        items[2] == THING_NONE) goto done;
+    for (int item = 0; item < 3; ++item) {
+        CSB_V1_Champion *c = &p->party_state.Champions[0];
+        unsigned expected = 0x4000u |
+            (item < 2 ? CSB_V1_CHAMPION_ATTRIBUTE_PANEL : 0u);
+        c->Attributes = 0;
+        if (!csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+                p, 0, CSB_V1_SLOT_ACTION_HAND, items[item]) ||
+            (c->Attributes & 0x4800u) != expected) goto done;
+        c->Attributes = 0;
+        if (!csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+                p, 0, CSB_V1_SLOT_ACTION_HAND, THING_NONE) ||
+            (c->Attributes & 0x4800u) != expected) goto done;
+    }
+    p->party_state.Champions[0].Attributes = 0;
+    p->party_state.Champions[1].Attributes = 0;
+    if (!csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+            p, 0, CSB_V1_SLOT_READY_HAND, items[1]) ||
+        (p->party_state.Champions[0].Attributes & 0x4800u) != 0x4000u ||
+        !csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+            p, 1, CSB_V1_SLOT_ACTION_HAND, items[0]) ||
+        (p->party_state.Champions[1].Attributes & 0x4800u)) goto done;
+    ok = 1;
+done:
+    if (initialized) { p->dungeon_handle = NULL; csb_v1_runtime_cleanup(p); }
+    csb_v1_dungeon_free(&d);
+    free(p);
+    printf("F0300/F0301 original selected slot redraw ownership: %s\n",
+           ok ? "PASS" : "FAIL");
+    return ok ? 0 : 1;
+}
+
+static int test_original_f0284_compass_inventory(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile *p = calloc(1, sizeof(*p));
+    uint8_t bytes[32684];
+    unsigned checksum = 0;
+    uint16_t compass = THING_NONE;
+    int ok = 0, initialized = 0;
+    FILE *source = fopen(path, "rb");
+    if (!source) { free(p); return 77; }
+    if (!p || fseek(source, 10092, SEEK_SET) ||
+        fread(bytes, 1, sizeof(bytes), source) != sizeof(bytes)) {
+        fclose(source); free(p); return 1;
+    }
+    fclose(source);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    csb_v1_runtime_init(p, NULL);
+    initialized = 1;
+    p->dungeon_handle = &d;
+    p->variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p->party_state_valid = 1;
+    p->party_state.ChampionCount = 2;
+    p->csbwin_inventory_champion_ordinal = 1;
+    for (int i = 0; i < 2; ++i)
+        for (int slot = 0; slot < CSB_V1_SLOT_COUNT; ++slot)
+            p->party_state.Champions[i].Slots[slot] = THING_NONE;
+    for (int index = 0; index < d.thing_type_counts[THING_TYPE_JUNK]; ++index) {
+        uint16_t thing = (uint16_t)((THING_TYPE_JUNK << 10) | index);
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(
+            &d, thing, NULL, NULL, NULL);
+        if (record && test_read_le16(record, 0) != THING_NONE &&
+            csb_v1_runtime_object_icon_index(p, thing) == 0) {
+            compass = thing;
+            break;
+        }
+    }
+    if (compass == THING_NONE) goto done;
+    p->party_state.Champions[0].Slots[13] = compass;
+    p->party_state.Champions[1].Slots[CSB_V1_SLOT_ACTION_HAND] = compass;
+    p->party_state.Champions[0].Attributes = 0;
+    p->party_state.Champions[1].Attributes = 0;
+    if (csb_v1_runtime_rotate_party(p, 1) ||
+        csb_v1_runtime_object_icon_index(p, compass) != 1 ||
+        (p->party_state.Champions[0].Attributes & 0xd000u) != 0x4000u ||
+        (p->party_state.Champions[1].Attributes & 0xd000u) != 0x9000u)
+        goto done;
+    p->party_state.Champions[0].Slots[13] = THING_NONE;
+    p->party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = compass;
+    p->party_state.Champions[1].Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
+    p->party_state.Champions[1].Slots[13] = compass;
+    p->party_state.Champions[0].Attributes = 0;
+    p->party_state.Champions[1].Attributes = 0;
+    if (csb_v1_runtime_rotate_party(p, 2) ||
+        (p->party_state.Champions[0].Attributes & 0xd000u) != 0xc000u ||
+        (p->party_state.Champions[1].Attributes & 0xd000u)) goto done;
+    p->csbwin_inventory_champion_ordinal = 0;
+    p->candidate_champion_ordinal = 2;
+    p->party_state.Champions[0].Attributes = 0;
+    if (csb_v1_runtime_rotate_party(p, 3) ||
+        (p->party_state.Champions[0].Attributes & 0xd000u)) goto done;
+    ok = 1;
+done:
+    if (initialized) { p->dungeon_handle = NULL; csb_v1_runtime_cleanup(p); }
+    csb_v1_dungeon_free(&d);
+    free(p);
+    printf("F0284/F0296 original compass redraw ownership: %s\n",
+           ok ? "PASS" : "FAIL");
+    return ok ? 0 : 1;
+}
+
+static int test_original_f0331_panel(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    struct GameWorld_Compat *world = calloc(1, sizeof(*world));
+    struct ChampionMirrorCatalog_Compat *catalog = calloc(1, sizeof(*catalog));
+    struct ChampionState_Compat champion;
+    uint8_t bytes[32684];
+    unsigned checksum = 0;
+    int initialized = 0, ok = 0;
+    FILE *source = fopen(path, "rb");
+    if (!source) { free(world); free(catalog); return 77; }
+    if (!world || !catalog || fseek(source, 10092, SEEK_SET) ||
+        fread(bytes, 1, sizeof(bytes), source) != sizeof(bytes)) {
+        fclose(source); free(world); free(catalog); return 1;
+    }
+    fclose(source);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    csb_v1_dungeon_set_current(&d);
+    csb_v1_runtime_init(&p, NULL);
+    initialized = 1;
+    p.dungeon_handle = &d;
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    if (!F0882_WORLD_InitFromAuthenticatedRuntimeDungeonBodyBuffer_Compat(
+            d.raw_data, d.raw_size - 2, (uint32_t)d.ornament_random_seed, world) ||
+        !world->things || F0652_CHAMPION_BuildMirrorCatalog_Compat(
+            world->things, catalog) < 1 ||
+        !F0675_CHAMPION_MirrorCatalogCopyRecord_Compat(
+            catalog, catalog->records[0].mirrorOrdinal, &champion)) goto done;
+    for (int i = 0; i < 3; ++i)
+        if (csb_v1_runtime_append_mirror_candidate_source_compat(&p, &champion))
+            goto done;
+    if (csb_v1_runtime_set_candidate_champion_ordinal(&p, 3)) goto done;
+    p.csbwin_inventory_champion_ordinal = 1;
+    p.csbwin_inventory_time_effect_panel = 1;
+    for (int i = 0; i < 3; ++i)
+        p.party_state.Champions[i].Attributes &= (uint16_t)~CSB_V1_CHAMPION_ATTRIBUTE_PANEL;
+    p.game_time = 63;
+    if (csb_v1_runtime_tick_v1(&p) != 1) goto done;
+    if (!(p.party_state.Champions[0].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_PANEL) ||
+        (p.party_state.Champions[1].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_PANEL) ||
+        (p.party_state.Champions[2].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_PANEL))
+        goto done;
+    for (int i = 0; i < 3; ++i)
+        p.party_state.Champions[i].Attributes &= (uint16_t)~CSB_V1_CHAMPION_ATTRIBUTE_PANEL;
+    p.csbwin_inventory_champion_ordinal = 2;
+    p.csbwin_inventory_time_effect_panel = 0; /* chest or scroll */
+    p.game_time = 127;
+    if (csb_v1_runtime_tick_v1(&p) != 1) goto done;
+    for (int i = 0; i < 3; ++i)
+        if (p.party_state.Champions[i].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_PANEL)
+            goto done;
+    p.csbwin_inventory_champion_ordinal = 3; /* excluded candidate */
+    p.csbwin_inventory_time_effect_panel = 1;
+    p.game_time = 191;
+    if (csb_v1_runtime_tick_v1(&p) != 1 ||
+        (p.party_state.Champions[2].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_PANEL))
+        goto done;
+    ok = 1;
+done:
+    F0883_WORLD_Free_Compat(world);
+    if (initialized) { p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); }
+    csb_v1_dungeon_free(&d);
+    free(world); free(catalog);
+    printf("F0331 original selected panel ownership: %s\n", ok ? "PASS" : "FAIL");
+    return ok ? 0 : 1;
+}
+
+static int test_original_f0368_candidate(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    struct GameWorld_Compat *world = calloc(1, sizeof(*world));
+    struct ChampionMirrorCatalog_Compat *catalog = calloc(1, sizeof(*catalog));
+    struct ChampionState_Compat champion;
+    uint8_t bytes[32684];
+    unsigned checksum = 0;
+    int ok = 0, appended = 0, initialized = 0, stage = 0;
+    FILE *source = fopen(path, "rb");
+    if (!source) { free(world); free(catalog); return 77; }
+    if (!world || !catalog || fseek(source, 10092, SEEK_SET) ||
+        fread(bytes, 1, sizeof(bytes), source) != sizeof(bytes)) {
+        fclose(source); free(world); free(catalog); return 1;
+    }
+    fclose(source);
+    stage = 1;
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes))) goto done;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    stage = 2;
+    csb_v1_dungeon_set_current(&d);
+    csb_v1_runtime_init(&p, NULL);
+    initialized = 1;
+    p.dungeon_handle = &d;
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    if (!F0882_WORLD_InitFromAuthenticatedRuntimeDungeonBodyBuffer_Compat(
+            d.raw_data, d.raw_size - 2, (uint32_t)d.ornament_random_seed, world))
+        goto done;
+    stage = 3;
+    if (!world->things || F0652_CHAMPION_BuildMirrorCatalog_Compat(
+            world->things, catalog) < 1) goto done;
+    stage = 4;
+    for (int i = 0; i < 2 && catalog->count > 0; ++i) {
+        memset(&champion, 0, sizeof(champion));
+        if (F0675_CHAMPION_MirrorCatalogCopyRecord_Compat(
+                catalog, catalog->records[i % catalog->count].mirrorOrdinal, &champion) &&
+            F0634_CHAMPION_HasValidEncodedMirrorFields_Compat(&champion) &&
+            csb_v1_runtime_append_mirror_candidate_source_compat(&p, &champion) == 0)
+            ++appended;
+    }
+    stage = 5;
+    if (appended != 2 || csb_v1_runtime_set_leader(&p, -1) ||
+        csb_v1_runtime_set_candidate_champion_ordinal(&p, 1)) goto done;
+    stage = 6;
+    p.party_state.Champions[0].Attributes = 0;
+    p.party_state.Champions[1].Attributes = 0;
+    ok = csb_v1_runtime_set_leader(&p, 0) == 0 &&
+        p.leader_index == 0 && p.party_state.LeaderIndex == 0 &&
+        p.party_state.Champions[0].Direction == (p.party_dir & 3) &&
+        p.party_state.Champions[0].Attributes == 0 &&
+        csb_v1_runtime_set_leader(&p, 1) == 0 &&
+        p.leader_index == 1 &&
+        (p.party_state.Champions[0].Attributes & (CSB_V1_CHAMPION_ATTRIBUTE_LOAD | 0x0080u)) ==
+            (CSB_V1_CHAMPION_ATTRIBUTE_LOAD | 0x0080u) &&
+        (p.party_state.Champions[1].Attributes &
+            (CSB_V1_CHAMPION_ATTRIBUTE_LOAD | 0x0080u | CSB_V1_CHAMPION_ATTRIBUTE_ICON)) ==
+            (CSB_V1_CHAMPION_ATTRIBUTE_LOAD | 0x0080u | CSB_V1_CHAMPION_ATTRIBUTE_ICON);
+done:
+    if (!ok) fprintf(stderr, "stage=%d count=%d appended=%d leader=%d candidate=%d flags=%x,%x\n", stage, catalog->count, appended, initialized ? p.leader_index : -9, initialized ? p.candidate_champion_ordinal : -9, initialized ? p.party_state.Champions[0].Attributes : 0, initialized ? p.party_state.Champions[1].Attributes : 0);
+    F0883_WORLD_Free_Compat(world);
+    if (initialized) { p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); }
+    csb_v1_dungeon_free(&d);
+    free(world); free(catalog);
+    printf("F0368 original candidate redraw ownership: %s\n", ok ? "PASS" : "FAIL");
+    return ok ? 0 : 1;
+}
+
+static int test_original_f0193_group_owner(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_F0193GigglerStealReceiptPc34 receipt;
+    uint8_t bytes[32684];
+    unsigned checksum = 0;
+    int level = -1, x = -1, y = -1, ok = 0;
+    uint16_t group = THING_NONE;
+    FILE *source = fopen(path, "rb");
+    if (!source) return 77;
+    if (fseek(source, 10092, SEEK_SET) ||
+        fread(bytes, 1, sizeof(bytes), source) != sizeof(bytes)) {
+        fclose(source); return 1;
+    }
+    fclose(source);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes))) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    csb_v1_dungeon_set_current(&d);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d;
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    p.party_state.Champions[0].CurrentHealth = 100;
+    for (int l = 0; l < d.level_count && level < 0; ++l)
+        for (int xx = 0; xx < d.level_widths[l] && level < 0; ++xx)
+            for (int yy = 0; yy < d.level_heights[l] && level < 0; ++yy) {
+                CSB_V1_F0175GroupThingReceiptPc34 g;
+                const uint8_t *r;
+                if (!csb_v1_runtime_f0175_group_thing_receipt_pc34(
+                        &d, l, xx, yy, &g)) continue;
+                r = csb_v1_dungeon_get_thing_record(&d, g.group_thing, NULL, NULL, NULL);
+                if (!r || r[4] != DM1_CREATURE_TYPE_GIGGLER || g.group_record_size < 16) continue;
+                level = l; x = xx; y = yy; group = g.group_thing;
+            }
+    if (level >= 0) {
+        const uint8_t *r = csb_v1_dungeon_get_thing_record(&d, group, NULL, NULL, NULL);
+        size_t off = (size_t)(r - d.raw_data) + 14u;
+        uint16_t flags = test_get_le16(d.raw_data, off);
+        int count = ((flags >> 5) & 3) + 1;
+        test_put_le16(d.raw_data, off, (flags & 0xfff0u) | 6u);
+        ok = csb_v1_runtime_f0193_giggler_steal_receipt_pc34(
+                &p, group, level, x, y, count - 1, 0, &receipt) &&
+            receipt.valid && receipt.group_thing == group &&
+            receipt.group_record_offset == (int)(off - 14u) &&
+            !csb_v1_runtime_f0193_giggler_steal_receipt_pc34(
+                &p, group, level, x, y, count, 0, &receipt) &&
+            !csb_v1_runtime_f0193_giggler_steal_receipt_pc34(
+                &p, group, level, -1, y, 0, 0, &receipt);
+        p.party_state.Champions[0].CurrentHealth = 0;
+        ok = ok && !csb_v1_runtime_f0193_giggler_steal_receipt_pc34(
+                &p, group, level, x, y, 0, 0, &receipt);
+    }
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_unload();
+done:
+    csb_v1_dungeon_free(&d);
+    if (ok) printf("F31 original C04 Giggler F0193 ownership at %d,%d,%d passed.\n", level, x, y);
+    return !ok;
+}
+
+/* Bind the original C07 Firestaff record to F0303's PARRY lookup.
+ * The loaded copy is restored; the source file is never written. */
+static int test_original_f0303_firestaff_parry(const char *path)
+{
+    CSB_V1_DungeonData d;
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_Champion *c;
+    int found = 0, ok = 0;
+    FILE *source = fopen(path, "rb");
+    if (!source) return 77;
+    fclose(source);
+    memset(&d, 0, sizeof(d));
+    if (csb_v1_dungeon_load_from_file(&d, path) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) {
+        csb_v1_dungeon_free(&d);
+        return 1;
+    }
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d;
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.party_state_valid = 1;
+    p.party_state.ChampionCount = 1;
+    c = &p.party_state.Champions[0];
+    c->SkillExperienceValid = 1;
+    c->CurrentHealth = c->MaximumHealth = 100;
+    c->CurrentStamina = 10;
+    c->MaximumStamina = 100;
+    ok = csb_v1_runtime_decrement_stamina_pc34(&p, 0, -200) &&
+         c->CurrentStamina == 100 &&
+         csb_v1_runtime_decrement_stamina_pc34(&p, 0, 106) &&
+         c->CurrentStamina == 0 && p.champion_pending_damage[0] == 3;
+    memset(c->SkillExperience, 0, sizeof(c->SkillExperience));
+    memset(c->SkillTemporaryExperience, 0, sizeof(c->SkillTemporaryExperience));
+    for (int slot = 0; slot < CSB_V1_SLOT_COUNT; ++slot) c->Slots[slot] = THING_NONE;
+    ok = ok && csb_v1_runtime_get_champion_skill_level(&p, 0, 7) == 1;
+    for (int index = 0; index < d.thing_type_counts[THING_TYPE_WEAPON] && !found; ++index) {
+        uint16_t item = (uint16_t)((THING_TYPE_WEAPON << 10) | index);
+        int type, size;
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(
+            &d, item, &type, NULL, &size);
+        if (!record || type != THING_TYPE_WEAPON || size < 4) continue;
+        /* Change only the subtype in the loaded copy of a real C07 record. */
+        size_t offset = (size_t)(record - d.raw_data) + 2u;
+        uint16_t word = test_get_le16(d.raw_data, offset);
+        for (int complete = 0; complete < 2; ++complete) {
+            test_put_le16(d.raw_data, offset,
+                (uint16_t)((word & ~0x7fu) | (complete ? 45u : 7u)));
+            c->Slots[CSB_V1_SLOT_ACTION_HAND] = item;
+            ok = ok && csb_v1_runtime_object_icon_index(&p, item) == (complete ? 28 : 27) &&
+                csb_v1_runtime_get_champion_skill_level(&p, 0, 7) == (complete ? 3 : 2);
+        }
+        test_put_le16(d.raw_data, offset, word);
+        ++found;
+    }
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_free(&d);
+    if (found && ok) puts("Original CSB C07 records with controlled Firestaff subtypes apply F0303 PARRY modifiers.");
+    return !(found && ok);
 }
 
 /* Original door records supply the button and map-door ownership. The
@@ -25129,8 +26733,2106 @@ static int test_original_f0373_alcove_group_guard(const char *path)
     return !ok;
 }
 
+/* Original CSB dungeon and weapon record, with a controlled C14 crossing.
+ * Only the in-memory copy is modified. F0266 checks both the source cell
+ * and the two leading destination cells before F0267 commits movement. */
+/* Original C001 and C01 records, with a controlled live C15 and target.
+ * F0267 invokes F0276 at the destination of a teleported C15. */
+/* F0276 passes CM1_CELL_ANY to F0272 for wall object arrivals. */
+static int test_original_f0276_wall_rotation(const char *path)
+{
+    static const int dx[4]={0,1,0,-1}, dy[4]={-1,0,1,0};
+    CSB_V1_DungeonData d;
+    CSB_V1_RuntimeProfile p;
+    uint8_t bytes[32684];
+    FILE *f=fopen(path,"rb");
+    int level=-1,x=-1,y=-1,dir=-1,sensor=-1,first=-1,second=-1,weapon=-1;
+    unsigned checksum=0;
+    if (!f) return 77;
+    if (fseek(f,10092,SEEK_SET) || fread(bytes,1,sizeof(bytes),f)!=sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i=0;i<sizeof(bytes)-2;++i) checksum+=bytes[i];
+    if ((checksum&65535u)!=0x62dfu || test_get_le16(bytes,sizeof(bytes)-2)!=0x62dfu) return 1;
+    memset(&d,0,sizeof(d));
+    if (csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes)) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) return 1;
+    csb_v1_dungeon_set_current(&d);
+    for (int l=0;l<d.level_count && level<0;++l)
+        for (int xx=0;xx<d.level_widths[l] && level<0;++xx)
+            for (int yy=0;yy<d.level_heights[l] && level<0;++yy) {
+                int t=csb_v1_dungeon_get_first_thing(&d,l,xx,yy), head=t, next=-1;
+                if (((csb_v1_dungeon_get_raw_square(&d,l,xx,yy)>>5)&7)!=0) continue;
+                for (int n=0;n<128 && t>=0 && t!=THING_NONE && t!=THING_ENDOFLIST;++n) {
+                    int type,size;
+                    const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,(uint16_t)t,&type,NULL,&size);
+                    if (!r || size<2 || type!=3) break;
+                    if (n==0) next=test_get_le16(r,0);
+                    if (n==0 && size>=8 && next!=THING_ENDOFLIST && next!=THING_NONE) {
+                        int face=(((t>>14)&3)+2)&3;
+                        int px=xx-dx[face], py=yy-dy[face];
+                        int raw=csb_v1_dungeon_get_raw_square(&d,l,px,py);
+                        if (next>=0 && raw>=0 && ((raw>>5)&7)==1) {
+                            level=l; x=xx; y=yy; dir=face; sensor=t; first=head; second=next;
+                            break;
+                        }
+                    }
+                    t=test_get_le16(r,0);
+                }
+            }
+    for (int i=0;i<d.thing_type_counts[THING_TYPE_WEAPON];++i) {
+        uint16_t t=(uint16_t)((THING_TYPE_WEAPON<<10)|i);
+        const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,t,NULL,NULL,NULL);
+        if (r && test_get_le16(r,0)==THING_NONE) { weapon=t; break; }
+    }
+    if (level<0 || weapon<0) goto fail;
+    {
+        const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,(uint16_t)sensor,NULL,NULL,NULL);
+        const uint8_t *w=csb_v1_dungeon_get_thing_record(&d,(uint16_t)weapon,NULL,NULL,NULL);
+        int t=first;
+        if (!r || !w) goto fail;
+        /* Give the other original sensor records a different packed cell.
+         * F0276 triggers the first cell, then F0271 rotates all cells. */
+        if (first!=sensor || second<0) goto fail;
+        test_put_le16(d.raw_data,(int)(r-d.raw_data),
+            (uint16_t)((second&0x3fffu)|((((first>>14)+1)&3)<<14)));
+        second=(second&0x3fffu)|((((first>>14)+1)&3)<<14);
+        /* Isolate the source local CLEAR while retaining the original
+         * sensor records and list order. */
+        for (int n=0;n<128 && t>=0 && t!=THING_NONE && t!=THING_ENDOFLIST;++n) {
+            int type,size;
+            const uint8_t *v=csb_v1_dungeon_get_thing_record(&d,(uint16_t)t,&type,NULL,&size);
+            if (!v || size<2 || type!=3) break;
+            int next=test_get_le16(v,0);
+            if (next!=THING_NONE && next!=THING_ENDOFLIST) {
+                int next_type;
+                const uint8_t *nr=csb_v1_dungeon_get_thing_record(&d,(uint16_t)next,&next_type,NULL,NULL);
+                if (nr && next_type==3) {
+                    next=(next&0x3fffu)|((((first>>14)+1)&3)<<14);
+                    test_put_le16(d.raw_data,(int)(v-d.raw_data),(uint16_t)next);
+                }
+            }
+            if (t!=sensor) test_put_le16(d.raw_data,(int)(v-d.raw_data)+2,
+                (uint16_t)(test_get_le16(v,2)&0xff80u));
+            t=next;
+        }
+        test_put_le16(d.raw_data,(int)(r-d.raw_data)+2,
+            (uint16_t)((test_get_le16(r,2)&0xff80u)|1u));
+        test_put_le16(d.raw_data,(int)(r-d.raw_data)+4,(uint16_t)(0x800u|(DM1_EFFECT_SET<<3)));
+        test_put_le16(d.raw_data,(int)(r-d.raw_data)+6,0x0010u);
+        test_put_le16(d.raw_data,(int)(w-d.raw_data)+2,0);
+    }
+    csb_v1_runtime_init(&p,NULL);
+    p.dungeon_handle=&d; p.current_level=level; p.party_x=x-dx[dir]; p.party_y=y-dy[dir];
+    p.party_dir=dir; p.party_state_valid=1; p.leader_index=0;
+    p.party_state.ChampionCount=1; p.party_state.LeaderHandThing=(uint16_t)weapon;
+    if (!csb_v1_runtime_drop_leader_hand_into_alcove_pc34(&p,0) ||
+        csb_v1_dungeon_get_first_thing(&d,level,x,y)!=second) {
+        fprintf(stderr,"F0276 wall rotation failed at %d,%d,%d cell %d\n",
+            level,x,y,(sensor>>14)&3);
+        p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p); goto fail;
+    }
+    p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+    puts("Original CSB wall object arrival rotates sensors across cells.");
+    return 0;
+fail:
+    csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d); return 1;
+}
+
+static int test_original_f0267_c15_sensor_case(const char *path, int once)
+{
+    CSB_V1_DungeonData d;
+    CSB_V1_RuntimeProfile p;
+    struct ExplosionCreateInput_Compat input;
+    struct TimelineEvent_Compat first;
+    uint8_t bytes[32684];
+    FILE *f = fopen(path, "rb");
+    int sl = -1, sx = -1, sy = -1, tl = -1, tx = -1, ty = -1;
+    int sensor = -1, tele = -1, last = -1, fake_x = -1, fake_y = -1;
+    int slot = -1, receipt = 0, c15 = -1;
+    unsigned checksum = 0;
+    if (!f) return 77;
+    if (fseek(f,10092,SEEK_SET) || fread(bytes,1,sizeof(bytes),f)!=sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i=0;i<sizeof(bytes)-2;++i) checksum += bytes[i];
+    if ((checksum&65535u)!=0x62dfu || test_get_le16(bytes,sizeof(bytes)-2)!=0x62dfu) return 1;
+    memset(&d,0,sizeof(d));
+    if (csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes)) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) return 1;
+    csb_v1_dungeon_set_current(&d);
+    for (int l=0;l<d.level_count;++l) {
+        for (int x=0;x<d.level_widths[l];++x) for (int y=0;y<d.level_heights[l];++y) {
+            int raw=csb_v1_dungeon_get_raw_square(&d,l,x,y);
+            int t=csb_v1_dungeon_get_first_thing(&d,l,x,y), first_t=t;
+            int only_sensor=-1, has_object=0, sensors=0, tail=-1;
+            for (int n=0;n<128 && t>=0 && t!=THING_NONE && t!=THING_ENDOFLIST;++n) {
+                int type,size;
+                const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,(uint16_t)t,&type,NULL,&size);
+                if (!r || size<2) break;
+                if (type>=4) has_object=1;
+                if (type==3 && size>=8) {
+                    ++sensors;
+                    if ((test_get_le16(r,2)&127)==1) only_sensor=t;
+                }
+                tail=t; t=test_get_le16(r,0);
+            }
+            if (sl<0 && ((raw>>5)&7)==5 && (raw&8) && !sensors && !has_object &&
+                first_t>=0 && ((first_t>>10)&15)==1 && tail>=0) {
+                sl=l; sx=x; sy=y; tele=first_t; last=tail;
+            }
+            if (tl<0 && ((raw>>5)&7)==1 && sensors==1 && only_sensor>=0 && !has_object) {
+                tl=l; tx=x; ty=y; sensor=only_sensor;
+            }
+        }
+    }
+    if (sl<0 || tl<0) goto fail;
+    for (int x=0;x<d.level_widths[tl] && fake_x<0;++x)
+        for (int y=0;y<d.level_heights[tl];++y)
+            if (((csb_v1_dungeon_get_raw_square(&d,tl,x,y)>>5)&7)==6) {
+                fake_x=x; fake_y=y; break;
+            }
+    for (int i=0;i<d.thing_type_counts[15];++i) {
+        int size;
+        uint16_t t=(uint16_t)((15<<10)|i);
+        const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,t,NULL,NULL,&size);
+        if (r && size>=4 && test_get_le16(r,0)==THING_NONE) { c15=t; break; }
+    }
+    if (fake_x<0 || c15<0) goto fail;
+    d.raw_data[d.level_offsets[tl]+fake_x*d.level_heights[tl]+fake_y] &= (uint8_t)~4u;
+    {
+        int size;
+        const uint8_t *tr=csb_v1_dungeon_get_thing_record(&d,(uint16_t)tele,NULL,NULL,&size);
+        const uint8_t *sr=csb_v1_dungeon_get_thing_record(&d,(uint16_t)sensor,NULL,NULL,&size);
+        const uint8_t *lr=csb_v1_dungeon_get_thing_record(&d,(uint16_t)last,NULL,NULL,&size);
+        const uint8_t *cr=csb_v1_dungeon_get_thing_record(&d,(uint16_t)c15,NULL,NULL,&size);
+        if (!tr || !sr || !lr || !cr) goto fail;
+        test_put_le16(d.raw_data,(int)(tr-d.raw_data)+2,(uint16_t)(tx|(ty<<5)));
+        test_put_le16(d.raw_data,(int)(tr-d.raw_data)+4,(uint16_t)(tl<<8));
+        test_put_le16(d.raw_data,(int)(sr-d.raw_data)+4,(uint16_t)((DM1_EFFECT_SET<<3)|(once ? 0x0044u : 0u)));
+        test_put_le16(d.raw_data,(int)(sr-d.raw_data)+6,make_sensor_target(fake_x,fake_y,0));
+        test_put_le16(d.raw_data,(int)(lr-d.raw_data),(uint16_t)c15);
+        test_put_le16(d.raw_data,(int)(cr-d.raw_data),THING_ENDOFLIST);
+        d.raw_data[cr-d.raw_data+2]=C040_EXPLOSION_SMOKE;
+        d.raw_data[cr-d.raw_data+3]=255;
+    }
+    csb_v1_runtime_init(&p,NULL);
+    p.dungeon_handle=&d; p.variant_id=CSB_V1_VARIANT_FMTOWNS_EN; p.current_level=sl; p.party_x=tx+1; p.party_y=ty;
+    memset(&input,0,sizeof(input));
+    input.explosionType=C040_EXPLOSION_SMOKE; input.attack=255;
+    input.mapIndex=sl; input.mapX=sx; input.mapY=sy; input.cell=0;
+    input.ownerIndex=-1; input.creatorProjectileSlot=-1;
+    if (!F0821_EXPLOSION_Create_Compat(&input,&p.explosions,&slot,&first) || slot<0)
+        goto fail_profile;
+    if (!dm1_v1_c25_owner_receipt_pack_pc34((uint16_t)c15,slot,&receipt)) goto fail_profile;
+    p.explosions.entries[slot].sourceC25Priority=receipt;
+    {
+        const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,(uint16_t)c15,NULL,NULL,NULL);
+        p.explosions.entries[slot].sourceC15Fingerprint=dm1_v1_c15_layout_fingerprint_pc34(r,4);
+    }
+    queue_explosion_advance_event(&p,&first);
+    queue_square_event(&p,DM1_EVENT_TELEPORTER,DM1_EFFECT_SET,sx,sy);
+    /* The helper uses current_level for the event map. */
+    if (!csb_v1_runtime_tick_v1(&p) ||
+        p.explosions.entries[slot].mapIndex!=tl ||
+        p.explosions.entries[slot].mapX!=tx || p.explosions.entries[slot].mapY!=ty ||
+        !(csb_v1_dungeon_get_raw_square(&d,tl,fake_x,fake_y)&4) ||
+        (test_get_le16(csb_v1_dungeon_get_thing_record(&d,(uint16_t)sensor,NULL,NULL,NULL),2)&127u)!=(once ? 0u : 1u) ||
+        (once && (sl!=tl || p.audio_runtime.totalRequests!=1 ||
+                  p.audio_runtime.lastPlayedSoundIndex!=CSB_V1_SOUND_SWITCH))) {
+        fprintf(stderr,"F0267 C15 destination C001 failed: %d,%d,%d -> %d,%d,%d actual %d,%d,%d events %d\n",
+            sl,sx,sy,tl,tx,ty,p.explosions.entries[slot].mapIndex,p.explosions.entries[slot].mapX,p.explosions.entries[slot].mapY,count_queued_event_type(&p,DM1_EVENT_FAKEWALL));
+        goto fail_profile;
+    }
+    p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+    puts("Original CSB C001 receives a teleported C15 arrival.");
+    return 0;
+fail_profile:
+    p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
+fail:
+    csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d); return 1;
+}
+
+static int test_original_f0267_c15_sensor(const char *path)
+{
+    int result = test_original_f0267_c15_sensor_case(path, 0);
+    return result ? result : test_original_f0267_c15_sensor_case(path, 1);
+}
+
+/* F0267 resolves a held object's transit before F0276 notifies sensors. */
+/* F0249 opens a real closed pit and F0267 removes its sole C05.
+ * The vacated square must lose its list entry before the object falls. */
+static int test_original_open_pit_object_slot(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    uint8_t bytes[32684];
+    FILE *f = fopen(path, "rb");
+    unsigned checksum = 0;
+    int level = -1, x = -1, y = -1, dl = -1, dx = -1, dy = -1;
+    uint16_t weapon = THING_NONE;
+    int ok = 0;
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes))) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    for (int l = 0; l < d.level_count && level < 0; ++l)
+        for (int xx = 0; xx < d.level_widths[l] && level < 0; ++xx)
+            for (int yy = 0; yy < d.level_heights[l] && level < 0; ++yy) {
+                int square = csb_v1_dungeon_get_raw_square(&d, l, xx, yy);
+                int nx = xx, ny = yy, nl;
+                if (square < 0 || (square & 0xf9) != 0x40 ||
+                    csb_v1_dungeon_get_first_thing(&d, l, xx, yy) >= 0 ||
+                    (nl = csb_v1_dungeon_f0154_get_location_after_level_change_pc34(
+                        &d, l, 1, &nx, &ny)) < 0 ||
+                    csb_v1_dungeon_get_raw_square(&d, nl, nx, ny) != 0x20)
+                    continue;
+                level = l; x = xx; y = yy; dl = nl; dx = nx; dy = ny;
+            }
+    if (level < 0) goto done;
+    csb_v1_dungeon_set_current(&d);
+    csb_v1_dungeon_set_current_level(level);
+    weapon = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, THING_TYPE_WEAPON, NULL, NULL);
+    if (weapon == THING_NONE ||
+        csb_dungeon_move_thing_between_levels_default(weapon, level, -1, 0, level, x, y))
+        goto done;
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d; p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.current_level = level; p.party_x = p.party_y = -100;
+    {
+        struct DM1_Event_V1 event = {0};
+        event.type = DM1_EVENT_PIT;
+        event.map_time = DM1_MAP_TIME_MAKE(level, p.game_time);
+        event.b_mapX = (uint8_t)x; event.b_mapY = (uint8_t)y;
+        event.c_effect = DM1_EFFECT_SET;
+        if (csb_v1_runtime_add_timeline_event(&p, &event) >= 0 &&
+            csb_v1_runtime_tick_v1(&p)) {
+            int found = csb_v1_dungeon_get_first_thing(&d, dl, dx, dy);
+            ok = found >= 0 && ((found & 0x3fff) == weapon) &&
+                 !(csb_v1_dungeon_get_raw_square(&d, level, x, y) & 0x10) &&
+                 (csb_v1_dungeon_get_raw_square(&d, level, x, y) & 8);
+        }
+    }
+    p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
+done:
+    csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+    if (ok) puts("F0249/F0267 reclaims the original pit square's last-Thing slot.");
+    return !ok;
+}
+
+static int test_original_f0267_drop_transit(const char *path)
+{
+    static const int dx[4]={0,1,0,-1}, dy[4]={-1,0,1,0};
+    CSB_V1_DungeonData d;
+    CSB_V1_RuntimeProfile p;
+    uint8_t bytes[32684];
+    FILE *f=fopen(path,"rb");
+    int l=-1,x=-1,y=-1,dir=-1,tele=-1,tail=-1,tl=-1,tx=-1,ty=-1;
+    int sl=-1,sx=-1,sy=-1,sensor=-1,prev=-1,fake=-1,fx=-1,fy=-1,weapon=-1;
+    unsigned checksum=0;
+    if (!f) return 77;
+    if (fseek(f,10092,SEEK_SET) || fread(bytes,1,sizeof(bytes),f)!=sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i=0;i<sizeof(bytes)-2;++i) checksum+=bytes[i];
+    if ((checksum&65535u)!=0x62dfu || test_get_le16(bytes,sizeof(bytes)-2)!=0x62dfu) return 1;
+    memset(&d,0,sizeof(d));
+    if (csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes)) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) return 1;
+    csb_v1_dungeon_set_current(&d);
+    for (int z=0;z<d.level_count;++z)
+        for (int xx=0;xx<d.level_widths[z];++xx)
+            for (int yy=0;yy<d.level_heights[z];++yy) {
+                int raw=csb_v1_dungeon_get_raw_square(&d,z,xx,yy);
+                int t=csb_v1_dungeon_get_first_thing(&d,z,xx,yy), first=t, last=-1, prior=-1;
+                if (tl<0 && ((raw>>5)&7)==1 && !(raw&16)) { tl=z; tx=xx; ty=yy; }
+                if (fake<0 && ((raw>>5)&7)==6) { fake=z; fx=xx; fy=yy; }
+                for (int n=0;n<128 && t>=0 && t!=THING_NONE && t!=THING_ENDOFLIST;++n) {
+                    int type,size;
+                    const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,(uint16_t)t,&type,NULL,&size);
+                    if (!r || size<2) break;
+                    if (sl<0 && type==3 && size>=8 && prior>=0 && ((raw>>5)&7)==1) {
+                        sl=z; sx=xx; sy=yy; sensor=t; prev=prior;
+                    }
+                    prior=t; last=t; t=test_get_le16(r,0);
+                }
+                if (l<0 && ((raw>>5)&7)==5 && (raw&8) && first>=0 &&
+                    ((first>>10)&15)==1 && last>=0) {
+                    for (int k=0;k<4;++k) {
+                        int r=csb_v1_dungeon_get_raw_square(&d,z,xx-dx[k],yy-dy[k]);
+                        if (r>=0 && ((r>>5)&7)==1) {
+                            l=z; x=xx; y=yy; dir=k; tele=first; tail=last; break;
+                        }
+                    }
+                }
+            }
+    for (int i=0;i<d.thing_type_counts[THING_TYPE_WEAPON];++i) {
+        uint16_t t=(uint16_t)((THING_TYPE_WEAPON<<10)|i);
+        const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,t,NULL,NULL,NULL);
+        if (r && test_get_le16(r,0)==THING_NONE) { weapon=t; break; }
+    }
+    if (l<0 || tl<0 || fake<0 || sensor<0 || weapon<0) goto fail;
+    {
+        const uint8_t *tr=csb_v1_dungeon_get_thing_record(&d,(uint16_t)tele,NULL,NULL,NULL);
+        const uint8_t *sr=csb_v1_dungeon_get_thing_record(&d,(uint16_t)sensor,NULL,NULL,NULL);
+        const uint8_t *pr=csb_v1_dungeon_get_thing_record(&d,(uint16_t)prev,NULL,NULL,NULL);
+        const uint8_t *lr=csb_v1_dungeon_get_thing_record(&d,(uint16_t)tail,NULL,NULL,NULL);
+        const uint8_t *wr=csb_v1_dungeon_get_thing_record(&d,(uint16_t)weapon,NULL,NULL,NULL);
+        if (!tr || !sr || !pr || !lr || !wr) goto fail;
+        /* Move an original C001 to the intermediate teleporter. */
+        test_put_le16(d.raw_data,(int)(pr-d.raw_data),test_get_le16(sr,0));
+        test_put_le16(d.raw_data,(int)(lr-d.raw_data),(uint16_t)sensor);
+        test_put_le16(d.raw_data,(int)(sr-d.raw_data),THING_ENDOFLIST);
+        test_put_le16(d.raw_data,(int)(sr-d.raw_data)+2,(uint16_t)((test_get_le16(sr,2)&0xff80u)|1u));
+        test_put_le16(d.raw_data,(int)(sr-d.raw_data)+4,(uint16_t)(0x44u|(DM1_EFFECT_SET<<3)));
+        test_put_le16(d.raw_data,(int)(sr-d.raw_data)+6,make_sensor_target(fx,fy,0));
+        test_put_le16(d.raw_data,(int)(tr-d.raw_data)+2,(uint16_t)(tx|(ty<<5)));
+        test_put_le16(d.raw_data,(int)(tr-d.raw_data)+4,(uint16_t)(tl<<8));
+        test_put_le16(d.raw_data,(int)(wr-d.raw_data)+2,0);
+        d.raw_data[d.level_offsets[fake]+fx*d.level_heights[fake]+fy] &= (uint8_t)~4u;
+    }
+    csb_v1_runtime_init(&p,NULL);
+    p.dungeon_handle=&d; p.variant_id=CSB_V1_VARIANT_FMTOWNS_EN;
+    p.current_level=l; p.party_x=x-dx[dir]; p.party_y=y-dy[dir]; p.party_dir=dir;
+    p.party_state_valid=1; p.leader_index=0; p.party_state.ChampionCount=1;
+    p.party_state.LeaderHandThing=(uint16_t)weapon;
+    if (!csb_v1_runtime_drop_leader_hand_for_view_cell_pc34(&p,2) ||
+        !csb_v1_runtime_tick_v1(&p) ||
+        (test_get_le16(csb_v1_dungeon_get_thing_record(&d,(uint16_t)sensor,NULL,NULL,NULL),2)&127u)!=1 ||
+        (csb_v1_dungeon_get_raw_square(&d,fake,fx,fy)&4)) {
+        fprintf(stderr,"F0267 intermediate teleporter unexpectedly notified sensor\n");
+        p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p); goto fail;
+    }
+    {
+        int found=0,t=csb_v1_dungeon_get_first_thing(&d,tl,tx,ty);
+        for (int n=0;n<128 && t>=0 && t!=THING_NONE && t!=THING_ENDOFLIST;++n) {
+            const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,(uint16_t)t,NULL,NULL,NULL);
+            if (!r) break;
+            if ((t&0x3fff)==weapon) found=1;
+            t=test_get_le16(r,0);
+        }
+        if (!found) { p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p); goto fail; }
+    }
+    p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+    puts("Original CSB held object reaches final square without intermediate sensor activation.");
+    return 0;
+fail:
+    csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d); return 1;
+}
+
+static int test_original_f0275_storage_load(const char *path)
+{
+    CSB_V1_DungeonData d;
+    CSB_V1_RuntimeProfile p;
+    uint8_t bytes[32684];
+    FILE *f = fopen(path, "rb");
+    int level = -1, x = -1, y = -1, cell = -1, sensor = -1, object = -1;
+    int object_type = -1, weight;
+    unsigned checksum = 0;
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu) return 1;
+    memset(&d, 0, sizeof(d));
+    if (csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) return 1;
+    csb_v1_dungeon_set_current(&d);
+    for (int l = 0; l < d.level_count && sensor < 0; ++l)
+        for (int xx = 0; xx < d.level_widths[l] && sensor < 0; ++xx)
+            for (int yy = 0; yy < d.level_heights[l] && sensor < 0; ++yy) {
+                int first, t;
+                if (((csb_v1_dungeon_get_raw_square(&d,l,xx,yy)>>5)&7) != 0) continue;
+                first = t = csb_v1_dungeon_get_first_thing(&d,l,xx,yy);
+                for (int n=0; n<128 && t>=0 && t!=THING_ENDOFLIST && t!=THING_NONE; ++n) {
+                    int type, size;
+                    const uint8_t *r = csb_v1_dungeon_get_thing_record(&d,(uint16_t)t,&type,NULL,&size);
+                    if (!r || size < 2 || type >= 4) break;
+                    if (type == 3 && size >= 8 && (test_get_le16(r,2)&127)==13) {
+                        int u = first;
+                        for (int m=0; m<128 && u>=0 && u!=THING_ENDOFLIST && u!=THING_NONE; ++m) {
+                            int ut, us;
+                            CSB_V1_F0141G0209ObjectInfoReceiptPc34 receipt;
+                            const uint8_t *v = csb_v1_dungeon_get_thing_record(&d,(uint16_t)u,&ut,NULL,&us);
+                            if (!v || us < 2) break;
+                            if (ut > 4 && ut < 14 && ((u>>14)&3)==((t>>14)&3) &&
+                                csb_v1_runtime_f0141_g0209_object_info_receipt_pc34(&d,(uint16_t)u,&receipt)) {
+                                int ot = dm1_v1_dungeon_get_object_type_for_info_index_pc34(receipt.object_info_index);
+                                if (ot >= 0 && ot < 512) {
+                                    sensor=t; object=u; object_type=ot; level=l; x=xx; y=yy; cell=(t>>14)&3;
+                                    break;
+                                }
+                            }
+                            u=test_get_le16(v,0);
+                        }
+                    }
+                    t=test_get_le16(r,0);
+                }
+            }
+    if (sensor < 0) goto fail;
+    {
+        int size;
+        const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,(uint16_t)sensor,NULL,NULL,&size);
+        if (!r || size<8) goto fail;
+        /* Isolate the original C013 and its original wall object. */
+        test_put_le16(d.raw_data,(int)(r-d.raw_data)+2,(uint16_t)((object_type<<7)|13));
+        test_put_le16(d.raw_data,(int)(r-d.raw_data)+4,0x0800u);
+        test_put_le16(d.raw_data,(int)(r-d.raw_data)+6,0u);
+    }
+    csb_v1_runtime_init(&p,NULL);
+    p.dungeon_handle=&d; p.current_level=level; p.party_state_valid=1; p.leader_index=0;
+    p.party_state.ChampionCount=1; p.party_state.LeaderHandThing=THING_NONE;
+    p.party_state.Champions[0].Load=1000;
+    p.party_state.Champions[0].Attributes=0;
+    weight=csb_v1_runtime_get_object_weight_pc34_compat(&p,(uint16_t)object);
+    if (weight <= 0 ||
+        !csb_v1_runtime_trigger_wall_ornament_click_runtime_hand(&p,x,y,cell) ||
+        p.party_state.LeaderHandThing!=(uint16_t)object ||
+        p.party_state.Champions[0].Load!=1000+weight ||
+        !(p.party_state.Champions[0].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_LOAD)) goto fail_profile;
+    p.party_state.Champions[0].Attributes &= ~CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
+    if (!csb_v1_runtime_trigger_wall_ornament_click_runtime_hand(&p,x,y,cell) ||
+        p.party_state.LeaderHandThing!=THING_NONE ||
+        p.party_state.Champions[0].Load!=1000 ||
+        !(p.party_state.Champions[0].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_LOAD)) goto fail_profile;
+    p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_unload();csb_v1_dungeon_free(&d);
+    puts("Original CSB C013 pickup/deposit updates leader load and redraw flag.");
+    return 0;
+fail_profile:
+    fprintf(stderr,"F0275 C013 load failed at %d,%d,%d cell %d weight %d\n",level,x,y,cell,weight);
+    p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
+fail:
+    csb_v1_dungeon_unload();csb_v1_dungeon_free(&d); return 1;
+}
+
+/* F0245 -> F0185 -> F0267. The original C006 is activated with
+ * controlled occupancy; only the private in-memory dungeon is changed. */
+static int test_original_f0245_generated_floor_sensor(const char *path)
+{
+    CSB_V1_DungeonData d;
+    uint8_t bytes[32684];
+    FILE *f = fopen(path, "rb");
+    int level = -1, x = -1, y = -1, generator = -1;
+    int sensor = -1, sl = -1, sx = -1, sy = -1, levitating = -1;
+    unsigned checksum = 0;
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu) return 1;
+    for (int type = 0; type < 27; ++type) {
+        const struct CreatureBehaviorProfile_Compat *c = CREATURE_GetProfile_Compat(type);
+        if (c && (c->attributes & CREATURE_ATTR_MASK_LEVITATION)) {
+            levitating = type; break;
+        }
+    }
+    for (int mode = 0; mode < 2; ++mode) {
+        CSB_V1_RuntimeProfile p;
+        struct DM1_Event_V1 event;
+        const uint8_t *r;
+        int size;
+        memset(&d, 0, sizeof(d));
+        if (csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) != 0 ||
+            csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+            csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) return 1;
+        csb_v1_dungeon_set_current(&d);
+        if (mode == 0) {
+            for (int l = 0; l < d.level_count; ++l)
+                for (int xx = 0; xx < d.level_widths[l]; ++xx)
+                    for (int yy = 0; yy < d.level_heights[l]; ++yy) {
+                        int t = csb_v1_dungeon_get_first_thing(&d, l, xx, yy);
+                        int candidate = -1, only_fixtures = 1;
+                        for (int n = 0; n < 128 && t >= 0 &&
+                             t != THING_ENDOFLIST && t != THING_NONE; ++n) {
+                            int type;
+                            r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)t, &type, NULL, &size);
+                            if (!r || size < 2) { only_fixtures = 0; break; }
+                            if (type >= THING_TYPE_GROUP) only_fixtures = 0;
+                            if (type == THING_TYPE_SENSOR && size >= 8) {
+                                int st = test_get_le16(r, 2) & 127;
+                                if (st == 6) candidate = t;
+                                if (st == 2 && sensor < 0) {
+                                    sensor = t; sl = l; sx = xx; sy = yy;
+                                }
+                            }
+                            t = test_get_le16(r, 0);
+                        }
+                        if (level < 0 && candidate >= 0 && only_fixtures &&
+                            ((csb_v1_dungeon_get_raw_square(&d, l, xx, yy) >> 5) & 7) == 1) {
+                            level = l; x = xx; y = yy; generator = candidate;
+                        }
+                    }
+        }
+        if (level < 0 || sensor < 0 || generator < 0 || levitating < 0) goto fail;
+        csb_v1_dungeon_set_current_level(level);
+        if (csb_dungeon_move_thing_between_levels_default(
+                (uint16_t)sensor, sl, sx, sy, level, x, y) != 0) goto fail;
+        r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)sensor, NULL, NULL, &size);
+        if (!r || size < 8) goto fail;
+        /* Once-only C002 sends a SET to the corridor itself. */
+        test_put_le16(d.raw_data, (int)(r - d.raw_data) + 2, 2u);
+        test_put_le16(d.raw_data, (int)(r - d.raw_data) + 4, 4u | (1u << 7));
+        test_put_le16(d.raw_data, (int)(r - d.raw_data) + 6, (x << 6) | (y << 11));
+        r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)generator, NULL, NULL, &size);
+        if (!r || size < 8) goto fail;
+        test_put_le16(d.raw_data, (int)(r - d.raw_data) + 2,
+                      ((mode ? levitating : 9) << 7) | 6u);
+        test_put_le16(d.raw_data, (int)(r - d.raw_data) + 4, 4u);
+        csb_v1_runtime_init(&p, NULL);
+        p.dungeon_handle = &d; p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+        p.current_level = level; p.party_x = -1; p.party_y = -1;
+        p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 123;
+        memset(&event, 0, sizeof(event));
+        event.map_time = DM1_MAP_TIME_MAKE(level, p.game_time);
+        event.type = DM1_EVENT_CORRIDOR; event.b_mapX = x; event.b_mapY = y;
+        event.c_effect = DM1_EFFECT_SET;
+        if (csb_v1_runtime_add_timeline_event(&p, &event) < 0 ||
+            !csb_v1_runtime_tick_v1(&p)) goto fail_profile;
+        {
+            int t = csb_v1_dungeon_get_first_thing(&d, level, x, y);
+            int saw_sensor = 0, saw_group = 0;
+            for (int n = 0; n < 128 && t >= 0 &&
+                 t != THING_ENDOFLIST && t != THING_NONE; ++n) {
+                int type;
+                const uint8_t *entry = csb_v1_dungeon_get_thing_record(
+                    &d, (uint16_t)t, &type, NULL, &size);
+                if (!entry || size < 2) goto fail_profile;
+                if (t == sensor && !saw_group) saw_sensor = 1;
+                if (type == THING_TYPE_GROUP) {
+                    saw_group = 1;
+                    if (test_get_le16(entry, 0) != THING_ENDOFLIST) goto fail_profile;
+                }
+                t = test_get_le16(entry, 0);
+            }
+            if (!saw_sensor || !saw_group) goto fail_profile;
+        }
+        r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)sensor, NULL, NULL, &size);
+        if (!r || (test_get_le16(r, 2) & 127u) != (mode ? 2u : 0u) ||
+            count_queued_event_type(&p, DM1_EVENT_CORRIDOR) != (mode ? 0 : 1) ||
+            count_queued_event_type(&p, DM1_EVENT_UPDATE_BEHAVIOR_GROUP) != 1)
+            goto fail_profile;
+        p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
+        csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+        continue;
+fail_profile:
+        fprintf(stderr, "F0245 generated floor sensor failed mode %d at %d,%d,%d\n", mode, level, x, y);
+        p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
+fail:
+        csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d); return 1;
+    }
+    puts("Original CSB generated nonlevitating groups trigger C002; levitating groups do not.");
+    return 0;
+}
+
+static int test_original_f0245_occupied_generator(const char *path)
+{
+    CSB_V1_DungeonData d;
+    uint8_t bytes[32684];
+    FILE *f = fopen(path, "rb");
+    int level = -1, x = -1, y = -1, sensor = -1;
+    int group = -1, gl = -1, gx = -1, gy = -1;
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    {
+        unsigned checksum = 0;
+        for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+        if ((checksum & 65535u) != 0x62dfu ||
+            test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu) return 1;
+    }
+    for (int mode = 0; mode < 3; ++mode) {
+        CSB_V1_RuntimeProfile p;
+        struct DM1_Event_V1 event;
+        int original_first, size, type, generated = -1;
+        const uint8_t *r;
+        memset(&d, 0, sizeof(d));
+        if (csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) != 0 ||
+            csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+            csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) return 1;
+        csb_v1_dungeon_set_current(&d);
+        if (mode == 0) {
+            for (int l = 0; l < d.level_count; ++l)
+                for (int xx = 0; xx < d.level_widths[l]; ++xx)
+                    for (int yy = 0; yy < d.level_heights[l]; ++yy) {
+                        int t = csb_v1_dungeon_get_first_thing(&d, l, xx, yy);
+                        int candidate = -1, has_group = 0;
+                        for (int n = 0; n < 128 && t >= 0 && t != THING_ENDOFLIST &&
+                             t != THING_NONE; ++n) {
+                            r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)t, &type, NULL, &size);
+                            if (!r || size < 2) break;
+                            if (type == THING_TYPE_GROUP) {
+                                has_group = 1;
+                                if (group < 0) { group = t; gl = l; gx = xx; gy = yy; }
+                            }
+                            if (type == THING_TYPE_SENSOR && size >= 8 &&
+                                (test_get_le16(r, 2) & 127) == 6) candidate = t;
+                            t = test_get_le16(r, 0);
+                        }
+                        if (level < 0 && candidate >= 0 && !has_group &&
+                            ((csb_v1_dungeon_get_raw_square(&d, l, xx, yy) >> 5) & 7) == 1) {
+                            level = l; x = xx; y = yy; sensor = candidate;
+                        }
+                    }
+        }
+        if (level < 0 || sensor < 0 || (mode == 2 && group < 0)) goto fail;
+        csb_v1_dungeon_set_current_level(level);
+        if (mode == 2 && csb_dungeon_move_thing_between_levels_default(
+                (uint16_t)group, gl, gx, gy, level, x, y) != 0) goto fail;
+        r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)sensor, NULL, NULL, &size);
+        if (!r || size < 8) goto fail;
+        /* One fixed creature, once-only, silent. */
+        test_put_le16(d.raw_data, (int)(r - d.raw_data) + 2, (9u << 7) | 6u);
+        test_put_le16(d.raw_data, (int)(r - d.raw_data) + 4, 4u);
+        original_first = csb_v1_dungeon_get_first_thing(&d, level, x, y);
+        csb_v1_runtime_init(&p, NULL);
+        p.dungeon_handle = &d; p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+        p.current_level = level; p.party_x = mode == 1 ? x : -1;
+        p.party_y = mode == 1 ? y : -1;
+        p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 123;
+        memset(&event, 0, sizeof(event));
+        event.map_time = DM1_MAP_TIME_MAKE(level, p.game_time);
+        event.type = DM1_EVENT_CORRIDOR; event.b_mapX = x; event.b_mapY = y;
+        event.c_effect = DM1_EFFECT_SET;
+        if (csb_v1_runtime_add_timeline_event(&p, &event) < 0 ||
+            !csb_v1_runtime_tick_v1(&p)) goto fail_profile;
+        for (int i = 0; i < p.timeline_queue.eventCount; ++i) {
+            int e = p.timeline_queue.timeline[i];
+            struct DM1_Event_V1 *q = &p.timeline_queue.events[e];
+            if (q->type == DM1_EVENT_MOVE_GROUP_SILENT) {
+                generated = ((int)q->c_effect << 8) | q->c_cell;
+                if (q->map_time != DM1_MAP_TIME_MAKE(level, p.game_time + 4u) ||
+                    q->b_mapX != x || q->b_mapY != y) goto fail_profile;
+            }
+        }
+        r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)sensor, NULL, NULL, &size);
+        if (!r || (test_get_le16(r, 2) & 127u) != 0 ||
+            (mode == 0 && (generated >= 0 || count_queued_event_type(&p, DM1_EVENT_UPDATE_BEHAVIOR_GROUP) != 1)) ||
+            (mode != 0 && (generated < 0 ||
+             csb_v1_dungeon_get_first_thing(&d, level, x, y) != original_first ||
+             test_get_le16(d.raw_data, d.thing_data_bases[4] + (generated & 1023) * 16) != THING_ENDOFLIST ||
+             count_queued_event_type(&p, DM1_EVENT_UPDATE_BEHAVIOR_GROUP) != 0 ||
+             p.audio_runtime.totalRequests != 0))) goto fail_profile;
+        p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
+        csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+        continue;
+fail_profile:
+        fprintf(stderr, "F0245 occupied generator failed mode %d at %d,%d,%d\n", mode, level, x, y);
+        p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
+fail:
+        csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+        return 1;
+    }
+    puts("Original CSB C006 defers placement on party or group, with no premature C37 or buzz.");
+    return 0;
+}
+
+/* MOVESENS.C F0266 scans source before destination. Use a real C04
+ * and original corridor pair, with controlled C49s in the original slots. */
+static int test_original_f0266_kinetic_fireball(const char *path)
+{
+    CSB_V1_DungeonData d;
+    CSB_V1_F0175GroupThingReceiptPc34 group;
+    CSB_V1_RuntimeProfile p;
+    struct ProjectileCreateInput_Compat input;
+    struct TimelineEvent_Compat first;
+    int level = -1, x = -1, y = -1, gx = -1, gy = -1, ok = 0;
+    int slot = -1, slots[2] = {-1, -1};
+    FILE *f = fopen(path, "rb");
+    if (!f) return 77;
+    fclose(f);
+    memset(&d, 0, sizeof(d));
+    if (csb_v1_dungeon_load_from_file(&d, path) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) goto done;
+    for (int l = 0; l < d.level_count && level < 0; ++l) {
+        int tx = -1, ty = -1;
+        gx = gy = -1;
+        for (int xx = 1; xx + 1 < d.level_widths[l] && tx < 0; ++xx)
+            for (int yy = 0; yy < d.level_heights[l]; ++yy)
+                if (csb_v1_dungeon_get_raw_square(&d, l, xx-1, yy) == 0x20 &&
+                    csb_v1_dungeon_get_raw_square(&d, l, xx, yy) == 0x20 &&
+                    csb_v1_dungeon_get_raw_square(&d, l, xx+1, yy) == 0x20) {
+                    tx = xx; ty = yy; break;
+                }
+        for (int xx = 0; xx < d.level_widths[l] && gx < 0; ++xx)
+            for (int yy = 0; yy < d.level_heights[l]; ++yy)
+                if (csb_v1_runtime_f0175_group_thing_receipt_pc34(&d, l, xx, yy, &group)) {
+                    gx = xx; gy = yy; break;
+                }
+        if (tx >= 0 && gx >= 0) { level = l; x = tx; y = ty; }
+    }
+    if (level < 0) goto done;
+    csb_v1_dungeon_set_current(&d);
+    int weapon = -1;
+    csb_v1_dungeon_set_current_level(level);
+    /* C05s may be inside containers. Copy an original record to a free
+     * C05 slot, preserving the original container's ownership. */
+    {
+        int kind, size;
+        const uint8_t *source = csb_v1_dungeon_get_thing_record(
+            &d, 0x1400u, &kind, NULL, &size);
+        uint16_t free_thing = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 5, NULL, NULL);
+        const uint8_t *dest = csb_v1_dungeon_get_thing_record(
+            &d, free_thing, NULL, NULL, NULL);
+        if (!source || kind != 5 || size < 4 || !dest || free_thing == 0xffffu) goto done;
+        memcpy(d.raw_data + (dest - d.raw_data) + 2, source + 2, (size_t)size - 2);
+        test_put_le16(d.raw_data, (int)(dest - d.raw_data), THING_ENDOFLIST);
+        weapon = free_thing;
+    }
+    if (csb_dungeon_move_thing_between_levels_default(group.group_thing,
+            level, gx, gy, level, x, y) != 0) goto done;
+    {
+        uint8_t *g = d.raw_data + group.group_record_offset;
+        g[4] = 23; g[5] = 0;
+        test_put_le16(g, 6, 10000);
+        test_put_le16(g, 14, (uint16_t)((test_get_le16(g, 14) & ~0x60u) | 0x0207u));
+    }
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d; p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.current_level = level; p.party_x = x-1; p.party_y = y; p.party_dir = 1;
+    p.party_state_valid = 1; p.party_state.ChampionCount = 1;
+    p.party_state.Champions[0].CurrentHealth = 100;
+    p.game_time = 100; p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 6;
+    seed_test_active_group_target(&p, group.group_thing, x, y, x-1, y, 1);
+    p.active_group_state[0].map_index = level; p.active_group_state[0].cells = 0xff;
+    memset(&input, 0, sizeof(input));
+    input.category = PROJECTILE_CATEGORY_KINETIC;
+    input.subtype = PROJECTILE_SUBTYPE_KINETIC_ARROW;
+    input.ownerKind = PROJECTILE_OWNER_CHAMPION; input.ownerIndex = 0;
+    input.mapIndex = level; input.mapX = x; input.mapY = y;
+    input.cell = 1; input.direction = 2;
+    input.kineticEnergy = input.attack = 255; input.launcherStrength = 100;
+    input.stepEnergy = 8; input.currentTick = 100; input.associatedThing = THING_NONE;
+    for (int i = 0; i < 2; ++i) {
+        int kind, size, index;
+        uint16_t thing = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 14, NULL, NULL);
+        const uint8_t *r = csb_v1_dungeon_get_thing_record(&d, thing, &kind, &index, &size);
+        if (!r || kind != 14 || size < 2) goto cleanup;
+        test_put_le16(d.raw_data, (int)(r - d.raw_data), THING_ENDOFLIST);
+        thing = (uint16_t)(thing | (i ? 0u : 0x4000u));
+        if (csb_dungeon_move_thing_between_levels_default(thing, level, -1, 0,
+                level, x+i, y) != 0) goto cleanup;
+        input.mapX = x+i; input.cell = i ? 0 : 1;
+        input.category = i ? PROJECTILE_CATEGORY_MAGICAL : PROJECTILE_CATEGORY_KINETIC;
+        input.subtype = i ? PROJECTILE_SUBTYPE_FIREBALL : PROJECTILE_SUBTYPE_KINETIC_ARROW;
+        input.associatedThing = i ? 0xff80 : weapon;
+        if (!F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &slot, &first) ||
+            slot != index) goto cleanup;
+        slots[i] = slot;
+        queue_projectile_move_event(&p, &first);
+    }
+    /* Reject corrupt source and destination Slot identities before F0266
+     * changes the original dungeon, RNG, events, or group. */
+    {
+        uint8_t *before = malloc((size_t)d.raw_size);
+        if (!before) goto cleanup;
+        memcpy(before, d.raw_data, (size_t)d.raw_size);
+        for (int bad = 0; bad < 2; ++bad) {
+            struct ProjectileInstance_Compat *owner = &p.projectiles.entries[slots[bad]];
+            int saved = owner->reserved1;
+            owner->reserved1 = bad ? 0xff82 : THING_NONE;
+            int result = csb_v1_runtime_fuse_pc34(&p, 0);
+            owner->reserved1 = saved;
+            if (result != -1 || p.projectiles.count != 2 || p.explosions.count != 0 ||
+                p.csbwin_random_seed != 6 ||
+                count_queued_event_type(&p, DM1_EVENT_MOVE_PROJECTILE) != 2 ||
+                memcmp(before, d.raw_data, (size_t)d.raw_size) != 0) {
+                free(before); goto cleanup;
+            }
+        }
+        free(before);
+    }
+    if (csb_v1_runtime_fuse_pc34(&p, 0) == 1 && p.projectiles.count == 0 &&
+        p.explosions.count == 2 &&
+        count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 2) {
+        uint16_t moved = THING_NONE;
+        ok = csb_v1_f0217_find_group_thing_pc34_compat(&d, level, x+1, y, &moved) &&
+             moved == group.group_thing;
+    }
+cleanup:
+    p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
+done:
+    csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+    if (ok) puts("Original CSB C04 resolves source kinetic then adjacent C49 fireball.");
+    return !ok;
+}
+
+static int test_original_f0266_party_crossing(const char *path)
+{
+    CSB_V1_DungeonData d;
+    memset(&d, 0, sizeof(d));
+    FILE *f = fopen(path, "rb");
+    uint8_t bytes[32684];
+    if (!f) return 77;
+    if (fseek(f,10092,SEEK_SET) || fread(bytes,1,sizeof(bytes),f)!=sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    {
+        unsigned checksum = 0;
+        for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+        if ((checksum & 65535u) != 0x62dfu ||
+            test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+            csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes)) != 0) return 1;
+    }
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0)
+        goto fail;
+    for (int scenario = 0; scenario < 39; ++scenario) {
+        int bomb = scenario >= 27;
+        int bomb_ven = bomb && (scenario < 29 ||
+            (scenario >= 31 && scenario < 33) || (scenario >= 35 && scenario < 37));
+        int zero_power = scenario >= 31 && scenario < 35;
+        int invalid_power = scenario >= 35;
+        int source_barrier = scenario >= 23 && scenario < 27;
+        int teleporter_case = scenario == 21 || scenario == 22;
+        int pit = scenario >= 15 && scenario <= 20, open_pit = scenario >= 19 && pit;
+        int explosive = scenario >= 7 && scenario <= 14;
+        int spell = explosive ? (scenario - 7) / 2 : 0;
+        int subtype = spell == 1 ? PROJECTILE_SUBTYPE_LIGHTNING_BOLT :
+            spell == 2 ? PROJECTILE_SUBTYPE_POISON_BOLT :
+            spell == 3 ? PROJECTILE_SUBTYPE_POISON_CLOUD : PROJECTILE_SUBTYPE_FIREBALL;
+        int destination = bomb ? (scenario - 27) & 1 :
+            source_barrier ? (scenario - 23) & 1 : explosive ? (scenario - 7) & 1 :
+            teleporter_case ? (scenario - 21) & 1 : pit ? (scenario - 15) & 1 : scenario & 1;
+        int slime = scenario >= 2 && !explosive && !pit && !teleporter_case && !bomb;
+        int pair = scenario >= 4 && scenario <= 6, same_square = scenario >= 5, grace = scenario == 6;
+        if (pair) destination = 0;
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_InputCommandRuntimeResult result;
+        struct Dm1V1InputCommandQueuePc34Compat queue;
+        struct ProjectileCreateInput_Compat input;
+        struct TimelineEvent_Compat first;
+        int level = -1, x = -1, y = -1, wx = -1, wy = -1, weapon = -1, wl = -1;
+        int teleporter=-1, tl=-1, tx=-1, ty=-1;
+        int door=-1, dl=-1, dx=-1, dy=-1;
+        int slot = -1, c14, potion = -1, pl = -1, px = -1, py = -1, power = -1;
+        /* Use an original corridor pair with allocated square-list entries,
+         * and an original C05 removed from its old square. */
+        csb_v1_dungeon_set_current(&d);
+        for (int l = 0; l < d.level_count; ++l)
+            for (int xx = 0; xx < d.level_widths[l]; ++xx)
+                for (int yy = 0; yy < d.level_heights[l]; ++yy) {
+                    int t = csb_v1_dungeon_get_first_thing(&d, l, xx, yy);
+                    for (int g = 0; g < 128 && t >= 0 && t != 0xfffe && t != 0xffff; ++g) {
+                        if (((t >> 10) & 15) == THING_TYPE_WEAPON && weapon < 0) {
+                            weapon = t; wl = l; wx = xx; wy = yy;
+                        }
+                        if (bomb && ((t >> 10) & 15) == THING_TYPE_POTION && potion < 0) {
+                            int size;
+                            const uint8_t *r = csb_v1_dungeon_get_thing_record(
+                                &d, (uint16_t)t, NULL, NULL, &size);
+                            if (r && size >= 4 &&
+                                ((test_get_le16(r, 2) >> 8) & 0x7f) ==
+                                    (bomb_ven ? 3 : 19)) {
+                                potion=t; pl=l; px=xx; py=yy;
+                                power=test_get_le16(r, 2) & 255;
+                            }
+                        }
+                        if (((t >> 10) & 15) == 1 && teleporter < 0) {
+                            teleporter=t; tl=l; tx=xx; ty=yy;
+                        }
+                        if (((t >> 10) & 15) == 0 && door < 0 &&
+                            (csb_v1_dungeon_get_raw_square(&d,l,xx,yy) & 0xe0) == 0x80) {
+                            door=t; dl=l; dx=xx; dy=yy;
+                        }
+                        t = csb_v1_dungeon_f0159_get_next_thing_pc34(&d, (uint16_t)t);
+                    }
+                    if (level < 0 && xx + 1 < d.level_widths[l] &&
+                        (csb_v1_dungeon_get_raw_square(&d,l,xx,yy) & 0xe0) == 0x20 &&
+                        (csb_v1_dungeon_get_raw_square(&d,l,xx+1,yy) & 0xe0) == 0x20 &&
+                        (csb_v1_dungeon_get_raw_square(&d,l,xx,yy) & 0x10) &&
+                        (csb_v1_dungeon_get_raw_square(&d,l,xx+1,yy) & 0x10)) {
+                        int a = csb_v1_dungeon_get_first_thing(&d,l,xx,yy);
+                        int b = csb_v1_dungeon_get_first_thing(&d,l,xx+1,yy);
+                        int clear = 1;
+                        for (int j = 0; j < 2; ++j) {
+                            int z = j ? b : a;
+                            for (int g=0; g<128 && z>=0 && z!=0xfffe && z!=0xffff; ++g) {
+                                if (((z >> 10) & 15) >= THING_TYPE_GROUP) clear = 0;
+                                z = csb_v1_dungeon_f0159_get_next_thing_pc34(&d,(uint16_t)z);
+                            }
+                        }
+                        if (clear && open_pit) {
+                            int tx=xx+1, ty=yy;
+                            if (csb_v1_dungeon_f0154_get_location_after_level_change_pc34(
+                                    &d,l,1,&tx,&ty)<0) clear=0;
+                        }
+                        if (clear) { level=l; x=xx; y=yy; }
+                    }
+                }
+        if (level < 0 || weapon < 0 || d.thing_type_counts[14] < 1) goto fail_current;
+        csb_v1_dungeon_set_current_level(wl);
+        if (csb_dungeon_move_thing_between_levels_default((uint16_t)weapon,
+                wl, wx, wy, wl, -1, 0) != 0) goto fail_current;
+        if (bomb) {
+            if (potion < 0 || csb_dungeon_move_thing_between_levels_default(
+                    (uint16_t)potion, pl, px, py, pl, -1, 0) != 0)
+                goto fail_current;
+            if (zero_power) {
+                int size;
+                const uint8_t *r = csb_v1_dungeon_get_thing_record(
+                    &d, (uint16_t)potion, NULL, NULL, &size);
+                if (!r || size < 4) goto fail_current;
+                test_put_le16(d.raw_data, (int)(r - d.raw_data) + 2,
+                    (uint16_t)(test_get_le16(r, 2) & 0xff00u));
+                power = 0;
+            }
+        }
+        csb_v1_dungeon_set_current_level(level);
+        if (pit) {
+            int pit_x=x+(scenario < 17 || open_pit);
+            int offset=d.level_offsets[level]+pit_x*d.level_heights[level]+y;
+            d.raw_data[offset]=(uint8_t)((d.raw_data[offset]&0x10u)|0x40u|(open_pit ? 8u : 0u));
+        }
+        if (source_barrier) {
+            int offset=d.level_offsets[level]+x*d.level_heights[level]+y;
+            if (scenario >= 25) {
+                for (int guard=0;guard<128;++guard) {
+                    int t=csb_v1_dungeon_get_first_thing(&d,level,x,y);
+                    if (t<0 || t==THING_ENDOFLIST) break;
+                    if (csb_dungeon_move_thing_between_levels_default(
+                            (uint16_t)t,level,x,y,level,-1,0) != 0) goto fail_current;
+                }
+                if (door<0 ||
+                    csb_dungeon_move_thing_between_levels_default(
+                        (uint16_t)door,dl,dx,dy,level,x,y) != 0) goto fail_current;
+                if (((csb_v1_dungeon_get_first_thing(&d,level,x,y) >> 10) & 15) != 0)
+                    goto fail_current;
+            }
+            /* F0366 permits an open door, or an open fake wall. */
+            d.raw_data[offset]=(uint8_t)((d.raw_data[offset]&0x10u) |
+                (scenario >= 25 ? 0x80u : 0xc4u));
+        }
+        if (teleporter_case) {
+            int size, offset;
+            const uint8_t *record;
+            /* F0267 reads C01 as the first Thing. Remove the unrelated
+             * corridor contents before placing the original teleporter. */
+            for (int guard=0;guard<128;++guard) {
+                int first_thing=csb_v1_dungeon_get_first_thing(&d,level,x+1,y);
+                if (first_thing<0 || first_thing==THING_ENDOFLIST) break;
+                if (csb_dungeon_move_thing_between_levels_default((uint16_t)first_thing,
+                        level,x+1,y,level,-1,0) != 0) goto fail_current;
+            }
+            if (teleporter < 0 || csb_dungeon_move_thing_between_levels_default(
+                    (uint16_t)teleporter,tl,tx,ty,level,x+1,y) != 0) goto fail_current;
+            record=csb_v1_dungeon_get_thing_record(&d,(uint16_t)teleporter,NULL,NULL,&size);
+            if (!record || size<6) goto fail_current;
+            offset=(int)(record-d.raw_data);
+            test_put_le16(d.raw_data,offset+2,(uint16_t)(x|(y<<5)|(2<<13)));
+            d.raw_data[offset+5]=(uint8_t)level;
+            offset=d.level_offsets[level]+(x+1)*d.level_heights[level]+y;
+            d.raw_data[offset]=(uint8_t)((d.raw_data[offset]&0x10u)|0xa8u);
+        }
+        test_put_le16(d.raw_data, d.thing_data_bases[14], 0xfffe);
+        c14 = 14 << 10;
+        if (csb_dungeon_move_thing_between_levels_default((uint16_t)c14,
+                level, -1, 0, level, x + destination, y) != 0) goto fail_current;
+        if (pair) {
+            if (d.thing_type_counts[14] < 2) goto fail_current;
+            test_put_le16(d.raw_data, d.thing_data_bases[14] + 8, 0xfffe);
+            if (csb_dungeon_move_thing_between_levels_default((uint16_t)(c14 + 1),
+                    level, -1, 0, level, x + !same_square, y) != 0) goto fail_current;
+        }
+        csb_v1_runtime_init(&p, NULL);
+        p.dungeon_handle=&d; p.variant_id=CSB_V1_VARIANT_FMTOWNS_EN;
+        p.current_level=level; p.party_x=x; p.party_y=y; p.party_dir=1;
+        p.party_state_valid=1; p.champion_count=p.party_state.ChampionCount=1;
+        p.party_state.Champions[0].CurrentHealth=100;
+        p.party_state.Champions[0].MaximumHealth=100;
+        /* Eastward destination cell 0 crosses source cell 1. */
+        p.party_state.Champions[0].Cell=destination ? 1 : 0;
+        if (pair && !same_square) {
+            p.champion_count=p.party_state.ChampionCount=2;
+            p.party_state.Champions[1].CurrentHealth=100;
+            p.party_state.Champions[1].MaximumHealth=100;
+            p.party_state.Champions[1].Cell=1;
+        }
+        p.csbwin_random_seed_valid=1; p.csbwin_random_seed=0x216u;
+        memset(&input,0,sizeof(input)); memset(&first,0,sizeof(first));
+        input.category=slime || explosive ? PROJECTILE_CATEGORY_MAGICAL : PROJECTILE_CATEGORY_KINETIC;
+        input.subtype=bomb ? (bomb_ven ? PROJECTILE_SUBTYPE_POISON_CLOUD :
+                                        PROJECTILE_SUBTYPE_FIREBALL) : explosive ? subtype :
+            slime ? PROJECTILE_SUBTYPE_SLIME : PROJECTILE_SUBTYPE_KINETIC_ARROW;
+        input.ownerKind=bomb ? PROJECTILE_OWNER_CHAMPION :
+            slime || explosive ? PROJECTILE_OWNER_CREATURE : PROJECTILE_OWNER_LAUNCHER;
+        input.ownerIndex=0;
+        p.party_state.Champions[0].Cell=destination ? 1 : 0;
+        input.mapIndex=level; input.mapX=x+destination; input.mapY=y;
+        input.cell=0; input.direction=3; input.kineticEnergy=80;
+        input.attack=40; input.launcherStrength=40; input.stepEnergy=1;
+        input.associatedThing=bomb ? potion : explosive ? (0xff00 | subtype) : slime ? 0xff81 : weapon;
+        if (bomb) input.potionPower=power;
+        if (!F0810_PROJECTILE_Create_Compat(&input,&p.projectiles,&slot,&first) || slot != 0)
+            goto fail_profile;
+        if (invalid_power) ++p.projectiles.entries[slot].associatedPotionPower;
+        queue_projectile_move_event(&p,&first);
+        if (pair) {
+            input.mapX=x+!same_square;
+            if (grace) {
+                input.subtype=PROJECTILE_SUBTYPE_FIREBALL;
+                input.associatedThing=0xff80;
+                input.firstMoveGraceFlag=1;
+            }
+            if (!F0810_PROJECTILE_Create_Compat(&input,&p.projectiles,&slot,&first) || slot != 1)
+                goto fail_profile;
+            queue_projectile_move_event(&p,&first);
+            if (grace) {
+                for (int e=0;e<p.timeline_queue.maxEvents;++e)
+                    if (p.timeline_queue.events[e].type == DM1_EVENT_MOVE_PROJECTILE &&
+                        p.timeline_queue.events[e].priority == slot)
+                        p.timeline_queue.events[e].type=DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS;
+            }
+        }
+        DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+        if (!DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+                &queue,DM1_V1_COMMAND_MOVE_FORWARD,0,0) ||
+            csb_v1_runtime_process_input_queue(&p,&queue,0,0,0,&result) != 1 ||
+            !result.movement_step_applied ||
+            (teleporter_case ? !result.teleporter_transition_applied || p.party_x != x || p.party_y != y :
+             open_pit ? !result.pit_fall_applied || p.current_level == level : p.party_x != x+1) ||
+            p.projectiles.count != (grace || invalid_power ? 1 : 0) ||
+            (invalid_power || (!bomb && spell == 3) ?
+                p.champion_pending_damage[0] != 0 : p.champion_pending_damage[0] == 0) ||
+            (invalid_power && (p.explosions.count != 0 ||
+             count_queued_event_type(&p, DM1_EVENT_MOVE_PROJECTILE) != 1 ||
+             test_get_le16(d.raw_data, d.thing_data_bases[8] +
+                 (((unsigned)potion & 0x3ffu) * 4)) != THING_ENDOFLIST)) ||
+            (bomb && !invalid_power && (p.explosions.count != 1 ||
+             count_queued_event_type(&p, DM1_EVENT_EXPLOSION) != 1 ||
+             p.explosions.entries[0].explosionType !=
+                (bomb_ven ? C007_EXPLOSION_POISON_CLOUD : C000_EXPLOSION_FIREBALL) ||
+             p.explosions.entries[0].attack != power ||
+             p.explosions.entries[0].mapX != x+destination ||
+             p.explosions.entries[0].mapY != y ||
+             (bomb_ven && p.explosions.entries[0].cell != EXPLOSION_CELL_CENTERED) ||
+             test_get_le16(d.raw_data, d.thing_data_bases[8] +
+                 (((unsigned)potion & 0x3ffu) * 4)) != THING_NONE)) ||
+            (explosive && (p.explosions.count != 1 ||
+             count_queued_event_type(&p, DM1_EVENT_EXPLOSION) != 1 ||
+             p.explosions.entries[0].explosionType !=
+                (spell == 1 ? C002_EXPLOSION_LIGHTNING_BOLT :
+                 spell == 2 ? C006_EXPLOSION_POISON_BOLT :
+                 spell == 3 ? C007_EXPLOSION_POISON_CLOUD : C000_EXPLOSION_FIREBALL) ||
+             p.explosions.entries[0].creatorProjectileSlot != 0 ||
+             (spell < 2 && p.explosions.entries[0].sourceC25Priority != EXPLOSION_CSB_INITIAL_BURST_APPLIED_PC34) ||
+             (spell == 3 && p.explosions.entries[0].cell != EXPLOSION_CELL_CENTERED) ||
+             p.explosions.entries[0].mapX != x+destination || p.explosions.entries[0].mapY != y)) ||
+            (grace && count_queued_event_type(&p, DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS) != 1) ||
+            (pair && !same_square && p.champion_pending_damage[1] == 0) ||
+            ((invalid_power || (!bomb && spell == 3)) ?
+                p.csbwin_random_seed != 0x216u : p.csbwin_random_seed == 0x216u)) {
+            fprintf(stderr,"cross result applied %d x %d count %d damage %u seed %u\n",
+                result.movement_step_applied,p.party_x,p.projectiles.count,p.champion_pending_damage[0],p.csbwin_random_seed);
+            fprintf(stderr,"scenario %d explosions %d type %d cell %d owner %d events %d\n",
+                scenario,p.explosions.count,p.explosions.entries[0].explosionType,
+                p.explosions.entries[0].cell,p.explosions.entries[0].creatorProjectileSlot,
+                count_queued_event_type(&p, DM1_EVENT_EXPLOSION));
+            fprintf(stderr,"origin %d,%d level %d now %d,%d level %d teleport %d pit %d\n",
+                x,y,level,p.party_x,p.party_y,p.current_level,
+                result.teleporter_transition_applied,result.pit_fall_applied);
+            fprintf(stderr,"dest type %d raw %x open %d scope %d first %x\n",
+                result.movement_destination_square_type,result.movement_destination_raw_square,
+                result.teleporter_open,result.teleporter_scope,
+                csb_v1_dungeon_get_first_thing(&d,level,x+1,y));
+            goto fail_profile;
+        }
+        p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
+        /* Reload for the next independent crossing. */
+        csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+        memset(&d,0,sizeof(d));
+        if (scenario < 38 &&
+            (csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes)) != 0 ||
+             csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+             csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0)) goto fail;
+        continue;
+fail_profile:
+        p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
+        goto fail_current;
+    }
+    puts("Original CSB corridors pass F0266 projectile and Ven/Ful Bomb crossings.");
+    return 0;
+fail_current:
+    csb_v1_dungeon_unload();
+fail:
+    csb_v1_dungeon_free(&d);
+    return 1;
+}
+
+/* F0366 must inspect the party map, even while a host operation has
+ * temporarily selected another map. The original dungeon remains in RAM. */
+/* F0215:258 -> F0267:470-540,890-900. A projectile's associated
+ * object is placed at the end of its transit chain. The transit square's
+ * F0276 sensor must not see a transient addition. Use an original F31
+ * dungeon, with an in-memory teleporter inserted before a real C03. */
+static int test_original_projectile_transit_sensor(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    uint8_t bytes[32684];
+    FILE *f = fopen(path, "rb");
+    unsigned checksum = 0;
+    int level = -1, sx = -1, sy = -1, tx = -1, ty = -1, slot = -1;
+    int first_index = -1, sensor_offset = -1, sensor_kind, sensor_size;
+    uint16_t sensor = 0xffffu, object, teleporter;
+    const uint8_t *record;
+    struct ProjectileCreateInput_Compat input;
+    struct TimelineEvent_Compat first;
+    int ok = 0;
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) goto done;
+    for (int l = 0; l < d.level_count && level < 0; ++l)
+        for (int x = 0; x < d.level_widths[l] && level < 0; ++x)
+            for (int y = 1; y < d.level_heights[l] && level < 0; ++y) {
+                int square = csb_v1_dungeon_get_raw_square(&d, l, x, y);
+                int wall = csb_v1_dungeon_get_raw_square(&d, l, x, y-1);
+                int thing = csb_v1_dungeon_get_first_thing(&d, l, x, y);
+                int kind, size;
+                const uint8_t *r;
+                if (square < 0 || (square & 0xf0) != 0x30 ||
+                    wall < 0 || (wall & 0xe0) != 0 || thing < 0) continue;
+                r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)thing, &kind, NULL, &size);
+                if (!r || kind != 3 || size < 8 || test_get_le16(r, 0) != 0xfffeu) continue;
+                for (int xx = 0; xx < d.level_widths[l] && level < 0; ++xx)
+                    for (int yy = 0; yy < d.level_heights[l] && level < 0; ++yy)
+                        if (csb_v1_dungeon_get_raw_square(&d, l, xx, yy) == 0x20 &&
+                            csb_v1_dungeon_get_first_thing(&d, l, xx, yy) < 0) {
+                            level = l; sx = x; sy = y; tx = xx; ty = yy;
+                            sensor = (uint16_t)thing;
+                        }
+            }
+    if (level < 0) goto done;
+    record = csb_v1_dungeon_get_thing_record(&d, sensor, &sensor_kind, NULL, &sensor_size);
+    if (!record || sensor_kind != 3 || sensor_size < 8) goto done;
+    sensor_offset = (int)(record - d.raw_data);
+    {
+        int col = sx, base = 44 + d.level_count * 16;
+        for (int l = 0; l < level; ++l) col += d.level_widths[l];
+        first_index = test_get_le16(d.raw_data, base + col * 2);
+        for (int y = 0; y < sy; ++y)
+            if (d.raw_data[d.level_offsets[level] + sx * d.level_heights[level] + y] & 0x10u)
+                ++first_index;
+    }
+    if (first_index < 0 || first_index >= d.square_first_thing_count) goto done;
+    object = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 5, NULL, NULL);
+    record = csb_v1_dungeon_get_thing_record(&d, object, &sensor_kind, NULL, &sensor_size);
+    if (object == 0xffffu || !record || sensor_kind != 5 || sensor_size < 4) goto done;
+    teleporter = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 1, NULL, NULL);
+    record = csb_v1_dungeon_get_thing_record(&d, teleporter, &sensor_kind, NULL, &sensor_size);
+    if (teleporter == 0xffffu || !record || sensor_kind != 1 || sensor_size < 6) goto done;
+    {
+        uint8_t *raw = d.raw_data;
+        int offset = (int)(record - raw);
+        memset(raw + offset, 0, 6);
+        test_put_le16(raw, offset, sensor);
+        test_put_le16(raw, offset + 2, (uint16_t)(tx | (ty << 5) | (2u << 13)));
+        test_put_le16(raw, offset + 4, (uint16_t)(level << 8));
+        test_put_le16(raw, d.square_first_thing_base + first_index * 2, teleporter);
+        raw[d.level_offsets[level] + sx * d.level_heights[level] + sy] = 0xb8;
+        test_put_le16(raw, sensor_offset + 2, DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT);
+        test_put_le16(raw, sensor_offset + 4, (DM1_EFFECT_SET << 3) | 4u);
+        test_put_le16(raw, sensor_offset + 6, make_sensor_target(tx, ty, 0));
+        record = csb_v1_dungeon_get_thing_record(&d, object, NULL, NULL, NULL);
+        test_put_le16(raw, (int)(record - raw), 0xfffeu);
+        test_put_le16(raw, (int)(record - raw) + 2, 27u);
+    }
+    csb_v1_dungeon_set_current(&d);
+    csb_v1_dungeon_set_current_level(level);
+    csb_v1_runtime_init(&p, NULL);
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.dungeon_handle = &d; p.current_level = level;
+    p.party_x = p.party_y = -100;
+    memset(&input, 0, sizeof(input)); memset(&first, 0, sizeof(first));
+    input.category = PROJECTILE_CATEGORY_KINETIC;
+    input.subtype = PROJECTILE_SUBTYPE_KINETIC_ARROW;
+    input.ownerKind = PROJECTILE_OWNER_LAUNCHER;
+    input.mapIndex = level; input.mapX = sx; input.mapY = sy;
+    input.cell = 0; input.direction = 0; input.kineticEnergy = 10;
+    input.attack = input.launcherStrength = 20; input.stepEnergy = 1;
+    input.associatedThing = object; input.currentTick = (int)p.game_time;
+    if (F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &slot, &first)) {
+        queue_projectile_move_event(&p, &first);
+        ok = csb_v1_runtime_tick_v1(&p) && csb_v1_runtime_tick_v1(&p) &&
+             p.projectiles.count == 0 &&
+             csb_v1_dungeon_get_first_thing(&d, level, tx, ty) == object &&
+             test_get_le16(d.raw_data, sensor_offset + 2) ==
+                 DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT;
+    }
+    p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_unload();
+done:
+    csb_v1_dungeon_free(&d);
+    if (ok) puts("F0215/F0267 places the associated object without triggering the transit sensor.");
+    return !ok;
+}
+
+/* F0267 passes the same-square flag to F0276 for removal, but
+ * computes actual party occupancy for addition (MOVESENS.C:806,896). */
+/* F0163 creates a first-thing entry for an empty square. Exercise both
+ * direct placement and a resolved C01 destination in original F31E data. */
+/* F0164 compacts the first-thing table when its last Thing is removed.
+ * Check every unaffected original square after inserting at a new square. */
+/* F0373 -> F0267 -> F0164 removes a sole floor object before
+ * F0297 puts it in the leader's hand. */
+static int test_original_pickup_compaction(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    uint8_t bytes[32684];
+    FILE *f = fopen(path, "rb");
+    unsigned checksum = 0;
+    int level = -1, x = -1, y = -1, view = -1, ok = 0;
+    uint16_t object = 0xffffu, grabbed = 0xffffu;
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) goto done;
+    for (int l = 0; l < d.level_count && level < 0; ++l)
+        for (int xx = 0; xx < d.level_widths[l] && level < 0; ++xx)
+            for (int yy = 0; yy < d.level_heights[l] && level < 0; ++yy) {
+                int thing = csb_v1_dungeon_get_first_thing(&d, l, xx, yy);
+                int type, size;
+                const uint8_t *r;
+                if (csb_v1_dungeon_get_raw_square(&d, l, xx, yy) != 0x30 ||
+                    thing < 0 || (((unsigned)thing >> 14) & 3u) > 1u) continue;
+                r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)thing, &type, NULL, &size);
+                if (!r || type != 5 || size < 4 || test_get_le16(r, 0) != 0xfffeu) continue;
+                level = l; x = xx; y = yy; object = (uint16_t)thing;
+                view = (thing >> 14) & 3;
+            }
+    if (level < 0) goto done;
+    csb_v1_dungeon_set_current(&d);
+    csb_v1_dungeon_set_current_level(level);
+    csb_v1_runtime_init(&p, NULL);
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.dungeon_handle = &d; p.current_level = level;
+    p.party_x = x; p.party_y = y; p.party_dir = 0;
+    p.party_state_valid = 1; p.party_state.ChampionCount = 1;
+    p.party_state.LeaderHandThing = THING_NONE; p.leader_index = 0;
+    {
+        int last = d.square_first_thing_base + (d.square_first_thing_count - 1) * 2;
+        ok = test_get_le16(d.raw_data, last) == 0xffffu &&
+             csb_v1_runtime_grab_floor_object_for_view_cell_pc34(&p, view, &grabbed) &&
+             (grabbed & 0x3fffu) == (object & 0x3fffu) &&
+             csb_v1_dungeon_get_raw_square(&d, level, x, y) == 0x20 &&
+             csb_v1_dungeon_get_first_thing(&d, level, x, y) < 0 &&
+             test_get_le16(d.raw_data, last) == 0xffffu;
+    }
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_unload();
+done:
+    csb_v1_dungeon_free(&d);
+    if (ok) puts("F0373 reclaims the original floor object's first-thing slot.");
+    return !ok;
+}
+
+static int test_original_f0164_compaction(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    uint8_t bytes[32684];
+    int before[64][32][32];
+    FILE *f = fopen(path, "rb");
+    unsigned checksum = 0;
+    int level = -1, sx = -1, sy = -1, tx = -1, ty = -1, ok = 0;
+    uint16_t object = 0xffffu;
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0 ||
+        d.level_count > 64) goto done;
+    for (int l = 0; l < d.level_count && level < 0; ++l) {
+        if (d.level_widths[l] > 32 || d.level_heights[l] > 32) goto done;
+        for (int x = 0; x < d.level_widths[l] && level < 0; ++x)
+            for (int y = 0; y < d.level_heights[l] && level < 0; ++y) {
+                int thing = csb_v1_dungeon_get_first_thing(&d, l, x, y);
+                int type, size;
+                const uint8_t *r;
+                if (csb_v1_dungeon_get_raw_square(&d, l, x, y) != 0x30 || thing < 0)
+                    continue;
+                r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)thing, &type, NULL, &size);
+                if (!r || type != 5 || size < 4 || test_get_le16(r, 0) != 0xfffeu)
+                    continue;
+                for (int xx = 0; xx < d.level_widths[l] && level < 0; ++xx)
+                    for (int yy = 0; yy < d.level_heights[l] && level < 0; ++yy)
+                        if (csb_v1_dungeon_get_raw_square(&d, l, xx, yy) == 0x20) {
+                            level = l; sx = x; sy = y; tx = xx; ty = yy; object = (uint16_t)thing;
+                        }
+            }
+    }
+    if (level < 0) goto done;
+    for (int l = 0; l < d.level_count; ++l) {
+        if (d.level_widths[l] > 32 || d.level_heights[l] > 32) goto done;
+        for (int x = 0; x < d.level_widths[l]; ++x)
+            for (int y = 0; y < d.level_heights[l]; ++y)
+                before[l][x][y] = csb_v1_dungeon_get_first_thing(&d, l, x, y);
+    }
+    {
+        int last = d.square_first_thing_base + (d.square_first_thing_count - 1) * 2;
+        if (test_get_le16(d.raw_data, last) != 0xffffu) goto done;
+        /* Simulate a full table. Removing the sole source object frees a slot
+         * before F0163 inserts the destination. */
+        test_put_le16(d.raw_data, last, 0u);
+        csb_v1_dungeon_set_current(&d);
+        csb_v1_dungeon_set_current_level(level);
+        csb_v1_runtime_init(&p, NULL);
+        p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+        p.dungeon_handle = &d; p.current_level = level; p.party_x = p.party_y = -100;
+        ok = csb_v1_runtime_f0267_move_original_object(&p, object,
+                 level, sx, sy, level, tx, ty) &&
+             csb_v1_dungeon_get_first_thing(&d, level, tx, ty) == object &&
+             csb_v1_dungeon_get_raw_square(&d, level, sx, sy) == 0x20;
+        p.dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(&p);
+        csb_v1_dungeon_unload();
+    }
+    for (int l = 0; l < d.level_count && ok; ++l)
+        for (int x = 0; x < d.level_widths[l] && ok; ++x)
+            for (int y = 0; y < d.level_heights[l] && ok; ++y)
+                if (l != level || ((x != sx || y != sy) && (x != tx || y != ty)))
+                    ok = csb_v1_dungeon_get_first_thing(&d, l, x, y) == before[l][x][y];
+done:
+    csb_v1_dungeon_free(&d);
+    if (ok) puts("F0164 reclaims the original source slot before F0163 insertion.");
+    return !ok;
+}
+
+static int test_original_f0267_empty_destination(const char *path)
+{
+    uint8_t bytes[32684];
+    unsigned checksum = 0;
+    FILE *f = fopen(path, "rb");
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu) return 1;
+    for (int transit = 0; transit < 2; ++transit) {
+        CSB_V1_DungeonData d = {0};
+        CSB_V1_RuntimeProfile p;
+        int level = -1, sx = -1, sy = -1, tx = -1, ty = -1;
+        int kind, size, offset, ok = 0, index = -1;
+        uint16_t sensor = 0xffffu, object, teleporter = 0xffffu;
+        const uint8_t *r;
+        if (csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) != 0) return 1;
+        if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+            csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) goto done;
+        for (int l = 0; l < d.level_count && level < 0; ++l)
+            for (int x = 1; x < d.level_widths[l] && level < 0; ++x)
+                for (int y = 0; y < d.level_heights[l] && level < 0; ++y) {
+                    int square = csb_v1_dungeon_get_raw_square(&d, l, x, y);
+                    int thing = csb_v1_dungeon_get_first_thing(&d, l, x, y);
+                    if (square != 0x30 || thing < 0) continue;
+                    r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)thing, &kind, NULL, &size);
+                    if (!r || kind != 3 || size < 8 || test_get_le16(r, 0) != 0xfffeu) continue;
+                    for (int xx = 0; xx < d.level_widths[l] && level < 0; ++xx)
+                        for (int yy = 0; yy < d.level_heights[l] && level < 0; ++yy)
+                            if (csb_v1_dungeon_get_raw_square(&d, l, xx, yy) == 0x20) {
+                                level = l; sx = x; sy = y; tx = xx; ty = yy; sensor = (uint16_t)thing;
+                            }
+                }
+        if (level < 0) goto done;
+        r = csb_v1_dungeon_get_thing_record(&d, sensor, &kind, NULL, &size);
+        offset = (int)(r - d.raw_data);
+        object = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 5, NULL, NULL);
+        r = csb_v1_dungeon_get_thing_record(&d, object, &kind, NULL, &size);
+        if (object == 0xffffu || !r || kind != 5 || size < 4) goto done;
+        test_put_le16(d.raw_data, (int)(r - d.raw_data), 0xfffeu);
+        test_put_le16(d.raw_data, (int)(r - d.raw_data) + 2, 27u);
+        test_put_le16(d.raw_data, offset, object);
+        test_put_le16(d.raw_data, offset + 2, 0u); /* Disabled source sensor. */
+        if (transit) {
+            int col = sx, base = 44 + d.level_count * 16;
+            for (int l = 0; l < level; ++l) col += d.level_widths[l];
+            index = test_get_le16(d.raw_data, base + col * 2);
+            for (int y = 0; y < sy; ++y)
+                if (d.raw_data[d.level_offsets[level] + sx * d.level_heights[level] + y] & 0x10u) ++index;
+            if (index < 0 || index >= d.square_first_thing_count) goto done;
+            teleporter = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 1, NULL, NULL);
+            r = csb_v1_dungeon_get_thing_record(&d, teleporter, &kind, NULL, &size);
+            if (teleporter == 0xffffu || !r || kind != 1 || size < 6) goto done;
+            int off = (int)(r - d.raw_data);
+            test_put_le16(d.raw_data, off, sensor);
+            test_put_le16(d.raw_data, off + 2, (uint16_t)(tx | (ty << 5) | (2u << 13)));
+            test_put_le16(d.raw_data, off + 4, (uint16_t)(level << 8));
+            test_put_le16(d.raw_data, d.square_first_thing_base + index * 2, teleporter);
+            d.raw_data[d.level_offsets[level] + sx * d.level_heights[level] + sy] = 0xb8;
+        }
+        csb_v1_dungeon_set_current(&d);
+        csb_v1_dungeon_set_current_level(level);
+        csb_v1_runtime_init(&p, NULL);
+        p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+        p.dungeon_handle = &d; p.current_level = level; p.party_x = p.party_y = -100;
+        /* Exhausted first-thing capacity must leave the source untouched. */
+        int last = d.square_first_thing_base + (d.square_first_thing_count - 1) * 2;
+        uint16_t saved = test_get_le16(d.raw_data, last);
+        if (saved != 0xffffu) goto cleanup;
+        test_put_le16(d.raw_data, last, 0u);
+        ok = !csb_v1_runtime_f0267_move_original_object(&p, object,
+                 level, sx, sy, level, sx, sy) && test_get_le16(d.raw_data, offset) == object;
+        test_put_le16(d.raw_data, last, saved);
+        if (ok) {
+            /* Direct case asks for the empty square; transit asks for the C01. */
+            ok = csb_v1_runtime_f0267_move_original_object(&p, object,
+                     level, sx, sy, level, transit ? sx : tx, transit ? sy : ty) &&
+                 csb_v1_dungeon_get_first_thing(&d, level, tx, ty) == object &&
+                 test_get_le16(d.raw_data, offset) == 0xfffeu;
+        }
+cleanup:
+        p.dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(&p);
+        csb_v1_dungeon_unload();
+done:
+        csb_v1_dungeon_free(&d);
+        if (!ok) return 1;
+    }
+    puts("F0267 links direct and teleported objects to empty original squares.");
+    return 0;
+}
+
+/* F0318 places inventory from nowhere. A C004 on the intermediate C01
+ * must not fire when a dead champion's weapon passes through it. */
+static int test_original_f0318_transit(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_F0141G0209ObjectInfoReceiptPc34 info;
+    uint8_t bytes[32684];
+    FILE *f = fopen(path, "rb");
+    unsigned checksum = 0;
+    int level = -1, x = -1, y = -1, tx = -1, ty = -1;
+    int kind, size, offset, index, col, base, ok = 0;
+    uint16_t sensor = THING_NONE, teleporter, object;
+    const uint8_t *r;
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes))) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    for (int l = 0; l < d.level_count && level < 0; ++l)
+        for (int xx = 0; xx < d.level_widths[l] && level < 0; ++xx)
+            for (int yy = 0; yy < d.level_heights[l] && level < 0; ++yy) {
+                int t = csb_v1_dungeon_get_first_thing(&d, l, xx, yy);
+                if (csb_v1_dungeon_get_raw_square(&d, l, xx, yy) != 0x30 || t < 0)
+                    continue;
+                r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)t, &kind, NULL, &size);
+                if (!r || kind != 3 || size < 8 || test_get_le16(r, 0) != THING_ENDOFLIST)
+                    continue;
+                for (int a = 0; a < d.level_widths[l] && level < 0; ++a)
+                    for (int b = 0; b < d.level_heights[l] && level < 0; ++b)
+                        if (csb_v1_dungeon_get_raw_square(&d, l, a, b) == 0x20) {
+                            level = l; x = xx; y = yy; tx = a; ty = b; sensor = (uint16_t)t;
+                        }
+            }
+    if (level < 0) goto done;
+    r = csb_v1_dungeon_get_thing_record(&d, sensor, NULL, NULL, NULL);
+    offset = (int)(r - d.raw_data);
+    col = x; base = 44 + d.level_count * 16;
+    for (int l = 0; l < level; ++l) col += d.level_widths[l];
+    index = test_get_le16(d.raw_data, base + col * 2);
+    for (int b = 0; b < y; ++b)
+        if (d.raw_data[d.level_offsets[level] + x * d.level_heights[level] + b] & 0x10u)
+            ++index;
+    if (index >= d.square_first_thing_count) goto done;
+    teleporter = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 1, NULL, NULL);
+    object = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 5, NULL, NULL);
+    r = csb_v1_dungeon_get_thing_record(&d, teleporter, &kind, NULL, &size);
+    if (teleporter == THING_NONE || object == THING_NONE || !r || kind != 1 || size < 6)
+        goto done;
+    {
+        int off = (int)(r - d.raw_data);
+        test_put_le16(d.raw_data, off, sensor);
+        test_put_le16(d.raw_data, off + 2, (uint16_t)(tx | (ty << 5) | (2u << 13)));
+        test_put_le16(d.raw_data, off + 4, (uint16_t)(level << 8));
+        test_put_le16(d.raw_data, d.square_first_thing_base + index * 2, teleporter);
+        d.raw_data[d.level_offsets[level] + x * d.level_heights[level] + y] = 0xb8;
+    }
+    r = csb_v1_dungeon_get_thing_record(&d, object, &kind, NULL, &size);
+    if (!r || kind != 5 || size < 4) goto done;
+    test_put_le16(d.raw_data, (int)(r - d.raw_data) + 2, 27u);
+    if (!csb_v1_runtime_f0141_g0209_object_info_receipt_pc34(&d, object, &info)) goto done;
+    {
+        int type = dm1_v1_dungeon_get_object_type_for_info_index_pc34(info.object_info_index);
+        if (type < 0 || type > 511) goto done;
+        test_put_le16(d.raw_data, offset + 2, (uint16_t)(DM1_SENSOR_FLOOR_OBJECT | (type << 7)));
+        test_put_le16(d.raw_data, offset + 4, (DM1_EFFECT_SET << 3) | 4u);
+        test_put_le16(d.raw_data, offset + 6, make_sensor_target(tx, ty, 0));
+    }
+    csb_v1_dungeon_set_current(&d);
+    csb_v1_dungeon_set_current_level(level);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d; p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.current_level = level; p.party_x = x; p.party_y = y;
+    p.party_state_valid = 1; p.champion_count = p.party_state.ChampionCount = 2;
+    memset(p.party_state.Champions[0].Slots, 0xff, sizeof(p.party_state.Champions[0].Slots));
+    memset(p.party_state.Champions[1].Slots, 0xff, sizeof(p.party_state.Champions[1].Slots));
+    p.party_state.Champions[0].CurrentHealth = 1;
+    p.party_state.Champions[1].CurrentHealth = 100;
+    p.party_state.Champions[0].Slots[CSB_V1_SLOT_READY_HAND] = object;
+    p.champion_pending_damage[0] = 2;
+    (void)csb_v1_runtime_tick_v1(&p);
+    ok = p.party_state.Champions[0].CurrentHealth == 0 &&
+         p.party_state.Champions[0].Slots[CSB_V1_SLOT_READY_HAND] == THING_NONE &&
+         csb_v1_dungeon_get_first_thing(&d, level, tx, ty) >= 0 &&
+         (csb_v1_dungeon_get_first_thing(&d, level, tx, ty) & 0x3fff) == object &&
+         (test_get_le16(d.raw_data, offset + 2) & 127u) == DM1_SENSOR_FLOOR_OBJECT &&
+         p.timeline_queue.eventCount == 0;
+    p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
+done:
+    csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+    if (ok) puts("F0318 drops through a C01 without triggering its C004.");
+    return !ok;
+}
+
+/* F0319 places champion bones from nowhere. A C004 on the intermediate
+ * C01 must not fire when the bones pass through it. */
+static int test_original_f0319_transit(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_F0141G0209ObjectInfoReceiptPc34 info;
+    uint8_t bytes[32684];
+    FILE *f = fopen(path, "rb");
+    unsigned checksum = 0;
+    int level = -1, x = -1, y = -1, tx = -1, ty = -1;
+    int kind, size, offset, index, col, base, ok = 0;
+    uint16_t sensor = THING_NONE, teleporter, object;
+    const uint8_t *r;
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes))) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    for (int l = 0; l < d.level_count && level < 0; ++l)
+        for (int xx = 0; xx < d.level_widths[l] && level < 0; ++xx)
+            for (int yy = 0; yy < d.level_heights[l] && level < 0; ++yy) {
+                int t = csb_v1_dungeon_get_first_thing(&d, l, xx, yy);
+                if (csb_v1_dungeon_get_raw_square(&d, l, xx, yy) != 0x30 || t < 0)
+                    continue;
+                r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)t, &kind, NULL, &size);
+                if (!r || kind != 3 || size < 8 || test_get_le16(r, 0) != THING_ENDOFLIST)
+                    continue;
+                for (int a = 0; a < d.level_widths[l] && level < 0; ++a)
+                    for (int b = 0; b < d.level_heights[l] && level < 0; ++b)
+                        if (csb_v1_dungeon_get_raw_square(&d, l, a, b) == 0x20) {
+                            level = l; x = xx; y = yy; tx = a; ty = b; sensor = (uint16_t)t;
+                        }
+            }
+    if (level < 0) goto done;
+    r = csb_v1_dungeon_get_thing_record(&d, sensor, NULL, NULL, NULL);
+    offset = (int)(r - d.raw_data);
+    col = x; base = 44 + d.level_count * 16;
+    for (int l = 0; l < level; ++l) col += d.level_widths[l];
+    index = test_get_le16(d.raw_data, base + col * 2);
+    for (int b = 0; b < y; ++b)
+        if (d.raw_data[d.level_offsets[level] + x * d.level_heights[level] + b] & 0x10u)
+            ++index;
+    if (index >= d.square_first_thing_count) goto done;
+    teleporter = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 1, NULL, NULL);
+    object = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 0x8000u | 10u, NULL, NULL);
+    r = csb_v1_dungeon_get_thing_record(&d, teleporter, &kind, NULL, &size);
+    if (teleporter == THING_NONE || object == THING_NONE || !r || kind != 1 || size < 6)
+        goto done;
+    {
+        int off = (int)(r - d.raw_data);
+        test_put_le16(d.raw_data, off, sensor);
+        test_put_le16(d.raw_data, off + 2, (uint16_t)(tx | (ty << 5) | (2u << 13)));
+        test_put_le16(d.raw_data, off + 4, (uint16_t)(level << 8));
+        test_put_le16(d.raw_data, d.square_first_thing_base + index * 2, teleporter);
+        d.raw_data[d.level_offsets[level] + x * d.level_heights[level] + y] = 0xb8;
+    }
+    r = csb_v1_dungeon_get_thing_record(&d, object, &kind, NULL, &size);
+    if (!r || kind != 10 || size < 4) goto done;
+    test_put_le16(d.raw_data, (int)(r - d.raw_data) + 2, 5u | 0x80u);
+    if (!csb_v1_runtime_f0141_g0209_object_info_receipt_pc34(&d, object, &info)) goto done;
+    {
+        int type = dm1_v1_dungeon_get_object_type_for_info_index_pc34(info.object_info_index);
+        if (type < 0 || type > 511) goto done;
+        test_put_le16(d.raw_data, offset + 2, (uint16_t)(DM1_SENSOR_FLOOR_OBJECT | (type << 7)));
+        test_put_le16(d.raw_data, offset + 4, (DM1_EFFECT_SET << 3) | 4u);
+        test_put_le16(d.raw_data, offset + 6, make_sensor_target(tx, ty, 0));
+    }
+    /* Return the probed JUNK slot to the pool for F0319. */
+    test_put_le16(d.raw_data, (int)(r - d.raw_data), THING_NONE);
+    csb_v1_dungeon_set_current(&d);
+    csb_v1_dungeon_set_current_level(level);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d; p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.current_level = level; p.party_x = x; p.party_y = y;
+    p.party_state_valid = 1; p.champion_count = p.party_state.ChampionCount = 2;
+    memset(p.party_state.Champions[0].Slots, 0xff, sizeof(p.party_state.Champions[0].Slots));
+    memset(p.party_state.Champions[1].Slots, 0xff, sizeof(p.party_state.Champions[1].Slots));
+    p.party_state.Champions[0].CurrentHealth = 1;
+    p.party_state.Champions[1].CurrentHealth = 100;
+    p.champion_pending_damage[0] = 2;
+    (void)csb_v1_runtime_tick_v1(&p);
+    ok = p.party_state.Champions[0].CurrentHealth == 0 &&
+         csb_v1_dungeon_get_first_thing(&d, level, tx, ty) >= 0 &&
+         (csb_v1_dungeon_get_first_thing(&d, level, tx, ty) & 0x3fff) == object &&
+         test_get_le16(d.raw_data, (int)(r - d.raw_data) + 2) == (5u | 0x80u) &&
+         (test_get_le16(d.raw_data, offset + 2) & 127u) == DM1_SENSOR_FLOOR_OBJECT &&
+         p.timeline_queue.eventCount == 0;
+    p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
+done:
+    csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+    if (ok) puts("F0319 places bones through a C01 without triggering its C004.");
+    return !ok;
+}
+
+static int test_original_self_teleporter_arrival(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    uint8_t bytes[32684];
+    FILE *f = fopen(path, "rb");
+    unsigned checksum = 0;
+    int level = -1, x = -1, y = -1, index = -1, ok = 0;
+    int kind, size, offset;
+    uint16_t sensor = 0xffffu, teleporter, object;
+    const uint8_t *r;
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) goto done;
+    for (int l = 0; l < d.level_count && level < 0; ++l)
+        for (int xx = 1; xx < d.level_widths[l] && level < 0; ++xx)
+            for (int yy = 0; yy < d.level_heights[l] && level < 0; ++yy) {
+                int square = csb_v1_dungeon_get_raw_square(&d, l, xx, yy);
+                int thing = csb_v1_dungeon_get_first_thing(&d, l, xx, yy);
+                if (square != 0x30 || thing < 0) continue;
+                r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)thing, &kind, NULL, &size);
+                if (!r || kind != 3 || size < 8 || test_get_le16(r, 0) != 0xfffeu) continue;
+                level = l; x = xx; y = yy; sensor = (uint16_t)thing;
+            }
+    if (level < 0) goto done;
+    r = csb_v1_dungeon_get_thing_record(&d, sensor, &kind, NULL, &size);
+    offset = (int)(r - d.raw_data);
+    {
+        int col = x, base = 44 + d.level_count * 16;
+        for (int l = 0; l < level; ++l) col += d.level_widths[l];
+        index = test_get_le16(d.raw_data, base + col * 2);
+        for (int yy = 0; yy < y; ++yy)
+            if (d.raw_data[d.level_offsets[level] + x * d.level_heights[level] + yy] & 0x10u)
+                ++index;
+    }
+    if (index < 0 || index >= d.square_first_thing_count) goto done;
+    teleporter = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 1, NULL, NULL);
+    object = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 5, NULL, NULL);
+    r = csb_v1_dungeon_get_thing_record(&d, teleporter, &kind, NULL, &size);
+    if (teleporter == 0xffffu || !r || kind != 1 || size < 6) goto done;
+    {
+        uint8_t *raw = d.raw_data;
+        int off = (int)(r - raw);
+        test_put_le16(raw, off, sensor);
+        test_put_le16(raw, off + 2, (uint16_t)(x | (y << 5) | (1u << 10) | (2u << 13)));
+        test_put_le16(raw, off + 4, (uint16_t)(level << 8));
+        test_put_le16(raw, d.square_first_thing_base + index * 2, teleporter);
+        raw[d.level_offsets[level] + x * d.level_heights[level] + y] = 0xb8;
+        test_put_le16(raw, offset, object);
+        test_put_le16(raw, offset + 2, DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT);
+        test_put_le16(raw, offset + 4, (DM1_EFFECT_SET << 3) | 4u);
+        test_put_le16(raw, offset + 6, make_sensor_target(x, y, 0));
+        r = csb_v1_dungeon_get_thing_record(&d, object, &kind, NULL, &size);
+        if (object == 0xffffu || !r || kind != 5 || size < 4) goto done;
+        off = (int)(r - raw);
+        test_put_le16(raw, off, 0xfffeu);
+        test_put_le16(raw, off + 2, 27u);
+    }
+    csb_v1_dungeon_set_current(&d);
+    csb_v1_dungeon_set_current_level(level);
+    csb_v1_runtime_init(&p, NULL);
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.dungeon_handle = &d; p.current_level = level;
+    p.party_x = p.party_y = -100;
+    ok = csb_v1_runtime_f0267_move_original_object(&p, object,
+             level, x, y, level, x, y) &&
+         test_get_le16(d.raw_data, offset + 2) == 0 &&
+         p.timeline_queue.eventCount == 1;
+    /* With the party actually on the square, C001 remains armed. */
+    if (ok) {
+        test_put_le16(d.raw_data, offset + 2, DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT);
+        p.party_x = x; p.party_y = y;
+        ok = csb_v1_runtime_f0267_move_original_object(&p, (uint16_t)(object | (1u << 14)),
+                 level, x, y, level, x, y) &&
+             test_get_le16(d.raw_data, offset + 2) == DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT &&
+             p.timeline_queue.eventCount == 1;
+    }
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_unload();
+done:
+    csb_v1_dungeon_free(&d);
+    if (ok) puts("F0267 self-teleporter rotation triggers arrival without a party on the square.");
+    return !ok;
+}
+
+/* F0412 calls F0267 from outside the square when both hands are full. */
+/* F0407 C038 calls F0404, which refreshes F0337 immediately. */
+static int test_original_action_light_palette(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    uint8_t bytes[32684];
+    FILE *f = fopen(path, "rb");
+    unsigned checksum = 0;
+    int level = -1, ok;
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) {
+        csb_v1_dungeon_free(&d); return 1;
+    }
+    for (int l = 0; l < d.level_count; ++l)
+        if (d.map_difficulty[l]) { level = l; break; }
+    if (level < 0) { csb_v1_dungeon_free(&d); return 1; }
+    csb_v1_runtime_init(&p, NULL);
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.dungeon_handle = &d; p.current_level = level;
+    p.party_state_valid = 1; p.party_state.ChampionCount = 1;
+    p.party_state.Champions[0].CurrentHealth = 100;
+    p.party_state.Champions[0].Slots[CSB_V1_SLOT_READY_HAND] = THING_NONE;
+    p.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
+    p.party_state.MagicalLightAmount = 95;
+    p.dungeon_view_palette_index = 1;
+    ok = csb_v1_runtime_action_light_f0407_pc34(&p, 0) &&
+         p.party_state.MagicalLightAmount == 107 && p.dungeon_view_palette_index == 0;
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p); csb_v1_dungeon_free(&d);
+    if (ok) puts("F0407/F0404 refreshes the original dungeon palette immediately.");
+    return !ok;
+}
+
+static int test_original_zokathra_transit_sensor(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    uint8_t bytes[32684];
+    FILE *f = fopen(path, "rb");
+    unsigned checksum = 0;
+    int level = -1, sx = -1, sy = -1, tx = -1, ty = -1;
+    int first_index = -1, sensor_offset = -1, sensor_kind, sensor_size;
+    uint16_t sensor = 0xffffu, teleporter;
+    const uint8_t *record;
+    int ok = 0;
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) goto done;
+    for (int l = 0; l < d.level_count && level < 0; ++l)
+        for (int x = 0; x < d.level_widths[l] && level < 0; ++x)
+            for (int y = 1; y < d.level_heights[l] && level < 0; ++y) {
+                int square = csb_v1_dungeon_get_raw_square(&d, l, x, y);
+                int wall = csb_v1_dungeon_get_raw_square(&d, l, x, y-1);
+                int thing = csb_v1_dungeon_get_first_thing(&d, l, x, y);
+                int kind, size;
+                const uint8_t *r;
+                if (square < 0 || (square & 0xf0) != 0x30 ||
+                    wall < 0 || (wall & 0xe0) != 0 || thing < 0) continue;
+                r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)thing, &kind, NULL, &size);
+                if (!r || kind != 3 || size < 8 || test_get_le16(r, 0) != 0xfffeu) continue;
+                for (int xx = 0; xx < d.level_widths[l] && level < 0; ++xx)
+                    for (int yy = 0; yy < d.level_heights[l] && level < 0; ++yy)
+                        if (csb_v1_dungeon_get_raw_square(&d, l, xx, yy) == 0x20 &&
+                            csb_v1_dungeon_get_first_thing(&d, l, xx, yy) < 0) {
+                            level = l; sx = x; sy = y; tx = xx; ty = yy;
+                            sensor = (uint16_t)thing;
+                        }
+            }
+    if (level < 0) goto done;
+    record = csb_v1_dungeon_get_thing_record(&d, sensor, &sensor_kind, NULL, &sensor_size);
+    if (!record || sensor_kind != 3 || sensor_size < 8) goto done;
+    sensor_offset = (int)(record - d.raw_data);
+    {
+        int col = sx, base = 44 + d.level_count * 16;
+        for (int l = 0; l < level; ++l) col += d.level_widths[l];
+        first_index = test_get_le16(d.raw_data, base + col * 2);
+        for (int y = 0; y < sy; ++y)
+            if (d.raw_data[d.level_offsets[level] + sx * d.level_heights[level] + y] & 0x10u)
+                ++first_index;
+    }
+    if (first_index < 0 || first_index >= d.square_first_thing_count) goto done;
+    teleporter = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 1, NULL, NULL);
+    record = csb_v1_dungeon_get_thing_record(&d, teleporter, &sensor_kind, NULL, &sensor_size);
+    if (teleporter == 0xffffu || !record || sensor_kind != 1 || sensor_size < 6) goto done;
+    {
+        uint8_t *raw = d.raw_data;
+        int offset = (int)(record - raw);
+        memset(raw + offset, 0, 6);
+        test_put_le16(raw, offset, sensor);
+        test_put_le16(raw, offset + 2, (uint16_t)(tx | (ty << 5) | (2u << 13)));
+        test_put_le16(raw, offset + 4, (uint16_t)(level << 8));
+        test_put_le16(raw, d.square_first_thing_base + first_index * 2, teleporter);
+        raw[d.level_offsets[level] + sx * d.level_heights[level] + sy] = 0xb8;
+        test_put_le16(raw, sensor_offset + 2, DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT);
+        test_put_le16(raw, sensor_offset + 4, (DM1_EFFECT_SET << 3) | 4u);
+        test_put_le16(raw, sensor_offset + 6, make_sensor_target(tx, ty, 0));
+
+    }
+    csb_v1_dungeon_set_current(&d);
+    csb_v1_dungeon_set_current_level(level);
+    csb_v1_runtime_init(&p, NULL);
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.dungeon_handle = &d; p.current_level = level;
+    p.party_x = sx; p.party_y = sy;
+    p.party_state_valid = 1; p.party_state.ChampionCount = 1;
+    p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 3;
+    {
+        CSB_V1_Champion *c = &p.party_state.Champions[0];
+        CSB_V1_TorchCastReceiptPc34 receipt;
+        int arrived, kind;
+        const uint8_t *junk_record;
+        c->CurrentHealth = c->MaximumHealth = 100;
+        c->SkillExperienceValid = 1; c->SkillExperience[3] = 100000;
+        c->EnableActionEventIndex = -1; c->ActionIndex = CSB_V1_ACTION_NONE;
+        for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i) c->Slots[i] = THING_NONE;
+        for (int hand = 0; hand < 2; ++hand) {
+            uint16_t held = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, THING_TYPE_JUNK, NULL, NULL);
+            const uint8_t *r = csb_v1_dungeon_get_thing_record(&d, held, NULL, NULL, NULL);
+            if (held == THING_NONE || !r) goto cleanup_profile;
+            test_put_le16(d.raw_data, (int)(r - d.raw_data), THING_ENDOFLIST);
+            test_put_le16(d.raw_data, (int)(r - d.raw_data) + 2, 51);
+            c->Slots[hand] = held;
+        }
+        c->Incantation[0] = 0x60; c->Incantation[1] = 0x6b;
+        c->Incantation[2] = 0x6e; c->Incantation[3] = 0x76;
+        if (csb_v1_runtime_cast_zokathra_pc34(
+                &p, 0, 0x006b6e76u, 0, 3, 0x3c73u, &receipt) &&
+            receipt.result == 1) {
+            arrived = csb_v1_dungeon_get_first_thing(&d, level, tx, ty);
+            junk_record = csb_v1_dungeon_get_thing_record(
+                &d, (uint16_t)arrived, &kind, NULL, NULL);
+            ok = p.timeline_queue.eventCount == 1 && arrived >= 0 && junk_record && kind == THING_TYPE_JUNK &&
+                 (test_get_le16(junk_record, 2) & 127u) == 51u &&
+                 test_get_le16(d.raw_data, sensor_offset + 2) ==
+                     DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT;
+        }
+    }
+cleanup_profile:
+    p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_unload();
+done:
+    csb_v1_dungeon_free(&d);
+    if (ok) puts("F0412/F0267 places Zokathra without triggering the transit sensor.");
+    return !ok;
+}
+
+
+static int test_original_f0366_map_context(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    uint8_t bytes[32684];
+    FILE *f = fopen(path, "rb");
+    unsigned checksum = 0;
+    int tested = 0;
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) goto fail;
+    csb_v1_dungeon_set_current(&d);
+    for (int want_open = 0; want_open < 2; ++want_open) {
+        int found = 0;
+        for (int l = 0; l < d.level_count && !found; ++l)
+            for (int x = 1; x < d.level_widths[l] && !found; ++x)
+                for (int y = 0; y < d.level_heights[l] && !found; ++y) {
+                    int src = csb_v1_dungeon_get_raw_square(&d,l,x-1,y);
+                    int dst = csb_v1_dungeon_get_raw_square(&d,l,x,y);
+                    /* Plain source and destination avoid sensor and group effects. */
+                    if (src < 0 || (src & 0xf0) != 0x20 || dst < 0 ||
+                        (want_open ? (dst & 0xf0) != 0x20 : (dst & 0xf0) != 0))
+                        continue;
+                    for (int other = 0; other < d.level_count && !found; ++other) {
+                        int alternate = csb_v1_dungeon_get_raw_square(&d,other,x,y);
+                        CSB_V1_RuntimeProfile p;
+                        CSB_V1_InputCommandRuntimeResult result;
+                        struct Dm1V1InputCommandQueuePc34Compat queue;
+                        if (other == l || alternate < 0 ||
+                            (want_open ? (alternate & 0xe0) != 0 :
+                                         (alternate & 0xe0) != 0x20)) continue;
+                        csb_v1_dungeon_set_current_level(other);
+                        csb_v1_runtime_init(&p, NULL);
+                        p.dungeon_handle = &d; p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+                        p.current_level = l; p.party_x = x-1; p.party_y = y; p.party_dir = 1;
+                        p.party_state_valid = 1; p.champion_count = p.party_state.ChampionCount = 1;
+                        p.party_state.Champions[0].CurrentHealth = 100;
+                        p.party_state.Champions[0].MaximumHealth = 100;
+                        DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+                        if (!DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+                                &queue, DM1_V1_COMMAND_MOVE_FORWARD,0,0) ||
+                            csb_v1_runtime_process_input_queue(&p,&queue,0,0,0,&result) != 1 ||
+                            !!result.movement_step_applied != want_open ||
+                            p.party_x != (want_open ? x : x-1)) {
+                            p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
+                            goto fail_current;
+                        }
+                        p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
+                        found = 1; ++tested;
+                    }
+                }
+        if (!found) goto fail_current;
+    }
+    csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+    if (tested == 2) puts("F0366 uses the original party map for open and blocked steps.");
+    return tested != 2;
+fail_current:
+    csb_v1_dungeon_unload();
+fail:
+    csb_v1_dungeon_free(&d);
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 3 && strcmp(argv[1], "--original-action-light-palette") == 0)
+        return test_original_action_light_palette(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-zokathra-transit-sensor") == 0)
+        return test_original_zokathra_transit_sensor(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-projectile-transit-sensor") == 0)
+        return test_original_projectile_transit_sensor(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-pickup-compaction") == 0)
+        return test_original_pickup_compaction(argv[2]);
+    if (argc == 2 && strcmp(argv[1], "--f0267-transit-fixtures") == 0) {
+        test_f0267_public_skips_transit_sensor();
+        test_f0267_initial_stairs_cell();
+        return failed ? 1 : 0;
+    }
+    if (argc == 3 && strcmp(argv[1], "--original-f0164-compaction") == 0)
+        return test_original_f0164_compaction(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0267-empty-destination") == 0)
+        return test_original_f0267_empty_destination(argv[2]);
+    if (argc == 2 && strcmp(argv[1], "--self-teleporter-rotation") == 0) {
+        test_f0267_self_teleporter_rotated_cell();
+        return failed ? 1 : 0;
+    }
+    if (argc == 3 && strcmp(argv[1], "--original-f0319-transit") == 0)
+        return test_original_f0319_transit(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0318-transit") == 0)
+        return test_original_f0318_transit(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-self-teleporter-arrival") == 0)
+        return test_original_self_teleporter_arrival(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0366-map-context") == 0)
+        return test_original_f0366_map_context(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0276-wall-rotation") == 0)
+        return test_original_f0276_wall_rotation(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0267-c15-sensor") == 0)
+        return test_original_f0267_c15_sensor(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-open-pit-object-slot") == 0)
+        return test_original_open_pit_object_slot(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0267-drop-transit") == 0)
+        return test_original_f0267_drop_transit(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0255-last-bones") == 0)
+        return test_original_f0255_last_bones(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0212-full-transit") == 0)
+        return test_original_f0212_full_transit(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0275-storage-load") == 0)
+        return test_original_f0275_storage_load(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0245-generated-floor-sensor") == 0)
+        return test_original_f0245_generated_floor_sensor(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0245-occupied-generator") == 0)
+        return test_original_f0245_occupied_generator(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0266-kinetic-fireball") == 0)
+        return test_original_f0266_kinetic_fireball(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0266-party-crossing") == 0)
+        return test_original_f0266_party_crossing(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-cross-map-scent") == 0)
+        return test_original_cross_map_scent(argv[2]);
+    if (argc == 2 && strcmp(argv[1], "--cross-map-scent") == 0) {
+        test_csb_cross_map_scent_lookup();
+        return failed ? 1 : 0;
+    }
     if (argc == 3 && strcmp(argv[1], "--original-f0373-alcove") == 0)
         return test_original_f0373_alcove_group_guard(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0217-group-cells") == 0)
@@ -25141,6 +28843,24 @@ int main(int argc, char **argv)
         return test_original_f0220_door(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0217-door") == 0)
         return test_original_f0217_door(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0349-floor-food") == 0)
+        return test_original_f0349_floor_food(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0300-slot-redraw") == 0)
+        return test_original_f0300_slot_redraw(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0284-compass-inventory") == 0)
+        return test_original_f0284_compass_inventory(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0331-panel") == 0)
+        return test_original_f0331_panel(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0368-candidate") == 0)
+        return test_original_f0368_candidate(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0193-group-owner") == 0)
+        return test_original_f0193_group_owner(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0193-queued-append") == 0)
+        return test_original_f0193_queued_append(argv[2]);
+    if (argc == 4 && strcmp(argv[1], "--original-f0349-charged-consumables") == 0)
+        return test_original_f0349_charged_consumables(argv[2], strcmp(argv[3], "J") == 0);
+    if (argc == 3 && strcmp(argv[1], "--original-f0303-firestaff-parry") == 0)
+        return test_original_f0303_firestaff_parry(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0283-inventory") == 0)
         return test_original_f0283_inventory(argv[2]);
     if ((argc == 3 || argc == 4) && strcmp(argv[1], "--original-f0225-closed-teleporter") == 0)
@@ -25271,6 +28991,8 @@ int main(int argc, char **argv)
     test_csb_f0225_destination_impact();
     test_csb_f0225_same_cell_pair();
     test_csb_f0225_mixed_triple();
+    test_csb_f0225_destination_elemental_burst();
+    test_csb_f0225_kinetic_then_fireball();
     test_csb_f0225_mixed_four();
     test_csb_f0225_endgame_guard();
     test_csb_f0412_poison();
@@ -25303,6 +29025,7 @@ int main(int argc, char **argv)
     test_csb_open_pit_triggers_destination_sensor();
     test_f0249_explosion_teleporter_is_silent();
     test_csb_open_pit_moves_empty_party();
+    test_csb_cross_map_scent_lookup();
     test_csb_timeline_map_handoff_after_drain();
     test_csb_fakewall_empty_party_overdue();
     test_csb_door_command_hands_off_to_animation();
@@ -25371,6 +29094,7 @@ int main(int argc, char **argv)
     test_c38_giggler_flee_duration();
     test_c38_giggler_f0308_luck();
     test_c38_giggler_action_hand_state();
+    test_csb_f0230_firestaff_parry();
     test_csb_f0230_f31_night_vision_palette();
     test_csb_f0200_atari_adjacent_sight();
     test_csb_f0200_atari_invisible_adjacent();

@@ -6,6 +6,7 @@
 #include "csb_v22_gl_viewport.h"
 #include "csb_v22_door_source.h"
 #include "csb_v22_fmtowns_material.h"
+#include "csb_v22_live_material_f31.h"
 #include "csb_v22_source_projection.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 #include "csb_v1_inscription_presentation.h"
@@ -36,9 +37,12 @@ static uint8_t *read_file(const char *path, size_t *size)
 
 /* Compare the production contour filter with bilinear interpolation of
  * every decoded G248 texel. The original source has index 10 in its holes. */
-static int check_door_materials(const uint8_t *indices)
+static int check_door_materials(const uint8_t *indices,
+                                const CSB_V1_BootProfile *profile,
+                                const uint8_t palette[16][3])
 {
-    enum { SW=96, SH=88, TW=384, TH=176 };
+    enum { SW=96, SH=88, TW=384, TH=176,
+           AW=CSB_V22_F31_ATLAS_WIDTH, AH=CSB_V22_F31_ATLAS_HEIGHT };
     static uint8_t rgba[SW*SH*4];
     static const char *vertex =
         "#version 330 core\n"
@@ -46,13 +50,31 @@ static int check_door_materials(const uint8_t *indices)
         "gl_Position=vec4(p*2.0-1.0,0,1);}";
     static const char *fragment =
         "#version 330 core\n"
-        "uniform sampler2D atlas;out vec4 color;"
+        "uniform sampler2D atlas,details;uniform float crop;uniform vec4 panel;"
+        "out vec4 color;"
 #include "../src/csb_gpu/csb_v22_grate_mask_glsl.inc"
         "void main(){vec4 r=vec4(0.5/96.0,0.5/88.0,95.5/96.0,87.5/88.0);"
-        "float a=grate_coverage(atlas,gl_FragCoord.xy/vec2(384,176),r);"
-        "vec2 uv=gl_FragCoord.xy/vec2(384,176);"
-        "float shadow=door_shadow_coverage(atlas,uv,r,r);"
-        "float other=door_shadow_coverage(atlas,uv,r,vec4(0));"
+        "vec4 m=r;vec2 uv=gl_FragCoord.xy/vec2(384,176);"
+        "if(crop<0.0){"
+        /* Include a central ray exactly on the leaf join. */
+        "if(gl_FragCoord.x==192.5)uv.x=0.5;"
+        "vec2 radius=vec2(0.04);float mid=(r.x+r.z)*0.5;"
+        "float whole=door_shadow_fraction(atlas,uv,radius,r,r);"
+        "uv.x*=2.0;radius.x*=2.0;m.z=mid;"
+        "float left=door_shadow_fraction(atlas,uv,radius,m,r);"
+        "uv.x-=1.0;m=r;m.x=mid;"
+        "float right=door_shadow_fraction(atlas,uv,radius,m,r);"
+        "color=vec4(whole,left,right,1);return;}"
+        "if(panel.z>0.0){"
+        "uv=mix(panel.xy,panel.zw,uv);float weight=texture(atlas,uv).a;"
+        "vec4 d=grate_source_detail(texture(details,uv),weight);"
+        "ivec2 texel=ivec2(uv*vec2(textureSize(atlas,0)));"
+        "float visible=crop>0.0?weight:texelFetch(atlas,texel,0).a;"
+        "color=vec4(d.b,d.a,weight,visible);return;}"
+        "if(crop>0.0){m.w=mix(r.y,r.w,crop);uv=mix(m.xy,m.zw,uv);}"
+        "float a=grate_coverage(atlas,uv,r);"
+        "float shadow=door_shadow_coverage(atlas,uv,m,r);"
+        "float other=door_shadow_coverage(atlas,uv,m,vec4(0));"
         "color=vec4(a,shadow,other,1);}";
     static const char *metal_fragment =
         "#version 330 core\n"
@@ -66,6 +88,8 @@ static int check_door_materials(const uint8_t *indices)
         "riveted_material(p,r,vec2(1.0/384.0,0),vec2(0,1.0/176.0),c,d);"
         "color=d;}";
     GLuint vs=0,fs=0,program=0,vao=0,texture=0,target=0,fbo=0;
+    GLuint details=0;
+    CSB_V22_LiveMaterialF31 *material=NULL;
     GLint ok=0;
     int success=0, fractional=0, contour_changes=0, max_error=0;
     GLboolean dither=glIsEnabled(GL_DITHER);
@@ -123,6 +147,80 @@ static int check_door_materials(const uint8_t *indices)
     if (fractional<=100 || !contour_changes) goto done;
     printf("G248 contour: fractional=%d, threshold changes=%d, max error=%d\n",
            fractional,contour_changes,max_error);
+    /* F0111 bottom anchors in G696 zones 3791..3, 3761..3 and 3731..3.
+     * Each cropped shadow must still test the same contour as the panel. */
+    static const int rows[3][3]={{23,45,67},{17,32,47},{11,21,31}};
+    static const int heights[3]={88,61,38};
+    GLint crop_location=glGetUniformLocation(program,"crop");
+    if (crop_location<0) goto done;
+    int mismatches=0;
+    for (int d=0;d<3;++d) for (int s=0;s<3;++s) {
+        float crop=(rows[d][s]-1)/(float)(heights[d]-1);
+        glUniform1f(crop_location,crop);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(0,0,TW,TH,GL_RGBA,GL_UNSIGNED_BYTE,plain);
+        if (glGetError()!=GL_NO_ERROR) goto done;
+        int distinct=0;
+        for (int k=0;k<TW*TH*4;k+=4) {
+            int visible=plain[k]>=128;
+            if (plain[k+2]!=0 && plain[k+2]!=255) goto done;
+            mismatches+=visible!=(plain[k+1]>=128);
+            distinct+=visible!=(plain[k+2]>=128);
+        }
+        if (!distinct) goto done;
+    }
+    printf("G248 moving shadow: %d mismatches across %d samples\n",
+           mismatches,9*TW*TH);
+    if (mismatches) goto done;
+    /* Two adjoining zones with complementary UVs should block exactly
+     * the same portion of a finite flame as one continuous source panel.
+     * Check both contributions before their sum is clamped. */
+    glUniform1f(crop_location,-1.0f);
+    glDrawArrays(GL_TRIANGLES,0,3);
+    glReadPixels(0,0,TW,TH,GL_RGBA,GL_UNSIGNED_BYTE,plain);
+    if (glGetError()!=GL_NO_ERROR) goto done;
+    int across=0, seams=0;
+    for (int k=0;k<TW*TH*4;k+=4) {
+        across+=plain[k+1]>0 && plain[k+2]>0;
+        seams+=abs((int)plain[k]-plain[k+1]-plain[k+2])>1;
+    }
+    printf("G248 split shadow: %d shared samples, %d seams\n",across,seams);
+    if (across<100 || seams) goto done;
+    /* Transparent texels have zero detail. Filtering must not invert
+     * the visible iron's normal or introduce a polished rim. */
+    if (!csb_v22_live_material_build_f31(profile,palette,&material)) goto done;
+    glTexImage2D(GL_TEXTURE_2D,0,GL_SRGB8_ALPHA8,AW,AH,0,GL_RGBA,
+                 GL_UNSIGNED_BYTE,material->albedo_rgba);
+    glActiveTexture(GL_TEXTURE1);
+    glGenTextures(1,&details); glBindTexture(GL_TEXTURE_2D,details);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,AW,AH,0,GL_RGBA,
+                 GL_UNSIGNED_BYTE,material->detail_rgba);
+    glUniform1i(glGetUniformLocation(program,"details"),1);
+    glActiveTexture(GL_TEXTURE0);
+    for (int damaged=0;damaged<=1;++damaged) {
+        const CSB_V22_AtlasRect *rect=&material->rects[damaged ?
+            CSB_V22_F31_DOOR_DESTROYED_D1C_SET0 : CSB_V22_F31_DOOR_D1C_SET0];
+        glUniform4f(glGetUniformLocation(program,"panel"),rect->u0,rect->v0,rect->u1,rect->v1);
+        glUniform1f(crop_location,damaged ? 0.0f : 1.0f);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(0,0,TW,TH,GL_RGBA,GL_UNSIGNED_BYTE,plain);
+        if (glGetError()!=GL_NO_ERROR) goto done;
+        int edges=0, inverted=0, glossy=0;
+        for (int k=0;k<TW*TH*4;k+=4) {
+            if (plain[k+3]<128 || plain[k+2]==255) continue;
+            ++edges;
+            /* The atlas builder emits a forward normal and roughness
+             * of at least 0.5. Allow two bytes for GL filtering. */
+            inverted+=plain[k]<128;
+            glossy+=plain[k+1]<126;
+        }
+        printf("G248 damaged=%d visible edges=%d inverted=%d glossy=%d\n",
+               damaged,edges,inverted,glossy);
+        if (edges<1000 || inverted || glossy) goto done;
+    }
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,SW,SH,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba);
     glDeleteProgram(program); program=0;
     glShaderSource(fs,1,&metal_fragment,NULL); glCompileShader(fs);
     glGetShaderiv(fs,GL_COMPILE_STATUS,&ok); if (!ok) goto done;
@@ -147,6 +245,8 @@ static int check_door_materials(const uint8_t *indices)
                 rough_high-rough_low>=8 && rough_high-rough_low<80;
     }
 done:
+    csb_v22_live_material_free_f31(material);
+    if (details) glDeleteTextures(1,&details);
     if (dither) glEnable(GL_DITHER);
     glBindFramebuffer(GL_FRAMEBUFFER,0); glUseProgram(0);
     glBindVertexArray(0); glBindTexture(GL_TEXTURE_2D,0);
@@ -174,6 +274,56 @@ static int draw_frame(CSB_V22_GLViewport *viewport, CSB_V1_BootProfile *profile,
     glGetQueryObjectuiv(query, GL_QUERY_RESULT, primitives);
     glDeleteQueries(1, &query);
     return ok && glGetError() == GL_NO_ERROR;
+}
+
+/* The native-aperture presenter must retain the same F0110 button and
+ * frame as the panoramic path, including shared-texture output. */
+static int check_native_button(CSB_V1_BootProfile *profile, CSB_V1_RuntimeProfile *runtime,
+                               uint8_t palette[256][3], size_t off)
+{
+    enum { NW=448, NH=272, BYTES=NW*NH*4 };
+    static uint8_t native[BYTES], wide[BYTES], plain_native[BYTES];
+    CSB_V22_GLViewport viewport={0};
+    float projection[16];
+    int q=0, ok=0, changed=0, stage=0;
+    CSB_V1_DungeonData *d=runtime->dungeon_handle;
+    uint8_t saved=d->raw_data[off], unused=0;
+    if (!csb_v22_source_projection(NW,NH,projection)) goto done;
+    stage=1;
+    if (!csb_v22_gl_viewport_open(&viewport,NW,NH,profile,palette)) goto done;
+    stage=2;
+    if (!csb_v22_gl_viewport_draw(&viewport,profile,runtime,palette,projection,
+                                  native,sizeof(native),NW*4,&q)) goto done;
+    stage=3;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,profile,runtime,palette,
+                                  projection,wide,sizeof(wide),NW*4,&q)) goto done;
+    stage=4;
+    if (memcmp(native,wide,sizeof(native))) goto done;
+    stage=5;
+    if (!csb_v22_gl_viewport_shared_output(&viewport,1) ||
+        !csb_v22_gl_viewport_draw(&viewport,profile,runtime,palette,projection,
+                                  &unused,0,NW*4,&q)) goto done;
+    unsigned texture=csb_v22_gl_viewport_shared_output(&viewport,0);
+    if (!texture) goto done;
+    glBindTexture(GL_TEXTURE_2D,texture);
+    glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,wide);
+    if (glGetError()!=GL_NO_ERROR || memcmp(native,wide,sizeof(native))) goto done;
+    d->raw_data[off]&=(uint8_t)~0x40;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,profile,runtime,palette,
+            projection,plain_native,sizeof(plain_native),NW*4,&q)) goto done;
+    for (int y=84;y<108;++y) for (int x=332;x<356;++x) {
+        size_t p=((size_t)y*NW+x)*4;
+        for (int c=0;c<3;++c) if (abs((int)native[p+c]-(int)plain_native[p+c])>=20) {
+            ++changed; break;
+        }
+    }
+    printf("Native-aperture F0110 button: %d changed pixels\n",changed);
+    ok=changed>=60;
+done:
+    if (!ok) fprintf(stderr,"Native button check stopped at stage %d\n",stage);
+    d->raw_data[off]=saved;
+    csb_v22_gl_viewport_close(&viewport);
+    return ok;
 }
 
 int main(int argc, char **argv)
@@ -273,9 +423,10 @@ int main(int argc, char **argv)
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE);
     window=SDL_CreateWindow("CSB wide door button",W,H,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
     if (!window || !(context=SDL_GL_CreateContext(window))) { result=77; FAIL(); }
+    if (!check_native_button(&profile,runtime,palette,off)) FAIL();
     if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,248,
             decoded,sizeof(decoded),&part) || part.width!=96 || part.height!=88 ||
-        part.pixel_fnv1a!=0xdee3684au || !check_door_materials(decoded)) FAIL();
+        part.pixel_fnv1a!=0xdee3684au || !check_door_materials(decoded,&profile,palette)) FAIL();
     if (!csb_v22_source_projection(W,H,projection) ||
         !csb_v22_gl_viewport_open(&viewport,W,H,&profile,palette)) FAIL();
     /* G453 has five beveled bands of four quads and one front cap. */
@@ -352,21 +503,34 @@ int main(int argc, char **argv)
     uint8_t alt[256][3];
     memcpy(alt,palette,sizeof(alt));
     memcpy(alt[10],palette[0],3);
+    size_t gate=dungeon.level_offsets[0]+18*dungeon.level_heights[0]+6;
+    if (dungeon.raw_data[gate]!=0x94 || !(door[2]&0x20)) FAIL();
     if (!csb_v22_gl_viewport_open(&masked,W,H,&profile,alt)) FAIL();
-    int drawn=draw_frame(&masked,&profile,runtime,alt,projection,plain,
-                         &quads,&flat_primitives);
-    csb_v22_gl_viewport_close(&masked);
-    if (!drawn) FAIL();
-    int halo=0;
-    for (int y=30;y<158;++y) for (int x=285;x<419;++x) {
-        size_t i=((size_t)y*W+x)*4;
-        for (int c=0;c<3;++c) {
-            int delta=abs((int)plain[i+c]-(int)decorated[i+c]);
-            if (delta>halo) halo=delta;
+    for (int state=5;state>=4;--state) {
+        dungeon.raw_data[gate]=(uint8_t)(0x90|state);
+        int drawn=draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
+                             &quads,&frame_primitives) &&
+                  draw_frame(&masked,&profile,runtime,alt,projection,plain,
+                             &quads,&flat_primitives);
+        int halo=0, changed_pixels=0;
+        for (int y=30;y<158;++y) for (int x=285;x<419;++x) {
+            size_t i=((size_t)y*W+x)*4;
+            int pixel=0;
+            for (int c=0;c<3;++c) {
+                int delta=abs((int)plain[i+c]-(int)decorated[i+c]);
+                if (delta>pixel) pixel=delta;
+            }
+            if (pixel>halo) halo=pixel;
+            changed_pixels+=pixel>1;
+        }
+        printf("F31%s D1C G248 state %d transparent colour max delta: %d, pixels: %d\n",
+               argv[4],state,halo,changed_pixels);
+        if (!drawn || halo>1) {
+            csb_v22_gl_viewport_close(&masked);
+            FAIL();
         }
     }
-    printf("F31%s D1C transparent colour max delta: %d\n",argv[4],halo);
-    if (halo>1) FAIL();
+    csb_v22_gl_viewport_close(&masked);
     /* G257 has 18 faceted flares, G248 has 60 five-quad pieces. */
     const GLuint ra_triangles=18u*13u*2u;
     dungeon.map_door_set0[0]=3;
@@ -379,6 +543,32 @@ int main(int argc, char **argv)
     if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
                     &quads,&flat_primitives) || frame_primitives!=flat_primitives ||
         memcmp(decorated,plain,sizeof(plain))) FAIL();
+    /* The prison gate rises vertically. Compare the projected lower
+     * boundary of each C3791..3 crop with the same gate fully open. */
+    dungeon.raw_data[gate]=0x90;
+    if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
+                    &quads,&flat_primitives)) FAIL();
+    for (int state=1;state<=3;++state) {
+        dungeon.raw_data[gate]=(uint8_t)(0x90|state);
+        if (!draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
+                        &quads,&frame_primitives)) FAIL();
+        const double w=projection[15]-0.98*projection[11];
+        const double bottom=1.0-(22*state+1)/88.0;
+        const double last=(1-(bottom*projection[5]-0.98*projection[9]+projection[13])/w)*H/2;
+        int changed[2]={0};
+        for (int i=0;i<2;++i) {
+            int y=(int)round(last)-1+i;
+            if (y<0 || y>=H) FAIL();
+            for (int x=285;x<419;++x) {
+                int k=4*(y*W+x);
+                changed[i]+=abs((int)decorated[k]-plain[k])>12;
+            }
+        }
+        printf("F31%s G248 state %d last row and below: %d/%d\n",
+               argv[4],state,changed[0],changed[1]);
+        if (changed[0]<4 || changed[1]>1) FAIL();
+    }
+    dungeon.raw_data[gate]=0x94;
     /* The same original door is two squares ahead from (16,6). F0121
      * selects the D2 frame graphics and C724/C725/C730 layout zones. */
     runtime->party_x=16;
@@ -793,6 +983,64 @@ int main(int argc, char **argv)
     }
     printf("F31%s G257 visible rays: %d/%d, spill: %d\n",argv[4],lit,rays,spill);
     if (rays<1900 || lit*100<rays*95 || spill>0) FAIL();
+    /* C3791..3 keep the lower 23, 45 and 67 rows of G257.
+     * The final case applies the fixed C15 destruction mask. F0111
+     * keeps panel pixels under index 9 and cuts holes under index 10. */
+    uint8_t damage[96*88];
+    if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,439,
+            damage,sizeof(damage),&part) || part.width!=96 || part.height!=88) FAIL();
+    int intact=0;
+    for (size_t i=0;i<sizeof(damage);++i) {
+        if (damage[i]!=9 && damage[i]!=10) FAIL();
+        intact+=damage[i]==9;
+    }
+    if (intact!=3270) FAIL();
+    for (int choice=0;choice<17;++choice) {
+        const int state=1+choice/4, flip=choice%4;
+        const int rows=state>=4 ? 88 : 22*state+1;
+        profile.f31_doors=(CSB_V1_F31DoorFrame){
+            0,19,1,2,{(uint8_t)flip},{(uint8_t)(state==5 ? 0 : state)}};
+        uint32_t seed=runtime->csbwin_random_seed;
+        const double bottom=1.0-rows/88.0;
+        dungeon.raw_data[panel]=(uint8_t)(0x98|state);
+        if (!draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
+                        &quads,&frame_primitives)) FAIL();
+        texture=csb_v22_gl_viewport_draw_wide_contents_shared(
+            &viewport,&profile,runtime,palette,projection,&shared_quads);
+        if (!texture || shared_quads!=quads) FAIL();
+        glBindTexture(GL_TEXTURE_2D,texture);
+        glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
+        if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
+        if (runtime->csbwin_random_seed!=seed ||
+            (state==4 && frame_primitives!=flat_primitives)) FAIL();
+        rays=lit=spill=0;
+        for (int y=0;y<H;++y) {
+            double height=((1.0-(2*y+1.0)/H)*ra_w+
+                           0.98*projection[9]-projection[13])/projection[5];
+            double row=88-rows+(1-height)/(1-bottom)*(rows-1)+0.5;
+            if (height<bottom || height>1 || fabs(row-round(row))<0.001) continue;
+            int v=(int)floor(row);
+            if (flip&2) v=87-v;
+            for (int x=285;x<419;++x) {
+                int u=(int)floor(((x+0.5-W*0.5)*136.0/H/86.0+0.5)*95.0+0.5);
+                if (flip&1) u=95-u;
+                const uint8_t *p=decorated+4*(y*W+x);
+                int yellow=p[0]>p[2]+55 && p[1]>p[2]+55;
+                if (decoded[v*96+u]==11 && (state!=5 || damage[v*96+u]==9)) {
+                    ++rays;
+                    lit+=yellow;
+                } else spill+=yellow;
+            }
+        }
+        printf("F31%s G257 state %d flip %d visible rays: %d/%d, spill: %d\n",
+               argv[4],state,flip,lit,rays,spill);
+        if (state==5) {
+            if (rays<750 || lit*100<rays*97 || spill ||
+                frame_primitives+ra_triangles!=flat_primitives) FAIL();
+        } else if (rays<400*state || lit*100<rays*85 || spill) FAIL();
+    }
+    memset(&profile.f31_doors,0,sizeof(profile.f31_doors));
+    dungeon.raw_data[panel]=0x9c;
     /* Controlled map set substitution. F31E/J start with sets 0 and 1. */
     dungeon.map_door_set1[0]=2;
     if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,254,
@@ -831,6 +1079,26 @@ int main(int argc, char **argv)
     }
     printf("F31%s G254 rivet contrast: %d/%d\n",argv[4],visible_rivets,rivets);
     if (rivets!=44 || visible_rivets!=rivets) FAIL();
+    /* The surviving left stile retains G251's smooth board face or
+     * G254's dark inset edge. Neither can carry the full relief mesh. */
+    dungeon.raw_data[panel]=0x9d;
+    for (int set=1;set<=2;++set) {
+        dungeon.map_door_set1[0]=set;
+        if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
+                &quads,&frame_primitives) ||
+            frame_primitives+ra_triangles!=flat_primitives) FAIL();
+        int grain=0, edge=0;
+        for (int y=44;y<136;++y) {
+            for (int x=286;x<294;++x) {
+                int k=(y*W+x)*4;
+                grain+=abs(plain[k-4*W]+plain[k+4*W]-2*plain[k]);
+            }
+            edge+=plain[(y*W+290)*4]-plain[(y*W+294)*4];
+        }
+        printf("F31%s damaged set %d grain %.2f, edge %.2f\n",
+               argv[4],set,grain/(92.0*8),edge/92.0);
+        if ((set==1 && grain>5*92*8) || (set==2 && edge<15*92)) FAIL();
+    }
     result=0;
 done:
     csb_v22_gl_viewport_close(&viewport);

@@ -1,0 +1,13 @@
+# G569 at F31 scale 14. Preserve the through-bore, pale lip and
+# broad folds. Radius and elevation in native units.
+_profile = [
+    (2.34,6.18),(2.43,16.68),(3.19,17.21),(3.88,16.9),
+    (5.27,17.14),(7.22,17.2),(8.56,16.98),(10.2,17.11),
+    (11.91,16.99),(12.19,16.65),(13.17,14.31),(13.35,11.62),
+    (13.32,8.92),(12.37,6.82),(10.48,5.78),(2.62,5.92)]
+def crest(a,t) = 0.39*sin(t)**9*(1-exp(-(a*cos(t)/2.55)**2))
+def offset(t,b) = 0.32*exp(-((b+5.73*sin(t)-17.34)/1.04)**2-2*sin(t)**2)
+def section(t) = [(a*cos(t)+offset(t,b),0.89*a*sin(t)-0.50*(b-11.5),
+    b+0.46*a*sin(t)-crest(a,t)) for (a,b) in _profile]
+rounds = loft([section(i*pi/12) for i in range(24)],closed=true)
+    | mat("rounds",color="#8f3726",roughness=0.48)

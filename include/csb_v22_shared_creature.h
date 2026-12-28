@@ -17,6 +17,10 @@ int csb_v22_shared_creature_index(int type);
 int csb_v22_shared_creature_build(int type, int delta, int attack,
                                   float *vertices, size_t float_capacity,
                                   int *vertex_count);
+/* Apply to a local G630 copy for a noncentered C14 in a packed group. */
+void csb_v22_vexirk_fit_cast(float *vertices, int count);
+/* Linear tangent normals and roughness for the robe, sash and sparks. */
+int csb_v22_vexirk_detail(uint8_t *detail, size_t capacity);
 int csb_v22_shared_creature_texture(int type, const uint8_t palette_rgb6[16][3],
                                     uint8_t *rgba, size_t capacity);
 /* F31 G606 attack palette for the Rockpile's eye and lightning slots.
@@ -25,6 +29,20 @@ int csb_v22_rockpile_attack_texture(const uint8_t palette_rgb6[16][3],
                                      uint8_t *rgba, size_t capacity);
 /* Linear tangent normal RGB and roughness A for the Rockpile material slots. */
 int csb_v22_rockpile_detail(uint8_t *detail, size_t capacity);
+/* Linear tangent normal RGB and roughness A for the Giant Scorpion. */
+int csb_v22_scorpion_detail(uint8_t *detail, size_t capacity);
+/* Linear tangent normal RGB and roughness A for the Slime Devil. */
+int csb_v22_slime_devil_detail(uint8_t *detail, size_t capacity);
+/* Linear tangent normal RGB and roughness A for the Flying Eye. */
+int csb_v22_flying_eye_detail(uint8_t *detail, size_t capacity);
+/* Linear tangent normal RGB and roughness A for the Hellhound. */
+int csb_v22_hellhound_detail(uint8_t *detail, size_t capacity);
+/* Linear tangent normal RGB and roughness A for the Ant Man and club. */
+int csb_v22_ant_man_detail(uint8_t *detail, size_t capacity);
+/* Linear tangent normal RGB and roughness A for the pool and surge. */
+int csb_v22_water_elemental_detail(uint8_t *detail, size_t capacity);
+/* Linear tangent normal RGB and roughness A for the Viper Demon. */
+int csb_v22_viper_demon_detail(uint8_t *detail, size_t capacity);
 /* Linear tangent normal RGB and roughness A for the Oitu shell. */
 int csb_v22_oitu_detail(uint8_t *detail, size_t capacity);
 

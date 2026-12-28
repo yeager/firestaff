@@ -172,6 +172,13 @@ int csb_v22_fmtowns_lord_chaos_aspect_build(
     uint8_t *output_rgba, size_t output_size,
     int *out_width, int *out_height);
 
+/* F0115 bitmap offsets 0 through 3. F31 G649 is entirely clear. */
+int csb_v22_fmtowns_zytaz_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int bitmap_offset,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height);
+
 /* ReDMCSB DUNVIEW.C G0219:1649 maps Demon to M618+73, transparent 4. */
 int csb_v22_fmtowns_demon_aspect_build(
     const uint8_t *graphics, size_t graphics_size,

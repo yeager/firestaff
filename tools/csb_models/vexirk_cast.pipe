@@ -1,0 +1,25 @@
+# CSB G630, a forked discharge over each open palm and a broken
+# bridge of light across the hood. Coordinates are column, row and
+# depth towards the party. The two coronas sit behind the fingers.
+def tip(p) = (p[0],-p[2],56-p[1])
+def angle(a,b) = atan2(b[1]-a[1],b[0]-a[0])
+def ring(p,t) = [(p[0]+sin(t)*p[3]*cos(a),-p[2]+p[3]*sin(a),
+    56-p[1]+cos(t)*p[3]*cos(a)) for a in [0,pi/2,pi,3*pi/2]]
+def arc(q) = loft([[tip(q[0])]] +
+    [ring(q[j],angle(q[j-1],q[j+1])) for j in range(1,len(q)-1)] +
+    [[tip(q[len(q)-1])]])
+def branch(d,q) = arc([(33+d*p[0],p[1],p[2],p[3]) for p in q])
+def corona(d) = branch(d,[(16,18,8,0),(19,14,9,2.8),(23,11,8,4.2),
+    (20,8,7,3.3),(16,8,8,2.3),(13,10,9,2.7),(13,13,9,2.5),(16,17,8,0)])
+def flash(d) = branch(d,[(27,10,11,0),(20,9,12,1.7),(17,7,10,1.4),
+    (14,8,11,1.9),(9,9,10,1.6),(7,7,12,1.4),(5,9+d,13,1),(1+d,8-d*3,12,0)])
+def flare(d) = branch(d,[(14,10,8,0),(16,3,10,0.62),(21,7,10,1.6),
+    (24,4,11,0.84),(25,6,12,0.6),(29,1,13,0)])
+def fork(d) = branch(d,[(18,13,6,0),(23,13,8,1.7),(27,10,10,0.83),
+    (28,15,12,0.57),(31,14,10,0.47),(32,15+d*2,12,0)])
+def fall(d) = branch(d,[(19,13,9,0),(23,14,13,1.5),(25,16,11,0.61),(30,20,10,0)])
+def jet(d) = branch(d,[(27,8,6,0),(21,6,8,0.88),(21,4,10,0.71),(24,1,13,0)])
+def bolt(d) = join([corona(d),flash(d),flare(d),fork(d),fall(d),jet(d)])
+palms = join([bolt(-1),bolt(1)])
+bridge = arc([(14,10,10,0),(21,6,10,1.34),(23,3,11,0.75),(28,1,12,0.78),
+    (32,4,13,0.95),(37,2,12,0.87),(41,3.8,11,1.04),(44,7,10,1.36),(53,8,10,0)])

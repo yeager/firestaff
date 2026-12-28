@@ -328,6 +328,20 @@ int csb_v22_fmtowns_oitu_aspect_build(
                                out_width, out_height);
 }
 
+int csb_v22_fmtowns_zytaz_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int bitmap_offset,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* DUNVIEW.C G0219:1646 gives offset 63 and transparency D.
+     * Keep indices 9 and A on the active map palette (line 1748). */
+    if (bitmap_offset < 0 || bitmap_offset > 3) return 0;
+    return build_source_aspect(graphics, graphics_size, palette_rgb6,
+                               584u + 63u + (unsigned)bitmap_offset, 13,
+                               output_rgba, output_size, out_width, out_height);
+}
+
 int csb_v22_fmtowns_demon_aspect_build(
     const uint8_t *graphics, size_t graphics_size,
     const uint8_t palette_rgb6[256][3], CSB_V22_F31_DemonAspect aspect,

@@ -1,5 +1,6 @@
 #include "csb_v22_wide_mesh.h"
 #include "csb_v22_door_source.h"
+#include "csb_v22_source_projection.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -113,6 +114,53 @@ static int compare_pose(CSB_V1_DungeonData *d, int level, int x, int y, int dir,
         if (!central) ++*extra;
     }
     return 1;
+}
+
+/* F31E/J prison arrival at (18,4,S). F0127 draws G114 in the outer
+ * 30 columns on each side. The two sides must leave the middle 164
+ * columns open to group 0x1007, even on a wider display. */
+static int check_stair_landing(CSB_V1_DungeonData *d)
+{
+    CSB_V22_SceneSnapshot snapshot;
+    CSB_V22_SceneMesh mesh;
+    float p[16];
+    int sides[2] = {0, 0}, floor = 0, ceiling = 0;
+    float top[2] = {0}, middle[2] = {0}, bottom[2] = {0};
+    if (!csb_v22_source_projection(224, 136, p) ||
+        !csb_v22_scene_snapshot_build_with_doors(read_square,
+            csb_v22_door_vertical_from_dungeon, d, 1, 18, 4, 2, &snapshot) ||
+        snapshot.cells[0].raw_square != 0x6c ||
+        !csb_v22_scene_mesh_build(&snapshot, &mesh)) return 0;
+    for (int q = 0; q < mesh.quad_count; ++q) {
+        const CSB_V22_MeshQuad *quad = &mesh.quads[q];
+        if (quad->source_square != 0) continue;
+        if (quad->surface == CSB_V22_MESH_FLOOR) { ++floor; continue; }
+        if (quad->surface == CSB_V22_MESH_CEILING) { ++ceiling; continue; }
+        if (quad->surface != CSB_V22_MESH_STAIR_TREAD &&
+            quad->surface != CSB_V22_MESH_STAIR_RISER) return 0;
+        int right = quad->vertices[0].x > 0;
+        for (int v = 0; v < 4; ++v) {
+            const CSB_V22_MeshVertex *vertex = &quad->vertices[v];
+            float w = p[11] * vertex->z + p[15];
+            float offset = 112.0f * p[0] * vertex->x / w;
+            float y = 68.0f * (1.0f - (p[5] * vertex->y +
+                p[9] * vertex->z + p[13]) / w);
+            float width = 112.0f - (right ? offset : -offset);
+            if (width > 30.001f || y < 57.999f || y > 102.001f) return 0;
+            if (y < 58.001f) top[right] = fmaxf(top[right], width);
+            if (y >= 75.999f && y <= 88.001f)
+                middle[right] = fmaxf(middle[right], width);
+            if (y > 101.999f) bottom[right] = fmaxf(bottom[right], width);
+        }
+        ++sides[right];
+    }
+    /* G114 with C10 transparency reaches column 0 at the top, 29
+     * across the middle and 8 at the foot. Allow one pixel at the edges. */
+    for (int side = 0; side < 2; ++side)
+        if (top[side] <= 0 || top[side] > 2.001f ||
+            middle[side] < 28.999f ||
+            bottom[side] < 7.999f || bottom[side] > 10.001f) return 0;
+    return floor == 1 && ceiling == 1 && sides[0] && sides[0] == sides[1];
 }
 
 /* Verify an original staircase at D4 and again at D3.
@@ -234,6 +282,10 @@ int main(void)
     if (csb_v1_dungeon_load_from_file(&dungeon, path)) return 1;
     if (!csb_v1_dungeon_initial_party_pose_pc34(&dungeon, &level, &x, &y, &dir))
         goto fail;
+    if (!check_stair_landing(&dungeon)) {
+        fputs("F31 map 1 stair landing projection mismatch\n", stderr);
+        goto fail;
+    }
     if (!check_stair_horizon(&dungeon) || !check_door_pit_horizon(&dungeon) ||
         !check_controlled_pit_horizon(&dungeon)) goto fail;
     /* F31's level-zero imaginary wall at (15,6) is walkable under
@@ -286,6 +338,9 @@ int main(void)
             goto fail;
         ++poses;
     }
+    if (!compare_pose(&dungeon, 1, 18, 4, 2, &compared, &extra, &doors))
+        goto fail;
+    ++poses;
     /* Exercise every original door as the center of the next cell. */
     for (level = 0; level < dungeon.level_count; ++level)
         for (x = 0; x < dungeon.level_widths[level]; ++x)

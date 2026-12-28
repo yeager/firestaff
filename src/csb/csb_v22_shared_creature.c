@@ -1,7 +1,14 @@
 #include "csb_v22_shared_creature.h"
 #include "dm1_modern_creature_mesh.h"
+#include "csb_v22_ant_man.inc"
+#include "csb_v22_flying_eye.inc"
+#include "csb_v22_hellhound.inc"
+#include "csb_v22_muncher.inc"
 #include "csb_v22_rive_idle.inc"
 #include "csb_v22_rive_burst.inc"
+#include "csb_v22_slime_devil.inc"
+#include "csb_v22_viper_demon.inc"
+#include "csb_v22_vexirk_cast.inc"
 
 #include <math.h>
 #include <stdlib.h>
@@ -12,16 +19,16 @@ static const struct {
     int type, height;
     uint8_t colors[4];
 } shared_creatures[CSB_V22_SHARED_CREATURE_COUNT] = {
-    {0, 84, {9,3,0,11}}, {1, 64, {9,3,0,15}},
-    {2, 48, {4,14,0,15}}, {3, 61, {9,8,0,11}},
-    {4, 64, {1,2,0,15}}, {6, 60, {6,3,0,7}},
+    {0, 84, {9,5,0,15}}, {1, 64, {7,6,10,0}},
+    {2, 48, {4,14,0,15}}, {3, 61, {9,10,0,8}},
+    {4, 64, {0,12,8,11}}, {6, 60, {3,6,6,11}},
     {7, 43, {1,12,0,13}}, {8, 93, {13,15,0,8}},
-    {11, 80, {1,8,0,11}},
+    {11, 80, {0,12,5,8}},
     {13, 96, {6,14,0,4}},
-    {14, 49, {1,12,0,11}}, {15, 59, {10,5,0,9}},
+    {14, 49, {1,8,0,11}}, {15, 59, {10,5,0,9}},
     {16, 80, {9,10,0,14}}, {17, 34, {3,5,0,8}},
-    {20, 80, {14,9,13,15}},
-    {21, 77, {10,9,0,2}}, {22, 87, {5,3,0,8}},
+    {20, 80, {9,14,10,15}},
+    {21, 77, {10,9,0,2}}, {22, 87, {5,3,12,0}},
     {23, 97, {12,1,0,9}}, {24, 94, {9,10,0,8}},
     {26, 90, {13,2,0,15}}
 };
@@ -33,6 +40,28 @@ int csb_v22_shared_creature_index(int type)
     return -1;
 }
 
+typedef struct {
+    const float (*points)[6];
+    const unsigned short (*indices)[4];
+    size_t faces;
+} CSB_SlotMesh;
+
+#define SLOT_MESH(name) {name##_points, name##_faces, sizeof(name##_faces) / sizeof(name##_faces[0])}
+
+/* ReDMCSB DUNVIEW.C G0219:1628 and DEFS.H:2392 give the Slime
+ * Devil G588/589. DUNGEON.C G0243:675 (0xA625) and F0115:5321-5346
+ * allow the raised hands and open mouth from every direction. */
+static const CSB_SlotMesh slime_devil[] = {
+    SLOT_MESH(slime_devil), SLOT_MESH(slime_devil_attack)
+};
+
+/* ReDMCSB DUNVIEW.C G0219:1630 and DEFS.H:2392 select G594-595.
+ * F0115:5321-5346 and DUNGEON.C G0243:682 (0xB225) select a
+ * single frontal view and attack. G595 has one clear bottom row. */
+static const CSB_SlotMesh flying_eye[] = {
+    SLOT_MESH(flying_eye), SLOT_MESH(flying_eye_attack)
+};
+
 /* ReDMCSB DEFS.H:2392 and DUNVIEW.C G0219:1635, F0115:5315-5394
  * select M618+23 for C08 at rest. F31E/J G607 is 64x13 with only
  * 61 white and 11 grey pixels. F0115:5337 selects G608 in attack.
@@ -40,32 +69,441 @@ int csb_v22_shared_creature_index(int type)
  * DUNGEON.C G0243:691 sets GraphicInfo 0x5225. Neither pose has a
  * side or rear view (F0115:5321-5331). The viewport still applies
  * the explicit mirror bit for both poses (F0115:5466-5468). */
-static int rive_build(int attack, float *vertices,
-                      size_t capacity, int *vertex_count)
+static const CSB_SlotMesh rive[] = {SLOT_MESH(rive), SLOT_MESH(rive_burst)};
+
+/* G0219:1644 and M618+55 give G639-642, three jaws and a hooked
+ * tail in CSB rather than the DM1 Giant Wasp. G0243:711 (0xF23D)
+ * selects these poses. F0115 reflection is applied by the viewport. */
+static const CSB_SlotMesh muncher[] = {
+    SLOT_MESH(muncher), SLOT_MESH(muncher_walk), SLOT_MESH(muncher_attack)
+};
+
+/* ReDMCSB DUNVIEW.C G0219:1643 identifies C16 as Ant Man in CSB.
+ * M618+51 through +54 show an antennate head and a descending club.
+ * G0243:710 (0xA038) allows side and attack reflection only. */
+static const CSB_SlotMesh ant_man[] = {
+    SLOT_MESH(ant_man), SLOT_MESH(ant_man_walk),
+    SLOT_MESH(ant_man_rear), SLOT_MESH(ant_man_attack)
+};
+
+/* ReDMCSB DUNVIEW.C G0219:1631 identifies C04 as Hellhound in CSB.
+ * M618+12 through +15 have a dark coat, a side view 109 pixels wide
+ * and a fire jet. G0243:683 (0xA3B8) reflects the side and attack. */
+static const CSB_SlotMesh hellhound[] = {
+    SLOT_MESH(hellhound), SLOT_MESH(hellhound_walk),
+    SLOT_MESH(hellhound_rear), SLOT_MESH(hellhound_attack)
+};
+
+/* G0219:1649 and M618+73 give G657-660. The CSB Demon has a
+ * coiled lower body and spiked tail. G0243:722 gives 0x53BD. */
+static const CSB_SlotMesh viper_demon[] = {
+    SLOT_MESH(viper_demon), SLOT_MESH(viper_demon_walk),
+    SLOT_MESH(viper_demon_rear), SLOT_MESH(viper_demon_attack)
+};
+
+static int slot_mesh_build(const CSB_SlotMesh *mesh, int type, int rear, float *vertices,
+                           size_t capacity, int *vertex_count)
 {
-    const float (*points)[6] = attack ? rive_burst_points : rive_points;
-    const unsigned short (*indices)[4] = attack ? rive_burst_faces : rive_faces;
-    const size_t faces = attack ? sizeof(rive_burst_faces) / sizeof(rive_burst_faces[0])
-                                : sizeof(rive_faces) / sizeof(rive_faces[0]);
+    int rows = type == 3 || type == 16 || type == 22 ? 3 : 2;
+    size_t faces = mesh->faces;
     if (faces * 3u > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
         capacity < faces * 3u * 8u) return 0;
     for (size_t i = 0; i < faces; ++i) {
-        const unsigned short *face = indices[i];
+        const unsigned short *face = mesh->indices[i];
         for (int j = 0; j < 3; ++j) {
-            const float *v = points[face[j]];
+            const float *v = mesh->points[face[j]];
             float *out = vertices + (i*3u + j)*8u;
             out[0] = v[0];
             out[1] = v[1];
             out[2] = v[2];
             out[3] = ((face[3] % 4) + 0.5f) * 0.25f;
-            out[4] = face[3] < 4 ? 0.25f : 0.75f;
+            out[4] = (face[3] / 4 + 0.5f) / rows;
+            if (type == 1) {
+                out[3] += v[0] * 0.32f;
+                out[4] += (0.36f - v[1]) * 0.60f;
+            } else if (type == 3) {
+                out[3] += v[0] * 0.32f;
+                out[4] += (0.335f - v[1]) * 0.44f;
+            } else if (type == 4) {
+                /* Leave a margin even across the 109-pixel G597 side. */
+                out[3] += v[0] * 0.18f;
+                out[4] += (0.35f - v[1]) * 0.57f;
+            } else if (type == 22) {
+                out[3] += v[0] * 0.32f;
+                out[4] += (0.495f - v[1]) * 0.298f;
+            } else if (type == 14) {
+                /* G630's discharge straddles the open hands. */
+                out[2] += 10*0.9f/82;
+            } else if (type == 16) {
+                /* C16 uses a local projection within each material tile.
+                 * Keep the outer pixels free for filtering. */
+                out[3] += v[0] * 0.25f;
+                out[4] += (0.44f - v[1]) / 3;
+            }
             out[5] = v[3];
             out[6] = v[4];
             out[7] = v[5];
+            if (rear) {
+                /* Turn G639 around and fit G641's 41x27 occupied area
+                 * above eight empty rows. Inverse scale the normals. */
+                const float sx = -41.0f/46.0f, sy = 27.0f/28.0f;
+                out[0] *= sx;
+                out[1] = (out[1] - 6*0.9f/82) * sy + 8*0.9f/82;
+                out[2] *= -1;
+                float nx = v[3]/sx, ny = v[4]/sy, nz = -v[5];
+                float len = sqrtf(nx*nx + ny*ny + nz*nz);
+                out[5] = nx/len;
+                out[6] = ny/len;
+                out[7] = nz/len;
+            }
         }
     }
     *vertex_count = (int)(faces * 3u);
     return 1;
+}
+
+/* Bob part boundaries are checked by bake_dm1_bob_creatures.py for
+ * 13-couatl.pipe. Keep each triangle inside one CSB palette tile. */
+static unsigned couatl_slot(const DM1ModernCreatureMesh *mesh, unsigned i,
+                            int delta, int attack)
+{
+    const unsigned index = mesh->indices[i];
+    const DM1ModernCreatureVertex *v = &mesh->vertices[index];
+    if (index < DM1_MODERN_COUATL_COIL) {
+        /* G626 turns the gold belly towards the party on the rising
+         * arch. The returning loop keeps its green scales. */
+        const unsigned ring = index / 16;
+        int raised = attack && ring >= 25 && ring < 56;
+        float underside = delta == 2 && !attack ? -0.45f : -0.86f;
+        if (raised ? v->nz > 0.64f : v->ny < underside)
+            return ring % 3 == 0 ? 10 : 7;
+        unsigned patch = (ring + index%16/2) % 6;
+        return patch == 0 ? 9 : patch == 1 && ring%2 ? 8 : 0;
+    }
+    if (index < 1127) return delta == 2 ? 6 : 2; /* forked tongue */
+    if (index < 1339 || (index >= 2674 && index < 2722)) return 4;
+    if (attack && index >= 2099 && index < 2183) return 5; /* palate */
+    if (v->material == 3) return 7; /* lower jaw */
+    if (v->material != 1) return v->material;
+    /* G623 banks the right wing towards us. G625 and G626 show
+     * the cyan upper surfaces with a narrow blue trailing edge. */
+    if (index >= 2623 && index < 2674) return 3;
+    if (index >= 2383 && index < 2623 && (index-2383)%24 >= 16) return 1;
+    if (delta == 3) return v->ny < 0.5f ? 1 : 3;
+    if (delta == 2 && !attack) return v->x > 0 ? 1 : 3;
+    if (attack) return index >= 2782 && (index-2782)%34 < 17 ? 1 : 3;
+    return index >= 2383 && index < 2623 ? 1 : 3;
+}
+
+/* DUNVIEW.C G0219:1627 and M618 select F31E/J G584..587. The shared
+ * 00-giant-scorpion.pipe rig has four pairs of legs starting at 947,
+ * arms at 1689, pincers at 1873 and six tail plates at 2329.
+ * Pose in the rig's local axes before turning the model. */
+static void scorpion_pose(DM1ModernCreatureMesh *mesh, int delta, int attack)
+{
+    const float px = 1.8f/84;
+    const int side = delta == 3, rear = delta == 0;
+    float left = INFINITY, right = -INFINITY, back = INFINITY, front = -INFINITY;
+    for (unsigned i = 0; i < mesh->vertexCount; ++i) {
+        DM1ModernCreatureVertex *v = &mesh->vertices[i];
+        float sx = 1, sy = 1, dx = 0, dy = 0, shear = 0;
+        if (i < 947) {
+            sy = rear ? 1.22f : 1.1f;
+            if (side) {
+                v->y -= 0.13f*v->z;
+                v->nz += 0.13f*v->ny;
+            }
+            dy = attack || side ? 0 : 3;
+        } else if (i < 1689) {
+            /* The knees behind the shield reach row 27 in G584.
+             * Keep the tips of the walking legs on the floor. */
+            sy = 1.19f;
+            if (!side && !rear) {
+                float t = fmaxf(0, fminf(1, 0.5f - 1.5f*v->z));
+                sy += 0.3f*t;
+                if (t > 0 && t < 1) v->nz += 0.45f*v->y*v->ny/sy;
+            }
+        } else if (i < 2329) {
+            /* G585 raises the pincers. G584 and G587 bring both
+             * opposing fingers inwards, crossing the lower shield. */
+            sy = side ? 1.59f : rear ? 1.48f : attack ? 0.84f : 0.87f;
+            dy = side ? 1 : rear ? 3 : attack ? 12 : 9;
+            if (side && v->x > 0) {
+                sy = 1.1f;
+                v->z += 3*px;
+            }
+            if (i >= 1873 && !side && !rear) {
+                shear = v->x > 0 ? -0.55f : 0.55f;
+                dx = -shear * (attack ? 33 : 29);
+                sx = 1.08f;
+            }
+        } else if (side) {
+            v->z += (i < 2725 ? 3 : 2)*px;
+        } else {
+            /* G586 shows a broader tail arch than G584. The G587
+             * venom bulb leans right over the open mouth. */
+            sx = rear ? 1.87f : attack ? 1.83f : 1.40f;
+            dx = rear ? 4 : 0;
+        }
+        v->x = sx*v->x + shear*v->z + dx*px;
+        v->y = sy*v->y + dy*px;
+        v->nx /= sx;
+        v->ny /= sy;
+        v->nz -= shear*v->nx;
+        left = fminf(left, v->x);
+        right = fmaxf(right, v->x);
+        back = fminf(back, v->z);
+        front = fmaxf(front, v->z);
+    }
+    /* DUNGEON.C G0243:673 gives C00 one full square. Keep the legs,
+     * tail and both claw tips clear of neighboring walls. */
+    const float sx = 0.98f/(right-left), sz = 0.98f/(front-back);
+    const float sy = (0.9f/82)*(attack ? 83 : rear ? 70 : 84)/1.8f;
+    for (unsigned i = 0; i < mesh->vertexCount; ++i) {
+        DM1ModernCreatureVertex *v = &mesh->vertices[i];
+        v->x = (v->x - (left+right)*0.5f)*sx;
+        v->y *= sy;
+        v->z = (v->z - (back+front)*0.5f)*sz;
+        v->nx /= sx;
+        v->ny /= sy;
+        v->nz /= sz;
+    }
+}
+
+/* G603/604 show the same dome above a moving root fan. Keep the shared
+ * Tripo offsets and Bob attack rig. Open the yellow collar to columns
+ * 10..47 and move the crown over its centre, near column 28. */
+static void screamer_pose(DM1ModernCreatureMesh *mesh)
+{
+    for (unsigned i = 0; i < mesh->vertexCount; ++i) {
+        DM1ModernCreatureVertex *v = &mesh->vertices[i];
+        if (v->material == 3) {
+            v->x *= 1.14f;
+            v->z *= 1.14f;
+            v->y = 1.22f + (v->y - 1.22f)*1.14f;
+            v->x -= 0.045f;
+        } else if (v->material) {
+            v->x -= 0.06f;
+        } else {
+            /* The roots branch out below row 41. Broaden the bend
+             * without moving the leading root tip off the floor. */
+            float t = v->y/0.55f;
+            if (t >= 1) continue;
+            float width = 1 + 0.28f*sinf(3.14159265f*t);
+            float slope = (0.28f*3.14159265f/0.55f)*cosf(3.14159265f*t);
+            v->nx /= width;
+            v->ny -= slope*v->x*v->nx;
+            v->x *= width;
+        }
+    }
+}
+
+/* G661 and G664 show the two crown points above the torn mantle.
+ * Adjust only the local copy of 23-lord-chaos.pipe. Each dark fray
+ * or wisp has 48 points. accent_crown starts at its left tip. */
+static void chaos_front(DM1ModernCreatureMesh *mesh, int attack)
+{
+    const DM1ModernCreatureVertex tip = mesh->vertices[2438];
+    const float bend = (1.8f - tip.y - 0.05f)/(tip.x*tip.x);
+    for (unsigned i = 442; i < mesh->vertexCount; ++i) {
+        DM1ModernCreatureVertex *v = &mesh->vertices[i];
+        if (i < 644 && v->y > 1) {
+            v->y = 1 + (v->y - 1)*0.90f;
+            v->ny /= 0.90f;
+        } else if ((i >= 980 && i < 1028) || (i >= 1508 && i < 1604)) {
+            v->y -= (i >= 1556 ? 0.28f : 0.14f)*(attack ? 0.65f : 1);
+        } else if (i >= 2438 && i < 2530) {
+            /* Apply the inverse transpose to the normals. */
+            v->y += 0.05f + bend*v->x*v->x;
+            v->nx = (v->nx - 2*bend*v->x*v->ny)/1.13f;
+            v->x *= 1.13f;
+        } else if (v->material == 3) {
+            v->y += 0.029f;
+        }
+    }
+}
+
+static unsigned chaos_slot(const DM1ModernCreatureVertex *v, unsigned index,
+                           int delta, int attack)
+{
+    /* G663 is entirely black, including the hem and every fold. */
+    if (!delta) return 2;
+    if (v->material == 3) return attack ? 5 : 4;
+    if (v->material == 1) {
+        if (index >= 2006 && index < 2102) return attack ? 6 : 1;
+        return v->ny > 0.48f ? 8 : v->ny < -0.5f ? 0 : 1;
+    }
+    if (v->material == 2) {
+        if (index < 644 || index >= 1604) return 2;
+        /* G661/662 have scattered flecks. G664 lights the outer tips
+         * in bright red. Map 0 sets 9/A to two deeper reds. */
+        if (attack) return fabsf(v->x) > 0.39f ? 4 : 3;
+        return v->ny > 0.80f ? 3 : v->ny > 0.57f ? 7 : 2;
+    }
+    if (attack && index >= 1604 && index < 1932 && fabsf(v->x) > 0.31f)
+        return v->nz > 0.35f ? 3 : 7;
+    /* The hanging front folds, bindings and collar catch more light
+     * than the panels behind them. */
+    if ((index >= 1864 && index < 1964) || index >= 2150) return 1;
+    return attack && index < 442 && fabsf(v->x) < 0.20f ? 2 : 0;
+}
+
+/* The Giggler's shared import has one material and independent
+ * corner colors. Choose one F31 palette band per triangle, so an
+ * interpolated UV never crosses into another part of the body. */
+static unsigned giggler_slot(const DM1ModernCreatureImport *model,
+                              unsigned first, int delta)
+{
+    float r = 0, g = 0, b = 0, forward = 0;
+    for (unsigned i = first; i < first + 3; ++i) {
+        const DM1ModernCreatureSurface *s = &model->surfaces[model->corners[i]];
+        r += s->baseColor[0];
+        g += s->baseColor[1];
+        b += s->baseColor[2];
+        forward += model->rest->vertices[model->rest->indices[i]].z;
+    }
+    if (b > r && b > g) return g > 0.45f ? 1 : 0;
+    if (g > r) return g > 0.49f ? 5 : 4;
+    if (delta && forward > (delta == 3 ? 0.53f : 1.14f)) return 6;
+    return r > 0.46f ? 3 : 2;
+}
+
+/* G590 and G592 bring the knees under the head, G591 opens the
+ * stride to the right. Blend over the hips in native 48-row units
+ * and use the inverse transpose for the same shear and taper. */
+static void giggler_fit(int delta, float *out, float *nx, float *ny)
+{
+    const float unit = 0.9f/82;
+    float row = 48 - out[1]/unit;
+    float t = fminf(1, fmaxf(0, (row - 20)/12));
+    float weight = t*t*(3 - 2*t);
+    float dw = -6*t*(1-t)/(12*unit);
+    float taper = delta == 3 ? 0 : -0.21f;
+    float shift = delta == 3 ? 6*unit : 0;
+    float sx = 1 + taper*weight;
+    *nx /= sx;
+    *ny -= *nx*(taper*out[0] + shift)*dw;
+    /* G592 shifts left to leave room for the painted shadow. */
+    out[0] = sx*out[0] + shift*weight - (delta == 0 ? 3 : 0)*unit;
+}
+
+/* 26-grey-lord.pipe and the part bounds in bake_dm1_bob_creatures.py.
+ * The 90 rows of G670 put the blue eyes at (28,10) and (34,10).
+ * Both hands reach the edges of the image, above the hanging cuffs.
+ * Keep the hem on the floor and transform the normals with the pose. */
+static void grey_lord_vertex(unsigned index, float *out, float *nx, float *ny, float nz)
+{
+    const float unit = 0.9f/82;
+    const int hand = index >= 1092 && index < 1778;
+    const int lapel = index >= 3541 && index < 3613;
+    const int eye = dm1_modern_creature_eye(26, index);
+    const int cuff = (index >= 2939 && index < 3027) ||
+                     (index >= 3205 && index < 3397);
+    float sx = 1, sy = 1;
+    if (hand) {
+        sx = 1.09f;
+        sy = 1.19f;
+        out[1] = (out[1] - 47*unit)*sy + 46*unit;
+        out[2] += 2*unit;
+    } else if (index < 2365) {
+        sx = eye ? 1.16f : 1.12f;
+        out[0] -= 0.5f*unit/sx;
+        if (index < 1910 || index >= 2153) out[1] += 2*unit;
+        if (eye) out[2] += unit;
+    } else if (cuff || (index >= 2767 && index < 2939)) {
+        sx = 1.13f;
+        if (cuff) out[1] -= 2*unit;
+    } else if (index < 2767) {
+        /* Raise the shoulder yoke into the cowl, leaving the belt fixed. */
+        sx = 1.06f;
+        if (out[1] > 45*unit) {
+            sy = 1.22f;
+            out[1] = (out[1] - 45*unit)*sy + 45*unit;
+        }
+    } else if ((index >= 3027 && index < 3149) ||
+               (index >= 3397 && index < 3541) || index >= 3653) {
+        sx = 1.06f;
+    } else if (lapel) {
+        out[2] += 0.4f*unit;
+    }
+    out[0] *= sx;
+    *nx /= sx;
+    *ny /= sy;
+
+    unsigned band;
+    if (index < 1778) band = 2;      /* Face and palms */
+    else if (eye) band = 3;
+    else if (index < 1910 || (index >= 2323 && index < 2365)) band = 4;
+    else if (index < 2323) band = 1; /* White hood and beard */
+    else if (index < 2939) band = 0; /* Grey robe and sleeves */
+    else if (index < 3149) band = 7; /* Cuffs and hem */
+    else if (index < 3205) band = 0; /* Collar */
+    else if (index < 3653) band = 5; /* Gold binding */
+    else band = 6;                   /* Belt, knot and cord */
+    float light = 0.55f*(*ny) + 0.72f*nz;
+    out[3] = (band%4 + 0.50f + 0.47f*light)/4;
+    float v = band == 5 && !lapel ? 0 : 1 - out[1]/(90*unit);
+    out[4] = (band/4 + 0.04f + 0.92f*v)/2;
+}
+
+/* 20-water-elemental.pipe has nine 42-vertex accent_drops
+ * after the three sets of crests and five jets. G652 shows a pair
+ * of dark splashes at the foot of the column, near (14,62) and
+ * (70,63). Reuse the two low drops hidden behind the column. */
+static void water_vertex(const DM1ModernCreatureVertex *v, unsigned index,
+                         int attack, float *out, float *nx, float *ny)
+{
+    const float unit = 0.9f/82;
+    const int left = index >= 1939 && index < 1981;
+    const int right = index >= 1855 && index < 1897;
+    if (!attack) {
+        /* The two ends of the G651 wash curl up from the floor. */
+        float edge = fmaxf(0, fabsf(out[0])-0.24f);
+        out[1] += edge*edge;
+        *nx -= 2*copysignf(edge, out[0])*(*ny);
+    }
+    const int splash = attack && (left || right);
+    if (splash) {
+        float slope = left ? -0.56f : 0.25f;
+        out[1] -= (left ? 19 : 17)*unit;
+        out[0] += (left ? -1 : 3)*unit + slope*(out[1] - 17*unit);
+        out[2] += 30*unit;
+        *ny -= slope*(*nx);
+    }
+    if (splash || v->material == 3) {
+        out[3] = 0.875f + 0.10f*v->ny;
+        out[4] = splash ? 0.75f : 0.25f;
+    } else {
+        /* The two shared currents span several periods. Leave a
+         * texel margin instead of clamping them to the first wave. */
+        out[3] = (v->material + (v->u + 6)/13)/4;
+        out[4] = (v->v + 5)/13;
+    }
+}
+
+/* G618 opens the left fork out to columns 2..20 above the coals.
+ * combine_black_flame in import_dm1_tripo_glb.py appends the nine
+ * sheets and hooks from details/11-black-flame.pipe. Lift the two
+ * left branches through the gap. Keep each root anchored and transform
+ * normals by the inverse transpose of the local stretch and shear. */
+static void flame_fork(unsigned index, float *out, float nx, float *ny)
+{
+    float rise, lean, root;
+    if (index >= 1574 && index < 1706) {
+        root = 20;
+        rise = index < 1640 ? 18.0f/53 : 3.0f/43;
+        lean = index < 1640 ? 0 : -8.0f/43;
+    } else if (index >= 2372 && index < 2444) {
+        root = 35;
+        rise = index < 2408 ? 18.0f/37 : 6.0f/27;
+        lean = index < 2408 ? -6.0f/37 : -6.0f/27;
+    } else return;
+    float h = out[1] - root*(0.99f/92);
+    if (h > 0) {
+        out[0] += lean*h;
+        out[1] += rise*h;
+        *ny = (*ny - lean*nx)/(1 + rise);
+    }
 }
 
 int csb_v22_shared_creature_build(int type, int delta, int attack,
@@ -81,52 +519,355 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     int asset = csb_v22_shared_creature_index(type);
     if (asset < 0 || !vertices || !vertex_count || delta < 0 || delta > 3 ||
         (attack != 0 && attack != 1)) return 0;
-    if (type == 8)
-        return rive_build(attack, vertices, capacity, vertex_count);
+    if (type == 1 || type == 3 || type == 8) {
+        const CSB_SlotMesh *model = type == 1 ? slime_devil :
+                                    type == 3 ? flying_eye : rive;
+        return slot_mesh_build(&model[attack], type, 0, vertices, capacity, vertex_count);
+    }
+    if (type == 4 || type == 16 || type == 22) {
+        int pose = delta & 1 ? 1 : delta == 0 ? 2 : attack ? 3 : 0;
+        const CSB_SlotMesh *model = type == 4 ? hellhound :
+                                    type == 16 ? ant_man : viper_demon;
+        return slot_mesh_build(&model[pose], type, 0, vertices, capacity, vertex_count);
+    }
+    if (type == 17) {
+        int pose = delta & 1 ? 1 : delta == 2 && attack ? 2 : 0;
+        return slot_mesh_build(&muncher[pose], type, delta == 0, vertices, capacity, vertex_count);
+    }
+    /* ReDMCSB DUNVIEW.C G0219:1640-1642 and F0115:5321-5346.
+     * Side and rear take precedence over G626, G630 and G634. */
+    if ((type == 13 || type == 14 || type == 15) && delta != 2) attack = 0;
+    /* DUNGEON.C G0243:730 (0x0038) gives the same precedence to
+     * G662 and G663. F0115:5465-5466 reflects the profile at delta 1
+     * and honors the explicit flip on G664. */
+    /* G0243:673 (0x623D) uses G585 and G586 before G587.
+     * F0115:5465-5468 also allows front and attack flips. */
+    if ((type == 0 || type == 23) && delta != 2) attack = 0;
+    /* G0243:680 (0x6198) selects only G590, G591 and G592.
+     * G590 plants the right foot. G591 and G592 plant the left.
+     * Use the two Bob stride endpoints of the shared import. */
+    const DM1ModernCreatureImport *giggler = NULL;
+    float phase = 0;
+    if (type == 2) {
+        giggler = dm1_modern_creature_import(type);
+        if (!giggler || !giggler->rest || !giggler->corners || !giggler->surfaces) return 0;
+        attack = 0;
+        phase = delta == 2 ? 1.5707963f : -1.5707963f;
+    }
+    if ((type == 0 || type == 2 || type == 13 || type == 23) && delta == 1) delta = 3;
+    /* DUNVIEW.C G0219:1633, F0115:5321-5346 and DUNGEON.C G0243:685.
+     * Screamer has no side or rear view, including during attacks. */
+    if (type == 6) delta = 2;
+    /* G0243:699,719 (0x0225) select only G617/618 or G651/652.
+     * The viewport applies the separate reflection bit. */
+    if (type == 11 || type == 20) delta = 2;
+    /* G0243:733 gives C26 GraphicInfo 0. F0115:5321-5346
+     * selects G670 in every direction, including on attack. */
+    if (type == 26) { delta = 2; attack = 0; }
     cs = cosine[delta];
     sn = sine[delta];
     mesh = (DM1ModernCreatureMesh *)malloc(sizeof(*mesh));
     if (!mesh) return 0;
-    if (!dm1_modern_creature_mesh_build_pose(type, 0, (float)attack, mesh) ||
+    int built = type == 13 && delta != 2
+        ? dm1_modern_couatl_mesh(delta ? DM1_COUATL_PROFILE : DM1_COUATL_REAR, 0, mesh)
+        : dm1_modern_creature_mesh_build_pose(type, phase, (float)attack, mesh);
+    if (!built || (giggler && (giggler->rest->indexCount != mesh->indexCount ||
+                               mesh->indexCount % 3)) ||
         mesh->indexCount > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
         capacity < (size_t)mesh->indexCount * 8u) {
         free(mesh);
         return 0;
     }
+    if (type == 0) {
+        if (mesh->vertexCount != 2860) { free(mesh); return 0; }
+        scorpion_pose(mesh, delta, attack);
+    }
+    if (type == 11 && mesh->vertexCount != 2804) { free(mesh); return 0; }
+    if (type == 20 && mesh->vertexCount != 2809) { free(mesh); return 0; }
+    if (type == 26 && mesh->vertexCount != 3931) { free(mesh); return 0; }
+    if (type == 6) screamer_pose(mesh);
+    if (type == 23 && delta == 2) {
+        if (mesh->vertexCount != 2782) { free(mesh); return 0; }
+        chaos_front(mesh, attack);
+    }
+    const int casting = type == 14 && attack;
+    unsigned shared_count = mesh->indexCount;
+    if (casting) {
+        /* bake_dm1_bob_creatures.py vexirk_visibility stops at light_cast.
+         * Replace the four trailing light parts in G630 only. */
+        const unsigned body = sizeof(dm1_modern_vexirk_visibility[0]) /
+                              sizeof(dm1_modern_vexirk_visibility[0][0]);
+        while (shared_count && mesh->indices[shared_count-1] >= body) --shared_count;
+        const size_t count = shared_count + 3u * (sizeof(vexirk_cast_faces) /
+                                                  sizeof(vexirk_cast_faces[0]));
+        if (!shared_count || shared_count % 3 || shared_count == mesh->indexCount ||
+            count > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES || capacity < count*8u) {
+            free(mesh);
+            return 0;
+        }
+    }
     /* The nominal Mummy reference is 82 pixels for 0.9 scene units. */
-    const float scale = (0.9f * shared_creatures[asset].height / 82.0f) / 1.8f;
-    /* F31 M618+4/5, +33/34 and +67/68 have distinct
+    float scale = (0.9f * shared_creatures[asset].height / 82.0f) / 1.8f;
+    if (type == 0) scale = 1;
+    /* F31 M618+33/34 and +67/68 have distinct
      * front and attack heights. */
-    const float rise = type == 1 ? (attack ? 67.0f/64.0f : 1.0f) :
-                       type == 11 ? (attack ? 99.0f/80.0f : 1.0f) :
+    /* ReDMCSB DUNVIEW.C G0219:1641, F0115:5319-5394. F31E/J
+     * G627..629 are 49 px high. G630 reaches 56 with raised sparks.
+     * The shared builder normalizes each pose independently. */
+    float rise = type == 11 ? (attack ? 1.0f : 73.0f/92.0f) :
+                       type == 14 && attack ? 56.0f/49.0f :
                        type == 20 ? (attack ? 1.0f : 26.0f/80.0f) : 1.0f;
-    for (unsigned i = 0; i < mesh->indexCount; ++i) {
+    float stretch = 1, centre = 0, lift = 0;
+    if (giggler || type == 6 || type == 11 || type == 13 || type == 20 || type == 23) {
+        /* F31E/J G603/604 keep their normal scale. Leave 0.01 at the
+         * ceiling for taller actors. G623..626 leave 9/5/0/5 rows of
+         * shadow below the body and G624 spans a full square.
+         * DUNVIEW.C G0219:1650 and M618+77 select G661..664. Use the
+         * decoded F31 dimensions, including the 97-row G661. */
+        const float unit = 0.99f/shared_creatures[asset].height;
+        float width, left = INFINITY, right = -INFINITY;
+        if (type == 13 || type == 23) scale = 0.99f/1.8f;
+        if (giggler) {
+            /* G591 stretches the lifted heel to the opposite edge
+             * from the claw. G590 and G592 share a tighter stance. */
+            width = (delta == 3 ? 47 : 42)*(0.9f/82);
+        } else if (type == 6) {
+            width = (attack ? 60 : 61)*(0.9f/82);
+        } else if (type == 11) {
+            /* The last seven rows of G617 and G618 are clear. Keep
+             * the coals on the ground and the tips below the ceiling. */
+            scale = 0.99f/1.8f;
+            width = (attack ? 64 : 53)*(0.99f/92);
+        } else if (type == 20) {
+            /* The shared builder normalizes each pose by height.
+             * G651 spans 95 pixels, G652 spans 85. Constrain the
+             * resting fan to one square, leaving room at both edges. */
+            width = attack ? 85*(0.9f/82) : 0.98f;
+        } else if (type == 13) {
+            const int rows = attack ? 90 : delta == 3 ? 93 : 96;
+            const int shadow = attack || delta == 3 ? 5 : delta == 2 ? 9 : 0;
+            rise = (rows - shadow)/96.0f;
+            lift = shadow * unit;
+            width = delta == 3 ? 0.98f : 64 * unit;
+        } else {
+            rise = (attack ? 95 : delta == 3 ? 94 : delta == 0 ? 96 : 97)/97.0f;
+            width = (attack ? 59 : delta == 2 ? 54 : 64)*unit;
+        }
+        for (unsigned i = 0; i < mesh->vertexCount; ++i) {
+            const DM1ModernCreatureVertex *v = &mesh->vertices[i];
+            float x = scale * (cs*v->x + sn*v->z);
+            left = fminf(left, x);
+            right = fmaxf(right, x);
+        }
+        if (!(right > left)) { free(mesh); return 0; }
+        centre = 0.5f * (left + right);
+        stretch = width / (right - left);
+    }
+    if (type == 15) {
+        /* Both shared poses span 1.8 units. F31E/J G631..634 use
+         * 59/43/58/67 rows, including a distinct rear height. */
+        const float heights[] = {58, 43, 59, 43};
+        rise = (attack ? 67.0f : heights[delta]) / shared_creatures[asset].height;
+    }
+    unsigned giggler_band = 0;
+    const int reverse = giggler && delta == 0;
+    for (unsigned i = 0; i < shared_count; ++i) {
         const unsigned index = mesh->indices[i];
         if (index >= mesh->vertexCount) { free(mesh); return 0; }
         const DM1ModernCreatureVertex *v = &mesh->vertices[index];
-        float *out = vertices + (size_t)i * 8u;
+        /* G592 keeps the high elbow on the viewer's right as in
+         * G590. Reflect the rear stance and preserve winding. */
+        unsigned corner = reverse ? i - i%3 + (2 - i%3) : i;
+        float *out = vertices + (size_t)corner * 8u;
         if (v->material >= 4 || !isfinite(v->u) || !isfinite(v->v)) {
             free(mesh);
             return 0;
         }
-        out[0] = scale * (cs*v->x + sn*v->z);
-        out[1] = scale * v->y * rise;
+        out[0] = (scale * (cs*v->x + sn*v->z) - centre) * stretch;
+        out[1] = scale * v->y * rise + lift;
         out[2] = scale * (-sn*v->x + cs*v->z);
-        out[3] = (v->material*144.0f + 1.5f +
+        unsigned material = v->material;
+        if (type == 14) {
+            /* F31E/J G627 and G630 retain red eyes (8). Only the
+             * sparks use yellow (11) in the shared light slot.
+             * bake_dm1_bob_creatures.py vexirk_eye_light requires
+             * light_eyes first, with 84 vertices. The accent hands
+             * are black at rest and red during the cast. */
+            if (material == 3 && index < 84) material = 1;
+            else if (material == 1 && !attack) material = 2;
+        }
+        out[3] = (material*144.0f + 1.5f +
                   141.0f*fminf(1, fmaxf(0, v->u))) / 576.0f;
         out[4] = (1.5f + 381.0f*fminf(1, fmaxf(0, v->v))) / 384.0f;
-        float nx = cs*v->nx + sn*v->nz;
+        if (type == 0) {
+            float ny = v->ny / sqrtf(v->nx*v->nx + v->ny*v->ny + v->nz*v->nz);
+            if (dm1_modern_scorpion_shell(type, index)) {
+                /* The shared shield, claws and plates carry different
+                 * UV scales. Keep shell tone on the local surface. */
+                float band = index >= 1873 ? 1 : 0;
+                out[3] = (band + 0.50f + 0.45f*ny)/4;
+                out[4] = 0.5f + 0.43f*sinf(2*v->u + 3*v->v);
+            } else if (material == 1) {
+                out[3] = 0.16f; /* amber pupils */
+            } else if (material == 3) {
+                out[4] = 0.125f;
+            } else if (attack && index >= 2813) {
+                out[3] = 0.875f;
+                out[4] = 0.625f + 0.30f*ny;
+            }
+        }
+        if (type == 6) {
+            /* G603/604 show yellow tips down to row 29. The dome occupies
+             * rows 0..23. Use matching UVs on its core and outer fronds. */
+            if (material == 3) {
+                out[4] = fminf(0.999f, fmaxf(0.001f, (v->y - 0.84f)/0.42f));
+            } else if (material) {
+                const float unit = 0.9f/82;
+                float u = (out[0]/unit + (attack ? 27 : 27.5f))/54;
+                float vcap = (60 - out[1]/unit)/26;
+                out[3] = (1 + attack + u)/4;
+                out[4] = fmaxf(0.001f, vcap);
+            }
+        }
+        if (type == 13 || type == 23) {
+            /* G662 shows the single red eye at column 42. The center
+             * of the G664 mask moves to 31 and the claws reach 37. */
+            if (type == 23) {
+                const float unit = 0.99f/97;
+                if (delta == 3 && index >= 2396)
+                    out[0] -= (index >= 2438 && index < 2530 ? 6 : 11)*unit;
+                if (attack && index >= 2396) out[0] += 2*unit;
+                if (attack && index >= 1964 && index < 2102)
+                    out[0] += 3*unit;
+            }
+            unsigned first = mesh->indices[i - i%3];
+            unsigned slot = type == 13 ? couatl_slot(mesh, i - i%3, delta, attack) :
+                chaos_slot(&mesh->vertices[first], first, delta, attack);
+            out[3] = (slot%4 + 0.5f) / 4;
+            out[4] = (slot/4 + 0.5f) / 3;
+        }
+        if (giggler) {
+            const DM1ModernCreatureSurface *s = &giggler->surfaces[giggler->corners[i]];
+            if (i%3 == 0) giggler_band = giggler_slot(giggler, i, delta);
+            if (giggler_band == 6) {
+                /* Map the eyes, mouth and tongue across UV seams. */
+                float x = 48*v->x/1.8f, y = 48 - 48*v->y/1.8f;
+                if (delta == 3) {
+                    /* G591 has one lower eye, on the near cheek. */
+                    x = fminf(0, 48*v->z/1.8f - 12);
+                    y -= 1.5f;
+                }
+                out[3] = (432 + 14*fminf(10,fmaxf(-10,x)))/576;
+                out[4] = (288 + 9*fminf(10,fmaxf(-10,y - 17)))/384;
+            } else {
+                out[3] = (144*(giggler_band%4) + 1.5f + 141*s->u)/576;
+                out[4] = (192*(giggler_band/4) + 1.5f + 189*s->v)/384;
+            }
+        }
+        if (type == 14 && material == 0) {
+            /* 14-vexirk.pipe body_robe and body_sash (Bob parts 437/438).
+             * The shared cylindrical V is 1.5 times rest height. Undo
+             * that repeat before clamping so the cast keeps its belt.
+             * Other cloth, including the low cuffs, samples plain grey. */
+            float height = index >= 1693 && index < 2335 ?
+                           v->v / (1.5f * 1.8f) : 1.0f;
+            out[4] = (1.5f + 381.0f*height) / 384.0f;
+            /* A rear seam triangle must never interpolate across the
+             * front knot. Both edges of the band are identical. */
+            if (i % 3 == 2) {
+                float *a = out - 16, *b = out - 8;
+                if (fmaxf(a[3], fmaxf(b[3], out[3])) -
+                    fminf(a[3], fminf(b[3], out[3])) > 0.125f)
+                    a[3] = b[3] = out[3] = 1.5f / 576.0f;
+            }
+        }
+        float nx = (cs*v->nx + sn*v->nz) / stretch;
         float ny = v->ny / rise;
         float nz = -sn*v->nx + cs*v->nz;
+        if (reverse) {
+            out[0] = -out[0];
+            nx = -nx;
+        }
+        if (giggler) giggler_fit(delta, out, &nx, &ny);
+        if (type == 11) {
+            /* The shared shell, coals, tongues and smoke interpolate
+             * across the heat ramp. Offset the bands along each curl. */
+            static const float heat[] = {0.06f,0.96f,0.89f,0.45f};
+            out[2] *= stretch;
+            nz /= stretch;
+            if (attack) flame_fork(index, out, nx, &ny);
+            float bend = sinf(27*v->x + 12*v->z + 11*v->y);
+            out[3] = heat[material] + 0.035f*bend;
+            out[4] = (attack + 0.05f + 0.9f*v->y/1.8f + 0.04f*bend)*0.5f;
+        }
+        if (type == 20) {
+            /* Preserve the shallow fan and round column in depth. */
+            out[2] *= stretch;
+            nz /= stretch;
+            water_vertex(v, index, attack, out, &nx, &ny);
+        }
+        if (type == 26) grey_lord_vertex(index, out, &nx, &ny, nz);
+        if (casting) {
+            /* F31E/J G630 spans columns 10..55 and rows 8..21 in red.
+             * The right hand reaches further. Move its cuff with it. */
+            const float unit = 0.9f/82;
+            if (v->material == 1) {
+                /* Preserve the half-span of 23 pixels about column 33.
+                 * The shared fingertips reach 18.375 from center. */
+                const float sx = 1.68f, sy = 1.50f;
+                out[0] = sx*out[0] + copysignf(1, out[0])*(23 - 18.375f*sx)*unit + unit;
+                out[1] = (out[1] - 42*unit)*sy + 41.7f*unit;
+                out[2] += unit;
+                nx /= sx;
+                ny /= sy;
+            } else if (out[0] > 0 && ((index >= 2335 && index < 2779) ||
+                       (index >= 3465 && index < 3545) || index >= 3723)) {
+                /* 14-vexirk.pipe sleeves, cuff, lining and welt. */
+                out[0] *= 1.12f;
+                nx /= 1.12f;
+            }
+        }
         float length = sqrtf(nx*nx + ny*ny + nz*nz);
         if (!(length > 0) || !isfinite(length)) { free(mesh); return 0; }
         out[5] = nx / length;
         out[6] = ny / length;
         out[7] = nz / length;
     }
-    *vertex_count = (int)mesh->indexCount;
+    if (casting) {
+        const CSB_SlotMesh arcs = SLOT_MESH(vexirk_cast);
+        int arc_count;
+        if (!slot_mesh_build(&arcs, type, 0, vertices + shared_count*8u,
+                             capacity - shared_count*8u, &arc_count)) {
+            free(mesh);
+            return 0;
+        }
+        shared_count += arc_count;
+    }
+    *vertex_count = (int)shared_count;
     free(mesh);
     return 1;
+}
+
+void csb_v22_vexirk_fit_cast(float *vertices, int count)
+{
+    /* The hood occupies the inner 18 columns. Leave those undistorted
+     * and bend the extended arms and sparks progressively inward,
+     * mapping each outer tip to 0.01 short of the quarter-cell edge. */
+    const float unit = 0.9f/82, hood = 9*unit;
+    const float k = 1/(0.24f - hood) - 1/(32*unit - hood);
+    for (int i = 0; i < count; ++i) {
+        float *v = vertices + i*8;
+        float offset = fabsf(v[0]) - hood;
+        if (offset <= 0) continue;
+        float divisor = 1 + k*offset;
+        v[0] = copysignf(hood + offset/divisor, v[0]);
+        /* The local horizontal scale is the reciprocal square. */
+        v[5] *= divisor*divisor;
+        float len = sqrtf(v[5]*v[5] + v[6]*v[6] + v[7]*v[7]);
+        v[5] /= len;
+        v[6] /= len;
+        v[7] /= len;
+    }
 }
 
 static float slime_noise(int x, int y, int period)
@@ -150,6 +891,192 @@ static float slime_field(float u, float v, int period)
     float bottom = slime_noise(ix, iy+1, period)*(1-a) +
                    slime_noise(ix+1, iy+1, period)*a;
     return top*(1-b) + bottom*b;
+}
+
+/* G617 has red only at its foot. G618 adds red inside the upper
+ * forks and two dark brown pixels at the red to brown transition.
+ * Sample the two poses in separate halves of the heat ramp. */
+static uint8_t flame_ink(float heat, float v)
+{
+    int attack = v >= 0.5f;
+    float y = (2*v - attack - 0.05f)/0.9f;
+    if (y < 0.16f) return heat > 0.77f ? 8 : 0;
+    if (y > 0.90f && !attack) return 0;
+    if (heat < (attack ? 0.24f : 0.28f)) return 0;
+    if (attack && y > 0.58f && heat > 0.59f && heat < 0.60f) return 3;
+    if (attack && y > 0.42f && heat > 0.60f) return 8;
+    if (heat > (attack ? 0.39f : 0.76f)) return 5;
+    return 12;
+}
+
+/* Use the two currents of dm1_modern_scene.c water_detail for both
+ * the F31 color bands and the slopes of the wet surface. */
+static float water_wave(float u, float v, float *slope)
+{
+    float a = 6.2831853f*(13*u - 6), b = 6.2831853f*(13*v - 5);
+    float h = a + 0.65f*sinf(b), k = b + 0.45f*sinf(2*a-b);
+    if (slope) {
+        float ch = cosf(h), ck = cosf(k), bend = 0.45f*cosf(2*a-b);
+        slope[0] = 0.19f*ch + 0.26f*bend*ck;
+        slope[1] = 0.13f*(1-bend)*ck + 0.1235f*cosf(b)*ch;
+    }
+    return 0.60f*sinf(h) + 0.40f*sinf(k);
+}
+
+/* The three water bands share their wave coordinates. Use the
+ * shared model's 0.9 relief and narrow the highlight on each crest.
+ * F31 supplies the colors. The surface roughness is an approximation. */
+int csb_v22_water_elemental_detail(uint8_t *detail, size_t capacity)
+{
+    if (!detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 144; ++x) {
+        float slope[2];
+        float wave = water_wave(x/143.0f, y/383.0f, slope);
+        float crest = fmaxf(0, wave - 0.60f);
+        float rough = 0.32f - 0.25f*(0.30f*wave + 1.35f*crest*crest);
+        float nx = -0.9f*slope[0], ny = -0.9f*slope[1];
+        float inv = 127.5f/sqrtf(1 + nx*nx + ny*ny);
+        uint8_t *p = detail + (y*576 + x)*4;
+        for (int m = 0; m < 3; ++m, p += 144*4) {
+            p[0] = (uint8_t)(128 + inv*nx);
+            p[1] = (uint8_t)(128 + inv*ny);
+            p[2] = (uint8_t)(128 + inv);
+            p[3] = (uint8_t)(255*rough + 0.5f);
+        }
+        /* The spray and thrown drops use their own curved normals.
+         * Their UVs select an ink by height, with no wave coordinates. */
+        p[0] = p[1] = 128;
+        p[2] = 255;
+        p[3] = y < 192 ? 72 : 54;
+    }
+    return 1;
+}
+
+/* G0219:1647 packs replacement ordinals 5 and 6 for inks 9 and 10.
+ * Sample the shared water_detail waves in the active CSB palette. */
+static uint8_t water_ink(int material, float u, float v)
+{
+    if (material == 3) {
+        if (v > 0.5f) return u < 0.52f ? 0 : 12;
+        return u < 0.50f ? 14 : 15;
+    }
+    float wave = water_wave(u, v, NULL);
+    if (wave > 0.98f) return 15;
+    if (material == 1) return wave < -0.5f ? 9 : 14;
+    if (wave > 0.76f) return 14;
+    return wave > (material == 2 ? 0.22f : -0.11f) ? 9 : 10;
+}
+
+/* G0219:1653 uses palette index 4 for transparency. Preserve the
+ * folds of the shared robe and keep gold separate from white trim. */
+static uint8_t grey_lord_ink(int band, float u, float v)
+{
+    float row = (v*2 - band/4 - 0.04f)*(90/0.92f);
+    switch (band) {
+    case 0:
+        u += (slime_field(u,v,41)-0.5f)*0.15f;
+        return u < 0.38f ? 1 : u < 0.77f ? 2 : 13;
+    case 1: return u < 0.58f ? 13 : 15;
+    case 2: return u < 0.41f ? 1 : u < 0.77f ? 3 : 5;
+    case 3: return 14;
+    case 4: return 10;
+    case 5:
+        /* A red stitch on the lapel below the belt and
+         * a second mark where the binding reaches the hem. */
+        if ((row >= 50 && row < 51) || row > 85) return 8;
+        return u < 0.32f ? 1 : 11;
+    case 6: return u < 0.61f ? 3 : u < 0.85f ? 5 : 9;
+    default: return u < 0.30f ? 0 : u < 0.65f ? 13 : 15;
+    }
+}
+
+/* G0219:1629 and M618+6 give G590..592. The clear index is B.
+ * Use the shared contrast atlas for the cyan/blue arms, brown hide
+ * and green legs. Keep the paired pupils clear of the skin grain. */
+static uint8_t giggler_ink(int x, int y)
+{
+    if (x >= 288 && y >= 192) {
+        float u = (x - 432)/14.0f, v = 17 + (y - 288)/9.0f;
+        float dx = fabsf(u) - 4.1f, dy = v - 14.3f;
+        float eye = dx*dx + dy*dy;
+        if (eye < 1.35f) return 0;
+        if (eye < 4.0f) return dy < -0.65f ? 15 : 13;
+        if (fabsf(u) < 4.8f && fabsf(v - 19.1f + 0.04f*u*u) < 0.78f) return 0;
+        if (v >= 19.1f && v < 22 && fabsf(u + 0.45f*(v - 19)) < 0.97f) return 8;
+        return fabsf(u) + 0.5f*fabsf(v-16) < 7 ? 5 : 3;
+    }
+    static const uint8_t tones[] = {14,4,3,5,6,7};
+    unsigned slot = 4*(y/192) + x/144;
+    const int size = DM1_MODERN_CREATURE_ATLAS_SIZE;
+    int sample = ((y%192)*size/192)*size + (x%144)*size/144;
+    int contrast = dm1_modern_giggler_detail[sample];
+    return tones[(slot & ~1u) + (contrast > (slot & 1 ? 114 : 142))];
+}
+
+/* G584..587 show yellow ridges over a gold and brown shell. Cyan
+ * and blue highlights run across the claws and the tail plates.
+ * G587 adds short grey marks on the sting and beside the fangs. */
+static uint8_t scorpion_ink(int band, float u, float v)
+{
+    if (band == 2) return 0;
+    if (band == 3) return v < 0.25f ? 15 : v < 0.5f ? 12 : v < 0.75f ? 1 : 2;
+    float grain = slime_field(u,v*0.65f,10);
+    float ridge = u + (grain-0.5f)*0.17f;
+    if (band == 1 && grain > 0.79f && u > 0.45f)
+        return grain > 0.88f ? 4 : 14;
+    if (ridge < 0.08f) return 0;
+    return ridge < 0.30f ? 3 : ridge < 0.50f ? 5 : ridge < 0.74f ? 9 : 11;
+}
+
+/* G584..587 imply polished claw ridges and a darker, rougher
+ * underside. Leave the eye sockets, fangs and sting smooth. */
+int csb_v22_scorpion_detail(uint8_t *detail, size_t capacity)
+{
+    if (!detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
+        float nx = 0, ny = 0, rough = x < 432 ? 0.26f : 0.34f;
+        if (x < 288) {
+            float u = (x%144)/143.0f, v = y/383.0f;
+            float rib = 28*u + 1.4f*sinf(9*v);
+            float strength = x < 144 ? 0.06f : 0.12f;
+            nx = strength*cosf(rib);
+            ny = 0.45f*nx*cosf(9*v);
+            rough = 0.58f - 0.28f*u + 0.04f*sinf(rib);
+        }
+        float inv = 1.0f/sqrtf(nx*nx + ny*ny + 1);
+        size_t i = ((size_t)y * 576 + x)*4;
+        detail[i] = (uint8_t)(128 + 127*nx*inv);
+        detail[i+1] = (uint8_t)(128 + 127*ny*inv);
+        detail[i+2] = (uint8_t)(128 + 127*inv);
+        detail[i+3] = (uint8_t)(255*rough + 0.5f);
+    }
+    return 1;
+}
+
+/* G603 has thirteen small black gaps in its green surface. In G604
+ * they widen and a fourteenth opens on the left. Measure their centres
+ * in native columns and rows, relative to the 60-row frame. */
+static uint8_t screamer_ink(int band, float u, float v)
+{
+    if (band == 0) {
+        /* Rest-space cylindrical UVs keep the bark on the moving roots. */
+        float grain = slime_field(u + 0.008f*sinf(20*v), v*0.44f, 49);
+        return grain < 0.12f ? 12 : grain > 0.55f ? 5 : 3;
+    }
+    if (band == 3) return v > 0.38f ? 11 : 3;
+    const int attack = band == 2;
+    const float x = u*54 + 2.5f, y = v*26 - 0.5f;
+    static const float pores[][2] = {
+        {25,1}, {35,1}, {16.5f,5.5f}, {42.5f,5.5f}, {30,6.5f},
+        {19.5f,11}, {38,12}, {12.5f,13.5f}, {47,13.5f}, {25.5f,15.5f},
+        {18.5f,19.5f}, {33.5f,19.5f}, {41,19}, {8.5f,8.5f}
+    };
+    for (int i = 0; i < 13 + attack; ++i) {
+        float dx = x-pores[i][0], dy = y-pores[i][1];
+        if (dx*dx + dy*dy < (attack ? 2.45f : 0.70f)) return 0;
+    }
+    float grain = slime_field(u, v*0.48f, 60);
+    return grain > 0.84f ? 4 : grain > 0.53f ? 7 : 6;
 }
 
 /* Rest-space streaks follow the shell UVs authored for the shared Oitu.
@@ -192,6 +1119,204 @@ int csb_v22_oitu_detail(uint8_t *detail, size_t capacity)
     return 1;
 }
 
+/* ReDMCSB DUNVIEW.C G0219:1641, F0115:5319-5394. F31E/J G627
+ * rows 29/30 are yellow over tan, with the right-hand knot and ends
+ * spanning rows 28..35. G628/629 continue the band alone. G630 adds
+ * seven rows above it. Measure from the hem in both poses. */
+static int vexirk_tie(float u, float v)
+{
+    float row = 49.0f * (1.8f - 1.8f*v) / (1.8f - 0.035f);
+    /* Waist radius ~8 source pixels, circumference ~50. */
+    float arc = (u - 0.5f) * 50.0f;
+    if (row >= 28 && row < 32 && fabsf(arc - 3.5f) < 1.4f) return 11;
+    if (row >= 31 && row < 36 && fabsf(arc - 3.5f) < 0.55f) return 11;
+    if (row >= 31 && row < 35 && fabsf(arc - 5.2f - 0.22f*(row-31)) < 0.55f)
+        return row < 32 ? 10 : 11;
+    if (row >= 29 && row < 31) return row < 30 ? 11 : 10;
+    return 1;
+}
+
+/* F31 G627-630 show a grey robe and a yellow woven sash. The
+ * source colors define their borders. The weave is a Modern material
+ * interpretation in the robe's rest-space UVs. */
+int csb_v22_vexirk_detail(uint8_t *detail, size_t capacity)
+{
+    if (!detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
+        int slot = x / 144;
+        float nx = 0, ny = 0;
+        float rough = slot == 1 ? 0.34f : slot == 2 ? 0.70f : 0.28f;
+        if (slot == 0) {
+            float u = (x - 1.0f) / 141.0f, v = (y - 1.0f) / 381.0f;
+            int sash = vexirk_tie(u, v) != 1;
+            float warp = 6.2831853f * 32.0f * u;
+            float weft = 6.2831853f * 96.0f * v;
+            float crossing = cosf(warp * 0.5f) * cosf(weft * 0.5f);
+            nx = (sash ? 0.09f : 0.14f) * sinf(warp) * (0.75f + 0.25f*crossing);
+            ny = (sash ? 0.09f : 0.14f) * sinf(weft) * (0.75f - 0.25f*crossing);
+            rough = (sash ? 0.48f : 0.82f) + 0.025f*crossing;
+        }
+        float inv = 1.0f / sqrtf(1 + nx*nx + ny*ny);
+        size_t i = ((size_t)y * 576 + x)*4;
+        detail[i] = (uint8_t)(128 + 127*nx*inv);
+        detail[i+1] = (uint8_t)(128 + 127*ny*inv);
+        detail[i+2] = (uint8_t)(128 + 127*inv);
+        detail[i+3] = (uint8_t)(255*rough + 0.5f);
+    }
+    return 1;
+}
+
+/* Infer a damp, uneven membrane from the mottled green in G588-589.
+ * The edged horns and the inside of the mouth scatter more light. */
+int csb_v22_slime_devil_detail(uint8_t *detail, size_t capacity)
+{
+    static const float roughness[] = {
+        0.27f, 0.33f, 0.29f, 0.78f, 0.47f, 0.57f, 0.61f, 0.53f
+    };
+    if (!detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
+        int slot = (y/192)*4 + x/144;
+        float nx = 0, ny = 0, rough = roughness[slot];
+        if (slot < 3) {
+            float u = (x%144)/143.0f, v = (y%192)/191.0f;
+            float h = slime_field(u,v,36);
+            nx = 0.78f*(h - slime_field(u + 0.01f,v,36));
+            ny = 0.78f*(h - slime_field(u,v + 0.01f,36));
+            rough += 0.14f*(slime_field(u,v,8) - 0.5f);
+        }
+        float inv = 1.0f/sqrtf(nx*nx + ny*ny + 1);
+        size_t i = ((size_t)y * 576 + x)*4;
+        detail[i] = (uint8_t)(128 + 127*nx*inv);
+        detail[i+1] = (uint8_t)(128 + 127*ny*inv);
+        detail[i+2] = (uint8_t)(128 + 127*inv);
+        detail[i+3] = (uint8_t)(255*rough + 0.5f);
+    }
+    return 1;
+}
+
+/* Infer a reflective cornea and shallow ridges in the red and
+ * brown membranes. G594/595 supply only the indexed colors. */
+int csb_v22_flying_eye_detail(uint8_t *detail, size_t capacity)
+{
+    static const float roughness[] = {
+        0.41f, 0.59f, 0.54f, 0.46f, 0.30f, 0.18f,
+        0.31f, 0.19f, 0.23f, 0.20f, 0.58f, 0.66f
+    };
+    if (!detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
+        int slot = (y/128)*4 + x/144;
+        float nx = 0, ny = 0, rough = roughness[slot];
+        if (slot == 3 || slot == 10) {
+            float u = (x%144)/143.0f, v = (y%128)/127.0f;
+            float fold = sinf(148*u + 7*cosf(13*v + 5*u));
+            nx = 0.13f*fold;
+            ny = 0.08f*fold*sinf(13*v + 5*u);
+            rough += 0.05f*fold;
+        }
+        float inv = 1.0f/sqrtf(nx*nx + ny*ny + 1);
+        size_t i = ((size_t)y * 576 + x)*4;
+        detail[i] = (uint8_t)(128 + 127*nx*inv);
+        detail[i+1] = (uint8_t)(128 + 127*ny*inv);
+        detail[i+2] = (uint8_t)(128 + 127*inv);
+        detail[i+3] = (uint8_t)(255*rough + 0.5f);
+    }
+    return 1;
+}
+
+/* F31 has indexed colors only. Approximate coarse fur with sweeping
+ * grooves along the coat and mane. Keep the eyes and fangs smooth. */
+int csb_v22_hellhound_detail(uint8_t *detail, size_t capacity)
+{
+    static const float roughness[] = {
+        0.76f, 0.63f, 0.18f, 0.32f, 0.55f, 0.29f, 0.83f, 0.40f
+    };
+    if (!detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
+        int slot = (y/192)*4 + x/144;
+        float nx = 0, ny = 0, rough = roughness[slot];
+        if (slot == 0 || slot == 1 || slot == 4) {
+            float u = (x%144)/143.0f, v = (y%192)/191.0f;
+            float grain = sinf(300*u + 140*v + 6*sinf(16*v + 9*u));
+            nx = 0.16f*grain;
+            ny = 0.09f*grain + 0.07f*cosf(130*v + 27*u);
+            rough += 0.08f*grain;
+        }
+        float inv = 1.0f/sqrtf(nx*nx + ny*ny + 1);
+        size_t i = ((size_t)y * 576 + x)*4;
+        detail[i] = (uint8_t)(128 + 127*nx*inv);
+        detail[i+1] = (uint8_t)(128 + 127*ny*inv);
+        detail[i+2] = (uint8_t)(128 + 127*inv);
+        detail[i+3] = (uint8_t)(255*rough + 0.5f);
+    }
+    return 1;
+}
+
+/* G635-638 provide indexed color only. Estimate a glossy eye, satin
+ * carapace, matte joints and open wood grain. Use a subtle local
+ * normal variation on the shell and a stronger grain on the club. */
+int csb_v22_ant_man_detail(uint8_t *detail, size_t capacity)
+{
+    static const float roughness[] = {
+        0.39f, 0.56f, 0.71f, 0.35f, 0.19f, 0.31f,
+        0.79f, 0.66f, 0.83f, 0.40f, 0.71f, 0.71f
+    };
+    if (!detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
+        int slot = (y/128)*4 + x/144;
+        float u = (x%144)/143.0f, v = (y%128)/127.0f;
+        float nx = 0, ny = 0, rough = roughness[slot];
+        if (slot == 6 || slot == 7 || slot == 8) {
+            float grain = sinf(162*u + 3*sinf(9*v + 16*u));
+            nx = 0.18f*grain;
+            ny = 0.03f*cosf(73*v + 16*u);
+            rough += 0.05f*grain;
+        } else if (slot == 0 || slot == 1 || slot == 3) {
+            float crease = sinf(116*v + 2.7f*cosf(22*u));
+            nx = 0.035f*cosf(89*u + 18*v);
+            ny = 0.074f*crease;
+            rough += 0.035f*crease;
+        }
+        float inv = 1.0f/sqrtf(nx*nx + ny*ny + 1);
+        size_t i = ((size_t)y * 576 + x)*4;
+        detail[i] = (uint8_t)(128 + 127*nx*inv);
+        detail[i+1] = (uint8_t)(128 + 127*ny*inv);
+        detail[i+2] = (uint8_t)(128 + 127*inv);
+        detail[i+3] = (uint8_t)(255*rough + 0.5f);
+    }
+    return 1;
+}
+
+static float rockpile_field(float u, float v, int nx, int ny);
+static float rockpile_height(int material, float u, float v);
+
+int csb_v22_viper_demon_detail(uint8_t *detail, size_t capacity)
+{
+    static const float roughness[] = {
+        0.49f, 0.53f, 0.32f, 0.58f, 0.43f, 0.46f,
+        0.40f, 0.18f, 0.27f, 0.30f, 0.38f, 0.32f
+    };
+    if (!detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
+        int slot = (y/128)*4 + x/144;
+        float nx = 0, ny = 0, rough = roughness[slot];
+        if (slot < 2 || (slot >= 4 && slot <= 6)) {
+            /* Offset adjacent rows of scales by half a pitch. */
+            float u = (x%144)/143.0f, v = (y%128)/127.0f;
+            float a = 38*u + 42*v, b = 38*u - 42*v;
+            nx = 0.08f*(sinf(a) + sinf(b));
+            ny = 0.09f*(sinf(a) - sinf(b));
+            rough += 0.039f*(cosf(a) + cosf(b));
+        }
+        float inv = 1.0f/sqrtf(nx*nx + ny*ny + 1);
+        size_t i = ((size_t)y * 576 + x)*4;
+        detail[i] = (uint8_t)(128 + 127*nx*inv);
+        detail[i+1] = (uint8_t)(128 + 127*ny*inv);
+        detail[i+2] = (uint8_t)(128 + 127*inv);
+        detail[i+3] = (uint8_t)(255*rough + 0.5f);
+    }
+    return 1;
+}
+
 int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
                                     uint8_t *rgba, size_t capacity)
 {
@@ -205,29 +1330,89 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
         int material = x / 144;
         float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
         float shade;
-        if (type == 8) {
-            /* The top row holds D/F/0/8. The lower row adds G608's
-             * yellow eyes (B) and grey particles (C). */
-            static const uint8_t lower[] = {11, 12, 0, 8};
-            int color = y < 192 ? shared_creatures[asset].colors[material]
-                                : lower[material];
+        if (type == 0 || type == 1 || type == 2 || type == 3 || type == 4 || type == 6 || type == 8 ||
+            type == 11 || type == 13 || type == 16 || type == 17 || type == 20 || type == 22 || type == 23 || type == 26 ||
+            (type == 14 && material == 0)) {
+            /* C03, C13, C16, C22 and C23 need two extra rows.
+             * C01, C04, C08 and C17 use one extra row each. */
+            static const uint8_t eye_lower[] = {11, 15, 7, 6, 13, 12, 5, 3};
+            static const uint8_t slime_lower[] = {9, 5, 12, 3};
+            static const uint8_t hound_lower[] = {1, 15, 3, 15};
+            static const uint8_t viper_lower[] = {9, 10, 8, 11, 15, 13, 1, 2};
+            static const uint8_t couatl_lower[] = {15, 3, 8, 11, 7, 10, 5, 0};
+            static const uint8_t chaos_lower[] = {8, 11, 13, 10, 2, 0, 0, 0};
+            static const uint8_t ant_lower[] = {8, 15, 3, 5, 12, 13, 0, 0};
+            static const uint8_t rive_lower[] = {11, 12, 0, 8};
+            static const uint8_t muncher_lower[] = {15, 11, 12, 13};
+            int row = y / (type == 3 || type == 13 || type == 16 || type == 22 || type == 23 ? 128 : 192);
+            int color = type == 0 ? scorpion_ink(material, u, v)
+                      : type == 2 ? giggler_ink(x, y)
+                      : type == 6 ? screamer_ink(material, u, v)
+                      : type == 11 ? flame_ink(x/575.0f, v)
+                      : type == 20 ? water_ink(material, u, v)
+                      : type == 26 ? grey_lord_ink(row*4 + material, u, v)
+                      : type == 14 ? vexirk_tie((x - 1.0f) / 141.0f,
+                                                (y - 1.0f) / 381.0f)
+                      : !row ? shared_creatures[asset].colors[material]
+                      : type == 1 ? slime_lower[material]
+                      : type == 3 ? eye_lower[(row - 1)*4 + material]
+                      : type == 4 ? hound_lower[material]
+                      : type == 22 ? viper_lower[(row - 1)*4 + material]
+                      : type == 23 ? chaos_lower[(row - 1)*4 + material]
+                      : type == 13 ? couatl_lower[(row - 1)*4 + material]
+                      : type == 16 ? ant_lower[(row - 1)*4 + material]
+                      : type == 8 ? rive_lower[material] : muncher_lower[material];
             size_t dst = ((size_t)y * 576u + x) * 4u;
-            for (int c = 0; c < 3; ++c)
-                rgba[dst+c] = (uint8_t)(palette[color][c] * (255.0f/63.0f));
+            if (type == 14 && material == 0 && y >= 98 && y <= 178) {
+                /* Reconstruct the narrow sash edges at subpixel scale.
+                 * The source row and arc coordinates remain unchanged. */
+                float u0 = (x - 1.0f)/141.0f, v0 = (y - 1.0f)/381.0f;
+                int inks[16], samples = 0;
+                for (int sy = 0; sy < 4; ++sy) for (int sx = 0; sx < 4; ++sx) {
+                    float du = ((sx + 0.5f)/4 - 0.5f) * 0.7f / 50.0f;
+                    float dv = ((sy + 0.5f)/4 - 0.5f) * 0.7f * 1.765f / (49*1.8f);
+                    inks[samples++] = vexirk_tie(u0 + du, v0 + dv);
+                }
+                for (int c = 0; c < 3; ++c) {
+                    int sum = 0;
+                    for (int k = 0; k < samples; ++k) sum += palette[inks[k]][c];
+                    rgba[dst+c] = (uint8_t)((sum/(float)samples)*(255.0f/63.0f));
+                }
+            } else if (type == 1 && row == 0 && material < 2) {
+                /* Blend green 6/7 and the mottled patches of A from the
+                 * active DAC. Keep B transparent in the source mask. */
+                v = y/191.0f;
+                float field = 0.18f*slime_field(u,v,8) +
+                              0.42f*slime_field(u,v,23) +
+                              0.40f*slime_field(u,v,47);
+                float fleck = fminf(1, fmaxf(0, (field - 0.43f)*2.85f));
+                for (int c = 0; c < 3; ++c) {
+                    float base = palette[color][c]*(0.67f + 0.33f*field);
+                    rgba[dst+c] = (uint8_t)((base*(1-fleck) +
+                        palette[10][c]*fleck)*(255.0f/63.0f));
+                }
+            } else {
+                for (int c = 0; c < 3; ++c)
+                    rgba[dst+c] = (uint8_t)(palette[color][c] * (255.0f/63.0f));
+            }
             rgba[dst+3] = 255;
             continue;
         }
-        if (type == 21) {
+        if (type == 7 && material < 2) {
+            /* The F31 C07 body is loose stone and split timber. The generic
+             * brick pattern creates visible courses on each boulder.
+             * Match the color variation to the periodic relief field. */
+            float height = rockpile_height(material, u, v);
+            float grain = 0.55f*rockpile_field(u, v, 31, 63) +
+                          0.45f*rockpile_field(u, v, 59, 127);
+            shade = material == 0 ? 0.72f + 0.36f*height + 0.12f*grain
+                                  : 0.72f + 0.40f*height + 0.08f*grain;
+        } else if (type == 14 && material == 1) {
+            shade = 1.0f;
+        } else if (type == 21) {
             /* F31 G653/G656 show the striped shell in indices 9 and 10.
              * Keep the active CSB palette and the shared rest-space streaks. */
             shade = material == 0 ? 0.82f + 0.18f*oitu_shell(u, v) : 0.96f;
-        } else if (type == 1) {
-            /* F31 C01 is a soft, mottled mass. Keep its active DAC
-             * colors while varying the surface without masonry seams. */
-            float field = 0.55f*slime_field(u,v,4) +
-                          0.30f*slime_field(u,v,8) +
-                          0.15f*slime_field(u,v,24);
-            shade = 0.78f + 0.24f*field;
         } else {
             float row = floorf(v*34.0f);
             float a = fabsf(sinf(3.14159265f * (u*23.0f + fmodf(row, 2.0f)*0.5f)));
@@ -311,9 +1496,10 @@ static float rockpile_height(int material, float u, float v)
     if (material == 0) {
         float coarse = rockpile_field(u, v, 5, 9);
         float fracture = fabsf(coarse - 0.5f);
-        return 0.48f*coarse + 0.28f*fracture +
-               0.16f*rockpile_field(u, v, 13, 27) +
-               0.06f*rockpile_field(u, v, 31, 63);
+        return 0.44f*coarse + 0.26f*fracture +
+               0.14f*rockpile_field(u, v, 13, 27) +
+               0.06f*rockpile_field(u, v, 31, 63) +
+               0.06f*rockpile_field(u, v, 59, 127);
     }
     if (material == 1) {
         const float tau = 6.28318530718f;

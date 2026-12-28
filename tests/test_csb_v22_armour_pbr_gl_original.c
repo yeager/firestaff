@@ -1,8 +1,11 @@
 /* Original F31 palette and armour aspects exercise the Modern GL material
  * path. The authored volume is independent of the original bitmap geometry. */
 #include "csb_v22_bob_creature.h"
+#include "csb_v22_coin.h"
+#include "csb_v1_fmtowns_graphics_dat.h"
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_fmtowns_mummy_material.h"
+#include "csb_v22_shared_creature.h"
 #include "csb_v22_gl_renderer.h"
 #include <SDL3/SDL.h>
 #define GL_GLEXT_PROTOTYPES
@@ -27,6 +30,96 @@ static unsigned char *read_file(const char *path, size_t *size)
     fclose(f); *size = (size_t)n; return p;
 }
 
+static int check_rockpile_surface(const uint8_t *graphics, size_t size,
+                                  const uint8_t palette[256][3])
+{
+    uint8_t source[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+    uint8_t *texture = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
+    int width, height, stone = 0, timber = 0, low = 255, high = 0, ok = 0;
+    if (!texture || !csb_v22_fmtowns_rockpile_aspect_build(
+            graphics, size, palette, CSB_V22_F31_ROCKPILE_FRONT,
+            source, sizeof(source), &width, &height) ||
+        width != 64 || height != 43 ||
+        !csb_v22_shared_creature_texture(7, palette, texture,
+                                         CSB_V22_SHARED_TEXTURE_BYTES)) goto done;
+    for (int i = 0; i < width*height; ++i) {
+        const uint8_t *p = source + i*4;
+        if (p[3]) {
+            int matches_stone = 1, matches_timber = 1;
+            for (int c = 0; c < 3; ++c) {
+                matches_stone &= abs((int)p[c] -
+                    (int)(palette[1][c]*(255.0f/63.0f))) <= 1;
+                matches_timber &= abs((int)p[c] -
+                    (int)(palette[12][c]*(255.0f/63.0f))) <= 1;
+            }
+            stone += matches_stone; timber += matches_timber;
+        }
+    }
+    for (int y = 0; y < CSB_V22_SHARED_TEXTURE_HEIGHT; ++y) {
+        for (int x = 0; x < 144; ++x) {
+            int value = texture[(y*CSB_V22_SHARED_TEXTURE_WIDTH+x)*4];
+            if (value < low) low = value;
+            if (value > high) high = value;
+        }
+        for (int c = 0; c < 3; ++c)
+            if (abs((int)texture[(y*CSB_V22_SHARED_TEXTURE_WIDTH)*4+c] -
+                    (int)texture[(y*CSB_V22_SHARED_TEXTURE_WIDTH+143)*4+c]) > 1)
+                goto done;
+    }
+    printf("F31 C07 source stone=%d timber=%d; relief color range=%d..%d\n",
+           stone, timber, low, high);
+    ok = stone > 0 && timber > 0 && high-low >= 8;
+done:
+    free(texture);
+    return ok;
+}
+
+/* Compare an orthographic projection of the 0.9-unit figure against
+ * G613-616 and G643-646 alpha. Include overhang outside the original source width. */
+static int bob_silhouette(const CSB_V22_MummyMesh *mesh,
+                             const unsigned char *source, int w, int h, int graphic)
+{
+    enum { W = 128, H = 96 };
+    unsigned char mask[H][W] = {{0}};
+    int overlap = 0, combined = 0;
+    if (w > W || h > H) return 0;
+    float scale = h / 0.9f;
+    for (int i = 0; i < mesh->quad_count; ++i) {
+        const CSB_V22_MummyMeshVertex *v = mesh->quads[i].vertices;
+        for (int k = 1; k <= 2; ++k) {
+            float ax = scale*(v[k].x-v[0].x), ay = scale*(v[0].y-v[k].y);
+            float bx = scale*(v[k+1].x-v[0].x), by = scale*(v[0].y-v[k+1].y);
+            float det = ax*by-ay*bx;
+            if (det == 0) continue;
+            for (int y = 0; y < h; ++y) {
+                float dy = y+0.5f-h+scale*v[0].y;
+                for (int x = 0; x < W; ++x) {
+                    float dx = x+0.5f-W/2-scale*v[0].x;
+                    float a = (dx*by-dy*bx)/det, b = (dy*ax-dx*ay)/det;
+                    if (a >= 0 && b >= 0 && a+b <= 1) mask[y][x] = 1;
+                }
+            }
+        }
+    }
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < W; ++x) {
+            int sx = x-(W-w)/2;
+            int solid = sx >= 0 && sx < w && source[(y*w+sx)*4+3];
+            /* G613-616 use black for the trailing shadows below the
+             * shoulders and for facial details above them. Match the
+             * cloth projection, keeping the dark eyes and mouth. */
+            if (solid && graphic < 617 && y > h/4) {
+                const unsigned char *color = source+(y*w+sx)*4;
+                if (color[0]+color[1]+color[2] < 90) solid = 0;
+            }
+            overlap += solid && mask[y][x];
+            combined += solid || mask[y][x];
+        }
+    }
+    printf("CSB G%d silhouette overlap=%d union=%d\n", graphic, overlap, combined);
+    return combined > 0 && overlap*100 >= combined*(graphic < 617 ? 80 : 65);
+}
+
 int main(int argc, char **argv)
 {
     enum { W = 160, H = 160 };
@@ -45,6 +138,7 @@ int main(int argc, char **argv)
     CSB_V22_DrawPacket *scene = calloc(1, sizeof(*scene));
     CSB_V22_WideDrawPacket *wide = calloc(1, sizeof(*wide));
     CSB_V22_ActorPacket *packet = calloc(1, sizeof(*packet));
+    CSB_V22_ActorPacket *side = calloc(1, sizeof(*side));
     CSB_V22_MummyMesh *mesh = malloc(sizeof(*mesh));
     SDL_Window *window = NULL;
     SDL_GLContext context = NULL;
@@ -59,15 +153,44 @@ int main(int argc, char **argv)
         }
         fclose(g); fclose(e);
     }
-    if (argc != 3 || !scene || !wide || !packet || !mesh ||
+    if (argc != 3 || !scene || !wide || !packet || !side || !mesh ||
         !(graphics = read_file(argv[1], &gs)) ||
         !(exe = read_file(argv[2], &es)) ||
-        !csb_v22_fmtowns_base_palette_rgb6(exe, es, 0, palette)) goto done;
+        !csb_v22_fmtowns_base_palette_rgb6(exe, es, 0, palette) ||
+        !check_rockpile_surface(graphics, gs, palette)) goto done;
     for (int a = 0; a < 4; ++a) {
+        static const int direction[] = {2, 3, 0, 2};
         if (!csb_v22_fmtowns_animated_armour_aspect_build(
                 graphics, gs, palette, (CSB_V22_F31_AnimatedArmourAspect)a,
                 source, sizeof(source), &width, &height) ||
-            width < 1 || height < 1) goto done;
+            width < 1 || height < 1 ||
+            !csb_v22_bob_creature_build(18, direction[a], a == 3, palette,
+                albedo, sizeof(albedo), NULL, 0, 0, 0, mesh) ||
+            !bob_silhouette(mesh, source, width, height, 643+a)) goto done;
+        if (a == 1) {
+            /* G644 row 83 separates the rear and leading boots. */
+            float feet[8];
+            if (width != 63 || height != 88 || !source[(83*width+17)*4+3] ||
+                !source[(83*width+29)*4+3]) goto done;
+            for (int x = 18; x < 29; ++x)
+                if (source[(83*width+x)*4+3]) goto done;
+            if (!csb_v22_actor_packet_from_mummy(mesh, 0, 0, side) ||
+                csb_v22_actor_contact_patches(side, feet) != 2 ||
+                feet[0]+feet[2] >= -0.15f || feet[4]-feet[6] <= -0.05f) goto done;
+        }
+        if (!csb_v22_fmtowns_mummy_aspect_build(
+                graphics, gs, palette, (CSB_V22_F31_MummyAspect)a,
+                source, sizeof(source), &width, &height) ||
+            width < 1 || height < 1 ||
+            !csb_v22_bob_creature_build(10, direction[a], a == 3, palette,
+                albedo, sizeof(albedo), source, width, height, 0, mesh) ||
+            !bob_silhouette(mesh, source, width, height, 613+a)) goto done;
+        if (a == 1) {
+            float feet[8];
+            if (!csb_v22_actor_packet_from_mummy(mesh, 0, 0, packet) ||
+                csb_v22_actor_contact_patches(packet, feet) != 2 ||
+                feet[0]+feet[2] >= feet[4]-feet[6]) goto done;
+        }
     }
     if (!csb_v22_bob_creature_build(18, 2, 0, (const uint8_t (*)[3])palette,
             albedo, sizeof(albedo), NULL, 0, 0, 0, mesh) ||
@@ -110,6 +233,149 @@ int main(int argc, char **argv)
     draw.detail_rgba = detail; draw.detail_size = sizeof(detail);
     if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
             projection, image, sizeof(image), W*4)) goto done;
+    /* A crowded scene must retain actors beyond the lighting budget.
+     * Place the first 31 outside the view and compare the last actor with
+     * the same scene without it. All use the original F31-derived armour. */
+    {
+        CSB_V22_GLActorDraw crowded[CSB_V22_GL_MAX_ACTORS];
+        CSB_V22_ActorPacket *outside = calloc(1, sizeof(*outside));
+        int visible = 0;
+        if (!outside || !csb_v22_actor_packet_from_mummy(mesh, 10.0f, 0, outside)) {
+            free(outside); goto done;
+        }
+        for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i) {
+            crowded[i] = draw;
+            crowded[i].packet = outside;
+            crowded[i].torch_light_intensity = 0.1f;
+        }
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, crowded,
+                CSB_V22_GL_MAX_ACTORS, projection, prior, sizeof(prior), W*4)) {
+            free(outside); goto done;
+        }
+        crowded[CSB_V22_GL_MAX_ACTORS - 1].packet = packet;
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, crowded,
+                CSB_V22_GL_MAX_ACTORS, projection, hostile, sizeof(hostile), W*4)) {
+            free(outside); goto done;
+        }
+        free(outside);
+        for (size_t i = 0; i < sizeof(prior); i += 4)
+            visible += memcmp(prior+i, hostile+i, 3) != 0;
+        if (visible < 20) {
+            fprintf(stderr, "Crowded scene lost its final actor: %d pixels\n", visible);
+            goto done;
+        }
+    }
+    /* A floor below an open pit must not receive the party-level actor's
+     * contact ellipse. A transparent actor isolates the contact pass. */
+    {
+        const float floor_projection[16] = {
+            1,0,0,0, 0,0,-0.5f,0, 0,1,0,0, 0,0,0,1
+        };
+        const float floor_vertices[24] = {
+            -2,0,-2,0.5f,0.5f,0,1,0,
+             2,0,-2,0.5f,0.5f,0,1,0,
+             0,0, 2,0.5f,0.5f,0,1,0
+        };
+        unsigned char transparent[CSB_V22_BOB_TEXTURE_BYTES] = {0};
+        CSB_V22_GLActorDraw invisible = draw;
+        invisible.rgba = transparent;
+        memcpy(scene->vertices, floor_vertices, sizeof(floor_vertices));
+        for (int level = 0; level >= -1; --level) {
+            for (int v = 0; v < 3; ++v) scene->vertices[v*8+1] = (float)level;
+            if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, NULL, 0,
+                    floor_projection, prior, sizeof(prior), W*4) ||
+                !csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &invisible, 1,
+                    floor_projection, hostile, sizeof(hostile), W*4)) goto done;
+            int changed_floor = 0;
+            for (size_t i = 0; i < sizeof(prior); i += 4)
+                changed_floor += memcmp(prior+i, hostile+i, 3) != 0;
+            if ((level == 0 && changed_floor < 20) ||
+                (level == -1 && changed_floor != 0)) {
+                fprintf(stderr, "Floor level %d: %d contact pixels\n", level, changed_floor);
+                goto done;
+            }
+        }
+        /* G644 viewed from above. Repeating the same transparent actor
+         * exhausts the contact budget, forcing the original single ellipse.
+         * The shader takes the maximum, so duplicates cannot darken it. */
+        memcpy(scene->vertices, floor_vertices, sizeof(floor_vertices));
+        invisible.packet = side;
+        invisible.dof_subject = 1;
+        CSB_V22_GLActorDraw full[CSB_V22_GL_MAX_ACTORS];
+        for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i) full[i] = invisible;
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, NULL, 0,
+                floor_projection, prior, sizeof(prior), W*4)) goto done;
+        for (int crowded = 0; crowded <= 1; ++crowded) {
+            if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, full,
+                    crowded ? CSB_V22_GL_MAX_ACTORS : 1,
+                    floor_projection, hostile, sizeof(hostile), W*4)) goto done;
+            int left = 0, gap = 0, right = 0;
+            for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
+                size_t k = (y*W+x)*4;
+                if (!memcmp(prior+k,hostile+k,3)) continue;
+                float px = (2*x+1)/(float)W-1;
+                if (px < -0.15f) ++left;
+                else if (px > -0.05f) ++right;
+                else ++gap;
+            }
+            printf("F31 G644 contact pixels, crowded=%d: %d/%d/%d\n",
+                   crowded, left, gap, right);
+            if (left < 10 || right < 10 || (crowded ? gap < 20 : gap != 0)) goto done;
+        }
+        /* The G503/G582 face is below the 0.015-tile contact cutoff.
+         * Move only its contact ellipse offscreen with an extra copy
+         * of one triangle outside the view. The coin must stay identical
+         * while the party-level floor around the rim loses the shadow. */
+        const float coin_projection[16] = {
+            12,0,0,0, 0,0,-0.5f,0, 0,-12,0,0, 0,0,0,1
+        };
+        /* Look down along -Y. Reverse the floor winding to match -Z up. */
+        memcpy(scene->vertices, floor_vertices+8, 8*sizeof(float));
+        memcpy(scene->vertices+8, floor_vertices, 8*sizeof(float));
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, NULL, 0,
+                coin_projection, image, sizeof(image), W*4)) goto done;
+        uint8_t metal[CSB_V22_CHEST_TEXTURE_BYTES], normals[sizeof(metal)];
+        CSB_V22_GLActorDraw coin = {0};
+        coin.packet = side;
+        coin.rgba = metal; coin.rgba_size = sizeof(metal);
+        coin.detail_rgba = normals; coin.detail_size = sizeof(normals);
+        coin.width = CSB_V22_CHEST_TEXTURE_WIDTH;
+        coin.height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+        coin.metallic = 0.8f;
+        for (int subtype = 6; subtype <= 8; ++subtype) {
+            CSB_V1_FmtownsItemDecodeReceipt receipt;
+            int silver = subtype == 7;
+            if (!csb_v1_fmtowns_graphics_decode_item(graphics, gs, silver ? 582 : 503,
+                    source, sizeof(source), &receipt) ||
+                receipt.width != (silver ? 9 : 10) || receipt.height != 4 ||
+                !csb_v22_f31_coin_build(subtype, side->vertices,
+                    (CSB_V22_ACTOR_PACKET_MAX_VERTICES-3)*8, &side->vertex_count) ||
+                !csb_v22_coin_textures(silver, palette, metal, normals, sizeof(metal)) ||
+                !csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &coin, 1,
+                    coin_projection, prior, sizeof(prior), W*4)) goto done;
+            float *extra = side->vertices + side->vertex_count*8;
+            memcpy(extra, side->vertices, 24*sizeof(float));
+            for (int i = 0; i < 3; ++i) extra[i*8] += 3;
+            side->vertex_count += 3;
+            if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &coin, 1,
+                    coin_projection, hostile, sizeof(hostile), W*4)) goto done;
+            int visible = 0, face = 0, floor = 0;
+            for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
+                int k = (y*W+x)*4;
+                int dx = x-W/2, dy = y-H/2, r2 = dx*dx+dy*dy;
+                int delta = (int)hostile[k]-prior[k];
+                if (r2 < 28*28) {
+                    visible += memcmp(hostile+k, image+k, 3) != 0;
+                    face += memcmp(hostile+k, prior+k, 3) != 0;
+                }
+                if (r2 > 48*48 && delta > 1) ++floor;
+            }
+            printf("F31 coin %d visible=%d contact changes: face=%d floor=%d\n",
+                   subtype, visible, face, floor);
+            if (visible < 2000 || face || floor < 1000) goto done;
+        }
+        memcpy(scene->vertices, triangle, sizeof(triangle));
+    }
     /* A fully metallic authored surface still has independently authored
      * roughness. Hold F31-derived color, geometry and normal detail fixed
      * while changing only the linear roughness channel. */
@@ -175,6 +441,36 @@ int main(int argc, char **argv)
         if (changed_with_scatter <= changed_without_scatter + 20) {
             fputs("Actor did not shadow volumetric torch light\n", stderr);
             goto done;
+        }
+        /* A body after the former 16-proxy limit must also cast a shadow. */
+        {
+            CSB_V22_GLActorDraw crowded[17];
+            CSB_V22_ActorPacket *outside = calloc(1, sizeof(*outside));
+            int changed = 0;
+            if (!outside || !csb_v22_actor_packet_from_mummy(mesh, 10.0f, 0, outside)) {
+                free(outside); goto done;
+            }
+            for (int i = 0; i < 17; ++i) {
+                crowded[i] = draw;
+                crowded[i].packet = i == 16 ? packet : outside;
+                if (i) crowded[i].torch_light_intensity = 0;
+            }
+            if (!csb_v22_gl_renderer_set_torch_actor_shadows(&renderer, 0) ||
+                !csb_v22_gl_renderer_draw_with_actors(&renderer, scene, crowded, 17,
+                    projection, prior, sizeof(prior), W*4) ||
+                !csb_v22_gl_renderer_set_torch_actor_shadows(&renderer, 1) ||
+                !csb_v22_gl_renderer_draw_with_actors(&renderer, scene, crowded, 17,
+                    projection, hostile, sizeof(hostile), W*4)) {
+                free(outside); goto done;
+            }
+            free(outside);
+            for (size_t i = 0; i < sizeof(prior); i += 4)
+                changed += hostile[i]+hostile[i+1]+hostile[i+2] <
+                           prior[i]+prior[i+1]+prior[i+2];
+            if (changed < 20) {
+                fprintf(stderr, "Crowded actor shadow changed only %d pixels\n", changed);
+                goto done;
+            }
         }
         draw.torch_light_intensity = 0;
         if (!csb_v22_gl_renderer_set_atmosphere(&renderer, 0.0f) ||
@@ -373,6 +669,6 @@ done:
     if (context) SDL_GL_DestroyContext(context);
     if (window) SDL_DestroyWindow(window);
     SDL_Quit();
-    free(mesh); free(packet); free(wide); free(scene); free(graphics); free(exe);
+    free(mesh); free(side); free(packet); free(wide); free(scene); free(graphics); free(exe);
     return result;
 }

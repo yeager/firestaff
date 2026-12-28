@@ -11,14 +11,19 @@ _sections = [(0.96,0,1.66,0.42),
     (5.8,0.43,0.59,0.22),(6.2,0.77,0.45,0.19),
     (6.55,1.14,0.31,0.14),(6.85,1.55,0.17,0.09),(7.11,1.99,0.025,0.025)]
 # Double bevel and a shallow fuller on each face.
+_distant = 0
 _profile = [(1,0),(0.73,0.73),(0.46,0.85),(0.29,0.74),(0.13,0.89),
     (0,1),(-0.49,0.85),(-0.8,0.6),(-1,0),(-0.8,-0.6),(-0.49,-0.85),
     (0,-1),(0.13,-0.89),(0.29,-0.74),(0.46,-0.85),(0.73,-0.73)]
-def ring(x,y,r,h) = [(x,y+r*u,0.6+h*v) for (u,v) in _profile]
+# Keep the edge, shoulder and crown of the double bevel at distance.
+_bevel = [_profile[i] for i in [0,1,5,7,8,9,11,15]] if _distant else _profile
+def ring(x,y,r,h) = [(x,y+r*u,0.6+h*v) for (u,v) in _bevel]
 def blade(i) = loft([ring(x,y,r,h) for (x,y,r,h) in _sections]) | rotate(0,0,16+90*i)
 steel = join([blade(i) for i in range(4)]) | mat("steel",color="#444444",metallic=0.9)
 # Low concentric forging marks around the hub.
-boss = revolve([(0,0.06),(1.1,0.06),(1.65,0.15),(1.8,0.26),(1.8,0.95),
+_hub = [(0,0.06),(1.1,0.06),(1.65,0.15),(1.8,0.26),(1.8,0.95),
     (1.65,1.06),(1.44,1.1),(1.34,1.04),(1.24,1.13),(0.84,1.2),
-    (0.67,1.14),(0.56,1.24),(0.33,1.31),(0,1.32)],segs=20)
+    (0.67,1.14),(0.56,1.24),(0.33,1.31),(0,1.32)]
+_rings = [_hub[i] for i in [0,1,3,4,6,7,9,10,12,13]] if _distant else _hub
+boss = revolve(_rings,segs=12 if _distant else 20)
     | mat("boss",color="#333333",metallic=0.8)

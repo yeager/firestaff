@@ -5,40 +5,68 @@ def flame(x,z,dx,dz,size) = tube([
     (x-0.18*dx,-4,z-0.18*dz), (x,-5,z),
     (x+dx*0.34,-4.5,z+dz*0.39), (x+dx*0.72,-3,z+dz*0.75),
     (x+dx,-2,z+dz)], [0.6,size,0.87*size,0.34*size,0.09],segs=10)
-eyes = join(flame(-14,73,-3,10,3.8), flame(7,77,10,10,4.0),
-            flame(-17,58,-9,4,3.3), flame(13,59,11,6,3.7)
+eyes = join(flame(-13,70,-3,10,3.8), flame(6,73,10,10,4.0),
+            flame(-15,55,-9,4,3.3), flame(12,57,11,6,3.7)
             ) | mat("eyes",color="#ffff00")
 
-# Two offset, pointed lobes taper at the throat of the rift.
-def thorn(i) = 1.05+0.48*(1+cos(pi*i))*(0.68+0.29*sin(1.8*i))
-def rim(i,a,r,d) = (r*thorn(i)*(8.0-1.6*sin(a)+1.15*cos(5*a))*cos(a)-1.5,
-                     d+1.25*sin(4*a),44+r*(18.0+2.9*thorn(i))*sin(a))
-def ring(r,d) = [rim(i,i*pi/15,r,d) for i in range(30)]
-_rift = loft([[(0,7,44)],ring(0.85,4),ring(1.01,0),ring(0.90,-1.4),
-              ring(0.55,-0.5),[(0,3,44)]])
-_shadow = icosphere(1,1) | scale(9,4,4) | move(0,0,12)
+# G608 opens farther towards the upper right and along the lower
+# left edge. Vary radius and depth independently around the throat.
+_teeth = [14,17,17,10,14,14,12,10,8,7,9,19,18,17,18,
+          21,23,16,15,15,7,7,7,8,8,9,10,11,13,9,
+          7,12,15,11,11,14,11,12,10,20,18,15,20,17,14,
+          22,18,18,19,15,18,19,19,12,12,14,15,15,12,13]
+_edges = [16,19,21,13,18,17,14,12,11,10,12,23,20,19,22,
+          24,26,18,17,17,12,9,9,10,9,11,12,14,15,11,
+          10,16,18,13,12,17,14,14,13,22,20,19,23,22,19,
+          28,21,23,21,18,22,21,22,15,14,15,18,17,15,14]
+def rim(i,a,r,d,f) = ((r*_teeth[i]+f*(_edges[i]-_teeth[i]))*cos(a)-1.5,
+    d+1.25*sin(4*a),43+(r*_teeth[i]+f*(_edges[i]-_teeth[i]))*sin(a))
+def ring(r,d,f) = [rim(i,i*pi/30,r,d,f) for i in range(60)]
+_rift = loft([[(0,7,44)],ring(0.85,4,0),ring(1.02,0,0),ring(0.95,-1.4,0),
+              ring(0.55,-0.5,0),[(0,3,44)]])
+_shadow = icosphere(1,1) | scale(9,4,4) | move(-0.5,0,13)
 body = join(_rift,_shadow) | mat("body",color="#000000")
-_lip = loft([ring(0.94,-2),ring(1.04,-3),ring(1.16,-2),ring(1.03,1),ring(0.90,0)],closed=true)
-def glint(x,z) = icosphere(1,1) | scale(1.25,0.76,1.1) | move(x,-8.5,z)
+_lip = loft([ring(0.98,-2,0),ring(1,-3,0.42),ring(1,-2,1),
+             ring(1,1,0.55),ring(0.96,0,0)],closed=true)
+def glint(x,z) = icosphere(1,0) | scale(1.25,0.76,1.1) | move(x,-8.5,z)
+# A line of low, broad sparks spills beneath the rift, behind
+# the broken ring of flecks on the floor.
+def ripple(i) = icosphere(1,0) | scale(2.42,1.19,0.81) | rotate(0,8*sin(i),12*cos(i)) | move(
+               2.8*i-25.3,6.8*sin(i*1.1),1.1+0.006*(2.8*i-25.3)**2+0.54*sin(3.6*i))
 def spray(i) = icosphere(1,0) | scale(1.7,0.83,0.57) | rotate(0,16*sin(i),i*60) | move(
                28*cos(i*2.4),9*sin(i*2.4),1.2+5.0*abs(sin(i*0.8)))
-light = join(_lip, glint(-14,73), glint(7,77), glint(-17,58), glint(13,59),
-             [spray(i) for i in range(24)]) | mat("light",color="#ffffff")
+light = join(_lip, glint(-13,70), glint(6,73), glint(-15,55), glint(12,57),
+             [ripple(i) for i in range(19)], [spray(i) for i in range(11)]) | mat("light",color="#ffffff")
 
-def veil(s,a,t) = (s*(27+1.6*cos(t*11)+1.8*sin(29*t+a)-10*t*t*t*t),
-                   4.8*sin(t*16+a)+1.8*cos(31*t+a),3+82*t+2.7*s*t)
-def strand(s,a) = tube([veil(s,a,i/20) for i in range(21)],
-                       [0.44+0.35*cos(i*2.7+a) for i in range(21)],segs=6)
-def crown(s) = tube([(s*18,1,84+3*s),(s*16,2,86+3*s),
-                     (s*8,-2,86+3*s),(s*3,2,82+3*s),(-3,-2,79)],
-                    [0.12,0.74,0.92,0.62,0.15],segs=6)
+# G608 draws the two flanks differently. The left edge curls inward
+# below the lower eye while the right edge stays near the outer wall.
+_west = [17,24,25,25,24,25,24,22,22,24,26,27,26,27,27,24,22,22,21,19,16]
+_east = [20,26,28,27,24,26,26,26,28,28,26,26,26,26,26,27,25,23,22,21,20]
+def veil(s,a,i) = (s*((_west[i] if s<0 else _east[i])+2.04*cos(i*1.6+a)),
+                   4.8*sin(i*0.8+a)+1.8*cos(1.55*i+a),3+4*i)
+def strand(s,a) = tube([veil(s,a,i) for i in range(21)],
+                       [0.31+0.26*cos(i*2.7+a)+0.17*cos(3*i+a)**2 for i in range(21)],segs=6)
+# Fold the left side in on itself. The right crest curls higher.
+_left = tube([(-17,1,79),(-15,2,84),(-12,0,84),(-9,-2,81),
+              (-7,-3,75),(-6,-2,79),(-4,-1,80),(-2,1,77)],
+             [0.14,0.57,0.71,0.49,0.37,0.68,0.46,0.13],segs=6)
+_right = tube([(21,1,83),(19,2,87),(17,0,89),(13,-1,89),
+               (8,-2,88),(3,-1,85),(-3,1,80),(-2,2,73)],
+              [0.12,0.61,0.68,0.59,0.53,0.72,0.56,0.08],segs=6)
 def spark(s,i) = icosphere(1,0) | scale(0.62,0.75,1.0) | rotate(0,35*sin(i),0) | move(
-    s*(24+2*sin(3.21*i)+3.6*cos(i*1.72)),3*sin(i),6+i*2.7)
-veil_red = join([spark(s,i) for s in (-1,1) for i in range(26)],
+    s*(24+2*sin(3.21*i)+3.6*cos(i*1.72)),3*sin(i),6+i*3.2)
+veil_red = join([spark(s,i) for s in (-1,1) for i in range(22)],
                 [strand(s,a) for s in (-1,1) for a in (0,2.1,4.2)],
-                crown(-1),crown(1),
+                _left,_right,
                 [icosphere(1,0) | scale(0.66,1.08,0.8) | move(
                    26*cos(i*2.35),8*sin(i*2.35),4+3.2*cos(i*4.8))
                  for i in range(17)]) | mat("veil_red",color="#ff0000")
-ash = join([icosphere(1,0) | scale(1.6,1.9,1.0) | move(12*cos(i*2.4),
-           3*sin(i*2.4),11+6*sin(1.6*i)) for i in range(13)]) | mat("ash",color="#494949")
+# G608 grey flecks spread to the right of the floor shadow, with
+# two higher flecks flanking the tip of the fissure.
+_ash = [(-7.1,19.7),(2.3,19.7),(-8.1,16.9),(4.2,16.9),
+    (-10.5,14.9),(7.7,14.9),(12.8,14.9),(-14,14.1),
+    (-17,11.4),(-11.1,11.4),(9.8,11.4),(13.2,12.2),(18.2,11.4),
+    (-14,10.2),(-9,9.3),(-1.4,9.1),(0.5,8.2)]
+ash = join([icosphere(1,0) | scale(1.27,1.26,0.93)
+    | rotate(0,19*sin(x),0) | move(x,-7.6+1.4*sin(x*z),z)
+    for (x,z) in _ash]) | mat("ash",color="#494949")

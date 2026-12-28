@@ -1,6 +1,8 @@
 #include "csb_v22_wide_hud.h"
+#include "csb_v22_half.h"
 
 #include <stdint.h>
+#include <math.h>
 #include <string.h>
 
 static int scaled(int n, int height)
@@ -28,12 +30,19 @@ int csb_v22_wide_hud_layout(int width, int height, int viewport_y,
     /* ReDMCSB COORD.C F0635 and DRAWVIEW.C F0097 place the
      * F31 C007 viewport in the left 224x136 part of the source page. */
     next.source[0] = (CSB_V22_HudRect){0, 0, 224, viewport_y};
-    next.source[1] = (CSB_V22_HudRect){0, viewport_y + 136, 224,
+    /* F31E controls end at row 168. Keep the four blank rows and
+     * F0696's 320-wide C015 together so a word spanning column 224
+     * cannot split when the controls move to the right edge. F31J
+     * has a 224-wide C015 and independent controls beside it. */
+    const int full_message = viewport_y == 33;
+    next.source[1] = (CSB_V22_HudRect){0, viewport_y + 136, full_message ? 320 : 224,
                                       200 - viewport_y - 136};
-    next.source[2] = (CSB_V22_HudRect){224, 0, 96, 200};
+    next.source[2] = (CSB_V22_HudRect){224, 0, 96, full_message ? viewport_y + 136 : 200};
     next.destination[0] = (CSB_V22_HudRect){0, 0, left, top};
-    next.destination[1] = (CSB_V22_HudRect){0, bottom, left, height - bottom};
-    next.destination[2] = (CSB_V22_HudRect){width - right, 0, right, height};
+    next.destination[1] = (CSB_V22_HudRect){0, bottom, full_message ? left + right : left,
+                                           height - bottom};
+    next.destination[2] = (CSB_V22_HudRect){width - right, 0, right,
+                                           full_message ? bottom : height};
     *output = next;
     return 1;
 }
@@ -44,6 +53,48 @@ static int valid_layout(const CSB_V22_WideHud *layout)
     if (!layout || !csb_v22_wide_hud_layout(layout->width, layout->height,
             layout->source[0].height, &expected)) return 0;
     return !memcmp(layout, &expected, sizeof(expected));
+}
+
+int csb_v22_wide_hud_world_rects(const CSB_V22_WideHud *layout,
+    CSB_V22_HudRect *rects, int capacity, int *count)
+{
+    CSB_V22_HudRect result[CSB_V22_HUD_MAX_WORLD_RECTS];
+    int edges[8], n=0, edge_count=0;
+    if (!rects || !count || capacity<0 || !valid_layout(layout)) return 0;
+    edges[edge_count++]=0;
+    edges[edge_count++]=layout->height;
+    for (int i=0;i<3;++i) {
+        const CSB_V22_HudRect *d=&layout->destination[i];
+        edges[edge_count++]=d->y;
+        edges[edge_count++]=d->y+d->height;
+    }
+    for (int i=1;i<edge_count;++i) {
+        int v=edges[i],j=i;
+        while (j>0 && edges[j-1]>v) { edges[j]=edges[j-1]; --j; }
+        edges[j]=v;
+    }
+    for (int band=1;band<edge_count;++band) {
+        int y=edges[band-1], bottom=edges[band], x=0;
+        if (y==bottom) continue;
+        while (x<layout->width) {
+            int next=layout->width, covered_until=x;
+            for (int i=0;i<3;++i) {
+                const CSB_V22_HudRect *d=&layout->destination[i];
+                if (y<d->y || y>=d->y+d->height) continue;
+                if (d->x<=x && x<d->x+d->width) {
+                    if (d->x+d->width>covered_until) covered_until=d->x+d->width;
+                } else if (d->x>x && d->x<next) next=d->x;
+            }
+            if (covered_until>x) { x=covered_until; continue; }
+            if (n>=CSB_V22_HUD_MAX_WORLD_RECTS) return 0;
+            result[n++]=(CSB_V22_HudRect){x,y,next-x,bottom-y};
+            x=next;
+        }
+    }
+    if (n>capacity) return 0;
+    memcpy(rects,result,(size_t)n*sizeof(*rects));
+    *count=n;
+    return 1;
 }
 
 int csb_v22_wide_hud_hit(const CSB_V22_WideHud *layout, int x, int y,
@@ -86,6 +137,93 @@ int csb_v22_wide_hud_composite(const CSB_V22_WideHud *layout,
             for (int x = 0; x < d->width; ++x) {
                 int sx = s->x + (int)((int64_t)x * s->width / d->width);
                 memcpy(row + (size_t)(d->x + x) * 4u, src + (size_t)sx * 4u, 4);
+            }
+        }
+    }
+    return 1;
+}
+
+int csb_v22_wide_hud_composite_hdr(const CSB_V22_WideHud *layout,
+    const uint8_t *indices, const uint8_t palette[256][3],
+    float *rgba, size_t count)
+{
+    float linear[64], colors[256][4];
+    int source_x[16384];
+    if (!indices || !palette || !rgba || !valid_layout(layout) ||
+        (size_t)layout->width > SIZE_MAX / (size_t)layout->height / 4u ||
+        count < (size_t)layout->width * (size_t)layout->height * 4u) return 0;
+    for (int i = 0; i < 256; ++i)
+        for (int c = 0; c < 3; ++c)
+            if (palette[i][c] > 63) return 0;
+    for (int i = 0; i < 64; ++i) {
+        float s = (float)((i << 2) | (i >> 4)) / 255.0f;
+        linear[i] = s <= 0.04045f ? s / 12.92f : powf((s + 0.055f) / 1.055f, 2.4f);
+    }
+    for (int i = 0; i < 256; ++i) {
+        for (int c = 0; c < 3; ++c) colors[i][c] = linear[palette[i][c]];
+        colors[i][3] = 1.0f;
+    }
+    for (int i = 0; i < 3; ++i) {
+        const CSB_V22_HudRect *d = &layout->destination[i], *s = &layout->source[i];
+        for (int x = 0; x < d->width; ++x)
+            source_x[x] = s->x + (int)((int64_t)x * s->width / d->width);
+        for (int y = 0; y < d->height; ++y) {
+            int sy = s->y + (int)((int64_t)y * s->height / d->height);
+            float *row = rgba + ((size_t)(d->y + y) * layout->width + d->x) * 4u;
+            const uint8_t *src = indices + sy * 320;
+            /* Integer HUD scaling often repeats source rows. Copy the
+             * already converted span instead of expanding each pixel again. */
+            if (y && sy == s->y + (int)((int64_t)(y - 1) * s->height / d->height)) {
+                memcpy(row, row - (size_t)layout->width * 4u,
+                       (size_t)d->width * 4u * sizeof(float));
+                continue;
+            }
+            for (int x = 0; x < d->width; ++x) {
+                memcpy(row + (size_t)x * 4u, colors[src[source_x[x]]], 4u * sizeof(float));
+            }
+        }
+    }
+    return 1;
+}
+
+int csb_v22_wide_hud_composite_hdr_half(const CSB_V22_WideHud *layout,
+    const uint8_t *indices, const uint8_t palette[256][3],
+    uint16_t *rgba, size_t count)
+{
+    float linear[64];
+    uint16_t colors[256][4];
+    int source_x[16384];
+    if (!indices || !palette || !rgba || !valid_layout(layout) ||
+        (size_t)layout->width > SIZE_MAX / (size_t)layout->height / 4u ||
+        count < (size_t)layout->width * (size_t)layout->height * 4u) return 0;
+    for (int i = 0; i < 256; ++i)
+        for (int c = 0; c < 3; ++c)
+            if (palette[i][c] > 63) return 0;
+    for (int i = 0; i < 64; ++i) {
+        float s = (float)((i << 2) | (i >> 4)) / 255.0f;
+        linear[i] = s <= 0.04045f ? s / 12.92f : powf((s + 0.055f) / 1.055f, 2.4f);
+    }
+    for (int i = 0; i < 256; ++i) {
+        for (int c = 0; c < 3; ++c) colors[i][c] = csb_v22_float_to_half(linear[palette[i][c]]);
+        colors[i][3] = 0x3c00u;
+    }
+    for (int i = 0; i < 3; ++i) {
+        const CSB_V22_HudRect *d = &layout->destination[i], *s = &layout->source[i];
+        for (int x = 0; x < d->width; ++x)
+            source_x[x] = s->x + (int)((int64_t)x * s->width / d->width);
+        for (int y = 0; y < d->height; ++y) {
+            int sy = s->y + (int)((int64_t)y * s->height / d->height);
+            uint16_t *row = rgba + ((size_t)(d->y + y) * layout->width + d->x) * 4u;
+            const uint8_t *src = indices + sy * 320;
+            /* Integer HUD scaling often repeats source rows. Copy the
+             * already converted span instead of expanding each pixel again. */
+            if (y && sy == s->y + (int)((int64_t)(y - 1) * s->height / d->height)) {
+                memcpy(row, row - (size_t)layout->width * 4u,
+                       (size_t)d->width * 4u * sizeof(uint16_t));
+                continue;
+            }
+            for (int x = 0; x < d->width; ++x) {
+                memcpy(row + (size_t)x * 4u, colors[src[source_x[x]]], 4u * sizeof(uint16_t));
             }
         }
     }

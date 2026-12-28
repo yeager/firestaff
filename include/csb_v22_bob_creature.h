@@ -18,6 +18,9 @@ int csb_v22_bob_creature_build(
     int source_mirror,
     CSB_V22_MummyMesh *mesh);
 
+/* Folded shroud with a smoother central eye for F31 G647, G648 and G650. */
+int csb_v22_bob_zytaz_detail(uint8_t *rgba, size_t capacity);
+
 /* Modern brushed plate normals in RGB and roughness in A for the armour atlas. */
 int csb_v22_bob_armour_detail(uint8_t *rgba, size_t capacity);
 

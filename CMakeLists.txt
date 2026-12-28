@@ -8258,6 +8258,9 @@ if(BUILD_TESTING)
     add_executable(test_csb_v22_wide_hud
         tests/test_csb_v22_wide_hud.c src/csb/csb_v22_wide_hud.c)
     target_include_directories(test_csb_v22_wide_hud PRIVATE include)
+    if(UNIX)
+        target_link_libraries(test_csb_v22_wide_hud PRIVATE m)
+    endif()
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         target_compile_options(test_csb_v22_wide_hud PRIVATE -UNDEBUG)
     endif()
@@ -10038,6 +10041,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             src/csb_gpu/csb_v22_corbum.c
             src/csb_gpu/csb_v22_gl_food.c
             src/csb_gpu/csb_v22_gl_scroll.c
+            src/csb_gpu/csb_v22_gl_flask.c
             src/csb_gpu/csb_v22_gl_waterskin.c
             src/csb/csb_v22_wall_ubo.c
             src/csb/csb_v22_wall_contact.c
@@ -10414,6 +10418,10 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             target_link_libraries(test_csb_v22_pit_lighting_gl PRIVATE SDL3::SDL3 OpenGL::GL m)
             add_test(NAME csb_v22_pit_lighting_gl COMMAND test_csb_v22_pit_lighting_gl)
             set_tests_properties(csb_v22_pit_lighting_gl PROPERTIES SKIP_RETURN_CODE 77)
+            add_executable(test_csb_v22_atmosphere_gl tests/test_csb_v22_atmosphere_gl.c)
+            target_link_libraries(test_csb_v22_atmosphere_gl PRIVATE SDL3::SDL3 OpenGL::GL m)
+            add_test(NAME csb_v22_atmosphere_gl COMMAND test_csb_v22_atmosphere_gl)
+            set_tests_properties(csb_v22_atmosphere_gl PROPERTIES SKIP_RETURN_CODE 77)
             add_executable(test_csb_v22_dof_gl tests/test_csb_v22_dof_gl.c)
             target_link_libraries(test_csb_v22_dof_gl PRIVATE SDL3::SDL3 OpenGL::GL m)
             add_test(NAME csb_v22_dof_gl COMMAND test_csb_v22_dof_gl)
@@ -10422,6 +10430,14 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             target_link_libraries(test_csb_v22_temporal_gl PRIVATE SDL3::SDL3 OpenGL::GL m)
             add_test(NAME csb_v22_temporal_gl COMMAND test_csb_v22_temporal_gl)
             set_tests_properties(csb_v22_temporal_gl PROPERTIES SKIP_RETURN_CODE 77)
+            add_executable(test_csb_v22_rock_projection_gl tests/test_csb_v22_rock_projection_gl.c)
+            target_link_libraries(test_csb_v22_rock_projection_gl PRIVATE SDL3::SDL3 OpenGL::GL m)
+            add_test(NAME csb_v22_rock_projection_gl COMMAND test_csb_v22_rock_projection_gl)
+            set_tests_properties(csb_v22_rock_projection_gl PROPERTIES SKIP_RETURN_CODE 77)
+            add_executable(test_csb_v22_contact_gl tests/test_csb_v22_contact_gl.c)
+            target_link_libraries(test_csb_v22_contact_gl PRIVATE SDL3::SDL3 OpenGL::GL m)
+            add_test(NAME csb_v22_contact_gl COMMAND test_csb_v22_contact_gl)
+            set_tests_properties(csb_v22_contact_gl PROPERTIES SKIP_RETURN_CODE 77)
             add_executable(test_csb_v22_ggx_gl tests/test_csb_v22_ggx_gl.c)
             target_link_libraries(test_csb_v22_ggx_gl PRIVATE SDL3::SDL3 OpenGL::GL m)
             add_test(NAME csb_v22_ggx_gl COMMAND test_csb_v22_ggx_gl)
@@ -10555,6 +10571,14 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 set_tests_properties(csb_v22_shared_luma_gl_original_${_edition}
                     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120
                     ENVIRONMENT "FIRESTAFF_CSB_PBR_TEST_DIR=${CMAKE_CURRENT_SOURCE_DIR}/assets-v2/environment/shared-dungeon-pbr-v1/maps")
+                add_test(NAME csb_v22_shared_pbr_gl_original_${_edition}
+                    COMMAND test_csb_v22_modern_gl_original
+                    "${_media}/${_data_dir}/DUNGEON.DAT"
+                    "${_media}/${_data_dir}/GRAPHICS.DAT"
+                    "${_media}/CHTW${_edition}.EXP")
+                set_tests_properties(csb_v22_shared_pbr_gl_original_${_edition}
+                    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120
+                    ENVIRONMENT "FIRESTAFF_CSB_PBR_TEST_DIR=${CMAKE_CURRENT_SOURCE_DIR}/assets-v2/environment/shared-dungeon-pbr-v1/maps")
                 add_test(NAME csb_v22_planar_gl_original_${_edition}
                     COMMAND test_csb_v22_modern_gl_original
                     "${_media}/${_data_dir}/DUNGEON.DAT"
@@ -10595,6 +10619,10 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                     csb_v22_golem_index_viewport_gl_original_${_edition}
                     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
             endforeach()
+            add_executable(test_csb_v22_bloom_gl_original
+                tests/test_csb_v22_bloom_gl_original.c)
+            target_link_libraries(test_csb_v22_bloom_gl_original PRIVATE
+                firestaff_csb_v22_gpu)
             add_executable(test_csb_v22_armour_pbr_gl_original
                 tests/test_csb_v22_armour_pbr_gl_original.c)
             target_link_libraries(test_csb_v22_armour_pbr_gl_original PRIVATE
@@ -10615,6 +10643,14 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 src/csb/csb_v22_fmtowns_material.c src/csb/csb_v22_material.c)
             target_link_libraries(test_csb_v22_wide_gl_original PRIVATE
                 firestaff_csb_v22_gpu)
+            add_executable(test_csb_v22_mini_wall_gl_original
+                tests/test_csb_v22_mini_wall_gl_original.c)
+            target_link_libraries(test_csb_v22_mini_wall_gl_original PRIVATE
+                firestaff_csb_v22_gpu)
+            add_test(NAME csb_v22_mini_wall_gl_original
+                COMMAND test_csb_v22_mini_wall_gl_original
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip")
+            set_tests_properties(csb_v22_mini_wall_gl_original PROPERTIES SKIP_RETURN_CODE 77)
             add_executable(test_csb_v22_wide_viewport_shared_gl_original
                 tests/test_csb_v22_wide_viewport_shared_gl_original.c)
             target_link_libraries(test_csb_v22_wide_viewport_shared_gl_original PRIVATE
@@ -10631,6 +10667,12 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 else()
                     set(_data_dir CJDATA)
                 endif()
+                add_test(NAME csb_v22_bloom_gl_original_${_edition}
+                    COMMAND test_csb_v22_bloom_gl_original
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_data_dir}/GRAPHICS.DAT"
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CHTW${_edition}.EXP")
+                set_tests_properties(csb_v22_bloom_gl_original_${_edition}
+                    PROPERTIES SKIP_RETURN_CODE 77)
                 add_test(NAME csb_v22_armour_pbr_gl_original_${_edition}
                     COMMAND test_csb_v22_armour_pbr_gl_original
                     "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_data_dir}/GRAPHICS.DAT"
@@ -10696,6 +10738,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 src/csb_gpu/csb_v22_gl_gem.c
                 src/csb_gpu/csb_v22_gl_food.c
                 src/csb_gpu/csb_v22_gl_scroll.c
+                src/csb_gpu/csb_v22_gl_flask.c
                 src/csb_gpu/csb_v22_gl_waterskin.c)
             target_include_directories(test_csb_v22_shared_items PRIVATE
                 ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -21446,12 +21489,182 @@ if(BUILD_TESTING)
         COMMAND test_csb_v1_runtime_tick_accumulator
     )
 
+    add_test(NAME csb_f0267_transit_fixtures
+        COMMAND test_csb_v1_runtime_tick_accumulator --f0267-transit-fixtures)
+    add_test(NAME csb_pickup_compaction_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-pickup-compaction
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_pickup_compaction_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    add_test(NAME csb_f0164_compaction_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-f0164-compaction
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_f0164_compaction_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    add_test(NAME csb_f0267_empty_destination_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-f0267-empty-destination
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_f0267_empty_destination_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    add_test(NAME csb_self_teleporter_arrival_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-self-teleporter-arrival
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_self_teleporter_arrival_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    add_test(NAME csb_self_teleporter_rotation
+        COMMAND test_csb_v1_runtime_tick_accumulator --self-teleporter-rotation)
+    add_test(NAME csb_action_light_palette_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-action-light-palette
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_action_light_palette_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    add_test(NAME csb_zokathra_transit_sensor_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-zokathra-transit-sensor
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_zokathra_transit_sensor_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    add_test(NAME csb_projectile_transit_sensor_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-projectile-transit-sensor
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_projectile_transit_sensor_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    add_test(NAME csb_f0366_map_context_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-f0366-map-context
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_f0366_map_context_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    add_test(NAME csb_f0276_wall_rotation_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-f0276-wall-rotation
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_f0276_wall_rotation_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    add_test(NAME csb_f0267_c15_sensor_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-f0267-c15-sensor
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_f0267_c15_sensor_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    add_test(NAME csb_f0319_transit_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-f0319-transit
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_f0319_transit_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    add_test(NAME csb_f0318_transit_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-f0318-transit
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_f0318_transit_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    add_test(NAME csb_open_pit_object_slot_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-open-pit-object-slot
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_open_pit_object_slot_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    add_test(NAME csb_f0267_drop_transit_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-f0267-drop-transit
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_f0267_drop_transit_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    add_test(NAME csb_f0255_last_bones_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-f0255-last-bones
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_f0255_last_bones_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    add_test(NAME csb_f0212_full_transit_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-f0212-full-transit
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_f0212_full_transit_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    add_test(NAME csb_f0275_storage_load_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-f0275-storage-load
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_f0275_storage_load_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    add_test(NAME csb_f0245_generated_floor_sensor_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-f0245-generated-floor-sensor
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_f0245_generated_floor_sensor_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    add_test(NAME csb_f0245_occupied_generator_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-f0245-occupied-generator
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_f0245_occupied_generator_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    foreach(_edition IN ITEMS E J)
+        if(_edition STREQUAL "E")
+            set(_csb_data_dir CDATA)
+        else()
+            set(_csb_data_dir CJDATA)
+        endif()
+        add_test(NAME csb_f0266_kinetic_fireball_original_${_edition}
+            COMMAND test_csb_v1_runtime_tick_accumulator --original-f0266-kinetic-fireball
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_csb_data_dir}/DUNGEON.DAT")
+        set_tests_properties(csb_f0266_kinetic_fireball_original_${_edition}
+            PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    endforeach()
+    add_test(NAME csb_f0266_party_crossing_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-f0266-party-crossing
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_f0266_party_crossing_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    add_test(NAME csb_cross_map_scent_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-cross-map-scent
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_cross_map_scent_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    add_test(NAME csb_cross_map_scent
+        COMMAND test_csb_v1_runtime_tick_accumulator --cross-map-scent)
+    add_test(NAME csb_f0193_group_owner_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-f0193-group-owner
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_f0193_group_owner_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
     foreach(_edition IN ITEMS E J)
         if(_edition STREQUAL "E")
             set(_data_dir CDATA)
         else()
             set(_data_dir CJDATA)
         endif()
+        if(_edition STREQUAL "E")
+            add_test(NAME csb_f0284_compass_inventory_original_E
+                COMMAND test_csb_v1_runtime_tick_accumulator --original-f0284-compass-inventory
+                "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+            set_tests_properties(csb_f0284_compass_inventory_original_E
+                PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+            add_test(NAME csb_f0300_slot_redraw_original_E
+                COMMAND test_csb_v1_runtime_tick_accumulator --original-f0300-slot-redraw
+                "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+            set_tests_properties(csb_f0300_slot_redraw_original_E
+                PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+            add_test(NAME csb_f0331_panel_original_E
+                COMMAND test_csb_v1_runtime_tick_accumulator --original-f0331-panel
+                "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+            set_tests_properties(csb_f0331_panel_original_E
+                PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+            add_test(NAME csb_f0368_candidate_original_E
+                COMMAND test_csb_v1_runtime_tick_accumulator --original-f0368-candidate
+                "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+            set_tests_properties(csb_f0368_candidate_original_E
+                PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+            add_test(NAME csb_f0193_queued_append_original_E
+                COMMAND test_csb_v1_runtime_tick_accumulator --original-f0193-queued-append
+                "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+            set_tests_properties(csb_f0193_queued_append_original_E
+                PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+            add_test(NAME csb_f0349_floor_food_original_E
+                COMMAND test_csb_v1_runtime_tick_accumulator --original-f0349-floor-food
+                "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+            set_tests_properties(csb_f0349_floor_food_original_E
+                PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+        endif()
+        add_test(NAME csb_f0349_charged_consumables_original_${_edition}
+            COMMAND test_csb_v1_runtime_tick_accumulator --original-f0349-charged-consumables
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_data_dir}/DUNGEON.DAT" ${_edition})
+        set_tests_properties(csb_f0349_charged_consumables_original_${_edition}
+            PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+        add_test(NAME csb_f0303_firestaff_parry_original_${_edition}
+            COMMAND test_csb_v1_runtime_tick_accumulator --original-f0303-firestaff-parry
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_data_dir}/DUNGEON.DAT")
+        set_tests_properties(csb_f0303_firestaff_parry_original_${_edition}
+            PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
         add_test(NAME csb_f0283_inventory_original_${_edition}
             COMMAND test_csb_v1_runtime_tick_accumulator --original-f0283-inventory
             "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_data_dir}/DUNGEON.DAT")
@@ -66510,6 +66723,29 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_m11_game_handof
     set_tests_properties(csb_v1_fmtowns_m11_game_handoff PROPERTIES
         LABELS "csb;fmtowns;real_data;m11"
         SKIP_RETURN_CODE 77)
+    foreach(_csb_f31_language en ja)
+        add_test(NAME csb_v1_fmtowns_${_csb_f31_language}_flip_rng_real_media
+                 COMMAND test_csb_v1_fmtowns_m11_game_handoff --flip-rng-only)
+        set_tests_properties(csb_v1_fmtowns_${_csb_f31_language}_flip_rng_real_media PROPERTIES
+            LABELS "csb;fmtowns;m11;action;real-data;skip-safe"
+            ENVIRONMENT "FIRESTAFF_CSB_FMTOWNS_GAME_LANGUAGE=${_csb_f31_language};FIRESTAFF_CSB_FMTOWNS_ARCHIVE_DATA_DIR=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip"
+            TIMEOUT 120
+            SKIP_RETURN_CODE 77)
+        add_test(NAME csb_v1_fmtowns_${_csb_f31_language}_spell_failure_real_media
+                 COMMAND test_csb_v1_fmtowns_m11_game_handoff --spell-failure-only)
+        set_tests_properties(csb_v1_fmtowns_${_csb_f31_language}_spell_failure_real_media PROPERTIES
+            LABELS "csb;fmtowns;m11;spell;real-data;skip-safe"
+            ENVIRONMENT "FIRESTAFF_CSB_FMTOWNS_GAME_LANGUAGE=${_csb_f31_language};FIRESTAFF_CSB_FMTOWNS_ARCHIVE_DATA_DIR=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip;FIRESTAFF_AUDIO_ENABLE_SDL=1;SDL_AUDIODRIVER=dummy;HOME=${CMAKE_CURRENT_BINARY_DIR}/test-home/csb-fmtowns-${_csb_f31_language}-spell;XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-home/csb-fmtowns-${_csb_f31_language}-spell;APPDATA=${CMAKE_CURRENT_BINARY_DIR}/test-home/csb-fmtowns-${_csb_f31_language}-spell"
+            TIMEOUT 120
+            SKIP_RETURN_CODE 77)
+        add_test(NAME csb_v1_fmtowns_${_csb_f31_language}_new_game_real_media
+                 COMMAND test_csb_v1_fmtowns_m11_game_handoff --new-game-only)
+        set_tests_properties(csb_v1_fmtowns_${_csb_f31_language}_new_game_real_media PROPERTIES
+            LABELS "csb;fmtowns;m11;new-game;real-data;skip-safe"
+            ENVIRONMENT "FIRESTAFF_CSB_FMTOWNS_GAME_LANGUAGE=${_csb_f31_language};FIRESTAFF_CSB_FMTOWNS_ARCHIVE_DATA_DIR=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip"
+            TIMEOUT 120
+            SKIP_RETURN_CODE 77)
+    endforeach()
     add_test(NAME csb_v1_fmtowns_en_m11_real_media_handoff
              COMMAND test_csb_v1_fmtowns_m11_game_handoff)
     set_tests_properties(csb_v1_fmtowns_en_m11_real_media_handoff PROPERTIES
@@ -83611,6 +83847,14 @@ if(FIRESTAFF_BUILD_CSB_MODERN_POSE_PROBE)
             -Wall -Wextra -ffunction-sections -fdata-sections)
         target_link_options(csb_modern_wide_pose PRIVATE -Wl,--gc-sections)
     endif()
+endif()
+
+# Exercise the real SDL software fallback when CSB HDR is requested.
+if(BUILD_TESTING AND TARGET firestaff_m11)
+    add_executable(test_m11_csb_hdr_fallback tests/test_m11_csb_hdr_fallback.c)
+    target_link_libraries(test_m11_csb_hdr_fallback PRIVATE firestaff_m11)
+    add_test(NAME m11_csb_hdr_fallback COMMAND test_m11_csb_hdr_fallback)
+    set_tests_properties(m11_csb_hdr_fallback PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
 endif()
 
 if(BUILD_TESTING)

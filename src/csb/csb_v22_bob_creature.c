@@ -23,11 +23,17 @@ typedef struct CSB_BobModel {
     sizeof(bob_##name##_colors)/sizeof(bob_##name##_colors[0]), \
     sizeof(bob_##name##_vertices)/sizeof(bob_##name##_vertices[0])}
 
-static const CSB_BobModel models[] = {
-    BOB_MODEL(ruster), BOB_MODEL(materializer), BOB_MODEL(lord_order),
-    BOB_MODEL(mummy), BOB_MODEL(mummy_attack),
-    BOB_MODEL(animated_armour), BOB_MODEL(animated_armour_attack)
-};
+static const CSB_BobModel ruster = BOB_MODEL(ruster);
+static const CSB_BobModel materializer = BOB_MODEL(materializer);
+static const CSB_BobModel materializer_attack = BOB_MODEL(materializer_attack);
+static const CSB_BobModel lord_order = BOB_MODEL(lord_order);
+static const CSB_BobModel mummy = BOB_MODEL(mummy);
+static const CSB_BobModel mummy_walk = BOB_MODEL(mummy_walk);
+static const CSB_BobModel mummy_rear = BOB_MODEL(mummy_rear);
+static const CSB_BobModel mummy_attack = BOB_MODEL(mummy_attack);
+static const CSB_BobModel armour = BOB_MODEL(animated_armour);
+static const CSB_BobModel armour_walk = BOB_MODEL(animated_armour_walk);
+static const CSB_BobModel armour_attack = BOB_MODEL(animated_armour_attack);
 
 static int nearest_color(const unsigned char color[3],
                          const uint8_t palette[16][3])
@@ -161,6 +167,43 @@ int csb_v22_bob_mummy_detail(uint8_t *rgba, size_t capacity)
     return 1;
 }
 
+/* G647 and G648 are progressively sparser views of the G650 form.
+ * Every face projects through the same mask, including the back of
+ * each fold. Filling a hole with a nearby color would hide the effect.
+ * Give each column two texels, with clear padding on all four sides. */
+static void zytaz_texture(uint8_t *pixels, const uint8_t *source, int width)
+{
+    memset(pixels, 0, CSB_V22_BOB_TEXTURE_BYTES);
+    for (int y = 0; y < 83; ++y) {
+        uint8_t *row = pixels + ((y + 6)*144 + 72 - width)*4;
+        for (int x = 0; x < width; ++x) {
+            const uint8_t *p = source + (y*width + x)*4;
+            if (!p[3]) continue;
+            memcpy(row + 8*x, p, 4);
+            memcpy(row + 8*x + 4, p, 4);
+        }
+    }
+}
+
+int csb_v22_bob_zytaz_detail(uint8_t *rgba, size_t capacity)
+{
+    if (!rgba || capacity < CSB_V22_BOB_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < 96; ++y) for (int x = 0; x < 144; ++x) {
+        float dx = (x - 74.5f)/23.0f, dy = (y - 23.0f)/9.0f;
+        int eye = dx*dx + dy*dy < 1;
+        float phase = 0.63f*x + 2.5f*sinf(0.13f*y + 0.09f*x);
+        float nx = eye ? 0 : 0.14f*sinf(phase);
+        float ny = eye ? 0 : 0.06f*cosf(phase + 0.21f*y);
+        float inv = 1.0f/sqrtf(nx*nx + ny*ny + 1);
+        size_t i = ((size_t)y * 144 + x)*4;
+        rgba[i] = (uint8_t)(128 + 127*nx*inv);
+        rgba[i+1] = (uint8_t)(128 + 127*ny*inv);
+        rgba[i+2] = (uint8_t)(128 + 127*inv);
+        rgba[i+3] = eye ? 47 : (uint8_t)(173 + 18*sinf(phase));
+    }
+    return 1;
+}
+
 static void build_texture(int type, const int *indices, size_t count,
                           const uint8_t palette[16][3], uint8_t *pixels,
                           const uint8_t *source, int sw, int sh)
@@ -263,7 +306,7 @@ int csb_v22_bob_creature_build(
     CSB_V22_MummyMesh candidate;
     const CSB_BobModel *model;
     uint8_t pixels[CSB_V22_BOB_TEXTURE_BYTES];
-    int color_indices[4], index;
+    int color_indices[4];
     float low[3] = {1e9f,1e9f,1e9f}, high[3] = {-1e9f,-1e9f,-1e9f};
     float view_min = 1e9f, view_max = -1e9f;
     /* Delta 2 faces the party, delta 0 faces away. */
@@ -276,11 +319,27 @@ int csb_v22_bob_creature_build(
         (source_mirror != 0 && source_mirror != 1) ||
         (source_rgba && (source_width < 1 || source_width > 160 ||
                          source_height < 1 || source_height > 112))) return 0;
-    index = creature_type == 5 ? 0 : creature_type == 19 ? 1 :
-            creature_type == 25 ? 2 : creature_type == 10 ? (attacking ? 4 : 3) :
-            creature_type == 18 ? (attacking ? 6 : 5) : -1;
-    if (index < 0) return 0;
-    model = &models[index];
+    /* ReDMCSB DUNVIEW.C F0115:5321-5334 selects the side and rear
+     * views before considering an attack. */
+    switch (creature_type) {
+    case 5: model = &ruster; break;
+    case 19:
+        if (source_rgba && (!direction_delta || source_height != 83 ||
+            source_width != (direction_delta & 1 ? 61 : 64))) return 0;
+        model = attacking && direction_delta == 2 ? &materializer_attack : &materializer;
+        break;
+    case 25: model = &lord_order; break;
+    case 10:
+        if (direction_delta & 1) model = &mummy_walk;
+        else if (!direction_delta) model = &mummy_rear;
+        else model = attacking ? &mummy_attack : &mummy;
+        break;
+    case 18:
+        if (direction_delta & 1) model = &armour_walk;
+        else model = attacking ? &armour_attack : &armour;
+        break;
+    default: return 0;
+    }
     if (model->face_count > CSB_V22_MUMMY_MESH_MAX_QUADS ||
         model->color_count > 4 || model->vertex_count > 2048) return 0;
     for (int i = 0; i < 16; ++i) {
@@ -288,10 +347,15 @@ int csb_v22_bob_creature_build(
             if (palette[i][c] > 63) return 0;
         }
     }
-    for (size_t i = 0; i < model->color_count; ++i)
-        color_indices[i] = nearest_color(model->colors[i], palette);
-    build_texture(creature_type, color_indices, model->color_count,
-                  palette, pixels, source_rgba, source_width, source_height);
+    int zytaz = creature_type == 19 && source_rgba;
+    if (zytaz) {
+        zytaz_texture(pixels, source_rgba, source_width);
+    } else {
+        for (size_t i = 0; i < model->color_count; ++i)
+            color_indices[i] = nearest_color(model->colors[i], palette);
+        build_texture(creature_type, color_indices, model->color_count,
+                      palette, pixels, source_rgba, source_width, source_height);
+    }
     for (size_t f = 0; f < model->face_count; ++f)
         for (int k = 0; k < 4; ++k) {
             const CSB_BobVertex *v = &model->vertices[model->faces[f].vertex[k]];
@@ -302,8 +366,19 @@ int csb_v22_bob_creature_build(
             }
         }
     cs = cosine[direction_delta];
-    sn = sine[direction_delta];
-    spread = creature_type == 19 && attacking ? 1.18f : 1.0f;
+    /* ReDMCSB DUNVIEW.C F0115:5321-5334,5465-5468 draws the G614/G644
+     * stride at either side, facing left at delta 1 and right at 3. */
+    sn = (creature_type == 10 || creature_type == 18) ? -sine[direction_delta] : sine[direction_delta];
+    int flip_mesh = source_mirror && direction_delta == 2 &&
+                    (creature_type == 18 || (creature_type == 10 && attacking));
+    spread = 1.0f;
+    if (zytaz) {
+        /* G648 retains the full eye and hanging folds in profile. */
+        cs = 1;
+        sn = 0;
+        spread = source_width/64.0f;
+        flip_mesh = source_mirror;
+    }
     for (size_t f = 0; f < model->face_count; ++f)
         for (int k = 0; k < 4; ++k) {
             const CSB_BobVertex *v = &model->vertices[model->faces[f].vertex[k]];
@@ -312,7 +387,8 @@ int csb_v22_bob_creature_build(
             view_max = fmaxf(view_max, x);
         }
     memset(&candidate, 0, sizeof(candidate));
-    if (creature_type == 10) {
+    int smooth_surface = creature_type == 10 || creature_type == 18 || zytaz;
+    if (smooth_surface) {
         /* Accumulate area-weighted normals at shared Bob vertices. Separate
          * objects keep their own indices, so band edges remain separate. */
         for (size_t f = 0; f < model->face_count; ++f) {
@@ -356,7 +432,7 @@ int csb_v22_bob_creature_build(
         length = sqrtf(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]);
         if (length < 0.0000001f) continue;
         for (int c = 0; c < 3; ++c) q.normal[c] = n[c]/length;
-        if (creature_type == 10) {
+        if (smooth_surface) {
             candidate.smooth_normals = 1;
             for (int k = 0; k < 4; ++k) {
                 const float *s = smooth[face->vertex[k]];
@@ -368,7 +444,9 @@ int csb_v22_bob_creature_build(
                     ? (nx*q.normal[0] + ny*q.normal[1] + nz*q.normal[2])/magnitude : 0;
                 for (int c = 0; c < 3; ++c)
                     q.corner_normals[k][c] = q.normal[c];
-                if (dot > 0.35f) {
+                /* Smooth the curved plates, keeping the sword edges,
+                 * trim and visor slots sharp. */
+                if (creature_type == 18 ? face->color == 0 && dot > 0.7f : dot > 0.35f) {
                     q.corner_normals[k][0] = nx/magnitude;
                     q.corner_normals[k][1] = ny/magnitude;
                     q.corner_normals[k][2] = nz/magnitude;
@@ -393,7 +471,11 @@ int csb_v22_bob_creature_build(
                 float p[3] = {v->x, v->y, v->z};
                 float u = (p[u_axis]-low[u_axis])/(high[u_axis]-low[u_axis]);
                 float t = (high[v_axis]-p[v_axis])/(high[v_axis]-low[v_axis]);
-                if (source_rgba && !(creature_type == 10 && face->color == 2) &&
+                if (zytaz) {
+                    const float unit = 0.90f / 82.0f;
+                    q.vertices[k].u = (72 + 2*q.vertices[k].x/unit)/144;
+                    q.vertices[k].v = (6 + 83 - q.vertices[k].y/unit)/96;
+                } else if (source_rgba && !(creature_type == 10 && face->color == 2) &&
                     (creature_type == 10
                                       ? q.normal[2] > 0.55f
                                       : local_n[2] > 0.55f)) {
@@ -401,13 +483,28 @@ int csb_v22_bob_creature_build(
                         ? (q.vertices[k].x-view_min)/(view_max-view_min)
                         : (v->x-low[0])/(high[0]-low[0]);
                     float front_v = (high[1]-v->y)/(high[1]-low[1]);
-                    if (source_mirror) front_u = 1.0f-front_u;
+                    if (source_mirror && !flip_mesh) front_u = 1.0f-front_u;
                     q.vertices[k].u = (1.5f + 69.0f*front_u)/144.0f;
                     q.vertices[k].v = (1.5f + 93.0f*front_v)/96.0f;
                 } else {
                     q.vertices[k].u = (73.5f + (face->color % 2)*36 + 33.0f*u)/144.0f;
                     q.vertices[k].v = (1.5f + (face->color / 2)*48 + 45.0f*t)/96.0f;
                 }
+            }
+        }
+        /* G616 and G643/G646 can also flip independently. Preserve winding and
+         * keep each UV attached to its original vertex. */
+        if (flip_mesh) {
+            static const int quad[4] = {0, 3, 2, 1}, triangle[4] = {0, 2, 1, 1};
+            const int *order = face->vertex[2] == face->vertex[3] ? triangle : quad;
+            CSB_V22_MummyMeshQuad original = q;
+            q.normal[0] *= -1;
+            for (int k = 0; k < 4; ++k) {
+                q.vertices[k] = original.vertices[order[k]];
+                q.vertices[k].x *= -1;
+                memcpy(q.corner_normals[k], original.corner_normals[order[k]],
+                       sizeof(q.corner_normals[k]));
+                q.corner_normals[k][0] *= -1;
             }
         }
         candidate.quads[candidate.quad_count++] = q;

@@ -76,7 +76,6 @@ int csb_v22_wide_potion_translate(
         for (int c = 0; c < 8; ++c) output[i*8+c] = local_vertices[i*8+c];
         output[i*8] += placement->x;
         output[i*8+2] += placement->z;
-        if (placement->variant == 1) output[i*8+1] *= 17.0f / 18.0f;
     }
     return 1;
 }

@@ -1,0 +1,132 @@
+# F31 C22, G0219:1649. Pose guides in source pixels from the bottom
+# left. The four empty rows under G658 are applied in the exporter.
+attack = 0
+walk = 0
+rear = 0
+def pose(f,s,b,a) = a if attack else (s if walk else (b if rear else f))
+def bead(p,w,d,h) = icosphere(1,0) | scale(w,d,h) | move(p[0],p[1],p[2])
+def oval(p,w,d,h) = icosphere(1,1) | scale(w,d,h) | move(p[0],p[1],p[2])
+def ring(x,y,z,w,d) = [(x+w*cos(a),y+d*sin(a),z) for a in [i*pi/8 for i in range(16)]]
+# Bend the vertical trunk into the lower coil. G659 exposes the
+# back, an open loop on the left and the spiked tip on the right.
+def point(i) = pose([(36,0,58),(36,0,43),(32,-4,30),(28,-10,19),(30,-14,11),
+    (44,-12,9),(57,-5,12),(55,7,16),(40,13,18),(20,13,23),(7,7,36)],
+    [(31,0,60),(44,0,47),(51,0,35),(50,-3,24),(41,-8,16),
+    (23,-10,14),(8,-5,16),(9,9,20),(26,16,23),(32,13,25),(16,7,38)],
+    [(39,0,61),(36,0,46),(28,3,33),(28,8,24),(39,10,19),
+    (54,3,17),(46,-9,10),(19,-14,8),(6,-7,15),(10,9,25),(55,15,36)],
+    [(32,0,59),(32,0,44),(31,-4,33),(30,-10,21),(32,-13,12),
+    (49,-10,10),(56,1,13),(50,11,17),(32,15,22),(17,11,22),(7,3,18)])[i]
+def middle(i,w,d) = ring(point(i)[0],point(i)[1],point(i)[2],w,d)
+_body = loft([[point(4)],middle(3,12.4,11),middle(2,14,12),middle(1,16,13),
+    middle(0,19,14),[(point(0)[0],0,69)]])
+_path = spline([point(i) for i in range(3,11)],n=3)
+_coil = tube(_path,[10.4,11,11.5,11,10.5,10,9.3,8.6,8.3,7.8,7.4,6.6,5.9,5.4,4.7,4.1,3.8,3.3,2.9,2.4,1.9,1.5],segs=10)
+def band(i,x,y,z) = (_path[i][0]+x,_path[i][1]+y,_path[i][2]+z)
+def stripe(i) = tube([band(i,-0.5,-1,8-i*0.34),band(i+1,0,-1,9-i*0.41),
+    band(i+2,1,-1,8.1-i*0.45)],[1.3,2.1,0.65],segs=6)
+def rattle(g) = g | move(point(10)[0],point(10)[1],point(10)[2])
+def spike(a) = tube([(3*cos(a),0,2*sin(a)),(4.6*cos(a),0,3*sin(a)),
+    (7.7*cos(a),0,7.3*sin(a))],[1.6,1.24,0.14],segs=6)
+# The ventral scutes shift from red to tan near the floor. In
+# G660 the entire belly under the pointed breastplate is gold.
+def belly(i) = pose([(33,-19,5),(30,-22,8),(28,-24,11),(27,-23,14),
+    (27,-21,17),(28,-20,20),(29,-19,23),(30,-18,26),(31,-17,29),
+    (32,-16,32),(33,-15,35),(34,-14,38),(35,-13,41)],
+    [(33,-15,8),(40,-15,11),(45,-14,14),(49,-13,17),(52,-12,20),
+    (54,-11,23),(55,-10,26),(56,-9,29),(56,-9,32),(55,-9,35),
+    (54,-10,38),(53,-10,41),(50,-10,44)],
+    [(30,17,14),(34,19,15),(38,19,16),(39,19,18),(39,19,20),
+    (39,19,22),(39,18,24),(38,17,26),(38,16,28),(38,15,30),
+    (38,14,32),(38,13,34),(38,13,37)],
+    [(36,-19,5),(33,-22,8),(30,-24,11),(30,-23,14),(30,-21,17),
+    (30,-20,20),(30,-19,23),(31,-18,26),(31,-17,29),(31,-16,32),
+    (31,-15,35),(32,-14,38),(32,-13,41)])[i]
+def scute(i) = tube([(belly(i)[0]+q*(6.4+0.29*i-3*walk-2*rear),
+    belly(i)[1]+4*q*q-1.6-2.0*walk,belly(i)[2]+1.5*q*q) for q in (-1,-0.63,0,0.63,1)],
+    [1.32,2.24,2.5,2.24,1.32],segs=6)
+# Two overlapping metal layers. The rear mantle ends at the shoulders.
+def chest(g) = g | rot(0,0,pose(0,45,180,0))
+    | move(pose(37,31,38,32),0,pose(0,1,-1,-3))
+def rim(z,w,d,h) = [(w*cos(a),d*sin(a),z+h*(1-abs(sin(a)))) for a in [i*pi/8 for i in range(16)]]
+_plate = loft([[(0,-14,40)],rim(44,11,16,4),rim(50,14,17,3),
+    rim(59,17,17,2),rim(65,14,13,2),[(0,0,68)]])
+_mantle = loft([[(0,-10,54)],rim(58,18,18,4),rim(62,23,19,4),
+    rim(66,25,15,5),rim(70,19,11,5),[(0,0,74)]])
+def seam(s,y,z) = tube([(s*x,y+(q if y<0 else -q),z+t) for (x,q,t) in
+    ((0,0,0),(7,1,0),(13,4,0.8),(19,9,3.2),(24,15,6))],
+    [0.95,1.4,1.3,1,0.38],segs=6)
+def chain(s) = tube([(s*12,-12,68),(s*8,-16,64),(s*4,-18,62),(0,-19,60)],
+    [0.69,1.22,1.02,0.81],segs=6)
+# G658 raises the far hand. Both sets of talons unfold in G660.
+def shoulder(i) = pose([(18,0,66),(54,0,64)],[(20,-9,61),(42,10,65)],
+    [(19,0,61),(52,0,67)],[(15,0,62),(49,0,62)])[i]
+def elbow(i) = pose([(14,-5,51),(57,-6,50)],[(15,-16,58),(52,8,61)],
+    [(14,5,49),(56,3,55)],[(9,-7,51),(55,-7,51)])[i]
+def palm(i) = pose([(6,-15,69),(47,-17,46)],[(38,-22,54),(54,6,80)],
+    [(6,13,65),(45,17,52)],[(7,-19,70),(57,-19,70)])[i]
+def arm(i) = tube(spline([shoulder(i),elbow(i),palm(i)],n=4),
+    [6,7.3,7.43,6.8,5.7,7.03,6.2,4.35,4.7],segs=10)
+def hand(i,g) = g | rot(0,pose([0,-109],[111,0],[12,-80],[6,-6])[i],0)
+    | move(palm(i)[0],palm(i)[1],palm(i)[2])
+def hook(j,i) = 4*attack + attack*(1-2*i)*j*1.95
+def finger(j,i) = tube([(2.6*j,0,2),(3*j,0,5),(3.2*j,-1,8+0.74*hook(j,i)),
+    (3*j,-3,7+hook(j,i))],[1.85,1.94,1.71,1.37],segs=6)
+def talon(j,i) = tube([(3*j,-3,7+hook(j,i)),(3*j,-4.25,7.9+hook(j,i)),
+    (3*j,-5.1,6.1+hook(j,i))],[1.32,0.95,0.14],segs=6)
+# In profile the far horn projects beyond the brow.
+def skull(g) = g | rot(0,0,pose(0,73,180,0))
+    | move(pose(37,30,37,32),pose(-7,-3,6,-9),pose(76,78,76,77))
+_head = loft([[(0,-5,-12)],ring(0,-4,-10,5,6),ring(0,-3,-5,10,8),
+    ring(0,0,1,12,10),ring(0,1,5,11,9),ring(0,2,9,7,6),[(0,2,11)]])
+def brow(s) = tube([(0,-10,3),(4*s,-10,5),(8*s,-8,5),(11*s,-3,5)],
+    [1.8,2.25,2.6,1.6],segs=7)
+def horn(s) = tube([(10*s,-1,2),(12*s,-1,4),(13.5*s,-1,7),((14+1.5*attack)*s,0,10.9)],
+    [2.67,1.94,1.21,0.13],segs=8)
+def eye(s) = (s*5,-9.6,1.55)
+def jaw(s) = tube([(9*s,-6,0),(7*s,-8,-4),(5*s,-9,-9),
+    (0,-10,-11)],[0.84,1.12,1.28,1.03],segs=6)
+def lid(s) = tube([(2*s,-11,2),(5*s,-11,3.3),(8*s,-8,4)],
+    [0.35,0.87,0.63],segs=6)
+def nostril(s) = bead((s*1.8,-12.74,-1.52),0.66,0.67,0.84)
+def cuff(i) = tube([(elbow(i)[0]+q*6.8,elbow(i)[1]-7+5*q*q,
+    elbow(i)[2]-2+q*q*3) for q in (-1,-0.6,0,0.6,1)],
+    [0.71,1.12,1.25,1.12,0.71],segs=6)
+def fang(s) = tube([(s*2.7,-12,-4),(s*2.7,-13,-5),(s*2.4,-13.1,-7.42)],
+    [0.89,0.78,0.13],segs=6)
+# Curved dorsal bands run down the exposed back.
+def dorsal(x,y,z,w) = tube([(x+w*q,y+6*q*q,z+2*q*q)
+    for q in (-1,-0.6,0,0.6,1)],[0.65,2.1,2.5,2,0.74],segs=7)
+_ridges = join([dorsal(x,y,z,w) for (x,y,z,w) in
+    ((38,-14,57,15),(37,-13,49,12),(34,-12,41,12),(29,-10,33,11),(27,-5,25,11))])
+def chevron(i) = tube([band(i,-2,-4,4),band(i+1,0,-6,4),
+    band(i+2,1,-5,4)],[0.8,1.94,1.41],segs=7)
+hide = join(_body,skull(_head),[skull(brow(s)) for s in (-1,1)],
+    [oval(shoulder(i),7.4,7.2,6) for i in range(2)],
+    [hand(i,oval((0,0,0),5.87,5.8,7)) for i in range(2)],
+    [stripe(i) for i in (4,7,10,13,16)]) | mat("hide",color="#934627")
+scales = join(_coil,[arm(i) for i in range(2)],
+    [hand(i,finger(j,i)) for i in range(2) for j in (-1.5,-0.5,0.5,1.5)],
+    [hand(i,bead(((1-2*i)*3,-4,0),3,3.2,4.6)) for i in range(2)]) | mat("scales",color="#643221")
+plate = chest(_mantle if rear else join(_plate,_mantle)) | mat("plate",color="#a4a4a4")
+iron = join((_ridges if rear else chevron(5)),[chevron(i) for i in (7,10,13)],
+    rattle(oval((0,0,0),5.2,4,3.6)),[rattle(spike(i*pi/4)) for i in range(8)],
+    [chest(seam(s,-18,58)) for s in (-1,1)],
+    [skull(nostril(s)) for s in (-1,1)],
+    [skull(bead((5*s,-11.4,1.5),0.94,1.12,1.65)) for s in (-1,1)],
+    [chest(bead((s*1.45,-21,58.4),0.88,1.23,1.21)) for s in (-1,1)]) | mat("iron",color="#141216")
+gold = join([scute(i) for i in (1,3,5,7)],[skull(bead((10*s,-1,2),3.14,3,3.05)) for s in (-1,1)]) | mat("gold",color="#ff9025")
+sand = join([scute(i) for i in (0,2,4,6)],[cuff(i) for i in range(2)],
+    [skull(jaw(s)) for s in (-1,1)],[skull(lid(s)) for s in (-1,1)],
+    skull(bead((0,-11.6,-1.3),2.6,1.92,1.34))) | mat("sand",color="#d6af74")
+bellyplates = join([scute(i) for i in range(8,13)]) | mat("belly",color="#ff0000")
+mouth = join(skull(bead((0,-10.9,-5-1.6*attack),4.5,2.0,1.68+2.32*attack)),
+    [chest(bead((s*1.8,-21,60),0.87,1.2,0.8)) for s in (-1,1)]) | mat("mouth",color="#ff0000")
+jewels = join([skull(bead(eye(s),2.87,2.2,1.66)) for s in (-1,1)],
+    [chest(chain(s)) for s in (-1,1)],chest(oval((0,-19,59),3,2.31,3.5))) | mat("jewels",color="#ffff00")
+ivory = join([skull(horn(s)) for s in (-1,1)],[skull(fang(s)) for s in (-1,1)],
+    [hand(i,talon(j,i)) for i in range(2) for j in (-0.5,0.5,-1.5+3*i)]) | mat("ivory",color="#ffffff")
+hornrim = join([skull(bead((s*12,(2.61 if rear else -2.61),4),1.92,1.18,1.67)) for s in (-1,1)]) | mat("hornrim",color="#bbbbbb")
+edge = join([chest(seam(s,-18,59.2)) for s in (-1,1)],
+    [chest(seam(s,18.5,62)) for s in (-1,1)]) | mat("edge",color="#454545")
+claws = join([hand(i,talon(1.5-3*i,i)) for i in range(2)]) | mat("claws",color="#777777")

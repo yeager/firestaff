@@ -1,7 +1,11 @@
 # G550 Serpent Staff. G044 C064 shows the same red eye and coils.
 # X and row follow the 62 by 14 floor image. Bob Z is height.
+# Keep the entire raised eye and all coil stations at C14.
+_distant = 0
+# Preserve the original facets at the crown to keep the metal highlight.
+_profile = [0,2,3,4,5,7,9,11,13] if _distant else range(14)
 def shaft(x,y,r,h) = [(x-30.5,6.5-y+r*cos(t),1.46+0.026*x+h*sin(t))
-    for t in [i*pi/7 for i in range(14)]]
+    for t in [i*pi/7 for i in _profile]]
 rod = loft([shaft(x,y,r,h) for (x,y,r,h) in [
     (0,12.5,0.63,0.74),(0.5,12.38,0.96,1.08),(1.6,12.29,1.14,1.26),
     (3,12.11,1.28,1.33),(6.74,11.59,1.43,1.37),(9,11.14,1.37,1.39),
@@ -25,10 +29,10 @@ _path = [(3.07,13.21,1.62,0.19),(4.33,13.04,2,0.52),(5.62,12.35,2.67,0.67),
     (44.87,7.51,3.81,1.06),(45.6,6.39,4.07,1.16),(46.25,5.09,4.42,0.98),
     (47.42,4,4.66,1.23),(48.46,3.21,4.69,1.18),(49.25,2.65,4.83,1.26)]
 coil = tube([(x-30.5,6.5-y,z) for (x,y,z,r) in _path],
-    [r for (x,y,z,r) in _path],segs=12) | mat("coil",color="#41974a")
+    [r for (x,y,z,r) in _path],segs=8 if _distant else 12) | mat("coil",color="#41974a")
 # Raised brow, broad cheeks and a tapered snout above the metal cap.
 def skull(x,row,w,h,z) = [(x-30.5,6.5-row+w*cos(t),z+h*sin(t))
-    for t in [i*pi/7 for i in range(14)]]
+    for t in [i*pi/7 for i in _profile]]
 head = loft([skull(x,row,w,h,z) for (x,row,w,h,z) in [
     (47.53,2.42,0.73,0.9,4.71),(48,2.13,1.34,1.02,4.82),
     (48.74,2.01,1.57,1.19,4.94),(49.71,1.89,1.93,1.28,5.07),

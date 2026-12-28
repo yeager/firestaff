@@ -11,3 +11,22 @@
 "layer==2&&masked!=0?clamp(source_luma/0.32,0.3,1.2):"
 "min(1.0,source_luma/0.344);"
 "return mix(stone,dot(stone,weights)*tint,palette_weight)*gain;}\n"
+/* The source-derived environment contains both neutral masonry and a brown
+ * floor. Limit its color cast on near-neutral source walls. */
+"vec3 source_masonry_indirect(vec3 source,vec3 light){"
+"vec3 w=vec3(0.2126,0.7152,0.0722);"
+"float chroma=(max(max(source.r,source.g),source.b)-"
+"min(min(source.r,source.g),source.b))/max(dot(source,w),0.02);"
+"float adapt=0.82*(1.0-smoothstep(0.02,0.20,chroma));"
+"return mix(light,vec3(dot(light,w)),adapt);}\n"
+/* Grazing source masonry receives a diffuse bounce as the key light
+ * becomes tangential. The source light row controls its strength. */
+"float source_masonry_grazing_bounce(float normal_light,float source_light){"
+"return 0.80*(1.0-smoothstep(0.15,0.65,max(normal_light,0.0)))*source_light;}\n"
+"float source_masonry_ceiling_bounce(float normal_light,float source_light){"
+"return 0.45*source_light+0.4375*source_masonry_grazing_bounce(normal_light,source_light);}\n"
+/* Broaden the indirect ceiling lobe at intermediate torch distances.
+ * The falloff leaves nearby surfaces and the dark horizon unchanged. */
+"float source_ceiling_bounce_spread(float distance_to_light){"
+"return 1.0+0.8*smoothstep(0.7,1.5,distance_to_light)*"
+"(1.0-smoothstep(1.5,2.4,distance_to_light));}\n"

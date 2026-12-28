@@ -1,0 +1,25 @@
+# G526 has a hooked stalk. The G047 C168 icon shows a pair of green
+# leaves and a longer point on the left. Positions are in F31 pixels.
+def ring(x,d,h,r) = [(x+rr*cos(t),-d+rr*sin(t),h)
+    for t in [i*pi/12 for i in range(24)]
+    for rr in [r*(1+0.07*cos(6*t+h))]]
+stem = loft([ring(x,d,h,r) for (x,d,h,r) in [
+    (-0.14,3.8,9.52,0.42),(-0.15,3.98,10.05,0.56),
+    (-0.19,4.14,10.38,0.6),(-0.16,4.25,10.71,0.48),
+    (-0.1,4.28,11,0.39),(0.06,4.31,11.44,0.35),
+    (0.25,4.27,11.91,0.33),(0.64,4.2,12.28,0.34),
+    (0.98,4.13,12.53,0.4),(1.2,4.1,12.82,0.43),
+    (1.24,4.06,12.94,0.38),(1.24,4.06,13,0.3)]])
+    | mat("stem",color="#493324",roughness=0.76)
+# Curl the blade edges away from a raised central vein.
+def fold(x,h,d,w) = [(x,-d-w*cos(t),h+w*(0.39*abs(cos(t))+0.18*sin(t)))
+    for t in [i*pi/8 for i in range(16)]]
+def leaf(profile) = loft([fold(x,h,d,w) for (x,h,d,w) in profile])
+_left = leaf([(-3.23,11.52,1.58,0.05),(-2.87,11.45,1.82,0.43),
+    (-2.32,11.26,2.1,0.74),(-1.7,11.02,2.58,0.89),
+    (-1.12,10.83,3.21,0.69),(-0.59,10.74,3.84,0.34),
+    (-0.12,10.71,4.21,0.08)])
+_right = leaf([(-0.13,10.73,4.12,0.08),(0.42,10.77,3.71,0.29),
+    (0.98,10.84,3.33,0.52),(1.69,11.05,2.68,0.68),
+    (2.31,11.18,2.15,0.55),(2.81,11.33,1.7,0.04)])
+leaves = join(_left,_right) | mat("leaves",color="#39732a",roughness=0.49)

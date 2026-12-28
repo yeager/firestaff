@@ -1,0 +1,21 @@
+# G498 F31E/J. Positions in thousandths of a scene unit follow the
+# shared near chest, including the offset of its front and sloping lid.
+def rim(x,z,w,d,h,b) = [(x+u,-z+v,h) for (u,v) in [
+    (w,d-b),(w-b,d),(-w+b,d),(-w,d-b),(-w,-d+b),(-w+b,-d),(w-b,-d),(w,-d+b)]]
+def block(x,z,w,d,a,b) = loft([rim(x,z,w,d,h,2) for h in [a,b]])
+oak = join([block(-12,33,219,113,3,200),
+    loft([rim(-12,z,220,d,h,5) for (h,z,d) in [
+        (216,33,114),(272,32,113),(283,3,84),(292,-29,52),(296,-60,21)]])])
+    | mat("oak",color="#422811")
+joint = join([block(-12,33,222,115,200,218),block(-12,33,221,115,0,10),
+    block(-12,176,6,3,165,186),
+    block(-240,27,8,49,158,207),block(216,27,8,49,158,207)])
+    | mat("joint",color="#110b09")
+iron = join([block(x,141,7,8,7,201) for x in [-226,202]]+
+    [block(-12,140,220,9,192,205),block(-12,139,220,10,218,229),
+     block(-12,140,218,9,7,14),block(-12,141,219,7,265,273)])
+    | mat("iron",color="#886839")
+brass = join([block(x,140,15,12,a,b) for x in [-215,191] for (a,b) in [(12,39),(240,276)]]+
+    [loft([rim(-12,159,w,16,h,4) for (h,w) in [(136,12),(151,26),(208,27)]]),
+     block(-12,157,26,18,224,240)])
+    | mat("brass",color="#ebc376")

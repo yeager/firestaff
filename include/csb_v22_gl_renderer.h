@@ -42,15 +42,24 @@ typedef struct CSB_V22_GLActorDraw {
      * Strength is linear HDR radiance relative to the albedo. */
     unsigned emissive_bands;
     float emissive_strength;
+    /* Optional warm-white core on emissive geometry, from zero to one. */
+    float emissive_core;
     /* Optional Modern point light in world coordinates. Zero intensity
      * disables it. The bounded light has a warm spectrum and finite range. */
     float torch_light_position[3];
     /* Positive intensity enables a torch light. Continuous intensity and
      * associated emission changes retain temporal history. */
     float torch_light_intensity;
+    /* Optional linear RGB for this light. All zero selects the warm
+     * torch spectrum. Components must be finite and in [0,1]. */
+    float torch_light_color[3];
     /* A creature may supply the cinematic focus point. Other Thing classes
      * remain ordinary scene geometry. */
     int dof_subject;
+    /* Optional object-space projection for the CSB Rockpile stone material.
+     * The basis reverses the source pose rotation and optional X reflection. */
+    int rock_surface;
+    float rock_origin[2], rock_basis[3];
     /* Optional indexed submission of an expanded packet. indices has one
      * entry per corner, representatives maps each unique vertex to a corner.
      * Invalid or nonidentical attributes fall back to the expanded draw. */
@@ -59,8 +68,9 @@ typedef struct CSB_V22_GLActorDraw {
 } CSB_V22_GLActorDraw;
 
 /* ReDMCSB DUNVIEW.C F0115:4547-4579 traverses visible Thing chains
- * without an eight-actor cap. Keep a bounded sixteen-draw V2.2 set. */
-#define CSB_V22_GL_MAX_ACTORS 16
+ * without an eight-actor cap. Keep draw capacity separate from the
+ * smaller per-frame lighting and shadow budgets. */
+#define CSB_V22_GL_MAX_ACTORS 32
 
 /* Requires a current OpenGL 3.3 core context. Owns only GPU resources and a
  * bounded readback buffer; the caller owns source media and game state. */
@@ -81,8 +91,9 @@ int csb_v22_gl_renderer_create_scaled(
 /* Resize only the HDR scene targets. The output size stays fixed.
  * Requires the renderer's current context. Failure retains the old targets.
  * Successful changes discard temporal history. */
-/* Optional horizontal planar reflection on existing upward-facing surfaces
- * within 0.002 world units of height. Strength 0 disables the extra scene
+/* Optional horizontal planar reflection on structural source floor surfaces
+ * within 0.002 world units of height. Actors and decals do not receive it.
+ * Strength 0 disables the extra scene
  * pass. Allocates a half-output-resolution HDR target on first enable.
  * Requires the renderer's current GL context. No water geometry is created. */
 int csb_v22_gl_renderer_set_planar_reflection(
@@ -156,6 +167,11 @@ int csb_v22_gl_renderer_set_environment_quarter_turn(
 int csb_v22_gl_renderer_set_source_specular_light(
     CSB_V22_GLRenderer *renderer, float strength);
 
+/* Scale ambient light scattered by the dungeon medium. Local torch
+ * scattering remains independent. Defaults to one. */
+int csb_v22_gl_renderer_set_source_fog_light(
+    CSB_V22_GLRenderer *renderer, float strength);
+
 /* Linear exposure multiplier before the filmic display curve. */
 int csb_v22_gl_renderer_set_exposure(
     CSB_V22_GLRenderer *renderer, float exposure);
@@ -207,6 +223,19 @@ int csb_v22_gl_renderer_set_torch_actor_shadows(
  * This is a local ambient darkening term, not a light-space shadow map. */
 int csb_v22_gl_renderer_set_contact_occlusion(
     CSB_V22_GLRenderer *renderer, float strength);
+/* Filter unresolved world-space floor normal slopes at grazing angles. */
+int csb_v22_gl_renderer_set_floor_normal_filter(
+    CSB_V22_GLRenderer *renderer, int enabled);
+
+/* Linear HDR output for a capable compositor. Zero restores SDR; otherwise
+ * headroom is 1..16 times SDR white. Draw using shared output, then read
+ * RGBA floats in top-down, linear Rec.709 order. The current GL context must
+ * own the renderer. The compositor performs display gamut and PQ encoding. */
+int csb_v22_gl_renderer_set_hdr_output(CSB_V22_GLRenderer *renderer, float headroom);
+int csb_v22_gl_renderer_read_hdr(CSB_V22_GLRenderer *renderer,
+                                float *rgba, size_t count);
+/* Count is in binary16 components. */
+int csb_v22_gl_renderer_read_hdr_half(CSB_V22_GLRenderer *renderer, uint16_t *rgba, size_t count);
 
 /* Subtle depth-aware display blur around the nearest visible creature's
  * upper body. Zero disables it. Does not affect scene depth or HUD. */
@@ -378,6 +407,11 @@ unsigned int csb_v22_gl_renderer_draw_wide_shared(
 /* Number of actor aspect uploads after creation; repeated source images use
  * the renderer's bounded, exact-byte GPU texture cache. */
 uint64_t csb_v22_gl_renderer_actor_upload_count(
+    const CSB_V22_GLRenderer *renderer);
+
+/* Number of static scene vertex uploads, including changes to the same packet.
+ * Planar and primary passes share the uploaded geometry. */
+uint64_t csb_v22_gl_renderer_scene_upload_count(
     const CSB_V22_GLRenderer *renderer);
 
 void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer);

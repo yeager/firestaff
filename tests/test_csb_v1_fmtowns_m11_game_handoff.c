@@ -17,6 +17,7 @@
 #include "csb_v1_fmtowns_f0093_viewport_palette.h"
 #include "csb_v1_f0093_replacement_palette_pc34_compat.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
+#include "csb_v1_fmtowns_cursor.h"
 #include "csb_v1_inscription_presentation.h"
 #include "csb_v1_champion_panel_hud_pc34_compat.h"
 #include "csb_v1_runtime_pc34_compat.h"
@@ -379,20 +380,21 @@ static void check_f31j_message_geometry(M11_GameViewState *view)
 {
     CSB_V1_BootProfile *profile = view
         ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
-    CSB_V1_RuntimeTextMessageReceipt saved;
+    CSB_F31JMessageArea *saved;
     unsigned char empty[320 * 200], rendered[320 * 200];
     int changed = 0, right_changed = 0, old_debug;
     if (!profile || profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return;
-    saved = profile->runtime.csbwin_text_message_receipt;
+    saved = malloc(sizeof(*saved));
+    CHECK(saved != NULL, "F31J C015 fixture allocates native raster snapshot");
+    if (!saved) return;
+    *saved = profile->runtime.csb_f31j_message_area;
     old_debug = view->showDebugHUD;
     view->showDebugHUD = 0;
-    memset(&profile->runtime.csbwin_text_message_receipt, 0, sizeof(saved));
+    csb_f31j_message_init(&profile->runtime.csb_f31j_message_area);
     M11_GameView_Draw(view, empty, 320, 200);
-    profile->runtime.csbwin_text_message_receipt.valid = 1;
-    profile->runtime.csbwin_text_message_receipt.text_thing = THING_NONE;
-    profile->runtime.csbwin_text_message_receipt.source_color = 15;
-    profile->runtime.csbwin_text_message_receipt.source_game_time = profile->runtime.game_time;
-    strcpy(profile->runtime.csbwin_text_message_receipt.text, "TEST MESSAGE");
+    CHECK(csb_f31j_message_print(&profile->runtime.csb_f31j_message_area,
+        (const uint8_t *)"TEST MESSAGE", sizeof("TEST MESSAGE"), 15,
+        profile->runtime.game_time), "F31J C015 stages source F0047 text");
     M11_GameView_Draw(view, rendered, 320, 200);
     for (int y = 167; y < 200; ++y)
         for (int x = 0; x < 320; ++x) {
@@ -425,11 +427,17 @@ static void check_f31j_message_geometry(M11_GameViewState *view)
               "F31J C015 uses opaque M653 cells at the F0644 baseline");
     }
 
-    strcpy(profile->runtime.csbwin_text_message_receipt.text, "\x82\xa0");
-    M11_GameView_Draw(view, rendered, 320, 200);
-    CHECK(memcmp(empty, rendered, sizeof(empty)) == 0,
-          "F31J C015 does not substitute host glyphs for unavailable JIS");
-    profile->runtime.csbwin_text_message_receipt = saved;
+    if (!getenv("FIRESTAFF_FMTOWNS_FONT_ROM")) {
+        csb_f31j_message_init(&profile->runtime.csb_f31j_message_area);
+        CHECK(csb_f31j_message_print(&profile->runtime.csb_f31j_message_area,
+            (const uint8_t *)"\x82\xa0", 3u, 15, profile->runtime.game_time),
+            "F31J C015 stages source JIS text");
+        M11_GameView_Draw(view, rendered, 320, 200);
+        CHECK(memcmp(empty, rendered, sizeof(empty)) == 0,
+              "F31J C015 does not substitute host glyphs for unavailable JIS");
+    }
+    profile->runtime.csb_f31j_message_area = *saved;
+    free(saved);
     view->showDebugHUD = old_debug;
 }
 
@@ -1335,7 +1343,7 @@ static int f31_check_leader_hand_name(M11_GameViewState *view)
     CSB_V1_RuntimeProfile *runtime;
     uint16_t thing, old_thing;
     char old_name[CSB_V1_OBJECT_NAME_MAX_CHARS + 1];
-    int icon, old_eye, wrong = 0, top;
+    int icon, old_eye, wrong = 0, top, japanese_top = 0;
     if (!view || !view->originalFontAvailable || !view->csbBootProfile) return 0;
     profile = (CSB_V1_BootProfile *)view->csbBootProfile;
     runtime = &profile->runtime;
@@ -1355,6 +1363,7 @@ static int f31_check_leader_hand_name(M11_GameViewState *view)
                 profile->fmtowns_layout696_bytes,
                 profile->fmtowns_layout696_size, 0, &geometry)) return 0;
         top = geometry.clear_y;
+        japanese_top = geometry.japanese_y;
     }
     /* The HUD rebuilds its mirror from the CSB runtime receipt. Inject the
      * label into its source table and select a real dungeon Thing, then
@@ -1388,8 +1397,9 @@ static int f31_check_leader_hand_name(M11_GameViewState *view)
             CSB_V1_VARIANT_FMTOWNS_JA && getenv("FIRESTAFF_FMTOWNS_FONT_ROM")) {
         uint8_t glyph[32], glyph_width, glyph_height;
         size_t glyph_size;
-        /* Inject one SJIS glyph to check the F0635-clipped F0644 baseline.
-         * This is a presentation probe, not a naturally held object. */
+        /* F0635 clips against C016's 87x16 parent, not the six-pixel
+         * Latin cell. F0644 places the 16px glyph at the resolved bottom
+         * minus 15. This is a presentation probe. */
         strcpy(runtime->object_names[icon], "\x82\xc7");
         memset(frame, 0x5a, sizeof(frame));
         f31_draw_source_frame(view, frame, 320, 200);
@@ -1400,7 +1410,7 @@ static int f31_check_leader_hand_name(M11_GameViewState *view)
         else for (int y = 0; y < 16; ++y)
             for (int x = 0; x < 16; ++x) {
                 int ink = glyph[y * 2 + x / 8] & (0x80u >> (x & 7));
-                if (frame[(top + 6 - 16 + y) * 320 + 233 + x] != (ink ? 4u : 0u))
+                if (frame[(japanese_top + y) * 320 + 233 + x] != (ink ? 4u : 0u))
                     ++wrong;
             }
         /* The Japanese glyph extends above C017, but the rest of the
@@ -1506,7 +1516,8 @@ static int f31_check_invisible_inventory_portrait(M11_GameViewState *view)
     uint8_t pixels[320 * 200], portrait[CSB_FMTOWNS_PORTRAIT_PIXEL_COUNT];
     unsigned int previous;
     int owner, left, top, ok = 1;
-    if (!view || !view->inventoryPanelActive || !view->csbBootProfile ||
+    if (!view || (!view->inventoryPanelActive && !view->candidateMirrorPanelActive) ||
+        view->candidateMirrorRenameActive || !view->csbBootProfile ||
         !csb_v1_fmtowns_game_load_startup_portraits(
             &view->csbFmtownsGameHandoffReceipt, &portraits)) return 0;
     profile = (CSB_V1_BootProfile *)view->csbBootProfile;
@@ -2356,8 +2367,11 @@ static void check_f31_english_equipment_description(M11_GameViewState *view, int
                      line == 1 ? (type == THING_TYPE_ARMOUR ? "CURSED)" : "AND CURSED)") : weight) :
                     (line == 0 ? name : line == 1 ? labels[t] : weight);
                 int x = t == 4 || line != 0 ? 108 : 134;
-                int y = t == 4 ? 55 + 7 * line :
-                    (line == 0 ? 66 : line == 1 ? 55 : 55 + (t ? 7 : 0));
+                /* F0342 sets G0422 to viewport baseline 87 before
+                 * F0335 prints attributes and weight. F0644 starts four
+                 * pixels above that baseline. */
+                int y = t == 4 ? 83 + 7 * line :
+                    (line == 0 ? 66 : line == 1 ? 83 : 83 + (t ? 7 : 0));
                 for (int c = 0; str[c]; ++c)
                     for (int row = 2; row < M11_FONT_CHAR_VISIBLE_H; ++row)
                         for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
@@ -2641,12 +2655,12 @@ static void check_f31_japanese_champion_bones(M11_GameViewState *view)
                 ++j; tw += 16;
             } else tw += 8;
         }
-        CHECK(tw > 0 && csb_v1_media720_f0635_object_origin(
+        CHECK(tw > 0 && csb_v1_media720_f0635_amiga_panel_anchor(
             bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
-            506, tw, 16, 0, 0, &nx, &ny), "F31J bones resolves C506");
-        if (!tw || !csb_v1_media720_f0635_object_origin(
+            506, -1, tw, 16, &nx, &ny), "F31J bones resolves C506");
+        if (!tw || !csb_v1_media720_f0635_amiga_panel_anchor(
             bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
-            506, tw, 16, 0, 0, &nx, &ny)) return;
+            506, -1, tw, 16, &nx, &ny)) return;
         record[2] = (uint8_t)((lo & 0x80u) | 5u);
         record[3] = (uint8_t)((hi & 0x3fu) | ((unsigned)index << 6));
         csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
@@ -2705,12 +2719,12 @@ static void check_f31_japanese_champion_bones(M11_GameViewState *view)
             int weight = csb_v1_runtime_get_object_weight_pc34_compat(&bp->runtime, thing);
             char text[32];
             wrong = 0;
-            CHECK(weight >= 0 && csb_v1_media720_f0635_object_origin(
+            CHECK(weight >= 0 && csb_v1_media720_f0635_amiga_panel_anchor(
                 bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
-                556, 1, 1, 0, 0, &tx, &ty), "F31J bones resolves weight origin");
-            if (weight >= 0 && csb_v1_media720_f0635_object_origin(
+                556, -1, 1, 1, &tx, &ty), "F31J bones resolves weight origin");
+            if (weight >= 0 && csb_v1_media720_f0635_amiga_panel_anchor(
                 bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
-                556, 1, 1, 0, 0, &tx, &ty)) {
+                556, -1, 1, 1, &tx, &ty)) {
                 (void)snprintf(text, sizeof(text), " %d.%d KG.", weight / 10, weight % 10);
                 /* F0335/F0052/F0644: ASCII source Y=98, F31J
                  * G2086_=1 and G2083_=6, six rows begin at Y-4. */
@@ -3254,10 +3268,14 @@ static void check_f31_native_spell_casts(M11_GameViewState *view)
                     CHECK(profile->runtime.party_state.FireShieldDefense > 0 &&
                           profile->runtime.party_state.ShieldDefense == shield,
                           "F31 fire shield updates only native fire defense");
-                else if (i == 3)
+                else if (i == 3) {
                     CHECK(profile->runtime.csbwin_character_tail_magic_footprints_active >
                               saved_runtime->csbwin_character_tail_magic_footprints_active,
                           "F31 footprints activates native scent tracking");
+                    CHECK(profile->runtime.party_state.Event79CountFootprints ==
+                              (uint8_t)(saved_runtime->csbwin_character_tail_magic_footprints_active + 1u),
+                          "F31 F0412 increments the native party footprints counter immediately");
+                }
                 else
                     CHECK(profile->runtime.projectiles.count > projectiles,
                           "F31 lightning creates a native projectile");
@@ -3515,7 +3533,7 @@ static void check_f31_english_scroll(M11_GameViewState *view)
     CSB_V1_BootProfile *bp = view->csbBootProfile;
     CSB_V1_DungeonData *d;
     CSB_V1_Champion *champ;
-    M11_GameViewState saved;
+    M11_GameViewState *saved;
     unsigned short old;
     unsigned char frame[320 * 200], art[144 * 73];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
@@ -3546,7 +3564,12 @@ static void check_f31_english_scroll(M11_GameViewState *view)
           receipt.valid && receipt.width == 144 && receipt.height == 73,
           "F31E original C023 scroll panel");
     if (!receipt.valid || receipt.width != 144 || receipt.height != 73) return;
-    saved = *view;
+    /* A full view includes the frozen raster pages. Keep the test snapshot
+     * off the stack while the source renderer allocates its own workspace. */
+    saved = malloc(sizeof(*saved));
+    CHECK(saved != NULL, "F31 view snapshot allocation");
+    if (!saved) return;
+    *saved = *view;
     champ = &bp->runtime.party_state.Champions[0];
     old = champ->Slots[CHAMPION_SLOT_ACTION_HAND];
     champ->Slots[CHAMPION_SLOT_ACTION_HAND] = (uint16_t)(0x1c00u | n);
@@ -3586,7 +3609,8 @@ static void check_f31_english_scroll(M11_GameViewState *view)
                        wrong, tested, text);
     CHECK(tested > 100 && !wrong, "F31E F0341 draws source C023 and centered native scroll text");
     champ->Slots[CHAMPION_SLOT_ACTION_HAND] = old;
-    *view = saved;
+    *view = *saved;
+    free(saved);
 }
 
 
@@ -3595,7 +3619,7 @@ static void check_f31_chest_pixels(M11_GameViewState *view, int saved_session)
     CSB_V1_BootProfile *bp = view->csbBootProfile;
     CSB_V1_DungeonData *d;
     CSB_V1_Champion *champ;
-    M11_GameViewState saved;
+    M11_GameViewState *saved;
     CSB_V1_FmtownsItemDecodeReceipt receipt;
     unsigned short slots[8], chest = THING_NONE, old;
     unsigned char frame[320 * 200], panel[144 * 73], atlas[256 * 32];
@@ -3635,7 +3659,12 @@ static void check_f31_chest_pixels(M11_GameViewState *view, int saved_session)
         sizeof(atlas), &receipt) && receipt.valid && receipt.width >= 256 &&
         receipt.height >= 32, "F31 original chest icon atlas");
     if (!receipt.valid || receipt.width < 256 || receipt.height < 32) return;
-    saved = *view;
+    /* A full view includes the frozen raster pages. Keep the test snapshot
+     * off the stack while the source renderer allocates its own workspace. */
+    saved = malloc(sizeof(*saved));
+    CHECK(saved != NULL, "F31 view snapshot allocation");
+    if (!saved) return;
+    *saved = *view;
     champ = &bp->runtime.party_state.Champions[0];
     old = champ->Slots[CHAMPION_SLOT_ACTION_HAND];
     champ->Slots[CHAMPION_SLOT_ACTION_HAND] = chest;
@@ -3675,7 +3704,8 @@ static void check_f31_chest_pixels(M11_GameViewState *view, int saved_session)
     CHECK(checked > 1000 && icon_checked == 256 && !wrong,
           "F31 F0333 draws original C025 and opaque C537 chest icons");
     champ->Slots[CHAMPION_SLOT_ACTION_HAND] = old;
-    *view = saved;
+    *view = *saved;
+    free(saved);
 }
 /* Independent C696 C101/C503 record reader for the F0339 oracle. */
 static int f31_panel_child_zone(const CSB_V1_BootProfile *bp, unsigned zone,
@@ -3729,7 +3759,7 @@ static int f31_eye_zone(const CSB_V1_BootProfile *bp, int w, int h,
 static void check_f31_english_statistics(M11_GameViewState *view)
 {
     CSB_V1_BootProfile *bp = view ? view->csbBootProfile : NULL;
-    M11_GameViewState saved;
+    M11_GameViewState *saved;
     CSB_V1_Champion *champ;
     unsigned short old_current, old_maximum;
     unsigned char frame[320 * 200];
@@ -3743,7 +3773,12 @@ static void check_f31_english_statistics(M11_GameViewState *view)
           "F31E F0351 resolves C557/C559 from original C696");
     if (!f31_panel_child_zone(bp, 557u, 1, 1, &sx, &sy) ||
         !f31_panel_child_zone(bp, 559u, 1, 1, &tx, &ty)) return;
-    saved = *view;
+    /* A full view includes the frozen raster pages. Keep the test snapshot
+     * off the stack while the source renderer allocates its own workspace. */
+    saved = malloc(sizeof(*saved));
+    CHECK(saved != NULL, "F31 view snapshot allocation");
+    if (!saved) return;
+    *saved = *view;
     champ = &bp->runtime.party_state.Champions[0];
     old_current = champ->Statistics[0][CSB_V1_STAT_CUR];
     old_maximum = champ->Statistics[0][CSB_V1_STAT_MAX];
@@ -3785,7 +3820,8 @@ static void check_f31_english_statistics(M11_GameViewState *view)
           "F31E/J F0351 paints native ASCII labels and colored statistics");
     champ->Statistics[0][CSB_V1_STAT_CUR] = old_current;
     champ->Statistics[0][CSB_V1_STAT_MAX] = old_maximum;
-    *view = saved;
+    *view = *saved;
+    free(saved);
 }
 
 /* F0304/F0351/F0353 share G2016, indexed by champion and base skill. */
@@ -3795,7 +3831,7 @@ static void check_f31_recent_skill_highlight(M11_GameViewState *view)
     CSB_V1_F31InventorySlotRectangle face[2];
     CSB_V1_Champion champion;
     uint8_t flags[CSB_V1_MAX_CHAMPIONS][4];
-    M11_GameViewState saved;
+    M11_GameViewState *saved;
     unsigned char frame[320 * 200];
     int sx, sy, vx, vy;
     if (!bp || bp->variant_id != CSB_V1_VARIANT_FMTOWNS_EN ||
@@ -3803,7 +3839,12 @@ static void check_f31_recent_skill_highlight(M11_GameViewState *view)
         !f31_panel_child_zone(bp, 557u, 1, 1, &sx, &sy) ||
         !csb_v1_media720_f0635_f31_face_rectangles(
             bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size, 0, face)) return;
-    saved = *view;
+    /* A full view includes the frozen raster pages. Keep the test snapshot
+     * off the stack while the source renderer allocates its own workspace. */
+    saved = malloc(sizeof(*saved));
+    CHECK(saved != NULL, "F31 view snapshot allocation");
+    if (!saved) return;
+    *saved = *view;
     champion = bp->runtime.party_state.Champions[0];
     memcpy(flags, bp->runtime.skill_recently_upgraded, sizeof(flags));
     CSB_V1_Champion *c = &bp->runtime.party_state.Champions[0];
@@ -3855,13 +3896,14 @@ static void check_f31_recent_skill_highlight(M11_GameViewState *view)
     }
     bp->runtime.party_state.Champions[0] = champion;
     memcpy(bp->runtime.skill_recently_upgraded, flags, sizeof(flags));
-    *view = saved;
+    *view = *saved;
+    free(saved);
 }
 
 static void check_f31_object_surfaces(M11_GameViewState *view)
 {
     CSB_V1_BootProfile *bp = view ? view->csbBootProfile : NULL;
-    M11_GameViewState saved;
+    M11_GameViewState *saved;
     CSB_V1_FmtownsItemDecodeReceipt receipt = {0};
     DM1_V1_ObjectIconSourceZonePc34 zone;
     unsigned char panel[144*73], circle[26*26], atlas[256*32], frame[320*200];
@@ -3896,7 +3938,12 @@ static void check_f31_object_surfaces(M11_GameViewState *view)
               receipt.width == 256 && receipt.height == 32,
           "F31 F0332 resolves original object atlas");
     if (!receipt.valid || receipt.width != 256 || receipt.height != 32) return;
-    saved = *view;
+    /* A full view includes the frozen raster pages. Keep the test snapshot
+     * off the stack while the source renderer allocates its own workspace. */
+    saved = malloc(sizeof(*saved));
+    CHECK(saved != NULL, "F31 view snapshot allocation");
+    if (!saved) return;
+    *saved = *view;
     view->inventoryPanelActive = 1;
     view->candidateMirrorPanelActive = view->dm1PressingMouth = 0;
     view->v1FoodWaterPanelActive = view->v1ObjectDescriptionPanelActive = 0;
@@ -3930,7 +3977,8 @@ static void check_f31_object_surfaces(M11_GameViewState *view)
     }
     CHECK(checked > 100 && !wrong,
           "F31 F0342 presents native C020/C029/C505 without a text font");
-    *view = saved;
+    *view = *saved;
+    free(saved);
 }
 
 static void check_f31_object_panel_indicator(M11_GameViewState *view)
@@ -3938,7 +3986,7 @@ static void check_f31_object_panel_indicator(M11_GameViewState *view)
     CSB_V1_BootProfile *bp = view->csbBootProfile;
     CSB_V1_DungeonData *d;
     CSB_V1_Champion *champ;
-    M11_GameViewState saved;
+    M11_GameViewState *saved;
     uint16_t old, chest;
     unsigned char frame[320*200], art[1024];
     int vx, vy;
@@ -3948,7 +3996,12 @@ static void check_f31_object_panel_indicator(M11_GameViewState *view)
         !d->thing_type_counts[THING_TYPE_CONTAINER]) return;
     chest = (uint16_t)(THING_TYPE_CONTAINER << 10);
     champ = &bp->runtime.party_state.Champions[0];
-    saved = *view;
+    /* A full view includes the frozen raster pages. Keep the test snapshot
+     * off the stack while the source renderer allocates its own workspace. */
+    saved = malloc(sizeof(*saved));
+    CHECK(saved != NULL, "F31 view snapshot allocation");
+    if (!saved) return;
+    *saved = *view;
     old = champ->Slots[CHAMPION_SLOT_ACTION_HAND];
     champ->Slots[CHAMPION_SLOT_ACTION_HAND] = chest;
     view->inventoryPanelActive = 1;
@@ -4016,7 +4069,8 @@ static void check_f31_object_panel_indicator(M11_GameViewState *view)
         }
     }
     champ->Slots[CHAMPION_SLOT_ACTION_HAND] = old;
-    *view = saved;
+    *view = *saved;
+    free(saved);
 }
 
 /* PANEL.C F0352/F0353: C203/C202 are opaque 16x16 icon atlas
@@ -4026,7 +4080,7 @@ static void check_f31_eye_button(M11_GameViewState *view)
     CSB_V1_BootProfile *bp = view->csbBootProfile;
     CSB_V1_F31InventorySlotRectangle face[2];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
-    M11_GameViewState saved;
+    M11_GameViewState *saved;
     unsigned char frame[320*200], atlas[256*32], panel[224*136];
     int vx, vy;
     if (!bp || !csb_v1_media720_f0635_f31_face_rectangles(
@@ -4046,7 +4100,10 @@ static void check_f31_eye_button(M11_GameViewState *view)
         receipt.valid && receipt.width == 224 && receipt.height == 136,
         "F31 original C017 inventory");
     if (!receipt.valid || receipt.width != 224 || receipt.height != 136) return;
-    saved = *view;
+    saved = malloc(sizeof(*saved));
+    CHECK(saved != NULL, "F31 view snapshot allocation");
+    if (!saved) return;
+    *saved = *view;
     view->inventoryPanelActive = 1;
     view->dm1InventoryChampionOrdinal = 1;
     view->candidateMirrorPanelActive = view->dm1PressingMouth = 0;
@@ -4068,7 +4125,8 @@ static void check_f31_eye_button(M11_GameViewState *view)
         if (wrong) fprintf(stderr, "F31 C546 eye=%d wrong=%d\n", eye, wrong);
         CHECK(!wrong, "F31 C546 presents opaque C202/C203 source pixels");
     }
-    *view = saved;
+    *view = *saved;
+    free(saved);
 }
 
 /* PANEL.C F0337 scans action before ready, then sorts only four
@@ -4109,8 +4167,578 @@ static void check_csb_f0337_hand_order(void)
     free(view); free(dungeon); free(profile);
 }
 
+/* F0355 draws F0291's body slots before C040 covers the right panel.
+ * Decode the original frame and icon atlas independently of the compositor. */
+static int f31_check_candidate_body_slots(M11_GameViewState *view)
+{
+    const CSB_V1_BootProfile *profile;
+    const CSB_V1_Champion *champ;
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    uint8_t actual[320 * 200], decoded[320 * 200];
+    int owner, vx, vy, checked = 0;
+    if (!view || !view->candidateMirrorPanelActive ||
+        !(profile = view->csbBootProfile) ||
+        !profile->runtime.party_state_valid ||
+        !profile->fmtowns_inventory_rectangles_valid) return 0;
+    owner = view->candidateMirrorPartyIndex;
+    if (owner < 0 || owner >= profile->runtime.party_state.ChampionCount ||
+        owner >= CHAMPION_MAX_PARTY ||
+        profile->runtime.candidate_champion_ordinal != owner + 1) return 0;
+    champ = &profile->runtime.party_state.Champions[owner];
+    csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+    f31_draw_source_frame(view, actual, 320, 200);
+    for (int slot = 0; slot < 6; ++slot) {
+        int x = vx + profile->fmtowns_inventory_rectangle_x[slot];
+        int y = vy + profile->fmtowns_inventory_rectangle_y[slot];
+        int frame = slot == 1 && profile->runtime.acting_champion_ordinal == owner + 1
+            ? 35 : (champ->Wounds & (1u << slot)) ? 34 : 33;
+        uint16_t thing = champ->Slots[slot];
+        int icon = thing == THING_NONE || thing == THING_ENDOFLIST
+            ? 212 + slot * 2 + ((champ->Wounds >> slot) & 1u)
+            : csb_v1_runtime_object_icon_index(&profile->runtime, thing);
+        if (slot == 1 && icon == 144) ++icon;
+        if (x < 1 || y < 1 || x + 17 >= 320 || y + 17 >= 200 || icon < 0)
+            return 0;
+        if (!csb_v1_fmtowns_graphics_decode_item(profile->fmtowns_graphics_bytes,
+                profile->fmtowns_graphics_size, (uint16_t)frame, decoded,
+                sizeof(decoded), &receipt) || !receipt.valid ||
+            receipt.width != 18 || receipt.height != 18) return 0;
+        for (int row = 0; row < 18; ++row)
+            for (int col = 0; col < 18; ++col) {
+                uint8_t pixel = decoded[row * 18 + col];
+                if ((row && row < 17 && col && col < 17) || pixel == 12) continue;
+                if (actual[(y - 1 + row) * 320 + x - 1 + col] != pixel) return 0;
+                ++checked;
+            }
+        if (!csb_v1_fmtowns_graphics_decode_item(profile->fmtowns_graphics_bytes,
+                profile->fmtowns_graphics_size, (uint16_t)(42 + icon / 32),
+                decoded, sizeof(decoded), &receipt) || !receipt.valid ||
+            receipt.width < 256 || receipt.height < 32) return 0;
+        for (int row = 0; row < 16; ++row)
+            for (int col = 0; col < 16; ++col) {
+                int sx = (icon & 15) * 16 + col;
+                int sy = ((icon & 31) >> 4) * 16 + row;
+                if (actual[(y + row) * 320 + x + col] !=
+                    decoded[sy * receipt.width + sx]) return 0;
+                ++checked;
+            }
+    }
+    return checked > 6 * 256;
+}
+
+/* F0456 hatches the two right-column source zones after F0280.
+ * The native EGB checker writes black at screen-anchored even parity. */
+static int f31_check_candidate_disabled_controls(M11_GameViewState *view)
+{
+    const CSB_V1_BootProfile *profile;
+    uint8_t actual[320 * 200];
+    int japanese, tops[2], heights[2], visible[2] = {0, 0};
+    if (!view || !view->candidateMirrorPanelActive ||
+        !(profile = view->csbBootProfile) ||
+        profile->runtime.magic_caster_index != 0 || !view->spellPanelOpen)
+        return 0;
+    japanese = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
+    tops[0] = japanese ? 50 : 42;
+    tops[1] = japanese ? 85 : 77;
+    heights[0] = 33;
+    heights[1] = japanese ? 72 : 45;
+    f31_draw_source_frame(view, actual, 320, 200);
+    for (int zone = 0; zone < 2; ++zone)
+        for (int y = tops[zone]; y < tops[zone] + heights[zone]; ++y)
+            for (int x = 233; x < 320; ++x) {
+                uint8_t pixel = actual[y * 320 + x];
+                if (((x ^ y) & 1) == 0) {
+                    if (pixel != 0) return 0;
+                } else if (pixel != 0) ++visible[zone];
+            }
+    return visible[0] > 0 && visible[1] > 0;
+}
+
+static void f31_check_candidate_cursor(M11_GameViewState *view)
+{
+    const char *path = getenv("FIRESTAFF_CSB_FMTOWNS_CURSOR_EXE");
+    const CSB_V1_BootProfile *profile = view->csbBootProfile;
+    char discovered[512];
+    uint8_t arrow[324], hand[324], frame[320 * 200], expected[320 * 200];
+    uint8_t *exe;
+    FILE *f;
+    long length;
+    int japanese, old_known, old_x, old_y, old_mode;
+    if (!path || !*path) {
+        const char *end = strstr(profile->graphics_path, "::");
+        size_t n = end ? (size_t)(end - profile->graphics_path) :
+                         strlen(profile->graphics_path);
+        if (n >= sizeof(discovered)) return;
+        memcpy(discovered, profile->graphics_path, n); discovered[n] = 0;
+        char *slash = strrchr(discovered, '/');
+        if (!slash) return;
+        *slash = 0;
+        char directory[512];
+        snprintf(directory, sizeof(directory), "%s", discovered);
+        snprintf(discovered, sizeof(discovered), "%s/fmtowns_iso/%s", directory,
+            profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ? "CHTWJ.EXP" : "CHTWE.EXP");
+        f = fopen(discovered, "rb");
+        if (!f) return; /* Optional extracted executable. */
+        fclose(f);
+        path = discovered;
+    }
+    f = fopen(path, "rb");
+    if (!f) { CHECK(0, "F31 cursor executable exists"); return; }
+    if (fseek(f, 0, SEEK_END) || (length = ftell(f)) <= 0 ||
+        fseek(f, 0, SEEK_SET)) { fclose(f); CHECK(0, "F31 cursor executable size"); return; }
+    exe = malloc((size_t)length);
+    if (!exe) { fclose(f); CHECK(0, "F31 cursor allocation"); return; }
+    japanese = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
+    int valid = fread(exe, 1, (size_t)length, f) == (size_t)length &&
+        csb_v1_fmtowns_cursor_decode(exe, (size_t)length, japanese, arrow, hand);
+    fclose(f);
+    CHECK(valid, "F31 cursor loads authenticated executable");
+    if (!valid) { free(exe); return; }
+    exe[0] ^= 1u;
+    CHECK(!csb_v1_fmtowns_cursor_decode(exe, (size_t)length, japanese, arrow, hand),
+          "F31 cursor rejects modified executable");
+    free(exe);
+    old_known = view->pointerPositionKnown; old_x = view->pointerX;
+    old_y = view->pointerY; old_mode = view->presentationMode;
+    view->pointerPositionKnown = 1; view->pointerX = 112; view->pointerY = 80;
+    view->presentationMode = M12_PRESENTATION_V1_ORIGINAL;
+    CHECK(M11_GameView_CsbFmtownsCursorReady(view), "F31 candidate owns source cursor");
+    memset(frame, 12, sizeof(frame)); memset(expected, 12, sizeof(expected));
+    for (int y = 0; y < 18; ++y) for (int x = 0; x < 18; ++x)
+        if (arrow[y * 18 + x] != 1)
+            expected[(80 + y) * 320 + 112 + x] = arrow[y * 18 + x];
+    M11_GameView_DrawLeaderHandCursor(view, frame, 320, 200);
+    CHECK(memcmp(frame, expected, sizeof(frame)) == 0, "F31 source arrow raster");
+    {
+        int candidate = view->candidateMirrorPanelActive;
+        int inventory = view->inventoryPanelActive;
+        view->candidateMirrorPanelActive = 0;
+        view->inventoryPanelActive = 0;
+        view->pointerX = 100; view->pointerY = 100;
+        memset(frame, 12, sizeof(frame)); memset(expected, 12, sizeof(expected));
+        for (int y = 0; y < 18; ++y) for (int x = 0; x < 18; ++x)
+            if (hand[y * 18 + x] != 1)
+                expected[(100 + y) * 320 + 100 + x] = hand[y * 18 + x];
+        M11_GameView_DrawLeaderHandCursor(view, frame, 320, 200);
+        CHECK(memcmp(frame, expected, sizeof(frame)) == 0, "F31 dungeon hand raster");
+        {
+            CSB_V1_BootProfile *mutable_profile = (CSB_V1_BootProfile *)profile;
+            int leader = mutable_profile->runtime.leader_index;
+            mutable_profile->runtime.leader_index = -1;
+            memset(frame, 12, sizeof(frame)); memset(expected, 12, sizeof(expected));
+            for (int y = 0; y < 18; ++y) for (int x = 0; x < 18; ++x)
+                if (arrow[y * 18 + x] != 1)
+                    expected[(100 + y) * 320 + 100 + x] = arrow[y * 18 + x];
+            M11_GameView_DrawLeaderHandCursor(view, frame, 320, 200);
+            CHECK(memcmp(frame, expected, sizeof(frame)) == 0,
+                  "F0282 without a leader restores the arrow");
+            mutable_profile->runtime.leader_index = leader;
+        }
+        CHECK(!csb_v1_fmtowns_cursor_is_hand(280, 100, 1, 0, 1) &&
+              !csb_v1_fmtowns_cursor_is_hand(10, 5, 1, 0, 1) &&
+              !csb_v1_fmtowns_cursor_is_hand(10, 15, 1, 1, 1) &&
+              csb_v1_fmtowns_cursor_is_hand(10, 15, 1, 0, 1),
+              "F0073 selects pointer by source zones");
+        view->candidateMirrorPanelActive = candidate;
+        view->inventoryPanelActive = inventory;
+    }
+    view->presentationMode = M12_PRESENTATION_V22_MODERN;
+    CHECK(!M11_GameView_CsbFmtownsCursorReady(view), "Modern retains host cursor");
+    view->presentationMode = old_mode; view->pointerPositionKnown = old_known;
+    view->pointerX = old_x; view->pointerY = old_y;
+}
+
+/* Use the original F31 mirror sensor and object tables, with a private
+ * dungeon copy to exercise equipment absent from the prison's mirror cell. */
+static void f31_check_original_equipment_staging(CSB_V1_BootProfile *profile)
+{
+    CSB_V1_DungeonData dungeon = *profile->runtime.dungeon_handle;
+    CSB_V1_RuntimeProfile *copy = malloc(sizeof(*copy));
+    uint8_t *raw = malloc((size_t)dungeon.raw_size);
+    int x = profile->runtime.party_x, y = profile->runtime.party_y - 1;
+    int head, type, size, weapon, armour, cell, expected = -1;
+    uint8_t *sensor, *w, *a;
+    if (!copy || !raw) { free(copy); free(raw); CHECK(0, "F31 equipment fixture allocation"); return; }
+    memcpy(raw, dungeon.raw_data, (size_t)dungeon.raw_size);
+    dungeon.raw_data = raw;
+    *copy = profile->runtime;
+    copy->dungeon_handle = &dungeon;
+    head = csb_v1_dungeon_get_first_thing(&dungeon, copy->current_level, x, y);
+    sensor = head >= 0 ? (uint8_t *)csb_v1_dungeon_get_thing_record(
+        &dungeon, (uint16_t)head, &type, NULL, &size) : NULL;
+    if (!sensor || type != THING_TYPE_SENSOR || size < 4 ||
+        dungeon.thing_type_counts[THING_TYPE_WEAPON] < 1 ||
+        dungeon.thing_type_counts[THING_TYPE_ARMOUR] < 1) {
+        CHECK(0, "F31 original mirror and equipment tables available");
+        free(copy); free(raw); return;
+    }
+    cell = (copy->party_dir + 2) & 3;
+    weapon = (cell << 14) | (THING_TYPE_WEAPON << 10) |
+        (dungeon.thing_type_counts[THING_TYPE_WEAPON] - 1);
+    armour = (cell << 14) | (THING_TYPE_ARMOUR << 10) |
+        (dungeon.thing_type_counts[THING_TYPE_ARMOUR] - 1);
+    w = (uint8_t *)csb_v1_dungeon_get_thing_record(&dungeon, weapon, NULL, NULL, &size);
+    a = (uint8_t *)csb_v1_dungeon_get_thing_record(&dungeon, armour, NULL, NULL, &size);
+    if (!w || !a || size < 4) {
+        CHECK(0, "F31 original equipment record capacity");
+        free(copy); free(raw); return;
+    }
+    sensor[0] = (uint8_t)weapon; sensor[1] = (uint8_t)(weapon >> 8);
+    w[0] = (uint8_t)armour; w[1] = (uint8_t)(armour >> 8);
+    w[2] = w[3] = 0;
+    a[0] = 0xfe; a[1] = 0xff; a[2] = a[3] = 0;
+    for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i)
+        copy->party_state.Champions[0].Slots[i] = THING_NONE;
+    {
+        static const int masks[4] = {2, 8, 16, 32};
+        uint16_t allowed = csb_v1_runtime_object_allowed_slots(copy, (uint16_t)armour);
+        for (int i = 0; i < 4; ++i) if (allowed & masks[i]) { expected = CSB_V1_SLOT_HEAD + i; break; }
+        if (expected < 0) expected = (allowed & 4) ? CSB_V1_SLOT_NECK : 13;
+    }
+    CHECK(csb_v1_runtime_stage_mirror_nonweapon_objects(copy, 0) &&
+          copy->party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] == weapon &&
+          copy->party_state.Champions[0].Slots[expected] == armour,
+          "F31 F0280 stages weapon and armour in native slots");
+    /* Occupied equipment slots follow F0280's neck/backpack fallback.
+     * Reserve backpack line 1 as well to check the scan starts after it. */
+    {
+        uint16_t weapon_allowed = csb_v1_runtime_object_allowed_slots(copy, (uint16_t)weapon);
+        uint16_t armour_allowed = csb_v1_runtime_object_allowed_slots(copy, (uint16_t)armour);
+        int weapon_fallback = (weapon_allowed & 4) ? CSB_V1_SLOT_NECK : 14;
+        int armour_fallback = (armour_allowed & 4) && weapon_fallback != CSB_V1_SLOT_NECK
+            ? CSB_V1_SLOT_NECK : (weapon_fallback == 14 ? 15 : 14);
+        for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i)
+            copy->party_state.Champions[0].Slots[i] = THING_NONE;
+        copy->party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = 123;
+        copy->party_state.Champions[0].Slots[expected] = 123;
+        copy->party_state.Champions[0].Slots[13] = 123;
+        CHECK(csb_v1_runtime_stage_mirror_nonweapon_objects(copy, 0) &&
+              copy->party_state.Champions[0].Slots[weapon_fallback] == weapon &&
+              copy->party_state.Champions[0].Slots[armour_fallback] == armour,
+              "F31 F0280 occupied equipment falls back to neck or backpack");
+    }
+    /* A broken tail must reject the entire plan before modifying slots. */
+    {
+        CSB_V1_Champion before;
+        for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i)
+            copy->party_state.Champions[0].Slots[i] = THING_NONE;
+        before = copy->party_state.Champions[0];
+        w[0] = 0xff; w[1] = 0x3f;
+        CHECK(!csb_v1_runtime_stage_mirror_nonweapon_objects(copy, 0) &&
+              memcmp(&before, &copy->party_state.Champions[0], sizeof(before)) == 0,
+              "F31 F0280 malformed equipment chain leaves champion unchanged");
+        w[0] = (uint8_t)armour; w[1] = (uint8_t)(armour >> 8);
+    }
+    CHECK(csb_v1_runtime_stage_mirror_nonweapon_objects(copy, 0) &&
+          csb_v1_runtime_commit_mirror_nonweapon_objects(copy, 0),
+          "F31 F0282 unlinks staged equipment");
+    free(copy); free(raw);
+}
+
+/* F0280 sets the action-hand redraw bit even without an item. Opening
+ * another mirror also calls F0388 for the previously acting champion. */
+static void f31_check_candidate_action_hand(M11_GameViewState *view,
+                                            CSB_V1_BootProfile *profile)
+{
+    CSB_V1_RuntimeProfile *copy = malloc(sizeof(*copy));
+    struct ChampionState_Compat invalid = {0}, source = view->world.party.champions[0];
+    /* The live HUD projection no longer retains the encoded mirror fields.
+     * Supply valid synthetic encoded values for the second append only. */
+    memset(source.mirrorStatsText, 'B', sizeof(source.mirrorStatsText));
+    memset(source.mirrorSkillsText, 'C', sizeof(source.mirrorSkillsText));
+    memset(source.mirrorInventoryText, 'A', sizeof(source.mirrorInventoryText));
+    CHECK((profile->runtime.party_state.Champions[0].Attributes & 0x8000u) != 0,
+          "F31 F0280 marks candidate action hand");
+    if (!copy) { CHECK(0, "F31 action-hand fixture allocation"); return; }
+    *copy = profile->runtime;
+    copy->party_state.Champions[0].Attributes &= (uint16_t)~0x8000u;
+    copy->acting_champion_ordinal = 1;
+    copy->f0388_clear_acting_pending = 0;
+    CHECK(csb_v1_runtime_append_mirror_candidate_source_compat(copy, &invalid) < 0 &&
+          copy->acting_champion_ordinal == 1 && !copy->f0388_clear_acting_pending,
+          "F31 invalid mirror does not clear acting champion");
+    CHECK(csb_v1_runtime_append_mirror_candidate_source_compat(copy, &source) == 0 &&
+          copy->party_state.ChampionCount == 2 &&
+          (copy->party_state.Champions[0].Attributes & 0x8000u) &&
+          (copy->party_state.Champions[1].Attributes & 0x8000u) &&
+          copy->acting_champion_ordinal == 0 && copy->f0388_clear_acting_pending,
+          "F31 F0280/F0388 redraw both action hands and clear acting owner");
+    free(copy);
+}
+
+/* F0282 draws source statistics in DEFS.H order, with Luck first.
+ * This uses the original F31 candidate as the starting state and a fixed
+ * G0349 seed to make the twelve increments independently reproducible. */
+static void f31_check_reincarnation_stat_order(CSB_V1_BootProfile *profile)
+{
+    static const unsigned increments[CSB_V1_STAT_COUNT] = {3, 2, 2, 1, 1, 1, 2};
+    CSB_V1_RuntimeProfile *copy = malloc(sizeof(*copy));
+    CSB_V1_Champion expected;
+    if (!copy) { CHECK(0, "F31 reincarnation fixture allocation"); return; }
+    *copy = profile->runtime;
+    expected = copy->party_state.Champions[0];
+    copy->csbwin_random_seed = UINT32_C(0x12345678);
+    copy->csbwin_random_seed_valid = 1;
+    for (int i = CSB_V1_STAT_STR; i <= CSB_V1_STAT_ANTIFIRE; ++i) {
+        unsigned current = expected.Statistics[i][CSB_V1_STAT_CUR];
+        unsigned minimum = expected.Statistics[i][CSB_V1_STAT_MIN];
+        current -= current >> 3;
+        if (current < minimum) current = minimum;
+        expected.Statistics[i][CSB_V1_STAT_CUR] = current;
+        expected.Statistics[i][CSB_V1_STAT_MAX] = current;
+    }
+    for (int i = 0; i < CSB_V1_STAT_COUNT; ++i) {
+        expected.Statistics[i][CSB_V1_STAT_CUR] += increments[i];
+        expected.Statistics[i][CSB_V1_STAT_MAX] += increments[i];
+    }
+    CHECK(csb_v1_runtime_reincarnate_pending_mirror_candidate_source_compat(copy, 0) &&
+          copy->csbwin_random_seed == UINT32_C(0xe722cb44) &&
+          memcmp(expected.Statistics, copy->party_state.Champions[0].Statistics,
+                 sizeof(expected.Statistics)) == 0,
+          "F31 F0282 distributes random boosts in source statistic order");
+    free(copy);
+}
+
+/* F0304 caps mana only in the Priest/Wizard branches. An equipped
+ * mana modifier can put the source maximum above 900. */
+static void f31_check_levelup_mana_cap(CSB_V1_BootProfile *profile)
+{
+    static const int skills[3] = {4, 8, 16}; /* Swing, Steal, Fire */
+    CSB_V1_RuntimeProfile *copy = malloc(sizeof(*copy));
+    if (!copy) { CHECK(0, "F31 level-up fixture allocation"); return; }
+    for (int i = 0; i < 3; ++i) {
+        CSB_V1_Champion *c;
+        *copy = profile->runtime;
+        copy->game_time = 200;
+        copy->csbwin_last_monster_attack_time = 100;
+        copy->csbwin_random_seed = UINT32_C(0x12345678);
+        copy->csbwin_random_seed_valid = 1;
+        copy->csbwin_party_sleeping = 0;
+        c = &copy->party_state.Champions[0];
+        memset(c->SkillExperience, 0, sizeof(c->SkillExperience));
+        memset(c->SkillTemporaryExperience, 0, sizeof(c->SkillTemporaryExperience));
+        c->SkillExperienceValid = 1;
+        c->MaximumMana = 905;
+        CHECK(csb_v1_runtime_add_skill_experience_pc34(copy, 0, skills[i], 500) == 1 &&
+              c->MaximumMana == (i == 2 ? 900 : 905),
+              "F31 F0304 caps mana only for magical classes");
+    }
+    free(copy);
+}
+
+/* F7001's private MINI runtime must never replace the live F31 dungeon.
+ * Loading and releasing this independent candidate exercises both ownership
+ * transfers with actual source media. */
+static void check_f31_private_startup(M11_GameViewState *view)
+{
+    CSB_V1_FmtownsStartupState *startup = calloc(1u, sizeof(*startup));
+    CSB_V1_RuntimeProfile *runtime = calloc(1u, sizeof(*runtime));
+    const CSB_V1_DungeonData *live = csb_v1_dungeon_get_current();
+    const uint8_t *raw = live ? live->raw_data : NULL;
+    int level = csb_v1_dungeon_get_current_level();
+    int loaded = startup && runtime && live && raw &&
+        csb_v1_fmtowns_game_load_startup_state(
+            &view->csbFmtownsGameHandoffReceipt, startup);
+    int applied = loaded &&
+        csb_v1_fmtowns_game_apply_startup_state_private(startup, runtime);
+    CHECK(applied && runtime->dungeon_handle && runtime->dungeon_handle != live &&
+              csb_v1_dungeon_get_current() == live && live->raw_data == raw &&
+              csb_v1_dungeon_get_current_level() == level,
+          "F31 private startup preserves the live dungeon and level");
+    if (runtime && runtime->dungeon_handle) {
+        csb_v1_dungeon_free(runtime->dungeon_handle);
+        free(runtime->dungeon_handle);
+    }
+    if (startup) csb_v1_fmtowns_game_startup_state_free(startup);
+    CHECK(csb_v1_dungeon_get_current() == live && (!live || live->raw_data == raw),
+          "F31 private startup cleanup preserves the live dungeon");
+    free(runtime);
+    free(startup);
+}
+
+/* Focused original-media route. This bypasses unrelated Utility, audio and
+ * save-corpus fixtures in the larger handoff test. */
+static int test_f31_new_game_route(void)
+{
+    const char *root = getenv("FIRESTAFF_CSB_FMTOWNS_ARCHIVE_DATA_DIR");
+    const char *language = getenv("FIRESTAFF_CSB_FMTOWNS_GAME_LANGUAGE");
+    static const M12_MenuInput route[] = {
+        M12_MENU_INPUT_UP, M12_MENU_INPUT_UP, M12_MENU_INPUT_UP,
+        M12_MENU_INPUT_UP, M12_MENU_INPUT_UP, M12_MENU_INPUT_UP,
+        M12_MENU_INPUT_UP, M12_MENU_INPUT_UP, M12_MENU_INPUT_STRAFE_LEFT,
+        M12_MENU_INPUT_TURN_RIGHT, M12_MENU_INPUT_TURN_RIGHT
+    };
+    M11_GameViewState *view;
+    M11_GameLaunchSpec spec = {0};
+    CSB_V1_BootProfile *profile;
+    CSB_V1_F31InventorySlotRectangle boxes[3];
+    int japanese = language && strcmp(language, "ja") == 0;
+    int vx = 0, vy = 0, tick, ready;
+
+    if (!root || !root[0]) root = getenv("FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR");
+    if (!root || !root[0] || (!FSP_FileExists(root) && !FSP_DirExists(root))) {
+        puts("SKIP: F31 original media not configured or unavailable");
+        return 77;
+    }
+    view = calloc(1u, sizeof(*view));
+    if (!view) return 1;
+    spec.gameId = "csb";
+    spec.sourceId = "csb";
+    spec.title = "CHAOS STRIKES BACK";
+    spec.dataDir = root;
+    spec.verifiedAssetMd5 = japanese ? "761d6fc588b31aeaaa9caf3725e111b9"
+                                     : "405b757038eea3c263e60f240854d6de";
+    spec.csbFmtownsJapanese = japanese;
+    spec.rendererBackend = M12_RENDERER_BACKEND_SOFTWARE;
+    spec.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
+    spec.presentationWidth = 320;
+    spec.presentationHeight = 200;
+    M11_GameView_Init(view);
+    if (!M11_GameView_Start(view, &spec)) {
+        CHECK(0, "F31 original media starts");
+        goto done;
+    }
+    M11_GameView_SetBootProbeMode(view, 1);
+    for (tick = 0; tick < 12000 &&
+         (!view->csbFmtownsSwitchBound || view->csbFmtownsSwitchVblanksRemaining); ++tick)
+        (void)M11_GameView_AdvanceIdleTick(view);
+    M11_GameView_SetBootProbeMode(view, 0);
+    ready = view->csbFmtownsSwitchBound && !view->csbFmtownsSwitchVblanksRemaining &&
+        M11_GameView_HandlePointerButton(view, 52, 110, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+            M11_GAME_INPUT_REDRAW &&
+        M11_GameView_HandlePointerButton(view, 250, 50, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+            M11_GAME_INPUT_REDRAW &&
+        view->csbState.startup_entrance_opening_active;
+    CHECK(ready, "F31 Game and C200 start the native entrance");
+    if (!ready) goto done;
+    for (tick = 0; tick < 500 && view->csbState.startup_entrance_active; ++tick)
+        (void)M11_GameView_AdvanceIdleTick(view);
+    profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    ready = profile && !view->csbState.startup_entrance_active &&
+        view->csbState.level_loaded && profile->runtime.current_level == 0 &&
+        profile->runtime.party_x == 9 && profile->runtime.party_y == 0 &&
+        profile->runtime.party_dir == 2 && profile->runtime.party_state.ChampionCount == 0 &&
+        view->world.party.mapIndex == 0 && view->world.party.mapX == 9 &&
+        view->world.party.mapY == 0 && view->world.party.championCount == 0;
+    CHECK(ready, "F31 C200 starts the original dungeon with an empty party");
+    if (ready) check_f31_private_startup(view);
+    if (!ready) goto done;
+
+    /* F31J Tsugaru: eight forward, strafe left, turn right twice.
+     * Both F31 editions share the dungeon and original mirror record. */
+    for (size_t i = 0; i < sizeof(route) / sizeof(route[0]); ++i) {
+        for (int wait = 0; view->world.disabledMovementTicks > 0 && wait < 32; ++wait)
+            (void)M11_GameView_AdvanceIdleTick(view);
+        CHECK(M11_GameView_HandleInput(view, route[i]) == M11_GAME_INPUT_REDRAW,
+              "F31 fresh route accepts native movement");
+    }
+    ready = profile->runtime.party_x == 10 && profile->runtime.party_y == 8 &&
+        profile->runtime.party_dir == 0 && M11_GameView_GetFrontMirrorOrdinal(view) == 4;
+    CHECK(ready, "F31 fresh route reaches Tsugaru's first mirror pose");
+    if (!ready) goto done;
+    ready = M11_GameView_HandlePointerButton(view, 112, japanese ? 80 : 82,
+                                            DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                M11_GAME_INPUT_REDRAW && view->candidateMirrorPanelActive &&
+        profile->runtime.party_state.ChampionCount == 1 &&
+        strcmp(profile->runtime.party_state.Champions[0].Name, "DEMA") == 0;
+    CHECK(ready, "F31 original DEMA candidate opens");
+    if (!ready) goto done;
+    f31_check_candidate_action_hand(view, profile);
+    f31_check_reincarnation_stat_order(profile);
+    f31_check_levelup_mana_cap(profile);
+    f31_check_original_equipment_staging(profile);
+    CHECK(f31_check_inventory_identity(view),
+          "F31 candidate F0292 draws the original C553 identity");
+    check_f31_inventory_values(view);
+    CHECK(f31_check_candidate_body_slots(view),
+          "F31 candidate F0291 draws original body frames and icons");
+    CHECK(f31_check_candidate_disabled_controls(view),
+          "F31 candidate F0394/F0456 draws and hatches the right controls");
+    f31_check_candidate_cursor(view);
+    csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+    ready = csb_v1_fmtowns_f0346_candidate_rectangles(
+        profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size, boxes);
+    CHECK(ready, "F31 candidate controls use original C696 rectangles");
+    if (!ready) goto done;
+    ready = M11_GameView_HandlePointerButton(view,
+        vx + boxes[2].x + boxes[2].width / 2, vy + boxes[2].y + boxes[2].height / 2,
+        DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
+        !view->candidateMirrorPanelActive && !view->spellPanelOpen &&
+        profile->runtime.party_state.ChampionCount == 0 &&
+        profile->runtime.magic_caster_index == -1;
+    if (!ready) fprintf(stderr, "F31 cancel active=%d spell=%d count=%d caster=%d\n",
+        view->candidateMirrorPanelActive, view->spellPanelOpen,
+        profile->runtime.party_state.ChampionCount, profile->runtime.magic_caster_index);
+    CHECK(ready, "F31 F0282 cancellation closes the first caster and removes candidate");
+    if (!ready) goto done;
+    ready = M11_GameView_HandlePointerButton(view, 112, japanese ? 80 : 82,
+        DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
+        view->candidateMirrorPanelActive && view->spellPanelOpen &&
+        profile->runtime.magic_caster_index == 0;
+    CHECK(ready, "F31 F0280 can reopen the same mirror and spell area");
+    if (!ready) goto done;
+    profile->runtime.csbwin_last_party_move_time = profile->runtime.game_time - 100u;
+    ready = M11_GameView_HandlePointerButton(view,
+        vx + boxes[0].x + boxes[0].width / 2, vy + boxes[0].y + boxes[0].height / 2,
+        DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
+        !view->candidateMirrorPanelActive && profile->runtime.party_state.ChampionCount == 1 &&
+        profile->runtime.leader_index == 0;
+    CHECK(ready, "F31 resurrects DEMA as leader");
+    if (!ready) goto done;
+    CHECK(M11_GameView_GetFrontMirrorOrdinal(view) != 4,
+          "F31 F0282 disables the confirmed mirror sensor");
+    CHECK(profile->runtime.csbwin_last_party_move_time == profile->runtime.game_time,
+          "F31 F0282 resets G0362 when the first champion joins");
+    {
+        const CSB_V1_RuntimeTextMessageReceipt *message =
+            &profile->runtime.csbwin_text_message_receipt;
+        const char *suffix = japanese
+            ? "\x82\xcd\x90\xb6\x82\xab\x95\xd4\x82\xc1\x82\xbd"
+            : " RESURRECTED.";
+        CHECK(message->valid && message->source_color == 7 &&
+              strncmp(message->text, "DEMA", 4) == 0 &&
+              strcmp(message->text + 4, suffix) == 0,
+              "F31 F0282 publishes native resurrection message");
+    }
+    /* F0457 restores movement after C160. Reverse the final turn and
+     * strafe from the original approach route without reloading the world. */
+    {
+        static const M12_MenuInput departure[] = {
+            M12_MENU_INPUT_TURN_LEFT, M12_MENU_INPUT_TURN_LEFT,
+            M12_MENU_INPUT_STRAFE_RIGHT
+        };
+        for (size_t i = 0; i < sizeof(departure) / sizeof(departure[0]); ++i) {
+            for (int wait = 0; view->world.disabledMovementTicks > 0 && wait < 32; ++wait)
+                (void)M11_GameView_AdvanceIdleTick(view);
+            CHECK(M11_GameView_HandleInput(view, departure[i]) == M11_GAME_INPUT_REDRAW,
+                  "F31 post-recruit movement resumes");
+        }
+        CHECK(profile->runtime.party_x == 9 && profile->runtime.party_y == 8 &&
+              profile->runtime.party_dir == 2 &&
+              profile->runtime.party_state.ChampionCount == 1 &&
+              profile->runtime.leader_index == 0,
+              "F31 F0457 restores movement with the recruited leader");
+    }
+    ready = test_set_env("FIRESTAFF_QUICKSAVE_PATH",
+                         view->csbFmtownsGameHandoffReceipt.startup_mini_path) &&
+        M11_GameView_QuickLoad(view);
+    (void)test_set_env("FIRESTAFF_QUICKSAVE_PATH", NULL);
+    CHECK(ready && profile->runtime.current_level == 4 &&
+              profile->runtime.party_x == 22 && profile->runtime.party_y == 18 &&
+              profile->runtime.party_state.ChampionCount == 1 &&
+              strcmp(profile->runtime.party_state.Champions[0].Name, "HALK") == 0,
+          "F31 explicit MINI load restores HALK and the saved dungeon");
+done:
+    M11_GameView_Shutdown(view);
+    free(view);
+    if (!failures) puts("PASS: F31 new game, DEMA recruitment and MINI load");
+    return failures ? 1 : 0;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc > 1 && strcmp(argv[1], "--new-game-only") == 0)
+        return test_f31_new_game_route();
     /* F7002 normalizes display fields after admitting the CMP header.
      * Exercise the production loader before the original-media gate. */
     {
@@ -5492,6 +6120,10 @@ int main(int argc, char **argv)
                               pixels[228u * 640u] == 0u &&
                               pixels[300u * 640u + 10u] == 0u,
                           "F31J F7040 clears statistics and draws admitted skill levels");
+                    /* Each renderer has its own destination ownership.
+                     * F7040 clears the statistics rectangle, including (10,300). */
+                    if (pixels) memset(pixels, 0xaa,
+                                       CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
                     CSB_V1_FmtownsUtilityVitalsReceipt labels;
                     CHECK(csb_v1_fmtowns_utility_vitals_open(&utility_handoff, &labels) &&
                               labels.valid && labels.source_fnv1a == 0x6ded403bu,
@@ -5637,7 +6269,9 @@ int main(int argc, char **argv)
                           CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &drawn) &&
                           drawn.valid && drawn.pixel_fnv1a != loading_hash &&
                           pixels[190u * 640u + 400u] == 12u &&
-                          pixels[252u * 640u + 160u] == 2u &&
+                          /* F7030's inner line is black; the light-gray
+                           * fill lies outside it at the expanded edges. */
+                          pixels[252u * 640u + 160u] == 0u &&
                           pixels[248u * 640u + 156u] == 2u &&
                           pixels[248u * 640u + 479u] == 2u &&
                           pixels[291u * 640u + 156u] == 2u &&
@@ -6439,12 +7073,14 @@ int main(int argc, char **argv)
                   utility_frame[63u * 320u + 77u] == 0u &&
                   utility_frame[106u * 320u + 165u] == 0u,
               "F31E C06 file-picker raster uses the real font, arrows and list geometry");
+        /* CEDTDATA G2256 and F7072/F7030 place white outer strips
+         * at 48..49 and 148..149, with gray inner lines at 50..147. */
         CHECK(utility_frame[48u * 320u + 62u] == 15u &&
                   utility_frame[48u * 320u + 255u] == 15u &&
                   utility_frame[149u * 320u + 62u] == 15u &&
                   utility_frame[149u * 320u + 255u] == 15u &&
-                  utility_frame[50u * 320u + 100u] == 15u &&
-                  utility_frame[147u * 320u + 100u] == 15u &&
+                  utility_frame[48u * 320u + 100u] == 15u &&
+                  utility_frame[149u * 320u + 100u] == 15u &&
                   utility_frame[80u * 320u + 62u] == 15u &&
                   utility_frame[80u * 320u + 255u] == 15u &&
                   utility_frame[80u * 320u + 63u] == 15u &&
@@ -7391,10 +8027,20 @@ int main(int argc, char **argv)
                                 CHECK(result == M11_GAME_INPUT_REDRAW &&
                                           view.csbFmtownsUtilitySaveDialogActive,
                                       "F31J F7001 opens before GAME");
-                                result = M11_GameView_HandlePointerButton(
-                                    &view, 224, 224, DM1_V1_MOUSE_MASK_LEFT_PC34);
-                                (void)M11_GameView_TickSessionTimerMs(&view, 84u);
-                                (void)M11_GameView_AdvanceIdleTick(&view);
+                                {
+                                    const CSB_V1_DungeonData *live =
+                                        csb_v1_dungeon_get_current();
+                                    const uint8_t *raw = live ? live->raw_data : NULL;
+                                    int level = csb_v1_dungeon_get_current_level();
+                                    result = M11_GameView_HandlePointerButton(
+                                        &view, 224, 224, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                                    (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                                    (void)M11_GameView_AdvanceIdleTick(&view);
+                                    CHECK(csb_v1_dungeon_get_current() == live &&
+                                              (!live || live->raw_data == raw) &&
+                                              csb_v1_dungeon_get_current_level() == level,
+                                          "F31J F7001 GAME preserves the live dungeon owner");
+                                }
                                 CHECK(result == M11_GAME_INPUT_REDRAW &&
                                           !view.csbFmtownsUtilitySaveDialogActive &&
                                           strcmp(view.lastOutcome, "GAME SAVED") == 0,
@@ -7432,7 +8078,7 @@ int main(int argc, char **argv)
                         if (ready) {
                             snprintf(root, sizeof(root), "%s/data", dir);
                             snprintf(portraits, sizeof(portraits), "%s/portraits", dir);
-                            snprintf(path, sizeof(path), "%s/TESTNAME.CMP", portraits);
+                            snprintf(path, sizeof(path), "%s/TESTNAM.CMP", portraits);
                             ready = test_set_env("FIRESTAFF_ORIGINALS_DIR", root);
                             CHECK(ready, "F31J portrait test selects its private medium");
                             if (ready) {
@@ -7440,7 +8086,7 @@ int main(int argc, char **argv)
                                        sizeof(original_name));
                                 memset(view.csbFmtownsUtilityParty.Champions[0].Name, 0,
                                        sizeof(original_name));
-                                memcpy(view.csbFmtownsUtilityParty.Champions[0].Name, "TESTNAME", 8u);
+                                memcpy(view.csbFmtownsUtilityParty.Champions[0].Name, "TESTNAM", 7u);
                                 csb_v1_fmtowns_utility_cmp_header_init(
                                     1u, 8u, &view.csbFmtownsUtilityCmpHeader);
                                 view.csbFmtownsUtilitySelectedChampion = 0u;
@@ -8121,6 +8767,28 @@ int main(int argc, char **argv)
     {
         const CSB_V1_RuntimeProfile *runtime =
             &((const CSB_V1_BootProfile *)view.csbBootProfile)->runtime;
+        CHECK(runtime->current_level == 0 && runtime->party_x == 9 &&
+                  runtime->party_y == 0 && runtime->party_dir == 2 &&
+                  runtime->party_state.ChampionCount == 0 &&
+                  view.world.party.mapIndex == 0 &&
+                  view.world.party.mapX == 9 && view.world.party.mapY == 0 &&
+                  view.world.party.championCount == 0,
+              "F31 C200 starts the original dungeon with an empty party");
+            check_f31_private_startup(&view);
+
+        /* The remaining tests exercise the retail MINI's HALK, active
+         * groups and map-4 state. Install it explicitly through F0435's
+         * existing MINI load path after checking the actual C200 result.
+         * This fixture is a saved game, not a fresh entrance outcome. */
+        CHECK(test_set_env("FIRESTAFF_QUICKSAVE_PATH",
+                           view.csbFmtownsGameHandoffReceipt.startup_mini_path) &&
+                  M11_GameView_QuickLoad(&view),
+              "F31 test explicitly loads the original MINI runtime fixture");
+        (void)test_set_env("FIRESTAFF_QUICKSAVE_PATH", NULL);
+    }
+    {
+        const CSB_V1_RuntimeProfile *runtime =
+            &((const CSB_V1_BootProfile *)view.csbBootProfile)->runtime;
         CHECK(runtime->current_level == 4 && runtime->party_x == 22 &&
                   runtime->party_y == 18 && runtime->party_dir == 2 &&
                   runtime->game_time ==
@@ -8129,7 +8797,7 @@ int main(int argc, char **argv)
                   runtime->timeline_queue.firstUnusedIndex == 23 &&
                   runtime->timeline_queue.maxEvents == 436 &&
                   runtime->active_group_state_count == 8u,
-              "F31 Prison handoff retains the original MINI.DAT runtime graph");
+              "F31 explicit MINI fixture retains the original runtime graph");
     }
     memset(&terminal, 0, sizeof(terminal));
     CHECK(csb_v1_startup_session_terminal_receipt_pc34(
@@ -8861,12 +9529,18 @@ int main(int argc, char **argv)
                     seed_before, seed_after, &draws);
                 CHECK(group_record && hp_after + 4u == hp_before,
                       "F31 PUNCH's authentic F0231 roll applies its four-point hit to the adjacent retail group");
+                /* Source sequence for this fixture: F0407 stamina (1),
+                 * F0228 direction (1), F0311 dexterity (3), F0231
+                 * dexterity/random-4 and F0308 luck (4), F0312 strength
+                 * (1), damage bonus/defense/attack (3), weak recovery
+                 * (3), damage spread/skill (5), F0325 stamina (1).
+                 * No level-up occurs in either F0304 award. */
                 CHECK(f31_f0027_advance(seed_before, 1u) == UINT32_C(0x00007ae3) &&
                           draw_count_valid &&
-                          draws == 18u &&
-                          f31_f0027_advance(seed_before, 17u) ==
-                              UINT32_C(0xfd81f133) &&
-                          seed_after == UINT32_C(0xdc4b3802) &&
+                          draws == 22u &&
+                          f31_f0027_advance(seed_before, 21u) ==
+                              UINT32_C(0xb60312e7) &&
+                          seed_after == UINT32_C(0x3845dca6) &&
                           seed_after == f31_f0027_advance(seed_before, draws),
                       "F31 F0231 commits the source hit, strength and conditional damage draws to BASE.C F0027");
             }
@@ -10113,6 +10787,7 @@ int main(int argc, char **argv)
                 free(saved_view);
             }
 
+            const int spell_failures_before = failures;
             check_f31_native_spell_casts(&view);
 
             /* F0408 clears invalid incantations without consuming RNG;
@@ -10143,6 +10818,25 @@ int main(int argc, char **argv)
                     source_champion->Incantation[0] = 0x60;
                     source_champion->Incantation[1] = 0x60;
                     source_champion->SymbolStep = 0u;
+                    CSB_F31JMessageArea expected_failure;
+                    int check_japanese_failure =
+                        mutable_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
+                    if (check_japanese_failure) {
+                        char name[sizeof(source_champion->Name) + 2u];
+                        const char suffix[] = "\202\252\217\245\202\246\202\275\216\364\225\266\202\311\202\315\174\214\370\227\315\202\310\202\265";
+                        expected_failure = mutable_profile->runtime.csb_f31j_message_area;
+                        if (!expected_failure.initialized) csb_f31j_message_init(&expected_failure);
+                        name[0] = 0x1b;
+                        memcpy(name + 1, source_champion->Name, sizeof(source_champion->Name));
+                        name[sizeof(name) - 1u] = 0;
+                        CHECK(csb_f31j_message_print(&expected_failure, (const uint8_t *)"\n", 2, 4,
+                                  mutable_profile->runtime.game_time) &&
+                              csb_f31j_message_print(&expected_failure, (const uint8_t *)name, sizeof(name), 4,
+                                  mutable_profile->runtime.game_time) &&
+                              csb_f31j_message_print(&expected_failure, (const uint8_t *)suffix, sizeof(suffix), 4,
+                                  mutable_profile->runtime.game_time),
+                              "F31J F0410 source Japanese fragments are admitted");
+                    }
                     rng_before = mutable_profile->runtime.csbwin_random_seed;
                     CHECK(M11_GameView_CastSpell(&view) == 1 &&
                               view.spellPanelOpen && view.spellBuffer.runeCount == 0 &&
@@ -10150,6 +10844,11 @@ int main(int argc, char **argv)
                               source_champion->SymbolStep == 0u &&
                               mutable_profile->runtime.csbwin_random_seed == rng_before,
                           "F31 F0409-invalid cast clears only source symbols through authenticated G0487");
+                    if (check_japanese_failure)
+                        CHECK(memcmp(&expected_failure, &mutable_profile->runtime.csb_f31j_message_area,
+                                     sizeof(expected_failure)) == 0,
+                              "F31J F0410 prints the original Japanese meaningless-spell fragments");
+
 
                     /* F0370 ignores an empty cast click, then passes a
                      * lone power rune to F0408/F0409. Exercise the pointer
@@ -10211,6 +10910,40 @@ int main(int argc, char **argv)
                     free(saved_raw);
                     free(saved_runtime);
                 }
+            }
+            if (argc > 1 && strcmp(argv[1], "--flip-rng-only") == 0) {
+                CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view.csbBootProfile;
+                int before = failures;
+                if (profile && profile->runtime.party_state_valid &&
+                    view.world.party.championCount > 0) {
+                    CSB_V1_Champion *c = &profile->runtime.party_state.Champions[0];
+                    struct ChampionState_Compat *mirror = &view.world.party.champions[0];
+                    uint32_t expected = 3u;
+                    expected = expected * UINT32_C(0xbb40e62d) + 11u;
+                    expected = expected * UINT32_C(0xbb40e62d) + 11u;
+                    view.inventoryPanelActive = view.dialogOverlayActive = view.mapOverlayActive = 0;
+                    mirror->stamina.current = c->CurrentStamina = 100;
+                    mirror->stamina.maximum = c->MaximumStamina = 100;
+                    view.actionDisabledTicks[0] = 0;
+                    profile->runtime.csbwin_random_seed_valid = 1;
+                    profile->runtime.csbwin_random_seed = 3;
+                    CHECK(M11_GameView_TriggerNonMeleeActionByIndex(&view, 0, DM1_ACTION_FLIP) &&
+                              profile->runtime.csbwin_random_seed == expected,
+                          "F31 FLIP advances native G0349 for stamina and the coin");
+                } else {
+                    CHECK(0, "F31 FLIP requires an original boot champion");
+                }
+                M11_GameView_Shutdown(&view);
+                if (failures != before) return 1;
+                puts("PASS: F31 FLIP uses the native random stream");
+                return 0;
+            }
+            if (argc > 1 && strcmp(argv[1], "--spell-failure-only") == 0) {
+                int spell_failed = failures != spell_failures_before;
+                M11_GameView_Shutdown(&view);
+                if (spell_failed) return 1;
+                puts("PASS: original F31 spell casts and F0408 failure fragments");
+                return 0;
             }
             /* F0409 uses the original F31 executable's G0487 record.
              * Enter the two paid runes through the public F0399 path, then
@@ -11268,7 +12001,11 @@ int main(int argc, char **argv)
                 runtime->party_state.Champions[0].Direction = damage_facing;
                 runtime->party_state.Champions[0].MaximumDamageReceived = 0;
                 view.world.party.champions[0].direction = damage_facing;
+                /* This isolated F0402 fixture models the C11 enable
+                 * event after FIREBALL. F0390 checks the native
+                 * DISABLE_ACTION bit, in addition to the host timer. */
                 view.actionDisabledTicks[0] = 0;
+                runtime->party_state.Champions[0].Attributes &= (uint16_t)~0x0008u;
                 if (M11_GameView_SetActingChampion(&view, 0) &&
                     M11_GameView_GetActingActionIndices(&view, rows)) {
                     for (i = 0; i < 3 && rows[i] != 0xffu; ++i) {
@@ -11372,14 +12109,14 @@ int main(int argc, char **argv)
                 view.world.party.champions[0].present = 1;
                 view.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] =
                     (uint16_t)(0x1c00 | found);
-                uint16_t prior_action = bp->runtime.party_state.Champions[0].Slots[CHAMPION_SLOT_ACTION_HAND];
+                uint16_t prior_action = bp->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND];
                 /* A stale UI mirror must not supply a native F0347 scroll. */
-                bp->runtime.party_state.Champions[0].Slots[CHAMPION_SLOT_ACTION_HAND] = THING_NONE;
+                bp->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
                 CSB_MagicMapPresentation absent_map = {0};
                 CHECK(!M11_GameView_CsbPresentMagicMapEvent(&view, &absent_map,
                           CSB_MAGIC_MAP_F0347_OPEN_OR_CHANGE),
                       "F31 F0347 rejects a mirror-only map");
-                bp->runtime.party_state.Champions[0].Slots[CHAMPION_SLOT_ACTION_HAND] =
+                bp->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] =
                     (uint16_t)(0x1c00 | found);
                 uint8_t prior_priest = bp->runtime.party_state.Champions[0].MagicMapPriestSpellDirectionOrdinal;
                 bp->runtime.party_state.Champions[0].MagicMapPriestSpellDirectionOrdinal = 0;
@@ -11609,7 +12346,7 @@ int main(int argc, char **argv)
                 view.world.party.championCount = saved->world.party.championCount;
                 view.world.party.champions[0] = saved->world.party.champions[0];
                 bp->runtime.party_state.Champions[0].MagicMapPriestSpellDirectionOrdinal = prior_priest;
-                bp->runtime.party_state.Champions[0].Slots[CHAMPION_SLOT_ACTION_HAND] = prior_action;
+                bp->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = prior_action;
                 free(saved);
             }
         }

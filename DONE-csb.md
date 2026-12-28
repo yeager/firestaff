@@ -1,3 +1,184 @@
+## CSB Modern HDR world readback
+
+The panoramic HDR presenter can read only the world spans outside the
+three source HUD rectangles. It composites the HUD afterward as before.
+The path is limited to at least 1080p, at most four spans and at least
+35 percent HUD coverage. A failed span read is replaced by a full read.
+The float fallback and wide layouts with little HUD coverage retain
+the full readback.
+
+The F31E/J original-media GL test compared the complete binary16 image
+after HUD composition. All pixels matched the full readback on default
+and software GL. Layout tests cover both language layouts at native,
+1080p, 4K and 32:9 dimensions, including disjointness and coverage.
+
+A private synthetic RGBA16F texture probe measured readback plus HUD
+composition, excluding scene rendering and SDL upload. Across three
+warm runs at 3840 by 2160, median five-frame averages were 4.97 ms for
+full reads and 4.25 ms for spans on the local default GPU. At 7680 by
+2160 they were 9.08 and 9.42 ms. This motivated retaining full reads
+when the HUD occupies less of the screen. Physical HDR output and
+sustained performance remain unverified.
+
+## CSB Modern G546 rock distance model
+
+GPT-6.3 Astra and Bob corrected the G546 rock's inward-facing cap and
+restored its dark seam and pale fracture edges. The CSB source uses
+G546 at 13 by 7 pixels in both F31 editions, with FNV-1a `fd6dd8bb`.
+The separate distance model uses 728 triangles versus 1,544 near the
+camera. Strict Bob checks verified the closed stone and six chips.
+
+The near and far projections matched all 91 source pixel centers
+under the documented shadow interpretation. The original F31E/J
+floor and flight probes passed on default and software GL, including
+restoration after switching back to the near model. Natural throws
+and matched Tsugaru motion remain open.
+
+## CSB Modern panoramic HDR timing
+
+The adaptive HDR presenter now measures the private GL draw with
+nonblocking elapsed queries when available. Full-size readback and SDL
+upload do not shrink with scene scale. Invalid driver results disable
+the query path and reset the controller's sample window before falling
+back to completed draw and readback wall time.
+
+F31E/J original-media HDR tests passed with both default and software
+GL. The default driver returned usable samples of 0.877 and 1.339 ms
+in this run. Software GL returned invalid elapsed values and exercised
+the fallback signal. The timer validation and M11 build also passed.
+These controlled samples do not establish physical HDR output or
+sustained 4K performance.
+
+## CSB Modern native-aperture door layers
+
+The F31 Modern viewport now uses the same scene composition at native and
+wide aspects. ReDMCSB DUNVIEW.C F0121 draws the frame and calls
+F0110 for the button separately. The native path previously omitted these layers at the Tsugaru
+door pose on map 0 (17,6) east. Shared-texture output now retains them too.
+
+The original-media GL test passed for F31E and F31J at 448 by 272 and
+32:9. It checks matching native and wide composition at equal dimensions,
+matching shared-texture output and a visible change when the button is
+removed. The previous native path failed the composition check. The Modern
+GL tests also passed. This establishes layer coverage at the tested pose.
+
+A private 448 by 272 F31E door probe timed 20 completed readback frames
+per run. Three repeat runs averaged 1.93 to 1.95 ms per frame on the new
+path and 1.40 to 1.49 ms on the legacy path. The scene grew from 77 to
+128 quads. This short controlled test excludes SDL presentation and does
+not establish sustained performance or wider scene parity.
+
+## CSB Modern view from the Rockpile stairs
+
+F31E and F31J G114 measure 30 by 44 pixels. F0127 places the two halves
+at (0,58) and (194,58) in zones C811 and C812. The former full-width
+upward steps hid everything directly ahead. The occupied front-facing
+upward stair now uses three steps on each side of an open landing.
+The central 164 source columns stay clear. This is a Modern interpretation
+of the native artwork. Side views, descents and other cells are unchanged.
+
+The natural Slogar route drew all 27 sampled frames in each edition.
+At 640 by 400, the dark landing changed from no visible attack to two
+red arcs, then one. The original wide mesh test checks the landing
+projection and compares central geometry against the 32:9 mesh.
+The focused mesh test covers all four directions, stair orientations,
+windings and both slopes. The route and visual limitations are recorded
+in [the capture guide](docs/csb/TSUGARU_CAPTURE.md#slogar-and-the-rockpile-stairs).
+
+The landing now follows the opaque outline inside G114 instead of filling
+its entire bounding box. After F0104/F0105 transparency, the artwork
+spans one column at the tip, 30 in the middle and nine at the foot.
+The original wide mesh test checks these widths on both sides. Both
+editions passed a second 27-frame route check with shared PBR maps and
+HDR lighting active. The red attack count stayed unchanged.
+
+## CSB Modern wide message area
+
+The F31E movement panel ends at row 168. Its four spacer rows and
+F0696's 320 by 27 C015 now stay together on the left. F31J retains its
+224 by 33 text area and full-height right panel. Rendering, capture and
+pointer routing share these rectangles. On wider displays the world
+continues to the right of the English message area. Rounding the shorter
+right panel can move a control edge by one display pixel.
+
+HUD, pointer, SDL, presenter and both original 32:9 integration tests
+passed. The two original tests now select the actual C007 origin for
+each language. See the [full HUD replay](docs/csb/TSUGARU_CAPTURE.md#wide-message-area-check).
+
+## CSB Modern Slogar mirror
+
+The wide GL viewport now draws the C127 champion portrait over the front
+ornament at D1C. It uses F0107, C026 and C696 zone 737. The frame cache
+tracks the portrait ordinal, including zero after resurrection. At (16,2)
+east in both editions, the original wall test found portrait index 10
+and 3,608 changed pixels at 704 by 216. A controlled sensor swap changed
+the face and restoring the sensor produced the original frame byte for
+byte through the shared texture path.
+
+## CSB Modern mirrored Rockpile combat
+
+F31 G0243 gives C07 GraphicInfo 0x0220. F0115:5466 flips an attack when
+aspect bit 0x40 is set even though the ordinary front never flips. Modern
+now reflects that member independently and keeps the mirrored bitmap in
+a separate cache slot.
+
+The F31E Tsugaru route and both native editions matched 42 position and
+facing checkpoints through Slogar's recruitment and stair descent. The
+[route notes](docs/csb/TSUGARU_CAPTURE.md#slogar-and-the-rockpile-stairs)
+describe the private captures. The central RadeonSI viewport accepted all
+27 sampled frames per edition, up from 23. Ticks 70 through 73 included
+group 0x1007 with simultaneous 0x80 and 0xc0 attacks. Previously accepted
+frames stayed byte-identical. The original scene Things and wide creature
+tests passed. The separate stair landing change above restores its visibility.
+
+## CSB Modern Ant Man wall clearance
+
+F31 G0243:710 gives C16 quarter-square occupancy. Packed copies now
+shrink only where they exceed 0.48 square. The front narrows from 0.691
+to 0.48 and the side from 0.615 to 0.48. Both retain their original
+depth and height. The strike also shortens in depth from 0.560 to 0.48.
+Reflected copies have a distinct cache identity. Centered singletons and
+the model source are unchanged.
+
+In controlled F31E/J MINI map 6 views looking south from (15,18),
+members zero and three of group 0x1073 at (15,19) each put 1,044
+submitted vertex entries inside the east wall. Neither does now. The 12
+accepted RadeonSI views per edition showed no C16 wall crossings after
+the change. These cameras were inside occupied group squares. The same
+three over-capacity views were unavailable before and after the change.
+The scene Things and wide creature tests passed for both editions.
+
+## CSB Modern four-member group identity
+
+F31 MINI map 6 groups 0x1074 and 0x1075 both produced key 0x41d4 for
+their fourth member. The renderer correctly rejected duplicate identities
+and marked the viewport unhealthy. All CSB creature paths now encode
+zero-based member numbers in two bits. The group type already makes the
+key nonzero. The focused test covers 1,024 group indices, four members
+and invariance under the four cell tags.
+
+Controlled RadeonSI views at (13,17) east and (15,19) north now draw on
+both F31E and F31J. These cameras occupy source group squares. Across
+15 fixed views per edition, 12 now draw, up from 10 with viewport recovery
+between failures. The remaining three exceed the 16-actor limit.
+
+## CSB Modern Viper Demon group spacing
+
+F31 G0243 gives C22 quarter-square occupancy. F0115 distinguishes the
+centered singleton from packed cells. The CSB renderer now fits each packed
+copy to 0.48 by 0.48 around its cell pivot, reusing the Rockpile transform.
+The rear pose narrows from 0.679 to 0.48 square and depth falls from 0.580
+to 0.48. Pose height, the shared mesh and centered singletons stay unchanged.
+
+Controlled RadeonSI captures loaded original F31E/J MINI map 0 and activated
+the placed groups through F0195. From (15,26) looking south, group 0x1078
+at (15,27) occupied cells 0x6c. Edge tests on the submitted triangles found
+crossings between four adjacent pairs before the change and none among the
+six pairs afterward. Across 40 fixed views, 14 frames changed around the
+packed groups. Centered group 0x1027 at (18,4) retained identical frames
+from both sides. The focused scene Things and wide creature tests passed
+for both editions. This exercise used fixed cameras and original placements.
+
 ## CSB Modern 4K and 32:9 scale benchmark
 
 The original-media wide benchmark rendered a controlled corridor on Mesa
@@ -216,6 +397,42 @@ controlled original-dungeon probes passed. The probes check projectile
 consumption, C30 scheduling and movement with Chaos defense rejecting damage.
 Natural impact timing and lethal outcomes remain unverified.
 
+## CSB Modern rising front gates
+
+F31E/J DUNVIEW.C F0111 chooses the vertical crop by state and view
+distance for all sets. G246–254 repeat the same 44×38, 64×61 and 96×88
+dimensions. The wide renderer now uses G696's inclusive anchors for
+sets zero through two as well. This keeps the panel edges and shadows
+aligned at D1C, D2C and D3C.
+
+At the original G248 prison gate (18,6), looking east from (17,6),
+the old quarter-height approximation missed the last 2, 1 and 2 display
+rows at 704×216. With only the gate state controlled in memory, default
+GL now detects 7, 12 and 9 changed pixels on the expected last row
+relative to the open gate. Software GL also passed. Neither edition
+showed changes above the test threshold on the following row.
+
+A private MINI packet check covered 93 vertical gates in sets zero
+through two per edition, with 531 controlled D1C crops from 177 adjacent
+views. Some viewpoints were teleporters. These checks cover geometry
+and shadow bounds without establishing natural movement or timing.
+
+## CSB Modern damaged door materials
+
+F0111 applies G439 after drawing the door. F31E/J both have 3,270
+index-9 pixels that retain the underlying panel and 5,178 index-10
+cutouts. Modern now tests the damaged coverage first and shades the
+surviving pixels with the corresponding G251, G254 or G257 material.
+The full closed relief remains absent and the shadow keeps its mask.
+
+At the original prison door (19,2), the controlled D1C test switches
+the door state in memory and substitutes the riveted and Ra sets.
+At 704×216, only 10 of 789 expected G257 samples were yellow with shared
+PBR and 732 without it. Both paths now preserve all 789 with zero spill
+into holes. Both editions passed the G251 board and G254 inset checks,
+including software GL with shared PBR. Natural destruction timing and
+random flips still need verification.
+
 ## CSB Modern Ra door
 
 Closed front set-three panels use 18 faceted highlights fitted to the
@@ -225,7 +442,39 @@ Bob verified closed solids and four byte-identical repeat exports.
 F31E/J GPU tests selected set three in memory at (19,2). G257 decoded
 identically in both editions. Relief adds 468 triangles and the test
 checked 2,026 streak samples. Shared output matched readback on default
-and software GL. Natural encounters and animated flips remain open.
+and software GL.
+
+F31E/J prison maps have no Ra doors. The verified MINI.DAT in each
+edition contains nine on map 0 and five on map 1, all vertical and
+initially closed. The wide renderer now uses F0111's inclusive bottom
+anchors for the three rising states. C696 zones 3791–3793 expose
+23/45/67 of 88 rows, 3761–3763 expose 17/32/47 of 61, and 3731–3733
+expose 11/21/31 of 38. Both editions agreed. The door faces, edges
+and shadow use those fractions. Modern still samples G257 at all three
+distances and scales the span between the first and last texel centers.
+
+A private packet check placed the camera at 20 adjacent positions across
+all 14 doors, including the closed pit east of map 1 (3,14). All 60
+controlled crops per edition passed. The prison tests substitute set
+three in memory. At 704 by 216 the first moving state previously lit 359
+of 501 expected samples with 111 yellow samples in holes. The revised
+D1C mask lit all 501 with no spill. The other moving states also had
+zero spill. Shared output matched readback on default and software GL.
+Wide F31 center panels now reuse the flip that DUNVIEW.C F0111 chooses
+with M004_RANDOM(4). The source page records a choice per depth. A new
+pose or leaf state invalidates the previous choice. The renderer reflects
+the full bitmap before cropping and uses the same mapping for shadows
+and the closed panel's relief. A repaint consumes no random numbers.
+
+For both editions the controlled D1C GL test covered all four masks in
+each of four leaf positions, with no yellow spill into transparent holes.
+Shared and readback frames matched on default and software GL. The
+packet test also checked reflected shadow coordinates at D2C and D3C.
+A private boot-to-GL check decoded the original graphics at the same
+substituted gate. Each of the 32 cases consumed exactly one source draw.
+These checks do not establish natural MINI timing. Side views, destroyed
+panels and previews without a committed source page remain outside this
+handoff.
 
 ## CSB Modern round shield
 
@@ -483,6 +732,12 @@ F31E/J original mesh tests passed with the D4 exception and checked
 the actual source map. A 1920x540 visual inspection showed the black
 horizon restored. Peripheral floor and ceiling extension remains a
 Modern interpretation. Other distant special surfaces remain open.
+
+At map 1 (18,4) south, both F31 maps contain walls at D4 across
+the three central lanes. The [Slogar horizon check](docs/csb/TSUGARU_CAPTURE.md#rockpile-horizon-at-d4)
+found a black strip above the Rockpiles in both F31E Tsugaru frames and
+the wide SDL replay. The older narrow preview includes the D4 wall
+faces and should be used only for foreground comparisons at this pose.
 
 ## CSB Modern narrow imaginary walls
 
@@ -881,8 +1136,7 @@ The F31E/J original-media GL probe isolates source floor triangles
 and a source-derived Couatl mesh. Toggling the proxy changed 61 and
 59 pixels respectively, and restoring it reproduced the frame exactly
 on both tested driver configurations. The complete scene probe also
-passed. This approximation covers floor shadows only. Actor shadows
-on walls and detailed silhouettes remain open.
+passed. This first check covered the floor only.
 
 At 640×400 the optional isolated-floor benchmark measured 20 frames
 per setting, including readback. RadeonSI p50 was 0.572 ms with the
@@ -892,8 +1146,33 @@ This short controlled run does not measure crowded scenes or 4K.
 The proxy now retains the body's bottom height for elevated actors.
 The source Couatl mesh lifted by 0.22 units produced a distinct floor
 shadow under a controlled light, and toggling the proxy restored the
-frame exactly. This is a geometric test pose. Natural flight and
-shadows on walls remain open.
+frame exactly. This is a geometric test pose.
+
+## CSB Modern torch shadows on walls and ornaments
+
+ReDMCSB PANEL.C F0337 lines 373–433 selects the dungeon palette.
+DUNVIEW.C F0124 lines 7839–7843 draws the F31 front wall and calls
+F0107 for its ornament. Modern applies its local torch visibility to
+both vertical layers. Identical actor bounds now count once so a
+duplicate cannot darken the same soft edge twice.
+
+The wide GL original-media test places a G613 Mummy between a controlled
+light and a G097 wall with an optional G261 plaque at 448×272. Moving
+the light from left to right moved the shadow to the opposite side.
+The previous shader darkened zero wall or plaque pixels. Both F31E and
+F31J now showed 658 and 862 darker wall pixels, and 1,467 and 2,043
+darker plaque pixels with the default driver. Software rendering gave
+655 and 855 on the wall and 1,499 and 2,025 on the plaque. Counts require
+a red-channel drop above two levels. A light inside the body produced
+identical frames with shadows on and off. Duplicating the body without
+adding light also preserved every byte. The Modern GL probe passed on
+both drivers and editions, including floor, volume and door-mask checks.
+
+A local timing check placed 16 separate light-bearing bodies in a grid
+in the same fixture. Median frame time including readback changed from
+2.69 to 2.82 ms on the default driver and 7.09 to 7.67 ms in software
+(median of three 20-frame runs after three warm-ups). This controlled
+scene does not establish natural encounter quality or 4K frame pacing.
 
 ## CSB saved-game Tsugaru palette verification
 
@@ -9968,6 +10247,41 @@ every subtype changed at least 25 RGB pixels in the chosen visible cell,
 and each family restored the base frame byte for byte after removal.
 This verifies the entire mapped image range in one pose. It does not
 verify pickup/drop, other cells, wall alcoves or emulator image parity.
+## CSB Modern Screamer bark, collar and root fan
+
+The English and Japanese F31 G603 and G604 images decode to 61×60 and
+60×60 (indexed FNV-1a `a0f8eaa3` and `87699054`). ReDMCSB
+`DUNVIEW.C` G0219:1633 and `DUNGEON.C` G0243:685 select two poses,
+key 13 and GraphicInfo `0x0020`. F0115:5321–5346,5466 selects the
+same poses at every heading. Only the attack can be mirrored.
+
+Both shared Screamer poses passed strict Bob validation, each with
+86 watertight parts. The CSB adapter retains the shared Tripo offsets
+and Bob root motion. It opens the collar, broadens the root bends and
+fits the fan to each original width. Packed copies stay inside 0.48
+units per axis. The centered model retains its full footprint.
+
+The former green trunk and brown foliage used four indices. The new
+bark, green dome with cyan highlights and yellow stalks use all eight
+opaque F31 indices. Thirteen dark spots widen and another opens on
+the left in G604. At native pixel centers the unlit projection matches
+392/350 brown and 340/292 green samples in G603/G604. The silhouette
+intersection over union improved from 71.4% in both poses to 74.7%
+and 72.5%. The projected roots and the painted shadow still differ.
+
+GCC and Clang shared creature checks and the F31E/J scene tests passed.
+The focused Modern GL probe passed both editions with the default
+driver and software rendering. A substituted prison group showed no
+change on turns or a front flip. Mirroring the attack changed the
+frame and the original Rockpile image returned byte for byte.
+
+Separate MINI map 7 checks used the actual two, four, three and one
+Screamers in groups `0x100A` through `0x100D`. The cameras looked
+east from (20,20), south from (21,21) and north from (23,24) and
+(24,22). All twelve English and Japanese frame pairs matched byte for
+byte. The rest checks used the placed groups at activation. Attack
+and mirrored attack used diagnostic aspect bits on member zero.
+
 ## V2.2 original F31 Screamer in the isolated 3D viewport
 
 ReDMCSB `DUNVIEW.C` G0219 and `DUNGEON.C` G0243 select Screamer
@@ -10054,6 +10368,42 @@ front/side/back/attack differ by 42,075/2,025/1,999/1,907 RGB pixels;
 restoring the type restores the original frame exactly. The English
 GPU capture was visually inspected. This verifies the isolated viewport
 path, not live encounter behavior or matched emulator parity.
+## CSB Modern Black Flame scale, forks and embers
+
+F31E/J G617 (53×80, indexed FNV-1a `eea21cc4`) and G618
+(64×99, `25dbc333`) both leave seven clear rows under the coals.
+ReDMCSB `DUNGEON.C` G0243:699 gives C11 one square, movement ticks
+255 and GraphicInfo `0x0225`. `DUNVIEW.C` G0219:1638 and
+F0115:5321–5346,5465–5468 select only front, attack and reflection.
+This supersedes the earlier direction changes for this model.
+
+The CSB adapter fits the existing Tripo shell and Bob branches to
+73 and 92 visible rows. The raised tips now stop at 0.99 of the
+ceiling height instead of reaching 1.087. Two left branches open
+during the attack. The shared coals, soot, smoke and tongues use
+the source palette, with a low glow on the hot bands. The exact
+positions of individual sparks and the two dark brown attack pixels
+remain approximate. No shared DM1 model or shader changed.
+
+Strict Bob checks on each fitted pose found 51 watertight parts and
+5,456 triangles. Unlit silhouette overlap at native pixel centers rose
+from 68.6% to 78.5% for G617 and from 72.4% to 75.6% for G618.
+GCC and Clang geometry checks, all 16 F31E/J direction and aspect
+combinations and both editions of the default and software Modern GL
+probe passed. The centered substitution restored the scene exactly.
+
+On MINI map 2, original groups `0x107d`, `0x107e` and `0x1082` gave
+identical adjacent views between editions. From (4,16) facing north
+the four controlled aspect combinations of `0x107e` also matched.
+The earlier narrow fallback rejected wall item `0xa004` at (4,17).
+After routing native F31 through the layout-backed scene path, the
+`csb_v22_mini_wall_gl_original` regression drew `0x107f` from (6,16) west.
+Both editions produced identical frames with visible red coals. The test
+reads a bounded prefix of the original archive and checks the member hashes
+before binding C696. The legacy viewport failed the same check. The camera
+was placed directly. Natural attacks and matched emulator comparisons remain
+open.
+
 ## V2.2 original F31 Black Flame in the isolated 3D viewport
 
 ReDMCSB `DUNVIEW.C` G0219:1638 maps type 11 front/attack art to native
@@ -10068,6 +10418,38 @@ original Rockpile group pose: front/attack/mirror differ by
 31,434/3,505/1,115 RGB pixels, and restoring type 7 restores the frame
 exactly. The English GPU capture was visually inspected. This verifies
 isolated rendering, not a live encounter or matched emulator parity.
+## CSB Modern Couatl poses and square bounds
+
+ReDMCSB `DUNVIEW.C` G0219:1640 and F0115:5321-5360,5465-5468
+select G623-626 and their reflections using `DUNGEON.C` G0243:706
+(`0xB23D`). F31E and F31J decoded index hashes (FNV-1a) agree at
+`389456d4`, `6a5226ce`, `833dc674` and `76f7619b`. Strict Bob
+evaluation of the shared Couatl gave 34 watertight parts in each
+pose. The CSB adapter now selects the profile and rear joints, reflects
+the profile at delta 1, honors the front and bite flips, and colors
+the feathers, scales, belly, palate and fangs from the active palette.
+The shared Bob model stays unchanged.
+
+The four 18,876-vertex packets fit below the ceiling. The 111-pixel
+profile spans 0.98 square. The body clears 9/5/0/5 bottom rows where
+only the source shadow remains. The original-media probe maps each
+packet back to its native frame and measures unlit silhouette
+intersection over union, including painted shadow pixels in the source.
+Front, side, rear and bite gave 1835/3102, 2431/4133, 2239/3425 and
+2044/3025. Both wing colors appear in every view. The default and
+software GL probes passed in both languages and restored the original
+Rockpile frame after controlled C13 substitution.
+
+A separate local check of the placed groups on MINI map 5 examined
+37 Couatl packets at 15 fixed camera positions per edition. All stayed
+inside their source squares. Previously 84 submitted vertices of group
+`103c` entered the wall beside (27,6) in three views. The four captures
+around `108c` at (26,22) matched across editions. Setting only its attack
+bit changed the front and preserved both profiles and the rear exactly.
+GCC, Clang and an address and undefined behavior sanitizer run passed
+the shared creature checks. Live combat and emulator comparison remain
+open.
+
 ## V2.2 original F31 Couatl and wide actor image support
 
 ReDMCSB `DUNVIEW.C` G0219:1640 maps type 13 front/side/back/attack
@@ -10118,6 +10500,31 @@ dungeon pose gives front/side/back/attack deltas of
 the frame exactly. The English GPU capture was visually inspected.
 This verifies isolated rendering, not authentic encounter framing or
 matched emulator parity.
+
+## CSB C16 Ant Man poses and materials
+
+G0219:1643 identifies the CSB Ant Man. Both F31 editions agree on
+G635-638 with pixel FNV-1a hashes d105236b, 1a7926a4, f789d27e and
+4b43b397. The CSB Bob model adapts the Trolin study's club grip and
+splayed toes to the insect's bent legs, plated torso, red eyes,
+mandibles and two long antennae. Each of four poses uses 2,916 vertices
+and 5,548 triangles. DM1 retains its existing Trolin.
+
+The projected palette index set matches each original. Front, profile,
+rear and strike silhouette intersection over union including the painted
+floor shadow rose from 57.5%, 49.4%, 59.2% and 50.0% to 65.8%, 62.5%,
+69.4% and 69.1%. Excluding indices 0 and C from the lower two fifths of
+the source as a shadow estimate gives 74.5%, 65.9%, 75.7% and 74.6%.
+The active CSB palette supplies color. The shell normals, polished eyes,
+wood roughness and club depth are estimates.
+
+Strict Bob checks reported watertight parts and repeat export matched
+byte for byte. GCC and Clang checked geometry, normals, UVs and material
+channels. The F31E/J X11 and software GL probes verified G0243:710 and
+F0115 reflection. Front remained unchanged, the side and attack flipped
+and the substituted C07 frame was restored exactly. All four F31E
+captures were reviewed. A natural encounter remains unverified.
+
 ## V2.2 original F31 Trolin in the isolated 3D viewport
 
 ReDMCSB `DUNVIEW.C` G0219:1643 maps type 16 front/side/back/attack
@@ -10133,6 +10540,29 @@ dungeon pose gives front/side/back/attack deltas of
 type restores the frame exactly. The English GPU capture was visually
 inspected. This verifies isolated presentation, not live encounter
 behavior or matched emulator parity.
+## CSB C17 Muncher jaws and hooked tail
+
+ReDMCSB DUNVIEW.C G0219:1644 and DEFS.H M618:2392 give G639-642.
+Both original editions have matching pixel FNV-1a hashes 618896c7,
+23e3aded, ba50ee07 and 2d464164. The CSB Muncher has three sets of
+teeth, two small horns and a hooked tail. DM1 retains its Giant Wasp.
+
+The local Bob source gives each mouth a recessed throat and staggered
+teeth. The front and profile each use 4,406 triangles. The rear turns
+the resting pose and fits it to the occupied area in G641. The strike uses
+4,886 triangles to raise both outer jaws and extend the tail. The
+viewport now applies the G0243:711 and F0115:5465-5468 mirror rules.
+
+Before lighting, front, profile, rear and attack silhouette intersection
+over union rose from 19.4%, 17.7%, 18.2% and 20.2% to 84.2%, 80.0%,
+71.7% and 81.5%. Each projection uses the same visible palette indices
+as its source. Strict Bob checks passed with watertight parts. Repeated
+exports matched byte for byte, including both existing Rive poses.
+GCC and Clang passed the geometry checks. F31E/J X11 and software GL
+probes verified four poses, front and attack flips, both side directions
+and exact restoration of the C07 group frame. The four F31E captures
+were reviewed. Depth, surface finish and flight height remain estimates.
+
 ## V2.2 original F31 Giant Wasp in the isolated 3D viewport
 
 ReDMCSB `DUNVIEW.C` G0219:1644 maps type 17 front/side/back/attack
@@ -10167,6 +10597,62 @@ dungeon pose gives front/side/back/attack deltas of
 restores the frame exactly. The English GPU capture was visually
 inspected. This verifies isolated presentation, not live encounter
 behavior, exact wall occlusion or matched emulator parity.
+## CSB Modern Water Elemental scale, direction and spray
+
+The shared Bob builder normalizes each pose by height. The CSB adapter
+previously lowered the resting pool but left it 2.85 squares wide. It
+now centers the wash in 0.98 of a square, scales its depth with its
+width and curls both edges up. The attack spans 85 native pixels at
+0.9/82 world units per pixel. Two low drops form the dark splashes at
+the foot of the wave. The shared mesh and DM1 renderer are unchanged.
+
+ReDMCSB `DUNGEON.C` G0243:719 specifies one full square and GraphicInfo
+`0x0225`. `DUNVIEW.C` G0219:1647 and F0115:5321–5346,5465–5468
+use only G651 and G652, with a separate mirror bit. This supersedes
+the earlier direction changes for water. Both F31 editions decode
+G651 at 95×26 (indexed FNV-1a `785e1c5f`) and G652 at 85×80
+(`69599ab1`). The fitted poses use all the source inks. The currents
+follow the shared UVs and sample map colors 9 and 10, blue and white.
+
+At native pixel centers the unlit silhouette intersection over union
+rose from 63.4% to 82.8% for G651 and from 77.7% to 79.1% for G652.
+Strict Bob checks on each fitted export found 36 watertight parts
+and 5,370 triangles. The GCC and Clang geometry tests passed.
+F31E/J scene tests covered all 16 direction and aspect combinations.
+The Modern GL probe passed on the default driver and in software
+with exact scene restoration after the centered C20 substitution.
+
+A separate check activated the original groups on MINI map 6 using
+F0195 and F0093 sets 4 and 5. All six adjacent views matched byte
+for byte across editions. From (5,24) looking south, group `0x102e`
+at (5,25) started mirrored. Its four controlled aspect combinations
+also matched. The wave shape and highlights remain approximations.
+A naturally triggered attack and matched emulator frames remain open.
+
+The pool and surge now use a dedicated linear normal and roughness
+map. The two slopes from `dm1_modern_scene.c` water_detail follow the
+same currents as the palette bands. A lower roughness at the white
+crests concentrates the reflected light. Droplets keep their curved
+mesh normals. The material stays opaque. F31 supplies the reference
+colors. The shape and wet response of the highlights are approximations.
+
+The albedo atlas with a distinct marker per ink and all eight C20
+vertex streams were byte-identical before and after the material
+change. GCC and Clang checked normal lengths, matching wave bands,
+white crest roughness and the separate droplet slot. The default
+and software F31E/J GL probes retained the same unlit overlaps and
+restored the original scene. All six MINI map 6 comparisons and four
+controlled aspects again matched across editions.
+
+In the 640×400 view of `0x102e` described above, the default driver
+showed broader highlights on blue surfaces. Within x=120..519 and
+y=60..349, select pixels where blue exceeded red by more than 45 in
+the preceding render. Of those, 31 pixels in the resting pose reached
+160 in both red and green before the change and 312 afterward.
+For the controlled unmirrored attack the count rose from 66 to 498.
+This measures the lighting change only. The actor material has no
+scene transmission or refraction.
+
 ## V2.2 original F31 Water Elemental in the isolated 3D viewport
 
 ReDMCSB `DUNVIEW.C` G0219:1647 maps type 20 front/attack art to native
@@ -10201,6 +10687,38 @@ type 7 restores the frame byte for byte. The English GPU capture was
 visually inspected. This verifies isolated rendering, not a live Oitu
 encounter, exact wall occlusion or matched emulator parity.
 
+## CSB C22 Viper Demon in Modern 3D
+
+ReDMCSB DUNVIEW.C G0219:1649 and DEFS.H M618+73 select G657–660.
+F31E/J both decode the front at 64×87 (pixel FNV-1a c310dd8f),
+side at 62×90 (5286f6ae), back at 64×87 (b5982ebf) and strike at
+64×88 (27060032). G658 leaves four clear rows under the coil.
+DUNGEON.C G0243:722 gives 0x53BD. F0115:5321–5337 and 5465–5468
+select the pose and reflect the front, side or attack.
+
+The editable CSB Bob model has a spiked serpent tail, curved belly
+plates, a broad mantle, a pendant and a horned head with two fangs.
+Both sets of claws rise during the strike. Twelve slots use the active
+palette, including indices 9 and A for the lower scales. Depth, surface
+normals and roughness are inferred. DM1 keeps its two-legged Demon.
+
+Native silhouette intersection over union inside the four image bounds
+rose from 51.4/37.1/51.5/54.3% to 83.6/81.6/84.5/82.1%. Each projected
+palette index set matches the source before lighting. The rear has
+2,808 vertices and 5,216 triangles. The other poses each have 2,720
+vertices and 5,052 triangles. Bob reported watertight parts without
+warnings. C22, C01, C04, C08 and C16 exports repeated byte for byte.
+GCC and Clang checked geometry and materials. The wide placement and
+X11 default and software GL checks passed on both editions, including
+the three reflection checks and exact restoration of the C07 frame.
+
+Fixed F31E/J MINI map 0 views checked centered group 0x1027 from
+(17,4) and (19,4) and pack 0x1078 from (15,26) facing south. All
+vertices stayed inside their source square and clear of walls. The
+four members occupied separate 0.48-square footprints with a 0.02 gap.
+The same check passed with a controlled strike by member 0. These
+views do not establish live attack timing or emulator parity.
+
 ## V2.2 original F31 Demon in the isolated 3D viewport
 
 ReDMCSB `DUNVIEW.C` G0219:1649 maps creature type 22 to native
@@ -10216,6 +10734,38 @@ for front/side/back/attack; restoring type 7 restores the frame byte
 for byte. The English GPU capture was visually inspected. This verifies
 isolated rendering, not a live Demon encounter, exact wall occlusion
 or matched emulator parity.
+
+## CSB Modern Lord Chaos crown, cloak and attacking hand
+
+F31E/J G661–664 have identical decoded FNV-1a hashes on both editions
+(`73764546`, `8b33d544`, `aadef259`, `bdbe836a`). ReDMCSB
+`DUNVIEW.C` G0219:1650 and F0115:5321–5360,5465–5468 use the side
+and rear before the attack. Delta 1 mirrors G662. The explicit flip
+affects G664 and leaves G661 unchanged (`DUNGEON.C` G0243:730).
+
+Strict Bob evaluation of both shared Lord Chaos poses gave 42 watertight
+parts each. The CSB adapter fits the existing mesh to the four native
+frames at 0.99/97 units per pixel. The crown now clears the ceiling.
+The rear uses black throughout, matching all 5,031 opaque G663 pixels
+in color. G664 adds red to the torn mantle and shows yellow eyes and
+silver claws. Palette indices 9 and 10 follow the active map.
+
+At native pixel centers, unlit silhouette intersection over union
+increased from 84.0/77.2/87.7/84.8% to 88.0/79.8/87.8/89.2% for
+front, side, rear and attack. These measurements include the original
+painted floor shadows. The projected mesh covers all four red front
+eye samples, the one red profile sample and all six yellow attack eye
+samples, plus nearby pixels. It covers three of eight silver claw
+samples and omits the single brown G662 pixel at (45,21).
+
+GCC and Clang shared creature checks passed. The focused Modern GL
+probe passed on both F31 editions with the default driver and software
+rendering. Replacing the two Rockpiles in group `0x100A` with a
+single centered C23 produced four distinct views. Restoring the group
+restored the frame byte for byte. A separate MINI map 0 check used
+group `0x1027` at (18,4) and F0093 sets 10 and 11. All four poses
+and the two reflections matched between editions. Both checks used
+controlled substitutions. Live encounter comparison remains open.
 
 ## V2.2 original F31 Lord Chaos in the isolated 3D viewport
 
@@ -10253,6 +10803,38 @@ English GPU capture was visually inspected. This verifies the isolated
 render path, not a live Red Dragon encounter, exact size and occlusion
 or matched emulator parity.
 
+## CSB Modern Grey Lord stance and robe
+
+F31E/J G670 decodes to 64×90 with indexed FNV-1a `ee1ed259`.
+ReDMCSB `DUNGEON.C` G0243:733 gives C26 a full square and
+GraphicInfo zero. `DUNVIEW.C` G0219:1653 and F0115:5321–5346
+select the front for every direction. The CSB adapter now holds
+the shared Bob model in its open-handed pose, including when
+the flip or attack bits are set.
+
+The fitted model raises the face and widens the sleeves, cuffs and
+hands. The active palette supplies blue pupils, white beard and
+hood, brown skin, grey folds, gold binding and a tied belt. Strict
+Bob checks of the fitted export found 23 watertight parts with
+7,758 triangles. The unlit silhouette intersection over union at
+native pixel centers increased from 84.8% to 88.5%. All source
+palette indices appear, with both blue pixels at (28,10) and (34,10).
+The cloth folds and small stitches remain approximations.
+
+GCC and Clang shared creature tests passed. The F31E/J scene test
+checks all 16 combinations of direction and high aspect bits.
+The Modern GL probe passed in both editions on the default driver
+and with software rendering. A centered C26 substituted for two
+Rockpiles gave identical frames across four directions and restored
+the original scene byte for byte.
+
+In both MINI dungeons the centered C26 group `0x1025` sits at
+(0,26) on map 0 with walls to the north, south and east. A separate
+corridor check used a controlled C26 substitution on centered group
+`0x1027` with the camera at (17,4) looking east. All directions and
+both editions matched with F0093 sets 10 and 11. A natural encounter
+and matched emulator comparison remain open.
+
 ## V2.2 original F31 Grey Lord front in the isolated 3D viewport
 
 ReDMCSB `DUNVIEW.C` G0219:1653 maps creature type 26 to native
@@ -10267,6 +10849,45 @@ Rockpile pose changes 39,832 RGB pixels; restoring type 7 restores
 the frame byte for byte. The English GPU capture was visually
 inspected. This verifies isolated presentation, not a live Grey Lord
 encounter or matched emulator parity.
+
+## CSB Modern Giant Scorpion poses and shell
+
+F31E/J G584..587 decode to 100×84, 105×84, 104×70 and 110×83
+with indexed FNV-1a hashes `5ac2619b`, `2d6b4c94`, `36151158` and
+`98394db9`. ReDMCSB `DUNVIEW.C` G0219:1627 and F0115:5321–5346,
+5465–5468 use a reflected profile at delta 1, allow front and strike
+flips and prefer side and rear views to a strike. `DUNGEON.C`
+G0243:673 assigns C00 a full square.
+
+The CSB adapter poses the shared Bob mesh locally. The legs, pincers
+and tail occupy 0.98 units in each horizontal axis. G586 lowers the
+rear silhouette by 14 rows. The shell uses the active gold, brown and
+yellow shades with cool highlights, white fangs and a grey strike tip.
+The short ridges and roughness are inferred from the art. Strict Bob
+checks of all four adapted exports found 27 watertight parts and
+5,444 triangles per view.
+
+At native pixel centers over a 0.98-unit width and 0.9/82 units per
+row, unlit silhouette intersection over union rose from
+58.3/55.2/53.4/58.7% to 63.0/61.3/65.9/68.8%. These comparisons
+include the original painted shadows. The visible palette index sets
+match all four frames. Five of fifteen frontal white samples and seven
+of twenty-one attack samples land on the model's white fangs.
+
+GCC and Clang shared creature tests, the F31E/J scene check and both
+editions of the Modern GL probe passed with the default driver and
+software rendering. The centered probe substitutes C00 for two
+Rockpiles and verifies byte-exact restoration.
+
+Separate MINI checks loaded both complete map 4 startup states with
+eight active groups each and F0093 sets 0 and 2. At (1,19) facing
+south, group `0x1072` has aspect `0x00` in English and `0x40` in
+Japanese. The views differed by 43,596 RGB pixels. Toggling that bit
+alone reproduced the other edition's frame byte for byte in both
+directions. The saved views of groups `0x104D`, `0x104E` and
+`0x1051` matched across editions looking west from (18,4), east
+from (17,3) and east from (18,4). The attack and its reflection used
+diagnostic aspect bits on `0x1072`.
 
 ## V2.2 original F31 Giant Scorpion in the isolated 3D viewport
 
@@ -10285,6 +10906,30 @@ byte. The English GPU capture was visually inspected. This verifies
 isolated rendering, not live encounter behavior, exact coordinate-set
 height or matched emulator parity.
 
+## CSB C01 Slime Devil at rest and attacking
+
+F31E/J both decode G588 as 53×64 (pixel FNV-1a a40f78b5) and G589 as
+64×67 (ffe68b25). DUNVIEW.C G0219:1628 identifies C01 as the Slime
+Devil with transparent index B. The CSB Bob model has a horned crown,
+slanted eyes, a folded lip and two split hands. It raises the hands
+and opens its mouth in G589. DM1 keeps its own Swamp Slime model.
+The CSB renderer blends active palette indices 6, 7 and A across the
+body. Depth, mottling, surface normals and roughness are estimates.
+
+Within each original frame, silhouette intersection over union rose
+from 81.3% to 89.6% at rest and from 77.0% to 86.5% in attack. Both
+projected palette index sets match the originals before blending and
+lighting. G588 uses 3,310 vertices and 6,252 triangles. G589 uses
+3,126 vertices and 5,932 triangles. Bob reported watertight parts
+without warnings and a second export matched byte for byte.
+
+GCC and Clang checked extents, normals, texture coordinates, palette
+and material channels. F31E/J X11 and software GL probes verified
+G0243:675 and F0115:5321-5346,5466-5468. Direction changes left the
+image unchanged, both explicit flips changed the frame, and the C07
+frame was restored exactly. All four F31E captures were reviewed.
+A natural encounter remains open.
+
 ## V2.2 original F31 Swamp Slime in the isolated 3D viewport
 
 ReDMCSB `DUNVIEW.C` G0219:1628 maps creature type 1 to native
@@ -10300,6 +10945,38 @@ attack/mirror; restoring type 7 restores the frame byte for byte.
 The English GPU capture was visually inspected. This verifies the
 isolated viewport path, not a live Swamp Slime encounter or matched
 emulator parity.
+
+## CSB Modern Giggler palette and stride
+
+ReDMCSB `DUNVIEW.C` G0219:1629, F0115:5321–5346,5465–5468 and
+`DUNGEON.C` G0243:680 select G590..592 and reflect G591 at delta 1.
+The F31E/J indexed FNV-1a hashes are `2d2e1f14`, `9ce84f56` and
+`e71a71fd`. The attack bit leaves all three views unchanged.
+
+The shared import has a single material. CSB now reads the corner
+colors and contrast atlas to separate the cyan and blue arms, brown
+hide and green legs. The eyes, mouth and tongue use a local projection
+to keep them together across UV seams. The two Bob stride endpoints
+place the raised foot on opposite sides in G590 and G592. Both rear
+and front keep the high elbow on the viewer's right. Noncentered
+groups use the quarter-square fit. Strict Bob checks passed for the
+shared study and stride guides at −1, 0 and 1 and for all three fitted
+exports. Each watertight export had 2,667 vertices and 5,346 triangles.
+
+Unlit silhouette intersection over union at native pixel centers rose
+from 43.5/34.0/43.9% to 48.0/42.4/47.9% including painted shadows.
+The visible palette sets match G590 and G591. G592 omits black
+from the shadow. The checks cover both arm shades, brown hide, green
+legs and facial details. Arm angles and the floor shadow still differ.
+
+GCC and Clang shared creature tests and the F31E/J scene test passed.
+The original-media GL probe passed on the default driver and with
+software rendering in both editions. It substitutes C02 on a Rockpile
+group, checks both profile directions and restores the original frame
+byte for byte. A separate MINI dungeon check placed the camera at
+(18,26) facing east on map 6 with F0093 sets 4 and 5. Centered group
+`0x1096` at (19,26) faced north. Its reflected profile matched across
+editions, as did the three other directions selected in memory.
 
 ## V2.2 original F31 Giggler in the isolated 3D viewport
 
@@ -10318,6 +10995,32 @@ side/back; restoring type 7 restores the frame byte for byte. The
 English GPU capture was visually inspected. This verifies isolated
 rendering, not a live Giggler encounter or matched emulator parity.
 
+## CSB C03 Flying Eye and packed wing clearance
+
+ReDMCSB DUNVIEW.C G0219:1630 and G0224:1866 select coordinate set 2.
+F31E/J both decode G594 at 64×61 (pixel FNV-1a 96c2f90a) and G595
+at 63×61 (2f58db72). The CSB Bob model has a single green iris,
+a red near wing, a brown far wing and a tapering tail. In G595 both
+wings turn red, the eye drops below the loop and the lowest row stays
+clear. DM1 retains its Wizard Eye. The active palette supplies color.
+Depth, surface normals and roughness are estimates.
+
+Silhouette intersection over union inside the native frames rose from
+35.9% to 84.6% at rest and from 35.7% to 82.0% in attack. Both projected
+palette index sets match before lighting. The poses have 3,109 and
+2,980 vertices, with 5,918 and 5,688 triangles. Bob reported watertight
+parts without warnings. Repeat exports of C01, C03, C04, C08 and C16
+matched byte for byte. GCC and Clang checked geometry and materials.
+
+DUNGEON.C G0243:682 gives C03 quarter-square size and 0xB225. The
+noncentered copy now fits within 0.48 square, preserving depth and
+height. The centered model retains its original width. F31E/J X11
+and software GL probes checked F0115 reflection in both poses, unchanged
+pixels for direction alone and exact restoration of the C07 frame.
+Both editions passed the wide placement checks. Four F31E captures
+of the substituted pair showed the wings clearing the wall after
+fitting. A natural encounter and exact flying height remain open.
+
 ## V2.2 original F31 Wizard Eye and flying height
 
 ReDMCSB `DUNVIEW.C` G0219:1630 maps creature type 3 to native
@@ -10335,6 +11038,30 @@ attack/mirror after the lift; restoring type 7 restores the frame byte
 for byte. The English GPU capture was visually inspected and shows the
 creature above the floor. This verifies the isolated viewport path,
 not exact flying height, a live encounter or matched emulator parity.
+
+## CSB C04 Hellhound poses and fire
+
+DUNVIEW.C G0219:1631 identifies C04 as the CSB Hellhound. Both F31
+editions decode G596-599 at widths 62, 109, 64 and 64, all 64 rows
+high. Pixel FNV-1a hashes are 45ff508c, 4c0ce1ab, bcbd1263 and
+3fdc60fc. DM1 keeps its own Pain Rat. The CSB Bob model gives the
+Hellhound a dark coat, a raised ruff, red eyes with yellow glints,
+ivory fangs and a three-color flame. Depth, fur normals, roughness and
+emission are estimates. Color follows the active CSB palette.
+
+Before lighting, front, side, rear and attack silhouette intersection
+over union rose from 62.7%, 60.1%, 59.1% and 64.0% to 80.7%, 79.8%,
+71.2% and 75.7%. All four projected palette index sets match the
+originals. The first three poses have 2,844 vertices and 5,308
+triangles each. Breathing fire uses 3,612 vertices and 6,756 triangles.
+
+Strict Bob checks reported watertight parts without warnings and repeat
+export matched byte for byte, including the Ant Man after sharing the
+export helper. GCC and Clang checked bounds, normals, texture coordinates
+and materials. The F31E/J X11 and software GL probes checked F0115 and
+G0243:683 reflection. The front stayed fixed, side and attack flipped
+and the substituted C07 frame was restored exactly. All four F31E
+captures were reviewed. Wall clearance in a natural encounter is open.
 
 ## V2.2 original F31 Pain Rat in the isolated 3D viewport
 
@@ -11576,16 +12303,51 @@ The V2.2 GPU creature path uses rounded front/back surfaces with source
 silhouette sides. The shared mesh test passes and the GPU library builds.
 Full per-type visual verification remains open.
 
-## Bob-authored Modern models for missing creature graphics
+## CSB C19 Zytaz and the transparent G649 rear
 
-Modern now draws Ruster, Materializer/Zytaz and Lord Order as authored
+ReDMCSB DUNVIEW.C G0219:1646 gives M618+63 and transparency D.
+Both F31 editions decode G647 at 64×83 (pixel FNV-1a 8fbb13fd),
+G648 at 61×83 (8aafb29a), G649 at 3×3 (9a9fb9b0) and G650 at
+64×83 (eed15fdb). Only G649 is empty. DUNGEON.C G0243:718 gives
+0xE23D. F0115:5321–5360,5388,5465–5468 takes the side or rear
+before attack, reflects the side at delta 1 and uses bit 6 on the
+two frontal poses. When the rear is selected, Modern verifies all
+nine pixels are clear before omitting the draw and its shadow.
+
+The CSB Bob model has a folded shroud, a projecting eye and twelve
+tapering lobes. The eye and folds advance in attack. Each pose has
+923 vertices and 951 face records. Depth and surface properties
+are estimates. All surfaces use the active-palette source mask,
+including the sparse openings in G647 and G648. DUNVIEW.C:1748
+documents why colors 9 and A depend on the map. The DM1 Materializer
+remains unchanged.
+
+The projected mesh covers 1,370/1,379 opaque G647 pixel centers,
+608/624 for G648 and 3,261/3,314 for G650. The full atlas preserves
+the source alpha and opaque colors before lighting. Repeated Bob
+exports matched byte for byte and strict mode reported watertight
+parts without warnings. GCC and Clang checked normals, reflection
+and texture bounds. F31E/J X11 default and software GL checks
+substituted C19 on group 0x100a. Each visible pose submitted 3,932
+primitives including the room, compared with 127 for the rear.
+The C07 frame returned byte for byte.
+
+Separate fixed MINI map 0 checks substituted C19 for centered C22
+group 0x1027 and pack 0x1078. Each edition produced identical images
+for the eight paired views. Noncentered members fit within 0.48
+square. A natural encounter and live timing remain open.
+
+## Initial Bob-authored Modern models for missing creature graphics
+
+Modern now draws Ruster, Zytaz and Lord Order as authored
 volumetric meshes. The Bob scripts and deterministic exporter live in
 `tools/csb_models`. The runtime uses generated geometry and does not
 require Bob. The Ruster design references the shared DM1 F31 views. The
-Zytaz uses the shared DM1 silhouette and a blue orb. Lord Order has an
+initial Zytaz used the DM1 silhouette and a blue orb. The C19 work
+above supersedes that interpretation. Lord Order has an
 interpreted robe and face, with the F31 Grey Lord image projected onto
 front-facing surfaces as a visual reference. The F31 archive contains
-placeholder images for these missing views.
+placeholders for the Ruster, Lord Order and the rear of the Zytaz.
 
 The local geometry test checks four orientations, unit normals, texture
 bounds, attack spread and invalid inputs. Bob reports watertight parts
@@ -11594,7 +12356,7 @@ The F31E/J GL probe substitutes each type into an original dungeon group
 and checks visible rotation and exact restoration on hardware and Mesa.
 This proves the Modern draw path, not natural encounters for those types.
 Lord Order is absent from the original dungeons according to ReDMCSB
-GROUP.C:1763. Its appearance and the Ruster and Zytaz modeling remain
+GROUP.C:1763. Its appearance and the Ruster model remain
 interpretations. Original mode is unchanged.
 
 ## Bob-authored Modern Mummy
@@ -11765,7 +12527,28 @@ orientation, matched emulator placement or live M11 presentation.
 
 ## CSB grounded contact shadows
 
-The Modern renderer now derives its floor contact ellipse from the lowest
+Separated feet can now use two contact ellipses. The renderer tests the
+wider horizontal axis of the lowest 0.035 tile of creature geometry.
+A bridging triangle, small gap or ambiguous support keeps one ellipse.
+Invalid or airborne geometry still receives none. Each remaining actor
+retains a slot in the 32-contact budget, so a full grounded crowd falls
+back to one ellipse per actor.
+
+F31E/J G644 row 83 has eleven clear pixels between the boots. The Modern
+side poses for Animated Armour and Mummy leave gaps of 0.187 and 0.172
+tile in the contact band. An isolated 160×160 transparent armour probe
+measured 211 shaded pixels between the feet with the single ellipse and
+zero with two. The feet retained 59 and 242 shaded pixels on the default
+GPU. Software GL also cleared the gap and kept both contacts.
+
+A local optimized CPU probe on the 5,904-vertex G644 pose measured
+6.16 µs for the previous ellipse and 5.71 µs for the pair. Median GL
+draw and readback time for 16 batches of ten frames went from 0.239
+to 0.244 ms for one actor and 0.484 to 0.515 ms for eight overlapping
+actors with the same renderer. Run times overlapped substantially.
+This small fixed view does not establish full-resolution frame cost.
+
+The underlying single ellipse uses the lowest
 vertices of each actor. Extended arms and weapons no longer enlarge the
 footprint, and small objects use a smaller penumbra. Airborne projectiles
 above the contact threshold do not receive a floor contact ellipse.
@@ -12602,8 +13385,40 @@ The draw-packet test checked split-face deduplication, clipped UVs and
 destroyed panels. Original F31E and F31J GL sweeps passed on hardware
 and Mesa. Controlled transparent and opaque source texels reproduced
 the clear and solid shadow frames exactly, including actors. The host
-texture binding was restored. Natural encounters and soft shadows
-remain open, as do shadows from actors and other cutout geometry.
+texture binding was restored. These first checks used constant UVs.
+
+## CSB Modern soft torch shadows through door openings
+
+ReDMCSB DUNVIEW.C F0111 lines 4301–4336 applies the destroyed mask,
+moves the door zones and blits with index 10 transparency. Modern
+projects nine points of the flame onto each door for direct lighting
+and volumetric scattering. Each sample uses the existing G248 contour
+or nearest source coverage on other panels. A zero radius still tests
+one ray. Each sample on a split belongs to one leaf.
+
+The F31E and F31J Modern GL probes compared a controlled 640×400 view
+with a clear path, a solid blocker and the original G248 and G439
+cutouts. Body shadows were disabled for this comparison. With a radius
+of 0.04, 1,075 intact and 285 damaged-panel pixels on the default driver
+fell between the clear and solid references, more than two red levels
+from either endpoint. Software rendering gave 1,079 and 295. The
+previous shader produced zero intermediate pixels on the intact panel.
+The original constant transparent and opaque checks stayed exact.
+
+The F31 wide door GL test compared two adjoining halves with one
+continuous G248 panel. Both drivers and editions gave 4,556 samples
+with contributions from both halves and zero seams. Including the
+join in both halves had double-counted 176 samples on the centerline.
+The existing nine moving crops retained their point-source contour
+across 608,256 samples. The shadow placements were controlled and
+do not establish parity during a natural encounter.
+
+In the same 640×400 fixture, one torch behind G248 with volumetric
+scattering enabled took 4.50 ms before and 5.48 ms after on the
+default driver. Software rendering measured 4.94 and 4.80 ms. These
+are medians of three short 20-frame runs including readback after
+three warm-ups. Individual timings varied and the cost of multiple
+nearby torches at high resolutions remains unmeasured.
 
 ## CSB Japanese Tsugaru route
 
@@ -12653,8 +13468,7 @@ samples, not sustained physical-display measurements.
 The source wall topology now casts an approximate finite-flame
 penumbra at solid wall ends and heights. The projected radius widens
 at grazing angles and is bounded. Adjacent partial occlusions add
-to avoid light leaks at joined wall segments. Moving door masks
-continue to use exact source texel coverage.
+to avoid light leaks at joined wall segments.
 
 The F31E/J hardware and Mesa probes compared hard and soft shadows
 on a controlled wall endpoint. They found 537–541 changed pixels.
@@ -13052,15 +13866,15 @@ probe separately exercises indexed submission and invalid-map fallback.
 ## CSB Modern creature coverage audit
 
 The Modern viewport has volumetric dispatch for all 27 creature types
-defined by ReDMCSB DUNVIEW.C G0219:1627–1653. Twenty use matching
-shared authored geometry, Stone Golem and Skeleton use Tripo geometry,
-and Ruster, Mummy, Animated Armour, Materializer and Lord Order use Bob
+defined by ReDMCSB DUNVIEW.C G0219:1627–1653. Twenty use the
+shared actor adapter, Stone Golem and Skeleton use Tripo geometry,
+and Ruster, Mummy, Animated Armour, Zytaz and Lord Order use Bob
 geometry. The legacy fallback is not the selected path for these types.
 
 This is a dispatch and source audit. It does not establish visual parity
 for all natural encounters. Lord Order has no natural dungeon encounter
 in the inspected source, and some aspects are absent in the original.
-The Ruster, Materializer and Lord Order shapes remain interpretations
+The Ruster and Lord Order shapes remain interpretations
 of the available source references.
 
 
@@ -14538,6 +15352,43 @@ separately. F31E/J horizontal tint, wide floor and SDL presentation
 regressions passed. The nonshared path retains its original sampling.
 GPU timing improvement has not been measured.
 
+## CSB Modern damaged grate color
+
+Without the optional PBR pack, the renderer now excludes transparent
+texels from G248 tint filtering in the G439 damage slot too. The native
+coverage test, cutout positions and shadow sampling stay unchanged.
+
+The F31E/J prison test faces (18,6) from (17,6) east and controls state
+5 in memory. At 704×216, replacing only invisible palette entry 10 with
+entry 0 used to change 352 pixels by more than one RGB step, with a
+maximum difference of 93. The damaged and closed gate now each differ
+by zero on default and software GL. The optional PBR path retained its
+zero difference. To exercise the fallback in a checkout with bundled
+maps, run the focused test from the build directory.
+
+```sh
+FIRESTAFF_CSB_PBR_DIR='' ctest -j2 -R '^csb_v22_wide_door_button_gl_original_[EJ]$' --output-on-failure
+```
+
+This checks color at a fixed pose. Natural destruction remains unverified.
+
+## CSB Modern grate edge lighting
+
+The F31 source detail atlas stores zero RGBA in transparent holes.
+Linear filtering mixed those zeros into visible G248 normals and
+roughness. The fallback shader now divides the filtered detail by
+filtered albedo alpha, the sum of the visible sample weights. The
+G439 mask still uses nearest coverage, and the optional PBR pack
+retains its own material.
+
+The 384×176 GL probe samples each original F31E/J atlas slot. On the
+default GPU, 48 of 4,676 visible edge samples on the intact grate and
+78 of 1,869 on the damaged grate had backward normals. Another check
+found 824 and 286 samples respectively below the source roughness
+range. Both counts now reach zero for each grate on default and
+software GL. These are isolated material samples. Runtime appearance
+under moving lights still needs review.
+
 ## CSB Modern iron grate relief
 
 The set-zero closed front grate uses Astra-reviewed, Bob-authored
@@ -14614,16 +15465,51 @@ Natural closed-door encounters and Tsugaru comparison remain open.
 ## CSB Modern grate shadow contours
 
 The G248 torch shadow now uses the same clamped bilinear coverage as the
-visible grate. Other moving door masks retain native nearest coverage.
+visible grate. Other door materials retain native nearest coverage.
 F31E/J GPU door regressions passed with default and software GL. The
 production shadow helper matched the CPU bilinear reference within one
 byte across 67,584 samples, and the other-mask path matched nearest exactly.
-This verifies the coverage function, with natural oblique encounters
-still requiring visual review.
+The original full-rectangle comparison missed rising leaves. G696 zones
+3791–3793, 3761–3763 and 3731–3733 select subrectangles of the panel.
+The shadow shader now recognizes masks inside G248 and clamps sampling
+to the same full source rectangle as the visible surface. Across those
+nine crops, 2,093 of 608,256 sampled visibility decisions disagreed
+before the change in each edition. Default and software GL now report
+zero disagreements. These are isolated coverage samples. Natural oblique
+encounters still need visual review.
 
 The wide-frame contract also passes at 7680×2160 across 50–100% render
 scales. This checks dimensions and pointer routing without allocating a
 physical 4K ultrawide display or establishing frame rate.
+
+## CSB Modern bloom at fractional scene scales
+
+The HDR extraction shader now thresholds individual scene texels
+before averaging. When a dimension does not divide by four, each
+output pixel weights the covered area of up to five texels on that
+axis. Dimensions divisible by four still use four samples per axis.
+This prevents a dark neighbour from suppressing a bright spark before
+the luminance threshold is applied.
+
+The F31E/J GL test uses the 401 yellow pixels above the waist of the
+G630 Vexirk cast (index FNV-1a `198c503d`, ReDMCSB DUNVIEW.C G0219
+line 1641 and F0115 lines 5330–5345). It applies LIGHT0 yellow and the
+Modern 2.4 emission gain to that mask in isolation. At 448×272 with
+55, 70 and 85 percent scene scales, the previous filter retained
+52.69–78.79 percent of the expected highlight luminance across three
+placements. The new filter retained 99.84–99.86 percent, including
+the additional 65 and 100 percent checks. Maximum absolute error per
+bloom pixel was 0.00215 against an independent area calculation.
+The input and result use half precision. Both editions passed on the
+default and software GL drivers, along with the Modern scene and
+upscale probes.
+
+A local extraction-only timing check on the default driver measured
+0.225 ms before and 0.289 ms after at 1632×918. At 1920×1080 it
+measured 0.283 and 0.279 ms. These are medians of three short
+20-draw runs with three warm-ups and GL completion after each draw.
+They exclude the blur and display passes. Live casts and sustained
+frame pacing remain unverified.
 
 ## CSB Modern bloom resolve
 
@@ -15152,3 +16038,2828 @@ GPT-6.3 Astra authored a shared Bob ring from the six by three pixel
 original contour. The inventory icons differ. Both editions passed
 geometry, export, original floor and staged flight tests on default and
 software GL. The flight test uses cell 1. Natural throws remain open.
+
+## CSB F31J five runtime routes
+
+Five additional runtime command routes match paused Tsugaru captures at
+all 30,464 indexed pixels each. The extracted-media route suite passed.
+These poses do not establish parity for the complete campaign.
+
+## CSB two-hop plain-door landing
+
+F0267 links the group after the teleporter loop. The isolated C00
+door guard also applies to the two-hop route. Local tick tests and
+controlled F31E/J dungeon probes passed. Longer routes remain guarded.
+
+## CSB two-hop levitating sensor landing
+
+F0267 links levitating C23 through F0163 without generic F0276 sensor
+processing. The isolated C03 guard now applies after two hops. The
+local tick suite and controlled F31E/J dungeon probes passed.
+
+## CSB G581 complete Firestaff
+
+GPT-6.3 Astra authored the charged Firestaff in Bob from the original
+G581 contour. Its bright core and flames are static. Geometry, export,
+original floor and staged flight passed on default and software GL.
+Natural throws and close views remain open.
+
+## CSB later F31J route coverage
+
+Ten further runtime command prefixes match Tsugaru-validated indexed
+rasters. The private 30-frame comparison found zero differences across
+913,920 pixels. The extracted-media route regression passed.
+
+## CSB two-hop inert teleporter endpoint
+
+The bounded route now accepts an isolated C01 that is closed or excludes
+creatures. Local tick tests and controlled F31E/J dungeon probes passed.
+
+## CSB F31J stair and wall camera poses
+
+Seven representative camera overrides match Tsugaru-validated indexed
+rasters. The private 14-pose comparison found zero differences across
+426,496 pixels. The route test passed. These overrides establish static
+composition and do not establish saved-state replay.
+
+## CSB G577 Magnifier
+
+GPT-6.3 Astra authored the Bob model from the original contour, excluding
+the cast shadow. The lens is opaque. Geometry, export, original floor and
+staged flight passed on default and software GL. Close views and natural
+throws remain open.
+
+## CSB F31J northern corridor poses
+
+Eight representative camera overrides match Tsugaru-validated indexed
+rasters. All 20 captured frames matched across 609,280 pixels. The route
+regression passed. These static poses do not establish saved-state replay.
+
+## CSB two-hop self-targeting teleporter endpoint
+
+F0267 applies the second rotation and breaks when C01 targets itself.
+Local tick tests and controlled F31E/J dungeon probes passed.
+
+## CSB F31J southern turn poses
+
+Three additional static turn poses match Tsugaru-validated indexed
+rasters. Six captured frames matched across 182,784 pixels. The focused
+route regression passed. Saved-state replay remains unverified.
+
+## CSB three-hop self-targeting endpoint
+
+Two silent C01 predecessors may reach a self-targeting third C01.
+Local tick tests and controlled F31E/J dungeon probes passed.
+
+## CSB G576 Lock Picks
+
+GPT-6.3 Astra authored a Bob case and clasp from the original contour,
+excluding its cast shadow. The case depth is inferred. Geometry, export,
+original floor and staged flight passed on default and software GL.
+Natural throws and close views remain open.
+
+## CSB F31E extended runtime routes
+
+Ten representative prefixes cover both editions. All 29 F31E captures
+matched Tsugaru across 883,456 indexed pixels. The route test passed.
+
+## CSB F31E fakewall and stair poses
+
+Five static poses match Tsugaru-validated indexed rasters. All eight
+sampled captures matched at 30,464 pixels each. The route test passed.
+
+## CSB generic teleporter traversal
+
+F0267 permits up to 999 C01 moves. The preview accumulates rotation and
+ordered BUZZ targets across the chain before committing. Local tick tests
+and 1,106 controlled F31E/J probes passed. Cross-map and other effects
+remain guarded.
+
+## CSB G574 Choker
+
+GPT-6.3 Astra authored the black band and blue setting in Bob. Both
+original contours match before lighting. Geometry, export, original floor
+and staged flight passed on default and software GL. Depth and finish are
+inferred. Natural throws and close views remain open.
+
+## CSB F31J ornament poses
+
+Three additional wall poses match live-palette Tsugaru captures. All 11
+sampled frames matched across 335,104 pixels. The route test passed.
+
+## CSB multiple kinetic projectiles
+
+F0266 scans up to four distinct occupied cells in order. The local tick
+suite and 34 F31E/J controlled probes passed. Same-cell chains remain guarded.
+
+## CSB F31J fakewall runtime movement
+
+Three runtime route suffixes matched fresh Tsugaru captures at 91,392
+pixels. The focused original-media route test passed.
+
+## CSB G572 Rabbit's Foot
+
+GPT-6.3 Astra authored the Bob charm from both original contours. Geometry,
+export, original floor and staged flight passed on default and software GL.
+The shape and finish are inferred. Natural throws and close views remain open.
+
+## CSB F31J upper stair runtime route
+
+Six further prefixes match fresh Tsugaru captures. All 19 movement frames
+matched across 578,816 indexed pixels. The route test passed.
+
+## CSB G571 Rope
+
+GPT-6.3 Astra authored the coiled Bob rope from both original contours.
+Geometry, export, original floor and staged flight passed on default and
+software GL. Height and texture are inferred. Natural throws remain open.
+
+## CSB same-cell kinetic projectile scans
+
+The F0266 preview admits bounded lists of kinetic projectiles in one cell.
+The synthetic mixed-four case and 36 existing F31E/J probes passed.
+
+## CSB interleaved kinetic projectiles
+
+F0266 follows same-cell and distinct-cell C14s in list order.
+The local mixed fixture and 38 controlled F31E/J probes passed.
+Cross-map and explosive combinations remain guarded.
+
+## CSB G563 Mirror of Dawn
+
+GPT-6.3 Astra authored the Bob mirror from the original contour. Geometry,
+export, original floor and staged flight passed on default and software GL.
+Depth and finish are inferred. Close views and natural throws remain open.
+
+## CSB G557 Moonstone
+
+GPT-6.3 Astra authored the Bob Moonstone from both original contours.
+Geometry, export, original floor and staged flight passed on default and
+software GL. Depth and finish are inferred. Natural throws remain open.
+
+## CSB F31J north corridor runtime route
+
+Five further prefixes matched Tsugaru. All 23 captured frames matched
+across 700,672 indexed pixels. The route test passed.
+
+## CSB G558 Hellion and Feral pendants
+
+GPT-6.3 Astra authored a shared Bob model from the original contour.
+Both names retain their own inventory icons. Geometry, export, original
+floor and staged flight passed on default and software GL. Depth is
+inferred. Close views and natural throws remain open.
+
+## CSB F31J lateral and backward movement
+
+Runtime strafe and backward route suffixes matched Tsugaru across 14
+frames and 426,496 pixels. The focused original-media route test passed.
+
+## CSB teleporter with ordinary objects
+
+F0267 now accepts a teleporter followed by a bounded, validated list of
+ordinary objects. ReDMCSB reads the first teleporter and preserves the
+remaining list when linking a levitating group. The focused runtime test
+passed. Controlled original-map probes in both editions verified that the
+object remains linked before the group. Other owners and cross-map
+teleportation remain open.
+
+## CSB Modern motion blur on sloping surfaces
+
+Motion blur now compares each tap against a local projected depth plane.
+The smaller one-sided slope prevents a silhouette depth jump from being
+treated as a surface slope. GPU tests covered positive and negative slopes
+and depth discontinuities. The focused Modern original-media tests passed
+for F31E and F31J. Moving-camera visual review remains open.
+
+## CSB G562 and G578 Magical Boxes
+
+GPT-6.3 Astra authored a shared Bob case with separate colored settings.
+The original contours match after excluding the cast shadow. Geometry,
+mirrored floor poses and staged flight passed on default and software GL.
+Depth and finish are inferred. Close views and natural throws remain open.
+
+## CSB F31E lateral and backward movement
+
+The F31E runtime strafe and backward route matched 14 Tsugaru frames
+across 426,496 indexed pixels. The focused route regression passed for
+both editions.
+
+The depth-plane GPU fixture also sampled a synthetic 5x5 depth texture,
+including a discontinuity and an image boundary. Both wide original-media
+GL tests passed with the revised shader.
+
+## CSB creature drops through transit squares
+
+F0186/F0188 resolve the F0267 destination before linking dropped objects.
+Only the final square receives the arrival sensor. The local regression
+checks that a transit C004 stays untouched and failed on the baseline.
+Original F31E/J group-record probes passed. Natural drop routes and further
+transit combinations remain open.
+
+## CSB Modern atmospheric light paths
+
+Torch illumination now attenuates along the flame-to-surface path.
+Volumetric scattering includes both the flame-to-sample and sample-to-eye
+paths. GPU tests verified exponential transmission and multiplication across
+split paths. F31E/J armour and wide-scene tests passed. Natural scene
+appearance and the cost with many torches remain open.
+
+## CSB G539 Ashes
+
+GPT-6.3 Astra authored a Bob ash pile from the original contour, distinct
+from the intact creature skeleton. Geometry, export, original floor and
+staged flight passed on default and software GL. Height and grain are
+inferred. Close views and natural throws remain open.
+
+## CSB F31 imaginary fakewall traversal
+
+Both editions allow passage through the visually closed imaginary fakewall
+at the tested coordinates. The native command and viewport matched Tsugaru
+at 30,464 pixels per edition. CLIKMENU.C F0366 distinguishes imaginary walls.
+
+## CSB F31J solid-wall collision after imaginary wall
+
+The native route crossed the imaginary wall, advanced and turned like
+Tsugaru. Four captured frames matched across 121,856 pixels. The next
+forward command was rejected at the solid wall without an output frame.
+
+## CSB G540 Bones
+
+GPT-6.3 Astra authored a shared Bob model for junk entries 5 and 52.
+The contour matched 1,452 of 1,600 source pixel centers. Geometry, export,
+original floor and staged flight passed on default and software GL.
+The rib placement and depth are inferred. Close views and natural throws
+remain open.
+
+## CSB Modern post-processing timing
+
+A controlled F31E corridor with temporal AA and motion blur measured
+50.77 ms median shared completion at 3840x2160 native and 69.37 ms
+at 7680x2160 with 70% scene scale. These three-frame samples used
+Mesa radeonsi on the local AMD system. They do not establish sustained
+frame pacing or 60 Hz. Natural scenes with multiple torches remain open.
+
+## CSB F31J portcullis collision
+
+After crossing the imaginary wall, the native route reached the closed
+portcullis and rejected the next step as in Tsugaru. Four frames matched
+across 121,856 pixels. The focused route regression passed.
+
+## CSB G573 Corbum and Zokathra Spell
+
+GPT-6.3 Astra authored a shared Bob model for G573. The earlier Corbum
+fixture incorrectly used G572 Rabbit's Foot and is now corrected. The
+contour and sparks matched 240 source pixel centers in both editions.
+Geometry, export, original floor and staged flight passed on default and
+software GL. Facet depth and colors are inferred. Close views and natural
+throws remain open.
+
+## CSB DSA cross-map creature carried drops
+
+DSA TELEPORTPARTY now admits bounded distinct carried-object chains for
+the supported bare-square nonfixed group case. The local regression
+checks sequential drop RNG and F0194/F0195 handoff. Six assertions failed
+on the baseline and passed after the fix. Original F31E/J group-record
+probes passed. A natural TELEPORTPARTY chain and further sensor cases
+remain open.
+
+## CSB projectile grace events during ordered scans
+
+F0266 now skips independently owned C48 grace events while resolving
+supported kinetic C14s in intrusive-list order. The focused suite passed
+6,160 checks, including all 16 grace masks for four projectiles. The baseline
+failed 71 assertions. Related F31E/J group-record probes passed. Natural
+combat timing and magical projectiles remain open.
+
+## CSB magical projectile grace events
+
+Ordered F0266 scans now also skip C48-owned magical C14s. All 16 grace
+masks passed in the focused 6,160-check suite. The previous runtime failed
+75 cases. Related F31E/J group-record probes passed. Natural magic combat
+remains unverified.
+
+## CSB G514 shared amulets
+
+GPT-6.3 Astra authored the Bob chain and bezel around the shared DM1 gem.
+The four source entries use the same geometry. At 8x8 subsamples the
+model covered all 105 original cells and 57 additional cells. CSB floor,
+flight, normal and original-media GL tests passed. DM1 amulet CPU and GL
+tests passed with the shared builder. Depth and extra coverage are inferred.
+Close views and natural throws remain open.
+
+## CSB mixed projectile scans with floor objects
+
+F0266 now traverses ordinary floor objects alongside supported kinetic
+and slime projectiles, preserving C48 grace ownership. The focused
+10,000-check suite passed with mixed ordering and grace masks. Related
+F31E/J group-record probes passed. Exploding spells and natural combat
+remain open.
+
+## CSB F31 new dungeon handoff
+
+The F31 C200 entrance now initializes the original dungeon through the
+new-game path, with an empty party at the header pose. MINI remains
+available through explicit save loading. The focused F31E/J original ZIP
+routes passed through the first mirror, DEMA resurrection and MINI reload.
+The packed archive launch test also passed. The larger legacy handoff test
+failed and crashed on the unchanged baseline in this environment, so its
+remaining coverage is still open.
+
+## CSB adjacent fireball impact
+
+The bounded F0266 scan now resolves a single adjacent destination fireball
+through the existing F0217/F0213 impact path. The local accumulator suite
+passed 10,002 checks, including source-square explosion placement and
+surviving group relocation. The prior runtime failed the new regression.
+Controlled F0217 group probes passed with both original F31 dungeon records.
+Lethal bursts and natural combat remain unverified.
+
+## CSB G517 and G561 keys
+
+GPT-6.3 Astra authored the Bob blade profile with two unequal teeth.
+The shared beveled bow retains the two shaft contacts required by DM1.
+CSB fits the mesh separately to the two F31 silhouettes and uses distinct
+source-selected palettes. Shared geometry, floor mapping, both original
+F31 GL routes and wide flight passed on default and software GL. The DM1
+key CPU and GL tests passed with the shared builder. Depth and surface
+detail are inferred from the source images.
+
+## CSB adjacent lightning impact
+
+The same bounded scan now admits a single adjacent lightning projectile.
+The focused suite passed 10,004 checks, including the reduced lightning
+attack and source-square explosion. Controlled original F31E/J F0217
+group probes passed. Lethal lightning and natural combat remain open.
+
+## CSB adjacent poison bolt impact
+
+The bounded scan also resolves an isolated adjacent poison bolt.
+The focused suite passed 10,006 checks, including the reduced poison
+burst at the source square. Controlled original F31E/J group probes
+passed. Lethal poison and natural combat remain open.
+
+## CSB Modern thin object contact lighting
+
+The floor contact ellipse previously shaded every upward-facing surface
+within 0.015 tile of the floor, including the metal face of the object
+casting it. The renderer now restricts this term to dungeon geometry
+and decals. Torch shadows and the separate screen-space pass are unchanged.
+
+The F31E/J GL regression decodes G503 and G582 and uses the original
+palette with the three floor coin variants. A controlled overhead camera
+looks down along negative Y. An extra offscreen copy of one triangle
+moves the contact ellipse clear of the test area without changing the
+visible geometry. A separate empty floor verifies the face is visible.
+
+Before the fix, moving the ellipse changed RGB values at 2,449, 756 and
+2,449 of 2,449 interior pixels for subtypes 6, 7 and 8 on the default
+GPU. Afterward the face remained identical for each subtype. The floor
+still changed at 5,891 pixels outside the rim. Software GL also kept
+the face stable and changed 6,083 floor pixels. The F31 footprint decal
+regression passed. These close-ups do not measure natural viewing distance
+or contact between stacked objects.
+
+## CSB G503 and G582 coins
+
+GPT-6.3 Astra authored the Sar, Silver and Gor stamps in Bob on the
+shared milled coin. The source selects the three designs and palettes.
+F31E/J floor and wide flight GL tests passed on default and software
+rendering, and DM1 coin CPU and GL tests passed. The source metal
+contours matched at a 25-degree tilt. Stamp relief is inferred.
+
+## CSB Modern depth of field on sloping surfaces
+
+Aperture samples now compare against the local projected depth plane.
+The GPU regression accepts a sloping plane and rejects a depth step.
+The flat-depth comparison failed the plane case. The corrected test
+and original F31E/J GL routes passed on default and software GL.
+Natural focus transitions and physical display review remain open.
+
+## CSB F31 candidate identity and statistics
+
+The native candidate panel now draws C553 identity and C550 through C552
+statistics and C555 load using the live candidate ordinal. The rename
+dialog retains its own text. Focused F31E/J original ZIP routes passed
+identity and foreground checks; both failed with the old compositor.
+Candidate slot icons and right-side controls remain incomplete.
+
+## CSB adjacent poison cloud impact
+
+The bounded scan resolves an isolated adjacent poison cloud through
+F0217/F0213. The focused suite passed 10,008 checks, including the
+centered C007 burst at the source square. Controlled original F31E/J
+group probes passed. Natural cloud timing and lethal effects remain open.
+
+## CSB F31 candidate body slots
+
+The candidate compositor draws F0291 slots before the C040 overlay.
+F31E/J original ZIP routes passed independent frame and icon decoding
+checks for all six body slots. Both failed before the change.
+Right-side controls and the complete panel comparison remain open.
+
+## CSB G505 waterskin
+
+GPT-6.3 Astra authored a Bob strap around the shared sewn DM1 pouch.
+F31E/J floor and wide-flight GL tests and DM1 waterskin CPU and GL tests
+passed. Default and software GL passed. The tilted contour differed at
+11 of 520 sampled points after excluding the source shadow edges.
+Strap depth is inferred from the source image.
+
+## CSB attacking group teleports
+
+F0267 now clears attack aspects and source attack events when an
+attacking group teleports through the supported C01 route. The focused
+suite passed 10,728 checks across 180 one-hop variants. The baseline
+failed 177 assertions. Controlled closed-teleporter probes passed with
+both original F31 dungeon records. Natural attacking teleports remain open.
+
+## CSB focused CI regressions
+
+The Unix CI matrix now runs the self-contained runtime, render extent,
+shared item and depth-of-field checks. All four passed locally without
+configured game media. The GL check can skip when no context is available.
+
+## CSB F31 candidate controls
+
+The first candidate initializes the spell caster and the candidate panel
+hatches the original spell and action control zones. F31E/J focused routes
+passed the control checks. The F31J Tsugaru comparison matched the spell,
+action and movement regions. The original-media walk and route viewport
+tests also passed against the recorded emulator hashes.
+
+## CSB two-hop attacking group regression
+
+The focused suite passed 11,496 checks including 256 two-hop attack
+rotation and sound variants. Original F31E/J closed-teleporter probes
+passed. Natural attacking teleports remain unverified.
+
+## CSB G501, G579 and G567 flasks
+
+GPT-6.3 Astra fitted a Bob lip and grooved cork to the shared DM1 flask.
+F31E/J original-media floor and GL tests and DM1 potion CPU/GL tests passed
+on default and software GL. The sampled contour matched within one pixel.
+
+## CSB three-hop attacking group regression
+
+The focused suite passed 11,499 checks including a three-hop audible
+teleporter chain. Both original closed-teleporter probes passed.
+
+## CSB G527 corn
+
+GPT-6.3 Astra added three folded Bob leaves to the shared DM1 cob.
+All 270 sampled front contour points matched both F31 editions after
+excluding shadow. Floor and projectile GL, shared geometry and DM1 food
+CPU/GL checks passed on default and software GL. Leaf depth is inferred.
+
+## CSB G525 cheese
+
+GPT-6.3 Astra added a Bob wax cap to the shared DM1 cheese wheel.
+The source silhouette matched 434 of 435 samples in both editions.
+Original floor and wide-flight GL and DM1 food CPU/GL tests passed.
+Wax depth and natural throws remain open for visual review.
+
+## CSB F31 candidate cursor
+
+Original-mode candidate panels can composite the authenticated F31 arrow
+from the local CHTWE/J executable. The host cursor remains available when
+the executable is absent or invalid. Focused F31E/J tests passed raster
+and tamper checks. Other F31 cursor states remain open.
+
+## CSB G526 apple
+
+GPT-6.3 Astra added a hooked Bob stem and two leaves to the shared fruit.
+The front contour matched 247 of 247 samples in both editions after
+excluding shadow. Original floor and flight GL and DM1 food CPU/GL tests
+passed. Leaf depth and natural play remain open.
+
+F0282 now restores the arrow when no leader exists. Both original-media
+focused routes passed the cursor transition regression.
+
+## CSB F31 recruitment messages
+
+F0282 now publishes the native name and localized confirmation suffix
+through the CSB text owner. Original F31E/J routes passed message and
+color checks. Full interactive text timing remains open.
+
+## CSB G524 bread
+
+GPT-6.3 Astra authored a Bob cut loaf using the shared scored style.
+All 432 sampled front contours matched both original editions after
+excluding shadow. Floor and flight GL and DM1 food CPU/GL tests passed.
+Depth and scoring remain inferred pending natural visual review.
+
+## CSB G569 Worm Round
+
+GPT-6.3 Astra authored a Bob ring with an open bore, green cut face and
+red shell. All 690 sampled contour points matched both editions.
+Floor and flight GL and DM1 food CPU/GL tests passed. Bore depth and
+folds are inferred and natural throws remain open.
+
+## CSB G570 Screamer Slice
+
+GPT-6.3 Astra authored the cut face, blue rim and dimpled skin in Bob.
+All 504 sampled silhouette points matched both editions. Floor and flight
+GL and DM1 food CPU/GL tests passed. Thickness and dimples are inferred.
+
+F0282 cancellation now closes the first candidate's spell panel when
+the caster is cleared. F31E/J passed cancel, reopen and resurrection.
+
+## CSB G504 Shank
+
+GPT-6.3 Astra fitted a Bob bone and cut face to the shared roast.
+All 253 sampled silhouette points matched both editions. Floor and flight
+GL and DM1 food CPU/GL tests passed. Joint depth remains inferred.
+
+## CSB G565 Dragon Steak
+
+GPT-6.3 Astra authored the 3,328-triangle closed steak mesh. All 250
+silhouette samples matched both editions. Floor and flight GL and DM1
+food CPU/GL tests passed. Reverse and depth remain inferred. The eight
+food objects now have sampled contour checks.
+
+## CSB G502, G559 and G560 loose gems
+
+GPT-6.3 Astra fitted a shared Bob cut to the three source palettes.
+All 88 sampled contour points per gem matched both editions. The G514
+bezel retained its byte-identical compact gem. CSB floor and flight GL
+and DM1 amulet CPU/GL tests passed. Gem depth remains inferred.
+
+## CSB G566 and G567 round flasks
+
+GPT-6.3 Astra replaced the generic round flask profile with a Bob model.
+The original-media audit found 48 degenerate triangles per old round
+bottle across ten routes. The replacement removes them and matches
+256 sampled silhouette points per aspect and edition. Floor, wide flight
+and DM1 potion CPU/GL tests passed. Depth remains inferred.
+
+F0282 resets the last party movement time on first recruitment.
+F31E/J passed the focused stale-time regression.
+
+## CSB G570 distance detail
+
+GPT-6.3 Astra authored a Bob distance mesh with 608 versus 6,272
+triangles for F31 C14 at D2 and beyond. The near mesh and C21 remain
+unchanged. Both meshes matched all 504 front silhouette samples in E/J.
+Projected near/far IoU was 96.8 percent or better at four angles.
+Controlled GL verified the D1/D2/D1 switch and restoration. CSB and DM1
+tests passed. The isolated placement benchmark improved, but does not
+measure game frame rate. Natural transitions remain open.
+Post-recruit turns and strafe passed in both original F31 routes.
+
+## CSB G569 distance detail
+
+GPT-6.3 Astra authored a 768-triangle C14 mesh versus 5,888 near.
+The bore and eight material bands remain. Both meshes matched 690
+silhouette samples per edition. Controlled GL verified D1/D2/D1 restoration.
+CSB and DM1 tests passed. Moving-packet CPU time improved in an isolated
+benchmark. Natural transitions and sustained frame times remain open.
+
+F0280/F0282 now stage and commit supported weapon and armour items.
+Focused F31E/J tests use the original object tables with injected
+equipment and check occupied slots and malformed chains.
+
+## CSB Bob export cap indexing
+
+Corrected generated cap-centre indexing before subsequent OBJ objects.
+All 54 exports were audited. Six models used generated centres, and
+only the round flask had subsequent objects. All six passed edge
+pairing, positive volume, nonzero area and vertex usage checks. The
+flask bounds regression failed before the fix. F31E/J and DM1 tests passed.
+
+## CSB G527 distance detail
+
+GPT-6.3 Astra authored a 704-triangle C14 mesh versus 4,820 near.
+Both matched 270 silhouette samples per edition. The cob and leaves
+passed closed-volume checks. Controlled GL verified the D1/D2/D1 switch
+and exact near restoration. CSB and DM1 tests passed. Natural transitions
+and sustained performance remain open.
+F0280/F0388 action-hand flags and previous acting state now follow the source on supported recruitment. F31E/J passed original and injected equipment checks.
+
+## CSB G525 distance detail
+
+GPT-6.3 Astra authored a 864-triangle C14 mesh versus 4,184 near.
+The far mesh matched all 435 silhouette samples. Controlled GL verified
+the detail switch and exact near restoration. CSB and DM1 tests passed.
+Natural transitions and sustained frame times remain open.
+
+## CSB G565 distance detail
+
+GPT-6.3 Astra authored an 880-triangle C14 mesh versus 3,328 near.
+Both matched 250 silhouette samples per edition. Controlled GL verified
+the detail switch and exact near restoration. CSB and DM1 tests passed.
+Natural transitions and sustained frame times remain open.
+F0282 reincarnation now maps source RNG stat indices to runtime storage. A fixed-seed F31E/J regression passed after failing on the baseline.
+
+## CSB G498 chest distance detail
+
+GPT-6.3 Astra authored a 672-triangle C14 chest versus 3,000 near.
+Controlled GL verified D1/D2/D1 restoration in both editions. CSB and
+DM1 chest tests passed. Side views in natural play remain open.
+F0304 preserves nonmagical maximum mana above 900 during Fighter and Ninja level-ups. F31E/J passed controlled level-up regressions.
+
+## CSB G504 distance detail
+
+GPT-6.3 Astra authored a 918-triangle C14 Shank versus 2,968 near.
+Both matched the 253 silhouette samples in E/J. Controlled GL verified
+the detail switch and exact near restoration. CSB and DM1 tests passed.
+Natural throws and sustained performance remain open.
+
+## CSB Modern panoramic framebuffer dimensions
+
+The F31 source projection and HUD remain calibrated to the drawable. The
+panoramic frame now reports the same independently rounded internal dimensions
+as the GL renderer and rejects extents outside its allocation budget. The
+local regression covers 4K, 32:9, odd dimensions and every 50–100% scale.
+The original-media E/J panoramic GL tests passed with software OpenGL.
+Physical-display performance remains unmeasured by these tests.
+
+## CSB G526 apple distance detail
+
+GPT-6.3 Astra authored a 736-triangle far mesh versus 2,900 near.
+Both editions matched 247 silhouette samples. The overhead test confirms
+both leaves and stalk remain visible. Controlled GL verified D1/D2/D1
+restoration. CSB shared-item and DM1 food CPU/GL tests passed.
+Natural throws and sustained performance remain open.
+
+## CSB G524 bread distance detail
+
+GPT-6.3 Astra authored a 936-triangle far mesh versus 2,376 near.
+Both editions matched 432 silhouette samples. Overhead tests verified
+three recessed crust scores. Controlled GL verified D1/D2/D1 restoration.
+CSB shared-item and DM1 food CPU/GL tests passed. Natural throws and
+sustained performance remain open.
+
+## CSB Modern high-resolution output benchmarks
+
+The original F31 scene probe now accepts `--bench-4k`,
+`--bench-32-9` and their `-shared` variants. The shared variants avoid CPU
+readback and synchronize each frame with GL. The readback variants include
+the transfer. Both exclude HUD composition and window presentation.
+
+On the local AMD Radeon integrated GPU using Mesa, five synchronized shared
+frames gave median times of 61.25 / 35.11 ms at 100 / 70% scene scale for
+3840x2160 and 148.76 / 64.45 ms for 7680x2160. Readback medians were
+67.73 / 42.96 ms and 160.23 / 83.03 ms respectively. These short samples
+use one original scene and do not establish sustained real-time performance.
+
+## CSB G566/G567 round bottle distance detail
+
+GPT-6.3 Astra authored a shared 768-triangle far mesh versus 2,048 near.
+Both editions matched 256 silhouette samples per bottle. Ten subtypes
+passed controlled D1/D2/D1 restoration, with distinct source palettes.
+The CSB original-media GL and shared-item tests and DM1 red-potion CPU/GL
+tests passed. The G505 waterskin and long flasks retain separate models.
+Natural throws and sustained performance remain open.
+
+## CSB Modern temporal output benchmark
+
+The high-resolution probe now enables the viewport's temporal AA, motion
+blur and depth-of-field settings and primes history before timing. The
+previous measurements above used the raw renderer defaults.
+
+On the same AMD integrated GPU, five synchronized shared frames measured
+86.24 / 41.21 ms median at 100 / 70% for 3840x2160 and
+178.32 / 79.09 ms for 7680x2160. Readback measured 87.44 / 45.72 ms
+and 186.85 / 92.72 ms. This static source packet has no moving actors,
+HUD or window presentation. It does not measure full gameplay throughput.
+
+## CSB G505 waterskin distance detail
+
+GPT-6.3 Astra authored a 968-triangle far mesh versus 2,048 near.
+Both editions retained the full strap and closure in controlled views.
+The source silhouette test matched 520 far samples excluding the shadow.
+Controlled GL verified D1/D2/D1 restoration. CSB original-media GL,
+shared-item and DM1 waterskin CPU/GL tests passed. Natural throws and
+sustained performance remain open.
+
+## CSB cross-map party scent
+
+ReDMCSB MOVESENS.C F0267 restores the source current map before its
+F0317 strength updates, while the appended scent stores the destination
+map. Runtime updates now use the source map for both lookups. A synthetic
+cross-map teleporter and the original F31E MINI pit from map 0 (4,20) to
+map 1 (14,27) passed. The original fixture produced 30/30 strength on
+the matching source entries. Both tests failed on the previous code.
+The full runtime accumulator regression also passed. F31J MINI is too small
+for this original-media pit fixture. Natural monster tracking across maps
+remains unverified.
+
+## CSB Modern live viewport output benchmark
+
+`--bench-live-4k` and `--bench-live-32-9` exercise the actual panoramic
+viewport, including bundled PBR/HDR assets when available, temporal AA and
+motion blur. They use the same original map-0 pose (5,4), east, in both
+editions. Each scale primes history and times five GPU-synchronized frames.
+The measurement includes viewport preparation and drawing, excluding HUD,
+window presentation and gameplay simulation.
+
+On the local AMD Radeon integrated GPU, F31E median milliseconds at
+100/85/70/55% were 58.72/52.13/38.48/26.23 at 3840x2160 and
+157.21/131.72/85.78/45.58 at 7680x2160. F31J measured
+59.46/53.60/34.26/27.16 and 147.03/125.16/89.00/45.11.
+These short static samples do not establish sustained gameplay performance.
+
+## CSB G540 Bones at C14
+
+Both F31 editions select the same 80 by 20 source graphic (2ac60ef8)
+for C10 subtypes 5 and 52. The distant Bob mesh keeps all 25 components,
+including the unchanged skull, with 1,388 triangles instead of 2,020.
+The near packet stayed byte-identical. Direct overhead tests verified
+eleven rib positions, ten gaps and the two recessed eye sockets.
+
+The comparison excluded 175 black samples because black represents
+both shadows and recesses. The near mesh matched 1,359 of the remaining
+1,425 silhouette positions. The distant mesh matched 1,360. Projected
+near and distant silhouettes overlapped by 95.1% to 96.5% across four
+angles. The remaining contour differences are visible in the thin bones.
+
+Both subtypes submitted 6,060, 4,164 and 6,060 vertices at D1, D2 and D1.
+Both GL paths restored D1 exactly. D2 changed 4,185 pixels on default GL
+and 4,163 on software GL. Alternating all 25 fixed item types preserved
+shape and texture identities on the floor and in flight. All 63 prior
+exports were unchanged. The DM1 item and waterskin CPU and GL tests passed.
+
+Three local runs of 2,000 moving placements measured median floor
+packet CPU time of 3.28 microseconds nearby and 2.08 at distance.
+Flight took 7.90 and 5.63 microseconds. The timings exclude GPU drawing.
+
+## CSB shared door PBR probe coverage
+
+The optional original-media probe indexed eight doors through a seven-entry
+array. It also expected shared iron maps to affect the three intact authored
+door materials. The probe now enumerates all eight source surfaces explicitly
+and checks the expected shared-map response separately from authored materials.
+
+The registered F31E and F31J shared PBR tests passed locally on software GL.
+They exercise constant source UVs for all eight surfaces, failed-load retention
+and source restoration. They do not establish natural door motion or visual
+parity with an emulator.
+### F31J spell failure messages
+
+F31J F0410 now prints the original Japanese failure fragments into the
+persistent C015 message area. SPELFAIL.C MEDIA689 and TEXT.C F0819 own
+the Shift-JIS suffixes and the separate name print. F0408 still clears
+the incantation for meaningless or practice failures and retains it when
+a flask or magic map is missing. F31E retains its English path.
+
+The focused original-media spell probe checks the public cast and rune
+paths, including the F31J meaningless-spell message against the native
+fragment sequence. All five Japanese suffix byte strings also match
+CHTWJ.EXP. The probe does not establish glyph appearance without the
+authorized FM Towns font ROM or cover every failure reason through live
+input. The full handoff suite has unrelated existing failures on this
+checkout, including C436 resume and map presentation.
+
+## CSB G549 Stick at C14
+
+Both original F31 editions decode G549 to the same 60 by 11 graphic
+(db4583f9). The distant Bob model keeps all shaft and spur sections
+with 12 and 8 sides respectively. It reduces the triangle count from
+2,008 to 960. Both models cover the same 160 source pixel centres,
+including the two dark pixels inside the fork and excluding cast shadow.
+Projected silhouette overlap ranged from 95.7% to 98.0% at four angles.
+All 64 prior exports and the near mesh packet remained byte-identical.
+
+The fixed projectile dispatch now sends C05 subtype 33 to the mesh
+when F0142 selects G549. Wide admission alone had left this flight on
+the raster path. On both editions, the GL probe submitted 6,024, 2,880
+and 6,024 vertices at D1, D2 and D1 on the floor and in controlled flight.
+Both default and software GL restored the near frames exactly and drew all 180
+floor objects. DM1 item rendering passed on CPU and both GL paths.
+
+Three runs of 2,000 placements measured median floor packet CPU time
+of 2.89 microseconds nearby and 1.47 at distance. Flight took 7.47
+and 3.69 microseconds. These timings exclude GPU drawing.
+
+## CSB Rock and Flamitt flight submission
+
+F0142 resolves the Rock (C05 subtype 30, G546) and Flamitt (subtype 3,
+G536) as object projectiles. Their floor meshes were already available,
+but the fixed flight dispatch still used the raster fallback. Both now
+use their existing Bob meshes in the source-framed and wide scene paths.
+
+The original F31E/J GL probes passed on default and software GL. In a
+controlled visible lateral cell, primitive queries reported 1,540 extra
+primitives for the Rock and 1,576 for the Flamitt relative to the empty
+scene. Before the fix the Rock added only 84. The test also checks visible
+pixels. Natural throws, rotation and close-up motion remain unreviewed.
+
+## CSB G511 shared sword at C14
+
+The two original F31 editions agree on G511 (8021beb4) and G479
+(8d297a39). The Bob mesh retains all five grip wraps, the curled
+guard tips and eight palette bands while reducing the triangle count
+from 2,004 to 1,056. The near mesh packet was byte-identical.
+Both meshes matched all 576 overhead G511 samples including 230
+non-shadow pixels. Both differed at the same 25 of 1,512 samples in
+the horizontally reflected G479 broadside. Near and distant projected
+silhouettes overlapped by 95.6% to 99.5% across four angles in each pose.
+
+Both editions passed the default and software GL probes with all 180
+floor objects drawn. The controlled G479 throw and G511 floor sequence
+submitted 6,012, 3,168 and 6,012 vertices and restored D1 exactly.
+Sword and Falchion produced identical draws. All four flight directions
+passed winding and tip tests. DM1 item rendering passed on CPU and both
+GL paths. Axe and Dagger retained one shape each per direction.
+
+Median CPU packet time across three runs of 2,000 placements fell from
+3.40 to 1.70 microseconds on the floor and 31.11 to 16.33 in side flight.
+These local measurements exclude GPU drawing.
+## CSB combat skill modifiers
+
+F0230 now obtains PARRY through F0303, including the equipped Firestaff
+and live temporary experience. F0231 uses the same source skill lookup
+for its action critical roll. The focused runtime suite passed 11,758
+checks; the previous code failed the Firestaff hit-threshold regression.
+The F31E/J original-dungeon probes use a loaded C07 record with controlled
+Firestaff and completed-Firestaff subtypes to verify the +1/+2 modifiers.
+Natural combat with these weapons and the complete action-critical path
+remain unverified in original gameplay.
+
+## CSB G542 Wooden Club at C14
+
+Both F31 editions select the same G542 (93c349ec) and G471 through
+G473 flight images for C05 subtype 23. The distant Bob mesh keeps all
+34 longitudinal sections and 16 of the 30 original angles, including
+the lip and depression of the knot. This reduces 2,036 triangles to
+1,088. The near mesh packet and all 65 prior exports remained identical.
+
+Counting enclosed black pixels as part of the wood and excluding the
+cast shadow, the overhead comparison matched 633 of 640 source samples
+nearby and 634 at distance. Projected silhouettes overlapped by at least
+96.3% at four angles. Geometry tests cover the knot depth, shoulder
+and four palette bands, plus all three flight graphics with four flips.
+
+Both editions passed the default and software GL probes with 180 floor
+objects. The G542 floor and G473 flight sequences each submitted 6,108,
+3,264 and 6,108 vertices and restored the near frames exactly. Seven
+other weapon shapes remained unchanged at distance. DM1 item rendering
+passed on CPU and both GL paths.
+
+Median CPU time across three runs of 2,000 placements fell from 4.65
+to 2.58 microseconds for floor geometry and from 9.26 to 5.14 for the
+G473 flight packet. These timings exclude GPU drawing.
+
+## CSB F0266 party projectile crossing
+
+F0267 checks source and leading destination cells for kinetic C14 impacts
+before moving the party. The bounded implementation authenticates the
+projectile and event, applies F0216/F0217 damage, materializes the associated
+object and retires the event. It restores the runtime and dungeon bytes if a
+step fails. Impact RNG is published before object sensor consequences.
+
+The runtime accumulator and the original CDATA MINI corridor test passed.
+The latter uses original C05 records with controlled projectiles in the
+source and destination squares. Before the fix the projectile remained
+active and the champion took no pending damage. CJDATA MINI lacks the
+required campaign tail. Multiple projectiles, non-kinetic impacts and
+non-corridor crossings remain on the existing fallback.
+
+## Modern floor grazing-angle normal filtering
+
+A Tsugaru FM Towns capture of the original prison entrance at level 0,
+(9, 0), facing south was compared with the Modern viewport at the same
+pose. The original shows grey flagstones receding toward the dark passage.
+The shared PBR floor produced pronounced screen-space streaks at grazing
+angles. Modern now attenuates unresolved floor normal slopes using the
+same anisotropic pixel-footprint estimate already used for ceilings.
+The source tint, geometry, reflected pass and actor materials are unchanged.
+
+The original-media shared-PBR GL probes compare filtering on and off in
+the central floor region and verify exact restoration. On the local Mesa
+software renderer, the sum of vertical second differences fell from
+334,873 to 194,490. Both English and Japanese probes and the ordinary
+Modern GL probes passed. Disabling the shader change made the regression
+fail. This measures reduced high-frequency variation in one view. It
+does not establish temporal stability during free movement or full
+visual parity with the original.
+
+
+## CSB G543 Stone Club at C14
+
+Both original F31 editions agree on G543 (10625dcf) and the three
+G468 through G470 projectile graphics. The distant Bob mesh keeps all
+25 profile sections and eight pale fracture patches. It uses 960 triangles
+instead of 1,836. Both meshes agreed at every G543 sample and matched
+1,166 of the 1,197 original samples after excluding the cast shadow.
+Projected near and distant silhouettes overlapped by at least 98.0%
+across four angles. The near packet and 67 prior exports were unchanged.
+
+A local test scenario exercised a controlled G470 throw and G543 floor
+placement at D1, D2 and D1. Both F31 editions passed on default and
+software GL with exact near restoration and all 180 floor objects drawn.
+The instrumented draws submitted 5,508, 2,880 and 5,508 vertices.
+All twelve flight variants passed geometry checks. DM1 item rendering
+passed on CPU and both GL paths.
+
+Median CPU time across three runs of 2,000 placements fell from 4.47
+to 2.27 microseconds for floor geometry and 8.15 to 4.28 for the G470
+flight packet. These local measurements exclude GPU drawing.
+
+
+## CSB F0366 party map collision context
+
+F0366 now probes the runtime party map rather than the globally selected
+dungeon map. Temporary world-map selections could otherwise block a corridor
+or allow a step into a wall. Invalid party map indices fail closed.
+
+The focused original CDATA MINI test selected a different map with the
+opposite square type, then checked both movement outcomes. The baseline
+failed and the corrected probe passed. This checks map ownership under a
+deliberately different global context, not a natural gameplay capture.
+
+## Adaptive scaling with shared CSB OpenGL output
+
+The shared OpenGL session now accepts dynamic scaling at high resolutions.
+It measures completed producer GPU queries without waiting and applies
+the existing 100/85/70/55 percent scale policy. If timer initialization
+fails, it keeps shared presentation and attempts the 70 percent fallback.
+CPU readback storage is allocated only when the CPU draw path needs it.
+
+The F31E/J shared-output probes compared the source viewport and SDL
+texture at 1280x720 with dynamic scaling enabled, and at 448x272 with
+scaling disabled. Both had zero differing bytes. The probes also check
+the CPU-only overlay fallback. GPU timer and scale-policy tests cover
+query ownership and hysteresis separately. These checks do not prove
+sustained 4K throughput or natural dynamic transitions. Shared GL remains
+opt-in through FIRESTAFF_CSB_SHARED_GL=1.
+
+
+## CSB G548 Throwing Star at C14
+
+Both original F31 editions agree on G548 (eedf2bc6), G480 (4d08e9a9)
+and G481 (e34346cf). The Bob mesh retains twelve cross sections on
+each swept blade, both cutting edges and the concentric hub. At C14 it
+uses 960 triangles instead of 2,000. All 68 previous exports and the
+near packet remained unchanged.
+
+The projected near and distant silhouettes overlapped by at least 97.9%
+across four angles. At the G481 broadside sampling grid they matched
+each other at all 182 positions. Both matched 124 of 182 original samples
+when counting every nontransparent pixel. The 3D blades are thinner
+than the source artwork. All four tips, palette changes and outward
+winding passed tests in each flight direction.
+
+The F31E/J default and software GL runs drew all 180 floor objects and
+restored the D1 frame exactly. A creature in the test cell hid both
+broadside poses even when forcing the near mesh. A separate local
+scenario omitted the creature draw to isolate the projectile. D2
+changed 126 to 130 pixels edge-on and 436 to 450 broadside. All four
+directions and the floor submitted 6,000, 2,880 and 6,000 vertices
+at D1, D2 and D1. DM1 item rendering passed on CPU and both GL paths.
+
+Median CPU packet time across three runs of 2,000 placements fell from
+3.49 to 1.26 microseconds on the floor and 10.69 to 5.09 in flight.
+These local measurements exclude GPU drawing.
+
+
+## Signed F0325 stamina adjustments
+
+ReDMCSB CHAMPION.C F0325 accepts signed stamina decrements. Negative
+values restore stamina up to the champion's maximum, and zero still
+marks load and statistics for redraw. The CSB runtime now admits these
+source-defined adjustments. Underflow continues to queue F0321 damage
+for F0320.
+
+The focused runtime suite passed 11,760 checks. The F0303 original-media
+probe also passed with both F31E and F31J dungeon files, exercising
+controlled F0325 restoration and underflow alongside original C07
+records. Champion values in this probe are controlled, so it does not
+establish natural gameplay recovery timing or visual parity.
+
+## CSB Modern GPU timing at 4K and 32:9
+
+The wide GL benchmark used original F31E graphics and a controlled
+corridor in the decoded dungeon. On the local AMD Radeon integrated
+GPU (Mesa 26.2.4), with temporal AA and motion blur enabled, shared
+output completed in a median 44.86 ms at 3840x2160 and native scene
+resolution. At 70 percent scene scale it took 25.68 ms. At 3840x1080
+the corresponding medians were 30.40 and 16.94 ms. Three frames at
+7680x2160 and 55 percent took 44.16 ms median.
+
+These are GL completion times with a finish per frame, excluding
+SDL composition and gameplay. The first four cases used eight
+measured frames after warm-up. They do not establish sustained 60 fps
+or performance on a discrete GPU. The CPU readback path was slower
+in each case. The benchmark can be repeated with
+`bench_csb_v22_wide_viewport_gl_original` and
+`FIRESTAFF_CSB_WIDE_BENCH_TEMPORAL=1`.
+
+## CSB Modern temporal history sampling
+
+The temporal resolve now uses a single hardware-linear color sample when
+all four history depths pass the existing compatibility test. At depth
+boundaries it retains the individual weighted, depth-tested color samples.
+The history textures are linear-filtered and clamp at their edges.
+
+F31E/J Modern, shared-PBR and shared-output GL probes passed on Radeon
+and software GL. A local software A/B of the fixed temporal viewport
+changed 8 of 256,000 RGB pixels, by at most one 8-bit channel value.
+Alternating hardware 4K controlled-corridor runs at 70 percent scene scale
+gave 29.73–30.93 ms before and 28.13–28.20 ms after for shared output.
+Each run measured eight frames with temporal AA and motion blur enabled.
+The result is local and does not establish a general frame-rate gain.
+Natural moving-view and disocclusion review remains open.
+
+
+## CSB G547 Poison Dart at C14
+
+Both original F31 editions agree on G547 (74753947) and the G474,
+G475 and G476 projectile graphics. The Bob model reduces the circular
+sections from 20 sides to eight while retaining all four collars, both
+creased vanes and the needle. The distant mesh uses 976 triangles
+instead of 1,972. The near packet and 69 prior exports were unchanged.
+
+Both meshes covered all 59 non-shadow G547 samples. The shaft continues
+through one additional dark sample under the vanes at column 23.
+Projected silhouettes overlapped by at least 96.6% at four angles.
+Tests verified all four flight directions and the red to white tip change.
+
+Both F31 editions passed default and software GL with all 180 floor
+objects drawn. A local scenario omitted the creature draw during flight
+to measure the dart alone. All four directions and the floor submitted
+5,916, 2,928 and 5,916 vertices at D1, D2 and D1, with exact restoration.
+The distant dart changed 68 to 319 pixels in flight and 203 to 210 on
+the floor. DM1 item rendering passed on CPU and both GL paths.
+
+Median CPU packet time across three runs of 2,000 placements fell from
+3.13 to 1.51 microseconds on the floor and 9.34 to 4.58 in flight.
+These measurements exclude GPU drawing.
+
+
+## CSB G515 Arrow at C14
+
+Both original F31 editions agree on G515 (db898a07) and the three
+G454 through G456 flight graphics. The Bob model keeps all seven stripes
+on each feather, the raised ridge and the open back of the point.
+The distant mesh uses 1,076 triangles instead of 1,992. Both meshes
+matched all 230 G515 silhouette samples, including 82 foreground pixels.
+Projected silhouettes overlapped by at least 96.8% at four angles.
+The near packet and all 70 earlier exports remained identical.
+
+Both editions passed default and software GL with 180 floor objects.
+A local scenario omitted the creature draw during projectile measurements.
+The floor and all four flight directions submitted 5,976, 3,228 and 5,976
+vertices at D1, D2 and D1. All near frames returned exactly. D2 changed
+118 to 503 pixels in flight and 547 to 555 on the floor. Slayer retained
+its own geometry in every direction. DM1 item rendering passed on CPU
+and both GL paths.
+
+Median CPU time across three runs of 2,000 placements fell from 4.67
+to 2.60 microseconds for floor geometry and 9.18 to 4.81 for the flight
+packet. These local measurements exclude GPU drawing.
+
+## CSB PC-9801 pcrecomp recheck
+
+The existing local original CSB.EXE was checked again with the local
+pcrecomp checkout, Capstone and Unicorn. The reachable-candidate
+wrapper compared 32 instructions across 512 vectors. The four
+0x400-byte load-module windows compared 2,768, 2,048, 1,920 and
+2,000 pairs respectively. All comparisons agreed.
+
+These are isolated instruction comparisons with the wrappers' checksum
+and code-segment adjustments. They do not execute the game or verify
+FM Towns gameplay or video. The original executable and tool copies
+remain outside the repository.
+
+
+## CSB G545 Slayer at C14
+
+Both original F31 editions agree on G545 (e43f2c51) and the three
+G465 through G467 projectile graphics. The distant Bob mesh uses
+976 triangles instead of 1,888. It retains both swept wings of the
+broadhead and two diagonal barbs on each feather. Counting the black
+shaft and excluding the cast shadow, both meshes matched the same 322
+of 329 source samples. Projected silhouettes overlapped by at least
+96.4% at four angles. The near packet and 71 prior exports were unchanged.
+
+Both editions passed default and software GL with 180 floor objects.
+A local scenario omitted the creature draw during projectile measurements.
+The floor and all four flight directions submitted 5,664, 2,928 and 5,664
+vertices at D1, D2 and D1. All near frames returned exactly. D2 changed
+158 to 519 pixels in flight and 575 to 580 on the floor. Arrow and
+Slayer retained distinct geometry and stable texture IDs. DM1 item
+rendering passed on CPU and both GL paths.
+
+Median CPU time across three runs of 2,000 placements fell from 3.96
+to 2.05 microseconds for floor geometry and 6.87 to 3.56 for the flight
+packet. These local measurements exclude GPU drawing.
+
+## CSB projectile-associated object transit
+
+F0215/F0267 now resolves an associated object's teleporter, pit and stair
+chain before linking it and processing the destination sensor. A focused
+F31E MINI.DAT test inserts a controlled teleporter before an original
+sensor in memory. It verifies the object reaches the destination without
+consuming the transit sensor and fails on the previous implementation.
+Other projectile impact behavior and full campaign parity remain open.
+
+## CSB self-teleporter arrival sensors
+
+F0267 now evaluates actual party occupancy for destination sensor additions,
+including when a self-targeting teleporter rotates an object in place.
+A controlled F31E original-dungeon test verifies both empty-party and
+occupied-party cases; the former failed before the fix. Natural encounter
+coverage remains open.
+
+
+
+## CSB Footprints counter on cast
+
+MENU.C F0412:1980-1982 increments G0407.Event79CountFootprints
+when casting Footprints. The runtime previously updated its live counter
+without updating the corresponding native party field until expiration.
+Both now change together on each successful cast.
+
+The local F0412 regression checks two overlapping casts and their existing
+expiry behavior. The F31E and F31J original-media spell-cast checks also
+verify the native party field through public rune input. Full handoff parity
+remains open.
+
+
+## CSB G512 Axe and Hardcleave at C14
+
+Both original F31 editions agree on G512 (b92aa55e) and the three
+G460 through G462 projectile graphics. The distant Bob mesh uses
+1,088 triangles instead of 1,988. Each crescent retains 16 sections
+along its length and all four cheek and bevel bands. Both meshes
+agreed at all 1,088 overhead positions. Black denotes both shadow and
+blade faces, so the source comparison excluded 166 black samples.
+Both matched 912 of the remaining 922 positions. Projected silhouettes
+overlapped by at least 97.2% at four angles. The near packet and the
+72 earlier exports on this base were unchanged.
+
+F31E/J passed default and software GL with 180 floor objects. Both
+weapon subtypes drew identical near frames. A local scenario omitted
+the creature draw during projectile measurements. Both floor subtypes
+and all four flight directions submitted 5,964, 3,264 and 5,964 vertices
+at D1, D2 and D1. All near frames returned exactly. The test cell used
+G460 and G462. A separate 160-case source selection test covered G461
+on even map parity. DM1 item rendering passed on CPU and both GL paths.
+
+Median CPU packet time across three runs of 2,000 placements fell from
+3.45 to 1.75 microseconds on the floor and 10.52 to 5.71 in flight.
+These measurements exclude GPU drawing.
+
+## CSB F0267 empty destinations
+
+Object movement now admits an empty destination with a free first-thing
+slot, including after teleporter resolution. The F31E original-dungeon test
+checks direct and teleported placement and rejection when the slot table is
+full. It fails on the previous implementation. Source-slot compaction after
+unlinking the last object remains a separate limitation.
+
+The focused F31 English and Japanese spell checks passed. The unscoped
+handoff executable reported earlier dialog and combat checks failing and
+terminated with a segmentation fault in this local build. Its complete
+handoff coverage remains unverified.
+
+
+## CSB G516 Dagger at C14
+
+Both original F31 editions agree on G516 (ce0b1883) and the three
+G457 through G459 projectile graphics. The distant Bob mesh uses
+960 triangles instead of 1,636. All six pieces have closed edges and
+nonzero triangle areas. The near packet remained byte-identical.
+Both meshes matched the same 210 of 234 G516 floor samples excluding
+the black shadow and 346 of 352 reflected G459 broadside samples.
+
+A local GL harness checked the floor pose and all four flight directions
+on X11 and software GL with both editions. It hid the creature during
+the flight measurement to isolate the projectile. All views restored
+the near frame. The full 180 floor routes and DM1 item checks passed.
+
+## CSB F0164 first-thing compaction
+
+F0267 object moves reclaim the source first-thing slot when its last object
+leaves. A controlled F31E original-dungeon test verifies insertion with a
+full slot table and checks every unaffected square's first Thing. The test
+fails on the previous implementation. Other unlink callers still use the
+existing non-compacting helper.
+
+full when the source slot cannot be reclaimed. It fails on the previous implementation.
+
+## CSB Modern grazing ceiling color
+
+The F31 ceiling uses a separate granular material above the source wall
+geometry. At shallow angles, anisotropic color sampling stretched the grain
+into horizontal bands. The shader now fades unresolved ceiling color toward
+its material mean using the same footprint bounds as the normal filter.
+Floor, wall, actor and original presentation paths remain unchanged.
+
+The bundled-PBR original E/J GL checks measure vertical curvature in the
+ceiling of a fixed corridor pose. On software GL the old shader measured
+7.985 and failed the new bound of 5.5. The updated shader measured 3.774
+on both editions and 3.571 on the local hardware GL run. A Tsugaru capture
+of the corresponding pose also showed reduced banding in Modern.
+Continuous camera motion and physical ultrawide display review remain open.
+
+## CSB floor pickup slot ownership
+
+F0373 floor pickup now reclaims the source first-thing slot when the
+picked object was alone. The F31E original-dungeon test verifies the
+leader receives the object and the square no longer has a Thing list.
+The previous implementation fails that check. The full local CSB runtime
+test passed. Other non-F0267 unlink paths remain to be audited.
+
+
+### Zokathra floor placement through transit
+
+ReDMCSB MENU.C F0412 calls F0267 with CM1_MAPX_NOT_ON_A_SQUARE when both
+hands are occupied. The runtime now resolves the complete object transit
+before linking the new junk and processing arrival sensors, matching
+MOVESENS.C F0267/F0276. The original FM Towns English MINI probe inserts
+a teleporter ahead of an original floor sensor and checks the final junk
+placement and unchanged transit sensor. The probe also passes before this
+change, so it establishes the resulting state for this case and does not
+independently distinguish the prior implementation. Full visual parity and
+other sensor types remain unverified.
+
+### Action light refreshes the dungeon palette
+
+MENU.C F0407 C038 calls F0404 after adding light. F0404 schedules C70
+and invokes F0337 before F0405 decrements the held charge. The runtime
+now refreshes the native palette at that point. The local test and the
+original English FM Towns MINI probe cross the 99-light palette threshold
+and check the immediate palette change. The original probe fails without
+the fix. This checks palette state, and does not establish visual parity
+for all lighting and hand-item combinations.
+
+
+## CSB G513 Bow at C14
+
+Both original F31 editions decode the same 80 by 17 bow (a8018673).
+The Bob mesh keeps all 31 stave sections, all four red grip wraps and
+the full string profile. The distant shape has 1,248 triangles instead
+of 1,944. Both shapes agree at all 1,360 sample centres and match
+1,348 original samples with the cast shadow excluded. The near vertex
+packet and the 74 existing exports remained byte-identical.
+
+The fixed flight aspect and floor object restored their near frames on
+X11 and software GL in both editions. All 180 floor routes, shared item
+geometry and DM1 item checks passed. The local harness checked both
+shape IDs and the shared flight texture across the distance transition.
+
+
+## CSB G544 Crossbow and Speedbow at C14
+
+Both original F31 editions decode G544 as 73 by 25 (da6c53c5).
+The distant Bob mesh uses 1,140 triangles instead of 1,700. It retains
+the curved limbs and string, simplifies the pins and rails and uses
+17 sections for the stock. Both meshes agree at all 1,825 native sample
+centres. They match 1,740 source samples when black shadow pixels are
+excluded from the object. The near packet and 75 previous exports
+remained byte-identical.
+
+A local GL harness checked weapons 26 and 44 on the floor and in fixed
+flight on X11 and software GL for both editions. Both weapons restored
+the near frame after D2. All 180 floor routes, shared geometry and DM1
+item checks passed.
+
+## CSB Modern continuous wall relief
+
+The source wall normal atlas now uses cubic B-spline reconstruction between
+native texels. The source color, coverage and shared fine grain remain
+unchanged. This reduces the stepped normal transitions visible at large
+output sizes while retaining the original joint placement.
+
+The bundled-PBR original E/J GL checks measured fixed-pose wall curvature
+of 6.800 on software GL and 6.408 on the local hardware. The previous
+bilinear normal reconstruction measured 8.171 on software GL and failed
+the new 7.5 bound. A Tsugaru pose comparison showed the wall joint
+locations remain recognizable. Natural motion and other wall sets still
+need visual review.
+
+## CSB handoff test stack usage
+
+Six large view snapshots in the F31 handoff test now use heap storage.
+The registered English test completes on the default 8 MiB stack instead
+of crashing in the source renderer. It still reports 29 assertions.
+Their sorted messages match a selectively reconstructed origin/main
+baseline run with a larger stack. The reconstruction used current
+focused libraries for unrelated objects, so a pristine full-build
+comparison remains open. The scoped English and Japanese spell checks pass.
+
+### FLIP shares the native CSB random stream
+
+MENU.C F0407 C005 uses M005, which calls BASE.C F0028 and advances
+G0349. The CSB action path now draws from the same native stream as the
+preceding stamina calculation and subsequent gameplay. The original FM
+Towns English and Japanese handoff probes verify two exact LCG advances;
+the English probe fails with the previous world-RNG path. The probe checks
+stream ownership, not the original text rendering or all RNG consumers.
+
+## CSB file-picker border oracle
+
+The F31 handoff test previously required the same border pixels to be both
+white and gray. ReDMCSB CEDTDATA G2256 and F7072/F7030 place the outer
+white strips at rows 48–49 and 148–149, with gray inside. Correcting the
+test samples removes that contradictory assertion. The registered English
+handoff completes with 28 other failures remaining, down from 29.
+
+
+## CSB G571 Rope at C14
+
+Both original F31 editions decode the same 32 by 15 coil (4cf4dea6).
+The distant Bob tube keeps all 83 stations and reduces the cross section
+from twelve sides to eight. Both meshes reproduce all 355 occupied and
+125 empty sample centres, including the small opening by the raised end.
+The same twelve-texel wrap places all 332 shared strand coordinates at
+identical positions. The distant mesh uses 1,324 triangles instead of
+1,988. The near packet and 76 prior exports remained byte-identical.
+
+The floor and fixed flight views restored the near frame after D2 on
+X11 and software GL in both editions. All 180 floor routes, shared
+geometry and DM1 item checks passed.
+
+
+## CSB G510 Staff at C14
+
+Both original F31 editions decode the same 64 by 4 aspect (dffa179e).
+The Bob mesh keeps all shaft and ferrule sections and reduces the
+circumference from 24 sides to 12. Both shapes reproduce all 248
+occupied palette samples and eight empty samples after excluding
+the cast shadow. The distant mesh uses 984 triangles instead of 1,960.
+The near packet, both bow and crossbow packets at both distances and
+77 prior mesh exports remained byte-identical.
+
+A local GL harness checked subtypes 4, 29, 34, 37, 38 and 39 in fixed
+flight and on the floor. Every near frame returned after D2 on X11 and
+software GL in both editions. All 180 floor routes, shared geometry
+and DM1 item checks passed.
+
+## CSB entrance switch delay
+
+F0441 retains the closed entrance and selected C011 row during F0022(20).
+The F31 handoff now uses the closed entrance composition until the delay
+ends. The registered English handoff fell from 28 to 23 failures, removing
+four C436 checks and one C011 check without adding failures. The scoped
+English and Japanese spell and FLIP checks pass. The full handoff remains open.
+
+## CSB Modern linear HDR display target
+
+The Modern GL renderer can now produce an optional linear Rec.709
+RGBA16F display target with SDR-white-relative highlight headroom.
+The compositor owns display gamut conversion and HDR transfer encoding.
+The standard SDR target remains the default and is restored when HDR
+is disabled. This target alone does not negotiate an HDR10 display mode.
+
+Original F31E/J bundled-PBR GL tests compared the one-white-point linear
+readback to the normal sRGB frame and found zero channel mismatches above
+the test tolerance. With four-times headroom, the test recorded peaks of
+1.188 on software GL and 1.208 on the local hardware. Physical HDR10
+display output remains unverified.
+
+
+## CSB G550 Serpent Staff at C14
+
+Both original F31 editions agree on G550 (adffad1e) and the C064
+inventory icon on G044. The distant Bob mesh keeps all coil stations
+and the raised eye. It uses 1,328 triangles instead of 1,980. Both
+meshes match all 868 silhouette samples excluding the cast shadow and
+show the red eye at columns 52 and 53 of row 1. In a separate C check,
+14 of the 232 occupied samples changed palette bands between meshes.
+Compared with G550, 83 near and 80 distant samples differed in shade.
+
+The near packet and 78 previous mesh exports remained byte-identical.
+On X11 and software GL in both editions the floor and fixed flight views
+restored their near frames after D2. All 180 floor routes, shared geometry
+and DM1 item checks passed.
+
+## CSB Modern panoramic HDR output
+
+The opt-in SDL linear output path carries the Modern world and source HUD in
+linear Rec.709. The panoramic path retains the SDR pointer mapping and uses a
+fixed scene scale. E and J original-media GL tests passed for the panoramic
+floor scene, extended highlights, short read rejection and restoration of SDR.
+The local HUD test checks linear palette conversion and untouched world pixels.
+The SDL software test passed with the HDR request and verified SDR fallback.
+
+Physical HDR10 signaling, monitor calibration and performance on a supported
+HDR display remain unverified. CPU readback and upload can be expensive at 4K
+and 32:9. The Original presenter continues to use source SDR content.
+
+The panoramic private GL session also passed E and J original-media checks
+on software GL and X11, including context restoration after HDR readback and
+session close. A synthetic 3840×2160 HUD-only benchmark measured 10.7 ms/frame
+before and 7.3 ms/frame after reusing repeated source rows on one local run.
+This excludes GL readback and SDL upload and does not establish HDR frame rate.
+
+## CSB F0266 slime during party movement
+
+ReDMCSB MOVESENS.C F0266 scans the source before the destination and calls
+F0217 for an occupied champion cell. PROJEXPL.C excludes slime from explosion
+creation and deletes its C14 without placing a physical associated object.
+The bounded corridor crossing now admits one slime or kinetic projectile per
+square, using the existing source attack and poison resolution.
+
+The original F31E MINI fixture failed on slime before the change. It now
+passes source and destination crossings for both arrow and slime. The local
+accumulator suite also passed. An additional fixture hits two champions with
+slime from the source and destination in the same move. Multiple projectiles
+in one square were subsequently covered by the ordered-list extension below.
+Non-corridor crossings and natural encounters remain open.
+## CSB G541 Vorpal Blade at C14
+
+Both original F31 editions decode G541 as 80 by 15 (pixel FNV-1a
+2015e39f). The distant Bob model uses 1,412 triangles versus 1,940.
+Both cuts match all 80 upper contour columns and agree with each other
+on coverage and palette bands across 1,200 samples in GCC and Clang.
+The near packet and repeated mesh exports were byte-identical.
+The GCC comparison against G541 found 31 shade differences among 298
+covered samples. Another 78 black source samples lie outside the modeled
+edge. Separating blade and shadow remains an interpretation.
+
+Controlled F31E/J X11 and software GL checks restored the near frame
+exactly after D2 on the floor and in fixed flight. A separate F31E
+trace confirmed the change from 5,820 to 4,236 vertices and back on both
+paths. All 180 floor routes and wide projectile readback checks passed.
+
+## CSB F0266 ordered party crossings
+
+The corridor crossing now walks each C14 list in source order before the
+adjacent destination list, matching MOVESENS.C F0266. It resolves multiple
+kinetic or slime owners and skips C48 grace events. A controlled F31E MINI
+fixture failed with two same-cell slimes before the change and passed after it.
+The fixture also checks a grace-owned fireball alongside an active slime.
+The local accumulator suite passed. Other explosive impacts and natural combat
+remain open for this party-crossing path.
+## CSB G563 Mirror of Dawn at C14
+
+Both original F31 editions agree on G563 (30 by 13, pixel FNV-1a
+331a87c7) and G046 (383cbce1). The Bob distance mesh uses 1,100 triangles
+versus 1,960. GCC and Clang checks matched the G563 silhouette across all
+390 samples, including the two-pixel gap under the joint. Near and distant
+palette bands agree on all 161 occupied samples. The pale face and glint
+follow G046 icon 134. The floor bitmap has a gold face. Depth and finish
+are inferred. Repeat exports and the near vertex packet were byte-identical.
+
+Controlled F31E/J X11 and software GL checks restored the near frames
+exactly after D2 on the floor and in fixed flight. A separate F31E trace
+confirmed 5,880 to 3,300 vertices and back on both paths. All 180 floor
+routes and wide projectile readback checks passed.
+
+## CSB F0266 fireball crossings
+
+Fireball impacts during a corridor move now create the source C15 at the
+projectile square, apply the F0213 initial burst and schedule its C25. The
+existing C14 identity check guards the new owner. The controlled F31E MINI
+fixture failed before this change and passes for both source and destination
+fireballs, including the explosion location, owner, initial-burst marker and
+scheduled event. The local accumulator suite passed. Other explosive subtypes,
+non-corridor movement and natural encounters remain open.
+
+## CSB F0266 lightning and poison-bolt crossings
+
+The same bounded corridor route now accepts lightning and poison bolts.
+The original projectile resolver supplies the C15 type and adjusted energy.
+Lightning uses the F0213 initial burst; poison bolts retain their own C15
+lifecycle. The F31E MINI fixture failed on lightning before the change and
+now passes source and destination cases for both spells. It verifies the C15
+owner, location and C25 event. The local accumulator suite passed. Poison
+clouds, potion impacts and non-corridor crossings remain open.
+## CSB G576 Lock Picks at C14
+
+Both original F31 editions agree on G576 (15 by 8, pixel FNV-1a
+130eb0e3) and G048 (32043193, icon 192). The Bob distance mesh uses
+736 triangles versus 1,240. GCC and Clang projection checks matched all
+62 colored source samples, including the clasp at (8,3). The ten black
+cast-shadow samples were treated as transparent. The near vertex packet
+and repeat mesh exports remained byte-identical.
+
+Controlled X11 and software GL checks on both editions restored the
+near frames exactly after D2 on the floor and in fixed flight. A separate
+F31E trace confirmed 3,720 to 2,208 vertices and back on both paths.
+All 180 floor routes and wide projectile readback checks passed.
+Case depth remains inferred.
+
+## CSB F0266 poison-cloud crossings
+
+Poison clouds now create a centered C15 on the projectile square. F0216
+returns zero direct attack, so F0217 skips the champion damage call and
+leaves the random seed unchanged at impact. The F31E MINI fixture checks
+both source and destination, the centered C15 and its C25 event. The local
+accumulator suite passed. Potion impacts and non-corridor crossings remain open.
+
+## CSB F0266 closed-pit crossings
+
+F0366 admits closed pits, and F0267 checks F0266 before resolving movement.
+The bounded projectile crossing now accepts closed pits on either side of
+an adjacent corridor. The F31E MINI fixture failed on the closed-pit source
+case before the change and passed source/destination projectile cases with
+the pit on either side afterward. The accumulator suite passed. Open pits,
+teleporters, stairs and their transition chains remain unverified here.
+## CSB G574 Choker at C14
+
+Both original F31 editions agree on G574 (15 by 9, pixel FNV-1a
+5c99f9dd) and G046 (383cbce1, icon 139). The Bob distance mesh uses
+976 triangles versus 1,400. The reduced band preserves the full height
+and keeps the opening, both side bars and the cyan glint. GCC and Clang
+projection checks matched all 135 original palette indices, including 67
+black samples. The near vertex packet and repeat exports were byte-identical.
+
+Controlled X11 and software GL checks on both editions restored the
+near frames exactly after D2 on the floor and in fixed flight. A separate
+F31E trace confirmed 4,200 to 2,928 vertices and back on both paths.
+All 180 floor routes and wide projectile readback checks passed.
+The depth and finish remain inferred.
+
+## CSB F0266 open-pit arrivals
+
+The projectile check now also runs before an adjacent open-pit fall.
+The F31E MINI fixture selects a destination with a valid F0154 downward
+mapping. Source and destination projectiles are retired before the fall,
+which the fixture confirms through the level transition. Both cases failed
+before the change. The local accumulator suite passed. Teleporter and stair
+transitions remain outside this bounded crossing path.
+
+## CSB F0266 teleporter arrivals
+
+The adjacent destination may now be a teleporter. F0266 resolves projectile
+impacts before F0267 follows the party-scoped C01. The F31E MINI fixture moves
+an original C01 to the destination and points it back to the source square.
+Both source and destination projectile cases failed before the change and
+passed afterward, including the teleport transition. The accumulator suite
+passed. Stair transitions and projectile-bearing chained arrivals remain open.
+## CSB G557 Moonstone at C14
+
+Both original F31 editions agree on G557 (16 by 8, pixel FNV-1a
+3013463a) and G045 (2166f051, icon 122). The Bob distance mesh uses
+992 triangles versus 1,476. It retains each bend of the chain and all
+levels of the setting. GCC and Clang projection checks matched all 128
+original palette indices before lighting, including the eight samples on
+the inset stone. The near packet and repeat exports were byte-identical.
+
+Controlled X11 and software GL checks on both editions restored the
+near frames exactly after D2 on the floor and in fixed flight. A separate
+F31E trace confirmed 4,428 to 2,976 vertices and back on both paths.
+All 180 floor routes and wide projectile readback checks passed.
+The depth and finish remain inferred.
+
+## CSB F0266 departures from doors and fake walls
+
+F0267 checks projectiles before resolving a move, regardless of the
+source square type. F0366 permits departure from open, one-quarter-closed
+and destroyed doors, and from open or imaginary fake walls. The bounded
+party crossing now admits these source squares. The F31E MINI fixture
+moves an original C00 onto the source door and checks source and destination
+projectile hits for both geometries. The first new case failed before the
+change. The accumulator suite and original-media fixture pass. Natural
+encounters and potion impacts remain unverified on this path.
+## CSB G558 Hellion and Feral pendants at C14
+
+Both original F31 editions agree on G558 (16 by 7, pixel FNV-1a
+5270e39d). The Hellion and Pendant Feral retain separate icons 123 and
+124 on G045 (2166f051). Their shared Bob distance mesh uses 1,272
+triangles versus 1,972. GCC and Clang checks matched all 112 original
+palette indices before lighting. The near packet and repeat exports
+were byte-identical. Bob reports a 0.0116 gap between the cord and
+stone on both meshes. Cross sections through both cord ends and the
+stone confirmed that each overlaps the mount.
+
+Controlled F31E/J X11 and software GL checks matched the two near floor
+frames and restored each near frame exactly after D2 on the floor and
+in fixed flight. A separate F31E trace confirmed 5,916 to 3,816 vertices
+and back for both subtypes on both paths. All 180 floor routes and wide
+projectile readback checks passed. Depth and finish remain inferred.
+
+## CSB G573 Corbum and Zokathra at C14
+
+Both original F31 editions agree on G573 (16 by 15, pixel FNV-1a
+42ece3cb). Corbum and Zokathra retain distinct icons 138 and 197.
+Their shared Bob distance mesh uses 480 triangles versus 720. The
+reduction preserves all upper facets and the outlines of nine sparks.
+GCC and Clang checks matched the original silhouette and spark locations
+at all 240 samples. Both meshes project identical palette bands, with
+52 of 99 core samples differing in shade from G573. The near vertex
+packet and repeat exports were byte-identical.
+
+Controlled F31E/J X11 and software GL checks restored each near frame
+exactly after D2 on the floor and in fixed flight. A separate F31E trace
+confirmed 2,160 to 1,440 vertices and back for both subtypes on both
+paths. All 180 floor routes and wide projectile readback checks passed.
+
+## CSB Modern neutral masonry under indirect light
+
+A fresh Tsugaru F31E capture at level 0 (9,0), facing south, showed
+neutral grey prison walls. The Modern pose at the same coordinates had a
+strong brown cast on the left wall. The shared indirect environment contains
+both wall and floor colors. Modern now reduces that cast on near-neutral
+source masonry, preserving indirect luminance and leaving direct torch light
+and colored source walls unchanged. ReDMCSB DUNVIEW.C F0128:8318-8431
+owns the original surface presentation. The color adaptation is a Modern
+interpretation.
+
+In the same 135 by 120 pixel left-wall region, mean RGB channel spread was
+0.0 in Tsugaru, 32.23 before the change and 5.28 afterward. The right-wall
+region changed from 5.5 to 1.55 against 0.0 in the capture. A GPU test checks
+neutral and colored source inputs. Both original-media Modern GL tests
+passed on software GL. The comparison covers one static pose and does not
+establish full scene or physical lighting parity. Natural movement, other
+wall sets and physical HDR display output remain open.
+
+The F31 handoff test also passed with the supplied font ROM and a local
+media root containing the original CUE/IMG. An extracted-only root lacks
+CDDA and fails its audio assertion. No ROM or game media is tracked.
+
+## CSB Modern horizontal geometry at the source horizon
+
+F31 DUNVIEW.C F0098 draws the floor and ceiling across the viewport,
+while F0128 places wall geometry through D3 and draws D4 objects separately.
+Modern's finite floor and ceiling meshes could end at a visible straight
+black boundary. The last part of the D4 horizontal planes now fades toward
+the unlit background before the mesh ends. This also applies in the
+reflection pass and leaves walls and actors unchanged.
+
+The GPU test checks both endpoints and the intervening fade. Both F31
+original-media Modern GL tests passed. A Tsugaru comparison of the prison
+entrance at (9,0) showed a softer boundary in the controlled Modern pose.
+The original's projected texture still differs from the 3D horizon, and
+continuous movement and other scenes remain open for visual review.
+
+A second Tsugaru capture after one forward step was compared with the
+Modern camera at (9,1), facing south. The source and Modern wall edges
+occupy corresponding positions in this view. The distant texture and
+lighting still differ. The Modern probe places the camera directly and
+does not verify the animation or input timing of the move.
+## CSB G539 Ashes at C14
+
+Both original F31 editions agree on G539 (48 by 14, pixel FNV-1a
+36e2ff48) and G046 (383cbce1, icon 146). The Bob distance mesh uses
+1,052 triangles versus 1,456. GCC and Clang checks matched the original
+silhouette across 672 samples, retaining both ridges and the three smaller
+pieces. The grain is inferred. Of the 503 covered samples, 53 changed
+palette band between meshes. Compared with G539, 280 near and 262 distant
+samples differed in shade. The near packet and repeat exports remained
+byte-identical.
+
+Controlled F31E/J X11 and software GL checks restored the near frames
+exactly after D2 on the floor and in fixed flight. A separate F31E trace
+confirmed 4,368 to 3,156 vertices and back on both paths. All 180 floor
+routes and wide projectile readback checks passed.
+
+The full F31 handoff passed separately for English and Japanese with the
+original archive and supplied font ROM. The wide shared-output and wide
+viewport GL tests also passed for both editions after the horizon change.
+An extracted-only root selected English during the Japanese handoff check,
+so the archive was used to verify both native variants.
+
+## CSB Modern neutral floor indirect lighting
+
+The F31 prison entrance floor is neutral in the original Tsugaru capture.
+The source-derived environment cast a warm tint over the Modern floor.
+The same source-aware indirect adaptation used for walls now applies to
+the base floor plane within its atlas rectangle. Colored source samples
+retain their color response, and direct torch lighting is unchanged.
+
+At (9,0), facing south, mean RGB channel spread in the 170 by 70 floor
+region was 0.00 in the original, 19.64 before the change and 3.33 after it.
+The normal-filter GPU test and both English and Japanese original-media
+wide shared-output GL tests passed, as did the atmosphere GPU test on
+software GL. The capture is a controlled static pose. Other floor sets,
+continuous movement and physical HDR output still need visual review.
+## CSB G529 Sceptre of Lyf at C14
+
+Both original F31 editions agree on G529 (73 by 9, pixel FNV-1a
+895c385f) and G044 (559e20fa, icon 66). Both Bob meshes have seven
+watertight parts. The distant mesh keeps the stone and two extra facets
+on the stem at the red boundary near column 59, using 1,216 triangles
+versus 1,772. GCC and Clang checks matched the silhouette without the
+cast shadow and found identical near and distant palette bands at all
+657 samples. Both differ in shade from G529 at 15 of 214 covered samples.
+The near packet and repeat exports were byte-identical.
+
+Controlled F31E/J X11 and software GL checks restored the near frames
+exactly after D2 on the floor and in fixed flight. A separate F31E trace
+confirmed 5,316 to 3,648 vertices and back on both paths. All 180 floor
+routes and wide projectile readback checks passed.
+
+## CSB thrown Ven and Ful Bombs at party crossings
+
+ReDMCSB PROJEXPL.C F0216/F0217 and OBJECT.C F0140 use the associated
+object and its weight when resolving impact. The F0266 crossing path now
+authenticates the live champion-thrown C08 bomb and its power, resolves the
+impact, and consumes the potion when it explodes. Energy exhaustion still
+places the associated object through the existing materialization path.
+
+The original MINI.DAT focused crossing test passed 39 cases, including
+source and destination crossings, zero power and mismatched power rejection.
+The same regression failed against the previous runtime because the projectile
+remained without an explosion. The full runtime tick accumulator passed
+11,763 assertions with dummy audio. Natural throws, other potion ownership
+and visual explosion presentation remain open.
+
+## CSB panoramic HDR adaptive scene scale
+
+The panoramic HDR presenter now uses the existing hysteresis policy on
+completed private-context draw and readback time. It keeps the HUD and
+output at drawable resolution. Fixed wide percentages and the explicit
+dynamic-scale disable setting still take precedence. A failed resize
+disables adaptation and retains the last successful scale.
+
+Both original F31 GL tests passed after exercising 100% to 70% to 100%
+scene resizing with a private HDR session, finite bounded output and
+context restoration. A small highlight fell below HDR white at 70% in
+the software GL test, so reduced scale can lose subpixel highlights.
+Automatic timing decisions and physical HDR display presentation remain
+unverified on a supported display backend. Readback and upload bandwidth
+remain full resolution.
+## CSB G531 Dragon Spit at C14
+
+Both original F31 editions agree on G531 (49 by 4, pixel FNV-1a
+41c9400e) and G044 (559e20fa, icon 65). Both Bob meshes have five
+watertight parts. The distant mesh keeps every grip ring and the tip
+profile with 992 triangles versus 1,628. GCC and Clang checks matched
+the silhouette without the cast shadow and found identical near and
+distant palette bands at all 196 samples. Both show red where G531
+shows brown at column 46 on row 1. The other 65 covered samples match
+the original palette. The near packet and repeat exports were byte-identical.
+
+Controlled F31E/J X11 and software GL checks restored the near frames
+exactly after D2 on the floor and in fixed flight. A separate F31E trace
+confirmed 4,884 to 2,976 vertices and back on both paths. All 180 floor
+routes and wide projectile readback checks passed.
+
+## CSB Modern diffuse bounce on the base floor
+
+ReDMCSB DUNVIEW.C F0098 copies the floor raster across the viewport.
+In a Tsugaru prison corridor capture it remains legible beyond the direct
+torch-lit foreground. Modern now adds a restrained diffuse bounce to the
+base floor plane, under the existing contact occlusion and PBR relief.
+This is a Modern lighting interpretation, not a change to Original mode.
+
+At the controlled (9,1) pose facing south, mean RGB brightness in the
+eight-row region at y=200 rose from 65.1 to 81.6. The original measured
+167.8 in the corresponding crop. Near the foreground at y=260 the
+Modern value rose from 205.4 to 209.8 against 197.9 in the original.
+The change improves mid-distance legibility but leaves a substantial
+brightness difference. Original F31E/J wide floor and shared-output GL
+tests and the normal-filter GPU test passed on software GL. Continuous
+movement and other lighting conditions still need visual review.
+## CSB G564 Horn of Fear at C14
+
+Both original F31 editions agree on G564 (32 by 14, pixel FNV-1a
+d591863d) and G046 (383cbce1, icon 135). Both Bob meshes have a
+watertight body and bell. The distance mesh preserves the rolled rim
+and recessed throat with 1,412 triangles versus 1,940. GCC and Clang
+checks matched the contour at all 448 samples, including the dark
+opening and excluding the trailing cast shadow. Both meshes project
+identical palette bands. Of the 209 covered samples, 84 differ in
+shade from G564. The near packet and repeat exports were byte-identical.
+
+Controlled F31E/J X11 and software GL checks restored the near frames
+exactly after D2 on the floor and in fixed flight. A separate F31E trace
+confirmed 5,820 to 4,236 vertices and back on both paths. All 180 floor
+routes and wide projectile readback checks passed.
+
+## CSB panoramic HDR packed readback
+
+Panoramic HDR now tries GL binary16 readback and SDL RGBA64_FLOAT
+presentation. The HUD uses the same representation. If the path fails,
+the session falls back to the existing float32 transfer. SDR remains
+unchanged. CPU screenshots decode the packed values on demand.
+
+The F31E/J software GL tests compared every component of the packed
+readback to float32 and exercised the existing adaptive scale transitions.
+The HUD test compared all output components to rounded float32 and
+round-tripped every finite binary16 value. The SDL dummy test confirmed
+that both HDR formats reject unsupported presentation while SDR works.
+Application-side pixel storage and transfer are halved. Physical HDR
+presentation, backend conversions and real-device performance remain
+unverified.
+
+## CSB Modern floor color outside the source aperture
+
+The wide view uses world-space material detail beyond the original
+224-pixel viewport. Its floor tint previously substituted a fixed neutral
+value there. It now uses the linear-light mean of the active F31 G78 floor
+raster, as the ceiling already does for G79. Palette changes therefore
+reach the peripheral floor without sampling stretched source pixels.
+
+Original F31E/J horizontal-tint tests checked both raster means against
+their decoded histograms and passed. The wide shared-output GL tests
+also passed. The test shader had referenced a removed spline helper;
+it now invokes the production source cubic filter and its independent
+16-tap comparison passes. Physical ultrawide palette transitions remain
+open for visual review.
+## CSB corridor generator occupied placement
+
+F0245 calls F0185, which places its C04 through F0267. If the party or
+another group occupies the destination, F0265 schedules a silent C60 retry
+five ticks later. The generator must leave the new group detached until
+that retry, without starting C37 or playing the placement buzz.
+
+The focused original F31E dungeon test covers an unoccupied square and
+squares occupied by the party or an original group, with a controlled
+once-only silent C006. It verifies the allocated C04, unchanged square list,
+retry timing and absence of premature C37 or buzz. The prior runtime fails
+the party case. This checks placement and scheduling, not continuous play
+or later retry resolution.
+
+The original-media wide GL test now rebuilds the atlas from F31 palette
+rows 0 and 5, as selected by the source PANEL.C F0337 lighting path.
+For both editions the controlled scene RGB sum changed from 56,267,107
+to 7,226,376 and returned to the exact original frame after restoring
+row 0. This verifies material refresh and a bounded brightness response.
+It does not establish a natural torch depletion transition.
+## CSB optional planar reflection receivers
+
+The optional planar pass now applies its reflection only to the structural
+source floor atlas region at the selected height. Source floor ornaments and
+upward-facing actor triangles retain their own materials. Decals above the
+plane can still appear in the reflected scene.
+
+ReDMCSB DUNVIEW.C G0193/F0107 identifies the fountain as wall ornament
+35. CSB has no independent water terrain plane, so this change does not add
+water or enable planar reflections in gameplay.
+
+The F31E/J software GL test retained 9,495 reflection-only wall-decal
+pixels in each edition. Of 8,863 visible floor-decal samples, four differed
+with reflection enabled in the controlled scene. The previous shader
+altered all 8,745 comparable samples in the English test. Physical GPU
+rasterization and any future water material remain unverified.
+## CSB Animated Armour guard, stride and strike
+
+The original F31E and F31J archives agree on G643 through G646. Their
+pixel FNV-1a hashes are ee211cae, 7a9389c4, 04d56d60 and af275d43.
+The CSB Bob model adapts the existing shared Animated Armour study's
+grip angles, visor and overlapping waist plates. A raised rear foot and
+opposing blade slopes distinguish the side view. The guard and attack
+poses follow the separate sword grips in G643 and G646. Normals smooth
+the curved steel while retaining the edges of the blades, trim and vents.
+The three poses each use 984 of 1,024 available mesh records.
+
+The original-media armour test compares an orthographic projection
+with each original image's alpha mask. Intersection over union improved
+from 53.2% to 76.8% in front, 38.6% to 72.5% in profile, 60.4% to 69.8%
+from behind and 42.7% to 78.4% in attack. The rear reuses the guard.
+Depth and finish are inferred.
+
+Strict Bob checks reported watertight parts and the repeat export matched
+byte for byte. GCC and Clang verified normals, mirrored winding and UVs.
+F31E/J X11 and software GL checks passed for material, shadows and the
+four poses. The controlled probe exercised both side directions and the
+independent front and attack flip bits, then restored the previous frames
+exactly. Front and attack captures from the substituted F31E group were
+reviewed. A natural encounter remains open.
+## CSB generated groups and floor sensors
+
+F0185 places a group through F0267. F0264 distinguishes levitating
+creatures, and F0276 processes floor sensors for a nonlevitating group
+before F0163 appends it to the square list. Generated groups now retain
+the existing list order and process the applicable creature sensors.
+
+A controlled original F31E dungeon test moves a C002 onto a C006 square.
+A nonlevitating generation disables the once-only C002 and queues its
+effect, while a levitating generation leaves it untouched. The test
+also checks the group is at the list tail. The previous runtime fails
+the nonlevitating case. The full local accumulator suite passed after
+updating its list-order expectations to match F0163. This does not
+establish natural encounter timing or all floor-sensor interactions.
+
+## CSB Modern ambient haze follows dungeon light
+
+PANEL.C F0337 selects the F31 dungeon palette from the party light.
+Modern now scales ambient light scattered by the medium with the same
+source-light estimate used for specular illumination. Local torch scattering
+remains independent. The palette thresholds are not physical intensities,
+so this is an interpretation of the original lighting state.
+
+The F31E/J wide GL tests passed with ambient haze enabled and disabled,
+including invalid setter values and restoration. The original palette
+0/5 material refresh test also passed for both editions. Natural
+torch-depletion transitions and physical display appearance remain open.
+
+## CSB Modern torch scattering at open pits
+
+ReDMCSB DUNVIEW.C F0116–F0118 selects the visible floor-pit view.
+Modern represents its opening as an inset shaft. Torch scattering on
+shaft-wall views now tests below-floor samples against that opening,
+matching the direct-light visibility approximation. Samples in other
+squares cannot receive light through this opening.
+
+The production GLSL GPU test covered above-floor, open, blocked, adjacent
+and below-floor light cases. F31E/J wide floor-type GL tests and shared
+viewport comparisons passed with original media. These tests establish
+the visibility calculation and scene submission. A natural pit encounter
+and volumetric appearance against Tsugaru remain unreviewed.
+
+### Wall storage hand transfers
+
+ReDMCSB MOVESENS.C F0275 uses F0297/F0298 for leader-hand transfers.
+The runtime now routes wall storage hand changes through the existing
+leader load accounting and LOAD redraw flag handling. Explicit caller-owned
+hands remain independent of party load.
+
+A controlled original F31E MINI.DAT test picks up and deposits an existing
+object through a C013 wall sensor. It checks the hand, load and LOAD flag
+after each action. The prior runtime fails the pickup load check; the
+updated runtime and full local accumulator suite pass. This does not verify
+natural input timing or every wall sensor effect.
+
+## CSB C10 Mummy poses and linen folds
+
+The CSB Bob model adapts the shared Mummy study's staggered wrists and
+turned linen folds to G613-616. Separate front, side and rear poses use
+968 mesh records each. The 988-record strike raises both fists and opens
+the mouth. Both side directions and the attack flip follow F0115.
+Unrelated Bob records remain byte-identical.
+
+The two original editions agree on G613, G614 and G615 (pixel FNV-1a
+7eea5811, a64c2807 and 958a92d0). G616 is 53 by 83 in F31E (3c776ab0)
+and 54 by 82 in F31J (f6ff2876). The original-media test compares
+orthographic silhouettes, retaining facial features and excluding black
+trailing pixels below the top quarter, as in the cloth projection.
+Intersection over union rose from 67.6% to 87.0% in front, 40.5% to
+82.9% in profile and 71.5% to 87.6% from behind. Attack improved from
+52.9% to 84.8% in F31E and from 51.3% to 85.2% in F31J.
+
+The previous attack check left the Mummy facing sideways, selecting
+G614 again. The corrected probe turns it back, checks G616 and its flip,
+then verifies exact restoration. For the carried projectile test only,
+the probe places the Mummies on the left to avoid hiding the potion and
+restores their cells afterwards. Both F31 editions passed the X11 and
+software GL checks, including all 180 floor routes. Strict Bob checks,
+repeat export and GCC and Clang geometry checks passed. The F31E group,
+side, rear and strike captures were reviewed. Depth and cloth finish
+remain inferred.
+
+## CSB Modern diffuse bounce on grazing walls
+
+DUNVIEW.C F0128 presents the F31 wall set. A Tsugaru comparison at
+(9,0), facing south, showed that Modern's grazing wall faces fell
+substantially below the source brightness. Modern now adds a diffuse
+bounce to structural wall faces as their geometric normal turns away
+from the key light. It fades with the source light estimate and leaves
+key-lit faces, actors, decals and pit shafts unchanged. The bounce is a
+Modern lighting interpretation.
+
+In three left-wall crops the original mean luminance was 181.64,
+152.13 and 120.89. Modern measured 204.18, 108.81 and 78.58 before,
+and 204.18, 125.40 and 120.62 after. A right-wall crop improved from
+75.50 to 100.36 against 144.07 in the original. The production GLSL
+test checked the grazing transition and dark source row. F31E/J wide
+floor-type and shared-output GL tests passed. Other wall sets and
+continuous movement still need visual review.
+
+## CSB Modern diffuse bounce on grazing ceilings
+
+The F31 source ceiling remains visible above the far corridor in the
+Tsugaru prison entrance capture. The Modern ceiling lost much of its
+brightness as the key light became tangential. The same source-aware
+diffuse bounce used on walls now applies to the base ceiling surface.
+
+At (9,0), facing south, the center ceiling crop at y=30 measured
+137.7 in the original, 59.0 before and 71.8 after. At y=40 it moved
+from 36.5 to 67.3 against 108.8 in the source. The horizon fade still
+limits the far ceiling. The normal-filter GLSL test and F31E/J wide
+floor-type and shared-output GL tests passed. Other scenes and motion
+remain unreviewed.
+
+## CSB teleported explosion arrival sensors
+
+ReDMCSB MOVESENS.C F0264/F0267 distinguishes C15 explosions from C14
+projectiles. F0267:893 calls F0276 at the destination of a C15 move.
+The authenticated C15 transition now supports a single remote C001 floor
+sensor without immediate side effects. A failed timer insertion restores
+the source link. Complex sensors, wall destinations and chained teleporters
+remain deferred.
+
+A controlled original F31E test retargets a C01 to an original C001 and
+attaches a live C15. The destination opens the selected fakewall during
+the tick. The prior runtime leaves the C15 at its source. The full local
+accumulator suite also passed. Natural explosion and teleporter timing
+remain unverified.
+
+## CSB C08 Rive lights and attack
+
+F31E and F31J agree on G607 (64 by 13, pixel FNV-1a e5546287) and G608
+(64 by 93, 7b332497). The Bob model places 28 white and nine grey lights
+above the empty floor row. Its front projection matches the palette slots
+at all 832 G607 pixel centres before lighting, including 72 lit samples.
+
+The attack has four tapered eyes, a jagged white rim of varying width,
+unequal red strands, a shadow and scattered ash. Its front silhouette
+intersection over union rose from 42.7% to 57.6%. The mesh matches 215
+of 262 yellow and 655 of 762 black samples in G608. Retaining the
+original width and reducing the height from 1.0207 to 0.99 leaves
+clearance under the one-unit ceiling. The depth and overlapping strands
+remain interpretations of the front artwork.
+
+Strict Bob checks reported watertight parts. Repeat exports matched
+byte for byte. GCC and Clang passed the geometry checks. The F31E/J X11
+and software GL probes switched the C07 group to C08, checked the F0115
+mirror bit in both poses and restored the original frame exactly. The
+F31E idle and attack captures showed the lights and full upper strand.
+A natural encounter remains unverified.
+
+## CSB once-only teleported explosion sensor
+
+F0272 disables a OnceOnly sensor before publishing its effect. The
+bounded C15 arrival path now admits a single remote C001 with OnceOnly
+set and restores its type if timer publication fails. Audible and local
+effects remain deferred.
+
+The original F31E controlled C01/C001 test now checks both reusable and
+once-only arrivals, including the disabled sensor and opened fakewall.
+Natural timing and failure injection remain unverified.
+
+## CSB Modern ceiling bounce at intermediate angles
+
+The ceiling now retains a diffuse bounce even on faces directly lit by
+the source key. The grazing contribution remains in place. At the F31E
+prison entrance, the center ceiling crop at y=20 rose from 109.0 to
+121.2 against the source 158.2. At y=30 it rose from 71.8 to 82.9
+against 137.7. The source and Modern perspective and lighting still
+differ. The production GLSL test checks the direct, grazing and dark
+limits. F31E/J wide floor-type and shared-output GL tests passed.
+A narrower horizon fade was also tried and rejected because it brightened
+the wall boundary without improving these ceiling crops.
+
+## V2.2 shared Vexirk palette and casting height
+
+F31E/J LIGHT0 decoded identically for G627..630 (30x49, 29x49,
+30x49, 64x56). ReDMCSB DUNGEON.C G0243:708 and DUNVIEW.C
+G0219:1641, F0115:5321-5343 select side and rear before frontal
+attack. The live viewport selects the shared Bob mesh before its
+bitmap fallback. CSB now routes eyes to active index 8, hands to
+0 at rest and 8 in attack, and sparks to 11. It restores the
+56/49 height ratio after per-pose normalization.
+
+Bob 1.3.1 strict checks passed for the existing 26 parts at rest and
+hit. The focused shared creature test checked packet material slots,
+palette sampling and height. The original F31 material test passed
+on both editions.
+
+A private fixed-camera GL check used the original FM Towns disc's
+CDATA and CJDATA MINI.DAT members. Both matched the boot profile's
+FNV-1a values and the dungeon tail checksums. Map 8 contains twelve
+placed C14 groups. F0195 activated 34 groups on that map. The CSB
+viewport submitted 23,994 C14 vertices per facing with the shared
+mesh and LIGHT0. All 22 pairs of 640x400 English and Japanese frames
+matched byte for byte. Looking south from (3,25) shows the original
+0x105A group at (3,26). Looking south from (4,26) shows two Vexirks.
+The initial captures showed grey robes, dark hands and red eyes, though
+the eyes were faint and the yellow waist tie was missing. This check used
+camera overrides without changing group records or forcing attacks.
+Walking there, casting in live gameplay and matched emulator frames
+remain unverified.
+## CSB Modern neutral ceiling illumination
+
+The source-derived environment contains warm floor samples. Apply the
+existing source-chroma adaptation to the structural ceiling as well as
+the walls and floor. Colored surfaces retain their source-dependent
+adaptation. The change excludes decals and nonstructural geometry.
+
+At the F31E prison entrance, the original ceiling crop at y=20..29 was
+neutral grey. In the corresponding Modern crop, the range between mean
+RGB channels fell from 3.43 to 1.00 byte values. At y=30..39 it fell
+from 4.25 to 1.83. A wall control crop was unchanged. These measurements
+use a fixed camera and software GL. The original and Modern brightness
+still differ, especially near the horizon.
+
+The normal-filter GLSL test, shared creature and Bob checks, and F31E/J
+wide shared-output GL tests passed. Natural motion and physical HDR
+display output remain unverified.
+
+The ceiling's indirect lobe now broadens at intermediate distance from
+the source key. At the same entrance, mean brightness at y=30..34
+rose from 80.7 to 92.0 against the original 131.9. At y=40..44 it rose
+from 69.7 to 84.6 against 97.8. The near and far crops were unchanged.
+A constant far boost was rejected because it overlit y=50..54.
+The production GLSL transition test and F31E/J floor-type and shared
+output tests passed. The lobe is an approximation and needs review in
+other scenes and during movement.
+
+
+## CSB audible teleported explosion sensor
+
+F0276 requests an audible C001 switch sound at the destination before
+F0272 publishes the effect. The bounded C15 arrival path now permits
+that sound and restores pending audio state if publication fails.
+
+The controlled original F31E test checks a reusable silent C001 and an
+audible once-only C001. The latter opens the fakewall, disables the
+sensor and plays the FM Towns switch sound. Natural timing and failed
+timer injection remain unverified. Local effects remain deferred.
+
+## CSB Modern Vexirk woven materials
+
+The sash mask now uses 4×4 subpixel sampling around the original
+G627–630 row and arc coordinates. This smooths the narrow knot and band
+edges at larger output sizes while retaining the source palette. The
+focused test checks the original interior colors and 1,939 blended atlas
+texels. The controlled 1792×1088 view and F31E/J GL tests passed. The
+subpixel edge width is a Modern interpretation.
+
+The Vexirk's robe and sash now have separate roughness and tangent-space
+weave normals. The source-derived sash mask selects the smoother fabric.
+The eye, hood and discharge bands retain flat normals with separate
+roughness. The atlas is generated once per viewport and uses the existing
+filtered actor-detail path.
+
+The focused test checks normal length, distinct cloth and sash roughness,
+and the unchanged flat bands. F31E/J Modern GL, wide door GL, wide scene
+and native door animation tests passed. The weave is an interpretation
+of G627–630. Its appearance during natural movement and at physical 4K
+display distances remains unverified.
+
+## CSB Modern G630 Vexirk discharge
+
+The Modern cast gives only the yellow discharge an emissive contribution.
+The red eyes and hands retain ordinary lighting. The fourth atlas band is
+reserved for the appended G630 sparks during a cast. The shared creature
+test checks every preceding body corner stays outside that band. Both F31
+original-media GL probes passed with the cast, flip and restoration checks.
+The emissive strength is a Modern interpretation and does not establish
+the original game's cast timing.
+
+The discharge also uses a warm-white emissive core on front-facing
+surfaces. Its higher HDR radiance feeds the existing bloom pass. The
+controlled 1792×1088 F31E scene shows the effect with bundled PBR and HDRI.
+The GL probe checks the core changes emissive pixels and rejects nonfinite
+values. Both original-media editions passed. The core is an artistic
+interpretation of G630 and does not change the source silhouette.
+
+During a cast, a single bounded point light at the Vexirk's upper body
+also illuminates nearby surfaces in the active palette's yellow. It shares
+the torch visibility, wall masks and 16-light budget. A black palette entry
+disables the light. The renderer accepts optional linear RGB spectra and
+uses the original warm spectrum when none is supplied. Both direct light
+and atmospheric scattering use the selected spectrum.
+
+The F31E/J GL probes passed. A controlled source-scene test changed 218,669
+pixels when switching the light spectrum and restored the warm output exactly.
+The test also rejects a nonfinite spectrum and verifies that changing the
+spectrum resets temporal history. The light is an artistic
+approximation and does not model individual sparks or establish physical
+light intensity. Crowded scenes can exhaust the shared light budget.
+
+ReDMCSB `DUNVIEW.C` G0219:1641 and F0115:5321-5346,5465-5468
+select the frontal cast and its flip for C14 (`DUNGEON.C` G0243:708).
+Both F31 editions decode G630 to 64 by 56 with index FNV-1a
+`198c503d`. The open hands now span the original 46 columns, up
+from 36.75. CSB keeps the shared Bob body and replaces its four
+trailing light parts during a cast. The new branching discharge uses
+246 points and 440 triangles. The full cast fits in 24,258 of the
+24,300 available vertices. A packed cast keeps the central 18 columns
+at full width and bends the outer edges into its quarter square.
+
+Bob 1.3.1 strict checks passed for all 26 shared parts at rest and
+in attack and both new spark parts. Re-exporting the CSB mesh produced
+identical bytes. The local eightfold supersampled mask comparison
+improved cast intersection over union from 61.5% to 73.5%. The other
+three views remained at 92.2%, 79.6% and 92.8%. Sampling visible
+triangles at native pixel centers gave 1318/1808 for G630. Of the 401
+yellow pixels above the waist, 226 aligned with the modeled arcs, up
+from 42. Matching red samples rose from 26 to 70 of 113. Depth and
+individual forks remain interpretations of the original artwork.
+
+GCC and Clang shared creature checks passed. Both F31 editions passed
+the default and software GL probes with a mirrored cast and exact
+restoration of the original Rockpile frame. A separate MINI map 8
+check used 22 fixed camera positions per edition. All resting frame
+hashes matched the previous build. English and Japanese hashes also
+matched after setting the attack bit on the placed group at (3,26),
+then on five additional packed groups, and with the cast flip. All 23
+submitted cast packets per edition stayed inside their source squares
+in each six-group run. Live attack timing and a matched emulator
+comparison remain open.
+
+## CSB Modern Mon Vexirk waist tie
+
+ReDMCSB DUNVIEW.C G0219:1641 and F0115:5319-5394 select G627..630.
+Both F31 editions show a yellow band over a tan edge (indices 11 and
+10). The front knot and tails span rows 28..35 at rest and 35..42 in
+the attack. The CSB adapter uses rest-space coordinates on the existing
+robe and overlap. The tie is a material detail. The geometry is unchanged.
+
+The focused adapter test checked palette slots, the gap between the tails,
+casting UVs and the rear seam. Fixed-camera GL captures of the original
+map 8 groups with LIGHT0 matched byte for byte across 22 F31E/J pairs.
+The same 22 pairs matched between editions after setting the attack bit
+on group 0x105A in a separate diagnostic run. Looking south from (3,25)
+showed the tie in both poses. The shorter end is partly obscured at rest
+and the longer end appears slightly broad.
+
+The available Tsugaru state reproduced the prison entrance. The admitted
+Japanese user save also starts on map 0. No matched map 8 emulator frame,
+walked approach or naturally timed cast was verified.
+
+## CSB wall object sensor rotation
+
+MOVESENS.C F0276:1790 passes CM1_CELL_ANY to F0272 for both
+floor and wall object arrivals. F0271 consequently rotates the full
+sensor run on the wall, even when only one cell was triggered.
+
+A controlled original F31E wall fixture retains the source sensor
+records, assigns distinct packed cells and drops an object through the
+alcove path. The corrected runtime rotates the run; the prior runtime
+leaves the first sensor in place. The local accumulator suite passed.
+Natural multi-sensor encounters and other local effects remain unreviewed.
+
+## CSB Modern Armoured Worm pose heights
+
+ReDMCSB DUNVIEW.C G0219:1642 and F0115:5321-5346 select G631..634.
+The original English and Japanese frames decoded identically at 62x59,
+112x43, 57x58 and 64x67. The shared mesh previously had the same
+59-row height for every pose. The CSB adapter now applies 59 rows at
+rest from the front, 43 from either side, 58 from behind and 67 when
+striking from the front. Side and rear aspects take precedence over a
+strike. The adapter adjusts normals with the height scale.
+
+The focused geometry regression failed on the old adapter and passed
+after the change. The original F31 material and scene Things checks
+passed for both editions. Bob strict checks passed for both shared poses.
+The mesh and DM1 code are unchanged.
+
+Private GL checks used the checksum-verified F31E/J MINI.DAT dungeon
+tails. Map 4 has C15 groups at (21,18), (23,18) and (22,13). The map
+order 15, 3, 9, 0 selected LIGHT0 replacement sets 0 and 2 for slots
+9 and 10. Cameras at (20,18) looking east and (24,18) looking west
+showed placed groups. A separate diagnostic facing and attack override
+for 0x1097 showed the lower side profile and raised jaws. The frontal
+rest view from (20,18) remained unchanged in F31E. This baseline showed wall
+intersections and rejected nearby camera views. No natural attack timing
+or matching Tsugaru encounter was verified.
+
+## CSB held-object transit and floor sensors
+
+CLIKVIEW.C F0374:171 places the held object via F0267 with
+CM1_MAPX_NOT_ON_A_SQUARE. MOVESENS.C F0267 resolves the destination
+chain before calling F0276 at the final destination (lines 441–538,
+896). It does not notify the intermediate teleporter square.
+
+A controlled original F31E fixture moves a C001 onto an original
+teleporter and drops a held weapon through it. The prior runtime
+incorrectly activates the intermediate sensor; the corrected runtime
+links the weapon at the destination without activating it. The local
+accumulator suite passed. Natural chained drops, special altar effects,
+and resource-exhaustion behavior remain unverified.
+
+## CSB F0255 consumed bones and square-list capacity
+
+TIMELINE.C F0255 step 1 calls DUNGEON.C F0164 when it finds matching
+bones. F0164:1894-1908 removes the square's first-Thing table entry
+and updates column counters when the Thing is the square's last one.
+The F31 path then marks the bones record unused.
+
+A controlled checksum-verified F31E fixture changes a sole original
+junk Thing to bones and dispatches C13 step 1. The prior runtime left
+the square-list flag set; the corrected runtime reclaims the slot and
+queues step 0. The full focused accumulator passed. Natural altar
+placement and multi-stage rebirth timing remain unverified here.
+
+## CSB Modern Armoured Worm corridor clearance
+
+ReDMCSB DUNGEON.C:709 assigns C15 a half-square. GROUP.C F0176:86-99
+pairs the cells by direction. DUNVIEW.C F0115:5244-5284 draws a column
+or row according to facing. Normal and wide views now center each worm
+along the length of its occupied half. Centered singletons stay centered.
+The viewport fits each new C15 template to 0.48 by 0.98 squares, leaving
+0.01 on each edge. This is a Modern clearance choice. It preserves pose
+height, packed group cells, the shared model and normal depth testing.
+
+In the original F31E MINI.DAT map 4 view from (24,18) facing west,
+0x1098 at (23,18) formerly extended to x=-0.6946 past the x=-0.5
+wall. Of 16,296 submitted vertices, 2,088 lay inside wall cells.
+Its corrected rear pose spans x=-0.49..-0.01 and z=-1.49..-0.51.
+The tip is visible again. The foreground worm appears narrower and
+the side profile flatter. The renderer keeps this footprint in open
+space too, avoiding changes in scale as nearby walls come into view.
+
+A private GL check used the original F31E/J placements and LIGHT0 with
+map 4 replacements. Each edition covered the original orientation and
+five controlled poses of 0x1098 (four directions and a frontal attack).
+All 24 submissions of 0x1097 and 0x1098 stayed within their own squares.
+The scene and wide placement checks passed with original media in both
+editions. Controlled tests covered all camera directions and cells,
+paired and centered placement, pose heights and normals. These fixed
+cameras do not establish parity during movement or a live Tsugaru match.
+
+## CSB Modern Rockpile quarter-cell clearance
+
+ReDMCSB DUNGEON.C G0243:686 assigns C07 quarter-square size.
+DUNVIEW.C F0115:5225,5244 distinguishes a centered singleton from
+the packed cells. On original F31E/J prison map 1, the two Rockpiles
+at (15,5) use cells 0x01. Looking south from (15,4), the second
+member formerly reached x=0.6483 across the wall at x=0.5. Of 15,600
+submitted vertices, 788 lay in wall cells. The first member also
+extended into its neighbor's space.
+
+The viewport now fits a noncentered C07 copy to 0.48 by 0.48 squares
+before translation. It keeps both source pivots and pose heights.
+The two visible footprints are narrower and the piles are easier to
+distinguish. Centered 0xff copies retain the original dimensions.
+The world and GPU caches distinguish the two variants.
+
+Private GL checks used ten fixed cameras in each edition with LIGHT0
+and default F0093 sets 8 and 12. A second run forced the first member
+of groups 0x100A and 0x1007 to attack. All 176 submitted Rockpiles
+stayed inside their squares. The centered-only captures at (16,6)
+looking south and (17,7) looking west remained byte-identical to their
+baselines. The focused scene and wide placement checks passed with the
+original English and Japanese data. A controlled attack flag does not
+verify natural combat timing or a matched emulator frame.
+
+## CSB F0212 projectile exhaustion placement
+
+PROJEXPL.C F0212 calls F0267 with CM1_MAPX_NOT_ON_A_SQUARE when
+a non-C15 projectile cannot be allocated (lines 60–66). MOVESENS.C
+F0267 rotates ordinary objects on relative teleporters and notifies
+only the final square. CM2's rotation exemption applies to F0215
+projectile-associated objects instead.
+
+A controlled original F31E fixture fills the projectile list and
+throws a weapon on a relative teleporter. The previous fallback left
+the weapon's cell unrotated; the corrected fallback places it in the
+rotated cell at the destination. The focused accumulator passed.
+Natural exhaustion and chained launcher cases remain unverified.
+
+## CSB F0249 pit object unlink
+
+MOVESENS.C F0276:1616 calls F0164 when removing a non-party
+Thing. DUNGEON.C F0164 clears the square's list flag and compacts
+the first-Thing table when the last Thing leaves. The runtime's pit
+consequence path previously left an empty list entry behind.
+
+A focused test opens an original F31E closed pit after placing a
+source C05 on it in memory. It checks the destination object and
+the vacated source flag. The old path failed the flag check; the
+corrected path passed. Natural play and other consequence paths
+remain outside this test.
+## CSB Modern crowded scene capacity
+
+The renderer now accepts 32 actor draws. Torch lights retain a separate
+16-entry shader budget.
+Additional actors retain their geometry, depth and material. Focus
+sampling stops at the existing 128-sample texture capacity.
+
+The original English MINI campaign at map 6 (11,17) east renders through
+the full viewport. An F31-derived armour test puts the first 31 draws
+outside the view and verifies that the final draw changes visible pixels.
+The F31E/J material and controlled viewport tests pass. Separate local
+original-media probes rendered all 15 selected campaign views in both
+editions, including the three previously rejected views.
+This does not establish parity for lighting beyond the budget or scenes
+with more than 32 draws.
+
+## CSB Modern crowded focus sampling
+
+The 128-candidate focus pass now shares its budget among all potential
+creature subjects. With 32 subjects it samples up to four triangles each,
+so later subjects can contribute to the nearest-visible-depth selection.
+Scenes with at most 16 subjects retain up to eight samples per subject.
+
+The focused budget checks and GPU visibility test passed, as did the
+F31E/J armour and viewport tests. These checks do not measure focus
+stability during live combat or on a physical display.
+
+## CSB F0318 death inventory transit
+
+CHAMPION.C F0318:1547 calls F0267 with CM1_MAPX_NOT_ON_A_SQUARE.
+Inventory objects now resolve the transit chain before linking and
+processing destination sensors. The previous path linked and notified
+the party square first.
+
+The focused original F31E test places a controlled C004 on a C01 and
+kills a champion carrying a matching weapon. The baseline triggered
+the intermediate sensor; the fixed path leaves it armed and places
+the weapon at the destination. Natural death on chained transit
+squares and the separate F0319 bones placement remain unverified.
+
+## CSB Modern crowded actor shadows
+
+Contact ellipses and body shadow proxies now cover all 32 actor draws.
+The torch-light budget remains 16. An F31-derived armour test puts the
+shadow caster after 16 offscreen actors and verifies that it shadows
+volumetric light. Both editions passed. Hardware GPU uniform limits and
+crowded-scene frame times still need measurement.
+
+## CSB F0319 champion bones transit
+
+CHAMPION.C F0319:1616 places the protected C10 bones through F0267
+from nowhere. The runtime now resolves transit before linking and
+processing the destination's floor sensors.
+
+A controlled original F31E fixture kills a champion on a C01 with
+a C004 matching the bones. The baseline consumed the intermediate
+sensor; the corrected path keeps it armed and places the protected
+bones at the destination. Natural deaths on chained transit squares
+remain unverified.
+
+## CSB Modern Rockpile surface grain
+
+The generic creature color texture put regular brick courses on C07
+boulders and timber. C07 now uses the same periodic stone and timber
+height fields as its normal map to vary the source palette colors.
+The eye and attack arc colors remain unchanged.
+
+F31E/J G605 contain 466 pixels matching the stone palette entry and
+199 matching the timber entry in the base-palette check. The generated
+stone color range was 84–121 in the initial test. The focused texture and original
+GL tests passed. A 1792×1088 PBR/HDRI capture at the Slogar arrival
+removed the visible brick courses. Surface detail is procedural and
+still needs review during movement and at other distances.
+
+## CSB Modern Rockpile fine grain
+
+The C07 stone height and color fields now include a restrained 59×127
+periodic component. The F31E/J source and focused texture tests passed.
+The measured red-channel range was 83–120 with the test palette. The
+1792×1088 PBR/HDRI arrival capture retains the original palette and shape.
+Long fragments still show some directional stretching.
+
+## CSB PCRecomp differential recheck
+
+The local PCRecomp harness compared the authenticated CSB.EXE load module
+at windows 0x400, 0x800, 0xc00 and 0x1000. All 2,768, 2,048, 1,920
+and 2,000 instruction-vector pairs respectively agreed with x86 execution.
+This checks isolated instruction semantics. It does not establish
+whole-game execution or visual parity.
+
+## CSB Modern pit-floor contact isolation
+
+The actor contact and surface-shadow passes now apply the party-level
+floor proxy only to the matching y=0 plane. Actors below that plane are
+excluded from the proxy. The old one-sided height check also shaded lower
+pit floors.
+
+In a controlled F31 GL test, a transparent actor changed 776 pixels on a
+floor one unit below the party. The corrected pass changes none there and
+still shades the party-level floor. Actor-bound checks and both editions'
+original viewport tests passed. Contacts for actors on separately rendered
+lower floors need a height-aware proxy.
+
+## CSB Modern Rockpile object-space stone projection
+
+The C07 sculpt's narrow UV islands stretched the stone grain across
+individual facets. Modern now samples the existing CSB palette and relief
+fields along three object-space axes, blending by the surface normal.
+The projection follows the source pose and its reflection. Timber, eyes
+and attack arcs retain their existing UVs and colors.
+
+The focused GL test checked color and normal invariance across four
+rotated and reflected poses. F31E/J wide GL tests passed. A natural
+1792×1088 Slogar-route capture showed the changed stone surface in both
+editions. An English before/after comparison confined changed pixels to
+the actors' bounding region and found no changes in the sampled background.
+Live attack appearance and sustained GPU performance remain unverified.
+
+## CSB Modern contact on sloping surfaces
+
+The contact pass now compares neighboring depths with the local projected
+depth plane. A sloping floor no longer counts its own depth gradient as
+an occluder. The plane uses the smaller compatible one-sided slope at
+silhouettes to avoid following a depth discontinuity.
+
+The focused GL fixture measured 0.034877 false occlusion on a sloped
+plane before the change. Flat and both slope directions now measure
+zero within 0.0001, and a nearby occluder still registers. The temporal,
+Rockpile projection and F31E/J wide GL tests passed. A natural Slogar
+capture showed no obvious new artifacts. The extra depth samples need
+measurement on physical 4K GPUs.
+
+The shared depth-plane helper also uses a one-sided slope at the image
+border, where the second neighbor is unavailable. Before this correction
+the right-edge fixture reported 0.100656 false occlusion on a plane.
+The contact fixture now covers all four edges and two corners.
+
+## CSB HDR renderer capability fallback
+
+The CSB opt-in driver loop now checks the created renderer's linear
+output colorspace and native FP16 texture support before accepting it.
+An unsuitable renderer is destroyed and the next driver is tried. If no
+driver qualifies, normal SDL renderer creation remains the fallback.
+Headroom is checked separately at presentation so an SDR window can move
+to an HDR display without recreating a suitable renderer.
+
+The focused SDL property test rejects missing FP16 formats and nonlinear
+output, and retains a suitable renderer across an SDR/HDR property change.
+The dummy-driver test also passed with SDR presentation. Physical HDR
+driver selection and monitor signaling remain unverified.
+
+
+## CSB F0266 source kinetic and destination fireball
+
+MOVESENS.C F0266 (lines 302–329) scans the source list before the
+destination list. A single destination fireball can now follow validated
+simple source impacts. PROJEXPL.C F0217 owns the fireball burst and its
+effects before the group is linked to the destination.
+
+The focused original F31E/J dungeon checks passed with a relocated original
+C04, controlled source arrow and destination fireball. Both failed against
+the previous runtime. The tick suite passed 11,769 checks. Natural timing,
+lethal outcomes and other mixed explosive categories remain open.
+
+
+## CSB F0266 mixed fireball source validation
+
+The mixed source-impact and destination-fireball route now checks the
+F0216 source identity before modifying the dungeon. MOVESENS.C F0266:292-310
+scans both lists, while PROJEXPL.C F0216:294-305 reads the associated
+weapon or explosion Thing. Missing weapons, mismatched spell Slots and
+unsupported owners are rejected before the impact.
+
+Original F31E/J dungeon checks passed with a copied original C05, a
+controlled C04 and C49s, including corrupted Slot rejection without
+changes to the raw dungeon, RNG or queued moves. The focused tick suite
+passed 11,777 checks. The new negative checks failed against the previous
+runtime. This validates ownership, not natural timing or F0216 damage
+and RNG parity in the F0266 collision helper.
+
+
+## CSB F0266 mixed fireball impact rolls
+
+The authenticated mixed source and destination fireball path now calls the
+existing F0216 source resolver before F0190, using the same G0349 stream for
+the impact and its consequences. PROJEXPL.C F0217:535-539 calls F0216
+before applying creature damage. Other F0266 paths retain their existing
+behavior.
+
+The focused original F31E/J dungeon tests passed with controlled C04/C05/C49
+owners. The tick suite passed 11,787 checks. An independent C05 F0216
+receipt and RNG oracle failed on the previous runtime and passed now.
+Lord Chaos has Defense 255, so its unchanged health does not prove lethal
+damage behavior. Natural combat timing and other F0266 routes remain open.
+
+## CSB F0349 charged consumable verification
+
+The F31 English and Japanese original dungeon tests allocate C09 and C08
+entries from the loaded dungeon pool and initialize controlled consumables.
+They verify two waterskin charges, the +800 water gain and 2048 cap, retained
+ownership, load changes, and rejection when empty. A power-250 C13 EE potion
+checks the 900 mana cap, excess-mana reduction, retained power and empty-flask
+weight. The champion and consumables are controlled fixtures. Natural
+campaign encounters and paired emulator timing remain unverified.
+
+## CSB Modern center field behind a closed D2C wall
+
+ReDMCSB DUNVIEW.C F0128 calls F0118 before F0121, whose F0765
+copies the D2C wall without transparency. The C704 center field at
+(77,25), 70x49, is entirely inside the C709 wall at (59,19), 106x74.
+DUNGEON.C F0172 resolves a closed fake wall to the same wall element.
+The viewport now omits the covered field and accepts this bounded case,
+including foreground geometry and Things. Other overlapping field cases
+retain their existing checks.
+
+The original F31E/J GL tests compare solid and closed fake walls against
+the field-free baseline with side walls present. They verify the field
+is covered and an unsupported nearer wall still rejects the frame.
+A private MINI startup probe also rendered map 4 from (18,4) north with
+group 0x104E in both editions after the previous renderer rejected it.
+This is a controlled camera placement. Matching emulator frames and
+natural movement remain open.
+
+The same original-media tests also exercise shared GPU output, which
+otherwise rejects CPU-only field overlays.
+
+The shared SDL HDR merge also checks the window and renderer headroom
+together. The focused CSB presenter test now mocks the HDR entry points
+and verifies that a rejected upload restores SDR and redraws the frame.
+The SDL dummy-driver test verifies the unsupported-display fallback.
+Physical HDR output remains unverified.
+
+
+## CSB F0349 original floor-food pickup
+
+The English F31 MINI.DAT contains a checksummed original dungeon segment.
+The focused test selects a single edible Thing actually linked on a corridor
+square, positions a controlled party on that square and invokes the runtime
+F0373 pickup, F0297 hand ownership and F0349 consumption. It checks square-list
+removal, the held and consumed load, the G0242 food gain and detached Thing.
+ReDMCSB CLIKVIEW.C F0373, CHAMPION.C F0297 and PANEL.C F0349 provide the
+source ordering. This extends the controlled allocated-Thing checks to an
+original floor chain. The party position and champion are controlled, and
+the test does not establish a naturally travelled route, M11 pointer or
+animation timing. The Japanese MINI.DAT is not the same dungeon segment.
+
+## CSB F0193 original Giggler ownership
+
+The focused F31E MINI.DAT test authenticates the embedded dungeon and finds a
+linked C04 Giggler at map 2 (0,4). It checks the F0175/F0193 receipt against
+the actual group record, rejects an out-of-range creature and wrong square,
+and rejects a dead champion. Only the behavior nibble is set to the F0193
+attack state in the loaded copy. GROUP.C F0193 and F0175 supply the ownership
+and creature-count rules. This checks source ownership, not a naturally
+executed theft or its combat timing.
+
+## CSB Modern scaled scene luminance resolve
+
+The display pass now restores bounded local luminance contrast when the
+scene is rendered below output resolution. The RGB ratios remain unchanged
+and the native-resolution path skips the four neighborhood samples.
+The production GLSL test checks native bypass, scaled contrast, chroma and
+an extended-range highlight bound. F31E/J wide floor tests and the wide
+viewport shader tests passed with software GL. A controlled F31E corridor
+on the local Radeon at 3840x2160 measured 41.80 ms median shared at native
+scale and 27.02 ms at 70 percent, over three samples each. These include GL
+completion and do not establish sustained gameplay throughput.
+The F31J 7680x2160 corridor at 70 percent measured 61.54 ms shared and
+76.91 ms readback over two samples on the same GPU.
+
+## CSB material remapping and mirrored normal regression
+
+The G439 material remap exposed a synthetic mirrored-normal probe that
+sampled the new damaged Ra rectangle. The probe now uses unused atlas rows,
+so it tests tangent handedness without invoking the door material.
+The scene shader also captures UV derivatives before the material-specific
+translation, avoiding artificial atlas jumps in the material footprint.
+The original F31E/J Modern GL and wide door tests passed with software GL,
+along with the DOF shader test. The mirrored-normal test does not validate
+natural door destruction timing.
+
+## CSB F0193 carried-object order
+
+ReDMCSB GROUP.C F0193 calls DUNGEON.C F0163 when a Giggler already
+carries a possession. The runtime now appends the stolen object at the
+end of that chain instead of replacing its head. The empty-group case
+retains the source's documented BUG0_12 behavior. Invalid or cyclic
+chains are rejected without modifying the links.
+
+The original F31E MINI.DAT regression uses a linked C04 Giggler and two
+original floor foods, with controlled party placement, inventory and RNG.
+It dispatches a queued C38 attack and checks the unchanged head, appended
+object, terminator, load and health. The previous implementation fails
+this check. This does not establish a natural theft encounter or the
+F31 magic-map-panel slot-selection branch.
+
+
+## CSB F0193 inventory redraw ownership
+
+CHAMPION.C F0300 marks the viewport when the affected champion owns
+G0423, and marks the panel for an action-hand scroll or closed chest.
+The queued F0193 theft path now receives the displayed inventory owner
+before the CSB tick and applies those redraw flags on removal. An inactive
+inventory does not receive either flag. This covers the theft path, not
+every caller of F0300 or a natural encounter.
+
+The original F31E MINI.DAT regression dispatches a linked Giggler against
+controlled ready-hand food and action-hand scroll possessions. It checks
+selected and inactive ownership, scroll closure, carried links, load and
+identical RNG outcomes across the two ownership states. The previous
+runtime fails the ownership check.
+
+
+## CSB F0193 selected panel refresh
+
+CHAMDRAW.C F0292:1060-78 draws the normal inventory panel through
+PANEL.C F0347 when F0300 marks a selected action-hand scroll or chest.
+The CSB runtime now signals this specific refresh to M11 after the tick.
+M11 restores its normal panel and closes the chest cache through its
+existing source-backed path. Eye, mouth and candidate overlays retain
+ownership until their normal release paths restore the panel.
+
+The original F31E MINI.DAT queued theft test checks that the refresh
+is requested only for the selected action-hand scroll or chest, and
+that ready-hand theft and inactive inventory do not request it. This test
+does not exercise the complete SDL panel presentation or a natural theft.
+The focused M11 target also compiled and linked.
+
+
+## CSB F0368 candidate leader redraw ownership
+
+CLIKCHAM.C F0368:51-68 assigns the leader and transfers the held
+object's load even for the open G0299 candidate. It requests the new
+leader's icon, load and name redraw only when that champion is not the
+candidate. The CSB runtime now preserves that distinction without clearing
+existing candidate flags or suppressing the previous leader's redraw.
+
+The focused original F31E MINI.DAT test imports a decoded mirror record
+into a controlled party and exercises candidate and ordinary leader
+selection. It checks direction, leader identity and both redraw owners.
+The previous runtime fails the candidate flag check. The fixture reuses
+the single decoded mirror record and does not establish a natural
+candidate-panel death or full SDL presentation.
+
+
+## CSB F0331 selected time-effect panel
+
+CHAMPION.C F0331:2483-2492 marks the selected inventory's panel after
+a time-effects pass only when its content is food/water/poisoned or
+skills/statistics. The CSB runtime now marks that owner. M11 supplies
+the active food or statistics page before the source tick. Other
+panels and the open mirror candidate retain their ownership.
+
+The original F31E MINI.DAT regression imports a decoded mirror and
+uses a controlled three-champion party. It checks the selected page,
+a non-qualifying chest/scroll page and the excluded candidate. The
+previous runtime fails the selected-page assertion. The M11 source
+compiles in syntax-only mode. This test checks runtime redraw flags,
+not the complete SDL panel raster or natural inventory timing.
+
+## CSB Modern static geometry reuse
+
+The panoramic presenter retains the static mesh and draw packet when the
+source projection, door record fields and animation, atlas coordinates and
+viewport dimensions are unchanged. The source Thing list and live group
+ownership are still resolved each frame. Other scene preparation calls
+invalidate the cache association.
+
+The F31E/J original-dungeon regression compares cached and uncached mesh,
+packet and Thing data through pose, door state, set, atlas and aspect
+changes. It also checks live group updates on a cache hit and invalidation
+after another preparation call or a failed frame. The Modern GL, wide door,
+floor and MINI wall probes passed with software GL, and M11 built.
+
+A local CPU-only run of 1,000 unchanged frames took 35–62 ms uncached and
+3–6 ms cached across the two editions and aspects. This measures scene
+preparation alone. Continuous movement, GPU upload costs and end-to-end
+frame times still require profiling.
+
+## CSB Modern G536 Flamitt
+
+GPT-6.3 Astra and Bob revised the CSB-specific Flamitt glove and added a
+distant cut. G0237 and G0209 select G536 for C05 subtype 3. F0142 and F0115
+retain the same flight aspect without a lateral flip. The charge icon
+changes from C014 to C015 while the floor aspect stays G536.
+
+The F31E/J original G536 comparison matches all 192 pre-light palette
+samples at both detail levels. Both cuts have 22 closed volumes. Controlled
+floor and flight probes passed with hardware and software GL. Black was
+interpreted as leather. Natural throws and oblique views against Tsugaru
+remain unreviewed.
+
+## CSB Modern static GPU vertex uploads
+
+A separate scene VAO and VBO retain the structural geometry across draws.
+Actor, decal and relief submissions keep their dynamic buffer. The renderer
+compares vertex bytes so an in-place packet edit also uploads correctly.
+The mirrored and primary passes share the same scene upload.
+
+F31E/J Modern GL probes verify no upload on an unchanged packet, one upload
+on an in-place edit, and another on restoration with identical restored
+pixels. Wide door and floor probes passed with software GL. M11 built.
+The counter measures uploads, and does not establish a frame-time gain on
+a physical GPU during movement. The CPU comparison and temporal signature
+still traverse scene data.
+
+The temporal signature now reuses a scene vertex digest only after the
+exact byte comparison succeeds. Changed vertices receive a fresh digest.
+The F31E/J Modern GL temporal, camera and actor motion probes and the wide
+GL probes passed with software GL. The digest change has no separate
+end-to-end timing measurement.
+## CSB F0300/F0301 selected inventory redraw
+
+CHAMPION.C F0300/F0301 mark the selected inventory's viewport on
+slot changes. An action-hand chest or scroll also marks the panel.
+The CSB slot setter now publishes these flags for the selected champion
+on removal and addition. Other champions retain their own display state.
+
+The focused F31E MINI.DAT test selects allocated chest, scroll and
+ordinary junk records and exercises both directions in a controlled party.
+It checks selected and unselected owners and a scroll in the ready hand.
+The previous setter fails the test. This verifies redraw ownership flags
+and slot transitions, not the complete SDL panel raster or natural input.
+
+## CSB Modern invalid GPU timing fallback
+
+The shared panoramic and source-framed presenters now reject unusable
+elapsed-query results. If a driver returns an absolute timestamp or zero,
+the query ring is destroyed and the scene uses a fixed 70 percent scale
+when allocation succeeds. A failed resize retains the actual prior level.
+The independent HDR session retains its wall-time fallback.
+
+The dynamic-scale unit test covers successful and failed fallback state.
+The GL timer test and F31E/J Modern GL probes passed with software GL,
+and M11 built. The unit test does not force a driver error in a live
+shared SDL window.
+
+## CSB Modern G520 Mace
+
+GPT-6.3 Astra and Bob revised the shared Mace and Mace of Order model.
+G0237/G0238 select G520 for both, and F0142 retains the flight aspect.
+The revised shaft highlights and bevels remove 35 mismatches in the
+896-sample F31E/J projection. Exterior black beneath the shaft and right
+bevel was interpreted as cast shadow. Bob verifies four closed volumes.
+
+The shared-item and original-media GL floor and flight tests passed with
+both standard and software rendering. D1 restoration was exact.
+Natural throws and oblique views remain unreviewed.
+
+## CSB Modern wall color reconstruction
+
+Shared-material wall color now uses the existing cubic source filter.
+Native coverage remains nearest-sampled and the world-space PBR maps retain
+their own filtering. A fixed F31E PBR comparison showed a subtle change
+(mean absolute channel difference about 0.42 on the 8-bit output).
+
+The original F31E/J Modern, wide wall, shared luminance and shared PBR
+probes passed with software GL. The PBR test previously expected damaged
+timber, riveted and Ra doors to change with the shared maps. Its expectation
+now follows the existing authored-material remapping. The same test failed
+at Door 5 on the unchanged renderer. This comparison does not establish
+visual equivalence to a moving Tsugaru scene.
+## CSB F0284 compass redraw ownership
+
+CHAMPION.C F0284 calls CHAMDRAW.C F0296 after a turn. F0296
+checks the selected inventory's slots as well as other champions' hands.
+The CSB runtime now marks the selected viewport for a compass in any
+champion slot and marks the action hand when appropriate. Other champions'
+compasses in their hands retain status-box ownership.
+
+The original F31E MINI.DAT regression uses an allocated compass in
+controlled hand and backpack positions. It checks both selected and
+unselected owners after turns. The previous runtime fails the selected
+backpack assertion. This verifies redraw flags, not the cursor or open
+chest display, nor the final SDL raster.

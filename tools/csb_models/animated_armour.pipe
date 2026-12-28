@@ -1,41 +1,90 @@
-# CSB Animated Armour. The four F31 M643-646 views show a skull helm,
-# layered plate and two swords. Bob uses Z-up coordinates and faces -Y.
+# CSB Animated Armour. ReDMCSB DUNVIEW.C G0219:1645 and DEFS.H
+# M618:2392 give G643-646. Bob uses Z-up coordinates and faces -Y.
+# Adapt the grip, blade roll and layered waist of the shared Bob
+# 18-animated-armour.pipe study to the CSB 1.80-unit figure.
 attack = 0
+walk = 0
 def gem(x, y, z, p) = icosphere(1, 0) | scale(x, y, z) | move(p[0], p[1], p[2])
 def plate(x, y, z, p) = icosphere(1, 1) | scale(x, y, z) | move(p[0], p[1], p[2])
-def arm(s) = [(s*0.19, 0, 1.39),
-              (s*0.31, -0.02, 1.60 if attack else 1.16),
-              (s*0.37, -0.24, 1.80 if attack else 1.10)]
-def leg(s) = [(s*0.10, 0, 0.91),
-              (s*0.12, -0.08 if s<0 else 0.07, 0.52),
-              (s*0.12, -0.13 if s<0 else 0.12, 0.12)]
-_breast = plate(0.23, 0.145, 0.26, (0, 0, 1.27))
-_hips = cone(0.19, 0.15, 0.19, segs=8) | scale(1, 0.72, 1) | move(0, 0, 0.84)
-_helm = plate(0.145, 0.15, 0.17, (0, 0, 1.65))
-_shoulders = [gem(0.15, 0.17, 0.10, (s*0.22, 0, 1.43)) for s in (-1, 1)]
-_arms = [tube(arm(s), [0.09, 0.075, 0.065], segs=6) for s in (-1, 1)]
-_legs = [tube(leg(s), [0.10, 0.083, 0.065], segs=7) for s in (-1, 1)]
-_boots = [gem(0.085, 0.16, 0.07, (s*0.12, leg(s)[2][1]-0.055, 0.07))
-          for s in (-1, 1)]
-steel = join(_breast, _hips, _helm, _shoulders, _arms, _legs, _boots) | mat("armour_steel", color="#77777b", metallic=0.75)
-_knees = [gem(0.105, 0.085, 0.095, leg(s)[1]) for s in (-1, 1)]
-_ridges = [tube([(-0.15, -0.12, z), (0, -0.16, z-0.025),
-                 (0.15, -0.12, z)], 0.012, segs=5)
+def lean(k) = k | rot(0,12*attack,0,origin=(0,0,0.89)) | scale(1,1+0.56*walk,1) | move(0.035*attack,0.076*walk,0)
+def pose(front,side,strike) = side if walk else (strike if attack else front)
+def shoulder(s) = (s*0.275+0.137*attack,0.158*walk,1.395-0.057*s*attack)
+def elbow(s) = pose(
+    ((-0.47,-0.06,1.10) if s<0 else (0.38,-0.11,1.13)),
+    ((-0.333,0.461,1.103) if s<0 else (0.282,0.063,1.07)),
+    ((-0.44,0.11,1.24) if s<0 else (0.382,-0.076,0.99)))
+def grip(s) = pose(
+    ((-0.438,-0.29,0.912) if s<0 else (0.493,-0.202,1.455)),
+    ((-0.33,0.193,0.863) if s<0 else (0.251,-0.103,0.968)),
+    ((-0.495,0.23,1.693) if s<0 else (0.177,-0.342,1.04)))
+# The G644 rear foot lifts behind a bent knee.
+def leg(s) = [(s*0.131+0.036*attack, 0.13*walk, 0.91),
+              (s*0.147+0.09*attack-0.035, pose((-0.08 if s<0 else 0.07),
+                (0.249 if s<0 else -0.159),0.01*s), 0.52),
+              (s*0.15+0.079*attack-0.036, pose((-0.13 if s<0 else 0.12),
+                (0.518 if s<0 else -0.105),0.05*s), 0.256 if walk and s<0 else 0.12)]
+# Flared toe cap and a narrower ankle. Keep the sole flat.
+def sole(z,w,f,b) = [(w*sin(a), (b-f)/2-(f+b)*cos(a)/2, z)
+    for a in [i*pi/4 for i in range(8)]]
+def boot(s) = loft([sole(-0.117,0.109,0.245,0.096),sole(-0.082,0.124,0.258,0.105),
+    sole(-0.043,0.119,0.238,0.101),sole(-0.013,0.105,0.141,0.092),
+    sole(0.054,0.113,0.115,0.103)]) | rot(43 if walk and s<0 else 0,0,0)
+    | move(leg(s)[2][0],leg(s)[2][1],leg(s)[2][2])
+# Overlapping lames keep the waist covered as the chest leans forward.
+def lame(z,w,r) = [(w*sin(a),-r*cos(a),z-0.028*max(0,cos(a))**4)
+    for a in [i*pi/6 for i in range(12)]]
+_waist = loft([lame(z,w,r) for (z,w,r) in [
+    (0.754,0.272,0.164),(0.869,0.258,0.175),(0.902,0.202,0.137),
+    (0.913,0.248,0.18),(0.981,0.228,0.17),(0.997,0.196,0.141),
+    (1.012,0.243,0.184),(1.085,0.229,0.17),(1.104,0.2,0.142),
+    (1.166,0.193,0.139)]]) | scale(1,1+0.49*walk,1) | move(0.03*attack,0.127*walk,0)
+_breast = lean(plate(0.318, 0.192, 0.263, (0, 0, 1.294)))
+# The shared armet profile narrows below a projecting visor lip.
+def armet(z,w,f,b) = [(w*sin(a), (b-f)/2-(f+b)*cos(a)/2-0.017*max(0,cos(a))**12, z)
+    for a in [i*pi/6 for i in range(12)]]
+_helm = lean(loft([armet(z,w,f,b) for (z,w,f,b) in [
+    (1.477,0.098,0.102,0.12),(1.54,0.137,0.14,0.143),(1.629,0.167,0.165,0.16),
+    (1.644,0.169,0.179,0.161),(1.669,0.156,0.144,0.163),
+    (1.689,0.168,0.166,0.164),(1.733,0.159,0.149,0.145),
+    (1.777,0.132,0.113,0.121),(1.809,0.084,0.076,0.078),
+    (1.82,0.037,0.031,0.032)]]))
+_crest = lean(tube([(0,0.119,1.767),(0,0.038,1.817),(0,-0.047,1.814),
+    (0,-0.124,1.781),(0,-0.176,1.698)], [0.008,0.014,0.015,0.014,0.007],segs=5))
+_shoulders = [gem(0.17, 0.18, 0.132, shoulder(s)) for s in (-1, 1)]
+_arms = [tube([shoulder(s),elbow(s)], [0.126,0.114], segs=8) for s in (-1,1)]
+_bracers = [tube([elbow(s),grip(s)], [0.126,0.083], segs=8) for s in (-1,1)]
+_fists = [gem(0.113,0.11,0.128,grip(s)) for s in (-1,1)]
+_legs = [tube(leg(s), [0.145, 0.117, 0.099], segs=8) for s in (-1, 1)]
+_boots = [boot(s) for s in (-1,1)]
+steel = join(_breast, _waist, _helm, _shoulders, _arms, _bracers, _fists, _legs, _boots) | mat("armour_steel", color="#77777b", metallic=0.75)
+_knees = [gem(0.13, 0.121, 0.111, leg(s)[1]) for s in (-1, 1)]
+_elbows = [gem(0.134, 0.14, 0.125, elbow(s)) for s in (-1,1)]
+_ridges = [lean(tube([(-0.2, -0.133, z), (0, -0.201, z-0.025),
+                 (0.2, -0.133, z)], 0.014, segs=5))
            for z in (1.19, 1.29, 1.39)]
-_spikes = [tube([(s*0.23, 0.035, 1.47), (s*0.29, 0.04, 1.63)],
-                 [0.05, 0.008], segs=5) for s in (-1, 1)]
-edges = join(_knees, _ridges, _spikes,
-  cone(0.12, 0.13, 0.035, segs=8) | move(0, 0, 1.49)) | mat("armour_edges", color="#a6a4a0", metallic=0.65)
-def grip(s) = arm(s)[2]
-def blade_tip(s) = (s*0.43, -0.66 if attack else -0.28,
-                    2.26 if attack else 1.78)
-_swords = [tube([grip(s), blade_tip(s)], [0.043, 0.003], segs=4)
-           for s in (-1, 1)]
-_guards = [tube([(s*0.27, -0.24, grip(s)[2]+0.05),
-                  (s*0.48, -0.24, grip(s)[2]+0.05)], 0.023, segs=5)
-           for s in (-1, 1)]
-weapons = join(_swords, _guards) | mat("armour_blades", color="#c6c5c2", metallic=0.8)
-_eyes = [gem(0.044, 0.023, 0.029, (s*0.062, -0.14, 1.67)) for s in (-1, 1)]
-_visor = [tube([(x, -0.14, 1.56), (x, -0.15, 1.62)], 0.012, segs=4)
+_spikes = [lean(tube([(s*0.284, 0.035, 1.43), (s*0.33, 0.04, 1.64)],
+                 [0.052, 0.008], segs=5)) for s in (-1, 1)]
+edges = join(_knees, _elbows, _crest, _ridges, _spikes,
+  lean(cone(0.12, 0.13, 0.035, segs=8) | move(0, 0, 1.49))) | mat("armour_edges", color="#a6a4a0", metallic=0.65)
+# G643 holds one blade nearly upright and the other towards the viewer.
+# G646 sweeps one sword across behind the helm and raises the other.
+# In G644 the far blade rises and the near blade sweeps down.
+def rake(s) = pose((0 if s<0 else -32), 0, (90 if s<0 else 30))
+def pitch(s) = pose((16 if s<0 else 78), (109 if s<0 else 47), (0 if s<0 else 17))
+def twist(s) = pose((56 if s<0 else 17), (86 if s<0 else 81), (0 if s<0 else -13))
+def hold(k,s) = k | rot(0,0,twist(s)) | rot(0,rake(s),0) | rot(pitch(s),0,0)
+    | move(grip(s)[0],grip(s)[1],grip(s)[2])
+def diamond(h,w,r) = [(w,0,h),(0,r,h),(-w,0,h),(0,-r,h)]
+def sword(s) = hold(loft([diamond(0.095,0.035,0.013),diamond(0.147,0.054,0.017),
+    diamond(0.232,0.046,0.014),diamond(0.631,0.037,0.01),
+    diamond(0.739,0.026,0.008),[(0,0,0.817)]]) | scale(1,1,1+0.08*walk),s)
+def guard(s) = hold(tube([(-0.13,0,0.15),(-0.07,0,0.118),(0,0,0.11),
+    (0.07,0,0.118),(0.13,0,0.15)],[0.012,0.019,0.027,0.019,0.012],segs=5),s)
+def hilt(s) = hold(tube([(0,0,-0.168),(0,0,-0.14),(0,0,-0.106),(0,0,0.125)],
+    [0.02,0.042,0.026,0.027],segs=6),s)
+weapons = join([sword(s) for s in (-1,1)], [guard(s) for s in (-1,1)],
+    [hilt(s) for s in (-1,1)]) | mat("armour_blades", color="#c6c5c2", metallic=0.8)
+_eyes = [lean(gem(0.066, 0.027, 0.023, (s*0.062, -0.151, 1.67))) for s in (-1, 1)]
+_visor = [lean(tube([(x, -0.138, 1.554), (1.25*x, -0.161, 1.629)], 0.012, segs=4))
           for x in (-0.065, -0.022, 0.022, 0.065)]
 visor = join(_eyes, _visor) | mat("armour_visor", color="#29272a")

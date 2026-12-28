@@ -15,16 +15,22 @@
 #include "csb_v22_source_projection.h"
 #include "csb_v22_wall_contact.h"
 #include "csb_v22_torch_wall_mask.h"
+#include "csb_v22_focus_budget.h"
 
 #include <math.h>
 
 _Static_assert(CSB_V22_WIDE_MAX_WALLS == 372, "Update the wall shader bound");
 _Static_assert(CSB_V22_WALL_UBO_MAX_MASKS == 186, "Update the mask shader bound");
 _Static_assert(CSB_V22_TORCH_MASK_WORDS == 12 &&
-               CSB_V22_TORCH_MASK_LIGHTS == CSB_V22_GL_MAX_ACTORS,
+               CSB_V22_TORCH_MASK_LIGHTS == 16 &&
+               CSB_V22_GL_MAX_ACTORS >= CSB_V22_TORCH_MASK_LIGHTS,
                "Update the torch wall mask shader layout");
 _Static_assert(CSB_V22_ENV_PREFILTER_LEVELS == 7,
                "Update the environment roughness shader scale");
+_Static_assert(CSB_V22_FOCUS_CAPACITY == 128,
+               "Update the focus shader candidate array");
+_Static_assert(CSB_V22_GL_MAX_ACTORS == 32,
+               "Update the actor contact and shadow shader arrays");
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -112,11 +118,12 @@ typedef struct CSB_V22_GLState {
     float volumetric_scattering;
     int environment_quarter_turn;
     int horizontal_source_flip;
+    int floor_normal_filter;
     int horizontal_map_x, horizontal_map_y, horizontal_map_direction;
-    float ceiling_source_mean[3];
+    float ceiling_source_mean[3], floor_source_mean[3];
     int hdr_lighting;
     float exposure;
-    float source_specular_light;
+    float source_specular_light, source_fog_light;
     float bloom_strength;
     float reflection_blur;
     float diffuse_ibl_strength;
@@ -139,8 +146,13 @@ typedef struct CSB_V22_GLState {
     uint32_t previous_actor_key[CSB_V22_GL_MAX_ACTORS];
     uint64_t history_signature;
     GLuint scene_program, temporal_program, bloom_program, bloom_resolve_program, contact_program, display_program;
-    int shared_output;
-    GLuint vao, vbo, wall_ubo, index_buffer;
+    int shared_output, hdr_frame_valid;
+    float hdr_output_headroom;
+    GLuint hdr_display_color;
+    GLuint vao, vbo, scene_vao, scene_vbo, wall_ubo, index_buffer;
+    float *scene_vertices;
+    size_t scene_vertex_bytes;
+    uint64_t scene_uploads, scene_vertex_hash;
     float *indexed_vertices;
     GLuint albedo, detail, environment, irradiance, brdf_lut;
     GLuint shared_maps[3];
@@ -201,23 +213,25 @@ static const char scene_fragment_source[] =
     "uniform sampler2DArray shared_color,shared_normal,shared_orm;\n"
     "uniform float shared_anisotropy;"
     "uniform vec4 shared_rects[11]; uniform int shared_enabled,source_mask,actor_detail_mips;\n"
-    "uniform float material_metallic,emissive_strength; uniform int metallic_bands,emissive_bands;\n"
+    "uniform int floor_normal_filter;\n"
+    "uniform float material_metallic,emissive_strength,emissive_core; uniform int metallic_bands,emissive_bands;\n"
     "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
-    "uniform float volumetric_scattering,source_specular_light;\n"
+    "uniform float volumetric_scattering,source_specular_light,source_fog_light;\n"
     "uniform sampler2D planar_map; uniform int planar_pass;\n"
     "uniform float planar_height,planar_strength,planar_ripple_amplitude,planar_ripple_phase;"
     "uniform vec2 scene_extent;uniform vec4 floor_source_rect,ceiling_source_rect;\n"
-    "uniform vec3 ceiling_source_mean;\n"
+    "uniform vec3 ceiling_source_mean,floor_source_mean;\n"
     "uniform int horizontal_source_flip;\n"
     "uniform vec3 horizontal_map_pose;\n"
     "uniform float environment_turn;\n"
     "uniform int hdr_lighting;\n"
     "uniform mat4 previous_view_projection; uniform vec2 previous_jitter;\n"
     "uniform vec3 previous_world_offset;uniform vec3 scene_eye;\n"
-    "uniform int actor_contact_count; uniform vec4 actor_contacts[16];\n"
-    "uniform int actor_shadow_count; uniform vec4 actor_shadows[16];\n"
-    "uniform float actor_shadow_bottoms[16];\n"
+    "uniform int actor_contact_count; uniform vec4 actor_contacts[32];\n"
+    "uniform int actor_shadow_count; uniform vec4 actor_shadows[32];\n"
+    "uniform float actor_shadow_bottoms[32];\n"
     "uniform int torch_light_count; uniform vec4 torch_lights[16];\n"
+    "uniform vec3 torch_colors[16];\n"
     "uniform uvec4 torch_wall_masks[48];\n"
     "uniform int wall_count;"
     "layout(std140) uniform WallData {vec4 wall_segments[372];"
@@ -226,6 +240,7 @@ static const char scene_fragment_source[] =
     "float cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}"
     "uniform float torch_shadow_radius;\n"
 #include "csb_v22_grate_mask_glsl.inc"
+#include "csb_v22_rock_projection_glsl.inc"
     "float torch_visibility(int light_index,vec3 point){"
     "vec3 light=torch_lights[light_index].xyz;"
     "vec2 ray=point.xz-light.xz;float occlusion=0.0;"
@@ -240,30 +255,27 @@ static const char scene_fragment_source[] =
     "if(t<=0.01||t>=0.99)continue;"
     "float y=mix(light.y,point.y,t);vec4 info=wall_info[j];"
     "vec2 height=info.xy;"
-    /* Match the Modern G248 scene contour. Other moving door masks
-     * retain their exact native texel coverage. */
+    /* Project the finite flame onto solid walls and F0111 door zones.
+     * Bound the wider horizontal footprint at grazing angles. */
+    "float ry=0.0,ru=0.0;"
+    "if(torch_shadow_radius>0.0){ry=max(torch_shadow_radius*(1.0-t),1e-5);"
+    "ru=clamp(ry*length(ray)/abs(denominator),1e-5,0.25);}"
     "if(info.z>=0.0){vec4 mask=wall_masks[int(info.z)];"
-    "if(u<0.0||u>1.0||y<height.x||y>height.y)continue;"
+    "if(u< -ru||u>1.0+ru||y<height.x-ry||y>height.y+ry)continue;"
     "if(cross2(edge,light.xz-wall.xy)<0.0)u=1.0-u;"
-    "vec2 f=vec2(u,(y-height.x)/max(height.y-height.x,1e-6));"
-    "vec2 tex=mix(mask.xy,mask.zw,clamp(f,0.0,1.0));"
-    "float coverage=door_shadow_coverage(shadow_atlas,tex,mask,shared_rects[3]);"
-    "if(coverage>=0.5)return 0.0;"
-    "continue;}"
-    "if(torch_shadow_radius<=0.0){"
+    "float h=max(height.y-height.x,1e-6);"
+    "occlusion+=door_shadow_fraction(shadow_atlas,vec2(u,(y-height.x)/h),"
+    "vec2(ru,ry/h),mask,shared_rects[3]);"
+    "}else if(torch_shadow_radius<=0.0){"
     "if(u>=0.0&&u<=1.0&&y>=height.x&&y<=height.y)return 0.0;"
-    "continue;}"
-    /* Project the finite flame radius onto the wall. The wider footprint
-     * at grazing angles produces a bounded penumbra near wall ends. */
-    "float ry=max(torch_shadow_radius*(1.0-t),1e-5);"
-    "float ru=clamp(ry*length(ray)/abs(denominator),1e-5,0.25);"
+    "}else{"
     "float horizontal=smoothstep(-ru,ru,min(u,1.0-u));"
     "float vertical=smoothstep(-ry,ry,min(y-height.x,height.y-y));"
-    "occlusion=min(1.0,occlusion+horizontal*vertical);"
+    "occlusion+=horizontal*vertical;}"
     "if(occlusion>=1.0)return 0.0;}}"
     "return 1.0-occlusion;}\n"
-    /* Body proxies cast onto the floor. A torch inside its own
-     * actor proxy does not shadow its light. */
+    /* Body proxies cast onto the floor and walls. A torch inside
+     * its own actor proxy does not shadow its light. */
     "float actor_visibility(vec3 light,vec3 point){float visibility=1.0;"
     "for(int j=0;j<actor_shadow_count;j++){vec4 b=actor_shadows[j];"
     "vec2 margin=vec2(b.z*1.65);"
@@ -280,13 +292,14 @@ static const char scene_fragment_source[] =
     "visibility*=smoothstep(1.0-penumbra,1.0+penumbra,distance);"
     "if(visibility<=0.001)return 0.0;}return visibility;}\n"
 #include "csb_v22_pit_lighting_glsl.inc"
+#include "csb_v22_atmosphere_glsl.inc"
     /* Integrate only the ray interval inside each flame's finite light
      * sphere. Six midpoint samples share the surface shadow geometry.
      * The Henyey-Greenstein phase favors a restrained forward lobe. */
-    "vec3 torch_inscatter(vec3 eye,vec3 point,float distance_to_eye){"
+    "vec3 torch_inscatter(vec3 eye,vec3 point,float distance_to_eye,bool pit_shaft){"
     "if(atmosphere_density<=0.0||volumetric_scattering<=0.0||"
     "torch_light_count==0||distance_to_eye<1e-4)return vec3(0.0);"
-    "vec3 ray=(point-eye)/distance_to_eye;float integral=0.0;"
+    "vec3 ray=(point-eye)/distance_to_eye;vec3 integral=vec3(0.0);"
     "const float g=0.35;"
     "for(int i=0;i<torch_light_count;i++){"
     "vec3 to_light=torch_lights[i].xyz-eye;"
@@ -302,13 +315,16 @@ static const char scene_fragment_source[] =
     "float phase=(1.0-g*g)/(4.0*pi)*inv*inv*inv;"
     "float fade=1.0-smoothstep(0.81,2.25,d2);"
     "float visibility=torch_visibility(i,sample_pos);"
+    "if(pit_shaft)visibility*=pit_scatter_visibility(sample_pos,torch_lights[i].xyz,"
+    "floor(point.xz+vec2(0.5))); "
     /* Match surface lighting: a creature between a flame and a
      * scattering sample also occludes that sample's incident light. */
     "if(actor_shadow_count>0&&visibility>0.0)"
     "visibility*=actor_visibility(torch_lights[i].xyz,sample_pos);"
-    "integral+=exp(-atmosphere_density*t)*torch_lights[i].w*fade*"
-    "visibility*phase*step_length/max(d2,0.04);}}"
-    "return vec3(1.0,0.36,0.08)*integral*atmosphere_density*"
+    /* Light traverses the medium on both legs of the scattering path. */
+    "integral+=atmospheric_transmission(atmosphere_density,t+sqrt(d2))*torch_lights[i].w*fade*"
+    "visibility*phase*step_length/max(d2,0.04)*torch_colors[i];}}"
+    "return integral*atmosphere_density*"
     "0.65*volumetric_scattering;}\n"
 #include "csb_v22_ggx_glsl.inc"
     /* GGX direct lighting for the bounded, world-space flame sources. */
@@ -365,6 +381,9 @@ static const char scene_fragment_source[] =
     "if(all(greaterThanEqual(uv,wr.xy))&&all(lessThanEqual(uv,wr.zw)))"
     "uv=wall_parallax_uv(albedo_atlas,uv,wr,world_pos,normalize(world_normal),"
     "scene_eye,wall_px,wall_py,wall_ux,wall_uy);}"
+    /* Capture derivatives before material-specific UV remapping. The
+     * remap is a translation and must not introduce atlas jumps. */
+    "vec2 uv_dx=dFdx(uv),uv_dy=dFdy(uv);"
     "vec4 source=texture(albedo_atlas,uv);float horizontal_weight=1.0;\n"
     /* Actors use source_mask=0. Preserve tile UVs for world-space PBR,
      * and project only the source tint on horizontal dungeon surfaces.
@@ -384,8 +403,8 @@ static const char scene_fragment_source[] =
     "horizontal_weight==0.0&&all(greaterThanEqual(uv,fr.xy))&&"
     "all(lessThanEqual(uv,fr.zw));"
     "source=world_normal.y<0.0?vec4(ceiling_source_mean,1.0):"
-    "skip_tint?vec4(0.344,0.344,0.344,1.0):"
-    "horizontal_floor_smooth_tint(albedo_atlas,tint_uv,r);"
+    "skip_tint?vec4(floor_source_mean,1.0):"
+    "source_cubic_tint(albedo_atlas,tint_uv,r);"
     /* F0098 copies perspective-painted floor and ceiling rasters.
      * Their pixel gradients are not world-space heights. Use the
      * map-space PBR normals for relief on both horizontal surfaces. */
@@ -405,6 +424,13 @@ static const char scene_fragment_source[] =
     "coverage=grate_coverage(albedo_atlas,uv,grate_rect);"
     "else coverage=texelFetch(albedo_atlas,p,0).a;}"
     "if(coverage<0.5)discard;\n"
+    /* F0111 applies G439 as a cutout. After testing the damaged mask,
+     * sample the surviving timber, rivets and Ra rays from their intact
+     * source material. Do not move the mask, shadow or relief geometry. */
+    "if(source_mask!=0&&decal_mode==0){"
+    "for(int i=8;i<=10;i++){vec4 cut=shared_rects[i];"
+    "if(all(greaterThanEqual(uv,cut.xy))&&all(lessThanEqual(uv,cut.zw))){"
+    "uv=shared_rects[i-3].xy+(uv-cut.xy);break;}}}"
     "vec3 albedo=source.rgb;\n"
     "vec4 detail=texture(detail_atlas,uv);float normal_length=actor_detail_mips!=0?filtered_normal_length(detail.rgb):1.0;\n"
     "float metal=material_metallic,ao=1.0;"
@@ -412,7 +438,6 @@ static const char scene_fragment_source[] =
     "metal=(metallic_bands & (1<<band))!=0?0.9:0.0;}"
     "int emission_band=clamp(int(uv.x*4.0),0,3);"
     "float emission=(emissive_bands & (1<<emission_band))!=0?emissive_strength:0.0;"
-    "vec2 uv_dx=dFdx(uv),uv_dy=dFdy(uv);\n"
     "vec2 map_p=horizontal_map_uv(world_pos,horizontal_map_pose);"
     "vec2 map_gx=dFdx(map_p),map_gy=dFdy(map_p);bool map_active=false;"
     /* Front frame relief follows the wall material with its own source UV and
@@ -432,10 +457,13 @@ static const char scene_fragment_source[] =
     "all(lessThanEqual(uv,tr.zw))){"
     "timber_material(uv,tr,uv_dx,uv_dy,albedo,detail);metal=0.0;}"
     "else if(shared_enabled==0&&source_mask!=0&&decal_mode==0){"
-    "vec4 r=shared_rects[3];"
+    /* Both G248 slots need alpha-weighted tint. In the G439 slot a
+     * transparent source pixel must not color the remaining iron. */
+    "for(int i=3;i<=4;i++){vec4 r=shared_rects[i];"
     "if(all(greaterThanEqual(uv,r.xy))&&all(lessThanEqual(uv,r.zw))){"
     "albedo=grate_tint(albedo_atlas,uv,r).rgb;"
-    "}}"
+    "detail=grate_source_detail(detail,source.a);break;"
+    "}}}"
     "else if(decal_mode>=2 && shared_enabled!=0){"
     "vec2 p;frame_map_uv(world_pos,wall_px,wall_py,p,map_gx,map_gy);"
     "map_active=true;"
@@ -451,7 +479,8 @@ static const char scene_fragment_source[] =
     /* Wall source color is interpolated within its atlas rectangle.
      * The native coverage test above remains unfiltered. */
     "if(i>=2&&source_mask!=0)source=(i==3||i==4)?"
-    "grate_tint(albedo_atlas,uv,r):source_linear_tint(albedo_atlas,uv,r);"
+    "grate_tint(albedo_atlas,uv,r):i==2?"
+    "source_cubic_tint(albedo_atlas,uv,r):source_linear_tint(albedo_atlas,uv,r);"
     "vec2 extent=max(r.zw-r.xy,vec2(0.000001));vec2 p=(uv-r.xy)/extent;"
     "vec2 gx=uv_dx/extent,gy=uv_dy/extent;"
     /* F31's floor and ceiling rasters retain their projected tint.
@@ -480,13 +509,22 @@ static const char scene_fragment_source[] =
     "albedo=shared_material_tint(stone,source.rgb,i,source_mask);"
     "if(source_mask!=0&&i<2&&abs(world_normal.y)>0.95)"
     "albedo=mix(stone,albedo,horizontal_weight);"
+    /* At grazing angles anisotropic color samples stretch the ceiling
+     * grain into horizontal bands. Match the normal filter's footprint
+     * and retain the material mean as the grain becomes unresolved. */
+    "if(source_mask!=0&&i==1&&world_normal.y< -0.95&&map_active){"
+    "float footprint=ceiling_pixel_footprint(wall_px,wall_py,min(shared_anisotropy,2.0));"
+    "float detail_weight=1.0-smoothstep(0.001,0.008,footprint);"
+    "vec3 average=shared_material_tint(vec3(0.20),source.rgb,1,1);"
+    "albedo=mix(average,albedo,detail_weight);}"
     "vec3 orm=textureGrad(shared_orm,vec3(p,layer),gx,gy).rgb;"
     "detail=vec4(textureGrad(shared_normal,vec3(p,layer),gx,gy).rgb,orm.g);"
-    /* The original wall joints define the large-scale relief. The shared
-     * rock grain supplies fine detail without a second set of brick joints. */
+    /* The original wall joints define the large-scale relief. Reconstruct
+     * their normals smoothly across native texels. Shared rock grain
+     * supplies fine detail without a second set of brick joints. */
     "if(i==2&&source_mask!=0){vec3 grain=detail.rgb*2.0-1.0;"
     "grain=vec3(-grain.y,grain.x,grain.z);"
-    "vec3 joint=source_linear_tint(detail_atlas,uv,r).rgb*2.0-1.0;"
+    "vec3 joint=source_cubic_tint(detail_atlas,uv,r).rgb*2.0-1.0;"
     "vec3 relief=normalize(vec3(grain.xy*0.25+joint.xy*1.25,max(grain.z,0.1)));"
     "detail.rgb=relief*0.5+0.5;}"
     "normal_length=filtered_normal_length(detail.rgb);"
@@ -524,7 +562,16 @@ static const char scene_fragment_source[] =
     "float footprint=map_active?ceiling_pixel_footprint(dpdx,dpdy,min(shared_anisotropy,2.0)):"
     "max(length(dpdx),length(dpdy));"
     "map_n=ceiling_filtered_normal(map_n,footprint);}"
+    "if(floor_normal_filter!=0&&source_mask!=0&&n0.y>0.95&&map_active&&planar_pass==0){"
+    "float footprint=ceiling_pixel_footprint(dpdx,dpdy,min(shared_anisotropy,2.0));"
+    "map_n=ceiling_filtered_normal(map_n,footprint);}"
     "n=normalize(mat3(tangent,bitangent,n0)*map_n);}}\n"
+    /* The sculpt's UV islands stretch the stone grain across narrow facets.
+     * Project only C07 stone in its rigid source pose. Timber, eyes and
+     * attack arcs retain their authored UVs and material bands. */
+    "if(rock_surface!=0&&uv.x<0.25){float rock_rough;"
+    "rock_project(world_pos,n0,dpdx,dpdy,albedo,n,rock_rough);"
+    "detail.a=rock_rough;normal_length=1.0;}"
     /* ORM/actor detail alpha is perceptual roughness. Metalness changes
      * the diffuse/F0 split, not the authored microfacet distribution. */
     "float rough=clamp(detail.a,0.08,1.0);"
@@ -548,6 +595,23 @@ static const char scene_fragment_source[] =
     "float pit_direct=pit_shaft?pit_light_visibility(world_pos,vec3(0.0,0.5,0.0)):1.0;"
     "vec3 radiance=(albedo*(1.0-metal)*(vec3(1.0)-f)/pi+spec*source_specular_light)*nl*intensity*pit_direct;\n"
     "radiance+=albedo*(1.0-metal)*0.12*ao;\n"
+    /* The source floor remains legible between the torch and the horizon.
+     * Add a diffuse bounce on the base stone plane, retaining its PBR relief. */
+    "if(source_mask!=0&&shared_enabled!=0&&decal_mode==0&&n0.y>0.95&&"
+    "abs(world_pos.y)<0.001&&all(greaterThanEqual(uv,shared_rects[0].xy))&&"
+    "all(lessThanEqual(uv,shared_rects[0].zw)))"
+    "radiance+=albedo*(1.0-metal)*0.45*ao;"
+    /* The side of a source wall seen at a grazing angle receives little
+     * direct light. Approximate diffuse stone bounce on those faces. */
+    "if(source_mask!=0&&shared_enabled!=0&&decal_mode==0&&!pit_shaft&&abs(n0.y)<0.05&&"
+    "all(greaterThanEqual(uv,shared_rects[2].xy))&&all(lessThanEqual(uv,shared_rects[2].zw)))"
+    "radiance+=albedo*(1.0-metal)*ao*source_masonry_grazing_bounce(dot(n0,l),source_fog_light);"
+    /* The source ceiling is also indirectly lit at grazing angles. */
+    "if(source_mask!=0&&shared_enabled!=0&&decal_mode==0&&n0.y< -0.95&&"
+    "abs(world_pos.y-1.0)<0.001&&all(greaterThanEqual(uv,shared_rects[1].xy))&&"
+    "all(lessThanEqual(uv,shared_rects[1].zw)))"
+    "radiance+=albedo*(1.0-metal)*ao*source_masonry_ceiling_bounce(dot(n0,l),source_fog_light)"
+    "*source_ceiling_bounce_spread(length(light_delta));"
     /* The near G86 track faces away from the source key light. A neutral
      * stone bounce keeps it consistent with the surrounding masonry. */
     "if(decal_mode==3)radiance+=albedo*0.35*ao;"
@@ -558,26 +622,51 @@ static const char scene_fragment_source[] =
     "if(d2<2.25&&d2>1e-8){"
     "float visibility=torch_visibility(i,world_pos);"
     "if(pit_shaft)visibility*=pit_light_visibility(world_pos,torch_lights[i].xyz);"
-    "if(world_pos.y<0.015&&n0.y>0.85&&actor_shadow_count>0)"
+    /* ReDMCSB PANEL.C F0337:373-433 selects the dungeon palette.
+     * Modern adds local light. Let walls and ornaments (DUNVIEW.C
+     * F0107:3502) receive the same shadow, excluding actor surfaces. */
+    "if(visibility>0.0&&actor_shadow_count>0&&"
+    "((abs(world_pos.y)<0.015&&n0.y>0.85)||"
+    "((source_mask!=0||decal_mode!=0)&&abs(n0.y)<0.05)))"
     "visibility*=actor_visibility(torch_lights[i].xyz,world_pos);"
     "if(visibility<=0.0)continue;"
     "float fade=1.0-smoothstep(0.81,2.25,d2);"
-    "float power=torch_lights[i].w*fade*visibility/max(d2,0.04);"
+    "float power=torch_lights[i].w*fade*visibility/max(d2,0.04)*"
+    "atmospheric_transmission(atmosphere_density,sqrt(d2));"
     "radiance+=torch_brdf(n,v,delta*inversesqrt(d2),albedo,metal,rough)"
-    "*vec3(1.0,0.36,0.08)*power;}}\n"
+    "*torch_colors[i]*power;}}\n"
     "vec3 env_d=texture(diffuse_irradiance,env_uv(n)).rgb;\n"
     "vec3 env_s=textureLod(environment_map,env_uv(reflect(-v,n)),"
     "rough*6.0*reflection_blur).rgb;\n"
+    /* The source-derived environment includes warm floor samples. Limit
+     * their cast on neutral source masonry and horizontal surfaces. Direct
+     * torches and colored source surfaces retain their own colors. */
+    "vec4 wall_rect=shared_rects[2],floor_rect=shared_rects[0];"
+    "bool neutral_wall=abs(n0.y)<0.05&&all(greaterThanEqual(uv,wall_rect.xy))&&"
+    "all(lessThanEqual(uv,wall_rect.zw));"
+    "bool neutral_floor=n0.y>0.95&&abs(world_pos.y)<0.001&&"
+    "all(greaterThanEqual(uv,floor_rect.xy))&&all(lessThanEqual(uv,floor_rect.zw));"
+    "vec4 ceiling_rect=shared_rects[1];"
+    "bool neutral_ceiling=n0.y< -0.95&&abs(world_pos.y-1.0)<0.001&&"
+    "all(greaterThanEqual(uv,ceiling_rect.xy))&&all(lessThanEqual(uv,ceiling_rect.zw));"
+    "if(source_mask!=0&&shared_enabled!=0&&decal_mode==0&&"
+    "(neutral_wall||neutral_floor||neutral_ceiling)){"
+    "env_d=source_masonry_indirect(source.rgb,env_d);"
+    "env_s=source_masonry_indirect(source.rgb,env_s);}"
     "vec2 brdf=texture(brdf_lut,vec2(nv,rough)).rg;\n"
     "vec3 env_f=mix(f,f0*brdf.x+brdf.y,integrated_reflection);\n"
     "radiance+=albedo*(1.0-metal)*0.96*env_d*diffuse_ibl_strength*ao+"
     "env_f*env_s*source_specular_light*(pit_shaft?pit_indirect_visibility(-world_pos.y):1.0);\n"
-    "radiance+=albedo*emission;\n"
+    "float facing=max(dot(n,v),0.0);float core=emissive_core*facing*facing;"
+    "radiance+=mix(albedo,vec3(1.0,0.88,0.62),core)*emission;\n"
     /* G86 is a monochrome stone track in F31. Restrain the warm indirect
      * cast on this near surface so it reads with the adjacent masonry. */
     "if(decal_mode==3){float luma=dot(radiance,vec3(0.2126,0.7152,0.0722));"
     "radiance=mix(radiance,vec3(luma),0.82);}\n"
-    "if(actor_contact_count>0&&world_pos.y<0.015&&n0.y>0.85){"
+    /* Contact ellipses belong to the floor and its decals. A G503/G582
+     * coin is thinner than the floor tolerance and would shade itself. */
+    "if((source_mask!=0||decal_mode!=0)&&actor_contact_count>0&&"
+    "abs(world_pos.y)<0.015&&n0.y>0.85){"
     "float shade=0.0;"
     "for(int i=0;i<actor_contact_count;i++){"
     "vec4 c=actor_contacts[i];"
@@ -587,19 +676,24 @@ static const char scene_fragment_source[] =
     "shade=max(shade,1.0-smoothstep(0.35,1.0,dot(q,q)));}}"
     "radiance*=1.0-0.24*shade;}\n"
     "float distance_to_eye=length(eye-world_pos);"
-    "float transmission=exp(-atmosphere_density*distance_to_eye);"
+    "float transmission=atmospheric_transmission(atmosphere_density,distance_to_eye);"
     /* Extinction removes chroma with distance. A cool, low-energy
      * ambient term represents suspended dust in the unlit dungeon. */
     "float haze=1.0-transmission;"
     "float luminance=dot(radiance,vec3(0.2126,0.7152,0.0722));"
     "radiance=mix(radiance,vec3(luminance),0.35*haze);"
     "vec3 env_fog=texture(environment_map,env_uv(vec3(0.0,0.0,-1.0))).rgb;"
-    "vec3 fog_light=mix(env_fog,vec3(0.10,0.16,0.23),0.7);"
-    "vec3 scattered=torch_inscatter(eye,world_pos,distance_to_eye);"
+    "vec3 fog_light=mix(env_fog,vec3(0.10,0.16,0.23),0.7)*source_fog_light;"
+    "vec3 scattered=torch_inscatter(eye,world_pos,distance_to_eye,pit_shaft);"
     "radiance=mix(fog_light,radiance,transmission)+scattered;"
     "bool ripple_pixel=false;"
-    "if(planar_pass==0 && planar_strength>0.0 &&"
-    "abs(world_pos.y-planar_height)<0.002 && n0.y>0.95){"
+    /* Only the structural source floor receives the optional reflection.
+     * Floor ornaments and upward-facing actor triangles have their own
+     * materials even when they lie on the same plane. */
+    "if(planar_pass==0&&planar_strength>0.0&&source_mask!=0&&decal_mode==0&&"
+    "all(greaterThanEqual(uv,floor_source_rect.xy))&&"
+    "all(lessThanEqual(uv,floor_source_rect.zw))&&"
+    "abs(world_pos.y-planar_height)<0.002&&n0.y>0.95){"
     "vec2 ruv=gl_FragCoord.xy/scene_extent;"
     "if(planar_ripple_amplitude>0.0){"
     "vec2 p=world_pos.xz;float t=planar_ripple_phase;"
@@ -613,6 +707,11 @@ static const char scene_fragment_source[] =
     "vec3 reflected=texture(planar_map,ruv).rgb;"
     "float fresnel=0.02+0.98*pow(1.0-clamp(dot(n0,v),0.0,1.0),5.0);"
     "radiance=mix(radiance,reflected,planar_strength*fresnel);}"
+    /* The source view ends at D4. Fade horizontal surfaces into the
+     * unlit background before their geometry ends, including reflections. */
+    "if(source_mask!=0&&abs(n0.y)>0.95&&"
+    "(abs(world_pos.y)<0.001||abs(world_pos.y-1.0)<0.001))"
+    "radiance*=source_horizon_visibility(-world_pos.z);"
     "result=vec4(radiance,1.0);"
     "vec4 old=previous_view_projection*"
     "vec4(world_pos+previous_world_offset,1.0);"
@@ -640,15 +739,8 @@ static const char display_vertex_source[] =
 /* Extract bright radiance before downsampling so small highlights survive
  * the quarter-resolution bloom pyramid. */
 static const char bloom_fragment_source[] =
-    "#version 330 core\n"
-    "in vec2 uv; out vec4 result; uniform sampler2D hdr_scene;"
-    "void main(){vec2 px=1.0/vec2(textureSize(hdr_scene,0));"
-    "vec3 glow=vec3(0.0);"
-    "for(int y=0;y<4;y++)for(int x=0;x<4;x++){"
-    "vec3 c=texture(hdr_scene,uv+(vec2(x,y)-1.5)*px).rgb;"
-    "float l=dot(c,vec3(0.2126,0.7152,0.0722));"
-    "glow+=c*max(l-1.0,0.0)/max(l,0.0001);}"
-    "result=vec4(glow/16.0,1.0);}";
+#include "csb_v22_bloom_glsl.inc"
+    ;
 /* Resolve the multiscale glow once per bloom texel rather than repeating
  * seven filtered samples for every display pixel. */
 static const char bloom_resolve_fragment_source[] =
@@ -668,17 +760,17 @@ static const char bloom_resolve_fragment_source[] =
 static const char contact_fragment_source[] =
     "#version 330 core\n"
     "in vec2 uv;out vec2 result;uniform sampler2D scene_depth;"
-    "uniform vec2 derivative_scale;"
+#include "csb_v22_post_glsl.inc"
 #include "csb_v22_contact_glsl.inc"
     "void main(){float center=texture(scene_depth,uv).r;"
-    "float scale=max(dot(abs(vec2(dFdx(center),dFdy(center))),derivative_scale),0.00005);"
-    "result=vec2(contact_occlusion(scene_depth,uv,center,scale),center);}";
+    "result=vec2(contact_occlusion(scene_depth,uv,center),center);}";
 static const char display_fragment_source[] =
     "#version 330 core\n"
     "in vec2 uv; out vec4 result; uniform sampler2D hdr_scene;\n"
     "uniform sampler2D motion_map,scene_depth,bloom_scene,contact_scene,focus_scene;"
     "uniform float use_contact_map;"
     "uniform float exposure,bloom_strength,motion_blur_strength,history_ready,contact_occlusion_strength;"
+    "uniform float hdr_headroom;"
     "uniform float dof_strength,dof_has_focus;"
     "uniform vec4 dof_projection_z;uniform float dof_pixels_per_unit;"
     "uniform vec2 jitter_delta_uv,display_extent;\n"
@@ -686,7 +778,7 @@ static const char display_fragment_source[] =
 #include "csb_v22_post_glsl.inc"
 #include "csb_v22_contact_glsl.inc"
     "void main(){vec2 sample_uv=vec2(uv.x,1.0-uv.y);"
-    "vec3 radiance=texture(hdr_scene,sample_uv).rgb;\n"
+    "vec3 radiance=post_spatial_resolve(hdr_scene,sample_uv,display_extent);\n"
     "if(motion_blur_strength>0.0&&history_ready>0.5){"
     "vec4 motion=texture(motion_map,sample_uv);"
     "if(motion.w>0.999){"
@@ -695,14 +787,18 @@ static const char display_fragment_source[] =
     "vec2 velocity=post_blur_velocity((-motion.xy-jitter_delta_uv)*"
     "motion_blur_strength,extent);"
     "if(length(velocity/px)>0.75){"
-    "float center_depth=texture(scene_depth,sample_uv).r;"
+    "ivec2 ds=textureSize(scene_depth,0);"
+    "ivec2 dc=clamp(ivec2(sample_uv*vec2(ds)),ivec2(0),ds-1);"
+    "float center_depth=texelFetch(scene_depth,dc,0).r;"
+    "vec2 slope=post_depth_plane(scene_depth,dc,ds,center_depth);"
     "vec3 total=radiance;float count=1.0;"
     "int taps=clamp(int(ceil(length(velocity/px)/2.0)),4,8);"
     "for(int k=1;k<=8;k++){if(k>taps)break;"
     "vec2 p=sample_uv-velocity*(float(k)/float(taps));"
     "if(all(greaterThanEqual(p,vec2(0.0)))&&all(lessThanEqual(p,vec2(1.0)))){"
-    "float sd=texture(scene_depth,p).r;"
-    "if(abs(sd-center_depth)<post_history_depth_tolerance(max(sd,center_depth))){"
+    "ivec2 sc=clamp(ivec2(p*vec2(ds)),ivec2(0),ds-1);"
+    "float sd=texelFetch(scene_depth,sc,0).r;"
+    "if(post_depth_matches(sd,center_depth,slope,vec2(sc-dc))){"
     "total+=texture(hdr_scene,p).rgb;count+=1.0;}}}"
     "radiance=total/count;}}}\n"
     /* Gather a depth-compatible disc using a bounded thin-lens
@@ -710,7 +806,9 @@ static const char display_fragment_source[] =
      "if(dof_strength>0.0&&dof_has_focus>0.5){"
     "float dof_focus_depth=texelFetch(focus_scene,ivec2(0),0).r;"
     "if(dof_focus_depth>=0.0){"
-    "float depth=texture(scene_depth,sample_uv).r;"
+    "ivec2 ds=textureSize(scene_depth,0);"
+    "ivec2 dc=clamp(ivec2(sample_uv*vec2(ds)),ivec2(0),ds-1);"
+    "float depth=texelFetch(scene_depth,dc,0).r;"
     "float distance_to_eye=dof_distance(depth,dof_projection_z);"
     "float focus=dof_distance(dof_focus_depth,dof_projection_z);"
     "float radius=min(post_dof_limit(display_extent.y),"
@@ -720,6 +818,7 @@ static const char display_fragment_source[] =
      * texel boundaries across GL contexts. */
     "radius=floor(radius*16.0+0.5)/16.0;"
     "if(radius>0.75){vec2 px=1.0/display_extent;"
+    "vec2 slope=post_depth_plane(scene_depth,dc,ds,depth);"
     "vec3 sum=radiance*2.0;float weight=2.0;"
     "int taps=radius>4.0?16:8;"
     "for(int k=0;k<16;k++){if(k>=taps)break;"
@@ -727,9 +826,9 @@ static const char display_fragment_source[] =
     "vec2 p=sample_uv+post_bokeh_offset(index)*px*radius;"
     "if(all(greaterThanEqual(p,vec2(0.0)))&&all(lessThanEqual(p,vec2(1.0)))){"
     /* Resolve exact texel-edge ties consistently. */
-    "float sd=texture(scene_depth,p+px*0.001).r;"
-    "float tolerance=post_history_depth_tolerance(max(sd,depth));"
-    "float w=1.0-smoothstep(tolerance*0.6,tolerance*2.4,abs(sd-depth));"
+    "ivec2 sc=clamp(ivec2((p+px*0.001)*vec2(ds)),ivec2(0),ds-1);"
+    "float sd=texelFetch(scene_depth,sc,0).r;"
+    "float w=post_depth_weight(sd,depth,slope,vec2(sc-dc));"
     "sum+=texture(hdr_scene,p).rgb*w;weight+=w;}}"
     "radiance=mix(radiance,sum/weight,smoothstep(0.75,1.5,radius));}}}\n"
     "if(contact_occlusion_strength>0.0){"
@@ -738,8 +837,8 @@ static const char display_fragment_source[] =
     "if(center<0.9999){float occlusion;"
     "if(use_contact_map>0.5){vec2 cached=texture(contact_scene,sample_uv).rg;"
     "if(abs(cached.y-center)<=min(0.0005,max(0.00005,scale*2.0)))occlusion=cached.x;"
-    "else occlusion=contact_occlusion(scene_depth,sample_uv,center,scale);}"
-    "else occlusion=contact_occlusion(scene_depth,sample_uv,center,scale);"
+    "else occlusion=contact_occlusion(scene_depth,sample_uv,center);}"
+    "else occlusion=contact_occlusion(scene_depth,sample_uv,center);"
     "radiance*=1.0-contact_occlusion_strength*occlusion*0.35;}}\n"
     "if(bloom_strength>0.0){"
     "radiance+=texture(bloom_scene,sample_uv).rgb*bloom_strength;}\n"
@@ -750,6 +849,16 @@ static const char display_fragment_source[] =
      * shades their decoded sRGB material in linear light and encodes the
      * tone-mapped display value with the matching sRGB transfer curve. */
     "mapped=clamp(mapped,0.0,1.0);"
+    /* SDL's linear HDR output accepts SDR-white-relative Rec.709 values.
+     * Preserve the SDR shoulder below white and recover bright highlights
+     * within the display's available headroom. The compositor owns PQ and
+     * the output gamut conversion. */
+    "if(hdr_headroom>0.0){float peak=max(max(radiance.r,radiance.g),radiance.b);"
+    "float room=hdr_headroom-1.0;float extra=room>0.0?"
+    "room*(1.0-exp(-max(peak-1.0,0.0)/room)):0.0;"
+    "float base=max(max(mapped.r,mapped.g),mapped.b);"
+    "if(base>0.00001)mapped*=min(hdr_headroom,base+extra)/base;"
+    "result=vec4(mapped,1.0);return;}"
     "vec3 low=12.92*mapped;"
     "vec3 high=1.055*pow(mapped,vec3(1.0/2.4))-0.055;"
     "result=vec4(mix(high,low,lessThanEqual(mapped,vec3(0.0031308))),1.0);}\n";
@@ -970,6 +1079,9 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     if (state->contact_program) glDeleteProgram(state->contact_program);
     if (state->focus_program) glDeleteProgram(state->focus_program);
     if (state->vbo) glDeleteBuffers(1, &state->vbo);
+    if (state->scene_vbo) glDeleteBuffers(1, &state->scene_vbo);
+    if (state->scene_vao) glDeleteVertexArrays(1, &state->scene_vao);
+    free(state->scene_vertices);
     if (state->index_buffer) glDeleteBuffers(1, &state->index_buffer);
     free(state->indexed_vertices);
     if (state->wall_ubo) glDeleteBuffers(1, &state->wall_ubo);
@@ -998,6 +1110,7 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     for (int i = 0; i < 2; ++i)
         if (state->temporal_color[i])
             glDeleteTextures(1, &state->temporal_color[i]);
+    if (state->hdr_display_color) glDeleteTextures(1, &state->hdr_display_color);
     if (state->display_color) glDeleteTextures(1, &state->display_color);
     if (state->bloom_color) glDeleteTextures(1, &state->bloom_color);
     if (state->bloom_resolve_color) glDeleteTextures(1, &state->bloom_resolve_color);
@@ -1116,12 +1229,14 @@ int csb_v22_gl_renderer_create_scaled(
     state->scene_height = csb_v22_scaled_dimension(height, scene_scale);
     state->exposure = 0.45f;
     state->source_specular_light = 1.0f;
+    state->source_fog_light = 1.0f;
     state->bloom_strength = 0.04f;
     state->reflection_blur = 1.0f;
     state->diffuse_ibl_strength = 1.0f;
     state->integrated_reflection = 1.0f;
     state->temporal_weight = 0.85f;
     state->contact_occlusion_strength = 0.3f;
+    state->floor_normal_filter = 1;
     state->volumetric_scattering = 1.0f;
     state->torch_shadow_radius = 0.04f;
     state->torch_actor_shadows = 1;
@@ -1175,6 +1290,24 @@ int csb_v22_gl_renderer_create_scaled(
                           CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float),
                           (void *)(5 * sizeof(float)));
     glEnableVertexAttribArray(2);
+    /* Scene geometry survives the dynamic actor, decal and relief uploads. */
+    glGenVertexArrays(1, &state->scene_vao);
+    glBindVertexArray(state->scene_vao);
+    glGenBuffers(1, &state->scene_vbo);
+    glBindBuffer(GL_ARRAY_BUFFER, state->scene_vbo);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE,
+                          CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float), NULL);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE,
+                          CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float),
+                          (void *)(3 * sizeof(float)));
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE,
+                          CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float),
+                          (void *)(5 * sizeof(float)));
+    glEnableVertexAttribArray(2);
+    glBindVertexArray(state->vao);
+    glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
     glGenTextures(12 + 2 * CSB_V22_GL_MAX_ACTORS, textures);
     state->albedo = textures[0];
     state->detail = textures[1];
@@ -1199,6 +1332,7 @@ int csb_v22_gl_renderer_create_scaled(
                    GL_RGBA, GL_UNSIGNED_BYTE, albedo_rgba,
                    GL_LINEAR, GL_CLAMP_TO_EDGE);
     csb_v22_ceiling_source_mean(albedo_rgba, state->ceiling_source_mean);
+    csb_v22_floor_source_mean(albedo_rgba, state->floor_source_mean);
     glActiveTexture(GL_TEXTURE1);
     upload_texture(state->detail, GL_RGBA8,
                    CSB_V22_F31_ATLAS_WIDTH, CSB_V22_F31_ATLAS_HEIGHT,
@@ -1623,6 +1757,7 @@ int csb_v22_gl_renderer_update_materials(
     restore_host_bindings(&host_bindings);
     if (upload_error != GL_NO_ERROR || glGetError() != GL_NO_ERROR) return 0;
     csb_v22_ceiling_source_mean(albedo_rgba, state->ceiling_source_mean);
+    csb_v22_floor_source_mean(albedo_rgba, state->floor_source_mean);
     if (cache_slot < 0) {
         for (cache_slot = 0; cache_slot < CSB_V22_ENV_CACHE_SLOTS;
              ++cache_slot)
@@ -1736,6 +1871,20 @@ int csb_v22_gl_renderer_set_source_specular_light(
         !isfinite(strength) || strength < 0.0f || strength > 1.0f) return 0;
     if (state->source_specular_light != strength) {
         state->source_specular_light = strength;
+        state->history_valid = 0;
+        state->jitter_index = 0;
+    }
+    return 1;
+}
+
+int csb_v22_gl_renderer_set_source_fog_light(
+    CSB_V22_GLRenderer *renderer, float strength)
+{
+    CSB_V22_GLState *state;
+    if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
+        !isfinite(strength) || strength < 0.0f || strength > 1.0f) return 0;
+    if (state->source_fog_light != strength) {
+        state->source_fog_light = strength;
         state->history_valid = 0;
         state->jitter_index = 0;
     }
@@ -1897,6 +2046,118 @@ int csb_v22_gl_renderer_set_contact_occlusion(
     return 1;
 }
 
+/* Allocate the linear display target only for an HDR presenter. The SDR
+ * attachment stays intact and is restored when HDR is disabled. */
+int csb_v22_gl_renderer_set_hdr_output(CSB_V22_GLRenderer *renderer, float headroom)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    GLint draw_fbo, read_fbo, texture, unpack;
+    GLuint previous, next;
+    int ok;
+    if (!state || !isfinite(headroom) ||
+        (headroom != 0.0f && (headroom < 1.0f || headroom > 16.0f))) return 0;
+    if (headroom == state->hdr_output_headroom) return 1;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw_fbo);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_fbo);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
+    glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpack);
+    previous = state->hdr_output_headroom > 0.0f
+        ? state->hdr_display_color : state->display_color;
+    if (headroom > 0.0f && !state->hdr_display_color) {
+        glGenTextures(1, &state->hdr_display_color);
+        glBindTexture(GL_TEXTURE_2D, state->hdr_display_color);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, state->width, state->height,
+                     0, GL_RGBA, GL_FLOAT, NULL);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    }
+    next = headroom > 0.0f ? state->hdr_display_color : state->display_color;
+    glBindFramebuffer(GL_FRAMEBUFFER, state->display_fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                           GL_TEXTURE_2D, next, 0);
+    ok = next && glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    if (glGetError() != GL_NO_ERROR) ok = 0;
+    if (!ok)
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                               GL_TEXTURE_2D, previous, 0);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)draw_fbo);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)read_fbo);
+    glBindTexture(GL_TEXTURE_2D, (GLuint)texture);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)unpack);
+    if (!ok) {
+        if (state->hdr_display_color && previous != state->hdr_display_color) {
+            glDeleteTextures(1, &state->hdr_display_color);
+            state->hdr_display_color = 0;
+        }
+        return 0;
+    }
+    state->hdr_output_headroom = headroom;
+    state->hdr_frame_valid = 0;
+    return 1;
+}
+
+/* Read the last successful linear HDR display frame. The display shader
+ * flips the source vertically, so GL's first read row is the top image row. */
+static int read_hdr(CSB_V22_GLRenderer *renderer, void *rgba, size_t count, GLenum type)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    GLint fbo, buffer, alignment, row_length, skip_rows, skip_pixels, swap_bytes;
+    size_t needed;
+    int ok;
+    if (!state || !rgba || !state->hdr_frame_valid ||
+        state->hdr_output_headroom <= 0.0f) return 0;
+    needed = (size_t)state->width * (size_t)state->height * 4u;
+    if (count < needed) return 0;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &fbo);
+    glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &buffer);
+    glGetIntegerv(GL_PACK_ALIGNMENT, &alignment);
+    glGetIntegerv(GL_PACK_ROW_LENGTH, &row_length);
+    glGetIntegerv(GL_PACK_SKIP_ROWS, &skip_rows);
+    glGetIntegerv(GL_PACK_SKIP_PIXELS, &skip_pixels);
+    glGetIntegerv(GL_PACK_SWAP_BYTES, &swap_bytes);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, state->display_fbo);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glPixelStorei(GL_PACK_ROW_LENGTH, 0);
+    glPixelStorei(GL_PACK_SKIP_ROWS, 0);
+    glPixelStorei(GL_PACK_SKIP_PIXELS, 0);
+    glPixelStorei(GL_PACK_SWAP_BYTES, GL_FALSE);
+    glReadPixels(0, 0, state->width, state->height, GL_RGBA, type, rgba);
+    ok = glGetError() == GL_NO_ERROR;
+    glPixelStorei(GL_PACK_ALIGNMENT, alignment);
+    glPixelStorei(GL_PACK_ROW_LENGTH, row_length);
+    glPixelStorei(GL_PACK_SKIP_ROWS, skip_rows);
+    glPixelStorei(GL_PACK_SKIP_PIXELS, skip_pixels);
+    glPixelStorei(GL_PACK_SWAP_BYTES, swap_bytes);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, (GLuint)buffer);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)fbo);
+    return ok;
+}
+
+int csb_v22_gl_renderer_read_hdr(CSB_V22_GLRenderer *renderer, float *rgba, size_t count)
+{
+    return read_hdr(renderer, rgba, count, GL_FLOAT);
+}
+
+int csb_v22_gl_renderer_read_hdr_half(CSB_V22_GLRenderer *renderer, uint16_t *rgba, size_t count)
+{
+    return read_hdr(renderer, rgba, count, GL_HALF_FLOAT);
+}
+
+int csb_v22_gl_renderer_set_floor_normal_filter(
+    CSB_V22_GLRenderer *renderer, int enabled)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    if (!state || (enabled != 0 && enabled != 1)) return 0;
+    state->floor_normal_filter = enabled;
+    state->history_valid = 0;
+    state->jitter_index = 0;
+    return 1;
+}
+
 static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
                                       const CSB_V22_GLActorDraw *actor,
                                       GLuint *detail_id)
@@ -1991,6 +2252,14 @@ uint64_t csb_v22_gl_renderer_actor_upload_count(
     return state ? state->actor_texture_uploads : 0;
 }
 
+uint64_t csb_v22_gl_renderer_scene_upload_count(
+    const CSB_V22_GLRenderer *renderer)
+{
+    const CSB_V22_GLState *state = renderer
+        ? (const CSB_V22_GLState *)renderer->state : NULL;
+    return state ? state->scene_uploads : 0;
+}
+
 static uint64_t hash_bytes(uint64_t hash, const void *bytes, size_t count)
 {
     const uint8_t *data = (const uint8_t *)bytes;
@@ -2054,9 +2323,14 @@ static float halton(unsigned int index, unsigned int base)
 static int creature_focus_candidates(const CSB_V22_GLActorDraw *actors, int count,
                                      const float vp[16], const float jitter[2],
                                      const float *bottoms, const float *tops,
-                                     int width, int height, float out[128][4])
+                                     int width, int height,
+                                     float out[CSB_V22_FOCUS_CAPACITY][4])
 {
     int written = 0;
+    int subjects = 0;
+    for (int a = 0; a < count; ++a)
+        if (actors[a].dof_subject) ++subjects;
+    int sample_budget = csb_v22_focus_samples_per_subject(subjects);
     for (int a = 0; a < count; ++a) {
         const CSB_V22_ActorPacket *packet = actors[a].packet;
         const float *vertices;
@@ -2075,7 +2349,7 @@ static int creature_focus_candidates(const CSB_V22_GLActorDraw *actors, int coun
                        v[2*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS+1])/3.0f;
             if (y >= low && y <= high) ++eligible;
         }
-        int samples = eligible < 8 ? eligible : 8;
+        int samples = eligible < sample_budget ? eligible : sample_budget;
         for (int i = 0; i+2 < packet->vertex_count && sample < samples; i += 3) {
             const float *v = vertices + i*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
             float y = (v[1]+v[CSB_V22_ACTOR_PACKET_VERTEX_FLOATS+1]+
@@ -2111,6 +2385,7 @@ static int creature_focus_candidates(const CSB_V22_GLActorDraw *actors, int coun
                 float dx = (uz*vy-vz*uy)/det, dy = (ux*vz-vx*uz)/det;
                 tolerance += 0.75f*(fabsf(dx)+fabsf(dy));
             }
+            if (written == CSB_V22_FOCUS_CAPACITY) return written;
             out[written][0] = x; out[written][1] = sy; out[written][2] = z;
             out[written][3] = fminf(tolerance, 0.0015f);
             ++written;
@@ -2170,6 +2445,40 @@ typedef struct CSB_V22_Submission {
     const CSB_V22_DrawWall *walls;
     int wall_count, max_vertices, max_walls;
 } CSB_V22_Submission;
+
+/* Exact comparison also supports callers that edit a packet in place.
+ * If the CPU copy cannot be allocated, upload without caching. */
+static int scene_vertices_match(const CSB_V22_GLState *state,
+                                const CSB_V22_Submission *packet)
+{
+    size_t bytes = (size_t)packet->vertex_count *
+        CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float);
+    return state->scene_vertex_bytes == bytes && state->scene_vertices &&
+        !memcmp(state->scene_vertices, packet->vertices, bytes);
+}
+
+static void upload_scene_vertices(CSB_V22_GLState *state,
+                                  const CSB_V22_Submission *packet, int matches,
+                                  uint64_t vertex_hash)
+{
+    size_t bytes = (size_t)packet->vertex_count *
+        CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float);
+    if (matches) return;
+    glBindBuffer(GL_ARRAY_BUFFER, state->scene_vbo);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)bytes, packet->vertices, GL_STATIC_DRAW);
+    ++state->scene_uploads;
+    if (state->scene_vertex_bytes != bytes || !state->scene_vertices) {
+        float *copy = (float *)realloc(state->scene_vertices, bytes);
+        if (!copy) {
+            state->scene_vertex_bytes = 0;
+            return;
+        }
+        state->scene_vertices = copy;
+    }
+    memcpy(state->scene_vertices, packet->vertices, bytes);
+    state->scene_vertex_bytes = bytes;
+    state->scene_vertex_hash = vertex_hash;
+}
 
 #include "csb_v22_front_frame.inc"
 
@@ -2277,6 +2586,13 @@ static const float native_grate[4] = {
     (CSB_V22_F31_GRATE_Y + 87.5f)/CSB_V22_F31_ATLAS_HEIGHT
 };
 
+static const float native_damaged_grate[4] = {
+    (CSB_V22_F31_DAMAGED_GRATE_X + 0.5f)/CSB_V22_F31_ATLAS_WIDTH,
+    (CSB_V22_F31_DAMAGED_GRATE_Y + 0.5f)/CSB_V22_F31_ATLAS_HEIGHT,
+    (CSB_V22_F31_DAMAGED_GRATE_X + 95.5f)/CSB_V22_F31_ATLAS_WIDTH,
+    (CSB_V22_F31_DAMAGED_GRATE_Y + 87.5f)/CSB_V22_F31_ATLAS_HEIGHT
+};
+
 static const float native_timber[4] = {
     (CSB_V22_F31_TIMBER_X + 0.5f)/CSB_V22_F31_ATLAS_WIDTH,
     (CSB_V22_F31_TIMBER_Y + 0.5f)/CSB_V22_F31_ATLAS_HEIGHT,
@@ -2316,7 +2632,11 @@ static void draw_door_relief(CSB_V22_GLState *state, const CSB_V22_Submission *p
         const DoorReliefFace *faces;
         size_t count;
         const float *rect;
-        if (a[3] == ra[0] && a[4] == ra[1]) {
+        /* F0111 can reflect a complete Ra panel on either axis.
+         * Reflect relief positions and normals, keeping the original
+         * texel coordinates and reversing winding for a single flip. */
+        const int flip_x = a[3] > c[3], flip_y = a[4] > c[4];
+        if (a[3] == ra[flip_x ? 2 : 0] && a[4] == ra[flip_y ? 3 : 1]) {
             rect = ra;
             points = ra_points;
             faces = ra_faces;
@@ -2337,23 +2657,29 @@ static void draw_door_relief(CSB_V22_GLState *state, const CSB_V22_Submission *p
             faces = grate_faces;
             count = sizeof(grate_faces)/sizeof(*faces);
         }
-        if (a[3] != rect[0] || a[4] != rect[1] ||
-            c[3] != rect[2] || c[4] != rect[3]) continue;
+        if ((rect != ra && (flip_x || flip_y)) ||
+            a[3] != rect[flip_x ? 2 : 0] || a[4] != rect[flip_y ? 3 : 1] ||
+            c[3] != rect[flip_x ? 0 : 2] || c[4] != rect[flip_y ? 1 : 3]) continue;
         const float w = CSB_V22_PROJECTION_A - CSB_V22_PROJECTION_B*a[2];
         for (size_t f = 0; f < count; ++f) {
             static const unsigned order[6] = {0,3,2,0,2,1};
             for (unsigned j = 0; j < 6; ++j) {
-                const float *p = points[faces[f].index[order[j]]];
+                const unsigned k = flip_x != flip_y ? 5-j : j;
+                const float *p = points[faces[f].index[order[k]]];
+                const float x = flip_x ? 1-p[0] : p[0];
+                const float y = flip_y ? 1-p[1] : p[1];
                 float *out = state->door_vertices + (6*f+j)*CSB_V22_DRAW_VERTEX_FLOATS;
                 /* Project relief onto the same mask along the eye ray. */
                 float scale = 1.0f - CSB_V22_PROJECTION_B*p[2]/w;
-                out[0] = (a[0] + (c[0]-a[0])*p[0])*scale;
+                out[0] = (a[0] + (c[0]-a[0])*x)*scale;
                 out[1] = CSB_V22_PROJECTION_EYE_Y +
-                    (a[1] + p[1] - CSB_V22_PROJECTION_EYE_Y)*scale;
+                    (a[1] + y - CSB_V22_PROJECTION_EYE_Y)*scale;
                 out[2] = a[2]+p[2];
                 out[3] = rect[0] + (rect[2]-rect[0])*p[0];
                 out[4] = rect[1] + (rect[3]-rect[1])*p[1];
                 memcpy(out+5, faces[f].normal, sizeof(faces[f].normal));
+                if (flip_x) out[5] = -out[5];
+                if (flip_y) out[6] = -out[6];
             }
         }
         glBufferData(GL_ARRAY_BUFFER, 6*count*CSB_V22_DRAW_VERTEX_FLOATS*sizeof(float),
@@ -2381,6 +2707,7 @@ static int draw_internal(
     float actor_shadow_bottoms[CSB_V22_GL_MAX_ACTORS];
     float focus_bottoms[CSB_V22_GL_MAX_ACTORS], focus_tops[CSB_V22_GL_MAX_ACTORS];
     float torch_lights[CSB_V22_GL_MAX_ACTORS * 4];
+    float torch_colors[CSB_V22_TORCH_MASK_LIGHTS * 3];
     uint32_t torch_wall_masks[CSB_V22_TORCH_MASK_LIGHTS][CSB_V22_TORCH_MASK_WORDS];
     float wall_segments[CSB_V22_WIDE_MAX_WALLS * 4];
     float wall_heights[CSB_V22_WIDE_MAX_WALLS * 2];
@@ -2395,6 +2722,8 @@ static int draw_internal(
     int wall_count = 0;
     int keyed = actor_count > 0;
     uint64_t signature = UINT64_C(14695981039346656037);
+    uint64_t vertex_hash;
+    int vertices_match;
     float jitter[2] = {0.0f, 0.0f};
     int temporal_index = 0;
     int decal_failed = 0;
@@ -2415,11 +2744,14 @@ static int draw_internal(
     GLint host_pack_row_length, host_pack_skip_rows, host_pack_skip_pixels;
     GLint host_unpack_row_length, host_unpack_skip_rows, host_unpack_skip_pixels;
     GLint host_pack_buffer, host_unpack_buffer;
+    if (renderer && renderer->state)
+        ((CSB_V22_GLState *)renderer->state)->hdr_frame_valid = 0;
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
         !packet || !packet->vertices || packet->vertex_count < 1 ||
         packet->vertex_count > packet->max_vertices || packet->wall_count < 0 ||
         packet->wall_count > packet->max_walls || (packet->wall_count && !packet->walls) ||
         !view_projection ||
+        (state->hdr_output_headroom > 0.0f && !state->shared_output) ||
         (!state->shared_output && (!output_rgba ||
          output_stride < state->width * 4 ||
          output_size < (size_t)output_stride * state->height)) ||
@@ -2514,6 +2846,8 @@ static int draw_internal(
             actor->metallic < 0 || actor->metallic > 1 || actor->metallic_bands > 15u ||
             actor->emissive_bands > 15u || !isfinite(actor->emissive_strength) ||
             actor->emissive_strength < 0 || actor->emissive_strength > 16 ||
+            !isfinite(actor->emissive_core) || actor->emissive_core < 0 ||
+            actor->emissive_core > 1 ||
             !isfinite(actor->torch_light_intensity) ||
             actor->torch_light_intensity < 0 || actor->torch_light_intensity > 4 ||
             (actor->detail_rgba && actor->detail_size < (size_t)actor->width * actor->height * 4u) ||
@@ -2524,11 +2858,25 @@ static int draw_internal(
             !csb_v22_actor_packet_vertices(actor->packet))
             return 0;
         for (i = 0; i < 3; ++i)
-            if (!isfinite(actor->torch_light_position[i])) return 0;
-        if (actor->torch_light_intensity > 0) {
+            if (!isfinite(actor->torch_light_position[i]) ||
+                !isfinite(actor->torch_light_color[i]) ||
+                actor->torch_light_color[i] < 0 || actor->torch_light_color[i] > 1)
+                return 0;
+        /* Torch uniforms have a separate 16-entry budget. */
+        if (actor->torch_light_intensity > 0 &&
+            torch_light_count < CSB_V22_TORCH_MASK_LIGHTS) {
             memcpy(&torch_lights[torch_light_count * 4],
                    actor->torch_light_position, 3 * sizeof(float));
             torch_lights[torch_light_count * 4 + 3] = actor->torch_light_intensity;
+            if (actor->torch_light_color[0] || actor->torch_light_color[1] ||
+                actor->torch_light_color[2])
+                memcpy(&torch_colors[torch_light_count * 3], actor->torch_light_color,
+                       3 * sizeof(float));
+            else {
+                torch_colors[torch_light_count * 3] = 1.0f;
+                torch_colors[torch_light_count * 3 + 1] = 0.36f;
+                torch_colors[torch_light_count * 3 + 2] = 0.08f;
+            }
             ++torch_light_count;
         }
         if (state->depth_of_field_strength > 0.0f && actor->dof_subject) {
@@ -2554,8 +2902,14 @@ static int draw_internal(
         }
         /* Use the grounded portion of the mesh, so an extended weapon
          * or arm does not enlarge the shadow under the feet. */
-        if (csb_v22_actor_contact_bounds(actor->packet,
-                &actor_contacts[contact_count * 4])) ++contact_count;
+        /* Reserve one slot per remaining actor. Only creature packets
+         * can use a spare slot for a second grounded foot. */
+        float *contact = &actor_contacts[contact_count * 4];
+        if (actor->dof_subject && contact_count + actor_count - actor_index <
+                CSB_V22_GL_MAX_ACTORS)
+            contact_count += csb_v22_actor_contact_patches(actor->packet, contact);
+        else
+            contact_count += csb_v22_actor_contact_bounds(actor->packet, contact);
         actor_order[actor_index] = actor_index;
         if (!actor->actor_key) keyed = 0;
     }
@@ -2564,6 +2918,14 @@ static int draw_internal(
             for (i = 0; i < actor_count; ++i) {
                 float bounds[5];
                 if (csb_v22_actor_shadow_bounds(actors[i].packet, bounds)) {
+                    /* Coincident proxies obscure the same part of a flame.
+                     * Counting them twice would darken the penumbra. */
+                    int j;
+                    for (j = 0; j < shadow_count; ++j)
+                        if (actor_shadow_bottoms[j] == bounds[4] &&
+                            !memcmp(&actor_shadows[j * 4], bounds, 4 * sizeof(float)))
+                            break;
+                    if (j < shadow_count) continue;
                     memcpy(&actor_shadows[shadow_count * 4], bounds, 4 * sizeof(float));
                     actor_shadow_bottoms[shadow_count++] = bounds[4];
                 }
@@ -2654,12 +3016,16 @@ static int draw_internal(
         for (actor_index = 1; actor_index < actor_count; ++actor_index)
             if (actors[actor_order[actor_index - 1]].actor_key ==
                 actors[actor_order[actor_index]].actor_key) return 0;
+    /* Reuse the digest only after exact comparison with the uploaded bytes.
+     * The temporal signature needs content identity even for mutable packets. */
+    vertices_match = scene_vertices_match(state, packet);
+    vertex_hash = vertices_match ? state->scene_vertex_hash :
+        hash_bytes(UINT64_C(14695981039346656037), packet->vertices,
+            (size_t)packet->vertex_count * CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float));
     if (state->temporal_aa) {
         signature = hash_bytes(signature, &packet->vertex_count,
                                sizeof(packet->vertex_count));
-        signature = hash_bytes(signature, packet->vertices,
-            (size_t)packet->vertex_count * CSB_V22_DRAW_VERTEX_FLOATS *
-            sizeof(float));
+        signature = hash_bytes(signature, &vertex_hash, sizeof(vertex_hash));
         signature = hash_bytes(signature, &actor_count,
                                sizeof(actor_count));
         signature = hash_bytes(signature, &decal_count, sizeof(decal_count));
@@ -2716,11 +3082,16 @@ static int draw_internal(
                                    sizeof(actor->metallic_bands));
             signature = hash_bytes(signature, &actor->emissive_bands,
                                    sizeof(actor->emissive_bands));
+            signature = hash_bytes(signature, &actor->emissive_core,
+                                   sizeof(actor->emissive_core));
             /* A live torch can vary its brightness between frames. Keep
              * temporal history for that continuous change. Switching the
              * light on or off still invalidates history. */
             int torch_active = actor->torch_light_intensity > 0.0f;
             signature = hash_bytes(signature, &torch_active, sizeof(torch_active));
+            if (torch_active)
+                signature = hash_bytes(signature, actor->torch_light_color,
+                                       sizeof(actor->torch_light_color));
             if (!torch_active)
                 signature = hash_bytes(signature, &actor->emissive_strength,
                                        sizeof(actor->emissive_strength));
@@ -2838,6 +3209,8 @@ static int draw_internal(
     glDepthRange(0.0, 1.0);
     glBindVertexArray(state->vao);
     glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
+    upload_scene_vertices(state, packet, vertices_match, vertex_hash);
+    glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
     /* The optional mirrored scene is drawn first. The normal pass then
      * samples its HDR color only on the chosen horizontal plane. */
     for (int planar_pass = state->planar_strength > 0.0f ? 1 : 0;
@@ -2853,11 +3226,6 @@ static int draw_internal(
         }
         pass_projection = mirrored_projection;
     }
-    glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
-    glBufferData(GL_ARRAY_BUFFER,
-                 (GLsizeiptr)packet->vertex_count *
-                     CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float),
-                 packet->vertices, GL_DYNAMIC_DRAW);
     glViewport(0, 0, planar_pass ? (state->width+1)/2 : state->scene_width,
                      planar_pass ? (state->height+1)/2 : state->scene_height);
     glBindFramebuffer(GL_FRAMEBUFFER, planar_pass ? state->planar_fbo : state->hdr_fbo);
@@ -2875,6 +3243,7 @@ static int draw_internal(
         glClearBufferfv(GL_COLOR, 1, invalid_motion);
     }
     glUseProgram(state->scene_program);
+    glUniform1i(glGetUniformLocation(state->scene_program, "rock_surface"), 0);
     glActiveTexture(GL_TEXTURE9);
     glBindTexture(GL_TEXTURE_2D, planar_pass ? 0 : state->planar_color);
     glUniform1i(glGetUniformLocation(state->scene_program, "planar_map"), 9);
@@ -2895,6 +3264,8 @@ static int draw_internal(
                 (float)state->scene_width, (float)state->scene_height);
     glUniform3fv(glGetUniformLocation(state->scene_program, "ceiling_source_mean"),
                  1, state->ceiling_source_mean);
+    glUniform3fv(glGetUniformLocation(state->scene_program, "floor_source_mean"),
+                 1, state->floor_source_mean);
     /* Atlas layout is shared with the F31 decoder. Texel-center bounds
      * prevent filtering into the adjacent atlas entries. */
     const float atlas_w = CSB_V22_F31_ATLAS_WIDTH;
@@ -2945,11 +3316,14 @@ static int draw_internal(
                 state->shared_anisotropy);
     glUniform1i(glGetUniformLocation(state->scene_program, "decal_mode"), 0);
     glUniform1i(glGetUniformLocation(state->scene_program, "source_mask"), 1);
+    glUniform1i(glGetUniformLocation(state->scene_program, "floor_normal_filter"),
+                state->floor_normal_filter);
     glUniform1i(glGetUniformLocation(state->scene_program, "actor_detail_mips"), 0);
     glUniform1f(glGetUniformLocation(state->scene_program, "material_metallic"), 0);
     glUniform1i(glGetUniformLocation(state->scene_program, "metallic_bands"), 0);
     glUniform1i(glGetUniformLocation(state->scene_program, "emissive_bands"), 0);
     glUniform1f(glGetUniformLocation(state->scene_program, "emissive_strength"), 0);
+    glUniform1f(glGetUniformLocation(state->scene_program, "emissive_core"), 0);
     glUniform1f(glGetUniformLocation(state->scene_program, "torch_shadow_radius"),
                 state->torch_shadow_radius);
     glUniform1i(glGetUniformLocation(state->scene_program, "torch_light_count"),
@@ -2957,6 +3331,9 @@ static int draw_internal(
     if (torch_light_count)
         glUniform4fv(glGetUniformLocation(state->scene_program, "torch_lights"),
                      torch_light_count, torch_lights);
+    if (torch_light_count)
+        glUniform3fv(glGetUniformLocation(state->scene_program, "torch_colors"),
+                     torch_light_count, torch_colors);
     if (torch_light_count)
         glUniform4uiv(glGetUniformLocation(state->scene_program, "torch_wall_masks"),
                       torch_light_count * 3, &torch_wall_masks[0][0]);
@@ -2978,12 +3355,23 @@ static int draw_internal(
     else {
         glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[3]"),
                      1, native_grate);
+        glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[4]"),
+                     1, native_damaged_grate);
         glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[5]"),
                      1, native_timber);
         glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[6]"),
                      1, native_riveted);
         glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[7]"),
                      1, native_ra);
+        const float y0=(CSB_V22_F31_DAMAGED_Y+0.5f)/CSB_V22_F31_ATLAS_HEIGHT;
+        const float y1=(CSB_V22_F31_DAMAGED_Y+87.5f)/CSB_V22_F31_ATLAS_HEIGHT;
+        const float damaged[3][4] = {
+            {native_timber[0], y0, native_timber[2], y1},
+            {native_riveted[0], y0, native_riveted[2], y1},
+            {native_ra[0], y0, native_ra[2], y1}
+        };
+        glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[8]"),
+                     3, &damaged[0][0]);
     }
     glUniform1f(glGetUniformLocation(state->scene_program,
                                     "atmosphere_density"),
@@ -2994,6 +3382,8 @@ static int draw_internal(
                 (float)state->environment_quarter_turn * 0.25f);
     glUniform1f(glGetUniformLocation(state->scene_program, "source_specular_light"),
                 state->source_specular_light);
+    glUniform1f(glGetUniformLocation(state->scene_program, "source_fog_light"),
+                state->source_fog_light);
     glUniform1i(glGetUniformLocation(state->scene_program, "hdr_lighting"),
                 state->hdr_lighting);
     glUniform1f(glGetUniformLocation(state->scene_program,
@@ -3033,7 +3423,10 @@ static int draw_internal(
                  state->history_valid ? state->previous_jitter : jitter);
     glUniform3f(glGetUniformLocation(state->scene_program,
                                     "previous_world_offset"), 0.0f, 0.0f, 0.0f);
+    glBindVertexArray(state->scene_vao);
     glDrawArrays(GL_TRIANGLES, 0, packet->vertex_count);
+    glBindVertexArray(state->vao);
+    glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
     draw_door_relief(state, packet);
     /* Reflect the same source decals as the primary scene. The planar
      * shader clips geometry at the water plane; the reflected depth buffer
@@ -3121,6 +3514,14 @@ static int draw_internal(
     for (actor_index = 0; actor_index < actor_count; ++actor_index) {
         const CSB_V22_GLActorDraw *actor = &actors[actor_index];
         GLuint actor_texture, actor_detail;
+        glUniform1i(glGetUniformLocation(state->scene_program, "rock_surface"),
+                    actor->rock_surface != 0);
+        if (actor->rock_surface) {
+            glUniform2fv(glGetUniformLocation(state->scene_program, "rock_origin"),
+                         1, actor->rock_origin);
+            glUniform3fv(glGetUniformLocation(state->scene_program, "rock_basis"),
+                         1, actor->rock_basis);
+        }
         /* Actor UVs address their own source texture, never the atlas. */
         glUniform1i(glGetUniformLocation(state->scene_program, "shared_enabled"), 0);
         glUniform1i(glGetUniformLocation(state->scene_program, "source_mask"), 0);
@@ -3135,6 +3536,8 @@ static int draw_internal(
                     (GLint)actor->emissive_bands);
         glUniform1f(glGetUniformLocation(state->scene_program, "emissive_strength"),
                     actor->emissive_strength);
+        glUniform1f(glGetUniformLocation(state->scene_program, "emissive_core"),
+                    actor->emissive_core);
         /* ReDMCSB DUNVIEW.C F0115:5319-5394 chooses the source actor
          * aspect. Use the same scene BRDF, depth and HDR target as walls. */
         glActiveTexture(GL_TEXTURE0);
@@ -3201,6 +3604,7 @@ static int draw_internal(
             glDrawArrays(GL_TRIANGLES, 0, actor->packet->vertex_count);
         }
     }
+    glUniform1i(glGetUniformLocation(state->scene_program, "rock_surface"), 0);
     /* The F0133 field is a transparent overlay above the scene. The
      * Modern plane is depth-tested after opaque actors and never writes
      * depth. Mirrored passes omit it to avoid unsupported transparency. */
@@ -3325,8 +3729,6 @@ static int draw_internal(
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, state->hdr_depth);
         glUniform1i(glGetUniformLocation(state->contact_program, "scene_depth"), 0);
-        glUniform2f(glGetUniformLocation(state->contact_program, "derivative_scale"),
-                    (float)cw/state->width, (float)ch/state->height);
         glDrawArrays(GL_TRIANGLES, 0, 3);
     }
     if (state->bloom_strength > 0.0f) {
@@ -3347,7 +3749,7 @@ static int draw_internal(
     }
     int focus_count = 0;
     if (state->depth_of_field_strength > 0.0f) {
-        float candidates[128][4];
+        float candidates[CSB_V22_FOCUS_CAPACITY][4];
         focus_count = creature_focus_candidates(actors, actor_count, view_projection,
             jitter, focus_bottoms, focus_tops, state->scene_width, state->scene_height,
             candidates);
@@ -3429,6 +3831,8 @@ static int draw_internal(
     glUniform1f(glGetUniformLocation(state->display_program,
                                     "bloom_strength"),
                 state->bloom_strength);
+    glUniform1f(glGetUniformLocation(state->display_program, "hdr_headroom"),
+                state->hdr_output_headroom);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     if (!(output_stride & 3))
         glPixelStorei(GL_PACK_ROW_LENGTH, output_stride / 4);
@@ -3503,6 +3907,7 @@ static int draw_internal(
         state->history_valid = 0;
         state->jitter_index = 0;
     }
+    state->hdr_frame_valid = !decal_failed && state->hdr_output_headroom > 0.0f;
     return !decal_failed;
 }
 
@@ -3634,7 +4039,7 @@ unsigned int csb_v22_gl_renderer_draw_wide_shared_with_field_layers(
         floors,floor_count,walls,clips,wall_count,fields,tele_rgba,flux_rgba,tick,
         projection,NULL,0,0);
     state->shared_output=previous_shared;
-    return drawn ? state->display_color : 0;
+    return drawn ? (state->hdr_output_headroom > 0.0f ? state->hdr_display_color : state->display_color) : 0;
 }
 
 unsigned int csb_v22_gl_renderer_draw_wide_shared_with_fields(
@@ -3652,7 +4057,7 @@ unsigned int csb_v22_gl_renderer_draw_wide_shared_with_fields(
     drawn=csb_v22_gl_renderer_draw_wide_with_fields(renderer,packet,actors,actor_count,
         floors,floor_count,walls,clips,wall_count,fields,field_rgba,tick,projection,NULL,0,0);
     state->shared_output=previous_shared;
-    return drawn ? state->display_color : 0;
+    return drawn ? (state->hdr_output_headroom > 0.0f ? state->hdr_display_color : state->display_color) : 0;
 }
 
 unsigned int csb_v22_gl_renderer_draw_wide_shared_with_clipped_decals(
@@ -3670,7 +4075,7 @@ unsigned int csb_v22_gl_renderer_draw_wide_shared_with_clipped_decals(
         actors, actor_count, floors, floor_count, walls, clips, wall_count,
         projection, NULL, 0, 0);
     state->shared_output = previous_shared;
-    return drawn ? state->display_color : 0;
+    return drawn ? (state->hdr_output_headroom > 0.0f ? state->hdr_display_color : state->display_color) : 0;
 }
 
 unsigned int csb_v22_gl_renderer_draw_wide_shared_with_decals(
@@ -3688,7 +4093,7 @@ unsigned int csb_v22_gl_renderer_draw_wide_shared_with_decals(
         actors, actor_count, floors, floor_count, walls, wall_count,
         projection, NULL, 0, 0);
     state->shared_output = previous_shared;
-    return drawn ? state->display_color : 0;
+    return drawn ? (state->hdr_output_headroom > 0.0f ? state->hdr_display_color : state->display_color) : 0;
 }
 
 unsigned int csb_v22_gl_renderer_draw_wide_shared_with_floor_decals(
@@ -3706,7 +4111,7 @@ unsigned int csb_v22_gl_renderer_draw_wide_shared_with_floor_decals(
         renderer, packet, actors, actor_count, decals, decal_count,
         projection, NULL, 0, 0);
     state->shared_output = previous_shared;
-    return drawn ? state->display_color : 0;
+    return drawn ? (state->hdr_output_headroom > 0.0f ? state->hdr_display_color : state->display_color) : 0;
 }
 
 unsigned int csb_v22_gl_renderer_draw_wide_shared(
@@ -3725,7 +4130,7 @@ unsigned int csb_v22_gl_renderer_draw_wide_shared(
     drawn = csb_v22_gl_renderer_draw_wide_with_actors(
         renderer, packet, actors, actor_count, projection, NULL, 0, 0);
     state->shared_output = previous_shared;
-    return drawn ? state->display_color : 0;
+    return drawn ? (state->hdr_output_headroom > 0.0f ? state->hdr_display_color : state->display_color) : 0;
 }
 
 int csb_v22_gl_renderer_draw_wide(
@@ -3788,5 +4193,6 @@ unsigned int csb_v22_gl_renderer_shared_output(CSB_V22_GLRenderer *renderer, int
     CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
     if (!state) return 0;
     state->shared_output = !!enabled;
-    return state->display_color;
+    return state->hdr_output_headroom > 0.0f
+        ? state->hdr_display_color : state->display_color;
 }

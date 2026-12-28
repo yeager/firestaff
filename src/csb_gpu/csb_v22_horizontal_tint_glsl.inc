@@ -48,9 +48,9 @@
 "return (a*wl.x*wl.y+b*wr.x*wl.y+c*wl.x*wr.y+d*wr.x*wr.y)/16.0;}\n"
 
 /* Cubic B-spline reconstruction keeps the first derivative continuous
- * across source texels when floor luminance drives the surface normal.
+ * across source texels when source data drives surface color or relief.
  * Pair four weights per axis into two linear samples. */
-"vec4 horizontal_floor_smooth_tint(sampler2D atlas,vec2 p,vec4 rect){"
+"vec4 source_cubic_tint(sampler2D atlas,vec2 p,vec4 rect){"
 "vec2 size=vec2(textureSize(atlas,0)),t=p*size-0.5;"
 "vec2 base=floor(t),f=fract(t),f2=f*f,f3=f2*f;"
 "vec2 w0=pow(1.0-f,vec2(3.0))/6.0;"

@@ -3,6 +3,8 @@
 #include <GL/gl.h>
 #include <SDL3/SDL.h>
 #include "csb_v22_gl_viewport.h"
+#include "csb_v22_gl_session.h"
+#include "csb_v22_half.h"
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_source_projection.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
@@ -10,9 +12,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 
 enum { W=704, H=216 };
 static uint8_t plain[W*H*4], decorated[sizeof(plain)], shared[sizeof(plain)];
+static float hdr[W*H*4];
+static uint16_t hdr_half[W*H*4];
+static uint16_t hdr_spans[W*H*4];
 static uint8_t layout[65536];
 
 static uint8_t *read_file(const char *path, size_t *size)
@@ -185,6 +191,97 @@ int main(int argc, char **argv)
     glBindTexture(GL_TEXTURE_2D,texture);
     glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
     if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
+    /* The panoramic target must retain extended highlights and reject short
+     * reads. Returning to SDR must invalidate the HDR attachment. */
+    if (!csb_v22_gl_viewport_set_hdr_output(&viewport,4.0f) ||
+        !csb_v22_gl_viewport_draw_wide_contents_shared(&viewport,&profile,runtime,
+            palette,projection,&shared_quads) ||
+        csb_v22_gl_viewport_read_hdr(&viewport,hdr,W*H*4-1) ||
+        !csb_v22_gl_viewport_read_hdr(&viewport,hdr,W*H*4)) FAIL();
+    {
+        float peak=0.0f;
+        for (size_t i=0;i<W*H*4u;++i) {
+            if (!isfinite(hdr[i]) || hdr[i]<0.0f || hdr[i]>4.01f) FAIL();
+            if (hdr[i]>peak) peak=hdr[i];
+        }
+        if (peak<=1.01f) FAIL();
+        printf("F31%s panoramic linear HDR peak %.3f\n",argv[4],peak);
+    }
+    if (!csb_v22_gl_viewport_set_hdr_output(&viewport,0.0f) ||
+        csb_v22_gl_viewport_read_hdr(&viewport,hdr,W*H*4)) FAIL();
+    {
+        CSB_V22_GLSession session={0};
+        int session_ok=csb_v22_gl_session_open_scaled(&session,W,H,1.0f,&profile,palette) &&
+            csb_v22_gl_session_set_hdr_output(&session,4.0f);
+        int timer_enabled=session_ok && csb_v22_gl_session_enable_wide_gpu_timer(&session);
+        session_ok=session_ok &&
+            csb_v22_gl_session_draw_wide(&session,&profile,runtime,palette,projection,&shared_quads) &&
+            csb_v22_gl_session_read_hdr(&session,hdr,W*H*4) &&
+            SDL_GL_GetCurrentContext()==context;
+        float peak=0.0f;
+        for (size_t i=0;session_ok && i<W*H*4u;++i) {
+            if (!isfinite(hdr[i]) || hdr[i]<0.0f || hdr[i]>4.01f) session_ok=0;
+            if (hdr[i]>peak) peak=hdr[i];
+        }
+        if (session_ok) {
+            session_ok=!csb_v22_gl_session_read_hdr_half(&session,hdr_half,W*H*4-1) &&
+                csb_v22_gl_session_read_hdr_half(&session,hdr_half,W*H*4);
+            for (size_t i=0;session_ok && i<W*H*4u;++i)
+                if (csb_v22_half_to_float(hdr_half[i])!=hdr[i]) session_ok=0;
+        }
+        if (session_ok) {
+            CSB_V22_WideHud hud;
+            CSB_V22_HudRect rects[CSB_V22_HUD_MAX_WORLD_RECTS];
+            uint8_t indices[320*200];
+            int n=0;
+            for (size_t i=0;i<sizeof(indices);++i) indices[i]=(uint8_t)(i*13u+i/320u*7u);
+            for (size_t i=0;i<W*H*4u;++i) hdr_spans[i]=0x7bffu;
+            session_ok=csb_v22_wide_hud_layout(W,H,33,&hud) &&
+                csb_v22_wide_hud_world_rects(&hud,rects,CSB_V22_HUD_MAX_WORLD_RECTS,&n) &&
+                !csb_v22_gl_session_read_hdr_half_spans(&session,hdr_spans,W*H*4-1,rects,n) &&
+                csb_v22_gl_session_read_hdr_half_spans(&session,hdr_spans,W*H*4,rects,n) &&
+                csb_v22_wide_hud_composite_hdr_half(&hud,indices,palette,hdr_half,W*H*4) &&
+                csb_v22_wide_hud_composite_hdr_half(&hud,indices,palette,hdr_spans,W*H*4) &&
+                !memcmp(hdr_half,hdr_spans,sizeof(hdr_half)) &&
+                SDL_GL_GetCurrentContext()==context;
+            printf("HDR world spans %d match full readback=%d\n",n,session_ok);
+        }
+        /* Adaptive HDR resizes only the scene. The full-size linear output
+         * remains readable after both a reduction and a restoration. */
+        for (int level=0;session_ok && level<2;++level) {
+            session_ok=csb_v22_gl_session_set_scene_scale(&session,level ? 1.0f : 0.70f) &&
+                csb_v22_gl_session_draw_wide(&session,&profile,runtime,palette,projection,&shared_quads) &&
+                csb_v22_gl_session_read_hdr(&session,hdr,W*H*4) &&
+                SDL_GL_GetCurrentContext()==context;
+            float resized_peak=0.0f;
+            for (size_t i=0;session_ok && i<W*H*4u;++i) {
+                if (!isfinite(hdr[i]) || hdr[i]<0.0f || hdr[i]>4.01f) session_ok=0;
+                if (hdr[i]>resized_peak) resized_peak=hdr[i];
+            }
+            /* A subpixel highlight can disappear at reduced resolution.
+             * Check the RGB image rather than requiring the same peak. */
+            int has_rgb=0;
+            for (size_t i=0;session_ok && i<W*H*4u;i+=4)
+                if (hdr[i]>0.01f || hdr[i+1]>0.01f || hdr[i+2]>0.01f) {
+                    has_rgb=1; break;
+                }
+            if (!has_rgb) session_ok=0;
+            printf("HDR resize level %d ok=%d peak=%.3f\n",level,session_ok,resized_peak);
+        }
+        if (session_ok && timer_enabled) {
+            double ms=0.0;
+            /* The readbacks complete earlier draws. A later draw polls the
+             * private query ring without waiting on the host context. */
+            int sample=csb_v22_gl_session_take_wide_gpu_ms(&session,&ms);
+            session_ok=(sample<0 || (sample==1 && isfinite(ms) && ms>0.0 && ms<1000.0)) &&
+                !csb_v22_gl_session_take_wide_gpu_ms(&session,&ms) &&
+                SDL_GL_GetCurrentContext()==context;
+            printf("HDR panoramic GPU timer status=%d ok=%d ms=%.3f\n",sample,session_ok,ms);
+        }
+        csb_v22_gl_session_close(&session);
+        if (!session_ok || peak<=1.01f || SDL_GL_GetCurrentContext()!=context) FAIL();
+        printf("F31%s private panoramic HDR session peak %.3f\n",argv[4],peak);
+    }
     /* Open fake walls fall through F0170's random floor selection.
      * Pits and teleporters only consult floor sensors, even with bit 3 set. */
     dungeon.map_floor_ornament_count[level]=1;

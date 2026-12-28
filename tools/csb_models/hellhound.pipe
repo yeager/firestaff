@@ -1,0 +1,120 @@
+# CSB C04 Hellhound. G0219:1631, M618+12 and G0243:683.
+# G596 and G598 turn the body obliquely. G597 looks right.
+# In G599 the haunches drop and the jaws rise over a jet of fire.
+attack = 0
+walk = 0
+rear = 0
+def pose(f,s,b,a) = a if attack else (s if walk else (b if rear else f))
+def oval(p,x,y,z) = icosphere(1,1) | scale(x,y,z) | move(p[0],p[1],p[2])
+def seed(p,x,y,z) = icosphere(1,0) | scale(x,y,z) | move(p[0],p[1],p[2])
+# Anchor the cross sections to the long axis of the rib cage.
+_yaw = pose(0.26,pi/2,2.64,0.25)
+def trunk(q,x,z) = (pose(-1,-4,2,-5)+q*sin(_yaw)+x*cos(_yaw),
+    x*sin(_yaw)-q*cos(_yaw),z+pose(5,1.7,-2,-7))
+def barrel(p,w,b,t) = [trunk(p,w*cos(a)*(1+0.07*sin(a)),(t+b+(t-b)*sin(a))/2)
+    for a in [i*pi/9 for i in range(18)]]
+_body = loft([[trunk(-42,0,40)],barrel(-39,9,30,50),barrel(-33,14,28,54),
+    barrel(-26,15,26,56),barrel(-19,14,27,55),barrel(-13,13,28,53),
+    barrel(-6,13,26,53),barrel(1,15,22,54),barrel(8,16,19,56),
+    barrel(15,17,21,58),barrel(22,16,22,59),barrel(28,14,28,59),
+    barrel(32,10,32,55),[trunk(35,0,45)]])
+def tail(p) = pose([(-12,33,49),(-18,38,53),(-22,37,48),(-25,33,43),(-30,29,42)],
+    [(-35,0,47),(-45,0,45),(-50,0,35),(-49,1,25),(-52,2,11)],
+    [(-17,-31,39),(-25,-36,38),(-26,-38,24),(-22,-36,10),(-27,-35,2)],
+    [(-12,33,38),(-26,34,41),(-27,30,53),(-22,29,60),(-21,28,63)])[p]
+_tail = tube(spline([tail(i) for i in range(5)],n=3),
+    [5.5,5.2,5,4.8,4.43,4,3.54,3.21,2.97,2.61,2.12,1.42,0.33],segs=8)
+# Forecarpus, hock and pad guides. The near forepaw extends in the
+# side view and the far paw is tucked beneath the ribs.
+def shoulder(i) = trunk(16 if i<2 else -26,(-1 if i%2==0 else 1)*(10 if i<2 else 9),39)
+def joint(i) = pose([(-6,-19,25),(15,-17,25),(-18,26,29),(-5,25,30)],
+    [(11,-10,24),(26,10,25),(-41,-10,25),(-27,10,27)],
+    [(16,21,23),(5,26,24),(-7,-27,20),(-18,-29,22)],
+    [(-7,-19,21),(11,-18,25),(-20,26,21),(-5,24,20)])[i]
+def wrist(i) = pose([(-2,-24,8),(20,-23,8),(-17,20,19),(-6,17,18)],
+    [(15,-10,7),(37,10,11),(-42,-10,13),(-17,10,16)],
+    [(28,23,18),(7,22,18),(-7,-35,8),(-25,-32,17)],
+    [(-5,-28,14),(17,-27,18),(-18,20,10),(-6,20,19)])[i]
+def paw(i) = pose([(1,-28,3.3),(22,-28,4),(-15,17,18),(-4,15,18)],
+    [(17,-10,3),(43,10,6),(-32,-10,6),(-12,10,13)],
+    [(32,21,14),(8,20,17),(-6,-31,3),(-22,-29,13)],
+    [(-7,-31,13),(21,-28,13),(-16,17,6),(-3,15,16)])[i]
+def leg(i) = tube(spline([shoulder(i),joint(i),wrist(i),paw(i)],n=3),
+    [7.6,8.35,7.4,5.95,4.75,4.24,3.8,3.8,3.7,3.4],segs=8)
+def pad(i) = oval(paw(i),5.24+walk,5,3.22)
+def toe(i,j) = seed((paw(i)[0]+3*j*(1-walk)+3.6*walk,
+    paw(i)[1]+3*j*walk-2.8*(1-walk),paw(i)[2]-0.73),2.16,2.54,1.96)
+# The rear view still exposes the right profile of the muzzle.
+def skull(k) = k | rot(pose(3,-2,-8,0),0,pose(3,90,81,1))
+    | move(pose(13,30,18,3),pose(-36,0,30,-36),pose(38,49,51,55))
+def row(y,x,b,t) = [(x*cos(a),y,(t+b+(t-b)*sin(a))/2) for a in [i*pi/8 for i in range(16)]]
+_head = loft([[(0,13,-2)],row(10,9,-14,8),row(5,13,-17,11),row(0,14,-15,11),
+    row(-5,12,-13,8),row(-10,10,-10,4),row(-15,9,-10,0),
+    row(-20,7,-9,-2),[(0,-21,-5)]])
+_jaw = loft([[(0,0,-10)],row(-3,11,-19,-10),row(-8,10,-22,-13),
+    row(-14,9,-21,-16),row(-19,7,-19,-14),[(0,-21,-15)]])
+def ear(s) = tube([(9*s,3,4),(10*s,4,9-3*attack),((12+2*attack)*s,6,13-5.5*attack),((14+3*attack)*s,8,16-5.8*attack)],
+    [5.1,4.6,2.52,0.42],segs=10)
+def brow(s) = tube([(1*s,-9,4),(5*s,-9.6,3.54),(10*s,-6,5.5),(13*s,-1,5)],
+    [1.32,2.2,2.5,0.7],segs=9)
+def cheek(s) = tube([(11*s,-2,2),(11*s,-4,-4),(10*s,-6,-10),(9*s,-1,-16)],
+    [1.65,2.78,2.96,0.4],segs=9)
+def tusk(s) = tube([(7*s,-16,-8),(7.7*s,-16.3,-10.9),
+    (7.4*s,-16.8,-13.1),(6.4*s,-17,-15)],[1.68,1.22,0.86,0.13],segs=8)
+def tooth(j) = cone(0.13,0.95,2.7,segs=6) | move(2.2*j,-18.95+0.1*j*j,-10.1)
+def sidefang(i) = cone(0.1,1.07,3.3,segs=6) | move(-10.2+0.29*i,-5-2.51*i,-10.65)
+def lower(s) = tube([(s*5,-19,-17),(s*5.2,-19.8,-15.6),(s*5.3,-19.6,-14)],
+    [1.24,0.86,0.14],segs=7)
+def hackle(p,s) = tube([trunk(p+3,6*s,51),trunk(p,7*s,55),
+    trunk(p-4,9*s,56+2*sin(p)),trunk(p-9,11*s,54+2*sin(p))],
+    [2.4,2.9,1.68,0.13],segs=6)
+def ruff(s,j) = skull(tube([(s*9,2,7-4*j),(s*13,1,6-4*j),
+    (s*(15+1.4*sin(j)),4,4-4*j),(s*(17-j),8,2-4*j)],
+    [2.3,3.14,2.4,0.21],segs=6))
+# G599 has a white core, yellow stream and red tongues spreading
+# across the foreground. Anchor the three layers between the fangs.
+def jet(x,y,z,r) = tube([(3,-54,45),(3+0.27*x,-59-y,34),
+    (3+0.57*x,-65-y,25),(3+0.86*x+1.6*sin(x),-70-y,22+1.2*cos(x)),
+    (3+x-1.6*cos(x),-72-y,0.54*z+9.4),(3+x+1.6*sin(x),-74-y,z)],
+    [2.62,0.73*r,r,0.85*r,0.42*r,0.17],segs=7)
+def tongue(i) = tube([(3,-57,41),(3+1.12*i,-63,31),
+    (3+2.4*i,-69,24+2*cos(i)),(4+2.95*i+sin(i),-71,18+3.2*sin(2*i)),
+    (4+3.08*i-1.7*cos(i),-72,12+3*sin(2*i)),
+    (4+3.36*i+1.6*sin(i),-74,8+7.7*cos(i*2.7))],
+    [1,1.98,2.89,2.34,1.27,0.17],segs=5)
+# Flame tips break away from the core in G599. Let the red margins
+# curl in front of the brighter stream to interrupt its outline.
+def lick(i) = tube([(3+2.3*i,-68,24),(4+2.45*i,-74,21+3*sin(i)),
+    (4+3.13*i,-78,14+4*sin(2*i)),(3+2.85*i,-80,10+6*cos(1.7*i))],
+    [1.32,1.75,0.87,0.18],segs=5)
+coat = join(_body,_tail,[leg(i) for i in range(4)],
+    [pad(i) for i in range(4)],skull(_head),skull(_jaw),
+    [skull(ear(s)) for s in (-1,1)], [ruff(s,j) for s in (-1,1) for j in range(5)],
+    [hackle(p,s) for s in (-1,1) for p in (13,19,25)]) | mat("coat",color="#141216")
+# Separate the shoulder, ribs and folded hock with tapered tendons.
+def tendon(i,t) = ((1-t)*joint(i)[0]+t*wrist(i)[0]+(1.5 if i%2 else -1.5),
+    (1-t)*joint(i)[1]+t*wrist(i)[1]-3.82,
+    (1-t)*joint(i)[2]+t*wrist(i)[2])
+def lock(q,x,s) = tube([trunk(q,12*s,49),trunk(q-3,14.4*s,45+x),
+    trunk(q-6,15.7*s,43+x),trunk(q-10,15.5*s,40+x)],
+    [0.87,1.38,1.14,0.12],segs=6)
+ash = join([tube([tendon(i,t) for t in (0.03,0.29,0.55,0.79)],
+    [0.31,1.51,1.01,0.19],segs=6) for i in range(4)],
+    [lock(q,x,s) for s in (-1,1) for (q,x) in ((-16,3),(-19,0),(-22,-5),(17,5),(21,1),(24,-4))],
+    [skull(cheek(s)) for s in (-1,1)],[skull(brow(s)) for s in (-1,1)],
+    [toe(i,j) for i in range(4) for j in (-1,0,1)],
+    skull(oval((0,-20,-4.2),5.6,2.32,2.38))) | mat("ash",color="#494949")
+mane = join([ruff(s,j) for s in (-1,1) for j in (0.5,2.5,4.5)],
+    [hackle(p,s) for p in (10,16,22) for s in (-1,1)]) | mat("mane",color="#494949")
+ivory = join([skull(tusk(s)) for s in (-1,1)],[skull(tooth(j)) for j in range(-2,3)],
+    [skull(lower(s)) for s in (-1,1)],[skull(sidefang(i)) for i in range(5)]) | mat("ivory",color="#ffffff")
+_eyes = join([skull(oval((s*(7+6.6*walk),-8.8+6.4*walk-2.25*rear,1.4),2.8,2.1,1.7)) for s in (-1,1)])
+_pupils = join([skull(seed((s*(7+9.3*walk),-10.76+7.56*walk-1.6*rear,1.49),1.82 if walk else 0.94,1.63,1.03)) for s in (-1,1)])
+red = (join(_eyes,[tongue(i) for i in range(-5,6)],
+    [lick(i) for i in (-4,-3,1,3,5)]) if attack else _eyes) | mat("red",color="#ff0000")
+yellow = (join(_pupils,[jet(i,2,10+4.4*sin(i),4.12) for i in (-8,-4,1,5,9)]) if attack else _pupils) | mat("yellow",color="#ffff00")
+spark = (join(jet(-1.6,5,15,3.26),jet(3.2,5,11,2.91)) if attack else
+    skull(oval((0,-18,-9),2.54,1.3,1.31))) | mat("spark",color="#ffffff")
+# G599 has a single darker fleck at the edge of the flame.
+ember = (seed((11.3,-72,26),0.93,1.5,0.93) if attack else
+    skull(seed((0,-20,-4.1),1.1,2.48,1.1))) | mat("ember",color="#934627")

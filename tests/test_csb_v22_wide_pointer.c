@@ -70,8 +70,13 @@ static void check_size(int width, int height, int viewport_y)
     }
     /* Full display HUD wins even outside a smaller world viewport. */
     world = (CSB_V22_PickViewport){10, 10, width/2, height/2};
-    assert(csb_v22_wide_pointer_route(&hud, &world, width-1, height-1, projection, &hit) ==
-           CSB_V22_POINTER_HUD);
+    assert(csb_v22_wide_pointer_route(&hud, &world, width-1, hud.destination[2].height-1,
+                                      projection, &hit) == CSB_V22_POINTER_HUD);
+    assert(csb_v22_wide_pointer_route(&hud, &world, hud.destination[1].width-1,
+                                      height-1, projection, &hit) == CSB_V22_POINTER_HUD);
+    if (hud.source[0].height == 33 && width > hud.destination[1].width)
+        assert(csb_v22_wide_pointer_route(&hud, &world, width-1, height-1,
+                                          projection, &hit) == CSB_V22_POINTER_OUTSIDE);
     assert(csb_v22_wide_pointer_route(&hud, &world, 0, hud.destination[0].height,
                                       projection, &hit) == CSB_V22_POINTER_OUTSIDE);
     assert(csb_v22_source_projection(world.width, world.height, projection));

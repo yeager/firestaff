@@ -3622,6 +3622,7 @@ int DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(const M11_GameViewS
 /* PC34 F0070 owns the native cursor independently of the object hand. */
 int M11_GameView_HasFormationCursor(const M11_GameViewState* state);
 int M11_GameView_CsbAtariCursorReady(const M11_GameViewState* state);
+int M11_GameView_CsbFmtownsCursorReady(const M11_GameViewState* state);
 void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
                                        unsigned char* framebuffer,
                                        int framebufferWidth,

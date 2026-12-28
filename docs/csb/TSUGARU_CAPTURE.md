@@ -287,3 +287,188 @@ registered route viewport test retains the five raster digests and
 recreates the poses using camera overrides. It does not replay the
 movement timing or establish Modern shading parity. Captures and RAM
 dumps remain private.
+
+## Slogar and the Rockpile stairs
+
+The original F31 prison starts on map 0 at (9,0) facing south. Its
+creature groups are all on map 1. The F31E run restored a paused Tsugaru
+state at the prison entrance. Both native runs started through the Game
+menu and C200 entrance with the original F31E or F31J archive.
+
+1. Move forward six times, strafe left three times, move forward once,
+   strafe left twice, back up once and strafe left three times. Turn left
+   to face the portcullis at (17,6) east.
+2. Back up three times, strafe left three times, advance twice and strafe
+   left once. Click the portrait at (16,2) east and choose Resurrect.
+3. With Slogar as leader, strafe right once, back up twice, strafe right
+   three times and advance three times. Click the wall button at (17,6)
+   east and wait for the door to rise.
+4. Advance twice to (19,6) east. Strafe right onto the stairs. The party
+   arrives on map 1 at (18,4) south facing group 0x1007 at (18,5).
+
+The F31E emulator screenshots and RAM dumps used one paused checkpoint
+after each movement, turn, portrait click, resurrection, button click and
+door wait. An exploratory button click and blocked moves before recruitment
+did not change the pose and were excluded. All 42 direction/X/Y triples matched
+both M11 replays. The replays waited for movement gates, used 20 idle ticks
+for the door and left combat to the runtime. No group, position or attack
+was injected. Emulator timing and native tick numbers are independent.
+
+The private Modern probe drew the central 640 by 400 GL viewport from the
+M11 runtime with live dungeon registers at the door, mirror, door activation,
+wait, two advances, descent and each of 20 subsequent idle ticks. This
+checks rendering of natural runtime states independently of full-screen
+HUD and overlay composition. The original capture showed red attack arcs
+in darkness. Draw acceptance alone cannot establish their visibility.
+
+### Wide mirror check
+
+Replay the same route through the wide GL viewport with shared PBR maps
+and HDR lighting. At (17,6) east the door button is visible on the right.
+At (16,2) east the original shows Slogar inside the cyan mirror. Check
+the portrait before clicking and the empty frame after resurrection at
+the same pose. The previous renderer showed the empty frame both times.
+
+In F31E and F31J the portrait was the only change among 26 matched wide
+frames. The additional post-resurrection frame matched the previous empty
+mirror exactly. The face looked slightly brighter than in Tsugaru. This
+comparison covers the dungeon viewport independently of the HUD.
+
+### Wide message area check
+
+Draw M11's 320 by 200 indexed game page at the first door, Slogar's
+mirror, after resurrection, on activating the door and on reaching the
+stairs. Present each through the wide SDL path at 960 by 540. The
+English instruction about saving the game crosses column 224. Moving
+the last 96 columns to the right panel used to insert a 96-display-pixel
+gap in the line at this resolution.
+
+With shared PBR maps and HDR lighting, all five English frames matched
+the page's bottom 31 rows across the entire 864 by 84 message strip.
+Use source x = floor(x × 320 / 864) and y = 169 + floor(y × 31 / 84)
+relative to the strip. The Japanese frames were unchanged. The initial
+standalone probe lacked the Towns font, so those blank indexed pages
+could establish only that the layout change left F31J unchanged.
+
+### Japanese message visibility
+
+Start Tsugaru from the original disc, select the Japanese game and enter
+the prison. Follow the route above through Slogar's resurrection. For the
+native replay, supply the local Towns font through
+`FIRESTAFF_FMTOWNS_FONT_ROM` if no font host is already bound. The F31J
+glyph resolver leaves unavailable Japanese glyphs black. A fast replay
+can retain the opening instructions all the way to the mirror. To check
+the expired state, wait 75 native idle ticks before the final left strafe
+to (17,6). The message timer is 70 ticks. No timer or party state was
+written directly.
+
+All 28 direction/X/Y samples through resurrection agreed between the
+Japanese emulator and native replays. In the 640 by 480 Tsugaru captures,
+sample every second pixel from (0,374) to recover C015 at (0,167) in
+the 320 by 200 page. The 224 by 33 glyph masks matched at four points.
+
+| Map 0 pose | C015 result | Lit pixels |
+| --- | --- | ---: |
+| (9,6) south | Two instruction rows | 1,275 |
+| (17,6) east | Expired | 0 |
+| (16,2) east | Expired before portrait selection | 0 |
+| (16,2) east | Slogar resurrected | 441 |
+
+The white instruction pixels matched exactly. Resurrection green was
+219 on the native page and 221 in Tsugaru. At 960 by 540 the entire
+605 by 89 message strip at (0,451) matched nearest scaling of the native
+page in all four SDL readbacks. This compares visible and expired states
+without asserting that either replay reached them at the same time.
+
+### Landing visibility check
+
+The original F31E attack capture contained red arcs. Before the landing
+change the accepted LIGHT5 attack and rest frames were identical. A
+private flat-floor diagnostic isolated the upward steps as the occluder.
+The final renderer keeps the floor and ceiling and places the treads and
+risers along the two edges. G114 and the C696 zone origins agreed across
+both editions.
+
+In each native replay, count pixels with red more than 20 above green
+in the unmodified 640 by 400 readback. The count was zero at tick 68,
+4,112 at tick 70 with attacks on both sides, 2,056 at tick 74 with one
+remaining attack and zero at tick 87. The six pre-descent samples stayed
+byte-identical. These are local RadeonSI observations, not portable pixel
+thresholds. Visual review confirmed the opening and both attacks. The
+Modern arcs are thinner and less branched, with weaker amber highlights.
+The brighter landing also showed side seams. The probe did not measure
+real-time presentation or align combat timing with Tsugaru.
+
+### Rockpile horizon at D4
+
+At map 1 (18,4) south, the three central lanes are open through D3.
+In both F31E and F31J the squares at (17,8), (18,8) and (19,8) are
+walls with raw value 0x00. They are four squares ahead (D4).
+ReDMCSB `DUNVIEW.C` F0128 lines 8468–8477 calls F0115 for the D4
+contents. The square drawing sequence starts at D3 on lines 8478–8499.
+The wide mesh emits zero wall faces for those D4 squares. The isolated
+narrow mesh emits four per square, making masonry visible above the
+Rockpiles in the older preview.
+
+To check the horizon, sample the F31E 224 by 136 viewport from the
+640 by 480 Tsugaru capture at (0,106) with a two-pixel stride on both
+axes. Compare the central strip above the Rockpiles. For Modern, scale
+by the image height divided by 136, center horizontally and round each
+edge to the nearest pixel. The table uses inclusive coordinates. Count
+a pixel as black only when all three RGB channels are zero.
+
+| Capture | Columns | Rows | Black pixels / samples |
+| --- | --- | --- | ---: |
+| Tsugaru arrival during attack | 72–151 | 30–51 | 1,760 / 1,760 |
+| Tsugaru later at rest | 72–151 | 30–51 | 1,760 / 1,760 |
+| Wide SDL with PBR and HDR lighting, 960 by 540 | 321–638 | 119–205 | 27,666 / 27,666 |
+| Earlier narrow preview, 1792 by 1088 | 576–1215 | 240–415 | 0 / 112,640 |
+
+Use the wide presentation path when reviewing this horizon. The narrow
+preview remains useful for stair and creature detail. These samples
+check the distant wall at one pose independently of attack timing.
+
+### Shared materials and stair edge coverage
+
+The first manual route build used source materials. For a build without
+a compiled source directory, set the following overrides from the project
+root before opening the viewport.
+
+```sh
+export FIRESTAFF_CSB_PBR_DIR="$PWD/assets-v2/environment/shared-dungeon-pbr-v1/maps"
+export FIRESTAFF_CSB_HDRI="$PWD/assets-v2/environment/shared-dungeon-hdri-v1/dungeon-light.pfm"
+```
+
+On the second run the PFM loader succeeded. All three texture arrays
+passed `glIsTexture` and the scene shader's `shared_enabled` uniform was
+one during the environment pass in all 27 draws per edition. Both native
+replays retained the 42 recorded poses and the LIGHT5 attack counts.
+
+To check the stair silhouette, decode G114 with index 10 transparent
+as in F0104/F0105. Reflect its right copy and sample both at pixel
+centers with the native vertical scale and symmetric horizontal crop.
+The masks were identical in F31E and F31J. For the English arrival
+at tick 67, compare the 640 by 400 readback against a diagnostic run
+with just the floor and ceiling on the landing. Count a pixel as
+covered if any RGB channel changed by more than 30. The intersection
+over union with the original stair mask rose from 0.51 to 0.93 after
+tapering the edges. This measures the footprint, with small differences
+from shading and threshold choice. The three steps approximate the
+outline and the middle band remains slightly heavy.
+
+## Current prison entrance comparison
+
+The Modern pose probe was rebuilt and rendered at level 0 (9,0), south,
+at 896x544. The existing F31E Tsugaru entrance capture was cropped to
+(0,106)-(448,378) and doubled with nearest-neighbor sampling for review.
+The comparison uses the same camera placement. The probe does not advance
+the game clock.
+
+In the left-wall crop (0,60)-(120,350), mean RGB was 165.44/165.44/165.44
+for the original and 198.47/197.18/196.11 for Modern. The ceiling crop
+(300,0)-(550,60) measured 163.52/163.52/163.52 and
+147.16/147.24/147.51. The floor crop (300,400)-(550,530) measured
+166.74/166.74/166.74 and 142.95/141.18/138.66. These are display-space
+averages of different rendering styles. They identify remaining lighting
+and material differences and do not establish frame-by-frame parity.
+Keep the captures and comparison outside Git.

@@ -21,7 +21,7 @@ int main(void)
                 palette, rgba, sizeof(rgba), NULL, 0, 0, 0, mesh));
             assert(mesh->quad_count > 100 &&
                    mesh->quad_count <= CSB_V22_MUMMY_MESH_MAX_QUADS);
-            assert(mesh->smooth_normals == (types[t] == 10));
+            assert(mesh->smooth_normals == (types[t] == 10 || types[t] == 18));
             for (int i = 0; i < CSB_V22_BOB_TEXTURE_WIDTH *
                                 CSB_V22_BOB_TEXTURE_HEIGHT; ++i)
                 assert(rgba[4*i+3] == 255);
@@ -64,6 +64,66 @@ int main(void)
     assert(csb_v22_bob_creature_build(18, 2, 1, palette, rgba,
                                       sizeof(rgba), NULL, 0, 0, 0, mesh));
     assert(memcmp(mesh, previous, sizeof(*mesh)) != 0);
+    /* The F31 mask must retain single clear texels within the shroud. */
+    uint8_t shroud[64*83*4] = {0};
+    uint8_t *eye = shroud + (16*64+32)*4;
+    eye[0] = 224;
+    eye[3] = 255;
+    assert(csb_v22_bob_creature_build(19, 2, 0, palette, rgba,
+                                      sizeof(rgba), shroud, 64, 83, 0, previous));
+    assert(previous->smooth_normals);
+    size_t pixel = ((16+6)*144 + 72)*4;
+    assert(!memcmp(rgba + pixel, eye, 4) && !memcmp(rgba + pixel+4, eye, 4));
+    assert(!rgba[pixel-1] && !rgba[pixel+11]);
+    assert(!csb_v22_bob_creature_build(19, 2, 0, palette, rgba,
+                                       sizeof(rgba), shroud, 64, 82, 0, mesh));
+    assert(!csb_v22_bob_creature_build(19, 1, 0, palette, rgba,
+                                       sizeof(rgba), shroud, 64, 83, 0, mesh));
+    assert(!csb_v22_bob_creature_build(19, 0, 0, palette, rgba,
+                                       sizeof(rgba), shroud, 3, 3, 0, mesh));
+    assert(!csb_v22_bob_zytaz_detail(NULL, sizeof(rgba)));
+    assert(!csb_v22_bob_zytaz_detail(rgba, sizeof(rgba)-1));
+    assert(csb_v22_bob_zytaz_detail(rgba, sizeof(rgba)));
+    assert(rgba[pixel+3] < 60 && rgba[pixel+2] == 255);
+    assert(rgba[3] > 150 && rgba[2] >= 252 && rgba[4] != rgba[0]);
+    /* F0115:5465-5468 reflects the C19 side and both frontal poses. */
+    for (int pose = 0; pose < 6; ++pose) {
+        int type = pose < 2 ? 18 : pose == 2 ? 10 : 19;
+        int attack = pose == 1 || pose == 2 || pose == 5;
+        int delta = pose == 4 ? 3 : 2;
+        const uint8_t *source = type == 19 ? shroud : NULL;
+        int width = pose == 4 ? 61 : 64;
+        assert(csb_v22_bob_creature_build(type, delta, attack, palette, rgba,
+                                          sizeof(rgba), source, width, 83, 0, previous));
+        assert(csb_v22_bob_creature_build(type, delta == 3 ? 1 : delta, attack,
+                                          palette, rgba, sizeof(rgba), source, width, 83, 1, mesh));
+        assert(mesh->quad_count == previous->quad_count);
+        for (int i = 0; i < mesh->quad_count; ++i) {
+            const CSB_V22_MummyMeshQuad *p = &previous->quads[i], *q = &mesh->quads[i];
+            const CSB_V22_MummyMeshVertex *v = q->vertices;
+            assert(q->normal[0] == -p->normal[0]);
+            assert(q->normal[1] == p->normal[1] && q->normal[2] == p->normal[2]);
+            /* A reflection reverses winding. Check the first triangle
+             * remains front-facing, including packed triangle records. */
+            float ax = v[1].x-v[0].x, ay = v[1].y-v[0].y, az = v[1].z-v[0].z;
+            float bx = v[2].x-v[0].x, by = v[2].y-v[0].y, bz = v[2].z-v[0].z;
+            assert((ay*bz-az*by)*q->normal[0] + (az*bx-ax*bz)*q->normal[1] +
+                   (ax*by-ay*bx)*q->normal[2] > 0);
+            for (int k = 0; k < 4; ++k) {
+                int match = 0;
+                for (int j = 0; j < 4; ++j) {
+                    const CSB_V22_MummyMeshVertex *u = &p->vertices[j];
+                    if (v[k].x != -u->x || v[k].y != u->y || v[k].z != u->z) continue;
+                    assert(v[k].u == u->u && v[k].v == u->v);
+                    assert(q->corner_normals[k][0] == -p->corner_normals[j][0]);
+                    assert(q->corner_normals[k][1] == p->corner_normals[j][1]);
+                    assert(q->corner_normals[k][2] == p->corner_normals[j][2]);
+                    match = 1;
+                }
+                assert(match);
+            }
+        }
+    }
     *previous = *mesh;
     assert(!csb_v22_bob_creature_build(6, 2, 0, palette, rgba,
                                        sizeof(rgba), NULL, 0, 0, 0, mesh));

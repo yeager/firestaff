@@ -14,7 +14,8 @@ static const char fragment[] =
     "uniform vec3 stone,source,footprint_dx,footprint_dy; uniform sampler2D details; out vec4 color;\n"
 #include "../src/csb_gpu/csb_v22_normal_filter_glsl.inc"
 #include "../src/csb_gpu/csb_v22_material_tint_glsl.inc"
-    "void main(){if(mode==3){color=vec4(vec3(100.0*ceiling_pixel_footprint("
+    "void main(){if(mode==7){color=vec4(vec3(source_ceiling_bounce_spread(l)*0.5),1);return;}if(mode==6){color=vec4(vec3(source_masonry_ceiling_bounce(l,r)),1);return;}if(mode==5){color=vec4(vec3(source_masonry_grazing_bounce(l,r)),1);return;}if(mode==4){color=vec4(source_masonry_indirect(source,stone),1);return;}"
+    "if(mode==3){color=vec4(vec3(100.0*ceiling_pixel_footprint("
     "footprint_dx,footprint_dy,footprint)),1);return;}"
     "if(mode==2){color=vec4(shared_material_tint(stone,source,layer,masked),1);return;}"
     "if(mode!=0){vec3 n=ceiling_filtered_normal(normalize(vec3(0.6,0.0,0.8)),footprint);"
@@ -204,6 +205,70 @@ int main(void)
                     goto cleanup;
                 }
             }
+    }
+    /* Neutral source walls retain indirect luminance while colored walls
+     * retain the environment color. Direct torch lighting is separate. */
+    {
+        const float light[3]={0.8f,0.3f,0.1f};
+        const float sources[2][3]={{0.2f,0.2f,0.2f},{0.8f,0.2f,0.1f}};
+        float luma=light[0]*0.2126f+light[1]*0.7152f+light[2]*0.0722f;
+        glUniform1i(glGetUniformLocation(program,"mode"),4);
+        glUniform3fv(glGetUniformLocation(program,"stone"),1,light);
+        for (int i=0;i<2;++i) {
+            unsigned char pixel[4]={0};
+            glUniform3fv(glGetUniformLocation(program,"source"),1,sources[i]);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
+            for (int c=0;c<3;++c) {
+                float expected=i ? light[c] : light[c]*0.18f+luma*0.82f;
+                if (glGetError()!=GL_NO_ERROR ||
+                    abs((int)pixel[c]-(int)lroundf(255*expected))>1) goto cleanup;
+            }
+        }
+    }
+    /* The ceiling's indirect lobe peaks at intermediate light distance. */
+    {
+        static const float cases[][2]={{0,1},{0.7f,1},{1.1f,1.4f},
+            {1.5f,1.8f},{1.95f,1.4f},{2.4f,1},{10,1}};
+        glUniform1i(glGetUniformLocation(program,"mode"),7);
+        for (unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);++i) {
+            unsigned char pixel[4]={0};
+            glUniform1f(glGetUniformLocation(program,"l"),cases[i][0]);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
+            if (glGetError()!=GL_NO_ERROR ||
+                abs((int)pixel[0]-(int)lroundf(127.5f*cases[i][1]))>1) goto cleanup;
+        }
+    }
+    /* Grazing walls gain bounce while key-lit faces and a dark source
+     * row do not. Check the midpoint of the smooth transition as well. */
+    {
+        static const float cases[][3]={{0,1,0.8f},{0.15f,1,0.8f},
+            {0.4f,1,0.4f},{0.65f,1,0},{1,1,0},{0,0,0},{0,0.5f,0.4f}};
+        glUniform1i(glGetUniformLocation(program,"mode"),5);
+        for (unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);++i) {
+            unsigned char pixel[4]={0};
+            glUniform1f(glGetUniformLocation(program,"l"),cases[i][0]);
+            glUniform1f(glGetUniformLocation(program,"r"),cases[i][1]);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
+            if (glGetError()!=GL_NO_ERROR ||
+                abs((int)pixel[0]-(int)lroundf(255*cases[i][2]))>1) goto cleanup;
+        }
+    }
+    {
+        static const float cases[][3]={{0,1,0.8f},{0.4f,1,0.625f},
+            {1,1,0.45f},{0,0,0},{1,0.5f,0.225f}};
+        glUniform1i(glGetUniformLocation(program,"mode"),6);
+        for (unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);++i) {
+            unsigned char pixel[4]={0};
+            glUniform1f(glGetUniformLocation(program,"l"),cases[i][0]);
+            glUniform1f(glGetUniformLocation(program,"r"),cases[i][1]);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
+            if (glGetError()!=GL_NO_ERROR ||
+                abs((int)pixel[0]-(int)lroundf(255*cases[i][2]))>1) goto cleanup;
+        }
     }
     puts("CSB normal filter and source material tint GLSL passed");
     result=0;

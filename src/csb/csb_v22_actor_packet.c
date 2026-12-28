@@ -23,7 +23,8 @@ int csb_v22_actor_shadow_bounds(const CSB_V22_ActorPacket *packet,
         all_min_x = fminf(all_min_x, v[0]); all_max_x = fmaxf(all_max_x, v[0]);
         all_min_z = fminf(all_min_z, v[2]); all_max_z = fmaxf(all_max_z, v[2]);
     }
-    if (bottom > 1.5f || top < 0.06f || top - bottom < 0.06f || top > 2.5f)
+    if (bottom < -0.08f || bottom > 1.5f || top < 0.06f ||
+        top - bottom < 0.06f || top > 2.5f)
         return 0;
     /* Middle-height vertices exclude feet and most extended weapon tips. */
     for (int i = 0; i < packet->vertex_count; ++i) {
@@ -50,12 +51,39 @@ int csb_v22_actor_shadow_bounds(const CSB_V22_ActorPacket *packet,
     return 1;
 }
 
-int csb_v22_actor_contact_bounds(const CSB_V22_ActorPacket *packet,
-                                 float output[4])
+typedef struct ContactBox {
+    float x0, x1, z0, z1;
+    int count;
+} ContactBox;
+
+static void contact_point(ContactBox *box, const float *v)
+{
+    if (!box->count) {
+        box->x0 = box->x1 = v[0];
+        box->z0 = box->z1 = v[2];
+    } else {
+        if (v[0] < box->x0) box->x0 = v[0];
+        if (v[0] > box->x1) box->x1 = v[0];
+        if (v[2] < box->z0) box->z0 = v[2];
+        if (v[2] > box->z1) box->z1 = v[2];
+    }
+    ++box->count;
+}
+
+static void contact_ellipse(const ContactBox *box, float *output)
+{
+    output[0] = (box->x0 + box->x1) * 0.5f;
+    output[1] = (box->z0 + box->z1) * 0.5f;
+    /* A small penumbra also covers point-like feet and thin coins. */
+    output[2] = fminf(0.55f, fmaxf(0.025f, (box->x1 - box->x0) * 0.65f + 0.015f));
+    output[3] = fminf(0.55f, fmaxf(0.025f, (box->z1 - box->z0) * 0.65f + 0.015f));
+}
+
+static int contact_bounds(const CSB_V22_ActorPacket *packet, float *output, int split)
 {
     const float *vertices;
-    float bottom, min_x = 0, max_x = 0, min_z = 0, max_z = 0;
-    int found = 0;
+    ContactBox all = {0}, feet[2] = {0};
+    float bottom;
     if (!packet || !output || packet->vertex_count < 1 ||
         packet->vertex_count > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
         !(vertices = csb_v22_actor_packet_vertices(packet))) return 0;
@@ -65,27 +93,56 @@ int csb_v22_actor_contact_bounds(const CSB_V22_ActorPacket *packet,
         if (!isfinite(v[0]) || !isfinite(v[1]) || !isfinite(v[2])) return 0;
         if (v[1] < bottom) bottom = v[1];
     }
-    if (bottom > 0.08f) return 0;
+    if (bottom < -0.08f || bottom > 0.08f) return 0;
+    const float cutoff = bottom + 0.035f;
     for (int i = 0; i < packet->vertex_count; ++i) {
         const float *v = vertices + i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
-        if (v[1] > bottom + 0.035f) continue;
-        if (!found) {
-            min_x = max_x = v[0];
-            min_z = max_z = v[2];
-            found = 1;
-        } else {
-            min_x = fminf(min_x, v[0]); max_x = fmaxf(max_x, v[0]);
-            min_z = fminf(min_z, v[2]); max_z = fmaxf(max_z, v[2]);
+        if (v[1] <= cutoff) contact_point(&all, v);
+    }
+    contact_ellipse(&all, output);
+    if (!split || all.count < 6 || packet->vertex_count % 3) return 1;
+    /* Look for a clear central strip along the wider ground extent.
+     * Reject even a sparse triangle that bridges it. Upper limbs cannot
+     * trigger a split or fill the gap between the soles. */
+    const int axis = all.z1 - all.z0 > all.x1 - all.x0;
+    const float span = axis ? all.z1 - all.z0 : all.x1 - all.x0;
+    if (span < 0.14f) return 1;
+    for (int i = 0; i < packet->vertex_count; i += 3) {
+        const float *t = vertices + i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+        const int stride = CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+        if (t[1] > cutoff && t[stride+1] > cutoff &&
+            t[2*stride+1] > cutoff) continue;
+        int side = t[axis*2] > output[axis];
+        for (int k = 0; k < 3; ++k) {
+            const float *v = t + k*stride;
+            float offset = v[axis*2] - output[axis];
+            if ((offset > 0) != side) return 1;
+            if (v[1] <= cutoff) contact_point(&feet[side], v);
         }
     }
-    if (!found) return 0;
-    output[0] = (min_x + max_x) * 0.5f;
-    output[1] = (min_z + max_z) * 0.5f;
-    /* A small penumbra also covers point-like feet and thin coins. */
-    output[2] = fminf(0.55f, fmaxf(0.025f, (max_x - min_x) * 0.65f + 0.015f));
-    output[3] = fminf(0.55f, fmaxf(0.025f, (max_z - min_z) * 0.65f + 0.015f));
-    return 1;
+    for (int i = 0; i < 2; ++i) {
+        if (feet[i].count < 3 || feet[i].x1 - feet[i].x0 < 0.01f ||
+            feet[i].z1 - feet[i].z0 < 0.01f) return 1;
+    }
+    /* Require room for both soft edges. Tiny gaps from disconnected
+     * surface details should leave the contact ellipse intact. */
+    const float gap = axis ? feet[1].z0 - feet[0].z1 : feet[1].x0 - feet[0].x1;
+    if (gap < 0.06f || gap < 0.3f * span) return 1;
+    contact_ellipse(&feet[0], output);
+    contact_ellipse(&feet[1], output+4);
+    return 2;
 }
+
+int csb_v22_actor_contact_bounds(const CSB_V22_ActorPacket *packet, float output[4])
+{
+    return contact_bounds(packet, output, 0);
+}
+
+int csb_v22_actor_contact_patches(const CSB_V22_ActorPacket *packet, float output[8])
+{
+    return contact_bounds(packet, output, 1);
+}
+
 #include <string.h>
 
 int csb_v22_actor_packet_from_mummy(

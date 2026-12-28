@@ -11,10 +11,23 @@
 static const char fragment[] =
     "#version 330 core\n"
     "uniform vec4 projection_z;uniform float depth,focus,scale,strength;out vec4 color;\n"
-    "uniform int post_test,sample_index;uniform vec2 extent,velocity;\n"
+    "uniform int post_test,sample_index;uniform vec2 extent,velocity;"
+    "uniform sampler2D depth_map,spatial_scene;\n"
 #include "../src/csb_gpu/csb_v22_dof_glsl.inc"
 #include "../src/csb_gpu/csb_v22_post_glsl.inc"
-    "void main(){if(post_test==3){color=vec4(post_history_depth_tolerance(extent.x),0,0,1);return;}"
+    "void main(){if(post_test==7){color=vec4(post_spatial_resolve(spatial_scene,velocity,extent),1);return;}"
+    "if(post_test==6){ivec2 p=ivec2(extent),ds=textureSize(depth_map,0);"
+    "ivec2 q=clamp(p+ivec2(velocity),ivec2(0),ds-1);"
+    "float c=texelFetch(depth_map,p,0).r,sd=texelFetch(depth_map,q,0).r;"
+    "vec2 slope=post_depth_plane(depth_map,p,ds,c);"
+    "color=vec4(post_depth_weight(sd,c,slope,vec2(q-p)),"
+    "post_depth_weight(sd,c,vec2(0),vec2(0)),0,1);return;}"
+    "if(post_test==5){ivec2 p=ivec2(extent),ds=textureSize(depth_map,0);"
+    "float c=texelFetch(depth_map,p,0).r;vec2 s=post_depth_plane(depth_map,p,ds,c);"
+    "color=vec4(s,post_depth_matches(strength,c,s,velocity)?1:0,1);return;}"
+    "if(post_test==4){float s=post_depth_slope(depth,focus,scale);"
+    "color=vec4(s,post_depth_matches(strength,focus,vec2(s,0),extent)?1:0,0,1);return;}"
+    "if(post_test==3){color=vec4(post_history_depth_tolerance(extent.x),0,0,1);return;}"
     "if(post_test==2){color=vec4(post_bokeh_offset(sample_index),0,1);return;}"
     "if(post_test!=0){vec2 v=post_blur_velocity(velocity,extent);"
     "color=vec4(v,post_dof_limit(extent.y),1.0);return;}"
@@ -52,7 +65,7 @@ int main(void)
     static const float planes[][2]={{0.05f,10.0f},{0.1f,100.0f}};
     SDL_Window *window=NULL;
     SDL_GLContext context=NULL;
-    GLuint vs=0,fs=0,program=0,vao=0,fbo=0,texture=0;
+    GLuint vs=0,fs=0,program=0,vao=0,fbo=0,texture=0,depth_texture=0;
     GLint linked=0;
     int result=1;
     if (!SDL_Init(SDL_INIT_VIDEO) ||
@@ -137,6 +150,93 @@ int main(void)
                 previous=pixel[0];
             }
         }
+        {
+            /* A sloping surface follows its projected depth plane. A depth
+             * step must not be interpreted as a slope across a silhouette. */
+            static const struct {
+                float before,center,after,sample,offset,slope,match;
+            } cases[]={
+                {0.496f,0.5f,0.504f,0.512f,3,0.004f,1},
+                {0.504f,0.5f,0.496f,0.488f,3,-0.004f,1},
+                {0.5f,0.5f,0.8f,0.8f,1,0,0},
+                {0.2f,0.5f,0.5f,0.5f,1,0,1},
+                {0.49f,0.5f,0.2f,0.51f,1,0,0}
+            };
+            glUniform1i(glGetUniformLocation(program,"post_test"),4);
+            for (unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);++i) {
+                float pixel[4]={0};
+                glUniform1f(glGetUniformLocation(program,"depth"),cases[i].before);
+                glUniform1f(glGetUniformLocation(program,"focus"),cases[i].center);
+                glUniform1f(glGetUniformLocation(program,"scale"),cases[i].after);
+                glUniform1f(glGetUniformLocation(program,"strength"),cases[i].sample);
+                glUniform2f(glGetUniformLocation(program,"extent"),cases[i].offset,0);
+                glDrawArrays(GL_TRIANGLES,0,3);
+                glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+                if (glGetError()!=GL_NO_ERROR ||
+                    fabsf(pixel[0]-cases[i].slope)>1e-6f ||
+                    fabsf(pixel[1]-cases[i].match)>1e-6f) {
+                    fprintf(stderr,"Depth plane case %u failed\n",i);
+                    goto cleanup;
+                }
+            }
+        }
+        {
+            float depths[25];
+            static const struct {
+                int x,y,step;
+                float sx,sy,offset_x,offset_y,sample,match;
+            } cases[]={
+                {2,2,0,0.004f,-0.002f,2,-1,0.510f,1},
+                {2,2,1,0.004f,-0.002f,2,-1,0.9f,0},
+                {0,0,0,0.004f,-0.002f,0,0,0.496f,1}
+            };
+            glGenTextures(1,&depth_texture);
+            glBindTexture(GL_TEXTURE_2D,depth_texture);
+            glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+            glUniform1i(glGetUniformLocation(program,"depth_map"),0);
+            glUniform1i(glGetUniformLocation(program,"post_test"),5);
+            for (unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);++i) {
+                float pixel[4]={0};
+                for (int y=0;y<5;++y) for (int x=0;x<5;++x)
+                    depths[y*5+x]=0.5f+(x-2)*0.004f-(y-2)*0.002f;
+                if (cases[i].step) depths[2*5+3]=0.9f;
+                glTexImage2D(GL_TEXTURE_2D,0,GL_R32F,5,5,0,GL_RED,GL_FLOAT,depths);
+                glUniform2f(glGetUniformLocation(program,"extent"),cases[i].x,cases[i].y);
+                glUniform2f(glGetUniformLocation(program,"velocity"),
+                            cases[i].offset_x,cases[i].offset_y);
+                glUniform1f(glGetUniformLocation(program,"strength"),cases[i].sample);
+                glDrawArrays(GL_TRIANGLES,0,3);
+                glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+                if (glGetError()!=GL_NO_ERROR ||
+                    fabsf(pixel[0]-cases[i].sx)>1e-6f ||
+                    fabsf(pixel[1]-cases[i].sy)>1e-6f ||
+                    fabsf(pixel[2]-cases[i].match)>1e-6f) {
+                    fprintf(stderr,"Depth texture case %u failed\n",i);
+                    goto cleanup;
+                }
+            }
+            /* A distant aperture sample on a sloped plane remains fully
+             * weighted. A discontinuity at the same sample is rejected. */
+            glUniform1i(glGetUniformLocation(program,"post_test"),6);
+            glUniform2f(glGetUniformLocation(program,"extent"),2,2);
+            glUniform2f(glGetUniformLocation(program,"velocity"),2,-1);
+            for (int step=0;step<2;++step) {
+                float pixel[4]={0};
+                for (int y=0;y<5;++y) for (int x=0;x<5;++x)
+                    depths[y*5+x]=0.5f+(x-2)*0.004f-(y-2)*0.002f;
+                if (step) depths[1*5+4]=0.9f;
+                glTexImage2D(GL_TEXTURE_2D,0,GL_R32F,5,5,0,GL_RED,GL_FLOAT,depths);
+                glDrawArrays(GL_TRIANGLES,0,3);
+                glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+                if (glGetError()!=GL_NO_ERROR ||
+                    fabsf(pixel[0]-(step?0.0f:1.0f))>1e-6f ||
+                    fabsf(pixel[1])>1e-6f) {
+                    fprintf(stderr,"Aperture plane case %d failed\n",step);
+                    goto cleanup;
+                }
+            }
+        }
         glUniform1i(glGetUniformLocation(program,"post_test"),0);
     }
     for (unsigned p=0;p<sizeof(planes)/sizeof(planes[0]);++p) {
@@ -192,12 +292,52 @@ int main(void)
             }
         }
     }
-    puts("CSB DOF GLSL: perspective distances and thin-lens radii passed");
+    {
+        /* Native resolution is unchanged. Reduced scenes recover local
+         * luminance contrast without changing chroma or exceeding the
+         * neighborhood, including for extended-range highlights. */
+        const float levels[9]={0.4f,0.4f,0.4f,0.2f,0.6f,0.8f,0.4f,0.4f,0.4f};
+        float samples[9*4], pixel[4];
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D,depth_texture);
+        for (int i=0;i<9;++i) {
+            samples[4*i]=levels[i]; samples[4*i+1]=levels[i]*0.5f;
+            samples[4*i+2]=levels[i]*0.25f; samples[4*i+3]=1;
+        }
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,3,3,0,GL_RGBA,GL_FLOAT,samples);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+        glUniform1i(glGetUniformLocation(program,"spatial_scene"),1);
+        glUniform1i(glGetUniformLocation(program,"post_test"),7);
+        glUniform2f(glGetUniformLocation(program,"velocity"),0.5f,0.5f);
+        for (int scaled=0;scaled<2;++scaled) {
+            float expected=scaled?0.6975f:0.6f;
+            glUniform2f(glGetUniformLocation(program,"extent"),scaled?8:3,scaled?4:3);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+            if (glGetError()!=GL_NO_ERROR || fabsf(pixel[0]-expected)>0.0001f ||
+                fabsf(pixel[1]-expected*0.5f)>0.0001f ||
+                fabsf(pixel[2]-expected*0.25f)>0.0001f) {
+                fprintf(stderr,"Spatial resolve %d: %.5f %.5f %.5f\n",scaled,pixel[0],pixel[1],pixel[2]);
+                goto cleanup;
+            }
+        }
+        for (int i=0;i<9;++i) samples[4*i]=samples[4*i+1]=samples[4*i+2]=i==4?4.0f:0.1f;
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,3,3,0,GL_RGBA,GL_FLOAT,samples);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+        if (glGetError()!=GL_NO_ERROR || fabsf(pixel[0]-4.0f)>0.0001f) goto cleanup;
+        glActiveTexture(GL_TEXTURE0);
+    }
+    puts("CSB DOF and spatial resolve GLSL passed");
     result=0;
 cleanup:
     if (context) {
         glDeleteVertexArrays(1,&vao); glDeleteFramebuffers(1,&fbo);
-        glDeleteTextures(1,&texture); glDeleteProgram(program);
+        glDeleteTextures(1,&texture); glDeleteTextures(1,&depth_texture);
+        glDeleteProgram(program);
         glDeleteShader(vs); glDeleteShader(fs);
         SDL_GL_DestroyContext(context);
     }

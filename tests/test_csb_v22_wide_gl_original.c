@@ -123,6 +123,79 @@ static int check_off_center_actor(
     return 0;
 }
 
+/* Isolate the vertical quad and G261 plaque used by the planar test.
+ * A torch to either side of the original G613 Mummy should move its
+ * shadow across the wall without changing the actor's own lighting. */
+static int check_actor_wall_shadow(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_WideDrawPacket *scene, const CSB_V22_GLWallDecal *decal,
+    const uint8_t *graphics, size_t graphics_size, const uint8_t palette[256][3],
+    const float projection[16], int w, int h, uint8_t *wall_lit,
+    uint8_t *plaque_lit, uint8_t *plaque_shadow, uint8_t *wall_shadow)
+{
+    static CSB_V22_WideDrawPacket wall;
+    static CSB_V22_MummyMesh mesh;
+    static CSB_V22_ActorPacket actor;
+    static uint8_t rgba[CSB_V22_F31_MUMMY_FRONT_RGBA_BYTES];
+    CSB_V22_GLActorDraw draw = {0};
+    float bounds[5];
+    size_t size = (size_t)w*h*4;
+    wall.vertex_count = 6;
+    memcpy(wall.vertices, scene->vertices + 6*CSB_V22_DRAW_VERTEX_FLOATS,
+           6*CSB_V22_DRAW_VERTEX_FLOATS*sizeof(float));
+    if (!csb_v22_fmtowns_mummy_front_build(graphics, graphics_size,
+            palette, rgba, sizeof(rgba)) ||
+        !csb_v22_creature_volume_mesh_build(rgba, sizeof(rgba),
+            CSB_V22_F31_MUMMY_FRONT_WIDTH, CSB_V22_F31_MUMMY_FRONT_HEIGHT, &mesh) ||
+        !csb_v22_actor_packet_from_mummy(&mesh, 0, -2.57f, &actor) ||
+        !csb_v22_actor_shadow_bounds(&actor, bounds)) return 0;
+    draw.packet = &actor;
+    draw.rgba = rgba;
+    draw.rgba_size = sizeof(rgba);
+    draw.width = CSB_V22_F31_MUMMY_FRONT_WIDTH;
+    draw.height = CSB_V22_F31_MUMMY_FRONT_HEIGHT;
+    draw.torch_light_intensity = 0.65f;
+    draw.torch_light_position[1] = bounds[4] + bounds[3]*0.5f;
+    for (int side = -1; side <= 1; ++side) {
+        size_t wall_pixels = 0, plaque_pixels = 0, wrong_side = 0;
+        draw.torch_light_position[0] = bounds[0] + side*0.38f;
+        draw.torch_light_position[2] = bounds[1] + (side ? 0.45f : 0);
+        if (!csb_v22_gl_renderer_set_torch_actor_shadows(renderer, 0) ||
+            !csb_v22_gl_renderer_draw_wide_with_actors(renderer, &wall, &draw,
+                1, projection, wall_lit, size, w*4) ||
+            !csb_v22_gl_renderer_draw_wide_with_decals(renderer, &wall, &draw, 1,
+                NULL, 0, decal, 1, projection, plaque_lit, size, w*4) ||
+            !csb_v22_gl_renderer_set_torch_actor_shadows(renderer, 1) ||
+            !csb_v22_gl_renderer_draw_wide_with_decals(renderer, &wall, &draw, 1,
+                NULL, 0, decal, 1, projection, plaque_shadow, size, w*4) ||
+            !csb_v22_gl_renderer_draw_wide_with_actors(renderer, &wall, &draw,
+                1, projection, wall_shadow, size, w*4)) return 0;
+        for (size_t i = 0; i < size; i += 4) {
+            int x = (int)(i/4 % w);
+            if (wall_lit[i] > wall_shadow[i] + 2) {
+                ++wall_pixels;
+                if ((2*x-w)*side > 0) ++wrong_side;
+            }
+            if (memcmp(wall_lit+i, plaque_lit+i, 3) &&
+                plaque_lit[i] > plaque_shadow[i] + 2) ++plaque_pixels;
+        }
+        printf("F31 actor wall shadow side=%d wall=%zu plaque=%zu wrong_side=%zu\n",
+               side, wall_pixels, plaque_pixels, wrong_side);
+        if (side && (wall_pixels < 100 || plaque_pixels < 20 ||
+                     wrong_side > wall_pixels/8)) return 0;
+        if (!side && (memcmp(wall_lit, wall_shadow, size) ||
+                      memcmp(plaque_lit, plaque_shadow, size))) return 0;
+        if (side == 1) {
+            /* The same silhouette submitted twice must give the same penumbra. */
+            CSB_V22_GLActorDraw pair[2] = { draw, draw };
+            pair[1].torch_light_intensity = 0;
+            if (!csb_v22_gl_renderer_draw_wide_with_decals(renderer, &wall, pair, 2,
+                    NULL, 0, decal, 1, projection, wall_shadow, size, w*4) ||
+                memcmp(plaque_shadow, wall_shadow, size)) return 0;
+        }
+    }
+    return 1;
+}
+
 /* A controlled horizontal reflecting floor and vertical source-art plaque.
  * Only pixels unaffected by the direct plaque are counted, so a change
  * there requires its reflection rather than the primary decal draw. */
@@ -177,6 +250,8 @@ static int check_planar_source_decal(CSB_V22_GLRenderer *renderer,
     decal.world=&world; decal.rgba=rgba; decal.rgba_size=receipt.pixel_count*4;
     decal.width=receipt.width; decal.height=receipt.height;
     if (!csb_v22_gl_renderer_set_planar_reflection(renderer,0,0) ||
+        !check_actor_wall_shadow(renderer, &packet, &decal, graphics, graphics_size,
+            palette, projection, w, h, plain, direct, mirror, both) ||
         !csb_v22_gl_renderer_draw_wide_with_decals(renderer,&packet,NULL,0,NULL,0,
             NULL,0,projection,plain,size,w*4) ||
         !csb_v22_gl_renderer_draw_wide_with_decals(renderer,&packet,NULL,0,NULL,0,
@@ -190,6 +265,61 @@ static int check_planar_source_decal(CSB_V22_GLRenderer *renderer,
         if (!memcmp(plain+p,direct+p,3) && memcmp(mirror+p,both+p,3)) ++changed;
     printf("F31 planar source decal: %zu reflection-only pixels\n",changed);
     ok=changed>=20;
+    if (ok) {
+        /* A source floor ornament is a separate painted surface. It lies
+         * just above the structural floor and must keep its own shading
+         * when the floor receives a planar reflection. */
+        CSB_V22_FloorOrnamentWorld floor={0};
+        CSB_V22_GLFloorDecal floor_decal={0};
+        size_t visible=0, changed_decal=0;
+        if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,390,
+                indices,sizeof(indices),&receipt) || !receipt.width ||
+            !receipt.height || receipt.pixel_count > sizeof(indices)) {
+            ok=0; goto done;
+        }
+        for (size_t i=0;i<receipt.pixel_count;++i) {
+            unsigned index=indices[i];
+            if (index>=16) { ok=0; goto done; }
+            for (int c=0;c<3;++c) rgba[4*i+c]=(uint8_t)((palette[index][c]*255u+31u)/63u);
+            rgba[4*i+3]=index==10 ? 0 : 255;
+        }
+        static const float pos[4][3]={{-0.7f,0.0005f,-2.8f},{0.7f,0.0005f,-2.8f},
+            {0.7f,0.0005f,-1.2f},{-0.7f,0.0005f,-1.2f}};
+        for (int i=0;i<4;++i) {
+            memcpy(floor.position[i],pos[i],sizeof(pos[i]));
+            floor.uv[i][0]=(float)(i==1 || i==2);
+            floor.uv[i][1]=(float)(i>=2);
+            floor.q[i]=1;
+        }
+        floor_decal.world=&floor; floor_decal.rgba=rgba;
+        floor_decal.rgba_size=receipt.pixel_count*4;
+        floor_decal.width=receipt.width; floor_decal.height=receipt.height;
+        if (!csb_v22_gl_renderer_set_planar_reflection(renderer,0,0) ||
+            !csb_v22_gl_renderer_draw_wide_with_decals(renderer,&packet,NULL,0,NULL,0,
+                NULL,0,projection,plain,size,w*4) ||
+            !csb_v22_gl_renderer_draw_wide_with_decals(renderer,&packet,NULL,0,
+                &floor_decal,1,NULL,0,projection,direct,size,w*4) ||
+            !csb_v22_gl_renderer_set_planar_reflection(renderer,0,1) ||
+            !csb_v22_gl_renderer_draw_wide_with_decals(renderer,&packet,NULL,0,
+                NULL,0,NULL,0,projection,mirror,size,w*4) ||
+            !csb_v22_gl_renderer_draw_wide_with_decals(renderer,&packet,NULL,0,
+                &floor_decal,1,NULL,0,projection,both,size,w*4)) {
+            ok=0; goto done;
+        }
+        for (size_t p=0;p<size;p+=4) {
+            int direct_difference=0, reflected_difference=0;
+            for (int c=0;c<3;++c) {
+                direct_difference+=abs((int)plain[p+c]-(int)direct[p+c]);
+                reflected_difference+=abs((int)mirror[p+c]-(int)both[p+c]);
+            }
+            if (direct_difference<12 || reflected_difference<12) continue;
+            ++visible;
+            if (memcmp(direct+p,both+p,3)) ++changed_decal;
+        }
+        printf("F31 planar floor decal: %zu visible, %zu altered\n",visible,changed_decal);
+        /* A handful of edge samples may differ with rasterization. */
+        ok=visible>=20 && changed_decal<=8;
+    }
 done:
     if (!csb_v22_gl_renderer_set_planar_reflection(renderer,0,0)) ok=0;
     free(direct); free(plain); free(mirror); free(both);
@@ -328,6 +458,21 @@ int main(int argc, char **argv)
         csb_v22_gl_renderer_set_source_specular_light(&renderer, 1.1f) ||
         !csb_v22_gl_renderer_set_source_specular_light(&renderer, 1.0f))
         goto done;
+    /* Ambient scattering follows source illumination independently of
+     * specular and local torch scattering. */
+    if (!csb_v22_gl_renderer_set_atmosphere(&renderer,0.045f) ||
+        !csb_v22_gl_renderer_set_source_fog_light(&renderer,1.0f) ||
+        !csb_v22_gl_renderer_draw(&renderer,&source,projection,a,sizeof(a),W*4) ||
+        !csb_v22_gl_renderer_set_source_fog_light(&renderer,0.0f) ||
+        !csb_v22_gl_renderer_draw(&renderer,&source,projection,b,sizeof(b),W*4))
+        goto done;
+    changed=0;
+    for (size_t i=0;i<sizeof(a);++i) changed |= a[i]!=b[i];
+    if (!changed || csb_v22_gl_renderer_set_source_fog_light(&renderer,-0.1f) ||
+        csb_v22_gl_renderer_set_source_fog_light(&renderer,1.1f) ||
+        !csb_v22_gl_renderer_set_source_fog_light(&renderer,1.0f) ||
+        !csb_v22_gl_renderer_set_atmosphere(&renderer,0.0f) ||
+        !csb_v22_gl_renderer_draw(&renderer,&source,projection,a,sizeof(a),W*4)) goto done;
     changed = 0;
     /* Identical source geometry through the wide API must be byte-exact. */
     memcpy(wide.vertices, source.vertices, (size_t)source.vertex_count *

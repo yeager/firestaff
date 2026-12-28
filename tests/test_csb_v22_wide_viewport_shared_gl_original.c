@@ -104,6 +104,49 @@ int main(int argc, char **argv)
             bad_palette,projection,&shared_quads) || shared_quads!=-2 ||
         csb_v22_gl_viewport_draw_wide_contents_shared(&viewport,&profile,runtime,
             palette,projection,NULL)) FAIL();
+    /* The English campaign lives in MINI.DAT, separate from the prison's
+     * DUNGEON.DAT. The Japanese local MINI.DAT is not a campaign save. */
+    if (strcmp(argv[4],"E")==0) {
+        char path[2048];
+        const char *slash=strrchr(argv[1],'/');
+        size_t mini_size=0;
+        uint8_t *mini;
+        unsigned sum=0;
+        if (!slash || (size_t)(slash-argv[1])+sizeof("/MINI.DAT")>sizeof(path)) FAIL();
+        snprintf(path,sizeof(path),"%.*s/MINI.DAT",(int)(slash-argv[1]),argv[1]);
+        mini=read_file(path,&mini_size);
+        if (!mini) { result=77; FAIL(); }
+        if (mini_size<=10094 || mini[10096]!=11) { free(mini); FAIL(); }
+        for (size_t i=10092;i<mini_size-2;++i) sum=(sum+mini[i])&65535u;
+        if (sum!=(unsigned)(mini[mini_size-2]|mini[mini_size-1]<<8)) {
+            free(mini); FAIL();
+        }
+        runtime->dungeon_handle=NULL;
+        csb_v1_runtime_cleanup(runtime);
+        csb_v1_dungeon_free(&dungeon);
+        if (csb_v1_dungeon_load_source_bytes(&dungeon,mini+10092,mini_size-10094)) {
+            free(mini); FAIL();
+        }
+        free(mini);
+        if (dungeon.level_count<=6 ||
+            dungeon.level_widths[6]<=11 || dungeon.level_heights[6]<=17) FAIL();
+        csb_v1_runtime_init(runtime,NULL);
+        runtime->variant_id=strcmp(argv[4],"J")==0 ?
+            CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
+        runtime->dungeon_handle=&dungeon;
+        runtime->current_level=6;
+        runtime->party_x=runtime->party_state.PartyMapX=11;
+        runtime->party_y=runtime->party_state.PartyMapY=17;
+        runtime->party_dir=runtime->party_state.PartyDirection=1;
+        runtime->dungeon_view_palette_index=0;
+        int groups=csb_v1_runtime_f0195_group_add_all_active_groups(runtime);
+        if (groups<=0 ||
+            !csb_v22_gl_viewport_draw(&viewport,&profile,runtime,palette,
+                projection,cpu,sizeof(cpu),W*4,&quads) || quads<=0) {
+            fprintf(stderr,"Campaign groups=%d quads=%d\n",groups,quads);
+            FAIL();
+        }
+    }
     printf("F31%s controlled wide viewport: CPU and shared texture match, quads=%d\n",
            argv[4],quads);
     result=0;

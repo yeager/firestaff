@@ -149,11 +149,6 @@ static int check_edition(const char *graphics_path, const char *executable_path)
                             type, subtype);
                     goto cleanup;
                 }
-                if (type == 10 && (subtype == 2 || subtype == 3) &&
-                    (width != 32 || height != 9)) {
-                    free(mesh);
-                    goto cleanup;
-                }
                 if (type == 6 && subtype == 30 && (width != 70 || height != 20)) {
                     free(mesh);
                     goto cleanup;
@@ -172,7 +167,7 @@ static int check_edition(const char *graphics_path, const char *executable_path)
                     free(mesh);
                     goto cleanup;
                 }
-                if (type == 10 && (subtype == 2 || subtype == 3 || subtype == 37) &&
+                if (type == 10 && (subtype == 2 || subtype == 3 || subtype == 37 || subtype == 38) &&
                     (width != 32 || height != 9 ||
                      csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                          type, subtype) != 514)) {
@@ -207,12 +202,17 @@ static int check_edition(const char *graphics_path, const char *executable_path)
                         goto cleanup;
                     }
                 }
-                if (type == 10 && subtype == 1 && (width != 40 || height != 13)) {
+                if (type == 10 && subtype == 1 &&
+                    (width != 40 || height != 13 ||
+                     csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                         type, subtype) != 505)) {
                     free(mesh);
                     goto cleanup;
                 }
                 if (type == 10 && subtype >= 6 && subtype <= 8 &&
-                    (width != (subtype == 7 ? 9 : 10) || height != 4)) {
+                    (width != (subtype == 7 ? 9 : 10) || height != 4 ||
+                     csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                         type, subtype) != (subtype == 7 ? 582 : 503))) {
                     free(mesh);
                     goto cleanup;
                 }
@@ -318,6 +318,100 @@ static int check_edition(const char *graphics_path, const char *executable_path)
                     free(mesh);
                     goto cleanup;
                 }
+                if (type == 5 && subtype == 45 &&
+                    (width != 73 || height != 13 ||
+                     csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                         type, subtype) != 581)) {
+                    free(mesh);
+                    goto cleanup;
+                }
+                if (type == 10 && subtype == 50 &&
+                    (width != 17 || height != 9 ||
+                     csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                         type, subtype) != 577)) {
+                    free(mesh);
+                    goto cleanup;
+                }
+                if (type == 10 && subtype == 49 &&
+                    (width != 15 || height != 8 ||
+                     csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                         type, subtype) != 576)) {
+                    free(mesh);
+                    goto cleanup;
+                }
+                if (type == 10 && subtype == 48 &&
+                    (width != 15 || height != 9 ||
+                     csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                         type, subtype) != 574)) {
+                    free(mesh);
+                    goto cleanup;
+                }
+                if (type == 10 && subtype == 46 &&
+                    (width != 16 || height != 7 ||
+                     csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                         type, subtype) != 572)) {
+                    free(mesh);
+                    goto cleanup;
+                }
+                if (type == 10 && subtype == 45 &&
+                    (width != 32 || height != 15 ||
+                     csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                         type, subtype) != 571)) {
+                    free(mesh);
+                    goto cleanup;
+                }
+                if (type == 10 && subtype == 44 &&
+                    (width != 30 || height != 13 ||
+                     csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                         type, subtype) != 563)) {
+                    free(mesh);
+                    goto cleanup;
+                }
+                if (type == 10 && subtype == 39 &&
+                    (width != 16 || height != 8 ||
+                     csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                         type, subtype) != 557)) {
+                    free(mesh);
+                    goto cleanup;
+                }
+                if (type == 10 && (subtype == 40 || subtype == 41) &&
+                    (width != 16 || height != 7 ||
+                     csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                         type, subtype) != 558)) {
+                    free(mesh);
+                    goto cleanup;
+                }
+                if (type == 10 && (subtype == 42 || subtype == 43)) {
+                    int box = csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                        type, subtype);
+                    if (width != 15 || height != 13 || box != (subtype == 42 ? 578 : 562) ||
+                        csb_v1_viewport_f0115_native_floor_mirror_pc34(box, 2500, 0, 0) != 0 ||
+                        csb_v1_viewport_f0115_native_floor_mirror_pc34(box, 2500, 0, 1) != 1) {
+                        free(mesh);
+                        goto cleanup;
+                    }
+                }
+                if (type == 10 && subtype == 4 &&
+                    (width != 48 || height != 14 ||
+                     csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                         type, subtype) != 539)) {
+                    free(mesh);
+                    goto cleanup;
+                }
+                if (type == 10 && (subtype == 5 || subtype == 52) &&
+                    (width != 80 || height != 20 ||
+                     csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                         type, subtype) != 540)) {
+                    free(mesh);
+                    goto cleanup;
+                }
+                if (type == 10 && (subtype == 47 || subtype == 51) &&
+                    (width != 16 || height != 15 ||
+                     csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                         type, subtype) != 573)) {
+                    free(mesh);
+                    goto cleanup;
+                }
                 if (type == 5 && subtype == 16 &&
                     (width != 80 || height != 15 ||
                      csb_v1_viewport_f0115_first_object_native_graphic_pc34(
@@ -339,8 +433,10 @@ static int check_edition(const char *graphics_path, const char *executable_path)
                     free(mesh);
                     goto cleanup;
                 }
-                if (type == 10 && subtype >= 9 && subtype <= 23 &&
-                    (width != 16 || height != (subtype <= 16 ? 4 : 5))) {
+                if (type == 10 && subtype >= 9 && subtype <= 24 &&
+                    (width != 16 || height != (subtype <= 16 ? 4 : 5) ||
+                     csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                         type, subtype) != (subtype <= 16 ? 517 : 561))) {
                     free(mesh);
                     goto cleanup;
                 }

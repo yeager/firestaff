@@ -889,6 +889,9 @@ typedef struct {
     /* Immutable session font. The mutable C015 belongs to the text receipt. */
     uint8_t csb_amiga_message_font[768];
     uint8_t csb_atari_message_font[768];
+    int csbwin_inventory_champion_ordinal; /* G0423, zero = no inventory */
+    int csb_f0193_panel_refresh_ordinal; /* selected F0300 owner, consumed by M11 */
+    int csbwin_inventory_time_effect_panel; /* G0424 is food/water or skills/statistics */
 } CSB_V1_RuntimeProfile;
 
 /* Bind the original 1024x6 M653 payload after runtime initialization.
@@ -906,6 +909,8 @@ void csb_v1_runtime_amiga_message_vblank(CSB_V1_RuntimeProfile *profile,
  * C015 rows expire after 70 ticks. */
 int csb_v1_runtime_text_message_active_pc34(
     const CSB_V1_RuntimeProfile *profile);
+int csb_v1_runtime_publish_fmtowns_recruit_message(
+    CSB_V1_RuntimeProfile *profile, int champion_index, int reincarnate);
 
 int csb_v1_runtime_dungeon_text_uses_f0646_pc34(
     const CSB_V1_RuntimeProfile *profile);

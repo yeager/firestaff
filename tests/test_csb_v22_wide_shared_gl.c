@@ -9,6 +9,7 @@
 #include "csb_v22_wide_cells.h"
 #include "csb_v22_door_source.h"
 #include "csb_v22_fmtowns_material.h"
+#include "csb_v22_horizontal_source_mean.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -17,6 +18,7 @@
 
 enum { W = 640, H = 180 };
 static uint8_t atlas[CSB_V22_F31_ATLAS_RGBA_BYTES], detail[sizeof(atlas)];
+static uint8_t dark_atlas[sizeof(atlas)], dark_detail[sizeof(atlas)];
 static uint8_t cpu[W*H*4], gpu[sizeof(cpu)];
 static CSB_V22_WideDrawPacket packet;
 static CSB_V22_WideMesh mesh;
@@ -67,6 +69,14 @@ static int original_scene(char **argv)
         csb_v22_wide_mesh_build(&cells,0,3,csb_v22_door_vertical_from_dungeon,
                                read_set,&dungeon,&mesh) &&
         csb_v22_wide_draw_packet_build(&mesh,rects,&packet);
+    if (ok) {
+        /* Rebuild from the actual darkest source palette for a live update. */
+        ok=csb_v22_fmtowns_base_palette_rgb6(exe,es,5,palette) &&
+            csb_v22_fmtowns_build_albedo_atlas(graphics,gs,palette,
+                dark_atlas,sizeof(dark_atlas),rects) &&
+            csb_v22_fmtowns_estimate_detail_atlas(dark_atlas,sizeof(dark_atlas),
+                rects,dark_detail,sizeof(dark_detail));
+    }
     free(graphics); free(exe);
     return ok ? 1 : 0;
 }
@@ -135,6 +145,32 @@ int main(int argc, char **argv)
         goto done;
     for (size_t i=0;i<sizeof(cpu);++i) if (cpu[i]!=0x5a) goto done;
     csb_v22_gl_renderer_shared_output(&renderer,0);
+    if (argc==4) {
+        unsigned long bright=0, dark=0;
+        float bright_floor[3], dark_floor[3];
+        csb_v22_floor_source_mean(atlas,bright_floor);
+        csb_v22_floor_source_mean(dark_atlas,dark_floor);
+        printf("Original floor linear mean 0/5 %.6f/%.6f\n",bright_floor[0],dark_floor[0]);
+        if (!(dark_floor[0]>0 && dark_floor[0]<bright_floor[0])) goto done;
+        if (!csb_v22_gl_renderer_draw_wide(&renderer,&packet,projection,
+                cpu,sizeof(cpu),W*4)) goto done;
+        memcpy(gpu,cpu,sizeof(cpu));
+        for (size_t i=0;i<sizeof(cpu);i+=4)
+            bright+=cpu[i]+cpu[i+1]+cpu[i+2];
+        if (!csb_v22_gl_renderer_update_materials(&renderer,dark_atlas,
+                sizeof(dark_atlas),dark_detail,sizeof(dark_detail),
+                env,CSB_V22_ENV_FLOATS) ||
+            !csb_v22_gl_renderer_draw_wide(&renderer,&packet,projection,
+                cpu,sizeof(cpu),W*4)) goto done;
+        for (size_t i=0;i<sizeof(cpu);i+=4)
+            dark+=cpu[i]+cpu[i+1]+cpu[i+2];
+        printf("Original palette 0/5 RGB sums %lu/%lu\n",bright,dark);
+        if (dark>=bright/2 ||
+            !csb_v22_gl_renderer_update_materials(&renderer,atlas,sizeof(atlas),
+                detail,sizeof(detail),env,CSB_V22_ENV_FLOATS) ||
+            !csb_v22_gl_renderer_draw_wide(&renderer,&packet,projection,
+                cpu,sizeof(cpu),W*4) || memcmp(cpu,gpu,sizeof(cpu))) goto done;
+    }
     puts("Wide shared texture matches CPU output; output policy and rejection verified.");
     result=0;
 done:

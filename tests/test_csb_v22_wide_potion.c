@@ -64,13 +64,13 @@ static int check_local(void)
     }
     things.items[0].object_subtype = 16;
     if (!csb_v22_wide_potion_placement(&things, 0, &cells, 0, &p) ||
-        !csb_v22_shared_potion_build(local,
+        !csb_v22_shared_round_potion_build(local,
             (size_t)CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8, &count) ||
         !csb_v22_wide_potion_translate(&p, local, count, world,
             (size_t)CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8)) goto done;
     for (int i = 0; i < count; ++i) {
         if (world[i*8] != local[i*8] + p.x ||
-            world[i*8+1] != local[i*8+1] * (17.0f/18.0f) ||
+            world[i*8+1] != local[i*8+1] ||
             world[i*8+2] != local[i*8+2] + p.z ||
             memcmp(world+i*8+3, local+i*8+3, 5*sizeof(float))) goto done;
     }

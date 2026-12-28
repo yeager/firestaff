@@ -14,20 +14,25 @@ _stave = [(0,13,13.85,1.3),(2,12,13,1.59),(3,11.45,12.76,1.72),
     (68,0,1.26,1.97),(73,0,1.19,1.79),(77,0,1.14,1.53),
     (79,0,0.96,1.3)]
 # D-shaped cross section with a flattened back and rounded belly.
-def ring(x,a,b,h) = [(x-39.5,8-(a+b)/2+0.5*(b-a+0.86)*u,2+0.5*h*v)
-    for (u,v) in [(1,0),(0.96,0.47),(0.81,0.83),(0.56,0.97),(0.22,1),
+_distant = 0
+_profile = [(1,0),(0.96,0.47),(0.81,0.83),(0.56,0.97),(0.22,1),
     (-0.19,0.97),(-0.54,0.8),(-0.82,0.53),(-1,0),(-0.82,-0.53),
-    (-0.54,-0.8),(-0.19,-0.97),(0.22,-1),(0.56,-0.97),(0.81,-0.83),(0.96,-0.47)]]
+    (-0.54,-0.8),(-0.19,-0.97),(0.22,-1),(0.56,-0.97),(0.81,-0.83),(0.96,-0.47)]
+# Keep every G513 station and the four turns of the grip at C14.
+_section = [_profile[i] for i in [0,1,3,5,7,8,9,11,13,15]] if _distant else _profile
+def ring(x,a,b,h) = [(x-39.5,8-(a+b)/2+0.5*(b-a+0.86)*u,2+0.5*h*v)
+    for (u,v) in _section]
 limb = loft([ring(x,a,b,h) for (x,a,b,h) in _stave])
     | mat("limb",color="#a3a3aa",roughness=0.56)
 # Four diagonal red turns around the grip, with the dark core visible
 # in the gaps. The separate string runs straight from nock to nock.
 def wrap(t) = (t-4.1,4.53+0.18*t+1.79*cos(pi*t),2+1.57*sin(pi*t))
-grip = tube([wrap(i/7) for i in range(57)],0.43,segs=6)
+_steps = 5 if _distant else 7
+grip = tube([wrap(i/_steps) for i in range(8*_steps+1)],0.43,segs=5 if _distant else 6)
     | mat("grip",color="#b62821",roughness=0.77)
 cord = tube([(-39.34,-6.22,2),(39.34,6.86,2)],0.49,segs=10)
     | mat("cord",color="#78512a",roughness=0.86)
-def nock(x,y) = torus(0.82,0.19,segs=10,rings=6)
+def nock(x,y) = torus(0.82,0.19,segs=6 if _distant else 10,rings=4 if _distant else 6)
     | rotate(0,90,0) | move(x,y,2)
 binding = join(nock(-38.92,-5.49),nock(38.91,7.48))
     | mat("binding",color="#f4ecde",roughness=0.67)

@@ -7,11 +7,57 @@
 "vec2 pixels=velocity*extent;float magnitude=length(pixels);"
 "float limit=8.0*post_pixel_scale(extent.y);"
 "return velocity*min(1.0,limit/max(magnitude,1e-6));}\n"
+/* Recover a little contrast after scene scaling. Work in linear luminance,
+ * preserve the RGB ratios and bound the result by the local neighborhood.
+ * Native-resolution frames bypass the extra texture samples. */
+"vec3 post_spatial_resolve(sampler2D scene,vec2 uv,vec2 extent){"
+"vec3 center=texture(scene,uv).rgb;vec2 size=vec2(textureSize(scene,0));"
+"float reduction=1.0-min(size.x/extent.x,size.y/extent.y);"
+"if(reduction<=0.0)return center;"
+"vec2 texel=1.0/size;vec3 luma=vec3(0.2126,0.7152,0.0722);"
+"float c=dot(center,luma);"
+"float a=dot(texture(scene,uv+vec2(texel.x,0)).rgb,luma);"
+"float b=dot(texture(scene,uv-vec2(texel.x,0)).rgb,luma);"
+"float d=dot(texture(scene,uv+vec2(0,texel.y)).rgb,luma);"
+"float e=dot(texture(scene,uv-vec2(0,texel.y)).rgb,luma);"
+"float lo=min(c,min(min(a,b),min(d,e)));"
+"float hi=max(c,max(max(a,b),max(d,e)));"
+"float strength=0.65*smoothstep(0.0,0.30,reduction);"
+"float sharpened=clamp(c+strength*(c-0.25*(a+b+d+e)),lo,hi);"
+"return c>0.00001?center*(sharpened/c):center;}\n"
 /* Perspective depth approaches one with distance. A fixed depth tolerance
  * admits large world-space changes in the distance. Bound the tolerance
  * using reciprocal depth and allow a small precision floor. */
 "float post_history_depth_tolerance(float depth){"
 "return clamp((1.0-depth)*0.01,0.00003,0.0025);}\n"
+/* Perspective depth is affine across a projected triangle. The smaller
+ * one-sided difference avoids following a depth jump at a silhouette. */
+"float post_depth_slope(float before,float center,float after){"
+"float a=center-before,b=after-center;"
+"return a*b>0.0?sign(a)*min(abs(a),abs(b)):0.0;}\n"
+"vec2 post_depth_plane(sampler2D depths,ivec2 dc,ivec2 ds,float center){"
+"vec2 slope=vec2(0.0);"
+"if(dc.x>0&&dc.x<ds.x-1)slope.x=post_depth_slope("
+"texelFetch(depths,dc-ivec2(1,0),0).r,center,"
+"texelFetch(depths,dc+ivec2(1,0),0).r);"
+"else if(ds.x>1)slope.x=dc.x==0?"
+"texelFetch(depths,dc+ivec2(1,0),0).r-center:"
+"center-texelFetch(depths,dc-ivec2(1,0),0).r;"
+"if(dc.y>0&&dc.y<ds.y-1)slope.y=post_depth_slope("
+"texelFetch(depths,dc-ivec2(0,1),0).r,center,"
+"texelFetch(depths,dc+ivec2(0,1),0).r);"
+"else if(ds.y>1)slope.y=dc.y==0?"
+"texelFetch(depths,dc+ivec2(0,1),0).r-center:"
+"center-texelFetch(depths,dc-ivec2(0,1),0).r;return slope;}\n"
+"bool post_depth_matches(float sample_depth,float center,vec2 slope,vec2 offset){"
+"float predicted=center+dot(slope,offset);"
+"return abs(sample_depth-predicted)<post_history_depth_tolerance("
+"max(sample_depth,predicted));}\n"
+/* Aperture samples on a sloping surface follow its projected depth plane. */
+"float post_depth_weight(float sample_depth,float center,vec2 slope,vec2 offset){"
+"float predicted=center+dot(slope,offset);"
+"float tolerance=post_history_depth_tolerance(max(sample_depth,predicted));"
+"return 1.0-smoothstep(tolerance*0.6,tolerance*2.4,abs(sample_depth-predicted));}\n"
 /* Opposite and orthogonal pairs balance the aperture in both axes.
  * Precomputed offsets avoid per-fragment trigonometry. */
 "vec2 post_bokeh_offset(int i){const vec2 disk[16]=vec2[16]("

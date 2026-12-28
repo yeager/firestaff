@@ -2,6 +2,12 @@
 
 #include <math.h>
 
+typedef struct { float x, y, z; } Point;
+#include "csb_v22_key_mesh.inc"
+
+enum { SIDES = 24, BOW = 8*SIDES*6,
+       BLADE = 3*sizeof(key_faces)/sizeof(key_faces[0]) };
+
 static void key_vertex(float *v, float x, float y, float z,
                        float nx, float ny, float nz, int material)
 {
@@ -18,8 +24,8 @@ int csb_v22_key_build(float *vertices, size_t capacity, int *vertex_count)
      * horizontally on the floor. The bow has a bevel on both faces. */
     static const float r[] = {1.15f,1.35f,1.9f,2.1f,2.1f,1.9f,1.35f,1.15f,1.15f};
     static const float h[] = {0.25f,0.5f,0.5f,0.3f,-0.3f,-0.5f,-0.5f,-0.25f,0.25f};
-    enum { SIDES = 24, RINGS = sizeof(r)/sizeof(r[0]), BOXES = 3 };
-    const int count = (RINGS-1)*SIDES*6 + BOXES*36;
+    enum { RINGS = sizeof(r)/sizeof(r[0]) };
+    const int count = BOW + BLADE;
     int n = 0;
     if (!vertices || !vertex_count || capacity < (size_t)count*8u) return 0;
     for (int ring = 0; ring < RINGS-1; ++ring) {
@@ -38,29 +44,58 @@ int csb_v22_key_build(float *vertices, size_t capacity, int *vertex_count)
             }
         }
     }
-    /* Boxes join the bow to the shaft and form the two short teeth. */
-    static const float boxes[BOXES][6] = {
-        {-4.2f, 6.7f, 0.2f, 0.8f, -0.5f, 0.5f},
-        {2.1f, 3.2f, 0.2f, 0.8f, 0.4f, 1.8f},
-        {5.2f, 6.6f, 0.2f, 0.8f, 0.4f, 1.8f}
-    };
-    static const int faces[6][4] = {
-        {0,2,3,1},{4,5,7,6},{0,1,5,4},
-        {2,6,7,3},{0,4,6,2},{1,3,7,5}
-    };
-    static const float normals[6][3] = {
-        {0,0,-1},{0,0,1},{0,-1,0},{0,1,0},{-1,0,0},{1,0,0}
-    };
-    static const int tri[6] = {0,1,2,0,2,3};
-    for (int b = 0; b < BOXES; ++b) for (int f = 0; f < 6; ++f)
-        for (int c = 0; c < 6; ++c) {
-            int k = faces[f][tri[c]];
-            key_vertex(vertices+n++*8, boxes[b][(k&1) ? 1 : 0],
-                boxes[b][(k&2) ? 3 : 2], boxes[b][(k&4) ? 5 : 4],
-                normals[f][0], normals[f][1], normals[f][2], 0);
-        }
+    /* The Bob profile joins both teeth to the shaft without internal
+     * box faces, preserving the shared DM1 key import dimensions. */
+    for (int i = 0; i < BLADE/3; ++i) {
+        Point v[] = {key_points[key_faces[i].a], key_points[key_faces[i].b],
+                     key_points[key_faces[i].c]};
+        Point a = {v[1].x-v[0].x, v[1].y-v[0].y, v[1].z-v[0].z};
+        Point b = {v[2].x-v[0].x, v[2].y-v[0].y, v[2].z-v[0].z};
+        float x = a.y*b.z-a.z*b.y, y = a.z*b.x-a.x*b.z, z = a.x*b.y-a.y*b.x;
+        float inv = 1.0f/sqrtf(x*x+y*y+z*z);
+        for (int j = 0; j < 3; ++j)
+            key_vertex(vertices+n++*8, v[j].x, v[j].y, v[j].z,
+                       x*inv, y*inv, z*inv, 0);
+    }
     *vertex_count = n;
     return n == count;
+}
+
+/* ReDMCSB G0237:217-232 and G0209:1442,1486. Both F31 key
+ * silhouettes lean left below the shaft. G561 has a broader bow
+ * and a lower shaft. Fit the shared mesh only in the CSB cache. */
+int csb_v22_key_fit_f31(float *vertices, int count, int gold)
+{
+    if (!vertices || count != BOW+BLADE || (gold != 0 && gold != 1)) return 0;
+    const float unit = 0.9f/82.0f;
+    for (int i = 0; i < count; ++i) {
+        float *v = vertices + i*8;
+        int bow = i < BOW;
+        float sx = bow ? (gold ? 1.10f : 1.06f) : 1.03f;
+        float sz = bow ? (gold ? 1.13f : 0.95f) : 1.18f;
+        float shear = bow ? -0.54f : -0.35f;
+        float x = bow ? v[0]+5.8f*unit : v[0];
+        float offset = bow ? (gold ? -5.0f : -5.22f) : 1.16f;
+        if (bow) {
+            /* Widen the band inwards. Bow normals have no tangential
+             * component, so only their radial component needs scaling. */
+            float radial = gold ? 1.86f : 1.45f;
+            float radius = hypotf(x, v[2]);
+            float scale = radial + (1.0f-radial)*2.1f*unit/radius;
+            x *= scale;
+            v[2] *= scale;
+            v[5] /= radial;
+            v[7] /= radial;
+        }
+        v[0] = offset*unit+sx*x+shear*v[2];
+        v[2] = sz*v[2] + (bow ? (gold ? 0.2f : 0.065f) : (gold ? 0 : -0.5f))*unit;
+        /* Inverse transpose of the scale and shear. */
+        v[5] /= sx;
+        v[7] = (v[7]-shear*v[5])/sz;
+        float inv = 1.0f/sqrtf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]);
+        for (int c = 5; c < 8; ++c) v[c] *= inv;
+    }
+    return 1;
 }
 
 int csb_v22_key_textures(int gold, const uint8_t palette[16][3],

@@ -86,10 +86,34 @@ int csb_v22_scene_things_resolve_active_groups_pc34(
     const CSB_V22_SceneThings *input,
     CSB_V22_SceneThings *output);
 
+/* A group Thing always has type 4, so member zero already has a nonzero
+ * key. Use both low bits for members 0..3 and discard the mutable cell. */
+static inline uint32_t csb_v22_scene_creature_key(uint16_t handle, int member)
+{
+    return (((uint32_t)handle & 0x3fffu) << 2) | (uint32_t)member;
+}
+
 /* Place one live creature within its source square in view-local world units. */
 int csb_v22_scene_creature_position_pc34(
     const CSB_V22_SceneThing *group, int party_direction,
     int creature_index, float *out_x, float *out_z);
+
+/* Fit a newly built C15 position/UV/normal stream to its occupied half. */
+int csb_v22_scene_fit_worm_template(float *vertices, int count, int delta);
+
+/* F31 DUNGEON.C G0243:668,680,682,685,686,710,722 gives C02, C03, C06, C07,
+ * C16 and C22 quarter-square size.
+ * DUNVIEW.C F0115:5225,5244 treats the centered sentinel separately. */
+static inline int csb_v22_scene_needs_quarter_fit(const CSB_V22_SceneThing *group)
+{
+    return group->active_cells != 0xffu &&
+           (group->creature_type == 2 || group->creature_type == 3 ||
+            group->creature_type == 6 || group->creature_type == 7 ||
+            group->creature_type == 16 || group->creature_type == 22);
+}
+
+/* Fit only the local copy, before translating to the source cell pivot. */
+int csb_v22_scene_fit_quarter_copy(float *vertices, int count);
 
 /* F31 G2028 source-visible explosion cells and centered C15 placement. */
 int csb_v22_scene_explosion_position_pc34(

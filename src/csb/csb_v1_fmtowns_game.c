@@ -1836,14 +1836,42 @@ int csb_v1_fmtowns_game_write_utility_user_save(
         profile, game_receipt, portraits, save_path, 1);
 }
 
-int csb_v1_fmtowns_game_apply_startup_state(
-    CSB_V1_FmtownsStartupState *state, CSB_V1_RuntimeProfile *runtime)
+int csb_v1_fmtowns_game_start_new_dungeon(CSB_V1_BootProfile *profile)
+{
+    int imported_party_ready;
+    int result;
+
+    if (!profile || profile->state != CSB_V1_BOOT_STATE_RUNTIME_READY ||
+        (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA)) return 0;
+
+    /* COMMAND.C:2438-2440 sets C001_MODE_LOAD_DUNGEON. STARTUP1.C:163
+     * then calls F0435, whose LOADSAVE.C:2308-2373 opens DUNGEON.DAT,
+     * :2410 clears the party and :1940-1944 uses the header's map 0 pose.
+     * MINI.DAT belongs to the separate saved-game path. The boot loader
+     * already initializes the authenticated dungeon's new-game things,
+     * active groups and events. Do not copy Utility's imported party into
+     * this new dungeon. Retain the import for the separate Utility owner. */
+    imported_party_ready = profile->imported_party_ready;
+    profile->imported_party_ready = 0;
+    result = csb_v1_boot_enter_game(profile);
+    profile->imported_party_ready = imported_party_ready;
+    if (result == 0) profile->runtime.state = CSB_STATE_GAME;
+    return result == 0;
+}
+
+static int csb_v1_fmtowns_game_apply_startup_state_internal(
+    CSB_V1_FmtownsStartupState *state, CSB_V1_RuntimeProfile *runtime,
+    int publish_dungeon)
 {
     CSB_V1_DungeonData *new_dungeon;
     CSB_V1_DungeonData *old_dungeon;
     uint16_t slot;
 
-    if (!state || !runtime || !state->valid || !state->dungeon.raw_data ||
+    if (!state || !runtime ||
+        (!publish_dungeon && runtime->dungeon_handle &&
+         runtime->dungeon_handle == csb_v1_dungeon_get_current()) ||
+        !state->valid || !state->dungeon.raw_data ||
         state->party_map_index < 0 ||
         state->party_map_index >= state->dungeon.level_count ||
         state->active_group_resolved_count != state->active_group_count ||
@@ -1940,13 +1968,27 @@ int csb_v1_fmtowns_game_apply_startup_state(
         memcpy(target->aspect, raw + 12u, sizeof(target->aspect));
         ++runtime->active_group_state_count;
     }
-    csb_v1_dungeon_set_current(new_dungeon);
-    csb_v1_dungeon_set_current_level(runtime->current_level);
+    if (publish_dungeon) {
+        csb_v1_dungeon_set_current(new_dungeon);
+        csb_v1_dungeon_set_current_level(runtime->current_level);
+    }
     if (old_dungeon) {
         csb_v1_dungeon_free(old_dungeon);
         free(old_dungeon);
     }
     return 1;
+}
+
+int csb_v1_fmtowns_game_apply_startup_state(
+    CSB_V1_FmtownsStartupState *state, CSB_V1_RuntimeProfile *runtime)
+{
+    return csb_v1_fmtowns_game_apply_startup_state_internal(state, runtime, 1);
+}
+
+int csb_v1_fmtowns_game_apply_startup_state_private(
+    CSB_V1_FmtownsStartupState *state, CSB_V1_RuntimeProfile *runtime)
+{
+    return csb_v1_fmtowns_game_apply_startup_state_internal(state, runtime, 0);
 }
 
 static int csb_v1_fmtowns_game_startup_mini_save_parts_open(

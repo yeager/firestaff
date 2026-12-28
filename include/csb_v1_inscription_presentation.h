@@ -208,9 +208,10 @@ int csb_v1_inscription_media720_f0635_lines(
     const uint8_t *layout, size_t size, int big_endian,
     int out_center_x[4], int out_bottom_y[4]);
 
-/* COORD.C F0635: Amiga C696 zone relative to the centered C101 panel.
- * required_type is the source alignment type, or -1 to accept types 0..8
- * supported by the panel renderer. Returns the fully visible bitmap origin. */
+/* COORD.C F0635: C696 zone relative to the centered C101 panel.
+ * Accepts Amiga and FM Towns byte order. required_type is the source
+ * alignment type, or -1 to accept the types supported by this helper.
+ * Returns the fully visible bitmap origin. */
 int csb_v1_media720_f0635_amiga_panel_anchor(
     const uint8_t *layout, size_t size, int zone, int required_type,
     int width, int height, int *out_x, int *out_y);

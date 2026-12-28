@@ -459,20 +459,42 @@ static int check_edition(const char *path)
             rock.active_aspects[0] = 0;
             rock.active_aspects[1] = 0x80u;
             if (!csb_v22_rockpile_aspect_for_group_pc34(
-                    &rock, 0, &rock_aspect) ||
+                    &rock, 0, &rock_aspect, &mirrored) || mirrored ||
                 rock_aspect != CSB_V22_F31_ROCKPILE_FRONT ||
                 !csb_v22_rockpile_aspect_for_group_pc34(
-                    &rock, 1, &rock_aspect) ||
+                    &rock, 1, &rock_aspect, &mirrored) || mirrored ||
                 rock_aspect != CSB_V22_F31_ROCKPILE_ATTACK ||
                 !csb_v22_scene_creature_in_f0115_order_pc34(
                     &rock, 1, 0, &visible) || !visible)
                 goto cleanup;
+            /* F0115:5466 flips a C07 attack even though the ordinary
+             * front never flips. Keep the two members independent. */
+            rock.active_aspects[0] = 0x40u;
+            rock.active_aspects[1] = 0xc0u;
+            if (!csb_v22_rockpile_aspect_for_group_pc34(
+                    &rock, 0, &rock_aspect, &mirrored) || mirrored ||
+                rock_aspect != CSB_V22_F31_ROCKPILE_FRONT ||
+                !csb_v22_rockpile_aspect_for_group_pc34(
+                    &rock, 1, &rock_aspect, &mirrored) || !mirrored ||
+                rock_aspect != CSB_V22_F31_ROCKPILE_ATTACK)
+                goto cleanup;
+            rock.active_aspects[0] = 0;
+            rock.active_aspects[1] = 0x80u;
             rock.creature_type = 6;
             if (!csb_v22_screamer_aspect_for_group_pc34(
-                    &rock, 0, &screamer_aspect) ||
+                    &rock, 0, &screamer_aspect, &mirrored) || mirrored ||
                 screamer_aspect != CSB_V22_F31_SCREAMER_FRONT ||
                 !csb_v22_screamer_aspect_for_group_pc34(
-                    &rock, 1, &screamer_aspect) ||
+                    &rock, 1, &screamer_aspect, &mirrored) || mirrored ||
+                screamer_aspect != CSB_V22_F31_SCREAMER_ATTACK)
+                goto cleanup;
+            rock.active_aspects[0] = 0x40u;
+            rock.active_aspects[1] = 0xc0u;
+            if (!csb_v22_screamer_aspect_for_group_pc34(
+                    &rock, 0, &screamer_aspect, &mirrored) || mirrored ||
+                screamer_aspect != CSB_V22_F31_SCREAMER_FRONT ||
+                !csb_v22_screamer_aspect_for_group_pc34(
+                    &rock, 1, &screamer_aspect, &mirrored) || !mirrored ||
                 screamer_aspect != CSB_V22_F31_SCREAMER_ATTACK)
                 goto cleanup;
             rock.creature_type = 8;
@@ -537,21 +559,20 @@ static int check_edition(const char *path)
                 golem_aspect != CSB_V22_F31_STONE_GOLEM_ATTACK || mirrored)
                 goto cleanup;
             rock.creature_type = 11;
-            rock.active_aspects[0] = 0;
-            if (!csb_v22_black_flame_aspect_for_group_pc34(
-                    &rock, 0, &flame_aspect, &mirrored) ||
-                flame_aspect != CSB_V22_F31_BLACK_FLAME_FRONT || mirrored)
-                goto cleanup;
-            rock.active_aspects[0] = 0x80u;
-            if (!csb_v22_black_flame_aspect_for_group_pc34(
-                    &rock, 0, &flame_aspect, &mirrored) ||
-                flame_aspect != CSB_V22_F31_BLACK_FLAME_ATTACK || mirrored)
-                goto cleanup;
-            rock.active_aspects[0] = 0x40u;
-            if (!csb_v22_black_flame_aspect_for_group_pc34(
-                    &rock, 0, &flame_aspect, &mirrored) ||
-                flame_aspect != CSB_V22_F31_BLACK_FLAME_FRONT || !mirrored)
-                goto cleanup;
+            /* G0243:719 has only G651 and G652. The mirror bit is
+             * independent of both direction and attack. */
+            for (int direction = 0; direction < 4; ++direction)
+                for (int flags = 0; flags < 4; ++flags) {
+                    rock.active_directions = direction;
+                    rock.active_aspects[0] = flags << 6;
+                    CSB_V22_F31_BlackFlameAspect expected = flags & 2
+                        ? CSB_V22_F31_BLACK_FLAME_ATTACK
+                        : CSB_V22_F31_BLACK_FLAME_FRONT;
+                    if (!csb_v22_black_flame_aspect_for_group_pc34(
+                            &rock, 0, &flame_aspect, &mirrored) ||
+                        flame_aspect != expected || mirrored != (flags & 1))
+                        goto cleanup;
+                }
             rock.creature_type = 13;
             rock.active_aspects[0] = 0;
             rock.active_directions = 3u;
@@ -683,21 +704,20 @@ static int check_edition(const char *path)
                 armour_aspect != CSB_V22_F31_ANIMATED_ARMOUR_ATTACK)
                 goto cleanup;
             rock.creature_type = 20;
-            rock.active_aspects[0] = 0;
-            if (!csb_v22_water_elemental_aspect_for_group_pc34(
-                    &rock, 0, &water_aspect, &mirrored) ||
-                water_aspect != CSB_V22_F31_WATER_ELEMENTAL_FRONT || mirrored)
-                goto cleanup;
-            rock.active_aspects[0] = 0x80u;
-            if (!csb_v22_water_elemental_aspect_for_group_pc34(
-                    &rock, 0, &water_aspect, &mirrored) ||
-                water_aspect != CSB_V22_F31_WATER_ELEMENTAL_ATTACK || mirrored)
-                goto cleanup;
-            rock.active_aspects[0] = 0x40u;
-            if (!csb_v22_water_elemental_aspect_for_group_pc34(
-                    &rock, 0, &water_aspect, &mirrored) ||
-                water_aspect != CSB_V22_F31_WATER_ELEMENTAL_FRONT || !mirrored)
-                goto cleanup;
+            /* G0243:719 has only G651 and G652. The mirror bit is
+             * independent of both direction and attack. */
+            for (int direction = 0; direction < 4; ++direction)
+                for (int flags = 0; flags < 4; ++flags) {
+                    rock.active_directions = direction;
+                    rock.active_aspects[0] = flags << 6;
+                    CSB_V22_F31_WaterElementalAspect expected = flags & 2
+                        ? CSB_V22_F31_WATER_ELEMENTAL_ATTACK
+                        : CSB_V22_F31_WATER_ELEMENTAL_FRONT;
+                    if (!csb_v22_water_elemental_aspect_for_group_pc34(
+                            &rock, 0, &water_aspect, &mirrored) ||
+                        water_aspect != expected || mirrored != (flags & 1))
+                        goto cleanup;
+                }
             rock.creature_type = 21;
             rock.active_aspects[0] = 0;
             rock.active_directions = 3u;
@@ -775,11 +795,16 @@ static int check_edition(const char *path)
                     &rock, 1, 0, &dragon_aspect, &mirrored) ||
                 dragon_aspect != CSB_V22_F31_RED_DRAGON_ATTACK) goto cleanup;
             rock.creature_type = 26;
-            rock.active_aspects[0] = 0x80u;
-            if (!csb_v22_grey_lord_aspect_for_group_pc34(
-                    &rock, 0, &grey_aspect, &mirrored) ||
-                grey_aspect != CSB_V22_F31_GREY_LORD_FRONT || mirrored)
-                goto cleanup;
+            /* G0243:733 gives no direction, mirror or strike variant. */
+            for (int direction = 0; direction < 4; ++direction)
+                for (int flags = 0; flags < 4; ++flags) {
+                    rock.active_directions = direction;
+                    rock.active_aspects[0] = flags << 6;
+                    if (!csb_v22_grey_lord_aspect_for_group_pc34(
+                            &rock, 0, &grey_aspect, &mirrored) ||
+                        grey_aspect != CSB_V22_F31_GREY_LORD_FRONT || mirrored)
+                        goto cleanup;
+                }
             rock.creature_type = 0;
             rock.active_aspects[0] = 0;
             rock.active_directions = 3u;
@@ -820,24 +845,20 @@ static int check_edition(const char *path)
                 slime_aspect != CSB_V22_F31_SWAMP_SLIME_FRONT || !mirrored)
                 goto cleanup;
             rock.creature_type = 2;
-            rock.active_aspects[0] = 0;
-            rock.active_directions = 3u;
-            if (!csb_v22_giggler_aspect_for_group_pc34(
-                    &rock, 1, 0, &giggler_aspect, &mirrored) ||
-                giggler_aspect != CSB_V22_F31_GIGGLER_FRONT) goto cleanup;
-            rock.active_directions = 0u;
-            if (!csb_v22_giggler_aspect_for_group_pc34(
-                    &rock, 1, 0, &giggler_aspect, &mirrored) ||
-                giggler_aspect != CSB_V22_F31_GIGGLER_SIDE) goto cleanup;
-            rock.active_directions = 1u;
-            if (!csb_v22_giggler_aspect_for_group_pc34(
-                    &rock, 1, 0, &giggler_aspect, &mirrored) ||
-                giggler_aspect != CSB_V22_F31_GIGGLER_BACK) goto cleanup;
-            rock.active_aspects[0] = 0x80u;
-            rock.active_directions = 3u;
-            if (!csb_v22_giggler_aspect_for_group_pc34(
-                    &rock, 1, 0, &giggler_aspect, &mirrored) ||
-                giggler_aspect != CSB_V22_F31_GIGGLER_FRONT) goto cleanup;
+            /* G0243:680, F0115:5321-5346 and 5465-5468. G591
+             * reflects only at delta 1. No separate attack aspect. */
+            for (int flags = 0; flags < 4; ++flags) {
+                rock.active_aspects[0] = flags << 6;
+                for (int delta = 0; delta < 4; ++delta) {
+                    CSB_V22_F31_GigglerAspect expected = (delta & 1)
+                        ? CSB_V22_F31_GIGGLER_SIDE : delta == 2
+                        ? CSB_V22_F31_GIGGLER_FRONT : CSB_V22_F31_GIGGLER_BACK;
+                    rock.active_directions = (5 - delta) & 3;
+                    if (!csb_v22_giggler_aspect_for_group_pc34(
+                            &rock, 1, 0, &giggler_aspect, &mirrored) ||
+                        giggler_aspect != expected || mirrored != (delta == 1)) goto cleanup;
+                }
+            }
             rock.creature_type = 3;
             rock.active_aspects[0] = 0;
             if (!csb_v22_wizard_eye_aspect_for_group_pc34(
