@@ -31869,6 +31869,15 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
                  * only when the last overlapping invisibility expires. */
                 if (!profile->csbwin_character_tail_invisible) {
                     int champion_index;
+                    int inventory = profile->csbwin_inventory_champion_ordinal - 1;
+                    /* F0261:1953-1964 also marks G0423's status box
+                     * before F0293 redraws all champions. Overlapping
+                     * expirations must leave the selected box untouched. */
+                    if (inventory >= 0 &&
+                        inventory < profile->party_state.ChampionCount &&
+                        inventory < CSB_V1_MAX_CHAMPIONS)
+                        profile->party_state.Champions[inventory].Attributes |=
+                            CSB_V1_CHAMPION_ATTRIBUTE_STATUS_BOX;
                     for (champion_index = 0;
                          champion_index < profile->party_state.ChampionCount &&
                          champion_index < CSB_V1_MAX_CHAMPIONS;

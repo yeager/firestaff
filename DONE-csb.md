@@ -19515,3 +19515,17 @@ NAME_TITLE request. The prior runtime fails the unselected case.
 The full local runtime accumulator also passes. This tests runtime
 redraw ownership, not a naturally timed damage encounter or pixel
 equivalence of the portrait.
+
+## CSB C71 invisibility expiry status ownership
+
+ReDMCSB TIMELINE.C F0261:1953-1964 marks the inventory
+champion's status box when the last invisibility expires, before
+F0293 redraws all champion icons. The native runtime now preserves
+that selected status-box request. An overlapping expiry leaves the
+box and icons unchanged.
+
+The focused original F31E MINI.DAT test covers overlapping and final
+expiry with and without a selected inventory champion. The previous
+runtime fails the selected case. The full local runtime accumulator
+passes. This checks redraw requests and the counter, without claiming
+a naturally timed spell cast or pixel comparison.

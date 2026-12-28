@@ -23558,6 +23558,65 @@ done:
     return !ok;
 }
 
+/* TIMELINE.C F0261:1953-1964 marks the inventory status box
+ * only when the last invisibility expires, then redraws all icons. */
+static int test_original_f0261_invisibility_status(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile *p = calloc(1, sizeof(*p));
+    uint8_t bytes[32684];
+    unsigned checksum = 0;
+    int ok = 0;
+    FILE *source = fopen(path, "rb");
+    if (!source) { free(p); return 77; }
+    if (!p || fseek(source, 10092, SEEK_SET) ||
+        fread(bytes, 1, sizeof(bytes), source) != sizeof(bytes)) {
+        fclose(source); free(p); return 1;
+    }
+    fclose(source);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    for (int mode = 0; mode < 3; ++mode) {
+        struct DM1_Event_V1 event = {0};
+        csb_v1_runtime_init(p, NULL);
+        p->dungeon_handle = &d;
+        p->variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+        p->party_state_valid = 1;
+        p->champion_count = p->party_state.ChampionCount = 2;
+        p->csbwin_inventory_champion_ordinal = mode == 2 ? 0 : 2;
+        p->csbwin_party_sleeping = 1;
+        p->csbwin_character_tail_invisible = mode == 0 ? 2 : 1;
+        for (int i = 0; i < 2; ++i) {
+            p->party_state.Champions[i].CurrentHealth = 100;
+            p->party_state.Champions[i].Attributes = 0;
+        }
+        /* An existing unrelated flag must survive the redraw request. */
+        p->party_state.Champions[0].Attributes = 0x0080u;
+        event.type = DM1_EVENT_INVISIBILITY;
+        event.map_time = DM1_MAP_TIME_MAKE(0, p->game_time);
+        ok = csb_v1_runtime_add_timeline_event(p, &event) >= 0 &&
+            csb_v1_runtime_tick_v1(p) == 1 &&
+            p->party_state.Event71CountInvisibility == (mode == 0 ? 1 : 0) &&
+            !!(p->party_state.Champions[0].Attributes & 0x0080u) &&
+            !!(p->party_state.Champions[0].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_ICON) == (mode != 0) &&
+            !!(p->party_state.Champions[1].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_ICON) == (mode != 0) &&
+            !(p->party_state.Champions[0].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_STATUS_BOX) &&
+            !!(p->party_state.Champions[1].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_STATUS_BOX) == (mode == 1);
+        p->dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(p);
+        if (!ok) goto done;
+    }
+done:
+    csb_v1_dungeon_free(&d);
+    free(p);
+    printf("F0261 original-map invisibility status ownership: %s\n", ok ? "PASS" : "FAIL");
+    return !ok;
+}
+
 /* TIMELINE.C F0254:1614-1636 clears the damage receipt and redraws
  * the portrait or requests NAME_TITLE according to the inventory owner. */
 static int test_original_f0254_hide_damage(const char *path)
@@ -29304,6 +29363,8 @@ int main(int argc, char **argv)
         return test_original_f0349_floor_food(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0259-quiver-redraw") == 0)
         return test_original_f0259_quiver_redraw(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0261-invisibility-status") == 0)
+        return test_original_f0261_invisibility_status(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0254-hide-damage") == 0)
         return test_original_f0254_hide_damage(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0322-poison-panel") == 0)
