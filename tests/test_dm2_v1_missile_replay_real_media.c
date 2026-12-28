@@ -78,7 +78,7 @@ int main(void)
     }
     REQUIRE(plan.events[0].display_index >= 0 &&
             plan.events[0].display_index <= 7 && picst.valid, "PICST geometry");
-    dm2_v1_render_live_missile_event(&viewport, &plan.events[0], NULL, NULL, &partial);
+    dm2_v1_render_live_missile_event(&viewport, &plan.events[0], NULL, NULL, NULL, &partial);
     REQUIRE(!partial && viewport.asset_indoor_live_missile_picst_drawn_count == 1,
             "current raster");
     memcpy(original, frame, sizeof(frame));
@@ -90,18 +90,18 @@ int main(void)
     }
     memset(frame, 0x5a, sizeof(frame));
     int slot = plan.events[0].display_index;
-    dm2_v1_render_creature_missile_replay(&viewport, &plan, 20, slot, NULL, NULL, &partial);
+    dm2_v1_render_creature_missile_replay(&viewport, &plan, 20, slot, NULL, NULL, NULL, &partial);
     REQUIRE(viewport.asset_indoor_live_missile_picst_drawn_count == 1,
             "current slot is excluded");
-    dm2_v1_render_creature_missile_replay(&viewport, &plan, 20, slot + 1, NULL, NULL, &partial);
+    dm2_v1_render_creature_missile_replay(&viewport, &plan, 20, slot + 1, NULL, NULL, NULL, &partial);
     REQUIRE(!partial && viewport.asset_indoor_live_missile_picst_drawn_count == 2 &&
             memcmp(frame, original, sizeof(frame)) == 0, "one-slot replay raster");
     memset(frame, 0x5a, sizeof(frame));
-    dm2_v1_render_creature_missile_replay(&viewport, &plan, 20, slot + 7, NULL, NULL, &partial);
+    dm2_v1_render_creature_missile_replay(&viewport, &plan, 20, slot + 7, NULL, NULL, NULL, &partial);
     REQUIRE(!partial && viewport.asset_indoor_live_missile_picst_drawn_count == 3 &&
             memcmp(frame, original, sizeof(frame)) == 0, "seven-slot replay raster");
-    dm2_v1_render_creature_missile_replay(&viewport, &plan, 20, slot + 8, NULL, NULL, &partial);
-    dm2_v1_render_creature_missile_replay(&viewport, &plan, 19, slot + 1, NULL, NULL, &partial);
+    dm2_v1_render_creature_missile_replay(&viewport, &plan, 20, slot + 8, NULL, NULL, NULL, &partial);
+    dm2_v1_render_creature_missile_replay(&viewport, &plan, 19, slot + 1, NULL, NULL, NULL, &partial);
     REQUIRE(viewport.asset_indoor_live_missile_picst_drawn_count == 3,
             "outside lookback or pass");
     puts("PASS: authentic GDAT missile replay raster and seven-slot boundaries");
