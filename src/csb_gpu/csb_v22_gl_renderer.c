@@ -810,13 +810,14 @@ static const char display_fragment_source[] =
     "ivec2 ds=textureSize(scene_depth,0);"
     "ivec2 dc=clamp(ivec2(sample_uv*vec2(ds)),ivec2(0),ds-1);"
     "float center_depth=texelFetch(scene_depth,dc,0).r;"
+    "float owner=texelFetch(hdr_scene,dc,0).a;"
     "vec2 slope=post_depth_plane(scene_depth,dc,ds,center_depth);"
     "vec4 total=vec4(radiance,1.0);"
     "int taps=clamp(int(ceil(length(velocity/px)/2.0)),4,8);"
     "for(int k=1;k<=8;k++){if(k>taps)break;"
     "vec2 p=sample_uv-velocity*(float(k)/float(taps));"
     "if(all(greaterThanEqual(p,vec2(0.0)))&&all(lessThanEqual(p,vec2(1.0)))){"
-    "total+=post_blur_tap(hdr_scene,scene_depth,p,ds,dc,center_depth,slope,false);}}"
+    "total+=post_blur_tap(hdr_scene,scene_depth,p,ds,dc,center_depth,slope,false,owner);}}"
     "radiance=total.rgb/total.a;}}}\n"
     /* Gather a depth-compatible disc using a bounded thin-lens
      * approximation. The focus is the visible upper-body proxy. */
@@ -842,7 +843,7 @@ static const char display_fragment_source[] =
     "int index=taps==8&&k>=4?k+8:k;"
     "vec2 p=sample_uv+post_bokeh_offset(index)*px*radius;"
     "if(all(greaterThanEqual(p,vec2(0.0)))&&all(lessThanEqual(p,vec2(1.0)))){"
-    "if(dof_linear){sum+=post_blur_tap(hdr_scene,scene_depth,p,ds,dc,depth,slope,true);}"
+    "if(dof_linear){sum+=post_blur_tap(hdr_scene,scene_depth,p,ds,dc,depth,slope,true,0.0);}"
     /* Native non-temporal color uses nearest filtering. Read the same
      * texel as depth, resolving boundary ties consistently. */
     "else{ivec2 sc=clamp(ivec2((p+px*0.001)*vec2(ds)),ivec2(0),ds-1);"

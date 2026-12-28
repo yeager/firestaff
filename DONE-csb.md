@@ -294,6 +294,33 @@ The source floor and flight colors remain distinct. Geometry and repeat-export
 checks passed, as did controlled agent views and integrated F31E/J GPU tests
 on AMD and software GL. Natural combat remains unreviewed.
 
+## CSB Modern motion blur between nearby creatures
+
+Motion blur now checks the current frame's actor identity as well as
+depth. At nearly equal depths a moving creature used to pick up color
+from an independently lit neighbor. Each pixel with active blur reads
+one extra owner tag. A uniform static footprint can still use hardware
+filtering. Actor taps check four texels individually because filtered
+ranks can mimic a third actor. Blur still takes four to eight samples.
+Depth of field keeps the original depth weights.
+
+The 640 × 400 GL probe uses the F31 Couatl side G624 selected by
+ReDMCSB DUNVIEW.C G0219 and F0115. One copy slides an eighth of a
+square in front of another. Trials vary the stationary copy's emission
+with history weight, bloom and depth of field set to zero. Where the
+unblurred SDR controls agree, the test allows a one-step channel
+difference after tone mapping. With the old shader, 1081 pixels exceeded
+that limit at native scale and 1103 at 70 percent on F31E default GL.
+Software GL measured 1089 and 1085. Both counts fell to zero on both
+drivers while motion blur still changed over 10,000 pixels per view.
+
+The F31E/J reusable GL and G248 door checks passed on both drivers.
+The door bars and openings use the same static tag to isolate depth
+rejection. Shader tests also cover equal depths and two actor ranks
+whose average matches a third. The motion test uses a controlled
+translation and artificial emission. It does not simulate changing
+visibility throughout a shutter exposure.
+
 ## CSB Modern overlapping creature history
 
 ReDMCSB DEFS.H M014 and M015 preserve thing type and index when a

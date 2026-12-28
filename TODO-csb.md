@@ -67,6 +67,10 @@ square, other destination categories and more complex chains remain guarded.
 Inspect disocclusion and distant floor stability during fast turns and
 moving creature encounters. Measure temporal stability on physical displays.
 
+Check motion blur during natural attacks and turns with nearby actors.
+Measure the cost of per-texel owner checks when moving actors fill the
+screen at UHD. The current gather samples only the visible pose.
+
 Review overlap within a single moving mesh and the cost of checking
 individual color taps on large creatures. The G624 test covers two
 distinct actors with keys and a controlled translation.

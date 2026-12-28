@@ -21,7 +21,7 @@ static const char fragment[] =
     "float d=texelFetch(spatial_scene,dc,0).r;"
     "vec2 slope=post_depth_plane(spatial_scene,dc,ds,d);"
     "color=post_blur_tap(spatial_scene,spatial_scene,vec2(0.5)+velocity/vec2(ds),"
-    "ds,dc,d,slope,post_test==9);return;}"
+    "ds,dc,d,slope,post_test==9,texelFetch(spatial_scene,dc,0).a);return;}"
     "if(post_test==7){color=vec4(post_spatial_resolve(spatial_scene,velocity,extent,jitter),1);return;}"
     "if(post_test==6){ivec2 p=ivec2(extent),ds=textureSize(depth_map,0);"
     "ivec2 q=clamp(p+ivec2(velocity),ivec2(0),ds-1);"
@@ -424,6 +424,34 @@ int main(void)
                     fabsf(pixel[1]-weight*diagonal)>0.0001f ||
                     fabsf(pixel[3]-(1-diagonal+weight*diagonal))>0.0001f) {
                     fprintf(stderr,"Blur tap %u aperture %d: green %.5f weight %.5f\n",
+                            j,aperture,pixel[1],pixel[3]);
+                    goto cleanup;
+                }
+            }
+        }
+        /* All four depths agree. The two off-diagonal actors can
+         * average to the center rank, which must not pass a motion tap.
+         * The optical aperture still gathers all four colors. */
+        static const struct { float center, right, up; int matches; } owners[] = {
+            {1,1,1,2}, {1,-2,0,0}, {-2,-1,-3,0}, {-32,1,-32,1}
+        };
+        glUniform2f(glGetUniformLocation(program,"velocity"),0.5f,0.5f);
+        for (unsigned j=0;j<sizeof(owners)/sizeof(owners[0]);++j) {
+            for (int i=0;i<9;++i) {
+                samples[4*i]=0.5f;
+                samples[4*i+1]=(float)(i==5 || i==7);
+                samples[4*i+3]=i==5?owners[j].right:i==7?owners[j].up:owners[j].center;
+            }
+            glTexSubImage2D(GL_TEXTURE_2D,0,0,0,3,3,GL_RGBA,GL_FLOAT,samples);
+            for (int aperture=0;aperture<2;++aperture) {
+                float green=aperture?0.5f:0.25f*owners[j].matches;
+                glUniform1i(glGetUniformLocation(program,"post_test"),8+aperture);
+                glDrawArrays(GL_TRIANGLES,0,3);
+                glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+                if (glGetError()!=GL_NO_ERROR ||
+                    !(fabsf(pixel[1]-green)<0.0001f &&
+                      fabsf(pixel[3]-(0.5f+green))<0.0001f)) {
+                    fprintf(stderr,"Blur owner %u aperture %d: green %.5f weight %.5f\n",
                             j,aperture,pixel[1],pixel[3]);
                     goto cleanup;
                 }

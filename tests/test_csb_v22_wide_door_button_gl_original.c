@@ -70,8 +70,8 @@ static int check_door_materials(const uint8_t *indices,
         "if(crop< -1.5){ivec2 ds=textureSize(atlas,0),dc=ivec2(uv*vec2(ds));"
         "vec4 center=texelFetch(atlas,dc,0);"
         "vec2 slope=post_depth_plane(atlas,dc,ds,center.r);"
-        "vec4 m=post_blur_tap(atlas,atlas,uv,ds,dc,center.r,slope,false);"
-        "vec4 a=post_blur_tap(atlas,atlas,uv,ds,dc,center.r,slope,true);"
+        "vec4 m=post_blur_tap(atlas,atlas,uv,ds,dc,center.r,slope,false,center.a);"
+        "vec4 a=post_blur_tap(atlas,atlas,uv,ds,dc,center.r,slope,true,0.0);"
         "color=vec4(m.b/max(m.a,0.001),a.b/max(a.a,0.001),center.b,min(m.a,a.a));return;}"
         "if(crop<0.0){"
         /* Include a central ray exactly on the leaf join. */
@@ -219,6 +219,9 @@ static int check_door_materials(const uint8_t *indices,
         int width=inset?86:SW, height=inset?81:SH;
         for (int y=0;y<height;++y)
             memcpy(decorated+4*y*width,rgba+4*((y+y0)*SW+x0),4*width);
+        /* Both surfaces are static. Give them the same owner so only
+         * depth can stop a motion tap crossing an opening. */
+        for (int k=3;k<width*height*4;k+=4) decorated[k]=255;
         glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,width,height,0,GL_RGBA,GL_UNSIGNED_BYTE,decorated);
         glDrawArrays(GL_TRIANGLES,0,3);
         glReadPixels(0,0,TW,TH,GL_RGBA,GL_UNSIGNED_BYTE,plain);

@@ -1571,6 +1571,74 @@ static int check_hidden_couatl_focus(CSB_V22_GLRenderer *renderer,
     return ok;
 }
 
+/* ReDMCSB DUNVIEW.C G0219:1640 and F0115:5321-5324 select G624.
+ * Move a copy in front of the stationary side view at nearly the same
+ * depth. Zero history weight leaves velocity active but isolates the
+ * display gather. Vary only the stationary copy's emission between
+ * trials and compare its influence with and without motion blur. */
+static int check_couatl_motion(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_DrawPacket *scene, const CSB_V22_GLActorDraw *subject,
+    const float projection[16], uint8_t *first, uint8_t *second, size_t bytes)
+{
+    CSB_V22_GLActorDraw pair[2] = {*subject, *subject};
+    float eye[3];
+    if (subject->packet->vertex_count > CSB_V22_ACTOR_PACKET_MAX_VERTICES ||
+        !csb_v22_projection_eye(projection, eye)) return 0;
+    CSB_V22_ActorPacket *front = malloc(sizeof(*front));
+    uint8_t *plain = malloc(bytes), *lit = malloc(bytes);
+    int ok = front && plain && lit &&
+        csb_v22_gl_renderer_set_temporal_aa(renderer, 1) &&
+        csb_v22_gl_renderer_set_temporal_weight(renderer, 0.0f) &&
+        csb_v22_gl_renderer_set_bloom(renderer, 0.0f) &&
+        csb_v22_gl_renderer_set_depth_of_field(renderer, 0.0f);
+    pair[0].actor_key = 2;
+    pair[0].packet = front;
+    pair[1].emissive_bands = 15u;
+    for (int scaled = 0; ok && scaled < 2; ++scaled) {
+        size_t visible = 0, blurred = 0, leaks = 0;
+        float scale = scaled ? 0.70f : 1.0f;
+        uint8_t *frames[] = {plain, lit, first, second};
+        ok = csb_v22_gl_renderer_set_scene_scale(renderer, scale);
+        for (int trial = 0; ok && trial < 4; ++trial) {
+            *front = *subject->packet;
+            for (int i = 0; i < front->vertex_count; ++i) {
+                float *v = front->vertices + i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+                for (int c = 0; c < 3; ++c) v[c] = eye[c] + 0.995f * (v[c] - eye[c]);
+                v[0] -= 0.09375f;
+            }
+            pair[1].emissive_strength = (trial & 1) ? 4.0f : 0.0f;
+            ok = csb_v22_gl_renderer_reset_temporal_aa(renderer) &&
+                 csb_v22_gl_renderer_set_motion_blur(renderer, trial >= 2 ? 1.0f : 0.0f) &&
+                 csb_v22_gl_renderer_draw_with_actors(renderer, scene, pair, 2,
+                     projection, frames[trial], bytes, WIDTH * 4);
+            for (int i = 0; i < front->vertex_count; ++i)
+                front->vertices[i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS] += 0.125f;
+            ok = ok && csb_v22_gl_renderer_draw_with_actors(renderer, scene, pair, 2,
+                projection, frames[trial], bytes, WIDTH * 4);
+        }
+        if (ok) for (size_t p = 0; p < bytes; p += 4) {
+            blurred += memcmp(plain+p, first+p, 3) != 0;
+            if (memcmp(plain+p, lit+p, 3)) {
+                ++visible;
+                continue;
+            }
+            /* The unblurred SDR control can hide sub-code differences
+             * in linear color. Allow one step after tone mapping. */
+            for (int c = 0; c < 3; ++c)
+                if (abs(first[p+c] - second[p+c]) > 1) { ++leaks; break; }
+        }
+        printf("CSB G624 motion at %.2f: exposed=%zu blurred=%zu leaks=%zu\n",
+               scale, visible, blurred, leaks);
+        ok = ok && visible > 100 && blurred > 100 && !leaks;
+    }
+    free(plain);
+    free(lit);
+    free(front);
+    return ok && csb_v22_gl_renderer_set_motion_blur(renderer, 0.0f) &&
+           csb_v22_gl_renderer_set_bloom(renderer, 0.04f) &&
+           csb_v22_gl_renderer_set_temporal_weight(renderer, 0.85f);
+}
+
 /* G624 uses the same side silhouette as the hidden focus check above.
  * Move the nearer copy to the right by a tile. Only its emission changes
  * between trials. Its old shading must not follow the newly exposed copy
@@ -2886,6 +2954,8 @@ int main(int argc, char **argv)
                     &couatl_draw, view_projection, actor_first, actor_second, pixels);
                 couatl_draw.dof_subject = 0;
                 if (drawn) drawn = check_temporal_pan(&fresh, &packet,
+                    &couatl_draw, view_projection, actor_first, actor_second, pixels);
+                if (drawn) drawn = check_couatl_motion(&fresh, &packet,
                     &couatl_draw, view_projection, actor_first, actor_second, pixels);
                 if (drawn) drawn = check_temporal_reveal(&fresh, &packet,
                     &couatl_draw, view_projection, actor_first, actor_second, pixels);
