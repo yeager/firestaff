@@ -221,7 +221,7 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t food_color[FOOD_VARIANTS][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t food_detail[FOOD_VARIANTS][CSB_V22_CHEST_TEXTURE_BYTES];
     float *potion_template, *round_potion_template[2], *scroll_template, *coin_template[3];
-    float *key_template[2], *waterskin_template, *amulet_template, *wooden_shield_template, *round_shield_template, *iron_helmet_template;
+    float *key_template[2], *waterskin_template[2], *amulet_template, *wooden_shield_template, *round_shield_template, *iron_helmet_template;
     int wooden_shield_vertex_count, round_shield_vertex_count, wooden_shield_texture_valid;
     uint64_t wooden_shield_texture_id;
     uint8_t wooden_shield_color[CSB_V22_CHEST_TEXTURE_BYTES];
@@ -315,7 +315,7 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t amulet_texture_id;
     uint8_t amulet_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t amulet_detail[CSB_V22_CHEST_TEXTURE_BYTES];
-    int waterskin_vertex_count, waterskin_texture_valid;
+    int waterskin_vertex_count[2], waterskin_texture_valid;
     uint64_t waterskin_texture_id;
     uint8_t waterskin_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t waterskin_detail[CSB_V22_CHEST_TEXTURE_BYTES];
@@ -442,7 +442,8 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->axe_template);
     for (slot = 0; slot < CSB_WEAPON_MODELS; ++slot)
         free(state->weapon_template[slot]);
-    free(state->waterskin_template);
+    free(state->waterskin_template[0]);
+    free(state->waterskin_template[1]);
     free(state->amulet_template);
     for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot)
         free(state->tripo_world[slot]);
@@ -1401,20 +1402,22 @@ static int is_amulet(int subtype, int graphic)
 }
 
 static int prepare_amulet_or_skin(CSB_V22_GLViewportState *state, int skin,
-    int flying, float x, float z, const uint8_t palette[16][3],
+    int flying, int distant, float x, float z, const uint8_t palette[16][3],
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
 {
     const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
-    float **shape = skin ? &state->waterskin_template : &state->amulet_template;
-    int *vertices = skin ? &state->waterskin_vertex_count : &state->amulet_vertex_count;
+    int lod = skin && distant;
+    float **shape = skin ? &state->waterskin_template[lod] : &state->amulet_template;
+    int *vertices = skin ? &state->waterskin_vertex_count[lod] : &state->amulet_vertex_count;
     int *valid = skin ? &state->waterskin_texture_valid : &state->amulet_texture_valid;
     uint64_t *id = skin ? &state->waterskin_texture_id : &state->amulet_texture_id;
     uint8_t *color = skin ? state->waterskin_color : state->amulet_color;
     uint8_t *detail = skin ? state->waterskin_detail : state->amulet_detail;
     if (!*shape) {
+        int (*build)(float *, size_t, int *) = !skin ? csb_v22_amulet_build :
+            lod ? csb_v22_distant_waterskin_build : csb_v22_f31_waterskin_build;
         *shape = malloc(capacity * sizeof(float));
-        if (!*shape || !(skin ? csb_v22_f31_waterskin_build(*shape, capacity, vertices)
-                             : csb_v22_amulet_build(*shape, capacity, vertices))) {
+        if (!*shape || !build(*shape, capacity, vertices)) {
             free(*shape);
             *shape = NULL;
             return 0;
@@ -1431,7 +1434,7 @@ static int prepare_amulet_or_skin(CSB_V22_GLViewportState *state, int skin,
     }
     place_small_object(packet, *shape, *vertices, flying, x, z);
     packet->extended_shape_id = (skin ? UINT32_C(0x534b494e) :
-        UINT32_C(0x414d554c)) + (unsigned)!!flying;
+        UINT32_C(0x414d554c)) + (unsigned)!!flying + 2u*lod;
     draw->packet = packet;
     draw->rgba = color;
     draw->detail_rgba = detail;
@@ -2330,7 +2333,7 @@ static int prepare_scene_actors(
             if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
             if (group->type == 10 &&
                 is_amulet(group->object_subtype, native_graphic)) {
-                if (!prepare_amulet_or_skin(state, 0, 0, actor_x, actor_z,
+                if (!prepare_amulet_or_skin(state, 0, 0, 0, actor_x, actor_z,
                         active_palette_rgb6, &state->actor_packets[count],
                         &draws[count])) return -1;
                 draws[count].actor_key =
@@ -2340,7 +2343,9 @@ static int prepare_scene_actors(
             }
             if (group->type == 10 && group->object_subtype == 1 &&
                 native_graphic == 505) {
-                if (!prepare_amulet_or_skin(state, 1, 0, actor_x, actor_z,
+                if (!prepare_amulet_or_skin(state, 1, 0,
+                        csb_v22_item_is_distant(group->depth,
+                            (group->cell - runtime->party_dir + 4) & 3), actor_x, actor_z,
                         active_palette_rgb6, &state->actor_packets[count],
                         &draws[count])) return -1;
                 draws[count].actor_key =
@@ -3063,8 +3068,10 @@ static int prepare_scene_actors(
                 if (object.thing_type == 10 &&
                     ((object.subtype_index == 1 && native_graphic == 505) ||
                      is_amulet(object.subtype_index, native_graphic))) {
-                    if (!prepare_amulet_or_skin(state, object.subtype_index == 1,
-                            1, actor_x, actor_z, active_palette_rgb6,
+                    if (!prepare_amulet_or_skin(state, object.subtype_index == 1, 1,
+                            csb_v22_item_is_distant(group->depth,
+                                (group->cell - runtime->party_dir + 4) & 3),
+                            actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count])) return -1;
                     draws[count].actor_key =
                         (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;

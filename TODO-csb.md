@@ -5005,3 +5005,7 @@ then measure sustained gameplay with the HUD and presentation enabled.
 ## CSB G566/G567 distance transition
 
 Review natural throws and closure detail, and measure sustained frame times.
+
+## CSB G505 distance transition
+
+Review strap and closure during natural throws and measure sustained frame times.

@@ -5,6 +5,7 @@
 
 typedef struct { float x, y, z; } Point;
 #include "csb_v22_waterskin_strap_mesh.inc"
+#include "csb_v22_waterskin_far_mesh.inc"
 
 static void skin_vertex(float *v, float x, float y, float z,
                         float nx, float ny, float nz, int material)
@@ -104,14 +105,42 @@ static int keep_face(const DM1ModernCreatureMesh *mesh, unsigned i)
 }
 
 /* Derive thread and strap normals from their bent cross sections. */
-static void cord_face(float *vertices, const Point p[3])
+static void skin_face(float *vertices, const Point p[3], int material)
 {
     Point a = {p[1].x-p[0].x,p[1].y-p[0].y,p[1].z-p[0].z};
     Point b = {p[2].x-p[0].x,p[2].y-p[0].y,p[2].z-p[0].z};
     float x = a.y*b.z-a.z*b.y, y = a.z*b.x-a.x*b.z, z = a.x*b.y-a.y*b.x;
     float inv = 1.0f/sqrtf(x*x+y*y+z*z);
     for (int j = 0; j < 3; ++j)
-        skin_vertex(vertices+j*8,p[j].x,p[j].y,p[j].z,x*inv,y*inv,z*inv,3);
+        skin_vertex(vertices+j*8,p[j].x,p[j].y,p[j].z,x*inv,y*inv,z*inv,material);
+}
+
+enum { STRAP_FACES = sizeof(waterskin_strap_faces)/sizeof(waterskin_strap_faces[0]) };
+
+static int append_strap(float *vertices, int n)
+{
+    for (int i = 0; i < STRAP_FACES; ++i) {
+        Point p[] = {waterskin_strap_points[waterskin_strap_faces[i].a],
+                     waterskin_strap_points[waterskin_strap_faces[i].b],
+                     waterskin_strap_points[waterskin_strap_faces[i].c]};
+        skin_face(vertices+n*8, p, 3);
+        n += 3;
+    }
+    return n;
+}
+
+int csb_v22_distant_waterskin_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    enum { FACES = sizeof(waterskin_far_faces)/sizeof(waterskin_far_faces[0]) };
+    if (!vertices || !vertex_count || capacity < (FACES+STRAP_FACES)*24u) return 0;
+    for (int i = 0; i < FACES; ++i) {
+        Point p[] = {waterskin_far_points[waterskin_far_faces[i].a],
+                     waterskin_far_points[waterskin_far_faces[i].b],
+                     waterskin_far_points[waterskin_far_faces[i].c]};
+        skin_face(vertices+i*24, p, waterskin_far_faces[i].material);
+    }
+    *vertex_count = append_strap(vertices, FACES*3);
+    return 1;
 }
 
 int csb_v22_f31_waterskin_build(float *vertices, size_t capacity, int *vertex_count)
@@ -120,11 +149,10 @@ int csb_v22_f31_waterskin_build(float *vertices, size_t capacity, int *vertex_co
     const DM1ModernItemImport *asset = dm1_modern_item_import_checked(10, 1);
     if (!asset) return 0;
     const DM1ModernCreatureMesh *mesh = asset->rest;
-    enum { FACES = sizeof(waterskin_strap_faces)/sizeof(waterskin_strap_faces[0]),
-           CAP = 24 };
+    enum { CAP = 24 };
     const float c = 0.6691306f, s = 0.7431448f;
     const float cap_x = 32.81f, cap_row = 6.61f;
-    int count = (FACES+CAP)*3, n = 0;
+    int count = (STRAP_FACES+CAP)*3, n = 0;
     for (unsigned i = 0; i < mesh->indexCount; i += 3)
         if (keep_face(mesh, i)) count += 3;
     if (capacity < (size_t)count*8u) return 0;
@@ -162,7 +190,7 @@ int csb_v22_f31_waterskin_build(float *vertices, size_t capacity, int *vertex_co
                         nx*inv,ny*inv,nz*inv,p->material);
         }
         if (stitch) {
-            cord_face(vertices+n*8, thread);
+            skin_face(vertices+n*8, thread, 3);
             n += 3;
         }
     }
@@ -177,13 +205,7 @@ int csb_v22_f31_waterskin_build(float *vertices, size_t capacity, int *vertex_co
                         cap_row-6+c*z,-c,0,-s,2);
         }
     }
-    for (int i = 0; i < FACES; ++i) {
-        Point p[] = {waterskin_strap_points[waterskin_strap_faces[i].a],
-                     waterskin_strap_points[waterskin_strap_faces[i].b],
-                     waterskin_strap_points[waterskin_strap_faces[i].c]};
-        cord_face(vertices+n*8, p);
-        n += 3;
-    }
+    n = append_strap(vertices, n);
     *vertex_count = n;
     return n == count;
 }

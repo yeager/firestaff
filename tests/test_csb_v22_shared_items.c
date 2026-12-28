@@ -122,6 +122,57 @@ static void check_gem_cut(const float *vertices, int count)
     }
 }
 
+/* G505 viewed from above. Keep the two strap loops and the dark
+ * thread, excluding the black cast shadow under the pouch and cap. */
+static void check_waterskin(const float *vertices, int count, int distant)
+{
+    static const int spans[13][6] = {
+        {26,30,-1,-1,-1,-1}, {1,6,12,26,31,35}, {0,0,7,29,36,38},
+        {0,0,7,31,39,39}, {1,1,6,34,39,39}, {2,38,-1,-1,-1,-1},
+        {5,35,-1,-1,-1,-1}, {5,36,-1,-1,-1,-1}, {5,24,30,37,-1,-1},
+        {6,21,32,37,-1,-1}, {7,19,33,37,-1,-1}, {8,17,34,37,-1,-1},
+        {-1,-1,-1,-1,-1,-1}
+    };
+    uint64_t rows[13] = {0};
+    int left_strap = 0, right_strap = 0, neck = 0, heel = 0, closure = 0;
+    for (int i = 0; i < count; i += 3) {
+        const float *p = vertices+i*8, *q = p+8, *r = q+8;
+        float ax = q[0]-p[0], ay = q[1]-p[1], az = q[2]-p[2];
+        float bx = r[0]-p[0], by = r[1]-p[1], bz = r[2]-p[2];
+        for (int j = 0; j < 3; ++j) {
+            const float *v = p+j*8;
+            for (int k = 0; k < 8; ++k) assert(isfinite(v[k]));
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            assert((ay*bz-az*by)*v[5]+(az*bx-ax*bz)*v[6]+(ax*by-ay*bx)*v[7] > 0);
+            float column = 19.5f+v[0]*82/0.9f, row = 6+v[2]*82/0.9f;
+            assert(column >= -0.5f && column <= 39.5f && row >= -0.5f && row <= 12.5f);
+            assert(v[1] >= 0);
+            left_strap |= v[3] == 0.875f && column < 0.5f && row < 4;
+            right_strap |= v[3] == 0.875f && column > 38.5f && row < 5;
+            heel |= v[3] == 0.125f && column < 16 && row > 11;
+            neck |= v[3] == 0.125f && column > 23 && row < 1;
+            closure |= v[3] == 0.625f && column > 34 && row > 11;
+        }
+        float area = az*bx-ax*bz;
+        if (area <= 0) continue;
+        for (int y = 0; y < 13; ++y) for (int x = 0; x < 40; ++x) {
+            float dx = (x-19.5f)*0.9f/82-p[0], dz = (y-6)*0.9f/82-p[2];
+            float u = dz*bx-dx*bz, v = az*dx-ax*dz;
+            if (u >= 0 && v >= 0 && u+v <= area) rows[y] |= UINT64_C(1)<<x;
+        }
+    }
+    assert(left_strap && right_strap && neck && heel && closure);
+    for (int y = 0; y < 13; ++y) {
+        uint64_t expected = 0;
+        for (int j = 0; j < 6 && spans[y][j] >= 0; j += 2)
+            for (int x = spans[y][j]; x <= spans[y][j+1]; ++x)
+                expected |= UINT64_C(1)<<x;
+        /* The shared near ferrule ends one sample before the dark tip. */
+        if (!distant && y == 11) expected &= ~(UINT64_C(1)<<37);
+        assert(rows[y] == expected);
+    }
+}
+
 static float food_surface(const float *vertices, int count, float x, float z, int *band)
 {
     float top = -INFINITY;
@@ -1866,30 +1917,18 @@ int main(void)
                                       CSB_V22_CHEST_TEXTURE_BYTES));
     /* The F31 derivative must fit the normal packet, including the
      * independent looped strap, stitches and closed angled cap. */
-    assert(csb_v22_f31_waterskin_build(front, CSB_V22_ACTOR_PACKET_MAX_VERTICES*8u, &n));
-    assert(n == 6144);
-    assert(!csb_v22_f31_waterskin_build(front, (size_t)n*8u-1, &m));
-    int left_strap = 0, right_strap = 0, neck = 0, heel = 0, closure = 0;
-    for (int i = 0; i < n; i += 3) {
-        const float *p = front+i*8, *q = p+8, *r = q+8;
-        float ax = q[0]-p[0], ay = q[1]-p[1], az = q[2]-p[2];
-        float bx = r[0]-p[0], by = r[1]-p[1], bz = r[2]-p[2];
-        for (int j = 0; j < 3; ++j) {
-            const float *v = p+j*8;
-            for (int k = 0; k < 8; ++k) assert(isfinite(v[k]));
-            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-            assert((ay*bz-az*by)*v[5]+(az*bx-ax*bz)*v[6]+(ax*by-ay*bx)*v[7] > 0);
-            float column = 19.5f+v[0]*82/0.9f, row = 6+v[2]*82/0.9f;
-            assert(column >= -0.5f && column <= 39.5f && row >= -0.5f && row <= 12.5f);
-            assert(v[1] >= 0);
-            left_strap |= v[3] == 0.875f && column < 0.5f && row < 4;
-            right_strap |= v[3] == 0.875f && column > 38.5f && row < 5;
-            heel |= v[3] == 0.125f && column < 16 && row > 11;
-            neck |= v[3] == 0.125f && column > 23 && row < 1;
-            closure |= v[3] == 0.625f && column > 34 && row > 11;
-        }
+    for (int distant = 0; distant <= 1; ++distant) {
+        int (*build)(float *, size_t, int *) = distant ?
+            csb_v22_distant_waterskin_build : csb_v22_f31_waterskin_build;
+        assert(build(front, CSB_V22_ACTOR_PACKET_MAX_VERTICES*8u, &n));
+        assert(n == (distant ? 2904 : 6144));
+        assert(!build(front, (size_t)n*8u-1, &m));
+        check_waterskin(front, n, distant);
+        /* The same 320-triangle strap terminates both packets. */
+        const float *strap = front + (n-960)*8;
+        if (!distant) memcpy(mirror, strap, 960*8*sizeof(float));
+        else assert(!memcmp(mirror, strap, 960*8*sizeof(float)));
     }
-    assert(left_strap && right_strap && neck && heel && closure);
     assert(!csb_v22_amulet_build(front, 1, &n));
     assert(csb_v22_amulet_build(front, capacity, &n) && n == 5520);
     assert(!csb_v22_amulet_build(front, (size_t)n*8u-1, &n));

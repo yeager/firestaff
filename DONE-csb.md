@@ -15815,3 +15815,12 @@ On the same AMD integrated GPU, five synchronized shared frames measured
 178.32 / 79.09 ms for 7680x2160. Readback measured 87.44 / 45.72 ms
 and 186.85 / 92.72 ms. This static source packet has no moving actors,
 HUD or window presentation. It does not measure full gameplay throughput.
+
+## CSB G505 waterskin distance detail
+
+GPT-6.3 Astra authored a 968-triangle far mesh versus 2,048 near.
+Both editions retained the full strap and closure in controlled views.
+The source silhouette test matched 520 far samples excluding the shadow.
+Controlled GL verified D1/D2/D1 restoration. CSB original-media GL,
+shared-item and DM1 waterskin CPU/GL tests passed. Natural throws and
+sustained performance remain open.

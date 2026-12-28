@@ -11046,3 +11046,5 @@ through $D1F6. Interactive native movement remains under verification.
 - CSB Modern preserves bread crust scores at lower distance geometry cost.
 
 - CSB Modern preserves round-bottle variants with lower distance geometry cost.
+
+- CSB Modern preserves the waterskin strap at lower distance geometry cost.
