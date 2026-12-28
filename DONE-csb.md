@@ -19527,6 +19527,13 @@ all packed bytes and padding with serial output. A synthetic 4K encode took
 about 8–10 ms versus 49–50 ms serial on this host. It excludes readback,
 upload and display time.
 
+The parallel regression also covers an odd height, padded rows, repeated
+rows across a stripe boundary and signed and non-finite half inputs. It
+compares both 203 and 80 nit white points and checks untouched padding.
+A separate five-frame synthetic 3840×2160 encode on this host measured
+15.44 ms parallel and 84.83 ms serial. These timings exclude presentation
+and do not establish physical HDR10 performance.
+
 ## CSB additional pcrecomp windows
 
 The authenticated PC-98 CSB load module passed isolated pcrecomp checks

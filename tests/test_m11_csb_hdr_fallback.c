@@ -165,24 +165,35 @@ done:
 
 static int check_pq_parallel(void)
 {
-    enum { W=2048, H=1024, PITCH=2112 };
+    enum { W=2051, H=1027, PITCH=2113 };
     size_t count=(size_t)W*H, packed_count=(size_t)PITCH*H;
     uint16_t *src=malloc(count*8u);
-    uint32_t *serial=calloc(packed_count,sizeof(*serial));
-    uint32_t *parallel=calloc(packed_count,sizeof(*parallel));
+    uint32_t *serial=malloc(packed_count*sizeof(*serial));
+    uint32_t *parallel=malloc(packed_count*sizeof(*parallel));
     static M11_PQTable table;
     int ok=0;
     if (!src || !serial || !parallel) goto done;
     for (size_t i=0;i<count;++i) {
-        src[4*i]=(uint16_t)(0x3000u+(i%2048u));
-        src[4*i+1]=(uint16_t)(0x3100u+((i/W)%1024u));
-        src[4*i+2]=(uint16_t)(0x3400u+((i*7u)%1024u));
+        /* Repeated rows straddle a worker boundary. Include signed and
+         * non-finite half values as well as ordinary linear colors. */
+        size_t y=i/W, x=i%W;
+        if (y>=H/2-2 && y<=H/2+2) y=H/2;
+        src[4*i]=(uint16_t)(x*31u+y*101u);
+        src[4*i+1]=(uint16_t)(0x3100u+((y+1u)%1024u));
+        src[4*i+2]=(uint16_t)(0x3400u+((x*7u+y)%1024u));
         src[4*i+3]=0x3c00;
     }
-    m11_pq_prepare(&table,203.0f);
-    m11_pq_pack(&table,src,serial,W,H,PITCH);
-    m11_csb_pq_pack(&table,src,parallel,W,H,PITCH);
-    ok=!memcmp(serial,parallel,packed_count*sizeof(*serial));
+    for (int pass=0;pass<2;pass++) {
+        memset(serial,0xa5,packed_count*sizeof(*serial));
+        memset(parallel,0xa5,packed_count*sizeof(*parallel));
+        m11_pq_prepare(&table,pass?80.0f:203.0f);
+        m11_pq_pack(&table,src,serial,W,H,PITCH);
+        m11_csb_pq_pack(&table,src,parallel,W,H,PITCH);
+        if (memcmp(serial,parallel,packed_count*sizeof(*serial))) goto done;
+        for (int y=0;y<H;y++) for (int x=W;x<PITCH;x++)
+            if (parallel[(size_t)y*PITCH+x]!=0xa5a5a5a5u) goto done;
+    }
+    ok=1;
 done:
     free(src); free(serial); free(parallel);
     return ok;
