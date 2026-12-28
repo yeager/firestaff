@@ -15504,3 +15504,10 @@ The same bounded scan now admits a single adjacent lightning projectile.
 The focused suite passed 10,004 checks, including the reduced lightning
 attack and source-square explosion. Controlled original F31E/J F0217
 group probes passed. Lethal lightning and natural combat remain open.
+
+## CSB adjacent poison bolt impact
+
+The bounded scan also resolves an isolated adjacent poison bolt.
+The focused suite passed 10,006 checks, including the reduced poison
+burst at the source square. Controlled original F31E/J group probes
+passed. Lethal poison and natural combat remain open.

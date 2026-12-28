@@ -4874,3 +4874,7 @@ Review both keys in close views and through natural throws.
 ## CSB adjacent lightning follow-up
 
 Verify lethal lightning and natural encounter timing.
+
+## CSB adjacent poison bolt follow-up
+
+Verify lethal poison and natural encounter timing.

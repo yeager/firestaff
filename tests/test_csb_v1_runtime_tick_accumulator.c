@@ -22099,7 +22099,7 @@ static void test_csb_f0225_same_cell_pair(void)
  * which creates the elemental burst on the source square. */
 static void test_csb_f0225_destination_elemental_burst(void)
 {
-    for (int lightning = 0; lightning < 2; ++lightning) {
+    for (int element = 0; element < 3; ++element) {
     CSB_V1_RuntimeProfile p;
     CSB_V1_DungeonData *d = calloc(1, sizeof(*d));
     uint8_t *raw = malloc(160);
@@ -22133,7 +22133,8 @@ static void test_csb_f0225_destination_elemental_burst(void)
     p.active_group_state[0].cells = 0xff;
     memset(&input, 0, sizeof(input));
     input.category = PROJECTILE_CATEGORY_MAGICAL;
-    input.subtype = lightning ? PROJECTILE_SUBTYPE_LIGHTNING_BOLT : PROJECTILE_SUBTYPE_FIREBALL;
+    input.subtype = element == 2 ? PROJECTILE_SUBTYPE_POISON_BOLT :
+        element == 1 ? PROJECTILE_SUBTYPE_LIGHTNING_BOLT : PROJECTILE_SUBTYPE_FIREBALL;
     input.ownerKind = PROJECTILE_OWNER_CHAMPION; input.ownerIndex = 0;
     input.mapIndex = 0; input.mapX = 2; input.mapY = 1; input.cell = 0; input.direction = 2;
     input.kineticEnergy = input.attack = 255; input.launcherStrength = 100;
@@ -22145,16 +22146,17 @@ static void test_csb_f0225_destination_elemental_burst(void)
     int found_burst = 0;
     for (int i = 0; i < p.explosions.count; ++i)
         if (p.explosions.entries[i].explosionType ==
-                (lightning ? C002_EXPLOSION_LIGHTNING_BOLT : C000_EXPLOSION_FIREBALL) &&
+                (element == 2 ? C006_EXPLOSION_POISON_BOLT :
+                 element == 1 ? C002_EXPLOSION_LIGHTNING_BOLT : C000_EXPLOSION_FIREBALL) &&
             p.explosions.entries[i].mapX == 1 && p.explosions.entries[i].mapY == 1 &&
-            p.explosions.entries[i].attack == (lightning ? 127 : 255))
+            p.explosions.entries[i].attack == (element == 2 ? 63 : element == 1 ? 127 : 255))
             found_burst = 1;
     CHECK(result == 1 && p.projectiles.count == 0 &&
           p.explosions.count == 2 && found_burst &&
           count_queued_event_type(&p, DM1_EVENT_EXPLOSION) == 2 &&
           csb_v1_f0217_find_group_thing_pc34_compat(d, 0, 2, 1, &moved_group) &&
           moved_group == 0x1000,
-          "F0266 resolves an adjacent fire or lightning burst and links the surviving group");
+          "F0266 resolves an adjacent elemental projectile and links the surviving group");
     p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); csb_v1_dungeon_unload();
     }
 }
