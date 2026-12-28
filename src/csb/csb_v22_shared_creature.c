@@ -195,6 +195,56 @@ static unsigned couatl_slot(const DM1ModernCreatureMesh *mesh, unsigned i,
     return index >= 2383 && index < 2623 ? 1 : 3;
 }
 
+/* G661 and G664 show the two crown points above the torn mantle.
+ * Adjust only the local copy of 23-lord-chaos.pipe. Each dark fray
+ * or wisp has 48 points. accent_crown starts at its left tip. */
+static void chaos_front(DM1ModernCreatureMesh *mesh, int attack)
+{
+    const DM1ModernCreatureVertex tip = mesh->vertices[2438];
+    const float bend = (1.8f - tip.y - 0.05f)/(tip.x*tip.x);
+    for (unsigned i = 442; i < mesh->vertexCount; ++i) {
+        DM1ModernCreatureVertex *v = &mesh->vertices[i];
+        if (i < 644 && v->y > 1) {
+            v->y = 1 + (v->y - 1)*0.90f;
+            v->ny /= 0.90f;
+        } else if ((i >= 980 && i < 1028) || (i >= 1508 && i < 1604)) {
+            v->y -= (i >= 1556 ? 0.28f : 0.14f)*(attack ? 0.65f : 1);
+        } else if (i >= 2438 && i < 2530) {
+            /* Apply the inverse transpose to the normals. */
+            v->y += 0.05f + bend*v->x*v->x;
+            v->nx = (v->nx - 2*bend*v->x*v->ny)/1.13f;
+            v->x *= 1.13f;
+        } else if (v->material == 3) {
+            v->y += 0.029f;
+        }
+    }
+}
+
+static unsigned chaos_slot(const DM1ModernCreatureVertex *v, unsigned index,
+                           int delta, int attack)
+{
+    /* G663 is entirely black, including the hem and every fold. */
+    if (!delta) return 2;
+    if (v->material == 3) return attack ? 5 : 4;
+    if (v->material == 1) {
+        if (index >= 2006 && index < 2102) return attack ? 6 : 1;
+        return v->ny > 0.48f ? 8 : v->ny < -0.5f ? 0 : 1;
+    }
+    if (v->material == 2) {
+        if (index < 644 || index >= 1604) return 2;
+        /* G661/662 have scattered flecks. G664 lights the outer tips
+         * in bright red. Map 0 sets 9/A to two deeper reds. */
+        if (attack) return fabsf(v->x) > 0.39f ? 4 : 3;
+        return v->ny > 0.80f ? 3 : v->ny > 0.57f ? 7 : 2;
+    }
+    if (attack && index >= 1604 && index < 1932 && fabsf(v->x) > 0.31f)
+        return v->nz > 0.35f ? 3 : 7;
+    /* The hanging front folds, bindings and collar catch more light
+     * than the panels behind them. */
+    if ((index >= 1864 && index < 1964) || index >= 2150) return 1;
+    return attack && index < 442 && fabsf(v->x) < 0.20f ? 2 : 0;
+}
+
 int csb_v22_shared_creature_build(int type, int delta, int attack,
                                   float *vertices, size_t capacity,
                                   int *vertex_count)
@@ -226,9 +276,11 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     /* ReDMCSB DUNVIEW.C G0219:1640-1642 and F0115:5321-5346.
      * Side and rear take precedence over G626, G630 and G634. */
     if ((type == 13 || type == 14 || type == 15) && delta != 2) attack = 0;
-    /* C13 uses the right-facing profile at both side deltas. The
-     * viewport applies the F0115 reflection at delta 1. */
-    if (type == 13 && delta == 1) delta = 3;
+    /* DUNGEON.C G0243:730 (0x0038) gives the same precedence to
+     * G662 and G663. F0115:5465-5466 reflects the profile at delta 1
+     * and honors the explicit flip on G664. */
+    if (type == 23 && delta != 2) attack = 0;
+    if ((type == 13 || type == 23) && delta == 1) delta = 3;
     cs = cosine[delta];
     sn = sine[delta];
     mesh = (DM1ModernCreatureMesh *)malloc(sizeof(*mesh));
@@ -240,6 +292,10 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         capacity < (size_t)mesh->indexCount * 8u) {
         free(mesh);
         return 0;
+    }
+    if (type == 23 && delta == 2) {
+        if (mesh->vertexCount != 2782) { free(mesh); return 0; }
+        chaos_front(mesh, attack);
     }
     const int casting = type == 14 && attack;
     unsigned shared_count = mesh->indexCount;
@@ -268,17 +324,24 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
                        type == 14 && attack ? 56.0f/49.0f :
                        type == 20 ? (attack ? 1.0f : 26.0f/80.0f) : 1.0f;
     float stretch = 1, centre = 0, lift = 0;
-    if (type == 13) {
-        /* F31E/J G623..626 leave 9/5/0/5 rows of painted shadow
-         * below the body. Modern casts its own. Leave 0.01 at the
-         * ceiling and keep the 111-pixel profile inside one square. */
-        const float unit = 0.99f/96;
-        const int rows = attack ? 90 : delta == 3 ? 93 : 96;
-        const int shadow = attack || delta == 3 ? 5 : delta == 2 ? 9 : 0;
-        float left = INFINITY, right = -INFINITY;
+    if (type == 13 || type == 23) {
+        /* Leave 0.01 at the ceiling. F31E/J G623..626 leave 9/5/0/5
+         * rows of shadow below the body and G624 spans a full square.
+         * DUNVIEW.C G0219:1650 and M618+77 select G661..664. Use the
+         * decoded F31 dimensions, including the 97-row G661. */
+        const float unit = 0.99f/shared_creatures[asset].height;
+        float width, left = INFINITY, right = -INFINITY;
         scale = 0.99f/1.8f;
-        rise = (rows - shadow)/96.0f;
-        lift = shadow * unit;
+        if (type == 13) {
+            const int rows = attack ? 90 : delta == 3 ? 93 : 96;
+            const int shadow = attack || delta == 3 ? 5 : delta == 2 ? 9 : 0;
+            rise = (rows - shadow)/96.0f;
+            lift = shadow * unit;
+            width = delta == 3 ? 0.98f : 64 * unit;
+        } else {
+            rise = (attack ? 95 : delta == 3 ? 94 : delta == 0 ? 96 : 97)/97.0f;
+            width = (attack ? 59 : delta == 2 ? 54 : 64)*unit;
+        }
         for (unsigned i = 0; i < mesh->vertexCount; ++i) {
             const DM1ModernCreatureVertex *v = &mesh->vertices[i];
             float x = scale * (cs*v->x + sn*v->z);
@@ -287,7 +350,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         }
         if (!(right > left)) { free(mesh); return 0; }
         centre = 0.5f * (left + right);
-        stretch = (delta == 3 ? 0.98f : 64 * unit) / (right - left);
+        stretch = width / (right - left);
     }
     if (type == 15) {
         /* Both shared poses span 1.8 units. F31E/J G631..634 use
@@ -320,8 +383,20 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         out[3] = (material*144.0f + 1.5f +
                   141.0f*fminf(1, fmaxf(0, v->u))) / 576.0f;
         out[4] = (1.5f + 381.0f*fminf(1, fmaxf(0, v->v))) / 384.0f;
-        if (type == 13) {
-            unsigned slot = couatl_slot(mesh, i - i%3, delta, attack);
+        if (type == 13 || type == 23) {
+            /* G662 shows the single red eye at column 42. The center
+             * of the G664 mask moves to 31 and the claws reach 37. */
+            if (type == 23) {
+                const float unit = 0.99f/97;
+                if (delta == 3 && index >= 2396)
+                    out[0] -= (index >= 2438 && index < 2530 ? 6 : 11)*unit;
+                if (attack && index >= 2396) out[0] += 2*unit;
+                if (attack && index >= 1964 && index < 2102)
+                    out[0] += 3*unit;
+            }
+            unsigned first = mesh->indices[i - i%3];
+            unsigned slot = type == 13 ? couatl_slot(mesh, i - i%3, delta, attack) :
+                chaos_slot(&mesh->vertices[first], first, delta, attack);
             out[3] = (slot%4 + 0.5f) / 4;
             out[4] = (slot/4 + 0.5f) / 3;
         }
@@ -653,19 +728,20 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
         float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
         float shade;
         if (type == 1 || type == 3 || type == 4 || type == 8 ||
-            type == 13 || type == 16 || type == 17 || type == 22 ||
+            type == 13 || type == 16 || type == 17 || type == 22 || type == 23 ||
             (type == 14 && material == 0)) {
-            /* C03, C13, C16 and C22 need two extra rows. C01, C04, C08
-             * and C17 use one extra row each. */
+            /* C03, C13, C16, C22 and C23 need two extra rows.
+             * C01, C04, C08 and C17 use one extra row each. */
             static const uint8_t eye_lower[] = {11, 15, 7, 6, 13, 12, 5, 3};
             static const uint8_t slime_lower[] = {9, 5, 12, 3};
             static const uint8_t hound_lower[] = {1, 15, 3, 15};
             static const uint8_t viper_lower[] = {9, 10, 8, 11, 15, 13, 1, 2};
             static const uint8_t couatl_lower[] = {15, 3, 8, 11, 7, 10, 5, 0};
+            static const uint8_t chaos_lower[] = {8, 11, 13, 10, 2, 0, 0, 0};
             static const uint8_t ant_lower[] = {8, 15, 3, 5, 12, 13, 0, 0};
             static const uint8_t rive_lower[] = {11, 12, 0, 8};
             static const uint8_t muncher_lower[] = {15, 11, 12, 13};
-            int row = y / (type == 3 || type == 13 || type == 16 || type == 22 ? 128 : 192);
+            int row = y / (type == 3 || type == 13 || type == 16 || type == 22 || type == 23 ? 128 : 192);
             int color = type == 14 ? vexirk_tie((x - 1.0f) / 141.0f,
                                                 (y - 1.0f) / 381.0f)
                       : !row ? shared_creatures[asset].colors[material]
@@ -673,6 +749,7 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
                       : type == 3 ? eye_lower[(row - 1)*4 + material]
                       : type == 4 ? hound_lower[material]
                       : type == 22 ? viper_lower[(row - 1)*4 + material]
+                      : type == 23 ? chaos_lower[(row - 1)*4 + material]
                       : type == 13 ? couatl_lower[(row - 1)*4 + material]
                       : type == 16 ? ant_lower[(row - 1)*4 + material]
                       : type == 8 ? rive_lower[material] : muncher_lower[material];

@@ -4154,10 +4154,10 @@ type 22 on the Rockpile group to isolate the renderer.
 
 ## V2.2 live Lord Chaos verification
 
-The isolated 3D viewport draws original F31 Lord Chaos front/side/
-back/attack images. Verify a live encounter after M11 integration and
-compare a matching original emulator frame. The GPU probe constructs
-type 23 on an original Rockpile pose.
+Compare a moving Lord Chaos with matched F31 emulator frames. Check
+the active palette, crown clearance, side cloak and claw positions.
+Neither MINI edition had a placed C23 group in the map census. The
+Modern GL probe and map 0 review both use substituted groups.
 
 ## V2.2 live Red Dragon size and occlusion verification
 
@@ -4434,9 +4434,8 @@ Review the shared Bob Red Dragon in a natural CSB encounter. Compare the
 F31 silhouette, scale markings and attack with a matched emulator frame.
 Review the shared Giant Scorpion's claws, tail and attack in a natural
 encounter against the F31 source views.
-Review the shared Oitu and Lord Chaos in natural
-encounters. Check their active-map colors, scale and
-attack poses against matched source frames.
+Review the shared Oitu in a natural encounter. Check its active-map
+colors, scale and attack pose against matched source frames.
 Review the shared Giggler, Screamer, Rockpile, Couatl, Magenta
 Worm and Grey Lord against matched F31 frames, including close-up
 materials and source-specific placement.

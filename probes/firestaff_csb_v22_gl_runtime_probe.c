@@ -766,16 +766,19 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
     static const uint8_t ant[] = {9, 10, 0, 14, 8, 15, 3, 5, 12, 13};
     static const uint8_t muncher[] = {3, 5, 0, 8, 15, 11, 12, 13};
     static const uint8_t viper[] = {5, 3, 12, 0, 9, 10, 8, 11, 15, 13, 1, 2};
+    static const uint8_t chaos[] = {12, 1, 0, 9, 8, 11, 13, 10, 2};
     const uint8_t *slots = type == 1 ? slime : type == 3 ? eye :
                            type == 4 ? hound : type == 8 ? rive :
                            type == 13 ? couatl : type == 14 ? vexirk :
-                           type == 16 ? ant : type == 22 ? viper : muncher;
+                           type == 16 ? ant : type == 22 ? viper :
+                           type == 23 ? chaos : muncher;
     const size_t slot_count = type == 1 ? sizeof(slime) : type == 3 ? sizeof(eye) :
                               type == 4 ? sizeof(hound) : type == 8 ? sizeof(rive) :
                               type == 13 ? sizeof(couatl) : type == 14 ? sizeof(vexirk) :
-                              type == 16 ? sizeof(ant) : type == 22 ? sizeof(viper) : sizeof(muncher);
+                              type == 16 ? sizeof(ant) : type == 22 ? sizeof(viper) :
+                              type == 23 ? sizeof(chaos) : sizeof(muncher);
     const int rows = type == 14 ? 1 :
-                     type == 3 || type == 13 || type == 16 || type == 22 ? 3 : 2;
+                     type == 3 || type == 13 || type == 16 || type == 22 || type == 23 ? 3 : 2;
     /* G0219:1628,1640 pack 0x0B for Slime Devil and 0x1D for Couatl. */
     const uint8_t clear = type == 1 ? 11 : type == 13 ? 13 : 4;
     static const struct {
@@ -794,7 +797,9 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {17, 639, 46, 34, 2, 0, 81}, {17, 640, 42, 35, 3, 0, 77},
         {17, 641, 41, 35, 0, 0, 68}, {17, 642, 48, 48, 2, 1, 78},
         {22, 657, 64, 87, 2, 0, 80}, {22, 658, 62, 90, 3, 0, 78},
-        {22, 659, 64, 87, 0, 0, 81}, {22, 660, 64, 88, 2, 1, 78}
+        {22, 659, 64, 87, 0, 0, 81}, {22, 660, 64, 88, 2, 1, 78},
+        {23, 661, 54, 97, 2, 0, 86}, {23, 662, 64, 94, 3, 0, 78},
+        {23, 663, 64, 96, 0, 0, 86}, {23, 664, 59, 95, 2, 1, 87}
     };
     uint8_t indexed[111 * 93];
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
@@ -808,11 +813,13 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         int width = poses[pose].width, height = poses[pose].height;
         int delta = poses[pose].delta, count;
         /* G624 fits the full square. G623 and G625 clear the ceiling. */
-        float dy_unit = type == 13 ? 0.99f/96 : item == 608 ? 0.99f/height : unit;
-        float dx_unit = type == 13 ? (item == 624 ? 0.98f/111 : dy_unit) : unit;
+        float dy_unit = type == 23 ? 0.99f/97 : type == 13 ? 0.99f/96 :
+                        item == 608 ? 0.99f/height : unit;
+        float dx_unit = item == 624 ? 0.98f/111 :
+                        type == 13 || type == 23 ? dy_unit : unit;
         int raw_hits = 0, raw_union = 0, yellow = 0, white = 0;
         unsigned source_colors = 0, mesh_colors = 0;
-        int red = 0, sclera = 0;
+        int red = 0, sclera = 0, silver = 0;
         int gold = 0, different = 0, intersection = 0, combined = 0, yellow_hits = 0, dark = 0;
         if (!vertices ||
             !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
@@ -858,6 +865,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 gold += projected == 9 && source == 9;
                 red += projected == 8 && source == 8;
                 sclera += projected == 15 && source == 15;
+                silver += projected == 13 && source == 13;
                 yellow += projected == 11;
                 white += projected == 15;
             }
@@ -874,6 +882,15 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
             printf("CSB Vexirk G630: overlap=%d/%d red=%d arc_hits=%d yellow=%d\n",
                    intersection, combined, red, yellow_hits, yellow);
             if (red < 60 || yellow_hits < 210 || yellow < 330 || yellow > 440) goto done;
+        } else if (type == 23) {
+            /* The profile omits a single brown pixel at (45,21). */
+            printf("CSB Lord Chaos G%d: overlap=%d/%d colors=%04x/%04x red=%d yellow=%d claws=%d\n",
+                   item, intersection, combined, mesh_colors, source_colors, red, yellow_hits, silver);
+            if (mesh_colors != (item == 662 ? source_colors & ~(1u<<3) : source_colors) ||
+                (item == 661 && red != 4) || (item == 662 && red != 1) ||
+                (item == 663 && (mesh_colors != 0x11 || dark != intersection)) ||
+                (item == 664 && (yellow_hits != 6 || red < 35 || silver < 2)))
+                goto done;
         } else if (type == 8) {
             printf("CSB Rive G%d: differences=%d overlap=%d/%d yellow=%d black=%d\n",
                    item, different, intersection, combined, yellow_hits, dark);
@@ -4912,7 +4929,7 @@ int main(int argc, char **argv)
             /* F0115 reflects the side for delta 1. The front and
              * attack bits have different rules for these groups. */
             if (types[type] == 4 || types[type] == 13 || types[type] == 16 ||
-                types[type] == 17 || types[type] == 22) {
+                types[type] == 17 || types[type] == 22 || types[type] == 23) {
                 size_t flipped[3] = {0};
                 for (int pose = 0; pose < 3; ++pose) {
                     for (int flip = 0; flip < 2; ++flip) {
@@ -4927,14 +4944,15 @@ int main(int argc, char **argv)
                     }
                     for (i = 0; i < pixels; i += 4u)
                         flipped[pose] += memcmp(saved + i, first + i, 3u) != 0;
-                    /* G0243:683 and :710 ignore 0x40 on the front image. */
-                    if ((types[type] == 4 || types[type] == 16) && pose == 0
+                    /* G0243:683,710,730 ignore 0x40 on the front image. */
+                    if ((types[type] == 4 || types[type] == 16 || types[type] == 23) && pose == 0
                             ? flipped[pose] != 0 : flipped[pose] < 100)
                         goto cleanup;
                 }
                 printf("CSB %s front/side/attack flips=%zu/%zu/%zu\n",
                        types[type] == 4 ? "Hellhound" : types[type] == 13 ? "Couatl" :
-                       types[type] == 16 ? "Ant Man" : types[type] == 22 ? "Viper Demon" : "Muncher",
+                       types[type] == 16 ? "Ant Man" : types[type] == 22 ? "Viper Demon" :
+                       types[type] == 23 ? "Lord Chaos" : "Muncher",
                        flipped[0], flipped[1], flipped[2]);
             }
             printf("CSB shared creature %u front/side/back/attack=%zu/%zu/%zu/%zu\n",
@@ -5563,26 +5581,35 @@ int main(int argc, char **argv)
             if (runtime->active_group_state[slot].valid &&
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) chaos = &runtime->active_group_state[slot];
-        if (!chaos || chaos->aspect[0] & 0xc0u) goto cleanup;
+        if (!chaos || chaos->aspect[0] & 0xc0u ||
+            !check_slot_projection(graphics, graphics_size, 23)) goto cleanup;
+        static const char *const captures[] = {
+            "FIRESTAFF_CSB_V22_CHAOS_CAPTURE", "FIRESTAFF_CSB_V22_CHAOS_SIDE_CAPTURE",
+            "FIRESTAFF_CSB_V22_CHAOS_REAR_CAPTURE", "FIRESTAFF_CSB_V22_CHAOS_ATTACK_CAPTURE"
+        };
+        /* G0243:730 gives Lord Chaos a full square. Replace both
+         * Rockpiles with a single centred actor for this capture. */
+        uint8_t old_aspect = chaos->aspect[0], old_cells = chaos->cells, old_count = record[14];
         old_directions = chaos->directions;
-        record[4] = 23u; /* ReDMCSB DUNVIEW.C G0219:1650 Lord Chaos. */
+        record[4] = 23u;
+        record[14] &= 0x9fu;
+        chaos->cells = 0xffu;
         for (pose = 0; pose < 4; ++pose) {
-            chaos->directions = (old_directions & ~3u) |
-                                (unsigned)(pose == 0 || pose == 3 ? 3 :
-                                           pose == 1 ? 0 : 1);
-            chaos->aspect[0] = pose == 3 ? 0x80u : 0u;
+            int delta = pose == 1 ? 3 : pose == 2 ? 0 : 2;
+            chaos->directions = (old_directions & ~3u) | ((runtime->party_dir + 4 - delta) & 3);
+            chaos->aspect[0] = old_aspect | (pose == 3 ? 0x80u : 0u);
             if (!csb_v22_gl_viewport_draw(
                     &viewport, profile, runtime, initial_palette,
                     view_projection, first, pixels, WIDTH * 4,
-                    &viewport_quads)) goto cleanup;
-            if (pose == 0 && !write_capture(
-                    getenv("FIRESTAFF_CSB_V22_CHAOS_CAPTURE"), first))
+                    &viewport_quads) || !write_capture(getenv(captures[pose]), first))
                 goto cleanup;
             for (i = 0; i < pixels; i += 4u)
                 changed[pose] += memcmp(first + i, second + i, 3u) != 0;
         }
-        chaos->aspect[0] = 0u;
+        chaos->aspect[0] = old_aspect;
         chaos->directions = old_directions;
+        chaos->cells = old_cells;
+        record[14] = old_count;
         record[4] = 7u;
         if (changed[0] < 100u || changed[1] < 100u ||
             changed[2] < 100u || changed[3] < 100u ||

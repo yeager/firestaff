@@ -10446,6 +10446,38 @@ for byte. The English GPU capture was visually inspected. This verifies
 isolated rendering, not a live Demon encounter, exact wall occlusion
 or matched emulator parity.
 
+## CSB Modern Lord Chaos crown, cloak and attacking hand
+
+F31E/J G661–664 have identical decoded FNV-1a hashes on both editions
+(`73764546`, `8b33d544`, `aadef259`, `bdbe836a`). ReDMCSB
+`DUNVIEW.C` G0219:1650 and F0115:5321–5360,5465–5468 use the side
+and rear before the attack. Delta 1 mirrors G662. The explicit flip
+affects G664 and leaves G661 unchanged (`DUNGEON.C` G0243:730).
+
+Strict Bob evaluation of both shared Lord Chaos poses gave 42 watertight
+parts each. The CSB adapter fits the existing mesh to the four native
+frames at 0.99/97 units per pixel. The crown now clears the ceiling.
+The rear uses black throughout, matching all 5,031 opaque G663 pixels
+in color. G664 adds red to the torn mantle and shows yellow eyes and
+silver claws. Palette indices 9 and 10 follow the active map.
+
+At native pixel centers, unlit silhouette intersection over union
+increased from 84.0/77.2/87.7/84.8% to 88.0/79.8/87.8/89.2% for
+front, side, rear and attack. These measurements include the original
+painted floor shadows. The projected mesh covers all four red front
+eye samples, the one red profile sample and all six yellow attack eye
+samples, plus nearby pixels. It covers three of eight silver claw
+samples and omits the single brown G662 pixel at (45,21).
+
+GCC and Clang shared creature checks passed. The focused Modern GL
+probe passed on both F31 editions with the default driver and software
+rendering. Replacing the two Rockpiles in group `0x100A` with a
+single centered C23 produced four distinct views. Restoring the group
+restored the frame byte for byte. A separate MINI map 0 check used
+group `0x1027` at (18,4) and F0093 sets 10 and 11. All four poses
+and the two reflections matched between editions. Both checks used
+controlled substitutions. Live encounter comparison remains open.
+
 ## V2.2 original F31 Lord Chaos in the isolated 3D viewport
 
 ReDMCSB `DUNVIEW.C` G0219:1650 maps creature type 23 to native
