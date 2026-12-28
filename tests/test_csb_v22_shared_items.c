@@ -2367,7 +2367,7 @@ int main(void)
         assert(color[i*64+c] == (uint8_t)(palette[bone_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[3] < detail[2*64+3] && detail[2*64+3] < detail[4*64+3]);
     assert(!csb_v22_mace_build(front, 1, &n));
-    assert(csb_v22_mace_build(front, capacity, &n) && n == 5916);
+    assert(csb_v22_mace_build(front, capacity, &n) && n == 5904);
     assert(!csb_v22_mace_build(front, (size_t)n*8u-1, &n));
     unsigned mace_bands = 0;
     float mace_left = 0, mace_right = 0, top_corner = 0, bottom_corner = 0;
@@ -2388,6 +2388,18 @@ int main(void)
     assert(mace_bands == 0x3f && top_corner > 0.22f && bottom_corner > top_corner+0.04f);
     assert(fabsf(mace_left + 0.9f*31.5f/82) < 0.00001f);
     assert(fabsf(mace_right - 0.9f*30.78f/82) < 0.00001f);
+    /* G520 broken wood highlights, silver bevels, recessed iron and spine. */
+    const int mace_samples[][3] = {
+        {2,10,0}, {10,9,1}, {11,9,0}, {18,8,1}, {28,7,0}, {35,7,0},
+        {36,7,1}, {42,6,0}, {50,4,2}, {50,5,3}, {51,5,3}, {52,4,3},
+        {53,4,3}, {54,4,2}, {60,6,4}, {62,7,5}
+    };
+    for (size_t i = 0; i < sizeof(mace_samples)/sizeof(mace_samples[0]); ++i) {
+        int band = -1;
+        assert(isfinite(item_surface(front, n, mace_samples[i][0]-31.5f,
+                                     mace_samples[i][1]-6.5f, 8, &band)));
+        assert(band == mace_samples[i][2]);
+    }
     assert(!csb_v22_mace_textures(palette, color, detail, 1));
     assert(csb_v22_mace_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
     const int mace_indices[] = {5,3,0,15,1,12};

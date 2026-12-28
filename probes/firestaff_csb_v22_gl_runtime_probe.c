@@ -1282,23 +1282,36 @@ static int bench_readback(const CSB_V22_DrawPacket *packet,
 static int check_fixed_item_projection(const uint8_t *graphics, size_t graphics_size,
                                        int graphic, CSB_V22_ActorPacket *scratch)
 {
-    static const int stone[] = {13, 12, 2, 1};
-    static const int glove[] = {8, 0, 12, 1};
-    const int *bands = graphic == 536 ? glove : stone;
-    const int w = graphic == 536 ? 24 : 13, h = graphic == 536 ? 8 : 7;
-    uint8_t source[24*8];
+    static const struct {
+        int graphic, width, height, bands;
+        int palette[8];
+        int (*build[2])(float *, size_t, int *);
+    } models[] = {
+        {520, 64, 14, 8, {5,3,0,15,1,12,12,12}, {csb_v22_mace_build, NULL}},
+        {536, 24, 8, 4, {8,0,12,1}, {csb_v22_flamitt_build, csb_v22_distant_flamitt_build}},
+        {546, 13, 7, 4, {13,12,2,1}, {csb_v22_rock_build, csb_v22_distant_rock_build}},
+    };
+    const size_t count = sizeof(models)/sizeof(models[0]);
+    size_t model = 0;
+    while (model < count && models[model].graphic != graphic) ++model;
+    if (model == count) return 0;
+    const int w = models[model].width, h = models[model].height;
+    uint8_t source[64*14];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
     if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size, graphic,
             source, sizeof(source), &receipt) ||
         receipt.width != w || receipt.height != h) return 0;
     for (int distant = 0; distant <= 1; ++distant) {
         int n, samples = 0;
-        int (*build)(float *, size_t, int *) =
-            graphic == 536 ? (distant ? csb_v22_distant_flamitt_build : csb_v22_flamitt_build)
-                           : (distant ? csb_v22_distant_rock_build : csb_v22_rock_build);
-        if (!build(scratch->vertices, sizeof(scratch->vertices)/sizeof(float), &n)) return 0;
+        if (!models[model].build[distant]) break;
+        if (!models[model].build[distant](scratch->vertices,
+                sizeof(scratch->vertices)/sizeof(float), &n)) return 0;
         for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
             int expected = source[y*w+x], actual = 10;
+            /* G520 casts a shadow below the shaft and to the right of
+             * the bevel. The other black pixels belong to the iron head. */
+            if (graphic == 520 && expected == 0 &&
+                ((y >= 11 && x < 54) || x+y >= 70)) expected = 10;
             if (graphic == 546 && expected == 0) expected = (x == 2 && y == 4) ? 1 : 10;
             float top = -INFINITY;
             for (int i = 0; i < n; i += 3) {
@@ -1312,7 +1325,7 @@ static int check_fixed_item_projection(const uint8_t *graphics, size_t graphics_
                 float height = a[1]+(u*(b[1]-a[1])+v*(c[1]-a[1]))/det;
                 if (height <= top) continue;
                 if (!(a[3] >= 0 && a[3] < 1)) return 0;
-                actual = bands[(int)(4*a[3])];
+                actual = models[model].palette[(int)(models[model].bands*a[3])];
                 top = height;
             }
             if (actual != expected) {
@@ -9663,7 +9676,7 @@ int main(int argc, char **argv)
                     if ((graphics[fixed] == 546 || graphics[fixed] == 536 ||
                          graphics[fixed] == 549 || graphics[fixed] == 541 ||
                          graphics[fixed] == 529 || graphics[fixed] == 531 ||
-                         graphics[fixed] == 564) &&
+                         graphics[fixed] == 564 || graphics[fixed] == 520) &&
                         !check_floor_distance(&viewport, profile, runtime, initial_palette,
                             view_projection, second, first, saved, group, next, graphics[fixed])) goto cleanup;
                     printf("CSB Modern fixed flying weapon %d: visible=%zu\n",
@@ -10611,7 +10624,11 @@ int main(int argc, char **argv)
                             type, subtype) != 520 || changed < 20u) goto cleanup;
                     if (subtype == 20) memcpy(first, second, pixels);
                     else {
-                        if (memcmp(first, second, pixels)) goto cleanup;
+                        if (memcmp(first, second, pixels) ||
+                            !check_fixed_item_projection(graphics, graphics_size, 520, actor_packet) ||
+                            !check_floor_distance(&viewport, profile, runtime, initial_palette,
+                                view_projection, first, second, saved, group_record, old_next,
+                                520)) goto cleanup;
                         printf("CSB V2.2 F31 shared mace volume: difference=0 changed=%zu\n", changed);
                     }
                 }

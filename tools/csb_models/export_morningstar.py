@@ -102,7 +102,7 @@ def main():
     elif model in ("sword", "sword_far"):
         materials = {"blade": 0, "guard": 2, "pommel": 4, "grip": 6}
     elif model == "mace":
-        materials = {"haft": 0, "head": 2, "rib": 4}
+        materials = {"haft": 0, "head": 2, "glint": 3, "rib": 4}
     elif model in ("vorpal_blade", "vorpal_blade_far"):
         materials = {"grip": 0, "blade": 2, "guard": 4, "band": 6}
     elif model in ("serpent_staff", "serpent_staff_far"):
@@ -191,6 +191,7 @@ def main():
             continue
         if fields[0] == "o":
             material = materials[fields[1]]
+            part_start = len(vertices)
         elif fields[0] == "v":
             x, y, z = map(float, fields[1:4])
             if not all(map(math.isfinite, (x, y, z))):
@@ -598,19 +599,31 @@ def main():
                         else:
                             band = 6 if y > 2.45 and z < 0.9 else 7
                     elif model == "mace":
-                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        # G520. The Bob profile separates polished bevels
+                        # and the inlaid rib from the dark iron cheeks.
+                        x = (p[0]+q[0]+r[0])/3 + 31.5
+                        z = (p[2]+q[2]+r[2])/3
                         if material == 0:
-                            # G520's narrow highlight follows the rising shaft.
-                            centre = 2.5 if x < -18 else 1.5 if x < -3.5 else 0.5 if x < 10.5 else -0.5
-                            band = int(cross[1] < 0 or abs(z-centre) > 0.57)
+                            edge = (indices[0]-part_start) % 12
+                            # Interrupted wood grain with a broad highlight
+                            # on the pommel and flared collar.
+                            worn = (x < 0.47 or 9.5 < x < 10.5 or 11.5 < x < 12.48 or
+                                    17.5 < x < 18.5 or 23.5 < x < 26.5 or
+                                    32.5 < x < 33.5 or 35.5 < x < 38.5)
+                            if x < 2.47:
+                                lit = edge == 2 or (x > 1.55 and edge in (0, 1))
+                            elif 12.48 < x < 14.59:
+                                lit = edge == 2 or (x > 13.55 and edge in (1, 3))
+                            elif 14.59 < x < 15.58 or 27.5 < x < 29.66 or x > 41.5:
+                                lit = edge in (0, 1) or (27.5 < x < 28.5 and edge == 2)
+                            else:
+                                lit = edge == 1
+                            band = int(worn or not lit or len(indices) != 4)
                         elif material == 2:
-                            # Bright rolled edges and a diagonal glint on
-                            # the upper left cheek of the black head.
-                            ny = abs(cross[1])/math.sqrt(sum(t*t for t in cross))
-                            if ny < 0.80 or (x < 24 and abs(z+0.39*x-5.75) < 0.54):
-                                band = 3
-                        else:
-                            band = 5 if z > 1 or x > 30.52 else 4
+                            edge = (indices[0]-part_start) % 16
+                            band = 2 if edge in (2, 3, 9, 10, 11, 12) and len(indices) == 4 else 3
+                        elif material == 4:
+                            band = 5 if z > 1 or (x > 61.5 and z > 0) else 4
                     elif model in ("staff", "staff_far"):
                         # G510 highlights the upper left quadrant in row 1.
                         # The wooden end from column 60 is uniformly dark.
