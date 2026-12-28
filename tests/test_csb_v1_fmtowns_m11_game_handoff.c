@@ -4110,6 +4110,65 @@ static void check_csb_f0337_hand_order(void)
     free(view); free(dungeon); free(profile);
 }
 
+/* F0355 draws F0291's body slots before C040 covers the right panel.
+ * Decode the original frame and icon atlas independently of the compositor. */
+static int f31_check_candidate_body_slots(M11_GameViewState *view)
+{
+    const CSB_V1_BootProfile *profile;
+    const CSB_V1_Champion *champ;
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    uint8_t actual[320 * 200], decoded[320 * 200];
+    int owner, vx, vy, checked = 0;
+    if (!view || !view->candidateMirrorPanelActive ||
+        !(profile = view->csbBootProfile) ||
+        !profile->runtime.party_state_valid ||
+        !profile->fmtowns_inventory_rectangles_valid) return 0;
+    owner = view->candidateMirrorPartyIndex;
+    if (owner < 0 || owner >= profile->runtime.party_state.ChampionCount ||
+        owner >= CHAMPION_MAX_PARTY ||
+        profile->runtime.candidate_champion_ordinal != owner + 1) return 0;
+    champ = &profile->runtime.party_state.Champions[owner];
+    csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+    f31_draw_source_frame(view, actual, 320, 200);
+    for (int slot = 0; slot < 6; ++slot) {
+        int x = vx + profile->fmtowns_inventory_rectangle_x[slot];
+        int y = vy + profile->fmtowns_inventory_rectangle_y[slot];
+        int frame = slot == 1 && profile->runtime.acting_champion_ordinal == owner + 1
+            ? 35 : (champ->Wounds & (1u << slot)) ? 34 : 33;
+        uint16_t thing = champ->Slots[slot];
+        int icon = thing == THING_NONE || thing == THING_ENDOFLIST
+            ? 212 + slot * 2 + ((champ->Wounds >> slot) & 1u)
+            : csb_v1_runtime_object_icon_index(&profile->runtime, thing);
+        if (slot == 1 && icon == 144) ++icon;
+        if (x < 1 || y < 1 || x + 17 >= 320 || y + 17 >= 200 || icon < 0)
+            return 0;
+        if (!csb_v1_fmtowns_graphics_decode_item(profile->fmtowns_graphics_bytes,
+                profile->fmtowns_graphics_size, (uint16_t)frame, decoded,
+                sizeof(decoded), &receipt) || !receipt.valid ||
+            receipt.width != 18 || receipt.height != 18) return 0;
+        for (int row = 0; row < 18; ++row)
+            for (int col = 0; col < 18; ++col) {
+                uint8_t pixel = decoded[row * 18 + col];
+                if ((row && row < 17 && col && col < 17) || pixel == 12) continue;
+                if (actual[(y - 1 + row) * 320 + x - 1 + col] != pixel) return 0;
+                ++checked;
+            }
+        if (!csb_v1_fmtowns_graphics_decode_item(profile->fmtowns_graphics_bytes,
+                profile->fmtowns_graphics_size, (uint16_t)(42 + icon / 32),
+                decoded, sizeof(decoded), &receipt) || !receipt.valid ||
+            receipt.width < 256 || receipt.height < 32) return 0;
+        for (int row = 0; row < 16; ++row)
+            for (int col = 0; col < 16; ++col) {
+                int sx = (icon & 15) * 16 + col;
+                int sy = ((icon & 31) >> 4) * 16 + row;
+                if (actual[(y + row) * 320 + x + col] !=
+                    decoded[sy * receipt.width + sx]) return 0;
+                ++checked;
+            }
+    }
+    return checked > 6 * 256;
+}
+
 /* Focused original-media route. This bypasses unrelated Utility, audio and
  * save-corpus fixtures in the larger handoff test. */
 static int test_f31_new_game_route(void)
@@ -4199,6 +4258,8 @@ static int test_f31_new_game_route(void)
     CHECK(f31_check_inventory_identity(view),
           "F31 candidate F0292 draws the original C553 identity");
     check_f31_inventory_values(view);
+    CHECK(f31_check_candidate_body_slots(view),
+          "F31 candidate F0291 draws original body frames and icons");
     csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
     ready = csb_v1_fmtowns_f0346_candidate_rectangles(
         profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size, boxes);

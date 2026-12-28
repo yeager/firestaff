@@ -15542,3 +15542,10 @@ The bounded scan resolves an isolated adjacent poison cloud through
 F0217/F0213. The focused suite passed 10,008 checks, including the
 centered C007 burst at the source square. Controlled original F31E/J
 group probes passed. Natural cloud timing and lethal effects remain open.
+
+## CSB F31 candidate body slots
+
+The candidate compositor draws F0291 slots before the C040 overlay.
+F31E/J original ZIP routes passed independent frame and icon decoding
+checks for all six body slots. Both failed before the change.
+Right-side controls and the complete panel comparison remain open.

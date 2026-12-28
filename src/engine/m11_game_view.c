@@ -14316,13 +14316,20 @@ static void m11_draw_csb_fmtowns_inventory_slots(
     const CSB_V1_BootProfile *profile;
     const CSB_V1_Champion *champ;
     int owner, vx, vy;
-    if (!state || !framebuffer || state->candidateMirrorPanelActive ||
-        !state->inventoryPanelActive) return;
+    if (!state || !framebuffer ||
+        (!state->inventoryPanelActive && !state->candidateMirrorPanelActive)) return;
     profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
     if (!m11_csb_is_fmtowns_profile(profile) ||
         !profile->runtime.party_state_valid ||
         !profile->fmtowns_inventory_rectangles_valid) return;
-    owner = m11_inventory_champion_index(state);
+    if (state->candidateMirrorPanelActive) {
+        owner = state->candidateMirrorPartyIndex;
+        if (owner < 0 || owner >= CHAMPION_MAX_PARTY ||
+            profile->runtime.candidate_champion_ordinal != owner + 1 ||
+            state->dm1InventoryChampionOrdinal != owner + 1) return;
+    } else {
+        owner = m11_inventory_champion_index(state);
+    }
     if (owner < 0 || owner >= profile->runtime.party_state.ChampionCount ||
         owner >= CHAMPION_MAX_PARTY) return;
     champ = &profile->runtime.party_state.Champions[owner];
@@ -14446,6 +14453,10 @@ static int m11_draw_csb_v1_inventory_surface(
         csb_v1_boot_viewport_origin_pc34(profile, &x, &y);
         M11_AssetLoader_BlitRegion(panel, 0, 0, 224, 136, framebuffer,
                                   framebufferWidth, framebufferHeight, x, y, -1);
+        /* F0355 draws all thirty F0291 slots on C017 before F0292
+         * overlays the C040 resurrection controls via F0347/F0346. */
+        m11_draw_csb_fmtowns_inventory_slots(state, framebuffer,
+                                              framebufferWidth, framebufferHeight);
         m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                       x + 179, y + 2, 11, 11, 12u);
         m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
