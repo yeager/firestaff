@@ -211,7 +211,9 @@ int main(int argc, char **argv)
     {
         CSB_V22_GLSession session={0};
         int session_ok=csb_v22_gl_session_open_scaled(&session,W,H,1.0f,&profile,palette) &&
-            csb_v22_gl_session_set_hdr_output(&session,4.0f) &&
+            csb_v22_gl_session_set_hdr_output(&session,4.0f);
+        int timer_enabled=session_ok && csb_v22_gl_session_enable_wide_gpu_timer(&session);
+        session_ok=session_ok &&
             csb_v22_gl_session_draw_wide(&session,&profile,runtime,palette,projection,&shared_quads) &&
             csb_v22_gl_session_read_hdr(&session,hdr,W*H*4) &&
             SDL_GL_GetCurrentContext()==context;
@@ -247,6 +249,16 @@ int main(int argc, char **argv)
                 }
             if (!has_rgb) session_ok=0;
             printf("HDR resize level %d ok=%d peak=%.3f\n",level,session_ok,resized_peak);
+        }
+        if (session_ok && timer_enabled) {
+            double ms=0.0;
+            /* The readbacks complete earlier draws. A later draw polls the
+             * private query ring without waiting on the host context. */
+            int sample=csb_v22_gl_session_take_wide_gpu_ms(&session,&ms);
+            session_ok=(sample<0 || (sample==1 && isfinite(ms) && ms>0.0 && ms<1000.0)) &&
+                !csb_v22_gl_session_take_wide_gpu_ms(&session,&ms) &&
+                SDL_GL_GetCurrentContext()==context;
+            printf("HDR panoramic GPU timer status=%d ok=%d ms=%.3f\n",sample,session_ok,ms);
         }
         csb_v22_gl_session_close(&session);
         if (!session_ok || peak<=1.01f || SDL_GL_GetCurrentContext()!=context) FAIL();

@@ -78,6 +78,12 @@ int csb_v22_gl_session_open_scaled(CSB_V22_GLSession *session, int width, int he
 int csb_v22_gl_session_draw_wide(CSB_V22_GLSession *session,
     const CSB_V1_BootProfile *profile, const CSB_V1_RuntimeProfile *runtime,
     const uint8_t palette[16][3], const float projection[16], int *out_quads);
+/* Optional nonblocking GPU timing for private panoramic draws. Completed
+ * samples exclude HDR readback and host presentation. The timer belongs to
+ * the session context. Enabling can fail on unsupported drivers. Taking
+ * returns -1 once if the driver reports an unusable elapsed time. */
+int csb_v22_gl_session_enable_wide_gpu_timer(CSB_V22_GLSession *session);
+int csb_v22_gl_session_take_wide_gpu_ms(CSB_V22_GLSession *session, double *ms);
 int csb_v22_gl_session_set_scene_scale(CSB_V22_GLSession *session, float scene_scale);
 
 void csb_v22_gl_session_close(CSB_V22_GLSession *session);

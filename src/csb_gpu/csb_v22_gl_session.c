@@ -22,6 +22,10 @@ typedef struct CSB_V22_GLSessionState {
     CSB_V22_DynamicScale dynamic_scale;
     CSB_V22_GpuTimer shared_timer;
     int shared_timer_attempted;
+    CSB_V22_GpuTimer wide_timer;
+    double wide_gpu_ms;
+    unsigned wide_gpu_samples;
+    int wide_timer_failed;
 } CSB_V22_GLSessionState;
 
 /* Synchronous output measures wall time. Shared output measures GPU time. */
@@ -101,15 +105,67 @@ int csb_v22_gl_session_draw_wide(CSB_V22_GLSession *session,
     SDL_Window *window;
     SDL_GLContext context;
     unsigned int texture;
+    double ms;
+    int timed;
     if (!state || state->shared_context || !profile || !runtime || !palette ||
         !projection || !out_quads) return 0;
     window = SDL_GL_GetCurrentWindow();
     context = SDL_GL_GetCurrentContext();
     if ((context && !window) || !SDL_GL_MakeCurrent(state->window, state->context)) return 0;
+    while (csb_v22_gpu_timer_poll(&state->wide_timer, &ms)) {
+        if (!csb_v22_gpu_timer_sample_usable(ms)) {
+            csb_v22_gpu_timer_destroy(&state->wide_timer);
+            state->wide_gpu_ms = 0.0;
+            state->wide_gpu_samples = 0;
+            state->wide_timer_failed = 1;
+            break;
+        }
+        state->wide_gpu_ms += ms;
+        ++state->wide_gpu_samples;
+    }
+    timed = csb_v22_gpu_timer_begin(&state->wide_timer);
     texture = csb_v22_gl_viewport_draw_wide_contents_shared(
         &state->viewport, profile, runtime, palette, projection, out_quads);
+    if (timed) csb_v22_gpu_timer_end(&state->wide_timer);
+    /* A rejected draw must never contribute a partial timing sample. */
+    if (!texture) {
+        csb_v22_gpu_timer_destroy(&state->wide_timer);
+        state->wide_gpu_ms = 0.0;
+        state->wide_gpu_samples = 0;
+    }
     if (!restore_context(window, context, state->window)) return 0;
     return texture != 0;
+}
+
+int csb_v22_gl_session_enable_wide_gpu_timer(CSB_V22_GLSession *session)
+{
+    CSB_V22_GLSessionState *state = session ? session->state : NULL;
+    SDL_Window *window;
+    SDL_GLContext context;
+    int ok;
+    if (!state || state->shared_context) return 0;
+    if (state->wide_timer.initialized) return 1;
+    window = SDL_GL_GetCurrentWindow();
+    context = SDL_GL_GetCurrentContext();
+    if ((context && !window) || !SDL_GL_MakeCurrent(state->window, state->context)) return 0;
+    ok = csb_v22_gpu_timer_init(&state->wide_timer);
+    if (!restore_context(window, context, state->window)) return 0;
+    return ok;
+}
+
+int csb_v22_gl_session_take_wide_gpu_ms(CSB_V22_GLSession *session, double *ms)
+{
+    CSB_V22_GLSessionState *state = session ? session->state : NULL;
+    if (!state || !ms) return 0;
+    if (state->wide_timer_failed) {
+        state->wide_timer_failed = 0;
+        return -1;
+    }
+    if (!state->wide_gpu_samples) return 0;
+    *ms = state->wide_gpu_ms / state->wide_gpu_samples;
+    state->wide_gpu_ms = 0.0;
+    state->wide_gpu_samples = 0;
+    return 1;
 }
 
 int csb_v22_gl_session_set_scene_scale(CSB_V22_GLSession *session, float scale)
@@ -139,6 +195,7 @@ void csb_v22_gl_session_close(CSB_V22_GLSession *session)
     if (state->context && state->window &&
         SDL_GL_MakeCurrent(state->window, state->context)) {
         csb_v22_gpu_timer_destroy(&state->shared_timer);
+        csb_v22_gpu_timer_destroy(&state->wide_timer);
         csb_v22_gl_viewport_close(&state->viewport);
         if (previous_context == state->context) {
             previous_window = NULL;

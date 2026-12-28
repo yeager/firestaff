@@ -31,6 +31,7 @@ static struct {
     float *hdr_pixels;
     uint16_t *hdr_half_pixels;
     int hdr_half_failed;
+    int hdr_gpu_timing;
     size_t hdr_count;
     int hdr_active;
     float hdr_headroom;
@@ -44,6 +45,7 @@ static void close_hdr(void)
     free(s_wide.hdr_half_pixels);
     s_wide.hdr_half_pixels=NULL;
     s_wide.hdr_half_failed=0;
+    s_wide.hdr_gpu_timing=0;
     s_wide.hdr_pixels=NULL;
     s_wide.hdr_count=0;
     s_wide.hdr_active=0;
@@ -107,6 +109,10 @@ static int draw_hdr(const M11_GameViewState *view,
         }
         if (!csb_v22_gl_session_set_temporal_aa(&s_wide.hdr_session,1) ||
             !csb_v22_gl_session_set_motion_blur(&s_wide.hdr_session,0.15f)) return 0;
+        /* Scene scale cannot reduce the full-size HDR readback or SDL upload.
+         * Prefer GPU draw time when the context supports timer queries. */
+        s_wide.hdr_gpu_timing=adaptive &&
+            csb_v22_gl_session_enable_wide_gpu_timer(&s_wide.hdr_session);
         s_wide.width=w; s_wide.height=h; s_wide.percent=percent;
         s_wide.profile=profile; s_wide.runtime=runtime;
         s_wide.graphics=profile->fmtowns_graphics_bytes;
@@ -132,8 +138,7 @@ static int draw_hdr(const M11_GameViewState *view,
         csb_v22_gl_session_read_hdr_half(&s_wide.hdr_session,
             s_wide.hdr_half_pixels,s_wide.hdr_count);
     int half_presented=0;
-    /* Readback completes the private-context draw. Keep the timing window
-     * independent of HUD composition and upload. */
+    /* Wall time is the fallback when GPU queries are unavailable. */
     double ms = start ? (double)(SDL_GetTicksNS()-start)/1000000.0 : 0.0;
     if (half_ready) {
         half_presented=csb_v22_wide_hud_composite_hdr_half(&frame.hud,indices,palette,
@@ -153,7 +158,18 @@ static int draw_hdr(const M11_GameViewState *view,
         (!csb_v22_wide_hud_composite_hdr(&frame.hud,indices,palette,
             s_wide.hdr_pixels,s_wide.hdr_count) ||
          !M11_Render_PresentCsbHdrFull(s_wide.hdr_pixels,w,h))) return 0;
-    if (start) {
+    int have_ms=start!=0;
+    if (s_wide.hdr_gpu_timing) {
+        have_ms=csb_v22_gl_session_take_wide_gpu_ms(&s_wide.hdr_session,&ms);
+        if (have_ms<0) {
+            /* Fall back to the completed wall-time sample on this frame. */
+            s_wide.hdr_gpu_timing=0;
+            s_wide.dynamic.samples=0;
+            s_wide.dynamic.elapsed_ms=0.0;
+            have_ms=start!=0;
+        }
+    }
+    if (have_ms) {
         int level=csb_v22_dynamic_scale_observe(&s_wide.dynamic,ms);
         if (level>=0) {
             int resized=csb_v22_gl_session_set_scene_scale(&s_wide.hdr_session,

@@ -17,9 +17,13 @@ cost, particularly at 4K and 32:9. Unsupported scene overlays fall back to SDR.
 CPU screenshots are converted to clipped sRGB on demand.
 
 The panoramic presenter composites the source HUD in linear light and retains
-the same pointer mapping as SDR. Its HDR path adapts scene scale using the
-completed private-context draw and readback time. HUD composition and upload
-remain full size. Set `FIRESTAFF_CSB_WIDE_PERCENT` to a value from 50 to 100
+the same pointer mapping as SDR. Its HDR path prefers asynchronous GPU
+elapsed queries for the private-context draw. These exclude readback and
+SDL upload, which remain full size regardless of scene scale. If the driver
+cannot provide a usable query or reports an invalid elapsed time, the
+controller falls back to completed draw and readback wall time. It resets
+the timing window when switching to the fallback. Set
+`FIRESTAFF_CSB_WIDE_PERCENT` to a value from 50 to 100
 to select a fixed scale, or set `FIRESTAFF_CSB_WIDE_DYNAMIC_SCALE=0` to disable
 adaptation. The shared SDR path measures GPU time instead.
 

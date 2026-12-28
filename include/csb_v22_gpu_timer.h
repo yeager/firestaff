@@ -18,6 +18,13 @@ typedef struct CSB_V22_GpuTimer {
     int initialized, active, cursor, query_buffer_supported;
 } CSB_V22_GpuTimer;
 
+/* Some drivers return an absolute timestamp or zero for elapsed queries.
+ * Such values cannot guide a per-frame resolution controller. */
+static inline int csb_v22_gpu_timer_sample_usable(double ms)
+{
+    return ms > 0.0 && ms < 1000.0;
+}
+
 static inline int csb_v22_gpu_timer_init(CSB_V22_GpuTimer *timer)
 {
     int major=0,minor=0;

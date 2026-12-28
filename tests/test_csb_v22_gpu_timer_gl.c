@@ -1,5 +1,6 @@
 #include "csb_v22_gpu_timer.h"
 #include <SDL3/SDL.h>
+#include <math.h>
 #include <stdio.h>
 
 int main(void)
@@ -11,6 +12,12 @@ int main(void)
     GLint current=0,binding=0;
     double ms=0;
     int result=1,count=0,usable=0;
+    if (csb_v22_gpu_timer_sample_usable(0.0) ||
+        csb_v22_gpu_timer_sample_usable(-1.0) ||
+        csb_v22_gpu_timer_sample_usable(1000.0) ||
+        csb_v22_gpu_timer_sample_usable(INFINITY) ||
+        csb_v22_gpu_timer_sample_usable(NAN) ||
+        !csb_v22_gpu_timer_sample_usable(16.0)) return 1;
     if (!SDL_Init(SDL_INIT_VIDEO) ||
         !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3) ||
         !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3) ||
@@ -43,7 +50,7 @@ int main(void)
         if (ms<0) goto done;
         /* Some Mesa drivers report an absolute timestamp for the first
          * elapsed query. The scale policy discards samples >= 1000 ms. */
-        if (ms<1000) ++usable;
+        if (csb_v22_gpu_timer_sample_usable(ms)) ++usable;
         ++count;
     }
     if (timer.query_buffer_supported) {

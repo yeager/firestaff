@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern HDR adapts panoramic scene scale using GPU draw timing when available.
+
 - CSB Modern retains the door frame and button at native aspect ratios.
 
 - CSB preserves the existing Giggler possession chain when another object is stolen.

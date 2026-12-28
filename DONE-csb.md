@@ -1,3 +1,18 @@
+## CSB Modern panoramic HDR timing
+
+The adaptive HDR presenter now measures the private GL draw with
+nonblocking elapsed queries when available. Full-size readback and SDL
+upload do not shrink with scene scale. Invalid driver results disable
+the query path and reset the controller's sample window before falling
+back to completed draw and readback wall time.
+
+F31E/J original-media HDR tests passed with both default and software
+GL. The default driver returned usable samples of 0.877 and 1.339 ms
+in this run. Software GL returned invalid elapsed values and exercised
+the fallback signal. The timer validation and M11 build also passed.
+These controlled samples do not establish physical HDR output or
+sustained 4K performance.
+
 ## CSB Modern native-aperture door layers
 
 The F31 Modern viewport now uses the same scene composition at native and
