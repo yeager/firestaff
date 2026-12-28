@@ -13121,7 +13121,7 @@ ground contact, mirroring, clipping and tilted inventory pose.
 
 ## Modern box and source controls
 
-G562 uses a Bob-authored green enamel and brass box with a faceted crystal.
+The green inventory box keeps its enamel and brass finish and faceted crystal.
 PC34 Modern preserves opaque front mirror and portrait writes and retains
 native controls when no reviewed HUD pack is installed. Original-media
 progressive CPU/OpenGL checks cover 164 frames. Other objects still require
@@ -13410,21 +13410,24 @@ probed views retained source presentation. The bow and two teeth are
 interpretations of the small source graphics. These probes do not
 establish every key placement or inventory pixel parity.
 
-## Modern PC34 blue magical box
+## Modern PC34 magical boxes
 
-Junk row 42 requires icon 132 and the 15×13 G578 floor graphic in
-zone 2500. Its source mask matches G562, including the two shadow
-columns. The blue variant shares the green box body and replaces its
-gem and setting with a beveled cross clasp modeled in Bob. The clasp
-depth is an interpretation of the original white cross. Inventory and
-leader cursor retain icon 132.
+The [floor cases](tools/bob/README.md#pc34-g562-and-g578-magical-boxes)
+share a curved handle, lid joint and bevelled enamel body. G562 carries
+a gold stem on the front and G578 carries a silver cross. The two
+shadow columns stay outside the sculpt. Inventory and cursor registration
+are unchanged. Bob 1.3.1 reported seven watertight groups. The floor
+and inventory exports reproduced byte for byte.
 
-Both Bob exports reproduced byte for byte. Bob reported a watertight
-clasp with no non-manifold edges. Focused source and CPU/OpenGL tests
-covered both finishes, mirroring, clipping and placement. Original-media
-probes on both renderers showed the blue box at map 1 (15,31) from
-(14,30,S), (14,31,E) and (15,30,S), and the green box from map 6
-(4,14,S). Other sampled views retained source presentation.
+Focused original-media checks compared the projected PC34 alpha mask
+with the CPU material mask at 4× scale. The table gives intersection
+over union. CPU and OpenGL agreed on every item sample in these views.
+
+| Map and camera | Graphic | Previous | Updated |
+| --- | --- | ---: | ---: |
+| 6 (4,14,S) | G562 | 62.0% | 86.3% |
+| 1 (14,31,E) | G578 mirrored | 62.3% | 88.5% |
+| 1 (15,30,S) | G578 | 61.7% | 88.6% |
 
 ## Modern PC34 Gem of Ages and Ekkhard Cross
 

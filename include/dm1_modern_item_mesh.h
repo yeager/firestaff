@@ -11,6 +11,8 @@ const DM1ModernItemImport *dm1_modern_item_import_checked(unsigned type,unsigned
 /* Floor-only meshes preserve the individual inventory and leader-cursor
  * icons when an item has only a floor model. */
 const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,unsigned subtype);
+/* G562 and G578 include the handle in their projected height. */
+#define DM1_MODERN_FLOOR_BOX_HEIGHT 11.4f
 /* G571 fills 32 px across its 34.170135-unit span. The item transform
  * fits the XZ bounding circle, including the end trailing toward us. */
 #define DM1_MODERN_FLOOR_ROPE_DIAMETER 43.903156f

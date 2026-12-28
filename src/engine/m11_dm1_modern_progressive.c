@@ -226,8 +226,7 @@ static int lateral_floor_model(const M11_GameViewState *view,unsigned short thin
         break;
     case 562: /* green magical box */
         if(w!=15 || h!=13)return 0;
-        p->width*=13.0f/15.0f;
-        p->height=p->width*0.68f;p->width*=1.34f;
+        p->height=DM1_MODERN_FLOOR_BOX_HEIGHT/focal;
         break;
     case 571: /* rope */
         if(w!=32 || h!=15)return 0;

@@ -632,13 +632,16 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             int folded=r->graphicsId==506||r->graphicsId==522||r->graphicsId==523;
             unsigned opaque=folded?638:r->graphicsId==568?667:r->graphicsId==518?391:
                             r->graphicsId==521?377:r->graphicsId==571?261:
-                            r->graphicsId==572?12:r->graphicsId==577?30:0;
-            int junk=r->graphicsId==571?45:r->graphicsId==572?46:r->graphicsId==577?50:-1;
+                            r->graphicsId==572?12:r->graphicsId==577?30:
+                            r->graphicsId==562?70:r->graphicsId==578?120:0;
+            int junk=r->graphicsId==562?43:r->graphicsId==578?42:
+                     r->graphicsId==571?45:r->graphicsId==572?46:r->graphicsId==577?50:-1;
             int left=x<0?0:x,right=x+r->destinationW;
             if(right>224)right=224;
             if(creatures || items!=1 || (r->graphicsId==554 && observedArmourSubtype!=3) ||
                (junk>=0 && (p->sourceItemType!=THING_TYPE_JUNK ||
-                            p->sourceItemDisplayTilt || p->sourceItemSubtype!=junk)) ||
+                            p->sourceItemDisplayTilt || p->sourceItemSubtype!=junk ||
+                            p->sourceItemMirror!=r->sourceMirrored)) ||
                p->sourceMaskX!=left || p->sourceMaskY!=y ||
                p->sprite.width!=right-left || p->sprite.strideBytes!=4*r->destinationW ||
                !p->sprite.rgba8 || p->sprite.height!=r->destinationH ||
@@ -664,6 +667,7 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             /* Previous silhouette overlap on G518, G521, G522 and G523
              * was 36%, 38%, 61% and 78% respectively. */
             unsigned minPercent=r->graphicsId==506?83u:folded?85u:r->graphicsId==518?81u:
+                                r->graphicsId==562||r->graphicsId==578?84u:
                                 r->graphicsId==572?70u:75u; /* G572 had 46% on 12 source pixels. */
             if(opaque && 100*overlap<minPercent*(opaque*16+itemPixels-overlap))return 0;
             unsigned minimum=(unsigned)p->sprite.width*p->sprite.height*3;
@@ -4940,13 +4944,16 @@ static int floor_equipment_check(M11_GameViewState *s,const char *archive,
                             uint8_t *indexed,uint8_t *rgba)
 {
     static const struct {
-        int map,x,y,facing,thing,graphic,type,subtype,left,top,width,height,opaque;
+        int map,x,y,facing,thing,graphic,type,subtype,left,top,width,height,opaque,mirror;
     } cases[]={
-        {11,24,28,3,0x1868,521,THING_TYPE_ARMOUR,50,124,114,36,17,377},
-        {5,18,27,1,0x5875,518,THING_TYPE_ARMOUR,35,61,117,39,14,391},
-        {8,17,1,3,0x68ab,571,THING_TYPE_JUNK,45,133,133,27,13,261},
-        {2,24,3,2,0xa8b5,572,THING_TYPE_JUNK,46,79,127,10,4,12},
-        {9,17,3,1,0xa912,577,THING_TYPE_JUNK,50,136,125,11,6,30}
+        {6,4,14,2,0xa8af,562,THING_TYPE_JUNK,43,79,123,10,8,70,0},
+        {1,14,31,1,0x28eb,578,THING_TYPE_JUNK,42,71,135,13,11,120,1},
+        {1,15,30,2,0x28eb,578,THING_TYPE_JUNK,42,145,135,13,11,120,0},
+        {11,24,28,3,0x1868,521,THING_TYPE_ARMOUR,50,124,114,36,17,377,0},
+        {5,18,27,1,0x5875,518,THING_TYPE_ARMOUR,35,61,117,39,14,391,0},
+        {8,17,1,3,0x68ab,571,THING_TYPE_JUNK,45,133,133,27,13,261,0},
+        {2,24,3,2,0xa8b5,572,THING_TYPE_JUNK,46,79,127,10,4,12,0},
+        {9,17,3,1,0xa912,577,THING_TYPE_JUNK,50,136,125,11,6,30,0}
     };
     for(unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);i++){
         if(!creature_approach(s,archive,indexed,cases[i].map,cases[i].x,cases[i].y,
@@ -4957,7 +4964,7 @@ static int floor_equipment_check(M11_GameViewState *s,const char *archive,
         unsigned type,subtype;
         uint8_t writers[224*136];
         if(!r.valid||r.sourceThing!=cases[i].thing||r.graphicsId!=cases[i].graphic||
-           r.sourceMirrored||r.sourceZone!=2500||r.sourceZoneRow!=8||
+           r.sourceMirrored!=cases[i].mirror||r.sourceZone!=2500||r.sourceZoneRow!=8||
            r.destinationX!=cases[i].left||r.destinationY!=cases[i].top||
            r.destinationW!=cases[i].width||r.destinationH!=cases[i].height||
            !dm1_modern_item_identity(s->world.things,r.sourceThing,r.graphicsId,&type,&subtype)||

@@ -2,11 +2,10 @@
  * DUNVIEW.C G0209:1423-1508 select the two floor graphics. */
 #include "dm1_modern_item_mesh.h"
 #include <math.h>
-#include <string.h>
 
 typedef struct { float p[3],n[3]; unsigned char mat; } BoxPoint;
 #include "dm1_modern_box_mesh.inc"
-#include "dm1_modern_blue_clasp_mesh.inc"
+#include "dm1_modern_floor_box_mesh.inc"
 
 static const DM1ModernCreatureMaterial finishes[4]={
     {{0.018f,0.23f,0.055f},0.30f,0.32f,{0}},
@@ -14,62 +13,90 @@ static const DM1ModernCreatureMaterial finishes[4]={
     {{0.055f,0.035f,0.015f},0.43f,0.75f,{0}},
     {{0.08f,0.65f,0.13f},0.19f,0.38f,{0.003f,0.022f,0.004f}}
 };
-static const DM1ModernCreatureMaterial blueFinishes[3]={
-    {{0.008f,0.12f,0.72f},0.30f,0.32f,{0}},
-    {{0.025f,0.50f,0.62f},0.28f,0.66f,{0}},
-    {{0.86f,0.89f,1.00f},0.21f,0.76f,{0}}
+/* PC34 C2500 slots 7/6 or 4/14 color the front and sides. The seam
+ * is 12, the handle 8 or 0, and the two clasps use 11 and 15. */
+static const DM1ModernCreatureMaterial floorFinishes[2][4]={
+    {
+        {{0.007f,0.92f,0.012f},0.36f,0.12f,{0}},
+        {{0.085f,0.082f,0.082f},0.65f,0.48f,{0}},
+        {{1.0f,0.88f,0.024f},0.27f,0.38f,{0}},
+        {{0.11f,0.036f,0.006f},0.51f,0.31f,{0}}
+    },{
+        {{0.006f,0.82f,0.96f},0.36f,0.12f,{0}},
+        {{0.085f,0.082f,0.082f},0.65f,0.48f,{0}},
+        {{0.97f,0.97f,1.0f},0.24f,0.25f,{0}},
+        {{0.012f,0.012f,0.013f},0.51f,0.31f,{0}}
+    }
+};
+
+/* The darker enamel uses the same material slot as the front.
+ * Its surface tint changes across the bevel. */
+static const DM1ModernCreatureMaterial sideEnamel[2]={
+    {{0.008f,0.26f,0.022f},0.39f,0.12f,{0}},
+    {{0.006f,0.035f,0.66f},0.39f,0.12f,{0}}
 };
 
 #define COUNT(a) (sizeof(a)/sizeof((a)[0]))
-static const DM1ModernItemImport *build_box(int blue)
+static const DM1ModernItemImport *build_box(unsigned variant)
 {
-    static DM1ModernCreatureMesh meshes[2];
-    static DM1ModernCreatureSurface surfaces[2][DM1_MODERN_CREATURE_MAX_VERTICES];
-    static DM1ModernItemImport assets[2];
-    DM1ModernCreatureMesh *mesh=meshes+blue;
-    const DM1ModernCreatureMaterial *materials=blue?blueFinishes:finishes;
-    const float sx=1.8f/1.04f,sy=1.8f/(blue?0.852f:0.9536f);
-    if(assets[blue].surfaceCount)return assets+blue;
-    /* The Bob export groups the common enamel and hardware before the
-     * green crystal and setting. Check that boundary before replacing
-     * those two groups with the G578 silver cross. */
-    unsigned shared=COUNT(box_vertices),indices=COUNT(box_indices);
-    if(blue){
-        shared=0;
-        while(shared<COUNT(box_vertices)&&box_vertices[shared].mat<2)shared++;
-        for(unsigned i=shared;i<COUNT(box_vertices);i++)
-            if(box_vertices[i].mat<2)return NULL;
-        indices=0;
-        while(indices<COUNT(box_indices)&&box_indices[indices]<shared)indices++;
-        for(unsigned i=indices;i<COUNT(box_indices);i++)
-            if(box_indices[i]<shared)return NULL;
-        if(!shared||!indices||indices%3)return NULL;
-    }
-    unsigned vertices=shared+(blue?COUNT(blue_clasp_vertices):0);
-    unsigned total=indices+(blue?COUNT(blue_clasp_indices):0);
-    if(vertices>DM1_MODERN_CREATURE_MAX_VERTICES||
-       total>DM1_MODERN_CREATURE_MAX_INDICES)return NULL;
+    static DM1ModernCreatureMesh meshes[3];
+    static DM1ModernCreatureSurface surfaces[3][DM1_MODERN_CREATURE_MAX_VERTICES];
+    static DM1ModernItemImport assets[3];
+    if(assets[variant].surfaceCount)return assets+variant;
+    DM1ModernCreatureMesh *mesh=meshes+variant;
+    int floor=variant!=0,blue=variant==2;
+    const DM1ModernCreatureMaterial *materials=floor?floorFinishes[blue]:finishes;
+    const BoxPoint *points=floor?floor_box_vertices:box_vertices;
+    const unsigned short *faces=floor?floor_box_indices:box_indices;
+    unsigned vertices=floor?COUNT(floor_box_vertices):COUNT(box_vertices);
+    unsigned indices=floor?COUNT(floor_box_indices):COUNT(box_indices);
+    if(indices%3||vertices>DM1_MODERN_CREATURE_MAX_VERTICES||indices>DM1_MODERN_CREATURE_MAX_INDICES)
+        return NULL;
+    /* Turn the case to expose the right side before F0115 reflection.
+     * The green inventory model keeps its original display pose. */
+    const float sx=floor?1.8f/11.16f:1.8f/1.04f;
+    const float sy=floor?1.8f/11.77f:1.8f/0.9536f;
+    const float cosine=floor?0.9396926f:1.0f,sine=floor?0.3420201f:0.0f;
+    unsigned short map[DM1_MODERN_CREATURE_MAX_VERTICES];
+    mesh->vertexCount=mesh->indexCount=0;
     for(unsigned i=0;i<vertices;i++){
-        const BoxPoint *v=i<shared?box_vertices+i:blue_clasp_vertices+(i-shared);
-        float nx=v->n[0]/sx,ny=v->n[1]/sy,nz=v->n[2]/sx;
+        const BoxPoint *v=points+i;
+        unsigned mat=v->mat;
+        if(floor){
+            /* The two clasps overlap in the editable assembly. Keep
+             * only the one belonging to the authenticated object. */
+            if(mat==(blue?2:3)){map[i]=UINT16_MAX;continue;}
+            if(mat==4)mat=3; /* handle */
+            else if(mat==3)mat=2; /* blue cross */
+        }
+        float nx=(cosine*v->n[0]-sine*v->n[2])/sx,ny=v->n[1]/sy;
+        float nz=(sine*v->n[0]+cosine*v->n[2])/sx;
         float len=sqrtf(nx*nx+ny*ny+nz*nz);
-        if(v->mat>=(blue?3:4)||!(len>0.0f)||!isfinite(len))return NULL;
+        if(mat>=COUNT(finishes)||!(len>0.0f)||!isfinite(len))return NULL;
         nx/=len;ny/=len;nz/=len;
-        const DM1ModernCreatureMaterial *m=&materials[v->mat];
-        mesh->vertices[i]=(DM1ModernCreatureVertex){
-            v->p[0]*sx,v->p[1]*sy,(v->p[2]-0.00625f)*sx,
-            nx,ny,nz,0,0,m->roughness,v->mat};
-        surfaces[blue][i]=(DM1ModernCreatureSurface){0,0,m->roughness,m->metallic,
+        const DM1ModernCreatureMaterial *m=floor&&mat==0&&v->n[2]<0.5f
+            ? &sideEnamel[blue] : &materials[mat];
+        float x=v->p[0],y=v->p[1]-(floor?0.04f:0.0f),z=v->p[2]-(floor?0.0f:0.00625f);
+        unsigned j=map[i]=mesh->vertexCount++;
+        mesh->vertices[j]=(DM1ModernCreatureVertex){
+            (cosine*x-sine*z)*sx,y*sy,(sine*x+cosine*z)*sx,nx,ny,nz,0,0,m->roughness,mat};
+        surfaces[variant][j]=(DM1ModernCreatureSurface){0,0,m->roughness,m->metallic,
             {m->baseColor[0],m->baseColor[1],m->baseColor[2]},{nx,ny,nz}};
     }
-    memcpy(mesh->indices,box_indices,indices*sizeof(box_indices[0]));
-    for(unsigned i=indices;i<total;i++)
-        mesh->indices[i]=(uint16_t)(shared+blue_clasp_indices[i-indices]);
-    mesh->vertexCount=vertices;mesh->indexCount=total;
-    DM1ModernItemImport asset={mesh,materials,surfaces[blue],mesh->indices,blue?3u:4u,vertices};
+    for(unsigned i=0;i<indices;i+=3){
+        if(faces[i]>=vertices||faces[i+1]>=vertices||faces[i+2]>=vertices)return NULL;
+        unsigned short a=map[faces[i]],b=map[faces[i+1]],c=map[faces[i+2]];
+        if(a==UINT16_MAX&&b==UINT16_MAX&&c==UINT16_MAX)continue;
+        if(a==UINT16_MAX||b==UINT16_MAX||c==UINT16_MAX)return NULL;
+        mesh->indices[mesh->indexCount++]=a;
+        mesh->indices[mesh->indexCount++]=b;
+        mesh->indices[mesh->indexCount++]=c;
+    }
+    DM1ModernItemImport asset={mesh,materials,surfaces[variant],mesh->indices,
+                               COUNT(finishes),mesh->vertexCount};
     if(!dm1_modern_item_import_valid(&asset))return NULL;
-    assets[blue]=asset;
-    return assets+blue;
+    assets[variant]=asset;
+    return assets+variant;
 }
 
 const DM1ModernItemImport *dm1_modern_box_import(void)
@@ -77,7 +104,7 @@ const DM1ModernItemImport *dm1_modern_box_import(void)
     return build_box(0);
 }
 
-const DM1ModernItemImport *dm1_modern_blue_box_import(void)
+const DM1ModernItemImport *dm1_modern_floor_box_import(unsigned subtype)
 {
-    return build_box(1);
+    return subtype==42?build_box(2):subtype==43?build_box(1):NULL;
 }

@@ -985,10 +985,10 @@ int main(void)
    r.destinationX=89;r.destinationY=99;r.drawSequence=3;
    p.width=15;p.height=13;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,v,d);
-   float side=mirror?1.5f:-1.5f;
-   if(!p.sourceItemMesh||fabsf(p.width-13*1.34f)>0.0001f||fabsf(p.height-13*0.68f)>0.0001f||
+   float side=mirror?0.9f:-0.9f;
+   if(!p.sourceItemMesh||p.width!=15||fabsf(p.height-11.4f)>0.0001f||
       p.x!=side*rightX[d]||p.z!=side*rightZ[d]||
-      fabsf(p.y-0.5f*(13*0.68f-13))>0.0001f||
+      fabsf(p.y-0.35f)>0.0001f||
       p.previousX!=p.x||p.previousY!=p.y||p.previousZ!=p.z||
       p.sourceItemMirror!=mirror||p.sourceMaskX!=89||p.sourceMaskY!=99||
       p.creatureDrawSequence!=3||p.sourceItemFacing!=((d+2)&3))return 1;

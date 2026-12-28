@@ -21,6 +21,31 @@ result with the source in multiple views before authoring an animated model.
 Bob uses Z-up coordinates. Convert to Firestaff's Y-up convention before
 integrating any production mesh.
 
+## PC34 G562 and G578 magical boxes
+
+DUNGEON.C G0237:250–251 pairs junk rows 42 and 43 with icons 132 and
+133. DUNVIEW.C G0209:1486,1502 and F0115:4923–4933 select G578 and G562.
+Both 15 × 13 floor views show a raised handle and a dark lid joint.
+The two rightmost columns contain shadow. G46 confirms the white
+cross on the blue case and gold stem on the green one.
+
+The [floor assembly](dm1_floor_box.pipe) adapts the CSB Bob case from
+`tools/csb_models/magical_box.pipe` at revision `b0ac88eb0c`. DM1 adds
+two stepped handle sockets and rear hinge barrels. Both clasps occupy
+the same position for export. Hide one to inspect the other. The DM1
+import selects one clasp and turns the case 20 degrees before mirroring.
+The renderer applies the individual enamel and hardware finishes.
+The [green inventory box](dm1_magic_box.pipe) keeps its original crystal.
+
+```sh
+work=$(mktemp -d /dev/shm/dm1-box.XXXXXX)
+bob eval --strict --scene --json --out "$work/box.glb" tools/bob/dm1_floor_box.pipe
+python3 -B tools/bob/export_dm1_magic_box.py --floor --work-dir "$work" --output "$work/floor.inc"
+cmp "$work/floor.inc" src/engine/dm1_modern_floor_box_mesh.inc
+python3 -B tools/bob/export_dm1_magic_box.py --work-dir "$work" --output "$work/icon.inc"
+cmp "$work/icon.inc" src/engine/dm1_modern_box_mesh.inc
+```
+
 ## PC34 G572 Rabbit Foot
 
 DUNGEON.C G0237:254 links junk subtype 46 to icon 137 and aspect 73.

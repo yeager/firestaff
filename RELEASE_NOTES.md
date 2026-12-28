@@ -9,6 +9,7 @@
 - CSB Modern checks creature visibility before selecting depth-of-field focus.
 - CSB Modern renders the sculpted Dragon Spit on the floor and in flight.
 - CSB Modern maps masonry detail onto the sides and lintels of wall frames.
+- DM1 Modern shows the curved handles and distinct front clasps on the green and blue magical boxes.
 - DM1 Modern shows lone Rusters turning from side to rear views in ultrawide corridors.
 - DM1 Modern shows a lone Demon in profile in supported ultrawide corridors.
 - DM1 Modern shows lone Rockpiles and Ghosts in supported ultrawide corridors.

@@ -36,6 +36,12 @@ the explosions, the alternation with Lord Chaos or the final transition.
 Check alternating foot plants and cloth motion against PC34 views before
 replacing the fixed split stance.
 
+## Modern floor magical boxes
+
+Check close drops of G562 and G578, including a mirrored green box,
+and a green box in a 32:9 side lane. The native comparisons cover
+D1C. The hinge design, handle thickness and metal finishes are inferred.
+
 ## Modern floor Rabbit Foot
 
 Compare a close drop and a side view before extending G572 beyond D1C.

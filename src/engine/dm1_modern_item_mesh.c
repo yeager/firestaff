@@ -48,7 +48,7 @@ const DM1ModernItemImport *dm1_modern_item_import_checked(unsigned type,unsigned
 }
 
 const DM1ModernItemImport *dm1_modern_key_import_checked(unsigned subtype);
-const DM1ModernItemImport *dm1_modern_blue_box_import(void);
+const DM1ModernItemImport *dm1_modern_floor_box_import(unsigned subtype);
 const DM1ModernItemImport *dm1_modern_wall_ring_import(void);
 const DM1ModernItemImport *dm1_modern_floor_rope_import(void);
 const DM1ModernItemImport *dm1_modern_rabbit_foot_import(void);
@@ -112,7 +112,7 @@ const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,un
     /* G514 uses the same chain and pendant for all four necklace rows. */
     if(type==THING_TYPE_JUNK&&(subtype==37||subtype==38))
         return dm1_modern_item_import_checked(type,2);
-    if(type==THING_TYPE_JUNK&&subtype==42)return dm1_modern_blue_box_import();
+    if(type==THING_TYPE_JUNK&&(subtype==42||subtype==43))return dm1_modern_floor_box_import(subtype);
     if(type==THING_TYPE_JUNK&&subtype==45)return dm1_modern_floor_rope_import();
     if(type==THING_TYPE_JUNK&&subtype==46)return dm1_modern_rabbit_foot_import();
     if(type==THING_TYPE_JUNK&&subtype==50)return dm1_modern_magnifier_import();
@@ -127,9 +127,10 @@ const DM1ModernItemImport *dm1_modern_item_pose(const Dm1ModernPrimitive *p)
         return p->materialId==12&&p->sourceVisibility.rgba8?dm1_modern_wall_ring_import():NULL;
     if(p->sourceItemGreavesFloor)
         return p->sourceItemType==THING_TYPE_ARMOUR?dm1_modern_floor_greaves_import(p->sourceItemSubtype):NULL;
-    /* Icon 136 keeps its compact, tilted spiral. */
-    if(p->sourceItemType==THING_TYPE_JUNK&&p->sourceItemSubtype==45&&p->sourceItemDisplayTilt)
-        return dm1_modern_item_import_checked(THING_TYPE_JUNK,45);
+    /* Icons 133 and 136 keep their original tilted display models. */
+    if(p->sourceItemType==THING_TYPE_JUNK&&(p->sourceItemSubtype==43||p->sourceItemSubtype==45)&&
+       p->sourceItemDisplayTilt)
+        return dm1_modern_item_import_checked(THING_TYPE_JUNK,p->sourceItemSubtype);
     /* Only the verified G554 floor pose uses the splayed pair. */
     if(p->sourceItemType==THING_TYPE_ARMOUR&&p->sourceItemSubtype==3&&
        p->sourceItemDisplayTilt!=DM1_MODERN_SANDAL_FLOOR_TILT)

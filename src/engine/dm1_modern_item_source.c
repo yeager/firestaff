@@ -555,18 +555,20 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         p->sourceItemMesh=0;
         return;
     }
-    /* G562 and G578 are 15x13. The box spans 13 columns and the last two
-     * contain the cast shadow. Preserve the source bottom and mirror
-     * the offset along with the clasp. */
+    /* DUNVIEW.C G0209:1486,1502 and F0115:4923-4932. In each
+     * 15x13 image the case fills 13 columns and casts a two-column
+     * shadow. Mirror the offset and lift the near corner to the last
+     * row. The turned box's bounding circle spans the full 15 pixels. */
     if(type==THING_TYPE_JUNK&&((subtype==43u&&item->graphicsId==562)||
        (subtype==42u&&item->graphicsId==578))&&
        item->assetWidth==15&&item->assetHeight==13){
         static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
-        float side=p->width*(item->sourceMirrored?1.5f:-1.5f)/15.0f;
-        float width=p->width*13.0f/15.0f,oldHeight=p->height;
+        float pixel=p->width/15.0f;
+        float side=pixel*(item->sourceMirrored?0.9f:-0.9f);
         p->x+=side*rightX[direction&3];p->z+=side*rightZ[direction&3];
-        p->width=width*1.34f;p->height=width*0.68f;
-        p->y+=0.5f*(p->height-oldHeight);
+        float height=DM1_MODERN_FLOOR_BOX_HEIGHT*pixel;
+        p->y+=0.5f*(height-p->height)+1.15f*pixel;
+        p->height=height;
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
         p->previousX=p->x;p->previousY=p->y;p->previousZ=p->z;
         return;
