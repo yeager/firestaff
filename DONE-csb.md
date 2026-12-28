@@ -17354,3 +17354,16 @@ incorrectly activates the intermediate sensor; the corrected runtime
 links the weapon at the destination without activating it. The local
 accumulator suite passed. Natural chained drops, special altar effects,
 and resource-exhaustion behavior remain unverified.
+
+## CSB F0255 consumed bones and square-list capacity
+
+TIMELINE.C F0255 step 1 calls DUNGEON.C F0164 when it finds matching
+bones. F0164:1894-1908 removes the square's first-Thing table entry
+and updates column counters when the Thing is the square's last one.
+The F31 path then marks the bones record unused.
+
+A controlled checksum-verified F31E fixture changes a sole original
+junk Thing to bones and dispatches C13 step 1. The prior runtime left
+the square-list flag set; the corrected runtime reclaims the slot and
+queues step 0. The full focused accumulator passed. Natural altar
+placement and multi-stage rebirth timing remain unverified here.

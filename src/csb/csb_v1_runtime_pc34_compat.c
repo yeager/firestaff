@@ -31431,7 +31431,9 @@ static void csb_v1_runtime_process_vi_altar_event(
                 csb_v1_runtime_object_icon_index(profile, (uint16_t)thing) == 147 &&
                 ((record[3] >> 6) & 3) == ci) {
                 uint8_t *mutable_record;
-                if (!csb_v1_runtime_unlink_thing_from_square(dungeon,
+                /* TIMELINE.C F0255 calls F0164. If the bones are the
+                 * last Thing, reclaim the square's first-Thing table slot. */
+                if (!csb_v1_runtime_f0164_unlink_object(dungeon,
                         (uint16_t)thing, (int)DM1_MAP_TIME_MAP(source->map_time),
                         source->b_mapX, source->b_mapY)) return;
                 mutable_record = csb_v1_runtime_mutable_thing_record(

@@ -25273,6 +25273,64 @@ fail:
     return 1;
 }
 
+/* F0255 calls F0164 before marking consumed bones unused. */
+static int test_original_f0255_last_bones(const char *path)
+{
+    CSB_V1_DungeonData d;
+    CSB_V1_RuntimeProfile p;
+    struct DM1_Event_V1 event;
+    int level=-1,x=-1,y=-1,thing=-1;
+    FILE *f=fopen(path,"rb");
+    uint8_t bytes[32684];
+    unsigned checksum=0;
+    int ok;
+    if (!f) return 77;
+    if (fseek(f,10092,SEEK_SET) || fread(bytes,1,sizeof(bytes),f)!=sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i=0;i<sizeof(bytes)-2;++i) checksum+=bytes[i];
+    if ((checksum&65535u)!=0x62dfu || test_get_le16(bytes,sizeof(bytes)-2)!=0x62dfu) return 1;
+    memset(&d,0,sizeof(d));
+    if (csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes)) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) return 1;
+    csb_v1_dungeon_set_current(&d);
+    for (int l=0;l<d.level_count && level<0;++l)
+        for (int xx=0;xx<d.level_widths[l] && level<0;++xx)
+            for (int yy=0;yy<d.level_heights[l] && level<0;++yy) {
+                int t=csb_v1_dungeon_get_first_thing(&d,l,xx,yy), type, size;
+                const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,(uint16_t)t,&type,NULL,&size);
+                if (r && type==THING_TYPE_JUNK && size>=4 &&
+                    test_get_le16(r,0)==THING_ENDOFLIST) {
+                    level=l; x=xx; y=yy; thing=t;
+                }
+            }
+    if (level<0) { csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d); return 1; }
+    {
+        const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,(uint16_t)thing,NULL,NULL,NULL);
+        /* F31 junk type 5 is champion bones, charge 0 identifies champion 0. */
+        test_put_le16(d.raw_data,(int)(r-d.raw_data)+2,5u);
+    }
+    csb_v1_runtime_init(&p,NULL);
+    p.dungeon_handle=&d; p.variant_id=CSB_V1_VARIANT_FMTOWNS_EN;
+    p.current_level=level; p.party_state_valid=1;
+    p.champion_count=p.party_state.ChampionCount=1;
+    p.party_state.Champions[0].MaximumHealth=100;
+    memset(&event,0,sizeof(event));
+    event.type=DM1_EVENT_VI_ALTAR_REBIRTH;
+    event.map_time=DM1_MAP_TIME_MAKE(level,0);
+    event.b_mapX=x; event.b_mapY=y; event.c_cell=(thing>>14)&3; event.c_effect=1;
+    ok=csb_v1_runtime_add_timeline_event(&p,&event)>=0 &&
+       csb_v1_runtime_tick_v1(&p)==1 &&
+       !(csb_v1_dungeon_get_raw_square(&d,level,x,y)&0x10) &&
+       count_queued_event_type(&p,DM1_EVENT_VI_ALTAR_REBIRTH)==1;
+    p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+    if (ok) puts("F0255 reclaims the original square's last-Thing slot.");
+    return !ok;
+}
+
 /* Use a real source Thing as the inventory marker in a controlled C13
  * rebirth. The original dungeon remains untouched. */
 static int test_original_f0283_inventory(const char *path)
@@ -27437,6 +27495,8 @@ int main(int argc, char **argv)
         return test_original_f0267_c15_sensor(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0267-drop-transit") == 0)
         return test_original_f0267_drop_transit(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0255-last-bones") == 0)
+        return test_original_f0255_last_bones(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0275-storage-load") == 0)
         return test_original_f0275_storage_load(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0245-generated-floor-sensor") == 0)
