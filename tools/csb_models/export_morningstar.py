@@ -14,7 +14,8 @@ def main():
                         choices=("morningstar", "stone_club", "stone_club_far", "rock", "wood_club", "wood_club_far",
                                  "stick", "stick_far", "throwing_star", "throwing_star_far",
                                  "dart", "dart_far", "flamitt", "crossbow",
-                                 "bow", "dagger", "axe", "slayer", "arrow", "arrow_far", "staff", "sword", "sword_far", "mace",
+                                 "bow", "dagger", "axe", "slayer", "slayer_far",
+                                 "arrow", "arrow_far", "staff", "sword", "sword_far", "mace",
                                  "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn", "wand", "ring",
                                  "complete_staff", "magnifier", "lock_picks", "choker",
                                  "rabbit_foot", "rope", "dawn_mirror", "moonstone", "pendant",
@@ -34,6 +35,7 @@ def main():
     round_bottle = model in ("round_potion", "round_potion_far")
     script, settings = {
         "sword_far": ("sword", ["--set", "_distant=1"]),
+        "slayer_far": ("slayer", ["--set", "_distant=1"]),
         "arrow_far": ("arrow", ["--set", "_distant=1"]),
         "dart_far": ("dart", ["--set", "_distant=1"]),
         "throwing_star_far": ("throwing_star", ["--set", "_distant=1"]),
@@ -70,7 +72,7 @@ def main():
         materials = {"blade": 0, "wraps": 1, "guard": 2, "grip": 3}
     elif model == "axe":
         materials = {"bits": 0, "socket": 4, "ash": 6}
-    elif model == "slayer":
+    elif model in ("slayer", "slayer_far"):
         materials = {"shaft": 0, "socket": 1, "head": 2, "vanes": 4, "nock": 6}
     elif model in ("arrow", "arrow_far"):
         materials = {"shaft": 0, "socket": 3, "head": 2, "vanes": 4, "nock": 6}
@@ -182,7 +184,7 @@ def main():
                 raise ValueError("Invalid face")
             indices = [source_indices[j] for j in indices]
             cap = len(indices) > 4 and (slice_sides or steak or bread or round_bottle or model in (
-                "gem", "arrow_far", "dart_far", "throwing_star_far", "stone_club_far", "wood_club_far",
+                "gem", "slayer_far", "arrow_far", "dart_far", "throwing_star_far", "stone_club_far", "wood_club_far",
                 "stick_far", "sword_far", "corn_far", "cheese_far", "chest_far",
                 "shank_far", "apple_far", "waterskin_far"))
             if cap:
@@ -598,7 +600,7 @@ def main():
                             taper = max(0, z-1.5)
                             t = (x+21+z-taper)/(1-taper/7)
                             band = 4 + min(6, max(0, math.floor(t))) % 2
-                    elif model == "slayer":
+                    elif model in ("slayer", "slayer_far"):
                         if material == 2:
                             # G467 shows a shaded leading bevel.
                             if cross[0] < -0.19*math.sqrt(sum(t*t for t in cross)):

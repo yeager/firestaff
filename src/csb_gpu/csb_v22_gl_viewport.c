@@ -147,7 +147,7 @@ enum {
     /* C14 shapes reuse the palette of their near model. */
     BONES_FAR_SHAPE = CSB_WEAPON_MODELS, STICK_FAR_SHAPE,
     WOOD_CLUB_FAR_SHAPE, STONE_CLUB_FAR_SHAPE, STAR_FAR_SHAPE, DART_FAR_SHAPE,
-    ARROW_FAR_SHAPE, CSB_WEAPON_SHAPES
+    ARROW_FAR_SHAPE, SLAYER_FAR_SHAPE, CSB_WEAPON_SHAPES
 };
 
 enum { BLADE_SWORD, BLADE_AXE, BLADE_DAGGER, BLADE_SWORD_FAR, BLADE_SHAPES };
@@ -1578,8 +1578,8 @@ static int prepare_coin_actor(CSB_V22_GLViewportState *state, int subtype,
     return 1;
 }
 
-/* G542, G543 and G515 share their floor palettes with the corresponding
- * projectile poses. Only the vertex cache varies at C14. */
+/* Both clubs, the Arrow and the Slayer reuse their floor palettes in
+ * flight. Only the vertex cache varies at C14. */
 static int prepare_weapon_shape(CSB_V22_GLViewportState *state, int model,
     int distant, CSB_V22_ActorPacket *packet)
 {
@@ -1602,6 +1602,7 @@ static int prepare_weapon_shape(CSB_V22_GLViewportState *state, int model,
     } far_models[sizeof(builds)/sizeof(builds[0])] = {
         [0] = {WOOD_CLUB_FAR_SHAPE, csb_v22_distant_wood_club_build},
         [1] = {STONE_CLUB_FAR_SHAPE, csb_v22_distant_stone_club_build},
+        [4] = {SLAYER_FAR_SHAPE, csb_v22_distant_slayer_build},
         [5] = {ARROW_FAR_SHAPE, csb_v22_distant_arrow_build}
     };
     const int reduced = distant && far_models[model].build;

@@ -5073,3 +5073,9 @@ of the needle in natural combat across C14.
 
 Inspect the seven feather stripes and silver point in natural arrow
 flight at the C14 transition, especially in the narrow G454 view.
+
+
+## CSB G545 distance review
+
+Compare the seven remaining outline differences with the original
+G545 head, nock and feathers. Check natural flight across C14.

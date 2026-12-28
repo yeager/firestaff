@@ -398,18 +398,36 @@ int csb_v22_crossbow_textures(const uint8_t palette[16][3], uint8_t *color,
  * G0238:291 and G0210:1516 select G465–467 (M613:2388 + 11).
  * The broadside pose confirms the swept head and paired vanes. */
 #include "csb_v22_slayer_mesh.inc"
+#include "csb_v22_slayer_far_mesh.inc"
+
+static void weapon_strip_triangle(float *triangle, const SwordPoint *points,
+    int a, int b, int c, int strip)
+{
+    sword_triangle(triangle, points[a], points[b], points[c], 0);
+    /* Split each metal-mask band into two 16-texel palette strips. */
+    for (int j = 0; j < 3; ++j)
+        triangle[j*8+3] = 0.125f*strip + 0.5f*triangle[j*8+3];
+}
 
 int csb_v22_slayer_build(float *vertices, size_t capacity, int *vertex_count)
 {
     size_t faces = sizeof(slayer_faces)/sizeof(slayer_faces[0]);
     if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
     for (size_t i = 0; i < faces; ++i) {
-        float *triangle = vertices+i*24u;
-        sword_triangle(triangle, slayer_points[slayer_faces[i].a],
-                       slayer_points[slayer_faces[i].b], slayer_points[slayer_faces[i].c], 0);
-        /* Split each metal-mask band into two 16-texel palette strips. */
-        for (int j = 0; j < 3; ++j)
-            triangle[j*8+3] = 0.125f*slayer_faces[i].material + 0.5f*triangle[j*8+3];
+        weapon_strip_triangle(vertices+i*24u, slayer_points,
+            slayer_faces[i].a, slayer_faces[i].b, slayer_faces[i].c, slayer_faces[i].material);
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_distant_slayer_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(slayer_far_faces)/sizeof(slayer_far_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        weapon_strip_triangle(vertices+i*24u, slayer_far_points,
+            slayer_far_faces[i].a, slayer_far_faces[i].b, slayer_far_faces[i].c, slayer_far_faces[i].material);
     }
     *vertex_count = (int)(faces*3u);
     return 1;
@@ -477,15 +495,6 @@ int csb_v22_slayer_flight_transform(float *vertices, int vertex_count,
  * G515 faces right. The shaft shares the Slayer flight axis. */
 #include "csb_v22_arrow_mesh.inc"
 #include "csb_v22_arrow_far_mesh.inc"
-
-static void weapon_strip_triangle(float *triangle, const SwordPoint *points,
-    int a, int b, int c, int strip)
-{
-    sword_triangle(triangle, points[a], points[b], points[c], 0);
-    /* Split each metal-mask band into two 16-texel palette strips. */
-    for (int j = 0; j < 3; ++j)
-        triangle[j*8+3] = 0.125f*strip + 0.5f*triangle[j*8+3];
-}
 
 int csb_v22_arrow_build(float *vertices, size_t capacity, int *vertex_count)
 {

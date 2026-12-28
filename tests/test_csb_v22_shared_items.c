@@ -942,50 +942,72 @@ int main(void)
         for (int c = 0; c < 3; ++c)
             assert(color[strip*64+c] == (uint8_t)(palette[index][c]*255.0f/63.0f+0.5f));
     }
-    assert(!csb_v22_slayer_build(front, 1, &n));
-    assert(csb_v22_slayer_build(front, capacity, &n) && n == 5664);
-    assert(!csb_v22_slayer_build(front, (size_t)n*8u-1, &n));
-    unsigned slayer_bands = 0;
-    float head_span = 0, vane_span = 0;
-    float slayer_left = 0, slayer_right = 0;
-    for (int i = 0; i < n; ++i) {
-        const float *v = front+i*8;
-        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
-        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
-        unsigned band = (unsigned)(8*v[3]);
-        slayer_bands |= 1u << band;
-        if (band == 2 || band == 3) {
-            assert(v[0] < -0.18f);
-            if (fabsf(v[2]) > 0.028f) assert(v[0] > -0.2f);
-            head_span = fmaxf(head_span, fabsf(v[2]));
-        } else if (band == 4 || band == 5) {
-            assert(v[0] > 0.14f);
-            vane_span = fmaxf(vane_span, fabsf(v[2]));
+    int slayer_outline[7][47];
+    for (int distant = 0; distant <= 1; ++distant) {
+        int (*build)(float *, size_t, int *) =
+            distant ? csb_v22_distant_slayer_build : csb_v22_slayer_build;
+        assert(!build(front, 1, &n));
+        assert(build(front, capacity, &n) && n == (distant ? 2928 : 5664));
+        assert(!build(front, (size_t)n*8u-1, &n));
+        unsigned slayer_bands = 0, barbs = 0;
+        float head_span = 0, vane_span = 0;
+        float slayer_left = 0, slayer_right = 0;
+        for (int i = 0; i < n; ++i) {
+            const float *v = front+i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+            unsigned band = (unsigned)(8*v[3]);
+            slayer_bands |= 1u << band;
+            if (band == 2 || band == 3) {
+                assert(v[0] < -0.18f);
+                if (fabsf(v[2]) > 0.028f) assert(v[0] > -0.2f);
+                head_span = fmaxf(head_span, fabsf(v[2]));
+            } else if (band == 4 || band == 5) {
+                assert(v[0] > 0.14f);
+                vane_span = fmaxf(vane_span, fabsf(v[2]));
+                if (band == 5 && i%3 == 0) {
+                    /* The two diagonal barbs on each feather follow x-|z|. */
+                    float x = (v[0]+v[8]+v[16])*82/2.7f;
+                    float z = (v[2]+v[10]+v[18])*82/2.7f;
+                    float offset = x-fabsf(z);
+                    assert(fabsf(offset-14) < 0.451f || fabsf(offset-18) < 0.451f);
+                    barbs |= 1u << ((offset > 16) + 2*(z > 0));
+                }
+            }
+            slayer_left = fminf(slayer_left, v[0]); slayer_right = fmaxf(slayer_right, v[0]);
         }
-        slayer_left = fminf(slayer_left, v[0]); slayer_right = fmaxf(slayer_right, v[0]);
+        assert(fabsf(slayer_left + 0.9f*23/82) < 0.00001f);
+        assert(barbs == 15);
+        assert(slayer_bands == 0x7f && head_span > 0.032f && vane_span > 0.035f);
+        assert(fabsf(slayer_right - 0.9f*22.91f/82) < 0.00001f);
+        /* Preserve the swept head and paired vanes over the G545 grid. */
+        for (int row = 0; row < 7; ++row) {
+            for (int x = 0; x < 47; ++x) {
+                int solid = !!isfinite(item_surface(front, n, x-23, row-3, 8, NULL));
+                if (distant) assert(solid == slayer_outline[row][x]);
+                else slayer_outline[row][x] = solid;
+            }
+        }
+        for (int direction = 0; direction < 4; ++direction) {
+            memcpy(mirror, front, (size_t)n*8u*sizeof(float));
+            assert(csb_v22_slayer_flight_transform(mirror, n, direction, 0.3f, -0.7f));
+            const float dx[4] = {0,1,0,-1}, dz[4] = {-1,0,1,0};
+            for (int i = 0; i < n; ++i) {
+                const float *a = front+i*8, *b = mirror+i*8;
+                float forward = (b[0]-0.3f)*dx[direction]+(b[2]+0.7f)*dz[direction];
+                assert(fabsf(forward+a[0]) < 0.00001f);
+                assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1) < 0.0001f);
+            }
+        }
+        assert(!csb_v22_slayer_flight_transform(front, n, 4, 0, 0));
     }
-    assert(fabsf(slayer_left + 0.9f*23/82) < 0.00001f);
-    assert(slayer_bands == 0x7f && head_span > 0.032f && vane_span > 0.035f);
-    assert(fabsf(slayer_right - 0.9f*22.91f/82) < 0.00001f);
     assert(!csb_v22_slayer_textures(palette, color, detail, 1));
     assert(csb_v22_slayer_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
     assert(detail[32*4+3] == 85 && detail[64*4+3] == 215);
     const int slayer_indices[] = {0,2,15,13,6,7,13};
     for (int i = 0; i < 7; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[slayer_indices[i]][c]*255.0f/63.0f+0.5f));
-    for (int direction = 0; direction < 4; ++direction) {
-        memcpy(mirror, front, (size_t)n*8u*sizeof(float));
-        assert(csb_v22_slayer_flight_transform(mirror, n, direction, 0.3f, -0.7f));
-        const float dx[4] = {0,1,0,-1}, dz[4] = {-1,0,1,0};
-        for (int i = 0; i < n; ++i) {
-            const float *a = front+i*8, *b = mirror+i*8;
-            float forward = (b[0]-0.3f)*dx[direction]+(b[2]+0.7f)*dz[direction];
-            assert(fabsf(forward+a[0]) < 0.00001f);
-            assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1) < 0.0001f);
-        }
-    }
-    assert(!csb_v22_slayer_flight_transform(front, n, 4, 0, 0));
     assert(!csb_v22_flamitt_build(front, 1, &n));
     assert(csb_v22_flamitt_build(front, capacity, &n) && n == 4728);
     assert(!csb_v22_flamitt_build(front, (size_t)n*8u-1, &n));

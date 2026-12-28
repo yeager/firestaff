@@ -16214,3 +16214,26 @@ These are isolated instruction comparisons with the wrappers' checksum
 and code-segment adjustments. They do not execute the game or verify
 FM Towns gameplay or video. The original executable and tool copies
 remain outside the repository.
+
+
+## CSB G545 Slayer at C14
+
+Both original F31 editions agree on G545 (e43f2c51) and the three
+G465 through G467 projectile graphics. The distant Bob mesh uses
+976 triangles instead of 1,888. It retains both swept wings of the
+broadhead and two diagonal barbs on each feather. Counting the black
+shaft and excluding the cast shadow, both meshes matched the same 322
+of 329 source samples. Projected silhouettes overlapped by at least
+96.4% at four angles. The near packet and 71 prior exports were unchanged.
+
+Both editions passed default and software GL with 180 floor objects.
+A local scenario omitted the creature draw during projectile measurements.
+The floor and all four flight directions submitted 5,664, 2,928 and 5,664
+vertices at D1, D2 and D1. All near frames returned exactly. D2 changed
+158 to 519 pixels in flight and 575 to 580 on the floor. Arrow and
+Slayer retained distinct geometry and stable texture IDs. DM1 item
+rendering passed on CPU and both GL paths.
+
+Median CPU time across three runs of 2,000 placements fell from 3.96
+to 2.05 microseconds for floor geometry and 6.87 to 3.56 for the flight
+packet. These local measurements exclude GPU drawing.
