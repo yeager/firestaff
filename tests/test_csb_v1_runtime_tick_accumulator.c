@@ -22158,7 +22158,7 @@ static void test_csb_f0225_mixed_triple(void)
 
 static void test_csb_f0225_mixed_four(void)
 {
-    for (int distinct = 0; distinct < 3; ++distinct)
+    for (int distinct = 0; distinct < 4; ++distinct)
     for (int reverse = 0; reverse < (distinct == 1 ? 2 : 1); ++reverse)
     {
         int source_count = distinct ? 3 : 2;
@@ -22167,8 +22167,8 @@ static void test_csb_f0225_mixed_four(void)
         uint8_t *raw = malloc(160);
         struct ProjectileCreateInput_Compat input;
         struct TimelineEvent_Compat first;
-        int cells[4] = {1, distinct == 1 ? 2 : 1, distinct == 2 ? 1 : 0,
-                        distinct == 1 ? 3 : 0};
+        int cells[4] = {1, distinct == 1 || distinct == 3 ? 2 : 1, distinct == 2 || distinct == 3 ? 1 : 0,
+                        distinct == 1 || distinct == 3 ? 3 : 0};
         if (reverse) {
             int tmp = cells[0]; cells[0] = cells[1]; cells[1] = tmp;
             if (source_count == 3) {
@@ -24757,9 +24757,9 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                     const uint8_t *tr = csb_v1_dungeon_get_thing_record(&d, third, &kind, NULL, &size);
                     int third_slot = -1;
                     input.mapX = probe_mode == 9 || probe_mode == 11 || probe_mode >= 13 ? tx - 1 : tx;
-                    input.cell = probe_mode == 11 || probe_mode == 14 || probe_mode == 16 ? 2 : probe_mode == 12 ? 3 :
+                    input.cell = probe_mode == 553 ? 2 : probe_mode == 11 || probe_mode == 14 || probe_mode == 16 ? 2 : probe_mode == 12 ? 3 :
                         probe_mode == 9 ? 1 : 0;
-                    if (probe_mode >= 13 && probe_mode != 14 && probe_mode != 16) input.cell = 1;
+                    if (probe_mode >= 13 && probe_mode != 14 && probe_mode != 16 && probe_mode != 553) input.cell = 1;
                     ok = third != 0xffffu && tr && kind == 14 && size >= 2 &&
                         F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &third_slot, &first_move) == 1 &&
                         (third & 0x03ffu) == third_slot;
@@ -24768,7 +24768,7 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                         if (probe_mode == 11) third |= 0x8000u;
                         if (probe_mode == 12) third |= 0xc000u;
                         if (probe_mode == 13 || probe_mode == 15) third |= 0x4000u;
-                        if (probe_mode == 14 || probe_mode == 16) third |= 0x8000u;
+                        if (probe_mode == 14 || probe_mode == 16 || probe_mode == 553) third |= 0x8000u;
                         if (probe_mode == 9 || probe_mode == 11 || probe_mode >= 13) {
                             test_put_le16(d.raw_data, (int)(tr - d.raw_data), test_get_le16(gr, 0));
                             test_put_le16(gr, 0, third);
@@ -24783,14 +24783,20 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                     uint16_t fourth = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 14, NULL, NULL);
                     const uint8_t *fr = csb_v1_dungeon_get_thing_record(&d, fourth, &kind, NULL, &size);
                     int fourth_slot = -1;
-                    input.mapX = tx; input.cell = probe_mode >= 15 ? 3 : 0;
+                    input.mapX = probe_mode == 553 ? tx - 1 : tx; input.cell = probe_mode == 553 ? 1 : probe_mode >= 15 ? 3 : 0;
                     ok = fourth != 0xffffu && fr && kind == 14 && size >= 2 &&
                         F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &fourth_slot, &first_move) == 1 &&
                         (fourth & 0x03ffu) == fourth_slot;
                     if (ok) {
                         if (input.cell == 3) fourth |= 0xc000u;
-                        test_put_le16(d.raw_data, (int)(fr - d.raw_data), test_get_le16(d.raw_data, (int)(pr - d.raw_data)));
-                        test_put_le16(d.raw_data, (int)(pr - d.raw_data), fourth);
+                        if (probe_mode == 553) {
+                            fourth |= 0x4000u;
+                            test_put_le16(d.raw_data, (int)(fr - d.raw_data), test_get_le16(gr, 0));
+                            test_put_le16(gr, 0, fourth);
+                        } else {
+                            test_put_le16(d.raw_data, (int)(fr - d.raw_data), test_get_le16(d.raw_data, (int)(pr - d.raw_data)));
+                            test_put_le16(d.raw_data, (int)(pr - d.raw_data), fourth);
+                        }
                         queue_projectile_move_event(&p, &first_move);
                     }
                 }

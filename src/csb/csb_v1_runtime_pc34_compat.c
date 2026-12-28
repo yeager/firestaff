@@ -15726,14 +15726,14 @@ static void csb_v1_runtime_request_f0217_impact_sound(
  * 1 when the group died, 2 after F0190 compacted a survivor, 0 when there was
  * no impact/only damage, and -1 for a stale or malformed owner. */
 
-static int csb_v1_runtime_f0218_group_cell_impacts_at(
+static int csb_v1_runtime_f0218_group_cell_impacts_selected(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_DispatchRecord_V1 *record,
     uint16_t group_thing,
     uint8_t *group_record,
     int creature_count,
     int creature_index,
-    int creature_cell, int projectile_x, int projectile_y, int projectile_cell)
+    int creature_cell, int projectile_x, int projectile_y, int projectile_cell, int selected_slot)
 {
     CSB_V1_DungeonData *dungeon;
     const struct CreatureBehaviorProfile_Compat *creature_profile;
@@ -15765,6 +15765,7 @@ static int csb_v1_runtime_f0218_group_cell_impacts_at(
     for (projectile_order = 0; projectile_order < projectile_count;
          ++projectile_order) {
         int slot = projectile_slots[projectile_order];
+        if (selected_slot >= 0 && slot != selected_slot) continue;
         struct ProjectileInstance_Compat *projectile =
             &profile->projectiles.entries[slot];
         struct ProjectileInstance_Compat impact_projectile;
@@ -15945,6 +15946,19 @@ static int csb_v1_runtime_f0218_group_cell_impacts_at(
         }
     }
     return partial_kill_seen ? 2 : 0;
+}
+
+/* F0218 normally visits every C14 in the selected cell. F0266 may
+ * instead need one C14 at a time to preserve interleaved cell order. */
+static int csb_v1_runtime_f0218_group_cell_impacts_at(
+    CSB_V1_RuntimeProfile *profile, const struct DM1_DispatchRecord_V1 *record,
+    uint16_t group_thing, uint8_t *group_record, int creature_count,
+    int creature_index, int creature_cell, int projectile_x, int projectile_y,
+    int projectile_cell)
+{
+    return csb_v1_runtime_f0218_group_cell_impacts_selected(profile, record,
+        group_thing, group_record, creature_count, creature_index, creature_cell,
+        projectile_x, projectile_y, projectile_cell, -1);
 }
 
 /* Ordinary F0218 checks the projectile and creature in the same square.
@@ -45312,9 +45326,9 @@ static int csb_v1_runtime_f0225_projectile_only_chain(
 }
 
 /* F0266 scans the intrusive list, not cell order. Admit independently
- * owned kinetic C49s in distinct cells and preserve that order. */
-static int csb_v1_runtime_f0225_distinct_projectiles(
-    const CSB_V1_RuntimeProfile *p, int level, int x, int y, int cells[4])
+ * owned kinetic C49s and retain both cell and slot for interleaved hits. */
+static int csb_v1_runtime_f0225_ordered_projectiles(
+    const CSB_V1_RuntimeProfile *p, int level, int x, int y, int *cells, int *slots)
 {
     const CSB_V1_DungeonData *d = p->dungeon_handle;
     int thing = csb_v1_dungeon_get_first_thing(d, level, x, y), count = 0;
@@ -45327,8 +45341,7 @@ static int csb_v1_runtime_f0225_distinct_projectiles(
         if (type == THING_TYPE_PROJECTILE) {
             const struct ProjectileInstance_Compat *projectile;
             int cell = (thing >> 14) & 3;
-            if (count == 4 || index < 0 || index >= PROJECTILE_LIST_CAPACITY) return 0;
-            for (int i = 0; i < count; ++i) if (cells[i] == cell) return 0;
+            if (count == PROJECTILE_LIST_CAPACITY || index < 0 || index >= PROJECTILE_LIST_CAPACITY) return 0;
             projectile = &p->projectiles.entries[index];
             if (!csb_v1_runtime_projectile_instance_active(projectile) ||
                 projectile->mapIndex != level || projectile->mapX != x ||
@@ -45338,6 +45351,7 @@ static int csb_v1_runtime_f0225_distinct_projectiles(
                 (event = csb_v1_runtime_find_c14_move_event(p, index, projectile)) < 0 ||
                 p->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE ||
                 !p->csbwin_random_seed_valid) return 0;
+            slots[count] = index;
             cells[count++] = cell;
         }
         thing = csb_v1_runtime_read_u16(record);
@@ -45539,7 +45553,8 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
     int source_ignore_impacts = 0;
     int destination_projectile_cell = -1, destination_projectile = 0;
     int destination_ignore_impacts = 0;
-    int source_pair_cells[4] = {-1, -1, -1, -1}, destination_pair_cells[4] = {-1, -1, -1, -1};
+    int source_pair_cells[PROJECTILE_LIST_CAPACITY], destination_pair_cells[PROJECTILE_LIST_CAPACITY];
+    int source_pair_slots[PROJECTILE_LIST_CAPACITY], destination_pair_slots[PROJECTILE_LIST_CAPACITY];
     int source_pair = 0, destination_pair = 0, teleporter_route = 0;
     int final_x = 0, final_y = 0;
     CSB_F0267_Buzzes teleporter_buzzes = {0};
@@ -45642,8 +45657,8 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
         source_projectile = csb_v1_runtime_f0225_source_projectile(
             profile, profile->current_level, x, y, &source_projectile_cell,
             &source_ignore_impacts);
-        if (source_projectile < 0 && (source_pair = csb_v1_runtime_f0225_distinct_projectiles(
-                profile, profile->current_level, x, y, source_pair_cells)) > 0) {
+        if (source_projectile < 0 && (source_pair = csb_v1_runtime_f0225_ordered_projectiles(
+                profile, profile->current_level, x, y, source_pair_cells, source_pair_slots)) > 0) {
             source_projectile = 0;
         }
         if (csb_v1_runtime_f0225_square_has_projectile(d, profile->current_level, nx, ny)) {
@@ -45656,8 +45671,8 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
                     profile, profile->current_level, nx, ny, &destination_projectile_cell,
                     &destination_ignore_impacts);
                 if (destination_projectile < 0 &&
-                    (destination_pair = csb_v1_runtime_f0225_distinct_projectiles(
-                        profile, profile->current_level, nx, ny, destination_pair_cells)) > 0) {
+                    (destination_pair = csb_v1_runtime_f0225_ordered_projectiles(
+                        profile, profile->current_level, nx, ny, destination_pair_cells, destination_pair_slots)) > 0) {
                     destination_projectile = 0;
                     destination_only_projectile = 1;
                 }
@@ -45782,8 +45797,8 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             int cell = source_pair_cells[i], impact = 0;
             int count = g ? (int)((csb_v1_runtime_read_u16(g + 14) >> 5) & 3u) + 1 : 0;
             if (!g) impact = -1;
-            else impact = csb_v1_runtime_f0218_group_cell_impacts(
-                profile, &impact_record, group, g, count, 0, cell);
+            else impact = csb_v1_runtime_f0218_group_cell_impacts_selected(
+                profile, &impact_record, group, g, count, 0, cell, x, y, cell, source_pair_slots[i]);
             if (impact < 0) {
                 memcpy(d->raw_data, raw_before, (size_t)d->raw_size);
                 *profile = *before;
@@ -45834,8 +45849,8 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
                 int primary = nx > x ? 1 : nx < x ? 3 : ny > y ? 2 : 0;
                 int source_cell = cell == ((primary + 3) & 3) ? primary :
                     cell == ((primary + 2) & 3) ? ((primary + 1) & 3) : -1;
-                if (source_cell >= 0) impact = csb_v1_runtime_f0218_group_cell_impacts_at(
-                    profile, &impact_record, group, g, count, 0, source_cell, nx, ny, cell);
+                if (source_cell >= 0) impact = csb_v1_runtime_f0218_group_cell_impacts_selected(
+                    profile, &impact_record, group, g, count, 0, source_cell, nx, ny, cell, destination_pair_slots[i]);
             }
             if (impact < 0) {
                 memcpy(d->raw_data, raw_before, (size_t)d->raw_size);

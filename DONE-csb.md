@@ -15292,3 +15292,9 @@ software GL. Height and texture are inferred. Natural throws remain open.
 
 The F0266 preview admits bounded lists of kinetic projectiles in one cell.
 The synthetic mixed-four case and 36 existing F31E/J probes passed.
+
+## CSB interleaved kinetic projectiles
+
+F0266 follows same-cell and distinct-cell C14s in list order.
+The local mixed fixture and 38 controlled F31E/J probes passed.
+Cross-map and explosive combinations remain guarded.
