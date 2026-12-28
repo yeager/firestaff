@@ -16548,8 +16548,10 @@ square, using the existing source attack and poison resolution.
 
 The original F31E MINI fixture failed on slime before the change. It now
 passes source and destination crossings for both arrow and slime. The local
-accumulator suite also passed. Multiple projectiles in one square, explosive
-magic, non-corridor crossings and natural encounters remain open.
+accumulator suite also passed. An additional fixture hits two champions with
+slime from the source and destination in the same move. Multiple projectiles
+in one square, explosive magic, non-corridor crossings and natural encounters
+remain open.
 ## CSB G541 Vorpal Blade at C14
 
 Both original F31 editions decode G541 as 80 by 15 (pixel FNV-1a
