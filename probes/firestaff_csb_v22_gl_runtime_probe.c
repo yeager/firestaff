@@ -654,28 +654,36 @@ done:
 
 /* Compare the visible atlas slots at native pixel centres, before lighting.
  * G607 has isolated points. G608 has overlapping translucent-looking veils,
- * so test its silhouette and yellow eyes. For C17 check both the
+ * so test its silhouette and yellow eyes. For C16 and C17 check the
  * silhouette and the complete visible palette of each aspect. */
 static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, int type)
 {
     static const uint8_t rive[] = {13, 15, 0, 8, 11, 12};
+    static const uint8_t ant[] = {9, 10, 0, 14, 8, 15, 3, 5, 12, 13};
     static const uint8_t muncher[] = {3, 5, 0, 8, 15, 11, 12, 13};
-    const uint8_t *slots = type == 8 ? rive : muncher;
-    const size_t slot_count = type == 8 ? sizeof(rive) : sizeof(muncher);
+    const uint8_t *slots = type == 8 ? rive : type == 16 ? ant : muncher;
+    const size_t slot_count = type == 8 ? sizeof(rive) : type == 16 ? sizeof(ant) : sizeof(muncher);
+    static const struct {
+        int type, item, width, height, delta, attack, min_overlap;
+    } poses[] = {
+        {8, 607, 64, 13, 2, 0, 100}, {8, 608, 64, 93, 2, 1, 55},
+        {16, 635, 63, 80, 2, 0, 71}, {16, 636, 56, 74, 3, 0, 62},
+        {16, 637, 62, 80, 0, 0, 71}, {16, 638, 49, 74, 2, 1, 70},
+        {17, 639, 46, 34, 2, 0, 81}, {17, 640, 42, 35, 3, 0, 77},
+        {17, 641, 41, 35, 0, 0, 68}, {17, 642, 48, 48, 2, 1, 78}
+    };
     uint8_t indexed[64 * 93];
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
     float *vertices = malloc(capacity * sizeof(float));
     const float unit = 0.9f / 82.0f;
-    int ok = 0;
-    for (int pose = 0; pose < (type == 8 ? 2 : 4); ++pose) {
+    int ok = 0, checked = 0;
+    for (size_t pose = 0; pose < sizeof(poses)/sizeof(poses[0]); ++pose) {
+        if (poses[pose].type != type) continue;
         CSB_V1_FmtownsItemDecodeReceipt receipt;
-        const int widths[] = {46, 42, 41, 48}, heights[] = {34, 35, 35, 48};
-        const int deltas[] = {2, 3, 0, 2}, minimum_overlap[] = {81, 77, 68, 78};
-        int attack = type == 8 ? pose : pose == 3;
-        int item = (type == 8 ? 607 : 639) + pose;
-        int width = type == 8 ? 64 : widths[pose];
-        int height = type == 8 ? (attack ? 93 : 13) : heights[pose];
-        int delta = type == 8 ? 2 : deltas[pose], count;
+        int attack = poses[pose].attack, item = poses[pose].item;
+        int width = poses[pose].width, height = poses[pose].height;
+        int delta = poses[pose].delta, count;
+        int raw_hits = 0, raw_union = 0;
         unsigned source_colors = 0, mesh_colors = 0;
         int different = 0, intersection = 0, combined = 0, eyes = 0, dark = 0;
         if (!vertices ||
@@ -700,13 +708,20 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                     if (u < 0 || v < 0 || u+v > 1) continue;
                     float z = a[2] + u*(b[2]-a[2]) + v*(c[2]-a[2]);
                     if (z <= nearest) continue;
-                    int slot = (int)(4*a[3]) + 4*(int)(2*a[4]);
+                    int slot = (int)(4*a[3]) + 4*(int)((type == 16 ? 3 : 2)*a[4]);
                     if (slot < 0 || (size_t)slot >= slot_count) goto done;
                     projected = slots[slot];
                     nearest = z;
                 }
                 source_colors |= 1u << source;
                 mesh_colors |= 1u << projected;
+                raw_hits += projected != 4 && source != 4;
+                raw_union += projected != 4 || source != 4;
+                /* F31 paints a long floor shadow under G635-638.
+                 * Estimate body coverage independently of that shadow
+                 * by excluding indices 0/C in the lower two fifths. */
+                if (type == 16 && 5*y > 3*height && (source == 0 || source == 12))
+                    source = 4;
                 different += projected != source;
                 intersection += projected != 4 && source != 4;
                 combined += projected != 4 || source != 4;
@@ -714,20 +729,21 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 dark += projected == 0 && source == 0;
             }
         }
-        if (type == 17) {
-            printf("CSB Muncher G%d: overlap=%d/%d colors=%04x/%04x\n",
-                   item, intersection, combined, mesh_colors, source_colors);
-            if (mesh_colors != source_colors ||
-                100*intersection < minimum_overlap[pose]*combined) goto done;
-            continue;
+        if (type == 8) {
+            printf("CSB Rive G%d: differences=%d overlap=%d/%d yellow=%d black=%d\n",
+                   item, different, intersection, combined, eyes, dark);
+            if ((!attack && different) || (attack && (eyes < 200 || dark < 600)))
+                goto done;
+        } else {
+            printf("CSB %s G%d: overlap=%d/%d colors=%04x/%04x raw=%d/%d\n",
+                   type == 16 ? "Ant Man" : "Muncher", item, intersection, combined,
+                   mesh_colors, source_colors, raw_hits, raw_union);
+            if (mesh_colors != source_colors) goto done;
         }
-        printf("CSB Rive G%d: differences=%d overlap=%d/%d yellow=%d black=%d\n",
-               item, different, intersection, combined, eyes, dark);
-        if ((!attack && different) ||
-            (attack && (100*intersection < 55*combined || eyes < 200 || dark < 600)))
-            goto done;
+        if (100*intersection < poses[pose].min_overlap*combined) goto done;
+        ++checked;
     }
-    ok = 1;
+    ok = checked == (type == 8 ? 2 : 4);
 done:
     free(vertices);
     return ok;
@@ -4684,6 +4700,32 @@ int main(int argc, char **argv)
                         types[type], changes[0], changes[1], changes[2], changes[3]);
                 goto cleanup;
             }
+            /* F0115 reflects the side for delta 1. The front and
+             * attack bits have different rules for these two groups. */
+            if (types[type] == 16 || types[type] == 17) {
+                size_t flipped[3] = {0};
+                for (int pose = 0; pose < 3; ++pose) {
+                    for (int flip = 0; flip < 2; ++flip) {
+                        int facing = pose == 1 ? (flip ? 3 : 1) : 2;
+                        group->directions = (old_directions & ~3u) |
+                            ((runtime->party_dir + facing) & 3);
+                        group->aspect[0] = (old_aspect & 0x3fu) |
+                            (pose == 2 ? 0x80u : 0) | (pose != 1 && flip ? 0x40u : 0);
+                        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                initial_palette, view_projection, flip ? saved : first,
+                                pixels, WIDTH * 4, &viewport_quads)) goto cleanup;
+                    }
+                    for (i = 0; i < pixels; i += 4u)
+                        flipped[pose] += memcmp(saved + i, first + i, 3u) != 0;
+                    /* G0243:710 (0xA038) ignores 0x40 on the front image. */
+                    if (types[type] == 16 && pose == 0
+                            ? flipped[pose] != 0 : flipped[pose] < 100)
+                        goto cleanup;
+                }
+                printf("CSB %s front/side/attack flips=%zu/%zu/%zu\n",
+                       types[type] == 16 ? "Ant Man" : "Muncher",
+                       flipped[0], flipped[1], flipped[2]);
+            }
             printf("CSB shared creature %u front/side/back/attack=%zu/%zu/%zu/%zu\n",
                    types[type], changes[0], changes[1], changes[2], changes[3]);
         }
@@ -4959,7 +5001,8 @@ int main(int argc, char **argv)
             if (runtime->active_group_state[slot].valid &&
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) trolin = &runtime->active_group_state[slot];
-        if (!trolin || trolin->aspect[0] & 0x80u) goto cleanup;
+        if (!trolin || trolin->aspect[0] & 0xc0u ||
+            !check_slot_projection(graphics, graphics_size, 16)) goto cleanup;
         old_directions = trolin->directions;
         trolin->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         record[4] = 16u; /* Source creature #16 on original C07 pose. */
@@ -4976,6 +5019,8 @@ int main(int argc, char **argv)
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
+        if (!write_capture(getenv("FIRESTAFF_CSB_V22_TROLIN_SIDE_CAPTURE"), saved))
+            goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             trolin_side_changed += memcmp(saved + i, first + i, 3u) != 0;
         trolin->directions = (old_directions & ~3u) | (runtime->party_dir & 3);
@@ -4983,6 +5028,8 @@ int main(int argc, char **argv)
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
+        if (!write_capture(getenv("FIRESTAFF_CSB_V22_TROLIN_REAR_CAPTURE"), saved))
+            goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             trolin_back_changed += memcmp(saved + i, first + i, 3u) != 0;
         trolin->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
@@ -4991,9 +5038,11 @@ int main(int argc, char **argv)
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
+        if (!write_capture(getenv("FIRESTAFF_CSB_V22_TROLIN_ATTACK_CAPTURE"), saved))
+            goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             trolin_attack_changed += memcmp(saved + i, first + i, 3u) != 0;
-        trolin->aspect[0] &= 0x7fu;
+        trolin->aspect[0] &= 0x3fu;
         trolin->directions = old_directions;
         record[4] = 7u;
         if (trolin_changed < 100u || trolin_side_changed < 100u ||
@@ -5059,26 +5108,6 @@ int main(int argc, char **argv)
             goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             wasp_attack_changed += memcmp(saved + i, first + i, 3u) != 0;
-        /* F0115 uses independent front/attack flip bits and reflects
-         * G640 for delta 1. Check both orientations of each image. */
-        size_t flipped[3] = {0};
-        for (int pose = 0; pose < 3; ++pose) {
-            for (int flip = 0; flip < 2; ++flip) {
-                int facing = pose == 1 ? (flip ? 3 : 1) : 2;
-                wasp->directions = (old_directions & ~3u) |
-                    ((runtime->party_dir + facing) & 3);
-                wasp->aspect[0] = (wasp->aspect[0] & 0x3fu) |
-                    (pose == 2 ? 0x80u : 0) | (pose != 1 && flip ? 0x40u : 0);
-                if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
-                        initial_palette, view_projection, flip ? saved : first,
-                        pixels, WIDTH * 4, &viewport_quads)) goto cleanup;
-            }
-            for (i = 0; i < pixels; i += 4u)
-                flipped[pose] += memcmp(saved + i, first + i, 3u) != 0;
-            if (flipped[pose] < 100) goto cleanup;
-        }
-        printf("CSB Muncher front/side/attack flips=%zu/%zu/%zu\n",
-               flipped[0], flipped[1], flipped[2]);
         wasp->aspect[0] &= 0x3fu;
         wasp->directions = old_directions;
         record[4] = 7u;

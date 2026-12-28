@@ -4053,13 +4053,14 @@ original Rockpile pose, the front silhouette extends into the left wall
 area of the GPU capture. Verify a real Worm encounter, source cell
 placement and occlusion, then compare matched emulator frames after M11
 integration. The F31 startup maps contain only Rockpile and Mummy groups.
-## V2.2 live Trolin verification
 
-The isolated 3D viewport draws original F31 Trolin front/side/back/
-attack aspects. Verify live movement and attacks after M11 integration,
-then compare matched original emulator frames. The current GPU probe
-constructs type 16 in an original Rockpile pose; F31 startup maps
-contain only Rockpile and Mummy groups.
+## V2.2 live Ant Man verification
+
+Compare C16 movement, the leading foot, the club swing and the active
+map's colors 9 and 10 against matched F31 emulator views. Check the
+antennae and leg shadows during a natural encounter. The controlled
+test uses the original C07 group and its current map palette.
+
 ## V2.2 live Muncher height and aspect verification
 
 Compare the C17 Muncher with matched F31 emulator views at D1-D3 and
@@ -4406,8 +4407,8 @@ Review the shared Bob Red Dragon in a natural CSB encounter. Compare the
 F31 silhouette, scale markings and attack with a matched emulator frame.
 Review the shared Giant Scorpion's claws, tail and attack in a natural
 encounter against the F31 source views.
-Review the shared Pain Rat, Trolin, Oitu, Demon and Lord
-Chaos in natural encounters. Check their active-map colors, scale and
+Review the shared Pain Rat, Oitu, Demon and Lord Chaos in natural
+encounters. Check their active-map colors, scale and
 attack poses against matched source frames.
 Review the shared Giggler, Screamer, Rockpile, Couatl, Magenta
 Worm and Grey Lord against matched F31 frames, including close-up

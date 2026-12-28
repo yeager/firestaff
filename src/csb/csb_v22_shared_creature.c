@@ -1,5 +1,6 @@
 #include "csb_v22_shared_creature.h"
 #include "dm1_modern_creature_mesh.h"
+#include "csb_v22_ant_man.inc"
 #include "csb_v22_muncher.inc"
 #include "csb_v22_rive_idle.inc"
 #include "csb_v22_rive_burst.inc"
@@ -58,7 +59,15 @@ static const CSB_SlotMesh muncher[] = {
     SLOT_MESH(muncher), SLOT_MESH(muncher_walk), SLOT_MESH(muncher_attack)
 };
 
-static int slot_mesh_build(const CSB_SlotMesh *mesh, int rear, float *vertices,
+/* ReDMCSB DUNVIEW.C G0219:1643 identifies C16 as Ant Man in CSB.
+ * M618+51 through +54 show an antennate head and a descending club.
+ * G0243:710 (0xA038) allows side and attack reflection only. */
+static const CSB_SlotMesh ant_man[] = {
+    SLOT_MESH(ant_man), SLOT_MESH(ant_man_walk),
+    SLOT_MESH(ant_man_rear), SLOT_MESH(ant_man_attack)
+};
+
+static int slot_mesh_build(const CSB_SlotMesh *mesh, int rows, int rear, float *vertices,
                            size_t capacity, int *vertex_count)
 {
     size_t faces = mesh->faces;
@@ -73,7 +82,13 @@ static int slot_mesh_build(const CSB_SlotMesh *mesh, int rear, float *vertices,
             out[1] = v[1];
             out[2] = v[2];
             out[3] = ((face[3] % 4) + 0.5f) * 0.25f;
-            out[4] = face[3] < 4 ? 0.25f : 0.75f;
+            out[4] = (face[3] / 4 + 0.5f) / rows;
+            if (rows == 3) {
+                /* C16 uses a local projection within each material tile.
+                 * Keep the outer pixels free for filtering. */
+                out[3] += v[0] * 0.25f;
+                out[4] += (0.44f - v[1]) / 3;
+            }
             out[5] = v[3];
             out[6] = v[4];
             out[7] = v[5];
@@ -110,10 +125,14 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     if (asset < 0 || !vertices || !vertex_count || delta < 0 || delta > 3 ||
         (attack != 0 && attack != 1)) return 0;
     if (type == 8)
-        return slot_mesh_build(&rive[attack], 0, vertices, capacity, vertex_count);
+        return slot_mesh_build(&rive[attack], 2, 0, vertices, capacity, vertex_count);
+    if (type == 16) {
+        int pose = delta & 1 ? 1 : delta == 0 ? 2 : attack ? 3 : 0;
+        return slot_mesh_build(&ant_man[pose], 3, 0, vertices, capacity, vertex_count);
+    }
     if (type == 17) {
         int pose = delta & 1 ? 1 : delta == 2 && attack ? 2 : 0;
-        return slot_mesh_build(&muncher[pose], delta == 0, vertices, capacity, vertex_count);
+        return slot_mesh_build(&muncher[pose], 2, delta == 0, vertices, capacity, vertex_count);
     }
     cs = cosine[delta];
     sn = sine[delta];
@@ -272,6 +291,41 @@ static int vexirk_tie(float u, float v)
     return 1;
 }
 
+/* G635-638 provide indexed color only. Estimate a glossy eye, satin
+ * carapace, matte joints and open wood grain. Use a subtle local
+ * normal variation on the shell and a stronger grain on the club. */
+int csb_v22_ant_man_detail(uint8_t *detail, size_t capacity)
+{
+    static const float roughness[] = {
+        0.39f, 0.56f, 0.71f, 0.35f, 0.19f, 0.31f,
+        0.79f, 0.66f, 0.83f, 0.40f, 0.71f, 0.71f
+    };
+    if (!detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
+        int slot = (y/128)*4 + x/144;
+        float u = (x%144)/143.0f, v = (y%128)/127.0f;
+        float nx = 0, ny = 0, rough = roughness[slot];
+        if (slot == 6 || slot == 7 || slot == 8) {
+            float grain = sinf(162*u + 3*sinf(9*v + 16*u));
+            nx = 0.18f*grain;
+            ny = 0.03f*cosf(73*v + 16*u);
+            rough += 0.05f*grain;
+        } else if (slot == 0 || slot == 1 || slot == 3) {
+            float crease = sinf(116*v + 2.7f*cosf(22*u));
+            nx = 0.035f*cosf(89*u + 18*v);
+            ny = 0.074f*crease;
+            rough += 0.035f*crease;
+        }
+        float inv = 1.0f/sqrtf(nx*nx + ny*ny + 1);
+        size_t i = ((size_t)y * 576 + x)*4;
+        detail[i] = (uint8_t)(128 + 127*nx*inv);
+        detail[i+1] = (uint8_t)(128 + 127*ny*inv);
+        detail[i+2] = (uint8_t)(128 + 127*inv);
+        detail[i+3] = (uint8_t)(255*rough + 0.5f);
+    }
+    return 1;
+}
+
 int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
                                     uint8_t *rgba, size_t capacity)
 {
@@ -285,14 +339,17 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
         int material = x / 144;
         float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
         float shade;
-        if (type == 8 || type == 17 || (type == 14 && material == 0)) {
-            /* The lower row adds the Rive's eyes and grey particles
-             * or the Muncher's teeth and horn tips. */
+        if (type == 8 || type == 16 || type == 17 || (type == 14 && material == 0)) {
+            /* C16 needs two extra rows for eyes, teeth, wood and
+             * highlights. C08 and C17 use one extra row each. */
+            static const uint8_t ant_lower[] = {8, 15, 3, 5, 12, 13, 0, 0};
             static const uint8_t rive_lower[] = {11, 12, 0, 8};
             static const uint8_t muncher_lower[] = {15, 11, 12, 13};
+            int row = y / (type == 16 ? 128 : 192);
             int color = type == 14 ? vexirk_tie((x - 1.0f) / 141.0f,
                                                 (y - 1.0f) / 381.0f)
-                      : y < 192 ? shared_creatures[asset].colors[material]
+                      : !row ? shared_creatures[asset].colors[material]
+                      : type == 16 ? ant_lower[(row - 1)*4 + material]
                       : type == 8 ? rive_lower[material] : muncher_lower[material];
             size_t dst = ((size_t)y * 576u + x) * 4u;
             for (int c = 0; c < 3; ++c)

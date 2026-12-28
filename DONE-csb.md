@@ -10118,6 +10118,31 @@ dungeon pose gives front/side/back/attack deltas of
 the frame exactly. The English GPU capture was visually inspected.
 This verifies isolated rendering, not authentic encounter framing or
 matched emulator parity.
+
+## CSB C16 Ant Man poses and materials
+
+G0219:1643 identifies the CSB Ant Man. Both F31 editions agree on
+G635-638 with pixel FNV-1a hashes d105236b, 1a7926a4, f789d27e and
+4b43b397. The CSB Bob model adapts the Trolin study's club grip and
+splayed toes to the insect's bent legs, plated torso, red eyes,
+mandibles and two long antennae. Each of four poses uses 2,916 vertices
+and 5,548 triangles. DM1 retains its existing Trolin.
+
+The projected palette index set matches each original. Front, profile,
+rear and strike silhouette intersection over union including the painted
+floor shadow rose from 57.5%, 49.4%, 59.2% and 50.0% to 65.8%, 62.5%,
+69.4% and 69.1%. Excluding indices 0 and C from the lower two fifths of
+the source as a shadow estimate gives 74.5%, 65.9%, 75.7% and 74.6%.
+The active CSB palette supplies color. The shell normals, polished eyes,
+wood roughness and club depth are estimates.
+
+Strict Bob checks reported watertight parts and repeat export matched
+byte for byte. GCC and Clang checked geometry, normals, UVs and material
+channels. The F31E/J X11 and software GL probes verified G0243:710 and
+F0115 reflection. Front remained unchanged, the side and attack flipped
+and the substituted C07 frame was restored exactly. All four F31E
+captures were reviewed. A natural encounter remains unverified.
+
 ## V2.2 original F31 Trolin in the isolated 3D viewport
 
 ReDMCSB `DUNVIEW.C` G0219:1643 maps type 16 front/side/back/attack

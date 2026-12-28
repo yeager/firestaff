@@ -49,10 +49,14 @@ int main(void)
                 assert(csb_v22_shared_creature_build(type, direction, attack,
                     vertices, capacity, &count));
                 assert(count > 1000 && count % 3 == 0);
-                if (type == 17) {
+                if (type == 16 || type == 17) {
                     const float unit = 0.9f/82;
-                    const int widths[] = {41, 42, 46, 42, 48};
-                    const int heights[] = {35, 35, 34, 35, 48};
+                    const int ant_widths[] = {62, 56, 63, 56, 49};
+                    const int ant_heights[] = {80, 74, 80, 74, 74};
+                    const int muncher_widths[] = {41, 42, 46, 42, 48};
+                    const int muncher_heights[] = {35, 35, 34, 35, 48};
+                    const int *widths = type == 16 ? ant_widths : muncher_widths;
+                    const int *heights = type == 16 ? ant_heights : muncher_heights;
                     const int floors[] = {8, 3, 6, 3, 0};
                     int pose = attack && direction == 2 ? 4 : direction;
                     float left = 0, right = 0, top = 0, bottom = 1;
@@ -64,7 +68,7 @@ int main(void)
                     }
                     assert(fabsf(right - left - unit * widths[pose]) < 0.0001f);
                     assert(fabsf(top - unit * heights[pose]) < 0.0001f);
-                    assert(fabsf(bottom - unit * floors[pose]) < 0.0001f);
+                    assert(fabsf(bottom - unit * (type == 16 ? 0 : floors[pose])) < 0.0001f);
                     assert(!csb_v22_shared_creature_build(type, direction, attack,
                         vertices, count*8u - 1u, &count));
                 } else if (type == 8 && attack)
@@ -78,7 +82,7 @@ int main(void)
                 for (int i = 0; i < count; ++i) {
                     const float *v = vertices + i*8;
                     const float *front = reference + i*8;
-                    if (!attack && type != 8 && type != 17) {
+                    if (!attack && type != 8 && type != 16 && type != 17) {
                         /* +Z is model forward. Delta 3 means the creature
                          * faces the viewer's right, delta 1 the left. */
                         float x = direction == 0 ? -front[0] :
@@ -239,10 +243,13 @@ int main(void)
                     assert(pixel[c] == (uint8_t)(palette[colors[slot]][c]*(255.0f/63.0f)));
             }
         }
-        if (type == 17) {
-            const int colors[] = {3, 5, 0, 8, 15, 11, 12, 13};
-            for (int slot = 0; slot < 8; ++slot) {
-                size_t x = 72 + 144*(slot % 4), y = 96 + 192*(slot / 4);
+        if (type == 16 || type == 17) {
+            const int ant[] = {9, 10, 0, 14, 8, 15, 3, 5, 12, 13};
+            const int muncher[] = {3, 5, 0, 8, 15, 11, 12, 13};
+            const int *colors = type == 16 ? ant : muncher;
+            int height = type == 16 ? 128 : 192;
+            for (int slot = 0; slot < (type == 16 ? 10 : 8); ++slot) {
+                size_t x = 72 + 144*(slot % 4), y = height/2 + height*(slot / 4);
                 const uint8_t *pixel = texture + (y*576 + x)*4;
                 for (int c = 0; c < 3; ++c)
                     assert(pixel[c] == (uint8_t)(palette[colors[slot]][c]*(255.0f/63.0f)));
@@ -330,6 +337,27 @@ int main(void)
         assert(stone_detail > 100 && bark_detail > 100);
     }
     int count = 0;
+    assert(!csb_v22_ant_man_detail(NULL, CSB_V22_SHARED_TEXTURE_BYTES));
+    assert(!csb_v22_ant_man_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
+    assert(csb_v22_ant_man_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES));
+    int shell = 0, wood = 0;
+    for (int y = 0; y < 384; ++y) {
+        for (int x = 0; x < 576; ++x) {
+            const uint8_t *p = texture + (y*576 + x)*4;
+            int slot = (y/128)*4 + x/144;
+            assert(p[2] > 250);
+            if (slot == 4) assert(p[3] < 60); /* Glossy eye. */
+            if (slot == 0) {
+                assert(p[3] > 85 && p[3] < 115);
+                shell += abs(p[1]-128) > 4;
+            }
+            if (slot == 6) {
+                assert(p[3] > 180 && p[3] < 220);
+                wood += abs(p[0]-128) > 10;
+            }
+        }
+    }
+    assert(shell > 5000 && wood > 5000);
     assert(!csb_v22_oitu_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
     assert(csb_v22_oitu_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES));
     unsigned sloped = 0;
