@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- CSB Modern contact shading follows sloping surfaces without darkening
+  the surface solely because of its depth gradient.
+
 - CSB Modern projects Rockpile stone grain across its surfaces without
   stretching the sculpt's texture islands.
 

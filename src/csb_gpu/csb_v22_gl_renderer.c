@@ -744,11 +744,10 @@ static const char bloom_resolve_fragment_source[] =
 static const char contact_fragment_source[] =
     "#version 330 core\n"
     "in vec2 uv;out vec2 result;uniform sampler2D scene_depth;"
-    "uniform vec2 derivative_scale;"
+#include "csb_v22_post_glsl.inc"
 #include "csb_v22_contact_glsl.inc"
     "void main(){float center=texture(scene_depth,uv).r;"
-    "float scale=max(dot(abs(vec2(dFdx(center),dFdy(center))),derivative_scale),0.00005);"
-    "result=vec2(contact_occlusion(scene_depth,uv,center,scale),center);}";
+    "result=vec2(contact_occlusion(scene_depth,uv,center),center);}";
 static const char display_fragment_source[] =
     "#version 330 core\n"
     "in vec2 uv; out vec4 result; uniform sampler2D hdr_scene;\n"
@@ -822,8 +821,8 @@ static const char display_fragment_source[] =
     "if(center<0.9999){float occlusion;"
     "if(use_contact_map>0.5){vec2 cached=texture(contact_scene,sample_uv).rg;"
     "if(abs(cached.y-center)<=min(0.0005,max(0.00005,scale*2.0)))occlusion=cached.x;"
-    "else occlusion=contact_occlusion(scene_depth,sample_uv,center,scale);}"
-    "else occlusion=contact_occlusion(scene_depth,sample_uv,center,scale);"
+    "else occlusion=contact_occlusion(scene_depth,sample_uv,center);}"
+    "else occlusion=contact_occlusion(scene_depth,sample_uv,center);"
     "radiance*=1.0-contact_occlusion_strength*occlusion*0.35;}}\n"
     "if(bloom_strength>0.0){"
     "radiance+=texture(bloom_scene,sample_uv).rgb*bloom_strength;}\n"
@@ -3577,8 +3576,6 @@ static int draw_internal(
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, state->hdr_depth);
         glUniform1i(glGetUniformLocation(state->contact_program, "scene_depth"), 0);
-        glUniform2f(glGetUniformLocation(state->contact_program, "derivative_scale"),
-                    (float)cw/state->width, (float)ch/state->height);
         glDrawArrays(GL_TRIANGLES, 0, 3);
     }
     if (state->bloom_strength > 0.0f) {

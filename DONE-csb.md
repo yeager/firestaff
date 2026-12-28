@@ -17848,6 +17848,20 @@ editions. An English before/after comparison confined changed pixels to
 the actors' bounding region and found no changes in the sampled background.
 Live attack appearance and sustained GPU performance remain unverified.
 
+## CSB Modern contact on sloping surfaces
+
+The contact pass now compares neighboring depths with the local projected
+depth plane. A sloping floor no longer counts its own depth gradient as
+an occluder. The plane uses the smaller compatible one-sided slope at
+silhouettes to avoid following a depth discontinuity.
+
+The focused GL fixture measured 0.034877 false occlusion on a sloped
+plane before the change. Flat and both slope directions now measure
+zero within 0.0001, and a nearby occluder still registers. The temporal,
+Rockpile projection and F31E/J wide GL tests passed. A natural Slogar
+capture showed no obvious new artifacts. The extra depth samples need
+measurement on physical 4K GPUs.
+
 ## CSB HDR renderer capability fallback
 
 The CSB opt-in driver loop now checks the created renderer's linear
