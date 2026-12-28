@@ -15158,3 +15158,9 @@ software GL. The flight test uses cell 1. Natural throws remain open.
 Five additional runtime command routes match paused Tsugaru captures at
 all 30,464 indexed pixels each. The extracted-media route suite passed.
 These poses do not establish parity for the complete campaign.
+
+## CSB two-hop plain-door landing
+
+F0267 links the group after the teleporter loop. The isolated C00
+door guard also applies to the two-hop route. Local tick tests and
+controlled F31E/J dungeon probes passed. Longer routes remain guarded.
