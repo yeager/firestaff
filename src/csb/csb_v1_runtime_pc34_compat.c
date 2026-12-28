@@ -45377,6 +45377,23 @@ static int csb_v1_runtime_f0225_plain_door(
 /* PROJEXPL.C F0223 accepts teleporter squares. MOVESENS.C F0267
  * 475-486 stops when closed or when an open teleporter's scope excludes
  * creatures. An isolated C01 can then use the ordinary group link. */
+/* F0267 reads the first C01 even when ordinary objects follow it.
+ * Reject other owners here until their movement effects are supported. */
+static int csb_v1_runtime_f0225_teleporter_objects(
+    const CSB_V1_DungeonData *d, const uint8_t *record)
+{
+    int thing = csb_v1_runtime_read_u16(record);
+    for (int guard = 0; guard < 1024; ++guard) {
+        int type, size;
+        if (thing == THING_ENDOFLIST) return 1;
+        if (thing == THING_NONE) return 0;
+        record = csb_v1_dungeon_get_thing_record(d, (uint16_t)thing, &type, NULL, &size);
+        if (!record || size < 2 || type < 5 || type > 13) return 0;
+        thing = csb_v1_runtime_read_u16(record);
+    }
+    return 0;
+}
+
 static int csb_v1_runtime_f0225_inert_teleporter(
     const CSB_V1_DungeonData *d, int level, int x, int y, int open)
 {
@@ -45386,7 +45403,7 @@ static int csb_v1_runtime_f0225_inert_teleporter(
     if (thing < 0 || thing == THING_ENDOFLIST || thing == THING_NONE) return 0;
     record = csb_v1_dungeon_get_thing_record(d, (uint16_t)thing, &type, NULL, &size);
     if (!record || type != THING_TYPE_TELEPORTER || size < 6 ||
-        csb_v1_runtime_read_u16(record) != THING_ENDOFLIST) return 0;
+         !csb_v1_runtime_f0225_teleporter_objects(d, record)) return 0;
     /* Scope bit zero is MASK0x0001_SCOPE_CREATURES in the C01 word. */
     return !open || !(csb_v1_runtime_read_u16(record + 2) & 0x2000u);
 }
@@ -45425,7 +45442,7 @@ static int csb_v1_runtime_f0225_teleporter(
             d, (uint16_t)thing, &type, NULL, &size) : NULL;
         uint16_t word;
         if (!r || type != THING_TYPE_TELEPORTER || size < 6 ||
-            csb_v1_runtime_read_u16(r) != THING_ENDOFLIST) return 0;
+            !csb_v1_runtime_f0225_teleporter_objects(d, r)) return 0;
         word = csb_v1_runtime_read_u16(r + 2);
         if (!(word & 0x2000u) || (csb_v1_runtime_read_u16(r + 4) >> 8) != level)
             return 0;

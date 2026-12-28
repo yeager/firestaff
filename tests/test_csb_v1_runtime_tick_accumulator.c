@@ -24350,6 +24350,8 @@ static int test_original_f0221_square_types(const char *path)
  * corridor, changing only the destination square type in memory. */
 static int test_original_f0225_closed_teleporter(const char *path, int probe_mode)
 {
+    int with_object = probe_mode == 554;
+    if (with_object) probe_mode = 17;
     CSB_V1_DungeonData d;
     CSB_V1_F0175GroupThingReceiptPc34 group;
     CSB_V1_RuntimeProfile p;
@@ -24447,6 +24449,16 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
             ok = csb_dungeon_move_thing_between_levels_default(teleporter,
                 level, tx - 1, ty, level, tx, ty) == 0;
             raw[d.level_offsets[level] + tx * d.level_heights[level] + ty] = 0xb8;
+            uint16_t retained_object = 0xffffu;
+            if (ok && with_object) {
+                uint16_t object = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 5, NULL, NULL);
+                int object_type, object_size;
+                const uint8_t *object_record = csb_v1_dungeon_get_thing_record(
+                    &d, object, &object_type, NULL, &object_size);
+                ok = object != 0xffffu && object_record && object_type == 5 && object_size >= 2;
+                if (ok) { retained_object = object; test_put_le16(t, 0, object); }
+            }
+
             int final_x = -1, final_y = -1;
             uint16_t door_thing = 0xffffu;
             const uint8_t *door_record = NULL;
@@ -24607,7 +24619,13 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                 ev.b_mapX = (uint8_t)(tx - 1); ev.b_mapY = (uint8_t)ty;
                 int variant = probe_mode >= 546 ? 0 : probe_mode >= 290 ? probe_mode - 290 : probe_mode - 226;
                 int result = csb_v1_runtime_add_timeline_event(&p, &ev) >= 0 ? csb_v1_runtime_fuse_pc34(&p, 0) : -9;
-                ok = result == 1 &&
+                if (with_object && result == 1) {
+                    const uint8_t *object_after = csb_v1_dungeon_get_thing_record(
+                        &d, retained_object, NULL, NULL, NULL);
+                    ok = object_after && test_get_le16(t, 0) == retained_object &&
+                        test_get_le16(object_after, 0) == group.group_thing;
+                }
+                ok = ok && result == 1 &&
                     csb_v1_dungeon_get_first_thing(&d, level, tx, ty) == 0x0400 &&
                     csb_v1_dungeon_get_first_thing(&d, level, tx + 1, ty) == 0x0401 &&
                     (probe_mode == 550 ? test_get_le16(t + 6, 0) == group.group_thing :
@@ -24632,7 +24650,7 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                 int result = csb_v1_runtime_fuse_pc34(&p, 0);
                 ok = result == 1 &&
                     csb_v1_dungeon_get_first_thing(&d, level, tx, ty) == teleporter &&
-                    test_get_le16(t, 0) == (probe_mode >= 50 ? 0xfffe : group.group_thing) &&
+                    test_get_le16(t, 0) == (with_object ? retained_object : probe_mode >= 50 ? 0xfffe : group.group_thing) &&
                     (probe_mode < 50 || csb_v1_dungeon_get_first_thing(
                         &d, level, tx + 1, ty) == (probe_mode >= 114 ? door_thing : group.group_thing)) &&
                     (probe_mode < 114 || (door_record &&

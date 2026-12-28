@@ -15327,3 +15327,12 @@ inferred. Close views and natural throws remain open.
 
 Runtime strafe and backward route suffixes matched Tsugaru across 14
 frames and 426,496 pixels. The focused original-media route test passed.
+
+## CSB teleporter with ordinary objects
+
+F0267 now accepts a teleporter followed by a bounded, validated list of
+ordinary objects. ReDMCSB reads the first teleporter and preserves the
+remaining list when linking a levitating group. The focused runtime test
+passed. Controlled original-map probes in both editions verified that the
+object remains linked before the group. Other owners and cross-map
+teleportation remain open.
