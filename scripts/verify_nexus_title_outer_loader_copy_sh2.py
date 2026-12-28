@@ -317,6 +317,7 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
 
     def finish_start(self, frame, status_word):
         self.r[12], self.r[14] = 0x06010000, 0
+        self.r[15] = 0x060ff080
         self.stack[0x80:0x88] = frame
         pc = 0x002000be
         for _ in range(100000):
@@ -1721,6 +1722,10 @@ def main():
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint8_t *frame,uint16_t status,'
             'Nexus_V1_SwtchrInvoke cb,void *ctx,uint32_t *r) {'
             'return nexus_v1_title_swtchr_start_finish(s,n,h,hs,l,ls,frame,status,cb,ctx,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_boot(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint8_t *frame,uint32_t mode,uint8_t device,'
+            'const uint16_t *status,Nexus_V1_SwtchrObjectInvoke cb,void *ctx,Nexus_V1_SwtchrCall *next) {'
+            'return nexus_v1_title_swtchr_start_boot(s,n,h,hs,l,ls,frame,mode,device,status,cb,ctx,next); }\n'
             '__attribute__((visibility("default"))) int boot_header(const uint8_t *s,size_t n,'
             'uint8_t *l,size_t z) { return nexus_v1_title_low_boot_header(s,n,l,z); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
@@ -3711,6 +3716,59 @@ def main():
                         bytes(hr) != machine.high or calls):
                         raise ValueError(f"SWTCHR start continuation differs: {state:x}, {count}, {index}")
             print("PASS: SWTCHR start continuation stack and error paths against retail SH-2")
+            boot_start = lib.swtchr_boot
+            boot_start.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint8,
+                ctypes.POINTER(ctypes.c_uint16), object_invoke_type, ctypes.c_void_p,
+                ctypes.POINTER(SwtchrCall)]
+            for mode in (0, 1):
+                for index in (1, 2):
+                    seed = bytearray(before)
+                    seed[0x10:0x10+len(swtchr)] = swtchr
+                    setup = ((0x961c, 0x00280000), (0x963c, 0), (0x80098, 0),
+                             (0x800a0, 0x00290000), (0x800b8, 0))
+                    ref = SwtchrDescriptorMachine(seed, high_seed, 0)
+                    entry_call = ref.entry(mode, 1)
+                    for off, value in setup:
+                        ref.low[off:off+4] = value.to_bytes(4, "big")
+                    desc = ref.begin(entry_call[1], entry_call[2], 0)
+                    resolved = ref.resolve(desc[1])
+                    tail = SwtchrStatusMachine(ref.low, ref.high)
+                    status = tail.check_status(resolved[1])
+                    finished = tail.finish_descriptor(resolved[1], status)
+                    allocation = tail.prepare_record(finished[1])
+                    tail.check_status(allocation[1])
+                    tail.null_initialize()
+                    frame = bytes(4) + index.to_bytes(4, "big")
+                    expected_frame, address = tail.finish_start(frame, 0)
+                    resume = SwtchrEntryMachine(tail.low, tail.high, 0)
+                    resume.entry(mode, 1)
+                    resume.low[:] = tail.low
+                    handoff = resume.resume(mode, address, 1)
+                    ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                    hr = (ctypes.c_ubyte * len(high_seed)).from_buffer_copy(high_seed)
+                    fr = (ctypes.c_ubyte * 8).from_buffer_copy(frame)
+                    samples = (ctypes.c_uint16 * 4)(0, 0, 0, 0)
+                    calls = []
+                    @object_invoke_type
+                    def boot_call(_ctx, event, packet, hp, lp, result):
+                        calls.append(event.contents.target)
+                        if event.contents.target == 0x00203504:
+                            for off, value in setup:
+                                ctypes.memmove(lp + off, value.to_bytes(4, "big"), 4)
+                        result[0] = 1
+                        return 1
+                    next_call = SwtchrCall()
+                    if (not boot_start(swtchr, len(swtchr), hr, len(hr), ram, len(ram), fr, mode, 0,
+                            samples, boot_call, None, ctypes.byref(next_call)) or
+                        next_call.target != handoff[0] or bytes(fr) != expected_frame or
+                        bytes(ram) != resume.low or bytes(hr) != resume.high or
+                        calls != ([0x00203504] if index == 1 else [0x00203504, 0x06001234])):
+                        diff = [(i, ram[i], resume.low[i]) for i in range(len(ram))
+                                if ram[i] != resume.low[i]][:24]
+                        raise ValueError(f"SWTCHR boot handoff differs: {mode}, {index}, {calls} "
+                            f"{next_call.target:x}/{handoff} {bytes(fr).hex()}/{expected_frame.hex()} {diff}")
+            print("PASS: SWTCHR composed cold boot handoff against retail SH-2")
         if args.boot:
             boot = args.boot.read_bytes()
             if hashlib.sha256(boot).hexdigest() != "8a026f155af27cfd43a33b29f7da5b75ee7b09b2c4f016fc3be1ebb4787d20b6":

@@ -875,6 +875,58 @@ fail:
     return 0;
 }
 
+int nexus_v1_title_swtchr_start_boot(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint8_t frame[8], uint32_t mode, uint8_t device_byte, const uint16_t status[4],
+    Nexus_V1_SwtchrObjectInvoke invoke, void *context, Nexus_V1_SwtchrCall *next)
+{
+    uint8_t *high, *low, staged_frame[8];
+    uint32_t address, irq;
+    Nexus_V1_SwtchrCall call;
+    AngleSwtchrStartBridge bridge = { invoke, context };
+    if (!invoke || !next || !status || high_size != 0x100000u || low_size != 0x100000u ||
+        !angle_separate(source, source_size, high_ram, high_size) ||
+        !angle_separate(source, source_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        !angle_separate(frame, 8, high_ram, high_size) || !angle_separate(frame, 8, low_ram, low_size) ||
+        !angle_separate(frame, 8, source, source_size) ||
+        !angle_separate(status, 4 * sizeof(*status), high_ram, high_size) ||
+        !angle_separate(status, 4 * sizeof(*status), low_ram, low_size) ||
+        !angle_separate(status, 4 * sizeof(*status), frame, 8) ||
+        !angle_separate(next, sizeof(*next), frame, 8) ||
+        !angle_separate(next, sizeof(*next), status, 4 * sizeof(*status)) ||
+        !angle_separate(next, sizeof(*next), source, source_size) ||
+        !angle_separate(next, sizeof(*next), high_ram, high_size) ||
+        !angle_separate(next, sizeof(*next), low_ram, low_size)) return 0;
+    high = malloc(high_size);
+    low = malloc(low_size);
+    if (!high || !low) goto fail;
+    memcpy(high, high_ram, high_size);
+    memcpy(low, low_ram, low_size);
+    memcpy(staged_frame, frame, 8);
+    if (!nexus_v1_title_swtchr_start_execute(source, source_size, high, high_size, low,
+            low_size, mode, device_byte, status[0], status[1], invoke, context, &call)) goto fail;
+    if (call.target == 0x002001e6u) {
+        if (!nexus_v1_title_swtchr_irq_check(source, source_size, high, high_size, low,
+                low_size, status[2], angle_swtchr_start_low, &bridge, &irq) ||
+            !nexus_v1_title_swtchr_start_finish(source, source_size, high, high_size, low,
+                low_size, staged_frame, status[3], angle_swtchr_start_low, &bridge, &address) ||
+            !nexus_v1_title_swtchr_resume(mode, address, high, high_size, low, low_size,
+                angle_swtchr_start_low, &bridge, &call)) goto fail;
+    } else if (call.target != 0x06010000u) goto fail;
+    memcpy(high_ram, high, high_size);
+    memcpy(low_ram, low, low_size);
+    memcpy(frame, staged_frame, 8);
+    *next = call;
+    free(high);
+    free(low);
+    return 1;
+fail:
+    free(high);
+    free(low);
+    return 0;
+}
+
 int nexus_v1_title_swtchr_slot_dispatch(const uint8_t *source, size_t source_size,
     const uint8_t *low_ram, size_t low_size, uint32_t index, uint32_t *target)
 {

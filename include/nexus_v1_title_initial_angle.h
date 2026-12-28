@@ -178,6 +178,14 @@ int nexus_v1_title_swtchr_start_finish(const uint8_t *source, size_t source_size
     uint8_t frame[8], uint16_t status_word, Nexus_V1_SwtchrInvoke invoke,
     void *context, uint32_t *return_address);
 
+/* Run the cold entry through the boot handoff at 06010000. The four status
+ * samples correspond to the entry, descriptor, post-initializer and
+ * continuation checks. The caller supplies the live source stack words. */
+int nexus_v1_title_swtchr_start_boot(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint8_t frame[8], uint32_t mode, uint8_t device_byte, const uint16_t status[4],
+    Nexus_V1_SwtchrObjectInvoke invoke, void *context, Nexus_V1_SwtchrCall *next);
+
 /* Resolve the 00207BA0 slot dispatch to its source handler. */
 int nexus_v1_title_swtchr_slot_dispatch(const uint8_t *source, size_t source_size,
     const uint8_t *low_ram, size_t low_size, uint32_t index, uint32_t *target);

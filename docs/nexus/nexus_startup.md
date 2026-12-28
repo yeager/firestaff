@@ -6824,3 +6824,10 @@ checks the mapped copy spans and returns the address of the status word.
 The verifier executes the retail continuation with explicit stack values
 and compares both RAM banks, the frame and return address. The later boot
 handoff still needs the actual runtime stack and device services.
+
+`nexus_v1_title_swtchr_start_boot` composes the cold entry, interrupt checks,
+stack continuation and return to 06010000. It accepts four interrupt samples
+and the two live stack words. Retail SH-2 comparisons cover the composed
+handoff for both modes and the tested error path. Device callbacks and stack
+contents must come from the host runtime. The platform title bootstrap does
+not yet supply these inputs or execute this entry point.
