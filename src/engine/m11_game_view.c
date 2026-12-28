@@ -96736,8 +96736,20 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
          state->dm1PressingClosedWall))
         return M11_GAME_INPUT_IGNORED;
 
-    /* PANEL.C F0355 redraws the selected champion's statistics. */
-    state->dm1Pc34MovementBar[championIndex].pending = 0;
+    /* I34E PANEL.C F0355:2316-2321,2425-2433 repaints the previous
+     * and selected status boxes via F0292. F0623 only draws on damage.
+     * Do not turn an earlier name hit into a new portrait hit, or vice
+     * versa. Leave pending F0320 damage and the C12 event untouched. */
+    if (m11_dm1_english_input_identity(state)) {
+        const int previous = state->inventoryPanelActive
+            ? m11_inventory_champion_index(state) : -1;
+        for (int i = 0; i < CHAMPION_MAX_PARTY; ++i) {
+            if (i != championIndex && i != previous) continue;
+            state->dm1Pc34MovementBar[i].pending = 0;
+            state->championDamageTimer[i] = 0;
+            state->championDamageAmount[i] = 0;
+        }
+    }
     sameOpen = state->inventoryPanelActive &&
                m11_inventory_champion_index(state) == championIndex;
     state->mapOverlayActive = 0;

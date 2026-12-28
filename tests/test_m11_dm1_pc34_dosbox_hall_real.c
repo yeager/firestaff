@@ -112,13 +112,34 @@ static int advance_to(unsigned tick)
     return 0;
 }
 
-static int check_pose(size_t step)
+static int check_rgb(size_t rows, const char *expected)
 {
-    const HallPose *pose = &route[step];
     static uint8_t indexed[320 * 200], rgba[320 * 200 * 4], rgb[320 * 200 * 3];
     uint8_t palette[256][3];
     char actual[33] = {0};
 
+    M11_GameView_Draw(&view, indexed, 320, 200);
+    if (!dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+            M11_GameView_GetDungeonPaletteIndex(&view), &view.world.dungeon->maps[0], palette) ||
+        M11_Render_SetIndexedPaletteRgb6(palette) != M11_RENDER_OK ||
+        !M11_Render_ExpandIndexedRGBA(indexed, 320, 200, rgba, 320 * 4)) {
+        fprintf(stderr, "PC34 palette expansion failed at tick %u\n", view.world.gameTick);
+        return 0;
+    }
+    /* Full screen for the Hall route, top 33 rows for inventory HUD captures. */
+    for (size_t i = 0; i < sizeof(indexed); ++i)
+        memcpy(rgb + 3 * i, rgba + 4 * i, 3);
+    if (!m12_bytes_md5_hex(rgb, rows * 320 * 3, actual) || strcmp(actual, expected)) {
+        fprintf(stderr, "PC34 Hall tick %u RGB MD5 %s, expected DOSBox-X %s\n",
+                view.world.gameTick, actual, expected);
+        return 0;
+    }
+    return 1;
+}
+
+static int check_pose(size_t step)
+{
+    const HallPose *pose = &route[step];
     /* The candidate already occupies the provisional champion slot. */
     const int iaido = step >= MIRROR_STEP;
     const int candidate = pose->click == HALL_MIRROR;
@@ -144,23 +165,7 @@ static int check_pose(size_t step)
             return 0;
         }
     }
-    M11_GameView_Draw(&view, indexed, 320, 200);
-    if (!dm1_viewport_3d_build_pc34_indexed_palette_for_map(
-            M11_GameView_GetDungeonPaletteIndex(&view), &view.world.dungeon->maps[0], palette) ||
-        M11_Render_SetIndexedPaletteRgb6(palette) != M11_RENDER_OK ||
-        !M11_Render_ExpandIndexedRGBA(indexed, 320, 200, rgba, 320 * 4)) {
-        fprintf(stderr, "PC34 palette expansion failed at step %zu\n", step);
-        return 0;
-    }
-    /* The captures contain full-screen RGB, including the HUD. */
-    for (size_t i = 0; i < sizeof(indexed); ++i)
-        memcpy(rgb + 3 * i, rgba + 4 * i, 3);
-    if (!m12_bytes_md5_hex(rgb, sizeof(rgb), actual) || strcmp(actual, pose->rgb)) {
-        fprintf(stderr, "PC34 Hall step %zu RGB MD5 %s, expected DOSBox-X %s\n",
-                step, actual, pose->rgb);
-        return 0;
-    }
-    return 1;
+    return check_rgb(200, pose->rgb);
 }
 
 static int drain_click(void)
@@ -170,7 +175,51 @@ static int drain_click(void)
     return !view.dm1V1MovementPipeline.commandQueue.count;
 }
 
-static int replay_clicks(void)
+static int click_at(int x, int y)
+{
+    M11_GameInputResult result = M11_GameView_HandlePointerButton(
+        &view, x, y, M11_DM1_MOUSE_MASK_LEFT);
+    if (result == M11_GAME_INPUT_IGNORED || !drain_click()) {
+        fprintf(stderr, "PC34 Hall tick %u click failed at (%d,%d)\n",
+                view.world.gameTick, x, y);
+        return 0;
+    }
+    M11_GameView_HandlePointerButtonRelease(&view, x, y, M11_DM1_MOUSE_MASK_LEFT);
+    return drain_click();
+}
+
+/* Second DOSBox-X session. No recovery wait before the first backward
+ * step. Opening the inventory after F0320 replaces C015 with the portrait.
+ * Opening it while damage is pending lets F0320 draw C016 instead. */
+static int replay_inventory_hits(void)
+{
+    static const char *portrait = "6393c15e1ffabe2a0dbdada348c8b88e";
+    const struct ChampionState_Compat *hero = &view.world.party.champions[0];
+    for (unsigned tick = 234; tick <= 264; tick += 6)
+        if (!advance_to(tick) || !click_at(277, tick < 246 ? 135 : 157)) return 0;
+    if (!advance_to(269) || !check_rgb(200, "36b2f74c529e6d195cd3a98c07ea5d09"))
+        return 0;
+
+    if (!advance_to(270) || !click_at(277, 157) || !advance_to(271) ||
+        hero->hp.current != 47 || !view.championDamageTimer[0] ||
+        !click_at(55, 14) || !advance_to(273) || !view.inventoryPanelActive ||
+        !check_rgb(33, portrait) || !advance_to(279) || !check_rgb(33, portrait))
+        return 0;
+    if (!advance_to(295) || !click_at(214, 40) || !advance_to(300) ||
+        view.inventoryPanelActive || !check_rgb(200, "40db0a8d7f993f2e942a0851ac75d013"))
+        return 0;
+
+    if (!advance_to(301) || !click_at(277, 157) || hero->hp.current != 47 ||
+        !click_at(55, 14) || !advance_to(303) || !view.inventoryPanelActive ||
+        hero->hp.current != 46 || hero->stamina.current != 646 ||
+        !check_rgb(33, "f12a518905cb0be7c64ed3fa84b69a0d") ||
+        !advance_to(310) || !check_rgb(33, "3f79528ae5816d9e1e28c8ae457b5134"))
+        return 0;
+    puts("PC34 matched four DOSBox-X inventory HUD captures and two full Hall frames");
+    return 1;
+}
+
+static int replay_clicks(int inventoryBranch)
 {
     static const int point[][2] = {
         [HALL_FORWARD] = {277,135}, [HALL_BACKWARD] = {277,157},
@@ -180,6 +229,7 @@ static int replay_clicks(void)
     };
     if (!check_pose(0)) return 0;
     for (size_t step = 1; step < sizeof(route) / sizeof(route[0]); ++step) {
+        if (inventoryBranch && step == 39) return replay_inventory_hits();
         if (route[step].click == HALL_WAIT) {
             if (!advance_to(iaidoTiming[step - MIRROR_STEP].settled) ||
                 !check_pose(step)) return 0;
@@ -194,14 +244,7 @@ static int replay_clicks(void)
             fprintf(stderr, "PC34 Hall damage persisted beyond T+5\n");
             return 0;
         }
-        M11_GameInputResult result = M11_GameView_HandlePointerButton(
-            &view, x, y, M11_DM1_MOUSE_MASK_LEFT);
-        if (result == M11_GAME_INPUT_IGNORED || !drain_click()) {
-            fprintf(stderr, "PC34 Hall step %zu failed at click (%d,%d)\n", step, x, y);
-            return 0;
-        }
-        M11_GameView_HandlePointerButtonRelease(&view, x, y, M11_DM1_MOUSE_MASK_LEFT);
-        if (!drain_click()) return 0;
+        if (!click_at(x, y)) return 0;
         if (step >= MIRROR_STEP &&
             !advance_to(iaidoTiming[step - MIRROR_STEP].settled)) return 0;
         if (!check_pose(step)) return 0;
@@ -238,13 +281,14 @@ int main(void)
             ok = M11_GameView_HandleInput(&view, turn) != M11_GAME_INPUT_IGNORED &&
                  check_pose(step);
         }
-        M11_GameView_Shutdown(&view);
-        M11_GameView_Init(&view);
-        if (ok && M11_GameView_StartDm1(&view, archive)) {
-            view.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
-            ok = replay_clicks();
-        } else {
-            ok = 0;
+        for (int branch = 0; ok && branch < 2; ++branch) {
+            M11_GameView_Shutdown(&view);
+            M11_GameView_Init(&view);
+            ok = M11_GameView_StartDm1(&view, archive);
+            if (ok) {
+                view.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
+                ok = replay_clicks(branch);
+            }
         }
         M11_Render_Shutdown();
     }

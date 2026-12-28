@@ -129,7 +129,7 @@ with each edition's own layout data. The separate
 [source gate](../../tests/test_m11_dm1_damage_indicator_source_gate.c)
 uses an original C026 portrait and controlled stats. It checks both
 C015 and the larger inventory C016 outside the number cells against
-GRAPHICS.DAT. The DOSBox-X route covers C015 only.
+GRAPHICS.DAT. The first DOSBox-X route covers C015.
 
 CHAMPION.C F0320 schedules C12 for T+5. GAMELOOP.C runs F0261
 before F0320 and then increments G0313. A hit at T=315 therefore
@@ -138,6 +138,43 @@ input at 321. The ordinary Hall session uses a compatibility countdown.
 It ages an existing icon before publishing new damage. Previously
 it counted the publication frame itself and hid the icon a tick early.
 The separate native C12 event path still owns its own expiration.
+
+## Inventory damage
+
+A second fresh run followed the same clicks through the east turn at
+(10,4,E). Two forward and four backward clicks at six-tick intervals
+starting at 234 returned Iaido to (8,4,E) at tick 269. This time there
+was no recovery wait at (12,4,E). Two pairs of quick left clicks used
+backward (277,157) and the champion bars (55,14). The first button
+stayed down for 40 ms, with a 35 ms pause after release before pressing
+the second for 110 ms. The two presses were about 83 and 86 ms apart
+in the two trials, including input overhead. We sampled G0313 and
+Iaido's health, stamina and attributes about every 5 ms to identify the
+order in which DOS processed the two commands.
+
+| Source ticks | Observation |
+| --- | --- |
+| 270–271 | Both presses began at 270. Health fell to 47 before inventory redraw at 271. |
+| 273, 279 | Iaido's portrait was visible in both captures. |
+| 295, 300 | Close inventory at (214,40), then capture the Hall. |
+| 301 | Immediately after a tick change, click backward and then the bars again. Inventory redraw began before health fell to 46. |
+| 303, 310 | C016 covered the portrait at 303. The portrait returned by 310. |
+
+PANEL.C F0355:2316–2321 and 2425–2433 redraws the old and new
+status boxes through F0292. F0320 chooses the small or large damage
+indicator when it applies damage. Redrawing a status box clears an
+earlier hit. Pending damage still reaches F0320 and C12 still expires
+on the source timeline. Replaying a previous C015 as C016 had changed
+638 portrait pixels at tick 273.
+
+The second run matched the complete 320×200 frames at 269 and 300
+and the entire 320×33 champion row at 273, 279, 303 and 310.
+The four inventory screens each differed by 80 pixels in the food
+and water bars at x=192–199, y=102–132. REVIVE.C F0280:184–185
+uses separate random draws for food and water. Random state was
+not synchronized, so the exact cause of the bar lengths is open.
+The inventory checks compare every RGB byte of the champion row.
+All 52 full-screen comparisons in the first run remain unchanged.
 
 ## Scope and reproduction
 

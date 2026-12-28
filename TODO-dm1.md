@@ -14,8 +14,9 @@ the 2848×800 HDR side limit.
 ## PC34 Hall input replay
 
 Extend the [Hall mouse replay](docs/parity/DM1_PC34_DOSBOX_HALL.md)
-to entrance timing and cursor motion. The damage checks cover Iaido's
-small indicator. Capture the large indicator with the inventory open.
+to entrance timing and cursor motion. Compare F0280 food and water
+draws with the DOS run before testing the full inventory screen.
+The inventory captures still differ by 80 food and water bar pixels.
 
 ## PC34 Lord Chaos
 
