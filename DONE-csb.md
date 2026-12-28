@@ -595,6 +595,12 @@ the actual source map. A 1920x540 visual inspection showed the black
 horizon restored. Peripheral floor and ceiling extension remains a
 Modern interpretation. Other distant special surfaces remain open.
 
+At map 1 (18,4) south, both F31 maps contain walls at D4 across
+the three central lanes. The [Slogar horizon check](docs/csb/TSUGARU_CAPTURE.md#rockpile-horizon-at-d4)
+found a black strip above the Rockpiles in both F31E Tsugaru frames and
+the wide SDL replay. The older narrow preview includes the D4 wall
+faces and should be used only for foreground comparisons at this pose.
+
 ## CSB Modern narrow imaginary walls
 
 The occupied imaginary wall now uses corridor geometry in the narrow

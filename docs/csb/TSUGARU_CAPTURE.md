@@ -399,6 +399,35 @@ Modern arcs are thinner and less branched, with weaker amber highlights.
 The brighter landing also showed side seams. The probe did not measure
 real-time presentation or align combat timing with Tsugaru.
 
+### Rockpile horizon at D4
+
+At map 1 (18,4) south, the three central lanes are open through D3.
+In both F31E and F31J the squares at (17,8), (18,8) and (19,8) are
+walls with raw value 0x00. They are four squares ahead (D4).
+ReDMCSB `DUNVIEW.C` F0128 lines 8468–8477 calls F0115 for the D4
+contents. The square drawing sequence starts at D3 on lines 8478–8499.
+The wide mesh emits zero wall faces for those D4 squares. The isolated
+narrow mesh emits four per square, making masonry visible above the
+Rockpiles in the older preview.
+
+To check the horizon, sample the F31E 224 by 136 viewport from the
+640 by 480 Tsugaru capture at (0,106) with a two-pixel stride on both
+axes. Compare the central strip above the Rockpiles. For Modern, scale
+by the image height divided by 136, center horizontally and round each
+edge to the nearest pixel. The table uses inclusive coordinates. Count
+a pixel as black only when all three RGB channels are zero.
+
+| Capture | Columns | Rows | Black pixels / samples |
+| --- | --- | --- | ---: |
+| Tsugaru arrival during attack | 72–151 | 30–51 | 1,760 / 1,760 |
+| Tsugaru later at rest | 72–151 | 30–51 | 1,760 / 1,760 |
+| Wide SDL with PBR and HDR lighting, 960 by 540 | 321–638 | 119–205 | 27,666 / 27,666 |
+| Earlier narrow preview, 1792 by 1088 | 576–1215 | 240–415 | 0 / 112,640 |
+
+Use the wide presentation path when reviewing this horizon. The narrow
+preview remains useful for stair and creature detail. These samples
+check the distant wall at one pose independently of attack timing.
+
 ### Shared materials and stair edge coverage
 
 The first manual route build used source materials. For a build without
