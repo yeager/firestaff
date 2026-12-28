@@ -1296,6 +1296,8 @@ static int check_fixed_item_projection(const uint8_t *graphics, size_t graphics_
         {536, 24, 8, 4, {8,0,12,1}, {csb_v22_flamitt_build, csb_v22_distant_flamitt_build}},
         {541, 80, 15, 8, {5,3,0,12,0,1,13,2},
          {csb_v22_vorpal_blade_build, csb_v22_distant_vorpal_blade_build}},
+        {543, 63, 19, 4, {13,12,2,1},
+         {csb_v22_stone_club_build, csb_v22_distant_stone_club_build}},
         {546, 13, 7, 4, {13,12,2,1}, {csb_v22_rock_build, csb_v22_distant_rock_build}},
         {550, 62, 14, 8, {7,6,13,1,2,2,8,8},
          {csb_v22_serpent_staff_build, csb_v22_distant_serpent_staff_build}},
@@ -1340,7 +1342,7 @@ static int check_fixed_item_projection(const uint8_t *graphics, size_t graphics_
         }
     }
     for (int distant = 0; distant <= 1; ++distant) {
-        int n, samples = 0;
+        int n, samples = 0, shade_differences = 0;
         if (!models[model].build[distant]) break;
         if (!models[model].build[distant](scratch->vertices,
                 sizeof(scratch->vertices)/sizeof(float), &n)) return 0;
@@ -1362,8 +1364,9 @@ static int check_fixed_item_projection(const uint8_t *graphics, size_t graphics_
              * the bevel. The other black pixels belong to the iron head. */
             if (graphic == 520 && expected == 0 &&
                 ((y >= 11 && x < 54) || x+y >= 70)) expected = 10;
-            /* These three weapons use black only for the cast shadow. */
-            if ((graphic == 529 || graphic == 531 || graphic == 550) && expected == 0)
+            /* These weapons use black only for the cast shadow. */
+            if ((graphic == 529 || graphic == 531 || graphic == 543 || graphic == 550) &&
+                expected == 0)
                 expected = 10;
             if (graphic == 546 && expected == 0) expected = (x == 2 && y == 4) ? 1 : 10;
             float top = -INFINITY;
@@ -1381,12 +1384,21 @@ static int check_fixed_item_projection(const uint8_t *graphics, size_t graphics_
                 actual = models[model].palette[(int)(models[model].bands*a[3])];
                 top = height;
             }
-            if (actual != expected) {
+            /* The stone club's broad facets approximate the mottled
+             * surface. Its contour must still match at every sample. */
+            if (graphic == 543 && actual != 10 && expected != 10) {
+                shade_differences += actual != expected;
+            } else if (actual != expected) {
                 fprintf(stderr, "G%d distant=%d (%d,%d) got=%d expected=%d\n",
                         graphic, distant, x, y, actual, expected);
                 return 0;
             }
             samples += actual != 10;
+        }
+        if (graphic == 543) {
+            printf("CSB G543 distant=%d: %d/%d shade differences\n",
+                   distant, shade_differences, samples);
+            if (shade_differences > 99) return 0;
         }
         printf("CSB G%d distant=%d: %d occupied samples, %d triangles\n",
                graphic, distant, samples, n/3);
@@ -10464,6 +10476,10 @@ int main(int argc, char **argv)
                 if (type == 5 && subtype == 24) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                             type, subtype) != 543 || changed < 20u ||
+                        !check_fixed_item_projection(graphics, graphics_size, 543, actor_packet) ||
+                        !check_floor_distance(&viewport, profile, runtime, initial_palette,
+                            view_projection, first, second, saved, group_record, old_next,
+                            543) ||
                         !write_capture(getenv("FIRESTAFF_CSB_V22_STONE_CLUB_CAPTURE"),
                                        second)) goto cleanup;
                     printf("CSB V2.2 F31 stone club viewport: changed=%zu\n", changed);

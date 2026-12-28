@@ -800,7 +800,7 @@ int main(void)
     for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[axe_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[2*64+3] < detail[6*64+3]);
-    int stone_outline[19][63];
+    int stone_near[19][63];
     for (int distant = 0; distant <= 1; ++distant) {
         int (*build)(float *, size_t, int *) =
             distant ? csb_v22_distant_stone_club_build : csb_v22_stone_club_build;
@@ -840,18 +840,25 @@ int main(void)
         for (int patch = 0; patch < 8; ++patch)
             assert(pale_vertices[patch] >= (distant ? 50 : 200));
         assert(stone_bands == 15 && stone_grip > 0 && stone_head > 2*stone_grip);
-        assert(fabsf(club_left + 0.9f*31/82) < 0.00001f);
-        assert(fabsf(club_right - 0.9f*31/82) < 0.00001f);
+        assert(fabsf(club_left + 0.9f*31.18f/82) < 0.00001f);
+        assert(fabsf(club_right - 0.9f*30.32f/82) < 0.00001f);
         assert(club_width > 0.07f && club_width < 0.12f);
-        /* G543 is 63 by 19. Keep the chipped head and taper at every
-         * source sample when switching to the C14 mesh. */
+        /* F31E/J G543 (10625dcf). The haft ends before the shadow
+         * at column 62. Preserve the same facets across the C14 switch. */
+        int samples = 0;
         for (int y = 0; y < 19; ++y) {
             for (int x = 0; x < 63; ++x) {
-                int solid = !!isfinite(item_surface(front, n, x-31, y-9, 4, NULL));
-                if (distant) assert(solid == stone_outline[y][x]);
-                else stone_outline[y][x] = solid;
+                int band = -1;
+                item_surface(front, n, x-31, y-9, 4, &band);
+                if (distant) assert(band == stone_near[y][x]);
+                else stone_near[y][x] = band;
+                if (band >= 0) ++samples;
+                if (x == 62) assert(band == -1);
+                if ((x == 6 && y == 0) || (x == 2 && y == 3) ||
+                    (x == 27 && y == 14) || (x == 61 && y == 17)) assert(band == 1);
             }
         }
+        assert(samples == 495);
     }
     assert(!csb_v22_stone_club_textures(palette, color, detail, 1));
     assert(csb_v22_stone_club_textures(palette, color, detail,

@@ -6,6 +6,41 @@ import pathlib
 import subprocess
 
 
+def stone_club_band(station, edge):
+    """G543. Follow the chipped rim and shoulders of the descending haft."""
+    # The light grey lip runs around the striking face and reappears
+    # in short segments where the haft catches the light underneath.
+    if station == 0:
+        return 1
+    if station == 23:
+        return 1 if edge >= 8 else 3
+    if ((edge >= 10 and station not in (8, 12, 13, 16, 19)) or
+            (edge <= 1 and station in (1, 2, 7, 14, 20)) or
+            (station, edge) in ((1, 2), (1, 8), (3, 9), (18, 9))):
+        return 1
+
+    # Short pale breaks between raised flakes. Each pair identifies
+    # the first and last facet of a fracture around a Bob section.
+    breaks = {2: (5, 6), 3: (5, 6), 4: (5, 7), 5: (4, 4), 6: (2, 3),
+              8: (8, 9), 9: (2, 3), 11: (3, 8), 12: (3, 4),
+              14: (4, 6), 15: (4, 6), 16: (5, 6), 18: (5, 6),
+              19: (5, 6), 20: (6, 7)}
+    if (station, edge) in ((8, 4), (9, 6), (13, 3)):
+        return 0
+    if station in breaks:
+        first, last = breaks[station]
+        if first <= edge <= last:
+            return 0
+
+    # The darker bands flank the broad grey face from head to grip.
+    shoulders = ((5, 7), (4, 8), (0, 7), (2, 6), (2, 6), (4, 7),
+                 (3, 6), (3, 7), (2, 9), (6, 9), (2, 9), (2, 8),
+                 (6, 7), (3, 8), (3, 8), (4, 8), (6, 8), (3, 8),
+                 (4, 8), (6, 8), (4, 8), (4, 8))
+    first, last = shoulders[station-1]
+    return 2 if first <= edge <= last else 3
+
+
 def corbum_band(station, edge, triangle):
     """G573. Both cuts keep the same eight upper edges on every section."""
     # The black crust wraps the narrow end. The brown rim follows
@@ -506,6 +541,11 @@ def main():
                         # Darker fractured rock below the shoulders (F31 G543 and G546).
                         ny = cross[1] / math.sqrt(sum(t*t for t in cross))
                         band = 1 if ny < -0.65 else 3 if ny < 0.05 else 2
+                        if model in ("stone_club", "stone_club_far") and len(indices) == 4:
+                            sides = 16 if model == "stone_club_far" else 24
+                            station, edge = divmod(a-part_start, sides)
+                            if edge < 12:
+                                band = stone_club_band(station, edge)
                         if model in ("rock", "rock_far") and ny > 0:
                             # G546: a dark seam runs out to the point. The
                             # lower lip has two split, pale fracture edges.

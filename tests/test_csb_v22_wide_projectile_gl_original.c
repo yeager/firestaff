@@ -173,9 +173,10 @@ int main(int argc, char **argv)
     event->b_mapX=0; event->b_mapY=(uint8_t)(14u<<2);
     event->c_cell=(uint8_t)((x&31)|(((y-2)&7)<<5));
     /* The Inquisitor shares the sword aspect, the axe and Hardcleave
-     * share the axe aspect, and the throwing star uses G480 and G481.
+     * share the axe aspect, the stone club uses G468 through G470
+     * and the throwing star uses G480 and G481.
      * Exercise both transverse directions and both edge-on poses. */
-    static const int blades[]={17,18,19,32};
+    static const int blades[]={17,18,19,24,32};
     for (size_t blade=0;blade<sizeof(blades)/sizeof(blades[0]);++blade) {
         int subtype=blades[blade];
         write16(dungeon.raw_data+record+10,(unsigned)subtype);
