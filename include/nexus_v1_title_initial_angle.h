@@ -23,6 +23,18 @@ int nexus_v1_title_initial_mode(const uint8_t *dm, size_t size,
 int nexus_v1_title_outer_loader_copy(const uint8_t *dm, size_t dm_size,
     uint8_t *low_ram, size_t low_size, uint32_t mode);
 
+/* The callback handles the source error handler or hardware initialization
+ * on staged RAM only. Returning zero rejects the entire transfer. */
+typedef int (*Nexus_V1_TitleLoaderCall)(void *context, uint32_t address,
+    uint8_t *high_ram, uint8_t *low_ram);
+
+/* Prepare the outer loader's tail jump to 00200010. Both RAM images and
+ * the target are published only after the callbacks and pointer checks.
+ * The initializer may replace the header pointer at 060792AC. */
+int nexus_v1_title_outer_loader_prepare(const uint8_t *dm, size_t dm_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t mode, Nexus_V1_TitleLoaderCall call, void *context, uint32_t *target);
+
 typedef enum {
     NEXUS_V1_TITLE_ENTRY_UNAVAILABLE = 0,
     NEXUS_V1_TITLE_ENTRY_READY,

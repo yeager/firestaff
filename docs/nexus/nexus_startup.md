@@ -6453,3 +6453,15 @@ The following header check and hardware initialization remain separate.
 The SH-2 verifier compares the copy arguments and bytes against the
 retail instructions using a pinned low RAM capture and derived lengths,
 including wrapping addition.
+
+`nexus_v1_title_outer_loader_prepare` stages both work RAM images through
+the copy, header check and initializer. The caller handles the source
+error routine and hardware initialization through the callback. The
+pointer at 060792AC is reloaded after initialization, then the mode is
+stored at header offset eight. The function publishes the target
+00200010 for the host to handle. Callback rejection or an invalid pointer
+leaves both images and the target unchanged.
+
+The loader verifier uses pinned high and low RAM captures. It compares
+the header and mode stores with the source instructions while modeling
+the hardware callback, and checks rollback and pointer replacement.

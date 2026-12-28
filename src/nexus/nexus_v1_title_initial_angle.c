@@ -1,4 +1,5 @@
 #include "nexus_v1_title_initial_angle.h"
+#include <stdlib.h>
 #include <string.h>
 
 static uint16_t angle_word(const uint8_t *p)
@@ -39,6 +40,68 @@ int nexus_v1_title_outer_loader_copy(const uint8_t *dm, size_t dm_size,
     if (length > low_size - 0x4000u || length > low_size - 0xc000u) return 0;
     memmove(low_ram + 0xc000, low_ram + 0x4000, length);
     return 1;
+}
+
+static int angle_separate(const void *a, size_t an, const void *b, size_t bn)
+{
+    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
+    return a && b && (x <= y ? y - x >= an : x - y >= bn);
+}
+
+static int angle_loader_header(uint32_t address)
+{
+    return address >= UINT32_C(0x00200000) &&
+        address <= UINT32_C(0x002ffff4) && !(address & 3u);
+}
+
+int nexus_v1_title_outer_loader_prepare(const uint8_t *dm, size_t dm_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t mode, Nexus_V1_TitleLoaderCall call, void *context, uint32_t *target)
+{
+    uint8_t *high = NULL, *low = NULL;
+    uint32_t address;
+    int ok = 0;
+    if (!call || high_size != 0x100000u || low_size != 0x100000u ||
+        !angle_dm_verified(dm, dm_size) ||
+        !angle_separate(dm, dm_size, high_ram, high_size) ||
+        !angle_separate(dm, dm_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        !angle_separate(target, sizeof(*target), dm, dm_size) ||
+        !angle_separate(target, sizeof(*target), high_ram, high_size) ||
+        !angle_separate(target, sizeof(*target), low_ram, low_size) ||
+        angle_long(dm + 0xf46c) != 0x060792acU ||
+        angle_long(dm + 0xf470) != 0x00200010U ||
+        angle_long(dm + 0xf450) != 0x06000310U) return 0;
+    high = malloc(high_size);
+    low = malloc(low_size);
+    if (!high || !low) goto done;
+    memcpy(high, high_ram, high_size);
+    memcpy(low, low_ram, low_size);
+    if (!nexus_v1_title_outer_loader_copy(dm, dm_size, low, low_size, mode))
+        goto done;
+    address = angle_long(high + 0x792ac);
+    if (!angle_loader_header(address)) goto done;
+    if (angle_word(low + (address - 0x00200000u) + 4) != 0x4c64U &&
+        !call(context, 0x0601f50eU, high, low)) goto done;
+    if (!call(context, 0x0601f2d8U, high, low)) goto done;
+    /* 0601F434 reloads the header pointer after initialization. */
+    address = angle_long(high + 0x792ac);
+    if (!angle_loader_header(address)) goto done;
+    {
+        uint8_t *header = low + (address - 0x00200000u);
+        header[8] = (uint8_t)(mode >> 24);
+        header[9] = (uint8_t)(mode >> 16);
+        header[10] = (uint8_t)(mode >> 8);
+        header[11] = (uint8_t)mode;
+    }
+    memcpy(high_ram, high, high_size);
+    memcpy(low_ram, low, low_size);
+    *target = 0x00200010u;
+    ok = 1;
+done:
+    free(low);
+    free(high);
+    return ok;
 }
 
 int nexus_v1_title_initial_mode(const uint8_t *dm, size_t size,
