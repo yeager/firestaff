@@ -1313,19 +1313,29 @@ int csb_v22_lock_picks_textures(const uint8_t palette[16][3], uint8_t *color,
  * DUNVIEW.C G0209:1499 adds 76 to M612 for G574. F0142:1226
  * retains this aspect in flight. M564 entry 139 names the Choker. */
 #include "csb_v22_choker_mesh.inc"
+#include "csb_v22_choker_far_mesh.inc"
 
 int csb_v22_choker_build(float *vertices, size_t capacity, int *vertex_count)
 {
     size_t faces = sizeof(choker_faces)/sizeof(choker_faces[0]);
     if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
     for (size_t i = 0; i < faces; ++i) {
-        float *triangle = vertices+i*24u;
-        sword_triangle(triangle, choker_points[choker_faces[i].a],
-                       choker_points[choker_faces[i].b],
-                       choker_points[choker_faces[i].c], 0);
-        /* Split each metal-mask band into two 16-texel palette strips. */
-        for (int j = 0; j < 3; ++j)
-            triangle[j*8+3] = 0.125f*choker_faces[i].material + 0.5f*triangle[j*8+3];
+        weapon_strip_triangle(vertices+i*24u, choker_points,
+            choker_faces[i].a, choker_faces[i].b,
+            choker_faces[i].c, choker_faces[i].material);
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_distant_choker_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(choker_far_faces)/sizeof(choker_far_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        weapon_strip_triangle(vertices+i*24u, choker_far_points,
+            choker_far_faces[i].a, choker_far_faces[i].b,
+            choker_far_faces[i].c, choker_far_faces[i].material);
     }
     *vertex_count = (int)(faces*3u);
     return 1;

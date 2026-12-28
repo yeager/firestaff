@@ -4819,7 +4819,8 @@ showed only 12 to 15 changed pixels.
 
 ## CSB G574 Choker review
 
-Inspect the setting in close views and natural throws.
+Inspect the blue setting and the opening in the black band during close
+views and natural throws through the C21 to C14 transition.
 
 ## CSB G572 Rabbit's Foot review
 

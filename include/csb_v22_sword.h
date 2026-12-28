@@ -111,6 +111,7 @@ int csb_v22_distant_lock_picks_build(float *vertices, size_t capacity, int *vert
 int csb_v22_lock_picks_textures(const uint8_t palette[16][3], uint8_t *color,
                                    uint8_t *detail, size_t capacity);
 int csb_v22_choker_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_distant_choker_build(float *vertices, size_t capacity, int *vertex_count);
 int csb_v22_choker_textures(const uint8_t palette[16][3], uint8_t *color,
                                    uint8_t *detail, size_t capacity);
 int csb_v22_rabbit_foot_build(float *vertices, size_t capacity, int *vertex_count);

@@ -17,7 +17,7 @@ def main():
                                  "bow", "bow_far", "dagger", "dagger_far", "axe", "slayer", "slayer_far",
                                  "arrow", "arrow_far", "staff", "staff_far", "sword", "sword_far", "mace",
                                  "vorpal_blade", "vorpal_blade_far", "serpent_staff", "serpent_staff_far", "sceptre", "dragon_spit", "horn", "wand", "ring",
-                                 "complete_staff", "magnifier", "lock_picks", "lock_picks_far", "choker",
+                                 "complete_staff", "magnifier", "lock_picks", "lock_picks_far", "choker", "choker_far",
                                  "rabbit_foot", "rope", "rope_far", "dawn_mirror", "dawn_mirror_far", "moonstone", "pendant",
                                  "magical_box", "ashes", "bones", "bones_far", "corbum", "amulet", "key",
                                  "coin_stamp", "waterskin_far", "waterskin_strap", "flask_stop", "corn_husk", "corn_far",
@@ -34,6 +34,7 @@ def main():
     bread = model in ("bread", "bread_far")
     round_bottle = model in ("round_potion", "round_potion_far")
     script, settings = {
+        "choker_far": ("choker", ["--set", "_distant=1"]),
         "lock_picks_far": ("lock_picks", ["--set", "_distant=1"]),
         "dawn_mirror_far": ("dawn_mirror", ["--set", "_distant=1"]),
         "vorpal_blade_far": ("vorpal_blade", ["--set", "_distant=1"]),
@@ -114,7 +115,7 @@ def main():
         materials = {"handle": 0, "rim": 2, "lens": 4}
     elif model in ("lock_picks", "lock_picks_far"):
         materials = {"casebody": 0, "strap": 3, "stud": 4}
-    elif model == "choker":
+    elif model in ("choker", "choker_far"):
         materials = {"back": 0, "front": 1, "stone": 2, "bars": 4}
     elif model == "rabbit_foot":
         materials = {"paw": 0, "cap": 4, "loop": 5}
@@ -196,7 +197,7 @@ def main():
             cap = len(indices) > 4 and (slice_sides or steak or bread or round_bottle or model in (
                 "gem", "slayer_far", "arrow_far", "dart_far", "throwing_star_far", "stone_club_far", "wood_club_far",
                 "crossbow_far", "bow_far", "stick_far", "sword_far", "dagger_far", "corn_far", "cheese_far", "chest_far",
-                "lock_picks_far", "dawn_mirror_far", "vorpal_blade_far", "serpent_staff_far", "staff_far", "shank_far", "apple_far", "waterskin_far"))
+                "choker_far", "lock_picks_far", "dawn_mirror_far", "vorpal_blade_far", "serpent_staff_far", "staff_far", "shank_far", "apple_far", "waterskin_far"))
             if cap:
                 # Fan out from an interior point and verify the winding
                 # even where the food profile is concave.
@@ -418,7 +419,7 @@ def main():
                             band = 1
                         elif x > 1:
                             band = 2
-                    elif model == "choker" and material == 2:
+                    elif model in ("choker", "choker_far") and material == 2:
                         # G574 has a cyan glint on the upper left facet.
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
                         if x < -2.35 and z < 2.45 and y > 2.8:

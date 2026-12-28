@@ -1854,35 +1854,57 @@ int main(void)
     for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[picks_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[4*64+3] < detail[3]);
-    assert(!csb_v22_choker_build(front, 1, &n));
-    assert(csb_v22_choker_build(front, capacity, &n) && n == 4200);
-    assert(!csb_v22_choker_build(front, (size_t)n*8u-1, &n));
-    unsigned choker_bands = 0, choker_parts = 0;
-    for (int i = 0; i < n; ++i) {
-        const float *v = front+i*8;
-        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
-        assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
-        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        float column = 7 + v[0]*82/0.9f;
-        float row = 4 + v[2]*82/0.9f;
-        unsigned band = (unsigned)(8*v[3]);
-        choker_bands |= 1u << band;
-        if (band == 4) {
-            assert(row > 5 && row < 9);
-            if (fabsf(column-3) < 0.6f) choker_parts |= 1u;
-            if (fabsf(column-7) < 0.6f) choker_parts |= 2u;
-        } else if (band >= 2) {
-            assert(column > 3 && column < 7 && row > 5 && row < 9);
-            if (v[1] > 0.039f) choker_parts |= 4u;
-        } else if (column > 9 && column < 11) {
-            assert(row < 3 || row > 4);
-            choker_parts |= 8u;
+    const int choker_indices[] = {0,0,14,4,15,15,15,15};
+    float choker_floor[2] = {INFINITY, INFINITY};
+    for (int distant = 0; distant <= 1; ++distant) {
+        int (*build)(float *, size_t, int *) =
+            distant ? csb_v22_distant_choker_build : csb_v22_choker_build;
+        assert(!build(front, 1, &n));
+        assert(build(front, capacity, &n) && n == (distant ? 2928 : 4200));
+        assert(!build(front, (size_t)n*8u-1, &n));
+        unsigned choker_bands = 0, choker_parts = 0;
+        for (int i = 0; i < n; ++i) {
+            const float *v = front+i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+            assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            float column = 7 + v[0]*82/0.9f;
+            float row = 4 + v[2]*82/0.9f;
+            unsigned band = (unsigned)(8*v[3]);
+            choker_bands |= 1u << band;
+            choker_floor[distant] = fminf(choker_floor[distant], v[1]);
+            if (band == 4) {
+                assert(row > 5 && row < 9);
+                if (fabsf(column-3) < 0.6f) choker_parts |= 1u;
+                if (fabsf(column-7) < 0.6f) choker_parts |= 2u;
+            } else if (band >= 2) {
+                assert(column > 3 && column < 7 && row > 5 && row < 9);
+                if (v[1] > 0.039f) choker_parts |= 4u;
+            } else if (column > 9 && column < 11) {
+                assert(row < 3 || row > 4);
+                choker_parts |= 8u;
+            }
         }
+        assert(choker_bands == 0x1f && choker_parts == 15);
+        /* F31E/J G574. Index zero is the black band. Only index 10
+         * is transparent, including the opening between the two runs. */
+        uint32_t choker_hash = UINT32_C(2166136261);
+        for (int row = 0; row < 9; ++row) {
+            for (int x = 0; x < 15; ++x) {
+                int band = -1;
+                item_surface(front, n, x-7, row-4, 8, &band);
+                assert(band >= -1 && band <= 4);
+                assert((band == 3) == (x == 4 && row == 6));
+                assert((band == 4) == ((x == 3 || x == 7) && row >= 6));
+                int index = band < 0 ? 10 : choker_indices[band];
+                choker_hash = (choker_hash ^ (uint32_t)index) * UINT32_C(16777619);
+            }
+        }
+        assert(choker_hash == UINT32_C(0x5c99f9dd));
     }
-    assert(choker_bands == 0x1f && choker_parts == 15);
+    assert(fabsf(choker_floor[1] - choker_floor[0]) < 0.000001f);
     assert(!csb_v22_choker_textures(palette, color, detail, 1));
     assert(csb_v22_choker_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
-    const int choker_indices[] = {0,0,14,4,15,15,15,15};
     for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[choker_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[3*64+3] < detail[4*64+3] && detail[4*64+3] < detail[3]);

@@ -16642,3 +16642,17 @@ an adjacent corridor. The F31E MINI fixture failed on the closed-pit source
 case before the change and passed source/destination projectile cases with
 the pit on either side afterward. The accumulator suite passed. Open pits,
 teleporters, stairs and their transition chains remain unverified here.
+## CSB G574 Choker at C14
+
+Both original F31 editions agree on G574 (15 by 9, pixel FNV-1a
+5c99f9dd) and G046 (383cbce1, icon 139). The Bob distance mesh uses
+976 triangles versus 1,400. The reduced band preserves the full height
+and keeps the opening, both side bars and the cyan glint. GCC and Clang
+projection checks matched all 135 original palette indices, including 67
+black samples. The near vertex packet and repeat exports were byte-identical.
+
+Controlled X11 and software GL checks on both editions restored the
+near frames exactly after D2 on the floor and in fixed flight. A separate
+F31E trace confirmed 4,200 to 2,928 vertices and back on both paths.
+All 180 floor routes and wide projectile readback checks passed.
+The depth and finish remain inferred.
