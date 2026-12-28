@@ -45281,7 +45281,21 @@ static int csb_v1_runtime_f0225_square_has_projectile(
     return 1;
 }
 
-/* Bound F0266 to one C14, or two kinetic C49s in the same cell.
+/* The ordered F0266 bridge can retire a kinetic C14 or a slime C14
+ * without creating an explosion. Other active magic keeps its separate
+ * explosion ownership requirements. */
+static int csb_v1_runtime_f0225_simple_projectile(
+    const struct ProjectileInstance_Compat *projectile)
+{
+    return projectile &&
+        !(projectile->flags & PROJECTILE_FLAG_CREATES_EXPLOSION) &&
+        (projectile->projectileCategory == PROJECTILE_CATEGORY_KINETIC ||
+         (projectile->projectileCategory == PROJECTILE_CATEGORY_MAGICAL &&
+          projectile->projectileSubtype == PROJECTILE_SUBTYPE_SLIME &&
+          !(projectile->flags & PROJECTILE_FLAG_REMOVE_POTION_ON_IMPACT)));
+}
+
+/* Bound F0266 to one C14, or multiple simple C49s in the same cell.
  * A non-null ignore_impacts reports a single C48 without resolving it. */
 static int csb_v1_runtime_f0225_source_projectile(
     const CSB_V1_RuntimeProfile *p, int level, int x, int y, int *cell,
@@ -45303,8 +45317,7 @@ static int csb_v1_runtime_f0225_source_projectile(
                 projectile->mapY != y || (projectile->cell & 3) != c ||
                 (event = csb_v1_runtime_find_c14_move_event(p, slots[i], projectile)) < 0 ||
                 !p->csbwin_random_seed_valid) return -1;
-            if (n >= 2 && (projectile->projectileCategory != PROJECTILE_CATEGORY_KINETIC ||
-                (projectile->flags & PROJECTILE_FLAG_CREATES_EXPLOSION))) return -1;
+            if (n >= 2 && !csb_v1_runtime_f0225_simple_projectile(projectile)) return -1;
             if (p->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE) {
                 if (n != 1 || !ignore_impacts ||
                     p->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS ||
@@ -45318,18 +45331,22 @@ static int csb_v1_runtime_f0225_source_projectile(
     return total;
 }
 
-/* A destination chain must contain only the admitted C14s. */
-static int csb_v1_runtime_f0225_projectile_only_chain(
+/* F0266 skips ordinary floor objects while scanning C14s. Admit them
+ * alongside projectiles, but leave sensors and other effects to their
+ * separate movement paths. Require at least one C14 and a complete list. */
+static int csb_v1_runtime_f0225_projectile_object_chain(
     const CSB_V1_DungeonData *d, int level, int x, int y)
 {
     int thing = csb_v1_dungeon_get_first_thing(d, level, x, y);
-    for (int count = 0; count <= PROJECTILE_LIST_CAPACITY; ++count) {
+    int projectiles = 0;
+    for (int count = 0; count < 1024; ++count) {
         int type, size;
         const uint8_t *record;
-        if (thing == THING_ENDOFLIST) return count > 0;
-        if (thing < 0 || count == PROJECTILE_LIST_CAPACITY) return 0;
+        if (thing == THING_ENDOFLIST) return projectiles > 0;
+        if (thing < 0) return 0;
         record = csb_v1_dungeon_get_thing_record(d, (uint16_t)thing, &type, NULL, &size);
-        if (!record || type != THING_TYPE_PROJECTILE || size < 2) return 0;
+        if (!record || size < 2 || type < 5 || type > THING_TYPE_PROJECTILE) return 0;
+        if (type == THING_TYPE_PROJECTILE && ++projectiles > PROJECTILE_LIST_CAPACITY) return 0;
         thing = csb_v1_runtime_read_u16(record);
     }
     return 0;
@@ -45358,8 +45375,7 @@ static int csb_v1_runtime_f0225_ordered_projectiles(
                 projectile->mapIndex != level || projectile->mapX != x ||
                 projectile->mapY != y || (projectile->cell & 3) != cell ||
                 (!projectile->firstMoveGraceFlag &&
-                 (projectile->projectileCategory != PROJECTILE_CATEGORY_KINETIC ||
-                  (projectile->flags & PROJECTILE_FLAG_CREATES_EXPLOSION))) ||
+                 !csb_v1_runtime_f0225_simple_projectile(projectile)) ||
                 (event = csb_v1_runtime_find_c14_move_event(p, index, projectile)) < 0 ||
                 (projectile->firstMoveGraceFlag
                     ? p->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS
@@ -45696,7 +45712,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             /* Admit owned, nonexplosive kinetic C14s on an otherwise empty
              * corridor. F0266 maps destination-facing cells to occupied
              * source cells in intrusive-list order. */
-            if (square_type == 1 && csb_v1_runtime_f0225_projectile_only_chain(
+            if (square_type == 1 && csb_v1_runtime_f0225_projectile_object_chain(
                     d, profile->current_level, nx, ny)) {
                 destination_projectile = csb_v1_runtime_f0225_source_projectile(
                     profile, profile->current_level, nx, ny, &destination_projectile_cell,
@@ -45714,8 +45730,8 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
                     uint8_t *g = csb_v1_runtime_mutable_thing_record(d, group, NULL, NULL);
                     if (n == destination_projectile && g &&
                         (destination_ignore_impacts ||
-                         (profile->projectiles.entries[slots[0]].projectileCategory == PROJECTILE_CATEGORY_KINETIC &&
-                          !(profile->projectiles.entries[slots[0]].flags & PROJECTILE_FLAG_CREATES_EXPLOSION)))) {
+                         csb_v1_runtime_f0225_simple_projectile(
+                             &profile->projectiles.entries[slots[0]]))) {
                         int primary = nx > x ? 1 : nx < x ? 3 : ny > y ? 2 : 0;
                         int source_cell = -1;
                         CSB_V1_F0176CreatureOrdinalReceiptPc34 ordinal;
@@ -45753,8 +45769,8 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
                 return -1;
             }
             for (int i = 0; i < n; ++i) {
-                if (profile->projectiles.entries[slots[i]].projectileCategory != PROJECTILE_CATEGORY_KINETIC ||
-                    (profile->projectiles.entries[slots[i]].flags & PROJECTILE_FLAG_CREATES_EXPLOSION)) {
+                if (!csb_v1_runtime_f0225_simple_projectile(
+                        &profile->projectiles.entries[slots[i]])) {
                     free(preview);
                     return -1;
                 }

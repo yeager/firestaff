@@ -22168,6 +22168,8 @@ static void test_csb_f0225_mixed_triple(void)
 
 static void test_csb_f0225_mixed_four(void)
 {
+    for (int slime = 0; slime < 3; ++slime)
+    for (int floor_object = 0; floor_object < 2; ++floor_object)
     for (int grace_mask = 0; grace_mask < 16; ++grace_mask)
     for (int distinct = 0; distinct < 4; ++distinct)
     for (int reverse = 0; reverse < (distinct == 1 ? 2 : 1); ++reverse)
@@ -22201,6 +22203,11 @@ static void test_csb_f0225_mixed_four(void)
         test_put_le16(raw, 60, 0); test_put_le16(raw, 62, 0); test_put_le16(raw, 64, 1);
         test_put_le16(raw, 66, 0x1000);
         test_put_le16(raw, 68, (uint16_t)(0x3800 | source_count | (cells[source_count] << 14)));
+        if (floor_object) {
+            d->thing_data_bases[10] = 148; d->thing_type_counts[10] = 1;
+            test_put_le16(raw, 148, (uint16_t)(0x3800 | source_count | (cells[source_count] << 14)));
+            test_put_le16(raw, 68, 10u << 10);
+        }
         test_put_le16(raw, 70, (uint16_t)(0x3800 | (cells[0] << 14)));
         raw[74] = 23; raw[75] = 0xff;
         test_put_le16(raw, 76, 10000); test_put_le16(raw, 84, 0x0207);
@@ -22230,10 +22237,12 @@ static void test_csb_f0225_mixed_four(void)
             input.mapX = i < source_count ? 1 : 2;
             input.cell = cells[i];
             input.firstMoveGraceFlag = (grace_mask >> i) & 1;
-            input.category = input.firstMoveGraceFlag
+            int use_slime = slime == 1 || (slime == 2 && (i & 1));
+            input.category = input.firstMoveGraceFlag || use_slime
                 ? PROJECTILE_CATEGORY_MAGICAL : PROJECTILE_CATEGORY_KINETIC;
             input.subtype = input.firstMoveGraceFlag
-                ? PROJECTILE_SUBTYPE_FIREBALL : PROJECTILE_SUBTYPE_KINETIC_ARROW;
+                ? PROJECTILE_SUBTYPE_FIREBALL : use_slime
+                ? PROJECTILE_SUBTYPE_SLIME : PROJECTILE_SUBTYPE_KINETIC_ARROW;
             memset(&first, 0, sizeof(first));
             if (F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &slot, &first)) {
                 CHECK(slot == i, "mixed C14 owns its source slot");
@@ -22257,6 +22266,21 @@ static void test_csb_f0225_mixed_four(void)
               csb_v1_f0217_find_group_thing_pc34_compat(d, 0, 2, 1, &moved_group) &&
               moved_group == 0x1000,
               "F0266 consumes only non-grace C14s in source and destination order");
+        if (floor_object) {
+            int thing = csb_v1_dungeon_get_first_thing(d, 0, 2, 1);
+            int found = 0;
+            for (int guard = 0; guard < 1024 && thing >= 0 &&
+                 thing != THING_ENDOFLIST && thing != THING_NONE; ++guard) {
+                int size;
+                const uint8_t *record = csb_v1_dungeon_get_thing_record(
+                    d, (uint16_t)thing, NULL, NULL, &size);
+                if (!record || size < 2) break;
+                if ((thing & 0x3fff) == (10u << 10)) found = 1;
+                thing = test_read_le16(record, 0);
+            }
+            CHECK(found && thing == THING_ENDOFLIST,
+                  "F0266 leaves the destination floor object linked");
+        }
         p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); csb_v1_dungeon_unload();
     }
 }

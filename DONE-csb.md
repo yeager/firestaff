@@ -15460,3 +15460,11 @@ model covered all 105 original cells and 57 additional cells. CSB floor,
 flight, normal and original-media GL tests passed. DM1 amulet CPU and GL
 tests passed with the shared builder. Depth and extra coverage are inferred.
 Close views and natural throws remain open.
+
+## CSB mixed projectile scans with floor objects
+
+F0266 now traverses ordinary floor objects alongside supported kinetic
+and slime projectiles, preserving C48 grace ownership. The focused
+10,000-check suite passed with mixed ordering and grace masks. Related
+F31E/J group-record probes passed. Exploding spells and natural combat
+remain open.
