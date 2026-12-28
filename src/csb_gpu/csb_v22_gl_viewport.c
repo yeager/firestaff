@@ -166,6 +166,10 @@ enum {
  * the same eight source palettes. */
 enum { FOOD_VARIANTS = 8, FOOD_SHAPE_COUNT = 2*FOOD_VARIANTS };
 
+/* Four centered and four packed Skeleton directions, eight Golem
+ * slots and a single G622 strike that already fits a quarter square. */
+enum { SKELETON_STRIKE_SLOT = 16, TRIPO_TEMPLATE_COUNT };
+
 typedef struct CSB_V22_GLViewportState {
     CSB_V22_GLRenderer renderer;
     int shared_output;
@@ -204,8 +208,8 @@ typedef struct CSB_V22_GLViewportState {
     const uint8_t *floor_graphics;
     size_t floor_graphics_size;
     uint8_t floor_palette[16][3];
-    float *tripo_templates[16];
-    int tripo_template_counts[16];
+    float *tripo_templates[TRIPO_TEMPLATE_COUNT];
+    int tripo_template_counts[TRIPO_TEMPLATE_COUNT];
     uint16_t golem_indices[CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES];
     uint16_t golem_representatives[CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES];
     int golem_index_count;
@@ -425,7 +429,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
         free(state->floor_rgba[slot]);
     for (slot = 0; slot < CSB_V22_GL_MAX_WALL_DECALS; ++slot)
         free(state->wall_rgba[slot]);
-    for (slot = 0; slot < 16; ++slot) free(state->tripo_templates[slot]);
+    for (slot = 0; slot < TRIPO_TEMPLATE_COUNT; ++slot) free(state->tripo_templates[slot]);
     for (slot = 0; slot < CSB_V22_SHARED_CREATURE_COUNT * 8; ++slot)
         free(state->shared_templates[slot]);
     for (slot = 0; slot < CSB_V22_SHARED_CREATURE_COUNT; ++slot)
@@ -4170,7 +4174,7 @@ static int prepare_scene_actors(
                 int golem = group->creature_type == 9;
                 int direction = (group->active_directions >> (member*2)) & 3;
                 int delta = (runtime->party_dir - direction + 4) & 3;
-                int attack, pose, vertex_count, skeleton_profile = 0;
+                int attack, pose, vertex_count, shared_skeleton = 0;
                 int (*build)(int, int, float *, size_t);
                 int (*place)(const float *, int, float, float, float *, size_t);
                 uint8_t *texture;
@@ -4197,8 +4201,8 @@ static int prepare_scene_actors(
                             runtime->party_dir, member, &skeleton_aspect, &mirror))
                         return -1;
                     attack = skeleton_aspect == CSB_V22_F31_SKELETON_ATTACK;
-                    skeleton_profile = skeleton_aspect == CSB_V22_F31_SKELETON_SIDE;
-                    vertex_count = skeleton_profile || attack
+                    shared_skeleton = skeleton_aspect != CSB_V22_F31_SKELETON_BACK;
+                    vertex_count = shared_skeleton
                         ? CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES
                         : csb_v22_tripo_skeleton_vertex_count();
                     build = csb_v22_tripo_skeleton_build;
@@ -4212,16 +4216,18 @@ static int prepare_scene_actors(
                 }
                 if (!viewport_creature_position(group, runtime->party_dir, member,
                         wide, cells, item, &actor_x, &actor_z)) return -1;
-                /* G0243:701 gives C12 a quarter square. F0115:5321 picks
-                 * G620 before testing attack, so the two side slots can
-                 * cache centered and fitted copies separately. */
-                int packed = skeleton_profile && group->active_cells != 0xffu;
-                pose = golem * 8 + delta * 2 + (skeleton_profile ? packed : attack);
+                /* G0243:701 gives C12 a quarter square. Cache fitted
+                 * G619 and G620 separately from their centered poses. */
+                int packed = shared_skeleton && !attack && group->active_cells != 0xffu;
+                if (golem) pose = 8 + delta * 2 + attack;
+                else pose = attack ? SKELETON_STRIKE_SLOT : delta * 2 + packed;
+                /* The shared creature cache also uses world pose 17. */
+                int world_pose = 0x54524900 + pose + 1;
                 if (!state->tripo_templates[pose]) {
                     floats = (size_t)vertex_count * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
                     float *local = malloc(floats * sizeof(float));
                     if (!local) return -1;
-                    int built = !golem && (skeleton_profile || attack)
+                    int built = shared_skeleton
                         ? csb_v22_shared_skeleton_build(delta, attack, local, floats, &vertex_count)
                         : build(delta, attack, local, floats);
                     if (!built || (packed && !csb_v22_scene_fit_quarter_copy(local, vertex_count))) {
@@ -4240,19 +4246,19 @@ static int prepare_scene_actors(
                 /* Both reduced models fit the same bounded packet allocation.
                  * Allocate the maximum when switching creature types. */
                 if (!state->tripo_world[count]) return -1;
-                if (state->tripo_world_pose[count] != pose + 1 ||
+                if (state->tripo_world_pose[count] != world_pose ||
                     state->tripo_world_x[count] != actor_x ||
                     state->tripo_world_z[count] != actor_z) {
                     if (!place(state->tripo_templates[pose], vertex_count,
                             actor_x, actor_z, state->tripo_world[count], floats))
                         return -1;
-                    state->tripo_world_pose[count] = pose + 1;
+                    state->tripo_world_pose[count] = world_pose;
                     state->tripo_world_x[count] = actor_x;
                     state->tripo_world_z[count] = actor_z;
                 }
                 packet->vertex_count = vertex_count;
                 packet->extended_vertices = state->tripo_world[count];
-                packet->extended_shape_id = UINT32_C(0x54524900) + (uint32_t)(pose + 1);
+                packet->extended_shape_id = (uint32_t)world_pose;
                 draws[count].packet = packet;
                 draws[count].rgba = texture;
                 draws[count].rgba_size = golem ? CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES

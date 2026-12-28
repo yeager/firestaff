@@ -13428,6 +13428,31 @@ verifies the draw path with original graphics. Matched interactive
 emulator review and close-up assessment of the interpreted wraps
 remain open.
 
+## CSB Modern Skeleton front guard
+
+ReDMCSB DUNVIEW.C G0219:1639, F0115:5321–5360 and DEFS.H
+M618:2392 give G619 for a C12 facing the party between attacks.
+F31E and F31J agree on the 61 by 80 graphic (pixel FNV-1a b1771f4a).
+The CSB viewport now uses the guard from `12-skeleton.pipe` with
+the same skull, rib cage and oak shield as the profile and strike.
+The adapter shifts the guard half a source column to the right and
+widens the blade around its spine. In a packed group a separate
+copy keeps the blade and shield inside the occupied quarter square.
+The strike has a separate cache slot.
+
+Strict Bob evaluation passed. The CSB guard has 4,018 vertices and
+7,476 triangles with no open, non-manifold or reversed faces. GCC
+and Clang produced identical expanded vertices. Within the original
+G619 frame the centered silhouette intersection over union rose
+from 758/2,254 to 948/1,704. Coverage rose from 0 to 94 of the 96
+pixels in the skull region, 9 to 64 of 69 index-12 sword pixels and
+188 to 232 of 293 pixels in the shield region.
+
+The F31E/J probes passed on default and software GL. The F31E
+default GL front capture changed 29,596 pixels in the original
+scene with a C12 substitution. Both profiles and the strike matched
+the previous build exactly. A natural encounter remains open.
+
 ## CSB Modern Skeleton strike
 
 ReDMCSB DUNVIEW.C G0219:1639, F0115:5321–5352 and DUNGEON.C
@@ -13462,7 +13487,7 @@ step, raised sword and shield from the matching Bob pose in
 `assets-v2/creatures/modern3d/bob/12-skeleton.pipe`. Delta 1 mirrors
 the complete pose and reverses the winding to keep the shield visible.
 The adapter uses the existing CSB Skeleton atlas and active palette.
-The front and rear still use the Tripo model.
+The rear still uses the Tripo model.
 
 Strict Bob evaluation passed. The runtime profile has 4,018 vertices
 and 7,476 triangles with no open or non-manifold edges. GCC and Clang
@@ -13482,7 +13507,7 @@ a natural encounter or establish emulator parity.
 
 ## Tripo-derived Modern Skeleton
 
-The front and rear use a volumetric Tripo-derived mesh with 7,939
+The rear uses a volumetric Tripo-derived mesh with 7,939
 triangles and a source-palette material atlas. The source
 F31 graphics remain in Original mode. The model was generated from a text
 description without uploading game media. The converter raises the

@@ -733,6 +733,27 @@ static void flame_fork(unsigned index, float *out, float nx, float *ny)
     }
 }
 
+/* ReDMCSB DUNVIEW.C G0219:1639, F0115:5321-5360. In G619 the
+ * skull sits to the right of centre and the blade reaches the left
+ * edge. Align the guard to the odd 61-column frame and widen the
+ * blade about its sloping spine to match the three-column edge. */
+static void skeleton_guard(const DM1ModernCreatureVertex *v, float *out)
+{
+    out[0] = 0.5f*v->x + 0.5f*(0.9f/80);
+    out[1] = 0.5f*v->y;
+    out[2] = 0.5f*v->z;
+    out[5] = v->nx;
+    out[6] = v->ny;
+    out[7] = v->nz;
+    if (v->material == 1 && v->x < 0) {
+        out[0] += 0.5f*0.25f*(v->x + 0.39f + 0.5f*(v->y - 1.07f));
+        out[5] /= 1.25f;
+        out[6] -= 0.125f*out[5];
+        float length = sqrtf(out[5]*out[5] + out[6]*out[6] + out[7]*out[7]);
+        for (int k = 5; k < 8; ++k) out[k] /= length;
+    }
+}
+
 /* ReDMCSB DUNVIEW.C G0219:1639, F0115:5331-5352. G622 lowers the
  * skull four rows and brings the shield across the chest. Its broad
  * blade rises to the left of the skull. Work in the 12-skeleton.pipe
@@ -779,12 +800,12 @@ int csb_v22_shared_skeleton_build(int delta, int attack, float *vertices,
     static const unsigned atlas[4] = {0, 3, 1, 2};
     const float sign = delta == 1 ? -1.0f : 1.0f;
     DM1ModernCreatureMesh *mesh;
-    if (!vertices || !vertex_count ||
-        (attack ? attack != 1 || delta != 2 : delta != 1 && delta != 3)) return 0;
+    if (!vertices || !vertex_count || delta < 1 || delta > 3 ||
+        (attack && (attack != 1 || delta != 2))) return 0;
     mesh = malloc(sizeof(*mesh));
     if (!mesh) return 0;
-    int built = attack ? dm1_modern_creature_mesh_build_pose(12, 0, 1, mesh)
-                       : dm1_modern_skeleton_mesh(DM1_SKELETON_PROFILE, 0, mesh);
+    int built = delta == 2 ? dm1_modern_creature_mesh_build_pose(12, 0, attack, mesh)
+                           : dm1_modern_skeleton_mesh(DM1_SKELETON_PROFILE, 0, mesh);
     if (!built || !mesh->indexCount || mesh->indexCount % 3 ||
         mesh->indexCount > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
         capacity < (size_t)mesh->indexCount * 8) goto fail;
@@ -796,12 +817,14 @@ int csb_v22_shared_skeleton_build(int delta, int attack, float *vertices,
         const DM1ModernCreatureVertex *v = &mesh->vertices[index];
         if (v->material >= 4 || !isfinite(v->u) || !isfinite(v->v)) goto fail;
         /* Separate the hilt from the wooden shield in the shared light slot. */
-        int hilt = v->material == 3 && (attack ? v->x < -0.15f : v->x > 0);
+        int hilt = v->material == 3 && (delta == 2 ? v->x < -0.15f : v->x > 0);
         unsigned slot = hilt ? 3 : atlas[v->material];
         out[3] = (slot*36 + 1.5f + 33*fminf(1, fmaxf(0, v->u)))/144;
         out[4] = (1.5f + 93*fminf(1, fmaxf(0, v->v)))/96;
         if (attack) {
             skeleton_strike(v, out);
+        } else if (delta == 2) {
+            skeleton_guard(v, out);
         } else {
             out[0] = sign*0.5f*v->z;
             out[1] = 0.5f*v->y;

@@ -48,7 +48,7 @@ static void check_skeleton_profile(float *right, float *left, size_t capacity)
     int count, mirrored, blade = 0, shield = 0;
     unsigned slots = 0;
     assert(!csb_v22_shared_skeleton_build(0, 0, right, capacity, &count));
-    assert(!csb_v22_shared_skeleton_build(2, 0, right, capacity, &count));
+    assert(!csb_v22_shared_skeleton_build(4, 0, right, capacity, &count));
     assert(!csb_v22_shared_skeleton_build(3, 0, NULL, capacity, &count));
     assert(!csb_v22_shared_skeleton_build(1, 0, left, capacity, NULL));
     assert(csb_v22_shared_skeleton_build(3, 0, right, capacity, &count));
@@ -73,26 +73,32 @@ static void check_skeleton_profile(float *right, float *left, size_t capacity)
     assert(slots == 15 && blade && shield);
 }
 
-static void check_skeleton_strike(float *vertices, size_t capacity)
+static void check_skeleton_front(float *vertices, size_t capacity, int attack)
 {
     int count, blade = 0, shield = 0, skull = 0, foot = 0;
     assert(!csb_v22_shared_skeleton_build(1, 1, vertices, capacity, &count));
     assert(!csb_v22_shared_skeleton_build(2, 2, vertices, capacity, &count));
-    assert(!csb_v22_shared_skeleton_build(2, 1, vertices, 8, &count));
-    assert(csb_v22_shared_skeleton_build(2, 1, vertices, capacity, &count));
+    assert(!csb_v22_shared_skeleton_build(2, attack, vertices, 8, &count));
+    assert(csb_v22_shared_skeleton_build(2, attack, vertices, capacity, &count));
     assert(count > 0 && count % 3 == 0 && (size_t)count*8 <= capacity);
     for (int i = 0; i < count; ++i) {
         const float *a = vertices + 8*i;
         for (int k = 0; k < 8; ++k) assert(isfinite(a[k]));
-        assert(fabsf(a[0]) < 0.24f && fabsf(a[2]) < 0.24f);
-        assert(a[1] >= 0 && a[1] <= 0.856f);
+        assert(fabsf(a[0]) < (attack ? 0.24f : 0.34f));
+        assert(fabsf(a[2]) < (attack ? 0.24f : 0.31f));
+        assert(a[1] >= 0 && a[1] <= (attack ? 0.856f : 0.901f));
         assert(a[3] > 0 && a[3] < 1 && a[4] > 0 && a[4] < 1);
         assert(fabsf(a[5]*a[5] + a[6]*a[6] + a[7]*a[7] - 1) < 0.001f);
         unsigned slot = (unsigned)(4*a[3]);
         assert(slot == (unsigned)(4*vertices[8*(i-i%3)+3]));
-        blade += slot == 3 && a[0] < 0 && a[1] > 0.82f && a[2] > 0.15f;
-        shield += slot == 2 && a[0] > 0.15f && a[1] > 0.5f && a[2] > 0.14f;
-        skull += slot == 0 && a[0] > 0 && a[1] > 0.85f;
+        if (attack) {
+            blade += slot == 3 && a[0] < 0 && a[1] > 0.82f && a[2] > 0.15f;
+            shield += slot == 2 && a[0] > 0.15f && a[1] > 0.5f && a[2] > 0.14f;
+        } else {
+            blade += slot == 3 && a[0] < -0.3f && a[1] > 0.8f;
+            shield += slot == 2 && a[0] > 0.3f && a[2] > 0.12f;
+        }
+        skull += slot == 0 && a[0] > 0 && a[1] > (attack ? 0.85f : 0.89f);
         foot += slot == 0 && a[1] < 0.001f;
     }
     assert(blade && shield && skull && foot);
@@ -108,7 +114,8 @@ int main(void)
     const int types[] = {0, 1, 2, 3, 4, 6, 7, 8, 11, 13, 14, 15, 16, 17, 20, 21, 22, 23, 24, 26};
     assert(vertices && reference && texture);
     check_skeleton_profile(vertices, reference, capacity);
-    check_skeleton_strike(vertices, capacity);
+    check_skeleton_front(vertices, capacity, 0);
+    check_skeleton_front(vertices, capacity, 1);
     palette[3][0] = 27; palette[3][1] = 9;
     palette[4][1] = palette[4][2] = 54;
     palette[6][1] = 36;
