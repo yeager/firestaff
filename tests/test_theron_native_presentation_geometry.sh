@@ -21,6 +21,7 @@ def function(path, signature):
 parts=[
     function('src/engine/m11_theron_native.inc','static void m11_theron_native_present('),
     function('src/engine/m11_game_view.c','static int m11_theron_target_axis_to_source('),
+    function('src/engine/theron_native_sdl_pointer.h','static inline int theron_native_sdl_source_axis('),
 ]
 (tmp/'theron_presentation_functions.inc').write_text('\n'.join(parts)+'\n')
 PY
