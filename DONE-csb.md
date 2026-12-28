@@ -338,6 +338,24 @@ identically in both editions. Relief adds 468 triangles and the test
 checked 2,026 streak samples. Shared output matched readback on default
 and software GL. Natural encounters and animated flips remain open.
 
+F31E/J prison maps have no Ra doors. The verified MINI.DAT in each
+edition contains nine on map 0 and five on map 1, all vertical and
+initially closed. The wide renderer now uses F0111's inclusive bottom
+anchors for the three rising states. C696 zones 3791–3793 expose
+23/45/67 of 88 rows, 3761–3763 expose 17/32/47 of 61, and 3731–3733
+expose 11/21/31 of 38. Both editions agreed. The door faces, edges
+and shadow use those fractions. Modern still samples G257 at all three
+distances and scales the span between the first and last texel centers.
+
+A private packet check placed the camera at 20 adjacent positions across
+all 14 doors, including the closed pit east of map 1 (3,14). All 60
+controlled crops per edition passed. The prison tests substitute set
+three in memory. At 704 by 216 the first moving state previously lit 359
+of 501 expected samples with 111 yellow samples in holes. The revised
+D1C mask lit all 501 with no spill. The other moving states also had
+zero spill. Shared output matched readback on default and software GL.
+These checks do not establish natural animation timing or flip parity.
+
 ## CSB Modern round shield
 
 G553 now has its own Bob-authored disc, forged rim and twin grips.

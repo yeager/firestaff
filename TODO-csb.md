@@ -118,8 +118,11 @@ outcomes and natural timing.
 
 ## CSB Modern Ra door review
 
-Compare natural set-three encounters with Tsugaru. Review animated flips,
-moving leaves and destruction. Static G257 relief covers closed fronts.
+Reach a set-three door in the MINI adventure and compare its opening
+and destruction with Tsugaru. Check oblique motion and hand off F0111's
+existing random flip mask to the wide renderer without another RNG draw.
+The controlled tests cover vertical movement at D1C, D2C and D3C.
+Static G257 relief covers closed fronts.
 
 ## CSB Modern round shield review
 

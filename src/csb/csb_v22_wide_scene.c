@@ -1,5 +1,6 @@
 #include "csb_v22_wide_scene.h"
 #include "csb_v22_door_source.h"
+#include "csb_v1_viewport_pc34_compat.h"
 #include "csb_v22_source_projection.h"
 
 static int read_square(void *context, int level, int x, int y)
@@ -24,6 +25,27 @@ static void fit_center_panels(CSB_V22_WideScene *scene, int direction)
     static const float widths[] = {
         155 - (44 + 25), 141 - (65 + 18), 132 - (82 + 10)
     };
+    /* F0111 anchors rising leaves at an inclusive bottom row. Convert
+     * the source crop to a fraction before fitting the full-size G257
+     * texture used at every distance. Atlas V starts at the bottom. */
+    float ra_visible[4] = {0}, ra_top_v[4] = {0};
+    for (int i = 0; i < CSB_V22_SCENE_SNAPSHOT_CELLS; ++i) {
+        const CSB_V22_SnapshotCell *cell = &scene->snapshot.cells[i];
+        const int depth = cell->local.depth;
+        if (depth < 1 || depth > 3 || cell->local.lateral ||
+            cell->door_vertical != 1 || cell->door_state < 1 ||
+            cell->door_state > 3) continue;
+        static const int panel_width[] = {96, 64, 44};
+        static const int panel_height[] = {88, 61, 38};
+        DM1_CenterDoorBlitPc34 blits[2];
+        if (csb_v1_viewport_f31_center_door_blits_pc34(depth - 1,
+                cell->door_state, 1, panel_width[depth-1], panel_height[depth-1],
+                blits) == 1) {
+            ra_visible[depth] = (float)blits[0].height / panel_height[depth-1];
+            /* Atlas bounds are texel centers, so N rows span N-1 intervals. */
+            ra_top_v[depth] = (float)(blits[0].height - 1) / (panel_height[depth-1] - 1);
+        }
+    }
     for (int i = 0; i < scene->mesh.quad_count; ++i) {
         CSB_V22_MeshQuad *quad = &scene->mesh.quads[i];
         if ((quad->surface != CSB_V22_MESH_DOOR &&
@@ -37,7 +59,14 @@ static void fit_center_panels(CSB_V22_WideScene *scene, int direction)
         const float z = 0.02f - (float)cell->depth;
         const float w = CSB_V22_PROJECTION_A - CSB_V22_PROJECTION_B*z;
         const float scale = widths[cell->depth - 1] * (2.0f*w / 160.0f);
-        for (int v = 0; v < 4; ++v) quad->vertices[v].x *= scale;
+        for (int v = 0; v < 4; ++v) {
+            CSB_V22_MeshVertex *vertex = &quad->vertices[v];
+            vertex->x *= scale;
+            if (quad->door_set == 3 && ra_visible[cell->depth] > 0) {
+                if (vertex->y < 1) vertex->y = 1 - ra_visible[cell->depth];
+                else vertex->v = ra_top_v[cell->depth];
+            }
+        }
     }
 }
 

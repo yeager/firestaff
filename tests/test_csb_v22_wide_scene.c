@@ -90,6 +90,55 @@ int main(int argc, char **argv)
         }
         if (found != 1) return 1;
     }
+    /* The prison gate is a vertical set-zero door. Select the Ra set
+     * only in this private map copy and drive all three moving states.
+     * C3791..3, C3761..3 and C3731..3 use inclusive bottom anchors. */
+    {
+        static const int rows[3][3] = {{23,45,67}, {17,32,47}, {11,21,31}};
+        static const int heights[] = {88,61,38};
+        size_t offset = dungeon.level_offsets[0] + 18*dungeon.level_heights[0] + 6;
+        uint8_t raw = dungeon.raw_data[offset];
+        if (raw != 0x94 || dungeon.map_door_set0[0] != 0) return 1;
+        dungeon.map_door_set0[0] = 3;
+        for (int depth = 1; depth <= 3; ++depth) {
+            runtime->party_x = 18 - depth;
+            for (int state = 1; state <= 3; ++state) {
+                int faces = 0, masks = 0;
+                float fraction = (float)rows[depth-1][state-1] / heights[depth-1];
+                float top_v = (float)(rows[depth-1][state-1]-1) / (heights[depth-1]-1);
+                dungeon.raw_data[offset] = (uint8_t)((raw & ~7) | state);
+                if (!csb_v22_wide_scene_prepare_full(runtime, 16, 9, rects, &scene))
+                    return 1;
+                for (int i = 0; i < scene.mesh.quad_count; ++i) {
+                    const CSB_V22_MeshQuad *q = &scene.mesh.quads[i];
+                    const CSB_V22_WideCell *cell = &scene.cells.cells[q->source_square];
+                    if (cell->depth != depth || cell->lateral ||
+                        q->surface != CSB_V22_MESH_DOOR) continue;
+                    if (q->door_set != 3) return 1;
+                    ++faces;
+                    for (int j = 0; j < 4; ++j) {
+                        const CSB_V22_MeshVertex *v = &q->vertices[j];
+                        if (fabsf(v->y - (v->v > 0 ? 1 : 1 - fraction)) > 1e-5f ||
+                            fabsf(v->v - (v->v > 0 ? top_v : 0)) > 1e-5f)
+                            return 1;
+                    }
+                }
+                for (int i = 0; i < scene.packet.wall_count; ++i) {
+                    const CSB_V22_DrawWall *wall = &scene.packet.walls[i];
+                    if (!wall->masked || fabsf(wall->z0 + depth) > 0.05f ||
+                        wall->x0 * wall->x1 >= 0.0f) continue;
+                    ++masks;
+                    if (fabsf(wall->bottom - (1 - fraction)) > 1e-5f ||
+                        wall->top != 1 || fabsf(wall->v0 - 0.1f) > 1e-5f ||
+                        fabsf(wall->v1 - (0.1f + 0.8f*top_v)) > 1e-5f)
+                        return 1;
+                }
+                if (faces != 6 || masks != 1) return 1;
+            }
+        }
+        dungeon.raw_data[offset] = raw;
+        dungeon.map_door_set0[0] = 0;
+    }
     if (dungeon.level_count > 1) {
         runtime->current_level = 1;
         runtime->party_x = 2; runtime->party_y = 10; runtime->party_dir = 3;
