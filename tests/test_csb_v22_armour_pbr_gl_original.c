@@ -265,6 +265,36 @@ int main(int argc, char **argv)
             fputs("Actor did not shadow volumetric torch light\n", stderr);
             goto done;
         }
+        /* A body after the former 16-proxy limit must also cast a shadow. */
+        {
+            CSB_V22_GLActorDraw crowded[17];
+            CSB_V22_ActorPacket *outside = calloc(1, sizeof(*outside));
+            int changed = 0;
+            if (!outside || !csb_v22_actor_packet_from_mummy(mesh, 10.0f, 0, outside)) {
+                free(outside); goto done;
+            }
+            for (int i = 0; i < 17; ++i) {
+                crowded[i] = draw;
+                crowded[i].packet = i == 16 ? packet : outside;
+                if (i) crowded[i].torch_light_intensity = 0;
+            }
+            if (!csb_v22_gl_renderer_set_torch_actor_shadows(&renderer, 0) ||
+                !csb_v22_gl_renderer_draw_with_actors(&renderer, scene, crowded, 17,
+                    projection, prior, sizeof(prior), W*4) ||
+                !csb_v22_gl_renderer_set_torch_actor_shadows(&renderer, 1) ||
+                !csb_v22_gl_renderer_draw_with_actors(&renderer, scene, crowded, 17,
+                    projection, hostile, sizeof(hostile), W*4)) {
+                free(outside); goto done;
+            }
+            free(outside);
+            for (size_t i = 0; i < sizeof(prior); i += 4)
+                changed += hostile[i]+hostile[i+1]+hostile[i+2] <
+                           prior[i]+prior[i+1]+prior[i+2];
+            if (changed < 20) {
+                fprintf(stderr, "Crowded actor shadow changed only %d pixels\n", changed);
+                goto done;
+            }
+        }
         draw.torch_light_intensity = 0;
         if (!csb_v22_gl_renderer_set_atmosphere(&renderer, 0.0f) ||
             !csb_v22_gl_renderer_set_volumetric_scattering(&renderer, 1.0f) ||

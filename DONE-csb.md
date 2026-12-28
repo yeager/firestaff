@@ -17586,8 +17586,8 @@ corrected path passed. Natural play and other consequence paths
 remain outside this test.
 ## CSB Modern crowded scene capacity
 
-The renderer now accepts 32 actor draws. Torch lights, contact ellipses
-and actor shadow proxies retain their separate 16-entry shader budgets.
+The renderer now accepts 32 actor draws. Torch lights retain a separate
+16-entry shader budget.
 Additional actors retain their geometry, depth and material. Focus
 sampling stops at the existing 128-sample texture capacity.
 
@@ -17623,3 +17623,11 @@ kills a champion carrying a matching weapon. The baseline triggered
 the intermediate sensor; the fixed path leaves it armed and places
 the weapon at the destination. Natural death on chained transit
 squares and the separate F0319 bones placement remain unverified.
+
+## CSB Modern crowded actor shadows
+
+Contact ellipses and body shadow proxies now cover all 32 actor draws.
+The torch-light budget remains 16. An F31-derived armour test puts the
+shadow caster after 16 offscreen actors and verifies that it shadows
+volumetric light. Both editions passed. Hardware GPU uniform limits and
+crowded-scene frame times still need measurement.
