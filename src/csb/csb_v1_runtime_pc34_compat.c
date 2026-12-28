@@ -45378,7 +45378,8 @@ static int csb_v1_runtime_f0225_inert_teleporter(
 }
 
 /* MOVESENS.C F0267:475-535,850-887 follows a C01 and stops on a
- * self-target or a plain corridor. Reject additional chained effects.
+ * self-target, plain corridor or a pit crossed by levitating Chaos.
+ * Reject additional chained effects.
  * F0262:78-107 rotates the group and GROUP.C F0180 restarts wandering.
  * Admit relative or absolute rotation for one active, non-attacking
  * Chaos. F0262 rotates the occupied cell for its full-square size. */
@@ -45404,8 +45405,15 @@ static int csb_v1_runtime_f0225_teleporter(
         (csb_v1_runtime_read_u16(r + 4) >> 8) != level) return 0;
     if (target_x != nx || target_y != ny) {
         int square = csb_v1_dungeon_get_raw_square(d, level, target_x, target_y);
+        const struct CreatureBehaviorProfile_Compat *chaos =
+            CREATURE_GetProfile_Compat(23);
+        /* F0264 and F0267:538: C23 levitates, so even an open,
+         * non-imaginary pit does not cause a fall. No floor things. */
+        int plain_corridor = square >= 0 && (square & 0xf0) == 0x20;
+        int levitated_pit = square >= 0 && (square & 0xf0) == 0x40 &&
+            chaos && (chaos->attributes & CREATURE_ATTR_MASK_LEVITATION);
         if ((target_x == x && target_y == y) || square < 0 ||
-            (square & 0xf0) != 0x20 ||
+            (!plain_corridor && !levitated_pit) ||
             csb_v1_runtime_group_destination_has_party_or_group(
                 profile, level, target_x, target_y)) return 0;
     }

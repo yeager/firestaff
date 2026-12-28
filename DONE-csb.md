@@ -14921,3 +14921,11 @@ and moves C37 while removing old events. The tick suite passed 4,869
 checks and 132 F31E/J integer-dispatched probes passed. Controlled in-memory
 C01 records cover relative, absolute and audible combinations. Other chains,
 occupied targets and cross-map movement remain guarded.
+
+## CSB levitating creature teleporter landing
+
+One-hop C01 traversal now permits C23 to land on an empty closed, open
+real or imaginary pit without falling. The tick suite passed 4,965 checks
+and 228 F31E/J integer-dispatched probes passed. New probes inject pit states
+and C01 into original C04 scenes. Natural C01 encounters, occupied pit
+squares, chained targets and cross-map movement remain open.
