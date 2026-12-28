@@ -220,6 +220,18 @@ done:
     return ok;
 }
 
+static int csb_v1_fmtowns_game_replace_file(const char *source_path,
+                                            const char *destination_path)
+{
+#if defined(_WIN32)
+    /* Win32 rename does not replace an existing save slot. Keep the
+     * destination intact if replacement fails. */
+    return MoveFileExA(source_path, destination_path, MOVEFILE_REPLACE_EXISTING) != 0;
+#else
+    return rename(source_path, destination_path) == 0;
+#endif
+}
+
 static void csb_v1_fmtowns_game_write_le16(unsigned char *bytes,
                                            uint16_t value)
 {
@@ -1689,7 +1701,7 @@ static int csb_v1_fmtowns_game_write_user_save_internal(
             goto done;
         }
     }
-    if (rename(temp_path, save_path) != 0) {
+    if (!csb_v1_fmtowns_game_replace_file(temp_path, save_path)) {
         remove(temp_path);
         goto done;
     }
@@ -1993,7 +2005,7 @@ int csb_v1_fmtowns_game_make_new_adventure_pc34(
     /* Publish only after a fully written, authenticated destination exists.
      * Keep the original source slot as the native recovery sibling. */
     if (!csb_v1_fmtowns_game_copy_file(save_path, backup) ||
-        rename(stage, save_path) != 0) goto done;
+        !csb_v1_fmtowns_game_replace_file(stage, save_path)) goto done;
     staged = 0;
     profile->runtime.csbwin_random_seed = private_profile->runtime.csbwin_random_seed;
     saved = 1;

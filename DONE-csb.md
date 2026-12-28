@@ -20911,3 +20911,8 @@ control rejects without changing the source slot. The English
 MINI-derived full-game source is rejected as required by F7086.
 DM import, equipment modifier removal, and an end-to-end interactive
 utility transfer remain open.
+
+The save writer and F7090 publication now use the native replacement
+operation on Windows as well as POSIX. The English and Japanese
+original-media tests pass on Linux. Win32 replacement remains untested
+locally.
