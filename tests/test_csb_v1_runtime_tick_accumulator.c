@@ -21650,6 +21650,75 @@ static void test_csb_f0225_self_teleporter(void)
     }
 }
 
+/* F0267 follows one same-map C01 to an empty corridor. */
+static void test_csb_f0225_one_hop_teleporter(void)
+{
+    for (int mode = 0; mode < 20; ++mode) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData *d = calloc(1, sizeof(*d));
+        uint8_t *raw = malloc(128), before[128];
+        if (!d || !raw) { free(d); free(raw); CHECK(0, "allocate one-hop C01"); return; }
+        make_real_format_square_event_dungeon(d, raw, 128);
+        d->square_first_thing_base = 112; d->square_first_thing_count = 3;
+        d->thing_data_bases[4] = 70; d->thing_type_counts[4] = 1;
+        d->thing_data_bases[1] = 100; d->thing_type_counts[1] = 1;
+        raw[real_format_square_offset(1, 1)] = 0x30;
+        raw[real_format_square_offset(0, 1)] = 0;
+        raw[real_format_square_offset(1, 0)] = 0;
+        raw[real_format_square_offset(1, 2)] = 0;
+        raw[real_format_square_offset(2, 1)] = 0xb8;
+        raw[real_format_square_offset(2, 2)] = mode == 16 ? 0xb8 : 0x20;
+        test_put_le16(raw, 60, 0); test_put_le16(raw, 62, 0); test_put_le16(raw, 64, 1);
+        test_put_le16(raw, 112, 0x1000); test_put_le16(raw, 114, 0x0400);
+        test_put_le16(raw, 116, 0xffff);
+        test_put_le16(raw, 70, 0xfffe); raw[74] = 23; raw[75] = 0xff;
+        test_put_le16(raw, 84, 0x0207); test_put_le16(raw, 100, 0xfffe);
+        test_put_le16(raw, 102, (uint16_t)(0x2000 | (mode == 18 ? 0 | (1 << 5) : 2 | (2 << 5)) |
+            ((mode & 3) << 10) | ((mode & 4) ? 0x1000 : 0) |
+            ((mode & 8) ? 0x8000 : 0)));
+        test_put_le16(raw, 104, mode == 17 ? 0x100 : 0);
+        csb_v1_dungeon_set_current(d);
+        csb_v1_runtime_init(&p, NULL);
+        p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+        p.dungeon_handle = d; p.party_state_valid = 1;
+        p.champion_count = p.party_state.ChampionCount = 1;
+        p.party_x = 0; p.party_y = 1; p.party_dir = 1; p.game_time = 100;
+        p.party_state.Champions[0].CurrentHealth = 100;
+        p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 6;
+        seed_test_active_group_target(&p, 0x1000, 1, 1, 0, 1, 1);
+        p.active_group_state[0].cells = 0xff;
+        if (mode == 19) p.active_group_state[0].valid = 0;
+        {
+            struct DM1_Event_V1 ev;
+            memset(&ev, 0, sizeof(ev));
+            ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+            ev.map_time = DM1_MAP_TIME_MAKE(0, 110);
+            ev.b_mapX = 1; ev.b_mapY = 1;
+            CHECK(csb_v1_runtime_add_timeline_event(&p, &ev) >= 0, "queue old group event");
+        }
+        memcpy(before, raw, sizeof(before));
+        if (mode < 16) {
+            int direction = (mode & 4) ? mode & 3 : (1 + mode) & 3;
+            CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == 1 &&
+                  csb_v1_dungeon_get_first_thing(d, 0, 2, 1) == 0x0400 &&
+                  test_get_le16(raw, 100) == 0xfffe &&
+                  csb_v1_dungeon_get_first_thing(d, 0, 2, 2) == 0x1000 &&
+                  p.active_group_state[0].map_x == 2 && p.active_group_state[0].map_y == 2 &&
+                  p.active_group_state[0].directions == direction &&
+                  count_queued_c37_at(&p, 0, 1, 1) == 0 &&
+                  count_queued_c37_at(&p, 0, 2, 2) == 1 &&
+                  (p.audio_runtime.fmtownsPendingVolume[CSB_V1_SOUND_BUZZ] > 0) == !!(mode & 8),
+                  "one-hop C01 moves Chaos to its corridor and rotates it");
+        } else {
+            CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == -1 &&
+                  p.csbwin_random_seed == 6 && p.explosions.count == 0 &&
+                  memcmp(before, raw, sizeof(before)) == 0,
+                  "unsupported one-hop C01 is unchanged");
+        }
+        p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); csb_v1_dungeon_unload();
+    }
+}
+
 static void test_csb_f0225_source_impact(void)
 {
     {
@@ -24130,7 +24199,9 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
             for (int y = 0; y < d.level_heights[l]; ++y)
                 if ((csb_v1_dungeon_get_raw_square(&d, l, x, y) & 0xf0) == 0x20 &&
                     (csb_v1_dungeon_get_raw_square(&d, l, x-1, y) & 0xf0) == 0x20 &&
-                    (csb_v1_dungeon_get_raw_square(&d, l, x-2, y) & 0xf0) == 0x20) {
+                    (csb_v1_dungeon_get_raw_square(&d, l, x-2, y) & 0xf0) == 0x20 &&
+                    (probe_mode < 50 || (x + 1 < d.level_widths[l] &&
+                     (csb_v1_dungeon_get_raw_square(&d, l, x+1, y) & 0xf0) == 0x20))) {
                     tx = x; ty = y; break;
                 }
         for (int x = 0; x < d.level_widths[l] && gx < 0; ++x)
@@ -24182,7 +24253,7 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
             p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); goto fail_current;
         }
     }
-    if (probe_mode >= 17 && probe_mode <= 49) {
+    if (probe_mode >= 17 && probe_mode <= 65) {
         /* CSB's original dungeon has no C01 records. Append a controlled
          * C01 to the in-memory dungeon and retain the original C04. */
         int old_size = d.raw_size;
@@ -24196,8 +24267,11 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
             t = raw + old_size; gr = raw + group.group_record_offset;
             memset(t, 0, 6);
             test_put_le16(t, 0, test_get_le16(gr, 0));
-            test_put_le16(t, 2, (uint16_t)(0x2000 | (tx & 31) | ((ty & 31) << 5) |
-                (probe_mode >= 34 ? (((probe_mode - 34) & 3) << 10) |
+            test_put_le16(t, 2, (uint16_t)(0x2000 | ((tx + (probe_mode >= 50)) & 31) | ((ty & 31) << 5) |
+                (probe_mode >= 50 ? (((probe_mode - 50) & 3) << 10) |
+                     ((((probe_mode - 50) >> 2) & 1) ? 0x1000 : 0) |
+                     ((((probe_mode - 50) >> 3) & 1) ? 0x8000 : 0) :
+                 probe_mode >= 34 ? (((probe_mode - 34) & 3) << 10) |
                      ((((probe_mode - 34) >> 2) & 1) ? 0x1000 : 0) |
                      ((((probe_mode - 34) >> 3) & 1) ? 0x8000 : 0) :
                  probe_mode >= 26 ? 0x8000 | (((probe_mode - 26) & 3) << 10) | (probe_mode >= 30 ? 0x1000 : 0) :
@@ -24208,7 +24282,7 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
             ok = csb_dungeon_move_thing_between_levels_default(teleporter,
                 level, tx - 1, ty, level, tx, ty) == 0;
             raw[d.level_offsets[level] + tx * d.level_heights[level] + ty] = 0xb8;
-            p.active_group_state[0].cells = probe_mode >= 34 ? 0xa2 : 0xff;
+            p.active_group_state[0].cells = probe_mode >= 34 && probe_mode < 50 ? 0xa2 : 0xff;
             test_put_le16(gr, 14, (uint16_t)((test_get_le16(gr, 14) & ~0x6fu) | 7u));
             if (ok) {
                 struct DM1_Event_V1 ev;
@@ -24219,22 +24293,28 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                 ok = csb_v1_runtime_add_timeline_event(&p, &ev) >= 0;
             }
             if (ok && probe_mode != 18) {
-                ok = csb_v1_runtime_fuse_pc34(&p, 0) == 1 &&
+                int result = csb_v1_runtime_fuse_pc34(&p, 0);
+                ok = result == 1 &&
                     csb_v1_dungeon_get_first_thing(&d, level, tx, ty) == teleporter &&
-                    test_get_le16(t, 0) == group.group_thing &&
-                    p.active_group_state[0].map_x == tx &&
+                    test_get_le16(t, 0) == (probe_mode >= 50 ? 0xfffe : group.group_thing) &&
+                    (probe_mode < 50 || csb_v1_dungeon_get_first_thing(
+                        &d, level, tx + 1, ty) == group.group_thing) &&
+                    p.active_group_state[0].map_x == tx + (probe_mode >= 50) &&
                     p.active_group_state[0].directions ==
-                        (probe_mode >= 34 ? (((probe_mode - 34) >> 2) & 1 ?
+                        (probe_mode >= 50 ? (((probe_mode - 50) >> 2) & 1 ?
+                             (probe_mode - 50) & 3 : (1 + probe_mode - 50) & 3) :
+                         probe_mode >= 34 ? (((probe_mode - 34) >> 2) & 1 ?
                              (probe_mode - 34) & 3 : (1 + probe_mode - 34) & 3) :
                          probe_mode >= 26 ? (probe_mode >= 30 ? (probe_mode - 26) & 3 : (probe_mode - 25) & 3) :
                          probe_mode >= 22 ? probe_mode - 22 :
                          (probe_mode == 17 ? 1 : probe_mode - 17) & 3) &&
-                    p.active_group_state[0].cells == (probe_mode >= 34 ?
+                    p.active_group_state[0].cells == (probe_mode >= 34 && probe_mode < 50 ?
                         (0xa0 | ((2 + p.active_group_state[0].directions - 1 + 4) & 3)) : 0xff) &&
                     (p.audio_runtime.fmtownsPendingVolume[CSB_V1_SOUND_BUZZ] > 0) ==
-                        (probe_mode >= 34 ? (((probe_mode - 34) >> 3) & 1) : probe_mode >= 26) &&
+                        (probe_mode >= 50 ? (((probe_mode - 50) >> 3) & 1) :
+                         probe_mode >= 34 ? (((probe_mode - 34) >> 3) & 1) : probe_mode >= 26) &&
                     count_queued_c37_at(&p, level, tx - 1, ty) == 0 &&
-                    count_queued_c37_at(&p, level, tx, ty) == 1;
+                    count_queued_c37_at(&p, level, tx + (probe_mode >= 50), ty) == 1;
             } else if (ok) {
                 ok = csb_v1_runtime_fuse_pc34(&p, 0) == -1 &&
                     p.csbwin_random_seed == 6 && p.explosions.count == 0 &&
@@ -24982,6 +25062,7 @@ int main(int argc, char **argv)
     test_csb_f0446_frames();
     test_csb_f0446_cleanup();
     test_csb_f0225_self_teleporter();
+    test_csb_f0225_one_hop_teleporter();
     test_csb_f0225_source_impact();
     test_csb_f0225_destination_impact();
     test_csb_f0225_same_cell_pair();

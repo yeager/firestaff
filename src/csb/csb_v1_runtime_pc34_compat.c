@@ -45377,13 +45377,14 @@ static int csb_v1_runtime_f0225_inert_teleporter(
     return !open || !(csb_v1_runtime_read_u16(record + 2) & 0x2000u);
 }
 
-/* MOVESENS.C F0267:475-535,850-887 stops following a self-target C01.
+/* MOVESENS.C F0267:475-535,850-887 follows a C01 and stops on a
+ * self-target or a plain corridor. Reject additional chained effects.
  * F0262:78-107 rotates the group and GROUP.C F0180 restarts wandering.
  * Admit relative or absolute rotation for one active, non-attacking
  * Chaos. F0262 rotates the occupied cell for its full-square size. */
-static int csb_v1_runtime_f0225_self_teleporter(
+static int csb_v1_runtime_f0225_teleporter(
     CSB_V1_RuntimeProfile *profile, uint16_t group,
-    int level, int x, int y, int nx, int ny)
+    int level, int x, int y, int nx, int ny, int *out_x, int *out_y)
 {
     const CSB_V1_DungeonData *d = profile->dungeon_handle;
     CSB_V1_F0176CreatureOrdinalReceiptPc34 ordinal;
@@ -45391,14 +45392,23 @@ static int csb_v1_runtime_f0225_self_teleporter(
     const uint8_t *r, *g;
     int thing = csb_v1_dungeon_get_first_thing(d, level, nx, ny), type, size;
     uint16_t word;
+    int target_x, target_y;
     if (thing < 0 || !(r = csb_v1_dungeon_get_thing_record(
             d, (uint16_t)thing, &type, NULL, &size)) ||
         type != THING_TYPE_TELEPORTER || size < 6 ||
         csb_v1_runtime_read_u16(r) != THING_ENDOFLIST) return 0;
     word = csb_v1_runtime_read_u16(r + 2);
+    target_x = word & 31u;
+    target_y = (word >> 5) & 31u;
     if (!(word & 0x2000u) ||
-        (word & 31u) != (unsigned)nx || ((word >> 5) & 31u) != (unsigned)ny ||
         (csb_v1_runtime_read_u16(r + 4) >> 8) != level) return 0;
+    if (target_x != nx || target_y != ny) {
+        int square = csb_v1_dungeon_get_raw_square(d, level, target_x, target_y);
+        if ((target_x == x && target_y == y) || square < 0 ||
+            (square & 0xf0) != 0x20 ||
+            csb_v1_runtime_group_destination_has_party_or_group(
+                profile, level, target_x, target_y)) return 0;
+    }
     g = csb_v1_dungeon_get_thing_record(d, group, &type, NULL, &size);
     active = csb_v1_runtime_active_group_state_for_thing(profile, group);
     if (!(g && type == THING_TYPE_GROUP && size >= 16 && g[4] == 23 &&
@@ -45411,6 +45421,8 @@ static int csb_v1_runtime_f0225_self_teleporter(
         (ordinal.group_cells == 0xff ||
          (ordinal.creature_attributes.attributes & 3u) == 2u)))
         return 0;
+    *out_x = target_x;
+    *out_y = target_y;
     /* Encode the four rotations in each of four absolute/audible
      * combinations, plus one to reserve zero for unsupported C01s. */
     return 1 + ((word >> 10) & 3u) + ((word & 0x1000u) ? 4 : 0) +
@@ -45473,7 +45485,8 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
     int destination_projectile_cell = -1, destination_projectile = 0;
     int destination_ignore_impacts = 0;
     int source_pair_cells[2] = {-1, -1}, destination_pair_cells[2] = {-1, -1};
-    int source_pair = 0, destination_pair = 0, self_teleporter = 0;
+    int source_pair = 0, destination_pair = 0, teleporter_route = 0;
+    int final_x = 0, final_y = 0;
     int intermediary_source_cell = -1, intermediary_creature_index = -1;
     int intermediary_creature_count = 0;
     uint16_t group;
@@ -45558,9 +45571,11 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             (!(square & 0x08) && !(square & 0x10) ? 1 :
              csb_v1_runtime_f0225_inert_teleporter(
                  d, profile->current_level, nx, ny, (square & 0x08) != 0));
-        self_teleporter = square_type == 5 && (square & 8) ?
-            csb_v1_runtime_f0225_self_teleporter(
-                profile, group, profile->current_level, x, y, nx, ny) : 0;
+        final_x = nx; final_y = ny;
+        teleporter_route = square_type == 5 && (square & 8) ?
+            csb_v1_runtime_f0225_teleporter(
+                profile, group, profile->current_level, x, y, nx, ny,
+                &final_x, &final_y) : 0;
         int destination_only_projectile = 0;
         int floor_sensor = ordinary && (square & 0x10) &&
             csb_v1_runtime_f0225_floor_sensor(
@@ -45643,8 +45658,10 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
                 }
             }
         }
-        if (source_projectile < 0 ||
-            (!ordinary && !plain_door && !inert_teleporter && !self_teleporter) ||
+        if ((teleporter_route && (final_x != nx || final_y != ny) &&
+             (source_projectile != 0 || source_pair)) ||
+            source_projectile < 0 ||
+            (!ordinary && !plain_door && !inert_teleporter && !teleporter_route) ||
             (ordinary && (square & 0x10) && !floor_sensor && !destination_only_projectile) ||
             csb_v1_runtime_group_destination_has_party_or_group(
                 profile, profile->current_level, nx, ny)) {
@@ -45671,8 +45688,8 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
     profile->csbwin_random_seed = preview->csbwin_random_seed;
     /* MOVESENS.C F0267: the C04's C01 requests BUZZ before F0262
      * and before the subsequent F0266 impact checks. */
-    if (self_teleporter >= 9)
-        csb_v1_runtime_request_buzz_sound(profile, nx, ny);
+    if (teleporter_route >= 9)
+        csb_v1_runtime_request_buzz_sound(profile, final_x, final_y);
     if (source_projectile && !source_ignore_impacts) {
         struct DM1_DispatchRecord_V1 impact_record;
         uint8_t *group_record;
@@ -45776,14 +45793,14 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
         }
     }
     moved = csb_v1_runtime_move_group_thing_to_square(profile, d, group,
-        profile->current_level, x, y, profile->current_level, nx, ny);
+        profile->current_level, x, y, profile->current_level, final_x, final_y);
     if (!moved) {
         memcpy(d->raw_data, raw_before, (size_t)d->raw_size);
         *profile = *before;
         free(before); free(raw_before); free(preview);
         return -1;
     }
-    csb_v1_runtime_request_creature_movement_sound(profile, 23, nx, ny);
+    csb_v1_runtime_request_creature_movement_sound(profile, 23, final_x, final_y);
     { uint8_t *g = csb_v1_runtime_mutable_thing_record(d, group, &type, &size);
       if (g && type == THING_TYPE_GROUP && size >= 16) {
           uint16_t flags = csb_v1_runtime_read_u16(g + 14);
@@ -45796,10 +45813,10 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             /* Same-map F0267 retains LastMoveTime. F0262 rotates the
              * full-square Chaos cell and normalizes its direction. */
             if (active) {
-                if (self_teleporter) {
-                    int rotation = (self_teleporter - 1) & 3;
+                if (teleporter_route) {
+                    int rotation = (teleporter_route - 1) & 3;
                     int old_direction = active->directions & 3;
-                    int direction = ((self_teleporter - 1) & 4)
+                    int direction = ((teleporter_route - 1) & 4)
                         ? rotation : (old_direction + rotation) & 3;
                     /* F0262:78-98 uses the relative difference even for
                      * an absolute rotation when the creature is full-sized.
@@ -45814,14 +45831,14 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
                 active->prior_map_x = active->map_x;
                 active->prior_map_y = active->map_y;
                 active->map_index = profile->current_level;
-                active->map_x = nx; active->map_y = ny;
+                active->map_x = final_x; active->map_y = final_y;
             }
           }
           (void)csb_v1_runtime_schedule_c37_group_event(
-              profile, profile->current_level, nx, ny, 23, 1);
+              profile, profile->current_level, final_x, final_y, 23, 1);
           /* MOVESENS.C F0267: after F0180 starts wandering, F0181
            * deletes the old square's group events for a teleported group. */
-          if (self_teleporter)
+          if (teleporter_route)
               csb_v1_runtime_delete_group_events_at_square(
                   profile, profile->current_level, x, y);
       }

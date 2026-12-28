@@ -14912,3 +14912,12 @@ Mace of Order. The floor contour matched the source without its shadow.
 Geometry, original floor data and F31E/J Modern GL passed on default and
 software GL. Controlled flight was visible for both types. Natural throws
 and close views remain to be reviewed.
+
+## CSB one-hop same-map creature teleporter
+
+F0267 follows one open creature C01 to an empty same-map corridor,
+preserves the entry C01, rotates Chaos, requests BUZZ at the final target,
+and moves C37 while removing old events. The tick suite passed 4,869
+checks and 132 F31E/J integer-dispatched probes passed. Controlled in-memory
+C01 records cover relative, absolute and audible combinations. Other chains,
+occupied targets and cross-map movement remain guarded.
