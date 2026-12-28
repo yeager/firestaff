@@ -15096,3 +15096,9 @@ avoids a CPU readback. A GPU test covers hidden, visible, cleared and empty
 candidate cases. The focused DOF, F31E/J Modern and wall tests passed on
 default and software GL. The proxy still approximates the eyes and may miss
 a small visible part of a heavily occluded creature.
+
+## CSB F31J D1C framed portrait
+
+The controlled map 0 (19,1,N) portrait matches Tsugaru at all 30,464
+indexed viewport pixels. The extracted-media route suite passed. Natural
+routing and interaction remain unverified.

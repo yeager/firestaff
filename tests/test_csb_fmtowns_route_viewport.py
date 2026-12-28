@@ -228,6 +228,17 @@ def main():
                 hashlib.sha256(raster).hexdigest() !=
                 "bec9374fcc868c72ad7a53d1a73e5f2da2f21aafa22f9b5a7e208548aad5afa6"):
             raise AssertionError("F31J D2 center portcullis viewport changed")
+        # F31J's framed D1C portrait is independently captured in Tsugaru.
+        ja_portrait = Path(directory) / "ja-wall-portrait.raw"
+        run = subprocess.run([probe, "ja", data, "--new-game", str(ja_portrait),
+                              "19", "1", "0"], capture_output=True,
+                             text=True, check=True)
+        raster = ja_portrait.read_bytes()
+        if (run.stdout.strip() != "level=0 x=19 y=1 direction=0" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "a42cf8f082f41ec13a91e14cb347c80e12aef1feda267ca279d491a3f2b22bf3"):
+            raise AssertionError("F31J front wall portrait viewport changed")
         for level in ("-1", "999", "invalid"):
             invalid_level = Path(directory) / "invalid-level.raw"
             run = subprocess.run([probe, "en", data, "--new-game", str(invalid_level),
