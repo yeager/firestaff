@@ -1559,6 +1559,30 @@ done:
     return ok;
 }
 
+static int title_session_idle_sound_call(void *context,
+    const Nexus_V1_TitleState0Event *event, uint8_t *ram, size_t size)
+{
+    (void)context;
+    if (!event || !ram || size != 0x100000u) return 0;
+    /* The session handles the VRAM clear and TITL palette upload.
+     * 0601EC24 returns zero immediately when 0607921C is clear. */
+    if (event->call == 0x06023080U || event->call == 0x0603f644U)
+        return 1;
+    return event->call == 0x0601ec24U &&
+        !(ram[0x7921c] || ram[0x7921d] || ram[0x7921e] || ram[0x7921f]);
+}
+
+int nexus_v1_title_session_step_outer_idle_frame(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
+    uint16_t buttons, int *triggered, Nexus_V1_TitleFrameResult *result)
+{
+    struct Nexus_V1_TitleSession *session;
+    if (!title || !(session = title->owned_scene_session) ||
+        title->scene_binding != &session->host || !session->ram) return 0;
+    return nexus_v1_title_session_step_outer_frame(title, state, ticks, mask,
+        buttons, 0, title_session_idle_sound_call, NULL, triggered, result);
+}
+
 static uint32_t title_session_read_long(const uint8_t *p)
 {
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |

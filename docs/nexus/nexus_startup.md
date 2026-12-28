@@ -6425,3 +6425,10 @@ steps succeed. Tests exercise failure in the prefix and in the following
 state-zero transfer using the retail bootstrap. External callbacks remain
 responsible for their hardware effects. The main host idle loop still needs
 to schedule this source frame path with the original camera motion.
+
+The session also exposes `nexus_v1_title_session_step_outer_idle_frame`
+for frames whose sound service requires no hardware call. The source probe
+returns zero when its service flag is clear. The session handles the
+VRAM clear and TITL palette operation internally and rejects external
+services it cannot execute. Retail bootstrap tests cover the first frame
+and the timing threshold through this entry point.

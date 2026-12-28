@@ -74,6 +74,12 @@ static int verify_title_outer_frame(Nexus_TitleScreen *title,
     current = title->scene_binding->scene->work_ram_high;
     if (current[0x82d57] != 1 || current[0x82d5a] != 5 ||
         current[0x82d5b] != 0x28 || current[0x82d1b] != 1) goto restore;
+    if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, state))
+        goto restore;
+    triggered = -1;
+    if (!nexus_v1_title_session_step_outer_idle_frame(title, state, 1, 0, 0,
+            &triggered, &frame) || triggered != 1 || !frame.processed ||
+        title->scene_binding->scene->work_ram_high[0x82d57] != 1) goto restore;
     ok = 1;
 restore:
     if (!nexus_v1_title_session_update_from_work_ram(title, original, 0x100000u, 1, state))
@@ -1092,10 +1098,11 @@ int main(int argc, char **argv)
             if (installed) {
                 Nexus_V1_RetailTitleMenuState initial;
                 Nexus_V1_TitleFrameResult frame_result;
+                int triggered = -1;
                 nexus_v1_retail_title_menu_init(&initial);
                 installed = verify_title_outer_frame(&source_title, &initial) &&
-                    nexus_v1_title_session_step_frame_from_work_ram(&source_title,
-                    &initial, 1, 0, 0, 0, NULL, NULL, &frame_result) &&
+                    nexus_v1_title_session_step_outer_idle_frame(&source_title,
+                    &initial, 1, 0, 0, &triggered, &frame_result) && triggered == 0 &&
                     frame_result.source_state == 0 && frame_result.processed &&
                     source_title.scene_binding->scene->work_ram_high[0x82d1b] == 1;
                 if (!installed) fprintf(stderr, "Source bootstrap state zero failed\n");

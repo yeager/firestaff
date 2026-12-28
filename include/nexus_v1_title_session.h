@@ -326,6 +326,12 @@ int nexus_v1_title_session_step_outer_frame(Nexus_TitleScreen *title,
     uint16_t buttons, int probe_result, Nexus_V1_TitleState0ApplyCall call,
     void *context, int *triggered, Nexus_V1_TitleFrameResult *result);
 
+/* Step the retail frame when the source sound service is disabled.
+ * Reject service calls that require hardware or other unmodeled effects. */
+int nexus_v1_title_session_step_outer_idle_frame(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
+    uint16_t buttons, int *triggered, Nexus_V1_TitleFrameResult *result);
+
 /* Render the owned menu, reusing an unchanged frame when possible. The
  * source assets borrowed by the session must remain immutable. */
 int nexus_v1_title_session_render_menu(const Nexus_TitleScreen *title,
