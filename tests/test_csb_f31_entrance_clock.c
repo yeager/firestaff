@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "m11_game_view.h"
 #include "csb_v1_boot.h"
 #include "dm1_v1_mouse_routes_pc34_compat.h"
@@ -11,6 +12,9 @@ int main(void)
     int failures = 0;
     if (!s || !p) return 2;
     for (int language = 0; language < 2; ++language) {
+        /* Each edition starts with a fresh host session. */
+        memset(s, 0, sizeof(*s));
+        memset(p, 0, sizeof(*p));
         p->variant_id = language ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
         s->active = 1;
         s->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
@@ -49,6 +53,10 @@ int main(void)
                 ++failures;
         }
         if (!finished) ++failures;
+        /* Isolate the credits clock from the terminal startup handoff, which
+         * can deactivate the synthetic host when no media session is bound. */
+        s->active = 1;
+        s->csbState.startup_entrance_active = 1;
         /* F0442 drains input until the C203 initiating LEFT is released.
          * Holding it must neither expire nor dismiss the credits. */
         s->csbState.startup_entrance_credits_active = 1;
