@@ -15653,3 +15653,6 @@ folds are inferred and natural throws remain open.
 GPT-6.3 Astra authored the cut face, blue rim and dimpled skin in Bob.
 All 504 sampled silhouette points matched both editions. Floor and flight
 GL and DM1 food CPU/GL tests passed. Thickness and dimples are inferred.
+
+F0282 cancellation now closes the first candidate's spell panel when
+the caster is cleared. F31E/J passed cancel, reopen and resurrection.

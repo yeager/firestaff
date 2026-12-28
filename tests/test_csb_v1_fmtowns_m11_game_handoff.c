@@ -4392,6 +4392,23 @@ static int test_f31_new_game_route(void)
     CHECK(ready, "F31 candidate controls use original C696 rectangles");
     if (!ready) goto done;
     ready = M11_GameView_HandlePointerButton(view,
+        vx + boxes[2].x + boxes[2].width / 2, vy + boxes[2].y + boxes[2].height / 2,
+        DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
+        !view->candidateMirrorPanelActive && !view->spellPanelOpen &&
+        profile->runtime.party_state.ChampionCount == 0 &&
+        profile->runtime.magic_caster_index == -1;
+    if (!ready) fprintf(stderr, "F31 cancel active=%d spell=%d count=%d caster=%d\n",
+        view->candidateMirrorPanelActive, view->spellPanelOpen,
+        profile->runtime.party_state.ChampionCount, profile->runtime.magic_caster_index);
+    CHECK(ready, "F31 F0282 cancellation closes the first caster and removes candidate");
+    if (!ready) goto done;
+    ready = M11_GameView_HandlePointerButton(view, 112, japanese ? 80 : 82,
+        DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
+        view->candidateMirrorPanelActive && view->spellPanelOpen &&
+        profile->runtime.magic_caster_index == 0;
+    CHECK(ready, "F31 F0280 can reopen the same mirror and spell area");
+    if (!ready) goto done;
+    ready = M11_GameView_HandlePointerButton(view,
         vx + boxes[0].x + boxes[0].width / 2, vy + boxes[0].y + boxes[0].height / 2,
         DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
         !view->candidateMirrorPanelActive && profile->runtime.party_state.ChampionCount == 1 &&

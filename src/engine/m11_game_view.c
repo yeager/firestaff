@@ -53359,6 +53359,14 @@ int M11_GameView_CancelMirrorCandidate(M11_GameViewState* state) {
         state->dm1InventoryChampionOrdinal = 0;
         (void)csb_v1_runtime_set_candidate_champion_ordinal(
             &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime, 0);
+        /* F0282 C162 calls F0394(CM1_CHAMPION_NONE) when the
+         * rejected candidate was the only party member. */
+        if (championIndex == 0 && state->world.party.championCount == 0 &&
+            m11_csb_is_fmtowns_profile(
+                (const CSB_V1_BootProfile *)state->csbBootProfile)) {
+            state->spellPanelOpen = 0;
+            (void)m11_csb_spell_sync_runtime_to_legacy(state);
+        }
     }
     if (m11_dm1_english_input_identity(state)) {
         state->dm1InventoryChampionOrdinal = 0;
