@@ -20,6 +20,8 @@ static int attempts, allow_open, presents, last_scale, presented_width;
  * The original-media GL probe independently checks the real shared texture. */
 static int shared_backend, shared_supported = 1, shared_overlay, shared_presents;
 static int shared_reads, shared_closes, shared_opens;
+static float hdr_headroom, hdr_session_headroom;
+static int hdr_presents, hdr_reject, hdr_reads;
 static M11_SharedCapture pending_capture;
 static void *pending_context;
 static int pending_scale;
@@ -65,6 +67,25 @@ int csb_v22_gl_session_reset_temporal_aa(CSB_V22_GLSession *s)
 { (void)s; return 1; }
 int csb_v22_gl_session_set_motion_blur(CSB_V22_GLSession *s, float f)
 { (void)s; (void)f; return 1; }
+float M11_Render_CsbHdrHeadroom(void) { return hdr_headroom; }
+void M11_Render_ReleaseCsbHdr(void) {}
+int csb_v22_gl_session_set_hdr_output(CSB_V22_GLSession *s, float headroom)
+{ if (!s || !s->state) return 0; hdr_session_headroom = headroom; return 1; }
+int csb_v22_gl_session_read_hdr(CSB_V22_GLSession *s, float *rgba, size_t count)
+{
+    if (!s || !s->state || !rgba || !count || !hdr_session_headroom) return 0;
+    ++hdr_reads;
+    return 1;
+}
+int M11_Render_PresentCsbHdr(const unsigned char *page, int pw, int ph,
+    const float *viewport, int vw, int vh, int x, int y)
+{
+    if (!page || !viewport || pw != 320 * last_scale || ph != 200 * last_scale ||
+        vw != 224 * last_scale || vh != 136 * last_scale || x != 0 ||
+        y != 33 * last_scale) return 0;
+    ++hdr_presents;
+    return !hdr_reject;
+}
 int csb_v22_gl_session_set_fluxcages_suppressed(CSB_V22_GLSession *s, int e)
 { (void)s; (void)e; return 1; }
 int csb_v22_gl_frame_bridge_projection(int w, int h, float p[16])
@@ -110,6 +131,11 @@ int csb_v22_gl_presenter_draw_with_endgame_flag(
     ++attempts;
     if (!allow_open) return 0;
     presenter->bridge.session.state = presenter;
+    presenter->bridge.scale = scale;
+    presenter->profile = profile;
+    presenter->runtime = runtime;
+    presenter->graphics = profile->fmtowns_graphics_bytes;
+    presenter->executable = profile->fmtowns_executable_bytes;
     static uint8_t page_pixel[4];
     presenter->bridge.page_rgba = page_pixel;
     return allow_open == 1;
@@ -229,6 +255,18 @@ int main(void)
         M11_CsbV22Present_Close();
     }
     unsetenv("FIRESTAFF_CSB_SHARED_GL");
+    /* A rejected HDR upload must restore SDR and redraw the same frame. */
+    CHECK(M11_CsbV22Present_Draw(view, page));
+    hdr_headroom = 4.0f;
+    CHECK(M11_CsbV22Present_Draw(view, page) && hdr_presents == 1 &&
+          hdr_reads == 1 && hdr_session_headroom == 4.0f);
+    int before_sdr = presents, before_draw = attempts;
+    hdr_reject = 1;
+    CHECK(M11_CsbV22Present_Draw(view, page) && hdr_presents == 2 &&
+          hdr_reads == 2 && hdr_session_headroom == 0.0f &&
+          presents == before_sdr + 1 && attempts == before_draw + 2);
+    hdr_headroom = 0.0f;
+    M11_CsbV22Present_Close();
     free(profile);
     free(view);
     return 0;

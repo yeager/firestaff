@@ -18262,6 +18262,12 @@ natural movement remain open.
 The same original-media tests also exercise shared GPU output, which
 otherwise rejects CPU-only field overlays.
 
+The shared SDL HDR merge also checks the window and renderer headroom
+together. The focused CSB presenter test now mocks the HDR entry points
+and verifies that a rejected upload restores SDR and redraws the frame.
+The SDL dummy-driver test verifies the unsupported-display fallback.
+Physical HDR output remains unverified.
+
 
 ## CSB F0349 original floor-food pickup
 
