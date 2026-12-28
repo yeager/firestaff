@@ -1,6 +1,8 @@
 /* Original F31 palette and armour aspects exercise the Modern GL material
  * path. The authored volume is independent of the original bitmap geometry. */
 #include "csb_v22_bob_creature.h"
+#include "csb_v22_coin.h"
+#include "csb_v1_fmtowns_graphics_dat.h"
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_fmtowns_mummy_material.h"
 #include "csb_v22_shared_creature.h"
@@ -319,6 +321,58 @@ int main(int argc, char **argv)
             printf("F31 G644 contact pixels, crowded=%d: %d/%d/%d\n",
                    crowded, left, gap, right);
             if (left < 10 || right < 10 || (crowded ? gap < 20 : gap != 0)) goto done;
+        }
+        /* The G503/G582 face is below the 0.015-tile contact cutoff.
+         * Move only its contact ellipse offscreen with an extra copy
+         * of one triangle outside the view. The coin must stay identical
+         * while the party-level floor around the rim loses the shadow. */
+        const float coin_projection[16] = {
+            12,0,0,0, 0,0,-0.5f,0, 0,-12,0,0, 0,0,0,1
+        };
+        /* Look down along -Y. Reverse the floor winding to match -Z up. */
+        memcpy(scene->vertices, floor_vertices+8, 8*sizeof(float));
+        memcpy(scene->vertices+8, floor_vertices, 8*sizeof(float));
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, NULL, 0,
+                coin_projection, image, sizeof(image), W*4)) goto done;
+        uint8_t metal[CSB_V22_CHEST_TEXTURE_BYTES], normals[sizeof(metal)];
+        CSB_V22_GLActorDraw coin = {0};
+        coin.packet = side;
+        coin.rgba = metal; coin.rgba_size = sizeof(metal);
+        coin.detail_rgba = normals; coin.detail_size = sizeof(normals);
+        coin.width = CSB_V22_CHEST_TEXTURE_WIDTH;
+        coin.height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+        coin.metallic = 0.8f;
+        for (int subtype = 6; subtype <= 8; ++subtype) {
+            CSB_V1_FmtownsItemDecodeReceipt receipt;
+            int silver = subtype == 7;
+            if (!csb_v1_fmtowns_graphics_decode_item(graphics, gs, silver ? 582 : 503,
+                    source, sizeof(source), &receipt) ||
+                receipt.width != (silver ? 9 : 10) || receipt.height != 4 ||
+                !csb_v22_f31_coin_build(subtype, side->vertices,
+                    (CSB_V22_ACTOR_PACKET_MAX_VERTICES-3)*8, &side->vertex_count) ||
+                !csb_v22_coin_textures(silver, palette, metal, normals, sizeof(metal)) ||
+                !csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &coin, 1,
+                    coin_projection, prior, sizeof(prior), W*4)) goto done;
+            float *extra = side->vertices + side->vertex_count*8;
+            memcpy(extra, side->vertices, 24*sizeof(float));
+            for (int i = 0; i < 3; ++i) extra[i*8] += 3;
+            side->vertex_count += 3;
+            if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &coin, 1,
+                    coin_projection, hostile, sizeof(hostile), W*4)) goto done;
+            int visible = 0, face = 0, floor = 0;
+            for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
+                int k = (y*W+x)*4;
+                int dx = x-W/2, dy = y-H/2, r2 = dx*dx+dy*dy;
+                int delta = (int)hostile[k]-prior[k];
+                if (r2 < 28*28) {
+                    visible += memcmp(hostile+k, image+k, 3) != 0;
+                    face += memcmp(hostile+k, prior+k, 3) != 0;
+                }
+                if (r2 > 48*48 && delta > 1) ++floor;
+            }
+            printf("F31 coin %d visible=%d contact changes: face=%d floor=%d\n",
+                   subtype, visible, face, floor);
+            if (visible < 2000 || face || floor < 1000) goto done;
         }
         memcpy(scene->vertices, triangle, sizeof(triangle));
     }

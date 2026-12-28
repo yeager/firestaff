@@ -24,6 +24,8 @@
 
 - CSB rejects mixed fireball crossings with missing or mismatched projectile sources before changing the dungeon.
 
+- Floor shadows in CSB Modern no longer darken the faces of coins or other thin objects.
+
 - CSB Modern separates floor shadows under widely spaced feet, including
   side views of Animated Armour and Mummies.
 

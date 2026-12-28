@@ -16222,6 +16222,27 @@ The focused suite passed 10,006 checks, including the reduced poison
 burst at the source square. Controlled original F31E/J group probes
 passed. Lethal poison and natural combat remain open.
 
+## CSB Modern thin object contact lighting
+
+The floor contact ellipse previously shaded every upward-facing surface
+within 0.015 tile of the floor, including the metal face of the object
+casting it. The renderer now restricts this term to dungeon geometry
+and decals. Torch shadows and the separate screen-space pass are unchanged.
+
+The F31E/J GL regression decodes G503 and G582 and uses the original
+palette with the three floor coin variants. A controlled overhead camera
+looks down along negative Y. An extra offscreen copy of one triangle
+moves the contact ellipse clear of the test area without changing the
+visible geometry. A separate empty floor verifies the face is visible.
+
+Before the fix, moving the ellipse changed RGB values at 2,449, 756 and
+2,449 of 2,449 interior pixels for subtypes 6, 7 and 8 on the default
+GPU. Afterward the face remained identical for each subtype. The floor
+still changed at 5,891 pixels outside the rim. Software GL also kept
+the face stable and changed 6,083 floor pixels. The F31 footprint decal
+regression passed. These close-ups do not measure natural viewing distance
+or contact between stacked objects.
+
 ## CSB G503 and G582 coins
 
 GPT-6.3 Astra authored the Sar, Silver and Gor stamps in Bob on the
