@@ -96,9 +96,12 @@ static inline float dm1_creature_pose_horizontal_scale(
     /* The 2.47-unit resting profile occupies 105 of G585's
      * 112 columns. Keep this scale when the G587 sting reaches out. */
     if (type == 0) return width * (105.0f / 112.0f) / 2.47f;
-    /* The Slime's siphons, Rockpile's arcs, Ghost's claws and Mummy's
+    /* G607 spans 60 of 64 columns. G608 opens the hands to the full
+     * width, retaining the scale of the 1.312-unit shroud. */
+    if (type == 8) return width / 1.312f;
+    /* The Slime's siphons, Rockpile's arcs and Mummy's
      * hands extend beyond the rest volume. Keep their scale on attack. */
-    if (type == 1 || type == 7 || type == 8 || type == 10) {
+    if (type == 1 || type == 7 || type == 10) {
         const DM1ModernCreatureImport *asset = dm1_modern_creature_import(type);
         if (asset) return dm1_creature_horizontal_scale(asset->rest, width);
     }
@@ -194,12 +197,15 @@ static inline int dm1_creature_mirrors_stance(const Dm1ModernPrimitive *p)
 {
     return p->sourceCreatureMesh && p->sourceOituProfileMirror &&
            (p->sourceCreatureType == 2 || p->sourceCreatureType == 3 ||
-            p->sourceCreatureType == 5 || p->sourceCreatureType == 9 ||
-            p->sourceCreatureType == 12 ||
-            p->sourceCreatureType == 13 ||
+            p->sourceCreatureType == 4 || p->sourceCreatureType == 5 ||
+            p->sourceCreatureType == 7 || p->sourceCreatureType == 8 ||
+            p->sourceCreatureType == 9 || p->sourceCreatureType == 10 ||
+            p->sourceCreatureType == 11 ||
+            p->sourceCreatureType == 12 || p->sourceCreatureType == 13 ||
             p->sourceCreatureType == 15 ||
             p->sourceCreatureType == 16 || p->sourceCreatureType == 18 ||
-            p->sourceCreatureType == 21 || p->sourceCreatureType == 23 ||
+            p->sourceCreatureType == 20 || p->sourceCreatureType == 21 ||
+            p->sourceCreatureType == 23 ||
             p->sourceCreatureType == 24 ||
             (p->sourceCreatureType == 14 && p->creatureAttack > 0.0f));
 }
@@ -316,16 +322,15 @@ static inline int dm1_creature_pose_material(const Dm1ModernPrimitive *p,
 }
 
 /* G609 and G612 shade the stone beneath the clasped arms. The
- * Bob fists descend from y=1.27 to 0.94 in the normalized poses.
+ * Bob fists descend from y=1.27 to 0.99 in the normalized poses.
  * G611 also shows a deep recess between the legs. Approximate
  * local occlusion in model space so the lighting follows the turn. */
 static inline float dm1_golem_stone_gain(const DM1ModernCreatureVertex *v,
-                                         unsigned index, float attack)
+                                         unsigned index, float clasp)
 {
     enum { THIGHS=952, FEET=1417, HEAD=1625, ARMS=2375 };
     float gain = 1.0f;
     if (index < THIGHS) {
-        float clasp = attack >= 0.5f ? 0.94f : 1.27f;
         float dy = (v->y - clasp + 0.13f)*3.9f;
         float front = fminf(1.0f, fmaxf(0.0f, (v->z+0.03f)*6.0f));
         gain -= 0.86f*front*fmaxf(0.0f, 1.0f-dy*dy-1.6f*v->x*v->x);
@@ -359,19 +364,20 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         mat.baseColor[2] += blue*(1.0f-mat.baseColor[2]);
     }
     /* Each red eye has one yellow pixel in both G607 and G608.
-     * Slot 3 belongs to those glints on the original 1,946 vertices
+     * Slot 3 belongs to those glints on the 193 Tripo eye vertices
      * and to the green mouth on the appended Bob shroud. */
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 8 &&
-        !p->sourceItemMesh && point->material == 3 && index < 1946) {
+        !p->sourceItemMesh && point->material == 3 && index < 193) {
         mat.emissive[0] = 1.51f;
         mat.emissive[1] = 1.51f;
         mat.emissive[2] = 0.001f;
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 9 &&
         !p->sourceItemMesh && point->material == 0) {
-        /* G610's low grip shades the waist as in G612. */
-        float low=p->sourceGolemForm==DM1_GOLEM_PROFILE?1.0f:p->creatureAttack;
-        float gain = dm1_golem_stone_gain(point,index,low);
+        /* G610 holds the shaft slightly below the G612 strike. */
+        float clasp=p->sourceGolemForm==DM1_GOLEM_PROFILE?0.94f:
+            p->creatureAttack>=0.5f?0.99f:1.27f;
+        float gain = dm1_golem_stone_gain(point,index,clasp);
         for (int c = 0; c < 3; c++) mat.baseColor[c] *= gain;
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 9 &&
@@ -813,7 +819,7 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 20 &&
         !p->sourceItemMesh && point->material == 0) {
-        /* G651 and G652 break up the violet surface with narrow navy
+        /* G651 and G652 break up the blue surface with narrow navy
          * currents. Sweep the color and gloss together up the surge. */
         float wave = sinf(17.0f*point->y + 6.0f*point->x + 4.0f*point->z -
                           2.0f*p->creaturePhase);

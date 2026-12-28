@@ -1,0 +1,114 @@
+# Modern DM1 HDR display output
+
+Enable HDR for the target monitor in the operating system before
+launching Firestaff. Set `FIRESTAFF_DM1_MODERN_HDR10=1` and choose
+Modern DM1 with the automatic renderer. Leave the variable unset
+for the usual SDR output.
+
+## Display contract
+
+At startup the SDL window must report HDR. The renderer must support
+linear sRGB output and native RGBA16F textures, with finite positive
+SDR white and headroom above 1. SDL documents the linear output path
+for Direct3D 11, Direct3D 12 and Metal. [SDL renderer creation](https://wiki.libsdl.org/SDL3/SDL_CreateRendererWithProperties)
+and [renderer properties](https://wiki.libsdl.org/SDL3/SDL_GetRendererProperties)
+describe the capabilities and dynamic display values.
+
+The full Modern scene path sends linear RGB to SDL after postprocessing
+and exposure. The brightest channel above diffuse white rolls towards
+the reported headroom. All channels use the same multiplier to preserve
+hue. Source interface colours, surviving spells and pressure plate
+pixels are converted from sRGB at SDR brightness. A relative white of
+1.0 lets SDL apply the system white level once. The floating-point
+texture uses linear sRGB primaries. SDL and the display compositor
+handle the physical output transfer. Firestaff does not generate an
+explicit PQ/BT.2020 swapchain or set HDR10 mastering metadata.
+
+The upload belongs to one matching canvas. The renderer checks
+headroom again before presenting. Unsupported displays, the software
+backend, missing scene data and failed HDR uploads use the existing
+SDR frame. A session started on an SDR display requires a restart to
+select the HDR renderer. Screenshots remain SDR.
+
+## Progressive output
+
+The GPU can write a second FP16 attachment in the same pass as the
+SDR screenshot. It takes the scene after depth of field, bloom and
+exposure and before SDR tonemapping. The progressive compositor
+repeats the same scene sample at each adaptive canvas pixel. Only
+samples with a verified scene owner use this attachment. The cursor
+rectangle and shadow, composited door samples, resolved source edges,
+unmodelled artwork and interface keep the original SDR values.
+
+This path accepts even canvas scales from 4 through 12. Failure to
+allocate or read back a larger page returns control to the fixed
+1280×800 presenter. The fixed path uses 896×544 linear scene pixels and
+CPU postprocessing.
+At scale 12, the extra CPU staging space peaks at about 104 MiB for
+a 3840×2400 canvas and a full-scale 2688×1632 scene. GPU resources
+and SDL texture storage are additional.
+
+## Wide side views
+
+The lateral pass renders the same source-checked world on either side
+of the central canvas. The GL backend returns an independent FP16
+page before its SDR tone curve. CPU fallback converts the original
+linear RGB with the same exposure, white point and highlight mapping.
+Both paths keep the matching SDR upload. The sides use HDR only when
+the centre uses HDR. Loss of display headroom, a failed upload or
+failure to draw either strip restores SDR on both sides. A failed
+allocation, readback or draw disables further HDR side attempts until
+renderer restart. A changed drawable still rejects a stale crop.
+
+The HDR side grid is capped at 2848×800. The additional CPU buffer
+therefore uses at most 17.4 MiB. SDL texture storage and the GL
+attachment are additional. Wider drawables stretch the side bands,
+so details can look softer there than in the centre. The original
+SDR limit remains 7832×2200. When HDR reduces the requested grid,
+both grids must agree on visible geometry. The lighting cache tracks
+display headroom and global brightness as well as scene and exposure.
+
+## Verification
+
+A controlled PC34 map 8 entry at (22,25,E) followed by three idle
+ticks reached the Vexirk cast. A local probe simulated display
+headroom of four and inspected the staged pixels before upload.
+The real offscreen GL scene produced the following results.
+
+| Canvas | Scene scale | Pixels above SDR white |
+| --- | --- | ---: |
+| 1280×800 | 4 | 1,855 |
+| 2560×1600 | 6 | 7,428 |
+| 3840×2400 | 6 | 17,164 |
+
+All canvas pixels were opaque. Every highlight fell inside the
+viewport. The quieter Black Flame at (14,4,N) on map 12 had no
+samples above white on these grids. The GL adapter test compares
+a post-bloom impulse against the CPU mapping and checks that enabling
+the second attachment leaves all SDR bytes unchanged. The SDL
+test separately checks all 4,096,000 pixels of the 8× canvas against
+6× scene taps, source masks, edge markers and HUD boundaries.
+
+The SDL 3.4.14 dummy-driver display test passed with the option enabled
+and disabled. It checks display properties, binary16 conversion above
+white, brightness, boundaries, protected source pixels and exact SDR
+screenshot fallback. A 15-frame local conversion probe with six of
+seven scene pixels selected took about 14 ms per frame. That excludes
+scene rendering, GPU readback, upload and presentation. A separate
+simulated SDL capability probe checked single-use uploads, a different
+canvas, loss of display HDR and failed HDR drawing. The offscreen
+driver fails the existing window restore assertion on both the baseline
+and this change. A physical HDR display has yet to be verified.
+
+
+The PC34 map 0 check at (0,5,S) used a 3840×1080 drawable, source
+map geometry and simulated headroom of four. Both backends selected
+2848×800. No sample exceeded white at exposure 1. A controlled
+exposure of 8 produced 31,076 left and 519,306 right above-white
+samples with GL and 30,810 left and 516,955 right with CPU. These
+counts measure the staged buffers before SDL filtering. An unchanged
+frame reused the upload. A brightness change regenerated the samples
+and introducing an open pit rejected the frame. A separate SDL
+dummy-driver probe with simulated FP16 support checked top and bottom
+row orientation, single-use submission, display loss and recovery
+when drawing the second strip failed.

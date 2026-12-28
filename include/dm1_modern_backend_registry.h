@@ -24,12 +24,12 @@ typedef int (*Dm1ModernBackendPresent)(void *user,
 /* Independent backend state keeps lateral rendering out of central TAA history. */
 typedef int (*Dm1ModernBackendLateral)(void *user,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint64_t revision,int width,int height,
-    uint8_t *rgba,float exposure);
+    uint8_t *rgba,float exposure,Dm1ModernHdrPlane *hdrOutput);
 void dm1_modern_backend_register_lateral(Dm1ModernBackendLateral callback,void *user);
 int dm1_modern_backend_can_render_lateral(void);
 int dm1_modern_backend_lateral(const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint64_t revision,int width,int height,
-    uint8_t *rgba,float exposure);
+    uint8_t *rgba,float exposure,Dm1ModernHdrPlane *hdrOutput);
 
 /* A zero result means the host should use dm1_modern_scene_render(). */
 void dm1_modern_backend_register(Dm1ModernBackendRender callback,void *user);

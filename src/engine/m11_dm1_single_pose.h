@@ -1,11 +1,174 @@
 #ifndef M11_DM1_SINGLE_POSE_H
 #define M11_DM1_SINGLE_POSE_H
 
+#include <math.h>
+
 #include "m11_game_view.h"
 #include "dm1_modern_scene.h"
+#include "dm1_modern_creature_mesh.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "dm1_v1_creature_render_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
+
+/* Centre-lane C696 anchors are valid only directly ahead. */
+static inline int m11_dm1_pc34_center_lane(const M11_GameViewState *s,
+    int x,int y,int depth)
+{
+    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+    int dir=s->world.party.direction&3;
+    return depth>=0 && depth<=2 &&
+        x==s->world.party.mapX+(depth+1)*dx[dir] &&
+        y==s->world.party.mapY+(depth+1)*dy[dir];
+}
+
+/* I34E G0219:1664–1665,1668,1687. F0115:5321–5344 has no side or rear
+ * bitmap for these single-creature projections. */
+static inline int m11_dm1_pc34_front_only(int type)
+{
+    return type==DM1_CREATURE_ROCKPILE || type==DM1_CREATURE_GHOST ||
+           type==DM1_CREATURE_BLACK_FLAME || type==DM1_CREATURE_WATER_ELEMENTAL;
+}
+
+/* These species share the indexed ACTIVE selection in both Modern
+ * presenters for a single centred owner on the party map. */
+static inline int m11_dm1_pc34_center_pose(const M11_GameViewState *s,
+    int type,int x,int y,int depth)
+{
+    return (type==DM1_CREATURE_PAIN_RAT || type==DM1_CREATURE_STONE_GOLEM ||
+            type==DM1_CREATURE_SKELETON || type==DM1_CREATURE_ANIMATED_ARMOUR ||
+            type==DM1_CREATURE_COUATL ||
+            type==DM1_CREATURE_MATERIALIZER || type==DM1_CREATURE_LORD_CHAOS ||
+            type==DM1_CREATURE_TROLIN || m11_dm1_pc34_front_only(type)) &&
+        m11_dm1_pc34_center_lane(s,x,y,depth);
+}
+
+/* DUNGEON.C:686,691,699 and F0115:5529–5533. G605 never flips.
+ * G606 and both poses for Ghosts, Black Flames and Water Elementals can.
+ * G0219:1687 provides no side view of the pool. Keep its long
+ * axis across the screen even on maps without an ACTIVE slot. */
+static inline void m11_dm1_pc34_front_pose(Dm1ModernPrimitive *p,
+    const M11_Dm1CreatureHostPresentationReceipt *draw,int camera)
+{
+    int g=draw->graphicsId;
+    p->sourceCreatureFacing=(uint8_t)((camera+2)&3);
+    p->creatureAttack=(float)(g==606 || g==804 || g==805 || g==608 || g==808 || g==809 ||
+                              g==618 || g==828 || g==829 || g==652 || g==896 || g==897);
+    p->sourceOituProfileMirror=(uint8_t)draw->mirrored;
+}
+
+/* I34E DUNVIEW.C G0219:1670, F0115:5321–5344,5560–5606.
+ * The selected side and rear images supersede a latched attack.
+ * G623 includes nine rows of floor shadow. Keep the hovering coil
+ * above them as Modern casts its own shadow. The open jaw projects
+ * six rows above G626. Reserve the same fraction in both derivatives. */
+static inline void m11_dm1_pc34_couatl_pose(Dm1ModernPrimitive *p,
+    const M11_Dm1CreatureHostPresentationReceipt *draw)
+{
+    int g=draw->graphicsId;
+    p->sourceOituProfileMirror=(uint8_t)draw->mirrored;
+    p->creatureAttack=(float)(g==626 || g==844 || g==845);
+    if(g==624 || g==840 || g==841)
+        p->sourceCouatlForm=DM1_COUATL_PROFILE;
+    else if(g==625 || g==842 || g==843)
+        p->sourceCouatlForm=DM1_COUATL_REAR;
+    else if(p->creatureAttack){
+        float excess=p->height*(6.0f/90.0f);
+        p->height-=excess;
+        p->previousY=p->y-=0.5f*excess;
+    }else if(g==623 || g==839 || g==838){
+        float shadow=p->height*(9.0f/96.0f);
+        p->height-=shadow;
+        p->previousY=p->y+=0.5f*shadow;
+    }
+}
+
+/* G0219:1643, F0115:5321–5331 and F0460:907–926. G636 holds
+ * the club low in front of the face. G637 trails it beside the hip.
+ * Only the selected attack bitmap can trigger the crossing blow. */
+static inline void m11_dm1_pc34_trolin_pose(Dm1ModernPrimitive *p,
+    const M11_Dm1CreatureHostPresentationReceipt *draw)
+{
+    int g=draw->graphicsId;
+    p->creatureAttack=(float)(g==638 || g==868 || g==869);
+    p->sourceOituProfileMirror=(uint8_t)draw->mirrored;
+    if(g==636 || g==864 || g==865)p->sourceTrolinForm=DM1_TROLIN_PROFILE;
+    if(g==637 || g==866 || g==867)p->sourceTrolinForm=DM1_TROLIN_REAR;
+    /* At D1 the endpoints of G638's approaching club project
+     * about four rows beyond the source rectangle. */
+    if(g==638){
+        p->height*=66.0f/74.0f;
+        p->width*=74.0f/83.0f;
+    }
+}
+
+/* G0219:1645, F0115:5321–5331,5524–5533. G646 crosses both
+ * swords. G879 reflects the front even without the ACTIVE flip. */
+static inline void m11_dm1_pc34_armour_pose(Dm1ModernPrimitive *p,
+    const M11_Dm1CreatureHostPresentationReceipt *draw)
+{
+    int g=draw->graphicsId;
+    p->creatureAttack=(float)(g==646 || g==884 || g==885);
+    p->sourceOituProfileMirror=(uint8_t)draw->mirrored;
+    if(g==644 || g==880 || g==881)p->sourceArmourForm=DM1_ARMOUR_PROFILE;
+    if(g==645 || g==882 || g==883)p->sourceArmourForm=DM1_ARMOUR_REAR;
+    /* The toe and the high tip of the swords are closer
+     * than the cuirass. Fit those extremes at D1. */
+    if(g==643 || g==646){
+        float row=p->height/89.0f;
+        p->height-=row*(g==643?4.0f:5.0f);
+        p->previousY=p->y+=row*(g==643?2.0f:0.75f);
+    }
+}
+
+/* G0219:1639, F0115:5321–5331. Both profiles carry the shield
+ * ahead of the lead foot, including during a strike. */
+static inline void m11_dm1_pc34_skeleton_pose(Dm1ModernPrimitive *p,
+    const M11_Dm1CreatureHostPresentationReceipt *draw)
+{
+    int g=draw->graphicsId;
+    p->creatureAttack=(float)(g==622 || g==836 || g==837);
+    p->sourceOituProfileMirror=(uint8_t)draw->mirrored;
+    if(g==620 || g==832 || g==833)p->sourceSkeletonForm=DM1_SKELETON_PROFILE;
+    if(g==621 || g==834 || g==835)p->sourceSkeletonForm=DM1_SKELETON_REAR;
+}
+
+/* G0219:1631, F0115:5321-5331,5524-5533. The two profiles
+ * and the special D2 front use the indexed reflection. Only
+ * the three attack graphics extend the muzzle. */
+static inline void m11_dm1_pc34_pain_rat_pose(Dm1ModernPrimitive *p,
+    const M11_Dm1CreatureHostPresentationReceipt *draw)
+{
+    int g=draw->graphicsId;
+    p->sourceOituProfileMirror=(uint8_t)draw->mirrored;
+    p->creatureAttack=(float)(g==599 || g==790 || g==791);
+}
+
+/* G0219:1636, F0115:5321–5331. Both hands hold the club upright
+ * in profile even if ACTIVE has a strike. G811 has a special D2 flip. */
+static inline void m11_dm1_pc34_golem_pose(Dm1ModernPrimitive *p,
+    const M11_Dm1CreatureHostPresentationReceipt *draw,float depth)
+{
+    int g=draw->graphicsId;
+    p->creatureAttack=(float)(g==612 || g==816 || g==817);
+    p->sourceOituProfileMirror=(uint8_t)draw->mirrored;
+    if(g==610 || g==812 || g==813)p->sourceGolemForm=DM1_GOLEM_PROFILE;
+    if(g==611 || g==814 || g==815)p->sourceGolemForm=DM1_GOLEM_REAR;
+    /* The crown and toe both project ahead of the center. */
+    if(g==609 || g==610 || g==612){
+        float row=p->height/101.0f;
+        p->height-=row*(g==612?9.0f:7.0f);
+        if(g==610)p->previousY=p->y+=2.0f*row;
+    }else if((g==811 || g==817) && depth>0.0f && draw->destinationW==42 && draw->destinationH==66){
+        /* Bob's raised brow lies 5 of the 42 columns in front of
+         * the centre at rest and 7 on attack. Project both crowns
+         * to the first opaque row, including the G0223 shift. */
+        float top=p->y+0.5f*p->height;
+        float advance=(g==817?7.0f:5.0f)*(p->width/42.0f);
+        float correction=top*(advance/depth);
+        p->height-=correction;
+        p->previousY=p->y-=0.5f*correction;
+    }
+}
 
 /* ReDMCSB DUNGEON.C F0147:1303-1310 uses ACTIVE_GROUP directions
  * on the party map. DUNVIEW.C F0115:5222,5242-5244,5299,5321-5344
@@ -23,7 +186,16 @@ static inline const struct CreatureAIState_Compat *m11_dm1_pc34_single_active(
        group>=things->groupCount ||
        (things->groups[group].creatureType!=21 && things->groups[group].creatureType!=14 &&
         things->groups[group].creatureType!=13 && things->groups[group].creatureType!=24 &&
-        things->groups[group].creatureType!=10) ||
+        things->groups[group].creatureType!=10 &&
+        things->groups[group].creatureType!=DM1_CREATURE_RUSTER &&
+        things->groups[group].creatureType!=DM1_CREATURE_STONE_GOLEM &&
+        things->groups[group].creatureType!=DM1_CREATURE_SKELETON &&
+        things->groups[group].creatureType!=DM1_CREATURE_ANIMATED_ARMOUR &&
+        things->groups[group].creatureType!=DM1_CREATURE_MATERIALIZER &&
+        things->groups[group].creatureType!=DM1_CREATURE_LORD_CHAOS &&
+        things->groups[group].creatureType!=DM1_CREATURE_TROLIN &&
+        !m11_dm1_pc34_front_only(things->groups[group].creatureType) &&
+        things->groups[group].creatureType!=DM1_CREATURE_PAIN_RAT) ||
        things->groups[group].count || !things->groups[group].health[0] ||
        mapIndex!=state->world.partyMapIndex || mapIndex!=state->world.party.mapIndex ||
        state->world.creatureAICount<1 ||
@@ -75,20 +247,20 @@ typedef struct M11_Dm1VexirkMember {
 } M11_Dm1VexirkMember;
 
 /* F0145/F0147 (DUNGEON.C:1264-1310). Both the source viewport
- * and the lateral scene require the same live pair. Positive results
+ * and the lateral scene require a unique live owner. Positive results
  * are one-based ACTIVE slots, zero is unrelated, negative is stale. */
-static inline int m11_dm1_pc34_vexirk_pair_slot(const M11_GameViewState *s,
-    unsigned short thing,int map,int x,int y)
+static inline int m11_dm1_pc34_active_slot(const M11_GameViewState *s,
+    unsigned short thing,int map,int x,int y,int type,int members)
 {
     const struct DungeonThings_Compat *things=s->world.things;
     int index=THING_GET_INDEX(thing),owner=-1;
-    if(thing!=0x1049 || map!=8 || s->world.partyMapIndex!=map ||
-       s->world.party.mapIndex!=map ||
+    if(THING_GET_TYPE(thing)!=THING_TYPE_GROUP || (members!=1 && members!=2) ||
+       s->world.partyMapIndex!=map || s->world.party.mapIndex!=map ||
        !things || !things->groups || index>=things->groupCount ||
-       things->groups[index].creatureType!=14 || things->groups[index].count!=1)
+       things->groups[index].creatureType!=type || things->groups[index].count!=members-1)
         return 0;
     if(!things->groups[index].health[0] ||
-       !things->groups[index].health[1] ||
+       (members==2 && !things->groups[index].health[1]) ||
        s->world.creatureAICount>GAMEWORLD_CREATURE_AI_CAPACITY)return -1;
     for(int i=0;i<s->world.creatureAICount;i++){
         if(s->world.creatureAI[i].reserved0!=index)continue;
@@ -99,13 +271,21 @@ static inline int m11_dm1_pc34_vexirk_pair_slot(const M11_GameViewState *s,
        s->world.pc34ActiveGroupSourceSlotValid[owner]!=1)return -1;
     const struct CreatureAIState_Compat *active=&s->world.creatureAI[owner];
     int packed=s->world.pc34ActiveGroupDirections[owner];
-    if(active->creatureType!=14 || active->groupMapIndex!=map ||
+    if(active->creatureType!=type || active->groupMapIndex!=map ||
        active->groupMapX!=x || active->groupMapY!=y ||
        (unsigned)active->groupCells>255u ||
        (active->groupDirection!=packed && active->groupDirection!=(packed&3)))return -1;
+    if(members==1)return active->groupCells==0xff && !active->aspect[0] ? owner+1 : -1;
     if((active->groupCells&3)==((active->groupCells>>2)&3) ||
        ((active->aspect[0]|active->aspect[1])&0x3f))return -1;
     return owner+1;
+}
+
+static inline int m11_dm1_pc34_vexirk_pair_slot(const M11_GameViewState *s,
+    unsigned short thing,int map,int x,int y)
+{
+    if(thing!=0x1049 || map!=8)return 0;
+    return m11_dm1_pc34_active_slot(s,thing,map,x,y,14,2);
 }
 
 /* Zero leaves unrelated poses on their previous path. Negative rejects
@@ -236,8 +416,8 @@ static inline void m11_dm1_pc34_vexirk_unclip(Dm1ModernPrimitive *p,
     p->previousZ=p->z;
 }
 
-/* For a checked single creature the source-selected facing is already
- * the world-space mesh facing. Reject stale bitmap and flip receipts. */
+/* Validate the bitmap and flip against the live creature before
+ * selecting the world-space mesh facing. */
 static inline int m11_dm1_pc34_single_facing(const struct CreatureAIState_Compat *active,
     const M11_Dm1CreatureHostPresentationReceipt *draw,int partyDirection)
 {
@@ -248,13 +428,55 @@ static inline int m11_dm1_pc34_single_facing(const struct CreatureAIState_Compat
           active->creatureType,draw->depthIndex,facing,partyDirection,attacking,NULL)!=(unsigned)draw->graphicsId ||
        m11_dm1_pc34_single_mirror(active,partyDirection,draw->depthIndex)!=draw->mirrored)
         return -1;
+    /* Turning a front-only mesh perpendicular to the camera
+     * would reflect depth instead of the horizontal screen axis. */
+    if(m11_dm1_pc34_front_only(active->creatureType))return (partyDirection+2)&3;
     return facing;
+}
+
+/* C696 zones 3204 and 3269 put the D3 Armour and Golem crowns
+ * 34 and 38 source rows above the horizon. Both project above the
+ * ceiling at the square centre. Invert the source rect perspective,
+ * leaving 0.001 room units for depth precision. The projected centre
+ * must stay in the original square. A zero depth rejects the mesh. */
+static inline float m11_dm1_pc34_ceiling_depth(const M11_GameViewState *view,
+    const M11_Dm1CreatureHostPresentationReceipt *draw,const Dm1ModernCamera *camera,
+    float depth)
+{
+    int golem=draw->creatureType==DM1_CREATURE_STONE_GOLEM;
+    int d3=draw->depthIndex==2;
+    /* I34E DUNVIEW.C G0219:1698, F0115:5616-5627. C696 set 1
+     * puts the G914 crown 36 rows above the horizon at D3. */
+    int chaos=draw->creatureType==DM1_CREATURE_LORD_CHAOS;
+    int trolin=draw->creatureType==DM1_CREATURE_TROLIN;
+    int ghost=draw->creatureType==DM1_CREATURE_GHOST;
+    /* Before a party map transition Ghost and Chaos still use the stored
+     * GROUP projection. Only ACTIVE owns a corrected centre rectangle. */
+    if((ghost || chaos) && draw->sourceMapIndex!=view->world.partyMapIndex)return depth;
+    if(!(golem && (d3 || draw->depthIndex==1)) &&
+       !((draw->creatureType==DM1_CREATURE_ANIMATED_ARMOUR || trolin || ghost || chaos) && d3))return depth;
+    if(!m11_dm1_pc34_center_lane(view,draw->sourceMapX,draw->sourceMapY,
+                                 draw->depthIndex))return depth;
+    const struct CreatureAIState_Compat *actor=m11_dm1_pc34_single_active(view,
+        draw->groupThing,draw->sourceMapIndex,draw->sourceMapX,draw->sourceMapY);
+    int height=golem?(d3?44:66):39;
+    if(chaos)height=draw->graphicsId==916?41:42;
+    if(ghost)height=draw->graphicsId==808?40:36;
+    if(trolin)height=draw->graphicsId==864 || draw->graphicsId==868?32:36;
+    if(!actor || m11_dm1_pc34_single_facing(actor,draw,view->world.party.direction)<0 ||
+       depth!=draw->depthIndex+1 || draw->destinationW!=(d3?28:42) ||
+       draw->destinationH!=height)return 0.0f;
+    float rise=101.0f-draw->destinationY;
+    if(rise<=0.0f)return depth;
+    float focal=112.0f/tanf(camera->fieldOfViewRadians*0.5f);
+    float fitted=fminf(depth,0.499f*focal/rise);
+    return fitted>=depth-0.5f?fitted:0.0f;
 }
 
 /* ReDMCSB DUNVIEW.C G0219:1650, F0115:5314-5344 and STARTUP2.C
  * F0460:907-926. Only G664 and its derivatives lift the casting hand.
  * A latched attack must not change the side or rear silhouette. */
-static inline void m11_dm1_pc34_chaos_pose(Dm1ModernPrimitive *p,
+static inline void m11_dm1_pc34_chaos_pose(const M11_GameViewState *view,Dm1ModernPrimitive *p,
     const M11_Dm1CreatureHostPresentationReceipt *draw, float depth)
 {
     /* The hem extends about 80% of the fitted radius towards the
@@ -268,6 +490,11 @@ static inline void m11_dm1_pc34_chaos_pose(Dm1ModernPrimitive *p,
     /* The ragged edges are behind the projection plane from the
      * front and in front of it from the back. */
     p->width*=1.0f+(rear?-0.33f:0.36f)*scale;
+    /* At 4x the centred G917 and G916 mantles spanned only 146
+     * and 96 samples against the derived silhouettes' 168 and 112.
+     * Keep the D1 perspective and the side lanes unchanged. */
+    if((draw->graphicsId==917 || draw->graphicsId==916) &&
+       m11_dm1_pc34_center_lane(view,draw->sourceMapX,draw->sourceMapY,draw->depthIndex))p->width*=1.15f;
     p->height=top-bottom;
     p->previousY=p->y=0.5f*(top+bottom);
     p->sourceOituProfileMirror=(uint8_t)draw->mirrored;

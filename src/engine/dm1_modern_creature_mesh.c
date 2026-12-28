@@ -111,7 +111,7 @@ int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
   case 2:{
    /* G0219:1629, F0115:5314-5350. The white eye in G591 looks
     * right. During the map 9 turn F0147 already reports south while
-    * the GROUP image still shows the left-facing profile. Follow
+    * the GROUP image still shows the east-facing profile. Follow
     * the selected image through that turn, including its mirror. */
    static const int front[3]={590,775,774},side[3]={591,777,776},back[3]={592,779,778};
    if((unsigned)depthIndex>=3u)return -1;
@@ -140,7 +140,9 @@ int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
   case 23:profile=chaos;break;
   default:return facing;
  }
- int relative=(facing+4-partyFacing)&3;
+ /* F0115:5242,5529 subtracts the member from the camera direction.
+  * A northbound creature is on its left-facing profile viewed east. */
+ int relative=(partyFacing+4-facing)&3;
  if(!(relative&1))
   return graphicsId==profile[0]||graphicsId==profile[1]||graphicsId==profile[2]?-1:facing;
  if(depthIndex<0||depthIndex>2||graphicsId!=profile[depthIndex]||
@@ -157,7 +159,7 @@ static const unsigned char colors[27][6]={
  {133,141,156,102,107,116},{196,187,166,231,226,204},{29,25,26,148,55,26},
  {234,232,224,154,158,162},{20,157,31,18,216,231},{141,65,21,139,92,32},
  {158,43,123,136,59,32},{42,55,207,140,68,22},{215,148,33,255,223,46},
- {207,211,217,233,237,247},{227,134,6,255,213,25},{137,36,152,42,76,237},
+ {207,211,217,233,237,247},{227,134,6,255,213,25},{0,0,162,0,0,255},
  {225,118,12,23,188,11},{146,69,32,48,62,151},{73,73,73,146,146,146},
  {190,56,28,246,236,218},{224,224,224,182,182,182},{164,164,164,255,255,255}
 };
@@ -233,9 +235,9 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
  }
  if(t==20&&m==2){
   /* ReDMCSB VIDEODRV.C G8175:783, F8160:3543-3560.
-   * PC34 G651/G652 use deep blue and violet replacement colors 9/10
+   * PC34 G651/G652 use two deep blue replacement colors 9/10
    * on map 10, with saturated blue (14) and white (15) highlights. */
-  out->baseColor[0]=linear(26);out->baseColor[1]=linear(30);out->baseColor[2]=linear(139);
+  out->baseColor[0]=linear(0);out->baseColor[1]=linear(0);out->baseColor[2]=linear(130);
  }
  if(t==20&&m==3){
   out->baseColor[0]=0.89f;out->baseColor[1]=0.94f;out->baseColor[2]=1.0f;
@@ -617,10 +619,10 @@ static int build_pose(int t,float phase,float attack,int form,
     p->y+=wingBeat*fabsf(p->x-hinge);
    }
    if(t==19&&form==DM1_MATERIALIZER_SPARKS&&part->material==1){
-    /* Both G648 profiles show the front coil paths as sparks.
-     * Turn only the sparks into the side plane. The orb loses its
-     * front glint, and F0115 mirrors the opposite view by heading. */
-    float x=p->x;p->x=p->z;p->z=-x;
+    /* G648 shows the front coil paths as sparks. A quarter turn
+     * places those paths in the side plane. F0115:5242,5529 mirrors
+     * a westward profile seen from north. Keep the orb centred. */
+    float x=p->x;p->x=-p->z;p->z=x;
    }
    if(t==6){
     if(first+j>=SCREAMER_POINTS)goto fail;

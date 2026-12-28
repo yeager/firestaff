@@ -2,6 +2,7 @@
 #include "touch_click_zone_matrix_pc34_compat.h"
 
 #include <SDL3/SDL.h>
+#include "../src/engine/m11_dm1_hdr_display.h"
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -2136,7 +2137,152 @@ static void check_map_point_rejection_invariants(void) {
     CHECK(fbY == -456);
 }
 
+static void check_dm1_hdr_display(void)
+{
+    static const SDL_PixelFormat formats[]={SDL_PIXELFORMAT_RGBA32,SDL_PIXELFORMAT_RGBA64_FLOAT,
+                                            SDL_PIXELFORMAT_UNKNOWN};
+    SDL_PropertiesID props=SDL_CreateProperties();
+    CHECK(props!=0);
+    if (!props) return;
+    CHECK(!m11_hdr_native_fp16(props));
+    CHECK(SDL_SetPointerProperty(props,SDL_PROP_RENDERER_TEXTURE_FORMATS_POINTER,(void *)formats));
+    CHECK(m11_hdr_native_fp16(props));
+    CHECK(SDL_SetFloatProperty(props,SDL_PROP_RENDERER_HDR_HEADROOM_FLOAT,4));
+    CHECK(SDL_SetFloatProperty(props,SDL_PROP_RENDERER_SDR_WHITE_POINT_FLOAT,2.5f));
+    CHECK(SDL_SetBooleanProperty(props,SDL_PROP_RENDERER_HDR_ENABLED_BOOLEAN,true));
+    CHECK(!m11_hdr_headroom(props));
+    CHECK(SDL_SetNumberProperty(props,SDL_PROP_RENDERER_OUTPUT_COLORSPACE_NUMBER,SDL_COLORSPACE_SRGB_LINEAR));
+    CHECK(m11_hdr_headroom(props)==4);
+    CHECK(SDL_SetBooleanProperty(props,SDL_PROP_RENDERER_HDR_ENABLED_BOOLEAN,false));
+    CHECK(!m11_hdr_headroom(props));
+    CHECK(SDL_SetBooleanProperty(props,SDL_PROP_RENDERER_HDR_ENABLED_BOOLEAN,true));
+    CHECK(SDL_SetFloatProperty(props,SDL_PROP_RENDERER_HDR_HEADROOM_FLOAT,1));
+    CHECK(!m11_hdr_headroom(props));
+    CHECK(SDL_SetFloatProperty(props,SDL_PROP_RENDERER_HDR_HEADROOM_FLOAT,4));
+    CHECK(SDL_SetFloatProperty(props,SDL_PROP_RENDERER_SDR_WHITE_POINT_FLOAT,NAN));
+    CHECK(!m11_hdr_headroom(props));
+    SDL_DestroyProperties(props);
+
+    static uint8_t canvas[1280*800*4],owners[224*136];
+    static uint16_t half[1280*800*4];
+    static float scene[896*544*3];
+    /* Use separate owners for the scene, indexed art and a door overlay.
+     * Check both corners of the viewport and an exact scene/HUD boundary. */
+    memset(canvas,255,sizeof(canvas));
+    memset(owners,1,sizeof(owners));
+    owners[1]=0;
+    owners[2]=2;
+    canvas[1]=128;
+    scene[0]=4;
+    scene[1]=2;
+    scene[2]=1;
+    scene[(896*544-1)*3]=4;
+    CHECK(!m11_hdr_encode(canvas,owners,scene,NAN,4,100,half));
+    CHECK(!m11_hdr_encode(canvas,owners,scene,1,1,100,half));
+    CHECK(m11_hdr_encode(canvas,owners,scene,1,4,100,half));
+    float pixel[4]={0};
+    CHECK(SDL_ConvertPixelsAndColorspace(1,1,
+        SDL_PIXELFORMAT_RGBA64_FLOAT,SDL_COLORSPACE_SRGB_LINEAR,0,half,8,
+        SDL_PIXELFORMAT_RGBA128_FLOAT,SDL_COLORSPACE_SRGB_LINEAR,0,pixel,16));
+    CHECK(pixel[0]==1.0f && fabsf(pixel[1]-0.21586f)<0.001f && pixel[3]==1.0f);
+    const uint16_t *top=half+132*1280*4;
+    const uint16_t *bottom=half+(675*1280+895)*4;
+    /* A peak of four maps to 2.5, 1.25, 0.625 in binary16. */
+    CHECK(top[0]==0x4100 && top[1]==0x3d00 && top[2]==0x3900 && top[3]==0x3c00);
+    CHECK(top[-4*1280]==0x3c00 && !top[3*4] && top[4*4]==0x3c00 && top[8*4]==0x3c00);
+    CHECK(bottom[0]==0x4100 && bottom[4]==0x3c00 && bottom[1280*4]==0x3c00);
+    CHECK(m11_hdr_encode(canvas,NULL,scene,2,4,50,half));
+    CHECK(top[0]==0x4100 && !top[4*4] && half[0]<0x3c00 && half[3]==0x3c00);
+
+    CHECK(!M11_Render_Dm1HDRAvailable());
+    CHECK(!M11_Render_QueueDm1HDR(canvas,4,owners,scene,1));
+    M11_Render_SetBackendPreference(1);
+    CHECK(M11_Render_Init(640,400,M11_SCALE_FIT)==M11_RENDER_OK);
+    M11_Render_SetDm1ModernCanvasFit(1);
+    CHECK(!M11_Render_Dm1HDRAvailable());
+    CHECK(!M11_Render_QueueDm1HDR(canvas,4,owners,scene,1));
+    CHECK(M11_Render_PresentRGBA(canvas,1280,800)==M11_RENDER_OK);
+    int w,h;
+    const unsigned char *shot=M11_Render_GetPresentedRGBA(&w,&h);
+    CHECK(shot && w==1280 && h==800 && !memcmp(shot,canvas,sizeof(canvas)));
+    M11_Render_Shutdown();
+    M11_Render_SetBackendPreference(0);
+}
+
+static void check_dm1_hdr_side_display(void)
+{
+    /* The CPU fallback starts top-down. GL and the side texture store
+     * the bottom row first. Distinct corner colours pin both axes. */
+    float rgb[3*2*3]={4,2,1, 0,0,0, 0,1,0, 0,0,1, 0,0,0, 1,0,0};
+    uint16_t half[3*2*4];
+    Dm1ModernHdrPlane plane={half,6,3,2,4,50,0};
+    CHECK(m11_hdr_lateral_encode(&plane,rgb,2));
+    CHECK(!half[0] && !half[1] && half[2]==0x3c00 && half[3]==0x3c00);
+    CHECK(half[8]==0x3c00 && !half[9] && !half[10]);
+    CHECK(half[12]==0x4100 && half[13]==0x3d00 && half[14]==0x3900);
+    CHECK(!half[20] && half[21]==0x3c00 && !half[22]);
+    CHECK(!m11_hdr_lateral_encode(&plane,rgb,NAN));
+    plane.capacity--;
+    CHECK(!m11_hdr_lateral_encode(&plane,rgb,2));
+    plane.width=712*DM1_LATERAL_CPU_MAX_SCALE+1;
+    CHECK(!m11_hdr_lateral_encode(&plane,rgb,2));
+    CHECK(!M11_Render_AcquireDm1LateralHDR(2));
+    CHECK(!M11_Render_QueueDm1LateralHDR(&plane,1,rgb,2));
+}
+
+static void check_dm1_hdr_adaptive_display(void)
+{
+    /* A 6x scene on the 8x canvas exercises non-integer image expansion.
+     * Each source row and column has a unique, exactly testable marker. */
+    enum { S=8, R=6, W=320*S, H=200*S, SW=224*R, SH=136*R };
+    static uint8_t owners[224*136];
+    uint8_t *canvas=malloc(W*H*4u);
+    uint16_t *half=malloc(W*H*8u);
+    uint16_t *scene=malloc(SW*SH*8u);
+    CHECK(canvas && half && scene);
+    if (!canvas || !half || !scene) goto done;
+    memset(canvas,255,W*H*4u);
+    memset(owners,1,sizeof(owners));
+    owners[1]=0;
+    owners[2]=2;
+    for (int y=0;y<SH;y++) for (int x=0;x<SW;x++) {
+        uint16_t *pixel=scene+4*(y*SW+x);
+        pixel[0]=(uint16_t)(0x4000+x);
+        pixel[1]=(uint16_t)(0x4000+y);
+        pixel[2]=0;
+        pixel[3]=0x3c00;
+    }
+    scene[4*(SH-1)*SW+3]=0; /* Resolved wall edge */
+    Dm1ModernHdrPlane plane={scene,SW*SH,SW,SH,4,100,1};
+    CHECK(m11_hdr_overlay(canvas,S,owners,&plane,half));
+    for (int y=0;y<H;y++) for (int x=0;x<W;x++) {
+        int v=y-33*S;
+        int sx=(int)((x+0.5)*R/S),sy=(int)((v+0.5)*R/S);
+        int owned=v>=0 && v<136*S && x<224*S && (sx || sy) &&
+                  owners[(v/S)*224+x/S]==1;
+        const uint16_t *p=half+4*(y*W+x);
+        if (p[0]!=(owned?0x4000+sx:0x3c00) ||
+            p[1]!=(owned?0x4000+SH-1-sy:0x3c00) ||
+            p[2]!=(owned?0:0x3c00) || p[3]!=0x3c00) {
+            CHECK(0 && "HDR display sample or ownership mismatch");
+            goto done;
+        }
+    }
+    plane.capacity--;
+    CHECK(!m11_hdr_overlay(canvas,S,owners,&plane,half));
+    plane.capacity++;
+    plane.valid=0;
+    CHECK(!m11_hdr_overlay(canvas,S,owners,&plane,half));
+done:
+    free(scene);
+    free(canvas);
+    free(half);
+}
+
 int main(void) {
+    check_dm1_hdr_display();
+    check_dm1_hdr_adaptive_display();
+    check_dm1_hdr_side_display();
     check_rect(1920, 1080, M11_SCALE_STRETCH, 0, M11_DISPLAY_ASPECT_16_9,
                0, 0, 1920, 1080);
     check_rect(1920, 1080, M11_SCALE_STRETCH, 0, M11_DISPLAY_ASPECT_4_3,

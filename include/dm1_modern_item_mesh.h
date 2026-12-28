@@ -11,9 +11,21 @@ const DM1ModernItemImport *dm1_modern_item_import_checked(unsigned type,unsigned
 /* Floor-only meshes preserve the individual inventory and leader-cursor
  * icons when an item has only a floor model. */
 const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,unsigned subtype);
-/* Additional G518 rows use the floor mesh only. The two Aketons also
- * have independent inventory registrations. */
+/* G562 and G578 include the handle in their projected height. */
+#define DM1_MODERN_FLOOR_BOX_HEIGHT 11.4f
+/* G571 fills 32 px across its 34.170135-unit span. The item transform
+ * fits the XZ bounding circle, including the end trailing toward us. */
+#define DM1_MODERN_FLOOR_ROPE_DIAMETER 43.903156f
+#define DM1_MODERN_FLOOR_ROPE_WIDTH (32.0f*DM1_MODERN_FLOOR_ROPE_DIAMETER/34.170135f)
+#define DM1_MODERN_FLOOR_ROPE_HEIGHT 8.05f
+/* ReDMCSB DUNGEON.C G0237:183,185,187. The same G518 graphic
+ * covers thicker folded leggings and flat stockings. The Aketons
+ * also have independent inventory registrations. */
 #define DM1_MODERN_LOWER_MAIL_HEIGHT_RATIO 0.64f
+static inline float dm1_modern_lower_mail_height(unsigned subtype)
+{
+    return subtype==33u || subtype==35u ? 1.02f : DM1_MODERN_LOWER_MAIL_HEIGHT_RATIO;
+}
 static inline int dm1_modern_floor_mail_icon(unsigned subtype)
 {
     switch(subtype){

@@ -1,3 +1,136 @@
+## Modern HDR display
+
+[Opt-in linear output](docs/dm1/DM1_MODERN_HDR_DISPLAY.md) preserves
+scene highlights in FP16 while keeping interface colours at SDR white.
+The GPU returns a second linear image for adaptive progressive scenes.
+The map 8 Vexirk cast preserved highlights at 4×, 8× and 12× canvas
+scales with simulated headroom. CPU and GL side bands now preserve
+linear highlights on the map 0 test. Physical display validation
+remains open.
+
+## PC34 Dragon profiles from the west
+
+The [map 13 profile checks](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#dragon-profiles-from-the-west)
+cover the two orientations of G666, G925 and G924. Modern keeps
+the 3D Dragon visible while preserving G297 on the left wall and
+both floor items in the distant view.
+
+## PC34 centred Lord Chaos
+
+The [map 12 checks](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-lord-chaos-projection)
+cover 18 controlled D1–D3 views, including both casting hands. Original
+and Modern use the individual direction and aspect, the inclusive
+set 1 anchor and the native bitmap samples. Modern fits the D3 crown
+under the ceiling and widens the two distant profiles.
+
+## PC34 centred Black Flame
+
+The [map 12 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-black-flame-projection)
+matches six resting views against DOSBox-X. Original and Modern now
+follow the individual attack and reflection bits. The progressive
+tests verify the surviving plate pixels in all twelve views.
+
+## PC34 centred Ghost
+
+The [map 3 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-ghost-projection)
+covers the resting Ghost at D1–D3. Map 7 portal tests check both
+attack reflections against the field and the nearer wall. The new
+Bob shroud keeps the two Tripo eyes and narrows the arms and tail.
+D1 silhouette overlap rose from 13% to 34% at rest and from 15% to
+32% on attack.
+
+## PC34 centred Rockpile
+
+The [map 3 and map 2 comparisons](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-rockpile-projection)
+cover the resting stones at D1–D3. Controlled strikes show both
+lightning directions in Original and Modern. Two map 3 approaches
+also show both attack orientations during ordinary host idle ticks.
+
+## PC34 centred Water Elemental
+
+The [map 10 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-water-elemental-projection)
+covers each pool reflection at D1–D3. Controlled host strikes
+select the surge consistently in Original and Modern. The revised
+Bob model uses the map’s two deep blues. Its shallow fan raises
+the D1 silhouette overlap from 52% to 80%.
+
+## PC34 centred Trolin
+
+The [map 10 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-trolin-projection)
+covers four headings at D1–D3. Modern preserves the left wall
+ornament and renders the lone Trolin at all three distances.
+
+## PC34 centred Animated Armour
+
+The [map 11 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-animated-armour-projection)
+covers four headings at D1–D3 and both D1 fronts. Modern now shows
+the distant armour with its full helmet on the eastward approach.
+
+## PC34 centred Skeleton
+
+The [map 9 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-skeleton-projection)
+matches all four headings at D1–D3. The Skeleton uses the original
+D2 height and both sword swing reflections. Modern keeps the indexed
+actor in the two distant views with an inscription and floor item.
+
+## PC34 centred Stone Golem
+
+The [map 6 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-stone-golem-projection)
+covers all four headings at D1–D3. Original and Modern use the full-square
+anchor, reflected D2 front and per-creature swing selection.
+The revised G612 swing braces both legs and lifts the club over
+the left fist. At D2 the model’s crown reaches the first source
+row in all eight controlled poses. Modern keeps the full indexed
+Golem visible at D3, where placing
+the 3D model inside its source square cut off its head.
+
+## PC34 centred Pain Rat
+
+The Pain Rat uses the [original half-square anchors](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-pain-rat-projection)
+and scaled bitmaps. Original and Modern share the indexed projection.
+The mesh reflects the special D2 front and both profile orientations.
+
+## PC34 Ruster position and distance
+
+A centred Ruster uses the original profile height and derived scaling.
+[The controlled DOSBox-X comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-ruster-projection)
+covers four headings at each of three distances. The Original and
+Modern indexed views agree in all twelve cases.
+
+## PC34 creature profile direction
+
+The indexed viewport and Modern meshes now agree on which way a
+creature faces when viewed from the side. [A DOSBox-X comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md)
+checks the Ruster’s cyan fork against both original profile directions.
+CPU and OpenGL tests cover wall, floor, item and field occlusion.
+
+## Modern ultrawide Ruster turns
+
+A lone Ruster keeps its size as it turns between profile and rear views.
+[Map 8 tests](docs/dm1/DM1_MODERN_ULTRAWIDE.md#ruster-turns-in-the-side-bands)
+check both profile orientations and two different wall corners.
+
+## Modern ultrawide Demon profiles
+
+A lone Demon can appear in profile beside the central view. [Map 12
+tests](docs/dm1/DM1_MODERN_ULTRAWIDE.md#demon-profiles-in-the-side-bands)
+cover both mirror states, partial wall occlusion and rejection when the
+Demon moves level with the camera.
+
+## Modern ultrawide Rockpile and Ghost
+
+A lone Rockpile or Ghost can appear beside the central view on an
+unmarked corridor square. [PC34 map 3 tests](docs/dm1/DM1_MODERN_ULTRAWIDE.md#rockpile-and-ghost-in-the-side-bands)
+cover the Rockpile turning behind a wall and the Ghost entering the
+indexed viewport.
+
+## Modern ultrawide Screamers
+
+One standing Screamer or a northeast/northwest pair can appear in the
+side bands. Original PC34 map 1 tests cover independent facing, movement,
+wall and member occlusion, stale owners and the unchanged centre.
+See [side-band coverage](docs/dm1/DM1_MODERN_ULTRAWIDE.md#standing-screamers-in-the-side-bands).
+
 ## Launcher resolution choices for 32:9 displays
 
 The per-game selector now includes 3840×1080, 5120×1440 and 7680×2160.
@@ -13,6 +146,23 @@ and SDL readback tests cover 16:9, 21:9 and 32:9 dimensions. Original PC34
 CPU and OpenGL checks cover [stairs and a pit beyond the crop](docs/dm1/DM1_MODERN_ULTRAWIDE.md#terrain-outside-a-cropped-view).
 Objects and creatures still require full-width validation. A drawable
 resize drops the old crop before it can expose unverified columns.
+
+## Modern Corbamite
+
+The [map 8 Corbamite](docs/dm1/tripo-item-import.md#corbamite) now
+has a faceted body and nine separate cyan sparks. Native PC34 CPU
+and OpenGL checks covered the floor, pickup, leader cursor and backpack.
+The shared G573 floor model leaves Zokathra's icon 197 intact.
+
+## Modern Mummy attack step
+
+The [PC34 sole comparison](docs/dm1/tripo-creature-import.md#mummy-foot-placement)
+shows the trailing foot catching up in G616. Bob verified closed geometry
+at three attack weights. The mesh test checks both feet and the trailing
+calf and thigh rolls at each weight and both extremes of body sway.
+The first native PC34 torch encounter now reflects G819 on D2. CPU
+and OpenGL readbacks verify the mirrored step, the lead foot at D1
+and the even stance in the Modern strike.
 
 ## Modern Mummy anatomy and linen
 
@@ -466,8 +616,8 @@ follows G662 to the right before mirroring. G664 raises the cuff and
 claws across the chest. In controlled D1 views of map 12 group 0x105f,
 the modern and PC34 silhouettes overlapped by 85% from the front,
 83% during the attack, 77% from either side and 85% from the rear
-(intersection over union). CPU and OpenGL differed by at most one
-material-mask pixel at 896×544. The other Lords keep their shared robe.
+(intersection over union). CPU and OpenGL differed by at most two
+material-mask pixels at 896×544 in the updated D1 check. The other Lords keep their shared robe.
 
 ## Modern Lord Chaos materials
 
@@ -631,6 +781,18 @@ views of map 12 groups `0x1081` and `0x1082` retained their original
 source ownership masks with room lighting on and off. Two G617 views
 covered 2,023 pixels each and five G827 views covered 899 each.
 
+## PC34 FUSE visibility and Grey Lord handoff
+
+The F0444 champion screen no longer covers the I34 dungeon while
+F0445 is drawing. The [map 12 regression](tests/test_m11_dm1_modern_progressive_real.c)
+uses controlled cage positions and cooldowns with Halk. It invokes
+the Fluxcage and Fuse actions directly, then checks all 43 dungeon
+draws, their sound flushes, the 12 Chaos/Order switches and the
+phase 3 handoff. The first G670 still has visible cages. Modern
+admits the Grey Lord mesh on the last two draws after G0077 hides
+the remaining C050 fields. The focused CPU and OpenGL runs passed.
+This setup bypasses campaign travel, inventory and action menus.
+
 ## Modern Lord Order anatomy and clothing
 
 The [editable G669 model](assets-v2/creatures/modern3d/bob/README.md#lord-order-g669-and-grey-lord-g670)
@@ -659,6 +821,15 @@ material test checks that neither pair of eyes emits light. CPU and GL
 fixtures check both faces, Lord Order's blue shoulders and the Grey
 Lord's blue eyes, gold cuffs and gold hem. These are isolated front
 views. The fusion sequence was not exercised.
+
+## PC34 Couatl approach and retreat
+
+On [map 4](docs/dm1/modern_couatl_bite.md#active-approach-and-retreat-on-map-4),
+Halk approached a turning Couatl through G840, G841 and G624, then
+retreated from G626 to G845. The controlled G844 camera used the
+same live bite. All six CPU and OpenGL masks agreed. The centred
+single creature uses PC34 scaling, offsets and inclusive bottom
+coordinates. Both Modern presenters share the profile and bite fit.
 
 ## Modern Couatl flight and bite
 
@@ -945,6 +1116,18 @@ Both Modern renderers follow the green streaks above the feet in
 PC34 G635–G638. Ten map 2 views and a controlled front and strike
 comparison at (1,15) facing south retained the same native ownership
 masks. Only the legs changed in the two controlled views.
+
+## PC34 Materializer at three distances
+
+On map 11, group 0x1084 at (16,22) presented five controlled views
+from (15,22) facing east and (16,24) and (16,25) facing north. The
+centred single member now follows its active direction and attack
+aspect even when the group record and global cue disagree. F0675
+scaling gives 42×55 at D2 and 28×36 at D3. The source profiles
+retain 138 and 54 samples, the rear cores 29 and 10. Modern fits
+the existing spark and core meshes to these views. The focused
+native PC34 replay passed all 15 poses on CPU and OpenGL, with
+at most one differing material pixel per 896×544 frame.
 
 ## Modern Materializer coils and sparks
 
@@ -13063,12 +13246,18 @@ reviewed-pack gate and V2.1 fallback. This admission does not establish full
 
 ## Modern braided rope
 
-PC34 G571 uses a Bob-authored three-strand rope with source-bound placement.
-Focused source, inventory and CPU/OpenGL projection checks cover the model.
+The PC34 G571 floor rope has three closed, twisted strands, an open
+coil and a trailing end. Icon 136 still uses the compact coil. Both Bob
+exports reproduced byte for byte. On map 8 at (17,1) facing west, Thing
+0x68ab draws at (133,133) with 261 opaque pixels in a 27 × 13 rectangle.
+At 4× the new silhouette overlapped the original by 77.94% (intersection
+over union), up from 38.17%. The CPU and OpenGL material masks agreed on
+all 4,034 rope samples. Focused checks covered the source identity,
+ground contact, mirroring, clipping and tilted inventory pose.
 
 ## Modern box and source controls
 
-G562 uses a Bob-authored green enamel and brass box with a faceted crystal.
+The green inventory box keeps its enamel and brass finish and faceted crystal.
 PC34 Modern preserves opaque front mirror and portrait writes and retains
 native controls when no reviewed HUD pack is installed. Original-media
 progressive CPU/OpenGL checks cover 164 frames. Other objects still require
@@ -13357,21 +13546,24 @@ probed views retained source presentation. The bow and two teeth are
 interpretations of the small source graphics. These probes do not
 establish every key placement or inventory pixel parity.
 
-## Modern PC34 blue magical box
+## Modern PC34 magical boxes
 
-Junk row 42 requires icon 132 and the 15×13 G578 floor graphic in
-zone 2500. Its source mask matches G562, including the two shadow
-columns. The blue variant shares the green box body and replaces its
-gem and setting with a beveled cross clasp modeled in Bob. The clasp
-depth is an interpretation of the original white cross. Inventory and
-leader cursor retain icon 132.
+The [floor cases](tools/bob/README.md#pc34-g562-and-g578-magical-boxes)
+share a curved handle, lid joint and bevelled enamel body. G562 carries
+a gold stem on the front and G578 carries a silver cross. The two
+shadow columns stay outside the sculpt. Inventory and cursor registration
+are unchanged. Bob 1.3.1 reported seven watertight groups. The floor
+and inventory exports reproduced byte for byte.
 
-Both Bob exports reproduced byte for byte. Bob reported a watertight
-clasp with no non-manifold edges. Focused source and CPU/OpenGL tests
-covered both finishes, mirroring, clipping and placement. Original-media
-probes on both renderers showed the blue box at map 1 (15,31) from
-(14,30,S), (14,31,E) and (15,30,S), and the green box from map 6
-(4,14,S). Other sampled views retained source presentation.
+Focused original-media checks compared the projected PC34 alpha mask
+with the CPU material mask at 4× scale. The table gives intersection
+over union. CPU and OpenGL agreed on every item sample in these views.
+
+| Map and camera | Graphic | Previous | Updated |
+| --- | --- | ---: | ---: |
+| 6 (4,14,S) | G562 | 62.0% | 86.3% |
+| 1 (14,31,E) | G578 mirrored | 62.3% | 88.5% |
+| 1 (15,30,S) | G578 | 61.7% | 88.6% |
 
 ## Modern PC34 Gem of Ages and Ekkhard Cross
 
@@ -13390,36 +13582,39 @@ map 1 (15,31) in memory. Both renderers showed all three from
 
 ## Modern PC34 Rabbit Foot
 
-Junk row 46 requires icon 137 and G572 in C2500 row 8 (D1C). The
-16×7 graphic occupies columns 2–11. The Bob model interprets the
-pale and brown regions as a paw with three toes, a leather binding
-and a loop. The inventory and cursor retain their original icon.
-Bob reported no open or non-manifold edges. The export reproduced
-544 vertices and 1,068 triangles, and both magical box exports remained
-byte-identical after sharing the exporter.
+Junk row 46 requires icon 137 and G572 in C2500 row 8 (D1C).
+The 16 × 7 image uses white and light grey fur with a yellow tip.
+G46 icon 137 shows a ring and cap. The Bob model has a raised arch,
+four toes and a fluted gold binding. All seven solids are closed.
+Both the toes and the cap touch the ground. The export reproduced
+1,536 vertices and 3,048 triangles byte for byte.
 
-Focused identity, support, mirror, clipping and CPU/OpenGL tests passed.
-Original-media probes showed the mesh on both renderers from map 2
-(24,3,S) and map 4 (6,27,W). An earlier side view hid the paw and
-a distant view exposed a patch of mismatched floor. Keep the original
-sprite outside D1C. All six sampled CPU fallback frames matched the
-pre-change output byte for byte.
+Both original drops project to 12 opaque pixels in a 10 × 4 rectangle.
+At 4× the silhouette overlap (intersection over union) improved from
+46.40% to 74.07% for Thing 0xa8b5 on map 2 (24,3,S) and from 45.30%
+to 70.13% for Thing 0x282b on map 4 (6,27,W). CPU and OpenGL agreed
+on all 184 and 201 paw samples respectively. The second view also
+includes coins. Focused checks covered the two finishes, mirroring,
+clipping and ground contact. Other rows, inventory and leader cursor
+retain their original images.
 
 ## Modern PC34 Magnifier
 
 Junk row 50 requires icon 193 and the 17×9 G577 floor graphic in
 C2500 row 8 (D1C). Inventory and cursor retain the original icon.
-The Bob model has a silver handle, rim and convex blue lens. The
-cyan streak follows the original pixels as a fixed tint. The lens
-is opaque and does not magnify the floor.
+The Bob model has a fluted silver handle, a raised bezel and a blue
+lens with a cyan reflection. The lens is opaque and does not magnify
+the floor. The three closed solids reproduced byte for byte. The handle
+and the rim touch the floor at 97 metal vertices.
 
-Bob reported no open or non-manifold edges. Both item exports reproduced
-byte for byte. The Rabbit Foot and Magnifier now share the mesh adapter
-and the CPU/OpenGL tests for surface color, clipping and contact.
-Source tests checked identity, dimensions, row, mirroring and support.
-Original media showed the Magnifier at map 9 (18,3) from (17,3,E) on
-both renderers. All three other sampled views and all eight Rabbit Foot
-views per renderer matched the pre-change frames byte for byte.
+On map 9 (17,3,E), the original Thing 0xa912 projects to 30 opaque
+pixels in an 11 × 6 rectangle starting at (136,125). At 4× the new
+silhouette overlaps the source by 81.84% (intersection over union),
+up from 42.14%. CPU and OpenGL agreed on all 431 material samples.
+Tests also covered the blue glass, cyan streak, mirror and clipping.
+Six other views including the opposite D1C fallback, both Rabbit Foot
+locations and the map 8 rope matched the previous frames byte for byte
+on both renderers.
 
 ## Modern PC34 Foot Plate
 
@@ -13603,29 +13798,36 @@ G521 at 55 × 26. The decoded and raw armour subtypes 40, 45 and 50 must
 agree with inventory icons 93, 94 and 95 respectively. Other views keep
 the source presentation. Inventory, cursor and gameplay stay unchanged.
 
-Bob produced 1,780 vertices and 3,552 triangles. The item identity check
-and CPU and OpenGL item and greaves tests passed. In an original PC34
-media probe on map 11 facing west at (24,28), both renderers admitted
-Thing 0x1868 at (124,114) in a 36 × 17 rectangle. The farther view and
-the sampled map 9 views retained the original presentation. Only the
-map 11 close view was visually checked in a live dungeon.
+The [Bob model](tools/bob/README.md#pc34-g521-leg-plates) has domed knee
+guards, rolled edges, flutes and an attached leather loop. Both plates
+share a floor plane. A controlled original PC34 check faces west at
+(24,28) on map 11. Thing 0x1868, the Poleyn of Darc, owns 377 pixels at
+(124,114) in a 36 × 17 rectangle. Silhouette intersection over union
+increased from 38.1% to 76.5%. CPU and OpenGL agreed on all 6,491 item
+samples at 896 × 544. Focused checks covered the three source identities,
+both mirrored placements, projected contacts and varying roughness.
+Only the Poleyn of Darc was visually checked in the dungeon.
 
 ## PC34 G506 elven clothing on Modern floors
 
-The Elven Doublet and Elven Huke use one folded Bob model on C2500
-floors. PC34 armour rows 13 and 14 require matching raw data and
-icons 71 and 87 respectively. Both retain their original inventory
-and cursor icons. The 64 × 16 graphic uses two greens, a dark seam,
-yellow dashes and three red marks.
+The [folded Bob model](tools/bob/README.md#pc34-g506-elven-clothing)
+uses a turned front flap, four red studs and five yellow stitches.
+PC34 armour rows 13 and 14 retain icons 71 and 87. In the nearest
+centre view, a single G506 drop requires a complete G78 floor underlay
+and the original C2500 row 11 rectangle.
 
-Bob validated the four material groups and reproduced the 2,195
-vertices and 3,130 triangles. The item identity check and the CPU and
-OpenGL item and robe tests passed. In a controlled original-media probe
-on map 2, the Huke at (19,4) kept its source presentation. A pointer
-pickup and drop at (20,4) moved Thing 0x184b to cell 1 as 0x584b.
-Both renderers accepted four of eight sampled views after the drop.
-The other four retained the original presentation. Only the Huke was
-visually reviewed in the dungeon.
+Controlled original-media checks covered both near cells in the Hall
+with Syra’s Doublet, Linflas’s Doublet and Huke, and the Huke picked
+up on map 2 at (19,4). The original map 2 placement retained the
+indexed image. All eight drops verified the 638 native writes, red
+and yellow details and rejection of a stale armour subtype. CPU and
+OpenGL agreed on the item masks. Silhouette intersection over union
+was 87.1% left and 85.5% right, compared with about 57% for the prior
+model with the same drop eligibility enabled for comparison.
+
+A separate controlled drop at (20,4) on map 2 gave 75.7% and 75.8%
+in the eastward and northward D1C views. These checks used native
+pointer input and controlled camera placements.
 
 ## PC34 G518 mail in the nearest center floor view
 
@@ -13646,6 +13848,17 @@ agreed on all 20 sampled item receipts and eight after the drop.
 The map 6 probe did not expose a Flamebain receipt. Its shirt fit
 was checked in the focused render test.
 
+The revised [Bob leggings](tools/bob/README.md#pc34-g518-mail)
+have 13 closed components, 3,965 vertices after UV splits and 5,054
+triangles. The iron and mithral variants share the folds and use
+different finishes. Hosen reproduced byte for byte. In controlled
+PC34 views, the projected G518 silhouette overlap rose from 36.6% to
+82.9% for Leg Mail on map 3 at (3,23,W) and from 35.6% to 84.6% for
+Mithral Mail on map 5 at (18,27,E). CPU and OpenGL coverage agreed
+in both views and at (26,29,E) on map 4. The latter comparison covers
+the whole pile, whose overlapping items cannot be measured separately
+by material ID.
+
 ## Modern Screamer Tripo transfer
 
 Recovered the private G603 study and sampled 90,116 positions and UVs.
@@ -13659,3 +13872,10 @@ the original 2,014-pixel ownership mask in both renderers. The CPU
 showed 678 green and 533 root samples. OpenGL showed 678 and 535.
 G604 was checked against the indexed image and in the strike fixture.
 The study has no motion and its side depth was inferred from Bob.
+## PC34 Dragon cast with the Modern mesh
+
+The map 13 Dragon retains its mesh during the G668 cast. The following
+C14 fireball keeps its native projected pixels over the relit scene.
+The controlled original-media replay checks the cast latch, draw order,
+projectile ownership and exact 4× fireball output on CPU and OpenGL.
+Other projectile poses remain subject to the existing fallback.

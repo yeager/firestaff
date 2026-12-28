@@ -35,3 +35,28 @@ Both backends produced the same material masks for those five views
 and the following two bite frames. The distant front and rear checks
 cover source ownership and wing colors. The profile's lower loop and
 wing tips remain visibly different from the source.
+
+## Active approach and retreat on map 4
+
+Halk enters at (28,19) facing north. Group 0x102d stays under the
+native simulation throughout. After one idle tick, step forward,
+wait one tick, then step forward again. Wait until tick 11 and step
+back on the first G626 bite. The attack ends before the next legal
+backward step on this route. The last row uses a controlled camera
+at (28,19) on the same tick as G845, without editing the attacker.
+The tick numbers count from the controlled map entry.
+
+| Tick | View | Indexed size | Source pixels | Mask IoU |
+| ---: | --- | ---: | ---: | ---: |
+| 1 | G840 profile | 49×40 | 683 | 53.8% |
+| 2 | G841 profile | 73×61 | 1,510 | 56.1% |
+| 4 | G624 profile | 112×93 | 3,546 | 54.5% |
+| 11 | G626 bite | 64×90 | 2,557 | 74.0% |
+| 12 | G845 bite | 42×59 | 1,093 | 73.9% |
+| 12 | G844 controlled bite | 28×39 | 493 | 71.9% |
+
+The six CPU and OpenGL material masks agreed at 896×544. The
+centred active creature uses I34E G0219 set 1, the F0115 offsets
+and F0675 scaling. Existing off-map checks use stored GROUP records
+and have different ownership counts. These measurements use the
+native engine and local PC34 data. Retail timing remains unverified.

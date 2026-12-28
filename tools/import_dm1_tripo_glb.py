@@ -789,6 +789,14 @@ def pose_mummy(data, indices, seams):
         c, s = np.cos(a), np.sin(a)
         return points @ np.array([[c, s], [-s, c]])
 
+    def advance(points, distance):
+        # PC34 G613/G616: one sole moves from row 76 to 81. Keep the
+        # foot rigid and blend the step through the calf into the thigh.
+        # Apply the same depth shear to the body and its separate linen.
+        u = np.clip((points[:, 1]-.15)/.60, 0, 1)
+        reach = np.where(points[:, 0] > 0, distance, 0.)
+        return reach*(1-u*u*(3-2*u)), -reach*6*u*(1-u)/.60
+
     def pose(guides):
         p = guides["shoulder"]
         e, wrist = guides["bind_elbow"], guides["bind_wrist"]
@@ -816,6 +824,7 @@ def pose_mummy(data, indices, seams):
         out[:, 2] += np.sign(x)*(leg*guides["ankle"][1]+knee*guides["knee"][1])
         out[:, 0] *= 1 + .085*(1-arm)*ramp(.18, .64, y)*ramp(1.50, 1.32, y)
         out[:, 2] += ramp(1.09, 1.78, y)*guides["crown"][1]
+        out[:, 2] += advance(out, guides["far_step"][1])[0]
         return out
 
     rest, strike, wraps = {}, {}, []
@@ -871,6 +880,15 @@ def pose_mummy(data, indices, seams):
         radial = rim-rim.mean(axis=1, keepdims=True)
         radial[:, :, 1] = 0
         block[:, 3:6] = normalized(.48*block[:, 3:6] + .52*normalized(radial.reshape(-1, 3)))
+        # Inverse transpose of z += advance(y) for the rolled edges.
+        dz, slope = advance(block, strike["far_step"][1])
+        turned = block[:, 3:6].copy()
+        turned[:, 1] -= slope*turned[:, 2]
+        turned = normalized(turned)
+        change = np.zeros((len(block), 6))
+        change[:, 2] = dz
+        change[:, 3:] = turned-block[:, 3:6]
+        motion = np.vstack((motion, np.rint(change*8192).astype(int)))
         block[:, 8] = .95
         block[:, 10:13] = np.repeat([.33, .85, .65, .40], n)[:, None]*[1, .972, .910]
         indices.extend((triangles+len(data)).tolist())
@@ -979,67 +997,43 @@ def combine_ruster(data, indices, materials, seams):
 
 
 def combine_ghost(data, indices, materials, seams):
-    """Give the G607 trails depth and sweep them around the raised G608 claws."""
-    def ramp(v, low, high):
-        t = np.clip((v-low)/(high-low), 0, 1)
-        return t*t*(3-2*t)
-
-    x, y, z = data[:, :3].T.copy()
+    """Keep both Tripo eyes inside the open, articulated G607/G608 shroud."""
+    x, y, z = data[:, :3].T
     eyes = (data[:, 10] > .3) & (y > 1.5) & (np.abs(x) < .255)
     require(eyes.sum() == 193 and len(indices) == 4496*3 and list(materials) == [0],
             "unexpected Ghost geometry")
-    # The seven loose hand fragments in G607 flatten into a loop when
-    # raised. Replace only components entirely inside that region. Keep
-    # both original eye meshes and the long trails up to the wrists.
+    # The long Tripo trails cut across the Bob arms and double the outline.
+    # Retain both complete eye shells. Bob owns the silhouette in both poses.
     faces = np.array(indices).reshape(-1, 3)
-    outside = (abs(x) < .31) | (y < .645) | (y > 1.035)
-    keep = connected_vertices(faces, outside, np.ones(len(data), bool))
-    used, remap = np.unique(faces[keep[faces].all(axis=1)], return_inverse=True)
-    require(len(used) == len(data)-352 and remap.size == 3820*3,
-            "unexpected G607 finger fragments")
+    require(np.array_equal(eyes[faces].any(axis=1), eyes[faces].all(axis=1)),
+            "Ghost eyes joined to shroud")
+    used, remap = np.unique(faces[eyes[faces].all(axis=1)], return_inverse=True)
+    require(len(used) == 193, "incomplete G607 eyes")
+    data = data[used]
     indices[:] = remap.ravel().tolist()
-    data, eyes = data[used], eyes[used]
-    x, y, z = data[:, :3].T.copy()
-    materials[0] = (0, np.array([.011, .30, .009]))
+    seams.clear()
+    materials[0] = (0, np.array([.008, .40, .006]))
     materials["eyes"] = (1, np.array([1.51, .008, .001]))
-    materials["shroud"] = (2, np.array([.0004, .062, .002]))
+    materials["shroud"] = (2, np.array([.0004, .076, .002]))
     materials["mouth"] = (3, np.array([.031, .57, .009]))
-    data[eyes, 9] = 1
-    data[eyes, 10:13] *= [1, .13, .8]
-    glint = eyes & (z > .057) & (abs(y-1.642) < .012) & (abs(abs(x-.053)-.133) < .015)
+    x, y, z = data[:, :3].T.copy()
+    data[:, 9] = 1
+    data[:, 10:13] *= [1, .13, .8]
+    glint = (z > .057) & (abs(y-1.642) < .012) & (abs(abs(x-.053)-.133) < .015)
     data[glint, 9] = 3
     data[glint, 10:13] = [1, .53, .27]
-    data[~eyes, 10:13] *= [.17, .61, .65]
     data[:, 8] = .2 + .65*data[:, 8]
     data[:, 13] *= .14
-    # Welded points carry the new poses' normals and averaged atlas color.
-    seams.clear()
-
-    # Bring the eyes forward and curl each trail around the open shroud.
-    head = ramp(y, 1.3, 1.745)
-    ext = ramp(abs(x), .22, .47)
-    data[:, 0] -= head*.051
-    data[:, 2] = z + .143*(1-ext) + .09*np.sin(4*y) - .133*np.cos(6*x+4*y)
-    data[eyes, :3] = np.column_stack((x[eyes]-.053, y[eyes]-.014, z[eyes]*.69+.207))
     # Round off the long triangular tips of the single-view eye sockets.
-    pivot = np.column_stack((np.sign(x[eyes]-.053)*.132,
-                             np.full(eyes.sum(), 1.62), np.full(eyes.sum(), .207)))
-    data[eyes, :3] = pivot+normalized(data[eyes, :3]-pivot)*[.051, .059, .048]
+    side = np.sign(x-.053)
+    radial = normalized(np.column_stack((x-.053-side*.132, y-1.634, z*.69)))
+    data[:, :3] = radial*[.050, .052, .048] + [.028, 1.605, .151]
+    data[:, 0] += .127*side
     data[:, 3:6] = normalized(.79*area_normals(data[:, :3], indices) + .21*data[:, 3:6])
-
-    # Keep the outer trails with the wrists as they rise in G608.
-    # The eyes and hood drop together.
-    strike = data[:, :3].copy()
-    arms = ramp(abs(x), .256, .48)*ramp(y, .4, .68)
-    strike[:, 1] -= .201*head
-    strike[eyes, 1] = data[eyes, 1] - .19
-    strike[:, 1] += arms*(.858*np.exp(-((y-.877)/.367)**2) - .311*ramp(y, 1.13, 1.47))
-    strike[:, 2] += arms*(.24 - .17*ramp(y, .866, 1.32))
-    # G608 bends the lower shroud left before the tail streams right.
-    strike[:, 0] += .35*(1-ramp(y, 0, .28))-.185*(1-ramp(y, .28, .75))
-    strike[:, 0] -= np.sign(x)*arms*.175*(1-ramp(y, .631, .95))
-    strike[:, 0] -= x*.102*arms*ramp(y, .898, 1.55)
-    motion = [strike - data[:, :3]]
+    # G608 raises the hands, keeping the eyes at the same screen height
+    # within a taller frame. They close in by one column on each side.
+    motion = [np.column_stack((-.034-.014*side, np.full(len(data), -.19),
+                               np.full(len(data), -.098)))]
     for part, block, triangles, delta in bob_detail_parts("08-ghost.pipe"):
         block[:, 8] = .25
         block[:, 9] = 3 if part == "mouth" else 2
@@ -1048,12 +1042,14 @@ def combine_ghost(data, indices, materials, seams):
             # Alternating bright and dim strips follow G607's broken outline.
             x0, y0, z0 = block[:, :3].T
             edge = np.sin(28*y0+37*x0-19*z0)
-            block[edge > -.14, 9] = 0
+            # Even the distant G808 fingers must remain visible overhead.
+            if part.startswith("finger"):
+                block[:, 9] = 0
+            else:
+                block[edge > -.14, 9] = 0
             block[:, 10:13] *= (.79+.42*edge[:, None])
         elif part.startswith("wisp"):
             block[block[:, 1] < .69, 9] = 0
-        elif part.startswith("tail"):
-            block[block[:, 1] < .175, 9] = 0
         indices.extend((triangles+len(data)).tolist())
         data = np.vstack((data, block))
         motion.append(delta)
@@ -1824,7 +1820,7 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
         options.append("Black Flame with Bob tongues, coals and sparks")
     if ghost:
         data, moving = combine_ghost(data, indices, materials, seams)
-        options.append("G607-G608 Ghost with Bob shroud, hooked fingers, drifting tail and opening mouth")
+        options.append("G607-G608 Ghost with Tripo eyes and articulated Bob shroud")
     if rockpile:
         data, moving = combine_rockpile(data, indices, materials, seams)
         options.append("G605-G606 Rockpile with reduced 2224-triangle core, articulated Bob stones, "
@@ -1973,7 +1969,7 @@ def main():
     parser.add_argument("--black-flame", action="store_true",
                         help="combine the reviewed Black Flame with Bob tongues and sparks")
     parser.add_argument("--ghost", action="store_true",
-                        help="fit the reviewed Ghost trails to the animated Bob shroud")
+                        help="fit the reviewed Ghost eyes to the animated Bob shroud")
     parser.add_argument("--rockpile", action="store_true",
                         help="combine the reviewed Rockpile with Bob's modeled rubble and lightning")
     parser.add_argument("--swamp-slime", action="store_true",

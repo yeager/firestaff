@@ -371,8 +371,21 @@ def bake(directory):
         if not rest or rest.keys() != low.keys() or rest.keys() != high.keys() or rest.keys() != strike.keys():
             raise ValueError(f"{path}: mismatched gait parts")
         if path.name.startswith("14-"):
+            if list(rest)[0] != "light_eyes" or len(rest["light_eyes"][0]) != 84:
+                raise ValueError(f"{path}: check the Vexirk eye focus range")
             visibility = [vexirk_visibility(pose) for pose in (rest, strike)]
             eye_light = vexirk_eye_light(strike)
+        eye_ranges = {16: (544, 628), 22: (1104, 1188), 23: (2698, 2782),
+                      25: (1435, 1519), 26: (1778, 1862)}
+        creature = int(path.name[:2])
+        if creature in eye_ranges:
+            offset = 0
+            for name, (vertices, _) in rest.items():
+                if name == "light_eyes" and (offset, offset + len(vertices)) != eye_ranges[creature]:
+                    raise ValueError(f"{path}: check the eye focus range")
+                offset += len(vertices)
+            if "light_eyes" not in rest:
+                raise ValueError(f"{path}: missing eye focus part")
         if path.name.startswith(("09-", "12-", "13-", "16-", "18-", "24-", "25-", "26-")):
             # dm1_creature_vertex_material uses these boundaries for
             # scales, leg streaks, exposed skin, lips and embroidered borders.
@@ -513,7 +526,7 @@ def color_scene(script, creature):
     if creature == 18:
         palette.update(light="ffda34", hilt="6e4222")
     if creature == 20:
-        palette.update(dark="1a1e8b", light="f2f8ff")
+        palette.update(dark="000082", light="f2f8ff")
     if creature == 21:
         palette.update(dark="100a0d", light="f5f8ff")
     if creature == 22:

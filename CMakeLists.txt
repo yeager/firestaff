@@ -104,16 +104,6 @@ add_custom_target(firestaff_gettext_catalogs ALL
 include(CTest)
 
 if(BUILD_TESTING)
-    add_executable(test_modern_hdr_output tests/test_modern_hdr_output.c)
-    target_include_directories(test_modern_hdr_output PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    if(NOT WIN32)
-        target_link_libraries(test_modern_hdr_output PRIVATE m)
-    endif()
-    add_test(NAME modern_hdr_output COMMAND test_modern_hdr_output)
-endif()
-
-
-if(BUILD_TESTING)
     add_executable(test_dm2_v22_door_mesh tests/test_dm2_v22_door_mesh.c
         src/dm2/dm2_v22_door_mesh.c)
     target_include_directories(test_dm2_v22_door_mesh PRIVATE include)
@@ -83611,4 +83601,13 @@ if(FIRESTAFF_BUILD_CSB_MODERN_POSE_PROBE)
             -Wall -Wextra -ffunction-sections -fdata-sections)
         target_link_options(csb_modern_wide_pose PRIVATE -Wl,--gc-sections)
     endif()
+endif()
+
+if(BUILD_TESTING)
+    add_executable(test_dm1_modern_hdr10 tests/test_dm1_modern_hdr10.c)
+    target_include_directories(test_dm1_modern_hdr10 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    if(NOT WIN32)
+        target_link_libraries(test_dm1_modern_hdr10 PRIVATE m)
+    endif()
+    add_test(NAME dm1_modern_hdr10 COMMAND test_dm1_modern_hdr10)
 endif()

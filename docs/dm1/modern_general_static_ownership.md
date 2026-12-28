@@ -430,11 +430,11 @@ output sample of the field, including the covered creature pixels.
 | Tick | Image | Field pixels | Intersections | OpenGL history |
 | --- | --- | ---: | ---: | --- |
 | 0 | G806 | 715 | 8 | Start |
-| 1 | G807 | 1,611 | 16 | Party step |
-| 2 | G807 | 1,612 | 22 | Reused |
-| 3 | G607 | 1,607 | 38 | Ghost step |
-| 16 | G807 | 709 | 18 | Party step |
-| 17 | G807 | 716 | 26 | Reused |
+| 1 | G807 | 1,611 | 9 | Party step |
+| 2 | G807 | 1,612 | 20 | Reused |
+| 3 | G607 | 1,607 | 34 | Ghost step |
+| 16 | G807 | 709 | 8 | Party step |
+| 17 | G807 | 716 | 18 | Reused |
 
 This fixture exercises the native input and simulation after camera
 placement. It does not establish a campaign route to map 7.
@@ -510,13 +510,14 @@ No group, plate or portal is repositioned.
 | --- | ---: | ---: | ---: | ---: |
 | Left | 1 | 27 | 0 | 0 |
 | Right | 1 | 38 | 0 | 35 |
-| Centre | 3 | 41 | 0 | 43 |
-| G607 and G607 | 81 | 34 | 37 | 37 |
-| G607 and G607 | 85 | 35 | 28 | 37 |
-| G807 and G607 | 93 | 13 | 21 | 37 |
+| Centre | 3 | 35 | 0 | 43 |
+| G607 and G608 | 81 | 35 | 53 | 37 |
+| G607 and G607 | 85 | 36 | 31 | 37 |
+| G807 and G607 | 93 | 14 | 23 | 37 |
 
 CPU and OpenGL matched the reconstructed F0115 order, every final
-field sample and every visible plate sample. A separate live
+field sample and every visible plate sample. Before the centred Ghost
+correction, a separate live
 presentation replay cut OpenGL history when Ghost 64 arrived at tick
 81. Ticks 85 and 89 reused both previous poses. Tick 93 cut history
 as Ghost 64 stepped back. By tick 149 Ghost 63 supplied a third draw,
@@ -532,7 +533,7 @@ The scan excludes later puzzle changes.
 ### Third Ghost behind the wall
 
 At tick 149 the PC34 viewport draws G806 for Ghost 63 at (15,20),
-G807 for Ghost 64 at (14,21) and G607 for Ghost 66 on portal 93.
+G807 for Ghost 64 at (14,21) and reflected G608 for Ghost 66 on portal 93.
 A nearer wall covers 39 of the original G806 pixels, including
 viewport pixel (75,38). F0113 covers two of those wall pixels later.
 Recovering only the final room and creature colours would lose the
@@ -557,14 +558,14 @@ plate are composited last.
 
 | Tick | First draw under field | Second | Third | Wall covers | Plate samples |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 149 | 3 | 21 | 33 | 39 | 38 |
-| 153 | 3 | 13 | 37 | 39 | 39 |
-| 197 | 12 | 42 | 31 | 0 | 33 |
+| 149 | 3 | 18 | 39 | 39 | 41 |
+| 153 | 3 | 8 | 51 | 39 | 42 |
+| 197 | 8 | 40 | 46 | 0 | 36 |
 
 The original-media regression compares the projected creatures with
 the field and wall writers, checks every field and plate sample and
 checks the covered area for green wisps or red eye pixels. The
-separate live CPU and OpenGL replay sampled ticks 149, 153, 157,
+earlier live CPU and OpenGL replay sampled ticks 149, 153, 157,
 165, 177 and 197. The wall order agreed with the independent
 `FIRESTAFF_DM1_CREATURE_WALL_WRITER_DIAGNOSTIC=1` page at all 39
 covered pixels on ticks 149, 153, 157 and 177. With the diagnostic
@@ -594,12 +595,14 @@ plate, clipped actor or field over a creature blocks this path.
 
 | Party x | Tick | Graphic | Actor pixels | D2 side field | D2 outer field |
 | --- | ---: | --- | ---: | ---: | ---: |
-| 15 | 1 | G807 | 186 | 510 | 35 |
+| 15 | 1 | G807 | 167 | 510 | 35 |
 | 15 | 3 | G607 | 388 | 503 | 38 |
 | 16 | 1 | G807 | 186 | 96 | 38 |
 | 16 | 17 | G607 | 388 | 100 | 37 |
 
-The original-media regression compares all 16 output samples for each
+The [centred Ghost](../parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-ghost-projection)
+uses the F0129 sample grid. At x=16 the first G807 is lateral and
+retains its 186 samples. The regression compares all 16 output samples for each
 field pixel with the indexed EPX result in CPU and OpenGL mode. A
 negative control clears each portal's visibility bit in turn after
 the draw and checks that the renderer falls back to native artwork.

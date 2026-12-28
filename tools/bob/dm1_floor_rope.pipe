@@ -1,0 +1,26 @@
+# PC34 G571. The loose end trails toward the lower right. Follow
+# the first turn around the floor, then lay the return over the coil.
+_path = [(6.71,-20.287,1.52),(10.94,-14.659,1.48),(14.43,-7.276,1.52),
+    (15.5,0.535,1.52),(14.1,7.319,1.48),(11.3,13.493,1.52),
+    (7.2,16.639,1.52),(1.54,16.489,1.47),(-3.92,13.525,1.52),
+    (-8.92,8.453,1.52),(-12.91,1.552,1.52),(-15.1,-5.307,1.465),
+    (-15.44,-12.219,1.52),(-12.24,-17.313,1.52),(-6.48,-18.03,1.52),
+    (-1,-15.162,1.52),(4.5,-10.272,1.52),(8.64,-4.954,1.74),
+    (12.07,1.68,3.02),(14.28,8.539,4.17),(11.3,14.488,4.17),
+    (7.2,17.634,4.17),(1.54,17.484,4.17),(-3.92,14.509,4.17),
+    (-8.51,9.395,4.17),(-11.79,2.568,4.21),(-13.83,-4.826,4.01),
+    (-12.65,-10.336,3.43),(-10.25,-14.103,2.52),(-6.74,-14.219,1.67),
+    (-3.12,-12.155,1.52),(1.07,-8.656,1.52),(5.16,-3.681,1.58),
+    (8.18,2.151,1.84),(8.67,7.683,1.85),(5.52,11.342,1.52)]
+_points = spline(_path,n=4)
+# Twist about the local normal in plan. The two free ends show
+# the circular sections of all three constituent strands.
+def tangent(i,k) = _points[min(len(_points)-1,i+1)][k]-_points[max(0,i-1)][k]
+def pitch(i,k) = i*pi*14/60 + 2*pi*k/3
+def ring(p,dx,dy,a,r) = (p[0]+r*dy*cos(a),p[1]-r*dx*cos(a),p[2]+0.84*sin(a))
+def place(i,k,dx,dy) = ring(_points[i],dx,dy,pitch(i,k),0.84/sqrt(dx*dx+dy*dy))
+def ply(k) = tube([place(i,k,tangent(i,0),tangent(i,1))
+    for i in range(len(_points))],0.74,segs=6) | align_z0(0)
+strand_a = ply(0) | mat("strand_a",color="#924900",roughness=0.82)
+strand_b = ply(1) | mat("strand_b",color="#6d2400",roughness=0.91)
+strand_c = ply(2) | mat("strand_c",color="#8c4204",roughness=0.86)

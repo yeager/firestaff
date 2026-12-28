@@ -44,9 +44,9 @@ int main(void){
    int type=profiles[i].type;
    const int *ids=profiles[i].ids;
    if(relative&1){
-    int mirror=relative==1;
+    int mirror=relative==3;
     for(int depth=0;depth<3;depth++){
-     CHECK(dm1_modern_creature_draw_facing(type,dir,camera,depth,ids[depth],mirror)==((dir+2)&3));
+     CHECK(dm1_modern_creature_draw_facing(type,dir,camera,depth,ids[depth],mirror)==dir);
      CHECK(dm1_modern_creature_draw_facing(type,dir,camera,depth,ids[depth],!mirror)<0);
      CHECK(dm1_modern_creature_draw_facing(type,dir,camera,depth,ids[(depth+1)%3],mirror)<0);
     }
@@ -119,7 +119,7 @@ int main(void){
   }
   if(t==8){
    CHECK(asset&&asset->materialCount==4&&asset->surfaceCount==a.vertexCount);
-   CHECK(a.vertexCount==2798&&a.indexCount==16332);
+   CHECK(a.vertexCount==1509&&a.indexCount==8778);
    CHECK(asset->corners==asset->rest->indices);
    CHECK(asset->materials[1].emissive[0]>1.0f);
    CHECK(asset->materials[3].emissive[1]>0.5f);
@@ -306,7 +306,7 @@ int main(void){
   }
   if(t==10){
    /* G614's forearms reach past the chest. Both fists rise beside the
-    * head in G616 while the split stance stays grounded. */
+    * head in G616 while the trailing sole advances along the floor. */
    unsigned raised[2]={0},hands[2]={0},knees[2]={0};
    float height[2]={0},reach[2]={0};
    for(unsigned i=0;i<a.vertexCount;i++){
@@ -322,7 +322,7 @@ int main(void){
    /* G614 separates the hands vertically and the knees in depth. */
    CHECK(hands[0]>40&&hands[1]>40&&knees[0]>30&&knees[1]>30);
    CHECK(height[0]/hands[0]-height[1]/hands[1]>0.13f);
-   CHECK(reach[1]/knees[1]-reach[0]/knees[0]>0.17f);
+   CHECK(reach[0]/knees[0]-reach[1]/knees[1]>0.17f);
    unsigned shadow=0,highlight=0;
    for(unsigned i=0;i<sizeof(dm1_modern_mummy_cloth);i++){
     unsigned value=dm1_modern_mummy_cloth[i];
@@ -401,7 +401,7 @@ int main(void){
    CHECK(eyeRest<0.4f&&eyeStrike>1.3f);
    CHECK(arcRest<0.7f&&arcStrike>1.78f);
   }else if(t==8){
-   unsigned left=0,right=0,mouth=0,eyes=0,tail=0;
+   unsigned left=0,right=0,mouth=0,eyes=0,tail=0,advance[2]={0};
    float front=0,back=0;
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
@@ -413,12 +413,14 @@ int main(void){
     if(p->material==3&&p->y>1.7f&&q->y<1.39f)mouth++;
     if(p->y<0.05f&&q->x-p->x>0.28f)tail++;
     if(p->y<1.0f&&q->y>1.55f){
+     if(fabsf(q->x)>0.35f&&q->z>p->z+0.05f)advance[q->x>0]++;
      if(q->x>0.35f)right++;
      if(q->x<-0.35f)left++;
     }
    }
    /* G608 raises four hooked fingers per hand and sweeps the tail right. */
-   CHECK(eyes>130&&mouth>100&&left>105&&right>105&&tail>=12);
+   CHECK(eyes==173&&mouth>100&&left>105&&right>105&&tail>=12);
+   CHECK(advance[0]>=35&&advance[1]>=35);
    CHECK(front-back>0.6f);
   }else if(t==11){
    float front=0,back=0;
@@ -458,6 +460,21 @@ int main(void){
    }
    CHECK(dropped>200&&advanced>120);
    CHECK(knee>=20&&rear>=20);
+   /* G612 projects the club above and to the left of the clasp.
+    * Both feet brace under the hips during the downswing. */
+   const DM1ModernCreatureVertex *tip=b.vertices+3099;
+   CHECK(tip->material==1&&tip->x< -0.27f&&tip->y>1.12f&&tip->z>1.2f);
+   float footX[2]={0};
+   unsigned footCount[2]={0};
+   for(unsigned i=1417;i<1625;i++){
+    float x=b.vertices[i].x;
+    footX[x>0]+=fabsf(x);
+    footCount[x>0]++;
+   }
+   for(int side=0;side<2;side++){
+    CHECK(footCount[side]>90);
+    CHECK(footX[side]>0.25f*footCount[side]&&footX[side]<0.35f*footCount[side]);
+   }
   }else if(t==12){
    /* G619 has a rounded skull, empty orbits, and vertebrae joining
     * the ribs to the pelvis. G622 raises the oak over the chest. */
@@ -849,18 +866,25 @@ int main(void){
    DM1ModernCreatureMaterial pool,blue,foam;
    CHECK(dm1_modern_creature_material(t,0,&pool)&&dm1_modern_creature_material(t,1,&blue)&&
          dm1_modern_creature_material(t,3,&foam));
-   CHECK(pool.baseColor[0]>pool.baseColor[1]*5&&pool.baseColor[2]>pool.baseColor[0]);
+   DM1ModernCreatureMaterial current;
+   CHECK(dm1_modern_creature_material(t,2,&current));
+   /* G651 has 465 and 431 samples of map 10 blue at 162 and 130. */
+   CHECK(!pool.baseColor[0]&&!pool.baseColor[1]&&!current.baseColor[0]&&!current.baseColor[1]);
+   CHECK(pool.baseColor[2]>0.36f&&pool.baseColor[2]<0.37f&&
+         current.baseColor[2]>0.22f&&current.baseColor[2]<0.23f);
    CHECK(blue.baseColor[2]>blue.baseColor[0]*10&&blue.roughness<pool.roughness);
    CHECK(foam.baseColor[0]>0.8f&&foam.baseColor[2]>0.9f&&!foam.emissive[0]);
-   float rest=0,strike=0;
+   float rest=0,strike=0,rimDepth=0;
    unsigned jets[2]={0};
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
     rest=fmaxf(rest,fabsf(p->x));
+    rimDepth=fmaxf(rimDepth,fabsf(p->z));
     strike=fmaxf(strike,fabsf(q->x));
     if(q->y>1.28f&&fabsf(q->x)>0.18f)jets[q->x>0]++;
    }
    CHECK(rest>3.0f&&strike<1.0f&&jets[0]>150&&jets[1]>150);
+   CHECK(rimDepth>0.48f*rest&&rimDepth<0.58f*rest);
    /* At half a turn the Bob geometry returns to its starting pose.
     * The first current has moved half a wave and the second a full
     * wave. Both coordinates reset after one complete turn. */
@@ -1018,9 +1042,10 @@ int main(void){
    }
    CHECK(seams>600&&scales>1600);
   }else CHECK(b.vertices[b.vertexCount/2].y==a.vertices[a.vertexCount/2].y);
-  /* Check the Golem club, Couatl fangs, rising Water Elemental and Dragon
-   * above. Their middle vertices can recede during the strike. */
-  if(t!=9&&t!=13&&t!=20&&t!=24){
+  /* Check both Ghost hands, the Golem club, Couatl fangs, rising Water
+   * Elemental and Dragon above. Their middle vertices can recede during
+   * the strike. The Ghost midpoint is now on a hooked fingertip. */
+  if(t!=8&&t!=9&&t!=13&&t!=20&&t!=24){
    /* Follow the Skeleton blade tip, Vexirk waist fold and Trolin
     * club tip. A midpoint on a trailing leg may move backwards. */
    unsigned landmark=t==12?3237:t==14?1694+7*50+9:t==16?3403+5*13:a.vertexCount/2;
@@ -1129,6 +1154,36 @@ int main(void){
      if(p->x<0&&p->y<0.15f&&q->y>p->y+0.18f)raised++;
     }
     CHECK(raised>150&&sideHand>rearHand+0.25f);
+   }
+  }
+  if(t==10)for(int phase=-1;phase<=1;phase++){
+   /* G613 and G616 share the planted sole on row 81. Remove body sway
+    * before comparing the trailing foot and its two separate Bob wraps. */
+   for(int strike=0;strike<=2;strike++){
+    float hit=strike*0.5f;
+    CHECK(dm1_modern_creature_mesh_build_pose(t,phase*1.57079633f,hit,&b));
+    unsigned soles[2]={0},calf=0,thigh=0;
+    float toe[2]={-1,-1};
+    for(unsigned i=0;i<b.vertexCount;i++){
+     const DM1ModernCreatureVertex *p=asset->rest->vertices+i,*q=b.vertices+i;
+     if(p->y>=0.78f)continue;
+     int lead=p->x<0;
+     float z=q->z-b.shearZ*q->y;
+     if(p->y<0.15f){
+      CHECK(q->y==p->y);
+      CHECK(fabsf(z-p->z-(lead?0.0f:0.167f*hit))<0.0002f);
+      toe[lead]=fmaxf(toe[lead],z);
+      soles[lead]++;
+     }
+     /* The last 80 vertices belong to the two rolled calf bands. */
+     if(i>=b.vertexCount-160&&!lead){
+      float u=fminf(1.0f,(p->y-0.15f)/0.60f);
+      CHECK(fabsf(z-p->z-0.167f*hit*(1-u*u*(3-2*u)))<0.0002f);
+      if(p->y<0.5f)calf++;else thigh++;
+     }
+    }
+    CHECK(calf==40&&thigh==40&&soles[0]>90&&soles[1]>90);
+    CHECK(fabsf(toe[1]-toe[0]-0.167f*(1-hit))<0.001f);
    }
   }
   if(t==14)for(int phase=-1;phase<=1;phase++){

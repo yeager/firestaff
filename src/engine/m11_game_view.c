@@ -47532,6 +47532,15 @@ static int m11_begin_dm1_loss(M11_GameViewState *state)
 static void m11_dm1_endgame_owned_decide(const M11_GameViewState *state,
     const DM1_V1_EndgamePresentationInputPc34 *input,DM1_V1_EndgamePresentationDecisionPc34 *out)
 {
+    /* I34E/I34M ENDGAME.C F0445:749-758, F0446:805-819,894-924,962-965.
+     * GameWon is set before the first dungeon draw. Zero legacy delays
+     * do not authorize the F0444 champion screen during the F0445 loop. */
+    if(state->dm1Pc34F0446Phase && !state->endgameFinalHandoffReady &&
+       state->sourceKind!=M11_GAME_SOURCE_CSB_BOOT &&
+       dm1_v1_f0446_source_program_admitted_pc34(state->bootAssetMd5)){
+        dm1_v1_endgame_presentation_decide_pc34(NULL,out);
+        return;
+    }
     if(m11_dm1_loss_owner(state))dm1_v1_endgame_loss_presentation_decide_pc34(input,out);
     else dm1_v1_endgame_presentation_decide_pc34(input,out);
 }
@@ -76808,6 +76817,25 @@ static unsigned int m11_creature_palette_checksum_pc34(const uint8_t palette[16]
     return hash;
 }
 
+/* Keep the existing side-image convention outside the authenticated
+ * PC34 viewport. The CSB FM Towns plan can still override it below. */
+static unsigned int m11_host_creature_sprite_for_view(
+    const M11_GameViewState *state, int type, int depth, int facing,
+    int party, int attacking, int *mirror)
+{
+    unsigned int graphic = dm1_creature_sprite_for_view(
+        type, depth, facing, party, attacking, mirror);
+    /* PC34 DUNVIEW.C F0115:5522-5533, DUNGEON.C G0243:694.
+     * The Mummy's D2 front uses a reflected G613 even at rest. */
+    if (type == DM1_CREATURE_MUMMY && depth == 1 && graphic == 819 &&
+        m11_dm1_pc34_layout_active(state)) *mirror = 1;
+    if (facing >= 0 && party >= 0 && ((facing ^ party) & 1) &&
+        dm1_creature_has_side_bitmap(type) && !m11_dm1_pc34_layout_active(state)) {
+        *mirror = ((facing - party) & 3) == 1;
+    }
+    return graphic;
+}
+
 static int m11_draw_creature_sprite_ex_material(const M11_GameViewState* state,
                                                 unsigned char* framebuffer,
                                                 int fbW,
@@ -76853,12 +76881,8 @@ static int m11_draw_creature_sprite_ex_material(const M11_GameViewState* state,
             (const CSB_V1_BootProfile *)state->csbBootProfile;
         partyDirection = profile->runtime.party_dir;
     }
-    spriteIdx = dm1_creature_sprite_for_view(creatureType,
-                                             depthIndex,
-                                             creatureDir,
-                                             partyDirection,
-                                             useAttackPose,
-                                             &useMirror);
+    spriteIdx = m11_host_creature_sprite_for_view(
+        state, creatureType, depthIndex, creatureDir, partyDirection, useAttackPose, &useMirror);
     if (spriteIdx == 0) return 0;
 
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
@@ -77017,6 +77041,13 @@ static int m11_draw_creature_sprite_source_anchored(
         placement->source_depth_index > 2) {
         return 0;
     }
+    /* G0219:1631–1632,1636,1639,1643,1645,1670,1681, F0115:5242–5255. Restrict the
+     * verified C696 centre cells to D1C–D3C. */
+    int centerPose =
+        (creatureType == DM1_CREATURE_RUSTER && m11_dm1_pc34_center_lane(
+             state, sourceMapX, sourceMapY, placement->source_depth_index)) ||
+        m11_dm1_pc34_center_pose(state, creatureType, sourceMapX, sourceMapY,
+                                 placement->source_depth_index);
     const struct CreatureAIState_Compat *active = NULL;
     M11_Dm1VexirkMember pair;
     int pairMember = creatureType == 14 && m11_dm1_pc34_layout_active(state) &&
@@ -77028,16 +77059,20 @@ static int m11_draw_creature_sprite_source_anchored(
         creatureDir = pair.facing;
         useAttackPose = pair.attacking;
     } else if ((creatureType == 21 || creatureType == 14 || creatureType == 13 ||
-                creatureType == 24) &&
+                creatureType == 24 || centerPose) &&
         creatureOrdinal == 0 &&
         m11_dm1_pc34_layout_active(state)) {
         active = m11_dm1_pc34_single_active(
             state, groupThing, sourceMapIndex, sourceMapX, sourceMapY);
+        if (active && active->creatureType != creatureType) return 0;
         if (active) {
             creatureDir = active->groupDirection & 3;
             useAttackPose = (active->aspect[0] & 0x80u) != 0;
         }
-        else if ((creatureType == 14 || creatureType == 13 || creatureType == 24) &&
+        else if ((creatureType == 14 || creatureType == 13 || creatureType == 24 ||
+                  creatureType == DM1_CREATURE_MATERIALIZER ||
+                  creatureType == DM1_CREATURE_TROLIN || creatureType == DM1_CREATURE_LORD_CHAOS ||
+                  m11_dm1_pc34_front_only(creatureType)) &&
                  state->attackCueTimer > 0 &&
                  state->attackCueCreatureType == creatureType) useAttackPose = 1;
     } else if (state->attackCueTimer > 0 &&
@@ -77046,10 +77081,9 @@ static int m11_draw_creature_sprite_source_anchored(
     }
     {
         int depthIndex = placement->source_depth_index;
-        spriteIdx = dm1_creature_sprite_for_view(creatureType, depthIndex,
-                                                 creatureDir,
-                                                 state->world.party.direction,
-                                                 useAttackPose, &useMirror);
+        spriteIdx = m11_host_creature_sprite_for_view(
+            state, creatureType, depthIndex, creatureDir, state->world.party.direction,
+            useAttackPose, &useMirror);
         if (pairMember) useMirror = pair.mirror;
         else if (active) {
             useMirror = m11_dm1_pc34_single_mirror(active, state->world.party.direction, depthIndex);
@@ -77066,7 +77100,68 @@ static int m11_draw_creature_sprite_source_anchored(
         !m11_csb_install_runtime_source_graphic(state, spriteIdx)) {
         return 0;
     }
-    slot = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader, spriteIdx);
+    M11_AssetSlot clipped;
+    unsigned char crop[73 * 61]; /* G841 is the largest D2 bitmap here. */
+    if (centerPose && active && placement->source_depth_index) {
+        /* F0115:5560-5606, F0675/M078. G795 is 52 pixels wide.
+         * Use the shared F0129 sampler on the native bitmap so the
+         * legacy derived cache cannot supply a different width. */
+        int depth = placement->source_depth_index, scale = depth == 1 ? 21 : 14;
+        unsigned int graphic = dm1_creature_native_sprite_for_view(
+            creatureType, creatureDir, state->world.party.direction, useAttackPose);
+        const M11_AssetSlot *native = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader, graphic);
+        int expectedWidth = 64, expectedHeight = 101; /* Stone Golem G609–612 */
+        if (creatureType == DM1_CREATURE_PAIN_RAT) {
+            expectedWidth = graphic == 597 ? 112 : 64;
+            expectedHeight = 64;
+        } else if (creatureType == DM1_CREATURE_RUSTER) {
+            expectedWidth = graphic == 601 ? 80 : 48;
+            expectedHeight = 49;
+        } else if (creatureType == DM1_CREATURE_SKELETON) {
+            expectedHeight = graphic == 622 ? 76 : 80;
+        } else if (creatureType == DM1_CREATURE_ROCKPILE) {
+            expectedHeight = graphic == 606 ? 64 : 43;
+        } else if (creatureType == DM1_CREATURE_BLACK_FLAME) {
+            expectedHeight = graphic == 618 ? 99 : 80;
+        } else if (creatureType == DM1_CREATURE_GHOST) {
+            expectedHeight = graphic == 608 ? 93 : 83;
+        } else if (creatureType == DM1_CREATURE_WATER_ELEMENTAL) {
+            expectedWidth = 112;
+            expectedHeight = graphic == 652 ? 80 : 27;
+        } else if (creatureType == DM1_CREATURE_TROLIN) {
+            expectedHeight = (graphic == 636 || graphic == 638) ? 74 : 83;
+        } else if (creatureType == DM1_CREATURE_COUATL) {
+            expectedWidth = graphic == 624 ? 112 : 64;
+            expectedHeight = graphic == 624 ? 93 : graphic == 626 ? 90 : 96;
+        } else if (creatureType == DM1_CREATURE_MATERIALIZER) {
+            expectedHeight = 84;
+        } else if (creatureType == DM1_CREATURE_LORD_CHAOS) {
+            /* DUNVIEW.C G0219:1650,1698. G662 is two rows shorter. */
+            expectedHeight = graphic == 662 ? 94 : 96;
+        } else if (creatureType == DM1_CREATURE_ANIMATED_ARMOUR) {
+            expectedHeight = 89;
+        }
+        if (!native || !native->loaded || !native->pixels ||
+            native->width != expectedWidth || native->height != expectedHeight) return 0;
+        int w = (native->width * scale + (scale >> 1)) >> 5;
+        int h = (native->height * scale + (scale >> 1)) >> 5;
+        if ((size_t)w*h > sizeof(crop) || dm1_v1_viewport_3d_blit_wall_ornament_redmcsb_pc34(
+                crop, w, h, w, 0, 0, w, h, native->pixels, native->width, native->height,
+                native->width, 0, 0, scale, scale, -1, 0, NULL) != w*h) return 0;
+        /* I34E F0093/F0695 uses the G2025 map palette for slots 9/10. */
+        if (!state->world.dungeon || sourceMapIndex < 0 ||
+            sourceMapIndex >= state->world.dungeon->header.mapCount ||
+            !csb_v1_f0093_apply_replacement_palette_for_profile_pc34(
+                &state->world.dungeon->maps[sourceMapIndex], depth,
+                CSB_V1_F0093_PALETTE_PROFILE_VERSION3_F0695, palette)) return 0;
+        clipped = *native;
+        clipped.width = (unsigned short)w;
+        clipped.height = (unsigned short)h;
+        clipped.pixels = crop;
+        slot = &clipped;
+    } else {
+        slot = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader, spriteIdx);
+    }
     if ((!slot || !slot->loaded || !slot->pixels ||
          slot->width == 0 || slot->height == 0) &&
         placement->source_depth_index > 0 &&
@@ -77081,11 +77176,30 @@ static int m11_draw_creature_sprite_source_anchored(
         return 0;
     }
     int assetWidth = (int)slot->width;
-    M11_AssetSlot clipped;
-    unsigned char crop[64 * 56];
     drawX = M11_VIEWPORT_X + placement->source_anchor_x - assetWidth / 2;
     drawY = M11_VIEWPORT_Y + placement->source_anchor_y - (int)slot->height;
-    if (pairMember) {
+    if (centerPose && active) {
+        /* F0115:5616-5620, COORD.C F0635:2355-2358. Set 0 uses
+         * cell 4 (zones 3244,3229,3204). Set 1 uses cell 4 (zones
+         * 3309,3294,3269, including I34E Water Elemental G0219:1687)
+         * except for half-square profiles in cell 3
+         * (3308,3293,3268). Type 7 bottom coordinates are inclusive. */
+        static const int set0[3] = {111,85,72};
+        static const int set1[3][2] = {{119,111}, {89,85}, {73,70}};
+        int depth = placement->source_depth_index;
+        int halfProfile = (creatureType == DM1_CREATURE_RUSTER ||
+                           creatureType == DM1_CREATURE_PAIN_RAT) &&
+            ((creatureDir ^ state->world.party.direction) & 1);
+        int bottom = (creatureType == DM1_CREATURE_ROCKPILE || creatureType == DM1_CREATURE_GHOST ||
+                      creatureType == DM1_CREATURE_TROLIN || creatureType == DM1_CREATURE_MATERIALIZER ||
+                      creatureType == DM1_CREATURE_SKELETON || creatureType == DM1_CREATURE_ANIMATED_ARMOUR) ?
+            set0[depth] : set1[depth][halfProfile];
+        unsigned char aspect = active->aspect[0];
+        drawX = M11_VIEWPORT_X + 112 - (assetWidth + 1) / 2 +
+            dm1_viewport_3d_object_source_shift_value(depth, dm1_creature_aspect_horizontal_offset(aspect));
+        drawY = M11_VIEWPORT_Y + bottom + 1 - (int)slot->height +
+            dm1_viewport_3d_object_source_shift_value(depth, dm1_creature_aspect_vertical_offset(aspect));
+    } else if (pairMember) {
         /* PC34 C696 type 7 has an inclusive bottom and rounds half-width
          * up. F0635 clips to parent 4. F0791:3424-3433 takes the crop
          * from the opposite end of the source when mirrored. */

@@ -162,6 +162,7 @@ int dm1_modern_gl_adapter_present(Dm1ModernGlAdapter *adapter,
  PreviousContext previous;
  int contacts,taa,ok=0;
  if(post&&post->materialRegion)post->materialRegion->valid=0;
+ if(post&&post->hdrOutput)post->hdrOutput->valid=0;
  if(!adapter||!adapter->state||adapter->unavailable||!scene||!camera||
     !rgba8||!post||strideBytes<1||!isfinite(exposure)||exposure<=0.0f||
     !isfinite(historyWeight)||!isfinite(post->bloomStrength)||
@@ -188,10 +189,10 @@ int dm1_modern_gl_adapter_present(Dm1ModernGlAdapter *adapter,
  if(!taa)dm1_modern_gl_temporal_reset(&state->backend);
  else if(!dm1_modern_gl_temporal_resolve(&state->backend,historyWeight,cameraCut))
   goto finish;
- ok=dm1_modern_gl_present_dof_rgba8(&state->backend,rgba8,strideBytes,
+ ok=dm1_modern_gl_present_dof_dual(&state->backend,rgba8,strideBytes,
                        exposure,post->bloomStrength,post->bloomThreshold,
                        post->motionBlurStrength,post->contactAoStrength,
-                       post->gaussianBloom,post->dofFocusDistance,post->dofAperture);
+                       post->gaussianBloom,post->dofFocusDistance,post->dofAperture,post->hdrOutput);
  /* Presentation already synchronized the draw. Keep the optional
   * overlay readback separate from the full material attachment. */
  if(ok&&post->materialRegion)
@@ -201,13 +202,15 @@ finish:
  return ok;
 }
 
-int dm1_modern_gl_adapter_lateral(void *user,const Dm1ModernScene *scene,
+int dm1_modern_gl_adapter_lateral_hdr(void *user,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint64_t revision,int width,int height,
-    uint8_t *rgba,float exposure){
+    uint8_t *rgba,float exposure,Dm1ModernHdrPlane *hdrOutput){
  Dm1ModernGlAdapter *adapter=(Dm1ModernGlAdapter *)user;
  Dm1ModernPostFx post={0};
  Dm1ModernFrame frame={0};
  int ok;
+ if(hdrOutput)hdrOutput->valid=0;
+ post.hdrOutput=hdrOutput;
  if(!adapter||adapter->unavailable||!scene||!camera||!rgba||
     width<1||width>712*DM1_LATERAL_GPU_MAX_SCALE||
     height<1||height>200*DM1_LATERAL_GPU_MAX_SCALE)return 0;
@@ -221,4 +224,11 @@ int dm1_modern_gl_adapter_lateral(void *user,const Dm1ModernScene *scene,
  if(!ok && height>200*DM1_LATERAL_CPU_MAX_SCALE)
     dm1_modern_gl_adapter_destroy(adapter);
  return ok;
+}
+
+int dm1_modern_gl_adapter_lateral(void *user,const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,uint64_t revision,int width,int height,
+    uint8_t *rgba,float exposure){
+ return dm1_modern_gl_adapter_lateral_hdr(user,scene,camera,revision,width,height,
+                                          rgba,exposure,NULL);
 }

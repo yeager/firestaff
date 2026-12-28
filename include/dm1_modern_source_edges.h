@@ -36,8 +36,8 @@ static inline int dm1_edge_heights(const uint8_t *page,int step,int x,int y,
  * readback is bottom-up with the material in its private alpha byte,
  * and owner in the low bits of the packed source surface texture.
  * No mask, ID, depth, alpha or indexed sample is modified here. */
-static inline void dm1_modern_resolve_source_edges(const uint8_t *owner,
-    const uint16_t *material,uint8_t *rgba,int width,int height)
+static inline void dm1_modern_resolve_source_edges_hdr(const uint8_t *owner,
+    const uint16_t *material,uint8_t *rgba,int width,int height,uint16_t *hdr)
 {
     int scale=dm1_modern_source_pixel_scale(width,height);
     if(!owner||!rgba||scale<4)return;
@@ -73,12 +73,19 @@ static inline void dm1_modern_resolve_source_edges(const uint8_t *owner,
             for(int j=1,weight=side*d;weight>0;j++,weight-=8){
                 int dst=src+(material?side:-side)*j*width;
                 if((material?material[dst]:rgba[4*dst+3])!=dstId)break;
+                if(hdr)hdr[4*dst+3]=0;
                 int w=weight>7?7:weight;
                 for(int c=0;c<3;c++)
                     rgba[4*dst+c]=(uint8_t)((rgba[4*src+c]*w+rgba[4*dst+c]*(8-w)+4)/8);
             }
         }
     }
+}
+
+static inline void dm1_modern_resolve_source_edges(const uint8_t *owner,
+    const uint16_t *material,uint8_t *rgba,int width,int height)
+{
+    dm1_modern_resolve_source_edges_hdr(owner,material,rgba,width,height,NULL);
 }
 
 #endif

@@ -418,10 +418,11 @@ static inline int dm1_modern_lateral_mesh(const Dm1ModernScene *scene,
        height<200 || height>200*DM1_LATERAL_GPU_MAX_SCALE ||
        height%200 || width!=712*(height/200))return 0;
     if(scene->primitiveCount==2){
-        /* Only the two Vexirks in the NE and NW quarters of one
-         * square may share this maskless target. */
+        /* The reviewed Vexirk and Screamer pairs occupy the NE and
+         * NW quarters of one square. Require matching creature types. */
         const Dm1ModernPrimitive *a=scene->primitives,*b=a+1;
-        if((p!=a && p!=b) || a->sourceCreatureType!=14 || b->sourceCreatureType!=14 ||
+        if((p!=a && p!=b) || (a->sourceCreatureType!=14 && a->sourceCreatureType!=6) ||
+           b->sourceCreatureType!=a->sourceCreatureType ||
            a->x!=b->x+0.5f || a->z!=b->z)return 0;
     }
     for(int i=0;i<scene->primitiveCount;i++){
@@ -433,7 +434,8 @@ static inline int dm1_modern_lateral_mesh(const Dm1ModernScene *scene,
                 q->sourceItemMesh && !q->sourceCreatureMesh;
         if(q->kind!=DM1_MODERN_CREATURE || q->materialId!=6 ||
            !q->sourceCreatureMesh || q->sourceItemMesh ||
-           (q->sourceCreatureType!=10 && q->sourceCreatureType!=14) ||
+           ((q->sourceCreatureType<5 || q->sourceCreatureType>8) &&
+            q->sourceCreatureType!=10 && q->sourceCreatureType!=14 && q->sourceCreatureType!=22) ||
            q->sourceCreatureFacing>3 || q->creatureAttack!=0.0f)return 0;
     }
     return 1;
@@ -465,6 +467,17 @@ typedef struct Dm1ModernMaterialRegion {
     int valid;
 } Dm1ModernMaterialRegion;
 
+/* Optional second presentation attachment. The renderer owns the pixels.
+ * GL rows start at the bottom. Alpha zero requests the resolved SDR sample
+ * at a source silhouette edge. Capacity counts complete RGBA16F pixels. */
+typedef struct Dm1ModernHdrPlane {
+    uint16_t *pixels;
+    size_t capacity;
+    int width,height;
+    float headroom;
+    int brightness,valid;
+} Dm1ModernHdrPlane;
+
 typedef struct Dm1ModernPostFx {
     float bloomStrength;      /* 0..1, local bright-pass diffusion */
     float bloomThreshold;     /* linear HDR threshold */
@@ -476,6 +489,7 @@ typedef struct Dm1ModernPostFx {
     Dm1ModernMaterialRegion *materialRegion; /* Optional caller-owned output. */
     float dofFocusDistance; /* Forward camera distance in world units. */
     float dofAperture; /* Maximum background blur radius at 448 pixels wide. */
+    Dm1ModernHdrPlane *hdrOutput;
 } Dm1ModernPostFx;
 
 typedef struct Dm1ModernExposure {

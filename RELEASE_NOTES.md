@@ -1,6 +1,26 @@
 # Unreleased development notes
-- DM2 permits inert floor actuators and handles party-facing floor sensors.
-- Modern DM1 can present through SDL HDR output on supported displays. Physical HDR10 verification remains pending.
+- DM2 handles party-facing and inert floor actuators and matched inventory sensors.
+- DM1 Modern focuses on the posed eyes of Giant Wasps, Vexirks, Trolins, Demons and the three Lords when visible. All depth-of-field targets use the same visibility and framing rules.
+- DM1 PC 3.4 keeps the FUSE sequence visible until the ending begins. Modern shows the Grey Lord in 3D once the fluxcages disappear.
+- DM1 PC 3.4 positions and scales lone Couatls directly ahead using their active offsets. Modern keeps the open jaw in frame as the party backs away.
+- DM1 PC 3.4 follows a lone Materializer’s facing and attack directly ahead. Modern now shows its sparks and retreating core at medium and long range.
+- DM1 PC 3.4 corrects centred Lord Chaos casts and distant crown and cloak projection.
+- DM1 Modern keeps the map 13 Dragon visible in 3D during the verified fireball cast and in profile when approaching from the west.
+- DM1 Modern shows Corbamite as a red and yellow crystal with cyan sparks on the floor, in the leader’s hand and in the backpack.
+- DM1 Modern can send scene highlights to compatible HDR displays with `FIRESTAFF_DM1_MODERN_HDR10=1`. The experimental GPU path supports adaptive high-resolution canvases and HDR side views up to a 2848×800 side grid. Screenshots remain SDR.
+- DM1 PC 3.4 positions Black Flames directly ahead at the original height and shows their individual attack and reflection changes.
+- DM1 PC 3.4 corrects the position and reflections of Ghosts directly ahead, including claw strikes in teleporters. Modern Ghosts now have thin, trailing green wisps and eight hooked fingers.
+- DM1 Modern keeps the map 3 Rockpile in 3D during attacks from the eastward and southward approaches.
+- DM1 PC 3.4 positions Rockpiles at the original height and shows the lightning strike even without a global attack cue.
+- DM1 PC 3.4 corrects the position and reflections of Water Elementals directly ahead. Modern shows a wider, deep blue pool. Original and Modern now agree when it rises into a wave.
+- DM1 PC 3.4 corrects the position and scale of lone Trolins ahead. Modern shows the distant Trolin on the map 10 approach.
+- DM1 Modern keeps the full Stone Golem visible at long range by using its original image when the model would clip the ceiling.
+- DM1 PC 3.4 corrects centred Animated Armour positions and reflections. Modern shows the distant armour on the map 11 approach.
+- DM1 PC 3.4 corrects centred Skeleton positions, distance scaling and sword swing reflections.
+- DM1 PC 3.4 corrects centred Stone Golem positions, distant views and swing reflections. Modern places the crown at the original height two squares away and keeps the feet braced through the swing.
+- DM1 PC 3.4 corrects the height, scale and reflections of centred Pain Rats.
+- DM1 PC 3.4 positions centred Rusters at the original height and removes excess cyan from distant views.
+- DM1 PC 3.4 corrects reversed creature profiles in Original and Modern, including ultrawide side views.
 - CSB Modern adds a sculpted shared ring for the Eye of Time and Stormring.
 - CSB Modern shares a sculpted model between the Wand and Teowand.
 - CSB requests both sounds for bounded two-hop creature teleporter routes.
@@ -8,6 +28,11 @@
 - CSB Modern checks creature visibility before selecting depth-of-field focus.
 - CSB Modern renders the sculpted Dragon Spit on the floor and in flight.
 - CSB Modern maps masonry detail onto the sides and lintels of wall frames.
+- DM1 Modern shows the curved handles and distinct front clasps on the green and blue magical boxes.
+- DM1 Modern shows lone Rusters turning from side to rear views in ultrawide corridors.
+- DM1 Modern shows a lone Demon in profile in supported ultrawide corridors.
+- DM1 Modern shows lone Rockpiles and Ghosts in supported ultrawide corridors.
+- DM1 Modern can show a lone Screamer or a standing pair beside the original view on ultrawide displays.
 - CSB preserves absolute rotation through bounded two-hop silent teleporters.
 - CSB Modern renders the sculpted Sceptre of Lyf on the floor and in flight.
 - CSB follows two silent relative teleporters for levitating Chaos groups in bounded corridor cases.
@@ -180,7 +205,7 @@
 
 - The Modern DM1 Red Dragon now crouches over splayed talons, curls its tail around its haunch and shows overlapping throat and shoulder scales.
 
-- The Modern DM1 Mummy has overlapping linen folds, a staggered reach and a clearer stride in profile.
+- The Modern DM1 Mummy has overlapping linen folds, a staggered reach and a clearer stride in profile. The trailing foot steps forward with its leg wraps during the attack. Original and Modern now mirror the PC 3.4 front view two squares away.
 
 - Modern DM1 keeps the floor beneath nearby source-projected creatures sharper during cinematic focus.
 
@@ -402,15 +427,18 @@
   crown shape, cyan markings and bark finish. Their roots still sweep
   forward during the attack.
 
-- In the nearest center floor view, Modern DM1 shows folded Leg Mail
-  and Mithral Mail, paired Hosen and a mail shirt for Flamebain.
+- In the nearest center floor view, Modern DM1 shows Leg Mail and
+  Mithral Mail with raised folds, rolled bindings and a dark cuff
+  opening. Hosen appears as a pair of stockings and Flamebain as
+  a mail shirt.
 
-- Modern DM1 shows the Elven Doublet and Elven Huke as folded green
-  cloth with yellow stitching and red studs on the dungeon floor.
+- In Modern DM1, the Elven Doublet and Elven Huke now drape over the
+  floor at your feet, with a bound hem, yellow stitches and red studs.
+  Their original inventory icons stay unchanged.
 
-- Modern DM1 shows crossed steel leg plates with leather lining in the
-  nearest center floor view for Leg Plate, Poleyn of Lyte and Poleyn of
-  Darc. Each keeps its original inventory icon.
+- In Modern DM1, Leg Plate, Poleyn of Lyte and Poleyn of Darc show
+  domed knee guards, fluted steel and a loose leather loop in the
+  nearest center floor view. Each keeps its original inventory icon.
 
 - In Modern DM1, the red and green flasks at your feet beside the
   Oitus on map 11 now appear in 3D before and after pickup. The
@@ -704,11 +732,13 @@
 - Show ordinary Foot Plate in steel on the Modern DM1 floor while
   preserving its inventory and cursor icon.
 
-- Show the Magnifier with a silver rim and blue lens in the nearest
-  center square on the Modern DM1 floor.
+- Show the Magnifier with a fluted silver handle, raised rim and blue
+  lens with a cyan reflection in the nearest center square on the
+  Modern DM1 floor.
 
-- Show a modeled Rabbit Foot in the nearest center square on the Modern
-  DM1 floor. Other views retain the original sprite.
+- Show the Rabbit Foot with white fur, separate toes and a gold ring
+  in the nearest center square on the Modern DM1 floor. Other views
+  retain the original sprite.
 
 - Show the Gem of Ages and Ekkhard Cross with the shared necklace model
   on the Modern DM1 floor while preserving their distinct icons.
@@ -758,7 +788,9 @@
 
 - Launch source-bound Modern directly for authenticated PC34 English graphics;
   retain reviewed-pack admission for other editions.
-- Add source-bound braided rope and compass models to Modern DM1.
+- Add source-bound braided rope and compass models to Modern DM1. The
+  floor rope now has an open loop, three twisted strands and a loose end.
+  The compact inventory coil stays unchanged.
 - Add the source-bound magical box and preserve PC34 Modern portrait and
   control layers when no reviewed HUD pack is installed.
 - Present the front Mummy in eligible PC34 scenes with non-drawing D4 wall
