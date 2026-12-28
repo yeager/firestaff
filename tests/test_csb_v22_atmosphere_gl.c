@@ -9,7 +9,10 @@ static const char fragment[] =
     "#version 330 core\n"
     "out vec4 color;"
 #include "../src/csb_gpu/csb_v22_atmosphere_glsl.inc"
-    "void main(){float d=float(int(gl_FragCoord.x))/5.0;"
+    "void main(){if(gl_FragCoord.y>1.0){"
+    "float v=source_horizon_visibility(2.5+float(int(gl_FragCoord.x))*0.25);"
+    "color=vec4(v,v,0,1);return;}"
+    "float d=float(int(gl_FragCoord.x))/5.0;"
     "float eye=d*0.7,light=d*0.3;"
     "color=vec4(atmospheric_transmission(0.45,d),"
     "atmospheric_transmission(0.45,eye)*atmospheric_transmission(0.45,light),"
@@ -56,6 +59,13 @@ int main(void)
     if (glGetError()!=GL_NO_ERROR) goto done;
     for (int i=0;i<22;++i) {
         const float *p=pixels+i*4;
+        if (i>=11) {
+            float t=fminf(1.0f,fmaxf(0.0f,((float)(i%11)*0.25f-0.75f)/1.25f));
+            float expected=1.0f-t*t*(3.0f-2.0f*t);
+            if (!isfinite(p[0]) || fabsf(p[0]-expected)>0.00001f ||
+                fabsf(p[1]-expected)>0.00001f || p[2]!=0 || p[3]!=1) goto done;
+            continue;
+        }
         float expected=expf(-0.45f*(float)(i%11)/5.0f);
         if (!isfinite(p[0]) || fabsf(p[0]-expected)>0.00001f ||
             fabsf(p[1]-expected)>0.00001f || p[2]!=1 || p[3]!=1)

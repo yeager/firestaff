@@ -642,6 +642,11 @@ static const char scene_fragment_source[] =
     "vec3 reflected=texture(planar_map,ruv).rgb;"
     "float fresnel=0.02+0.98*pow(1.0-clamp(dot(n0,v),0.0,1.0),5.0);"
     "radiance=mix(radiance,reflected,planar_strength*fresnel);}"
+    /* The source view ends at D4. Fade horizontal surfaces into the
+     * unlit background before their geometry ends, including reflections. */
+    "if(source_mask!=0&&abs(n0.y)>0.95&&"
+    "(abs(world_pos.y)<0.001||abs(world_pos.y-1.0)<0.001))"
+    "radiance*=source_horizon_visibility(-world_pos.z);"
     "result=vec4(radiance,1.0);"
     "vec4 old=previous_view_projection*"
     "vec4(world_pos+previous_world_offset,1.0);"

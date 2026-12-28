@@ -16754,3 +16754,18 @@ wall sets and physical HDR display output remain open.
 The F31 handoff test also passed with the supplied font ROM and a local
 media root containing the original CUE/IMG. An extracted-only root lacks
 CDDA and fails its audio assertion. No ROM or game media is tracked.
+
+## CSB Modern horizontal geometry at the source horizon
+
+F31 DUNVIEW.C F0098 draws the floor and ceiling across the viewport,
+while F0128 places wall geometry through D3 and draws D4 objects separately.
+Modern's finite floor and ceiling meshes could end at a visible straight
+black boundary. The last part of the D4 horizontal planes now fades toward
+the unlit background before the mesh ends. This also applies in the
+reflection pass and leaves walls and actors unchanged.
+
+The GPU test checks both endpoints and the intervening fade. Both F31
+original-media Modern GL tests passed. A Tsugaru comparison of the prison
+entrance at (9,0) showed a softer boundary in the controlled Modern pose.
+The original's projected texture still differs from the 3D horizon, and
+continuous movement and other scenes remain open for visual review.
