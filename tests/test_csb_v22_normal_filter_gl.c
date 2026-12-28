@@ -15,6 +15,8 @@ static const char fragment[] =
 #include "../src/csb_gpu/csb_v22_normal_filter_glsl.inc"
 #include "../src/csb_gpu/csb_v22_material_tint_glsl.inc"
     "void main(){if(mode==7){color=vec4(vec3(source_ceiling_bounce_spread(l)*0.5),1);return;}if(mode==6){color=vec4(vec3(source_masonry_ceiling_bounce(l,r)),1);return;}if(mode==5){color=vec4(vec3(source_masonry_grazing_bounce(l,r)),1);return;}if(mode==4){color=vec4(source_masonry_indirect(source,stone),1);return;}"
+    "if(mode==8){color=vec4(vec3(100.0*ceiling_grain_footprint("
+    "footprint_dx,footprint_dy,footprint,layer)),1);return;}"
     "if(mode==3){color=vec4(vec3(100.0*ceiling_pixel_footprint("
     "footprint_dx,footprint_dy,footprint)),1);return;}"
     "if(mode==2){color=vec4(shared_material_tint(stone,source,layer,masked),1);return;}"
@@ -157,6 +159,22 @@ int main(void)
                 abs((int)pixel[2]-(int)lroundf(255*(z*inv*0.5f+0.5f)))>1)
                 goto cleanup;
         }
+    }
+    /* A two-to-one grazing sample spans 0.004 units at 1K. At 2K,
+     * the finer diagonal grain reaches the same filter weight earlier. */
+    for (int size=1024;size<=2048;size*=2) {
+        unsigned char pixel[4]={0};
+        float relative=size==2048?0.70f+0.30f*sqrtf(8.0f):1.0f;
+        int expected=(int)lroundf(255*0.4f*relative);
+        glUniform1i(glGetUniformLocation(program,"mode"),8);
+        glUniform1i(glGetUniformLocation(program,"layer"),size);
+        glUniform1f(glGetUniformLocation(program,"footprint"),2.0f);
+        glUniform3f(glGetUniformLocation(program,"footprint_dx"),0.004f,0,0);
+        glUniform3f(glGetUniformLocation(program,"footprint_dy"),0,0,0.008f);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(0,0,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
+        if (glGetError()!=GL_NO_ERROR || abs((int)pixel[0]-expected)>1)
+            goto cleanup;
     }
     /* A long grazing footprint should retain detail across its short axis,
      * bounded by the actual anisotropic sampler capability. */

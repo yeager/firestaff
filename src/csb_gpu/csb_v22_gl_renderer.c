@@ -523,7 +523,8 @@ static const char scene_fragment_source[] =
      * grain into horizontal bands. Match the normal filter's footprint
      * and retain the material mean as the grain becomes unresolved. */
     "if(source_mask!=0&&i==1&&world_normal.y< -0.95&&map_active){"
-    "float footprint=ceiling_pixel_footprint(wall_px,wall_py,min(shared_anisotropy,2.0));"
+    "float footprint=ceiling_grain_footprint(wall_px,wall_py,min(shared_anisotropy,2.0),"
+    "textureSize(shared_color,0).x);"
     "float detail_weight=1.0-smoothstep(0.001,0.008,footprint);"
     "vec3 average=shared_material_tint(vec3(0.20),source.rgb,1,1);"
     "albedo=mix(average,albedo,detail_weight);}"
@@ -569,7 +570,8 @@ static const char scene_fragment_source[] =
     "if(source_mask!=0&&n0.y< -0.95&&planar_pass==0){"
     /* Retain short-axis detail conservatively. Even with 8x texture
      * filtering, steeper normal slopes can streak at grazing angles. */
-    "float footprint=map_active?ceiling_pixel_footprint(dpdx,dpdy,min(shared_anisotropy,2.0)):"
+    "float footprint=map_active?ceiling_grain_footprint(dpdx,dpdy,min(shared_anisotropy,2.0),"
+    "textureSize(shared_normal,0).x):"
     "max(length(dpdx),length(dpdy));"
     "map_n=ceiling_filtered_normal(map_n,footprint);}"
     "if(floor_normal_filter!=0&&source_mask!=0&&n0.y>0.95&&map_active&&planar_pass==0){"

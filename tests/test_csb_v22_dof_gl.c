@@ -64,10 +64,23 @@ static GLuint compile(GLenum type, const char *source)
 }
 
 
+/* Independently project the aperture onto the sensor at the focused
+ * image distance. The default 0.65 strength gives a 0.0078125-tile pupil
+ * diameter for a lens with a 0.025-tile focal length (f/3.2). */
+static double lens_radius(double d, double focus, double strength, double scale)
+{
+    const double focal = 0.025;
+    double image = focal*d/(d-focal);
+    double sensor = focal*focus/(focus-focal);
+    double diameter = 0.0078125*(strength/0.65);
+    return 0.5*diameter*fabs(1.0-sensor/image)*scale/focal;
+}
+
 int main(void)
 {
     static const float cases[][3]={{0.1f,0.5f,0.65f},{0.5f,0.5f,1},
-        {2,0.5f,0.65f},{10,2,1},{0.25f,4,0.3f},{4,4,0},{1,2,0}};
+        {2,0.5f,0.65f},{10,2,1},{0.25f,4,0.3f},{4,4,0},{1,2,0},
+        {2.5f,2.5f,0.65f},{2.45f,2.5f,0.65f},{1.25f,2.5f,0.65f}};
     /* OpenGL perspective with two different near/far ranges. */
     static const float planes[][2]={{0.05f,10.0f},{0.1f,100.0f}};
     SDL_Window *window=NULL;
@@ -265,7 +278,7 @@ int main(void)
             double d=cases[i][0], f=cases[i][1], strength=cases[i][2];
             float depth=(float)(((-a*d+b)/d+1)*0.5);
             float focus=(float)(((-a*f+b)/f+1)*0.5);
-            double radius=540*0.04*strength*fabs(1/d-1/f)/(1-0.025/f);
+            double radius=lens_radius(d,f,strength,540);
             float pixel[4]={0};
             glUniform4f(glGetUniformLocation(program,"projection_z"),a,b,-1,0);
             glUniform1f(glGetUniformLocation(program,"depth"),depth);
@@ -293,8 +306,8 @@ int main(void)
             double zd=eye[2]-d,zf=eye[2]-f;
             float depth=(float)(0.5*((p[10]*zd+p[14])/(p[11]*zd+p[15])+1));
             float focus=(float)(0.5*((p[10]*zf+p[14])/(p[11]*zf+p[15])+1));
-            float scale=540*fabsf(p[5]/p[11]), pixel[4]={0};
-            double radius=scale*0.04*strength*fabs(1/d-1/f)/(1-0.025/f);
+            float scale=1080*fabsf(p[5]/p[11]), pixel[4]={0};
+            double radius=lens_radius(d,f,strength,scale);
             glUniform4f(glGetUniformLocation(program,"projection_z"),p[10],p[14],p[11],p[15]);
             glUniform1f(glGetUniformLocation(program,"depth"),depth);
             glUniform1f(glGetUniformLocation(program,"focus"),focus);

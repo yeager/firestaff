@@ -99,6 +99,10 @@ shading at the same borders. The depth-filtering check isolates
 individual samples with controlled depths. The aperture disk remains
 a bounded approximation without lens aberrations.
 
+Review the f/3.2 aperture while the party moves between creatures.
+Check for shimmer along close mortar joints and residual horizontal
+streaks on distant ceilings at grazing angles on a large display.
+
 ## CSB F0266 occupied-cell follow-up
 
 Verify natural noncentered encounters and lethal outcomes. Mixed and

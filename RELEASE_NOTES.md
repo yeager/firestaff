@@ -156,6 +156,8 @@
 - CSB Modern keeps motion blur and depth of field from mixing colors
   across grates and other depth edges, including at the screen borders.
 - CSB Modern depth of field follows sloping surfaces more consistently.
+- CSB Modern keeps nearby masonry clearer around focused creatures and
+  adds finer stone grain to 2048-pixel walls and ceilings.
 - CSB Modern adds distinct sculpted Sar, Silver and Gor coin stamps.
 - CSB F31 new games start at the original dungeon entrance with an empty party.
 - CSB Modern adds sculpted shared key geometry for the two F31 key shapes.

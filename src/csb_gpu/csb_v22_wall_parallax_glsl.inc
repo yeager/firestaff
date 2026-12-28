@@ -14,6 +14,11 @@
 "if(fade<=0.0)return uv;"
 "vec2 ray=vec2(dot(v,t)/tl,dot(v,b)/bl)*"
 "(0.012*fade/max(facing,0.18));"
+/* Bound the combined horizontal and vertical travel in atlas texels.
+ * Longer rays can bridge a narrow mortar groove and produce a sharp
+ * split in the otherwise continuous rock texture at an oblique angle. */
+"vec2 extent=abs(ray)*vec2(textureSize(atlas,0));"
+"ray*=min(1.0,0.25/max(extent.x+extent.y,1e-6));"
 /* Skip a march whose projected displacement is below a quarter pixel.
  * The UV Jacobian converts the displacement to screen pixels. */
 "vec2 pixels=vec2(ray.x*uy.y-ray.y*uy.x,ux.x*ray.y-ux.y*ray.x)/det;"

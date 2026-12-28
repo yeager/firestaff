@@ -14431,6 +14431,36 @@ potion candidates at original group locations. The initial dungeons
 contain no floor potion records, so natural encounters remain unverified.
 The adapter is not yet connected to the active presenter.
 
+## CSB Modern close masonry and focus
+
+ReDMCSB DUNVIEW.C F0098, F0100 and F0791 establish the original ceiling
+and wall imagery. The CSB Modern renderer preserves the F31 mortar pattern,
+limits the parallax ray to a quarter of an atlas texel and adds finer
+periodic relief at 2048 pixels. The ceiling filter accounts for that
+extra detail. The virtual lens now uses f/3.2 at strength 0.65 across
+resolutions. This reduces subject separation. At f/4 the 640 × 400
+Couatl control lost all visible defocus, so that setting was rejected.
+
+The default-driver 3840 × 2160 F31E diagnostic places C09 on the original
+C07 group. Compared with each version's matching private DOF-off control,
+mean absolute RGB error on the 0–255 scale fell from 7.80 to 1.96 on
+the wall (100,450 to 800,1090) and from 8.22 to 2.28 on the ceiling
+(1350,0 to 2290,395). The face (2250,455 to 2420,605) and arm (2470,675
+to 2640,765) matched the final control exactly. Crop ends are exclusive.
+
+Removing grain and parallax separately confirmed the staggered joints.
+With defocus disabled and the new grain fixed, the largest column-mean
+absolute step in average RGB across x=440 through 450, y=620 through 929,
+fell from 42.58 to 6.32 with the parallax cap. Disabling parallax gave
+6.45. This is one controlled pose. Grazing ceiling streaks remain visible.
+
+The ceiling generator test passed. The DOF, normal filter and parallax
+GL tests and the F31E/J reusable GL probes passed on the default driver
+and software GL. The 640 × 400 Couatl test changed 1498 and 1543 pixels
+respectively. Both drivers retained exact disabled and no-subject frames.
+The E probes selected texture resolution automatically. The J probes
+forced 2048-pixel textures.
+
 ## CSB Modern perspective depth of field
 
 The display pass reconstructs camera-axis distance from the supplied
