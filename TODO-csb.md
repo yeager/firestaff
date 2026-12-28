@@ -4848,3 +4848,7 @@ Inspect the pile in close views and natural throws.
 ## CSB Bones visual review
 
 Inspect rib placement in close views and natural throws.
+
+## CSB Corbum visual review
+
+Inspect facets and sparks in close views and natural throws.

@@ -37,6 +37,7 @@
 #include "csb_v22_coin.h"
 #include "csb_v22_key.h"
 #include "csb_v22_sword.h"
+#include "csb_v22_corbum.h"
 #include "csb_v22_waterskin.h"
 #include "csb_v22_amulet.h"
 #include "csb_v22_wooden_shield.h"
@@ -139,7 +140,7 @@ enum {
     FIXED_SERPENT_STAFF, FIXED_SCEPTRE, FIXED_DRAGON_SPIT, FIXED_HORN, FIXED_WAND,
     FIXED_RING, FIXED_COMPLETE_STAFF, FIXED_MAGNIFIER, FIXED_LOCK_PICKS, FIXED_CHOKER,
     FIXED_RABBIT_FOOT, FIXED_ROPE, FIXED_DAWN_MIRROR, FIXED_MOONSTONE, FIXED_PENDANT,
-    FIXED_GREEN_BOX, FIXED_BLUE_BOX, FIXED_ASHES, FIXED_BONES,
+    FIXED_GREEN_BOX, FIXED_BLUE_BOX, FIXED_ASHES, FIXED_BONES, FIXED_CORBUM,
     FIXED_ITEM_COUNT, FIRST_FIXED_ITEM = 10,
     CSB_WEAPON_MODELS = FIRST_FIXED_ITEM + FIXED_ITEM_COUNT
 };
@@ -1694,6 +1695,7 @@ static int fixed_item_kind(int type, int subtype, int graphic)
     if (type == 10 && subtype == 42 && graphic == 578) return FIXED_BLUE_BOX;
     if (type == 10 && subtype == 4 && graphic == 539) return FIXED_ASHES;
     if (type == 10 && (subtype == 5 || subtype == 52) && graphic == 540) return FIXED_BONES;
+    if (type == 10 && (subtype == 47 || subtype == 51) && graphic == 573) return FIXED_CORBUM;
     if (type != 5) return -1;
     if (subtype == 30 && graphic == 546) return FIXED_ROCK;
     if (subtype == 33 && graphic == 549) return FIXED_STICK;
@@ -1722,7 +1724,8 @@ static int prepare_fixed_item(CSB_V22_GLViewportState *state, int kind, int flyi
         csb_v22_magnifier_build, csb_v22_lock_picks_build, csb_v22_choker_build,
         csb_v22_rabbit_foot_build, csb_v22_rope_build, csb_v22_dawn_mirror_build,
         csb_v22_moonstone_build, csb_v22_pendant_build,
-        csb_v22_green_box_build, csb_v22_blue_box_build, csb_v22_ashes_build, csb_v22_bones_build
+        csb_v22_green_box_build, csb_v22_blue_box_build, csb_v22_ashes_build, csb_v22_bones_build,
+        csb_v22_corbum_build
     };
     static int (*const textures[])(const uint8_t [16][3], uint8_t *, uint8_t *, size_t) = {
         csb_v22_stone_club_textures, csb_v22_wood_club_textures,
@@ -1733,7 +1736,7 @@ static int prepare_fixed_item(CSB_V22_GLViewportState *state, int kind, int flyi
         csb_v22_choker_textures, csb_v22_rabbit_foot_textures, csb_v22_rope_textures,
         csb_v22_dawn_mirror_textures, csb_v22_moonstone_textures, csb_v22_pendant_textures,
         csb_v22_green_box_textures, csb_v22_blue_box_textures, csb_v22_ashes_textures,
-        csb_v22_bones_textures
+        csb_v22_bones_textures, csb_v22_corbum_textures
     };
     static const uint32_t shapes[] = {
         UINT32_C(0x524f434b), UINT32_C(0x5354494b), UINT32_C(0x464c414d),
@@ -1742,9 +1745,10 @@ static int prepare_fixed_item(CSB_V22_GLViewportState *state, int kind, int flyi
         UINT32_C(0x57414e44), UINT32_C(0x52494e46), UINT32_C(0x43535446), UINT32_C(0x4d41474e),
         UINT32_C(0x5049434a), UINT32_C(0x43484f4a), UINT32_C(0x52414254), UINT32_C(0x524f5046),
         UINT32_C(0x4441574e), UINT32_C(0x4d4f4f4e), UINT32_C(0x50454e44),
-        UINT32_C(0x424f5840), UINT32_C(0x424f5844), UINT32_C(0x41534845), UINT32_C(0x424f4e45)
+        UINT32_C(0x424f5840), UINT32_C(0x424f5844), UINT32_C(0x41534845), UINT32_C(0x424f4e45),
+        UINT32_C(0x434f5242)
     };
-    static const unsigned metal[] = {0, 0, 0, 6, 14, 6, 3, 3, 0, 0, 3, 2, 3, 4, 4, 4, 0, 3, 3, 2, 4, 8, 0, 0};
+    static const unsigned metal[] = {0, 0, 0, 6, 14, 6, 3, 3, 0, 0, 3, 2, 3, 4, 4, 4, 0, 3, 3, 2, 4, 8, 0, 0, 0};
     _Static_assert(FIXED_ITEM_COUNT == sizeof(metal)/sizeof(metal[0]) &&
                    FIXED_ITEM_COUNT == sizeof(builds)/sizeof(builds[0]) &&
                    FIXED_ITEM_COUNT == sizeof(textures)/sizeof(textures[0]) &&
@@ -3113,7 +3117,7 @@ static int prepare_scene_actors(
                     kind == FIXED_RABBIT_FOOT || kind == FIXED_ROPE || kind == FIXED_DAWN_MIRROR ||
                     kind == FIXED_MOONSTONE || kind == FIXED_PENDANT ||
                     kind == FIXED_GREEN_BOX || kind == FIXED_BLUE_BOX || kind == FIXED_ASHES ||
-                    kind == FIXED_BONES) {
+                    kind == FIXED_BONES || kind == FIXED_CORBUM) {
                     if (!prepare_fixed_item(state, kind, 1, actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count])) return -1;
                     draws[count].actor_key =

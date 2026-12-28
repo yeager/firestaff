@@ -11005,3 +11005,5 @@ through $D1F6. Interactive native movement remains under verification.
 - CSB Modern preserves motion blur on sloping surfaces and attenuates torch light along atmospheric paths.
 
 - CSB Modern adds a shared 3D Bones model for both source entries.
+
+- CSB Modern adds shared 3D Corbum and Zokathra Spell geometry.

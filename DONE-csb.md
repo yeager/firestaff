@@ -15418,3 +15418,12 @@ frame pacing or 60 Hz. Natural scenes with multiple torches remain open.
 After crossing the imaginary wall, the native route reached the closed
 portcullis and rejected the next step as in Tsugaru. Four frames matched
 across 121,856 pixels. The focused route regression passed.
+
+## CSB G573 Corbum and Zokathra Spell
+
+GPT-6.3 Astra authored a shared Bob model for G573. The earlier Corbum
+fixture incorrectly used G572 Rabbit's Foot and is now corrected. The
+contour and sparks matched 240 source pixel centers in both editions.
+Geometry, export, original floor and staged flight passed on default and
+software GL. Facet depth and colors are inferred. Close views and natural
+throws remain open.
