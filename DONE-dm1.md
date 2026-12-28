@@ -1,3 +1,10 @@
+## Modern Stone Golem relief
+
+Fitted eight [stone ledges](docs/dm1/tripo-creature-import.md#stone-golem-id-9)
+across the chest and back. Verified the controlled PC34
+views on CPU and offscreen OpenGL, including the reflected profiles and
+strike. Bob verified the emitted mesh in five poses.
+
 ## Modern Mummy cheek wrap
 
 Fitted a [diagonal linen turn](docs/dm1/tripo-creature-import.md#mummy-face-and-linen)

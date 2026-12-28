@@ -409,10 +409,19 @@ python3 tools/import_dm1_tripo_glb.py "$STONE_GOLEM_GLB" \
 
 Regenerate in this order after changing the Pipe scene. The finish records
 a hash of the Golem rest coordinates because sample order follows the Bob
-bake. Bob verified 27 closed parts across 3,383 vertices and 6,378
-triangles in the guard, profile, rear and strike poses. G609–G612
-constrain the silhouette. Joint depth and intermediate poses are inferred,
-and the sculpt retains angular stone plates.
+bake. The 28 Bob parts contain 3,583 vertices and 6,746 triangles. Bob
+verified closed geometry at rest, half strike, full strike, profile and
+rear. G609–G612 constrain the silhouette. Joint depth, fractures and
+intermediate poses are inferred.
+
+Eight tapered ledges follow the chest and back as the upper body turns.
+The importer integrates nearby triangle patches in the four Bob poses.
+Only the least occluded sample at each vertex affects the stone finish,
+so a passing hand cannot bake its full shadow onto the chest. The clasp
+shadow remains dynamic. The built-in Rock 01 pigment and slope vary
+fine fractures and roughness in rest coordinates on CPU and OpenGL.
+The shin projection crosses the broad side facets. Extra contrast fades
+between 1.6 and 3.8 world units. The eyes and sockets are excluded.
 
 ## Mummy (ID 10) and Python setup
 

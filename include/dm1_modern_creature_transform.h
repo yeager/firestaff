@@ -330,7 +330,7 @@ static inline float dm1_golem_stone_gain(const DM1ModernCreatureVertex *v,
 {
     enum { THIGHS=952, FEET=1417, HEAD=1625, ARMS=2375 };
     float gain = 1.0f;
-    if (index < THIGHS) {
+    if (index < THIGHS || index >= 3383) { /* The eight torso plates follow the knuckles. */
         float dy = (v->y - clasp + 0.13f)*3.9f;
         float front = fminf(1.0f, fmaxf(0.0f, (v->z+0.03f)*6.0f));
         gain -= 0.86f*front*fmaxf(0.0f, 1.0f-dy*dy-1.6f*v->x*v->x);

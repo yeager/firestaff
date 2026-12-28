@@ -782,8 +782,17 @@ static const char fragment_shader[]=
  "   if(fleck>0.0)base=mix(base,vTint< -9.5?vec3(0.11):vec3(0,0.70,0.70),detailGain*fleck);\n"
  "   rough=clamp(rough-0.25*gain,0.04,1.0);}}\n"
  " else if(vTint< -6.5&&sourceMesh){\n"
- "  if(vTint> -7.5&&(stoneGrainMask&1)!=0&&meshDetailStrength>0.0)\n"
- "   base*=1.0+meshDetailStrength*(texture(roughnessMaps,vec3(vUv,0.0)).a-0.5);}\n"
+ "  if(vTint> -7.5&&(stoneGrainMask&1)!=0&&meshDetailStrength>0.0){\n"
+ "   vec4 grain=texture(roughnessMaps,vec3(vUv,0.0));float pigment=grain.a-0.5;\n"
+ "   float brightness=1.0+meshDetailStrength*pigment;\n"
+ "   if(vTint< -7.125&&vDepth<3.8){\n"
+ "    float x=vUv.x,y=vUv.y,slope=grain.g-0.5;\n"
+ "    float gain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth));\n"
+ "    float bed=sin(14.0*x+9.0*y+1.5*sin(9.0*y-5.0*x)+0.4*sin(42.0*x+28.0*y)+3.0*pigment);\n"
+ "    float cut=max(0.0,1.0-9.0*abs(bed))*clamp(0.5+8.0*slope+0.5*sin(26.0*y-15.0*x),0.0,1.0);\n"
+ "    brightness+=gain*(clamp(3.2*pigment+2.0*slope,-0.36,0.36)-0.62*cut);\n"
+ "    rough=clamp(rough+gain*(0.14*cut-pigment),0.04,1.0);}\n"
+ "   base*=brightness;}}\n"
  " else if(vTint< -2.5&&sourceMesh){\n"
  "  vec4 factor=texture(albedoMaps,vec3(vUv,float(textureSize(albedoMaps,0).z-2)));\n"
  "  float contrast=(vTint< -5.5?factor.a:vTint< -4.5?factor.b:vTint< -3.5?factor.g:factor.r)*255.0/128.0;\n"
@@ -2172,7 +2181,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
          p->sourceCreatureType==22&&point->material==0?-16.0f:
          p->sourceCreatureType==24&&point->material==0?-8.0f:
          p->sourceCreatureType==13&&point->material==0?-11.0f:
-         dm1_creature_stone_surface(p,point->material)?-7.0f:
+         dm1_creature_stone_surface(p,point->material)?(p->sourceCreatureType==9?-7.25f:-7.0f):
          p->sourceCreatureType==2?-4.0f:
          p->sourceCreatureType==3&&point->material==0?-6.0f:
          p->sourceCreatureType==4&&point->material==0?-5.0f:-2.0f;
@@ -2253,7 +2262,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
    /* Keep tail rings across UV seams without sampling unrelated fur. */
    for(unsigned k=0;k<3;k++)triangle[k].tint=triangle[k].tint==-5.0f?-5.25f:-2.0f;
   for(unsigned k=0;k<3;k++){
-   if(!asset&&triangle[k].tint!=-14.0f&&triangle[k].tint!=-15.0f&&
+   if(!asset&&triangle[k].tint!=-7.25f&&triangle[k].tint!=-14.0f&&triangle[k].tint!=-15.0f&&
       triangle[k].tint!=-19.0f&&triangle[k].tint!=-20.0f&&
       hi-lo>0.5f&&triangle[k].u<0.5f)triangle[k].u+=1.0f;
    if(triangle[k].tint==-11.0f&&mesh->indices[i]<DM1_MODERN_COUATL_COIL){

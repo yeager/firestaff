@@ -126,7 +126,7 @@ int main(void){
   }
   if(t==9){
    const DM1ModernCreatureFinish *finish=dm1_modern_creature_finish(t,a.vertexCount);
-   CHECK(!asset&&finish&&a.vertexCount==3383&&a.indexCount==19134);
+   CHECK(!asset&&finish&&a.vertexCount==3583&&a.indexCount==20238);
    CHECK(!dm1_modern_creature_finish(t,a.vertexCount-1));
    unsigned pale=0,dark=0,rough=0;
    for(unsigned i=0;i<a.vertexCount;i++){
@@ -135,6 +135,15 @@ int main(void){
     pale+=finish[i].value>143;dark+=finish[i].value<100;rough+=finish[i].roughness>180;
    }
    CHECK(pale>100&&dark>100&&rough>100);
+   /* The eight new torso plates span both exposed and occluded stone.
+    * Unshadowed Tripo samples are clamped to at least 67. */
+   unsigned recess=0,ledge=0;
+   for(unsigned i=3383;i<a.vertexCount;i++){
+    CHECK(a.vertices[i].material==0);
+    recess+=finish[i].value<67;
+    ledge+=finish[i].value>100;
+   }
+   CHECK(recess>20&&ledge>20);
   }else CHECK(!dm1_modern_creature_finish(t,a.vertexCount));
   if(t==11){
    CHECK(asset&&asset->materialCount==4&&asset->surfaceCount==a.vertexCount);

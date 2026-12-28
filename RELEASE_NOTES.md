@@ -1,4 +1,5 @@
 # Unreleased development notes
+- In DM1 Modern, the Stone Golem has broken stone ridges across its chest and back, with mineral veins on its limbs and club.
 - In DM1 Modern, a raised bandage crosses the Mummy's cheeks below the eyes, and diagonal chest and waist folds remain visible during attacks.
 - English DM1 PC 3.4 updates the stamina bar after walking on the original champion redraw schedule.
 - English DM1 PC 3.4 restores the original stone pattern behind wall inscriptions in the Hall of Champions.

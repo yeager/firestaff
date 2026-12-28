@@ -366,7 +366,7 @@ static int golem_clasp(void)
     for (int strike=0;strike<2;strike++) {
         p.creatureAttack=(float)strike;
         const DM1ModernCreatureMesh *m=dm1_creature_cached_mesh(9,0,p.creatureAttack);
-        if (!m || m->vertexCount!=3383) return 0;
+        if (!m || m->vertexCount!=3583) return 0;
         const DM1ModernCreatureFinish *finish=dm1_modern_creature_finish(9,m->vertexCount);
         if (!finish) return 0;
         /* The G610 recesses travel with the club. Divide out the

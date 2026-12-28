@@ -292,6 +292,13 @@ def vexirk_visibility(pose):
     faces = np.vstack(faces)
     if len(xyz) != 3863:
         raise ValueError("Check Vexirk vertex ranges after changing the Bob scene")
+    return patch_visibility(xyz, faces)
+
+
+def patch_visibility(xyz, faces):
+    """Integrate nearby opaque triangle patches at each surface vertex."""
+    import numpy as np
+
     a, b, c = xyz[faces].transpose(1, 0, 2)
     cross = np.cross(b-a, c-a)
     area = np.linalg.norm(cross, axis=1)*0.5

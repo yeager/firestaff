@@ -672,7 +672,10 @@ static int build_pose(int t,float phase,float attack,int form,
    /* Project stone grain once in the Golem's rest frame so the surface
     * stays attached to the club, feet and hands throughout the strike. */
    const BobPoint *rest=bobPoints+model->point+i;
-   p->u=0.5f+(1.37f*rest->x+0.698f*rest->z)/BOB_SCALE;
+   /* The lower legs have long, nearly planar lateral facets. Turn
+    * the projection across the shin so these do not sample one line. */
+   float depth=i>=1139&&i<1417?-1.31f:0.698f;
+   p->u=0.5f+(1.37f*rest->x+depth*rest->z)/BOB_SCALE;
    p->v=0.11f+(1.24f*rest->y-0.439f*rest->z)/BOB_SCALE;
   }else if(t==12&&p->material==0){
    /* G619–622. Bone grain follows the undeformed skull, ribs and

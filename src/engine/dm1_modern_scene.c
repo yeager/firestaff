@@ -1801,7 +1801,8 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   int plate=!p->sourceItemMesh&&dm1_modern_fluted_plate(p->sourceCreatureType,mesh->indices[i]);
   int demon=!p->sourceItemMesh&&p->sourceCreatureType==22&&
             mesh->vertices[mesh->indices[i]].material==0;
-  if(!asset&&!streaks&&fmaxf(au,fmaxf(bu,cu))-fminf(au,fminf(bu,cu))>0.5f){
+  if(!asset&&!streaks&&!(p->sourceCreatureType==9&&!p->sourceItemMesh)&&
+     fmaxf(au,fmaxf(bu,cu))-fminf(au,fminf(bu,cu))>0.5f){
    if(au<0.5f)au+=1.0f;if(bu<0.5f)bu+=1.0f;if(cu<0.5f)cu+=1.0f;
   }
   int glass=(isolatedItem || stack) &&
@@ -1913,7 +1914,21 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      uint8_t sample[4];
      const uint8_t *grain=texel_linear(&s->materials[0].roughnessMap,u*.125f,v*.125f,sample);
      if(grain){
-      float brightness=1.0f+strength*(grain[3]/255.0f-0.5f);
+      float pigment=grain[3]/255.0f-0.5f;
+      float brightness=1.0f+strength*pigment;
+      if(p->sourceCreatureType==9&&distance<3.8f){
+       /* Fracture the G609 stone along the rest projection. Deflect
+        * short branches with the scan and fade before the far view. */
+       float stoneU=u*0.125f,stoneV=v*0.125f;
+       float fade=limit((3.8f-distance)/2.2f,0.0f,1.0f);
+       float gain=strength*fade*fade*(3.0f-2.0f*fade);
+       float slope=grain[1]/255.0f-0.5f;
+       float bed=sinf(14*stoneU+9*stoneV+1.5f*sinf(9*stoneV-5*stoneU)+
+                       0.4f*sinf(42*stoneU+28*stoneV)+3*pigment);
+       float cut=limit(1.0f-9*fabsf(bed),0.0f,1.0f)*limit(0.5f+8*slope+0.5f*sinf(26*stoneV-15*stoneU),0.0f,1.0f);
+       brightness+=gain*(limit(3.2f*pigment+2*slope,-0.36f,0.36f)-0.62f*cut);
+       mat.roughness=limit(mat.roughness+gain*(0.14f*cut-pigment),0.04f,1.0f);
+      }
       for(int k=0;k<3;k++)mat.baseColor[k]*=brightness;
      }
     }
