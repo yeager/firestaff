@@ -14997,3 +14997,9 @@ and disabling adaptation retains the 70 percent default. Missing timer
 support also falls back to 70 percent. Configuration tests and F31E/J
 live SDL tests passed on default and software GL, including explicit
 adaptation and fixed override. Sustained performance remains unverified.
+
+## CSB D1C closed fakewall viewport
+
+The original-media route test checks map 0 (14,6,E) facing the closed
+fakewall at (15,6). All 30,464 indexed pixels match Tsugaru. The
+controlled pose does not establish interaction or traversal.

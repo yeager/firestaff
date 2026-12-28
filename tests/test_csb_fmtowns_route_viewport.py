@@ -205,6 +205,17 @@ def main():
                 hashlib.sha256(raster).hexdigest() !=
                 "c0c4bdd4668e7918c13207554678d20e898b792ff1836d09338bd0e04a38f5d3"):
             raise AssertionError("F31E map-1 D1 left stair viewport changed")
+        # A closed fakewall at (15,6) fills D1C from (14,6,E).
+        wall_d1 = Path(directory) / "d1c-fakewall.raw"
+        run = subprocess.run([probe, "en", data, "--new-game", str(wall_d1),
+                              "14", "6", "1"], capture_output=True,
+                             text=True, check=True)
+        raster = wall_d1.read_bytes()
+        if (run.stdout.strip() != "level=0 x=14 y=6 direction=1" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "3e2dfbbbf2d60f5ecd6e0251eb2685cf83ce4a1630e34b0e6a32437aa8355e66"):
+            raise AssertionError("F31E closed D1 center fakewall viewport changed")
         for level in ("-1", "999", "invalid"):
             invalid_level = Path(directory) / "invalid-level.raw"
             run = subprocess.run([probe, "en", data, "--new-game", str(invalid_level),
