@@ -889,6 +889,7 @@ typedef struct {
     /* Immutable session font. The mutable C015 belongs to the text receipt. */
     uint8_t csb_amiga_message_font[768];
     uint8_t csb_atari_message_font[768];
+    int csbwin_inventory_champion_ordinal; /* G0423, zero = no inventory */
 } CSB_V1_RuntimeProfile;
 
 /* Bind the original 1024x6 M653 payload after runtime initialization.

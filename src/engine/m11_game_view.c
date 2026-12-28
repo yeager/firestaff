@@ -48600,6 +48600,11 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
             (void)csb_v1_runtime_set_acting_champion_ordinal(
                 &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime, 0);
         }
+        /* CHAMPION.C F0300 checks G0423 when removing a stolen slot.
+         * Publish the displayed inventory owner before the source tick. */
+        ((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.csbwin_inventory_champion_ordinal =
+            state->inventoryPanelActive && m11_inventory_champion_index(state) >= 0
+                ? m11_inventory_champion_index(state) + 1 : 0;
         /* COMMAND.C C145/C146 owns G0300. Publish the M11 input state
          * before F0002 so F0303/F0331 and damage see the resting party. */
         ((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.csbwin_party_sleeping =

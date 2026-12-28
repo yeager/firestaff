@@ -18507,3 +18507,19 @@ It dispatches a queued C38 attack and checks the unchanged head, appended
 object, terminator, load and health. The previous implementation fails
 this check. This does not establish a natural theft encounter or the
 F31 magic-map-panel slot-selection branch.
+
+
+## CSB F0193 inventory redraw ownership
+
+CHAMPION.C F0300 marks the viewport when the affected champion owns
+G0423, and marks the panel for an action-hand scroll or closed chest.
+The queued F0193 theft path now receives the displayed inventory owner
+before the CSB tick and applies those redraw flags on removal. An inactive
+inventory does not receive either flag. This covers the theft path, not
+every caller of F0300 or a natural encounter.
+
+The original F31E MINI.DAT regression dispatches a linked Giggler against
+controlled ready-hand food and action-hand scroll possessions. It checks
+selected and inactive ownership, scroll closure, carried links, load and
+identical RNG outcomes across the two ownership states. The previous
+runtime fails the ownership check.

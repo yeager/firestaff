@@ -13950,6 +13950,15 @@ static int csb_v1_runtime_apply_giggler_steal_timeline_record(
                         profile->f0388_clear_acting_pending = 1;
                     }
                 }
+                /* F0300 marks the selected inventory's viewport and, for
+                 * an action-hand scroll/chest, its panel. These redraws are
+                 * independent of the object's statistical modifiers. */
+                if (profile->csbwin_inventory_champion_ordinal == champion_index + 1) {
+                    champion->Attributes |= 0x4000u;
+                    if (slot == CSB_V1_SLOT_ACTION_HAND &&
+                        (stolen_icon == 144 || (stolen_icon >= 30 && stolen_icon <= 31)))
+                        champion->Attributes |= 0x0800u;
+                }
                 champion->Slots[slot] = 0xFFFFu;
                 /* F0193 removes the item through F0300. F0337 must see
                  * the cleared slot and the updated magical light. */
