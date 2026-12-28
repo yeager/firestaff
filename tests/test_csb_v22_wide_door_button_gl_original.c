@@ -252,6 +252,56 @@ static int draw_frame(CSB_V22_GLViewport *viewport, CSB_V1_BootProfile *profile,
     return ok && glGetError() == GL_NO_ERROR;
 }
 
+/* The native-aperture presenter must retain the same F0110 button and
+ * frame as the panoramic path, including shared-texture output. */
+static int check_native_button(CSB_V1_BootProfile *profile, CSB_V1_RuntimeProfile *runtime,
+                               uint8_t palette[256][3], size_t off)
+{
+    enum { NW=448, NH=272, BYTES=NW*NH*4 };
+    static uint8_t native[BYTES], wide[BYTES], plain_native[BYTES];
+    CSB_V22_GLViewport viewport={0};
+    float projection[16];
+    int q=0, ok=0, changed=0, stage=0;
+    CSB_V1_DungeonData *d=runtime->dungeon_handle;
+    uint8_t saved=d->raw_data[off], unused=0;
+    if (!csb_v22_source_projection(NW,NH,projection)) goto done;
+    stage=1;
+    if (!csb_v22_gl_viewport_open(&viewport,NW,NH,profile,palette)) goto done;
+    stage=2;
+    if (!csb_v22_gl_viewport_draw(&viewport,profile,runtime,palette,projection,
+                                  native,sizeof(native),NW*4,&q)) goto done;
+    stage=3;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,profile,runtime,palette,
+                                  projection,wide,sizeof(wide),NW*4,&q)) goto done;
+    stage=4;
+    if (memcmp(native,wide,sizeof(native))) goto done;
+    stage=5;
+    if (!csb_v22_gl_viewport_shared_output(&viewport,1) ||
+        !csb_v22_gl_viewport_draw(&viewport,profile,runtime,palette,projection,
+                                  &unused,0,NW*4,&q)) goto done;
+    unsigned texture=csb_v22_gl_viewport_shared_output(&viewport,0);
+    if (!texture) goto done;
+    glBindTexture(GL_TEXTURE_2D,texture);
+    glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,wide);
+    if (glGetError()!=GL_NO_ERROR || memcmp(native,wide,sizeof(native))) goto done;
+    d->raw_data[off]&=(uint8_t)~0x40;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,profile,runtime,palette,
+            projection,plain_native,sizeof(plain_native),NW*4,&q)) goto done;
+    for (int y=84;y<108;++y) for (int x=332;x<356;++x) {
+        size_t p=((size_t)y*NW+x)*4;
+        for (int c=0;c<3;++c) if (abs((int)native[p+c]-(int)plain_native[p+c])>=20) {
+            ++changed; break;
+        }
+    }
+    printf("Native-aperture F0110 button: %d changed pixels\n",changed);
+    ok=changed>=60;
+done:
+    if (!ok) fprintf(stderr,"Native button check stopped at stage %d\n",stage);
+    d->raw_data[off]=saved;
+    csb_v22_gl_viewport_close(&viewport);
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     static CSB_V1_BootProfile profile;
@@ -349,6 +399,7 @@ int main(int argc, char **argv)
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE);
     window=SDL_CreateWindow("CSB wide door button",W,H,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
     if (!window || !(context=SDL_GL_CreateContext(window))) { result=77; FAIL(); }
+    if (!check_native_button(&profile,runtime,palette,off)) FAIL();
     if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,248,
             decoded,sizeof(decoded),&part) || part.width!=96 || part.height!=88 ||
         part.pixel_fnv1a!=0xdee3684au || !check_door_materials(decoded,&profile,palette)) FAIL();

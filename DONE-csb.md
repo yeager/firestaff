@@ -1,3 +1,17 @@
+## CSB Modern native-aperture door layers
+
+The F31 Modern viewport now uses the same scene composition at native and
+wide aspects. ReDMCSB DUNVIEW.C F0110 draws the door frame and button
+separately. The native path previously omitted these layers at the Tsugaru
+door pose on map 0 (17,6) east. Shared-texture output now retains them too.
+
+The original-media GL test passed for F31E and F31J at 448 by 272 and
+32:9. It checks matching native and wide composition at equal dimensions,
+matching shared-texture output and a visible change when the button is
+removed. The previous native path failed the composition check. The Modern
+GL tests also passed. This establishes layer coverage at the tested pose,
+with wider scene parity and hardware performance still open.
+
 ## CSB Modern view from the Rockpile stairs
 
 F31E and F31J G114 measure 30 by 44 pixels. F0127 places the two halves

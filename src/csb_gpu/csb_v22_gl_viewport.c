@@ -5357,7 +5357,7 @@ static int draw_wide_contents_internal(
     size_t graphics_size;
     int count, decal_count, wall_count, level;
     static const float light_floor[6] = {99.0f,75.0f,50.0f,25.0f,1.0f,0.0f};
-    if (!state || !state->healthy || state->shared_output || !profile ||
+    if (!state || !state->healthy || (state->shared_output && !texture) || !profile ||
         !runtime || !runtime->dungeon_handle || !active_palette_rgb6 ||
         !view_projection || (!texture && !output_rgba) || !out_quads) return 0;
     level = runtime->current_level;
@@ -5631,8 +5631,17 @@ int csb_v22_gl_viewport_draw(
     if (!state ||
         !state->healthy || !profile || !runtime || !active_palette_rgb6 ||
         !view_projection || (!state->shared_output && !output_rgba) || !out_quads ||
-        !csb_v22_live_scene_build_pc34(runtime, &snapshot, &mesh) ||
-        !csb_v22_scene_things_collect_pc34(runtime->dungeon_handle,
+        !csb_v22_live_scene_build_pc34(runtime, &snapshot, &mesh))
+        return reject_frame(state);
+    /* F0110 in ReDMCSB DUNVIEW.C:4159-4210 composes the door frame
+     * and button separately. Keep these layers at both aspect ratios. */
+    if (profile->fmtowns_layout696_bytes) {
+        unsigned int texture=0;
+        if (draw_wide_contents_internal(viewport,profile,runtime,active_palette_rgb6,
+                view_projection,output_rgba,output_size,output_stride,out_quads,
+                state->shared_output ? &texture : NULL)) return 1;
+    }
+    if (!csb_v22_scene_things_collect_pc34(runtime->dungeon_handle,
                                             &snapshot, &things) ||
         !csb_v22_scene_things_filter_wall_groups_pc34(
             &snapshot, &things, &drawable_things) ||

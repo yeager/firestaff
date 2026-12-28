@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern retains the door frame and button at native aspect ratios.
+
 - CSB preserves the existing Giggler possession chain when another object is stolen.
 
 - CSB Modern restores bounded luminance detail when rendering below output resolution.
