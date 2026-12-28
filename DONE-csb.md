@@ -15687,3 +15687,13 @@ and DM1 potion CPU/GL tests passed. Depth remains inferred.
 
 F0282 resets the last party movement time on first recruitment.
 F31E/J passed the focused stale-time regression.
+
+## CSB G570 distance detail
+
+GPT-6.3 Astra authored a Bob distance mesh with 608 versus 6,272
+triangles for F31 C14 at D2 and beyond. The near mesh and C21 remain
+unchanged. Both meshes matched all 504 front silhouette samples in E/J.
+Projected near/far IoU was 96.8 percent or better at four angles.
+Controlled GL verified the D1/D2/D1 switch and restoration. CSB and DM1
+tests passed. The isolated placement benchmark improved, but does not
+measure game frame rate. Natural transitions remain open.

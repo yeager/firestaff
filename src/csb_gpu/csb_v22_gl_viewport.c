@@ -145,6 +145,8 @@ enum {
     CSB_WEAPON_MODELS = FIRST_FIXED_ITEM + FIXED_ITEM_COUNT
 };
 
+enum { FOOD_SLICE_FAR = 8, FOOD_SHAPE_COUNT };
+
 typedef struct CSB_V22_GLViewportState {
     CSB_V22_GLRenderer renderer;
     int shared_output;
@@ -210,8 +212,8 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t gem_texture_id[3];
     uint8_t gem_color[3][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t gem_detail[3][CSB_V22_CHEST_TEXTURE_BYTES];
-    float *food_templates[8];
-    int food_vertex_count[8], food_texture_valid[8];
+    float *food_templates[FOOD_SHAPE_COUNT];
+    int food_vertex_count[FOOD_SHAPE_COUNT], food_texture_valid[8];
     uint64_t food_texture_id[8];
     uint8_t food_color[8][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t food_detail[8][CSB_V22_CHEST_TEXTURE_BYTES];
@@ -402,7 +404,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->oitu_detail);
     for (slot = 0; slot < 2; ++slot) free(state->chest_templates[slot]);
     for (slot = 0; slot < 3; ++slot) free(state->gem_templates[slot]);
-    for (slot = 0; slot < 8; ++slot) free(state->food_templates[slot]);
+    for (slot = 0; slot < FOOD_SHAPE_COUNT; ++slot) free(state->food_templates[slot]);
     free(state->potion_template);
     free(state->round_potion_template);
     free(state->scroll_template);
@@ -523,11 +525,11 @@ static CSB_V22_ViewportCreatureAspect *aspect_for_slot(
     return cached;
 }
 
-static void transform_small_object(CSB_V22_ActorPacket *packet,
+static void transform_object_vertices(float *world,
     int vertices, int flying, float x, float z)
 {
     for (int i = 0; i < vertices; ++i) {
-        float *v = packet->vertices + i*8;
+        float *v = world + i*8;
         if (flying) {
             float y = v[1], pz = v[2], ny = v[6], nz = v[7];
             v[1] = 0.5f + 0.8191520f*y - 0.5735764f*pz;
@@ -545,7 +547,7 @@ static void place_small_object(CSB_V22_ActorPacket *packet, const float *shape,
     packet->vertex_count = vertices;
     packet->extended_vertices = NULL;
     memcpy(packet->vertices, shape, (size_t)vertices * 8u * sizeof(float));
-    transform_small_object(packet, vertices, flying, x, z);
+    transform_object_vertices(packet->vertices, vertices, flying, x, z);
 }
 
 static int prepare_wooden_shield(CSB_V22_GLViewportState *state, int round, int flying,
@@ -759,7 +761,7 @@ static int prepare_torch(CSB_V22_GLViewportState *state, int lit, int flying,
            (size_t)packet->vertex_count * 8u * sizeof(float));
     if (lit && !csb_v22_torch_animate(packet->vertices, packet->vertex_count,
                                       tick, handle)) return 0;
-    transform_small_object(packet, packet->vertex_count, flying, x, z);
+    transform_object_vertices(packet->vertices, packet->vertex_count, flying, x, z);
     packet->extended_shape_id = UINT32_C(0x544f5243) + (unsigned)lit * 2u + (unsigned)!!flying;
     draw->packet = packet;
     draw->rgba = state->torch_color;
@@ -1438,22 +1440,25 @@ static int prepare_amulet_or_skin(CSB_V22_GLViewportState *state, int skin,
 }
 
 static int prepare_food_actor(CSB_V22_GLViewportState *state, int count,
-    int subtype, int flying, float x, float z, const uint8_t palette[16][3],
+    int subtype, int flying, int distant, float x, float z, const uint8_t palette[16][3],
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
 {
     const size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
     int food = subtype - 29;
-    int world_pose = (flying ? -3000 : -2000) - food;
+    int shape = distant ? FOOD_SLICE_FAR : food;
+    int world_pose = (flying ? -3000 : -2000) - shape;
     if (food < 0 || food >= 8) return 0;
-    if (!state->food_templates[food]) {
-        state->food_templates[food] = malloc(capacity * sizeof(float));
-        if (!state->food_templates[food] ||
-            !csb_v22_shared_food_build(subtype, state->food_templates[food],
-                capacity, &state->food_vertex_count[food])) {
-            free(state->food_templates[food]);
-            state->food_templates[food] = NULL;
+    if (!state->food_templates[shape]) {
+        size_t limit = distant ? CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u : capacity;
+        float *local = malloc(limit * sizeof(float));
+        if (!local) return 0;
+        int *n = &state->food_vertex_count[shape];
+        if (!(distant ? csb_v22_distant_slice_build(local, limit, n) :
+                        csb_v22_shared_food_build(subtype, local, limit, n))) {
+            free(local);
             return 0;
         }
+        state->food_templates[shape] = local;
     }
     if (!state->food_texture_valid[food]) {
         if (!csb_v22_shared_food_textures(subtype, palette, state->food_color[food],
@@ -1462,33 +1467,27 @@ static int prepare_food_actor(CSB_V22_GLViewportState *state, int count,
         state->food_texture_id[food] = state->next_texture_id;
         state->food_texture_valid[food] = 1;
     }
-    if (!state->tripo_world[count])
-        state->tripo_world[count] = malloc(capacity * sizeof(float));
-    if (!state->tripo_world[count]) return 0;
-    int vertices = state->food_vertex_count[food];
-    if (state->tripo_world_pose[count] != world_pose ||
-        state->tripo_world_x[count] != x || state->tripo_world_z[count] != z) {
-        float *world = state->tripo_world[count];
-        memcpy(world, state->food_templates[food], (size_t)vertices * 8u * sizeof(float));
-        for (int i = 0; i < vertices; ++i) {
-            float *v = world + i*8;
-            if (flying) {
-                float y = v[1], pz = v[2], ny = v[6], nz = v[7];
-                v[1] = 0.5f + 0.8191520f*y - 0.5735764f*pz;
-                v[2] = z + 0.5735764f*y + 0.8191520f*pz;
-                v[6] = 0.8191520f*ny - 0.5735764f*nz;
-                v[7] = 0.5735764f*ny + 0.8191520f*nz;
-            } else v[2] += z;
-            v[0] += x;
+    int vertices = state->food_vertex_count[shape];
+    if (vertices <= CSB_V22_ACTOR_PACKET_MAX_VERTICES) {
+        place_small_object(packet, state->food_templates[shape], vertices, flying, x, z);
+    } else {
+        if (!state->tripo_world[count])
+            state->tripo_world[count] = malloc(capacity * sizeof(float));
+        if (!state->tripo_world[count]) return 0;
+        if (state->tripo_world_pose[count] != world_pose ||
+            state->tripo_world_x[count] != x || state->tripo_world_z[count] != z) {
+            float *world = state->tripo_world[count];
+            memcpy(world, state->food_templates[shape], (size_t)vertices * 8u * sizeof(float));
+            transform_object_vertices(world, vertices, flying, x, z);
+            state->tripo_world_pose[count] = world_pose;
+            state->tripo_world_x[count] = x;
+            state->tripo_world_z[count] = z;
         }
-        state->tripo_world_pose[count] = world_pose;
-        state->tripo_world_x[count] = x;
-        state->tripo_world_z[count] = z;
+        packet->vertex_count = vertices;
+        packet->extended_vertices = state->tripo_world[count];
     }
-    packet->vertex_count = vertices;
-    packet->extended_vertices = state->tripo_world[count];
     packet->extended_shape_id = UINT32_C(0x464f4f00) + (unsigned)food +
-        (flying ? 8u : 0u);
+        (flying ? 8u : 0u) + (distant ? 16u : 0u);
     draw->packet = packet;
     draw->rgba = state->food_color[food];
     draw->rgba_size = sizeof(state->food_color[food]);
@@ -2728,6 +2727,8 @@ static int prepare_scene_actors(
                 int food = group->object_subtype - 29;
                 if (native_graphic == graphics[food]) {
                     if (!prepare_food_actor(state, count, group->object_subtype, 0,
+                            csb_v22_food_uses_distant_slice(group->object_subtype, group->depth,
+                                (group->cell - runtime->party_dir + 4) & 3),
                             actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count])) return -1;
                     draws[count].actor_key =
@@ -3036,6 +3037,8 @@ static int prepare_scene_actors(
                     static const int graphics[8] = {526,527,524,525,570,569,504,565};
                     if (native_graphic == graphics[object.subtype_index - 29]) {
                         if (!prepare_food_actor(state, count, object.subtype_index, 1,
+                                csb_v22_food_uses_distant_slice(object.subtype_index, group->depth,
+                                    (group->cell - runtime->party_dir + 4) & 3),
                                 actor_x, actor_z, active_palette_rgb6,
                                 &state->actor_packets[count], &draws[count])) return -1;
                         draws[count].actor_key =

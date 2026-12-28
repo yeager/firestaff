@@ -4953,3 +4953,8 @@ Review cut depth and natural throws for all three gems.
 ## CSB round flask review
 
 Review surface finish and natural poses.
+
+## CSB G570 distance transition
+
+Review natural movement across the detail threshold and measure sustained
+frame times in crowded 4K and 32:9 scenes.

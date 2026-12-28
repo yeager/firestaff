@@ -117,7 +117,7 @@ static void check_gem_cut(const float *vertices, int count)
 
 /* F31 native sample centres without the cast shadows. G527 has split
  * spans in the husk. G525 is symmetric except for its lower right rim. */
-static void check_food_contour(const float *vertices, int count, int subtype)
+static void check_food_contour(const float *vertices, int count, int subtype, int distant)
 {
     /* Retain the black G526 stem and blossom end. Only the black
      * pixels trailing to the right of the fruit are its cast shadow. */
@@ -189,7 +189,8 @@ static void check_food_contour(const float *vertices, int count, int subtype)
     int index = subtype-29;
     int width = cases[index].width, height = cases[index].height;
     int centre = cases[index].centre;
-    assert(count == cases[index].vertices);
+    assert(!distant || subtype == 33);
+    assert(count == (distant ? 1824 : cases[index].vertices));
     unsigned rows[24] = {0}, bands = 0;
     int band_count = subtype >= 33 ? 8 : 4;
     int centre_band[24] = {0};
@@ -377,11 +378,23 @@ int main(void)
             height = fmaxf(height, v[1]);
         }
         assert(fabsf(height - 0.9f*food_heights[subtype-29]/82.0f) < 0.00001f);
-        check_food_contour(front, n, subtype);
+        check_food_contour(front, n, subtype, 0);
         assert(!csb_v22_shared_food_build(subtype, front, (size_t)n*8u-1, &n));
         assert(csb_v22_shared_food_textures(subtype, palette, color, detail,
                                              CSB_V22_CHEST_TEXTURE_BYTES));
     }
+    /* F0115 switches to C14 for the farther half of D2 and all of D3. */
+    for (int cell = 0; cell < 4; ++cell) {
+        assert(!csb_v22_food_uses_distant_slice(33, 0, cell));
+        assert(!csb_v22_food_uses_distant_slice(33, 1, cell));
+        assert(csb_v22_food_uses_distant_slice(33, 2, cell) == (cell < 2));
+        assert(csb_v22_food_uses_distant_slice(33, 3, cell));
+        assert(csb_v22_food_uses_distant_slice(33, 4, cell));
+        assert(!csb_v22_food_uses_distant_slice(34, 3, cell));
+    }
+    assert(!csb_v22_distant_slice_build(front, 1824u*8u-1, &n));
+    assert(csb_v22_distant_slice_build(front, 1824u*8u, &n));
+    check_food_contour(front, n, 33, 1);
     assert(!csb_v22_shared_food_build(37, front, capacity, &n));
     assert(!csb_v22_f31_flask_build(front, 5832u*8u-1, &n));
     assert(csb_v22_f31_flask_build(front, capacity, &n) && n == 5832);

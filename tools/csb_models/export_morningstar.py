@@ -19,11 +19,13 @@ def main():
                                  "rabbit_foot", "rope", "dawn_mirror", "moonstone", "pendant",
                                  "magical_box", "ashes", "bones", "corbum", "amulet", "key",
                                  "coin_stamp", "waterskin_strap", "flask_stop", "corn_husk",
-                                 "cheese_wax", "apple_stem", "bread", "worm_round", "screamer_slice", "shank_bone", "dragon_steak", "gem", "round_potion"))
+                                 "cheese_wax", "apple_stem", "bread", "worm_round", "screamer_slice",
+                                 "screamer_slice_far", "shank_bone", "dragon_steak", "gem", "round_potion"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
     model = args.model
+    slice_sides = {"screamer_slice": 64, "screamer_slice_far": 16}.get(model)
     obj = args.work_dir / (model + ".obj")
     source = pathlib.Path(__file__).with_name(model + ".pipe")
     subprocess.run([args.bob, "eval", "-q", "--scene", "--out", str(obj),
@@ -110,7 +112,7 @@ def main():
         materials = {"steak_body": 0}
     elif model == "shank_bone":
         materials = {"bone": 2, "cut": 3}
-    elif model == "screamer_slice":
+    elif slice_sides:
         materials = {"slice_body": 0}
     elif model == "worm_round":
         materials = {"rounds": 0}
@@ -149,7 +151,8 @@ def main():
             indices = [int(f.split("/")[0])-1 for f in fields[1:]]
             if len(indices) < 3 or min(indices) < 0 or max(indices) >= len(vertices):
                 raise ValueError("Invalid face")
-            cap = model in ("bread", "screamer_slice", "dragon_steak", "gem", "round_potion") and len(indices) > 4
+            cap = len(indices) > 4 and (slice_sides or model in (
+                "bread", "dragon_steak", "gem", "round_potion"))
             if cap:
                 # Fan out from an interior point and verify the winding
                 # even where the food profile is concave.
@@ -168,7 +171,7 @@ def main():
                     raise ValueError("Reversed steak cap")
                 if cap and model in ("bread", "gem") and cross[2]*p[2] <= 0:
                     raise ValueError(f"Reversed {model} cap")
-                if cap and model == "screamer_slice" and cross[1]*(p[1]-11.5) <= 0:
+                if cap and slice_sides and cross[1]*(p[1]-11.5) <= 0:
                     raise ValueError("Reversed slice cap")
                 if sum(t*t for t in cross) > 1e-12:
                     band = material
@@ -239,10 +242,10 @@ def main():
                         elif y < 0.62 or (x < 8.45 and y < 3.2 and
                                          (x > 7.59 or y < 1.53 or x < 5.36)):
                             band = 1
-                    elif model == "screamer_slice":
+                    elif slice_sides:
                         # G570 has a pale cut face, a blue boundary and
                         # irregular green skin with four dark depressions.
-                        t = (indices[0] % 64 + 0.5)*math.pi/32
+                        t = (indices[0] % slice_sides + 0.5)*math.pi/(slice_sides/2)
                         x = (p[0]+q[0]+r[0])/3+10
                         y = 23.5-(p[1]+q[1]+r[1])/3
                         if cap:
@@ -606,7 +609,8 @@ def main():
                         elif ny < 0.45 or math.sin(3*z+0.65*math.sin(0.55*x)) < 0:
                             band = 1
                     triangles.append((a, b, c, band))
-    food_heights = {"bread": 16, "worm_round": 23, "screamer_slice": 23, "dragon_steak": 10}
+    food_heights = {"bread": 16, "worm_round": 23, "screamer_slice": 23,
+                    "screamer_slice_far": 23, "dragon_steak": 10}
     if model in food_heights and vertices:
         # G570 has 24 rows but its uppermost row contains only shadow.
         low, high = min(p[1] for p in vertices), max(p[1] for p in vertices)

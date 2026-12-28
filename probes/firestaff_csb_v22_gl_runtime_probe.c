@@ -5700,6 +5700,30 @@ int main(int argc, char **argv)
                 fprintf(stderr, "Floor item probe %d changed only %zu pixels\n", subtype, changed);
                 goto cleanup;
             }
+            if (subtype == 33) {
+                /* C10 cell 0 faces west as view cell 1. Step back to D2,
+                 * compare with the empty tile, then restore the D1 model. */
+                int near_x = runtime->party_x;
+                uint8_t handle[2] = {group_record[0], group_record[1]};
+                runtime->party_x = runtime->party_state.PartyMapX = near_x + 1;
+                if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
+                        view_projection, first, pixels, WIDTH * 4, &viewport_quads)) goto cleanup;
+                group_record[0] = old_next[0]; group_record[1] = old_next[1];
+                if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
+                        view_projection, saved, pixels, WIDTH * 4, &viewport_quads)) goto cleanup;
+                size_t distant = 0;
+                for (i = 0; i < pixels; i += 4u)
+                    distant += memcmp(saved+i, first+i, 3u) != 0;
+                runtime->party_x = runtime->party_state.PartyMapX = near_x;
+                if (distant < 10u || !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                        initial_palette, view_projection, saved, pixels, WIDTH * 4,
+                        &viewport_quads)) goto cleanup;
+                group_record[0] = handle[0]; group_record[1] = handle[1];
+                if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
+                        view_projection, first, pixels, WIDTH * 4, &viewport_quads) ||
+                    memcmp(first, second, pixels)) goto cleanup;
+                printf("CSB Modern G570 D2: changed=%zu near restored=yes\n", distant);
+            }
             printf("CSB Modern floor item %d: changed=%zu\n", subtype, changed);
         }
         {
@@ -8404,6 +8428,23 @@ int main(int argc, char **argv)
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             changed += memcmp(saved + i, second + i, 3u) != 0;
+        /* Both round variants share a profile but have distinct pigments. */
+        for (int subtype = 0; subtype <= 16; subtype += 16) {
+            uint8_t *frame = subtype ? second : first;
+            expanded[old_size + 11] = (uint8_t)subtype;
+            if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, frame, pixels, WIDTH * 4,
+                    &viewport_quads)) goto cleanup;
+            size_t visible = 0, distinct = 0;
+            for (i = 0; i < pixels; i += 4u) {
+                visible += memcmp(saved+i, frame+i, 3u) != 0;
+                distinct += memcmp(first+i, second+i, 3u) != 0;
+            }
+            if (visible < 20u || distinct < 20u) goto cleanup;
+            printf("CSB Modern flying round bottle %d: visible=%zu distinct=%zu\n",
+                   subtype, visible, distinct);
+        }
+        expanded[old_size + 11] = 6u;
         {
             int old_base5 = dungeon.thing_data_bases[5];
             int old_count5 = dungeon.thing_type_counts[5];
