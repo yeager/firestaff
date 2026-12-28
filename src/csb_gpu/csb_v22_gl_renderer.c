@@ -228,6 +228,7 @@ static const char scene_fragment_source[] =
     "uniform int actor_shadow_count; uniform vec4 actor_shadows[32];\n"
     "uniform float actor_shadow_bottoms[32];\n"
     "uniform int torch_light_count; uniform vec4 torch_lights[16];\n"
+    "uniform vec3 torch_colors[16];\n"
     "uniform uvec4 torch_wall_masks[48];\n"
     "uniform int wall_count;"
     "layout(std140) uniform WallData {vec4 wall_segments[372];"
@@ -298,7 +299,7 @@ static const char scene_fragment_source[] =
     "vec3 torch_inscatter(vec3 eye,vec3 point,float distance_to_eye,bool pit_shaft){"
     "if(atmosphere_density<=0.0||volumetric_scattering<=0.0||"
     "torch_light_count==0||distance_to_eye<1e-4)return vec3(0.0);"
-    "vec3 ray=(point-eye)/distance_to_eye;float integral=0.0;"
+    "vec3 ray=(point-eye)/distance_to_eye;vec3 integral=vec3(0.0);"
     "const float g=0.35;"
     "for(int i=0;i<torch_light_count;i++){"
     "vec3 to_light=torch_lights[i].xyz-eye;"
@@ -322,8 +323,8 @@ static const char scene_fragment_source[] =
     "visibility*=actor_visibility(torch_lights[i].xyz,sample_pos);"
     /* Light traverses the medium on both legs of the scattering path. */
     "integral+=atmospheric_transmission(atmosphere_density,t+sqrt(d2))*torch_lights[i].w*fade*"
-    "visibility*phase*step_length/max(d2,0.04);}}"
-    "return vec3(1.0,0.36,0.08)*integral*atmosphere_density*"
+    "visibility*phase*step_length/max(d2,0.04)*torch_colors[i];}}"
+    "return integral*atmosphere_density*"
     "0.65*volumetric_scattering;}\n"
 #include "csb_v22_ggx_glsl.inc"
     /* GGX direct lighting for the bounded, world-space flame sources. */
@@ -615,7 +616,7 @@ static const char scene_fragment_source[] =
     "float power=torch_lights[i].w*fade*visibility/max(d2,0.04)*"
     "atmospheric_transmission(atmosphere_density,sqrt(d2));"
     "radiance+=torch_brdf(n,v,delta*inversesqrt(d2),albedo,metal,rough)"
-    "*vec3(1.0,0.36,0.08)*power;}}\n"
+    "*torch_colors[i]*power;}}\n"
     "vec3 env_d=texture(diffuse_irradiance,env_uv(n)).rgb;\n"
     "vec3 env_s=textureLod(environment_map,env_uv(reflect(-v,n)),"
     "rough*6.0*reflection_blur).rgb;\n"
@@ -2611,6 +2612,7 @@ static int draw_internal(
     float actor_shadow_bottoms[CSB_V22_GL_MAX_ACTORS];
     float focus_bottoms[CSB_V22_GL_MAX_ACTORS], focus_tops[CSB_V22_GL_MAX_ACTORS];
     float torch_lights[CSB_V22_GL_MAX_ACTORS * 4];
+    float torch_colors[CSB_V22_TORCH_MASK_LIGHTS * 3];
     uint32_t torch_wall_masks[CSB_V22_TORCH_MASK_LIGHTS][CSB_V22_TORCH_MASK_WORDS];
     float wall_segments[CSB_V22_WIDE_MAX_WALLS * 4];
     float wall_heights[CSB_V22_WIDE_MAX_WALLS * 2];
@@ -2757,13 +2759,25 @@ static int draw_internal(
             !csb_v22_actor_packet_vertices(actor->packet))
             return 0;
         for (i = 0; i < 3; ++i)
-            if (!isfinite(actor->torch_light_position[i])) return 0;
+            if (!isfinite(actor->torch_light_position[i]) ||
+                !isfinite(actor->torch_light_color[i]) ||
+                actor->torch_light_color[i] < 0 || actor->torch_light_color[i] > 1)
+                return 0;
         /* Torch uniforms have a separate 16-entry budget. */
         if (actor->torch_light_intensity > 0 &&
             torch_light_count < CSB_V22_TORCH_MASK_LIGHTS) {
             memcpy(&torch_lights[torch_light_count * 4],
                    actor->torch_light_position, 3 * sizeof(float));
             torch_lights[torch_light_count * 4 + 3] = actor->torch_light_intensity;
+            if (actor->torch_light_color[0] || actor->torch_light_color[1] ||
+                actor->torch_light_color[2])
+                memcpy(&torch_colors[torch_light_count * 3], actor->torch_light_color,
+                       3 * sizeof(float));
+            else {
+                torch_colors[torch_light_count * 3] = 1.0f;
+                torch_colors[torch_light_count * 3 + 1] = 0.36f;
+                torch_colors[torch_light_count * 3 + 2] = 0.08f;
+            }
             ++torch_light_count;
         }
         if (state->depth_of_field_strength > 0.0f && actor->dof_subject) {
@@ -2956,6 +2970,9 @@ static int draw_internal(
              * light on or off still invalidates history. */
             int torch_active = actor->torch_light_intensity > 0.0f;
             signature = hash_bytes(signature, &torch_active, sizeof(torch_active));
+            if (torch_active)
+                signature = hash_bytes(signature, actor->torch_light_color,
+                                       sizeof(actor->torch_light_color));
             if (!torch_active)
                 signature = hash_bytes(signature, &actor->emissive_strength,
                                        sizeof(actor->emissive_strength));
@@ -3197,6 +3214,9 @@ static int draw_internal(
     if (torch_light_count)
         glUniform4fv(glGetUniformLocation(state->scene_program, "torch_lights"),
                      torch_light_count, torch_lights);
+    if (torch_light_count)
+        glUniform3fv(glGetUniformLocation(state->scene_program, "torch_colors"),
+                     torch_light_count, torch_colors);
     if (torch_light_count)
         glUniform4uiv(glGetUniformLocation(state->scene_program, "torch_wall_masks"),
                       torch_light_count * 3, &torch_wall_masks[0][0]);

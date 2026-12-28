@@ -17631,8 +17631,21 @@ The red eyes and hands retain ordinary lighting. The fourth atlas band is
 reserved for the appended G630 sparks during a cast. The shared creature
 test checks every preceding body corner stays outside that band. Both F31
 original-media GL probes passed with the cast, flip and restoration checks.
-The emissive strength is a Modern interpretation. It does not create a
-physical light source or establish the original game's cast timing.
+The emissive strength is a Modern interpretation and does not establish
+the original game's cast timing.
+
+During a cast, a single bounded point light at the Vexirk's upper body
+also illuminates nearby surfaces in the active palette's yellow. It shares
+the torch visibility, wall masks and 16-light budget. A black palette entry
+disables the light. The renderer accepts optional linear RGB spectra and
+uses the original warm spectrum when none is supplied. Both direct light
+and atmospheric scattering use the selected spectrum.
+
+The F31E/J GL probes passed. A controlled source-scene test changed 218,669
+pixels when switching the light spectrum and restored the warm output exactly.
+The test also rejects a nonfinite spectrum. The light is an artistic
+approximation and does not model individual sparks or establish physical
+light intensity. Crowded scenes can exhaust the shared light budget.
 
 ReDMCSB `DUNVIEW.C` G0219:1641 and F0115:5321-5346,5465-5468
 select the frontal cast and its flip for C14 (`DUNGEON.C` G0243:708).

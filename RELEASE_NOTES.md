@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern Vexirk spells illuminate nearby surfaces in the source yellow.
+
 - CSB Modern adds a restrained emissive glow to the Vexirk's yellow
   casting sparks while keeping its eyes and hands normally lit.
 

@@ -48,6 +48,9 @@ typedef struct CSB_V22_GLActorDraw {
     /* Positive intensity enables a torch light. Continuous intensity and
      * associated emission changes retain temporal history. */
     float torch_light_intensity;
+    /* Optional linear RGB for this light. All zero selects the warm
+     * torch spectrum. Components must be finite and in [0,1]. */
+    float torch_light_color[3];
     /* A creature may supply the cinematic focus point. Other Thing classes
      * remain ordinary scene geometry. */
     int dof_subject;

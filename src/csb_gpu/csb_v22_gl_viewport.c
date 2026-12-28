@@ -4058,6 +4058,21 @@ static int prepare_scene_actors(
                      * eyes and hands use slot 1 and retain ordinary lighting. */
                     draws[count].emissive_bands = 1u << 3;
                     draws[count].emissive_strength = 0.8f;
+                    /* The cast lights nearby geometry in the source yellow.
+                     * Reuse the bounded point-light visibility budget. */
+                    draws[count].torch_light_position[0] = actor_x;
+                    draws[count].torch_light_position[1] = 0.58f;
+                    draws[count].torch_light_position[2] = actor_z;
+                    draws[count].torch_light_intensity = 0.30f;
+                    for (int c = 0; c < 3; ++c) {
+                        float s = active_palette_rgb6[11][c] / 63.0f;
+                        draws[count].torch_light_color[c] = s <= 0.04045f
+                            ? s / 12.92f : powf((s + 0.055f) / 1.055f, 2.4f);
+                    }
+                    if (!draws[count].torch_light_color[0] &&
+                        !draws[count].torch_light_color[1] &&
+                        !draws[count].torch_light_color[2])
+                        draws[count].torch_light_intensity = 0.0f;
                 }
                 if (group->creature_type == 7) {
                     static const float cosine[4] = {-1, 0, 1, 0};

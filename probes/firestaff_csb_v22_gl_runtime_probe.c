@@ -2737,6 +2737,34 @@ int main(int argc, char **argv)
                                       shadow_pixels);
                 }
                 if (drawn) {
+                    /* The same source light can have a different linear
+                     * spectrum without changing its visibility geometry. */
+                    size_t colored = 0;
+                    drawn = csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                        &couatl_draw, 1, view_projection, actor_first, pixels, WIDTH*4);
+                    if (drawn) memcpy(saved, actor_first, pixels);
+                    couatl_draw.torch_light_color[0] = 1.0f;
+                    couatl_draw.torch_light_color[1] = 0.85f;
+                    couatl_draw.torch_light_color[2] = 0.05f;
+                    if (drawn) drawn = csb_v22_gl_renderer_draw_with_actors(&fresh,
+                        &packet, &couatl_draw, 1, view_projection,
+                        actor_second, pixels, WIDTH*4);
+                    for (size_t k = 0; drawn && k < pixels; k += 4)
+                        colored += memcmp(actor_first+k, actor_second+k, 3) != 0;
+                    memset(couatl_draw.torch_light_color, 0,
+                           sizeof(couatl_draw.torch_light_color));
+                    if (drawn) drawn = csb_v22_gl_renderer_draw_with_actors(&fresh,
+                        &packet, &couatl_draw, 1, view_projection,
+                        actor_first, pixels, WIDTH*4) && !memcmp(saved, actor_first, pixels);
+                    couatl_draw.torch_light_color[1] = NAN;
+                    if (drawn && csb_v22_gl_renderer_draw_with_actors(&fresh,
+                            &packet, &couatl_draw, 1, view_projection,
+                            actor_second, pixels, WIDTH*4)) drawn = 0;
+                    couatl_draw.torch_light_color[1] = 0.0f;
+                    if (colored < 100u) drawn = 0;
+                    if (drawn) printf("CSB point light spectrum: changed=%zu restored=yes\n", colored);
+                }
+                if (drawn) {
                     size_t retained = 0;
                     couatl_draw.torch_light_intensity = 0.60f;
                     drawn = csb_v22_gl_renderer_set_temporal_aa(&fresh, 1) &&
