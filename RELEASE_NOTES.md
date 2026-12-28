@@ -407,8 +407,9 @@
   opening. Hosen appears as a pair of stockings and Flamebain as
   a mail shirt.
 
-- Modern DM1 shows the Elven Doublet and Elven Huke as folded green
-  cloth with yellow stitching and red studs on the dungeon floor.
+- In Modern DM1, the Elven Doublet and Elven Huke now drape over the
+  floor at your feet, with a bound hem, yellow stitches and red studs.
+  Their original inventory icons stay unchanged.
 
 - In Modern DM1, Leg Plate, Poleyn of Lyte and Poleyn of Darc show
   domed knee guards, fluted steel and a loose leather loop in the

@@ -598,7 +598,7 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             const Dm1ModernPrimitive *p=scene->primitives;
             const M11_Dm1FloorItemHostPresentationReceipt *r=checkFloorArmour;
             int x=r->destinationX,y=r->destinationY;
-            int folded=r->graphicsId==522||r->graphicsId==523;
+            int folded=r->graphicsId==506||r->graphicsId==522||r->graphicsId==523;
             unsigned opaque=folded?638:r->graphicsId==568?667:r->graphicsId==518?391:
                             r->graphicsId==521?377:0;
             int left=x<0?0:x,right=x+r->destinationW;
@@ -627,7 +627,7 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             }
             /* Previous silhouette overlap on G518, G521, G522 and G523
              * was 36%, 38%, 61% and 78% respectively. */
-            unsigned minPercent=folded?85u:r->graphicsId==518?81u:75u;
+            unsigned minPercent=r->graphicsId==506?83u:folded?85u:r->graphicsId==518?81u:75u;
             if(opaque && 100*overlap<minPercent*(opaque*16+itemPixels-overlap))return 0;
             unsigned minimum=(unsigned)p->sprite.width*p->sprite.height*3;
             /* Allow isolated rasterization edge ties on other drivers. */
@@ -3724,7 +3724,7 @@ static int shirt_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,int r
     return shirt_view(s,indexed,rgba,92,0,NULL,side);
 }
 
-/* G522/G523 own 638 source pixels, the 61x18 G568 owns 667.
+/* G506/G522/G523 own 638 source pixels, the 61x18 G568 owns 667.
  * F0374 changes the cell bits while preserving the original Thing. */
 static int garment_drop_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
                               int right,int graphic,unsigned short thing,int subtype)
@@ -3739,7 +3739,8 @@ static int garment_drop_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
     uint64_t creatures=0,items=0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     int before=presentSuccess;
-    if(graphic==522||(graphic==523&&subtype!=10)||graphic==568)checkFloorArmour=&r;
+    if(graphic==506||graphic==522||(graphic==523&&subtype!=10)||graphic==568)
+        checkFloorArmour=&r;
 #endif
     int blue=graphic==568,w=blue?61:64,h=blue?18:16;
     if(!r.valid||r.graphicsId!=graphic||r.sourceThing!=thing||
@@ -3758,10 +3759,22 @@ static int garment_drop_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
         count++;
     }
     if(count!=(blue?667u:638u))return 0;
+    if(graphic==506){
+        /* Check the red fastenings on the near flap and the yellow
+         * stitches farther right, after lighting and composition. */
+        int red=0,yellow=0;
+        for(int y=0;y<64;y++)for(int x=0;x<256;x++){
+            const uint8_t *p=rgba+((4*r.destinationY+y)*1280+4*r.destinationX+x)*4;
+            if(y>=36&&x>=96&&x<176)red+=p[0]>p[1]+60&&p[0]>p[2]+60;
+            if(y<48&&x>=180)yellow+=p[0]>p[2]+60&&p[1]>p[2]+60;
+        }
+        if(red<30||yellow<50)return 0;
+    }
     /* Reject a stale decoded subtype sharing the same floor image. */
     struct DungeonArmour_Compat *garment=&s->world.things->armours[THING_GET_INDEX(r.sourceThing)];
     if(garment->type!=subtype)return 0;
-    if(subtype==9||subtype==20)garment->type=subtype==9?20:9;
+    if(subtype==13||subtype==14)garment->type=27-subtype;
+    else if(subtype==9||subtype==20)garment->type=subtype==9?20:9;
     else if(subtype==12||subtype==19)garment->type=subtype==12?19:12;
     else if(subtype==6||subtype==8)garment->type=subtype==6?8:6;
     else if(subtype==11||subtype==22)garment->type=subtype==11?22:11;
@@ -4854,6 +4867,32 @@ static int creature_approach(M11_GameViewState *s,const char *archive,uint8_t *f
             &s->world.dungeon->maps[map],palette6) ||
        M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)return 0;
     return 1;
+}
+
+/* The original map 2 placement lacks a complete G78 floor underlay.
+ * Pick up the Huke there, then use a controlled map change to the
+ * Hall where both near cells have a verified floor. */
+static int elven_huke_check(M11_GameViewState *s,const char *archive,
+                            uint8_t *indexed,uint8_t *rgba)
+{
+    if(!creature_approach(s,archive,indexed,2,19,4,0))return 0;
+    M11_GameView_Draw(s,indexed,320,200);
+    M11_Dm1FloorItemHostPresentationReceipt r={0};
+    M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+    uint64_t creatures=0,items=0;
+    int left=M11_DM1_MOUSE_MASK_LEFT;
+    if(!r.valid||r.sourceThing!=0x184b||r.graphicsId!=506||
+       r.destinationX!=36||r.destinationY!=148||r.sourceZoneRow!=11||
+       !M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items)||
+       creatures||items||!pointer_click(s,indexed,70,155,left)||
+       DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=0x184b)return 0;
+    s->world.party.mapIndex=s->world.newPartyMapIndex=0;
+    s->world.party.mapX=14;s->world.party.mapY=3;s->world.party.direction=2;
+    return M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&
+           s->world.partyMapIndex==0&&s->world.newPartyMapIndex==-1&&
+           garment_drop_check(s,indexed,rgba,1,506,0xd84b,14)&&
+           pointer_click(s,indexed,150,155,left)&&
+           garment_drop_check(s,indexed,rgba,0,506,0x984b,14);
 }
 
 /* DUNGEON.C G0237:185,200. The G518 receipt belongs to Mithral
@@ -6865,6 +6904,9 @@ static int mirror_garment_check(M11_GameViewState *s,const char *archive,uint8_t
         {11,15,2,CHAMPION_SLOT_TORSO,20,73,568,0x181d},  /* STAMM, Tunic */
         {10,4,0,CHAMPION_SLOT_TORSO,21,74,523,0x9810},   /* IAIDO, Ghi */
         {10,4,0,CHAMPION_SLOT_LEGS,22,90,523,0x9811},    /* IAIDO, Ghi Trousers */
+        {9,9,2,CHAMPION_SLOT_TORSO,13,71,506,0x180e},    /* SYRA, Elven Doublet */
+        {12,9,0,CHAMPION_SLOT_TORSO,13,71,506,0x9820},   /* LINFLAS, Elven Doublet */
+        {12,9,0,CHAMPION_SLOT_LEGS,14,87,506,0x9821},    /* LINFLAS, Elven Huke */
         {9,9,2,CHAMPION_SLOT_LEGS,11,85,523,0x180f},     /* SYRA, Tabard */
         {7,13,2,CHAMPION_SLOT_LEGS,11,85,523,0x1803}     /* WU TSE, Tabard */
     };
@@ -9723,6 +9765,7 @@ int main(void)
         M11_GameView_Init(&view);
         if(!M11_GameView_StartDm1(&view,archive))goto done;
     }
+    if(!elven_huke_check(&view,archive,indexed,rgba))goto done;
     if(!leg_armour_check(&view,archive,indexed,rgba))goto done;
     if(!dragon_pose_check(&view,archive,indexed,rgba))goto done;
     if(!chaos_pose_check(&view,archive,indexed,rgba))goto done;

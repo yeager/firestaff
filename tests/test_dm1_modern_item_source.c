@@ -456,10 +456,17 @@ int main(void)
     M11_Dm1FloorItemHostPresentationReceipt r={0};
     Dm1ModernPrimitive p={0};
     r.graphicsId=506;r.assetWidth=64;r.assetHeight=16;r.sourceMirrored=mirror;
-    r.sourceZone=2500;r.sourceZoneRow=8;
+    r.sourceZone=2500;r.sourceZoneRow=8;r.destinationY=121;r.destinationH=10;
+    p.height=10;
     dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,1);
     if(!p.sourceItemMesh||p.sourceItemMirror!=mirror||p.sourceItemFacing!=3||
-       dm1_modern_item_pose(&p)!=base)return 1;
+       dm1_modern_item_pose(&p)!=base||p.y!=p.previousY||
+       fabsf(p.height-8.095238f)>0.001f||fabsf(p.y-0.639881f)>0.001f)return 1;
+    r.sourceZoneRow=11;r.destinationY=148;r.destinationH=16;
+    p.y=0;p.height=16;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,1);
+    if(!p.sourceItemMesh||p.sourceItemMirror!=mirror||dm1_modern_item_pose(&p)!=base||
+       p.y!=p.previousY||fabsf(p.height-9.60f)>0.001f||fabsf(p.y-2.15f)>0.001f)return 1;
     r.assetHeight=15;
     dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,1);
     if(p.sourceItemMesh)return 1;

@@ -36,6 +36,12 @@ the explosions, the alternation with Lord Chaos or the final transition.
 Check alternating foot plants and cloth motion against PC34 views before
 replacing the fixed split stance.
 
+## Modern elven clothing
+
+Compare G506 in the side lanes and in a pile. The controlled Hall
+drops and map 2 centre views cover isolated garments. Keep the
+original image wherever the near floor underlay is incomplete.
+
 ## Modern floor leg plates
 
 Check Leg Plate and the Poleyn of Lyte in native floor views. Compare

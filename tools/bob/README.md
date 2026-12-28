@@ -168,11 +168,18 @@ These weights are inferred. Neither material emits light.
 
 ## PC34 G506 elven clothing
 
-The Elven Doublet and Elven Huke share a 64 × 16 green floor graphic.
-Its lower flap, red spots and yellow dashes along the right edge differ
-from the shared CSB G523 robe. The Bob model interprets the spots as
-studs and the dashes as stitches. Only the green fabric uses the woven
-surface shader. The fold heights and seams are inferred from one view.
+The Elven Doublet and Elven Huke share the 64 × 16 green floor graphic
+selected by DUNGEON.C G0237 lines 163–164. Its brown left edge, grey
+binding, four red marks and five yellow dashes distinguish it from the
+shared CSB G523 robe. The [editable model](dm1_elven_garment.pipe)
+interprets the marks as studs and stitches. The fold heights and seams
+are inferred. Only the green fabric uses the bias weave.
+
+Bob 1.3.1 validated four closed material groups. Two folded cloth
+surfaces carry four runs of binding and the fastenings. The 3,544
+vertices and 5,444 triangles include separate corners for the studs.
+The D0C and D1C fits account for the flap projecting towards the
+viewer. Check both near cells when changing the profile or its height.
 
 ```sh
 python3 -B tools/bob/export_dm1_elven_garment.py \

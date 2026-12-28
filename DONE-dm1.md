@@ -13629,20 +13629,24 @@ Only the Poleyn of Darc was visually checked in the dungeon.
 
 ## PC34 G506 elven clothing on Modern floors
 
-The Elven Doublet and Elven Huke use one folded Bob model on C2500
-floors. PC34 armour rows 13 and 14 require matching raw data and
-icons 71 and 87 respectively. Both retain their original inventory
-and cursor icons. The 64 × 16 graphic uses two greens, a dark seam,
-yellow dashes and three red marks.
+The [folded Bob model](tools/bob/README.md#pc34-g506-elven-clothing)
+uses a turned front flap, four red studs and five yellow stitches.
+PC34 armour rows 13 and 14 retain icons 71 and 87. In the nearest
+centre view, a single G506 drop requires a complete G78 floor underlay
+and the original C2500 row 11 rectangle.
 
-Bob validated the four material groups and reproduced the 2,195
-vertices and 3,130 triangles. The item identity check and the CPU and
-OpenGL item and robe tests passed. In a controlled original-media probe
-on map 2, the Huke at (19,4) kept its source presentation. A pointer
-pickup and drop at (20,4) moved Thing 0x184b to cell 1 as 0x584b.
-Both renderers accepted four of eight sampled views after the drop.
-The other four retained the original presentation. Only the Huke was
-visually reviewed in the dungeon.
+Controlled original-media checks covered both near cells in the Hall
+with Syra’s Doublet, Linflas’s Doublet and Huke, and the Huke picked
+up on map 2 at (19,4). The original map 2 placement retained the
+indexed image. All eight drops verified the 638 native writes, red
+and yellow details and rejection of a stale armour subtype. CPU and
+OpenGL agreed on the item masks. Silhouette intersection over union
+was 87.1% left and 85.5% right, compared with about 57% for the prior
+model with the same drop eligibility enabled for comparison.
+
+A separate controlled drop at (20,4) on map 2 gave 75.7% and 75.8%
+in the eastward and northward D1C views. These checks used native
+pointer input and controlled camera placements.
 
 ## PC34 G518 mail in the nearest center floor view
 

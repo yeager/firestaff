@@ -306,6 +306,16 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
             return;
         }
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        /* DUNVIEW.C F0115:4923-4932. Fit the G506 flap in the two
+         * centre views. Its apparent depth grows with the angle below
+         * the horizon (row 101). At D0C the bottom is at row 164. */
+        if(item->sourceZoneRow==11||item->sourceZoneRow==8){
+            float bottom=(float)item->destinationY+item->destinationH;
+            float tilt=fminf(1.0f,fmaxf(0.0f,(bottom-101.0f)/63.0f));
+            p->y+=p->height*(2.15f/16.0f)*tilt;
+            p->previousY=p->y;
+            p->height*=1.0f-0.40f*tilt;
+        }
         return;
     }
     /* The open roll projects toward the viewer. Keep its bottom

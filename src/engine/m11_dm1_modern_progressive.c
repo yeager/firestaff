@@ -2408,6 +2408,9 @@ static int progressive_garment_drop(const M11_GameViewState *view)
        type!=THING_TYPE_ARMOUR)return 0;
     if(blue){
         if(dm1_modern_blue_garment_icon(subtype)<0)return 0;
+    }else if(r.graphicsId==506){
+        /* DUNGEON.C G0237:163-164. Both elven garments use aspect 7. */
+        if(dm1_modern_elven_garment_icon(subtype)<0)return 0;
     }else if(r.graphicsId==522){
         if(dm1_modern_folded_hide_icon(subtype)<0)return 0;
     }else if(r.graphicsId!=523 || (subtype!=10u && dm1_modern_folded_robe_icon(subtype)<0))return 0;
@@ -2487,7 +2490,8 @@ static int progressive_bind_items(const M11_GameViewState *view,
             item.sourceScaleIndex==-1 && item.sourceScaleUnits==32 && !item.sourcePaletteIndex &&
             width==16 && width==(unsigned)item.assetWidth && height==(unsigned)item.assetHeight &&
             ((item.graphicsId==566 && height==18) || (item.graphicsId==567 && height==17));
-        if(garmentDrop && (item.graphicsId==523 || item.graphicsId==522 || item.graphicsId==568))d0=1;
+        if(garmentDrop && (item.graphicsId==506 || item.graphicsId==522 ||
+                           item.graphicsId==523 || item.graphicsId==568))d0=1;
         if(sandals && item.sourceScaleIndex==-1)d0=1;
         if(stripSide && !d0 && !(item.graphicsId==551 &&
            item.assetWidth==34 && item.assetHeight==20 && width==19 && height==11 &&

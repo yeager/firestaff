@@ -271,10 +271,10 @@ const DM1ModernItemImport *dm1_modern_elven_garment_import(void)
 {
     /* G506 uses green indices 6/7, dark binding, yellow thread and red studs. */
     static const DM1ModernCreatureMaterial finishes[]={
-        {{0.006f,0.31f,0.005f},0.88f,0.0f,{0}},
-        {{0.046f,0.035f,0.019f},0.89f,0.0f,{0}},
-        {{0.95f,0.73f,0.009f},0.68f,0.0f,{0}},
-        {{0.58f,0.009f,0.003f},0.40f,0.15f,{0}}
+        {{0.002f,0.36f,0.002f},0.88f,0.0f,{0}},
+        {{0.066f,0.066f,0.066f},0.89f,0.0f,{0}},
+        {{1.0f,0.94f,0.002f},0.68f,0.0f,{0}},
+        {{0.91f,0.004f,0.002f},0.40f,0.15f,{0}}
     };
     static DM1ModernCreatureMesh mesh;
     static DM1ModernCreatureSurface surfaces[COUNT(elven_garment_vertices)];
@@ -282,12 +282,22 @@ const DM1ModernItemImport *dm1_modern_elven_garment_import(void)
     if(asset.rest)return &asset;
     if(!build_item(elven_garment_vertices,COUNT(elven_garment_vertices),
         elven_garment_indices,COUNT(elven_garment_indices),finishes,COUNT(finishes),
-        -0.083043f,-1.5f,6.784453f,&mesh,surfaces,&asset))return NULL;
+        -0.365000f,-0.045968f,8.093309f,&mesh,surfaces,&asset))return NULL;
+    bias_weave(&mesh,surfaces);
     for(unsigned i=0;i<mesh.vertexCount;i++){
         DM1ModernCreatureVertex *v=mesh.vertices+i;
-        surfaces[i].u=v->u=0.5f+v->x/64.0f;
-        surfaces[i].v=v->v=0.5f+v->z/25.0f;
-        if(!v->material)surfaces[i].baseColor[1]+=0.12f*(v->y-0.8f);
+        DM1ModernCreatureSurface *s=surfaces+i;
+        if(!v->material){
+            /* The two PC34 greens follow the gathers. Keep the low
+             * return in shade and catch light on raised threads. */
+            float ridge=0.5f+0.5f*sinf(0.58f*v->x+0.31f*v->z+v->y);
+            float thread=0.5f+0.5f*cosf(1.47f*v->x-2.2f*v->y+1.57f*v->z);
+            s->baseColor[1]=0.19f+0.145f*v->y+0.28f*ridge+0.13f*thread;
+            s->roughness=v->roughness=0.97f-0.12f*ridge-0.10f*thread;
+        }else if(v->material==1 && (v->x<-7.0f || (v->x<-3.0f && v->z<-6.0f))){
+            /* G506 index 3 on the turned left edge is brown. */
+            s->baseColor[0]=0.16f;s->baseColor[1]=0.02f;s->baseColor[2]=0;
+        }
     }
     return &asset;
 }
