@@ -139,24 +139,26 @@ def main():
                     len(raster) != 224 * 136 or max(raster) > 15 or
                     hashlib.sha256(raster).hexdigest() != digest):
                 raise AssertionError(f"F31J north corridor route step {step} changed")
-        # F31J Tsugaru also captured lateral and backward movement from
-        # the open corridor. These commands exercise different runtime
-        # movement branches while retaining the east-facing camera.
-        for suffix, (x, y, direction), digest in (
+        # Both editions were captured in Tsugaru during lateral and
+        # backward movement from the open corridor. These commands
+        # exercise different runtime branches with an east-facing camera.
+        strafe_frames = (
             ("r", (12, 7, 1), "e1c133e811386e6c453a8aa609cdac8637047c90fb50fb2357800bc4c1ff54c6"),
             ("rl", (12, 6, 1), "d0f16c11d200b6f3f768547cf1adfc5fcca6eec71d6a6a90b6a9fb9611c18da8"),
             ("rlB", (11, 6, 1), "5f949207ffa5e8227ae6855069ba671aeceb66ce7d78d373e6252624dc10263d"),
             ("rlBF", (12, 6, 1), "d0f16c11d200b6f3f768547cf1adfc5fcca6eec71d6a6a90b6a9fb9611c18da8"),
-        ):
-            output = Path(directory) / f"japanese-strafe-{suffix}.raw"
-            commands = "FFFFFFLFFF" + suffix
-            run = subprocess.run([probe, "ja", data, "--route", str(output), commands],
-                                 capture_output=True, text=True, check=True)
-            raster = output.read_bytes()
-            if (run.stdout.strip() != f"level=0 x={x} y={y} direction={direction}" or
-                    len(raster) != 224 * 136 or max(raster) > 15 or
-                    hashlib.sha256(raster).hexdigest() != digest):
-                raise AssertionError(f"F31J lateral/backward route {suffix} changed")
+        )
+        for language in ("en", "ja"):
+            for suffix, (x, y, direction), digest in strafe_frames:
+                output = Path(directory) / f"{language}-strafe-{suffix}.raw"
+                commands = "FFFFFFLFFF" + suffix
+                run = subprocess.run([probe, language, data, "--route", str(output), commands],
+                                     capture_output=True, text=True, check=True)
+                raster = output.read_bytes()
+                if (run.stdout.strip() != f"level=0 x={x} y={y} direction={direction}" or
+                        len(raster) != 224 * 136 or max(raster) > 15 or
+                        hashlib.sha256(raster).hexdigest() != digest):
+                    raise AssertionError(f"{language} lateral/backward route {suffix} changed")
         # A separate F31J saved-game Tsugaru route exposes stair and wall
         # views on map 0. Its viewport matches the original new-game map at
         # these poses with the live page-1 palette. These camera overrides

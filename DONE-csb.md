@@ -15351,3 +15351,9 @@ GPT-6.3 Astra authored a shared Bob case with separate colored settings.
 The original contours match after excluding the cast shadow. Geometry,
 mirrored floor poses and staged flight passed on default and software GL.
 Depth and finish are inferred. Close views and natural throws remain open.
+
+## CSB F31E lateral and backward movement
+
+The F31E runtime strafe and backward route matched 14 Tsugaru frames
+across 426,496 indexed pixels. The focused route regression passed for
+both editions.
