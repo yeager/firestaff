@@ -6739,3 +6739,9 @@ The native tick bridge also resolves the 00207BA0 dispatch to the
 selected handler at 00207C26 through 0020821C. The host receives the
 handler target and mutable source counter. The verifier checks the
 dispatch against the retail branch instructions.
+
+`nexus_v1_title_swtchr_slot_one` executes the 00207DA0 handler.
+The native tick bridge uses it for slot one and resolves its status-mask
+check through 002032EA. The verifier exercises both callback outcomes
+and compares the state transitions and counter with retail SH-2 execution.
+The 00208808 and 00208610 operations remain delegated.

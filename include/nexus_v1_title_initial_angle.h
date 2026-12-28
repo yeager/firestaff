@@ -169,6 +169,12 @@ int nexus_v1_title_swtchr_tick_execute(const uint8_t *source, size_t source_size
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     Nexus_V1_SwtchrTickInvoke invoke, void *context, uint32_t *result);
 
+/* Execute slot one at 00207DA0. The counter represents its source
+ * stack argument and is updated only on success. */
+int nexus_v1_title_swtchr_slot_one(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t *count, Nexus_V1_SwtchrTickInvoke invoke, void *context, uint32_t *result);
+
 /* Execute the tick with native slot checks and status-mask testing. */
 int nexus_v1_title_swtchr_tick_execute_native(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
