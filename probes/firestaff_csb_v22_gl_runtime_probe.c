@@ -940,7 +940,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {0, 586, 104, 70, 0, 0, 64}, {0, 587, 110, 83, 2, 1, 67},
         {1, 588, 53, 64, 2, 0, 86}, {1, 589, 64, 67, 2, 1, 84},
         {2, 590, 47, 48, 2, 0, 59}, {2, 591, 48, 48, 3, 0, 52},
-        {2, 592, 48, 48, 0, 0, 47},
+        {2, 592, 48, 48, 0, 0, 59},
         {3, 594, 64, 61, 2, 0, 81}, {3, 595, 63, 61, 2, 1, 78},
         {4, 596, 62, 64, 2, 0, 77}, {4, 597, 109, 64, 3, 0, 75},
         {4, 598, 64, 64, 0, 0, 100}, {4, 599, 64, 64, 2, 1, 72},
@@ -1042,10 +1042,10 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                     upper_finger += x > 88 && y >= 28 && y < 40;
                     lower_claw += x > 92 && y >= 46 && y < 54;
                 }
-                if (item == 590) {
-                    /* The black face marks end above row 23. G590
-                     * paints a long black shadow behind the legs. */
-                    int body = source != clear && !(y >= 23 && source == 0);
+                if (item == 590 || item == 592) {
+                    /* Only G590 has black facial marks above row 23.
+                     * In G592 all black samples are painted shadow. */
+                    int body = source != clear && (source != 0 || (item == 590 && y < 23));
                     body_hits += body && projected != clear;
                     body_union += body || projected != clear;
                 }
@@ -1116,6 +1116,11 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                        body_hits, body_union, sclera, silver, dark);
                 if (body_hits*100 < body_union*72 || arms < 88 || leaves < 40 ||
                     sclera < 6 || silver < 6 || dark < 18) goto done;
+            }
+            if (item == 592) {
+                printf("CSB G592 body=%d/%d\n", body_hits, body_union);
+                if (body_hits*100 < body_union*72 || bark < 150 ||
+                    arms < 88 || leaves < 45) goto done;
             }
             if (mesh_colors != (delta ? source_colors : source_colors & ~1u) ||
                 bark < 40 || arms < 44 || leaves < 21 ||
@@ -6636,6 +6641,9 @@ int main(int argc, char **argv)
                 goto cleanup;
             if (pose == 1 && !write_capture(
                     getenv("FIRESTAFF_CSB_V22_GIGGLER_SIDE_CAPTURE"), first))
+                goto cleanup;
+            if (pose == 2 && !write_capture(
+                    getenv("FIRESTAFF_CSB_V22_GIGGLER_REAR_CAPTURE"), first))
                 goto cleanup;
             for (i = 0; i < pixels; i += 4u)
                 changed[pose] += memcmp(first + i, second + i, 3u) != 0;

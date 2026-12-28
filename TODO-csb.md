@@ -4254,11 +4254,12 @@ Devils close together in a Rockpile group.
 ## V2.2 live Giggler verification
 
 Compare G590..592 against matched emulator frames during a live chase.
-Review the G590 fingers, knees and tongue and the G591 wrist and heel
-as C02 turns. Check the floor shadow, brown hide and remaining mesh
-contacts in motion. The MINI map 6 check uses a placed group
-and a selected camera. The front, rear and opposite profile use
-diagnostic directions.
+Check the G590 knees and tongue, G591 wrist and heel and G592 hanging
+fingers as C02 turns. The ear partly hides the far forearm from behind
+and the planted toes reach into the last five shadow rows. Review these
+along with the brown hide and remaining mesh contacts in motion. Only
+the reflected profile used the saved direction for the placed group on
+MINI map 6.
 
 ## V2.2 live Flying Eye height verification
 

@@ -482,26 +482,25 @@ static void giggler_fit(int delta, float *out, float *nx, float *ny)
     out[0] = sx*out[0] + shift*weight - (delta == 0 ? 3 : 0)*unit;
 }
 
-/* ReDMCSB DUNVIEW.C G0219:1629, F0115:5321-5346,5465-5468 and
- * DUNGEON.C G0243:680 select G590 at delta two even on attack.
- * The viewport reflects G591 for delta one.
+/* ReDMCSB DUNVIEW.C G0219:1629, F0115:5321-5332,5356-5359,
+ * 5465-5468 and DUNGEON.C G0243:680 select G592 at delta zero
+ * and G590 at delta two even on attack. Only G591 is reflected by
+ * the viewport at delta one.
  * The Bob controls use native columns, rows and depth, after the hip
  * shift above. Pin the grounded foot and high elbow in the last five
  * rows at either end. Apply the inverse transpose to the normals. */
-static int giggler_pose_vertex(float *v, int side)
+static int giggler_pose_vertex(float *v, const CSB_GigglerGuide *pose, int delta)
 {
-    const CSB_GigglerControl *guide = side ? giggler_profile : giggler_front;
-    const size_t count = side ? sizeof(giggler_profile)/sizeof(giggler_profile[0])
-                              : sizeof(giggler_front)/sizeof(giggler_front[0]);
-    const float radius2 = side ? giggler_profile_radius_squared : giggler_front_radius_squared;
+    const CSB_GigglerControl *guide = pose->points;
+    const float radius2 = pose->radius2;
     const float unit = 0.9f/82;
-    float x = (side ? 24 : 23.5f) + v[0]/unit;
+    float x = (delta == 2 ? 23.5f : 24) + v[0]/unit;
     float row = 48 - v[1]/unit, depth = v[2]/unit;
     float edge = fminf(row, 48-row);
     float t = fmaxf(0, fminf(1, edge/5));
     float pin = t*t*(3-2*t), slope = 6*t*(1-t)*(row < 24 ? 0.2f : -0.2f);
     float dx = 0, dy = 0, xx = 1, xy = 0, xz = 0, yx = 0, yy = 0, yz = 0;
-    for (size_t j = 0; j < count; ++j) {
+    for (size_t j = 0; j < pose->count; ++j) {
         float a = x - guide[j].x;
         float b = row - guide[j].row;
         float c = depth - guide[j].depth;
@@ -525,25 +524,27 @@ static int giggler_pose_vertex(float *v, int side)
     if (!(length > 0) || !isfinite(length)) return 0;
     v[0] += dx*unit;
     v[1] -= dy*pin*unit;
-    if (side) v[2] = -v[2];
+    if (delta == 3) v[2] = -v[2];
     v[5] = nx/length;
     v[6] = ny/length;
-    v[7] = (side ? nz : -nz)/length;
+    v[7] = (delta == 3 ? nz : -nz)/length;
     return 1;
 }
 
 /* Fit once per shared vertex. Keep the corner UVs at material seams. */
-static int giggler_pose(const DM1ModernCreatureMesh *mesh, float *vertices, int side)
+static int giggler_pose(const DM1ModernCreatureMesh *mesh, float *vertices, int delta)
 {
+    const CSB_GigglerGuide *pose = delta == 0 ? &giggler_rear_guide :
+                                  delta == 2 ? &giggler_front_guide : &giggler_profile_guide;
     enum { points = 2667 };
     uint16_t first[points] = {0};
     if (mesh->vertexCount != points || mesh->indexCount > UINT16_MAX) return 0;
     for (unsigned i = 0; i < mesh->indexCount; ++i) {
         unsigned index = mesh->indices[i];
-        unsigned corner = side ? i - i%3 + (2 - i%3) : i;
+        unsigned corner = delta == 2 ? i : i - i%3 + (2 - i%3);
         float *v = vertices + corner*8;
         if (!first[index]) {
-            if (!giggler_pose_vertex(v, side)) return 0;
+            if (!giggler_pose_vertex(v, pose, delta)) return 0;
             first[index] = (uint16_t)(corner + 1);
         } else {
             const float *prev = vertices + (first[index]-1)*8;
@@ -552,7 +553,7 @@ static int giggler_pose(const DM1ModernCreatureMesh *mesh, float *vertices, int 
                 v[c+5] = prev[c+5];
             }
         }
-        if (!side && v[3] >= 0.5f && v[4] >= 0.5f) {
+        if (delta == 2 && v[3] >= 0.5f && v[4] >= 0.5f) {
             /* The face occupies the last two atlas tiles. The two
              * pupils in G590 straddle column 22.5 in the 47-wide
              * frame. Reproject the eyes and mouth after posing. */
@@ -1016,7 +1017,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         out[6] = ny / length;
         out[7] = nz / length;
     }
-    if (giggler && delta && !giggler_pose(mesh, vertices, delta == 3)) {
+    if (giggler && !giggler_pose(mesh, vertices, delta)) {
         free(mesh);
         return 0;
     }

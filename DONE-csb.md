@@ -11345,6 +11345,34 @@ The English GPU capture was visually inspected. This verifies the
 isolated viewport path, not a live Swamp Slime encounter or matched
 emulator parity.
 
+## CSB Modern Giggler G592 rear
+
+ReDMCSB `DUNVIEW.C` G0219:1629, F0115:5321-5332,5356-5359,5465-5468
+and `DUNGEON.C` G0243:680 select G592 for delta zero even on attack.
+F31E and F31J decode the same 48 by 48 indices (FNV-1a `e71a71fd`).
+The CSB adapter poses the shared Tripo mesh with 54 rear controls in
+`tools/csb_models/giggler_profile.pipe`. They bend the far arm, open
+the near fingers and tuck the raised knee. All views keep the 48-row
+height and grounded foot. Regenerate the three Bob guides with
+`python3 tools/csb_models/export_giggler_profile.py`.
+
+Unlit silhouette intersection over union rose from 559/1168 to 632/1038.
+Treating the 225 black samples as painted shadow gives 535/967 before
+and 612/833 after. Exact blue arm matches rose from 52 to 99, green leg
+matches from 26 to 49 and brown hide matches from 127 to 154.
+
+Repeated exports matched byte for byte. GCC and Clang positions matched
+Bob within 0.00001 native units. The connected mesh has 2,667 vertices,
+5,346 faces and no boundary or nonmanifold edges. Offline checks found
+no flipped faces or new intersections. Of 99 intersecting triangle pairs
+without shared vertices in the previous rear pose, 97 remain.
+
+Shared geometry and original scene checks passed. Default and software
+GL probes restored the Rockpile frame exactly in both editions. G590
+and G591 packets stayed byte identical. On MINI map 6, looking east
+from (18,26) at group `1096`, both editions matched in all directions.
+Only the diagnostic rear view changed. A live chase remains unchecked.
+
 ## CSB Modern Giggler G590 front
 
 ReDMCSB `DUNVIEW.C` G0219:1629, F0115:5321-5356 and `DUNGEON.C`
