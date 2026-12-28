@@ -3811,7 +3811,7 @@ static void test_f0249_pit_then_teleporter_skips_intermediate_sensor(void)
     p.party_x = p.party_y = 2;
     queue_square_event(&p, DM1_EVENT_PIT, DM1_EFFECT_SET, 1, 1);
     CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
-          test_get_le16(raw, 124) == (uint16_t)(5u << 10),
+          csb_v1_dungeon_get_first_thing(&dungeon, 1, 2, 1) == (5u << 10),
           "F0249 resolves a pit followed by a teleporter to the final square");
     CHECK((raw[9 + real_format_square_offset(0, 0)] & 0x04u) == 0 &&
           p.timeline_queue.eventCount == 0,
