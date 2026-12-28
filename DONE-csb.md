@@ -21315,3 +21315,17 @@ It checks the tight Metal pitch and aligned Vulkan and D3D12 pitches
 without requiring a device for these checks. The local Vulkan
 readback passed. Metal, D3D12 and physical HDR output still require
 platform verification.
+
+## CSB F0249 group impacts on an opening pit
+
+TIMELINE.C F0249:1390 onward calls F0267 on the C04 after the
+party. On the party map, MOVESENS.C F0267 calls F0266 before
+resolving that same-square move. The runtime now resolves a single
+owned kinetic C14 against the group's occupied cell before moving
+the group, and stops its move if the impact kills the group.
+
+The original MINI fixture relocates a real Skeleton and weapon onto
+a controlled opening pit. The matching C14 is retired and requests
+C30; a C14 in an unoccupied cell survives. The matching case failed
+before the change. Existing MINI and F31E/J crossing checks pass.
+Multiple, magical, unowned and natural encounters remain unverified.

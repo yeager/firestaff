@@ -30363,6 +30363,71 @@ static void csb_v1_runtime_requeue_square_state_event(
 static void csb_v1_runtime_party_crossing_projectile_f0266(
     CSB_V1_RuntimeProfile *profile, int nx, int ny);
 
+/* F0249 moves the C04 through F0267 on its own square after moving
+ * the party. On the party map F0267 first calls F0266 for that C04.
+ * Bound this bridge to a single owned kinetic C14. */
+static int csb_v1_runtime_open_square_group_impact(
+    CSB_V1_RuntimeProfile *profile, int level, int x, int y, uint16_t group)
+{
+    CSB_V1_DungeonData *d;
+    CSB_V1_F0176CreatureOrdinalReceiptPc34 ordinal;
+    struct DM1_DispatchRecord_V1 record = {0};
+    CSB_V1_RuntimeProfile *before;
+    uint8_t *raw_before, *g;
+    int thing, slot = -1, cell = -1, size, count, result;
+    if (!profile || level != profile->current_level ||
+        !profile->csbwin_random_seed_valid || !(d = profile->dungeon_handle))
+        return 0;
+    thing = csb_v1_dungeon_get_first_thing(d, level, x, y);
+    for (int guard = 0; guard < 1024 && thing != THING_ENDOFLIST; ++guard) {
+        int type, index;
+        const uint8_t *r;
+        if (thing < 0 || !(r = csb_v1_dungeon_get_thing_record(
+                d, (uint16_t)thing, &type, &index, &size)) || size < 2)
+            return 0;
+        if (type == THING_TYPE_PROJECTILE) {
+            const struct ProjectileInstance_Compat *p;
+            int event;
+            if (slot >= 0 || index < 0 || index >= PROJECTILE_LIST_CAPACITY)
+                return 0;
+            p = &profile->projectiles.entries[index];
+            if (!csb_v1_runtime_projectile_instance_active(p) ||
+                p->mapIndex != level || p->mapX != x || p->mapY != y ||
+                (p->cell & 3) != ((thing >> 14) & 3) ||
+                p->projectileCategory != PROJECTILE_CATEGORY_KINETIC ||
+                (event = csb_v1_runtime_find_c14_move_event(profile, index, p)) < 0 ||
+                profile->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE ||
+                !csb_v1_runtime_projectile_has_f0216_source(profile->variant_id, p, d))
+                return 0;
+            if (p->firstMoveGraceFlag) return 0;
+            slot = index; cell = (thing >> 14) & 3;
+        }
+        thing = csb_v1_runtime_read_u16(r);
+    }
+    if (thing != THING_ENDOFLIST || slot < 0 ||
+        !csb_v1_runtime_f0176_effective_creature_ordinal_receipt_pc34(
+            profile, group, level, x, y, cell, &ordinal) ||
+        ordinal.creature_ordinal <= 0) return 0;
+    g = csb_v1_runtime_mutable_thing_record(d, group, NULL, &size);
+    if (!g || size < 16) return -1;
+    count = (int)((csb_v1_runtime_read_u16(g + 14) >> 5) & 3u) + 1;
+    before = malloc(sizeof(*before));
+    raw_before = malloc((size_t)d->raw_size);
+    if (!before || !raw_before) { free(before); free(raw_before); return -1; }
+    *before = *profile;
+    memcpy(raw_before, d->raw_data, (size_t)d->raw_size);
+    record.mapIndex = level; record.mapX = x; record.mapY = y;
+    result = csb_v1_runtime_f0218_group_cell_impacts_selected(
+        profile, &record, group, g, count, ordinal.creature_ordinal - 1,
+        cell, x, y, cell, slot, CSB_IMPACT_F0216_REQUIRED);
+    if (result < 0) {
+        memcpy(d->raw_data, raw_before, (size_t)d->raw_size);
+        *profile = *before;
+    }
+    free(raw_before); free(before);
+    return result;
+}
+
 static void csb_v1_runtime_apply_open_square_party_consequences(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_DispatchRecord_V1 *record,
@@ -30808,9 +30873,13 @@ static void csb_v1_runtime_apply_square_state_timeline_record(
                 int group_map_y = record->mapY;
                 int group_alive = 1;
 
-                (void)csb_v1_runtime_apply_group_consequences_at_square(
-                    profile, &group_receipt.group_thing, &group_map_index,
-                    &group_map_x, &group_map_y, &group_alive, record->mapIndex, record->mapX, record->mapY);
+                int impact = csb_v1_runtime_open_square_group_impact(
+                    profile, record->mapIndex, record->mapX, record->mapY,
+                    group_receipt.group_thing);
+                if (impact >= 0 && impact != 1)
+                    (void)csb_v1_runtime_apply_group_consequences_at_square(
+                        profile, &group_receipt.group_thing, &group_map_index,
+                        &group_map_x, &group_map_y, &group_alive, record->mapIndex, record->mapX, record->mapY);
             }
             csb_v1_runtime_move_open_square_objects(
                 profile, record->mapIndex, record->mapX, record->mapY);
