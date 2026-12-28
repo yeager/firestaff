@@ -193,6 +193,23 @@ static int lateral_pc34_pose(const M11_GameViewState *view,const Dm1ModernCamera
         fabsf(camera->fieldOfViewRadians-1.10f)<=0.00001f;
 }
 
+/* Only after lateral_floor_model has authenticated the decoded type,
+ * index and dimensions. F0512 checks the separate compact next link. */
+static int lateral_item_ends_chain(const struct DungeonThings_Compat *t,unsigned short thing)
+{
+    int i=THING_GET_INDEX(thing);
+    switch(THING_GET_TYPE(thing)){
+        case THING_TYPE_ARMOUR:return t->armours[i].next==THING_ENDOFLIST;
+        case THING_TYPE_SCROLL:return t->scrolls[i].next==THING_ENDOFLIST;
+        case THING_TYPE_POTION:return t->potions[i].next==THING_ENDOFLIST;
+        case THING_TYPE_CONTAINER:return t->containers[i].next==THING_ENDOFLIST;
+        case THING_TYPE_JUNK:return t->junks[i].next==THING_ENDOFLIST;
+        default:return 0;
+    }
+}
+
+enum { LATERAL_ITEM_OUTSIDE=2 };
+
 /* ReDMCSB DEFS.H numbers cells NW, NE, SE, SW. The side bands have
  * no F0115 screen rectangles. Use the center of the original quarter
  * square and size the reviewed mesh from its native PC34 graphic at
@@ -210,8 +227,22 @@ static int lateral_mesh(const M11_GameViewState *view,const Dm1ModernCamera *cam
     p->y=p->previousY=-0.5f+p->height*0.5f;
     float dx=p->x-camera->x,dz=p->z-camera->z;
     float depth=dx*fx+dz*fz,radius=p->width*0.5f;
-    if(depth<1.0f)return 0;
-    float offset=focal*(dz*fx-dx*fz)/depth;
+    float side=dz*fx-dx*fz;
+    if(depth<1.0f){
+        /* The ray can cross an item's square without reaching its quarter.
+         * dm1_creature_horizontal_scale encloses every untilted vertex
+         * in this circle. Require it entirely behind the camera or beyond
+         * the full side plane, including one base pixel for filtering.
+         * Lateral scenes have no primitive contact shadows. */
+        float edge=(side<0?LATERAL_VIEW_CENTER:LATERAL_W-LATERAL_VIEW_CENTER)+1.0f;
+        float bound=radius+0.0001f;
+        if(p->sourceItemDisplayTilt || !(depth+bound<0.0f ||
+           (depth-bound>0.05f && fabsf(side)*focal-depth*edge>bound*hypotf(focal,edge))) ||
+           !lateral_item_ends_chain(view->world.things,thing))return 0;
+        *p=(Dm1ModernPrimitive){0};
+        return LATERAL_ITEM_OUTSIDE;
+    }
+    float offset=focal*side/depth;
     float center=LATERAL_VIEW_CENTER+offset;
     /* dm1_creature_horizontal_scale fits the mesh in this circle. */
     float extent=(focal+fabsf(offset))*radius/(depth-radius);
@@ -499,8 +530,20 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
                         tiles[x*map->height+z],sensors,&sensorCount))return 0;
                 }else if(found==THING_NONE){
                     if(sensorCount || fitting.thing!=THING_NONE ||
-                       F0512_DUNGEON_GetThingNext_Compat(things,thing)!=THING_ENDOFLIST ||
-                       !lateral_mesh(view,camera,thing,x,z,fx,fz,focal,mesh))return 0;
+                       F0512_DUNGEON_GetThingNext_Compat(things,thing)!=THING_ENDOFLIST)return 0;
+                    int result=lateral_mesh(view,camera,thing,x,z,fx,fz,focal,mesh);
+                    if(!result)return 0;
+                    if(result==LATERAL_ITEM_OUTSIDE){
+                        int mx,mz,elementType,ordinal;
+                        float dx=x-view->world.party.mapX,dz=z-view->world.party.mapY;
+                        int forward=(int)lroundf(dx*fx+dz*fz),side=(int)lroundf(dz*fx-dx*fz);
+                        if((square!=0x30 && square!=0x38) ||
+                           (scene && scene->sourceClass[z][x]!=1) ||
+                           !lateral_no_footprints(view,x,z,square) ||
+                           !M11_GameView_ProbeViewportRenderMetadata(view,forward,side,
+                               &mx,&mz,&elementType,NULL,NULL,NULL,&ordinal) ||
+                           mx!=x || mz!=z || elementType!=DUNGEON_ELEMENT_CORRIDOR || ordinal)return 0;
+                    }
                     found=thing;meshX=x;meshZ=z;
                 }else if(found!=thing || meshX!=x || meshZ!=z)return 0;
             }
@@ -549,7 +592,7 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
     }
     if(pitCount || fakeWall>=0 || portals[0]>=0)
         return !wallMismatch && fitting.thing==THING_NONE && !sensorCount && found==THING_NONE;
-    return !wallMismatch || (fitting.thing==THING_NONE && !sensorCount &&
+    return !wallMismatch || (fitting.thing==THING_NONE && !sensorCount && found==THING_NONE &&
         !mesh->sourceCreatureMesh && !mesh->sourceItemMesh);
 }
 

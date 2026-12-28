@@ -133,6 +133,10 @@ reviewed floor model. CPU and OpenGL checks covered six side views
 with Gold and Solid Keys, an Empty Flask, the Gem of Ages and a Scroll.
 Central floor draws, the D1C Magnifier fit and stale compact records
 keep the fitted view.
+The [outer edge test](docs/dm1/DM1_MODERN_ULTRAWIDE.md#items-outside-the-view)
+keeps the bands when a nearby model is entirely behind the camera or
+outside the widest view. Five original PC34 items passed the CPU and
+OpenGL checks, including a walk past the Buckler and back.
 
 ## Modern 32:9 Basinet
 

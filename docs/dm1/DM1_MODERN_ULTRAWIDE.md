@@ -21,6 +21,11 @@ same census passed 2,855 of 6,588 poses (43.3%). Map 0 rose from 127 to
 156 of 548. All other results were unchanged. The 257 first rejections
 at invisible corridor records translated into 29 additional clear views.
 
+Checking [items outside the view](#items-outside-the-view) added another
+40 poses. The same four maps now pass 156, 1,004, 520 and 1,215 poses
+respectively (2,895 of 6,588, or 43.9%). No previously accepted pose
+changed eligibility.
+
 The optional 32:9 Modern presentation also supports intermediate drawable
 ratios above 8:5. It crops the outer edges of the 32:9 world view without
 stretching the projection. Displays wider than 32:9 retain outer bars.
@@ -268,6 +273,43 @@ Magnifier whose fit requires the D1C rectangle. Both retain the
 fitted central canvas. The map 10 cache test changes a Drumstick
 to Cheese in memory and rejects a mismatch between its compact and
 decoded records before allowing the consistent change.
+
+## Items outside the view
+
+A ray can enter a floor square while missing its occupied quarter.
+For a single reviewed item nearer than one square, the side pass checks
+the entire mesh against the widest 32:9 projection. The renderer fits
+all untilted vertices inside a horizontal circle of radius half the
+model width. The circle must be wholly behind the camera or wholly
+in front of the near plane and beyond an outer edge by an extra pixel
+at base resolution. Neither intermediate crops nor adaptive scale
+narrow this test. The lateral pass disables primitive contact shadows.
+
+Both Thing links must end and the source square must be an unmarked
+corridor without footprints. The original central draw and grid
+guards still apply. The test transforms each vertex independently for
+the following original PC34 items.
+
+| Map and pose | Thing | Item | Position |
+| --- | --- | --- | --- |
+| 1 (4,20,E) | 0x186B | Buckler | Beyond left edge |
+| 1 (3,31,N) | 0x2400 | Chest | Beyond left edge |
+| 1 (2,9,S) | 0x280F | Key | Behind camera |
+| 7 (16,27,E) | 0xE8E8 | Coin | Behind camera |
+| 11 (18,29,W) | 0x28A2 | Drumstick | Beyond right edge |
+
+For the three forward items, adding the model back to the scene
+produced zero CPU item samples and a byte-identical OpenGL image.
+Both rear items had every vertex behind the camera. The CPU mesh
+renderer rejects geometry behind its near plane, so these two checks
+use the transformed vertices directly. The centre stayed unchanged
+in all five poses.
+
+At (3,20,E) on map 1, the Buckler has 3,150 CPU samples in the left
+band. Walk forward to (4,20,E) and the model leaves the frame.
+Strafe left to (4,19,E) and its bound intersects the view, requiring
+fallback. Back up and strafe right to recover the original Buckler.
+The same route rejects a stale wall grid and a changed Thing link.
 
 ## Basinet behind a wall
 

@@ -7,6 +7,7 @@
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 #include "dm1_v1_field_teleporter_effect_pc34_compat.h"
 #include "dm1_modern_creature_mesh.h"
+#include "dm1_modern_item_mesh.h"
 #include "dm1_v1_creature_render_pc34_compat.h"
 #include "dm1_modern_creature_transform.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
@@ -31,6 +32,7 @@ typedef struct LateralFloorPose {
 
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
 static const LateralFloorPose *sideFloor;
+static const Dm1ModernPrimitive *outsideItem;
 #include "dm1_modern_backend_registry.h"
 #include "dm1_modern_gl_adapter.h"
 
@@ -194,6 +196,20 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                     tile->x,tile->z,hits,changes,both);
             /* The distant map 2 pit occupies a smaller off-screen strip. */
             if(hits<(sideCropWidth?3000u:5000u) || both*10<9*hits || both*10<9*changes)exit(1);
+        }
+        if(outsideItem){
+            /* Draw the omitted model into the same empty bands. No GL
+             * colour or CPU material sample may change. */
+            static Dm1ModernScene withItem;
+            uint8_t *check=malloc((size_t)width*height*4u);
+            withItem=*scene;
+            if(!check || !dm1_modern_scene_add_primitive(&withItem,outsideItem) ||
+               !dm1_modern_gl_adapter_lateral(user,&withItem,camera,revision,width,height,
+                                             check,exposure) ||
+               memcmp(rgba,check,(size_t)width*height*4u) ||
+               !dm1_modern_scene_render(&withItem,&reference,&frame))exit(1);
+            free(check);
+            for(size_t i=0;i<n;i++)if(ids[i]==13)exit(1);
         }
         if(lateralExpected){
             static Dm1ModernScene empty;
@@ -3181,6 +3197,115 @@ static int lateral_coin_check(M11_GameViewState *s,const char *archive,
         }
     }
     printf("PC34 32:9 G503 SAR and gold coins, map 13 D1C strafe and return\n");
+    return 1;
+}
+
+/* A side ray crosses an occupied square. Check the actual transformed
+ * vertices, independently of the visibility gate's bounding circle. */
+static int lateral_outside_item_check(M11_GameViewState *s,const char *archive,
+                                      uint8_t *indexed,uint8_t *rgba)
+{
+    static const struct {
+        int map,x,z,dir,tx,tz,thing,subtype,outside;
+        float width,height;
+    } poses[]={
+        /* outside is -1 left, 1 right or 0 behind. */
+        {1,4,20,1,5,18,0x186b,28,-1,57,23},
+        {1,3,31,0,2,31,0x2400,0,-1,47,27},
+        {1,2,9,2,1,9,0x280f,19,0,16,5},
+        {7,16,27,1,16,28,0xe8e8,6,0,8,4},
+        {11,18,29,3,18,28,0x28a2,35,1,32,11}
+    };
+    for(size_t i=0;i<sizeof(poses)/sizeof(poses[0]);i++){
+        M11_GameView_Shutdown(s);
+        M11_GameView_Init(s);
+        if(!M11_GameView_StartDm1(s,archive))return 0;
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        const struct DungeonDatState_Compat *d=s->world.dungeon;
+        struct DungeonThings_Compat *t=s->world.things;
+        int m=poses[i].map,x=poses[i].x,z=poses[i].z,dir=poses[i].dir;
+        int tx=poses[i].tx,tz=poses[i].tz,thing=poses[i].thing,sub=poses[i].subtype;
+        int cell=THING_GET_CELL(thing),type=THING_GET_TYPE(thing),idx=THING_GET_INDEX(thing);
+        s->world.partyMapIndex=s->world.party.mapIndex=s->world.newPartyMapIndex=m;
+        s->world.party.mapX=x-(!i);s->world.party.mapY=z;s->world.party.direction=dir;
+        if(!i){
+            M11_GameView_Draw(s,indexed,320,200);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            lateralExpected=553;sideLeft=1;
+#endif
+            if(!lateral_center_unchanged(s,indexed,rgba))return 0;
+            torch_walk(s,"5");
+        }
+        M11_GameView_Draw(s,indexed,320,200);
+        if(s->world.party.mapX!=x || s->world.party.mapY!=z ||
+           F0511_DUNGEON_GetSquareFirstThing_Compat(d,t,m,tx,tz)!=thing ||
+           dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=sub ||
+           M11_GameView_GetDm1FloorItemDrawCount())return 0;
+        Dm1ModernCamera camera={0};
+        camera.x=x+0.5f;camera.z=z+0.5f;
+        camera.yawRadians=(dir-1)*1.570796327f;camera.fieldOfViewRadians=1.10f;
+        const DM1ModernItemImport *asset=dm1_modern_floor_item_import_checked(type,sub);
+        if(!asset || !asset->rest || !asset->rest->vertexCount ||
+           !M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
+        float focal=112.0f/tanf(0.55f),fx=cosf(camera.yawRadians),fz=sinf(camera.yawRadians);
+        Dm1ModernPrimitive item={0};
+        item.kind=DM1_MODERN_ITEM;item.materialId=13;item.sourceItemMesh=1;
+        item.sourceItemType=type;item.sourceItemSubtype=sub;
+        item.sourceCreatureFacing=item.sourceItemFacing=(dir+2)&3;
+        item.width=poses[i].width/focal;item.height=poses[i].height/focal;
+        if(!i)dm1_modern_shield_size(105,&item.width,&item.height);
+        item.x=item.previousX=tx+(cell==1||cell==2?0.75f:0.25f);
+        item.z=item.previousZ=tz+(cell<2?0.25f:0.75f);
+        item.y=item.previousY=-0.5f+item.height*0.5f;
+        float scale=dm1_creature_horizontal_scale(asset->rest,item.width);
+        for(unsigned v=0;v<asset->rest->vertexCount;v++){
+            float pos[3],normal[3];
+            dm1_creature_transform(&item,&asset->rest->vertices[v],scale,pos,normal);
+            float dx=pos[0]-camera.x,dz=pos[2]-camera.z,depth=dx*fx+dz*fz;
+            if(poses[i].outside){
+                if(depth<=0.05f)return 0;
+                float px=308.0f+focal*(dz*fx-dx*fz)/depth;
+                if(poses[i].outside<0?px>=-1.0f:px<=713.0f)return 0;
+            }else if(depth>=0.0f)return 0;
+        }
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        lateralExpected=0;
+        outsideItem=poses[i].outside?&item:NULL;
+#endif
+        if(!lateral_center_unchanged(s,indexed,rgba))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        outsideItem=NULL;
+#endif
+        unsigned char *raw=t->rawThingData[type]+idx*s_thingDataByteCount[type];
+        raw[0]^=1;
+        int accepted=M11_Dm1ModernLateralSourceVisible(s,&camera);
+        raw[0]^=1;
+        if(accepted)return 0;
+        if(i)continue;
+        /* The shield is still a real Thing. A second link, stale wall
+         * grid or a near pose that intersects the view cannot be culled. */
+        static Dm1ModernScene grid;
+        if(!lateral_plain_floor_grid(&grid,d,m) ||
+           !M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f))return 0;
+        grid.solid[tz][tx]=1;
+        if(M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f))return 0;
+        t->armours[idx].next=THING_NONE;
+        accepted=M11_Dm1ModernLateralSourceVisible(s,&camera);
+        t->armours[idx].next=THING_ENDOFLIST;
+        if(accepted)return 0;
+        torch_walk(s,"1");
+        M11_GameView_Draw(s,indexed,320,200);camera.z-=1.0f;
+        if(s->world.party.mapY!=19 || M11_GameView_GetDm1FloorItemDrawCount() ||
+           M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
+        torch_walk(s,"23");
+        M11_GameView_Draw(s,indexed,320,200);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        lateralExpected=553;
+#endif
+        if(s->world.party.mapX!=3 || s->world.party.mapY!=20 ||
+           !lateral_center_unchanged(s,indexed,rgba))return 0;
+    }
+    printf("PC34 32:9 five item meshes beyond the outer rays or behind the camera\n");
     return 1;
 }
 
@@ -6999,6 +7124,7 @@ int main(void)
         if(!lateral_coin_check(&view,archive,indexed,rgba) ||
            !lateral_basinet_check(&view,archive,indexed,rgba))goto done;
         if(!lateral_catalog_check(&view,archive,indexed,rgba))goto done;
+        if(!lateral_outside_item_check(&view,archive,indexed,rgba))goto done;
         static const LateralRoute routes[]={
             {1,26,17,3,0x1005,10,613,82,
              {{1,24,13,0,1,0,0},{2,24,14,3,0,0,0},{20,24,14,0,0,0,0},
