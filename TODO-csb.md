@@ -4688,3 +4688,8 @@ depth fallback are based on controlled offscreen comparisons.
 ## CSB G512 axe review
 
 Review both crescent silhouettes in natural Axe and Hardcleave encounters.
+
+## CSB Modern multi-torch review
+
+Measure per-light wall filtering in natural scenes with several torches,
+including masked doors and grazing penumbrae, on additional GPU drivers.

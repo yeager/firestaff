@@ -1,4 +1,5 @@
 #include "csb_v22_wall_ubo.h"
+#include "csb_v22_torch_wall_mask.h"
 
 #include <assert.h>
 #include <math.h>
@@ -43,6 +44,26 @@ int main(void)
     assert(!csb_v22_wall_ubo_pack(NULL, 1, &block));
     assert(!csb_v22_wall_ubo_pack(walls, CSB_V22_WIDE_MAX_WALLS + 1, &block));
     assert(csb_v22_wall_ubo_pack(NULL, 0, &block));
+    {
+        float lights[8] = {31.5f, 0, -1.5f, 1, 200.0f, 0, -1.5f, 1};
+        float segments[CSB_V22_WIDE_MAX_WALLS * 4];
+        uint32_t bits[CSB_V22_TORCH_MASK_LIGHTS][CSB_V22_TORCH_MASK_WORDS];
+        for (int i = 0; i < CSB_V22_WIDE_MAX_WALLS; ++i) {
+            segments[i*4] = (float)i;
+            segments[i*4+1] = -1;
+            segments[i*4+2] = (float)i + 1;
+            segments[i*4+3] = -2;
+        }
+        csb_v22_torch_wall_masks(segments, CSB_V22_WIDE_MAX_WALLS, lights, 2, bits);
+        assert(bits[0][0] & (UINT32_C(1) << 30));
+        assert(bits[0][0] & (UINT32_C(1) << 31));
+        assert(bits[0][1] & UINT32_C(1));
+        assert(!(bits[0][3] & UINT32_C(1)));
+        assert(bits[1][6] & (UINT32_C(1) << 8));
+        assert(!bits[2][0]);
+        csb_v22_torch_wall_masks(segments, CSB_V22_WIDE_MAX_WALLS + 1, lights, 2, bits);
+        assert(!bits[0][0] && !bits[1][6]);
+    }
     puts("Wall UBO: 372 segments, 186 reversible masks, bounds and atomic failure passed");
     return 0;
 }

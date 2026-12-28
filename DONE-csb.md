@@ -14746,3 +14746,19 @@ and a dark steel and wood palette. Geometry and reproducible export
 checks passed. F31E/J Modern GL passed on default and software GL,
 including the controlled floor and flight item paths. Natural encounters
 remain open.
+
+## CSB Modern per-torch wall filtering
+
+Each light now receives a conservative wall mask. The horizontal envelope
+includes the maximum soft endpoint extension, while the shader retains
+the existing height, mask and penumbra tests. Shader compilation and link
+failures now report the driver log.
+
+The wall UBO test covers mask word boundaries and invalid counts.
+F31E/J Modern GL passed on default and software GL, including a new
+16-light wall visibility case. A separate controlled 76-wall, 16-light
+A/B capture was byte-identical to the previous shader. Three 15-frame
+readback runs on Mesa RadeonSI measured 11.87–11.94 ms before and
+6.91–7.19 ms after. A single-light probe was approximately unchanged.
+This synthetic scene does not establish performance in natural combat
+or on other GPU drivers.

@@ -14,11 +14,15 @@
 #include "csb_v22_wall_ubo.h"
 #include "csb_v22_source_projection.h"
 #include "csb_v22_wall_contact.h"
+#include "csb_v22_torch_wall_mask.h"
 
 #include <math.h>
 
 _Static_assert(CSB_V22_WIDE_MAX_WALLS == 372, "Update the wall shader bound");
 _Static_assert(CSB_V22_WALL_UBO_MAX_MASKS == 186, "Update the mask shader bound");
+_Static_assert(CSB_V22_TORCH_MASK_WORDS == 12 &&
+               CSB_V22_TORCH_MASK_LIGHTS == CSB_V22_GL_MAX_ACTORS,
+               "Update the torch wall mask shader layout");
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -209,6 +213,7 @@ static const char scene_fragment_source[] =
     "uniform int actor_shadow_count; uniform vec4 actor_shadows[16];\n"
     "uniform float actor_shadow_bottoms[16];\n"
     "uniform int torch_light_count; uniform vec4 torch_lights[16];\n"
+    "uniform uvec4 torch_wall_masks[48];\n"
     "uniform int wall_count;"
     "layout(std140) uniform WallData {vec4 wall_segments[372];"
     "vec4 wall_info[372]; vec4 wall_masks[186];};\n"
@@ -216,9 +221,13 @@ static const char scene_fragment_source[] =
     "float cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}"
     "uniform float torch_shadow_radius;\n"
 #include "csb_v22_grate_mask_glsl.inc"
-    "float torch_visibility(vec3 light,vec3 point){"
+    "float torch_visibility(int light_index,vec3 point){"
+    "vec3 light=torch_lights[light_index].xyz;"
     "vec2 ray=point.xz-light.xz;float occlusion=0.0;"
-    "for(int j=0;j<wall_count;j++){vec4 wall=wall_segments[j];"
+    "for(int word=0;word<12;word++){if(word*32>=wall_count)break;"
+    "uint bits=torch_wall_masks[light_index*3+word/4][word%4];"
+    "for(int bit=0;bits!=0u;bit++){uint active_bit=bits&1u;bits>>=1;"
+    "if(active_bit==0u)continue;int j=word*32+bit;vec4 wall=wall_segments[j];"
     "vec2 a=wall.xy-light.xz,edge=wall.zw-wall.xy;"
     "float denominator=cross2(ray,edge);"
     "if(abs(denominator)<1e-6)continue;"
@@ -246,7 +255,7 @@ static const char scene_fragment_source[] =
     "float horizontal=smoothstep(-ru,ru,min(u,1.0-u));"
     "float vertical=smoothstep(-ry,ry,min(y-height.x,height.y-y));"
     "occlusion=min(1.0,occlusion+horizontal*vertical);"
-    "if(occlusion>=1.0)return 0.0;}"
+    "if(occlusion>=1.0)return 0.0;}}"
     "return 1.0-occlusion;}\n"
     /* Body proxies cast onto the floor. A torch inside its own
      * actor proxy does not shadow its light. */
@@ -287,7 +296,7 @@ static const char scene_fragment_source[] =
     "float inv=inversesqrt(max(1.0+g*g-2.0*g*mu,0.01));"
     "float phase=(1.0-g*g)/(4.0*pi)*inv*inv*inv;"
     "float fade=1.0-smoothstep(0.81,2.25,d2);"
-    "float visibility=torch_visibility(torch_lights[i].xyz,sample_pos);"
+    "float visibility=torch_visibility(i,sample_pos);"
     /* Match surface lighting: a creature between a flame and a
      * scattering sample also occludes that sample's incident light. */
     "if(actor_shadow_count>0&&visibility>0.0)"
@@ -536,7 +545,7 @@ static const char scene_fragment_source[] =
     "for(int i=0;i<torch_light_count;i++){"
     "vec3 delta=torch_lights[i].xyz-world_pos;float d2=dot(delta,delta);"
     "if(d2<2.25&&d2>1e-8){"
-    "float visibility=torch_visibility(torch_lights[i].xyz,world_pos);"
+    "float visibility=torch_visibility(i,world_pos);"
     "if(pit_shaft)visibility*=pit_light_visibility(world_pos,torch_lights[i].xyz);"
     "if(world_pos.y<0.015&&n0.y>0.85&&actor_shadow_count>0)"
     "visibility*=actor_visibility(torch_lights[i].xyz,world_pos);"
@@ -735,6 +744,9 @@ static GLuint compile_shader(GLenum kind, const char *source)
     glCompileShader(shader);
     glGetShaderiv(shader, GL_COMPILE_STATUS, &compiled);
     if (!compiled) {
+        char log[2048];
+        glGetShaderInfoLog(shader, sizeof(log), NULL, log);
+        fprintf(stderr, "CSB shader compilation failed: %s\n", log);
         glDeleteShader(shader);
         return 0;
     }
@@ -754,6 +766,11 @@ static GLuint link_program(const char *vertex, const char *fragment)
             glAttachShader(program, f);
             glLinkProgram(program);
             glGetProgramiv(program, GL_LINK_STATUS, &linked);
+            if (!linked) {
+                char log[2048];
+                glGetProgramInfoLog(program, sizeof(log), NULL, log);
+                fprintf(stderr, "CSB shader link failed: %s\n", log);
+            }
         }
     }
     if (v) glDeleteShader(v);
@@ -2288,6 +2305,7 @@ static int draw_internal(
     float actor_shadow_bottoms[CSB_V22_GL_MAX_ACTORS];
     float focus_bottoms[CSB_V22_GL_MAX_ACTORS], focus_tops[CSB_V22_GL_MAX_ACTORS];
     float torch_lights[CSB_V22_GL_MAX_ACTORS * 4];
+    uint32_t torch_wall_masks[CSB_V22_TORCH_MASK_LIGHTS][CSB_V22_TORCH_MASK_WORDS];
     float wall_segments[CSB_V22_WIDE_MAX_WALLS * 4];
     float wall_heights[CSB_V22_WIDE_MAX_WALLS * 2];
     float wall_masks[CSB_V22_WIDE_MAX_WALLS * 4];
@@ -2536,6 +2554,8 @@ static int draw_internal(
         }
     }
     if (!csb_v22_wall_ubo_pack(selected_walls, wall_count, &wall_block)) return 0;
+    csb_v22_torch_wall_masks(wall_segments, wall_count, torch_lights,
+                             torch_light_count, torch_wall_masks);
     if (!csb_v22_wall_contact_build(packet->walls, packet->wall_count,
                                      contact_tiles)) return 0;
     /* Source GROUP member identity is stable across a view-cell change:
@@ -2859,6 +2879,9 @@ static int draw_internal(
     if (torch_light_count)
         glUniform4fv(glGetUniformLocation(state->scene_program, "torch_lights"),
                      torch_light_count, torch_lights);
+    if (torch_light_count)
+        glUniform4uiv(glGetUniformLocation(state->scene_program, "torch_wall_masks"),
+                      torch_light_count * 3, &torch_wall_masks[0][0]);
     glUniform1i(glGetUniformLocation(state->scene_program, "wall_count"),
                 wall_count);
     glUniform4uiv(glGetUniformLocation(state->scene_program, "contact_tiles"),

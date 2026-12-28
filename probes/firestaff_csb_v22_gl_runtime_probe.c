@@ -2270,6 +2270,44 @@ int main(int argc, char **argv)
                 if (csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
                         &couatl_draw, 1, view_projection, actor_second, pixels, WIDTH * 4))
                     drawn = 0;
+                if (drawn) {
+                    CSB_V22_DrawPacket *many = malloc(sizeof(*many));
+                    CSB_V22_GLActorDraw lights[CSB_V22_GL_MAX_ACTORS];
+                    size_t changed = 0;
+                    if (!many) drawn = 0;
+                    if (drawn) {
+                        *many = packet;
+                        many->wall_count = CSB_V22_DRAW_MAX_WALLS;
+                        for (int w = 0; w < many->wall_count; ++w) {
+                            float x = (float)(w / 4 - 8) * 2.5f;
+                            float z = -0.5f - (w % 4) * 0.45f;
+                            many->walls[w] = (CSB_V22_DrawWall){x,z,x+0.9f,z,0,1.5f};
+                        }
+                        for (int j = 0; j < CSB_V22_GL_MAX_ACTORS; ++j) {
+                            lights[j] = couatl_draw;
+                            lights[j].actor_key = 0;
+                            lights[j].torch_light_position[0] = (float)(j-8) * 2.5f;
+                            lights[j].torch_light_position[1] = 0.65f;
+                            lights[j].torch_light_position[2] = -1.3f;
+                            lights[j].torch_light_intensity = 0.65f;
+                        }
+                        drawn = csb_v22_gl_renderer_set_temporal_aa(&fresh, 0) &&
+                            csb_v22_gl_renderer_draw_with_actors(&fresh, many, lights,
+                                CSB_V22_GL_MAX_ACTORS, view_projection, actor_first, pixels, WIDTH*4);
+                        int count = many->wall_count;
+                        many->wall_count = 0;
+                        if (drawn) drawn = csb_v22_gl_renderer_draw_with_actors(&fresh,
+                            many, lights, CSB_V22_GL_MAX_ACTORS, view_projection,
+                            actor_second, pixels, WIDTH*4);
+                        many->wall_count = count;
+                        for (size_t k = 0; drawn && k < pixels; k += 4)
+                            changed += memcmp(actor_first+k, actor_second+k, 3) != 0;
+                        if (changed < 100) drawn = 0;
+                        if (drawn) printf("CSB multi-torch wall visibility: lights=%d walls=%d changed=%zu\n",
+                            CSB_V22_GL_MAX_ACTORS, count, changed);
+                    }
+                    free(many);
+                }
                 if (drawn && getenv("FIRESTAFF_CSB_BENCH_TORCH")) {
                     double times[2][20];
                     uint64_t frequency = SDL_GetPerformanceFrequency();
