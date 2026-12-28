@@ -2992,8 +2992,24 @@ int main(int argc, char **argv)
                             2*(int)filtered[p] + (int)filtered[p+4*WIDTH]);
                         ++samples;
                     }
-            if (!samples || ceiling_curvature * 10u >= samples * 55u)
+            /* Source wall relief must remain smooth between native texels
+             * while the shared grain continues to supply fine detail. */
+            unsigned long wall_curvature = 0, wall_samples = 0;
+            for (int y = 40; drawn && y < 340; ++y)
+                for (int x = 20; x < 620; ++x)
+                    for (int c = 0; c < 3; ++c) {
+                        size_t p = ((size_t)y * WIDTH + x) * 4u + c;
+                        wall_curvature += abs((int)filtered[p-4] -
+                            2*(int)filtered[p] + (int)filtered[p+4]);
+                        wall_curvature += abs((int)filtered[p-4*WIDTH] -
+                            2*(int)filtered[p] + (int)filtered[p+4*WIDTH]);
+                        wall_samples += 2;
+                    }
+            if (!samples || ceiling_curvature * 10u >= samples * 55u ||
+                !wall_samples || wall_curvature * 10u >= wall_samples * 75u)
                 drawn = 0;
+            printf("CSB shared wall relief: curvature %.3f\n",
+                   wall_samples ? (double)wall_curvature / wall_samples : 0.0);
             printf("CSB shared ceiling grazing: vertical curvature %.3f\n",
                    samples ? (double)ceiling_curvature / samples : 0.0);
             runtime->party_x = 9;

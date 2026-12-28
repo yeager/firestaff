@@ -16408,3 +16408,17 @@ A local GL harness checked weapons 26 and 44 on the floor and in fixed
 flight on X11 and software GL for both editions. Both weapons restored
 the near frame after D2. All 180 floor routes, shared geometry and DM1
 item checks passed.
+
+## CSB Modern continuous wall relief
+
+The source wall normal atlas now uses cubic B-spline reconstruction between
+native texels. The source color, coverage and shared fine grain remain
+unchanged. This reduces the stepped normal transitions visible at large
+output sizes while retaining the original joint placement.
+
+The bundled-PBR original E/J GL checks measured fixed-pose wall curvature
+of 6.800 on software GL and 6.408 on the local hardware. The previous
+bilinear normal reconstruction measured 8.171 on software GL and failed
+the new 7.5 bound. A Tsugaru pose comparison showed the wall joint
+locations remain recognizable. Natural motion and other wall sets still
+need visual review.

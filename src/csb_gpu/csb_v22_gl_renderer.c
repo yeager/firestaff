@@ -389,7 +389,7 @@ static const char scene_fragment_source[] =
     "all(lessThanEqual(uv,fr.zw));"
     "source=world_normal.y<0.0?vec4(ceiling_source_mean,1.0):"
     "skip_tint?vec4(0.344,0.344,0.344,1.0):"
-    "horizontal_floor_smooth_tint(albedo_atlas,tint_uv,r);"
+    "source_cubic_tint(albedo_atlas,tint_uv,r);"
     /* F0098 copies perspective-painted floor and ceiling rasters.
      * Their pixel gradients are not world-space heights. Use the
      * map-space PBR normals for relief on both horizontal surfaces. */
@@ -494,11 +494,12 @@ static const char scene_fragment_source[] =
     "albedo=mix(average,albedo,detail_weight);}"
     "vec3 orm=textureGrad(shared_orm,vec3(p,layer),gx,gy).rgb;"
     "detail=vec4(textureGrad(shared_normal,vec3(p,layer),gx,gy).rgb,orm.g);"
-    /* The original wall joints define the large-scale relief. The shared
-     * rock grain supplies fine detail without a second set of brick joints. */
+    /* The original wall joints define the large-scale relief. Reconstruct
+     * their normals smoothly across native texels. Shared rock grain
+     * supplies fine detail without a second set of brick joints. */
     "if(i==2&&source_mask!=0){vec3 grain=detail.rgb*2.0-1.0;"
     "grain=vec3(-grain.y,grain.x,grain.z);"
-    "vec3 joint=source_linear_tint(detail_atlas,uv,r).rgb*2.0-1.0;"
+    "vec3 joint=source_cubic_tint(detail_atlas,uv,r).rgb*2.0-1.0;"
     "vec3 relief=normalize(vec3(grain.xy*0.25+joint.xy*1.25,max(grain.z,0.1)));"
     "detail.rgb=relief*0.5+0.5;}"
     "normal_length=filtered_normal_length(detail.rgb);"
