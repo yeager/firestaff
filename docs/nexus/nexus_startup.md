@@ -6849,3 +6849,11 @@ both WRAM banks, the cold table address and the occupied callback path.
 the source response codes. Retail SH-2 comparisons cover the flag writes,
 transfer arguments and response mapping for both WRAM banks. The transfer
 itself remains a host service.
+
+`nexus_v1_title_swtchr_open` composes 00203504 with work-table initialization
+and device enable. `nexus_v1_title_swtchr_start_boot_native` uses it at the
+cold entry. The host supplies the interrupt-mask vector, 00206F68 transfer
+and 002043E0 setup. The verifier compares the open path with retail SH-2
+execution and checks the composed boot and rollback with controlled device
+responses. The platform title bootstrap still needs the remaining setup
+and live device inputs before this path can replace its current entry.

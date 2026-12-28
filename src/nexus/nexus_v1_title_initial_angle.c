@@ -689,19 +689,27 @@ fail:
 typedef struct {
     Nexus_V1_SwtchrObjectInvoke invoke;
     void *context;
+    const uint8_t *source;
+    size_t source_size;
+    uint8_t *high;
+    int native_open;
 } AngleSwtchrStartBridge;
 
 static int angle_swtchr_start_low(void *context, const Nexus_V1_SwtchrCall *call,
     uint8_t *low, uint32_t *result)
 {
     AngleSwtchrStartBridge *bridge = context;
+    if (bridge->native_open && call->target == 0x00203504u)
+        return nexus_v1_title_swtchr_open(bridge->source, bridge->source_size,
+            bridge->high, 0x100000u, low, 0x100000u, call->r4, call->r5, call->r6,
+            bridge->invoke, bridge->context, result);
     return bridge->invoke(bridge->context, call, NULL, NULL, low, result);
 }
 
-int nexus_v1_title_swtchr_start_execute(const uint8_t *source, size_t source_size,
+static int angle_swtchr_start_execute(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     uint32_t mode, uint8_t device_byte, uint16_t status_word, uint16_t status_after_descriptor,
-    Nexus_V1_SwtchrObjectInvoke invoke, void *context, Nexus_V1_SwtchrCall *next)
+    Nexus_V1_SwtchrObjectInvoke invoke, void *context, Nexus_V1_SwtchrCall *next, int native_open)
 {
     uint8_t *high, *low;
     uint32_t service = 0, status = 0, record = 0;
@@ -719,7 +727,7 @@ int nexus_v1_title_swtchr_start_execute(const uint8_t *source, size_t source_siz
     if (!high || !low) goto fail;
     memcpy(high, high_ram, high_size);
     memcpy(low, low_ram, low_size);
-    bridge = (AngleSwtchrStartBridge){ invoke, context };
+    bridge = (AngleSwtchrStartBridge){ invoke, context, source, source_size, high, native_open };
     if (!nexus_v1_title_swtchr_entry(source, source_size, high, high_size, low, low_size,
             mode, device_byte, angle_swtchr_start_low, &bridge, &call) ||
         call.target != 0x00200064u ||
@@ -772,6 +780,15 @@ fail:
     free(high);
     free(low);
     return 0;
+}
+
+int nexus_v1_title_swtchr_start_execute(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t mode, uint8_t device_byte, uint16_t status_word, uint16_t status_after_descriptor,
+    Nexus_V1_SwtchrObjectInvoke invoke, void *context, Nexus_V1_SwtchrCall *next)
+{
+    return angle_swtchr_start_execute(source, source_size, high_ram, high_size, low_ram, low_size,
+        mode, device_byte, status_word, status_after_descriptor, invoke, context, next, 0);
 }
 
 int nexus_v1_title_swtchr_null_initialize(const uint8_t *source, size_t source_size,
@@ -875,15 +892,15 @@ fail:
     return 0;
 }
 
-int nexus_v1_title_swtchr_start_boot(const uint8_t *source, size_t source_size,
+static int angle_swtchr_start_boot(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     uint8_t frame[8], uint32_t mode, uint8_t device_byte, const uint16_t status[4],
-    Nexus_V1_SwtchrObjectInvoke invoke, void *context, Nexus_V1_SwtchrCall *next)
+    Nexus_V1_SwtchrObjectInvoke invoke, void *context, Nexus_V1_SwtchrCall *next, int native_open)
 {
     uint8_t *high, *low, staged_frame[8];
     uint32_t address, irq;
     Nexus_V1_SwtchrCall call;
-    AngleSwtchrStartBridge bridge = { invoke, context };
+    AngleSwtchrStartBridge bridge = { .invoke = invoke, .context = context };
     if (!invoke || !next || !status || high_size != 0x100000u || low_size != 0x100000u ||
         !angle_separate(source, source_size, high_ram, high_size) ||
         !angle_separate(source, source_size, low_ram, low_size) ||
@@ -904,8 +921,9 @@ int nexus_v1_title_swtchr_start_boot(const uint8_t *source, size_t source_size,
     memcpy(high, high_ram, high_size);
     memcpy(low, low_ram, low_size);
     memcpy(staged_frame, frame, 8);
-    if (!nexus_v1_title_swtchr_start_execute(source, source_size, high, high_size, low,
-            low_size, mode, device_byte, status[0], status[1], invoke, context, &call)) goto fail;
+    if (!angle_swtchr_start_execute(source, source_size, high, high_size, low,
+            low_size, mode, device_byte, status[0], status[1], invoke, context, &call,
+            native_open)) goto fail;
     if (call.target == 0x002001e6u) {
         if (!nexus_v1_title_swtchr_irq_check(source, source_size, high, high_size, low,
                 low_size, status[2], angle_swtchr_start_low, &bridge, &irq) ||
@@ -925,6 +943,24 @@ fail:
     free(high);
     free(low);
     return 0;
+}
+
+int nexus_v1_title_swtchr_start_boot(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint8_t frame[8], uint32_t mode, uint8_t device_byte, const uint16_t status[4],
+    Nexus_V1_SwtchrObjectInvoke invoke, void *context, Nexus_V1_SwtchrCall *next)
+{
+    return angle_swtchr_start_boot(source, source_size, high_ram, high_size, low_ram, low_size,
+        frame, mode, device_byte, status, invoke, context, next, 0);
+}
+
+int nexus_v1_title_swtchr_start_boot_native(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint8_t frame[8], uint32_t mode, uint8_t device_byte, const uint16_t status[4],
+    Nexus_V1_SwtchrObjectInvoke invoke, void *context, Nexus_V1_SwtchrCall *next)
+{
+    return angle_swtchr_start_boot(source, source_size, high_ram, high_size, low_ram, low_size,
+        frame, mode, device_byte, status, invoke, context, next, 1);
 }
 
 int nexus_v1_title_swtchr_work_initialize(const uint8_t *source, size_t source_size,
@@ -1054,6 +1090,106 @@ int nexus_v1_title_swtchr_device_enable(const uint8_t *source, size_t source_siz
     case 0: value = 0; break;
     default: value = UINT32_MAX; break;
     }
+    memcpy(high_ram, high, high_size);
+    memcpy(low_ram, low, low_size);
+    *result = value;
+    free(high);
+    free(low);
+    return 1;
+fail:
+    free(high);
+    free(low);
+    return 0;
+}
+
+typedef struct {
+    Nexus_V1_SwtchrObjectInvoke invoke;
+    void *context;
+} AngleSwtchrOpenBridge;
+
+static int angle_swtchr_open_ram(void *context, const Nexus_V1_SwtchrCall *call,
+    uint8_t *high, uint8_t *low, uint32_t *result)
+{
+    AngleSwtchrOpenBridge *bridge = context;
+    return bridge->invoke(bridge->context, call, NULL, high, low, result);
+}
+
+static int angle_swtchr_open_low(void *context, const Nexus_V1_SwtchrCall *call,
+    uint8_t *low, uint32_t *result)
+{
+    AngleSwtchrOpenBridge *bridge = context;
+    return bridge->invoke(bridge->context, call, NULL, NULL, low, result);
+}
+
+int nexus_v1_title_swtchr_open(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t count, uint32_t table, uint32_t control, Nexus_V1_SwtchrObjectInvoke invoke,
+    void *context, uint32_t *result)
+{
+    uint8_t *high, *low;
+    uint32_t type, length, pointer, response = 0, value = 0, flags;
+    uint64_t hash = UINT64_C(1469598103934665603);
+    Nexus_V1_SwtchrCall call;
+    AngleSwtchrOpenBridge bridge = { invoke, context };
+    if (!invoke || !result || source_size != 38640u || high_size != 0x100000u ||
+        low_size != 0x100000u || !angle_separate(source, source_size, high_ram, high_size) ||
+        !angle_separate(source, source_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        memcmp(low_ram + 0x3504, source + 0x34f4, 0xc8)) return 0;
+    for (size_t i = 0; i < source_size; ++i) {
+        hash ^= source[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0xdb4e26f74a83c107)) return 0;
+    high = malloc(high_size);
+    low = malloc(low_size);
+    if (!high || !low) goto fail;
+    memcpy(high, high_ram, high_size);
+    memcpy(low, low_ram, low_size);
+    angle_put_long(low + 0x9624, 0);
+    if (!count || count > 24u) {
+        value = UINT32_C(0xfffffffb);
+        goto publish;
+    }
+    if (table & 3u) {
+        value = UINT32_C(0xffffffeb);
+        goto publish;
+    }
+    if (control) {
+        if (control > UINT32_MAX - 8u || !angle_mapped_long(high, low, control, &type) ||
+            !angle_mapped_long(high, low, control + 4u, &length) ||
+            !angle_mapped_long(high, low, control + 8u, &pointer)) goto fail;
+        if ((type && type != 1u) || length < 2u || length >= UINT32_C(0x80000000) || !pointer) {
+            value = UINT32_C(0xfffffffc);
+            goto publish;
+        }
+    }
+    call = (Nexus_V1_SwtchrCall){ angle_long(high + 0x344), UINT32_C(0xfffff7ff), 0, 0 };
+    if (!call.target || !invoke(context, &call, NULL, high, low, &response)) goto fail;
+    angle_put_long(low + 0x961c, table);
+    if (!nexus_v1_title_swtchr_work_initialize(source, source_size, high, high_size, low,
+            low_size, count) ||
+        !nexus_v1_title_swtchr_device_enable(source, source_size, high, high_size, low,
+            low_size, control ? 0u : 1u, angle_swtchr_open_ram, &bridge, &response)) goto fail;
+    if (response) goto status_return;
+    table = angle_long(low + 0x961c);
+    if (table > UINT32_MAX - 0xc4u || !angle_mapped_long(high, low, table + 0xc4u, &flags)) goto fail;
+    if (!(flags & 1u)) {
+        response = UINT32_C(0xfffffffe);
+        goto status_return;
+    }
+    /* 0020359A delegates the device setup to 002043E0. */
+    call = (Nexus_V1_SwtchrCall){ 0x002043e0u, control, 0, 0 };
+    if (!invoke(context, &call, NULL, high, low, &response)) goto fail;
+    if (response >= UINT32_C(0x80000000)) goto status_return;
+    if (!nexus_v1_title_swtchr_status(source, source_size, high, high_size, low, low_size,
+            0, angle_swtchr_open_low, &bridge, &value)) goto fail;
+    if (value < UINT32_C(0x80000000)) value = response;
+    goto publish;
+status_return:
+    if (!nexus_v1_title_swtchr_status(source, source_size, high, high_size, low, low_size,
+            response, angle_swtchr_open_low, &bridge, &value)) goto fail;
+publish:
     memcpy(high_ram, high, high_size);
     memcpy(low_ram, low, low_size);
     *result = value;
