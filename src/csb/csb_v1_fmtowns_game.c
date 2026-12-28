@@ -1836,6 +1836,30 @@ int csb_v1_fmtowns_game_write_utility_user_save(
         profile, game_receipt, portraits, save_path, 1);
 }
 
+int csb_v1_fmtowns_game_start_new_dungeon(CSB_V1_BootProfile *profile)
+{
+    int imported_party_ready;
+    int result;
+
+    if (!profile || profile->state != CSB_V1_BOOT_STATE_RUNTIME_READY ||
+        (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA)) return 0;
+
+    /* COMMAND.C:2438-2440 sets C001_MODE_LOAD_DUNGEON. STARTUP1.C:163
+     * then calls F0435, whose LOADSAVE.C:2308-2373 opens DUNGEON.DAT,
+     * :2410 clears the party and :1940-1944 uses the header's map 0 pose.
+     * MINI.DAT belongs to the separate saved-game path. The boot loader
+     * already initializes the authenticated dungeon's new-game things,
+     * active groups and events. Do not copy Utility's imported party into
+     * this new dungeon. Retain the import for the separate Utility owner. */
+    imported_party_ready = profile->imported_party_ready;
+    profile->imported_party_ready = 0;
+    result = csb_v1_boot_enter_game(profile);
+    profile->imported_party_ready = imported_party_ready;
+    if (result == 0) profile->runtime.state = CSB_STATE_GAME;
+    return result == 0;
+}
+
 int csb_v1_fmtowns_game_apply_startup_state(
     CSB_V1_FmtownsStartupState *state, CSB_V1_RuntimeProfile *runtime)
 {

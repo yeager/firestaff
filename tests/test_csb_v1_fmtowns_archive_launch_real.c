@@ -317,6 +317,22 @@ int main(void) {
     }
     puts("PASS: packed CSB startup surfaces decode from RAM");
     csb_v1_boot_startup_runtime_asset_session_release_pc34(&session);
+    /* The loaded MINI is a saved game, not the C200 new-game state.
+     * Re-entering through C200 must replace it with the original dungeon's
+     * empty party and header pose. Both F31 editions share this tuple. */
+    if (!csb_v1_fmtowns_game_start_new_dungeon(launch.profile) ||
+        launch.profile->runtime.current_level != 0 ||
+        launch.profile->runtime.party_x != 9 ||
+        launch.profile->runtime.party_y != 0 ||
+        launch.profile->runtime.party_dir != 2 ||
+        launch.profile->runtime.party_state.ChampionCount != 0 ||
+        !launch.profile->runtime.dungeon_handle ||
+        !launch.profile->runtime.dungeon_handle->new_game_sft_reserved) {
+        fprintf(stderr, "FAIL: F31 C200 did not initialize the original new dungeon\n");
+        csb_v1_boot_startup_launch_cleanup_pc34(&launch);
+        return 1;
+    }
+    puts("PASS: F31 C200 replaces MINI with the empty-party dungeon header pose");
     csb_v1_boot_startup_launch_cleanup_pc34(&launch);
     return 0;
 }

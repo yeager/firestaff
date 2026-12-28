@@ -15468,3 +15468,13 @@ and slime projectiles, preserving C48 grace ownership. The focused
 10,000-check suite passed with mixed ordering and grace masks. Related
 F31E/J group-record probes passed. Exploding spells and natural combat
 remain open.
+
+## CSB F31 new dungeon handoff
+
+The F31 C200 entrance now initializes the original dungeon through the
+new-game path, with an empty party at the header pose. MINI remains
+available through explicit save loading. The focused F31E/J original ZIP
+routes passed through the first mirror, DEMA resurrection and MINI reload.
+The packed archive launch test also passed. The larger legacy handoff test
+failed and crashed on the unchanged baseline in this environment, so its
+remaining coverage is still open.

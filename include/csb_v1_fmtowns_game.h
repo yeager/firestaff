@@ -551,6 +551,10 @@ int csb_v1_fmtowns_game_load_startup_state(
 void csb_v1_fmtowns_game_startup_state_free(
     CSB_V1_FmtownsStartupState *state);
 
+/* F31 C200 loads DUNGEON.DAT as a new game after the entrance.
+ * A resume uses the selected F0435 save instead and must not call this. */
+int csb_v1_fmtowns_game_start_new_dungeon(CSB_V1_BootProfile *profile);
+
 /* Commit a fully resolved F31 candidate in one ownership transfer. The call
  * fails without modifying runtime unless dungeon, party, timeline and every
  * saved ACTIVE_GROUP owner are all present. */

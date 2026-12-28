@@ -4109,8 +4109,124 @@ static void check_csb_f0337_hand_order(void)
     free(view); free(dungeon); free(profile);
 }
 
+/* Focused original-media route. This bypasses unrelated Utility, audio and
+ * save-corpus fixtures in the larger handoff test. */
+static int test_f31_new_game_route(void)
+{
+    const char *root = getenv("FIRESTAFF_CSB_FMTOWNS_ARCHIVE_DATA_DIR");
+    const char *language = getenv("FIRESTAFF_CSB_FMTOWNS_GAME_LANGUAGE");
+    static const M12_MenuInput route[] = {
+        M12_MENU_INPUT_UP, M12_MENU_INPUT_UP, M12_MENU_INPUT_UP,
+        M12_MENU_INPUT_UP, M12_MENU_INPUT_UP, M12_MENU_INPUT_UP,
+        M12_MENU_INPUT_UP, M12_MENU_INPUT_UP, M12_MENU_INPUT_STRAFE_LEFT,
+        M12_MENU_INPUT_TURN_RIGHT, M12_MENU_INPUT_TURN_RIGHT
+    };
+    M11_GameViewState *view;
+    M11_GameLaunchSpec spec = {0};
+    CSB_V1_BootProfile *profile;
+    CSB_V1_F31InventorySlotRectangle boxes[3];
+    int japanese = language && strcmp(language, "ja") == 0;
+    int vx = 0, vy = 0, tick, ready;
+
+    if (!root || !root[0]) root = getenv("FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR");
+    if (!root || !root[0] || (!FSP_FileExists(root) && !FSP_DirExists(root))) {
+        puts("SKIP: F31 original media not configured or unavailable");
+        return 77;
+    }
+    view = calloc(1u, sizeof(*view));
+    if (!view) return 1;
+    spec.gameId = "csb";
+    spec.sourceId = "csb";
+    spec.title = "CHAOS STRIKES BACK";
+    spec.dataDir = root;
+    spec.verifiedAssetMd5 = japanese ? "761d6fc588b31aeaaa9caf3725e111b9"
+                                     : "405b757038eea3c263e60f240854d6de";
+    spec.csbFmtownsJapanese = japanese;
+    spec.rendererBackend = M12_RENDERER_BACKEND_SOFTWARE;
+    spec.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
+    spec.presentationWidth = 320;
+    spec.presentationHeight = 200;
+    M11_GameView_Init(view);
+    if (!M11_GameView_Start(view, &spec)) {
+        CHECK(0, "F31 original media starts");
+        goto done;
+    }
+    M11_GameView_SetBootProbeMode(view, 1);
+    for (tick = 0; tick < 12000 &&
+         (!view->csbFmtownsSwitchBound || view->csbFmtownsSwitchVblanksRemaining); ++tick)
+        (void)M11_GameView_AdvanceIdleTick(view);
+    M11_GameView_SetBootProbeMode(view, 0);
+    ready = view->csbFmtownsSwitchBound && !view->csbFmtownsSwitchVblanksRemaining &&
+        M11_GameView_HandlePointerButton(view, 52, 110, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+            M11_GAME_INPUT_REDRAW &&
+        M11_GameView_HandlePointerButton(view, 250, 50, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+            M11_GAME_INPUT_REDRAW &&
+        view->csbState.startup_entrance_opening_active;
+    CHECK(ready, "F31 Game and C200 start the native entrance");
+    if (!ready) goto done;
+    for (tick = 0; tick < 500 && view->csbState.startup_entrance_active; ++tick)
+        (void)M11_GameView_AdvanceIdleTick(view);
+    profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    ready = profile && !view->csbState.startup_entrance_active &&
+        view->csbState.level_loaded && profile->runtime.current_level == 0 &&
+        profile->runtime.party_x == 9 && profile->runtime.party_y == 0 &&
+        profile->runtime.party_dir == 2 && profile->runtime.party_state.ChampionCount == 0 &&
+        view->world.party.mapIndex == 0 && view->world.party.mapX == 9 &&
+        view->world.party.mapY == 0 && view->world.party.championCount == 0;
+    CHECK(ready, "F31 C200 starts the original dungeon with an empty party");
+    if (!ready) goto done;
+
+    /* F31J Tsugaru: eight forward, strafe left, turn right twice.
+     * Both F31 editions share the dungeon and original mirror record. */
+    for (size_t i = 0; i < sizeof(route) / sizeof(route[0]); ++i) {
+        for (int wait = 0; view->world.disabledMovementTicks > 0 && wait < 32; ++wait)
+            (void)M11_GameView_AdvanceIdleTick(view);
+        CHECK(M11_GameView_HandleInput(view, route[i]) == M11_GAME_INPUT_REDRAW,
+              "F31 fresh route accepts native movement");
+    }
+    ready = profile->runtime.party_x == 10 && profile->runtime.party_y == 8 &&
+        profile->runtime.party_dir == 0 && M11_GameView_GetFrontMirrorOrdinal(view) == 4;
+    CHECK(ready, "F31 fresh route reaches Tsugaru's first mirror pose");
+    if (!ready) goto done;
+    ready = M11_GameView_HandlePointerButton(view, 112, japanese ? 80 : 82,
+                                            DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                M11_GAME_INPUT_REDRAW && view->candidateMirrorPanelActive &&
+        profile->runtime.party_state.ChampionCount == 1 &&
+        strcmp(profile->runtime.party_state.Champions[0].Name, "DEMA") == 0;
+    CHECK(ready, "F31 original DEMA candidate opens");
+    if (!ready) goto done;
+    csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+    ready = csb_v1_fmtowns_f0346_candidate_rectangles(
+        profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size, boxes);
+    CHECK(ready, "F31 candidate controls use original C696 rectangles");
+    if (!ready) goto done;
+    ready = M11_GameView_HandlePointerButton(view,
+        vx + boxes[0].x + boxes[0].width / 2, vy + boxes[0].y + boxes[0].height / 2,
+        DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
+        !view->candidateMirrorPanelActive && profile->runtime.party_state.ChampionCount == 1 &&
+        profile->runtime.leader_index == 0;
+    CHECK(ready, "F31 resurrects DEMA as leader");
+    if (!ready) goto done;
+    ready = test_set_env("FIRESTAFF_QUICKSAVE_PATH",
+                         view->csbFmtownsGameHandoffReceipt.startup_mini_path) &&
+        M11_GameView_QuickLoad(view);
+    (void)test_set_env("FIRESTAFF_QUICKSAVE_PATH", NULL);
+    CHECK(ready && profile->runtime.current_level == 4 &&
+              profile->runtime.party_x == 22 && profile->runtime.party_y == 18 &&
+              profile->runtime.party_state.ChampionCount == 1 &&
+              strcmp(profile->runtime.party_state.Champions[0].Name, "HALK") == 0,
+          "F31 explicit MINI load restores HALK and the saved dungeon");
+done:
+    M11_GameView_Shutdown(view);
+    free(view);
+    if (!failures) puts("PASS: F31 new game, DEMA recruitment and MINI load");
+    return failures ? 1 : 0;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc > 1 && strcmp(argv[1], "--new-game-only") == 0)
+        return test_f31_new_game_route();
     /* F7002 normalizes display fields after admitting the CMP header.
      * Exercise the production loader before the original-media gate. */
     {
@@ -8121,6 +8237,27 @@ int main(int argc, char **argv)
     {
         const CSB_V1_RuntimeProfile *runtime =
             &((const CSB_V1_BootProfile *)view.csbBootProfile)->runtime;
+        CHECK(runtime->current_level == 0 && runtime->party_x == 9 &&
+                  runtime->party_y == 0 && runtime->party_dir == 2 &&
+                  runtime->party_state.ChampionCount == 0 &&
+                  view.world.party.mapIndex == 0 &&
+                  view.world.party.mapX == 9 && view.world.party.mapY == 0 &&
+                  view.world.party.championCount == 0,
+              "F31 C200 starts the original dungeon with an empty party");
+
+        /* The remaining tests exercise the retail MINI's HALK, active
+         * groups and map-4 state. Install it explicitly through F0435's
+         * existing MINI load path after checking the actual C200 result.
+         * This fixture is a saved game, not a fresh entrance outcome. */
+        CHECK(test_set_env("FIRESTAFF_QUICKSAVE_PATH",
+                           view.csbFmtownsGameHandoffReceipt.startup_mini_path) &&
+                  M11_GameView_QuickLoad(&view),
+              "F31 test explicitly loads the original MINI runtime fixture");
+        (void)test_set_env("FIRESTAFF_QUICKSAVE_PATH", NULL);
+    }
+    {
+        const CSB_V1_RuntimeProfile *runtime =
+            &((const CSB_V1_BootProfile *)view.csbBootProfile)->runtime;
         CHECK(runtime->current_level == 4 && runtime->party_x == 22 &&
                   runtime->party_y == 18 && runtime->party_dir == 2 &&
                   runtime->game_time ==
@@ -8129,7 +8266,7 @@ int main(int argc, char **argv)
                   runtime->timeline_queue.firstUnusedIndex == 23 &&
                   runtime->timeline_queue.maxEvents == 436 &&
                   runtime->active_group_state_count == 8u,
-              "F31 Prison handoff retains the original MINI.DAT runtime graph");
+              "F31 explicit MINI fixture retains the original runtime graph");
     }
     memset(&terminal, 0, sizeof(terminal));
     CHECK(csb_v1_startup_session_terminal_receipt_pc34(

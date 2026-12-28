@@ -4857,3 +4857,8 @@ Inspect facets and sparks in close views and natural throws.
 
 Review chain proportions and additional silhouette coverage in close views
 and natural throws.
+
+## CSB F31 new-game follow-up
+
+Investigate the pre-existing broad M11 handoff test crash and failures.
+Verify longer fresh-dungeon routes and natural saves in the emulator.

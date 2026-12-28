@@ -21017,6 +21017,30 @@ static int m11_csb_complete_door_runtime_handoff(M11_GameViewState *state)
         !m11_csb_startup_package_identity_current(state)) {
         return 0;
     }
+    if (m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+        /* F31 C200 reaches F0435's new-dungeon branch after F0438.
+         * Resume completes through m11_csb_fmtowns_finish_resume_request
+         * instead, and must retain the selected save's dungeon and party. */
+        /* The query world owns a separately allocated copy of the
+         * authenticated dungeon body. Keep it until the new runtime loads. */
+        if (!csb_v1_fmtowns_game_start_new_dungeon(profile)) {
+            state->active = 0;
+            m11_set_status(state, "BOOT", "CSB NEW DUNGEON FAILED");
+            return 0;
+        }
+        if (state->world.dungeon || state->world.things) {
+            F0883_WORLD_Free_Compat(&state->world);
+            memset(&state->world, 0, sizeof(state->world));
+            state->mirrorCatalogAvailable = 0;
+        }
+        if (!m11_csb_bind_verified_dungeon_world_snapshot(state, profile, 0)) {
+            state->active = 0;
+            m11_set_status(state, "BOOT", "CSB DUNGEON QUERY INVALID");
+            return 0;
+        }
+        m11_sync_csb_state_from_boot_profile(state, profile);
+    }
     session = (CSB_V1_StartupRuntimeAssetSession_PC34 *)
         state->csbStartupRuntimeAssetSession;
     m11_csb_boot_runtime_startup_snapshot(state, &snapshot);
