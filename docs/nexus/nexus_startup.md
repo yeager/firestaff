@@ -6719,3 +6719,11 @@ against retail SH-2 execution across guard, type and status cases.
 and preparation-error paths of 00207A5C. A successful preparation
 continues into the remaining tick routine and is rejected without
 publishing state. Retail SH-2 comparisons cover timer and error cases.
+
+`nexus_v1_title_swtchr_tick_execute` covers the complete 00207A5C
+control flow, including preparation, expiry, callback dispatch and the
+eight-entry loop. The host supplies the remaining subroutine results.
+The 00207BA0 callback receives a mutable stack counter and 002087AA
+receives the four-byte packet. The verifier compares the source's
+routing, counter updates, return values and work RAM across the tested
+paths. The host implementations of the delegated routines remain required.

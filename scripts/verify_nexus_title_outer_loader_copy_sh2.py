@@ -506,6 +506,62 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 pc += 2
         raise ValueError("SWTCHR service execution budget exceeded")
 
+    def tick_full(self, respond, prepare_responses):
+        self.pr = 0xffffffff
+        pc = 0x00207a5c
+        for _ in range(1024):
+            if pc == 0xffffffff:
+                return self.r[0]
+            op = self.read(pc, 2)
+            high = op >> 8
+            if high in (0x89, 0x8b, 0x8d, 0x8f):
+                taken = self.t if high in (0x89, 0x8d) else not self.t
+                dest = pc + 4 + signed(op & 255, 8)*2 if taken else pc + (
+                    4 if high in (0x8d, 0x8f) else 2)
+                if high in (0x8d, 0x8f):
+                    self.plain(pc + 2)
+                pc = dest
+            elif op >> 12 in (10, 11) or op & 0xf0ff == 0x400b:
+                if op >> 12 in (10, 11):
+                    dest = pc + 4 + signed(op & 4095, 12)*2
+                    is_call = op >> 12 == 11
+                else:
+                    dest = self.r[(op >> 8) & 15]
+                    is_call = True
+                if is_call:
+                    self.pr = pc + 4
+                self.plain(pc + 2)
+                if dest == 0x0020763e:
+                    saved_pr = self.pr
+                    self.r[0] = self.prepare_service(self.r[4], prepare_responses)
+                    self.pr = saved_pr
+                elif dest == 0x00208598:
+                    saved_pr = self.pr
+                    self.reset_work_area()
+                    self.pr = saved_pr
+                elif is_call and dest in (0x00208572, 0x002032f2, 0x00207b28, 0x00207ba0, 0x00201234):
+                    count = self.read(self.r[5], 4) if dest == 0x00207ba0 else None
+                    result, new_count = respond(dest, self.r[4], count)
+                    self.calls.append((dest, self.r[4], count, None))
+                    if count is not None:
+                        self.write(self.r[5], 4, new_count)
+                    self.r[0] = result
+                else:
+                    pc = dest
+                    continue
+                pc += 4
+            elif op == 0x000b:
+                dest = self.pr
+                self.plain(pc + 2)
+                pc = dest
+            else:
+                try:
+                    self.plain(pc)
+                except ValueError as exc:
+                    raise ValueError(f"Tick at {pc:08x}, regs={self.r}, calls={self.calls}: {exc}") from exc
+                pc += 2
+        raise ValueError("SWTCHR tick instruction budget exceeded")
+
     def prepare_service(self, argument, responses):
         self.r[4], self.pr = argument, 0xffffffff
         pc = 0x0020763e
@@ -709,8 +765,18 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
 
     def plain(self, pc):
         op = self.read(pc, 2)
+        if op & 0xf00f == 0x000e:  # MOV.L @(R0,Rm),Rn
+            n, m = (op >> 8) & 15, (op >> 4) & 15
+            self.r[n] = self.read((self.r[0] + self.r[m]) & 0xffffffff, 4)
+            return
+        if op & 0xf00f == 0x3007:  # CMP/GT Rm,Rn
+            self.t = signed(self.r[(op >> 8) & 15], 32) > signed(self.r[(op >> 4) & 15], 32)
+            return
         if op >> 8 == 0xc9:  # AND #imm,R0
             self.r[0] &= op & 255
+            return
+        if op & 0xf0ff == 0x4011:  # CMP/PZ Rn
+            self.t = signed(self.r[(op >> 8) & 15], 32) >= 0
             return
         if op & 0xf0ff == 0x4015:  # CMP/PL Rn
             self.t = signed(self.r[(op >> 8) & 15], 32) > 0
@@ -919,6 +985,10 @@ def main():
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t a,Nexus_V1_SwtchrRamInvoke cb,'
             'void *ctx,Nexus_V1_SwtchrCall *next,uint32_t *r) {'
             'return nexus_v1_title_swtchr_record_execute_native(s,n,h,hs,l,ls,a,cb,ctx,next,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_tick(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,Nexus_V1_SwtchrTickInvoke cb,'
+            'void *ctx,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_tick_execute(s,n,h,hs,l,ls,cb,ctx,r); }\n'
             '__attribute__((visibility("default"))) int swtchr_tick_error(const uint8_t *s,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,Nexus_V1_SwtchrPrepareInvoke cb,'
             'void *ctx,uint32_t *r) {'
@@ -1943,6 +2013,68 @@ def main():
                             f"{[(i, a, b) for i, (a, b) in enumerate(zip(ram, machine.low)) if a != b][:30]}; high="
                             f"{[(i, a, b) for i, (a, b) in enumerate(zip(hr, machine.high)) if a != b][:30]}")
             print("PASS: SWTCHR object pools and service routing against retail SH-2")
+            tick = lib.swtchr_tick
+            tick_invoke_type = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p,
+                ctypes.POINTER(SwtchrCall), ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32),
+                ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32))
+            tick.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, tick_invoke_type, ctypes.c_void_p,
+                ctypes.POINTER(ctypes.c_uint32)]
+            for timer in (0, 1, 2):
+                for mode in range(5):
+                    seed = bytearray(before)
+                    seed[0x10:0x10+len(swtchr)] = swtchr
+                    for off, value in ((0x9640, 0x00280000), (0x9644, 0), (0x963c, 0),
+                        (0x8003c, timer), (0x8004c, 0x00201234), (0x80050, 0x1234)):
+                        seed[off:off+4] = value.to_bytes(4, "big")
+                    seed[0x80040] = 0
+                    high_case = bytearray(high_seed)
+                    prep = {0x00204d18: 0, 0x002032ea: 32 if mode == 4 else 0}
+                    if mode == 4:
+                        seed[0x80040] = 6
+                    def respond(target, arg, count):
+                        if target == 0x00208572:
+                            return 1, count
+                        if target == 0x00207b28:
+                            return int(mode == 1 or (mode == 3 and arg % 2 == 0)), count
+                        if target == 0x00207ba0:
+                            return (0xffffffff if mode == 2 else 1), (31 if mode == 3 else count + 1)
+                        return 0, count
+                    machine = SwtchrStatusMachine(seed, high_case)
+                    expected = machine.tick_full(respond, prep)
+                    ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                    hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                    calls = []
+                    @tick_invoke_type
+                    def full_call(_ctx, event, packet, count, _hp, _lp, result):
+                        call = event.contents
+                        old_count = count[0] if count else None
+                        pkt = ctypes.string_at(packet, 4) if packet else None
+                        calls.append((call.target, call.r4, old_count, pkt))
+                        value, new_count = respond(call.target, call.r4, old_count)
+                        result[0] = prep.get(call.target, value)
+                        if count:
+                            count[0] = new_count
+                        return 1
+                    result = ctypes.c_uint32()
+                    ok = tick(swtchr, len(swtchr), hr, len(hr), ram, len(ram), full_call,
+                              None, ctypes.byref(result))
+                    normalized = []
+                    for entry in machine.calls:
+                        if isinstance(entry, tuple) and len(entry) == 4:
+                            normalized.append(entry)
+                        elif isinstance(entry, tuple):
+                            target, arg, packet = entry
+                            normalized.append((target, arg, None, packet))
+                        else:
+                            raise ValueError(f"Unexpected tick call {entry}")
+                    if (not ok or result.value != expected or bytes(ram) != machine.low or
+                        bytes(hr) != machine.high or calls != normalized):
+                        raise ValueError(f"SWTCHR full tick differs: {timer, mode} "
+                            f"{result.value}/{expected} calls_diff={[(a,b) for a,b in zip(calls, normalized) if a != b][:5]} lengths={len(calls)}/{len(normalized)} "
+                            f"low={[(i, ram[i], machine.low[i]) for i in range(len(ram)) if ram[i] != machine.low[i]][:20]} "
+                            f"high={[(i, hr[i], machine.high[i]) for i in range(len(hr)) if hr[i] != machine.high[i]][:20]}")
+            print("PASS: SWTCHR full tick routing and loop against retail SH-2")
             tick_error = lib.swtchr_tick_error
             tick_error.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
                 ctypes.c_void_p, ctypes.c_size_t, object_invoke_type, ctypes.c_void_p,

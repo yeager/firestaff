@@ -151,6 +151,15 @@ int nexus_v1_title_swtchr_object_execute(const uint8_t *source, size_t source_si
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     uint32_t destination, Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result);
 
+/* Execute 00207A5C. For 002087AA packet contains four bytes.
+ * For 00207BA0 count points to the source loop's stack counter.
+ * All other calls receive null for both. */
+typedef int (*Nexus_V1_SwtchrTickInvoke)(void *context, const Nexus_V1_SwtchrCall *call,
+    const uint8_t *packet, uint32_t *count, uint8_t *high_ram, uint8_t *low_ram, uint32_t *result);
+int nexus_v1_title_swtchr_tick_execute(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    Nexus_V1_SwtchrTickInvoke invoke, void *context, uint32_t *result);
+
 /* Execute 0020763E. The 002087AA call receives a four-byte zero
  * packet in place of its stack pointer. Other callbacks receive null. */
 typedef int (*Nexus_V1_SwtchrPrepareInvoke)(void *context, const Nexus_V1_SwtchrCall *call,
