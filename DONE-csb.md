@@ -15276,3 +15276,8 @@ pixels. The focused original-media route test passed.
 GPT-6.3 Astra authored the Bob charm from both original contours. Geometry,
 export, original floor and staged flight passed on default and software GL.
 The shape and finish are inferred. Natural throws and close views remain open.
+
+## CSB F31J upper stair runtime route
+
+Six further prefixes match fresh Tsugaru captures. All 19 movement frames
+matched across 578,816 indexed pixels. The route test passed.
