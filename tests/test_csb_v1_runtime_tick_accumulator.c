@@ -26117,6 +26117,73 @@ static int test_original_f0267_c15_sensor(const char *path)
 }
 
 /* F0267 resolves a held object's transit before F0276 notifies sensors. */
+/* F0249 opens a real closed pit and F0267 removes its sole C05.
+ * The vacated square must lose its list entry before the object falls. */
+static int test_original_open_pit_object_slot(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    uint8_t bytes[32684];
+    FILE *f = fopen(path, "rb");
+    unsigned checksum = 0;
+    int level = -1, x = -1, y = -1, dl = -1, dx = -1, dy = -1;
+    uint16_t weapon = THING_NONE;
+    int ok = 0;
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes))) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    for (int l = 0; l < d.level_count && level < 0; ++l)
+        for (int xx = 0; xx < d.level_widths[l] && level < 0; ++xx)
+            for (int yy = 0; yy < d.level_heights[l] && level < 0; ++yy) {
+                int square = csb_v1_dungeon_get_raw_square(&d, l, xx, yy);
+                int nx = xx, ny = yy, nl;
+                if (square < 0 || (square & 0xf9) != 0x40 ||
+                    csb_v1_dungeon_get_first_thing(&d, l, xx, yy) >= 0 ||
+                    (nl = csb_v1_dungeon_f0154_get_location_after_level_change_pc34(
+                        &d, l, 1, &nx, &ny)) < 0 ||
+                    csb_v1_dungeon_get_raw_square(&d, nl, nx, ny) != 0x20)
+                    continue;
+                level = l; x = xx; y = yy; dl = nl; dx = nx; dy = ny;
+            }
+    if (level < 0) goto done;
+    csb_v1_dungeon_set_current(&d);
+    csb_v1_dungeon_set_current_level(level);
+    weapon = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, THING_TYPE_WEAPON, NULL, NULL);
+    if (weapon == THING_NONE ||
+        csb_dungeon_move_thing_between_levels_default(weapon, level, -1, 0, level, x, y))
+        goto done;
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d; p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.current_level = level; p.party_x = p.party_y = -100;
+    {
+        struct DM1_Event_V1 event = {0};
+        event.type = DM1_EVENT_PIT;
+        event.map_time = DM1_MAP_TIME_MAKE(level, p.game_time);
+        event.b_mapX = (uint8_t)x; event.b_mapY = (uint8_t)y;
+        event.c_effect = DM1_EFFECT_SET;
+        if (csb_v1_runtime_add_timeline_event(&p, &event) >= 0 &&
+            csb_v1_runtime_tick_v1(&p)) {
+            int found = csb_v1_dungeon_get_first_thing(&d, dl, dx, dy);
+            ok = found >= 0 && ((found & 0x3fff) == weapon) &&
+                 !(csb_v1_dungeon_get_raw_square(&d, level, x, y) & 0x10) &&
+                 (csb_v1_dungeon_get_raw_square(&d, level, x, y) & 8);
+        }
+    }
+    p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
+done:
+    csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+    if (ok) puts("F0249/F0267 reclaims the original pit square's last-Thing slot.");
+    return !ok;
+}
+
 static int test_original_f0267_drop_transit(const char *path)
 {
     static const int dx[4]={0,1,0,-1}, dy[4]={-1,0,1,0};
@@ -27557,6 +27624,8 @@ int main(int argc, char **argv)
         return test_original_f0276_wall_rotation(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0267-c15-sensor") == 0)
         return test_original_f0267_c15_sensor(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-open-pit-object-slot") == 0)
+        return test_original_open_pit_object_slot(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0267-drop-transit") == 0)
         return test_original_f0267_drop_transit(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0255-last-bones") == 0)

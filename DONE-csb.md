@@ -17529,3 +17529,16 @@ throws a weapon on a relative teleporter. The previous fallback left
 the weapon's cell unrotated; the corrected fallback places it in the
 rotated cell at the destination. The focused accumulator passed.
 Natural exhaustion and chained launcher cases remain unverified.
+
+## CSB F0249 pit object unlink
+
+MOVESENS.C F0276:1616 calls F0164 when removing a non-party
+Thing. DUNGEON.C F0164 clears the square's list flag and compacts
+the first-Thing table when the last Thing leaves. The runtime's pit
+consequence path previously left an empty list entry behind.
+
+A focused test opens an original F31E closed pit after placing a
+source C05 on it in memory. It checks the destination object and
+the vacated source flag. The old path failed the flag check; the
+corrected path passed. Natural play and other consequence paths
+remain outside this test.

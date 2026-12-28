@@ -12541,7 +12541,8 @@ static int csb_v1_runtime_apply_object_consequences_at_square(
                     csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
                         profile, dungeon, *inout_thing, old_level, old_x, old_y,
                         0, same_square ? 1 : -1);
-                    if (!csb_v1_runtime_unlink_thing_from_square(
+                    /* F0276 calls F0164 on removal, including the last Thing. */
+                    if (!csb_v1_runtime_f0164_unlink_object(
                             dungeon, *inout_thing, old_level, old_x, old_y))
                         break;
                     *inout_thing = target_thing;

@@ -11140,3 +11140,5 @@ through $D1F6. Interactive native movement remains under verification.
 - CSB Modern preserves the waterskin strap at lower distance geometry cost.
 
 - CSB corrects party scent strength updates across map transitions.
+
+- CSB clears the vacated square list when an object falls through an opened pit.
