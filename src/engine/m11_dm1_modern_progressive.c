@@ -2065,7 +2065,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             vexirkMembers++;
         }
         if(single && singleFacing<0)goto fail;
-        if(!single && centerPose && draw.creatureType==DM1_CREATURE_WATER_ELEMENTAL &&
+        if(!single && centerPose && m11_dm1_pc34_front_only(draw.creatureType) &&
            draw.sourceMapIndex==view->world.partyMapIndex)goto fail;
         if(pairFirst){
             /* G0219:1648 supplies set 1. F0115:5616-5627 uses its C3200
@@ -2281,8 +2281,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
              * direction. Reflect Bob's stalks with the indexed image. */
             primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
             primitive.creatureAttack=(float)dm1_modern_wizard_eye_pose(draw.depthIndex,draw.graphicsId);
-        }else if(single && draw.creatureType==DM1_CREATURE_WATER_ELEMENTAL)
-            m11_dm1_pc34_water_pose(&primitive,&draw);
+        }else if(single && m11_dm1_pc34_front_only(draw.creatureType))
+            m11_dm1_pc34_front_pose(&primitive,&draw);
         else if(single && draw.creatureType==DM1_CREATURE_PAIN_RAT)
             m11_dm1_pc34_pain_rat_pose(&primitive,&draw);
         else if(draw.creatureType==19)

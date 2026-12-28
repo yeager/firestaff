@@ -264,6 +264,11 @@ check the G630 robe under other light levels. Map 8 LIGHT0 single
 casts are covered. Several map 8 views still use the original sprite
 fallback.
 
+Check the Rockpile’s G606 lightning against retail combat.
+The [centred comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-rockpile-projection)
+covers resting views at D1–D3 and host strikes. Map 2 still keeps
+the indexed image beside the false wall at (7,23).
+
 Verify the Water Elemental’s G652 surge during live PC34 combat.
 The [map 10 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-water-elemental-projection)
 covers the pool and controlled host strikes. Check the D1 rim and

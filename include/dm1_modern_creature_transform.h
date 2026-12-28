@@ -195,8 +195,8 @@ static inline int dm1_creature_mirrors_stance(const Dm1ModernPrimitive *p)
     return p->sourceCreatureMesh && p->sourceOituProfileMirror &&
            (p->sourceCreatureType == 2 || p->sourceCreatureType == 3 ||
             p->sourceCreatureType == 4 || p->sourceCreatureType == 5 ||
-            p->sourceCreatureType == 9 || p->sourceCreatureType == 12 ||
-            p->sourceCreatureType == 13 ||
+            p->sourceCreatureType == 7 || p->sourceCreatureType == 9 ||
+            p->sourceCreatureType == 12 || p->sourceCreatureType == 13 ||
             p->sourceCreatureType == 15 ||
             p->sourceCreatureType == 16 || p->sourceCreatureType == 18 ||
             p->sourceCreatureType == 20 || p->sourceCreatureType == 21 ||

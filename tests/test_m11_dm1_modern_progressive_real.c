@@ -576,6 +576,10 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                         p->creatureAttack>0.5f?56:65;
             else if(p->sourceCreatureType==5)
                 minimum=(p->sourceCreatureFacing&1)?53:p->sourceCreatureFacing==2?69:68;
+            else if(p->sourceCreatureType==7){
+                int d1=p->sprite.width==64;
+                minimum=p->creatureAttack>0.5f?(d1?52:58):(d1?75:79);
+            }
             else if(p->sourceCreatureType==9){
                 /* G810/812/814/816 occupy just 28x44 source pixels.
                  * Keep the D1 and D2 thresholds for larger projections. */
@@ -788,6 +792,7 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
     observedSingleFacing=-1;
     if(scene->primitiveCount==1 && scene->primitives[0].sourceCreatureMesh &&
        (scene->primitives[0].sourceCreatureType==4 || scene->primitives[0].sourceCreatureType==5 ||
+        scene->primitives[0].sourceCreatureType==7 ||
         scene->primitives[0].sourceCreatureType==9 ||
         scene->primitives[0].sourceCreatureType==12 ||
         scene->primitives[0].sourceCreatureType==16 ||
@@ -5725,41 +5730,66 @@ static int trolin_pose_check(M11_GameViewState *s,const char *archive,
     return centered_swing_check(s,indexed,rgba,16,views);
 }
 
-/* Map 10 GROUP 150 at (7,28). I34E G0219:1687 selects set 1.
- * The retail comparisons cover both orientations of the pool.
- * The two surges use controlled ACTIVE aspects on the host. */
-static int water_elemental_pose_check(M11_GameViewState *s,const char *archive,
-                                      uint8_t *indexed,uint8_t *rgba)
+typedef struct FrontView {
+    int map,group,x,y,camera,left,bottom,w,restH,attackH,rest,attack,opaque[2],lit[2];
+    uint32_t retail[2];
+} FrontView;
+
+/* G606 extends above the resting stones. In the corresponding
+ * band the longer red arc changes sides with the source flip. */
+static int rockpile_arcs(const FrontView *v,const uint8_t *sprite,
+                         const uint8_t *rgba,int attack,int mirror)
 {
-    static const struct {
-        int x,camera,left,bottom,w,poolH,surgeH,pool,surge,opaque[2],lit[2];
-        uint32_t retail[2];
-    } views[]={
-        {8,3,56,152,112,27,80,651,652,{1288,3853},{1288,3826},{0x70a0979bu,0xb055bba1u}},
-        {9,3,75,122,73,18,52,895,897,{552,1636},{552,1625},{0x600ceafeu,0x4b0b8c8cu}},
-        {4,1,87,106,49,12,35,894,896,{250,738},{99,268},{0x49cc7a67u,0xd7a055dfu}}
-    };
+    unsigned left=0,right=0;
+    for(int y=4*(v->bottom+1-v->attackH);y<4*(v->bottom+1-v->restH);y++)
+        for(int x=0;x<4*v->w;x++){
+            const uint8_t *c=rgba+4*(y*1280+4*v->left+x);
+            if(c[0]>128 && c[0]>3*c[1] && c[0]>3*c[2]){
+                if(x<2*v->w)left++;
+                else right++;
+            }
+        }
+    if(!attack)return !left && !right;
+    /* G606 red becomes orange at D2. Compare the projected
+     * source itself, independently of the Modern glow. */
+    unsigned sourceLeft=0,sourceRight=0;
+    for(int y=0;y<v->attackH-v->restH;y++)for(int x=0;x<v->w;x++){
+        const uint8_t *c=sprite+4*(y*v->w+x);
+        if(c[3] && c[0]>128 && c[0]>c[1] && !c[2]){
+            if(x<v->w/2)sourceLeft++;
+            else sourceRight++;
+        }
+    }
+    return sourceLeft+sourceRight==(v->w==64?94u:34u) &&
+           (mirror?sourceLeft>sourceRight:sourceRight>sourceLeft) &&
+           left+right>=200 && (mirror?left>right:right>left);
+}
+
+/* Both front-only species use the member aspect, regardless of
+ * travel direction. The global cue deliberately requests the opposite. */
+static int front_pose_check(M11_GameViewState *s,const char *archive,
+                            uint8_t *indexed,uint8_t *rgba,int type,int d,const FrontView *v)
+{
     static uint8_t original[320*200],sprite[112*80*4],writers[224*136];
     uint8_t palette6[256][3],palette[256][3];
-    if(!creature_approach(s,archive,indexed,10,8,28,3))return 0;
+    if(!creature_approach(s,archive,indexed,v->map,v->x,v->y,v->camera))return 0;
+    int rock=type==7,fallback=rock && d==2;
     int ai=0;
-    while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=150)ai++;
+    while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=v->group)ai++;
     if(ai==s->world.creatureAICount || s->world.creatureAI[ai].groupCells!=0xff)return 0;
     s->world.magic.magicalLightAmount=99;
-    if(!dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,&s->world.dungeon->maps[10],palette6) ||
+    if(!dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,&s->world.dungeon->maps[v->map],palette6) ||
        M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK ||
        !M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
-    for(int d=0;d<3;d++)for(int k=0;k<4;k++){
-        int attack=k>>1,mirror=k&1;
+    for(int k=0;k<4;k++){
+        int attack=k>>1,mirror=(k&1) && (attack || !rock);
         int facing=k; /* A turn must not rotate a front-only projection. */
-        s->world.party.mapX=views[d].x;
-        s->world.party.direction=views[d].camera;
         s->world.creatureAI[ai].groupDirection=facing;
         s->world.pc34ActiveGroupDirections[ai]=(uint8_t)facing;
-        s->world.things->groups[150].direction=facing;
+        s->world.things->groups[v->group].direction=facing;
         s->world.creatureAI[ai].aspect[0]=k<<6;
         s->attackCueTimer=!attack;
-        s->attackCueCreatureType=20;
+        s->attackCueCreatureType=type;
         s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
         M11_GameView_Draw(s,original,320,200);
         s->presentationMode=M12_PRESENTATION_V22_MODERN;
@@ -5767,30 +5797,36 @@ static int water_elemental_pose_check(M11_GameViewState *s,const char *archive,
         for(int y=33;y<169;y++)if(memcmp(original+y*320,indexed+y*320,224))return 0;
         M11_Dm1CreatureHostPresentationReceipt r={0};
         unsigned w,h;
-        int height=attack?views[d].surgeH:views[d].poolH;
+        int height=attack?v->attackH:v->restH;
         if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,0,&r,sprite,sizeof(sprite),&w,&h) ||
-           !r.valid || r.groupThing!=0x1096 || r.creatureType!=20 || r.mirrored!=mirror ||
-           r.depthIndex!=d || r.graphicsId!=(attack?views[d].surge:views[d].pool) ||
-           r.destinationX!=views[d].left || r.destinationY!=views[d].bottom+1-height ||
-           (int)w!=views[d].w || (int)h!=height || M11_GameView_GetDm1CreatureDrawCount()!=1 ||
+           !r.valid || r.groupThing!=0x1000+v->group || r.creatureType!=type || r.mirrored!=mirror ||
+           r.depthIndex!=d || r.graphicsId!=(attack?v->attack:v->rest) ||
+           r.destinationX!=v->left || r.destinationY!=v->bottom+1-height ||
+           (int)w!=v->w || (int)h!=height || M11_GameView_GetDm1CreatureDrawCount()!=1 ||
            !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)) ||
-           !keyed_single_projection(s,&r,651+attack,112,attack?80:27,original,sprite,writers,w,h,palette,
-                                    views[d].opaque[attack],views[d].lit[attack],
-                                    attack?0:views[d].retail[mirror]))return 0;
+           !keyed_single_projection(s,&r,(rock?605:651)+attack,rock?64:112,
+                                    rock?(attack?64:43):(attack?80:27),original,sprite,writers,w,h,palette,
+                                    v->opaque[attack],v->lit[attack],
+                                    attack?0:v->retail[mirror]))return 0;
         uint64_t meshes=0,items=0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        silhouetteWriters=writers;
+        silhouetteWriters=fallback?NULL:writers;
         int before=presentSuccess;
 #endif
         int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         silhouetteWriters=NULL;
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
-           (presentSuccess!=before+1 || observedSingleFacing!=((views[d].camera+2)&3) ||
-            observedSingleMirror!=mirror || observedSingleAttack!=attack))return 0;
+           (presentSuccess!=before+1 || (!fallback && (observedSingleFacing!=((v->camera+2)&3) ||
+            observedSingleMirror!=mirror || observedSingleAttack!=attack))))return 0;
 #endif
-        if(!ok || items || meshes!=1)return 0;
-        if(d==2 && !k){
+        if(!ok || items || meshes!=(unsigned)!fallback)return 0;
+        if(fallback){
+            if(!indexed_owner_output(indexed,writers,rgba,0))return 0;
+            continue;
+        }
+        if(rock && !rockpile_arcs(v,sprite,rgba,attack,mirror))return 0;
+        if(!rock && d==2 && !k){
             /* At (9,25) D5L3 holds a lone C003 sensor. */
             struct DungeonThings_Compat *t=s->world.things;
             if(!t->sensors || t->sensorCount<=0x1f4 || t->sensors[0x1f4].sensorType!=3 ||
@@ -5802,9 +5838,10 @@ static int water_elemental_pose_check(M11_GameViewState *s,const char *archive,
             if(!ok || meshes || items || !indexed_owner_output(indexed,writers,rgba,0))return 0;
         }
         if(!d && !k){
-            /* The pool cannot be reused after a strike, a reflection
-             * or the loss of its source ACTIVE slot. */
+            /* Reject stale poses, reflections and ACTIVE slots.
+             * The Rockpile ignores bit 6 at rest. */
             for(int change=0;change<3;change++){
+                if(rock && change==1)continue;
                 s->world.creatureAI[ai].aspect[0]=change==0?0x80:change==1?0x40:0;
                 s->world.pc34ActiveGroupSourceSlotValid[ai]=change!=2;
                 ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
@@ -5813,6 +5850,33 @@ static int water_elemental_pose_check(M11_GameViewState *s,const char *archive,
             }
         }
     }
+    return 1;
+}
+
+/* Map 10 GROUP 150 at (7,28). I34E G0219:1687 selects set 1. */
+static int water_elemental_pose_check(M11_GameViewState *s,const char *archive,
+                                      uint8_t *indexed,uint8_t *rgba)
+{
+    static const FrontView views[]={
+        {10,150,8,28,3,56,152,112,27,80,651,652,{1288,3853},{1288,3826},{0x70a0979bu,0xb055bba1u}},
+        {10,150,9,28,3,75,122,73,18,52,895,897,{552,1636},{552,1625},{0x600ceafeu,0x4b0b8c8cu}},
+        {10,150,4,28,1,87,106,49,12,35,894,896,{250,738},{99,268},{0x49cc7a67u,0xd7a055dfu}}
+    };
+    for(int d=0;d<3;d++)if(!front_pose_check(s,archive,indexed,rgba,20,d,&views[d]))return 0;
+    return 1;
+}
+
+/* Map 3 GROUP 29 at (26,28) and map 2 GROUP 11 at (8,24).
+ * At D3 keep the indexed draw beside the false wall at (7,23). */
+static int rockpile_pose_check(M11_GameViewState *s,const char *archive,
+                               uint8_t *indexed,uint8_t *rgba)
+{
+    static const FrontView views[]={
+        {3,29,26,29,0,80,144,64,43,64,605,606,{1790,1998},{1475,1473},{0x3976a006u,0}},
+        {3,29,26,30,0,91,118,42,28,42,803,805,{762,856},{628,624},{0xc0cef0bbu,0}},
+        {2,11,5,24,1,98,105,28,19,28,802,804,{352,382},{261,277},{0x7f72af84u,0}}
+    };
+    for(int d=0;d<3;d++)if(!front_pose_check(s,archive,indexed,rgba,7,d,&views[d]))return 0;
     return 1;
 }
 
@@ -10329,6 +10393,7 @@ int main(void)
     if(!golem_pose_check(&view,archive,indexed,rgba))goto done;
     if(!skeleton_pose_check(&view,archive,indexed,rgba))goto done;
     if(!armour_pose_check(&view,archive,indexed,rgba))goto done;
+    if(!rockpile_pose_check(&view,archive,indexed,rgba))goto done;
     if(!water_elemental_pose_check(&view,archive,indexed,rgba))goto done;
     if(!trolin_pose_check(&view,archive,indexed,rgba))goto done;
     if(!materializer_pose_check(&view,archive,indexed,rgba))goto done;

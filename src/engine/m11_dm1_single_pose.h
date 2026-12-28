@@ -21,6 +21,13 @@ static inline int m11_dm1_pc34_center_lane(const M11_GameViewState *s,
         y==s->world.party.mapY+(depth+1)*dy[dir];
 }
 
+/* I34E G0219:1664,1687. F0115:5321–5344 has no side or rear
+ * bitmap for either of these single-creature projections. */
+static inline int m11_dm1_pc34_front_only(int type)
+{
+    return type==DM1_CREATURE_ROCKPILE || type==DM1_CREATURE_WATER_ELEMENTAL;
+}
+
 /* These species share the indexed ACTIVE selection in both Modern
  * presenters for a single centred owner on the party map. */
 static inline int m11_dm1_pc34_center_pose(const M11_GameViewState *s,
@@ -28,17 +35,17 @@ static inline int m11_dm1_pc34_center_pose(const M11_GameViewState *s,
 {
     return (type==DM1_CREATURE_PAIN_RAT || type==DM1_CREATURE_STONE_GOLEM ||
             type==DM1_CREATURE_SKELETON || type==DM1_CREATURE_ANIMATED_ARMOUR ||
-            type==DM1_CREATURE_TROLIN || type==DM1_CREATURE_WATER_ELEMENTAL) &&
+            type==DM1_CREATURE_TROLIN || m11_dm1_pc34_front_only(type)) &&
         m11_dm1_pc34_center_lane(s,x,y,depth);
 }
 
-/* I34E G0219:1687, F0115:5321–5344. There is no profile or
- * rear bitmap. The pool and surge can both be reflected. */
-static inline void m11_dm1_pc34_water_pose(Dm1ModernPrimitive *p,
+/* DUNGEON.C:686 and F0115:5529–5533. G605 never flips, but the
+ * raised stones in G606 and both Water Elemental poses can. */
+static inline void m11_dm1_pc34_front_pose(Dm1ModernPrimitive *p,
     const M11_Dm1CreatureHostPresentationReceipt *draw)
 {
     int g=draw->graphicsId;
-    p->creatureAttack=(float)(g==652 || g==896 || g==897);
+    p->creatureAttack=(float)(g==606 || g==804 || g==805 || g==652 || g==896 || g==897);
     p->sourceOituProfileMirror=(uint8_t)draw->mirrored;
 }
 
@@ -143,7 +150,7 @@ static inline const struct CreatureAIState_Compat *m11_dm1_pc34_single_active(
         things->groups[group].creatureType!=DM1_CREATURE_SKELETON &&
         things->groups[group].creatureType!=DM1_CREATURE_ANIMATED_ARMOUR &&
         things->groups[group].creatureType!=DM1_CREATURE_TROLIN &&
-        things->groups[group].creatureType!=DM1_CREATURE_WATER_ELEMENTAL &&
+        !m11_dm1_pc34_front_only(things->groups[group].creatureType) &&
         things->groups[group].creatureType!=DM1_CREATURE_PAIN_RAT) ||
        things->groups[group].count || !things->groups[group].health[0] ||
        mapIndex!=state->world.partyMapIndex || mapIndex!=state->world.party.mapIndex ||
@@ -377,9 +384,9 @@ static inline int m11_dm1_pc34_single_facing(const struct CreatureAIState_Compat
           active->creatureType,draw->depthIndex,facing,partyDirection,attacking,NULL)!=(unsigned)draw->graphicsId ||
        m11_dm1_pc34_single_mirror(active,partyDirection,draw->depthIndex)!=draw->mirrored)
         return -1;
-    /* G651/G652 always present the same front. A travel direction
+    /* G605/G606 and G651/G652 always present their fronts. A turn
      * perpendicular to the camera would mirror depth instead of X. */
-    if(active->creatureType==DM1_CREATURE_WATER_ELEMENTAL)return (partyDirection+2)&3;
+    if(m11_dm1_pc34_front_only(active->creatureType))return (partyDirection+2)&3;
     return facing;
 }
 

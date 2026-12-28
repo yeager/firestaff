@@ -3951,7 +3951,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             (draw->creatureType == 21 || draw->creatureType == 14 ||
                              draw->creatureType == 24 || centerPose) ?
                             m11_dm1_pc34_single_active(view, thing, mapIndex, x, z) : NULL;
-                        if (!single && centerPose && draw->creatureType == DM1_CREATURE_WATER_ELEMENTAL &&
+                        if (!single && centerPose && m11_dm1_pc34_front_only(draw->creatureType) &&
                             draw->sourceMapIndex == view->world.partyMapIndex) return 0;
                         if ((single || vexirkPair) && (draw->creatureType == 21 || m11_dm1_pc34_vexirk_cast(draw->graphicsId)))
                             primitive.sourceOituProfileMirror = (uint8_t)draw->mirrored;
@@ -3994,8 +3994,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             primitive.sourceOituProfileMirror = (uint8_t)draw->mirrored;
                             primitive.creatureAttack = (float)dm1_modern_wizard_eye_pose(
                                 draw->depthIndex, draw->graphicsId);
-                        } else if (single && draw->creatureType == DM1_CREATURE_WATER_ELEMENTAL) {
-                            m11_dm1_pc34_water_pose(&primitive, draw);
+                        } else if (single && m11_dm1_pc34_front_only(draw->creatureType)) {
+                            m11_dm1_pc34_front_pose(&primitive, draw);
                         } else if (single && draw->creatureType == DM1_CREATURE_TROLIN) {
                             m11_dm1_pc34_trolin_pose(&primitive, draw);
                         } else if (single && draw->creatureType == DM1_CREATURE_ANIMATED_ARMOUR) {

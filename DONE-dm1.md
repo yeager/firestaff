@@ -1,3 +1,9 @@
+## PC34 centred Rockpile
+
+The [map 3 and map 2 comparisons](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-rockpile-projection)
+cover the resting stones at D1–D3. Controlled strikes show both
+lightning directions in Original and Modern.
+
 ## PC34 centred Water Elemental
 
 The [map 10 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-water-elemental-projection)

@@ -384,6 +384,41 @@ surge at D1. At D2 it was 71% and 77%, respectively, and at D3
 on the unreflected D1 strike and the reflected D3 strike. The other
 ten masks agreed exactly.
 
+## Centred Rockpile projection
+
+I34E G0219 line 1664 assigns coordinate set 0. The Rockpile uses
+cell 4 of C696 zones 3244, 3229 and 3204. The bottoms are inclusive.
+DUNGEON.C line 686 gives graphic flags `0x0220`. Under F0115 lines
+5321–5344 and 5529–5533, G605 never reflects. During an attack
+G606 replaces the resting stones and reflects with ACTIVE bit 6.
+Both images present the same front regardless of travel direction.
+
+Repeat the illuminated DOSBox-X diagnostic above, exchanging the
+indicated map with slot 0. Set the GROUP heading north. The map 3
+D1 diagnostic dungeon had MD5 `35789ef9aa3c98ce8329b7ff7a87a59f`.
+Frame 13 matched every opaque sample in each resting view at the
+coordinates below.
+
+| Map, GROUP | Camera | Image and origin | Size | Opaque pixels |
+| --- | --- | --- | --- | --- |
+| 3, 29 | (26,29,N) | G605 at 80,102 | 64×43 | 1790 |
+| 3, 29 | (26,30,N) | G803 at 91,91 | 42×28 | 762 |
+| 2, 11 | (5,24,E) | G802 at 98,87 | 28×19 | 352 |
+
+The old host drew the stones one row too high. Even after correcting
+the offset, the legacy scaled images differed in 318 of 775 samples
+at D2 and 155 of 346 at D3. The native F0129 sampler corrects both.
+The host also kept G605 when a member attacked without a global cue.
+
+The host regression controls all four combinations of attack and
+reflection at each distance. G606 starts at (80,81), G805 at
+(91,77) and G804 at (98,78). Above the resting stones, the longer
+lightning arc changes sides in both the indexed image and the final
+Modern output. The source arc turns orange at D2. CPU and OpenGL
+masks agreed exactly in six D1/D2 poses and differed by one sample
+in each D1 attack. The D3 view beside the false wall at (7,23)
+keeps the original indexed image. No DOSBox-X attack was captured.
+
 ## Regression scope
 
 `test_dm1_v1_creature_render_pc34_compat_integration` checks both
@@ -404,5 +439,5 @@ Both map 11 views leave six G654 texels behind the flask. The
 verify both Ruster and Demon orientations against walls. The retail
 comparisons cover the centred Ruster, the visible Pain Rat poses
 and the illuminated Stone Golem, Skeleton, Animated Armour and Trolin
-views above, plus the Water Elemental pool. The ultrawide
+views above, plus the Water Elemental pool and resting Rockpile. The ultrawide
 extensions are host-only.
