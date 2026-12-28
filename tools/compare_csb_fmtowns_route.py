@@ -13,6 +13,7 @@ import tempfile
 from PIL import Image
 
 sys.dont_write_bytecode = True
+from csb_tsugaru_capture import validate_game_controls
 from compare_csb_fmtowns_viewport import capture_origin, compare_viewport, dungeon_palette
 
 
@@ -81,6 +82,9 @@ def compare_route(manifest_path, *, probe=None, data_dir=None, save=None, work_d
     light = manifest.get("light", 0)
     if type(light) is not int or light not in range(6):
         raise ValueError("light must be in the range 0..5")
+    check_controls = manifest.get("check_edition_controls", False)
+    if type(check_controls) is not bool:
+        raise ValueError("check_edition_controls must be a boolean")
     frames = manifest["frames"]
     if not isinstance(frames, list) or not frames:
         raise ValueError("frames must be a nonempty list")
@@ -102,11 +106,13 @@ def compare_route(manifest_path, *, probe=None, data_dir=None, save=None, work_d
         actual = read_pose(root / frame["memory"], offset)
         if tuple(pose) != actual:
             raise ValueError(f"pose mismatch: declared {pose}, memory {actual}")
-        indices = (read_probe_viewport(probe, data_dir, save, edition, actual, work_dir)
-                   if probe is not None else (root / frame["indexed"]).read_bytes())
-        if palettes is None and light == 3 and 7 in indices:
-            raise ValueError("LIGHT3 leaves register 7 undefined")
         with Image.open(root / frame["capture"]) as image:
+            if check_controls:
+                validate_game_controls(image, edition)
+            indices = (read_probe_viewport(probe, data_dir, save, edition, actual, work_dir)
+                       if probe is not None else (root / frame["indexed"]).read_bytes())
+            if palettes is None and light == 3 and 7 in indices:
+                raise ValueError("LIGHT3 leaves register 7 undefined")
             differences, nonuniform = compare_viewport(
                 indices, palettes[index] if palettes is not None else palette,
                 image, capture_origin(edition, scale), scale)

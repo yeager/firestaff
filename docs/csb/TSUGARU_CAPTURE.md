@@ -105,6 +105,18 @@ a pose mismatch. Keep manifests, dumps and captures outside Git.
 The tool checks the supplied pose against RAM and does not establish
 that the selected memory offset or lighting is correct.
 
+For standard full-screen gameplay captures, set
+`"check_edition_controls": true` in the manifest to check the movement
+control positions on every frame before rendering. A mislabeled or
+ambiguous layout is rejected. This option requires 640×480 captures
+with visible movement controls. Leave it disabled for other layouts
+and establish the edition independently. It does not authenticate
+the executable or replace the RAM pose check.
+
+The checked F31J route passed all 30 frames with zero differing pixels
+and zero nonuniform blocks. Relabeling that route as F31E was rejected.
+The standard control check also accepted the 30 recorded F31E captures.
+
 For captures with a live palette dump, add `palette_log` and
 `palette_page` to the manifest. Run `DUMP PALETTE` once while paused
 immediately before each screenshot, in the same frame order. The

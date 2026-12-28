@@ -18,6 +18,35 @@ import compare_csb_fmtowns_route as route
 
 
 class RouteComparisonTest(unittest.TestCase):
+    def test_optional_edition_controls_checked_before_probe(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            root = Path(directory)
+            (root / "exe").write_bytes(b"synthetic")
+            (root / "memory").write_bytes(struct.pack("<HHH", 2, 9, 0))
+            image = Image.new("RGB", (640, 480), (3, 3, 3))
+            image.paste((0, 204, 204), (470, 300, 630, 330))
+            image.save(root / "capture.png")
+            manifest = dict(edition="f31j", executable="exe", memory_offset=0,
+                            check_edition_controls=True,
+                            frames=[dict(pose=[9, 0, 2], memory="memory", capture="capture.png")])
+            path = root / "route.json"
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            options = dict(probe=root / "probe", data_dir=root, save=root / "save", work_dir=root)
+            with patch.object(route, "dungeon_palette", return_value=[(i, i, i) for i in range(16)]), \
+                 patch.object(route, "read_probe_viewport", return_value=bytes([3]) * (224 * 136)) as probe:
+                with self.assertRaisesRegex(ValueError, "movement controls"):
+                    route.compare_route(path, **options)
+                probe.assert_not_called()
+                image.paste((3, 3, 3), (470, 300, 630, 330))
+                image.paste((0, 204, 204), (470, 395, 630, 425))
+                image.save(root / "capture.png")
+                self.assertEqual(route.compare_route(path, **options), [((9, 0, 2), 0, 0)])
+                probe.assert_called_once()
+                manifest["check_edition_controls"] = 1
+                path.write_text(json.dumps(manifest), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "boolean"):
+                    route.compare_route(path, **options)
+
     def test_pose_and_pixel_evidence(self):
         # Keep test files in the workspace instead of the system temp area.
         with tempfile.TemporaryDirectory(dir=ROOT) as directory:
