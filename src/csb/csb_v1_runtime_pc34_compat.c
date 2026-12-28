@@ -166,6 +166,10 @@ static int csb_v1_runtime_append_thing_to_square_tail(
     int map_x, int map_y);
 static int csb_v1_runtime_validate_square_thing_chain(
     const CSB_V1_DungeonData *dungeon, int level, int map_x, int map_y);
+static int csb_v1_runtime_resolve_object_transit_chain(
+    const CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
+    int source_map_x, int *out_level, int *out_x, int *out_y,
+    uint16_t *out_thing, int self_target, int completed_steps);
 static int csb_v1_runtime_apply_object_consequences_at_square(
     CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
     uint16_t *inout_thing, int source_map_x, int *inout_map_index,
@@ -11627,18 +11631,21 @@ static void csb_v1_runtime_drop_dead_champion_objects_f0318(
         if (!csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
                 profile, champion_index, slot, THING_NONE))
             continue;
-        if (!csb_v1_runtime_append_thing_to_square_tail(
-                dungeon, placed, level, x, y)) {
-            (void)csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
-                profile, champion_index, slot, item);
-            continue;
-        }
-        csb_v1_runtime_process_object_floor_sensors_at(
-            profile, dungeon, placed, level, x, y, 1);
         {
             int moved_level = level, moved_x = x, moved_y = y;
-            (void)csb_v1_runtime_apply_object_consequences_at_square(
-                profile, dungeon, &placed, -1, &moved_level, &moved_x, &moved_y);
+            /* CHAMPION.C F0318:1547 calls F0267 from nowhere. Resolve
+             * transit before linking so F0276 sees only the final square. */
+            (void)csb_v1_runtime_resolve_object_transit_chain(
+                profile, dungeon, -1, &moved_level, &moved_x, &moved_y,
+                &placed, 0, 0);
+            if (!csb_v1_runtime_append_thing_to_square_tail(
+                    dungeon, placed, moved_level, moved_x, moved_y)) {
+                (void)csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+                    profile, champion_index, slot, item);
+                continue;
+            }
+            csb_v1_runtime_process_object_floor_sensors_at(
+                profile, dungeon, placed, moved_level, moved_x, moved_y, 1);
         }
     }
 }

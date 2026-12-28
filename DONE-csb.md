@@ -17610,3 +17610,16 @@ Scenes with at most 16 subjects retain up to eight samples per subject.
 The focused budget checks and GPU visibility test passed, as did the
 F31E/J armour and viewport tests. These checks do not measure focus
 stability during live combat or on a physical display.
+
+## CSB F0318 death inventory transit
+
+CHAMPION.C F0318:1547 calls F0267 with CM1_MAPX_NOT_ON_A_SQUARE.
+Inventory objects now resolve the transit chain before linking and
+processing destination sensors. The previous path linked and notified
+the party square first.
+
+The focused original F31E test places a controlled C004 on a C01 and
+kills a champion carrying a matching weapon. The baseline triggered
+the intermediate sensor; the fixed path leaves it armed and places
+the weapon at the destination. Natural death on chained transit
+squares and the separate F0319 bones placement remain unverified.
