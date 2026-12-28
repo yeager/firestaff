@@ -1682,12 +1682,18 @@ static int csb_v1_fmtowns_game_write_user_save_internal(
             random_words, REDMCSB_F7062_RANDOM_WORDS,
             encoded_header, sizeof(encoded_header))) goto done;
     memcpy(file_bytes, encoded_header, sizeof(encoded_header));
-    if (snprintf(temp_path, sizeof(temp_path), "%s.firestaff-tmp", save_path) < 0 ||
-        strlen(temp_path) >= sizeof(temp_path) ||
-        !(file = fopen(temp_path, "wb")) ||
-        fwrite(file_bytes, 1u, file_size, file) != file_size ||
-        fclose(file) != 0) {
+    {
+        int written = snprintf(temp_path, sizeof(temp_path), "%s.firestaff-tmp", save_path);
+        if (written < 0 || (size_t)written >= sizeof(temp_path)) goto done;
+    }
+    if (!(file = fopen(temp_path, "wb")) ||
+        fwrite(file_bytes, 1u, file_size, file) != file_size) {
         if (file) fclose(file);
+        file = NULL;
+        remove(temp_path);
+        goto done;
+    }
+    if (fclose(file) != 0) {
         file = NULL;
         remove(temp_path);
         goto done;
