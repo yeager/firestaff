@@ -15781,3 +15781,16 @@ Both editions matched 432 silhouette samples. Overhead tests verified
 three recessed crust scores. Controlled GL verified D1/D2/D1 restoration.
 CSB shared-item and DM1 food CPU/GL tests passed. Natural throws and
 sustained performance remain open.
+
+## CSB Modern high-resolution output benchmarks
+
+The original F31 scene probe now accepts `--bench-4k`,
+`--bench-32-9` and their `-shared` variants. The shared variants avoid CPU
+readback and synchronize each frame with GL. The readback variants include
+the transfer. Both exclude HUD composition and window presentation.
+
+On the local AMD Radeon integrated GPU using Mesa, five synchronized shared
+frames gave median times of 61.25 / 35.11 ms at 100 / 70% scene scale for
+3840x2160 and 148.76 / 64.45 ms for 7680x2160. Readback medians were
+67.73 / 42.96 ms and 160.23 / 83.03 ms respectively. These short samples
+use one original scene and do not establish sustained real-time performance.

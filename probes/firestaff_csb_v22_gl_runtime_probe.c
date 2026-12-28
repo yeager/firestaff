@@ -401,6 +401,61 @@ static int compare_milliseconds(const void *left, const void *right)
 /* Optional large-output test using the same original-media scene. Render
  * at half scene resolution to bound the cost while retaining 7680 x 2160
  * display output. This is separate from the small default smoke test. */
+/* Opt-in output benchmark. The synchronous readback makes each sample
+ * include GPU completion and, in readback mode, CPU transfer. HUD and
+ * window presentation are outside this measurement. Large allocations are
+ * deliberately not in CI. */
+static int bench_output_extent(const CSB_V22_DrawPacket *packet,
+    const CSB_V22_LiveMaterialF31 *material, const float *environment,
+    int width, int height, int shared)
+{
+    CSB_V22_GLRenderer renderer = {0};
+    size_t bytes = (size_t)width * height * 4u;
+    uint8_t *pixels = shared ? NULL : malloc(bytes);
+    float projection[16];
+    int ok = 0;
+    if ((!shared && !pixels) ||
+        !csb_v22_gl_frame_bridge_projection(width, height, projection) ||
+        !csb_v22_gl_renderer_create_scaled(&renderer, width, height, 0.70f,
+            material->albedo_rgba, sizeof(material->albedo_rgba),
+            material->detail_rgba, sizeof(material->detail_rgba),
+            environment, CSB_V22_ENV_FLOATS)) goto done;
+    if (shared && !csb_v22_gl_renderer_shared_output(&renderer, 1)) goto done;
+    printf("CSB output benchmark renderer=%s\n", glGetString(GL_RENDERER));
+    for (int level = 0; level < 2; ++level) {
+        float scale = level ? 0.70f : 1.0f;
+        double samples[5];
+        if (!csb_v22_gl_renderer_set_scene_scale(&renderer, scale) ||
+            !csb_v22_gl_renderer_draw(&renderer, packet, projection,
+                                       pixels, shared ? 0 : bytes, width * 4)) goto done;
+        glFinish();
+        for (int frame = 0; frame < 5; ++frame) {
+            Uint64 start = SDL_GetTicksNS();
+            if (!csb_v22_gl_renderer_draw(&renderer, packet, projection,
+                                           pixels, shared ? 0 : bytes, width * 4)) goto done;
+            glFinish();
+            samples[frame] = (double)(SDL_GetTicksNS() - start) / 1000000.0;
+        }
+        for (int i = 1; i < 5; ++i) {
+            double value = samples[i];
+            int j = i;
+            while (j > 0 && samples[j - 1] > value) {
+                samples[j] = samples[j - 1];
+                --j;
+            }
+            samples[j] = value;
+        }
+        printf("CSB output benchmark: %dx%d scale=%.2f median_ms=%.2f "
+               "max_ms=%.2f frames=5 readback=%s\n",
+               width, height, scale, samples[2], samples[4], shared ? "no" : "yes");
+    }
+    ok = 1;
+done:
+    csb_v22_gl_renderer_destroy(&renderer);
+    free(pixels);
+    return ok;
+}
+
 static int check_wide_extent(const CSB_V22_DrawPacket *packet,
     const CSB_V22_LiveMaterialF31 *material, const float *environment)
 {
@@ -863,7 +918,7 @@ int main(int argc, char **argv)
                         strcmp(argv[4], "--bench-palette") == 0;
     int ok = 0, skipped = 0;
     if (argc < 4 || argc > 13) {
-        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-crowded | --bench-ghost | --bench-skeleton | --all-floor | --bench-temporal | --bench-motion | --bench-bridge | --bench-palette | --bench-readback | --check-live-scale]\n",
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-crowded | --bench-ghost | --bench-skeleton | --all-floor | --bench-temporal | --bench-motion | --bench-bridge | --bench-palette | --bench-readback | --bench-4k | --bench-32-9 | --bench-4k-shared | --bench-32-9-shared | --check-live-scale]\n",
               stderr);
         return 2;
     }
@@ -1058,6 +1113,16 @@ int main(int argc, char **argv)
     if (argc == 5 && strcmp(argv[4], "--check-planar-reflection") == 0) {
         ok = check_planar_reflection(&renderer, &packet, view_projection,
                                      first, second, saved, pixels);
+        goto cleanup;
+    }
+    if (argc == 5 && (!strcmp(argv[4], "--bench-4k") ||
+                      !strcmp(argv[4], "--bench-32-9") ||
+                      !strcmp(argv[4], "--bench-4k-shared") ||
+                      !strcmp(argv[4], "--bench-32-9-shared"))) {
+        int wide = !strncmp(argv[4], "--bench-32-9", 12);
+        int shared = strstr(argv[4], "-shared") != NULL;
+        ok = bench_output_extent(&packet, material, environment,
+                                  wide ? 7680 : 3840, 2160, shared);
         goto cleanup;
     }
     if (argc == 5 && strcmp(argv[4], "--check-wide-extent") == 0) {

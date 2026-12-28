@@ -4995,3 +4995,9 @@ Review natural throws and leaf depth, and measure sustained frame times.
 ## CSB G524 bread distance transition
 
 Review natural throws and crust depth, and measure sustained frame times.
+
+## CSB Modern high-resolution throughput
+
+The integrated GPU benchmark remains below 60 fps at 70% scene scale.
+Profile the scene and post passes separately on discrete and integrated GPUs,
+then measure sustained gameplay with the HUD and presentation enabled.
