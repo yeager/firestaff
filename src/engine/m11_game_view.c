@@ -77028,7 +77028,7 @@ static int m11_draw_creature_sprite_source_anchored(
         placement->source_depth_index > 2) {
         return 0;
     }
-    /* G0219:1631–1632,1636,1639,1645, F0115:5242–5255. Restrict the
+    /* G0219:1631–1632,1636,1639,1643,1645, F0115:5242–5255. Restrict the
      * verified C696 centre cells to D1C–D3C. */
     int centerPose =
         (creatureType == DM1_CREATURE_RUSTER && m11_dm1_pc34_center_lane(
@@ -77056,7 +77056,8 @@ static int m11_draw_creature_sprite_source_anchored(
             creatureDir = active->groupDirection & 3;
             useAttackPose = (active->aspect[0] & 0x80u) != 0;
         }
-        else if ((creatureType == 14 || creatureType == 13 || creatureType == 24) &&
+        else if ((creatureType == 14 || creatureType == 13 || creatureType == 24 ||
+                  creatureType == DM1_CREATURE_TROLIN) &&
                  state->attackCueTimer > 0 &&
                  state->attackCueCreatureType == creatureType) useAttackPose = 1;
     } else if (state->attackCueTimer > 0 &&
@@ -77103,6 +77104,8 @@ static int m11_draw_creature_sprite_source_anchored(
             expectedHeight = 49;
         } else if (creatureType == DM1_CREATURE_SKELETON) {
             expectedHeight = graphic == 622 ? 76 : 80;
+        } else if (creatureType == DM1_CREATURE_TROLIN) {
+            expectedHeight = (graphic == 636 || graphic == 638) ? 74 : 83;
         } else if (creatureType == DM1_CREATURE_ANIMATED_ARMOUR) {
             expectedHeight = 89;
         }
@@ -77154,7 +77157,7 @@ static int m11_draw_creature_sprite_source_anchored(
         int halfProfile = (creatureType == DM1_CREATURE_RUSTER ||
                            creatureType == DM1_CREATURE_PAIN_RAT) &&
             ((creatureDir ^ state->world.party.direction) & 1);
-        int bottom = (creatureType == DM1_CREATURE_SKELETON ||
+        int bottom = (creatureType == DM1_CREATURE_TROLIN || creatureType == DM1_CREATURE_SKELETON ||
                       creatureType == DM1_CREATURE_ANIMATED_ARMOUR) ?
             set0[depth] : set1[depth][halfProfile];
         unsigned char aspect = active->aspect[0];

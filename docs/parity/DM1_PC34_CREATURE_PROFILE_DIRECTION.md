@@ -292,6 +292,48 @@ fixed. CPU and OpenGL material masks agreed exactly in all 21 poses.
 Both renderers wrote the upper helmet in the first two source rows,
 and the D3 front intersection over union rose from 66.8% to 69.0%.
 
+## Centred Trolin projection
+
+Map 10 GROUP 106 at (6,16) has a single Trolin in cell 4. G0219
+line 1643 assigns coordinate set 0. F0115 uses C696 zones 3244,
+3229 and 3204 at D1–D3. G635 and G637 have 83 rows. G636 and
+G638 have 74. At D2 the shorter poses scale to 48 rows, down from
+49 in the old host projection. At D3 G864 has 415 opaque pixels.
+
+For the DOSBox-X comparison, use the illuminated diagnostic setup
+above with map 10 exchanged with slot 0. Face east from (5,16),
+(4,16) and (3,16). Set GROUP 106 to each heading in turn. The
+north-facing D3 diagnostic dungeon had MD5
+`f5396a31e7908d2917ac7ad46be054fd`. The table gives offsets
+from the host rectangle for the selected retail frames. The first
+size and Y apply to front and rear, the second to both profiles.
+All opaque RGB samples matched in each of the twelve views. The
+offsets do not establish which random shift a particular tick uses.
+
+| Distance | X | Y and size | Rear (E) | Right-facing (S) | Front (W) | Left-facing (N) |
+| --- | --- | --- | --- | --- | --- | --- |
+| D1 | 80 | 62 64×83, 71 64×74 | G637 (+1,0) | G636 (0,0) | G635 (0,+1) | G636 (+1,0) |
+| D2 | 91 | 65 42×54, 71 42×48 | G867 (0,+1) | G865 (+1,0) | G863 (+1,0) | G865 (0,+1) |
+| D3 | 98 | 70 28×36, 74 28×32 | G866 (0,0) | G864 (0,+1) | G862 (−1,+1) | G864 (0,0) |
+
+The left corridor has type 8 sensors with no ornament at (4,14)
+and (6,14). F0172 lines 2665–2719 and F0676 line 6280 still
+permit floor art there. Modern requires an empty floor overlay and
+no footprint. At (9,15) a type 3 sensor precedes GROUP 105.
+F0115 line 5198 excludes the group at D4 and F0128 lines 8466–8477
+have no D5 pass. This exception requires the original terminal
+four-member Trolin group behind the unornamented sensor.
+
+Each pixel must belong to a static surface, the keyed creature or
+the left wall ornament G331. The latter stays indexed with 462
+samples at D2 and 191 at D3. The tests reject a changed wall pixel,
+an invalid ACTIVE slot or a newly ornamented sensor. The same
+ceiling fit as Animated Armour keeps the D3 front and rear inside
+the original square. Both G864 profiles covered 67.8% of the union
+with their source masks. CPU and OpenGL masks agreed exactly in 16
+of 18 controlled poses. The two D1 strikes differed by one sample
+each. The strikes were exercised on the host only.
+
 ## Regression scope
 
 `test_dm1_v1_creature_render_pc34_compat_integration` checks both
@@ -311,5 +353,5 @@ Both map 11 views leave six G654 texels behind the flask. The
 [ultrawide tests](../dm1/DM1_MODERN_ULTRAWIDE.md#ruster-turns-in-the-side-bands)
 verify both Ruster and Demon orientations against walls. The retail
 comparisons cover the centred Ruster, the visible Pain Rat poses
-and the illuminated Stone Golem, Skeleton and Animated Armour views
-above. The ultrawide extensions are host-only.
+and the illuminated Stone Golem, Skeleton, Animated Armour and Trolin
+views above. The ultrawide extensions are host-only.

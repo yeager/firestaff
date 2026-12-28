@@ -1,3 +1,9 @@
+## PC34 centred Trolin
+
+The [map 10 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-trolin-projection)
+covers four headings at D1–D3. Modern preserves the left wall
+ornament and renders the lone Trolin at all three distances.
+
 ## PC34 centred Animated Armour
 
 The [map 11 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-animated-armour-projection)

@@ -592,9 +592,13 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 minimum=p->sourceCouatlForm==DM1_COUATL_PROFILE?51:
                         p->sourceCouatlForm==DM1_COUATL_REAR?59:
                         p->creatureAttack>0.5f?68:58;
-            else if(p->sourceCreatureType==16)
-                minimum=pair?66:p->sourceTrolinForm==DM1_TROLIN_REAR?70:
-                        p->creatureAttack>0.5f?75:73;
+            else if(p->sourceCreatureType==16){
+                /* G636 and derived profiles share the earlier pair limit.
+                 * Only G869 has a 48-row attack frame. */
+                minimum=p->sourceTrolinForm==DM1_TROLIN_PROFILE?66:
+                        p->sourceTrolinForm==DM1_TROLIN_REAR?70:
+                        p->creatureAttack>0.5f?(p->sprite.height==48?73:75):73;
+            }
             else if(p->sourceCreatureType==18)
                 minimum=p->sourceArmourForm==DM1_ARMOUR_PROFILE?57:
                         p->sourceArmourForm==DM1_ARMOUR_REAR?62:
@@ -626,6 +630,10 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             if(p->sourceCreatureType==9 && p->sprite.width==42){
                 float distance=camera->x-p->x; /* West from (16,29). */
                 if(distance<1.5f || distance>2.0f || p->y+0.5f*p->height>=0.5f)return 0;
+            }
+            if(p->sourceCreatureType==16 && !pair && p->sprite.width==28){
+                float distance=p->x-camera->x; /* East from (3,16). */
+                if(distance<2.5f || distance>3.0f || p->y+0.5f*p->height>=0.5f)return 0;
             }
             if(p->sourceCreatureType==18 && p->sprite.width==28){
                 /* At depth 3 the helmet used to project above the
@@ -776,6 +784,7 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
        (scene->primitives[0].sourceCreatureType==4 || scene->primitives[0].sourceCreatureType==5 ||
         scene->primitives[0].sourceCreatureType==9 ||
         scene->primitives[0].sourceCreatureType==12 ||
+        scene->primitives[0].sourceCreatureType==16 ||
         scene->primitives[0].sourceCreatureType==18 ||
         scene->primitives[0].sourceCreatureType==19 ||
         scene->primitives[0].sourceCreatureType==23 ||
@@ -5448,8 +5457,8 @@ static int skeleton_indexed_scene(int depth)
 }
 
 /* Compare EPX output wherever all four neighbours belong to the
- * same indexed creature, including the upper part of its head. */
-static int indexed_creature_output(const uint8_t *indexed,const uint8_t *writers,
+ * same indexed creature or wall fitting. */
+static int indexed_owner_output(const uint8_t *indexed,const uint8_t *writers,
                                    const uint8_t *rgba,int golemTop)
 {
     static uint8_t epx[640*400*4];
@@ -5498,7 +5507,48 @@ static int armour_scope_controls(M11_GameViewState *s,uint8_t *indexed,uint8_t *
     return 1;
 }
 
-/* G0219:1636,1639,1645. All three species order the poses as front, side,
+/* The left G331 stays indexed. Change one live receipt at a time
+ * and require fallback without changing the saved dungeon. */
+static int trolin_scope_controls(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
+                                 int depth,int ai)
+{
+    static uint8_t walls[224*136*4],writers[224*136];
+    unsigned pixels=0;
+    int sample=-1;
+    M11_Dm1WallOrnamentHostPresentationReceipt wall={0};
+    M11_GameView_GetDm1WallOrnamentHostPresentationReceipt(&wall);
+    if(!M11_GameView_CopyDm1ModernWallOrnamentsRgba(s,walls,sizeof(walls),&pixels) ||
+       pixels!=(depth==2?191:depth?462:0))return 0;
+    if(depth){
+        if(!wall.valid || wall.graphicIndex!=331 || wall.globalOrnamentIndex!=36 ||
+           wall.viewWallIndex!=(depth==2?5:10))return 0;
+        for(int i=0;i<224*136;i++){
+            writers[i]=walls[4*i+3]!=0;
+            if(writers[i])sample=(33+i/224)*320+i%224;
+        }
+        if(sample<0 || !indexed_owner_output(indexed,writers,rgba,0))return 0;
+    }
+    struct DungeonThings_Compat *t=s->world.things;
+    if(!t->sensors || t->sensorCount<=0x250 || t->sensors[0x250].sensorType!=8 ||
+       t->sensors[0x250].ornamentOrdinal || t->sensors[0x1f3].sensorType!=3 ||
+       t->sensors[0x1f3].ornamentOrdinal || !s->world.pc34ActiveGroupSourceSlotValid[ai])return 0;
+    for(int k=0;k<4;k++){
+        if((k==1 && depth==2) || (k==3 && !depth))continue;
+        if(!k)t->sensors[0x250].ornamentOrdinal=1;
+        if(k==1)t->sensors[0x1f3].ornamentOrdinal=1;
+        if(k==2)s->world.pc34ActiveGroupSourceSlotValid[ai]=0;
+        if(k==3)indexed[sample]^=15;
+        uint64_t meshes=0,items=0;
+        int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+        t->sensors[0x250].ornamentOrdinal=t->sensors[0x1f3].ornamentOrdinal=0;
+        s->world.pc34ActiveGroupSourceSlotValid[ai]=1;
+        if(k==3)indexed[sample]^=15;
+        if(!ok || meshes || items)return 0;
+    }
+    return 1;
+}
+
+/* G0219:1636,1639,1643,1645. These species order the poses as front, side,
  * rear and attack. Compare FNV-1a digests from DOSBox-X by relative
  * facing. Both attack reflections are controlled host checks. */
 static int centered_swing_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
@@ -5532,8 +5582,9 @@ static int centered_swing_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *r
         int group=v->group,ai=0;
         int pose=cases[k].pose;
         int graphic=views[0].front+pose;
-        int nativeH=pose==3?views[0].swingH:views[0].h;
-        int drawH=pose==3?v->swingH:v->h;
+        int shortPose=pose==3 || (type==16 && pose==1);
+        int nativeH=shortPose?views[0].swingH:views[0].h;
+        int drawH=shortPose?v->swingH:v->h;
         int fallback=(type==12 && depth) || (type==9 && depth==2);
         while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=group)ai++;
         if(ai==s->world.creatureAICount || s->world.creatureAI[ai].groupCells!=0xff)return 0;
@@ -5584,12 +5635,13 @@ static int centered_swing_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *r
 #endif
         if(!ok || items || meshes!=(unsigned)!fallback)return 0;
         if(fallback && type==12 && !skeleton_indexed_scene(depth))return 0;
-        if(fallback && !indexed_creature_output(indexed,writers,rgba,type==9?r.destinationY:0))return 0;
+        if(fallback && !indexed_owner_output(indexed,writers,rgba,type==9?r.destinationY:0))return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
            (presentSuccess!=before+1 || (!fallback && (observedSingleFacing!=dir ||
             observedSingleMirror!=r.mirrored || observedSingleAttack!=(pose==3)))))return 0;
 #endif
+        if(type==16 && !k && !trolin_scope_controls(s,indexed,rgba,depth,ai))return 0;
         if(type==18 && depth==1 && !k && !armour_scope_controls(s,indexed,rgba,ai))return 0;
     }
     return 1;
@@ -5647,6 +5699,23 @@ static int skeleton_pose_check(M11_GameViewState *s,const char *archive,
             {0xda39655fu,0x077f18eeu,0xebfa6d1du,0xde97d2d0u}}
     };
     return centered_swing_check(s,indexed,rgba,12,views);
+}
+
+/* Map 10 GROUP 106 at (6,16). G636 and G638 use the shorter
+ * 74-row source. GROUP 105 behind it is outside the creature pass. */
+static int trolin_pose_check(M11_GameViewState *s,const char *archive,
+                              uint8_t *indexed,uint8_t *rgba)
+{
+    if(!creature_approach(s,archive,indexed,10,5,16,1))return 0;
+    static const CenteredSwingView views[]={
+        {106,5,16,1,635,80,62,64,83,74,{2522,2187,2348,2527},{2393,2089,2231,2426},
+            {0xfea9b50au,0xeae7521fu,0xcca0eb20u,0x1e3d3f63u}},
+        {106,4,16,1,863,91,65,42,54,48,{1080,936,1008,1083},{1021,897,958,1033},
+            {0x716aca01u,0xfcd877ebu,0x00332dd4u,0xd0ed65e1u}},
+        {106,3,16,1,862,98,70,28,36,32,{483,415,451,486},{196,191,173,213},
+            {0x552b4329u,0x357c125fu,0xec769277u,0xb30f3cdfu}}
+    };
+    return centered_swing_check(s,indexed,rgba,16,views);
 }
 
 /* Map 11 group 20 at (9,23). F0115:5321–5331 keeps both
@@ -10162,6 +10231,7 @@ int main(void)
     if(!golem_pose_check(&view,archive,indexed,rgba))goto done;
     if(!skeleton_pose_check(&view,archive,indexed,rgba))goto done;
     if(!armour_pose_check(&view,archive,indexed,rgba))goto done;
+    if(!trolin_pose_check(&view,archive,indexed,rgba))goto done;
     if(!materializer_pose_check(&view,archive,indexed,rgba))goto done;
     if(!giggler_turn_check(&view,archive,indexed,rgba))goto done;
     if(!wizard_eye_check(&view,archive,indexed,rgba))goto done;

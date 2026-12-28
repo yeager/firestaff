@@ -27,8 +27,28 @@ static inline int m11_dm1_pc34_center_pose(const M11_GameViewState *s,
     int type,int x,int y,int depth)
 {
     return (type==DM1_CREATURE_PAIN_RAT || type==DM1_CREATURE_STONE_GOLEM ||
-            type==DM1_CREATURE_SKELETON || type==DM1_CREATURE_ANIMATED_ARMOUR) &&
+            type==DM1_CREATURE_SKELETON || type==DM1_CREATURE_ANIMATED_ARMOUR ||
+            type==DM1_CREATURE_TROLIN) &&
         m11_dm1_pc34_center_lane(s,x,y,depth);
+}
+
+/* G0219:1643, F0115:5321–5331 and F0460:907–926. G636 holds
+ * the club low in front of the face. G637 trails it beside the hip.
+ * Only the selected attack bitmap can trigger the crossing blow. */
+static inline void m11_dm1_pc34_trolin_pose(Dm1ModernPrimitive *p,
+    const M11_Dm1CreatureHostPresentationReceipt *draw)
+{
+    int g=draw->graphicsId;
+    p->creatureAttack=(float)(g==638 || g==868 || g==869);
+    p->sourceOituProfileMirror=(uint8_t)draw->mirrored;
+    if(g==636 || g==864 || g==865)p->sourceTrolinForm=DM1_TROLIN_PROFILE;
+    if(g==637 || g==866 || g==867)p->sourceTrolinForm=DM1_TROLIN_REAR;
+    /* At D1 the endpoints of G638's approaching club project
+     * about four rows beyond the source rectangle. */
+    if(g==638){
+        p->height*=66.0f/74.0f;
+        p->width*=74.0f/83.0f;
+    }
 }
 
 /* G0219:1645, F0115:5321–5331,5524–5533. G646 crosses both
@@ -112,6 +132,7 @@ static inline const struct CreatureAIState_Compat *m11_dm1_pc34_single_active(
         things->groups[group].creatureType!=DM1_CREATURE_STONE_GOLEM &&
         things->groups[group].creatureType!=DM1_CREATURE_SKELETON &&
         things->groups[group].creatureType!=DM1_CREATURE_ANIMATED_ARMOUR &&
+        things->groups[group].creatureType!=DM1_CREATURE_TROLIN &&
         things->groups[group].creatureType!=DM1_CREATURE_PAIN_RAT) ||
        things->groups[group].count || !things->groups[group].health[0] ||
        mapIndex!=state->world.partyMapIndex || mapIndex!=state->world.party.mapIndex ||
@@ -359,15 +380,18 @@ static inline float m11_dm1_pc34_ceiling_depth(const M11_GameViewState *view,
 {
     int golem=draw->creatureType==DM1_CREATURE_STONE_GOLEM;
     int d3=draw->depthIndex==2;
+    int trolin=draw->creatureType==DM1_CREATURE_TROLIN;
     if(!(golem && (d3 || draw->depthIndex==1)) &&
-       !(draw->creatureType==DM1_CREATURE_ANIMATED_ARMOUR && d3))return depth;
+       !((draw->creatureType==DM1_CREATURE_ANIMATED_ARMOUR || trolin) && d3))return depth;
     if(!m11_dm1_pc34_center_lane(view,draw->sourceMapX,draw->sourceMapY,
                                  draw->depthIndex))return depth;
     const struct CreatureAIState_Compat *actor=m11_dm1_pc34_single_active(view,
         draw->groupThing,draw->sourceMapIndex,draw->sourceMapX,draw->sourceMapY);
+    int height=golem?(d3?44:66):39;
+    if(trolin)height=draw->graphicsId==864 || draw->graphicsId==868?32:36;
     if(!actor || m11_dm1_pc34_single_facing(actor,draw,view->world.party.direction)<0 ||
        depth!=draw->depthIndex+1 || draw->destinationW!=(d3?28:42) ||
-       draw->destinationH!=(golem?(d3?44:66):39))return 0.0f;
+       draw->destinationH!=height)return 0.0f;
     float rise=101.0f-draw->destinationY;
     if(rise<=0.0f)return depth;
     float focal=112.0f/tanf(camera->fieldOfViewRadians*0.5f);

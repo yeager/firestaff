@@ -254,10 +254,10 @@ Check Animated Armour’s G646 during a live attack on map 11. Group
 G646 appeared in 180 sampled frames. The [controlled projections](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-animated-armour-projection)
 cover the strike and the D1–D3 silhouettes.
 
-Verify the Trolin’s G638 strike in live combat and compare its G864
-far profile with the original. Map 2 tests control the G637 turn and
-G638 cue. Check the trailing heel and the gap between the face and
-club as an active group turns through the two G636 profiles.
+Verify the Trolin’s G638 strike in live combat. The [map 10 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-trolin-projection)
+covers both G864 profiles and the host tests control the swing.
+Check the trailing heel and the gap between the face and club as
+an active group turns through the two G636 profiles.
 
 Compare the Vexirk’s hood, hand motion and sparks at distance and
 check the G630 robe under other light levels. Map 8 LIGHT0 single
