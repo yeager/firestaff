@@ -19060,3 +19060,16 @@ The window checker now rejects empty or incomplete successful harness
 output. Its validation is shared with the reachable-candidate checker.
 The focused Python tests and the 0x1c00/0x2000 and 32-candidate local
 pcrecomp runs passed with this stricter check.
+
+## CSB F0266 adjacent explosive pairs
+
+F0266 can visit one source explosive before one destination explosive.
+Both C14 owners are authenticated before the first impact, and the
+existing F0217/C15 path processes each in order. Other multiple-explosive
+chains remain guarded.
+
+Controlled F31E/J tests cover matching fireballs, lightning, poison bolts
+and poison clouds, plus mixed fire/cloud in both orders and lightning/bolt.
+They verify invalid-owner rollback, C15 types and powers, and reaction
+counts. The new cases fail against the previous runtime. Natural encounters
+and lethal outcomes remain unverified.

@@ -46268,7 +46268,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
     int source_projectile_cell = -1, source_projectile;
     int source_ignore_impacts = 0;
     int destination_projectile_cell = -1, destination_projectile = 0;
-    int destination_ignore_impacts = 0, mixed_explosive = 0, reverse_explosive = 0;
+    int destination_ignore_impacts = 0, mixed_explosive = 0;
     int source_pair_cells[PROJECTILE_LIST_CAPACITY], destination_pair_cells[PROJECTILE_LIST_CAPACITY];
     int source_pair_slots[PROJECTILE_LIST_CAPACITY], destination_pair_slots[PROJECTILE_LIST_CAPACITY];
     int source_pair = 0, destination_pair = 0, teleporter_route = 0;
@@ -46498,11 +46498,13 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
                     free(preview);
                     return -1;
                 }
-                reverse_explosive = mixed_explosive = 1;
+                mixed_explosive = 1;
             }
         }
         /* F0266 scans the source before the destination, preserving
-         * the intrusive-list order within each square. */
+         * the intrusive-list order within each square. A single source
+         * explosive is admitted only after both owners were authenticated
+         * by the mixed-explosive or reverse-explosive preflight. */
         if (source_projectile > 0 && (destination_projectile > 0 || destination_pair) &&
             !source_ignore_impacts && !destination_ignore_impacts) {
             int slots[PROJECTILE_LIST_CAPACITY];
@@ -46516,7 +46518,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             for (int i = 0; i < n; ++i) {
                 if (!csb_v1_runtime_f0225_simple_projectile(
                         &profile->projectiles.entries[slots[i]]) &&
-                    !(reverse_explosive && n == 1 &&
+                    !(mixed_explosive && n == 1 &&
                       csb_v1_runtime_f0225_explosive_spell(
                           &profile->projectiles.entries[slots[i]]))) {
                     free(preview);
