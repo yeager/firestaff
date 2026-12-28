@@ -109,6 +109,8 @@ individual samples with controlled depths. The aperture disk remains
 a bounded approximation without lens aberrations.
 
 Review the f/3.2 aperture while the party moves between creatures.
+Watch for residual jumps around the four-pixel blur threshold,
+especially at occluding edges and when sampling nearest texels.
 Check for shimmer along close mortar joints and residual horizontal
 streaks on distant ceilings at grazing angles on a large display.
 Check the finer G079 and G097 grain during turns at reduced scene

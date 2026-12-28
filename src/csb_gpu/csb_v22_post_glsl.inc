@@ -87,10 +87,16 @@
 "vec2 post_bokeh_offset(int i){const vec2 disk[16]=vec2[16]("
 "vec2(0.35355339,0.00000000),vec2(-0.35355339,-0.00000000),"
 "vec2(-0.00000000,0.35355339),vec2(0.00000000,-0.35355339),"
+"vec2(0.56914244,0.74234553),vec2(-0.56914244,-0.74234553),"
+"vec2(-0.74234553,0.56914244),vec2(0.74234553,-0.56914244),"
 "vec2(-0.45154438,0.41365164),vec2(0.45154438,-0.41365164),"
 "vec2(-0.41365164,-0.45154438),vec2(0.41365164,0.45154438),"
 "vec2(0.06911610,-0.78754236),vec2(-0.06911610,0.78754236),"
-"vec2(0.78754236,0.06911610),vec2(-0.78754236,-0.06911610),"
-"vec2(0.56914244,0.74234553),vec2(-0.56914244,-0.74234553),"
-"vec2(-0.74234553,0.56914244),vec2(0.74234553,-0.56914244));"
+"vec2(0.78754236,0.06911610),vec2(-0.78754236,-0.06911610));"
 "return disk[i];}\n"
+/* The small disk uses the inner and outer quartets. Fade in the two
+ * intervening quartets together so a 1/16-pixel radius change at four
+ * pixels cannot replace nearly half the weight on an unoccluded plane. */
+"float post_bokeh_fade(float radius){return smoothstep(4.0,5.0,radius); }\n"
+"float post_bokeh_weight(int index,float fade){"
+"return index<8?1.0:fade;}\n"

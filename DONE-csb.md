@@ -460,6 +460,33 @@ checks passed. The agent's floor and flight probes and the integrated
 F31E/J GPU tests passed on AMD and software GL. Natural encounters remain
 unreviewed.
 
+## CSB Modern four-pixel focus transition
+
+The aperture disk now starts with its eight permanent samples. The other
+eight fade in together between radii of four and five display pixels.
+Color and depth-tested weight scale together. The original tap counts,
+sampling positions, focus selection and scene geometry are unchanged.
+Reordering the full disk can slightly change floating-point rounding.
+
+A GL test checks the centroid, second moment and weight at every
+1/16-pixel radius step through this transition. On a fully visible plane,
+the additional samples previously gained 44.4% of the total weight at
+once. Their largest step is now under five percentage points.
+
+A private 3840×2160 F31E comparison used the runtime probe's controlled
+Stone Golem substitution with bundled materials. Forcing the radius from
+4 to 4.0625 pixels reduced the largest 8-bit channel jump from 35 to 1
+at native scale, 28 to 2 at 70% scene scale and 29 to 3 with native
+temporal AA. With normal focus, 16 paired GPU timing batches per mode
+alternated ABBA and BAAB on identical inputs. Median paired display-pass
+deltas on RadeonSI were −1.03, −0.41 and −1.23 ms respectively. Timing
+depends on draw order and hardware. These figures cover one stationary
+scene and exclude other passes and readback.
+
+The aperture test and F31E/J Modern and wide GL checks passed on RadeonSI
+and llvmpipe, including the Modern linear HDR comparison. Natural changes
+of focus on a physical display remain unreviewed.
+
 ## CSB Modern aperture sampling
 
 Depth of field now samples a balanced disk rather than a square pattern.

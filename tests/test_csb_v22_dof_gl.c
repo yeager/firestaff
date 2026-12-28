@@ -35,7 +35,8 @@ static const char fragment[] =
     "if(post_test==4){float s=post_depth_slope(depth,focus,scale);"
     "color=vec4(s,post_depth_matches(strength,focus,vec2(s,0),extent)?1:0,0,1);return;}"
     "if(post_test==3){color=vec4(post_history_depth_tolerance(extent.x),0,0,1);return;}"
-    "if(post_test==2){color=vec4(post_bokeh_offset(sample_index),0,1);return;}"
+    "if(post_test==2){color=vec4(post_bokeh_offset(sample_index),"
+    "post_bokeh_weight(sample_index,post_bokeh_fade(scale)),1);return;}"
     "if(post_test!=0){vec2 v=post_blur_velocity(velocity,extent);"
     "color=vec4(v,post_dof_limit(extent.y),1.0);return;}"
     "float d=dof_distance(depth,projection_z);"
@@ -135,23 +136,36 @@ int main(void)
             }
         }
         {
-            float sx=0,sy=0,r2=0,xx=0,yy=0;
+            /* At the renderer's quantized radii, fading the two middle
+             * quartets must preserve the centroid and second moment.
+             * The filter includes the center with weight two. */
+            float previous=0;
             glUniform1i(glGetUniformLocation(program,"post_test"),2);
-            for (int i=0;i<16;++i) {
-                float pixel[4]={0};
-                glUniform1i(glGetUniformLocation(program,"sample_index"),i);
-                glDrawArrays(GL_TRIANGLES,0,3);
-                glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
-                float r=pixel[0]*pixel[0]+pixel[1]*pixel[1];
-                if (glGetError()!=GL_NO_ERROR || !isfinite(r) || r>1.0f)
+            for (int step=-1;step<=17;++step) {
+                float radius=4.0f+step/16.0f;
+                float sx=0,sy=0,r2=0,xx=0,yy=0,total=0;
+                glUniform1f(glGetUniformLocation(program,"scale"),radius);
+                for (int i=0;i<16;++i) {
+                    float pixel[4]={0};
+                    glUniform1i(glGetUniformLocation(program,"sample_index"),i);
+                    glDrawArrays(GL_TRIANGLES,0,3);
+                    glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+                    float r=pixel[0]*pixel[0]+pixel[1]*pixel[1],w=pixel[2];
+                    if (glGetError()!=GL_NO_ERROR || !isfinite(r) || r>1.0f ||
+                        !(w>=0 && w<=1) || (i<8 && w!=1))
+                        goto cleanup;
+                    sx+=w*pixel[0]; sy+=w*pixel[1]; r2+=w*r; total+=w;
+                    xx+=w*pixel[0]*pixel[0]; yy+=w*pixel[1]*pixel[1];
+                }
+                float share=(total-8)/(total+2);
+                if (fabsf(sx)>1e-5f || fabsf(sy)>1e-5f ||
+                    fabsf(r2-total*0.5f)>1e-4f || fabsf(xx-yy)>1e-5f ||
+                    (step<=0 && total!=8) || (step>=16 && total!=16) ||
+                    share<previous || share-previous>0.05f) {
+                    fprintf(stderr,"Unbalanced bokeh disk at radius %.4f\n",radius);
                     goto cleanup;
-                sx+=pixel[0]; sy+=pixel[1]; r2+=r;
-                xx+=pixel[0]*pixel[0]; yy+=pixel[1]*pixel[1];
-            }
-            if (fabsf(sx)>1e-5f || fabsf(sy)>1e-5f ||
-                fabsf(r2-8)>1e-4f || fabsf(xx-yy)>1.0f) {
-                fprintf(stderr,"Unbalanced bokeh disk\n");
-                goto cleanup;
+                }
+                previous=share;
             }
         }
         {
