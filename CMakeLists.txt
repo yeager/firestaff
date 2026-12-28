@@ -83936,6 +83936,15 @@ if(BUILD_TESTING AND TARGET SDL3::SDL3)
     set_tests_properties(dm1_modern_hdr10_gpu PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 
+if(BUILD_TESTING AND TARGET firestaff_csb_v22_gpu)
+    add_executable(test_csb_v22_shared_pbr_gl tests/test_csb_v22_shared_pbr_gl.c)
+    target_link_libraries(test_csb_v22_shared_pbr_gl PRIVATE firestaff_csb_v22_gpu)
+    add_test(NAME csb_v22_shared_pbr_gl COMMAND test_csb_v22_shared_pbr_gl
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets-v2/environment/shared-dungeon-pbr-v1/maps")
+    set_tests_properties(csb_v22_shared_pbr_gl PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "csb;modern;graphics")
+endif()
+
 # Capture tools use Pillow, which is optional for building the game.
 if(BUILD_TESTING AND Python3_Interpreter_FOUND)
     foreach(_test IN ITEMS test_csb_tsugaru_capture test_compare_csb_fmtowns_route)

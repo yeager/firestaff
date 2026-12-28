@@ -38,7 +38,7 @@ int csb_v22_ceiling_pbr_build(int size, uint8_t *color, uint8_t *normal,
 {
     float *height;
     size_t pixels;
-    if (size < 64 || size > 1024 || (size & (size-1)) ||
+    if (size < 64 || size > 2048 || (size & (size-1)) ||
         !color || !normal || !orm || color == normal || color == orm ||
         normal == orm) return 0;
     pixels = (size_t)size * size;

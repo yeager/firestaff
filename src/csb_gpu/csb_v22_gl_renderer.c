@@ -158,6 +158,7 @@ typedef struct CSB_V22_GLState {
     GLuint shared_maps[3];
     GLfloat shared_rects[11][4];
     int shared_ready;
+    int shared_resolution;
     float shared_anisotropy;
     CSB_V22_GLActorTexture actor_textures[CSB_V22_GL_MAX_ACTORS];
     uint64_t actor_texture_epoch, actor_texture_uploads;
@@ -908,10 +909,10 @@ static GLuint link_program(const char *vertex, const char *fragment)
     return program;
 }
 
-/* Read only the bounded, generated 2048px study. The runtime samples a
- * 1024px version to limit the cost of the three mipmapped texture arrays. */
+/* Read only the bounded, generated 2048px study. Smaller uploads reduce
+ * the cost of the three mipmapped texture arrays. */
 static SDL_Surface *shared_map_surface(const char *directory, const char *name,
-                                       const char *channel)
+                                       const char *channel, int resolution)
 {
     char path[2048];
     uint8_t header[24];
@@ -933,7 +934,7 @@ static SDL_Surface *shared_map_surface(const char *directory, const char *name,
         memcmp(header + 16, "\0\0\x08\0\0\0\x08\0", 8)) return NULL;
     source = SDL_LoadPNG(path);
     if (!source) return NULL;
-    scaled = SDL_CreateSurface(1024, 1024, SDL_PIXELFORMAT_RGBA32);
+    scaled = SDL_CreateSurface(resolution, resolution, SDL_PIXELFORMAT_RGBA32);
     if (!scaled || !SDL_SetSurfaceBlendMode(source, SDL_BLENDMODE_NONE) ||
         !SDL_BlitSurfaceScaled(source, NULL, scaled, NULL, SDL_SCALEMODE_LINEAR)) {
         SDL_DestroySurface(scaled);
@@ -944,9 +945,9 @@ static SDL_Surface *shared_map_surface(const char *directory, const char *name,
     return scaled;
 }
 
-int csb_v22_gl_renderer_load_shared_dungeon(
+static int load_shared_dungeon_sized(
     CSB_V22_GLRenderer *renderer, const char *directory,
-    const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT])
+    const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT], int resolution)
 {
     static const char *names[] = {"floor", "ceiling", "wall", "iron-door"};
     static const char *channels[] = {"basecolor", "normal_opengl", "orm"};
@@ -958,7 +959,7 @@ int csb_v22_gl_renderer_load_shared_dungeon(
         CSB_V22_F31_DOOR_DESTROYED_D1C_SET2, CSB_V22_F31_DOOR_DESTROYED_D1C_SET3};
     CSB_V22_GLState *state;
     uint8_t *ceiling = NULL;
-    const size_t ceiling_bytes = 1024u * 1024u * 4u;
+    const size_t ceiling_bytes = (size_t)resolution * resolution * 4u;
     CSB_V22_GLHostBindings host;
     GLuint maps[3] = {0};
     GLfloat bounds[11][4];
@@ -979,11 +980,12 @@ int csb_v22_gl_renderer_load_shared_dungeon(
     /* The F31 ceiling is granular rock. Keep its relief independent of
      * the shared masonry map used by other surfaces and games. */
     ceiling = malloc(ceiling_bytes * 3u);
-    if (ceiling && !csb_v22_ceiling_pbr_build(1024, ceiling,
+    if (ceiling && !csb_v22_ceiling_pbr_build(resolution, ceiling,
             ceiling + ceiling_bytes, ceiling + 2u*ceiling_bytes, ceiling_bytes)) {
         free(ceiling);
         ceiling = NULL;
     }
+    if (!ceiling) return 0;
     capture_host_bindings(&host);
     glGetIntegerv(GL_UNPACK_ALIGNMENT, &alignment);
     glGetIntegerv(GL_UNPACK_ROW_LENGTH, &row_length);
@@ -1007,7 +1009,7 @@ int csb_v22_gl_renderer_load_shared_dungeon(
         glBindTexture(GL_TEXTURE_2D_ARRAY, maps[channel]);
         glTexImage3D(GL_TEXTURE_2D_ARRAY, 0,
             channel == 0 ? GL_SRGB8_ALPHA8 : GL_RGBA8,
-            1024, 1024, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+            resolution, resolution, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
         glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER,
                         GL_LINEAR_MIPMAP_LINEAR);
         glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -1020,16 +1022,16 @@ int csb_v22_gl_renderer_load_shared_dungeon(
             if ((layer == 1 || layer == 2) && ceiling) {
                 glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
                 glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, layer,
-                    1024, 1024, 1, GL_RGBA, GL_UNSIGNED_BYTE,
+                    resolution, resolution, 1, GL_RGBA, GL_UNSIGNED_BYTE,
                     ceiling + (size_t)channel*ceiling_bytes);
                 continue;
             }
             SDL_Surface *image = shared_map_surface(directory, names[layer],
-                                                     channels[channel]);
+                                                     channels[channel], resolution);
             if (!image) goto cleanup;
             glPixelStorei(GL_UNPACK_ROW_LENGTH, image->pitch / 4);
             glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, layer,
-                1024, 1024, 1, GL_RGBA, GL_UNSIGNED_BYTE, image->pixels);
+                resolution, resolution, 1, GL_RGBA, GL_UNSIGNED_BYTE, image->pixels);
             SDL_DestroySurface(image);
         }
         glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
@@ -1039,6 +1041,7 @@ int csb_v22_gl_renderer_load_shared_dungeon(
     memcpy(state->shared_maps, maps, sizeof(maps));
     memcpy(state->shared_rects, bounds, sizeof(bounds));
     state->shared_ready = 1;
+    state->shared_resolution = resolution;
     state->shared_anisotropy = anisotropy;
     state->history_valid = 0;
     memset(maps, 0, sizeof(maps));
@@ -1053,6 +1056,36 @@ cleanup:
     glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)unpack_buffer);
     restore_host_bindings(&host);
     return ok;
+}
+
+int csb_v22_gl_renderer_load_shared_dungeon(
+    CSB_V22_GLRenderer *renderer, const char *directory,
+    const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT])
+{
+    CSB_V22_GLState *state;
+    GLint maximum = 0;
+    const char *request = getenv("FIRESTAFF_CSB_PBR_RESOLUTION");
+    int high;
+    if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
+        !directory || !directory[0] || !rects) return 0;
+    high = request && !strcmp(request, "2048") ? 1 :
+           request && !strcmp(request, "1024") ? 0 :
+           state->width >= 3840 || state->height >= 2160;
+    if (high) {
+        glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maximum);
+        if (maximum >= 2048 && load_shared_dungeon_sized(renderer, directory, rects, 2048))
+            return 1;
+        /* A failed large allocation must not leave the smaller retry
+         * poisoned by pending GL errors. */
+        while (glGetError() != GL_NO_ERROR) {}
+    }
+    return load_shared_dungeon_sized(renderer, directory, rects, 1024);
+}
+
+int csb_v22_gl_renderer_shared_resolution(const CSB_V22_GLRenderer *renderer)
+{
+    const CSB_V22_GLState *state = renderer ? (const CSB_V22_GLState *)renderer->state : NULL;
+    return state && state->shared_ready ? state->shared_resolution : 0;
 }
 
 void csb_v22_gl_renderer_unload_shared_dungeon(CSB_V22_GLRenderer *renderer)

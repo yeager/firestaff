@@ -117,6 +117,10 @@ int csb_v22_gl_renderer_load_shared_dungeon(
     CSB_V22_GLRenderer *renderer, const char *maps_directory,
     const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT]);
 void csb_v22_gl_renderer_unload_shared_dungeon(CSB_V22_GLRenderer *renderer);
+/* Returns the loaded texture width, or zero when no shared pack is active.
+ * 4K output requests 2048px maps with a 1024px fallback. Set
+ * FIRESTAFF_CSB_PBR_RESOLUTION to 1024 or 2048 to override the request. */
+int csb_v22_gl_renderer_shared_resolution(const CSB_V22_GLRenderer *renderer);
 
 /* Re-upload a complete source-derived material set after the active dungeon
  * palette changes. Requires the same current context as create/draw. */

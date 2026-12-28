@@ -80,3 +80,19 @@ A one-pixel OpenGL test exercises the production GLSL with unit,
 shortened and bounded normals. The original F31E/J viewport probes also
 run with the bundled maps. These checks cover shader arithmetic and
 rendering, with interactive highlight stability still requiring review.
+
+## Texture resolution
+
+Modern requests 2048-pixel shared PBR layers when either the output width
+reaches 3840 or the height reaches 2160. Smaller outputs use 1024-pixel
+layers. Set `FIRESTAFF_CSB_PBR_RESOLUTION` to `1024` or `2048` to
+override this choice when the viewport opens. A failed large upload
+retries at 1024. The source maps are resampled artwork, so the larger
+upload cannot add detail absent from the source.
+
+Three four-layer mipmapped RGBA arrays require approximately 256 MiB at
+2048 and 64 MiB at 1024, excluding other render targets and temporary
+CPU allocations. The focused GL test loads both resolutions and verifies
+unloading. On the local default driver, a five-frame 4K corridor benchmark
+measured 71.89 ms at 1024 and 72.26 ms at 2048 at native scene scale.
+This short static sample does not establish sustained frame rates.
