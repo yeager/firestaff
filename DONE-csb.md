@@ -14954,3 +14954,12 @@ metadata after a failed lookup. Natural flight and close views remain open.
 The original-media route test checks the stair at map 1 (17,1,N). All
 30,464 indexed pixels match the Tsugaru reference. This controlled pose
 verifies the viewport after a map transition, without proving traversal.
+
+## CSB Modern wide fixed-weapon flight
+
+The wide viewport now uses the same fixed-weapon classification as the
+centered viewport. Mace, Mace of Order and Vorpal Blade no longer reject
+the wide frame when their source object aspect is selected. F31E/J wide
+projectile tests check each subtype and CPU/shared texture equality. Those
+tests and the Modern GL smoke tests passed on default and software GL.
+Controlled source poses do not establish natural throw appearance.

@@ -198,7 +198,7 @@ int main(int argc, char **argv)
      * F0115 draws their G0209 object aspects instead, without a
      * direction lookup. The event index is deliberately invalid. */
     write16(dungeon.raw_data+record+6,0xffffu);
-    const int weapons[]={3,30,33,25,26,44,4,29,34,37,38,39,22};
+    const int weapons[]={3,30,33,20,21,16,25,26,44,4,29,34,37,38,39,22};
     for (size_t weapon=0;weapon<sizeof(weapons)/sizeof(weapons[0]);++weapon) {
         int subtype=weapons[weapon];
         write16(dungeon.raw_data+record+10,(unsigned)subtype);
