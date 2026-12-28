@@ -2050,11 +2050,7 @@ int main(int argc, char **argv)
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   second, pixels, WIDTH * 4) ||
         memcmp(first, second, pixels) != 0 ||
-        !write_capture(argc >= 5 && !bench && !bench_actors &&
-                           !bench_crowded && !bench_ghost &&
-                           !bench_skeleton && !bench_couatl && !all_floor &&
-                       !bench_temporal && !bench_motion && !bench_rock &&
-                       !bench_bridge && !bench_palette
+        !write_capture(argc >= 5 && strncmp(argv[4], "--", 2) != 0
                            ? argv[4] : NULL, first))
         goto cleanup;
     {
