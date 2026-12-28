@@ -14,7 +14,7 @@ static const char fragment[] =
     "uniform vec3 stone,source,footprint_dx,footprint_dy; uniform sampler2D details; out vec4 color;\n"
 #include "../src/csb_gpu/csb_v22_normal_filter_glsl.inc"
 #include "../src/csb_gpu/csb_v22_material_tint_glsl.inc"
-    "void main(){if(mode==5){color=vec4(vec3(source_masonry_grazing_bounce(l,r)),1);return;}if(mode==4){color=vec4(source_masonry_indirect(source,stone),1);return;}"
+    "void main(){if(mode==6){color=vec4(vec3(source_masonry_ceiling_bounce(l,r)),1);return;}if(mode==5){color=vec4(vec3(source_masonry_grazing_bounce(l,r)),1);return;}if(mode==4){color=vec4(source_masonry_indirect(source,stone),1);return;}"
     "if(mode==3){color=vec4(vec3(100.0*ceiling_pixel_footprint("
     "footprint_dx,footprint_dy,footprint)),1);return;}"
     "if(mode==2){color=vec4(shared_material_tint(stone,source,layer,masked),1);return;}"
@@ -232,6 +232,20 @@ int main(void)
         static const float cases[][3]={{0,1,0.8f},{0.15f,1,0.8f},
             {0.4f,1,0.4f},{0.65f,1,0},{1,1,0},{0,0,0},{0,0.5f,0.4f}};
         glUniform1i(glGetUniformLocation(program,"mode"),5);
+        for (unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);++i) {
+            unsigned char pixel[4]={0};
+            glUniform1f(glGetUniformLocation(program,"l"),cases[i][0]);
+            glUniform1f(glGetUniformLocation(program,"r"),cases[i][1]);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
+            if (glGetError()!=GL_NO_ERROR ||
+                abs((int)pixel[0]-(int)lroundf(255*cases[i][2]))>1) goto cleanup;
+        }
+    }
+    {
+        static const float cases[][3]={{0,1,0.8f},{0.4f,1,0.625f},
+            {1,1,0.45f},{0,0,0},{1,0.5f,0.225f}};
+        glUniform1i(glGetUniformLocation(program,"mode"),6);
         for (unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);++i) {
             unsigned char pixel[4]={0};
             glUniform1f(glGetUniformLocation(program,"l"),cases[i][0]);

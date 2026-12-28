@@ -23,3 +23,5 @@
  * becomes tangential. The source light row controls its strength. */
 "float source_masonry_grazing_bounce(float normal_light,float source_light){"
 "return 0.80*(1.0-smoothstep(0.15,0.65,max(normal_light,0.0)))*source_light;}\n"
+"float source_masonry_ceiling_bounce(float normal_light,float source_light){"
+"return 0.45*source_light+0.4375*source_masonry_grazing_bounce(normal_light,source_light);}\n"

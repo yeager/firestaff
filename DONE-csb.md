@@ -17156,3 +17156,15 @@ effects remain deferred.
 The original F31E controlled C01/C001 test now checks both reusable and
 once-only arrivals, including the disabled sensor and opened fakewall.
 Natural timing and failure injection remain unverified.
+
+## CSB Modern ceiling bounce at intermediate angles
+
+The ceiling now retains a diffuse bounce even on faces directly lit by
+the source key. The grazing contribution remains in place. At the F31E
+prison entrance, the center ceiling crop at y=20 rose from 109.0 to
+121.2 against the source 158.2. At y=30 it rose from 71.8 to 82.9
+against 137.7. The source and Modern perspective and lighting still
+differ. The production GLSL test checks the direct, grazing and dark
+limits. F31E/J wide floor-type and shared-output GL tests passed.
+A narrower horizon fade was also tried and rejected because it brightened
+the wall boundary without improving these ceiling crops.
