@@ -17094,3 +17094,17 @@ and 204.18, 125.40 and 120.62 after. A right-wall crop improved from
 test checked the grazing transition and dark source row. F31E/J wide
 floor-type and shared-output GL tests passed. Other wall sets and
 continuous movement still need visual review.
+
+## CSB Modern diffuse bounce on grazing ceilings
+
+The F31 source ceiling remains visible above the far corridor in the
+Tsugaru prison entrance capture. The Modern ceiling lost much of its
+brightness as the key light became tangential. The same source-aware
+diffuse bounce used on walls now applies to the base ceiling surface.
+
+At (9,0), facing south, the center ceiling crop at y=30 measured
+137.7 in the original, 59.0 before and 71.8 after. At y=40 it moved
+from 36.5 to 67.3 against 108.8 in the source. The horizon fade still
+limits the far ceiling. The normal-filter GLSL test and F31E/J wide
+floor-type and shared-output GL tests passed. Other scenes and motion
+remain unreviewed.

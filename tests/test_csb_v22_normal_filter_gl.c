@@ -14,7 +14,7 @@ static const char fragment[] =
     "uniform vec3 stone,source,footprint_dx,footprint_dy; uniform sampler2D details; out vec4 color;\n"
 #include "../src/csb_gpu/csb_v22_normal_filter_glsl.inc"
 #include "../src/csb_gpu/csb_v22_material_tint_glsl.inc"
-    "void main(){if(mode==5){color=vec4(vec3(source_masonry_wall_bounce(l,r)),1);return;}if(mode==4){color=vec4(source_masonry_indirect(source,stone),1);return;}"
+    "void main(){if(mode==5){color=vec4(vec3(source_masonry_grazing_bounce(l,r)),1);return;}if(mode==4){color=vec4(source_masonry_indirect(source,stone),1);return;}"
     "if(mode==3){color=vec4(vec3(100.0*ceiling_pixel_footprint("
     "footprint_dx,footprint_dy,footprint)),1);return;}"
     "if(mode==2){color=vec4(shared_material_tint(stone,source,layer,masked),1);return;}"
