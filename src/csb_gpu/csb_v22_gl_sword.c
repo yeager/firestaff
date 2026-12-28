@@ -1072,6 +1072,36 @@ int csb_v22_magnifier_textures(const uint8_t palette[16][3], uint8_t *color,
     return blade_palette(palette, color, detail, capacity, indices, roughness);
 }
 
+/* ReDMCSB DUNGEON.C G0237:257 maps junk 49 to aspect 77.
+ * DUNVIEW.C G0209:1501 adds 78 to M612 for G576. F0142:1226
+ * retains this aspect in flight. M564 entry 192 names the Lock Picks. */
+#include "csb_v22_lock_picks_mesh.inc"
+
+int csb_v22_lock_picks_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(lock_picks_faces)/sizeof(lock_picks_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        float *triangle = vertices+i*24u;
+        sword_triangle(triangle, lock_picks_points[lock_picks_faces[i].a],
+                       lock_picks_points[lock_picks_faces[i].b],
+                       lock_picks_points[lock_picks_faces[i].c], 0);
+        /* Split each metal-mask band into two 16-texel palette strips. */
+        for (int j = 0; j < 3; ++j)
+            triangle[j*8+3] = 0.125f*lock_picks_faces[i].material + 0.5f*triangle[j*8+3];
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_lock_picks_textures(const uint8_t palette[16][3], uint8_t *color,
+                                 uint8_t *detail, size_t capacity)
+{
+    static const int indices[8] = {5,3,5,3,15,15,15,15};
+    static const uint8_t roughness[8] = {163,180,146,129,55,55,55,55};
+    return blade_palette(palette, color, detail, capacity, indices, roughness);
+}
+
 /* Bob-authored geometry follows F31 bitmap 532. The editable source and
  * deterministic export live in tools/csb_models. */
 #include "csb_v22_morningstar_mesh.inc"

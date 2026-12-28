@@ -15224,3 +15224,10 @@ route regression passed. Saved-state replay remains unverified.
 
 Two silent C01 predecessors may reach a self-targeting third C01.
 Local tick tests and controlled F31E/J dungeon probes passed.
+
+## CSB G576 Lock Picks
+
+GPT-6.3 Astra authored a Bob case and clasp from the original contour,
+excluding its cast shadow. The case depth is inferred. Geometry, export,
+original floor and staged flight passed on default and software GL.
+Natural throws and close views remain open.

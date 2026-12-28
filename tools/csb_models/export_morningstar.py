@@ -15,7 +15,7 @@ def main():
                                  "stick", "throwing_star", "dart", "flamitt", "crossbow",
                                  "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword", "mace",
                                  "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn", "wand", "ring",
-                                 "complete_staff", "magnifier"))
+                                 "complete_staff", "magnifier", "lock_picks"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -74,6 +74,8 @@ def main():
                      "fire": 4, "sparks": 4, "core": 6}
     elif model == "magnifier":
         materials = {"handle": 0, "rim": 2, "lens": 4}
+    elif model == "lock_picks":
+        materials = {"casebody": 0, "strap": 3, "stud": 4}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -145,6 +147,19 @@ def main():
                             band = 2 if 1.6 < x < 3.8 else 1
                         elif y > 1.9 and ((x-4.75)/1.21)**2 + ((z+1.6)/0.77)**2 < 1:
                             band = 5
+                    elif model == "lock_picks" and material != 4:
+                        # The two folds meet at the central binding of G576.
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        if material == 3:
+                            band = 3 if z < 2 else 2
+                        elif x < -6.68 or x > 5.59 or z < (-2 if x < -0.5 else -0.97):
+                            band = 1
+                        elif y < 1.6 or z > min(1.76, max(0.72, 2.1+0.32*x), 3.08-0.35*x):
+                            band = 1
+                        elif (1 < x < 2.52 and z < 0) or (x < -5.8 and z > 0):
+                            band = 1
+                        elif x > 1:
+                            band = 2
                     elif model == "wand":
                         # Black tips, dark wood and the two bright G530 collars.
                         column = 10.5+(p[0]+q[0]+r[0])/3

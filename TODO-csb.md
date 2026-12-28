@@ -4808,3 +4808,7 @@ Inspect the static flame geometry in close views and natural throws.
 ## CSB G577 Magnifier review
 
 Inspect the lens and handle in close views and natural throws.
+
+## CSB G576 Lock Picks review
+
+Inspect the case and clasp during natural throws and close views.
