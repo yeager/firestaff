@@ -9,6 +9,35 @@
 static CSB_V22_WideScene scene;
 static CSB_V22_WideDrawPacket reference;
 static CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT];
+static CSB_V22_WideScene cached_scene;
+static CSB_V22_WideGeometryCache geometry_cache;
+
+static int check_cached_frame(CSB_V1_RuntimeProfile *runtime, int width, int height,
+    const CSB_V1_F31DoorFrame *doors, int expected_reuse)
+{
+    if (!csb_v22_wide_scene_prepare_frame_cached(runtime,width,height,rects,
+            &cached_scene,doors,&geometry_cache) ||
+        geometry_cache.reused!=expected_reuse ||
+        !csb_v22_wide_scene_prepare_frame(runtime,width,height,rects,&scene,doors))
+        return 0;
+    return cached_scene.valid && cached_scene.unresolved_groups==scene.unresolved_groups &&
+        !memcmp(&cached_scene.snapshot,&scene.snapshot,sizeof(scene.snapshot)) &&
+        !memcmp(&cached_scene.cells,&scene.cells,sizeof(scene.cells)) &&
+        cached_scene.mesh.quad_count==scene.mesh.quad_count &&
+        !memcmp(cached_scene.mesh.quads,scene.mesh.quads,
+            (size_t)scene.mesh.quad_count*sizeof(scene.mesh.quads[0])) &&
+        cached_scene.packet.vertex_count==scene.packet.vertex_count &&
+        cached_scene.packet.wall_count==scene.packet.wall_count &&
+        !memcmp(cached_scene.packet.vertices,scene.packet.vertices,
+            (size_t)scene.packet.vertex_count*CSB_V22_DRAW_VERTEX_FLOATS*sizeof(float)) &&
+        !memcmp(cached_scene.packet.walls,scene.packet.walls,
+            (size_t)scene.packet.wall_count*sizeof(scene.packet.walls[0])) &&
+        cached_scene.things.count==scene.things.count &&
+        !memcmp(cached_scene.things.items,scene.things.items,
+            (size_t)scene.things.count*sizeof(scene.things.items[0])) &&
+        !memcmp(cached_scene.things.cell_indices,scene.things.cell_indices,
+            (size_t)scene.things.count*sizeof(scene.things.cell_indices[0]));
+}
 
 int main(int argc, char **argv)
 {
@@ -68,6 +97,37 @@ int main(int argc, char **argv)
                     (size_t)reference.wall_count * sizeof(reference.walls[0])))
                 return 1;
         }
+    }
+    /* Compare cached and uncached original geometry through source mutations.
+     * The live Thing pass must still run when the geometry is reused. */
+    {
+        CSB_V1_F31DoorFrame doors={0,17,6,1,{0},{0}};
+        size_t off=dungeon.level_offsets[0]+18*dungeon.level_heights[0]+6;
+        uint8_t raw=dungeon.raw_data[off];
+        int set=dungeon.map_door_set0[0];
+        runtime->current_level=0; runtime->party_x=17; runtime->party_y=6;
+        runtime->party_dir=1;
+        if (!check_cached_frame(runtime,16,9,&doors,0) ||
+            !check_cached_frame(runtime,16,9,&doors,1)) return 1;
+        doors.flip[0]=1;
+        if (!check_cached_frame(runtime,16,9,&doors,0) ||
+            !check_cached_frame(runtime,16,9,&doors,1)) return 1;
+        dungeon.raw_data[off]=(uint8_t)((raw&~7u)|2u);
+        if (!check_cached_frame(runtime,16,9,&doors,0) ||
+            !check_cached_frame(runtime,16,9,&doors,1)) return 1;
+        dungeon.map_door_set0[0]=(set+1)&3;
+        if (!check_cached_frame(runtime,16,9,&doors,0)) return 1;
+        rects[0].u0=0.2f;
+        if (!check_cached_frame(runtime,16,9,&doors,0)) return 1;
+        rects[0].u0=0.1f;
+        dungeon.raw_data[off]=raw; dungeon.map_door_set0[0]=set;
+        if (!check_cached_frame(runtime,32,9,&doors,0) ||
+            !check_cached_frame(runtime,32,9,&doors,1)) return 1;
+        if (!csb_v22_wide_scene_prepare_full(runtime,32,9,rects,&cached_scene) ||
+            !check_cached_frame(runtime,32,9,&doors,0)) return 1;
+        if (csb_v22_wide_scene_prepare_frame_cached(NULL,32,9,rects,&cached_scene,
+                &doors,&geometry_cache) || geometry_cache.valid || cached_scene.valid ||
+            !check_cached_frame(runtime,32,9,&doors,0)) return 1;
     }
     /* D1C, D2C and D3C of the same original gate at (18,6). Validate
      * the clear span between jambs and that the masked shadow follows it. */
@@ -166,6 +226,8 @@ int main(int argc, char **argv)
         for (int i = 0; i < scene.things.count; ++i)
             if (scene.things.items[i].type == 4) { group = i; break; }
         if (group < 0 || scene.unresolved_groups < 1) return 1;
+        if (!check_cached_frame(runtime,32,9,NULL,0) ||
+            !check_cached_frame(runtime,32,9,NULL,1)) return 1;
         {
             const CSB_V22_SceneThing thing = scene.things.items[group];
             CSB_V1_RuntimeActiveGroupState *active = &runtime->active_group_state[0];
@@ -176,6 +238,9 @@ int main(int argc, char **argv)
             active->map_x = thing.map_x; active->map_y = thing.map_y;
             active->cells = 0xff;
             runtime->active_group_state_count = 1;
+            if (!check_cached_frame(runtime,32,9,NULL,1) ||
+                !cached_scene.things.items[group].active_group_resolved ||
+                cached_scene.things.items[group].active_cells != 0xff) return 1;
             if (!csb_v22_wide_scene_prepare(runtime, 32, 9, rects, &scene) ||
                 !scene.things.items[group].active_group_resolved ||
                 scene.things.items[group].active_cells != 0xff) return 1;

@@ -3,6 +3,8 @@
 #include "csb_v1_boot.h"
 #include "csb_v22_source_projection.h"
 
+#include <string.h>
+
 static int read_square(void *context, int level, int x, int y)
 {
     return csb_v1_dungeon_f0151_get_square_pc34(context, level, x, y);
@@ -11,6 +13,44 @@ static int read_square(void *context, int level, int x, int y)
 static int read_door_set(void *context, int level, int x, int y)
 {
     return csb_v22_door_set_from_dungeon(context, level, x, y);
+}
+
+/* Geometry also depends on door records outside the 19 source cells.
+ * Capture their vertical and set fields even when the current door state
+ * emits no panel. A later source mutation must invalidate the packet. */
+static void geometry_door_fields(const CSB_V1_DungeonData *dungeon, int level,
+    const CSB_V22_WideCells *cells, int8_t vertical[CSB_V22_WIDE_MAX_CELLS],
+    int8_t sets[CSB_V22_WIDE_MAX_CELLS])
+{
+    memset(vertical,-1,CSB_V22_WIDE_MAX_CELLS);
+    memset(sets,-1,CSB_V22_WIDE_MAX_CELLS);
+    for (int i=0;i<cells->count;++i) {
+        const CSB_V22_WideCell *cell=&cells->cells[i];
+        if (cell->depth>=4 || (cell->raw_square>>5)!=4) continue;
+        vertical[i]=(int8_t)csb_v22_door_vertical_from_dungeon(
+            (void *)dungeon,level,cell->map_x,cell->map_y);
+        sets[i]=(int8_t)csb_v22_door_set_from_dungeon(
+            dungeon,level,cell->map_x,cell->map_y);
+    }
+}
+
+static int geometry_cache_matches(const CSB_V22_WideGeometryCache *cache,
+    const CSB_V22_WideScene *scene, const CSB_V1_RuntimeProfile *runtime,
+    int width, int height, const CSB_V22_AtlasRect *rects,
+    const CSB_V1_F31DoorFrame *doors, const int8_t *vertical, const int8_t *sets)
+{
+    if (cache->dungeon!=runtime->dungeon_handle || cache->width!=width ||
+        cache->height!=height || cache->has_doors!=!!doors ||
+        memcmp(&cache->snapshot,&scene->snapshot,sizeof(scene->snapshot)) ||
+        memcmp(&cache->cells,&scene->cells,sizeof(scene->cells)) ||
+        memcmp(cache->door_vertical,vertical,sizeof(cache->door_vertical)) ||
+        memcmp(cache->door_set,sets,sizeof(cache->door_set)) ||
+        memcmp(cache->rects,rects,sizeof(cache->rects))) return 0;
+    return !doors || (cache->door_pose[0]==doors->level &&
+        cache->door_pose[1]==doors->x && cache->door_pose[2]==doors->y &&
+        cache->door_pose[3]==doors->direction &&
+        !memcmp(cache->door_flip,doors->flip,sizeof(cache->door_flip)) &&
+        !memcmp(cache->door_state,doors->state,sizeof(cache->door_state)));
 }
 
 /* F31 F0111 draws the front door at C3790, C3760, C3730.
@@ -81,9 +121,16 @@ static void fit_center_panels(CSB_V22_WideScene *scene, int direction,
 static int prepare(
     const CSB_V1_RuntimeProfile *runtime, int width, int height,
     const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT],
-    CSB_V22_WideScene *workspace, int full, const CSB_V1_F31DoorFrame *doors)
+    CSB_V22_WideScene *workspace, int full, const CSB_V1_F31DoorFrame *doors,
+    CSB_V22_WideGeometryCache *cache)
 {
+    int8_t vertical[CSB_V22_WIDE_MAX_CELLS], sets[CSB_V22_WIDE_MAX_CELLS];
+    int was_cached, reused=0;
     if (!workspace) return 0;
+    was_cached=cache && cache->valid && cache->owner==workspace &&
+        workspace->cache_owner==cache;
+    if (cache) { cache->valid=0; cache->reused=0; }
+    workspace->cache_owner=NULL;
     workspace->valid = 0;
     workspace->unresolved_groups = 0;
     if (!runtime || !rects || !runtime->dungeon_handle ||
@@ -99,19 +146,25 @@ static int prepare(
             runtime->party_y, runtime->party_dir, &workspace->snapshot) ||
         !csb_v22_wide_cells_build(read_square, runtime->dungeon_handle,
             runtime->current_level, runtime->party_x, runtime->party_y,
-            runtime->party_dir, width, height, &workspace->cells) ||
-        !csb_v22_wide_mesh_build(&workspace->cells, runtime->current_level,
-            runtime->party_dir, csb_v22_door_vertical_from_dungeon,
-            read_door_set, runtime->dungeon_handle, &workspace->mesh))
+            runtime->party_dir, width, height, &workspace->cells))
         return 0;
     if (doors && (doors->level != runtime->current_level ||
                   doors->x != runtime->party_x || doors->y != runtime->party_y ||
                   doors->direction != runtime->party_dir)) doors = NULL;
-    if (full) fit_center_panels(workspace, runtime->party_dir, doors);
-    if (!(full ? csb_v22_wide_draw_packet_build(&workspace->mesh, rects,
+    if (cache) {
+        geometry_door_fields(runtime->dungeon_handle,runtime->current_level,
+                             &workspace->cells,vertical,sets);
+        reused=was_cached && geometry_cache_matches(cache,workspace,runtime,
+            width,height,rects,doors,vertical,sets);
+    }
+    if (!reused && !csb_v22_wide_mesh_build(&workspace->cells, runtime->current_level,
+            runtime->party_dir, csb_v22_door_vertical_from_dungeon,
+            read_door_set, runtime->dungeon_handle, &workspace->mesh)) return 0;
+    if (!reused && full) fit_center_panels(workspace, runtime->party_dir, doors);
+    if ((!reused && !(full ? csb_v22_wide_draw_packet_build(&workspace->mesh, rects,
                      &workspace->packet) :
                  csb_v22_wide_visible_packet_build(&workspace->cells,
-                     &workspace->mesh, rects, &workspace->packet)) ||
+                     &workspace->mesh, rects, &workspace->packet))) ||
         !csb_v22_wide_things_collect_pc34(runtime->dungeon_handle,
             &workspace->cells, &workspace->snapshot, &workspace->things))
         return 0;
@@ -132,6 +185,26 @@ static int prepare(
         workspace->things.items[i] = resolved.items[0];
     }
     workspace->valid = 1;
+    if (cache) {
+        cache->owner=workspace;
+        cache->dungeon=runtime->dungeon_handle;
+        cache->width=width; cache->height=height;
+        cache->snapshot=workspace->snapshot;
+        cache->cells=workspace->cells;
+        memcpy(cache->door_vertical,vertical,sizeof(vertical));
+        memcpy(cache->door_set,sets,sizeof(sets));
+        memcpy(cache->rects,rects,sizeof(cache->rects));
+        cache->has_doors=!!doors;
+        if (doors) {
+            cache->door_pose[0]=doors->level; cache->door_pose[1]=doors->x;
+            cache->door_pose[2]=doors->y; cache->door_pose[3]=doors->direction;
+            memcpy(cache->door_flip,doors->flip,sizeof(cache->door_flip));
+            memcpy(cache->door_state,doors->state,sizeof(cache->door_state));
+        }
+        cache->reused=reused;
+        cache->valid=1;
+        workspace->cache_owner=cache;
+    }
     return 1;
 }
 
@@ -140,7 +213,7 @@ int csb_v22_wide_scene_prepare(
     const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT],
     CSB_V22_WideScene *workspace)
 {
-    return prepare(runtime, width, height, rects, workspace, 0, NULL);
+    return prepare(runtime, width, height, rects, workspace, 0, NULL, NULL);
 }
 
 int csb_v22_wide_scene_prepare_full(
@@ -148,7 +221,7 @@ int csb_v22_wide_scene_prepare_full(
     const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT],
     CSB_V22_WideScene *workspace)
 {
-    return prepare(runtime, width, height, rects, workspace, 1, NULL);
+    return prepare(runtime, width, height, rects, workspace, 1, NULL, NULL);
 }
 
 int csb_v22_wide_scene_prepare_frame(
@@ -156,5 +229,15 @@ int csb_v22_wide_scene_prepare_frame(
     const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT],
     CSB_V22_WideScene *workspace, const CSB_V1_F31DoorFrame *doors)
 {
-    return prepare(runtime, width, height, rects, workspace, 1, doors);
+    return prepare(runtime, width, height, rects, workspace, 1, doors, NULL);
+}
+
+int csb_v22_wide_scene_prepare_frame_cached(
+    const CSB_V1_RuntimeProfile *runtime, int width, int height,
+    const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT],
+    CSB_V22_WideScene *workspace, const CSB_V1_F31DoorFrame *doors,
+    CSB_V22_WideGeometryCache *cache)
+{
+    if (!cache) return 0;
+    return prepare(runtime,width,height,rects,workspace,1,doors,cache);
 }

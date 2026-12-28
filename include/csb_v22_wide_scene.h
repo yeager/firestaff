@@ -10,6 +10,7 @@
 typedef struct CSB_V22_WideScene {
     int valid;
     int unresolved_groups;
+    const void *cache_owner;
     CSB_V22_SceneSnapshot snapshot;
     CSB_V22_WideCells cells;
     CSB_V22_WideMesh mesh;
@@ -41,5 +42,29 @@ int csb_v22_wide_scene_prepare_frame(
     const CSB_V1_RuntimeProfile *runtime, int width, int height,
     const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT],
     CSB_V22_WideScene *workspace, const struct CSB_V1_F31DoorFrame *doors);
+
+/* Cache only the static geometry and draw packet. Source Things and live
+ * groups are resolved on every frame. Keep the cache and workspace together
+ * and zero-initialize the cache before its first use. Do not modify the
+ * workspace's geometry between cached calls. Other
+ * prepare functions invalidate its association automatically. */
+typedef struct CSB_V22_WideGeometryCache {
+    int valid, reused, width, height, has_doors;
+    const CSB_V22_WideScene *owner;
+    const CSB_V1_DungeonData *dungeon;
+    CSB_V22_SceneSnapshot snapshot;
+    CSB_V22_WideCells cells;
+    int8_t door_vertical[CSB_V22_WIDE_MAX_CELLS];
+    int8_t door_set[CSB_V22_WIDE_MAX_CELLS];
+    CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT];
+    int door_pose[4];
+    uint8_t door_flip[3], door_state[3];
+} CSB_V22_WideGeometryCache;
+
+int csb_v22_wide_scene_prepare_frame_cached(
+    const CSB_V1_RuntimeProfile *runtime, int width, int height,
+    const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT],
+    CSB_V22_WideScene *workspace, const struct CSB_V1_F31DoorFrame *doors,
+    CSB_V22_WideGeometryCache *cache);
 
 #endif

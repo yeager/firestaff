@@ -174,6 +174,7 @@ typedef struct CSB_V22_GLViewportState {
     int material_cache_current;
     CSB_V22_ActorPacket *actor_packets;
     CSB_V22_WideScene *wide_scene;
+    CSB_V22_WideGeometryCache wide_geometry_cache;
     uint8_t teleporter_rgba[CSB_V22_TELEPORTER_RGBA_BYTES];
     uint8_t fluxcage_rgba[CSB_V22_TELEPORTER_RGBA_BYTES];
     int fluxcage_texture_valid;
@@ -5382,10 +5383,10 @@ static int draw_wide_contents_internal(
                sizeof(material->palette_rgb6))) return 0;
     if (!state->wide_scene)
         state->wide_scene = (CSB_V22_WideScene *)malloc(sizeof(*state->wide_scene));
-    if (!state->wide_scene || !csb_v22_wide_scene_prepare_frame(runtime,
+    if (!state->wide_scene || !csb_v22_wide_scene_prepare_frame_cached(runtime,
             state->width, state->height, material->material->rects,
             state->wide_scene, runtime->dungeon_handle == profile->runtime.dungeon_handle
-                ? &profile->f31_doors : NULL)) return 0;
+                ? &profile->f31_doors : NULL, &state->wide_geometry_cache)) return 0;
     {
         const CSB_V22_WideScene *scene = state->wide_scene;
         /* The standalone visibility proof assumes the original eye. Keep
