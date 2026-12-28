@@ -158,7 +158,10 @@ def main():
             'Nexus_V1_LowServiceCall *out) {return nexus_v1_title_low_mode1_prepare(l,n,phase,out); }\n'
             '__attribute__((visibility("default"))) int sound1(const uint8_t *d,size_t n,'
             'uint8_t *h,size_t hs,const uint8_t *l,size_t ls,int *slot) {'
-            'return nexus_v1_title_low_mode1_sound(d,n,h,hs,l,ls,slot); }\n')
+            'return nexus_v1_title_low_mode1_sound(d,n,h,hs,l,ls,slot); }\n'
+            '__attribute__((visibility("default"))) int execute1(const uint8_t *d,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,Nexus_V1_LowErrorCall cb,void *ctx) {'
+            'return nexus_v1_title_low_mode1_execute(d,n,h,hs,l,ls,cb,ctx); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
                         "-ffunction-sections", "-Wl,--gc-sections", "-I", str(root / "include"),
                         str(work / "native.c"),
@@ -541,6 +544,35 @@ def main():
             machine.r[:8] = [0xdead0000 + i for i in range(8)]
             pc = resume
         print("PASS: both mode-one descriptors, calls and sound packets")
+        execute = ctypes.CDLL(str(work / "native.so")).execute1
+        error_type = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p,
+            ctypes.POINTER(LowServiceCall), ctypes.c_void_p, ctypes.c_void_p)
+        execute.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                            ctypes.c_void_p, ctypes.c_size_t, error_type, ctypes.c_void_p]
+        for full, reject in ((False, False), (True, False), (True, True)):
+            high_seed = bytearray(high)
+            high_seed[0x792ec:0x794ec] = (b"\x00" if full else b"\xff") * 512
+            h = (ctypes.c_ubyte * len(high_seed)).from_buffer_copy(high_seed)
+            l = (ctypes.c_ubyte * len(low)).from_buffer_copy(low)
+            seen = []
+            @error_type
+            def report(_ctx, event, hp, lp):
+                e = event.contents
+                seen.append((e.target, e.r4, e.r5, ctypes.string_at(lp + 0x7fc, 8)))
+                ctypes.memmove(hp + 0x792ec, b"\xff\xff", 2)
+                return int(not reject)
+            ok = execute(source, len(dm), h, len(h), l, len(l), report, None)
+            if reject:
+                if ok or bytes(h) != high_seed or bytes(l) != low or len(seen) != 1:
+                    raise ValueError("Rejected mode-one execution published state")
+            elif not ok or len(seen) != int(full):
+                raise ValueError("Mode-one execution failed")
+            if full and (seen[0][:3] != (0x06024084, 0x06046a64, 0x132) or
+                         seen[0][3] != bytes.fromhex("00000e05a01a0000")):
+                raise ValueError("Mode-one error order or arguments differ")
+            if ok and full and bytes(h)[0x792ec:0x792f4] != bytes.fromhex("000f100200000000"):
+                raise ValueError("Mode-one did not resume after error")
+        print("PASS: transactional mode-one execution and queue-full recovery")
 
 
 if __name__ == "__main__":

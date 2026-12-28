@@ -6538,3 +6538,11 @@ eight-byte packet at 002007FC and clears the following longword.
 queues that packet using the source's free-slot convention. A full queue
 returns slot -1 for source error handling. The SH-2 verifier compares both
 descriptor phases and both packet contents with the retail instructions.
+
+`nexus_v1_title_low_mode1_execute` stages both work RAM images and executes
+the two descriptor and queue operations in source order. A full queue
+invokes the source error call before the next phase. The callback receives
+the live error target and arguments and can modify the staged images.
+Callback rejection or a later failure leaves the original images unchanged.
+The verifier exercises normal insertion, recovery that frees a slot between
+the calls, and rejection with rollback.

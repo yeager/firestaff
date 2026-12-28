@@ -179,6 +179,45 @@ int nexus_v1_title_low_mode1_sound(const uint8_t *dm, size_t dm_size,
     return angle_queue_packet(high_ram, low_ram + 0x7fc, slot);
 }
 
+int nexus_v1_title_low_mode1_execute(const uint8_t *dm, size_t dm_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    Nexus_V1_LowErrorCall error_call, void *context)
+{
+    uint8_t *high = NULL, *low = NULL;
+    int ok = 0;
+    if (high_size != 0x100000u || low_size != 0x100000u ||
+        !angle_dm_verified(dm, dm_size) ||
+        !angle_separate(dm, dm_size, high_ram, high_size) ||
+        !angle_separate(dm, dm_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size)) return 0;
+    high = malloc(high_size);
+    low = malloc(low_size);
+    if (!high || !low) goto done;
+    memcpy(high, high_ram, high_size);
+    memcpy(low, low_ram, low_size);
+    for (unsigned phase = 0; phase < 2; ++phase) {
+        Nexus_V1_LowServiceCall call;
+        int slot;
+        if (!nexus_v1_title_low_mode1_prepare(low, low_size, phase, &call) ||
+            !nexus_v1_title_low_mode1_sound(dm, dm_size, high, high_size,
+                low, low_size, &slot)) goto done;
+        if (slot < 0) {
+            uint32_t message = angle_word(high + 0x20998);
+            if (message & 0x8000u) message |= 0xffff0000u;
+            call = (Nexus_V1_LowServiceCall){angle_long(high + 0x209a8),
+                angle_long(high + 0x209a4), message};
+            if (!error_call || !error_call(context, &call, high, low)) goto done;
+        }
+    }
+    memcpy(high_ram, high, high_size);
+    memcpy(low_ram, low, low_size);
+    ok = 1;
+done:
+    free(low);
+    free(high);
+    return ok;
+}
+
 int nexus_v1_title_low_mode3_sound(const uint8_t *dm, size_t dm_size,
     uint8_t *high_ram, size_t high_size, const uint8_t *low_ram, size_t low_size,
     int *slot)
