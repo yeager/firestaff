@@ -6364,4 +6364,8 @@ report blocked startup surfaces for other required assets.
 The platform integration test also executes state zero from the installed
 bootstrap. The first state-one camera word is 39 for this retail fixture,
 so the zoom transition remains pending until camera motion is published
-to work RAM. The current launcher does not yet schedule that source motion.
+to work RAM. A controlled real-level test now applies northward movement
+through the collision and placement routines until the camera word reaches
+32, then verifies the state-one zoom and state-two sound request. The test
+supplies movement inputs and leaves sound pending. The launcher does not
+yet schedule the original title movement or sound.

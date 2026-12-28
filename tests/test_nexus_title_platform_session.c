@@ -963,6 +963,30 @@ int main(int argc, char **argv)
                         frame_result.source_state == 1 && !frame_result.processed;
                 }
                 if (installed) {
+                    /* Controlled northward steps exercise the real level and
+                     * placement path until the source zoom gate opens. */
+                    const uint16_t retained[5] = {0xffff,0xffff,0xffff,0xffff,0xffff};
+                    int16_t gate = 39;
+                    unsigned steps = 0;
+                    while (installed && gate > 32 && steps < 16) {
+                        uint32_t response = 0;
+                        int16_t previous = gate;
+                        installed = nexus_v1_title_session_move(&source_title, &initial,
+                            0x8000, 0x10000, 0x10000, retained, 0, &response) == 1 &&
+                            nexus_v1_title_zoom_camera_word_from_work_ram(
+                                source_title.scene_binding->scene->work_ram_high,
+                                0x100000u, &gate) && gate <= previous;
+                        ++steps;
+                    }
+                    installed = installed && gate == 32 && steps <= 16 &&
+                        nexus_v1_title_session_step_frame_from_work_ram(&source_title,
+                            &initial, 1, 0, 0, 0, NULL, NULL, &frame_result) &&
+                        frame_result.source_state == 1 && frame_result.zoom_processed &&
+                        frame_result.state2.processed && frame_result.state2.sound_pending;
+                    if (!installed) fprintf(stderr, "Source title gate failed at %d after %u steps\n",
+                        gate, steps);
+                }
+                if (installed) {
                     static uint8_t before[sizeof(pixels)];
                     Nexus_V1_TitleHostBinding *host = source_title.scene_binding;
                     Nexus_V1_SceneCamera camera;
