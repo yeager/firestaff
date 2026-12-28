@@ -136,6 +136,15 @@ class RouteComparisonTest(unittest.TestCase):
             path.write_text(block.replace("EEAA00", "ZZAA00", 1), encoding="utf-8")
             with self.assertRaises(ValueError):
                 route.read_tsugaru_palettes(path, 1)
+            path.write_bytes(("unrelated log line\r\n" + block.replace("\n", "\r\n")).encode())
+            self.assertEqual(route.read_tsugaru_palettes(path, 1), [[(238, 170, 0)] * 16])
+            path.write_text("16-Color Palette\nPage0:" + page0 + "\n" + block,
+                            encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                route.read_tsugaru_palettes(path, 1)
+            path.write_text(block + "16-Color Palette\nPage0:" + page0, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                route.read_tsugaru_palettes(path, 1)
 
     def test_palette_dump_count_must_match_frames(self):
         with tempfile.TemporaryDirectory(dir=ROOT) as directory:

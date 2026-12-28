@@ -37,20 +37,26 @@ def read_tsugaru_palettes(path, page):
     """Read the selected 16-color page from each consecutive DUMP PALETTE."""
     if type(page) is not int or page not in (0, 1):
         raise ValueError("palette page must be 0 or 1")
-    text = path.read_text(encoding="utf-8", errors="replace")
-    blocks = re.findall(r"^16-Color Palette\r?\nPage0:([^\r\n]*)\r?\nPage1:([^\r\n]*)",
-                        text, re.MULTILINE)
-    if not blocks:
-        raise ValueError("no complete Tsugaru 16-color palette dumps found")
     palettes = []
-    for block in blocks:
-        pages = []
-        for line in block:
-            colors = line.split()
-            if len(colors) != 16 or any(not re.fullmatch(r"[0-9A-Fa-f]{6}", c) for c in colors):
-                raise ValueError("invalid Tsugaru 16-color palette")
-            pages.append([tuple(bytes.fromhex(c)) for c in colors])
-        palettes.append(pages[page])
+    # Emulator logs can be large. Validate every header while streaming so
+    # a truncated dump cannot be silently skipped and shift frame alignment.
+    with path.open(encoding="utf-8", errors="replace") as stream:
+        for line in stream:
+            if line.rstrip("\r\n") != "16-Color Palette":
+                continue
+            pages = []
+            for index in range(2):
+                line = stream.readline().rstrip("\r\n")
+                prefix = f"Page{index}:"
+                if not line.startswith(prefix):
+                    raise ValueError("incomplete Tsugaru 16-color palette")
+                colors = line[len(prefix):].split()
+                if len(colors) != 16 or any(not re.fullmatch(r"[0-9A-Fa-f]{6}", c) for c in colors):
+                    raise ValueError("invalid Tsugaru 16-color palette")
+                pages.append([tuple(bytes.fromhex(c)) for c in colors])
+            palettes.append(pages[page])
+    if not palettes:
+        raise ValueError("no complete Tsugaru 16-color palette dumps found")
     return palettes
 
 

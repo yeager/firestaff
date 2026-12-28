@@ -511,3 +511,8 @@ for the original and 198.47/197.18/196.11 for Modern. The ceiling crop
 averages of different rendering styles. They identify remaining lighting
 and material differences and do not establish frame-by-frame parity.
 Keep the captures and comparison outside Git.
+
+Palette logs are read sequentially. Every `16-Color Palette` header must
+be followed by complete Page0 and Page1 lines. A truncated dump is rejected
+even if later dumps could make the total count appear correct. This keeps
+palette entries aligned with the declared frames.
