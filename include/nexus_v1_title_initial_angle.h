@@ -215,6 +215,17 @@ int nexus_v1_title_swtchr_open(const uint8_t *source, size_t source_size,
     uint32_t count, uint32_t table, uint32_t control, Nexus_V1_SwtchrObjectInvoke invoke,
     void *context, uint32_t *result);
 
+int nexus_v1_title_swtchr_open_native(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t count, uint32_t table, uint32_t control, Nexus_V1_SwtchrObjectInvoke invoke,
+    void *context, uint32_t *result);
+
+/* Execute the 002043E0 setup routing. Device operations and the non-null
+ * 00203678 path remain host calls. */
+int nexus_v1_title_swtchr_device_setup(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t control, Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result);
+
 /* Resolve the 00207BA0 slot dispatch to its source handler. */
 int nexus_v1_title_swtchr_slot_dispatch(const uint8_t *source, size_t source_size,
     const uint8_t *low_ram, size_t low_size, uint32_t index, uint32_t *target);

@@ -6852,8 +6852,14 @@ itself remains a host service.
 
 `nexus_v1_title_swtchr_open` composes 00203504 with work-table initialization
 and device enable. `nexus_v1_title_swtchr_start_boot_native` uses it at the
-cold entry. The host supplies the interrupt-mask vector, 00206F68 transfer
-and 002043E0 setup. The verifier compares the open path with retail SH-2
+cold entry. The host supplies the interrupt-mask vector and device services.
+The verifier compares the open path with retail SH-2
 execution and checks the composed boot and rollback with controlled device
 responses. The platform title bootstrap still needs the remaining setup
 and live device inputs before this path can replace its current entry.
+
+`nexus_v1_title_swtchr_device_setup` executes the 002043E0 routing and
+the null work-clear branch. The native open and boot paths now call it
+internally. The remaining host calls include 00206F40, 0020510E, 00204914,
+the non-null 00203678 path and 002035EC. Retail SH-2 comparisons cover
+both values of the device-state flag and the tested probe outcomes.

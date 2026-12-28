@@ -315,6 +315,67 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
         else:
             super().write(address, size, value)
 
+    def setup_device(self, control, probe, check, initialized):
+        self.r[4], self.pr, self.r[15] = control, 0xffffffff, 0x060ff080
+        pc = 0x002043e0
+        for _ in range(512):
+            if pc == 0xffffffff:
+                return self.r[0]
+            op = self.read(pc, 2)
+            n = (op >> 8) & 15
+            if op == 0x0029:  # MOVT R0
+                self.r[0] = int(self.t)
+                pc += 2
+            elif op & 0xf0ff == 0x600c:
+                self.r[n] &= 255
+                pc += 2
+            elif op >> 8 == 0x88:
+                self.t = self.r[0] == signed(op & 255, 8) & 0xffffffff
+                pc += 2
+            elif op >> 8 in (0x89, 0x8b, 0x8d, 0x8f):
+                high = op >> 8
+                taken = self.t if high in (0x89, 0x8d) else not self.t
+                target = pc + 4 + signed(op & 255, 8)*2 if taken else pc + (4 if high in (0x8d, 0x8f) else 2)
+                if high in (0x8d, 0x8f):
+                    self.plain(pc + 2)
+                pc = target
+            elif op >> 12 in (10, 11) or op & 0xf0ff in (0x400b, 0x402b):
+                direct = op >> 12 in (10, 11)
+                target = pc + 4 + signed(op & 4095, 12)*2 if direct else self.r[n]
+                tail = op & 0xf0ff == 0x402b
+                if op >> 12 == 11 or op & 0xf0ff == 0x400b:
+                    self.pr = pc + 4
+                self.plain(pc + 2)
+                if op >> 12 == 10:
+                    pc = target
+                    continue
+                if target == 0x00203678 and not self.r[4]:
+                    nested = SwtchrStatusMachine(self.low, self.high)
+                    self.r[0] = nested.clear_work()
+                    self.low, self.high = nested.low, nested.high
+                    self.calls.extend(nested.calls)
+                elif target == 0x00204660:
+                    nested = SwtchrStatusMachine(self.low, self.high)
+                    self.r[0] = nested.check_status(self.r[4])
+                    self.low, self.high = nested.low, nested.high
+                    self.calls.extend(nested.calls)
+                elif target in (0x00206f40, 0x0020510e, 0x00204914, 0x002035ec, 0x00203678):
+                    arg = 0xffffffff if target == 0x0020510e else self.r[4]
+                    self.calls.append((target, arg, self.r[5] if target == 0x002035ec else 0))
+                    self.r[0] = (probe if target == 0x0020510e else check if target == 0x00204914
+                                 else initialized if target == 0x002035ec else 0)
+                else:
+                    raise ValueError(f"Unexpected SWTCHR setup call {target:x}")
+                pc = self.pr if tail else pc + 4
+            elif op == 0x000b:
+                target = self.pr
+                self.plain(pc + 2)
+                pc = target
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR device setup budget exceeded")
+
     def open_device(self, count, table, control, transfer, setup):
         self.r[4:7] = [count, table, control]
         self.pr, self.r[15] = 0xffffffff, 0x060ff080
@@ -1933,6 +1994,14 @@ def main():
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t count,uint32_t table,uint32_t control,'
             'Nexus_V1_SwtchrObjectInvoke cb,void *ctx,uint32_t *r) {'
             'return nexus_v1_title_swtchr_open(s,n,h,hs,l,ls,count,table,control,cb,ctx,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_open_native(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t count,uint32_t table,uint32_t control,'
+            'Nexus_V1_SwtchrObjectInvoke cb,void *ctx,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_open_native(s,n,h,hs,l,ls,count,table,control,cb,ctx,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_setup(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t control,Nexus_V1_SwtchrObjectInvoke cb,'
+            'void *ctx,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_device_setup(s,n,h,hs,l,ls,control,cb,ctx,r); }\n'
             '__attribute__((visibility("default"))) int boot_header(const uint8_t *s,size_t n,'
             'uint8_t *l,size_t z) { return nexus_v1_title_low_boot_header(s,n,l,z); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
@@ -4087,10 +4156,13 @@ def main():
             print("PASS: SWTCHR open and device setup against retail SH-2")
             native_boot = lib.swtchr_boot_native
             native_boot.argtypes = boot_start.argtypes
-            for mode in (0, 1):
+            native_open = lib.swtchr_open_native
+            native_open.argtypes = open_fn.argtypes
+            for mode, flag in ((0, 0), (1, 0), (0, 1), (1, 1)):
                 seed, high_case = bytearray(before), bytearray(high_seed)
                 seed[0x10:0x10+len(swtchr)] = swtchr
                 high_case[0x344:0x348] = (0x060007c0).to_bytes(4, "big")
+                high_case[0xccc] = flag
                 samples = (ctypes.c_uint16 * 4)(0, 0, 0, 0)
                 frame = bytes(4) + (1).to_bytes(4, "big")
                 def run_boot(native, reject):
@@ -4103,17 +4175,17 @@ def main():
                     def device_call(_ctx, event, _packet, _hp, lp, result):
                         call = event.contents
                         calls.append((call.target, call.r4, call.r5))
-                        if call.target == 0x002043e0:
+                        if call.target == 0x00203678:
                             base = int.from_bytes(ctypes.string_at(lp + 0x961c, 4), "big") - 0x00200000
                             for offset, value in ((0x98, 0), (0xa0, 0x00290000), (0xb8, 0)):
                                 ctypes.memmove(lp + base + offset, value.to_bytes(4, "big"), 4)
-                        result[0] = 1 if call.target == 0x002043e0 else 0
+                        result[0] = 1 if call.target in (0x00204914, 0x002035ec) else 0
                         return int(not (reject and call.target == 0x00206f68))
                     @object_invoke_type
                     def delegated(_ctx, event, packet, hp, lp, result):
                         call = event.contents
                         if call.target == 0x00203504:
-                            return open_fn(swtchr, len(swtchr), open_high, len(open_high), lp, len(seed),
+                            return native_open(swtchr, len(swtchr), open_high, len(open_high), lp, len(seed),
                                 call.r4, call.r5, call.r6, device_call, None, result)
                         return device_call(_ctx, event, packet, hp, lp, result)
                     next_call = SwtchrCall(0xabcdef01, 0, 0, 0)
@@ -4123,7 +4195,7 @@ def main():
                     return ok, bytes(ram), bytes(hr), bytes(fr), bytes(next_call), calls
                 actual, expected = run_boot(True, False), run_boot(False, False)
                 if actual != expected or not actual[0] or [c[0] for c in actual[-1]][:3] != [
-                        0x060007c0, 0x00206f68, 0x002043e0]:
+                        0x060007c0, 0x00206f68, 0x00206f40 if flag else 0x00204914]:
                     diff = [(i, a, b) for i, (a, b) in enumerate(zip(actual[1], expected[1])) if a != b][:24]
                     raise ValueError(f"SWTCHR native cold boot differs: {mode}, {actual[0]}/{expected[0]} "
                         f"{actual[4]}/{expected[4]} {diff} frame {actual[3].hex()}/{expected[3].hex()} "
@@ -4133,6 +4205,39 @@ def main():
                 if rejected[0] or rejected[1:4] != (bytes(seed), bytes(high_case), frame):
                     raise ValueError("SWTCHR native boot published rejected state")
             print("PASS: SWTCHR native cold open composition and rollback")
+            setup_fn = lib.swtchr_setup
+            setup_fn.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, object_invoke_type, ctypes.c_void_p,
+                ctypes.POINTER(ctypes.c_uint32)]
+            for flag in (0, 1, 2):
+                for control in (0, 0x002012c8):
+                    for probe, check, initialized in ((0, 1, 1), (0xfffffff8, 0, 0), (1, 0, 0xfffffff9)):
+                        seed, high_case = bytearray(before), bytearray(high_seed)
+                        seed[0x10:0x10+len(swtchr)] = swtchr
+                        seed[0x961c:0x9620] = (0x00280000).to_bytes(4, "big")
+                        seed[0x963c:0x9640] = bytes(4)
+                        seed[0x800b8:0x800bc] = bytes(4)
+                        high_case[0xccc] = flag
+                        high_case[0xcce:0xcd0] = bytes.fromhex("1234")
+                        machine = SwtchrStatusMachine(seed, high_case)
+                        expected = machine.setup_device(control, probe, check, initialized)
+                        ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                        hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                        calls = []
+                        @object_invoke_type
+                        def setup_call(_ctx, event, _packet, _hp, _lp, result):
+                            call = event.contents
+                            calls.append((call.target, call.r4, call.r5 if call.target == 0x002035ec else 0))
+                            result[0] = (probe if call.target == 0x0020510e else check if call.target == 0x00204914
+                                         else initialized if call.target == 0x002035ec else 0)
+                            return 1
+                        result = ctypes.c_uint32()
+                        if (not setup_fn(swtchr, len(swtchr), hr, len(hr), ram, len(ram), control,
+                                setup_call, None, ctypes.byref(result)) or result.value != expected or
+                            bytes(ram) != machine.low or bytes(hr) != machine.high or calls != machine.calls):
+                            raise ValueError(f"SWTCHR setup differs: {flag}, {control:x}, {probe:x} "
+                                f"{result.value:x}/{expected:x} {calls}/{machine.calls}")
+            print("PASS: SWTCHR device setup routing against retail SH-2")
         if args.boot:
             boot = args.boot.read_bytes()
             if hashlib.sha256(boot).hexdigest() != "8a026f155af27cfd43a33b29f7da5b75ee7b09b2c4f016fc3be1ebb4787d20b6":
