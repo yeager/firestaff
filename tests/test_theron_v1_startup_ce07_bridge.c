@@ -1,3 +1,4 @@
+#include "theron_v1_startup_low_us_4b64.h"
 #include "theron_v1_startup_low_us_4b45_bitmap.h"
 #include "theron_v1_scene_jp_bios_glyph.h"
 #include "theron_v1_native_scene_main_gate.h"
@@ -3366,6 +3367,18 @@ static void check_us_second_clip(const uint8_t *raw,size_t len,const char *md5,
     assert(cpu.pc==0xb964);
     ram[0x1e1]^=1; cpu.pc=0xb962;
     assert(!theron_v1_startup_low_us_4b45_bitmap_scan_step(&bus,&cpu,&cycles));
+    /* The alternate zero-size bitmap resumes the sprite loop at $4B64. */
+    memset(ram,0,sizeof ram);
+    memcpy(ram+0x1e2,outer,sizeof outer);
+    cpu=(TheronV1ColdCpu){.pc=0x4b64,.sp=0xe4,.p=0};
+    ram[0x1e6]^=1;
+    assert(!theron_v1_startup_low_us_4b64_step(&bus,&cpu,&cycles));
+    ram[0x1e6]^=1;
+    steps=0;
+    while(cpu.pc!=0x4ba7 && steps++<20)
+        assert(theron_v1_startup_low_us_4b64_step(&bus,&cpu,&cycles) && cycles);
+    assert(cpu.pc==0x4ba7 && cpu.sp==0xe3 && ram[0x1e5]==0x4b &&
+        ram[0x1e4]==0x74 && cpu.y==0x4a && cpu.a==7);
     /* $C1FD jumps to $59A5 with the original caller frame on the stack. */
     memset(ram,0,sizeof ram);
     memcpy(ram+0x1e2,outer,sizeof outer);

@@ -2329,6 +2329,22 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             if (cpu->sp!=0xe9u) goto fault;
             g->scene_phase=54u;
         }
+        /* The initializer's $C2D5 pose call returns to the same command
+         * branch, but retains its own outer frame. Resume phase 82 only
+         * after the far trampoline has restored bank $6E. */
+        if (jp && !g->pose_far.phase && g->pose_far.caller==0xc2d5u &&
+            g->scene_init_active && g->scene_init_subphase==15u &&
+            g->scene_command_reference_active && cpu->pc==0xc2dau) {
+            static const uint8_t frame[]={
+                0x4d,0xc1,0x77,0x45,0x21,0x46,0x69,0x89,0x5d,0x09,0x42,0x3f,0x40
+            };
+            uint8_t v;
+            if (cpu->sp!=0xf2u || t->host->bus.mpr[6]!=0x6eu) goto fault;
+            for (unsigned i=0;i<sizeof frame;i++)
+                if (!theron_v1_scene_cold_bus_read(&t->host->bus,
+                        (uint16_t)(0x21f3u+i),&v) || v!=frame[i]) goto fault;
+            g->scene_phase=82u;
+        }
         if (!g->pose_far.phase && g->pose_far.caller==0x5d5cu) {
             if (!jp || cpu->pc!=0x5d61u || cpu->sp!=0xf0u) goto fault;
             g->scene_phase=80u;

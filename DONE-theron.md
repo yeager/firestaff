@@ -1,5 +1,11 @@
 ## 2026-12-28 — verify Modern input and regional continuations
 
+## 2026-12-28 — verify regional sprite handoffs
+
+The JP pose trampoline and US bitmap return pass focused tests and native
+debug checks. Strict original-media replay remains partial at JP $DC2B
+(frame 3385) and US $4BA7 (frame 3147), with zero position changes.
+
 ## 2026-12-28 — verify regional pose and bitmap continuations
 
 The JP scene attribute path and US bitmap scan and return continuations pass

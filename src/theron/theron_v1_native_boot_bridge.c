@@ -111,6 +111,7 @@
 #include "theron_v1_startup_low_us_4b33.h"
 #include "theron_v1_startup_low_us_4b45.h"
 #include "theron_v1_startup_low_us_4b45_bitmap.h"
+#include "theron_v1_startup_low_us_4b64.h"
 #include "theron_v1_startup_low_us_bb4b.h"
 #include "theron_v1_startup_low_us_c12c.h"
 #include "theron_v1_startup_low_us_c12c_restore.h"
@@ -7390,6 +7391,30 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The alternate bitmap returns to the sprite loop without a JSR.
+         * Its saved X and outer return distinguish it from other $4Bxx code. */
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            !b->startup_far_source.jp && b->startup_low_us_resume &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master) {
+            uint16_t pc=h->cpu.pc;
+            bool loop=pc==0x4b5fu || pc==0x4b61u || pc==0x4b62u ||
+                pc==0x4b64u || pc==0x4b65u || pc==0x4b68u ||
+                pc==0x4b6au || pc==0x4b6du || pc==0x4b6fu ||
+                pc==0x4b71u || pc==0x4b73u;
+            bool before=pc==0x4b5fu || pc==0x4b61u ||
+                        pc==0x4b62u || pc==0x4b64u;
+            if (loop && h->cpu.sp==(before?0xe4u:0xe5u) &&
+                lub_eq(&h->bus,0x21e5u,0xffu) &&
+                theron_v1_startup_low_us_4b45_bank_frame(&h->bus)) {
+                unsigned cycles=0; uint8_t prior=h->cpu.p;
+                if (!theron_v1_startup_low_us_4b64_step(&h->bus,&h->cpu,&cycles) ||
+                    !cycles) return boundary(b,0);
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+        }
         if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
             !b->startup_far_source.jp && b->startup_low_us_resume &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
@@ -7426,7 +7451,9 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 (lub_wait_bitmap_helper_owns(pc) && (caller || body)) ||
                 (body && ((pc>=0xb92cu && pc<=0xb9dcu) ||
                           (pc>=0xb9deu && pc<=0xba11u))) ||
-                (pc>=0x59a5u && pc<=0x59b8u && body));
+                (pc>=0x59a5u && pc<=0x59b8u &&
+                    (body || lub_word(&h->bus,0x2003u,0x4b64u) ||
+                             lub_word(&h->bus,0x2003u,0x4b5fu))));
             if (owned) {
                 unsigned ratio=b->speed==THERON_CPU_CLOCK_HIGH?3u:12u;
                 unsigned cycles=0; uint8_t prior=h->cpu.p; bool ok=false;
