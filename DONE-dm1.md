@@ -88,6 +88,9 @@ five ticks and the final idle frame shows the name again.
 A second run matched four complete champion rows and two Hall
 frames when opening inventory before and after damage. The large
 indicator appears only when the inventory is open as damage lands.
+With the recorded DOS random state set before F0280, a third run
+matched both recruitment draws, four full inventory screens including
+food and water, and two full Hall frames. Normal seeding is unchanged.
 The inscription at (8,4,S) uses
 the English PC34 wall crop and placement from M712 and C735.
 All 64,000 pixels matched in each frame. The route starts with native

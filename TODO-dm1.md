@@ -14,9 +14,10 @@ the 2848×800 HDR side limit.
 ## PC34 Hall input replay
 
 Extend the [Hall mouse replay](docs/parity/DM1_PC34_DOSBOX_HALL.md)
-to entrance timing and cursor motion. Compare F0280 food and water
-draws with the DOS run before testing the full inventory screen.
-The inventory captures still differ by 80 food and water bar pixels.
+to entrance timing and cursor motion. Trace the two tick-zero RNG
+advances and the draw per successful step in DOS. Check the full
+inventory from a recorded start clock without synchronizing G0349
+at the mirror. Native startup currently uses a fixed seed.
 
 ## PC34 Lord Chaos
 

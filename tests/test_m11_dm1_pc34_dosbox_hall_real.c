@@ -6,6 +6,7 @@
 #include "render_sdl_m11.h"
 
 #include <errno.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -188,10 +189,45 @@ static int click_at(int x, int y)
     return drain_click();
 }
 
-/* Second DOSBox-X session. No recovery wait before the first backward
+enum HallReplay { MAIN_ROUTE, INVENTORY_HUD, CONTROLLED_CLOCK, REPLAY_COUNT };
+
+/* Third DOSBox-X session. Reconstruct the observed G0349 immediately
+ * before F0280. Native startup and walking consume a different sequence. */
+static int sync_mirror_rng(void)
+{
+    /* STARTUP1.C, IBMIO.C F8132 and BASE.C F0027. DOS DX was 23s + 30/100s.
+     * Two draws at tick zero, then 24 successful steps before the mirror. */
+    uint32_t seed = UINT32_C(31459) * ((23u << 8) | 30u);
+    for (int i = 0; i < 2 + 24; ++i)
+        seed = seed * UINT32_C(0xbb40e62d) + 11u;
+    if (seed != UINT32_C(524288380)) return 0;
+    view.world.masterRng.seed = seed;
+    return 1;
+}
+
+static int check_clock_inventory(void)
+{
+    const struct ChampionState_Compat *hero = &view.world.party.champions[0];
+    const char *portrait = "4fd9e6028b9c8e1031eeb868317dd4ce";
+    if (hero->food != 1666 || hero->water != 1547 ||
+        !check_rgb(200, portrait) || !advance_to(279) || !check_rgb(200, portrait) ||
+        !advance_to(280) || !click_at(214, 40) || !advance_to(285) ||
+        view.inventoryPanelActive || !check_rgb(200, "10b72a0f4e1469d2d1345d8a5434f78d"))
+        return 0;
+    if (!advance_to(286) || !click_at(277, 157) || hero->hp.current != 47 ||
+        !click_at(55, 14) || !advance_to(288) || !view.inventoryPanelActive ||
+        hero->hp.current != 46 || hero->stamina.current != 646 ||
+        !check_rgb(200, "0fcb849ad6fbcd628ddf41dcc0da42a9") ||
+        !advance_to(295) || !check_rgb(200, "05bb52227fa133325cadf045608ef930"))
+        return 0;
+    puts("PC34 controlled F0280 matched four full inventories and two Hall frames");
+    return 1;
+}
+
+/* Second and third DOSBox-X sessions. No recovery wait before the first backward
  * step. Opening the inventory after F0320 replaces C015 with the portrait.
  * Opening it while damage is pending lets F0320 draw C016 instead. */
-static int replay_inventory_hits(void)
+static int replay_inventory_hits(enum HallReplay branch)
 {
     static const char *portrait = "6393c15e1ffabe2a0dbdada348c8b88e";
     const struct ChampionState_Compat *hero = &view.world.party.champions[0];
@@ -202,8 +238,10 @@ static int replay_inventory_hits(void)
 
     if (!advance_to(270) || !click_at(277, 157) || !advance_to(271) ||
         hero->hp.current != 47 || !view.championDamageTimer[0] ||
-        !click_at(55, 14) || !advance_to(273) || !view.inventoryPanelActive ||
-        !check_rgb(33, portrait) || !advance_to(279) || !check_rgb(33, portrait))
+        !click_at(55, 14) || !advance_to(273) || !view.inventoryPanelActive)
+        return 0;
+    if (branch == CONTROLLED_CLOCK) return check_clock_inventory();
+    if (!check_rgb(33, portrait) || !advance_to(279) || !check_rgb(33, portrait))
         return 0;
     if (!advance_to(295) || !click_at(214, 40) || !advance_to(300) ||
         view.inventoryPanelActive || !check_rgb(200, "40db0a8d7f993f2e942a0851ac75d013"))
@@ -219,7 +257,7 @@ static int replay_inventory_hits(void)
     return 1;
 }
 
-static int replay_clicks(int inventoryBranch)
+static int replay_clicks(enum HallReplay branch)
 {
     static const int point[][2] = {
         [HALL_FORWARD] = {277,135}, [HALL_BACKWARD] = {277,157},
@@ -229,7 +267,7 @@ static int replay_clicks(int inventoryBranch)
     };
     if (!check_pose(0)) return 0;
     for (size_t step = 1; step < sizeof(route) / sizeof(route[0]); ++step) {
-        if (inventoryBranch && step == 39) return replay_inventory_hits();
+        if (branch != MAIN_ROUTE && step == 39) return replay_inventory_hits(branch);
         if (route[step].click == HALL_WAIT) {
             if (!advance_to(iaidoTiming[step - MIRROR_STEP].settled) ||
                 !check_pose(step)) return 0;
@@ -244,7 +282,15 @@ static int replay_clicks(int inventoryBranch)
             fprintf(stderr, "PC34 Hall damage persisted beyond T+5\n");
             return 0;
         }
+        const int sync = branch == CONTROLLED_CLOCK && step == MIRROR_STEP;
+        if (sync && !sync_mirror_rng()) return 0;
         if (!click_at(x, y)) return 0;
+        if (sync && (view.world.masterRng.seed != UINT32_C(3733729750) ||
+                     view.world.party.champions[0].food != 1670 ||
+                     view.world.party.champions[0].water != 1549)) {
+            fprintf(stderr, "PC34 F0280 food/water draws differ from DOSBox-X\n");
+            return 0;
+        }
         if (step >= MIRROR_STEP &&
             !advance_to(iaidoTiming[step - MIRROR_STEP].settled)) return 0;
         if (!check_pose(step)) return 0;
@@ -281,7 +327,7 @@ int main(void)
             ok = M11_GameView_HandleInput(&view, turn) != M11_GAME_INPUT_IGNORED &&
                  check_pose(step);
         }
-        for (int branch = 0; ok && branch < 2; ++branch) {
+        for (enum HallReplay branch = MAIN_ROUTE; ok && branch < REPLAY_COUNT; ++branch) {
             M11_GameView_Shutdown(&view);
             M11_GameView_Init(&view);
             ok = M11_GameView_StartDm1(&view, archive);
