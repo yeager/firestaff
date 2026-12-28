@@ -23166,7 +23166,7 @@ static void m11_csb_fmtowns_utility_save_game(M11_GameViewState *state)
                 ? CSB_FMTOWNS_SWITCH_JAPANESE : CSB_FMTOWNS_SWITCH_ENGLISH,
             &game) &&
         csb_v1_fmtowns_game_load_startup_state(&game, &startup) &&
-        csb_v1_fmtowns_game_apply_startup_state(
+        csb_v1_fmtowns_game_apply_startup_state_private(
             &startup, &save_profile.runtime) &&
         csb_v1_runtime_set_party_state(
             &save_profile.runtime, &state->csbFmtownsUtilityParty) == 0 &&
@@ -91375,7 +91375,9 @@ static void m11_draw_v1_leader_hand_object_name(const M11_GameViewState* state,
             (M11_Font_ResolvedGraphicIndex(&state->originalFont) !=
                  M11_FONT_GRAPHIC_INDEX_PC34 &&
              M11_Font_ResolvedGraphicIndex(&state->originalFont) !=
-                 M11_FONT_GRAPHIC_INDEX_LEGACY)) return;
+                 M11_FONT_GRAPHIC_INDEX_LEGACY &&
+             !(profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA &&
+               M11_Font_ResolvedGraphicIndex(&state->originalFont) == 695))) return;
         /* F0768 pads F31E to C014 (14) characters. F31J does not
          * pad; F0035 already cleared the entire field. */
         for (size_t i = 0u; i < (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN &&

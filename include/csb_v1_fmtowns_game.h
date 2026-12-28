@@ -561,6 +561,11 @@ int csb_v1_fmtowns_game_start_new_dungeon(CSB_V1_BootProfile *profile);
 int csb_v1_fmtowns_game_apply_startup_state(
     CSB_V1_FmtownsStartupState *state, CSB_V1_RuntimeProfile *runtime);
 
+/* Transfer to a detached runtime without publishing or releasing the live
+ * dungeon. The caller owns and must free the resulting dungeon. */
+int csb_v1_fmtowns_game_apply_startup_state_private(
+    CSB_V1_FmtownsStartupState *state, CSB_V1_RuntimeProfile *runtime);
+
 /* F0435 user-save admission and state transfer.  The file has no expected
  * retail hash: each real save differs.  All five native checksums, format,
  * platform, dungeon identity, exact part extent and portrait extent must

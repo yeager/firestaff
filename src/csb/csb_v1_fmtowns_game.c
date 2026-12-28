@@ -1860,14 +1860,18 @@ int csb_v1_fmtowns_game_start_new_dungeon(CSB_V1_BootProfile *profile)
     return result == 0;
 }
 
-int csb_v1_fmtowns_game_apply_startup_state(
-    CSB_V1_FmtownsStartupState *state, CSB_V1_RuntimeProfile *runtime)
+static int csb_v1_fmtowns_game_apply_startup_state_internal(
+    CSB_V1_FmtownsStartupState *state, CSB_V1_RuntimeProfile *runtime,
+    int publish_dungeon)
 {
     CSB_V1_DungeonData *new_dungeon;
     CSB_V1_DungeonData *old_dungeon;
     uint16_t slot;
 
-    if (!state || !runtime || !state->valid || !state->dungeon.raw_data ||
+    if (!state || !runtime ||
+        (!publish_dungeon && runtime->dungeon_handle &&
+         runtime->dungeon_handle == csb_v1_dungeon_get_current()) ||
+        !state->valid || !state->dungeon.raw_data ||
         state->party_map_index < 0 ||
         state->party_map_index >= state->dungeon.level_count ||
         state->active_group_resolved_count != state->active_group_count ||
@@ -1964,13 +1968,27 @@ int csb_v1_fmtowns_game_apply_startup_state(
         memcpy(target->aspect, raw + 12u, sizeof(target->aspect));
         ++runtime->active_group_state_count;
     }
-    csb_v1_dungeon_set_current(new_dungeon);
-    csb_v1_dungeon_set_current_level(runtime->current_level);
+    if (publish_dungeon) {
+        csb_v1_dungeon_set_current(new_dungeon);
+        csb_v1_dungeon_set_current_level(runtime->current_level);
+    }
     if (old_dungeon) {
         csb_v1_dungeon_free(old_dungeon);
         free(old_dungeon);
     }
     return 1;
+}
+
+int csb_v1_fmtowns_game_apply_startup_state(
+    CSB_V1_FmtownsStartupState *state, CSB_V1_RuntimeProfile *runtime)
+{
+    return csb_v1_fmtowns_game_apply_startup_state_internal(state, runtime, 1);
+}
+
+int csb_v1_fmtowns_game_apply_startup_state_private(
+    CSB_V1_FmtownsStartupState *state, CSB_V1_RuntimeProfile *runtime)
+{
+    return csb_v1_fmtowns_game_apply_startup_state_internal(state, runtime, 0);
 }
 
 static int csb_v1_fmtowns_game_startup_mini_save_parts_open(

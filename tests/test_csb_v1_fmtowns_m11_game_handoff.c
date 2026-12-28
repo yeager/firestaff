@@ -1343,7 +1343,7 @@ static int f31_check_leader_hand_name(M11_GameViewState *view)
     CSB_V1_RuntimeProfile *runtime;
     uint16_t thing, old_thing;
     char old_name[CSB_V1_OBJECT_NAME_MAX_CHARS + 1];
-    int icon, old_eye, wrong = 0, top;
+    int icon, old_eye, wrong = 0, top, japanese_top = 0;
     if (!view || !view->originalFontAvailable || !view->csbBootProfile) return 0;
     profile = (CSB_V1_BootProfile *)view->csbBootProfile;
     runtime = &profile->runtime;
@@ -1363,6 +1363,7 @@ static int f31_check_leader_hand_name(M11_GameViewState *view)
                 profile->fmtowns_layout696_bytes,
                 profile->fmtowns_layout696_size, 0, &geometry)) return 0;
         top = geometry.clear_y;
+        japanese_top = geometry.japanese_y;
     }
     /* The HUD rebuilds its mirror from the CSB runtime receipt. Inject the
      * label into its source table and select a real dungeon Thing, then
@@ -1396,8 +1397,9 @@ static int f31_check_leader_hand_name(M11_GameViewState *view)
             CSB_V1_VARIANT_FMTOWNS_JA && getenv("FIRESTAFF_FMTOWNS_FONT_ROM")) {
         uint8_t glyph[32], glyph_width, glyph_height;
         size_t glyph_size;
-        /* Inject one SJIS glyph to check the F0635-clipped F0644 baseline.
-         * This is a presentation probe, not a naturally held object. */
+        /* F0635 clips against C016's 87x16 parent, not the six-pixel
+         * Latin cell. F0644 places the 16px glyph at the resolved bottom
+         * minus 15. This is a presentation probe. */
         strcpy(runtime->object_names[icon], "\x82\xc7");
         memset(frame, 0x5a, sizeof(frame));
         f31_draw_source_frame(view, frame, 320, 200);
@@ -1408,7 +1410,7 @@ static int f31_check_leader_hand_name(M11_GameViewState *view)
         else for (int y = 0; y < 16; ++y)
             for (int x = 0; x < 16; ++x) {
                 int ink = glyph[y * 2 + x / 8] & (0x80u >> (x & 7));
-                if (frame[(top + 6 - 16 + y) * 320 + 233 + x] != (ink ? 4u : 0u))
+                if (frame[(japanese_top + y) * 320 + 233 + x] != (ink ? 4u : 0u))
                     ++wrong;
             }
         /* The Japanese glyph extends above C017, but the rest of the
@@ -4524,6 +4526,36 @@ static void f31_check_levelup_mana_cap(CSB_V1_BootProfile *profile)
     free(copy);
 }
 
+/* F7001's private MINI runtime must never replace the live F31 dungeon.
+ * Loading and releasing this independent candidate exercises both ownership
+ * transfers with actual source media. */
+static void check_f31_private_startup(M11_GameViewState *view)
+{
+    CSB_V1_FmtownsStartupState *startup = calloc(1u, sizeof(*startup));
+    CSB_V1_RuntimeProfile *runtime = calloc(1u, sizeof(*runtime));
+    const CSB_V1_DungeonData *live = csb_v1_dungeon_get_current();
+    const uint8_t *raw = live ? live->raw_data : NULL;
+    int level = csb_v1_dungeon_get_current_level();
+    int loaded = startup && runtime && live && raw &&
+        csb_v1_fmtowns_game_load_startup_state(
+            &view->csbFmtownsGameHandoffReceipt, startup);
+    int applied = loaded &&
+        csb_v1_fmtowns_game_apply_startup_state_private(startup, runtime);
+    CHECK(applied && runtime->dungeon_handle && runtime->dungeon_handle != live &&
+              csb_v1_dungeon_get_current() == live && live->raw_data == raw &&
+              csb_v1_dungeon_get_current_level() == level,
+          "F31 private startup preserves the live dungeon and level");
+    if (runtime && runtime->dungeon_handle) {
+        csb_v1_dungeon_free(runtime->dungeon_handle);
+        free(runtime->dungeon_handle);
+    }
+    if (startup) csb_v1_fmtowns_game_startup_state_free(startup);
+    CHECK(csb_v1_dungeon_get_current() == live && (!live || live->raw_data == raw),
+          "F31 private startup cleanup preserves the live dungeon");
+    free(runtime);
+    free(startup);
+}
+
 /* Focused original-media route. This bypasses unrelated Utility, audio and
  * save-corpus fixtures in the larger handoff test. */
 static int test_f31_new_game_route(void)
@@ -4589,6 +4621,7 @@ static int test_f31_new_game_route(void)
         view->world.party.mapIndex == 0 && view->world.party.mapX == 9 &&
         view->world.party.mapY == 0 && view->world.party.championCount == 0;
     CHECK(ready, "F31 C200 starts the original dungeon with an empty party");
+    if (ready) check_f31_private_startup(view);
     if (!ready) goto done;
 
     /* F31J Tsugaru: eight forward, strafe left, turn right twice.
@@ -6087,6 +6120,10 @@ int main(int argc, char **argv)
                               pixels[228u * 640u] == 0u &&
                               pixels[300u * 640u + 10u] == 0u,
                           "F31J F7040 clears statistics and draws admitted skill levels");
+                    /* Each renderer has its own destination ownership.
+                     * F7040 clears the statistics rectangle, including (10,300). */
+                    if (pixels) memset(pixels, 0xaa,
+                                       CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
                     CSB_V1_FmtownsUtilityVitalsReceipt labels;
                     CHECK(csb_v1_fmtowns_utility_vitals_open(&utility_handoff, &labels) &&
                               labels.valid && labels.source_fnv1a == 0x6ded403bu,
@@ -6232,7 +6269,9 @@ int main(int argc, char **argv)
                           CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &drawn) &&
                           drawn.valid && drawn.pixel_fnv1a != loading_hash &&
                           pixels[190u * 640u + 400u] == 12u &&
-                          pixels[252u * 640u + 160u] == 2u &&
+                          /* F7030's inner line is black; the light-gray
+                           * fill lies outside it at the expanded edges. */
+                          pixels[252u * 640u + 160u] == 0u &&
                           pixels[248u * 640u + 156u] == 2u &&
                           pixels[248u * 640u + 479u] == 2u &&
                           pixels[291u * 640u + 156u] == 2u &&
@@ -7988,10 +8027,20 @@ int main(int argc, char **argv)
                                 CHECK(result == M11_GAME_INPUT_REDRAW &&
                                           view.csbFmtownsUtilitySaveDialogActive,
                                       "F31J F7001 opens before GAME");
-                                result = M11_GameView_HandlePointerButton(
-                                    &view, 224, 224, DM1_V1_MOUSE_MASK_LEFT_PC34);
-                                (void)M11_GameView_TickSessionTimerMs(&view, 84u);
-                                (void)M11_GameView_AdvanceIdleTick(&view);
+                                {
+                                    const CSB_V1_DungeonData *live =
+                                        csb_v1_dungeon_get_current();
+                                    const uint8_t *raw = live ? live->raw_data : NULL;
+                                    int level = csb_v1_dungeon_get_current_level();
+                                    result = M11_GameView_HandlePointerButton(
+                                        &view, 224, 224, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                                    (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                                    (void)M11_GameView_AdvanceIdleTick(&view);
+                                    CHECK(csb_v1_dungeon_get_current() == live &&
+                                              (!live || live->raw_data == raw) &&
+                                              csb_v1_dungeon_get_current_level() == level,
+                                          "F31J F7001 GAME preserves the live dungeon owner");
+                                }
                                 CHECK(result == M11_GAME_INPUT_REDRAW &&
                                           !view.csbFmtownsUtilitySaveDialogActive &&
                                           strcmp(view.lastOutcome, "GAME SAVED") == 0,
@@ -8029,7 +8078,7 @@ int main(int argc, char **argv)
                         if (ready) {
                             snprintf(root, sizeof(root), "%s/data", dir);
                             snprintf(portraits, sizeof(portraits), "%s/portraits", dir);
-                            snprintf(path, sizeof(path), "%s/TESTNAME.CMP", portraits);
+                            snprintf(path, sizeof(path), "%s/TESTNAM.CMP", portraits);
                             ready = test_set_env("FIRESTAFF_ORIGINALS_DIR", root);
                             CHECK(ready, "F31J portrait test selects its private medium");
                             if (ready) {
@@ -8037,7 +8086,7 @@ int main(int argc, char **argv)
                                        sizeof(original_name));
                                 memset(view.csbFmtownsUtilityParty.Champions[0].Name, 0,
                                        sizeof(original_name));
-                                memcpy(view.csbFmtownsUtilityParty.Champions[0].Name, "TESTNAME", 8u);
+                                memcpy(view.csbFmtownsUtilityParty.Champions[0].Name, "TESTNAM", 7u);
                                 csb_v1_fmtowns_utility_cmp_header_init(
                                     1u, 8u, &view.csbFmtownsUtilityCmpHeader);
                                 view.csbFmtownsUtilitySelectedChampion = 0u;
@@ -8725,6 +8774,7 @@ int main(int argc, char **argv)
                   view.world.party.mapX == 9 && view.world.party.mapY == 0 &&
                   view.world.party.championCount == 0,
               "F31 C200 starts the original dungeon with an empty party");
+            check_f31_private_startup(&view);
 
         /* The remaining tests exercise the retail MINI's HALK, active
          * groups and map-4 state. Install it explicitly through F0435's
