@@ -13421,26 +13421,36 @@ static int csb_reserve_fixed_drop(void *opaque,
     return ctx->thing != 0xFFFFu;
 }
 
+/* GROUP.C F0186/F0188 place objects from outside the square.
+ * MOVESENS.C F0267 resolves pits, stairs and teleporters before F0276
+ * adds the object. Intermediate squares never receive an arrival. */
+static int csb_v1_runtime_place_group_drop(
+    CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
+    uint16_t thing, int level, int x, int y)
+{
+    (void)csb_v1_runtime_resolve_object_transit_chain(
+        profile, dungeon, -1, &level, &x, &y, &thing, 0, 0);
+    if (csb_v1_dungeon_get_raw_square(dungeon, level, x, y) < 0 ||
+        !csb_v1_runtime_append_thing_to_square_tail(dungeon, thing, level, x, y))
+        return 0;
+    return csb_v1_runtime_process_object_floor_sensors_at(
+        profile, dungeon, thing, level, x, y, 1);
+}
+
 static void csb_publish_fixed_drop(void *opaque,
     const struct DM1FixedPossessionDrop_Compat *drop)
 {
     struct CsbFixedDropContext *ctx = opaque;
     uint16_t thing = (uint16_t)((ctx->thing & 0x3FFFu) | ((unsigned)drop->cell << 14));
     int level = ctx->level, x = ctx->map_x, y = ctx->map_y;
-    if (!csb_v1_runtime_append_thing_to_square_tail(
-            ctx->dungeon, thing, level, x, y)) {
+    if (!csb_v1_runtime_place_group_drop(
+            ctx->profile, ctx->dungeon, thing, level, x, y)) {
         int type, size;
         uint8_t *record = csb_v1_runtime_mutable_thing_record(ctx->dungeon, thing, &type, &size);
         if (record && size >= 2) csb_v1_runtime_write_u16(record, 0xFFFFu);
         ctx->failed = 1; /* F0190 caller restores the complete transaction. */
         return;
     }
-    /* GROUP.C F0186:643: F0267 and its floor effects run before the next
-     * optional-drop decision, not after precomputing the whole table. */
-    csb_v1_runtime_process_object_floor_sensors_at(ctx->profile, ctx->dungeon,
-        thing, level, x, y, 1);
-    (void)csb_v1_runtime_apply_object_consequences_at_square(ctx->profile,
-        ctx->dungeon, &thing, -1, &level, &x, &y);
 }
 
 static int csb_v1_runtime_drop_creature_fixed_possessions(
@@ -13529,34 +13539,13 @@ static int csb_v1_runtime_drop_group_slot_possessions(
                                    (uint16_t)(F0732_COMBAT_RngRandom_Compat(
                                                   rng,
                                                   4) << 14));
-        if (!csb_v1_runtime_append_thing_to_square_tail(
-                dungeon,
+        if (!csb_v1_runtime_place_group_drop(
+                profile, dungeon,
                 dropped_thing,
                 level,
                 map_x,
                 map_y)) {
             return 0;
-        }
-        {
-            int drop_level = level;
-            int drop_x = map_x;
-            int drop_y = map_y;
-            if (!csb_v1_runtime_process_object_floor_sensors_at(
-                profile,
-                dungeon,
-                dropped_thing,
-                drop_level,
-                drop_x,
-                drop_y,
-                1)) return 0;
-            (void)csb_v1_runtime_apply_object_consequences_at_square(
-                profile,
-                dungeon,
-                &dropped_thing,
-                -1,
-                &drop_level,
-                &drop_x,
-                &drop_y);
         }
         thing = next_thing;
     }

@@ -15361,3 +15361,11 @@ both editions.
 The depth-plane GPU fixture also sampled a synthetic 5x5 depth texture,
 including a discontinuity and an image boundary. Both wide original-media
 GL tests passed with the revised shader.
+
+## CSB creature drops through transit squares
+
+F0186/F0188 resolve the F0267 destination before linking dropped objects.
+Only the final square receives the arrival sensor. The local regression
+checks that a transit C004 stays untouched and failed on the baseline.
+Original F31E/J group-record probes passed. Natural drop routes and further
+transit combinations remain open.

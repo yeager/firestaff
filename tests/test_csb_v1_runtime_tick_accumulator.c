@@ -15758,6 +15758,8 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
     dungeon.square_first_thing_count = 2;
     dungeon.thing_data_bases[1] = 136;
     dungeon.thing_type_counts[1] = 1;
+    dungeon.thing_data_bases[3] = 180;
+    dungeon.thing_type_counts[3] = 1;
     dungeon.thing_data_bases[4] = 152;
     dungeon.thing_type_counts[4] = 1;
     dungeon.thing_data_bases[5] = 168;
@@ -15770,7 +15772,13 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
     test_put_le16(raw, 44 + dungeon.level_count * 16 + 4 * 2, 1);
     test_put_le16(raw, 120, (uint16_t)(4u << 10));
     test_put_le16(raw, 122, 0xfffeu);
-    test_put_le16(raw, 136, 0xfffeu);
+    /* A C004 on the transit square must not observe the dropped C05.
+     * F0267 resolves the C01 before linking the object and calling F0276. */
+    test_put_le16(raw, 136, (uint16_t)(3u << 10));
+    test_put_le16(raw, 180, THING_ENDOFLIST);
+    test_put_le16(raw, 182, (uint16_t)((51u << 7) | DM1_SENSOR_FLOOR_OBJECT));
+    test_put_le16(raw, 184, (1u << 2) | (DM1_EFFECT_SET << 3));
+
     test_put_le16(raw, 138,
                   (uint16_t)(1u | (1u << 5) | (2u << 13) | 0x8000u));
     test_put_le16(raw, 140, (uint16_t)(1u << 8));
@@ -15822,8 +15830,9 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
           "C25 cross-map object teleporter marks the real-format group record unused");
     CHECK(test_get_le16(raw, 154) == 0xfffeu,
           "C25 cross-map object teleporter clears the real-format group Slot chain");
-    CHECK(test_get_le16(raw, 136) == 0xfffeu,
-          "C25 cross-map object teleporter leaves the source C05 chain terminated");
+    CHECK(test_get_le16(raw, 136) == (uint16_t)(3u << 10) &&
+              (test_get_le16(raw, 182) & 0x7fu) == DM1_SENSOR_FLOOR_OBJECT,
+          "F0188 never triggers the object sensor on the transit square");
     CHECK(test_get_le16(raw, 168) == 0xfffeu,
           "C25 cross-map object teleporter terminates the moved carried thing chain");
     CHECK(profile.audio_runtime.totalRequests == 0u,
