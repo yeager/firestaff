@@ -53,6 +53,58 @@ static int read_set(void *context, int level, int x, int y)
     return csb_v22_door_set_from_dungeon(context, level, x, y);
 }
 
+/* Compare the same original corridor floor and actor at controlled heights.
+ * Disable key and flame shadows to isolate floor contact shading. */
+static int check_actor_contact_height(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_WideDrawPacket *scene, CSB_V22_GLActorDraw draw,
+    const float projection[16], uint8_t *plain, uint8_t *shaded, int w, int h)
+{
+    static CSB_V22_WideDrawPacket floor_packet;
+    static CSB_V22_ActorPacket actor;
+    size_t size = (size_t)w*h*4u;
+    double darkness[3] = {0};
+    float bottom;
+    if (draw.packet->vertex_count > CSB_V22_ACTOR_PACKET_MAX_VERTICES) return 0;
+    floor_packet.vertex_count = 0;
+    for (int v = 0; v + 2 < scene->vertex_count; v += 3) {
+        const float *p = scene->vertices + v * CSB_V22_DRAW_VERTEX_FLOATS;
+        if (p[1] != 0.0f || p[6] != 1.0f) continue;
+        memcpy(floor_packet.vertices + floor_packet.vertex_count * CSB_V22_DRAW_VERTEX_FLOATS,
+               p, 3 * CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float));
+        floor_packet.vertex_count += 3;
+    }
+    if (!floor_packet.vertex_count) return 0;
+    actor = *draw.packet;
+    bottom = actor.vertices[1];
+    for (int v = 1; v < actor.vertex_count; ++v)
+        bottom = fminf(bottom, actor.vertices[v*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS+1]);
+    draw.packet = &actor;
+    draw.torch_light_intensity = 0;
+    if (!csb_v22_gl_renderer_set_key_actor_shadows(renderer, 0)) return 0;
+    const float heights[3] = {0.0f, 0.04f, 0.07f};
+    float prior = bottom;
+    for (int k = 0; k < 3; ++k) {
+        for (int v = 0; v < actor.vertex_count; ++v)
+            actor.vertices[v*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS+1] += heights[k]-prior;
+        prior = heights[k];
+        if (!csb_v22_gl_renderer_set_actor_contact_strength(renderer, 0) ||
+            !csb_v22_gl_renderer_draw_wide_with_actors(renderer, &floor_packet,
+                &draw, 1, projection, plain, size, w*4) ||
+            !csb_v22_gl_renderer_set_actor_contact_strength(renderer, 0.34f) ||
+            !csb_v22_gl_renderer_draw_wide_with_actors(renderer, &floor_packet,
+                &draw, 1, projection, shaded, size, w*4)) return 0;
+        for (size_t i = 0; i < size; i += 4) {
+            if (plain[i] > shaded[i]) darkness[k] += plain[i]-shaded[i];
+            if (shaded[i] > plain[i]+2) return 0;
+        }
+    }
+    printf("F31 contact height darkness: %.0f %.0f %.0f\n",
+           darkness[0], darkness[1], darkness[2]);
+    return csb_v22_gl_renderer_set_key_actor_shadows(renderer, 1) &&
+        darkness[0] > 100 && darkness[1] < darkness[0]*0.75 &&
+        darkness[2] < darkness[1]*0.4;
+}
+
 /* ReDMCSB DEFS.H M651 and DUNVIEW.C F0094:2053-2054 select G079.
  * Isolate the ceiling triangles of the original wide corridor. The
  * G613 blocker and torch positions are controlled Modern lighting. */
@@ -144,6 +196,8 @@ static int check_actor_ceiling_shadow(CSB_V22_GLRenderer *renderer,
            key_dark, key_bright);
     if (key_dark < 100 || key_bright) return 0;
     draw.torch_light_intensity = 0.65f;
+    if (!check_actor_contact_height(renderer, scene, draw, projection,
+                                    lit, shadow, w, h)) return 0;
     return csb_v22_gl_renderer_set_bloom(renderer, 0.04f);
 }
 

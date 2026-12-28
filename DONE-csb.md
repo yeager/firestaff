@@ -1,3 +1,16 @@
+## CSB Modern grounded contact profile
+
+Actor floor contacts now use a graded core and edge, with strength fading
+as the lowest mesh point rises. The F31E/J wide GL tests passed on default
+and software GL. On the controlled source floor, summed red-channel
+darkening at heights 0, 0.04 and 0.07 cells was 7580, 5354 and 443 on
+default GL and 7593, 5368 and 452 on software GL.
+
+A 20-frame readback-inclusive controlled floor sample measured 0.753 to
+0.789 ms on default GL and 1.162 to 1.142 ms on software GL with contact
+enabled. The short sample cannot establish sustained GPU cost. Both feet
+share the lowest mesh height.
+
 ## CSB Modern camera-key actor shadows
 
 The camera-space key now uses the existing actor body proxies to shadow

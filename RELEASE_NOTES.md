@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern grades grounded contact shading and fades it as actors lift.
+
 - CSB Modern adds actor shadows from the camera-space key light.
 
 - CSB Modern reduces source stipple in wall color and joint relief.

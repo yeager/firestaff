@@ -130,7 +130,7 @@ typedef struct CSB_V22_GLState {
     float integrated_reflection;
     float temporal_weight;
     float motion_blur_strength;
-    float contact_occlusion_strength;
+    float contact_occlusion_strength, actor_contact_strength;
     float depth_of_field_strength;
     float planar_height, planar_strength, planar_ripple_amplitude, planar_ripple_phase;
     GLuint planar_fbo, planar_color, planar_depth;
@@ -236,6 +236,7 @@ static const char scene_fragment_source[] =
     "uniform mat4 previous_view_projection; uniform vec2 previous_jitter;\n"
     "uniform vec4 previous_offset_owner;uniform vec3 scene_eye;\n"
     "uniform int actor_contact_count; uniform vec4 actor_contacts[32];\n"
+    "uniform float actor_contact_weights[32],actor_contact_strength;\n"
     "uniform int actor_shadow_count,key_actor_shadows; uniform vec4 actor_shadows[32];\n"
     "uniform uvec4 torch_actor_masks[4];\n"
     "uniform float actor_shadow_bottoms[32];\n"
@@ -724,7 +725,7 @@ static const char scene_fragment_source[] =
     "radiance=mix(radiance,vec3(luma),0.82);}\n"
     /* Contact ellipses belong to the floor and its decals. A G503/G582
      * coin is thinner than the floor tolerance and would shade itself. */
-    "if((source_mask!=0||decal_mode!=0)&&actor_contact_count>0&&"
+    "if(actor_contact_strength>0.0&&(source_mask!=0||decal_mode!=0)&&actor_contact_count>0&&"
     "abs(world_pos.y)<0.015&&n0.y>0.85){"
     "float shade=0.0;"
     "for(int i=0;i<actor_contact_count;i++){"
@@ -732,8 +733,11 @@ static const char scene_fragment_source[] =
     "vec2 delta=abs(world_pos.xz-c.xy);"
     "if(delta.x<c.z&&delta.y<c.w){"
     "vec2 q=(world_pos.xz-c.xy)/c.zw;"
-    "shade=max(shade,1.0-smoothstep(0.35,1.0,dot(q,q)));}}"
-    "radiance*=1.0-0.24*shade;}\n"
+    "float r2=dot(q,q);"
+    "float profile=0.65*(1.0-smoothstep(0.0,0.65,r2))+"
+    "0.35*(1.0-smoothstep(0.0,1.0,r2));"
+    "shade=max(shade,actor_contact_weights[i]*profile);}}"
+    "radiance*=1.0-actor_contact_strength*shade;}\n"
     "float distance_to_eye=length(eye-world_pos);"
     "float transmission=atmospheric_transmission(atmosphere_density,distance_to_eye);"
     /* Extinction removes chroma with distance. A cool, low-energy
@@ -1316,6 +1320,7 @@ int csb_v22_gl_renderer_create_scaled(
     state->integrated_reflection = 1.0f;
     state->temporal_weight = 0.85f;
     state->contact_occlusion_strength = 0.3f;
+    state->actor_contact_strength = 0.34f;
     state->floor_normal_filter = 1;
     state->volumetric_scattering = 1.0f;
     state->torch_shadow_radius = 0.04f;
@@ -2126,6 +2131,18 @@ int csb_v22_gl_renderer_set_key_actor_shadows(
     return 1;
 }
 
+int csb_v22_gl_renderer_set_actor_contact_strength(
+    CSB_V22_GLRenderer *renderer, float strength)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    if (!state || !isfinite(strength) || strength < 0.0f || strength > 1.0f)
+        return 0;
+    state->actor_contact_strength = strength;
+    state->history_valid = 0;
+    state->jitter_index = 0;
+    return 1;
+}
+
 int csb_v22_gl_renderer_set_contact_occlusion(
     CSB_V22_GLRenderer *renderer, float strength)
 {
@@ -2826,6 +2843,7 @@ static int draw_internal(
     int actor_order[CSB_V22_GL_MAX_ACTORS];
     float actor_owner[CSB_V22_GL_MAX_ACTORS];
     float actor_contacts[CSB_V22_GL_MAX_ACTORS * 4];
+    float actor_contact_weights[CSB_V22_GL_MAX_ACTORS];
     float actor_shadows[CSB_V22_GL_MAX_ACTORS * 4];
     float actor_shadow_bottoms[CSB_V22_GL_MAX_ACTORS];
     float focus_bottoms[CSB_V22_GL_MAX_ACTORS], focus_tops[CSB_V22_GL_MAX_ACTORS];
@@ -3029,11 +3047,24 @@ static int draw_internal(
         /* Reserve one slot per remaining actor. Only creature packets
          * can use a spare slot for a second grounded foot. */
         float *contact = &actor_contacts[contact_count * 4];
+        int patches;
         if (actor->dof_subject && contact_count + actor_count - actor_index <
                 CSB_V22_GL_MAX_ACTORS)
-            contact_count += csb_v22_actor_contact_patches(actor->packet, contact);
+            patches = csb_v22_actor_contact_patches(actor->packet, contact);
         else
-            contact_count += csb_v22_actor_contact_bounds(actor->packet, contact);
+            patches = csb_v22_actor_contact_bounds(actor->packet, contact);
+        if (patches) {
+            /* The contact owner admits a small height band for animated
+             * soles. Fade continuously as the lowest point lifts away. */
+            const float *vertices = csb_v22_actor_packet_vertices(actor->packet);
+            float bottom = vertices[1];
+            for (int v = 1; v < actor->packet->vertex_count; ++v)
+                bottom = fminf(bottom, vertices[v * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS + 1]);
+            float t = fminf(1.0f, fmaxf(0.0f, (bottom - 0.005f) / 0.075f));
+            float weight = 1.0f - t*t*(3.0f - 2.0f*t);
+            for (int k = 0; k < patches; ++k)
+                actor_contact_weights[contact_count++] = weight;
+        }
         actor_order[actor_index] = actor_index;
         if (!actor->actor_key) keyed = 0;
     }
@@ -3584,10 +3615,16 @@ static int draw_internal(
         glUniform1fv(glGetUniformLocation(state->scene_program,
                                          "actor_shadow_bottoms"), shadow_count, actor_shadow_bottoms);
     }
-    if (contact_count)
+    glUniform1f(glGetUniformLocation(state->scene_program, "actor_contact_strength"),
+                state->actor_contact_strength);
+    if (contact_count) {
         glUniform4fv(glGetUniformLocation(state->scene_program,
                                          "actor_contacts"), contact_count,
                      actor_contacts);
+        glUniform1fv(glGetUniformLocation(state->scene_program,
+                                         "actor_contact_weights"), contact_count,
+                     actor_contact_weights);
+    }
     glUniformMatrix4fv(glGetUniformLocation(state->scene_program,
                                             "view_projection"),
                        1, GL_FALSE, pass_projection);

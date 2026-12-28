@@ -1,3 +1,9 @@
+## CSB Modern contact motion review
+
+Review contact shading during natural creature movement and uneven
+foot poses. The current height weight is shared by both feet.
+Measure sustained cost in crowded scenes on physical GPUs.
+
 ## CSB Modern camera-key shadow review
 
 Review actor shadows from the camera key on floors, walls and ceilings
