@@ -113,7 +113,9 @@ Check for shimmer along close mortar joints and residual horizontal
 streaks on distant ceilings at grazing angles on a large display.
 Check the finer G079 and G097 grain during turns at reduced scene
 scales. The 4K comparison used a stationary camera and a controlled
-Golem group. Review foreground floor streaks separately.
+Golem group. Review G078's remaining bright edge stipple in motion,
+including where the original projection fades into the wide floor.
+Measure the finer material on additional GPUs and scene scales.
 
 ## CSB F0266 occupied-cell follow-up
 

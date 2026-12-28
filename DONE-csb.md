@@ -831,6 +831,48 @@ F31E/J source anchors and controlled GPU door-state tests passed.
 A closed panel hid part of the footprint compared with the open state.
 Natural emulator comparisons remain open.
 
+## CSB Modern flagstone detail
+
+ReDMCSB DUNVIEW.C F0094 lines 2053–2054 and F0098 lines 2994–2997
+load and copy G078. The matching 224×97 F31E/J floor rasters paint
+the flagstone joints in perspective. A control view with constant
+material showed the joints. Removing the projected tint left a second,
+larger pattern from the shared stone. Modern retains the G078 color
+projection and samples the shared floor at a finer map-space scale.
+The larger projected step filters both texture axes. The existing
+normal filter switch bypasses that smoothing for normals and restores
+their full slopes. Albedo contrast and occlusion soften under G078
+while the brightest mineral highlights retain their HDR range.
+
+The 3840×2160 F31E diagnostic substitutes C09 for group 0x100A on
+map 1 at (15,6) facing north. The probe sets only the first member's
+direction. Two earlier ticks at (2,10) now turn the blocked group
+from 0x0000 to 0x0005 with runtime 40611ad365. Relinking with its
+predecessor d856e143c6 retained 0x0000. The shader comparison used
+the same runtime on both sides, with the second member facing east.
+Replaying each shader with the same 40611ad365 runtime object
+reproduced its entire 4K image byte for byte.
+
+In the 1900×560 foreground crop at (1200,1600), the ratio between
+vertical and horizontal standard deviations of adjacent grayscale
+differences fell from 4.16 to 2.51. Mean absolute vertical second
+difference fell from 6.72 to 5.50. Mean grayscale rose from 145.6
+to 149.5. The top 1000 rows matched byte for byte. The original
+bright stipple still shows at some joints.
+
+RadeonSI shared-output draws took median 153.67 ms before and
+154.97 ms after. Nine alternating pairs after two warmup pairs
+gave a median increase of 2.24 ms, excluding readback. This is
+a controlled stationary view and does not establish sustained
+performance or emulator parity.
+
+Both F31 editions passed the horizontal tint, floor decal, wide,
+shared output, armour, source luminance and shared PBR GL checks
+on RadeonSI and llvmpipe. The floor normal filter reduced the
+corridor's vertical second-difference sum from 133637 to 82089
+and from 146224 to 81729 respectively. The linear HDR checks
+retained peaks above white and zero SDR mismatches.
+
 ## CSB Modern wall and ceiling grain at 4K
 
 ReDMCSB DUNVIEW.C F0094 lines 2053–2054 and F0095 lines 2214–2218

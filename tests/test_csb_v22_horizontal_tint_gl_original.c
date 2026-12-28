@@ -26,12 +26,15 @@ static const char fragment[] =
     "gl_FragCoord.xy/16.0*extent,extent);color=vec4(vec3(w),1);return;}"
     "if(filtered==8){vec2 p=mix(floor_rect.xy,floor_rect.zw,gl_FragCoord.xy/extent);"
     "color=source_cubic_tint(atlas,p,floor_rect);return;}"
+    "if(filtered==11){vec2 q=gl_FragCoord.xy/16.0;"
+    "vec2 gx=vec2(0.6,0.8)*q.x,gy=vec2(-0.8,0.6)*q.y;"
+    "floor_grain_filter(gx,gy);color=vec4(gx,gy);return;}"
     "if(filtered==10){vec2 q=gl_FragCoord.xy/8.0-1.0;"
     "vec2 slope=wall_grain_slope(wall_grain*q*inversesqrt(5.0));"
     "color=vec4(fract(wall_grain*q),slope*0.5+0.5);return;}"
     "if(filtered==7){vec3 p=vec3(gl_FragCoord.x*0.25-2.0,0,"
     "gl_FragCoord.y*0.25-2.0);vec2 m=horizontal_map_uv(p,map_pose);"
-    "color=vec4(fract(m),fract(ceiling_grain*m));return;}"
+    "color=vec4(fract(floor_grain*m),fract(ceiling_grain*m));return;}"
     "if(filtered>=5){vec2 p=mix(floor_rect.xy,floor_rect.zw,gl_FragCoord.xy/extent);"
     "float v=(filtered==5?horizontal_filtered_tint(atlas,p,floor_rect,1.0):"
     "horizontal_floor_tint(atlas,p,floor_rect)).r;color=vec4(vec3(v),1);return;}"
@@ -200,8 +203,9 @@ int main(int argc,char **argv)
             float dx=dir==0?qx:dir==1?-qz:dir==2?-qx:qz;
             float dy=dir==0?qz:dir==1?qx:dir==2?-qz:-qx;
             float u=(mx+dx)*0.25f,v=(my+dy)*0.25f;
-            int a=(int)floorf((u-floorf(u))*255.0f+0.5f);
-            int b=(int)floorf((v-floorf(v))*255.0f+0.5f);
+            float fu=2*u-v,fv=u+2*v;
+            int a=(int)floorf((fu-floorf(fu))*255.0f+0.5f);
+            int b=(int)floorf((fv-floorf(fv))*255.0f+0.5f);
             float cu=3*u-v,cv=u+3*v;
             int c=(int)floorf((cu-floorf(cu))*255.0f+0.5f);
             int d=(int)floorf((cv-floorf(cv))*255.0f+0.5f);
@@ -226,7 +230,20 @@ int main(int argc,char **argv)
             if (fabsf(result_pixels[(y*16+x)*4+k]-255*expected[k])>1.0f)
                 goto done;
     }
-    puts("F31 stone grain: ceiling pose, wall wrap and slope round trip passed");
+    /* The wider footprint may come from either rotated derivative.
+     * Sampling both axes at that width must remove the off-axis terms. */
+    glUniform1i(glGetUniformLocation(program,"filtered"),11);
+    glDrawArrays(GL_TRIANGLES,0,3);
+    glReadPixels(0,0,16,16,GL_RGBA,GL_UNSIGNED_BYTE,result_pixels);
+    if (glGetError()!=GL_NO_ERROR) goto done;
+    for (int y=0;y<16;++y) for (int x=0;x<16;++x) {
+        size_t i=(size_t)(y*16+x)*4u;
+        float width=((x>y?x:y)+0.5f)/16.0f;
+        if (fabsf(result_pixels[i]-width*255.0f)>1.0f ||
+            fabsf(result_pixels[i+3]-width*255.0f)>1.0f ||
+            result_pixels[i+1] || result_pixels[i+2]) goto done;
+    }
+    puts("F31 stone grain: floor and ceiling poses, floor filter and wall slopes passed");
     glUniform1i(glGetUniformLocation(program,"filtered"),0);
     /* The original aperture stays unchanged at every aspect ratio.
      * Outside it, the projected tint fades continuously to map material. */

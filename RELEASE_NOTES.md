@@ -163,6 +163,8 @@
   adds finer stone grain to 2048-pixel walls and ceilings.
 - CSB Modern reduces stretched rock grain on ceilings and keeps the
   original mortar pattern visible on close walls.
+- CSB Modern reduces streaks across the floor so the original flagstone
+  joints remain clearer under the shared stone texture.
 - CSB Modern adds distinct sculpted Sar, Silver and Gor coin stamps.
 - CSB F31 new games start at the original dungeon entrance with an empty party.
 - CSB Modern adds sculpted shared key geometry for the two F31 key shapes.

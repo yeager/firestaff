@@ -498,13 +498,13 @@ static const char scene_fragment_source[] =
     "source_cubic_tint(albedo_atlas,uv,r):source_linear_tint(albedo_atlas,uv,r);"
     "vec2 extent=max(r.zw-r.xy,vec2(0.000001));vec2 p=(uv-r.xy)/extent;"
     "vec2 gx=uv_dx/extent,gy=uv_dy/extent;"
-    /* The floor retains the four-square map projection. Transform both
-     * ceiling derivatives with its finer grain so the sampler and normal
-     * frame follow the same axes across tile boundaries and turns. */
+    /* The normal frame and material sampler share the same map-space
+     * derivatives across tile boundaries and camera turns. */
     "if(source_mask!=0&&i<2&&abs(world_normal.y)>0.95){"
-    "p=map_p;if(i==1){p=ceiling_grain*p;"
-    "map_gx=ceiling_grain*map_gx;map_gy=ceiling_grain*map_gy;}"
-    "gx=map_gx;gy=map_gy;map_active=true;}"
+    "mat2 grain=i==0?floor_grain:ceiling_grain;"
+    "p=grain*map_p;map_gx=grain*map_gx;map_gy=grain*map_gy;"
+    "gx=map_gx;gy=map_gy;map_active=true;"
+    "if(i==0)floor_grain_filter(gx,gy);}"
     /* Set zero is an open grey grate, including its damaged variant.
      * The shared door carries timber and a knocker absent from F31 G248.
      * Only sample fine, neutral grain. Keep rust and highlights from G248. */
@@ -524,6 +524,15 @@ static const char scene_fragment_source[] =
     /* Restrain the fine grain around the linear rock mean so the dark
      * joints of the four original courses remain distinct. */
     "if(i==2&&source_mask!=0)stone=mix(vec3(0.20),stone,0.68);"
+    /* F0098 (ReDMCSB DUNVIEW.C:2994-2997) copies the perspective
+     * flagstones from G078. Where those joints are visible, reduce
+     * the competing seams in the shared floor around its linear mean.
+     * Preserve bright mineral highlights for HDR. The shared material
+     * keeps full contrast beyond the projected aperture. */
+    "bool mapped_floor=i==0&&source_mask!=0&&map_active;"
+    "if(mapped_floor){float light=dot(stone,vec3(0.2126,0.7152,0.0722));"
+    "float weight=horizontal_weight*(1.0-smoothstep(0.14,0.24,light));"
+    "stone=mix(stone,vec3(0.14),0.64*weight);}"
     /* The source palette controls the iron hue as well as masonry.
      * Shared maps retain fine detail and a restrained material tint. */
     "albedo=shared_material_tint(stone,source.rgb,i,source_mask);"
@@ -539,7 +548,14 @@ static const char scene_fragment_source[] =
     "vec3 average=shared_material_tint(vec3(0.20),source.rgb,1,1);"
     "albedo=mix(average,albedo,detail_weight);}"
     "vec3 orm=textureGrad(shared_orm,vec3(p,layer),gx,gy).rgb;"
-    "detail=vec4(textureGrad(shared_normal,vec3(p,layer),gx,gy).rgb,orm.g);"
+    /* Disabling the floor normal filter retains the original sampling
+     * axes and full slopes. Albedo and occlusion stay independent. */
+    "bool raw_floor=mapped_floor&&floor_normal_filter==0;"
+    "detail=vec4(textureGrad(shared_normal,vec3(p,layer),"
+    "raw_floor?map_gx:gx,raw_floor?map_gy:gy).rgb,orm.g);"
+    "if(mapped_floor){"
+    "if(!raw_floor)detail.rgb=mix(detail.rgb,vec3(0.5,0.5,1.0),0.46*horizontal_weight);"
+    "orm.r=mix(orm.r,0.95,0.5*horizontal_weight);}"
     /* The original wall joints define the large-scale relief. Reconstruct
      * their normals smoothly across native texels. Shared rock grain
      * supplies fine detail without a second set of brick joints. */
