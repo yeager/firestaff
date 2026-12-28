@@ -1446,18 +1446,35 @@ int main(void)
                                       CSB_V22_CHEST_TEXTURE_BYTES));
     assert(!csb_v22_amulet_build(front, 1, &n));
     assert(csb_v22_amulet_build(front, capacity, &n) && n == 5520);
-    int gold_vertices = 0, gem_vertices = 0;
+    assert(!csb_v22_amulet_build(front, (size_t)n*8u-1, &n));
+    int gold_vertices = 0, gem_vertices = 0, bezel_vertices = 0;
+    int left_loop = 0, right_loop = 0, inner_bend = 0;
     for (int i = 0; i < n; ++i) {
         const float *v = front + i*8;
         for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
         assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        gold_vertices += v[3] == 0.25f;
-        gem_vertices += v[3] == 0.75f;
+        float column = 15.5f+v[0]*82/0.9f, row = 4+v[2]*82/0.9f;
+        if (v[3] == 0.375f) {
+            ++gold_vertices;
+            bezel_vertices += v[4] == 0.24f;
+            left_loop |= column < 0.5f && row > 3 && row < 5;
+            right_loop |= column > 30 && row > 3 && row < 5;
+            inner_bend |= column > 16 && column < 18 && row > 2 && row < 3;
+        } else {
+            assert(v[3] == 0.875f);
+            assert(column > 16 && column < 24 && row > 4 && row < 9);
+            ++gem_vertices;
+        }
         assert(v[1] >= 0);
     }
-    assert(gold_vertices == 4608 && gem_vertices == 912);
+    assert(gold_vertices == 4608 && bezel_vertices == 384 && gem_vertices == 912);
+    assert(left_loop && right_loop && inner_bend);
     assert(csb_v22_amulet_textures(palette, color, detail,
                                     CSB_V22_CHEST_TEXTURE_BYTES));
+    for (int c = 0; c < 3; ++c) {
+        assert(color[48*4+c] == (palette[11][c]*255+31)/63);
+        assert(color[112*4+c] == (palette[8][c]*255+31)/63);
+    }
     assert(!csb_v22_wooden_shield_build(front, 1, &n));
     assert(csb_v22_wooden_shield_build(front, capacity, &n) && n == 3132);
     float shield_x = 0, shield_z = 0;

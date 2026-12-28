@@ -1381,6 +1381,12 @@ static int prepare_gem_actor(CSB_V22_GLViewportState *state, int subtype,
     return 1;
 }
 
+static int is_amulet(int subtype, int graphic)
+{
+    return graphic == 514 &&
+        (subtype == 2 || subtype == 3 || subtype == 37 || subtype == 38);
+}
+
 static int prepare_amulet_or_skin(CSB_V22_GLViewportState *state, int skin,
     int flying, float x, float z, const uint8_t palette[16][3],
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
@@ -1420,7 +1426,7 @@ static int prepare_amulet_or_skin(CSB_V22_GLViewportState *state, int skin,
     draw->texture_id = *id;
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
-    draw->metallic = skin ? 0.0f : 0.55f;
+    draw->metallic_bands = skin ? 0 : 2;
     return 1;
 }
 
@@ -2307,8 +2313,7 @@ static int prepare_scene_actors(
             }
             if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
             if (group->type == 10 &&
-                (group->object_subtype == 2 || group->object_subtype == 3) &&
-                native_graphic == 514) {
+                is_amulet(group->object_subtype, native_graphic)) {
                 if (!prepare_amulet_or_skin(state, 0, 0, actor_x, actor_z,
                         active_palette_rgb6, &state->actor_packets[count],
                         &draws[count])) return -1;
@@ -3031,8 +3036,7 @@ static int prepare_scene_actors(
                 }
                 if (object.thing_type == 10 &&
                     ((object.subtype_index == 1 && native_graphic == 505) ||
-                     ((object.subtype_index == 2 || object.subtype_index == 3) &&
-                      native_graphic == 514))) {
+                     is_amulet(object.subtype_index, native_graphic))) {
                     if (!prepare_amulet_or_skin(state, object.subtype_index == 1,
                             1, actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count])) return -1;
@@ -5066,6 +5070,7 @@ static int draw_wide_contents_internal(
                     int graphic=csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                         object.thing_type,object.subtype_index);
                     carried=(object.thing_type==7 && object.subtype_index==0 && graphic==500) ||
+                        (object.thing_type==10 && is_amulet(object.subtype_index, graphic)) ||
                         (object.thing_type==10 && object.subtype_index>=9 &&
                          object.subtype_index<=23 &&
                          graphic==(object.subtype_index<=16 ? 517 : 561)) ||

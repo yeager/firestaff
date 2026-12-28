@@ -15451,3 +15451,12 @@ Ordered F0266 scans now also skip C48-owned magical C14s. All 16 grace
 masks passed in the focused 6,160-check suite. The previous runtime failed
 75 cases. Related F31E/J group-record probes passed. Natural magic combat
 remains unverified.
+
+## CSB G514 shared amulets
+
+GPT-6.3 Astra authored the Bob chain and bezel around the shared DM1 gem.
+The four source entries use the same geometry. At 8x8 subsamples the
+model covered all 105 original cells and 57 additional cells. CSB floor,
+flight, normal and original-media GL tests passed. DM1 amulet CPU and GL
+tests passed with the shared builder. Depth and extra coverage are inferred.
+Close views and natural throws remain open.

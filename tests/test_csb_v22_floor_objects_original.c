@@ -149,11 +149,6 @@ static int check_edition(const char *graphics_path, const char *executable_path)
                             type, subtype);
                     goto cleanup;
                 }
-                if (type == 10 && (subtype == 2 || subtype == 3) &&
-                    (width != 32 || height != 9)) {
-                    free(mesh);
-                    goto cleanup;
-                }
                 if (type == 6 && subtype == 30 && (width != 70 || height != 20)) {
                     free(mesh);
                     goto cleanup;
@@ -172,7 +167,7 @@ static int check_edition(const char *graphics_path, const char *executable_path)
                     free(mesh);
                     goto cleanup;
                 }
-                if (type == 10 && (subtype == 2 || subtype == 3 || subtype == 37) &&
+                if (type == 10 && (subtype == 2 || subtype == 3 || subtype == 37 || subtype == 38) &&
                     (width != 32 || height != 9 ||
                      csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                          type, subtype) != 514)) {

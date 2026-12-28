@@ -4852,3 +4852,8 @@ Inspect rib placement in close views and natural throws.
 ## CSB Corbum visual review
 
 Inspect facets and sparks in close views and natural throws.
+
+## CSB G514 amulet visual review
+
+Review chain proportions and additional silhouette coverage in close views
+and natural throws.

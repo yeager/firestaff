@@ -3,40 +3,50 @@
 #include <math.h>
 #include <stdio.h>
 
+/* Each quad begins with its lower corner in the Bob torus grid. */
+static const float *point(const float *mesh, int u, int v, int major, int minor)
+{
+    return mesh + ((u+major)%major*minor + (v+minor)%minor)*6*8;
+}
+
+static int perpendicular(const float *n, const float *a, const float *b)
+{
+    double x=a[0]-b[0], y=a[1]-b[1], z=a[2]-b[2];
+    return fabs(n[0]*x+n[1]*y+n[2]*z) < 0.0001*sqrt(x*x+y*y+z*z);
+}
+
 int main(void)
 {
-    enum { LINKS = 24, MAJOR = 8, MINOR = 4, CHAIN = LINKS*MAJOR*MINOR*6 };
-    static const int corners[6][2] = {{0,0},{1,1},{1,0},{0,0},{0,1},{1,1}};
-    float mesh[(CHAIN+912)*8];
+    enum { LINKS = 22, GOLD = (LINKS*8*4+16*4)*6 };
+    static const int corners[6][2] = {{0,0},{1,0},{1,1},{0,0},{1,1},{0,1}};
+    float mesh[(GOLD+912)*8];
     int count = 0, index = 0;
     if (!csb_v22_amulet_build(mesh, sizeof(mesh)/sizeof(mesh[0]), &count) ||
-        count != CHAIN+912) return 1;
-    for (int link = 0; link < LINKS; ++link) {
-        double t = 2*acos(-1.0)*link/LINKS;
-        double tx = -13.8*sin(t), tz = 3.8*cos(t);
-        double length = hypot(tx, tz);
-        tx /= length; tz /= length;
-        double sx = -tz, sz = tx;
-        double tilt = (link & 1) ? 0.65 : -0.65;
-        double ct = cos(tilt), st = sin(tilt);
-        for (int a = 0; a < MAJOR; ++a) for (int b = 0; b < MINOR; ++b)
+        count != GOLD+912) return 1;
+    for (int link = 0; link <= LINKS; ++link) {
+        const float *grid = mesh + index*8;
+        int major = link == LINKS ? 16 : 8, minor = 4;
+        for (int a = 0; a < major; ++a) for (int b = 0; b < minor; ++b)
             for (int c = 0; c < 6; ++c, ++index) {
-                double u = 2*acos(-1.0)*(a+corners[c][0])/MAJOR;
-                double v = 2*acos(-1.0)*(b+corners[c][1])/MINOR;
-                double nx = mesh[index*8+5], ny = mesh[index*8+6], nz = mesh[index*8+7];
-                double along = nx*tx+nz*tz;
-                double across = (nx*sx+nz*sz)*ct+ny*st;
-                double rise = -(nx*sx+nz*sz)*st+ny*ct;
-                double du = -along*(1.45+0.28*cos(v))*sin(u)
-                            +across*(0.85+0.28*cos(v))*cos(u);
-                double dv = -along*0.28*sin(v)*cos(u)
-                            -across*0.28*sin(v)*sin(u)+rise*0.28*cos(v);
-                if (fabs(du) > 0.00001 || fabs(dv) > 0.00001) {
-                    fprintf(stderr, "Chain normal is not perpendicular at vertex %d\n", index);
+                int u = a+corners[c][0], v = b+corners[c][1];
+                const float *p = mesh+index*8, *n = p+5;
+                const float *q = point(grid,u,v,major,minor);
+                const float *opposite = point(grid,u,v+minor/2,major,minor);
+                double outward = 0;
+                for (int k = 0; k < 3; ++k) {
+                    if (p[k] != q[k]) return 1;
+                    outward += n[k]*(p[k]-opposite[k]);
+                }
+                if (!(outward > 0) ||
+                    !perpendicular(n, point(grid,u+1,v,major,minor),
+                                      point(grid,u-1,v,major,minor)) ||
+                    !perpendicular(n, point(grid,u,v+1,major,minor),
+                                      point(grid,u,v-1,major,minor))) {
+                    fprintf(stderr, "Invalid amulet normal at vertex %d\n", index);
                     return 1;
                 }
             }
     }
-    puts("Amulet chain normals are perpendicular to both surface tangents.");
+    puts("Amulet chain and bezel normals face outward and follow both tangents.");
     return 0;
 }

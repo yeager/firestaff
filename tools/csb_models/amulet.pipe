@@ -1,0 +1,19 @@
+# G514 is shared by Jewel Symal, Illumulet, Gem of Ages and Ekkhard
+# Cross. Each consecutive pair gives the joints of an alternating link.
+def link(x,y,u,v,a) = torus(1,0.105,segs=8,rings=4)
+    | scale(sqrt((x-u)*(x-u)+(y-v)*(y-v))*0.5+0.43,0.77,1.4)
+    | rotate(a,0,0) | rotate(0,0,atan2(y-v,u-x)*180/pi)
+    | move((x+u)*0.5-15.5,4-(y+v)*0.5,0.78)
+_joints = [(22.65,5.17),(25.98,5.64),(29.12,6.17),(30.57,4.49),
+    (29.15,3.04),(25.79,2.24),(22.91,1.08),(19.55,0.34),
+    (16,0.07),(12.48,0.22),(9.11,0.92),(5.72,1.45),
+    (1.99,2.59),(0.52,4.12),(2.05,5.66),(5.91,6.13),
+    (8.75,5.78),(11.74,4.95),(13.81,3.05),(16.76,2.03),
+    (19.91,2.89),(22.33,4.02),(22.65,5.17)]
+chain = join([link(_joints[i][0],_joints[i][1],_joints[i+1][0],_joints[i+1][1],
+    45-90*(i%2)+10*(i==0)+20*(i==21)) for i in range(22)]) | mat("chain",color="#ffff00",metallic=0.92)
+# Gold bezel around the shared DM1 gem. Its diagonal follows the red
+# centre at columns 19–20 and rows 6–7.
+bezel = torus(1,0.21,segs=16,rings=4) | scale(2.84,1.38,1.9)
+    | rotate(0,0,17) | move(4.42,-2.62,0.66)
+    | mat("bezel",color="#ffff00",metallic=0.92)
