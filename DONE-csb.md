@@ -14799,8 +14799,8 @@ matches the seven levels.
 New CTest checks cover every bundled PFM footprint, constant irradiance,
 hemisphere response, prefilter bounds and invalid input preservation.
 F31E/J Modern GL passed with the bundled HDRI on default and software GL.
-An isolated O2 CPU run measured about 92 ms for diffuse convolution and
-8 ms for specular prefiltering, versus 6 ms and 2 ms at 64×32.
+The former full-grid O2 diffuse convolution took about 92 ms and
+specular prefiltering 8 ms, versus 6 ms and 2 ms at 64×32.
 The renderer caches four environments and prewarms source light rows.
 Dynamic uncached palette changes may still incur this startup cost.
 
@@ -14827,3 +14827,13 @@ remain guarded.
 F31E map-1 (16,1,E) matched all 30,464 Tsugaru indices for the D2L
 stair at (18,0). The route regression passed using the extracted local
 original media. The controlled camera pose does not verify stair traversal.
+
+## CSB Modern diffuse convolution cost
+
+The broad Lambertian convolution now evaluates a 64×32 angular grid
+against all 128×64 input texels, then interpolates with spherical pole
+and longitude handling. The isolated O2 measurement fell from about
+87 ms to 23 ms. The bundled HDRI comparison had maximum linear error
+0.00293 and RMS 0.00055. A high-contrast field is checked against full
+quadrature at the seam and poles. Source tests and F31E/J Modern GL
+with the bundled HDRI passed on default and software GL.
