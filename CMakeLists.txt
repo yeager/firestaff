@@ -21801,6 +21801,11 @@ if(BUILD_TESTING)
             "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_data_dir}/DUNGEON.DAT")
         set_tests_properties(csb_f0283_inventory_original_${_edition}
             PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+        add_test(NAME csb_f0209_c37_blocked_original_${_edition}
+            COMMAND test_csb_v1_runtime_tick_accumulator --original-c37-blocked
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_data_dir}/DUNGEON.DAT")
+        set_tests_properties(csb_f0209_c37_blocked_original_${_edition}
+            PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
         add_test(NAME csb_f0209_c29_party_target_original_${_edition}
             COMMAND test_csb_v1_runtime_tick_accumulator --original-c29-party-target
             "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_data_dir}/DUNGEON.DAT")

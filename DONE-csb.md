@@ -20141,3 +20141,10 @@ F0209 now retargets the party when an admitted candidate is blocked
 by the party and the reaction does not enter attack. Controlled
 original F31E/J C29 regressions fail on baseline and pass after the
 fix. The focused runtime accumulator passes.
+
+## CSB blocked C37 wander facing
+
+A non-archenemy wandering group with all directions blocked and no
+adjacent party now performs the source facing fallback and its
+random draws. Controlled original F31E/J tests fail on baseline and
+pass after the correction. The focused runtime accumulator passes.

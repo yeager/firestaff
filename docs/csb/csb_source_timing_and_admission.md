@@ -137,3 +137,19 @@ retarget without moving or scheduling C37. Both editions fail against
 baseline and pass with the correction. The focused runtime accumulator
 passes. This checks ordinary corridor admission, not every terrain
 or teleporter interaction.
+
+## C37 fully blocked wander
+
+ReDMCSB `GROUP.C` F0209:2153–2184 and 2217–2226 continues
+through the facing fallback when a wandering group cannot move and
+cannot see the party. The M004 gate is evaluated even though the
+zero visible distance then permits facing, and another M004 chooses
+the direction for F0206. The CSB bridge now performs this fallback
+for non-archenemy C0 groups with no adjacent party.
+
+The controlled original F31E/J regression uses a real group square,
+with its four ordinary neighboring corridors changed to walls in
+private memory. It checks facing, random state, unchanged linkage
+and a follow-up event. Both editions fail on baseline and pass
+after the correction. Adjacent-party attack handling and archenemy
+double moves remain outside this correction.

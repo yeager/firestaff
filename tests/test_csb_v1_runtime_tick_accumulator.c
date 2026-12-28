@@ -25580,6 +25580,84 @@ static int test_original_c30_party_block(const char *path)
     return !found || failed_case;
 }
 
+/* F0209 C37 turns in place when all four wander directions are blocked. */
+static int test_original_c37_blocked_wander(const char *path)
+{
+    CSB_V1_DungeonData d, copy;
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_F0175GroupThingReceiptPc34 group;
+    struct DM1_Event_V1 event;
+    FILE *media = fopen(path, "rb");
+    int found = 0, failed_case = 0;
+    if (!media) return 77;
+    fclose(media);
+    memset(&d, 0, sizeof(d));
+    if (csb_v1_dungeon_load_from_file(&d, path) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) {
+        csb_v1_dungeon_free(&d);
+        return 1;
+    }
+    for (int l = 0; l < d.level_count && !found; ++l)
+        for (int x = 1; x + 1 < d.level_widths[l] && !found; ++x)
+            for (int y = 1; y + 1 < d.level_heights[l] && !found; ++y) {
+                unsigned int flags;
+                if (x < 12 || d.square_bytes != 1 ||
+                    !csb_v1_runtime_f0175_group_thing_receipt_pc34(
+                        &d, l, x, y, &group) ||
+                    csb_v1_dungeon_get_first_thing(&d, l, x, y) != group.group_thing ||
+                    csb_v1_dungeon_get_raw_square(&d, l, x-1, y) != 0x20 ||
+                    csb_v1_dungeon_get_raw_square(&d, l, x+1, y) != 0x20 ||
+                    csb_v1_dungeon_get_raw_square(&d, l, x, y-1) != 0x20 ||
+                    csb_v1_dungeon_get_raw_square(&d, l, x, y+1) != 0x20)
+                    continue;
+                found = 1;
+                copy = d;
+                copy.raw_data = malloc((size_t)d.raw_size);
+                if (!copy.raw_data) { failed_case = 1; break; }
+                memcpy(copy.raw_data, d.raw_data, (size_t)d.raw_size);
+                copy.dsa_offsets = NULL;
+                copy.raw_data[group.group_record_offset + 4] = 9;
+                flags = test_get_le16(copy.raw_data, group.group_record_offset + 14);
+                test_put_le16(copy.raw_data, group.group_record_offset + 14, flags & ~0x6fu);
+                /* Only the four ordinary corridor bytes become walls. */
+                copy.raw_data[d.level_offsets[l] + (x-1)*d.level_heights[l] + y] = 0;
+                copy.raw_data[d.level_offsets[l] + (x+1)*d.level_heights[l] + y] = 0;
+                copy.raw_data[d.level_offsets[l] + x*d.level_heights[l] + y-1] = 0;
+                copy.raw_data[d.level_offsets[l] + x*d.level_heights[l] + y+1] = 0;
+                csb_v1_runtime_init(&p, NULL);
+                csb_v1_dungeon_set_current(&copy);
+                p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+                p.dungeon_handle = &copy;
+                p.current_level = l;
+                p.party_x = 0;
+                p.party_y = y;
+                p.game_time = 256;
+                p.csbwin_random_seed_valid = 1;
+                p.csbwin_random_seed = 1u;
+                seed_test_active_group_target(&p, group.group_thing, x, y, x, y, 0);
+                p.active_group_state[0].map_index = l;
+                memset(&event, 0, sizeof(event));
+                event.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+                event.map_time = DM1_MAP_TIME_MAKE(l, p.game_time);
+                event.b_mapX = (uint8_t)x;
+                event.b_mapY = (uint8_t)y;
+                if (csb_v1_runtime_add_timeline_event(&p, &event) < 0 ||
+                    csb_v1_runtime_tick_v1(&p) != 1) failed_case = 1;
+                if (p.csbwin_random_seed != UINT32_C(3395434365) ||
+                    (p.active_group_state[0].directions & 3u) != 3u ||
+                    csb_v1_dungeon_get_first_thing(&copy, l, x, y) != group.group_thing ||
+                    p.timeline_queue.eventCount != 1)
+                    failed_case = 1;
+                p.dungeon_handle = NULL;
+                csb_v1_runtime_cleanup(&p);
+                csb_v1_dungeon_set_current(NULL);
+                printf("Original F0209 C37 blocked wander at map %d (%d,%d).\n", l, x, y);
+            }
+    csb_v1_dungeon_free(&d);
+    return !found || failed_case;
+}
+
 /* F0209 C29 retargets a party-blocked step before continuing its scan. */
 static int test_original_c29_party_target(const char *path)
 {
@@ -30004,6 +30082,8 @@ int main(int argc, char **argv)
         return test_original_f0225_closed_teleporter(argv[2], argc == 4 ? atoi(argv[3]) : 0);
     if (argc == 3 && strcmp(argv[1], "--original-c30-attack-entry") == 0)
         return test_original_c30_attack_entry(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-c37-blocked") == 0)
+        return test_original_c37_blocked_wander(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-c29-party-target") == 0)
         return test_original_c29_party_target(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-c30-party") == 0)

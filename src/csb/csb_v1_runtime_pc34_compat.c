@@ -10361,6 +10361,21 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                         }
                         wander_dir = (wander_dir + 1) & 3;
                     }
+                    if (attempt == 4 && behavior == 0 && creature_profile &&
+                        abs(profile->party_x - record->mapX) +
+                            abs(profile->party_y - record->mapY) != 1 &&
+                        !(creature_profile->attributes & DM1_ATTR_ARCHENEMY)) {
+                        /* GROUP.C F0209:2217-2220: after all wander
+                         * directions fail, the invisible-party distance is
+                         * zero. The M004 gate is still evaluated, then a
+                         * second M004 chooses the facing for F0206. */
+                        (void)csb_v1_runtime_main_random2(profile);
+                        csb_v1_runtime_set_active_group_direction_group(
+                            profile, group_thing, thing_record,
+                            record->mapIndex, record->mapX, record->mapY,
+                            csb_v1_runtime_main_random2(profile),
+                            creature_count, creature_size);
+                    }
                 }
                 if (wandered) {
                     int group_alive = 1;
