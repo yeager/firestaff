@@ -19699,3 +19699,11 @@ one remaining chain and no chains after terminal C75 dispatches.
 The previous mirror fails, and the full local runtime accumulator
 passes. This verifies the presentation receipt, not a naturally
 timed poisoning encounter or a pixel comparison.
+
+## CSB Modern UHD SDL presentation check
+
+The controlled original-media SDL comparison also runs at 3840x2160.
+F31E and F31J matched all 8,294,400 output pixels on the default and
+software GL drivers. The test covers the world, original movement panel,
+pointer routing and lazy capture/reset. It does not cover the complete
+live HUD, HDR display output or sustained performance.
