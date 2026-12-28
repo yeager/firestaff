@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB clears attack state when supported creature groups teleport.
 - CSB Modern adds a sculpted waterskin strap.
 - CSB F31 candidate panels draw the original body slot frames and icons.
 - CSB F31 candidate panels show the original identity and statistics.
