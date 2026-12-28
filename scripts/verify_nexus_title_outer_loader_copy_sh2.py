@@ -506,6 +506,37 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 pc += 2
         raise ValueError("SWTCHR service execution budget exceeded")
 
+    def slot_io(self, start, respond):
+        self.pr = 0xffffffff
+        pc = start
+        for _ in range(128):
+            if pc == 0xffffffff:
+                return self.r[0]
+            op = self.read(pc, 2)
+            if op & 0xf0ff == 0x400b:
+                target = self.r[(op >> 8) & 15]
+                self.pr = pc + 4
+                self.plain(pc + 2)
+                if target == 0x00208fcc:
+                    packet = bytes(self.read(self.r[5] + i, 1) for i in range(8))
+                    self.calls.append((target, self.r[4], None, packet))
+                    self.r[0] = respond(target, self.r[4], None)[0]
+                elif target == 0x00204d12:
+                    self.calls.append((target, 0, None, None))
+                    self.write(self.r[4], 1, respond(target, 0, None)[0])
+                    self.r[0] = 0
+                else:
+                    raise ValueError(f"Unexpected SWTCHR slot I/O {target:x}")
+                pc += 4
+            elif op == 0x000b:
+                dest = self.pr
+                self.plain(pc + 2)
+                pc = dest
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR slot I/O budget exceeded")
+
     def slot_one_service(self, pointer, respond):
         self.r[4], self.pr = pointer, 0xffffffff
         pc = 0x00207da0
@@ -536,9 +567,9 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                     self.r[0] = self.small_tick_helper(dest, self.r[4], respond)
                     self.pr = saved_pr
                 elif dest in (0x00208808, 0x00208610):
-                    arg = self.r[4] if dest == 0x00208808 else 0
-                    self.calls.append((dest, arg, None, None))
-                    self.r[0] = respond(dest, arg, None)[0]
+                    saved_pr = self.pr
+                    self.r[0] = self.slot_io(dest, respond)
+                    self.pr = saved_pr
                 else:
                     raise ValueError(f"Unexpected slot-one call {dest:x}")
                 pc += 4
@@ -2232,8 +2263,10 @@ def main():
                 def respond_native(target, arg, count):
                     if target == 0x002032ea:
                         return (arg if arg in (64, 0x400) and address < 0x06000000 else 0), count
-                    if target == 0x00208808:
+                    if target == 0x00208fcc:
                         return int(address >= 0x06000000), count
+                    if target == 0x00204d12:
+                        return 0x7f if address < 0x06000000 else 0x12, count
                     if count is not None:
                         return 1, count + 1
                     return 0, count
@@ -2252,7 +2285,9 @@ def main():
                 def native_call(_ctx, event, packet, count, _hp, _lp, result):
                     call = event.contents
                     old_count = count[0] if count else None
-                    calls.append((call.target, call.r4, old_count, ctypes.string_at(packet, 4) if packet else None))
+                    packet_size = 8 if call.target == 0x00208fcc else 4
+                    calls.append((call.target, call.r4, old_count,
+                                  ctypes.string_at(packet, packet_size) if packet else None))
                     value, new_count = respond_native(call.target, call.r4, old_count)
                     result[0] = prep.get(call.target, value) if call.r4 == 0 else value
                     if count:

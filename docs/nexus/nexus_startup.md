@@ -6744,4 +6744,5 @@ dispatch against the retail branch instructions.
 The native tick bridge uses it for slot one and resolves its status-mask
 check through 002032EA. The verifier exercises both callback outcomes
 and compares the state transitions and counter with retail SH-2 execution.
-The 00208808 and 00208610 operations remain delegated.
+The native bridge also models 00208808 packet construction and 00208610
+status-byte storage. It delegates 00208FCC and the 00204D12 byte read.

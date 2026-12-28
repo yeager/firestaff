@@ -162,7 +162,9 @@ int nexus_v1_title_swtchr_slot_ready(const uint8_t *source, size_t source_size,
 
 /* Execute 00207A5C. For 002087AA packet contains four bytes.
  * For 00207BA0 count points to the source loop's stack counter.
- * All other calls receive null for both. */
+ * The native bridge supplies eight bytes to 00208FCC. For 00204D12
+ * its result carries the byte written to the source stack.
+ * Other calls receive null for both. */
 typedef int (*Nexus_V1_SwtchrTickInvoke)(void *context, const Nexus_V1_SwtchrCall *call,
     const uint8_t *packet, uint32_t *count, uint8_t *high_ram, uint8_t *low_ram, uint32_t *result);
 int nexus_v1_title_swtchr_tick_execute(const uint8_t *source, size_t source_size,

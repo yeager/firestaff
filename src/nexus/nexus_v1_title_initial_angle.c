@@ -910,6 +910,22 @@ static int angle_swtchr_native_tick_bridge(void *context, const Nexus_V1_SwtchrC
         const Nexus_V1_SwtchrCall handler = { target, 0, 0, 0 };
         return angle_swtchr_native_tick_bridge(context, &handler, NULL, count, high, low, result);
     }
+    if (call->target == 0x00208808u) {
+        const uint8_t packet_bytes[8] = { 0x30, 0, 0, 0, (uint8_t)call->r4, 0, 0, 0 };
+        const Nexus_V1_SwtchrCall send = { 0x00208fccu, 64, 0, 0 };
+        return bridge->invoke(bridge->context, &send, packet_bytes, NULL, high, low, result);
+    }
+    if (call->target == 0x00208610u) {
+        const Nexus_V1_SwtchrCall read = { 0x00204d12u, 0, 0, 0 };
+        uint8_t *slot;
+        uint32_t byte;
+        if (!bridge->invoke(bridge->context, &read, NULL, NULL, high, low, &byte)) return 0;
+        slot = angle_mapped_bytes(high, low, angle_long(low + 0x9640), 65);
+        if (!slot) return 0;
+        slot[64] = (uint8_t)byte;
+        *result = 0;
+        return 1;
+    }
     if (call->target == 0x00207da0u && count)
         return nexus_v1_title_swtchr_slot_one(bridge->source, bridge->size,
             high, 0x100000u, low, 0x100000u, count, angle_swtchr_native_tick_bridge,
