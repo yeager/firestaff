@@ -15875,3 +15875,15 @@ exports were unchanged. The DM1 item and waterskin CPU and GL tests passed.
 Three local runs of 2,000 moving placements measured median floor
 packet CPU time of 3.28 microseconds nearby and 2.08 at distance.
 Flight took 7.90 and 5.63 microseconds. The timings exclude GPU drawing.
+
+## CSB shared door PBR probe coverage
+
+The optional original-media probe indexed eight doors through a seven-entry
+array. It also expected shared iron maps to affect the three intact authored
+door materials. The probe now enumerates all eight source surfaces explicitly
+and checks the expected shared-map response separately from authored materials.
+
+The registered F31E and F31J shared PBR tests passed locally on software GL.
+They exercise constant source UVs for all eight surfaces, failed-load retention
+and source restoration. They do not establish natural door motion or visual
+parity with an emulator.

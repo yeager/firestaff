@@ -1476,26 +1476,40 @@ int main(int argc, char **argv)
             /* Exercise every door material rectangle, including destroyed
              * variants, with a source-covered texel on the scene geometry. */
             {
-                static const int doors[] = {3, 7, 8, 9, 10, 11, 12, 13};
+                static const int doors[] = {
+                    CSB_V22_F31_DOOR_D1C_SET0,
+                    CSB_V22_F31_DOOR_DESTROYED_D1C_SET0,
+                    CSB_V22_F31_DOOR_D1C_SET1,
+                    CSB_V22_F31_DOOR_D1C_SET2,
+                    CSB_V22_F31_DOOR_D1C_SET3,
+                    CSB_V22_F31_DOOR_DESTROYED_D1C_SET1,
+                    CSB_V22_F31_DOOR_DESTROYED_D1C_SET2,
+                    CSB_V22_F31_DOOR_DESTROYED_D1C_SET3
+                };
+                enum { door_count = sizeof(doors) / sizeof(doors[0]) };
                 CSB_V22_DrawPacket *remapped = malloc(sizeof(*remapped));
-                uint8_t *frames = malloc(pixels * 8u);
-                float uv[8][2];
+                uint8_t *frames = malloc(pixels * door_count);
+                float uv[door_count][2];
                 int ok = remapped && frames;
                 if (!ok) fprintf(stderr, "Door probe allocation failed\n");
                 if (ok) {
                     memcpy(remapped, &packet, sizeof(*remapped));
-                    for (int d = 0; d < 8 && ok; ++d) {
+                    for (int d = 0; d < door_count && ok; ++d) {
                         const CSB_V22_AtlasRect *r = &material->rects[doors[d]];
                         int x0 = (int)lroundf(r->u0*512 - 0.5f);
                         int y0 = (int)lroundf(r->v0*512 - 0.5f);
-                        int found = 0;
-                        for (int y = y0; y < y0+r->height && !found; ++y)
+                        int found = 0, brightest = -1;
+                        for (int y = y0; y < y0+r->height; ++y)
                             for (int x = x0; x < x0+r->width; ++x)
                                 if (material->albedo_rgba[(y*512+x)*4+3]) {
-                                    uv[d][0] = (x+0.5f)/512;
-                                    uv[d][1] = (y+0.5f)/512;
-                                    found = 1;
-                                    break;
+                                    const uint8_t *color = material->albedo_rgba + (y*512+x)*4;
+                                    int brightness = color[0]+color[1]+color[2];
+                                    if (brightness > brightest) {
+                                        brightest = brightness;
+                                        uv[d][0] = (x+0.5f)/512;
+                                        uv[d][1] = (y+0.5f)/512;
+                                        found = 1;
+                                    }
                                 }
                         if (!found) { fprintf(stderr, "Door %d has no covered texel\n", d); ok = 0; break; }
                         for (int v = 0; v < remapped->vertex_count; ++v) {
@@ -1508,7 +1522,7 @@ int main(int argc, char **argv)
                     }
                 }
                 csb_v22_gl_renderer_unload_shared_dungeon(&renderer);
-                for (int d = 0; d < 8 && ok; ++d) {
+                for (int d = 0; d < door_count && ok; ++d) {
                     size_t changed = 0;
                     for (int v = 0; v < remapped->vertex_count; ++v) {
                         remapped->vertices[v*8+3] = uv[d][0];
@@ -1519,7 +1533,13 @@ int main(int argc, char **argv)
                     if (!ok) fprintf(stderr, "Door %d source draw rejected\n", d);
                     if (ok) for (size_t k = 0; k < pixels; k += 4)
                         changed += memcmp(frames+pixels*d+k, second+k, 3) != 0;
-                    if (changed < 100) { fprintf(stderr, "Door %d PBR changed %zu pixels\n", d, changed); ok = 0; }
+                    /* The intact timber, riveted and Ra panels use authored
+                     * functions. The grate and destroyed panels use shared iron. */
+                    if (((d < 2 || d >= 5) && changed < 100) ||
+                        (d >= 2 && d < 5 && changed != 0)) {
+                        fprintf(stderr, "Door %d shared PBR changed %zu pixels\n", d, changed);
+                        ok = 0;
+                    }
                 }
                 free(frames);
                 free(remapped);
