@@ -171,6 +171,14 @@ int nexus_v1_title_swtchr_tick_execute(const uint8_t *source, size_t source_size
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     Nexus_V1_SwtchrTickInvoke invoke, void *context, uint32_t *result);
 
+/* Build the source command packet for 00208A28 or 00208AAA.
+ * The callback receives five or eight bytes respectively at 00208FCC.
+ * The first helper also consumes R7. */
+int nexus_v1_title_swtchr_command_execute(const uint8_t *source, size_t source_size,
+    uint8_t *low_ram, size_t low_size, uint32_t target, uint32_t r4,
+    uint32_t r5, uint32_t r6, uint32_t r7, uint8_t *high_ram, size_t high_size,
+    Nexus_V1_SwtchrTickInvoke invoke, void *context, uint32_t *result);
+
 /* Execute slot five at 002080F8 using the source loop counter. */
 int nexus_v1_title_swtchr_slot_five(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,

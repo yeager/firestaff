@@ -825,6 +825,56 @@ fail:
     return 0;
 }
 
+int nexus_v1_title_swtchr_command_execute(const uint8_t *source, size_t source_size,
+    uint8_t *low_ram, size_t low_size, uint32_t target, uint32_t r4,
+    uint32_t r5, uint32_t r6, uint32_t r7, uint8_t *high_ram, size_t high_size,
+    Nexus_V1_SwtchrTickInvoke invoke, void *context, uint32_t *result)
+{
+    uint64_t hash = UINT64_C(1469598103934665603);
+    uint8_t packet[8] = { 0 };
+    Nexus_V1_SwtchrCall call = { 0x00208fccu, 64, 0, 0 };
+    uint8_t *high, *low;
+    uint32_t response;
+    if (!invoke || !result || source_size != 38640u || low_size != 0x100000u ||
+        high_size != 0x100000u || (target != 0x00208a28u && target != 0x00208aaau) ||
+        !angle_separate(source, source_size, low_ram, low_size) ||
+        !angle_separate(source, source_size, high_ram, high_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        memcmp(low_ram + 0x8a18, source + 0x8a08, 0x1ac)) return 0;
+    for (size_t i = 0; i < source_size; ++i) {
+        hash ^= source[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0xdb4e26f74a83c107)) return 0;
+    if (target == 0x00208a28u) {
+        packet[0] = 70;
+        packet[1] = (uint8_t)r5;
+        packet[2] = (uint8_t)r6;
+        packet[3] = (uint8_t)r7;
+        packet[4] = (uint8_t)r4;
+    } else {
+        packet[0] = 72;
+        packet[1] = (uint8_t)r4;
+        packet[4] = (uint8_t)r5;
+    }
+    high = malloc(high_size);
+    low = malloc(low_size);
+    if (!high || !low) goto fail;
+    memcpy(high, high_ram, high_size);
+    memcpy(low, low_ram, low_size);
+    if (!invoke(context, &call, packet, NULL, high, low, &response)) goto fail;
+    memcpy(high_ram, high, high_size);
+    memcpy(low_ram, low, low_size);
+    *result = response;
+    free(high);
+    free(low);
+    return 1;
+fail:
+    free(high);
+    free(low);
+    return 0;
+}
+
 int nexus_v1_title_swtchr_slot_five(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     uint32_t *count, Nexus_V1_SwtchrTickInvoke invoke, void *context, uint32_t *result)

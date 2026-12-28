@@ -6769,3 +6769,8 @@ cover the tested state and callback outcomes.
 native tick bridge to its state transitions. The verifier compares
 the state, counter, callback routing and both work RAM images against
 retail SH-2 execution. Transfer services remain delegated to the host.
+
+`nexus_v1_title_swtchr_command_execute` builds the five-byte
+00208A28 and eight-byte 00208AAA command packets for 00208FCC.
+The callback receives the packet for the duration of the call.
+Retail SH-2 comparisons cover byte truncation and the returned value.

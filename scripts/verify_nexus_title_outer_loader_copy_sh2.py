@@ -554,6 +554,34 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 pc += 2
         raise ValueError("SWTCHR slot-four budget exceeded")
 
+    def command_packet(self, start, args, response):
+        self.r[4:8] = args
+        self.pr = 0xffffffff
+        pc = start
+        for _ in range(128):
+            if pc == 0xffffffff:
+                return self.r[0]
+            op = self.read(pc, 2)
+            if op & 0xf0ff == 0x400b:
+                target = self.r[(op >> 8) & 15]
+                self.pr = pc + 4
+                self.plain(pc + 2)
+                if target != 0x00208fcc:
+                    raise ValueError(f"Unexpected SWTCHR command target {target:x}")
+                size = 5 if start == 0x00208a28 else 8
+                packet = bytes(self.read(self.r[5] + i, 1) for i in range(size))
+                self.calls.append((target, self.r[4], packet))
+                self.r[0] = response
+                pc += 4
+            elif op == 0x000b:
+                dest = self.pr
+                self.plain(pc + 2)
+                pc = dest
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR command budget exceeded")
+
     def slot_five_service(self, pointer, respond):
         self.r[4], self.pr = pointer, 0xffffffff
         pc = 0x002080f8
@@ -1350,6 +1378,10 @@ def main():
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t a,Nexus_V1_SwtchrRamInvoke cb,'
             'void *ctx,Nexus_V1_SwtchrCall *next,uint32_t *r) {'
             'return nexus_v1_title_swtchr_record_execute_native(s,n,h,hs,l,ls,a,cb,ctx,next,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_command(const uint8_t *s,size_t n,'
+            'uint8_t *l,size_t ls,uint32_t t,uint32_t a,uint32_t b,uint32_t c,uint32_t d,'
+            'uint8_t *h,size_t hs,Nexus_V1_SwtchrTickInvoke cb,void *ctx,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_command_execute(s,n,l,ls,t,a,b,c,d,h,hs,cb,ctx,r); }\n'
             '__attribute__((visibility("default"))) int swtchr_slot_five(const uint8_t *s,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t *count,Nexus_V1_SwtchrTickInvoke cb,'
             'void *ctx,uint32_t *r) {'
@@ -2462,6 +2494,34 @@ def main():
                             f"{result.value}/{expected} calls_diff={[(a,b) for a,b in zip(calls, normalized) if a != b][:5]} lengths={len(calls)}/{len(normalized)} "
                             f"low={[(i, ram[i], machine.low[i]) for i in range(len(ram)) if ram[i] != machine.low[i]][:20]} "
                             f"high={[(i, hr[i], machine.high[i]) for i in range(len(hr)) if hr[i] != machine.high[i]][:20]}")
+            command = lib.swtchr_command
+            command.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                *([ctypes.c_uint32] * 5), ctypes.c_void_p, ctypes.c_size_t, tick_invoke_type,
+                ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+            for target in (0x00208a28, 0x00208aaa):
+                for command_args in ((0, 0, 0, 0), (0x1234, 0x5678, 0x9abc, 0xdef0),
+                             (0xffffffff, 0x80000000, 0x12345678, 0xabcdef01)):
+                    machine = SwtchrStatusMachine(before, high_seed)
+                    machine.low[0x10:0x10+len(swtchr)] = swtchr
+                    seed = bytearray(machine.low)
+                    expected = machine.command_packet(target, list(command_args), 0x12345678)
+                    ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                    hr = (ctypes.c_ubyte * len(high_seed)).from_buffer_copy(high_seed)
+                    calls = []
+                    @tick_invoke_type
+                    def command_call(_ctx, event, packet, count, _hp, _lp, result):
+                        call = event.contents
+                        size = 5 if target == 0x00208a28 else 8
+                        calls.append((call.target, call.r4, ctypes.string_at(packet, size)))
+                        result[0] = 0x12345678
+                        return 1
+                    result = ctypes.c_uint32()
+                    ok = command(swtchr, len(swtchr), ram, len(ram), target, *command_args,
+                                 hr, len(hr), command_call, None, ctypes.byref(result))
+                    if (not ok or result.value != expected or calls != machine.calls or
+                        bytes(ram) != seed or bytes(hr) != high_seed):
+                        raise ValueError(f"SWTCHR command differs: {target:x} {command_args} {calls}/{machine.calls}")
+            print("PASS: SWTCHR command packets against retail SH-2")
             slot_five = lib.swtchr_slot_five
             slot_five.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
                 ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_uint32), tick_invoke_type,
