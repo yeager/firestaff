@@ -619,3 +619,27 @@ crown coverage within the first two source rows. The model and its
 Bob source are unchanged. The comparison covers controlled host
 draws without a projectile. Retail timing and a natural turn into
 a cast remain unverified.
+
+## Dragon profiles from the west
+
+The controlled PC 3.4 host check keeps map 13 group 0x1061 at (24,9)
+and faces east from (23,9), (22,9) and (21,9). Both north and south
+profiles are tested. The corridor at (24,7) contains a type 3 sensor
+followed by a type 8 sensor. Neither specifies a floor ornament.
+DUNVIEW.C F0128:8491–8542 visits D3L2, where F0676:6284 calls
+F0108. Line 3959 skips the empty ordinal. The renderer checks the
+sensor chain, footprint state and final floor marks before admitting
+the 3D profile.
+
+| Depth | Host bitmap | Silhouette overlap | Preserved indexed pixels |
+| --- | --- | ---: | --- |
+| D1 | G666 | 63.7% | No overlays |
+| D2 | G925 | 61.5% | G297 wall ornament, 57 |
+| D3 | G924 | 60.7–60.8% | G297, 23 plus G503, 8 and G560, 23 |
+
+Overlap is intersection over union between the projected mesh and
+the host's indexed ownership mask at 896×544. The two floor items
+draw after G924. The test compares every 4×4 block belonging to a
+surviving wall or item sample with the indexed palette on CPU and
+OpenGL. These are native host comparisons using the original archive.
+A retail VGA comparison and a natural encounter remain open.

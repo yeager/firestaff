@@ -8,6 +8,13 @@ scales with simulated headroom. CPU and GL side bands now preserve
 linear highlights on the map 0 test. Physical display validation
 remains open.
 
+## PC34 Dragon profiles from the west
+
+The [map 13 profile checks](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#dragon-profiles-from-the-west)
+cover the two orientations of G666, G925 and G924. Modern keeps
+the 3D Dragon visible while preserving G297 on the left wall and
+both floor items in the distant view.
+
 ## PC34 centred Lord Chaos
 
 The [map 12 checks](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-lord-chaos-projection)

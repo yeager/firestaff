@@ -16,8 +16,9 @@ The controlled D1–D3 checks isolate each pose without a projectile.
 Compare the indexed D1 colors against a live VGA capture on map 13.
 The host currently remaps slots 9 and 10 before the dungeon palette
 takes effect. The controlled G668 cast now retains the Modern Dragon
-under its native fireball. Verify natural encounters and compare the
-D2/D3 silhouettes against the derived source views.
+under its native fireball. Verify natural encounters, distant front,
+rear and attack views, and compare the D2/D3 profiles with retail
+captures. Controlled host checks cover the approach from the west.
 
 ## PC34 Materializer
 

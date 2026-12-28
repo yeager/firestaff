@@ -636,7 +636,11 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 minimum=(p->sourceCreatureFacing&1)?(p->sprite.width==64?74:77):
                         p->sourceCreatureFacing==2?81:83;
             else if(p->sourceCreatureType==24)
-                minimum=(p->sourceCreatureFacing&1)?61:p->sourceCreatureFacing==2?72:65;
+                /* G666 and its derivatives have a wider profile. The
+                 * eastward approach has north/south world facings. */
+                minimum=p->sprite.width==63?60:
+                        (p->sprite.width==95 || p->sprite.width==144)?61:
+                        p->sourceCreatureFacing==2?72:65;
             else if(p->sourceCreatureType==25)
                 minimum=91;
             else if(p->sourceCreatureType==26)
@@ -5206,6 +5210,78 @@ static int dragon_pose_check(M11_GameViewState *s,const char *archive,
            (presentSuccess!=before+1||observedSingleFacing!=dir||observedSingleMirror!=r.mirrored||
             observedSingleAttack!=(r.graphicsId==668)))return 0;
 #endif
+    }
+    /* F0128:8491-8542. Face east down map 13 row 9. G297 is on
+     * the left wall at D2 and D3. G503 and G560 follow G924. */
+    static const int profiles[]={666,925,924};
+    static const unsigned wallPixels[]={0,57,23};
+    static uint8_t wall[224*136*4],item[224*136],writers[224*136];
+    uint8_t palette[256][3];
+    if(!M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+    for(int d=0;d<3;d++)for(int dir=0;dir<=2;dir+=2){
+        s->world.party.direction=1;
+        s->world.party.mapY=9;
+        s->world.party.mapX=23-d;
+        s->world.creatureAI[ai].groupDirection=dir;
+        s->world.pc34ActiveGroupDirections[ai]=(uint8_t)dir;
+        s->world.creatureAI[ai].aspect[0]=0;
+        M11_GameView_Draw(s,indexed,320,200);
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
+        unsigned pixels=0;
+        if(!r.valid || r.groupThing!=0x1061 || r.graphicsId!=profiles[d] ||
+           r.mirrored!=(dir==0) || r.depthIndex!=d ||
+           M11_GameView_GetDm1FloorItemDrawCount()!=(d==2?2u:0u) ||
+           !M11_GameView_CopyDm1ModernWallOrnamentsRgba(s,wall,sizeof(wall),&pixels) ||
+           pixels!=wallPixels[d] ||
+           !M11_GameView_CopyDm1ModernProgressiveItemOwners(s,item,sizeof(item)) ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)))return 0;
+        uint64_t meshes=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        silhouetteWriters=writers;
+        int before=presentSuccess;
+#endif
+        int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        silhouetteWriters=NULL;
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+           (presentSuccess!=before+1 || observedSingleFacing!=dir ||
+            observedSingleMirror!=r.mirrored || observedSingleAttack))return 0;
+#endif
+        if(!ok || meshes!=1 || items)return 0;
+        unsigned seen[3]={0};
+        int samples[3]={0};
+        for(int i=0;i<224*136;i++)if(item[i] || wall[4*i+3]){
+            if(item[i]>2 || writers[i] || (item[i] && wall[4*i+3]))return 0;
+            seen[item[i]]++;
+            samples[item[i]]=320*(33+i/224)+i%224;
+            int x=i%224,y=33+i/224;
+            for(int j=0;j<4;j++)for(int k=0;k<4;k++)
+                if(memcmp(rgba+4*(1280*(4*y+j)+4*x+k),palette[indexed[320*y+x]],3))return 0;
+        }
+        if(seen[0]!=pixels || seen[1]!=(d==2?8u:0u) || seen[2]!=(d==2?23u:0u))return 0;
+        if(d==2 && !dir){
+            /* Reject stale G297/G503/G560 data or a changed second
+             * sensor instead of drawing over an unverified overlay. */
+            struct DungeonThings_Compat *t=s->world.things;
+            if(!t->sensors || t->sensorCount<=539 || t->sensors[539].sensorType!=8 ||
+               t->sensors[539].ornamentOrdinal)return 0;
+            for(int k=0;k<4;k++){
+                uint8_t old=0;
+                if(k<3){
+                    /* Several map 13 palette entries resolve to black. */
+                    old=indexed[samples[k]];
+                    int replacement=16;
+                    while(replacement<32 && !memcmp(palette[old],palette[replacement],3))replacement++;
+                    if(replacement==32)return 0;
+                    indexed[samples[k]]=(uint8_t)replacement;
+                }else t->sensors[539].ornamentOrdinal=1;
+                ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+                if(k<3)indexed[samples[k]]=old;
+                else t->sensors[539].ornamentOrdinal=0;
+                if(!ok || meshes || items)return 0;
+            }
+        }
     }
     return 1;
 }

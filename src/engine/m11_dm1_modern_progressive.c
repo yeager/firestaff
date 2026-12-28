@@ -907,7 +907,7 @@ static void progressive_source_epx(uint8_t *out,const uint8_t *owner,
 enum { G358_WIDTH=11, G358_HEIGHT=12 };
 typedef struct ProgressiveFloorSensor {
     int forward,side,outside,oituProfiles,mummyRear,fieldForward,fieldSide,fieldTextSide;
-    int fieldPlate,splitField,mummyWall,trolinLane,isolatedLane;
+    int fieldPlate,splitField,mummyWall,trolinLane,dragonLane,isolatedLane;
     uint64_t spellSlots;
     const uint8_t *spellWriters;
     int vexirkLane; /* Signed distance, negative on the left. */
@@ -990,7 +990,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
     static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
     int direction=view->world.party.direction&3;
     unsigned shots=M11_GameView_GetDm1ProjectileDrawCount();
-    int spellPair=0;
+    int spellPair=0,dragonDepth=0;
     if(!things || view->world.lifecycle.status.thievesEyeCount ||
        (shots && (!floorSensor || shots>2 || M11_GameView_GetDm1FloorItemDrawCount())) ||
        M11_GameView_GetDm1ProjectileDrawOverflow()) return 0;
@@ -1009,6 +1009,13 @@ static int progressive_source_scope(const M11_GameViewState *view,
             M11_GameView_GetDm1F0128PerSquareSchedulerReceipt(&schedule);
             int planned=schedule.valid && schedule.planReady &&
                 schedule.sourcePlanDispatched && schedule.planDrivenContentLoop;
+            if(planned && !shots && drawCount==1 && draw.drawSequence==1 &&
+               draw.creatureType==24 && draw.groupThing==0x1061 && draw.sourceMapIndex==13 &&
+               draw.sourceMapX==24 && draw.sourceMapY==9 && direction==1 &&
+               m11_dm1_pc34_center_lane(view,draw.sourceMapX,draw.sourceMapY,draw.depthIndex) &&
+               draw.graphicsId==(draw.depthIndex==0?666:draw.depthIndex==1?925:924) &&
+               M11_GameView_GetDm1FloorItemDrawCount()==(draw.depthIndex==2?2u:0u))
+                dragonDepth=draw.depthIndex+1;
             /* F0179 latches the Dragon's fireball after the G668 draw.
              * Keep the completed C14 pixels above the Dragon mesh. */
             if(shots==1 && planned && drawCount==1 && draw.creatureType==24 &&
@@ -1342,6 +1349,25 @@ static int progressive_source_scope(const M11_GameViewState *view,
                 if(!things->sensors || things->sensorCount<=0 ||
                    index>=(unsigned)things->sensorCount || things->thingCounts[type]<=0 ||
                    index>=(unsigned)things->thingCounts[type])return 0;
+                /* DUNVIEW.C F0128:8491-8542, F0676:6284 and F0108:3959.
+                 * The Dragon's left sensor pair has no floor ornament.
+                 * D3L2 still runs F0108, so check the final plane too. */
+                if(dragonDepth && !guard && forward==dragonDepth && side==-2 &&
+                   element==DUNGEON_ELEMENT_CORRIDOR && things->sensors[index].sensorType==3 &&
+                   !things->sensors[index].ornamentOrdinal &&
+                   !M11_GameView_GetFloorOrnamentOrdinal(view,forward,side) &&
+                   !dm1_v1_floor_footprints_visible_pc34(&view->championScents,
+                       view->world.party.mapIndex,x,y,square,
+                       view->world.magic.firstScentIndex,view->world.magic.lastScentIndex)){
+                    unsigned short next=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                    unsigned tail=THING_GET_INDEX(next);
+                    if(THING_GET_TYPE(next)!=THING_TYPE_SENSOR ||
+                       tail>=(unsigned)things->sensorCount || tail>=(unsigned)things->thingCounts[type] ||
+                       things->sensors[tail].sensorType!=8 || things->sensors[tail].ornamentOrdinal ||
+                       F0512_DUNGEON_GetThingNext_Compat(things,next)!=THING_ENDOFLIST)return 0;
+                    floorSensor->dragonLane=dragonDepth;
+                    break;
+                }
                 /* F0172:2665–2719 selects M558. The type 8 party
                  * possession sensors on the left have no ornament.
                  * F0676 can still draw the D3L2 floor. Require both
@@ -1845,10 +1871,10 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
     }
     const uint8_t *wallOrder=floorSensor->wallOrder;
     if(floorSensor->screamerGroup && (floorSensor->side || floorSensor->fieldForward))return 0;
-    if((floorSensor->trolinLane || floorSensor->isolatedLane) && (floorSensor->side || floorSensor->fieldForward ||
+    int isolated=floorSensor->trolinLane || floorSensor->dragonLane || floorSensor->isolatedLane;
+    if(isolated && (floorSensor->side || floorSensor->fieldForward ||
        floorSensor->fieldPlate || floorSensor->splitField))return 0;
-    if(floorSensor->fieldPlate || floorSensor->splitField || floorSensor->screamerGroup ||
-       floorSensor->trolinLane || floorSensor->isolatedLane){
+    if(floorSensor->fieldPlate || floorSensor->splitField || floorSensor->screamerGroup || isolated){
         static uint8_t marks[SOURCE_W*SOURCE_H];
         if(!M11_GameView_CopyDm1ModernPlanes(view,arena,marks,sizeof(marks)))return 0;
         int marked=0;
@@ -2021,15 +2047,39 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                 if(writers[i]!=opaque || (scene->sourceSurfaceOwner[i]!=0)==opaque)goto fail;
             }
         }
-        if(floorSensor->trolinLane){
-            /* G331 on the left wall remains indexed. Every final
-             * pixel must be a static surface, that F0107 ornament
-             * or an unobstructed keyed F0115 creature sample. */
+        if(floorSensor->trolinLane || floorSensor->dragonLane){
+            /* G331 or G297 on the left wall remains indexed. At D3
+             * F0115 also draws two floor items after the Dragon.
+             * Check their final writers before reusing the masks. */
+            int dragon=floorSensor->dragonLane;
+            unsigned items=dragon==3?2u:0u;
+            if(items && !M11_GameView_CopyDm1ModernProgressiveItemOwners(
+                   view,masks[1],SOURCE_W*SOURCE_H))goto fail;
+            for(unsigned n=0;n<items;n++){
+                M11_Dm1FloorItemHostPresentationReceipt r={0};
+                unsigned w,h,visible=0;
+                if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba((M11_GameViewState *)view,
+                       n,&r,masks[2],sizeof(masks[2]),&w,&h) || !r.valid || !r.floorItemLane ||
+                   r.drawSequence!=2+n || r.sourceMapIndex!=13 || r.sourceMapX!=22 ||
+                   r.sourceMapY!=(n?10:8) || r.graphicsId!=(n?560:503) ||
+                   w>SOURCE_W || h>SOURCE_H)goto fail;
+                for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)if(masks[1][i]==n+1){
+                    unsigned x=i%SOURCE_W,y=i/SOURCE_W+VIEW_Y;
+                    unsigned u=x-r.destinationX,v=y-r.destinationY;
+                    if(u>=w || v>=h || !masks[2][4u*(v*w+u)+3] ||
+                       memcmp(masks[2]+4u*(v*w+u),palette[indexed[y*320+x]],3))goto fail;
+                    visible++;
+                }
+                if(!visible)goto fail;
+            }
             unsigned pixels=0;
             M11_Dm1WallOrnamentHostPresentationReceipt wall={0};
             M11_GameView_GetDm1WallOrnamentHostPresentationReceipt(&wall);
             if(!M11_GameView_CopyDm1ModernWallOrnamentsRgba(view,masks[0],sizeof(masks[0]),&pixels) ||
-               (pixels && (!wall.valid || wall.graphicIndex!=331 || wall.globalOrnamentIndex!=36 ||
+               (dragon && ((pixels!=0)!=(dragon>1) ||
+                (pixels && wall.viewWallIndex!=(dragon==2?10:5)))) ||
+               (pixels && (!wall.valid || wall.graphicIndex!=(dragon?297:331) ||
+                wall.globalOrnamentIndex!=(dragon?19:36) ||
                 (wall.viewWallIndex!=5 && wall.viewWallIndex!=10) ||
                 wall.destinationX<0 || wall.destinationY<VIEW_Y ||
                 wall.width<=0 || wall.height<=0 || wall.width>draw.destinationX-wall.destinationX ||
@@ -2039,8 +2089,9 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                 unsigned u=x-draw.destinationX,v=y-draw.destinationY;
                 int opaque=u<width && v<height && arena[used+4u*(v*width+u)+3u];
                 const uint8_t *sample=masks[0]+4u*i;
-                if(writers[i]!=opaque ||
-                   opaque+(sample[3]!=0)+(scene->sourceSurfaceOwner[i]!=0)!=1)goto fail;
+                unsigned item=items?masks[1][i]:0;
+                if(writers[i]!=opaque || item>items ||
+                   opaque+(item!=0)+(sample[3]!=0)+(scene->sourceSurfaceOwner[i]!=0)!=1)goto fail;
                 if(sample[3] && (!pixels || x-wall.destinationX>=(unsigned)wall.width ||
                    y-wall.destinationY>=(unsigned)wall.height ||
                    memcmp(sample,palette[indexed[y*320+x]],3)))goto fail;
@@ -3901,9 +3952,10 @@ static int progressive_compose(const M11_GameViewState *view,
                 (creatureWriters[src] && creatureBound[creatureWriters[src]-1u]) ||
                 (itemWriters[src] && itemBound[itemWriters[src]-1u]);
             if(floorMarks && (floorSensor.forward==3 || floorSensor.plateWriters) && floorMarks[src])owned=0;
-            if(creatures && floorSensor.spellWriters && floorSensor.spellWriters[src]){
-                /* Keep C10 transparent and copy every surviving spell
-                 * sample exactly, including edges near the old robe. */
+            if(creatures && ((floorSensor.spellWriters && floorSensor.spellWriters[src]) ||
+               (floorSensor.dragonLane && !owned))){
+                /* Copy surviving spells and the Dragon lane's verified
+                 * wall and item samples without EPX edge substitutions. */
                 uint8_t *p=sourceEpx+4*row+2*x;
                 p[0]=p[1]=p[2*SOURCE_W]=p[2*SOURCE_W+1]=indexed[(y+VIEW_Y)*320+x];
                 owned=0;
