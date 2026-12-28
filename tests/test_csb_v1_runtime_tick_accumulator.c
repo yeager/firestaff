@@ -16,6 +16,7 @@
 #include "dm1_v1_c15_layout_pc34_compat.h"
 #include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include "csb_v1_boot.h"
+#include "csb_v1_f0217_group_lookup_pc34_compat.h"
 #include "csb_v1_save_load_pc34_compat.h"
 #include "dm1_v1_action_xp_graphic560_pc34_compat.h"
 #include "dm1_v1_spell_casting_pc34_compat.h"
@@ -22167,6 +22168,7 @@ static void test_csb_f0225_mixed_triple(void)
 
 static void test_csb_f0225_mixed_four(void)
 {
+    for (int grace_mask = 0; grace_mask < 16; ++grace_mask)
     for (int distinct = 0; distinct < 4; ++distinct)
     for (int reverse = 0; reverse < (distinct == 1 ? 2 : 1); ++reverse)
     {
@@ -22227,17 +22229,30 @@ static void test_csb_f0225_mixed_four(void)
             int slot = -1;
             input.mapX = i < source_count ? 1 : 2;
             input.cell = cells[i];
+            input.firstMoveGraceFlag = (grace_mask >> i) & 1;
             memset(&first, 0, sizeof(first));
             if (F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &slot, &first)) {
                 CHECK(slot == i, "mixed C14 owns its source slot");
                 queue_projectile_move_event(&p, &first);
+                if (input.firstMoveGraceFlag) {
+                    for (int e = 0; e < p.timeline_queue.maxEvents; ++e)
+                        if (p.timeline_queue.events[e].type == DM1_EVENT_MOVE_PROJECTILE &&
+                            p.timeline_queue.events[e].priority == slot)
+                            p.timeline_queue.events[e].type = DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS;
+                }
             } else CHECK(0, "create mixed C14");
         }
-        CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == 1 && p.projectiles.count == 0 &&
+        int grace_count = 0;
+        for (int i = 0; i < 4; ++i) grace_count += (grace_mask >> i) & 1;
+        int fuse_result = csb_v1_runtime_fuse_pc34(&p, 0);
+        uint16_t moved_group = THING_NONE;
+        CHECK(fuse_result == 1 && p.projectiles.count == grace_count &&
               count_queued_event_type(&p, DM1_EVENT_MOVE_PROJECTILE) == 0 &&
-              count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 4 &&
-              csb_v1_dungeon_get_first_thing(d, 0, 2, 1) == 0x1000,
-              "F0266 consumes the source and destination pairs in source order");
+              count_queued_event_type(&p, DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS) == grace_count &&
+              count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 4 - grace_count &&
+              csb_v1_f0217_find_group_thing_pc34_compat(d, 0, 2, 1, &moved_group) &&
+              moved_group == 0x1000,
+              "F0266 consumes only non-grace C14s in source and destination order");
         p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); csb_v1_dungeon_unload();
     }
 }

@@ -15436,3 +15436,11 @@ checks sequential drop RNG and F0194/F0195 handoff. Six assertions failed
 on the baseline and passed after the fix. Original F31E/J group-record
 probes passed. A natural TELEPORTPARTY chain and further sensor cases
 remain open.
+
+## CSB projectile grace events during ordered scans
+
+F0266 now skips independently owned C48 grace events while resolving
+supported kinetic C14s in intrusive-list order. The focused suite passed
+6,160 checks, including all 16 grace masks for four projectiles. The baseline
+failed 71 assertions. Related F31E/J group-record probes passed. Natural
+combat timing and magical projectiles remain open.

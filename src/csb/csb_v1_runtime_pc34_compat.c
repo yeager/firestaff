@@ -45336,7 +45336,8 @@ static int csb_v1_runtime_f0225_projectile_only_chain(
 }
 
 /* F0266 scans the intrusive list, not cell order. Admit independently
- * owned kinetic C49s and retain both cell and slot for interleaved hits. */
+ * owned kinetic C49s and retain both cell and slot for interleaved hits.
+ * C48 events are ignored by F0266 even when another C49 shares the square. */
 static int csb_v1_runtime_f0225_ordered_projectiles(
     const CSB_V1_RuntimeProfile *p, int level, int x, int y, int *cells, int *slots)
 {
@@ -45359,7 +45360,9 @@ static int csb_v1_runtime_f0225_ordered_projectiles(
                 projectile->projectileCategory != PROJECTILE_CATEGORY_KINETIC ||
                 (projectile->flags & PROJECTILE_FLAG_CREATES_EXPLOSION) ||
                 (event = csb_v1_runtime_find_c14_move_event(p, index, projectile)) < 0 ||
-                p->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE ||
+                (projectile->firstMoveGraceFlag
+                    ? p->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS
+                    : p->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE) ||
                 !p->csbwin_random_seed_valid) return 0;
             slots[count] = index;
             cells[count++] = cell;
@@ -45822,6 +45825,8 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
         for (int i = 0; i < source_pair; ++i) {
             uint8_t *g = csb_v1_runtime_mutable_thing_record(d, group, NULL, NULL);
             int cell = source_pair_cells[i], impact = 0;
+            if (profile->projectiles.entries[source_pair_slots[i]].firstMoveGraceFlag)
+                continue; /* F0266 skips C48. */
             int count = g ? (int)((csb_v1_runtime_read_u16(g + 14) >> 5) & 3u) + 1 : 0;
             if (!g) impact = -1;
             else impact = csb_v1_runtime_f0218_group_cell_impacts_selected(
@@ -45870,6 +45875,8 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
         for (int i = 0; i < destination_pair; ++i) {
             uint8_t *g = csb_v1_runtime_mutable_thing_record(d, group, NULL, NULL);
             int cell = destination_pair_cells[i], impact = 0;
+            if (profile->projectiles.entries[destination_pair_slots[i]].firstMoveGraceFlag)
+                continue; /* F0266 skips C48. */
             int count = g ? (int)((csb_v1_runtime_read_u16(g + 14) >> 5) & 3u) + 1 : 0;
             if (!g) impact = -1;
             else {
