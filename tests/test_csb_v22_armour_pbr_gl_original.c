@@ -28,9 +28,9 @@ static unsigned char *read_file(const char *path, size_t *size)
 }
 
 /* Compare an orthographic projection of the 0.9-unit figure against
- * G643-646 alpha. Include overhang outside the original source width. */
-static int armour_silhouette(const CSB_V22_MummyMesh *mesh,
-                             const unsigned char *source, int w, int h, int aspect)
+ * G613-616 and G643-646 alpha. Include overhang outside the original source width. */
+static int bob_silhouette(const CSB_V22_MummyMesh *mesh,
+                             const unsigned char *source, int w, int h, int graphic)
 {
     enum { W = 128, H = 96 };
     unsigned char mask[H][W] = {{0}};
@@ -58,12 +58,19 @@ static int armour_silhouette(const CSB_V22_MummyMesh *mesh,
         for (int x = 0; x < W; ++x) {
             int sx = x-(W-w)/2;
             int solid = sx >= 0 && sx < w && source[(y*w+sx)*4+3];
+            /* G613-616 use black for the trailing shadows below the
+             * shoulders and for facial details above them. Match the
+             * cloth projection, keeping the dark eyes and mouth. */
+            if (solid && graphic < 617 && y > h/4) {
+                const unsigned char *color = source+(y*w+sx)*4;
+                if (color[0]+color[1]+color[2] < 90) solid = 0;
+            }
             overlap += solid && mask[y][x];
             combined += solid || mask[y][x];
         }
     }
-    printf("CSB G%d silhouette overlap=%d union=%d\n", 643+aspect, overlap, combined);
-    return combined > 0 && overlap*100 >= combined*65;
+    printf("CSB G%d silhouette overlap=%d union=%d\n", graphic, overlap, combined);
+    return combined > 0 && overlap*100 >= combined*(graphic < 617 ? 80 : 65);
 }
 
 int main(int argc, char **argv)
@@ -110,7 +117,14 @@ int main(int argc, char **argv)
             width < 1 || height < 1 ||
             !csb_v22_bob_creature_build(18, direction[a], a == 3, palette,
                 albedo, sizeof(albedo), NULL, 0, 0, 0, mesh) ||
-            !armour_silhouette(mesh, source, width, height, a)) goto done;
+            !bob_silhouette(mesh, source, width, height, 643+a)) goto done;
+        if (!csb_v22_fmtowns_mummy_aspect_build(
+                graphics, gs, palette, (CSB_V22_F31_MummyAspect)a,
+                source, sizeof(source), &width, &height) ||
+            width < 1 || height < 1 ||
+            !csb_v22_bob_creature_build(10, direction[a], a == 3, palette,
+                albedo, sizeof(albedo), source, width, height, 0, mesh) ||
+            !bob_silhouette(mesh, source, width, height, 613+a)) goto done;
     }
     if (!csb_v22_bob_creature_build(18, 2, 0, (const uint8_t (*)[3])palette,
             albedo, sizeof(albedo), NULL, 0, 0, 0, mesh) ||

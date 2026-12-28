@@ -64,10 +64,12 @@ int main(void)
     assert(csb_v22_bob_creature_build(18, 2, 1, palette, rgba,
                                       sizeof(rgba), NULL, 0, 0, 0, mesh));
     assert(memcmp(mesh, previous, sizeof(*mesh)) != 0);
-    for (int attack = 0; attack < 2; ++attack) {
-        assert(csb_v22_bob_creature_build(18, 2, attack, palette, rgba,
+    /* F0115:5465-5468 also flips G616 when bit 6 is set. */
+    for (int pose = 0; pose < 3; ++pose) {
+        int type = pose == 2 ? 10 : 18, attack = pose != 0;
+        assert(csb_v22_bob_creature_build(type, 2, attack, palette, rgba,
                                           sizeof(rgba), NULL, 0, 0, 0, previous));
-        assert(csb_v22_bob_creature_build(18, 2, attack, palette, rgba,
+        assert(csb_v22_bob_creature_build(type, 2, attack, palette, rgba,
                                           sizeof(rgba), NULL, 0, 0, 1, mesh));
         assert(mesh->quad_count == previous->quad_count);
         for (int i = 0; i < mesh->quad_count; ++i) {

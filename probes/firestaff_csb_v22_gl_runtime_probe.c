@@ -4044,15 +4044,35 @@ int main(int argc, char **argv)
                     !write_capture(path, first)) goto cleanup;
             }
             if (types[t] == 10) {
-                size_t attack_delta = 0;
-                group->aspect[0] = 0x80u;
-                if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
-                        initial_palette, view_projection, second, pixels,
-                        WIDTH * 4, &viewport_quads)) goto cleanup;
-                for (i = 0; i < pixels; i += 4)
-                    attack_delta += memcmp(first + i, second + i, 3u) != 0;
-                if (attack_delta < 100u) goto cleanup;
-                group->aspect[0] = 0;
+                /* G614 takes precedence over attack in F0115:5321-5334.
+                 * Turn back towards the party before testing G616. */
+                static const int deltas[] = {1, 0, 2, 2, 2};
+                static const uint8_t aspects[] = {0, 0, 0x80u, 0xc0u, 0x80u};
+                static const char *captures[] = {
+                    "FIRESTAFF_CSB_MUMMY_SIDE_CAPTURE", "FIRESTAFF_CSB_MUMMY_BACK_CAPTURE",
+                    "FIRESTAFF_CSB_MUMMY_ATTACK_CAPTURE", NULL, NULL
+                };
+                size_t changed[5] = {0};
+                for (int step = 0; step < 5; ++step) {
+                    int direction = (runtime->party_dir - deltas[step] + 4) & 3;
+                    group->directions = (uint16_t)(direction * 0x55u);
+                    group->aspect[0] = aspects[step];
+                    if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                            initial_palette, view_projection, second, pixels,
+                            WIDTH * 4, &viewport_quads)) goto cleanup;
+                    for (i = 0; i < pixels; i += 4)
+                        changed[step] += memcmp(first + i, second + i, 3u) != 0;
+                    /* Compare the flipped strike with the unflipped
+                     * strike and require the cached pose to return. */
+                    if (step == 2) memcpy(first, second, pixels);
+                    if (captures[step] && !write_capture(getenv(captures[step]), second))
+                        goto cleanup;
+                }
+                if (changed[0] < 100 || changed[1] < 100 || changed[2] < 100 ||
+                    changed[3] < 100 || changed[4] != 0 ||
+                    memcmp(first, second, pixels)) goto cleanup;
+                printf("CSB Mummy side=%zu back=%zu attack=%zu flipped=%zu restored=yes\n",
+                       changed[0], changed[1], changed[2], changed[3]);
             }
             printf("CSB Modern authored creature %d: visible=%zu rotated=%zu\n",
                    types[t], visible_delta, rotation_delta);
@@ -8748,6 +8768,16 @@ int main(int argc, char **argv)
         uint8_t *expanded, *group;
         uint8_t next[2];
         size_t changed = 0;
+        /* The G614 stride occludes a potion in cell zero. Place both
+         * Mummies on the left of the west-facing staged flight lane
+         * (absolute cells 3 and 2, F0115:4830) and refresh its baseline. */
+        CSB_V1_RuntimeActiveGroupState *mummies = &runtime->active_group_state[0];
+        if (mummies->group_thing != 0x1003u || runtime->party_dir != 3) goto cleanup;
+        uint8_t old_cells = mummies->cells;
+        mummies->cells = 3u | (2u << 2);
+        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                initial_palette, view_projection, saved, pixels,
+                WIDTH * 4, &viewport_quads)) goto cleanup;
         if (!(expanded = realloc(dungeon.raw_data, (size_t)old_size + 12u)))
             goto cleanup;
         dungeon.raw_data = expanded;
@@ -9108,6 +9138,7 @@ int main(int argc, char **argv)
                 &viewport, profile, runtime, initial_palette, view_projection,
                 second, pixels, WIDTH * 4, &viewport_quads) ||
             memcmp(saved, second, pixels) != 0) goto cleanup;
+        mummies->cells = old_cells;
         printf("CSB V2.2 F31 carried potion projectile: changed=%zu restored=yes\n",
                changed);
     }

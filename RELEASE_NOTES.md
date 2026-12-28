@@ -5,6 +5,7 @@
 - CSB Modern adds restrained floor bounce and keeps neutral stone lighting closer to the original palette.
 - CSB panoramic HDR adapts scene scale and prefers packed half-float transfer, with a float fallback.
 - CSB party crossings now resolve supported champion-thrown Ven and Ful Bombs.
+- CSB Modern Mummies now stride with one foot lifted, reach with staggered hands and raise both fists to attack. The four views follow the original poses and wrapped linen folds.
 - CSB Modern gives Animated Armour a walking stance, overlapping waist plates and separate sword movements for guard and attack. Side views and mirrored strikes now follow the original facing.
 - CSB Modern preserves the Horn of Fear’s recessed opening and raised bands with 27% fewer triangles at distance.
 - CSB Modern preserves Dragon Spit’s turned grip and flared tip with 39% fewer triangles at distance.

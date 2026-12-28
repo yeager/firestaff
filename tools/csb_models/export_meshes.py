@@ -16,6 +16,10 @@ MODELS = {
         "robe": "#c7c4b8", "face": "#8f603c", "trim": "#c09a45", "eyes": "#35291d"}),
     "mummy": (0.90, {
         "cloth": "#a6a29a", "wraps": "#d0ccc1", "eyes": "#302824"}),
+    "mummy_walk": (0.90, {
+        "cloth": "#a6a29a", "wraps": "#d0ccc1", "eyes": "#302824"}),
+    "mummy_rear": (0.90, {
+        "cloth": "#a6a29a", "wraps": "#d0ccc1", "eyes": "#302824"}),
     "mummy_attack": (0.90, {
         "cloth": "#a6a29a", "wraps": "#d0ccc1", "eyes": "#302824"}),
     "animated_armour": (0.90, {
@@ -31,12 +35,14 @@ MODELS = {
 
 
 def export_model(name, height, colors, directory, bob, *, max_faces=1024):
-    source_name = name.removesuffix("_attack").removesuffix("_walk")
+    source_name, options = name, []
+    for pose in ("attack", "walk", "rear"):
+        if name.endswith("_" + pose):
+            source_name = name.removesuffix("_" + pose)
+            options = ["--set", pose + "=1"]
+            break
     source = pathlib.Path(__file__).parent / (source_name + ".pipe")
     obj = directory / (name + ".obj")
-    options = ["--set", "attack=1"] if name.endswith("_attack") else []
-    if name.endswith("_walk"):
-        options = ["--set", "walk=1"]
     subprocess.run([bob, "eval", "-q", "--scene", *options, "--out",
                     str(obj), str(source)], check=True)
     vertices, faces = [], []

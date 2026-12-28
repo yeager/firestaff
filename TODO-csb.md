@@ -4379,6 +4379,13 @@ overlap and occlusion.
   faceted gems at close range. Remaining floor objects still use the
   source silhouette path.
 
+## CSB Modern Mummy encounter review
+
+Compare G614 foot placement, front-to-side transitions and G616 fist
+height in an uninterrupted encounter against matched F31E/J frames.
+Check the close-up cloth folds and attack flip as adjacent creatures
+overlap. The original-media tests exercise selected poses separately.
+
 ## CSB Modern Stone Golem encounter review
 
 Review the volumetric Golem during a natural encounter and compare its

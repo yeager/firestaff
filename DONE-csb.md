@@ -17049,3 +17049,30 @@ object through a C013 wall sensor. It checks the hand, load and LOAD flag
 after each action. The prior runtime fails the pickup load check; the
 updated runtime and full local accumulator suite pass. This does not verify
 natural input timing or every wall sensor effect.
+
+## CSB C10 Mummy poses and linen folds
+
+The CSB Bob model adapts the shared Mummy study's staggered wrists and
+turned linen folds to G613-616. Separate front, side and rear poses use
+968 mesh records each. The 988-record strike raises both fists and opens
+the mouth. Both side directions and the attack flip follow F0115.
+Unrelated Bob records remain byte-identical.
+
+The two original editions agree on G613, G614 and G615 (pixel FNV-1a
+7eea5811, a64c2807 and 958a92d0). G616 is 53 by 83 in F31E (3c776ab0)
+and 54 by 82 in F31J (f6ff2876). The original-media test compares
+orthographic silhouettes, retaining facial features and excluding black
+trailing pixels below the top quarter, as in the cloth projection.
+Intersection over union rose from 67.6% to 87.0% in front, 40.5% to
+82.9% in profile and 71.5% to 87.6% from behind. Attack improved from
+52.9% to 84.8% in F31E and from 51.3% to 85.2% in F31J.
+
+The previous attack check left the Mummy facing sideways, selecting
+G614 again. The corrected probe turns it back, checks G616 and its flip,
+then verifies exact restoration. For the carried projectile test only,
+the probe places the Mummies on the left to avoid hiding the potion and
+restores their cells afterwards. Both F31 editions passed the X11 and
+software GL checks, including all 180 floor routes. Strict Bob checks,
+repeat export and GCC and Clang geometry checks passed. The F31E group,
+side, rear and strike captures were reviewed. Depth and cloth finish
+remain inferred.

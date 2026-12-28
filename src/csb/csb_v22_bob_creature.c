@@ -23,12 +23,16 @@ typedef struct CSB_BobModel {
     sizeof(bob_##name##_colors)/sizeof(bob_##name##_colors[0]), \
     sizeof(bob_##name##_vertices)/sizeof(bob_##name##_vertices[0])}
 
-static const CSB_BobModel models[] = {
-    BOB_MODEL(ruster), BOB_MODEL(materializer), BOB_MODEL(lord_order),
-    BOB_MODEL(mummy), BOB_MODEL(mummy_attack),
-    BOB_MODEL(animated_armour), BOB_MODEL(animated_armour_attack),
-    BOB_MODEL(animated_armour_walk)
-};
+static const CSB_BobModel ruster = BOB_MODEL(ruster);
+static const CSB_BobModel materializer = BOB_MODEL(materializer);
+static const CSB_BobModel lord_order = BOB_MODEL(lord_order);
+static const CSB_BobModel mummy = BOB_MODEL(mummy);
+static const CSB_BobModel mummy_walk = BOB_MODEL(mummy_walk);
+static const CSB_BobModel mummy_rear = BOB_MODEL(mummy_rear);
+static const CSB_BobModel mummy_attack = BOB_MODEL(mummy_attack);
+static const CSB_BobModel armour = BOB_MODEL(animated_armour);
+static const CSB_BobModel armour_walk = BOB_MODEL(animated_armour_walk);
+static const CSB_BobModel armour_attack = BOB_MODEL(animated_armour_attack);
 
 static int nearest_color(const unsigned char color[3],
                          const uint8_t palette[16][3])
@@ -264,7 +268,7 @@ int csb_v22_bob_creature_build(
     CSB_V22_MummyMesh candidate;
     const CSB_BobModel *model;
     uint8_t pixels[CSB_V22_BOB_TEXTURE_BYTES];
-    int color_indices[4], index;
+    int color_indices[4];
     float low[3] = {1e9f,1e9f,1e9f}, high[3] = {-1e9f,-1e9f,-1e9f};
     float view_min = 1e9f, view_max = -1e9f;
     /* Delta 2 faces the party, delta 0 faces away. */
@@ -277,11 +281,23 @@ int csb_v22_bob_creature_build(
         (source_mirror != 0 && source_mirror != 1) ||
         (source_rgba && (source_width < 1 || source_width > 160 ||
                          source_height < 1 || source_height > 112))) return 0;
-    index = creature_type == 5 ? 0 : creature_type == 19 ? 1 :
-            creature_type == 25 ? 2 : creature_type == 10 ? (attacking ? 4 : 3) :
-            creature_type == 18 ? ((direction_delta & 1) ? 7 : attacking ? 6 : 5) : -1;
-    if (index < 0) return 0;
-    model = &models[index];
+    /* ReDMCSB DUNVIEW.C F0115:5321-5334 selects the side and rear
+     * views before considering an attack. */
+    switch (creature_type) {
+    case 5: model = &ruster; break;
+    case 19: model = &materializer; break;
+    case 25: model = &lord_order; break;
+    case 10:
+        if (direction_delta & 1) model = &mummy_walk;
+        else if (!direction_delta) model = &mummy_rear;
+        else model = attacking ? &mummy_attack : &mummy;
+        break;
+    case 18:
+        if (direction_delta & 1) model = &armour_walk;
+        else model = attacking ? &armour_attack : &armour;
+        break;
+    default: return 0;
+    }
     if (model->face_count > CSB_V22_MUMMY_MESH_MAX_QUADS ||
         model->color_count > 4 || model->vertex_count > 2048) return 0;
     for (int i = 0; i < 16; ++i) {
@@ -303,9 +319,11 @@ int csb_v22_bob_creature_build(
             }
         }
     cs = cosine[direction_delta];
-    /* ReDMCSB DUNVIEW.C F0115:5321-5334,5465-5468 draws the G644
+    /* ReDMCSB DUNVIEW.C F0115:5321-5334,5465-5468 draws the G614/G644
      * stride at either side, facing left at delta 1 and right at 3. */
-    sn = creature_type == 18 ? -sine[direction_delta] : sine[direction_delta];
+    sn = (creature_type == 10 || creature_type == 18) ? -sine[direction_delta] : sine[direction_delta];
+    int flip_mesh = source_mirror && direction_delta == 2 &&
+                    (creature_type == 18 || (creature_type == 10 && attacking));
     spread = creature_type == 19 && attacking ? 1.18f : 1.0f;
     for (size_t f = 0; f < model->face_count; ++f)
         for (int k = 0; k < 4; ++k) {
@@ -407,7 +425,7 @@ int csb_v22_bob_creature_build(
                         ? (q.vertices[k].x-view_min)/(view_max-view_min)
                         : (v->x-low[0])/(high[0]-low[0]);
                     float front_v = (high[1]-v->y)/(high[1]-low[1]);
-                    if (source_mirror && creature_type != 18) front_u = 1.0f-front_u;
+                    if (source_mirror && !flip_mesh) front_u = 1.0f-front_u;
                     q.vertices[k].u = (1.5f + 69.0f*front_u)/144.0f;
                     q.vertices[k].v = (1.5f + 93.0f*front_v)/96.0f;
                 } else {
@@ -416,9 +434,9 @@ int csb_v22_bob_creature_build(
                 }
             }
         }
-        /* G643/G646 can also flip independently. Preserve winding and
+        /* G616 and G643/G646 can also flip independently. Preserve winding and
          * keep each UV attached to its original vertex. */
-        if (creature_type == 18 && direction_delta == 2 && source_mirror) {
+        if (flip_mesh) {
             static const int quad[4] = {0, 3, 2, 1}, triangle[4] = {0, 2, 1, 1};
             const int *order = face->vertex[2] == face->vertex[3] ? triangle : quad;
             CSB_V22_MummyMeshQuad original = q;
