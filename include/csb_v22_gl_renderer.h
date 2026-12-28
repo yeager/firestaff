@@ -220,6 +220,10 @@ int csb_v22_gl_renderer_reset_temporal_aa(CSB_V22_GLRenderer *renderer);
 int csb_v22_gl_renderer_set_motion_blur(
     CSB_V22_GLRenderer *renderer, float strength);
 
+/* Diffuse floor bounce from local flames, in the range 0 to 1. */
+int csb_v22_gl_renderer_set_torch_floor_bounce(
+    CSB_V22_GLRenderer *renderer, float strength);
+
 /* Approximate the finite flame radius for solid wall penumbrae, in
  * dungeon cells. Zero selects hard shadows. Source door masks remain exact. */
 int csb_v22_gl_renderer_set_torch_shadow_radius(

@@ -134,7 +134,7 @@ typedef struct CSB_V22_GLState {
     float depth_of_field_strength;
     float planar_height, planar_strength, planar_ripple_amplitude, planar_ripple_phase;
     GLuint planar_fbo, planar_color, planar_depth;
-    float torch_shadow_radius;
+    float torch_shadow_radius, torch_floor_bounce;
     int torch_actor_shadows, key_actor_shadows;
     int temporal_aa, history_valid, history_index;
     unsigned int jitter_index;
@@ -249,7 +249,7 @@ static const char scene_fragment_source[] =
     "vec4 wall_info[372]; vec4 wall_masks[186];};\n"
     "const float pi=3.14159265359;\n"
     "float cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}"
-    "uniform float torch_shadow_radius;\n"
+    "uniform float torch_shadow_radius,torch_floor_bounce;\n"
 #include "csb_v22_grate_mask_glsl.inc"
 #include "csb_v22_rock_projection_glsl.inc"
     "float torch_visibility(int light_index,vec3 point){"
@@ -695,7 +695,18 @@ static const char scene_fragment_source[] =
     "float power=torch_lights[i].w*fade*visibility/max(d2,0.04)*"
     "atmospheric_transmission(atmosphere_density,sqrt(d2));"
     "radiance+=torch_brdf(n,v,delta*inversesqrt(d2),albedo,metal,rough)"
-    "*torch_colors[i]*power;}}\n"
+    "*torch_colors[i]*power;"
+    /* Approximate diffuse floor bounce with a virtual source below the
+     * floor. Reuse the direct visibility conservatively at wall openings.
+     * The floor itself and pit shafts do not receive this term. */
+    "if(torch_floor_bounce>0.0&&!pit_shaft&&world_pos.y>0.015&&n0.y<0.95){"
+    "vec3 bounce_delta=delta;bounce_delta.y=-torch_lights[i].y-world_pos.y;"
+    "float bd2=max(dot(bounce_delta,bounce_delta),0.04);"
+    "float cosine=max(dot(n,bounce_delta*inversesqrt(bd2)),0.0);"
+    "float bounce_power=torch_lights[i].w*fade*visibility/ bd2*"
+    "atmospheric_transmission(atmosphere_density,sqrt(bd2));"
+    "radiance+=albedo*(1.0-metal)*torch_colors[i]*(torch_floor_bounce/pi)*"
+    "cosine*bounce_power;}}}\n"
     "vec3 env_d=texture(diffuse_irradiance,env_uv(n)).rgb;\n"
     "vec3 env_s=textureLod(environment_map,env_uv(reflect(-v,n)),"
     "rough*6.0*reflection_blur).rgb;\n"
@@ -1325,6 +1336,7 @@ int csb_v22_gl_renderer_create_scaled(
     state->floor_normal_filter = 1;
     state->volumetric_scattering = 1.0f;
     state->torch_shadow_radius = 0.04f;
+    state->torch_floor_bounce = 0.18f;
     state->torch_actor_shadows = 1;
     state->key_actor_shadows = 1;
     state->scene_program = link_program(scene_vertex_source,
@@ -2096,6 +2108,18 @@ int csb_v22_gl_renderer_set_depth_of_field(
     if (!state || !isfinite(strength) || strength < 0.0f || strength > 1.0f)
         return 0;
     state->depth_of_field_strength = strength;
+    return 1;
+}
+
+int csb_v22_gl_renderer_set_torch_floor_bounce(
+    CSB_V22_GLRenderer *renderer, float strength)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    if (!state || !isfinite(strength) || strength < 0.0f || strength > 1.0f)
+        return 0;
+    state->torch_floor_bounce = strength;
+    state->history_valid = 0;
+    state->jitter_index = 0;
     return 1;
 }
 
@@ -3529,6 +3553,8 @@ static int draw_internal(
     glUniform1f(glGetUniformLocation(state->scene_program, "emissive_core"), 0);
     glUniform1f(glGetUniformLocation(state->scene_program, "torch_shadow_radius"),
                 state->torch_shadow_radius);
+    glUniform1f(glGetUniformLocation(state->scene_program, "torch_floor_bounce"),
+                state->torch_floor_bounce);
     glUniform1i(glGetUniformLocation(state->scene_program, "torch_light_count"),
                 torch_light_count);
     if (torch_light_count)

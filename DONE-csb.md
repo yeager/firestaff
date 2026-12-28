@@ -1,3 +1,17 @@
+## CSB Modern torch floor bounce
+
+Local flames now add a diffuse floor bounce to walls, ceilings and
+downward-facing actor surfaces. A virtual source below the floor
+approximates the bounce direction. The term reuses direct visibility
+conservatively and excludes pit shafts and the floor itself.
+
+F31E/J wide GL tests passed on default and software GL. The controlled
+source ceiling brightened 299 pixels on default GL and 293 on software
+GL by more than two red-channel levels, with no darkened pixels.
+A 20-frame readback-inclusive ceiling sample measured 0.602 to 0.531 ms
+on default GL and 0.970 to 0.911 ms on software GL. The sample is too
+short to establish a performance improvement.
+
 ## CSB Modern AVX2 HDR10 packing
 
 The CSB upload path can pack rows in eight-pixel AVX2 blocks on supported

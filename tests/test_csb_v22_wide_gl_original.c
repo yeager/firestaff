@@ -195,6 +195,25 @@ static int check_actor_ceiling_shadow(CSB_V22_GLRenderer *renderer,
     printf("F31 camera key ceiling shadow: dark=%zu bright=%zu\n",
            key_dark, key_bright);
     if (key_dark < 100 || key_bright) return 0;
+    /* The original ceiling receives warm floor bounce from a controlled
+     * local flame. Compare identical geometry and direct light. */
+    draw.torch_light_intensity = 0.65f;
+    draw.torch_light_position[0] = bounds[0] + 0.38f;
+    draw.torch_light_position[1] = 0.25f;
+    if (!csb_v22_gl_renderer_set_torch_floor_bounce(renderer, 0) ||
+        !csb_v22_gl_renderer_draw_wide_with_actors(renderer, &ceiling,
+            &draw, 1, projection, lit, size, w*4) ||
+        !csb_v22_gl_renderer_set_torch_floor_bounce(renderer, 0.18f) ||
+        !csb_v22_gl_renderer_draw_wide_with_actors(renderer, &ceiling,
+            &draw, 1, projection, shadow, size, w*4)) return 0;
+    size_t bounce_bright = 0, bounce_dark = 0;
+    for (size_t i = 0; i < size; i += 4) {
+        bounce_bright += shadow[i] > lit[i]+2;
+        bounce_dark += lit[i] > shadow[i]+2;
+    }
+    printf("F31 torch floor bounce ceiling: bright=%zu dark=%zu\n",
+           bounce_bright, bounce_dark);
+    if (bounce_bright < 100 || bounce_dark) return 0;
     draw.torch_light_intensity = 0.65f;
     if (!check_actor_contact_height(renderer, scene, draw, projection,
                                     lit, shadow, w, h)) return 0;

@@ -1,3 +1,9 @@
+## CSB Modern torch bounce review
+
+Review local flame bounce at wall openings and during natural motion.
+The virtual source uses direct visibility and cannot resolve paths around
+corners. Measure sustained cost with several nearby flames on physical GPUs.
+
 ## CSB Modern contact motion review
 
 Review contact shading during natural creature movement and uneven
