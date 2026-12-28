@@ -21767,7 +21767,7 @@ static void test_csb_f0225_two_teleporters(void)
 {
     for (int attacking = 0; attacking < 2; ++attacking)
     for (int mode = 0; mode < 268; ++mode) {
-        if (attacking && mode >= 256) continue;
+        if (attacking && mode >= 256 && mode != 266) continue;
         CSB_V1_RuntimeProfile p;
         CSB_V1_DungeonData *d = calloc(1, sizeof(*d));
         uint8_t *raw = malloc(160), before[160];
@@ -21888,6 +21888,11 @@ static void test_csb_f0225_two_teleporters(void)
         } else if (mode == 266) {
             CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == 1 &&
                   test_get_le16(raw, 112) == 0x1000 &&
+                  (!attacking || ((test_get_le16(raw, 84) & 15u) == 6u &&
+                   p.active_group_state[0].aspect[0] == 5 &&
+                   count_queued_c37_at(&p, 0, 1, 1) == 0 &&
+                   count_queued_c37_at(&p, 0, 2, 2) == 0 &&
+                   count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 0)) &&
                   p.audio_runtime.totalRequests == 4 &&
                   p.audio_runtime.fmtownsPendingVolume[CSB_V1_SOUND_BUZZ] > 0,
                   "three audible C01s request each sound");

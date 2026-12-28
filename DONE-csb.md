@@ -15591,3 +15591,8 @@ passed. Natural attacking teleports remain unverified.
 GPT-6.3 Astra fitted a Bob lip and grooved cork to the shared DM1 flask.
 F31E/J original-media floor and GL tests and DM1 potion CPU/GL tests passed
 on default and software GL. The sampled contour matched within one pixel.
+
+## CSB three-hop attacking group regression
+
+The focused suite passed 11,499 checks including a three-hop audible
+teleporter chain. Both original closed-teleporter probes passed.
