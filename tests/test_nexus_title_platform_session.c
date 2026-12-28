@@ -546,6 +546,16 @@ static int title_source_audio_probe(void *context, const Nexus_V1_TitleState0Eve
     return 1;
 }
 
+static int title_source_idle_probe(void *context, const Nexus_V1_TitleState0Event *event,
+    uint8_t *ram, size_t size)
+{
+    unsigned *calls = context;
+    ++*calls;
+    /* 0601EC24 returns immediately when its queue owner is null. */
+    return size == 0x100000u && event->call == 0x0601ec24u &&
+        !ram[0x7921c] && !ram[0x7921d] && !ram[0x7921e] && !ram[0x7921f];
+}
+
 typedef struct {
     unsigned calls;
     int reject_resource;
@@ -1050,6 +1060,52 @@ int main(int argc, char **argv)
                             frame_result.source_state == 1 && frame_result.zoom_processed &&
                             frame_result.state2.processed && !frame_result.state2.sound_pending &&
                             !memcmp(audio.payload, title_bin + 0xe2bcu, sizeof(audio.payload));
+                        /* Controlled timer and mask values exercise every source
+                         * sound selection and the state-two exit. */
+                        unsigned frames = 0, commands = 1;
+                        while (installed && source_title.scene_binding->scene->work_ram_high[0x82d1b] == 2 &&
+                               frames < 16) {
+                            unsigned previous_calls = audio.calls;
+                            installed = nexus_v1_title_session_step_frame_from_work_ram(&source_title,
+                                &initial, 32, 1, 0, 0, title_source_audio_probe, &audio, &frame_result) &&
+                                frame_result.source_state == 2;
+                            if (installed && audio.calls != previous_calls) {
+                                installed = audio.calls == previous_calls + 1 && audio.valid &&
+                                    commands < 5 && !memcmp(audio.payload,
+                                        title_bin + 0xe2bcu + commands * 0x1c04u,
+                                        sizeof(audio.payload));
+                                ++commands;
+                            }
+                            ++frames;
+                        }
+                        installed = installed && commands == 5 &&
+                            source_title.scene_binding->scene->work_ram_high[0x82d1b] == 3;
+                        frames = 0;
+                        while (installed && source_title.scene_binding->scene->work_ram_high[0x82d1b] == 3 &&
+                               frames < 64) {
+                            installed = nexus_v1_title_session_step_frame_from_work_ram(&source_title,
+                                &initial, 1, 0, 0, 0, NULL, NULL, &frame_result) &&
+                                frame_result.source_state == 3 && !frame_result.state3.count;
+                            ++frames;
+                        }
+                        installed = installed &&
+                            source_title.scene_binding->scene->work_ram_high[0x82d1b] == 12;
+                        if (!installed) fprintf(stderr, "Source state three: frame %u state %u fade %02x%02x plan %zu\n",
+                            frames, source_title.scene_binding->scene->work_ram_high[0x82d1b],
+                            source_title.scene_binding->scene->work_ram_high[0x80af6],
+                            source_title.scene_binding->scene->work_ram_high[0x80af7],
+                            frame_result.state3.count);
+                        if (installed) {
+                            unsigned idle_calls = 0;
+                            installed = nexus_v1_title_session_step_frame_from_work_ram(&source_title,
+                                &initial, 1, 0, 0, 0, NULL, NULL, &frame_result) &&
+                                frame_result.source_state == 12 && frame_result.processed &&
+                                nexus_v1_title_session_step_frame_from_work_ram(&source_title,
+                                    &initial, 1, 0, 0x0800, 0, title_source_idle_probe,
+                                    &idle_calls, &frame_result) && idle_calls == 1 &&
+                                !frame_result.state12.count &&
+                                source_title.scene_binding->scene->work_ram_high[0x82d1b] == 4;
+                        }
                     } else {
                         installed = 0;
                     }
