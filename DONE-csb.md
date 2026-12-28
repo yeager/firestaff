@@ -14837,3 +14837,11 @@ and longitude handling. The isolated O2 measurement fell from about
 0.00293 and RMS 0.00055. A high-contrast field is checked against full
 quadrature at the seam and poles. Source tests and F31E/J Modern GL
 with the bundled HDRI passed on default and software GL.
+
+## CSB audible self-target teleporter
+
+F0267 now requests BUZZ before impact checks for centered active non-attacking
+C01 self-target rotations with the audible bit set. The tick suite passed
+4,701 checks and all 68 integer-dispatched F31E/J probes passed. These use
+controlled in-memory C01 records in original C04 scenes. CSB has no native
+C01 records for a natural encounter comparison.
