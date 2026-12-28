@@ -1105,7 +1105,7 @@ int csb_v22_serpent_staff_textures(const uint8_t palette[16][3], uint8_t *color,
 }
 
 /* ReDMCSB DUNGEON.C G0237:146 maps weapon 42 to aspect 30.
- * DUNVIEW.C G0209:1453 adds 31 to DEFS.H M612:2391 for G529.
+ * DUNVIEW.C G0209:1454 adds 31 to DEFS.H M612:2391 for G529.
  * F31E M564 entry 66 names the Sceptre of Lyf. G0238:305 and
  * F0142:1219-1226 keep the same object aspect in flight. */
 #include "csb_v22_sceptre_mesh.inc"

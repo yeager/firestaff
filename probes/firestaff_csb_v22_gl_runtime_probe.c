@@ -1288,6 +1288,7 @@ static int check_fixed_item_projection(const uint8_t *graphics, size_t graphics_
         int (*build[2])(float *, size_t, int *);
     } models[] = {
         {520, 64, 14, 8, {5,3,0,15,1,12,12,12}, {csb_v22_mace_build, NULL}},
+        {529, 73, 9, 4, {11,8,14,4}, {csb_v22_sceptre_build, csb_v22_distant_sceptre_build}},
         {536, 24, 8, 4, {8,0,12,1}, {csb_v22_flamitt_build, csb_v22_distant_flamitt_build}},
         {546, 13, 7, 4, {13,12,2,1}, {csb_v22_rock_build, csb_v22_distant_rock_build}},
         {564, 32, 14, 4, {3,5,3,0}, {csb_v22_horn_build, csb_v22_distant_horn_build}},
@@ -1323,6 +1324,8 @@ static int check_fixed_item_projection(const uint8_t *graphics, size_t graphics_
              * the bevel. The other black pixels belong to the iron head. */
             if (graphic == 520 && expected == 0 &&
                 ((y >= 11 && x < 54) || x+y >= 70)) expected = 10;
+            /* G529 uses black only for the cast shadow below its open fork. */
+            if (graphic == 529 && expected == 0) expected = 10;
             if (graphic == 546 && expected == 0) expected = (x == 2 && y == 4) ? 1 : 10;
             float top = -INFINITY;
             for (int i = 0; i < n; i += 3) {
@@ -10479,7 +10482,9 @@ int main(int argc, char **argv)
                 }
                 if (type == 5 && subtype == 42) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
-                            type, subtype) != 529 || changed < 20u) goto cleanup;
+                            type, subtype) != 529 || changed < 20u ||
+                        !check_fixed_item_projection(graphics, graphics_size, 529, actor_packet))
+                        goto cleanup;
                     if (!check_floor_distance(&viewport, profile, runtime, initial_palette,
                             view_projection, first, second, saved, group_record, old_next,
                             529)) goto cleanup;

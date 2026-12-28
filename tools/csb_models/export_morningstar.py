@@ -153,7 +153,7 @@ def main():
     elif model in ("serpent_staff", "serpent_staff_far"):
         materials = {"coil": 0, "head": 0, "rod": 2, "eye": 6}
     elif model in ("sceptre", "sceptre_far"):
-        materials = {"stem": 0, "arch": 0, "crest": 0, "spur": 0,
+        materials = {"stem": 1, "arch": 0, "crest": 0, "spur": 0, "clasp": 0,
                      "upper": 0, "lower": 0, "stone": 2}
     elif model in ("dragon_spit", "dragon_spit_far"):
         materials = {"rod": 0, "socket": 1, "lip": 1, "rim": 1, "tip": 2}
@@ -601,14 +601,24 @@ def main():
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
                         band = 3 if z > 0.06 or x + 0.78*z > 21.51 else 2
                     elif model in ("sceptre", "sceptre_far"):
-                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
-                        # G529 shows a red underside and a pale rim on the stone.
-                        if material == 2:
-                            band = 3 if abs(z+0.38) < 1 and x < 33 else 2
-                        elif -26 < x < 20 and 0.53 < z < 2:
-                            band = 1
-                        elif 21.6 < x < 23.8 and z > 0:
-                            band = 1
+                        # G529. Keep the red inlay on the lower stem and
+                        # stagger its two cuts at the neck of the fork.
+                        x = 36 + (p[0]+vertices[indices[-1]][0])/2
+                        if material == 1:
+                            z = (p[2]+q[2]+r[2])/3
+                            band = int(9 < x < 55.51 and z > 0.53)
+                            if 57.43 < x < 58.49:
+                                band = int(0 < z < 0.47 or z > 1.1)
+                            elif 58.49 < x < 59.38:
+                                band = int(z > 0.47)
+                        elif material == 2 and len(indices) == 4:
+                            # Follow the facets of the octagonal stone.
+                            edge = (a-part_start) % 8
+                            if x < 68.39:
+                                bright = (edge == 1 and x > 61.73) or (edge == 2 and 62.49 < x < 63.13)
+                            else:
+                                bright = x < 69.12 and edge in (0, 2)
+                            band = 3 if bright else 2
                     elif model in ("serpent_staff", "serpent_staff_far"):
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
                         if material == 0:

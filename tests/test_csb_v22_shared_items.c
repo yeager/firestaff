@@ -1640,9 +1640,10 @@ int main(void)
         int (*build)(float *, size_t, int *) = distant ?
             csb_v22_distant_sceptre_build : csb_v22_sceptre_build;
         assert(!build(front, 1, &n));
-        assert(build(front, capacity, &n) && n == (distant ? 3648 : 5316));
+        assert(build(front, capacity, &n) && n == (distant ? 3996 : 5688));
         assert(!build(front, (size_t)n*8u-1, &n));
         unsigned sceptre_bands = 0, sceptre_parts = 0;
+        int sceptre_samples[4] = {0};
         for (int i = 0; i < n; ++i) {
             const float *v = front+i*8;
             for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
@@ -1668,13 +1669,25 @@ int main(void)
             const int *span = sceptre_spans[row];
             for (int x = 0; x < 73; ++x) {
                 int band = -1;
-                int solid = !!isfinite(item_surface(front, n, x-36, row-4, 4, &band));
+                float top = item_surface(front, n, x-36, row-4, 4, &band);
+                int solid = !!isfinite(top);
                 assert(solid == ((x >= span[0] && x <= span[1]) ||
                                  (x >= span[2] && x <= span[3])));
+                if (solid) {
+                    assert(band >= 0 && band < 4);
+                    ++sceptre_samples[band];
+                }
+                /* The gold clasp curls over the inset at (62,5) and (63,4). */
+                if (row == 5 && x == 62) assert(band == 0 && top > 5.4f);
+                if (row == 4 && x == 63) assert(band == 0 && top > 5.9f);
+                if (row == 4 && (x == 61 || x == 62)) assert(band == 2);
+                if (row == 4 && x >= 64 && x <= 68) assert(band == 3);
                 if (distant) assert(band == sceptre_near[row][x]);
                 else sceptre_near[row][x] = band;
             }
         }
+        assert(sceptre_samples[0] == 124 && sceptre_samples[1] == 50);
+        assert(sceptre_samples[2] == 25 && sceptre_samples[3] == 15);
     }
     assert(!csb_v22_sceptre_textures(palette, color, detail, 1));
     assert(csb_v22_sceptre_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
