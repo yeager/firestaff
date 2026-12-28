@@ -2754,6 +2754,7 @@ msgstr "JEU FIGÉ"
 #: src/engine/m11_game_view.c:107763 src/engine/m11_game_view.c:107769
 #: src/engine/m11_game_view.c:107775 src/engine/m11_game_view.c:107777
 #: src/engine/m11_game_view.c:107789 src/engine/m11_game_view.c:107787
+#: src/engine/m11_game_view.c:107804
 msgid "RESTART THIS GAME"
 msgstr "RECOMMENCER CETTE PARTIE"
 
@@ -3054,5 +3055,6 @@ msgstr "RECOMMENCER CETTE PARTIE"
 #: src/engine/m11_game_view.c:107764 src/engine/m11_game_view.c:107770
 #: src/engine/m11_game_view.c:107776 src/engine/m11_game_view.c:107778
 #: src/engine/m11_game_view.c:107790 src/engine/m11_game_view.c:107788
+#: src/engine/m11_game_view.c:107805
 msgid "QUIT GAME"
 msgstr "QUITTER LE JEU"
