@@ -22094,6 +22094,66 @@ static void test_csb_f0225_same_cell_pair(void)
     }
 }
 
+/* F0266 checks an adjacent C14 before linking C04 to the destination.
+ * F0217 passes the packed source/destination coordinates to F0213,
+ * which creates the fireball on the source square. */
+static void test_csb_f0225_destination_fireball(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData *d = calloc(1, sizeof(*d));
+    uint8_t *raw = malloc(160);
+    struct ProjectileCreateInput_Compat input;
+    struct TimelineEvent_Compat first;
+    int slot = -1;
+    uint16_t moved_group = THING_NONE;
+    if (!d || !raw) { free(d); free(raw); CHECK(0, "allocate fireball fixture"); return; }
+    make_real_format_square_event_dungeon(d, raw, 160);
+    d->square_first_thing_base = 66; d->square_first_thing_count = 2;
+    d->thing_data_bases[4] = 70; d->thing_type_counts[4] = 1;
+    d->thing_data_bases[14] = 112; d->thing_type_counts[14] = 1;
+    raw[real_format_square_offset(1, 1)] = 0x30;
+    raw[real_format_square_offset(2, 1)] = 0x30;
+    raw[real_format_square_offset(0, 1)] = 0;
+    raw[real_format_square_offset(1, 0)] = 0;
+    raw[real_format_square_offset(1, 2)] = 0;
+    test_put_le16(raw, 60, 0); test_put_le16(raw, 62, 0); test_put_le16(raw, 64, 1);
+    test_put_le16(raw, 66, 0x1000); test_put_le16(raw, 68, 0x3800);
+    test_put_le16(raw, 70, THING_ENDOFLIST);
+    raw[74] = 23; raw[75] = 0xff;
+    test_put_le16(raw, 76, 10000); test_put_le16(raw, 84, 0x0207);
+    make_test_c14_record(raw, 112, 0, THING_ENDOFLIST);
+    csb_v1_dungeon_set_current(d);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = d; p.party_state_valid = 1; p.party_state.ChampionCount = 1;
+    p.party_state.Champions[0].CurrentHealth = 100;
+    p.party_x = 0; p.party_y = 1; p.party_dir = 1; p.game_time = 100;
+    p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 6;
+    seed_test_active_group_target(&p, 0x1000, 1, 1, 0, 1, 1);
+    p.active_group_state[0].cells = 0xff;
+    memset(&input, 0, sizeof(input));
+    input.category = PROJECTILE_CATEGORY_MAGICAL; input.subtype = PROJECTILE_SUBTYPE_FIREBALL;
+    input.ownerKind = PROJECTILE_OWNER_CHAMPION; input.ownerIndex = 0;
+    input.mapIndex = 0; input.mapX = 2; input.mapY = 1; input.cell = 0; input.direction = 2;
+    input.kineticEnergy = input.attack = 255; input.launcherStrength = 100;
+    input.stepEnergy = 8; input.currentTick = 100; input.associatedThing = THING_NONE;
+    if (F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &slot, &first))
+        queue_projectile_move_event(&p, &first);
+    else CHECK(0, "create fireball");
+    int result = csb_v1_runtime_fuse_pc34(&p, 0);
+    int found_fireball = 0;
+    for (int i = 0; i < p.explosions.count; ++i)
+        if (p.explosions.entries[i].explosionType == C000_EXPLOSION_FIREBALL &&
+            p.explosions.entries[i].mapX == 1 && p.explosions.entries[i].mapY == 1)
+            found_fireball = 1;
+    CHECK(result == 1 && p.projectiles.count == 0 &&
+          p.explosions.count == 2 && found_fireball &&
+          count_queued_event_type(&p, DM1_EVENT_EXPLOSION) == 2 &&
+          csb_v1_f0217_find_group_thing_pc34_compat(d, 0, 2, 1, &moved_group) &&
+          moved_group == 0x1000,
+          "F0266 resolves an adjacent fireball and links the surviving group");
+    p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); csb_v1_dungeon_unload();
+}
+
 static void test_csb_f0225_mixed_triple(void)
 {
     for (int distinct = 0; distinct < 2; ++distinct)
@@ -25525,6 +25585,7 @@ int main(int argc, char **argv)
     test_csb_f0225_destination_impact();
     test_csb_f0225_same_cell_pair();
     test_csb_f0225_mixed_triple();
+    test_csb_f0225_destination_fireball();
     test_csb_f0225_mixed_four();
     test_csb_f0225_endgame_guard();
     test_csb_f0412_poison();

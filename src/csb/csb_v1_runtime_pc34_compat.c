@@ -45730,6 +45730,9 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
                     uint8_t *g = csb_v1_runtime_mutable_thing_record(d, group, NULL, NULL);
                     if (n == destination_projectile && g &&
                         (destination_ignore_impacts ||
+                         (n == 1 && source_projectile == 0 && !source_pair &&
+                          profile->projectiles.entries[slots[0]].projectileCategory == PROJECTILE_CATEGORY_MAGICAL &&
+                          profile->projectiles.entries[slots[0]].projectileSubtype == PROJECTILE_SUBTYPE_FIREBALL) ||
                          csb_v1_runtime_f0225_simple_projectile(
                              &profile->projectiles.entries[slots[0]]))) {
                         int primary = nx > x ? 1 : nx < x ? 3 : ny > y ? 2 : 0;

@@ -4862,3 +4862,7 @@ and natural throws.
 
 Investigate the pre-existing broad M11 handoff test crash and failures.
 Verify longer fresh-dungeon routes and natural saves in the emulator.
+
+## CSB adjacent fireball follow-up
+
+Verify lethal bursts and natural combat timing in original-media routes.

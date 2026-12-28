@@ -15478,3 +15478,12 @@ routes passed through the first mirror, DEMA resurrection and MINI reload.
 The packed archive launch test also passed. The larger legacy handoff test
 failed and crashed on the unchanged baseline in this environment, so its
 remaining coverage is still open.
+
+## CSB adjacent fireball impact
+
+The bounded F0266 scan now resolves a single adjacent destination fireball
+through the existing F0217/F0213 impact path. The local accumulator suite
+passed 10,002 checks, including source-square explosion placement and
+surviving group relocation. The prior runtime failed the new regression.
+Controlled F0217 group probes passed with both original F31 dungeon records.
+Lethal bursts and natural combat remain unverified.
