@@ -16656,3 +16656,12 @@ near frames exactly after D2 on the floor and in fixed flight. A separate
 F31E trace confirmed 4,200 to 2,928 vertices and back on both paths.
 All 180 floor routes and wide projectile readback checks passed.
 The depth and finish remain inferred.
+
+## CSB F0266 open-pit arrivals
+
+The projectile check now also runs before an adjacent open-pit fall.
+The F31E MINI fixture selects a destination with a valid F0154 downward
+mapping. Source and destination projectiles are retired before the fall,
+which the fixture confirms through the level transition. Both cases failed
+before the change. The local accumulator suite passed. Teleporter and stair
+transitions remain outside this bounded crossing path.

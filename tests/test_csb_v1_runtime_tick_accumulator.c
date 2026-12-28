@@ -25785,16 +25785,16 @@ static int test_original_f0266_party_crossing(const char *path)
     if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
         csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0)
         goto fail;
-    for (int scenario = 0; scenario < 19; ++scenario) {
-        int closed_pit = scenario >= 15;
-        int explosive = scenario >= 7 && !closed_pit;
+    for (int scenario = 0; scenario < 21; ++scenario) {
+        int pit = scenario >= 15, open_pit = scenario >= 19;
+        int explosive = scenario >= 7 && !pit;
         int spell = explosive ? (scenario - 7) / 2 : 0;
         int subtype = spell == 1 ? PROJECTILE_SUBTYPE_LIGHTNING_BOLT :
             spell == 2 ? PROJECTILE_SUBTYPE_POISON_BOLT :
             spell == 3 ? PROJECTILE_SUBTYPE_POISON_CLOUD : PROJECTILE_SUBTYPE_FIREBALL;
         int destination = explosive ? (scenario - 7) & 1 :
-            closed_pit ? (scenario - 15) & 1 : scenario & 1;
-        int slime = scenario >= 2 && !explosive && !closed_pit;
+            pit ? (scenario - 15) & 1 : scenario & 1;
+        int slime = scenario >= 2 && !explosive && !pit;
         int pair = scenario >= 4 && scenario <= 6, same_square = scenario >= 5, grace = scenario == 6;
         if (pair) destination = 0;
         CSB_V1_RuntimeProfile p;
@@ -25832,6 +25832,11 @@ static int test_original_f0266_party_crossing(const char *path)
                                 z = csb_v1_dungeon_f0159_get_next_thing_pc34(&d,(uint16_t)z);
                             }
                         }
+                        if (clear && open_pit) {
+                            int tx=xx+1, ty=yy;
+                            if (csb_v1_dungeon_f0154_get_location_after_level_change_pc34(
+                                    &d,l,1,&tx,&ty)<0) clear=0;
+                        }
                         if (clear) { level=l; x=xx; y=yy; }
                     }
                 }
@@ -25840,10 +25845,10 @@ static int test_original_f0266_party_crossing(const char *path)
         if (csb_dungeon_move_thing_between_levels_default((uint16_t)weapon,
                 wl, wx, wy, wl, -1, 0) != 0) goto fail_current;
         csb_v1_dungeon_set_current_level(level);
-        if (closed_pit) {
-            int pit_x=x+(scenario < 17);
+        if (pit) {
+            int pit_x=x+(scenario < 17 || open_pit);
             int offset=d.level_offsets[level]+pit_x*d.level_heights[level]+y;
-            d.raw_data[offset]=(uint8_t)((d.raw_data[offset]&0x10u)|0x40u);
+            d.raw_data[offset]=(uint8_t)((d.raw_data[offset]&0x10u)|0x40u|(open_pit ? 8u : 0u));
         }
         test_put_le16(d.raw_data, d.thing_data_bases[14], 0xfffe);
         c14 = 14 << 10;
@@ -25904,7 +25909,8 @@ static int test_original_f0266_party_crossing(const char *path)
         if (!DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
                 &queue,DM1_V1_COMMAND_MOVE_FORWARD,0,0) ||
             csb_v1_runtime_process_input_queue(&p,&queue,0,0,0,&result) != 1 ||
-            !result.movement_step_applied || p.party_x != x+1 ||
+            !result.movement_step_applied ||
+            (open_pit ? !result.pit_fall_applied || p.current_level == level : p.party_x != x+1) ||
             p.projectiles.count != (grace ? 1 : 0) ||
             (spell == 3 ? p.champion_pending_damage[0] != 0 : p.champion_pending_damage[0] == 0) ||
             (explosive && (p.explosions.count != 1 ||
@@ -25932,7 +25938,7 @@ static int test_original_f0266_party_crossing(const char *path)
         /* Reload for the next independent crossing. */
         csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
         memset(&d,0,sizeof(d));
-        if (scenario < 18 &&
+        if (scenario < 20 &&
             (csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes)) != 0 ||
              csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
              csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0)) goto fail;
