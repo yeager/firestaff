@@ -16,7 +16,7 @@ def main():
                                  "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword", "mace",
                                  "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn", "wand", "ring",
                                  "complete_staff", "magnifier", "lock_picks", "choker",
-                                 "rabbit_foot", "rope"))
+                                 "rabbit_foot", "rope", "dawn_mirror"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -83,6 +83,8 @@ def main():
         materials = {"paw": 0, "cap": 4, "loop": 5}
     elif model == "rope":
         materials = {"coil": 0}
+    elif model == "dawn_mirror":
+        materials = {"frame": 0, "handle": 2}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -184,6 +186,21 @@ def main():
                             band = int(side < -2.29 or side > 0.81 or
                                        (y < 2.8 and z < 1.4) or x > -0.02)
                         elif material == 4 and x < 1 and z > -1.42:
+                            band = 1
+                    elif model == "dawn_mirror":
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        # G563 has dark trim inside the rim and along the grip.
+                        if material == 0:
+                            radius = ((x+6.65)/8.46)**2 + ((z+2.52-0.044*(x+6.65))/4.08)**2
+                            if y > 2 and radius < 0.65:
+                                band = 5 if abs(x+5.5+z+2.5) < 0.64 else 4
+                            elif x > 1 and z < -1.5:
+                                band = 3
+                            elif z > -2.5 and 0.65 < radius < 0.91:
+                                band = 1
+                        elif x > 13 and z < 5.37:
+                            band = 3
+                        elif x > 7 and abs(z-0.46*x+1.47) < 0.51:
                             band = 1
                     elif model == "rope":
                         # G571 has lit ridges and dark seams between turns.

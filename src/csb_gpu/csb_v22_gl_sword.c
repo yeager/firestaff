@@ -1208,6 +1208,36 @@ int csb_v22_rope_textures(const uint8_t palette[16][3], uint8_t *color,
     return 1;
 }
 
+/* ReDMCSB DUNGEON.C G0237:252 maps junk 44 to aspect 64.
+ * DUNVIEW.C G0209:1488 adds 65 to M612 for G563. F0142:1226
+ * retains this aspect in flight. M564 entry 134 names the Mirror of Dawn. */
+#include "csb_v22_dawn_mirror_mesh.inc"
+
+int csb_v22_dawn_mirror_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(dawn_mirror_faces)/sizeof(dawn_mirror_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        float *triangle = vertices+i*24u;
+        sword_triangle(triangle, dawn_mirror_points[dawn_mirror_faces[i].a],
+                       dawn_mirror_points[dawn_mirror_faces[i].b],
+                       dawn_mirror_points[dawn_mirror_faces[i].c], 0);
+        /* Split each metal-mask band into two 16-texel palette strips. */
+        for (int j = 0; j < 3; ++j)
+            triangle[j*8+3] = 0.125f*dawn_mirror_faces[i].material + 0.5f*triangle[j*8+3];
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_dawn_mirror_textures(const uint8_t palette[16][3], uint8_t *color,
+                                 uint8_t *detail, size_t capacity)
+{
+    static const int indices[8] = {14,4,14,0,15,13,15,13};
+    static const uint8_t roughness[8] = {67,115,74,148,34,41,34,41};
+    return blade_palette(palette, color, detail, capacity, indices, roughness);
+}
+
 /* Bob-authored geometry follows F31 bitmap 532. The editable source and
  * deterministic export live in tools/csb_models. */
 #include "csb_v22_morningstar_mesh.inc"

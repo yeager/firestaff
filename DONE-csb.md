@@ -15298,3 +15298,9 @@ The synthetic mixed-four case and 36 existing F31E/J probes passed.
 F0266 follows same-cell and distinct-cell C14s in list order.
 The local mixed fixture and 38 controlled F31E/J probes passed.
 Cross-map and explosive combinations remain guarded.
+
+## CSB G563 Mirror of Dawn
+
+GPT-6.3 Astra authored the Bob mirror from the original contour. Geometry,
+export, original floor and staged flight passed on default and software GL.
+Depth and finish are inferred. Close views and natural throws remain open.

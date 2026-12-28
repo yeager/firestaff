@@ -4824,3 +4824,7 @@ Inspect the charm in close views and natural throws.
 ## CSB G571 Rope review
 
 Inspect the coil in close views and a natural throw through landing.
+
+## CSB G563 Mirror of Dawn review
+
+Inspect the mirror in close views and natural throws.
