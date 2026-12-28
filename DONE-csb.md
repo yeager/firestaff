@@ -15139,3 +15139,9 @@ The original floor contours match in both editions. Inventory colors
 distinguish the two weapons. Geometry, export, original floor and staged
 flight passed six focused tests on default and software GL. Depth is
 inferred. Natural throws and close views remain open.
+
+## CSB two-hop pit landing
+
+F0267 checks levitation after the teleporter loop. Two-hop Chaos routes
+now admit pit endpoints. The local tick suite and 1,092 controlled F31E/J
+probes passed. Cross-map and longer routes remain guarded.
