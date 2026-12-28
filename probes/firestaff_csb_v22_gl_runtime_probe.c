@@ -1390,6 +1390,40 @@ static int check_floor_distance(CSB_V22_GLViewport *viewport,
     return 1;
 }
 
+/* ReDMCSB DUNVIEW.C G0219:1640 and F0115:5321-5324 select G624
+ * for the side Couatl. Move a copy half a percent toward the eye
+ * along each projection ray. Both copies have the same silhouette.
+ * The hidden original must not pull focus through the nearer copy. */
+static int check_hidden_couatl_focus(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_DrawPacket *scene, const CSB_V22_GLActorDraw *subject,
+    const float projection[16], uint8_t *first, uint8_t *second, size_t pixels)
+{
+    CSB_V22_GLActorDraw pair[2] = {*subject, *subject};
+    CSB_V22_ActorPacket *front;
+    float eye[3];
+    if (subject->packet->vertex_count > CSB_V22_ACTOR_PACKET_MAX_VERTICES ||
+        !csb_v22_projection_eye(projection, eye)) return 0;
+    front = malloc(sizeof(*front));
+    if (!front) return 0;
+    *front = *subject->packet;
+    for (int i = 0; i < front->vertex_count; ++i) {
+        float *v = front->vertices + i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+        for (int c = 0; c < 3; ++c) v[c] = eye[c] + 0.995f * (v[c] - eye[c]);
+    }
+    pair[0].actor_key = 2;
+    pair[0].packet = front;
+    pair[0].dof_subject = pair[1].dof_subject = 0;
+    int ok = csb_v22_gl_renderer_set_depth_of_field(renderer, 0.65f) &&
+        csb_v22_gl_renderer_draw_with_actors(renderer, scene, pair, 2,
+            projection, first, pixels, WIDTH * 4);
+    pair[1].dof_subject = 1;
+    ok = ok && csb_v22_gl_renderer_draw_with_actors(renderer, scene, pair, 2,
+            projection, second, pixels, WIDTH * 4) && !memcmp(first, second, pixels);
+    free(front);
+    if (!ok) fputs("CSB hidden Couatl affected focus\n", stderr);
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     /* Baseline comparisons use source materials even in a bundled build. */
@@ -2592,6 +2626,8 @@ int main(int argc, char **argv)
                             &couatl_draw, 1, view_projection, actor_second, pixels,
                             WIDTH * 4) && memcmp(actor_first, actor_second, pixels) == 0;
                 }
+                if (drawn) drawn = check_hidden_couatl_focus(&fresh, &packet,
+                    &couatl_draw, view_projection, actor_first, actor_second, pixels);
                 couatl_draw.dof_subject = 0;
             }
             csb_v22_gl_renderer_destroy(&fresh);

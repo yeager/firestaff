@@ -214,7 +214,8 @@
 - CSB Modern shares a sculpted model between the Wand and Teowand.
 - CSB requests both sounds for bounded two-hop creature teleporter routes.
 - CSB Modern renders the sculpted Horn of Fear on the floor and in flight.
-- CSB Modern checks creature visibility before selecting depth-of-field focus.
+- CSB Modern checks creature visibility at pixel centers so a hidden
+  creature is less likely to pull focus through a nearby object.
 - CSB Modern renders the sculpted Dragon Spit on the floor and in flight.
 - CSB Modern maps masonry detail onto the sides and lintels of wall frames.
 - DM1 Modern shows the curved handles and distinct front clasps on the green and blue magical boxes.

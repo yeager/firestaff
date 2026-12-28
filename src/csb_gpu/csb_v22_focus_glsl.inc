@@ -1,4 +1,4 @@
-/* Each candidate is the projected centre of an upper-body triangle.
+/* Each candidate is a pixel center inside a projected upper-body triangle.
  * Compare against the completed scene depth to reject hidden subjects. */
 "#version 330 core\n"
 "out float result;uniform sampler2D scene_depth;"

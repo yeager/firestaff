@@ -4851,7 +4851,8 @@ during natural throws. The controlled projection now matches the brown tip.
 ## CSB Modern autofocus review
 
 Inspect focus transitions with partially occluded creatures and verify
-the eye region in natural encounters. The upper-body proxy is bounded.
+the eye region in natural encounters. Check distant and subpixel facets
+at reduced scene scale, where a triangle may cover no sampled center.
 
 ## CSB G564 Horn of Fear review
 

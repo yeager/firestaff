@@ -16044,6 +16044,32 @@ button against Tsugaru. F31J has zero differences across 30,464 indexed
 viewport pixels. The extracted-media route suite passed. Operation and
 traversal remain unverified.
 
+## CSB Modern autofocus at pixel centers
+
+The previous depth check compared a triangle centroid with a nearby
+pixel center. Its slope allowance could admit a closer object. Modern
+autofocus now checks the four pixel centers around each selected
+upper-body centroid and interpolates depth at the closest one inside
+the triangle. This keeps the original 0.00003 precision allowance
+without adding a slope-dependent margin. The candidate budget and GPU
+readback behavior are unchanged.
+
+The original F31E/J GL probe uses the G624 Couatl side aspect from
+ReDMCSB DUNVIEW.C G0219 line 1640 and F0115 lines 5321–5324. A copy
+moved 0.5 percent toward the eye on each projection ray covers the
+subject. Marking the hidden subject for focus changed the old output
+on default and software GL. The new frames are byte-identical with
+and without the hidden subject marked. The visible Couatl still
+changes the image when depth of field is enabled.
+
+A separate controlled check used five projection offsets and seven
+depth separations from 0.1 to 0.7 percent. False focus changes fell
+from 35 to zero per edition and driver. All five coincident controls
+retained focus. The focus, depth-of-field and original Modern GL
+probes passed. Natural transitions remain open. A small or mostly
+hidden creature may have no covered pixel center near the selected
+centroids.
+
 ## CSB Modern depth-of-field visibility
 
 The autofocus proxy now samples upper-body triangle interiors and tests

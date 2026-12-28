@@ -2317,6 +2317,50 @@ static float halton(unsigned int index, unsigned int base)
     return result;
 }
 
+static int creature_focus_pixel(float q[3][3], int width, int height, float out[4])
+{
+    float x = (q[0][0]+q[1][0]+q[2][0])/3.0f;
+    float y = (q[0][1]+q[1][1]+q[2][1])/3.0f;
+    float z = (q[0][2]+q[1][2]+q[2][2])/3.0f;
+    if (!isfinite(x) || !isfinite(y) || !isfinite(z) ||
+        x <= 0 || x >= 1 || y <= 0 || y >= 1 || z <= 0 || z >= 1)
+        return 0;
+    float ux = (q[1][0]-q[0][0])*width, uy = (q[1][1]-q[0][1])*height;
+    float vx = (q[2][0]-q[0][0])*width, vy = (q[2][1]-q[0][1])*height;
+    float uz = q[1][2]-q[0][2], vz = q[2][2]-q[0][2];
+    float det = ux*vy-uy*vx;
+    if (!isfinite(det) || fabsf(det) <= 0.00001f) return 0;
+    /* The depth buffer stores pixel-center samples. Select the
+     * closest covered center around the centroid, then evaluate
+     * the projected plane there. A sloping facet must not give
+     * an occluder a wide depth tolerance. */
+    float cx = x*width, cy = y*height;
+    int left = (int)floorf(cx-0.5f), bottom_row = (int)floorf(cy-0.5f);
+    float best = 2.0f;
+    int found = 0;
+    for (int j = 0; j < 4; ++j) {
+        int px = left + (j&1), py = bottom_row + (j>>1);
+        if (px < 0 || px >= width || py < 0 || py >= height) continue;
+        float ox = px+0.5f-cx, oy = py+0.5f-cy;
+        float distance = ox*ox+oy*oy;
+        if (distance >= best) continue;
+        /* Barycentric weights at this pixel test coverage and interpolate
+         * depth in screen space, independent of the triangle winding. */
+        float rx = px+0.5f-q[0][0]*width, ry = py+0.5f-q[0][1]*height;
+        float a = (rx*vy-ry*vx)/det, b = (ux*ry-uy*rx)/det;
+        if (a < 0 || b < 0 || a+b > 1) continue;
+        float depth = q[0][2]+a*uz+b*vz;
+        if (!isfinite(depth) || depth <= 0 || depth >= 1) continue;
+        best = distance;
+        found = 1;
+        out[0] = (px+0.5f)/width;
+        out[1] = (py+0.5f)/height;
+        out[2] = depth;
+        out[3] = 0.00003f;
+    }
+    return found;
+}
+
 /* Sample upper-body triangle interiors. The GPU checks their depth against
  * the completed scene, so a creature behind a wall cannot pull focus.
  * Eight evenly spaced triangles per subject bound both upload and GPU work. */
@@ -2371,23 +2415,8 @@ static int creature_focus_candidates(const CSB_V22_GLActorDraw *actors, int coun
                 q[k][2] = q[k][2]*0.5f+0.5f;
             }
             if (!valid) continue;
-            float x = (q[0][0]+q[1][0]+q[2][0])/3.0f;
-            float sy = (q[0][1]+q[1][1]+q[2][1])/3.0f;
-            float z = (q[0][2]+q[1][2]+q[2][2])/3.0f;
-            if (!isfinite(x) || !isfinite(sy) || !isfinite(z) ||
-                x <= 0 || x >= 1 || sy <= 0 || sy >= 1 || z <= 0 || z >= 1)
-                continue;
-            float ux = (q[1][0]-q[0][0])*width, uy = (q[1][1]-q[0][1])*height;
-            float vx = (q[2][0]-q[0][0])*width, vy = (q[2][1]-q[0][1])*height;
-            float uz = q[1][2]-q[0][2], vz = q[2][2]-q[0][2];
-            float det = ux*vy-uy*vx, tolerance = 0.00003f;
-            if (fabsf(det) > 0.00001f) {
-                float dx = (uz*vy-vz*uy)/det, dy = (ux*vz-vx*uz)/det;
-                tolerance += 0.75f*(fabsf(dx)+fabsf(dy));
-            }
             if (written == CSB_V22_FOCUS_CAPACITY) return written;
-            out[written][0] = x; out[written][1] = sy; out[written][2] = z;
-            out[written][3] = fminf(tolerance, 0.0015f);
+            if (!creature_focus_pixel(q, width, height, out[written])) continue;
             ++written;
         }
     }
