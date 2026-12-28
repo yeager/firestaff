@@ -531,3 +531,14 @@ original local FM Towns archive with `--new-game` and the pose-confirmed
 probe. Each edition matched all 913,920 viewport pixels, with no
 nonuniform capture blocks. The probe sets camera poses without advancing
 the game clock.
+
+## F31 recruited portcullis and stair progression
+
+The original F31E/J new-game handoff regression now recruits DEMA and
+rejoins the documented map-0 route to (17,6) east. It publishes the next
+F0128 frame before clicking the source C05 zone, waits for C10 to open
+the portcullis, then walks through and takes the stair to map 1 (18,4)
+south. This verifies the live M11 input, runtime door event and map
+handoff together using the original media. The documented Tsugaru route
+uses Slogar, so this test does not claim matching encounter timing,
+combat outcomes or full-frame parity after recruitment.

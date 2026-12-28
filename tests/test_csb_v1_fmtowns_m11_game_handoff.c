@@ -4719,6 +4719,73 @@ static int test_f31_new_game_route(void)
               profile->runtime.leader_index == 0,
               "F31 F0457 restores movement with the recruited leader");
     }
+    /* The natural F31 route to the portcullis is documented in
+     * TSUGARU_CAPTURE.md. From the recruited DEMA pose, back up twice
+     * to rejoin that route. This exercises the live UI click and map
+     * handoff without a camera or party-position override. */
+    {
+        const char *commands = "BBLFFFRFLFFLFRFFF";
+        for (const char *c = commands; *c; ++c) {
+            M12_MenuInput input = *c == 'F' ? M12_MENU_INPUT_UP :
+                *c == 'B' ? M12_MENU_INPUT_DOWN :
+                *c == 'L' ? M12_MENU_INPUT_TURN_LEFT :
+                *c == 'R' ? M12_MENU_INPUT_TURN_RIGHT :
+                *c == 'l' ? M12_MENU_INPUT_STRAFE_LEFT : M12_MENU_INPUT_STRAFE_RIGHT;
+            for (int wait = 0; view->world.disabledMovementTicks > 0 && wait < 32; ++wait)
+                (void)M11_GameView_AdvanceIdleTick(view);
+            (void)M11_GameView_HandleInput(view, input);
+        }
+        ready = profile->runtime.current_level == 0 &&
+            profile->runtime.party_x == 17 && profile->runtime.party_y == 6 &&
+            profile->runtime.party_dir == 1;
+        CHECK(ready, "F31 recruited party reaches the original portcullis");
+        if (!ready) {
+            fprintf(stderr, "F31 door pose=%d,%d,%d,%d\n",
+                profile->runtime.current_level, profile->runtime.party_x,
+                profile->runtime.party_y, profile->runtime.party_dir);
+            goto done;
+        }
+        int minx = 224, maxx = -1, miny = 136, maxy = -1;
+        uint8_t frame[320 * 200];
+        /* F0377 uses the last F0128 page. Publish the next source frame
+         * after the final movement before clicking its C05 rectangle. */
+        (void)M11_GameView_AdvanceIdleTick(view);
+        M11_GameView_Draw(view, frame, 320, 200);
+        csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+        for (int y = 0; y < 136; ++y) {
+            for (int x = 0; x < 224; ++x) {
+                if (!csb_v1_fmtowns_f0377_door_button_contains(
+                        profile->fmtowns_layout696_bytes,
+                        profile->fmtowns_layout696_size, x, y)) continue;
+                if (x < minx) minx = x;
+                if (x > maxx) maxx = x;
+                if (y < miny) miny = y;
+                if (y > maxy) maxy = y;
+            }
+        }
+        CHECK(maxx >= minx && maxy >= miny, "F31 original C05 door-button zone exists");
+        if (maxx < minx || maxy < miny) goto done;
+        CHECK((csb_v1_dungeon_get_raw_square(profile->runtime.dungeon_handle, 0, 18, 6) & 7) == 4,
+              "F31 original portcullis starts closed");
+        CHECK(M11_GameView_HandlePointerButton(view, vx + (minx + maxx) / 2,
+                  vy + (miny + maxy) / 2, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                  M11_GAME_INPUT_REDRAW,
+              "F31 recruited leader clicks the original door switch");
+        for (int wait = 0; wait < 8; ++wait) (void)M11_GameView_AdvanceIdleTick(view);
+        int door = csb_v1_dungeon_get_raw_square(profile->runtime.dungeon_handle, 0, 18, 6);
+        CHECK(door >= 0 && (door & 7) == 0, "F31 original portcullis opens");
+        for (int step = 0; step < 3; ++step) {
+            for (int wait = 0; view->world.disabledMovementTicks > 0 && wait < 32; ++wait)
+                (void)M11_GameView_AdvanceIdleTick(view);
+            (void)M11_GameView_HandleInput(view, step == 2 ?
+                M12_MENU_INPUT_STRAFE_RIGHT : M12_MENU_INPUT_UP);
+        }
+        CHECK(profile->runtime.current_level == 1 &&
+              profile->runtime.party_x == 18 && profile->runtime.party_y == 4 &&
+              profile->runtime.party_dir == 2 &&
+              profile->runtime.party_state.ChampionCount == 1,
+              "F31 recruited party crosses the portcullis and enters the stairs");
+    }
     ready = test_set_env("FIRESTAFF_QUICKSAVE_PATH",
                          view->csbFmtownsGameHandoffReceipt.startup_mini_path) &&
         M11_GameView_QuickLoad(view);
@@ -4731,7 +4798,7 @@ static int test_f31_new_game_route(void)
 done:
     M11_GameView_Shutdown(view);
     free(view);
-    if (!failures) puts("PASS: F31 new game, DEMA recruitment and MINI load");
+    if (!failures) puts("PASS: F31 new game, recruitment, portcullis, stairs and MINI load");
     return failures ? 1 : 0;
 }
 

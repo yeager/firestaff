@@ -20392,3 +20392,11 @@ F0209 now consumes the facing gate and selects a fresh random
 direction when all scent steps are blocked and the party is invisible.
 Controlled original F31E/J regressions fail on baseline and pass
 after the correction. The focused runtime accumulator passes.
+
+## CSB fresh-party portcullis progression
+
+The F31E/J original-media new-game regression now follows DEMA
+recruitment through the first portcullis button and stair handoff.
+It verifies the door opens and the party reaches map 1 (18,4) south.
+The test publishes a source frame before clicking the F0377 zone.
+Natural combat and synchronized emulator timing remain open.
