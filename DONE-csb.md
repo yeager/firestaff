@@ -15749,3 +15749,10 @@ GPT-6.3 Astra authored a 672-triangle C14 chest versus 3,000 near.
 Controlled GL verified D1/D2/D1 restoration in both editions. CSB and
 DM1 chest tests passed. Side views in natural play remain open.
 F0304 preserves nonmagical maximum mana above 900 during Fighter and Ninja level-ups. F31E/J passed controlled level-up regressions.
+
+## CSB G504 distance detail
+
+GPT-6.3 Astra authored a 918-triangle C14 Shank versus 2,968 near.
+Both matched the 253 silhouette samples in E/J. Controlled GL verified
+the detail switch and exact near restoration. CSB and DM1 tests passed.
+Natural throws and sustained performance remain open.

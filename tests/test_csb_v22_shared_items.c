@@ -409,7 +409,7 @@ int main(void)
     }
     /* F0115 switches to C14 for the farther half of D2 and all of D3. */
     static const struct { int subtype, vertices; } distant[] = {
-        {30,2112}, {32,2592}, {33,1824}, {34,2304}, {36,2640}
+        {30,2112}, {32,2592}, {33,1824}, {34,2304}, {35,2754}, {36,2640}
     };
     for (size_t j = 0; j < sizeof(distant)/sizeof(distant[0]); ++j) {
         int subtype = distant[j].subtype;
@@ -425,8 +425,8 @@ int main(void)
         assert(csb_v22_distant_food_build(subtype, front, limit, &n));
         check_food_contour(front, n, subtype, distant[j].vertices);
     }
-    assert(!csb_v22_food_uses_distant_model(35, 3, 0));
-    assert(!csb_v22_distant_food_build(35, front, capacity, &n));
+    assert(!csb_v22_food_uses_distant_model(29, 3, 0));
+    assert(!csb_v22_distant_food_build(29, front, capacity, &n));
     assert(!csb_v22_shared_food_build(37, front, capacity, &n));
     assert(!csb_v22_f31_flask_build(front, 5832u*8u-1, &n));
     assert(csb_v22_f31_flask_build(front, capacity, &n) && n == 5832);

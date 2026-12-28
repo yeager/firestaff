@@ -4978,3 +4978,7 @@ Review natural transitions and sustained frame times.
 ## CSB G498 chest distance transition
 
 Review natural side views and sustained frame times.
+
+## CSB G504 distance transition
+
+Review natural throws and sustained frame times.

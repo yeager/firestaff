@@ -19,6 +19,19 @@ typedef struct { unsigned short a, b, c; unsigned char material; } FoodFace;
 #include "csb_v22_shank_bone_mesh.inc"
 #include "csb_v22_dragon_steak_mesh.inc"
 #include "csb_v22_dragon_steak_far_mesh.inc"
+#include "csb_v22_shank_far_mesh.inc"
+
+static unsigned shank_band(unsigned band, float col, float h, float z)
+{
+    if (band == 2) return col > 2.4f && h > 1 ? 4 : 2;
+    if (band == 3) return col > 21.75f || h < 3.8f ? 1 : 3;
+    int grain = (col > 6 && col < 11 && fabsf(h-2.5f) < 0.39f) ||
+                (col > 11 && col < 13 && fabsf(h-3.5f) < 0.39f) ||
+                (col > 15 && col < 18 && fabsf(h-4.5f) < 0.39f);
+    int edge = (col > 8 && col < 13 && h < 0.7f) ||
+               (col > 13 && col < 19 && h < 1.8f);
+    return edge || (z > 0 && grain);
+}
 
 /* ReDMCSB DUNGEON.C G0237:243 and DUNVIEW.C G0209:1429,
  * F0115:4927-4933 select G504. F31E names C174 SHANK. The black
@@ -65,12 +78,7 @@ static int shank_build(const DM1ModernCreatureMesh *mesh, float *vertices,
         float col = 11+(p[0]+p[8]+p[16])/(3*unit);
         float h = (p[1]+p[9]+p[17])/(3*unit);
         float z = (p[2]+p[10]+p[18])/(3*unit);
-        int grain = (col > 6 && col < 11 && fabsf(h-2.5f) < 0.39f) ||
-                    (col > 11 && col < 13 && fabsf(h-3.5f) < 0.39f) ||
-                    (col > 15 && col < 18 && fabsf(h-4.5f) < 0.39f);
-        int edge = (col > 8 && col < 13 && h < 0.7f) ||
-                   (col > 13 && col < 19 && h < 1.8f);
-        if (edge || (z > 0 && grain))
+        if (shank_band(0, col, h, z))
             p[3] = p[11] = p[19] = 0.1875f;
     }
     for (unsigned i = 0; i < FACES; ++i) {
@@ -84,8 +92,7 @@ static int shank_build(const DM1ModernCreatureMesh *mesh, float *vertices,
         unsigned band = shank_bone_faces[i].material;
         float col = 11+(p[0].x+p[1].x+p[2].x)/3;
         float h = (p[0].y+p[1].y+p[2].y)/3;
-        if (band == 2 && col > 2.4f && h > 1) band = 4;
-        if (band == 3 && (col > 21.75f || h < 3.8f)) band = 1;
+        band = shank_band(band, col, h, 0);
         for (int j = 0; j < 3; ++j) {
             float *v = vertices+8u*n++;
             v[0] = p[j].x*unit; v[1] = p[j].y*unit; v[2] = p[j].z*unit;
@@ -107,7 +114,7 @@ static int shank_build(const DM1ModernCreatureMesh *mesh, float *vertices,
  * G0237:244 and G0209:1490 select G565 for C175. The fork visible
  * on G047 runs across the cut above the pale lower rim. */
 enum { CUT_BREAD, CUT_SLICE, CUT_WORM, CUT_STEAK, CUT_SLICE_FAR,
-       CUT_WORM_FAR, CUT_CORN_FAR, CUT_CHEESE_FAR, CUT_STEAK_FAR };
+       CUT_WORM_FAR, CUT_CORN_FAR, CUT_CHEESE_FAR, CUT_STEAK_FAR, CUT_SHANK_FAR };
 
 static int cut_food_build(int index, float *vertices, size_t capacity, int *vertex_count)
 {
@@ -131,7 +138,8 @@ static int cut_food_build(int index, float *vertices, size_t capacity, int *vert
         {corn_far_points,corn_far_faces,sizeof(corn_far_faces)/sizeof(FoodFace),27,6,10,4},
         {cheese_far_points,cheese_far_faces,sizeof(cheese_far_faces)/sizeof(FoodFace),25,20,15,4},
         {dragon_steak_far_points,dragon_steak_far_faces,
-         sizeof(dragon_steak_far_faces)/sizeof(FoodFace),25,10,10,8}
+         sizeof(dragon_steak_far_faces)/sizeof(FoodFace),25,10,10,8},
+        {shank_far_points,shank_far_faces,sizeof(shank_far_faces)/sizeof(FoodFace),23,9,11,8}
     };
     const Point *points = food[index].points;
     const FoodFace *faces = food[index].faces;
@@ -146,12 +154,19 @@ static int cut_food_build(int index, float *vertices, size_t capacity, int *vert
         Point b = {p[2].x-p[0].x,p[2].y-p[0].y,p[2].z-p[0].z};
         float x = a.y*b.z-a.z*b.y, y = a.z*b.x-a.x*b.z, z = a.x*b.y-a.y*b.x;
         float inv = 1.0f/sqrtf(x*x+y*y+z*z);
+        unsigned band = faces[i].material;
+        if (index == CUT_SHANK_FAR)
+            band = shank_band(band, 11+(p[0].x+p[1].x+p[2].x)/3,
+                (p[0].y+p[1].y+p[2].y)/3, (p[0].z+p[1].z+p[2].z)/3);
         for (int j = 0; j < 3; ++j) {
             float *v = vertices+(i*3+j)*8u;
             float u = fabsf(x) > fabsf(z) && fabsf(x) > fabsf(y) ? p[j].z/depth : p[j].x/width;
             float t = fabsf(y) > fabsf(z) && fabsf(y) >= fabsf(x) ? p[j].z/depth : p[j].y/height-0.5f;
             v[0] = p[j].x*unit; v[1] = p[j].y*unit; v[2] = p[j].z*unit;
-            if (index == CUT_CORN_FAR) {
+            if (index == CUT_SHANK_FAR) {
+                v[3] = (band+0.5f)/bands;
+                v[4] = faces[i].material == 0 ? 0.45f : band == 3 ? 0.37f : 0.46f;
+            } else if (index == CUT_CORN_FAR) {
                 /* Match the near cob and husk roughness bands. */
                 v[3] = (faces[i].material+0.5f)/bands;
                 v[4] = (faces[i].material & 1) ? 0.63f : 0.37f;
@@ -382,6 +397,7 @@ static int distant_food_index(int subtype)
     case 32: return CUT_CHEESE_FAR;
     case 33: return CUT_SLICE_FAR;
     case 34: return CUT_WORM_FAR;
+    case 35: return CUT_SHANK_FAR;
     case 36: return CUT_STEAK_FAR;
     default: return -1;
     }

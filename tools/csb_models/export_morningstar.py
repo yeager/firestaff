@@ -20,7 +20,7 @@ def main():
                                  "magical_box", "ashes", "bones", "corbum", "amulet", "key",
                                  "coin_stamp", "waterskin_strap", "flask_stop", "corn_husk", "corn_far",
                                  "cheese_wax", "cheese_far", "apple_stem", "bread", "worm_round", "worm_round_far", "screamer_slice",
-                                 "screamer_slice_far", "shank_bone", "dragon_steak",
+                                 "screamer_slice_far", "shank_bone", "shank_far", "dragon_steak",
                                  "dragon_steak_far", "chest_far", "gem", "round_potion"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
@@ -117,8 +117,8 @@ def main():
         materials = {"blade": 0}
     elif steak:
         materials = {"steak_body": 0}
-    elif model == "shank_bone":
-        materials = {"bone": 2, "cut": 3}
+    elif model in ("shank_bone", "shank_far"):
+        materials = {"bone": 2, "cut": 3, "roast": 0}
     elif slice_sides:
         materials = {"slice_body": 0}
     elif model in ("worm_round", "worm_round_far"):
@@ -165,7 +165,7 @@ def main():
                 raise ValueError("Invalid face")
             indices = [source_indices[j] for j in indices]
             cap = len(indices) > 4 and (slice_sides or steak or model in (
-                "bread", "gem", "round_potion", "corn_far", "cheese_far", "chest_far"))
+                "bread", "gem", "round_potion", "corn_far", "cheese_far", "chest_far", "shank_far"))
             if cap:
                 # Fan out from an interior point and verify the winding
                 # even where the food profile is concave.
@@ -650,7 +650,7 @@ def main():
             raise ValueError(f"{model} has unused vertices in a capped loft")
         if len(edges) != 3*len(triangles) or any((v,u) not in edges for u,v in edges):
             raise ValueError(f"{model} has an open or reversed edge in a capped loft")
-    food_heights = {"cheese_far": 15, "corn_far": 10, "bread": 16, "worm_round": 23, "worm_round_far": 23,
+    food_heights = {"shank_far": 11, "cheese_far": 15, "corn_far": 10, "bread": 16, "worm_round": 23, "worm_round_far": 23,
                     "screamer_slice": 23,
                     "screamer_slice_far": 23, "dragon_steak": 10, "dragon_steak_far": 10}
     if model in food_heights and vertices:
