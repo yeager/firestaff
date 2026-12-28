@@ -288,7 +288,7 @@ static const char scene_fragment_source[] =
     /* Integrate only the ray interval inside each flame's finite light
      * sphere. Six midpoint samples share the surface shadow geometry.
      * The Henyey-Greenstein phase favors a restrained forward lobe. */
-    "vec3 torch_inscatter(vec3 eye,vec3 point,float distance_to_eye){"
+    "vec3 torch_inscatter(vec3 eye,vec3 point,float distance_to_eye,bool pit_shaft){"
     "if(atmosphere_density<=0.0||volumetric_scattering<=0.0||"
     "torch_light_count==0||distance_to_eye<1e-4)return vec3(0.0);"
     "vec3 ray=(point-eye)/distance_to_eye;float integral=0.0;"
@@ -307,6 +307,8 @@ static const char scene_fragment_source[] =
     "float phase=(1.0-g*g)/(4.0*pi)*inv*inv*inv;"
     "float fade=1.0-smoothstep(0.81,2.25,d2);"
     "float visibility=torch_visibility(i,sample_pos);"
+    "if(pit_shaft)visibility*=pit_scatter_visibility(sample_pos,torch_lights[i].xyz,"
+    "floor(point.xz+vec2(0.5))); "
     /* Match surface lighting: a creature between a flame and a
      * scattering sample also occludes that sample's incident light. */
     "if(actor_shadow_count>0&&visibility>0.0)"
@@ -632,7 +634,7 @@ static const char scene_fragment_source[] =
     "radiance=mix(radiance,vec3(luminance),0.35*haze);"
     "vec3 env_fog=texture(environment_map,env_uv(vec3(0.0,0.0,-1.0))).rgb;"
     "vec3 fog_light=mix(env_fog,vec3(0.10,0.16,0.23),0.7)*source_fog_light;"
-    "vec3 scattered=torch_inscatter(eye,world_pos,distance_to_eye);"
+    "vec3 scattered=torch_inscatter(eye,world_pos,distance_to_eye,pit_shaft);"
     "radiance=mix(fog_light,radiance,transmission)+scattered;"
     "bool ripple_pixel=false;"
     /* Only the structural source floor receives the optional reflection.

@@ -9,7 +9,12 @@ static const char fragment[] =
     "#version 330 core\n"
     "out vec4 color;"
 #include "../src/csb_gpu/csb_v22_pit_lighting_glsl.inc"
-    "void main(){if(gl_FragCoord.y>1.0){"
+    "void main(){if(gl_FragCoord.y>2.0){"
+    "int k=int(gl_FragCoord.x)%5;vec3 p=vec3(0,-0.5,0),l=vec3(0,0.5,0);"
+    "if(k==0)p.y=0.1;if(k==2)l.x=2.0;if(k==3)p.x=1.0;"
+    "if(k==4)l.y=-0.2;"
+    "color=vec4(pit_scatter_visibility(p,l,vec2(0)));return;}"
+    "if(gl_FragCoord.y>1.0){"
     "color=vec4(pit_shaft_surface(vec3(0.3,-0.5,0),vec3(1,0,0))?1.0:0.0,"
     "pit_shaft_surface(vec3(0.25,-0.5,0),vec3(1,0,0))?1.0:0.0,"
     "pit_shaft_surface(vec3(0,-0.5,-1.3),vec3(0,0,1))?1.0:0.0,"
@@ -38,7 +43,7 @@ int main(void)
 {
     SDL_Window *window=NULL;SDL_GLContext context=NULL;
     GLuint vs=0,fs=0,program=0,vao=0,fbo=0,tex=0;
-    GLint linked=0;float pixels[11*2*4];int result=1;
+    GLint linked=0;float pixels[11*3*4];int result=1;
     if (!SDL_Init(SDL_INIT_VIDEO) ||
         !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3) ||
         !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3) ||
@@ -51,13 +56,13 @@ int main(void)
     glLinkProgram(program);glGetProgramiv(program,GL_LINK_STATUS,&linked);
     if (!linked) goto done;
     glGenTextures(1,&tex);glBindTexture(GL_TEXTURE_2D,tex);
-    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,11,2,0,GL_RGBA,GL_FLOAT,NULL);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,11,3,0,GL_RGBA,GL_FLOAT,NULL);
     glGenFramebuffers(1,&fbo);glBindFramebuffer(GL_FRAMEBUFFER,fbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,tex,0);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE) goto done;
     glGenVertexArrays(1,&vao);glBindVertexArray(vao);glUseProgram(program);
-    glViewport(0,0,11,2);glDrawArrays(GL_TRIANGLES,0,3);
-    glReadPixels(0,0,11,2,GL_RGBA,GL_FLOAT,pixels);
+    glViewport(0,0,11,3);glDrawArrays(GL_TRIANGLES,0,3);
+    glReadPixels(0,0,11,3,GL_RGBA,GL_FLOAT,pixels);
     if (glGetError()!=GL_NO_ERROR) goto done;
     for (int i=0;i<11;++i) {
         float d=(float)i/6.0f,expected=0.25f+0.75f/(1.0f+4.0f*d*d);
@@ -70,6 +75,11 @@ int main(void)
     for (int i=0;i<11;++i) {
         const float *p=pixels+44+i*4;
         if (p[0]!=1 || p[1]!=0 || p[2]!=1 || p[3]!=0) goto done;
+    }
+    for (int i=0;i<11;++i) {
+        float expected=(i%5<2)?1.0f:0.0f;
+        const float *p=pixels+88+i*4;
+        if (fabsf(p[0]-expected)>0.0001f) goto done;
     }
     result=0;
 done:

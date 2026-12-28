@@ -17022,3 +17022,17 @@ The F31E/J wide GL tests passed with ambient haze enabled and disabled,
 including invalid setter values and restoration. The original palette
 0/5 material refresh test also passed for both editions. Natural
 torch-depletion transitions and physical display appearance remain open.
+
+## CSB Modern torch scattering at open pits
+
+ReDMCSB DUNVIEW.C F0116–F0118 selects the visible floor-pit view.
+Modern represents its opening as an inset shaft. Torch scattering on
+shaft-wall views now tests below-floor samples against that opening,
+matching the direct-light visibility approximation. Samples in other
+squares cannot receive light through this opening.
+
+The production GLSL GPU test covered above-floor, open, blocked, adjacent
+and below-floor light cases. F31E/J wide floor-type GL tests and shared
+viewport comparisons passed with original media. These tests establish
+the visibility calculation and scene submission. A natural pit encounter
+and volumetric appearance against Tsugaru remain unreviewed.

@@ -14,6 +14,13 @@
 "float softness=0.006+0.025*t;"
 "return 1.0-smoothstep(0.3-softness,0.3+softness,edge);}"
 
+/* A scattering sample below the floor can see a flame through the same
+ * opening as the shaft wall. Other squares are solid at floor height. */
+"float pit_scatter_visibility(vec3 p,vec3 light,vec2 shaft_center){"
+"if(p.y>=-0.0001)return 1.0;"
+"if(any(notEqual(floor(p.xz+vec2(0.5)),shaft_center)))return 0.0;"
+"return pit_light_visibility(p,light);}\n"
+
 /* Shaft walls are inset 0.3 from the square center. Descending stair
  * risers also lie below the floor, but follow quarter-square boundaries. */
 "bool pit_shaft_surface(vec3 p,vec3 n){"
