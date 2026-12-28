@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern shared OpenGL output supports adaptive scene resolution without pixel readback.
 - CSB Modern preserves all eight Stone Club fracture patches while reducing geometry at distance.
 - CSB Modern filters unresolved floor normal detail at grazing angles.
 - CSB party movement now resolves supported kinetic projectile crossings.

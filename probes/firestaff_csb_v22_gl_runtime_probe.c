@@ -62,9 +62,8 @@ static int viewport_primitive_count(CSB_V22_GLViewport *viewport,
 /* Compare the real source viewport rendered through the shared session
  * with the existing CPU readback and SDL's OpenGL texture consumer. */
 static int check_shared_output(CSB_V1_BootProfile *profile,
-    CSB_V1_RuntimeProfile *runtime, const uint8_t palette[16][3])
+    CSB_V1_RuntimeProfile *runtime, const uint8_t palette[16][3], int W, int H)
 {
-    enum { W = 448, H = 272 };
     CSB_V22_GLSession session = {0};
     SDL_Window *window = NULL;
     SDL_Renderer *renderer = NULL;
@@ -1085,12 +1084,18 @@ int main(int argc, char **argv)
         profile->variant_id = strstr(argv[3], "CHTWJ") ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
         SDL_unsetenv_unsafe("FIRESTAFF_CSB_RENDER_SCALE");
         SDL_setenv_unsafe("FIRESTAFF_CSB_DYNAMIC_SCALE", "1", 1);
-        if (csb_v22_gl_session_shared_extent_supported(1280, 720) ||
+        if (!csb_v22_gl_session_shared_extent_supported(1280, 720) ||
             !csb_v22_gl_session_shared_extent_supported(448, 272) ||
             csb_v22_gl_session_shared_extent_supported(0, 0)) goto cleanup;
+        ok = check_shared_output(profile, runtime, initial_palette, 1280, 720);
+        if (ok != 1) {
+            if (ok == 77) { skipped = 1; ok = 0; }
+            goto cleanup;
+        }
+        ok = 0;
         SDL_setenv_unsafe("FIRESTAFF_CSB_DYNAMIC_SCALE", "0", 1);
         if (!csb_v22_gl_session_shared_extent_supported(1280, 720)) goto cleanup;
-        ok = check_shared_output(profile, runtime, initial_palette);
+        ok = check_shared_output(profile, runtime, initial_palette, 448, 272);
         if (ok == 77) { skipped = 1; ok = 0; }
         goto cleanup;
     }

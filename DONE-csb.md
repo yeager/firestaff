@@ -16060,3 +16060,19 @@ The focused original CDATA MINI test selected a different map with the
 opposite square type, then checked both movement outcomes. The baseline
 failed and the corrected probe passed. This checks map ownership under a
 deliberately different global context, not a natural gameplay capture.
+
+## Adaptive scaling with shared CSB OpenGL output
+
+The shared OpenGL session now accepts dynamic scaling at high resolutions.
+It measures completed producer GPU queries without waiting and applies
+the existing 100/85/70/55 percent scale policy. If timer initialization
+fails, it keeps shared presentation and attempts the 70 percent fallback.
+CPU readback storage is allocated only when the CPU draw path needs it.
+
+The F31E/J shared-output probes compared the source viewport and SDL
+texture at 1280x720 with dynamic scaling enabled, and at 448x272 with
+scaling disabled. Both had zero differing bytes. The probes also check
+the CPU-only overlay fallback. GPU timer and scale-policy tests cover
+query ownership and hysteresis separately. These checks do not prove
+sustained 4K throughput or natural dynamic transitions. Shared GL remains
+opt-in through FIRESTAFF_CSB_SHARED_GL=1.

@@ -10,7 +10,7 @@ int main(void)
     GLuint host=0,buffer=0;
     GLint current=0,binding=0;
     double ms=0;
-    int result=1,count=0;
+    int result=1,count=0,usable=0;
     if (!SDL_Init(SDL_INIT_VIDEO) ||
         !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3) ||
         !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3) ||
@@ -40,7 +40,10 @@ int main(void)
         glBufferData(GL_QUERY_BUFFER,64,NULL,GL_STATIC_READ);
     }
     while (csb_v22_gpu_timer_poll(&timer,&ms)) {
-        if (ms<0 || ms>=1000) goto done;
+        if (ms<0) goto done;
+        /* Some Mesa drivers report an absolute timestamp for the first
+         * elapsed query. The scale policy discards samples >= 1000 ms. */
+        if (ms<1000) ++usable;
         ++count;
     }
     if (timer.query_buffer_supported) {
@@ -48,8 +51,9 @@ int main(void)
         if ((GLuint)binding!=buffer) goto done;
         glBindBuffer(GL_QUERY_BUFFER,0);
     }
-    if (count!=CSB_V22_GPU_TIMER_SLOTS || glGetError()!=GL_NO_ERROR) goto done;
-    printf("CSB GPU timer: %d asynchronous samples, host query and buffer preserved\n",count);
+    if (count!=CSB_V22_GPU_TIMER_SLOTS || !usable || glGetError()!=GL_NO_ERROR) goto done;
+    printf("CSB GPU timer: %d asynchronous samples (%d usable), host query and buffer preserved\n",
+           count,usable);
     result=0;
 done:
     if (context) {

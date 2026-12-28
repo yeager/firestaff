@@ -1,5 +1,6 @@
 #include "csb_v22_gl_session.h"
 #include "csb_v22_dynamic_scale.h"
+#include "csb_v22_gpu_timer.h"
 #include "csb_v22_render_extent.h"
 
 #include <SDL3/SDL.h>
@@ -18,10 +19,11 @@ typedef struct CSB_V22_GLSessionState {
     uint8_t *rgba;
     int width, height, shared_context;
     CSB_V22_DynamicScale dynamic_scale;
+    CSB_V22_GpuTimer shared_timer;
+    int shared_timer_attempted;
 } CSB_V22_GLSessionState;
 
-/* Adaptive scaling measures the synchronous CPU path. Shared output is
- * asynchronous, so leave that policy to the existing CPU presenter. */
+/* Synchronous output measures wall time. Shared output measures GPU time. */
 static int dynamic_scale_enabled(int width, int height)
 {
     const char *dynamic = getenv("FIRESTAFF_CSB_DYNAMIC_SCALE");
@@ -32,8 +34,7 @@ static int dynamic_scale_enabled(int width, int height)
 
 int csb_v22_gl_session_shared_extent_supported(int width, int height)
 {
-    return csb_v22_render_extent_valid(width, height) &&
-        !dynamic_scale_enabled(width, height);
+    return csb_v22_render_extent_valid(width, height);
 }
 
 static int restore_context(SDL_Window *window, SDL_GLContext context,
@@ -54,6 +55,7 @@ void csb_v22_gl_session_close(CSB_V22_GLSession *session)
     previous_context = SDL_GL_GetCurrentContext();
     if (state->context && state->window &&
         SDL_GL_MakeCurrent(state->window, state->context)) {
+        csb_v22_gpu_timer_destroy(&state->shared_timer);
         csb_v22_gl_viewport_close(&state->viewport);
         if (previous_context == state->context) {
             previous_window = NULL;
@@ -262,7 +264,7 @@ int csb_v22_gl_session_shared_supported(const CSB_V22_GLSession *session)
 {
     const CSB_V22_GLSessionState *state = session
         ? (const CSB_V22_GLSessionState *)session->state : NULL;
-    return state && state->shared_context && !state->dynamic_scale.enabled;
+    return state && state->shared_context;
 }
 
 unsigned int csb_v22_gl_session_draw_shared(
@@ -274,7 +276,7 @@ unsigned int csb_v22_gl_session_draw_shared(
     SDL_Window *window = SDL_GL_GetCurrentWindow();
     SDL_GLContext context = SDL_GL_GetCurrentContext();
     unsigned int texture = 0;
-    size_t size;
+    uint8_t unused_pixel;
     GLsync consumed, produced = NULL;
     int major = 0, minor = 0;
     const char *version;
@@ -298,11 +300,37 @@ unsigned int csb_v22_gl_session_draw_shared(
     }
     glWaitSync(consumed, 0, GL_TIMEOUT_IGNORED);
     glDeleteSync(consumed);
-    size = (size_t)state->width * state->height * 4u;
-    if (!state->rgba) state->rgba = malloc(size);
-    if (state->rgba && csb_v22_gl_viewport_shared_output(&state->viewport, 1) &&
+    if (state->dynamic_scale.enabled) {
+        double ms;
+        if (!state->shared_timer_attempted) {
+            state->shared_timer_attempted = 1;
+            if (!csb_v22_gpu_timer_init(&state->shared_timer)) {
+                /* Without a timer, keep the GPU-only presentation path and
+                 * use the established fixed 70% scene fallback. */
+                if (csb_v22_gl_viewport_set_scene_scale(&state->viewport, 0.70f))
+                    state->dynamic_scale.level = 2;
+                state->dynamic_scale.enabled = 0;
+            }
+        }
+        while (csb_v22_gpu_timer_poll(&state->shared_timer, &ms)) {
+            int level = csb_v22_dynamic_scale_observe(&state->dynamic_scale, ms);
+            if (level >= 0) {
+                int resized = csb_v22_gl_viewport_set_scene_scale(&state->viewport,
+                    csb_v22_dynamic_scale_value(level));
+                csb_v22_dynamic_scale_commit(&state->dynamic_scale, level, resized);
+                break;
+            }
+        }
+    }
+    int timed = state->dynamic_scale.enabled &&
+        csb_v22_gpu_timer_begin(&state->shared_timer);
+    /* Shared output rejects CPU-only overlays before drawing and never
+     * writes the output buffer. Allocate the CPU buffer only on fallback. */
+    int drawn = csb_v22_gl_viewport_shared_output(&state->viewport, 1) &&
         csb_v22_gl_viewport_draw(&state->viewport, profile, runtime, palette,
-            projection, state->rgba, size, state->width * 4, out_quads)) {
+            projection, &unused_pixel, 0, state->width * 4, out_quads);
+    if (timed) csb_v22_gpu_timer_end(&state->shared_timer);
+    if (drawn) {
         texture = csb_v22_gl_viewport_shared_output(&state->viewport, 0);
         produced = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
         if (produced) glFlush();

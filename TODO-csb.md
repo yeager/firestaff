@@ -5051,3 +5051,5 @@ Extend source-backed tests to multiple projectiles, non-kinetic impacts and non-
 
 Compare the 31 remaining outline differences along the head and haft
 with the original G543 image. Review the pale patches in natural flight.
+
+- Measure sustained shared-output adaptive scaling and transitions at 4K and 32:9 on physical GPUs.
