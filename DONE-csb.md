@@ -15836,3 +15836,18 @@ the matching source entries. Both tests failed on the previous code.
 The full runtime accumulator regression also passed. F31J MINI is too small
 for this original-media pit fixture. Natural monster tracking across maps
 remains unverified.
+
+## CSB Modern live viewport output benchmark
+
+`--bench-live-4k` and `--bench-live-32-9` exercise the actual panoramic
+viewport, including bundled PBR/HDR assets when available, temporal AA and
+motion blur. They use the same original map-0 pose (5,4), east, in both
+editions. Each scale primes history and times five GPU-synchronized frames.
+The measurement includes viewport preparation and drawing, excluding HUD,
+window presentation and gameplay simulation.
+
+On the local AMD Radeon integrated GPU, F31E median milliseconds at
+100/85/70/55% were 58.72/52.13/38.48/26.23 at 3840x2160 and
+157.21/131.72/85.78/45.58 at 7680x2160. F31J measured
+59.46/53.60/34.26/27.16 and 147.03/125.16/89.00/45.11.
+These short static samples do not establish sustained gameplay performance.

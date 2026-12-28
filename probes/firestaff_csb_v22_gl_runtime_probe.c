@@ -405,6 +405,65 @@ static int compare_milliseconds(const void *left, const void *right)
  * include GPU completion and, in readback mode, CPU transfer. HUD and
  * window presentation are outside this measurement. Large allocations are
  * deliberately not in CI. */
+/* Exercise the actual Modern viewport, including bundled PBR/HDR assets
+ * when available. This excludes SDL HUD composition and window presentation. */
+static int bench_live_extent(const CSB_V1_BootProfile *profile,
+    CSB_V1_RuntimeProfile *runtime, const uint8_t palette[16][3],
+    int width, int height)
+{
+    CSB_V22_GLViewport viewport = {0};
+    float projection[16];
+    static const float scales[] = {1.0f, 0.85f, 0.70f, 0.55f};
+    int ok = 0, quads = 0, found = 0;
+    if (!csb_v22_gl_frame_bridge_projection(width, height, projection) ||
+        !csb_v22_gl_viewport_open_scaled(&viewport, width, height, 0.70f,
+                                          profile, palette) ||
+        !csb_v22_gl_viewport_set_temporal_aa(&viewport, 1) ||
+        !csb_v22_gl_viewport_set_motion_blur(&viewport, 0.15f)) goto done;
+    /* The original map-0 square is valid for both aspect ratios and has
+     * no unresolved groups. Use the same pose for comparable samples. */
+    runtime->current_level = 0;
+    runtime->party_x = 5; runtime->party_y = 4; runtime->party_dir = 1;
+    found = !!csb_v22_gl_viewport_draw_wide_contents_shared(
+        &viewport, profile, runtime, palette, projection, &quads);
+    if (!found) goto done;
+    printf("CSB live viewport benchmark renderer=%s pose=0:(%d,%d) dir=%d\n",
+           glGetString(GL_RENDERER), runtime->party_x, runtime->party_y,
+           runtime->party_dir);
+    for (unsigned level = 0; level < sizeof(scales)/sizeof(scales[0]); ++level) {
+        double samples[5];
+        if (!csb_v22_gl_viewport_set_scene_scale(&viewport, scales[level]))
+            goto done;
+        for (int warm = 0; warm < 2; ++warm)
+            if (!csb_v22_gl_viewport_draw_wide_contents_shared(&viewport,
+                    profile, runtime, palette, projection, &quads)) goto done;
+        glFinish();
+        for (int frame = 0; frame < 5; ++frame) {
+            Uint64 start = SDL_GetTicksNS();
+            if (!csb_v22_gl_viewport_draw_wide_contents_shared(&viewport,
+                    profile, runtime, palette, projection, &quads)) goto done;
+            glFinish();
+            samples[frame] = (double)(SDL_GetTicksNS() - start) / 1000000.0;
+        }
+        for (int i = 1; i < 5; ++i) {
+            double value = samples[i];
+            int j = i;
+            while (j > 0 && samples[j - 1] > value) {
+                samples[j] = samples[j - 1];
+                --j;
+            }
+            samples[j] = value;
+        }
+        printf("CSB live viewport: %dx%d scale=%.2f median_ms=%.2f "
+               "max_ms=%.2f frames=5 quads=%d\n",
+               width, height, scales[level], samples[2], samples[4], quads);
+    }
+    ok = 1;
+done:
+    csb_v22_gl_viewport_close(&viewport);
+    return ok;
+}
+
 static int bench_output_extent(const CSB_V22_DrawPacket *packet,
     const CSB_V22_LiveMaterialF31 *material, const float *environment,
     int width, int height, int shared)
@@ -955,7 +1014,7 @@ int main(int argc, char **argv)
                         strcmp(argv[4], "--bench-palette") == 0;
     int ok = 0, skipped = 0;
     if (argc < 4 || argc > 13) {
-        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-crowded | --bench-ghost | --bench-skeleton | --all-floor | --bench-temporal | --bench-motion | --bench-bridge | --bench-palette | --bench-readback | --bench-4k | --bench-32-9 | --bench-4k-shared | --bench-32-9-shared | --check-live-scale]\n",
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-crowded | --bench-ghost | --bench-skeleton | --all-floor | --bench-temporal | --bench-motion | --bench-bridge | --bench-palette | --bench-readback | --bench-live-4k | --bench-live-32-9 | --bench-4k | --bench-32-9 | --bench-4k-shared | --bench-32-9-shared | --check-live-scale]\n",
               stderr);
         return 2;
     }
@@ -1150,6 +1209,21 @@ int main(int argc, char **argv)
     if (argc == 5 && strcmp(argv[4], "--check-planar-reflection") == 0) {
         ok = check_planar_reflection(&renderer, &packet, view_projection,
                                      first, second, saved, pixels);
+        goto cleanup;
+    }
+    if (argc == 5 && (!strcmp(argv[4], "--bench-live-4k") ||
+                      !strcmp(argv[4], "--bench-live-32-9"))) {
+        int wide = !strcmp(argv[4], "--bench-live-32-9");
+        profile->variant_id = strstr(argv[3], "CHTWJ")
+            ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
+        runtime->variant_id = profile->variant_id;
+        if (csb_v1_dungeon_initialize_new_game_sft_pc34(&dungeon) ||
+            csb_v1_dungeon_initialize_new_game_things_pc34(&dungeon) ||
+            !csb_v1_dungeon_initial_party_pose_pc34(&dungeon,
+                &runtime->current_level, &runtime->party_x, &runtime->party_y,
+                &runtime->party_dir)) goto cleanup;
+        ok = bench_live_extent(profile, runtime, initial_palette,
+                               wide ? 7680 : 3840, 2160);
         goto cleanup;
     }
     if (argc == 5 && (!strcmp(argv[4], "--bench-4k") ||
