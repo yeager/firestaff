@@ -36059,6 +36059,7 @@ int dm2_v1_runtime_test_interface_window(int seed_count)
 
 /* Test-only fixture: place the source subtype-16 command marker and an
  * active subtype-15 destination on an otherwise empty map-0 floor. */
+static int dm2_test_interface_target_map;
 int dm2_v1_runtime_test_interface_fixture(int place)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
@@ -36125,17 +36126,22 @@ int dm2_v1_runtime_test_interface_fixture(int place)
             dm2_runtime_record_wr16(rt, other + 2, (uint16_t)((4u << 11) | 2u));
         }
         if (place >= 2) {
-            for (int map = 1; map < dungeon->level_count; ++map)
+            for (int map = 1; map < dungeon->level_count; ++map) {
+                uint8_t graphics[16];
+                if (place == 6 && dm2_v1_dungeon_get_map_floor_gfx_list(
+                        dungeon, map, graphics, sizeof(graphics)) <= 0) continue;
                 for (int x = 0; x < dungeon->level_widths[map]; ++x)
                     for (int y = 0; y < dungeon->level_heights[map]; ++y) {
                         if (dm2_v1_dungeon_get_first_thing(dungeon, map, x, y) != -1 ||
                             !dm2_runtime_interface_plain_floor(dungeon, &rt->record_pools, map, x, y))
                             continue;
+                        dm2_test_interface_target_map = map;
                         if (dm2_v1_dungeon_insert_first_thing_empty_tile(dungeon, map,
                                 x, y, (uint16_t)target) != 0) return 0;
                         return dm2_v1_dungeon_insert_first_thing_empty_tile(dungeon, 0,
                             game->party_x, game->party_y, (uint16_t)marker) == 0;
                     }
+            }
             return 0;
         }
         for (int x = 0; x < dungeon->level_widths[0]; ++x)
@@ -36185,7 +36191,7 @@ int dm2_v1_runtime_test_interface_sensors(int require_sound)
         unsigned sensor_word = require_sound >= 2 ? (2u | (sensor_direction << 7)) : 1u;
         dm2_runtime_record_wr16(rt, sensor + 2, (uint16_t)sensor_word);
         /* Action 3 invokes on both arrival and departure. */
-        dm2_runtime_record_wr16(rt, sensor + 4, (uint16_t)(0x18u | (require_sound == 1 ? 0xf040u : require_sound == 4 ? 0x40u : 0u)));
+        dm2_runtime_record_wr16(rt, sensor + 4, (uint16_t)(0x18u | (require_sound == 1 ? 0xf040u : require_sound == 4 ? 0x40u : require_sound == 5 ? (i ? 0x1040u : 0x40u) : 0u)));
         dm2_runtime_record_wr16(rt, sensor + 6, (uint16_t)(((9 + i) << 11) | ((7 + i) << 6)));
     }
     return 1;
@@ -36499,12 +36505,27 @@ int dm2_v1_runtime_test_floor_sound_seed(void)
     queue->positional_count = 0;
     return 1;
 }
+int dm2_v1_runtime_test_floor_decorated_seed(void)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    uint8_t graphics[16];
+    if (!rt->boot || !rt->boot->dungeon_data ||
+        dm2_v1_dungeon_get_map_floor_gfx_list(rt->boot->dungeon_data, dm2_test_interface_target_map,
+            graphics, (int)sizeof(graphics)) <= 0 ||
+        !dm2_v1_runtime_test_floor_sound_seed()) return 0;
+    dm2_test_interface_entries[1] = (DM2_V1_SoundSsoundEntry){
+        44, 0x0a, (int8_t)graphics[0], (int8_t)0x88, -1};
+    if (!dm2_v1_sound_queue_bind_entries(&rt->sound_queue,
+            dm2_test_interface_entries, 2, 2)) return 0;
+    rt->sound_queue.ssound_count = 2;
+    return 1;
+}
 int dm2_v1_runtime_test_floor_sound_result(void)
 {
     DM2_V1_SoundQueueState *queue = &g_dm2_runtime.sound_queue;
     int count = 0;
     for (unsigned i = 0; i < queue->positional_count; ++i)
-        if (queue->positional[i].sample_id == 42 &&
+        if ((queue->positional[i].sample_id == 42 || queue->positional[i].sample_id == 44) &&
             queue->positional[i].ub_04 == 0x8c && queue->positional[i].ub_05 == 0x80) ++count;
     *queue = dm2_test_interface_sound_before;
     return count;
