@@ -593,15 +593,15 @@ static const char scene_fragment_source[] =
     "normal_length=filtered_normal_length(detail.rgb);"
     "ao=orm.r;metal=orm.b;break;}}}\n"
     "vec3 n0=decal_mode>=2?normalize(cross(wall_px,wall_py)):normalize(world_normal);\n"
-    /* Restrict structural contact to source horizontal planes. Do not
-     * darken direct light, actors, stair treads or the mirrored pass. */
-    "if(source_mask!=0&&planar_pass==0&&abs(n0.y)>0.95&&"
+    /* Structural contacts remain in world space in the mirrored pass.
+     * Restrict them to ambient light on source horizontal planes. */
+    "if(source_mask!=0&&abs(n0.y)>0.95&&"
     "(abs(world_pos.y)<0.001||abs(world_pos.y-1.0)<0.001))"
     "ao*=wall_contact_ao(world_pos.xz);"
     /* The source wall face also meets the horizontal planes. Restrict
      * the ambient term to the masonry atlas, excluding moving doors. */
     "vec4 contact_wall_rect=shared_rects[2];"
-    "if(source_mask!=0&&planar_pass==0&&decal_mode==0&&abs(n0.y)<0.05&&"
+    "if(source_mask!=0&&decal_mode==0&&abs(n0.y)<0.05&&"
     "world_pos.y>=0.0&&world_pos.y<=1.0&&"
     "all(greaterThanEqual(uv,contact_wall_rect.xy))&&"
     "all(lessThanEqual(uv,contact_wall_rect.zw)))"

@@ -1,3 +1,8 @@
+## CSB Modern reflected contact review
+
+Review reflected masonry and ceiling joins during camera movement.
+Measure the additional planar-pass contact shading on physical GPUs.
+
 ## CSB Modern source ceiling tint review
 
 Compare the restrained G079 tint with natural F31 ceiling views during

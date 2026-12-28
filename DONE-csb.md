@@ -1,3 +1,16 @@
+## CSB Modern reflected structural contact
+
+The planar pass now retains ambient contact shading on source masonry and
+horizontal structural surfaces. World coordinates and source atlas masks
+are shared with the direct pass. Direct illumination and actor shading
+remain unchanged.
+
+F31E/J wide GL tests passed with default and software GL. The controlled
+wall test found 9,779/9,815 changed reflection-only pixels respectively.
+The planar pass can now evaluate the wall-contact lookup on reflected
+horizontal surfaces and the vertical contact curve on masonry. Sustained
+GPU cost and natural camera motion remain unmeasured.
+
 ## CSB Modern source ceiling tint
 
 The ceiling now retains a quarter-strength, stipple-filtered G079 source

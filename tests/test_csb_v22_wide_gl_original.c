@@ -510,6 +510,38 @@ static int check_planar_source_decal(CSB_V22_GLRenderer *renderer,
             out[5]=0; out[6]=face ? 0 : 1; out[7]=face ? 1 : 0;
         }
     }
+    /* A reflected masonry face must retain its floor/ceiling contact
+     * shading. Exclude pixels affected directly by the wall setting. */
+    {
+        uint8_t *direct_mask=malloc(size/4);
+        size_t reflected_contact=0;
+        if (!direct_mask ||
+            !csb_v22_gl_renderer_set_planar_reflection(renderer,0,0) ||
+            !csb_v22_gl_renderer_set_wall_vertical_contact(renderer,0) ||
+            !csb_v22_gl_renderer_draw_wide_with_decals(renderer,&packet,NULL,0,NULL,0,
+                NULL,0,projection,plain,size,w*4) ||
+            !csb_v22_gl_renderer_set_wall_vertical_contact(renderer,1) ||
+            !csb_v22_gl_renderer_draw_wide_with_decals(renderer,&packet,NULL,0,NULL,0,
+                NULL,0,projection,direct,size,w*4)) {
+            free(direct_mask); goto done;
+        }
+        for (size_t p=0;p<size;p+=4)
+            direct_mask[p/4]=memcmp(plain+p,direct+p,3)==0;
+        if (!csb_v22_gl_renderer_set_planar_reflection(renderer,0,1) ||
+            !csb_v22_gl_renderer_draw_wide_with_decals(renderer,&packet,NULL,0,NULL,0,
+                NULL,0,projection,both,size,w*4) ||
+            !csb_v22_gl_renderer_set_wall_vertical_contact(renderer,0) ||
+            !csb_v22_gl_renderer_draw_wide_with_decals(renderer,&packet,NULL,0,NULL,0,
+                NULL,0,projection,mirror,size,w*4)) {
+            free(direct_mask); goto done;
+        }
+        for (size_t p=0;p<size;p+=4)
+            if (direct_mask[p/4] && memcmp(mirror+p,both+p,3)) ++reflected_contact;
+        free(direct_mask);
+        printf("F31 reflected wall contact: %zu reflection-only pixels\n",reflected_contact);
+        if (!csb_v22_gl_renderer_set_wall_vertical_contact(renderer,1) ||
+            reflected_contact<1000) goto done;
+    }
     for (int v=0;v<4;++v) {
         int right=v==1 || v==2, bottom=v>=2;
         world.position[v][0]=right ? 0.6f : -0.6f;

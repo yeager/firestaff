@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern preserves structural contact shading in planar reflections.
+
 - CSB Modern retains filtered source ceiling tint variation.
 
 - CSB Modern smooths the transition to subpixel wall relief.
