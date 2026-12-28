@@ -8,6 +8,34 @@
 #include "../src/engine/m11_dm1_pq_gpu.h"
 #include "../src/engine/m11_csb_pq_threads.h"
 
+static int check_stage_bounds(void)
+{
+    M11_PQDisplay pq={0};
+    M11_PQImage image={0}, before;
+    uint16_t pixel[4]={0};
+    image.w=7;
+    image.h=9;
+    image.pitch=64;
+    before=image;
+    /* All rejected requests must leave the existing allocation untouched.
+     * No GPU device is needed to exercise these guards. */
+    if (m11_pq_stage_encoded(&pq,&image,pixel,1,1,m11_csb_pq_pack))
+        return 0; /* The table has not been prepared. */
+    m11_pq_prepare(&pq.table,203.0f);
+    if (m11_pq_stage_encoded(&pq,&image,NULL,1,1,m11_csb_pq_pack) ||
+        m11_pq_stage_encoded(&pq,&image,pixel,1,1,NULL) ||
+        m11_pq_stage_encoded(&pq,&image,pixel,0,1,m11_csb_pq_pack) ||
+        m11_pq_stage_encoded(&pq,&image,pixel,1,-1,m11_csb_pq_pack) ||
+        m11_pq_stage_encoded(&pq,&image,pixel,7681,1,m11_csb_pq_pack) ||
+        m11_pq_stage_encoded(&pq,&image,pixel,1,4321,m11_csb_pq_pack))
+        return 0;
+    return image.texture==before.texture && image.upload==before.upload &&
+        image.w==before.w && image.h==before.h && image.pitch==before.pitch &&
+        m11_pq_upload_pitch("metal",67)==67 &&
+        m11_pq_upload_pitch("vulkan",67)==128 &&
+        m11_pq_upload_pitch("direct3d12",64)==64;
+}
+
 static int check_upload(M11_PQDisplay *pq, int width)
 {
     enum { HEIGHT=3 };
@@ -69,6 +97,10 @@ int main(void)
     SDL_Window *window=NULL;
     SDL_Renderer *renderer=NULL;
     int result=77;
+    if (!check_stage_bounds()) {
+        fprintf(stderr,"CSB PQ staging bounds or pitch check failed\n");
+        return 1;
+    }
     if (!SDL_Init(SDL_INIT_VIDEO)) return 77;
     window=SDL_CreateWindow("CSB PQ readback",320,200,SDL_WINDOW_HIDDEN);
     if (window) renderer=SDL_CreateGPURenderer(NULL,window);

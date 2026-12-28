@@ -21306,3 +21306,12 @@ Afterward it is retired and its C05 lands below the pit; a projectile
 in a different cell remains active. Existing controlled F31E/J crossing
 tests also pass. Natural encounters and other unsupported projectile
 chains remain unverified.
+
+## CSB PQ staging bounds
+
+The focused GPU test also checks that invalid dimensions, missing input
+and an unprepared PQ table are rejected before replacing the image.
+It checks the tight Metal pitch and aligned Vulkan and D3D12 pitches
+without requiring a device for these checks. The local Vulkan
+readback passed. Metal, D3D12 and physical HDR output still require
+platform verification.
