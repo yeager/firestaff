@@ -4829,7 +4829,9 @@ Inspect the coil in close views and a natural throw through landing.
 
 ## CSB G563 Mirror of Dawn review
 
-Inspect the mirror in close views and natural throws.
+Inspect the Mirror of Dawn in close views and natural throws. Check the
+glint and grip through the C21 to C14 transition. The G563 black trim at
+(18,5) and (28,11) differs from both modeled projections.
 
 ## CSB G557 Moonstone review
 

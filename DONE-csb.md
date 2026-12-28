@@ -16577,3 +16577,17 @@ fixture failed with two same-cell slimes before the change and passed after it.
 The fixture also checks a grace-owned fireball alongside an active slime.
 The local accumulator suite passed. Explosive impacts and natural combat remain
 open for this party-crossing path.
+## CSB G563 Mirror of Dawn at C14
+
+Both original F31 editions agree on G563 (30 by 13, pixel FNV-1a
+331a87c7) and G046 (383cbce1). The Bob distance mesh uses 1,100 triangles
+versus 1,960. GCC and Clang checks matched the G563 silhouette across all
+390 samples, including the two-pixel gap under the joint. Near and distant
+palette bands agree on all 161 occupied samples. The pale face and glint
+follow G046 icon 134. The floor bitmap has a gold face. Depth and finish
+are inferred. Repeat exports and the near vertex packet were byte-identical.
+
+Controlled F31E/J X11 and software GL checks restored the near frames
+exactly after D2 on the floor and in fixed flight. A separate F31E trace
+confirmed 5,880 to 3,300 vertices and back on both paths. All 180 floor
+routes and wide projectile readback checks passed.

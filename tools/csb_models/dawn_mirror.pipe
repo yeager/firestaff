@@ -1,15 +1,22 @@
 # G563 Mirror of Dawn. G046 icon 134 shows the rim wrapped around
 # a pale face and the inlaid grip that flares at the lower end.
+# Keep the raised lip and recessed face at C14, with a simpler back.
+_distant = 0
+# Preserve the facets under the diagonal glint on both sides of the oval.
+_angles = [0,2,4,5,6,7,8,10,12,14,16,18,
+           20,22,24,26,28,29,30,31,32,34,36,38] if _distant else range(40)
 def oval(r,z) = [(-6.65+r*8.46*cos(t),2.52+r*(4.08*sin(t)-0.37*cos(t)),z)
-    for t in [i*pi/20 for i in range(40)]]
-frame = loft([oval(r,z) for (r,z) in [
-    (0.18,0.07),(0.54,0.14),(0.82,0.38),(0.93,0.81),(0.99,1.35),
+    for t in [i*pi/20 for i in _angles]]
+_back = [(0.18,0.07),(0.82,0.38),(0.99,1.35)] if _distant else [
+    (0.18,0.07),(0.54,0.14),(0.82,0.38),(0.93,0.81),(0.99,1.35)]
+frame = loft([oval(r,z) for (r,z) in _back + [
     (1,1.74),(0.985,2.14),(0.95,2.42),(0.91,2.52),(0.86,2.48),
     (0.82,2.28),(0.81,2.12),(0.8,2.16),(0.66,2.22),
     (0.48,2.29),(0.32,2.32),(0.12,2.34)]])
     | mat("frame",color="#ffb600",metallic=0.9)
+_grip = [0,2,3,4,5,6,8,10,12,14] if _distant else range(16)
 def grip(x,y,r,z) = [(x-14.5,6-y+r*cos(t),z+0.87*r*sin(t))
-    for t in [i*pi/8 for i in range(16)]]
+    for t in [i*pi/8 for i in _grip]]
 handle = loft([grip(x,y,r,z) for (x,y,r,z) in [
     (13.81,5.08,0.75,1.24),(14.75,5.55,1.03,1.28),
     (15.22,5.91,1.52,1.44),(15.65,6.11,1.51,1.41),

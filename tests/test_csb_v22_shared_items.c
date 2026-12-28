@@ -1950,28 +1950,53 @@ int main(void)
         assert(color[i*64+c] == (uint8_t)(palette[rope_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[4] == detail[20] && detail[4] > 128 && detail[12] < 128);
     assert(detail[3] < detail[2*64+3]);
-    assert(!csb_v22_dawn_mirror_build(front, 1, &n));
-    assert(csb_v22_dawn_mirror_build(front, capacity, &n) && n == 5880);
-    assert(!csb_v22_dawn_mirror_build(front, (size_t)n*8u-1, &n));
-    unsigned dawn_bands = 0, dawn_parts = 0;
-    for (int i = 0; i < n; ++i) {
-        const float *v = front+i*8;
-        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
-        assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
-        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        float column = 14.5f + v[0]*82/0.9f;
-        float row = 6 + v[2]*82/0.9f;
-        unsigned band = (unsigned)(8*v[3]);
-        dawn_bands |= 1u << band;
-        if (band >= 4) {
-            assert(column > 0 && column < 15 && row < 7 && v[1] > 0.02f);
-            if (band == 5 && row < 2) dawn_parts |= 1u;
+    /* F31E/J G563 (331a87c7) has a two-pixel gap below the joint.
+     * The pale face and diagonal glint come from icon 134 on G046. */
+    static const int dawn_spans[13][4] = {
+        {3,11,-1,-1},{1,14,-1,-1},{0,15,-1,-1},{0,16,-1,-1},
+        {0,16,-1,-1},{1,18,-1,-1},{2,21,-1,-1},{5,12,15,23},
+        {17,25,-1,-1},{19,26,-1,-1},{21,28,-1,-1},{24,29,-1,-1},
+        {27,28,-1,-1}
+    };
+    int dawn_near[13][30];
+    for (int distant = 0; distant <= 1; ++distant) {
+        int (*build)(float *, size_t, int *) =
+            distant ? csb_v22_distant_dawn_mirror_build : csb_v22_dawn_mirror_build;
+        assert(!build(front, 1, &n));
+        assert(build(front, capacity, &n) && n == (distant ? 3300 : 5880));
+        assert(!build(front, (size_t)n*8u-1, &n));
+        unsigned dawn_bands = 0, dawn_parts = 0;
+        for (int i = 0; i < n; ++i) {
+            const float *v = front+i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+            assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            float column = 14.5f + v[0]*82/0.9f;
+            float row = 6 + v[2]*82/0.9f;
+            unsigned band = (unsigned)(8*v[3]);
+            dawn_bands |= 1u << band;
+            if (band >= 4) {
+                assert(column > 0 && column < 15 && row < 7 && v[1] > 0.02f);
+                if (band == 5 && row < 2) dawn_parts |= 1u;
+            }
+            if (band == 0 && column < 0) dawn_parts |= 2u;
+            if (band == 1 && column > 22 && row > 8) dawn_parts |= 4u;
+            if (band == 3 && column > 29 && row > 11) dawn_parts |= 8u;
         }
-        if (band == 0 && column < 0) dawn_parts |= 2u;
-        if (band == 1 && column > 22 && row > 8) dawn_parts |= 4u;
-        if (band == 3 && column > 29 && row > 11) dawn_parts |= 8u;
+        assert(dawn_bands == 0x3f && dawn_parts == 15);
+        for (int row = 0; row < 13; ++row) {
+            const int *span = dawn_spans[row];
+            for (int x = 0; x < 30; ++x) {
+                int band = -1;
+                item_surface(front, n, x-14.5f, row-6, 8, &band);
+                assert((band >= 0) == ((x >= span[0] && x <= span[1]) ||
+                                       (x >= span[2] && x <= span[3])));
+                if (distant) assert(band == dawn_near[row][x]);
+                else dawn_near[row][x] = band;
+                if ((row == 1 && x == 11) || (row == 6 && x == 7)) assert(band == 5);
+            }
+        }
     }
-    assert(dawn_bands == 0x3f && dawn_parts == 15);
     assert(!csb_v22_dawn_mirror_textures(palette, color, detail, 1));
     assert(csb_v22_dawn_mirror_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
     const int dawn_indices[] = {14,4,14,0,15,13,15,13};

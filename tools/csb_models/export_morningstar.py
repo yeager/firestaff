@@ -18,7 +18,7 @@ def main():
                                  "arrow", "arrow_far", "staff", "staff_far", "sword", "sword_far", "mace",
                                  "vorpal_blade", "vorpal_blade_far", "serpent_staff", "serpent_staff_far", "sceptre", "dragon_spit", "horn", "wand", "ring",
                                  "complete_staff", "magnifier", "lock_picks", "choker",
-                                 "rabbit_foot", "rope", "rope_far", "dawn_mirror", "moonstone", "pendant",
+                                 "rabbit_foot", "rope", "rope_far", "dawn_mirror", "dawn_mirror_far", "moonstone", "pendant",
                                  "magical_box", "ashes", "bones", "bones_far", "corbum", "amulet", "key",
                                  "coin_stamp", "waterskin_far", "waterskin_strap", "flask_stop", "corn_husk", "corn_far",
                                  "cheese_wax", "cheese_far", "apple_stem", "apple_far", "bread", "bread_far", "worm_round", "worm_round_far", "screamer_slice",
@@ -34,6 +34,7 @@ def main():
     bread = model in ("bread", "bread_far")
     round_bottle = model in ("round_potion", "round_potion_far")
     script, settings = {
+        "dawn_mirror_far": ("dawn_mirror", ["--set", "_distant=1"]),
         "vorpal_blade_far": ("vorpal_blade", ["--set", "_distant=1"]),
         "serpent_staff_far": ("serpent_staff", ["--set", "_distant=1"]),
         "staff_far": ("staff", ["--set", "_distant=1"]),
@@ -118,7 +119,7 @@ def main():
         materials = {"paw": 0, "cap": 4, "loop": 5}
     elif model in ("rope", "rope_far"):
         materials = {"coil": 0}
-    elif model == "dawn_mirror":
+    elif model in ("dawn_mirror", "dawn_mirror_far"):
         materials = {"frame": 0, "handle": 2}
     elif model == "moonstone":
         materials = {"chain": 0, "bezel": 2, "stone": 4}
@@ -194,7 +195,7 @@ def main():
             cap = len(indices) > 4 and (slice_sides or steak or bread or round_bottle or model in (
                 "gem", "slayer_far", "arrow_far", "dart_far", "throwing_star_far", "stone_club_far", "wood_club_far",
                 "crossbow_far", "bow_far", "stick_far", "sword_far", "dagger_far", "corn_far", "cheese_far", "chest_far",
-                "vorpal_blade_far", "serpent_staff_far", "staff_far", "shank_far", "apple_far", "waterskin_far"))
+                "dawn_mirror_far", "vorpal_blade_far", "serpent_staff_far", "staff_far", "shank_far", "apple_far", "waterskin_far"))
             if cap:
                 # Fan out from an interior point and verify the winding
                 # even where the food profile is concave.
@@ -490,7 +491,7 @@ def main():
                             band = 3 if y < 1.45 else 2
                         else:
                             band = int(cross[1] < 0.26*math.sqrt(sum(t*t for t in cross)))
-                    elif model == "dawn_mirror":
+                    elif model in ("dawn_mirror", "dawn_mirror_far"):
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
                         # G563 has dark trim inside the rim and along the grip.
                         if material == 0:
