@@ -1193,7 +1193,7 @@ int main(void)
             else rock_outline[y][x] = band;
         }
     }
-    int star_outline[13][14];
+    int star_bands_near[13][14];
     for (int distant = 0; distant <= 1; ++distant) {
         int (*build)(float *, size_t, int *) =
             distant ? csb_v22_distant_throwing_star_build : csb_v22_throwing_star_build;
@@ -1208,32 +1208,53 @@ int main(void)
             assert(v[3] > 0 && v[3] < 0.75f && v[1] > 0);
             star_bands |= 1u << (unsigned)(4*v[3]);
             float radius = hypotf(v[0], v[2]);
-            assert(radius <= 7.5f*0.9f/82);
-            if (radius > 7.25f*0.9f/82) {
+            assert(radius <= 9.1f*0.9f/82);
+            if (radius > 8.86f*0.9f/82) {
                 assert(fabsf(v[0]) > 0.04f && fabsf(v[2]) > 0.04f);
                 tips |= 1u << ((v[0] > 0) + 2*(v[2] > 0));
             }
         }
         assert(star_bands == 7 && tips == 15);
-        /* G481 spans 14 by 13 samples. Preserve the broadside outline. */
+        /* F31E/J G481 (e34346cf) has 24 bright and 30 black samples
+         * along the bevels, 54 dark steel samples and 74 transparent. */
+        int samples[4] = {0};
         for (int row = 0; row < 13; ++row) {
             for (int x = 0; x < 14; ++x) {
-                int solid = !!isfinite(item_surface(front, n, x-6.5f, row-6, 4, NULL));
-                if (distant) assert(solid == star_outline[row][x]);
-                else star_outline[row][x] = solid;
+                int band = -1;
+                item_surface(front, n, x-6.5f, row-6, 4, &band);
+                assert(band >= -1 && band <= 2);
+                ++samples[band+1];
+                if (distant) assert(band == star_bands_near[row][x]);
+                else star_bands_near[row][x] = band;
             }
         }
+        assert(samples[0] == 74 && samples[1] == 24 && samples[2] == 54 && samples[3] == 30);
         for (int dir = 0; dir < 4; ++dir) {
             const float dx[4] = {0,1,0,-1}, dz[4] = {-1,0,1,0};
             memcpy(mirror, front, (size_t)n*8u*sizeof(float));
             assert(csb_v22_throwing_star_flight_transform(mirror, n, dir, 0.3f, -0.7f));
             for (int i = 0; i < n; ++i) {
-                /* Flight reflection reverses each triangle's winding. */
-                int source = i - i%3 + (i%3 ? 3-i%3 : 0);
-                const float *a = front+source*8, *b = mirror+i*8;
+                const float *a = front+i*8, *b = mirror+i*8;
                 assert(b[3] == (a[3] < 0.25f ? a[3]+0.75f : a[3]));
                 assert(fabsf((b[0]-0.3f)*dx[dir]+(b[2]+0.7f)*dz[dir]-a[0]) < 0.00001f);
                 assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1) < 0.0001f);
+            }
+            if (dir == 1 || dir == 3) {
+                /* Rotate the camera plane into item_surface's X/Z plane.
+                 * F0115 mirrors only the rightward broadside. */
+                for (int i = 0; i < n; ++i) {
+                    float *v = mirror+i*8;
+                    float z = v[2];
+                    v[0] -= 0.3f;
+                    v[2] = 0.5f-v[1];
+                    v[1] = z+0.7f;
+                }
+                for (int row = 0; row < 13; ++row) for (int x = 0; x < 14; ++x) {
+                    int band = -1;
+                    item_surface(mirror, n, x-6.5f, row-6, 4, &band);
+                    int expected = star_bands_near[row][dir == 1 ? 13-x : x];
+                    assert(band == (expected == 0 ? 3 : expected));
+                }
             }
         }
         memcpy(mirror, front, (size_t)n*8u*sizeof(float));
@@ -1243,7 +1264,7 @@ int main(void)
     assert(!csb_v22_throwing_star_textures(palette, color, detail, 1));
     assert(csb_v22_throwing_star_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
     for (int band = 0; band < 4; ++band) {
-        int index = (int[]){15,1,1,13}[band];
+        int index = (int[]){15,1,0,13}[band];
         for (int c = 0; c < 3; ++c)
             assert(color[band*128+c] == (uint8_t)(palette[index][c]*255.0f/63.0f+0.5f));
     }

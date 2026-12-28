@@ -1288,6 +1288,8 @@ static int check_fixed_item_projection(const uint8_t *graphics, size_t graphics_
         int palette[8];
         int (*build[2])(float *, size_t, int *);
     } models[] = {
+        {481, 14, 13, 4, {15,1,0,13},
+         {csb_v22_throwing_star_build, csb_v22_distant_throwing_star_build}},
         {520, 64, 14, 8, {5,3,0,15,1,12,12,12}, {csb_v22_mace_build, NULL}},
         {529, 73, 9, 4, {11,8,14,4}, {csb_v22_sceptre_build, csb_v22_distant_sceptre_build}},
         {531, 49, 4, 4, {12,12,8,5}, {csb_v22_dragon_spit_build, csb_v22_distant_dragon_spit_build}},
@@ -1342,6 +1344,18 @@ static int check_fixed_item_projection(const uint8_t *graphics, size_t graphics_
         if (!models[model].build[distant]) break;
         if (!models[model].build[distant](scratch->vertices,
                 sizeof(scratch->vertices)/sizeof(float), &n)) return 0;
+        if (graphic == 481) {
+            /* F0115:5741-5777 selects the unflipped G481 when flying
+             * left. Put the visible X/Y broadside into the sample plane. */
+            if (!csb_v22_throwing_star_flight_transform(scratch->vertices, n, 3, 0, 0))
+                return 0;
+            for (int i = 0; i < n; ++i) {
+                float *v = scratch->vertices + 8*i;
+                float z = v[2];
+                v[2] = 0.5f-v[1];
+                v[1] = z;
+            }
+        }
         for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
             int expected = source[y*w+x], actual = 10;
             /* G520 casts a shadow below the shaft and to the right of
@@ -10520,7 +10534,11 @@ int main(int argc, char **argv)
                 }
                 if (type == 5 && subtype == 32) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
-                            type, subtype) != 548 || changed < 5u) goto cleanup;
+                            type, subtype) != 548 || changed < 5u ||
+                        !check_fixed_item_projection(graphics, graphics_size, 481, actor_packet) ||
+                        !check_floor_distance(&viewport, profile, runtime, initial_palette,
+                            view_projection, first, second, saved, group_record, old_next,
+                            548)) goto cleanup;
                     printf("CSB V2.2 F31 throwing star viewport: changed=%zu\n", changed);
                 }
                 if (type == 5 && subtype == 31) {

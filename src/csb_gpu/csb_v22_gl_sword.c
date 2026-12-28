@@ -740,8 +740,8 @@ int csb_v22_throwing_star_textures(const uint8_t palette[16][3], uint8_t *color,
                                     uint8_t *detail, size_t capacity)
 {
     /* The F31E/J bevel changes from index 15 in G548 to 13 in G480/481.
-     * Reserve band 3 so both poses can use a single cached texture. */
-    static const int indices[4] = {15, 1, 1, 13};
+     * Both poses share the dark steel and black trailing bevel. */
+    static const int indices[4] = {15, 1, 0, 13};
     static const uint8_t roughness[4] = {58, 122, 151, 58};
     if (!palette || !color || !detail || capacity < CSB_V22_CHEST_TEXTURE_BYTES)
         return 0;
@@ -781,14 +781,15 @@ int csb_v22_throwing_star_flight_transform(float *vertices, int vertex_count,
         float px=v[0], py=v[1], pz=v[2], nx=v[5], ny=v[6], nz=v[7];
         if (v[3] < 0.25f) v[3] += 0.75f; /* G480/481 bevel */
         v[0] = x + dx[direction]*px + dz[direction]*py;
-        v[1] = 0.5f - pz;
+        /* DUNVIEW.C F0115:5741-5777 mirrors G481 for a rightward
+         * throw. Rolling the star upright puts its lower edge on top,
+         * giving that reflection on the half-turn symmetric blades. */
+        v[1] = 0.5f + pz;
         v[2] = z + dz[direction]*px - dx[direction]*py;
         v[5] = dx[direction]*nx + dz[direction]*ny;
-        v[6] = -nz;
+        v[6] = nz;
         v[7] = dz[direction]*nx - dx[direction]*ny;
     }
-    /* The flight basis has determinant -1. Preserve outward faces for culling. */
-    reverse_flight_triangle_winding(vertices, vertex_count);
     return 1;
 }
 

@@ -322,6 +322,13 @@ def main():
             if len(indices) < 3 or min(indices) < 0 or max(indices) >= len(source_indices):
                 raise ValueError("Invalid face")
             indices = [source_indices[j] for j in indices]
+            star_cap = (model in ("throwing_star", "throwing_star_far") and
+                        material == 1 and len(indices) > 4)
+            if star_cap and model == "throwing_star":
+                # The blade fuller makes the end rings concave. Fan both
+                # caps from the leading edge, keeping Bob's winding.
+                lead = indices.index(min(indices))
+                indices = indices[lead:] + indices[:lead]
             cap = len(indices) > 4 and (slice_sides or steak or bread or round_bottle or model in (
                 "gem", "rock", "rock_far", "slayer_far", "arrow_far", "dart_far", "throwing_star_far", "stone_club_far", "wood_club_far",
                 "crossbow_far", "bow_far", "stick_far", "sword_far", "dagger_far", "corn_far", "cheese_far", "chest_far",
@@ -341,6 +348,11 @@ def main():
                 v = [r[k]-p[k] for k in range(3)]
                 cross = (u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2],
                          u[0]*v[1]-u[1]*v[0])
+                if star_cap:
+                    if i == 1:
+                        cap_normal = cross
+                    if sum(x*y for x, y in zip(cap_normal, cross)) <= 0:
+                        raise ValueError(f"Folded {model} cap")
                 if cap and (steak or model in ("rock", "rock_far")) and cross[0]*p[0] <= 0:
                     raise ValueError(f"Reversed {model} cap")
                 if cap and (bread or model == "gem") and cross[2]*p[2] <= 0:
@@ -509,10 +521,22 @@ def main():
                                 lip = row > 4.55 or x > 6.55 or abs(x-1) < 0.55 or abs(x-3) < 0.55
                                 band = 1 if lip else 3
                     elif model in ("throwing_star", "throwing_star_far"):
-                        # Only the honed edges catch the bright G548 highlights.
-                        ny = abs(cross[1]) / math.sqrt(sum(t*t for t in cross))
-                        if material == 1 and ny < 0.72:
-                            band = 0
+                        # F31 G481. Both faces have a polished leading edge
+                        # and a dark trailing bevel, with a bright hooked tip.
+                        band = 1
+                        if material == 1 and len(indices) == 4:
+                            sides = 8 if model == "throwing_star_far" else 16
+                            ring, edge = divmod(a-part_start, sides)
+                            blade, station = divmod(ring, 12)
+                            edge = min(edge, sides-1-edge)
+                            if station >= 9 or (station >= 3 and edge == 0):
+                                band = 0
+                            elif edge == sides//2-1:
+                                # The staggered shoulders have shorter dark
+                                # bevels where the four arms meet the hub.
+                                if not ((blade%2 and station in (1, 3)) or
+                                        (blade%2 == 0 and station == 0)):
+                                    band = 2
                     elif model in ("dart", "dart_far") and material == 6:
                         band = 7 if cross[1] > 0.65*math.sqrt(sum(t*t for t in cross)) else 6
                     elif model in ("sword", "sword_far"):

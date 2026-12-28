@@ -1,24 +1,30 @@
 # F31E/J G548, G480 and G481. Four swept blades and a solid centre.
 # G481 shows the broad face in flight. Preserve the full circular sweep
 # in 3D so the viewing angle, rather than a flattened mesh, gives G548.
-# Radial distance, sweep, half width and half thickness.
-_sections = [(0.96,0,1.66,0.42),
-    (1.7,-0.13,1.75,0.41),
-    (2.55,-0.32,1.51,0.37),(3,-0.39,1.38,0.36),
-    (3.8,-0.35,1.16,0.33),
-    (4.6,-0.17,0.95,0.29),
-    (5.4,0.18,0.74,0.25),
-    (5.8,0.43,0.59,0.22),(6.2,0.77,0.45,0.19),
-    (6.55,1.14,0.31,0.14),(6.85,1.55,0.17,0.09),(7.11,1.99,0.025,0.025)]
+# ReDMCSB DUNGEON.C G0238:295 and DUNVIEW.C G0210:1521,
+# F0115:5691-5694,5741-5746. G481 has a bright leading edge and
+# a black trailing bevel. Measure each station on the two diagonals
+# (radius, leading edge, trailing edge, half thickness).
+_sections = [(1.2,-2.14,3.62,0.42),
+    (2.43,-2.16,4.56,0.41),(3.48,-1.34,5.32,0.38),
+    (4.39,-0.61,4.76,0.36),(5.37,0.18,5.25,0.33),
+    (6.37,0.39,4.69,0.3),(7.48,0.47,4.48,0.27),
+    (8.57,0.38,4.28,0.24),(9.46,0.34,3.46,0.21),
+    (10.62,0.21,2.39,0.17),(11.72,0.08,1.31,0.1),
+    (12.81,-0.04,0.04,0.025)]
 # Double bevel and a shallow fuller on each face.
 _distant = 0
-_profile = [(1,0),(0.73,0.73),(0.46,0.85),(0.29,0.74),(0.13,0.89),
-    (0,1),(-0.49,0.85),(-0.8,0.6),(-1,0),(-0.8,-0.6),(-0.49,-0.85),
-    (0,-1),(0.13,-0.89),(0.29,-0.74),(0.46,-0.85),(0.73,-0.73)]
+_profile = [(1,0),(0.52,0.73),(0.38,0.85),(0.29,0.74),(0.13,0.89),
+    (0,1),(-0.32,0.85),(-0.54,0.6),(-1,0),(-0.54,-0.6),(-0.32,-0.85),
+    (0,-1),(0.13,-0.89),(0.29,-0.74),(0.38,-0.85),(0.52,-0.73)]
 # Keep the edge, shoulder and crown of the double bevel at distance.
 _bevel = [_profile[i] for i in [0,1,5,7,8,9,11,15]] if _distant else _profile
-def ring(x,y,r,h) = [(x,y+r*u,0.6+h*v) for (u,v) in _bevel]
-def blade(i) = loft([ring(x,y,r,h) for (x,y,r,h) in _sections]) | rotate(0,0,16+90*i)
+# On the 14 by 13 sample grid the two opposing pairs sweep past
+# the half-column centre on opposite sides.
+def root(i,r,b) = b+2.03 if i%2==1 and r<2 else b
+def ring(i,r,a,b,h) = [(r/sqrt(2),((b-a)*u-a-b-cos(i*pi))/sqrt(8),0.6+h*v)
+    for (u,v) in _bevel]
+def blade(i) = loft([ring(i,r,a,root(i,r,b),h) for (r,a,b,h) in _sections]) | rotate(0,0,45+90*i)
 steel = join([blade(i) for i in range(4)]) | mat("steel",color="#444444",metallic=0.9)
 # Low concentric forging marks around the hub.
 _hub = [(0,0.06),(1.1,0.06),(1.65,0.15),(1.8,0.26),(1.8,0.95),
