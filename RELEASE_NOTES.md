@@ -1,5 +1,10 @@
 # Unreleased development notes
 
+- CSB Modern keeps neutral ceilings closer to the source palette and broadens indirect light at intermediate torch distances.
+- CSB Modern starts large panoramic displays at a lower adaptive scene scale and can recover resolution as timing permits.
+- CSB HDR presentation rejects invalid display white points and keeps its opt-in independent of DM1.
+- CSB wall object arrivals now activate local sensors across all source cells.
+
 - CSB Modern Armoured Worms have a lower side profile and raise their jaws higher when attacking from the front.
 - CSB Modern Vexirks wear the original yellow waist tie, keep red eyes, raise red hands beneath yellow sparks and reach the original casting height relative to rest.
 - CSB Modern adds source-light-aware diffuse bounce to grazing dungeon walls.
