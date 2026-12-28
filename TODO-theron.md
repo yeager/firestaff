@@ -11,7 +11,7 @@
   declaring gameplay parity.
 
 The latest strict original-media replay reaches JP $4622 at frame 3385
-and US $C364 at frame 3147. Both report zero position changes.
+and US $C1F1 at frame 3147. Both report zero position changes.
 Continue the source-qualified JP scene return and US clip arithmetic.
 Modern supports UHD and 32:9 presentation scaling. Selector, geometry and
 SDL inventory pointer tests cover the corresponding settings and mapping.

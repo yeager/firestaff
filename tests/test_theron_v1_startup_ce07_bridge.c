@@ -3274,6 +3274,27 @@ static void check_us_second_clip(const uint8_t *raw,size_t len,const char *md5,
             THERON_NATIVE_CLIP_FINISH_STEP && cycles);
     }
     assert(steps<2000 && cpu.pc==0xc426 && cpu.sp==0xe0);
+    /* $C4A5 calls $C364 and its RTS resumes at $C4A8. */
+    assert(source.continuation[0xad]==0x20 &&
+        source.continuation[0xae]==0x64 && source.continuation[0xaf]==0xc3);
+    assert(source.clip[0xc364u-0xc2d2u]==0x84);
+    memset(ram,0,sizeof ram);
+    ram[0x1df]=0xa7; ram[0x1e0]=0xc4;
+    ram[0x1e1]=0xe4; ram[0x1e2]=0xc1;
+    ram[1]=0x35; ram[2]=0x4b; ram[3]=0xe2; ram[4]=0xc1;
+    cpu=(TheronV1ColdCpu){.pc=0xc364,.sp=0xde,.p=0x80,.y=6};
+    assert(theron_v1_startup_low_us_4b33_finish_final_clip_frame(&bus,&cpu));
+    ram[0x1df]^=1;
+    assert(!theron_v1_startup_low_us_4b33_finish_final_clip_frame(&bus,&cpu));
+    ram[0x1df]^=1; ram[0x1e1]^=1;
+    assert(!theron_v1_startup_low_us_4b33_finish_final_clip_frame(&bus,&cpu));
+    ram[0x1e1]^=1;
+    steps=0;
+    while(cpu.pc!=0xc4a8 && steps++<2000) {
+        assert(theron_v1_native_scene_clip_finish_step(&source,&bus,&cpu,&cycles)==
+            THERON_NATIVE_CLIP_FINISH_STEP && cycles);
+    }
+    assert(steps<2000 && cpu.pc==0xc4a8 && cpu.sp==0xe0);
 }
 
 /* Exercise the second JP scene setup using the original code and stack. */
