@@ -7,6 +7,17 @@
 "vec2 pixels=velocity*extent;float magnitude=length(pixels);"
 "float limit=8.0*post_pixel_scale(extent.y);"
 "return velocity*min(1.0,limit/max(magnitude,1e-6));}\n"
+/* Keep four to eight taps. Each extra tap starts at zero weight.
+ * For span s and n=ceil(s), samples 0..n-1 lie at k/s. A final tap
+ * at 1 with weight n*(s+1-n)/s centers the shutter at 1/2. */
+"vec3 post_motion_kernel(float pixels){"
+"float span=clamp(0.5*pixels,4.0,8.0),n=ceil(span);"
+"return vec3(n,1.0/span,n*(span+1.0-n)/span);}\n"
+/* Clamp the offset and weight together. Only the last tap reaches
+ * the endpoint and only its weight can be less than one. */
+"vec2 post_motion_tap(vec3 kernel,int k){"
+"return min(vec2(1.0),vec2(float(k)*kernel.y,kernel.x-float(k)+kernel.z));}\n"
+"float post_motion_gain(float pixels){return smoothstep(0.75,1.5,pixels);}\n"
 /* Recover a little contrast after scene scaling. Work in linear luminance,
  * preserve the RGB ratios and bound the result by the local neighborhood.
  * Native frames without jitter bypass the extra texture samples. */

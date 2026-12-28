@@ -16,7 +16,16 @@ static const char fragment[] =
 #include "../src/csb_gpu/csb_v22_dof_glsl.inc"
 #include "../src/csb_gpu/csb_v22_post_glsl.inc"
 #include "../src/csb_gpu/csb_v22_blur_glsl.inc"
-    "void main(){if(post_test>=8){"
+    "void main(){if(post_test==10){"
+    "vec3 kernel=post_motion_kernel(scale);"
+    "float mass=1.0,first=0.0,stripe=1.0;"
+    "for(int i=1;i<=8;i++){if(i>int(kernel.x))break;"
+    "vec2 tap=post_motion_tap(kernel,i);"
+    "mass+=tap.y;first+=tap.x*tap.y;"
+    "stripe+=tap.y*abs(2.0*fract(scale*tap.x/4.0)-1.0);}"
+    "float gain=post_motion_gain(scale);"
+    "color=vec4(first/mass,mix(1.0,stripe/mass,gain),kernel.x,gain);return;}"
+    "if(post_test>=8){"
     "ivec2 ds=textureSize(spatial_scene,0),dc=ivec2(1);"
     "float d=texelFetch(spatial_scene,dc,0).r;"
     "vec2 slope=post_depth_plane(spatial_scene,dc,ds,d);"
@@ -133,6 +142,31 @@ int main(void)
                 fabsf(pixel[2]-24*scale)>1e-5f) {
                 fprintf(stderr,"Post scale case %u failed\n",i);
                 goto cleanup;
+            }
+        }
+        {
+            /* Sweep a four-pixel triangular stripe across the shutter.
+             * Even a fast pan must retain a centered kernel and avoid a
+             * sudden jump when the next sample becomes active. */
+            float previous=1;
+            glUniform1i(glGetUniformLocation(program,"post_test"),10);
+            for (int step=10;step<=260;++step) {
+                float pixels=step/16.0f,pixel[4]={0};
+                float count=fminf(8,fmaxf(4,ceilf(pixels*0.5f)));
+                glUniform1f(glGetUniformLocation(program,"scale"),pixels);
+                glDrawArrays(GL_TRIANGLES,0,3);
+                glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+                if (glGetError()!=GL_NO_ERROR ||
+                    !(fabsf(pixel[0]-0.5f)<1e-5f &&
+                      fabsf(pixel[1]-previous)<0.05f && pixel[2]==count &&
+                      pixel[3]>=0 && pixel[3]<=1) ||
+                    (pixels<=0.75f && pixel[3]!=0) ||
+                    (pixels>=1.5f && pixel[3]!=1)) {
+                    fprintf(stderr,"Motion kernel at %.4f px, stripe %.5f to %.5f\n",
+                            pixels,previous,pixel[1]);
+                    goto cleanup;
+                }
+                previous=pixel[1];
             }
         }
         {

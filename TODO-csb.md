@@ -68,6 +68,8 @@ Inspect disocclusion and distant floor stability during fast turns and
 moving creature encounters. Measure temporal stability on physical displays.
 
 Check motion blur during natural attacks and turns with nearby actors.
+Check fine repeating patterns during slow acceleration, especially at
+two-pixel spacing and when the streak crosses a silhouette.
 Measure sustained UHD presentation and motion costs on other GPUs.
 The G624 benchmark isolates three moving actors and a fast pan.
 The current gather samples only the visible pose.

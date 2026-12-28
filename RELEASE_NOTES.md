@@ -284,6 +284,7 @@
 - CSB preserves source projectile grace events during Chaos movement.
 - CSB preserves destination projectile grace events during Chaos movement.
 - CSB Modern gives the wooden club a sculpted bark surface and recessed knot.
+- CSB Modern smooths motion blur as a camera pan starts or changes speed.
 - CSB Modern smooths the depth-of-field transition as blur grows beyond four pixels.
 - CSB Modern uses a balanced aperture disk for depth of field.
 - CSB Modern gameplay resolves bounded destination impacts against occupied creature cells.

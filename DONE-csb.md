@@ -336,6 +336,43 @@ extent, two directions for each motion and scale. The hashes matched
 tests passed on both drivers. These checks do not establish the cost
 of natural turns or sustained performance on another GPU.
 
+## CSB Modern motion blur during acceleration
+
+The shutter now fades in from 0.75 to 1.5 display pixels. For
+longer streaks each new endpoint sample gains weight gradually. At the
+four thresholds from eight to fourteen pixels the earlier sample
+positions stay fixed and the unoccluded kernel stays centered at half
+the shutter interval. The filter still takes four to eight samples
+and keeps the screen bounds, velocity cap, depth and actor checks.
+
+The GL regression sweeps 1/16-pixel steps across a triangular stripe
+with a four-pixel period. It checks the kernel centroid, sample count,
+onset and intensity changes. A private 3840 × 2160 F31E comparison
+used the probe's substituted Stone Golem group and an 80-pixel
+horizontal projection shift. Both shaders received the same pair of
+camera poses with temporal AA reset for each trial. Varying blur
+strength put the streak 1/32 pixel below and above each threshold.
+Peak absolute 8-bit channel changes on RadeonSI were as follows.
+
+| Streak threshold in pixels | Native before / after | 70% scale before / after |
+| --- | --- | --- |
+| 0.75 | 31 / 1 | 47 / 1 |
+| 8 | 12 / 2 | 7 / 2 |
+| 10 | 10 / 2 | 7 / 2 |
+| 12 | 10 / 2 | 7 / 2 |
+| 14 | 9 / 2 | 7 / 1 |
+
+The timing trial used the same pan with 0.14 blur strength. Alternating
+ABBA and BAAB draws reused identical inputs within each frame. Over
+16 frames the median paired display-pass cost increased by 1.76 ms at
+native scale and 2.00 ms at 70% on this integrated GPU. Baseline medians
+were 52.49 and 78.57 ms. This measures a full-screen pan, excluding other
+passes and readback. Sustained live play remains unmeasured.
+
+The shader sweep and F31E/J Modern and wide GL checks passed on RadeonSI
+and llvmpipe. Both scene scales retained zero detected leaks in the G624
+two-actor test and the linear HDR comparison matched at SDR white.
+
 ## CSB Modern motion blur between nearby creatures
 
 Motion blur now checks the current frame's actor identity as well as
