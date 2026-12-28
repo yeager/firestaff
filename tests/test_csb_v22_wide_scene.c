@@ -1,0 +1,126 @@
+#include "csb_v22_wide_scene.h"
+#include "csb_v22_source_projection.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static CSB_V22_WideScene scene;
+static CSB_V22_WideDrawPacket reference;
+static CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT];
+
+int main(int argc, char **argv)
+{
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile *runtime, *before;
+    FILE *file;
+    int level, x, y, dir, group = -1;
+    if (argc != 3 || !(file = fopen(argv[1], "rb"))) return 77;
+    fclose(file);
+    memset(&dungeon, 0, sizeof(dungeon));
+    if (csb_v1_dungeon_load_from_file(&dungeon, argv[1]) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&dungeon) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&dungeon) ||
+        !csb_v1_dungeon_initial_party_pose_pc34(&dungeon, &level, &x, &y, &dir))
+        return 1;
+    runtime = calloc(1, sizeof(*runtime));
+    before = malloc(sizeof(*before));
+    if (!runtime || !before) return 1;
+    csb_v1_runtime_init(runtime, NULL);
+    runtime->variant_id = strcmp(argv[2], "J") == 0
+        ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime->dungeon_handle = &dungeon;
+    runtime->current_level = level;
+    runtime->party_x = x; runtime->party_y = y; runtime->party_dir = dir;
+    for (int i = 0; i < CSB_V22_F31_SURFACE_COUNT; ++i) {
+        rects[i].width = rects[i].height = 16;
+        rects[i].u0 = rects[i].v0 = 0.1f;
+        rects[i].u1 = rects[i].v1 = 0.9f;
+    }
+    for (int aspect = 0; aspect < 2; ++aspect) {
+        for (dir = 0; dir < 4; ++dir) {
+            runtime->party_dir = dir;
+            memcpy(before, runtime, sizeof(*before));
+            if (!csb_v22_wide_scene_prepare(runtime, aspect ? 32 : 16,
+                    9, rects, &scene) || !scene.valid ||
+                memcmp(before, runtime, sizeof(*before)) ||
+                !csb_v22_wide_visible_packet_build(&scene.cells, &scene.mesh,
+                    rects, &reference) ||
+                scene.packet.vertex_count != reference.vertex_count ||
+                scene.packet.wall_count != reference.wall_count ||
+                memcmp(scene.packet.vertices, reference.vertices,
+                    (size_t)reference.vertex_count * CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float)) ||
+                memcmp(scene.packet.walls, reference.walls,
+                    (size_t)reference.wall_count * sizeof(reference.walls[0])))
+                return 1;
+            /* The live path must retain exactly the full packet, without
+             * first building and discarding the standalone visible packet. */
+            if (!csb_v22_wide_scene_prepare_full(runtime, aspect ? 32 : 16,
+                    9, rects, &scene) || !scene.valid ||
+                memcmp(before, runtime, sizeof(*before)) ||
+                !csb_v22_wide_draw_packet_build(&scene.mesh, rects, &reference) ||
+                scene.packet.vertex_count != reference.vertex_count ||
+                scene.packet.wall_count != reference.wall_count ||
+                memcmp(scene.packet.vertices, reference.vertices,
+                    (size_t)reference.vertex_count * CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float)) ||
+                memcmp(scene.packet.walls, reference.walls,
+                    (size_t)reference.wall_count * sizeof(reference.walls[0])))
+                return 1;
+        }
+    }
+    /* D1C, D2C and D3C of the same original gate at (18,6). Validate
+     * the clear span between jambs and that the masked shadow follows it. */
+    runtime->current_level = 0;
+    runtime->party_y = 6;
+    runtime->party_dir = 1;
+    for (int depth = 1; depth <= 3; ++depth) {
+        static const int spans[] = {86, 58, 40};
+        int found = 0;
+        runtime->party_x = 18 - depth;
+        if (!csb_v22_wide_scene_prepare_full(runtime, 16, 9, rects, &scene)) return 1;
+        for (int i = 0; i < scene.packet.wall_count; ++i) {
+            const CSB_V22_DrawWall *wall = &scene.packet.walls[i];
+            if (!wall->masked || fabsf(wall->z0 + depth) > 0.05f ||
+                wall->z0 != wall->z1 || wall->x0 * wall->x1 >= 0.0f) continue;
+            float w = CSB_V22_PROJECTION_A - CSB_V22_PROJECTION_B*wall->z0;
+            float pixels = 80.0f * fabsf(wall->x1 - wall->x0) / w;
+            if (fabsf(pixels - spans[depth-1]) > 0.001f ||
+                fabsf(wall->x1 + wall->x0) > 0.001f) return 1;
+            ++found;
+        }
+        if (found != 1) return 1;
+    }
+    if (dungeon.level_count > 1) {
+        runtime->current_level = 1;
+        runtime->party_x = 2; runtime->party_y = 10; runtime->party_dir = 3;
+        if (!csb_v22_wide_scene_prepare(runtime, 32, 9, rects, &scene)) return 1;
+        for (int i = 0; i < scene.things.count; ++i)
+            if (scene.things.items[i].type == 4) { group = i; break; }
+        if (group < 0 || scene.unresolved_groups < 1) return 1;
+        {
+            const CSB_V22_SceneThing thing = scene.things.items[group];
+            CSB_V1_RuntimeActiveGroupState *active = &runtime->active_group_state[0];
+            memset(active, 0, sizeof(*active));
+            active->valid = 1;
+            active->group_thing = thing.handle;
+            active->map_index = runtime->current_level;
+            active->map_x = thing.map_x; active->map_y = thing.map_y;
+            active->cells = 0xff;
+            runtime->active_group_state_count = 1;
+            if (!csb_v22_wide_scene_prepare(runtime, 32, 9, rects, &scene) ||
+                !scene.things.items[group].active_group_resolved ||
+                scene.things.items[group].active_cells != 0xff) return 1;
+        }
+    }
+    if (group < 0) return 1;
+    if (csb_v22_wide_scene_prepare(runtime, 33, 9, rects, &scene) || scene.valid ||
+        csb_v22_wide_scene_prepare(NULL, 16, 9, rects, &scene) || scene.valid)
+        return 1;
+    printf("F31 wide scene: source geometry and runtime ownership verified, live group=%s\n",
+           group >= 0 ? "resolved" : "not present in fixture");
+    runtime->dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(runtime);
+    free(before); free(runtime);
+    csb_v1_dungeon_free(&dungeon);
+    return 0;
+}

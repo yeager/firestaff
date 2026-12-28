@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export the authored Bob Morningstar as native-pixel triangles for CSB."""
+"""Export authored Bob weapons as native-pixel triangles for CSB."""
 import argparse
 import math
 import pathlib
@@ -10,16 +10,60 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--work-dir", required=True, type=pathlib.Path)
     parser.add_argument("--output", required=True, type=pathlib.Path)
+    parser.add_argument("--model", default="morningstar",
+                        choices=("morningstar", "stone_club", "rock", "wood_club",
+                                 "stick", "throwing_star", "dart", "flamitt", "crossbow",
+                                 "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword", "mace",
+                                 "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
-    obj = args.work_dir / "morningstar.obj"
-    source = pathlib.Path(__file__).with_name("morningstar.pipe")
+    model = args.model
+    obj = args.work_dir / (model + ".obj")
+    source = pathlib.Path(__file__).with_name(model + ".pipe")
     subprocess.run([args.bob, "eval", "-q", "--scene", "--out", str(obj),
                     str(source)], check=True)
     vertices, triangles = [], []
     material = None
     materials = {"wood": 0, "iron": 1, "head": 2}
+    if model in ("stone_club", "rock"):
+        materials = {"stone": 2, "pale": 0}
+    elif model == "throwing_star":
+        materials = {"steel": 1, "boss": 2}
+    elif model == "dart":
+        # Eight half-bands, including the two projectile colours.
+        materials = {"shaft": 0, "tip": 2, "vanes": 4, "needle": 5, "collars": 6}
+    elif model == "flamitt":
+        materials = {"embers": 0, "hide": 1, "trim": 2, "welt": 3}
+    elif model == "crossbow":
+        materials = {"wood": 0, "iron": 2, "bindings": 3, "cord": 6}
+    elif model == "bow":
+        materials = {"limb": 0, "grip": 4, "cord": 6, "binding": 3}
+    elif model == "dagger":
+        materials = {"blade": 0, "wraps": 1, "guard": 2, "grip": 3}
+    elif model == "axe":
+        materials = {"bits": 0, "socket": 4, "ash": 6}
+    elif model == "slayer":
+        materials = {"shaft": 0, "socket": 1, "head": 2, "vanes": 4, "nock": 6}
+    elif model == "arrow":
+        materials = {"shaft": 0, "socket": 3, "head": 2, "vanes": 4, "nock": 6}
+    elif model == "staff":
+        materials = {"shaft": 0, "ferrule": 2}
+    elif model == "sword":
+        materials = {"blade": 0, "guard": 2, "pommel": 4, "grip": 6}
+    elif model == "mace":
+        materials = {"haft": 0, "head": 2, "rib": 4}
+    elif model == "vorpal_blade":
+        materials = {"grip": 0, "blade": 2, "guard": 4, "band": 6}
+    elif model == "serpent_staff":
+        materials = {"coil": 0, "head": 0, "rod": 2, "eye": 6}
+    elif model == "sceptre":
+        materials = {"stem": 0, "arch": 0, "crest": 0, "spur": 0,
+                     "upper": 0, "lower": 0, "stone": 2}
+    elif model == "dragon_spit":
+        materials = {"rod": 0, "socket": 1, "lip": 1, "rim": 1, "tip": 2}
+    elif model == "horn":
+        materials = {"body": 0, "bell": 2}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -45,18 +89,199 @@ def main():
                 cross = (u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2],
                          u[0]*v[1]-u[1]*v[0])
                 if sum(t*t for t in cross) > 1e-12:
-                    triangles.append((a, b, c, material))
+                    band = material
+                    if model in ("stone_club", "rock") and material == 2:
+                        # Darker fractured rock below the shoulders (F31 G543 and G546).
+                        ny = cross[1] / math.sqrt(sum(t*t for t in cross))
+                        band = 1 if ny < -0.65 else 3 if ny < 0.05 else 2
+                    elif model == "throwing_star":
+                        # Only the honed edges catch the bright G548 highlights.
+                        ny = abs(cross[1]) / math.sqrt(sum(t*t for t in cross))
+                        if material == 1 and ny < 0.72:
+                            band = 0
+                    elif model == "dart" and material == 6:
+                        band = 7 if cross[1] > 0.65*math.sqrt(sum(t*t for t in cross)) else 6
+                    elif model == "sword":
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        if material == 0:
+                            # Dark ridge on the broadside, light cutting edges.
+                            band = int(abs(z) < 0.39)
+                        elif material == 2:
+                            band = 3 if cross[1] < 0 or x < -22 else 2
+                        elif material == 4:
+                            band = 5 if abs(z) < 1 and y > 2.4 else 4
+                        else:
+                            # G479 shows a dark wrap every three pixels.
+                            band = 7 if (x + 0.30*z + 37.28) % 3 < 1.23 else 6
+                    elif model == "horn":
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        if material == 0:
+                            # Alternating raised bands on G564.
+                            if x < -6.5:
+                                band = int(abs(z+4.5) < 0.6)
+                            else:
+                                period = 2.71 if x < 3 else 2
+                                band = int((x+0.28*z+(8.08 if x < 3 else 7.08)) % period < 1.31)
+                        elif y-0.12*(z-2.01) > 5.94:
+                            band = 1
+                        elif y > 3 and ((x+9.46)/5.1)**2+((z-2.01)/4.25)**2 < 1:
+                            band = 2 if 3.72 < y < 3.94 else 3
+                    elif model == "dragon_spit" and material == 2:
+                        # G531 darkens the lower facets and the very end.
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        band = 3 if z > 0.06 or x + 0.78*z > 21.51 else 2
+                    elif model == "sceptre":
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        # G529 shows a red underside and a pale rim on the stone.
+                        if material == 2:
+                            band = 3 if abs(z+0.38) < 1 and x < 33 else 2
+                        elif -26 < x < 20 and 0.53 < z < 2:
+                            band = 1
+                        elif 21.6 < x < 23.8 and z > 0:
+                            band = 1
+                    elif model == "serpent_staff":
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        if material == 0:
+                            # G550 highlights the upper edge of each coil.
+                            band = int(cross[2] > 0.18*math.sqrt(sum(t*t for t in cross)))
+                        elif material == 2:
+                            # Pale reflection, dark middle and grey lower edge.
+                            side = z - (1.14-0.161*x)
+                            band = 2 if side < -0.5 and x < 17 else 3 if side < 0.16 else 4
+                    elif model == "vorpal_blade":
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        if material == 0:
+                            # G541 has a black pommel, then two brown tones.
+                            band = 4 if x < -35 else int(abs(z+0.5) > 1)
+                        elif material == 2:
+                            # Follow both faces of the raised ridge down the
+                            # blade. The final hook is black at the tip.
+                            section = {index % 12 for index in (a, b, c)}
+                            if x < 33 and len(section) == 2 and section & {3, 9}:
+                                band = 3
+                        elif material == 4:
+                            if y > 1.8 and ((abs(z) < 3.2 and abs(x+20.05+0.98*z) < 1.01) or
+                                            (z < -5.3 and x < -15) or (z > 4.65 and z < 6.42 and x < -27.8)):
+                                band = 5
+                        else:
+                            band = 6 if y > 2.45 and z < 0.9 else 7
+                    elif model == "mace":
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        if material == 0:
+                            # G520's narrow highlight follows the rising shaft.
+                            centre = 2.5 if x < -18 else 1.5 if x < -3.5 else 0.5 if x < 10.5 else -0.5
+                            band = int(cross[1] < 0 or abs(z-centre) > 0.57)
+                        elif material == 2:
+                            # Bright rolled edges and a diagonal glint on
+                            # the upper left cheek of the black head.
+                            ny = abs(cross[1])/math.sqrt(sum(t*t for t in cross))
+                            if ny < 0.80 or (x < 24 and abs(z+0.39*x-5.75) < 0.54):
+                                band = 3
+                        else:
+                            band = 5 if z > 1 or x > 30.52 else 4
+                    elif model == "staff":
+                        # G510 highlights the upper left quadrant in row 1.
+                        # The wooden end from column 60 is uniformly dark.
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        bright = -1 < z < 0 and y > 3
+                        if material == 0:
+                            band = 0 if bright and x < 28 else 1
+                        elif z > 1:
+                            band = 4
+                        elif bright and x > -31:
+                            band = 3
+                    elif model == "arrow":
+                        if material == 0:
+                            band = 1 if cross[1] < 0 else 0
+                        elif material == 2:
+                            # G456 has a shaded leading bevel.
+                            if cross[0] > 0.21*math.sqrt(sum(t*t for t in cross)):
+                                band = 3
+                        elif material == 4:
+                            # G515 has seven alternating 8/11 stripes.
+                            # Undo the one-pixel sweep on both feathers.
+                            x = (p[0]+q[0]+r[0])/3
+                            z = abs(p[2]+q[2]+r[2])/3
+                            taper = max(0, z-1.5)
+                            t = (x+21+z-taper)/(1-taper/7)
+                            band = 4 + min(6, max(0, math.floor(t))) % 2
+                    elif model == "slayer":
+                        if material == 2:
+                            # G467 shows a shaded leading bevel.
+                            if cross[0] < -0.19*math.sqrt(sum(t*t for t in cross)):
+                                band = 3
+                        elif material == 4:
+                            # G545 and G467 show two lighter diagonal barbs.
+                            x = (p[0]+q[0]+r[0])/3
+                            z = abs(p[2]+q[2]+r[2])/3
+                            if min(abs(x-z-14), abs(x-z-18)) < 0.45:
+                                band = 5
+                    elif model == "axe":
+                        ny = cross[1] / math.sqrt(sum(t*t for t in cross))
+                        if material == 0:
+                            # Both 16-section crescent lofts use the same
+                            # ordered edge profile. The outer two facets
+                            # form the silver lip and its darker bevel.
+                            section = {index % 16 for index in (a, b, c)}
+                            if len(section) == 2:
+                                if 8 in section:
+                                    band = 2
+                                elif section & {7, 9}:
+                                    band = 3
+                                elif section & {6, 10}:
+                                    band = 1
+                        elif material == 4:
+                            band = 3 if ny > 0.96 else 4 if cross[2] < 0 else 5
+                        else:
+                            band = 6 if ny > 0.55 and cross[2] < 0 else 7
+                    elif model == "dagger" and material == 0:
+                        # G459 has a continuous darker longitudinal ridge.
+                        if abs(p[2]+q[2]+r[2]) < 1.15:
+                            band = 1
+                    elif model == "bow" and material == 0:
+                        # G513 has a dark grip core and pale limb edges.
+                        x = (p[0]+q[0]+r[0])/3
+                        ny = cross[1] / math.sqrt(sum(t*t for t in cross))
+                        if -4.4 <= x <= 4.4:
+                            band = 5
+                        elif ny < 0.4:
+                            band = 1
+                        elif x < -10 and ny < 0.8:
+                            band = 2
+                    elif model == "crossbow":
+                        ny = cross[1] / math.sqrt(sum(t*t for t in cross))
+                        if material == 0:
+                            band = 1 if abs(ny) > 0.6 else 0
+                        elif material == 2:
+                            band = 4 if ny > 0.5 else 3 if ny < -0.5 else 2
+                    elif model == "stick":
+                        # Only palette 3 and 5 occur above the G549 shadow.
+                        ny = cross[1] / math.sqrt(sum(t*t for t in cross))
+                        x, _, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        band = int(ny < 0.6 or math.sin(4*z+math.sin(0.55*x)) < 0.2)
+                    elif model == "wood_club":
+                        # G542: recessed knot, lower shaded edge and alternating
+                        # dark/light bark ridges. Coordinates are native pixels.
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        ny = cross[1] / math.sqrt(sum(t*t for t in cross))
+                        if y > 5 and ((x-18.5)/3.5)**2 + ((z+2.2)/1.1)**2 < 1:
+                            band = 3
+                        elif z > 1 and ny < 0.3:
+                            band = 2
+                        elif ny < 0.45 or math.sin(3*z+0.65*math.sin(0.55*x)) < 0:
+                            band = 1
+                    triangles.append((a, b, c, band))
     if not vertices or not triangles or len(vertices) > 65535 or len(triangles)*3 > 6144:
         raise ValueError("Model exceeds runtime budget")
     lines = ["/* Generated by tools/csb_models/export_morningstar.py. */",
-             "static const SwordPoint morningstar_points[] = {"]
+             f"static const SwordPoint {model}_points[] = {{"]
     lines += ["    {%0.7ff,%0.7ff,%0.7ff}," % p for p in vertices]
     lines += ["};", "static const struct { unsigned short a,b,c; unsigned char material; }",
-              "morningstar_faces[] = {"]
+              f"{model}_faces[] = {{"]
     lines += ["    {%d,%d,%d,%d}," % face for face in triangles]
     lines += ["};"]
     args.output.write_text("\n".join(lines)+"\n")
-    print(f"Morningstar: {len(vertices)} vertices, {len(triangles)} triangles")
+    print(f"{model}: {len(vertices)} vertices, {len(triangles)} triangles")
 
 
 if __name__ == "__main__":

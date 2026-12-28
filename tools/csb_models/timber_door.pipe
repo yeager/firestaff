@@ -1,0 +1,11 @@
+# G251, F31 set one. Five dark seams at x=10,26,48,67,79.
+# A narrow eased edge and a broad shoulder lead into each board face.
+# Keep the ragged lower edge under control of the original alpha mask.
+def ring(a,b,inset,z) = [(a+inset,inset,z),(b-inset,inset,z),
+                          (b-inset,86-inset,z),(a+inset,86-inset,z)]
+def board(a,b,h) = loft([ring(a,b,0,-0.1),ring(a,b,0,0.12),
+                         ring(a,b,0.58,h-0.18),ring(a,b,1.48,h)])
+boards = join([board(0,9.78,1.04),board(10.22,25.78,1.19),
+               board(26.22,47.78,1.09),board(48.22,66.78,1.23),
+               board(67.22,78.78,1.08),board(79.22,95,1.16)])
+         | mat("boards",color="#906342")

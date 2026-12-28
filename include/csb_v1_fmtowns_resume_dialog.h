@@ -5,6 +5,15 @@ typedef struct {
     uint8_t missing[32], insert_disk[32], load[20], cancel[8], ok[4], damaged[24];
     int japanese;
 } CSB_V1_FmtownsResumeDialogText;
+/* Values match the live resume presentation state. */
+typedef enum {
+    CSB_FMTOWNS_RESUME_CLOSED = 0,
+    CSB_FMTOWNS_RESUME_PROMPT = 1,
+    CSB_FMTOWNS_RESUME_MISSING_NOTICE = 2,
+    CSB_FMTOWNS_RESUME_DAMAGED_NOTICE = 3
+} CSB_V1_FmtownsResumePhase;
+CSB_V1_FmtownsResumePhase csb_v1_fmtowns_resume_dialog_failure_phase(
+    int load_result, int japanese);
 /* F0435/F0427 text remains owned by the verified CHTW executable. */
 int csb_v1_fmtowns_resume_dialog_text_open(
     const CSB_V1_FmtownsGameHandoffReceipt *game,

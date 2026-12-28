@@ -19,6 +19,11 @@ int csb_v1_fmtowns_stairs_side_origin(const uint8_t *layout, size_t size,
                                      int wall_set, int graphic, int zone,
                                      int width, int height, int *x, int *y);
 
+/* Shared F31 F0104/F0105/F0108 placement for stairs, pits and doors.
+ * The selected map's wall set is supplied by the caller. */
+int csb_v1_fmtowns_floor_pit_origin(const uint8_t *layout, size_t size,
+    int wall_set, int graphic, int zone, int width, int height, int *x, int *y);
+
 #ifdef __cplusplus
 }
 #endif

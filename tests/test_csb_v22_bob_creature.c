@@ -106,6 +106,28 @@ int main(void)
         }
         assert(varied > 1000);
     }
+    {
+        uint8_t before[sizeof(rgba)];
+        assert(!csb_v22_bob_armour_detail(rgba, sizeof(rgba)-1));
+        assert(csb_v22_bob_armour_detail(rgba, sizeof(rgba)));
+        memcpy(before, rgba, sizeof(rgba));
+        assert(csb_v22_bob_armour_detail(rgba, sizeof(rgba)));
+        assert(memcmp(before, rgba, sizeof(rgba)) == 0);
+        int tilted = 0, polished = 0, recessed = 0;
+        for (int y = 0; y < 96; ++y)
+            for (int x = 0; x < 144; ++x) {
+                size_t i = ((size_t)y * 144 + x) * 4;
+                float nx = rgba[i]/127.5f-1, ny = rgba[i+1]/127.5f-1;
+                float nz = rgba[i+2]/127.5f-1;
+                assert(fabsf(nx*nx+ny*ny+nz*nz-1) < 0.02f);
+                assert(rgba[i+3] >= 71 && rgba[i+3] <= 151);
+                tilted += abs((int)rgba[i]-128) > 2 || abs((int)rgba[i+1]-128) > 2;
+                polished += rgba[i+3] < 100;
+                recessed += rgba[i+3] > 120;
+            }
+        assert(tilted > 1000 && polished > 1000 && recessed > 1000);
+        assert(rgba[(48*144+108)*4+3] > rgba[(0*144+72)*4+3]);
+    }
     free(previous);
     free(mesh);
     puts("CSB Bob creature geometry and palette checks passed");

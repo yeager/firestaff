@@ -1,0 +1,23 @@
+# F31E/J G546. A low wedge tapering to the right. Trace the coloured
+# shoulders in the 13x7 aspect, excluding the black cast shadow.
+# x, upper row, lower row, crown height in native pixel units.
+_outline = [( -0.3,3.4,3.6,0.6),(0,3,4,1.3),(0.6,2.4,4.2,1.9),
+    (1,2,4.3,2.3),(1.6,1.4,4.9,2.5),(2,1,5,2.65),
+    (2.65,1,4.7,2.85),(3,1,4.25,2.75),(3.8,0.15,4.2,3.1),
+    (4.4,0,4.55,3.2),(5,0,5,3.05),(5.8,0,4.45,3.15),
+    (6.6,0,4,2.85),(7.2,0.2,4,2.65),(8,1,4,2.3),
+    (8.8,1,3.45,2),(9.5,1.45,3.2,1.8),(10,2,3,1.4),(10.4,2.2,2.4,0.6)]
+def fracture(i,x) = 1+0.048*sin(37*i+4*x)+0.04*cos(9*i-x)
+def section(x,u,l,h) = [(x-6,3-(u+l)/2+(l-u+0.75)*0.5*cos(t)*fracture(i,x),
+    0.06+h*0.5*(1+sin(t))*fracture(i,x))
+    for (i,t) in [(j,j*pi/14+0.09*cos(3*x)) for j in range(28)]]
+stone = loft([section(x,u,l,h) for (x,u,l,h) in _outline]) | mat("stone",color="#929292",roughness=0.85)
+# Interlocking pale cleavages at the left shoulder and crown.
+def chip(x,y,z,a,b,c,r) = icosphere(1,1) | scale(a,b,c) | rotate(0,0,r) | move(x,y,z)
+pale = join(chip(-4,1,2.46,0.73,0.43,0.47,38),
+            chip(-3,1.87,2.35,0.78,0.41,0.46,33),
+            chip(-2,1.9,2.76,0.9,0.56,0.55,-25),
+            chip(-1.9,0.96,3,0.63,0.53,0.5,-19),
+            chip(-0.88,0.95,2.91,0.83,0.52,0.5,14),
+            chip(-0.12,2.54,2.33,0.67,0.5,0.46,27))
+       | mat("pale",color="#b6b6b6",roughness=0.76)

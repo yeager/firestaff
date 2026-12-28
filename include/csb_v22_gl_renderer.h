@@ -2,11 +2,20 @@
 #define FIRESTAFF_CSB_V22_GL_RENDERER_H
 
 #include "csb_v22_draw_packet.h"
+#include "csb_v22_wide_draw_packet.h"
 #include "csb_v22_actor_packet.h"
 #include "csb_v22_source_environment.h"
+#include "csb_v22_floor_ornament_world.h"
+#include "csb_v22_wall_ornament_world.h"
+#include "csb_v22_wall_ornament_clip.h"
+#include "csb_v22_wide_teleporter.h"
 
 #include <stddef.h>
 #include <stdint.h>
+
+struct CSB_V22_GLRenderer;
+/* Borrowed display texture. Enable only in a context-sharing session. */
+unsigned int csb_v22_gl_renderer_shared_output(struct CSB_V22_GLRenderer *renderer, int enabled);
 
 typedef struct CSB_V22_GLRenderer {
     void *state;
@@ -39,6 +48,14 @@ typedef struct CSB_V22_GLActorDraw {
     /* Positive intensity enables a torch light. Continuous intensity and
      * associated emission changes retain temporal history. */
     float torch_light_intensity;
+    /* A creature may supply the cinematic focus point. Other Thing classes
+     * remain ordinary scene geometry. */
+    int dof_subject;
+    /* Optional indexed submission of an expanded packet. indices has one
+     * entry per corner, representatives maps each unique vertex to a corner.
+     * Invalid or nonidentical attributes fall back to the expanded draw. */
+    const uint16_t *indices, *representatives;
+    int indexed_vertex_count;
 } CSB_V22_GLActorDraw;
 
 /* ReDMCSB DUNVIEW.C F0115:4547-4579 traverses visible Thing chains
@@ -64,6 +81,22 @@ int csb_v22_gl_renderer_create_scaled(
 /* Resize only the HDR scene targets. The output size stays fixed.
  * Requires the renderer's current context. Failure retains the old targets.
  * Successful changes discard temporal history. */
+/* Optional horizontal planar reflection on existing upward-facing surfaces
+ * within 0.002 world units of height. Strength 0 disables the extra scene
+ * pass. Allocates a half-output-resolution HDR target on first enable.
+ * Requires the renderer's current GL context. No water geometry is created. */
+int csb_v22_gl_renderer_set_planar_reflection(
+    CSB_V22_GLRenderer *renderer, float height, float strength);
+
+/* Optional reflection distortion. Amplitude is a normalized screen-space
+ * displacement bounded to [0, 0.01]; zero keeps the default flat reflection.
+ * Phase is in radians and is supplied by the caller each frame. Ripples
+ * affect only the enabled reflection plane. No clock or GL context needed.
+ * Ripple pixels reject temporal history because their shading moves independently.
+ */
+int csb_v22_gl_renderer_set_planar_ripples(
+    CSB_V22_GLRenderer *renderer, float amplitude, float phase);
+
 int csb_v22_gl_renderer_set_scene_scale(
     CSB_V22_GLRenderer *renderer, float scene_scale);
 
@@ -82,6 +115,11 @@ int csb_v22_gl_renderer_update_materials(
     const uint8_t *detail_rgba, size_t detail_size,
     const float *environment_rgb, size_t environment_count);
 
+/* Linear HDR clear color for uncovered scene pixels. Resets temporal history.
+ * The default is the renderer's neutral blue background. */
+int csb_v22_gl_renderer_set_background(
+    CSB_V22_GLRenderer *renderer, float red, float green, float blue);
+
 /* Beer-Lambert distance attenuation in scene-linear light. Zero disables it;
  * the scattered light color is sampled from the source-image environment. */
 int csb_v22_gl_renderer_set_atmosphere(
@@ -91,10 +129,32 @@ int csb_v22_gl_renderer_set_atmosphere(
 int csb_v22_gl_renderer_set_volumetric_strength(
     CSB_V22_GLRenderer *renderer, float strength);
 
+/* Scale wall-shadowed single scattering from live torch lights. Zero
+ * disables shafts while retaining distance haze. Range 0..2. */
+int csb_v22_gl_renderer_set_volumetric_scattering(
+    CSB_V22_GLRenderer *renderer, float strength);
+
 /* Rotate the equirectangular lighting around the vertical axis. The CSB
  * viewport uses the party's cardinal direction for world-locked HDR light. */
+/* Select the F31 floor/ceiling raster orientation. A change resets
+ * temporal history. The caller derives this from the source party pose. */
+int csb_v22_gl_renderer_set_horizontal_source_flip(
+    CSB_V22_GLRenderer *renderer, int flipped);
+
+/* Anchor horizontal PBR detail to the source map. The source raster tint
+ * remains view-relative. Coordinates are map squares and direction is
+ * north/east/south/west (0–3). */
+int csb_v22_gl_renderer_set_horizontal_map_pose(
+    CSB_V22_GLRenderer *renderer, int map_x, int map_y, int direction);
+
 int csb_v22_gl_renderer_set_environment_quarter_turn(
     CSB_V22_GLRenderer *renderer, int direction);
+
+/* Scale Modern non-emissive specular lighting when source albedo already
+ * includes a dungeon-light palette. Diffuse and local torch light are unchanged.
+ * Defaults to one. Changing the value invalidates temporal history. */
+int csb_v22_gl_renderer_set_source_specular_light(
+    CSB_V22_GLRenderer *renderer, float strength);
 
 /* Linear exposure multiplier before the filmic display curve. */
 int csb_v22_gl_renderer_set_exposure(
@@ -148,6 +208,11 @@ int csb_v22_gl_renderer_set_torch_actor_shadows(
 int csb_v22_gl_renderer_set_contact_occlusion(
     CSB_V22_GLRenderer *renderer, float strength);
 
+/* Subtle depth-aware display blur around the nearest visible creature's
+ * upper body. Zero disables it. Does not affect scene depth or HUD. */
+int csb_v22_gl_renderer_set_depth_of_field(
+    CSB_V22_GLRenderer *renderer, float strength);
+
 /* Draw a source packet to HDR, apply the display curve, and return a
  * top-left-origin RGBA8 image. No gameplay or source palette is modified. */
 int csb_v22_gl_renderer_draw(
@@ -172,6 +237,143 @@ int csb_v22_gl_renderer_draw_with_actors(
     const CSB_V22_GLActorDraw *actors, int actor_count,
     const float view_projection[16], uint8_t *output_rgba,
     size_t output_size, int output_stride);
+
+/* Standalone bounded wide submission. The caller owns the packet and its
+ * projection. This does not enable a gameplay viewport or change HUD layout.
+ * The same source atlas, lighting, shadow and output conventions apply. */
+int csb_v22_gl_renderer_draw_wide(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const float view_projection[16], uint8_t *output_rgba,
+    size_t output_size, int output_stride);
+int csb_v22_gl_renderer_draw_wide_with_actors(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const float view_projection[16], uint8_t *output_rgba,
+    size_t output_size, int output_stride);
+
+/* A source-art floor decal. RGBA is top-down, with source color 10
+ * transparent. The world helper supplies the homogeneous UV weights.
+ * The caller owns all inputs for the duration of the draw. */
+typedef struct CSB_V22_GLFloorDecal {
+    const CSB_V22_FloorOrnamentWorld *world;
+    const uint8_t *rgba;
+    size_t rgba_size;
+    int width, height;
+} CSB_V22_GLFloorDecal;
+
+#define CSB_V22_GL_MAX_FLOOR_DECALS 16
+
+/* Standalone wide submission. Decals share scene depth and lighting, use
+ * source-pixel-linear homogeneous UVs, and appear in planar reflections
+ * when above the reflection plane.
+ * This entry point does not activate the gameplay presenter. */
+int csb_v22_gl_renderer_draw_wide_with_floor_decals(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *decals, int decal_count,
+    const float projection[16], uint8_t *rgba, size_t size, int stride);
+
+/* Shared display output for the floor-decal submission above. The returned
+ * texture has the same ownership and synchronization contract as
+ * draw_wide_shared. Returns zero on rejection and preserves the persistent
+ * shared-output setting. */
+unsigned int csb_v22_gl_renderer_draw_wide_shared_with_floor_decals(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *decals, int decal_count,
+    const float projection[16]);
+
+/* Source wall artwork and projected wall quad. Inputs are borrowed for the
+ * draw. Wall and floor decals share the scene shader and depth buffer. */
+typedef struct CSB_V22_GLWallDecal {
+    const CSB_V22_WallOrnamentWorld *world;
+    const uint8_t *rgba;
+    size_t rgba_size;
+    int width, height;
+} CSB_V22_GLWallDecal;
+#define CSB_V22_GL_MAX_WALL_DECALS 32
+
+int csb_v22_gl_renderer_draw_wide_with_decals(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *floors, int floor_count,
+    const CSB_V22_GLWallDecal *walls, int wall_count,
+    const float projection[16], uint8_t *rgba, size_t size, int stride);
+
+/* Borrowed display texture, with the same lifetime and synchronization
+ * contract as draw_wide_shared. Zero indicates rejection. */
+unsigned int csb_v22_gl_renderer_draw_wide_shared_with_decals(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *floors, int floor_count,
+    const CSB_V22_GLWallDecal *walls, int wall_count,
+    const float projection[16]);
+
+/* Optional face-clipped wall polygons, one per wall decal in the same order.
+ * The original decal APIs retain their uncut quad behavior. The caller owns
+ * the polygons for the duration of the draw. */
+int csb_v22_gl_renderer_draw_wide_with_clipped_decals(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *floors, int floor_count,
+    const CSB_V22_GLWallDecal *walls, const CSB_V22_WallClippedOrnament *clips,
+    int wall_count, const float projection[16], uint8_t *rgba, size_t size, int stride);
+unsigned int csb_v22_gl_renderer_draw_wide_shared_with_clipped_decals(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *floors, int floor_count,
+    const CSB_V22_GLWallDecal *walls, const CSB_V22_WallClippedOrnament *clips,
+    int wall_count, const float projection[16]);
+
+/* Wide teleporter fields are translucent, depth-tested and drawn after
+ * opaque geometry and actors. The source texture and field list are borrowed.
+ * tick drives the animation and is independent of the display frame rate. */
+int csb_v22_gl_renderer_draw_wide_with_fields(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *floors, int floor_count,
+    const CSB_V22_GLWallDecal *walls, const CSB_V22_WallClippedOrnament *clips,
+    int wall_count, const CSB_V22_WideTeleporters *fields,
+    const uint8_t *field_rgba, unsigned tick,
+    const float projection[16], uint8_t *rgba, size_t size, int stride);
+unsigned int csb_v22_gl_renderer_draw_wide_shared_with_fields(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *floors, int floor_count,
+    const CSB_V22_GLWallDecal *walls, const CSB_V22_WallClippedOrnament *clips,
+    int wall_count, const CSB_V22_WideTeleporters *fields,
+    const uint8_t *field_rgba, unsigned tick, const float projection[16]);
+
+/* Extended field pass. Fluxcages use the separate source graphic 77;
+ * the ordered field list may interleave them with teleporter graphic 76. */
+int csb_v22_gl_renderer_draw_wide_with_field_layers(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *floors, int floor_count,
+    const CSB_V22_GLWallDecal *walls, const CSB_V22_WallClippedOrnament *clips,
+    int wall_count, const CSB_V22_WideTeleporters *fields,
+    const uint8_t *tele_rgba, const uint8_t *flux_rgba, unsigned tick,
+    const float projection[16], uint8_t *rgba, size_t size, int stride);
+unsigned int csb_v22_gl_renderer_draw_wide_shared_with_field_layers(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *floors, int floor_count,
+    const CSB_V22_GLWallDecal *walls, const CSB_V22_WallClippedOrnament *clips,
+    int wall_count, const CSB_V22_WideTeleporters *fields,
+    const uint8_t *tele_rgba, const uint8_t *flux_rgba, unsigned tick,
+    const float projection[16]);
+
+/* Draw the same wide scene directly into the renderer's display texture.
+ * The renderer must have been created at the full drawable extent and
+ * projection must match that extent. Returns a borrowed RGBA8 GL_TEXTURE_2D
+ * in SDL display orientation, or zero on failure. No CPU readback occurs.
+ * The texture remains owned by the renderer until destruction. The caller
+ * owns context sharing and GPU synchronization before consuming or reusing
+ * it. This call leaves the persistent shared-output setting unchanged. */
+unsigned int csb_v22_gl_renderer_draw_wide_shared(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const float projection[16]);
 
 /* Number of actor aspect uploads after creation; repeated source images use
  * the renderer's bounded, exact-byte GPU texture cache. */

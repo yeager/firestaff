@@ -1,14 +1,183 @@
+## CSB Modern Flamitt review
+
+Compare G536 glove orientation and charge appearance in natural encounters
+with Tsugaru.
+
+## CSB F0266 distinct-cell follow-up
+
+Verify natural timing and lethal outcomes. Mixed-square pairs, more than
+two projectiles and other categories remain guarded.
+
+## CSB F0266 same-cell follow-up
+
+Verify natural timing and lethal outcomes. Different-cell pairs,
+mixed-square chains and other projectile categories remain guarded.
+
+## CSB Modern Poison Dart review
+
+Compare G547 during natural combat and flight with Tsugaru.
+
+## CSB Modern throwing star review
+
+Compare G548 floor and flight views in natural combat with Tsugaru.
+
+## CSB F0266 multiple-impact follow-up
+
+Verify natural timing and lethal outcomes. Multiple projectiles in one
+square, other destination categories and more complex chains remain guarded.
+
+## CSB Modern temporal review
+
+Inspect disocclusion and distant floor stability during fast turns and
+moving creature encounters. Measure temporal stability on physical displays.
+
+## CSB Modern wooden stick review
+
+Compare G549 floor and flight views in a natural encounter with Tsugaru.
+
+## CSB F0266 source grace follow-up
+
+Verify natural timing and lethal outcomes. Two active C49 impacts and
+other destination projectile categories remain guarded.
+
+## CSB F0266 grace follow-up
+
+Verify natural timing and lethal outcomes. Multiple active impacts and
+other destination projectile categories remain guarded.
+
+## CSB Modern wooden club review
+
+Compare G542 floor and flight views in a natural encounter with Tsugaru.
+
+## CSB Modern aperture review
+
+Inspect bright out-of-focus objects and depth boundaries in natural scenes.
+The disk is a bounded approximation and does not model lens aberrations.
+
+## CSB F0266 occupied-cell follow-up
+
+Verify natural noncentered encounters and lethal outcomes. Mixed and
+multiple-projectile chains and other destination categories remain guarded.
+
+## CSB Modern Rock review
+
+Compare G546 in natural floor and flight encounters against Tsugaru.
+
+## CSB Modern post-processing review
+
+Review large-aperture and fast-motion scenes on physical 4K and 32:9
+displays. Measure sustained frame times with the effects enabled.
+
+## CSB F0266 projectile follow-up
+
+Verify natural timing and lethal outcomes. Mixed and multiple-projectile
+chains, other destination projectile categories and noncentered groups
+remain guarded.
+
+## CSB Modern Stone Club review
+
+Compare G543 in a natural encounter with Tsugaru, especially the head
+silhouette and the descending haft during flight.
+
+## CSB F0225 projectile impacts
+
+Resolve F0266 projectile impacts during Chaos relocation, including source
+and adjacent destination checks. One owned source C14 is supported.
+Destination and multiple-projectile chains remain guarded. Verify lethal
+outcomes and natural timing.
+
+## CSB Modern Ra door review
+
+Compare natural set-three encounters with Tsugaru. Review animated flips,
+moving leaves and destruction. Static G257 relief covers closed fronts.
+
+## CSB Modern round shield review
+
+Compare G553 in a natural encounter with Tsugaru, especially the rim
+depth and twin grips during flight.
+
+## CSB Modern riveted door review
+
+Find a natural set-two encounter and compare G254 against Tsugaru.
+Review oblique views, moving leaves and destruction. Only complete closed
+front panels have modeled rails and fasteners.
+
+## CSB Modern door frame
+
+Review natural lateral encounters and side-facing doors, including the
+G86 track. Compare G453 button contrast across distances against Tsugaru,
+particularly in a natural D3R view.
+
+## CSB Modern carried projectile coverage
+
+Extend the source-backed wide C14 admission beyond scrolls, keys and
+the Firestaff only when the corresponding source aspect and direction
+rules are verified. Review natural encounters in the emulator.
+
+## CSB Modern distant special surfaces
+
+Review peripheral horizon behavior on displays. D4 walls, stairs,
+doors and pits now retain floor/ceiling extension without special geometry.
+Natural pit verification remains open.
+
+## CSB Modern natural scene review
+
+All five sampled Tsugaru poses now render in the wide probe. Compare
+source-selected objects, effects and lighting visually against the
+matching emulator captures. Other unsupported scene content still uses source framing.
+
+## CSB F31J utility text controls
+
+Compare a naturally occurring control-bearing utility dialog against
+Tsugaru if one can be reached. The focused regression injects controls
+into original UTILJ text.
+
+## CSB archenemy victory verification
+
+Compare the natural Chaos encounter and victory transition against the
+original. Controlled tests cover C29 and C31 reaction guards after
+victory, including substituted groups in F31E/J dungeon data.
+
+## CSB F31 outer-square verification
+
+Capture visible D3 stairs and other stair zones, D2 outer
+teleporters, floor ornaments and mixed foreground objects against Tsugaru.
+The D3L2 stair was occluded by a nearer wall. A controlled D1 front stair
+at (19,6,S) now matches the complete viewport.
+
+## CSB empty-party group arrival
+
+Verify naturally reached empty-party arrivals and groups with carried
+possessions or fixed drops against the original. The focused original
+dungeon checks use controlled groups with fixed drops and carried possessions.
+Compare F0165 discard effects on naturally reached sensor-bearing squares
+and verify fixed-drop allocation during combat against original captures.
+
 ## CSB Modern large displays
 
 Measure sustained frame times on a physical 4K and 32:9 display.
-Investigate GPU-to-GPU presentation to remove the remaining readback
-and upload. Evaluate a wider 3D aperture while preserving the original
-HUD and gameplay coordinates. The current path retains source framing.
+Calibrate an asynchronous producer GPU timer against SDL composition
+and presentation before enabling adaptive scaling on the shared path.
+Skip unavailable query results without blocking and retain the CPU
+policy when timer support or context ownership cannot be established.
+The current renderer synchronously reads its RGBA8 framebuffer back to
+the CPU, where the frame bridge composites source HUD and post overlays.
+M11 then uploads the result to the selected SDL renderer. Investigate an
+opt-in shared OpenGL texture path with explicit context sharing and
+synchronization. Preserve the CPU path for screenshots, unsupported
+backends and failures. Verify orientation, brightness, overlays, resize
+and Original mode against F31E/J captures before enabling it.
+Evaluate a wider 3D aperture while preserving the original HUD and
+gameplay coordinates. The current path retains source framing.
 
 ## CSB PC-9801 runtime verification
 
-The pcrecomp comparison now covers additional load-module windows.
-Determine reachable code and capture a matched PC-9801 video frame.
+The pcrecomp comparison covers launcher load-module windows. The packed
+CSBGAME has separate entry candidates and a character-generator port
+pattern. The separate NEC16 driver has a source-matched static graphics
+initialization path and FFh vector setter candidate. Trace its BIOS
+requests, vector installation and game calls in a PC-98 emulator, then capture a matched video frame. Static
+paths and isolated instruction comparisons do not establish execution.
 The temporary harness adjustments remain necessary for this host.
 
 ## CSB Stone Golem PBR
@@ -20,8 +189,11 @@ interactive scenes on hardware and Mesa. Check seams and attack poses.
 
 Extend the guarded F31 field compositor to mixed inner and outer fields
 and nearer objects using the source draw order. Combined inner and paired
-outer D3 masks and paired D2 side fields have clear-foreground checks.
-Exact source RNG cadence remains open.
+outer D3 masks, paired outer D3 fluxcages, mixed D3 teleporters and paired D2 side fields have
+clear-foreground checks, including inner fluxcages after outer teleporters.
+Combined outer teleporters and inner fields, intervening geometry and
+objects still require interleaved composition. Exact source RNG cadence
+and matched original captures remain open.
 
 ## CSB F31 live 3D presentation
 
@@ -3333,7 +3505,8 @@ not a directly supplied executable for pcrecomp's 16-bit differential test.
 
 The pcrecomp PC-9801 spot check now covers 170 isolated instructions and
 2,720 Unicorn/C vector pairs from the first 0x400 load-module bytes of
-the original HDM's `CSB.EXE`. Full executable reconstruction, PC-9801
+the original HDM's `CSB.EXE` launcher. The packed `CSBGAME` was separately
+unpacked and checked at eight entry candidates. PC-9801
 video output and a matched Firestaff frame remain open. The temporary
 checksum correction and code-segment harness exclusion belong in pcrecomp
 itself before relying on unmodified runs.
@@ -4156,8 +4329,9 @@ natural runtime event and a matched emulator capture before claiming parity.
   The final TITLE frame matches one capture after RGB8 palette expansion.
   Dungeon and interactive menu parity remain open.
 
-- Calibrate the V2.2 camera field of view against a matched original frame.
-  The indexed bridge now uses the dungeon aperture aspect ratio.
+- Review the source-calibrated V2.2 camera in additional matched scenes.
+  The F31 C696 fit covers D1C–D3C geometry, with residual differences from
+  the independently painted original distances.
 
 - Verify the CSB M11 render-thread presenter in a complete application
   and interactive EN/JP sessions. The focused hook probe covers resize and
@@ -4289,11 +4463,11 @@ under different lighting. F31E and F31J matched the 30-pose map 0 route.
 The focused wall-geometry test passes independently of the packed
 M11 startup route.
 
-The Japanese saved-game corridor and front-wall portrait matched
-11 captured frames using the live page 1 palette. Extend the save
-probe to front inscriptions, alcoves and source-owned ornament
-geometry before comparing those scenes. Camera overrides do not
-replay simulation changes.
+The Japanese saved-game route matched 13 captured frames including
+a D3 down stair using the live page 1 palette. Compare other stair
+zones and floor ornaments. Extend the save probe to front
+inscriptions and alcoves before comparing those scenes. Camera
+overrides do not replay simulation changes.
 
 ## CSB Modern door shadow review
 
@@ -4321,9 +4495,300 @@ encounters. Door cutouts still use hard source coverage. Actor
 floor shadows use bounded ellipsoids, including elevated bodies. Review
 their silhouettes and flight in natural encounters. Actor shadows on
 walls and physically sampled area-light visibility remain open.
+## CSB F31J inscription framebuffer
 
-## Modern lighting follow-up
+Verify a naturally displayed leading-space wrap against Tsugaru.
+The source-backed raster regression uses a synthetic narrow plaque.
 
-Verify shadow-aware torch scattering in live scenes and measure its cost on
-target GPUs. Planar water and depth of field remain to be integrated.
-See [Modern lighting](docs/design/MODERN_3D_LIGHTING.md).
+## CSB F31 resume dialog captures
+
+Compare the two-choice and English resume dialogs with matched Tsugaru
+captures. The verified Japanese capture covers the one-choice notice.
+
+## CSB Modern cinematic rendering
+
+Verify the new scattering, haze and focus during live dungeon movement
+and measure sustained frame times on physical 4K and 32:9 displays.
+Evaluate eye-specific focus if a supported creature mesh exposes an eye
+anchor. The current focus uses projected upper-body geometry.
+
+CSB's fountain is a wall ornament and the Water Elemental is a creature.
+The current scene has no independent water plane for real-time planar
+reflections, or tree canopy for sunlight shafts. The opt-in planar pass
+and ripple controls have been tested on controlled source floor geometry.
+Connect them only if a source-backed water surface is identified.
+Existing environment reflections remain available on PBR materials.
+
+
+## CSB Modern Rockpile live attack review
+
+Repeat the natural F31J route in docs/csb/TSUGARU_CAPTURE.md after the
+attack material change. Compare front and attack poses, simultaneous
+instances and the red arcs with matched original captures. The focused
+GL check uses controlled geometry and does not establish live parity.
+
+## CSB closed teleporter movement
+
+Compare a naturally reached group moving onto a closed teleporter
+against the original. Creature-scoped open teleporters and mixed destination lists
+remain outside the bounded F0225 path.
+
+## CSB Modern wide-cell integration
+
+Connect the standalone wide visible packets to GPU submission. Add Thing
+admission and screen-space HUD composition before enabling a wider
+aperture in the runtime.
+
+## CSB Modern full-display HUD integration
+
+Connect the wide HUD layout to the wide world renderer and route HUD
+and world input through their respective coordinate transforms. Verify
+actual F31E/J frames and interaction at source size, 4K and 32:9 before
+enabling the wide presenter.
+
+## CSB Modern wide world integration
+
+Connect wide Thing candidates to the existing per-aspect actor and
+object builders, including off-center doors and effects. Complete
+input and HUD routing before enabling the wide GL submission in play.
+Check real frames and performance on 4K and 32:9 hardware. The current
+GPU tests use the available local GL implementation.
+
+## CSB Modern floor and ceiling visual review
+
+Compare the source-projected floor/ceiling tint and solid-wall contact
+shading in matched natural F31E/J scenes. Wide views use mirrored source
+extension. Review contact radius and performance on physical 4K/32:9
+hardware. The original-media GPU checks cover sampling and geometry only.
+
+## CSB wide creature composition
+
+Extend the opt-in GPU path beyond plain corridors and walls as source-backed
+ornament, effect and object adapters become compositable. Verify natural
+creature encounters and floor/ceiling appearance in the active presenter.
+
+## CSB wide SDL presenter
+
+The opt-in live compositor falls back to source framing for unsupported
+content. Verify natural encounters, overlay transitions and presentation on
+physical displays before enabling it by default.
+
+## CSB wide floor ornament drawing
+
+Compose the resolved ornaments in world space with occlusion. Door-front
+M552, footprints and ceiling pits remain separate paths.
+
+## CSB wide floor object composition
+
+Verify natural object piles and interactions in the active panoramic
+presenter after the remaining content adapters are connected.
+
+## CSB floor ornament decal pass
+
+Connect world-projected floor ornament quads to the GPU with homogeneous
+texture sampling, depth bias and wall occlusion. Verify natural scenes.
+
+## CSB wide wall ornament drawing
+
+Verify clipped wall decals and source mirroring in natural scenes.
+Connect special wall overlays and inscription plaques.
+
+## CSB floor decal viewport hookup
+
+Decode visible source floor ornaments and submit the projected decals from
+the wide viewport, including the shared-texture route. Verify natural
+occlusion and the source palette roles before enabling presentation.
+
+## CSB Modern Rive attack
+
+The G607 idle and G608 attack models now follow the original light
+fields and attack palette. Verify natural encounters when a dungeon
+containing C08 is available. Review the upper attack strand against
+the ceiling in close views. The controlled F31E/J GPU probes cover
+transitions but do not prove a natural encounter.
+
+## CSB Modern adaptive resolution performance
+
+Measure sustained frame times and image quality on physical 4K and 32:9
+displays. The optional GPU timer excludes SDL composition and CPU work.
+Evaluate full-frame pacing before making adaptive resolution the default.
+
+## CSB Modern door-frame coverage
+
+Review natural transitions between centered and lateral door frames.
+D1/D2/D3 views now use source-specific models for wall set zero.
+The F31E/J dungeon and mini-dungeon maps all select set zero. The
+other wall sets have uniform placeholder images in these editions,
+so they require separate source evidence before adding geometry.
+
+## CSB Modern panoramic peripheral review
+
+Review the transition from source-projected tint to world-space material
+in natural scenes on ultrawide displays. GPU tests verify the fade
+function and presentation, but do not establish perceptual quality.
+
+## CSB Modern iron grate review
+
+Review the set-zero grate at oblique angles and during opening and
+destruction in natural encounters. Closed front panels have relief.
+The other states retain their existing geometry, and distant panels
+scale the G248 mask.
+
+## CSB Modern timber door review
+
+Compare G251 in a naturally closed set-one door encounter against
+Tsugaru. Review the grain at oblique angles and during opening, when
+the moving leaves retain their existing geometry.
+
+## CSB Modern resolved bloom review
+
+Compare small bright highlights and moving torches against the previous
+display-space bloom at multiple scene scales. The quarter-resolution
+resolve may soften the finest highlights. Measure sustained GPU timings
+on representative hardware and natural scenes before claiming a speedup.
+
+## CSB F0266 larger projectile chains
+
+Verify natural timing and lethal outcomes for mixed-square kinetic
+triples. Chains above three and other projectile categories remain
+guarded pending separate source-backed tests.
+
+## CSB G544 and G500 visual review
+
+Review the Crossbow and Speedbow in natural floor and flight poses,
+and the G500 scroll at oblique angles. Controlled GPU probes do not
+establish natural encounter appearance.
+
+## CSB G513 Claw Bow review
+
+Review the asymmetric limbs and string in natural floor and flight
+poses against the original aspect.
+
+## CSB native D3C stair with group overlay
+
+Verify the map-1 D3C stair in a pose containing a Rock Pile once the
+standalone probe includes the group overlay. The D3L pose already
+matches the Tsugaru indexed viewport.
+
+## CSB F0266 four-projectile follow-up
+
+Verify natural timing and lethal outcomes for four kinetic projectiles.
+More than two per square and other categories remain guarded.
+
+## CSB G516 Dagger review
+
+Review the dagger in natural floor and flight poses against Tsugaru.
+
+## CSB Modern ultrawide contact cache review
+
+Measure the contact cache threshold on discrete GPUs and inspect moving
+depth boundaries on physical 32:9 displays. The current threshold and
+depth fallback are based on controlled offscreen comparisons.
+
+## CSB G512 axe review
+
+Review both crescent silhouettes in natural Axe and Hardcleave encounters.
+
+## CSB Modern multi-torch review
+
+Measure per-light wall filtering in natural scenes with several torches,
+including masked doors and grazing penumbrae, on additional GPU drivers.
+
+## CSB F0267 self-target teleporter limits
+
+Off-map and attacking cases remain guarded. Original CSB dungeons have no C01 records for a natural
+encounter comparison.
+
+## CSB G545 and G515 flight review
+
+Compare the Slayer vanes and Arrow feather strips in natural flight.
+
+## CSB Modern higher-resolution environment review
+
+Measure uncached palette changes and startup on slower CPUs after the
+half-grid diffuse convolution optimization. Inspect
+rough and polished reflections in natural scenes on 4K displays.
+The lighting study remains bounded to a 256×128 input PFM.
+
+## CSB G510 weapon review
+
+Inspect the six shared shaft variants during natural throws and in-hand
+presentation.
+
+## CSB F0267 remaining self-target limits
+
+Absolute and relative rotations cover centered active non-attacking
+groups and single full-size noncentered groups on silent and audible
+self-target C01. Other teleporter and group states
+remain guarded and need separate source-backed evidence.
+
+## CSB G511 sword review
+
+Inspect the shared sword mesh in natural throws and close views.
+
+## CSB Modern distant temporal history review
+
+Inspect distant edges during camera motion for ghosting and history loss
+on a physical 4K or ultrawide display.
+
+## CSB Modern native contact cache review
+
+Review moving depth edges and measure sustained native 4K and 32:9
+performance on discrete GPUs. The controlled corridor A/B is not a
+substitute for natural-scene visual review.
+
+## CSB G520 mace review
+
+Inspect the Mace and Mace of Order in natural throws and close views.
+
+## CSB creature teleporter follow-up
+
+Source-test mixed chains, occupied and cross-map C01 targets and projectile
+interactions before admitting them. Original CSB has no native C01 records
+for natural encounter comparison.
+
+## CSB Modern grazing ceiling review
+
+Review the bounded anisotropic normal attenuation during camera motion.
+The ceiling remains visibly foreshortened in the fixed dungeon camera.
+
+## CSB G541 Vorpal Blade review
+
+Inspect the black blade and pale ridge in natural flight and close views.
+
+## CSB Modern presenter performance
+
+Measure the temporal-enabled presenter on discrete GPUs during natural
+movement and with multiple actors and torches. Local 4K and 32:9 timings
+remain above a 60 Hz frame budget.
+
+## CSB G550 Serpent Staff review
+
+Inspect the serpent eye and coil in natural throws and close views.
+
+## CSB two-hop teleporter follow-up
+
+Verify natural timing and lethal outcomes. Mixed and longer chains and
+cross-map destinations remain guarded.
+
+## CSB G529 Sceptre of Lyf review
+
+Inspect the forked setting and reflections at close range and during a
+natural throw. The flight test uses a staged projectile.
+
+## CSB Modern masonry frame review
+
+Inspect side returns and lintels at close range in natural wall encounters.
+
+## CSB G531 Dragon Spit review
+
+Inspect the flared head in close views and natural throws.
+
+## CSB Modern autofocus review
+
+Inspect focus transitions with partially occluded creatures and verify
+the eye region in natural encounters. The upper-body proxy is bounded.
+
+## CSB G564 Horn of Fear review
+
+Inspect the opening and surface finish in close views and natural throws.

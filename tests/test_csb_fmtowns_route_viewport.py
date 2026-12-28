@@ -1,0 +1,259 @@
+#!/usr/bin/env python3
+"""Compare bounded mixed runtime commands with F31E Tsugaru captures."""
+
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+
+def main():
+    probe, work_dir = sys.argv[1:]
+    data = os.environ.get("FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR")
+    if not data or not Path(data).exists():
+        return 77
+    # Ten forward clicks reach the wall. The following turns and eastward
+    # step were captured in Tsugaru with the paused RAM pose checked.
+    cases = (
+        ("R", (9, 10, 3), "666d3a2c14f142a1c5bdc07d72c813e1a7686d67d3097e9bd64e0b480ebcaee0"),
+        ("RL", (9, 10, 2), "ae60d8b691e2b69234387cee81684fb48ba47d6469e79d9f02413797992d46a5"),
+        ("RLL", (9, 10, 1), "b16e65a12ad72979931dc68345ee0c7f3d1963b33a1cd505047b3589988719b5"),
+        ("RLLF", (10, 10, 1), "0886e4edbcb78786fc7904b8109fe710d0abdab2a95e03bba14d90628c5142dd"),
+        ("RLLFB", (9, 10, 1), "b16e65a12ad72979931dc68345ee0c7f3d1963b33a1cd505047b3589988719b5"),
+        ("RLLFBl", (9, 9, 1), "de2f094875984069f7e43775b1f2be03e0a09dcf732b344b4415712d8627ce91"),
+        ("RLLFBlr", (9, 10, 1), "b16e65a12ad72979931dc68345ee0c7f3d1963b33a1cd505047b3589988719b5"),
+    )
+    with tempfile.TemporaryDirectory(dir=work_dir) as directory:
+        for i, (suffix, (x, y, direction), digest) in enumerate(cases):
+            output = Path(directory) / f"route-{i}.raw"
+            command = [probe, "en", data, "--route", str(output), "F" * 10 + suffix]
+            run = subprocess.run(command, capture_output=True, text=True, check=True)
+            if run.stdout.strip() != f"level=0 x={x} y={y} direction={direction}":
+                raise AssertionError(f"Unexpected route pose: {run.stdout!r}")
+            raster = output.read_bytes()
+            if len(raster) != 224 * 136 or hashlib.sha256(raster).hexdigest() != digest:
+                raise AssertionError(f"F31E route {suffix} raster changed")
+        # Tsugaru reached (17,6) east via normal movement. Its complete
+        # viewport matched this canonical raster, including the door button
+        # whose native framebuffer uses palette registers 0x10..0x1f.
+        door = Path(directory) / "door.raw"
+        subprocess.run([probe, "en", data, "--new-game", str(door),
+                        "17", "6", "1"], capture_output=True, check=True)
+        raster = door.read_bytes()
+        if (len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "b913ddbf611fc0a82553be55316138a56147ec83e2871054eea24d1f341cf354"):
+            raise AssertionError("F31E natural door viewport changed")
+        # These poses were reached with normal F31E movement in Tsugaru.
+        # Each indexed raster matched all 30,464 native pixels in its capture.
+        # Camera overrides reproduce the poses without replaying input timing.
+        captured_poses = (
+            ((12, 6, 1), "d0f16c11d200b6f3f768547cf1adfc5fcca6eec71d6a6a90b6a9fb9611c18da8"),
+            ((12, 7, 2), "ae60d8b691e2b69234387cee81684fb48ba47d6469e79d9f02413797992d46a5"),
+            ((14, 7, 1), "d26ee45af29a030cb0d3fc131b1bb93aaa8bd2c418516182bc9306982a328169"),
+            ((14, 8, 2), "2400511959dac008b307345e58f469936bda3a876e0be757d8880bcc82798fd0"),
+            ((14, 9, 2), "65f5b0e6e24d97b2c165738e4bbca2511efd0be6e4ce2038342b806e131cc842"),
+        )
+        for i, (pose, digest) in enumerate(captured_poses):
+            output = Path(directory) / f"captured-{i}.raw"
+            subprocess.run([probe, "en", data, "--new-game", str(output),
+                            *map(str, pose)], capture_output=True, check=True)
+            raster = output.read_bytes()
+            if (len(raster) != 224 * 136 or max(raster) > 15 or
+                    hashlib.sha256(raster).hexdigest() != digest):
+                raise AssertionError(f"F31E captured pose {pose} changed")
+        # F31E Tsugaru at (19,2,E), reached by a controlled position edit
+        # and turn. The full viewport matches the LIGHT0 capture, including
+        # the right-edge wall pixels and the near G86 track.
+        edge = Path(directory) / "edge.raw"
+        run = subprocess.run([probe, "en", data, "--new-game", str(edge),
+                              "19", "2", "1"], capture_output=True,
+                             text=True, check=True)
+        raster = edge.read_bytes()
+        if (run.stdout.strip() != "level=0 x=19 y=2 direction=1" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "f39310a55424ce088915d2c2ae948d66e7293935879e11177dd0c2f4dab6e990"):
+            raise AssertionError("F31E controlled edge viewport changed")
+        # A controlled F31E turn at (19,6,S) exposes the front stair at
+        # (19,7). The private Tsugaru LIGHT0 capture matches every pixel.
+        stair = Path(directory) / "stair.raw"
+        run = subprocess.run([probe, "en", data, "--new-game", str(stair),
+                              "19", "6", "2"], capture_output=True,
+                             text=True, check=True)
+        raster = stair.read_bytes()
+        if (run.stdout.strip() != "level=0 x=19 y=6 direction=2" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "948d2613ecc46a8386e3f3a010f80821045ea2350526b0bc870e76b2bcdabf6c"):
+            raise AssertionError("F31E visible front stair viewport changed")
+        # On map 1, the D3L front stair at (18,0) is visible from
+        # (15,1,E). The private Tsugaru VRAM capture matched all indices.
+        # This camera override does not replay the stair transition.
+        stair = Path(directory) / "d3-stair.raw"
+        run = subprocess.run([probe, "en", data, "--new-game", str(stair),
+                              "15", "1", "1", "1"], capture_output=True,
+                             text=True, check=True)
+        raster = stair.read_bytes()
+        if (run.stdout.strip() != "level=1 x=15 y=1 direction=1" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "ea517d623125bf486379be4ea2107a658f97d2cb576eabeddd4889f892d7f0de"):
+            raise AssertionError("F31E visible D3 stair viewport changed")
+        # Map 1 exposes the D3C stair at (18,4) without foreground groups.
+        # The F31E Tsugaru VRAM and native indexed rasters agree in full.
+        stair = Path(directory) / "d3-center.raw"
+        run = subprocess.run([probe, "en", data, "--new-game", str(stair),
+                              "18", "1", "2", "1"], capture_output=True,
+                             text=True, check=True)
+        raster = stair.read_bytes()
+        if (run.stdout.strip() != "level=1 x=18 y=1 direction=2" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "4d4b5ade3209c12bf92308b410f4c9d9b5a0d9539e82f16d93baddd48420c960"):
+            raise AssertionError("F31E visible D3 center stair viewport changed")
+        # A closed D2L fakewall at (15,6) is visible from (13,7,E).
+        wall = Path(directory) / "fakewall.raw"
+        run = subprocess.run([probe, "en", data, "--new-game", str(wall),
+                              "13", "7", "1"], capture_output=True,
+                             text=True, check=True)
+        raster = wall.read_bytes()
+        if (run.stdout.strip() != "level=0 x=13 y=7 direction=1" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "f281625d35865d6721f457c2b551bfe9b2564a5ea309dee8a8dec431ce0e5d6c"):
+            raise AssertionError("F31E closed fakewall viewport changed")
+        # A framed wall portrait is visible at D1C in this map-0 pose.
+        # All indexed pixels match the paused F31E Tsugaru viewport.
+        portrait = Path(directory) / "wall-portrait.raw"
+        run = subprocess.run([probe, "en", data, "--new-game", str(portrait),
+                              "19", "1", "0"], capture_output=True,
+                             text=True, check=True)
+        raster = portrait.read_bytes()
+        if (run.stdout.strip() != "level=0 x=19 y=1 direction=0" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "a42cf8f082f41ec13a91e14cb347c80e12aef1feda267ca279d491a3f2b22bf3"):
+            raise AssertionError("F31E front wall portrait viewport changed")
+        # The same wall portrait is visible at D2C from this pose.
+        portrait_d2 = Path(directory) / "wall-portrait-d2.raw"
+        run = subprocess.run([probe, "en", data, "--new-game", str(portrait_d2),
+                              "15", "8", "1"], capture_output=True,
+                             text=True, check=True)
+        raster = portrait_d2.read_bytes()
+        if (run.stdout.strip() != "level=0 x=15 y=8 direction=1" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "f73fff472af58eacc3e1a7972bf626c92afaa0e1ec3263527984edba5e5ab625"):
+            raise AssertionError("F31E D2 center wall portrait viewport changed")
+        # The open D1C door at (19,2) exposes the threshold from the north.
+        # This checks the source's open-door composition and adjacent walls.
+        doorway = Path(directory) / "d1-open-door.raw"
+        run = subprocess.run([probe, "en", data, "--new-game", str(doorway),
+                              "19", "1", "2"], capture_output=True,
+                             text=True, check=True)
+        raster = doorway.read_bytes()
+        if (run.stdout.strip() != "level=0 x=19 y=1 direction=2" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "64b39343d78de81a5cdf514f00c9441d0b158ae101daa9411a608ba688a601be"):
+            raise AssertionError("F31E open D1 center door viewport changed")
+        # On map 1, the D2L stair at (18,0) is visible beside the
+        # corridor from (16,1,E), before any stair transition.
+        stair_d2l = Path(directory) / "d2l-stair.raw"
+        run = subprocess.run([probe, "en", data, "--new-game", str(stair_d2l),
+                              "16", "1", "1", "1"], capture_output=True,
+                             text=True, check=True)
+        raster = stair_d2l.read_bytes()
+        if (run.stdout.strip() != "level=1 x=16 y=1 direction=1" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "b72961e1fbc1cf2f7ac46c7cc236968f96b895ece9f1fd94dd75f48c7267a125"):
+            raise AssertionError("F31E visible D2 left stair viewport changed")
+        # The map-1 D1C stair at (18,4) faces the camera from (18,5,N).
+        stair_d1 = Path(directory) / "d1-map1-stair.raw"
+        run = subprocess.run([probe, "en", data, "--new-game", str(stair_d1),
+                              "18", "5", "0", "1"], capture_output=True,
+                             text=True, check=True)
+        raster = stair_d1.read_bytes()
+        if (run.stdout.strip() != "level=1 x=18 y=5 direction=0" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "154f56c4ec41803a0544a5526b718fa922f4cc69e772d73ebc2101cd7564119d"):
+            raise AssertionError("F31E map-1 D1 center stair viewport changed")
+        # The map-1 stair at (18,0) appears at D1R from (17,1,N).
+        stair_d1r = Path(directory) / "d1r-map1-stair.raw"
+        run = subprocess.run([probe, "en", data, "--new-game", str(stair_d1r),
+                              "17", "1", "0", "1"], capture_output=True,
+                             text=True, check=True)
+        raster = stair_d1r.read_bytes()
+        if (run.stdout.strip() != "level=1 x=17 y=1 direction=0" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "11b192bcf017f463183ad8da8ba35b7de61fdf6a47ae349ef0ff57f0c809fb55"):
+            raise AssertionError("F31E map-1 D1 right stair viewport changed")
+        # The map-1 stair at (18,0) appears at D1L from (17,1,E).
+        stair_d1l = Path(directory) / "d1l-map1-stair.raw"
+        run = subprocess.run([probe, "en", data, "--new-game", str(stair_d1l),
+                              "17", "1", "1", "1"], capture_output=True,
+                             text=True, check=True)
+        raster = stair_d1l.read_bytes()
+        if (run.stdout.strip() != "level=1 x=17 y=1 direction=1" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "c0c4bdd4668e7918c13207554678d20e898b792ff1836d09338bd0e04a38f5d3"):
+            raise AssertionError("F31E map-1 D1 left stair viewport changed")
+        # A closed fakewall at (15,6) fills D1C from (14,6,E).
+        wall_d1 = Path(directory) / "d1c-fakewall.raw"
+        run = subprocess.run([probe, "en", data, "--new-game", str(wall_d1),
+                              "14", "6", "1"], capture_output=True,
+                             text=True, check=True)
+        raster = wall_d1.read_bytes()
+        if (run.stdout.strip() != "level=0 x=14 y=6 direction=1" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "3e2dfbbbf2d60f5ecd6e0251eb2685cf83ce4a1630e34b0e6a32437aa8355e66"):
+            raise AssertionError("F31E closed D1 center fakewall viewport changed")
+        # F31J uses a different viewport origin and framebuffer offset.
+        # Its D2C portcullis matches the independently captured native indices.
+        ja_door = Path(directory) / "ja-d2-center-portcullis.raw"
+        run = subprocess.run([probe, "ja", data, "--new-game", str(ja_door),
+                              "16", "6", "1"], capture_output=True,
+                             text=True, check=True)
+        raster = ja_door.read_bytes()
+        if (run.stdout.strip() != "level=0 x=16 y=6 direction=1" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "bec9374fcc868c72ad7a53d1a73e5f2da2f21aafa22f9b5a7e208548aad5afa6"):
+            raise AssertionError("F31J D2 center portcullis viewport changed")
+        # F31J's framed D1C portrait is independently captured in Tsugaru.
+        ja_portrait = Path(directory) / "ja-wall-portrait.raw"
+        run = subprocess.run([probe, "ja", data, "--new-game", str(ja_portrait),
+                              "19", "1", "0"], capture_output=True,
+                             text=True, check=True)
+        raster = ja_portrait.read_bytes()
+        if (run.stdout.strip() != "level=0 x=19 y=1 direction=0" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "a42cf8f082f41ec13a91e14cb347c80e12aef1feda267ca279d491a3f2b22bf3"):
+            raise AssertionError("F31J front wall portrait viewport changed")
+        for level in ("-1", "999", "invalid"):
+            invalid_level = Path(directory) / "invalid-level.raw"
+            run = subprocess.run([probe, "en", data, "--new-game", str(invalid_level),
+                                  "15", "1", "1", level], capture_output=True)
+            if run.returncode == 0 or invalid_level.exists():
+                raise AssertionError("Invalid camera level was accepted")
+        output = Path(directory) / "invalid.raw"
+        for route in ("F" * 11, "F" * 33, "X"):
+            run = subprocess.run([probe, "en", data, "--route", str(output), route],
+                                 capture_output=True)
+            if run.returncode == 0 or output.exists():
+                raise AssertionError("Invalid or blocked route was accepted")
+    print("F31E mixed commands and six natural poses match Tsugaru viewports")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

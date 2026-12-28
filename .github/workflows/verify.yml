@@ -52,15 +52,22 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - name: Install Pillow
-        run: bash scripts/ci/install_apt_packages.sh python3-pil
+      - name: Install capture and source audit dependencies
+        run: bash scripts/ci/install_apt_packages.sh python3-pil python3-capstone
       - name: Verify source-state-bound paired capture diffs
         run: |
           python3 tests/test_paired_capture_diff.py
           python3 tests/test_theron_huc6280_trace_diff.py
           python3 tests/test_compare_csb_fmtowns_viewport.py
           python3 tests/test_compare_csb_fmtowns_route.py
+          python3 tests/test_compare_csb_fmtowns_switch.py
           python3 tests/test_csb_tsugaru_capture.py
+      - name: Verify CSB PC-9801 audit helpers
+        run: |
+          python3 tests/test_audit_csb_pc9801_entry.py
+          python3 tests/test_csb_pc9801_game_ports.py
+          python3 tests/test_csb_pc9801_video_init.py
+          python3 tests/test_verify_csb_pcrecomp_reachable.py
 
   nexus-tooling-regressions:
     runs-on: ubuntu-24.04

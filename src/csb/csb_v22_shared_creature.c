@@ -1,5 +1,7 @@
 #include "csb_v22_shared_creature.h"
 #include "dm1_modern_creature_mesh.h"
+#include "csb_v22_rive_idle.inc"
+#include "csb_v22_rive_burst.inc"
 
 #include <math.h>
 #include <stdlib.h>
@@ -31,17 +33,58 @@ int csb_v22_shared_creature_index(int type)
     return -1;
 }
 
+/* ReDMCSB DEFS.H:2392 and DUNVIEW.C G0219:1635, F0115:5315-5394
+ * select M618+23 for C08 at rest. F31E/J G607 is 64x13 with only
+ * 61 white and 11 grey pixels. F0115:5337 selects G608 in attack.
+ * F31 G608 has four yellow eyes around a white-edged black fissure.
+ * DUNGEON.C G0243:691 sets GraphicInfo 0x5225. Neither pose has a
+ * side or rear view (F0115:5321-5331). The viewport still applies
+ * the explicit mirror bit for both poses (F0115:5466-5468). */
+static int rive_build(int attack, float *vertices,
+                      size_t capacity, int *vertex_count)
+{
+    const float (*points)[6] = attack ? rive_burst_points : rive_points;
+    const unsigned short (*indices)[4] = attack ? rive_burst_faces : rive_faces;
+    const size_t faces = attack ? sizeof(rive_burst_faces) / sizeof(rive_burst_faces[0])
+                                : sizeof(rive_faces) / sizeof(rive_faces[0]);
+    if (faces * 3u > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
+        capacity < faces * 3u * 8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        const unsigned short *face = indices[i];
+        for (int j = 0; j < 3; ++j) {
+            const float *v = points[face[j]];
+            float *out = vertices + (i*3u + j)*8u;
+            out[0] = v[0];
+            out[1] = v[1];
+            out[2] = v[2];
+            out[3] = ((face[3] % 4) + 0.5f) * 0.25f;
+            out[4] = face[3] < 4 ? 0.25f : 0.75f;
+            out[5] = v[3];
+            out[6] = v[4];
+            out[7] = v[5];
+        }
+    }
+    *vertex_count = (int)(faces * 3u);
+    return 1;
+}
+
 int csb_v22_shared_creature_build(int type, int delta, int attack,
                                   float *vertices, size_t capacity,
                                   int *vertex_count)
 {
     static const float cosine[4] = {-1, 0, 1, 0};
-    static const float sine[4] = {0, 1, 0, -1};
+    /* delta is party direction minus creature direction. With +Z forward
+     * in the shared model, delta 3 points to the viewer's right (+X). */
+    static const float sine[4] = {0, -1, 0, 1};
     DM1ModernCreatureMesh *mesh;
     float cs, sn;
     int asset = csb_v22_shared_creature_index(type);
     if (asset < 0 || !vertices || !vertex_count || delta < 0 || delta > 3 ||
         (attack != 0 && attack != 1)) return 0;
+    if (type == 8)
+        return rive_build(attack, vertices, capacity, vertex_count);
+    cs = cosine[delta];
+    sn = sine[delta];
     mesh = (DM1ModernCreatureMesh *)malloc(sizeof(*mesh));
     if (!mesh) return 0;
     if (!dm1_modern_creature_mesh_build_pose(type, 0, (float)attack, mesh) ||
@@ -50,14 +93,11 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         free(mesh);
         return 0;
     }
-    cs = cosine[delta];
-    sn = sine[delta];
     /* The nominal Mummy reference is 82 pixels for 0.9 scene units. */
     const float scale = (0.9f * shared_creatures[asset].height / 82.0f) / 1.8f;
-    /* F31 M618+23/24, +33/34 and +67/68 have distinct
+    /* F31 M618+4/5, +33/34 and +67/68 have distinct
      * front and attack heights. */
     const float rise = type == 1 ? (attack ? 67.0f/64.0f : 1.0f) :
-                       type == 8 ? (attack ? 1.0f : 13.0f/93.0f) :
                        type == 11 ? (attack ? 99.0f/80.0f : 1.0f) :
                        type == 20 ? (attack ? 1.0f : 26.0f/80.0f) : 1.0f;
     for (unsigned i = 0; i < mesh->indexCount; ++i) {
@@ -165,6 +205,18 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
         int material = x / 144;
         float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
         float shade;
+        if (type == 8) {
+            /* The top row holds D/F/0/8. The lower row adds G608's
+             * yellow eyes (B) and grey particles (C). */
+            static const uint8_t lower[] = {11, 12, 0, 8};
+            int color = y < 192 ? shared_creatures[asset].colors[material]
+                                : lower[material];
+            size_t dst = ((size_t)y * 576u + x) * 4u;
+            for (int c = 0; c < 3; ++c)
+                rgba[dst+c] = (uint8_t)(palette[color][c] * (255.0f/63.0f));
+            rgba[dst+3] = 255;
+            continue;
+        }
         if (type == 21) {
             /* F31 G653/G656 show the striped shell in indices 9 and 10.
              * Keep the active CSB palette and the shared rest-space streaks. */
@@ -207,5 +259,95 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
         }
         rgba[dst+3] = 255;
     }
+    return 1;
+}
+
+int csb_v22_rockpile_attack_texture(const uint8_t palette[16][3],
+                                     uint8_t *rgba, size_t capacity)
+{
+    if (!csb_v22_shared_creature_texture(7, palette, rgba, capacity)) return 0;
+    /* F31 GRAPHICS.DAT item 606 contains red index 8 on the arcs and
+     * white index 15 in the central eye. The shared mesh assigns these
+     * to slots 3 and 2 respectively. Preserve stone and timber slots. */
+    for (int y = 0; y < CSB_V22_SHARED_TEXTURE_HEIGHT; ++y)
+        for (int x = CSB_V22_SHARED_TEXTURE_WIDTH/2;
+             x < CSB_V22_SHARED_TEXTURE_WIDTH; ++x) {
+            int color = x < 3*CSB_V22_SHARED_TEXTURE_WIDTH/4 ? 15 : 8;
+            size_t i = ((size_t)y * CSB_V22_SHARED_TEXTURE_WIDTH + x)*4u;
+            for (int c = 0; c < 3; ++c)
+                rgba[i+c] = (uint8_t)(palette[color][c] * (255.0f/63.0f));
+        }
+    return 1;
+}
+
+/* Periodic value noise keeps the material tiles continuous at UV seams. */
+static float rockpile_noise(int x, int y, int nx, int ny)
+{
+    unsigned h;
+    x = (x % nx + nx) % nx;
+    y = (y % ny + ny) % ny;
+    h = (unsigned)x * 73856093u ^ (unsigned)y * 19349663u;
+    h ^= h >> 13;
+    h *= 1274126177u;
+    return (float)(h & 65535u) / 65535.0f;
+}
+
+static float rockpile_field(float u, float v, int nx, int ny)
+{
+    float x = u * nx, y = v * ny;
+    int ix = (int)floorf(x), iy = (int)floorf(y);
+    float a = x - floorf(x), b = y - floorf(y);
+    a = a*a*(3.0f-2.0f*a);
+    b = b*b*(3.0f-2.0f*b);
+    float top = rockpile_noise(ix, iy, nx, ny)*(1-a) +
+                rockpile_noise(ix+1, iy, nx, ny)*a;
+    float bottom = rockpile_noise(ix, iy+1, nx, ny)*(1-a) +
+                   rockpile_noise(ix+1, iy+1, nx, ny)*a;
+    return top*(1-b) + bottom*b;
+}
+
+static float rockpile_height(int material, float u, float v)
+{
+    if (material == 0) {
+        float coarse = rockpile_field(u, v, 5, 9);
+        float fracture = fabsf(coarse - 0.5f);
+        return 0.48f*coarse + 0.28f*fracture +
+               0.16f*rockpile_field(u, v, 13, 27) +
+               0.06f*rockpile_field(u, v, 31, 63);
+    }
+    if (material == 1) {
+        const float tau = 6.28318530718f;
+        float warp = sinf(tau * (3.0f*v + u));
+        return 0.5f + 0.20f*sinf(tau*16.0f*u + 1.8f*warp) +
+               0.08f*rockpile_field(u, v, 13, 27);
+    }
+    return 0;
+}
+
+int csb_v22_rockpile_detail(uint8_t *detail, size_t capacity)
+{
+    static const float roughness[4] = {0.72f, 0.66f, 0.28f, 0.18f};
+    const float du = 1.0f/143.0f, dv = 1.0f/383.0f;
+    if (!detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < CSB_V22_SHARED_TEXTURE_HEIGHT; ++y)
+        for (int x = 0; x < CSB_V22_SHARED_TEXTURE_WIDTH; ++x) {
+            int material = x / 144;
+            float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
+            float nx = 0, ny = 0, rough = roughness[material];
+            if (material < 2) {
+                nx = -3.2f * (rockpile_height(material, u+du, v) -
+                               rockpile_height(material, u-du, v));
+                ny = -3.2f * (383.0f/143.0f) *
+                    (rockpile_height(material, u, v+dv) -
+                     rockpile_height(material, u, v-dv));
+                rough += 0.12f * (rockpile_field(u, v, 9, 17) - 0.5f);
+            }
+            float length = sqrtf(nx*nx + ny*ny + 1.0f);
+            size_t i = ((size_t)y * CSB_V22_SHARED_TEXTURE_WIDTH + x)*4u;
+            detail[i] = (uint8_t)(127.5f + 127.5f*nx/length + 0.5f);
+            detail[i+1] = (uint8_t)(127.5f + 127.5f*ny/length + 0.5f);
+            detail[i+2] = (uint8_t)(127.5f + 127.5f/length + 0.5f);
+            detail[i+3] = (uint8_t)(255.0f*rough + 0.5f);
+        }
     return 1;
 }

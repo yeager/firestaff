@@ -1,0 +1,87 @@
+/* F31 F0098/F0674 copies 224x97 floor and 224x39 ceiling viewport
+ * rasters once, including their painted perspective. Modern projects their
+ * tint in viewport space while retaining world-space PBR coordinates.
+ * The central 224:136 view retains the source projection.
+ * Clamp vertically to the corresponding raster at its horizon. */
+"vec2 horizontal_tint_uv(vec2 frag,vec2 extent,vec4 rect,int ceiling,int flipped){"
+"vec2 screen=frag/extent;"
+"float x=(screen.x-0.5)*extent.x/(extent.y*(224.0/136.0))+0.5;"
+"x=1.0-abs(mod(x,2.0)-1.0);if(flipped!=0)x=1.0-x;"
+"float y=ceiling!=0?(screen.y*136.0-97.0)/39.0:screen.y*136.0/97.0;"
+"vec2 p=clamp(vec2(x,y),0.0,1.0);"
+"return mix(rect.xy,rect.zw,p);}\n"
+
+/* Fade the projected source color outside the original aperture. The
+ * underlying map space material continues across the entire wide view. */
+"float horizontal_source_weight(vec2 frag,vec2 extent){"
+"float x=abs((frag.x/extent.x-0.5)*extent.x/(extent.y*(224.0/136.0)));"
+"return 1.0-smoothstep(0.5,0.75,x);}\n"
+
+/* Filter projected source tint while leaving world-space PBR detail sharp.
+ * The ceiling is stippled and uses a wider kernel than the floor.
+ * Clamp every tap to this atlas region, including at the horizon. */
+"vec4 horizontal_filtered_tint(sampler2D atlas,vec2 p,vec4 rect,float radius){"
+"vec2 d=radius/vec2(textureSize(atlas,0));vec4 sum=vec4(0.0);"
+"for(int y=-1;y<=1;++y)for(int x=-1;x<=1;++x){"
+"float w=(x==0?2.0:1.0)*(y==0?2.0:1.0);"
+"sum+=texture(atlas,clamp(p+vec2(x,y)*d,rect.xy,rect.zw))*w;}"
+"return sum*(1.0/16.0);}"
+
+/* Exact separable [1,2,1] filtering of bilinear samples at offsets
+ * -1, 0, +1 texels. Pair adjacent texels into one linear fetch per
+ * quadrant, reducing the floor tint from nine texture reads to four.
+ * Requires a linear-filtered atlas and texel-center rectangle bounds.
+ * At the rectangle edge, individually clamped taps retain the original
+ * kernel weights. */
+"vec4 horizontal_floor_tint(sampler2D atlas,vec2 p,vec4 rect){"
+"vec2 size=vec2(textureSize(atlas,0)),px=1.0/size;"
+"if(any(lessThan(p,rect.xy+px))||any(greaterThan(p,rect.zw-px)))"
+"return horizontal_filtered_tint(atlas,p,rect,1.0);"
+"vec2 t=p*size-0.5;"
+"vec2 base=floor(t),f=fract(t),wl=3.0-2.0*f,wr=1.0+2.0*f;"
+"vec2 l=(base-1.0+(2.0-f)/wl+0.5)/size;"
+"vec2 r=(base+1.0+f/wr+0.5)/size;"
+"vec4 a=texture(atlas,clamp(vec2(l.x,l.y),rect.xy,rect.zw));"
+"vec4 b=texture(atlas,clamp(vec2(r.x,l.y),rect.xy,rect.zw));"
+"vec4 c=texture(atlas,clamp(vec2(l.x,r.y),rect.xy,rect.zw));"
+"vec4 d=texture(atlas,clamp(vec2(r.x,r.y),rect.xy,rect.zw));"
+"return (a*wl.x*wl.y+b*wr.x*wl.y+c*wl.x*wr.y+d*wr.x*wr.y)/16.0;}\n"
+
+/* Cubic B-spline reconstruction keeps the first derivative continuous
+ * across source texels when floor luminance drives the surface normal.
+ * Pair four weights per axis into two linear samples. */
+"vec4 horizontal_floor_smooth_tint(sampler2D atlas,vec2 p,vec4 rect){"
+"vec2 size=vec2(textureSize(atlas,0)),t=p*size-0.5;"
+"vec2 base=floor(t),f=fract(t),f2=f*f,f3=f2*f;"
+"vec2 w0=pow(1.0-f,vec2(3.0))/6.0;"
+"vec2 w1=(3.0*f3-6.0*f2+4.0)/6.0;"
+"vec2 w2=(-3.0*f3+3.0*f2+3.0*f+1.0)/6.0,w3=f3/6.0;"
+"vec2 wl=w0+w1,wr=w2+w3;"
+"vec2 l=(base-1.0+w1/wl+0.5)/size;"
+"vec2 r=(base+1.0+w3/wr+0.5)/size;"
+"vec4 a=texture(atlas,clamp(vec2(l.x,l.y),rect.xy,rect.zw));"
+"vec4 b=texture(atlas,clamp(vec2(r.x,l.y),rect.xy,rect.zw));"
+"vec4 c=texture(atlas,clamp(vec2(l.x,r.y),rect.xy,rect.zw));"
+"vec4 d=texture(atlas,clamp(vec2(r.x,r.y),rect.xy,rect.zw));"
+"return a*wl.x*wl.y+b*wr.x*wl.y+c*wl.x*wr.y+d*wr.x*wr.y;}\n"
+
+/* A contiguous 5x5 binomial kernel, evaluated with nine bilinear taps.
+ * The old spaced taps could retain the ceiling's alternating stipple.
+ * The paired weights [1,4,6,4,1]/16 suppress that source pixel pattern
+ * while the independent world-space PBR normal supplies fine detail. */
+"vec4 horizontal_ceiling_tint(sampler2D atlas,vec2 p,vec4 rect){"
+"vec2 d=1.2/vec2(textureSize(atlas,0));vec4 sum=vec4(0.0);"
+"for(int y=-1;y<=1;++y)for(int x=-1;x<=1;++x){"
+"float w=(x==0?6.0:5.0)*(y==0?6.0:5.0);"
+"sum+=texture(atlas,clamp(p+vec2(x,y)*d,rect.xy,rect.zw))*w;}"
+"return sum*(1.0/256.0);}"
+
+/* Interpolate source color inside one atlas rectangle. Coverage is sampled
+ * separately at native texel precision. */
+"vec4 source_linear_tint(sampler2D atlas,vec2 p,vec4 rect){"
+"vec2 size=vec2(textureSize(atlas,0));"
+"vec2 lo=rect.xy*size-0.5,hi=rect.zw*size-0.5;"
+"vec2 t=clamp(p*size-0.5,lo,hi);ivec2 a=ivec2(floor(t+0.00001));"
+"ivec2 b=min(a+ivec2(1),ivec2(round(hi)));vec2 f=clamp(t-vec2(a),0.0,1.0);"
+"return mix(mix(texelFetch(atlas,a,0),texelFetch(atlas,ivec2(b.x,a.y),0),f.x),"
+"mix(texelFetch(atlas,ivec2(a.x,b.y),0),texelFetch(atlas,b,0),f.x),f.y);}"

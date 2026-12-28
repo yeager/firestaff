@@ -1,10 +1,122 @@
 #include "m11_csb_v22_present.h"
+#include "m11_csb_v22_wide.h"
 #include "csb_v22_gl_frame_bridge.h"
+#include "csb_v1_magic_map_presentation_pc34_compat.h"
 #include "render_sdl_m11.h"
+#include <stdlib.h>
+#include <string.h>
 
 
 static CSB_V22_GLPresenter s_csb_v22_presenter;
+/* The shared session is separate from the CPU fallback. A wrapped SDL
+ * texture is released before its producer is closed. */
+static struct {
+    CSB_V22_GLSession session;
+    const CSB_V1_BootProfile *profile;
+    const CSB_V1_RuntimeProfile *runtime;
+    const uint8_t *graphics, *executable;
+    int scale, origin_x, origin_y;
+    uint8_t indices[320 * 200], palette[256][3];
+} s_shared;
+
+static int capture_shared(void *context, unsigned char *pixels, size_t size, int stride)
+{
+    int scale = s_shared.scale, width = 224 * scale, height = 136 * scale;
+    uint8_t *viewport;
+    (void)context;
+    if (!pixels || scale < 1 || stride < 320 * scale * 4 ||
+        size < (size_t)stride * 200 * scale) return 0;
+    viewport = malloc((size_t)width * height * 4u);
+    if (!viewport) return 0;
+    if (!csb_v22_gl_session_read_shared(&s_shared.session, viewport,
+                                         (size_t)width * height * 4u)) {
+        free(viewport);
+        return 0;
+    }
+    for (int y = 0; y < 200 * scale; ++y) {
+        uint8_t *row = pixels + (size_t)y * stride;
+        for (int x = 0; x < 320 * scale; ++x) {
+            unsigned int index = s_shared.indices[(y / scale) * 320 + x / scale];
+            for (int c = 0; c < 3; ++c) {
+                uint8_t v = s_shared.palette[index][c];
+                row[x*4+c] = (uint8_t)((v << 2) | (v >> 4));
+            }
+            row[x*4+3] = 255;
+        }
+    }
+    for (int y = 0; y < height; ++y)
+        memcpy(pixels + (size_t)(s_shared.origin_y * scale + y) * stride +
+               s_shared.origin_x * scale * 4, viewport + (size_t)y * width * 4,
+               (size_t)width * 4);
+    free(viewport);
+    return 1;
+}
+
+static void close_shared(void)
+{
+    if (s_shared.session.state) {
+        M11_Render_ReleaseSharedGL();
+        csb_v22_gl_session_close(&s_shared.session);
+    }
+    memset(&s_shared, 0, sizeof(s_shared));
+}
+
+/* The opt-in path only replaces the aperture. Unsupported backends,
+ * source post overlays and non-unit brightness retain the CPU presenter. */
+static int draw_shared(const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime, const uint8_t palette[256][3],
+    const uint8_t viewport_palette[16][3], const uint8_t *indexed,
+    int scale, int discontinuity, int suppress_fluxcages)
+{
+    const char *enabled = getenv("FIRESTAFF_CSB_SHARED_GL");
+    int quads, ox, oy;
+    unsigned int texture;
+    float projection[16];
+    if (!enabled || strcmp(enabled, "1") != 0 ||
+        !csb_v22_gl_session_shared_extent_supported(224 * scale, 136 * scale)) return 0;
+    for (int i = 0; i < 256; ++i)
+        for (int c = 0; c < 3; ++c)
+            if (palette[i][c] > 63) return 0;
+    if (s_shared.session.state &&
+        (s_shared.profile != profile || s_shared.runtime != runtime ||
+         s_shared.graphics != profile->fmtowns_graphics_bytes ||
+         s_shared.executable != profile->fmtowns_executable_bytes ||
+         s_shared.scale != scale)) close_shared();
+    if (s_shared.session.state &&
+        !csb_v22_gl_session_shared_supported(&s_shared.session)) return 0;
+    if (!M11_Render_BeginSharedGL()) return 0;
+    if (!s_shared.session.state) {
+        int opened = csb_v22_gl_session_open_shared(&s_shared.session, 224 * scale,
+            136 * scale, profile, viewport_palette);
+        if (!opened || !csb_v22_gl_session_set_temporal_aa(&s_shared.session, 1) ||
+            !csb_v22_gl_session_set_motion_blur(&s_shared.session, 0.15f)) {
+            close_shared();
+            return 0;
+        }
+        s_shared.profile = profile;
+        s_shared.runtime = runtime;
+        s_shared.graphics = profile->fmtowns_graphics_bytes;
+        s_shared.executable = profile->fmtowns_executable_bytes;
+        s_shared.scale = scale;
+    }
+    if (!csb_v22_gl_session_shared_supported(&s_shared.session)) return 0;
+    if ((discontinuity && !csb_v22_gl_session_reset_temporal_aa(&s_shared.session)) ||
+        !csb_v22_gl_session_set_fluxcages_suppressed(&s_shared.session, suppress_fluxcages) ||
+        !csb_v22_gl_frame_bridge_projection(224 * scale, 136 * scale, projection))
+        return 0;
+    texture = csb_v22_gl_session_draw_shared(&s_shared.session, profile, runtime,
+                                              viewport_palette, projection, &quads);
+    if (!texture) return 0;
+    csb_v1_boot_viewport_origin_pc34(profile, &ox, &oy);
+    memcpy(s_shared.indices, indexed, sizeof(s_shared.indices));
+    memcpy(s_shared.palette, palette, sizeof(s_shared.palette));
+    s_shared.origin_x = ox;
+    s_shared.origin_y = oy;
+    return M11_Render_PresentSharedGL(texture, 224 * scale, 136 * scale, scale,
+        ox, oy, indexed, palette, capture_shared, NULL);
+}
 static int s_csb_v22_last_pose_valid;
+static int s_csb_v22_was_shared;
 /* A failed GL context creation must not allocate a hidden window every
  * frame. Retry on a new profile, scale or presentation session. */
 static const CSB_V1_BootProfile *s_csb_v22_unavailable_profile;
@@ -13,10 +125,36 @@ static int s_csb_v22_level, s_csb_v22_x, s_csb_v22_y, s_csb_v22_dir;
 
 void M11_CsbV22Present_Close(void)
 {
+    M11_CsbV22Wide_Close();
+    close_shared();
     csb_v22_gl_presenter_close(&s_csb_v22_presenter);
     s_csb_v22_last_pose_valid = 0;
+    s_csb_v22_was_shared = 0;
     s_csb_v22_unavailable_profile = NULL;
     s_csb_v22_unavailable_scale = 0;
+}
+
+/* These source-owned pages and panels can cover the F31 C007 aperture.
+ * Neither 3D presenter composites them. Keep the indexed page intact
+ * until their source presentation owner releases the overlay. */
+static int source_overlay_active(const M11_GameViewState *view,
+                                  const CSB_V1_BootProfile *profile)
+{
+    const CSB_MagicMapPresentation *map=view->csbMagicMapPresentation;
+    return view->graphicsPopupActive || view->dialogOverlayActive ||
+        view->returnToMenuConfirmActive || view->quitGuardActive ||
+        view->csbDiskMenuActive || view->dm1SaveDiskMenuStage ||
+        view->sessionTimerForcedPauseDialogActive ||
+        view->sessionTimerReminderOverlayActive || view->pauseReasons ||
+        view->resting || view->world.partyIsResting ||
+        profile->runtime.csbwin_party_sleeping ||
+        view->candidateMirrorPanelActive || view->candidateMirrorRenameActive ||
+        view->v1InventoryDragActive ||
+        view->v1EyePressActive || view->dm1EyeDelayPending ||
+        view->dm1PressingMouth || view->dm1PressingClosedWall ||
+        view->v1FoodWaterPanelActive || view->v1ObjectDescriptionPanelActive ||
+        view->v1ChampionStatsPanelActive || view->leaderHandObjectPresent ||
+        view->dm1HeldChampionIconOrdinal || (map && map->valid);
 }
 
 int M11_CsbV22Present_Draw(const M11_GameViewState *view,
@@ -40,8 +178,9 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
         view->csbState.startup_entrance_credits_active ||
         view->csbState.startup_import_utility_state ||
         view->csbFmtownsStoryActive || view->csbFmtownsSwooshActive ||
+        source_overlay_active(view,profile) ||
         view->csbFmtownsEndingActive || view->csbFmtownsResumeDialogActive ||
-        view->csbFmtownsUtilityJapaneseActive || view->csbDiskMenuActive) {
+        view->csbFmtownsUtilityJapaneseActive) {
         M11_CsbV22Present_Close();
         return 0;
     }
@@ -64,6 +203,29 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
         s_csb_v22_level != runtime->current_level ||
         s_csb_v22_x != runtime->party_x || s_csb_v22_y != runtime->party_y ||
         s_csb_v22_dir != runtime->party_dir;
+    M11_Render_SetV2PresentationActive(0);
+    M11_Render_SetModernPresentationActive(0);
+    if (M11_CsbV22Wide_Requested()) {
+        close_shared();
+        if (M11_CsbV22Wide_Draw(view,profile,runtime,
+                (const uint8_t (*)[3])page_palette,view->csbFmtownsDungeonRegistersRgb6,
+                indexed,discontinuity || !s_csb_v22_was_shared)) {
+            s_csb_v22_was_shared = 1;
+            goto presented;
+        }
+        /* Unsupported scenes and backends use the existing source-framed
+         * presenter. Avoid reopening a second shared session each frame. */
+    } else {
+        M11_CsbV22Wide_Close();
+        if (draw_shared(profile, runtime, page_palette, view->csbFmtownsDungeonRegistersRgb6,
+                        indexed, scale, discontinuity || !s_csb_v22_was_shared,
+                        view->endgameDoNotDrawFluxcages)) {
+            s_csb_v22_was_shared = 1;
+            goto presented;
+        }
+    }
+    discontinuity |= s_csb_v22_was_shared;
+    s_csb_v22_was_shared = 0;
     if (!csb_v22_gl_presenter_draw_with_endgame_flag(
             &s_csb_v22_presenter, 1, scale, discontinuity,
             view->endgameDoNotDrawFluxcages, profile, runtime,
@@ -85,6 +247,7 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
         s_csb_v22_last_pose_valid = 0;
         return 0;
     }
+presented:
     s_csb_v22_level = runtime->current_level;
     s_csb_v22_x = runtime->party_x;
     s_csb_v22_y = runtime->party_y;

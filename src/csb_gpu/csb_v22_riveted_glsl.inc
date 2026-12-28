@@ -1,0 +1,15 @@
+/* Fine forged-metal variation in G254 source coordinates. The footprint
+ * suppresses frequencies that would shimmer on distant or oblique panels. */
+"void riveted_material(vec2 uv,vec4 rect,vec2 dx,vec2 dy,"
+"out vec3 color,out vec4 detail){"
+"vec2 size=vec2(textureSize(albedo_atlas,0)),p=(uv-rect.xy)*size;"
+"float footprint=max(length(dx*size),length(dy*size));"
+"float mid=1.0-smoothstep(0.65,1.7,footprint);"
+"float fine=1.0-smoothstep(0.18,0.65,footprint);"
+"float hammer=wood_noise(p*0.42),pore=wood_noise(p*2.7);"
+"float hx=wood_noise(p*0.42+vec2(0.16,0))-hammer;"
+"float hy=wood_noise(p*0.42+vec2(0,0.16))-hammer;"
+"vec3 n=normalize(vec3(-0.55*mid*hx+0.04*fine*pore,"
+"-0.55*mid*hy-0.03*fine*pore,1.0));"
+"color=grate_tint(albedo_atlas,uv,rect).rgb*(0.96+0.08*mid*hammer);"
+"detail=vec4(n*0.5+0.5,clamp(0.53+0.12*mid*hammer+0.07*fine*pore,0.2,0.9));}"

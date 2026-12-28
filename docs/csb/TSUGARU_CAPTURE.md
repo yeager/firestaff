@@ -71,6 +71,19 @@ the same paused frame as its capture.
 ```
 
 Run `python3 tools/compare_csb_fmtowns_route.py /private/route.json`.
+
+To render the indexed viewports directly from the matching local save,
+omit each frame's `indexed` entry and supply the probe and private paths.
+
+```sh
+python3 tools/compare_csb_fmtowns_route.py /private/route.json \
+  --probe build/csb_fmtowns_save_viewport --data-dir /private/f31-data \
+  --save /private/CSBGAME.DAT --work-dir /private/work
+```
+
+The work directory must already exist. Temporary indexed viewports
+are removed after each comparison. The probe changes only the camera
+pose and does not advance the saved simulation.
 Exit status 0 means every declared pose and pixel matched. Status 1
 indicates a pixel difference, and status 2 indicates invalid input or
 a pose mismatch. Keep manifests, dumps and captures outside Git.
@@ -136,3 +149,141 @@ the light row is selected. The existing M11 source path uses
 replacement sets 8 and 12 when the map has no assigned colors.
 The static G8151 table alone therefore does not describe the
 effective palette for this corridor.
+
+The save probe also binds F0108 floor geometry and F0172 ornament
+selection. The live renderer and probe share the F31 stair and pit
+placement rules. In a separate F31J capture, the camera reached
+(9,13), direction 3. A D3L2 down stair was behind a nearer wall.
+ReDMCSB F0128:8478-8499 draws F0676/F0677 before F0116/F0117.
+The previous order painted the stair over the wall, differing at
+1,621 pixels in each of two frames. Dispatching all D3 outer
+elements in source order matched all 396,032 viewport pixels in
+13 frames with their individual dumped palettes and RAM poses.
+Other stair zones and floor ornament cases still need matching captures.
+
+An additional F31J route continued one step west to (8,13), direction
+3. All 426,496 viewport pixels across its 14 frames matched using the
+per-frame palettes and RAM poses. The nearer view still shows a wall,
+so this route does not establish visible stair raster parity.
+
+A second F31J route reached a front-wall portrait at (12,14),
+direction 2. All six frames matched 182,784 viewport pixels with
+zero nonuniform blocks, using each frame's palette and RAM pose.
+
+F31 D2 outer teleporter fields now also dispatch before D2 side
+squares, matching F0678/F0679 and F0128. The local test verifies
+dispatch order. The recorded routes do not contain a matched
+D2 outer teleporter field.
+
+A third F31J route reached (14,9), direction 1. All ten frames
+matched 304,640 viewport pixels with zero nonuniform blocks.
+
+A fourth F31J route reached (14,4), direction 1. All fifteen frames
+matched 456,960 viewport pixels with zero nonuniform blocks.
+
+A fifth F31J route reached (15,1), direction 0. All twenty frames
+matched 609,280 viewport pixels with zero nonuniform blocks. This
+route was also checked through the route tool's live save probe.
+
+
+## F31J natural Rockpile encounter
+
+Using the locally owned CSBGAME-JP.DAT save, start at map 0 (13,13),
+facing direction 1. Strafe left twice, move forward once, strafe left
+five times and move forward three times. At (17,6), click the door
+button at (342,197) in a 640×480 Tsugaru capture and wait two seconds.
+Move forward twice and strafe right onto the stairs. The captured RAM
+places the party at map 1 (18,4), direction 2. Click the runes at
+(478,169) and (566,169), then cast at (530,194). The original capture
+after casting shows the Rockpile attack aspect, G606.
+
+The native Modern application also reached map 1 (18,4), direction 2
+and accepted the cast. With a matching local installation, the scripted
+route can be exercised with the following options.
+
+```text
+--game csb --csb-fmtowns-ja --data-dir <fmtowns_iso> --save <CSBGAME-JP.DAT>
+--presentation-mode v22 --width 640 --height 400 --no-music --no-vsync
+--duration 14000 --debug
+--script 'sl,wait20,sl,wait20,up,wait20,sl,wait20,sl,wait20,sl,wait20,sl,wait20,sl,wait20,up,wait20,up,wait20,up,wait20,click:228:104,wait120,up,wait20,up,wait20,sr,wait20,rune1,wait20,rune4,wait20,cast,wait5'
+```
+
+A debugger observed active group 0x1007 member 0 selecting the attack
+aspect in the native run. The two captures were not tick-synchronized.
+They establish a naturally reachable encounter and expose the need for
+attack-specific material review. They do not establish frame parity.
+Original media and captures remain outside Git.
+
+## F31E new-game entrance check
+
+The new-game entrance was captured in Tsugaru after selecting English and
+Play Chaos Strikes Back. At the paused frame, the physical RAM dump had
+direction, X and Y words (2, 9, 0) at offset 0x90306. The F31E viewport
+origin was (0, 106) at 2× scale. Export the source-backed native raster
+to a new private file and compare it with the matching private screenshot.
+
+```sh
+build/csb_fmtowns_save_viewport en "$CSB_DATA" --new-game "$PRIVATE/start.idx"
+python3 tools/compare_csb_fmtowns_viewport.py \
+  --executable "$CSB_DATA/CHTWE.EXP" \
+  --indexed "$PRIVATE/start.idx" --reference "$PRIVATE/start.png" \
+  --capture-layout f31e
+```
+
+The tested capture had zero differing pixels across 30,464 native pixels
+and zero nonuniform scaled blocks. Keep captures and RAM dumps private.
+This checks the original indexed viewport at the entrance. Modern shading
+and later gameplay states require separate comparisons.
+
+## F31E new-game four-heading check
+
+The paused entrance and three right turns retain map 0 position (9, 0).
+Their RAM direction words are 2, 3, 0 and 1 at offset 0x90306.
+Each native export was compared with its matching Tsugaru screenshot
+using the F31E origin and 2× scale. All four had zero differences across
+121,856 logical pixels and zero nonuniform scaled blocks.
+
+The registered original-media test checks the four native raster digests
+and output-file protection. It uses camera overrides at the new-game pose.
+The private captures and RAM dumps are not included in the repository.
+This does not test the turn input timing, other locations or Modern shading.
+
+### Bounded forward-command comparison
+
+Starting at the F31E prison entrance, ten forward clicks produced map 0
+positions (9,1) through (9,10), facing south. Paused RAM and viewport
+captures agreed with the diagnostic's native indexed output at every
+position. The `--walk-forward OUTPUT STEPS` mode dispatches the runtime
+command queue and rejects any step that does not move one cell forward.
+The regression checks eleven raster digests, including the entrance. The
+next two emulator clicks left the party at (9,10), and both captured
+screenshots matched step 10. The probe rejects requests for steps 11 and 12
+without writing output, so the test checks the rejection rather than
+asserting a raster for those blocked requests.
+The diagnostic does not advance the game clock or reproduce input cooldowns.
+
+## F31E front-door pose at (17,6) east
+
+The captured natural Tsugaru route reached map 0 position (17,6) facing
+east. Cropping the 2x viewport to (0,106)-(448,378) and reducing it to
+224x136 matched the canonical indexed capture at all 30,464 pixels.
+The Modern 1920x1080 pose was reviewed against the same capture. The
+jamb joints and button broadly align, while the central boss, rounded
+rivets, brown background and stronger shading remain Modern
+interpretations. This comparison does not establish pixel parity for
+Modern. Keep the captures outside the repository.
+
+## F31E corridor poses beyond the prison entrance
+
+From the entrance at (9,0) facing south, move forward six squares,
+turn left, move forward three, turn right, move forward one, turn
+left, move forward two, turn right, then move forward two. Paused
+RAM at offset 0x90306 verified (12,6) east, (12,7) south, (14,7)
+east, (14,8) south and (14,9) south.
+
+The F31E native exports matched the Tsugaru screen captures at all
+152,320 logical pixels, with zero nonuniform scaled blocks. The
+registered route viewport test retains the five raster digests and
+recreates the poses using camera overrides. It does not replay the
+movement timing or establish Modern shading parity. Captures and RAM
+dumps remain private.

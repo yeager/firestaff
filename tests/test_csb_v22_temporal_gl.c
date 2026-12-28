@@ -1,0 +1,152 @@
+/* Exercise the production temporal resolve with controlled depth boundaries. */
+#include <SDL3/SDL.h>
+#define GL_GLEXT_PROTOTYPES
+#include <GL/gl.h>
+#include <GL/glext.h>
+#include <math.h>
+#include <stdio.h>
+
+static const char vertex[] =
+    "#version 330 core\n"
+    "out vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);"
+    "uv=p;gl_Position=vec4(p*2.0-1.0,0,1);}";
+static const char fragment[] =
+#include "../src/csb_gpu/csb_v22_temporal_glsl.inc"
+    ;
+
+static GLuint compile(GLenum type,const char *source)
+{
+    GLuint shader=glCreateShader(type);
+    GLint ok=0;
+    glShaderSource(shader,1,&source,NULL);
+    glCompileShader(shader);
+    glGetShaderiv(shader,GL_COMPILE_STATUS,&ok);
+    if (!ok) {
+        char log[2048];
+        glGetShaderInfoLog(shader,sizeof(log),NULL,log);
+        fprintf(stderr,"%s\n",log);
+        glDeleteShader(shader);
+        return 0;
+    }
+    return shader;
+}
+
+int main(void)
+{
+    SDL_Window *window=NULL;
+    SDL_GLContext context=NULL;
+    GLuint vs=0,fs=0,program=0,vao=0,fbo=0,tex[5]={0};
+    GLint linked=0;
+    int result=1;
+    float current[36],motion[36],history[36],depth[9],pixel[4];
+    static const struct {
+        float predicted,old,valid,expected;
+    } cases[]={
+        {0.5f,0.501f,1,0.65f}, {0.99f,0.991f,1,0.25f},
+        {0.99f,0.99003f,1,0.65f}, {0.5f,0.5f,0,0.25f},
+        {0.9997f,0.9997f,1,0.65f}, {0.9997f,0.9994f,1,0.25f}
+    };
+    if (!SDL_Init(SDL_INIT_VIDEO) ||
+        !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3) ||
+        !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3) ||
+        !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE) ||
+        !(window=SDL_CreateWindow("CSB temporal resolve",16,16,
+                                  SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN)) ||
+        !(context=SDL_GL_CreateContext(window))) {
+        result=77;
+        goto cleanup;
+    }
+    vs=compile(GL_VERTEX_SHADER,vertex);
+    fs=compile(GL_FRAGMENT_SHADER,fragment);
+    if (!vs || !fs || !(program=glCreateProgram())) goto cleanup;
+    glAttachShader(program,vs); glAttachShader(program,fs);
+    glLinkProgram(program); glGetProgramiv(program,GL_LINK_STATUS,&linked);
+    if (!linked) goto cleanup;
+    glGenTextures(5,tex);
+    for (int i=0;i<5;++i) {
+        glBindTexture(GL_TEXTURE_2D,tex[i]);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+    }
+    for (int i=0;i<9;++i) {
+        for (int c=0;c<4;++c) {
+            current[i*4+c]=c==3?1.0f:i==4?0.25f:1.0f;
+            history[i*4+c]=c==3?1.0f:0.75f;
+        }
+    }
+    glBindTexture(GL_TEXTURE_2D,tex[0]);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,3,3,0,GL_RGBA,GL_FLOAT,current);
+    glBindTexture(GL_TEXTURE_2D,tex[2]);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,3,3,0,GL_RGBA,GL_FLOAT,history);
+    glBindTexture(GL_TEXTURE_2D,tex[4]);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,1,1,0,GL_RGBA,GL_FLOAT,NULL);
+    glGenFramebuffers(1,&fbo); glBindFramebuffer(GL_FRAMEBUFFER,fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,tex[4],0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE) goto cleanup;
+    glGenVertexArrays(1,&vao); glBindVertexArray(vao);
+    glViewport(0,0,1,1); glUseProgram(program);
+    glUniform1i(glGetUniformLocation(program,"current_hdr"),0);
+    glUniform1i(glGetUniformLocation(program,"motion_map"),1);
+    glUniform1i(glGetUniformLocation(program,"history_hdr"),2);
+    glUniform1i(glGetUniformLocation(program,"history_depth"),3);
+    glUniform1f(glGetUniformLocation(program,"history_weight"),0.8f);
+    for (unsigned k=0;k<sizeof(cases)/sizeof(cases[0]);++k) {
+        for (int i=0;i<9;++i) {
+            motion[i*4]=motion[i*4+1]=0;
+            /* Match the production motion target's half-float encoding. */
+            motion[i*4+2]=1.0f-cases[k].predicted;
+            motion[i*4+3]=cases[k].valid;
+            depth[i]=cases[k].old;
+        }
+        glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D,tex[1]);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA16F,3,3,0,GL_RGBA,GL_FLOAT,motion);
+        glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D,tex[3]);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_R32F,3,3,0,GL_RED,GL_FLOAT,depth);
+        glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,tex[0]);
+        glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D,tex[2]);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+        if (glGetError()!=GL_NO_ERROR || !isfinite(pixel[0]) ||
+            fabsf(pixel[0]-cases[k].expected)>0.0001f) {
+            fprintf(stderr,"Temporal case %u: got %f expected %f\n",
+                    k,pixel[0],cases[k].expected);
+            goto cleanup;
+        }
+    }
+    /* Reproject 0.3 texels to the right of a silhouette. The right
+     * history column belongs to a different surface and must not bleed
+     * into the compatible center column. */
+    for (int i=0;i<9;++i) {
+        motion[i*4]=0.1f; motion[i*4+1]=0.0f;
+        motion[i*4+2]=0.5f; motion[i*4+3]=1.0f;
+        depth[i]=i%3==2?0.8f:0.5f;
+        for (int c=0;c<3;++c) history[i*4+c]=i%3==2?1.0f:0.75f;
+    }
+    glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D,tex[1]);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA16F,3,3,0,GL_RGBA,GL_FLOAT,motion);
+    glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D,tex[2]);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,3,3,0,GL_RGBA,GL_FLOAT,history);
+    glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D,tex[3]);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_R32F,3,3,0,GL_RED,GL_FLOAT,depth);
+    glDrawArrays(GL_TRIANGLES,0,3);
+    glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+    if (glGetError()!=GL_NO_ERROR || !isfinite(pixel[0]) ||
+        fabsf(pixel[0]-0.53f)>0.0001f) {
+        fprintf(stderr,"Temporal silhouette: got %f expected 0.53\n",pixel[0]);
+        goto cleanup;
+    }
+    puts("CSB temporal resolve: near, far and invalid history passed");
+    result=0;
+cleanup:
+    if (context) {
+        glDeleteVertexArrays(1,&vao); glDeleteFramebuffers(1,&fbo);
+        glDeleteTextures(5,tex); glDeleteProgram(program);
+        glDeleteShader(vs); glDeleteShader(fs);
+        SDL_GL_DestroyContext(context);
+    }
+    if (window) SDL_DestroyWindow(window);
+    SDL_Quit();
+    return result;
+}

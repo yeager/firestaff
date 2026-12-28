@@ -565,7 +565,7 @@ static const ShieldPoint wooden_shield_points[] = {
     {25.9961367f,2.7582748f,12.0000000f},
     {25.9961367f,3.4417252f,12.0000000f},
 };
-static const struct { unsigned short a,b,c; unsigned char material; }
+static const ShieldFace
 wooden_shield_faces[] = {
     {0,1,33,0},
     {0,33,32,0},

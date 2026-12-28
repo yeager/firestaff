@@ -7,7 +7,7 @@
 
 int main(void)
 {
-    static const int family[11] = {2, 0, 1, 3, 0, 2, 4, 2, 5, 6, 7};
+    static const int family[11] = {2, 0, 1, 3, 0, 2, 0, 2, 5, 6, 7};
     CSB_V22_SceneMesh mesh;
     CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT];
     CSB_V22_DrawPacket packet, before;
@@ -56,6 +56,12 @@ int main(void)
         assert(v[4] == rects[family[surface]].v0);
         assert(v[7] == 1.0f);
     }
+    /* The solid horizontal rim must sample floor, not the projected
+     * F31 pit image. The vertical shaft keeps the wall material. */
+    assert(packet.vertices[CSB_V22_MESH_PIT_RIM * 6 *
+           CSB_V22_DRAW_VERTEX_FLOATS + 3] == rects[CSB_V22_F31_FLOOR_SET0].u0);
+    assert(packet.vertices[CSB_V22_MESH_PIT_SHAFT * 6 *
+           CSB_V22_DRAW_VERTEX_FLOATS + 3] == rects[CSB_V22_F31_WALL_D1C_SET0].u0);
     for (int set = 0; set < 4; ++set) {
         static const int intact[] = {3, 8, 9, 10};
         static const int destroyed[] = {7, 11, 12, 13};

@@ -1,9 +1,14 @@
 #include "csb_v22_gl_session.h"
 #include "csb_v22_dynamic_scale.h"
+#include "csb_v22_render_extent.h"
 
 #include <SDL3/SDL.h>
+#define GL_GLEXT_PROTOTYPES
+#include <GL/gl.h>
+#include <GL/glext.h>
 
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 
 typedef struct CSB_V22_GLSessionState {
@@ -11,9 +16,25 @@ typedef struct CSB_V22_GLSessionState {
     SDL_GLContext context;
     CSB_V22_GLViewport viewport;
     uint8_t *rgba;
-    int width, height;
+    int width, height, shared_context;
     CSB_V22_DynamicScale dynamic_scale;
 } CSB_V22_GLSessionState;
+
+/* Adaptive scaling measures the synchronous CPU path. Shared output is
+ * asynchronous, so leave that policy to the existing CPU presenter. */
+static int dynamic_scale_enabled(int width, int height)
+{
+    const char *dynamic = getenv("FIRESTAFF_CSB_DYNAMIC_SCALE");
+    return (double)width * height >= 1280.0 * 720.0 &&
+        !getenv("FIRESTAFF_CSB_RENDER_SCALE") &&
+        (!dynamic || strcmp(dynamic, "0") != 0);
+}
+
+int csb_v22_gl_session_shared_extent_supported(int width, int height)
+{
+    return csb_v22_render_extent_valid(width, height) &&
+        !dynamic_scale_enabled(width, height);
+}
 
 static int restore_context(SDL_Window *window, SDL_GLContext context,
                            SDL_Window *session_window)
@@ -59,7 +80,7 @@ int csb_v22_gl_session_open(
     int major, minor, profile_mask;
     int opened;
     if (!session || session->state || !profile || !active_palette_rgb6 ||
-        width < 1 || height < 1 || width > 4096 || height > 4096 ||
+        !csb_v22_render_extent_valid(width, height) ||
         !SDL_WasInit(SDL_INIT_VIDEO) ||
         !SDL_GL_GetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, &major) ||
         !SDL_GL_GetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, &minor) ||
@@ -69,13 +90,8 @@ int csb_v22_gl_session_open(
     if (!state) return 0;
     state->width = width;
     state->height = height;
-    /* Explicit render scale settings always take precedence. Small scenes
-     * retain native resolution without timing or allocation overhead. */
-    const char *dynamic = getenv("FIRESTAFF_CSB_DYNAMIC_SCALE");
     csb_v22_dynamic_scale_init(&state->dynamic_scale,
-        (double)width * height >= 1280.0 * 720.0 &&
-        !getenv("FIRESTAFF_CSB_RENDER_SCALE") &&
-        (!dynamic || strcmp(dynamic, "0") != 0));
+        dynamic_scale_enabled(width, height));
     previous_window = SDL_GL_GetCurrentWindow();
     previous_context = SDL_GL_GetCurrentContext();
     if (previous_context && !previous_window) {
@@ -223,4 +239,133 @@ int csb_v22_gl_session_set_fluxcages_suppressed(
         ? (CSB_V22_GLSessionState *)session->state : NULL;
     return state && csb_v22_gl_viewport_set_fluxcages_suppressed(
         &state->viewport, suppressed);
+}
+
+int csb_v22_gl_session_open_shared(CSB_V22_GLSession *session, int width, int height,
+    const CSB_V1_BootProfile *profile, const uint8_t palette[16][3])
+{
+    int previous, opened;
+    if (!session || session->state || !SDL_GL_GetCurrentWindow() ||
+        !SDL_GL_GetCurrentContext() ||
+        !SDL_GL_GetAttribute(SDL_GL_SHARE_WITH_CURRENT_CONTEXT, &previous) ||
+        !SDL_GL_SetAttribute(SDL_GL_SHARE_WITH_CURRENT_CONTEXT, 1)) return 0;
+    opened = csb_v22_gl_session_open(session, width, height, profile, palette);
+    if (!SDL_GL_SetAttribute(SDL_GL_SHARE_WITH_CURRENT_CONTEXT, previous)) {
+        csb_v22_gl_session_close(session);
+        return 0;
+    }
+    if (opened) ((CSB_V22_GLSessionState *)session->state)->shared_context = 1;
+    return opened;
+}
+
+int csb_v22_gl_session_shared_supported(const CSB_V22_GLSession *session)
+{
+    const CSB_V22_GLSessionState *state = session
+        ? (const CSB_V22_GLSessionState *)session->state : NULL;
+    return state && state->shared_context && !state->dynamic_scale.enabled;
+}
+
+unsigned int csb_v22_gl_session_draw_shared(
+    CSB_V22_GLSession *session, const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime, const uint8_t palette[16][3],
+    const float projection[16], int *out_quads)
+{
+    CSB_V22_GLSessionState *state = session ? (CSB_V22_GLSessionState *)session->state : NULL;
+    SDL_Window *window = SDL_GL_GetCurrentWindow();
+    SDL_GLContext context = SDL_GL_GetCurrentContext();
+    unsigned int texture = 0;
+    size_t size;
+    GLsync consumed, produced = NULL;
+    int major = 0, minor = 0;
+    const char *version;
+    if (!state || !csb_v22_gl_session_shared_supported(session) ||
+        !window || !context || !out_quads ||
+        !(version = (const char *)glGetString(GL_VERSION)) ||
+        sscanf(version, "%d.%d", &major, &minor) != 2 ||
+        major < 3 || (major == 3 && minor < 3)) return 0;
+    /* SDL has submitted the preceding use of the shared texture. Order
+     * producer writes after those reads without a CPU pixel transfer. */
+    consumed = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!consumed) return 0;
+    glFlush();
+    if (!SDL_GL_MakeCurrent(state->window, state->context)) {
+        glDeleteSync(consumed);
+        return 0;
+    }
+    if (!glIsSync(consumed)) {
+        if (SDL_GL_MakeCurrent(window, context)) glDeleteSync(consumed);
+        return 0;
+    }
+    glWaitSync(consumed, 0, GL_TIMEOUT_IGNORED);
+    glDeleteSync(consumed);
+    size = (size_t)state->width * state->height * 4u;
+    if (!state->rgba) state->rgba = malloc(size);
+    if (state->rgba && csb_v22_gl_viewport_shared_output(&state->viewport, 1) &&
+        csb_v22_gl_viewport_draw(&state->viewport, profile, runtime, palette,
+            projection, state->rgba, size, state->width * 4, out_quads)) {
+        texture = csb_v22_gl_viewport_shared_output(&state->viewport, 0);
+        produced = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+        if (produced) glFlush();
+        else texture = 0;
+    } else {
+        (void)csb_v22_gl_viewport_shared_output(&state->viewport, 0);
+    }
+    if (!SDL_GL_MakeCurrent(window, context)) {
+        /* A failed host restore must not strand the shared fence. */
+        if (produced && SDL_GL_MakeCurrent(state->window, state->context))
+            glDeleteSync(produced);
+        (void)SDL_GL_MakeCurrent(window, context);
+        return 0;
+    }
+    if (produced && !glIsSync(produced)) {
+        if (SDL_GL_MakeCurrent(state->window, state->context)) {
+            glDeleteSync(produced);
+            (void)SDL_GL_MakeCurrent(window, context);
+        }
+        return 0;
+    }
+    if (produced) {
+        glWaitSync(produced, 0, GL_TIMEOUT_IGNORED);
+        glDeleteSync(produced);
+    }
+    return texture;
+}
+
+int csb_v22_gl_session_read_shared(CSB_V22_GLSession *session,
+    unsigned char *rgba, size_t size)
+{
+    CSB_V22_GLSessionState *state = session ? (CSB_V22_GLSessionState *)session->state : NULL;
+    SDL_Window *window = SDL_GL_GetCurrentWindow();
+    SDL_GLContext context = SDL_GL_GetCurrentContext();
+    GLint binding, alignment, pack_buffer, row_length, skip_rows, skip_pixels;
+    unsigned int texture;
+    int ok;
+    if (!state || !rgba || size < (size_t)state->width * state->height * 4u ||
+        !SDL_GL_MakeCurrent(state->window, state->context)) return 0;
+    texture = csb_v22_gl_viewport_shared_output(&state->viewport, 0);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &binding);
+    glGetIntegerv(GL_PACK_ALIGNMENT, &alignment);
+    glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &pack_buffer);
+    glGetIntegerv(GL_PACK_ROW_LENGTH, &row_length);
+    glGetIntegerv(GL_PACK_SKIP_ROWS, &skip_rows);
+    glGetIntegerv(GL_PACK_SKIP_PIXELS, &skip_pixels);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glPixelStorei(GL_PACK_ROW_LENGTH, 0);
+    glPixelStorei(GL_PACK_SKIP_ROWS, 0);
+    glPixelStorei(GL_PACK_SKIP_PIXELS, 0);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    /* This is the private producer context. Clear any earlier errors so
+     * only the read operation determines capture success. */
+    for (int i = 0; i < 16 && glGetError() != GL_NO_ERROR; ++i) {}
+    glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    ok = glGetError() == GL_NO_ERROR;
+    glBindTexture(GL_TEXTURE_2D, (GLuint)binding);
+    glPixelStorei(GL_PACK_ALIGNMENT, alignment);
+    glPixelStorei(GL_PACK_ROW_LENGTH, row_length);
+    glPixelStorei(GL_PACK_SKIP_ROWS, skip_rows);
+    glPixelStorei(GL_PACK_SKIP_PIXELS, skip_pixels);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, (GLuint)pack_buffer);
+    if (!restore_context(window, context, state->window)) return 0;
+    return ok;
 }

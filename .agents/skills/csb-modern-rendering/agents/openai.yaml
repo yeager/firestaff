@@ -1,0 +1,3 @@
+interface:
+  display_name: "CSB Modern Rendering"
+  short_description: "Work on CSB Modern 3D and verify original-media rendering"

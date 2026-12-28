@@ -117,6 +117,7 @@
 #include "csb_v1_boot.h"
 #if defined(FIRESTAFF_CSB_V22_GL)
 #include "m11_csb_v22_present.h"
+#include "m11_csb_v22_wide.h"
 #endif
 #include "csb_native_rest_pointer.h"
 #include "m11_csb_amiga_credits_input.h"
@@ -1732,6 +1733,13 @@ static int m11_map_window_pointer_to_game_source(
     int framebufferX;
     int framebufferY;
 
+#if defined(FIRESTAFF_CSB_V22_GL)
+    if (gameView && gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        gameView->presentationMode == M12_PRESENTATION_V22_MODERN) {
+        int wide = M11_CsbV22Wide_MapPointer(windowX,windowY,outX,outY);
+        if (wide >= 0) return wide;
+    }
+#endif
     if (!gameView || !outX || !outY ||
         !M11_Render_MapWindowToFramebuffer(windowX, windowY,
                                            &framebufferX, &framebufferY)) {
@@ -5892,8 +5900,15 @@ static int m11_present_game_frame_and_publish_startup_capture(
     /* M11_Render_GetPresentedRGBA is populated in the renderer immediately
      * before SDL_RenderPresent.  Do not promote a CSB startup receipt when
      * that actual host buffer is absent, even if SDL still has a window. */
-    presented_rgba = M11_Render_GetPresentedRGBA(&presented_width,
-                                                  &presented_height);
+    /* Modern CSB shared frames resolve on demand. Startup receipts and
+     * V2.0 filtering do not apply to this path. An opted-in evidence capture
+     * still requests the exact CPU composite before it is consumed. */
+    if (!M11_Render_HasSharedGLPresentation() ||
+        (getenv("FIRESTAFF_CSB_PRESENTED_CAPTURE_DIR") &&
+         getenv("FIRESTAFF_CSB_PRESENTED_CAPTURE_DIR")[0])) {
+        presented_rgba = M11_Render_GetPresentedRGBA(&presented_width,
+                                                      &presented_height);
+    }
     if (!m11_present_csb_v20_rgba_filter_if_enabled(gameView,
                                                     &presented_rgba,
                                                     &presented_width,

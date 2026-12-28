@@ -35,11 +35,12 @@ extern "C" {
 #define CSB_FMTOWNS_GRAPHICS_EN_EXPECTED_SIZE 402274u
 #define CSB_FMTOWNS_GRAPHICS_JP_EXPECTED_SIZE 402676u
 
-/* ACTIDRAW.C G0498 (MEDIA609): F0386 maps only source color 11
- * to cyan 4. Every other source color becomes black. */
+/* ACTIDRAW.C F0386/G0498 turns the icon backdrop cyan. In the
+ * decoded F31 GRAPHICS.DAT raster, that backdrop is index 12.
+ * The C201 crop in F31J matches the original display at this index. */
 static inline uint8_t csb_v1_fmtowns_action_icon_color(uint8_t source)
 {
-    return source == 11u ? 4u : 0u;
+    return source == 12u ? 4u : 0u;
 }
 
 #define CSB_FMTOWNS_CDDA_TRACK_COUNT          30u

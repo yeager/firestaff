@@ -10,16 +10,22 @@
 #include "csb_v22_draw_packet.h"
 #include "csb_v22_actor_packet.h"
 #include "csb_v22_fmtowns_material.h"
+#include "csb_v1_fmtowns_graphics_dat.h"
+#include "csb_v1_inscription_presentation.h"
 #include "csb_v22_fmtowns_mummy_material.h"
 #include "csb_v22_gl_renderer.h"
 #include "csb_v22_gl_viewport.h"
+#include "csb_v22_source_horizontal.h"
 #include "csb_v22_gl_session.h"
 #include "csb_v22_gl_frame_bridge.h"
+#include "csb_v22_source_projection.h"
 #include "csb_v22_viewport_composite.h"
 #include "csb_v22_live_material_f31.h"
 #include "csb_v22_live_scene_pc34.h"
 #include "csb_v22_source_environment.h"
 #include "csb_v22_mummy_mesh.h"
+#include "csb_v22_shared_creature.h"
+#include "csb_v22_tripo_golem.h"
 #include "csb_v22_bob_creature.h"
 #include "csb_v22_mummy_aspect_pc34.h"
 #include "csb_v22_scene_things_pc34.h"
@@ -33,6 +39,107 @@
 #include <string.h>
 
 enum { WIDTH = 640, HEIGHT = 400 };
+
+/* Compare the real source viewport rendered through the shared session
+ * with the existing CPU readback and SDL's OpenGL texture consumer. */
+static int check_shared_output(CSB_V1_BootProfile *profile,
+    CSB_V1_RuntimeProfile *runtime, const uint8_t palette[16][3])
+{
+    enum { W = 448, H = 272 };
+    CSB_V22_GLSession session = {0};
+    SDL_Window *window = NULL;
+    SDL_Renderer *renderer = NULL;
+    SDL_Texture *texture = NULL;
+    SDL_Surface *surface = NULL, *converted = NULL;
+    SDL_PropertiesID props = 0;
+    uint8_t *cpu = malloc(W * H * 4u), *gpu = malloc(W * H * 4u);
+    float projection[16];
+    unsigned int name;
+    GLuint sentinel = 0;
+    GLint active = 0, binding = 0, after = 0;
+    SDL_GLContext host_context = NULL;
+    int quads = 0, ok = 0, differences = 0;
+    if (!cpu || !gpu) goto done;
+    if (!(window = SDL_CreateWindow("CSB shared output test", W, H, SDL_WINDOW_HIDDEN)) ||
+        !(renderer = SDL_CreateRenderer(window, "opengl"))) {
+        ok = 77;
+        goto done;
+    }
+    if (!SDL_RenderClear(renderer) || !SDL_FlushRenderer(renderer) ||
+        SDL_GL_GetCurrentWindow() != window || !SDL_GL_GetCurrentContext()) goto done;
+    host_context = SDL_GL_GetCurrentContext();
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &binding);
+    glGenTextures(1, &sentinel);
+    glBindTexture(GL_TEXTURE_2D, sentinel);
+    int opened = csb_v22_gl_session_open_shared(&session, W, H, profile, palette);
+    if (!opened || !csb_v22_gl_session_shared_supported(&session) ||
+        !csb_v22_gl_frame_bridge_projection(W, H, projection) ||
+        !csb_v22_gl_session_draw_transient(&session, profile, runtime, palette,
+                                           projection, cpu, W * H * 4u, W * 4, &quads) ||
+        !(name = csb_v22_gl_session_draw_shared(&session, profile, runtime, palette,
+                                               projection, &quads)) ||
+        !csb_v22_gl_session_read_shared(&session, gpu, W * H * 4u) ||
+        memcmp(cpu, gpu, W * H * 4u)) goto done;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &after);
+    if (SDL_GL_GetCurrentContext() != host_context || after != (GLint)sentinel) goto done;
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &after);
+    if (after != active) goto done;
+    /* Force the original D0C open teleporter. Shared output must reject
+     * the CPU-only post overlay and the CPU session must still draw it. */
+    {
+        CSB_V1_DungeonData *dungeon = runtime->dungeon_handle;
+        int level = runtime->current_level;
+        int offset = dungeon->level_offsets[level] +
+            runtime->party_x * dungeon->level_heights[level] + runtime->party_y;
+        if (offset < 0 || offset >= dungeon->raw_size) goto done;
+        uint8_t original = dungeon->raw_data[offset];
+        dungeon->raw_data[offset] = 0xacu;
+        unsigned int rejected = csb_v22_gl_session_draw_shared(
+            &session, profile, runtime, palette, projection, &quads);
+        int fallback = csb_v22_gl_session_draw_transient(&session, profile, runtime,
+            palette, projection, gpu, W * H * 4u, W * 4, &quads);
+        dungeon->raw_data[offset] = original;
+        if (rejected || !fallback || !memcmp(cpu, gpu, W * H * 4u)) goto done;
+        name = csb_v22_gl_session_draw_shared(&session, profile, runtime,
+                                               palette, projection, &quads);
+        if (!name) goto done;
+    }
+    props = SDL_CreateProperties();
+    if (!props ||
+        !SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_RGBA32) ||
+        !SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_ACCESS_NUMBER, SDL_TEXTUREACCESS_STATIC) ||
+        !SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, W) ||
+        !SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, H) ||
+        !SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_OPENGL_TEXTURE_NUMBER, name) ||
+        !(texture = SDL_CreateTextureWithProperties(renderer, props)) ||
+        !SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE) ||
+        !SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST) ||
+        !SDL_RenderClear(renderer) || !SDL_RenderTexture(renderer, texture, NULL, NULL) ||
+        !SDL_FlushRenderer(renderer) || !(surface = SDL_RenderReadPixels(renderer, NULL)) ||
+        !(converted = SDL_ConvertSurface(surface, SDL_PIXELFORMAT_RGBA32)) ||
+        converted->w != W || converted->h != H) goto done;
+    for (int y = 0; y < H; ++y)
+        for (int x = 0; x < W * 4; ++x)
+            differences += ((uint8_t *)converted->pixels)[y * converted->pitch + x] != cpu[y * W * 4 + x];
+    printf("CSB shared output: source viewport and SDL texture differing bytes=%d/%d\n",
+           differences, W * H * 4);
+    ok = differences == 0;
+done:
+    if (converted) SDL_DestroySurface(converted);
+    if (surface) SDL_DestroySurface(surface);
+    if (texture) SDL_DestroyTexture(texture);
+    if (props) SDL_DestroyProperties(props);
+    csb_v22_gl_session_close(&session);
+    if (sentinel) {
+        glBindTexture(GL_TEXTURE_2D, (GLuint)binding);
+        glDeleteTextures(1, &sentinel);
+    }
+    if (renderer) SDL_DestroyRenderer(renderer);
+    if (window) SDL_DestroyWindow(window);
+    free(cpu); free(gpu);
+    return ok;
+}
 
 static int square(void *context, int level, int x, int y)
 {
@@ -222,13 +329,15 @@ static int check_mirrored_normal(
     const float projection[16], const float *environment,
     uint8_t *first, uint8_t *second, size_t output_size)
 {
+    /* Keep both UV orientations in a uniform atlas region. The door
+     * rectangles override the test normals with their own materials. */
     static const float corners[6][5] = {
-        {-0.6f, 0.0f, -2.0f, 0.1f, 0.9f},
-        { 0.6f, 0.0f, -2.0f, 0.9f, 0.9f},
-        { 0.6f, 1.0f, -2.0f, 0.9f, 0.1f},
-        {-0.6f, 0.0f, -2.0f, 0.1f, 0.9f},
-        { 0.6f, 1.0f, -2.0f, 0.9f, 0.1f},
-        {-0.6f, 1.0f, -2.0f, 0.1f, 0.1f}
+        {-0.6f, 0.0f, -2.0f, 0.42f, 0.91f},
+        { 0.6f, 0.0f, -2.0f, 0.58f, 0.91f},
+        { 0.6f, 1.0f, -2.0f, 0.58f, 0.75f},
+        {-0.6f, 0.0f, -2.0f, 0.42f, 0.91f},
+        { 0.6f, 1.0f, -2.0f, 0.58f, 0.75f},
+        {-0.6f, 1.0f, -2.0f, 0.42f, 0.75f}
     };
     CSB_V22_DrawPacket *packet = calloc(1, sizeof(*packet));
     uint8_t *albedo = malloc(CSB_V22_F31_ATLAS_RGBA_BYTES);
@@ -287,6 +396,240 @@ static int compare_milliseconds(const void *left, const void *right)
     double a = *(const double *)left;
     double b = *(const double *)right;
     return (a > b) - (a < b);
+}
+
+/* Optional large-output test using the same original-media scene. Render
+ * at half scene resolution to bound the cost while retaining 7680 x 2160
+ * display output. This is separate from the small default smoke test. */
+static int check_wide_extent(const CSB_V22_DrawPacket *packet,
+    const CSB_V22_LiveMaterialF31 *material, const float *environment)
+{
+    const int width = 7680, height = 2160, stride = width * 4;
+    const size_t size = (size_t)stride * height;
+    CSB_V22_GLRenderer renderer = {0};
+    uint8_t *pixels = (uint8_t *)malloc(size + 16);
+    float projection[16];
+    int ok = pixels && csb_v22_gl_frame_bridge_projection(width, height, projection) &&
+        csb_v22_gl_renderer_create_scaled(&renderer, width, height, 0.5f,
+            material->albedo_rgba, sizeof(material->albedo_rgba),
+            material->detail_rgba, sizeof(material->detail_rgba),
+            environment, CSB_V22_ENV_FLOATS);
+    if (ok) {
+        size_t distinct = 0;
+        memset(pixels, 0x5a, size + 16);
+        ok = csb_v22_gl_renderer_draw(&renderer, packet, projection, pixels, size, stride);
+        for (size_t i = 4; i < size; i += 4)
+            distinct += memcmp(pixels, pixels + i, 3) != 0;
+        for (size_t i = size; i < size + 16; ++i) ok &= pixels[i] == 0x5a;
+        ok &= distinct > 100;
+    }
+    csb_v22_gl_renderer_destroy(&renderer);
+    free(pixels);
+    if (ok) puts("CSB original scene: 7680x2160 output at 0.5 scene scale, readback bounded");
+    return ok;
+}
+
+/* Use the original-media scene as a controlled reflector. Removing its
+ * vertical quads isolates reflected scene geometry on otherwise identical
+ * visible floor pixels. No water is added to the live scene. */
+static int check_planar_reflection(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_DrawPacket *packet, const float projection[16],
+    uint8_t *full_off, uint8_t *full_on, uint8_t *floor_off, size_t size)
+{
+    CSB_V22_DrawPacket *floor = calloc(1, sizeof(*floor));
+    uint8_t *floor_on = malloc(size);
+    GLint active, binding, after_active, after_binding;
+    GLuint sentinel = 0;
+    size_t floor_pixels = 0, reflected_pixels = 0;
+    int ok = 0;
+    if (!floor || !floor_on) goto done;
+    for (int v = 0; v + 5 < packet->vertex_count; v += 6) {
+        const float *p = packet->vertices + v * CSB_V22_DRAW_VERTEX_FLOATS;
+        if (fabsf(p[1]) < 0.002f && p[6] > 0.95f) {
+            memcpy(floor->vertices + floor->vertex_count * CSB_V22_DRAW_VERTEX_FLOATS,
+                   p, 6 * CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float));
+            floor->vertex_count += 6;
+        }
+    }
+    if (!floor->vertex_count) goto done;
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
+    glActiveTexture(GL_TEXTURE9);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &binding);
+    glGenTextures(1, &sentinel);
+    glBindTexture(GL_TEXTURE_2D, sentinel);
+    if (!csb_v22_gl_renderer_set_planar_reflection(renderer, 0.0f, 0.0f) ||
+        csb_v22_gl_renderer_set_planar_reflection(renderer, NAN, 1.0f) ||
+        csb_v22_gl_renderer_set_planar_reflection(renderer, 0.0f, 1.01f) ||
+        !csb_v22_gl_renderer_draw(renderer, packet, projection, full_off, size, WIDTH*4) ||
+        !csb_v22_gl_renderer_draw(renderer, floor, projection, floor_off, size, WIDTH*4) ||
+        !csb_v22_gl_renderer_set_planar_reflection(renderer, 0.0f, 1.0f) ||
+        !csb_v22_gl_renderer_draw(renderer, packet, projection, full_on, size, WIDTH*4) ||
+        !csb_v22_gl_renderer_draw(renderer, floor, projection, floor_on, size, WIDTH*4))
+        goto restore;
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &after_active);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &after_binding);
+    if (after_active != GL_TEXTURE9 || (GLuint)after_binding != sentinel ||
+        glGetError() != GL_NO_ERROR) goto restore;
+    for (size_t p = 0; p < size; p += 4) {
+        if (memcmp(full_off+p, floor_off+p, 3) == 0 &&
+            memcmp(floor_off+p, "\x00\x00\x00", 3) != 0) {
+            ++floor_pixels;
+            if (memcmp(full_on+p, floor_on+p, 3) != 0 &&
+                memcmp(full_on+p, full_off+p, 3) != 0) ++reflected_pixels;
+        }
+    }
+    /* The owner supplies phase. Zero amplitude must preserve the flat
+     * reflection, and a repeated phase must produce identical output. */
+    if (csb_v22_gl_renderer_set_planar_ripples(renderer, NAN, 0.0f) ||
+        csb_v22_gl_renderer_set_planar_ripples(renderer, 0.011f, 0.0f) ||
+        csb_v22_gl_renderer_set_planar_ripples(renderer, 0.0f, NAN) ||
+        !csb_v22_gl_renderer_set_planar_ripples(renderer, 0.0f, 1.0f) ||
+        !csb_v22_gl_renderer_draw(renderer, packet, projection, floor_on, size, WIDTH*4) ||
+        memcmp(full_on, floor_on, size) != 0 ||
+        !csb_v22_gl_renderer_set_planar_ripples(renderer, 0.008f, 0.0f) ||
+        !csb_v22_gl_renderer_draw(renderer, packet, projection, floor_on, size, WIDTH*4) ||
+        memcmp(full_on, floor_on, size) == 0 ||
+        !csb_v22_gl_renderer_set_planar_ripples(renderer, 0.008f, 1.0f) ||
+        !csb_v22_gl_renderer_draw(renderer, packet, projection, floor_off, size, WIDTH*4) ||
+        memcmp(floor_on, floor_off, size) == 0 ||
+        !csb_v22_gl_renderer_draw(renderer, packet, projection, floor_on, size, WIDTH*4) ||
+        memcmp(floor_on, floor_off, size) != 0) goto restore;
+    if (!csb_v22_gl_renderer_set_planar_reflection(renderer, 0.0f, 0.0f) ||
+        !csb_v22_gl_renderer_draw(renderer, packet, projection, floor_on, size, WIDTH*4) ||
+        memcmp(full_off, floor_on, size) != 0) goto restore;
+    csb_v22_gl_renderer_set_planar_ripples(renderer, 0.0f, 0.0f);
+    printf("CSB planar reflection: floor_quads=%d comparable=%zu reflected=%zu ripple=deterministic restored=exact\n",
+           floor->vertex_count/6, floor_pixels, reflected_pixels);
+    ok = reflected_pixels > 100;
+restore:
+    csb_v22_gl_renderer_set_planar_ripples(renderer, 0.0f, 0.0f);
+    csb_v22_gl_renderer_set_planar_reflection(renderer, 0.0f, 0.0f);
+    glActiveTexture(GL_TEXTURE9);
+    glBindTexture(GL_TEXTURE_2D, (GLuint)binding);
+    glDeleteTextures(1, &sentinel);
+    glActiveTexture((GLenum)active);
+done:
+    free(floor_on);
+    free(floor);
+    return ok;
+}
+
+static int check_rockpile_attack(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_DrawPacket *scene, const float projection[16],
+    const uint8_t palette[16][3], const uint8_t *graphics, size_t graphics_size,
+    uint8_t *front_frame, uint8_t *attack_frame, size_t size)
+{
+    uint8_t indexed[160*112], *front = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
+    uint8_t *attack = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
+    uint8_t *detail = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
+    size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
+    float *vertices = malloc(capacity * sizeof(float));
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    CSB_V22_ActorPacket packet = {0};
+    CSB_V22_GLActorDraw actor = {0};
+    unsigned colors[16] = {0};
+    int count, ok = 0, stage = 0;
+    if (!front || !attack || !detail || !vertices ||
+        !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size, 606,
+            indexed, sizeof(indexed), &receipt)) goto done;
+    stage = 1;
+    for (size_t i = 0; i < receipt.pixel_count; ++i) {
+        if (indexed[i] >= 16) goto done;
+        ++colors[indexed[i]];
+    }
+    if (!colors[8] || !colors[15] ||
+        !csb_v22_shared_creature_texture(7, palette, front,
+                                         CSB_V22_SHARED_TEXTURE_BYTES) ||
+        !csb_v22_rockpile_attack_texture(palette, attack,
+                                          CSB_V22_SHARED_TEXTURE_BYTES) ||
+        !csb_v22_rockpile_detail(detail, CSB_V22_SHARED_TEXTURE_BYTES) ||
+        !csb_v22_shared_creature_build(7, 0, 1, vertices, capacity, &count))
+        goto done;
+    stage = 2;
+    for (int i = 0; i < count; ++i) vertices[i*8+2] -= 0.9f;
+    packet.vertex_count = count;
+    packet.extended_vertices = vertices;
+    actor.packet = &packet;
+    actor.rgba = front;
+    actor.rgba_size = CSB_V22_SHARED_TEXTURE_BYTES;
+    actor.width = CSB_V22_SHARED_TEXTURE_WIDTH;
+    actor.height = CSB_V22_SHARED_TEXTURE_HEIGHT;
+    if (!csb_v22_gl_renderer_draw_with_actors(renderer, scene, &actor, 1,
+            projection, front_frame, size, WIDTH*4)) goto done;
+    actor.rgba = attack;
+    actor.emissive_bands = 1u << 3;
+    actor.emissive_strength = 0.6f;
+    if (!csb_v22_gl_renderer_draw_with_actors(renderer, scene, &actor, 1,
+            projection, attack_frame, size, WIDTH*4)) goto done;
+    stage = 3;
+    size_t changed = 0;
+    for (size_t i = 0; i < size; i += 4)
+        changed += memcmp(front_frame+i, attack_frame+i, 3) != 0;
+    if (changed < 100) goto done;
+    actor.detail_rgba = detail;
+    actor.detail_size = CSB_V22_SHARED_TEXTURE_BYTES;
+    if (!csb_v22_gl_renderer_draw_with_actors(renderer, scene, &actor, 1,
+            projection, front_frame, size, WIDTH*4)) goto done;
+    size_t detail_changed = 0;
+    for (size_t i = 0; i < size; i += 4)
+        detail_changed += memcmp(front_frame+i, attack_frame+i, 3) != 0;
+    if (detail_changed < 100) goto done;
+    printf("CSB Rockpile G606: red=%u white=%u attack_material_pixels=%zu detail_pixels=%zu\n",
+           colors[8], colors[15], changed, detail_changed);
+    ok = 1;
+done:
+    if (!ok) fprintf(stderr, "Rockpile check failed at %d colors=%u/%u\n",
+                     stage, colors[8], colors[15]);
+    free(vertices); free(detail); free(attack); free(front);
+    return ok;
+}
+
+static int check_golem_index(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_DrawPacket *scene, const float projection[16],
+    const uint8_t palette[16][3], uint8_t *plain, uint8_t *indexed,
+    uint8_t *fallback, size_t size)
+{
+    int count = csb_v22_tripo_golem_vertex_count(), unique, ok = 0;
+    size_t floats = (size_t)count * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+    float *local = malloc(floats * sizeof(float)), *world = malloc(floats * sizeof(float));
+    uint16_t *indices = malloc((size_t)count * sizeof(*indices));
+    uint16_t *reps = malloc((size_t)count * sizeof(*reps));
+    uint8_t *color = malloc(CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES);
+    CSB_V22_ActorPacket packet = {0};
+    CSB_V22_GLActorDraw actor = {0};
+    if (!local || !world || !indices || !reps || !color) goto done;
+    unique = csb_v22_tripo_golem_index_map(indices, reps, (size_t)count);
+    if (!unique || !csb_v22_tripo_golem_build(0, 0, local, floats) ||
+        !csb_v22_tripo_golem_place(local, count, 0.0f, -1.5f, world, floats) ||
+        !csb_v22_tripo_golem_texture(palette, color, CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES))
+        goto done;
+    packet.vertex_count = count;
+    packet.extended_vertices = world;
+    actor.packet = &packet;
+    actor.rgba = color;
+    actor.rgba_size = CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES;
+    actor.width = CSB_V22_TRIPO_GOLEM_TEXTURE_WIDTH;
+    actor.height = CSB_V22_TRIPO_GOLEM_TEXTURE_HEIGHT;
+    actor.detail_rgba = csb_v22_tripo_golem_pbr();
+    actor.detail_size = CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES;
+    if (!csb_v22_gl_renderer_draw_with_actors(renderer, scene, &actor, 1,
+                                             projection, plain, size, WIDTH*4)) goto done;
+    actor.indices = indices;
+    actor.representatives = reps;
+    actor.indexed_vertex_count = unique;
+    if (!csb_v22_gl_renderer_draw_with_actors(renderer, scene, &actor, 1,
+                                             projection, indexed, size, WIDTH*4) ||
+        memcmp(plain, indexed, size)) goto done;
+    indices[0] = (uint16_t)unique;
+    if (!csb_v22_gl_renderer_draw_with_actors(renderer, scene, &actor, 1,
+                                             projection, fallback, size, WIDTH*4) ||
+        memcmp(plain, fallback, size)) goto done;
+    printf("CSB Golem indexed GL: %d -> %d vertices, exact=1 invalid_map=fallback\n",
+           count, unique);
+    ok = 1;
+done:
+    free(color); free(reps); free(indices); free(world); free(local);
+    return ok;
 }
 
 static int check_scene_scale(const CSB_V22_DrawPacket *packet,
@@ -518,11 +861,17 @@ int main(int argc, char **argv)
                        strcmp(argv[4], "--bench-bridge") == 0;
     int bench_palette = argc == 5 &&
                         strcmp(argv[4], "--bench-palette") == 0;
-    int ok = 0;
+    int ok = 0, skipped = 0;
     if (argc < 4 || argc > 13) {
         fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-crowded | --bench-ghost | --bench-skeleton | --all-floor | --bench-temporal | --bench-motion | --bench-bridge | --bench-palette | --bench-readback | --check-live-scale]\n",
               stderr);
         return 2;
+    }
+    /* Missing local media is a CTest skip, never a parity pass. */
+    for (int i = 1; i <= 3; ++i) {
+        FILE *media = fopen(argv[i], "rb");
+        if (!media) return 77;
+        fclose(media);
     }
     memset(&dungeon, 0, sizeof(dungeon));
     graphics = read_bounded(argv[2], &graphics_size);
@@ -561,28 +910,160 @@ int main(int argc, char **argv)
     runtime->party_dir = 3;
     if (!build_packet(runtime, material, &packet, &quads) || quads != 79)
         goto cleanup;
-    if (!SDL_Init(SDL_INIT_VIDEO)) goto cleanup;
+    if (!SDL_Init(SDL_INIT_VIDEO)) { skipped = 1; goto cleanup; }
+    if (argc == 5 && strcmp(argv[4], "--check-shared-output") == 0) {
+        profile->variant_id = strstr(argv[3], "CHTWJ") ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
+        SDL_unsetenv_unsafe("FIRESTAFF_CSB_RENDER_SCALE");
+        SDL_setenv_unsafe("FIRESTAFF_CSB_DYNAMIC_SCALE", "1", 1);
+        if (csb_v22_gl_session_shared_extent_supported(1280, 720) ||
+            !csb_v22_gl_session_shared_extent_supported(448, 272) ||
+            csb_v22_gl_session_shared_extent_supported(0, 0)) goto cleanup;
+        SDL_setenv_unsafe("FIRESTAFF_CSB_DYNAMIC_SCALE", "0", 1);
+        if (!csb_v22_gl_session_shared_extent_supported(1280, 720)) goto cleanup;
+        ok = check_shared_output(profile, runtime, initial_palette);
+        if (ok == 77) { skipped = 1; ok = 0; }
+        goto cleanup;
+    }
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
                         SDL_GL_CONTEXT_PROFILE_CORE);
     window = SDL_CreateWindow("CSB V2.2 runtime GL probe", WIDTH, HEIGHT,
                               SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
-    if (!window || !(context = SDL_GL_CreateContext(window))) goto cleanup;
+    if (!window || !(context = SDL_GL_CreateContext(window))) {
+        skipped = 1; goto cleanup;
+    }
     if (!csb_v22_gl_renderer_create(
             &renderer, WIDTH, HEIGHT, material->albedo_rgba,
             sizeof(material->albedo_rgba), material->detail_rgba,
             sizeof(material->detail_rgba), environment,
             CSB_V22_ENV_FLOATS) ||
         !csb_v22_gl_renderer_set_exposure(&renderer, 1.0f)) goto cleanup;
-    if (!csb_v22_gl_frame_bridge_projection(WIDTH, HEIGHT, view_projection) ||
-        view_projection[0] != (float)HEIGHT / WIDTH ||
-        view_projection[5] != 1.0f || view_projection[11] != -1.0f ||
-        0.5f * view_projection[5] + view_projection[13] != 0.0f ||
-        view_projection[10] >= -1.0f || view_projection[14] >= 0.0f ||
+    {
+        float eye[3];
+        if (!csb_v22_gl_frame_bridge_projection(WIDTH, HEIGHT, view_projection) ||
+        !csb_v22_projection_eye(view_projection, eye) ||
+        fabsf(eye[0]) > 0.0001f ||
+        fabsf(eye[1] - CSB_V22_PROJECTION_EYE_Y) > 0.0001f ||
+        fabsf(eye[2] - (float)CSB_V22_PROJECTION_EYE_Z_NUM /
+                            CSB_V22_PROJECTION_EYE_Z_DEN) > 0.0001f ||
+        view_projection[10] >= 0.0f || view_projection[14] <= 0.0f ||
         csb_v22_gl_frame_bridge_projection(0, HEIGHT, view_projection) ||
         csb_v22_gl_frame_bridge_projection(WIDTH, 0, view_projection) ||
         csb_v22_gl_frame_bridge_projection(WIDTH, HEIGHT, NULL)) goto cleanup;
+    }
+    if (argc == 5 && strcmp(argv[4], "--check-shared-source-luma") == 0) {
+        const char *maps = getenv("FIRESTAFF_CSB_PBR_TEST_DIR");
+        uint8_t dark_palette[256][3];
+        int tx = -1, ty = -1;
+        size_t bright_sum = 0, dark_sum = 0;
+        if (!maps || !maps[0]) { skipped = 1; goto cleanup; }
+        if (!csb_v22_fmtowns_base_palette_rgb6(executable, executable_size, 5,
+                                                dark_palette) ||
+            !csb_v22_live_material_build_f31(profile,
+                (const uint8_t (*)[3])dark_palette, &recolored)) goto cleanup;
+        /* Select a source white wall texel which becomes gray in row five.
+         * Constant UV and vertical normals isolate the palette response. */
+        for (int r = 0; r < 3 && tx < 0; ++r) {
+            const CSB_V22_AtlasRect *a = &material->rects[r];
+            int x0 = (int)lroundf(a->u0 * 512 - 0.5f);
+            int y0 = (int)lroundf(a->v0 * 512 - 0.5f);
+            for (int y = y0; y < y0 + a->height && tx < 0; ++y)
+                for (int x = x0; x < x0 + a->width; ++x) {
+                    size_t k = ((size_t)y * 512 + x) * 4;
+                    const uint8_t *b = material->albedo_rgba + k;
+                    const uint8_t *d = recolored->albedo_rgba + k;
+                    if (b[0] == 255 && b[1] == 255 && b[2] == 255 &&
+                        b[3] == 255 && d[0] == d[1] && d[1] == d[2] &&
+                        d[0] > 0 && d[0] < 128) {
+                        tx = x; ty = y; break;
+                    }
+                }
+        }
+        if (tx < 0) goto cleanup;
+        for (int v = 0; v < packet.vertex_count; ++v) {
+            packet.vertices[v*8+3] = (tx + 0.5f) / 512.0f;
+            packet.vertices[v*8+4] = (ty + 0.5f) / 512.0f;
+            packet.vertices[v*8+5] = 0.0f;
+            packet.vertices[v*8+6] = 0.0f;
+            packet.vertices[v*8+7] = 1.0f;
+        }
+        if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                saved, pixels, WIDTH*4) ||
+            !csb_v22_gl_renderer_load_shared_dungeon(&renderer, maps, material->rects) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                first, pixels, WIDTH*4) ||
+            !csb_v22_gl_renderer_update_materials(&renderer, recolored->albedo_rgba,
+                sizeof(recolored->albedo_rgba), recolored->detail_rgba,
+                sizeof(recolored->detail_rgba), environment, CSB_V22_ENV_FLOATS) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                second, pixels, WIDTH*4)) goto cleanup;
+        for (size_t k = 0; k < pixels; k += 4) {
+            bright_sum += first[k] + first[k+1] + first[k+2];
+            dark_sum += second[k] + second[k+1] + second[k+2];
+        }
+        if (dark_sum >= bright_sum ||
+            !csb_v22_gl_renderer_update_materials(&renderer, material->albedo_rgba,
+                sizeof(material->albedo_rgba), material->detail_rgba,
+                sizeof(material->detail_rgba), environment, CSB_V22_ENV_FLOATS))
+            goto cleanup;
+        csb_v22_gl_renderer_unload_shared_dungeon(&renderer);
+        if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                second, pixels, WIDTH*4) || memcmp(saved, second, pixels)) goto cleanup;
+        printf("CSB shared source luminance: bright=%zu dark=%zu fallback=exact\n",
+               bright_sum, dark_sum);
+        ok = 1;
+        goto cleanup;
+    }
+    if (argc == 5 && strcmp(argv[4], "--check-dungeon-background") == 0) {
+        /* Project the original-media scene outside the viewport so the
+         * clear color can be checked independently of scene materials. */
+        const float outside[16] = {
+            0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 4, 0, 0, 1
+        };
+        size_t dark = 0, changed = 0;
+        if (!csb_v22_gl_renderer_draw(&renderer, &packet, outside,
+                                      first, pixels, WIDTH*4) ||
+            !csb_v22_gl_renderer_set_background(&renderer, 0, 0, 0) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet, outside,
+                                      second, pixels, WIDTH*4) ||
+            csb_v22_gl_renderer_set_background(&renderer, -1, 0, 0) ||
+            csb_v22_gl_renderer_set_background(&renderer, NAN, 0, 0))
+            goto cleanup;
+        for (size_t p = 0; p < pixels; p += 4) {
+            dark += second[p] == 0 && second[p+1] == 0 && second[p+2] == 0;
+            changed += memcmp(first+p, second+p, 3) != 0;
+        }
+        if (dark != pixels/4 || changed != pixels/4 ||
+            !csb_v22_gl_renderer_set_background(&renderer, 0.02f, 0.03f, 0.05f) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet, outside,
+                                      second, pixels, WIDTH*4) ||
+            memcmp(first, second, pixels) != 0) goto cleanup;
+        printf("CSB dungeon background: black=%zu changed=%zu restored=yes\n",
+               dark, changed);
+        ok = 1;
+        goto cleanup;
+    }
+    if (argc == 5 && strcmp(argv[4], "--check-rockpile-attack") == 0) {
+        ok = check_rockpile_attack(&renderer, &packet, view_projection, palette,
+            graphics, graphics_size, first, second, pixels);
+        goto cleanup;
+    }
+    if (argc == 5 && strcmp(argv[4], "--check-golem-index") == 0) {
+        ok = check_golem_index(&renderer, &packet, view_projection, palette,
+                               first, second, saved, pixels);
+        goto cleanup;
+    }
+    if (argc == 5 && strcmp(argv[4], "--check-planar-reflection") == 0) {
+        ok = check_planar_reflection(&renderer, &packet, view_projection,
+                                     first, second, saved, pixels);
+        goto cleanup;
+    }
+    if (argc == 5 && strcmp(argv[4], "--check-wide-extent") == 0) {
+        ok = check_wide_extent(&packet, material, environment);
+        goto cleanup;
+    }
     if (argc == 5 && strcmp(argv[4], "--bench-scene-scale") == 0) {
         ok = bench_scene_scale(&packet, material, environment);
         goto cleanup;
@@ -595,6 +1076,39 @@ int main(int argc, char **argv)
                                    first, pixels, WIDTH*4) ||
         !check_scene_scale(&packet, material, environment, view_projection,
                            first, second, saved, pixels)) goto cleanup;
+    if (argc == 5 && strcmp(argv[4], "--check-source-light") == 0) {
+        uint8_t old_row = runtime->dungeon_view_palette_index;
+        size_t changed = 0;
+        /* Hold the RGB6 palette constant to isolate the Modern specular
+         * modulation driven by the source-owned F0337 row. */
+        if (!csb_v22_gl_viewport_open(&viewport, WIDTH, HEIGHT, profile, initial_palette))
+            goto cleanup;
+        runtime->dungeon_view_palette_index = 0;
+        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH*4, &viewport_quads)) {
+            runtime->dungeon_view_palette_index = old_row;
+            goto cleanup;
+        }
+        runtime->dungeon_view_palette_index = 5;
+        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
+                view_projection, second, pixels, WIDTH*4, &viewport_quads)) {
+            runtime->dungeon_view_palette_index = old_row;
+            goto cleanup;
+        }
+        for (size_t p = 0; p < pixels; p += 4)
+            changed += memcmp(first+p, second+p, 3) != 0;
+        runtime->dungeon_view_palette_index = 0;
+        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
+                view_projection, second, pixels, WIDTH*4, &viewport_quads)) {
+            runtime->dungeon_view_palette_index = old_row;
+            goto cleanup;
+        }
+        runtime->dungeon_view_palette_index = old_row;
+        if (!changed || memcmp(first, second, pixels) != 0) goto cleanup;
+        printf("CSB source light: changed=%zu restored=yes\n", changed);
+        ok = 1;
+        goto cleanup;
+    }
     if (argc == 5 && strcmp(argv[4], "--check-live-scale") == 0) {
         SDL_setenv_unsafe("FIRESTAFF_CSB_RENDER_SCALE", "1", 1);
         if (!csb_v22_gl_viewport_open(&viewport, WIDTH, HEIGHT, profile, initial_palette) ||
@@ -628,6 +1142,19 @@ int main(int argc, char **argv)
                                        second, pixels, WIDTH * 4)) goto cleanup;
         for (size_t p = 0; p < pixels; p += 4)
             scaled_pixels += memcmp(first + p, second + p, 3) != 0;
+        {
+            size_t contact_pixels = 0;
+            if (!csb_v22_gl_renderer_set_contact_occlusion(&renderer, 0.0f) ||
+                !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                           saved, pixels, WIDTH * 4)) goto cleanup;
+            for (size_t p = 0; p < pixels; p += 4)
+                contact_pixels += memcmp(second + p, saved + p, 3) != 0;
+            if (contact_pixels < 100 ||
+                !csb_v22_gl_renderer_set_contact_occlusion(&renderer, 0.3f) ||
+                !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                           saved, pixels, WIDTH * 4) ||
+                memcmp(second, saved, pixels) != 0) goto cleanup;
+        }
         if (scaled_pixels < 100 ||
             !csb_v22_gl_renderer_set_scene_scale(&renderer, 1.0f) ||
             !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
@@ -1318,6 +1845,44 @@ int main(int argc, char **argv)
                 memcmp(actor_first, actor_second, pixels) == 0;
         }
         if (actor_ok) {
+            CSB_V22_GLRenderer fresh = {0};
+            size_t changed = 0;
+            int drawn = csb_v22_gl_renderer_create(
+                &fresh, WIDTH, HEIGHT, material->albedo_rgba,
+                sizeof(material->albedo_rgba), material->detail_rgba,
+                sizeof(material->detail_rgba), environment, CSB_V22_ENV_FLOATS);
+            if (drawn) {
+                drawn = !csb_v22_gl_renderer_set_depth_of_field(&fresh, NAN) &&
+                    !csb_v22_gl_renderer_set_depth_of_field(&fresh, -0.01f) &&
+                    !csb_v22_gl_renderer_set_depth_of_field(&fresh, 1.01f) &&
+                    csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                        &couatl_draw, 1, view_projection, actor_first, pixels,
+                        WIDTH * 4) &&
+                    csb_v22_gl_renderer_set_depth_of_field(&fresh, 0.65f) &&
+                    csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                        &couatl_draw, 1, view_projection, actor_second, pixels,
+                        WIDTH * 4) && memcmp(actor_first, actor_second, pixels) == 0;
+                couatl_draw.dof_subject = 1;
+                if (drawn) drawn = csb_v22_gl_renderer_draw_with_actors(
+                    &fresh, &packet, &couatl_draw, 1, view_projection,
+                    actor_second, pixels, WIDTH * 4);
+                if (drawn) {
+                    for (size_t p = 0; p < pixels; p += 4)
+                        changed += memcmp(actor_first + p, actor_second + p, 3) != 0;
+                    drawn = changed > 0 &&
+                        csb_v22_gl_renderer_set_depth_of_field(&fresh, 0.0f) &&
+                        csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                            &couatl_draw, 1, view_projection, actor_second, pixels,
+                            WIDTH * 4) && memcmp(actor_first, actor_second, pixels) == 0;
+                }
+                couatl_draw.dof_subject = 0;
+            }
+            csb_v22_gl_renderer_destroy(&fresh);
+            if (!drawn) actor_ok = 0;
+            else printf("CSB creature depth of field: changed=%zu no_subject=exact disabled=exact\n",
+                        changed);
+        }
+        if (actor_ok) {
             uint8_t detail[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
             size_t texels = (size_t)width * height, changed = 0;
             for (step = 0; step < 4; ++step) {
@@ -1401,6 +1966,28 @@ int main(int argc, char **argv)
                 for (size_t k = 0; drawn && k < pixels; k += 4)
                     if (!memcmp(actor_first+k, second+k, 3) &&
                         memcmp(actor_first+k, actor_second+k, 3)) ++lit_scene_pixels;
+                if (drawn) {
+                    /* Hold surface lighting and haze constant while toggling
+                     * only the wall-shadowed volume integration. */
+                    size_t scatter_pixels = 0;
+                    drawn = !csb_v22_gl_renderer_set_volumetric_scattering(&fresh, NAN) &&
+                        !csb_v22_gl_renderer_set_volumetric_scattering(&fresh, -1.0f) &&
+                        csb_v22_gl_renderer_set_atmosphere(&fresh, 0.18f) &&
+                        csb_v22_gl_renderer_set_volumetric_scattering(&fresh, 0.0f) &&
+                        csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                            &couatl_draw, 1, view_projection, actor_first, pixels, WIDTH * 4) &&
+                        csb_v22_gl_renderer_set_volumetric_scattering(&fresh, 1.0f) &&
+                        csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                            &couatl_draw, 1, view_projection, actor_second, pixels, WIDTH * 4);
+                    for (size_t k = 0; drawn && k < pixels; k += 4u)
+                        scatter_pixels += memcmp(actor_first + k, actor_second + k, 3u) != 0;
+                    if (scatter_pixels < 20u) drawn = 0;
+                    if (drawn) printf("CSB V2.2 torch volume scattering: changed=%zu\n",
+                                      scatter_pixels);
+                    drawn = drawn && csb_v22_gl_renderer_set_atmosphere(&fresh, 0.0f) &&
+                        csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                            &couatl_draw, 1, view_projection, actor_first, pixels, WIDTH * 4);
+                }
                 if (drawn) {
                     size_t actor_shadow_pixels = 0;
                     float bounds[5] = {0};
@@ -1516,6 +2103,35 @@ int main(int argc, char **argv)
                             actor_first, pixels, WIDTH * 4);
                         for (size_t k = 0; drawn && k < pixels; k += 4)
                             shadow_pixels += memcmp(actor_first+k, actor_second+k, 3) != 0;
+                        /* Compare incremental scattering with and without
+                         * a shadow wall at fixed surface lighting and haze. */
+                        if (drawn) {
+                            long blocked_scatter = 0, clear_scatter = 0;
+                            drawn = csb_v22_gl_renderer_set_atmosphere(&fresh, 0.18f);
+                            for (int clear = 0; drawn && clear < 2; ++clear) {
+                                blocked->wall_count = clear ? 0 : 1;
+                                drawn = csb_v22_gl_renderer_set_volumetric_scattering(&fresh, 0.0f) &&
+                                    csb_v22_gl_renderer_draw_with_actors(&fresh, blocked,
+                                        &couatl_draw, 1, view_projection, actor_first, pixels, WIDTH * 4) &&
+                                    csb_v22_gl_renderer_set_volumetric_scattering(&fresh, 1.0f) &&
+                                    csb_v22_gl_renderer_draw_with_actors(&fresh, blocked,
+                                        &couatl_draw, 1, view_projection, actor_second, pixels, WIDTH * 4);
+                                if (drawn) for (size_t k = 0; k < pixels; k += 4)
+                                    for (int c = 0; c < 3; ++c)
+                                        *(clear ? &clear_scatter : &blocked_scatter) +=
+                                            (int)actor_second[k+c] - (int)actor_first[k+c];
+                            }
+                            blocked->wall_count = 1;
+                            if (blocked_scatter < 1 || clear_scatter <= blocked_scatter)
+                                drawn = 0;
+                            if (drawn) printf("CSB torch volume wall shadow: blocked=%ld clear=%ld\n",
+                                              blocked_scatter, clear_scatter);
+                            drawn = drawn && csb_v22_gl_renderer_set_atmosphere(&fresh, 0.0f) &&
+                                csb_v22_gl_renderer_draw_with_actors(&fresh, blocked,
+                                    &couatl_draw, 1, view_projection, actor_first, pixels, WIDTH * 4);
+                            drawn = drawn && csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                                &couatl_draw, 1, view_projection, actor_second, pixels, WIDTH * 4);
+                        }
                         /* Sample real transparent and opaque door texels.
                          * A constant UV isolates the shadow-mask branch. */
                         {
@@ -1607,45 +2223,6 @@ int main(int argc, char **argv)
                             if (drawn) printf("CSB solid wall penumbra: changed=%zu\n", penumbra);
                             free(soft);
                         }
-                        /* Isolate volume scattering from surface lighting.
-                         * A wall between the eye and the torch must reduce
-                         * the extra light contributed by the air. */
-                        if (drawn) {
-                            uint8_t *no_scatter = malloc(pixels);
-                            size_t energy[2] = {0, 0};
-                            drawn = no_scatter &&
-                                !csb_v22_gl_renderer_set_volumetric_strength(&fresh, NAN) &&
-                                csb_v22_gl_renderer_set_atmosphere(&fresh, 0.2f);
-                            for (int occluded = 0; drawn && occluded < 2; ++occluded) {
-                                blocked->wall_count = occluded;
-                                blocked->walls[0] = (CSB_V22_DrawWall){
-                                    -100.0f, -0.4f, 100.0f, -0.4f,
-                                    -100.0f, 100.0f};
-                                drawn = csb_v22_gl_renderer_set_volumetric_strength(&fresh, 0.0f) &&
-                                    csb_v22_gl_renderer_draw_with_actors(&fresh,
-                                        blocked, &couatl_draw, 1, view_projection,
-                                        no_scatter, pixels, WIDTH * 4) &&
-                                    csb_v22_gl_renderer_set_volumetric_strength(&fresh, 1.0f) &&
-                                    csb_v22_gl_renderer_draw_with_actors(&fresh,
-                                        blocked, &couatl_draw, 1, view_projection,
-                                        actor_first, pixels, WIDTH * 4);
-                                for (size_t k = 0; drawn && k < pixels; k += 4)
-                                    for (int channel = 0; channel < 3; ++channel)
-                                        energy[occluded] += (size_t)abs(
-                                            (int)actor_first[k + channel] -
-                                            (int)no_scatter[k + channel]);
-                            }
-                            if (!energy[0] || energy[1] >= energy[0]) drawn = 0;
-                            if (drawn) printf("CSB shadow-aware volume: clear=%zu blocked=%zu\n",
-                                              energy[0], energy[1]);
-                            if (!csb_v22_gl_renderer_set_atmosphere(&fresh, 0.0f) ||
-                                !csb_v22_gl_renderer_set_volumetric_strength(&fresh, 1.0f))
-                                drawn = 0;
-                            free(no_scatter);
-                        }
-                        blocked->wall_count = 1;
-                        blocked->walls[0] = (CSB_V22_DrawWall){
-                            0.0f, -1.0f, 100.0f, -1.0f, -100.0f, 100.0f};
                         blocked->walls[0].top = NAN;
                         if (csb_v22_gl_renderer_draw_with_actors(&fresh, blocked,
                                 &couatl_draw, 1, view_projection, actor_first,
@@ -1693,6 +2270,44 @@ int main(int argc, char **argv)
                 if (csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
                         &couatl_draw, 1, view_projection, actor_second, pixels, WIDTH * 4))
                     drawn = 0;
+                if (drawn) {
+                    CSB_V22_DrawPacket *many = malloc(sizeof(*many));
+                    CSB_V22_GLActorDraw lights[CSB_V22_GL_MAX_ACTORS];
+                    size_t changed = 0;
+                    if (!many) drawn = 0;
+                    if (drawn) {
+                        *many = packet;
+                        many->wall_count = CSB_V22_DRAW_MAX_WALLS;
+                        for (int w = 0; w < many->wall_count; ++w) {
+                            float x = (float)(w / 4 - 8) * 2.5f;
+                            float z = -0.5f - (w % 4) * 0.45f;
+                            many->walls[w] = (CSB_V22_DrawWall){x,z,x+0.9f,z,0,1.5f};
+                        }
+                        for (int j = 0; j < CSB_V22_GL_MAX_ACTORS; ++j) {
+                            lights[j] = couatl_draw;
+                            lights[j].actor_key = 0;
+                            lights[j].torch_light_position[0] = (float)(j-8) * 2.5f;
+                            lights[j].torch_light_position[1] = 0.65f;
+                            lights[j].torch_light_position[2] = -1.3f;
+                            lights[j].torch_light_intensity = 0.65f;
+                        }
+                        drawn = csb_v22_gl_renderer_set_temporal_aa(&fresh, 0) &&
+                            csb_v22_gl_renderer_draw_with_actors(&fresh, many, lights,
+                                CSB_V22_GL_MAX_ACTORS, view_projection, actor_first, pixels, WIDTH*4);
+                        int count = many->wall_count;
+                        many->wall_count = 0;
+                        if (drawn) drawn = csb_v22_gl_renderer_draw_with_actors(&fresh,
+                            many, lights, CSB_V22_GL_MAX_ACTORS, view_projection,
+                            actor_second, pixels, WIDTH*4);
+                        many->wall_count = count;
+                        for (size_t k = 0; drawn && k < pixels; k += 4)
+                            changed += memcmp(actor_first+k, actor_second+k, 3) != 0;
+                        if (changed < 100) drawn = 0;
+                        if (drawn) printf("CSB multi-torch wall visibility: lights=%d walls=%d changed=%zu\n",
+                            CSB_V22_GL_MAX_ACTORS, count, changed);
+                    }
+                    free(many);
+                }
                 if (drawn && getenv("FIRESTAFF_CSB_BENCH_TORCH")) {
                     double times[2][20];
                     uint64_t frequency = SDL_GetPerformanceFrequency();
@@ -1980,9 +2595,9 @@ int main(int argc, char **argv)
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   second, pixels, WIDTH * 4) ||
         memcmp(first, second, pixels) != 0) goto cleanup;
-    /* Compare the generic renderer with the Modern viewport's air density. */
-    if (!csb_v22_gl_renderer_set_atmosphere(&renderer, 0.045f) ||
+    if (!csb_v22_gl_renderer_set_background(&renderer, 0, 0, 0) ||
         !csb_v22_gl_renderer_set_exposure(&renderer, 0.45f) ||
+        !csb_v22_gl_renderer_set_atmosphere(&renderer, 0.045f) ||
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   first, pixels, WIDTH * 4) ||
         !csb_v22_gl_viewport_open(&viewport, WIDTH, HEIGHT, profile,
@@ -1993,6 +2608,7 @@ int main(int argc, char **argv)
                                   &viewport_quads) ||
         viewport_quads != 79 || memcmp(first, second, pixels) != 0)
         goto cleanup;
+    if (!csb_v22_gl_renderer_set_atmosphere(&renderer, 0.0f)) goto cleanup;
     if (getenv("FIRESTAFF_CSB_BUNDLED_TEST")) {
         CSB_V22_GLViewport bundle = {0};
         SDL_unsetenv_unsafe("FIRESTAFF_CSB_HDRI");
@@ -2411,7 +3027,8 @@ int main(int argc, char **argv)
                                 pixel[3] = 255u;
                             }
                     }
-                composed = aperture_projection[0] == (float)VIEW_H / VIEW_W &&
+                composed = fabsf(aperture_projection[0] -
+                    160.0f * VIEW_H / (136.0f * VIEW_W)) < 0.0001f &&
                     csb_v22_gl_frame_bridge_draw(
                         &bridge, profile, runtime, initial_palette,
                         aperture_projection, frame, frame_bytes, FRAME_W * 4,
@@ -2856,6 +3473,7 @@ int main(int argc, char **argv)
             group_draws[active_actor_count].height = height;
             group_draws[active_actor_count].detail_rgba = mummy_detail;
             group_draws[active_actor_count].detail_size = sizeof(mummy_detail);
+            group_draws[active_actor_count].dof_subject = 1;
             group_draws[active_actor_count].actor_key =
                 (((uint32_t)group->handle & 0x3fffu) << 2) |
                 (uint32_t)(member + 1);
@@ -2863,7 +3481,8 @@ int main(int argc, char **argv)
         }
     }
     if (active_actor_count != 3) goto cleanup;
-    if (!csb_v22_gl_renderer_draw_with_actors(
+    if (!csb_v22_gl_renderer_set_depth_of_field(&renderer, 0.65f) ||
+        !csb_v22_gl_renderer_draw_with_actors(
             &renderer, &packet, group_draws, active_actor_count,
             view_projection,
             second, pixels, WIDTH * 4) ||
@@ -2917,6 +3536,15 @@ int main(int argc, char **argv)
             memcmp(saved, second, pixels) != 0) goto cleanup;
         puts("CSB actor texture identities: reuse and revision verified.");
     }
+    /* Match the viewport's source-selected horizontal orientation when
+     * comparing its output with the independently driven renderer. */
+    if (!csb_v22_gl_renderer_set_horizontal_source_flip(&renderer,
+            csb_v22_source_horizontal_flip(runtime->party_x, runtime->party_y,
+                                           runtime->party_dir)) ||
+        !csb_v22_gl_renderer_set_atmosphere(&renderer, 0.045f) ||
+        !csb_v22_gl_renderer_draw_with_actors(&renderer, &packet, group_draws,
+            active_actor_count, view_projection, second, pixels, WIDTH * 4))
+        goto cleanup;
     if (!csb_v22_gl_viewport_draw(
             &viewport, profile, runtime, initial_palette,
             view_projection, first, pixels, WIDTH * 4,
@@ -2924,6 +3552,8 @@ int main(int argc, char **argv)
         memcmp(first, second, pixels) != 0 ||
         !write_capture(getenv("FIRESTAFF_CSB_MUMMY_CAPTURE"), first))
         goto cleanup;
+    if (!csb_v22_gl_renderer_set_depth_of_field(&renderer, 0.0f) ||
+        !csb_v22_gl_renderer_set_atmosphere(&renderer, 0.0f)) goto cleanup;
     if (getenv("FIRESTAFF_CSB_V22_MUMMY_BUNDLED_CAPTURE")) {
         CSB_V22_GLViewport bundle = {0};
         SDL_unsetenv_unsafe("FIRESTAFF_CSB_PBR_DIR");
@@ -2978,9 +3608,9 @@ int main(int argc, char **argv)
         turn_changed += memcmp(first + i, second + i, 3u) != 0;
     if (turn_changed < 100u) goto cleanup;
     /* Original map 1 places Rockpile group 0x100a at (15,5). */
-    runtime->party_x = runtime->party_state.PartyMapX = 14;
-    runtime->party_y = runtime->party_state.PartyMapY = 5;
-    runtime->party_dir = runtime->party_state.PartyDirection = 1;
+    runtime->party_x = runtime->party_state.PartyMapX = 15;
+    runtime->party_y = runtime->party_state.PartyMapY = 6;
+    runtime->party_dir = runtime->party_state.PartyDirection = 0;
     if (!build_packet(runtime, material, &packet, &rock_quads) ||
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   first, pixels, WIDTH * 4) ||
@@ -3010,8 +3640,11 @@ int main(int argc, char **argv)
             rock_attack_changed +=
                 memcmp(first + i, second + i, 3u) != 0;
         rock->aspect[0] &= 0x7fu;
-        if (rock_attack_changed < 100u ||
-            !csb_v22_gl_viewport_draw(
+        if (rock_attack_changed < 100u) {
+            fprintf(stderr, "Rockpile attack changed only %zu pixels\n", rock_attack_changed);
+            goto cleanup;
+        }
+        if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, first, pixels, WIDTH * 4,
                 &viewport_quads) ||
@@ -3146,6 +3779,8 @@ int main(int argc, char **argv)
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
+        if (!write_capture(getenv("FIRESTAFF_CSB_V22_GHOST_ATTACK_CAPTURE"), saved))
+            goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             ghost_attack_changed += memcmp(saved + i, first + i, 3u) != 0;
         if (bench_ghost) {
@@ -3202,7 +3837,7 @@ int main(int argc, char **argv)
                     0x100au) skeleton = &runtime->active_group_state[slot];
         if (!skeleton || skeleton->aspect[0] & 0x80u) goto cleanup;
         old_directions = skeleton->directions;
-        skeleton->directions = (old_directions & ~3u) | 3u;
+        skeleton->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         record[4] = 12u; /* Source C12 art on the original C07 group pose. */
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -3233,21 +3868,21 @@ int main(int argc, char **argv)
                    milliseconds[60], milliseconds[114],
                    (const char *)glGetString(GL_RENDERER));
         }
-        skeleton->directions = (old_directions & ~3u) | 0u;
+        skeleton->directions = (old_directions & ~3u) | ((runtime->party_dir + 3) & 3);
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             skeleton_side_changed += memcmp(saved + i, first + i, 3u) != 0;
-        skeleton->directions = (old_directions & ~3u) | 1u;
+        skeleton->directions = (old_directions & ~3u) | (runtime->party_dir & 3);
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             skeleton_back_changed += memcmp(saved + i, first + i, 3u) != 0;
-        skeleton->directions = (old_directions & ~3u) | 3u;
+        skeleton->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         skeleton->aspect[0] |= 0x80u;
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -3285,8 +3920,32 @@ int main(int argc, char **argv)
                     0x100au) golem = &runtime->active_group_state[slot];
         if (!golem || golem->aspect[0] & 0x80u) goto cleanup;
         old_directions = golem->directions;
-        golem->directions = (old_directions & ~3u) | 3u;
+        golem->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         record[4] = 9u; /* Source creature #09 on original C07 group. */
+        if (argc == 5 && strcmp(argv[4], "--check-indexed-golem-viewport") == 0) {
+            CSB_V22_GLViewport test_viewport = {0};
+            const char *settings[] = {"0", "1", "invalid"};
+            uint8_t *outputs[] = {first, second, saved};
+            int passed = 1;
+            for (int setting = 0; setting < 3 && passed; ++setting) {
+                SDL_setenv_unsafe("CSB_MODERN_INDEXED_GOLEM", settings[setting], 1);
+                passed = csb_v22_gl_viewport_open(&test_viewport, WIDTH, HEIGHT,
+                                                  profile, initial_palette);
+                /* A live viewport retains its creation-time setting. */
+                SDL_setenv_unsafe("CSB_MODERN_INDEXED_GOLEM", "0", 1);
+                if (passed)
+                    passed = csb_v22_gl_viewport_draw(&test_viewport, profile,
+                        runtime, initial_palette, view_projection, outputs[setting],
+                        pixels, WIDTH*4, &viewport_quads);
+                csb_v22_gl_viewport_close(&test_viewport);
+            }
+            if (passed && memcmp(first, second, pixels) == 0 &&
+                memcmp(first, saved, pixels) == 0) {
+                puts("CSB Golem viewport: expanded/indexed/invalid setting frames exact");
+                ok = 1;
+            }
+            goto cleanup;
+        }
         if (getenv("FIRESTAFF_CSB_V22_GOLEM_BUNDLED_CAPTURE")) {
             CSB_V22_GLViewport bundle = {0};
             SDL_unsetenv_unsafe("FIRESTAFF_CSB_HDRI");
@@ -3301,7 +3960,7 @@ int main(int argc, char **argv)
             csb_v22_gl_viewport_close(&bundle);
             SDL_setenv_unsafe("FIRESTAFF_CSB_HDRI", "", 1);
             SDL_setenv_unsafe("FIRESTAFF_CSB_PBR_DIR", "", 1);
-            golem->directions = (old_directions & ~3u) | 3u;
+            golem->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
             if (!drawn || !write_capture(
                     getenv("FIRESTAFF_CSB_V22_GOLEM_BUNDLED_CAPTURE"), saved))
                 goto cleanup;
@@ -3321,25 +3980,25 @@ int main(int argc, char **argv)
                     &viewport_quads) ||
                 !write_capture(getenv("FIRESTAFF_CSB_V22_GOLEM_FRONT_CAPTURE"),
                                saved)) goto cleanup;
-            golem->directions = (old_directions & ~3u) | 3u;
+            golem->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         }
         for (i = 0; i < pixels; i += 4u)
             golem_changed += memcmp(first + i, second + i, 3u) != 0;
-        golem->directions = (old_directions & ~3u) | 0u;
+        golem->directions = (old_directions & ~3u) | ((runtime->party_dir + 3) & 3);
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             golem_side_changed += memcmp(saved + i, first + i, 3u) != 0;
-        golem->directions = (old_directions & ~3u) | 1u;
+        golem->directions = (old_directions & ~3u) | (runtime->party_dir & 3);
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             golem_back_changed += memcmp(saved + i, first + i, 3u) != 0;
-        golem->directions = (old_directions & ~3u) | 3u;
+        golem->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         golem->aspect[0] |= 0x80u;
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -3524,10 +4183,14 @@ int main(int argc, char **argv)
                     changes[pose] += memcmp(first + i,
                         pose == 0 ? second + i : saved + i, 3u) != 0;
             }
-            /* The Pain Rat's tested side has little visible
-             * change once its contact shadow follows the grounded mesh. */
-            if (changes[0] < 100 || changes[1] < (types[type] == 4 ? 20u : 100u) ||
-                changes[2] < 100 ||
+            /* DUNGEON.C G0243:691 and DUNVIEW.C F0115:5321-5331:
+             * C08 has neither side nor rear graphics. Direction alone
+             * must leave every rendered pixel unchanged for the Rive.
+             * The Pain Rat's grounded shadow gives a small side delta. */
+            int direction_failed = types[type] == 8
+                ? (changes[1] != 0 || changes[2] != 0)
+                : (changes[1] < (types[type] == 4 ? 20u : 100u) || changes[2] < 100);
+            if (changes[0] < 100 || direction_failed ||
                 ((types[type] == 2 || types[type] == 26)
                     ? changes[3] != 0 : changes[3] < 100)) {
                 fprintf(stderr, "Shared creature %u pose deltas: %zu/%zu/%zu/%zu\n",
@@ -3613,7 +4276,7 @@ int main(int argc, char **argv)
                     0x100au) couatl = &runtime->active_group_state[slot];
         if (!couatl || couatl->aspect[0] & 0x80u) goto cleanup;
         old_directions = couatl->directions;
-        couatl->directions = (old_directions & ~3u) | 3u;
+        couatl->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         record[4] = 13u; /* Source creature #13 on original C07 pose. */
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -3644,21 +4307,21 @@ int main(int argc, char **argv)
                    milliseconds[60], milliseconds[114],
                    (const char *)glGetString(GL_RENDERER));
         }
-        couatl->directions = (old_directions & ~3u) | 0u;
+        couatl->directions = (old_directions & ~3u) | ((runtime->party_dir + 3) & 3);
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             couatl_side_changed += memcmp(saved + i, first + i, 3u) != 0;
-        couatl->directions = (old_directions & ~3u) | 1u;
+        couatl->directions = (old_directions & ~3u) | (runtime->party_dir & 3);
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             couatl_back_changed += memcmp(saved + i, first + i, 3u) != 0;
-        couatl->directions = (old_directions & ~3u) | 3u;
+        couatl->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         couatl->aspect[0] |= 0x80u;
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -3693,7 +4356,7 @@ int main(int argc, char **argv)
                     0x100au) vexirk = &runtime->active_group_state[slot];
         if (!vexirk || vexirk->aspect[0] & 0x80u) goto cleanup;
         old_directions = vexirk->directions;
-        vexirk->directions = (old_directions & ~3u) | 3u;
+        vexirk->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         record[4] = 14u; /* Source creature #14 on original C07 pose. */
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -3703,21 +4366,21 @@ int main(int argc, char **argv)
             goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             vexirk_changed += memcmp(first + i, second + i, 3u) != 0;
-        vexirk->directions = (old_directions & ~3u) | 0u;
+        vexirk->directions = (old_directions & ~3u) | ((runtime->party_dir + 3) & 3);
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             vexirk_side_changed += memcmp(saved + i, first + i, 3u) != 0;
-        vexirk->directions = (old_directions & ~3u) | 1u;
+        vexirk->directions = (old_directions & ~3u) | (runtime->party_dir & 3);
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             vexirk_back_changed += memcmp(saved + i, first + i, 3u) != 0;
-        vexirk->directions = (old_directions & ~3u) | 3u;
+        vexirk->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         vexirk->aspect[0] |= 0x80u;
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -3752,7 +4415,7 @@ int main(int argc, char **argv)
                     0x100au) worm = &runtime->active_group_state[slot];
         if (!worm || worm->aspect[0] & 0x80u) goto cleanup;
         old_directions = worm->directions;
-        worm->directions = (old_directions & ~3u) | 3u;
+        worm->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         record[4] = 15u; /* Source creature #15 on original C07 pose. */
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -3762,21 +4425,21 @@ int main(int argc, char **argv)
             goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             worm_changed += memcmp(first + i, second + i, 3u) != 0;
-        worm->directions = (old_directions & ~3u) | 0u;
+        worm->directions = (old_directions & ~3u) | ((runtime->party_dir + 3) & 3);
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             worm_side_changed += memcmp(saved + i, first + i, 3u) != 0;
-        worm->directions = (old_directions & ~3u) | 1u;
+        worm->directions = (old_directions & ~3u) | (runtime->party_dir & 3);
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             worm_back_changed += memcmp(saved + i, first + i, 3u) != 0;
-        worm->directions = (old_directions & ~3u) | 3u;
+        worm->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         worm->aspect[0] |= 0x80u;
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -3811,7 +4474,7 @@ int main(int argc, char **argv)
                     0x100au) trolin = &runtime->active_group_state[slot];
         if (!trolin || trolin->aspect[0] & 0x80u) goto cleanup;
         old_directions = trolin->directions;
-        trolin->directions = (old_directions & ~3u) | 3u;
+        trolin->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         record[4] = 16u; /* Source creature #16 on original C07 pose. */
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -3821,21 +4484,21 @@ int main(int argc, char **argv)
             goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             trolin_changed += memcmp(first + i, second + i, 3u) != 0;
-        trolin->directions = (old_directions & ~3u) | 0u;
+        trolin->directions = (old_directions & ~3u) | ((runtime->party_dir + 3) & 3);
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             trolin_side_changed += memcmp(saved + i, first + i, 3u) != 0;
-        trolin->directions = (old_directions & ~3u) | 1u;
+        trolin->directions = (old_directions & ~3u) | (runtime->party_dir & 3);
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             trolin_back_changed += memcmp(saved + i, first + i, 3u) != 0;
-        trolin->directions = (old_directions & ~3u) | 3u;
+        trolin->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         trolin->aspect[0] |= 0x80u;
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -3870,7 +4533,7 @@ int main(int argc, char **argv)
                     0x100au) wasp = &runtime->active_group_state[slot];
         if (!wasp || wasp->aspect[0] & 0x80u) goto cleanup;
         old_directions = wasp->directions;
-        wasp->directions = (old_directions & ~3u) | 3u;
+        wasp->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         record[4] = 17u; /* Source creature #17 on original C07 pose. */
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -3880,21 +4543,21 @@ int main(int argc, char **argv)
             goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             wasp_changed += memcmp(first + i, second + i, 3u) != 0;
-        wasp->directions = (old_directions & ~3u) | 0u;
+        wasp->directions = (old_directions & ~3u) | ((runtime->party_dir + 3) & 3);
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             wasp_side_changed += memcmp(saved + i, first + i, 3u) != 0;
-        wasp->directions = (old_directions & ~3u) | 1u;
+        wasp->directions = (old_directions & ~3u) | (runtime->party_dir & 3);
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             wasp_back_changed += memcmp(saved + i, first + i, 3u) != 0;
-        wasp->directions = (old_directions & ~3u) | 3u;
+        wasp->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         wasp->aspect[0] |= 0x80u;
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -3929,7 +4592,7 @@ int main(int argc, char **argv)
                     0x100au) armour = &runtime->active_group_state[slot];
         if (!armour || armour->aspect[0] & 0x80u) goto cleanup;
         old_directions = armour->directions;
-        armour->directions = (old_directions & ~3u) | 3u;
+        armour->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         record[4] = 18u; /* Source creature #18 on original C07 pose. */
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -3939,21 +4602,21 @@ int main(int argc, char **argv)
             goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             armour_changed += memcmp(first + i, second + i, 3u) != 0;
-        armour->directions = (old_directions & ~3u) | 0u;
+        armour->directions = (old_directions & ~3u) | ((runtime->party_dir + 3) & 3);
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             armour_side_changed += memcmp(saved + i, first + i, 3u) != 0;
-        armour->directions = (old_directions & ~3u) | 1u;
+        armour->directions = (old_directions & ~3u) | (runtime->party_dir & 3);
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             armour_back_changed += memcmp(saved + i, first + i, 3u) != 0;
-        armour->directions = (old_directions & ~3u) | 3u;
+        armour->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         armour->aspect[0] |= 0x80u;
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -4819,6 +5482,15 @@ int main(int argc, char **argv)
                d4_delta_pixels);
     }
     {
+        int saved_x = runtime->party_x, saved_y = runtime->party_y;
+        int saved_dir = runtime->party_dir;
+        runtime->party_x = runtime->party_state.PartyMapX = 15;
+        runtime->party_y = runtime->party_state.PartyMapY = 6;
+        runtime->party_dir = runtime->party_state.PartyDirection = 0;
+        if (!build_packet(runtime, material, &packet, &viewport_quads) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection, first,
+                                      pixels, WIDTH * 4)) goto cleanup;
+    {
         uint8_t scroll_rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
         CSB_V22_SceneThing scroll = {0};
         int width, height, visible, quad, vertex;
@@ -4858,6 +5530,12 @@ int main(int argc, char **argv)
         if (scroll_changed < 50u ||
             !write_capture(getenv("FIRESTAFF_CSB_V22_SCROLL_CAPTURE"),
                            second)) goto cleanup;
+    }
+        runtime->party_x = runtime->party_state.PartyMapX = saved_x;
+        runtime->party_y = runtime->party_state.PartyMapY = saved_y;
+        runtime->party_dir = runtime->party_state.PartyDirection = saved_dir;
+        if (!build_packet(runtime, material, &packet, &viewport_quads))
+            goto cleanup;
     }
     {
         uint8_t *expanded, *group_record;
@@ -5023,6 +5701,15 @@ int main(int argc, char **argv)
                 goto cleanup;
             }
             printf("CSB Modern floor item %d: changed=%zu\n", subtype, changed);
+        }
+        {
+            size_t changed=0;
+            item_record[2]=46; /* ReDMCSB C174 Corbamite / Corbum. */
+            if (!csb_v22_gl_viewport_draw(&viewport,profile,runtime,initial_palette,
+                    view_projection,second,pixels,WIDTH*4,&viewport_quads)) goto cleanup;
+            for (i=0;i<pixels;i+=4u) changed+=memcmp(saved+i,second+i,3u)!=0;
+            if (changed<10u) goto cleanup;
+            printf("CSB Modern Corbum: changed=%zu\n",changed);
         }
         group_record[0] = old_next[0]; group_record[1] = old_next[1];
         dungeon.thing_data_bases[10] = old_base;
@@ -6078,6 +6765,66 @@ int main(int argc, char **argv)
                                     if (memcmp(second + d, expected, 3u)) valid = 0;
                                 }
                         }
+                        if (valid) {
+                            int x = 0, y = 0, outer_offset, other_offset;
+                            int ox = 0, oy = 0;
+                            int level = runtime->current_level;
+                            valid = csb_v22_scene_cell_map_position(
+                                14, runtime->party_x, runtime->party_y,
+                                runtime->party_dir, &x, &y);
+                            outer_offset = dungeon.level_offsets[level] +
+                                x * dungeon.level_heights[level] + y;
+                            valid = valid && csb_v22_scene_cell_map_position(
+                                15, runtime->party_x, runtime->party_y,
+                                runtime->party_dir, &ox, &oy);
+                            other_offset = dungeon.level_offsets[level] +
+                                ox * dungeon.level_heights[level] + oy;
+                            if (!valid || x < 0 || y < 0 ||
+                                x >= dungeon.level_widths[level] ||
+                                y >= dungeon.level_heights[level] || ox < 0 || oy < 0 ||
+                                ox >= dungeon.level_widths[level] ||
+                                oy >= dungeon.level_heights[level]) valid = 0;
+                            if (valid) {
+                                uint8_t saved_outer = dungeon.raw_data[outer_offset];
+                                uint8_t saved_other = dungeon.raw_data[other_offset];
+                                group[0] = 0xfeu; group[1] = 0xffu;
+                                dungeon.raw_data[offsets[12]] =
+                                    (uint8_t)(0x20u | (original[12] & 16u));
+                                dungeon.raw_data[outer_offset] = 0x20u;
+                                dungeon.raw_data[other_offset] = 0x20u;
+                                valid = csb_v22_gl_viewport_draw(&viewport, profile,
+                                    runtime, initial_palette, view_projection, first,
+                                    pixels, WIDTH * 4, &viewport_quads);
+                                group[0] = 0; group[1] = 0x3cu;
+                                dungeon.raw_data[offsets[12]] =
+                                    (uint8_t)(0xa0u | (original[12] & 16u));
+                                dungeon.raw_data[outer_offset] = 0xacu;
+                                valid = valid && csb_v22_fmtowns_outer_field_fill(
+                                    graphics, graphics_size, (const uint8_t (*)[3])palette,
+                                    3, 0, -1, (int)((runtime->tick_count >> 1) & 1u),
+                                    (int)(runtime->tick_count & 31u), tele,
+                                    224u * 136u * 4u) &&
+                                    csb_v22_fmtowns_d3_field_fill(
+                                        graphics, graphics_size, (const uint8_t (*)[3])palette,
+                                        1, -1, (int)((runtime->tick_count >> 1) & 1u),
+                                        (int)((runtime->tick_count + 1u) & 31u),
+                                        field, 224u * 136u * 4u) &&
+                                    csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                        initial_palette, view_projection, second,
+                                        pixels, WIDTH * 4, &viewport_quads);
+                                if (valid) for (int sy = 0; sy < HEIGHT; ++sy)
+                                    for (int sx = 0; sx < WIDTH; ++sx) {
+                                        size_t p = ((size_t)(sy * 136 / HEIGHT) * 224u +
+                                            (size_t)(sx * 224 / WIDTH)) * 4u;
+                                        size_t d = ((size_t)sy * WIDTH + (size_t)sx) * 4u;
+                                        const uint8_t *expected = field[p + 3u] ? field + p :
+                                            tele[p + 3u] ? tele + p : first + d;
+                                        if (memcmp(second + d, expected, 3u)) valid = 0;
+                                    }
+                                dungeon.raw_data[outer_offset] = saved_outer;
+                                dungeon.raw_data[other_offset] = saved_other;
+                            }
+                        }
                         free(tele);
                     }
                     group[0] = 0xfeu;
@@ -6383,12 +7130,650 @@ int main(int argc, char **argv)
         if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
             initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads))
             valid = 0;
+        /* F0128 draws F0676/F0677 before F0116/F0117/F0118.
+         * Exercise both outer masks together with all three inner masks. */
+        for (int i = 0; i < 16; ++i) dungeon.raw_data[offsets[i]] = 0x20u;
+        valid = valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+            initial_palette, view_projection, first, pixels, WIDTH * 4, &viewport_quads);
+        for (int part = 0; valid && part < 5; ++part) {
+            const int squares[] = {14, 15, 12, 13, 11};
+            int square = squares[part];
+            int side = square == 11 ? 0 : square == 12 || square == 14 ? -1 : 1;
+            dungeon.raw_data[offsets[square]] = 0xacu;
+            valid = part < 2
+                ? csb_v22_fmtowns_outer_field_fill(graphics, graphics_size,
+                    (const uint8_t (*)[3])palette, 3, 0, side,
+                    (int)((runtime->tick_count >> 1) & 1u),
+                    (int)((runtime->tick_count + (unsigned)part) & 31u), field, 224u * 136u * 4u)
+                : csb_v22_fmtowns_d3_field_fill(graphics, graphics_size,
+                    (const uint8_t (*)[3])palette, 0, side,
+                    (int)((runtime->tick_count >> 1) & 1u),
+                    (int)((runtime->tick_count + (unsigned)part) & 31u), field, 224u * 136u * 4u);
+            if (valid) for (int y = 0; y < HEIGHT; ++y)
+                for (int x = 0; x < WIDTH; ++x) {
+                    size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                (size_t)(x * 224 / WIDTH)) * 4u;
+                    size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                    if (field[p + 3u]) memcpy(first + d, field + p, 3u);
+                }
+        }
+        valid = valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+            initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads);
+        if (valid) for (int y = 0; y < HEIGHT; ++y)
+            for (int x = 0; x < WIDTH; ++x) {
+                size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                if (memcmp(second + d, first + d, 3u)) valid = 0;
+            }
+        dungeon.raw_data[offsets[1]] = 0u;
+        if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+            initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads))
+            valid = 0;
         for (int i = 0; i < 16; ++i) dungeon.raw_data[offsets[i]] = original[i];
         runtime->party_x = saved_x;
         runtime->party_y = saved_y;
         free(field);
         if (!valid) goto cleanup;
-        puts("CSB V2.2 D2/D3 outer teleporters: source masks and mirrored zones exact, paired D2/D3 outer and combined D3 inner exact");
+        puts("CSB V2.2 D2/D3 teleporters: source masks, paired outer and mixed D3 fields exact; nearer wall rejected");
+    }
+    {
+        /* F0124 draws D1C after F0676. Compare the field visibility to
+         * the original F31 wall bitmap's C10 transparency, over the GL wall. */
+        int level = runtime->current_level, height = dungeon.level_heights[level];
+        int base = dungeon.level_offsets[level], offsets[16];
+        int saved_x = runtime->party_x, saved_y = runtime->party_y;
+        int saved_set = dungeon.map_wall_set[level], valid = 1, left, top;
+        int saved_random = dungeon.map_random_wall_ornament_count[level];
+        int heads[2] = {-1, -1}, old_size = dungeon.raw_size;
+        int old_base = dungeon.thing_data_bases[15], old_count = dungeon.thing_type_counts[15];
+        uint8_t saved_heads[2][2] = {{0}};
+        uint8_t original[16], wall[160u * 111u], palette[256][3] = {{0}};
+        uint8_t *field = (uint8_t *)malloc(224u * 136u * 4u);
+        CSB_V1_FmtownsItemDecodeReceipt receipt;
+        const uint8_t *graphics = profile->fmtowns_graphics_bytes
+            ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
+        size_t graphics_size = profile->fmtowns_graphics_bytes
+            ? profile->fmtowns_graphics_size : profile->media_graphics_size;
+        if (!field) goto cleanup;
+        for (int i = 0; i < 16; ++i) {
+            int x, y;
+            if (!csb_v22_scene_cell_map_position(i, 4, 9, 3, &x, &y) ||
+                x < 0 || y < 0 || x >= dungeon.level_widths[level] || y >= height) {
+                free(field); goto cleanup;
+            }
+            offsets[i] = base + x * height + y;
+            original[i] = dungeon.raw_data[offsets[i]];
+            dungeon.raw_data[offsets[i]] = 0x20u;
+        }
+        runtime->party_x = 4; runtime->party_y = 9;
+        dungeon.map_wall_set[level] = 0;
+        dungeon.map_random_wall_ornament_count[level] = 0;
+        dungeon.raw_data[offsets[3]] = 0u;
+        memcpy(palette, initial_palette, 16u * 3u);
+        valid = csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+            97u, wall, sizeof(wall), &receipt) &&
+            receipt.width == 160 && receipt.height == 111 &&
+            csb_v1_fmtowns_media720_floorpit_origin(graphics, graphics_size,
+                97, 712, 160, 111, &left, &top) && left == 32 && top == 9;
+        /* C15 records are installed only in the original dungeon's RAM. */
+        for (int side = 0; valid && side < 2; ++side)
+            dungeon.raw_data[offsets[14 + side]] = 0x30u;
+        for (int side = 0; valid && side < 2; ++side) {
+            int x, y, column = 0, index, col_offset;
+            valid = csb_v22_scene_cell_map_position(14 + side, 4, 9, 3, &x, &y);
+            if (!valid) break;
+            for (int l = 0; l < level; ++l) column += dungeon.level_widths[l];
+            col_offset = 44 + dungeon.level_count * 16 + (column + x) * 2;
+            if (col_offset < 0 || col_offset + 2 > old_size) { valid = 0; break; }
+            index = dungeon.raw_data[col_offset] | (dungeon.raw_data[col_offset + 1] << 8);
+            for (int row = 0; row < y; ++row)
+                if (dungeon.raw_data[base + x * height + row] & 0x10u) ++index;
+            if (index < 0 || index >= dungeon.square_first_thing_count) { valid = 0; break; }
+            heads[side] = dungeon.square_first_thing_base + index * 2;
+            saved_heads[side][0] = dungeon.raw_data[heads[side]];
+            saved_heads[side][1] = dungeon.raw_data[heads[side] + 1];
+            dungeon.raw_data[heads[side]] = 0xfeu;
+            dungeon.raw_data[heads[side] + 1] = 0xffu;
+        }
+        if (valid && old_count == 0) {
+            uint8_t *expanded = (uint8_t *)realloc(dungeon.raw_data, (size_t)old_size + 4u);
+            if (!expanded) valid = 0;
+            else {
+                dungeon.raw_data = expanded;
+                dungeon.raw_size = old_size + 4;
+                dungeon.thing_data_bases[15] = old_size;
+                dungeon.thing_type_counts[15] = 1;
+                expanded[old_size] = 0xfeu; expanded[old_size + 1] = 0xffu;
+                expanded[old_size + 2] = 50u; expanded[old_size + 3] = 80u;
+            }
+        } else valid = 0;
+        size_t hidden = 0, visible = 0;
+        /* D2C is drawn between the outer field and D1C. Its source
+         * rectangle is disjoint from the outer masks. */
+        for (int both_walls = 0; valid && both_walls < 2; ++both_walls)
+        for (int field_kind = 0; valid && field_kind < 2; ++field_kind)
+        for (int side = 0; valid && side < 2; ++side) {
+            size_t side_hidden = 0, side_visible = 0;
+            dungeon.raw_data[offsets[6]] = both_walls ? 0u : 0x20u;
+            dungeon.raw_data[offsets[14]] = field_kind ? 0x30u : 0x20u;
+            dungeon.raw_data[offsets[15]] = field_kind ? 0x30u : 0x20u;
+            for (int s = 0; s < 2; ++s) {
+                dungeon.raw_data[heads[s]] = 0xfeu;
+                dungeon.raw_data[heads[s] + 1] = 0xffu;
+            }
+            dungeon.raw_data[offsets[13]] = 0x20u;
+            valid = csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH * 4, &viewport_quads);
+            if (field_kind) {
+                dungeon.raw_data[heads[side]] = 0u;
+                dungeon.raw_data[heads[side] + 1] = 0x3cu;
+            } else dungeon.raw_data[offsets[14 + side]] = 0xacu;
+            valid = valid && csb_v22_fmtowns_outer_field_fill(
+                graphics, graphics_size, (const uint8_t (*)[3])palette, 3, field_kind,
+                side ? 1 : -1, (int)((runtime->tick_count >> 1) & 1u),
+                (int)(runtime->tick_count & 31u), field, 224u * 136u * 4u);
+            if (valid) for (int y = 0; y < 136; ++y)
+                for (int x = 0; x < 224; ++x) {
+                    size_t p = ((size_t)y * 224u + (size_t)x) * 4u;
+                    if (!field[p + 3u]) continue;
+                    if (x >= left && x < left + 160 && y >= top && y < top + 111 &&
+                        wall[(y - top) * 160 + x - left] != 10u) {
+                        ++side_hidden;
+                        field[p + 3u] = 0;
+                    } else ++side_visible;
+                }
+            if (valid) for (int y = 0; y < HEIGHT; ++y)
+                for (int x = 0; x < WIDTH; ++x) {
+                    size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                (size_t)(x * 224 / WIDTH)) * 4u;
+                    size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                    if (field[p + 3u]) memcpy(first + d, field + p, 3u);
+                }
+            valid = valid && side_hidden > 0 && side_visible > 0 &&
+                csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
+                    view_projection, second, pixels, WIDTH * 4, &viewport_quads);
+            if (valid) for (size_t p = 0; p < pixels; p += 4u)
+                if (memcmp(first + p, second + p, 3u)) valid = 0;
+            dungeon.raw_data[offsets[13]] = 0u; /* second wall unsupported */
+            if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads))
+                valid = 0;
+            dungeon.raw_data[offsets[13]] = 0x20u;
+            dungeon.map_random_wall_ornament_count[level] = 1;
+            if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads))
+                valid = 0;
+            dungeon.map_random_wall_ornament_count[level] = 0;
+            hidden += side_hidden;
+            visible += side_visible;
+        }
+        for (int side = 0; side < 2; ++side) if (heads[side] >= 0) {
+            dungeon.raw_data[heads[side]] = saved_heads[side][0];
+            dungeon.raw_data[heads[side] + 1] = saved_heads[side][1];
+        }
+        dungeon.thing_data_bases[15] = old_base;
+        dungeon.thing_type_counts[15] = old_count;
+        for (int i = 0; i < 16; ++i) dungeon.raw_data[offsets[i]] = original[i];
+        dungeon.map_wall_set[level] = saved_set;
+        dungeon.map_random_wall_ornament_count[level] = saved_random;
+        runtime->party_x = saved_x; runtime->party_y = saved_y;
+        free(field);
+        if (!valid) { fprintf(stderr, "D3 wall mask hidden=%zu visible=%zu\n", hidden, visible); goto cleanup; }
+        printf("CSB V2.2 D3 outer teleporter/fluxcage behind D1C with/without D2C: source mask hidden=%zu visible=%zu extra-wall=rejected\n",
+               hidden, visible);
+    }
+    {
+        /* F0121 draws D2C after F0676/F0677. The source wall rectangle
+         * is disjoint from both outer field masks. Verify the original
+         * raster and compare the GL output to the unobstructed field. */
+        int level = runtime->current_level, height = dungeon.level_heights[level];
+        int base = dungeon.level_offsets[level], offsets[16];
+        int saved_x = runtime->party_x, saved_y = runtime->party_y;
+        int saved_set = dungeon.map_wall_set[level], valid = 1, left, top;
+        int saved_random = dungeon.map_random_wall_ornament_count[level];
+        int heads[2] = {-1, -1}, old_size = dungeon.raw_size;
+        int old_base = dungeon.thing_data_bases[15], old_count = dungeon.thing_type_counts[15];
+        uint8_t saved_heads[2][2] = {{0}};
+        uint8_t original[16], wall[106u * 74u], palette[256][3] = {{0}};
+        uint8_t *field = (uint8_t *)malloc(224u * 136u * 4u);
+        CSB_V1_FmtownsItemDecodeReceipt receipt;
+        const uint8_t *graphics = profile->fmtowns_graphics_bytes
+            ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
+        size_t graphics_size = profile->fmtowns_graphics_bytes
+            ? profile->fmtowns_graphics_size : profile->media_graphics_size;
+        if (!field) goto cleanup;
+        for (int i = 0; i < 16; ++i) {
+            int x, y;
+            if (!csb_v22_scene_cell_map_position(i, 4, 9, 3, &x, &y) ||
+                x < 0 || y < 0 || x >= dungeon.level_widths[level] || y >= height) {
+                free(field); goto cleanup;
+            }
+            offsets[i] = base + x * height + y;
+            original[i] = dungeon.raw_data[offsets[i]];
+            dungeon.raw_data[offsets[i]] = 0x20u;
+        }
+        runtime->party_x = 4; runtime->party_y = 9;
+        dungeon.map_wall_set[level] = 0;
+        dungeon.map_random_wall_ornament_count[level] = 0;
+        dungeon.raw_data[offsets[6]] = 0u;
+        memcpy(palette, initial_palette, 16u * 3u);
+        valid = csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+            102u, wall, sizeof(wall), &receipt) &&
+            receipt.width == 106 && receipt.height == 74 &&
+            csb_v1_fmtowns_media720_floorpit_origin(graphics, graphics_size,
+                102, 709, 106, 74, &left, &top) && left == 59 && top == 19;
+        /* C15 records are installed only in the original dungeon's RAM. */
+        for (int side = 0; valid && side < 2; ++side)
+            dungeon.raw_data[offsets[14 + side]] = 0x30u;
+        for (int side = 0; valid && side < 2; ++side) {
+            int x, y, column = 0, index, col_offset;
+            valid = csb_v22_scene_cell_map_position(14 + side, 4, 9, 3, &x, &y);
+            if (!valid) break;
+            for (int l = 0; l < level; ++l) column += dungeon.level_widths[l];
+            col_offset = 44 + dungeon.level_count * 16 + (column + x) * 2;
+            if (col_offset < 0 || col_offset + 2 > old_size) { valid = 0; break; }
+            index = dungeon.raw_data[col_offset] | (dungeon.raw_data[col_offset + 1] << 8);
+            for (int row = 0; row < y; ++row)
+                if (dungeon.raw_data[base + x * height + row] & 0x10u) ++index;
+            if (index < 0 || index >= dungeon.square_first_thing_count) { valid = 0; break; }
+            heads[side] = dungeon.square_first_thing_base + index * 2;
+            saved_heads[side][0] = dungeon.raw_data[heads[side]];
+            saved_heads[side][1] = dungeon.raw_data[heads[side] + 1];
+            dungeon.raw_data[heads[side]] = 0xfeu;
+            dungeon.raw_data[heads[side] + 1] = 0xffu;
+        }
+        if (valid && old_count == 0) {
+            uint8_t *expanded = (uint8_t *)realloc(dungeon.raw_data, (size_t)old_size + 4u);
+            if (!expanded) valid = 0;
+            else {
+                dungeon.raw_data = expanded;
+                dungeon.raw_size = old_size + 4;
+                dungeon.thing_data_bases[15] = old_size;
+                dungeon.thing_type_counts[15] = 1;
+                expanded[old_size] = 0xfeu; expanded[old_size + 1] = 0xffu;
+                expanded[old_size + 2] = 50u; expanded[old_size + 3] = 80u;
+            }
+        } else valid = 0;
+        size_t hidden = 0, visible = 0;
+        for (int field_kind = 0; valid && field_kind < 2; ++field_kind)
+        for (int side = 0; valid && side < 2; ++side) {
+            size_t side_hidden = 0, side_visible = 0;
+            dungeon.raw_data[offsets[14]] = field_kind ? 0x30u : 0x20u;
+            dungeon.raw_data[offsets[15]] = field_kind ? 0x30u : 0x20u;
+            for (int s = 0; s < 2; ++s) {
+                dungeon.raw_data[heads[s]] = 0xfeu;
+                dungeon.raw_data[heads[s] + 1] = 0xffu;
+            }
+            dungeon.raw_data[offsets[13]] = 0x20u;
+            valid = csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH * 4, &viewport_quads);
+            if (field_kind) {
+                dungeon.raw_data[heads[side]] = 0u;
+                dungeon.raw_data[heads[side] + 1] = 0x3cu;
+            } else dungeon.raw_data[offsets[14 + side]] = 0xacu;
+            valid = valid && csb_v22_fmtowns_outer_field_fill(
+                graphics, graphics_size, (const uint8_t (*)[3])palette, 3, field_kind,
+                side ? 1 : -1, (int)((runtime->tick_count >> 1) & 1u),
+                (int)(runtime->tick_count & 31u), field, 224u * 136u * 4u);
+            if (valid) for (int y = 0; y < 136; ++y)
+                for (int x = 0; x < 224; ++x) {
+                    size_t p = ((size_t)y * 224u + (size_t)x) * 4u;
+                    if (!field[p + 3u]) continue;
+                    if (x >= left && x < left + 106 && y >= top && y < top + 74 &&
+                        wall[(y - top) * 106 + x - left] != 10u) {
+                        ++side_hidden;
+                        field[p + 3u] = 0;
+                    } else ++side_visible;
+                }
+            if (valid) for (int y = 0; y < HEIGHT; ++y)
+                for (int x = 0; x < WIDTH; ++x) {
+                    size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                (size_t)(x * 224 / WIDTH)) * 4u;
+                    size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                    if (field[p + 3u]) memcpy(first + d, field + p, 3u);
+                }
+            valid = valid && side_hidden == 0 && side_visible > 0 &&
+                csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
+                    view_projection, second, pixels, WIDTH * 4, &viewport_quads);
+            if (valid) for (size_t p = 0; p < pixels; p += 4u)
+                if (memcmp(first + p, second + p, 3u)) valid = 0;
+            dungeon.raw_data[offsets[13]] = 0u; /* third wall unsupported */
+            if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads))
+                valid = 0;
+            dungeon.raw_data[offsets[13]] = 0x20u;
+            dungeon.map_random_wall_ornament_count[level] = 1;
+            if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads))
+                valid = 0;
+            dungeon.map_random_wall_ornament_count[level] = 0;
+            hidden += side_hidden;
+            visible += side_visible;
+        }
+        for (int side = 0; side < 2; ++side) if (heads[side] >= 0) {
+            dungeon.raw_data[heads[side]] = saved_heads[side][0];
+            dungeon.raw_data[heads[side] + 1] = saved_heads[side][1];
+        }
+        dungeon.thing_data_bases[15] = old_base;
+        dungeon.thing_type_counts[15] = old_count;
+        for (int i = 0; i < 16; ++i) dungeon.raw_data[offsets[i]] = original[i];
+        dungeon.map_wall_set[level] = saved_set;
+        dungeon.map_random_wall_ornament_count[level] = saved_random;
+        runtime->party_x = saved_x; runtime->party_y = saved_y;
+        free(field);
+        if (!valid) { fprintf(stderr, "D3 D2C wall mask hidden=%zu visible=%zu\n", hidden, visible); goto cleanup; }
+        printf("CSB V2.2 D3 outer teleporter/fluxcage behind D2C: source wall overlap=%zu field pixels=%zu extra-wall=rejected\n",
+               hidden, visible);
+    }
+    {
+        /* DUNVIEW.C F0128 calls F0676 then F0677 for D3L2/R2.
+         * Install two C15 fluxcages in original dungeon squares in memory.
+         * Compare the GPU result to the original graphics masks in that order. */
+        int level = runtime->current_level, height = dungeon.level_heights[level];
+        int base = dungeon.level_offsets[level], offsets[16], heads[2] = {-1, -1};
+        int saved_x = runtime->party_x, saved_y = runtime->party_y;
+        int old_size = dungeon.raw_size, old_base = dungeon.thing_data_bases[15];
+        int old_count = dungeon.thing_type_counts[15], valid = old_count == 0;
+        uint8_t original[16], saved_heads[2][2] = {{0}};
+        uint8_t palette[256][3] = {{0}};
+        uint8_t *field = (uint8_t *)malloc(224u * 136u * 4u);
+        const uint8_t *graphics = profile->fmtowns_graphics_bytes
+            ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
+        size_t graphics_size = profile->fmtowns_graphics_bytes
+            ? profile->fmtowns_graphics_size : profile->media_graphics_size;
+        if (!field || !valid) { free(field); goto cleanup; }
+        for (int i = 0; i < 16; ++i) {
+            int x, y;
+            if (!csb_v22_scene_cell_map_position(i, 4, 9, 3, &x, &y) ||
+                x < 0 || y < 0 || x >= dungeon.level_widths[level] || y >= height) {
+                free(field); goto cleanup;
+            }
+            offsets[i] = base + x * height + y;
+            original[i] = dungeon.raw_data[offsets[i]];
+        }
+        runtime->party_x = 4;
+        runtime->party_y = 9;
+        memcpy(palette, initial_palette, 16u * 3u);
+        for (int i = 0; i < 16; ++i) dungeon.raw_data[offsets[i]] = 0x20u;
+        valid = csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+            initial_palette, view_projection, first, pixels, WIDTH * 4, &viewport_quads);
+        /* F0160/F0161: set both list bits before resolving either head,
+         * since the two outer squares can share a map column. */
+        dungeon.raw_data[offsets[14]] |= 0x10u;
+        dungeon.raw_data[offsets[15]] |= 0x10u;
+        for (int side = 0; valid && side < 2; ++side) {
+            int x, y, column = 0, index, col_offset;
+            valid = csb_v22_scene_cell_map_position(14 + side, 4, 9, 3, &x, &y);
+            if (!valid) break;
+            for (int l = 0; l < level; ++l) column += dungeon.level_widths[l];
+            col_offset = 44 + dungeon.level_count * 16 + (column + x) * 2;
+            if (col_offset < 0 || col_offset + 2 > old_size) { valid = 0; break; }
+            index = dungeon.raw_data[col_offset] | (dungeon.raw_data[col_offset + 1] << 8);
+            for (int row = 0; row < y; ++row)
+                if (dungeon.raw_data[base + x * height + row] & 0x10u) ++index;
+            if (index < 0 || index >= dungeon.square_first_thing_count) { valid = 0; break; }
+            heads[side] = dungeon.square_first_thing_base + index * 2;
+            saved_heads[side][0] = dungeon.raw_data[heads[side]];
+            saved_heads[side][1] = dungeon.raw_data[heads[side] + 1];
+            dungeon.raw_data[heads[side]] = (uint8_t)side;
+            dungeon.raw_data[heads[side] + 1] = 0x3cu;
+        }
+        if (!valid) fprintf(stderr, "paired flux setup failed\n");
+        if (valid) {
+            uint8_t *expanded = (uint8_t *)realloc(dungeon.raw_data, (size_t)old_size + 8u);
+            if (!expanded) valid = 0;
+            else {
+                dungeon.raw_data = expanded;
+                dungeon.raw_size = old_size + 8;
+                dungeon.thing_data_bases[15] = old_size;
+                dungeon.thing_type_counts[15] = 2;
+                for (int side = 0; side < 2; ++side) {
+                    expanded[old_size + side * 4] = 0xfeu;
+                    expanded[old_size + side * 4 + 1] = 0xffu;
+                    expanded[old_size + side * 4 + 2] = 50u;
+                    expanded[old_size + side * 4 + 3] = 80u;
+                    valid = valid && csb_v22_fmtowns_outer_field_fill(
+                        graphics, graphics_size, (const uint8_t (*)[3])palette,
+                        3, 1, side ? 1 : -1,
+                        (int)((runtime->tick_count >> 1) & 1u),
+                        (int)((runtime->tick_count + (unsigned)side) & 31u),
+                        field, 224u * 136u * 4u);
+                    if (valid) for (int y = 0; y < HEIGHT; ++y)
+                        for (int x = 0; x < WIDTH; ++x) {
+                            size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                        (size_t)(x * 224 / WIDTH)) * 4u;
+                            size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                            if (field[p + 3u]) memcpy(first + d, field + p, 3u);
+                        }
+                }
+                if (!valid) fprintf(stderr, "paired flux fill failed\n");
+                valid = valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads);
+                size_t mismatches = 0;
+                if (valid) for (int y = 0; y < HEIGHT; ++y)
+                    for (int x = 0; x < WIDTH; ++x) {
+                        size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                        if (memcmp(second + d, first + d, 3u)) ++mismatches;
+                    }
+                if (mismatches) { fprintf(stderr, "paired flux mismatches=%zu\n", mismatches); valid = 0; }
+                if (!valid) fprintf(stderr, "paired flux draw failed\n");
+                dungeon.raw_data[offsets[1]] = 0u; /* nearer wall */
+                if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads))
+                    valid = 0;
+            }
+        }
+        for (int side = 0; side < 2; ++side) if (heads[side] >= 0) {
+            dungeon.raw_data[heads[side]] = saved_heads[side][0];
+            dungeon.raw_data[heads[side] + 1] = saved_heads[side][1];
+        }
+        dungeon.thing_data_bases[15] = old_base;
+        dungeon.thing_type_counts[15] = old_count;
+        for (int i = 0; i < 16; ++i) dungeon.raw_data[offsets[i]] = original[i];
+        runtime->party_x = saved_x;
+        runtime->party_y = saved_y;
+        free(field);
+        if (!valid) goto cleanup;
+        puts("CSB V2.2 D3 outer paired fluxcages: F0676/F0677 source order exact foreground-wall=rejected");
+    }
+    {
+        /* DUNVIEW.C F0128 calls F0676 then F0677 for D3L2/R2
+         * before F0116/F0117/F0118 for the three inner squares.
+         * Install five C15 fluxcages in original dungeon squares in memory. */
+        int level = runtime->current_level, height = dungeon.level_heights[level];
+        int base = dungeon.level_offsets[level], offsets[16], heads[5] = {-1, -1, -1, -1, -1};
+        const int squares[5] = {14, 15, 12, 13, 11};
+        int saved_x = runtime->party_x, saved_y = runtime->party_y;
+        int old_size = dungeon.raw_size, old_base = dungeon.thing_data_bases[15];
+        int old_count = dungeon.thing_type_counts[15], valid = old_count == 0;
+        uint8_t original[16], saved_heads[5][2] = {{0}};
+        uint8_t palette[256][3] = {{0}};
+        uint8_t *field = (uint8_t *)malloc(224u * 136u * 4u);
+        const uint8_t *graphics = profile->fmtowns_graphics_bytes
+            ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
+        size_t graphics_size = profile->fmtowns_graphics_bytes
+            ? profile->fmtowns_graphics_size : profile->media_graphics_size;
+        if (!field || !valid) { free(field); goto cleanup; }
+        for (int i = 0; i < 16; ++i) {
+            int x, y;
+            if (!csb_v22_scene_cell_map_position(i, 4, 9, 3, &x, &y) ||
+                x < 0 || y < 0 || x >= dungeon.level_widths[level] || y >= height) {
+                free(field); goto cleanup;
+            }
+            offsets[i] = base + x * height + y;
+            original[i] = dungeon.raw_data[offsets[i]];
+        }
+        runtime->party_x = 4;
+        runtime->party_y = 9;
+        memcpy(palette, initial_palette, 16u * 3u);
+        for (int i = 0; i < 16; ++i) dungeon.raw_data[offsets[i]] = 0x20u;
+        valid = csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+            initial_palette, view_projection, first, pixels, WIDTH * 4, &viewport_quads);
+        /* F0160/F0161: set all list bits before resolving any head,
+         * since the two outer squares can share a map column. */
+        for (int i = 0; i < 5; ++i) dungeon.raw_data[offsets[squares[i]]] |= 0x10u;
+        for (int side = 0; valid && side < 5; ++side) {
+            int x, y, column = 0, index, col_offset;
+            valid = csb_v22_scene_cell_map_position(squares[side], 4, 9, 3, &x, &y);
+            if (!valid) break;
+            for (int l = 0; l < level; ++l) column += dungeon.level_widths[l];
+            col_offset = 44 + dungeon.level_count * 16 + (column + x) * 2;
+            if (col_offset < 0 || col_offset + 2 > old_size) { valid = 0; break; }
+            index = dungeon.raw_data[col_offset] | (dungeon.raw_data[col_offset + 1] << 8);
+            for (int row = 0; row < y; ++row)
+                if (dungeon.raw_data[base + x * height + row] & 0x10u) ++index;
+            if (index < 0 || index >= dungeon.square_first_thing_count) { valid = 0; break; }
+            heads[side] = dungeon.square_first_thing_base + index * 2;
+            saved_heads[side][0] = dungeon.raw_data[heads[side]];
+            saved_heads[side][1] = dungeon.raw_data[heads[side] + 1];
+            dungeon.raw_data[heads[side]] = (uint8_t)side;
+            dungeon.raw_data[heads[side] + 1] = 0x3cu;
+        }
+        if (!valid) fprintf(stderr, "mixed flux setup failed\n");
+        if (valid) {
+            uint8_t *expanded = (uint8_t *)realloc(dungeon.raw_data, (size_t)old_size + 20u);
+            if (!expanded) valid = 0;
+            else {
+                dungeon.raw_data = expanded;
+                dungeon.raw_size = old_size + 20;
+                dungeon.thing_data_bases[15] = old_size;
+                dungeon.thing_type_counts[15] = 5;
+                for (int side = 0; side < 5; ++side) {
+                    expanded[old_size + side * 4] = 0xfeu;
+                    expanded[old_size + side * 4 + 1] = 0xffu;
+                    expanded[old_size + side * 4 + 2] = 50u;
+                    expanded[old_size + side * 4 + 3] = 80u;
+                    valid = valid && (side < 2
+                        ? csb_v22_fmtowns_outer_field_fill(
+                            graphics, graphics_size, (const uint8_t (*)[3])palette,
+                            3, 1, side ? 1 : -1,
+                            (int)((runtime->tick_count >> 1) & 1u),
+                            (int)((runtime->tick_count + (unsigned)side) & 31u),
+                            field, 224u * 136u * 4u)
+                        : csb_v22_fmtowns_d3_field_fill(
+                            graphics, graphics_size, (const uint8_t (*)[3])palette,
+                            1, side == 2 ? -1 : side == 3 ? 1 : 0,
+                            (int)((runtime->tick_count >> 1) & 1u),
+                            (int)((runtime->tick_count + (unsigned)side) & 31u),
+                            field, 224u * 136u * 4u));
+                    if (valid) for (int y = 0; y < HEIGHT; ++y)
+                        for (int x = 0; x < WIDTH; ++x) {
+                            size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                        (size_t)(x * 224 / WIDTH)) * 4u;
+                            size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                            if (field[p + 3u]) memcpy(first + d, field + p, 3u);
+                        }
+                }
+                if (!valid) fprintf(stderr, "mixed flux fill failed\n");
+                valid = valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads);
+                size_t mismatches = 0;
+                if (valid) for (int y = 0; y < HEIGHT; ++y)
+                    for (int x = 0; x < WIDTH; ++x) {
+                        size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                        if (memcmp(second + d, first + d, 3u)) ++mismatches;
+                    }
+                if (mismatches) { fprintf(stderr, "mixed flux mismatches=%zu\n", mismatches); valid = 0; }
+                if (!valid) fprintf(stderr, "mixed flux draw failed\n");
+                dungeon.raw_data[offsets[1]] = 0u; /* nearer wall */
+                if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads))
+                    valid = 0;
+                /* F0676 draws its C15 fluxcage before its teleporter;
+                 * F0677 then draws the second teleporter. */
+                for (int i = 0; i < 16; ++i) dungeon.raw_data[offsets[i]] = 0x20u;
+                valid = valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, first, pixels, WIDTH * 4, &viewport_quads);
+                for (int side = 0; side < 5; ++side)
+                    dungeon.raw_data[offsets[squares[side]]] |= 0x10u;
+                dungeon.raw_data[offsets[14]] = 0xbcu;
+                dungeon.raw_data[offsets[15]] = 0xbcu;
+                for (int side = 1; side < 5; ++side) {
+                    dungeon.raw_data[heads[side]] = 0xfeu;
+                    dungeon.raw_data[heads[side] + 1] = 0xffu;
+                }
+                for (int part = 0; valid && part < 3; ++part) {
+                    valid = csb_v22_fmtowns_outer_field_fill(
+                        graphics, graphics_size, (const uint8_t (*)[3])palette,
+                        3, part == 0, part == 2 ? 1 : -1,
+                        (int)((runtime->tick_count >> 1) & 1u),
+                        (int)((runtime->tick_count + (unsigned)part) & 31u),
+                        field, 224u * 136u * 4u);
+                    if (valid) for (int y = 0; y < HEIGHT; ++y)
+                        for (int x = 0; x < WIDTH; ++x) {
+                            size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                        (size_t)(x * 224 / WIDTH)) * 4u;
+                            size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                            if (field[p + 3u]) memcpy(first + d, field + p, 3u);
+                        }
+                }
+                valid = valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads);
+                if (valid) for (int y = 0; y < HEIGHT; ++y)
+                    for (int x = 0; x < WIDTH; ++x) {
+                        size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                        if (memcmp(second + d, first + d, 3u)) valid = 0;
+                    }
+                dungeon.raw_data[offsets[13]] = 0x10u; /* intervening wall */
+                if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads))
+                    valid = 0;
+                /* An outer fluxcage precedes the inner left/right/center
+                 * teleporters in F0128. Restore the corridor baseline first. */
+                for (int i = 0; i < 16; ++i) dungeon.raw_data[offsets[i]] = 0x20u;
+                valid = valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, first, pixels, WIDTH * 4, &viewport_quads);
+                for (int side = 0; side < 5; ++side)
+                    dungeon.raw_data[offsets[squares[side]]] |= 0x10u;
+                dungeon.raw_data[offsets[12]] = 0xbcu;
+                dungeon.raw_data[offsets[13]] = 0xbcu;
+                dungeon.raw_data[offsets[11]] = 0xbcu;
+                for (int part = 0; valid && part < 4; ++part) {
+                    valid = part == 0
+                        ? csb_v22_fmtowns_outer_field_fill(
+                            graphics, graphics_size, (const uint8_t (*)[3])palette,
+                            3, 1, -1, (int)((runtime->tick_count >> 1) & 1u),
+                            (int)(runtime->tick_count & 31u), field, 224u * 136u * 4u)
+                        : csb_v22_fmtowns_d3_field_fill(
+                            graphics, graphics_size, (const uint8_t (*)[3])palette,
+                            0, part == 1 ? -1 : part == 2 ? 1 : 0,
+                            (int)((runtime->tick_count >> 1) & 1u),
+                            (int)((runtime->tick_count + (unsigned)part) & 31u),
+                            field, 224u * 136u * 4u);
+                    if (valid) for (int y = 0; y < HEIGHT; ++y)
+                        for (int x = 0; x < WIDTH; ++x) {
+                            size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                        (size_t)(x * 224 / WIDTH)) * 4u;
+                            size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                            if (field[p + 3u]) memcpy(first + d, field + p, 3u);
+                        }
+                }
+                valid = valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads);
+                if (valid) for (int y = 0; y < HEIGHT; ++y)
+                    for (int x = 0; x < WIDTH; ++x) {
+                        size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                        if (memcmp(second + d, first + d, 3u)) valid = 0;
+                    }
+                dungeon.raw_data[offsets[10]] = 0u; /* intervening wall */
+                if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads))
+                    valid = 0;
+            }
+        }
+        for (int side = 0; side < 5; ++side) if (heads[side] >= 0) {
+            dungeon.raw_data[heads[side]] = saved_heads[side][0];
+            dungeon.raw_data[heads[side] + 1] = saved_heads[side][1];
+        }
+        dungeon.thing_data_bases[15] = old_base;
+        dungeon.thing_type_counts[15] = old_count;
+        for (int i = 0; i < 16; ++i) dungeon.raw_data[offsets[i]] = original[i];
+        runtime->party_x = saved_x;
+        runtime->party_y = saved_y;
+        free(field);
+        if (!valid) goto cleanup;
+        puts("CSB V2.2 D3 outer/inner fluxcages: F0676/F0677/F0116-F0118 source order exact foreground-wall=rejected");
+        puts("CSB V2.2 D3 mixed outer fields: flux then left/right teleporters exact intervening-wall=rejected");
+        puts("CSB V2.2 D3 outer flux/inner teleporters: source order exact intervening-wall=rejected");
     }
     {
         int level = runtime->current_level;
@@ -7041,8 +8426,9 @@ int main(int argc, char **argv)
             for (i = 0; i < pixels; i += 4u)
                 weapon_changed += memcmp(saved + i, second + i, 3u) != 0;
             {
-                const int subtypes[] = {4, 22, 25, 26, 30, 33, 3}, graphics[] = {510, 532, 513, 544, 546, 549, 536};
-                for (int fixed = 0; fixed < 7; ++fixed) {
+                const int subtypes[] = {4, 22, 25, 26, 30, 33, 3, 20, 21, 16, 40, 42, 41, 43};
+                const int graphics[] = {510, 532, 513, 544, 546, 549, 536, 520, 520, 541, 550, 529, 531, 564};
+                for (size_t fixed = 0; fixed < sizeof(subtypes)/sizeof(subtypes[0]); ++fixed) {
                     size_t visible = 0;
                     expanded[old_size + 10] = (uint8_t)subtypes[fixed];
                     if (!csb_v22_scene_projectile_object_pc34(
@@ -7149,6 +8535,8 @@ int main(int argc, char **argv)
                                     subtypes[blade], graphic, flags);
                             goto cleanup;
                         }
+                        if (blade == 6) event->c_effect = (event->c_effect & ~0x0cu) |
+                            (((runtime->party_dir + 2) & 3) << 2);
                         if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
                                 initial_palette, view_projection, first, pixels,
                                 WIDTH * 4, &viewport_quads)) {
@@ -7773,7 +9161,7 @@ int main(int argc, char **argv)
                 if (type == 5 && subtype == 30) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                             type, subtype) != 546 || changed < 5u) goto cleanup;
-                    printf("CSB V2.2 F31 sling viewport: changed=%zu\n", changed);
+                    printf("CSB V2.2 F31 Rock viewport: changed=%zu\n", changed);
                 }
                 if (type == 5 && subtype == 32) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
@@ -7793,6 +9181,40 @@ int main(int argc, char **argv)
                             type, subtype) != 510 || changed < 20u) goto cleanup;
                     printf("CSB V2.2 F31 staff %d viewport: changed=%zu\n",
                            subtype, changed);
+                }
+                if (type == 5 && subtype == 40) {
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 550 || changed < 20u) goto cleanup;
+                    printf("CSB V2.2 F31 Serpent Staff viewport: changed=%zu\n", changed);
+                }
+                if (type == 5 && subtype == 42) {
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 529 || changed < 20u) goto cleanup;
+                    printf("CSB V2.2 F31 Sceptre of Lyf viewport: changed=%zu\n", changed);
+                }
+                if (type == 5 && subtype == 41) {
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 531 || changed < 20u) goto cleanup;
+                    printf("CSB V2.2 F31 Dragon Spit viewport: changed=%zu\n", changed);
+                }
+                if (type == 5 && subtype == 43) {
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 564 || changed < 20u) goto cleanup;
+                    printf("CSB V2.2 F31 Horn of Fear viewport: changed=%zu\n", changed);
+                }
+                if (type == 5 && subtype == 16) {
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 541 || changed < 20u) goto cleanup;
+                    printf("CSB V2.2 F31 Vorpal Blade viewport: changed=%zu\n", changed);
+                }
+                if (type == 5 && (subtype == 20 || subtype == 21)) {
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 520 || changed < 20u) goto cleanup;
+                    if (subtype == 20) memcpy(first, second, pixels);
+                    else {
+                        if (memcmp(first, second, pixels)) goto cleanup;
+                        printf("CSB V2.2 F31 shared mace volume: difference=0 changed=%zu\n", changed);
+                    }
                 }
                 if (type == 5 && subtype == 22) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
@@ -7942,5 +9364,5 @@ cleanup:
     free(first); free(second); free(saved); free(profile); free(runtime);
     free(mummy_mesh); free(actor_packet); free(group_packets);
     free(graphics); free(executable);
-    return ok ? 0 : 1;
+    return skipped ? 77 : ok ? 0 : 1;
 }

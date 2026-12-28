@@ -37,6 +37,33 @@ static uint16_t rd16le(const uint8_t *p) {
     return (uint16_t)(p[0] | ((uint16_t)p[1] << 8));
 }
 
+/* OBJECT.C F0036 selects C201 from C048 at (144,0).
+ * Both retail F31 atlases encode the empty hand in 10 and its backdrop
+ * in 12. The unhatched F31J Tsugaru action cell matches this mapping. */
+static void assert_real_f31_action_hand(const uint8_t *data, size_t size)
+{
+    uint8_t atlas[256 * 32];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    unsigned black = 0, cyan = 0, other = 0;
+    if (!csb_v1_fmtowns_graphics_decode_item(data, size, 48, atlas,
+            sizeof(atlas), &receipt) || receipt.width != 256 ||
+            receipt.height != 32) {
+        ASSERT(0, "F31 C048 original action atlas decodes");
+        return;
+    }
+    for (int y = 0; y < 16; ++y) {
+        for (int x = 144; x < 160; ++x) {
+            uint8_t color = atlas[y * 256 + x];
+            uint8_t output = csb_v1_fmtowns_action_icon_color(color);
+            black += color == 10 && output == 0;
+            cyan += color == 12 && output == 4;
+            other += color != 10 && color != 12;
+        }
+    }
+    ASSERT(black == 72 && cyan == 184 && other == 0,
+           "F31 C201 preserves the black hand on its cyan backdrop");
+}
+
 /* ReDMCSB DUNVIEW.C F0107 and COORD.C F0635: C737 centers the
  * 32x29 C026 portrait in the native wall zone. The F31 C696 records
  * resolve to (96,35); C10 (1 in the F31 bitmap) is transparent.
@@ -435,6 +462,7 @@ static void test_real_data(void) {
     assert_real_f31_inventory_layout(data, size,
                                      "EN retail C696 is a 9160-byte raw record", 0);
     assert_real_f31_wall_portraits(data, size);
+    assert_real_f31_action_hand(data, size);
 
     /* ReDMCSB TEXT.C:2019-2022 opens M653 with NOT_EXPANDED.  Exercise the
      * same raw record path M11 uses rather than accidentally covering it via
@@ -529,6 +557,7 @@ static void test_real_data(void) {
         assert_real_f31_inventory_layout(data, size,
                                          "JP retail C696 is a 9160-byte raw record", 1);
         assert_real_f31_wall_portraits(data, size);
+        assert_real_f31_action_hand(data, size);
         {
             uint8_t raw_font[768];
             CSB_V1_FmtownsItemDecodeReceipt raw_receipt;
@@ -551,11 +580,11 @@ static void test_real_data(void) {
 }
 
 int main(void) {
-    /* Independent source oracle: ACTIDRAW.C MEDIA609 G0498. */
+    /* F31J original C201 raster and Tsugaru display identify index 12 as the cyan backdrop. */
     for (unsigned int color = 0; color < 256u; ++color) {
         ASSERT(csb_v1_fmtowns_action_icon_color((uint8_t)color) ==
-                   (color == 11u ? 4u : 0u),
-               "F31 action palette uses native G0498");
+                   (color == 12u ? 4u : 0u),
+               "F31 action palette maps the decoded cyan backdrop");
     }
     test_probe_null();
     test_probe_wrong_marker();

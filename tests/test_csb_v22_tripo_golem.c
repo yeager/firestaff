@@ -36,6 +36,28 @@ int main(void)
     assert(csb_v22_tripo_golem_texture(palette, texture, CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES));
     assert(!csb_v22_tripo_golem_texture(palette, texture, CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES-1));
     for (size_t i = 3; i < CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES; i += 4) assert(texture[i] == 255);
+    {
+        uint16_t *indices = malloc((size_t)count * sizeof(*indices));
+        uint16_t *representatives = malloc((size_t)count * sizeof(*representatives));
+        assert(indices && representatives);
+        assert(!csb_v22_tripo_golem_index_map(indices, representatives, (size_t)count-1));
+        int unique = csb_v22_tripo_golem_index_map(indices, representatives, (size_t)count);
+        assert(unique > 0 && unique < count);
+        for (int direction = 0; direction < 4; ++direction)
+            for (int attack = 0; attack < 2; ++attack) {
+                assert(csb_v22_tripo_golem_build(direction, attack, local, floats));
+                for (int corner = 0; corner < count; ++corner) {
+                    assert(indices[corner] < unique);
+                    int representative = representatives[indices[corner]];
+                    assert(representative < count);
+                    assert(memcmp(local + corner*8, local + representative*8,
+                                  8*sizeof(float)) == 0);
+                }
+            }
+        printf("CSB Golem indexed vertices: %d -> %d\n", count, unique);
+        free(indices);
+        free(representatives);
+    }
     assert(!csb_v22_tripo_golem_build(4, 0, local, floats));
     assert(!csb_v22_tripo_golem_build(0, 0, local, floats-1));
     for (int direction = 0; direction < 4; ++direction) {

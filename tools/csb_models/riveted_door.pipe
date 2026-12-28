@@ -1,0 +1,23 @@
+# F31 G254. Four stepped recesses in a 96 x 88 panel. Leave the dark
+# infill and the teeth below row 85 to the source plane and its mask.
+def ring(a,b,c,d,r,z) = [(a+r,c+r,z),(b-r,c+r,z),(b-r,d-r,z),(a+r,d-r,z)]
+def rail(a,b,c,d) = loft([ring(a,b,c,d,0,-0.1),ring(a,b,c,d,0,0.2),
+                          ring(a,b,c,d,0.54,1.08),ring(a,b,c,d,0.92,1.24)])
+def half(a,b,c,d,e,f) = join([
+    rail(a,d,0,8),rail(a,b,8.05,33.95),rail(c,d,8.05,33.95),rail(e+0.05,f-0.05,28,33.95),
+    rail(a,d,34,41.35),rail(a,d,41.65,49),rail(e+0.05,f-0.05,49.05,55),
+    rail(a,b,49.05,76.95),rail(c,d,49.05,76.95),rail(a,d,77,85)])
+rails = join(half(0,7,38,47.35,32,38),half(47.65,57,88,95,57,63))
+        | mat("rails",color="#66666d")
+
+# Each highlight marks the upper left texel of a two by two rivet.
+def head(x,y,r,z) = ring(x-0.65,x+1.65,y-0.65,y+1.65,r,z)
+def stud(x,y) = loft([head(x,y,0,1.12),head(x,y,0,1.39),
+                      head(x,y,0.26,1.98),head(x,y,0.74,2.24)])
+studs = join([join([stud(x,4) for x in [10,22,34,60,72,84]]),
+              join([stud(x,80) for x in [10,22,34,61,73,85]]),
+              join([stud(x,y) for x in [2,42,52,92] for y in [9,20,64,74]]),
+              join([stud(x,y) for x in [2,92] for y in [30,53]]),
+              join([stud(x,y) for x in [35,59] for y in [31,51]]),
+              join([stud(x,y) for x in [10,22,72,84] for y in [37,45]])])
+        | mat("studs",color="#b6b6b6")

@@ -1,0 +1,16 @@
+# F31 set zero. Bob XY follows the 96 x 88 G248 raster, Z is relief.
+# The same small square rivet is used at every crossing.
+def rect(x,y,w,h,z) = [(x-w,y-h,z),(x+w,y-h,z),(x+w,y+h,z),(x-w,y+h,z)]
+def forged(x,y,w,h,z,b) = loft([
+    rect(x,y,w,h,z-0.58),rect(x,y,w,h,z-0.28),
+    rect(x,y,w-b,h-b,z)])
+def column(x) = forged(x,43.5,2.4,43.5,0.48,0.45)
+def bar(y) = forged(47.5,y,47.5,2.34,1.02,0.5)
+def plate(x,y) = forged(x,y,2.66,2.49,1.56,0.28)
+def cap(x,y) = forged(x,y,1.38,1.31,2.09,0.40)
+_x = [3.4,26.4,48.4,70.4,92.3]
+_y = [2.55,21.5,41.5,61.5,81.5]
+uprights = join([column(x) for x in _x]) | mat("uprights",color="#888888")
+crossbars = join([bar(y) for y in _y]) | mat("crossbars",color="#929292")
+plates = join([plate(x,y) for x in _x for y in _y]) | mat("plates",color="#888888")
+caps = join([cap(x,y) for x in _x for y in _y]) | mat("caps",color="#b6b6b6")

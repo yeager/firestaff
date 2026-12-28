@@ -47,6 +47,24 @@ int csb_v22_gl_session_set_motion_blur(
 int csb_v22_gl_session_set_fluxcages_suppressed(
     CSB_V22_GLSession *session, int suppressed);
 
+/* Open a session sharing with the current destination GL context.
+ * The previous SDL share attribute is restored on every exit. */
+int csb_v22_gl_session_open_shared(CSB_V22_GLSession *session, int width, int height,
+    const CSB_V1_BootProfile *profile, const uint8_t palette[16][3]);
+
+/* Shared output requires the destination GL context to be current at open.
+ * A zero texture rejects the frame, including source post overlays. */
+/* Shared presentation currently requires fixed scene scale. The CPU
+ * session retains its adaptive timing when this returns false. */
+int csb_v22_gl_session_shared_extent_supported(int width, int height);
+int csb_v22_gl_session_shared_supported(const CSB_V22_GLSession *session);
+unsigned int csb_v22_gl_session_draw_shared(
+    CSB_V22_GLSession *session, const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime, const uint8_t palette[16][3],
+    const float projection[16], int *out_quads);
+int csb_v22_gl_session_read_shared(CSB_V22_GLSession *session,
+    unsigned char *rgba, size_t size);
+
 void csb_v22_gl_session_close(CSB_V22_GLSession *session);
 
 #endif

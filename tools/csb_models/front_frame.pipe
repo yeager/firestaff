@@ -1,0 +1,61 @@
+# F31 wall set 0. XY units follow the native front views. Depth stays
+# in D1 units for all three views. G87 is 25 x 94, G91 is 102 x 4.
+def rect(x0,x1,y0,y1,z,r) = [(x0+r,y0+r,z),(x1-r,y0+r,z),
+                            (x1-r,y1-r,z),(x0+r,y1-r,z)]
+def stone(x0,x1,y0,y1,z,b) = loft([
+    rect(x0,x1,y0,y1,-5,0.06), rect(x0,x1,y0,y1,z-b,0.06),
+    rect(x0,x1,y0,y1,z-0.18*b,b*0.68), rect(x0,x1,y0,y1,z,b)])
+def course(y0,y1) = join(stone(0,16.5,y0,y1,0,0.68),
+    stone(16.5,20.5,y0,y1,-0.83,0.38), stone(20.5,25,y0,y1,-2.1,0.59))
+jamb = join(loft([rect(0,25,0,94,-6,0),rect(0,25,0,94,-5.1,0)]),
+            course(0,22),course(22,45.5),course(45.5,69.5),
+            course(69.5,94)) | mat("jamb",color="#b6b6b6")
+lintel = join(loft([rect(0,102,100,104,-6,0),rect(0,102,100,104,-5.1,0)]),
+              stone(0,102,100,102,-0.90,0.39),
+              stone(0,102,102,104,-2.3,0.36)) | mat("lintel",color="#929292")
+
+# G88 (18 x 65) has a narrower stepped reveal and paired light/dark
+# joints at rows 15/16, 31/32 and 47/48. G92 (70 x 3) caps the opening.
+def d2course(y0,y1) = join(stone(0,12.5,y0,y1,0,0.50),
+    stone(12.5,15.5,y0,y1,-0.83,0.30), stone(15.5,18,y0,y1,-2.1,0.38))
+d2jamb = join(loft([rect(0,18,110,175,-6,0),rect(0,18,110,175,-5.1,0)]),
+              d2course(110,126),d2course(126,142),d2course(142,158),
+              d2course(158,175)) | mat("d2jamb",color="#929292")
+d2lintel = join(loft([rect(0,70,180,183,-6,0),rect(0,70,180,183,-5.1,0)]),
+                stone(0,70,180,181.5,-0.90,0.29),
+                stone(0,70,181.5,183,-2.3,0.25)) | mat("d2lintel",color="#6d6d6d")
+
+# G89 (10 x 42) has one dark inner edge. D3C has no top bitmap.
+def d3course(y0,y1) = join(stone(0,7.5,y0,y1,0,0.34),stone(7.5,10,y0,y1,-1.7,0.23))
+d3jamb = join(loft([rect(0,10,190,232,-6,0),rect(0,10,190,232,-5.1,0)]),
+              d3course(190,200.5),d3course(200.5,211.5),d3course(211.5,221.5),
+              d3course(221.5,232)) | mat("d3jamb",color="#6d6d6d")
+
+# The lateral D1 and D2 zones share the same native tops as the center.
+# Lateral G90 (16 x 43) has an irregular outer strip masked by index 10,
+# a central stone face and a recessed inner edge. C719/C721 mirror it.
+def corner_course(y0,y1) = join(stone(0,5.5,y0,y1,-1.15,0.28),
+    stone(5.5,13.5,y0,y1,0,0.35),stone(13.5,16,y0,y1,-1.8,0.24))
+corner = join(loft([rect(0,16,240,283,-6,0),rect(0,16,240,283,-5.1,0)]),
+              corner_course(240,250.5),corner_course(250.5,259.5),
+              corner_course(259.5,270.5),corner_course(270.5,283)
+              ) | mat("corner",color="#6d6d6d")
+
+# G453 (8 x 9). A one-unit rim surrounds a dark socket. The raised
+# rectangular switch occupies columns 2..5 and rows 2..6.
+def bezel(r,z) = rect(0,8,290,299,z,r)
+button = loft([bezel(0,-0.30),bezel(0,0),bezel(0.75,0.42),
+               bezel(1.05,0.08),bezel(1.95,0.08),bezel(2.16,0.94),
+               bezel(2.73,1.40)]) | mat("button",color="#929292")
+
+# G86, C728. Four paired courses flank a deep narrow door track.
+# The opening widens at the ceiling above the first course.
+def pair(y0,y1) = join(stone(0,12,y0,y1,0,0.87),
+                       stone(20,32,y0,y1,0,0.87))
+def throat(z,r) = [(9+r,310+r,z),(23-r,310+r,z),
+                   (20-r,318-r,z),(12+r,318-r,z)]
+track = join(loft([rect(0,32,317,433,-6,0),rect(0,32,317,433,-5.1,0)]),
+             loft([throat(-6,0),throat(-3.9,0),throat(-4.8,0.8)]),
+             stone(12,20,317,433,-4.1,0.74),
+             pair(317,346),pair(346,375),pair(375,402),pair(402,433)
+             ) | mat("track",color="#929292")

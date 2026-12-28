@@ -1,13 +1,90 @@
 #include "csb_v1_fmtowns_utility_render.h"
+#include "fmtowns_bios_host.h"
+#include "fmtowns_tbios_shim.h"
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #ifdef FIRESTAFF_TEST_M11_INPUT
 #include "m11_game_view.h"
-#include <stdlib.h>
 #endif
+
+static int check_japanese_controls(void)
+{
+    const char *path = getenv("FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR");
+    const char *home = getenv("HOME");
+    const char *rom_path = getenv("FIRESTAFF_FMTOWNS_FONT_ROM");
+    const fmtowns_bios_host_t *previous = fmtowns_bios_host_current_pc34();
+    CSB_V1_FmtownsUtilityHandoffReceipt handoff = {0};
+    CSB_V1_FmtownsUtilityJapaneseFileDialogReceipt plain = {0}, controlled;
+    uint8_t original[38], kana, *rom = NULL, *a = NULL, *b = NULL;
+    char filename[4096];
+    FILE *file;
+    int ok = 0;
+    size_t i;
+    if (path && *path) snprintf(filename, sizeof(filename), "%s/UTILJ.EXP", path);
+    else if (home) snprintf(filename, sizeof(filename),
+        "%s/.firestaff/data/csb/fmtowns_iso/UTILJ.EXP", home);
+    else return 1;
+    file = fopen(filename, "rb");
+    if (!file) { puts("SKIP: original UTILJ.EXP unavailable"); return 1; }
+    if (fseek(file, 0x11918, SEEK_SET) ||
+        fread(original, 1, sizeof(original), file) != sizeof(original) ||
+        fseek(file, 0x118a0, SEEK_SET) || fread(&kana, 1, 1, file) != 1 ||
+        original[0] != 0x83u || original[1] != 0x51u || kana != 0xb9u) {
+        fclose(file); return 0;
+    }
+    fclose(file);
+    rom = calloc(8192u, 32u);
+    a = malloc(CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+    b = malloc(CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+    if (!rom || !a || !b) goto done;
+    if (rom_path && *rom_path && (file = fopen(rom_path, "rb"))) {
+        size_t bytes = fread(rom, 1, 8192u * 32u, file);
+        fclose(file);
+        if (bytes != 8192u * 32u) goto done;
+    } else {
+        /* Synthetic glyph device, with visible ink even for ESC and '|'. */
+        memset(rom, 0x80, 8192u * 32u);
+    }
+    if (!fmtowns_tbios_shim_load_rom_pc34(rom, 8192u * 32u)) goto done;
+    fmtowns_bios_host_bind_pc34(fmtowns_tbios_shim_host_pc34());
+    handoff.valid = handoff.static_art_verified = 1;
+    handoff.language = CSB_FMTOWNS_SWITCH_JAPANESE;
+    plain.valid = 1;
+    /* Two original SJIS glyphs from the save title, arranged on two lines. */
+    memcpy(plain.save_title, original, 2);
+    plain.save_title[2] = '\n';
+    memcpy(plain.save_title + 3, original + 2, 2);
+    plain.choices[0] = kana; plain.choices[1] = '\n';
+    plain.choices[2] = kana; plain.choices[3] = '\n';
+    plain.choices[4] = kana;
+    controlled = plain;
+    memset(controlled.save_title, 0, sizeof(controlled.save_title));
+    controlled.save_title[0] = 0x1b;
+    controlled.save_title[1] = '|';
+    memcpy(controlled.save_title + 2, plain.save_title, 5);
+    memset(controlled.choices, 0, sizeof(controlled.choices));
+    controlled.choices[0] = 0x1b; controlled.choices[1] = '|';
+    memcpy(controlled.choices + 2, plain.choices, 6);
+    if (!csb_v1_fmtowns_utility_render_japanese_file_dialog(&handoff, &plain,
+            1, a, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) ||
+        !csb_v1_fmtowns_utility_render_japanese_file_dialog(&handoff, &controlled,
+            1, b, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS)) goto done;
+    for (i = 0; i < CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS; ++i)
+        if (a[i] != b[i]) goto done;
+    ok = 1;
+done:
+    fmtowns_bios_host_bind_pc34(previous);
+    (void)fmtowns_tbios_shim_load_rom_pc34(NULL, 0);
+    free(rom); free(a); free(b);
+    if (!ok) fprintf(stderr, "F31J F0952 zero-width controls mismatch\n");
+    return ok;
+}
 
 int main(void)
 {
     unsigned int failures = 0u;
+    if (!check_japanese_controls()) ++failures;
     /* F7045 divides signed coordinates before testing portrait bounds. */
     {
         static const struct { int x, y, valid, px, py; } cases[] = {

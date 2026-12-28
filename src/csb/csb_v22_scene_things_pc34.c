@@ -49,17 +49,18 @@ static const int8_t projectile_view_lane[CSB_V22_SCENE_SNAPSHOT_CELLS] = {
     0, -1, 1, -2, 2, 0, -1, 1
 };
 
-int csb_v22_scene_weapon_projectile_image_pc34(
+int csb_v22_scene_weapon_projectile_image_lane_pc34(
     const CSB_V22_SceneThing *projectile,
     const CSB_V1_RuntimeProfile *runtime, int party_direction,
+    int view_lane,
     int *out_graphic, int *out_flip_flags)
 {
     CSB_V1_RuntimeObjectOverlayInfo object;
     DM1_WeaponInfo weapon;
     int direction, ordinal, graphic, flags;
     if (!projectile || !runtime || !runtime->dungeon_handle ||
-        projectile->type != 14 || projectile->view_square >=
-            CSB_V22_SCENE_SNAPSHOT_CELLS || projectile->cell > 3 ||
+        projectile->type != 14 || view_lane < -2 || view_lane > 2 ||
+        projectile->cell > 3 ||
         party_direction < 0 || party_direction > 3 ||
         !out_graphic || !out_flip_flags ||
         !csb_v1_runtime_object_overlay_info(runtime,
@@ -75,12 +76,24 @@ int csb_v22_scene_weapon_projectile_image_pc34(
         !dm1_v1_projectile_orientation_pc34(ordinal - 1,
             (direction - party_direction + 4) & 3,
             (projectile->cell - party_direction + 4) & 3,
-            projectile_view_lane[projectile->view_square],
+            view_lane,
             projectile->map_x, projectile->map_y, &graphic, &flags))
         return 0;
     *out_graphic = graphic;
     *out_flip_flags = flags;
     return 1;
+}
+
+int csb_v22_scene_weapon_projectile_image_pc34(
+    const CSB_V22_SceneThing *projectile,
+    const CSB_V1_RuntimeProfile *runtime, int party_direction,
+    int *out_graphic, int *out_flip_flags)
+{
+    if (!projectile || projectile->view_square >= CSB_V22_SCENE_SNAPSHOT_CELLS)
+        return 0;
+    return csb_v22_scene_weapon_projectile_image_lane_pc34(projectile,
+        runtime, party_direction, projectile_view_lane[projectile->view_square],
+        out_graphic, out_flip_flags);
 }
 
 int csb_v22_scene_things_filter_wall_groups_pc34(
@@ -127,6 +140,126 @@ int csb_v22_scene_things_frame_supported_pc34(
     return 1;
 }
 
+/* Decode one F0162/F0159 chain into source candidates. */
+static int collect_thing_chain(const CSB_V1_DungeonData *dungeon,
+    int level, int party_x, int party_y, const CSB_V22_SnapshotCell *cell,
+    int square, int maximum_links, CSB_V22_SceneThing *items, int capacity,
+    int *count, int *cell_indices, int wide_index)
+{
+    uint16_t thing;
+    int visited = 0;
+    /* ReDMCSB DUNGEON.C F0172:2623-2624 sets FIRST_THING to
+     * ENDOFLIST for a closed fake wall off both party axes. Its
+     * wall ornament branch must still run for aligned squares. */
+    if (cell->square_type == 6 && !(cell->raw_square & 4) &&
+        party_x != cell->map_x &&
+        party_y != cell->map_y) return 1;
+    thing = csb_v1_dungeon_f0162_get_square_first_object_pc34(
+        dungeon, level, cell->map_x, cell->map_y);
+    /* ReDMCSB DUNGEON.C F0162:1748-1760 obtains an empty list when
+     * F0161 has no square outside the map. A near-edge viewport still
+     * samples those coordinates; they contain no drawable Things. */
+    if (cell->map_x < 0 || cell->map_y < 0) return 1;
+    while (thing != 0xfffeu) {
+        const uint8_t *record;
+        uint16_t next;
+        int record_size, type;
+        CSB_V22_SceneThing *item;
+        if (thing == 0xffffu || ++visited > maximum_links ||
+            *count >= capacity)
+            return 0;
+        record = csb_v1_dungeon_get_thing_record(
+            dungeon, thing, &type, NULL, &record_size);
+        if (!record || record_size < 2 || type < 4 || type > 15)
+            return 0;
+        item = &items[(*count)++];
+        item->handle = thing;
+        item->type = (uint8_t)type;
+        item->cell = (uint8_t)(thing >> 14);
+        item->object_subtype = 0xffu;
+        item->projectile_slot = 0xffffu;
+        item->explosion_type = 0xffu;
+        if (type == 5 || type == 6 || type == 10) {
+            unsigned subtype, maximum;
+            /* ReDMCSB DEFS.H WEAPON/ARMOUR/JUNK:1381-1400,
+             * 1417-1433,1499-1515 keeps F31 Type in the low
+             * seven bits of the record word at +2. */
+            if (record_size < 4) return 0;
+            subtype = (unsigned)record[2] & 0x7fu;
+            maximum = type == 5 ? 45u : type == 6 ? 57u : 52u;
+            if (subtype > maximum) return 0;
+            item->object_subtype = (uint8_t)subtype;
+        }
+        if (type == 7) item->object_subtype = 0;
+        if (type == 8) {
+            unsigned subtype;
+            /* ReDMCSB DUNGEON.C F0141:1157-1159 reads POTION.Type;
+             * DEFS.H:1454-1466 packs it in bits 8..14 of word +2
+             * for F31E/F31J. */
+            if (record_size < 4) return 0;
+            subtype = (unsigned)record[3] & 0x7fu;
+            if (subtype > 20u) return 0;
+            item->object_subtype = (uint8_t)subtype;
+        }
+        if (type == 9) {
+            unsigned subtype;
+            /* ReDMCSB DEFS.H CONTAINER:1482-1497 stores Type
+             * in bits 1..2 of word +4 for F31E/F31J. */
+            if (record_size < 8) return 0;
+            subtype = ((unsigned)record[4] >> 1) & 3u;
+            if (subtype != 0u) return 0;
+            item->object_subtype = 0;
+        }
+        if (type == 14) {
+            /* ReDMCSB DEFS.H PROJECTILE:1529-1535 keeps the raw
+             * associated THING (including pseudo-explosion values),
+             * energy, attack and event index in F31 record order. */
+            if (record_size < 8) return 0;
+            item->projectile_slot = (uint16_t)record[2] |
+                ((uint16_t)record[3] << 8);
+            item->projectile_kinetic_energy = record[4];
+            item->projectile_attack = record[5];
+            item->projectile_event_index = (uint16_t)record[6] |
+                ((uint16_t)record[7] << 8);
+        }
+        if (type == 15) {
+            /* ReDMCSB DEFS.H EXPLOSION:1537-1543 packs F31 Type
+             * and Centered into the first byte after Next. */
+            if (record_size < 4) return 0;
+            item->explosion_type = record[2] & 0x7fu;
+            item->explosion_centered = record[2] >> 7;
+            item->explosion_attack = record[3];
+        }
+        item->creature_type =
+            (uint8_t)(type == 4 && record_size >= 5 ? record[4] : 0xffu);
+        if (type == 4) {
+            uint16_t group_word;
+            if (record_size < 16) return 0;
+            /* ReDMCSB DEFS.H GROUP:1310-1336: packed Cells byte and
+             * Behavior/Count/Direction word on an inactive map. */
+            group_word = (uint16_t)record[14] |
+                         ((uint16_t)record[15] << 8);
+            item->creature_count =
+                (uint8_t)(((group_word >> 5) & 3u) + 1u);
+            item->group_cells = record[5];
+            item->group_direction =
+                (uint8_t)((group_word >> 8) & 3u);
+        }
+        item->view_square = (uint8_t)square;
+        if (cell_indices) cell_indices[*count - 1] = wide_index;
+        item->map_x = cell->map_x;
+        item->map_y = cell->map_y;
+        item->depth = cell->local.depth;
+        item->lateral = cell->local.lateral;
+        next = csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon, thing);
+        if (next != 0xfffeu &&
+            !csb_v1_dungeon_get_thing_record(dungeon, next, NULL,
+                                              NULL, NULL)) return 0;
+        thing = next;
+    }
+    return 1;
+}
+
 int csb_v22_scene_things_collect_pc34(
     const CSB_V1_DungeonData *dungeon,
     const CSB_V22_SceneSnapshot *snapshot,
@@ -134,131 +267,109 @@ int csb_v22_scene_things_collect_pc34(
 {
     CSB_V22_SceneThings candidate;
     int maximum_links = 0;
-    int type, square;
     if (!dungeon || dungeon->square_bytes != 1 || !snapshot || !output ||
         snapshot->level < 0 || snapshot->level >= dungeon->level_count)
         return 0;
-    for (type = 0; type < 16; ++type) {
+    for (int type = 0; type < 16; ++type) {
         if (dungeon->thing_type_counts[type] < 0 ||
             maximum_links > 32767 - dungeon->thing_type_counts[type])
             return 0;
         maximum_links += dungeon->thing_type_counts[type];
     }
     memset(&candidate, 0, sizeof(candidate));
-    /* ReDMCSB DUNVIEW.C F0115:4547-4579 traverses each source square's
-     * Thing list; DEFS.H:396-400 stores cell/type/index in the handle.
-     * F0162 starts after non-drawable door/teleporter/text/sensor records. */
-    for (square = 0; square < CSB_V22_SCENE_SNAPSHOT_CELLS; ++square) {
-        const CSB_V22_SnapshotCell *cell = &snapshot->cells[square];
-        uint16_t thing;
-        int visited = 0;
-        /* ReDMCSB DUNGEON.C F0172:2623-2624 sets FIRST_THING to
-         * ENDOFLIST for a closed fake wall off both party axes. Its
-         * wall ornament branch must still run for aligned squares. */
-        if (cell->square_type == 6 && !(cell->raw_square & 4) &&
-            snapshot->party_x != cell->map_x &&
-            snapshot->party_y != cell->map_y) continue;
-        thing = csb_v1_dungeon_f0162_get_square_first_object_pc34(
-            dungeon, snapshot->level, cell->map_x, cell->map_y);
-        /* ReDMCSB DUNGEON.C F0162:1748-1760 obtains an empty list when
-         * F0161 has no square outside the map. A near-edge viewport still
-         * samples those coordinates; they contain no drawable Things. */
-        if (cell->map_x < 0 || cell->map_y < 0) continue;
-        while (thing != 0xfffeu) {
-            const uint8_t *record;
-            uint16_t next;
-            int record_size;
-            CSB_V22_SceneThing *item;
-            if (thing == 0xffffu || ++visited > maximum_links ||
-                candidate.count >= CSB_V22_SCENE_MAX_THINGS)
-                return 0;
-            record = csb_v1_dungeon_get_thing_record(
-                dungeon, thing, &type, NULL, &record_size);
-            if (!record || record_size < 2 || type < 4 || type > 15)
-                return 0;
-            item = &candidate.items[candidate.count++];
-            item->handle = thing;
-            item->type = (uint8_t)type;
-            item->cell = (uint8_t)(thing >> 14);
-            item->object_subtype = 0xffu;
-            item->projectile_slot = 0xffffu;
-            item->explosion_type = 0xffu;
-            if (type == 5 || type == 6 || type == 10) {
-                unsigned subtype, maximum;
-                /* ReDMCSB DEFS.H WEAPON/ARMOUR/JUNK:1381-1400,
-                 * 1417-1433,1499-1515 keeps F31 Type in the low
-                 * seven bits of the record word at +2. */
-                if (record_size < 4) return 0;
-                subtype = (unsigned)record[2] & 0x7fu;
-                maximum = type == 5 ? 45u : type == 6 ? 57u : 52u;
-                if (subtype > maximum) return 0;
-                item->object_subtype = (uint8_t)subtype;
+    for (int square = 0; square < CSB_V22_SCENE_SNAPSHOT_CELLS; ++square) {
+        if (!collect_thing_chain(dungeon, snapshot->level, snapshot->party_x,
+                snapshot->party_y, &snapshot->cells[square], square,
+                maximum_links, candidate.items, CSB_V22_SCENE_MAX_THINGS,
+                &candidate.count, NULL, -1)) return 0;
+    }
+    *output = candidate;
+    return 1;
+}
+
+int csb_v22_wide_things_collect_pc34(
+    const CSB_V1_DungeonData *dungeon, const CSB_V22_WideCells *cells,
+    const CSB_V22_SceneSnapshot *snapshot, CSB_V22_WideThings *output)
+{
+    static const int dx[4] = {0, 1, 0, -1};
+    static const int dy[4] = {-1, 0, 1, 0};
+    CSB_V22_WideThings candidate;
+    uint8_t seen[0x4000] = {0};
+    int source_ids[CSB_V22_WIDE_MAX_CELLS];
+    int maximum_links = 0;
+    if (!dungeon || dungeon->square_bytes != 1 || !cells || !snapshot || !output ||
+        cells->count < 0 || cells->count > CSB_V22_WIDE_MAX_CELLS ||
+        snapshot->level < 0 || snapshot->level >= dungeon->level_count ||
+        snapshot->party_x < 0 || snapshot->party_x > 31 ||
+        snapshot->party_y < 0 || snapshot->party_y > 31 ||
+        snapshot->party_direction < 0 || snapshot->party_direction > 3) return 0;
+    for (int type = 0; type < 16; ++type) {
+        if (dungeon->thing_type_counts[type] < 0 ||
+            maximum_links > 32767 - dungeon->thing_type_counts[type]) return 0;
+        maximum_links += dungeon->thing_type_counts[type];
+    }
+    for (int i = 0; i < cells->count; ++i) {
+        const CSB_V22_WideCell *cell = &cells->cells[i];
+        int dir = snapshot->party_direction, right = (dir + 1) & 3;
+        CSB_V22_SceneCell local;
+        if (cell->depth < 0 || cell->depth > CSB_V22_WIDE_MAX_DEPTH ||
+            cell->lateral < -16 || cell->lateral > 16 ||
+            cell->map_x != snapshot->party_x + cell->depth * dx[dir] +
+                           cell->lateral * dx[right] ||
+            cell->map_y != snapshot->party_y + cell->depth * dy[dir] +
+                           cell->lateral * dy[right] ||
+            cell->raw_square != csb_v1_dungeon_f0151_get_square_pc34(
+                dungeon, snapshot->level, cell->map_x, cell->map_y)) return 0;
+        for (int j = 0; j < i; ++j)
+            if (cells->cells[j].depth == cell->depth &&
+                cells->cells[j].lateral == cell->lateral) return 0;
+        /* F0162 skips non-drawable records and returns ENDOFLIST on a
+         * malformed prefix. Validate the entire F0161 chain first so a
+         * broken or shared link cannot silently disappear from the view. */
+        if (csb_v1_dungeon_get_raw_square(dungeon, snapshot->level,
+                cell->map_x, cell->map_y) >= 0 && (cell->raw_square & 0x10)) {
+            int first = csb_v1_dungeon_get_first_thing(
+                dungeon, snapshot->level, cell->map_x, cell->map_y);
+            int visited = 0;
+            if (first < 0 || first > 0xffff) return 0;
+            uint16_t thing = (uint16_t)first;
+            while (thing != 0xfffeu) {
+                unsigned identity = thing & 0x3fffu;
+                if (thing == 0xffffu || ++visited > maximum_links ||
+                    seen[identity] || !csb_v1_dungeon_get_thing_record(
+                        dungeon, thing, NULL, NULL, NULL)) return 0;
+                seen[identity] = 1;
+                thing = csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon, thing);
             }
-            if (type == 7) item->object_subtype = 0;
-            if (type == 8) {
-                unsigned subtype;
-                /* ReDMCSB DUNGEON.C F0141:1157-1159 reads POTION.Type;
-                 * DEFS.H:1454-1466 packs it in bits 8..14 of word +2
-                 * for F31E/F31J. */
-                if (record_size < 4) return 0;
-                subtype = (unsigned)record[3] & 0x7fu;
-                if (subtype > 20u) return 0;
-                item->object_subtype = (uint8_t)subtype;
+        }
+        source_ids[i] = -1;
+        for (int square = 0; square < CSB_V22_SCENE_SNAPSHOT_CELLS; ++square) {
+            if (!csb_v22_scene_cell_from_pc34_view_square(square, &local)) return 0;
+            if (local.depth == cell->depth && local.lateral == cell->lateral) {
+                source_ids[i] = square;
+                break;
             }
-            if (type == 9) {
-                unsigned subtype;
-                /* ReDMCSB DEFS.H CONTAINER:1482-1497 stores Type
-                 * in bits 1..2 of word +4 for F31E/F31J. */
-                if (record_size < 8) return 0;
-                subtype = ((unsigned)record[4] >> 1) & 3u;
-                if (subtype != 0u) return 0;
-                item->object_subtype = 0;
-            }
-            if (type == 14) {
-                /* ReDMCSB DEFS.H PROJECTILE:1529-1535 keeps the raw
-                 * associated THING (including pseudo-explosion values),
-                 * energy, attack and event index in F31 record order. */
-                if (record_size < 8) return 0;
-                item->projectile_slot = (uint16_t)record[2] |
-                    ((uint16_t)record[3] << 8);
-                item->projectile_kinetic_energy = record[4];
-                item->projectile_attack = record[5];
-                item->projectile_event_index = (uint16_t)record[6] |
-                    ((uint16_t)record[7] << 8);
-            }
-            if (type == 15) {
-                /* ReDMCSB DEFS.H EXPLOSION:1537-1543 packs F31 Type
-                 * and Centered into the first byte after Next. */
-                if (record_size < 4) return 0;
-                item->explosion_type = record[2] & 0x7fu;
-                item->explosion_centered = record[2] >> 7;
-                item->explosion_attack = record[3];
-            }
-            item->creature_type =
-                (uint8_t)(type == 4 && record_size >= 5 ? record[4] : 0xffu);
-            if (type == 4) {
-                uint16_t group_word;
-                if (record_size < 16) return 0;
-                /* ReDMCSB DEFS.H GROUP:1310-1336: packed Cells byte and
-                 * Behavior/Count/Direction word on an inactive map. */
-                group_word = (uint16_t)record[14] |
-                             ((uint16_t)record[15] << 8);
-                item->creature_count =
-                    (uint8_t)(((group_word >> 5) & 3u) + 1u);
-                item->group_cells = record[5];
-                item->group_direction =
-                    (uint8_t)((group_word >> 8) & 3u);
-            }
-            item->view_square = (uint8_t)square;
-            item->map_x = cell->map_x;
-            item->map_y = cell->map_y;
-            item->depth = cell->local.depth;
-            item->lateral = cell->local.lateral;
-            next = csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon, thing);
-            if (next != 0xfffeu &&
-                !csb_v1_dungeon_get_thing_record(dungeon, next, NULL,
-                                                  NULL, NULL)) return 0;
-            thing = next;
+        }
+    }
+    memset(&candidate, 0, sizeof(candidate));
+    /* Preserve F31 source view order before appending Modern-only cells. */
+    for (int pass = 0; pass <= CSB_V22_SCENE_SNAPSHOT_CELLS; ++pass) {
+        for (int i = 0; i < cells->count; ++i) {
+            const CSB_V22_WideCell *wide = &cells->cells[i];
+            CSB_V22_SnapshotCell cell = {0};
+            if (pass < CSB_V22_SCENE_SNAPSHOT_CELLS ? source_ids[i] != pass :
+                source_ids[i] >= 0) continue;
+            cell.local.depth = wide->depth;
+            cell.local.lateral = wide->lateral;
+            cell.map_x = wide->map_x;
+            cell.map_y = wide->map_y;
+            cell.raw_square = wide->raw_square;
+            cell.square_type = wide->raw_square >> 5;
+            if (!collect_thing_chain(dungeon, snapshot->level, snapshot->party_x,
+                    snapshot->party_y, &cell, source_ids[i] < 0
+                        ? CSB_V22_NO_SOURCE_VIEW_SQUARE : source_ids[i],
+                    maximum_links, candidate.items, CSB_V22_WIDE_MAX_THINGS,
+                    &candidate.count, candidate.cell_indices, i)) return 0;
         }
     }
     *output = candidate;

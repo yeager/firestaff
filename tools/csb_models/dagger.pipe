@@ -1,0 +1,33 @@
+# CSB G459 broadside, oriented with the point along local +X. The two
+# facets on each edge flare into a leaf near the point. The G516 floor
+# aspect foreshortens this profile and sets it diagonally on the ground.
+_profile = [(1,0),(0.78,0.43),(0.51,0.63),(0.26,0.72),(0.11,0.94),
+    (0,1),(-0.11,0.94),(-0.26,0.72),(-0.51,0.63),(-0.78,0.43),
+    (-1,0),(-0.78,-0.43),(-0.51,-0.63),(-0.26,-0.72),(-0.11,-0.94),
+    (0,-1),(0.11,-0.94),(0.26,-0.72),(0.51,-0.63),(0.78,-0.43)]
+def edge(x,r,h) = [(x,u*r,1.12+h*v) for (u,v) in _profile]
+blade = loft([edge(x,r,h) for (x,r,h) in [
+    (-6.5,1.35,0.58),(-5.6,1.38,0.58),(-4.84,1.35,0.54),(-2,1.42,0.53),
+    (0.4,1.48,0.52),(1.6,1.77,0.49),(2.5,2.1,0.45),(4,2.32,0.43),
+    (7.5,2.36,0.41),(10.2,2.17,0.37),(11.8,1.84,0.32),(13,1.39,0.26),
+    (14.3,0.75,0.19),(15.5,0.04,0.04)]]) | mat("blade",color="#eeeeee",metallic=0.9)
+# Quillons curve slightly toward the blade at the ends in G459.
+def quillon(y,x,r,h) = [(x-1.42*r*cos(t),y,1.12+h*sin(t)) for t in
+    [j*pi/7 for j in range(14)]]
+guard = loft([quillon(s*y,x,r,h) for s in [-1,1]
+    for (y,x,r,h) in ([(5.15,-5.75,0.31,0.29),(4.9,-5.8,0.78,0.47),
+    (4.38,-6,0.85,0.56),(3.86,-6.32,0.62,0.47),(3.4,-6.48,0.52,0.44),
+    (2,-6.51,0.57,0.55),(1.35,-6.5,0.78,0.73),(0.44,-6.49,0.9,0.89)] if s<0
+    else [(0.44,-6.49,0.9,0.89),(1.35,-6.5,0.78,0.73),(2,-6.51,0.57,0.55),
+    (3.4,-6.48,0.52,0.44),(3.86,-6.32,0.62,0.47),(4.38,-6,0.85,0.56),
+    (4.9,-5.8,0.78,0.47),(5.15,-5.75,0.31,0.29)])])
+    | mat("guard",color="#bd9436",metallic=0.88)
+def handle(x,r) = [(x,1.26*r*cos(t),1.12+0.69*r*sin(t)) for t in
+    [j*pi/8 for j in range(16)]]
+grip = loft([handle(x,r) for (x,r) in [
+    (-15.5,1.04),(-15.27,1.44),(-14.76,1.52),(-14.25,1.43),(-13.88,1.2),
+    (-13.6,1.1),(-12.2,1.05),(-10,1.01),(-8.1,1.14),(-7,1.18),(-6.75,1.04)]])
+    | mat("grip",color="#986337",roughness=0.72)
+def binding(i) = torus(1.11,0.17,segs=12,rings=4)
+    | rotate(0,90,0) | scale(1,1.26,0.69) | move(-13.51+i*2.88,0,1.12)
+wraps = join([binding(i) for i in range(3)]) | mat("wraps",color="#959595",metallic=0.8)

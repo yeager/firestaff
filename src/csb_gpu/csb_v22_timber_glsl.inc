@@ -1,0 +1,41 @@
+/* G251: filter the painted growth rings into a broad colour field. Keep
+ * the five original joints dark, independent of the bevel lighting.
+ * Work in source texels so patterns stay attached to moving leaves. */
+"float wood_hash(vec2 p){"
+"vec3 h=fract(p.xyx*vec3(0.1031,0.1030,0.0973));"
+"h+=dot(h,h.yzx+33.33);return fract((h.x+h.y)*h.z);}"
+"float wood_noise(vec2 p){"
+"vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);"
+"return mix(mix(wood_hash(i),wood_hash(i+vec2(1,0)),f.x),"
+"mix(wood_hash(i+vec2(0,1)),wood_hash(i+vec2(1,1)),f.x),f.y)-0.5;}"
+"void timber_material(vec2 uv,vec4 rect,vec2 dx,vec2 dy,out vec3 color,out vec4 detail){"
+"vec2 size=vec2(textureSize(albedo_atlas,0)),p=(uv-rect.xy)*size;"
+"float footprint=max(length(dx*size),length(dy*size));"
+"float joint=min(min(abs(p.x-10.0),abs(p.x-26.0)),"
+"min(abs(p.x-48.0),min(abs(p.x-67.0),abs(p.x-79.0))));"
+"float open_face=smoothstep(0.10,1.15+0.20*footprint,joint);"
+/* Rows 85-87 contain transparent toe notches. Never blend their palette
+ * value into visible wood. Coverage is still tested at native precision. */
+"vec4 interior=vec4(rect.xy+vec2(1.0,3.0)/size,rect.zw-vec2(1.0)/size);"
+"vec3 tone=horizontal_ceiling_tint(albedo_atlas,clamp(uv,interior.xy,interior.zw),interior).rgb;"
+/* Bow long fibres around the knot painted on the broad third board.
+ * Fade the fine bands as they approach a two-pixel period. */
+"vec2 k=(p-vec2(33.0,57.0))*vec2(0.15,0.075);"
+"float knot=exp(-dot(k,k));"
+"float x=p.x+3.0*k.x*knot+0.48*sin(p.y*0.15+p.x*0.46)+"
+"0.82*sin(p.y*0.079-p.x*0.19);"
+"x+=0.46*wood_noise(vec2(x*0.32,p.y*0.22));"
+"float phase=1.42*x+0.55*sin(x*0.71);"
+"float coarse=1.0-smoothstep(0.95,2.1,footprint);"
+"float fine=1.0-smoothstep(0.30,0.77,footprint);"
+"float strand=4.05*x+1.6*sin(phase);"
+"float fibre=coarse*sin(phase)+0.48*fine*sin(strand);"
+"float slope=0.075*coarse*cos(phase)+0.065*fine*cos(strand);"
+"float pores=(1.0-smoothstep(0.15,0.58,footprint))*"
+"wood_noise(vec2(x*3.1,p.y*0.65));"
+"float streak=wood_noise(vec2(x*1.03,p.y*0.095));"
+"fibre+=1.65*pores+1.35*coarse*streak;"
+"slope+=0.19*pores+0.12*coarse*streak;"
+"color=tone*(0.89+0.12*fibre-0.18*knot)*mix(0.055,1.0,open_face);"
+"vec3 n=normalize(vec3(slope,0.10*slope*cos(p.y*0.15),1.0));"
+"detail=vec4(n*0.5+0.5,0.72-0.065*fibre+0.08*knot);}"

@@ -1,0 +1,378 @@
+/* Original F31 palette and armour aspects exercise the Modern GL material
+ * path. The authored volume is independent of the original bitmap geometry. */
+#include "csb_v22_bob_creature.h"
+#include "csb_v22_fmtowns_material.h"
+#include "csb_v22_fmtowns_mummy_material.h"
+#include "csb_v22_gl_renderer.h"
+#include <SDL3/SDL.h>
+#define GL_GLEXT_PROTOTYPES
+#include <GL/gl.h>
+#include <GL/glext.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static unsigned char *read_file(const char *path, size_t *size)
+{
+    FILE *f = fopen(path, "rb");
+    long n;
+    unsigned char *p;
+    if (!f) return NULL;
+    if (fseek(f, 0, SEEK_END) || (n = ftell(f)) <= 0 ||
+        n > 16 * 1024 * 1024 || fseek(f, 0, SEEK_SET) ||
+        !(p = malloc((size_t)n))) { fclose(f); return NULL; }
+    if (fread(p, 1, (size_t)n, f) != (size_t)n) {
+        free(p); fclose(f); return NULL;
+    }
+    fclose(f); *size = (size_t)n; return p;
+}
+
+int main(int argc, char **argv)
+{
+    enum { W = 160, H = 160 };
+    size_t gs = 0, es = 0;
+    unsigned char *graphics = NULL, *exe = NULL;
+    unsigned char palette[256][3], source[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+    unsigned char albedo[CSB_V22_BOB_TEXTURE_BYTES], detail[sizeof(albedo)];
+    unsigned char image[W*H*4], prior[W*H*4], hostile[W*H*4];
+    unsigned char atlas[CSB_V22_F31_ATLAS_RGBA_BYTES];
+    unsigned char atlas_detail[sizeof(atlas)];
+    float env[CSB_V22_ENV_FLOATS], projection[16] = {
+        1,0,0,0, 0,1,0,0, 0,0,1,0, 0,-0.6f,0,1
+    };
+    CSB_V22_GLRenderer renderer = {0};
+    CSB_V22_GLActorDraw draw = {0};
+    CSB_V22_DrawPacket *scene = calloc(1, sizeof(*scene));
+    CSB_V22_WideDrawPacket *wide = calloc(1, sizeof(*wide));
+    CSB_V22_ActorPacket *packet = calloc(1, sizeof(*packet));
+    CSB_V22_MummyMesh *mesh = malloc(sizeof(*mesh));
+    SDL_Window *window = NULL;
+    SDL_GLContext context = NULL;
+    int result = 1, width = 0, height = 0, changed = 0;
+    if (argc == 3) {
+        FILE *g = fopen(argv[1], "rb"), *e = fopen(argv[2], "rb");
+        if (!g || !e) {
+            if (g) fclose(g);
+            if (e) fclose(e);
+            result = 77;
+            goto done;
+        }
+        fclose(g); fclose(e);
+    }
+    if (argc != 3 || !scene || !wide || !packet || !mesh ||
+        !(graphics = read_file(argv[1], &gs)) ||
+        !(exe = read_file(argv[2], &es)) ||
+        !csb_v22_fmtowns_base_palette_rgb6(exe, es, 0, palette)) goto done;
+    for (int a = 0; a < 4; ++a) {
+        if (!csb_v22_fmtowns_animated_armour_aspect_build(
+                graphics, gs, palette, (CSB_V22_F31_AnimatedArmourAspect)a,
+                source, sizeof(source), &width, &height) ||
+            width < 1 || height < 1) goto done;
+    }
+    if (!csb_v22_bob_creature_build(18, 2, 0, (const uint8_t (*)[3])palette,
+            albedo, sizeof(albedo), NULL, 0, 0, 0, mesh) ||
+        !csb_v22_bob_armour_detail(detail, sizeof(detail)) ||
+        !csb_v22_actor_packet_from_mummy(mesh, 0, 0, packet)) goto done;
+    if (!SDL_Init(SDL_INIT_VIDEO)) { result = 77; goto done; }
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+    window = SDL_CreateWindow("CSB armour PBR test", W, H,
+                              SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+    if (!window || !(context = SDL_GL_CreateContext(window))) {
+        result = 77; goto done;
+    }
+    memset(atlas, 100, sizeof(atlas));
+    for (size_t i = 0; i < sizeof(atlas); i += 4) {
+        atlas[i+3] = 255;
+        atlas_detail[i] = atlas_detail[i+1] = 128;
+        atlas_detail[i+2] = 255; atlas_detail[i+3] = 230;
+    }
+    /* A transparent corner exercises the wall shadow mask lookup without
+     * changing the background triangle's fixed center UV. */
+    for (int y = 0; y < 128; ++y) for (int x = 0; x < 128; ++x)
+        atlas[((size_t)y * CSB_V22_F31_ATLAS_WIDTH + x) * 4 + 3] = 0;
+    for (size_t i = 0; i < CSB_V22_ENV_FLOATS; ++i) env[i] = 0.5f;
+    if (!csb_v22_gl_renderer_create(&renderer, W, H, atlas, sizeof(atlas),
+            atlas_detail, sizeof(atlas_detail), env, CSB_V22_ENV_FLOATS)) goto done;
+    /* Background triangle behind the authored actor. */
+    const float triangle[24] = {
+        -1,-1,0.9f,0.5f,0.5f,0,0,1,
+         1,-1,0.9f,0.5f,0.5f,0,0,1,
+         0, 1,0.9f,0.5f,0.5f,0,0,1
+    };
+    memcpy(scene->vertices, triangle, sizeof(triangle)); scene->vertex_count = 3;
+    draw.packet = packet; draw.rgba = albedo; draw.rgba_size = sizeof(albedo);
+    draw.width = CSB_V22_BOB_TEXTURE_WIDTH; draw.height = CSB_V22_BOB_TEXTURE_HEIGHT;
+    draw.metallic = 0.65f;
+    if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+            projection, prior, sizeof(prior), W*4)) goto done;
+    draw.detail_rgba = detail; draw.detail_size = sizeof(detail);
+    if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+            projection, image, sizeof(image), W*4)) goto done;
+    /* A fully metallic authored surface still has independently authored
+     * roughness. Hold F31-derived color, geometry and normal detail fixed
+     * while changing only the linear roughness channel. */
+    {
+        unsigned char glossy[sizeof(detail)], matte[sizeof(detail)];
+        int changed_pixels = 0;
+        memcpy(glossy, detail, sizeof(detail));
+        memcpy(matte, detail, sizeof(detail));
+        for (size_t i = 3; i < sizeof(detail); i += 4) {
+            glossy[i] = 32;
+            matte[i] = 224;
+        }
+        draw.metallic = 1.0f;
+        draw.detail_rgba = glossy;
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, prior, sizeof(prior), W*4)) goto done;
+        draw.detail_rgba = matte;
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, hostile, sizeof(hostile), W*4)) goto done;
+        for (size_t i = 0; i < sizeof(prior); i += 4)
+            if (abs((int)prior[i] - (int)hostile[i]) +
+                abs((int)prior[i+1] - (int)hostile[i+1]) +
+                abs((int)prior[i+2] - (int)hostile[i+2]) >= 3)
+                ++changed_pixels;
+        printf("CSB metallic roughness: %d changed pixels\n", changed_pixels);
+        if (changed_pixels < 20) {
+            fputs("Metalness suppressed authored roughness\n", stderr);
+            goto done;
+        }
+        draw.metallic = 0.65f;
+        draw.detail_rgba = detail;
+    }
+    /* The source-derived actor proxy must shadow illuminated air as well
+     * as surfaces. The backdrop has a vertical normal, so its direct
+     * surface shading is independent of the floor-only actor shadow. */
+    {
+        int changed_with_scatter = 0, changed_without_scatter = 0;
+        draw.torch_light_position[0] = 0.3f;
+        draw.torch_light_position[1] = 0.5f;
+        draw.torch_light_position[2] = -0.5f;
+        draw.torch_light_intensity = 0.8f;
+        if (!csb_v22_gl_renderer_set_atmosphere(&renderer, 0.45f)) goto done;
+        for (int scatter = 0; scatter < 2; ++scatter) {
+            if (!csb_v22_gl_renderer_set_volumetric_scattering(&renderer,
+                    scatter ? 2.0f : 0.0f) ||
+                !csb_v22_gl_renderer_set_torch_actor_shadows(&renderer, 0) ||
+                !csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                    projection, prior, sizeof(prior), W*4) ||
+                !csb_v22_gl_renderer_set_torch_actor_shadows(&renderer, 1) ||
+                !csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                    projection, hostile, sizeof(hostile), W*4)) goto done;
+            for (size_t i = 0; i < sizeof(prior); i += 4) {
+                int lit = prior[i] + prior[i+1] + prior[i+2];
+                int shadowed = hostile[i] + hostile[i+1] + hostile[i+2];
+                if (shadowed < lit) {
+                    if (scatter) ++changed_with_scatter;
+                    else ++changed_without_scatter;
+                }
+            }
+        }
+        printf("CSB actor volume shadows: %d with, %d without scattering\n",
+               changed_with_scatter, changed_without_scatter);
+        if (changed_with_scatter <= changed_without_scatter + 20) {
+            fputs("Actor did not shadow volumetric torch light\n", stderr);
+            goto done;
+        }
+        draw.torch_light_intensity = 0;
+        if (!csb_v22_gl_renderer_set_atmosphere(&renderer, 0.0f) ||
+            !csb_v22_gl_renderer_set_volumetric_scattering(&renderer, 1.0f) ||
+            !csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, image, sizeof(image), W*4)) goto done;
+    }
+    /* A caller using a zero depth clear must not affect our GL_LESS pass,
+     * and its clear value must survive the draw. */
+    {
+        GLdouble clear_depth = -1.0;
+        glClearDepth(0.0);
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, hostile, sizeof(hostile), W*4)) goto done;
+        glGetDoublev(GL_DEPTH_CLEAR_VALUE, &clear_depth);
+        if (clear_depth != 0.0 || memcmp(image, hostile, sizeof(image)) != 0) {
+            fputs("Host depth clear state affected the CSB draw\n", stderr);
+            goto done;
+        }
+    }
+    /* Host samplers override texture filtering, including depth sampling.
+     * Our scene and display passes must use their own texture parameters. */
+    {
+        GLuint sampler;
+        GLint active, bound;
+        glGenSamplers(1, &sampler);
+        glSamplerParameteri(sampler, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glSamplerParameteri(sampler, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glSamplerParameteri(sampler, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
+        for (int unit = 0; unit < 10; ++unit) glBindSampler((GLuint)unit, sampler);
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, hostile, sizeof(hostile), W*4)) goto done;
+        if (memcmp(image, hostile, sizeof(image)) != 0) {
+            fputs("Host sampler changed the CSB draw\n", stderr);
+            goto done;
+        }
+        for (int unit = 0; unit < 10; ++unit) {
+            glActiveTexture(GL_TEXTURE0 + unit);
+            glGetIntegerv(GL_SAMPLER_BINDING, &bound);
+            if (bound != (GLint)sampler) {
+                fputs("Host sampler binding was not restored\n", stderr);
+                goto done;
+            }
+        }
+        glActiveTexture((GLenum)active);
+        glDeleteSamplers(1, &sampler);
+    }
+    /* Indexed UBO binding 0 may be a range in a different buffer from
+     * the generic binding. Both must survive a draw using wall shadows. */
+    {
+        GLuint buffers[2];
+        GLint alignment = 0, generic = 0, indexed = 0;
+        GLint64 start = -1, size = -1;
+        glGetIntegerv(GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &alignment);
+        if (alignment < 1) goto done;
+        glGenBuffers(2, buffers);
+        glBindBuffer(GL_UNIFORM_BUFFER, buffers[0]);
+        glBufferData(GL_UNIFORM_BUFFER, alignment + 256, NULL, GL_STATIC_DRAW);
+        glBindBufferRange(GL_UNIFORM_BUFFER, 0, buffers[0], alignment, 256);
+        glBindBuffer(GL_UNIFORM_BUFFER, buffers[1]);
+        glBufferData(GL_UNIFORM_BUFFER, 256, NULL, GL_STATIC_DRAW);
+        draw.torch_light_intensity = 0.5f;
+        draw.torch_light_position[1] = 0.5f;
+        draw.torch_light_position[2] = -0.5f;
+        scene->wall_count = 1;
+        scene->walls[0] = (CSB_V22_DrawWall){-0.5f, -0.25f, 0.5f, -0.25f,
+                                             0.0f, 1.0f, 0, 0, 0, 0, 0};
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, hostile, sizeof(hostile), W*4)) goto done;
+        glGetIntegerv(GL_UNIFORM_BUFFER_BINDING, &generic);
+        glGetIntegeri_v(GL_UNIFORM_BUFFER_BINDING, 0, &indexed);
+        glGetInteger64i_v(GL_UNIFORM_BUFFER_START, 0, &start);
+        glGetInteger64i_v(GL_UNIFORM_BUFFER_SIZE, 0, &size);
+        if (generic != (GLint)buffers[1] || indexed != (GLint)buffers[0] ||
+            start != alignment || size != 256 || glGetError() != GL_NO_ERROR) {
+            fputs("Host uniform buffer bindings changed\n", stderr);
+            goto done;
+        }
+        /* The wall affects illumination with the same torch and geometry. */
+        scene->wall_count = 0;
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, image, sizeof(image), W*4)) goto done;
+        if (memcmp(image, hostile, sizeof(image)) == 0) {
+            fputs("Wall shadow did not affect the draw\n", stderr);
+            goto done;
+        }
+        /* Hard shadows isolate the source mask lookup. An opaque mask
+         * matches the solid wall; a transparent mask matches no wall. */
+        if (!csb_v22_gl_renderer_set_torch_shadow_radius(&renderer, 0.0f))
+            goto done;
+        scene->wall_count = 1;
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, hostile, sizeof(hostile), W*4)) goto done;
+        scene->walls[0].masked = 1;
+        scene->walls[0].u0 = 0.8f; scene->walls[0].v0 = 0.8f;
+        scene->walls[0].u1 = 0.7f; scene->walls[0].v1 = 0.7f;
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, prior, sizeof(prior), W*4) ||
+            memcmp(prior, hostile, sizeof(prior))) {
+            fputs("Opaque wall mask differs from solid shadow\n", stderr);
+            goto done;
+        }
+        scene->walls[0].u0 = 0.1f; scene->walls[0].v0 = 0.1f;
+        scene->walls[0].u1 = 0.05f; scene->walls[0].v1 = 0.05f;
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, prior, sizeof(prior), W*4)) goto done;
+        scene->wall_count = 0;
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, hostile, sizeof(hostile), W*4) ||
+            memcmp(prior, hostile, sizeof(prior))) {
+            fputs("Transparent wall mask casts a shadow\n", stderr);
+            goto done;
+        }
+        /* A source-equivalent wide packet must produce identical pixels.
+         * The 77th nearby wall must affect shadows beyond source capacity. */
+        scene->wall_count = 1;
+        scene->walls[0].masked = 0;
+        wide->vertex_count = scene->vertex_count;
+        memcpy(wide->vertices, scene->vertices,
+               (size_t)scene->vertex_count * CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float));
+        wide->walls[0] = scene->walls[0];
+        wide->wall_count = 1;
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, prior, sizeof(prior), W*4) ||
+            !csb_v22_gl_renderer_draw_wide_with_actors(&renderer, wide, &draw, 1,
+                projection, hostile, sizeof(hostile), W*4) ||
+            memcmp(prior, hostile, sizeof(prior))) {
+            fputs("Source-equivalent wide draw differs\n", stderr);
+            goto done;
+        }
+        for (int j = 0; j < CSB_V22_DRAW_MAX_WALLS; ++j) {
+            float x = 0.8f + j * 0.001f;
+            wide->walls[j] = (CSB_V22_DrawWall){x, -0.5f, x + 0.0004f, -0.5f,
+                                                0.95f, 1.0f, 0, 0, 0, 0, 0};
+        }
+        wide->walls[CSB_V22_DRAW_MAX_WALLS] = scene->walls[0];
+        wide->wall_count = CSB_V22_DRAW_MAX_WALLS + 1;
+        if (!csb_v22_gl_renderer_draw_wide_with_actors(&renderer, wide, &draw, 1,
+                projection, prior, sizeof(prior), W*4)) goto done;
+        --wide->wall_count;
+        if (!csb_v22_gl_renderer_draw_wide_with_actors(&renderer, wide, &draw, 1,
+                projection, hostile, sizeof(hostile), W*4) ||
+            !memcmp(prior, hostile, sizeof(prior))) {
+            fputs("Wide wall beyond source capacity did not cast a shadow\n", stderr);
+            goto done;
+        }
+        ++wide->wall_count;
+        wide->walls[CSB_V22_DRAW_MAX_WALLS].masked = 1;
+        wide->walls[CSB_V22_DRAW_MAX_WALLS].u0 = 0.8f;
+        wide->walls[CSB_V22_DRAW_MAX_WALLS].v0 = 0.8f;
+        wide->walls[CSB_V22_DRAW_MAX_WALLS].u1 = 0.7f;
+        wide->walls[CSB_V22_DRAW_MAX_WALLS].v1 = 0.7f;
+        if (!csb_v22_gl_renderer_draw_wide_with_actors(&renderer, wide, &draw, 1,
+                projection, image, sizeof(image), W*4) ||
+            memcmp(image, prior, sizeof(image))) {
+            fputs("Wide opaque mask differs from solid shadow\n", stderr);
+            goto done;
+        }
+        wide->walls[CSB_V22_DRAW_MAX_WALLS].u0 = 0.1f;
+        wide->walls[CSB_V22_DRAW_MAX_WALLS].v0 = 0.1f;
+        wide->walls[CSB_V22_DRAW_MAX_WALLS].u1 = 0.05f;
+        wide->walls[CSB_V22_DRAW_MAX_WALLS].v1 = 0.05f;
+        if (!csb_v22_gl_renderer_draw_wide_with_actors(&renderer, wide, &draw, 1,
+                projection, image, sizeof(image), W*4) ||
+            memcmp(image, hostile, sizeof(image))) {
+            fputs("Wide transparent mask casts a shadow\n", stderr);
+            goto done;
+        }
+        wide->wall_count = CSB_V22_WIDE_MAX_WALLS + 1;
+        if (csb_v22_gl_renderer_draw_wide_with_actors(&renderer, wide, &draw, 1,
+                projection, hostile, sizeof(hostile), W*4)) goto done;
+        scene->wall_count = 0;
+        if (!csb_v22_gl_renderer_set_torch_shadow_radius(&renderer, 0.04f))
+            goto done;
+        glBindBufferBase(GL_UNIFORM_BUFFER, 0, 0);
+        glBindBuffer(GL_UNIFORM_BUFFER, 0);
+        glDeleteBuffers(2, buffers);
+        /* Restore the image used by the earlier detail comparison. */
+        draw.torch_light_intensity = 0;
+        draw.detail_rgba = NULL; draw.detail_size = 0;
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, prior, sizeof(prior), W*4)) goto done;
+        draw.detail_rgba = detail; draw.detail_size = sizeof(detail);
+        draw.torch_light_intensity = 0;
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, image, sizeof(image), W*4)) goto done;
+    }
+    for (size_t i = 0; i < sizeof(image); i += 4)
+        changed += memcmp(image+i, prior+i, 3) != 0;
+    if (changed < 20) { fprintf(stderr, "Only %d pixels changed\n", changed); goto done; }
+    printf("F31 armour aspects 4, Modern GL material changed %d pixels\n", changed);
+    result = 0;
+done:
+    if (renderer.state) csb_v22_gl_renderer_destroy(&renderer);
+    if (context) SDL_GL_DestroyContext(context);
+    if (window) SDL_DestroyWindow(window);
+    SDL_Quit();
+    free(mesh); free(packet); free(wide); free(scene); free(graphics); free(exe);
+    return result;
+}

@@ -1,4 +1,5 @@
 #include "csb_v22_scene_mesh.h"
+#include "csb_v22_scene_mesh_internal.h"
 
 #include <string.h>
 
@@ -22,6 +23,39 @@ static void add_quad(CSB_V22_SceneMesh *mesh, int square,
         quad->vertices[vertex].u = uv[vertex][0];
         quad->vertices[vertex].v = uv[vertex][1];
     }
+}
+
+/* Horizontal pieces of a tile share the intact floor's coordinates. */
+static void map_last_floor_piece(CSB_V22_SceneMesh *mesh, float left,
+                                 float near_z)
+{
+    for (int vertex = 0; vertex < 4; ++vertex) {
+        CSB_V22_MeshVertex *v =
+            &mesh->quads[mesh->quad_count - 1].vertices[vertex];
+        v->u = v->x - left;
+        v->v = near_z - v->z;
+    }
+}
+
+/* A riser occupies one quarter of a wall tile's height. Atlas rows are
+ * uploaded bottom first, so vertical UV increases with world height. */
+static void map_last_stair_riser(CSB_V22_SceneMesh *mesh, float sign)
+{
+    int vertex;
+    for (vertex = 0; vertex < 4; ++vertex) {
+        CSB_V22_MeshVertex *v =
+            &mesh->quads[mesh->quad_count - 1].vertices[vertex];
+        v->v = sign > 0.0f ? v->y : 1.0f + v->y;
+    }
+}
+
+/* A destroyed door's cutout must occupy the same world positions on both
+ * faces. The back quad reverses vertex order, so reverse its image U too. */
+static void align_last_destroyed_door_back(CSB_V22_SceneMesh *mesh)
+{
+    CSB_V22_MeshQuad *back = &mesh->quads[mesh->quad_count - 1];
+    back->vertices[0].u = back->vertices[3].u = 1.0f;
+    back->vertices[1].u = back->vertices[2].u = 0.0f;
 }
 
 static void add_split_panel(CSB_V22_SceneMesh *mesh, int square,
@@ -63,8 +97,10 @@ static void add_split_panel(CSB_V22_SceneMesh *mesh, int square,
         add_quad(mesh, square, CSB_V22_MESH_DOOR,
                  face ? n_b : n_a, face ? b : a);
         quad = &mesh->quads[mesh->quad_count - 1];
-        quad->vertices[0].u = quad->vertices[3].u = u0;
-        quad->vertices[1].u = quad->vertices[2].u = u1;
+        /* The back is viewed in the opposite direction. Preserve the
+         * corresponding half of the source door as seen from that side. */
+        quad->vertices[0].u = quad->vertices[3].u = face ? 1.0f - u1 : u0;
+        quad->vertices[1].u = quad->vertices[2].u = face ? 1.0f - u0 : u1;
     }
 }
 
@@ -149,28 +185,25 @@ int csb_v22_scene_mesh_source_quad_count(const CSB_V22_SceneMesh *mesh)
     return count;
 }
 
-int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
-                              CSB_V22_SceneMesh *output)
+/* Shared geometry rules for one cell. The caller owns capacity and source
+ * identity. Door edge extrusion is applied after all cells are emitted. */
+static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
+                     int party_direction, int square)
 {
-    CSB_V22_SceneMesh next;
-    int square;
-    if (!snapshot || !output) return 0;
-    memset(&next, 0, sizeof(next));
-    for (square = 0; square < CSB_V22_SCENE_SNAPSHOT_CELLS; ++square) {
-        const CSB_V22_SnapshotCell *cell = &snapshot->cells[square];
-        CSB_V22_SceneCell expected;
-        int geometry_type = cell->square_type;
-        float left = (float)cell->local.lateral - 0.5f;
-        float right = left + 1.0f;
-        float near_z = -(float)cell->local.depth + 0.5f;
-        float far_z = near_z - 1.0f;
-        if (!csb_v22_scene_cell_from_pc34_view_square(square, &expected) ||
-            cell->local.depth != expected.depth ||
-            cell->local.lateral != expected.lateral ||
-            cell->raw_square < 0 || cell->raw_square > 255 ||
-            cell->square_type != (cell->raw_square >> 5)) {
-            return 0;
-        }
+    int geometry_type = cell->square_type;
+    float left = (float)cell->local.lateral - 0.5f;
+    float right = left + 1.0f;
+    float near_z = -(float)cell->local.depth + 0.5f;
+    float far_z = near_z - 1.0f;
+    if (cell->raw_square < 0 || cell->raw_square > 255 ||
+        cell->square_type != (cell->raw_square >> 5)) return 0;
+        /* CLIKMENU.C F0366:287 permits entering a closed imaginary fake
+         * wall. F0172 still presents it as a wall to other squares, but its
+         * near face must not enclose the camera when the party occupies it.
+         * Preserve the raw square for all other source-aspect decisions. */
+        if (cell->local.depth == 0 && cell->local.lateral == 0 &&
+            (cell->raw_square & 0xe5) == 0xc1)
+            geometry_type = 1;
         /* ReDMCSB DUNGEON.C F0172:2651-2670 resolves a fake wall to a
          * wall until MASK0x0004_FAKEWALL_OPEN is set, then a corridor. */
         if (geometry_type == 6) {
@@ -193,10 +226,10 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
             const float n_back[3] = {0, 0, -1};
             const float n_left[3] = {-1, 0, 0};
             const float n_right[3] = {1, 0, 0};
-            add_quad(&next, square, CSB_V22_MESH_WALL, n_front, front);
-            add_quad(&next, square, CSB_V22_MESH_WALL, n_back, back);
-            add_quad(&next, square, CSB_V22_MESH_WALL, n_left, side_left);
-            add_quad(&next, square, CSB_V22_MESH_WALL, n_right, side_right);
+            add_quad(next, square, CSB_V22_MESH_WALL, n_front, front);
+            add_quad(next, square, CSB_V22_MESH_WALL, n_back, back);
+            add_quad(next, square, CSB_V22_MESH_WALL, n_left, side_left);
+            add_quad(next, square, CSB_V22_MESH_WALL, n_right, side_right);
         } else if (geometry_type == 2 && !(cell->raw_square & 8)) {
             /* ReDMCSB DUNGEON.C F0172:2628-2646 presents a closed pit as
              * a corridor. Its raw square still remains type 2. */
@@ -206,8 +239,8 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                                          {right, 1, near_z}, {left, 1, near_z}};
             const float up[3] = {0, 1, 0};
             const float down[3] = {0, -1, 0};
-            add_quad(&next, square, CSB_V22_MESH_FLOOR, up, floor);
-            add_quad(&next, square, CSB_V22_MESH_CEILING, down, ceiling);
+            add_quad(next, square, CSB_V22_MESH_FLOOR, up, floor);
+            add_quad(next, square, CSB_V22_MESH_CEILING, down, ceiling);
         } else if (geometry_type == 2 && (cell->raw_square & 8) &&
                    (cell->raw_square & 4)) {
             /* ReDMCSB DUNGEON.C F0172:2628-2634 keeps the pit open but
@@ -220,9 +253,9 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                                          {right, 1, near_z}, {left, 1, near_z}};
             const float up[3] = {0, 1, 0};
             const float down[3] = {0, -1, 0};
-            add_quad(&next, square, CSB_V22_MESH_PIT_INVISIBLE_FLOOR,
+            add_quad(next, square, CSB_V22_MESH_PIT_INVISIBLE_FLOOR,
                      up, floor);
-            add_quad(&next, square, CSB_V22_MESH_CEILING, down, ceiling);
+            add_quad(next, square, CSB_V22_MESH_CEILING, down, ceiling);
         } else if (geometry_type == 2 && (cell->raw_square & 8) &&
                    !(cell->raw_square & 4)) {
             /* ReDMCSB DUNGEON.C F0172:2628-2634 keeps open visible pits;
@@ -258,12 +291,21 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
             const float up[3] = {0, 1, 0};
             const float down[3] = {0, -1, 0};
             int side;
-            add_quad(&next, square, CSB_V22_MESH_CEILING, down, ceiling);
+            add_quad(next, square, CSB_V22_MESH_CEILING, down, ceiling);
             for (side = 0; side < 4; ++side) {
-                add_quad(&next, square, CSB_V22_MESH_PIT_RIM, up,
+                add_quad(next, square, CSB_V22_MESH_PIT_RIM, up,
                          rim[side]);
-                add_quad(&next, square, CSB_V22_MESH_PIT_SHAFT,
+                map_last_floor_piece(next, left, near_z);
+                add_quad(next, square, CSB_V22_MESH_PIT_SHAFT,
                          n_shaft[side], shaft[side]);
+                /* The shaft is inset by 0.2 on both sides. Sample the
+                 * corresponding span of the wall tile without squeezing
+                 * its entire width into the 0.6-wide opening. */
+                {
+                    CSB_V22_MeshQuad *wall = &next->quads[next->quad_count - 1];
+                    wall->vertices[0].u = wall->vertices[3].u = 0.2f;
+                    wall->vertices[1].u = wall->vertices[2].u = 0.8f;
+                }
             }
         } else if (geometry_type == 1 || geometry_type == 5 ||
                    (geometry_type == 4 &&
@@ -278,8 +320,8 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                                          {right, 1, near_z}, {left, 1, near_z}};
             const float n_floor[3] = {0, 1, 0};
             const float n_ceiling[3] = {0, -1, 0};
-            add_quad(&next, square, CSB_V22_MESH_FLOOR, n_floor, floor);
-            add_quad(&next, square, CSB_V22_MESH_CEILING, n_ceiling, ceiling);
+            add_quad(next, square, CSB_V22_MESH_FLOOR, n_floor, floor);
+            add_quad(next, square, CSB_V22_MESH_CEILING, n_ceiling, ceiling);
             if (geometry_type == 5) {
                 /* ReDMCSB DUNVIEW.C F0113:4455-4461 selects the field
                  * image. A centered double-sided plane is V2.2 geometry. */
@@ -294,9 +336,9 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                 };
                 const float n_front[3] = {0, 0, 1};
                 const float n_back[3] = {0, 0, -1};
-                add_quad(&next, square, CSB_V22_MESH_TELEPORTER_FIELD,
+                add_quad(next, square, CSB_V22_MESH_TELEPORTER_FIELD,
                          n_front, front);
-                add_quad(&next, square, CSB_V22_MESH_TELEPORTER_FIELD,
+                add_quad(next, square, CSB_V22_MESH_TELEPORTER_FIELD,
                          n_back, back);
             }
             /* ReDMCSB DUNVIEW.C F0111:4247-4249 skips state 0 entirely;
@@ -304,7 +346,7 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
              * door, with traversable floor and ceiling in the 3D view. */
             if (geometry_type == 4 && cell->door_state > 0) {
                 int side_facing = ((cell->raw_square >> 3) & 1) ==
-                    (snapshot->party_direction & 1);
+                    (party_direction & 1);
                 if (cell->door_state < 4 && cell->door_vertical == 0) {
                     /* ReDMCSB DUNVIEW.C F0111:4307-4336 uses two lateral
                      * zones for split doors. Each half slides by a quarter
@@ -313,19 +355,19 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                     if (side_facing) {
                         float center_x = (left + right) * 0.5f;
                         float center_z = (near_z + far_z) * 0.5f;
-                        add_split_panel(&next, square, 1, center_x,
+                        add_split_panel(next, square, 1, center_x,
                                         far_z - shift, center_z - shift,
                                         0.0f, 0.5f);
-                        add_split_panel(&next, square, 1, center_x,
+                        add_split_panel(next, square, 1, center_x,
                                         center_z + shift, near_z + shift,
                                         0.5f, 1.0f);
                     } else {
                         float center_x = (left + right) * 0.5f;
                         float center_z = (near_z + far_z) * 0.5f;
-                        add_split_panel(&next, square, 0, center_z,
+                        add_split_panel(next, square, 0, center_z,
                                         left - shift, center_x - shift,
                                         0.0f, 0.5f);
-                        add_split_panel(&next, square, 0, center_z,
+                        add_split_panel(next, square, 0, center_z,
                                         center_x + shift, right + shift,
                                         0.5f, 1.0f);
                     }
@@ -351,18 +393,20 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                     };
                     const float n_a[3] = {-1, 0, 0};
                     const float n_b[3] = {1, 0, 0};
-                    add_quad(&next, square, CSB_V22_MESH_DOOR, n_a, side_a);
+                    add_quad(next, square, CSB_V22_MESH_DOOR, n_a, side_a);
                     if (cell->door_state == 5)
-                        next.quads[next.quad_count - 1].surface =
+                        next->quads[next->quad_count - 1].surface =
                             CSB_V22_MESH_DOOR_DESTROYED;
-                    next.quads[next.quad_count - 1].vertices[2].v = top_uv;
-                    next.quads[next.quad_count - 1].vertices[3].v = top_uv;
-                    add_quad(&next, square, CSB_V22_MESH_DOOR, n_b, side_b);
+                    next->quads[next->quad_count - 1].vertices[2].v = top_uv;
+                    next->quads[next->quad_count - 1].vertices[3].v = top_uv;
+                    add_quad(next, square, CSB_V22_MESH_DOOR, n_b, side_b);
                     if (cell->door_state == 5)
-                        next.quads[next.quad_count - 1].surface =
+                        next->quads[next->quad_count - 1].surface =
                             CSB_V22_MESH_DOOR_DESTROYED;
-                    next.quads[next.quad_count - 1].vertices[2].v = top_uv;
-                    next.quads[next.quad_count - 1].vertices[3].v = top_uv;
+                    next->quads[next->quad_count - 1].vertices[2].v = top_uv;
+                    next->quads[next->quad_count - 1].vertices[3].v = top_uv;
+                    if (cell->door_state == 5)
+                        align_last_destroyed_door_back(next);
                 } else {
                     float center = (near_z + far_z) * 0.5f;
                     const float front[4][3] = {
@@ -375,18 +419,20 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                     };
                     const float n_front[3] = {0, 0, 1};
                     const float n_back[3] = {0, 0, -1};
-                    add_quad(&next, square, CSB_V22_MESH_DOOR, n_front, front);
+                    add_quad(next, square, CSB_V22_MESH_DOOR, n_front, front);
                     if (cell->door_state == 5)
-                        next.quads[next.quad_count - 1].surface =
+                        next->quads[next->quad_count - 1].surface =
                             CSB_V22_MESH_DOOR_DESTROYED;
-                    next.quads[next.quad_count - 1].vertices[2].v = top_uv;
-                    next.quads[next.quad_count - 1].vertices[3].v = top_uv;
-                    add_quad(&next, square, CSB_V22_MESH_DOOR, n_back, back);
+                    next->quads[next->quad_count - 1].vertices[2].v = top_uv;
+                    next->quads[next->quad_count - 1].vertices[3].v = top_uv;
+                    add_quad(next, square, CSB_V22_MESH_DOOR, n_back, back);
                     if (cell->door_state == 5)
-                        next.quads[next.quad_count - 1].surface =
+                        next->quads[next->quad_count - 1].surface =
                             CSB_V22_MESH_DOOR_DESTROYED;
-                    next.quads[next.quad_count - 1].vertices[2].v = top_uv;
-                    next.quads[next.quad_count - 1].vertices[3].v = top_uv;
+                    next->quads[next->quad_count - 1].vertices[2].v = top_uv;
+                    next->quads[next->quad_count - 1].vertices[3].v = top_uv;
+                    if (cell->door_state == 5)
+                        align_last_destroyed_door_back(next);
                 }
                 }
             }
@@ -396,7 +442,7 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
              * The four treads and their slope are V2.2 geometry. */
             int step;
             int side = ((cell->raw_square >> 3) & 1) ==
-                (snapshot->party_direction & 1);
+                (party_direction & 1);
             float previous = 0.0f;
             float sign = (cell->raw_square & 4) ? 1.0f : -1.0f;
             for (step = 0; step < 4; ++step) {
@@ -411,24 +457,27 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                         {x1, height, far_z}, {x0, height, far_z}
                     };
                     const float n_tread[3] = {0, 1, 0};
-                    add_quad(&next, square, CSB_V22_MESH_STAIR_TREAD,
+                    add_quad(next, square, CSB_V22_MESH_STAIR_TREAD,
                              n_tread, tread);
+                    map_last_floor_piece(next, left, near_z);
                     if (sign > 0) {
                         const float riser[4][3] = {
                             {x0, previous, far_z}, {x0, previous, near_z},
                             {x0, height, near_z}, {x0, height, far_z}
                         };
                         const float n_riser[3] = {-1, 0, 0};
-                        add_quad(&next, square, CSB_V22_MESH_STAIR_RISER,
+                        add_quad(next, square, CSB_V22_MESH_STAIR_RISER,
                                  n_riser, riser);
+                        map_last_stair_riser(next, sign);
                     } else {
                         const float riser[4][3] = {
                             {x0, height, near_z}, {x0, height, far_z},
                             {x0, previous, far_z}, {x0, previous, near_z}
                         };
                         const float n_riser[3] = {1, 0, 0};
-                        add_quad(&next, square, CSB_V22_MESH_STAIR_RISER,
+                        add_quad(next, square, CSB_V22_MESH_STAIR_RISER,
                                  n_riser, riser);
+                        map_last_stair_riser(next, sign);
                     }
                     previous = height;
                     continue;
@@ -438,24 +487,27 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                     {right, height, z1}, {left, height, z1}
                 };
                 const float n_tread[3] = {0, 1, 0};
-                add_quad(&next, square, CSB_V22_MESH_STAIR_TREAD,
+                add_quad(next, square, CSB_V22_MESH_STAIR_TREAD,
                          n_tread, tread);
+                map_last_floor_piece(next, left, near_z);
                 if (sign > 0) {
                     const float riser[4][3] = {
                         {left, previous, z0}, {right, previous, z0},
                         {right, height, z0}, {left, height, z0}
                     };
                     const float n_riser[3] = {0, 0, 1};
-                    add_quad(&next, square, CSB_V22_MESH_STAIR_RISER,
+                    add_quad(next, square, CSB_V22_MESH_STAIR_RISER,
                              n_riser, riser);
+                    map_last_stair_riser(next, sign);
                 } else {
                     const float riser[4][3] = {
                         {right, height, z0}, {left, height, z0},
                         {left, previous, z0}, {right, previous, z0}
                     };
                     const float n_riser[3] = {0, 0, -1};
-                    add_quad(&next, square, CSB_V22_MESH_STAIR_RISER,
+                    add_quad(next, square, CSB_V22_MESH_STAIR_RISER,
                              n_riser, riser);
+                    map_last_stair_riser(next, sign);
                 }
                 previous = height;
             }
@@ -468,11 +520,43 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                     {right, 1, near_z}, {left, 1, near_z}
                 };
                 const float down[3] = {0, -1, 0};
-                add_quad(&next, square, CSB_V22_MESH_CEILING, down, ceiling);
+                add_quad(next, square, CSB_V22_MESH_CEILING, down, ceiling);
             }
         } else {
             return 0;
         }
+    return 1;
+}
+
+/* Internal standalone adapter for modern cells without a source view ID.
+ * A single-cell scratch mesh bounds door extrusion independently. */
+int csb_v22_scene_mesh_build_cell(const CSB_V22_SnapshotCell *cell,
+                                 int party_direction, CSB_V22_SceneMesh *output)
+{
+    CSB_V22_SceneMesh next;
+    if (!cell || !output || party_direction < 0 || party_direction > 3 ||
+        cell->local.depth < 0 || cell->local.depth > 4 ||
+        cell->local.lateral < -16 || cell->local.lateral > 16) return 0;
+    memset(&next, 0, sizeof(next));
+    if (!emit_cell(&next, cell, party_direction, 0) ||
+        !give_door_panels_depth(&next)) return 0;
+    *output = next;
+    return 1;
+}
+
+int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
+                              CSB_V22_SceneMesh *output)
+{
+    CSB_V22_SceneMesh next;
+    if (!snapshot || !output) return 0;
+    memset(&next, 0, sizeof(next));
+    for (int square = 0; square < CSB_V22_SCENE_SNAPSHOT_CELLS; ++square) {
+        const CSB_V22_SnapshotCell *cell = &snapshot->cells[square];
+        CSB_V22_SceneCell expected;
+        if (!csb_v22_scene_cell_from_pc34_view_square(square, &expected) ||
+            cell->local.depth != expected.depth ||
+            cell->local.lateral != expected.lateral ||
+            !emit_cell(&next, cell, snapshot->party_direction, square)) return 0;
     }
     if (!give_door_panels_depth(&next)) return 0;
     *output = next;

@@ -1,5 +1,5 @@
-/* Export a native indexed viewport from an authenticated local F31 save.
- * This is a parity diagnostic. It does not advance the source game clock. */
+/* Export a native indexed viewport from an authenticated F31 save or the
+ * original new-game start. This diagnostic does not advance the game clock. */
 #include "csb_v1_boot.h"
 #include "csb_v1_fmtowns_game.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
@@ -77,13 +77,40 @@ static int graphic(void *user, int index, const uint8_t **out, int *width, int *
     return 1;
 }
 
-static int geometry(void *user, int index, int zone, int width, int height,
-                    int *x, int *y)
+/* Match M11's MEDIA720 F0104/F0105 and F0635 stair/pit placement.
+ * ReDMCSB DUNVIEW.C F0094/F0128 selects the active wall set.
+ * DUNVIEW.C:7983-8090 uses distinct front and side stair boxes. */
+static int geometry(void *user, int graphic_index, int zone_index,
+                    int bitmap_width, int bitmap_height, int *out_x, int *out_y)
+{
+    const CSB_V1_BootProfile *profile = ((GraphicCache *)user)->profile;
+    const CSB_V1_DungeonData *dungeon = profile->runtime.dungeon_handle;
+    int level = profile->runtime.current_level;
+    int wall_set = dungeon && level >= 0 && level < dungeon->level_count
+        ? dungeon->map_wall_set[level] : -1;
+    return csb_v1_fmtowns_floor_pit_origin(profile->fmtowns_layout696_bytes,
+        profile->fmtowns_layout696_size, wall_set, graphic_index, zone_index,
+        bitmap_width, bitmap_height, out_x, out_y);
+}
+
+/* MEDIA720 F0108 resolves the native C696 floor ornament coordinates. */
+static int floor_ornament_geometry(void *user, int index, int zone,
+                                   int width, int height, int *x, int *y)
 {
     GraphicCache *cache = user;
-    return csb_v1_fmtowns_media720_floorpit_layout_origin(
+    return csb_v1_fmtowns_media720_floor_ornament_layout_origin(
         cache->profile->fmtowns_layout696_bytes,
         cache->profile->fmtowns_layout696_size, index, zone, width, height, x, y);
+}
+
+/* F0172 publishes the map-local ornament and independent footprint bit. */
+static int floor_ornament_ordinal(void *user, int forward, int side)
+{
+    GraphicCache *cache = user;
+    int ordinal = csb_v1_boot_floor_ornament_ordinal_pc34(cache->profile, forward, side);
+    if (csb_v1_boot_floor_footprints_visible_pc34(cache->profile, forward, side))
+        ordinal |= 0x8000;
+    return ordinal;
 }
 
 /* F0107 draws C026 after the D1C ornament. Readable inscriptions return
@@ -118,6 +145,34 @@ static int parse_coordinate(const char *text, int maximum)
     return text[0] && !*end && value >= 0 && value <= maximum ? (int)value : -1;
 }
 
+/* Dispatch a bounded source command without advancing the game clock.
+ * Reject turns or steps that hand off to another level or do not perform
+ * the requested one-cell/one-quarter-turn change. */
+static int dispatch_probe_command(CSB_V1_RuntimeProfile *runtime, char command)
+{
+    static const int dx[] = {0, 1, 0, -1};
+    static const int dy[] = {-1, 0, 1, 0};
+    int x = runtime->party_x, y = runtime->party_y;
+    int dir = runtime->party_dir, level = runtime->current_level;
+    int code, expected_dir = dir;
+    if (dir < 0 || dir > 3) return 0;
+    switch (command) {
+    case 'F': code = DM1_V1_COMMAND_MOVE_FORWARD; x += dx[dir]; y += dy[dir]; break;
+    case 'B': code = DM1_V1_COMMAND_MOVE_BACKWARD; x -= dx[dir]; y -= dy[dir]; break;
+    case 'l': code = DM1_V1_COMMAND_MOVE_LEFT;
+        x += dx[(dir + 3) & 3]; y += dy[(dir + 3) & 3]; break;
+    case 'r': code = DM1_V1_COMMAND_MOVE_RIGHT;
+        x += dx[(dir + 1) & 3]; y += dy[(dir + 1) & 3]; break;
+    case 'L': code = DM1_V1_COMMAND_TURN_LEFT; expected_dir = (dir + 3) & 3; break;
+    case 'R': code = DM1_V1_COMMAND_TURN_RIGHT; expected_dir = (dir + 1) & 3; break;
+    default: return 0;
+    }
+    return csb_v1_runtime_enqueue_input_command(runtime, code, 267, 133) == 1 &&
+        csb_v1_runtime_process_one_input_command(runtime, 0, 0, 0) == 1 &&
+        runtime->current_level == level && runtime->party_dir == expected_dir &&
+        runtime->party_x == x && runtime->party_y == y;
+}
+
 int main(int argc, char **argv)
 {
     CSB_V1_BootStartupLaunch_PC34 launch = {0};
@@ -133,9 +188,12 @@ int main(int argc, char **argv)
     uint8_t frame[320 * 200] = {0};
     int vx, vy, result = 1;
     FILE *output = NULL;
-    if ((argc != 5 && argc != 8) ||
+    if ((argc != 5 && argc != 6 && argc != 8 && argc != 9) ||
+        (argc == 9 && strcmp(argv[3], "--new-game")) ||
+        (argc == 6 && strcmp(argv[3], "--walk-forward") && strcmp(argv[3], "--route")) ||
+        (argc != 6 && (!strcmp(argv[3], "--walk-forward") || !strcmp(argv[3], "--route"))) ||
         (strcmp(argv[1], "en") && strcmp(argv[1], "ja"))) {
-        fprintf(stderr, "Usage: %s en|ja DATA_DIR SAVE OUTPUT [X Y DIR]\n", argv[0]);
+        fprintf(stderr, "Usage: %s en|ja DATA_DIR SAVE|--new-game|--walk-forward|--route OUTPUT [X Y DIR [LEVEL]|STEPS|FLRBlr]\n", argv[0]);
         free(state);
         return 2;
     }
@@ -144,14 +202,39 @@ int main(int argc, char **argv)
     if (!state || !csb_v1_boot_startup_launch_alloc_with_variant_pc34(
             argv[2], NULL, NULL, NULL, NULL, variant, &launch)) goto done;
     profile = launch.profile;
-    if (!csb_v1_boot_bind_fmtowns_switch_language(profile, variant) ||
-        !csb_v1_fmtowns_game_handoff_open(profile, language, &game) ||
-        !csb_v1_fmtowns_game_user_save_open(profile, &game, argv[3], &receipt) ||
-        !csb_v1_fmtowns_game_load_user_save_state(&receipt, state) ||
-        !csb_v1_fmtowns_game_apply_startup_state(state, &profile->runtime)) goto done;
+    if (!csb_v1_boot_bind_fmtowns_switch_language(profile, variant)) goto done;
+    /* The launch profile already owns the source-backed new-game pose and
+     * dungeon. Only saved games need the additional authenticated handoff. */
+    if (strcmp(argv[3], "--new-game") != 0 &&
+        strcmp(argv[3], "--walk-forward") != 0 &&
+        strcmp(argv[3], "--route") != 0 &&
+        (!csb_v1_fmtowns_game_handoff_open(profile, language, &game) ||
+         !csb_v1_fmtowns_game_user_save_open(profile, &game, argv[3], &receipt) ||
+         !csb_v1_fmtowns_game_load_user_save_state(&receipt, state) ||
+         !csb_v1_fmtowns_game_apply_startup_state(state, &profile->runtime))) goto done;
     dungeon = profile->runtime.dungeon_handle;
     if (!dungeon) goto done;
-    if (argc == 8) {
+    if (argc == 6) {
+        if (!strcmp(argv[3], "--walk-forward")) {
+            int steps = parse_coordinate(argv[5], 32);
+            if (steps < 0) goto done;
+            for (int step = 0; step < steps; ++step)
+                if (!dispatch_probe_command(&profile->runtime, 'F')) goto done;
+        } else {
+            size_t length = strlen(argv[5]);
+            if (!length || length > 32 || strspn(argv[5], "FLRBlr") != length) goto done;
+            for (size_t step = 0; step < length; ++step)
+                if (!dispatch_probe_command(&profile->runtime, argv[5][step])) goto done;
+        }
+    }
+    /* A camera override may select another source map. This does not
+     * simulate a level transition or change a loaded save. */
+    if (argc == 9) {
+        int level = parse_coordinate(argv[8], dungeon->level_count - 1);
+        if (level < 0) goto done;
+        profile->runtime.current_level = level;
+    }
+    if (argc == 8 || argc == 9) {
         int x = parse_coordinate(argv[5], dungeon->level_widths[profile->runtime.current_level] - 1);
         int y = parse_coordinate(argv[6], dungeon->level_heights[profile->runtime.current_level] - 1);
         int dir = parse_coordinate(argv[7], 3);
@@ -170,6 +253,11 @@ int main(int argc, char **argv)
     binding.graphic_provider_user_data = &cache;
     binding.floor_pit_geometry_callback = geometry;
     binding.floor_pit_geometry_user_data = &cache;
+    binding.floor_ornament_geometry_callback = floor_ornament_geometry;
+    binding.floor_ornament_geometry_user_data = &cache;
+    /* The boot renderer supplies the native F31 wall geometry and palette. */
+    binding.floor_ornament_ordinal_callback = floor_ornament_ordinal;
+    binding.floor_ornament_ordinal_user_data = &cache;
     binding.front_wall_portrait_callback = front_portrait;
     binding.front_wall_portrait_user_data = &cache;
     binding.front_inscription_callback = unsupported_inscription;
@@ -182,8 +270,18 @@ int main(int argc, char **argv)
         goto done;
     output = fopen(argv[4], "wbx");
     if (!output) goto done;
-    for (int row = 0; row < 136; ++row)
-        if (fwrite(frame + (vy + row) * 320 + vx, 1, 224, output) != 224) goto done;
+    for (int row = 0; row < 136; ++row) {
+        uint8_t indices[224];
+        for (int col = 0; col < 224; ++col) {
+            uint8_t pixel = frame[(vy + row) * 320 + vx + col];
+            /* F31 door buttons use palette registers 0x10..0x1f while
+             * other viewport draws use their 0..15 color slots. Export
+             * both as slots in the active dungeon palette. */
+            if (pixel > 0x1f) goto done;
+            indices[col] = pixel & 0x0f;
+        }
+        if (fwrite(indices, 1, sizeof(indices), output) != sizeof(indices)) goto done;
+    }
     if (fclose(output) != 0) { output = NULL; goto done; }
     output = NULL;
     printf("level=%d x=%d y=%d direction=%d\n", profile->runtime.current_level,
@@ -195,6 +293,6 @@ done:
     if (state) csb_v1_fmtowns_game_startup_state_free(state);
     free(state);
     csb_v1_boot_startup_launch_cleanup_pc34(&launch);
-    if (result) fprintf(stderr, "Could not render the authenticated F31 save viewport.\n");
+    if (result) fprintf(stderr, "Could not render the authenticated F31 viewport.\n");
     return result;
 }

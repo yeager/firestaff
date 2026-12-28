@@ -29,3 +29,15 @@ a hash-verified reference surface. Set
 run `theron_v1_frame5135_surface` through CTest. The comparison supplies
 captured VDC/VCE state and verifies display conversion. Native scene
 production remains a separate requirement.
+
+## Modern presentation
+
+Modern exposes UHD 3840 × 2160 and the 32:9 aspect setting. The Theron
+native presentation scales the published indexed viewport to the selected
+output geometry. A 3840-pixel-wide 32:9 image is 3840 × 1080.
+
+The `theron_native_presentation_geometry` CTest checks the production
+presentation and inverse axis mapping at 3840 × 2160, 3840 × 1080 and
+5120 × 1440. It also checks padded source strides and clearing before a
+frame is ready. This geometry fixture does not establish full native
+gameplay, SDL pointer integration or physical display behavior.
