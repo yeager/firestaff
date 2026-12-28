@@ -1023,19 +1023,29 @@ int csb_v22_vorpal_blade_textures(const uint8_t palette[16][3], uint8_t *color,
  * F31E M564 entry 64 names the Serpent Staff. C064 on G044 shows
  * its red eye. G0238:303 and F0142:1219-1226 keep G550 in flight. */
 #include "csb_v22_serpent_staff_mesh.inc"
+#include "csb_v22_serpent_staff_far_mesh.inc"
 
 int csb_v22_serpent_staff_build(float *vertices, size_t capacity, int *vertex_count)
 {
     size_t faces = sizeof(serpent_staff_faces)/sizeof(serpent_staff_faces[0]);
     if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
     for (size_t i = 0; i < faces; ++i) {
-        float *triangle = vertices+i*24u;
-        sword_triangle(triangle, serpent_staff_points[serpent_staff_faces[i].a],
-                       serpent_staff_points[serpent_staff_faces[i].b],
-                       serpent_staff_points[serpent_staff_faces[i].c], 0);
-        /* Split each metal-mask band into two 16-texel palette strips. */
-        for (int j = 0; j < 3; ++j)
-            triangle[j*8+3] = 0.125f*serpent_staff_faces[i].material + 0.5f*triangle[j*8+3];
+        weapon_strip_triangle(vertices+i*24u, serpent_staff_points,
+            serpent_staff_faces[i].a, serpent_staff_faces[i].b,
+            serpent_staff_faces[i].c, serpent_staff_faces[i].material);
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_distant_serpent_staff_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(serpent_staff_far_faces)/sizeof(serpent_staff_far_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        weapon_strip_triangle(vertices+i*24u, serpent_staff_far_points,
+            serpent_staff_far_faces[i].a, serpent_staff_far_faces[i].b,
+            serpent_staff_far_faces[i].c, serpent_staff_far_faces[i].material);
     }
     *vertex_count = (int)(faces*3u);
     return 1;

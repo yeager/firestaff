@@ -16502,3 +16502,19 @@ readback to the normal sRGB frame and found zero channel mismatches above
 the test tolerance. With four-times headroom, the test recorded peaks of
 1.188 on software GL and 1.208 on the local hardware. Physical HDR10
 display output remains unverified.
+
+
+## CSB G550 Serpent Staff at C14
+
+Both original F31 editions agree on G550 (adffad1e) and the C064
+inventory icon on G044. The distant Bob mesh keeps all coil stations
+and the raised eye. It uses 1,328 triangles instead of 1,980. Both
+meshes match all 868 silhouette samples excluding the cast shadow and
+show the red eye at columns 52 and 53 of row 1. In a separate C check,
+14 of the 232 occupied samples changed palette bands between meshes.
+Compared with G550, 83 near and 80 distant samples differed in shade.
+
+The near packet and 78 previous mesh exports remained byte-identical.
+On X11 and software GL in both editions the floor and fixed flight views
+restored their near frames after D2. All 180 floor routes, shared geometry
+and DM1 item checks passed.
