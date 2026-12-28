@@ -350,6 +350,34 @@ int main(void)
                 }
             }
         assert(!csb_v22_shared_creature_build(type, 4, 0, vertices, capacity, &count));
+        if (type == 16) {
+            /* DUNVIEW.C F0115:5321-5328,5465-5468 selects G636 before
+             * attack. The viewport reflects the same mesh at delta one. */
+            assert(csb_v22_shared_creature_build(type, 3, 0,
+                reference, capacity, &reference_count));
+            for (int direction = 1; direction <= 3; direction += 2)
+                for (int attack = 0; attack < 2; ++attack) {
+                    assert(csb_v22_shared_creature_build(type, direction, attack,
+                        vertices, capacity, &count));
+                    assert(count == reference_count &&
+                        !memcmp(vertices, reference, count*8u*sizeof(float)));
+                }
+            const float unit = 0.9f/82;
+            int near_tip = 0, far_tip = 0;
+            float heel = 1, ground = 1;
+            for (int i = 0; i < reference_count; ++i) {
+                const float *v = reference + i*8;
+                if (v[1] > 72*unit && v[0] < 13*unit) {
+                    near_tip += v[2] > 5*unit;
+                    far_tip += v[2] < -9*unit && v[0] > 6*unit;
+                }
+                if (v[0] < -10*unit) heel = fminf(heel, v[1]);
+                if (v[0] > 0) ground = fminf(ground, v[1]);
+                assert(fabsf(v[2]) <= 17*unit + 0.00001f);
+            }
+            assert(near_tip && far_tip);
+            assert(heel > 2*unit && heel < 3*unit && ground == 0);
+        }
         if (type == 4 || type == 17) {
             /* DUNVIEW.C F0115:5321-5346 selects G598 or G641 at
              * delta zero even when the attack flag is set. */

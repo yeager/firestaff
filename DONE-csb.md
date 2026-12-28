@@ -10886,6 +10886,37 @@ the frame exactly. The English GPU capture was visually inspected.
 This verifies isolated rendering, not authentic encounter framing or
 matched emulator parity.
 
+## CSB Modern Ant Man G636 profile
+
+ReDMCSB `DUNVIEW.C` G0219:1643, F0115:5321-5328,5465-5468 and
+`DUNGEON.C` G0243:710 select G636 before attack for both side views
+and reflect it at delta one. Both F31 editions decode 56 by 74 indices
+with pixel FNV-1a `1a7926a4`. In `tools/csb_models/ant_man.pipe` the
+feelers now curl forward at different depths above a larger eye. The
+jaws separate, the elbow bends around the shell and the trailing foot
+lifts clear of the floor. The profile keeps its 34-unit depth.
+
+Unlit silhouette intersection over union rose from 1477/2364 to
+1638/2226. Removing the estimated lower shadow as below gives 1358/2060
+before and 1538/1903 after. Crown coverage rose from 11 to 33 of 48
+samples and foot coverage from 135 to 150 of 170. Exact red matches rose
+from 7 to 28 of 35. Exact wood matches rose from 79 to 97. Both palette
+masks remain `f739`.
+
+The profile now has 3,322 vertices and 6,324 triangles. Strict Bob checks
+found all ten material groups watertight. Offline triangle checks found
+no loose pieces or self-intersections within individual parts. Repeating
+`tools/csb_models/export_ant_man.py` gave identical output. G635, G637
+and G638 matched their previous arrays byte for byte.
+
+GCC and Clang geometry checks and the F31 scene Things checks passed.
+Default and software GL probes in both editions verified quarter-cell
+fit, reflection and exact restoration of the C07 frame. Looking south
+from (15,18) on MINI map 6, only the two controlled side views of group
+`1073` changed. The saved front, diagnostic front and rear stayed
+unchanged. Both editions matched. A nearer group partly hid the profile
+and a natural encounter remains unchecked.
+
 ## CSB C16 Ant Man poses and materials
 
 G0219:1643 identifies the CSB Ant Man. Both F31 editions agree on

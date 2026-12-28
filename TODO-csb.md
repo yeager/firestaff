@@ -4133,8 +4133,10 @@ motion, including tight turns near walls. Investigate rejected views at
 
 Compare C16 movement, the leading foot, the club swing and the active
 map's colors 9 and 10 against matched F31 emulator views. Check the
-antennae and leg shadows during a natural encounter. The controlled
-test uses the original C07 group and its current map palette.
+forward antennae, trailing toes and leg shadows during a natural
+encounter. The controlled C07 substitution uses its current map palette.
+The two MINI map 6 side views of group `1073` use diagnostic directions
+and a second group obscures part of the stride.
 
 ## V2.2 live Muncher height and aspect verification
 

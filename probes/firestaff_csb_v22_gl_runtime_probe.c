@@ -828,7 +828,7 @@ static int check_quarter_placement(int type, float *vertices, int count)
         fitted_depth = fmaxf(fitted_depth, fabsf(v[2]));
     }
     return fitted_height == height &&
-           fabsf(fitted_depth - (type == 3 ? depth : 0.24f)) < 0.00001f;
+           fabsf(fitted_depth - fminf(depth, 0.24f)) < 0.00001f;
 }
 
 /* G647 and G648 are stippled versions of the denser G650 shroud.
@@ -950,7 +950,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {13, 623, 64, 96, 2, 0, 57}, {13, 624, 111, 93, 3, 0, 69},
         {13, 625, 64, 96, 0, 0, 63}, {13, 626, 64, 90, 2, 1, 65},
         {14, 630, 64, 56, 2, 1, 84},
-        {16, 635, 63, 80, 2, 0, 71}, {16, 636, 56, 74, 3, 0, 62},
+        {16, 635, 63, 80, 2, 0, 71}, {16, 636, 56, 74, 3, 0, 79},
         {16, 637, 62, 80, 0, 0, 71}, {16, 638, 49, 74, 2, 1, 70},
         {17, 639, 46, 34, 2, 0, 81}, {17, 640, 42, 35, 3, 0, 77},
         {17, 641, 41, 35, 0, 0, 100}, {17, 642, 48, 48, 2, 1, 78},
@@ -991,6 +991,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         int arch = 0, bulb = 0, upper_finger = 0, lower_claw = 0;
         int body_hits = 0, body_union = 0;
         int wing_tips = 0, wing_gap = 0, fin = 0;
+        int feelers = 0, feet = 0;
         unsigned source_colors = 0, mesh_colors = 0;
         int bark = 0, leaves = 0, arms = 0, navy = 0;
         int red = 0, sclera = 0, silver = 0, blue = 0, ash = 0;
@@ -1061,6 +1062,12 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                  * by excluding indices 0/C in the lower two fifths. */
                 if (type == 16 && 5*y > 3*height && (source == 0 || source == 12))
                     source = clear;
+                if (item == 636 && source != clear && projected != clear) {
+                    /* G636 has 48 samples at the crown before the club,
+                     * 104 at the raised foot and 66 at the planted foot. */
+                    feelers += y < 5 && x < 42;
+                    feet += (y >= 63 && x < 17) || (y >= 68 && x > 27);
+                }
                 different += projected != source;
                 intersection += projected != clear && source != clear;
                 combined += projected != clear || source != clear;
@@ -1200,6 +1207,12 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
              * Check their colors at original pixel positions. */
             if (type == 3 && (sclera < (attack ? 36 : 45) ||
                               red < (attack ? 190 : 140))) goto done;
+            if (item == 636) {
+                printf("CSB G636 crown=%d feet=%d eye=%d club=%d highlights=%d\n",
+                       feelers, feet, red, bark, blue);
+                if (100*raw_hits < 72*raw_union || feelers < 30 || feet < 145 ||
+                    red < 25 || bark < 90 || blue < 16) goto done;
+            }
             /* G657 and G658 expose a red belly. In G659 the dark
              * dorsal bands face the party. G660 raises gold scales. */
             if (type == 22 && (delta == 0 ? dark < 220 :
@@ -1209,7 +1222,8 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
             if (item == 599 && (yellow < 130 || white < 150)) goto done;
         }
         if (100*intersection < poses[pose].min_overlap*combined) goto done;
-        if ((type == 2 || type == 3 || type == 6) && !check_quarter_placement(type, vertices, count))
+        if ((type == 2 || type == 3 || type == 6 || type == 16) &&
+            !check_quarter_placement(type, vertices, count))
             goto done;
         ++checked;
     }
