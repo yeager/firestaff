@@ -16769,3 +16769,9 @@ original-media Modern GL tests passed. A Tsugaru comparison of the prison
 entrance at (9,0) showed a softer boundary in the controlled Modern pose.
 The original's projected texture still differs from the 3D horizon, and
 continuous movement and other scenes remain open for visual review.
+
+A second Tsugaru capture after one forward step was compared with the
+Modern camera at (9,1), facing south. The source and Modern wall edges
+occupy corresponding positions in this view. The distant texture and
+lighting still differ. The Modern probe places the camera directly and
+does not verify the animation or input timing of the move.
