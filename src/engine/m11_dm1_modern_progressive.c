@@ -3422,7 +3422,7 @@ static int puddle_distant_item(const M11_GameViewState *view,const Dm1ModernScen
     unsigned w,h;
     int transparent;
     if(!progressive_single_item() ||
-       !M11_GameView_CopyDm1ModernProgressiveItemOwners(view,writers,SOURCE_W*SOURCE_H))return 0;
+       !M11_GameView_CopyDm1ModernItemFieldOwners(view,writers,SOURCE_W*SOURCE_H))return 0;
     M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
     int x=r.sourceMapX,z=r.sourceMapY;
     if(!r.valid || !r.floorItemLane || !r.sourceThing || r.sourceZone!=2500 ||
@@ -3437,20 +3437,41 @@ static int puddle_distant_item(const M11_GameViewState *view,const Dm1ModernScen
     if(r.sourceZoneRow!=dm1_viewport_3d_f0115_c2500_c2900_row(forward,side))return 0;
     if(forward==3 && side==2)
         return puddle_hidden_cheese(view,scene,&r,pixels,w,h,transparent,writers);
-    if(forward!=2 || side || w>SOURCE_W || h>98 || r.destinationX>SOURCE_W-(int)w ||
+    if(side || w>SOURCE_W || h>98 || r.destinationX>SOURCE_W-(int)w ||
        r.destinationY>VIEW_Y+98-(int)h)return 0;
-    unsigned visible=0;
+    /* D3C G498 behind a D2C teleporter. Its F0113 phase can change
+     * each draw. Neither the field nor the chest enters the mirror. */
+    if(forward==3){
+        const struct DungeonDatState_Compat *d=view->world.dungeon;
+        int map=r.sourceMapIndex;
+        unsigned type,subtype;
+        if(!d || !d->maps || !d->tiles || map>=d->header.mapCount ||
+           !d->tiles[map].squareData ||
+           !progressive_visible_field(&d->maps[map],&d->tiles[map],x-fx,z-fz) ||
+           r.graphicsId!=498 || r.assetWidth!=47 || r.assetHeight!=27 ||
+           r.destinationX!=90 || r.destinationY!=93 || w!=17 || h!=10 ||
+           r.sourceScaleIndex!=4 || r.sourceScaleUnits!=12 || !r.sourceMirrored ||
+           !dm1_modern_item_identity(view->world.things,r.sourceThing,498,&type,&subtype) ||
+           type!=THING_TYPE_CONTAINER || subtype!=0)return 0;
+    }else if(forward!=2)return 0;
+    unsigned visible=0,covered=0;
     for(int i=0;i<SOURCE_W*SOURCE_H;i++){
         unsigned col=i%SOURCE_W-r.destinationX,row=i/SOURCE_W+VIEW_Y-r.destinationY;
         if(col>=w || row>=h || pixels[row*w+col]==transparent){
             if(writers[i])return 0;
             continue;
         }
-        if(writers[i]!=1 || scene->sourceSurfaceOwner[i] ||
-           indexed[(i/SOURCE_W+VIEW_Y)*320+i%SOURCE_W]!=(16u|pixels[row*w+col]))return 0;
-        visible++;
+        if(scene->sourceSurfaceOwner[i])return 0;
+        uint8_t actual=indexed[(i/SOURCE_W+VIEW_Y)*320+i%SOURCE_W];
+        if(forward==3 && writers[i]>=16){
+            if(writers[i]!=actual)return 0;
+            covered++;
+        }else{
+            if(writers[i]!=1 || actual!=(16u|pixels[row*w+col]))return 0;
+            visible++;
+        }
     }
-    return visible>0;
+    return visible && (forward==2 || (covered && visible+covered==159));
 }
 
 /* ReDMCSB DUNVIEW.C:916 names floor ornament 8 Puddle. G0191 and

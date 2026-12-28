@@ -10,6 +10,10 @@ opposite approach now reflects all 2,896 blue fragments. The G525
 cheese stayed hidden behind the wall, with 1,264 identical output
 pixels in the fixed-camera comparison.
 
+Map 1 (24,29) facing east passed two teleporter phases over the G498
+chest. All 2,544 chest and field pixels matched the source EPX output
+while the 2,896 blue water fragments reflected the room.
+
 ## Modern direct PQ output
 
 The [opt-in SDL GPU path](docs/dm1/DM1_MODERN_HDR_DISPLAY.md#direct-pq-output)

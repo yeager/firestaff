@@ -4,7 +4,7 @@
 - DM1 Modern skips the 32:9 side view when the floor records disagree about whether an item is alone.
 - DM1 Modern hides 32:9 side views when the original Mummy or Vexirk group records disagree with their active owners.
 - DM1 PC 3.4 picks up the last item drawn in an alcove first and lets you drop items at your feet while facing the alcove.
-- DM1 Modern reflects the room in unobstructed PC 3.4 puddles directly ahead, including both approaches to the puddle near the apple. The green edges and wall fountains retain their original treatment.
+- DM1 Modern reflects the room in unobstructed PC 3.4 puddles directly ahead, including both approaches to the puddle near the apple and the view of a chest behind a teleporter. The green edges and wall fountains retain their original treatment.
 - DM1 Modern brightens Mummy linen under room light, separates the eye openings and opens the mouth during the strike.
 - DM1 PC 3.4 shows a lone Mummy striking directly ahead even when the attack cue has expired. Modern preserves the visible floor items behind it.
 - DM1 Modern focuses on the posed eyes of Giant Wasps, Vexirks, Trolins, Demons and the three Lords when visible. All depth-of-field targets use the same visibility and framing rules.

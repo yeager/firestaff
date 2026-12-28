@@ -3914,6 +3914,10 @@ int M11_GameView_CopyDm1ModernProgressiveProjectileOwners(
 /* One-based F0115 item draw ordinal at each final opaque write. */
 int M11_GameView_CopyDm1ModernProgressiveItemOwners(
     const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
+/* Single-item writer page with the final banked G076 index in place
+ * of G498 samples overwritten by the D2C teleporter. */
+int M11_GameView_CopyDm1ModernItemFieldOwners(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
 /* One-based source creature draw ordinal at each final opaque write.
  * Other writers clear the entry. Requires the same current source frame. */
 int M11_GameView_CopyDm1ModernProgressiveCreatureOwners(

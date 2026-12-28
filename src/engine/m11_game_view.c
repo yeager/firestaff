@@ -2300,12 +2300,14 @@ static uint8_t s_m11_dm1_creature_background_item[224u * 136u];
 /* An opaque D0C flask can cover a D1 creature after its floor capture. */
 static uint8_t s_m11_dm1_creature_under_flask[224u * 136u];
 static uint8_t s_m11_dm1_progressive_item_pixels[224u * 136u];
-/* 1 excludes a button. 2 preserves a thrown G523. 16..47 encode
- * the open frame and its button.
+/* 1 excludes a button. 2 preserves a thrown G523. 3 and 4 retain
+ * the two D2C G076 inks over an item. 16..47 encode the open frame
+ * and its button.
  * F0113 uses the remaining 192 tags for four writer states (room or
  * F0115 draws 1..3), three room surfaces and sixteen palette entries.
  * Use contiguous ranges here to keep one byte per viewport pixel. */
-enum { M11_DM1_THROWN_SHIRT = 2, M11_DM1_FIELD_UNDERLAY = 64, M11_DM1_FIELD_WRITER_RANGE = 3 * 16 };
+enum { M11_DM1_THROWN_SHIRT = 2, M11_DM1_ITEM_FIELD_4 = 3,
+       M11_DM1_ITEM_FIELD_14 = 4, M11_DM1_FIELD_UNDERLAY = 64, M11_DM1_FIELD_WRITER_RANGE = 3 * 16 };
 static uint8_t m11_dm1_field_underlay(unsigned writer,unsigned owner,unsigned index)
 {
     if(writer>3 || !owner || owner>3)return 0;
@@ -69849,7 +69851,20 @@ static int m11_draw_dm1_field_zone(M11_GameViewState* state,
                     s_m11_dm1_creature_background_owner[at])
                     tag=m11_dm1_field_underlay(writer,s_m11_dm1_creature_background_owner[at],
                         s_m11_dm1_creature_background_index[at]);
+                /* DUNVIEW.C:6816,7386,8499-8521. Record an actual
+                 * opaque D2C F0113 write over F0115 item one before
+                 * clearing its ordinal. Never restore this as room. */
+                if (tag==M11_DM1_ITEM_FIELD_4 || tag==M11_DM1_ITEM_FIELD_14)tag=0;
+                if (!tag && owner==2 && !writer && !s_m11_dm1_progressive_door_pixels[at] &&
+                    s_m11_dm1_floor_item_draw_count==1 && s_m11_dm1_floor_item_draws[0].graphicsId==498 &&
+                    s_m11_dm1_progressive_item_pixels[at]==1 && plan->relForward==2 &&
+                    !plan->relSide && binding.fieldGraphicIndex==76) {
+                    if (pixel==4) tag=M11_DM1_ITEM_FIELD_4;
+                    if (pixel==14) tag=M11_DM1_ITEM_FIELD_14;
+                }
                 m11_dm1_modern_static_object_pixel(state, dstX+x, dstY+y);
+                if (tag==M11_DM1_ITEM_FIELD_4 || tag==M11_DM1_ITEM_FIELD_14)
+                    s_m11_dm1_progressive_overlay_pixels[at]=tag;
                 if (tag>=M11_DM1_FIELD_UNDERLAY) {
                     s_m11_dm1_progressive_overlay_pixels[at]=tag;
                     s_m11_dm1_modern_static_ownership.haveField=1;
@@ -109365,6 +109380,19 @@ int M11_GameView_CopyDm1ModernProgressiveItemOwners(
        s_m11_dm1_progressive_item_invalid ||
        s_m11_dm1_floor_item_draw_count>=M11_DM1_FLOOR_ITEM_DRAW_MAX)return 0;
     memcpy(pixels,s_m11_dm1_progressive_item_pixels,224u*136u);
+    return 1;
+}
+
+int M11_GameView_CopyDm1ModernItemFieldOwners(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity)
+{
+    if(s_m11_dm1_floor_item_draw_count!=1 ||
+       !M11_GameView_CopyDm1ModernProgressiveItemOwners(state,pixels,capacity))return 0;
+    for(size_t i=0;i<224u*136u;i++){
+        uint8_t tag=s_m11_dm1_progressive_overlay_pixels[i];
+        if(tag==M11_DM1_ITEM_FIELD_4)pixels[i]=16u|4u;
+        if(tag==M11_DM1_ITEM_FIELD_14)pixels[i]=16u|14u;
+    }
     return 1;
 }
 

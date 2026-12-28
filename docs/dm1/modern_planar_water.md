@@ -29,6 +29,14 @@ later wall owner on all 79 remaining opaque samples. Even one surviving
 item sample disables this case. Creatures, projectiles, overlapping
 items and scenes with mesh primitives still disable the effect.
 
+A D3C chest can remain behind a D2C teleporter. DUNVIEW.C:8499–8521
+draws G498 through F0115:6816 before F0113:7386 draws G076. Two
+spare overlay values record the actual field inks 4 and 14 when
+they overwrite the chest. The original item page still reports only
+surviving item samples. Both sets of samples must match the current
+indexed frame and together cover the 159 opaque chest samples. The
+field and chest remain on the original foreground layer.
+
 The source mask uses a 32 × 32 crop of the 224 × 136 viewport, starting
 at (105,96). It applies only to actual horizontal floor hits. A source
 floor sample projected over a vertical wall remains dry. Side views
@@ -58,5 +66,12 @@ cheese matched the dry output after postprocessing. Comparing a fixed
 camera to the live OpenGL view would also measure temporal jitter.
 The test rejects altered item and wall ownership, an added primitive,
 modified indexed samples and a pit. It checks the lateral mask reset.
-Distant and side puddles, overlapping items and hardware frame
-costs remain open.
+
+On map 1, looking east from (24,29), the field at (26,29) covered
+16 chest samples in one phase and 7 in the next. CPU and offscreen
+OpenGL changed only the 2,896 blue fragments of the puddle at (25,29)
+before postprocessing. All 2,544 output pixels over the projected
+chest matched the source EPX colours in both phases. Changing a
+field or chest sample or hiding the teleporter disabled reflection.
+Distant and side puddles, items overlapping the water and hardware
+frame costs remain open.

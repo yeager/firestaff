@@ -1555,6 +1555,81 @@ static int fixed_room_light(int fixed)
     return modern_test_setting("FIRESTAFF_DM1_MODERN_SOURCE_ROOM_LIGHT",fixed?"test-atrium":NULL);
 }
 
+/* Original D3C G498 behind the D2C teleporter. Keep F0115 and F0113
+ * writes on the source layer as the field changes over the chest. */
+static int puddle_chest_check(M11_GameViewState *s,uint8_t *indexed,Dm1ModernScene *pond)
+{
+    static uint8_t owner[224*136],item[224*136],combined[224*136];
+    uint8_t palette6[256][3],palette[256][3];
+    struct RngState_Compat rng=s->world.masterRng;
+    s->world.masterRng.seed=0xf1a5u; /* Fresh PC34 startup phase. */
+    s->world.party.mapIndex=s->world.newPartyMapIndex=s->world.partyMapIndex=1;
+    s->world.party.mapX=24;s->world.party.mapY=29;s->world.party.direction=1;
+    const struct DungeonMapDesc_Compat *map=&s->world.dungeon->maps[1];
+    uint8_t *tile=s->world.dungeon->tiles[1].squareData+26*map->height+29;
+    if(!dm1_v1_field_square_is_visible_open_pc34(*tile) ||
+       !dm1_viewport_3d_build_pc34_indexed_palette_for_map(M11_GameView_GetDungeonPaletteIndex(s),
+           map,palette6) || M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK ||
+       !M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+    for(int phase=0;phase<2;phase++){
+        M11_GameView_Draw(s,indexed,320,200);
+        M11_Dm1FloorItemHostPresentationReceipt r;
+        M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+        if(r.graphicsId!=498 || r.sourceThing!=0x240a || r.sourceMapX!=27 || r.sourceMapY!=29 ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)) ||
+           !M11_GameView_CopyDm1ModernProgressiveItemOwners(s,item,sizeof(item)) ||
+           !M11_GameView_CopyDm1ModernItemFieldOwners(s,combined,sizeof(combined)))return 0;
+        int chest=0,field=0,last[2]={0};
+        for(int i=0;i<224*136;i++)if(combined[i]){
+            if(owner[i])return 0;
+            if(item[i]){
+                if(combined[i]!=1 || item[i]!=1)return 0;
+                chest++;last[0]=i;
+            }else{
+                if((combined[i]!=20 && combined[i]!=30) ||
+                   indexed[(i/224+33)*320+i%224]!=combined[i])return 0;
+                field++;last[1]=i;
+            }
+        }
+        if(chest+field!=159 || field!=(phase?7:16))return 0;
+        memset(pond,0,sizeof(*pond));
+        memset(pond->sourceClass,1,sizeof(pond->sourceClass));
+        pond->sourceSurfaceOwner=owner;pond->sourceSurfaceOwnerStride=224;
+        M11_Dm1ModernBindPuddle(s,pond,indexed,1,0);
+        if(!pond->sourcePuddle)return 0;
+        for(int j=0;j<2;j++){
+            int at=(last[j]/224+33)*320+last[j]%224;
+            indexed[at]^=1;
+            M11_Dm1ModernBindPuddle(s,pond,indexed,1,0);
+            indexed[at]^=1;
+            if(pond->sourcePuddle)return 0;
+        }
+        uint8_t original=*tile;
+        *tile&=~DM1_FIELD_TELEPORTER_VISIBLE_MASK_PC34;
+        M11_Dm1ModernBindPuddle(s,pond,indexed,1,0);
+        *tile=original;
+        if(pond->sourcePuddle)return 0;
+        memcpy(M11_Render_GetFramebuffer(),indexed,320*200);
+        if(!M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100))return 0;
+        int w,h;
+        const uint8_t *canvas=M11_Render_GetPresentedRGBA(&w,&h);
+        if(!canvas || w!=1280 || h!=800)return 0;
+        for(int k=0;k<224*136;k++)if(combined[k]){
+            int x=k%224,y=k/224;
+            for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+                unsigned color=expected_source(indexed,owner,x,y,i/2,j/2);
+                int at=(((y+33)*4+j)*w+x*4+i)*4;
+                if(memcmp(canvas+at,palette[color],3))return 0;
+            }
+        }
+        printf("PC34 G438 phase %d G498 %d G076 %d\n",phase,chest,field);
+    }
+    s->world.masterRng=rng;
+    s->world.masterRng.seed=0xf1a5u; /* Fresh PC34 startup phase. */
+    s->world.party.mapIndex=s->world.newPartyMapIndex=s->world.partyMapIndex=0;
+    return 1;
+}
+
 /* Controlled map 1 cameras before portal 3 and after portal 4. F0113
  * draws portal 3 head-on and at the left edge respectively. Suppress
  * just its visibility bit for a reference of the actual room beneath. */
@@ -9120,7 +9195,10 @@ int main(void)
             if(gpuTest && puddleFrames!=pose+1+(pose==3))goto done;
 #endif
         }
+        if(!puddle_chest_check(&view,indexed,&pond) ||
+           M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(gpuTest && puddleFrames!=7)goto done;
         puddleFrames=-1;
 #endif
     }
