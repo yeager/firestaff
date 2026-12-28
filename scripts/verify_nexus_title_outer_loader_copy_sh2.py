@@ -506,7 +506,48 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 pc += 2
         raise ValueError("SWTCHR service execution budget exceeded")
 
-    def tick_full(self, respond, prepare_responses):
+    def small_tick_helper(self, start, argument, respond):
+        self.r[4], self.pr = argument, 0xffffffff
+        pc = start
+        for _ in range(128):
+            if pc == 0xffffffff:
+                return self.r[0]
+            op = self.read(pc, 2)
+            high = op >> 8
+            if high in (0x89, 0x8b, 0x8d, 0x8f):
+                taken = self.t if high in (0x89, 0x8d) else not self.t
+                dest = pc + 4 + signed(op & 255, 8)*2 if taken else pc + (
+                    4 if high in (0x8d, 0x8f) else 2)
+                if high in (0x8d, 0x8f):
+                    self.plain(pc + 2)
+                pc = dest
+            elif op >> 12 in (10, 11) or op & 0xf0ff == 0x400b:
+                if op >> 12 in (10, 11):
+                    dest = pc + 4 + signed(op & 4095, 12)*2
+                else:
+                    dest = self.r[(op >> 8) & 15]
+                is_call = op >> 12 != 10
+                if is_call:
+                    self.pr = pc + 4
+                self.plain(pc + 2)
+                if not is_call:
+                    pc = dest
+                    continue
+                if dest != 0x002032ea:
+                    raise ValueError(f"Unexpected SWTCHR helper call {dest:x}")
+                self.calls.append((dest, self.r[4], None, None))
+                self.r[0] = respond(dest, self.r[4], None)[0]
+                pc += 4
+            elif op == 0x000b:
+                dest = self.pr
+                self.plain(pc + 2)
+                pc = dest
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR tick helper budget exceeded")
+
+    def tick_full(self, respond, prepare_responses, native_helpers=False):
         self.pr = 0xffffffff
         pc = 0x00207a5c
         for _ in range(1024):
@@ -531,7 +572,11 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 if is_call:
                     self.pr = pc + 4
                 self.plain(pc + 2)
-                if dest == 0x0020763e:
+                if native_helpers and dest in (0x00207b28, 0x00208572):
+                    saved_pr = self.pr
+                    self.r[0] = self.small_tick_helper(dest, self.r[4], respond)
+                    self.pr = saved_pr
+                elif dest == 0x0020763e:
                     saved_pr = self.pr
                     self.r[0] = self.prepare_service(self.r[4], prepare_responses)
                     self.pr = saved_pr
@@ -985,6 +1030,13 @@ def main():
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t a,Nexus_V1_SwtchrRamInvoke cb,'
             'void *ctx,Nexus_V1_SwtchrCall *next,uint32_t *r) {'
             'return nexus_v1_title_swtchr_record_execute_native(s,n,h,hs,l,ls,a,cb,ctx,next,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_tick_native(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,Nexus_V1_SwtchrTickInvoke cb,'
+            'void *ctx,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_tick_execute_native(s,n,h,hs,l,ls,cb,ctx,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_slot(const uint8_t *s,size_t n,'
+            'const uint8_t *h,size_t hs,const uint8_t *l,size_t ls,uint32_t i,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_slot_ready(s,n,h,hs,l,ls,i,r); }\n'
             '__attribute__((visibility("default"))) int swtchr_tick(const uint8_t *s,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,Nexus_V1_SwtchrTickInvoke cb,'
             'void *ctx,uint32_t *r) {'
@@ -2074,6 +2126,61 @@ def main():
                             f"{result.value}/{expected} calls_diff={[(a,b) for a,b in zip(calls, normalized) if a != b][:5]} lengths={len(calls)}/{len(normalized)} "
                             f"low={[(i, ram[i], machine.low[i]) for i in range(len(ram)) if ram[i] != machine.low[i]][:20]} "
                             f"high={[(i, hr[i], machine.high[i]) for i in range(len(hr)) if hr[i] != machine.high[i]][:20]}")
+            native_tick = lib.swtchr_tick_native
+            native_tick.argtypes = tick.argtypes
+            slot = lib.swtchr_slot
+            slot.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32)]
+            for address in (0x00280000, 0x06080000):
+                seed = bytearray(before)
+                seed[0x10:0x10+len(swtchr)] = swtchr
+                seed[0x9640:0x9644] = address.to_bytes(4, "big")
+                high_case = bytearray(high_seed)
+                storage = seed if address < 0x06000000 else high_case
+                offsets = (88, 0x304, 0x30c, 0x328, 0x338, 0x348, 0x1e0, 0x360)
+                for index, off in enumerate(offsets):
+                    storage[0x80000+off:0x80004+off] = (index % 2).to_bytes(4, "big")
+                storage[0x8003c:0x80040] = bytes(4)
+                storage[0x80040] = 0
+                storage[0x8004c:0x80050] = (0x00201234).to_bytes(4, "big")
+                storage[0x80050:0x80054] = (0x1234).to_bytes(4, "big")
+                ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                def respond_native(target, arg, count):
+                    if target == 0x002032ea:
+                        return (0x400 if arg == 0x400 and address < 0x06000000 else 0), count
+                    if target == 0x00207ba0:
+                        return 1, count + 1
+                    return 0, count
+                for index in range(10):
+                    machine = SwtchrStatusMachine(seed, high_case)
+                    expected = machine.small_tick_helper(0x00207b28, index, respond_native)
+                    result = ctypes.c_uint32()
+                    if not slot(swtchr, len(swtchr), hr, len(hr), ram, len(ram), index,
+                                ctypes.byref(result)) or result.value != expected:
+                        raise ValueError("SWTCHR slot check differs from retail SH-2")
+                prep = {0x00204d18: 0, 0x002032ea: 0}
+                machine = SwtchrStatusMachine(seed, high_case)
+                expected = machine.tick_full(respond_native, prep, native_helpers=True)
+                calls = []
+                @tick_invoke_type
+                def native_call(_ctx, event, packet, count, _hp, _lp, result):
+                    call = event.contents
+                    old_count = count[0] if count else None
+                    calls.append((call.target, call.r4, old_count, ctypes.string_at(packet, 4) if packet else None))
+                    value, new_count = respond_native(call.target, call.r4, old_count)
+                    result[0] = prep.get(call.target, value) if call.r4 != 0x400 else value
+                    if count:
+                        count[0] = new_count
+                    return 1
+                result = ctypes.c_uint32()
+                normalized = [(entry[0], entry[1], None, entry[2]) if len(entry) == 3 else entry
+                              for entry in machine.calls]
+                if (not native_tick(swtchr, len(swtchr), hr, len(hr), ram, len(ram), native_call,
+                    None, ctypes.byref(result)) or result.value != expected or calls != normalized or
+                    bytes(ram) != machine.low or bytes(hr) != machine.high):
+                    raise ValueError(f"SWTCHR native tick helpers differ: {calls}/{normalized}")
+            print("PASS: SWTCHR native slot and status helpers against retail SH-2")
             print("PASS: SWTCHR full tick routing and loop against retail SH-2")
             tick_error = lib.swtchr_tick_error
             tick_error.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,

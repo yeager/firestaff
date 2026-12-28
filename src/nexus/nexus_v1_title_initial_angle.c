@@ -686,6 +686,33 @@ fail:
     return 0;
 }
 
+int nexus_v1_title_swtchr_slot_ready(const uint8_t *source, size_t source_size,
+    const uint8_t *high_ram, size_t high_size, const uint8_t *low_ram, size_t low_size,
+    uint32_t index, uint32_t *result)
+{
+    static const unsigned offsets[] = { 88, 0x304, 0x30c, 0x328, 0x338, 0x348, 0x1e0, 0x360 };
+    uint64_t hash = UINT64_C(1469598103934665603);
+    const uint8_t *slot;
+    uint32_t address;
+    if (!result || source_size != 38640u || high_size != 0x100000u || low_size != 0x100000u ||
+        !angle_separate(source, source_size, high_ram, high_size) ||
+        !angle_separate(source, source_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        memcmp(low_ram + 0x7b28, source + 0x7b18, 0x78)) return 0;
+    for (size_t i = 0; i < source_size; ++i) {
+        hash ^= source[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0xdb4e26f74a83c107)) return 0;
+    if (index >= 8) { *result = 0; return 1; }
+    address = angle_long(low_ram + 0x9640);
+    if ((address & 3) ||
+        !(slot = angle_mapped_bytes((uint8_t *)high_ram, (uint8_t *)low_ram, address, offsets[index] + 4)))
+        return 0;
+    *result = angle_long(slot + offsets[index]) == 0;
+    return 1;
+}
+
 typedef struct {
     Nexus_V1_SwtchrTickInvoke invoke;
     void *context;
@@ -776,6 +803,41 @@ fail:
     free(high);
     free(low);
     return 0;
+}
+
+typedef struct {
+    const uint8_t *source;
+    size_t size;
+    Nexus_V1_SwtchrTickInvoke invoke;
+    void *context;
+} AngleSwtchrNativeTickBridge;
+
+static int angle_swtchr_native_tick_bridge(void *context, const Nexus_V1_SwtchrCall *call,
+    const uint8_t *packet, uint32_t *count, uint8_t *high, uint8_t *low, uint32_t *result)
+{
+    const AngleSwtchrNativeTickBridge *bridge = context;
+    uint32_t status;
+    if (!bridge) return 0;
+    if (call->target == 0x00207b28u)
+        return nexus_v1_title_swtchr_slot_ready(bridge->source, bridge->size,
+            high, 0x100000u, low, 0x100000u, call->r4, result);
+    if (call->target == 0x00208572u) {
+        const Nexus_V1_SwtchrCall status_call = { 0x002032eau, call->r4, 0, 0 };
+        if (!bridge->invoke(bridge->context, &status_call, NULL, NULL, high, low, &status)) return 0;
+        *result = (status & call->r4) != 0;
+        return 1;
+    }
+    return bridge->invoke(bridge->context, call, packet, count, high, low, result);
+}
+
+int nexus_v1_title_swtchr_tick_execute_native(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    Nexus_V1_SwtchrTickInvoke invoke, void *context, uint32_t *result)
+{
+    AngleSwtchrNativeTickBridge bridge = { source, source_size, invoke, context };
+    if (!invoke) return 0;
+    return nexus_v1_title_swtchr_tick_execute(source, source_size, high_ram, high_size,
+        low_ram, low_size, angle_swtchr_native_tick_bridge, &bridge, result);
 }
 
 int nexus_v1_title_swtchr_prepare_execute(const uint8_t *source, size_t source_size,

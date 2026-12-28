@@ -6727,3 +6727,10 @@ The 00207BA0 callback receives a mutable stack counter and 002087AA
 receives the four-byte packet. The verifier compares the source's
 routing, counter updates, return values and work RAM across the tested
 paths. The host implementations of the delegated routines remain required.
+
+`nexus_v1_title_swtchr_slot_ready` reads the live slot fields selected
+by 00207B28. `nexus_v1_title_swtchr_tick_execute_native` uses that
+check and implements the 00208572 status-mask test around the delegated
+002032EA status read. The verifier compares all slot indices and the
+composed tick against retail SH-2 execution. Other tick services remain
+host callbacks.
