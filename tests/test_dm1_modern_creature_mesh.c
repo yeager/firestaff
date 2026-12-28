@@ -145,7 +145,7 @@ int main(void){
   }
   if(t==10){
    CHECK(asset&&asset->materialCount==1&&asset->surfaceCount>a.vertexCount);
-   CHECK(a.vertexCount==2726&&a.indexCount==16356);
+   CHECK(a.vertexCount==2730&&a.indexCount==16344);
   }
   if(t==4){
    CHECK(asset&&asset->materialCount==4&&asset->surfaceCount>a.vertexCount);

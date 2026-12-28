@@ -823,12 +823,18 @@ def pose_mummy(data, indices, seams):
         knee = ramp(.10, .49, y)*ramp(.82, .51, y)
         out[:, 2] += np.sign(x)*(leg*guides["ankle"][1]+knee*guides["knee"][1])
         out[:, 0] *= 1 + .085*(1-arm)*ramp(.18, .64, y)*ramp(1.50, 1.32, y)
+        # G613 has a broad wrapped skull above a tapering jaw. Keep
+        # the neck anchored and the crown at its original height.
+        out[:, 0] *= 1 + .24*ramp(1.53, 1.63, y)
         out[:, 2] += ramp(1.09, 1.78, y)*guides["crown"][1]
         out[:, 2] += advance(out, guides["far_step"][1])[0]
         return out
 
-    rest, strike, wraps = {}, {}, []
+    rest, strike, wraps, openings = {}, {}, [], []
     for part, block, triangles, offset in bob_detail_parts("10-mummy.pipe"):
+        if part.startswith("face_"):
+            openings.append((block, triangles, offset))
+            continue
         if part.startswith("wrap_"):
             require(not offset.any() and len(block) % 4 == 0, "expected four static rings in " + part)
             wraps.append((block, triangles))
@@ -853,12 +859,13 @@ def pose_mummy(data, indices, seams):
     motion = np.column_stack((delta, np.rint((hit-normal)*8192).astype(int)))
     require(np.max(np.abs(motion)) <= 32767, "Mummy pose delta overflow")
     tint_realistic_mummy(data, indices, seams)
-    eye = ramp(1.622, 1.649, y)*ramp(1.689, 1.661, y)*ramp(.061, .108, z)*ramp(.083, .059, abs(x))
+    eye = ramp(1.622, 1.649, y)*ramp(1.689, 1.661, y)*ramp(.061, .108, z)
+    eye *= ramp(.083, .059, abs(x))*ramp(.005, .029, abs(x))
 
     def linen(colors, mask):
         light = colors @ np.array([.2126, .7152, .0722])
-        ivory = np.minimum(.052 + 1.20*light**.66, 1)*(1-.86*mask)
-        colors[:] = ivory[:, None]*[1, .972, .910]
+        ivory = np.minimum(.115 + 1.21*light**.64, 1)*(1-.80*mask)
+        colors[:] = ivory[:, None]*[.88, .97, 1]
 
     linen(data[:, 10:13], eye)
     # Desiccated linen is a rough dielectric, including on UV boundaries.
@@ -872,6 +879,16 @@ def pose_mummy(data, indices, seams):
     samples[:, 7:10] = normal[corners]
     for (_, sample), adjusted in zip(seams, samples):
         sample[:] = adjusted
+    for block, triangles, offset in openings:
+        # Black recesses remain distinct from the grey linen edges.
+        # Follow the bobbed jaw in the strike, including its normals.
+        hit = area_normals(block[:, :3] + offset, triangles)
+        change = np.column_stack((offset, hit-block[:, 3:6]))
+        motion = np.vstack((motion, np.rint(change*8192).astype(int)))
+        block[:, 8] = .98
+        block[:, 10:13] = [.006, .005, .004]
+        indices.extend((triangles+len(data)).tolist())
+        data = np.vstack((data, block))
     for block, triangles in wraps:
         # Keep the inset rims darker than the rolled edges.
         n = len(block)//4
@@ -890,7 +907,7 @@ def pose_mummy(data, indices, seams):
         change[:, 3:] = turned-block[:, 3:6]
         motion = np.vstack((motion, np.rint(change*8192).astype(int)))
         block[:, 8] = .95
-        block[:, 10:13] = np.repeat([.33, .85, .65, .40], n)[:, None]*[1, .972, .910]
+        block[:, 10:13] = np.repeat([.49, .92, .78, .54], n)[:, None]*[.88, .97, 1]
         indices.extend((triangles+len(data)).tolist())
         data = np.vstack((data, block))
     require(len(indices) <= MAX_FACES*3 and len(data) <= MAX_VERTICES, "Mummy exceeds native limits")

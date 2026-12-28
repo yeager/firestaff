@@ -1117,13 +1117,15 @@ static float wool_sheen(float nl,float nv,float nh){
          (2.0f*3.14159265f);
  return 0.12f*d/(4.0f*fmaxf(nl+nv-nl*nv,0.05f));
 }
+enum ClothResponse { CLOTH_DEFAULT, CLOTH_WOOL, CLOTH_LINEN };
 static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
                   const float view[3],const float position[3],const float receiver[3],float u,float v,
                   float depth,const float *pointShadow,const uint8_t *sprite,
                   float out[3],float normal[3],
                   EnvironmentDiffuseCache *environmentCache,
                   const Dm1ModernMaterial *override,const float *emissive,
-                  const uint8_t *floorSlope,int wool,int skin,int silk){
+                  const uint8_t *floorSlope,enum ClothResponse fabric,int skin,int silk){
+ int wool=fabric==CLOTH_WOOL;
  float silkPoint=0.0f;
  const Dm1ModernMaterial *m=override?override:&s->materials[id];
  int stone=!override&&m->albedo.rgba8&&
@@ -1283,7 +1285,9 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
    float wrap=fmaxf(0.0f,(dot(normal,light)+0.25f)/1.25f)-ndotl;
    direct+=base[c]*scatter[c]*wrap*s->lightColor[c]*s->lightIntensity*sunlight*canopy_visibility(s,position)/3.14159265f;
   }
-  float ambient=envDiffuse[c]*base[c]*(1.0f-metal)*0.55f+
+  /* G613-G616 are mostly white and light grey. Let the matte linen
+   * scatter more of the room light while retaining F0337 dimming. */
+  float ambient=envDiffuse[c]*base[c]*(1.0f-metal)*(fabric==CLOTH_LINEN?0.92f:0.55f)+
       envSpecular[c]*(filteredSpecular?
           f0*environmentBrdf[0]+environmentBrdf[1]:
           fresnel*(1.0f-rough));
@@ -1887,11 +1891,11 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     if(p->sourceCreatureType==10){
      float turn=wa*a->turn+wb*b->turn+wc*c->turn;
      float f=turn-floorf(turn);
-     float occlusion=limit(1.0f-fabsf(f-0.23f)*4.35f,0.0f,1.0f);
+     float occlusion=limit(1.0f-fabsf(f-0.23f)*7.5f,0.0f,1.0f);
      float lip=limit(1.0f-fabsf(f-0.54f)*5.0f,0.0f,1.0f);
      /* Fade the subpixel seam before the far views. */
      factor*=1.0f+limit((3.5f-distance)/1.5f,0.0f,1.0f)*
-         (0.08f-0.99f*occlusion+0.23f*lip);
+         (0.045f-0.65f*occlusion+0.21f*lip);
     }
     for(int k=0;k<3;k++)mat.baseColor[k]=fminf(1.0f,mat.baseColor[k]*factor);
    }
@@ -2058,7 +2062,8 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     }
    }
    shade(s,p->materialId,normal,view,position,position,u,v,distance,
-         pointShadow,NULL,color,normal,cache,&mat,emissive,NULL,robe,skin,silk);
+         pointShadow,NULL,color,normal,cache,&mat,emissive,NULL,
+         mapped&&p->sourceCreatureType==10?CLOTH_LINEN:robe?CLOTH_WOOL:CLOTH_DEFAULT,skin,silk);
    modern_scene_air_shade(s,camera,position,p->materialId,pointShadow,color);
    for(int k=0;k<3;k++){
     frame->hdrRgb[at*3+k]=color[k];frame->normalXyz[at*3+k]=normal[k];

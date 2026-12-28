@@ -51,6 +51,12 @@ Modern meshes during the early FUSE draws. Compare their order and
 timing with a retail capture. Repeat the controlled map 12 sequence
 through normal Firestaff acquisition and party input.
 
+## Modern Mummy face and linen
+
+Compare the [revised linen](docs/dm1/tripo-creature-import.md#mummy-face-and-linen)
+under alternate room lighting and at longer distances. Check the
+apparent socket separation on the two-Mummy encounter.
+
 ## Modern Mummy
 
 Check the distant turn against F0115. On the torch route at tick

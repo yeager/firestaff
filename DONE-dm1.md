@@ -200,6 +200,13 @@ checks covered the torch encounter, both sidesteps, the
 [doorway](docs/dm1/modern_general_static_ownership.md#stepping-into-the-first-doorway),
 the grate kill and the three-Mummy group in both directions.
 
+## Modern Mummy face and linen
+
+The [revised Mummy](docs/dm1/tripo-creature-import.md#mummy-face-and-linen)
+has a broader wrapped brow, two eye openings and a mouth that opens
+in G616. CPU and OpenGL check the cloth between the sockets and
+the light change when the torch goes out. Bob verified five poses.
+
 ## Modern Mummy attack step
 
 The [PC34 sole comparison](docs/dm1/tripo-creature-import.md#mummy-foot-placement)

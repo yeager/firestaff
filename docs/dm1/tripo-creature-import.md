@@ -416,9 +416,9 @@ and the sculpt retains angular stone plates.
 
 ## Mummy (ID 10) and Python setup
 
-The Mummy adds 968 triangles of rolled linen to the 4,484 triangles
-of the realistic Tripo study. The combined mesh uses 2,726 positions
-and 5,452 triangles. The local GLB has SHA-256
+The Mummy adds 904 triangles of rolled linen and 60 facial triangles
+to the 4,484 triangles of the realistic Tripo study. The combined
+mesh uses 2,730 positions and 5,448 triangles. The local GLB has SHA-256
 `78cf5c5026cfebba7349cca8b5ef0abf8ef29ee529309b54c443c295c77fbec2`.
 The original G613–G616 views guide its pale linen, dark sockets, forward
 reach, split stance and raised hands. The importer blends three relaxation
@@ -436,6 +436,38 @@ folds and the linen uses zero metallic weight across the UV seams.
 The native checks cover the Mummy trio, both sidesteps, torch combat,
 the doorstep and the grate on the original PC34 data. Bob reported
 watertight geometry for rest, two gait extremes and the strike.
+
+### Mummy face and linen
+
+The original PC34 G613 has 1,634 white and pale grey samples (palette
+15 and 13) among 1,880 opaque pixels. G616 has 1,859 among 2,076.
+In G613 the black eye openings occupy columns 31–32 and 36–37 on
+row 9. G616 moves them to row 8. The black mouth at columns 33–34
+on row 14 also occupies row 13 in G616. Coordinates are zero based.
+See ReDMCSB DUNVIEW.C F0115:5319–5394 for aspect selection.
+
+The Bob scene fits separate dark inserts to the two sockets and
+stretches the mouth insert vertically during the strike. The upper
+skull broadens into the existing angled brow wrap. The shoulder
+guides, asymmetrical reach and foot contacts are unchanged. Four
+lofts use two fewer samples per ring to keep the extra face geometry
+within the native triangle limit. Bob checked closed geometry at
+rest, both sway extremes, half strike and full strike.
+
+Narrower, shallower procedural creases leave the modeled folds visible
+without a thick black stripe on every turn. Both renderers increase
+diffuse room response for the linen from 0.55 to 0.92. The normal
+lighting falloff still applies. Under the default cellar lighting at
+tick 446, the mean red levels of three 6×6 patches across the face
+were 29, 90, 27 on CPU and 30, 89, 28 on OpenGL. The central patch
+measures the cloth separating the sockets. The torso patch rose from
+88 to 107, then measured 10 with the torch out at tick 460. The
+brightness windows in the native regression reflect this change.
+
+These are Modern render measurements. Face depth, cloth reflectance
+and the transition between the two original mouth shapes are inferred.
+The original-media replay checks floor and door ownership separately
+from shading. It does not compare the 3D frame pixel for pixel to DOS.
 
 ### Mummy foot placement
 
@@ -462,12 +494,12 @@ the bottom row of each dark sole strip in full canvas coordinates.
 |---|---|---|---|
 | 427 | G819 mirrored | 470 / 473 | 471 / 473 |
 | 446 | G613 | 583 / 574 | 583 / 575 |
-| 464 | G613, Modern strike | 583 / 584 | 583 / 584 |
+| 464 | G616 | 583 / 584 | 583 / 584 |
 
 The floor tests sample the contact below each new sole position.
-The native indexed combat receipt still reports G613 on the Modern
-strike. This comparison checks the 3D step against the decoded G616
-pose. It does not establish indexed attack timing or emulator parity.
+At tick 464 the indexed receipt selects G616 and the Modern pose
+advances the trailing sole. This replay does not establish emulator
+timing parity.
 
 G613 has two black pixels at columns 33–34 on row 14 below the eye
 sockets. G616 extends the opening to row 13. The renderer shades the
