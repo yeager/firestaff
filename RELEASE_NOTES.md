@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern uses 27% fewer triangles for the distant Vorpal Blade on the floor and in flight.
 - CSB Modern preserves the swept Slayer head and both feather markings with fewer triangles at distance.
 - CSB Modern preserves both striped feathers and the open-backed Arrow point with fewer triangles at distance.
 - CSB Modern preserves the Poison Dart’s four collars, swept vanes and flight colours with fewer triangles at distance.

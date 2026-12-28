@@ -16550,3 +16550,18 @@ The original F31E MINI fixture failed on slime before the change. It now
 passes source and destination crossings for both arrow and slime. The local
 accumulator suite also passed. Multiple projectiles in one square, explosive
 magic, non-corridor crossings and natural encounters remain open.
+## CSB G541 Vorpal Blade at C14
+
+Both original F31 editions decode G541 as 80 by 15 (pixel FNV-1a
+2015e39f). The distant Bob model uses 1,412 triangles versus 1,940.
+Both cuts match all 80 upper contour columns and agree with each other
+on coverage and palette bands across 1,200 samples in GCC and Clang.
+The near packet and repeated mesh exports were byte-identical.
+The GCC comparison against G541 found 31 shade differences among 298
+covered samples. Another 78 black source samples lie outside the modeled
+edge. Separating blade and shadow remains an interpretation.
+
+Controlled F31E/J X11 and software GL checks restored the near frame
+exactly after D2 on the floor and in fixed flight. A separate F31E
+trace confirmed the change from 5,820 to 4,236 vertices and back on both
+paths. All 180 floor routes and wide projectile readback checks passed.

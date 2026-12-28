@@ -16,7 +16,7 @@ def main():
                                  "dart", "dart_far", "flamitt", "crossbow", "crossbow_far",
                                  "bow", "bow_far", "dagger", "dagger_far", "axe", "slayer", "slayer_far",
                                  "arrow", "arrow_far", "staff", "staff_far", "sword", "sword_far", "mace",
-                                 "vorpal_blade", "serpent_staff", "serpent_staff_far", "sceptre", "dragon_spit", "horn", "wand", "ring",
+                                 "vorpal_blade", "vorpal_blade_far", "serpent_staff", "serpent_staff_far", "sceptre", "dragon_spit", "horn", "wand", "ring",
                                  "complete_staff", "magnifier", "lock_picks", "choker",
                                  "rabbit_foot", "rope", "rope_far", "dawn_mirror", "moonstone", "pendant",
                                  "magical_box", "ashes", "bones", "bones_far", "corbum", "amulet", "key",
@@ -34,6 +34,7 @@ def main():
     bread = model in ("bread", "bread_far")
     round_bottle = model in ("round_potion", "round_potion_far")
     script, settings = {
+        "vorpal_blade_far": ("vorpal_blade", ["--set", "_distant=1"]),
         "serpent_staff_far": ("serpent_staff", ["--set", "_distant=1"]),
         "staff_far": ("staff", ["--set", "_distant=1"]),
         "rope_far": ("rope", ["--set", "_distant=1"]),
@@ -89,7 +90,7 @@ def main():
         materials = {"blade": 0, "guard": 2, "pommel": 4, "grip": 6}
     elif model == "mace":
         materials = {"haft": 0, "head": 2, "rib": 4}
-    elif model == "vorpal_blade":
+    elif model in ("vorpal_blade", "vorpal_blade_far"):
         materials = {"grip": 0, "blade": 2, "guard": 4, "band": 6}
     elif model in ("serpent_staff", "serpent_staff_far"):
         materials = {"coil": 0, "head": 0, "rod": 2, "eye": 6}
@@ -193,7 +194,7 @@ def main():
             cap = len(indices) > 4 and (slice_sides or steak or bread or round_bottle or model in (
                 "gem", "slayer_far", "arrow_far", "dart_far", "throwing_star_far", "stone_club_far", "wood_club_far",
                 "crossbow_far", "bow_far", "stick_far", "sword_far", "dagger_far", "corn_far", "cheese_far", "chest_far",
-                "serpent_staff_far", "staff_far", "shank_far", "apple_far", "waterskin_far"))
+                "vorpal_blade_far", "serpent_staff_far", "staff_far", "shank_far", "apple_far", "waterskin_far"))
             if cap:
                 # Fan out from an interior point and verify the winding
                 # even where the food profile is concave.
@@ -550,7 +551,7 @@ def main():
                             # Pale reflection, dark middle and grey lower edge.
                             side = z - (1.14-0.161*x)
                             band = 2 if side < -0.5 and x < 17 else 3 if side < 0.16 else 4
-                    elif model == "vorpal_blade":
+                    elif model in ("vorpal_blade", "vorpal_blade_far"):
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
                         if material == 0:
                             # G541 has a black pommel, then two brown tones.
@@ -558,8 +559,9 @@ def main():
                         elif material == 2:
                             # Follow both faces of the raised ridge down the
                             # blade. The final hook is black at the tip.
-                            section = {index % 12 for index in (a, b, c)}
-                            if x < 33 and len(section) == 2 and section & {3, 9}:
+                            sides = 8 if model == "vorpal_blade_far" else 12
+                            section = {index % sides for index in (a, b, c)}
+                            if x < 33 and len(section) == 2 and section & {sides//4, 3*sides//4}:
                                 band = 3
                         elif material == 4:
                             if y > 1.8 and ((abs(z) < 3.2 and abs(x+20.05+0.98*z) < 1.01) or

@@ -993,18 +993,29 @@ int csb_v22_mace_textures(const uint8_t palette[16][3], uint8_t *color,
  * DUNVIEW.C G0209:1466 and F0115:4927-4933 add 43 to DEFS.H M612:2391.
  * G0238:279 and F0142:1219-1226 keep G541 in flight (ordinal zero). */
 #include "csb_v22_vorpal_blade_mesh.inc"
+#include "csb_v22_vorpal_blade_far_mesh.inc"
 
 int csb_v22_vorpal_blade_build(float *vertices, size_t capacity, int *vertex_count)
 {
     size_t faces = sizeof(vorpal_blade_faces)/sizeof(vorpal_blade_faces[0]);
     if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
     for (size_t i = 0; i < faces; ++i) {
-        float *triangle = vertices+i*24u;
-        sword_triangle(triangle, vorpal_blade_points[vorpal_blade_faces[i].a],
-                       vorpal_blade_points[vorpal_blade_faces[i].b], vorpal_blade_points[vorpal_blade_faces[i].c], 0);
-        /* Split each metal-mask band into two 16-texel palette strips. */
-        for (int j = 0; j < 3; ++j)
-            triangle[j*8+3] = 0.125f*vorpal_blade_faces[i].material + 0.5f*triangle[j*8+3];
+        weapon_strip_triangle(vertices+i*24u, vorpal_blade_points,
+            vorpal_blade_faces[i].a, vorpal_blade_faces[i].b,
+            vorpal_blade_faces[i].c, vorpal_blade_faces[i].material);
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_distant_vorpal_blade_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(vorpal_blade_far_faces)/sizeof(vorpal_blade_far_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        weapon_strip_triangle(vertices+i*24u, vorpal_blade_far_points,
+            vorpal_blade_far_faces[i].a, vorpal_blade_far_faces[i].b,
+            vorpal_blade_far_faces[i].c, vorpal_blade_far_faces[i].material);
     }
     *vertex_count = (int)(faces*3u);
     return 1;

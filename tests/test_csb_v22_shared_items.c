@@ -1471,35 +1471,62 @@ int main(void)
     for (int i = 0; i < 5; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[staff_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[3*64+3] < detail[0*64+3]);
-    assert(!csb_v22_vorpal_blade_build(front, 1, &n));
-    assert(csb_v22_vorpal_blade_build(front, capacity, &n) && n == 5820);
-    assert(!csb_v22_vorpal_blade_build(front, (size_t)n*8u-1, &n));
-    unsigned vorpal_bands = 0, ridge_turns = 0;
-    float vorpal_left = 0, vorpal_right = 0;
-    for (int i = 0; i < n; ++i) {
-        const float *v = front+i*8;
-        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
-        assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
-        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        unsigned band = (unsigned)(8*v[3]);
-        vorpal_bands |= 1u << band;
-        float column = 39.5f + v[0]*82/0.9f;
-        float row = 7 + v[2]*82/0.9f;
-        if (row < 0) assert(column > 23 && column < 27);
-        if (row > 14) assert(column > 9 && column < 13);
-        if (band == 3) {
-            if (column < 30 && row > 8) ridge_turns |= 1u;
-            if (column > 35 && column < 40 && row < 6.2f) ridge_turns |= 2u;
-            if (column > 44 && column < 50 && row > 9) ridge_turns |= 4u;
-            if (column > 56 && column < 61 && row < 6.3f) ridge_turns |= 8u;
-            if (column > 66 && column < 73 && row > 9) ridge_turns |= 16u;
+    /* F31E/J G541 (2015e39f). Black is shared by the blade, guard and
+     * cast shadow. Check the source upper contour, then require the same
+     * modeled lower edge and palette bands at both distances. */
+    static const int vorpal_top[80] = {
+        6,6,6,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,4,4,
+        3,3,3,2,0,0,0,7,7,7,7,6,6,6,6,5,5,5,5,5,
+        5,6,6,7,7,8,8,8,8,8,8,7,7,7,7,6,6,6,6,6,
+        6,6,6,7,7,8,8,9,9,9,9,9,9,9,9,8,8,8,7,7
+    };
+    int vorpal_near[15][80];
+    for (int distant = 0; distant <= 1; ++distant) {
+        int (*build)(float *, size_t, int *) =
+            distant ? csb_v22_distant_vorpal_blade_build : csb_v22_vorpal_blade_build;
+        assert(!build(front, 1, &n));
+        assert(build(front, capacity, &n) && n == (distant ? 4236 : 5820));
+        assert(!build(front, (size_t)n*8u-1, &n));
+        unsigned vorpal_bands = 0, ridge_turns = 0;
+        float vorpal_left = 0, vorpal_right = 0;
+        for (int i = 0; i < n; ++i) {
+            const float *v = front+i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+            assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            unsigned band = (unsigned)(8*v[3]);
+            vorpal_bands |= 1u << band;
+            float column = 39.5f + v[0]*82/0.9f;
+            float row = 7 + v[2]*82/0.9f;
+            if (row < 0) assert(column > 23 && column < 27);
+            if (row > 14) assert(column > 9 && column < 13);
+            if (band == 3) {
+                if (column < 30 && row > 8) ridge_turns |= 1u;
+                if (column > 35 && column < 40 && row < 6.2f) ridge_turns |= 2u;
+                if (column > 44 && column < 50 && row > 9) ridge_turns |= 4u;
+                if (column > 56 && column < 61 && row < 6.3f) ridge_turns |= 8u;
+                if (column > 66 && column < 73 && row > 9) ridge_turns |= 16u;
+            }
+            vorpal_left = fminf(vorpal_left, v[0]);
+            vorpal_right = fmaxf(vorpal_right, v[0]);
         }
-        vorpal_left = fminf(vorpal_left, v[0]);
-        vorpal_right = fmaxf(vorpal_right, v[0]);
+        assert(vorpal_bands == 255 && ridge_turns == 31);
+        assert(fabsf(vorpal_left + 0.9f*39.5f/82) < 0.00001f);
+        assert(fabsf(vorpal_right - 0.9f*39.5f/82) < 0.00001f);
+        for (int x = 0; x < 80; ++x) {
+            for (int row = 0; row < 15; ++row) {
+                int band = -1;
+                item_surface(front, n, x-39.5f, row-7, 8, &band);
+                if (row < vorpal_top[x]) assert(band == -1);
+                if (row == vorpal_top[x]) assert(band >= 0);
+                if (distant) assert(band == vorpal_near[row][x]);
+                else vorpal_near[row][x] = band;
+                /* Black on either side of the light ridge and at both guard tips. */
+                if (x == 36 && (row == 5 || row == 7)) assert(band == 2);
+                if ((x == 25 && row == 0) || (x == 11 && row == 14)) assert(band == 4);
+            }
+        }
     }
-    assert(vorpal_bands == 255 && ridge_turns == 31);
-    assert(fabsf(vorpal_left + 0.9f*39.5f/82) < 0.00001f);
-    assert(fabsf(vorpal_right - 0.9f*39.5f/82) < 0.00001f);
     assert(!csb_v22_vorpal_blade_textures(palette, color, detail, 1));
     assert(csb_v22_vorpal_blade_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
     const int vorpal_indices[] = {5,3,0,12,0,12,13,2};

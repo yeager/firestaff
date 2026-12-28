@@ -4754,7 +4754,9 @@ The ceiling remains visibly foreshortened in the fixed dungeon camera.
 
 ## CSB G541 Vorpal Blade review
 
-Inspect the black blade and pale ridge in natural flight and close views.
+Compare the black lower edge, hooked guard and pale ridge during natural
+throws and close views, including the C21 to C14 transition. The G541
+shadow shares palette index zero with the blade and guard.
 
 ## CSB Modern presenter performance
 
