@@ -372,6 +372,7 @@ static const char scene_fragment_source[] =
 #include "csb_v22_timber_glsl.inc"
 #include "csb_v22_riveted_glsl.inc"
 #include "csb_v22_horizontal_map_glsl.inc"
+#include "csb_v22_stone_grain_glsl.inc"
 #include "csb_v22_wall_contact_glsl.inc"
 #include "csb_v22_frame_map_glsl.inc"
     "vec2 env_uv(vec3 d){d=normalize(d);return vec2(atan(d.z,d.x)/"
@@ -497,11 +498,13 @@ static const char scene_fragment_source[] =
     "source_cubic_tint(albedo_atlas,uv,r):source_linear_tint(albedo_atlas,uv,r);"
     "vec2 extent=max(r.zw-r.xy,vec2(0.000001));vec2 p=(uv-r.xy)/extent;"
     "vec2 gx=uv_dx/extent,gy=uv_dy/extent;"
-    /* F31's floor and ceiling rasters retain their projected tint.
-     * The independent PBR detail spans four source map squares, so
-     * adjacent tiles and changes of party pose share one material. */
+    /* The floor retains the four-square map projection. Transform both
+     * ceiling derivatives with its finer grain so the sampler and normal
+     * frame follow the same axes across tile boundaries and turns. */
     "if(source_mask!=0&&i<2&&abs(world_normal.y)>0.95){"
-    "p=map_p;gx=map_gx;gy=map_gy;map_active=true;}"
+    "p=map_p;if(i==1){p=ceiling_grain*p;"
+    "map_gx=ceiling_grain*map_gx;map_gy=ceiling_grain*map_gy;}"
+    "gx=map_gx;gy=map_gy;map_active=true;}"
     /* Set zero is an open grey grate, including its damaged variant.
      * The shared door carries timber and a knocker absent from F31 G248.
      * Only sample fine, neutral grain. Keep rust and highlights from G248. */
@@ -515,9 +518,12 @@ static const char scene_fragment_source[] =
     "metal=0.62;break;}"
     "float layer=i<3?float(i):3.0;"
     /* Rotate the seamless wall grain so it does not repeat the ceiling. */
-    "if(i==2){p=vec2(p.y,1.0-p.x)+vec2(0.31,0.17);"
-    "gx=vec2(gx.y,-gx.x);gy=vec2(gy.y,-gy.x);}"
+    "if(i==2){p=wall_grain*p+vec2(0.31,0.17);"
+    "gx=wall_grain*gx;gy=wall_grain*gy;}"
     "vec3 stone=textureGrad(shared_color,vec3(p,layer),gx,gy).rgb;"
+    /* Restrain the fine grain around the linear rock mean so the dark
+     * joints of the four original courses remain distinct. */
+    "if(i==2&&source_mask!=0)stone=mix(vec3(0.20),stone,0.68);"
     /* The source palette controls the iron hue as well as masonry.
      * Shared maps retain fine detail and a restrained material tint. */
     "albedo=shared_material_tint(stone,source.rgb,i,source_mask);"
@@ -527,7 +533,7 @@ static const char scene_fragment_source[] =
      * grain into horizontal bands. Match the normal filter's footprint
      * and retain the material mean as the grain becomes unresolved. */
     "if(source_mask!=0&&i==1&&world_normal.y< -0.95&&map_active){"
-    "float footprint=ceiling_grain_footprint(wall_px,wall_py,min(shared_anisotropy,2.0),"
+    "float footprint=ceiling_grain_footprint(wall_px,wall_py,min(shared_anisotropy,1.35),"
     "textureSize(shared_color,0).x);"
     "float detail_weight=1.0-smoothstep(0.001,0.008,footprint);"
     "vec3 average=shared_material_tint(vec3(0.20),source.rgb,1,1);"
@@ -538,9 +544,9 @@ static const char scene_fragment_source[] =
      * their normals smoothly across native texels. Shared rock grain
      * supplies fine detail without a second set of brick joints. */
     "if(i==2&&source_mask!=0){vec3 grain=detail.rgb*2.0-1.0;"
-    "grain=vec3(-grain.y,grain.x,grain.z);"
+    "grain.xy=wall_grain_slope(grain.xy);"
     "vec3 joint=source_cubic_tint(detail_atlas,uv,r).rgb*2.0-1.0;"
-    "vec3 relief=normalize(vec3(grain.xy*0.25+joint.xy*1.25,max(grain.z,0.1)));"
+    "vec3 relief=normalize(vec3(grain.xy*0.28+joint.xy,max(grain.z,0.1)));"
     "detail.rgb=relief*0.5+0.5;}"
     "normal_length=filtered_normal_length(detail.rgb);"
     "ao=orm.r;metal=orm.b;break;}}}\n"
@@ -574,7 +580,7 @@ static const char scene_fragment_source[] =
     "if(source_mask!=0&&n0.y< -0.95&&planar_pass==0){"
     /* Retain short-axis detail conservatively. Even with 8x texture
      * filtering, steeper normal slopes can streak at grazing angles. */
-    "float footprint=map_active?ceiling_grain_footprint(dpdx,dpdy,min(shared_anisotropy,2.0),"
+    "float footprint=map_active?ceiling_grain_footprint(dpdx,dpdy,min(shared_anisotropy,1.35),"
     "textureSize(shared_normal,0).x):"
     "max(length(dpdx),length(dpdy));"
     "map_n=ceiling_filtered_normal(map_n,footprint);}"

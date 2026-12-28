@@ -21,12 +21,17 @@ static const char fragment[] =
 #include "../src/csb_gpu/csb_v22_horizontal_tint_glsl.inc"
 #include "../src/csb_gpu/csb_v22_horizontal_relief_glsl.inc"
 #include "../src/csb_gpu/csb_v22_horizontal_map_glsl.inc"
+#include "../src/csb_gpu/csb_v22_stone_grain_glsl.inc"
     "void main(){if(filtered==9){float w=horizontal_source_weight("
     "gl_FragCoord.xy/16.0*extent,extent);color=vec4(vec3(w),1);return;}"
     "if(filtered==8){vec2 p=mix(floor_rect.xy,floor_rect.zw,gl_FragCoord.xy/extent);"
     "color=source_cubic_tint(atlas,p,floor_rect);return;}"
+    "if(filtered==10){vec2 q=gl_FragCoord.xy/8.0-1.0;"
+    "vec2 slope=wall_grain_slope(wall_grain*q*inversesqrt(5.0));"
+    "color=vec4(fract(wall_grain*q),slope*0.5+0.5);return;}"
     "if(filtered==7){vec3 p=vec3(gl_FragCoord.x*0.25-2.0,0,"
-    "gl_FragCoord.y*0.25-2.0);color=vec4(fract(horizontal_map_uv(p,map_pose)),0,1);return;}"
+    "gl_FragCoord.y*0.25-2.0);vec2 m=horizontal_map_uv(p,map_pose);"
+    "color=vec4(fract(m),fract(ceiling_grain*m));return;}"
     "if(filtered>=5){vec2 p=mix(floor_rect.xy,floor_rect.zw,gl_FragCoord.xy/extent);"
     "float v=(filtered==5?horizontal_filtered_tint(atlas,p,floor_rect,1.0):"
     "horizontal_floor_tint(atlas,p,floor_rect)).r;color=vec4(vec3(v),1);return;}"
@@ -197,11 +202,31 @@ int main(int argc,char **argv)
             float u=(mx+dx)*0.25f,v=(my+dy)*0.25f;
             int a=(int)floorf((u-floorf(u))*255.0f+0.5f);
             int b=(int)floorf((v-floorf(v))*255.0f+0.5f);
+            float cu=3*u-v,cv=u+3*v;
+            int c=(int)floorf((cu-floorf(cu))*255.0f+0.5f);
+            int d=(int)floorf((cv-floorf(cv))*255.0f+0.5f);
             size_t i=(size_t)(y*16+x)*4u;
             if (abs((int)result_pixels[i]-a)>1 ||
-                abs((int)result_pixels[i+1]-b)>1) goto done;
+                abs((int)result_pixels[i+1]-b)>1 ||
+                abs((int)result_pixels[i+2]-c)>1 ||
+                abs((int)result_pixels[i+3]-d)>1) goto done;
         }
     }
+    /* Sample two adjacent wall tiles. A slope transformed into the grain
+     * frame must keep its original length and direction on the wall. */
+    glUniform1i(glGetUniformLocation(program,"filtered"),10);
+    glDrawArrays(GL_TRIANGLES,0,3);
+    glReadPixels(0,0,16,16,GL_RGBA,GL_UNSIGNED_BYTE,result_pixels);
+    if (glGetError()!=GL_NO_ERROR) goto done;
+    for (int y=0;y<16;++y) for (int x=0;x<16;++x) {
+        float u=(x+0.5f)/8.0f-1,v=(y+0.5f)/8.0f-1;
+        float a=u+2*v,b=v-2*u;
+        float expected[4]={a-floorf(a),b-floorf(b),u*0.5f+0.5f,v*0.5f+0.5f};
+        for (int k=0;k<4;++k)
+            if (fabsf(result_pixels[(y*16+x)*4+k]-255*expected[k])>1.0f)
+                goto done;
+    }
+    puts("F31 stone grain: ceiling pose, wall wrap and slope round trip passed");
     glUniform1i(glGetUniformLocation(program,"filtered"),0);
     /* The original aperture stays unchanged at every aspect ratio.
      * Outside it, the projected tint fades continuously to map material. */

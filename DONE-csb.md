@@ -831,6 +831,37 @@ F31E/J source anchors and controlled GPU door-state tests passed.
 A closed panel hid part of the footprint compared with the open state.
 Natural emulator comparisons remain open.
 
+## CSB Modern wall and ceiling grain at 4K
+
+ReDMCSB DUNVIEW.C F0094 lines 2053–2054 and F0095 lines 2214–2218
+load the F31 ceiling and wall sets. F0124 lines 7839–7843 draw the
+front wall. Decoded F31E/J palette-zero G079 (224×39) and G097
+(160×111) agreed between editions. G079 has granular stipple and
+G097 has four brick courses. Modern now rotates and scales the
+seamless grain independently on those surfaces. The ceiling stays
+in map space. The wall keeps the source mortar coordinates and
+transforms the fine slopes back to the mortar frame. The shader
+uses the same texture sample count as before.
+
+A paired F31E 3840×2160 diagnostic used bundled materials and a
+controlled substitution of C09 into group 0x100A. In a 940×180
+ceiling crop at (2200,12), the ratio of vertical to horizontal
+standard deviations of adjacent grayscale differences fell from
+6.25 to 3.54. The darkest mean rows of two mortar joints in the
+820×510 crop at (2950,410) stayed at image rows 589 and 857.
+The central actor crop (1290,575,1230,745) and foreground floor
+crop (1200,1600,1900,560) matched byte for byte. The ceiling and
+wall means rose by about four and two grayscale levels respectively.
+
+Nine alternating shared-output pairs after two warmup pairs on
+RadeonSI took median 153.88 and 150.66 ms per completed draw,
+excluding readback. This fixed camera check cannot predict sustained
+performance or establish emulator parity. F31E/J horizontal tint,
+wide, armour and shared PBR GL tests passed on RadeonSI and llvmpipe,
+as did normal filtering and wall parallax. The tint test covers
+ceiling coordinates across turns and tile boundaries, wall wrapping
+and a slope round trip.
+
 ## CSB Modern ceiling normal footprints
 
 Source ceiling normals now lose tangent slope as the world-space pixel

@@ -111,6 +111,9 @@ a bounded approximation without lens aberrations.
 Review the f/3.2 aperture while the party moves between creatures.
 Check for shimmer along close mortar joints and residual horizontal
 streaks on distant ceilings at grazing angles on a large display.
+Check the finer G079 and G097 grain during turns at reduced scene
+scales. The 4K comparison used a stationary camera and a controlled
+Golem group. Review foreground floor streaks separately.
 
 ## CSB F0266 occupied-cell follow-up
 
