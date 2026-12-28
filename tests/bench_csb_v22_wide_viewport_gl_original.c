@@ -162,8 +162,8 @@ int main(int argc, char **argv)
         (const char *)glGetString(GL_VERSION));
     pixels=malloc(bytes);
     if (!pixels || !csb_v22_source_projection(width,height,projection) ||
-        !csb_v22_gl_viewport_open(&viewport,width,height,&profile,palette) ||
-        !csb_v22_gl_viewport_set_scene_scale(&viewport,scene_scale) ||
+        !csb_v22_gl_viewport_open_scaled(&viewport,width,height,scene_scale,
+                                         &profile,palette) ||
         (temporal && (!csb_v22_gl_viewport_set_temporal_aa(&viewport,1) ||
                       !csb_v22_gl_viewport_set_motion_blur(&viewport,0.15f))) ||
         !benchmark(&viewport,&profile,runtime,palette,projection,width,height,frames,

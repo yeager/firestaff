@@ -3,7 +3,9 @@
 #include "m11_csb_v22_wide.h"
 #include "render_sdl_m11.h"
 #include "csb_v22_fmtowns_material.h"
+#include "csb_v22_gl_viewport.h"
 #include <SDL3/SDL.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -85,6 +87,14 @@ int main(int argc, char **argv)
         argv[1],NULL,NULL,NULL,NULL,variant,&launch));
     CHECK(launch.profile && csb_v22_fmtowns_base_palette_rgb6(
         launch.profile->fmtowns_executable_bytes,launch.profile->fmtowns_executable_size,0,palette));
+    {
+        CSB_V22_GLViewport invalid={0};
+        CHECK(!csb_v22_gl_viewport_open_scaled(&invalid,640,400,NAN,
+                                               launch.profile,(const uint8_t (*)[3])palette));
+        CHECK(!csb_v22_gl_viewport_open_scaled(&invalid,640,400,0.49f,
+                                               launch.profile,(const uint8_t (*)[3])palette));
+        CHECK(!invalid.state);
+    }
     CHECK(M11_Render_SetIndexedPaletteRgb6((const uint8_t (*)[3])palette)==M11_RENDER_OK);
     for (int y=0;y<200;++y) for (int x=0;x<320;++x)
         page[y*320+x]=(uint8_t)((x/5+y/3+(x*y)%7)&15);

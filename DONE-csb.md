@@ -15003,3 +15003,12 @@ adaptation and fixed override. Sustained performance remains unverified.
 The original-media route test checks map 0 (14,6,E) facing the closed
 fakewall at (15,6). All 30,464 indexed pixels match Tsugaru. The
 controlled pose does not establish interaction or traversal.
+
+## CSB Modern scaled startup allocation
+
+The wide presenter now chooses its initial scale before opening the
+viewport. It allocates only the selected scene targets, and retries at
+70 percent if native allocation fails during adaptive startup. The scaled
+viewport API rejects invalid scales. F31E/J live SDL and Modern GL tests
+passed on default and software GL. The original-media benchmark opened
+at 70 and 100 percent. Low-memory GPU failure recovery remains untested.

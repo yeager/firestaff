@@ -18,6 +18,13 @@ int csb_v22_gl_viewport_open(
     const CSB_V1_BootProfile *profile,
     const uint8_t active_palette_rgb6[16][3]);
 
+/* Allocate scene targets at the requested scale from the start.
+ * The display texture retains the full drawable extent. */
+int csb_v22_gl_viewport_open_scaled(
+    CSB_V22_GLViewport *viewport, int width, int height, float scene_scale,
+    const CSB_V1_BootProfile *profile,
+    const uint8_t active_palette_rgb6[16][3]);
+
 /* Read the live PC/I34 dungeon pose and supported active creature groups,
  * refresh derived materials when the palette changes, and return a
  * top-left RGBA8 frame. No game state is advanced. Unsupported Things or

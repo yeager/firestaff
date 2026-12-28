@@ -1922,14 +1922,15 @@ int csb_v22_gl_viewport_set_scene_scale(
     return state && csb_v22_gl_renderer_set_scene_scale(&state->renderer, scene_scale);
 }
 
-int csb_v22_gl_viewport_open(
-    CSB_V22_GLViewport *viewport, int width, int height,
+int csb_v22_gl_viewport_open_scaled(
+    CSB_V22_GLViewport *viewport, int width, int height, float scene_scale,
     const CSB_V1_BootProfile *profile,
     const uint8_t active_palette_rgb6[16][3])
 {
     CSB_V22_GLViewportState *state;
     float environment[CSB_V22_ENV_FLOATS];
-    if (!viewport || viewport->state || !profile || !active_palette_rgb6)
+    if (!viewport || viewport->state || !profile || !active_palette_rgb6 ||
+        !(scene_scale >= 0.5f && scene_scale <= 1.0f))
         return 0;
     state = (CSB_V22_GLViewportState *)calloc(1, sizeof(*state));
     if (!state) return 0;
@@ -1970,7 +1971,7 @@ int csb_v22_gl_viewport_open(
         !viewport_environment(state, state->material_cache[0].material,
                               environment) ||
         !csb_v22_gl_renderer_create_scaled(
-            &state->renderer, width, height, csb_modern_scene_scale(),
+            &state->renderer, width, height, scene_scale,
             state->material_cache[0].material->albedo_rgba,
             sizeof(state->material_cache[0].material->albedo_rgba),
             state->material_cache[0].material->detail_rgba,
@@ -2016,6 +2017,15 @@ int csb_v22_gl_viewport_open(
     }
     state->healthy = 1;
     return 1;
+}
+
+int csb_v22_gl_viewport_open(
+    CSB_V22_GLViewport *viewport, int width, int height,
+    const CSB_V1_BootProfile *profile,
+    const uint8_t active_palette_rgb6[16][3])
+{
+    return csb_v22_gl_viewport_open_scaled(viewport, width, height,
+        csb_modern_scene_scale(), profile, active_palette_rgb6);
 }
 
 static int prepare_potion_actor(

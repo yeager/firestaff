@@ -45,11 +45,11 @@ void M11_CsbV22Wide_Close(void)
         /* Resolve any pending capture and release SDL's borrowed wrapper
          * while the GL texture still exists. */
         M11_Render_ReleaseSharedGL();
-        if (s_wide.timer_context == SDL_GL_GetCurrentContext())
-            csb_v22_gpu_timer_destroy(&s_wide.timer);
         csb_v22_wide_present_reset(&s_wide.presenter);
         csb_v22_gl_viewport_close(&s_wide.viewport);
     }
+    if (s_wide.timer_context && s_wide.timer_context == SDL_GL_GetCurrentContext())
+        csb_v22_gpu_timer_destroy(&s_wide.timer);
     memset(&s_wide,0,sizeof(s_wide));
 }
 
@@ -177,10 +177,28 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
     if (!M11_Render_BeginSharedGL() ||
         !(renderer=M11_Render_GetSharedSDLRenderer())) goto fail;
     if (!s_wide.viewport.state) {
-        if (!csb_v22_gl_viewport_open(&s_wide.viewport,w,h,profile,viewport_palette) ||
-            !csb_v22_gl_viewport_set_scene_scale(&s_wide.viewport,
-                adaptive ? 1.0f : percent/100.0f) ||
-            !csb_v22_gl_viewport_set_temporal_aa(&s_wide.viewport,1) ||
+        float initial_scale=percent/100.0f;
+        csb_v22_dynamic_scale_init(&s_wide.dynamic,adaptive);
+        if (adaptive) {
+            s_wide.timer_context=SDL_GL_GetCurrentContext();
+            if (csb_v22_gpu_timer_init(&s_wide.timer)) {
+                initial_scale=1.0f;
+            } else {
+                s_wide.dynamic.enabled=0;
+                s_wide.dynamic.level=2;
+                initial_scale=0.70f;
+            }
+        }
+        if (!csb_v22_gl_viewport_open_scaled(&s_wide.viewport,w,h,initial_scale,
+                profile,viewport_palette)) {
+            /* A native allocation can exceed the available GPU memory.
+             * Retry at the established fallback scale before rejecting. */
+            if (!adaptive || initial_scale!=1.0f ||
+                !csb_v22_gl_viewport_open_scaled(&s_wide.viewport,w,h,0.70f,
+                    profile,viewport_palette)) goto fail;
+            s_wide.dynamic.level=2;
+        }
+        if (!csb_v22_gl_viewport_set_temporal_aa(&s_wide.viewport,1) ||
             !csb_v22_gl_viewport_set_motion_blur(&s_wide.viewport,0.15f)) goto fail;
         s_wide.width=w; s_wide.height=h; s_wide.percent=percent;
         s_wide.profile=profile; s_wide.runtime=runtime;
@@ -188,17 +206,6 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
         s_wide.executable=profile->fmtowns_executable_bytes;
         memcpy(s_wide.palette_copy,viewport_palette,sizeof(s_wide.palette_copy));
         s_wide.adaptive_requested=adaptive;
-        csb_v22_dynamic_scale_init(&s_wide.dynamic,adaptive);
-        if (adaptive) {
-            s_wide.timer_context=SDL_GL_GetCurrentContext();
-            if (!csb_v22_gpu_timer_init(&s_wide.timer)) {
-                /* Without a timer, keep the established 70% fallback. */
-                s_wide.dynamic.enabled=0;
-                s_wide.dynamic.level=2;
-                if (!csb_v22_gl_viewport_set_scene_scale(&s_wide.viewport,0.70f))
-                    goto fail;
-            }
-        }
     }
     int actual_percent=adaptive_percent();
     if (!csb_v22_wide_frame_build(w,h,ox,oy,actual_percent,&frame)) goto fail;
