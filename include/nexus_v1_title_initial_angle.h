@@ -193,6 +193,13 @@ int nexus_v1_title_swtchr_start_boot_native(const uint8_t *source, size_t source
     uint8_t frame[8], uint32_t mode, uint8_t device_byte, const uint16_t status[4],
     Nexus_V1_SwtchrObjectInvoke invoke, void *context, Nexus_V1_SwtchrCall *next);
 
+/* Cold boot with the native device probe and its live first stack word. */
+int nexus_v1_title_swtchr_start_boot_with_probe(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint8_t frame[8], uint32_t mode, uint8_t device_byte, const uint16_t status[4],
+    uint32_t probe_stack_word, unsigned call_budget, Nexus_V1_SwtchrObjectInvoke invoke,
+    void *context, Nexus_V1_SwtchrCall *next);
+
 /* Execute the 002044C0 work-table initializer, including 00204480.
  * Count is the source R4. Only mapped work RAM is accepted. */
 int nexus_v1_title_swtchr_work_initialize(const uint8_t *source, size_t source_size,
@@ -243,11 +250,23 @@ int nexus_v1_title_swtchr_open_native(const uint8_t *source, size_t source_size,
     uint32_t count, uint32_t table, uint32_t control, Nexus_V1_SwtchrObjectInvoke invoke,
     void *context, uint32_t *result);
 
+int nexus_v1_title_swtchr_open_with_probe(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t count, uint32_t table, uint32_t control, uint32_t probe_stack_word,
+    unsigned call_budget, Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result);
+
 /* Execute the 002043E0 setup routing and both 00203678 branches.
  * Device operations remain host calls. */
 int nexus_v1_title_swtchr_device_setup(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     uint32_t control, Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result);
+
+/* Execute the setup probe natively using its live stack word. Other device
+ * operations remain host calls. */
+int nexus_v1_title_swtchr_device_setup_native(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t control, uint32_t probe_stack_word, unsigned call_budget,
+    Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result);
 
 /* Resolve the 00207BA0 slot dispatch to its source handler. */
 int nexus_v1_title_swtchr_slot_dispatch(const uint8_t *source, size_t source_size,

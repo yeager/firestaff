@@ -6888,3 +6888,11 @@ FFFFFFFF as its argument. Retail SH-2 comparisons cover error mapping,
 retry and close paths. The caller must provide the live stack word and
 device services before this can replace the setup host call. The budget
 limits retries and close polling.
+
+`nexus_v1_title_swtchr_device_setup_native` uses that probe for the
+0020510E setup call. `nexus_v1_title_swtchr_open_with_probe` and
+`nexus_v1_title_swtchr_start_boot_with_probe` carry the explicit stack word
+and call budget through the open and cold boot paths. The verifier compares
+these compositions with the separately executed probe, including both
+startup modes. The platform bootstrap still needs live device services and
+the source stack word before it can call the new boot entry.

@@ -441,7 +441,7 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 pc += 2
         raise ValueError("SWTCHR probe instruction budget exceeded")
 
-    def setup_device(self, control, probe, check, initialized):
+    def setup_device(self, control, probe, check, initialized, probe_spec=None):
         self.r[4], self.pr, self.r[15] = control, 0xffffffff, 0x060ff080
         pc = 0x002043e0
         for _ in range(512):
@@ -483,6 +483,11 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 elif target == 0x00204660:
                     nested = SwtchrStatusMachine(self.low, self.high)
                     self.r[0] = nested.check_status(self.r[4])
+                    self.low, self.high = nested.low, nested.high
+                    self.calls.extend(nested.calls)
+                elif target == 0x0020510e and probe_spec is not None:
+                    nested = SwtchrStatusMachine(self.low, self.high)
+                    self.r[0] = nested.probe_device(0xffffffff, *probe_spec)
                     self.low, self.high = nested.low, nested.high
                     self.calls.extend(nested.calls)
                 elif target in (0x00206f40, 0x0020510e, 0x00204914, 0x002035ec):
@@ -2106,6 +2111,12 @@ def main():
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint8_t *frame,uint32_t mode,uint8_t device,'
             'const uint16_t *status,Nexus_V1_SwtchrObjectInvoke cb,void *ctx,Nexus_V1_SwtchrCall *next) {'
             'return nexus_v1_title_swtchr_start_boot_native(s,n,h,hs,l,ls,frame,mode,device,status,cb,ctx,next); }\n'
+            '__attribute__((visibility("default"))) int swtchr_boot_probe(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint8_t *frame,uint32_t mode,uint8_t device,'
+            'const uint16_t *status,uint32_t word,unsigned budget,Nexus_V1_SwtchrObjectInvoke cb,'
+            'void *ctx,Nexus_V1_SwtchrCall *next) {'
+            'return nexus_v1_title_swtchr_start_boot_with_probe(s,n,h,hs,l,ls,frame,mode,device,status,'
+            'word,budget,cb,ctx,next); }\n'
             '__attribute__((visibility("default"))) int swtchr_work_init(const uint8_t *s,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t count) {'
             'return nexus_v1_title_swtchr_work_initialize(s,n,h,hs,l,ls,count); }\n'
@@ -2139,10 +2150,18 @@ def main():
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t count,uint32_t table,uint32_t control,'
             'Nexus_V1_SwtchrObjectInvoke cb,void *ctx,uint32_t *r) {'
             'return nexus_v1_title_swtchr_open_native(s,n,h,hs,l,ls,count,table,control,cb,ctx,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_open_probe(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t count,uint32_t table,uint32_t control,'
+            'uint32_t word,unsigned budget,Nexus_V1_SwtchrObjectInvoke cb,void *ctx,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_open_with_probe(s,n,h,hs,l,ls,count,table,control,word,budget,cb,ctx,r); }\n'
             '__attribute__((visibility("default"))) int swtchr_setup(const uint8_t *s,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t control,Nexus_V1_SwtchrObjectInvoke cb,'
             'void *ctx,uint32_t *r) {'
             'return nexus_v1_title_swtchr_device_setup(s,n,h,hs,l,ls,control,cb,ctx,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_setup_native(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t control,uint32_t word,unsigned budget,'
+            'Nexus_V1_SwtchrObjectInvoke cb,void *ctx,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_device_setup_native(s,n,h,hs,l,ls,control,word,budget,cb,ctx,r); }\n'
             '__attribute__((visibility("default"))) int boot_header(const uint8_t *s,size_t n,'
             'uint8_t *l,size_t z) { return nexus_v1_title_low_boot_header(s,n,l,z); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
@@ -4453,8 +4472,79 @@ def main():
             print("PASS: SWTCHR open and device setup against retail SH-2")
             native_boot = lib.swtchr_boot_native
             native_boot.argtypes = boot_start.argtypes
+            boot_probe = lib.swtchr_boot_probe
+            boot_probe.argtypes = native_boot.argtypes[:-3] + [ctypes.c_uint32, ctypes.c_uint,
+                object_invoke_type, ctypes.c_void_p, ctypes.POINTER(SwtchrCall)]
+            for mode in (0, 1):
+                seed, high_case = bytearray(before), bytearray(high_seed)
+                seed[0x10:0x10+len(swtchr)] = swtchr
+                high_case[0x344:0x348] = (0x060007c0).to_bytes(4, "big")
+                high_case[0xccc] = 1
+                def run_boot_probe(composed):
+                    ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                    hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                    frame = (ctypes.c_ubyte * 8).from_buffer_copy(bytes(4) + (1).to_bytes(4, "big"))
+                    samples = (ctypes.c_uint16 * 4)(0, 0, 0, 0)
+                    calls = []
+                    @object_invoke_type
+                    def boot_call(_ctx, event, packet, hp, lp, result):
+                        target = event.contents.target
+                        if target == 0x0020510e:
+                            return probe_fn(swtchr, len(swtchr), hp, 0x100000, lp, 0x100000,
+                                0xffffffff, 0, 4, boot_call, None, result)
+                        calls.append((target, ctypes.string_at(packet, 8) if packet else None))
+                        if target == 0x00206f68:
+                            ctypes.memmove(lp + 0x9640, (0x002a0000).to_bytes(4, "big"), 4)
+                        if target in (0x00204914, 0x002035ec):
+                            descriptor = b"".join(v.to_bytes(4, "big") for v in (0, 0, 0x00290000))
+                            ctypes.memmove(lp + 0x12c8, descriptor, len(descriptor))
+                        result[0] = int(target in (0x00204914, 0x002035ec))
+                        return 1
+                    next_call = SwtchrCall()
+                    fn, extra = (boot_probe, (0, 4)) if composed else (native_boot, ())
+                    ok = fn(swtchr, len(swtchr), hr, len(hr), ram, len(ram), frame, mode, 0,
+                        samples, *extra, boot_call, None, ctypes.byref(next_call))
+                    return ok, bytes(ram), bytes(hr), bytes(frame), bytes(next_call), calls
+                actual, expected = run_boot_probe(True), run_boot_probe(False)
+                if not actual[0] or actual != expected:
+                    raise ValueError(f"SWTCHR boot with probe differs: {mode} "
+                                     f"{actual[0]}/{expected[0]} {actual[-1]}/{expected[-1]}")
+            print("PASS: SWTCHR cold boot with native probe composition")
             native_open = lib.swtchr_open_native
             native_open.argtypes = open_fn.argtypes
+            open_probe = lib.swtchr_open_probe
+            open_probe.argtypes = open_fn.argtypes[:-3] + [ctypes.c_uint32, ctypes.c_uint,
+                object_invoke_type, ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+            for submit_result in (0, 0xfffffffb):
+                seed, high_case = bytearray(before), bytearray(high_seed)
+                seed[0x10:0x10+len(swtchr)] = swtchr
+                seed[0x9640:0x9644] = (0x002a0000).to_bytes(4, "big")
+                high_case[0x344:0x348] = (0x060007c0).to_bytes(4, "big")
+                high_case[0xccc] = 0
+                def run_open_probe(composed):
+                    ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                    hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                    calls = []
+                    @object_invoke_type
+                    def probe_open_call(_ctx, event, packet, hp, lp, result):
+                        target = event.contents.target
+                        if target == 0x0020510e:
+                            return probe_fn(swtchr, len(swtchr), hp, 0x100000, lp, 0x100000,
+                                0xffffffff, 0, 4, probe_open_call, None, result)
+                        calls.append((target, ctypes.string_at(packet, 8) if packet else None))
+                        result[0] = submit_result if target == submit else 0
+                        return 1
+                    result = ctypes.c_uint32()
+                    fn = open_probe if composed else native_open
+                    extra = (0, 4) if composed else ()
+                    ok = fn(swtchr, len(swtchr), hr, len(hr), ram, len(ram), 1, 0x00280000,
+                        0, *extra, probe_open_call, None, ctypes.byref(result))
+                    return ok, result.value, bytes(ram), bytes(hr), calls
+                actual, expected = run_open_probe(True), run_open_probe(False)
+                if not actual[0] or actual != expected:
+                    raise ValueError(f"SWTCHR open with probe differs: {submit_result:x} "
+                                     f"{actual[:2]}/{expected[:2]} {actual[-1]}/{expected[-1]}")
+            print("PASS: SWTCHR open with native probe composition")
             for mode, flag in ((0, 0), (1, 0), (0, 1), (1, 1)):
                 seed, high_case = bytearray(before), bytearray(high_seed)
                 seed[0x10:0x10+len(swtchr)] = swtchr
@@ -4536,6 +4626,51 @@ def main():
                             raise ValueError(f"SWTCHR setup differs: {flag}, {control:x}, {probe:x} "
                                 f"{result.value:x}/{expected:x} {calls}/{machine.calls}")
             print("PASS: SWTCHR device setup routing against retail SH-2")
+            setup_native = lib.swtchr_setup_native
+            setup_native.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint,
+                object_invoke_type, ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+            for flag, control in ((0, 0), (1, 0), (1, 0x002012c8)):
+                for word, replies in ((0, ((submit, 0), (tick, 0), (tick, 0))),
+                                      (1, ((submit, 0), (tick, 0), (tick, 0))),
+                                      (0, ((submit, 0xfffffffb),))):
+                    seed, high_case = bytearray(before), bytearray(high_seed)
+                    seed[0x10:0x10+len(swtchr)] = swtchr
+                    seed[0x961c:0x9620] = (0x00280000).to_bytes(4, "big")
+                    seed[0x963c:0x9640] = bytes(4)
+                    seed[0x9640:0x9644] = (0x002a0000).to_bytes(4, "big")
+                    seed[0x800b8:0x800bc] = bytes(4)
+                    seed[0x12c8:0x12d4] = b"".join(v.to_bytes(4, "big")
+                        for v in (1, 0, 0x00290000))
+                    high_case[0xccc] = flag
+                    machine = SwtchrStatusMachine(seed, high_case)
+                    expected = machine.setup_device(control, 0, 1, 1, (word, replies))
+                    ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                    hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                    calls, responses = [], iter(replies)
+                    @object_invoke_type
+                    def native_setup_call(_ctx, event, packet, _hp, _lp, result):
+                        target = event.contents.target
+                        calls.append(target)
+                        if target in (submit, tick):
+                            wanted, response = next(responses)
+                            if target != wanted:
+                                return 0
+                            if target == submit and ctypes.string_at(packet, 8) != (
+                                    word.to_bytes(4, "big") + bytes.fromhex("ffffffff")):
+                                return 0
+                            result[0] = response
+                        else:
+                            result[0] = int(target in (0x00204914, 0x002035ec))
+                        return 1
+                    result = ctypes.c_uint32()
+                    if (not setup_native(swtchr, len(swtchr), hr, len(hr), ram, len(ram), control,
+                            word, 4, native_setup_call, None, ctypes.byref(result)) or
+                        result.value != expected or bytes(ram) != machine.low or
+                        bytes(hr) != machine.high or calls != [entry[0] for entry in machine.calls]):
+                        raise ValueError(f"SWTCHR native setup differs: {flag}, {control:x}, "
+                            f"{word}: {result.value:x}/{expected:x} {calls}/{machine.calls}")
+            print("PASS: SWTCHR native setup and probe against retail SH-2")
         if args.boot:
             boot = args.boot.read_bytes()
             if hashlib.sha256(boot).hexdigest() != "8a026f155af27cfd43a33b29f7da5b75ee7b09b2c4f016fc3be1ebb4787d20b6":
