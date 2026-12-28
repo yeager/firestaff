@@ -21,6 +21,27 @@ static void check_hdr(void)
     assert(pixels[((size_t)100 * 640 + 300) * 4] == 2.0f);
     palette[0][0] = 64;
     assert(!csb_v22_wide_hud_composite_hdr(&layout, indices, palette, pixels, count));
+    for (int i = 0; i < 256; ++i)
+        for (int c = 0; c < 3; ++c) palette[i][c] = (uint8_t)((i * (c + 1)) & 63);
+    for (int y = 0; y < 200; ++y)
+        for (int x = 0; x < 320; ++x) indices[y * 320 + x] = (uint8_t)(x + y * 3);
+    for (size_t i = 0; i < count; ++i) pixels[i] = 2.0f;
+    assert(csb_v22_wide_hud_composite_hdr(&layout, indices, palette, pixels, count));
+    for (int y = 0; y < 400; ++y) for (int x = 0; x < 640; ++x) {
+        int sx, sy;
+        float *p = pixels + ((size_t)y * 640 + x) * 4;
+        if (!csb_v22_wide_hud_hit(&layout, x, y, &sx, &sy)) {
+            assert(p[0] == 2.0f && p[3] == 2.0f);
+            continue;
+        }
+        for (int c = 0; c < 3; ++c) {
+            int v = palette[indices[sy * 320 + sx]][c];
+            float s = (float)((v << 2) | (v >> 4)) / 255.0f;
+            float expected = s <= 0.04045f ? s / 12.92f : powf((s + 0.055f) / 1.055f, 2.4f);
+            assert(fabsf(p[c] - expected) < 0.00001f);
+        }
+        assert(p[3] == 1.0f);
+    }
 }
 
 static void check_layout(int vy)
