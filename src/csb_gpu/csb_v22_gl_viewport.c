@@ -145,7 +145,8 @@ enum {
     FIXED_ITEM_COUNT, FIRST_FIXED_ITEM = 10,
     CSB_WEAPON_MODELS = FIRST_FIXED_ITEM + FIXED_ITEM_COUNT,
     /* C14 shapes reuse the palette of their near model. */
-    BONES_FAR_SHAPE = CSB_WEAPON_MODELS, STICK_FAR_SHAPE, CSB_WEAPON_SHAPES
+    BONES_FAR_SHAPE = CSB_WEAPON_MODELS, STICK_FAR_SHAPE,
+    WOOD_CLUB_FAR_SHAPE, CSB_WEAPON_SHAPES
 };
 
 enum { BLADE_SWORD, BLADE_AXE, BLADE_DAGGER, BLADE_SWORD_FAR, BLADE_SHAPES };
@@ -1567,32 +1568,54 @@ static int prepare_coin_actor(CSB_V22_GLViewportState *state, int subtype,
     return 1;
 }
 
+/* The G542 floor mesh and G471..473 flight poses share the same
+ * source palette. Only the vertex cache varies with C14 distance. */
+static int prepare_weapon_shape(CSB_V22_GLViewportState *state, int model,
+    int distant, CSB_V22_ActorPacket *packet)
+{
+    static int (*const builds[])(float *, size_t, int *) = {
+        csb_v22_wood_club_build, csb_v22_stone_club_build, csb_v22_bow_build,
+        csb_v22_crossbow_build, csb_v22_slayer_build, csb_v22_arrow_build,
+        csb_v22_staff_build, csb_v22_morningstar_build
+    };
+    static const uint32_t ids[] = {
+        UINT32_C(0x5744434c), UINT32_C(0x5354434c), UINT32_C(0x424f5720),
+        UINT32_C(0x58424f57), UINT32_C(0x534c4159), UINT32_C(0x41525257),
+        UINT32_C(0x53544146), UINT32_C(0x4d535452)
+    };
+    _Static_assert(sizeof(builds)/sizeof(builds[0]) == sizeof(ids)/sizeof(ids[0]),
+                   "weapon shape cache size");
+    if (model < 0 || (size_t)model >= sizeof(builds)/sizeof(builds[0])) return 0;
+    const int reduced = model == 0 && distant;
+    const int shape = reduced ? WOOD_CLUB_FAR_SHAPE : model;
+    if (!state->weapon_template[shape]) {
+        const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+        int (*build)(float *, size_t, int *) =
+            reduced ? csb_v22_distant_wood_club_build : builds[model];
+        float *vertices = malloc(capacity * sizeof(float));
+        if (!vertices || !build(vertices, capacity, &state->weapon_vertex_count[shape])) {
+            free(vertices);
+            return 0;
+        }
+        state->weapon_template[shape] = vertices;
+    }
+    packet->vertex_count = state->weapon_vertex_count[shape];
+    packet->extended_vertices = NULL;
+    packet->extended_shape_id = ids[model] + (unsigned)reduced;
+    memcpy(packet->vertices, state->weapon_template[shape],
+           (size_t)packet->vertex_count * 8u * sizeof(float));
+    return 1;
+}
+
 static int prepare_flying_weapon(CSB_V22_GLViewportState *state,
-    int graphic, int projectile_graphic, int flags, float x, float z,
+    int graphic, int projectile_graphic, int flags, int distant, float x, float z,
     const uint8_t palette[16][3], CSB_V22_ActorPacket *packet,
     CSB_V22_GLActorDraw *draw)
 {
     const int model = graphic == 542 ? 0 : graphic == 543 ? 1 :
                       graphic == 513 ? 2 : graphic == 544 ? 3 :
                       graphic == 510 ? 6 : graphic == 532 ? 7 : -1;
-    const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
-    if (model < 0) return 0;
-    if (!state->weapon_template[model]) {
-        state->weapon_template[model] = malloc(capacity * sizeof(float));
-        float *vertices = state->weapon_template[model];
-        int *count = &state->weapon_vertex_count[model];
-        if (!vertices ||
-            !(model == 0 ? csb_v22_wood_club_build(vertices, capacity, count) :
-              model == 1 ? csb_v22_stone_club_build(vertices, capacity, count) :
-              model == 2 ? csb_v22_bow_build(vertices, capacity, count) :
-              model == 3 ? csb_v22_crossbow_build(vertices, capacity, count) :
-              model == 6 ? csb_v22_staff_build(vertices, capacity, count) :
-                           csb_v22_morningstar_build(vertices, capacity, count))) {
-            free(vertices);
-            state->weapon_template[model] = NULL;
-            return 0;
-        }
-    }
+    if (!prepare_weapon_shape(state, model, distant, packet)) return 0;
     if (!state->weapon_texture_valid[model]) {
         uint8_t *color = state->weapon_color[model], *detail = state->weapon_detail[model];
         size_t size = sizeof(state->weapon_color[model]);
@@ -1606,17 +1629,9 @@ static int prepare_flying_weapon(CSB_V22_GLViewportState *state,
         state->weapon_texture_id[model] = state->next_texture_id;
         state->weapon_texture_valid[model] = 1;
     }
-    packet->vertex_count = state->weapon_vertex_count[model];
-    packet->extended_vertices = NULL;
-    static const uint32_t ids[] = {UINT32_C(0x5744434c), UINT32_C(0x5354434c),
-        UINT32_C(0x424f5720), UINT32_C(0x58424f57), 0, 0,
-        UINT32_C(0x53544146), UINT32_C(0x4d535452)};
-    packet->extended_shape_id = ids[model];
     if (model < 2)
         packet->extended_shape_id ^= (uint32_t)(1 + (projectile_graphic-468)*4 + flags)
                                      * UINT32_C(0x9e3779b9);
-    memcpy(packet->vertices, state->weapon_template[model],
-           (size_t)packet->vertex_count * 8u * sizeof(float));
     if (model < 2) {
         if (!csb_v22_club_flight_transform(packet->vertices, packet->vertex_count,
                 graphic, projectile_graphic, flags, x, z)) return 0;
@@ -2568,32 +2583,10 @@ static int prepare_scene_actors(
                 const int staff = native_graphic == 510;
                 const int morningstar = native_graphic == 532;
                 const int model = morningstar ? 7 : staff ? 6 : arrow ? 5 : slayer ? 4 : crossbow ? 3 : bow ? 2 : stone;
-                const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
                 CSB_V22_ActorPacket *packet = &state->actor_packets[count];
-                if (!state->weapon_template[model]) {
-                    state->weapon_template[model] = malloc(capacity * sizeof(float));
-                    if (!state->weapon_template[model] ||
-                        !(morningstar ? csb_v22_morningstar_build(state->weapon_template[model],
-                                  capacity, &state->weapon_vertex_count[model])
-                            : staff ? csb_v22_staff_build(state->weapon_template[model],
-                                  capacity, &state->weapon_vertex_count[model])
-                            : arrow ? csb_v22_arrow_build(state->weapon_template[model],
-                                  capacity, &state->weapon_vertex_count[model])
-                            : slayer ? csb_v22_slayer_build(state->weapon_template[model],
-                                  capacity, &state->weapon_vertex_count[model])
-                            : crossbow ? csb_v22_crossbow_build(state->weapon_template[model],
-                                  capacity, &state->weapon_vertex_count[model])
-                            : bow ? csb_v22_bow_build(state->weapon_template[model],
-                                  capacity, &state->weapon_vertex_count[model])
-                            : stone ? csb_v22_stone_club_build(state->weapon_template[model],
-                                  capacity, &state->weapon_vertex_count[model])
-                                : csb_v22_wood_club_build(state->weapon_template[model],
-                                  capacity, &state->weapon_vertex_count[model]))) {
-                        free(state->weapon_template[model]);
-                        state->weapon_template[model] = NULL;
-                        return -1;
-                    }
-                }
+                if (!prepare_weapon_shape(state, model,
+                        csb_v22_item_is_distant(group->depth,
+                            (group->cell - runtime->party_dir + 4) & 3), packet)) return -1;
                 if (!state->weapon_texture_valid[model]) {
                     int built = morningstar
                         ? csb_v22_morningstar_textures(active_palette_rgb6,
@@ -2626,14 +2619,6 @@ static int prepare_scene_actors(
                     state->weapon_texture_id[model] = state->next_texture_id;
                     state->weapon_texture_valid[model] = 1;
                 }
-                packet->vertex_count = state->weapon_vertex_count[model];
-                packet->extended_vertices = NULL;
-                packet->extended_shape_id = morningstar ? UINT32_C(0x4d535452) : staff ? UINT32_C(0x53544146) : arrow ? UINT32_C(0x41525257) :
-                    slayer ? UINT32_C(0x534c4159) : crossbow ? UINT32_C(0x58424f57) :
-                    bow ? UINT32_C(0x424f5720) : stone ? UINT32_C(0x5354434c) :
-                    UINT32_C(0x5744434c);
-                memcpy(packet->vertices, state->weapon_template[model],
-                       (size_t)packet->vertex_count * 8u * sizeof(float));
                 for (int vertex = 0; vertex < packet->vertex_count; ++vertex) {
                     packet->vertices[vertex*8] += actor_x;
                     packet->vertices[vertex*8+2] += actor_z;
@@ -3169,7 +3154,7 @@ static int prepare_scene_actors(
                 if (object.thing_type == 5 && (native_graphic == 510 ||
                         native_graphic == 532 || native_graphic == 513 ||
                         native_graphic == 544)) {
-                    if (!prepare_flying_weapon(state, native_graphic, 0, 0,
+                    if (!prepare_flying_weapon(state, native_graphic, 0, 0, 0,
                             actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count]))
                         return -1;
@@ -3287,8 +3272,10 @@ static int prepare_scene_actors(
                         if ((floor_graphic == 543 && graphic >= 468 && graphic <= 470) ||
                             (floor_graphic == 542 && graphic >= 471 && graphic <= 473)) {
                             packet = &state->actor_packets[count];
-                            if (!prepare_flying_weapon(state, floor_graphic, graphic,
-                                    flags, actor_x, actor_z, active_palette_rgb6,
+                            if (!prepare_flying_weapon(state, floor_graphic, graphic, flags,
+                                    csb_v22_item_is_distant(group->depth,
+                                        (group->cell - runtime->party_dir + 4) & 3),
+                                    actor_x, actor_z, active_palette_rgb6,
                                     packet, &draws[count])) return -1;
                             draws[count].actor_key =
                                 (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;

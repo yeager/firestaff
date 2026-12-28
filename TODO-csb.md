@@ -5034,3 +5034,8 @@ Review natural throws and close-up rotation against the source aspects.
 
 Compare the G479 guard tips and pommel with the 25 differing silhouette
 samples. Check the five grip wraps in natural motion across C14.
+
+## CSB G542 distance review
+
+Inspect the six remaining silhouette differences and the bark near the
+knot as the club turns in natural flight across C14.

@@ -11,7 +11,7 @@ def main():
     parser.add_argument("--work-dir", required=True, type=pathlib.Path)
     parser.add_argument("--output", required=True, type=pathlib.Path)
     parser.add_argument("--model", default="morningstar",
-                        choices=("morningstar", "stone_club", "rock", "wood_club",
+                        choices=("morningstar", "stone_club", "rock", "wood_club", "wood_club_far",
                                  "stick", "stick_far", "throwing_star", "dart", "flamitt", "crossbow",
                                  "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword", "sword_far", "mace",
                                  "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn", "wand", "ring",
@@ -33,6 +33,7 @@ def main():
     round_bottle = model in ("round_potion", "round_potion_far")
     script, settings = {
         "sword_far": ("sword", ["--set", "_distant=1"]),
+        "wood_club_far": ("wood_club", ["--set", "_distant=1"]),
         "bones_far": ("bones", ["--set", "_distant=1"]),
         "stick_far": ("stick", ["--set", "_distant=1"]),
         "bread_far": ("bread", ["--set", "_distant=1"]),
@@ -176,7 +177,7 @@ def main():
                 raise ValueError("Invalid face")
             indices = [source_indices[j] for j in indices]
             cap = len(indices) > 4 and (slice_sides or steak or bread or round_bottle or model in (
-                "gem", "stick_far", "sword_far", "corn_far", "cheese_far", "chest_far", "shank_far", "apple_far", "waterskin_far"))
+                "gem", "wood_club_far", "stick_far", "sword_far", "corn_far", "cheese_far", "chest_far", "shank_far", "apple_far", "waterskin_far"))
             if cap:
                 # Fan out from an interior point and verify the winding
                 # even where the food profile is concave.
@@ -644,7 +645,7 @@ def main():
                         ny = cross[1] / math.sqrt(sum(t*t for t in cross))
                         x, _, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
                         band = int(ny < 0.6 or math.sin(4*z+math.sin(0.55*x)) < 0.2)
-                    elif model == "wood_club":
+                    elif model in ("wood_club", "wood_club_far"):
                         # G542: recessed knot, lower shaded edge and alternating
                         # dark/light bark ridges. Coordinates are native pixels.
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))

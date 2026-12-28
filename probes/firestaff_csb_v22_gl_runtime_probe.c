@@ -8821,6 +8821,10 @@ int main(int argc, char **argv)
                         }
                         for (i = 0; i < pixels; i += 4u)
                             visible += memcmp(saved + i, first + i, 3u) != 0;
+                        if (subtypes[blade] == 23 &&
+                            !check_floor_distance(&viewport, profile, runtime, initial_palette,
+                                view_projection, second, first, saved, group, next,
+                                graphic)) goto cleanup;
                         uint8_t original_effect = event->c_effect;
                         if (blade < 3) event->c_effect ^= 8u;
                         else event->c_effect = (event->c_effect & ~0x0cu) |
@@ -9405,6 +9409,9 @@ int main(int argc, char **argv)
                 if (type == 5 && subtype == 23) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                             type, subtype) != 542 || changed < 20u) goto cleanup;
+                    if (!check_floor_distance(&viewport, profile, runtime, initial_palette,
+                            view_projection, first, second, saved, group_record, old_next,
+                            542)) goto cleanup;
                     printf("CSB V2.2 F31 wooden club viewport: changed=%zu\n", changed);
                 }
                 if (type == 5 && subtype == 25) {

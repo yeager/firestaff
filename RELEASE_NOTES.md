@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern preserves the shoulder and knot of the Wooden Club with fewer triangles at distance.
 - CSB combat now applies equipped Firestaff skill modifiers to parry and action critical rolls.
 - CSB Modern uses a lighter shared Sword and Falchion model at distance, on the ground and in flight.
 - CSB Modern renders thrown Rocks and Flamitts using their 3D meshes.

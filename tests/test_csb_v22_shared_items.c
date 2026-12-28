@@ -801,35 +801,45 @@ int main(void)
     assert(csb_v22_stone_club_textures(palette, color, detail,
                                         CSB_V22_CHEST_TEXTURE_BYTES));
     assert(detail[3] >= 192);
-    assert(!csb_v22_wood_club_build(front, 1, &n));
-    assert(csb_v22_wood_club_build(front, capacity, &n) && n == 6108);
-    assert(!csb_v22_wood_club_build(front, (size_t)n*8u-1, &n));
-    unsigned wood_bands = 0;
-    float wood_width = 0, wood_height = 0, wood_grip = 0, knot_floor = 11;
-    float wood_left = 0, wood_right = 0;
-    for (int i = 0; i < n; ++i) {
-        const float *v = front+i*8;
-        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
-        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
-        unsigned band = (unsigned)(4*v[3]);
-        wood_bands |= 1u << band;
-        wood_left = fminf(wood_left, v[0]);
-        wood_right = fmaxf(wood_right, v[0]);
-        if (v[0] < -0.20f) wood_grip = fmaxf(wood_grip, v[1]);
-        if (band == 3) {
-            assert(v[0] > 0.13f && v[2] < 0);
-            knot_floor = fminf(knot_floor, v[1]);
+    for (int distant = 0; distant <= 1; ++distant) {
+        int (*build)(float *, size_t, int *) =
+            distant ? csb_v22_distant_wood_club_build : csb_v22_wood_club_build;
+        assert(!build(front, 1, &n));
+        assert(build(front, capacity, &n) && n == (distant ? 3264 : 6108));
+        assert(!build(front, (size_t)n*8u-1, &n));
+        unsigned wood_bands = 0;
+        float wood_width = 0, wood_height = 0, wood_grip = 0, knot_floor = 11;
+        float wood_left = 0, wood_right = 0;
+        for (int i = 0; i < n; ++i) {
+            const float *v = front+i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+            unsigned band = (unsigned)(4*v[3]);
+            wood_bands |= 1u << band;
+            wood_left = fminf(wood_left, v[0]);
+            wood_right = fmaxf(wood_right, v[0]);
+            if (v[0] < -0.20f) wood_grip = fmaxf(wood_grip, v[1]);
+            if (band == 3) {
+                assert(v[0] > 0.13f && v[2] < 0);
+                knot_floor = fminf(knot_floor, v[1]);
+            }
+            wood_width = fmaxf(wood_width, fabsf(v[2]));
+            wood_height = fmaxf(wood_height, v[1]);
         }
-        wood_width = fmaxf(wood_width, fabsf(v[2]));
-        wood_height = fmaxf(wood_height, v[1]);
+        assert(wood_bands == 15 && wood_grip > 0 && 2*wood_grip < wood_height);
+        assert(knot_floor > 0.06f && knot_floor < wood_height-0.02f);
+        assert(fabsf(wood_left + 31.5f*0.9f/82) < 0.00001f);
+        assert(fabsf(wood_right - 30.9f*0.9f/82) < 0.00001f);
+        assert(wood_width > 0.054f && wood_width < 0.057f);
+        assert(wood_height > 0.10f && wood_height < 0.12f);
+        /* G542 shoulder tip and recessed knot in the broad head. */
+        assert(isfinite(item_surface(front, n, -0.5f, -4.5f, 4, NULL)));
+        assert(!isfinite(item_surface(front, n, -1.5f, -4.5f, 4, NULL)));
+        assert(!isfinite(item_surface(front, n, 0.5f, -4.5f, 4, NULL)));
+        float knot = item_surface(front, n, 18.5f, -2.5f, 4, NULL);
+        assert(knot > 5 && knot + 1 < item_surface(front, n, 18.5f, -0.5f, 4, NULL));
     }
-    assert(wood_bands == 15 && wood_grip > 0 && 2*wood_grip < wood_height);
-    assert(knot_floor > 0.06f && knot_floor < wood_height-0.02f);
-    assert(fabsf(wood_left + 31.5f*0.9f/82) < 0.00001f);
-    assert(fabsf(wood_right - 30.9f*0.9f/82) < 0.00001f);
-    assert(wood_width > 0.054f && wood_width < 0.057f);
-    assert(wood_height > 0.10f && wood_height < 0.12f);
     assert(!csb_v22_wood_club_textures(palette, color, detail, 1));
     assert(csb_v22_wood_club_textures(palette, color, detail,
                                        CSB_V22_CHEST_TEXTURE_BYTES));
@@ -1124,9 +1134,11 @@ int main(void)
     }
     assert(!csb_v22_dart_flight_transform(front, n, 4, 0, 0));
     {
-        for (int club = 0; club < 2; ++club) {
+        for (int variant = 0; variant < 3; ++variant) {
+            int club = variant == 1;
             int object = club ? 543 : 542, first = club ? 468 : 471;
-            assert(club ? csb_v22_stone_club_build(front, capacity, &n)
+            assert(variant == 2 ? csb_v22_distant_wood_club_build(front, capacity, &n)
+                        : club ? csb_v22_stone_club_build(front, capacity, &n)
                         : csb_v22_wood_club_build(front, capacity, &n));
             for (int graphic = first; graphic < first+3; ++graphic)
                 for (int flags = 0; flags < 4; ++flags) {

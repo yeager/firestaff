@@ -15968,3 +15968,27 @@ The F31E/J original-dungeon probes use a loaded C07 record with controlled
 Firestaff and completed-Firestaff subtypes to verify the +1/+2 modifiers.
 Natural combat with these weapons and the complete action-critical path
 remain unverified in original gameplay.
+
+## CSB G542 Wooden Club at C14
+
+Both F31 editions select the same G542 (93c349ec) and G471 through
+G473 flight images for C05 subtype 23. The distant Bob mesh keeps all
+34 longitudinal sections and 16 of the 30 original angles, including
+the lip and depression of the knot. This reduces 2,036 triangles to
+1,088. The near mesh packet and all 65 prior exports remained identical.
+
+Counting enclosed black pixels as part of the wood and excluding the
+cast shadow, the overhead comparison matched 633 of 640 source samples
+nearby and 634 at distance. Projected silhouettes overlapped by at least
+96.3% at four angles. Geometry tests cover the knot depth, shoulder
+and four palette bands, plus all three flight graphics with four flips.
+
+Both editions passed the default and software GL probes with 180 floor
+objects. The G542 floor and G473 flight sequences each submitted 6,108,
+3,264 and 6,108 vertices and restored the near frames exactly. Seven
+other weapon shapes remained unchanged at distance. DM1 item rendering
+passed on CPU and both GL paths.
+
+Median CPU time across three runs of 2,000 placements fell from 4.65
+to 2.58 microseconds for floor geometry and from 9.26 to 5.14 for the
+G473 flight packet. These timings exclude GPU drawing.
