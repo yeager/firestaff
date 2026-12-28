@@ -24643,7 +24643,11 @@ static void m11_draw_csb_startup_entrance(M11_GameViewState *state,
                                                framebufferWidth, framebufferHeight);
             return;
         }
-        if (state->csbState.startup_entrance_opening_active) {
+        /* F0441 holds the closed C004/C002/C003 composition during
+         * F0022's delay. The opening-delay plan has no door raster receipt;
+         * use the same closed-page owner as F0439 until F0438 starts. */
+        if (state->csbState.startup_entrance_opening_active &&
+            state->csbState.startup_entrance_opening_delay_ticks == 0) {
             csb_v1_startup_host_facts_init_pc34(&render_facts);
             memset(&render_plan, 0, sizeof(render_plan));
             memset(&opening, 0, sizeof(opening));

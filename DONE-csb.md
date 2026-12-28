@@ -16480,3 +16480,11 @@ A local GL harness checked subtypes 4, 29, 34, 37, 38 and 39 in fixed
 flight and on the floor. Every near frame returned after D2 on X11 and
 software GL in both editions. All 180 floor routes, shared geometry
 and DM1 item checks passed.
+
+## CSB entrance switch delay
+
+F0441 retains the closed entrance and selected C011 row during F0022(20).
+The F31 handoff now uses the closed entrance composition until the delay
+ends. The registered English handoff fell from 28 to 23 failures, removing
+four C436 checks and one C011 check without adding failures. The scoped
+English and Japanese spell and FLIP checks pass. The full handoff remains open.
