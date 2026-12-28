@@ -4892,3 +4892,7 @@ in natural scenes on physical displays.
 
 Complete source-backed slot frames, icons and right-side controls, then
 compare the full candidate panel with Tsugaru captures.
+
+## CSB adjacent poison cloud follow-up
+
+Verify natural cloud timing and lethal effects.

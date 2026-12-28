@@ -22099,7 +22099,7 @@ static void test_csb_f0225_same_cell_pair(void)
  * which creates the elemental burst on the source square. */
 static void test_csb_f0225_destination_elemental_burst(void)
 {
-    for (int element = 0; element < 3; ++element) {
+    for (int element = 0; element < 4; ++element) {
     CSB_V1_RuntimeProfile p;
     CSB_V1_DungeonData *d = calloc(1, sizeof(*d));
     uint8_t *raw = malloc(160);
@@ -22133,7 +22133,8 @@ static void test_csb_f0225_destination_elemental_burst(void)
     p.active_group_state[0].cells = 0xff;
     memset(&input, 0, sizeof(input));
     input.category = PROJECTILE_CATEGORY_MAGICAL;
-    input.subtype = element == 2 ? PROJECTILE_SUBTYPE_POISON_BOLT :
+    input.subtype = element == 3 ? PROJECTILE_SUBTYPE_POISON_CLOUD :
+        element == 2 ? PROJECTILE_SUBTYPE_POISON_BOLT :
         element == 1 ? PROJECTILE_SUBTYPE_LIGHTNING_BOLT : PROJECTILE_SUBTYPE_FIREBALL;
     input.ownerKind = PROJECTILE_OWNER_CHAMPION; input.ownerIndex = 0;
     input.mapIndex = 0; input.mapX = 2; input.mapY = 1; input.cell = 0; input.direction = 2;
@@ -22146,9 +22147,12 @@ static void test_csb_f0225_destination_elemental_burst(void)
     int found_burst = 0;
     for (int i = 0; i < p.explosions.count; ++i)
         if (p.explosions.entries[i].explosionType ==
-                (element == 2 ? C006_EXPLOSION_POISON_BOLT :
+                (element == 3 ? C007_EXPLOSION_POISON_CLOUD :
+                 element == 2 ? C006_EXPLOSION_POISON_BOLT :
                  element == 1 ? C002_EXPLOSION_LIGHTNING_BOLT : C000_EXPLOSION_FIREBALL) &&
             p.explosions.entries[i].mapX == 1 && p.explosions.entries[i].mapY == 1 &&
+            p.explosions.entries[i].centered == (element == 3) &&
+            (element != 3 || p.explosions.entries[i].cell == EXPLOSION_CELL_CENTERED) &&
             p.explosions.entries[i].attack == (element == 2 ? 63 : element == 1 ? 127 : 255))
             found_burst = 1;
     CHECK(result == 1 && p.projectiles.count == 0 &&

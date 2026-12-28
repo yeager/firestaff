@@ -15535,3 +15535,10 @@ statistics and C555 load using the live candidate ordinal. The rename
 dialog retains its own text. Focused F31E/J original ZIP routes passed
 identity and foreground checks; both failed with the old compositor.
 Candidate slot icons and right-side controls remain incomplete.
+
+## CSB adjacent poison cloud impact
+
+The bounded scan resolves an isolated adjacent poison cloud through
+F0217/F0213. The focused suite passed 10,008 checks, including the
+centered C007 burst at the source square. Controlled original F31E/J
+group probes passed. Natural cloud timing and lethal effects remain open.
