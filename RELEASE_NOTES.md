@@ -709,8 +709,9 @@
 - Show ordinary Foot Plate in steel on the Modern DM1 floor while
   preserving its inventory and cursor icon.
 
-- Show the Magnifier with a silver rim and blue lens in the nearest
-  center square on the Modern DM1 floor.
+- Show the Magnifier with a fluted silver handle, raised rim and blue
+  lens with a cyan reflection in the nearest center square on the
+  Modern DM1 floor.
 
 - Show a modeled Rabbit Foot in the nearest center square on the Modern
   DM1 floor. Other views retain the original sprite.

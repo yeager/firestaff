@@ -13442,17 +13442,19 @@ pre-change output byte for byte.
 
 Junk row 50 requires icon 193 and the 17×9 G577 floor graphic in
 C2500 row 8 (D1C). Inventory and cursor retain the original icon.
-The Bob model has a silver handle, rim and convex blue lens. The
-cyan streak follows the original pixels as a fixed tint. The lens
-is opaque and does not magnify the floor.
+The Bob model has a fluted silver handle, a raised bezel and a blue
+lens with a cyan reflection. The lens is opaque and does not magnify
+the floor. The three closed solids reproduced byte for byte. The handle
+and the rim touch the floor at 97 metal vertices.
 
-Bob reported no open or non-manifold edges. Both item exports reproduced
-byte for byte. The Rabbit Foot and Magnifier now share the mesh adapter
-and the CPU/OpenGL tests for surface color, clipping and contact.
-Source tests checked identity, dimensions, row, mirroring and support.
-Original media showed the Magnifier at map 9 (18,3) from (17,3,E) on
-both renderers. All three other sampled views and all eight Rabbit Foot
-views per renderer matched the pre-change frames byte for byte.
+On map 9 (17,3,E), the original Thing 0xa912 projects to 30 opaque
+pixels in an 11 × 6 rectangle starting at (136,125). At 4× the new
+silhouette overlaps the source by 81.84% (intersection over union),
+up from 42.14%. CPU and OpenGL agreed on all 431 material samples.
+Tests also covered the blue glass, cyan streak, mirror and clipping.
+Six other views including the opposite D1C fallback, both Rabbit Foot
+locations and the map 8 rope matched the previous frames byte for byte
+on both renderers.
 
 ## Modern PC34 Foot Plate
 

@@ -227,6 +227,25 @@ void dm1_modern_apply_floor_palette(Dm1ModernPrimitive *p,
     p->sourceItemNeutralLoss=(uint8_t)(255.0f*(1.0f-powf(gain,2.2f))+0.5f);
 }
 
+/* Measure the off-axis extent against the two rays through the sides
+ * of the PC34 rectangle. A near handle or loose end projects outwards. */
+static int floor_projected_span(const M11_Dm1FloorItemHostPresentationReceipt *item,
+    unsigned type,unsigned subtype,float *lo,float *hi)
+{
+    if(item->destinationW<=0)return 0;
+    const DM1ModernItemImport *asset=dm1_modern_floor_item_import_checked(type,subtype);
+    if(!asset)return 0;
+    float left=item->destinationX-112.0f,right=left+item->destinationW;
+    *lo=INFINITY;*hi=-INFINITY;
+    for(unsigned i=0;i<asset->rest->vertexCount;i++){
+        const DM1ModernCreatureVertex *v=asset->rest->vertices+i;
+        float x=item->sourceMirrored?-v->x:v->x;
+        float z=v->z*tanf(0.55f)/112.0f;
+        *lo=fminf(*lo,x+z*left);*hi=fmaxf(*hi,x+z*right);
+    }
+    return 1;
+}
+
 void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     const M11_Dm1FloorItemHostPresentationReceipt *item,
     unsigned type,unsigned subtype,int direction)
@@ -259,9 +278,8 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         p->previousY=p->y;
         return;
     }
-    /* The D1C Rabbit Foot spans columns 2..11 of 16. The Magnifier
-     * occupies columns 0..15 plus one column of shadow. Center their
-     * visible regions and compensate for the diagonal bounding circles. */
+    /* DUNVIEW.C G0209:1496,1501 and F0115:4922-4933. G572 spans
+     * columns 2..11 of 16. G577 points towards the lower left. */
     if(type==THING_TYPE_JUNK&&(subtype==46u||subtype==50u)){
         int foot=subtype==46u;
         if(item->sourceZone!=2500||item->sourceZoneRow!=8||
@@ -272,12 +290,26 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         }
         static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
         float pixel=p->width/item->assetWidth;
-        float side=(item->sourceMirrored?pixel:-pixel)*(foot?1.0f:0.5f);
-        float scale=foot?pixel*10.0f/9.199419f:pixel*16.0f/15.913377f;
+        float side=0;
+        if(foot){
+            float scale=pixel*10.0f/9.199419f;
+            side=item->sourceMirrored?pixel:-pixel;
+            p->width=12.255981f*scale;
+            p->height=3.193044f*scale;
+            p->y-=0.5f*pixel;
+        }else{
+            /* Keep the grip inside the original frame when perspective
+             * widens the diagonal. The upright bezel retains its height. */
+            float lo,hi,scale=pixel;
+            if(floor_projected_span(item,type,subtype,&lo,&hi) && hi-lo>17.0f){
+                scale*=17.0f/(hi-lo);
+                side=-0.5f*(lo+hi)*scale;
+            }
+            p->width=31.552961f*scale;
+            p->height=5.3792f*pixel;
+            p->y+=0.42f*pixel;
+        }
         p->x+=side*rightX[direction&3];p->z+=side*rightZ[direction&3];
-        p->width=(foot?12.255981f:21.265111f)*scale;
-        p->height=(foot?3.193044f:3.15f)*scale;
-        if(foot)p->y-=0.5f*pixel;
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
         p->previousX=p->x;p->previousY=p->y;p->previousZ=p->z;
         return;
@@ -546,18 +578,8 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         p->width=DM1_MODERN_FLOOR_ROPE_WIDTH*pixel;
         p->height=DM1_MODERN_FLOOR_ROPE_HEIGHT*pixel;
         p->y+=0.50f*pixel;
-        /* The near tail projects outwards in an off-axis cell.
-         * Centre the projected bounds before restoring the floor. */
-        const DM1ModernItemImport *rope=dm1_modern_floor_item_import_checked(type,subtype);
-        if(rope && item->destinationW>0){
-            float left=item->destinationX-112.0f,right=left+item->destinationW;
-            float lo=INFINITY,hi=-INFINITY;
-            for(unsigned i=0;i<rope->rest->vertexCount;i++){
-                const DM1ModernCreatureVertex *v=rope->rest->vertices+i;
-                float x=p->sourceItemMirror?-v->x:v->x;
-                float z=v->z*tanf(0.55f)/112.0f;
-                lo=fminf(lo,x+z*left);hi=fmaxf(hi,x+z*right);
-            }
+        float lo,hi;
+        if(floor_projected_span(item,type,subtype,&lo,&hi)){
             static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
             float shift=-0.5f*(lo+hi)*p->width/DM1_MODERN_FLOOR_ROPE_DIAMETER;
             p->x+=rightX[direction&3]*shift;p->z+=rightZ[direction&3]*shift;

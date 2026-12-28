@@ -127,8 +127,8 @@ const DM1ModernItemImport *dm1_modern_magnifier_import(void)
 {
     /* G577 shows a solid blue lens with a bright reflection. */
     static const DM1ModernCreatureMaterial finishes[2]={
-        {{0.33f,0.36f,0.41f},0.23f,0.82f,{0}},
-        {{0.004f,0.032f,0.34f},0.14f,0.12f,{0}}
+        {{0.60f,0.60f,0.60f},0.26f,0.82f,{0}},
+        {{0.004f,0.02f,0.89f},0.14f,0.08f,{0}}
     };
     static DM1ModernCreatureMesh mesh;
     static DM1ModernCreatureSurface surfaces[COUNT(magnifier_vertices)];
@@ -136,16 +136,17 @@ const DM1ModernItemImport *dm1_modern_magnifier_import(void)
     if(asset.rest)return &asset;
     if(!build_item(magnifier_vertices,COUNT(magnifier_vertices),
         magnifier_indices,COUNT(magnifier_indices),finishes,COUNT(finishes),
-        -0.082597f,-0.247207f,3.15f,&mesh,surfaces,&asset))return NULL;
+        5.034560f,-8.329729f,5.379200f,&mesh,surfaces,&asset))return NULL;
     /* The three cyan pixels on the native lens slope up to the right.
      * Tint the surface itself so the streak mirrors with the handle. */
     for(unsigned i=0;i<mesh.vertexCount;i++){
         const BobItemPoint *v=magnifier_vertices+i;
         if(!v->mat||v->n[1]<=0.0f)continue;
-        float offset=v->p[0]+0.55f*v->p[2]-2.65f;
-        float weight=fmaxf(0.0f,1.0f-fabsf(offset)/1.20f);
-        surfaces[i].baseColor[1]+=0.70f*weight;
-        surfaces[i].baseColor[2]+=0.44f*weight;
+        float offset=v->p[0]+0.66f*v->p[2]-0.20f;
+        float weight=fmaxf(0.0f,1.0f-fabsf(offset)/1.68f);
+        weight*=fminf(1.0f,(3.90f-fabsf(v->p[2]))*0.68f);
+        surfaces[i].baseColor[1]+=0.78f*weight;
+        surfaces[i].baseColor[2]+=0.09f*weight;
     }
     return &asset;
 }

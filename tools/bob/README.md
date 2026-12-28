@@ -21,6 +21,20 @@ result with the source in multiple views before authoring an animated model.
 Bob uses Z-up coordinates. Convert to Firestaff's Y-up convention before
 integrating any production mesh.
 
+## PC34 G577 Magnifier
+
+DUNGEON.C G0237:258 assigns icon 193 and aspect 78 to junk subtype 50.
+DUNVIEW.C G0209:1501 selects the 17 × 9 image. The [Magnifier](dm1_magnifier.pipe)
+has a fluted silver handle, an inclined rolled bezel and biconvex glass.
+The angle and hidden side of the mount are inferred. Its lower rim and
+the rounded end of the handle rest on the ground. Only the metal touches
+the floor. The engine tints the three-pixel cyan reflection on the blue
+glass. The lens remains opaque.
+
+```sh
+python3 -B tools/bob/export_dm1_magnifier.py --work-dir .codex-scratch/magnifier --output src/engine/dm1_modern_magnifier_mesh.inc
+```
+
 ## PC34 G571 floor rope
 
 DUNGEON.C G0237:253 links junk subtype 45 to icon 136 and aspect 72.

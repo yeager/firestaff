@@ -938,11 +938,11 @@ int main(void)
    r.assetWidth=variant?17:16;r.assetHeight=variant?9:7;r.sourceMirrored=mirror;
    p.width=r.assetWidth;p.height=r.assetHeight;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,subtype,d);
-   float side=(mirror?1.0f:-1.0f)*(variant?0.5f:1.0f);
+   float side=(mirror?1.0f:-1.0f)*(variant?0.0f:1.0f);
    if(!p.sourceItemMesh||p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3)||
-      p.x!=side*rightX[d]||p.z!=side*rightZ[d]||p.y!=(variant?0.0f:-0.5f)||
+      p.x!=side*rightX[d]||p.z!=side*rightZ[d]||p.y!=(variant?0.42f:-0.5f)||
       p.previousX!=p.x||p.previousY!=p.y||p.previousZ!=p.z||
-      fabsf(p.width-(variant?21.38f:13.32f))>0.02f||fabsf(p.height-(variant?3.17f:3.47f))>0.02f)return 1;
+      fabsf(p.width-(variant?31.55f:13.32f))>0.02f||fabsf(p.height-(variant?5.38f:3.47f))>0.02f)return 1;
    for(int bad=0;bad<6;bad++){
     M11_Dm1FloorItemHostPresentationReceipt invalid=r;
     if(bad==0)invalid.sourceZone=2548;

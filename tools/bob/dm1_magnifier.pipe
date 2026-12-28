@@ -1,11 +1,32 @@
-# G577 Magnifier. A round blue lens and silver frame rest on the floor,
-# with the handle reaching down and left in the original 17 by 9 view.
-_rim = torus(4.05,0.64,segs=32,rings=12) | scale(1,1,1.4) | move(0,0,0.896)
-_grip = tube([(-3.85,0,0.91),(-5.4,0,0.91),(-14.65,0,0.91),(-15.35,0,0.91)],
-              [0.87,0.66,0.91,0.78],segs=12)
-_ferrule = torus(0.82,0.15,segs=12,rings=6) | scale(1,0.94,1)
-    | rotate(0,90,0) | move(-4.9,0,0.97)
-metal = join(_rim,_grip,_ferrule) | rotate(0,0,46) | move(3.35,3.2,0)
-    | mat("silver",color="#9299a8",metallic=0.82,roughness=0.23)
-lens = icosphere(1,2) | scale(3.88,3.88,1.54) | move(3.35,3.2,1.61)
-    | mat("lens",color="#123297",roughness=0.14)
+# PC34 G577, 17 by 9. The handle runs towards the lower left.
+# Raise the rear lip above a level foot to present the glass to the viewer.
+def roundel(r,h,k) = [(r*cos(t),r*sin(t),h+k*r*sin(t))
+    for t in [i*pi/24 for i in range(48)]]
+_socket = loft([roundel(r,h,k) for (r,h,k) in [
+    (3.83,0,0),(4.13,0,0),(4.32,0.12,0),(4.34,0.29,0),
+    (4.22,0.36,0),(4.29,0.50,0),(4.49,2.38,0.393),
+    (4.37,2.55,0.414),(4.54,2.64,0.43),(4.65,2.84,0.445),
+    (4.64,3.16,0.47),(4.36,3.33,0.47),(3.95,3.27,0.47),
+    (3.79,2.96,0.445),(3.80,2.62,0.445),(3.90,2.42,0.397),
+    (3.65,0.36,0),(3.68,0.16,0)]],closed=true)
+# The turned handle widens at both ends. Two pairs of narrow grooves
+# flank the flutes, and the ferrule seats against the silver bezel.
+def section(x,r,h,k) = [(x,(r+k*cos(8*t))*cos(t),h+(r+k*cos(8*t))*sin(t))
+    for t in [i*pi/12 for i in range(24)]]
+_grip = loft([[(-25.49,0,0.95)]]+[section(x+0.26*(x+4.2),r,h,k) for (x,r,h,k) in [
+    (-20.94,0.61,0.95,0),(-20.71,0.89,0.95,0),(-20.41,0.95,0.95,0),
+    (-20.13,0.87,0.95,0),(-19.96,0.73,0.95,0),(-19.82,0.86,0.95,0),
+    (-19.51,0.87,0.95,0),(-19.35,0.74,0.95,0),(-19.16,0.82,0.95,0),
+    (-18.7,0.88,0.98,0.044),(-17.8,0.92,1.01,0.07),(-13.2,0.89,1.08,0.064),
+    (-8.0,0.76,1.18,0.056),(-7.3,0.67,1.19,0.024),(-7.0,0.64,1.2,0),
+    (-6.85,0.78,1.2,0),(-6.48,0.78,1.21,0),(-6.32,0.64,1.22,0),
+    (-6.13,0.76,1.23,0),(-5.84,0.76,1.24,0),(-5.73,0.64,1.25,0),
+    (-5.35,0.68,1.26,0),(-4.75,0.98,1.27,0),(-4.39,1.04,1.28,0),
+    (-4.25,0.95,1.29,0)]]+[[(-4.14,0,1.29)]]) | rotate(0,0,56.0)
+metal = join(_socket,_grip) | mat("silver",color="#cbcbcb",metallic=0.82,roughness=0.26)
+# Keep a convex optical surface on both sides of the setting.
+lens = loft([[(0,0,2.21)],roundel(1.7,2.29,0.445),roundel(3.0,2.48,0.445),
+    roundel(3.89,2.66,0.445),roundel(3.89,2.92,0.445),roundel(3.61,3.04,0.445),
+    roundel(3.18,3.19,0.445),roundel(2.6,3.32,0.445),roundel(2.0,3.42,0.445),
+    roundel(1.32,3.49,0.445),roundel(0.7,3.53,0.445),[(0,0,3.54)]])
+    | mat("lens",color="#1226e4",roughness=0.14)

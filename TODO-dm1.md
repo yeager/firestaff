@@ -36,6 +36,12 @@ the explosions, the alternation with Lord Chaos or the final transition.
 Check alternating foot plants and cloth motion against PC34 views before
 replacing the fixed split stance.
 
+## Modern floor Magnifier
+
+Check an actual mirrored drop of G577 and its surroundings. Map 9
+(18,2,S) retained the original sprite. The controlled projection test
+covers mirroring and clipping. The raised glass has a fixed reflection.
+
 ## Modern floor rope
 
 Check a naturally dropped G571 in a visible 32:9 side lane and in a pile.
