@@ -77,7 +77,7 @@ int main(void)
                     assert(fabsf(bottom - unit * (type == 17 ? floors[pose] : 0)) < 0.0001f);
                     assert(!csb_v22_shared_creature_build(type, direction, attack,
                         vertices, count*8u - 1u, &count));
-                } else if ((type == 1 || type == 8) && attack)
+                } else if ((type == 1 || type == 3 || type == 8) && attack)
                     assert(count != reference_count);
                 else
                     assert(count == reference_count);
@@ -98,14 +98,14 @@ int main(void)
                             reference, capacity, &reference_count));
                     }
                 }
-                if ((type == 1 || type == 8) && !attack)
+                if ((type == 1 || type == 3 || type == 8) && !attack)
                     assert(memcmp(vertices, reference, (size_t)count * 8u * sizeof(float)) == 0);
                 else if (count == reference_count && (direction != 2 || attack))
                     assert(memcmp(vertices, reference, (size_t)count * 8u * sizeof(float)));
                 for (int i = 0; i < count; ++i) {
                     const float *v = vertices + i*8;
                     const float *front = reference + i*8;
-                    if (!attack && type != 1 && type != 4 && type != 8 &&
+                    if (!attack && type != 1 && type != 3 && type != 4 && type != 8 &&
                         type != 16 && type != 17) {
                         /* +Z is model forward. Delta 3 means the creature
                          * faces the viewer's right, delta 1 the left. */
@@ -126,7 +126,7 @@ int main(void)
                 }
             }
         assert(!csb_v22_shared_creature_build(type, 4, 0, vertices, capacity, &count));
-        if (type == 1 || type == 8 || type == 11 || type == 14 || type == 20) {
+        if (type == 1 || type == 3 || type == 8 || type == 11 || type == 14 || type == 20) {
             float front_height = 0, attack_height = 0;
             assert(csb_v22_shared_creature_build(type, 2, 0, reference, capacity, &count));
             for (int i = 0; i < count; ++i)
@@ -135,13 +135,14 @@ int main(void)
             for (int i = 0; i < count; ++i)
                 attack_height = fmaxf(attack_height, vertices[i*8+1]);
             float ratio = attack_height / front_height;
-            float expected = type == 1 ? 67.0f/64.0f :
+            float expected = type == 1 ? 67.0f/64.0f : type == 3 ? 1.0f :
                              type == 8 ? 0.99f/(13.0f*0.9f/82.0f) :
                              type == 11 ? 99.0f/80.0f :
                              type == 14 ? 56.0f/49.0f : 80.0f/26.0f;
-            if (type == 1) {
-                /* C01 has no side or rear. Preserve both G588 and G589
-                 * extents and leave explicit mirroring to the viewport. */
+            if (type == 1 || type == 3) {
+                /* G588/589 and G594/595 have no direction variants.
+                 * The viewport performs explicit mirroring. */
+                const int rows = type == 3 ? 3 : 2;
                 for (int pose = 0; pose < 2; ++pose) {
                     assert(csb_v22_shared_creature_build(type, 2, pose,
                         reference, capacity, &reference_count));
@@ -153,11 +154,21 @@ int main(void)
                         right = fmaxf(right, v[0]);
                         bottom = fminf(bottom, v[1]);
                         top = fmaxf(top, v[1]);
-                        mask |= 1u << ((int)(4*v[3]) + 4*(int)(2*v[4]));
+                        mask |= 1u << ((int)(4*v[3]) + 4*(int)(rows*v[4]));
                     }
-                    assert(mask == 0xff && bottom == 0);
-                    assert(fabsf(top - (pose ? 67 : 64)*0.9f/82) < 0.0001f);
-                    assert(fabsf(right - left - (pose ? 64 : 53)*0.9f/82) < 0.0001f);
+                    if (type == 3) {
+                        /* The brown far wing is absent from G595 and
+                         * its bottom row is clear. Check the set 2 lift. */
+                        assert(mask == (pose ? 0x7ffu : 0xfffu));
+                        assert(fabsf(bottom - pose*0.9f/82) < 0.0001f);
+                        assert(fabsf(top - 61*0.9f/82) < 0.0001f);
+                        assert(fabsf(right - left - (64 - pose)*0.9f/82) < 0.0001f);
+                        assert(top + 0.26f < 1);
+                    } else {
+                        assert(mask == 0xff && bottom == 0);
+                        assert(fabsf(top - (pose ? 67 : 64)*0.9f/82) < 0.0001f);
+                        assert(fabsf(right - left - (pose ? 64 : 53)*0.9f/82) < 0.0001f);
+                    }
                     for (int dir = 0; dir < 4; ++dir) {
                         assert(!csb_v22_shared_creature_build(type, dir, pose,
                             vertices, (size_t)reference_count*8u - 1u, &count));
@@ -295,13 +306,16 @@ int main(void)
                     assert(pixel[c] == (uint8_t)(palette[colors[slot]][c]*(255.0f/63.0f)));
             }
         }
-        if (type == 4 || type == 16 || type == 17) {
+        if (type == 3 || type == 4 || type == 16 || type == 17) {
+            const int eye[] = {9, 10, 0, 8, 11, 15, 7, 6, 13, 12, 5, 3};
             const int hound[] = {0, 12, 8, 11, 1, 15, 3, 15};
             const int ant[] = {9, 10, 0, 14, 8, 15, 3, 5, 12, 13};
             const int muncher[] = {3, 5, 0, 8, 15, 11, 12, 13};
-            const int *colors = type == 4 ? hound : type == 16 ? ant : muncher;
-            int height = type == 16 ? 128 : 192;
-            for (int slot = 0; slot < (type == 16 ? 10 : 8); ++slot) {
+            const int *colors = type == 3 ? eye : type == 4 ? hound :
+                                type == 16 ? ant : muncher;
+            int height = type == 3 || type == 16 ? 128 : 192;
+            int slots = type == 3 ? 12 : type == 16 ? 10 : 8;
+            for (int slot = 0; slot < slots; ++slot) {
                 size_t x = 72 + 144*(slot % 4), y = height/2 + height*(slot / 4);
                 const uint8_t *pixel = texture + (y*576 + x)*4;
                 for (int c = 0; c < 3; ++c)
@@ -416,6 +430,21 @@ int main(void)
         }
     }
     assert(ridges > 10000);
+    assert(!csb_v22_flying_eye_detail(NULL, CSB_V22_SHARED_TEXTURE_BYTES));
+    assert(!csb_v22_flying_eye_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
+    assert(csb_v22_flying_eye_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES));
+    int membrane = 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
+        const uint8_t *p = texture + (y*576 + x)*4;
+        int slot = (y/128)*4 + x/144;
+        if (slot == 3 || slot == 10) {
+            assert(p[2] >= 252 && p[3] > 100);
+            membrane += abs((int)p[0] - 128) > 5;
+        } else if (slot == 5 || slot == 7) {
+            assert(p[0] == 128 && p[1] == 128 && p[2] == 255 && p[3] < 55);
+        }
+    }
+    assert(membrane > 2*128*144*3/4);
     assert(!csb_v22_hellhound_detail(NULL, CSB_V22_SHARED_TEXTURE_BYTES));
     assert(!csb_v22_hellhound_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
     assert(csb_v22_hellhound_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES));

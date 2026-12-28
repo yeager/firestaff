@@ -1,6 +1,7 @@
 #include "csb_v22_shared_creature.h"
 #include "dm1_modern_creature_mesh.h"
 #include "csb_v22_ant_man.inc"
+#include "csb_v22_flying_eye.inc"
 #include "csb_v22_hellhound.inc"
 #include "csb_v22_muncher.inc"
 #include "csb_v22_rive_idle.inc"
@@ -17,7 +18,7 @@ static const struct {
     uint8_t colors[4];
 } shared_creatures[CSB_V22_SHARED_CREATURE_COUNT] = {
     {0, 84, {9,3,0,11}}, {1, 64, {7,6,10,0}},
-    {2, 48, {4,14,0,15}}, {3, 61, {9,8,0,11}},
+    {2, 48, {4,14,0,15}}, {3, 61, {9,10,0,8}},
     {4, 64, {0,12,8,11}}, {6, 60, {6,3,0,7}},
     {7, 43, {1,12,0,13}}, {8, 93, {13,15,0,8}},
     {11, 80, {1,8,0,11}},
@@ -50,6 +51,13 @@ typedef struct {
  * allow the raised hands and open mouth from every direction. */
 static const CSB_SlotMesh slime_devil[] = {
     SLOT_MESH(slime_devil), SLOT_MESH(slime_devil_attack)
+};
+
+/* ReDMCSB DUNVIEW.C G0219:1630 and DEFS.H:2392 select G594-595.
+ * F0115:5321-5346 and DUNGEON.C G0243:682 (0xB225) select a
+ * single frontal view and attack. G595 has one clear bottom row. */
+static const CSB_SlotMesh flying_eye[] = {
+    SLOT_MESH(flying_eye), SLOT_MESH(flying_eye_attack)
 };
 
 /* ReDMCSB DEFS.H:2392 and DUNVIEW.C G0219:1635, F0115:5315-5394
@@ -87,7 +95,7 @@ static const CSB_SlotMesh hellhound[] = {
 static int slot_mesh_build(const CSB_SlotMesh *mesh, int type, int rear, float *vertices,
                            size_t capacity, int *vertex_count)
 {
-    int rows = type == 16 ? 3 : 2;
+    int rows = type == 3 || type == 16 ? 3 : 2;
     size_t faces = mesh->faces;
     if (faces * 3u > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
         capacity < faces * 3u * 8u) return 0;
@@ -104,6 +112,9 @@ static int slot_mesh_build(const CSB_SlotMesh *mesh, int type, int rear, float *
             if (type == 1) {
                 out[3] += v[0] * 0.32f;
                 out[4] += (0.36f - v[1]) * 0.60f;
+            } else if (type == 3) {
+                out[3] += v[0] * 0.32f;
+                out[4] += (0.335f - v[1]) * 0.44f;
             } else if (type == 4) {
                 /* Leave a margin even across the 109-pixel G597 side. */
                 out[3] += v[0] * 0.18f;
@@ -149,8 +160,9 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     int asset = csb_v22_shared_creature_index(type);
     if (asset < 0 || !vertices || !vertex_count || delta < 0 || delta > 3 ||
         (attack != 0 && attack != 1)) return 0;
-    if (type == 1 || type == 8) {
-        const CSB_SlotMesh *model = type == 1 ? slime_devil : rive;
+    if (type == 1 || type == 3 || type == 8) {
+        const CSB_SlotMesh *model = type == 1 ? slime_devil :
+                                    type == 3 ? flying_eye : rive;
         return slot_mesh_build(&model[attack], type, 0, vertices, capacity, vertex_count);
     }
     if (type == 4 || type == 16) {
@@ -355,6 +367,35 @@ int csb_v22_slime_devil_detail(uint8_t *detail, size_t capacity)
     return 1;
 }
 
+/* Infer a reflective cornea and shallow ridges in the red and
+ * brown membranes. G594/595 supply only the indexed colors. */
+int csb_v22_flying_eye_detail(uint8_t *detail, size_t capacity)
+{
+    static const float roughness[] = {
+        0.41f, 0.59f, 0.54f, 0.46f, 0.30f, 0.18f,
+        0.31f, 0.19f, 0.23f, 0.20f, 0.58f, 0.66f
+    };
+    if (!detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
+        int slot = (y/128)*4 + x/144;
+        float nx = 0, ny = 0, rough = roughness[slot];
+        if (slot == 3 || slot == 10) {
+            float u = (x%144)/143.0f, v = (y%128)/127.0f;
+            float fold = sinf(148*u + 7*cosf(13*v + 5*u));
+            nx = 0.13f*fold;
+            ny = 0.08f*fold*sinf(13*v + 5*u);
+            rough += 0.05f*fold;
+        }
+        float inv = 1.0f/sqrtf(nx*nx + ny*ny + 1);
+        size_t i = ((size_t)y * 576 + x)*4;
+        detail[i] = (uint8_t)(128 + 127*nx*inv);
+        detail[i+1] = (uint8_t)(128 + 127*ny*inv);
+        detail[i+2] = (uint8_t)(128 + 127*inv);
+        detail[i+3] = (uint8_t)(255*rough + 0.5f);
+    }
+    return 1;
+}
+
 /* F31 has indexed colors only. Approximate coarse fur with sweeping
  * grooves along the coat and mane. Keep the eyes and fangs smooth. */
 int csb_v22_hellhound_detail(uint8_t *detail, size_t capacity)
@@ -431,20 +472,23 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
         int material = x / 144;
         float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
         float shade;
-        if (type == 1 || type == 4 || type == 8 || type == 16 || type == 17 ||
+        if (type == 1 || type == 3 || type == 4 || type == 8 ||
+            type == 16 || type == 17 ||
             (type == 14 && material == 0)) {
-            /* C16 needs two extra rows for eyes, teeth, wood and
-             * highlights. C01, C04, C08 and C17 use one extra row each. */
+            /* C03 and C16 need two extra rows. C01, C04, C08
+             * and C17 use one extra row each. */
+            static const uint8_t eye_lower[] = {11, 15, 7, 6, 13, 12, 5, 3};
             static const uint8_t slime_lower[] = {9, 5, 12, 3};
             static const uint8_t hound_lower[] = {1, 15, 3, 15};
             static const uint8_t ant_lower[] = {8, 15, 3, 5, 12, 13, 0, 0};
             static const uint8_t rive_lower[] = {11, 12, 0, 8};
             static const uint8_t muncher_lower[] = {15, 11, 12, 13};
-            int row = y / (type == 16 ? 128 : 192);
+            int row = y / (type == 3 || type == 16 ? 128 : 192);
             int color = type == 14 ? vexirk_tie((x - 1.0f) / 141.0f,
                                                 (y - 1.0f) / 381.0f)
                       : !row ? shared_creatures[asset].colors[material]
                       : type == 1 ? slime_lower[material]
+                      : type == 3 ? eye_lower[(row - 1)*4 + material]
                       : type == 4 ? hound_lower[material]
                       : type == 16 ? ant_lower[(row - 1)*4 + material]
                       : type == 8 ? rive_lower[material] : muncher_lower[material];

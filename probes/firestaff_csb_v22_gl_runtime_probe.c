@@ -652,28 +652,60 @@ done:
     return ok;
 }
 
+/* G0243:682 and DEFS.H:1597,1612 assign the Flying Eye a quarter
+ * square. Keep its G0224:1866 flight height and the authored depth
+ * when fitting either wing span to the packed footprint. */
+static int check_flying_eye_placement(float *vertices, int count)
+{
+    CSB_V22_SceneThing group = {0};
+    float depth = 0, fitted_depth = 0, height = 0, fitted_height = 0;
+    group.creature_type = 3;
+    group.active_cells = 0xff;
+    if (csb_v22_scene_needs_quarter_fit(&group)) return 0;
+    group.active_cells = 1;
+    if (!csb_v22_scene_needs_quarter_fit(&group)) return 0;
+    for (int i = 0; i < count; ++i) {
+        height = fmaxf(height, vertices[8*i+1]);
+        depth = fmaxf(depth, fabsf(vertices[8*i+2]));
+    }
+    if (!csb_v22_scene_fit_quarter_copy(vertices, count)) return 0;
+    for (int i = 0; i < count; ++i) {
+        const float *v = vertices + 8*i;
+        if (fabsf(v[0]) > 0.24001f || fabsf(v[2]) > 0.24001f ||
+            v[1] < 0 || v[1] + 0.26f >= 1 ||
+            fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) > 0.0001f) return 0;
+        fitted_height = fmaxf(fitted_height, v[1]);
+        fitted_depth = fmaxf(fitted_depth, fabsf(v[2]));
+    }
+    return fitted_height == height && fabsf(fitted_depth - depth) < 0.00001f;
+}
+
 /* Compare the visible atlas slots at native pixel centres, before lighting.
  * G607 has isolated points. G608 has overlapping translucent-looking veils,
- * so test its silhouette and yellow eyes. For C01, C04, C16 and C17 check the
+ * so test its silhouette and yellow eyes. For other creatures check the
  * silhouette and the complete visible palette of each aspect. */
 static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, int type)
 {
     static const uint8_t slime[] = {7, 6, 10, 0, 9, 5, 12, 3};
+    static const uint8_t eye[] = {9, 10, 0, 8, 11, 15, 7, 6, 13, 12, 5, 3};
     static const uint8_t hound[] = {0, 12, 8, 11, 1, 15, 3, 15};
     static const uint8_t rive[] = {13, 15, 0, 8, 11, 12};
     static const uint8_t ant[] = {9, 10, 0, 14, 8, 15, 3, 5, 12, 13};
     static const uint8_t muncher[] = {3, 5, 0, 8, 15, 11, 12, 13};
-    const uint8_t *slots = type == 1 ? slime : type == 4 ? hound : type == 8 ? rive :
+    const uint8_t *slots = type == 1 ? slime : type == 3 ? eye :
+                           type == 4 ? hound : type == 8 ? rive :
                            type == 16 ? ant : muncher;
-    const size_t slot_count = type == 1 ? sizeof(slime) : type == 4 ? sizeof(hound) :
-                              type == 8 ? sizeof(rive) :
+    const size_t slot_count = type == 1 ? sizeof(slime) : type == 3 ? sizeof(eye) :
+                              type == 4 ? sizeof(hound) : type == 8 ? sizeof(rive) :
                               type == 16 ? sizeof(ant) : sizeof(muncher);
+    const int rows = type == 3 || type == 16 ? 3 : 2;
     /* DUNVIEW.C G0219:1628 uses packed 0x0B for the Slime Devil. */
     const uint8_t clear = type == 1 ? 11 : 4;
     static const struct {
         int type, item, width, height, delta, attack, min_overlap;
     } poses[] = {
         {1, 588, 53, 64, 2, 0, 86}, {1, 589, 64, 67, 2, 1, 84},
+        {3, 594, 64, 61, 2, 0, 81}, {3, 595, 63, 61, 2, 1, 78},
         {4, 596, 62, 64, 2, 0, 77}, {4, 597, 109, 64, 3, 0, 75},
         {4, 598, 64, 64, 0, 0, 68}, {4, 599, 64, 64, 2, 1, 72},
         {8, 607, 64, 13, 2, 0, 100}, {8, 608, 64, 93, 2, 1, 55},
@@ -695,6 +727,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         int delta = poses[pose].delta, count;
         int raw_hits = 0, raw_union = 0, yellow = 0, white = 0;
         unsigned source_colors = 0, mesh_colors = 0;
+        int red = 0, sclera = 0;
         int gold = 0, different = 0, intersection = 0, combined = 0, eyes = 0, dark = 0;
         if (!vertices ||
             !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
@@ -718,7 +751,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                     if (u < 0 || v < 0 || u+v > 1) continue;
                     float z = a[2] + u*(b[2]-a[2]) + v*(c[2]-a[2]);
                     if (z <= nearest) continue;
-                    int slot = (int)(4*a[3]) + 4*(int)((type == 16 ? 3 : 2)*a[4]);
+                    int slot = (int)(4*a[3]) + 4*(int)(rows*a[4]);
                     if (slot < 0 || (size_t)slot >= slot_count) goto done;
                     projected = slots[slot];
                     nearest = z;
@@ -738,6 +771,8 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 eyes += projected == 11 && source == 11;
                 dark += projected == 0 && source == 0;
                 gold += projected == 9 && source == 9;
+                red += projected == 8 && source == 8;
+                sclera += projected == 15 && source == 15;
                 yellow += projected == 11;
                 white += projected == 15;
             }
@@ -749,7 +784,8 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 goto done;
         } else {
             printf("CSB %s G%d: overlap=%d/%d colors=%04x/%04x raw=%d/%d\n",
-                   type == 1 ? "Slime Devil" : type == 4 ? "Hellhound" :
+                   type == 1 ? "Slime Devil" : type == 3 ? "Flying Eye" :
+                   type == 4 ? "Hellhound" :
                    type == 16 ? "Ant Man" : "Muncher",
                    item, intersection, combined,
                    mesh_colors, source_colors, raw_hits, raw_union);
@@ -758,14 +794,19 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
              * Check black and gold at original pixel positions. */
             if (type == 1 && (dark < (attack ? 120 : 50) ||
                               gold < (attack ? 38 : 58))) goto done;
+            /* G595 lowers the eye and raises two red wings.
+             * Check their colors at original pixel positions. */
+            if (type == 3 && (sclera < (attack ? 36 : 45) ||
+                              red < (attack ? 190 : 140))) goto done;
             /* G599 has 196 yellow and 233 white pixels. Both layers
              * of the flame must extend beyond the eyes and fangs. */
             if (item == 599 && (yellow < 130 || white < 150)) goto done;
         }
         if (100*intersection < poses[pose].min_overlap*combined) goto done;
+        if (type == 3 && !check_flying_eye_placement(vertices, count)) goto done;
         ++checked;
     }
-    ok = checked == (type == 1 || type == 8 ? 2 : 4);
+    ok = checked == (type == 1 || type == 3 || type == 8 ? 2 : 4);
 done:
     free(vertices);
     return ok;
@@ -4708,10 +4749,10 @@ int main(int argc, char **argv)
                     changes[pose] += memcmp(first + i,
                         pose == 0 ? second + i : saved + i, 3u) != 0;
             }
-            /* DUNGEON.C G0243:675,691 and DUNVIEW.C F0115:5321-5331.
-             * Neither Slime Devil nor Rive has side or rear graphics.
+            /* DUNGEON.C G0243:675,682,691 and DUNVIEW.C F0115:5321-5331.
+             * C01, C03 and C08 have no side or rear graphics.
              * Direction alone must leave every rendered pixel unchanged. */
-            int direction_failed = types[type] == 1 || types[type] == 8
+            int direction_failed = types[type] == 1 || types[type] == 3 || types[type] == 8
                 ? (changes[1] != 0 || changes[2] != 0)
                 : (changes[1] < 100u || changes[2] < 100);
             if (changes[0] < 100 || direction_failed ||
@@ -5486,40 +5527,46 @@ int main(int argc, char **argv)
         printf("CSB V2.2 original Giant Scorpion: front=%zu side=%zu back=%zu attack=%zu restored=yes\n",
                changed[0], changed[1], changed[2], changed[3]);
     }
-    {
+    for (int which = 0; which < 2; ++which) {
         uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
             &dungeon, 0x100au, NULL, NULL, NULL);
-        CSB_V1_RuntimeActiveGroupState *slime = NULL;
-        static const char *const captures[] = {
-            "FIRESTAFF_CSB_V22_SLIME_CAPTURE", "FIRESTAFF_CSB_V22_SLIME_MIRROR_CAPTURE",
-            "FIRESTAFF_CSB_V22_SLIME_ATTACK_CAPTURE",
-            "FIRESTAFF_CSB_V22_SLIME_ATTACK_MIRROR_CAPTURE"
+        CSB_V1_RuntimeActiveGroupState *actor = NULL;
+        /* ReDMCSB DUNVIEW.C G0219:1628,1630. Both creatures have
+         * a front and an attack with optional explicit reflection. */
+        static const char *const captures[][4] = {
+            {"FIRESTAFF_CSB_V22_SLIME_CAPTURE", "FIRESTAFF_CSB_V22_SLIME_MIRROR_CAPTURE",
+             "FIRESTAFF_CSB_V22_SLIME_ATTACK_CAPTURE",
+             "FIRESTAFF_CSB_V22_SLIME_ATTACK_MIRROR_CAPTURE"},
+            {"FIRESTAFF_CSB_V22_EYE_CAPTURE", "FIRESTAFF_CSB_V22_EYE_MIRROR_CAPTURE",
+             "FIRESTAFF_CSB_V22_EYE_ATTACK_CAPTURE",
+             "FIRESTAFF_CSB_V22_EYE_ATTACK_MIRROR_CAPTURE"}
         };
+        int type = which ? 3 : 1;
         size_t changed[4] = {0};
         int slot, pose;
         if (!record || record[4] != 7u) goto cleanup;
         for (slot = 0; slot < runtime->active_group_state_count; ++slot)
             if (runtime->active_group_state[slot].valid &&
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
-                    0x100au) slime = &runtime->active_group_state[slot];
-        if (!slime || slime->aspect[0] & 0xc0u ||
-            !check_slot_projection(graphics, graphics_size, 1)) goto cleanup;
-        uint8_t old_aspect = slime->aspect[0];
-        record[4] = 1u; /* ReDMCSB DUNVIEW.C G0219:1628 Slime Devil. */
+                    0x100au) actor = &runtime->active_group_state[slot];
+        if (!actor || actor->aspect[0] & 0xc0u ||
+            !check_slot_projection(graphics, graphics_size, type)) goto cleanup;
+        uint8_t old_aspect = actor->aspect[0];
+        record[4] = (uint8_t)type;
         for (pose = 0; pose < 4; ++pose) {
-            slime->aspect[0] = old_aspect | (pose << 6);
+            actor->aspect[0] = old_aspect | (pose << 6);
             if (!csb_v22_gl_viewport_draw(
                     &viewport, profile, runtime, initial_palette,
                     view_projection, first, pixels, WIDTH * 4,
                     &viewport_quads)) goto cleanup;
-            if (!write_capture(getenv(captures[pose]), first)) goto cleanup;
+            if (!write_capture(getenv(captures[which][pose]), first)) goto cleanup;
             /* F0115:5466-5468 applies aspect bit 0x40 to both poses.
              * Compare each reflection against its unflipped partner. */
             if (!(pose & 1)) memcpy(saved, first, pixels);
             for (i = 0; i < pixels; i += 4u)
                 changed[pose] += memcmp(first + i, (pose & 1 ? saved : second) + i, 3u) != 0;
         }
-        slime->aspect[0] = old_aspect;
+        actor->aspect[0] = old_aspect;
         record[4] = 7u;
         if (changed[0] < 100u || changed[1] < 100u ||
             changed[2] < 100u || changed[3] < 100u ||
@@ -5528,7 +5575,8 @@ int main(int argc, char **argv)
                 view_projection, first, pixels, WIDTH * 4,
                 &viewport_quads) ||
             memcmp(first, second, pixels) != 0) goto cleanup;
-        printf("CSB V2.2 Modern Slime Devil: front=%zu attack=%zu flips=%zu/%zu restored=yes\n",
+        printf("CSB V2.2 Modern %s: front=%zu attack=%zu flips=%zu/%zu restored=yes\n",
+               which ? "Flying Eye" : "Slime Devil",
                changed[0], changed[2], changed[1], changed[3]);
     }
     {
@@ -5569,43 +5617,6 @@ int main(int argc, char **argv)
                 &viewport_quads) ||
             memcmp(first, second, pixels) != 0) goto cleanup;
         printf("CSB V2.2 original Giggler: front=%zu side=%zu back=%zu restored=yes\n",
-               changed[0], changed[1], changed[2]);
-    }
-    {
-        uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
-            &dungeon, 0x100au, NULL, NULL, NULL);
-        CSB_V1_RuntimeActiveGroupState *eye = NULL;
-        size_t changed[3] = {0};
-        int slot, pose;
-        if (!record || record[4] != 7u) goto cleanup;
-        for (slot = 0; slot < runtime->active_group_state_count; ++slot)
-            if (runtime->active_group_state[slot].valid &&
-                (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
-                    0x100au) eye = &runtime->active_group_state[slot];
-        if (!eye || eye->aspect[0] & 0xc0u) goto cleanup;
-        record[4] = 3u; /* ReDMCSB DUNVIEW.C G0219:1630 Wizard Eye. */
-        for (pose = 0; pose < 3; ++pose) {
-            eye->aspect[0] = pose == 1 ? 0x80u :
-                             pose == 2 ? 0x40u : 0u;
-            if (!csb_v22_gl_viewport_draw(
-                    &viewport, profile, runtime, initial_palette,
-                    view_projection, first, pixels, WIDTH * 4,
-                    &viewport_quads)) goto cleanup;
-            if (pose == 0 && !write_capture(
-                    getenv("FIRESTAFF_CSB_V22_EYE_CAPTURE"), first))
-                goto cleanup;
-            for (i = 0; i < pixels; i += 4u)
-                changed[pose] += memcmp(first + i, second + i, 3u) != 0;
-        }
-        eye->aspect[0] = 0u;
-        record[4] = 7u;
-        if (changed[0] < 100u || changed[1] < 100u ||
-            changed[2] < 100u || !csb_v22_gl_viewport_draw(
-                &viewport, profile, runtime, initial_palette,
-                view_projection, first, pixels, WIDTH * 4,
-                &viewport_quads) ||
-            memcmp(first, second, pixels) != 0) goto cleanup;
-        printf("CSB V2.2 Modern Wizard Eye: front=%zu attack=%zu mirror=%zu restored=yes\n",
                changed[0], changed[1], changed[2]);
     }
     {

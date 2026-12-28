@@ -4196,13 +4196,12 @@ Verify a live encounter after M11 integration and compare a matching
 original emulator frame. The GPU probe constructs type 2 on a
 Rockpile pose.
 
-## V2.2 live Wizard Eye height verification
+## V2.2 live Flying Eye height verification
 
-The isolated 3D viewport draws original F31 Wizard Eye front/attack
-images with source coordinate set 2. Verify a live encounter after M11
-integration and compare a matching original emulator frame to
-calibrate flying height. The GPU probe constructs type 3 on a
-Rockpile pose.
+Compare the C03 wing span, eye height, map palette and tail clearance
+with matched emulator frames during a natural F31 encounter. MINI map
+4 lists C03, but neither edition had a placed C03 group in the initial
+dungeon or MINI. The original-media probe uses a Rockpile group.
 
 ## V2.2 live Hellhound verification
 

@@ -213,6 +213,7 @@ typedef struct CSB_V22_GLViewportState {
     int rockpile_attack_texture_valid;
     uint64_t rockpile_attack_texture_id;
     uint8_t *slime_devil_detail;
+    uint8_t *flying_eye_detail;
     uint8_t *hellhound_detail;
     uint8_t *ant_man_detail;
     uint8_t *oitu_detail;
@@ -421,6 +422,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->rockpile_attack_rgba);
     free(state->rockpile_detail);
     free(state->slime_devil_detail);
+    free(state->flying_eye_detail);
     free(state->hellhound_detail);
     free(state->ant_man_detail);
     free(state->oitu_detail);
@@ -3711,6 +3713,8 @@ static int prepare_scene_actors(
                     if (!csb_v22_wizard_eye_aspect_for_group_pc34(group,
                         member, &eye_aspect, &mirror)) return -1;
                     attack = eye_aspect == CSB_V22_F31_WIZARD_EYE_ATTACK;
+                    /* G0243:682 has only front and attack. */
+                    delta = 2;
                     break;
                 case 4:
                     if (!csb_v22_pain_rat_aspect_for_group_pc34(group,
@@ -3866,6 +3870,16 @@ static int prepare_scene_actors(
                         return -1;
                     }
                 }
+                if (group->creature_type == 3 && !state->flying_eye_detail) {
+                    state->flying_eye_detail = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
+                    if (!state->flying_eye_detail ||
+                        !csb_v22_flying_eye_detail(state->flying_eye_detail,
+                                             CSB_V22_SHARED_TEXTURE_BYTES)) {
+                        free(state->flying_eye_detail);
+                        state->flying_eye_detail = NULL;
+                        return -1;
+                    }
+                }
                 if (group->creature_type == 4 && !state->hellhound_detail) {
                     state->hellhound_detail = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
                     if (!state->hellhound_detail ||
@@ -3953,6 +3967,10 @@ static int prepare_scene_actors(
                 draws[count].rgba_size = CSB_V22_SHARED_TEXTURE_BYTES;
                 if (group->creature_type == 1) {
                     draws[count].detail_rgba = state->slime_devil_detail;
+                    draws[count].detail_size = CSB_V22_SHARED_TEXTURE_BYTES;
+                }
+                if (group->creature_type == 3) {
+                    draws[count].detail_rgba = state->flying_eye_detail;
                     draws[count].detail_size = CSB_V22_SHARED_TEXTURE_BYTES;
                 }
                 if (group->creature_type == 4) {

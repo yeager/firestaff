@@ -10438,6 +10438,32 @@ side/back; restoring type 7 restores the frame byte for byte. The
 English GPU capture was visually inspected. This verifies isolated
 rendering, not a live Giggler encounter or matched emulator parity.
 
+## CSB C03 Flying Eye and packed wing clearance
+
+ReDMCSB DUNVIEW.C G0219:1630 and G0224:1866 select coordinate set 2.
+F31E/J both decode G594 at 64×61 (pixel FNV-1a 96c2f90a) and G595
+at 63×61 (2f58db72). The CSB Bob model has a single green iris,
+a red near wing, a brown far wing and a tapering tail. In G595 both
+wings turn red, the eye drops below the loop and the lowest row stays
+clear. DM1 retains its Wizard Eye. The active palette supplies color.
+Depth, surface normals and roughness are estimates.
+
+Silhouette intersection over union inside the native frames rose from
+35.9% to 84.6% at rest and from 35.7% to 82.0% in attack. Both projected
+palette index sets match before lighting. The poses have 3,109 and
+2,980 vertices, with 5,918 and 5,688 triangles. Bob reported watertight
+parts without warnings. Repeat exports of C01, C03, C04, C08 and C16
+matched byte for byte. GCC and Clang checked geometry and materials.
+
+DUNGEON.C G0243:682 gives C03 quarter-square size and 0xB225. The
+noncentered copy now fits within 0.48 square, preserving depth and
+height. The centered model retains its original width. F31E/J X11
+and software GL probes checked F0115 reflection in both poses, unchanged
+pixels for direction alone and exact restoration of the C07 frame.
+Both editions passed the wide placement checks. Four F31E captures
+of the substituted pair showed the wings clearing the wall after
+fitting. A natural encounter and exact flying height remain open.
+
 ## V2.2 original F31 Wizard Eye and flying height
 
 ReDMCSB `DUNVIEW.C` G0219:1630 maps creature type 3 to native

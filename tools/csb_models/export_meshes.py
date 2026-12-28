@@ -79,13 +79,13 @@ def export_model(name, height, colors, directory, bob, *, max_faces=1024):
     return points, faces
 
 
-def fitted_actor_mesh(pose, parts, width, height, depth, work_dir, bob):
-    """Fit a full-height F31 pose before computing smooth normals."""
+def fitted_actor_mesh(pose, parts, width, height, depth, work_dir, bob, *, floor=0):
+    """Fit an F31 pose above any transparent bottom rows before computing smooth normals."""
     points, faces = export_model(pose, 1, parts, work_dir, bob,
                                  max_faces=4050)
     axes = list(zip(*points))
     spans = (width, height, depth)
-    origin = (-width / 2, 0, -depth / 2)
+    origin = (-width / 2, floor, -depth / 2)
     lo = [min(axis) for axis in axes]
     scales = [span / (max(axis) - low)
               for axis, low, span in zip(axes, lo, spans)]
