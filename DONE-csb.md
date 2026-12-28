@@ -11494,6 +11494,38 @@ same. Setting the attack bit on group `1072` changed only the front.
 Both close side views still crop parts of the creature at the edge of
 the frame.
 
+## CSB Modern Giant Scorpion G586 rear pose
+
+ReDMCSB `DUNVIEW.C` G0219:1627, F0115:5313-5331,5356-5359,
+`DUNGEON.C` G0243:673 and `DEFS.H` M618:2392 select G586 at delta
+zero even when the attack bit is set. Both F31 editions decode a
+104 by 70 frame with indexed FNV-1a `36151158`. The CSB rear pose
+uses the shared Bob guard mesh and the G584 rest landmarks. The tail
+bends left, both claws extend past the knees and four feet touch
+the floor at two depths.
+
+A second run of `python3 tools/csb_models/export_scorpion_profile.py`
+produced identical tables. A strict Bob check posed all 40 G586
+ranges. After fitting the square the GCC and Clang positions agreed
+within 0.00002 native units. The 2,860 vertices and 5,444 triangles
+form 69 closed components with no boundary or nonmanifold edges.
+A local triangle contact check found no disconnected parts or
+self-intersecting shells. G584, G585 and G587 retained byte-identical
+vertex packets.
+
+Unlit silhouette intersection over union including the painted shadow
+rose from 2676/4062 to 2957/3654. Overlap above the knees at the left
+claw rose from 63 to 189 of 219 source pixels and at the right claw
+from 102 to 201 of 216. Both palette masks were `6a39`. The placement
+of individual colors, floor shadow and moving feet remains approximate.
+
+Shared geometry and original scene checks passed. Default and software
+GL probes on F31E and F31J restored the original Rockpile frame. In
+controlled MINI map 4 views only the rear from (1,21) changed in both
+editions. The rear frame was identical with and without the attack bit
+on group `1072`. These checks did not cover a natural encounter or
+matching emulator frames.
+
 ## CSB Modern Giant Scorpion poses and shell
 
 F31E/J G584..587 decode to 100×84, 105×84, 104×70 and 110×83

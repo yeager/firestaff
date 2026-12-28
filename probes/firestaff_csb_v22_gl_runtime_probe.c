@@ -937,7 +937,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         int type, item, width, height, delta, attack, min_overlap;
     } poses[] = {
         {0, 584, 100, 84, 2, 0, 78}, {0, 585, 105, 84, 3, 0, 83},
-        {0, 586, 104, 70, 0, 0, 64}, {0, 587, 110, 83, 2, 1, 67},
+        {0, 586, 104, 70, 0, 0, 79}, {0, 587, 110, 83, 2, 1, 67},
         {1, 588, 53, 64, 2, 0, 86}, {1, 589, 64, 67, 2, 1, 84},
         {2, 590, 47, 48, 2, 0, 59}, {2, 591, 48, 48, 3, 0, 52},
         {2, 592, 48, 48, 0, 0, 59},
@@ -1050,6 +1050,13 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                     upper_finger += x > 88 && y >= 28 && y < 40;
                     lower_claw += x > 92 && y >= 46 && y < 54;
                 }
+                if (item == 586 && projected != clear && source != clear) {
+                    /* In G586 the tail bends left above the back.
+                     * The pincers reach both edges above the knees. */
+                    arch += x < 46 && y <= 30;
+                    upper_finger += x < 16 && y < 33;
+                    lower_claw += x >= 85 && y < 33;
+                }
                 if (item == 590 || item == 592) {
                     /* Only G590 has black facial marks above row 23.
                      * In G592 all black samples are painted shadow. */
@@ -1133,6 +1140,8 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                                 gold < 390 || yellow_hits < 110 || sclera < 10)) goto done;
             if (item == 585 && (arch < 585 || bulb < 95 ||
                                 upper_finger < 30 || lower_claw < 28)) goto done;
+            if (item == 586 && (arch < 440 || upper_finger < 180 || lower_claw < 190 ||
+                                gold < 370 || yellow_hits < 85)) goto done;
             if (mesh_colors != source_colors || gold < 300 || yellow_hits < 40 ||
                 (delta == 2 && sclera < 4)) goto done;
         } else if (type == 2) {

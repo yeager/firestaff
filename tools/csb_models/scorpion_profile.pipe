@@ -1,7 +1,9 @@
-# CSB G584 (s = 1) and G585 (s = 0) on the shared 00-giant-scorpion.pipe guard pose.
+# CSB G584 (s = 1), G585 (s = 0) and G586 (s = -1) on the shared
+# 00-giant-scorpion.pipe guard pose.
 # Each guide maps two rest landmarks to two posed landmarks and scales
-# the transverse radius. Columns run along +X in front and +Z in profile.
-# Rows run along -Y in both poses. Depth stays unchanged.
+# the transverse radius. Columns run along +X in front, +Z in profile
+# and -X at the rear.
+# Rows run along -Y. Depth stays unchanged.
 
 # G584 has a low, nearly horizontal pincer on the viewer's left.
 # Raise the other pincer and keep the high knees behind it.
@@ -55,6 +57,54 @@ front_ranges = [
     (2179,30), (2254,31), (2329,32), (2395,33), (2461,34), (2527,35),
     (2593,36), (2725,37), (2813,38), (2860,39)]
 
+# G586 uses the same rest landmarks and joint order as G584.
+# Each target gives two points and a radius scale in the 104 by 70
+# rear view. Reverse the column and add 14 rows to align the floors.
+rear_targets = [
+    ((50,33.5), (50.5,57.5), 1.3),  # shield and jaws
+    ((65,44), (77.5,33.5), 1.02),  # thigh right back
+    ((77.5,33.5), (75.5,50.75), 1.06),  # shin
+    ((75.5,50.75), (69,57), 0.82),  # foot
+    ((64.5,44.5), (89,37.75), 1.04),  # thigh right front
+    ((89,37.75), (90.5,60), 0.91),  # shin
+    ((90.5,60), (98.5,68.047), 0.93),  # foot
+    ((66,42), (85.5,37), 0.95),  # thigh right middle
+    ((85.5,37), (85,51.5), 0.87),  # shin
+    ((85,51.5), (96,58), 0.68),  # foot
+    ((61.75,38), (75,34.5), 1.08),  # thigh right rear
+    ((75,34.5), (70.5,51), 0.94),  # shin
+    ((70.5,51), (63,69.452), 0.74),  # foot
+    ((34,44), (24,36), 1.05),  # thigh left back
+    ((24,36), (25.5,48.25), 0.98),  # shin
+    ((25.5,48.25), (31,57), 0.8),  # foot
+    ((36,44), (11,34.75), 1.02),  # thigh left front
+    ((11,34.75), (12,60), 0.79),  # shin
+    ((12,60), (4,68.25), 0.74),  # foot
+    ((36,42), (15,33.5), 1.04),  # thigh left middle
+    ((15,33.5), (15.5,54.25), 0.79),  # shin
+    ((15.5,54.25), (13,63), 0.72),  # foot
+    ((38.5,37.5), (22,34.5), 1.11),  # thigh left rear
+    ((22,34.5), (25,51), 0.8),  # shin
+    ((25,51), (35,69.35), 0.8),  # foot
+    ((65,45), (89,33), 0.71),  # right arm
+    ((34,45), (15.5,32.5), 0.82),  # left arm
+    ((89,33), (101.5,24), 0.95),  # right palm
+    ((101.5,24), (85.5,24.5), 1.09),  # right fixed claw
+    ((15.5,32.5), (4,24), 0.93),  # left palm
+    ((4,24), (14,14), 0.96),  # left fixed claw
+    ((94,26), (85,33.5), 0.67),  # right finger
+    ((7.5,26.5), (13,17), 0.68),  # left finger
+    ((50,44), (51,34), 1.15),  # tail 1
+    ((51,34), (51,19.5), 1.23),  # tail 2
+    ((51,19.5), (46,9.5), 1.43),  # tail 3
+    ((46,9.5), (45,6.5), 1.39),  # tail 4
+    ((45.5,1), (45,6.5), 1.51),  # tail 5 and 6
+    ((45,6.5), (43,28.5), 1.52),  # venom
+    ((43,28.5), (44,38), 1.32)]  # sting
+def back(p) = (102-p[0],14+p[1])
+def rear(g,t) = (g[0],g[1],back(t[0]),back(t[1]),t[2])
+rear_guides = [rear(front_guides[i],rear_targets[i]) for i in range(40)]
+
 # G585 uses the same skeleton turned to the right.
 side_guides = [
     ((16,54), (74,59), (15.4,48.1), (73.66,62.04), 0.986),  # body
@@ -100,9 +150,9 @@ side_ranges = [
     (2659,24), (2725,25), (2813,26), (2860,27)]
 
 s = 0
-centre = 50 if s>0 else 52.5
-guides = front_guides if s>0 else side_guides
-ranges = front_ranges if s>0 else side_ranges
+centre = 52.5 if s==0 else 50
+guides = side_guides if s==0 else (front_guides if s>0 else rear_guides)
+ranges = side_ranges if s==0 else front_ranges
 def sub(a,b) = (a[0]-b[0],a[1]-b[1])
 def sq(d) = d[0]**2+d[1]**2
 def offset(u,e,l,r) = (u[0]+e[0]*l-e[1]*r,u[1]+e[1]*l+e[0]*r)
