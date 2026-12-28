@@ -506,6 +506,30 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 pc += 2
         raise ValueError("SWTCHR service execution budget exceeded")
 
+    def slot_dispatch(self, index, counter_pointer):
+        self.r[4], self.r[5] = index, counter_pointer
+        pc = 0x00207ba0
+        for _ in range(64):
+            if pc >= 0x00207bfe:
+                return pc, self.r[4]
+            op = self.read(pc, 2)
+            high = op >> 8
+            if high in (0x89, 0x8b, 0x8d, 0x8f):
+                taken = self.t if high in (0x89, 0x8d) else not self.t
+                dest = pc + 4 + signed(op & 255, 8)*2 if taken else pc + (
+                    4 if high in (0x8d, 0x8f) else 2)
+                if high in (0x8d, 0x8f):
+                    self.plain(pc + 2)
+                pc = dest
+            elif op >> 12 == 10:
+                dest = pc + 4 + signed(op & 4095, 12)*2
+                self.plain(pc + 2)
+                pc = dest
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR slot dispatch budget exceeded")
+
     def small_tick_helper(self, start, argument, respond):
         self.r[4], self.pr = argument, 0xffffffff
         pc = start
@@ -584,6 +608,15 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                     saved_pr = self.pr
                     self.reset_work_area()
                     self.pr = saved_pr
+                elif native_helpers and dest == 0x00207ba0:
+                    saved_pr, pointer = self.pr, self.r[5]
+                    handler, actual_pointer = self.slot_dispatch(self.r[4], pointer)
+                    self.pr = saved_pr
+                    count = self.read(actual_pointer, 4)
+                    result, new_count = respond(handler, 0, count)
+                    self.calls.append((handler, 0, count, None))
+                    self.write(actual_pointer, 4, new_count)
+                    self.r[0] = result
                 elif is_call and dest in (0x00208572, 0x002032f2, 0x00207b28, 0x00207ba0, 0x00201234):
                     count = self.read(self.r[5], 4) if dest == 0x00207ba0 else None
                     result, new_count = respond(dest, self.r[4], count)
@@ -2149,7 +2182,7 @@ def main():
                 def respond_native(target, arg, count):
                     if target == 0x002032ea:
                         return (0x400 if arg == 0x400 and address < 0x06000000 else 0), count
-                    if target == 0x00207ba0:
+                    if count is not None:
                         return 1, count + 1
                     return 0, count
                 for index in range(10):

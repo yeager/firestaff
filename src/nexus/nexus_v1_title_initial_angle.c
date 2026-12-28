@@ -686,6 +686,26 @@ fail:
     return 0;
 }
 
+int nexus_v1_title_swtchr_slot_dispatch(const uint8_t *source, size_t source_size,
+    const uint8_t *low_ram, size_t low_size, uint32_t index, uint32_t *target)
+{
+    static const uint32_t handlers[] = {
+        0x00207c26u, 0x00207da0u, 0x00207e02u, 0x00207f56u,
+        0x00207fe4u, 0x002080f8u, 0x002083f4u, 0x0020821cu
+    };
+    uint64_t hash = UINT64_C(1469598103934665603);
+    if (!target || index >= 8 || source_size != 38640u || low_size != 0x100000u ||
+        !angle_separate(source, source_size, low_ram, low_size) ||
+        memcmp(low_ram + 0x7ba0, source + 0x7b90, 0x60)) return 0;
+    for (size_t i = 0; i < source_size; ++i) {
+        hash ^= source[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0xdb4e26f74a83c107)) return 0;
+    *target = handlers[index];
+    return 1;
+}
+
 int nexus_v1_title_swtchr_slot_ready(const uint8_t *source, size_t source_size,
     const uint8_t *high_ram, size_t high_size, const uint8_t *low_ram, size_t low_size,
     uint32_t index, uint32_t *result)
@@ -821,6 +841,13 @@ static int angle_swtchr_native_tick_bridge(void *context, const Nexus_V1_SwtchrC
     if (call->target == 0x00207b28u)
         return nexus_v1_title_swtchr_slot_ready(bridge->source, bridge->size,
             high, 0x100000u, low, 0x100000u, call->r4, result);
+    if (call->target == 0x00207ba0u) {
+        uint32_t target;
+        if (!count || !nexus_v1_title_swtchr_slot_dispatch(bridge->source, bridge->size,
+            low, 0x100000u, call->r4, &target)) return 0;
+        const Nexus_V1_SwtchrCall handler = { target, 0, 0, 0 };
+        return bridge->invoke(bridge->context, &handler, NULL, count, high, low, result);
+    }
     if (call->target == 0x00208572u) {
         const Nexus_V1_SwtchrCall status_call = { 0x002032eau, call->r4, 0, 0 };
         if (!bridge->invoke(bridge->context, &status_call, NULL, NULL, high, low, &status)) return 0;

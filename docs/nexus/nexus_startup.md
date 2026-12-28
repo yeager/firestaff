@@ -6734,3 +6734,8 @@ check and implements the 00208572 status-mask test around the delegated
 002032EA status read. The verifier compares all slot indices and the
 composed tick against retail SH-2 execution. Other tick services remain
 host callbacks.
+
+The native tick bridge also resolves the 00207BA0 dispatch to the
+selected handler at 00207C26 through 0020821C. The host receives the
+handler target and mutable source counter. The verifier checks the
+dispatch against the retail branch instructions.

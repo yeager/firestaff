@@ -151,6 +151,10 @@ int nexus_v1_title_swtchr_object_execute(const uint8_t *source, size_t source_si
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     uint32_t destination, Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result);
 
+/* Resolve the 00207BA0 slot dispatch to its source handler. */
+int nexus_v1_title_swtchr_slot_dispatch(const uint8_t *source, size_t source_size,
+    const uint8_t *low_ram, size_t low_size, uint32_t index, uint32_t *target);
+
 /* Test the live SWTCHR slot selected by 00207B28. */
 int nexus_v1_title_swtchr_slot_ready(const uint8_t *source, size_t source_size,
     const uint8_t *high_ram, size_t high_size, const uint8_t *low_ram, size_t low_size,
