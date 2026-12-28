@@ -19148,3 +19148,12 @@ under the documented black-shadow interpretation. Strict checks verified
 four closed volumes per model. The F31E/J floor and fixed-flight tests
 passed with default and software GL and restored the near model exactly.
 Natural throws, oblique views and the shadow interpretation remain open.
+
+## CSB Modern G573 Corbum and Zokathra
+
+GPT-6.3 Astra and Bob revised the slanted crown and shoulders with red
+and gold veins over the dark crust. The two exports match all 240
+G573 samples before lighting. Strict geometry checks verified ten closed
+volumes. F31E/J floor and fixed-flight tests passed on default and
+software GL and restored the near model exactly after the distance cut.
+Natural throws and oblique close views remain open.
