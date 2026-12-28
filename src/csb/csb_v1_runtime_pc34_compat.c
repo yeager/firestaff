@@ -3762,7 +3762,8 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
     const struct DM1_EventQueue_V1 *source_queue,
     const uint16_t *event_indices,
     int event_count,
-    CSB_V1_TimelinePartyHandoffPc34 *handoff);
+    CSB_V1_TimelinePartyHandoffPc34 *handoff,
+    int fuse_sequence);
 static int csb_v1_runtime_pre_dispatch_saved_csbwin_generator_timer(
     CSB_V1_RuntimeProfile *profile,
     uint16_t event_index,
@@ -4178,7 +4179,8 @@ static void csb_v1_runtime_f0338_decrease_torches(CSB_V1_RuntimeProfile *profile
 
 /* F0261 is shared by the normal F0002 loop and F0445's endgame
  * animation. The caller owns the subsequent game-time and time effects. */
-static void csb_v1_runtime_process_timeline_pc34(CSB_V1_RuntimeProfile *profile)
+static void csb_v1_runtime_process_timeline_pc34(
+    CSB_V1_RuntimeProfile *profile, int fuse_sequence)
 {
     struct DM1_TickDispatchResult_V1 all_dispatch;
     CSB_V1_TimelinePartyHandoffPc34 handoff;
@@ -4303,7 +4305,7 @@ static void csb_v1_runtime_process_timeline_pc34(CSB_V1_RuntimeProfile *profile)
             }
             csb_v1_runtime_apply_timeline_dispatch_side_effects(
                 profile, &source_queue_snapshot, source_event_indices,
-                dispatched, &handoff);
+                dispatched, &handoff, fuse_sequence);
 
             /* A supported CSBWin timer successor retains its original TIMER
              * record but must pass through Timer.cpp's heap adjustment before a
@@ -4343,7 +4345,7 @@ static void csb_v1_fire_tick(CSB_V1_RuntimeProfile *profile,
                              CSB_V1_SourcePanelHook_PC34 panel_hook,
                              void *panel_context)
 {
-    csb_v1_runtime_process_timeline_pc34(profile);
+    csb_v1_runtime_process_timeline_pc34(profile, 0);
     /* CSBWin CSBCode.cpp:617 enters ShowCredits when ProcessTimers
      * reports victory. The normal viewport/sound/damage tick does not
      * continue, and game time does not advance. */
@@ -31775,7 +31777,8 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
     const struct DM1_EventQueue_V1 *source_queue,
     const uint16_t *event_indices,
     int event_count,
-    CSB_V1_TimelinePartyHandoffPc34 *handoff)
+    CSB_V1_TimelinePartyHandoffPc34 *handoff,
+    int fuse_sequence)
 {
     int i;
 
@@ -31803,6 +31806,11 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
             csb_v1_runtime_apply_offparty_group_event(profile, record);
             continue;
         }
+        /* ENDGAME.C F0446:805 sets GameWon before F0445. TIMELINE.C
+         * F0261:1907 consumes C24 without unlinking while won. Keep
+         * the terminal runtime flag clear until the fuse owner finishes. */
+        if (fuse_sequence && record->eventType == DM1_EVENT_REMOVE_FLUXCAGE)
+            continue;
         switch (record->eventType) {
         case DM1_EVENT_CORRIDOR:
             csb_v1_runtime_apply_corridor_timeline_record(profile, record);
@@ -47142,7 +47150,7 @@ int csb_v1_runtime_f0446_begin_frame_pc34(CSB_V1_RuntimeProfile *p)
     if (!p || p->game_over || p->victory) return 0;
     if (p->csbwin_body_runtime_summary_valid &&
         p->game_time >= 0x00ffffffu) return 0;
-    csb_v1_runtime_process_timeline_pc34(p);
+    csb_v1_runtime_process_timeline_pc34(p, 1);
     return 1;
 }
 

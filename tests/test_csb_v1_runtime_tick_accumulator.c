@@ -25444,6 +25444,62 @@ static void test_csb_mirror_transfer_invalid_chain(void)
     test_csb_mirror_transfer_cleanup(&fixture);
 }
 
+/* F0446 sets GameWon before F0445 calls F0261. An expired C24
+ * is consumed without unlinking C050 during the sequence, whereas the
+ * same event removes its cage during an ordinary game tick. */
+static int test_original_f0446_fluxcage_expiry(const char *path)
+{
+    CSB_V1_DungeonData d;
+    FILE *media = fopen(path, "rb");
+    int found = 0, failed = 0;
+    if (!media) return 77;
+    fclose(media);
+    memset(&d, 0, sizeof(d));
+    if (csb_v1_dungeon_load_from_file(&d, path) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) {
+        csb_v1_dungeon_free(&d);
+        return 1;
+    }
+    for (int l = 0; l < d.level_count && !found; ++l)
+        for (int x = 1; x + 1 < d.level_widths[l] && !found; ++x)
+            for (int y = 1; y + 1 < d.level_heights[l] && !found; ++y) {
+                if (csb_v1_dungeon_get_raw_square(&d, l, x, y) != 0x20)
+                    continue;
+                found = 1;
+                for (int fuse = 0; fuse < 2; ++fuse) {
+                    CSB_V1_DungeonData copy = d;
+                    CSB_V1_RuntimeProfile p;
+                    int cage, ok;
+                    copy.raw_data = malloc((size_t)d.raw_size);
+                    if (!copy.raw_data) { failed = 1; break; }
+                    memcpy(copy.raw_data, d.raw_data, (size_t)d.raw_size);
+                    csb_v1_runtime_init(&p, NULL);
+                    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+                    p.dungeon_handle = &copy;
+                    p.current_level = l;
+                    ok = csb_v1_runtime_action_fluxcage_f0224_pc34(&p, l, x, y);
+                    cage = csb_v1_dungeon_get_first_thing(&copy, l, x, y);
+                    p.game_time = 100;
+                    if (fuse) {
+                        ok &= csb_v1_runtime_f0446_begin_frame_pc34(&p);
+                        ok &= csb_v1_runtime_f0446_end_frame_pc34(&p);
+                    } else {
+                        (void)csb_v1_runtime_tick_v1(&p);
+                    }
+                    ok &= cage >= 0 && p.timeline_queue.eventCount == 0 &&
+                        (csb_v1_dungeon_get_first_thing(&copy, l, x, y) == cage) == fuse;
+                    if (!ok) failed = 1;
+                    p.dungeon_handle = NULL;
+                    csb_v1_runtime_cleanup(&p);
+                    free(copy.raw_data);
+                }
+                printf("Original F0446 C24 expiry at map %d (%d,%d).\n", l, x, y);
+            }
+    csb_v1_dungeon_free(&d);
+    return !found || failed;
+}
+
 /* F0209 computes F0228 before ignoring a C30 for an attacking group. */
 static int test_original_c30_attack_entry(const char *path)
 {
@@ -30400,6 +30456,8 @@ int main(int argc, char **argv)
         return test_original_c30_cadence(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-c29-cadence") == 0)
         return test_original_c29_recent_move(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0446-fluxcage-expiry") == 0)
+        return test_original_f0446_fluxcage_expiry(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0221") == 0)
         return test_original_f0221_square_types(argv[2]);
     test_csb_mirror_transfer_confirmation();

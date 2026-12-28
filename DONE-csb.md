@@ -20686,3 +20686,16 @@ the edited name, map, position, clock and dungeon size after reopening,
 and checks that the live dungeon remains unchanged. The old MINI-based
 selection failed the Japanese source-world check. This does not establish
 a full utility transfer or campaign completion.
+
+## CSB fuse sequence preserves expired Fluxcages
+
+ReDMCSB ENDGAME.C F0446:805 sets GameWon before its first F0445.
+TIMELINE.C F0261:1907 consumes a C24 without unlinking its C050 while
+GameWon is set. The native fuse owner now supplies that context to
+timeline dispatch without marking the runtime terminal before the last
+frame. Ordinary ticks still expire cages.
+
+Focused F31E/J dungeon tests create a cage on an original corridor and
+dispatch its due C24 in both ordinary and fuse frames. Both editions pass
+with the change and fail against the previous runtime in fuse mode.
+This is a controlled timeline test, not a natural Chaos encounter.
