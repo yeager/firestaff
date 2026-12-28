@@ -1352,9 +1352,7 @@ static void m11_framebuffer_to_rgba_special_resampled(const unsigned char* src,
 static SDL_Renderer *m11_create_linear_renderer(SDL_Window *window)
 {
     const char *requested=getenv("FIRESTAFF_DM1_MODERN_HDR10");
-    if (g_state.backendPreference==1 || !requested || strcmp(requested,"1") ||
-        !SDL_GetBooleanProperty(SDL_GetWindowProperties(window),
-                                SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN,false)) return NULL;
+    if (g_state.backendPreference==1 || !requested || strcmp(requested,"1")) return NULL;
     SDL_PropertiesID props=SDL_CreateProperties();
     if (!props) return NULL;
     SDL_Renderer *renderer=NULL;
@@ -1365,7 +1363,7 @@ static SDL_Renderer *m11_create_linear_renderer(SDL_Window *window)
     SDL_DestroyProperties(props);
     if (renderer) {
         SDL_PropertiesID output=SDL_GetRendererProperties(renderer);
-        if (!m11_hdr_headroom(output) || !m11_hdr_native_fp16(output)) {
+        if (!m11_hdr_keep_renderer(SDL_GetWindowProperties(window),output)) {
             SDL_DestroyRenderer(renderer);
             return NULL;
         }
@@ -1377,10 +1375,9 @@ static float m11_dm1_hdr_headroom(void)
 {
     /* SDL updates these properties after a display change. Recheck at
      * submission as well as composition, even without a window resize. */
-    if (!g_state.initialised || !g_state.dm1_modern_canvas_fit || !g_state.dm1HdrEnabled ||
-        !SDL_GetBooleanProperty(SDL_GetWindowProperties(g_state.window),
-                                SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN,false)) return 0;
-    return m11_hdr_headroom(SDL_GetRendererProperties(g_state.renderer));
+    if (!g_state.initialised || !g_state.dm1_modern_canvas_fit || !g_state.dm1HdrEnabled) return 0;
+    return m11_hdr_headroom(SDL_GetWindowProperties(g_state.window),
+                            SDL_GetRendererProperties(g_state.renderer));
 }
 #endif
 

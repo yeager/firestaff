@@ -1,15 +1,20 @@
 # Modern DM1 HDR display output
 
-Enable HDR for the target monitor in the operating system before
-launching Firestaff. Set `FIRESTAFF_DM1_MODERN_HDR10=1` and choose
+Enable HDR for the target monitor in the operating system. Before
+launching Firestaff, set `FIRESTAFF_DM1_MODERN_HDR10=1` and choose
 Modern DM1 with the automatic renderer. Leave the variable unset
 for the usual SDR output.
 
 ## Display contract
 
-At startup the SDL window must report HDR. The renderer must support
-linear sRGB output and native RGBA16F textures, with finite positive
-SDR white and headroom above 1. SDL documents the linear output path
+The renderer must support linear sRGB output and native RGBA16F
+textures, with finite positive SDR white and headroom of at least 1.
+Direct3D 11, Direct3D 12 and Metal can keep that renderer when the
+first monitor is SDR. Each frame still requires both the window
+and the renderer to report active HDR with render headroom above 1.
+SDL updates the [window properties](https://wiki.libsdl.org/SDL3/SDL_GetWindowProperties)
+when the window moves between HDR and SDR outputs. SDL documents
+the linear output path
 for Direct3D 11, Direct3D 12 and Metal. [SDL renderer creation](https://wiki.libsdl.org/SDL3/SDL_CreateRendererWithProperties)
 and [renderer properties](https://wiki.libsdl.org/SDL3/SDL_GetRendererProperties)
 describe the capabilities and dynamic display values.
@@ -23,12 +28,20 @@ pixels are converted from sRGB at SDR brightness. A relative white of
 texture uses linear sRGB primaries. SDL and the display compositor
 handle the physical output transfer. Firestaff does not generate an
 explicit PQ/BT.2020 swapchain or set HDR10 mastering metadata.
+SDL's [ST 2084 composition](https://wiki.libsdl.org/SDL3/SDL_GPUSwapchainComposition)
+belongs to its GPU API. Firestaff presents through SDL_Renderer.
+The [SDL 3.4.14 Direct3D 11 renderer](https://github.com/libsdl-org/SDL/blob/release-3.4.14/src/render/direct3d11/SDL_render_d3d11.c#L2918-L2922)
+rejects a request for HDR10 output. Encoding the existing linear
+texture with PQ would apply an incorrect transfer.
 
 The upload belongs to one matching canvas. The renderer checks
 headroom again before presenting. Unsupported displays, the software
 backend, missing scene data and failed HDR uploads use the existing
-SDR frame. A session started on an SDR display requires a restart to
-select the HDR renderer. Screenshots remain SDR.
+SDR frame. If linear renderer creation failed, restart on the HDR
+monitor. Other backends still require HDR at startup. In particular,
+[SDL 3.4.14 Vulkan](https://github.com/libsdl-org/SDL/blob/release-3.4.14/src/render/vulkan/SDL_render_vulkan.c#L2193-L2220)
+can select an alternative swapchain surface format if linear output
+is unavailable. Screenshots remain SDR.
 
 ## Progressive output
 
@@ -69,6 +82,12 @@ both grids must agree on visible geometry. The lighting cache tracks
 display headroom and global brightness as well as scene and exposure.
 
 ## Verification
+
+The display test simulates an SDR start followed by HDR activation,
+loss and recovery through separate SDL window and renderer properties.
+It rejects invalid white levels and headroom. The offscreen PC34
+first-Mummy walk with HDR requested used OpenGL SDR fallback. This
+checks the fallback and leaves physical monitor switching unverified.
 
 A controlled PC34 map 8 entry at (22,25,E) followed by three idle
 ticks reached the Vexirk cast. A local probe simulated display

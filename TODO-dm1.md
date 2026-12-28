@@ -1,7 +1,9 @@
 ## Modern HDR display
 
 Verify [HDR output](docs/dm1/DM1_MODERN_HDR_DISPLAY.md) on physical
-Direct3D and Metal displays, including moves between monitors. Measure
+Direct3D and Metal displays, including startup on SDR and moves
+between monitors. Explicit BT.2020/PQ swapchain output and HDR10
+metadata remain open. Check the actual Vulkan surface format. Measure
 4K frame time and memory including the two SDL textures before raising
 the 2848×800 HDR side limit.
 
