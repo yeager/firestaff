@@ -844,6 +844,13 @@ typedef struct M11_CSBRenderedFloorTarget {
     int h;
 } M11_CSBRenderedFloorTarget;
 
+/* Presentation only. F0325 marks statistics dirty before F0292 draws them. */
+typedef struct {
+    int pending, portrait;
+    int16_t displayed, current, maximum, health, mana;
+    unsigned short load;
+} M11_Pc34MovementBar;
+
 typedef struct M11_GameViewState {
     int active;
     int startedFromLauncher;
@@ -2349,7 +2356,7 @@ typedef struct M11_GameViewState {
     M11_CSBRenderedFloorTarget csbFmtownsSourceAlcoveWall;
     int csbAtariCandidatePointerReenabled; /* F0457 resets F0456 candidate arrow */
     unsigned short dm1Pc34F0446ChaosThing; /* F0446 retains the GROUP handle. */
-
+    M11_Pc34MovementBar dm1Pc34MovementBar[CHAMPION_MAX_PARTY];
 } M11_GameViewState;
 
 /* Raw F0712 admission; no semantic token or host shortcut substitutes for

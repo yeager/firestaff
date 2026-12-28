@@ -53,8 +53,10 @@ remains open.
 ## PC34 Hall full-screen RGB
 
 The [PC34 mouse replay](docs/parity/DM1_PC34_DOSBOX_HALL.md) matched
-39 full DOSBox-X frames from the initial Hall pose through Iaido's
-resurrection and the following turn. The inscription at (8,4,S) uses
+45 full DOSBox-X frames from the initial Hall pose through Iaido's
+resurrection, a turn and six steps. The stamina bar retains its last
+drawn value as movement spends stamina between champion redraws.
+The inscription at (8,4,S) uses
 the English PC34 wall crop and placement from M712 and C735.
 All 64,000 pixels matched in each frame. The route starts with native
 party coordinates. The original turn command checks remain separate.

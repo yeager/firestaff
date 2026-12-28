@@ -28180,6 +28180,7 @@ static void m11_discard_transient_dm1_action_effects_after_resume(
     int i;
     int c11Counts[CHAMPION_MAX_PARTY] = {0};
     if (!state) return;
+    memset(state->dm1Pc34MovementBar, 0, sizeof(state->dm1Pc34MovementBar));
     {
         char graphicsMd5[33];
         snprintf(graphicsMd5, sizeof(graphicsMd5), "%s", state->bootAssetMd5);
@@ -36053,6 +36054,9 @@ static void m11_apply_champion_time_effects(M11_GameViewState* state)
     for(int hero=0;hero<CHAMPION_MAX_PARTY;hero++)
         if(beforeFacing[hero]!=state->world.party.champions[hero].direction)m11_c71_refresh_icon(state,hero);
     passes = DM1_V1_Needs_TimeEffectsPassCountForSource(state->world.gameTick, resting, policy);
+    /* CHAMPION.C F0331:2499 dispatches F0293 even at full stamina. */
+    if (passes > 0)
+        memset(state->dm1Pc34MovementBar, 0, sizeof(state->dm1Pc34MovementBar));
     while (passes-- > 0) m11_apply_champion_time_effects_pass(state, policy, resting);
 }
 
@@ -49164,6 +49168,46 @@ static void m11_publish_dm1_v1_movement_outcome(M11_GameViewState* state)
         ? SDL_GetPerformanceCounter() : 0;
 }
 
+/* CLIKMENU.C:248 calls F0325. CHAMPION.C:2048 sets LOAD|STATISTICS,
+ * leaving the previous F0287 pixels on screen until a champion redraw.
+ * Preserve only ordinary movement costs. Other stat changes (including
+ * F0320 damage), equipment load changes and different owners use live bars. */
+static int m11_pc34_movement_bar_matches(const M11_Pc34MovementBar *bar,
+                                         const struct ChampionState_Compat *champ)
+{
+    return bar->pending && champ->present && champ->hp.current > 0 &&
+        champ->portraitIndex == bar->portrait && champ->hp.current == bar->health &&
+        champ->mana.current == bar->mana && champ->load == bar->load &&
+        champ->stamina.current == bar->current && champ->stamina.maximum == bar->maximum;
+}
+
+static void m11_pc34_defer_movement_bar(M11_GameViewState *state,
+                                        const struct PartyState_Compat *before)
+{
+    const struct Dm1V1MovementCommandCoreResultPc34Compat *core =
+        &state->lastDm1V1MovementPipelineResult.core;
+    if (!core->staminaAffectedCount || !m11_dm1_english_input_identity(state))
+        return;
+    for (int i = 0; i < before->championCount && i < CHAMPION_MAX_PARTY; ++i) {
+        const struct ChampionState_Compat *old = &before->champions[i];
+        const struct ChampionState_Compat *now = &state->world.party.champions[i];
+        M11_Pc34MovementBar *bar = &state->dm1Pc34MovementBar[i];
+        if (!(core->staminaAppliedAttributeMask[i] & 0x0100) ||
+            core->staminaCost[i] <= 0 ||
+            old->stamina.current - core->staminaCost[i] != now->stamina.current)
+            continue;
+        if (!m11_pc34_movement_bar_matches(bar, old))
+            bar->displayed = old->stamina.current;
+        bar->pending = 1;
+        bar->portrait = old->portraitIndex;
+        bar->current = now->stamina.current;
+        bar->maximum = old->stamina.maximum;
+        bar->health = old->hp.current;
+        bar->mana = old->mana.current;
+        bar->load = old->load;
+    }
+}
+
 static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
                                             const char* actionLabel,
                                             int elapsedWait) {
@@ -49238,6 +49282,8 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
         m11_publish_dm1_v1_movement_outcome(state);
         return 0;
     }
+
+    m11_pc34_defer_movement_bar(state, &beforeParty);
 
     if (m11_is_dm1_source_kind(state->sourceKind) &&
         state->lastDm1V1MovementPipelineResult.core.stepApplied) {
@@ -96680,6 +96726,8 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
          state->dm1PressingClosedWall))
         return M11_GAME_INPUT_IGNORED;
 
+    /* PANEL.C F0355 redraws the selected champion's statistics. */
+    state->dm1Pc34MovementBar[championIndex].pending = 0;
     sameOpen = state->inventoryPanelActive &&
                m11_inventory_champion_index(state) == championIndex;
     state->mapOverlayActive = 0;
@@ -97824,6 +97872,7 @@ static void m11_clear_dm1_v1_status_bar_receipt_zones(
  * there is no host color mapping or procedural-bar fallback on this route. */
 static int m11_draw_dm1_v1_status_bar_frame_receipt(
     const M11_GameViewState* state,
+    const struct PartyState_Compat *displayParty,
     const Dm1V1ChampionTopRowAssetsReceiptPc34* assets,
     unsigned char* framebuffer,
     int framebufferWidth,
@@ -97857,11 +97906,11 @@ static int m11_draw_dm1_v1_status_bar_frame_receipt(
     memset(&portraitPolicy, 0, sizeof(portraitPolicy));
     memset(&redraw, 0, sizeof(redraw));
     if (!dm1_v1_champion_leader_ownership_handoff_pc34(
-            &state->world.party, &ownershipInput, &ownership) ||
+            displayParty, &ownershipInput, &ownership) ||
         !dm1_v1_champion_portrait_status_redraw_policy_pc34(
-            &state->world.party, &ownership, assets, &portraitPolicy) ||
+            displayParty, &ownership, assets, &portraitPolicy) ||
         !dm1_v1_champion_status_bar_redraw_receipt_pc34(
-            &state->world.party, &portraitPolicy, &redraw)) {
+            displayParty, &portraitPolicy, &redraw)) {
         return 0;
     }
 
@@ -97917,6 +97966,7 @@ static int m11_draw_dm1_v1_status_bar_frame_receipt(
  * to admit them to this M11 frame. */
 static int m11_dm1_v1_top_row_atomic_host_consume(
     const M11_GameViewState* state,
+    const struct PartyState_Compat *displayParty,
     const Dm1V1ChampionTopRowAssetsReceiptPc34* assets,
     unsigned char* framebuffer,
     int framebufferWidth,
@@ -97966,11 +98016,11 @@ static int m11_dm1_v1_top_row_atomic_host_consume(
     memset(&policy, 0, sizeof(policy));
     memset(&redraw, 0, sizeof(redraw));
     if (!dm1_v1_champion_leader_ownership_handoff_pc34(
-            &state->world.party, &ownershipInput, &ownership) ||
+            displayParty, &ownershipInput, &ownership) ||
         !dm1_v1_champion_portrait_status_redraw_policy_pc34(
-            &state->world.party, &ownership, assets, &policy) ||
+            displayParty, &ownership, assets, &policy) ||
         !dm1_v1_champion_status_bar_redraw_receipt_pc34(
-            &state->world.party, &policy, &redraw)) {
+            displayParty, &policy, &redraw)) {
         return 0;
     }
     memset(&commandMaterials, 0, sizeof(commandMaterials));
@@ -98007,7 +98057,7 @@ static int m11_dm1_v1_top_row_atomic_host_consume(
     clearAssets.c028Accepted = 0;
     memset(&clearFrame, 0, sizeof(clearFrame));
     if (!dm1_v1_champion_top_row_atomic_frame_pc34(
-            &state->world.party, &policy, &clearAssets, &statusBars,
+            displayParty, &policy, &clearAssets, &statusBars,
             &clearFrame) || !clearFrame.valid || !clearFrame.clearOnly ||
         !dm1_v1_champion_top_row_atomic_lifecycle_step_pc34(
             &runtime->atomicLifecycle, &clearFrame, &lifecycle) ||
@@ -98031,7 +98081,7 @@ static int m11_dm1_v1_top_row_atomic_host_consume(
 
     memset(&compositionFrame, 0, sizeof(compositionFrame));
     if (!dm1_v1_champion_top_row_atomic_frame_pc34(
-            &state->world.party, &policy, assets, &statusBars,
+            displayParty, &policy, assets, &statusBars,
             &compositionFrame) || !compositionFrame.valid ||
         compositionFrame.clearOnly || !compositionFrame.originalMaterialsPublished ||
         !dm1_v1_champion_top_row_atomic_lifecycle_step_pc34(
@@ -98543,8 +98593,24 @@ static int m11_draw_dm1_v1_top_row_receipt(
             state, framebuffer, framebufferWidth, framebufferHeight);
         return 0;
     }
+    /* All F0287 passes must see the same last drawn values. Keep live
+     * stats intact for F0310, inventory numbers and the next F0331. */
+    struct PartyState_Compat pendingParty;
+    const struct PartyState_Compat *displayParty = &state->world.party;
+    if (m11_dm1_english_input_identity(state)) {
+        for (int i = 0; i < displayParty->championCount && i < CHAMPION_MAX_PARTY; ++i) {
+            const M11_Pc34MovementBar *bar = &state->dm1Pc34MovementBar[i];
+            if (!m11_pc34_movement_bar_matches(bar, &state->world.party.champions[i]))
+                continue;
+            if (displayParty != &pendingParty) {
+                pendingParty = state->world.party;
+                displayParty = &pendingParty;
+            }
+            pendingParty.champions[i].stamina.current = bar->displayed;
+        }
+    }
     if (!dm1_v1_champion_top_row_frame_from_party_pc34(
-            &state->world.party, (int)state->actingChampionOrdinal,
+            displayParty, (int)state->actingChampionOrdinal,
             (int)state->world.magic.event71CountInvisibility,
             &assets.assets, &frame)) {
         m11_debug_dm1_hud_visibility(state, NULL,
@@ -98579,7 +98645,7 @@ static int m11_draw_dm1_v1_top_row_receipt(
     }
 
     if (!m11_dm1_v1_top_row_atomic_host_consume(
-            state, &assets, framebuffer, framebufferWidth, framebufferHeight)) {
+            state, displayParty, &assets, framebuffer, framebufferWidth, framebufferHeight)) {
         m11_debug_dm1_hud_visibility(state, NULL,
             "pc34-top-row-atomic-consume-rejected");
         m11_clear_dm1_v1_top_row_receipt_zones(
@@ -98860,7 +98926,7 @@ static int m11_draw_dm1_v1_top_row_receipt(
     }
 
     statusBarFrameReady = m11_draw_dm1_v1_status_bar_frame_receipt(
-        state, &assets, framebuffer, framebufferWidth, framebufferHeight);
+        state, displayParty, &assets, framebuffer, framebufferWidth, framebufferHeight);
     if (!statusBarFrameReady) {
         m11_debug_dm1_hud_visibility(state, NULL,
             "pc34-top-row-status-bar-frame-rejected");

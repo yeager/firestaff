@@ -66,7 +66,40 @@ static const HallPose route[] = {
     { HALL_MIRROR,       10, 4, 0, "146a4ee3913c440884b3c14110eb933d" },
     { HALL_RESURRECT,    10, 4, 0, "03df88442e82abf6b0c733c64b7d409c" },
     { HALL_TURN_RIGHT,   10, 4, 1, "0cb41c9db50a0e1e5415fb335035b8c9" },
+    { HALL_FORWARD,      11, 4, 1, "b061deec02162102d13ec0ba8d235801" },
+    { HALL_FORWARD,      12, 4, 1, "2470577d324adb6090cffcf108feff69" },
+    { HALL_BACKWARD,     11, 4, 1, "b061deec02162102d13ec0ba8d235801" },
+    { HALL_BACKWARD,     10, 4, 1, "0cb41c9db50a0e1e5415fb335035b8c9" },
+    { HALL_BACKWARD,      9, 4, 1, "796fa035e62e204e483472e064ca5b00" },
+    { HALL_BACKWARD,      8, 4, 1, "e1b29287402540f95faaeb14dc1e7db4" },
 };
+
+/* G0313 samples bound the settled captures to adjacent ticks. Drive the
+ * source clock to the earlier sample and check the actual champion record. */
+enum { MIRROR_STEP = 36 };
+static const struct {
+    unsigned beforeClick, settled;
+    int stamina;
+} iaidoTiming[] = {
+    {217, 221, 650}, {222, 227, 650}, {228, 233, 650},
+    {233, 239, 649}, {240, 244, 648},
+    {280, 284, 649}, {285, 291, 648}, {292, 296, 647}, {297, 303, 646}
+};
+_Static_assert(sizeof(route) / sizeof(route[0]) ==
+               MIRROR_STEP + sizeof(iaidoTiming) / sizeof(iaidoTiming[0]),
+               "every Iaido frame needs timing and stamina");
+
+static int advance_to(unsigned tick)
+{
+    while (view.world.gameTick < tick) {
+        unsigned before = view.world.gameTick;
+        M11_GameView_AdvanceIdleTick(&view);
+        if (view.world.gameTick <= before) break;
+    }
+    if (view.world.gameTick == tick) return 1;
+    fprintf(stderr, "PC34 Hall expected tick %u, got %u\n", tick, view.world.gameTick);
+    return 0;
+}
 
 static int check_pose(size_t step)
 {
@@ -76,7 +109,7 @@ static int check_pose(size_t step)
     char actual[33] = {0};
 
     /* The candidate already occupies the provisional champion slot. */
-    const int iaido = step >= 36;
+    const int iaido = step >= MIRROR_STEP;
     const int candidate = pose->click == HALL_MIRROR;
     if (view.world.party.mapIndex != 0 || view.world.party.mapX != pose->x ||
         view.world.party.mapY != pose->y || view.world.party.direction != pose->direction ||
@@ -88,6 +121,13 @@ static int check_pose(size_t step)
                 step, pose->x, pose->y, pose->direction, view.world.party.mapIndex,
                 view.world.party.mapX, view.world.party.mapY, view.world.party.direction,
                 view.world.party.championCount);
+        return 0;
+    }
+    if (iaido && (view.world.party.champions[0].stamina.maximum != 650 ||
+                  view.world.party.champions[0].stamina.current !=
+                      iaidoTiming[step - MIRROR_STEP].stamina)) {
+        fprintf(stderr, "PC34 Hall step %zu unexpected Iaido stamina %d\n", step,
+                view.world.party.champions[0].stamina.current);
         return 0;
     }
     M11_GameView_Draw(&view, indexed, 320, 200);
@@ -127,6 +167,8 @@ static int replay_clicks(void)
     if (!check_pose(0)) return 0;
     for (size_t step = 1; step < sizeof(route) / sizeof(route[0]); ++step) {
         int x = point[route[step].click][0], y = point[route[step].click][1];
+        if (step >= MIRROR_STEP &&
+            !advance_to(iaidoTiming[step - MIRROR_STEP].beforeClick)) return 0;
         M11_GameInputResult result = M11_GameView_HandlePointerButton(
             &view, x, y, M11_DM1_MOUSE_MASK_LEFT);
         if (result == M11_GAME_INPUT_IGNORED || !drain_click()) {
@@ -134,7 +176,30 @@ static int replay_clicks(void)
             return 0;
         }
         M11_GameView_HandlePointerButtonRelease(&view, x, y, M11_DM1_MOUSE_MASK_LEFT);
-        if (!drain_click() || !check_pose(step)) return 0;
+        if (!drain_click()) return 0;
+        if (step >= MIRROR_STEP &&
+            !advance_to(iaidoTiming[step - MIRROR_STEP].settled)) return 0;
+        if (!check_pose(step)) return 0;
+    }
+    /* Independent F0320 redraw check. The transient damage icon is outside
+     * the matched route. Only the four previously green pixels are checked. */
+    static uint8_t indexed[320 * 200], rgba[320 * 200 * 4];
+    int x = point[HALL_BACKWARD][0], y = point[HALL_BACKWARD][1];
+    if (!advance_to(304) ||
+        M11_GameView_HandlePointerButton(&view, x, y, M11_DM1_MOUSE_MASK_LEFT) ==
+            M11_GAME_INPUT_IGNORED || !drain_click()) return 0;
+    M11_GameView_HandlePointerButtonRelease(&view, x, y, M11_DM1_MOUSE_MASK_LEFT);
+    if (!drain_click() || !advance_to(308) ||
+        view.world.party.champions[0].hp.current != 47 ||
+        view.world.party.champions[0].stamina.current != 645) return 0;
+    M11_GameView_Draw(&view, indexed, 320, 200);
+    if (!M11_Render_ExpandIndexedRGBA(indexed, 320, 200, rgba, 320 * 4)) return 0;
+    for (x = 53; x <= 56; ++x) {
+        const uint8_t gray[] = {73, 73, 73};
+        if (memcmp(rgba + 4 * (2 * 320 + x), gray, sizeof(gray))) {
+            fprintf(stderr, "PC34 Hall stale stamina bar after wall damage\n");
+            return 0;
+        }
     }
     printf("PC34 Hall matched %zu DOSBox-X RGB frames from native entry\n",
            sizeof(route) / sizeof(route[0]));

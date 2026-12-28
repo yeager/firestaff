@@ -13,9 +13,9 @@ the 2848×800 HDR side limit.
 
 ## PC34 Hall input replay
 
-Check stamina and elapsed ticks after recruiting Iaido in the
-[Hall mouse replay](docs/parity/DM1_PC34_DOSBOX_HALL.md). The next
-two forward steps differ from DOS by four stamina bar pixels each.
+Check the damage overlay after backing into the wall at (8,4,E) in
+the [Hall mouse replay](docs/parity/DM1_PC34_DOSBOX_HALL.md).
+Health, stamina and the top row of the stamina bar match at tick 308.
 Entrance timing and cursor motion remain open.
 
 ## PC34 Lord Chaos
