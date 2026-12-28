@@ -18782,3 +18782,16 @@ ordinary junk records and exercises both directions in a controlled party.
 It checks selected and unselected owners and a scroll in the ready hand.
 The previous setter fails the test. This verifies redraw ownership flags
 and slot transitions, not the complete SDL panel raster or natural input.
+
+## CSB Modern invalid GPU timing fallback
+
+The shared panoramic and source-framed presenters now reject unusable
+elapsed-query results. If a driver returns an absolute timestamp or zero,
+the query ring is destroyed and the scene uses a fixed 70 percent scale
+when allocation succeeds. A failed resize retains the actual prior level.
+The independent HDR session retains its wall-time fallback.
+
+The dynamic-scale unit test covers successful and failed fallback state.
+The GL timer test and F31E/J Modern GL probes passed with software GL,
+and M11 built. The unit test does not force a driver error in a live
+shared SDL window.

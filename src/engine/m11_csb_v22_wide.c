@@ -294,6 +294,14 @@ static int adaptive_percent(void)
         return percentages[s_wide.dynamic.level];
     }
     while (csb_v22_gpu_timer_poll(&s_wide.timer,&ms)) {
+        if (!csb_v22_gpu_timer_sample_usable(ms)) {
+            /* Some drivers return absolute timestamps for elapsed queries.
+             * Keep a conservative fixed scale instead of using those values. */
+            csb_v22_gpu_timer_destroy(&s_wide.timer);
+            csb_v22_dynamic_scale_fallback(&s_wide.dynamic,
+                csb_v22_gl_viewport_set_scene_scale(&s_wide.viewport,0.70f));
+            return percentages[s_wide.dynamic.level];
+        }
         int level=csb_v22_dynamic_scale_observe(&s_wide.dynamic,ms);
         if (level>=0) {
             int ok=csb_v22_gl_viewport_set_scene_scale(&s_wide.viewport,

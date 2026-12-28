@@ -74,4 +74,15 @@ static inline void csb_v22_dynamic_scale_commit(
     state->cooldown = 120;
 }
 
+/* Timer failure leaves a fixed scale. Preserve the actual level if the
+ * fallback allocation failed. */
+static inline void csb_v22_dynamic_scale_fallback(
+    CSB_V22_DynamicScale *state, int resized)
+{
+    if (resized) state->level = 2;
+    state->enabled = 0;
+    state->samples = state->cooldown = 0;
+    state->elapsed_ms = 0.0;
+}
+
 #endif

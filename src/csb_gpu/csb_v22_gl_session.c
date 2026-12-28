@@ -540,12 +540,18 @@ unsigned int csb_v22_gl_session_draw_shared(
             if (!csb_v22_gpu_timer_init(&state->shared_timer)) {
                 /* Without a timer, keep the GPU-only presentation path and
                  * use the established fixed 70% scene fallback. */
-                if (csb_v22_gl_viewport_set_scene_scale(&state->viewport, 0.70f))
-                    state->dynamic_scale.level = 2;
-                state->dynamic_scale.enabled = 0;
+                csb_v22_dynamic_scale_fallback(&state->dynamic_scale,
+                    csb_v22_gl_viewport_set_scene_scale(&state->viewport, 0.70f));
             }
         }
         while (csb_v22_gpu_timer_poll(&state->shared_timer, &ms)) {
+            if (!csb_v22_gpu_timer_sample_usable(ms)) {
+                csb_v22_gpu_timer_destroy(&state->shared_timer);
+                if (csb_v22_gl_viewport_set_scene_scale(&state->viewport, 0.70f))
+                    state->dynamic_scale.level = 2;
+                state->dynamic_scale.enabled = 0;
+                break;
+            }
             int level = csb_v22_dynamic_scale_observe(&state->dynamic_scale, ms);
             if (level >= 0) {
                 int resized = csb_v22_gl_viewport_set_scene_scale(&state->viewport,

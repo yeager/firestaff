@@ -5177,3 +5177,6 @@ oblique views against Tsugaru.
 
 Measure static GPU upload savings and byte-comparison cost during
 continuous movement and planar reflection at 4K and 32:9.
+
+Verify the invalid-query fallback with a live shared SDL window on
+drivers that report unusable elapsed times.

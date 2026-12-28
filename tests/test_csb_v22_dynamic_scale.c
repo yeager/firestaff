@@ -18,6 +18,14 @@ int main(void)
     assert(csb_v22_dynamic_scale_initial_level(7680, 2160) == 3);
     assert(csb_v22_dynamic_scale_initial_level(2147483647, 2147483647) == 3);
     csb_v22_dynamic_scale_init(&s, 1);
+    s.level = 1;
+    s.samples = 12;
+    csb_v22_dynamic_scale_fallback(&s, 0);
+    assert(!s.enabled && s.level == 1 && s.samples == 0);
+    csb_v22_dynamic_scale_init(&s, 1);
+    csb_v22_dynamic_scale_fallback(&s, 1);
+    assert(!s.enabled && s.level == 2);
+    csb_v22_dynamic_scale_init(&s, 1);
     assert(csb_v22_dynamic_scale_observe(&s, -1) == -1);
     for (int i = 0; i < 29; ++i)
         assert(csb_v22_dynamic_scale_observe(&s, 25) == -1);
