@@ -12502,7 +12502,7 @@ static int csb_v1_runtime_apply_object_consequences_at_square(
                     ++moved_count;
                     csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
                         profile, dungeon, *inout_thing, target_level, target_x, target_y,
-                        1, same_square ? 1 : -1);
+                        1, -1);
                     if (stop) break;
                     continue;
                 }
@@ -12559,7 +12559,7 @@ static int csb_v1_runtime_apply_object_consequences_at_square(
                 ++moved_count;
                 csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
                     profile, dungeon, target_thing, target_level, target_x, target_y,
-                    1, same_square ? 1 : -1);
+                    1, -1);
                 if (stop) break;
                 continue;
             } else {
@@ -12634,7 +12634,7 @@ static int csb_v1_runtime_apply_object_consequences_at_square(
          * Ordinary objects pass through silently even on audible teleporters. */
             csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
                 profile, dungeon, *inout_thing, *inout_map_index, *inout_map_x,
-                *inout_map_y, 1, same_square ? 1 : -1);
+                *inout_map_y, 1, -1);
         }
         if (self_target) break;
     }
@@ -12668,9 +12668,7 @@ static int csb_v1_runtime_f0267_move_original_object_with_cell(
         csb_v1_dungeon_get_raw_square(
             dungeon, source_level, source_map_x, source_map_y) < 0 ||
         csb_v1_dungeon_get_raw_square(
-            dungeon, destination_level, destination_map_x, destination_map_y) < 0 ||
-        !csb_v1_runtime_square_first_thing_ptr(
-            dungeon, destination_level, destination_map_x, destination_map_y)) {
+            dungeon, destination_level, destination_map_x, destination_map_y) < 0) {
         return 0;
     }
 
@@ -12689,9 +12687,23 @@ static int csb_v1_runtime_f0267_move_original_object_with_cell(
     (void)csb_v1_runtime_resolve_object_transit_chain(
         profile, dungeon, source_map_x, &destination_level,
         &destination_map_x, &destination_map_y, &moved_thing, 0, 0);
-    if (!csb_v1_runtime_square_first_thing_ptr(
-            dungeon, destination_level, destination_map_x, destination_map_y)) {
-        return 0;
+    /* F0163 creates a square-first-thing entry for an empty destination.
+     * Check free capacity before F0276 can publish removal effects.
+     * The insertion helper validates the column offsets on commit. */
+    {
+        int square = csb_v1_dungeon_get_raw_square(
+            dungeon, destination_level, destination_map_x, destination_map_y);
+        if (square < 0) return 0;
+        if (!csb_v1_runtime_square_first_thing_ptr(
+                dungeon, destination_level, destination_map_x, destination_map_y)) {
+            int base = dungeon->square_first_thing_base;
+            int count = dungeon->square_first_thing_count;
+            if ((square & 0x10) || count <= 0 || base < 0 ||
+                base > dungeon->raw_size ||
+                count > (dungeon->raw_size - base) / 2 ||
+                csb_v1_runtime_read_u16(dungeon->raw_data + base + (count - 1) * 2) != 0xffffu)
+                return 0;
+        }
     }
     if (source_level == destination_level && source_map_x == destination_map_x &&
         source_map_y == destination_map_y && moved_thing == thing) {
@@ -12715,9 +12727,12 @@ static int csb_v1_runtime_f0267_move_original_object_with_cell(
                 dungeon, thing, source_level, source_map_x, source_map_y);
             return 0;
         }
+        /* MOVESENS.C F0267:806 passes the same-square result to removal,
+         * but :896 computes the actual party position for final addition.
+         * A self-targeting teleporter may rotate a Thing on this square. */
         if (!csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
                 profile, dungeon, moved_thing, destination_level,
-                destination_map_x, destination_map_y, 1, same_square ? 1 : -1)) return 0;
+                destination_map_x, destination_map_y, 1, -1)) return 0;
     }
     return 1;
 }
@@ -24881,6 +24896,11 @@ static int csb_v1_runtime_cast_light_family_pc34(
         power = (ordinal + 1) << 2;
         ticks = power * power;
         ++staged->csbwin_character_tail_magic_footprints_active;
+        /* MENU.C F0412:1980-1982 increments G0407.Event79Count
+         * immediately. Keep the native party record coherent with the
+         * live CSBWin counter, as for C71 and C73 above. */
+        staged->party_state.Event79CountFootprints =
+            staged->csbwin_character_tail_magic_footprints_active;
         staged->pc34_party_scents.firstScentIndex = staged->pc34_party_scents.count;
         staged->pc34_party_scents.lastScentIndex = ordinal < 3
             ? staged->pc34_party_scents.count : 0;

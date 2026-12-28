@@ -11,7 +11,7 @@ def main():
     parser.add_argument("--work-dir", required=True, type=pathlib.Path)
     parser.add_argument("--output", required=True, type=pathlib.Path)
     parser.add_argument("--model", default="morningstar",
-                        choices=("morningstar", "stone_club", "stone_club_far", "rock", "wood_club", "wood_club_far",
+                        choices=("morningstar", "axe_far", "stone_club", "stone_club_far", "rock", "wood_club", "wood_club_far",
                                  "stick", "stick_far", "throwing_star", "throwing_star_far",
                                  "dart", "dart_far", "flamitt", "crossbow",
                                  "bow", "dagger", "axe", "slayer", "slayer_far",
@@ -34,6 +34,7 @@ def main():
     bread = model in ("bread", "bread_far")
     round_bottle = model in ("round_potion", "round_potion_far")
     script, settings = {
+        "axe_far": ("axe", ["--set", "_distant=1"]),
         "sword_far": ("sword", ["--set", "_distant=1"]),
         "slayer_far": ("slayer", ["--set", "_distant=1"]),
         "arrow_far": ("arrow", ["--set", "_distant=1"]),
@@ -70,7 +71,7 @@ def main():
         materials = {"limb": 0, "grip": 4, "cord": 6, "binding": 3}
     elif model == "dagger":
         materials = {"blade": 0, "wraps": 1, "guard": 2, "grip": 3}
-    elif model == "axe":
+    elif model in ("axe", "axe_far"):
         materials = {"bits": 0, "socket": 4, "ash": 6}
     elif model in ("slayer", "slayer_far"):
         materials = {"shaft": 0, "socket": 1, "head": 2, "vanes": 4, "nock": 6}
@@ -611,20 +612,18 @@ def main():
                             z = abs(p[2]+q[2]+r[2])/3
                             if min(abs(x-z-14), abs(x-z-18)) < 0.45:
                                 band = 5
-                    elif model == "axe":
+                    elif model in ("axe", "axe_far"):
                         ny = cross[1] / math.sqrt(sum(t*t for t in cross))
                         if material == 0:
-                            # Both 16-section crescent lofts use the same
-                            # ordered edge profile. The outer two facets
-                            # form the silver lip and its darker bevel.
-                            section = {index % 16 for index in (a, b, c)}
+                            # The lip is halfway around either symmetric
+                            # section. Retain the bevel and cheek bands
+                            # immediately beside it on both faces.
+                            width = 10 if model == "axe_far" else 16
+                            section = {index % width for index in (a, b, c)}
                             if len(section) == 2:
-                                if 8 in section:
-                                    band = 2
-                                elif section & {7, 9}:
-                                    band = 3
-                                elif section & {6, 10}:
-                                    band = 1
+                                distance = min(abs(j - width//2) for j in section)
+                                if distance < 3:
+                                    band = (2, 3, 1)[distance]
                         elif material == 4:
                             band = 3 if ny > 0.96 else 4 if cross[2] < 0 else 5
                         else:

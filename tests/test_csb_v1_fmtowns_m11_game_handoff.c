@@ -3256,10 +3256,14 @@ static void check_f31_native_spell_casts(M11_GameViewState *view)
                     CHECK(profile->runtime.party_state.FireShieldDefense > 0 &&
                           profile->runtime.party_state.ShieldDefense == shield,
                           "F31 fire shield updates only native fire defense");
-                else if (i == 3)
+                else if (i == 3) {
                     CHECK(profile->runtime.csbwin_character_tail_magic_footprints_active >
                               saved_runtime->csbwin_character_tail_magic_footprints_active,
                           "F31 footprints activates native scent tracking");
+                    CHECK(profile->runtime.party_state.Event79CountFootprints ==
+                              (uint8_t)(saved_runtime->csbwin_character_tail_magic_footprints_active + 1u),
+                          "F31 F0412 increments the native party footprints counter immediately");
+                }
                 else
                     CHECK(profile->runtime.projectiles.count > projectiles,
                           "F31 lightning creates a native projectile");

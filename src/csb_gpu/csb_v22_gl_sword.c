@@ -160,18 +160,30 @@ int csb_v22_sword_textures(const uint8_t palette[16][3], uint8_t *color,
  * DUNVIEW.C G0209:1437 and F0115:4927-4933 add 14 to DEFS.H M612:2391.
  * F31 G512 shows offset silver edges, black cheeks and a wooden haft. */
 #include "csb_v22_axe_mesh.inc"
+#include "csb_v22_axe_far_mesh.inc"
+
+static void weapon_strip_triangle(float *triangle, const SwordPoint *points,
+    int a, int b, int c, int strip);
 
 int csb_v22_axe_build(float *vertices, size_t capacity, int *vertex_count)
 {
     size_t faces = sizeof(axe_faces)/sizeof(axe_faces[0]);
     if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
     for (size_t i = 0; i < faces; ++i) {
-        float *triangle = vertices+i*24u;
-        sword_triangle(triangle, axe_points[axe_faces[i].a],
-                       axe_points[axe_faces[i].b], axe_points[axe_faces[i].c], 0);
-        /* Split each metal-mask band into two 16-texel palette strips. */
-        for (int j = 0; j < 3; ++j)
-            triangle[j*8+3] = 0.125f*axe_faces[i].material + 0.5f*triangle[j*8+3];
+        weapon_strip_triangle(vertices+i*24u, axe_points,
+            axe_faces[i].a, axe_faces[i].b, axe_faces[i].c, axe_faces[i].material);
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_distant_axe_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(axe_far_faces)/sizeof(axe_far_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        weapon_strip_triangle(vertices+i*24u, axe_far_points,
+            axe_far_faces[i].a, axe_far_faces[i].b, axe_far_faces[i].c, axe_far_faces[i].material);
     }
     *vertex_count = (int)(faces*3u);
     return 1;

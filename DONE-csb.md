@@ -16246,3 +16246,63 @@ F31E MINI.DAT test inserts a controlled teleporter before an original
 sensor in memory. It verifies the object reaches the destination without
 consuming the transit sensor and fails on the previous implementation.
 Other projectile impact behavior and full campaign parity remain open.
+
+## CSB self-teleporter arrival sensors
+
+F0267 now evaluates actual party occupancy for destination sensor additions,
+including when a self-targeting teleporter rotates an object in place.
+A controlled F31E original-dungeon test verifies both empty-party and
+occupied-party cases; the former failed before the fix. Natural encounter
+coverage remains open.
+
+
+
+## CSB Footprints counter on cast
+
+MENU.C F0412:1980-1982 increments G0407.Event79CountFootprints
+when casting Footprints. The runtime previously updated its live counter
+without updating the corresponding native party field until expiration.
+Both now change together on each successful cast.
+
+The local F0412 regression checks two overlapping casts and their existing
+expiry behavior. The F31E and F31J original-media spell-cast checks also
+verify the native party field through public rune input. Full handoff parity
+remains open.
+
+
+## CSB G512 Axe and Hardcleave at C14
+
+Both original F31 editions agree on G512 (b92aa55e) and the three
+G460 through G462 projectile graphics. The distant Bob mesh uses
+1,088 triangles instead of 1,988. Each crescent retains 16 sections
+along its length and all four cheek and bevel bands. Both meshes
+agreed at all 1,088 overhead positions. Black denotes both shadow and
+blade faces, so the source comparison excluded 166 black samples.
+Both matched 912 of the remaining 922 positions. Projected silhouettes
+overlapped by at least 97.2% at four angles. The near packet and the
+72 earlier exports on this base were unchanged.
+
+F31E/J passed default and software GL with 180 floor objects. Both
+weapon subtypes drew identical near frames. A local scenario omitted
+the creature draw during projectile measurements. Both floor subtypes
+and all four flight directions submitted 5,964, 3,264 and 5,964 vertices
+at D1, D2 and D1. All near frames returned exactly. The test cell used
+G460 and G462. A separate 160-case source selection test covered G461
+on even map parity. DM1 item rendering passed on CPU and both GL paths.
+
+Median CPU packet time across three runs of 2,000 placements fell from
+3.45 to 1.75 microseconds on the floor and 10.52 to 5.71 in flight.
+These measurements exclude GPU drawing.
+
+## CSB F0267 empty destinations
+
+Object movement now admits an empty destination with a free first-thing
+slot, including after teleporter resolution. The F31E original-dungeon test
+checks direct and teleported placement and rejection when the slot table is
+full. It fails on the previous implementation. Source-slot compaction after
+unlinking the last object remains a separate limitation.
+
+The focused F31 English and Japanese spell checks passed. The unscoped
+handoff executable reported earlier dialog and combat checks failing and
+terminated with a segmentation fault in this local build. Its complete
+handoff coverage remains unverified.

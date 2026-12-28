@@ -742,36 +742,51 @@ int main(void)
     assert(dagger_bands == 15);
     assert(dagger_right-dagger_left > 0.25f && dagger_right-dagger_left < 0.30f);
     assert(dagger_max_z-dagger_min_z > 0.08f && dagger_max_z-dagger_min_z < 0.13f);
-    assert(!csb_v22_axe_build(front, 1, &n));
-    assert(csb_v22_axe_build(front, capacity, &n) && n == 5964);
-    assert(!csb_v22_axe_build(front, (size_t)n*8u-1, &n));
-    unsigned axe_bands = 0;
-    float axe_far = 0, axe_near = 0;
-    float axe_left = 0, axe_right = 0, axe_width = 0;
-    for (int i = 0; i < n; ++i) {
-        const float *v = front+i*8;
-        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
-        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
-        unsigned band = (unsigned)(8*v[3]);
-        axe_bands |= 1u << band;
-        if (band == 2 && v[2] < -0.085f) axe_far = fminf(axe_far, v[0]);
-        if (band == 2 && v[2] > 0.085f) axe_near = fminf(axe_near, v[0]);
-        if (v[0] > 0) assert(band >= 6);
-        axe_left = fminf(axe_left, v[0]);
-        axe_right = fmaxf(axe_right, v[0]);
-        axe_width = fmaxf(axe_width, fabsf(v[2]));
+    int axe_outline[17][64];
+    for (int distant = 0; distant <= 1; ++distant) {
+        int (*build)(float *, size_t, int *) =
+            distant ? csb_v22_distant_axe_build : csb_v22_axe_build;
+        assert(!build(front, 1, &n));
+        assert(build(front, capacity, &n) && n == (distant ? 3264 : 5964));
+        assert(!build(front, (size_t)n*8u-1, &n));
+        unsigned axe_bands = 0, cheeks[2] = {0,0};
+        float axe_far = 0, axe_near = 0;
+        float axe_left = 0, axe_right = 0, axe_width = 0;
+        for (int i = 0; i < n; ++i) {
+            const float *v = front+i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+            unsigned band = (unsigned)(8*v[3]);
+            axe_bands |= 1u << band;
+            if (band < 4) cheeks[v[2] > 0] |= 1u << band;
+            if (band == 2 && v[2] < -0.085f) axe_far = fminf(axe_far, v[0]);
+            if (band == 2 && v[2] > 0.085f) axe_near = fminf(axe_near, v[0]);
+            if (v[0] > 0) assert(band >= 6);
+            axe_left = fminf(axe_left, v[0]);
+            axe_right = fmaxf(axe_right, v[0]);
+            axe_width = fmaxf(axe_width, fabsf(v[2]));
+        }
+        assert(cheeks[0] == 15 && cheeks[1] == 15);
+        assert(axe_bands == 255 && axe_far < -0.17f && axe_near < axe_far-0.07f);
+        assert(fabsf(axe_left + 0.9f*32/82) < 0.00001f);
+        assert(fabsf(axe_right - 0.9f*32/82) < 0.00001f);
+        assert(fabsf(axe_width - 0.9f*8/82) < 0.00001f);
+        /* Both edges and their inner gaps must agree across the G512 grid. */
+        for (int row = 0; row < 17; ++row) {
+            for (int x = 0; x < 64; ++x) {
+                int solid = !!isfinite(item_surface(front, n, x-32, row-8, 8, NULL));
+                if (distant) assert(solid == axe_outline[row][x]);
+                else axe_outline[row][x] = solid;
+            }
+        }
     }
-    assert(axe_bands == 255 && axe_far < -0.17f && axe_near < axe_far-0.07f);
     assert(!csb_v22_axe_textures(palette, color, detail, 1));
     assert(csb_v22_axe_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
     const int axe_indices[] = {0,1,15,13,1,12,5,3};
     for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[axe_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[2*64+3] < detail[6*64+3]);
-    assert(fabsf(axe_left + 0.9f*32/82) < 0.00001f);
-    assert(fabsf(axe_right - 0.9f*32/82) < 0.00001f);
-    assert(fabsf(axe_width - 0.9f*8/82) < 0.00001f);
     int stone_outline[19][63];
     for (int distant = 0; distant <= 1; ++distant) {
         int (*build)(float *, size_t, int *) =
@@ -1240,10 +1255,11 @@ int main(void)
         }
     }
     {
-        const int graphics[] = {511, 516, 512, 511};
+        const int graphics[] = {511, 516, 512, 511, 512};
         const float dx[] = {0, 1, 0, -1}, dz[] = {-1, 0, 1, 0};
-        for (int model = 0; model < 4; ++model) {
-            assert((model == 3 ? csb_v22_distant_sword_build(front, capacity, &n) :
+        for (int model = 0; model < 5; ++model) {
+            assert((model == 4 ? csb_v22_distant_axe_build(front, capacity, &n) :
+                    model == 3 ? csb_v22_distant_sword_build(front, capacity, &n) :
                     model == 0 ? csb_v22_sword_build(front, capacity, &n) :
                     model == 1 ? csb_v22_dagger_build(front, capacity, &n) :
                                  csb_v22_axe_build(front, capacity, &n)));

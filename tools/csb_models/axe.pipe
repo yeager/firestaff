@@ -18,17 +18,23 @@ _near = [(0,-3.7,-5.1,0.09),(0.5,-3.58,-5.7,0.23),(1,-3.2,-6.28,0.37),
 _profile = [(0,0),(0.04,-0.8),(0.12,-1),(0.34,-0.93),(0.64,-0.79),
     (0.72,-0.75),(0.84,-0.52),(0.93,-0.28),(1,0),(0.93,0.28),
     (0.84,0.52),(0.72,0.75),(0.64,0.79),(0.34,0.93),(0.12,1),(0.04,0.8)]
-def section(x,a,b,h) = [(x-32,a+(b-a)*t,1.75+h*v) for (t,v) in _profile]
+# At C14 keep every horn and cutting-edge station on both crescents.
+# The exporter uses this profile order to distinguish the lip and bevel.
+_distant = 0
+_section = [_profile[i] for i in [0,2,5,6,7,8,9,10,11,14]] if _distant else _profile
+def section(x,a,b,h) = [(x-32,a+(b-a)*t,1.75+h*v) for (t,v) in _section]
 def crescent(rows) = loft([section(x,a,b,h) for (x,a,b,h) in rows])
 bits = join(crescent(_far),crescent(_near)) | mat("bits",color="#141414",metallic=0.88)
+_socket_sides = 8 if _distant else 18
 def collar(x,r) = [(x-32,0.05+r*cos(t),1.75+0.97*r*sin(t)) for t in
-    [j*pi/9 for j in range(18)]]
+    [j*pi/(_socket_sides/2) for j in range(_socket_sides)]]
 socket = loft([collar(x,r) for (x,r) in [(6,1.14),(6.3,1.48),(6.7,1.62),
     (7.12,1.61),(7.37,1.5),(9,1.53),(13.8,1.55),(14.6,1.47),
     (15,1.63),(15.53,1.66),(16.21,1.59),(16.94,1.26),(17.36,1.17)]])
     | mat("socket",color="#827f7c",metallic=0.84)
+_haft_sides = 8 if _distant else 16
 def haft(x,r) = [(x,0.41+r*cos(t),1.75+1.14*r*sin(t)) for t in
-    [j*pi/8 for j in range(16)]]
+    [j*pi/(_haft_sides/2) for j in range(_haft_sides)]]
 ash = loft([haft(x,r) for (x,r) in [(-17,0.81),(-15,1),(-13,1.12),
     (-10,1.06),(-7,1.01),(-2,1.03),(5,1.06),(10,1.02),(14,0.93),
     (18,0.95),(22,1.01),(26,1.03),(29,1.05),(30.64,1.17),(31.37,1.15),
