@@ -1803,6 +1803,54 @@ done:
     return ok;
 }
 
+int csb_v1_fmtowns_game_write_loaded_utility_user_save(
+    CSB_V1_BootProfile *profile,
+    const CSB_V1_FmtownsGameHandoffReceipt *game_receipt,
+    const CSB_V1_PartyState *party,
+    const CSB_V1_FmtownsStartupPortraitReceipt *portraits,
+    const char *save_path)
+{
+    CSB_V1_FmtownsUserSaveReceipt receipt;
+    CSB_V1_FmtownsStartupState *source;
+    CSB_V1_BootProfile *private_profile;
+    int saved = 0;
+    if (!profile || !game_receipt || !party || !portraits || !save_path ||
+        !profile->runtime.csbwin_random_seed_valid ||
+        !csb_v1_fmtowns_utility_champion_names_unique(party)) return 0;
+    source = calloc(1u, sizeof(*source));
+    private_profile = calloc(1u, sizeof(*private_profile));
+    if (!source || !private_profile) goto done;
+    *private_profile = *profile;
+    memset(&private_profile->runtime, 0, sizeof(private_profile->runtime));
+    memset(&receipt, 0, sizeof(receipt));
+    /* CEDTINCD.C:109-129 and CEDTINC8.C F7052:72-86, 174-190.
+     * Reopen the selected CSBGAME, not MINI.DAT. Its map, clock, active
+     * groups, timeline and dungeon tail must remain one source GAME. */
+    if (!csb_v1_fmtowns_game_user_save_open(profile, game_receipt, save_path, &receipt) ||
+        !csb_v1_fmtowns_game_load_user_save_state(&receipt, source) ||
+        !csb_v1_fmtowns_game_apply_startup_state_private(source, &private_profile->runtime) ||
+        csb_v1_runtime_set_party_state(&private_profile->runtime, party) != 0)
+        goto done;
+    private_profile->runtime.csbwin_random_seed = profile->runtime.csbwin_random_seed;
+    private_profile->runtime.csbwin_random_seed_valid = 1;
+    saved = csb_v1_fmtowns_game_write_utility_user_save(
+        private_profile, game_receipt, portraits, save_path);
+    if (saved) profile->runtime.csbwin_random_seed = private_profile->runtime.csbwin_random_seed;
+done:
+    if (private_profile) {
+        if (private_profile->runtime.dungeon_handle) {
+            csb_v1_dungeon_free(private_profile->runtime.dungeon_handle);
+            free(private_profile->runtime.dungeon_handle);
+        }
+        free(private_profile);
+    }
+    if (source) {
+        csb_v1_fmtowns_game_startup_state_free(source);
+        free(source);
+    }
+    return saved;
+}
+
 int csb_v1_fmtowns_game_create_user_save_from_startup(
     CSB_V1_BootProfile *profile,
     const CSB_V1_FmtownsGameHandoffReceipt *game_receipt,

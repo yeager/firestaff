@@ -4558,6 +4558,104 @@ static void check_f31_private_startup(M11_GameViewState *view)
 
 /* Focused original-media route. This bypasses unrelated Utility, audio and
  * save-corpus fixtures in the larger handoff test. */
+#ifndef _WIN32
+/* Use a private copy of an authentic F31 save. The source is intentionally
+ * different from MINI.DAT so a template substitution cannot pass. */
+static void check_f31_utility_loaded_world(M11_GameViewState *view,
+                                           CSB_V1_BootProfile *profile)
+{
+    const char *input = getenv("FIRESTAFF_CSB_FMTOWNS_USER_SAVE");
+    char dir[] = "csb-utility-world-XXXXXX", path[256], backup[256], missing[256];
+    CSB_V1_FmtownsUserSaveReceipt receipt;
+    CSB_V1_FmtownsStartupState *before = calloc(1u, sizeof(*before));
+    CSB_V1_FmtownsStartupState *after = calloc(1u, sizeof(*after));
+    CSB_V1_FmtownsStartupPortraitReceipt *portraits = calloc(1u, sizeof(*portraits));
+    CSB_V1_PartyState *party = calloc(1u, sizeof(*party));
+    int created = 0, loaded = 0;
+    if (!before || !after || !portraits || !party || !mkdtemp(dir)) {
+        CHECK(0, "F31 utility source fixture allocation");
+        goto done;
+    }
+    created = 1;
+    snprintf(path, sizeof(path), "%s/CSBGAME.DAT", dir);
+    snprintf(backup, sizeof(backup), "%s/CSBGAME.BAK", dir);
+    snprintf(missing, sizeof(missing), "%s/MISSING.DAT", dir);
+    memset(&receipt, 0, sizeof(receipt));
+    if (input && input[0]) {
+        loaded = copy_file(input, path);
+    } else {
+        /* The original MINI supplies a second, 11-map source world.
+         * Bootstrap only a private test slot when no matching save is
+         * supplied. The Japanese corpus separately exercises a prison save. */
+        CSB_V1_BootProfile *private_profile = calloc(1u, sizeof(*private_profile));
+        if (private_profile) {
+            *private_profile = *profile;
+            memset(&private_profile->runtime, 0, sizeof(private_profile->runtime));
+            loaded = csb_v1_fmtowns_game_load_startup_state(
+                    &view->csbFmtownsGameHandoffReceipt, before) &&
+                csb_v1_fmtowns_game_apply_startup_state_private(
+                    before, &private_profile->runtime);
+            if (loaded) {
+                private_profile->runtime.csbwin_random_seed = profile->runtime.csbwin_random_seed;
+                private_profile->runtime.csbwin_random_seed_valid = 1;
+                loaded = csb_v1_fmtowns_game_create_user_save_from_startup(
+                    private_profile, &view->csbFmtownsGameHandoffReceipt, path);
+            }
+            if (private_profile->runtime.dungeon_handle) {
+                csb_v1_dungeon_free(private_profile->runtime.dungeon_handle);
+                free(private_profile->runtime.dungeon_handle);
+            }
+            free(private_profile);
+            csb_v1_fmtowns_game_startup_state_free(before);
+        }
+    }
+    loaded = loaded && csb_v1_fmtowns_game_user_save_open(profile,
+            &view->csbFmtownsGameHandoffReceipt, path, &receipt) &&
+        csb_v1_fmtowns_game_load_user_save_state(&receipt, before) &&
+        csb_v1_fmtowns_game_load_user_save_portraits(&receipt, portraits) &&
+        before->party.ChampionCount > 0;
+    CHECK(loaded, "F31 utility opens original selected CSBGAME world");
+    if (!loaded) goto done;
+    *party = before->party;
+    snprintf(party->Champions[0].Name, sizeof(party->Champions[0].Name), "%s", "EDITED");
+    CSB_V1_DungeonData *live_dungeon = profile->runtime.dungeon_handle;
+    int live_map = profile->runtime.current_level;
+    int live_x = profile->runtime.party_x, live_y = profile->runtime.party_y;
+    CHECK(csb_v1_fmtowns_game_write_loaded_utility_user_save(
+              profile, &view->csbFmtownsGameHandoffReceipt, party, portraits, path),
+          "F31 F7052 writes the selected source world");
+    memset(&receipt, 0, sizeof(receipt));
+    loaded = csb_v1_fmtowns_game_user_save_open(profile,
+            &view->csbFmtownsGameHandoffReceipt, path, &receipt) &&
+        csb_v1_fmtowns_game_load_user_save_state(&receipt, after);
+    CHECK(loaded && strcmp(after->party.Champions[0].Name, "EDITED") == 0 &&
+          after->party_map_index == before->party_map_index &&
+          after->party.PartyMapX == before->party.PartyMapX &&
+          after->party.PartyMapY == before->party.PartyMapY &&
+          after->party.PartyDirection == before->party.PartyDirection &&
+          after->game_time == before->game_time &&
+          after->dungeon.level_count == before->dungeon.level_count &&
+          after->dungeon.raw_size == before->dungeon.raw_size,
+          "F31 F7052 preserves selected map, clock and dungeon with edited party");
+    CHECK(profile->runtime.dungeon_handle == live_dungeon &&
+          profile->runtime.current_level == live_map &&
+          profile->runtime.party_x == live_x && profile->runtime.party_y == live_y,
+          "F31 F7052 leaves the live game world owned by the game");
+    CHECK(!csb_v1_fmtowns_game_write_loaded_utility_user_save(
+              profile, &view->csbFmtownsGameHandoffReceipt, party, portraits, missing),
+          "F31 utility rejects an absent source slot");
+done:
+    if (created) {
+        remove(path);
+        remove(backup);
+        rmdir(dir);
+    }
+    if (before) csb_v1_fmtowns_game_startup_state_free(before);
+    if (after) csb_v1_fmtowns_game_startup_state_free(after);
+    free(before); free(after); free(portraits); free(party);
+}
+#endif
+
 static int test_f31_new_game_route(void)
 {
     const char *root = getenv("FIRESTAFF_CSB_FMTOWNS_ARCHIVE_DATA_DIR");
@@ -4786,6 +4884,9 @@ static int test_f31_new_game_route(void)
               profile->runtime.party_state.ChampionCount == 1,
               "F31 recruited party crosses the portcullis and enters the stairs");
     }
+#ifndef _WIN32
+    check_f31_utility_loaded_world(view, profile);
+#endif
     ready = test_set_env("FIRESTAFF_QUICKSAVE_PATH",
                          view->csbFmtownsGameHandoffReceipt.startup_mini_path) &&
         M11_GameView_QuickLoad(view);
@@ -7587,10 +7688,8 @@ int main(int argc, char **argv)
             view.csbFmtownsUtilityParty = saved_party;
         }
 #ifndef _WIN32
-        /* C06 F7001 choice GAME must construct its own F7052 transaction
-         * from MINI.DAT, rather than borrowing this test's active C03
-         * runtime.  Keep the new M746 medium in a private directory and
-         * reopen it through F0435 before continuing with the editor tests. */
+        /* F7001/F7052 saves the selected source GAME. Copy its original
+         * medium into a private directory before editing and reopening it. */
         {
             char utility_dir[] = "firestaff-csb-c06-game-XXXXXX";
             char utility_save_path[1024];
@@ -7604,7 +7703,8 @@ int main(int argc, char **argv)
             int created = 0;
             if (mkdtemp(utility_dir) != NULL &&
                 snprintf(utility_save_path, sizeof(utility_save_path),
-                         "%s/CSBGAME.DAT", utility_dir) >= 0) {
+                         "%s/CSBGAME.DAT", utility_dir) >= 0 &&
+                copy_file(user_save_path, utility_save_path)) {
                 CHECK(test_set_env("FIRESTAFF_QUICKSAVE_PATH", utility_save_path),
                       "F31E C06 GAME selects an isolated M746 save medium");
                 result = M11_GameView_HandlePointerButton(
@@ -7616,7 +7716,7 @@ int main(int argc, char **argv)
                 created = result == M11_GAME_INPUT_REDRAW &&
                     strcmp(view.lastOutcome, "GAME SAVED") == 0;
                 CHECK(created,
-                      "F31E C06 GAME runs F7052 against its private MINI.DAT receipt");
+                      "F31E C06 GAME runs F7052 against the selected source world");
                 memset(&utility_save, 0, sizeof(utility_save));
                 CHECK(created && csb_v1_fmtowns_game_user_save_open(
                           (const CSB_V1_BootProfile *)view.csbBootProfile,

@@ -20619,3 +20619,21 @@ recruitment through the first portcullis button and stair handoff.
 It verifies the door opens and the party reaches map 1 (18,4) south.
 The test publishes a source frame before clicking the F0377 zone.
 Natural combat and synchronized emulator timing remain open.
+
+## CSB FM Towns utility saves the selected world
+
+F7001/F7052 saves the selected source GAME. CEDTINCD.C:109-129
+loads the CSB source from CSBGAME, while CEDTINC8.C:174-190 writes its
+global data, active groups, party, events and timeline. The C06 save
+handler previously rebuilt those fields from MINI.DAT even when the
+selected source was a prison save. It now reopens the selected slot in a
+private runtime and applies the edited party and portrait bytes there.
+The live dungeon remains owned by the game. A missing or invalid source
+slot is rejected.
+
+The focused original-media test uses an 11-map MINI-derived private slot
+for F31E and the supplied F31J prison save for the Japanese case. It checks
+the edited name, map, position, clock and dungeon size after reopening,
+and checks that the live dungeon remains unchanged. The old MINI-based
+selection failed the Japanese source-world check. This does not establish
+a full utility transfer or campaign completion.

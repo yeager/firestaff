@@ -598,6 +598,15 @@ int csb_v1_fmtowns_game_load_user_save_portraits(
     const CSB_V1_FmtownsUserSaveReceipt *receipt,
     CSB_V1_FmtownsStartupPortraitReceipt *out_receipt);
 
+/* F7052(C0_GAME_SOURCE) saves the selected CSBGAME world with C06's
+ * edited party and portraits. The live game profile is never replaced. */
+int csb_v1_fmtowns_game_write_loaded_utility_user_save(
+    CSB_V1_BootProfile *profile,
+    const CSB_V1_FmtownsGameHandoffReceipt *game_receipt,
+    const CSB_V1_PartyState *party,
+    const CSB_V1_FmtownsStartupPortraitReceipt *portraits,
+    const char *save_path);
+
 /* F0433/F0435 native F31 write path. The writer starts from the authenticated
  * existing slot, patches only fields owned by the live F31 runtime, rebuilds
  * all five keyed parts and the F7062 header, and replaces the slot atomically.
