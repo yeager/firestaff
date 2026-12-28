@@ -20890,3 +20890,24 @@ creature types. It checks C29 RNG against ordinary Chaos and fuse-time
 non-archenemy controls. Both editions fail on the previous runtime and
 pass with the gate. Natural Chaos encounters and off-map behavior during
 the ending remain unverified.
+
+## CSB bounded F7090 Make New Adventure
+
+ReDMCSB CEDT006.C C13 calls F7086, loads the destination with F7051,
+transfers champions with F7090 and saves it with F7052. F7086 uses
+F7272 criterion 3, which permits CSB prison or DM sources and rejects
+the full CSB game. The native CSB source path now admits the prison
+only. It loads the authenticated original MINI in a private runtime,
+transfers the edited champions and portraits, and publishes the new
+slot with a recovery backup. The live game world remains untouched.
+The native save reader also accepts the authenticated Useless=2 header
+written by F7052 and specified by F7090.
+
+The focused original-media handoff test passes with the Japanese
+prison save and original MINI. It reopens the 11-map destination,
+checks the source name, destination pose and clock, cleared slots,
+restored health and byte-identical backup. A nonempty equipment
+control rejects without changing the source slot. The English
+MINI-derived full-game source is rejected as required by F7086.
+DM import, equipment modifier removal, and an end-to-end interactive
+utility transfer remain open.

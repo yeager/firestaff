@@ -5318,3 +5318,9 @@ The original MINI fixture checks the 512-tick charge boundary and
 palette refresh, including the final charge clearing DoNotDiscard.
 It borrows a real C05 record and controls the hand and charge; natural
 torch depletion and visual comparison during play remain open.
+
+## CSB Make New Adventure follow-up
+
+Implement F7020 modifier removal for equipped source champions and
+verify the complete utility interaction. DM source imports remain
+outside the bounded CSB-prison transfer.

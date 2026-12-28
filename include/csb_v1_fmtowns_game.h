@@ -607,6 +607,16 @@ int csb_v1_fmtowns_game_write_loaded_utility_user_save(
     const CSB_V1_FmtownsStartupPortraitReceipt *portraits,
     const char *save_path);
 
+/* F7051/F7090/F7052: transfer an empty-handed CSB source party
+ * into the authenticated MINI destination and replace the selected slot.
+ * Object modifier removal and DM imports require separate owners. */
+int csb_v1_fmtowns_game_make_new_adventure_pc34(
+    CSB_V1_BootProfile *profile,
+    const CSB_V1_FmtownsGameHandoffReceipt *game_receipt,
+    const CSB_V1_PartyState *party,
+    const CSB_V1_FmtownsStartupPortraitReceipt *portraits,
+    const char *save_path);
+
 /* F0433/F0435 native F31 write path. The writer starts from the authenticated
  * existing slot, patches only fields owned by the live F31 runtime, rebuilds
  * all five keyed parts and the F7062 header, and replaces the slot atomically.

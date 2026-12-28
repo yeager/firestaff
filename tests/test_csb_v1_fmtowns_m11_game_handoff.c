@@ -4641,6 +4641,75 @@ static void check_f31_utility_loaded_world(M11_GameViewState *view,
           profile->runtime.current_level == live_map &&
           profile->runtime.party_x == live_x && profile->runtime.party_y == live_y,
           "F31 F7052 leaves the live game world owned by the game");
+    if (receipt.dungeon_id != 12u) {
+        CHECK(!csb_v1_fmtowns_game_make_new_adventure_pc34(profile,
+            &view->csbFmtownsGameHandoffReceipt, party, portraits, path),
+            "F7086 rejects a full CSB game as a new-adventure source");
+    } else {
+        /* F7051 loads MINI into the destination; F7090 transfers the
+         * selected champions, and F7052 replaces only the selected slot. */
+        {
+            CSB_V1_FmtownsStartupState *mini = calloc(1u, sizeof(*mini));
+            size_t source_size = 0u, rejected_size = 0u;
+            uint8_t *source_bytes = load_file(path, &source_size), *rejected_bytes;
+            uint16_t old_slot = party->Champions[0].Slots[0];
+            int ready = mini && source_bytes && csb_v1_fmtowns_game_load_startup_state(
+                &view->csbFmtownsGameHandoffReceipt, mini);
+            CHECK(ready, "F7090 loads original MINI destination and source slot");
+            if (ready) {
+                party->Champions[0].Slots[0] = 0x1000u;
+                CHECK(!csb_v1_fmtowns_game_make_new_adventure_pc34(profile,
+                    &view->csbFmtownsGameHandoffReceipt, party, portraits, path),
+                    "F7090 rejects equipment without a modifier owner");
+                party->Champions[0].Slots[0] = old_slot;
+                rejected_bytes = load_file(path, &rejected_size);
+                CHECK(rejected_bytes && rejected_size == source_size &&
+                    memcmp(rejected_bytes, source_bytes, source_size) == 0,
+                    "F7090 rejected transfer preserves source slot");
+                free(rejected_bytes);
+                csb_v1_fmtowns_game_startup_state_free(after);
+                CHECK(csb_v1_fmtowns_game_make_new_adventure_pc34(profile,
+                    &view->csbFmtownsGameHandoffReceipt, party, portraits, path),
+                    "F7090 writes new adventure from original MINI");
+                memset(&receipt, 0, sizeof(receipt));
+                loaded = csb_v1_fmtowns_game_user_save_open(profile,
+                    &view->csbFmtownsGameHandoffReceipt, path, &receipt) &&
+                    csb_v1_fmtowns_game_load_user_save_state(&receipt, after);
+                CHECK(loaded && strcmp(after->party.Champions[0].Name, "EDITED") == 0 &&
+                    after->party.ChampionCount == party->ChampionCount &&
+                    after->party_map_index == mini->party_map_index &&
+                    after->party.PartyMapX == mini->party.PartyMapX &&
+                    after->party.PartyMapY == mini->party.PartyMapY &&
+                    after->party.PartyDirection == mini->party.PartyDirection &&
+                    after->game_time == mini->game_time &&
+                    after->dungeon.level_count == mini->dungeon.level_count,
+                    "F7090 transfers champions into original MINI world");
+                {
+                    size_t backup_size = 0u;
+                    uint8_t *backup_bytes = load_file(backup, &backup_size);
+                    CHECK(backup_bytes && backup_size == source_size &&
+                        memcmp(backup_bytes, source_bytes, source_size) == 0,
+                        "F7090 retains the original source as recovery backup");
+                    free(backup_bytes);
+                }
+                if (loaded) {
+                    int empty = 1;
+                    for (int i = 0; i < after->party.ChampionCount; ++i)
+                        for (int j = 0; j < CSB_V1_SLOT_COUNT; ++j)
+                            if (after->party.Champions[i].Slots[j] != 0xffffu) empty = 0;
+                    CHECK(empty && after->party.Champions[0].CurrentHealth ==
+                        after->party.Champions[0].MaximumHealth,
+                        "F7090 clears equipment and restores health");
+                }
+                CHECK(profile->runtime.dungeon_handle == live_dungeon &&
+                    profile->runtime.current_level == live_map &&
+                    profile->runtime.party_x == live_x && profile->runtime.party_y == live_y,
+                    "F7090 leaves the live game world untouched");
+            }
+            free(source_bytes);
+            if (mini) { csb_v1_fmtowns_game_startup_state_free(mini); free(mini); }
+        }
+        }
     CHECK(!csb_v1_fmtowns_game_write_loaded_utility_user_save(
               profile, &view->csbFmtownsGameHandoffReceipt, party, portraits, missing),
           "F31 utility rejects an absent source slot");

@@ -23634,11 +23634,30 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
         !csb_v1_fmtowns_utility_menu_action_at(
             &state->csbFmtownsUtilityMenuReceipt, (int16_t)x, (int16_t)y,
             &hit)) return M11_GAME_INPUT_REDRAW;
-    if (state->csbFmtownsUtilityJapaneseEditorActive &&
-        hit.action == CSB_V1_FMTOWNS_UTILITY_ACTION_MAKE_NEW_ADVENTURE)
-        return M11_GAME_INPUT_REDRAW;
     if (hit.action == CSB_V1_FMTOWNS_UTILITY_ACTION_QUIT) {
         return m11_csb_fmtowns_utility_quit(state);
+    } else if (hit.action == CSB_V1_FMTOWNS_UTILITY_ACTION_MAKE_NEW_ADVENTURE) {
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+        CSB_V1_FmtownsGameHandoffReceipt game;
+        char path[FSP_PATH_MAX];
+        int saved = 0;
+        memset(&game, 0, sizeof(game));
+        /* CEDT006.C C13 calls F7051(destination), F7090 and F7052.
+         * The bounded native path accepts an authenticated, empty-handed
+         * CSB source. Other source types remain outside this transaction. */
+        if (profile && csb_v1_fmtowns_game_handoff_open(profile,
+                state->csbFmtownsUtilityJapaneseActive
+                    ? CSB_FMTOWNS_SWITCH_JAPANESE : CSB_FMTOWNS_SWITCH_ENGLISH,
+                &game) && m11_csb_fmtowns_native_save_path(path, sizeof(path))) {
+            const char *name = strrchr(path, '/');
+            name = name ? name + 1 : path;
+            if (strcmp(name, "CSBGAME.DAT") == 0)
+                saved = csb_v1_fmtowns_game_make_new_adventure_pc34(
+                    profile, &game, &state->csbFmtownsUtilityParty,
+                    &state->csbFmtownsUtilityPortraitReceipt, path);
+        }
+        m11_set_status(state, "CSB FM TOWNS",
+                       saved ? "NEW ADVENTURE SAVED" : "NEW ADVENTURE REJECTED");
     } else if (hit.action == CSB_V1_FMTOWNS_UTILITY_ACTION_REVERT) {
         if (!m11_csb_fmtowns_utility_revert_portrait(state))
             return M11_GAME_INPUT_IGNORED;
@@ -23669,10 +23688,6 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
             return M11_GAME_INPUT_IGNORED;
         }
     }
-    /* New-adventure still requires CEDT006's authentic file/edit
-     * transaction. It remains fail-closed; no synthetic host implementation
-     * is substituted. Revert, undo and the catalog-bound F7002 load above
-     * remain bounded to admitted F31 source records. */
     return M11_GAME_INPUT_REDRAW;
 }
 
