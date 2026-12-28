@@ -4933,3 +4933,7 @@ Review scoring and depth during natural play.
 ## CSB G569 Worm Round review
 
 Review bore depth and folds during natural throws.
+
+## CSB G570 Screamer Slice review
+
+Review thickness and dimples during natural play.

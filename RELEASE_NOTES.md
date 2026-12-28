@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern adds a sculpted Screamer Slice.
 - CSB Modern adds a sculpted Worm Round with an open bore.
 - CSB Modern adds a sculpted cut loaf.
 - CSB Original publishes native recruitment confirmation messages.

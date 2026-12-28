@@ -59,6 +59,16 @@ static void check_food_contour(const float *vertices, int count, int subtype)
         {0,24,-1,-1},{0,24,-1,-1},{0,24,-1,-1},{0,24,-1,-1},{0,24,-1,-1},
         {0,24,-1,-1},{1,23,-1,-1},{2,22,-1,-1},{4,19,-1,-1},{9,15,-1,-1}
     };
+    /* G570 keeps the dark depressions within the green cuticle.
+     * Only the black pixels beyond its outer edge are cast shadow. */
+    static const int slice[24][4] = {
+        {-1,-1,-1,-1},{0,5,-1,-1},{0,9,-1,-1},{0,11,-1,-1},
+        {0,13,-1,-1},{0,14,-1,-1},{0,15,-1,-1},{0,16,-1,-1},
+        {0,17,-1,-1},{0,18,-1,-1},{0,18,-1,-1},{0,19,-1,-1},
+        {0,20,-1,-1},{0,20,-1,-1},{0,20,-1,-1},{0,20,-1,-1},
+        {0,19,-1,-1},{0,18,-1,-1},{2,18,-1,-1},{3,17,-1,-1},
+        {5,16,-1,-1},{6,15,-1,-1},{8,13,-1,-1},{9,11,-1,-1}
+    };
     static const int worm[23][4] = {
         {10,16,-1,-1},{6,20,-1,-1},{4,22,-1,-1},{3,23,-1,-1},
         {2,24,-1,-1},{2,25,-1,-1},{1,25,-1,-1},{1,25,-1,-1},
@@ -76,17 +86,18 @@ static void check_food_contour(const float *vertices, int count, int subtype)
         {27,10,13,14460,15,corn},
         {27,16,12,7128,15,bread},
         {29,15,12,12552,7,cheese},
+        {21,24,10,18816,63,slice},
         {30,23,13,17664,255,worm}
     };
-    assert((subtype >= 29 && subtype <= 32) || subtype == 34);
-    int index = subtype == 34 ? 4 : subtype-29;
+    assert(subtype >= 29 && subtype <= 34);
+    int index = subtype-29;
     int width = cases[index].width, height = cases[index].height;
     int centre = cases[index].centre;
     assert(count == cases[index].vertices);
-    unsigned rows[23] = {0}, bands = 0;
-    int band_count = subtype == 34 ? 8 : 4;
-    int centre_band[23] = {0};
-    float depth[23];
+    unsigned rows[24] = {0}, bands = 0;
+    int band_count = subtype >= 33 ? 8 : 4;
+    int centre_band[24] = {0};
+    float depth[24];
     for (int y = 0; y < height; ++y) depth[y] = -INFINITY;
     for (int i = 0; i < count; i += 3) {
         const float *p = vertices+i*8;
@@ -105,7 +116,7 @@ static void check_food_contour(const float *vertices, int count, int subtype)
             float u = dx*e-dy*d, v = a*dy-b*dx;
             if (u < 0 || v < 0 || u+v > nz) continue;
             rows[y] |= 1u<<x;
-            if (subtype == 34 && x == centre) {
+            if (subtype >= 33 && x == centre) {
                 float z = p[2]+(u*c+v*f)/nz;
                 if (z > depth[y]) {
                     depth[y] = z;
@@ -115,6 +126,10 @@ static void check_food_contour(const float *vertices, int count, int subtype)
         }
     }
     assert(bands == cases[index].bands);
+    if (subtype == 33) {
+        assert(centre_band[8] >= 2 && centre_band[8] <= 4);
+        assert(centre_band[17] == 1);
+    }
     if (subtype == 34) {
         /* C173 cut surface, pale border, recessed channel and red wall. */
         assert(centre_band[2] >= 3 && centre_band[2] <= 5);
@@ -244,7 +259,7 @@ int main(void)
             assert(color[c] == (uint8_t)(palette[expected_index][c]*255.0f/63.0f + 0.5f));
     }
     assert(!csb_v22_shared_gem_build(25, front, capacity, &n));
-    const int food_heights[] = {13,10,16,15,24,23,11,10};
+    const int food_heights[] = {13,10,16,15,23,23,11,10};
     for (int subtype = 29; subtype <= 36; ++subtype) {
         assert(!csb_v22_shared_food_build(subtype, front, 1, &n));
         assert(csb_v22_shared_food_build(subtype, front, capacity, &n));
@@ -257,7 +272,7 @@ int main(void)
             height = fmaxf(height, v[1]);
         }
         assert(fabsf(height - 0.9f*food_heights[subtype-29]/82.0f) < 0.00001f);
-        if (subtype <= 32 || subtype == 34) {
+        if (subtype <= 34) {
             check_food_contour(front, n, subtype);
             assert(!csb_v22_shared_food_build(subtype, front, (size_t)n*8u-1, &n));
         }

@@ -19,7 +19,7 @@ def main():
                                  "rabbit_foot", "rope", "dawn_mirror", "moonstone", "pendant",
                                  "magical_box", "ashes", "bones", "corbum", "amulet", "key",
                                  "coin_stamp", "waterskin_strap", "flask_stop", "corn_husk",
-                                 "cheese_wax", "apple_stem", "bread", "worm_round"))
+                                 "cheese_wax", "apple_stem", "bread", "worm_round", "screamer_slice"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -104,6 +104,8 @@ def main():
         materials = {"core": 0, "rays": 4}
     elif model == "key":
         materials = {"blade": 0}
+    elif model == "screamer_slice":
+        materials = {"slice_body": 0}
     elif model == "worm_round":
         materials = {"rounds": 0}
     elif model == "bread":
@@ -139,10 +141,10 @@ def main():
             indices = [int(f.split("/")[0])-1 for f in fields[1:]]
             if len(indices) < 3 or min(indices) < 0 or max(indices) >= len(vertices):
                 raise ValueError("Invalid face")
-            cap = model == "bread" and len(indices) > 4
+            cap = model in ("bread", "screamer_slice") and len(indices) > 4
             if cap:
-                # The overhanging crust makes the two end outlines concave.
-                # Fan out from an interior point and verify its visibility.
+                # Fan out from an interior point and verify the winding
+                # even where the food profile is concave.
                 centre = tuple(sum(vertices[j][k] for j in indices)/len(indices)
                                for k in range(3))
                 indices = [len(vertices), *indices, indices[0]]
@@ -154,11 +156,32 @@ def main():
                 v = [r[k]-p[k] for k in range(3)]
                 cross = (u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2],
                          u[0]*v[1]-u[1]*v[0])
-                if cap and cross[2]*p[2] <= 0:
+                if cap and model == "bread" and cross[2]*p[2] <= 0:
                     raise ValueError("Reversed bread cap")
+                if cap and model == "screamer_slice" and cross[1]*(p[1]-11.5) <= 0:
+                    raise ValueError("Reversed slice cap")
                 if sum(t*t for t in cross) > 1e-12:
                     band = material
-                    if model == "worm_round":
+                    if model == "screamer_slice":
+                        # G570 has a pale cut face, a blue boundary and
+                        # irregular green skin with four dark depressions.
+                        t = (indices[0] % 64 + 0.5)*math.pi/32
+                        x = (p[0]+q[0]+r[0])/3+10
+                        y = 23.5-(p[1]+q[1]+r[1])/3
+                        if cap:
+                            band = 1
+                        elif math.cos(t) < 0:
+                            seam = 0.31+0.12*math.cos(1.63*y+0.65*x)
+                            band = int(-math.cos(t) < seam or y > 21.8 or y < 1.65)
+                        else:
+                            dist = min((x-a0)**2+(y-b0)**2 for a0,b0 in
+                                       ((8,4),(12,9),(13,16),(18.42,13)))
+                            fleck = math.sin(2.74*x+0.73*y)*math.cos(2.61*y-0.42*x)
+                            if dist < (0.53 if x > 17 else 0.31):
+                                band = 5
+                            else:
+                                band = 4 if fleck < -0.61 else 3 if fleck > 0.17 else 2
+                    elif model == "worm_round":
                         # Closed 46-point cross section in worm_round.pipe.
                         # Keep the bore, rim and exposed folds distinct.
                         row = indices[0] % 46
@@ -506,24 +529,25 @@ def main():
                         elif ny < 0.45 or math.sin(3*z+0.65*math.sin(0.55*x)) < 0:
                             band = 1
                     triangles.append((a, b, c, band))
-    if model in ("bread", "worm_round") and vertices:
-        # Set the food on the floor at its G524 or G569 native height.
+    food_heights = {"bread": 16, "worm_round": 23, "screamer_slice": 23}
+    if model in food_heights and vertices:
+        # G570 has 24 rows but its uppermost row contains only shadow.
         low, high = min(p[1] for p in vertices), max(p[1] for p in vertices)
         if high <= low:
             raise ValueError("Flat food geometry")
-        height = 23 if model == "worm_round" else 16
+        height = food_heights[model]
         vertices = [(x, (y-low)*height/(high-low), z) for x, y, z in vertices]
     # Food uses the extended actor packet.
-    budget = 24300 if model in ("bread", "worm_round") else 6144
+    budget = 24300 if model in food_heights else 6144
     if not vertices or not triangles or len(vertices) > 65535 or len(triangles)*3 > budget:
         raise ValueError("Model exceeds runtime budget")
     item_models = ("corbum", "amulet", "key", "coin_stamp", "waterskin_strap",
-                   "flask_stop", "corn_husk", "cheese_wax", "apple_stem", "bread", "worm_round")
+                   "flask_stop", "corn_husk", "cheese_wax", "apple_stem", *food_heights)
     point_type = "Point" if model in item_models else "SwordPoint"
     lines = ["/* Generated by tools/csb_models/export_morningstar.py. */",
              f"static const {point_type} {model}_points[] = {{"]
     lines += ["    {%0.7ff,%0.7ff,%0.7ff}," % p for p in vertices]
-    face_type = ("FoodFace" if model in ("bread", "worm_round") else
+    face_type = ("FoodFace" if model in food_heights else
                  "struct { unsigned short a,b,c; unsigned char material; }")
     lines += ["};", f"static const {face_type}",
               f"{model}_faces[] = {{"]

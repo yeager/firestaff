@@ -10,21 +10,35 @@ typedef struct { float x, y, z; } Point;
 typedef struct { unsigned short a, b, c; unsigned char material; } FoodFace;
 #include "csb_v22_bread_mesh.inc"
 #include "csb_v22_worm_round_mesh.inc"
+#include "csb_v22_screamer_slice_mesh.inc"
 
 /* ReDMCSB DUNGEON.C G0237:239 and DUNVIEW.C G0209:1449,
  * F0115:4927-4933 select G524. The F31 loaf has a straight cut face
  * (G047, C170) and a raised lip above the lower crust.
  * G0237:242 and G0209:1494 select G569 for C173. Both F31 editions
- * show a green cut surface, a dark bore and a red outer wall. */
+ * show a green cut surface, a dark bore and a red outer wall.
+ * G0237:241 and G0209:1495 select G570 for C172. Its uppermost
+ * row is shadow, leaving 23 rows of flesh, blue rim and green skin. */
 static int cut_food_build(int subtype, float *vertices, size_t capacity, int *vertex_count)
 {
-    const int worm = subtype == 34;
-    const Point *points = worm ? worm_round_points : bread_points;
-    const FoodFace *faces = worm ? worm_round_faces : bread_faces;
-    size_t count = worm ? sizeof(worm_round_faces)/sizeof(*faces) :
-                          sizeof(bread_faces)/sizeof(*faces);
-    const float width = worm ? 27 : 26, depth = worm ? 28 : 12;
-    const float height = worm ? 23 : 16, bands = worm ? 8 : 4;
+    static const struct {
+        const Point *points;
+        const FoodFace *faces;
+        size_t count;
+        float width, depth, height, bands;
+    } food[] = {
+        {bread_points,bread_faces,sizeof(bread_faces)/sizeof(FoodFace),26,12,16,4},
+        {screamer_slice_points,screamer_slice_faces,
+         sizeof(screamer_slice_faces)/sizeof(FoodFace),21,16,23,8},
+        {worm_round_points,worm_round_faces,
+         sizeof(worm_round_faces)/sizeof(FoodFace),27,28,23,8}
+    };
+    int index = subtype == 31 ? 0 : subtype == 33 ? 1 : 2;
+    const Point *points = food[index].points;
+    const FoodFace *faces = food[index].faces;
+    size_t count = food[index].count;
+    const float width = food[index].width, depth = food[index].depth;
+    const float height = food[index].height, bands = food[index].bands;
     if (capacity < count*3u*8u) return 0;
     const float unit = 0.9f/82;
     for (size_t i = 0; i < count; ++i) {
@@ -256,9 +270,9 @@ static int corn_build(const DM1ModernCreatureMesh *mesh, float *vertices,
 int csb_v22_shared_food_build(int subtype, float *vertices, size_t capacity,
                               int *vertex_count)
 {
-    static const int height[8] = {13,10,16,15,24,23,11,10};
+    static const int height[8] = {13,10,16,15,23,23,11,10};
     if (subtype < 29 || subtype > 36 || !vertices || !vertex_count) return 0;
-    if (subtype == 31 || subtype == 34)
+    if (subtype == 31 || subtype == 33 || subtype == 34)
         return cut_food_build(subtype, vertices, capacity, vertex_count);
     const DM1ModernItemImport *asset = dm1_modern_item_import_checked(10, subtype);
     if (!asset || asset->rest->indexCount > capacity / 8u ||
@@ -304,6 +318,9 @@ int csb_v22_shared_food_textures(int subtype, const uint8_t palette[16][3],
     } else if (subtype == 32) {
         /* Native G525 rind, darker heel and red wax. */
         nearest[0] = 5; nearest[1] = 3; nearest[2] = 8;
+    } else if (subtype == 33) {
+        nearest[0] = 15; nearest[1] = 14; nearest[2] = 6; nearest[3] = 7;
+        nearest[4] = 4; nearest[5] = 0;
     } else if (subtype == 34) {
         nearest[0] = 8; nearest[1] = 5; nearest[2] = 3; nearest[3] = 7;
         nearest[4] = 6; nearest[5] = 11; nearest[6] = 13; nearest[7] = 1;
@@ -326,9 +343,18 @@ int csb_v22_shared_food_textures(int subtype, const uint8_t palette[16][3],
     }
     for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) {
         size_t i = ((size_t)y*128u+x)*4u;
-        int material = x / (subtype == 34 ? 16 : 32);
+        int material = x / (subtype == 33 || subtype == 34 ? 16 : 32);
         float shade = 0.72f + 0.28f*(float)(x % 32)/31.0f;
-        if (subtype == 34) {
+        if (subtype == 33) {
+            float fibre = cosf(4*x+1.6f*sinf(y*0.41f))*sinf(0.7f*y);
+            float pore = sinf(7*x+3*y)*cosf(4*x-9*y);
+            float grain = material < 2 ? fibre : pore;
+            shade = 0.91f+0.085f*grain;
+            detail[i] = (uint8_t)(128+grain*15);
+            detail[i+1] = (uint8_t)(128+pore*8);
+            detail[i+2] = 254;
+            detail[i+3] = (uint8_t)((material < 2 ? 80 : 132)+grain*12);
+        } else if (subtype == 34) {
             float grain = cosf(4*x-7*y)*sinf(5*x+3*y);
             shade = 0.93f+0.06f*grain;
             detail[i] = (uint8_t)(128+grain*10);

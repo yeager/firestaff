@@ -15647,3 +15647,9 @@ GPT-6.3 Astra authored a Bob ring with an open bore, green cut face and
 red shell. All 690 sampled contour points matched both editions.
 Floor and flight GL and DM1 food CPU/GL tests passed. Bore depth and
 folds are inferred and natural throws remain open.
+
+## CSB G570 Screamer Slice
+
+GPT-6.3 Astra authored the cut face, blue rim and dimpled skin in Bob.
+All 504 sampled silhouette points matched both editions. Floor and flight
+GL and DM1 food CPU/GL tests passed. Thickness and dimples are inferred.
