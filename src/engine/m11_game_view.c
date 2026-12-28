@@ -48605,6 +48605,10 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
         ((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.csbwin_inventory_champion_ordinal =
             state->inventoryPanelActive && m11_inventory_champion_index(state) >= 0
                 ? m11_inventory_champion_index(state) + 1 : 0;
+        /* F0331 marks G0424 only for food/water or skills/statistics.
+         * Other panels keep their source content during time effects. */
+        ((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.csbwin_inventory_time_effect_panel =
+            state->v1FoodWaterPanelActive || state->v1ChampionStatsPanelActive;
         /* COMMAND.C C145/C146 owns G0300. Publish the M11 input state
          * before F0002 so F0303/F0331 and damage see the resting party. */
         ((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.csbwin_party_sleeping =

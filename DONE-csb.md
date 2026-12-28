@@ -18671,3 +18671,19 @@ selection. It checks direction, leader identity and both redraw owners.
 The previous runtime fails the candidate flag check. The fixture reuses
 the single decoded mirror record and does not establish a natural
 candidate-panel death or full SDL presentation.
+
+
+## CSB F0331 selected time-effect panel
+
+CHAMPION.C F0331:2483-2492 marks the selected inventory's panel after
+a time-effects pass only when its content is food/water/poisoned or
+skills/statistics. The CSB runtime now marks that owner. M11 supplies
+the active food or statistics page before the source tick. Other
+panels and the open mirror candidate retain their ownership.
+
+The original F31E MINI.DAT regression imports a decoded mirror and
+uses a controlled three-champion party. It checks the selected page,
+a non-qualifying chest/scroll page and the excluded candidate. The
+previous runtime fails the selected-page assertion. The M11 source
+compiles in syntax-only mode. This test checks runtime redraw flags,
+not the complete SDL panel raster or natural inventory timing.

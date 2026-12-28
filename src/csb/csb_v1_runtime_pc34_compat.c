@@ -4035,6 +4035,12 @@ static void csb_v1_runtime_f0331_apply_needs(CSB_V1_RuntimeProfile *profile)
         }
         c->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD |
                          CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
+        /* CHAMPION.C F0331:2483-2492 marks G0423's panel only
+         * when G0424 contains food/water/poisoned or skills/statistics.
+         * Scrolls, chests and object descriptions retain their content. */
+        if (profile->csbwin_inventory_champion_ordinal == i + 1 &&
+            profile->csbwin_inventory_time_effect_panel)
+            c->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_PANEL;
         /* F0331 adjusts all seven statistics on the 256/64 tick boundary. */
         if ((profile->game_time & (profile->csbwin_party_sleeping ? 63u : 255u)) == 0u) {
             for (stat = 0; stat < CSB_V1_STAT_COUNT; ++stat) {
