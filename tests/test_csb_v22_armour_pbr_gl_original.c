@@ -245,6 +245,38 @@ int main(int argc, char **argv)
             goto done;
         }
     }
+    /* A floor below an open pit must not receive the party-level actor's
+     * contact ellipse. A transparent actor isolates the contact pass. */
+    {
+        const float floor_projection[16] = {
+            1,0,0,0, 0,0,-0.5f,0, 0,1,0,0, 0,0,0,1
+        };
+        const float floor_vertices[24] = {
+            -2,0,-2,0.5f,0.5f,0,1,0,
+             2,0,-2,0.5f,0.5f,0,1,0,
+             0,0, 2,0.5f,0.5f,0,1,0
+        };
+        unsigned char transparent[CSB_V22_BOB_TEXTURE_BYTES] = {0};
+        CSB_V22_GLActorDraw invisible = draw;
+        invisible.rgba = transparent;
+        memcpy(scene->vertices, floor_vertices, sizeof(floor_vertices));
+        for (int level = 0; level >= -1; --level) {
+            for (int v = 0; v < 3; ++v) scene->vertices[v*8+1] = (float)level;
+            if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, NULL, 0,
+                    floor_projection, prior, sizeof(prior), W*4) ||
+                !csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &invisible, 1,
+                    floor_projection, hostile, sizeof(hostile), W*4)) goto done;
+            int changed_floor = 0;
+            for (size_t i = 0; i < sizeof(prior); i += 4)
+                changed_floor += memcmp(prior+i, hostile+i, 3) != 0;
+            if ((level == 0 && changed_floor < 20) ||
+                (level == -1 && changed_floor != 0)) {
+                fprintf(stderr, "Floor level %d: %d contact pixels\n", level, changed_floor);
+                goto done;
+            }
+        }
+        memcpy(scene->vertices, triangle, sizeof(triangle));
+    }
     /* A fully metallic authored surface still has independently authored
      * roughness. Hold F31-derived color, geometry and normal detail fixed
      * while changing only the linear roughness channel. */

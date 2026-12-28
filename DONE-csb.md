@@ -17739,3 +17739,16 @@ at windows 0x400, 0x800, 0xc00 and 0x1000. All 2,768, 2,048, 1,920
 and 2,000 instruction-vector pairs respectively agreed with x86 execution.
 This checks isolated instruction semantics. It does not establish
 whole-game execution or visual parity.
+
+## CSB Modern pit-floor contact isolation
+
+The actor contact and surface-shadow passes now apply the party-level
+floor proxy only to the matching y=0 plane. Actors below that plane are
+excluded from the proxy. The old one-sided height check also shaded lower
+pit floors.
+
+In a controlled F31 GL test, a transparent actor changed 776 pixels on a
+floor one unit below the party. The corrected pass changes none there and
+still shades the party-level floor. Actor-bound checks and both editions'
+original viewport tests passed. Contacts for actors on separately rendered
+lower floors need a height-aware proxy.

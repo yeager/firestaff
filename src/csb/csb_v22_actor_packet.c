@@ -23,7 +23,8 @@ int csb_v22_actor_shadow_bounds(const CSB_V22_ActorPacket *packet,
         all_min_x = fminf(all_min_x, v[0]); all_max_x = fmaxf(all_max_x, v[0]);
         all_min_z = fminf(all_min_z, v[2]); all_max_z = fmaxf(all_max_z, v[2]);
     }
-    if (bottom > 1.5f || top < 0.06f || top - bottom < 0.06f || top > 2.5f)
+    if (bottom < -0.08f || bottom > 1.5f || top < 0.06f ||
+        top - bottom < 0.06f || top > 2.5f)
         return 0;
     /* Middle-height vertices exclude feet and most extended weapon tips. */
     for (int i = 0; i < packet->vertex_count; ++i) {
@@ -65,7 +66,8 @@ int csb_v22_actor_contact_bounds(const CSB_V22_ActorPacket *packet,
         if (!isfinite(v[0]) || !isfinite(v[1]) || !isfinite(v[2])) return 0;
         if (v[1] < bottom) bottom = v[1];
     }
-    if (bottom > 0.08f) return 0;
+    /* The contact proxy belongs to the party-level floor. */
+    if (bottom < -0.08f || bottom > 0.08f) return 0;
     for (int i = 0; i < packet->vertex_count; ++i) {
         const float *v = vertices + i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
         if (v[1] > bottom + 0.035f) continue;

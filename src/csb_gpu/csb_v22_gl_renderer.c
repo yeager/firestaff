@@ -601,7 +601,7 @@ static const char scene_fragment_source[] =
     "if(d2<2.25&&d2>1e-8){"
     "float visibility=torch_visibility(i,world_pos);"
     "if(pit_shaft)visibility*=pit_light_visibility(world_pos,torch_lights[i].xyz);"
-    "if(world_pos.y<0.015&&n0.y>0.85&&actor_shadow_count>0)"
+    "if(abs(world_pos.y)<0.015&&n0.y>0.85&&actor_shadow_count>0)"
     "visibility*=actor_visibility(torch_lights[i].xyz,world_pos);"
     "if(visibility<=0.0)continue;"
     "float fade=1.0-smoothstep(0.81,2.25,d2);"
@@ -636,7 +636,7 @@ static const char scene_fragment_source[] =
      * cast on this near surface so it reads with the adjacent masonry. */
     "if(decal_mode==3){float luma=dot(radiance,vec3(0.2126,0.7152,0.0722));"
     "radiance=mix(radiance,vec3(luma),0.82);}\n"
-    "if(actor_contact_count>0&&world_pos.y<0.015&&n0.y>0.85){"
+    "if(actor_contact_count>0&&abs(world_pos.y)<0.015&&n0.y>0.85){"
     "float shade=0.0;"
     "for(int i=0;i<actor_contact_count;i++){"
     "vec4 c=actor_contacts[i];"

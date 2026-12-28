@@ -32,6 +32,9 @@ int main(void)
     assert(csb_v22_actor_shadow_bounds(packet, bounds));
     assert(fabsf(bounds[4] - 0.4f) < 0.0001f);
     assert(fabsf(bounds[3] - 0.2f) < 0.0001f);
+    packet->vertices[1] = packet->vertices[9] = -1.0f;
+    assert(!csb_v22_actor_contact_bounds(packet, bounds));
+    assert(!csb_v22_actor_shadow_bounds(packet, bounds));
     packet->vertices[17] = NAN;
     assert(!csb_v22_actor_contact_bounds(packet, bounds));
     assert(!csb_v22_actor_shadow_bounds(packet, bounds));
