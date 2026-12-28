@@ -17,6 +17,7 @@
 #include "csb_v1_fmtowns_f0093_viewport_palette.h"
 #include "csb_v1_f0093_replacement_palette_pc34_compat.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
+#include "csb_v1_fmtowns_cursor.h"
 #include "csb_v1_inscription_presentation.h"
 #include "csb_v1_champion_panel_hud_pc34_compat.h"
 #include "csb_v1_runtime_pc34_compat.h"
@@ -4197,6 +4198,67 @@ static int f31_check_candidate_disabled_controls(M11_GameViewState *view)
     return visible[0] > 0 && visible[1] > 0;
 }
 
+static void f31_check_candidate_cursor(M11_GameViewState *view)
+{
+    const char *path = getenv("FIRESTAFF_CSB_FMTOWNS_CURSOR_EXE");
+    const CSB_V1_BootProfile *profile = view->csbBootProfile;
+    char discovered[512];
+    uint8_t arrow[324], hand[324], frame[320 * 200], expected[320 * 200];
+    uint8_t *exe;
+    FILE *f;
+    long length;
+    int japanese, old_known, old_x, old_y, old_mode;
+    if (!path || !*path) {
+        const char *end = strstr(profile->graphics_path, "::");
+        size_t n = end ? (size_t)(end - profile->graphics_path) :
+                         strlen(profile->graphics_path);
+        if (n >= sizeof(discovered)) return;
+        memcpy(discovered, profile->graphics_path, n); discovered[n] = 0;
+        char *slash = strrchr(discovered, '/');
+        if (!slash) return;
+        *slash = 0;
+        char directory[512];
+        snprintf(directory, sizeof(directory), "%s", discovered);
+        snprintf(discovered, sizeof(discovered), "%s/fmtowns_iso/%s", directory,
+            profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ? "CHTWJ.EXP" : "CHTWE.EXP");
+        f = fopen(discovered, "rb");
+        if (!f) return; /* Optional extracted executable. */
+        fclose(f);
+        path = discovered;
+    }
+    f = fopen(path, "rb");
+    if (!f) { CHECK(0, "F31 cursor executable exists"); return; }
+    if (fseek(f, 0, SEEK_END) || (length = ftell(f)) <= 0 ||
+        fseek(f, 0, SEEK_SET)) { fclose(f); CHECK(0, "F31 cursor executable size"); return; }
+    exe = malloc((size_t)length);
+    if (!exe) { fclose(f); CHECK(0, "F31 cursor allocation"); return; }
+    japanese = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
+    int valid = fread(exe, 1, (size_t)length, f) == (size_t)length &&
+        csb_v1_fmtowns_cursor_decode(exe, (size_t)length, japanese, arrow, hand);
+    fclose(f);
+    CHECK(valid, "F31 cursor loads authenticated executable");
+    if (!valid) { free(exe); return; }
+    exe[0] ^= 1u;
+    CHECK(!csb_v1_fmtowns_cursor_decode(exe, (size_t)length, japanese, arrow, hand),
+          "F31 cursor rejects modified executable");
+    free(exe);
+    old_known = view->pointerPositionKnown; old_x = view->pointerX;
+    old_y = view->pointerY; old_mode = view->presentationMode;
+    view->pointerPositionKnown = 1; view->pointerX = 112; view->pointerY = 80;
+    view->presentationMode = M12_PRESENTATION_V1_ORIGINAL;
+    CHECK(M11_GameView_CsbFmtownsCursorReady(view), "F31 candidate owns source cursor");
+    memset(frame, 12, sizeof(frame)); memset(expected, 12, sizeof(expected));
+    for (int y = 0; y < 18; ++y) for (int x = 0; x < 18; ++x)
+        if (arrow[y * 18 + x] != 1)
+            expected[(80 + y) * 320 + 112 + x] = arrow[y * 18 + x];
+    M11_GameView_DrawLeaderHandCursor(view, frame, 320, 200);
+    CHECK(memcmp(frame, expected, sizeof(frame)) == 0, "F31 source arrow raster");
+    view->presentationMode = M12_PRESENTATION_V22_MODERN;
+    CHECK(!M11_GameView_CsbFmtownsCursorReady(view), "Modern retains host cursor");
+    view->presentationMode = old_mode; view->pointerPositionKnown = old_known;
+    view->pointerX = old_x; view->pointerY = old_y;
+}
+
 /* Focused original-media route. This bypasses unrelated Utility, audio and
  * save-corpus fixtures in the larger handoff test. */
 static int test_f31_new_game_route(void)
@@ -4290,6 +4352,7 @@ static int test_f31_new_game_route(void)
           "F31 candidate F0291 draws original body frames and icons");
     CHECK(f31_check_candidate_disabled_controls(view),
           "F31 candidate F0394/F0456 draws and hatches the right controls");
+    f31_check_candidate_cursor(view);
     csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
     ready = csb_v1_fmtowns_f0346_candidate_rectangles(
         profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size, boxes);

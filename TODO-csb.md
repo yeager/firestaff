@@ -4916,3 +4916,8 @@ Inspect leaf depth and natural throws in close views.
 ## CSB G525 cheese review
 
 Review the wax cap and drips in close views and natural throws.
+
+## CSB F31 cursor follow-up
+
+Extend source cursor ownership beyond the candidate panel and verify
+interactive transitions in the native SDL host.

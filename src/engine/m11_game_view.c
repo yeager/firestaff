@@ -109,6 +109,7 @@ enum {
 #include "csb_v1_viewport_f0110_door_button_pc34_compat.h"
 #include "csb_v1_graphics_atari_st_loader_pc34_compat.h"
 #include "csb_v1_atari_st_cursor.h"
+#include "csb_v1_fmtowns_cursor.h"
 #include "csb_v1_audio_runtime_pc34_compat.h"
 #include "csb_v1_atari_st_animation_assets.h"
 #include "m11_csb_atari_st_fade.h"
@@ -87968,6 +87969,87 @@ static int m11_draw_dm1_formation_cursor(const M11_GameViewState* state,
 }
 
 static CsbStCursor s_csb_st_cursor;
+static uint8_t s_csb_f31_arrow[324], s_csb_f31_hand[324];
+static int s_csb_f31_cursor_valid, s_csb_f31_cursor_japanese;
+static char s_csb_f31_cursor_path[512];
+
+int M11_GameView_CsbFmtownsCursorReady(const M11_GameViewState *s)
+{
+    const CSB_V1_BootProfile *p;
+    const char *path;
+    char discovered[512], directory[512];
+    FILE *f;
+    long length;
+    uint8_t *bytes;
+    int japanese, ok;
+    if (!s || !s->active || s->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        s->presentationMode != M12_PRESENTATION_V1_ORIGINAL ||
+        !s->pointerPositionKnown || !s->candidateMirrorPanelActive ||
+        !(p = (const CSB_V1_BootProfile *)s->csbBootProfile) ||
+        !m11_csb_is_fmtowns_profile(p)) return 0;
+    japanese = p->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
+    path = getenv("FIRESTAFF_CSB_FMTOWNS_CURSOR_EXE");
+    if (!path || !*path) {
+        /* Extracted FM Towns media normally sits beside the archive.
+         * Strip the archive member suffix before finding its directory.
+         * Authentication below remains mandatory for discovered files. */
+        const char *end = strstr(p->graphics_path, "::");
+        size_t n = end ? (size_t)(end - p->graphics_path) : strlen(p->graphics_path);
+        if (!n || n >= sizeof(directory)) return 0;
+        memcpy(directory, p->graphics_path, n); directory[n] = 0;
+        char *slash = strrchr(directory, '/');
+        if (!slash) return 0;
+        *slash = 0;
+        int written = snprintf(discovered, sizeof(discovered), "%s/fmtowns_iso/%s",
+            directory, japanese ? "CHTWJ.EXP" : "CHTWE.EXP");
+        if (written < 0 || (size_t)written >= sizeof(discovered)) return 0;
+        path = discovered;
+        f = fopen(path, "rb");
+        if (f) fclose(f);
+        else {
+            written = snprintf(discovered, sizeof(discovered), "%s/%s", directory,
+                japanese ? "CHTWJ.EXP" : "CHTWE.EXP");
+            if (written < 0 || (size_t)written >= sizeof(discovered)) return 0;
+        }
+    }
+    if (strlen(path) >= sizeof(s_csb_f31_cursor_path)) return 0;
+    if (s_csb_f31_cursor_valid && japanese == s_csb_f31_cursor_japanese &&
+        !strcmp(path, s_csb_f31_cursor_path)) return 1;
+    s_csb_f31_cursor_valid = 0;
+    f = fopen(path, "rb");
+    if (!f) return 0;
+    if (fseek(f, 0, SEEK_END) || (length = ftell(f)) <= 0 ||
+        length > 16 * 1024 * 1024 || fseek(f, 0, SEEK_SET)) {
+        fclose(f); return 0;
+    }
+    bytes = malloc((size_t)length);
+    if (!bytes) { fclose(f); return 0; }
+    ok = fread(bytes, 1, (size_t)length, f) == (size_t)length &&
+        csb_v1_fmtowns_cursor_decode(bytes, (size_t)length, japanese,
+                                     s_csb_f31_arrow, s_csb_f31_hand);
+    free(bytes);
+    fclose(f);
+    if (!ok) return 0;
+    snprintf(s_csb_f31_cursor_path, sizeof(s_csb_f31_cursor_path), "%s", path);
+    s_csb_f31_cursor_japanese = japanese;
+    s_csb_f31_cursor_valid = 1;
+    return 1;
+}
+
+static int m11_draw_csb_f31_cursor(const M11_GameViewState *s,
+                                  unsigned char *fb, int w, int h)
+{
+    if (!fb || !M11_GameView_CsbFmtownsCursorReady(s)) return 0;
+    /* F0456 restores the arrow on the candidate dialog. F0073
+     * subsequently selects it over C040 and the right column. */
+    for (int y = 0; y < 18; ++y) for (int x = 0; x < 18; ++x) {
+        int dx = s->pointerX + x, dy = s->pointerY + y;
+        uint8_t c = s_csb_f31_arrow[y * 18 + x];
+        if (c != 1 && dx >= 0 && dx < w && dy >= 0 && dy < h)
+            fb[dy * w + dx] = c;
+    }
+    return 1;
+}
 static char s_csb_st_cursor_path[512];
 static int s_csb_st_cursor_valid;
 
@@ -88075,6 +88157,8 @@ void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
     int iconIndex;
     memset(&s_dm1ModernCursor,0,sizeof(s_dm1ModernCursor));
     if (M11_GameView_Dm1SourcePointerHidden(state)) return;
+    if (m11_draw_csb_f31_cursor(state, framebuffer, framebufferWidth,
+                                framebufferHeight)) return;
     if (m11_draw_csb_st_cursor(state, framebuffer, framebufferWidth, framebufferHeight)) return;
     if (m11_draw_dm1_formation_cursor(state, framebuffer, framebufferWidth, framebufferHeight)) return;
     /* GS composes its source-owned icon cursor in the native Draw path. */

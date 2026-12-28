@@ -15610,3 +15610,10 @@ GPT-6.3 Astra added a Bob wax cap to the shared DM1 cheese wheel.
 The source silhouette matched 434 of 435 samples in both editions.
 Original floor and wide-flight GL and DM1 food CPU/GL tests passed.
 Wax depth and natural throws remain open for visual review.
+
+## CSB F31 candidate cursor
+
+Original-mode candidate panels can composite the authenticated F31 arrow
+from the local CHTWE/J executable. The host cursor remains available when
+the executable is absent or invalid. Focused F31E/J tests passed raster
+and tamper checks. Other F31 cursor states remain open.
