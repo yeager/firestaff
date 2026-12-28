@@ -216,6 +216,18 @@ def main():
                 hashlib.sha256(raster).hexdigest() !=
                 "3e2dfbbbf2d60f5ecd6e0251eb2685cf83ce4a1630e34b0e6a32437aa8355e66"):
             raise AssertionError("F31E closed D1 center fakewall viewport changed")
+        # F31J uses a different viewport origin and framebuffer offset.
+        # Its D2C portcullis matches the independently captured native indices.
+        ja_door = Path(directory) / "ja-d2-center-portcullis.raw"
+        run = subprocess.run([probe, "ja", data, "--new-game", str(ja_door),
+                              "16", "6", "1"], capture_output=True,
+                             text=True, check=True)
+        raster = ja_door.read_bytes()
+        if (run.stdout.strip() != "level=0 x=16 y=6 direction=1" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "bec9374fcc868c72ad7a53d1a73e5f2da2f21aafa22f9b5a7e208548aad5afa6"):
+            raise AssertionError("F31J D2 center portcullis viewport changed")
         for level in ("-1", "999", "invalid"):
             invalid_level = Path(directory) / "invalid-level.raw"
             run = subprocess.run([probe, "en", data, "--new-game", str(invalid_level),

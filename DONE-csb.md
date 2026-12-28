@@ -15078,3 +15078,10 @@ F31 editions retain the source color fields before lighting, excluding
 the cast shadow. Depth and finish are inferred. Geometry, export, original
 floor objects and staged flight passed six focused tests on default and
 software GL. Natural throws and close views remain open.
+
+## CSB F31J D2 portcullis and button
+
+The controlled map 0 (16,6,E) pose checks the closed portcullis and side
+button against Tsugaru. F31J has zero differences across 30,464 indexed
+viewport pixels. The extracted-media route suite passed. Operation and
+traversal remain unverified.
