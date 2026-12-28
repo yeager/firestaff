@@ -11248,3 +11248,4 @@ through $D1F6. Interactive native movement remains under verification.
   frames and shares them between reflection and primary passes.
 - CSB Modern refines the shared Mace and Mace of Order bevels and shaft
   highlights against the original G520 aspect.
+- CSB Modern revises the Horn of Fear opening and ribs at both detail levels.

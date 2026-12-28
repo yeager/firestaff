@@ -5183,3 +5183,6 @@ drivers that report unusable elapsed times.
 
 Compare G520 Mace bevels and shaft highlights during natural throws and
 oblique views against Tsugaru.
+
+Compare G564 Horn of Fear depth and flight against Tsugaru during natural
+throws.

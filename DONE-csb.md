@@ -18863,3 +18863,16 @@ controlled hand and backpack positions. It checks both selected and
 unselected owners after turns. The previous runtime fails the selected
 backpack assertion. This verifies redraw flags, not the cursor or open
 chest display, nor the final SDL raster.
+
+## CSB Modern G564 Horn of Fear
+
+GPT-6.3 Astra and Bob revised the horn opening, chased ribs and inner
+highlights. G0237/G0238 select G564 for weapon subtype 43 and F0142
+retains its fixed flight aspect. The source does not laterally flip it.
+
+Both near and C14 cuts now match all 448 F31E/J source projection samples,
+compared with 84 mismatches previously. Black in the throat is retained
+and exterior trailing black was interpreted as shadow. Bob verifies two
+closed solids per cut. GCC, Clang and original-media floor and flight GL
+tests passed with standard and software rendering. Natural throws and the
+depth interpretation still need comparison with Tsugaru.
