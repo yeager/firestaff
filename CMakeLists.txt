@@ -84095,3 +84095,11 @@ if(BUILD_TESTING AND Python3_Interpreter_FOUND)
             SKIP_RETURN_CODE 77 LABELS "csb;fmtowns;capture")
     endforeach()
 endif()
+
+if(BUILD_TESTING AND Python3_Interpreter_FOUND)
+    add_test(NAME csb_fmtowns_save_disk
+        COMMAND "${CMAKE_COMMAND}" -E env "PYTHONDONTWRITEBYTECODE=1"
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_fmtowns_save_disk.py")
+    set_tests_properties(csb_fmtowns_save_disk PROPERTIES LABELS "csb;fmtowns;capture")
+endif()

@@ -187,6 +187,18 @@ and compatible geometry. Preserve its boot sector when inserting the
 local save, and mount the image with write access. Move the pointer
 outside the viewport before capturing.
 
+The private wrapper tool preserves the IPL4 sector and writes the save
+into an empty template. Create the template with the local Tsugaru
+`-GENFD <private-template> 1232` command, then run
+
+```sh
+python3 tools/csb_fmtowns_save_disk.py --template <private-template> \
+  --save <local-CSBGAME.DAT> --output <new-private-image>
+```
+
+The output must not exist. The tool rejects nonempty or incompatible
+templates. Do not commit the template, save or resulting disk.
+
 A repeated F31J capture with that wrapper and the authenticated save
 had RAM pose (13,13), direction 1. The native save probe matched all
 30,464 viewport pixels at light row 0, with zero nonuniform scaled
