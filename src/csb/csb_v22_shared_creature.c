@@ -563,7 +563,8 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
              * brick pattern creates visible courses on each boulder.
              * Match the color variation to the periodic relief field. */
             float height = rockpile_height(material, u, v);
-            float grain = rockpile_field(u, v, 31, 63);
+            float grain = 0.55f*rockpile_field(u, v, 31, 63) +
+                          0.45f*rockpile_field(u, v, 59, 127);
             shade = material == 0 ? 0.72f + 0.36f*height + 0.12f*grain
                                   : 0.72f + 0.40f*height + 0.08f*grain;
         } else if (type == 14 && material == 1) {
@@ -655,9 +656,10 @@ static float rockpile_height(int material, float u, float v)
     if (material == 0) {
         float coarse = rockpile_field(u, v, 5, 9);
         float fracture = fabsf(coarse - 0.5f);
-        return 0.48f*coarse + 0.28f*fracture +
-               0.16f*rockpile_field(u, v, 13, 27) +
-               0.06f*rockpile_field(u, v, 31, 63);
+        return 0.44f*coarse + 0.26f*fracture +
+               0.14f*rockpile_field(u, v, 13, 27) +
+               0.06f*rockpile_field(u, v, 31, 63) +
+               0.06f*rockpile_field(u, v, 59, 127);
     }
     if (material == 1) {
         const float tau = 6.28318530718f;

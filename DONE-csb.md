@@ -17709,7 +17709,15 @@ The eye and attack arc colors remain unchanged.
 
 F31E/J G605 contain 466 pixels matching the stone palette entry and
 199 matching the timber entry in the base-palette check. The generated
-stone color range was 84–121 in the test. The focused texture and original
+stone color range was 84–121 in the initial test. The focused texture and original
 GL tests passed. A 1792×1088 PBR/HDRI capture at the Slogar arrival
 removed the visible brick courses. Surface detail is procedural and
 still needs review during movement and at other distances.
+
+## CSB Modern Rockpile fine grain
+
+The C07 stone height and color fields now include a restrained 59×127
+periodic component. The F31E/J source and focused texture tests passed.
+The measured red-channel range was 83–120 with the test palette. The
+1792×1088 PBR/HDRI arrival capture retains the original palette and shape.
+Long fragments still show some directional stretching.
