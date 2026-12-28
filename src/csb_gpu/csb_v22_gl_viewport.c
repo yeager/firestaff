@@ -1799,9 +1799,9 @@ static int prepare_flying_arrow(
         }
     }
     if (!state->weapon_texture_valid[model]) {
-        if (!csb_v22_slayer_textures(palette, state->weapon_color[model],
-                                    state->weapon_detail[model],
-                                    sizeof(state->weapon_color[model])) ||
+        if (!(slayer ? csb_v22_slayer_textures : csb_v22_arrow_textures)(
+                palette, state->weapon_color[model], state->weapon_detail[model],
+                sizeof(state->weapon_color[model])) ||
             ++state->next_texture_id == 0) return 0;
         state->weapon_texture_id[model] = state->next_texture_id;
         state->weapon_texture_valid[model] = 1;
@@ -2467,7 +2467,8 @@ static int prepare_scene_actors(
                             state->weapon_color[model], state->weapon_detail[model],
                             sizeof(state->weapon_color[model]))
                         : (arrow || slayer)
-                        ? csb_v22_slayer_textures(active_palette_rgb6,
+                        ? (slayer ? csb_v22_slayer_textures : csb_v22_arrow_textures)(
+                            active_palette_rgb6,
                             state->weapon_color[model], state->weapon_detail[model],
                             sizeof(state->weapon_color[model]))
                         : crossbow

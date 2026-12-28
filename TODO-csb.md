@@ -4699,3 +4699,7 @@ including masked doors and grazing penumbrae, on additional GPU drivers.
 Absolute, audible, off-map, noncentered and attacking cases remain
 guarded. Original CSB dungeons have no C01 records for a natural
 encounter comparison.
+
+## CSB G545 and G515 flight review
+
+Compare the Slayer vanes and Arrow feather strips in natural flight.

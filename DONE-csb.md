@@ -14779,3 +14779,12 @@ CSB teleporter encounter.
 F31E map-0 (19,1,S) matched all 30,464 Tsugaru indices for the
 open D1C doorway at (19,2). The original-media route regression
 passed. This controlled view does not verify door operation or traversal.
+
+## CSB G545 Slayer and G515 Arrow
+
+GPT-6.3 Astra authored separate Bob meshes for the green-vaned Slayer
+and striped-feather Arrow. The Arrow's top-down silhouette matched its
+original aspect after excluding the shadow. Geometry and reproducible
+export checks passed. F31E/J Modern GL passed on default and software
+GL with the controlled floor and flight paths. Natural flight and close
+views remain open.

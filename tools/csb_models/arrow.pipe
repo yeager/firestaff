@@ -1,0 +1,35 @@
+# G515 centres its wooden shaft at (22.5,2). G456 shows the open
+# back of the silver point and the sweep of the striped feathers.
+# The shared C14 flight axis is 0.85 pixels above the floor.
+def ring(x,r) = [(x,r*cos(t),0.85+r*sin(t)) for t in [i*pi/8 for i in range(16)]]
+def turned(rows) = loft([ring(x,r) for (x,r) in rows])
+shaft = turned([(-19.42,0.31),(-18.65,0.43),(-15.2,0.45),(-13.3,0.47),
+    (-10,0.46),(-4,0.45),(3,0.46),(10,0.45),(15,0.47),(18.71,0.44)])
+    | mat("shaft",color="#825025")
+socket = turned([(18.13,0.45),(18.28,0.51),(18.62,0.54),(19,0.49),
+    (20.1,0.54),(20.49,0.43),(20.73,0.29)]) | mat("socket",color="#a4a4a4")
+nock = turned([(-20.78,0.33),(-20.55,0.45),(-20.13,0.49),(-19.86,0.44),
+    (-19.4,0.5),(-19.05,0.51),(-18.76,0.44)]) | mat("nock",color="#a4a4a4")
+# A raised ridge meets the socket. Each wing thins towards its tip.
+def edge(y,x,b,h) = [(x+(b-x)*u,y,0.85+h*v) for (u,v) in
+    [(0,0),(0.06,0.69),(0.21,0.91),(0.35,1),(0.66,0.72),(0.88,0.44),
+     (1,0),(0.88,-0.44),(0.66,-0.72),(0.35,-1),(0.21,-0.91),(0.06,-0.69)]]
+_wing = [(0.19,19.86,22.43,0.53),(0.42,19.8,22.13,0.48),
+    (0.66,19.4,22.01,0.41),(0.97,18.96,21.72,0.37),
+    (1.29,18.68,21.14,0.31),(1.6,18.26,20.17,0.26),
+    (1.91,18.17,19.93,0.17),(2.21,18.09,18.87,0.05)]
+head = loft([edge(-y,x,b,h) for (y,x,b,h) in [_wing[7-i] for i in range(8)]]
+    + [edge(0,19.88,22.5,0.55)] + [edge(y,x,b,h) for (y,x,b,h) in _wing])
+    | mat("head",color="#eeeeee",metallic=0.83)
+# Seven bands, with a crease along each boundary. G515 offsets the
+# stripes by one native pixel per row. G454 shows the same paired sweep.
+def feather(y,h) = [(-21+t-y+max(0,y-1.5)*(1-t/7),y,0.85+h*v) for (t,v) in
+    [(0,0),(0.5,0.86),(1,0.68),(1.5,0.92),(2,0.71),(2.5,0.97),
+     (3,0.75),(3.5,1),(4,0.75),(4.5,0.98),(5,0.7),(5.5,0.94),
+     (6,0.68),(6.5,0.84),(7,0),(6,-0.73),(5,-0.89),(4,-0.94),
+     (3,-0.94),(2,-0.88),(1,-0.72)]]
+_fin = loft([feather(y,h) for (y,h) in [(0.16,0.14),(0.36,0.2),
+    (0.46,0.21),(0.56,0.19),(0.75,0.17),(1,0.16),(1.32,0.14),
+    (1.65,0.12),(1.89,0.09),(2.16,0.04)]])
+vanes = join(_fin,_fin | move(0,0,-0.85) | rotate(180,0,0) | move(0,0,0.85))
+    | mat("vanes",color="#bf3838",roughness=0.81)

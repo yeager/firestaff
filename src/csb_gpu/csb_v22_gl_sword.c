@@ -367,69 +367,61 @@ int csb_v22_crossbow_textures(const uint8_t palette[16][3], uint8_t *color,
     return 1;
 }
 
+/* ReDMCSB DUNGEON.C G0237:132 maps weapon 28 to aspect 46.
+ * DUNVIEW.C G0209:1470 selects G545 (DEFS.H M612:2391 + 47).
+ * G0238:291 and G0210:1516 select G465–467 (M613:2388 + 11).
+ * The broadside pose confirms the swept head and paired vanes. */
+#include "csb_v22_slayer_mesh.inc"
+
 int csb_v22_slayer_build(float *vertices, size_t capacity, int *vertex_count)
 {
-    /* F31 545 is a 47x7 Slayer with a left-facing head and right fletching.
-     * The shaft is turned wood and the head has four metal facets. */
-    enum { SIDES = 8, SHAFT = SIDES*6 + 2*SIDES*3,
-           HEAD = 4*6, FLETCH = 4*6, COUNT = SHAFT+HEAD+FLETCH };
-    SwordPoint rings[2][SIDES];
-    int n = 0;
-    if (!vertices || !vertex_count || capacity < (size_t)COUNT*8u) return 0;
-    for (int r = 0; r < 2; ++r) for (int s = 0; s < SIDES; ++s) {
-        float a = 6.28318530718f*s/SIDES;
-        rings[r][s] = (SwordPoint){r ? 22.0f : -17.0f,
-                                   0.85f+0.38f*cosf(a),0.38f*sinf(a)};
+    size_t faces = sizeof(slayer_faces)/sizeof(slayer_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        float *triangle = vertices+i*24u;
+        sword_triangle(triangle, slayer_points[slayer_faces[i].a],
+                       slayer_points[slayer_faces[i].b], slayer_points[slayer_faces[i].c], 0);
+        /* Split each metal-mask band into two 16-texel palette strips. */
+        for (int j = 0; j < 3; ++j)
+            triangle[j*8+3] = 0.125f*slayer_faces[i].material + 0.5f*triangle[j*8+3];
     }
-    for (int s = 0; s < SIDES; ++s) {
-        int j = (s+1)%SIDES;
-        sword_quad(vertices+n*8,rings[0][s],rings[0][j],
-                   rings[1][j],rings[1][s],0);
-        n += 6;
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+static int arrow_palette(const uint8_t palette[16][3], uint8_t *color,
+                         uint8_t *detail, size_t capacity,
+                         const int indices[8], const int roughness[8])
+{
+    if (!csb_v22_wood_club_textures(palette, color, detail, capacity)) return 0;
+    for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) {
+        size_t i = ((size_t)y*128u+x)*4u;
+        int material = indices[x/16];
+        for (int c = 0; c < 3; ++c)
+            color[i+c] = (uint8_t)(palette[material][c]*255.0f/63.0f+0.5f);
+        if (x >= 32) {
+            detail[i] = detail[i+1] = 128;
+            detail[i+2] = 255;
+        }
+        detail[i+3] = (uint8_t)roughness[x/16];
     }
-    for (int r = 0; r < 2; ++r) for (int s = 0; s < SIDES; ++s) {
-        int j = (s+1)%SIDES;
-        sword_triangle(vertices+n*8,(SwordPoint){r ? 22.0f : -17.0f,0.85f,0},
-                       rings[r][r ? s : j],rings[r][r ? j : s],0);
-        n += 3;
-    }
-    for (int s = 0; s < 4; ++s) {
-        float a = 1.57079632679f*s, b = 1.57079632679f*(s+1);
-        SwordPoint p = {-17.5f,1.1f+0.65f*cosf(a),2.6f*sinf(a)};
-        SwordPoint q = {-17.5f,1.1f+0.65f*cosf(b),2.6f*sinf(b)};
-        sword_triangle(vertices+n*8,(SwordPoint){-23.0f,1.1f,0},q,p,1);
-        n += 3;
-        sword_triangle(vertices+n*8,(SwordPoint){-15.5f,0.85f,0},p,q,1);
-        n += 3;
-    }
-    /* Thin paired vanes meet at the shaft. */
-    for (int s = 0; s < 4; ++s) {
-        float a = 1.57079632679f*s;
-        float dy = 0.65f*cosf(a), dz = 2.4f*sinf(a);
-        SwordPoint root = {14,0.85f,0}, end = {22,0.85f,0};
-        SwordPoint outer = {21.5f,0.85f+dy,dz};
-        SwordPoint lead = {17.5f,0.85f+dy*0.75f,dz*0.75f};
-        sword_quad(vertices+n*8,root,lead,outer,end,2);
-        n += 6;
-    }
-    *vertex_count = n;
-    return n == COUNT;
+    return 1;
 }
 
 int csb_v22_slayer_textures(const uint8_t palette[16][3], uint8_t *color,
                            uint8_t *detail, size_t capacity)
 {
-    static const int indices[4] = {5,12,15,2};
-    if (!csb_v22_wood_club_textures(palette, color, detail, capacity)) return 0;
-    for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) {
-        size_t i = ((size_t)y*128u+x)*4u;
-        int material = indices[x/32];
-        for (int c = 0; c < 3; ++c)
-            color[i+c] = (uint8_t)(palette[material][c]*255.0f/63.0f+0.5f);
-        if (x >= 32 && x < 64) detail[i+3] = 85;
-        if (x >= 64 && x < 96) detail[i+3] = 215;
-    }
-    return 1;
+    static const int indices[8] = {0,2,15,13,6,7,13,13};
+    static const int roughness[8] = {163,155,85,110,215,202,161,161};
+    return arrow_palette(palette, color, detail, capacity, indices, roughness);
+}
+
+int csb_v22_arrow_textures(const uint8_t palette[16][3], uint8_t *color,
+                          uint8_t *detail, size_t capacity)
+{
+    static const int indices[8] = {5,3,15,13,8,11,13,13};
+    static const int roughness[8] = {182,192,85,110,215,205,161,161};
+    return arrow_palette(palette, color, detail, capacity, indices, roughness);
 }
 
 int csb_v22_slayer_flight_transform(float *vertices, int vertex_count,
@@ -453,22 +445,25 @@ int csb_v22_slayer_flight_transform(float *vertices, int vertex_count,
     return 1;
 }
 
+/* ReDMCSB DUNGEON.C G0237:131 maps weapon 27 to aspect 16.
+ * DUNVIEW.C G0209:1440 selects G515 (DEFS.H M612:2391 + 17).
+ * G0238:290 and G0210:1512 select G454–456 (M613:2388 + 0).
+ * G515 faces right. The shaft shares the Slayer flight axis. */
+#include "csb_v22_arrow_mesh.inc"
+
 int csb_v22_arrow_build(float *vertices, size_t capacity, int *vertex_count)
 {
-    /* DUNGEON.C G0237 lines 131-132 identify Arrow and Slayer.
-     * F31 515 is a 46x5 arrow. Its head faces right, opposite the
-     * broader 47x7 Slayer. Rotate the shared construction and narrow it. */
-    const float sy = 0.75f, sz = 0.65f, unit = 0.9f/82.0f;
-    if (!csb_v22_slayer_build(vertices, capacity, vertex_count)) return 0;
-    for (int i = 0; i < *vertex_count; ++i) {
-        float *v = vertices+i*8;
-        v[0] = -v[0]-0.5f*unit;
-        v[1] *= sy;
-        v[2] *= -sz;
-        float nx = -v[5], ny = v[6]/sy, nz = -v[7]/sz;
-        float inv = 1.0f/sqrtf(nx*nx+ny*ny+nz*nz);
-        v[5] = nx*inv; v[6] = ny*inv; v[7] = nz*inv;
+    size_t faces = sizeof(arrow_faces)/sizeof(arrow_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        float *triangle = vertices+i*24u;
+        sword_triangle(triangle, arrow_points[arrow_faces[i].a],
+                       arrow_points[arrow_faces[i].b], arrow_points[arrow_faces[i].c], 0);
+        /* Split each metal-mask band into two 16-texel palette strips. */
+        for (int j = 0; j < 3; ++j)
+            triangle[j*8+3] = 0.125f*arrow_faces[i].material + 0.5f*triangle[j*8+3];
     }
+    *vertex_count = (int)(faces*3u);
     return 1;
 }
 
@@ -688,12 +683,9 @@ int csb_v22_dart_flight_transform(float *vertices, int vertex_count,
 int csb_v22_arrow_flight_transform(float *vertices, int vertex_count,
                                     int relative_direction, float x, float z)
 {
-    if (relative_direction < 0 || relative_direction > 3 ||
-        !csb_v22_slayer_flight_transform(vertices, vertex_count,
-                                         (relative_direction+2)&3, x, z)) return 0;
-    for (int i = 0; i < vertex_count; ++i)
-        vertices[i*8+1] += 0.85f*0.25f*0.9f/82.0f;
-    return 1;
+    if (relative_direction < 0 || relative_direction > 3) return 0;
+    return csb_v22_slayer_flight_transform(vertices, vertex_count,
+                                           (relative_direction+2)&3, x, z);
 }
 
 int csb_v22_blade_flight_transform(float *vertices, int vertex_count,

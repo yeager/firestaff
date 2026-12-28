@@ -13,7 +13,7 @@ def main():
     parser.add_argument("--model", default="morningstar",
                         choices=("morningstar", "stone_club", "rock", "wood_club",
                                  "stick", "throwing_star", "dart", "flamitt", "crossbow",
-                                 "bow", "dagger", "axe"))
+                                 "bow", "dagger", "axe", "slayer", "arrow"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -42,6 +42,10 @@ def main():
         materials = {"blade": 0, "wraps": 1, "guard": 2, "grip": 3}
     elif model == "axe":
         materials = {"bits": 0, "socket": 4, "ash": 6}
+    elif model == "slayer":
+        materials = {"shaft": 0, "socket": 1, "head": 2, "vanes": 4, "nock": 6}
+    elif model == "arrow":
+        materials = {"shaft": 0, "socket": 3, "head": 2, "vanes": 4, "nock": 6}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -79,6 +83,32 @@ def main():
                             band = 0
                     elif model == "dart" and material == 6:
                         band = 7 if cross[1] > 0.65*math.sqrt(sum(t*t for t in cross)) else 6
+                    elif model == "arrow":
+                        if material == 0:
+                            band = 1 if cross[1] < 0 else 0
+                        elif material == 2:
+                            # G456 has a shaded leading bevel.
+                            if cross[0] > 0.21*math.sqrt(sum(t*t for t in cross)):
+                                band = 3
+                        elif material == 4:
+                            # G515 has seven alternating 8/11 stripes.
+                            # Undo the one-pixel sweep on both feathers.
+                            x = (p[0]+q[0]+r[0])/3
+                            z = abs(p[2]+q[2]+r[2])/3
+                            taper = max(0, z-1.5)
+                            t = (x+21+z-taper)/(1-taper/7)
+                            band = 4 + min(6, max(0, math.floor(t))) % 2
+                    elif model == "slayer":
+                        if material == 2:
+                            # G467 shows a shaded leading bevel.
+                            if cross[0] < -0.19*math.sqrt(sum(t*t for t in cross)):
+                                band = 3
+                        elif material == 4:
+                            # G545 and G467 show two lighter diagonal barbs.
+                            x = (p[0]+q[0]+r[0])/3
+                            z = abs(p[2]+q[2]+r[2])/3
+                            if min(abs(x-z-14), abs(x-z-18)) < 0.45:
+                                band = 5
                     elif model == "axe":
                         ny = cross[1] / math.sqrt(sum(t*t for t in cross))
                         if material == 0:
