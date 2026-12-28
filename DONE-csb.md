@@ -15726,3 +15726,4 @@ Both matched 270 silhouette samples per edition. The cob and leaves
 passed closed-volume checks. Controlled GL verified the D1/D2/D1 switch
 and exact near restoration. CSB and DM1 tests passed. Natural transitions
 and sustained performance remain open.
+F0280/F0388 action-hand flags and previous acting state now follow the source on supported recruitment. F31E/J passed original and injected equipment checks.

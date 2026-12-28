@@ -4379,6 +4379,37 @@ static void f31_check_original_equipment_staging(CSB_V1_BootProfile *profile)
     free(copy); free(raw);
 }
 
+/* F0280 sets the action-hand redraw bit even without an item. Opening
+ * another mirror also calls F0388 for the previously acting champion. */
+static void f31_check_candidate_action_hand(M11_GameViewState *view,
+                                            CSB_V1_BootProfile *profile)
+{
+    CSB_V1_RuntimeProfile *copy = malloc(sizeof(*copy));
+    struct ChampionState_Compat invalid = {0}, source = view->world.party.champions[0];
+    /* The live HUD projection no longer retains the encoded mirror fields.
+     * Supply valid synthetic encoded values for the second append only. */
+    memset(source.mirrorStatsText, 'B', sizeof(source.mirrorStatsText));
+    memset(source.mirrorSkillsText, 'C', sizeof(source.mirrorSkillsText));
+    memset(source.mirrorInventoryText, 'A', sizeof(source.mirrorInventoryText));
+    CHECK((profile->runtime.party_state.Champions[0].Attributes & 0x8000u) != 0,
+          "F31 F0280 marks candidate action hand");
+    if (!copy) { CHECK(0, "F31 action-hand fixture allocation"); return; }
+    *copy = profile->runtime;
+    copy->party_state.Champions[0].Attributes &= (uint16_t)~0x8000u;
+    copy->acting_champion_ordinal = 1;
+    copy->f0388_clear_acting_pending = 0;
+    CHECK(csb_v1_runtime_append_mirror_candidate_source_compat(copy, &invalid) < 0 &&
+          copy->acting_champion_ordinal == 1 && !copy->f0388_clear_acting_pending,
+          "F31 invalid mirror does not clear acting champion");
+    CHECK(csb_v1_runtime_append_mirror_candidate_source_compat(copy, &source) == 0 &&
+          copy->party_state.ChampionCount == 2 &&
+          (copy->party_state.Champions[0].Attributes & 0x8000u) &&
+          (copy->party_state.Champions[1].Attributes & 0x8000u) &&
+          copy->acting_champion_ordinal == 0 && copy->f0388_clear_acting_pending,
+          "F31 F0280/F0388 redraw both action hands and clear acting owner");
+    free(copy);
+}
+
 /* Focused original-media route. This bypasses unrelated Utility, audio and
  * save-corpus fixtures in the larger handoff test. */
 static int test_f31_new_game_route(void)
@@ -4465,6 +4496,7 @@ static int test_f31_new_game_route(void)
         strcmp(profile->runtime.party_state.Champions[0].Name, "DEMA") == 0;
     CHECK(ready, "F31 original DEMA candidate opens");
     if (!ready) goto done;
+    f31_check_candidate_action_hand(view, profile);
     f31_check_original_equipment_staging(profile);
     CHECK(f31_check_inventory_identity(view),
           "F31 candidate F0292 draws the original C553 identity");

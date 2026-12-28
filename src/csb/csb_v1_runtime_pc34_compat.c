@@ -32905,7 +32905,9 @@ int csb_v1_runtime_append_mirror_candidate_source_compat(
     if (source_record->sex == 'M') {
         champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_MALE;
     }
-    champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_ICON;
+    /* REVIVE.C F0280:270-283 sets the action-hand redraw flag for
+     * every candidate, including an empty action hand. */
+    champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_ICON | 0x8000u;
     /* REVIVE.C F0280:174-181 starts at view front-left and
      * advances until F0285 finds no living champion in that absolute
      * cell. Party order can change independently of formation cells. */
@@ -32949,7 +32951,19 @@ int csb_v1_runtime_append_mirror_candidate_source_compat(
     }
     party.PartyMapX = profile->party_x;
     party.PartyMapY = profile->party_y;
-    return csb_v1_runtime_set_party_state(profile, &party);
+    if (csb_v1_runtime_set_party_state(profile, &party) != 0) return -1;
+    if (party.ChampionCount > 1 && profile->acting_champion_ordinal > 0) {
+        /* F0280 calls F0388 when another champion already belongs to
+         * the party. F0388 marks the previous action hand for redraw
+         * before clearing G0506 and refreshing the action area. */
+        int previous = profile->acting_champion_ordinal - 1;
+        if (previous < slot) {
+            profile->party_state.Champions[previous].Attributes |= 0x8000u;
+            profile->acting_champion_ordinal = 0;
+            profile->f0388_clear_acting_pending = 1;
+        }
+    }
+    return 0;
 }
 
 int csb_v1_runtime_append_mirror_candidate_pc34(
