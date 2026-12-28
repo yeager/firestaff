@@ -5,10 +5,10 @@
 
 /* F31 G501 and G579 use the fitted shared neck and a sculpted closure. */
 int csb_v22_f31_flask_build(float *vertices, size_t capacity, int *vertex_count);
-/* The F31 liquid flask families cover potion subtypes 6..20. */
+/* The shared legacy profile is also used by the DM1 item catalog. */
 int csb_v22_shared_potion_build(float *vertices, size_t capacity,
                                 int *vertex_count);
-/* Native 566 is the round potion for subtypes 0 through 5. */
+/* G566 potions 0..5 and G567 bombs 16..19 share one visible cut. */
 int csb_v22_shared_round_potion_build(float *vertices, size_t capacity,
                               int *vertex_count);
 int csb_v22_shared_potion_textures(int variant, const uint8_t palette[16][3],
