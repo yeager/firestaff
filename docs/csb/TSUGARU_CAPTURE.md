@@ -455,3 +455,20 @@ over union with the original stair mask rose from 0.51 to 0.93 after
 tapering the edges. This measures the footprint, with small differences
 from shading and threshold choice. The three steps approximate the
 outline and the middle band remains slightly heavy.
+
+## Current prison entrance comparison
+
+The Modern pose probe was rebuilt and rendered at level 0 (9,0), south,
+at 896x544. The existing F31E Tsugaru entrance capture was cropped to
+(0,106)-(448,378) and doubled with nearest-neighbor sampling for review.
+The comparison uses the same camera placement. The probe does not advance
+the game clock.
+
+In the left-wall crop (0,60)-(120,350), mean RGB was 165.44/165.44/165.44
+for the original and 198.47/197.18/196.11 for Modern. The ceiling crop
+(300,0)-(550,60) measured 163.52/163.52/163.52 and
+147.16/147.24/147.51. The floor crop (300,400)-(550,530) measured
+166.74/166.74/166.74 and 142.95/141.18/138.66. These are display-space
+averages of different rendering styles. They identify remaining lighting
+and material differences and do not establish frame-by-frame parity.
+Keep the captures and comparison outside Git.
