@@ -155,6 +155,13 @@ CPU and OpenGL checks cover [stairs and a pit beyond the crop](docs/dm1/DM1_MODE
 Objects and creatures still require full-width validation. A drawable
 resize drops the old crop before it can expose unverified columns.
 
+## Modern pendants
+
+[The Hellion and Pendant Feral](docs/dm1/tripo-item-import.md#the-hellion-and-pendant-feral)
+share G558 and use separate inventory models. The focused CPU and GL
+tests covered a controlled map 8 pickup and cursor. Controlled backpack
+slots verified both icons.
+
 ## Modern Moonstone
 
 The [Moonstone](docs/dm1/tripo-item-import.md#moonstone) uses separate

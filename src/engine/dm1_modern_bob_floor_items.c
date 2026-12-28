@@ -11,6 +11,7 @@ typedef struct { float p[3],n[3]; unsigned char mat; } BobItemPoint;
 #include "dm1_modern_corbamite_mesh.inc"
 #include "dm1_modern_dawn_mirror_mesh.inc"
 #include "dm1_modern_moonstone_mesh.inc"
+#include "dm1_modern_pendant_mesh.inc"
 #include "dm1_modern_leg_plate_mesh.inc"
 #include "dm1_modern_elven_garment_mesh.inc"
 #include "dm1_modern_silk_shirt_mesh.inc"
@@ -525,4 +526,42 @@ const DM1ModernItemImport *dm1_modern_moonstone_import(int icon)
     return build_item(moonstone_vertices,COUNT(moonstone_vertices),
         moonstone_indices,COUNT(moonstone_indices),folded,COUNT(folded),
         0,0,8.2f,&mesh[0],floorSurface,&asset[0]);
+}
+
+/* G558 has a black cord and a single red stone for both necklaces.
+ * F0033 selects different mount shapes and cord colors in G045. */
+const DM1ModernItemImport *dm1_modern_pendant_import(unsigned icon)
+{
+    static const DM1ModernCreatureMaterial floorFinish[]={
+        {{0.006f,0.004f,0.003f},0.81f,0,{0}},
+        {{0.009f,0.009f,0.011f},0.35f,0.42f,{0}},
+        {{0.97f,0.003f,0.001f},0.16f,0.05f,{0.32f,0,0}}
+    };
+    static const DM1ModernCreatureMaterial hellionFinish[]={
+        {{0.005f,0.004f,0.003f},0.77f,0,{0}},
+        {{0.52f,0.53f,0.55f},0.26f,0.49f,{0}},
+        {{0.97f,0.003f,0.001f},0.16f,0.05f,{0}}
+    };
+    static const DM1ModernCreatureMaterial feralFinish[]={
+        {{0.34f,0.34f,0.35f},0.45f,0.31f,{0}},
+        {{0.009f,0.009f,0.011f},0.35f,0.42f,{0}},
+        {{0.97f,0.003f,0.001f},0.16f,0.05f,{0.09f,0,0}}
+    };
+    static DM1ModernCreatureMesh mesh[3];
+    static DM1ModernItemImport asset[3];
+    static DM1ModernCreatureSurface floorSurface[COUNT(pendant_vertices)];
+    static DM1ModernCreatureSurface hellionSurface[COUNT(hellion_vertices)];
+    static DM1ModernCreatureSurface feralSurface[COUNT(feral_vertices)];
+    if(icon==123)return build_item(hellion_vertices,COUNT(hellion_vertices),
+        hellion_indices,COUNT(hellion_indices),hellionFinish,COUNT(hellionFinish),
+        0,1.24f,2.07f,&mesh[1],hellionSurface,&asset[1]);
+    if(icon==124)return build_item(feral_vertices,COUNT(feral_vertices),
+        feral_indices,COUNT(feral_indices),feralFinish,COUNT(feralFinish),
+        0,0,1.99f,&mesh[2],feralSurface,&asset[2]);
+    if(icon)return NULL;
+    /* Place the back of the cord on the source plane. Centering
+     * its thickness there clips both low loops against the floor. */
+    return build_item(pendant_vertices,COUNT(pendant_vertices),
+        pendant_indices,COUNT(pendant_indices),floorFinish,COUNT(floorFinish),
+        0,1.05f,7.36f,&mesh[0],floorSurface,&asset[0]);
 }

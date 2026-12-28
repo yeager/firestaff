@@ -56,6 +56,12 @@ Check the distant turn against F0115. On the torch route at tick
 faces south. D3 and D2 still show the rear. Check C696 placement
 and ACTIVE offsets separately from the D1C attack selection.
 
+## Modern pendants
+
+Verify the Hellion's native acquisition on map 12, the distant G558
+views and the red stone's brightness at low light. Icon 123 currently
+has a controlled inventory test.
+
 ## Modern Moonstone
 
 Check the map 9 Moonstone at (12,27), including smaller projections,

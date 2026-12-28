@@ -124,6 +124,39 @@ int main(void)
   if(dm1_modern_item_identity(&things,thing,graphic,&type,&sub))return 1;
   things.junks=NULL;things.junkCount=0;things.rawThingData[THING_TYPE_JUNK]=NULL;
  }
+ /* G558 is shared by the Hellion and Pendant Feral. A stale
+  * raw subtype must still be rejected even when the sprite matches. */
+ {
+  struct DungeonJunk_Compat junk[1]={{0}};
+  unsigned char raw[4]={0};
+  unsigned short thing=(unsigned short)(THING_TYPE_JUNK<<10);
+  things.loaded=1;things.junks=junk;things.junkCount=1;
+  things.thingCounts[THING_TYPE_JUNK]=1;
+  things.rawThingData[THING_TYPE_JUNK]=raw;
+  const DM1ModernItemImport *floor=dm1_modern_floor_item_import_checked(THING_TYPE_JUNK,40);
+  if(!floor||dm1_modern_item_import_checked(THING_TYPE_JUNK,40)==
+             dm1_modern_item_import_checked(THING_TYPE_JUNK,41))return 1;
+  for(unsigned v=40;v<=41;v++){
+   junk[0].type=raw[2]=(unsigned char)v;
+   if(dm1_v1_dungeon_get_object_icon_index_pc34(&things,thing,0)!=(int)v+83||
+      !dm1_modern_item_identity(&things,thing,558,&type,&sub)||
+      type!=THING_TYPE_JUNK||sub!=v)return 1;
+   const DM1ModernItemImport *icon=dm1_modern_item_import_checked(type,sub);
+   M11_Dm1FloorItemHostPresentationReceipt r={0};
+   Dm1ModernPrimitive p={0};
+   r.sourceZone=2500;r.graphicsId=558;r.assetWidth=16;r.assetHeight=7;
+   dm1_modern_bind_floor_mesh(&p,&r,type,sub,0);
+   if(!icon||icon==floor||!p.sourceItemMesh||dm1_modern_item_pose(&p)!=floor)return 1;
+   p.sourceItemDisplayTilt=1;
+   if(dm1_modern_item_pose(&p)!=icon)return 1;
+   r.assetHeight=8;
+   dm1_modern_bind_floor_mesh(&p,&r,type,sub,0);
+   if(p.sourceItemMesh)return 1;
+   raw[2]^=1;
+   if(dm1_modern_item_identity(&things,thing,558,&type,&sub))return 1;
+  }
+  things.junks=NULL;things.junkCount=0;things.rawThingData[THING_TYPE_JUNK]=NULL;
+ }
  /* G573 is shared by the stone and spell. Only icon 138 depicts
   * the same red crystal. Icon 197 is a yellow-white burst. */
  {

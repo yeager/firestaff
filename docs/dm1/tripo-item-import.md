@@ -311,6 +311,37 @@ red surface, a dark meniscus and a metallic grey stopper. It does not provide
 physical transmission or refraction. The regular live Thing, graphic, draw
 order and occlusion checks still own admission. Projectile presentation retains its existing path.
 
+## The Hellion and Pendant Feral
+
+DUNGEON.C G0237:248–249 assigns both necklaces to aspect 59.
+DUNVIEW.C G0209:1482 and F0115:4922–4933 select G558, a 16×7
+black cord with three red pixels at the upper right. G045 icon
+123 shows a black cord with a pale setting around a single red stone.
+Icon 124 shows a grey cord with two red points in a black mount.
+
+The Bob source reuses the folded CSB cord and bezel from c26421425e.
+The raised crossings, mount profile, thickness and minimum red intensity
+are inferred. The two open chains follow G045. Bob 1.3.1 verified
+closed meshes with 1,972 triangles on the floor, 1,156 for the Hellion
+and 1,016 for Pendant Feral.
+
+```sh
+python3 tools/bob/export_dm1_pendant.py --work-dir build-pendant \
+  --output src/engine/dm1_modern_pendant_mesh.inc
+bob inspect build-pendant/pendant.obj
+bob inspect build-pendant/hellion.obj
+bob inspect build-pendant/feral.obj
+```
+
+The focused CPU and OpenGL replay recruits Tiggy and places the party
+on map 8 at (18,25,N) with magical light set to 99. G558 draws at
+(147,157). Both loops remained visible after placing the back of the
+cord on the source plane. At 1280×800 the renderers produced 508 and
+505 black samples respectively, with 67 red samples each. F0373 took
+Thing 0x68a4 into the leader's hand with icon 124. Separate controlled
+backpack checks use this record and the map 12 Hellion 0x2873.
+Acquisition of the Hellion remains untested.
+
 ## Moonstone
 
 ReDMCSB DUNGEON.C G0237:247 assigns JUNK 39 to aspect 58 and
