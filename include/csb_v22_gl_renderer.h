@@ -220,6 +220,11 @@ int csb_v22_gl_renderer_reset_temporal_aa(CSB_V22_GLRenderer *renderer);
 int csb_v22_gl_renderer_set_motion_blur(
     CSB_V22_GLRenderer *renderer, float strength);
 
+/* Blend rough diffuse response into direct light, from Lambert (0)
+ * to Oren-Nayar (1). */
+int csb_v22_gl_renderer_set_rough_diffuse(
+    CSB_V22_GLRenderer *renderer, float strength);
+
 /* Approximate flame radius for GGX highlights, in dungeon cells.
  * Zero selects point-source specular lighting. */
 int csb_v22_gl_renderer_set_torch_specular_radius(

@@ -1,3 +1,15 @@
+## CSB Modern rough diffuse response
+
+Direct key and torch diffuse lighting now blend a bounded Oren-Nayar
+response based on material roughness. The default blend is 0.65.
+Specular and indirect lighting retain their existing models.
+
+F31E/J wide GL tests passed on default and software GL. The controlled
+source ceiling changed 18,044 and 18,028 red-channel pixels by more than
+two levels respectively. A 40-frame readback-inclusive ceiling sample
+measured 0.391 to 0.385 ms on default GL and 0.542 to 0.517 ms on software
+GL. The short sample cannot establish sustained performance.
+
 ## CSB Modern near-flame scattering samples
 
 Volumetric torch lighting now concentrates its six samples around the

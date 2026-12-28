@@ -1,3 +1,9 @@
+## CSB Modern rough diffuse review
+
+Review the direct diffuse response of grazing stone and moving torches
+during natural play. Measure sustained cost and check the blend on
+different source wall sets.
+
 ## CSB Modern near-flame scattering review
 
 Review near-flame scattering during camera movement and across shadow

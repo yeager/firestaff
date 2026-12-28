@@ -244,6 +244,18 @@ static int check_actor_ceiling_shadow(CSB_V22_GLRenderer *renderer,
     draw.torch_light_intensity = 0.65f;
     if (!check_actor_contact_height(renderer, scene, draw, projection,
                                     lit, shadow, w, h)) return 0;
+    /* Compare direct rough diffuse against Lambert on the original
+     * source ceiling, without actor or flame contributions. */
+    if (!csb_v22_gl_renderer_set_rough_diffuse(renderer, 0) ||
+        !csb_v22_gl_renderer_draw_wide(renderer, &ceiling, projection, lit, size, w*4) ||
+        !csb_v22_gl_renderer_set_rough_diffuse(renderer, 0.65f) ||
+        !csb_v22_gl_renderer_draw_wide(renderer, &ceiling, projection, shadow, size, w*4))
+        return 0;
+    size_t rough_changed = 0;
+    for (size_t i = 0; i < size; i += 4)
+        rough_changed += abs((int)lit[i] - (int)shadow[i]) > 2;
+    printf("F31 rough diffuse ceiling: %zu changed pixels\n", rough_changed);
+    if (rough_changed < 100) return 0;
     return csb_v22_gl_renderer_set_bloom(renderer, 0.04f);
 }
 

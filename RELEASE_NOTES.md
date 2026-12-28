@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern uses roughness-dependent diffuse response for direct light.
+
 - CSB Modern samples volumetric light more closely around nearby flames.
 
 - CSB Modern broadens glossy highlights from nearby flames.
