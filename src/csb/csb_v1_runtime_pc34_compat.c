@@ -9842,6 +9842,14 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                 : 0;
             if (record->eventType == DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) {
                 int visible_distance;
+                int primary_direction = 0, secondary_direction = 0;
+                /* GROUP.C F0209:2000 computes F0228 before the reaction
+                 * switch, even when C29/C30 later choose a random escape.
+                 * Its shared RNG draw precedes every reaction gate. */
+                (void)csb_v1_runtime_c7_f0228_directions(
+                    profile, record->mapX, record->mapY,
+                    profile->party_x, profile->party_y,
+                    &primary_direction, &secondary_direction);
                 if (behavior == 6 || behavior == 5) return;
                 csb_v1_runtime_sync_active_group_state_from_record(
                     profile, group_thing, thing_record, record->mapIndex,

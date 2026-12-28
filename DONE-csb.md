@@ -19944,3 +19944,11 @@ source half-MovementTicks interval has elapsed. Controlled F31E/J
 original-dungeon regressions check byte wrap, the movement boundary
 and the deferred RNG state. Both fail against baseline and pass after
 the change. C30 and archenemy escape timing remain outside this fix.
+
+## CSB C30 reaction entry random state
+
+F0209 C30 now executes the source F0228 entry calculation before its
+reaction gate, including when an attacking group ignores the hit.
+Controlled original F31E/J tests fail on baseline and pass after the
+fix. The focused runtime accumulator passes. C29 entry RNG ownership
+and natural encounters remain open.

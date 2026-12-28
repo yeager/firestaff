@@ -6349,8 +6349,9 @@ static void test_c30_projectile_reaction_ignores_attacking_group(void)
     CHECK(test_get_le16(raw, 66) == (uint16_t)(4u << 10) &&
               test_get_le16(raw, 68) == 0xffffu,
           "C30 leaves an attacking group linked at its source square");
-    CHECK(profile.csbwin_random_seed == 29u,
-          "C30 attack-ignore branch consumes no shared RNG");
+    CHECK(profile.csbwin_random_seed ==
+              29u * UINT32_C(0xbb40e62d) + UINT32_C(11),
+          "C30 attack-ignore consumes the entry F0228 draw");
     CHECK(count_queued_event_type(&profile,
                                   DM1_EVENT_UPDATE_BEHAVIOR_GROUP) == 0,
           "C30 attack-ignore branch does not manufacture C37 work");
@@ -6405,7 +6406,7 @@ static void test_c30_projectile_reaction_behind_facing_turns_without_moving(void
     profile.active_group_state[0].map_y = 0;
     profile.active_group_state[0].directions = 0u; /* North. */
     profile.csbwin_random_seed_valid = 1;
-    profile.csbwin_random_seed = 1u;
+    profile.csbwin_random_seed = UINT32_C(0xe1107f8e); /* F0228 advances to 1. */
     expected_random_state =
         1u * UINT32_C(0xbb40e62d) + UINT32_C(11);
     expected_random_state =
@@ -6425,7 +6426,7 @@ static void test_c30_projectile_reaction_behind_facing_turns_without_moving(void
     CHECK((test_get_le16(raw, 84) & 0x0300u) == 0x0300u,
           "C30 behind-facing branch applies its second M004 direction to the group");
     CHECK(profile.csbwin_random_seed == expected_random_state,
-          "C30 behind-facing branch consumes exactly the gate and direction M004 draws");
+          "C30 behind-facing branch consumes F0228 and the gate/direction draws");
     CHECK(count_queued_event_type(&profile,
                                   DM1_EVENT_UPDATE_BEHAVIOR_GROUP) == 0,
           "C30 behind-facing branch does not manufacture C37 work");
@@ -6481,7 +6482,7 @@ static void test_c30_group_turn_uses_shared_random(void)
     profile.active_group_state[0].map_y = 0;
     profile.active_group_state[0].directions = 0u; /* North. */
     profile.csbwin_random_seed_valid = 1;
-    profile.csbwin_random_seed = 1u;
+    profile.csbwin_random_seed = UINT32_C(0xe1107f8e); /* F0228 advances to 1. */
     expected_random_state =
         1u * UINT32_C(0xbb40e62d) + UINT32_C(11);
     expected_random_state =
@@ -6553,7 +6554,7 @@ static void test_c30_projectile_reaction_visible_party_falls_through_to_c29(void
     profile.csbwin_random_seed_valid = 1;
     /* M004 sequence 2, 0, 1, 2: admit C30, admit its C29 fallthrough,
      * choose east for C29, then choose the C37 delay. */
-    profile.csbwin_random_seed = 34u;
+    profile.csbwin_random_seed = UINT32_C(0x7a5a0dd3); /* F0228 advances to 34. */
     expected_random_state = 34u;
     expected_random_state = expected_random_state * UINT32_C(0xbb40e62d) +
         UINT32_C(11);
@@ -6576,7 +6577,7 @@ static void test_c30_projectile_reaction_visible_party_falls_through_to_c29(void
               test_get_le16(raw, 68) == (uint16_t)(4u << 10),
           "C30 visible-party second gate falls through to C29 east escape");
     CHECK(profile.csbwin_random_seed == expected_random_state,
-          "C30 visible-party fallthrough preserves all four source M004 draws");
+          "C30 visible-party fallthrough preserves F0228 and four subsequent draws");
     CHECK(count_queued_event_type(&profile,
                                   DM1_EVENT_UPDATE_BEHAVIOR_GROUP) == 1,
           "C30 visible-party escape schedules its C37 group update");
@@ -25440,6 +25441,71 @@ static void test_csb_mirror_transfer_invalid_chain(void)
     test_csb_mirror_transfer_cleanup(&fixture);
 }
 
+/* F0209 computes F0228 before ignoring a C30 for an attacking group. */
+static int test_original_c30_attack_entry(const char *path)
+{
+    CSB_V1_DungeonData d, copy;
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_F0175GroupThingReceiptPc34 group;
+    struct DM1_Event_V1 event;
+    FILE *media = fopen(path, "rb");
+    int found = 0, failed_case = 0;
+    if (!media) return 77;
+    fclose(media);
+    memset(&d, 0, sizeof(d));
+    if (csb_v1_dungeon_load_from_file(&d, path) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) {
+        csb_v1_dungeon_free(&d);
+        return 1;
+    }
+    for (int l = 0; l < d.level_count && !found; ++l)
+        for (int x = 1; x + 1 < d.level_widths[l] && !found; ++x)
+            for (int y = 1; y + 1 < d.level_heights[l] && !found; ++y) {
+                unsigned int flags;
+                if (!csb_v1_runtime_f0175_group_thing_receipt_pc34(
+                        &d, l, x, y, &group)) continue;
+                if (csb_v1_dungeon_get_first_thing(&d, l, x, y) !=
+                    group.group_thing) continue;
+                found = 1;
+                copy = d;
+                copy.raw_data = malloc((size_t)d.raw_size);
+                if (!copy.raw_data) { failed_case = 1; break; }
+                memcpy(copy.raw_data, d.raw_data, (size_t)d.raw_size);
+                copy.dsa_offsets = NULL;
+                flags = test_get_le16(copy.raw_data, group.group_record_offset + 14);
+                test_put_le16(copy.raw_data, group.group_record_offset + 14,
+                              (flags & ~15u) | 6u);
+                csb_v1_runtime_init(&p, NULL);
+                csb_v1_dungeon_set_current(&copy);
+                p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+                p.dungeon_handle = &copy;
+                p.current_level = l;
+                p.party_x = x;
+                p.party_y = y + 1;
+                p.csbwin_random_seed_valid = 1;
+                p.csbwin_random_seed = 29u;
+                memset(&event, 0, sizeof(event));
+                event.type = DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE;
+                event.map_time = DM1_MAP_TIME_MAKE(l, p.game_time);
+                event.b_mapX = (uint8_t)x;
+                event.b_mapY = (uint8_t)y;
+                if (csb_v1_runtime_add_timeline_event(&p, &event) < 0 ||
+                    csb_v1_runtime_tick_v1(&p) != 1 ||
+                    p.csbwin_random_seed != 29u * UINT32_C(0xbb40e62d) + 11u ||
+                    csb_v1_dungeon_get_first_thing(&copy, l, x, y) !=
+                        group.group_thing ||
+                    count_queued_event_type(&p, DM1_EVENT_UPDATE_BEHAVIOR_GROUP) != 0)
+                    failed_case = 1;
+                p.dungeon_handle = NULL;
+                csb_v1_runtime_cleanup(&p);
+                csb_v1_dungeon_set_current(NULL);
+                printf("Original F0209 C30 attack entry at map %d (%d,%d).\n", l, x, y);
+            }
+    csb_v1_dungeon_free(&d);
+    return !found || failed_case;
+}
+
 /* Original C04 with a clear cardinal neighborhood. F0209 must defer
  * C29 when its last move is too recent, including across byte wrap. */
 static int test_original_c29_recent_move(const char *path)
@@ -29705,6 +29771,8 @@ int main(int argc, char **argv)
         return test_original_f0283_inventory(argv[2]);
     if ((argc == 3 || argc == 4) && strcmp(argv[1], "--original-f0225-closed-teleporter") == 0)
         return test_original_f0225_closed_teleporter(argv[2], argc == 4 ? atoi(argv[3]) : 0);
+    if (argc == 3 && strcmp(argv[1], "--original-c30-attack-entry") == 0)
+        return test_original_c30_attack_entry(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-c29-cadence") == 0)
         return test_original_c29_recent_move(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0221") == 0)

@@ -63,3 +63,19 @@ half-tick boundary, including the deferred RNG state. Both editions
 fail against the previous runtime and pass with the correction. This
 does not establish the full C30 or archenemy escape paths or a natural
 timed encounter.
+
+## C30 reaction entry RNG ownership
+
+ReDMCSB `GROUP.C` F0209:1998–2003 computes F0228 before its
+reaction switch. `PROJEXPL.C` F0228:1231–1253 consumes M006
+even for an axis-aligned party. The C30 bridge now performs that
+entry calculation before its attack/flee early return or visibility
+gate, preserving the shared random stream. The C29 entry still has
+separate incomplete RNG ownership.
+
+The original F31E/J regression controls an attacking group on an
+original dungeon square with the party on the same axis. It checks
+one entry draw, unchanged group linkage and no C37. Both editions fail
+against baseline and pass with the fix. Existing C30 route tests and
+the full focused runtime accumulator pass. This does not establish
+natural projectile encounter timing or full F0209 parity.
