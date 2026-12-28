@@ -9048,9 +9048,10 @@ int main(int argc, char **argv)
                         fprintf(stderr, "Flying small object %d visible=%zu\n", variant, visible);
                         goto cleanup;
                     }
-                    if (object.thing_type == 10 && subtype == 44 &&
+                    if (object.thing_type == 10 && (subtype == 44 || subtype == 49) &&
                         !check_floor_distance(&viewport, profile, runtime, initial_palette,
-                            view_projection, second, first, saved, group, next, 563)) goto cleanup;
+                            view_projection, second, first, saved, group, next,
+                            subtype == 44 ? 563 : 576)) goto cleanup;
                     if (shield && subtype == 30 && !write_capture(
                             getenv("FIRESTAFF_CSB_V22_WOODEN_SHIELD_CAPTURE"), first))
                         goto cleanup;
@@ -9653,6 +9654,9 @@ int main(int argc, char **argv)
                 if (type == 10 && subtype == 49) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                             type, subtype) != 576 || changed < 20u) goto cleanup;
+                    if (!check_floor_distance(&viewport, profile, runtime, initial_palette,
+                            view_projection, first, second, saved, group_record, old_next,
+                            576)) goto cleanup;
                     printf("CSB V2.2 F31 Lock Picks viewport: changed=%zu\n", changed);
                 }
                 if (type == 10 && subtype == 48) {

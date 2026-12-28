@@ -1807,32 +1807,50 @@ int main(void)
     for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[magnifier_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[4*64+3] < detail[3]);
-    assert(!csb_v22_lock_picks_build(front, 1, &n));
-    assert(csb_v22_lock_picks_build(front, capacity, &n) && n == 3720);
-    assert(!csb_v22_lock_picks_build(front, (size_t)n*8u-1, &n));
-    unsigned picks_bands = 0, picks_parts = 0;
-    for (int i = 0; i < n; ++i) {
-        const float *v = front+i*8;
-        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
-        assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
-        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        float column = 7 + v[0]*82/0.9f;
-        float row = 3.5f + v[2]*82/0.9f;
-        unsigned band = (unsigned)(8*v[3]);
-        picks_bands |= 1u << band;
-        if (band == 4) {
-            assert(column > 7 && column < 9 && row > 2 && row < 4);
-            if (v[1] > 0.044f) picks_parts |= 1u;
-        } else {
-            if (column < 0 && row < 3) picks_parts |= 2u;
-            if (column > 13 && row > 3) picks_parts |= 4u;
-            if (row > 7 && column > 9) picks_parts |= 8u;
+    const int picks_indices[] = {5,3,5,3,15,15,15,15};
+    for (int distant = 0; distant <= 1; ++distant) {
+        int (*build)(float *, size_t, int *) =
+            distant ? csb_v22_distant_lock_picks_build : csb_v22_lock_picks_build;
+        assert(!build(front, 1, &n));
+        assert(build(front, capacity, &n) && n == (distant ? 2208 : 3720));
+        assert(!build(front, (size_t)n*8u-1, &n));
+        unsigned picks_bands = 0, picks_parts = 0;
+        for (int i = 0; i < n; ++i) {
+            const float *v = front+i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+            assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            float column = 7 + v[0]*82/0.9f;
+            float row = 3.5f + v[2]*82/0.9f;
+            unsigned band = (unsigned)(8*v[3]);
+            picks_bands |= 1u << band;
+            if (band == 4) {
+                assert(column > 7 && column < 9 && row > 2 && row < 4);
+                if (v[1] > 0.044f) picks_parts |= 1u;
+            } else {
+                if (column < 0 && row < 3) picks_parts |= 2u;
+                if (column > 13 && row > 3) picks_parts |= 4u;
+                if (row > 7 && column > 9) picks_parts |= 8u;
+            }
         }
+        assert(picks_bands == 0x1f && picks_parts == 15);
+        /* F31E/J G576 (130eb0e3). Treat its ten black cast-shadow
+         * samples as transparent index 10 before hashing the projection. */
+        uint32_t picks_hash = UINT32_C(2166136261);
+        for (int row = 0; row < 8; ++row) {
+            for (int x = 0; x < 15; ++x) {
+                int band = -1;
+                item_surface(front, n, x-7, row-3.5f, 8, &band);
+                assert(band >= -1 && band <= 4);
+                assert((band == 4) == (x == 8 && row == 3));
+                int index = band < 0 ? 10 : picks_indices[band];
+                picks_hash = (picks_hash ^ (uint32_t)index) * UINT32_C(16777619);
+            }
+        }
+        assert(picks_hash == UINT32_C(0x64604827));
     }
-    assert(picks_bands == 0x1f && picks_parts == 15);
     assert(!csb_v22_lock_picks_textures(palette, color, detail, 1));
     assert(csb_v22_lock_picks_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
-    const int picks_indices[] = {5,3,5,3,15,15,15,15};
     for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[picks_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[4*64+3] < detail[3]);

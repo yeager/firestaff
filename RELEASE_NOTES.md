@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern preserves the Lock Picks case and bright clasp with 41% fewer triangles at distance.
 - CSB Modern preserves the Mirror of Dawn’s rim and glint with 44% fewer triangles at distance.
 - CSB Modern uses 27% fewer triangles for the distant Vorpal Blade on the floor and in flight.
 - CSB Modern preserves the swept Slayer head and both feather markings with fewer triangles at distance.

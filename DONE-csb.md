@@ -16611,3 +16611,17 @@ lifecycle. The F31E MINI fixture failed on lightning before the change and
 now passes source and destination cases for both spells. It verifies the C15
 owner, location and C25 event. The local accumulator suite passed. Poison
 clouds, potion impacts and non-corridor crossings remain open.
+## CSB G576 Lock Picks at C14
+
+Both original F31 editions agree on G576 (15 by 8, pixel FNV-1a
+130eb0e3) and G048 (32043193, icon 192). The Bob distance mesh uses
+736 triangles versus 1,240. GCC and Clang projection checks matched all
+62 colored source samples, including the clasp at (8,3). The ten black
+cast-shadow samples were treated as transparent. The near vertex packet
+and repeat mesh exports remained byte-identical.
+
+Controlled X11 and software GL checks on both editions restored the
+near frames exactly after D2 on the floor and in fixed flight. A separate
+F31E trace confirmed 3,720 to 2,208 vertices and back on both paths.
+All 180 floor routes and wide projectile readback checks passed.
+Case depth remains inferred.

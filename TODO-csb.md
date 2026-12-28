@@ -4813,7 +4813,9 @@ Inspect the lens and handle in close views and natural throws.
 
 ## CSB G576 Lock Picks review
 
-Inspect the case and clasp during natural throws and close views.
+Inspect the leather folds and clasp during natural throws and close views.
+Check C21 to C14 visibility during motion. The controlled D2 flight probe
+showed only 12 to 15 changed pixels.
 
 ## CSB G574 Choker review
 
