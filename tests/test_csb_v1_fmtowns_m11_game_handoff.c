@@ -7024,12 +7024,14 @@ int main(int argc, char **argv)
                   utility_frame[63u * 320u + 77u] == 0u &&
                   utility_frame[106u * 320u + 165u] == 0u,
               "F31E C06 file-picker raster uses the real font, arrows and list geometry");
+        /* CEDTDATA G2256 and F7072/F7030 place white outer strips
+         * at 48..49 and 148..149, with gray inner lines at 50..147. */
         CHECK(utility_frame[48u * 320u + 62u] == 15u &&
                   utility_frame[48u * 320u + 255u] == 15u &&
                   utility_frame[149u * 320u + 62u] == 15u &&
                   utility_frame[149u * 320u + 255u] == 15u &&
-                  utility_frame[50u * 320u + 100u] == 15u &&
-                  utility_frame[147u * 320u + 100u] == 15u &&
+                  utility_frame[48u * 320u + 100u] == 15u &&
+                  utility_frame[149u * 320u + 100u] == 15u &&
                   utility_frame[80u * 320u + 62u] == 15u &&
                   utility_frame[80u * 320u + 255u] == 15u &&
                   utility_frame[80u * 320u + 63u] == 15u &&

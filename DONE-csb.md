@@ -16441,3 +16441,11 @@ preceding stamina calculation and subsequent gameplay. The original FM
 Towns English and Japanese handoff probes verify two exact LCG advances;
 the English probe fails with the previous world-RNG path. The probe checks
 stream ownership, not the original text rendering or all RNG consumers.
+
+## CSB file-picker border oracle
+
+The F31 handoff test previously required the same border pixels to be both
+white and gray. ReDMCSB CEDTDATA G2256 and F7072/F7030 place the outer
+white strips at rows 48–49 and 148–149, with gray inside. Correcting the
+test samples removes that contradictory assertion. The registered English
+handoff completes with 28 other failures remaining, down from 29.
