@@ -2358,8 +2358,11 @@ static void check_f31_english_equipment_description(M11_GameViewState *view, int
                      line == 1 ? (type == THING_TYPE_ARMOUR ? "CURSED)" : "AND CURSED)") : weight) :
                     (line == 0 ? name : line == 1 ? labels[t] : weight);
                 int x = t == 4 || line != 0 ? 108 : 134;
-                int y = t == 4 ? 55 + 7 * line :
-                    (line == 0 ? 66 : line == 1 ? 55 : 55 + (t ? 7 : 0));
+                /* F0342 sets G0422 to viewport baseline 87 before
+                 * F0335 prints attributes and weight. F0644 starts four
+                 * pixels above that baseline. */
+                int y = t == 4 ? 83 + 7 * line :
+                    (line == 0 ? 66 : line == 1 ? 83 : 83 + (t ? 7 : 0));
                 for (int c = 0; str[c]; ++c)
                     for (int row = 2; row < M11_FONT_CHAR_VISIBLE_H; ++row)
                         for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
