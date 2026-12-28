@@ -234,7 +234,7 @@ static const char scene_fragment_source[] =
     "uniform float environment_turn;\n"
     "uniform int hdr_lighting;\n"
     "uniform mat4 previous_view_projection; uniform vec2 previous_jitter;\n"
-    "uniform vec3 previous_world_offset;uniform vec3 scene_eye;\n"
+    "uniform vec4 previous_offset_owner;uniform vec3 scene_eye;\n"
     "uniform int actor_contact_count; uniform vec4 actor_contacts[32];\n"
     "uniform int actor_shadow_count; uniform vec4 actor_shadows[32];\n"
     "uniform float actor_shadow_bottoms[32];\n"
@@ -725,9 +725,12 @@ static const char scene_fragment_source[] =
     "if(source_mask!=0&&abs(n0.y)>0.95&&"
     "(abs(world_pos.y)<0.001||abs(world_pos.y-1.0)<0.001))"
     "radiance*=source_horizon_visibility(-world_pos.z);"
-    "result=vec4(radiance,1.0);"
+    /* History alpha is private to the single-sample scene and resolve.
+     * Scene geometry owns 1, each actor has a distinct negative integer
+     * and changing water or field coverage owns 0 (never reusable). */
+    "result=vec4(radiance,ripple_pixel?0.0:previous_offset_owner.w);"
     "vec4 old=previous_view_projection*"
-    "vec4(world_pos+previous_world_offset,1.0);"
+    "vec4(world_pos+previous_offset_owner.xyz,1.0);"
     "vec3 ndc=old.xyz/max(old.w,0.00001);"
     "vec2 old_uv=(ndc.xy+previous_jitter)*0.5+0.5;"
     /* Store displacement, not absolute UVs. Half-float absolute UVs
@@ -2776,6 +2779,7 @@ static int draw_internal(
     CSB_V22_GLState *state;
     int row, i, actor_index;
     int actor_order[CSB_V22_GL_MAX_ACTORS];
+    float actor_owner[CSB_V22_GL_MAX_ACTORS];
     float actor_contacts[CSB_V22_GL_MAX_ACTORS * 4];
     float actor_shadows[CSB_V22_GL_MAX_ACTORS * 4];
     float actor_shadow_bottoms[CSB_V22_GL_MAX_ACTORS];
@@ -3090,6 +3094,9 @@ static int draw_internal(
         for (actor_index = 1; actor_index < actor_count; ++actor_index)
             if (actors[actor_order[actor_index - 1]].actor_key ==
                 actors[actor_order[actor_index]].actor_key) return 0;
+    /* Ranks follow stable keys across draw reordering. A changed set
+     * already invalidates the history signature below. */
+    for (i = 0; i < actor_count; ++i) actor_owner[actor_order[i]] = -(float)(i+1);
     /* Reuse the digest only after exact comparison with the uploaded bytes.
      * The temporal signature needs content identity even for mutable packets. */
     vertices_match = scene_vertices_match(state, packet);
@@ -3311,7 +3318,7 @@ static int draw_internal(
                      planar_pass ? (state->height+1)/2 : state->scene_height);
     glBindFramebuffer(GL_FRAMEBUFFER, planar_pass ? state->planar_fbo : state->hdr_fbo);
     if (!planar_pass) {
-        /* History and display read RGB only, including under fields. */
+        /* Both the direct seed and the regular scene store ownership in alpha. */
         static const GLenum targets[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
         GLuint color = seed_history
                      ? state->temporal_color[temporal_index] : state->hdr_color;
@@ -3522,8 +3529,8 @@ static int draw_internal(
     glUniform2fv(glGetUniformLocation(state->scene_program,
                                       "previous_jitter"), 1,
                  state->history_valid ? state->previous_jitter : jitter);
-    glUniform3f(glGetUniformLocation(state->scene_program,
-                                    "previous_world_offset"), 0.0f, 0.0f, 0.0f);
+    glUniform4f(glGetUniformLocation(state->scene_program,
+                                    "previous_offset_owner"), 0.0f, 0.0f, 0.0f, 1.0f);
     glBindVertexArray(state->scene_vao);
     glDrawArrays(GL_TRIANGLES, 0, packet->vertex_count);
     glBindVertexArray(state->vao);
@@ -3686,15 +3693,16 @@ static int draw_internal(
         {
         int prior = previous_actor_slot(
             state, actor, actor_index, keyed);
-        glUniform3f(glGetUniformLocation(state->scene_program,
-                                        "previous_world_offset"),
+        glUniform4f(glGetUniformLocation(state->scene_program,
+                                        "previous_offset_owner"),
                     state->history_valid && prior >= 0
                         ? state->previous_actor_x[prior] -
                           csb_v22_actor_packet_vertices(actor->packet)[0] : 0.0f,
                     0.0f,
                     state->history_valid && prior >= 0
                         ? state->previous_actor_z[prior] -
-                          csb_v22_actor_packet_vertices(actor->packet)[2] : 0.0f);
+                          csb_v22_actor_packet_vertices(actor->packet)[2] : 0.0f,
+                    actor_owner[actor_index]);
         }
         if (!draw_indexed_actor(state, actor)) {
             glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
@@ -3731,11 +3739,11 @@ static int draw_internal(
             glGetIntegerv(GL_BLEND_SRC_ALPHA,&src_a);
             glGetIntegerv(GL_BLEND_DST_ALPHA,&dst_a);
             glEnable(GL_BLEND);
-            /* Reduce motion validity under the transparent layer. HDR alpha
-             * is unused by the display pass. Reject temporal history and
-             * velocity blur for independently animated field pixels. */
+            /* Preserve field RGB blending. Clear scene ownership and motion
+             * validity across the entire depth-visible plane, including
+             * clear texels that can change on the next field tick. */
             glBlendFuncSeparate(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA,
-                                GL_ZERO,GL_ONE_MINUS_SRC_ALPHA);
+                                GL_ZERO,GL_ZERO);
             glDepthMask(GL_FALSE);
             glDisable(GL_CULL_FACE);
             glUniform1i(glGetUniformLocation(state->scene_program,"field_mode"),1);

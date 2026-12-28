@@ -294,6 +294,34 @@ The source floor and flight colors remain distinct. Geometry and repeat-export
 checks passed, as did controlled agent views and integrated F31E/J GPU tests
 on AMD and software GL. Natural combat remains unreviewed.
 
+## CSB Modern overlapping creature history
+
+ReDMCSB DEFS.H M014 and M015 preserve thing type and index when a
+cell changes. Modern already orders keyed actors by identity. The
+single-sample scene and temporal buffers now store that order in
+their private RGBA16F alpha channel. Each actor uses a negative rank,
+static geometry uses one and reactive fields and ripples use zero.
+The resolve checks ownership and depth for each contributing history
+sample. A static surface with four compatible depths can still use
+one filtered color fetch when the previous footprint is all static.
+Both SDR and HDR display outputs retain opaque alpha.
+
+The controlled 640 × 400 probe uses F31 G624, the Couatl side selected
+by DUNVIEW.C G0219 and F0115. A second copy sits 0.5 percent closer on
+the same view rays, then slides one square right. Two trials vary only
+the moving copy's emission. Before the fix its old color affected 6031
+pixels in the exposed left half at native scale and 6643 at 70 percent
+on the default F31E run. Both counts fell to zero. This artificial
+overlap and illumination isolate history reuse during a translation.
+
+The temporal shader checks and the F31E/J reusable and wide field GL
+probes passed with the default and software drivers. The old renderer
+failed the new native F31E check on both drivers. Actor draw reordering,
+teleporter and fluxcage checks passed. On the default F31E one-pixel
+pan, the native aligned mean RGB difference rose slightly from 1.65 to
+1.66, below the unaligned 4.12. Natural overlap, self-occlusion and the
+cost of the extra actor samples remain unmeasured.
+
 ## CSB Modern temporal resolve GPU regression
 
 The production temporal shader now has a focused GPU test. Controlled

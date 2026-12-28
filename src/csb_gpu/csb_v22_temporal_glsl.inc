@@ -3,15 +3,16 @@
     "uniform sampler2D current_hdr,motion_map,history_hdr,history_depth;"
     "uniform float history_weight;\n"
 #include "csb_v22_post_glsl.inc"
-    "void main(){vec3 current=texture(current_hdr,uv).rgb;"
+    "void main(){vec4 sample_now=texture(current_hdr,uv);"
+    "vec3 current=sample_now.rgb;float owner=round(sample_now.a);"
     /* Scaled first frames still filter color but produce no motion. */
-    "if(history_weight<=0.0){result=vec4(current,1.0);return;}"
+    "if(history_weight<=0.0||owner==0.0){result=vec4(current,owner);return;}"
     "vec4 motion=texture(motion_map,uv);"
     "vec2 old_uv=uv+motion.xy;"
     "bool valid=motion.w>0.999&&"
     "all(greaterThanEqual(old_uv,vec2(0.0)))&&"
     "all(lessThanEqual(old_uv,vec2(1.0)));"
-    "if(!valid){result=vec4(current,1.0);return;}"
+    "if(!valid){result=vec4(current,owner);return;}"
     /* Reconstruct bilinear history only from depth-compatible texels.
      * Filtering color before testing depth leaks the other surface into
      * silhouettes during subpixel reprojection. */
@@ -41,17 +42,20 @@
     "complete=true;"
     "for(int i=0;i<4;i++)if(abs(plane[i]-depths[i])>=post_history_depth_tolerance("
     "max(plane[i],depths[i])))complete=false;}}"
-    /* Most pixels have four compatible history depths. Use the
-     * hardware's linear color filter for that case. At silhouettes,
-     * retain the individual depth-tested color reconstruction. */
+    /* Scene alpha is the maximum owner value (1). Only an all-scene
+     * footprint can filter to that value. Actor ranks can interpolate
+     * to a different valid rank, so compare those taps individually. */
     "vec3 prior=vec3(0.0);"
-    "if(complete){"
-    "prior=texture(history_hdr,old_uv).rgb;coverage=1.0;}"
-    "else{for(int y=0;y<2;y++)for(int x=0;x<2;x++){"
-    "float w=(x==0?1.0-f.x:f.x)*(y==0?1.0-f.y:f.y)*accepted[y*2+x];"
+    "if(complete&&owner==1.0){"
+    "vec4 filtered=texture(history_hdr,old_uv);"
+    "if(filtered.a==1.0){prior=filtered.rgb;coverage=1.0;}}"
+    "if(coverage==0.0){for(int y=0;y<2;y++)for(int x=0;x<2;x++){"
+    "if(!complete&&accepted[y*2+x]==0.0)continue;"
+    "float w=(x==0?1.0-f.x:f.x)*(y==0?1.0-f.y:f.y);"
     "if(w>0.0){ivec2 p=clamp(base+ivec2(x,y),ivec2(0),size-1);"
-    "prior+=texelFetch(history_hdr,p,0).rgb*w;coverage+=w;}}}"
-    "if(coverage<0.01){result=vec4(current,1.0);return;}"
+    "vec4 tap=texelFetch(history_hdr,p,0);"
+    "if(tap.a==owner){prior+=tap.rgb*w;coverage+=w;}}}}"
+    "if(coverage<0.01){result=vec4(current,owner);return;}"
     "prior/=coverage;"
     "vec2 px=1.0/vec2(textureSize(current_hdr,0));"
     "vec3 lo=current,hi=current;"
@@ -60,4 +64,4 @@
     "k==2?vec2(0.0,px.y):vec2(0.0,-px.y);"
     "vec3 c=texture(current_hdr,uv+o).rgb;lo=min(lo,c);hi=max(hi,c);}"
     "prior=clamp(prior,lo,hi);"
-    "result=vec4(mix(current,prior,history_weight*coverage),1.0);}\n"
+    "result=vec4(mix(current,prior,history_weight*coverage),owner);}\n"

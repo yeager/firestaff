@@ -196,7 +196,44 @@ int main(void)
             goto cleanup;
         }
     }
-    puts("CSB temporal resolve: near, far, sloping and invalid history passed");
+    /* Near-coincident actors can pass every depth check. At 3/8 of
+     * a texel the ranks -1 and -9 even interpolate to the valid -4.
+     * Keep each matching tap's weight and the current pixel's owner. */
+    static const struct {
+        float owner, left, right, weight, expected;
+    } owners[]={
+        {  1,  1, -2,0.8f,0.50f}, {-1,-1, 1,0.8f,0.50f},
+        { -4, -1, -9,0.8f,0.25f}, {-2,-2,-2,0.0f,0.25f},
+        {-32,-32,-32,0.8f,0.65f}, { 0, 0, 0,0.8f,0.25f},
+        {  1,  0,  1,0.8f,0.40f}
+    };
+    for (unsigned k=0;k<sizeof(owners)/sizeof(owners[0]);++k) {
+        for (int i=0;i<9;++i) {
+            motion[i*4]=0.125f; motion[i*4+1]=0.0f;
+            motion[i*4+2]=0.5f; motion[i*4+3]=1.0f;
+            depth[i]=0.5f;
+            current[i*4+3]=owners[k].owner;
+            history[i*4+3]=i%3==2?owners[k].right:owners[k].left;
+            for (int c=0;c<3;++c) history[i*4+c]=0.75f;
+        }
+        glUniform1f(glGetUniformLocation(program,"history_weight"),owners[k].weight);
+        glActiveTexture(GL_TEXTURE0);
+        glTexSubImage2D(GL_TEXTURE_2D,0,0,0,3,3,GL_RGBA,GL_FLOAT,current);
+        glActiveTexture(GL_TEXTURE1);
+        glTexSubImage2D(GL_TEXTURE_2D,0,0,0,3,3,GL_RGBA,GL_FLOAT,motion);
+        glActiveTexture(GL_TEXTURE2);
+        glTexSubImage2D(GL_TEXTURE_2D,0,0,0,3,3,GL_RGBA,GL_FLOAT,history);
+        glActiveTexture(GL_TEXTURE3);
+        glTexSubImage2D(GL_TEXTURE_2D,0,0,0,3,3,GL_RED,GL_FLOAT,depth);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+        if (glGetError()!=GL_NO_ERROR || !isfinite(pixel[0]) ||
+            fabsf(pixel[0]-owners[k].expected)>0.0001f || pixel[3]!=owners[k].owner) {
+            fprintf(stderr,"Temporal ownership %u: got %f alpha %f\n",k,pixel[0],pixel[3]);
+            goto cleanup;
+        }
+    }
+    puts("CSB temporal resolve: depth, ownership and invalid history passed");
     result=0;
 cleanup:
     if (context) {

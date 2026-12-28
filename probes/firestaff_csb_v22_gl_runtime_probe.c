@@ -1514,6 +1514,75 @@ static int check_hidden_couatl_focus(CSB_V22_GLRenderer *renderer,
     return ok;
 }
 
+/* G624 uses the same side silhouette as the hidden focus check above.
+ * Move the nearer copy to the right by a tile. Only its emission changes
+ * between trials. Its old shading must not follow the newly exposed copy
+ * on the left, even inside the depth tolerance. */
+static int check_temporal_reveal(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_DrawPacket *scene, const CSB_V22_GLActorDraw *subject,
+    const float projection[16], uint8_t *first, uint8_t *second, size_t bytes)
+{
+    CSB_V22_GLActorDraw pair[2] = {*subject, *subject};
+    float eye[3];
+    if (subject->packet->vertex_count > CSB_V22_ACTOR_PACKET_MAX_VERTICES ||
+        !csb_v22_projection_eye(projection, eye)) return 0;
+    CSB_V22_ActorPacket *front = malloc(sizeof(*front));
+    uint8_t *covered = malloc(bytes);
+    int ok = front && covered &&
+        csb_v22_gl_renderer_set_temporal_aa(renderer, 1) &&
+        csb_v22_gl_renderer_set_depth_of_field(renderer, 0.0f);
+    pair[0].actor_key = 2;
+    pair[0].packet = front;
+    pair[0].emissive_bands = 15u;
+    for (int scaled = 0; ok && scaled < 2; ++scaled) {
+        size_t visible = 0, leaked = 0, moved = 0;
+        float scale = scaled ? 0.70f : 1.0f;
+        ok = csb_v22_gl_renderer_set_scene_scale(renderer, scale);
+        for (int lit = 0; ok && lit < 2; ++lit) {
+            *front = *subject->packet;
+            for (int i = 0; i < front->vertex_count; ++i) {
+                float *v = front->vertices + i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+                for (int c = 0; c < 3; ++c) v[c] = eye[c] + 0.995f * (v[c] - eye[c]);
+            }
+            pair[0].emissive_strength = lit ? 4.0f : 0.0f;
+            ok = csb_v22_gl_renderer_reset_temporal_aa(renderer) &&
+                 csb_v22_gl_renderer_draw_with_actors(renderer, scene, pair, 2,
+                     projection, lit ? second : covered, bytes, WIDTH * 4);
+            if (ok && lit) for (size_t p = 0; p < bytes; p += 4)
+                if ((p/4) % WIDTH < WIDTH/2)
+                    visible += memcmp(covered+p, second+p, 3) != 0;
+            for (int i = 0; i < front->vertex_count; ++i)
+                front->vertices[i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS] += 1.0f;
+            ok = ok && csb_v22_gl_renderer_draw_with_actors(renderer, scene, pair, 2,
+                projection, lit ? second : first, bytes, WIDTH * 4);
+        }
+        if (ok) for (size_t p = 0; p < bytes; p += 4) {
+            int diff = memcmp(first+p, second+p, 3) != 0;
+            if ((p/4) % WIDTH < WIDTH/2) leaked += diff;
+            else moved += diff;
+        }
+        printf("CSB G624 reveal at %.2f: covered=%zu moved=%zu leaked=%zu\n",
+               scale, visible, moved, leaked);
+        ok = ok && visible > 100 && moved > 100 && !leaked;
+        for (size_t p = 3; ok && p < bytes; p += 4)
+            ok = first[p] == 255 && second[p] == 255;
+    }
+    /* The shared HDR compositor must receive opaque pixels too. */
+    if (ok) {
+        float *linear = malloc(bytes * sizeof(*linear));
+        ok = linear && csb_v22_gl_renderer_set_hdr_output(renderer, 4.0f) &&
+             csb_v22_gl_renderer_shared_output(renderer, 1) &&
+             csb_v22_gl_renderer_draw_with_actors(renderer, scene, pair, 2,
+                 projection, NULL, 0, 0) &&
+             csb_v22_gl_renderer_read_hdr(renderer, linear, bytes);
+        for (size_t p = 3; ok && p < bytes; p += 4) ok = linear[p] == 1.0f;
+        free(linear);
+    }
+    free(covered);
+    free(front);
+    return ok;
+}
+
 /* Pan the G624 scene one output pixel per frame. Offsetting clip x by
  * a multiple of clip w gives a known translation at every depth. Ignore
  * the newly exposed borders and measure a full eight-frame jitter cycle. */
@@ -2760,6 +2829,8 @@ int main(int argc, char **argv)
                     &couatl_draw, view_projection, actor_first, actor_second, pixels);
                 couatl_draw.dof_subject = 0;
                 if (drawn) drawn = check_temporal_pan(&fresh, &packet,
+                    &couatl_draw, view_projection, actor_first, actor_second, pixels);
+                if (drawn) drawn = check_temporal_reveal(&fresh, &packet,
                     &couatl_draw, view_projection, actor_first, actor_second, pixels);
             }
             csb_v22_gl_renderer_destroy(&fresh);

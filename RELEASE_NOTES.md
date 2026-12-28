@@ -262,6 +262,8 @@
   anti-aliasing, avoiding a full-size depth copy.
 - CSB Modern keeps the image steadier during camera pans with temporal
   anti-aliasing enabled.
+- CSB Modern reduces color trails when nearby creatures overlap
+  and move apart.
 - CSB Modern tightens temporal depth rejection in distant scenes.
 - CSB Modern temporal anti-aliasing reduces flicker on sloping
   surfaces while checking for abrupt depth changes.
