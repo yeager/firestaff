@@ -6359,3 +6359,9 @@ and exercises the prompt, menu selection and configuration page with
 the real Japanese files. Set `FIRESTAFF_NEXUS_LAUNCHER_FIXTURE_DIR`
 to the extracted retail directory to run it. The launcher can still
 report blocked startup surfaces for other required assets.
+
+
+The platform integration test also executes state zero from the installed
+bootstrap. The first state-one camera word is 39 for this retail fixture,
+so the zoom transition remains pending until camera motion is published
+to work RAM. The current launcher does not yet schedule that source motion.

@@ -941,6 +941,28 @@ int main(int argc, char **argv)
             installed = nexus_title_load(&source_title, engine) == 0 &&
                 nexus_v1_title_bootstrap_install(&source_title, engine) &&
                 nexus_v1_title_session_render_scene(&source_title, pixels, sizeof(pixels));
+            if (installed) {
+                Nexus_V1_RetailTitleMenuState initial;
+                Nexus_V1_TitleFrameResult frame_result;
+                TitleInitialProbe probe = {0, 0};
+                nexus_v1_retail_title_menu_init(&initial);
+                installed = nexus_v1_title_session_step_frame_from_work_ram(&source_title,
+                    &initial, 1, 0, 0, 0, title_initial_probe, &probe, &frame_result) &&
+                    frame_result.source_state == 0 && frame_result.processed &&
+                    source_title.scene_binding->scene->work_ram_high[0x82d1b] == 1;
+                if (!installed) fprintf(stderr, "Source bootstrap state zero failed after %u callbacks\n", probe.calls);
+                if (installed) {
+                    int16_t word = 0;
+                    /* The first retail pose is outside the zoom threshold.
+                     * Advancing the camera in work RAM is still a separate boundary. */
+                    installed = nexus_v1_title_zoom_camera_word_from_work_ram(
+                        source_title.scene_binding->scene->work_ram_high, 0x100000u, &word) &&
+                        word == 39 &&
+                        nexus_v1_title_session_step_frame_from_work_ram(&source_title,
+                            &initial, 1, 0, 0, 0, title_initial_probe, &probe, &frame_result) &&
+                        frame_result.source_state == 1 && !frame_result.processed;
+                }
+            }
             nexus_title_free(&source_title);
             if (!installed) fprintf(stderr, "Retail title bootstrap helper failed\n");
         }
