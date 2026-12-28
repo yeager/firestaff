@@ -4668,6 +4668,45 @@ static int wide_wall_slot(const CSB_V22_WideCell *cell, CSB_V22_WallOrnamentFace
     return -1;
 }
 
+/* F0107 draws C026 after the ornament. Composite in C696 coordinates
+ * before projecting the complete wall decal, retaining opaque portrait
+ * colour 10 even though that colour masks the frame. */
+static int wide_wall_portrait(
+    const CSB_V1_BootProfile *profile, const uint8_t palette[16][3],
+    const uint8_t *graphics, size_t graphics_size, int portrait,
+    int zone, int width, int height, uint8_t *rgba)
+{
+    uint8_t atlas[256 * 87], viewport[224 * 136];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    int x0, y0;
+    if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size, 26,
+            atlas, sizeof(atlas), &receipt) ||
+        receipt.width != 256 || receipt.height != 87 ||
+        !csb_v1_media720_f0635_object_origin(profile->fmtowns_layout696_bytes,
+            profile->fmtowns_layout696_size, zone, width, height, 0, 0,
+            &x0, &y0)) return 0;
+    memset(viewport, 0xff, sizeof(viewport));
+    if (!csb_v1_fmtowns_f0107_wall_portrait_blit(profile->fmtowns_layout696_bytes,
+            profile->fmtowns_layout696_size, portrait, atlas, 256, 87, 256,
+            viewport, 224, 136, 224)) return 0;
+    for (int y = 0; y < height; ++y) {
+        if (y0 + y < 0 || y0 + y >= 136) continue;
+        for (int x = 0; x < width; ++x) {
+            if (x0 + x < 0 || x0 + x >= 224) continue;
+            unsigned index = viewport[(y0 + y) * 224 + x0 + x];
+            if (index == 0xff) continue;
+            if (index >= 16) return 0;
+            uint8_t *pixel = rgba + (y * width + x) * 4;
+            for (int c = 0; c < 3; ++c) {
+                if (palette[index][c] > 63) return 0;
+                pixel[c] = (uint8_t)((palette[index][c] * 255u + 31u) / 63u);
+            }
+            pixel[3] = 255;
+        }
+    }
+    return 1;
+}
+
 /* F0171/F0172 select the ornament independently for each wall face.
  * The existing inscription resolver includes the ordered C02/C03 overrides
  * and random face permissions. F0172 T0172010 treats closed fake walls
@@ -4802,7 +4841,13 @@ static int prepare_wide_wall_decals(
                 (face == CSB_V22_WALL_ORNAMENT_FRONT);
             if (count >= CSB_V22_GL_MAX_WALL_DECALS || !graphics ||
                 !profile->fmtowns_layout696_bytes) return -1;
-            if (state->wall_graphic[count] != graphic) {
+            /* Wide lanes reuse slot 14. Only D1C has the live sensor.
+             * Keep the portrait ordinal above the native graphic bits so
+             * a consumed sensor invalidates even an unchanged frame. */
+            int portrait = slot == 14 && cell->lateral == 0
+                ? csb_v1_fmtowns_front_wall_portrait_index(runtime) : -1;
+            int cache_key = graphic | ((portrait + 1) << 10);
+            if (state->wall_graphic[count] != cache_key) {
                 state->wall_graphic[count] = 0;
                 if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
                         (uint16_t)graphic, indices, sizeof(indices), &receipt) ||
@@ -4824,7 +4869,12 @@ static int prepare_wide_wall_decals(
                     }
                     rgba[3] = index == 10 ? 0 : 255;
                 }
-                state->wall_graphic[count] = graphic;
+                if (portrait >= 0 && !wide_wall_portrait(profile, palette,
+                        graphics, graphics_size, portrait,
+                        1004 + 15 * f31_wall_coordinate_sets[global] + slot,
+                        receipt.width, receipt.height, state->wall_rgba[count]))
+                    return -1;
+                state->wall_graphic[count] = cache_key;
                 state->wall_width[count] = receipt.width;
                 state->wall_height[count] = receipt.height;
             }

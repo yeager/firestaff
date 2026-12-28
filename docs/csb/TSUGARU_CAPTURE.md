@@ -321,6 +321,19 @@ checks rendering of natural runtime states independently of full-screen
 HUD and overlay composition. The original capture showed red attack arcs
 in darkness. Draw acceptance alone cannot establish their visibility.
 
+### Wide mirror check
+
+Replay the same route through the wide GL viewport with shared PBR maps
+and HDR lighting. At (17,6) east the door button is visible on the right.
+At (16,2) east the original shows Slogar inside the cyan mirror. Check
+the portrait before clicking and the empty frame after resurrection at
+the same pose. The previous renderer showed the empty frame both times.
+
+In F31E and F31J the portrait was the only change among 26 matched wide
+frames. The additional post-resurrection frame matched the previous empty
+mirror exactly. The face looked slightly brighter than in Tsugaru. This
+comparison covers the dungeon viewport independently of the HUD.
+
 ### Landing visibility check
 
 The original F31E attack capture contained red arcs. Before the landing

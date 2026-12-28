@@ -2,9 +2,9 @@
 
 Review the thinner, less branched Rockpile attack arcs and weaker amber
 highlights on map 1 (18,4) south. Review the landing's slightly heavy
-middle step during movement and on ultrawide displays. Verify the
-mirror portrait at (16,2) east and door button at (17,6) east in the full
-presentation path. Both were absent from the isolated central GL capture.
+middle step during movement and on ultrawide displays. Review Slogar's
+slightly brighter portrait in the full HUD. The wide GL replay shows the
+portrait at (16,2) east and the door button at (17,6) east.
 
 ## CSB Modern Ant Man clearance follow-up
 

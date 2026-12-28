@@ -176,6 +176,50 @@ int main(int argc, char **argv)
                     projection,decorated,sizeof(decorated),W*4,&quads) ||
                 !memcmp(plain,decorated,sizeof(plain))) FAIL();
         }
+        /* Slogar's original mirror. Change only the C127 portrait field
+         * in the private copy, retaining the same frame and GL cache. */
+        original.raw_data[offset]=raw;
+        runtime->party_x=16; runtime->party_y=2; runtime->party_dir=1;
+        int portrait=csb_v1_fmtowns_front_wall_portrait_index(runtime);
+        if (portrait!=10 ||
+            !csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
+        uint16_t thing=(uint16_t)csb_v1_dungeon_get_first_thing(&original,0,17,2);
+        uint8_t *sensor=NULL;
+        for (int n=0;n<64 && thing<0xfffeu;++n) {
+            int length=0;
+            const uint8_t *record=csb_v1_dungeon_get_thing_record(
+                &original,thing,NULL,NULL,&length);
+            if (!record || length<2) FAIL();
+            if (((thing>>10)&15)==3 && length>=4 &&
+                read16(record+2)==((unsigned)portrait<<7 | 127u))
+                sensor=original.raw_data+(record-original.raw_data)+2;
+            thing=(uint16_t)read16(record);
+        }
+        if (!sensor) FAIL();
+        unsigned saved=read16(sensor);
+        write16(sensor,0);
+        if (csb_v1_fmtowns_front_wall_portrait_index(runtime)!=-1 ||
+            !csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                projection,plain,sizeof(plain),W*4,&quads)) FAIL();
+        size_t pixels=0;
+        for (size_t i=0;i<sizeof(plain);i+=4)
+            pixels+=memcmp(plain+i,decorated+i,3)!=0;
+        if (pixels<100) FAIL();
+        write16(sensor,saved^128u);
+        if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                projection,shared,sizeof(shared),W*4,&quads) ||
+            !memcmp(shared,plain,sizeof(shared)) ||
+            !memcmp(shared,decorated,sizeof(shared))) FAIL();
+        write16(sensor,saved);
+        texture=csb_v22_gl_viewport_draw_wide_contents_shared(
+            &viewport,&profile,runtime,palette,projection,&shared_quads);
+        if (!texture || shared_quads!=quads) FAIL();
+        glBindTexture(GL_TEXTURE_2D,texture);
+        glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
+        if (glGetError()!=GL_NO_ERROR || memcmp(shared,decorated,sizeof(shared))) FAIL();
+        printf("F31%s Slogar portrait %d, %zu changed pixels, CPU/shared equal\n",
+            argv[4],portrait,pixels);
         runtime->dungeon_handle=&dungeon;
         runtime->current_level=original_level; runtime->party_x=original_x;
         runtime->party_y=original_y; runtime->party_dir=original_dir;

@@ -22,6 +22,16 @@ The original wide mesh test checks these widths on both sides. Both
 editions passed a second 27-frame route check with shared PBR maps and
 HDR lighting active. The red attack count stayed unchanged.
 
+## CSB Modern Slogar mirror
+
+The wide GL viewport now draws the C127 champion portrait over the front
+ornament at D1C. It uses F0107, C026 and C696 zone 737. The frame cache
+tracks the portrait ordinal, including zero after resurrection. At (16,2)
+east in both editions, the original wall test found portrait index 10
+and 3,608 changed pixels at 704 by 216. A controlled sensor swap changed
+the face and restoring the sensor produced the original frame byte for
+byte through the shared texture path.
+
 ## CSB Modern mirrored Rockpile combat
 
 F31 G0243 gives C07 GraphicInfo 0x0220. F0115:5466 flips an attack when
