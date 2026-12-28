@@ -183,8 +183,13 @@ int main(int argc,char **argv)
     ram[0xe7a+d]=(uint8_t)first.sprite_y;
     TheronV1NativeFrontend sdl={0};
     sdl.bridge=(TheronV1NativeBootBridge *)&t; sdl.viewport=&v;
-    TheronNativeSdlPoint point=theron_native_sdl_point(rx+76,ry+fy);
-    assert(point.x==76 && point.y==fy && point.width==640 && point.height==400);
+    /* Production first samples the native raster onto a 320x200 page,
+     * then uploads that page to the 640x400 target. Choose a visible page
+     * pixel for the second marker in each region. */
+    int visible_y=jp?210:196;
+    TheronNativeSdlPoint point=theron_native_sdl_point(rx+76,ry+visible_y);
+    assert(point.x==38 && point.y==visible_y/2 &&
+           point.width==320 && point.height==200);
     assert(theron_native_sdl_motion(&sdl,point,true));
     assert(theron_native_sdl_button(&sdl,point,false,true,true));
     assert(theron_native_sdl_button(&sdl,point,false,false,true));

@@ -3217,6 +3217,142 @@ static void live_jp_far_bridge_test(TheronV1SceneColdHost *host,
     memcpy(ram,original,sizeof original); free(vdc); free(route);
 }
 
+/* The second US clip call replaces the first call's return word. Execute
+ * authentic source bytes and verify both the frame and the actual RTS. */
+static void check_us_second_clip(const uint8_t *raw,size_t len,const char *md5,
+    const TheronV1SceneColdMappedBus *original)
+{
+    TheronV1NativeSceneClipFinishSource source;
+    assert(theron_v1_native_scene_clip_finish_read(raw,len,md5,&source));
+    assert(source.continuation[0x0f]==0x20 &&
+        source.continuation[0x10]==0xeb && source.continuation[0x11]==0xc2);
+    assert(source.clip[0xc2ebu-0xc2d2u]==0x18);
+    uint8_t ram[8192]={0};
+    TheronV1SceneColdMappedBus bus=*original;
+    bus.storage.main_ram=ram;
+    bus.mpr[3]=0x71; bus.mpr[4]=0x72; bus.mpr[5]=0x70; bus.mpr[6]=0x69;
+    ram[0x1df]=0x09; ram[0x1e0]=0xc4;
+    ram[0x1e1]=0xe4; ram[0x1e2]=0xc1;
+    ram[1]=0x35; ram[2]=0x4b; ram[3]=0xe2; ram[4]=0xc1;
+    TheronV1ColdCpu cpu={.pc=0xc2eb,.sp=0xde,.p=0xc0,.a=0x97,.x=0,.y=6};
+    assert(theron_v1_startup_low_us_4b33_finish_second_clip_frame(&bus,&cpu));
+    ram[0x1df]^=1;
+    assert(!theron_v1_startup_low_us_4b33_finish_second_clip_frame(&bus,&cpu));
+    ram[0x1df]^=1; ram[0x1e1]^=1;
+    assert(!theron_v1_startup_low_us_4b33_finish_second_clip_frame(&bus,&cpu));
+    ram[0x1e1]^=1; cpu.sp--;
+    assert(!theron_v1_startup_low_us_4b33_finish_second_clip_frame(&bus,&cpu));
+    cpu.sp++;
+    unsigned steps=0,cycles=0;
+    while(cpu.pc!=0xc40a && steps++<2000) {
+        assert(theron_v1_native_scene_clip_finish_step(&source,&bus,&cpu,&cycles)==
+            THERON_NATIVE_CLIP_FINISH_STEP && cycles);
+    }
+    assert(steps<2000 && cpu.pc==0xc40a && cpu.sp==0xe0);
+    /* $C423 calls the nested $C321 entry after the second clip returns. */
+    assert(source.continuation[0x2b]==0x20 &&
+        source.continuation[0x2c]==0x21 && source.continuation[0x2d]==0xc3);
+    assert(source.clip[0xc321u-0xc2d2u]==0xad);
+    /* A zero-size clip can discard the nested return and reject directly
+     * to $C1E5. Supply bounds that take the normal RTS path here. */
+    memset(ram,0,sizeof ram);
+    ram[0x71f]=10; ram[0x92]=5; ram[0x71b]=20; ram[0x71d]=20;
+    ram[0x71e]=200; ram[0x720]=20; ram[0x721]=200;
+    ram[0x1df]=0x25; ram[0x1e0]=0xc4;
+    ram[0x1e1]=0xe4; ram[0x1e2]=0xc1;
+    ram[1]=0x35; ram[2]=0x4b; ram[3]=0xe2; ram[4]=0xc1;
+    cpu=(TheronV1ColdCpu){.pc=0xc321,.sp=0xde,.p=0x80,.x=0x40,.y=6};
+    assert(theron_v1_startup_low_us_4b33_finish_nested_clip_frame(&bus,&cpu));
+    ram[0x1df]^=1;
+    assert(!theron_v1_startup_low_us_4b33_finish_nested_clip_frame(&bus,&cpu));
+    ram[0x1df]^=1; ram[0x1e1]^=1;
+    assert(!theron_v1_startup_low_us_4b33_finish_nested_clip_frame(&bus,&cpu));
+    ram[0x1e1]^=1;
+    steps=0;
+    while(cpu.pc!=0xc426 && steps++<2000) {
+        assert(theron_v1_native_scene_clip_finish_step(&source,&bus,&cpu,&cycles)==
+            THERON_NATIVE_CLIP_FINISH_STEP && cycles);
+    }
+    assert(steps<2000 && cpu.pc==0xc426 && cpu.sp==0xe0);
+    /* $C4A5 calls $C364 and its RTS resumes at $C4A8. */
+    assert(source.continuation[0xad]==0x20 &&
+        source.continuation[0xae]==0x64 && source.continuation[0xaf]==0xc3);
+    assert(source.clip[0xc364u-0xc2d2u]==0x84);
+    memset(ram,0,sizeof ram);
+    ram[0x1df]=0xa7; ram[0x1e0]=0xc4;
+    ram[0x1e1]=0xe4; ram[0x1e2]=0xc1;
+    ram[1]=0x35; ram[2]=0x4b; ram[3]=0xe2; ram[4]=0xc1;
+    cpu=(TheronV1ColdCpu){.pc=0xc364,.sp=0xde,.p=0x80,.y=6};
+    assert(theron_v1_startup_low_us_4b33_finish_final_clip_frame(&bus,&cpu));
+    ram[0x1df]^=1;
+    assert(!theron_v1_startup_low_us_4b33_finish_final_clip_frame(&bus,&cpu));
+    ram[0x1df]^=1; ram[0x1e1]^=1;
+    assert(!theron_v1_startup_low_us_4b33_finish_final_clip_frame(&bus,&cpu));
+    ram[0x1e1]^=1;
+    steps=0;
+    while(cpu.pc!=0xc4a8 && steps++<2000) {
+        assert(theron_v1_native_scene_clip_finish_step(&source,&bus,&cpu,&cycles)==
+            THERON_NATIVE_CLIP_FINISH_STEP && cycles);
+    }
+    assert(steps<2000 && cpu.pc==0xc4a8 && cpu.sp==0xe0);
+    /* The post-clip bitmap call saves MPR5 before its JSR. */
+    static const uint8_t outer[]={0x70,0,0,0xff,0x27,0x46,0x6a,0x5a,0xc6,
+        0xc0,0xc6,0xbf,0xdb,0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
+        0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+    memcpy(ram+0x1e2,outer,sizeof outer);
+    cpu=(TheronV1ColdCpu){.pc=0xc1f1,.sp=0xe1,.p=0,.a=0x70};
+    ram[0x1e2]^=1;
+    assert(!theron_v1_startup_low_us_4b33_clip_post(&bus,&cpu,&cycles));
+    ram[0x1e2]^=1;
+    assert(theron_v1_startup_low_us_4b33_clip_post(&bus,&cpu,&cycles));
+    assert(cpu.pc==0xc515 && cpu.sp==0xdf && cycles==7 &&
+        ram[0x1e0]==0xf3 && ram[0x1e1]==0xc1);
+    assert(theron_v1_startup_low_us_4b33_draw_frame(&bus,&cpu));
+    assert(startup_low_us_draw_phase_owns(26,&bus));
+    assert(startup_low_us_draw_phase_owns(36,&bus));
+    assert(!startup_low_us_draw_phase_owns(25,&bus));
+    assert(!startup_low_us_draw_phase_owns(37,&bus));
+    ram[0x1e0]^=1;
+    assert(!theron_v1_startup_low_us_4b33_draw_frame(&bus,&cpu));
+    assert(!startup_low_us_draw_phase_owns(26,&bus));
+    /* $C1FD jumps to $59A5 with the original caller frame on the stack. */
+    memset(ram,0,sizeof ram);
+    memcpy(ram+0x1e2,outer,sizeof outer);
+    ram[1]=0x35; ram[2]=0x4b; ram[3]=0xe2; ram[4]=0xc1;
+    cpu=(TheronV1ColdCpu){.pc=0x59a5,.sp=0xe2,.p=0,.a=1};
+    ram[0x1e3]^=1;
+    assert(!theron_v1_startup_low_us_4b33_zero_step(&bus,&cpu,&cycles));
+    ram[0x1e3]^=1;
+    steps=0;
+    while(cpu.pc!=0x4b36 && steps++<20)
+        assert(theron_v1_startup_low_us_4b33_zero_step(&bus,&cpu,&cycles) && cycles);
+    assert(cpu.pc==0x4b36 && cpu.sp==0xe4 && ram[1]==0 && ram[2]==0);
+}
+
+/* Exercise the second JP scene setup using the original code and stack. */
+static void check_jp_scene_second(const TheronV1SceneColdMappedBus *original)
+{
+    uint8_t ram[8192]={0};
+    TheronV1SceneColdMappedBus bus=*original;
+    bus.storage.main_ram=ram;
+    bus.mpr[3]=0x6d; bus.mpr[5]=0x70; bus.mpr[6]=0x69;
+    const uint8_t stack[]={0x6e,0x4b,0x21,0x46,0x6a,0x47,0xc6,0xad,
+        0xc6,0xac,0xdb,0x77,0x45,0x5c,0xce,0x77,0x45,0xa9,0xcc,
+        0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+    memcpy(ram+0x1e4,stack,sizeof stack);
+    TheronV1ColdCpu cpu={.pc=0x4b6f,.x=0xff,.p=0x80,.sp=0xe5};
+    assert(gr_low_jp_scene_second_frame(&bus,&cpu));
+    ram[0x1e4]^=1;
+    assert(!gr_low_jp_scene_second_frame(&bus,&cpu));
+    ram[0x1e4]^=1;
+    unsigned steps=0,cycles=0;
+    while(cpu.pc!=0x4ba1 && steps++<8)
+        assert(gr_low_jp_scene_second_step(&bus,&cpu,&cycles) && cycles);
+    assert(steps==7 && cpu.sp==0xe3 && ram[0x1e4]==0x7e &&
+        ram[0x1e5]==0x4b);
+    assert(gr_low_jp_scene_bitmap_setup_frame(&bus,&cpu));
+}
+
 static void check_region(const char *path,const char *md5,bool jp,bool poison_tii)
 {
     FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
@@ -3233,6 +3369,8 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
     TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,2048,NULL,0,NULL,NULL,NULL};
     uint8_t mpr[]={0xff,0xf8,0x68,0x74,0x73,0x70,0x6a,0};
     assert(theron_v1_scene_cold_bus_bind(&host.bus,&storage,mpr,false));
+    if(!jp && !poison_tii) check_us_second_clip(raw,(size_t)len,md5,&host.bus);
+    if(jp && !poison_tii) check_jp_scene_second(&host.bus);
     host.bus.storage.read_other=test_read_io;
     host.bus.storage.write_other=test_write_io;
     lowdiv_bridge_test(&host,jp);
@@ -9882,14 +10020,14 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                         ram[0x1ed]^=1;
                         unsigned count=0;
                         while(probe->startup_low_us_resume && ph->cpu.pc!=0x5b62u &&
-                              count++<8u) {
+                              ph->cpu.pc!=0xc12cu && count++<8u) {
                             probe->remaining=0;
                             assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
                         }
                         assert(count<8u);
                         uint16_t end=paths[k].end==0xc650u?0xc12c:v?0xc66b:0x5b62;
                         assert(ph->cpu.pc==end);
-                        if(end==0x5b62u) assert(probe->startup_low_us_resume);
+                        if(end==0x5b62u || end==0xc12cu) assert(probe->startup_low_us_resume);
                         if(end!=0xc66bu) {
                             assert(ph->cpu.sp==0xeau);
                             assert(lub_word(&ph->bus,0x21eb,end==0xc12cu?0xc652:0xc67f));
