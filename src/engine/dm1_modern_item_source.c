@@ -534,14 +534,35 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         return;
     }
 
-    /* G571 is 32x15. Preserve the full coiled silhouette and reflect
-     * its spiral with the source. The authored rope rests on the floor. */
-    if(type==THING_TYPE_JUNK&&subtype==45u&&item->graphicsId==571&&
-       item->assetWidth==32&&item->assetHeight==15){
+    /* DUNGEON.C G0237:253 and DUNVIEW.C G0209:1495 select G571.
+     * Fit the stacked coil and let the loose tip reach the last row. */
+    if(type==THING_TYPE_JUNK&&subtype==45u){
+        if(item->graphicsId!=571||item->assetWidth!=32||item->assetHeight!=15){
+            p->sourceItemMesh=0;
+            return;
+        }
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
-        p->height=p->width*(1.06151f/13.3f);
-        p->y+=0.5f*p->height;
-        p->previousY=p->y;
+        float pixel=p->width/32.0f;
+        p->width=DM1_MODERN_FLOOR_ROPE_WIDTH*pixel;
+        p->height=DM1_MODERN_FLOOR_ROPE_HEIGHT*pixel;
+        p->y+=0.50f*pixel;
+        /* The near tail projects outwards in an off-axis cell.
+         * Centre the projected bounds before restoring the floor. */
+        const DM1ModernItemImport *rope=dm1_modern_floor_item_import_checked(type,subtype);
+        if(rope && item->destinationW>0){
+            float left=item->destinationX-112.0f,right=left+item->destinationW;
+            float lo=INFINITY,hi=-INFINITY;
+            for(unsigned i=0;i<rope->rest->vertexCount;i++){
+                const DM1ModernCreatureVertex *v=rope->rest->vertices+i;
+                float x=p->sourceItemMirror?-v->x:v->x;
+                float z=v->z*tanf(0.55f)/112.0f;
+                lo=fminf(lo,x+z*left);hi=fmaxf(hi,x+z*right);
+            }
+            static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
+            float shift=-0.5f*(lo+hi)*p->width/DM1_MODERN_FLOOR_ROPE_DIAMETER;
+            p->x+=rightX[direction&3]*shift;p->z+=rightZ[direction&3]*shift;
+        }
+        p->previousX=p->x;p->previousY=p->y;p->previousZ=p->z;
         return;
     }
 

@@ -36,6 +36,13 @@ the explosions, the alternation with Lord Chaos or the final transition.
 Check alternating foot plants and cloth motion against PC34 views before
 replacing the fixed split stance.
 
+## Modern floor rope
+
+Check a naturally dropped G571 in a visible 32:9 side lane and in a pile.
+The original map 8 comparison covers the D1 centre view. The side test
+used a controlled subtype change. Review the size of the central opening
+and the overlap of the two turns from an oblique angle.
+
 ## Modern elven clothing
 
 Compare G506 in the side lanes and in a pile. The controlled Hall

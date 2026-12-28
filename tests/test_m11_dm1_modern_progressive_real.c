@@ -459,7 +459,7 @@ static int checkUnion,unionPass;
 static const uint8_t *checkOrnament,*checkGreaves,*checkFlight;
 static uint8_t flightPage[64*16*4*4*4];
 static int flightWidth;
-static const M11_Dm1FloorItemHostPresentationReceipt *checkFloorArmour;
+static const M11_Dm1FloorItemHostPresentationReceipt *checkFloorObject;
 static int ornamentCreatures,greavesVerified;
 enum { MIX_SCALE=12, MIX_W=224*MIX_SCALE, MIX_H=136*MIX_SCALE };
 static uint8_t *mixedMaterials;
@@ -524,7 +524,7 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
         }
         return 1;
     }
-    if((creatures && items) || checkOrnament || checkGreaves || checkFlight || checkFloorArmour || silhouetteWriters){
+    if((creatures && items) || checkOrnament || checkGreaves || checkFlight || checkFloorObject || silhouetteWriters){
         static float hdr[896*544*3],depth[896*544],normal[896*544*3],velocity[896*544*2];
         static uint16_t ids[896*544];
         unsigned creaturePixels=0,itemPixels=0;
@@ -598,16 +598,18 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                (creaturePixels<290*16 || creaturePixels>365*16))return 0;
             return both && 100*both>=minimum*either && different<=8;
         }
-        if(checkFloorArmour){
+        if(checkFloorObject){
             const Dm1ModernPrimitive *p=scene->primitives;
-            const M11_Dm1FloorItemHostPresentationReceipt *r=checkFloorArmour;
+            const M11_Dm1FloorItemHostPresentationReceipt *r=checkFloorObject;
             int x=r->destinationX,y=r->destinationY;
             int folded=r->graphicsId==506||r->graphicsId==522||r->graphicsId==523;
             unsigned opaque=folded?638:r->graphicsId==568?667:r->graphicsId==518?391:
-                            r->graphicsId==521?377:0;
+                            r->graphicsId==521?377:r->graphicsId==571?261:0;
             int left=x<0?0:x,right=x+r->destinationW;
             if(right>224)right=224;
             if(creatures || items!=1 || (r->graphicsId==554 && observedArmourSubtype!=3) ||
+               (r->graphicsId==571 && (p->sourceItemType!=THING_TYPE_JUNK ||
+                p->sourceItemSubtype!=45 || p->sourceItemDisplayTilt)) ||
                p->sourceMaskX!=left || p->sourceMaskY!=y ||
                p->sprite.width!=right-left || p->sprite.strideBytes!=4*r->destinationW ||
                !p->sprite.rgba8 || p->sprite.height!=r->destinationH ||
@@ -3518,12 +3520,12 @@ static int sandal_view(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
     if(count!=expected || delta!=changed)return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     int before=presentSuccess;
-    checkFloorArmour=&r;
+    checkFloorObject=&r;
 #endif
     if(!M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items) ||
        creatures || items!=1)return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-    checkFloorArmour=NULL;
+    checkFloorObject=NULL;
     if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)return 0;
 #endif
     if(x>=0 && x+r.destinationW<=224)return 1;
@@ -3744,7 +3746,7 @@ static int garment_drop_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     int before=presentSuccess;
     if(graphic==506||graphic==522||(graphic==523&&subtype!=10)||graphic==568)
-        checkFloorArmour=&r;
+        checkFloorObject=&r;
 #endif
     int blue=graphic==568,w=blue?61:64,h=blue?18:16;
     if(!r.valid||r.graphicsId!=graphic||r.sourceThing!=thing||
@@ -3754,7 +3756,7 @@ static int garment_drop_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
        !M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items)||
        creatures||items!=1)return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-    checkFloorArmour=NULL;
+    checkFloorObject=NULL;
     if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && (presentSuccess!=before+1||observedArmourSubtype!=subtype))return 0;
 #endif
     unsigned count=0;
@@ -4899,16 +4901,17 @@ static int elven_huke_check(M11_GameViewState *s,const char *archive,
            garment_drop_check(s,indexed,rgba,0,506,0x984b,14);
 }
 
-/* DUNGEON.C G0237:185,200. The G518 receipt belongs to Mithral
- * Mail in the leg slot. The G521 receipt belongs to the Poleyn of Darc. */
-static int leg_armour_check(M11_GameViewState *s,const char *archive,
+/* DUNGEON.C G0237:185,200,253. The G518 receipt belongs to Mithral
+ * Mail in the leg slot, G521 to the Poleyn of Darc and G571 to the rope. */
+static int floor_equipment_check(M11_GameViewState *s,const char *archive,
                             uint8_t *indexed,uint8_t *rgba)
 {
     static const struct {
-        int map,x,y,facing,thing,graphic,subtype,left,top,width,height,opaque;
+        int map,x,y,facing,thing,graphic,type,subtype,left,top,width,height,opaque;
     } cases[]={
-        {11,24,28,3,0x1868,521,50,124,114,36,17,377},
-        {5,18,27,1,0x5875,518,35,61,117,39,14,391}
+        {11,24,28,3,0x1868,521,THING_TYPE_ARMOUR,50,124,114,36,17,377},
+        {5,18,27,1,0x5875,518,THING_TYPE_ARMOUR,35,61,117,39,14,391},
+        {8,17,1,3,0x68ab,571,THING_TYPE_JUNK,45,133,133,27,13,261}
     };
     for(unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);i++){
         if(!creature_approach(s,archive,indexed,cases[i].map,cases[i].x,cases[i].y,
@@ -4923,21 +4926,22 @@ static int leg_armour_check(M11_GameViewState *s,const char *archive,
            r.destinationX!=cases[i].left||r.destinationY!=cases[i].top||
            r.destinationW!=cases[i].width||r.destinationH!=cases[i].height||
            !dm1_modern_item_identity(s->world.things,r.sourceThing,r.graphicsId,&type,&subtype)||
-           type!=THING_TYPE_ARMOUR||subtype!=(unsigned)cases[i].subtype||
+           type!=(unsigned)cases[i].type||subtype!=(unsigned)cases[i].subtype||
            !M11_GameView_CopyDm1ModernProgressiveItemOwners(s,writers,sizeof(writers)))return 0;
         int opaque=0;
         for(unsigned j=0;j<sizeof(writers);j++)opaque+=writers[j]!=0;
         if(opaque!=cases[i].opaque)return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         int before=presentSuccess;
-        checkFloorArmour=&r;
+        checkFloorObject=&r;
 #endif
         uint64_t creatures=0,items=0;
         int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items);
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        checkFloorArmour=NULL;
+        checkFloorObject=NULL;
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
-           (presentSuccess!=before+1||observedArmourSubtype!=cases[i].subtype))return 0;
+           (presentSuccess!=before+1||
+            (type==THING_TYPE_ARMOUR && observedArmourSubtype!=cases[i].subtype)))return 0;
 #endif
         if(!ok||creatures||items!=1)return 0;
     }
@@ -9793,7 +9797,7 @@ int main(void)
         if(!M11_GameView_StartDm1(&view,archive))goto done;
     }
     if(!elven_huke_check(&view,archive,indexed,rgba))goto done;
-    if(!leg_armour_check(&view,archive,indexed,rgba))goto done;
+    if(!floor_equipment_check(&view,archive,indexed,rgba))goto done;
     if(!dragon_pose_check(&view,archive,indexed,rgba))goto done;
     if(!chaos_pose_check(&view,archive,indexed,rgba))goto done;
     if(!fuse_lord_check(&view,archive,indexed,rgba,25) ||

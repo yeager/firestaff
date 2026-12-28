@@ -762,7 +762,9 @@
 
 - Launch source-bound Modern directly for authenticated PC34 English graphics;
   retain reviewed-pack admission for other editions.
-- Add source-bound braided rope and compass models to Modern DM1.
+- Add source-bound braided rope and compass models to Modern DM1. The
+  floor rope now has an open loop, three twisted strands and a loose end.
+  The compact inventory coil stays unchanged.
 - Add the source-bound magical box and preserve PC34 Modern portrait and
   control layers when no reviewed HUD pack is installed.
 - Present the front Mummy in eligible PC34 scenes with non-drawing D4 wall

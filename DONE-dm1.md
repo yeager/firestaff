@@ -13084,8 +13084,14 @@ reviewed-pack gate and V2.1 fallback. This admission does not establish full
 
 ## Modern braided rope
 
-PC34 G571 uses a Bob-authored three-strand rope with source-bound placement.
-Focused source, inventory and CPU/OpenGL projection checks cover the model.
+The PC34 G571 floor rope has three closed, twisted strands, an open
+coil and a trailing end. Icon 136 still uses the compact coil. Both Bob
+exports reproduced byte for byte. On map 8 at (17,1) facing west, Thing
+0x68ab draws at (133,133) with 261 opaque pixels in a 27 × 13 rectangle.
+At 4× the new silhouette overlapped the original by 77.94% (intersection
+over union), up from 38.17%. The CPU and OpenGL material masks agreed on
+all 4,034 rope samples. Focused checks covered the source identity,
+ground contact, mirroring, clipping and tilted inventory pose.
 
 ## Modern box and source controls
 

@@ -11,15 +11,23 @@ def main():
     parser.add_argument("--work-dir", required=True, type=pathlib.Path)
     parser.add_argument("--output", required=True, type=pathlib.Path)
     parser.add_argument("--bob", default="bob")
+    parser.add_argument("--floor", action="store_true",
+                        help="Export the stacked G571 floor coil instead of the icon")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
+    names = {"strand_a": 0, "strand_b": 1, "strand_c": 2}
+    if args.floor:
+        from export_dm1_magic_box import export
+        export(args, args.work_dir / "rope.obj",
+               pathlib.Path(__file__).with_name("dm1_floor_rope.pipe"),
+               "floor_rope", names, "BobItemPoint", __file__)
+        return
     obj = args.work_dir / "rope.obj"
     source = pathlib.Path(__file__).with_name("dm1_rope.pipe")
     subprocess.run([args.bob, "eval", "-q", "--scene", "--strict",
                     "--out", str(obj), str(source)], check=True)
     vertices, triangles, materials = [], [], []
     material = None
-    names = {"strand_a": 0, "strand_b": 1, "strand_c": 2}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:

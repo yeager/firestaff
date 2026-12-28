@@ -5,6 +5,7 @@
 #include <string.h>
 
 typedef struct { float p[3],n[3]; unsigned char mat; } BobItemPoint;
+#include "dm1_modern_floor_rope_mesh.inc"
 #include "dm1_modern_rabbit_foot_mesh.inc"
 #include "dm1_modern_magnifier_mesh.inc"
 #include "dm1_modern_leg_plate_mesh.inc"
@@ -77,6 +78,33 @@ const DM1ModernItemImport *dm1_modern_wall_ring_import(void)
         value*=1.0f-0.58f*expf(-0.42f*ring*ring);
         value*=1.0f-0.79f*expf(-0.56f*pin*pin);
         for(int c=0;c<3;c++)surfaces[i].baseColor[c]*=value;
+    }
+    return &asset;
+}
+
+/* PC34 G571 uses two browns (3 and 5) and dark grey shadows (12).
+ * Shade the underside and the grooves between individual plies. */
+const DM1ModernItemImport *dm1_modern_floor_rope_import(void)
+{
+    static const DM1ModernCreatureMaterial finishes[]={
+        {{0.27f,0.074f,0.002f},0.82f,0,{0}},
+        {{0.14f,0.024f,0.001f},0.91f,0,{0}},
+        {{0.235f,0.066f,0.004f},0.86f,0,{0}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface surfaces[COUNT(floor_rope_vertices)];
+    static DM1ModernItemImport asset;
+    if(asset.rest)return &asset;
+    if(!build_item(floor_rope_vertices,COUNT(floor_rope_vertices),
+        floor_rope_indices,COUNT(floor_rope_indices),finishes,COUNT(finishes),
+        0.077880f,-0.880217f,5.835779f,&mesh,surfaces,&asset))return NULL;
+    for(unsigned i=0;i<mesh.vertexCount;i++){
+        const BobItemPoint *v=floor_rope_vertices+i;
+        float fibre=sinf(v->p[0]*2.2f+v->p[2]*1.3f+v->p[1]*3.7f);
+        float gain=0.76f+0.33f*v->n[1]+0.12f*fibre;
+        for(int c=0;c<3;c++)surfaces[i].baseColor[c]*=gain;
+        mesh.vertices[i].roughness+=0.045f*fibre;
+        surfaces[i].roughness=mesh.vertices[i].roughness;
     }
     return &asset;
 }

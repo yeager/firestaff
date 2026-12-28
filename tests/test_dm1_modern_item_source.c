@@ -1025,13 +1025,16 @@ int main(void)
   r.destinationX=89;r.destinationY=99;r.drawSequence=3;
   p.width=32;p.height=15;
   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,45,d);
-  if(p.width!=32||fabsf(p.height-32*1.06151f/13.3f)>0.0001f||
-     p.y!=0.5f*p.height||p.previousY!=p.y||p.sourceItemMirror!=mirror||
+  if(fabsf(p.width-41.114191f)>0.001f||fabsf(p.height-8.05f)>0.001f||
+     p.y!=0.50f||p.previousY!=p.y||p.sourceItemMirror!=mirror||
      p.sourceMaskX!=89||p.sourceMaskY!=99||p.creatureDrawSequence!=3||
-     p.sourceItemFacing!=((d+2)&3))return 1;
+     p.sourceItemFacing!=((d+2)&3)||p.sourceItemDisplayTilt||
+     dm1_modern_item_pose(&p)!=dm1_modern_floor_item_import_checked(THING_TYPE_JUNK,45))return 1;
+  p.sourceItemDisplayTilt=1;
+  if(dm1_modern_item_pose(&p)!=dm1_modern_item_import_checked(THING_TYPE_JUNK,45))return 1;
   p=(Dm1ModernPrimitive){0};p.width=32;p.height=15;r.assetWidth=31;
   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,45,d);
-  if(p.width!=32||p.height!=15||p.y!=0||p.sourceItemMirror)return 1;
+  if(p.sourceItemMesh||p.width!=32||p.height!=15||p.y!=0||p.sourceItemMirror)return 1;
  }
  /* The compass has a direction-dependent inventory icon and fixed G533. */
  {

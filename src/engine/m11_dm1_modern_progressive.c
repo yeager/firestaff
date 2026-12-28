@@ -226,7 +226,8 @@ static int lateral_floor_model(const M11_GameViewState *view,unsigned short thin
         break;
     case 571: /* rope */
         if(w!=32 || h!=15)return 0;
-        p->height=p->width*(1.06151f/13.3f);
+        p->width=DM1_MODERN_FLOOR_ROPE_WIDTH/focal;
+        p->height=DM1_MODERN_FLOOR_ROPE_HEIGHT/focal;
         break;
     default:
         return 0;

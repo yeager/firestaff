@@ -21,6 +21,23 @@ result with the source in multiple views before authoring an animated model.
 Bob uses Z-up coordinates. Convert to Firestaff's Y-up convention before
 integrating any production mesh.
 
+## PC34 G571 floor rope
+
+DUNGEON.C G0237:253 links junk subtype 45 to icon 136 and aspect 72.
+DUNVIEW.C G0209:1495 selects the 32 × 15 floor image. The [floor
+coil](dm1_floor_rope.pipe) follows the open loop and loose end at lower
+right. Three closed strands twist around a spline, with a second turn
+over the first. The lay, height and return path are inferred. Adjacent
+strands intersect slightly along their contact surfaces. The two brown
+finishes follow PC34 slots 3 and 5, with darker grooves and a matte
+surface. The [compact coil](dm1_rope.pipe) remains the inventory model.
+
+```sh
+python3 -B tools/bob/export_dm1_rope.py --floor --work-dir .codex-scratch/floor-rope --output src/engine/dm1_modern_floor_rope_mesh.inc
+```
+
+Omit `--floor` and use `src/engine/dm1_modern_rope_mesh.inc` for icon 136.
+
 ## PC34 G521 leg plates
 
 The 55 × 26 floor image for armour subtypes 40, 45 and 50 shows crossed

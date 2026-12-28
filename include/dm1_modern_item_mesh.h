@@ -11,6 +11,11 @@ const DM1ModernItemImport *dm1_modern_item_import_checked(unsigned type,unsigned
 /* Floor-only meshes preserve the individual inventory and leader-cursor
  * icons when an item has only a floor model. */
 const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,unsigned subtype);
+/* G571 fills 32 px across its 34.170135-unit span. The item transform
+ * fits the XZ bounding circle, including the end trailing toward us. */
+#define DM1_MODERN_FLOOR_ROPE_DIAMETER 43.903156f
+#define DM1_MODERN_FLOOR_ROPE_WIDTH (32.0f*DM1_MODERN_FLOOR_ROPE_DIAMETER/34.170135f)
+#define DM1_MODERN_FLOOR_ROPE_HEIGHT 8.05f
 /* ReDMCSB DUNGEON.C G0237:183,185,187. The same G518 graphic
  * covers thicker folded leggings and flat stockings. The Aketons
  * also have independent inventory registrations. */
