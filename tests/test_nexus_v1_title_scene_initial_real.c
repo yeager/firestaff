@@ -529,6 +529,7 @@ static int verify_boot_terrain(const uint8_t *dm, const uint8_t *level,
                 ram + 0xff200, 4) &&
         nexus_v1_title_scene_initialize(dm, 555144, 0, ram, 0x100000, 1) &&
         nexus_v1_scene_depth_begin(ram, 0x100000, 1) &&
+        nexus_v1_scene_bounds_context_initialize(ram, 0x100000, 1) &&
         ram[0x970d0] == captured[0x970d0] && ram[0x970d1] == captured[0x970d1] &&
         longword(ram + 0x970d8) == longword(captured + 0x970d8) &&
         nexus_v1_title_initial_projection_matches_ram(dm, 555144, ram, 0x100000, 1)))
