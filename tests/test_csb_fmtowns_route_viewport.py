@@ -239,6 +239,17 @@ def main():
                 hashlib.sha256(raster).hexdigest() !=
                 "a42cf8f082f41ec13a91e14cb347c80e12aef1feda267ca279d491a3f2b22bf3"):
             raise AssertionError("F31J front wall portrait viewport changed")
+        # F31J's closed D1C fakewall is independently captured in Tsugaru.
+        ja_wall = Path(directory) / "ja-d1c-fakewall.raw"
+        run = subprocess.run([probe, "ja", data, "--new-game", str(ja_wall),
+                              "14", "6", "1"], capture_output=True,
+                             text=True, check=True)
+        raster = ja_wall.read_bytes()
+        if (run.stdout.strip() != "level=0 x=14 y=6 direction=1" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "3e2dfbbbf2d60f5ecd6e0251eb2685cf83ce4a1630e34b0e6a32437aa8355e66"):
+            raise AssertionError("F31J closed D1 center fakewall viewport changed")
         for level in ("-1", "999", "invalid"):
             invalid_level = Path(directory) / "invalid-level.raw"
             run = subprocess.run([probe, "en", data, "--new-game", str(invalid_level),

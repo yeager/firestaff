@@ -15118,3 +15118,9 @@ The bounded two-hop route now retains both targets and requests their sounds
 in order. The local suite passed 5,450 checks. Both original editions
 passed 256 additional controlled direction, absolute and sound combinations.
 Longer routes and other destination effects remain guarded.
+
+## CSB F31J D1C closed fakewall
+
+The controlled map 0 (14,6,E) pose matches Tsugaru at all 30,464
+indexed viewport pixels. The extracted-media route suite passed.
+Interaction and traversal remain unverified.
