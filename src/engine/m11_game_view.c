@@ -39913,11 +39913,10 @@ static int m11_start_with_menu_newgame_policy(
             state->presentationMode = M12_PRESENTATION_V21_UPSCALED;
         }
     } else if (spec->gameId && strcmp(spec->gameId, "theron") == 0) {
-        /* Resolve V2.2 only against Theron's authenticated Track 02 material.
-         * The manifest root is game-specific; a DM1 pack must never unlock
-         * Theron's modern renderer. */
+        /* The native frontend presents its authenticated VDC raster directly.
+         * Legacy capture rendering still resolves its own art-pack mode
+         * after the frontend has been selected. */
         theron_v22_set_manifest_path(spec->dataDir);
-        theron_v2_presentation_mode_set_m12(spec->presentationMode);
         theron_v2_hud_launch_mode_apply_m11_startup(
             spec->presentationMode == M12_PRESENTATION_V1_ORIGINAL,
             spec->hudLaunchMode);
@@ -39977,6 +39976,12 @@ static int m11_start_with_menu_newgame_policy(
         if (ok) {
             m11_apply_launcher_options_handoff(state, spec);
             state->presentationMode = spec->presentationMode;
+            if (!state->theronNativeFrontend) {
+                theron_v2_presentation_mode_set_m12(spec->presentationMode);
+                if (spec->presentationMode == M12_PRESENTATION_V22_MODERN &&
+                    !theron_v2_presentation_mode_is_v22())
+                    state->presentationMode = M12_PRESENTATION_V21_UPSCALED;
+            }
             state->presentationWidth = spec->presentationWidth;
             state->presentationHeight = spec->presentationHeight;
         }
@@ -52949,6 +52954,7 @@ static int m11_graphics_popup_mode_count(const M11_GameViewState* state) {
             ? M12_PRESENTATION_MODE_COUNT : M12_PRESENTATION_V22_MODERN;
     }
     if (state->sourceKind == M11_GAME_SOURCE_THERON_TRACK02) {
+        if (state->theronNativeFrontend) return M12_PRESENTATION_MODE_COUNT;
         const Theron_V2_PresentationModeState* modeState =
             theron_v2_presentation_mode_state();
         return modeState && modeState->modernPackAvailable
@@ -53025,6 +53031,13 @@ static int m11_graphics_popup_apply_mode(M11_GameViewState* state, int mode) {
             default: resolved = M12_PRESENTATION_V1_ORIGINAL; break;
         }
     } else if (state->sourceKind == M11_GAME_SOURCE_THERON_TRACK02) {
+        /* Native raster presentation uses the host scaler without the
+         * legacy replacement-art renderer. */
+        if (state->theronNativeFrontend) {
+            state->presentationMode = mode;
+            m11_set_status(state, "GRAPHICS", m11_graphics_popup_mode_name(mode));
+            return 1;
+        }
         theron_v2_presentation_mode_set_m12(mode);
         switch (theron_v2_presentation_mode_get()) {
             case THERON_V2_PM_V20_FILTERED: resolved = M12_PRESENTATION_V20_FILTERED; break;

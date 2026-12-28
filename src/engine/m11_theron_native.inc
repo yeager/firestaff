@@ -563,9 +563,20 @@ static void m11_theron_native_present(const Theron_V1_Viewport *vp,
         memset(dst,0,(size_t)width*height);
         return;
     }
+    int previous_y=-1;
     for (int y=0;y<height;y++) {
-        const uint8_t *row=vp->fb.data+(size_t)((uint64_t)y*vp->fb.h/height)*vp->fb.stride;
-        for (int x=0;x<width;x++)
-            dst[(size_t)y*width+x]=row[(uint64_t)x*vp->fb.w/width];
+        int source_y=(int)((uint64_t)y*vp->fb.h/height);
+        unsigned char *output=dst+(size_t)y*width;
+        if (source_y==previous_y) {
+            memcpy(output,output-width,(size_t)width);
+            continue;
+        }
+        const uint8_t *row=vp->fb.data+(size_t)source_y*vp->fb.stride;
+        for (int x=0;x<vp->fb.w;x++) {
+            size_t begin=(size_t)(((uint64_t)x*width+vp->fb.w-1)/vp->fb.w);
+            size_t end=(size_t)(((uint64_t)(x+1)*width+vp->fb.w-1)/vp->fb.w);
+            if (end>begin) memset(output+begin,row[x],end-begin);
+        }
+        previous_y=source_y;
     }
 }

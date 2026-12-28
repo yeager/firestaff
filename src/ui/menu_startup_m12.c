@@ -10985,12 +10985,12 @@ int M12_StartupMenu_GetLaunchGate(
     gate.resolvedPresentationMode = pmode;
     gate.presentationReady = 1;
     if (pmode == M12_PRESENTATION_V22_MODERN) {
-        int modernArtAdmitted = 0;
+        int modernPresentationAdmitted = 0;
         if (entry->gameId && strcmp(entry->gameId, "dm1") == 0) {
             const char* runtime_data_dir = M12_AssetStatus_GetRuntimeDataDir(
                 &state->assetStatus, "dm1");
             DM1_V22_RealArtRuntimeGate_PC34 real_art_gate;
-            modernArtAdmitted = runtime_data_dir &&
+            modernPresentationAdmitted = runtime_data_dir &&
                 dm1_v22_real_art_runtime_gate_refresh_pc34(
                     runtime_data_dir, &real_art_gate);
         } else if (entry->gameId && strcmp(entry->gameId, "csb") == 0) {
@@ -10998,21 +10998,26 @@ int M12_StartupMenu_GetLaunchGate(
                 &state->assetStatus, "csb");
             csb_v22_set_manifest_path(runtime_data_dir);
             csb_v22_famg_set_manifest_path(runtime_data_dir);
-            modernArtAdmitted = csb_v22_modern_assets_available() &&
+            modernPresentationAdmitted = csb_v22_modern_assets_available() &&
                 csb_v22_famg_is_finished_real();
+        } else if (entry->gameId && strcmp(entry->gameId, "theron") == 0) {
+            /* Theron's native frontend presents the authenticated VDC raster
+             * through the host's resolution and scale-filter pipeline.
+             * This path requires no replacement art pack. */
+            modernPresentationAdmitted = 1;
         } else {
-            /* DM2, Nexus and Theron's current V2.2 paths have no admitted
+            /* DM2 and Nexus have no admitted
              * game-owned finished-real art pack. */
-            modernArtAdmitted = 0;
+            modernPresentationAdmitted = 0;
         }
-        if (!modernArtAdmitted) {
+        if (!modernPresentationAdmitted) {
             /* V2.2 is a presentation preference, not a reason to block an
              * otherwise valid game start. Match the direct CLI and runtime
              * fallback chain until this game's reviewed art pack is admitted. */
             gate.resolvedPresentationMode = M12_PRESENTATION_V21_UPSCALED;
             gate.presentationFallback = 1;
         }
-        gate.presentationReady = modernArtAdmitted || gate.presentationFallback;
+        gate.presentationReady = modernPresentationAdmitted || gate.presentationFallback;
     }
     gate.dataReady = gate.boot.dataReady;
     if ((state->deferredScanPending || state->deferredScanActive) &&

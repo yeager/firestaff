@@ -9882,14 +9882,14 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                         ram[0x1ed]^=1;
                         unsigned count=0;
                         while(probe->startup_low_us_resume && ph->cpu.pc!=0x5b62u &&
-                              count++<8u) {
+                              ph->cpu.pc!=0xc12cu && count++<8u) {
                             probe->remaining=0;
                             assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
                         }
                         assert(count<8u);
                         uint16_t end=paths[k].end==0xc650u?0xc12c:v?0xc66b:0x5b62;
                         assert(ph->cpu.pc==end);
-                        if(end==0x5b62u) assert(probe->startup_low_us_resume);
+                        if(end==0x5b62u || end==0xc12cu) assert(probe->startup_low_us_resume);
                         if(end!=0xc66bu) {
                             assert(ph->cpu.sp==0xeau);
                             assert(lub_word(&ph->bus,0x21eb,end==0xc12cu?0xc652:0xc67f));
