@@ -107,6 +107,13 @@ selected save or new-game state. The probe must reach the RAM pose
 declared for that frame. It rejects blocked moves and level changes.
 The comparison does not replay elapsed ticks or other game events.
 
+A saved F31J Tsugaru run also verified four facing directions at one
+position. Six successive turn captures, including two turns back through
+previous directions, matched the native routed viewports with zero
+different pixels out of 182,784. This covers the recorded static views
+and turn destinations. It does not establish turn timing or animated
+encounters.
+
 For poses in the original new-game state, use `--new-game` instead of
 `--save`. The `--data-dir` argument also accepts the local FM Towns
 JA-EN archive. The probe selects the manifest's language explicitly.

@@ -20999,3 +20999,11 @@ An isolated 1920×1080 CPU benchmark using a captured scene and small
 input perturbations measured about 24 ms scalar and 9 ms AVX2 with GCC
 on this host. This excludes rendering, upload and presentation. Physical
 HDR display latency and sustained frame cost remain unmeasured.
+
+## CSB saved-route turn comparison
+
+Six paused F31J Tsugaru captures from a local saved game covered all
+four directions at one position. RAM-confirmed routes through the
+native probe matched all 182,784 viewport pixels with no nonuniform
+blocks. This verifies the captured destinations, including repeated
+turns. Turn timing and dynamic encounters remain unverified.
