@@ -70890,7 +70890,10 @@ set_tests_properties(dm2_v1_dos_m11_chest_real_media PROPERTIES
 add_executable(test_dm2_v1_dos_action_chest_real_media
     tests/test_dm2_v1_dos_action_chest_real_media.c)
 add_executable(test_dm2_v1_dos_potion_antidote_real_media
-    tests/test_dm2_v1_dos_potion_antidote_real_media.c)
+    tests/test_dm2_v1_dos_potion_antidote_real_media.c
+    $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>)
+target_compile_definitions(test_dm2_v1_dos_potion_antidote_real_media PRIVATE
+    FIRESTAFF_DM2_RUNTIME_TESTING=1)
 add_executable(test_dm2_v1_dos_potion_water_real_media
     tests/test_dm2_v1_dos_potion_water_real_media.c)
 add_executable(test_dm2_v1_dos_potion_ability_real_media
@@ -70990,7 +70993,7 @@ set_tests_properties(dm2_v1_dos_potion_water_real_media PROPERTIES
 target_include_directories(test_dm2_v1_dos_potion_antidote_real_media PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(test_dm2_v1_dos_potion_antidote_real_media PRIVATE
-    firestaff_dm2)
+    firestaff_dm2 firestaff_m10 m)
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(test_dm2_v1_dos_potion_antidote_real_media PRIVATE
         -Wall -Wextra -Werror -UNDEBUG)
