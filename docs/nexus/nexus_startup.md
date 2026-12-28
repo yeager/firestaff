@@ -6714,3 +6714,8 @@ The host supplies the remaining subroutine results on staged RAM.
 The 002087AA callback receives the four-byte zero stack packet.
 The verifier compares call routing, status and both work RAM images
 against retail SH-2 execution across guard, type and status cases.
+
+`nexus_v1_title_swtchr_tick_error_native` connects the timer-expiry
+and preparation-error paths of 00207A5C. A successful preparation
+continues into the remaining tick routine and is rejected without
+publishing state. Retail SH-2 comparisons cover timer and error cases.

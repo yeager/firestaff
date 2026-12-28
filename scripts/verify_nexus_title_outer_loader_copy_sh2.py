@@ -567,7 +567,7 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 pc += 2
         raise ValueError("SWTCHR reset budget exceeded")
 
-    def tick_expire(self, execute_reset=False):
+    def tick_expire(self, execute_reset=False, prepare_responses=None):
         self.pr = 0xffffffff
         pc = 0x00207a5c
         for _ in range(128):
@@ -587,7 +587,12 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 if op >> 12 == 11:
                     self.pr = pc + 4
                 self.plain(pc + 2)
-                if dest == 0x00208598:
+                if dest == 0x0020763e and prepare_responses is not None:
+                    saved_pr = self.pr
+                    self.r[0] = self.prepare_service(self.r[4], prepare_responses)
+                    self.pr = saved_pr
+                    pc += 4
+                elif dest == 0x00208598:
                     self.calls.append(dest)
                     if execute_reset:
                         saved_pr = self.pr
@@ -914,6 +919,10 @@ def main():
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t a,Nexus_V1_SwtchrRamInvoke cb,'
             'void *ctx,Nexus_V1_SwtchrCall *next,uint32_t *r) {'
             'return nexus_v1_title_swtchr_record_execute_native(s,n,h,hs,l,ls,a,cb,ctx,next,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_tick_error(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,Nexus_V1_SwtchrPrepareInvoke cb,'
+            'void *ctx,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_tick_error_native(s,n,h,hs,l,ls,cb,ctx,r); }\n'
             '__attribute__((visibility("default"))) int swtchr_prepare(const uint8_t *s,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t a,Nexus_V1_SwtchrPrepareInvoke cb,'
             'void *ctx,uint32_t *r) {'
@@ -1934,6 +1943,56 @@ def main():
                             f"{[(i, a, b) for i, (a, b) in enumerate(zip(ram, machine.low)) if a != b][:30]}; high="
                             f"{[(i, a, b) for i, (a, b) in enumerate(zip(hr, machine.high)) if a != b][:30]}")
             print("PASS: SWTCHR object pools and service routing against retail SH-2")
+            tick_error = lib.swtchr_tick_error
+            tick_error.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, object_invoke_type, ctypes.c_void_p,
+                ctypes.POINTER(ctypes.c_uint32)]
+            for timer in (0, 1, 2, 0x80000000):
+                for kind in (6, 7, 10):
+                    seed = bytearray(before)
+                    seed[0x10:0x10+len(swtchr)] = swtchr
+                    for off, value in ((0x9640, 0x00280000), (0x9644, 0), (0x963c, 0),
+                                       (0x8003c, timer)):
+                        seed[off:off+4] = value.to_bytes(4, "big")
+                    seed[0x80040] = kind
+                    high_case = bytearray(high_seed)
+                    responses = {0x00204d18: 0, 0x002032ea: 0}
+                    machine = SwtchrStatusMachine(seed, high_case)
+                    expected = machine.tick_expire(execute_reset=True, prepare_responses=responses)
+                    ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                    hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                    calls = []
+                    @object_invoke_type
+                    def tick_call(_ctx, event, packet, _hp, _lp, result):
+                        call = event.contents
+                        calls.append((call.target, call.r4, ctypes.string_at(packet, 4) if packet else None))
+                        result[0] = responses.get(call.target, 0)
+                        return 1
+                    result = ctypes.c_uint32()
+                    if (not tick_error(swtchr, len(swtchr), hr, len(hr), ram, len(ram), tick_call,
+                        None, ctypes.byref(result)) or result.value != expected or bytes(ram) != machine.low or
+                        bytes(hr) != machine.high or (timer == 1 and calls) or
+                        (timer != 1 and calls != machine.calls)):
+                        raise ValueError(f"SWTCHR tick error differs: {timer:x}, {kind}, "
+                                         f"{result.value}/{expected} {calls}/{machine.calls}")
+            seed = bytearray(before)
+            seed[0x10:0x10+len(swtchr)] = swtchr
+            for off, value in ((0x9640, 0x00280000), (0x9644, 0), (0x963c, 0), (0x8003c, 2)):
+                seed[off:off+4] = value.to_bytes(4, "big")
+            seed[0x80040] = 0
+            high_case = bytearray(high_seed)
+            ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+            hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+            @object_invoke_type
+            def continuing_prepare(_ctx, event, packet, _hp, _lp, result):
+                result[0] = 0
+                return 1
+            result = ctypes.c_uint32(0xabcdef01)
+            if (tick_error(swtchr, len(swtchr), hr, len(hr), ram, len(ram), continuing_prepare,
+                None, ctypes.byref(result)) or bytes(ram) != seed or bytes(hr) != high_case or
+                result.value != 0xabcdef01):
+                raise ValueError("SWTCHR continuing tick published unsupported state")
+            print("PASS: SWTCHR native tick error and preparation against retail SH-2")
             prepare = lib.swtchr_prepare
             prepare.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
                 ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, object_invoke_type,

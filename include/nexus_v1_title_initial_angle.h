@@ -159,6 +159,13 @@ int nexus_v1_title_swtchr_prepare_execute(const uint8_t *source, size_t source_s
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     uint32_t argument, Nexus_V1_SwtchrPrepareInvoke invoke, void *context, uint32_t *result);
 
+/* Execute 00207A5C through timer expiry or a preparation error.
+ * A successful preparation continues outside this function and is rejected
+ * without publishing staged RAM. */
+int nexus_v1_title_swtchr_tick_error_native(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    Nexus_V1_SwtchrPrepareInvoke invoke, void *context, uint32_t *result);
+
 /* Execute the 00208598 work-area reset through the live SWTCHR pointer. */
 int nexus_v1_title_swtchr_reset(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size);
