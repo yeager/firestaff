@@ -19555,3 +19555,8 @@ temporal effects, 29.23 ms with temporal effects, 40.56 ms at 85% with
 temporal effects, and 57.83 ms at native scene scale with temporal effects.
 The benchmark includes a GL completion wait. These short static samples
 do not establish sustained performance or visual quality on a 32:9 display.
+
+The original-media SDL comparison now also runs at 3840x1080. Both
+editions matched all 4,147,200 output pixels on the default and software
+GL drivers, including the movement panel and the lazy capture/reset
+path. This is a controlled partial HUD and world test.

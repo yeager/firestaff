@@ -13,7 +13,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef CSB_TEST_WIDE_4K
+enum { W=3840, H=1080, BYTES=W*H*4 };
+#else
 enum { W=768, H=216, BYTES=W*H*4 };
+#endif
 static uint8_t cpu[BYTES], expected[BYTES], gpu[BYTES];
 static uint8_t indices[320*200], hud_rgba[320*200*4];
 
