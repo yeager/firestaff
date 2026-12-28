@@ -30370,7 +30370,7 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
 
 /* F0249 moves the C04 through F0267 on its own square after moving
  * the party. On the party map F0267 first calls F0266 for that C04.
- * Bound this bridge to two owned kinetic C14s or one fire/lightning spell. */
+ * Bound this bridge to two owned kinetic C14s or one supported spell. */
 static int csb_v1_runtime_open_square_group_impact(
     CSB_V1_RuntimeProfile *profile, int level, int x, int y, uint16_t group)
 {
@@ -30408,7 +30408,9 @@ static int csb_v1_runtime_open_square_group_impact(
             } else {
                 int is_spell = p->projectileCategory == PROJECTILE_CATEGORY_MAGICAL &&
                     (p->projectileSubtype == PROJECTILE_SUBTYPE_FIREBALL ||
-                     p->projectileSubtype == PROJECTILE_SUBTYPE_LIGHTNING_BOLT);
+                     p->projectileSubtype == PROJECTILE_SUBTYPE_LIGHTNING_BOLT ||
+                     p->projectileSubtype == PROJECTILE_SUBTYPE_POISON_BOLT ||
+                     p->projectileSubtype == PROJECTILE_SUBTYPE_POISON_CLOUD);
                 if ((p->projectileCategory != PROJECTILE_CATEGORY_KINETIC && !is_spell) ||
                     (n && (spell || is_spell)) ||
                     !csb_v1_runtime_projectile_has_f0216_source(profile->variant_id, p, d))

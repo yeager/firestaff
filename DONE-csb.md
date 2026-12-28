@@ -21420,3 +21420,17 @@ retired C14, C30, explosion type, initial-burst receipt and C25.
 Both spell cases failed with the kinetic-only bridge. Existing paired
 kinetic and C48 cases and F31E/J crossing checks pass. Mixed spell
 chains, poison, bombs and natural encounters remain unverified.
+
+## CSB F0249 poison group impacts
+
+The opening-square C04 bridge also admits one owned poison bolt or
+poison cloud. PROJEXPL.C F0217 uses F0216 for the bolt's direct hit,
+applies F0192 poison when damage survives defense, and creates the
+corresponding C15. A cloud creates a centered C15 without a direct
+hit. The existing source-aware impact path owns these operations.
+
+The original MINI Skeleton fixture now covers both spell types and
+a bolt whose explosion energy rounds to zero. The bolt failed with
+the old admission guard. The focused MINI impact and projectile
+crossing tests pass after the change. These are controlled placements,
+not natural encounters. Mixed magical chains and bombs remain gated.
