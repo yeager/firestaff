@@ -65,6 +65,19 @@ unsigned int csb_v22_gl_session_draw_shared(
 int csb_v22_gl_session_read_shared(CSB_V22_GLSession *session,
     unsigned char *rgba, size_t size);
 
+/* Extended-range, linear Rec.709 output. Zero restores the SDR pass.
+ * The session owns its GL context and restores the caller's context. */
+int csb_v22_gl_session_set_hdr_output(CSB_V22_GLSession *session, float headroom);
+int csb_v22_gl_session_read_hdr(CSB_V22_GLSession *session, float *rgba, size_t count);
+/* Private-context panoramic rendering. Call read_hdr after a successful draw
+ * when HDR output is enabled. Both operations restore the caller's context. */
+int csb_v22_gl_session_open_scaled(CSB_V22_GLSession *session, int width, int height,
+    float scene_scale, const CSB_V1_BootProfile *profile, const uint8_t palette[16][3]);
+int csb_v22_gl_session_draw_wide(CSB_V22_GLSession *session,
+    const CSB_V1_BootProfile *profile, const CSB_V1_RuntimeProfile *runtime,
+    const uint8_t palette[16][3], const float projection[16], int *out_quads);
+int csb_v22_gl_session_set_scene_scale(CSB_V22_GLSession *session, float scene_scale);
+
 void csb_v22_gl_session_close(CSB_V22_GLSession *session);
 
 #endif

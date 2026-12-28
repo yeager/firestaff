@@ -18,6 +18,7 @@ typedef struct CSB_V22_GLSessionState {
     CSB_V22_GLViewport viewport;
     uint8_t *rgba;
     int width, height, shared_context;
+    float hdr_headroom;
     CSB_V22_DynamicScale dynamic_scale;
     CSB_V22_GpuTimer shared_timer;
     int shared_timer_attempted;
@@ -42,6 +43,72 @@ static int restore_context(SDL_Window *window, SDL_GLContext context,
 {
     return context ? SDL_GL_MakeCurrent(window, context)
                    : SDL_GL_MakeCurrent(session_window, NULL);
+}
+
+int csb_v22_gl_session_set_hdr_output(CSB_V22_GLSession *session, float headroom)
+{
+    CSB_V22_GLSessionState *state = session ? session->state : NULL;
+    SDL_Window *window;
+    SDL_GLContext context;
+    int ok;
+    if (!state || state->shared_context) return 0;
+    window = SDL_GL_GetCurrentWindow();
+    context = SDL_GL_GetCurrentContext();
+    if ((context && !window) || !SDL_GL_MakeCurrent(state->window, state->context)) return 0;
+    ok = csb_v22_gl_viewport_set_hdr_output(&state->viewport, headroom);
+    if (ok) state->hdr_headroom = headroom;
+    if (!restore_context(window, context, state->window)) return 0;
+    return ok;
+}
+
+int csb_v22_gl_session_read_hdr(CSB_V22_GLSession *session, float *rgba, size_t count)
+{
+    CSB_V22_GLSessionState *state = session ? session->state : NULL;
+    SDL_Window *window;
+    SDL_GLContext context;
+    int ok;
+    if (!state || state->shared_context || !rgba ||
+        count < (size_t)state->width * (size_t)state->height * 4u) return 0;
+    window = SDL_GL_GetCurrentWindow();
+    context = SDL_GL_GetCurrentContext();
+    if ((context && !window) || !SDL_GL_MakeCurrent(state->window, state->context)) return 0;
+    ok = csb_v22_gl_viewport_read_hdr(&state->viewport, rgba, count);
+    if (!restore_context(window, context, state->window)) return 0;
+    return ok;
+}
+
+int csb_v22_gl_session_draw_wide(CSB_V22_GLSession *session,
+    const CSB_V1_BootProfile *profile, const CSB_V1_RuntimeProfile *runtime,
+    const uint8_t palette[16][3], const float projection[16], int *out_quads)
+{
+    CSB_V22_GLSessionState *state = session ? session->state : NULL;
+    SDL_Window *window;
+    SDL_GLContext context;
+    unsigned int texture;
+    if (!state || state->shared_context || !profile || !runtime || !palette ||
+        !projection || !out_quads) return 0;
+    window = SDL_GL_GetCurrentWindow();
+    context = SDL_GL_GetCurrentContext();
+    if ((context && !window) || !SDL_GL_MakeCurrent(state->window, state->context)) return 0;
+    texture = csb_v22_gl_viewport_draw_wide_contents_shared(
+        &state->viewport, profile, runtime, palette, projection, out_quads);
+    if (!restore_context(window, context, state->window)) return 0;
+    return texture != 0;
+}
+
+int csb_v22_gl_session_set_scene_scale(CSB_V22_GLSession *session, float scale)
+{
+    CSB_V22_GLSessionState *state = session ? session->state : NULL;
+    SDL_Window *window;
+    SDL_GLContext context;
+    int ok;
+    if (!state || state->shared_context) return 0;
+    window = SDL_GL_GetCurrentWindow();
+    context = SDL_GL_GetCurrentContext();
+    if ((context && !window) || !SDL_GL_MakeCurrent(state->window, state->context)) return 0;
+    ok = csb_v22_gl_viewport_set_scene_scale(&state->viewport, scale);
+    if (!restore_context(window, context, state->window)) return 0;
+    return ok;
 }
 
 void csb_v22_gl_session_close(CSB_V22_GLSession *session)
@@ -71,8 +138,9 @@ void csb_v22_gl_session_close(CSB_V22_GLSession *session)
     session->state = NULL;
 }
 
-int csb_v22_gl_session_open(
+static int session_open_scaled(
     CSB_V22_GLSession *session, int width, int height,
+    float scene_scale,
     const CSB_V1_BootProfile *profile,
     const uint8_t active_palette_rgb6[16][3])
 {
@@ -119,8 +187,11 @@ int csb_v22_gl_session_open(
     (void)SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, profile_mask);
     opened = state->context &&
         SDL_GL_MakeCurrent(state->window, state->context) &&
-        csb_v22_gl_viewport_open(&state->viewport, width, height, profile,
-                                  active_palette_rgb6);
+        (scene_scale > 0.0f
+            ? csb_v22_gl_viewport_open_scaled(&state->viewport, width, height,
+                  scene_scale, profile, active_palette_rgb6)
+            : csb_v22_gl_viewport_open(&state->viewport, width, height, profile,
+                  active_palette_rgb6));
     if (!restore_context(previous_window, previous_context, state->window))
         opened = 0;
     if (!opened) {
@@ -130,6 +201,21 @@ int csb_v22_gl_session_open(
     }
     session->state = state;
     return 1;
+}
+
+int csb_v22_gl_session_open(
+    CSB_V22_GLSession *session, int width, int height,
+    const CSB_V1_BootProfile *profile, const uint8_t palette[16][3])
+{
+    return session_open_scaled(session, width, height, 0.0f, profile, palette);
+}
+
+int csb_v22_gl_session_open_scaled(
+    CSB_V22_GLSession *session, int width, int height, float scene_scale,
+    const CSB_V1_BootProfile *profile, const uint8_t palette[16][3])
+{
+    if (!(scene_scale >= 0.5f && scene_scale <= 1.0f)) return 0;
+    return session_open_scaled(session, width, height, scene_scale, profile, palette);
 }
 
 static int session_draw(
@@ -163,11 +249,18 @@ static int session_draw(
     if ((previous_context && !previous_window) ||
         !SDL_GL_MakeCurrent(state->window, state->context)) return 0;
     if (state->dynamic_scale.enabled) start = SDL_GetTicksNS();
+    if (state->hdr_headroom > 0.0f &&
+        !csb_v22_gl_viewport_shared_output(&state->viewport, 1)) {
+        (void)restore_context(previous_window, previous_context, state->window);
+        return 0;
+    }
     drawn = csb_v22_gl_viewport_draw(
         &state->viewport, profile, runtime, active_palette_rgb6,
         view_projection, transient ? output_rgba : state->rgba,
         transient ? output_size : row_bytes * (size_t)state->height,
         transient ? output_stride : state->width * 4, &quads);
+    if (state->hdr_headroom > 0.0f)
+        (void)csb_v22_gl_viewport_shared_output(&state->viewport, 0);
     if (drawn && state->dynamic_scale.enabled) {
         double ms = (double)(SDL_GetTicksNS() - start) / 1000000.0;
         int level = csb_v22_dynamic_scale_observe(&state->dynamic_scale, ms);

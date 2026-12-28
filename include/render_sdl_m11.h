@@ -281,6 +281,19 @@ int  M11_Render_PresentRGBA(const unsigned char* rgba,
                             int logicalWidth,
                             int logicalHeight);
 
+/* Zero means SDR. SDL may change the display's headroom at runtime. */
+float M11_Render_CsbHdrHeadroom(void);
+/* Present an SDR page with a linear Rec.709 Modern viewport overlaid.
+ * The viewport and its origin are expressed in page pixels. */
+int M11_Render_PresentCsbHdr(const unsigned char *page, int page_width,
+    int page_height, const float *viewport, int viewport_width,
+    int viewport_height, int origin_x, int origin_y);
+/* Full drawable, top-down linear Rec.709 RGBA. Used by panoramic Modern. */
+int M11_Render_PresentCsbHdrFull(const float *pixels, int width, int height);
+/* HDR input buffers are borrowed until the next present. Resolve the last
+ * screenshot before resizing or freeing those buffers. */
+void M11_Render_ReleaseCsbHdr(void);
+
 /* Drop the current SDL streaming texture while keeping renderer/window state.
  * The next Present* call recreates it. Used at rare intro handoff boundaries
  * where true-colour RGBA presentation is followed by source-indexed VGA

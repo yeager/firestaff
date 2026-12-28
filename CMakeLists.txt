@@ -83703,3 +83703,11 @@ if(FIRESTAFF_BUILD_CSB_MODERN_POSE_PROBE)
         target_link_options(csb_modern_wide_pose PRIVATE -Wl,--gc-sections)
     endif()
 endif()
+
+# Exercise the real SDL software fallback when CSB HDR is requested.
+if(TARGET firestaff_m11)
+    add_executable(test_m11_csb_hdr_fallback tests/test_m11_csb_hdr_fallback.c)
+    target_link_libraries(test_m11_csb_hdr_fallback PRIVATE firestaff_m11)
+    add_test(NAME m11_csb_hdr_fallback COMMAND test_m11_csb_hdr_fallback)
+    set_tests_properties(m11_csb_hdr_fallback PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+endif()
