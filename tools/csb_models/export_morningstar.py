@@ -6,6 +6,51 @@ import pathlib
 import subprocess
 
 
+def horn_band(material, distant, start, p, end):
+    """G564. Follow the Bob loft faces around the body and rolled rim."""
+    if material == 0:
+        edge = start % (10 if distant else 14)
+        x = 15.5 + (p[0]+end[0])/2
+        # The elbow catches light on two long ridges. Short curved
+        # ribs take over towards the mouthpiece, with a tighter pitch.
+        if x < 8:
+            ridge = 0 if x < 3 else 1 if x < 6 else 2
+            return int(x > 0.1 and (edge == ridge or (x > 1 and edge == 4)))
+        if x >= 18.7:
+            shoulder = 0 if x < 20.5 else 6
+            return int((round(x) % 2 == 1) != (edge == shoulder))
+        if edge == 0:
+            return int(10.94 < x < 11.58 or 13.5 < x < 14.6 or x > 16.72)
+        if edge == 1:
+            return int(x < 10.94 or 11.58 < x < 13.5 or x > 14.6)
+        if edge in (2, 3):
+            return int(10.94 < x < 11.58 or 13.5 < x < 14.6 or
+                       15.8 < x < 16.72 or x > 18)
+        if x > 17:
+            return int(edge == 6 and x > 18)
+        if x < 11.58:
+            return int(edge == 6 or x < 9.53 or (edge == 5 and x < 10.94))
+        return int(round(x) % 2 == 0 or (edge == 6 and 14.6 < x < 15.8))
+
+    # Undo the tilt of the bell. The brightest part of the rolled
+    # edge is wider at the top and the lower return is in shadow.
+    edge = start % 24
+    height = p[1]-0.12*(p[2]-2.01)
+    outer = end[1]-0.12*(end[2]-2.01) > height
+    if outer:
+        if height < 5.6:
+            return 2
+        shaded = 10 <= edge <= 12 if height < 6 else 14 <= edge <= 22
+        return 2 if shaded else 1
+    if height > 6:
+        return 1 if 3 <= edge <= 13 else 2
+    # Broken reflected glints along the inner spiral of the throat.
+    glint = (3.8 < height < 4 and edge <= 2 or
+             3.6 < height < 3.8 and (5 <= edge <= 6 or 16 <= edge <= 21) or
+             height < 3.6 and 9 <= edge <= 10)
+    return 2 if glint else 3
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--work-dir", required=True, type=pathlib.Path)
@@ -546,18 +591,11 @@ def main():
                         elif 2.5 < column < 18.5:
                             band = 1
                     elif model in ("horn", "horn_far"):
-                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
-                        if material == 0:
-                            # Alternating raised bands on G564.
-                            if x < -6.5:
-                                band = int(abs(z+4.5) < 0.6)
-                            else:
-                                period = 2.71 if x < 3 else 2
-                                band = int((x+0.28*z+(8.08 if x < 3 else 7.08)) % period < 1.31)
-                        elif y-0.12*(z-2.01) > 5.94:
-                            band = 1
-                        elif y > 3 and ((x+9.46)/5.1)**2+((z-2.01)/4.25)**2 < 1:
-                            band = 2 if 3.72 < y < 3.94 else 3
+                        if len(indices) == 4:
+                            band = horn_band(material, model == "horn_far",
+                                             a-part_start, p, vertices[indices[-1]])
+                        elif material == 2:
+                            band = 3 if p[1] > 3 else 2
                     elif model in ("dragon_spit", "dragon_spit_far") and material == 2:
                         # G531 darkens the lower facets and the very end.
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))

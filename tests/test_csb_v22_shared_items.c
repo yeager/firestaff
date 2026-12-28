@@ -1748,6 +1748,7 @@ int main(void)
         assert(build(front, capacity, &n) && n == (distant ? 4236 : 5820));
         assert(!build(front, (size_t)n*8u-1, &n));
         unsigned horn_bands = 0, horn_parts = 0;
+        int horn_samples[4] = {0};
         float throat = 0, lip = 0;
         for (int i = 0; i < n; ++i) {
             const float *v = front+i*8;
@@ -1776,11 +1777,19 @@ int main(void)
                 int band = -1;
                 int solid = !!isfinite(item_surface(front, n, x-15.5f, row-6.5f, 4, &band));
                 assert(solid == (x >= horn_spans[row][0] && x <= horn_spans[row][1]));
+                if (solid) {
+                    assert(band >= 0 && band < 4);
+                    ++horn_samples[band];
+                }
                 if (row == 8 && x == 6) assert(band == 3);
+                if (row == 8 && (x == 5 || x == 8)) assert(band == 2);
+                if (row == 2 && x >= 19 && x <= 27) assert(band == (x & 1));
                 if (distant) assert(band == horn_near[row][x]);
                 else horn_near[row][x] = band;
             }
         }
+        assert(horn_samples[0] == 59 && horn_samples[1] == 84);
+        assert(horn_samples[2] == 25 && horn_samples[3] == 41);
     }
     assert(!csb_v22_horn_textures(palette, color, detail, 1));
     assert(csb_v22_horn_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));

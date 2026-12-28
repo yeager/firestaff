@@ -1290,6 +1290,7 @@ static int check_fixed_item_projection(const uint8_t *graphics, size_t graphics_
         {520, 64, 14, 8, {5,3,0,15,1,12,12,12}, {csb_v22_mace_build, NULL}},
         {536, 24, 8, 4, {8,0,12,1}, {csb_v22_flamitt_build, csb_v22_distant_flamitt_build}},
         {546, 13, 7, 4, {13,12,2,1}, {csb_v22_rock_build, csb_v22_distant_rock_build}},
+        {564, 32, 14, 4, {3,5,3,0}, {csb_v22_horn_build, csb_v22_distant_horn_build}},
     };
     const size_t count = sizeof(models)/sizeof(models[0]);
     size_t model = 0;
@@ -1301,6 +1302,16 @@ static int check_fixed_item_projection(const uint8_t *graphics, size_t graphics_
     if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size, graphic,
             source, sizeof(source), &receipt) ||
         receipt.width != w || receipt.height != h) return 0;
+    if (graphic == 564) {
+        /* Only the black runs beyond the horn are cast shadow. Preserve
+         * every black sample enclosed by the rolled lip. */
+        for (int y = 0; y < h; ++y) {
+            for (int x = w-1; x >= 0; --x) {
+                if (source[y*w+x] != 10 && source[y*w+x] != 0) break;
+                source[y*w+x] = 10;
+            }
+        }
+    }
     for (int distant = 0; distant <= 1; ++distant) {
         int n, samples = 0;
         if (!models[model].build[distant]) break;
@@ -10484,7 +10495,9 @@ int main(int argc, char **argv)
                 }
                 if (type == 5 && subtype == 43) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
-                            type, subtype) != 564 || changed < 20u) goto cleanup;
+                            type, subtype) != 564 || changed < 20u ||
+                        !check_fixed_item_projection(graphics, graphics_size, 564, actor_packet))
+                        goto cleanup;
                     if (!check_floor_distance(&viewport, profile, runtime, initial_palette,
                             view_projection, first, second, saved, group_record, old_next,
                             564)) goto cleanup;
