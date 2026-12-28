@@ -326,6 +326,11 @@ covers both G864 profiles and the host tests control the swing.
 Check the trailing heel and the gap between the face and club as
 an active group turns through the two G636 profiles.
 
+Recheck the map 8 door 132 walk in a clean build. In a focused local
+replay both before and after the G630 lighting edit, group 73 stayed at
+(8,12) with direction byte 0x09 on step 214 (world tick 216). The
+lateral test expects (8,13) and 0x0a before checking the distant pair.
+
 Compare the Vexirk’s hood, hand motion and sparks at distance and
 check the G630 robe under other light levels. Map 8 LIGHT0 single
 casts are covered. Several map 8 views still use the original sprite

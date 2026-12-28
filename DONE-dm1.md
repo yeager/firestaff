@@ -1,3 +1,11 @@
+## Modern Vexirk spell reflections
+
+Baked [G630 arc lighting](assets-v2/creatures/modern3d/bob/README.md#vexirk-g627g630)
+on the raised sleeves and hood. Both map 8 single casts passed on CPU
+and offscreen OpenGL in the original encounter and with controlled
+bright lighting. G627 and G628 frame captures remained byte-identical.
+The separate door 132 walk still needs verification.
+
 ## Modern Stone Golem relief
 
 Fitted eight [stone ledges](docs/dm1/tripo-creature-import.md#stone-golem-id-9)

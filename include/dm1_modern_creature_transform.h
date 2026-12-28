@@ -666,6 +666,21 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             float raised = dm1_modern_vexirk_visibility[1][index];
             float shade = 0.28f+0.72f*(rest+(raised-rest)*hit)/255.0f;
             for (int c=0;c<3;c++) mat.baseColor[c] *= shade;
+            /* The blue G630 arc catches the hood rim and the lifted
+             * cuffs. The inner trail follows the projected palette.
+             * Keep the warm wool diffuse with a cooler grazing reflection. */
+            if (cast && point->material == 0) {
+                float blue = dm1_modern_vexirk_arc_light[0][index]/255.0f;
+                float red = dm1_modern_vexirk_arc_light[1][index]/255.0f;
+                if (red > 0.0f && dm1_vexirk_ochre_cast(p)) {
+                    blue += red;
+                    red = 0.0f;
+                }
+                float gain = hit*shade;
+                mat.emissive[0] += gain*(0.80f*red+0.065f*blue);
+                mat.emissive[1] += gain*(0.037f*red+0.036f*blue);
+                mat.emissive[2] += gain*(0.006f*red+0.080f*blue);
+            }
         }
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 15 &&

@@ -644,6 +644,27 @@ static int vexirk_projected_palette(void)
     DM1ModernCreatureMaterial rim=dm1_creature_vertex_material(&p,slots,&arc,NULL,3961);
     if (inner.emissive[2] < 4.0f*rim.emissive[2] || inner.emissive[2]<3.0f) return 0;
     if (slots[0].baseColor[0]>0.4f) return 0;
+    /* Both lifted cuffs catch the ribbons. With LIGHT0 the two arcs
+     * are blue. A red inner trail warms each cuff in the other palette. */
+    const DM1ModernCreatureMesh *m=dm1_creature_cached_mesh(14,0,1);
+    if (!m || m->vertexCount!=4055) return 0;
+    for (unsigned side=0;side<2;side++) {
+        unsigned lit=0,first=2575+60*side;
+        for (unsigned i=first;i<first+60;i++) {
+            const DM1ModernCreatureVertex *v=m->vertices+i;
+            DM1ModernCreatureMaterial cool=dm1_creature_vertex_material(&p,slots,v,NULL,i);
+            rgba[(39*64+32)*4+3]=0;
+            DM1ModernCreatureMaterial warm=dm1_creature_vertex_material(&p,slots,v,NULL,i);
+            rgba[(39*64+32)*4+3]=255;
+            p.creatureAttack=0;
+            DM1ModernCreatureMaterial rest=dm1_creature_vertex_material(&p,slots,v,NULL,i);
+            p.creatureAttack=1;
+            if (rest.emissive[0] || rest.emissive[1] || rest.emissive[2]) return 0;
+            lit+=cool.emissive[2]>0.01f && cool.emissive[2]>cool.emissive[0] &&
+                 warm.emissive[0]>2.0f*warm.emissive[2];
+        }
+        if (lit<6) return 0;
+    }
     rgba[(39*64+32)*4+3]=0;
     inner=dm1_creature_vertex_material(&p,slots,&arc,NULL,3962);
     return inner.emissive[0]>3.0f && inner.emissive[2]<0.1f &&

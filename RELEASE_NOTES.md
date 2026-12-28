@@ -1,4 +1,5 @@
 # Unreleased development notes
+- In DM1 Modern, the Vexirk’s spell lights the rim of its hood and the folds of its raised sleeves.
 - In DM1 Modern, the Stone Golem has broken stone ridges across its chest and back, with mineral veins on its limbs and club.
 - In DM1 Modern, a raised bandage crosses the Mummy's cheeks below the eyes, and diagonal chest and waist folds remain visible during attacks.
 - English DM1 PC 3.4 clears the previous hit when you open inventory. A new hit appears over the champion's name for five ticks.
