@@ -435,6 +435,43 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 pc += 2
         raise ValueError("SWTCHR record allocation budget exceeded")
 
+    def initialize_record(self, record):
+        self.r[4], self.pr = record, 0xffffffff
+        pc = 0x002058ec
+        for _ in range(128):
+            if pc == 0xffffffff:
+                return self.r[0]
+            op = self.read(pc, 2)
+            if op >> 12 in (10, 11):
+                dest = pc + 4 + signed(op & 4095, 12)*2
+                if op >> 12 == 11:
+                    self.pr = pc + 4
+                self.plain(pc + 2)
+                pc = dest
+            elif op == 0x000b:
+                dest = self.pr
+                self.plain(pc + 2)
+                pc = dest
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR record initialization budget exceeded")
+
+    def finish_record(self, record, service):
+        self.r[14], self.r[0] = record, service
+        pc = 0x002047a2
+        for _ in range(32):
+            if pc in (0x002047aa, 0x002047ba):
+                return self.r[0]
+            op = self.read(pc, 2)
+            if op >> 8 in (0x89, 0x8b):
+                taken = self.t if op >> 8 == 0x89 else not self.t
+                pc = pc + 4 + signed(op & 255, 8)*2 if taken else pc + 2
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR record return budget exceeded")
+
 
 class SystemCall(ctypes.Structure):
     _fields_ = [(name, ctypes.c_uint32) for name in ("service", "r4", "r5")] + [
@@ -563,6 +600,12 @@ def main():
             '__attribute__((visibility("default"))) int swtchr_record(const uint8_t *s,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t a,Nexus_V1_SwtchrCall *next) {'
             'return nexus_v1_title_swtchr_record_prepare(s,n,h,hs,l,ls,a,next); }\n'
+            '__attribute__((visibility("default"))) int swtchr_record_init(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t r,uint32_t o,uint32_t a,'
+            'Nexus_V1_SwtchrCall *next) {return nexus_v1_title_swtchr_record_init(s,n,h,hs,l,ls,r,o,a,next); }\n'
+            '__attribute__((visibility("default"))) int swtchr_record_finish(uint8_t *h,size_t hs,'
+            'uint8_t *l,size_t ls,uint32_t r,uint32_t s,uint32_t *out) {'
+            'return nexus_v1_title_swtchr_record_finish(h,hs,l,ls,r,s,out); }\n'
             '__attribute__((visibility("default"))) int boot_header(const uint8_t *s,size_t n,'
             'uint8_t *l,size_t z) { return nexus_v1_title_low_boot_header(s,n,l,z); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
@@ -1343,6 +1386,37 @@ def main():
                         raise ValueError(f"SWTCHR record allocation differs for {base:x}, "
                             f"{kind}, {callback:x}, {count}, {occupied}, {argument:x}: {actual}/{expected}")
             print("PASS: SWTCHR record allocation against retail SH-2")
+            lib = ctypes.CDLL(str(work / "native.so"))
+            record_init, record_finish = lib.swtchr_record_init, lib.swtchr_record_finish
+            record_init.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32,
+                ctypes.POINTER(SwtchrCall)]
+            record_finish.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32)]
+            for record in (0x00280000, 0x06080000):
+                for service in (0, 1, 0xffffffff):
+                    seed = bytearray(before)
+                    seed[0x10:0x10+len(swtchr)] = swtchr
+                    high_case = bytearray(high_seed)
+                    machine = SwtchrStatusMachine(seed, high_case)
+                    if machine.initialize_record(record) != record:
+                        raise ValueError("SWTCHR record initializer returned wrong address")
+                    expected = machine.finish_record(record, service)
+                    ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                    hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                    next_call, result = SwtchrCall(), ctypes.c_uint32()
+                    if (not record_init(swtchr, len(swtchr), hr, len(hr), ram, len(ram), record,
+                                        0x1234, 7, ctypes.byref(next_call)) or
+                        tuple(getattr(next_call, key) for key in ("target", "r4", "r5", "r6")) !=
+                            (0x0020621a, record + 12, 0x1234, 7) or
+                        not record_finish(hr, len(hr), ram, len(ram), record, service, ctypes.byref(result)) or
+                        result.value != expected or bytes(ram) != machine.low or bytes(hr) != machine.high):
+                        diff = [i for i, (a, b) in enumerate(zip(bytes(ram), machine.low)) if a != b][:16]
+                        hdiff = [i for i, (a, b) in enumerate(zip(bytes(hr), machine.high)) if a != b][:16]
+                        raise ValueError(f"SWTCHR record initialization differs from SH-2: "
+                            f"record={record:x} service={service:x} diff={diff}/{hdiff} "
+                            f"result={result.value:x}/{expected:x}")
+            print("PASS: SWTCHR record initialization and return against retail SH-2")
         if args.boot:
             boot = args.boot.read_bytes()
             if hashlib.sha256(boot).hexdigest() != "8a026f155af27cfd43a33b29f7da5b75ee7b09b2c4f016fc3be1ebb4787d20b6":

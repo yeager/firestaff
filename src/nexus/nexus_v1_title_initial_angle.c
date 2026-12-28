@@ -406,6 +406,53 @@ int nexus_v1_title_swtchr_record_prepare(const uint8_t *source, size_t source_si
     return 1;
 }
 
+static int angle_record_valid(uint32_t address)
+{
+    return !(address & 3) && ((address >= 0x00200000u && address <= 0x002fffc4u) ||
+        (address >= 0x06000000u && address <= 0x060fffc4u));
+}
+
+int nexus_v1_title_swtchr_record_init(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t record, uint32_t offset, uint32_t argument, Nexus_V1_SwtchrCall *next)
+{
+    uint64_t hash = UINT64_C(1469598103934665603);
+    static const unsigned offsets[] = { 0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 52, 56 };
+    static const uint32_t values[] = { 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 3 };
+    _Static_assert(sizeof(offsets) / sizeof(offsets[0]) ==
+        sizeof(values) / sizeof(values[0]), "Record field counts must match");
+    if (!next || source_size != 38640u || high_size != 0x100000u ||
+        low_size != 0x100000u || !angle_record_valid(record) ||
+        !angle_separate(source, source_size, low_ram, low_size) ||
+        !angle_separate(source, source_size, high_ram, high_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        memcmp(low_ram + 0x58ec, source + 0x58dc, 0xa2)) return 0;
+    for (size_t i = 0; i < source_size; ++i) {
+        hash ^= source[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0xdb4e26f74a83c107)) return 0;
+    for (size_t i = 0; i < sizeof(offsets) / sizeof(offsets[0]); ++i)
+        if (!angle_mapped_put(high_ram, low_ram, record + offsets[i], values[i])) return 0;
+    *next = (Nexus_V1_SwtchrCall){ 0x0020621au, record + 12u, offset, argument };
+    return 1;
+}
+
+int nexus_v1_title_swtchr_record_finish(uint8_t *high_ram, size_t high_size,
+    uint8_t *low_ram, size_t low_size, uint32_t record, uint32_t service_result,
+    uint32_t *result)
+{
+    if (!result || high_size != 0x100000u || low_size != 0x100000u ||
+        !angle_record_valid(record) || !angle_separate(high_ram, high_size, low_ram, low_size))
+        return 0;
+    if (service_result) {
+        if (!angle_mapped_put(high_ram, low_ram, record + 4, 0) ||
+            !angle_mapped_put(high_ram, low_ram, record + 8, 0)) return 0;
+    }
+    *result = service_result ? record : 0;
+    return 1;
+}
+
 int nexus_v1_title_low_boot_header(const uint8_t *boot, size_t boot_size,
     uint8_t *low_ram, size_t low_size)
 {

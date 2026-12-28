@@ -105,6 +105,17 @@ int nexus_v1_title_swtchr_record_prepare(const uint8_t *source, size_t source_si
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     uint32_t argument, Nexus_V1_SwtchrCall *next);
 
+/* Initialize the allocated record at 002058EC and resolve 0020621A.
+ * The offset and argument come from the preceding 00204774 call. */
+int nexus_v1_title_swtchr_record_init(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t record, uint32_t offset, uint32_t argument, Nexus_V1_SwtchrCall *next);
+
+/* Finish 00204774 after 0020621A returns. */
+int nexus_v1_title_swtchr_record_finish(uint8_t *high_ram, size_t high_size,
+    uint8_t *low_ram, size_t low_size, uint32_t record, uint32_t service_result,
+    uint32_t *result);
+
 /* The callback handles the source error handler or hardware initialization
  * on staged RAM only. Returning zero rejects the entire transfer. */
 typedef int (*Nexus_V1_TitleLoaderCall)(void *context, uint32_t address,

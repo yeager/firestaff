@@ -6638,3 +6638,12 @@ the first free record and resolves the call to 00204774. An invalid
 index or full pool resolves the corresponding error call to 00204660.
 The verifier compares both RAM images and call arguments with SH-2
 execution for free, occupied, full and invalid cases.
+
+`nexus_v1_title_swtchr_record_init` initializes the allocated record
+using the stores at 002058EC, preserving the field at offset 48.
+It resolves the call to 0020621A with the record payload and the
+preceding offset and argument. `nexus_v1_title_swtchr_record_finish`
+clears the two callback fields on a successful return and returns the
+record address, or returns zero on failure. The verifier compares the
+initialization and return stores with retail SH-2 execution in both
+work RAM regions. Execution of 0020621A remains a separate requirement.
