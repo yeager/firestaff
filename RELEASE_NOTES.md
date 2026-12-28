@@ -11234,3 +11234,8 @@ through $D1F6. Interactive native movement remains under verification.
 - CSB death inventory drops now resolve transit before triggering floor sensors.
 
 - CSB champion bones now resolve transit before triggering floor sensors.
+
+- CSB Modern reuses unchanged panoramic geometry and draw packets while
+  updating live Things each frame.
+- CSB Modern improves the Flamitt glove and uses a lower-detail distant
+  cut for floor and flight presentation.

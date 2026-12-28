@@ -18687,3 +18687,35 @@ a non-qualifying chest/scroll page and the excluded candidate. The
 previous runtime fails the selected-page assertion. The M11 source
 compiles in syntax-only mode. This test checks runtime redraw flags,
 not the complete SDL panel raster or natural inventory timing.
+
+## CSB Modern static geometry reuse
+
+The panoramic presenter retains the static mesh and draw packet when the
+source projection, door record fields and animation, atlas coordinates and
+viewport dimensions are unchanged. The source Thing list and live group
+ownership are still resolved each frame. Other scene preparation calls
+invalidate the cache association.
+
+The F31E/J original-dungeon regression compares cached and uncached mesh,
+packet and Thing data through pose, door state, set, atlas and aspect
+changes. It also checks live group updates on a cache hit and invalidation
+after another preparation call or a failed frame. The Modern GL, wide door,
+floor and MINI wall probes passed with software GL, and M11 built.
+
+A local CPU-only run of 1,000 unchanged frames took 35–62 ms uncached and
+3–6 ms cached across the two editions and aspects. This measures scene
+preparation alone. Continuous movement, GPU upload costs and end-to-end
+frame times still require profiling.
+
+## CSB Modern G536 Flamitt
+
+GPT-6.3 Astra and Bob revised the CSB-specific Flamitt glove and added a
+distant cut. G0237 and G0209 select G536 for C05 subtype 3. F0142 and F0115
+retain the same flight aspect without a lateral flip. The charge icon
+changes from C014 to C015 while the floor aspect stays G536.
+
+The F31E/J original G536 comparison matches all 192 pre-light palette
+samples at both detail levels. Both cuts have 22 closed volumes. Controlled
+floor and flight probes passed with hardware and software GL. Black was
+interpreted as leather. Natural throws and oblique views against Tsugaru
+remain unreviewed.

@@ -5162,3 +5162,14 @@ one local GPU and scene.
 Verify the F0193 magic-map-panel branch and its random hand selection against
 a naturally reached encounter. The queued original-media test covers the
 normal action-hand path and possession ordering.
+
+## CSB Modern geometry reuse profiling
+
+Measure end-to-end frame times during continuous movement and door
+animation at 4K and 32:9. The current CPU measurement covers stationary
+scene preparation only.
+
+## CSB G536 natural flight review
+
+Compare the Flamitt's cuff, thumb and embers during natural throws and
+oblique views against Tsugaru.
