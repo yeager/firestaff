@@ -27364,6 +27364,107 @@ done:
     return !ok;
 }
 
+/* F0319 places champion bones from nowhere. A C004 on the intermediate
+ * C01 must not fire when the bones pass through it. */
+static int test_original_f0319_transit(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_F0141G0209ObjectInfoReceiptPc34 info;
+    uint8_t bytes[32684];
+    FILE *f = fopen(path, "rb");
+    unsigned checksum = 0;
+    int level = -1, x = -1, y = -1, tx = -1, ty = -1;
+    int kind, size, offset, index, col, base, ok = 0;
+    uint16_t sensor = THING_NONE, teleporter, object;
+    const uint8_t *r;
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes))) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    for (int l = 0; l < d.level_count && level < 0; ++l)
+        for (int xx = 0; xx < d.level_widths[l] && level < 0; ++xx)
+            for (int yy = 0; yy < d.level_heights[l] && level < 0; ++yy) {
+                int t = csb_v1_dungeon_get_first_thing(&d, l, xx, yy);
+                if (csb_v1_dungeon_get_raw_square(&d, l, xx, yy) != 0x30 || t < 0)
+                    continue;
+                r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)t, &kind, NULL, &size);
+                if (!r || kind != 3 || size < 8 || test_get_le16(r, 0) != THING_ENDOFLIST)
+                    continue;
+                for (int a = 0; a < d.level_widths[l] && level < 0; ++a)
+                    for (int b = 0; b < d.level_heights[l] && level < 0; ++b)
+                        if (csb_v1_dungeon_get_raw_square(&d, l, a, b) == 0x20) {
+                            level = l; x = xx; y = yy; tx = a; ty = b; sensor = (uint16_t)t;
+                        }
+            }
+    if (level < 0) goto done;
+    r = csb_v1_dungeon_get_thing_record(&d, sensor, NULL, NULL, NULL);
+    offset = (int)(r - d.raw_data);
+    col = x; base = 44 + d.level_count * 16;
+    for (int l = 0; l < level; ++l) col += d.level_widths[l];
+    index = test_get_le16(d.raw_data, base + col * 2);
+    for (int b = 0; b < y; ++b)
+        if (d.raw_data[d.level_offsets[level] + x * d.level_heights[level] + b] & 0x10u)
+            ++index;
+    if (index >= d.square_first_thing_count) goto done;
+    teleporter = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 1, NULL, NULL);
+    object = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 0x8000u | 10u, NULL, NULL);
+    r = csb_v1_dungeon_get_thing_record(&d, teleporter, &kind, NULL, &size);
+    if (teleporter == THING_NONE || object == THING_NONE || !r || kind != 1 || size < 6)
+        goto done;
+    {
+        int off = (int)(r - d.raw_data);
+        test_put_le16(d.raw_data, off, sensor);
+        test_put_le16(d.raw_data, off + 2, (uint16_t)(tx | (ty << 5) | (2u << 13)));
+        test_put_le16(d.raw_data, off + 4, (uint16_t)(level << 8));
+        test_put_le16(d.raw_data, d.square_first_thing_base + index * 2, teleporter);
+        d.raw_data[d.level_offsets[level] + x * d.level_heights[level] + y] = 0xb8;
+    }
+    r = csb_v1_dungeon_get_thing_record(&d, object, &kind, NULL, &size);
+    if (!r || kind != 10 || size < 4) goto done;
+    test_put_le16(d.raw_data, (int)(r - d.raw_data) + 2, 5u | 0x80u);
+    if (!csb_v1_runtime_f0141_g0209_object_info_receipt_pc34(&d, object, &info)) goto done;
+    {
+        int type = dm1_v1_dungeon_get_object_type_for_info_index_pc34(info.object_info_index);
+        if (type < 0 || type > 511) goto done;
+        test_put_le16(d.raw_data, offset + 2, (uint16_t)(DM1_SENSOR_FLOOR_OBJECT | (type << 7)));
+        test_put_le16(d.raw_data, offset + 4, (DM1_EFFECT_SET << 3) | 4u);
+        test_put_le16(d.raw_data, offset + 6, make_sensor_target(tx, ty, 0));
+    }
+    /* Return the probed JUNK slot to the pool for F0319. */
+    test_put_le16(d.raw_data, (int)(r - d.raw_data), THING_NONE);
+    csb_v1_dungeon_set_current(&d);
+    csb_v1_dungeon_set_current_level(level);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d; p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.current_level = level; p.party_x = x; p.party_y = y;
+    p.party_state_valid = 1; p.champion_count = p.party_state.ChampionCount = 2;
+    memset(p.party_state.Champions[0].Slots, 0xff, sizeof(p.party_state.Champions[0].Slots));
+    memset(p.party_state.Champions[1].Slots, 0xff, sizeof(p.party_state.Champions[1].Slots));
+    p.party_state.Champions[0].CurrentHealth = 1;
+    p.party_state.Champions[1].CurrentHealth = 100;
+    p.champion_pending_damage[0] = 2;
+    (void)csb_v1_runtime_tick_v1(&p);
+    ok = p.party_state.Champions[0].CurrentHealth == 0 &&
+         csb_v1_dungeon_get_first_thing(&d, level, tx, ty) >= 0 &&
+         (csb_v1_dungeon_get_first_thing(&d, level, tx, ty) & 0x3fff) == object &&
+         test_get_le16(d.raw_data, (int)(r - d.raw_data) + 2) == (5u | 0x80u) &&
+         (test_get_le16(d.raw_data, offset + 2) & 127u) == DM1_SENSOR_FLOOR_OBJECT &&
+         p.timeline_queue.eventCount == 0;
+    p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
+done:
+    csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+    if (ok) puts("F0319 places bones through a C01 without triggering its C004.");
+    return !ok;
+}
+
 static int test_original_self_teleporter_arrival(const char *path)
 {
     CSB_V1_DungeonData d = {0};
@@ -27716,6 +27817,8 @@ int main(int argc, char **argv)
         test_f0267_self_teleporter_rotated_cell();
         return failed ? 1 : 0;
     }
+    if (argc == 3 && strcmp(argv[1], "--original-f0319-transit") == 0)
+        return test_original_f0319_transit(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0318-transit") == 0)
         return test_original_f0318_transit(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-self-teleporter-arrival") == 0)

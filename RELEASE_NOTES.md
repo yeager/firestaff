@@ -11149,3 +11149,5 @@ through $D1F6. Interactive native movement remains under verification.
 - CSB clears the vacated square list when an object falls through an opened pit.
 
 - CSB death inventory drops now resolve transit before triggering floor sensors.
+
+- CSB champion bones now resolve transit before triggering floor sensors.

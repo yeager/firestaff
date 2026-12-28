@@ -24707,14 +24707,16 @@ static void csb_v1_runtime_create_champion_bones_f0319(
         (uint16_t)(5u | 0x80u | ((unsigned)champion_index << 14)));
     placed = (uint16_t)((thing & 0x3fffu) |
         ((profile->party_state.Champions[champion_index].Cell & 3u) << 14));
+    /* CHAMPION.C F0319:1616 places bones through F0267 from nowhere.
+     * Only the final square receives F0276's addition. */
+    (void)csb_v1_runtime_resolve_object_transit_chain(
+        profile, dungeon, -1, &level, &x, &y, &placed, 0, 0);
     if (!csb_v1_runtime_append_thing_to_square_tail(dungeon, placed, level, x, y)) {
         csb_v1_runtime_write_u16(record, THING_NONE);
         return;
     }
     csb_v1_runtime_process_object_floor_sensors_at(
         profile, dungeon, placed, level, x, y, 1);
-    (void)csb_v1_runtime_apply_object_consequences_at_square(
-        profile, dungeon, &placed, -1, &level, &x, &y);
 }
 
 /* MENU.C F0412 C7: F0166 allocates ordinary JUNK, then F0301

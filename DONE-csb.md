@@ -17648,3 +17648,15 @@ The torch-light budget remains 16. An F31-derived armour test puts the
 shadow caster after 16 offscreen actors and verifies that it shadows
 volumetric light. Both editions passed. Hardware GPU uniform limits and
 crowded-scene frame times still need measurement.
+
+## CSB F0319 champion bones transit
+
+CHAMPION.C F0319:1616 places the protected C10 bones through F0267
+from nowhere. The runtime now resolves transit before linking and
+processing the destination's floor sensors.
+
+A controlled original F31E fixture kills a champion on a C01 with
+a C004 matching the bones. The baseline consumed the intermediate
+sensor; the corrected path keeps it armed and places the protected
+bones at the destination. Natural deaths on chained transit squares
+remain unverified.
