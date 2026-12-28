@@ -15188,3 +15188,10 @@ rasters. The private 30-frame comparison found zero differences across
 
 The bounded route now accepts an isolated C01 that is closed or excludes
 creatures. Local tick tests and controlled F31E/J dungeon probes passed.
+
+## CSB F31J stair and wall camera poses
+
+Seven representative camera overrides match Tsugaru-validated indexed
+rasters. The private 14-pose comparison found zero differences across
+426,496 pixels. The route test passed. These overrides establish static
+composition and do not establish saved-state replay.

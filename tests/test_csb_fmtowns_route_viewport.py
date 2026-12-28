@@ -81,6 +81,29 @@ def main():
                     len(raster) != 224 * 136 or max(raster) > 15 or
                     hashlib.sha256(raster).hexdigest() != digest):
                 raise AssertionError(f"F31J extended route step {step} changed")
+        # A separate F31J saved-game Tsugaru route exposes stair and wall
+        # views on map 0. Its viewport matches the original new-game map at
+        # these poses with the live page-1 palette. These camera overrides
+        # verify static raster composition only, not saved-game simulation.
+        japanese_stair_poses = (
+            ((13, 13, 1), "e4d33709909de6cb5be9ba1bf87ed70a65cffad38a35d3453d63335beba12615"),
+            ((13, 12, 3), "88ebf632da8dcd8ba8623ca17d32950c8514d1063db704e402a9a2b26151a401"),
+            ((11, 12, 2), "f55462837ccd7afc88cf5fd2f7c434159962e1e2aa3d1d561e9a8ec1ab007105"),
+            ((11, 13, 2), "060fa2af36473c85aa61b57bbf83a6698ed265dc336663a1eb1e0779b0e3625a"),
+            ((10, 13, 3), "b2010eb10e2919fc1dbbba2f7de9c9cf47741fec263088cf7a40ccd87cda4c7a"),
+            ((9, 13, 0), "45d9c7321f378c15395e916755f94eb5367c62a4612f985889e89ad9c78a44be"),
+            ((8, 13, 3), "666d3a2c14f142a1c5bdc07d72c813e1a7686d67d3097e9bd64e0b480ebcaee0"),
+        )
+        for i, ((x, y, direction), digest) in enumerate(japanese_stair_poses):
+            output = Path(directory) / f"japanese-stair-{i}.raw"
+            run = subprocess.run(
+                [probe, "ja", data, "--new-game", str(output),
+                 str(x), str(y), str(direction)], capture_output=True, text=True, check=True)
+            raster = output.read_bytes()
+            if (run.stdout.strip() != f"level=0 x={x} y={y} direction={direction}" or
+                    len(raster) != 224 * 136 or max(raster) > 15 or
+                    hashlib.sha256(raster).hexdigest() != digest):
+                raise AssertionError(f"F31J stair pose {(x, y, direction)} changed")
         # Tsugaru reached (17,6) east via normal movement. Its complete
         # viewport matched this canonical raster, including the door button
         # whose native framebuffer uses palette registers 0x10..0x1f.
