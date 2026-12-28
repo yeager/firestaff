@@ -44525,21 +44525,30 @@ int csb_v1_runtime_rotate_party(CSB_V1_RuntimeProfile *profile,
     profile->party_dir = (uint8_t)target_dir;
     profile->party_state.PartyDirection = (uint8_t)target_dir;
     /* F0284 calls F0296 after a real turn. F0033 derives the compass
-     * icon from G0308, so a held compass changes even without a slot
-     * mutation. Request a status-box redraw for each affected hand. */
-    if (profile->dungeon_handle) {
+     * icon from G0308. F0296 scans both hands of other champions and
+     * every slot of the selected inventory. The selected inventory
+     * owns its viewport instead of the status-box hand icons. */
+    /* F0296 returns while a mirror candidate is open without an inventory. */
+    if (profile->dungeon_handle &&
+        !(profile->candidate_champion_ordinal &&
+          !profile->csbwin_inventory_champion_ordinal)) {
         for (i = 0; i < profile->party_state.ChampionCount &&
                     i < CSB_V1_MAX_CHAMPIONS; ++i) {
             CSB_V1_Champion *champion = &profile->party_state.Champions[i];
-            for (int hand = CSB_V1_SLOT_READY_HAND;
-                 hand <= CSB_V1_SLOT_ACTION_HAND; ++hand) {
-                uint16_t thing = champion->Slots[hand];
+            int selected = profile->csbwin_inventory_champion_ordinal == i + 1;
+            int limit = selected ? CSB_V1_SLOT_COUNT : CSB_V1_SLOT_ACTION_HAND + 1;
+            for (int slot = CSB_V1_SLOT_READY_HAND; slot < limit; ++slot) {
+                uint16_t thing = champion->Slots[slot];
                 int icon;
                 if (thing == THING_NONE || thing == THING_ENDOFLIST ||
                     THING_GET_TYPE(thing) != THING_TYPE_JUNK) continue;
                 icon = csb_v1_runtime_object_icon_index(profile, thing);
-                if (icon >= 0 && icon <= 3)
-                    champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATUS_BOX;
+                if (icon >= 0 && icon <= 3) {
+                    champion->Attributes |= selected ? 0x4000u :
+                        CSB_V1_CHAMPION_ATTRIBUTE_STATUS_BOX;
+                    if (slot == CSB_V1_SLOT_ACTION_HAND)
+                        champion->Attributes |= 0x8000u;
+                }
             }
         }
     }

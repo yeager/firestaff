@@ -25992,6 +25992,81 @@ done:
     return ok ? 0 : 1;
 }
 
+static int test_original_f0284_compass_inventory(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile *p = calloc(1, sizeof(*p));
+    uint8_t bytes[32684];
+    unsigned checksum = 0;
+    uint16_t compass = THING_NONE;
+    int ok = 0, initialized = 0;
+    FILE *source = fopen(path, "rb");
+    if (!source) { free(p); return 77; }
+    if (!p || fseek(source, 10092, SEEK_SET) ||
+        fread(bytes, 1, sizeof(bytes), source) != sizeof(bytes)) {
+        fclose(source); free(p); return 1;
+    }
+    fclose(source);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    csb_v1_runtime_init(p, NULL);
+    initialized = 1;
+    p->dungeon_handle = &d;
+    p->variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p->party_state_valid = 1;
+    p->party_state.ChampionCount = 2;
+    p->csbwin_inventory_champion_ordinal = 1;
+    for (int i = 0; i < 2; ++i)
+        for (int slot = 0; slot < CSB_V1_SLOT_COUNT; ++slot)
+            p->party_state.Champions[i].Slots[slot] = THING_NONE;
+    for (int index = 0; index < d.thing_type_counts[THING_TYPE_JUNK]; ++index) {
+        uint16_t thing = (uint16_t)((THING_TYPE_JUNK << 10) | index);
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(
+            &d, thing, NULL, NULL, NULL);
+        if (record && test_read_le16(record, 0) != THING_NONE &&
+            csb_v1_runtime_object_icon_index(p, thing) == 0) {
+            compass = thing;
+            break;
+        }
+    }
+    if (compass == THING_NONE) goto done;
+    p->party_state.Champions[0].Slots[13] = compass;
+    p->party_state.Champions[1].Slots[CSB_V1_SLOT_ACTION_HAND] = compass;
+    p->party_state.Champions[0].Attributes = 0;
+    p->party_state.Champions[1].Attributes = 0;
+    if (csb_v1_runtime_rotate_party(p, 1) ||
+        csb_v1_runtime_object_icon_index(p, compass) != 1 ||
+        (p->party_state.Champions[0].Attributes & 0xd000u) != 0x4000u ||
+        (p->party_state.Champions[1].Attributes & 0xd000u) != 0x9000u)
+        goto done;
+    p->party_state.Champions[0].Slots[13] = THING_NONE;
+    p->party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = compass;
+    p->party_state.Champions[1].Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
+    p->party_state.Champions[1].Slots[13] = compass;
+    p->party_state.Champions[0].Attributes = 0;
+    p->party_state.Champions[1].Attributes = 0;
+    if (csb_v1_runtime_rotate_party(p, 2) ||
+        (p->party_state.Champions[0].Attributes & 0xd000u) != 0xc000u ||
+        (p->party_state.Champions[1].Attributes & 0xd000u)) goto done;
+    p->csbwin_inventory_champion_ordinal = 0;
+    p->candidate_champion_ordinal = 2;
+    p->party_state.Champions[0].Attributes = 0;
+    if (csb_v1_runtime_rotate_party(p, 3) ||
+        (p->party_state.Champions[0].Attributes & 0xd000u)) goto done;
+    ok = 1;
+done:
+    if (initialized) { p->dungeon_handle = NULL; csb_v1_runtime_cleanup(p); }
+    csb_v1_dungeon_free(&d);
+    free(p);
+    printf("F0284/F0296 original compass redraw ownership: %s\n",
+           ok ? "PASS" : "FAIL");
+    return ok ? 0 : 1;
+}
+
 static int test_original_f0331_panel(const char *path)
 {
     CSB_V1_DungeonData d = {0};
@@ -28772,6 +28847,8 @@ int main(int argc, char **argv)
         return test_original_f0349_floor_food(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0300-slot-redraw") == 0)
         return test_original_f0300_slot_redraw(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0284-compass-inventory") == 0)
+        return test_original_f0284_compass_inventory(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0331-panel") == 0)
         return test_original_f0331_panel(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0368-candidate") == 0)

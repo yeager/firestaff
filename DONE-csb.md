@@ -18850,3 +18850,16 @@ timber, riveted and Ra doors to change with the shared maps. Its expectation
 now follows the existing authored-material remapping. The same test failed
 at Door 5 on the unchanged renderer. This comparison does not establish
 visual equivalence to a moving Tsugaru scene.
+## CSB F0284 compass redraw ownership
+
+CHAMPION.C F0284 calls CHAMDRAW.C F0296 after a turn. F0296
+checks the selected inventory's slots as well as other champions' hands.
+The CSB runtime now marks the selected viewport for a compass in any
+champion slot and marks the action hand when appropriate. Other champions'
+compasses in their hands retain status-box ownership.
+
+The original F31E MINI.DAT regression uses an allocated compass in
+controlled hand and backpack positions. It checks both selected and
+unselected owners after turns. The previous runtime fails the selected
+backpack assertion. This verifies redraw flags, not the cursor or open
+chest display, nor the final SDL raster.
