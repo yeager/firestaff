@@ -44,3 +44,22 @@ the fallback remains open. Fresh-game allocation of the original 300 spare
 SquareFirstThing entries also remains open. Live Grey-Lord encounter
 behavior, full RNG/lifetime ownership and ending parity are not established.
 These Firestaff corrections do not establish missing ReDMCSB functions.
+
+## C29 danger reaction movement cadence
+
+ReDMCSB `GROUP.C` F0209:1955–1960, 2040–2044 and 2168–2184
+uses byte-wrapped elapsed time since the active group's last move. A
+non-archenemy C29 with a legal direction cannot move until half its
+MovementTicks have elapsed. If the interval has not elapsed, lines
+2217–2226 consume the M004 draw and return without moving or scheduling
+another behavior update. The CSB bridge now applies that check before
+the F0267 move. The existing immobile sentinel is normalized to 100 as
+in the source.
+
+The F31E/J original-dungeon regression uses an original group square
+with a clear west neighbor and a private copy containing a controlled
+Mummy. It checks immediate deferral at byte wrap and movement at the
+half-tick boundary, including the deferred RNG state. Both editions
+fail against the previous runtime and pass with the correction. This
+does not establish the full C30 or archenemy escape paths or a natural
+timed encounter.

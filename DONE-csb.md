@@ -19929,3 +19929,11 @@ F31E and F31J matched all 8,294,400 output pixels on the default and
 software GL drivers. The test covers the world, original movement panel,
 pointer routing and lazy capture/reset. It does not cover the complete
 live HUD, HDR display output or sustained performance.
+
+## CSB C29 danger reaction cadence
+
+The native C29 bridge now defers non-archenemy movement until the
+source half-MovementTicks interval has elapsed. Controlled F31E/J
+original-dungeon regressions check byte wrap, the movement boundary
+and the deferred RNG state. Both fail against baseline and pass after
+the change. C30 and archenemy escape timing remain outside this fix.

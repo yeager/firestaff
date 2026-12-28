@@ -9904,15 +9904,35 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                             creature_profile, 0) &&
                         !csb_v1_runtime_group_destination_has_party_or_group(
                             profile, record->mapIndex,
-                            candidate_x, candidate_y) &&
-                        csb_v1_runtime_move_group_thing_to_square(
-                            profile, dungeon, group_thing, record->mapIndex,
-                            record->mapX, record->mapY, record->mapIndex,
                             candidate_x, candidate_y)) {
-                        moved = 1;
-                        moved_x = candidate_x;
-                        moved_y = candidate_y;
-                        break;
+                        /* GROUP.C F0209:2168-2181 checks the half-movement
+                         * interval before F0267. A valid candidate can still
+                         * be too early. For non-archenemy C29, line 2217
+                         * draws M004 before rejecting the direction branch,
+                         * and line 2226 returns without moving or requeuing. */
+                        if (record->eventType ==
+                                DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE &&
+                            creature_profile &&
+                            !(creature_profile->attributes & DM1_ATTR_ARCHENEMY) &&
+                            csb_v1_runtime_c0_wander_remaining_ticks(
+                                profile, active_state,
+                                csb_v1_runtime_creature_movement_ticks(
+                                    profile, (int)thing_record[4]) == 255
+                                    ? 100
+                                    : csb_v1_runtime_creature_movement_ticks(
+                                        profile, (int)thing_record[4])) > 0) {
+                            (void)csb_v1_runtime_main_random2(profile);
+                            return;
+                        }
+                        if (csb_v1_runtime_move_group_thing_to_square(
+                                profile, dungeon, group_thing, record->mapIndex,
+                                record->mapX, record->mapY, record->mapIndex,
+                                candidate_x, candidate_y)) {
+                            moved = 1;
+                            moved_x = candidate_x;
+                            moved_y = candidate_y;
+                            break;
+                        }
                     }
                     direction = (direction + 1) & 3;
                 } while (direction != first_direction);

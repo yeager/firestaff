@@ -6271,6 +6271,7 @@ static void test_c29_danger_escape_stops_attacking(void)
     profile.active_group_state[0].map_x = 0;
     profile.active_group_state[0].map_y = 0;
     profile.active_group_state[0].aspect[0] = 0x80u;
+    profile.active_group_state[0].last_move_time = profile.game_time - 127u;
 
     memset(&event, 0, sizeof(event));
     event.type = DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE;
@@ -25439,6 +25440,81 @@ static void test_csb_mirror_transfer_invalid_chain(void)
     test_csb_mirror_transfer_cleanup(&fixture);
 }
 
+/* Original C04 with a clear cardinal neighborhood. F0209 must defer
+ * C29 when its last move is too recent, including across byte wrap. */
+static int test_original_c29_recent_move(const char *path)
+{
+    CSB_V1_DungeonData d;
+    FILE *media = fopen(path, "rb");
+    int found = 0, failed_case = 0;
+    if (!media) return 77;
+    fclose(media);
+    memset(&d, 0, sizeof(d));
+    if (csb_v1_dungeon_load_from_file(&d, path) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) {
+        csb_v1_dungeon_free(&d);
+        return 1;
+    }
+    for (int l = 0; l < d.level_count && !found; ++l)
+        for (int x = 1; x + 1 < d.level_widths[l] && !found; ++x)
+            for (int y = 1; y + 1 < d.level_heights[l] && !found; ++y) {
+                CSB_V1_F0175GroupThingReceiptPc34 group;
+                if (!csb_v1_runtime_f0175_group_thing_receipt_pc34(
+                        &d, l, x, y, &group)) continue;
+                /* Seed 29 selects west on the first M004 draw. */
+                if (csb_v1_dungeon_get_raw_square(&d, l, x-1, y) != 0x20 ||
+                    csb_v1_dungeon_get_first_thing(&d, l, x, y) != group.group_thing)
+                    continue;
+                found = 1;
+                for (int elapsed = 0; elapsed <= 10; elapsed += 10) {
+                    CSB_V1_RuntimeProfile p;
+                    CSB_V1_DungeonData copy = d;
+                    struct DM1_Event_V1 event;
+                    uint32_t expected = 29u;
+                    copy.raw_data = malloc((size_t)d.raw_size);
+                    if (!copy.raw_data) { failed_case = 1; break; }
+                    memcpy(copy.raw_data, d.raw_data, (size_t)d.raw_size);
+                    /* Controlled Mummy on an original group square. */
+                    copy.raw_data[group.group_record_offset + 4] = 9;
+                    csb_v1_runtime_init(&p, NULL);
+                    copy.dsa_offsets = NULL; /* The original fixture retains ownership. */
+                    csb_v1_dungeon_set_current(&copy);
+                    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+                    p.dungeon_handle = &copy;
+                    p.current_level = l;
+                    p.party_x = x;
+                    p.party_y = y;
+                    p.game_time = 256;
+                    p.csbwin_random_seed_valid = 1;
+                    p.csbwin_random_seed = 29u;
+                    seed_test_active_group_target(&p, group.group_thing, x, y, x, y, 0);
+                    p.active_group_state[0].map_index = l;
+                    p.active_group_state[0].last_move_time = p.game_time - (unsigned)elapsed;
+                    memset(&event, 0, sizeof(event));
+                    event.type = DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE;
+                    event.map_time = DM1_MAP_TIME_MAKE(l, p.game_time);
+                    event.b_mapX = (uint8_t)x;
+                    event.b_mapY = (uint8_t)y;
+                    if (csb_v1_runtime_add_timeline_event(&p, &event) < 0 ||
+                        csb_v1_runtime_tick_v1(&p) != 1) failed_case = 1;
+                    for (int k = 0; k < 2; ++k)
+                        expected = expected * UINT32_C(0xbb40e62d) + 11u;
+                    if ((elapsed == 0 && p.csbwin_random_seed != expected) ||
+                        (elapsed != 0 && p.csbwin_random_seed == expected) ||
+                        (csb_v1_dungeon_get_first_thing(&copy, l, x, y) ==
+                         group.group_thing) != (elapsed == 0))
+                        failed_case = 1;
+                    p.dungeon_handle = NULL;
+                    csb_v1_runtime_cleanup(&p);
+                    csb_v1_dungeon_set_current(NULL); /* Frees copy.raw_data. */
+                }
+                printf("Original F0209 C29 cadence at map %d (%d,%d).\n", l, x, y);
+            }
+    csb_v1_dungeon_free(&d);
+    return !found || failed_case;
+}
+
 /* F0221 excludes wall/stair squares even when they retain a C15.
  * Use an original group and neighboring corridors, with a controlled
  * square-type change after cage creation. No source file is modified. */
@@ -29629,6 +29705,8 @@ int main(int argc, char **argv)
         return test_original_f0283_inventory(argv[2]);
     if ((argc == 3 || argc == 4) && strcmp(argv[1], "--original-f0225-closed-teleporter") == 0)
         return test_original_f0225_closed_teleporter(argv[2], argc == 4 ? atoi(argv[3]) : 0);
+    if (argc == 3 && strcmp(argv[1], "--original-c29-cadence") == 0)
+        return test_original_c29_recent_move(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0221") == 0)
         return test_original_f0221_square_types(argv[2]);
     test_csb_mirror_transfer_confirmation();
