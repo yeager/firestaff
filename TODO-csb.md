@@ -2951,12 +2951,10 @@ remain open.
   leader champion as a second inventory owner because the authentic Atari
   Utility MINI.DAT starts with only the leader. A natural multi-champion save
   and pickup-to-mouth sequence remain unverified.
-- The F31 C13 real-media potion has power 0. Nonzero potion power, the 900 mana
-  cap, and charged C009 waterskin consumption (`+800`, decrementing charge
-  while retaining the Thing) still need source-backed media tests.
-  The local Japanese F31 campaign save used by the saved-campaign test has no
-  charged C009 waterskin, so that assertion needs another original campaign
-  save or a separately labeled controlled runtime fixture.
+- A natural F31 campaign encounter with a charged C009 waterskin or a
+  nonzero-power C13 potion remains unverified. Controlled F31 dungeon-pool
+  tests now cover their effects and the 900 mana cap. The local Japanese
+  campaign save has no charged C009 waterskin.
 - D0R/C863 Amiga floor-pit pixels and C696 geometry pass through the shared
   production viewport core with original graphics. The final M11 aperture is
   occluded by the C013 movement panel, so the latest M11 F0128 frame now also

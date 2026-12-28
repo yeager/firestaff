@@ -21590,6 +21590,11 @@ if(BUILD_TESTING)
         else()
             set(_data_dir CJDATA)
         endif()
+        add_test(NAME csb_f0349_charged_consumables_original_${_edition}
+            COMMAND test_csb_v1_runtime_tick_accumulator --original-f0349-charged-consumables
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_data_dir}/DUNGEON.DAT" ${_edition})
+        set_tests_properties(csb_f0349_charged_consumables_original_${_edition}
+            PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
         add_test(NAME csb_f0303_firestaff_parry_original_${_edition}
             COMMAND test_csb_v1_runtime_tick_accumulator --original-f0303-firestaff-parry
             "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_data_dir}/DUNGEON.DAT")

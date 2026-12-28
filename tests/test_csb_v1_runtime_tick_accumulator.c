@@ -25550,6 +25550,78 @@ static int test_original_f0283_inventory(const char *path)
     return !ok;
 }
 
+/* PANEL.C F0349:1840-1935 and DUNGEON.C F0140. Use actual allocated
+ * F31 Thing pool entries from the original dungeon, initializing controlled
+ * subtype, power and charge fields for the otherwise unavailable cases.
+ * The controlled champion is not a campaign-save fixture. */
+static int test_original_f0349_charged_consumables(const char *path, int japanese)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_Champion *c;
+    uint16_t skin = THING_NONE, potion = THING_NONE;
+    int ok = 0;
+    FILE *source = fopen(path, "rb");
+    if (!source) return 77;
+    fclose(source);
+    if (csb_v1_dungeon_load_from_file(&d, path) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    skin = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, THING_TYPE_JUNK, NULL, NULL);
+    potion = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, THING_TYPE_POTION, NULL, NULL);
+    if (skin == THING_NONE || potion == THING_NONE) goto done;
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d;
+    p.variant_id = japanese ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    p.leader_index = 0;
+    c = &p.party_state.Champions[0];
+    c->CurrentHealth = c->MaximumHealth = 100;
+    c->CurrentStamina = c->MaximumStamina = 100;
+    {
+        const uint8_t *r = csb_v1_dungeon_get_thing_record(&d, skin, NULL, NULL, NULL);
+        size_t off = (size_t)(r - d.raw_data) + 2u;
+        test_put_le16(d.raw_data, off, 1u | (2u << 14));
+        p.party_state.LeaderHandThing = skin;
+        c->Load = 7;
+        c->Water = 1800;
+        ok = csb_v1_runtime_drink_waterskin_from_leader_hand_pc34(&p, 0) &&
+            c->Water == 2048 && c->Load == 5 && p.party_state.LeaderHandThing == skin &&
+            test_get_le16(d.raw_data, off) == (1u | (1u << 14));
+        c->Water = 0;
+        ok = ok && csb_v1_runtime_drink_waterskin_from_leader_hand_pc34(&p, 0) &&
+            c->Water == 800 && c->Load == 3 &&
+            test_get_le16(d.raw_data, off) == 1u &&
+            !csb_v1_runtime_drink_waterskin_from_leader_hand_pc34(&p, 0);
+    }
+    {
+        const uint8_t *r = csb_v1_dungeon_get_thing_record(&d, potion, NULL, NULL, NULL);
+        size_t off = (size_t)(r - d.raw_data) + 2u;
+        test_put_le16(d.raw_data, off, (13u << 8) | 250u);
+        p.party_state.LeaderHandThing = potion;
+        c->Load = 3;
+        c->CurrentMana = 895;
+        c->MaximumMana = 900;
+        ok = ok && csb_v1_runtime_consume_potion_from_leader_hand_pc34(&p, 0) &&
+            c->CurrentMana == 900 && c->Load == 1 &&
+            p.party_state.LeaderHandThing == potion &&
+            test_get_le16(d.raw_data, off) == ((20u << 8) | 250u);
+        test_put_le16(d.raw_data, off, (13u << 8) | 250u);
+        c->Load = 3;
+        c->CurrentMana = c->MaximumMana = 100;
+        ok = ok && csb_v1_runtime_consume_potion_from_leader_hand_pc34(&p, 0) &&
+            c->CurrentMana == 114 && c->Load == 1 &&
+            test_get_le16(d.raw_data, off) == ((20u << 8) | 250u);
+    }
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+done:
+    csb_v1_dungeon_free(&d);
+    if (ok) puts("F31 original C09/C08 controlled F0349 charged water and mana cap passed.");
+    return !ok;
+}
+
 /* Bind the original C07 Firestaff record to F0303's PARRY lookup.
  * The loaded copy is restored; the source file is never written. */
 static int test_original_f0303_firestaff_parry(const char *path)
@@ -28114,6 +28186,8 @@ int main(int argc, char **argv)
         return test_original_f0220_door(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0217-door") == 0)
         return test_original_f0217_door(argv[2]);
+    if (argc == 4 && strcmp(argv[1], "--original-f0349-charged-consumables") == 0)
+        return test_original_f0349_charged_consumables(argv[2], strcmp(argv[3], "J") == 0);
     if (argc == 3 && strcmp(argv[1], "--original-f0303-firestaff-parry") == 0)
         return test_original_f0303_firestaff_parry(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0283-inventory") == 0)

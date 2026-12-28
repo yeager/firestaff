@@ -18132,3 +18132,13 @@ owners. The tick suite passed 11,787 checks. An independent C05 F0216
 receipt and RNG oracle failed on the previous runtime and passed now.
 Lord Chaos has Defense 255, so its unchanged health does not prove lethal
 damage behavior. Natural combat timing and other F0266 routes remain open.
+
+## CSB F0349 charged consumable verification
+
+The F31 English and Japanese original dungeon tests allocate C09 and C08
+entries from the loaded dungeon pool and initialize controlled consumables.
+They verify two waterskin charges, the +800 water gain and 2048 cap, retained
+ownership, load changes, and rejection when empty. A power-250 C13 EE potion
+checks the 900 mana cap, excess-mana reduction, retained power and empty-flask
+weight. The champion and consumables are controlled fixtures. Natural
+campaign encounters and paired emulator timing remain unverified.
