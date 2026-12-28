@@ -16733,6 +16733,42 @@ GL test checks a subpixel silhouette with a differently colored surface
 behind it. The temporal test and F31E/J Modern GL passed on default and
 software GL. Natural motion still needs visual and performance review.
 
+## CSB Modern depth ties in contact shading
+
+At native 4K the contact pass uses a half-size texture. Its sample
+centers lie between scene texels. Hardware nearest filtering could
+choose a different depth row from the integer cell used to estimate
+the surface slope. That darkened otherwise planar ceilings and floors.
+The cache and direct evaluation now use a single integer cell for
+both operations. Cache sizes and depth validation are unchanged.
+
+The GL regression renders a 2160-line sloping strip into 1080 rows.
+The old nearest lookup failed 170 rows in the descending case on
+RadeonSI. On llvmpipe the nearest lookup passed, but the linear-filter
+stress case failed all 1080 rows. The new shader passes both slope
+directions and both filters on both drivers.
+
+The wide benchmark used the F31E/J atlas and map metadata with the
+controlled corridor in memory. At 3840 × 2160 with temporal AA off,
+the comparison build disabled the cache to evaluate contact directly.
+Both editions gave the same counts out of 8,294,400 RGB pixels.
+
+| Driver | Pixels differing before | Pixels differing after | Peak 8-bit difference before / after |
+| --- | --- | --- | --- |
+| RadeonSI | 971,690 | 4,643 | 6 / 2 |
+| llvmpipe | 4,177 | 4,177 | 2 / 2 |
+
+On F31E with temporal AA on, the last readback after seven measured
+frames on RadeonSI differed at 925,882 pixels before and 3,806 after.
+The peak fell from seven to two. Two seven-frame shared-output runs
+in opposite order gave median completion times of 64.53–64.85 ms
+before and 62.69–64.29 ms after. With temporal AA off those ranges
+were 52.21–54.70 and 54.71–54.98 ms. These short runs do not establish
+a speedup. Interpolation in the half-size cache remains approximate.
+
+The F31E/J wide and Modern probes passed on RadeonSI and llvmpipe,
+including stationary temporal precision and the linear HDR comparison.
+
 ## CSB Modern native 4K and ultrawide contact cache
 
 Native outputs of at least eight million pixels now resolve contact

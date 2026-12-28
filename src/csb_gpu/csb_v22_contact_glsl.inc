@@ -1,7 +1,10 @@
-    "float contact_occlusion(sampler2D depth_map,vec2 coord,float center){"
+    /* Half-resolution cache centers lie on scene texel boundaries.
+     * Hardware nearest filtering can pick a different row from the
+     * integer slope stencil. Use one cell for both. */
+    "ivec2 contact_cell(vec2 coord,ivec2 size){"
+    "return clamp(ivec2(coord*vec2(size)),ivec2(0),size-1);}\n"
+    "float contact_occlusion(sampler2D depth_map,ivec2 ds,ivec2 dc,float center){"
     "if(center>=0.9999)return 0.0;"
-    "ivec2 ds=textureSize(depth_map,0);"
-    "ivec2 dc=clamp(ivec2(coord*vec2(ds)),ivec2(0),ds-1);"
     /* A projected plane has affine depth. Compare each neighbor against
      * that plane so grazing floors do not occlude themselves. */
     "vec2 slope=post_depth_plane(depth_map,dc,ds,center);"
@@ -19,18 +22,19 @@
     "(1.0-smoothstep(0.008,0.04,delta));}"
     "return min(occlusion/8.0,1.0);}\n"
 
+    "vec2 contact_sample(sampler2D depths,vec2 coord){"
+    "ivec2 ds=textureSize(depths,0),dc=contact_cell(coord,ds);"
+    "float center=texelFetch(depths,dc,0).r;"
+    "return vec2(contact_occlusion(depths,ds,dc,center),center);}\n"
+
     "float contact_resolve(sampler2D depths,sampler2D cache,vec2 coord,bool enabled){"
-    /* When upscaling, every scene texel has a cached result. Use the
-     * same texel as the direct kernel. Interpolating the cache can
-     * spread a thin shadow even where neighboring depths are equal. */
-    "if(enabled){ivec2 size=textureSize(cache,0);"
-    "if(all(equal(size,textureSize(depths,0)))){"
-    "ivec2 p=clamp(ivec2(coord*vec2(size)),ivec2(0),size-1);"
-    "return texelFetch(cache,p,0).r;}}"
-    /* Native half-resolution caches still require depth validation. */
-    "float center=texture(depths,coord).r;"
+    "ivec2 ds=textureSize(depths,0),dc=contact_cell(coord,ds);"
+    /* A scene-resolution cache has an exact value for this cell.
+     * Native half-resolution caches still require depth validation. */
+    "if(enabled&&all(equal(textureSize(cache,0),ds)))return texelFetch(cache,dc,0).r;"
+    "float center=texelFetch(depths,dc,0).r;"
     "float scale=max(fwidth(center),0.00005);"
     "if(center>=0.9999)return 0.0;"
     "if(enabled){vec2 cached=texture(cache,coord).rg;"
     "if(abs(cached.y-center)<=min(0.0005,max(0.00005,scale*2.0)))return cached.x;}"
-    "return contact_occlusion(depths,coord,center);}\n"
+    "return contact_occlusion(depths,ds,dc,center);}\n"

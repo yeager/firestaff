@@ -49,6 +49,8 @@
 - CSB Modern separates floor shadows under widely spaced feet, including
   side views of Animated Armour and Mummies.
 
+- CSB Modern corrects false contact shadows on ceilings and floors at native 4K.
+
 - CSB Modern contact shading follows sloping surfaces without darkening
   the surface solely because of its depth gradient.
 

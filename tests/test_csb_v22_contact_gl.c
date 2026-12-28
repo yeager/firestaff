@@ -17,12 +17,10 @@ static const char fragment[] =
 #include "../src/csb_gpu/csb_v22_post_glsl.inc"
 #include "../src/csb_gpu/csb_v22_contact_glsl.inc"
     "void main(){"
-    "if(mode==1){float c=texture(depths,uv).r;"
-    "result=vec4(contact_occlusion(depths,uv,c),c,0,1);return;}"
+    "if(mode==1){result=vec4(contact_sample(depths,uv),0,1);return;}"
     "if(mode==2){result=vec4(contact_resolve(depths,cache,uv,false),"
     "contact_resolve(depths,cache,uv,true),0,1);return;}"
-    "float c=texture(depths,sample_point).r;"
-    "result=vec4(contact_occlusion(depths,sample_point,c),0,0,1);}";
+    "result=vec4(contact_sample(depths,sample_point),0,1);}";
 
 static GLuint compile(GLenum type,const char *source)
 {
@@ -138,6 +136,45 @@ int main(void)
             fabsf(samples[i*4+1]-expected)>0.00001f) {
             fprintf(stderr,"Half-size contact mismatch at %d\n",i);
             goto cleanup;
+        }
+    }
+    /* A 2160-line scene and its 1080-line cache place each cache
+     * center on a texel boundary. A planar strip must stay unshadowed
+     * for both slope signs. Linear filtering exaggerates a mismatch
+     * even if the driver resolves every nearest tie consistently. */
+    {
+        enum { ROWS=2160 };
+        float strip[2*ROWS],cache[4*(ROWS/2)];
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D,tex[1]);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,1,ROWS/2,0,GL_RGBA,GL_FLOAT,NULL);
+        glBindTexture(GL_TEXTURE_2D,tex[2]);
+        glActiveTexture(GL_TEXTURE0);
+        glViewport(0,0,1,ROWS/2);
+        glUniform1i(glGetUniformLocation(program,"mode"),1);
+        for (int linear=0;linear<2;++linear) {
+            GLint filter=linear?GL_LINEAR:GL_NEAREST;
+            glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,filter);
+            glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,filter);
+            for (int dir=-1;dir<=1;dir+=2) {
+                for (int y=0;y<ROWS;++y)
+                    strip[2*y]=strip[2*y+1]=0.5f+dir*(y-ROWS/2)*0.0002f;
+                glTexImage2D(GL_TEXTURE_2D,0,GL_R32F,2,ROWS,0,GL_RED,GL_FLOAT,strip);
+                glDrawArrays(GL_TRIANGLES,0,3);
+                glReadPixels(0,0,1,ROWS/2,GL_RGBA,GL_FLOAT,cache);
+                if (glGetError()!=GL_NO_ERROR) goto cleanup;
+                int errors=0;
+                for (int y=0;y<ROWS/2;++y) {
+                    float d=cache[4*y+1];
+                    if (!(fabsf(cache[4*y])<0.00001f) ||
+                        (d!=strip[4*y] && d!=strip[4*y+2])) ++errors;
+                }
+                if (errors) {
+                    fprintf(stderr,"Contact strip: linear=%d sign=%d bad rows=%d\n",
+                            linear,dir,errors);
+                    goto cleanup;
+                }
+            }
         }
     }
     puts("CSB contact: sloped plane and nearby occluder passed");result=0;

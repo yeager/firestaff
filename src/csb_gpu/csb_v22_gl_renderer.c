@@ -806,8 +806,7 @@ static const char contact_fragment_source[] =
     "in vec2 uv;out vec2 result;uniform sampler2D scene_depth;"
 #include "csb_v22_post_glsl.inc"
 #include "csb_v22_contact_glsl.inc"
-    "void main(){float center=texture(scene_depth,uv).r;"
-    "result=vec2(contact_occlusion(scene_depth,uv,center),center);}";
+    "void main(){result=contact_sample(scene_depth,uv);}";
 static const char display_fragment_source[] =
     "#version 330 core\n"
     "in vec2 uv; out vec4 result; uniform sampler2D hdr_scene;\n"

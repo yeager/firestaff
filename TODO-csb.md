@@ -4859,6 +4859,10 @@ frame times with the extra depth checks on sloping surfaces.
 
 ## CSB Modern native contact cache review
 
+Check grazing ceilings and narrow shadow boundaries during motion
+at odd viewport sizes and non-integer scene scales. The half-size
+cache still interpolates between samples of compatible depth.
+
 Review moving depth edges and measure sustained native 4K and 32:9
 performance on discrete GPUs. The controlled corridor A/B is not a
 substitute for natural-scene visual review.
