@@ -6803,7 +6803,8 @@ the separate slot comparisons.
 
 `nexus_v1_title_swtchr_start_execute` composes the cold overlay entry,
 descriptor resolution, status updates and record initialization through the
-00203AA6 handoff. The source overlay must be installed first. Host callbacks
+002001E6 interrupt check after the null-record initializer. The source overlay
+must be installed first. Host callbacks
 provide device services, including the low-RAM-only entry and status calls.
 The verifier compares the invalid-descriptor path with retail SH-2 execution
 and checks the successful object call sequence and rollback. The successful

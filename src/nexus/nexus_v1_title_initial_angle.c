@@ -755,9 +755,12 @@ int nexus_v1_title_swtchr_start_execute(const uint8_t *source, size_t source_siz
         call.target != 0x00204660u ||
         !nexus_v1_title_swtchr_status(source, source_size, high, high_size, low, low_size,
             call.r4, angle_swtchr_start_low, &bridge, &status)) goto fail;
-    /* 0020009C replaces R14 with the interrupt check result. The record
-     * returned by 0020385A is discarded before 002000B8. */
-    resolved = (Nexus_V1_SwtchrCall){ 0x00203aa6u, 0, 0, 0 };
+    /* 0020009C replaces R14 with the interrupt result, which is zero
+     * here. The record returned by 0020385A is discarded. */
+    if (!nexus_v1_title_swtchr_null_initialize(source, source_size, high, high_size,
+            low, low_size, angle_swtchr_start_low, &bridge, &status)) goto fail;
+    /* 002000BA checks the interrupt again. Its input register is unused. */
+    resolved = (Nexus_V1_SwtchrCall){ 0x002001e6u, 0, 0, 0 };
 publish:
     memcpy(high_ram, high, high_size);
     memcpy(low_ram, low, low_size);

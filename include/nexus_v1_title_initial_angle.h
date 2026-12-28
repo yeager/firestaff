@@ -153,12 +153,12 @@ int nexus_v1_title_swtchr_object_execute(const uint8_t *source, size_t source_si
 
 /* Execute the cold overlay through the descriptor and record routines.
  * The overlay must already be installed with its source header. The next
- * call is 00203AA6. Its R4 and R5 are zero after the interrupt check.
+ * call is the interrupt check at 002001E6 after the null-record initializer.
  * An interrupt at the second check instead returns the 06010000 boot handoff.
  * The two status words are sampled at the respective interrupt checks.
  * The host supplies the remaining device services on staged RAM. For
- * low-RAM-only services the high-RAM argument is null. The caller supplies
- * the two output pointers for 00203AA6 in its own stack frame. */
+ * low-RAM-only services the high-RAM argument is null. The null initializer
+ * leaves its output pointers untouched. */
 int nexus_v1_title_swtchr_start_execute(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     uint32_t mode, uint8_t device_byte, uint16_t status_word, uint16_t status_after_descriptor,

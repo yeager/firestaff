@@ -3514,6 +3514,7 @@ def main():
                 if allocation[0] != 0x00204660:
                     raise ValueError("Invalid descriptor unexpectedly allocated a record")
                 status_machine.check_status(allocation[1])
+                status_machine.null_initialize()
                 ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
                 hr = (ctypes.c_ubyte * len(high_seed)).from_buffer_copy(high_seed)
                 calls = []
@@ -3531,7 +3532,7 @@ def main():
                 if (not start(swtchr, len(swtchr), hr, len(hr), ram, len(ram), mode, 0, 0, 0,
                               start_call, None, ctypes.byref(next_call)) or
                     bytes(ram) != status_machine.low or bytes(hr) != status_machine.high or
-                    calls != [0x00203504] or next_call.target != 0x00203aa6 or next_call.r4):
+                    calls != [0x00203504] or next_call.target != 0x002001e6):
                     raise ValueError(f"SWTCHR cold error composition differs: {calls}")
                 ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
                 @object_invoke_type
@@ -3576,7 +3577,7 @@ def main():
             setup = ((0x961c, 0x00280000), (0x963c, 0), (0x9640, 0x002a0000),
                 (0x80000, 2), (0x80098, 1), (0x800a0, 0x00290000), (0x800a4, 2),
                 (0x90000, 0x1234), (0x90004, 0x123456), (0x90008, 0x01020300),
-                (0x80c60, 0), (0x80d08, 0))
+                (0x80c60, 0), (0x80d08, 0), (0x800b8, 0))
             ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
             hr = (ctypes.c_ubyte * len(high_seed)).from_buffer_copy(high_seed)
             calls = []
@@ -3594,7 +3595,7 @@ def main():
             next_call = SwtchrCall()
             if (not start(swtchr, len(swtchr), hr, len(hr), ram, len(ram), 1, 0, 0, 0,
                           start_success, None, ctypes.byref(next_call)) or
-                next_call.target != 0x00203aa6 or next_call.r4 or calls != [0x00203504, 0x00205076,
+                next_call.target != 0x002001e6 or calls != [0x00203504, 0x00205076,
                     0x00207320, 0x00207866, 0x00207c06, 0x00206bcc]):
                 raise ValueError(f"SWTCHR cold record composition failed: {calls}")
             print("PASS: SWTCHR cold record and object composition")
