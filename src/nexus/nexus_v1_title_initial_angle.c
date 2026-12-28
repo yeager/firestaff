@@ -700,7 +700,7 @@ static int angle_swtchr_start_low(void *context, const Nexus_V1_SwtchrCall *call
 
 int nexus_v1_title_swtchr_start_execute(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
-    uint32_t mode, uint8_t device_byte, uint16_t status_word,
+    uint32_t mode, uint8_t device_byte, uint16_t status_word, uint16_t status_after_descriptor,
     Nexus_V1_SwtchrObjectInvoke invoke, void *context, Nexus_V1_SwtchrCall *next)
 {
     uint8_t *high, *low;
@@ -740,17 +740,61 @@ int nexus_v1_title_swtchr_start_execute(const uint8_t *source, size_t source_siz
         !nexus_v1_title_swtchr_status(source, source_size, high, high_size, low, low_size,
             call.r4, angle_swtchr_start_low, &bridge, &status) ||
         !nexus_v1_title_swtchr_descriptor_finish(service, status, &call) ||
-        call.target != 0x0020385au ||
-        !nexus_v1_title_swtchr_record_execute_objects(source, source_size, high, high_size,
+        call.target != 0x0020385au) goto fail;
+    if (!nexus_v1_title_swtchr_irq_check(source, source_size, high, high_size, low,
+            low_size, status_after_descriptor, angle_swtchr_start_low, &bridge, &status)) goto fail;
+    if (status) {
+        /* 002000A2 stores the failure before returning to the entry routine. */
+        angle_put_long(low + 0x32d4, UINT32_C(0xfffffffe));
+        if (!nexus_v1_title_swtchr_resume(mode, 0x002032d4u, high, high_size, low,
+                low_size, angle_swtchr_start_low, &bridge, &resolved)) goto fail;
+        goto publish;
+    }
+    if (!nexus_v1_title_swtchr_record_execute_objects(source, source_size, high, high_size,
             low, low_size, call.r4, invoke, context, &call, &record) ||
         call.target != 0x00204660u ||
         !nexus_v1_title_swtchr_status(source, source_size, high, high_size, low, low_size,
             call.r4, angle_swtchr_start_low, &bridge, &status)) goto fail;
-    resolved = (Nexus_V1_SwtchrCall){ 0x00203aa6u,
-        status >= UINT32_C(0x80000000) ? 0u : record, 0, 0 };
+    /* 0020009C replaces R14 with the interrupt check result. The record
+     * returned by 0020385A is discarded before 002000B8. */
+    resolved = (Nexus_V1_SwtchrCall){ 0x00203aa6u, 0, 0, 0 };
+publish:
     memcpy(high_ram, high, high_size);
     memcpy(low_ram, low, low_size);
     *next = resolved;
+    free(high);
+    free(low);
+    return 1;
+fail:
+    free(high);
+    free(low);
+    return 0;
+}
+
+int nexus_v1_title_swtchr_null_initialize(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    Nexus_V1_SwtchrInvoke invoke, void *context, uint32_t *result)
+{
+    uint8_t *high, *low;
+    uint32_t ignored, value;
+    if (!result || !invoke || source_size != 38640u || high_size != 0x100000u ||
+        low_size != 0x100000u || !angle_separate(source, source_size, high_ram, high_size) ||
+        !angle_separate(source, source_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        memcmp(low_ram + 0x3aa6, source + 0x3a96, 0x20)) return 0;
+    high = malloc(high_size);
+    low = malloc(low_size);
+    if (!high || !low) goto fail;
+    memcpy(high, high_ram, high_size);
+    memcpy(low, low_ram, low_size);
+    /* 00203AB6 reports -11, then 00203AF2 clears the status. */
+    if (!nexus_v1_title_swtchr_status(source, source_size, high, high_size, low, low_size,
+            UINT32_C(0xfffffff5), invoke, context, &ignored) ||
+        !nexus_v1_title_swtchr_status(source, source_size, high, high_size, low, low_size,
+            0, invoke, context, &value)) goto fail;
+    memcpy(high_ram, high, high_size);
+    memcpy(low_ram, low, low_size);
+    *result = value;
     free(high);
     free(low);
     return 1;

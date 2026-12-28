@@ -315,6 +315,48 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
         else:
             super().write(address, size, value)
 
+    def null_initialize(self):
+        self.r[4], self.pr = 0, 0xffffffff
+        pc = 0x00203aa6
+        for _ in range(64):
+            if pc == 0xffffffff:
+                return self.r[0]
+            op = self.read(pc, 2)
+            if op >> 8 in (0x89, 0x8b):
+                taken = self.t if op >> 8 == 0x89 else not self.t
+                pc = pc + 4 + signed(op & 255, 8)*2 if taken else pc + 2
+            elif op >> 12 == 10:
+                target = pc + 4 + signed(op & 4095, 12)*2
+                self.plain(pc + 2)
+                pc = target
+            elif op >> 12 == 11:
+                target = pc + 4 + signed(op & 4095, 12)*2
+                self.pr = pc + 4
+                self.plain(pc + 2)
+                if target != 0x00204660:
+                    raise ValueError("Unexpected null initialization call")
+                nested = SwtchrStatusMachine(self.low, self.high)
+                self.r[0] = nested.check_status(self.r[4])
+                self.low, self.high = nested.low, nested.high
+                self.calls.extend(nested.calls)
+                pc += 4
+            elif op == 0x000b:
+                target = self.pr
+                self.plain(pc + 2)
+                pc = target
+            elif op == 0x4f22:
+                self.r[15] -= 4
+                self.write(self.r[15], 4, self.pr)
+                pc += 2
+            elif op == 0x4f26:
+                self.pr = self.read(self.r[15], 4)
+                self.r[15] += 4
+                pc += 2
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR null initialization budget exceeded")
+
     def check_status(self, requested):
         self.r[4], self.pr = requested, 0xffffffff
         pc = 0x00204660
@@ -1622,9 +1664,12 @@ def main():
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t d,Nexus_V1_SwtchrObjectInvoke cb,'
             'void *ctx,uint32_t *r) {return nexus_v1_title_swtchr_object_execute(s,n,h,hs,l,ls,d,cb,ctx,r); }\n'
             '__attribute__((visibility("default"))) int swtchr_start(const uint8_t *s,size_t n,'
-            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t mode,uint8_t device,uint16_t status,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t mode,uint8_t device,uint16_t status,uint16_t after,'
             'Nexus_V1_SwtchrObjectInvoke cb,void *ctx,Nexus_V1_SwtchrCall *next) {'
-            'return nexus_v1_title_swtchr_start_execute(s,n,h,hs,l,ls,mode,device,status,cb,ctx,next); }\n'
+            'return nexus_v1_title_swtchr_start_execute(s,n,h,hs,l,ls,mode,device,status,after,cb,ctx,next); }\n'
+            '__attribute__((visibility("default"))) int swtchr_null(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,Nexus_V1_SwtchrInvoke cb,void *ctx,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_null_initialize(s,n,h,hs,l,ls,cb,ctx,r); }\n'
             '__attribute__((visibility("default"))) int boot_header(const uint8_t *s,size_t n,'
             'uint8_t *l,size_t z) { return nexus_v1_title_low_boot_header(s,n,l,z); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
@@ -3447,7 +3492,7 @@ def main():
             print("PASS: native SWTCHR record, descriptor and object composition")
             start = lib.swtchr_start
             start.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
-                ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ctypes.c_uint8, ctypes.c_uint16,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ctypes.c_uint8, ctypes.c_uint16, ctypes.c_uint16,
                 object_invoke_type, ctypes.c_void_p, ctypes.POINTER(SwtchrCall)]
             for mode in (0, 1):
                 seed = bytearray(before)
@@ -3477,12 +3522,13 @@ def main():
                     calls.append(event.contents.target)
                     if hp or packet:
                         return 0
-                    for off, value in setup:
-                        ctypes.memmove(lp + off, value.to_bytes(4, "big"), 4)
+                    if event.contents.target == 0x00203504:
+                        for off, value in setup:
+                            ctypes.memmove(lp + off, value.to_bytes(4, "big"), 4)
                     result[0] = 1
                     return 1
                 next_call = SwtchrCall()
-                if (not start(swtchr, len(swtchr), hr, len(hr), ram, len(ram), mode, 0, 0,
+                if (not start(swtchr, len(swtchr), hr, len(hr), ram, len(ram), mode, 0, 0, 0,
                               start_call, None, ctypes.byref(next_call)) or
                     bytes(ram) != status_machine.low or bytes(hr) != status_machine.high or
                     calls != [0x00203504] or next_call.target != 0x00203aa6 or next_call.r4):
@@ -3492,10 +3538,38 @@ def main():
                 def reject_start(*_args):
                     return 0
                 next_call = SwtchrCall(0xabcdef01, 0, 0, 0)
-                if (start(swtchr, len(swtchr), hr, len(hr), ram, len(ram), mode, 0, 0,
+                if (start(swtchr, len(swtchr), hr, len(hr), ram, len(ram), mode, 0, 0, 0,
                           reject_start, None, ctypes.byref(next_call)) or bytes(ram) != seed or
                     bytes(hr) != status_machine.high or next_call.target != 0xabcdef01):
                     raise ValueError("SWTCHR cold startup published rejected state")
+                reference = SwtchrDescriptorMachine(seed, high_seed, 0)
+                entry_call = reference.entry(mode, 1)
+                for off, value in setup:
+                    reference.low[off:off+4] = value.to_bytes(4, "big")
+                descriptor = reference.begin(entry_call[1], entry_call[2], 0)
+                resolved = reference.resolve(descriptor[1])
+                status_machine = SwtchrStatusMachine(reference.low, reference.high)
+                status = status_machine.check_status(resolved[1])
+                status_machine.finish_descriptor(resolved[1], status)
+                irq_machine = SwtchrIrqMachine(status_machine.low, status_machine.high, 1)
+                if irq_machine.check(0xffffffff) != 1:
+                    raise ValueError("Source interrupt sample differs")
+                irq_machine.low[0x32d4:0x32d8] = (0xfffffffe).to_bytes(4, "big")
+                resume_machine = SwtchrEntryMachine(irq_machine.low, irq_machine.high, 0)
+                resume_machine.entry(mode, 1)
+                resume_machine.low[:] = irq_machine.low
+                handoff = resume_machine.resume(mode, 0x002032d4, 1)
+                ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                calls.clear()
+                next_call = SwtchrCall()
+                if (not start(swtchr, len(swtchr), hr, len(hr), ram, len(ram), mode, 0, 0, 1,
+                              start_call, None, ctypes.byref(next_call)) or bytes(ram) != resume_machine.low or
+                    next_call.target != handoff[0] or
+                    calls != [0x00203504, 0x06001234]):
+                    diff = [(i, ram[i], resume_machine.low[i]) for i in range(len(ram))
+                            if ram[i] != resume_machine.low[i]][:24]
+                    raise ValueError(f"SWTCHR cold interrupt handoff differs: {calls} "
+                        f"{next_call.target:x}/{next_call.r4:x} {handoff} {diff}")
             print("PASS: SWTCHR cold descriptor error composition against retail SH-2")
             seed = bytearray(before)
             seed[0x10:0x10+len(swtchr)] = swtchr
@@ -3518,12 +3592,44 @@ def main():
                     result[0] = 0
                 return 1
             next_call = SwtchrCall()
-            if (not start(swtchr, len(swtchr), hr, len(hr), ram, len(ram), 1, 0, 0,
+            if (not start(swtchr, len(swtchr), hr, len(hr), ram, len(ram), 1, 0, 0, 0,
                           start_success, None, ctypes.byref(next_call)) or
-                next_call.target != 0x00203aa6 or calls != [0x00203504, 0x00205076,
+                next_call.target != 0x00203aa6 or next_call.r4 or calls != [0x00203504, 0x00205076,
                     0x00207320, 0x00207866, 0x00207c06, 0x00206bcc]):
                 raise ValueError(f"SWTCHR cold record composition failed: {calls}")
             print("PASS: SWTCHR cold record and object composition")
+            null_init = lib.swtchr_null
+            null_init.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, invoke_type, ctypes.c_void_p,
+                ctypes.POINTER(ctypes.c_uint32)]
+            for state in (0, 0xfffffff0, 0xfffffff2, 0xfffffff3):
+                seed = bytearray(before)
+                seed[0x10:0x10+len(swtchr)] = swtchr
+                for off, value in ((0x961c, 0x00280000), (0x963c, state),
+                                   (0x800b8, 0x00290000), (0x800bc, 0x1234)):
+                    seed[off:off+4] = value.to_bytes(4, "big")
+                machine = SwtchrStatusMachine(seed, high_seed)
+                expected = machine.null_initialize()
+                for accept in (True, False):
+                    ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                    hr = (ctypes.c_ubyte * len(high_seed)).from_buffer_copy(high_seed)
+                    calls = []
+                    @invoke_type
+                    def null_call(_ctx, event, _lp, result):
+                        call = event.contents
+                        calls.append((call.target, call.r4, call.r5, call.r6))
+                        result[0] = 0
+                        return int(accept)
+                    result = ctypes.c_uint32(0xabcdef01)
+                    ok = null_init(swtchr, len(swtchr), hr, len(hr), ram, len(ram), null_call,
+                                   None, ctypes.byref(result))
+                    if accept:
+                        if (not ok or result.value != expected or bytes(ram) != machine.low or
+                            bytes(hr) != machine.high or calls != machine.calls):
+                            raise ValueError(f"SWTCHR null initialization differs: {state:x}")
+                    elif ok or bytes(ram) != seed or bytes(hr) != high_seed or result.value != 0xabcdef01:
+                        raise ValueError("SWTCHR null initialization published rejected state")
+            print("PASS: SWTCHR null initialization against retail SH-2")
         if args.boot:
             boot = args.boot.read_bytes()
             if hashlib.sha256(boot).hexdigest() != "8a026f155af27cfd43a33b29f7da5b75ee7b09b2c4f016fc3be1ebb4787d20b6":

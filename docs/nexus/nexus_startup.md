@@ -6809,3 +6809,9 @@ The verifier compares the invalid-descriptor path with retail SH-2 execution
 and checks the successful object call sequence and rollback. The successful
 composition uses a controlled device response. Integration with the complete
 game startup and real device services remains unverified.
+
+The second interrupt sample can return through the 06010000 boot handoff.
+On the normal path the record result is discarded and the interrupt result
+becomes R4 at 00203AA6. The null-record initializer executes the two status
+updates at 00203AB6 and 00203AF2. Its verifier compares the resulting RAM,
+status and callback order with retail SH-2 execution, including rollback.

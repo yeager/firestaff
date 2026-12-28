@@ -153,14 +153,22 @@ int nexus_v1_title_swtchr_object_execute(const uint8_t *source, size_t source_si
 
 /* Execute the cold overlay through the descriptor and record routines.
  * The overlay must already be installed with its source header. The next
- * call is 00203AA6. Its R4 is the source record result and R5 is zero.
+ * call is 00203AA6. Its R4 and R5 are zero after the interrupt check.
+ * An interrupt at the second check instead returns the 06010000 boot handoff.
+ * The two status words are sampled at the respective interrupt checks.
  * The host supplies the remaining device services on staged RAM. For
  * low-RAM-only services the high-RAM argument is null. The caller supplies
  * the two output pointers for 00203AA6 in its own stack frame. */
 int nexus_v1_title_swtchr_start_execute(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
-    uint32_t mode, uint8_t device_byte, uint16_t status_word,
+    uint32_t mode, uint8_t device_byte, uint16_t status_word, uint16_t status_after_descriptor,
     Nexus_V1_SwtchrObjectInvoke invoke, void *context, Nexus_V1_SwtchrCall *next);
+
+/* Execute the null-record branch of 00203AA6. The output pointers are never
+ * written on this branch. The returned value is the final status result. */
+int nexus_v1_title_swtchr_null_initialize(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    Nexus_V1_SwtchrInvoke invoke, void *context, uint32_t *result);
 
 /* Resolve the 00207BA0 slot dispatch to its source handler. */
 int nexus_v1_title_swtchr_slot_dispatch(const uint8_t *source, size_t source_size,
