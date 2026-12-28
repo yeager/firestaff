@@ -1,6 +1,11 @@
 #ifndef THERON_V1_STARTUP_LOW_JP_SCENE_BITMAP_H
 #define THERON_V1_STARTUP_LOW_JP_SCENE_BITMAP_H
 #include "theron_v1_startup_low_jp_post.h"
+#include "theron_v1_selected_pixel.h"
+#include "theron_v1_selected_bitmap_mask.h"
+#include "theron_v1_selected_bitmap_tail.h"
+#include "theron_v1_selected_bitmap_mask.h"
+#include "theron_v1_selected_bitmap_tail.h"
 
 /* The scene reaches the same direct $4B56 call as the low draw. The
  * $4B58 return and $4621 trampoline remain live on the hardware stack.
@@ -134,5 +139,73 @@ static inline bool gr_low_jp_scene_bitmap_row_return_tii(
 {
  return gr_low_jp_scene_bitmap_row_return_frame(b,c) &&
      gr_low_jp_draw_row_return_tii(t,b,c,ratio);
+}
+
+/* $B959 pushes $B95A before entering the source-qualified pixel writer.
+ * The direct scene path has the same stack shape as the direct low draw.
+ * The pixel owner validates both the retained return and the source bytes. */
+static inline bool gr_low_jp_scene_bitmap_pixel_frame(
+ TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
+{
+ return b && c && c->pc>=0xb9a1u && c->pc<=0xba49u &&
+     theron_v1_selected_pixel_low_jp_draw_shift(b)==3u &&
+     ((c->pc<=0xb9ccu && c->sp==0xe0u) ||
+      (c->pc>=0xba05u && c->sp==0xdeu));
+}
+static inline bool gr_low_jp_scene_bitmap_pixel_step(
+ const TheronV1SelectedPixelSource *s,TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *c,unsigned *cycles)
+{
+ return s && s->jp && gr_low_jp_scene_bitmap_pixel_frame(b,c) &&
+     theron_v1_selected_pixel_step(s,b,c,cycles);
+}
+static inline bool gr_low_jp_scene_bitmap_pixel_transfer(
+ TheronV1NativeLoadedTia *t,const TheronV1SelectedPixelSource *s,
+ TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,unsigned ratio)
+{
+ return s && s->jp && gr_low_jp_scene_bitmap_pixel_frame(b,c) &&
+     theron_v1_selected_pixel_transfer_begin(t,s,b,c,ratio);
+}
+
+/* After the pixel writer returns, $B9CD reads the bit mask and
+ * $B9F3/$B9FC perform timed transfers. The direct scene retains the
+ * $4B58 caller and has SP $E0 throughout this mask path. */
+static inline bool gr_low_jp_scene_bitmap_mask_frame(
+ TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
+{
+ return b && c && c->pc>=0xb9cdu && c->pc<=0xba04u &&
+     c->sp==0xe0u && theron_v1_selected_pixel_low_jp_draw_shift(b)==3u;
+}
+static inline bool gr_low_jp_scene_bitmap_mask_step(
+ const TheronV1SelectedBitmapSource *s,TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *c,unsigned *cycles)
+{
+ return s && s->jp && gr_low_jp_scene_bitmap_mask_frame(b,c) &&
+     theron_v1_selected_bitmap_mask_step(s,b,c,cycles);
+}
+static inline bool gr_low_jp_scene_bitmap_mask_transfer(
+ const TheronV1SelectedBitmapSource *s,TheronV1NativeLoadedTia *t,
+ TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,unsigned ratio)
+{
+ return s && s->jp && gr_low_jp_scene_bitmap_mask_frame(b,c) &&
+     theron_v1_selected_bitmap_transfer_begin(s,t,b,c,ratio);
+}
+static inline bool gr_low_jp_scene_bitmap_tail_step(
+ const TheronV1SelectedRectAddressSource *r,const TheronV1SelectedBitmapSource *s,
+ TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,unsigned *cycles)
+{
+ return s && s->jp && theron_v1_selected_pixel_low_jp_draw_shift(b)==3u &&
+     theron_v1_selected_bitmap_tail_step(r,s,b,c,cycles);
+}
+
+/* After the mask path returns to $B95B, the direct scene has SP $E2.
+ * The selected tail validates the instruction window and stack in its
+ * own step. Its ownership predicate also covers the row continuation. */
+static inline bool gr_low_jp_scene_bitmap_tail_frame(
+ const TheronV1SelectedBitmapSource *s,TheronV1SceneColdMappedBus *b,
+ const TheronV1ColdCpu *c)
+{
+ return s && s->jp && theron_v1_selected_pixel_low_jp_draw_shift(b)==3u &&
+     theron_v1_selected_bitmap_tail_owns(s,b,c);
 }
 #endif
