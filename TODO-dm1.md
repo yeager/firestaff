@@ -1,3 +1,8 @@
+## Modern Giant Wasp claws
+
+Check the pale toe tips during a live G639 to G642 transition at D2
+and D3. The mesh checks cover the bend but not distant visibility.
+
 ## Modern HDR display
 
 Verify [HDR output](docs/dm1/DM1_MODERN_HDR_DISPLAY.md) on physical

@@ -11,6 +11,8 @@
 
 - Modern DM1 uses the shared parallel HDR10 encoder for large uploads, with a portable fallback.
 
+- DM1 Modern gives the Giant Wasp six hooked claws that follow its legs through the strike.
+
 - CSB Modern broadens glossy highlights from nearby flames.
 
 - CSB Modern adds diffuse floor bounce from local flames.

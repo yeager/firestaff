@@ -1,3 +1,9 @@
+## Modern Giant Wasp claws
+
+Curved the [six pale claws](assets-v2/creatures/modern3d/bob/README.md#giant-wasp-g639g642)
+around their toe joints. Bob verified closed geometry in four poses.
+The native mesh test checks the bend at rest and during the strike.
+
 ## Modern Red Dragon eyes
 
 Shaded the [two lenses](assets-v2/creatures/modern3d/bob/README.md#red-dragon-g665g668)

@@ -437,6 +437,11 @@ at offset 2176. The renderer measures each pair from foot to knee in
 the resting pose. The exact widths of the brown and yellow bands are
 inferred.
 
+Each pale foot uses three four-point rings. The middle ring dips
+below the joint before the claw turns inward and upward to the bone
+tip in the Blender study. The bend is inferred. All six claws share
+their tibia transforms and occupy vertices 2176 through 2247.
+
 ## Animated Armour G643–G646
 
 [18-animated-armour.pipe](18-animated-armour.pipe) articulates the
