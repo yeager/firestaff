@@ -28,6 +28,11 @@ int nexus_v1_title_outer_loader_copy(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_outer_loader_reset_header(const uint8_t *dm, size_t dm_size,
     const uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size);
 
+/* Install the authentic SLEV00.BIN program at 00200010. The first
+ * sixteen bytes and the remaining work RAM belong to the caller. */
+int nexus_v1_title_low_load_slev00(const uint8_t *slev, size_t slev_size,
+    uint8_t *low_ram, size_t low_size);
+
 /* The callback handles the source error handler or hardware initialization
  * on staged RAM only. Returning zero rejects the entire transfer. */
 typedef int (*Nexus_V1_TitleLoaderCall)(void *context, uint32_t address,

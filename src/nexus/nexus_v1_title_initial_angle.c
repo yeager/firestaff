@@ -49,6 +49,23 @@ static int angle_separate(const void *a, size_t an, const void *b, size_t bn)
     return a && b && (x <= y ? y - x >= an : x - y >= bn);
 }
 
+int nexus_v1_title_low_load_slev00(const uint8_t *slev, size_t slev_size,
+    uint8_t *low_ram, size_t low_size)
+{
+    uint64_t hash = UINT64_C(1469598103934665603);
+    if (slev_size != 2388u || low_size != 0x100000u ||
+        !angle_separate(slev, slev_size, low_ram, low_size)) return 0;
+    for (size_t i = 0; i < slev_size; ++i) {
+        hash ^= slev[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0x76a9996ed7caf260)) return 0;
+    /* SLEV00 is the program at 00200010. Do not copy the captured
+     * runtime changes to its writable data or invent the preceding header. */
+    memcpy(low_ram + 0x10, slev, slev_size);
+    return 1;
+}
+
 Nexus_V1_LowDispatchResult nexus_v1_title_low_dispatch(uint8_t *low_ram,
     size_t low_size, uint32_t index, uint32_t argument, Nexus_V1_LowDispatchCall *call)
 {

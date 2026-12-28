@@ -111,6 +111,7 @@ def main():
     parser.add_argument("low", type=Path)
     parser.add_argument("high", type=Path)
     parser.add_argument("--scratch", type=Path, required=True)
+    parser.add_argument("--slev00", type=Path, help="Authentic SLEV00.BIN for low RAM installation")
     args = parser.parse_args()
     dm, low, high = args.dm.read_bytes(), args.low.read_bytes(), args.high.read_bytes()
     if (hashlib.sha256(dm).hexdigest() != DM_SHA or len(low) != 0x100000 or
@@ -173,7 +174,9 @@ def main():
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t m,uint32_t a,'
             'Nexus_V1_TitleLoaderCall err,Nexus_V1_LowErrorCall cb,void *ctx,'
             'Nexus_V1_TitleSystemState *s,uint32_t *r) {'
-            'return nexus_v1_title_outer_execute(d,n,h,hs,l,ls,m,a,err,cb,ctx,s,r); }\n')
+            'return nexus_v1_title_outer_execute(d,n,h,hs,l,ls,m,a,err,cb,ctx,s,r); }\n'
+            '__attribute__((visibility("default"))) int load_slev(const uint8_t *s,size_t n,'
+            'uint8_t *l,size_t z) { return nexus_v1_title_low_load_slev00(s,n,l,z); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
                         "-ffunction-sections", "-Wl,--gc-sections", "-I", str(root / "include"),
                         str(work / "native.c"),
@@ -691,6 +694,31 @@ def main():
                   bytes(h)[0x792ec:0x792fc] == b"\xff" * 16):
                 raise ValueError("Outer execution did not publish loader and sound state")
         print("PASS: outer loader through live low dispatch and system state")
+        if args.slev00:
+            slev = args.slev00.read_bytes()
+            if hashlib.sha256(slev).hexdigest() != "d0dca9cf9defcea4dda69653e4747ae196b13041f7a7d227a489f576d50142aa":
+                raise ValueError("SLEV00 identity differs")
+            # The captured image has runtime writes in the descriptor area.
+            if (slev[:0x7dc] != low[0x10:0x7ec] or
+                    slev[0x7f4:] != low[0x804:0x10+len(slev)]):
+                raise ValueError("SLEV00 placement differs from captured code")
+            load_slev = ctypes.CDLL(str(work / "native.so")).load_slev
+            load_slev.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t]
+            l = (ctypes.c_ubyte * len(low)).from_buffer_copy(low)
+            ctypes.memset(ctypes.addressof(l) + 0x10, 0xa5, len(slev))
+            before = bytes(l)
+            if not load_slev(slev, len(slev), l, len(l)):
+                raise ValueError("Authentic SLEV00 rejected")
+            if bytes(l) != before[:0x10] + slev + before[0x10+len(slev):]:
+                raise ValueError("SLEV00 installation overwrote unrelated RAM")
+            changed = bytearray(slev)
+            changed[0] ^= 1
+            snapshot = bytes(l)
+            if load_slev(bytes(changed), len(changed), l, len(l)) or bytes(l) != snapshot:
+                raise ValueError("Modified SLEV00 was admitted")
+            if load_slev(slev, len(slev)-1, l, len(l)) or bytes(l) != snapshot:
+                raise ValueError("Truncated SLEV00 was admitted")
+            print("PASS: authentic SLEV00 installation and captured code placement")
 
 
 if __name__ == "__main__":

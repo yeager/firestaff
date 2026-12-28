@@ -6566,3 +6566,17 @@ supplies the live low RAM image and handles external callbacks. The verifier
 covers both admitted modes, a changed table entry, rejection and rollback.
 The title session still needs a source-owned low RAM image and a connection
 to this entry point for automatic handoff.
+
+The authentic SLEV00.BIN contains the low RAM program beginning at
+00200010. Its 2,388 bytes match the captured image outside the writable
+descriptor area. `nexus_v1_title_low_load_slev00` installs the verified
+source bytes at that address and preserves the preceding 16 bytes and
+remaining RAM. It does not import the capture's runtime pointer changes.
+The caller owns initialization of the header and master vector at
+0020000C and any subsequent source writes.
+
+The loader verifier accepts `--slev00 <SLEV00.BIN>` to check the source
+identity, placement against the pinned capture, preservation of surrounding
+RAM and rejection of altered or truncated files. The source placement is
+established by the matching code and absolute addresses. The original
+disc-read timing and header initialization remain to be traced.
