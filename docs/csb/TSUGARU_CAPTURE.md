@@ -114,6 +114,11 @@ different pixels out of 182,784. This covers the recorded static views
 and turn destinations. It does not establish turn timing or animated
 encounters.
 
+Seven additional saved F31J captures exercised forward and backward
+steps along the same corridor. Their RAM-confirmed native routes
+matched all 213,248 pixels with no nonuniform blocks. These captures
+do not establish movement timing.
+
 For poses in the original new-game state, use `--new-game` instead of
 `--save`. The `--data-dir` argument also accepts the local FM Towns
 JA-EN archive. The probe selects the manifest's language explicitly.
