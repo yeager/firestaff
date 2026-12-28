@@ -44612,7 +44612,8 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
                    (p->projectileSubtype == PROJECTILE_SUBTYPE_SLIME ||
                     p->projectileSubtype == PROJECTILE_SUBTYPE_FIREBALL ||
                     p->projectileSubtype == PROJECTILE_SUBTYPE_LIGHTNING_BOLT ||
-                    p->projectileSubtype == PROJECTILE_SUBTYPE_POISON_BOLT))) ||
+                    p->projectileSubtype == PROJECTILE_SUBTYPE_POISON_BOLT ||
+                    p->projectileSubtype == PROJECTILE_SUBTYPE_POISON_CLOUD))) ||
                 !csb_v1_runtime_projectile_has_f0216_source(profile->variant_id, p, d))
                 return;
             if (!i) {
@@ -44669,7 +44670,9 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
                 &context) || !impact.despawn || !impact.emittedCombatAction)
             goto rollback;
         impact.outAction.targetCell = targets[i];
-        if (!csb_v1_runtime_apply_projectile_champion_action(
+        /* F0217 skips F0321 when F0216 returns zero, as for poison clouds. */
+        if (impact.outAction.rawAttackValue > 0 &&
+            !csb_v1_runtime_apply_projectile_champion_action(
                 profile, &impact.outAction, &rng, context.poison_attack))
             goto rollback;
         /* Materializing the object can trigger sensors that consume the
@@ -44683,13 +44686,15 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
             int explosion_slot = -1;
             if (p->projectileSubtype != PROJECTILE_SUBTYPE_FIREBALL &&
                 p->projectileSubtype != PROJECTILE_SUBTYPE_LIGHTNING_BOLT &&
-                p->projectileSubtype != PROJECTILE_SUBTYPE_POISON_BOLT) goto rollback;
+                p->projectileSubtype != PROJECTILE_SUBTYPE_POISON_BOLT &&
+                p->projectileSubtype != PROJECTILE_SUBTYPE_POISON_CLOUD) goto rollback;
             memset(&input, 0, sizeof(input));
             memset(&first, 0, sizeof(first));
             input.explosionType = impact.outExplosion.explosionType;
             input.attack = impact.outExplosion.attack;
             input.mapIndex = level; input.mapX = p->mapX; input.mapY = p->mapY;
-            input.cell = p->cell & 3;
+            input.cell = impact.outExplosion.cell;
+            input.centered = impact.outExplosion.centered;
             input.poisonAttack = impact.outExplosion.poisonAttack;
             input.currentTick = (int)profile->game_time;
             input.ownerKind = impact.outExplosion.ownerKind;

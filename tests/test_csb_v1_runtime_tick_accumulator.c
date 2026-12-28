@@ -25785,11 +25785,12 @@ static int test_original_f0266_party_crossing(const char *path)
     if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
         csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0)
         goto fail;
-    for (int scenario = 0; scenario < 13; ++scenario) {
+    for (int scenario = 0; scenario < 15; ++scenario) {
         int explosive = scenario >= 7;
         int spell = explosive ? (scenario - 7) / 2 : 0;
         int subtype = spell == 1 ? PROJECTILE_SUBTYPE_LIGHTNING_BOLT :
-            spell == 2 ? PROJECTILE_SUBTYPE_POISON_BOLT : PROJECTILE_SUBTYPE_FIREBALL;
+            spell == 2 ? PROJECTILE_SUBTYPE_POISON_BOLT :
+            spell == 3 ? PROJECTILE_SUBTYPE_POISON_CLOUD : PROJECTILE_SUBTYPE_FIREBALL;
         int destination = explosive ? (scenario - 7) & 1 : scenario & 1;
         int slime = scenario >= 2 && !explosive;
         int pair = scenario >= 4 && scenario <= 6, same_square = scenario >= 5, grace = scenario == 6;
@@ -25897,27 +25898,34 @@ static int test_original_f0266_party_crossing(const char *path)
                 &queue,DM1_V1_COMMAND_MOVE_FORWARD,0,0) ||
             csb_v1_runtime_process_input_queue(&p,&queue,0,0,0,&result) != 1 ||
             !result.movement_step_applied || p.party_x != x+1 ||
-            p.projectiles.count != (grace ? 1 : 0) || p.champion_pending_damage[0] == 0 ||
+            p.projectiles.count != (grace ? 1 : 0) ||
+            (spell == 3 ? p.champion_pending_damage[0] != 0 : p.champion_pending_damage[0] == 0) ||
             (explosive && (p.explosions.count != 1 ||
              count_queued_event_type(&p, DM1_EVENT_EXPLOSION) != 1 ||
              p.explosions.entries[0].explosionType !=
                 (spell == 1 ? C002_EXPLOSION_LIGHTNING_BOLT :
-                 spell == 2 ? C006_EXPLOSION_POISON_BOLT : C000_EXPLOSION_FIREBALL) ||
+                 spell == 2 ? C006_EXPLOSION_POISON_BOLT :
+                 spell == 3 ? C007_EXPLOSION_POISON_CLOUD : C000_EXPLOSION_FIREBALL) ||
              p.explosions.entries[0].creatorProjectileSlot != 0 ||
-             (spell != 2 && p.explosions.entries[0].sourceC25Priority != EXPLOSION_CSB_INITIAL_BURST_APPLIED_PC34) ||
+             (spell < 2 && p.explosions.entries[0].sourceC25Priority != EXPLOSION_CSB_INITIAL_BURST_APPLIED_PC34) ||
+             (spell == 3 && p.explosions.entries[0].cell != EXPLOSION_CELL_CENTERED) ||
              p.explosions.entries[0].mapX != x+destination || p.explosions.entries[0].mapY != y)) ||
             (grace && count_queued_event_type(&p, DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS) != 1) ||
             (pair && !same_square && p.champion_pending_damage[1] == 0) ||
-            p.csbwin_random_seed == 0x216u) {
+            (spell == 3 ? p.csbwin_random_seed != 0x216u : p.csbwin_random_seed == 0x216u)) {
             fprintf(stderr,"cross result applied %d x %d count %d damage %u seed %u\n",
                 result.movement_step_applied,p.party_x,p.projectiles.count,p.champion_pending_damage[0],p.csbwin_random_seed);
+            fprintf(stderr,"scenario %d explosions %d type %d cell %d owner %d events %d\n",
+                scenario,p.explosions.count,p.explosions.entries[0].explosionType,
+                p.explosions.entries[0].cell,p.explosions.entries[0].creatorProjectileSlot,
+                count_queued_event_type(&p, DM1_EVENT_EXPLOSION));
             goto fail_profile;
         }
         p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
         /* Reload for the next independent crossing. */
         csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
         memset(&d,0,sizeof(d));
-        if (scenario < 12 &&
+        if (scenario < 14 &&
             (csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes)) != 0 ||
              csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
              csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0)) goto fail;

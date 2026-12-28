@@ -16625,3 +16625,11 @@ near frames exactly after D2 on the floor and in fixed flight. A separate
 F31E trace confirmed 3,720 to 2,208 vertices and back on both paths.
 All 180 floor routes and wide projectile readback checks passed.
 Case depth remains inferred.
+
+## CSB F0266 poison-cloud crossings
+
+Poison clouds now create a centered C15 on the projectile square. F0216
+returns zero direct attack, so F0217 skips the champion damage call and
+leaves the random seed unchanged at impact. The F31E MINI fixture checks
+both source and destination, the centered C15 and its C25 event. The local
+accumulator suite passed. Potion impacts and non-corridor crossings remain open.
