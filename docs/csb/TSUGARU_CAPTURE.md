@@ -206,6 +206,12 @@ blocks. The first capture still had the pointer over the floor and
 differed at 180 pixels. This check covers the initial saved frame
 only and does not establish movement or combat timing.
 
+Using the generated wrapper, three additional paused F31J frames
+after turning left and moving forward twice matched the native saved
+route probe. The RAM poses were (13,13,0), (13,12,0) and (13,11,0).
+All 91,392 viewport pixels matched with zero nonuniform blocks.
+This verifies the resulting views, not the delay between commands.
+
 The same Japanese save was compared over 11 paused frames, including
 the front-wall champion portrait. With the captured page 1 palette,
 all 335,104 viewport pixels matched and every 2× block was uniform.
