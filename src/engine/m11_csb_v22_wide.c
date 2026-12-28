@@ -97,11 +97,13 @@ static int draw_hdr(const M11_GameViewState *view,
         s_wide.hdr_half_pixels=malloc(count*sizeof(uint16_t));
         s_wide.hdr_half_failed=!s_wide.hdr_half_pixels;
         s_wide.hdr_count=count;
-        if (!csb_v22_gl_session_open_scaled(&s_wide.hdr_session,w,h,
-                adaptive ? 1.0f : percent/100.0f,profile,viewport_palette)) {
-            if (!adaptive || !csb_v22_gl_session_open_scaled(
-                    &s_wide.hdr_session,w,h,0.70f,profile,viewport_palette)) return 0;
-            s_wide.dynamic.level=2;
+        if (adaptive) s_wide.dynamic.level=csb_v22_dynamic_scale_initial_level(w,h);
+        for (;;) {
+            float scale=adaptive ? csb_v22_dynamic_scale_value(s_wide.dynamic.level) : percent/100.0f;
+            if (csb_v22_gl_session_open_scaled(&s_wide.hdr_session,w,h,scale,
+                                               profile,viewport_palette)) break;
+            if (!adaptive || s_wide.dynamic.level>=3) return 0;
+            ++s_wide.dynamic.level;
         }
         if (!csb_v22_gl_session_set_temporal_aa(&s_wide.hdr_session,1) ||
             !csb_v22_gl_session_set_motion_blur(&s_wide.hdr_session,0.15f)) return 0;
@@ -305,21 +307,19 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
         if (adaptive) {
             s_wide.timer_context=SDL_GL_GetCurrentContext();
             if (csb_v22_gpu_timer_init(&s_wide.timer)) {
-                initial_scale=1.0f;
+                s_wide.dynamic.level=csb_v22_dynamic_scale_initial_level(w,h);
             } else {
                 s_wide.dynamic.enabled=0;
-                s_wide.dynamic.level=2;
-                initial_scale=0.70f;
+                s_wide.dynamic.level=csb_v22_dynamic_scale_initial_level(w,h);
+                if (s_wide.dynamic.level<2) s_wide.dynamic.level=2;
             }
+            initial_scale=csb_v22_dynamic_scale_value(s_wide.dynamic.level);
         }
-        if (!csb_v22_gl_viewport_open_scaled(&s_wide.viewport,w,h,initial_scale,
-                profile,viewport_palette)) {
-            /* A native allocation can exceed the available GPU memory.
-             * Retry at the established fallback scale before rejecting. */
-            if (!adaptive || initial_scale!=1.0f ||
-                !csb_v22_gl_viewport_open_scaled(&s_wide.viewport,w,h,0.70f,
-                    profile,viewport_palette)) goto fail;
-            s_wide.dynamic.level=2;
+        while (!csb_v22_gl_viewport_open_scaled(&s_wide.viewport,w,h,initial_scale,
+                                                profile,viewport_palette)) {
+            if (!adaptive || s_wide.dynamic.level>=3) goto fail;
+            /* Retry at a smaller scale when the GPU cannot allocate the buffers. */
+            initial_scale=csb_v22_dynamic_scale_value(++s_wide.dynamic.level);
         }
         if (!csb_v22_gl_viewport_set_temporal_aa(&s_wide.viewport,1) ||
             !csb_v22_gl_viewport_set_motion_blur(&s_wide.viewport,0.15f)) goto fail;

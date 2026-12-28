@@ -23,6 +23,12 @@ remain full size. Set `FIRESTAFF_CSB_WIDE_PERCENT` to a value from 50 to 100
 to select a fixed scale, or set `FIRESTAFF_CSB_WIDE_DYNAMIC_SCALE=0` to disable
 adaptation. The shared SDR path measures GPU time instead.
 
+Automatic panoramic rendering starts at 70 percent above 1080p pixel
+count and 55 percent above 4K pixel count. It can recover resolution after
+the timing window on faster hardware. This avoids allocating full-size
+scene buffers before the first measurement. Failed allocations retry at
+lower scales. Explicit fixed scales retain the requested value.
+
 The SDL dummy/software fallback test verifies that requesting HDR does not
 prevent SDR presentation. It also checks the shared display-property
 validation with synthetic HDR, invalid white-point and SDR properties.

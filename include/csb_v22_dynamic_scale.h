@@ -1,6 +1,7 @@
 #ifndef FIRESTAFF_CSB_V22_DYNAMIC_SCALE_H
 #define FIRESTAFF_CSB_V22_DYNAMIC_SCALE_H
 #include <string.h>
+#include <stdint.h>
 
 /* A fixed percentage takes precedence. Automatic scaling is the default
  * when the host can measure GPU time. */
@@ -21,6 +22,18 @@ static inline float csb_v22_dynamic_scale_value(int level)
 {
     static const float scales[] = {1.0f, 0.85f, 0.70f, 0.55f};
     return scales[level < 0 ? 0 : level > 3 ? 3 : level];
+}
+
+/* Start large displays below native resolution to avoid allocating a full
+ * set of oversized HDR and history buffers before the first timing sample.
+ * The controller can recover resolution on faster hardware. */
+static inline int csb_v22_dynamic_scale_initial_level(int width, int height)
+{
+    if (width <= 0 || height <= 0) return 0;
+    int64_t pixels = (int64_t)width * height;
+    if (pixels > (int64_t)3840 * 2160) return 3;
+    if (pixels > (int64_t)1920 * 1080) return 2;
+    return 0;
 }
 
 static inline void csb_v22_dynamic_scale_init(
