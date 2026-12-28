@@ -6754,3 +6754,8 @@ call the counter argument points to two writable source stack words.
 For the last call it points to the second word. The verifier compares
 the state paths and work RAM against retail SH-2 execution. The native
 tick bridge dispatches slot two through this implementation.
+
+`nexus_v1_title_swtchr_slot_three` models 00207F56 and is used by
+the native tick bridge for slot three. The host supplies the transfer
+and completion calls at 00208D0E and 00204F70. Retail SH-2 comparisons
+cover the state transitions, callback outcomes and source counter.
