@@ -203,6 +203,8 @@ and verify fixed-drop allocation during combat against original captures.
 ## CSB Modern large displays
 
 Measure sustained frame times on a physical 4K and 32:9 display.
+Check temporal depth reuse on discrete GPUs during sustained camera
+movement and repeated scene-scale changes, including actual presentation.
 Calibrate an asynchronous producer GPU timer against SDL composition
 and presentation before enabling adaptive scaling on the shared path.
 Skip unavailable query results without blocking and retain the CPU

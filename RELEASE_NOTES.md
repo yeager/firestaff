@@ -254,6 +254,8 @@
 - CSB Modern sculpts the Poison Dart and distinguishes its flight colors.
 - CSB Modern sculpts the throwing star and distinguishes its floor and flight bevels.
 - CSB resolves bounded source and destination kinetic impacts in order.
+- CSB Modern reuses the previous frame's depth texture during temporal
+  anti-aliasing, avoiding a full-size depth copy.
 - CSB Modern keeps the image steadier during camera pans with temporal
   anti-aliasing enabled.
 - CSB Modern tightens temporal depth rejection in distant scenes.

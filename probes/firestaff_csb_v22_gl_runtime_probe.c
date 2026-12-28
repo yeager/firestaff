@@ -6446,8 +6446,20 @@ int main(int argc, char **argv)
         for (i = 0; i < pixels; i += 4)
             camera_reprojection_changed +=
                 memcmp(saved + i, second + i, 3u) != 0;
+        /* Reset after a single depth swap. Replaying the same camera
+         * movement must give identical history blending with the two
+         * depth attachments now exchanging roles. Keep the zero-weight
+         * control in saved for the motion blur test below. */
         if (camera_reprojection_changed < 100u ||
-            !csb_v22_gl_renderer_set_temporal_weight(&renderer, 0.0f) ||
+            !csb_v22_gl_renderer_reset_temporal_aa(&renderer) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                      first, pixels, WIDTH * 4) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet,
+                                      moved_view_projection,
+                                      first, pixels, WIDTH * 4) ||
+            memcmp(first, second, pixels) != 0) goto cleanup;
+        puts("CSB temporal depth: camera replay on alternate attachments exact");
+        if (!csb_v22_gl_renderer_set_temporal_weight(&renderer, 0.0f) ||
             !csb_v22_gl_renderer_set_motion_blur(&renderer, 1.0f) ||
             !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                       first, pixels, WIDTH * 4) ||

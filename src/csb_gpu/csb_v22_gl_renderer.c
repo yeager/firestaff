@@ -3255,6 +3255,16 @@ static int draw_internal(
     glViewport(0, 0, planar_pass ? (state->width+1)/2 : state->scene_width,
                      planar_pass ? (state->height+1)/2 : state->scene_height);
     glBindFramebuffer(GL_FRAMEBUFFER, planar_pass ? state->planar_fbo : state->hdr_fbo);
+    /* Last frame's scene depth is already the exact history texture.
+     * Alternate the two matching depth attachments before clearing the
+     * main pass. A fresh sequence can reuse the current attachment. */
+    if (!planar_pass && state->temporal_aa && state->history_valid) {
+        GLuint previous_depth = state->hdr_depth;
+        state->hdr_depth = state->history_depth;
+        state->history_depth = previous_depth;
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
+                               GL_TEXTURE_2D, state->hdr_depth, 0);
+    }
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_CULL_FACE);
     glFrontFace(planar_pass ? GL_CW : GL_CCW);
@@ -3729,11 +3739,6 @@ static int draw_internal(
                                         "history_weight"),
                     state->history_valid ? state->temporal_weight : 0.0f);
         glDrawArrays(GL_TRIANGLES, 0, 3);
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, state->hdr_fbo);
-        glActiveTexture(GL_TEXTURE3);
-        glBindTexture(GL_TEXTURE_2D, state->history_depth);
-        glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0,
-                            state->scene_width, state->scene_height);
     }
     /* The display shader already applies the sRGB transfer to its RGBA8
      * target. SDL's host context may have automatic framebuffer encoding

@@ -16891,6 +16891,32 @@ The CSB original-media GL and shared-item tests and DM1 red-potion CPU/GL
 tests passed. The G505 waterskin and long flasks retain separate models.
 Natural throws and sustained performance remain open.
 
+## CSB Modern reuses scene depth for temporal AA
+
+The renderer keeps the previous frame's depth texture for reprojection
+and draws into the other existing depth texture. The exchange occurs
+before clearing the main pass when history is valid. Mirrored rendering,
+history resets and disabled temporal AA skip the exchange. This removes
+one full-scene depth copy per temporal frame without extra GPU storage.
+
+The F31E/J Modern GL probe now resets history and repeats a two-frame
+camera move after a single depth exchange. Both results must match
+exactly while differing from the zero-history-weight control. In a
+separate before/after comparison all 128 G624 pan frames were identical
+byte for byte at 640×400 across both editions, native and 70% scene
+scales, and default and software GL.
+
+On the local Radeon, the original F31E controlled corridor benchmark
+used temporal AA and motion blur with eight timed frames after warmup.
+At 7680×2160 with 70% scene scale, two runs in opposite order measured
+91.41–92.30 ms median shared GL completion before and 89.58–89.61 ms
+after. At native 3840×2160 the ranges overlapped (58.26–63.88 ms before
+and 59.38–62.17 ms after). Separate GPU timestamps around the removed
+copy measured 1.96 ms median at native 4K and 1.90 ms at the scaled
+32:9 setting. Those operation timings do not predict the full frame
+saving. Readback varied and SDL composition and presentation were
+outside these measurements.
+
 ## CSB Modern temporal output benchmark
 
 The high-resolution probe now enables the viewport's temporal AA, motion
