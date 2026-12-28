@@ -14,7 +14,9 @@ static const char fragment[] =
     "uniform int post_test,sample_index;uniform vec2 extent,velocity;\n"
 #include "../src/csb_gpu/csb_v22_dof_glsl.inc"
 #include "../src/csb_gpu/csb_v22_post_glsl.inc"
-    "void main(){if(post_test==3){color=vec4(post_history_depth_tolerance(extent.x),0,0,1);return;}"
+    "void main(){if(post_test==4){float s=post_depth_slope(depth,focus,scale);"
+    "color=vec4(s,post_depth_matches(strength,focus,vec2(s,0),extent)?1:0,0,1);return;}"
+    "if(post_test==3){color=vec4(post_history_depth_tolerance(extent.x),0,0,1);return;}"
     "if(post_test==2){color=vec4(post_bokeh_offset(sample_index),0,1);return;}"
     "if(post_test!=0){vec2 v=post_blur_velocity(velocity,extent);"
     "color=vec4(v,post_dof_limit(extent.y),1.0);return;}"
@@ -135,6 +137,36 @@ int main(void)
                     fabsf(pixel[0]-expected)>1e-7f || pixel[0]>previous)
                     goto cleanup;
                 previous=pixel[0];
+            }
+        }
+        {
+            /* A sloping surface follows its projected depth plane. A depth
+             * step must not be interpreted as a slope across a silhouette. */
+            static const struct {
+                float before,center,after,sample,offset,slope,match;
+            } cases[]={
+                {0.496f,0.5f,0.504f,0.512f,3,0.004f,1},
+                {0.504f,0.5f,0.496f,0.488f,3,-0.004f,1},
+                {0.5f,0.5f,0.8f,0.8f,1,0,0},
+                {0.2f,0.5f,0.5f,0.5f,1,0,1},
+                {0.49f,0.5f,0.2f,0.51f,1,0,0}
+            };
+            glUniform1i(glGetUniformLocation(program,"post_test"),4);
+            for (unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);++i) {
+                float pixel[4]={0};
+                glUniform1f(glGetUniformLocation(program,"depth"),cases[i].before);
+                glUniform1f(glGetUniformLocation(program,"focus"),cases[i].center);
+                glUniform1f(glGetUniformLocation(program,"scale"),cases[i].after);
+                glUniform1f(glGetUniformLocation(program,"strength"),cases[i].sample);
+                glUniform2f(glGetUniformLocation(program,"extent"),cases[i].offset,0);
+                glDrawArrays(GL_TRIANGLES,0,3);
+                glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+                if (glGetError()!=GL_NO_ERROR ||
+                    fabsf(pixel[0]-cases[i].slope)>1e-6f ||
+                    fabsf(pixel[1]-cases[i].match)>1e-6f) {
+                    fprintf(stderr,"Depth plane case %u failed\\n",i);
+                    goto cleanup;
+                }
             }
         }
         glUniform1i(glGetUniformLocation(program,"post_test"),0);

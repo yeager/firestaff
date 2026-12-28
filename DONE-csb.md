@@ -15336,3 +15336,11 @@ remaining list when linking a levitating group. The focused runtime test
 passed. Controlled original-map probes in both editions verified that the
 object remains linked before the group. Other owners and cross-map
 teleportation remain open.
+
+## CSB Modern motion blur on sloping surfaces
+
+Motion blur now compares each tap against a local projected depth plane.
+The smaller one-sided slope prevents a silhouette depth jump from being
+treated as a surface slope. GPU tests covered positive and negative slopes
+and depth discontinuities. The focused Modern original-media tests passed
+for F31E and F31J. Moving-camera visual review remains open.

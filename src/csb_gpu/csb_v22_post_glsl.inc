@@ -12,6 +12,15 @@
  * using reciprocal depth and allow a small precision floor. */
 "float post_history_depth_tolerance(float depth){"
 "return clamp((1.0-depth)*0.01,0.00003,0.0025);}\n"
+/* Perspective depth is affine across a projected triangle. The smaller
+ * one-sided difference avoids following a depth jump at a silhouette. */
+"float post_depth_slope(float before,float center,float after){"
+"float a=center-before,b=after-center;"
+"return a*b>0.0?sign(a)*min(abs(a),abs(b)):0.0;}\n"
+"bool post_depth_matches(float sample_depth,float center,vec2 slope,vec2 offset){"
+"float predicted=center+dot(slope,offset);"
+"return abs(sample_depth-predicted)<post_history_depth_tolerance("
+"max(sample_depth,predicted));}\n"
 /* Opposite and orthogonal pairs balance the aperture in both axes.
  * Precomputed offsets avoid per-fragment trigonometry. */
 "vec2 post_bokeh_offset(int i){const vec2 disk[16]=vec2[16]("
