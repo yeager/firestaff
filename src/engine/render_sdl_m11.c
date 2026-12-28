@@ -11,6 +11,7 @@
  */
 
 #include "render_sdl_m11.h"
+#include "csb_v22_half.h"
 #include "dm1_modern_lateral_layout.h"
 #include "m11_rgba_overlay.h"
 #include "firestaff_version.h"
@@ -93,7 +94,8 @@ typedef struct {
     unsigned int shared_name;
     M11_SharedCapture shared_capture;
     void *shared_context;
-    const float *csb_hdr_capture_pixels;
+    const void *csb_hdr_capture_pixels;
+    int csb_hdr_capture_half;
     const unsigned char *csb_hdr_capture_page;
     unsigned char *csb_hdr_page_copy;
     size_t csb_hdr_page_capacity;
@@ -162,6 +164,7 @@ typedef struct {
 #if SDL_VERSION_ATLEAST(3, 0, 0)
     SDL_Texture *csb_hdr_view;
     int csb_hdr_w, csb_hdr_h;
+    SDL_PixelFormat csb_hdr_format;
 #endif
     int dm1_modern_canvas_fit;
 
@@ -3254,16 +3257,16 @@ static unsigned char m11_csb_linear_to_srgb8(float value)
     return table[(unsigned int)(value * 65535.0f + 0.5f)];
 }
 
-static int m11_csb_hdr_texture(int width, int height)
+static int m11_csb_hdr_texture(int width, int height, SDL_PixelFormat format)
 {
     if (g_state.csb_hdr_view &&
-        (g_state.csb_hdr_w != width || g_state.csb_hdr_h != height)) {
+        (g_state.csb_hdr_w != width || g_state.csb_hdr_h != height || g_state.csb_hdr_format != format)) {
         SDL_DestroyTexture(g_state.csb_hdr_view);
         g_state.csb_hdr_view = NULL;
     }
     if (!g_state.csb_hdr_view) {
         g_state.csb_hdr_view = SDL_CreateTexture(g_state.renderer,
-            SDL_PIXELFORMAT_RGBA128_FLOAT, SDL_TEXTUREACCESS_STREAMING, width, height);
+            format, SDL_TEXTUREACCESS_STREAMING, width, height);
         if (!g_state.csb_hdr_view ||
             !SDL_SetTextureBlendMode(g_state.csb_hdr_view, SDL_BLENDMODE_NONE)) {
             if (g_state.csb_hdr_view) SDL_DestroyTexture(g_state.csb_hdr_view);
@@ -3272,6 +3275,7 @@ static int m11_csb_hdr_texture(int width, int height)
         }
         g_state.csb_hdr_w = width;
         g_state.csb_hdr_h = height;
+        g_state.csb_hdr_format = format;
     }
     return 1;
 }
@@ -3298,7 +3302,7 @@ int M11_Render_PresentCsbHdr(const unsigned char *page, int page_width,
                           page_width, page_height)) return 0;
     if (g_state.csb_hdr_capture_page)
         g_state.csb_hdr_capture_page = g_state.csb_hdr_page_copy;
-    if (!m11_csb_hdr_texture(viewport_width, viewport_height)) return 0;
+    if (!m11_csb_hdr_texture(viewport_width, viewport_height, SDL_PIXELFORMAT_RGBA128_FLOAT)) return 0;
     update = (SDL_Rect){0, 0, page_width, page_height};
     if (!SDL_UpdateTexture(g_state.texture, &update, page, page_width * 4) ||
         !SDL_UpdateTexture(g_state.csb_hdr_view, NULL, viewport,
@@ -3324,6 +3328,7 @@ int M11_Render_PresentCsbHdr(const unsigned char *page, int page_width,
     g_state.csb_hdr_capture_page = NULL;
     g_state.shared_context = NULL;
     g_state.csb_hdr_capture_pixels = viewport;
+    g_state.csb_hdr_capture_half = 0;
     memcpy(g_state.csb_hdr_page_copy, page, (size_t)page_width * page_height * 4u);
     g_state.csb_hdr_capture_page = g_state.csb_hdr_page_copy;
     g_state.csb_hdr_capture_w = viewport_width;
@@ -3338,15 +3343,15 @@ int M11_Render_PresentCsbHdr(const unsigned char *page, int page_width,
 #endif
 }
 
-int M11_Render_PresentCsbHdrFull(const float *pixels, int width, int height)
+static int present_csb_hdr_full(const void *pixels, int width, int height, int half)
 {
 #if SDL_VERSION_ATLEAST(3, 0, 0)
     if (!M11_Render_CsbHdrHeadroom() || !pixels || width <= 0 || height <= 0 ||
         width > INT_MAX / (4 * (int)sizeof(float)) ||
         g_state.globalBrightness != 100 || g_state.nextViewportTexture ||
         SDL_GetRenderTarget(g_state.renderer) ||
-        !m11_csb_hdr_texture(width, height) ||
-        !SDL_UpdateTexture(g_state.csb_hdr_view, NULL, pixels, width * 4 * (int)sizeof(float)) ||
+        !m11_csb_hdr_texture(width, height, half ? SDL_PIXELFORMAT_RGBA64_FLOAT : SDL_PIXELFORMAT_RGBA128_FLOAT) ||
+        !SDL_UpdateTexture(g_state.csb_hdr_view, NULL, pixels, width * 4 * (int)(half ? sizeof(uint16_t) : sizeof(float))) ||
         !SDL_RenderClear(g_state.renderer) ||
         !SDL_RenderTexture(g_state.renderer, g_state.csb_hdr_view, NULL, NULL) ||
         !SDL_RenderPresent(g_state.renderer)) return 0;
@@ -3357,15 +3362,26 @@ int M11_Render_PresentCsbHdrFull(const float *pixels, int width, int height)
     g_state.csb_hdr_capture_page = NULL;
     g_state.shared_context = NULL;
     g_state.csb_hdr_capture_pixels = pixels;
+    g_state.csb_hdr_capture_half = half;
     g_state.csb_hdr_capture_page = NULL;
     g_state.csb_hdr_capture_w = width;
     g_state.csb_hdr_capture_h = height;
     g_state.csb_hdr_capture_x = g_state.csb_hdr_capture_y = 0;
     return 1;
 #else
-    (void)pixels; (void)width; (void)height;
+    (void)pixels; (void)width; (void)height; (void)half;
     return 0;
 #endif
+}
+
+int M11_Render_PresentCsbHdrFull(const float *pixels, int width, int height)
+{
+    return present_csb_hdr_full(pixels, width, height, 0);
+}
+
+int M11_Render_PresentCsbHdrFullHalf(const uint16_t *pixels, int width, int height)
+{
+    return present_csb_hdr_full(pixels, width, height, 1);
 }
 
 int M11_Render_PumpEvents(void) {
@@ -4036,7 +4052,9 @@ static int m11_resolve_shared(void)
                     g_state.presentedW + x + g_state.csb_hdr_capture_x) * 4u;
                 for (int c = 0; c < 3; ++c)
                     g_state.presentBuffer[dst + c] =
-                        m11_csb_linear_to_srgb8(g_state.csb_hdr_capture_pixels[src + c]);
+                        m11_csb_linear_to_srgb8(g_state.csb_hdr_capture_half ?
+                            csb_v22_half_to_float(((const uint16_t *)g_state.csb_hdr_capture_pixels)[src + c]) :
+                            ((const float *)g_state.csb_hdr_capture_pixels)[src + c]);
                 g_state.presentBuffer[dst + 3] = 255;
             }
         }

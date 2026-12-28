@@ -218,6 +218,8 @@ int csb_v22_gl_renderer_set_floor_normal_filter(
 int csb_v22_gl_renderer_set_hdr_output(CSB_V22_GLRenderer *renderer, float headroom);
 int csb_v22_gl_renderer_read_hdr(CSB_V22_GLRenderer *renderer,
                                 float *rgba, size_t count);
+/* Count is in binary16 components. */
+int csb_v22_gl_renderer_read_hdr_half(CSB_V22_GLRenderer *renderer, uint16_t *rgba, size_t count);
 
 /* Subtle depth-aware display blur around the nearest visible creature's
  * upper body. Zero disables it. Does not affect scene depth or HUD. */

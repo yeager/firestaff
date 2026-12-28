@@ -290,6 +290,8 @@ int M11_Render_PresentCsbHdr(const unsigned char *page, int page_width,
     int viewport_height, int origin_x, int origin_y);
 /* Full drawable, top-down linear Rec.709 RGBA. Used by panoramic Modern. */
 int M11_Render_PresentCsbHdrFull(const float *pixels, int width, int height);
+/* Packed binary16 version of the same top-down linear output. */
+int M11_Render_PresentCsbHdrFullHalf(const uint16_t *pixels, int width, int height);
 /* HDR input buffers are borrowed until the next present. Resolve the last
  * screenshot before resizing or freeing those buffers. */
 void M11_Render_ReleaseCsbHdr(void);

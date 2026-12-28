@@ -16904,3 +16904,19 @@ Controlled F31E/J X11 and software GL checks restored the near frames
 exactly after D2 on the floor and in fixed flight. A separate F31E trace
 confirmed 5,820 to 4,236 vertices and back on both paths. All 180 floor
 routes and wide projectile readback checks passed.
+
+## CSB panoramic HDR packed readback
+
+Panoramic HDR now tries GL binary16 readback and SDL RGBA64_FLOAT
+presentation. The HUD uses the same representation. If the path fails,
+the session falls back to the existing float32 transfer. SDR remains
+unchanged. CPU screenshots decode the packed values on demand.
+
+The F31E/J software GL tests compared every component of the packed
+readback to float32 and exercised the existing adaptive scale transitions.
+The HUD test compared all output components to rounded float32 and
+round-tripped every finite binary16 value. The SDL dummy test confirmed
+that both HDR formats reject unsupported presentation while SDR works.
+Application-side pixel storage and transfer are halved. Physical HDR
+presentation, backend conversions and real-device performance remain
+unverified.

@@ -2014,8 +2014,7 @@ int csb_v22_gl_renderer_set_hdr_output(CSB_V22_GLRenderer *renderer, float headr
 
 /* Read the last successful linear HDR display frame. The display shader
  * flips the source vertically, so GL's first read row is the top image row. */
-int csb_v22_gl_renderer_read_hdr(CSB_V22_GLRenderer *renderer,
-                                float *rgba, size_t count)
+static int read_hdr(CSB_V22_GLRenderer *renderer, void *rgba, size_t count, GLenum type)
 {
     CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
     GLint fbo, buffer, alignment, row_length, skip_rows, skip_pixels, swap_bytes;
@@ -2039,7 +2038,7 @@ int csb_v22_gl_renderer_read_hdr(CSB_V22_GLRenderer *renderer,
     glPixelStorei(GL_PACK_SKIP_ROWS, 0);
     glPixelStorei(GL_PACK_SKIP_PIXELS, 0);
     glPixelStorei(GL_PACK_SWAP_BYTES, GL_FALSE);
-    glReadPixels(0, 0, state->width, state->height, GL_RGBA, GL_FLOAT, rgba);
+    glReadPixels(0, 0, state->width, state->height, GL_RGBA, type, rgba);
     ok = glGetError() == GL_NO_ERROR;
     glPixelStorei(GL_PACK_ALIGNMENT, alignment);
     glPixelStorei(GL_PACK_ROW_LENGTH, row_length);
@@ -2049,6 +2048,16 @@ int csb_v22_gl_renderer_read_hdr(CSB_V22_GLRenderer *renderer,
     glBindBuffer(GL_PIXEL_PACK_BUFFER, (GLuint)buffer);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)fbo);
     return ok;
+}
+
+int csb_v22_gl_renderer_read_hdr(CSB_V22_GLRenderer *renderer, float *rgba, size_t count)
+{
+    return read_hdr(renderer, rgba, count, GL_FLOAT);
+}
+
+int csb_v22_gl_renderer_read_hdr_half(CSB_V22_GLRenderer *renderer, uint16_t *rgba, size_t count)
+{
+    return read_hdr(renderer, rgba, count, GL_HALF_FLOAT);
 }
 
 int csb_v22_gl_renderer_set_floor_normal_filter(

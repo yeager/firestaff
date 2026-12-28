@@ -77,6 +77,22 @@ int csb_v22_gl_session_read_hdr(CSB_V22_GLSession *session, float *rgba, size_t 
     return ok;
 }
 
+int csb_v22_gl_session_read_hdr_half(CSB_V22_GLSession *session, uint16_t *rgba, size_t count)
+{
+    CSB_V22_GLSessionState *state = session ? session->state : NULL;
+    SDL_Window *window;
+    SDL_GLContext context;
+    int ok;
+    if (!state || state->shared_context || !rgba ||
+        count < (size_t)state->width * (size_t)state->height * 4u) return 0;
+    window = SDL_GL_GetCurrentWindow();
+    context = SDL_GL_GetCurrentContext();
+    if ((context && !window) || !SDL_GL_MakeCurrent(state->window, state->context)) return 0;
+    ok = csb_v22_gl_viewport_read_hdr_half(&state->viewport, rgba, count);
+    if (!restore_context(window, context, state->window)) return 0;
+    return ok;
+}
+
 int csb_v22_gl_session_draw_wide(CSB_V22_GLSession *session,
     const CSB_V1_BootProfile *profile, const CSB_V1_RuntimeProfile *runtime,
     const uint8_t palette[16][3], const float projection[16], int *out_quads)

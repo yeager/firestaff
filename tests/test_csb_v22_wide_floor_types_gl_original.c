@@ -4,6 +4,7 @@
 #include <SDL3/SDL.h>
 #include "csb_v22_gl_viewport.h"
 #include "csb_v22_gl_session.h"
+#include "csb_v22_half.h"
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_source_projection.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
@@ -16,6 +17,7 @@
 enum { W=704, H=216 };
 static uint8_t plain[W*H*4], decorated[sizeof(plain)], shared[sizeof(plain)];
 static float hdr[W*H*4];
+static uint16_t hdr_half[W*H*4];
 static uint8_t layout[65536];
 
 static uint8_t *read_file(const char *path, size_t *size)
@@ -217,6 +219,12 @@ int main(int argc, char **argv)
         for (size_t i=0;session_ok && i<W*H*4u;++i) {
             if (!isfinite(hdr[i]) || hdr[i]<0.0f || hdr[i]>4.01f) session_ok=0;
             if (hdr[i]>peak) peak=hdr[i];
+        }
+        if (session_ok) {
+            session_ok=!csb_v22_gl_session_read_hdr_half(&session,hdr_half,W*H*4-1) &&
+                csb_v22_gl_session_read_hdr_half(&session,hdr_half,W*H*4);
+            for (size_t i=0;session_ok && i<W*H*4u;++i)
+                if (csb_v22_half_to_float(hdr_half[i])!=hdr[i]) session_ok=0;
         }
         /* Adaptive HDR resizes only the scene. The full-size linear output
          * remains readable after both a reduction and a restoration. */

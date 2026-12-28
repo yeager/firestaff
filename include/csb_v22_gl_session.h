@@ -69,6 +69,8 @@ int csb_v22_gl_session_read_shared(CSB_V22_GLSession *session,
  * The session owns its GL context and restores the caller's context. */
 int csb_v22_gl_session_set_hdr_output(CSB_V22_GLSession *session, float headroom);
 int csb_v22_gl_session_read_hdr(CSB_V22_GLSession *session, float *rgba, size_t count);
+/* Same top-down output, packed IEEE binary16 components. */
+int csb_v22_gl_session_read_hdr_half(CSB_V22_GLSession *session, uint16_t *rgba, size_t count);
 /* Private-context panoramic rendering. Call read_hdr after a successful draw
  * when HDR output is enabled. Both operations restore the caller's context. */
 int csb_v22_gl_session_open_scaled(CSB_V22_GLSession *session, int width, int height,

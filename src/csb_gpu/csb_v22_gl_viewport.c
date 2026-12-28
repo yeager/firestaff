@@ -480,6 +480,13 @@ int csb_v22_gl_viewport_read_hdr(CSB_V22_GLViewport *viewport, float *rgba, size
         csb_v22_gl_renderer_read_hdr(&state->renderer, rgba, count);
 }
 
+int csb_v22_gl_viewport_read_hdr_half(CSB_V22_GLViewport *viewport, uint16_t *rgba, size_t count)
+{
+    CSB_V22_GLViewportState *state = viewport ? viewport->state : NULL;
+    return state && state->healthy &&
+        csb_v22_gl_renderer_read_hdr_half(&state->renderer, rgba, count);
+}
+
 int csb_v22_gl_viewport_set_floor_normal_filter(
     CSB_V22_GLViewport *viewport, int enabled)
 {

@@ -26,3 +26,12 @@ accuracy require testing on an HDR-capable display and supported backend.
 The E and J original-media OpenGL tests cover panoramic extended highlights,
 short-read rejection and the return to SDR. They do not verify a physical
 HDR10 signal.
+
+The panoramic HDR path first tries packed binary16 RGBA for GL readback and
+the SDL streaming texture. This reduces the application-side transfer and
+buffer size from 16 to 8 bytes per pixel. The indexed HUD is composited in
+the same format. If the readback or SDL presentation rejects it, the
+session uses the existing float32 path until it is reopened. Screenshots
+decode the borrowed half buffer only when requested. The SDL backend may
+perform its own format conversion, so this does not establish a measured
+reduction in driver or compositor bandwidth.

@@ -39,4 +39,9 @@ int csb_v22_wide_hud_composite_hdr(const CSB_V22_WideHud *layout,
     const uint8_t *indices, const uint8_t palette[256][3],
     float *rgba, size_t count);
 
+/* Binary16 variant. Count is in uint16_t components. */
+int csb_v22_wide_hud_composite_hdr_half(const CSB_V22_WideHud *layout,
+    const uint8_t *indices, const uint8_t palette[256][3],
+    uint16_t *rgba, size_t count);
+
 #endif

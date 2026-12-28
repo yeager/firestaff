@@ -79,6 +79,7 @@ int csb_v22_gl_viewport_set_contact_occlusion(
  * The current GL context must own the viewport. */
 int csb_v22_gl_viewport_set_hdr_output(CSB_V22_GLViewport *viewport, float headroom);
 int csb_v22_gl_viewport_read_hdr(CSB_V22_GLViewport *viewport, float *rgba, size_t count);
+int csb_v22_gl_viewport_read_hdr_half(CSB_V22_GLViewport *viewport, uint16_t *rgba, size_t count);
 int csb_v22_gl_viewport_set_floor_normal_filter(
     CSB_V22_GLViewport *viewport, int enabled);
 

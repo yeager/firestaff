@@ -29,6 +29,8 @@ static struct {
     CSB_V22_GLSession hdr_session;
     CSB_V22_WideFrame hdr_frame;
     float *hdr_pixels;
+    uint16_t *hdr_half_pixels;
+    int hdr_half_failed;
     size_t hdr_count;
     int hdr_active;
     float hdr_headroom;
@@ -39,6 +41,9 @@ static void close_hdr(void)
     if (s_wide.hdr_active) M11_Render_ReleaseCsbHdr();
     csb_v22_gl_session_close(&s_wide.hdr_session);
     free(s_wide.hdr_pixels);
+    free(s_wide.hdr_half_pixels);
+    s_wide.hdr_half_pixels=NULL;
+    s_wide.hdr_half_failed=0;
     s_wide.hdr_pixels=NULL;
     s_wide.hdr_count=0;
     s_wide.hdr_active=0;
@@ -87,8 +92,10 @@ static int draw_hdr(const M11_GameViewState *view,
     if (count > SIZE_MAX / sizeof(float)) return 0;
     if (!s_wide.hdr_session.state) {
         csb_v22_dynamic_scale_init(&s_wide.dynamic, adaptive);
-        s_wide.hdr_pixels=malloc(count*sizeof(float));
-        if (!s_wide.hdr_pixels) return 0;
+        /* Prefer the native RGBA16F render target representation. The
+         * float path remains available if readback or SDL rejects it. */
+        s_wide.hdr_half_pixels=malloc(count*sizeof(uint16_t));
+        s_wide.hdr_half_failed=!s_wide.hdr_half_pixels;
         s_wide.hdr_count=count;
         if (!csb_v22_gl_session_open_scaled(&s_wide.hdr_session,w,h,
                 adaptive ? 1.0f : percent/100.0f,profile,viewport_palette)) {
@@ -118,14 +125,32 @@ static int draw_hdr(const M11_GameViewState *view,
         !csb_v22_gl_session_set_fluxcages_suppressed(&s_wide.hdr_session,
             view->endgameDoNotDrawFluxcages) ||
         !csb_v22_gl_session_draw_wide(&s_wide.hdr_session,profile,runtime,
-            viewport_palette,frame.projection,&quads) ||
-        !csb_v22_gl_session_read_hdr(&s_wide.hdr_session,s_wide.hdr_pixels,s_wide.hdr_count)) return 0;
-    /* HDR readback completes the private-context draw. Measure it before
-     * HUD composition and upload, whose cost does not vary with scene scale. */
+            viewport_palette,frame.projection,&quads)) return 0;
+    int half_ready=!s_wide.hdr_half_failed &&
+        csb_v22_gl_session_read_hdr_half(&s_wide.hdr_session,
+            s_wide.hdr_half_pixels,s_wide.hdr_count);
+    int half_presented=0;
+    /* Readback completes the private-context draw. Keep the timing window
+     * independent of HUD composition and upload. */
     double ms = start ? (double)(SDL_GetTicksNS()-start)/1000000.0 : 0.0;
-    if (!csb_v22_wide_hud_composite_hdr(&frame.hud,indices,palette,
+    if (half_ready) {
+        half_presented=csb_v22_wide_hud_composite_hdr_half(&frame.hud,indices,palette,
+                s_wide.hdr_half_pixels,s_wide.hdr_count) &&
+            M11_Render_PresentCsbHdrFullHalf(s_wide.hdr_half_pixels,w,h);
+    }
+    if (!half_presented) {
+        s_wide.hdr_half_failed=1;
+        if (!s_wide.hdr_pixels)
+            s_wide.hdr_pixels=malloc(s_wide.hdr_count*sizeof(float));
+        if (!s_wide.hdr_pixels ||
+            !csb_v22_gl_session_read_hdr(&s_wide.hdr_session,s_wide.hdr_pixels,s_wide.hdr_count))
+            return 0;
+        if (start) ms=(double)(SDL_GetTicksNS()-start)/1000000.0;
+    }
+    if (!half_presented &&
+        (!csb_v22_wide_hud_composite_hdr(&frame.hud,indices,palette,
             s_wide.hdr_pixels,s_wide.hdr_count) ||
-        !M11_Render_PresentCsbHdrFull(s_wide.hdr_pixels,w,h)) return 0;
+         !M11_Render_PresentCsbHdrFull(s_wide.hdr_pixels,w,h))) return 0;
     if (start) {
         int level=csb_v22_dynamic_scale_observe(&s_wide.dynamic,ms);
         if (level>=0) {

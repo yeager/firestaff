@@ -1,4 +1,5 @@
 #include "csb_v22_wide_hud.h"
+#include "csb_v22_half.h"
 
 #include <stdint.h>
 #include <math.h>
@@ -130,6 +131,50 @@ int csb_v22_wide_hud_composite_hdr(const CSB_V22_WideHud *layout,
             }
             for (int x = 0; x < d->width; ++x) {
                 memcpy(row + (size_t)x * 4u, colors[src[source_x[x]]], 4u * sizeof(float));
+            }
+        }
+    }
+    return 1;
+}
+
+int csb_v22_wide_hud_composite_hdr_half(const CSB_V22_WideHud *layout,
+    const uint8_t *indices, const uint8_t palette[256][3],
+    uint16_t *rgba, size_t count)
+{
+    float linear[64];
+    uint16_t colors[256][4];
+    int source_x[16384];
+    if (!indices || !palette || !rgba || !valid_layout(layout) ||
+        (size_t)layout->width > SIZE_MAX / (size_t)layout->height / 4u ||
+        count < (size_t)layout->width * (size_t)layout->height * 4u) return 0;
+    for (int i = 0; i < 256; ++i)
+        for (int c = 0; c < 3; ++c)
+            if (palette[i][c] > 63) return 0;
+    for (int i = 0; i < 64; ++i) {
+        float s = (float)((i << 2) | (i >> 4)) / 255.0f;
+        linear[i] = s <= 0.04045f ? s / 12.92f : powf((s + 0.055f) / 1.055f, 2.4f);
+    }
+    for (int i = 0; i < 256; ++i) {
+        for (int c = 0; c < 3; ++c) colors[i][c] = csb_v22_float_to_half(linear[palette[i][c]]);
+        colors[i][3] = 0x3c00u;
+    }
+    for (int i = 0; i < 3; ++i) {
+        const CSB_V22_HudRect *d = &layout->destination[i], *s = &layout->source[i];
+        for (int x = 0; x < d->width; ++x)
+            source_x[x] = s->x + (int)((int64_t)x * s->width / d->width);
+        for (int y = 0; y < d->height; ++y) {
+            int sy = s->y + (int)((int64_t)y * s->height / d->height);
+            uint16_t *row = rgba + ((size_t)(d->y + y) * layout->width + d->x) * 4u;
+            const uint8_t *src = indices + sy * 320;
+            /* Integer HUD scaling often repeats source rows. Copy the
+             * already converted span instead of expanding each pixel again. */
+            if (y && sy == s->y + (int)((int64_t)(y - 1) * s->height / d->height)) {
+                memcpy(row, row - (size_t)layout->width * 4u,
+                       (size_t)d->width * 4u * sizeof(uint16_t));
+                continue;
+            }
+            for (int x = 0; x < d->width; ++x) {
+                memcpy(row + (size_t)x * 4u, colors[src[source_x[x]]], 4u * sizeof(uint16_t));
             }
         }
     }

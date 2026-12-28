@@ -1,4 +1,5 @@
 #include "csb_v22_wide_hud.h"
+#include "csb_v22_half.h"
 
 #include <assert.h>
 #include <stdlib.h>
@@ -43,6 +44,13 @@ static void check_hdr(void)
         }
         assert(p[3] == 1.0f);
     }
+    uint16_t *half=malloc(count*sizeof(*half));
+    assert(half);
+    for (size_t i=0;i<count;++i) half[i]=csb_v22_float_to_half(2.0f);
+    assert(!csb_v22_wide_hud_composite_hdr_half(&layout,indices,palette,half,count-1));
+    assert(csb_v22_wide_hud_composite_hdr_half(&layout,indices,palette,half,count));
+    for (size_t i=0;i<count;++i) assert(half[i]==csb_v22_float_to_half(pixels[i]));
+    free(half);
     free(pixels);
 }
 
@@ -117,6 +125,11 @@ static void check_composite(int width, int height, int vy)
 
 int main(void)
 {
+    /* Every finite binary16 value round trips through binary32 exactly. */
+    for (unsigned h=0;h<65536u;++h)
+        if ((h & 0x7c00u)!=0x7c00u)
+            assert(csb_v22_float_to_half(csb_v22_half_to_float((uint16_t)h))==h);
+
     check_hdr();
     for (int vy = 31; vy <= 33; vy += 2) {
         check_layout(vy);

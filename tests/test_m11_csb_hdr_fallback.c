@@ -7,6 +7,7 @@ int main(void)
 {
     unsigned char page[4 * 4 * 4];
     float viewport[2 * 2 * 4] = {0};
+    uint16_t half[2 * 2 * 4] = {0};
     int w = 0, h = 0, result = 1;
     memset(page, 127, sizeof(page));
     SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "FIRESTAFF_CSB_HDR10", "1", true);
@@ -19,6 +20,8 @@ int main(void)
         M11_Render_PresentCsbHdr(NULL, 4, 4, viewport, 2, 2, 1, 1) ||
         M11_Render_PresentCsbHdrFull(viewport, 2, 2) ||
         M11_Render_PresentCsbHdrFull(NULL, 2, 2) ||
+        M11_Render_PresentCsbHdrFullHalf(half, 2, 2) ||
+        M11_Render_PresentCsbHdrFullHalf(NULL, 2, 2) ||
         M11_Render_PresentRGBA(page, 4, 4) != M11_RENDER_OK)
         goto done;
     if (!M11_Render_GetPresentedRGBA(&w, &h) || w != 4 || h != 4) goto done;
