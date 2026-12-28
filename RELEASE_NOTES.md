@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB requests both sounds for bounded two-hop creature teleporter routes.
 - CSB Modern renders the sculpted Horn of Fear on the floor and in flight.
 - CSB Modern checks creature visibility before selecting depth-of-field focus.
 - CSB Modern renders the sculpted Dragon Spit on the floor and in flight.

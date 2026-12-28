@@ -15110,3 +15110,11 @@ DUNVIEW G0209 maps weapon subtype 43 to the graphic and M564 name 135.
 Both F31 editions retain the contour and dark opening before lighting.
 Geometry, export, original floor and staged flight passed six focused
 tests on default and software GL. Depth and finish are inferred.
+
+## CSB two-hop teleporter sounds
+
+F0267 requests BUZZ for each audible C01 before applying its rotation.
+The bounded two-hop route now retains both targets and requests their sounds
+in order. The local suite passed 5,450 checks. Both original editions
+passed 256 additional controlled direction, absolute and sound combinations.
+Longer routes and other destination effects remain guarded.
