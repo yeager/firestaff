@@ -11388,6 +11388,40 @@ the frame byte for byte. The English GPU capture was visually
 inspected. This verifies isolated presentation, not a live Grey Lord
 encounter or matched emulator parity.
 
+## CSB Modern Giant Scorpion G584 front pose
+
+ReDMCSB `DUNVIEW.C` G0219:1627 and F0115:5313-5331,5387-5394,5465-5468
+with `DUNGEON.C` G0243:673 select the front at direction delta two
+without an attack and allow horizontal reflection. Both F31 editions
+decode the same 100 by 84 G584 frame with indexed FNV-1a `5ac2619b`.
+In the unreflected pose the left claw lies low and the right claw rises
+above it. CSB poses the existing Bob guard mesh in X/Y and keeps each
+part's depth. The six supporting feet reach the floor at three depths.
+
+Running `python3 tools/csb_models/export_scorpion_profile.py` twice
+reproduced the same tables. A strict Bob check posed all 40 G584
+ranges and matched the fitted GCC and Clang positions within 0.00002
+native units. Bob found 2,860 vertices, 5,444 triangles and 69 closed
+components with zero boundary or nonmanifold edges. A local triangle
+contact check found no disconnected parts or self-intersecting shells.
+G585, G586 and G587 retained byte-identical vertex packets.
+
+Unlit silhouette intersection over union including the painted shadow
+rose from 2832/4492 to 3452/4340. Overlap at the high knees rose from
+29 to 141 of 173 samples and at the white fangs from 5 to 12 of 15.
+Both palette masks were `ea39`. The placement of individual highlights
+and the painted shadow remain approximate.
+
+The shared geometry and original scene checks passed. Default and
+software GL probes on F31E and F31J checked projection and reflection
+and restored the original Rockpile frame. In controlled MINI map 4
+views in both editions, the front from (1,19) changed. The rear from
+(1,21) and profiles from (0,20) and (18,4) stayed the same. With the
+attack bit set on group `1072`, the attack frame from (1,19) also
+stayed the same. The edge of the close front view still crops part
+of the right claw. No matched emulator frames or natural encounter
+were checked here.
+
 ## CSB Modern Giant Scorpion G585 side profile
 
 ReDMCSB `DUNVIEW.C` G0219:1627 and F0115:5321-5324,5465-5468

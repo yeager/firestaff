@@ -314,20 +314,22 @@ static unsigned couatl_slot(const DM1ModernCreatureMesh *mesh, unsigned i,
     return index >= 2383 && index < 2623 ? 1 : 3;
 }
 
-/* ReDMCSB DUNVIEW.C G0219:1627, F0115:5321-5324,5465-5468 and
- * DUNGEON.C G0243:673 select the same G585 profile for both sides.
- * The viewport reflects it at delta one. In the shared Bob guard pose
- * +Z points right. Keep the two open claws at their original depths. */
-static void scorpion_side_joint(DM1ModernCreatureVertex *v, unsigned j)
+/* ReDMCSB DUNVIEW.C G0219:1627, F0115:5313-5331,5387-5394,5465-5468
+ * and DUNGEON.C G0243:673 select G584 at delta two without an attack,
+ * and G585 for both sides. The viewport handles reflection. Pose in
+ * X/Y for the low left and high right claws in G584 or Z/Y for G585,
+ * preserving the depth of each joint in the shared Bob guard pose. */
+static void scorpion_joint(const ScorpionJoint *joint, float *axis, float *normal,
+                           DM1ModernCreatureVertex *v)
 {
-    const float *z = scorpion_profile[j].z, *y = scorpion_profile[j].y;
-    const float det = z[0]*y[1] - z[1]*y[0];
-    const float p = v->z, n = v->nz;
-    v->z = z[0]*p + z[1]*v->y + z[2];
+    const float *h = joint->h, *y = joint->y;
+    const float det = h[0]*y[1] - h[1]*y[0];
+    const float p = *axis, n = *normal;
+    *axis = h[0]*p + h[1]*v->y + h[2];
     v->y = y[0]*p + y[1]*v->y + y[2];
     /* Inverse transpose of the joint transform. */
-    v->nz = (y[1]*n - y[0]*v->ny)/det;
-    v->ny = (z[0]*v->ny - z[1]*n)/det;
+    *normal = (y[1]*n - y[0]*v->ny)/det;
+    v->ny = (h[0]*v->ny - h[1]*n)/det;
 }
 
 /* DUNVIEW.C G0219:1627 and M618 select F31E/J G584..587. The shared
@@ -339,22 +341,23 @@ static void scorpion_pose(DM1ModernCreatureMesh *mesh, int delta, int attack)
     const float px = 1.8f/84;
     const int side = delta == 3, rear = delta == 0;
     float left = INFINITY, right = -INFINITY, back = INFINITY, front = -INFINITY;
-    float top = side ? -INFINITY : 1.8f, bottom = side ? INFINITY : 0;
-    unsigned joint = 0;
+    const ScorpionJoint *joint = side ? scorpion_profile :
+                                 !rear && !attack ? scorpion_front : NULL;
+    float top = joint ? -INFINITY : 1.8f, bottom = joint ? INFINITY : 0;
     for (unsigned i = 0; i < mesh->vertexCount; ++i) {
         DM1ModernCreatureVertex *v = &mesh->vertices[i];
         float sx = 1, sy = 1, dx = 0, dy = 0, shear = 0;
-        if (side) {
-            if (i == scorpion_profile[joint].end) ++joint;
-            scorpion_side_joint(v, joint);
+        if (joint) {
+            if (i == joint->end) ++joint;
+            if (side) scorpion_joint(joint, &v->z, &v->nz, v);
+            else scorpion_joint(joint, &v->x, &v->nx, v);
             top = fmaxf(top, v->y);
             bottom = fminf(bottom, v->y);
         } else if (i < 947) {
             sy = rear ? 1.22f : 1.1f;
             dy = attack ? 0 : 3;
         } else if (i < 1689) {
-            /* The knees behind the shield reach row 27 in G584.
-             * Keep the tips of the walking legs on the floor. */
+            /* Keep the tips of the walking legs on the floor. */
             sy = 1.19f;
             if (!rear) {
                 float t = fmaxf(0, fminf(1, 0.5f - 1.5f*v->z));
@@ -362,18 +365,18 @@ static void scorpion_pose(DM1ModernCreatureMesh *mesh, int delta, int attack)
                 if (t > 0 && t < 1) v->nz += 0.45f*v->y*v->ny/sy;
             }
         } else if (i < 2329) {
-            /* G584 and G587 bring both opposing fingers inwards. */
-            sy = rear ? 1.48f : attack ? 0.84f : 0.87f;
-            dy = rear ? 3 : attack ? 12 : 9;
+            /* G587 brings both opposing fingers inwards. */
+            sy = rear ? 1.48f : 0.84f;
+            dy = rear ? 3 : 12;
             if (i >= 1873 && !rear) {
                 shear = v->x > 0 ? -0.55f : 0.55f;
-                dx = -shear * (attack ? 33 : 29);
+                dx = -shear * 33;
                 sx = 1.08f;
             }
         } else {
             /* G586 shows a broader tail arch than G584. The G587
              * venom bulb leans right over the open mouth. */
-            sx = rear ? 1.87f : attack ? 1.83f : 1.40f;
+            sx = rear ? 1.87f : 1.83f;
             dx = rear ? 4 : 0;
         }
         v->x = sx*v->x + shear*v->z + dx*px;

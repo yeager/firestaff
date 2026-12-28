@@ -936,7 +936,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
     static const struct {
         int type, item, width, height, delta, attack, min_overlap;
     } poses[] = {
-        {0, 584, 100, 84, 2, 0, 61}, {0, 585, 105, 84, 3, 0, 83},
+        {0, 584, 100, 84, 2, 0, 78}, {0, 585, 105, 84, 3, 0, 83},
         {0, 586, 104, 70, 0, 0, 64}, {0, 587, 110, 83, 2, 1, 67},
         {1, 588, 53, 64, 2, 0, 86}, {1, 589, 64, 67, 2, 1, 84},
         {2, 590, 47, 48, 2, 0, 59}, {2, 591, 48, 48, 3, 0, 52},
@@ -1035,6 +1035,13 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 mesh_colors |= 1u << projected;
                 raw_hits += projected != clear && source != clear;
                 raw_union += projected != clear || source != clear;
+                if (item == 584 && projected != clear && source != clear) {
+                    /* On G584 the two raised knees flank the tail.
+                     * The palms extend to opposite sides of the frame. */
+                    arch += (x < 35 || x > 62) && y <= 34;
+                    lower_claw += x < 10 && y >= 41 && y <= 56;
+                    upper_finger += x > 89 && y >= 51 && y <= 63;
+                }
                 if (item == 585 && projected != clear && source != clear) {
                     /* Both F31 editions show the venom bulb behind the
                      * raised claw and two distinct pairs of fingers. */
@@ -1122,6 +1129,8 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         } else if (type == 0) {
             printf("CSB Giant Scorpion G%d: overlap=%d/%d colors=%04x/%04x gold=%d yellow=%d fangs=%d\n",
                    item, intersection, combined, mesh_colors, source_colors, gold, yellow_hits, sclera);
+            if (item == 584 && (arch < 130 || lower_claw < 110 || upper_finger < 95 ||
+                                gold < 390 || yellow_hits < 110 || sclera < 10)) goto done;
             if (item == 585 && (arch < 585 || bulb < 95 ||
                                 upper_finger < 30 || lower_claw < 28)) goto done;
             if (mesh_colors != source_colors || gold < 300 || yellow_hits < 40 ||

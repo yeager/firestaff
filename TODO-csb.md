@@ -4245,8 +4245,10 @@ Current Modern checks use controlled substitutions.
 Check the moving legs, open claws, sting and G0219 coordinate set 1
 against matched F31 emulator frames. Compare the framing near walls
 on MINI map 4. In the close views east from (0,20) and west from
-(18,4), the frame still cuts off parts of the profile. A naturally
-triggered attack remains open.
+(18,4), the frame still cuts off parts of the profile. In the G584
+front view south from (1,19), the raised claw on the right also
+reaches past the edge. Check both orientations of the front pose
+during a natural encounter. A naturally triggered attack remains open.
 
 Compare the MINI map 4 view north from (18,4) with a matching emulator
 frame. The closed D2C fake wall covers the D3C field, so the Modern

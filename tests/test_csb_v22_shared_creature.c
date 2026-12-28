@@ -132,6 +132,7 @@ int main(void)
                     int near_tip = 0, far_tip = 0, fin = 0;
                     int high_wing = 0, low_wing = 0, tongue = 0;
                     int upper_fixed = 0, upper_finger = 0, lower_fixed = 0, lower_finger = 0;
+                    unsigned planted = 0;
                     for (int i = 0; i < count; ++i) {
                         const float *v = vertices + i*8;
                         top = fmaxf(top, v[1]);
@@ -155,7 +156,24 @@ int main(void)
                         right = fmaxf(right, v[0]);
                         assert(fabsf(v[2]) <= 0.4901f);
                         if (type == 0) {
-                            if (direction & 1) {
+                            if (direction == 2 && !attack) {
+                                /* DUNVIEW.C G0219:1627, F0115:5313-5331.
+                                 * In G584 the right claw rises over the left.
+                                 * Check both pairs of tips in front of the legs. */
+                                float x = 50 + v[0]*100/0.98f, row = 84 - v[1]/unit;
+                                if (v[2] > 0.36f) {
+                                    upper_fixed += x > 70 && x < 75 && row > 34 && row < 39;
+                                    upper_finger += x > 69 && x < 76 && row > 40 && row < 44;
+                                    lower_fixed += x > 24 && x < 27 && row > 51 && row < 55;
+                                    lower_finger += x > 24 && x < 30 && row > 56 && row < 60;
+                                }
+                                /* Three planted feet on each side at distinct depths. */
+                                if (row > 83.98f) {
+                                    int foot = v[2] < -0.15f ? 0 : v[2] > 0.15f ? 2 : 1;
+                                    if (x > 8 && x < 25) planted |= 1u << foot;
+                                    if (x > 74 && x < 95) planted |= 1u << (foot+3);
+                                }
+                            } else if (direction & 1) {
                                 /* In G585 both pincers open, with the higher one nearer. */
                                 float x = 52.5f + v[0]*105/0.98f, row = 84 - v[1]/unit;
                                 upper_fixed += x > 92 && row < 23 && v[2] > 0.2f;
@@ -171,6 +189,11 @@ int main(void)
                         assert(v[4] == vertices[(i-i%3)*8+4]);
                     }
                     assert(fabsf(top - unit*heights[pose]) < 0.0001f);
+                    if (type == 0 && direction == 2 && !attack) {
+                        assert(upper_fixed > 35 && upper_finger > 95 &&
+                               lower_fixed > 35 && lower_finger > 75);
+                        assert(planted == 0x3f);
+                    }
                     if (type == 0 && (direction & 1))
                         assert(upper_fixed > 80 && upper_finger > 75 &&
                                lower_fixed > 80 && lower_finger > 100);
