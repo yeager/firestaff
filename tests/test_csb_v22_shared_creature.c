@@ -47,7 +47,7 @@ static void check_skeleton_profile(float *right, float *left, size_t capacity)
 {
     int count, mirrored, blade = 0, shield = 0;
     unsigned slots = 0;
-    assert(!csb_v22_shared_skeleton_build(0, 0, right, capacity, &count));
+    assert(!csb_v22_shared_skeleton_build(-1, 0, right, capacity, &count));
     assert(!csb_v22_shared_skeleton_build(4, 0, right, capacity, &count));
     assert(!csb_v22_shared_skeleton_build(3, 0, NULL, capacity, &count));
     assert(!csb_v22_shared_skeleton_build(1, 0, left, capacity, NULL));
@@ -104,6 +104,30 @@ static void check_skeleton_front(float *vertices, size_t capacity, int attack)
     assert(blade && shield && skull && foot);
 }
 
+static void check_skeleton_rear(float *vertices, size_t capacity)
+{
+    int count, blade = 0, shield = 0, skull = 0, foot = 0;
+    assert(!csb_v22_shared_skeleton_build(0, 1, vertices, capacity, &count));
+    assert(!csb_v22_shared_skeleton_build(0, 0, vertices, 8, &count));
+    assert(csb_v22_shared_skeleton_build(0, 0, vertices, capacity, &count));
+    assert(count > 0 && count % 3 == 0 && (size_t)count*8 <= capacity);
+    for (int i = 0; i < count; ++i) {
+        const float *a = vertices + 8*i;
+        for (int k = 0; k < 8; ++k) assert(isfinite(a[k]));
+        assert(fabsf(a[0]) < 0.315f && fabsf(a[2]) < 0.30f);
+        assert(a[1] >= 0 && a[1] <= 0.901f);
+        assert(a[3] > 0 && a[3] < 1 && a[4] > 0 && a[4] < 1);
+        assert(fabsf(a[5]*a[5] + a[6]*a[6] + a[7]*a[7] - 1) < 0.001f);
+        unsigned slot = (unsigned)(4*a[3]);
+        assert(slot == (unsigned)(4*vertices[8*(i-i%3)+3]));
+        blade += slot == 3 && a[0] > 0.27f && a[1] > 0.76f;
+        shield += slot == 2 && a[0] < -0.3f && a[2] < 0;
+        skull += slot == 0 && a[0] < 0 && a[1] > 0.89f;
+        foot += slot == 0 && a[1] < 0.001f;
+    }
+    assert(blade && shield && skull && foot);
+}
+
 int main(void)
 {
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
@@ -114,6 +138,7 @@ int main(void)
     const int types[] = {0, 1, 2, 3, 4, 6, 7, 8, 11, 13, 14, 15, 16, 17, 20, 21, 22, 23, 24, 26};
     assert(vertices && reference && texture);
     check_skeleton_profile(vertices, reference, capacity);
+    check_skeleton_rear(vertices, capacity);
     check_skeleton_front(vertices, capacity, 0);
     check_skeleton_front(vertices, capacity, 1);
     palette[3][0] = 27; palette[3][1] = 9;

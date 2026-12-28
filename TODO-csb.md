@@ -4133,11 +4133,10 @@ authentic moving/attacking encounter after M11 integration and compare
 matched original emulator frames. The original F31 startup dungeons
 contain only Rockpile and Mummy groups, so the current GPU probe uses
 a constructed type-12 group in an original dungeon pose.
-Check the skull, shield and grip when the Skeleton turns between
-the shared G620 profile and the Tripo rear. Watch the transition
+Check sword and shield clearance when the Skeleton turns between
+G620 and G621 near walls and adjacent attackers. Watch the transition
 from G619 into G622 and back in live combat, including a change
 from a packed group to a centered guard.
-Compare centered and packed strides near walls and adjacent attackers.
 
 ## V2.2 bridge lifetime in M11
 

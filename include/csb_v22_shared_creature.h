@@ -17,7 +17,7 @@ int csb_v22_shared_creature_index(int type);
 int csb_v22_shared_creature_build(int type, int delta, int attack,
                                   float *vertices, size_t float_capacity,
                                   int *vertex_count);
-/* G619, G620 and G622 use shared Bob poses with CSB's 144x96 Skeleton atlas. */
+/* G619 through G622 use shared Bob poses with CSB's 144x96 Skeleton atlas. */
 int csb_v22_shared_skeleton_build(int delta, int attack, float *vertices,
                                   size_t float_capacity, int *vertex_count);
 /* Apply to a local G630 copy for a noncentered C14 in a packed group. */

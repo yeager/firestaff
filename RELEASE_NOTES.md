@@ -653,7 +653,8 @@
   carry their shields forward. Their stride shortens in tight groups.
   Facing the party, a Skeleton holds its sword clear of its neighbour.
   During a strike it raises the blade beside its skull and brings
-  the shield across its chest.
+  the shield across its chest. From behind, the narrow shield and
+  raised sword leave the spine and ribs visible.
 - CSB Modern blends the Stone Golem's material across triangle edges
   and replaces a visible grid with fine stone grain and subtle mineral
   veins at close range.

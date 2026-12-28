@@ -13439,6 +13439,31 @@ verifies the draw path with original graphics. Matched interactive
 emulator review and close-up assessment of the interpreted wraps
 remain open.
 
+## CSB Modern Skeleton rear
+
+ReDMCSB DUNVIEW.C G0219:1639, F0115:5330,5354–5360 and DEFS.H
+M618:2392 give G621 for C12 facing away. F31E and F31J agree on
+the 56 by 80 graphic (pixel FNV-1a fdea061f). The CSB adapter turns
+the rear pose from `12-skeleton.pipe` through 180 degrees, narrows
+the stance below the pelvis and brings the shield rim inside the
+left edge. The sword rises seven degrees around the guard on the
+right. The viewport now uses the same Bob model for all four aspects
+with the existing CSB palette and a separate fit for packed groups.
+
+Strict Bob evaluation passed. The rear adapter retained 4,018 vertices
+and 7,476 triangles with no open or non-manifold edges. Against the
+rotated model no faces reversed. GCC and Clang produced identical
+expanded vertices. Within the original G621 frame the centered
+silhouette intersection over union rose from 605/2,224 to 805/1,578.
+Coverage rose from 0 to 92 of 94 pixels in the skull region, from
+8 to 61 of 67 index-12 sword pixels and from 154 to 157 of 223
+pixels in the shield region.
+
+The F31E/J probes passed on default and software GL. The F31E
+default GL rear capture changed 31,203 pixels. The front, both
+profiles and the strike matched the previous build exactly. The
+test substitutes C12 in a C07 group. A natural encounter remains open.
+
 ## CSB Modern Skeleton front guard
 
 ReDMCSB DUNVIEW.C G0219:1639, F0115:5321–5360 and DEFS.H
@@ -13498,7 +13523,6 @@ step, raised sword and shield from the matching Bob pose in
 `assets-v2/creatures/modern3d/bob/12-skeleton.pipe`. Delta 1 mirrors
 the complete pose and reverses the winding to keep the shield visible.
 The adapter uses the existing CSB Skeleton atlas and active palette.
-The rear still uses the Tripo model.
 
 Strict Bob evaluation passed. The runtime profile has 4,018 vertices
 and 7,476 triangles with no open or non-manifold edges. GCC and Clang
@@ -13516,10 +13540,12 @@ restored the original scene exactly. The opposing blades cleared each
 other in the 640 by 400 test view. This substitution does not exercise
 a natural encounter or establish emulator parity.
 
-## Tripo-derived Modern Skeleton
+## Earlier Tripo-derived Modern Skeleton
 
-The rear uses a volumetric Tripo-derived mesh with 7,939
-triangles and a source-palette material atlas. The source
+The earlier volumetric Tripo-derived model has 7,939 triangles.
+The viewport retains its source-palette atlas and placement code
+for the Bob poses. The standalone geometry test still exercises
+the original converter output. The source
 F31 graphics remain in Original mode. The model was generated from a text
 description without uploading game media. The converter raises the
 connected sword blade around the grip to match the source front view.
@@ -13528,7 +13554,7 @@ The converter also assigns dark material to the front eye sockets.
 The conversion script takes a local Tripo GLB and uses Blender and
 fast-simplification. Its generated table records the input SHA-256.
 The local test checks all four directions and both poses, finite
-vertices, UV bounds, palette output and placement. F31E/J GL probes pass
+vertices, UV bounds, palette output and placement. F31E/J GL probes passed
 on hardware and Mesa using a synthetic Skeleton substitution in an
 original dungeon scene. The probes check directional and attack changes
 and restoration. They do not prove matched emulator parity or natural

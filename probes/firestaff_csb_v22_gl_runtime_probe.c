@@ -1378,14 +1378,16 @@ static int projected_at(const float *vertices, int count, float sx, float sy)
 }
 
 /* ReDMCSB DUNVIEW.C G0219:1639, F0115:5321-5352,5529. Compare
- * G619, both G620 profiles and the shorter G622 strike at G619 scale. */
+ * G619, both G620 profiles, G621 and the shorter G622 at G619 scale. */
 static int check_skeleton_projection(const uint8_t *graphics, size_t graphics_size,
                                      int delta, int attack)
 {
     enum { clear = 4 };
     const int front = delta == 2 && !attack;
-    const int width = attack ? 38 : front ? 61 : 60, height = attack ? 76 : 80;
-    const int graphic = attack ? 622 : front ? 619 : 620;
+    const int rear = delta == 0;
+    const int width = attack ? 38 : front ? 61 : rear ? 56 : 60;
+    const int height = attack ? 76 : 80;
+    const int graphic = attack ? 622 : front ? 619 : rear ? 621 : 620;
     const float unit = 0.9f/80;
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
     float *vertices = malloc(capacity * sizeof(float));
@@ -1412,6 +1414,10 @@ static int check_skeleton_projection(const uint8_t *graphics, size_t graphics_si
             skull += y < 12 && column >= 24 && column < 49;
             blade += indexed[y*width+column] == 12;
             shield += y >= 21 && y < 50 && column >= 45;
+        } else if (rear) {
+            skull += y < 12 && column >= 12 && column < 32;
+            blade += indexed[y*width+column] == 12;
+            shield += y >= 21 && y < 50 && column < 17;
         } else {
             blade += y < 23 && column >= 40;
             shield += y >= 23 && y < 43 && column >= 33;
@@ -1425,6 +1431,9 @@ static int check_skeleton_projection(const uint8_t *graphics, size_t graphics_si
     } else if (front) {
         printf("CSB G619 skull=%d\n", skull);
         if (100*hits < 55*combined || skull < 90 || blade < 60 || shield < 225) goto done;
+    } else if (rear) {
+        printf("CSB G621 skull=%d\n", skull);
+        if (100*hits < 50*combined || skull < 90 || blade < 58 || shield < 150) goto done;
     } else if (100*hits < 55*combined || blade < 38 || shield < 360) goto done;
     if (!attack && !csb_v22_scene_fit_quarter_copy(vertices, count)) goto done;
     for (int i = 0; i < count; ++i) {
@@ -5505,6 +5514,7 @@ int main(int argc, char **argv)
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) skeleton = &runtime->active_group_state[slot];
         if (!skeleton || skeleton->aspect[0] & 0x80u ||
+            !check_skeleton_projection(graphics, graphics_size, 0, 0) ||
             !check_skeleton_projection(graphics, graphics_size, 1, 0) ||
             !check_skeleton_projection(graphics, graphics_size, 2, 0) ||
             !check_skeleton_projection(graphics, graphics_size, 2, 1) ||
@@ -5567,6 +5577,8 @@ int main(int argc, char **argv)
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
+        if (!write_capture(getenv("FIRESTAFF_CSB_V22_SKELETON_BACK_CAPTURE"),
+                           saved)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             skeleton_back_changed += memcmp(saved + i, first + i, 3u) != 0;
         skeleton->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
@@ -5590,7 +5602,7 @@ int main(int argc, char **argv)
                 view_projection, first, pixels, WIDTH * 4,
                 &viewport_quads) ||
             memcmp(first, second, pixels) != 0) goto cleanup;
-        printf("CSB V2.2 Tripo Skeleton on original F31 scene: front_delta=%zu side_delta=%zu back_delta=%zu attack_delta=%zu restored=yes\n",
+        printf("CSB V2.2 Bob Skeleton on original F31 scene: front_delta=%zu side_delta=%zu back_delta=%zu attack_delta=%zu restored=yes\n",
                skeleton_changed, skeleton_side_changed,
                skeleton_back_changed, skeleton_attack_changed);
     }

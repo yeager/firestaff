@@ -4174,8 +4174,7 @@ static int prepare_scene_actors(
                 int golem = group->creature_type == 9;
                 int direction = (group->active_directions >> (member*2)) & 3;
                 int delta = (runtime->party_dir - direction + 4) & 3;
-                int attack, pose, vertex_count, shared_skeleton = 0;
-                int (*build)(int, int, float *, size_t);
+                int attack, pose, vertex_count;
                 int (*place)(const float *, int, float, float, float *, size_t);
                 uint8_t *texture;
                 size_t floats;
@@ -4188,7 +4187,6 @@ static int prepare_scene_actors(
                         return -1;
                     attack = golem_aspect == CSB_V22_F31_STONE_GOLEM_ATTACK;
                     vertex_count = csb_v22_tripo_golem_vertex_count();
-                    build = csb_v22_tripo_golem_build;
                     place = csb_v22_tripo_golem_place;
                     texture = state->tripo_golem_rgba;
                     if (!state->tripo_golem_texture_valid) {
@@ -4201,11 +4199,7 @@ static int prepare_scene_actors(
                             runtime->party_dir, member, &skeleton_aspect, &mirror))
                         return -1;
                     attack = skeleton_aspect == CSB_V22_F31_SKELETON_ATTACK;
-                    shared_skeleton = skeleton_aspect != CSB_V22_F31_SKELETON_BACK;
-                    vertex_count = shared_skeleton
-                        ? CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES
-                        : csb_v22_tripo_skeleton_vertex_count();
-                    build = csb_v22_tripo_skeleton_build;
+                    vertex_count = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES;
                     place = csb_v22_tripo_skeleton_place;
                     texture = state->tripo_rgba;
                     if (!state->tripo_texture_valid) {
@@ -4217,8 +4211,8 @@ static int prepare_scene_actors(
                 if (!viewport_creature_position(group, runtime->party_dir, member,
                         wide, cells, item, &actor_x, &actor_z)) return -1;
                 /* G0243:701 gives C12 a quarter square. Cache fitted
-                 * G619 and G620 separately from their centered poses. */
-                int packed = shared_skeleton && !attack && group->active_cells != 0xffu;
+                 * G619-G621 separately from their centered poses. */
+                int packed = !golem && !attack && group->active_cells != 0xffu;
                 if (golem) pose = 8 + delta * 2 + attack;
                 else pose = attack ? SKELETON_STRIKE_SLOT : delta * 2 + packed;
                 /* The shared creature cache also uses world pose 17. */
@@ -4227,9 +4221,9 @@ static int prepare_scene_actors(
                     floats = (size_t)vertex_count * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
                     float *local = malloc(floats * sizeof(float));
                     if (!local) return -1;
-                    int built = shared_skeleton
-                        ? csb_v22_shared_skeleton_build(delta, attack, local, floats, &vertex_count)
-                        : build(delta, attack, local, floats);
+                    int built = golem
+                        ? csb_v22_tripo_golem_build(delta, attack, local, floats)
+                        : csb_v22_shared_skeleton_build(delta, attack, local, floats, &vertex_count);
                     if (!built || (packed && !csb_v22_scene_fit_quarter_copy(local, vertex_count))) {
                         free(local);
                         return -1;
@@ -4243,7 +4237,7 @@ static int prepare_scene_actors(
                     state->tripo_world[count] = (float *)malloc(
                         CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES *
                         CSB_V22_ACTOR_PACKET_VERTEX_FLOATS * sizeof(float));
-                /* Both reduced models fit the same bounded packet allocation.
+                /* Both models fit the same bounded packet allocation.
                  * Allocate the maximum when switching creature types. */
                 if (!state->tripo_world[count]) return -1;
                 if (state->tripo_world_pose[count] != world_pose ||
