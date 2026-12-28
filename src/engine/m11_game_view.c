@@ -77048,6 +77048,12 @@ static int m11_draw_creature_sprite_source_anchored(
              state, sourceMapX, sourceMapY, placement->source_depth_index)) ||
         m11_dm1_pc34_center_pose(state, creatureType, sourceMapX, sourceMapY,
                                  placement->source_depth_index);
+    /* PC34 DUNVIEW.C F0115:5242-5244,5299,5321-5331,5524-5533.
+     * A lone D1C Mummy can be attacking without a damage cue. Use
+     * the member direction and aspect before selecting G613-G616.
+     * The side and rear images still take precedence over a strike. */
+    int closeMummy = m11_dm1_pc34_close_mummy(
+        state, creatureType, sourceMapX, sourceMapY, placement->source_depth_index);
     const struct CreatureAIState_Compat *active = NULL;
     M11_Dm1VexirkMember pair;
     int pairMember = creatureType == 14 && m11_dm1_pc34_layout_active(state) &&
@@ -77059,7 +77065,7 @@ static int m11_draw_creature_sprite_source_anchored(
         creatureDir = pair.facing;
         useAttackPose = pair.attacking;
     } else if ((creatureType == 21 || creatureType == 14 || creatureType == 13 ||
-                creatureType == 24 || centerPose) &&
+                creatureType == 24 || closeMummy || centerPose) &&
         creatureOrdinal == 0 &&
         m11_dm1_pc34_layout_active(state)) {
         active = m11_dm1_pc34_single_active(
@@ -77069,7 +77075,7 @@ static int m11_draw_creature_sprite_source_anchored(
             creatureDir = active->groupDirection & 3;
             useAttackPose = (active->aspect[0] & 0x80u) != 0;
         }
-        else if ((creatureType == 14 || creatureType == 13 || creatureType == 24 ||
+        else if ((closeMummy || creatureType == 14 || creatureType == 13 || creatureType == 24 ||
                   creatureType == DM1_CREATURE_MATERIALIZER ||
                   creatureType == DM1_CREATURE_TROLIN || creatureType == DM1_CREATURE_LORD_CHAOS ||
                   m11_dm1_pc34_front_only(creatureType)) &&

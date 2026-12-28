@@ -161,6 +161,15 @@ has a faceted body and nine separate cyan sparks. Native PC34 CPU
 and OpenGL checks covered the floor, pickup, leader cursor and backpack.
 The shared G573 floor model leaves Zokathra's icon 197 intact.
 
+## PC34 Mummy attack selection
+
+At ticks 464 and 480 the first Mummy faces Chani with ACTIVE aspect
+0x80 and no attack cue. The indexed D1C draw now selects G616.
+Both Modern presenters follow that choice. Native CPU and OpenGL
+checks covered the torch encounter, both sidesteps, the
+[doorway](docs/dm1/modern_general_static_ownership.md#stepping-into-the-first-doorway),
+the grate kill and the three-Mummy group in both directions.
+
 ## Modern Mummy attack step
 
 The [PC34 sole comparison](docs/dm1/tripo-creature-import.md#mummy-foot-placement)

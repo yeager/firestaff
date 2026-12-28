@@ -1129,10 +1129,10 @@ static int progressive_source_scope(const M11_GameViewState *view,
             mummyItems=firstMummy && view->world.party.mapIndex==1 &&
                 M11_GameView_GetDm1FloorItemDrawCount()==4 &&
                 ((draw.graphicsId==823 && draw.depthIndex==1 && draw.destinationW==42 &&
-                  draw.destinationH==54) || (draw.graphicsId==613 && draw.depthIndex==0));
+                  draw.destinationH==54) || ((draw.graphicsId==613 || draw.graphicsId==616) && draw.depthIndex==0));
             mummyLane=floorSensor->mummyRear || (planned && floorSensor->trio.floorMarks) ||
                 (planned && drawCount==1 &&
-                draw.creatureType==10 && ((draw.graphicsId==613 && draw.depthIndex==0) ||
+                draw.creatureType==10 && (((draw.graphicsId==613 || draw.graphicsId==616) && draw.depthIndex==0) ||
                 (draw.graphicsId==819 && draw.depthIndex==1)));
         }
     }
@@ -1769,13 +1769,13 @@ static int progressive_creature_writer_matches(unsigned ordinal,unsigned count,
  * approaching Mummy. Validate each final writer against its own
  * projection, leaving these objects on the indexed source page. */
 static int progressive_mummy_items(const M11_GameViewState *view,const uint8_t *indexed,
-    const uint8_t palette[256][3],uint8_t *items,uint8_t *rgba)
+    const uint8_t palette[256][3],const uint8_t *writers,uint8_t *items,uint8_t *rgba)
 {
     const unsigned pixels=SOURCE_W*SOURCE_H;
     if(!M11_GameView_CopyDm1ModernProgressiveItemOwners(view,items,pixels))return 0;
     for(unsigned j=0;j<4;j++){
         M11_Dm1FloorItemHostPresentationReceipt draw={0};
-        unsigned width,height,visible=0;
+        unsigned width,height,opaque=0;
         if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba((M11_GameViewState *)view,j,
                &draw,rgba,pixels*4u,&width,&height) ||
            !draw.valid || !draw.floorItemLane || draw.sourceZone!=2500 ||
@@ -1791,9 +1791,17 @@ static int progressive_mummy_items(const M11_GameViewState *view,const uint8_t *
             const uint8_t *p=rgba+4u*((unsigned)y*width+(unsigned)x);
             if(p[3]!=255 || memcmp(p,palette[indexed[(i/SOURCE_W+VIEW_Y)*320u+i%SOURCE_W]],3))
                 return 0;
-            visible++;
         }
-        if(!visible)return 0;
+        /* F0115:4837-4923. G616 can cover the entire first drop.
+         * Every opaque texel must still belong to this draw, a later
+         * validated item or the sole nearer creature. */
+        for(unsigned y=0;y<height;y++)for(unsigned x=0;x<width;x++){
+            if(!rgba[(y*width+x)*4u+3u])continue;
+            unsigned i=(draw.destinationY-VIEW_Y+y)*SOURCE_W+draw.destinationX+x;
+            if(writers[i]!=1u && items[i]<j+1u)return 0;
+            opaque++;
+        }
+        if(!opaque)return 0;
     }
     return 1;
 }
@@ -1912,7 +1920,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         unsigned pixels;
         if(!M11_GameView_CopyDm1ModernWallOrnamentsRgba(view,masks[0],sizeof(masks[0]),&pixels))return 0;
         if(floorSensor->mummyWall && (!pixels ||
-           !progressive_mummy_items(view,indexed,palette,masks[1],arena)))return 0;
+           !progressive_mummy_items(view,indexed,palette,writers,masks[1],arena)))return 0;
         for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
             const uint8_t *wall=masks[0]+4u*i;
             unsigned item=floorSensor->mummyWall?masks[1][i]:0;
@@ -2154,7 +2162,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         int centerPose=m11_dm1_pc34_center_pose(view,draw.creatureType,
             draw.sourceMapX,draw.sourceMapY,draw.depthIndex);
         const struct CreatureAIState_Compat *single=(draw.creatureType==21 || draw.creatureType==14 ||
-                                                     draw.creatureType==13 || draw.creatureType==24 || centerPose)?
+                                                     draw.creatureType==13 || draw.creatureType==24 || centerPose ||
+            m11_dm1_pc34_close_mummy(view,draw.creatureType,draw.sourceMapX,draw.sourceMapY,draw.depthIndex))?
             m11_dm1_pc34_single_active(view,draw.groupThing,draw.sourceMapIndex,
                                      draw.sourceMapX,draw.sourceMapY):NULL;
         int singleFacing=single?m11_dm1_pc34_single_facing(single,&draw,direction):-1;
@@ -2281,8 +2290,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         int meshFacing=vexirkPair?member.facing:single?singleFacing:dm1_modern_creature_draw_facing(draw.creatureType,
             trio->floorMarks?trio->facing:(int)((directions>>(draw.creatureOrdinal*2))&3u),direction,
             draw.depthIndex,draw.graphicsId,draw.mirrored);
-        if(floorSensor->mummyRear || floorSensor->mummyWall){
-            /* F0115:5330 and F0460:917-920 select the GROUP view.
+        if(floorSensor->mummyRear || (floorSensor->mummyWall && !single)){
+            /* The distant or inactive fallback still uses the GROUP view.
              * The indexed draw uses the stored GROUP direction, which
              * can differ from ACTIVE during the turn. Match the actual
              * selection and reject a stale group instead of rotating the mesh. */
@@ -2408,6 +2417,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             m11_dm1_pc34_golem_pose(&primitive,&draw,single?depth:0.0f);
         else if(draw.creatureType==DM1_CREATURE_SKELETON)
             m11_dm1_pc34_skeleton_pose(&primitive,&draw);
+        else if(single && draw.creatureType==DM1_CREATURE_MUMMY)
+            m11_dm1_pc34_mummy_pose(&primitive,&draw);
         else if(draw.creatureType==DM1_CREATURE_COUATL)
             m11_dm1_pc34_couatl_pose(&primitive,&draw);
         else if(draw.creatureType==DM1_CREATURE_TROLIN)

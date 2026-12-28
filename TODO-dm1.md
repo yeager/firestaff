@@ -43,10 +43,10 @@ through normal Firestaff acquisition and party input.
 
 ## Modern Mummy
 
-Check why the native indexed combat receipt still selects G613 at
-ticks 464 and 480 while Modern shows an attack. Compare the ACTIVE
-aspect and the GROUP direction against F0115 before changing the
-indexed attack selection.
+Check the distant turn against F0115. On the torch route at tick
+415 and in the doorway at tick 417, ACTIVE faces west while GROUP
+faces south. D3 and D2 still show the rear. Check C696 placement
+and ACTIVE offsets separately from the D1C attack selection.
 
 ## Modern Mirror of Dawn
 

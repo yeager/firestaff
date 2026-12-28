@@ -3951,7 +3951,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             view, draw->creatureType, x, z, draw->depthIndex);
                         const struct CreatureAIState_Compat *single =
                             (draw->creatureType == 21 || draw->creatureType == 14 ||
-                             draw->creatureType == 24 || centerPose) ?
+                             draw->creatureType == 24 || centerPose || m11_dm1_pc34_close_mummy(
+                                 view, draw->creatureType, x, z, draw->depthIndex)) ?
                             m11_dm1_pc34_single_active(view, thing, mapIndex, x, z) : NULL;
                         if (!single && centerPose && m11_dm1_pc34_front_only(draw->creatureType) &&
                             draw->sourceMapIndex == view->world.partyMapIndex) return 0;
@@ -4011,6 +4012,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             m11_dm1_pc34_golem_pose(&primitive, draw, sourceDepth);
                         } else if (single && draw->creatureType == DM1_CREATURE_PAIN_RAT) {
                             m11_dm1_pc34_pain_rat_pose(&primitive, draw);
+                        } else if (single && draw->creatureType == DM1_CREATURE_MUMMY) {
+                            m11_dm1_pc34_mummy_pose(&primitive, draw);
                         } else if (draw->creatureType == DM1_CREATURE_COUATL) {
                             m11_dm1_pc34_couatl_pose(&primitive, draw);
                         } else if (draw->creatureType == 19) {

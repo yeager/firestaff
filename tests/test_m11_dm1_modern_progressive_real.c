@@ -4071,7 +4071,7 @@ static int torch_sidestep_check(M11_GameViewState *s,uint8_t *indexed,int west)
         M11_GameView_GetDm1FloorItemHostPresentationReceipt(&weapon);
         if(s->world.party.mapX!=(west?7:5) || s->world.party.mapY ||
            s->world.party.direction!=(west?3:1) ||
-           !r.valid || r.groupThing!=0x10a9 || r.graphicsId!=(profile?614:613) ||
+           !r.valid || r.groupThing!=0x10a9 || r.graphicsId!=(profile?614:tick==499?616:613) ||
            r.sourceMapX!=6 || r.sourceMapY || r.mirrored!=(profile && !west) ||
            !weapon.valid || weapon.sourceThing!=0x1412 || weapon.graphicsId!=542 ||
            M11_GameView_GetDm1CreatureDrawCount()!=1 || M11_GameView_GetDm1FloorItemDrawCount()!=1 ||
@@ -4112,8 +4112,8 @@ static int torch_sidestep_check(M11_GameViewState *s,uint8_t *indexed,int west)
                 if(panel)floorRed+=p[0];
             }
         }
-        if(visible!=(profile?1635u:1880u) || cloth<1000 ||
-           weaponPixels!=(west?163u:(profile?240u:275u)) ||
+        if(visible!=(profile?1635u:tick==499?2076u:1880u) || cloth<1000 ||
+           weaponPixels!=(tick==499?(west?164u:278u):west?163u:profile?240u:275u) ||
            (west && profile && floorRed<80u*4*7*16))return 0;
         printf("PC34 sidestep west=%d tick=%u G%d cloth=%u weapon=%u floor=%u\n",
                west,tick,r.graphicsId,cloth,weaponPixels,floorRed/(4*7*16));
@@ -4123,7 +4123,7 @@ static int torch_sidestep_check(M11_GameViewState *s,uint8_t *indexed,int west)
 }
 
 /* Step into the first open door before the Mummy turns. D3C has a
- * Falchion stored behind G358. D2C has four visible floor objects. */
+ * Falchion stored behind G358. D2C draws four floor objects. */
 static int torch_threshold_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba)
 {
     static uint8_t owner[224*136],actor[224*136],items[224*136],wall[224*136*4];
@@ -4150,13 +4150,13 @@ static int torch_threshold_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *
         M11_Dm1CreatureHostPresentationReceipt r={0};
         M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
         if(s->world.party.mapX!=6 || s->world.party.mapY!=1 || s->world.party.direction!=2 ||
-           !r.valid || r.graphicsId!=(rear?823:613) || r.groupThing!=0x10a9 ||
+           !r.valid || r.graphicsId!=(rear?823:tick==447?616:613) || r.groupThing!=0x10a9 ||
            M11_GameView_GetDm1CreatureDrawCount()!=1 || M11_GameView_GetDm1FloorItemDrawCount()!=4 ||
            !M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)) ||
            !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,actor,sizeof(actor)) ||
            !M11_GameView_CopyDm1ModernProgressiveItemOwners(s,items,sizeof(items)) ||
            !M11_GameView_CopyDm1ModernWallOrnamentsRgba(s,wall,sizeof(wall),&ornaments) ||
-           ornaments!=(rear?13u:5u))return 0;
+           ornaments!=(rear?13u:tick==447?6u:5u))return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         int before=presentSuccess;
 #endif
@@ -4224,12 +4224,14 @@ static int torch_threshold_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *
                tick,r.graphicsId,cloth,counts[0],covered,counts[1],counts[2],counts[3],counts[4],
                s->world.party.champions[0].hp.current);
         /* Under cellar lighting G823's back is mostly in shadow.
-         * CPU/GL see 135/136 warm cloth samples at T417. */
-        if(visible!=(rear?747u:1880u) || (rear ? cloth<115 || cloth>155 : cloth<1000) ||
+         * At T417 only the brightest folds count as warm cloth. */
+        /* At T447 G616 hides the first drop completely. */
+        if(visible!=(rear?747u:tick==447?2076u:1880u) || (rear ? cloth<115 || cloth>155 : cloth<1000) ||
            (rear ? (covered<155 || covered>175) : tick==427 ? (covered<7 || covered>17) :
-                                                             (covered<20 || covered>30)) ||
-           counts[0]!=ornaments || counts[1]!=(rear?6u:4u) || counts[2]!=10 || counts[3]!=26 ||
-           counts[4]!=(rear?42u:39u))return 0;
+                                                             (covered<46 || covered>55)) ||
+           counts[0]!=ornaments || counts[1]!=(rear?6u:tick==447?0u:4u) ||
+           counts[2]!=(tick==447?5u:10u) || counts[3]!=(tick==447?9u:26u) ||
+           counts[4]!=(rear?42u:tick==447?15u:39u))return 0;
         if(!rear)continue;
         for(int foot=0;foot<2;foot++){
             int sole=0,gap=0;
@@ -4402,7 +4404,7 @@ static int torch_combat_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
     static const struct { unsigned tick; int graphic,light,click; } poses[]={
         {415,822,100,0},{427,819,100,0},{435,819,0,1},{439,819,100,1},
         {446,613,100,0},{447,613,100,0},{448,613,100,0},
-        {460,613,0,1},{464,613,100,1},{480,613,100,0}
+        {460,613,0,1},{464,616,100,1},{480,616,100,0}
     };
     int left=M11_DM1_MOUSE_MASK_LEFT;
     if(!torch_approach(s,indexed))return 0;
@@ -4425,6 +4427,8 @@ static int torch_combat_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
         M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
         if(!r.valid || r.graphicsId!=poses[n].graphic || r.groupThing!=0x10a9 ||
            r.mirrored!=(r.graphicsId==819) || r.sourceMapX!=6 || r.sourceMapY!=r.depthIndex+1)return 0;
+        if(r.graphicsId==616 && (s->attackCueTimer || r.destinationX!=80 || r.destinationY!=61 ||
+           r.destinationW!=64 || r.destinationH!=83))return 0;
         if(n==0){
             static uint8_t owners[224*136];
             uint64_t creatures=0,items=0;
@@ -4464,6 +4468,7 @@ static int torch_combat_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
             if(presentSuccess!=before+1 || observedMummyMirror!=r.mirrored ||
+               observedMummyAttack!=(r.graphicsId==616) ||
                (poses[n].click&&!observedCut))return 0;
             /* The D2 to D1 step cuts pose velocity once. Preserve
              * animation within D1 through the former T447 probe. */

@@ -1,4 +1,5 @@
 # Unreleased development notes
+- DM1 PC 3.4 shows a lone Mummy striking directly ahead even when the attack cue has expired. Modern preserves the visible floor items behind it.
 - DM1 Modern focuses on the posed eyes of Giant Wasps, Vexirks, Trolins, Demons and the three Lords when visible. All depth-of-field targets use the same visibility and framing rules.
 - DM1 PC 3.4 keeps the FUSE sequence visible until the ending begins. Modern shows the Grey Lord in 3D once the fluxcages disappear.
 - DM1 PC 3.4 positions and scales lone Couatls directly ahead using their active offsets. Modern keeps the open jaw in frame as the party backs away.
