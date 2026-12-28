@@ -25915,6 +25915,83 @@ done:
  * the host panel. No game media is written. */
 /* Original F31E mirror data supplies the champion state. The panel and
  * candidate selections are controlled here to isolate F0331 ownership. */
+static int test_original_f0300_slot_redraw(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile *p = calloc(1, sizeof(*p));
+    uint8_t bytes[32684];
+    unsigned checksum = 0;
+    uint16_t items[3] = {THING_NONE, THING_NONE, THING_NONE};
+    int ok = 0, initialized = 0;
+    FILE *source = fopen(path, "rb");
+    if (!source) { free(p); return 77; }
+    if (!p || fseek(source, 10092, SEEK_SET) ||
+        fread(bytes, 1, sizeof(bytes), source) != sizeof(bytes)) {
+        fclose(source); free(p); return 1;
+    }
+    fclose(source);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    csb_v1_runtime_init(p, NULL);
+    initialized = 1;
+    p->dungeon_handle = &d;
+    p->variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p->party_state_valid = 1;
+    p->party_state.ChampionCount = 2;
+    p->csbwin_inventory_champion_ordinal = 1;
+    for (int i = 0; i < 2; ++i)
+        for (int slot = 0; slot < CSB_V1_SLOT_COUNT; ++slot)
+            p->party_state.Champions[i].Slots[slot] = THING_NONE;
+    /* Select actual F31E records by their decoded F0033 icons. */
+    for (int type = THING_TYPE_SCROLL; type <= THING_TYPE_JUNK; ++type) {
+        for (int index = 0; index < d.thing_type_counts[type]; ++index) {
+            uint16_t thing = (uint16_t)((type << 10) | index);
+            const uint8_t *record = csb_v1_dungeon_get_thing_record(
+                &d, thing, NULL, NULL, NULL);
+            if (!record || test_read_le16(record, 0) == THING_NONE) continue;
+            int icon = csb_v1_runtime_object_icon_index(p, thing);
+            if (icon == 144) items[0] = thing;
+            else if (icon == 30 || icon == 31) items[1] = thing;
+            else if (type == THING_TYPE_JUNK && icon >= 0) items[2] = thing;
+        }
+    }
+    if (items[0] == THING_NONE || items[1] == THING_NONE ||
+        items[2] == THING_NONE) goto done;
+    for (int item = 0; item < 3; ++item) {
+        CSB_V1_Champion *c = &p->party_state.Champions[0];
+        unsigned expected = 0x4000u |
+            (item < 2 ? CSB_V1_CHAMPION_ATTRIBUTE_PANEL : 0u);
+        c->Attributes = 0;
+        if (!csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+                p, 0, CSB_V1_SLOT_ACTION_HAND, items[item]) ||
+            (c->Attributes & 0x4800u) != expected) goto done;
+        c->Attributes = 0;
+        if (!csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+                p, 0, CSB_V1_SLOT_ACTION_HAND, THING_NONE) ||
+            (c->Attributes & 0x4800u) != expected) goto done;
+    }
+    p->party_state.Champions[0].Attributes = 0;
+    p->party_state.Champions[1].Attributes = 0;
+    if (!csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+            p, 0, CSB_V1_SLOT_READY_HAND, items[1]) ||
+        (p->party_state.Champions[0].Attributes & 0x4800u) != 0x4000u ||
+        !csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+            p, 1, CSB_V1_SLOT_ACTION_HAND, items[0]) ||
+        (p->party_state.Champions[1].Attributes & 0x4800u)) goto done;
+    ok = 1;
+done:
+    if (initialized) { p->dungeon_handle = NULL; csb_v1_runtime_cleanup(p); }
+    csb_v1_dungeon_free(&d);
+    free(p);
+    printf("F0300/F0301 original selected slot redraw ownership: %s\n",
+           ok ? "PASS" : "FAIL");
+    return ok ? 0 : 1;
+}
+
 static int test_original_f0331_panel(const char *path)
 {
     CSB_V1_DungeonData d = {0};
@@ -28693,6 +28770,8 @@ int main(int argc, char **argv)
         return test_original_f0217_door(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0349-floor-food") == 0)
         return test_original_f0349_floor_food(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0300-slot-redraw") == 0)
+        return test_original_f0300_slot_redraw(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0331-panel") == 0)
         return test_original_f0331_panel(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0368-candidate") == 0)

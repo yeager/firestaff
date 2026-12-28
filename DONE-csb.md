@@ -18770,3 +18770,15 @@ exact byte comparison succeeds. Changed vertices receive a fresh digest.
 The F31E/J Modern GL temporal, camera and actor motion probes and the wide
 GL probes passed with software GL. The digest change has no separate
 end-to-end timing measurement.
+## CSB F0300/F0301 selected inventory redraw
+
+CHAMPION.C F0300/F0301 mark the selected inventory's viewport on
+slot changes. An action-hand chest or scroll also marks the panel.
+The CSB slot setter now publishes these flags for the selected champion
+on removal and addition. Other champions retain their own display state.
+
+The focused F31E MINI.DAT test selects allocated chest, scroll and
+ordinary junk records and exercises both directions in a controlled party.
+It checks selected and unselected owners and a scroll in the ready hand.
+The previous setter fails the test. This verifies redraw ownership flags
+and slot transitions, not the complete SDL panel raster or natural input.

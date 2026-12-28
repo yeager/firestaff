@@ -20458,6 +20458,15 @@ int csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
         csb_v1_runtime_object_modifiers_pc34(profile, c, slot, item, factor);
         c->Load = (uint16_t)(c->Load + factor * weight);
         c->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
+        /* CHAMPION.C F0300/F0301 mark G0423's viewport after a slot
+         * change. An action-hand chest or scroll also changes F0347's
+         * panel content. Other champions do not own that display. */
+        if (profile->csbwin_inventory_champion_ordinal == champion_index + 1) {
+            c->Attributes |= 0x4000u; /* MASK0x4000_VIEWPORT */
+            if (slot == CSB_V1_SLOT_ACTION_HAND &&
+                (icon == 144 || (icon >= 30 && icon <= 31)))
+                c->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_PANEL;
+        }
         if (slot == CSB_V1_SLOT_ACTION_HAND) {
             c->Attributes |= 0x8000u;
             /* CHAMPION.C F0300/F0301 call F0388 when the changed
