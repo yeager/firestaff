@@ -807,6 +807,74 @@ fail:
     return 0;
 }
 
+int nexus_v1_title_swtchr_start_finish(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint8_t frame[8], uint16_t status_word, Nexus_V1_SwtchrInvoke invoke,
+    void *context, uint32_t *return_address)
+{
+    uint8_t *high, *low, staged_frame[8];
+    uint32_t count, index, value, irq;
+    if (!invoke || !return_address || high_size != 0x100000u || low_size != 0x100000u ||
+        source_size != 38640u || !angle_separate(source, source_size, high_ram, high_size) ||
+        !angle_separate(source, source_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        !angle_separate(frame, 8, high_ram, high_size) ||
+        !angle_separate(frame, 8, low_ram, low_size) ||
+        !angle_separate(frame, 8, source, source_size) ||
+        !angle_separate(return_address, sizeof(*return_address), frame, 8) ||
+        !angle_separate(return_address, sizeof(*return_address), high_ram, high_size) ||
+        !angle_separate(return_address, sizeof(*return_address), low_ram, low_size) ||
+        !angle_separate(return_address, sizeof(*return_address), source, source_size) ||
+        memcmp(low_ram + 0xbe, source + 0xae, 0x24)) return 0;
+    high = malloc(high_size);
+    low = malloc(low_size);
+    if (!high || !low) goto fail;
+    memcpy(high, high_ram, high_size);
+    memcpy(low, low_ram, low_size);
+    memcpy(staged_frame, frame, 8);
+    count = angle_long(staged_frame);
+    index = angle_long(staged_frame + 4) - 1u;
+    if (index) {
+        index <<= 10;
+        /* 00203C34 with a null record tail-calls the status service. */
+        if (!nexus_v1_title_swtchr_status(source, source_size, high, high_size, low,
+                low_size, UINT32_C(0xfffffff5), invoke, context, &value)) goto fail;
+        if (value != index) goto error;
+        angle_put_long(low + 0x32dc, index + UINT32_C(0x06010000));
+    }
+    if (count) {
+        if (!nexus_v1_title_swtchr_irq_check(source, source_size, high, high_size, low,
+                low_size, status_word, invoke, context, &irq) ||
+            !nexus_v1_title_swtchr_status(source, source_size, high, high_size, low,
+                low_size, UINT32_C(0xfffffff5), invoke, context, &value)) goto fail;
+        if ((value ^ UINT32_C(0x80000000)) < (count ^ UINT32_C(0x80000000))) goto error;
+        /* Bound the source and destination bus spans before the byte loop. */
+        if (count > low_size - 0x2ad4u || count > high_size - 0x10000u) goto fail;
+        angle_put_long(low + 0x32dc, angle_long(low + 0x32dc) + count);
+        memcpy(high + 0x10000, low + 0x2ad4, count);
+        angle_put_long(staged_frame, UINT32_MAX);
+    }
+    goto finish;
+error:
+    if (!nexus_v1_title_swtchr_irq_check(source, source_size, high, high_size, low,
+            low_size, status_word, invoke, context, &irq)) goto fail;
+    angle_put_long(low + 0x32d4, UINT32_C(0xfffffffd));
+finish:
+    if (!nexus_v1_title_swtchr_status(source, source_size, high, high_size, low,
+            low_size, 0, invoke, context, &value)) goto fail;
+    memcpy(high_ram, high, high_size);
+    memcpy(low_ram, low, low_size);
+    memcpy(frame, staged_frame, 8);
+    *return_address = 0x002032d4u;
+    free(high);
+    free(low);
+    return 1;
+fail:
+    free(high);
+    free(low);
+    return 0;
+}
+
 int nexus_v1_title_swtchr_slot_dispatch(const uint8_t *source, size_t source_size,
     const uint8_t *low_ram, size_t low_size, uint32_t index, uint32_t *target)
 {

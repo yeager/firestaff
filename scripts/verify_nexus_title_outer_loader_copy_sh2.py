@@ -315,6 +315,53 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
         else:
             super().write(address, size, value)
 
+    def finish_start(self, frame, status_word):
+        self.r[12], self.r[14] = 0x06010000, 0
+        self.stack[0x80:0x88] = frame
+        pc = 0x002000be
+        for _ in range(100000):
+            if pc == 0x00200186:
+                return bytes(self.stack[0x80:0x88]), self.r[0]
+            op = self.read(pc, 2)
+            n = (op >> 8) & 15
+            if op & 0xf0ff == 0x4010:  # DT
+                self.r[n] = (self.r[n] - 1) & 0xffffffff
+                self.t = self.r[n] == 0
+                pc += 2
+            elif op & 0xf0ff == 0x4018:  # SHLL8
+                self.r[n] = (self.r[n] << 8) & 0xffffffff
+                pc += 2
+            elif op & 0xf00f == 0x3003:
+                self.t = signed(self.r[n], 32) >= signed(self.r[(op >> 4) & 15], 32)
+                pc += 2
+            elif op >> 8 in (0x89, 0x8b):
+                taken = self.t if op >> 8 == 0x89 else not self.t
+                pc = pc + 4 + signed(op & 255, 8)*2 if taken else pc + 2
+            elif op >> 12 == 10:
+                target = pc + 4 + signed(op & 4095, 12)*2
+                self.plain(pc + 2)
+                pc = target
+            elif op >> 12 == 11 or op & 0xf0ff == 0x400b:
+                target = (pc + 4 + signed(op & 4095, 12)*2 if op >> 12 == 11
+                          else self.r[n])
+                self.plain(pc + 2)
+                if target == 0x002001e6:
+                    nested = SwtchrIrqMachine(self.low, self.high, status_word)
+                    self.r[0] = nested.check(0)
+                elif target in (0x00203c34, 0x00203904):
+                    if self.r[4]:
+                        raise ValueError("Expected null SWTCHR record")
+                    nested = SwtchrStatusMachine(self.low, self.high)
+                    self.r[0] = nested.check_status(0xfffffff5 if target == 0x00203c34 else 0)
+                else:
+                    raise ValueError(f"Unexpected SWTCHR continuation call {target:x}")
+                self.low, self.high = nested.low, nested.high
+                self.calls.extend(nested.calls)
+                pc += 4
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR start continuation budget exceeded")
     def null_initialize(self):
         self.r[4], self.pr = 0, 0xffffffff
         pc = 0x00203aa6
@@ -1670,6 +1717,10 @@ def main():
             '__attribute__((visibility("default"))) int swtchr_null(const uint8_t *s,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,Nexus_V1_SwtchrInvoke cb,void *ctx,uint32_t *r) {'
             'return nexus_v1_title_swtchr_null_initialize(s,n,h,hs,l,ls,cb,ctx,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_finish_start(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint8_t *frame,uint16_t status,'
+            'Nexus_V1_SwtchrInvoke cb,void *ctx,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_start_finish(s,n,h,hs,l,ls,frame,status,cb,ctx,r); }\n'
             '__attribute__((visibility("default"))) int boot_header(const uint8_t *s,size_t n,'
             'uint8_t *l,size_t z) { return nexus_v1_title_low_boot_header(s,n,l,z); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
@@ -3631,6 +3682,35 @@ def main():
                     elif ok or bytes(ram) != seed or bytes(hr) != high_seed or result.value != 0xabcdef01:
                         raise ValueError("SWTCHR null initialization published rejected state")
             print("PASS: SWTCHR null initialization against retail SH-2")
+            finish_start = lib.swtchr_finish_start
+            finish_start.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_uint16, invoke_type,
+                ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+            for state in (0, 0xfffffff0):
+                for count, index in ((0, 1), (1, 1), (7, 1), (0, 0), (0, 2), (5, 2)):
+                    seed = bytearray(before)
+                    seed[0x10:0x10+len(swtchr)] = swtchr
+                    for off, value in ((0x961c, 0x00280000), (0x963c, state), (0x800b8, 0)):
+                        seed[off:off+4] = value.to_bytes(4, "big")
+                    frame = count.to_bytes(4, "big") + index.to_bytes(4, "big")
+                    machine = SwtchrStatusMachine(seed, high_seed)
+                    expected_frame, address = machine.finish_start(frame, 0)
+                    ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                    hr = (ctypes.c_ubyte * len(high_seed)).from_buffer_copy(high_seed)
+                    fr = (ctypes.c_ubyte * 8).from_buffer_copy(frame)
+                    calls = []
+                    @invoke_type
+                    def finish_call(_ctx, event, _lp, result):
+                        calls.append(event.contents.target)
+                        result[0] = 0
+                        return 1
+                    result = ctypes.c_uint32()
+                    if (not finish_start(swtchr, len(swtchr), hr, len(hr), ram, len(ram), fr, 0,
+                            finish_call, None, ctypes.byref(result)) or result.value != address or
+                        bytes(fr) != expected_frame or bytes(ram) != machine.low or
+                        bytes(hr) != machine.high or calls):
+                        raise ValueError(f"SWTCHR start continuation differs: {state:x}, {count}, {index}")
+            print("PASS: SWTCHR start continuation stack and error paths against retail SH-2")
         if args.boot:
             boot = args.boot.read_bytes()
             if hashlib.sha256(boot).hexdigest() != "8a026f155af27cfd43a33b29f7da5b75ee7b09b2c4f016fc3be1ebb4787d20b6":

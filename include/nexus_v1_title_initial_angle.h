@@ -170,6 +170,14 @@ int nexus_v1_title_swtchr_null_initialize(const uint8_t *source, size_t source_s
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     Nexus_V1_SwtchrInvoke invoke, void *context, uint32_t *result);
 
+/* Continue after the third interrupt check at 002000BA. Frame contains the
+ * two big-endian stack words at R15 and R15+4. They are preserved or updated
+ * as the source uses them. The destination owner is 06010000. */
+int nexus_v1_title_swtchr_start_finish(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint8_t frame[8], uint16_t status_word, Nexus_V1_SwtchrInvoke invoke,
+    void *context, uint32_t *return_address);
+
 /* Resolve the 00207BA0 slot dispatch to its source handler. */
 int nexus_v1_title_swtchr_slot_dispatch(const uint8_t *source, size_t source_size,
     const uint8_t *low_ram, size_t low_size, uint32_t index, uint32_t *target);

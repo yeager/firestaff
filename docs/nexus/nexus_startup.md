@@ -6816,3 +6816,11 @@ On the normal path the record result is discarded and the interrupt result
 becomes R4 at 00203AA6. The null-record initializer executes the two status
 updates at 00203AB6 and 00203AF2. Its verifier compares the resulting RAM,
 status and callback order with retail SH-2 execution, including rollback.
+
+`nexus_v1_title_swtchr_start_finish` continues from the third interrupt
+check through the return at 00200186. The caller supplies the two source
+stack words. The helper applies the source counter and address updates,
+checks the mapped copy spans and returns the address of the status word.
+The verifier executes the retail continuation with explicit stack values
+and compares both RAM banks, the frame and return address. The later boot
+handoff still needs the actual runtime stack and device services.
