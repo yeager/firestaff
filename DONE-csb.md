@@ -11187,6 +11187,37 @@ the frame byte for byte. The English GPU capture was visually
 inspected. This verifies isolated presentation, not a live Grey Lord
 encounter or matched emulator parity.
 
+## CSB Modern Giant Scorpion G585 side profile
+
+ReDMCSB `DUNVIEW.C` G0219:1627 and F0115:5321-5324,5465-5468
+with `DUNGEON.C` G0243:673 select the side before the attack and
+reflect it at delta one. Both F31 editions decode the same 105 by 84
+G585 frame with indexed FNV-1a `2d6b4c94`. CSB reuses the shared
+Bob guard pose and adjusts its walking legs, paired fingers, six tail
+plates, venom bulb and sting. Regenerate the transforms from
+`scorpion_profile.pipe` with `python3 tools/csb_models/export_scorpion_profile.py`.
+
+A second export matched byte for byte. A local strict Bob check posed
+all 34 vertex ranges of the shared guard mesh. After fitting the square,
+the GCC and Clang positions agreed with Bob to within 0.00002 native
+units. The 2,860 vertices and 5,444 triangles form 69 closed components
+with no boundary or nonmanifold edges. The front, rear and strike packets
+were byte-identical to their previous versions.
+
+Unlit silhouette intersection over union including the painted shadow
+rose from 3013/4914 to 3694/4365. The top 18 rows now cover 602 of 635
+source samples. Coverage of the venom bulb region rose from 41 to 100
+of 107. Both palette index sets were `ea39`. The shape, lighting and
+individual color placements remain approximations.
+
+The shared geometry and F31 scene checks passed. Default and software
+GL probes on F31E and F31J restored the original Rockpile frame exactly.
+In both editions, the MINI map 4 views east from (0,20) and west from
+(18,4) changed. The front and rear from (1,19) and (1,21) stayed the
+same. Setting the attack bit on group `1072` changed only the front.
+Both close side views still crop parts of the creature at the edge of
+the frame.
+
 ## CSB Modern Giant Scorpion poses and shell
 
 F31E/J G584..587 decode to 100×84, 105×84, 104×70 and 110×83

@@ -8,6 +8,7 @@
 #include "csb_v22_muncher.inc"
 #include "csb_v22_rive_idle.inc"
 #include "csb_v22_rive_burst.inc"
+#include "csb_v22_scorpion_profile.inc"
 #include "csb_v22_slime_devil.inc"
 #include "csb_v22_viper_demon.inc"
 #include "csb_v22_vexirk_cast.inc"
@@ -277,6 +278,22 @@ static unsigned couatl_slot(const DM1ModernCreatureMesh *mesh, unsigned i,
     return index >= 2383 && index < 2623 ? 1 : 3;
 }
 
+/* ReDMCSB DUNVIEW.C G0219:1627, F0115:5321-5324,5465-5468 and
+ * DUNGEON.C G0243:673 select the same G585 profile for both sides.
+ * The viewport reflects it at delta one. In the shared Bob guard pose
+ * +Z points right. Keep the two open claws at their original depths. */
+static void scorpion_side_joint(DM1ModernCreatureVertex *v, unsigned j)
+{
+    const float *z = scorpion_profile[j].z, *y = scorpion_profile[j].y;
+    const float det = z[0]*y[1] - z[1]*y[0];
+    const float p = v->z, n = v->nz;
+    v->z = z[0]*p + z[1]*v->y + z[2];
+    v->y = y[0]*p + y[1]*v->y + y[2];
+    /* Inverse transpose of the joint transform. */
+    v->nz = (y[1]*n - y[0]*v->ny)/det;
+    v->ny = (z[0]*v->ny - z[1]*n)/det;
+}
+
 /* DUNVIEW.C G0219:1627 and M618 select F31E/J G584..587. The shared
  * 00-giant-scorpion.pipe rig has four pairs of legs starting at 947,
  * arms at 1689, pincers at 1873 and six tail plates at 2329.
@@ -286,41 +303,37 @@ static void scorpion_pose(DM1ModernCreatureMesh *mesh, int delta, int attack)
     const float px = 1.8f/84;
     const int side = delta == 3, rear = delta == 0;
     float left = INFINITY, right = -INFINITY, back = INFINITY, front = -INFINITY;
+    float top = side ? -INFINITY : 1.8f, bottom = side ? INFINITY : 0;
+    unsigned joint = 0;
     for (unsigned i = 0; i < mesh->vertexCount; ++i) {
         DM1ModernCreatureVertex *v = &mesh->vertices[i];
         float sx = 1, sy = 1, dx = 0, dy = 0, shear = 0;
-        if (i < 947) {
+        if (side) {
+            if (i == scorpion_profile[joint].end) ++joint;
+            scorpion_side_joint(v, joint);
+            top = fmaxf(top, v->y);
+            bottom = fminf(bottom, v->y);
+        } else if (i < 947) {
             sy = rear ? 1.22f : 1.1f;
-            if (side) {
-                v->y -= 0.13f*v->z;
-                v->nz += 0.13f*v->ny;
-            }
-            dy = attack || side ? 0 : 3;
+            dy = attack ? 0 : 3;
         } else if (i < 1689) {
             /* The knees behind the shield reach row 27 in G584.
              * Keep the tips of the walking legs on the floor. */
             sy = 1.19f;
-            if (!side && !rear) {
+            if (!rear) {
                 float t = fmaxf(0, fminf(1, 0.5f - 1.5f*v->z));
                 sy += 0.3f*t;
                 if (t > 0 && t < 1) v->nz += 0.45f*v->y*v->ny/sy;
             }
         } else if (i < 2329) {
-            /* G585 raises the pincers. G584 and G587 bring both
-             * opposing fingers inwards, crossing the lower shield. */
-            sy = side ? 1.59f : rear ? 1.48f : attack ? 0.84f : 0.87f;
-            dy = side ? 1 : rear ? 3 : attack ? 12 : 9;
-            if (side && v->x > 0) {
-                sy = 1.1f;
-                v->z += 3*px;
-            }
-            if (i >= 1873 && !side && !rear) {
+            /* G584 and G587 bring both opposing fingers inwards. */
+            sy = rear ? 1.48f : attack ? 0.84f : 0.87f;
+            dy = rear ? 3 : attack ? 12 : 9;
+            if (i >= 1873 && !rear) {
                 shear = v->x > 0 ? -0.55f : 0.55f;
                 dx = -shear * (attack ? 33 : 29);
                 sx = 1.08f;
             }
-        } else if (side) {
-            v->z += (i < 2725 ? 3 : 2)*px;
         } else {
             /* G586 shows a broader tail arch than G584. The G587
              * venom bulb leans right over the open mouth. */
@@ -340,11 +353,11 @@ static void scorpion_pose(DM1ModernCreatureMesh *mesh, int delta, int attack)
     /* DUNGEON.C G0243:673 gives C00 one full square. Keep the legs,
      * tail and both claw tips clear of neighboring walls. */
     const float sx = 0.98f/(right-left), sz = 0.98f/(front-back);
-    const float sy = (0.9f/82)*(attack ? 83 : rear ? 70 : 84)/1.8f;
+    const float sy = (0.9f/82)*(attack ? 83 : rear ? 70 : 84)/(top-bottom);
     for (unsigned i = 0; i < mesh->vertexCount; ++i) {
         DM1ModernCreatureVertex *v = &mesh->vertices[i];
         v->x = (v->x - (left+right)*0.5f)*sx;
-        v->y *= sy;
+        v->y = (v->y - bottom)*sy;
         v->z = (v->z - (back+front)*0.5f)*sz;
         v->nx /= sx;
         v->ny /= sy;

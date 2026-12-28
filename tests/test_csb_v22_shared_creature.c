@@ -111,6 +111,7 @@ int main(void)
                     const float unit = type == 23 ? 0.99f/97 : type == 13 ? 0.99f/96 : 0.9f/82;
                     float top = 0, bottom = 1, left = 0, right = 0;
                     int near_tip = 0, far_tip = 0, fin = 0;
+                    int upper_fixed = 0, upper_finger = 0, lower_fixed = 0, lower_finger = 0;
                     for (int i = 0; i < count; ++i) {
                         const float *v = vertices + i*8;
                         top = fmaxf(top, v[1]);
@@ -126,6 +127,14 @@ int main(void)
                         right = fmaxf(right, v[0]);
                         assert(fabsf(v[2]) <= 0.4901f);
                         if (type == 0) {
+                            if (direction & 1) {
+                                /* In G585 both pincers open, with the higher one nearer. */
+                                float x = 52.5f + v[0]*105/0.98f, row = 84 - v[1]/unit;
+                                upper_fixed += x > 92 && row < 23 && v[2] > 0.2f;
+                                upper_finger += x > 99 && row > 27 && row < 34 && v[2] > 0.2f;
+                                lower_fixed += x > 98 && row >= 47 && row < 52 && v[2] < -0.2f;
+                                lower_finger += x > 101 && row >= 54 && row < 60 && v[2] < -0.2f;
+                            }
                             assert((int)(v[3]*4) == (int)(vertices[(i-i%3)*8+3]*4));
                             continue;
                         }
@@ -134,6 +143,9 @@ int main(void)
                         assert(v[4] == vertices[(i-i%3)*8+4]);
                     }
                     assert(fabsf(top - unit*heights[pose]) < 0.0001f);
+                    if (type == 0 && (direction & 1))
+                        assert(upper_fixed > 80 && upper_finger > 75 &&
+                               lower_fixed > 80 && lower_finger > 100);
                     if (type == 13 && (direction & 1))
                         assert(near_tip > 100 && far_tip > 100 && fin > 30);
                     if (fitted) {

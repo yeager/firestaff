@@ -4228,9 +4228,11 @@ Current Modern checks use controlled substitutions.
 
 ## V2.2 live Giant Scorpion verification
 
-Check the moving legs, claw tips, sting and G0219 coordinate set 1
-against matched F31 emulator frames. Map 4 checks cover saved groups
-and a diagnostic attack. A naturally triggered attack remains open.
+Check the moving legs, open claws, sting and G0219 coordinate set 1
+against matched F31 emulator frames. Compare the framing near walls
+on MINI map 4. In the close views east from (0,20) and west from
+(18,4), the frame still cuts off parts of the profile. A naturally
+triggered attack remains open.
 
 Compare the MINI map 4 view north from (18,4) with a matching emulator
 frame. The closed D2C fake wall covers the D3C field, so the Modern
