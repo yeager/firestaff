@@ -9,7 +9,7 @@
 typedef struct M11_PQImage {
     SDL_GPUTexture *texture;
     SDL_GPUTransferBuffer *upload;
-    int w,h;
+    int w,h,pitch; /* Transfer row stride in pixels. */
 } M11_PQImage;
 
 typedef struct M11_PQDisplay {
@@ -121,12 +121,19 @@ static inline int m11_pq_switch(M11_PQDisplay *pq,SDL_Window *window,int vsync,i
                       SDL_GPU_TEXTUREFORMAT_R10G10B10A2_UNORM;
 }
 
+/* SDL 3.4.22 SDL_gpu_metal.m:1816 uses destination width for
+ * sourceBytesPerRow even when pixels_per_row is larger. Pack Metal
+ * rows tightly. Keep 256-byte alignment for D3D12 and Vulkan. */
+static inline int m11_pq_upload_pitch(const char *driver,int width)
+{
+    return driver && !strcmp(driver,"metal") ? width : ((width+63)&~63);
+}
+
 static inline int m11_pq_stage(M11_PQDisplay *pq,M11_PQImage *image,
                                const uint16_t *src,int w,int h)
 {
     if (!src || w<=0 || h<=0 || w>3840 || h>2400 || !pq->table.white) return 0;
     SDL_GPUDevice *device=pq->device;
-    int pitch=(w+63)&~63; /* D3D12 256-byte alignment */
     if (w!=image->w || h!=image->h) {
         m11_pq_release(device,image);
         SDL_GPUTextureCreateInfo texture={0};
@@ -139,7 +146,8 @@ static inline int m11_pq_stage(M11_PQDisplay *pq,M11_PQImage *image,
         image->texture=SDL_CreateGPUTexture(device,&texture);
         SDL_GPUTransferBufferCreateInfo upload={0};
         upload.usage=SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-        upload.size=pitch*h*4;
+        image->pitch=m11_pq_upload_pitch(SDL_GetGPUDeviceDriver(device),w);
+        upload.size=image->pitch*h*4;
         image->upload=SDL_CreateGPUTransferBuffer(device,&upload);
         if (!image->texture || !image->upload) {
             m11_pq_release(device,image);
@@ -150,14 +158,14 @@ static inline int m11_pq_stage(M11_PQDisplay *pq,M11_PQImage *image,
     }
     uint32_t *dst=SDL_MapGPUTransferBuffer(device,image->upload,true);
     if (!dst) return 0;
-    m11_pq_pack(&pq->table,src,dst,w,h,pitch);
+    m11_pq_pack(&pq->table,src,dst,w,h,image->pitch);
     SDL_UnmapGPUTransferBuffer(device,image->upload);
     return 1;
 }
 
 static inline void m11_pq_upload(SDL_GPUCopyPass *pass,const M11_PQImage *image)
 {
-    SDL_GPUTextureTransferInfo source={image->upload,0,(image->w+63u)&~63u,image->h};
+    SDL_GPUTextureTransferInfo source={image->upload,0,image->pitch,image->h};
     SDL_GPUTextureRegion region={image->texture,0,0,0,0,0,image->w,image->h,1};
     SDL_UploadToGPUTexture(pass,&source,&region,true);
 }

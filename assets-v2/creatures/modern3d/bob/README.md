@@ -665,6 +665,10 @@ the toes remain visible. CPU and GL produced identical creature masks
 for the five controlled poses at 896×544. The live fireball tick checks
 the indexed image separately from the isolated mesh views.
 
+The G665–G668 eyes use the posed normals of the two convex Bob lenses.
+A warmer outer edge shades into the yellow centre. The upper reflection
+is inferred. The separate dark slits, sockets and silhouette are unchanged.
+
 In PC34 G668, rows 48–56 show a pair of light grey bands (index 2)
 converging around a groove (indices 12 and 1). The tongue uses its
 open-jaw Bob X and Y coordinates for the whole motion. The distance
