@@ -934,6 +934,65 @@ int main(void)
     for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[horn_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[2*64+3] < detail[3] && detail[3] < detail[6*64+3]);
+    assert(!csb_v22_wand_build(front, 1, &n));
+    assert(csb_v22_wand_build(front, capacity, &n) && n == 5748);
+    assert(!csb_v22_wand_build(front, (size_t)n*8u-1, &n));
+    unsigned wand_parts = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        float column = 10.5f + v[0]*82/0.9f;
+        float radius = fabsf(v[2])*82/0.9f;
+        assert(column > -0.5f && column < 21.5f && radius < 0.8f);
+        unsigned band = (unsigned)(4*v[3]);
+        if (column < 0 && band == 0) wand_parts |= 1u;
+        if (column > 21 && band == 0) wand_parts |= 2u;
+        if (column > 7 && column < 10 && band == 1) wand_parts |= 4u;
+        if (band == 2 && radius > 0.65f) {
+            if (column > 5 && column < 7) wand_parts |= 8u;
+            if (column > 10 && column < 14) wand_parts |= 16u;
+        }
+    }
+    assert(wand_parts == 31);
+    assert(!csb_v22_wand_textures(palette, color, detail, 1));
+    assert(csb_v22_wand_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    const int wand_indices[] = {0,0,3,3,5,5,3,3};
+    for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
+        assert(color[i*64+c] == (uint8_t)(palette[wand_indices[i]][c]*255.0f/63.0f+0.5f));
+    assert(detail[3] < detail[4*64+3] && detail[4*64+3] < detail[2*64+3]);
+    assert(!csb_v22_ring_build(front, 1, &n));
+    assert(csb_v22_ring_build(front, capacity, &n) && n == 5160);
+    assert(!csb_v22_ring_build(front, (size_t)n*8u-1, &n));
+    unsigned ring_parts = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        float column = 2.5f + v[0]*82/0.9f;
+        float row = 1 + v[2]*82/0.9f;
+        assert(column > -0.7f && column < 5.5f && row > -0.5f && row < 2.5f);
+        unsigned band = (unsigned)(4*v[3]);
+        if (band == 0) {
+            assert(hypotf(column-3.23f, (row-1)/0.63f) > 1.29f);
+            if (column > 5) ring_parts |= 1u;
+        } else if (band == 1) {
+            assert(column < 2.5f);
+            ring_parts |= 2u;
+        } else {
+            assert(band == 2 && column < 1.2f && row < 1.3f);
+            if (v[1] > 0.019f) ring_parts |= 4u;
+        }
+    }
+    assert(ring_parts == 7);
+    assert(!csb_v22_ring_textures(palette, color, detail, 1));
+    assert(csb_v22_ring_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    const int ring_indices[] = {11,11,11,11,0,0,0,0};
+    for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
+        assert(color[i*64+c] == (uint8_t)(palette[ring_indices[i]][c]*255.0f/63.0f+0.5f));
+    assert(detail[4*64+3] < detail[3] && detail[3] < detail[2*64+3]);
     assert(!csb_v22_mace_build(front, 1, &n));
     assert(csb_v22_mace_build(front, capacity, &n) && n == 5916);
     assert(!csb_v22_mace_build(front, (size_t)n*8u-1, &n));

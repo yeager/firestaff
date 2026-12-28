@@ -951,6 +951,58 @@ int csb_v22_horn_textures(const uint8_t palette[16][3], uint8_t *color,
     return blade_palette(palette, color, detail, capacity, indices, roughness);
 }
 
+/* ReDMCSB DUNGEON.C G0237:139-140 maps Wand and Teowand (35/36)
+ * to aspect 31. DUNVIEW.C G0209:1455 adds 32 to M612 for G530.
+ * G0238:298-299 and F0142:1219-1226 keep this aspect in flight.
+ * F31E M564 entries 59 and 60 have distinct G043 inventory icons. */
+#include "csb_v22_wand_mesh.inc"
+
+int csb_v22_wand_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(wand_faces)/sizeof(wand_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i)
+        sword_triangle(vertices+i*24u, wand_points[wand_faces[i].a],
+                       wand_points[wand_faces[i].b],
+                       wand_points[wand_faces[i].c], wand_faces[i].material);
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_wand_textures(const uint8_t palette[16][3], uint8_t *color,
+                          uint8_t *detail, size_t capacity)
+{
+    static const int indices[8] = {0,0,3,3,5,5,3,3};
+    static const uint8_t roughness[8] = {87,87,155,155,104,104,155,155};
+    return blade_palette(palette, color, detail, capacity, indices, roughness);
+}
+
+/* ReDMCSB DUNGEON.C G0237:104-105 maps Eye of Time and Stormring
+ * (0/1) to aspect 38. DUNVIEW.C G0209:1462 adds 39 to M612 for G537.
+ * G0238:263-264 and F0142:1219-1226 keep this aspect in flight.
+ * F31E M564 entries 16 and 18 have distinct G042 inventory icons. */
+#include "csb_v22_ring_mesh.inc"
+
+int csb_v22_ring_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(ring_faces)/sizeof(ring_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i)
+        sword_triangle(vertices+i*24u, ring_points[ring_faces[i].a],
+                       ring_points[ring_faces[i].b],
+                       ring_points[ring_faces[i].c], ring_faces[i].material);
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_ring_textures(const uint8_t palette[16][3], uint8_t *color,
+                          uint8_t *detail, size_t capacity)
+{
+    static const int indices[8] = {11,11,11,11,0,0,0,0};
+    static const uint8_t roughness[8] = {83,83,115,115,44,44,44,44};
+    return blade_palette(palette, color, detail, capacity, indices, roughness);
+}
+
 /* Bob-authored geometry follows F31 bitmap 532. The editable source and
  * deterministic export live in tools/csb_models. */
 #include "csb_v22_morningstar_mesh.inc"

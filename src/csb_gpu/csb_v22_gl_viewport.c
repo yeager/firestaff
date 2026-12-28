@@ -136,7 +136,8 @@ typedef struct CSB_V22_ViewportMaterialCacheEntry {
 
 enum {
     FIXED_ROCK, FIXED_STICK, FIXED_FLAMITT, FIXED_MACE, FIXED_VORPAL,
-    FIXED_SERPENT_STAFF, FIXED_SCEPTRE, FIXED_DRAGON_SPIT, FIXED_HORN,
+    FIXED_SERPENT_STAFF, FIXED_SCEPTRE, FIXED_DRAGON_SPIT, FIXED_HORN, FIXED_WAND,
+    FIXED_RING,
     FIXED_WEAPON_COUNT, FIRST_FIXED_WEAPON = 10,
     CSB_WEAPON_MODELS = FIRST_FIXED_WEAPON + FIXED_WEAPON_COUNT
 };
@@ -1689,6 +1690,8 @@ static int fixed_weapon_kind(int type, int subtype, int graphic)
     if (subtype == 42 && graphic == 529) return FIXED_SCEPTRE;
     if (subtype == 41 && graphic == 531) return FIXED_DRAGON_SPIT;
     if (subtype == 43 && graphic == 564) return FIXED_HORN;
+    if ((subtype == 35 || subtype == 36) && graphic == 530) return FIXED_WAND;
+    if ((subtype == 0 || subtype == 1) && graphic == 537) return FIXED_RING;
     return -1;
 }
 
@@ -1699,20 +1702,22 @@ static int prepare_fixed_weapon(CSB_V22_GLViewportState *state, int kind, int fl
     static int (*const builds[])(float *, size_t, int *) = {
         csb_v22_rock_build, csb_v22_stick_build, csb_v22_flamitt_build,
         csb_v22_mace_build, csb_v22_vorpal_blade_build, csb_v22_serpent_staff_build,
-        csb_v22_sceptre_build, csb_v22_dragon_spit_build, csb_v22_horn_build
+        csb_v22_sceptre_build, csb_v22_dragon_spit_build, csb_v22_horn_build,
+        csb_v22_wand_build, csb_v22_ring_build
     };
     static int (*const textures[])(const uint8_t [16][3], uint8_t *, uint8_t *, size_t) = {
         csb_v22_stone_club_textures, csb_v22_wood_club_textures,
         csb_v22_flamitt_textures, csb_v22_mace_textures, csb_v22_vorpal_blade_textures,
         csb_v22_serpent_staff_textures, csb_v22_sceptre_textures, csb_v22_dragon_spit_textures,
-        csb_v22_horn_textures
+        csb_v22_horn_textures, csb_v22_wand_textures, csb_v22_ring_textures
     };
     static const uint32_t shapes[] = {
         UINT32_C(0x524f434b), UINT32_C(0x5354494b), UINT32_C(0x464c414d),
         UINT32_C(0x4d414345), UINT32_C(0x564f5250), UINT32_C(0x53525054),
-        UINT32_C(0x4c594620), UINT32_C(0x44535054), UINT32_C(0x484f524e)
+        UINT32_C(0x4c594620), UINT32_C(0x44535054), UINT32_C(0x484f524e),
+        UINT32_C(0x57414e44), UINT32_C(0x52494e46)
     };
-    static const unsigned metal[] = {0, 0, 0, 6, 14, 6, 3, 3, 0};
+    static const unsigned metal[] = {0, 0, 0, 6, 14, 6, 3, 3, 0, 0, 3};
     _Static_assert(FIXED_WEAPON_COUNT == sizeof(metal)/sizeof(metal[0]) &&
                    FIXED_WEAPON_COUNT == sizeof(builds)/sizeof(builds[0]) &&
                    FIXED_WEAPON_COUNT == sizeof(textures)/sizeof(textures[0]) &&
@@ -3069,7 +3074,8 @@ static int prepare_scene_actors(
                  * aspects. Only use metadata after F0142 resolved it. */
                 if (kind == FIXED_MACE || kind == FIXED_VORPAL ||
                     kind == FIXED_SERPENT_STAFF || kind == FIXED_SCEPTRE ||
-                    kind == FIXED_DRAGON_SPIT || kind == FIXED_HORN) {
+                    kind == FIXED_DRAGON_SPIT || kind == FIXED_HORN ||
+                    kind == FIXED_WAND || kind == FIXED_RING) {
                     if (!prepare_fixed_weapon(state, kind, 1, actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count])) return -1;
                     draws[count].actor_key =

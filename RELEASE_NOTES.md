@@ -1,4 +1,6 @@
 # Unreleased development notes
+- CSB Modern adds a sculpted shared ring for the Eye of Time and Stormring.
+- CSB Modern shares a sculpted model between the Wand and Teowand.
 - CSB requests both sounds for bounded two-hop creature teleporter routes.
 - CSB Modern renders the sculpted Horn of Fear on the floor and in flight.
 - CSB Modern checks creature visibility before selecting depth-of-field focus.

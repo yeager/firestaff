@@ -21784,7 +21784,7 @@ static void test_csb_f0225_two_teleporters(void)
         seed_test_active_group_target(&p, 0x1000, 1, 1, 0, 1, 1);
         p.active_group_state[0].cells = mode & 1 ? 0xa2 : 0xff;
         memcpy(before, raw, sizeof(before));
-        if (mode < 256) {
+        if (mode < 256 || mode == 260) {
             int second = (mode >> 2) & 3;
             int first = mode & 3;
             int direction = (mode & 32) ? second :
@@ -24344,7 +24344,7 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
             p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); goto fail_current;
         }
     }
-    if (probe_mode >= 17 && probe_mode <= 545) {
+    if (probe_mode >= 17 && probe_mode <= 546) {
         /* CSB's original dungeon has no C01 records. Append a controlled
          * C01 to the in-memory dungeon and retain the original C04. */
         int old_size = d.raw_size;
@@ -24407,6 +24407,8 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                 ok = csb_dungeon_move_thing_between_levels_default(
                     0x0401, level, tx, ty, level, tx + 1, ty) == 0;
                 raw[d.level_offsets[level] + (tx + 1) * d.level_heights[level] + ty] = 0xb8;
+                if (probe_mode == 546)
+                    raw[d.level_offsets[level] + final_x * d.level_heights[level] + final_y] = 0x48;
             }
             if (ok && probe_mode >= 210 && probe_mode < 226) {
                 int sl = -1, sx = -1, sy = -1, kind, size;
@@ -24468,7 +24470,7 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                 ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
                 ev.map_time = DM1_MAP_TIME_MAKE(level, 110);
                 ev.b_mapX = (uint8_t)(tx - 1); ev.b_mapY = (uint8_t)ty;
-                int variant = probe_mode >= 290 ? probe_mode - 290 : probe_mode - 226;
+                int variant = probe_mode == 546 ? 0 : probe_mode >= 290 ? probe_mode - 290 : probe_mode - 226;
                 int result = csb_v1_runtime_add_timeline_event(&p, &ev) >= 0 ? csb_v1_runtime_fuse_pc34(&p, 0) : -9;
                 ok = result == 1 &&
                     csb_v1_dungeon_get_first_thing(&d, level, tx, ty) == 0x0400 &&

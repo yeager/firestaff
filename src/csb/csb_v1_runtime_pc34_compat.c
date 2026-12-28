@@ -45433,7 +45433,9 @@ static int csb_v1_runtime_f0225_teleporter(
                 (sw & 0x9000u));
             target_x = sw & 31u; target_y = (sw >> 5) & 31u;
             square = csb_v1_dungeon_get_raw_square(d, level, target_x, target_y);
-            if (square < 0 || (square & 0xf0) != 0x20) return 0;
+            /* F0267 tests pit levitation after the teleporter loop. */
+            if (square < 0 || ((square & 0xf0) != 0x20 &&
+                               (square & 0xf0) != 0x40)) return 0;
         }
         const struct CreatureBehaviorProfile_Compat *chaos =
             CREATURE_GetProfile_Compat(23);
