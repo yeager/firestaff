@@ -1,4 +1,5 @@
 # Unreleased development notes
+- DM1 Modern keeps the full Stone Golem visible at long range by using its original image when the model would clip the ceiling.
 - DM1 PC 3.4 corrects centred Animated Armour positions and reflections. Modern shows the distant armour on the map 11 approach.
 - DM1 PC 3.4 corrects centred Skeleton positions, distance scaling and sword swing reflections.
 - DM1 PC 3.4 corrects centred Stone Golem positions, distant views and swing reflections.

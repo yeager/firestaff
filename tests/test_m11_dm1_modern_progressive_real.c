@@ -623,6 +623,10 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 either+=source||meshPixel;
                 different+=meshPixel!=(frame->materialId[i]==6);
             }
+            if(p->sourceCreatureType==9 && p->sprite.width==42){
+                float distance=camera->x-p->x; /* West from (16,29). */
+                if(distance<1.5f || distance>2.0f || p->y+0.5f*p->height>=0.5f)return 0;
+            }
             if(p->sourceCreatureType==18 && p->sprite.width==28){
                 /* At depth 3 the helmet used to project above the
                  * y=0.5 ceiling. Check the actual crown in the first
@@ -5428,10 +5432,8 @@ typedef struct CenteredSwingView {
 } CenteredSwingView;
 
 /* D2/D3 on map 9 retain the indexed Skeleton beside a visible
- * inscription and floor item. Compare EPX output wherever all four
- * neighbours belong to the same source creature. */
-static int skeleton_indexed_output(const uint8_t *indexed,const uint8_t *writers,
-                                   const uint8_t *rgba,int depth)
+ * inscription and floor item. */
+static int skeleton_indexed_scene(int depth)
 {
     M11_Dm1ViewportInscriptionDrawFrameReceipt frame={0};
     M11_Dm1ViewportInscriptionIndexedMaterial mat={0};
@@ -5442,9 +5444,17 @@ static int skeleton_indexed_output(const uint8_t *indexed,const uint8_t *writers
        !M11_GameView_CopyDm1ViewportInscriptionIndexedMaterial(0,&mat) ||
        !mat.valid || mat.graphicIndex!=259 || mat.destinationX!=(depth==1?43:66) ||
        mat.destinationY!=(depth==1?70:71) || M11_GameView_GetDm1FloorItemDrawCount()!=1)return 0;
+    return 1;
+}
+
+/* Compare EPX output wherever all four neighbours belong to the
+ * same indexed creature, including the upper part of its head. */
+static int indexed_creature_output(const uint8_t *indexed,const uint8_t *writers,
+                                   const uint8_t *rgba,int golemTop)
+{
     static uint8_t epx[640*400*4];
     if(!M11_Render_ExpandEpxIndexedRGBA(indexed,320,200,epx,640*4))return 0;
-    int samples=0;
+    int samples=0,crown=0;
     for(int y=1;y<135;y++)for(int x=1;x<223;x++){
         int i=y*224+x;
         if(!writers[i] || !writers[i-224] || !writers[i+224] ||
@@ -5454,8 +5464,9 @@ static int skeleton_indexed_output(const uint8_t *indexed,const uint8_t *writers
             if(memcmp(rgba+4*(sy*1280+sx),epx+4*((sy/2)*640+sx/2),4))return 0;
         }
         samples++;
+        if(y+33<golemTop+7)crown++;
     }
-    return samples>0;
+    return samples>0 && (!golemTop || crown>0);
 }
 
 /* Keep the indexed draw and mutate one input at a time. A stale
@@ -5495,7 +5506,9 @@ static int centered_swing_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *r
 {
     static const struct {int facing,aspect,pose,mirror;} cases[]={
         {2,0,0,0},{2,0x80,3,0},{3,0x80,1,1},{0,0x80,2,0},{1,0x80,1,0},{2,0xc0,3,1},
-        {2,0x40,0,1}
+        {2,0x40,0,1},
+        /* Reach the extremes of the vertical G0223 shift set. */
+        {2,5<<3,0,0},{2,3<<3,0,0}
     };
     /* Use the same bright palette as the F0337 diagnostic captures,
      * so colour differences and both reflected profiles are visible. */
@@ -5510,13 +5523,18 @@ static int centered_swing_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *r
         /* Only the Animated Armour flips the non-attacking front. */
         int flipFront=cases[k].aspect==0x40;
         if(flipFront && type!=18)continue;
+        int shift=0;
+        if(cases[k].aspect&0x38){
+            if(type!=9 || !depth)continue;
+            shift=(cases[k].aspect==(5<<3)?-1:1)*(depth==1?2:1);
+        }
         const CenteredSwingView *v=&views[depth];
         int group=v->group,ai=0;
         int pose=cases[k].pose;
         int graphic=views[0].front+pose;
         int nativeH=pose==3?views[0].swingH:views[0].h;
         int drawH=pose==3?v->swingH:v->h;
-        int fallback=type==12 && depth;
+        int fallback=(type==12 && depth) || (type==9 && depth==2);
         while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=group)ai++;
         if(ai==s->world.creatureAICount || s->world.creatureAI[ai].groupCells!=0xff)return 0;
         int camera=v->camera,dir=(camera+cases[k].facing)&3;
@@ -5549,7 +5567,7 @@ static int centered_swing_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *r
         if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,0,&r,sprite,sizeof(sprite),&w,&h) ||
            !r.valid || r.groupThing!=0x1000+group || r.creatureType!=type || r.graphicsId!=expected ||
            r.mirrored!=(cases[k].mirror || g==811 || g==879) || r.depthIndex!=depth ||
-           r.destinationX!=v->left || r.destinationY!=v->top+v->h-drawH ||
+           r.destinationX!=v->left || r.destinationY!=v->top+v->h-drawH+shift ||
            (int)w!=v->w || (int)h!=drawH ||
            M11_GameView_GetDm1CreatureDrawCount()!=1 || M11_GameView_GetDm1ProjectileDrawCount() ||
            !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)) ||
@@ -5565,7 +5583,8 @@ static int centered_swing_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *r
         silhouetteWriters=NULL;
 #endif
         if(!ok || items || meshes!=(unsigned)!fallback)return 0;
-        if(fallback && !skeleton_indexed_output(indexed,writers,rgba,depth))return 0;
+        if(fallback && type==12 && !skeleton_indexed_scene(depth))return 0;
+        if(fallback && !indexed_creature_output(indexed,writers,rgba,type==9?r.destinationY:0))return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
            (presentSuccess!=before+1 || (!fallback && (observedSingleFacing!=dir ||

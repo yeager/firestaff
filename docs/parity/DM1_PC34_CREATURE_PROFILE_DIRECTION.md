@@ -187,10 +187,22 @@ flip bits without a global cue. The profile and rear cases also set
 the attack bit to check that the club stays upright. These checks do
 not establish the timing of a swing in a natural encounter.
 
-Across 18 controlled poses, CPU and OpenGL material masks differed
-by at most two samples. Profile intersection over union with the
-source mask was about 72% at D1, 73% at D2 and 64% at D3. The meshes
-and their fit are unchanged.
+The Modern ceiling is at world Y=0.5. At D3 the nominal 38-row
+rise above the horizon projects to Y=0.624 and clips the head.
+All four source poses have opaque pixels in the first row. Even the
+lowest G0223 shift leaves a rise of 37 rows. Using the same ceiling
+fit as the [Animated Armour](#centred-animated-armour-projection)
+would require a centre at most 2.464 squares away, outside the
+original D3 square. The full centred Golem therefore stays indexed
+at D3. The D2 projection can move just inside the square to allow
+for its highest shift. No source pixels or game coordinates move.
+
+The controlled test covers 22 poses, including the vertical shift
+extremes at D2 and D3. At D1 and D2, CPU and OpenGL mesh masks
+differed by at most two samples. Profile intersection over union
+with the source mask was about 72% at D1 and 73% at D2. At D3 the
+test compares final indexed EPX pixels wherever the Golem owns all
+four neighbours, including samples in the top seven source rows.
 
 ## Centred Skeleton projection
 

@@ -2067,7 +2067,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
              * so the two rows do not share a depth plane. */
             depth+=ordinal<2?0.25f:-0.25f;
         }
-        if(count==1)depth=m11_dm1_pc34_armour_depth(view,&draw,camera,depth);
+        if(count==1)depth=m11_dm1_pc34_ceiling_depth(view,&draw,camera,depth);
         if(!dm1_modern_source_creature_from_pc34_rect(camera,depth,
                 draw.destinationX,draw.destinationY,(int)width,(int)height,
                 (uint8_t)draw.creatureType,&texture,&primitive))goto fail;

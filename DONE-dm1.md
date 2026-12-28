@@ -16,6 +16,8 @@ actor in the two distant views with an inscription and floor item.
 The [map 6 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-stone-golem-projection)
 covers all four headings at D1–D3. Original and Modern use the full-square
 anchor, reflected D2 front and per-creature swing selection.
+Modern keeps the full indexed Golem visible at D3, where placing
+the 3D model inside its source square cut off its head.
 
 ## PC34 centred Pain Rat
 

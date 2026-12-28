@@ -348,26 +348,31 @@ static inline int m11_dm1_pc34_single_facing(const struct CreatureAIState_Compat
     return facing;
 }
 
-/* C696 zone 3204 puts the D3 Armour crown 34 source rows above
- * the horizon. At the square centre that projects to y=0.558, above
- * the room ceiling. Invert the same perspective as the source rect
- * builder, leaving 0.001 room units for depth precision. The projected
- * centre must stay in the original square. A zero depth rejects it. */
-static inline float m11_dm1_pc34_armour_depth(const M11_GameViewState *view,
+/* C696 zones 3204 and 3269 put the D3 Armour and Golem crowns
+ * 34 and 38 source rows above the horizon. Both project above the
+ * ceiling at the square centre. Invert the source rect perspective,
+ * leaving 0.001 room units for depth precision. The projected centre
+ * must stay in the original square. A zero depth rejects the mesh. */
+static inline float m11_dm1_pc34_ceiling_depth(const M11_GameViewState *view,
     const M11_Dm1CreatureHostPresentationReceipt *draw,const Dm1ModernCamera *camera,
     float depth)
 {
-    if(draw->creatureType!=DM1_CREATURE_ANIMATED_ARMOUR || draw->depthIndex!=2 ||
-       !m11_dm1_pc34_center_lane(view,draw->sourceMapX,draw->sourceMapY,2))return depth;
+    int golem=draw->creatureType==DM1_CREATURE_STONE_GOLEM;
+    int d3=draw->depthIndex==2;
+    if(!(golem && (d3 || draw->depthIndex==1)) &&
+       !(draw->creatureType==DM1_CREATURE_ANIMATED_ARMOUR && d3))return depth;
+    if(!m11_dm1_pc34_center_lane(view,draw->sourceMapX,draw->sourceMapY,
+                                 draw->depthIndex))return depth;
     const struct CreatureAIState_Compat *actor=m11_dm1_pc34_single_active(view,
         draw->groupThing,draw->sourceMapIndex,draw->sourceMapX,draw->sourceMapY);
     if(!actor || m11_dm1_pc34_single_facing(actor,draw,view->world.party.direction)<0 ||
-       depth!=3.0f || draw->destinationW!=28 || draw->destinationH!=39)return 0.0f;
+       depth!=draw->depthIndex+1 || draw->destinationW!=(d3?28:42) ||
+       draw->destinationH!=(golem?(d3?44:66):39))return 0.0f;
     float rise=101.0f-draw->destinationY;
     if(rise<=0.0f)return depth;
     float focal=112.0f/tanf(camera->fieldOfViewRadians*0.5f);
     float fitted=fminf(depth,0.499f*focal/rise);
-    return fitted>=2.5f?fitted:0.0f;
+    return fitted>=depth-0.5f?fitted:0.0f;
 }
 
 /* ReDMCSB DUNVIEW.C G0219:1650, F0115:5314-5344 and STARTUP2.C
