@@ -517,7 +517,8 @@ be followed by complete Page0 and Page1 lines. A truncated dump is rejected
 even if later dumps could make the total count appear correct. This keeps
 palette entries aligned with the declared frames.
 
-The Japanese 30-pose route was also re-rendered from the original local
-FM Towns archive with `--new-game` and the pose-confirmed probe. All
-913,920 viewport pixels matched, with no nonuniform capture blocks.
-The probe sets camera poses without advancing the game clock.
+The English and Japanese 30-pose routes were also re-rendered from the
+original local FM Towns archive with `--new-game` and the pose-confirmed
+probe. Each edition matched all 913,920 viewport pixels, with no
+nonuniform capture blocks. The probe sets camera poses without advancing
+the game clock.
