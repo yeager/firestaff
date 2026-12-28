@@ -1,0 +1,6 @@
+# CSB G611. Transform the raised end of G609's club down and in front
+# of the shoulder. Keep the rounded crown, back and legs unchanged.
+def soft(a,b) = min(a,b)-max(0,0.11-abs(a-b))**2/0.44
+def pitch(p) = max(0,soft(p[1]-0.72,soft((-p[0]-0.10)*2.7,(p[2]+0.11)*2.2)))
+def tuck(p,t) = (p[0]+0.2*t,p[1]-0.69*t,p[2]+0.2*t)
+def lower(p) = tuck(p,pitch(p))

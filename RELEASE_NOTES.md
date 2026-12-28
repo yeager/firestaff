@@ -1336,6 +1336,8 @@
 - Render Modern DM1 Pain Rats with a reviewed volumetric Tripo mesh, preserving their elongated body and tail.
 
 - Add authenticated Modern DM1 floor-item mesh imports with source occlusion and sprite fallback for unregistered items.
+- Lower the CSB Modern Stone Golem’s club when viewed from behind so
+  its head stands clear of the weapon.
 - Render Modern CSB Stone Golems with a volumetric, source-palette mesh and
   a projected Tripo texture and an interpreted attack pose. Matched encounter
   parity remains under review.

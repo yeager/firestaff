@@ -9,6 +9,7 @@ typedef struct CSB_TripoTriangle {
     unsigned short vertex[3];
 } CSB_TripoTriangle;
 #include "csb_v22_tripo_golem.inc"
+#include "csb_v22_tripo_golem_rear.inc"
 #include "csb_v22_tripo_golem_albedo.inc"
 #include "csb_v22_tripo_golem_pbr.inc"
 
@@ -129,6 +130,17 @@ int csb_v22_tripo_golem_build(int delta, int attack, float *vertices,
         return 0;
     for (int i = 0; i < vertex_count; ++i)
         pose_vertex(&tripo_golem_vertices[i], delta, attack, posed[i]);
+    /* ReDMCSB DUNVIEW.C G0219:1636, F0115:5321-5360 and DEFS.H
+     * M618:2392 select G611 for C09 from behind. Unlike G609, the
+     * club clears the crown. Pose just the shoulder and club before
+     * rebuilding normals, keeping the original mesh for UV projection. */
+    if (delta == 0 && !attack) {
+        for (size_t j = 0; j < sizeof(tripo_golem_rear)/sizeof(tripo_golem_rear[0]); ++j) {
+            unsigned i = tripo_golem_rear[j].index;
+            if (i >= vertex_count) return 0;
+            pose_vertex(&tripo_golem_rear[j].point, delta, attack, posed[i]);
+        }
+    }
     accumulate_normals((const float (*)[3])posed, normals, vertex_count);
     for (size_t i = 0; i < TRIPO_FACE_COUNT; ++i) {
         const CSB_TripoTriangle *face = &tripo_golem_faces[i];

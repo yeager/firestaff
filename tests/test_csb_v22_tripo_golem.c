@@ -7,6 +7,15 @@
 #include <stdlib.h>
 #include <string.h>
 
+static void triangle_normal(const float *a, float n[3])
+{
+    const float *b = a + 8, *c = b + 8;
+    for (int i = 0; i < 3; ++i) {
+        int j = (i+1)%3, k = (i+2)%3;
+        n[i] = (b[j]-a[j])*(c[k]-a[k]) - (b[k]-a[k])*(c[j]-a[j]);
+    }
+}
+
 int main(void)
 {
     int count = csb_v22_tripo_golem_vertex_count();
@@ -78,9 +87,9 @@ int main(void)
             }
         }
     }
-    /* Relief is deterministic and rotates with the source model. */
-    assert(csb_v22_tripo_golem_build(0, 0, world, floats));
-    assert(csb_v22_tripo_golem_build(2, 0, local, floats));
+    /* Both profiles still rotate the same geometry and normals. */
+    assert(csb_v22_tripo_golem_build(1, 0, world, floats));
+    assert(csb_v22_tripo_golem_build(3, 0, local, floats));
     for (int i = 0; i < count; ++i) {
         assert(fabsf(world[i*8] + local[i*8]) < 0.00001f);
         assert(fabsf(world[i*8+1] - local[i*8+1]) < 0.00001f);
@@ -88,6 +97,27 @@ int main(void)
         assert(fabsf(world[i*8+5] + local[i*8+5]) < 0.00001f);
         assert(fabsf(world[i*8+6] - local[i*8+6]) < 0.00001f);
         assert(fabsf(world[i*8+7] + local[i*8+7]) < 0.00001f);
+    }
+    /* G611 lowers only the raised club and shoulder. Compare to the
+     * rigid half-turn, including winding and the rest-space UVs. */
+    assert(csb_v22_tripo_golem_build(0, 0, world, floats));
+    assert(csb_v22_tripo_golem_build(2, 0, local, floats));
+    int lowered = 0;
+    for (int i = 0; i < count; ++i) {
+        const float *front = local + 8*i, *rear = world + 8*i;
+        assert(front[3] == rear[3] && front[4] == rear[4]);
+        if (front[0] == -rear[0] && front[1] == rear[1] && front[2] == -rear[2])
+            continue;
+        assert(front[0] < -0.10f && front[1] > 0.72f && front[2] > -0.11f);
+        assert(rear[0] <= -front[0] && rear[1] < front[1] && rear[2] <= -front[2]);
+        lowered += front[1] - rear[1] > 0.1f;
+    }
+    assert(lowered > 0);
+    for (int i = 0; i < count; i += 3) {
+        float a[3], b[3];
+        triangle_normal(local + 8*i, a);
+        triangle_normal(world + 8*i, b);
+        assert(-a[0]*b[0] + a[1]*b[1] - a[2]*b[2] > 0);
     }
     assert(csb_v22_tripo_golem_build(2, 0, world, floats));
     assert(memcmp(world, local, floats * sizeof(float)) == 0);

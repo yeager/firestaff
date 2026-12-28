@@ -12596,6 +12596,33 @@ and restoration. They do not prove matched emulator parity or natural
 encounter animation. The attack deformation and material boundaries
 remain interpreted approximations.
 
+## CSB Modern Stone Golem rear pose
+
+ReDMCSB DUNVIEW.C G0219:1636 and F0115:5321-5360 select the rear
+image at direction delta zero. DEFS.H M618:2392 gives G584 as the
+base, so the C09 offset of 25 and rear offset of two select G611.
+The CSB Tripo model derived from G609 used to raise its club beside
+the crown in this view. The Bob recipe in `tools/csb_models/golem_rear.pipe`
+lowers the club and shoulder. Run `python3 tools/csb_models/export_golem_rear.py`
+after importing or reordering the mesh to regenerate the 236 changed
+positions. Normals follow the pose while UVs stay on the rest mesh.
+
+In both F31E and F31J, the 63 by 101 rear silhouette's intersection
+over union rose from 3,881/4,930 to 3,880/4,731. In the top twelve
+rows the projection still covers 205 of 212 crown pixels and the 164
+stray pixels beside the crown are gone. The original-media GL probes
+passed on default GL and software Mesa. In a controlled 3840 by 2160
+F31E scene with two Golems, all 38,593 changed RGB pixels fell inside
+the rear club and shoulder region (x 1563–1962, y 409–695). This uses
+a substituted group, so natural encounter motion remains open.
+
+GCC and Clang geometry checks found no reversed triangles. A binary
+comparison preserved the other seven direction and attack combinations,
+rear UVs and index map. Expanded and indexed F31E rendering matched.
+Bob reports one connected surface with 4,002 vertices and 7,999 faces.
+The imported mesh still has three boundary edges and 33 non-manifold
+edges in both poses.
+
 ## Tripo-derived Modern Stone Golem
 
 Modern renders creature type 9 as a volumetric 7,999-triangle mesh. The
