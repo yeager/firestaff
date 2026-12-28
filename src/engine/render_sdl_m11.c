@@ -1,3 +1,4 @@
+#include "modern_hdr_output.h"
 /*
  * render_sdl_m11.c — M11 Phase A implementation.
  *
@@ -1408,8 +1409,24 @@ int M11_Render_InitWithWindowMode(int windowWidth, int windowHeight,
 #if SDL_VERSION_ATLEAST(3, 0, 0)
     /* SDL3 picks the best renderer when name is NULL. The software
        renderer is always available as a fallback. */
-    g_state.renderer = SDL_CreateRenderer(g_state.window,
-        g_state.backendPreference == 1 ? "software" : NULL);
+    /* SDL's linear output renderer selects the platform HDR swapchain when
+       the window is HDR-enabled. SDR textures retain their declared sRGB space. */
+    g_state.renderer = NULL;
+    if (g_state.backendPreference != 1 &&
+        SDL_GetBooleanProperty(SDL_GetWindowProperties(g_state.window),
+                               SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false)) {
+        SDL_PropertiesID props = SDL_CreateProperties();
+        if (props) {
+            SDL_SetPointerProperty(props, SDL_PROP_RENDERER_CREATE_WINDOW_POINTER, g_state.window);
+            SDL_SetNumberProperty(props, SDL_PROP_RENDERER_CREATE_OUTPUT_COLORSPACE_NUMBER,
+                                  SDL_COLORSPACE_SRGB_LINEAR);
+            g_state.renderer = SDL_CreateRendererWithProperties(props);
+            SDL_DestroyProperties(props);
+        }
+    }
+    if (!g_state.renderer)
+        g_state.renderer = SDL_CreateRenderer(g_state.window,
+            g_state.backendPreference == 1 ? "software" : NULL);
 #else
     g_state.renderer = SDL_CreateRenderer(g_state.window, -1, 0);
 #endif
@@ -1536,7 +1553,16 @@ int M11_Render_InitWithWindowMode(int windowWidth, int windowHeight,
     return M11_RENDER_OK;
 }
 
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+static SDL_Texture *modernHdrTexture;
+static int modernHdrW, modernHdrH, modernHdrActive;
+#endif
+
 void M11_Render_Shutdown(void) {
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    if (modernHdrTexture) SDL_DestroyTexture(modernHdrTexture);
+    modernHdrTexture = NULL; modernHdrW = modernHdrH = modernHdrActive = 0;
+#endif
     if (!g_state.initialised) {
         return;
     }
@@ -3022,6 +3048,79 @@ unsigned char* M11_Render_AcquireRGBA(int logicalWidth, int logicalHeight) {
     return g_state.pendingRGBA;
 }
 
+int M11_Render_ModernHDRAvailable(void)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    return g_state.initialised && g_state.modern_presentation_active &&
+        SDL_GetBooleanProperty(SDL_GetRendererProperties(g_state.renderer),
+                               SDL_PROP_RENDERER_HDR_ENABLED_BOOLEAN, false);
+#else
+    return 0;
+#endif
+}
+
+int M11_Render_PresentModernHDR(const unsigned char *rgba, int width, int height,
+    const float *sceneRgb, const unsigned char *sceneRgba,
+    int x, int y, int sceneWidth, int sceneHeight, float exposure)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    if (!M11_Render_ModernHDRAvailable() || !rgba || !sceneRgb || !sceneRgba ||
+        width <= 0 || height <= 0 || x < 0 || y < 0 || sceneWidth <= 0 ||
+        sceneHeight <= 0 || x > width - sceneWidth || y > height - sceneHeight)
+        return M11_RENDER_ERR_INVALID_ARG;
+    float headroom = SDL_GetFloatProperty(SDL_GetRendererProperties(g_state.renderer),
+                                           SDL_PROP_RENDERER_HDR_HEADROOM_FLOAT, 1.0f);
+    if (!modernHdrTexture || modernHdrW != width || modernHdrH != height) {
+        SDL_PropertiesID props = SDL_CreateProperties();
+        SDL_Texture *texture = NULL;
+        if (props) {
+            SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_RGBA128_FLOAT);
+            SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_ACCESS_NUMBER, SDL_TEXTUREACCESS_STREAMING);
+            SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, width);
+            SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, height);
+            SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_COLORSPACE_NUMBER, SDL_COLORSPACE_SRGB_LINEAR);
+            texture = SDL_CreateTextureWithProperties(g_state.renderer, props);
+            SDL_DestroyProperties(props);
+        }
+        if (!texture) return M11_RENDER_ERR_TEXTURE;
+        SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
+        SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR);
+        if (modernHdrTexture) SDL_DestroyTexture(modernHdrTexture);
+        modernHdrTexture = texture; modernHdrW = width; modernHdrH = height;
+    }
+    void *memory = NULL;
+    int pitch = 0;
+    if (!SDL_LockTexture(modernHdrTexture, NULL, &memory, &pitch))
+        return M11_RENDER_ERR_TEXTURE;
+    float brightness = (float)g_state.globalBrightness / 100.0f;
+    float lut[256];
+    for (int i = 0; i < 256; ++i) lut[i] = modern_hdr_srgb_linear((unsigned char)i);
+    for (int row = 0; row < height; ++row) {
+        float *dst = (float *)((unsigned char *)memory + (size_t)row * pitch);
+        for (int col = 0; col < width; ++col) {
+            size_t index = (size_t)row * width + col;
+            const float *radiance = NULL;
+            if (row >= y && row < y + sceneHeight && col >= x && col < x + sceneWidth) {
+                size_t at = (size_t)(row - y) * sceneWidth + col - x;
+                if (!memcmp(rgba + index * 4, sceneRgba + at * 4, 4))
+                    radiance = sceneRgb + at * 3;
+            }
+            modern_hdr_pixel_lut(rgba + index * 4, radiance, exposure, headroom, lut, dst + col * 4);
+            for (int c = 0; c < 3; ++c) dst[col * 4 + c] *= brightness;
+        }
+    }
+    SDL_UnlockTexture(modernHdrTexture);
+    modernHdrActive = 1;
+    int result = M11_Render_PresentRGBA(rgba, width, height);
+    modernHdrActive = 0;
+    return result;
+#else
+    (void)rgba; (void)width; (void)height; (void)sceneRgb; (void)sceneRgba;
+    (void)x; (void)y; (void)sceneWidth; (void)sceneHeight; (void)exposure;
+    return M11_RENDER_ERR_INVALID_ARG;
+#endif
+}
+
 int M11_Render_PresentRGBA(const unsigned char* rgba,
                            int logicalWidth,
                            int logicalHeight) {
@@ -3092,7 +3191,7 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
         updateRect.y = 0;
         updateRect.w = logicalWidth;
         updateRect.h = logicalHeight;
-        if (!SDL_UpdateTexture(
+        if (!modernHdrActive && !SDL_UpdateTexture(
                 g_state.texture,
                 &updateRect,
                 pixels,
@@ -3109,7 +3208,7 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
     destRect.y = (float)destY;
     destRect.w = (float)destW;
     destRect.h = (float)destH;
-    if (!SDL_RenderTexture(g_state.renderer, g_state.texture, &sourceRect, &destRect)) {
+    if (!SDL_RenderTexture(g_state.renderer, modernHdrActive ? modernHdrTexture : g_state.texture, &sourceRect, &destRect)) {
         return M11_RENDER_ERR_RENDERER;
     }
     m11_apply_pixel_grid_overlay(destX, destY, destW, destH,

@@ -104,6 +104,16 @@ add_custom_target(firestaff_gettext_catalogs ALL
 include(CTest)
 
 if(BUILD_TESTING)
+    add_executable(test_modern_hdr_output tests/test_modern_hdr_output.c)
+    target_include_directories(test_modern_hdr_output PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    if(NOT WIN32)
+        target_link_libraries(test_modern_hdr_output PRIVATE m)
+    endif()
+    add_test(NAME modern_hdr_output COMMAND test_modern_hdr_output)
+endif()
+
+
+if(BUILD_TESTING)
     add_executable(test_dm2_v22_door_mesh tests/test_dm2_v22_door_mesh.c
         src/dm2/dm2_v22_door_mesh.c)
     target_include_directories(test_dm2_v22_door_mesh PRIVATE include)

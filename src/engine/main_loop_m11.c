@@ -4863,7 +4863,7 @@ ownership_verified:
     /* The GPU resolves contact shadows before temporal history. Keep adaptive
      * exposure on the CPU path until its histogram can use the resolved HDR. */
     if (usedGpu && !sourceOwnershipBound && !adaptExposure &&
-        dm1_modern_gpu_requested(view->presentationMode, enabled,
+        !M11_Render_ModernHDRAvailable() && dm1_modern_gpu_requested(view->presentationMode, enabled,
             gpuPresentEnabled)) {
         gpuPresented = dm1_modern_backend_present(&scene, &camera,
             viewport, W * 4, toneExposure, &fx, taa ? 0.85f : 0.0f,
@@ -4991,7 +4991,13 @@ ownership_verified:
         if (requestedFilter != M11_SCALE_FILTER_LINEAR)
             (void)M11_Render_SetScaleFilter(M11_SCALE_FILTER_LINEAR);
         (void)M11_Dm1ModernQueueLateral(view,&scene,&camera,toneExposure);
-        s_dm1_previous_eligible = M11_Render_PresentRGBA(composed, OUT_W, OUT_H) == M11_RENDER_OK;
+        int presentResult = M11_RENDER_ERR_RENDERER;
+        if (M11_Render_ModernHDRAvailable() && !gpuPresented)
+            presentResult = M11_Render_PresentModernHDR(composed, OUT_W, OUT_H,
+                hdr, viewport, X, Y, W, H, toneExposure);
+        if (presentResult != M11_RENDER_OK)
+            presentResult = M11_Render_PresentRGBA(composed, OUT_W, OUT_H);
+        s_dm1_previous_eligible = presentResult == M11_RENDER_OK;
         if (requestedFilter != M11_SCALE_FILTER_LINEAR)
             (void)M11_Render_SetScaleFilter(requestedFilter);
     }

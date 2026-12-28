@@ -58,3 +58,18 @@ atmospheric city views where applicable. Measure GPU and CPU cost at
 4K and 32:9 on target hardware. CSB planar water and camera focus remain
 open. DM2 Modern still falls back to the existing presentation, and its
 experimental GPU preview does not provide these Modern features.
+
+
+## HDR display output
+
+Modern DM1 requests SDL's linear output colorspace on HDR-enabled windows.
+On supported SDL3 Direct3D and Metal renderers, SDL owns the display
+colorspace conversion and HDR swapchain. Windows HDR10 output depends on the
+SDL backend and the OS HDR setting. Metal uses its platform extended-range
+presentation. The scene uses a floating-point texture with display headroom
+reported by SDL. SDR UI and source-owned overlays retain their sRGB appearance.
+The scene highlight extension is bounded by the reported headroom. Unsupported
+backends and texture failures fall back to the existing SDR presentation.
+Enable OS HDR before starting Firestaff. Physical HDR10 output and monitor
+metadata still require verification on HDR hardware. DM2 Modern's current
+fallback presentation does not yet expose a complete HDR scene.

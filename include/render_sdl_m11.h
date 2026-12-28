@@ -277,6 +277,10 @@ unsigned char* M11_Render_AcquireRGBA(int logicalWidth, int logicalHeight);
  * VGA palette lookup. Pixel format is R, G, B, A in memory order
  * (SDL_PIXELFORMAT_RGBA32). Passing the current GetPresentedRGBA result
  * with its original dimensions replays it without applying brightness again. */
+int M11_Render_ModernHDRAvailable(void);
+int M11_Render_PresentModernHDR(const unsigned char *rgba, int width, int height,
+    const float *sceneRgb, const unsigned char *sceneRgba,
+    int x, int y, int sceneWidth, int sceneHeight, float exposure);
 int  M11_Render_PresentRGBA(const unsigned char* rgba,
                             int logicalWidth,
                             int logicalHeight);
