@@ -130,6 +130,7 @@ int csb_v22_distant_moonstone_build(float *vertices, size_t capacity, int *verte
 int csb_v22_moonstone_textures(const uint8_t palette[16][3], uint8_t *color,
                                    uint8_t *detail, size_t capacity);
 int csb_v22_pendant_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_distant_pendant_build(float *vertices, size_t capacity, int *vertex_count);
 int csb_v22_pendant_textures(const uint8_t palette[16][3], uint8_t *color,
                                    uint8_t *detail, size_t capacity);
 int csb_v22_green_box_build(float *vertices, size_t capacity, int *vertex_count);

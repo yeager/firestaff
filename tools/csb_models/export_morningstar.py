@@ -18,7 +18,7 @@ def main():
                                  "arrow", "arrow_far", "staff", "staff_far", "sword", "sword_far", "mace",
                                  "vorpal_blade", "vorpal_blade_far", "serpent_staff", "serpent_staff_far", "sceptre", "dragon_spit", "horn", "wand", "ring",
                                  "complete_staff", "magnifier", "lock_picks", "lock_picks_far", "choker", "choker_far",
-                                 "rabbit_foot", "rope", "rope_far", "dawn_mirror", "dawn_mirror_far", "moonstone", "moonstone_far", "pendant",
+                                 "rabbit_foot", "rope", "rope_far", "dawn_mirror", "dawn_mirror_far", "moonstone", "moonstone_far", "pendant", "pendant_far",
                                  "magical_box", "ashes", "bones", "bones_far", "corbum", "amulet", "key",
                                  "coin_stamp", "waterskin_far", "waterskin_strap", "flask_stop", "corn_husk", "corn_far",
                                  "cheese_wax", "cheese_far", "apple_stem", "apple_far", "bread", "bread_far", "worm_round", "worm_round_far", "screamer_slice",
@@ -34,6 +34,7 @@ def main():
     bread = model in ("bread", "bread_far")
     round_bottle = model in ("round_potion", "round_potion_far")
     script, settings = {
+        "pendant_far": ("pendant", ["--set", "_distant=1"]),
         "moonstone_far": ("moonstone", ["--set", "_distant=1"]),
         "choker_far": ("choker", ["--set", "_distant=1"]),
         "lock_picks_far": ("lock_picks", ["--set", "_distant=1"]),
@@ -126,7 +127,7 @@ def main():
         materials = {"frame": 0, "handle": 2}
     elif model in ("moonstone", "moonstone_far"):
         materials = {"chain": 0, "bezel": 2, "stone": 4}
-    elif model == "pendant":
+    elif model in ("pendant", "pendant_far"):
         materials = {"cord": 0, "mount": 2, "stone": 4}
     elif model == "chest_far":
         materials = {"oak": 0, "joint": 1, "iron": 2, "brass": 3}
@@ -198,7 +199,7 @@ def main():
             cap = len(indices) > 4 and (slice_sides or steak or bread or round_bottle or model in (
                 "gem", "slayer_far", "arrow_far", "dart_far", "throwing_star_far", "stone_club_far", "wood_club_far",
                 "crossbow_far", "bow_far", "stick_far", "sword_far", "dagger_far", "corn_far", "cheese_far", "chest_far",
-                "moonstone_far", "choker_far", "lock_picks_far", "dawn_mirror_far", "vorpal_blade_far",
+                "pendant_far", "moonstone_far", "choker_far", "lock_picks_far", "dawn_mirror_far", "vorpal_blade_far",
                 "serpent_staff_far", "staff_far", "shank_far", "apple_far", "waterskin_far"))
             if cap:
                 # Fan out from an interior point and verify the winding
@@ -477,7 +478,7 @@ def main():
                                        and not (y > 9.93 and x > 4.65))
                         elif material == 4 and (y < 5.84 or (x < -0.62 and y > 8.6)):
                             band = 5
-                    elif model == "pendant":
+                    elif model in ("pendant", "pendant_far"):
                         # Black G558 cord and mount surround the red stone.
                         y = (p[1]+q[1]+r[1])/3
                         if material == 4:

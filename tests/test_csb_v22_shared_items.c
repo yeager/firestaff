@@ -2091,35 +2091,55 @@ int main(void)
     for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[moon_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[5*64+3] < detail[4*64+3] && detail[4*64+3] < detail[2*64+3]);
-    assert(!csb_v22_pendant_build(front, 1, &n));
-    assert(csb_v22_pendant_build(front, capacity, &n) && n == 5916);
-    assert(!csb_v22_pendant_build(front, (size_t)n*8u-1, &n));
-    unsigned pendant_bands = 0, pendant_parts = 0;
-    for (int i = 0; i < n; ++i) {
-        const float *v = front+i*8;
-        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
-        assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
-        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        float column = 7.5f + v[0]*82/0.9f;
-        float row = 3 + v[2]*82/0.9f;
-        unsigned band = (unsigned)(8*v[3]);
-        pendant_bands |= 1u << band;
-        if (band < 2) {
-            if (column < 0 && row < 4) pendant_parts |= 1u;
-            if (column > 15 && row > 4) pendant_parts |= 2u;
-            if (row > 2 && row < 4 && v[1] > 0.017f) {
-                if (column > 5 && column < 6) pendant_parts |= 4u;
-                if (column > 9 && column < 10) pendant_parts |= 8u;
+    const int pendant_indices[] = {0,0,0,2,8,1,8,1};
+    for (int distant = 0; distant <= 1; ++distant) {
+        int (*build)(float *, size_t, int *) =
+            distant ? csb_v22_distant_pendant_build : csb_v22_pendant_build;
+        assert(!build(front, 1, &n));
+        assert(build(front, capacity, &n) && n == (distant ? 3816 : 5916));
+        assert(!build(front, (size_t)n*8u-1, &n));
+        unsigned pendant_bands = 0, pendant_parts = 0;
+        for (int i = 0; i < n; ++i) {
+            const float *v = front+i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+            assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            float column = 7.5f + v[0]*82/0.9f;
+            float row = 3 + v[2]*82/0.9f;
+            unsigned band = (unsigned)(8*v[3]);
+            pendant_bands |= 1u << band;
+            if (band < 2) {
+                if (column < 0 && row < 4) pendant_parts |= 1u;
+                if (column > 15 && row > 4) pendant_parts |= 2u;
+                if (row > 2 && row < 4 && v[1] > 0.017f) {
+                    if (column > 5 && column < 6) pendant_parts |= 4u;
+                    if (column > 9 && column < 10) pendant_parts |= 8u;
+                }
+            } else if (band >= 4) {
+                assert(column > 10 && column < 14 && row < 1);
+                if (band == 4 && v[1] > 0.022f) pendant_parts |= 16u;
             }
-        } else if (band >= 4) {
-            assert(column > 10 && column < 14 && row < 1);
-            if (band == 4 && v[1] > 0.022f) pendant_parts |= 16u;
         }
+        assert(pendant_bands == 0x3f && pendant_parts == 31);
+        /* Both crossings rise above the lower cord. G558 has a black
+         * mount and three red samples across the top of the stone. */
+        assert(item_surface(front, n, -2.14f, 0.28f, 8, NULL) > 1.65f);
+        assert(item_surface(front, n, 2.5f, 0, 8, NULL) > 1.65f);
+        uint32_t pendant_hash = UINT32_C(2166136261);
+        for (int row = 0; row < 7; ++row) {
+            for (int x = 0; x < 16; ++x) {
+                int band = -1;
+                item_surface(front, n, x-7.5f, row-3, 8, &band);
+                assert(band >= -1 && band <= 5);
+                assert((band == 4) == (row == 0 && x >= 11 && x <= 13));
+                int index = band < 0 ? 10 : pendant_indices[band];
+                pendant_hash = (pendant_hash ^ (uint32_t)index) * UINT32_C(16777619);
+            }
+        }
+        assert(pendant_hash == UINT32_C(0x5270e39d));
     }
-    assert(pendant_bands == 0x3f && pendant_parts == 31);
     assert(!csb_v22_pendant_textures(palette, color, detail, 1));
     assert(csb_v22_pendant_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
-    const int pendant_indices[] = {0,0,0,2,8,1,8,1};
     for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[pendant_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[4*64+3] < detail[2*64+3] && detail[2*64+3] < detail[3]);

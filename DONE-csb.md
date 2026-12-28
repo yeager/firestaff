@@ -16699,3 +16699,19 @@ moves an original C00 onto the source door and checks source and destination
 projectile hits for both geometries. The first new case failed before the
 change. The accumulator suite and original-media fixture pass. Natural
 encounters and potion impacts remain unverified on this path.
+## CSB G558 Hellion and Feral pendants at C14
+
+Both original F31 editions agree on G558 (16 by 7, pixel FNV-1a
+5270e39d). The Hellion and Pendant Feral retain separate icons 123 and
+124 on G045 (2166f051). Their shared Bob distance mesh uses 1,272
+triangles versus 1,972. GCC and Clang checks matched all 112 original
+palette indices before lighting. The near packet and repeat exports
+were byte-identical. Bob reports a 0.0116 gap between the cord and
+stone on both meshes. Cross sections through both cord ends and the
+stone confirmed that each overlaps the mount.
+
+Controlled F31E/J X11 and software GL checks matched the two near floor
+frames and restored each near frame exactly after D2 on the floor and
+in fixed flight. A separate F31E trace confirmed 5,916 to 3,816 vertices
+and back for both subtypes on both paths. All 180 floor routes and wide
+projectile readback checks passed. Depth and finish remain inferred.

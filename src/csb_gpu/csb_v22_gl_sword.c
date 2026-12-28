@@ -1526,19 +1526,29 @@ int csb_v22_moonstone_textures(const uint8_t palette[16][3], uint8_t *color,
  * DUNVIEW.C G0209:1483 adds 60 to M612 for G558. F0142:1226
  * retains this aspect in flight. M564 entry 123 is The Hellion, 124 is Pendant Feral. */
 #include "csb_v22_pendant_mesh.inc"
+#include "csb_v22_pendant_far_mesh.inc"
 
 int csb_v22_pendant_build(float *vertices, size_t capacity, int *vertex_count)
 {
     size_t faces = sizeof(pendant_faces)/sizeof(pendant_faces[0]);
     if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
     for (size_t i = 0; i < faces; ++i) {
-        float *triangle = vertices+i*24u;
-        sword_triangle(triangle, pendant_points[pendant_faces[i].a],
-                       pendant_points[pendant_faces[i].b],
-                       pendant_points[pendant_faces[i].c], 0);
-        /* Split each metal-mask band into two 16-texel palette strips. */
-        for (int j = 0; j < 3; ++j)
-            triangle[j*8+3] = 0.125f*pendant_faces[i].material + 0.5f*triangle[j*8+3];
+        weapon_strip_triangle(vertices+i*24u, pendant_points,
+            pendant_faces[i].a, pendant_faces[i].b,
+            pendant_faces[i].c, pendant_faces[i].material);
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_distant_pendant_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(pendant_far_faces)/sizeof(pendant_far_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        weapon_strip_triangle(vertices+i*24u, pendant_far_points,
+            pendant_far_faces[i].a, pendant_far_faces[i].b,
+            pendant_far_faces[i].c, pendant_far_faces[i].material);
     }
     *vertex_count = (int)(faces*3u);
     return 1;

@@ -4843,7 +4843,8 @@ natural throws through the C21 to C14 transition.
 
 ## CSB G558 pendant review
 
-Inspect both pendants in close views and natural throws.
+Inspect the crossed cord and the red stone of both pendants in close views
+and natural throws through the C21 to C14 transition.
 
 ## CSB Magical Box visual review
 

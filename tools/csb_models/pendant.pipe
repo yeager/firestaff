@@ -1,5 +1,9 @@
 # The Hellion and Pendant Feral have different G045 icons (123 and
 # 124), but share G558. Lift the cord over itself at both crossings.
+# Keep each point along the crossed cord and the full height of the
+# raised stone at C14. Both oval profiles retain their four extrema.
+_distant = 0
+_half = 6 if _distant else 10
 _path = [(10.58,0.07,0.68),(9.92,0.02,0.62),(9.11,-0.05,0.53),
     (8.12,0.12,0.47),(7.42,0.48,0.46),(7.08,1.02,0.49),
     (7.02,1.92,0.56),(6.64,2.61,0.79),(5.92,2.98,1.13),
@@ -17,10 +21,10 @@ _path = [(10.58,0.07,0.68),(9.92,0.02,0.62),(9.11,-0.05,0.53),
     (12.09,5.91,0.47),(11.12,5.09,0.5),(10.42,4.45,0.78),
     (10.02,3.92,1.13),(9.89,3.19,1.39),(9.91,2.21,1.25),
     (10.05,1.36,0.96),(10.48,0.99,0.76),(11.22,0.93,0.69)]
-cord = tube([(x-7.5,3-y,z) for (x,y,z) in _path],0.39,segs=12)
+cord = tube([(x-7.5,3-y,z) for (x,y,z) in _path],0.39,segs=8 if _distant else 12)
     | mat("cord",color="#000000")
 def oval(x,y,a,b,z) = [(x-7.5+a*cos(t),3-y+b*sin(t),z)
-    for t in [i*pi/10 for i in range(20)]]
+    for t in [i*pi/_half for i in range(2*_half)]]
 def jewel(p) = loft([oval(x,y,a,b,z) for (x,y,a,b,z) in p])
 mount = jewel([(12,0.48,0.78,0.43,0.04),(12,0.46,1.42,0.78,0.12),
     (12,0.45,1.91,1.03,0.34),(12,0.42,2.23,1.16,0.65),
