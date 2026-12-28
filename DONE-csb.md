@@ -17800,3 +17800,18 @@ floor one unit below the party. The corrected pass changes none there and
 still shades the party-level floor. Actor-bound checks and both editions'
 original viewport tests passed. Contacts for actors on separately rendered
 lower floors need a height-aware proxy.
+
+## CSB Modern Rockpile object-space stone projection
+
+The C07 sculpt's narrow UV islands stretched the stone grain across
+individual facets. Modern now samples the existing CSB palette and relief
+fields along three object-space axes, blending by the surface normal.
+The projection follows the source pose and its reflection. Timber, eyes
+and attack arcs retain their existing UVs and colors.
+
+The focused GL test checked color and normal invariance across four
+rotated and reflected poses. F31E/J wide GL tests passed. A natural
+1792×1088 Slogar-route capture showed the changed stone surface in both
+editions. An English before/after comparison confined changed pixels to
+the actors' bounding region and found no changes in the sampled background.
+Live attack appearance and sustained GPU performance remain unverified.

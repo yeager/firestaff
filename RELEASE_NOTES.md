@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- CSB Modern projects Rockpile stone grain across its surfaces without
+  stretching the sculpt's texture islands.
+
 - CSB Modern draws up to 32 actors in crowded scenes while retaining bounded lighting and shadow budgets.
 
 - CSB Modern keeps neutral ceilings closer to the source palette and broadens indirect light at intermediate torch distances.

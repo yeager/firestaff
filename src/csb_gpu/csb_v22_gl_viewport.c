@@ -4045,8 +4045,16 @@ static int prepare_scene_actors(
                 draws[count].height = CSB_V22_SHARED_TEXTURE_HEIGHT;
                 draws[count].texture_id = state->shared_texture_id[asset];
                 if (group->creature_type == 7) {
+                    static const float cosine[4] = {-1, 0, 1, 0};
+                    static const float sine[4] = {0, -1, 0, 1};
                     draws[count].detail_rgba = state->rockpile_detail;
                     draws[count].detail_size = CSB_V22_SHARED_TEXTURE_BYTES;
+                    draws[count].rock_surface = 1;
+                    draws[count].rock_origin[0] = actor_x;
+                    draws[count].rock_origin[1] = actor_z;
+                    draws[count].rock_basis[0] = cosine[delta];
+                    draws[count].rock_basis[1] = sine[delta];
+                    draws[count].rock_basis[2] = reflect ? -1.0f : 1.0f;
                 }
                 if (group->creature_type == 7 && attack) {
                     draws[count].rgba = state->rockpile_attack_rgba;

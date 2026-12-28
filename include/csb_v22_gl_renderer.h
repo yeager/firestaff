@@ -51,6 +51,10 @@ typedef struct CSB_V22_GLActorDraw {
     /* A creature may supply the cinematic focus point. Other Thing classes
      * remain ordinary scene geometry. */
     int dof_subject;
+    /* Optional object-space projection for the CSB Rockpile stone material.
+     * The basis reverses the source pose rotation and optional X reflection. */
+    int rock_surface;
+    float rock_origin[2], rock_basis[3];
     /* Optional indexed submission of an expanded packet. indices has one
      * entry per corner, representatives maps each unique vertex to a corner.
      * Invalid or nonidentical attributes fall back to the expanded draw. */

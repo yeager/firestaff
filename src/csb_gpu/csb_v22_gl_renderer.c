@@ -236,6 +236,7 @@ static const char scene_fragment_source[] =
     "float cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}"
     "uniform float torch_shadow_radius;\n"
 #include "csb_v22_grate_mask_glsl.inc"
+#include "csb_v22_rock_projection_glsl.inc"
     "float torch_visibility(int light_index,vec3 point){"
     "vec3 light=torch_lights[light_index].xyz;"
     "vec2 ray=point.xz-light.xz;float occlusion=0.0;"
@@ -551,6 +552,12 @@ static const char scene_fragment_source[] =
     "float footprint=ceiling_pixel_footprint(dpdx,dpdy,min(shared_anisotropy,2.0));"
     "map_n=ceiling_filtered_normal(map_n,footprint);}"
     "n=normalize(mat3(tangent,bitangent,n0)*map_n);}}\n"
+    /* The sculpt's UV islands stretch the stone grain across narrow facets.
+     * Project only C07 stone in its rigid source pose. Timber, eyes and
+     * attack arcs retain their authored UVs and material bands. */
+    "if(rock_surface!=0&&uv.x<0.25){float rock_rough;"
+    "rock_project(world_pos,n0,dpdx,dpdy,albedo,n,rock_rough);"
+    "detail.a=rock_rough;normal_length=1.0;}"
     /* ORM/actor detail alpha is perceptual roughness. Metalness changes
      * the diffuse/F0 split, not the authored microfacet distribution. */
     "float rough=clamp(detail.a,0.08,1.0);"
@@ -3104,6 +3111,7 @@ static int draw_internal(
         glClearBufferfv(GL_COLOR, 1, invalid_motion);
     }
     glUseProgram(state->scene_program);
+    glUniform1i(glGetUniformLocation(state->scene_program, "rock_surface"), 0);
     glActiveTexture(GL_TEXTURE9);
     glBindTexture(GL_TEXTURE_2D, planar_pass ? 0 : state->planar_color);
     glUniform1i(glGetUniformLocation(state->scene_program, "planar_map"), 9);
@@ -3356,6 +3364,14 @@ static int draw_internal(
     for (actor_index = 0; actor_index < actor_count; ++actor_index) {
         const CSB_V22_GLActorDraw *actor = &actors[actor_index];
         GLuint actor_texture, actor_detail;
+        glUniform1i(glGetUniformLocation(state->scene_program, "rock_surface"),
+                    actor->rock_surface != 0);
+        if (actor->rock_surface) {
+            glUniform2fv(glGetUniformLocation(state->scene_program, "rock_origin"),
+                         1, actor->rock_origin);
+            glUniform3fv(glGetUniformLocation(state->scene_program, "rock_basis"),
+                         1, actor->rock_basis);
+        }
         /* Actor UVs address their own source texture, never the atlas. */
         glUniform1i(glGetUniformLocation(state->scene_program, "shared_enabled"), 0);
         glUniform1i(glGetUniformLocation(state->scene_program, "source_mask"), 0);
@@ -3436,6 +3452,7 @@ static int draw_internal(
             glDrawArrays(GL_TRIANGLES, 0, actor->packet->vertex_count);
         }
     }
+    glUniform1i(glGetUniformLocation(state->scene_program, "rock_surface"), 0);
     /* The F0133 field is a transparent overlay above the scene. The
      * Modern plane is depth-tested after opaque actors and never writes
      * depth. Mirrored passes omit it to avoid unsupported transparency. */
