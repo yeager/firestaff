@@ -16826,3 +16826,18 @@ Controlled F31E/J X11 and software GL checks restored the near frames
 exactly after D2 on the floor and in fixed flight. A separate F31E trace
 confirmed 5,316 to 3,648 vertices and back on both paths. All 180 floor
 routes and wide projectile readback checks passed.
+
+## CSB thrown Ven and Ful Bombs at party crossings
+
+ReDMCSB PROJEXPL.C F0216/F0217 and OBJECT.C F0140 use the associated
+object and its weight when resolving impact. The F0266 crossing path now
+authenticates the live champion-thrown C08 bomb and its power, resolves the
+impact, and consumes the potion when it explodes. Energy exhaustion still
+places the associated object through the existing materialization path.
+
+The original MINI.DAT focused crossing test passed 39 cases, including
+source and destination crossings, zero power and mismatched power rejection.
+The same regression failed against the previous runtime because the projectile
+remained without an explosion. The full runtime tick accumulator passed
+11,763 assertions with dummy audio. Natural throws, other potion ownership
+and visual explosion presentation remain open.
