@@ -475,8 +475,10 @@ static int render(int clipped,unsigned *coverage)
 #endif
 #ifdef DM1_ITEM_ROBE_TEST
  if(robeSubtype==10&&!clipped){
-  /* A grazing scatter term must vanish with the incident light. */
+  /* A grazing scatter term must vanish with the incident light.
+   * The haze also contributes radiance independently of the sky. */
   scene.lightIntensity=scene.pointLightIntensity=0;
+  memset(scene.atmosphere.color,0,sizeof(scene.atmosphere.color));
   memset(scene.environmentColor,0,sizeof(scene.environmentColor));
   /* Atmospheric in-scattering has its own color in this isolated test. */
   scene.atmosphere.density=0;
