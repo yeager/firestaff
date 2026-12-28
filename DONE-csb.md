@@ -20272,3 +20272,10 @@ A premature C37 scent-directed move now turns toward its selected
 candidate using the source facing gate and F0206. Controlled
 original F31E/J tests fail on baseline and pass after the fix.
 The focused runtime accumulator passes.
+
+## CSB scent barrier admission
+
+F0201-directed C37 movement no longer permits imaginary barriers or
+draws M005 for the disabled secondary flag. Controlled original
+F31E/J regressions fail on baseline and pass after the fix. The
+focused runtime accumulator passes.

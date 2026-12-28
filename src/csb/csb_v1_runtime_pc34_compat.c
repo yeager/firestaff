@@ -9313,10 +9313,11 @@ select_directions:
     directions[2] = (secondary + 2) & 3;
     directions[3] = (primary + 2) & 3;
     for (index = 0; index < 3; ++index) {
-        /* F0209 T0209085 passes M005_RANDOM(2) for the secondary
-         * probe, even when that square is ordinary floor. */
-        int allow_imaginary = index == 1
-            ? csb_v1_runtime_main_random1(profile) : 0;
+        /* GROUP.C F0209:2150–2152,2263–2267 sets
+         * AllowMovementOverImaginaryPitsAndFakeWalls false for
+         * F0201 scent directions. The secondary expression short-circuits
+         * before M005_RANDOM(2); every probe therefore uses false. */
+        int allow_imaginary = 0;
         int flux = 0;
         int possible = csb_v1_runtime_c7_direction_is_possible(
             profile, dungeon, creature, level, source_x, source_y,

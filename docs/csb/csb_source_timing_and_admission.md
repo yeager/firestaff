@@ -200,3 +200,18 @@ unchanged linkage and LastMoveTime. Both editions fail against
 baseline and pass after the correction. The focused runtime
 accumulator passes. Historical scent and archenemy paths remain
 outside this verification.
+
+## C37 scent barrier admission
+
+ReDMCSB `GROUP.C` F0209:2150–2152,2263–2267 disables
+imaginary-barrier traversal for F0201 scent directions. The secondary
+probe's boolean expression short-circuits, so it consumes no M005
+draw. The CSB bridge now uses the same false flag for every scent
+probe without that draw.
+
+The original F31E/J regression controls a Mummy on a real group
+square, with the party behind it and imaginary fake walls on both
+secondary steps. The other step is a solid wall. Both editions fail
+against baseline and pass after the correction. The focused runtime
+accumulator passes. This tests controlled terrain and does not
+establish natural scent-history behavior.

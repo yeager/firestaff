@@ -21801,6 +21801,11 @@ if(BUILD_TESTING)
             "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_data_dir}/DUNGEON.DAT")
         set_tests_properties(csb_f0283_inventory_original_${_edition}
             PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+        add_test(NAME csb_f0209_c37_scent_barrier_original_${_edition}
+            COMMAND test_csb_v1_runtime_tick_accumulator --original-c37-scent-barrier
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_data_dir}/DUNGEON.DAT")
+        set_tests_properties(csb_f0209_c37_scent_barrier_original_${_edition}
+            PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
         add_test(NAME csb_f0209_c37_scent_deferred_original_${_edition}
             COMMAND test_csb_v1_runtime_tick_accumulator --original-c37-scent-deferred
             "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_data_dir}/DUNGEON.DAT")
