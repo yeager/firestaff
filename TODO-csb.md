@@ -4730,3 +4730,9 @@ Inspect the shared sword mesh in natural throws and close views.
 
 Inspect distant edges during camera motion for ghosting and history loss
 on a physical 4K or ultrawide display.
+
+## CSB Modern native contact cache review
+
+Review moving depth edges and measure sustained native 4K and 32:9
+performance on discrete GPUs. The controlled corridor A/B is not a
+substitute for natural-scene visual review.

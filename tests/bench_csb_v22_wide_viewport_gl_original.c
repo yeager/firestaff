@@ -164,6 +164,17 @@ int main(int argc, char **argv)
                    pixels,bytes,1) ||
         !benchmark(&viewport,&profile,runtime,palette,projection,width,height,frames,
                    pixels,bytes,0)) FAIL();
+    /* Optional raw RGBA capture of the last readback for local A/B review.
+     * The caller chooses the destination outside the repository. */
+    {
+        const char *capture=getenv("FIRESTAFF_CSB_WIDE_BENCH_CAPTURE");
+        if (capture && *capture) {
+            FILE *out=fopen(capture,"wb");
+            if (!out) FAIL();
+            if (fwrite(pixels,1,bytes,out)!=bytes) { fclose(out); FAIL(); }
+            if (fclose(out)) FAIL();
+        }
+    }
     result=0;
 done:
     csb_v22_gl_viewport_close(&viewport);

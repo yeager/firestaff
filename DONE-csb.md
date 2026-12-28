@@ -14887,3 +14887,20 @@ texels and scales its contribution by their coverage. A production-shader
 GL test checks a subpixel silhouette with a differently colored surface
 behind it. The temporal test and F31E/J Modern GL passed on default and
 software GL. Natural motion still needs visual and performance review.
+
+## CSB Modern native 4K and ultrawide contact cache
+
+Native outputs of at least eight million pixels now resolve contact
+occlusion at half resolution, with the existing depth check and direct
+shader fallback at discontinuities. The scaled ultrawide path retains
+its scene-resolution cache. The opt-in wide benchmark can capture raw
+RGBA through FIRESTAFF_CSB_WIDE_BENCH_CAPTURE for local comparison.
+
+Controlled original F31E corridor captures at 3840x2160 and 7680x2160
+had mean absolute RGB differences of 0.00329 and 0.00275, with maximum
+difference 2 in 8-bit channels. Three synchronous shared-texture runs
+on the local Radeon gave median ranges of 34.15–34.67 ms before and
+33.28–34.05 ms after at 4K. At 32:9 the ranges were 146.24–149.09 ms
+and 141.74–148.58 ms. These measurements do not establish sustained
+frame rate. Extent tests, F31E/J default and software GL, and a scaled
+32:9 render passed.
