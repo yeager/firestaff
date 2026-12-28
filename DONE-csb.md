@@ -18220,3 +18220,17 @@ A private MINI startup probe also rendered map 4 from (18,4) north with
 group 0x104E in both editions after the previous renderer rejected it.
 This is a controlled camera placement. Matching emulator frames and
 natural movement remain open.
+
+
+## CSB F0349 original floor-food pickup
+
+The English F31 MINI.DAT contains a checksummed original dungeon segment.
+The focused test selects a single edible Thing actually linked on a corridor
+square, positions a controlled party on that square and invokes the runtime
+F0373 pickup, F0297 hand ownership and F0349 consumption. It checks square-list
+removal, the held and consumed load, the G0242 food gain and detached Thing.
+ReDMCSB CLIKVIEW.C F0373, CHAMPION.C F0297 and PANEL.C F0349 provide the
+source ordering. This extends the controlled allocated-Thing checks to an
+original floor chain. The party position and champion are controlled, and
+the test does not establish a naturally travelled route, M11 pointer or
+animation timing. The Japanese MINI.DAT is not the same dungeon segment.

@@ -25622,6 +25622,88 @@ done:
     return !ok;
 }
 
+/* CLIKVIEW.C F0373, CHAMPION.C F0297 and PANEL.C F0349.
+ * Select an actual single-food floor chain from the unmodified original
+ * dungeon. The party and champion are controlled; this is not a recorded
+ * campaign route. */
+static int test_original_f0349_floor_food(const char *path)
+{
+    static const int amounts[8] = {500, 600, 650, 820, 550, 350, 990, 1400};
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_Champion *c;
+    int level = -1, x = -1, y = -1, icon = -1, weight, ok = 0;
+    uint16_t food = THING_NONE, grabbed = THING_NONE;
+    uint8_t bytes[32684];
+    unsigned checksum = 0;
+    FILE *source = fopen(path, "rb");
+    if (!source) return 77;
+    if (fseek(source, 10092, SEEK_SET) ||
+        fread(bytes, 1, sizeof(bytes), source) != sizeof(bytes)) {
+        fclose(source); return 1;
+    }
+    fclose(source);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes))) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    csb_v1_dungeon_set_current(&d);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d;
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    p.leader_index = 0;
+    p.party_state.LeaderHandThing = THING_NONE;
+    for (int l = 0; l < d.level_count && level < 0; ++l)
+        for (int xx = 0; xx < d.level_widths[l] && level < 0; ++xx)
+            for (int yy = 0; yy < d.level_heights[l] && level < 0; ++yy) {
+                int t = csb_v1_dungeon_get_first_thing(&d, l, xx, yy);
+                int type, size, i;
+                const uint8_t *r;
+                if ((csb_v1_dungeon_get_raw_square(&d, l, xx, yy) & 0xf0) != 0x30 || t < 0)
+                    continue;
+                r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)t, &type, NULL, &size);
+                if (!r || type != THING_TYPE_JUNK || size < 4 ||
+                    test_get_le16(r, 0) != THING_ENDOFLIST) continue;
+                i = csb_v1_runtime_object_icon_index(&p, (uint16_t)t);
+                if (i < 168 || i > 175) continue;
+                level = l; x = xx; y = yy; food = (uint16_t)t; icon = i;
+            }
+    if (level < 0) goto cleanup;
+    csb_v1_dungeon_set_current_level(level);
+    p.current_level = level; p.party_x = x; p.party_y = y;
+    /* View cell zero on the party square is the party's absolute direction. */
+    p.party_dir = (food >> 14) & 3;
+    c = &p.party_state.Champions[0];
+    c->CurrentHealth = c->MaximumHealth = 100;
+    c->CurrentStamina = c->MaximumStamina = 100;
+    c->Food = 0;
+    weight = csb_v1_runtime_get_object_weight_pc34_compat(&p, food);
+    ok = weight > 0 &&
+        csb_v1_runtime_grab_floor_object_for_view_cell_pc34(&p, 0, &grabbed) &&
+        (grabbed & 0x3fffu) == (food & 0x3fffu) &&
+        p.party_state.LeaderHandThing == grabbed && c->Load == weight &&
+        (csb_v1_dungeon_get_raw_square(&d, level, x, y) & 0xf0) == 0x20 &&
+        csb_v1_dungeon_get_first_thing(&d, level, x, y) < 0 &&
+        csb_v1_runtime_consume_food_from_leader_hand_pc34(&p, 0) &&
+        c->Food == amounts[icon - 168] && c->Load == 0 &&
+        p.party_state.LeaderHandThing == THING_NONE &&
+        test_get_le16(csb_v1_dungeon_get_thing_record(&d, food, NULL, NULL, NULL), 0) == THING_NONE &&
+        !csb_v1_runtime_consume_food_from_leader_hand_pc34(&p, 0);
+cleanup:
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_unload();
+done:
+    csb_v1_dungeon_free(&d);
+    if (ok) printf("F31 original floor food F0373/F0297/F0349 passed at %d,%d,%d (icon %d).\n",
+                   level, x, y, icon);
+    return !ok;
+}
+
 /* Bind the original C07 Firestaff record to F0303's PARRY lookup.
  * The loaded copy is restored; the source file is never written. */
 static int test_original_f0303_firestaff_parry(const char *path)
@@ -28186,6 +28268,8 @@ int main(int argc, char **argv)
         return test_original_f0220_door(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0217-door") == 0)
         return test_original_f0217_door(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0349-floor-food") == 0)
+        return test_original_f0349_floor_food(argv[2]);
     if (argc == 4 && strcmp(argv[1], "--original-f0349-charged-consumables") == 0)
         return test_original_f0349_charged_consumables(argv[2], strcmp(argv[3], "J") == 0);
     if (argc == 3 && strcmp(argv[1], "--original-f0303-firestaff-parry") == 0)

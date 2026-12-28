@@ -21590,6 +21590,13 @@ if(BUILD_TESTING)
         else()
             set(_data_dir CJDATA)
         endif()
+        if(_edition STREQUAL "E")
+            add_test(NAME csb_f0349_floor_food_original_E
+                COMMAND test_csb_v1_runtime_tick_accumulator --original-f0349-floor-food
+                "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+            set_tests_properties(csb_f0349_floor_food_original_E
+                PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+        endif()
         add_test(NAME csb_f0349_charged_consumables_original_${_edition}
             COMMAND test_csb_v1_runtime_tick_accumulator --original-f0349-charged-consumables
             "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_data_dir}/DUNGEON.DAT" ${_edition})
