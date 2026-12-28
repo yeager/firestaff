@@ -15627,3 +15627,9 @@ passed. Leaf depth and natural play remain open.
 
 F0282 now restores the arrow when no leader exists. Both original-media
 focused routes passed the cursor transition regression.
+
+## CSB F31 recruitment messages
+
+F0282 now publishes the native name and localized confirmation suffix
+through the CSB text owner. Original F31E/J routes passed message and
+color checks. Full interactive text timing remains open.

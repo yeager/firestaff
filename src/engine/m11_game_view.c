@@ -53018,6 +53018,12 @@ int M11_GameView_ConfirmMirrorCandidate(M11_GameViewState* state,
      * C127/C026 ordinals do not identify the catalog's text-storage order. */
     m11_format_champion_name(state->world.party.champions[championIndex].name,
                              mirrorName, sizeof(mirrorName));
+    if (m11_csb_is_fmtowns_profile(
+            (const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        CSB_V1_BootProfile *profile = state->csbBootProfile;
+        (void)csb_v1_runtime_publish_fmtowns_recruit_message(
+            &profile->runtime, championIndex, reincarnate);
+    }
     if (m11_dm1_english_input_identity(state)) {
         /* REVIVE.C F0282:847-875 prints F0051, the champion name and the
          * I34E C160 suffix through F0047 in G0046's champion color. */

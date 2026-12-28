@@ -4398,6 +4398,17 @@ static int test_f31_new_game_route(void)
         profile->runtime.leader_index == 0;
     CHECK(ready, "F31 resurrects DEMA as leader");
     if (!ready) goto done;
+    {
+        const CSB_V1_RuntimeTextMessageReceipt *message =
+            &profile->runtime.csbwin_text_message_receipt;
+        const char *suffix = japanese
+            ? "\x82\xcd\x90\xb6\x82\xab\x95\xd4\x82\xc1\x82\xbd"
+            : " RESURRECTED.";
+        CHECK(message->valid && message->source_color == 7 &&
+              strncmp(message->text, "DEMA", 4) == 0 &&
+              strcmp(message->text + 4, suffix) == 0,
+              "F31 F0282 publishes native resurrection message");
+    }
     ready = test_set_env("FIRESTAFF_QUICKSAVE_PATH",
                          view->csbFmtownsGameHandoffReceipt.startup_mini_path) &&
         M11_GameView_QuickLoad(view);

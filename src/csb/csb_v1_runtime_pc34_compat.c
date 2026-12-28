@@ -5754,6 +5754,42 @@ static void csb_v1_runtime_publish_party_text_message(
     profile->csbwin_text_message_receipt = *message_receipt;
 }
 
+/* REVIVE.C F0282:847-875 prints a linefeed, the native champion name,
+ * then the source-language suffix in G0046's champion color. */
+int csb_v1_runtime_publish_fmtowns_recruit_message(
+    CSB_V1_RuntimeProfile *profile, int champion_index, int reincarnate)
+{
+    static const uint8_t colors[4] = {7, 11, 8, 14};
+    CSB_V1_RuntimeTextMessageReceipt message;
+    const char *suffix;
+    const CSB_V1_Champion *champion;
+    size_t name_length, suffix_length;
+    if (!profile || !profile->party_state_valid || champion_index < 0 ||
+        champion_index >= 4 || champion_index >= profile->party_state.ChampionCount ||
+        (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA)) return 0;
+    champion = &profile->party_state.Champions[champion_index];
+    if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+        /* F31J REVIVE.C uses Shift-JIS literals with no separating space. */
+        suffix = reincarnate ? "\x82\xcd\x90\xb6\x82\xdc\x82\xea\x95\xcf\x82\xed\x82\xc1\x82\xbd"
+                             : "\x82\xcd\x90\xb6\x82\xab\x95\xd4\x82\xc1\x82\xbd";
+    } else suffix = reincarnate ? " REINCARNATED." : " RESURRECTED.";
+    name_length = 0;
+    while (name_length < sizeof(champion->Name) && champion->Name[name_length])
+        ++name_length;
+    suffix_length = strlen(suffix);
+    memset(&message, 0, sizeof(message));
+    if (!name_length || name_length + suffix_length >= sizeof(message.text)) return 0;
+    message.valid = 1;
+    message.source_color = colors[champion_index];
+    message.text_thing = THING_NONE;
+    message.source_game_time = profile->game_time;
+    memcpy(message.text, champion->Name, name_length);
+    memcpy(message.text + name_length, suffix, suffix_length);
+    csb_v1_runtime_publish_party_text_message(profile, &message);
+    return 1;
+}
+
 int csb_v1_runtime_text_message_active_pc34(
     const CSB_V1_RuntimeProfile *profile)
 {

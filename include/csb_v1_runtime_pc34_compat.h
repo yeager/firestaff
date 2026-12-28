@@ -906,6 +906,8 @@ void csb_v1_runtime_amiga_message_vblank(CSB_V1_RuntimeProfile *profile,
  * C015 rows expire after 70 ticks. */
 int csb_v1_runtime_text_message_active_pc34(
     const CSB_V1_RuntimeProfile *profile);
+int csb_v1_runtime_publish_fmtowns_recruit_message(
+    CSB_V1_RuntimeProfile *profile, int champion_index, int reincarnate);
 
 int csb_v1_runtime_dungeon_text_uses_f0646_pc34(
     const CSB_V1_RuntimeProfile *profile);
