@@ -8,6 +8,7 @@
 static const char fragment[] =
     "#version 330 core\n"
     "out vec4 color;"
+#include "../src/csb_gpu/csb_v22_uv_jacobian_glsl.inc"
 #include "../src/csb_gpu/csb_v22_wall_parallax_glsl.inc"
     "uniform sampler2D atlas;"
     "void main(){int i=int(gl_FragCoord.x);"
