@@ -1,4 +1,45 @@
+## 2026-12-28 — verify Modern input and regional continuations
+
+Modern presentation geometry and SDL pointer mapping pass the 4K and 32:9
+regressions. The physical pad test covers individual directions, buttons and
+chords. The JP inline bitmap pointer and US clip continuations use their
+source-qualified stack frames. Focused tests and native debug checks pass
+on trv2. Strict original-media replay remains partial at JP $4B6F (frame
+3385) and US $C2EB (frame 3147), with zero position changes.
+
+## 2026-12-28 — verify native presentation and regional handoffs
+
+Modern supports UHD and 32:9 through the host presentation pipeline. Native input, geometry and selector regressions pass. JP play returns and inline-copy timing and US bitmap and clip continuations pass focused and native debug checks. Strict original-media replay remains partial at JP $C258 (frame 3385) and US $4B45 (frame 3147), with zero position changes.
+
+## 2026-12-28 — verify regional return frames
+
+The JP bitmap reverse trampoline and US final clip return pass focused source-backed tests and native debug checks. Strict original-media replay reaches a new JP $4622 frame at frame 3385 and US $C1F1 at frame 3147. Both remain partial with zero position changes.
+
+## 2026-12-28 — verify regional scene handoffs
+
+The JP second scene and selected bitmap continuations and the US clip return and nested descriptor paths pass focused and native debug checks. Strict original-media replay reaches JP $4622 at frame 3385 and US $C364 at frame 3147. Both remain partial with zero position changes.
+
 ## 2026-12-21 — compare native facing selection and collision gate
+
+## 2026-12-28 — verify regional bitmap and clip handoffs
+
+The native original-media replay reaches JP $59B3 at frame 3384 and US
+$C39E at frame 3147. Focused tests and native debug checks pass. Both
+replays remain partial with zero position changes. A literal source-guard
+checker compares regional startup guards against SHA-256-pinned Track 02
+files.
+
+
+## 2026-12-28 — extend regional native bitmap continuations
+
+The JP threshold mapper, bitmap and selected pixel/mask paths retain their
+source-qualified caller frames. The US scene bitmap, second descriptor,
+clip and horizontal writer continuations use their original stack and
+mapped source bytes. Focused tests and native debug boot checks pass on
+trv2. Strict original-media replay remains partial at JP $B95B (frame
+3384) and US $BB4B (frame 3146), with no position changes. Full native
+gameplay and game-driven save and reload remain unverified.
+
 
 Two authentic JP captures per path verify 121 transitions to $C4DC
 and 123 transitions to $C4E0, including CPU, MPR, main RAM and final CD RAM.

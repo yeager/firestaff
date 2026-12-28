@@ -10986,8 +10986,12 @@ int M12_StartupMenu_GetLaunchGate(
 #else
             modernArtAdmitted = 0;
 #endif
+        } else if (entry->gameId && strcmp(entry->gameId, "theron") == 0) {
+            /* The native frontend presents the authenticated VDC raster
+             * through the host resolution and scale-filter pipeline. */
+            modernArtAdmitted = 1;
         } else {
-            /* DM2, Nexus and Theron's current V2.2 paths have no admitted
+            /* DM2 and Nexus's current V2.2 paths have no admitted
              * game-owned finished-real art pack. */
             modernArtAdmitted = 0;
         }

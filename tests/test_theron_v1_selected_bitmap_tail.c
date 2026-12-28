@@ -146,6 +146,24 @@ static void run(const char *path,const char *md5,bool jp)
     bus.mpr[6]=0x6b;
     assert(theron_v1_selected_bitmap_tail_step(&r,&s,&bus,&cpu,&cycles) && cycles==7);
     assert(cpu.pc==(jp?0x4622:0x4628) && cpu.sp==0xe3);
+    if (jp) {
+        /* Captured JP frame after INC $02 in the $4BFF inline helper.
+         * Code remains backed by the authenticated Track 02 image. */
+        bus.mpr[3]=0x6d; bus.mpr[6]=0x69;
+        const uint8_t stack[]={0x00,0x00,0xff,0x6e,0x4b,0x21,0x46,0x6a,
+            0x47,0xc6,0xad,0xc6,0xac,0xdb,0x77,0x45,0x5c,0xce,0x77,0x45,
+            0xa9,0xcc,0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+        memcpy(ram+0x1e1,stack,sizeof stack);
+        ram[1]=0xff; ram[2]=0x4c; ram[3]=0x05; ram[4]=0xb9;
+        cpu=(TheronV1ColdCpu){0x59ac,0x05,0x10,0x00,0x01,0xe0};
+        ram[0x1e3]^=1;
+        assert(!theron_v1_selected_bitmap_tail_step(&r,&s,&bus,&cpu,&cycles));
+        ram[0x1e3]^=1;
+        unsigned steps=0;
+        while(cpu.pc!=0x4c05 && steps++<8)
+            assert(theron_v1_selected_bitmap_tail_step(&r,&s,&bus,&cpu,&cycles) && cycles);
+        assert(steps==7 && cpu.sp==0xe2 && ram[1]==0 && ram[2]==0);
+    }
     free(vdc); free(cd); free(ram);
 }
 int main(void)

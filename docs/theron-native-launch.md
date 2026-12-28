@@ -2833,3 +2833,19 @@ The JP low-bank bitmap now retains the $4B2C caller through the $BA4A
 transfer and rectangle owner. The US $5BE6 lookup retains its $C67F
 caller through the shared type routines. Native movement and persistent
 save and reload still require end-to-end verification.
+
+## Checking literal startup source guards
+
+Use the original raw Mode 1 Track 02 files to compare literal regional startup
+guards against the pinned source bytes.
+
+```sh
+python3 scripts/verify_theron_native_source_guards.py \
+  --jp /path/to/TQJP02.bin --us /path/to/TQUS02.bin
+```
+
+Either region can be checked independently. The check verifies the complete
+track SHA-256 before reading the mapped source windows. It covers literal
+`gr_code` and `lus_c12c_bytes` guards in the regional scene headers. Hash-based
+guards, mutable code, stack ownership and runtime behavior still require the
+native replay tests.

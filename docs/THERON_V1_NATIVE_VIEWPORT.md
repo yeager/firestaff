@@ -36,8 +36,20 @@ Modern exposes UHD 3840 × 2160 and the 32:9 aspect setting. The Theron
 native presentation scales the published indexed viewport to the selected
 output geometry. A 3840-pixel-wide 32:9 image is 3840 × 1080.
 
+The native frontend accepts Modern without a replacement-art pack. It uses
+the original VDC/VCE raster and the host presentation pipeline. Historical
+capture rendering retains its separate art-pack admission. The host scaler
+preserves source pixel indices and reuses expanded rows.
+
+The `theron_modern_selector` test checks saved 4K and 32:9 settings and
+Modern launch admission. Launch still requires authenticated game media.
+
 The `theron_native_presentation_geometry` CTest checks the production
 presentation and inverse axis mapping at 3840 × 2160, 3840 × 1080 and
 5120 × 1440. It also checks padded source strides and clearing before a
-frame is ready. This geometry fixture does not establish full native
-gameplay, SDL pointer integration or physical display behavior.
+frame is ready. The SDL pointer adapter maps the configured content through the upload
+dimensions to the presented 320 × 200 page. The inventory SDL regression
+checks visible marker pixels through the window mapping, including letterbox
+rejection. The direct framebuffer input API also retains its own precision
+tests. These tests do not establish full native gameplay or physical display
+behavior.

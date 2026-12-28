@@ -1798,6 +1798,11 @@ bool theron_v1_startup_b8c3_rect_owns(TheronV1SceneColdMappedBus *b,
     b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
     b->mpr[5]!=0x70 || (b->mpr[6]!=0x69 && !jp_ba_direct_frame(b)) ||
     b->mpr[7]!=0 || !eq(b,0x4036,0x4a)) return false;
+ /* The direct scene bitmap retains $4B58 below the rectangle return. */
+ if(c->sp==0xe0u && word(b,0x21e1u,0xb945u) &&
+    word(b,0x21e3u,0x4b58u) && word(b,0x21e6u,0x4621u) &&
+    eq(b,0x21e8u,0x6au) && word(b,0x2001u,0x4b58u) &&
+    word(b,0x2003u,0xb92au)) return true;
  if(jp_ba_low_draw_frame(b))
   return c->sp==0xddu && word(b,0x21de,0xba73) && word(b,0x2003,0xba56);
  if(jp_shape_bitmap_frame(b))

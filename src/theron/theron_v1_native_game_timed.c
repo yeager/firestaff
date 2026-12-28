@@ -1495,7 +1495,13 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
         bool actor_block=t->host->bus.mpr[6]==0x6du &&
             cpu->pc==(g->scene_tile_helper.trampoline_pc==0x453au?0xda15u:0xda50u);
-        bool present_copy=(g->scene_init_subphase==5u || g->scene_init_subphase==8u) &&
+        /* The JP $C141 play caller also uses the inline TDD. The tile
+         * helper checks the complete live frame before executing it. */
+        bool play_copy=g->scene_init_subphase==6u &&
+            g->scene_init_source.wrapper_pc==0x45ddu &&
+            g->scene_tile_helper.trampoline_pc==0x453au && cpu->sp==0xf2u;
+        bool present_copy=(g->scene_init_subphase==5u || g->scene_init_subphase==8u ||
+            play_copy) &&
             t->host->bus.mpr[6]==0x6eu &&
             cpu->pc==g->scene_tile_helper.trampoline_pc+0x32u;
         unsigned limit=(actor_block || present_copy) ? 209u :
@@ -1607,6 +1613,23 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 &g->scene_tile_helper,bus,cpu,&cycles);
             if (r==THERON_NATIVE_TILE_HELPER_INVALID) goto fault;
             if (g->scene_init_subphase==6u &&
+                g->scene_init_source.wrapper_pc==0x45ddu &&
+                g->scene_init.active && !g->scene_init.inner &&
+                g->scene_init.target==0xc141u &&
+                g->scene_init.external_resume_pc==0xc145u &&
+                cpu->pc==0xc145u && cpu->sp==0xf4u && bus->mpr[6]==0x6eu) {
+                /* The inline $C141 copier returns to the initializer
+                 * body with the play far frame still live. */
+                static const uint8_t frame[]={
+                    0x77,0x45,0x21,0x46,0x69,0x89,0x5d,0x09,0x42,0x3f,0x40
+                };
+                for (unsigned i=0;i<sizeof frame;i++) {
+                    uint8_t v;
+                    if (!theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x21f5u+i),&v) ||
+                        v!=frame[i]) goto fault;
+                }
+                g->scene_init_subphase=0;
+            } else if (g->scene_init_subphase==6u &&
                 cpu->pc==g->scene_init_source.sprite_pc+4u)
                 g->scene_init_subphase=0;
             else if (g->scene_init_subphase==7u &&

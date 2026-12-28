@@ -12,6 +12,18 @@ typedef struct {
 } Theron_V1_Viewport;
 #include "theron_presentation_functions.inc"
 
+static void check_sdl_pointer_axis(int target,int upload,int source)
+{
+    assert(theron_native_sdl_source_axis(-1,target,upload,source)==-1);
+    assert(theron_native_sdl_source_axis(target,target,upload,source)==-1);
+    for (int position=0;position<target;position++) {
+        /* The SDL adapter and the legacy control mapper must select the
+         * same uploaded pixel before undoing the renderer's sampling. */
+        assert(theron_native_sdl_source_axis(position,target,upload,source)==
+            m11_theron_target_axis_to_source(position,target,upload,source));
+    }
+}
+
 int main(void)
 {
     enum { SW=256, SH=224, STRIDE=263 };
@@ -21,7 +33,8 @@ int main(void)
         for (int x=0;x<SW;x++)
             source[y*STRIDE+x]=(uint8_t)(x*17+y*29);
     Theron_V1_Viewport vp={{source,SW,SH,STRIDE},1};
-    const int sizes[][2]={{3840,2160},{3840,1080},{5120,1440}};
+    const int sizes[][2]={{3840,2160},{3840,1080},{5120,1440},
+                          {256,224},{127,113},{1,1},{319,200}};
     for (unsigned i=0;i<sizeof sizes/sizeof sizes[0];i++) {
         int w=sizes[i][0],h=sizes[i][1];
         size_t count=(size_t)w*h;
@@ -40,6 +53,11 @@ int main(void)
         /* The renderer can upload a smaller nearest-resampled image. Check
          * inverse mapping against its last covering pixel. */
         const int upload_w=w/2+1,upload_h=h/2+1;
+        check_sdl_pointer_axis(w,w,320);
+        check_sdl_pointer_axis(h,h,200);
+        check_sdl_pointer_axis(w,upload_w,320);
+        check_sdl_pointer_axis(h,upload_h,200);
+        check_sdl_pointer_axis(w,w+1,320);
         for (int x=0;x<w;x++) {
             int pixel=(int)((((int64_t)x+1)*upload_w+w-1)/w-1);
             assert(m11_theron_target_axis_to_source(x,w,upload_w,SW)==
