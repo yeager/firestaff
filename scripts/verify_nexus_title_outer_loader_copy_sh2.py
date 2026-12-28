@@ -315,6 +315,48 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
         else:
             super().write(address, size, value)
 
+    def enable_device(self, mode, response):
+        self.r[4], self.r[5], self.pr, self.r[15] = mode, 0, 0xffffffff, 0x060ff080
+        pc = 0x00206190
+        for _ in range(128):
+            if pc == 0xffffffff:
+                return self.r[0]
+            op = self.read(pc, 2)
+            n, m = (op >> 8) & 15, (op >> 4) & 15
+            if op & 0xf00f == 0x000e:
+                self.r[n] = self.read((self.r[0] + self.r[m]) & 0xffffffff, 4)
+                pc += 2
+            elif op & 0xf00f == 0x0006:
+                self.write((self.r[0] + self.r[n]) & 0xffffffff, 4, self.r[m])
+                pc += 2
+            elif op & 0xf00f == 0x200b:
+                self.r[n] |= self.r[m]
+                pc += 2
+            elif op >> 8 in (0x89, 0x8b):
+                taken = self.t if op >> 8 == 0x89 else not self.t
+                pc = pc + 4 + signed(op & 255, 8)*2 if taken else pc + 2
+            elif op >> 12 == 10:
+                target = pc + 4 + signed(op & 4095, 12)*2
+                self.plain(pc + 2)
+                pc = target
+            elif op & 0xf0ff == 0x400b:
+                target = self.r[n]
+                self.pr = pc + 4
+                self.plain(pc + 2)
+                if target != 0x00206f68:
+                    raise ValueError("Unexpected SWTCHR device enable call")
+                self.calls.append((target, self.r[4], self.r[5], 0))
+                self.r[0] = response
+                pc += 4
+            elif op == 0x000b:
+                target = self.pr
+                self.plain(pc + 2)
+                pc = target
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR device enable budget exceeded")
+
     def clear_work(self):
         self.r[4], self.pr, self.r[15] = 0, 0xffffffff, 0x060ff080
         pc = 0x00203678
@@ -1798,6 +1840,10 @@ def main():
             '__attribute__((visibility("default"))) int swtchr_work_clear(const uint8_t *s,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,Nexus_V1_SwtchrInvoke cb,void *ctx,uint32_t *r) {'
             'return nexus_v1_title_swtchr_work_clear(s,n,h,hs,l,ls,cb,ctx,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_enable(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t mode,Nexus_V1_SwtchrRamInvoke cb,'
+            'void *ctx,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_device_enable(s,n,h,hs,l,ls,mode,cb,ctx,r); }\n'
             '__attribute__((visibility("default"))) int boot_header(const uint8_t *s,size_t n,'
             'uint8_t *l,size_t z) { return nexus_v1_title_low_boot_header(s,n,l,z); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
@@ -3889,6 +3935,36 @@ def main():
                         raise ValueError(f"SWTCHR work clear differs: {base:x}, {callback:x} "
                                          f"{result.value:x}/{expected:x} {diff} {calls}")
             print("PASS: SWTCHR null work clear against retail SH-2")
+            enable = lib.swtchr_enable
+            enable.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ram_invoke_type, ctypes.c_void_p,
+                ctypes.POINTER(ctypes.c_uint32)]
+            for base in (0x002005c0, 0x00280000, 0x06080000):
+                for response in (0, 0xfffffff0, 0xfffffff1, 0xfffffff2, 0xfffffff3, 1):
+                    seed, high_case = bytearray(before), bytearray(high_seed)
+                    seed[0x10:0x10+len(swtchr)] = swtchr
+                    seed[0x961c:0x9620] = base.to_bytes(4, "big")
+                    storage = seed if base < 0x06000000 else high_case
+                    offset = base - (0x00200000 if base < 0x06000000 else 0x06000000)
+                    storage[offset+0xc4:offset+0xc8] = (0x12345679).to_bytes(4, "big")
+                    machine = SwtchrStatusMachine(seed, high_case)
+                    expected = machine.enable_device(1, response)
+                    ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                    hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                    calls = []
+                    @ram_invoke_type
+                    def enable_call(_ctx, event, _hp, _lp, result):
+                        call = event.contents
+                        calls.append((call.target, call.r4, call.r5, call.r6))
+                        result[0] = response
+                        return 1
+                    result = ctypes.c_uint32()
+                    if (not enable(swtchr, len(swtchr), hr, len(hr), ram, len(ram), 1,
+                            enable_call, None, ctypes.byref(result)) or result.value != expected or
+                        bytes(ram) != machine.low or bytes(hr) != machine.high or calls != machine.calls):
+                        raise ValueError(f"SWTCHR device enable differs: {base:x}, {response:x} "
+                                         f"{result.value:x}/{expected:x} {calls}/{machine.calls}")
+            print("PASS: SWTCHR device enable against retail SH-2")
         if args.boot:
             boot = args.boot.read_bytes()
             if hashlib.sha256(boot).hexdigest() != "8a026f155af27cfd43a33b29f7da5b75ee7b09b2c4f016fc3be1ebb4787d20b6":

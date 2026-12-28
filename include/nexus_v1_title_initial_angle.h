@@ -196,6 +196,11 @@ int nexus_v1_title_swtchr_work_clear(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     Nexus_V1_SwtchrInvoke invoke, void *context, uint32_t *result);
 
+/* Execute 00206190 around the device transfer at 00206F68. */
+int nexus_v1_title_swtchr_device_enable(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t mode, Nexus_V1_SwtchrRamInvoke invoke, void *context, uint32_t *result);
+
 /* Resolve the 00207BA0 slot dispatch to its source handler. */
 int nexus_v1_title_swtchr_slot_dispatch(const uint8_t *source, size_t source_size,
     const uint8_t *low_ram, size_t low_size, uint32_t index, uint32_t *target);

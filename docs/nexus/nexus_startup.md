@@ -6843,3 +6843,9 @@ remains delegated to the host.
 00203678 and the following status service. The source branch delay slot
 also clears the word at table offset 009C. Retail SH-2 comparisons cover
 both WRAM banks, the cold table address and the occupied callback path.
+
+`nexus_v1_title_swtchr_device_enable` executes 00206190 around the
+00206F68 device transfer. It updates the live enable flag and translates
+the source response codes. Retail SH-2 comparisons cover the flag writes,
+transfer arguments and response mapping for both WRAM banks. The transfer
+itself remains a host service.

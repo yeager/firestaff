@@ -1012,6 +1012,60 @@ fail:
     return 0;
 }
 
+int nexus_v1_title_swtchr_device_enable(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t mode, Nexus_V1_SwtchrRamInvoke invoke, void *context, uint32_t *result)
+{
+    uint64_t hash = UINT64_C(1469598103934665603);
+    uint8_t *high, *low;
+    uint32_t base, flags, response = 0, value;
+    Nexus_V1_SwtchrCall call;
+    if (!invoke || !result || source_size != 38640u || high_size != 0x100000u ||
+        low_size != 0x100000u || !angle_separate(source, source_size, high_ram, high_size) ||
+        !angle_separate(source, source_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        memcmp(low_ram + 0x6190, source + 0x6180, 0x8a)) return 0;
+    for (size_t i = 0; i < source_size; ++i) {
+        hash ^= source[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0xdb4e26f74a83c107)) return 0;
+    base = angle_long(low_ram + 0x961c);
+    if (base > UINT32_MAX - 0xccu) return 0;
+    high = malloc(high_size);
+    low = malloc(low_size);
+    if (!high || !low) goto fail;
+    memcpy(high, high_ram, high_size);
+    memcpy(low, low_ram, low_size);
+    if (!angle_mapped_long(high, low, base + 0xc4u, &flags) ||
+        !angle_mapped_put(high, low, base + 0xc4u, flags & ~UINT32_C(1))) goto fail;
+    call = (Nexus_V1_SwtchrCall){ 0x00206f68u, base + 0xccu, mode, 0 };
+    if (!invoke(context, &call, high, low, &response)) goto fail;
+    if (!response) {
+        base = angle_long(low + 0x961c);
+        if (base > UINT32_MAX - 0xc4u || !angle_mapped_long(high, low, base + 0xc4u, &flags) ||
+            !angle_mapped_put(high, low, base + 0xc4u, flags | 1u)) goto fail;
+    }
+    switch (response) {
+    case UINT32_C(0xfffffff0): value = UINT32_C(0xffffffe7); break;
+    case UINT32_C(0xfffffff1): value = UINT32_C(0xfffffffd); break;
+    case UINT32_C(0xfffffff2): value = UINT32_C(0xfffffffe); break;
+    case UINT32_C(0xfffffff3): value = UINT32_C(0xffffffe9); break;
+    case 0: value = 0; break;
+    default: value = UINT32_MAX; break;
+    }
+    memcpy(high_ram, high, high_size);
+    memcpy(low_ram, low, low_size);
+    *result = value;
+    free(high);
+    free(low);
+    return 1;
+fail:
+    free(high);
+    free(low);
+    return 0;
+}
+
 int nexus_v1_title_swtchr_slot_dispatch(const uint8_t *source, size_t source_size,
     const uint8_t *low_ram, size_t low_size, uint32_t index, uint32_t *target)
 {
