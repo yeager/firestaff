@@ -11181,7 +11181,7 @@ emission are estimates. Color follows the active CSB palette.
 Before lighting, front, side, rear and attack silhouette intersection
 over union rose from 62.7%, 60.1%, 59.1% and 64.0% to 80.7%, 79.8%,
 71.2% and 75.7%. All four projected palette index sets match the
-originals. The first three poses have 2,844 vertices and 5,308
+originals. The first three poses originally used 2,844 vertices and 5,308
 triangles each. Breathing fire uses 3,612 vertices and 6,756 triangles.
 
 Strict Bob checks reported watertight parts without warnings and repeat
@@ -11191,6 +11191,36 @@ and materials. The F31E/J X11 and software GL probes checked F0115 and
 G0243:683 reflection. The front stayed fixed, side and attack flipped
 and the substituted C07 frame was restored exactly. All four F31E
 captures were reviewed. Wall clearance in a natural encounter is open.
+
+## CSB Modern G598 Hellhound rear view
+
+ReDMCSB DUNVIEW.C G0219:1631 and DEFS.H M618:2392 give G596
+for the front. DUNGEON.C G0243:683 sets GraphicInfo 0xA3B8.
+F0115:5321-5346 and 5465-5468 select the unreflected G598 rear
+at direction delta zero even when the attack flag is set. This view
+now turns the muzzle over the shoulder, extends the forepaw and curls
+the tail behind the folded hind leg. The G596, G597 and G599 mesh
+arrays are byte-identical to their previous exports. DM1 is unchanged.
+
+Both original F31 editions decode G598 as 64 by 64 with index FNV-1a
+`bcbd1263`. Before lighting, silhouette intersection over union rose
+from 2,111/2,966 to 2,685/2,685. Palette mismatches fell from 1,371
+to 152. The model matches all four red samples, the single yellow
+eye glint, nine exposed ivory samples and 350 of 433 light grey samples.
+
+Strict Bob evaluation reported watertight parts. The repeatable export
+uses 3,486 vertices and 6,356 triangles in 154 closed components with
+positive volume. Bob flags a small gap between the grey fur and the
+separate wisps used for stipple above the ears. Their depth is an
+interpretation. GCC and Clang checked normals, bounds, depth and rear
+precedence over the attack pose.
+
+In the controlled C07 substitution the rear changed 196,417 RGB
+pixels on default X11 GL and 196,232 on software GL. The front and
+rear captures matched between editions per driver. Both drivers
+restored the original frame exactly. Visual review confirmed the
+overlap of the two Hellhounds near the wall. Natural wall clearance
+and motion remain open.
 
 ## V2.2 original F31 Pain Rat in the isolated 3D viewport
 

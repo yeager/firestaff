@@ -878,7 +878,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {2, 592, 48, 48, 0, 0, 47},
         {3, 594, 64, 61, 2, 0, 81}, {3, 595, 63, 61, 2, 1, 78},
         {4, 596, 62, 64, 2, 0, 77}, {4, 597, 109, 64, 3, 0, 75},
-        {4, 598, 64, 64, 0, 0, 68}, {4, 599, 64, 64, 2, 1, 72},
+        {4, 598, 64, 64, 0, 0, 100}, {4, 599, 64, 64, 2, 1, 72},
         {6, 603, 61, 60, 2, 0, 73}, {6, 604, 60, 60, 2, 1, 71},
         {8, 607, 64, 13, 2, 0, 100}, {8, 608, 64, 93, 2, 1, 100},
         {11, 617, 53, 80, 2, 0, 77}, {11, 618, 64, 99, 2, 1, 74},
@@ -925,7 +925,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         int raw_hits = 0, raw_union = 0, yellow = 0, white = 0;
         unsigned source_colors = 0, mesh_colors = 0;
         int bark = 0, leaves = 0, arms = 0, navy = 0;
-        int red = 0, sclera = 0, silver = 0, blue = 0;
+        int red = 0, sclera = 0, silver = 0, blue = 0, ash = 0;
         int gold = 0, different = 0, intersection = 0, combined = 0, yellow_hits = 0, dark = 0;
         if (!vertices ||
             !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
@@ -981,6 +981,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 red += projected == 8 && source == 8;
                 sclera += projected == 15 && source == 15;
                 silver += projected == 13 && source == 13;
+                ash += projected == 12 && source == 12;
                 blue += projected == 14 && source == 14;
                 navy += projected == 10 && source == 10;
                 bark += projected == source && (source == 3 || source == 5);
@@ -1055,6 +1056,14 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                    intersection, combined, mesh_colors, source_colors, blue, sclera, yellow_hits);
             if (mesh_colors != source_colors || blue != 2 || sclera < 160 ||
                 yellow_hits < 70 || silver < 700 || bark < 60) goto done;
+        } else if (item == 598) {
+            /* F31E/J exposes one red eye with a yellow glint and
+             * nine white samples along the open muzzle. */
+            printf("CSB Hellhound G598: overlap=%d/%d differences=%d red=%d glint=%d teeth=%d ash=%d\n",
+                   intersection, combined, different, red, yellow_hits, sclera, ash);
+            if (mesh_colors != source_colors || different > 160 || red != 4 ||
+                yellow_hits != 1 || yellow != 1 || sclera != 9 || white != 9 ||
+                ash < 340) goto done;
         } else if (item == 641) {
             /* Both F31 editions have 558 occupied samples including
              * 177 red ridges and 69 black seams on the rear lobes. */
