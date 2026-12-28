@@ -66522,6 +66522,13 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_m11_game_handof
         LABELS "csb;fmtowns;real_data;m11"
         SKIP_RETURN_CODE 77)
     foreach(_csb_f31_language en ja)
+        add_test(NAME csb_v1_fmtowns_${_csb_f31_language}_spell_failure_real_media
+                 COMMAND test_csb_v1_fmtowns_m11_game_handoff --spell-failure-only)
+        set_tests_properties(csb_v1_fmtowns_${_csb_f31_language}_spell_failure_real_media PROPERTIES
+            LABELS "csb;fmtowns;m11;spell;real-data;skip-safe"
+            ENVIRONMENT "FIRESTAFF_CSB_FMTOWNS_GAME_LANGUAGE=${_csb_f31_language};FIRESTAFF_CSB_FMTOWNS_ARCHIVE_DATA_DIR=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip;FIRESTAFF_AUDIO_ENABLE_SDL=1;SDL_AUDIODRIVER=dummy;HOME=${CMAKE_CURRENT_BINARY_DIR}/test-home/csb-fmtowns-${_csb_f31_language}-spell;XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-home/csb-fmtowns-${_csb_f31_language}-spell;APPDATA=${CMAKE_CURRENT_BINARY_DIR}/test-home/csb-fmtowns-${_csb_f31_language}-spell"
+            TIMEOUT 120
+            SKIP_RETURN_CODE 77)
         add_test(NAME csb_v1_fmtowns_${_csb_f31_language}_new_game_real_media
                  COMMAND test_csb_v1_fmtowns_m11_game_handoff --new-game-only)
         set_tests_properties(csb_v1_fmtowns_${_csb_f31_language}_new_game_real_media PROPERTIES

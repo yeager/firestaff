@@ -35168,6 +35168,61 @@ static int m11_cast_nexus_light_spell(M11_GameViewState* state) {
     return 1;
 }
 
+/* SPELFAIL.C F0410 (MEDIA689/571): F31J prints the champion
+ * through F0819, then a Shift-JIS suffix. F0646 consumes the vertical
+ * bar as a line-break opportunity. Keep the three F0047 calls separate
+ * because F0818 selects the font for each fragment. */
+static int m11_csb_f31j_spell_failure_pc34(
+    M11_GameViewState *state, int caster, int reason, int skill)
+{
+    CSB_V1_BootProfile *profile;
+    CSB_F31JMessageArea *area;
+    CSB_V1_Champion *champion;
+    const char *suffix;
+    char name[sizeof(((CSB_V1_Champion *)0)->Name) + 2u];
+    if (!state || !m11_source_is_csb(state) || !state->csbBootProfile)
+        return 0;
+    profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+    if (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA ||
+        !profile->runtime.party_state_valid || caster < 0 ||
+        caster >= profile->runtime.party_state.ChampionCount ||
+        caster >= CSB_V1_MAX_CHAMPIONS) return 0;
+    switch (reason) {
+    case SPELL_FAILURE_NEEDS_MORE_PRACTICE:
+        /* F0410 converts hidden skills to their base skill first. */
+        if (skill < 0 || skill >= 20) return 0;
+        if (skill > 3) skill = (skill - 4) / 4;
+        suffix = skill == 3
+            ? "\202\315\244\214\157\214\261\225\163\221\253\202\305\174\226\202\217\160\216\164\202\314\216\364\225\266\202\360\217\245\202\246\202\347\202\352\202\310\202\242"
+            : "\202\315\244\214\157\214\261\225\163\221\253\202\305\174\221\155\227\265\202\314\216\364\225\266\202\360\217\245\202\246\202\347\202\352\202\310\202\242";
+        break;
+    case SPELL_FAILURE_MEANINGLESS_SPELL:
+        suffix = "\202\252\217\245\202\246\202\275\216\364\225\266\202\311\202\315\174\214\370\227\315\202\310\202\265";
+        break;
+    case SPELL_FAILURE_NEEDS_FLASK_IN_HAND:
+        suffix = "\202\315\174\220\205\226\362\202\360\223\374\202\352\202\351\213\363\202\314\314\327\275\272\202\252\225\113\227\166";
+        break;
+    case SPELL_FAILURE_NEEDS_MAGIC_MAP:
+        suffix = "\202\314\261\270\274\256\335\174\312\335\304\336\202\311\226\202\226\100\202\314\222\156\220\175\202\252\225\113\227\166";
+        break;
+    default:
+        return 0;
+    }
+    champion = &profile->runtime.party_state.Champions[caster];
+    name[0] = 0x1b;
+    memcpy(name + 1, champion->Name, sizeof(champion->Name));
+    name[sizeof(name) - 1u] = 0;
+    area = &profile->runtime.csb_f31j_message_area;
+    if (!area->initialized) csb_f31j_message_init(area);
+    (void)csb_f31j_message_print(area, (const uint8_t *)"\n", 2, 4,
+                                 profile->runtime.game_time);
+    (void)csb_f31j_message_print(area, (const uint8_t *)name, sizeof(name), 4,
+                                 profile->runtime.game_time);
+    (void)csb_f31j_message_print(area, (const uint8_t *)suffix, strlen(suffix) + 1u,
+                                 4, profile->runtime.game_time);
+    return 1;
+}
+
 static int m11_apply_dm1_spell_failure_feedback_f0412(
     M11_GameViewState* state,
     int casterIndex,
@@ -35185,6 +35240,12 @@ static int m11_apply_dm1_spell_failure_feedback_f0412(
     char line[M11_MESSAGE_MAX_LENGTH];
 
     if (!state) return 0;
+    if (m11_csb_f31j_spell_failure_pc34(state, casterIndex, failureReason, spellSkillIndex)) {
+        if (failureReason != SPELL_FAILURE_NEEDS_FLASK_IN_HAND &&
+            failureReason != SPELL_FAILURE_NEEDS_MAGIC_MAP)
+            M11_GameView_ClearSpell(state);
+        return 1;
+    }
     sourceFeedback = dm1_spell_failureFeedback(failureReason);
     if (!sourceFeedback) return 0;
     memset(&feedback, 0, sizeof(feedback));

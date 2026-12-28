@@ -10675,6 +10675,7 @@ int main(int argc, char **argv)
                 free(saved_view);
             }
 
+            const int spell_failures_before = failures;
             check_f31_native_spell_casts(&view);
 
             /* F0408 clears invalid incantations without consuming RNG;
@@ -10705,6 +10706,25 @@ int main(int argc, char **argv)
                     source_champion->Incantation[0] = 0x60;
                     source_champion->Incantation[1] = 0x60;
                     source_champion->SymbolStep = 0u;
+                    CSB_F31JMessageArea expected_failure;
+                    int check_japanese_failure =
+                        mutable_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
+                    if (check_japanese_failure) {
+                        char name[sizeof(source_champion->Name) + 2u];
+                        const char suffix[] = "\202\252\217\245\202\246\202\275\216\364\225\266\202\311\202\315\174\214\370\227\315\202\310\202\265";
+                        expected_failure = mutable_profile->runtime.csb_f31j_message_area;
+                        if (!expected_failure.initialized) csb_f31j_message_init(&expected_failure);
+                        name[0] = 0x1b;
+                        memcpy(name + 1, source_champion->Name, sizeof(source_champion->Name));
+                        name[sizeof(name) - 1u] = 0;
+                        CHECK(csb_f31j_message_print(&expected_failure, (const uint8_t *)"\n", 2, 4,
+                                  mutable_profile->runtime.game_time) &&
+                              csb_f31j_message_print(&expected_failure, (const uint8_t *)name, sizeof(name), 4,
+                                  mutable_profile->runtime.game_time) &&
+                              csb_f31j_message_print(&expected_failure, (const uint8_t *)suffix, sizeof(suffix), 4,
+                                  mutable_profile->runtime.game_time),
+                              "F31J F0410 source Japanese fragments are admitted");
+                    }
                     rng_before = mutable_profile->runtime.csbwin_random_seed;
                     CHECK(M11_GameView_CastSpell(&view) == 1 &&
                               view.spellPanelOpen && view.spellBuffer.runeCount == 0 &&
@@ -10712,6 +10732,11 @@ int main(int argc, char **argv)
                               source_champion->SymbolStep == 0u &&
                               mutable_profile->runtime.csbwin_random_seed == rng_before,
                           "F31 F0409-invalid cast clears only source symbols through authenticated G0487");
+                    if (check_japanese_failure)
+                        CHECK(memcmp(&expected_failure, &mutable_profile->runtime.csb_f31j_message_area,
+                                     sizeof(expected_failure)) == 0,
+                              "F31J F0410 prints the original Japanese meaningless-spell fragments");
+
 
                     /* F0370 ignores an empty cast click, then passes a
                      * lone power rune to F0408/F0409. Exercise the pointer
@@ -10773,6 +10798,13 @@ int main(int argc, char **argv)
                     free(saved_raw);
                     free(saved_runtime);
                 }
+            }
+            if (argc > 1 && strcmp(argv[1], "--spell-failure-only") == 0) {
+                int spell_failed = failures != spell_failures_before;
+                M11_GameView_Shutdown(&view);
+                if (spell_failed) return 1;
+                puts("PASS: original F31 spell casts and F0408 failure fragments");
+                return 0;
             }
             /* F0409 uses the original F31 executable's G0487 record.
              * Enter the two paid runes through the public F0399 path, then

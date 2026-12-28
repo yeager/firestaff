@@ -15887,3 +15887,18 @@ The registered F31E and F31J shared PBR tests passed locally on software GL.
 They exercise constant source UVs for all eight surfaces, failed-load retention
 and source restoration. They do not establish natural door motion or visual
 parity with an emulator.
+### F31J spell failure messages
+
+F31J F0410 now prints the original Japanese failure fragments into the
+persistent C015 message area. SPELFAIL.C MEDIA689 and TEXT.C F0819 own
+the Shift-JIS suffixes and the separate name print. F0408 still clears
+the incantation for meaningless or practice failures and retains it when
+a flask or magic map is missing. F31E retains its English path.
+
+The focused original-media spell probe checks the public cast and rune
+paths, including the F31J meaningless-spell message against the native
+fragment sequence. All five Japanese suffix byte strings also match
+CHTWJ.EXP. The probe does not establish glyph appearance without the
+authorized FM Towns font ROM or cover every failure reason through live
+input. The full handoff suite has unrelated existing failures on this
+checkout, including C436 resume and map presentation.
