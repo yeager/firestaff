@@ -88,3 +88,8 @@ the calling thread handles its range. A synthetic 3840×2160 encode took
 about 49–50 ms serial and 8–10 ms with the row split on this host. These
 short optimized-build measurements exclude GL readback, upload and
 presentation. Native PQ remains opt-in pending physical display tests.
+
+The staging layout regression also uses distinct RGB channels, an offset
+viewport touching the right and bottom edges, and destination sentinels.
+It checks channel placement, forced opaque alpha and rejection without
+writes for invalid bounds or insufficient capacity.

@@ -13,7 +13,7 @@ static inline void m11_csb_pq_float_to_half(const float *src, uint16_t *dst, siz
 
 /* The source-framed presenter owns a full SDR page and a linear viewport.
  * Convert the page to linear white-relative values before replacing the
- * viewport. The GPU transport encodes the resulting image to PQ. */
+ * viewport. The native presenter encodes the resulting image to PQ. */
 static inline int m11_csb_pq_page(const uint8_t *page,int w,int h,
     const float *view,int vw,int vh,int ox,int oy,uint16_t *dst,size_t capacity)
 {

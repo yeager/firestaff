@@ -46,6 +46,50 @@ done:
     return ok;
 }
 
+/* Use distinct channels and an offset viewport to catch channel swaps,
+ * row-stride errors and writes outside the requested destination. */
+static int check_pq_page_layout(void)
+{
+    enum { W=5, H=3, VW=2, VH=2, OX=3, OY=1 };
+    uint8_t page[W*H*4];
+    float view[VW*VH*4];
+    uint16_t output[W*H*4+4];
+    for (int i=0;i<W*H;++i) {
+        page[4*i]=(uint8_t)(i*13);
+        page[4*i+1]=(uint8_t)(255-i*11);
+        page[4*i+2]=(uint8_t)(i*7);
+        page[4*i+3]=0;
+    }
+    for (int i=0;i<VW*VH;++i) {
+        view[4*i]=0.125f*(i+1);
+        view[4*i+1]=1.25f+i;
+        view[4*i+2]=0.0625f*i;
+        view[4*i+3]=0.25f;
+    }
+    for (size_t i=0;i<sizeof(output)/sizeof(output[0]);++i) output[i]=0x1234;
+    if (m11_csb_pq_page(page,W,H,view,VW,VH,OX+1,OY,output,W*H) ||
+        m11_csb_pq_page(page,W,H,view,VW,VH,OX,OY,output,W*H-1)) return 0;
+    for (size_t i=0;i<sizeof(output)/sizeof(output[0]);++i)
+        if (output[i]!=0x1234) return 0;
+    if (!m11_csb_pq_page(page,W,H,view,VW,VH,OX,OY,output,W*H)) return 0;
+    for (int y=0;y<H;++y) for (int x=0;x<W;++x) {
+        int pixel=y*W+x;
+        for (int c=0;c<3;++c) {
+            uint16_t expected;
+            if (x>=OX && y>=OY) {
+                int v=((y-OY)*VW+x-OX)*4;
+                expected=csb_v22_float_to_half(view[v+c]);
+            } else {
+                expected=csb_v22_float_to_half(dm1_modern_srgb8_linear(page[4*pixel+c]));
+            }
+            if (output[4*pixel+c]!=expected) return 0;
+        }
+        if (output[4*pixel+3]!=0x3c00) return 0;
+    }
+    for (int i=W*H*4;i<W*H*4+4;++i) if (output[i]!=0x1234) return 0;
+    return 1;
+}
+
 static int check_display_properties(void)
 {
     SDL_PropertiesID props=SDL_CreateProperties();
@@ -121,7 +165,8 @@ int main(int argc, char **argv)
     float viewport[2 * 2 * 4] = {0};
     uint16_t half[2 * 2 * 4] = {0};
     int w = 0, h = 0, result = 1;
-    if (!check_display_properties() || !check_pq_staging() || !check_pq_parallel()) return 1;
+    if (!check_display_properties() || !check_pq_staging() || !check_pq_page_layout() ||
+        !check_pq_parallel()) return 1;
     memset(page, 127, sizeof(page));
     int native=argc==2 && !strcmp(argv[1],"--native");
     SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "FIRESTAFF_CSB_HDR10",
