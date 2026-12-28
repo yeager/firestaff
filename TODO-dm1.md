@@ -14,10 +14,11 @@ ragged profile of the cloak.
 
 ## PC34 Dragon palette and projectile
 
-Check the indexed D1 colors against a live VGA capture on map 13.
+Compare the indexed D1 colors against a live VGA capture on map 13.
 The host currently remaps slots 9 and 10 before the dungeon palette
-takes effect. Verify the 3D Dragon together with the live fireball
-and compare the D2/D3 silhouettes against the derived source views.
+takes effect. The controlled G668 cast now retains the Modern Dragon
+under its native fireball. Verify natural encounters and compare the
+D2/D3 silhouettes against the derived source views.
 
 ## PC34 Materializer
 

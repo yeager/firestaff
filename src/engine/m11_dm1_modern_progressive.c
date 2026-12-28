@@ -1009,6 +1009,12 @@ static int progressive_source_scope(const M11_GameViewState *view,
             M11_GameView_GetDm1F0128PerSquareSchedulerReceipt(&schedule);
             int planned=schedule.valid && schedule.planReady &&
                 schedule.sourcePlanDispatched && schedule.planDrivenContentLoop;
+            /* F0179 latches the Dragon's fireball after the G668 draw.
+             * Keep the completed C14 pixels above the Dragon mesh. */
+            if(shots==1 && planned && drawCount==1 && draw.creatureType==24 &&
+               draw.groupThing==0x1061 && draw.sourceMapIndex==13 &&
+               draw.graphicsId==668 && draw.drawSequence==1)
+                spellPair=3;
             if(shots && planned && drawCount==2 && draw.creatureType==14 &&
                draw.drawSequence==2 && draw.depthIndex>=1 && draw.depthIndex<=2){
                 M11_Dm1VexirkMember member;
@@ -1558,7 +1564,8 @@ static int progressive_source_scope(const M11_GameViewState *view,
                 floorSensor->wallY=wall.destinationY-VIEW_Y;
             }else if(type==THING_TYPE_PROJECTILE && element==DUNGEON_ELEMENT_CORRIDOR &&
                      ((spellPair==1 && !side && forward<=2) ||
-                      (spellPair==2 && side==1 && forward==1)) &&
+                      (spellPair==2 && side==1 && forward==1) ||
+                      (spellPair==3 && !side && forward<=3)) &&
                      index<PROJECTILE_LIST_CAPACITY){
                 uint64_t bit=UINT64_C(1)<<index;
                 const struct ProjectileInstance_Compat *live=&view->world.projectiles.entries[index];
@@ -1749,15 +1756,20 @@ static int progressive_mummy_items(const M11_GameViewState *view,const uint8_t *
 /* Source receipts identify the group/member. The writer page restricts
  * replacement to pixels actually owned by that draw. Geometry may extend
  * over source static surfaces, with ordinary scene depth testing. */
-/* F0115:5668-5686 draws a C14 in its own cell, after that cell's
- * creatures. Only accept the reviewed sequence where all projectiles
- * follow both Vexirks. Their final opaque samples remain indexed. */
-static int progressive_vexirk_spells(const M11_GameViewState *view,
+/* F0115:5668-5686 draws a C14 after the creatures in its cell.
+ * Accept the reviewed Vexirk pair and Dragon cast sequences only.
+ * Their final opaque samples remain indexed over the creature mesh. */
+static int progressive_creature_spells(const M11_GameViewState *view,
     const uint8_t *indexed,const uint8_t palette[256][3],ProgressiveFloorSensor *floorSensor)
 {
     static uint8_t mask[SOURCE_W*SOURCE_H];
     uint8_t pixels[32*32*4];
     uint64_t remaining=floorSensor->spellSlots;
+    M11_Dm1CreatureHostPresentationReceipt creature={0};
+    M11_GameView_GetDm1CreatureHostPresentationReceipt(&creature);
+    int dragon=creature.valid && creature.creatureType==24 &&
+        creature.groupThing==0x1061 && creature.graphicsId==668 &&
+        creature.sourceMapIndex==13 && creature.drawSequence==1;
     memset(mask,0,sizeof(mask));
     for(unsigned j=0;j<M11_GameView_GetDm1ProjectileDrawCount();j++){
         M11_Dm1ProjectileHostPresentationReceipt draw={0};
@@ -1765,7 +1777,7 @@ static int progressive_vexirk_spells(const M11_GameViewState *view,
         if(!M11_GameView_CopyDm1ProjectileDrawProjectedRgba((M11_GameViewState *)view,
                j,&draw,pixels,sizeof(pixels),&w,&h) ||
            !draw.valid || !draw.projectileLane || draw.objectMaterial ||
-           draw.drawSequence!=3+j || draw.sourceProjectileSlot<0 ||
+           draw.drawSequence!=(dragon?2:3)+(int)j || draw.sourceProjectileSlot<0 ||
            draw.sourceProjectileSlot>=PROJECTILE_LIST_CAPACITY ||
            draw.destinationX<0 || draw.destinationY<VIEW_Y ||
            draw.destinationX+(int)w>SOURCE_W || draw.destinationY+(int)h>VIEW_Y+SOURCE_H)
@@ -1773,9 +1785,10 @@ static int progressive_vexirk_spells(const M11_GameViewState *view,
         uint64_t bit=UINT64_C(1)<<draw.sourceProjectileSlot;
         const struct ProjectileInstance_Compat *live=&view->world.projectiles.entries[draw.sourceProjectileSlot];
         if(!(remaining&bit) || live->ownerKind!=PROJECTILE_OWNER_CREATURE ||
-           live->ownerIndex!=0x49 || live->direction!=((view->world.party.direction+2)&3) ||
+           live->ownerIndex!=(dragon?0x61:0x49) ||
+           live->direction!=((view->world.party.direction+2)&3) ||
            !((live->reserved1==DM1_PROJECTILE_THING_FIREBALL && draw.graphicsId==482) ||
-             (live->reserved1==DM1_PROJECTILE_THING_HARM_NON_MATERIAL && draw.graphicsId==483)))
+             (!dragon && live->reserved1==DM1_PROJECTILE_THING_HARM_NON_MATERIAL && draw.graphicsId==483)))
             return 0;
         remaining&=~bit;
         unsigned opaque=0;
@@ -1818,7 +1831,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                                                             SOURCE_W*SOURCE_H) ||
        !progressive_source_scope(view,dungeon,map,tiles,floorSensor))return 0;
     if(M11_GameView_GetDm1ProjectileDrawCount() &&
-       !progressive_vexirk_spells(view,indexed,palette,floorSensor))return 0;
+       !progressive_creature_spells(view,indexed,palette,floorSensor))return 0;
     if(floorSensor->fieldForward && (floorSensor->side || floorSensor->oituProfiles ||
        !M11_GameView_CopyDm1ModernFieldBackground(view,ornaments,SOURCE_W*SOURCE_H)))return 0;
     unsigned pairFirst=floorSensor->oituPairFirst;
@@ -2383,8 +2396,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         used+=width*height*4u;
         bound[ordinal]=1u;++meshes;
     }
-    if((vexirkMembers && vexirkMembers!=count) ||
-       (floorSensor->spellWriters && (vexirkMembers!=2 || meshes!=2)))goto fail;
+    if(vexirkMembers && vexirkMembers!=count)goto fail;
+    if(floorSensor->spellWriters && meshes!=count)goto fail;
     return (int)meshes;
 fail:
     scene->primitiveCount=0;

@@ -13807,3 +13807,10 @@ the original 2,014-pixel ownership mask in both renderers. The CPU
 showed 678 green and 533 root samples. OpenGL showed 678 and 535.
 G604 was checked against the indexed image and in the strike fixture.
 The study has no motion and its side depth was inferred from Bob.
+## PC34 Dragon cast with the Modern mesh
+
+The map 13 Dragon retains its mesh during the G668 cast. The following
+C14 fireball keeps its native projected pixels over the relit scene.
+The controlled original-media replay checks the cast latch, draw order,
+projectile ownership and exact 4× fireball output on CPU and OpenGL.
+Other projectile poses remain subject to the existing fallback.

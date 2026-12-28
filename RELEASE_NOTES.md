@@ -1,4 +1,5 @@
 # Unreleased development notes
+- DM1 Modern keeps the map 13 Dragon visible in 3D during the verified fireball cast.
 - DM1 Modern can send scene highlights to compatible HDR displays with `FIRESTAFF_DM1_MODERN_HDR10=1`. The experimental GPU path supports adaptive high-resolution canvases and HDR side views up to a 2848×800 side grid. Screenshots remain SDR.
 - DM1 PC 3.4 positions Black Flames directly ahead at the original height and shows their individual attack and reflection changes.
 - DM1 PC 3.4 corrects the position and reflections of Ghosts directly ahead, including claw strikes in teleporters. Modern Ghosts now have thin, trailing green wisps and eight hooked fingers.

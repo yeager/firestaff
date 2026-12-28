@@ -5084,6 +5084,32 @@ static int dragon_pose_check(M11_GameViewState *s,const char *archive,
         if(!r.valid||r.groupThing!=0x1061||r.creatureType!=24||
            r.graphicsId!=(tick==2?668:665)||r.mirrored!=(tick!=1)||
            M11_GameView_GetDm1ProjectileDrawCount()!=(unsigned)(tick==2))return 0;
+        if(tick==2){
+            static uint8_t projectile[224*136*4];
+            uint8_t palette[256][3];
+            M11_Dm1ProjectileHostPresentationReceipt shot={0};
+            unsigned w,h,visible=0;
+            uint64_t meshes=0,items=0;
+            if(!M11_GameView_CopyDm1ProjectileDrawProjectedRgba(s,0,&shot,
+                   projectile,sizeof(projectile),&w,&h) ||
+               !shot.valid || shot.graphicsId!=482 || shot.drawSequence!=2 ||
+               !M11_Render_CopyIndexedPaletteRgb8(palette) ||
+               !M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,
+                   1280*800*4,&meshes,&items) || meshes!=1 || items)return 0;
+            /* The C14 is drawn after G668. Preserve its surviving native
+             * pixels over the relit Dragon on the 4x output canvas. */
+            for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
+                const uint8_t *p=projectile+4*(y*w+x);
+                if(!p[3])continue;
+                int sx=shot.destinationX+(int)x,sy=shot.destinationY+(int)y;
+                if(sx<0 || sx>=224 || sy<33 || sy>=169 ||
+                   memcmp(p,palette[indexed[sy*320+sx]],3))return 0;
+                for(int j=0;j<4;j++)for(int i=0;i<4;i++)
+                    if(memcmp(rgba+4*(((sy*4+j)*1280)+sx*4+i),p,4))return 0;
+                visible++;
+            }
+            if(!visible)return 0;
+        }
     }
     if(!creature_approach(s,archive,indexed,13,24,8,2))return 0;
     int ai=0;
