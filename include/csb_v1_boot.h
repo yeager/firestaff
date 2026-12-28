@@ -68,6 +68,13 @@ typedef struct CSB_V1_StartupAssetSelection_PC34 {
         bindings[CSB_V1_STARTUP_ASSET_ROLE_COUNT_PC34];
 } CSB_V1_StartupAssetSelection_PC34;
 
+/* Presentation only. Repaints reuse the F0128 page's original random
+ * choices without advancing G0349 or storing them in the dungeon. */
+typedef struct CSB_V1_F31DoorFrame {
+    int level, x, y, direction;
+    uint8_t flip[3], state[3];
+} CSB_V1_F31DoorFrame;
+
 typedef struct CSB_V1_BootProfile {
     char game_id[8];
     CSB_V1_BootState state;
@@ -211,6 +218,7 @@ typedef struct CSB_V1_BootProfile {
     int amiga_a33_program_verified;
 
     CSB_V1_RuntimeProfile runtime;
+    CSB_V1_F31DoorFrame f31_doors;
 } CSB_V1_BootProfile;
 
 typedef struct CSB_V1_BootStartupCSBGraphicsPaletteReadiness_PC34 {

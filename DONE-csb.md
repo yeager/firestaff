@@ -336,7 +336,7 @@ Bob verified closed solids and four byte-identical repeat exports.
 F31E/J GPU tests selected set three in memory at (19,2). G257 decoded
 identically in both editions. Relief adds 468 triangles and the test
 checked 2,026 streak samples. Shared output matched readback on default
-and software GL. Natural encounters and animated flips remain open.
+and software GL.
 
 F31E/J prison maps have no Ra doors. The verified MINI.DAT in each
 edition contains nine on map 0 and five on map 1, all vertical and
@@ -354,7 +354,21 @@ three in memory. At 704 by 216 the first moving state previously lit 359
 of 501 expected samples with 111 yellow samples in holes. The revised
 D1C mask lit all 501 with no spill. The other moving states also had
 zero spill. Shared output matched readback on default and software GL.
-These checks do not establish natural animation timing or flip parity.
+Wide F31 center panels now reuse the flip that DUNVIEW.C F0111 chooses
+with M004_RANDOM(4). The source page records a choice per depth. A new
+pose or leaf state invalidates the previous choice. The renderer reflects
+the full bitmap before cropping and uses the same mapping for shadows
+and the closed panel's relief. A repaint consumes no random numbers.
+
+For both editions the controlled D1C GL test covered all four masks in
+each of four leaf positions, with no yellow spill into transparent holes.
+Shared and readback frames matched on default and software GL. The
+packet test also checked reflected shadow coordinates at D2C and D3C.
+A private boot-to-GL check decoded the original graphics at the same
+substituted gate. Each of the 32 cases consumed exactly one source draw.
+These checks do not establish natural MINI timing. Side views, destroyed
+panels and previews without a committed source page remain outside this
+handoff.
 
 ## CSB Modern round shield
 

@@ -1,3 +1,4 @@
+#include "csb_v1_boot.h"
 #include "csb_v22_wide_scene.h"
 #include "csb_v22_source_projection.h"
 
@@ -103,7 +104,7 @@ int main(int argc, char **argv)
         for (int depth = 1; depth <= 3; ++depth) {
             runtime->party_x = 18 - depth;
             for (int state = 1; state <= 3; ++state) {
-                int faces = 0, masks = 0;
+                int faces = 0, masks = 0, mask_index = -1;
                 float fraction = (float)rows[depth-1][state-1] / heights[depth-1];
                 float top_v = (float)(rows[depth-1][state-1]-1) / (heights[depth-1]-1);
                 dungeon.raw_data[offset] = (uint8_t)((raw & ~7) | state);
@@ -128,12 +129,31 @@ int main(int argc, char **argv)
                     if (!wall->masked || fabsf(wall->z0 + depth) > 0.05f ||
                         wall->x0 * wall->x1 >= 0.0f) continue;
                     ++masks;
+                    mask_index = i;
                     if (fabsf(wall->bottom - (1 - fraction)) > 1e-5f ||
                         wall->top != 1 || fabsf(wall->v0 - 0.1f) > 1e-5f ||
                         fabsf(wall->v1 - (0.1f + 0.8f*top_v)) > 1e-5f)
                         return 1;
                 }
                 if (faces != 6 || masks != 1) return 1;
+                /* The shadow uses the same reflected source rows. A pose
+                 * or state change invalidates the previous F0128 page. */
+                for (int stale = 0; stale <= 2; ++stale) {
+                    CSB_V1_F31DoorFrame frame = {0,18-depth,6,1,{0},{0}};
+                    frame.flip[depth-1] = 3;
+                    frame.state[depth-1] = (uint8_t)(state + (stale == 1));
+                    if (stale == 2) ++frame.x;
+                    if (!csb_v22_wide_scene_prepare_frame(runtime, 16, 9, rects,
+                            &scene, &frame) || mask_index >= scene.packet.wall_count)
+                        return 1;
+                    const CSB_V22_DrawWall *wall = &scene.packet.walls[mask_index];
+                    float start = stale ? 0.1f : 0.9f;
+                    float end = stale ? 0.9f : 0.1f;
+                    if (!wall->masked || fabsf(wall->u0 - start) > 1e-5f ||
+                        fabsf(wall->u1 - end) > 1e-5f || fabsf(wall->v0 - start) > 1e-5f ||
+                        fabsf(wall->v1 - (start + (end-start)*top_v)) > 1e-5f)
+                        return 1;
+                }
             }
         }
         dungeon.raw_data[offset] = raw;

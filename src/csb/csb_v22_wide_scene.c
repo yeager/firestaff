@@ -1,6 +1,6 @@
 #include "csb_v22_wide_scene.h"
 #include "csb_v22_door_source.h"
-#include "csb_v1_viewport_pc34_compat.h"
+#include "csb_v1_boot.h"
 #include "csb_v22_source_projection.h"
 
 static int read_square(void *context, int level, int x, int y)
@@ -20,7 +20,8 @@ static int read_door_set(void *context, int level, int x, int y)
  * recesses it between the jambs. Apply the same width to
  * the back, edges and moving leaves before building the shadow packet.
  * Keep the floor and ceiling contacts of the world-space panel. */
-static void fit_center_panels(CSB_V22_WideScene *scene, int direction)
+static void fit_center_panels(CSB_V22_WideScene *scene, int direction,
+                              const CSB_V1_F31DoorFrame *doors)
 {
     static const float widths[] = {
         155 - (44 + 25), 141 - (65 + 18), 132 - (82 + 10)
@@ -59,6 +60,11 @@ static void fit_center_panels(CSB_V22_WideScene *scene, int direction)
         const float z = 0.02f - (float)cell->depth;
         const float w = CSB_V22_PROJECTION_A - CSB_V22_PROJECTION_B*z;
         const float scale = widths[cell->depth - 1] * (2.0f*w / 160.0f);
+        /* F0111 reflects the full bitmap before clipping. Mapping the
+         * cropped coordinates back into that bitmap preserves this order. */
+        const int state = cell->raw_square & 7;
+        const int flip = doors && quad->door_set == 3 && state >= 1 && state <= 4 &&
+            doors->state[cell->depth - 1] == state ? doors->flip[cell->depth - 1] : 0;
         for (int v = 0; v < 4; ++v) {
             CSB_V22_MeshVertex *vertex = &quad->vertices[v];
             vertex->x *= scale;
@@ -66,6 +72,8 @@ static void fit_center_panels(CSB_V22_WideScene *scene, int direction)
                 if (vertex->y < 1) vertex->y = 1 - ra_visible[cell->depth];
                 else vertex->v = ra_top_v[cell->depth];
             }
+            if (flip & 1) vertex->u = 1 - vertex->u;
+            if (flip & 2) vertex->v = 1 - vertex->v;
         }
     }
 }
@@ -73,7 +81,7 @@ static void fit_center_panels(CSB_V22_WideScene *scene, int direction)
 static int prepare(
     const CSB_V1_RuntimeProfile *runtime, int width, int height,
     const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT],
-    CSB_V22_WideScene *workspace, int full)
+    CSB_V22_WideScene *workspace, int full, const CSB_V1_F31DoorFrame *doors)
 {
     if (!workspace) return 0;
     workspace->valid = 0;
@@ -96,7 +104,10 @@ static int prepare(
             runtime->party_dir, csb_v22_door_vertical_from_dungeon,
             read_door_set, runtime->dungeon_handle, &workspace->mesh))
         return 0;
-    if (full) fit_center_panels(workspace, runtime->party_dir);
+    if (doors && (doors->level != runtime->current_level ||
+                  doors->x != runtime->party_x || doors->y != runtime->party_y ||
+                  doors->direction != runtime->party_dir)) doors = NULL;
+    if (full) fit_center_panels(workspace, runtime->party_dir, doors);
     if (!(full ? csb_v22_wide_draw_packet_build(&workspace->mesh, rects,
                      &workspace->packet) :
                  csb_v22_wide_visible_packet_build(&workspace->cells,
@@ -129,7 +140,7 @@ int csb_v22_wide_scene_prepare(
     const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT],
     CSB_V22_WideScene *workspace)
 {
-    return prepare(runtime, width, height, rects, workspace, 0);
+    return prepare(runtime, width, height, rects, workspace, 0, NULL);
 }
 
 int csb_v22_wide_scene_prepare_full(
@@ -137,5 +148,13 @@ int csb_v22_wide_scene_prepare_full(
     const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT],
     CSB_V22_WideScene *workspace)
 {
-    return prepare(runtime, width, height, rects, workspace, 1);
+    return prepare(runtime, width, height, rects, workspace, 1, NULL);
+}
+
+int csb_v22_wide_scene_prepare_frame(
+    const CSB_V1_RuntimeProfile *runtime, int width, int height,
+    const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT],
+    CSB_V22_WideScene *workspace, const CSB_V1_F31DoorFrame *doors)
+{
+    return prepare(runtime, width, height, rects, workspace, 1, doors);
 }

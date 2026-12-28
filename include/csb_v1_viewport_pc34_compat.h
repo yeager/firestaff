@@ -711,6 +711,9 @@ typedef struct CSB_V1_ViewportRuntimeDrawCounts {
     void *alcove_objects_user_data;
     /* F0797's Amiga micro-dungeon has no campaign runtime owner. */
     int amiga_background_parity;
+    /* F0111's chosen flips for the three front center panels. */
+    uint8_t ra_flip[3];
+    uint8_t ra_state[3];
 } CSB_V1_ViewportConfig;
 
 /* ReDMCSB DUNGEON.C F0169/F0170: reproduce the map-local random floor

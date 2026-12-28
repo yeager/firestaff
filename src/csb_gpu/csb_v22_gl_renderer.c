@@ -2547,7 +2547,11 @@ static void draw_door_relief(CSB_V22_GLState *state, const CSB_V22_Submission *p
         const DoorReliefFace *faces;
         size_t count;
         const float *rect;
-        if (a[3] == ra[0] && a[4] == ra[1]) {
+        /* F0111 can reflect a complete Ra panel on either axis.
+         * Reflect relief positions and normals, keeping the original
+         * texel coordinates and reversing winding for a single flip. */
+        const int flip_x = a[3] > c[3], flip_y = a[4] > c[4];
+        if (a[3] == ra[flip_x ? 2 : 0] && a[4] == ra[flip_y ? 3 : 1]) {
             rect = ra;
             points = ra_points;
             faces = ra_faces;
@@ -2568,23 +2572,29 @@ static void draw_door_relief(CSB_V22_GLState *state, const CSB_V22_Submission *p
             faces = grate_faces;
             count = sizeof(grate_faces)/sizeof(*faces);
         }
-        if (a[3] != rect[0] || a[4] != rect[1] ||
-            c[3] != rect[2] || c[4] != rect[3]) continue;
+        if ((rect != ra && (flip_x || flip_y)) ||
+            a[3] != rect[flip_x ? 2 : 0] || a[4] != rect[flip_y ? 3 : 1] ||
+            c[3] != rect[flip_x ? 0 : 2] || c[4] != rect[flip_y ? 1 : 3]) continue;
         const float w = CSB_V22_PROJECTION_A - CSB_V22_PROJECTION_B*a[2];
         for (size_t f = 0; f < count; ++f) {
             static const unsigned order[6] = {0,3,2,0,2,1};
             for (unsigned j = 0; j < 6; ++j) {
-                const float *p = points[faces[f].index[order[j]]];
+                const unsigned k = flip_x != flip_y ? 5-j : j;
+                const float *p = points[faces[f].index[order[k]]];
+                const float x = flip_x ? 1-p[0] : p[0];
+                const float y = flip_y ? 1-p[1] : p[1];
                 float *out = state->door_vertices + (6*f+j)*CSB_V22_DRAW_VERTEX_FLOATS;
                 /* Project relief onto the same mask along the eye ray. */
                 float scale = 1.0f - CSB_V22_PROJECTION_B*p[2]/w;
-                out[0] = (a[0] + (c[0]-a[0])*p[0])*scale;
+                out[0] = (a[0] + (c[0]-a[0])*x)*scale;
                 out[1] = CSB_V22_PROJECTION_EYE_Y +
-                    (a[1] + p[1] - CSB_V22_PROJECTION_EYE_Y)*scale;
+                    (a[1] + y - CSB_V22_PROJECTION_EYE_Y)*scale;
                 out[2] = a[2]+p[2];
                 out[3] = rect[0] + (rect[2]-rect[0])*p[0];
                 out[4] = rect[1] + (rect[3]-rect[1])*p[1];
                 memcpy(out+5, faces[f].normal, sizeof(faces[f].normal));
+                if (flip_x) out[5] = -out[5];
+                if (flip_y) out[6] = -out[6];
             }
         }
         glBufferData(GL_ARRAY_BUFFER, 6*count*CSB_V22_DRAW_VERTEX_FLOATS*sizeof(float),

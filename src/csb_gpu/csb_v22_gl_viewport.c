@@ -5319,9 +5319,10 @@ static int draw_wide_contents_internal(
                sizeof(material->palette_rgb6))) return 0;
     if (!state->wide_scene)
         state->wide_scene = (CSB_V22_WideScene *)malloc(sizeof(*state->wide_scene));
-    if (!state->wide_scene || !csb_v22_wide_scene_prepare_full(runtime,
+    if (!state->wide_scene || !csb_v22_wide_scene_prepare_frame(runtime,
             state->width, state->height, material->material->rects,
-            state->wide_scene)) return 0;
+            state->wide_scene, runtime->dungeon_handle == profile->runtime.dungeon_handle
+                ? &profile->f31_doors : NULL)) return 0;
     {
         const CSB_V22_WideScene *scene = state->wide_scene;
         /* The standalone visibility proof assumes the original eye. Keep

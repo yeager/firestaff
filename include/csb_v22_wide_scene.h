@@ -35,4 +35,11 @@ int csb_v22_wide_scene_prepare_full(
     const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT],
     CSB_V22_WideScene *workspace);
 
+struct CSB_V1_F31DoorFrame;
+/* Live F31 page. The source panel and its shadow share F0111's flip. */
+int csb_v22_wide_scene_prepare_frame(
+    const CSB_V1_RuntimeProfile *runtime, int width, int height,
+    const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT],
+    CSB_V22_WideScene *workspace, const struct CSB_V1_F31DoorFrame *doors);
+
 #endif

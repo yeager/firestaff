@@ -2420,6 +2420,7 @@ int csb_v1_boot_render_viewport_frame_pc34(
     if (out_counts) {
         csb_v1_viewport_runtime_draw_counts_reset(out_counts);
     }
+    if (profile) memset(&profile->f31_doors, 0, sizeof(profile->f31_doors));
     if (!profile || !framebuffer || framebuffer_width < 320 ||
         framebuffer_height < 200 || !profile->runtime.dungeon_handle) {
         return 0;
@@ -2550,6 +2551,16 @@ int csb_v1_boot_render_viewport_frame_pc34(
                                  profile->runtime.party_dir,
                                  profile->runtime.party_x,
                                  profile->runtime.party_y);
+    if (profile->runtime.variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+        profile->runtime.variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+        CSB_V1_F31DoorFrame *doors = &profile->f31_doors;
+        doors->level = profile->runtime.current_level;
+        doors->x = profile->runtime.party_x;
+        doors->y = profile->runtime.party_y;
+        doors->direction = profile->runtime.party_dir;
+        memcpy(doors->flip, cfg.ra_flip, sizeof(doors->flip));
+        memcpy(doors->state, cfg.ra_state, sizeof(doors->state));
+    }
     if (out_counts) {
         csb_v1_viewport_runtime_draw_counts_from_config(&cfg, out_counts);
     }

@@ -503,6 +503,15 @@ static int csb_v1_viewport_draw_f31_door_panel_pc34(
             }
         }
     }
+    /* The side transactions also use this blitter. Never let their
+     * independent F0111 draws overwrite the center panel's choice.
+     * Destruction overlays are applied after reflection. */
+    if (door_set == 3 && door_state >= 1 && door_state <= 4 &&
+        view_index >= DM1_VIEW_DOOR_BUTTON_D3C &&
+        view_index <= DM1_VIEW_DOOR_BUTTON_D1C) {
+        cfg->ra_flip[plan_depth] = (uint8_t)flip_mask;
+        cfg->ra_state[plan_depth] = (uint8_t)door_state;
+    }
     return written;
 }
 
@@ -7606,6 +7615,8 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
 {
     if (!cfg) return;
 
+    memset(cfg->ra_flip, 0, sizeof(cfg->ra_flip));
+    memset(cfg->ra_state, 0, sizeof(cfg->ra_state));
     /* Guard: no viewport buffer means not yet initialised */
     if (!cfg->viewport_pixels) return;
 

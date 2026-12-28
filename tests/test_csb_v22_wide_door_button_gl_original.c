@@ -795,8 +795,12 @@ int main(int argc, char **argv)
     if (rays<1900 || lit*100<rays*95 || spill>0) FAIL();
     /* C3791..3 keep the lower 23, 45 and 67 rows of G257.
      * Check the moving mask and its shared readback at each position. */
-    for (int state=1;state<=3;++state) {
-        const int rows=22*state+1;
+    for (int choice=0;choice<16;++choice) {
+        const int state=1+choice/4, flip=choice%4;
+        const int rows=state==4 ? 88 : 22*state+1;
+        profile.f31_doors=(CSB_V1_F31DoorFrame){
+            0,19,1,2,{(uint8_t)flip},{(uint8_t)state}};
+        uint32_t seed=runtime->csbwin_random_seed;
         const double bottom=1.0-rows/88.0;
         dungeon.raw_data[panel]=(uint8_t)(0x98|state);
         if (!draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
@@ -807,6 +811,8 @@ int main(int argc, char **argv)
         glBindTexture(GL_TEXTURE_2D,texture);
         glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
         if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
+        if (runtime->csbwin_random_seed!=seed ||
+            (state==4 && frame_primitives!=flat_primitives)) FAIL();
         rays=lit=spill=0;
         for (int y=0;y<H;++y) {
             double height=((1.0-(2*y+1.0)/H)*ra_w+
@@ -814,18 +820,21 @@ int main(int argc, char **argv)
             double row=88-rows+(1-height)/(1-bottom)*(rows-1)+0.5;
             if (height<bottom || height>1 || fabs(row-round(row))<0.001) continue;
             int v=(int)floor(row);
+            if (flip&2) v=87-v;
             for (int x=285;x<419;++x) {
                 int u=(int)floor(((x+0.5-W*0.5)*136.0/H/86.0+0.5)*95.0+0.5);
+                if (flip&1) u=95-u;
                 const uint8_t *p=decorated+4*(y*W+x);
                 int yellow=p[0]>p[2]+55 && p[1]>p[2]+55;
                 if (decoded[v*96+u]==11) { ++rays; lit+=yellow; }
                 else spill+=yellow;
             }
         }
-        printf("F31%s G257 state %d visible rays: %d/%d, spill: %d\n",
-               argv[4],state,lit,rays,spill);
+        printf("F31%s G257 state %d flip %d visible rays: %d/%d, spill: %d\n",
+               argv[4],state,flip,lit,rays,spill);
         if (rays<400*state || lit*100<rays*85 || spill) FAIL();
     }
+    memset(&profile.f31_doors,0,sizeof(profile.f31_doors));
     dungeon.raw_data[panel]=0x9c;
     /* Controlled map set substitution. F31E/J start with sets 0 and 1. */
     dungeon.map_door_set1[0]=2;
