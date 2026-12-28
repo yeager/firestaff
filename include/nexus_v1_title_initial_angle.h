@@ -72,6 +72,13 @@ int nexus_v1_title_outer_loader_prepare_system(const uint8_t *dm, size_t dm_size
     uint32_t mode, Nexus_V1_TitleLoaderCall error_call,
     Nexus_V1_TitleSystemApplyCall system_call, void *context, uint32_t *target);
 
+/* Publish the master registration state together with the prepared RAM.
+ * The error callback has the same staging responsibilities as above. */
+int nexus_v1_title_outer_loader_prepare_with_state(const uint8_t *dm, size_t dm_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t mode, Nexus_V1_TitleLoaderCall error_call, void *context,
+    Nexus_V1_TitleSystemState *state, uint32_t *target);
+
 typedef enum {
     NEXUS_V1_TITLE_ENTRY_UNAVAILABLE = 0,
     NEXUS_V1_TITLE_ENTRY_READY,

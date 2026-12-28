@@ -101,7 +101,11 @@ def main():
             'return nexus_v1_title_outer_loader_prepare_system(d,n,h,hs,l,ls,m,err,cb,ctx,target); }\n'
             '__attribute__((visibility("default"))) int apply_system(void *ctx,'
             'const Nexus_V1_TitleSystemCall *event,uint8_t *h,uint8_t *l) {'
-            'return nexus_v1_title_system_apply(ctx,event,h,l); }\n')
+            'return nexus_v1_title_system_apply(ctx,event,h,l); }\n'
+            '__attribute__((visibility("default"))) int prepare_state(const uint8_t *d,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t m,Nexus_V1_TitleLoaderCall err,'
+            'void *ctx,Nexus_V1_TitleSystemState *state,uint32_t *target) {'
+            'return nexus_v1_title_outer_loader_prepare_with_state(d,n,h,hs,l,ls,m,err,ctx,state,target); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
                         "-ffunction-sections", "-Wl,--gc-sections", "-I", str(root / "include"),
                         str(work / "native.c"),
@@ -303,6 +307,39 @@ def main():
             if apply_system(ctypes.byref(state), ctypes.byref(invalid), None, None) or bytes(state) != snapshot:
                 raise ValueError("Invalid service modified system state")
         print("PASS: master vector registration and SCU mask state")
+        prepare_state = ctypes.CDLL(str(work / "native.so")).prepare_state
+        prepare_state.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p,
+            ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32,
+            callback_type, ctypes.c_void_p, ctypes.POINTER(SystemState), ctypes.POINTER(ctypes.c_uint32)]
+        for reject in (False, True):
+            h = (ctypes.c_ubyte * len(high)).from_buffer_copy(high)
+            l = (ctypes.c_ubyte * len(low)).from_buffer_copy(low)
+            ptr = int.from_bytes(bytes(h)[0x792ac:0x792b0], "big") - LOW
+            l[ptr + 4] = l[ptr + 5] = 0
+            original_low = bytes(l)
+            state = SystemState()
+            state.handlers[0] = 0xabcdef
+            state.scu_mask = 0x12345678
+            original_state = bytes(state)
+            target = ctypes.c_uint32(0xffffffff)
+            @callback_type
+            def repair(_ctx, address, hp, lp):
+                if address != 0x0601f50e:
+                    return 0
+                ctypes.memmove(lp + ptr + 4, b"Ld", 2)
+                if reject:
+                    ctypes.memmove(hp + 0x792ac, (0xffffffff).to_bytes(4, "big"), 4)
+                return 1
+            ok = prepare_state(source, len(dm), h, len(h), l, len(l), 1, repair, None,
+                               ctypes.byref(state), ctypes.byref(target))
+            if reject:
+                if ok or bytes(state) != original_state or bytes(h) != high or bytes(l) != original_low or target.value != 0xffffffff:
+                    raise ValueError("Failed preparation published system state")
+            elif (not ok or target.value != 0x00200010 or state.handlers[0] != 0xabcdef or
+                  state.scu_mask != events[27].r4 or
+                  any(state.handlers[e.r4] != e.r5 for e in events if e.service == 0x06000310)):
+                raise ValueError("Prepared system state differs")
+        print("PASS: transactional loader system state")
 
 
 if __name__ == "__main__":

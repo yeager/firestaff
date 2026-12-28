@@ -6492,3 +6492,9 @@ Callers must stage this state alongside the RAM and publish it only after
 successful preparation. Register side effects, interrupt delivery and execution
 remain host responsibilities. The verifier checks the registrations, mask
 calculation and rejection of invalid calls.
+
+`nexus_v1_title_outer_loader_prepare_with_state` stages the registration
+state with both RAM images. It publishes the state only after the loader
+successfully validates the reloaded header pointer. Existing registrations
+outside the loader's writes are preserved. The verifier checks successful
+publication and rejection after the system calls have run.

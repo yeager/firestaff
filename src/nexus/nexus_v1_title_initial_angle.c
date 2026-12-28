@@ -201,6 +201,47 @@ int nexus_v1_title_outer_loader_prepare_system(const uint8_t *dm, size_t dm_size
         low_ram, low_size, mode, angle_loader_system_bridge, &bridge, target);
 }
 
+typedef struct {
+    Nexus_V1_TitleSystemState state;
+    Nexus_V1_TitleLoaderCall error_call;
+    void *context;
+} TitleLoaderState;
+
+static int angle_loader_state_error(void *context, uint32_t address,
+    uint8_t *high, uint8_t *low)
+{
+    TitleLoaderState *loader = context;
+    return loader->error_call &&
+        loader->error_call(loader->context, address, high, low);
+}
+
+static int angle_loader_state_apply(void *context,
+    const Nexus_V1_TitleSystemCall *event, uint8_t *high, uint8_t *low)
+{
+    TitleLoaderState *loader = context;
+    return nexus_v1_title_system_apply(&loader->state, event, high, low);
+}
+
+int nexus_v1_title_outer_loader_prepare_with_state(const uint8_t *dm, size_t dm_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t mode, Nexus_V1_TitleLoaderCall error_call, void *context,
+    Nexus_V1_TitleSystemState *state, uint32_t *target)
+{
+    TitleLoaderState loader;
+    if (!angle_separate(state, sizeof(*state), dm, dm_size) ||
+        !angle_separate(state, sizeof(*state), high_ram, high_size) ||
+        !angle_separate(state, sizeof(*state), low_ram, low_size) ||
+        !angle_separate(state, sizeof(*state), target, sizeof(*target))) return 0;
+    loader.state = *state;
+    loader.error_call = error_call;
+    loader.context = context;
+    if (!nexus_v1_title_outer_loader_prepare_system(dm, dm_size, high_ram, high_size,
+            low_ram, low_size, mode, angle_loader_state_error, angle_loader_state_apply,
+            &loader, target)) return 0;
+    *state = loader.state;
+    return 1;
+}
+
 int nexus_v1_title_initial_mode(const uint8_t *dm, size_t size,
     uint32_t state, uint32_t *output)
 {
