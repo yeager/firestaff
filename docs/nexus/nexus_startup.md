@@ -6746,3 +6746,11 @@ check through 002032EA. The verifier exercises both callback outcomes
 and compares the state transitions and counter with retail SH-2 execution.
 The native bridge also models 00208808 packet construction and 00208610
 status-byte storage. It delegates 00208FCC and the 00204D12 byte read.
+
+`nexus_v1_title_swtchr_slot_two` models the 00207E02 state machine,
+including the remaining-length calculation, transfer state and completion
+stores. The host supplies 00208B2E, 00208B72 and 00208BA0. For the first
+call the counter argument points to two writable source stack words.
+For the last call it points to the second word. The verifier compares
+the state paths and work RAM against retail SH-2 execution. The native
+tick bridge dispatches slot two through this implementation.
