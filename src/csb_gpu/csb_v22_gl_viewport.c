@@ -154,7 +154,7 @@ enum {
     ROPE_FAR_SHAPE, STAFF_FAR_SHAPE, SERPENT_STAFF_FAR_SHAPE, VORPAL_FAR_SHAPE,
     DAWN_MIRROR_FAR_SHAPE, LOCK_PICKS_FAR_SHAPE, CHOKER_FAR_SHAPE, MOONSTONE_FAR_SHAPE,
     PENDANT_FAR_SHAPE, CORBUM_FAR_SHAPE, ASHES_FAR_SHAPE, SCEPTRE_FAR_SHAPE,
-    DRAGON_SPIT_FAR_SHAPE, HORN_FAR_SHAPE, ROCK_FAR_SHAPE, CSB_WEAPON_SHAPES
+    DRAGON_SPIT_FAR_SHAPE, HORN_FAR_SHAPE, ROCK_FAR_SHAPE, FLAMITT_FAR_SHAPE, CSB_WEAPON_SHAPES
 };
 
 enum {
@@ -1893,6 +1893,9 @@ static int prepare_fixed_item(CSB_V22_GLViewportState *state, int kind, int flyi
     } far_models[FIXED_ITEM_COUNT] = {
         /* DUNGEON.C G0238:293 and F0142:1219-1226 keep G546 in flight. */
         [FIXED_ROCK] = {ROCK_FAR_SHAPE, csb_v22_distant_rock_build},
+        /* DUNGEON.C G0238:266, F0142:1219-1226, DUNVIEW.C F0115:4995-4998.
+         * G536 has no lateral flip or direction-specific flight image. */
+        [FIXED_FLAMITT] = {FLAMITT_FAR_SHAPE, csb_v22_distant_flamitt_build},
         [FIXED_HORN] = {HORN_FAR_SHAPE, csb_v22_distant_horn_build},
         [FIXED_DRAGON_SPIT] = {DRAGON_SPIT_FAR_SHAPE, csb_v22_distant_dragon_spit_build},
         [FIXED_SCEPTRE] = {SCEPTRE_FAR_SHAPE, csb_v22_distant_sceptre_build},

@@ -13,7 +13,7 @@ def main():
     parser.add_argument("--model", default="morningstar",
                         choices=("morningstar", "axe_far", "stone_club", "stone_club_far", "rock", "rock_far", "wood_club", "wood_club_far",
                                  "stick", "stick_far", "throwing_star", "throwing_star_far",
-                                 "dart", "dart_far", "flamitt", "crossbow", "crossbow_far",
+                                 "dart", "dart_far", "flamitt", "flamitt_far", "crossbow", "crossbow_far",
                                  "bow", "bow_far", "dagger", "dagger_far", "axe", "slayer", "slayer_far",
                                  "arrow", "arrow_far", "staff", "staff_far", "sword", "sword_far", "mace",
                                  "vorpal_blade", "vorpal_blade_far", "serpent_staff", "serpent_staff_far", "sceptre", "sceptre_far",
@@ -58,6 +58,7 @@ def main():
         "arrow_far": ("arrow", ["--set", "_distant=1"]),
         "dart_far": ("dart", ["--set", "_distant=1"]),
         "throwing_star_far": ("throwing_star", ["--set", "_distant=1"]),
+        "flamitt_far": ("flamitt", ["--set", "_distant=1"]),
         "rock_far": ("rock", ["--set", "_distant=1"]),
         "stone_club_far": ("stone_club", ["--set", "_distant=1"]),
         "wood_club_far": ("wood_club", ["--set", "_distant=1"]),
@@ -82,7 +83,7 @@ def main():
     elif model in ("dart", "dart_far"):
         # Eight half-bands, including the two projectile colours.
         materials = {"shaft": 0, "tip": 2, "vanes": 4, "needle": 5, "collars": 6}
-    elif model == "flamitt":
+    elif model in ("flamitt", "flamitt_far"):
         materials = {"embers": 0, "hide": 1, "trim": 2, "welt": 3}
     elif model in ("crossbow", "crossbow_far"):
         materials = {"wood": 0, "iron": 2, "bindings": 3, "cord": 6}

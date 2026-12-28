@@ -1064,27 +1064,42 @@ int main(void)
     const int slayer_indices[] = {0,2,15,13,6,7,13};
     for (int i = 0; i < 7; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[slayer_indices[i]][c]*255.0f/63.0f+0.5f));
-    assert(!csb_v22_flamitt_build(front, 1, &n));
-    assert(csb_v22_flamitt_build(front, capacity, &n) && n == 4728);
-    assert(!csb_v22_flamitt_build(front, (size_t)n*8u-1, &n));
-    unsigned glove_bands = 0;
-    float fingers = 0, thumb = 0, cuff = 0;
-    for (int i = 0; i < n; ++i) {
-        const float *v = front+i*8;
-        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
-        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        assert(v[1] > 0 && v[1] < 0.04f && fabsf(v[2]) < 0.041f);
-        assert(v[3] > 0 && v[3] < 1);
-        unsigned band = (unsigned)(4*v[3]);
-        glove_bands |= 1u << band;
-        if (band == 1) {
-            fingers = fminf(fingers, v[0]);
-            thumb = fminf(thumb, v[2]);
+    int glove_outline[8][24];
+    for (int distant = 0; distant <= 1; ++distant) {
+        int (*build)(float *, size_t, int *) =
+            distant ? csb_v22_distant_flamitt_build : csb_v22_flamitt_build;
+        assert(!build(front, 1, &n));
+        assert(build(front, capacity, &n) && n == (distant ? 3720 : 5688));
+        assert(!build(front, (size_t)n*8u-1, &n));
+        unsigned glove_bands = 0;
+        float fingers = 0, thumb = 0, cuff = 0;
+        for (int i = 0; i < n; ++i) {
+            const float *v = front+i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            assert(v[1] > 0 && v[1] < 0.04f && fabsf(v[2]) < 4*0.9f/82 && fabsf(v[0]) < 12*0.9f/82);
+            assert(v[3] > 0 && v[3] < 1);
+            unsigned band = (unsigned)(4*v[3]);
+            glove_bands |= 1u << band;
+            if (band == 1) {
+                fingers = fminf(fingers, v[0]);
+                thumb = fminf(thumb, v[2]);
+            }
+            if (band == 2) cuff = fmaxf(cuff, v[0]);
         }
-        if (band == 2) cuff = fmaxf(cuff, v[0]);
+        assert(glove_bands == 15 && thumb < -0.038f);
+        assert(fingers < -0.12f && cuff > 0.12f);
+        int sparks = 0, occupied = 0;
+        for (int y = 0; y < 8; ++y) for (int x = 0; x < 24; ++x) {
+            int band = -1;
+            item_surface(front, n, x-11.5f, y-3.5f, 4, &band);
+            sparks += band == 0;
+            occupied += band >= 0;
+            if (distant) assert(band == glove_outline[y][x]);
+            else glove_outline[y][x] = band;
+        }
+        assert(sparks == 8 && occupied == 143);
     }
-    assert(glove_bands == 15 && thumb < -0.038f);
-    assert(fingers < -0.12f && cuff > 0.12f);
     assert(!csb_v22_flamitt_textures(palette, color, detail, 1));
     assert(csb_v22_flamitt_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
     assert(detail[3] < 110 && detail[131] > 180 && detail[259] > 150);
