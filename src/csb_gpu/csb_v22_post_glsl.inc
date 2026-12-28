@@ -105,6 +105,10 @@
 "vec2(0.06911610,-0.78754236),vec2(-0.06911610,0.78754236),"
 "vec2(0.78754236,0.06911610),vec2(-0.78754236,-0.06911610));"
 "return disk[i];}\n"
+/* Filtered gathers can follow a continuous lens radius. Nearest-color
+ * gathers retain the subpixel grid to make texel ties deterministic. */
+"float post_dof_sample_radius(float radius,bool linear_filter){"
+"return linear_filter?radius:floor(radius*16.0+0.5)/16.0;}\n"
 /* The small disk uses the inner and outer quartets. Fade in the two
  * intervening quartets together so a 1/16-pixel radius change at four
  * pixels cannot replace nearly half the weight on an unoccluded plane. */

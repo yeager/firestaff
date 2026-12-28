@@ -910,15 +910,15 @@ static const char display_fragment_source[] =
     "float radius=min(post_dof_limit(display_extent.y),"
     "dof_radius(distance_to_eye,focus,"
     "dof_pixels_per_unit,dof_strength));"
-    /* Stable subpixel radii avoid ambiguous nearest-depth taps at
-     * texel boundaries across GL contexts. */
-    "radius=floor(radius*16.0+0.5)/16.0;"
+    /* Fade with the continuous circle of confusion. Only nearest
+     * gathers need a quantized sample location for stable texel ties. */
     "if(radius>0.75){vec2 px=1.0/display_extent;"
+    "float sample_radius=post_dof_sample_radius(radius,dof_linear);"
     "vec2 slope=post_depth_plane(scene_depth,dc,ds,depth);"
     "vec4 sum=vec4(radiance,1.0)*2.0;"
     "int taps=radius>4.0?16:8;float fade=post_bokeh_fade(radius);"
     "for(int k=0;k<16;k++){if(k>=taps)break;"
-    "vec2 p=sample_uv+post_bokeh_offset(k)*px*radius;"
+    "vec2 p=sample_uv+post_bokeh_offset(k)*px*sample_radius;"
     "if(all(greaterThanEqual(p,vec2(0.0)))&&all(lessThanEqual(p,vec2(1.0)))){"
     "float weight=post_bokeh_weight(k,fade);"
     "if(dof_linear){sum+=post_blur_tap(hdr_scene,scene_depth,p,ds,dc,depth,slope,true,0.0)*weight;}"

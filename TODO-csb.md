@@ -1,3 +1,8 @@
+## CSB Modern filtered aperture motion
+
+Review the continuous filtered aperture during focus changes and camera
+movement. Nearest-color sampling retains its subpixel grid.
+
 ## CSB Modern wall-face contact review
 
 Review the wall and floor joins during movement and in other source

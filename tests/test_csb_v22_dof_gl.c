@@ -16,7 +16,10 @@ static const char fragment[] =
 #include "../src/csb_gpu/csb_v22_dof_glsl.inc"
 #include "../src/csb_gpu/csb_v22_post_glsl.inc"
 #include "../src/csb_gpu/csb_v22_blur_glsl.inc"
-    "void main(){if(post_test==10){"
+    "void main(){if(post_test==11){"
+    "color=vec4(post_dof_sample_radius(scale,true),"
+    "post_dof_sample_radius(scale,false),post_bokeh_fade(scale),1);return;}"
+    "if(post_test==10){"
     "vec3 kernel=post_motion_kernel(scale);"
     "float mass=1.0,first=0.0,stripe=1.0;"
     "for(int i=1;i<=8;i++){if(i>int(kernel.x))break;"
@@ -506,6 +509,17 @@ int main(void)
             }
         }
         glActiveTexture(GL_TEXTURE0);
+    }
+    /* Filtered samples must move through the old 1/16-pixel plateaus.
+     * Nearest-color samples retain their deterministic subpixel grid. */
+    glUniform1i(glGetUniformLocation(program,"post_test"),11);
+    for (int i=0;i<4;++i) {
+        float radius=1.0f+0.01f*i, pixel[4]={0};
+        glUniform1f(glGetUniformLocation(program,"scale"),radius);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+        if (glGetError()!=GL_NO_ERROR || fabsf(pixel[0]-radius)>0.00001f ||
+            fabsf(pixel[1]-1.0f)>0.00001f || pixel[3]!=1.0f) goto cleanup;
     }
     puts("CSB DOF and spatial resolve GLSL passed");
     result=0;

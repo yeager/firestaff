@@ -289,6 +289,35 @@ static int check_actor_ceiling_shadow(CSB_V22_GLRenderer *renderer,
     }
     printf("F31 wall vertical contact: dark=%zu bright=%zu\n", wall_dark, wall_bright);
     if (wall_dark < 100 || wall_bright) return 0;
+    /* Focus on the original actor in its corridor. The filtered
+     * aperture path must affect the background while preserving focus. */
+    static CSB_V22_ActorPacket focus_actor;
+    if (draw.packet->vertex_count > CSB_V22_ACTOR_PACKET_MAX_VERTICES) return 0;
+    focus_actor = *draw.packet;
+    for (int v = 0; v < focus_actor.vertex_count; ++v) {
+        float *p = focus_actor.vertices + v*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+        p[0] -= bounds[0];
+        p[2] += -0.65f-bounds[1];
+    }
+    draw.packet = &focus_actor;
+    draw.dof_subject = 1;
+    draw.torch_light_intensity = 0;
+    if (!csb_v22_gl_renderer_set_temporal_aa(renderer, 1) ||
+        !csb_v22_gl_renderer_set_depth_of_field(renderer, 0) ||
+        !csb_v22_gl_renderer_reset_temporal_aa(renderer) ||
+        !csb_v22_gl_renderer_draw_wide_with_actors(renderer, &ceiling, &draw, 1,
+            projection, lit, size, w*4) ||
+        !csb_v22_gl_renderer_set_depth_of_field(renderer, 1) ||
+        !csb_v22_gl_renderer_reset_temporal_aa(renderer) ||
+        !csb_v22_gl_renderer_draw_wide_with_actors(renderer, &ceiling, &draw, 1,
+            projection, shadow, size, w*4)) return 0;
+    size_t focus_changed = 0;
+    for (size_t i = 0; i < size; i += 4)
+        focus_changed += abs((int)lit[i] - (int)shadow[i]) > 2;
+    printf("F31 filtered aperture: %zu changed pixels\n", focus_changed);
+    if (!csb_v22_gl_renderer_set_depth_of_field(renderer, 0) ||
+        !csb_v22_gl_renderer_set_temporal_aa(renderer, 0) ||
+        focus_changed < 100) return 0;
     return csb_v22_gl_renderer_set_bloom(renderer, 0.04f);
 }
 

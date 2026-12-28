@@ -1,3 +1,15 @@
+## CSB Modern continuous filtered aperture
+
+The filtered depth-of-field gather now follows the continuous circle
+of confusion. Nearest-color gathers retain their 1/16-pixel grid for
+stable texel ties. The blur fade uses the continuous radius in both paths.
+
+F31E/J wide and DOF GL tests passed on default and software GL. The
+controlled near-actor and source-ceiling view changed 136 and 137 pixels
+with aperture enabled. The GPU radius test also checks movement within
+the former quantization plateau. Tap counts are unchanged. Natural
+motion and sustained GPU cost remain unverified.
+
 ## CSB Modern wall-face contact
 
 Source masonry receives ambient contact shading at its floor and
