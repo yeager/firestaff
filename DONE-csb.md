@@ -16948,3 +16948,10 @@ once-only silent C006. It verifies the allocated C04, unchanged square list,
 retry timing and absence of premature C37 or buzz. The prior runtime fails
 the party case. This checks placement and scheduling, not continuous play
 or later retry resolution.
+
+The original-media wide GL test now rebuilds the atlas from F31 palette
+rows 0 and 5, as selected by the source PANEL.C F0337 lighting path.
+For both editions the controlled scene RGB sum changed from 56,267,107
+to 7,226,376 and returned to the exact original frame after restoring
+row 0. This verifies material refresh and a bounded brightness response.
+It does not establish a natural torch depletion transition.
