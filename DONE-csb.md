@@ -17578,7 +17578,8 @@ sampling stops at the existing 128-sample texture capacity.
 The original English MINI campaign at map 6 (11,17) east renders through
 the full viewport. An F31-derived armour test puts the first 31 draws
 outside the view and verifies that the final draw changes visible pixels.
-The F31E/J material and controlled viewport tests pass. The Japanese
-campaign needs a separate original-media probe.
+The F31E/J material and controlled viewport tests pass. Separate local
+original-media probes rendered all 15 selected campaign views in both
+editions, including the three previously rejected views.
 This does not establish parity for lighting beyond the budget or scenes
 with more than 32 draws.
