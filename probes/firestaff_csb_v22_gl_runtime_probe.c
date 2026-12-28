@@ -1361,6 +1361,64 @@ done:
     return ok;
 }
 
+static int projected_at(const float *vertices, int count, float sx, float sy)
+{
+    for (int i = 0; i < count; i += 3) {
+        const float *a = vertices + i*8, *b = a+8, *c = b+8;
+        float bx = b[0]-a[0], by = b[1]-a[1];
+        float cx = c[0]-a[0], cy = c[1]-a[1];
+        float dx = sx-a[0], dy = sy-a[1], det = bx*cy-by*cx;
+        if (det <= 0) continue;
+        float u = (dx*cy-dy*cx)/det, v = (bx*dy-by*dx)/det;
+        if (u >= 0 && v >= 0 && u+v <= 1) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* ReDMCSB DUNVIEW.C G0219:1639, F0115:5321-5324,5529. Compare the
+ * mirrored and native G620 silhouettes with the original 80-row profile. */
+static int check_skeleton_profile(const uint8_t *graphics, size_t graphics_size,
+                                  int delta)
+{
+    enum { width = 60, height = 80, clear = 4 };
+    const float unit = 0.9f/height;
+    size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
+    float *vertices = malloc(capacity * sizeof(float));
+    uint8_t indexed[width*height];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    int hits = 0, combined = 0, blade = 0, shield = 0, count, ok = 0;
+    if (!vertices || !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+            620, indexed, sizeof(indexed), &receipt) ||
+        receipt.width != width || receipt.height != height ||
+        !csb_v22_shared_skeleton_profile(delta, vertices, capacity, &count)) goto done;
+    for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
+        float sx = (x + 0.5f - width*0.5f)*unit, sy = (height-y-0.5f)*unit;
+        int column = delta == 1 ? width-1-x : x;
+        int source = indexed[y*width+column] != clear;
+        int projected = projected_at(vertices, count, sx, sy);
+        combined += source || projected;
+        if (!source || !projected) continue;
+        ++hits;
+        blade += y < 23 && column >= 40;
+        shield += y >= 23 && y < 43 && column >= 33;
+    }
+    printf("CSB Skeleton G620 delta=%d overlap=%d/%d blade=%d shield=%d\n",
+           delta, hits, combined, blade, shield);
+    if (100*hits < 55*combined || blade < 38 || shield < 360 ||
+        !csb_v22_scene_fit_quarter_copy(vertices, count)) goto done;
+    for (int i = 0; i < count; ++i) {
+        const float *v = vertices + i*8;
+        if (fabsf(v[0]) > 0.24001f || fabsf(v[2]) > 0.24001f ||
+            fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) > 0.0001f) goto done;
+    }
+    ok = 1;
+done:
+    free(vertices);
+    return ok;
+}
+
 /* ReDMCSB DUNVIEW.C G0219:1636, F0115:5321-5360,5529. Compare the
  * front, profiles (G610 mirrored for delta 1), rear and attack at G609 scale
  * before lighting. Align the 100-row G612 at the feet. */
@@ -1387,19 +1445,8 @@ static int check_golem_projection(const uint8_t *graphics, size_t graphics_size,
     for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
         float sx = (x + 0.5f - width*0.5f)*unit, sy = (height-y-0.5f)*unit;
         int column = delta == 1 ? width-1-x : x;
-        int source = indexed[y*width+column] != clear, projected = 0;
-        for (int i = 0; i < count; i += 3) {
-            const float *a = vertices + i*8, *b = a+8, *c = b+8;
-            float bx = b[0]-a[0], by = b[1]-a[1];
-            float cx = c[0]-a[0], cy = c[1]-a[1];
-            float dx = sx-a[0], dy = sy-a[1], det = bx*cy-by*cx;
-            if (det <= 0) continue;
-            float u = (dx*cy-dy*cx)/det, v = (bx*dy-by*dx)/det;
-            if (u >= 0 && v >= 0 && u+v <= 1) {
-                projected = 1;
-                break;
-            }
-        }
+        int source = indexed[y*width+column] != clear;
+        int projected = projected_at(vertices, count, sx, sy);
         hits += source && projected;
         combined += source || projected;
         if (side && y < 50 && column >= 35) {
@@ -5438,7 +5485,9 @@ int main(int argc, char **argv)
             if (runtime->active_group_state[slot].valid &&
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) skeleton = &runtime->active_group_state[slot];
-        if (!skeleton || skeleton->aspect[0] & 0x80u) goto cleanup;
+        if (!skeleton || skeleton->aspect[0] & 0x80u ||
+            !check_skeleton_profile(graphics, graphics_size, 1) ||
+            !check_skeleton_profile(graphics, graphics_size, 3)) goto cleanup;
         old_directions = skeleton->directions;
         skeleton->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         record[4] = 12u; /* Source C12 art on the original C07 group pose. */
@@ -5476,8 +5525,22 @@ int main(int argc, char **argv)
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
+        if (!write_capture(getenv("FIRESTAFF_CSB_V22_SKELETON_SIDE_CAPTURE"),
+                           saved)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             skeleton_side_changed += memcmp(saved + i, first + i, 3u) != 0;
+        skeleton->directions = (old_directions & ~3u) | ((runtime->party_dir + 1) & 3);
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads) ||
+            !write_capture(getenv("FIRESTAFF_CSB_V22_SKELETON_PROFILE_CAPTURE"),
+                           first) || memcmp(first, saved, pixels) == 0) goto cleanup;
+        skeleton->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
         skeleton->directions = (old_directions & ~3u) | (runtime->party_dir & 3);
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,

@@ -13405,9 +13405,37 @@ verifies the draw path with original graphics. Matched interactive
 emulator review and close-up assessment of the interpreted wraps
 remain open.
 
+## CSB Modern Skeleton profiles
+
+ReDMCSB DUNVIEW.C G0219:1639, F0115:5242,5321–5324,5529 and
+DEFS.H M618:2392 select G620 for C12 at odd direction deltas.
+F31E and F31J agree on the 60 by 80 graphic (pixel FNV-1a 47397dc1).
+The old quarter turn faced the wrong way. CSB now reuses the long
+step, raised sword and shield from the matching Bob pose in
+`assets-v2/creatures/modern3d/bob/12-skeleton.pipe`. Delta 1 mirrors
+the complete pose and reverses the winding to keep the shield visible.
+The adapter uses the existing CSB Skeleton atlas and active palette.
+The front, rear and strike still use the Tripo model.
+
+Strict Bob evaluation passed. The runtime profile has 4,018 vertices
+and 7,476 triangles with no open or non-manifold edges. GCC and Clang
+tests checked both directions, unit normals, material slots and bounds.
+At the original pixel centres the right-facing silhouette overlap
+rose from 670/1,991 to 875/1,575. The sword region covers 40 of 65
+source pixels and the shield region covers 371 of 399 in both views.
+These counts include the original ground shadow in the reference mask
+and measure the centered pose before lighting.
+
+DUNGEON.C G0243:701 assigns C12 a quarter square. Noncentered profiles
+use a separate cached copy fitted to 0.48 squares across. F31E/J probes
+on default and software GL drew both profiles in a C07 group and
+restored the original scene exactly. The opposing blades cleared each
+other in the 640 by 400 test view. This substitution does not exercise
+a natural encounter or establish emulator parity.
+
 ## Tripo-derived Modern Skeleton
 
-The Modern Skeleton now uses a volumetric Tripo-derived mesh with 7,939
+The front, rear and attack use a volumetric Tripo-derived mesh with 7,939
 triangles, a source-palette material atlas, and a procedural attack pose.
 ReDMCSB DUNVIEW.C F0115 selects the applicable attack aspect. The source
 F31 graphics remain in Original mode. The model was generated from a text

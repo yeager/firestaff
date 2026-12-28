@@ -17,6 +17,9 @@ int csb_v22_shared_creature_index(int type);
 int csb_v22_shared_creature_build(int type, int delta, int attack,
                                   float *vertices, size_t float_capacity,
                                   int *vertex_count);
+/* G620 uses the shared Bob profile with CSB's 144x96 Skeleton atlas. */
+int csb_v22_shared_skeleton_profile(int delta, float *vertices,
+                                    size_t float_capacity, int *vertex_count);
 /* Apply to a local G630 copy for a noncentered C14 in a packed group. */
 void csb_v22_vexirk_fit_cast(float *vertices, int count);
 /* Linear tangent normals and roughness for the robe, sash and sparks. */

@@ -205,6 +205,7 @@ typedef struct CSB_V22_GLViewportState {
     size_t floor_graphics_size;
     uint8_t floor_palette[16][3];
     float *tripo_templates[16];
+    int tripo_template_counts[16];
     uint16_t golem_indices[CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES];
     uint16_t golem_representatives[CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES];
     int golem_index_count;
@@ -4169,7 +4170,7 @@ static int prepare_scene_actors(
                 int golem = group->creature_type == 9;
                 int direction = (group->active_directions >> (member*2)) & 3;
                 int delta = (runtime->party_dir - direction + 4) & 3;
-                int attack, pose, vertex_count;
+                int attack, pose, vertex_count, skeleton_profile = 0;
                 int (*build)(int, int, float *, size_t);
                 int (*place)(const float *, int, float, float, float *, size_t);
                 uint8_t *texture;
@@ -4196,7 +4197,9 @@ static int prepare_scene_actors(
                             runtime->party_dir, member, &skeleton_aspect, &mirror))
                         return -1;
                     attack = skeleton_aspect == CSB_V22_F31_SKELETON_ATTACK;
-                    vertex_count = csb_v22_tripo_skeleton_vertex_count();
+                    skeleton_profile = skeleton_aspect == CSB_V22_F31_SKELETON_SIDE;
+                    vertex_count = skeleton_profile ? CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES
+                                                    : csb_v22_tripo_skeleton_vertex_count();
                     build = csb_v22_tripo_skeleton_build;
                     place = csb_v22_tripo_skeleton_place;
                     texture = state->tripo_rgba;
@@ -4208,17 +4211,27 @@ static int prepare_scene_actors(
                 }
                 if (!viewport_creature_position(group, runtime->party_dir, member,
                         wide, cells, item, &actor_x, &actor_z)) return -1;
-                pose = golem * 8 + delta * 2 + attack;
-                floats = (size_t)vertex_count * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+                /* G0243:701 gives C12 a quarter square. F0115:5321 picks
+                 * G620 before testing attack, so the two side slots can
+                 * cache centered and fitted copies separately. */
+                int packed = skeleton_profile && group->active_cells != 0xffu;
+                pose = golem * 8 + delta * 2 + (skeleton_profile ? packed : attack);
                 if (!state->tripo_templates[pose]) {
-                    state->tripo_templates[pose] = (float *)malloc(floats * sizeof(float));
-                    if (!state->tripo_templates[pose]) return -1;
-                    if (!build(delta, attack, state->tripo_templates[pose], floats)) {
-                        free(state->tripo_templates[pose]);
-                        state->tripo_templates[pose] = NULL;
+                    floats = (size_t)vertex_count * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+                    float *local = malloc(floats * sizeof(float));
+                    if (!local) return -1;
+                    int built = skeleton_profile
+                        ? csb_v22_shared_skeleton_profile(delta, local, floats, &vertex_count)
+                        : build(delta, attack, local, floats);
+                    if (!built || (packed && !csb_v22_scene_fit_quarter_copy(local, vertex_count))) {
+                        free(local);
                         return -1;
                     }
+                    state->tripo_templates[pose] = local;
+                    state->tripo_template_counts[pose] = vertex_count;
                 }
+                vertex_count = state->tripo_template_counts[pose];
+                floats = (size_t)vertex_count * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
                 if (!state->tripo_world[count])
                     state->tripo_world[count] = (float *)malloc(
                         CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES *

@@ -43,6 +43,36 @@ static void check_couatl_coil(const float *vertices, int count)
     }
 }
 
+static void check_skeleton_profile(float *right, float *left, size_t capacity)
+{
+    int count, mirrored, blade = 0, shield = 0;
+    unsigned slots = 0;
+    assert(!csb_v22_shared_skeleton_profile(0, right, capacity, &count));
+    assert(!csb_v22_shared_skeleton_profile(2, right, capacity, &count));
+    assert(!csb_v22_shared_skeleton_profile(3, NULL, capacity, &count));
+    assert(!csb_v22_shared_skeleton_profile(1, left, capacity, NULL));
+    assert(csb_v22_shared_skeleton_profile(3, right, capacity, &count));
+    assert(count > 0 && count % 3 == 0 && (size_t)count*8 <= capacity);
+    assert(!csb_v22_shared_skeleton_profile(1, left, (size_t)count*8-1, &mirrored));
+    assert(csb_v22_shared_skeleton_profile(1, left, (size_t)count*8, &mirrored));
+    assert(mirrored == count);
+    for (int i = 0; i < count; ++i) {
+        const float *a = right + 8*i;
+        const float *b = left + 8*(i - i%3 + (2 - i%3));
+        for (int k = 0; k < 8; ++k)
+            assert(isfinite(a[k]) && b[k] == (k == 0 || k == 5 ? -a[k] : a[k]));
+        assert(fabsf(a[0]) <= 0.34f && a[1] >= 0 && a[1] <= 0.901f);
+        assert(fabsf(a[2]) < 0.21f);
+        assert(a[3] > 0 && a[3] < 1 && a[4] > 0 && a[4] < 1);
+        assert(fabsf(a[5]*a[5] + a[6]*a[6] + a[7]*a[7] - 1) < 0.001f);
+        unsigned slot = (unsigned)(4*a[3]);
+        slots |= 1u << slot;
+        blade += slot == 3 && a[0] > 0.3f && a[1] > 0.7f && a[2] < 0;
+        shield += slot == 2 && a[0] > 0 && a[2] > 0.1f;
+    }
+    assert(slots == 15 && blade && shield);
+}
+
 int main(void)
 {
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
@@ -52,6 +82,7 @@ int main(void)
     uint8_t palette[16][3] = {{0}};
     const int types[] = {0, 1, 2, 3, 4, 6, 7, 8, 11, 13, 14, 15, 16, 17, 20, 21, 22, 23, 24, 26};
     assert(vertices && reference && texture);
+    check_skeleton_profile(vertices, reference, capacity);
     palette[3][0] = 27; palette[3][1] = 9;
     palette[4][1] = palette[4][2] = 54;
     palette[6][1] = 36;

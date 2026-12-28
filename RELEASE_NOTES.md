@@ -643,6 +643,8 @@
 
 - CSB Modern shows red Rockpile attack arcs and a white eye using
   the active dungeon palette.
+- CSB Modern Skeletons face the correct direction in profile and
+  carry their shields forward. Their stride shortens in tight groups.
 - CSB Modern blends the Stone Golem's material across triangle edges
   and replaces a visible grid with fine stone grain and subtle mineral
   veins at close range.

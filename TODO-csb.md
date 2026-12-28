@@ -4117,6 +4117,10 @@ authentic moving/attacking encounter after M11 integration and compare
 matched original emulator frames. The original F31 startup dungeons
 contain only Rockpile and Mummy groups, so the current GPU probe uses
 a constructed type-12 group in an original dungeon pose.
+Check the change in skull and shield shape as the Skeleton turns
+between the shared G620 profile and its other Tripo poses. Compare
+centered and packed strides near walls and with adjacent attackers.
+
 ## V2.2 bridge lifetime in M11
 
 The isolated bridge now rejects invalid frame buffers before a GPU draw.

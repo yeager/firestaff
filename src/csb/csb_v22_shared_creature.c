@@ -733,6 +733,49 @@ static void flame_fork(unsigned index, float *out, float nx, float *ny)
     }
 }
 
+/* ReDMCSB DUNVIEW.C G0219:1639, F0115:5321-5324,5529. The shared
+ * 12-skeleton.pipe profile strides towards +Z with the shield at -X.
+ * Mirror the entire right-facing G620 pose for delta 1 so the shield
+ * stays on the visible arm. The CSB 80-row Skeleton stands 0.9 high. */
+int csb_v22_shared_skeleton_profile(int delta, float *vertices,
+                                    size_t capacity, int *vertex_count)
+{
+    static const unsigned atlas[4] = {0, 3, 1, 2};
+    const float sign = delta == 1 ? -1.0f : 1.0f;
+    DM1ModernCreatureMesh *mesh;
+    if (!vertices || !vertex_count || (delta != 1 && delta != 3)) return 0;
+    mesh = malloc(sizeof(*mesh));
+    if (!mesh) return 0;
+    if (!dm1_modern_skeleton_mesh(DM1_SKELETON_PROFILE, 0, mesh) ||
+        !mesh->indexCount || mesh->indexCount % 3 ||
+        mesh->indexCount > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
+        capacity < (size_t)mesh->indexCount * 8) goto fail;
+    for (unsigned i = 0; i < mesh->indexCount; ++i) {
+        unsigned corner = delta == 1 ? i - i%3 + (2 - i%3) : i;
+        unsigned index = mesh->indices[corner];
+        float *out = vertices + i*8;
+        if (index >= mesh->vertexCount) goto fail;
+        const DM1ModernCreatureVertex *v = &mesh->vertices[index];
+        if (v->material >= 4 || !isfinite(v->u) || !isfinite(v->v)) goto fail;
+        /* Separate the hilt from the wooden shield in the shared light slot. */
+        unsigned slot = v->material == 3 && v->x > 0 ? 3 : atlas[v->material];
+        out[0] = sign*0.5f*v->z;
+        out[1] = 0.5f*v->y;
+        out[2] = -0.5f*v->x;
+        out[3] = (slot*36 + 1.5f + 33*fminf(1, fmaxf(0, v->u)))/144;
+        out[4] = (1.5f + 93*fminf(1, fmaxf(0, v->v)))/96;
+        out[5] = sign*v->nz;
+        out[6] = v->ny;
+        out[7] = -v->nx;
+    }
+    *vertex_count = (int)mesh->indexCount;
+    free(mesh);
+    return 1;
+fail:
+    free(mesh);
+    return 0;
+}
+
 int csb_v22_shared_creature_build(int type, int delta, int attack,
                                   float *vertices, size_t capacity,
                                   int *vertex_count)
