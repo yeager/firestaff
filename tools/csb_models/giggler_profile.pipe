@@ -1,0 +1,57 @@
+# C02 G591 side guide for the existing Tripo Giggler at the shared
+# rear stride endpoint. Work in native units after the CSB hip shift.
+# Each row holds column, row, depth and two displacement coefficients.
+# Fit the raised elbow, brow, back, extended wrist and both bent legs.
+radius = 13
+controls = [
+    # High elbow and hanging hand
+    (12,0,-20,-4.1868,-2.0777),
+    (11,8,-20,-2.5586,0.4948),
+    (11,16,-20,-5.3563,3.1431),
+    (9,24,-20,-1.2073,-3.7193),
+    (17,5,-16,12.0523,1.8927),
+    (22,11,-11,-2.2153,-2.2447),
+    (21,16,-9,5.4038,-3.8761),
+
+    # Brow and cheek
+    (27,6,0,4.1931,6.0577),
+    (22,12,0,-6.3390,0.5296),
+    (37,13,1,-0.9040,-4.8614),
+    (30,16,6,-2.2674,-1.0067),
+    (38,21,0,-5.5854,5.2303),
+
+    # Back and hips
+    (12,18,0,6.8282,0.6118),
+    (12,26,0,7.6510,3.3978),
+    (20,27,0,-3.6341,3.1760),
+    (23,35,0,0.2674,-5.0155),
+
+    # Raised hand and forearm
+    (45,2,20,-2.7782,4.4482),
+    (42,10,19,0.2131,-6.4151),
+    (41,18,18,7.3169,3.6563),
+    (45,27,14,-12.7333,-2.0254),
+    (34,22,12,0.6859,0.5216),
+    (24,18,10,4.8182,-2.1271),
+
+    # Lifted foot
+    (8,32,-7,-9.3450,-5.2574),
+    (11,36,-8,2.0411,9.3078),
+    (15,40,-8,1.6604,-4.6976),
+    (21,31,-6,-1.6468,0.4406),
+
+    # Planted foot
+    (25,32,8,-1.0383,-4.3448),
+    (39,34,7,7.9079,-5.4213),
+    (32,38,8,2.3102,9.3026),
+    (26,44,7,4.5441,1.1377),
+    (34,47,10,-3.7035,-4.9807)
+]
+def weight(p,c) = radius**2/(radius**2+(p[0]-c[0])**2+(p[1]-c[1])**2+(p[2]-c[2])**2)
+def offset(p,i) = sum([weight(p,c)*c[i] for c in controls])
+def smooth(t) = t*t*(3-2*t)
+def pin(y) = smooth(max(0,min(1,min(y,48-y)/5)))
+# Mirror depth so that the raised upper arm clears the mouth.
+def profile(p) = (p[0]+offset(p,3),p[1]+offset(p,4)*pin(p[1]),-p[2])
+print(radius)
+print(controls)

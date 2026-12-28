@@ -11145,6 +11145,35 @@ The English GPU capture was visually inspected. This verifies the
 isolated viewport path, not a live Swamp Slime encounter or matched
 emulator parity.
 
+## CSB Modern Giggler G591 profile
+
+ReDMCSB DUNVIEW.C G0219:1629, F0115:5321-5324,5465-5468 and
+DUNGEON.C G0243:680 give C02 one profile, reflected at direction
+delta one. CSB reuses the shared Tripo Giggler and its stride. The 31
+Bob controls in `tools/csb_models/giggler_profile.pipe` reposition the
+elbows, hands, torso and bent legs. Reflecting depth puts the high arm
+in front and clears the mouth. The viewport still owns the horizontal
+flip. Run `python3 tools/csb_models/export_giggler_profile.py` to
+regenerate the controls. Both G590 and G592 vertex buffers are unchanged.
+
+On F31E and F31J the unlit G591 silhouette intersection over union
+increased from 582/1,374 (42.4%) to 619/1,166 (53.1%), including the
+painted floor shadow. Exact arm and leg ink matches rose from 54 and
+57 to 99 and 95. The palette still matches all ten inks and the clear index. GCC and
+Clang passed the shared geometry checks. The transformed positions
+agreed with Bob within 0.00001 native units. The connected mesh has
+2,667 vertices, 5,346 faces and no boundary or non-manifold edges.
+An offline comparison found no new intersecting triangle pairs and
+93 remaining pairs that do not share vertices. The imported pose had 95.
+
+Original-media GL checks passed on default GL and software Mesa in
+both editions. The probe substitutes C02 on a Rockpile group. A separate
+MINI map 6 check viewed placed group `0x1096` from (18,26) facing east
+with F0093 sets 4 and 5. The natural reflected profile and three
+diagnostic directions matched across editions. Only the side views
+changed from the previous build. A moving chase and matched emulator
+comparison remain open.
+
 ## CSB Modern Giggler palette and stride
 
 ReDMCSB `DUNVIEW.C` G0219:1629, F0115:5321–5346,5465–5468 and

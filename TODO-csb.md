@@ -4246,9 +4246,11 @@ Devils close together in a Rockpile group.
 ## V2.2 live Giggler verification
 
 Compare G590..592 against matched emulator frames during a live chase.
-Review the arm angles, silhouette, ground shadow and changes of stride
-as C02 turns. The MINI map 6 check uses a placed group and a selected
-camera. The front, rear and opposite profile use diagnostic directions.
+Review the G591 elbow, wrist, lifted heel and ground shadow as C02
+turns. Check whether the remaining contacts around the imported mesh's
+folds are visible in motion. The MINI map 6 check uses a placed group
+and a selected camera. The front, rear and opposite profile use
+diagnostic directions.
 
 ## V2.2 live Flying Eye height verification
 

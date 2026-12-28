@@ -874,7 +874,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {0, 584, 100, 84, 2, 0, 61}, {0, 585, 105, 84, 3, 0, 60},
         {0, 586, 104, 70, 0, 0, 64}, {0, 587, 110, 83, 2, 1, 67},
         {1, 588, 53, 64, 2, 0, 86}, {1, 589, 64, 67, 2, 1, 84},
-        {2, 590, 47, 48, 2, 0, 47}, {2, 591, 48, 48, 3, 0, 41},
+        {2, 590, 47, 48, 2, 0, 47}, {2, 591, 48, 48, 3, 0, 52},
         {2, 592, 48, 48, 0, 0, 47},
         {3, 594, 64, 61, 2, 0, 81}, {3, 595, 63, 61, 2, 1, 78},
         {4, 596, 62, 64, 2, 0, 77}, {4, 597, 109, 64, 3, 0, 75},
@@ -1016,6 +1016,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                    item, intersection, combined, mesh_colors, source_colors, bark, arms, leaves);
             if (mesh_colors != (delta ? source_colors : source_colors & ~1u) ||
                 bark < 40 || arms < 44 || leaves < 21 ||
+                (item == 591 && (bark < 50 || arms < 90 || leaves < 90)) ||
                 (delta && (dark < 2 || silver < 2)) ||
                 (delta == 2 && (red < 2 || sclera < 4))) goto done;
         } else if (type == 6) {
@@ -6514,6 +6515,9 @@ int main(int argc, char **argv)
                     &viewport_quads)) goto cleanup;
             if (pose == 0 && !write_capture(
                     getenv("FIRESTAFF_CSB_V22_GIGGLER_CAPTURE"), first))
+                goto cleanup;
+            if (pose == 1 && !write_capture(
+                    getenv("FIRESTAFF_CSB_V22_GIGGLER_SIDE_CAPTURE"), first))
                 goto cleanup;
             for (i = 0; i < pixels; i += 4u)
                 changed[pose] += memcmp(first + i, second + i, 3u) != 0;

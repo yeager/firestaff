@@ -77,7 +77,7 @@
 - CSB Modern keeps the Black Flame below the ceiling and shows red embers under dark, branching flames.
 - In CSB Modern the Water Elemental fits in one square and rises from a low blue pool into a wave with white spray. Light catches the ripples and the crest.
 - In CSB Modern the Grey Lord faces the party with open hands, blue eyes, a white beard and a gold-trimmed grey robe.
-- CSB Modern Gigglers now have blue arms, green legs and a brown face with wide eyes and a red tongue. Their running pose follows the direction they face.
+- CSB Modern Gigglers now have blue arms, green legs and a brown face with wide eyes and a red tongue. The side view shows the raised elbow clear of the mouth and a longer stride.
 - CSB Modern Screamers have brown roots and a yellow collar under a mottled green crown. Their roots stay clear of neighbors and sweep to either side during attacks.
 - CSB Modern Couatls bank their wings and change their coils as they turn. Their wings clear the ceiling and their jaws stay inside the corridor.
 - CSB Modern Zytaz now show a single fiery eye inside a dark shroud that grows denser as they attack.

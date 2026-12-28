@@ -152,6 +152,7 @@ int main(void)
                     const float unit = 0.9f/82;
                     float low = 1, high = 0;
                     unsigned bands = 0;
+                    int elbow = 0, wrist = 0, heel = 0;
                     assert(count == 16038);
                     for (int i = 0; i < count; ++i) {
                         const float *v = vertices + i*8;
@@ -159,10 +160,17 @@ int main(void)
                         assert(band == giggler_band(vertices + (i-i%3)*8));
                         bands |= 1u << band;
                         assert(fabsf(v[0]) <= 24*unit + 0.0001f);
+                        if (band < 2) {
+                            elbow += v[0] < -7*unit && v[1] > 41*unit && v[2] > 12*unit;
+                            wrist += v[0] > 12*unit && v[1] > 34*unit && v[2] < -12*unit;
+                        } else if (band == 4 || band == 5) {
+                            heel += v[0] < -17*unit && v[1] > 10*unit && v[1] < 20*unit;
+                        }
                         low = fminf(low,v[1]);
                         high = fmaxf(high,v[1]);
                     }
                     assert(bands == (direction ? 0x7fu : 0x3fu));
+                    if (direction & 1) assert(elbow > 100 && wrist > 500 && heel > 20);
                     assert(low == 0 && fabsf(high-48*unit) < 0.0001f);
                     assert(!csb_v22_shared_creature_build(type, direction, attack,
                         vertices, count*8u - 1u, &count));

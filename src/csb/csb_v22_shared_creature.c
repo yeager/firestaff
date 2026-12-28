@@ -2,6 +2,7 @@
 #include "dm1_modern_creature_mesh.h"
 #include "csb_v22_ant_man.inc"
 #include "csb_v22_flying_eye.inc"
+#include "csb_v22_giggler_profile.inc"
 #include "csb_v22_hellhound.inc"
 #include "csb_v22_muncher.inc"
 #include "csb_v22_rive_idle.inc"
@@ -376,6 +377,75 @@ static void giggler_fit(int delta, float *out, float *nx, float *ny)
     out[0] = sx*out[0] + shift*weight - (delta == 0 ? 3 : 0)*unit;
 }
 
+/* ReDMCSB DUNVIEW.C G0219:1629, F0115:5321-5324,5465-5468 and
+ * DUNGEON.C G0243:680 select a single G591 profile. The viewport
+ * reflects it for direction delta one.
+ * The Bob controls use native columns, rows and depth, after the hip
+ * shift above. Pin the grounded foot and high elbow in the last five
+ * rows at either end. Apply the inverse transpose to the normals. */
+static int giggler_profile_vertex(float *v)
+{
+    const float unit = 0.9f/82;
+    float x = 24 + v[0]/unit, row = 48 - v[1]/unit, depth = v[2]/unit;
+    float edge = fminf(row, 48-row);
+    float t = fmaxf(0, fminf(1, edge/5));
+    float pin = t*t*(3-2*t), slope = 6*t*(1-t)*(row < 24 ? 0.2f : -0.2f);
+    float dx = 0, dy = 0, xx = 1, xy = 0, xz = 0, yx = 0, yy = 0, yz = 0;
+    for (size_t j = 0; j < sizeof(giggler_profile)/sizeof(giggler_profile[0]); ++j) {
+        float a = x - giggler_profile[j].x;
+        float b = row - giggler_profile[j].row;
+        float c = depth - giggler_profile[j].depth;
+        float inv = 1/(giggler_radius_squared + a*a + b*b + c*c);
+        float wx = giggler_radius_squared*inv*giggler_profile[j].dx;
+        float wy = giggler_radius_squared*inv*giggler_profile[j].dy;
+        dx += wx; dy += wy;
+        wx *= -2*inv; wy *= -2*inv;
+        xx += wx*a; xy += wx*b; xz += wx*c;
+        yx += wy*a; yy += wy*b; yz += wy*c;
+    }
+    yx *= pin; yy = 1 + yy*pin + dy*slope; yz *= pin;
+    float det = xx*yy - xy*yx;
+    if (!(det > 0)) return 0;
+    /* Rows point down. Reflect depth to put the high elbow in front
+     * and reveal the mouth. The caller also reverses the winding. */
+    float nx = (yy*v[5] + yx*v[6])/det;
+    float ny = (xy*v[5] + xx*v[6])/det;
+    float nz = xz*nx - yz*ny - v[7];
+    float length = sqrtf(nx*nx + ny*ny + nz*nz);
+    if (!(length > 0) || !isfinite(length)) return 0;
+    v[0] += dx*unit;
+    v[1] -= dy*pin*unit;
+    v[2] = -v[2];
+    v[5] = nx/length;
+    v[6] = ny/length;
+    v[7] = nz/length;
+    return 1;
+}
+
+/* Fit once per shared vertex. Keep the corner UVs at material seams. */
+static int giggler_side(const DM1ModernCreatureMesh *mesh, float *vertices)
+{
+    enum { points = 2667 };
+    uint16_t first[points] = {0};
+    if (mesh->vertexCount != points || mesh->indexCount > UINT16_MAX) return 0;
+    for (unsigned i = 0; i < mesh->indexCount; ++i) {
+        unsigned index = mesh->indices[i];
+        unsigned corner = i - i%3 + (2 - i%3);
+        float *v = vertices + corner*8;
+        if (!first[index]) {
+            if (!giggler_profile_vertex(v)) return 0;
+            first[index] = (uint16_t)(corner + 1);
+        } else {
+            const float *prev = vertices + (first[index]-1)*8;
+            for (int c = 0; c < 3; ++c) {
+                v[c] = prev[c];
+                v[c+5] = prev[c+5];
+            }
+        }
+    }
+    return 1;
+}
+
 /* 26-grey-lord.pipe and the part bounds in bake_dm1_bob_creatures.py.
  * The 90 rows of G670 put the blue eyes at (28,10) and (34,10).
  * Both hands reach the edges of the image, above the hanging cuffs.
@@ -656,13 +726,13 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         rise = (attack ? 67.0f : heights[delta]) / shared_creatures[asset].height;
     }
     unsigned giggler_band = 0;
-    const int reverse = giggler && delta == 0;
+    const int reverse = giggler && (delta == 0 || delta == 3);
     for (unsigned i = 0; i < shared_count; ++i) {
         const unsigned index = mesh->indices[i];
         if (index >= mesh->vertexCount) { free(mesh); return 0; }
         const DM1ModernCreatureVertex *v = &mesh->vertices[index];
         /* G592 keeps the high elbow on the viewer's right as in
-         * G590. Reflect the rear stance and preserve winding. */
+         * G590. Reflect the rear stance in X and the profile in Z. */
         unsigned corner = reverse ? i - i%3 + (2 - i%3) : i;
         float *out = vertices + (size_t)corner * 8u;
         if (v->material >= 4 || !isfinite(v->u) || !isfinite(v->v)) {
@@ -742,6 +812,12 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
                     /* G591 has one lower eye, on the near cheek. */
                     x = fminf(0, 48*v->z/1.8f - 12);
                     y -= 1.5f;
+                    /* Lower the eye into rows 14..17 while keeping the
+                     * tongue at its original height across UV seams. */
+                    float t = fmaxf(0, fminf(1, (20-y)/3));
+                    float eye = t*t*(3-2*t);
+                    x -= 0.25f*(x+4.1f)*eye;
+                    y -= 1.2f*eye;
                 }
                 out[3] = (432 + 14*fminf(10,fmaxf(-10,x)))/576;
                 out[4] = (288 + 9*fminf(10,fmaxf(-10,y - 17)))/384;
@@ -770,7 +846,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         float nx = (cs*v->nx + sn*v->nz) / stretch;
         float ny = v->ny / rise;
         float nz = -sn*v->nx + cs*v->nz;
-        if (reverse) {
+        if (reverse && delta == 0) {
             out[0] = -out[0];
             nx = -nx;
         }
@@ -818,6 +894,10 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         out[5] = nx / length;
         out[6] = ny / length;
         out[7] = nz / length;
+    }
+    if (giggler && delta == 3 && !giggler_side(mesh, vertices)) {
+        free(mesh);
+        return 0;
     }
     if (casting) {
         const CSB_SlotMesh arcs = SLOT_MESH(vexirk_cast);
