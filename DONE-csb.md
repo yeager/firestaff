@@ -19042,3 +19042,16 @@ invalid identities, the resulting C15 type and power, and the reaction
 count. The cloud has zero direct F0216 attack. All three new cases fail
 against the previous runtime. Natural encounters, lethal bursts and other
 mixed chains remain unverified.
+
+## CSB F0266 source explosive before kinetic
+
+MOVESENS.C F0266 checks source C14s before destination C14s. The bounded
+corridor path now admits one source fireball, lightning, poison bolt or
+poison cloud followed by one destination kinetic C14. Both owners are
+authenticated before mutation. The existing F0217/C15 path runs first,
+including its immediate burst and possible group destruction.
+
+Controlled original F31E/J dungeon tests check both invalid-owner rollbacks,
+the resulting C15 type and power, and the reaction count. All eight new
+cases fail on the preceding runtime. Natural encounters, lethal bursts
+and other mixed combinations remain unverified.

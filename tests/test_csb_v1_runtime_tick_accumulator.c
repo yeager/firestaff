@@ -27456,11 +27456,13 @@ fail:
  * and original corridor pair, with controlled C49s in the original slots. */
 static int test_original_f0266_kinetic_chain(const char *path, int mode)
 {
+    const int reverse = mode >= 5;
+    const int spell_mode = reverse ? mode - 5 : mode;
     const int kinetic_pair = mode == 1;
-    const int spell = mode == 2 ? PROJECTILE_SUBTYPE_LIGHTNING_BOLT :
-                      mode == 3 ? PROJECTILE_SUBTYPE_POISON_BOLT :
-                      mode == 4 ? PROJECTILE_SUBTYPE_POISON_CLOUD :
-                                  PROJECTILE_SUBTYPE_FIREBALL;
+    const int spell = spell_mode == 2 ? PROJECTILE_SUBTYPE_LIGHTNING_BOLT :
+                      spell_mode == 3 ? PROJECTILE_SUBTYPE_POISON_BOLT :
+                      spell_mode == 4 ? PROJECTILE_SUBTYPE_POISON_CLOUD :
+                                        PROJECTILE_SUBTYPE_FIREBALL;
     CSB_V1_DungeonData d;
     CSB_V1_F0175GroupThingReceiptPc34 group;
     CSB_V1_RuntimeProfile p;
@@ -27554,9 +27556,11 @@ static int test_original_f0266_kinetic_chain(const char *path, int mode)
         if (csb_dungeon_move_thing_between_levels_default(thing, level, -1, 0,
                 level, x+i, y) != 0) goto cleanup;
         input.mapX = x+i; input.cell = i ? 0 : 1;
-        input.category = i && !kinetic_pair ? PROJECTILE_CATEGORY_MAGICAL : PROJECTILE_CATEGORY_KINETIC;
-        input.subtype = i && !kinetic_pair ? spell : PROJECTILE_SUBTYPE_KINETIC_ARROW;
-        input.associatedThing = i ? (kinetic_pair ? second_weapon : (0xff00 | spell)) : weapon;
+        int magical = reverse ? !i : (i && !kinetic_pair);
+        input.category = magical ? PROJECTILE_CATEGORY_MAGICAL : PROJECTILE_CATEGORY_KINETIC;
+        input.subtype = magical ? spell : PROJECTILE_SUBTYPE_KINETIC_ARROW;
+        input.associatedThing = magical ? (0xff00 | spell) :
+            (i && kinetic_pair ? second_weapon : weapon);
         if (!F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &slot, &first) ||
             slot != index) goto cleanup;
         slots[i] = slot;
@@ -27610,7 +27614,7 @@ static int test_original_f0266_kinetic_chain(const char *path, int mode)
     if (fuse_status == 1 && p.projectiles.count == 0 &&
         p.explosions.count == (kinetic_pair ? 1 : 2) &&
         count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) ==
-            (mode == 4 ? 1 : 2)) {
+            (spell_mode == 4 ? 1 : 2)) {
         uint16_t moved = THING_NONE;
         ok = csb_v1_f0217_find_group_thing_pc34_compat(&d, level, x+1, y, &moved) &&
              moved == group.group_thing;
@@ -27618,11 +27622,11 @@ static int test_original_f0266_kinetic_chain(const char *path, int mode)
             ok = ok && test_get_le16(d.raw_data + group.group_record_offset, 6) == 10000 &&
                  p.csbwin_random_seed == expected_seed;
         else {
-            int expected_type = mode == 2 ? C002_EXPLOSION_LIGHTNING_BOLT :
-                                mode == 3 ? C006_EXPLOSION_POISON_BOLT :
-                                mode == 4 ? C007_EXPLOSION_POISON_CLOUD :
+            int expected_type = spell_mode == 2 ? C002_EXPLOSION_LIGHTNING_BOLT :
+                                spell_mode == 3 ? C006_EXPLOSION_POISON_BOLT :
+                                spell_mode == 4 ? C007_EXPLOSION_POISON_CLOUD :
                                             C000_EXPLOSION_FIREBALL;
-            int expected_attack = mode == 2 ? 127 : mode == 3 ? 63 : 255;
+            int expected_attack = spell_mode == 2 ? 127 : spell_mode == 3 ? 63 : 255;
             int found = 0;
             for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i) {
                 const struct ExplosionInstance_Compat *e = &p.explosions.entries[i];
@@ -27638,7 +27642,7 @@ done:
     csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
     if (ok) puts(kinetic_pair
         ? "Original CSB C04 resolves two kinetic C14s using F0216 in scan order."
-        : "Original CSB C04 resolves source kinetic then adjacent explosive C49.");
+        : "Original CSB C04 resolves adjacent explosive/kinetic C14s.");
     return !ok;
 }
 
@@ -28884,6 +28888,14 @@ int main(int argc, char **argv)
         return test_original_f0245_occupied_generator(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0266-kinetic-fireball") == 0)
         return test_original_f0266_kinetic_chain(argv[2], 0);
+    if (argc == 3 && strcmp(argv[1], "--original-f0266-explosive-fireball") == 0)
+        return test_original_f0266_kinetic_chain(argv[2], 5);
+    if (argc == 3 && strcmp(argv[1], "--original-f0266-explosive-lightning") == 0)
+        return test_original_f0266_kinetic_chain(argv[2], 7);
+    if (argc == 3 && strcmp(argv[1], "--original-f0266-explosive-poison-bolt") == 0)
+        return test_original_f0266_kinetic_chain(argv[2], 8);
+    if (argc == 3 && strcmp(argv[1], "--original-f0266-explosive-poison-cloud") == 0)
+        return test_original_f0266_kinetic_chain(argv[2], 9);
     if (argc == 3 && strcmp(argv[1], "--original-f0266-kinetic-poison-cloud") == 0)
         return test_original_f0266_kinetic_chain(argv[2], 4);
     if (argc == 3 && strcmp(argv[1], "--original-f0266-kinetic-lightning") == 0)

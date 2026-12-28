@@ -21599,6 +21599,13 @@ if(BUILD_TESTING)
             "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_csb_data_dir}/DUNGEON.DAT")
         set_tests_properties(csb_f0266_kinetic_fireball_original_${_edition}
             PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+        foreach(_spell IN ITEMS fireball lightning poison-bolt poison-cloud)
+            add_test(NAME csb_f0266_explosive_${_spell}_original_${_edition}
+                COMMAND test_csb_v1_runtime_tick_accumulator --original-f0266-explosive-${_spell}
+                "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_csb_data_dir}/DUNGEON.DAT")
+            set_tests_properties(csb_f0266_explosive_${_spell}_original_${_edition}
+                PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+        endforeach()
         foreach(_spell IN ITEMS lightning poison-bolt poison-cloud)
             add_test(NAME csb_f0266_kinetic_${_spell}_original_${_edition}
                 COMMAND test_csb_v1_runtime_tick_accumulator --original-f0266-kinetic-${_spell}

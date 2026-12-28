@@ -46268,7 +46268,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
     int source_projectile_cell = -1, source_projectile;
     int source_ignore_impacts = 0;
     int destination_projectile_cell = -1, destination_projectile = 0;
-    int destination_ignore_impacts = 0, mixed_explosive = 0;
+    int destination_ignore_impacts = 0, mixed_explosive = 0, reverse_explosive = 0;
     int source_pair_cells[PROJECTILE_LIST_CAPACITY], destination_pair_cells[PROJECTILE_LIST_CAPACITY];
     int source_pair_slots[PROJECTILE_LIST_CAPACITY], destination_pair_slots[PROJECTILE_LIST_CAPACITY];
     int source_pair = 0, destination_pair = 0, teleporter_route = 0;
@@ -46473,6 +46473,34 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
                 }
             }
         }
+        /* A single source C49 explosive may precede a destination
+         * kinetic C14. Authenticate both before F0267 publishes any state.
+         * Leave multiple explosives and other combinations guarded. */
+        if (source_projectile == 1 && destination_projectile == 1 &&
+            !source_ignore_impacts && !destination_ignore_impacts) {
+            int source_slots[PROJECTILE_LIST_CAPACITY], dest_slots[PROJECTILE_LIST_CAPACITY];
+            int ns = csb_v1_runtime_collect_c14_slots_at_square(
+                d, profile->current_level, x, y, source_projectile_cell,
+                source_slots, PROJECTILE_LIST_CAPACITY);
+            int nd = csb_v1_runtime_collect_c14_slots_at_square(
+                d, profile->current_level, nx, ny, destination_projectile_cell,
+                dest_slots, PROJECTILE_LIST_CAPACITY);
+            if (ns != 1 || nd != 1) { free(preview); return -1; }
+            const struct ProjectileInstance_Compat *src =
+                &profile->projectiles.entries[source_slots[0]];
+            const struct ProjectileInstance_Compat *dst =
+                &profile->projectiles.entries[dest_slots[0]];
+            if (csb_v1_runtime_f0225_explosive_spell(src) &&
+                dst->projectileCategory == PROJECTILE_CATEGORY_KINETIC &&
+                csb_v1_runtime_f0225_simple_projectile(dst)) {
+                if (!csb_v1_runtime_f0225_owned_impact_source(profile, src) ||
+                    !csb_v1_runtime_f0225_owned_impact_source(profile, dst)) {
+                    free(preview);
+                    return -1;
+                }
+                reverse_explosive = mixed_explosive = 1;
+            }
+        }
         /* F0266 scans the source before the destination, preserving
          * the intrusive-list order within each square. */
         if (source_projectile > 0 && (destination_projectile > 0 || destination_pair) &&
@@ -46487,7 +46515,10 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             }
             for (int i = 0; i < n; ++i) {
                 if (!csb_v1_runtime_f0225_simple_projectile(
-                        &profile->projectiles.entries[slots[i]])) {
+                        &profile->projectiles.entries[slots[i]]) &&
+                    !(reverse_explosive && n == 1 &&
+                      csb_v1_runtime_f0225_explosive_spell(
+                          &profile->projectiles.entries[slots[i]]))) {
                     free(preview);
                     return -1;
                 }
