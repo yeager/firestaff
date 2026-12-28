@@ -180,6 +180,55 @@ class SwtchrEntryMachine(CopyMachine):
         raise ValueError("SWTCHR entry instruction budget exceeded")
 
 
+class SwtchrIrqMachine(SwtchrEntryMachine):
+    def __init__(self, low, high, status):
+        super().__init__(low, high, 0)
+        self.status = status
+
+    def read(self, address, size):
+        if address == 0x25890008 and size == 2:
+            return self.status
+        return super().read(address, size)
+
+    def plain(self, pc):
+        op = self.read(pc, 2)
+        if op >> 8 == 0xc8:
+            self.t = (self.r[0] & (op & 255)) == 0
+        else:
+            super().plain(pc)
+
+    def check(self, error_result):
+        self.pr = 0xffffffff
+        pc = 0x002001e6
+        for _ in range(64):
+            if pc == 0xffffffff:
+                return self.r[0]
+            op = self.read(pc, 2)
+            high = op >> 8
+            if high in (0x89, 0x8b):
+                taken = self.t if high == 0x89 else not self.t
+                pc = pc + 4 + signed(op & 255, 8)*2 if taken else pc + 2
+            elif op & 0xf0ff == 0x400b:
+                dest = self.r[(op >> 8) & 15]
+                self.pr = pc + 4
+                self.plain(pc + 2)
+                pc = dest
+            elif op & 0xf0ff == 0x402b:
+                dest = self.r[(op >> 8) & 15]
+                self.plain(pc + 2)
+                self.calls.append(dest)
+                self.r[0] = error_result
+                pc = self.pr
+            elif op == 0x000b:
+                dest = self.pr
+                self.plain(pc + 2)
+                pc = dest
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR IRQ instruction budget exceeded")
+
+
 class SystemCall(ctypes.Structure):
     _fields_ = [(name, ctypes.c_uint32) for name in ("service", "r4", "r5")] + [
         ("arguments", ctypes.c_uint)]
@@ -285,6 +334,10 @@ def main():
             'const uint8_t *h,size_t hs,uint8_t *l,size_t ls,Nexus_V1_SwtchrInvoke cb,'
             'void *ctx,Nexus_V1_SwtchrCall *next) {'
             'return nexus_v1_title_swtchr_resume(m,d,h,hs,l,ls,cb,ctx,next); }\n'
+            '__attribute__((visibility("default"))) int swtchr_irq(const uint8_t *s,size_t n,'
+            'const uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint16_t w,'
+            'Nexus_V1_SwtchrInvoke cb,void *ctx,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_irq_check(s,n,h,hs,l,ls,w,cb,ctx,r); }\n'
             '__attribute__((visibility("default"))) int boot_header(const uint8_t *s,size_t n,'
             'uint8_t *l,size_t z) { return nexus_v1_title_low_boot_header(s,n,l,z); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
@@ -907,6 +960,28 @@ def main():
                         (len(machine.calls) == 1 and next_call.r4 != expected[1])):
                         raise ValueError("SWTCHR resume differs from SH-2")
             print("PASS: SWTCHR descriptor return and boot handoff against retail SH-2")
+            irq = ctypes.CDLL(str(work / "native.so")).swtchr_irq
+            irq.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint16, invoke_type, ctypes.c_void_p,
+                ctypes.POINTER(ctypes.c_uint32)]
+            for status_word in (0, 0x20, 0x8000, 0xffff, 0x1234):
+                seed = bytearray(before)
+                seed[0x10:0x10+len(swtchr)] = swtchr
+                machine = SwtchrIrqMachine(seed, high_seed, status_word)
+                expected = machine.check(0xffffffff)
+                calls = []
+                @invoke_type
+                def irq_call(_ctx, event, _low, result):
+                    calls.append(event.contents.target)
+                    result[0] = 0xffffffff
+                    return 1
+                ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                result = ctypes.c_uint32()
+                if (not irq(swtchr, len(swtchr), h, len(h), ram, len(ram), status_word,
+                            irq_call, None, ctypes.byref(result)) or
+                    result.value != expected or calls != machine.calls or bytes(ram) != machine.low):
+                    raise ValueError(f"SWTCHR IRQ differs for {status_word:04x}")
+            print("PASS: SWTCHR interrupt check against retail SH-2")
         if args.boot:
             boot = args.boot.read_bytes()
             if hashlib.sha256(boot).hexdigest() != "8a026f155af27cfd43a33b29f7da5b75ee7b09b2c4f016fc3be1ebb4787d20b6":

@@ -6606,3 +6606,9 @@ intervenes, the returned R4 is unspecified and represented as zero.
 The verifier compares both boundaries with retail SH-2 execution.
 The nested routines and the boot-image call still require host execution
 before startup parity can be claimed.
+
+`nexus_v1_title_swtchr_irq_check` models the 002001E6 check used by
+the descriptor code. It reads the supplied 25890008 status word and
+delegates an asserted bit-five error to the live vector at 0600026C.
+The verifier executes the retail routine with clear and asserted status
+bits and compares its return value and error transfer.

@@ -161,6 +161,42 @@ int nexus_v1_title_swtchr_resume(uint32_t mode, uint32_t descriptor,
     return 1;
 }
 
+int nexus_v1_title_swtchr_irq_check(const uint8_t *source, size_t source_size,
+    const uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint16_t status_word, Nexus_V1_SwtchrInvoke invoke, void *context,
+    uint32_t *result)
+{
+    uint64_t hash = UINT64_C(1469598103934665603);
+    uint32_t value = status_word;
+    if (!result || !invoke || source_size != 38640u || high_size != 0x100000u ||
+        low_size != 0x100000u || !angle_separate(source, source_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size)) return 0;
+    for (size_t i = 0; i < source_size; ++i) {
+        hash ^= source[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0xdb4e26f74a83c107) ||
+        memcmp(low_ram + 0x1e6, source + 0x1d6, 0x18) ||
+        memcmp(low_ram + 0x32ea, source + 0x32da, 8)) return 0;
+    if (status_word & 0x20u) {
+        uint8_t *stage = malloc(low_size);
+        Nexus_V1_SwtchrCall call = { angle_long(high_ram + 0x26c), 0, 0, 0 };
+        if (!stage || !call.target) {
+            free(stage);
+            return 0;
+        }
+        memcpy(stage, low_ram, low_size);
+        if (!invoke(context, &call, stage, &value)) {
+            free(stage);
+            return 0;
+        }
+        memcpy(low_ram, stage, low_size);
+        free(stage);
+    }
+    *result = value;
+    return 1;
+}
+
 int nexus_v1_title_low_boot_header(const uint8_t *boot, size_t boot_size,
     uint8_t *low_ram, size_t low_size)
 {
