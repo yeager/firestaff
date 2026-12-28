@@ -264,4 +264,62 @@ static inline bool gr_low_jp_scene_bitmap_resume_step(
  }
  *cpu=c; *cycles=n; return true;
 }
+
+/* $4BA1 saves X, then patches the row drawing operands in the
+ * $4BF8/$4Cxx code. The scene's $4B6E BSR return remains on the stack. */
+static inline bool gr_low_jp_scene_bitmap_setup_frame(
+ TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
+{
+ static const uint8_t code[]={0xda,0x8d,0xf8,0x4b,0x8c,0xfa,0x4b,
+  0x8c,0x37,0x4c,0x98,0x18,0x69,0x08,0x8d,0x02,0x4c,0xc8,0xc8,
+  0x8c,0x1b,0x4c,0x8c,0x2f,0x4c,0xa5,0x8b,0x69,0x04,0xc9,0x0c,
+  0x90,0x06,0xa9,0xff,0x85,0x8a,0xa9,0x0b};
+ if(!b || !c || (c->p&0x28u) || b->mpr[3]!=0x6du ||
+    b->mpr[5]!=0x70u || b->mpr[6]!=0x69u ||
+    !gr_low_jp_scene_caller_root(b) ||
+    !gr_word(b,0x21e4u,0x4b6eu) ||
+    !gr_code(b,0x4ba1u,code,sizeof code)) return false;
+ if(c->pc==0x4ba1u) return c->sp==0xe3u;
+ if(c->sp!=0xe2u) return false;
+ switch(c->pc) {
+ case 0x4ba2: case 0x4ba5: case 0x4ba8: case 0x4bab:
+ case 0x4bac: case 0x4bad: case 0x4baf: case 0x4bb2:
+ case 0x4bb3: case 0x4bb4: case 0x4bb7: case 0x4bba:
+ case 0x4bbc: case 0x4bbe: case 0x4bc0: case 0x4bc2:
+ case 0x4bc4: case 0x4bc6: return true;
+ default: return false;
+ }
+}
+static inline bool gr_low_jp_scene_bitmap_setup_step(
+ TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ if(!cycles || !gr_low_jp_scene_bitmap_setup_frame(b,cpu)) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v;
+ switch(c.pc) {
+ case 0x4ba1: if(!gr_push(b,&c,c.x)) return false; ++c.pc; n=3; break;
+ case 0x4ba2: case 0x4ba5: case 0x4ba8: case 0x4bb4: case 0x4bb7:
+  if(!lus_w(b,c.pc==0x4ba2u?0x4bf8u:c.pc==0x4ba5u?0x4bfau:
+      c.pc==0x4ba8u?0x4c37u:c.pc==0x4bb4u?0x4c1bu:0x4c2fu,
+      c.pc==0x4ba2u?c.a:c.y)) return false;
+  c.pc+=3; n=5; break;
+ case 0x4bab: c.a=c.y; gr_nz(&c,c.a); ++c.pc; n=2; break;
+ case 0x4bac: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+ case 0x4bad: gr_adc(&c,8u); c.pc+=2; n=2; break;
+ case 0x4baf: if(!lus_w(b,0x4c02u,c.a)) return false; c.pc+=3; n=5; break;
+ case 0x4bb2: case 0x4bb3: ++c.y; gr_nz(&c,c.y); ++c.pc; n=2; break;
+ case 0x4bba: if(!lus_r(b,0x208bu,&c.a)) return false;
+  gr_nz(&c,c.a); c.pc+=2; n=4; break;
+ case 0x4bbc: gr_adc(&c,4u); c.pc+=2; n=2; break;
+ case 0x4bbe:
+  v=(uint8_t)(c.a-12u);
+  c.p=(uint8_t)((c.p&~1u)|(c.a>=12u?1u:0u)); gr_nz(&c,v);
+  c.pc+=2; n=2; break;
+ case 0x4bc0: c.pc+=(c.p&1u)?2u:8u; n=(c.p&1u)?2u:4u; break;
+ case 0x4bc2: case 0x4bc6:
+  c.a=c.pc==0x4bc2u?0xffu:0x0bu; gr_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0x4bc4: if(!lus_w(b,0x208au,c.a)) return false; c.pc+=2; n=4; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
 #endif
