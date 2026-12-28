@@ -1886,6 +1886,40 @@ int nexus_v1_title_state12_step(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_mapd_load_sound_table(const uint8_t *mapd, size_t mapd_size,
+    uint8_t *ram, size_t ram_size, uint32_t record_address)
+{
+    const size_t record_size = 0x8c74u, table_offset = 0x28u;
+    uint64_t hash = UINT64_C(1469598103934665603);
+    size_t offset;
+    uint32_t relative[5];
+    if (mapd_size < record_size || ram_size != 0x100000u ||
+        !initial_separate(mapd, record_size, ram, ram_size) ||
+        (record_address & 3u) || record_address < 0x06000000u ||
+        record_address > 0x06100000u - record_size) return 0;
+    offset = record_address - 0x06000000u;
+    if (offset < 0x82d0cu && offset + record_size > 0x82d08u) return 0;
+    for (size_t i = 0; i < record_size; ++i) {
+        hash ^= mapd[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0x480274ce59a8c684)) return 0;
+    /* MAPD stores offsets relative to the sound table itself. Each
+     * destination begins with the retail 64 by 28 word dimensions. */
+    for (size_t i = 0; i < 5; ++i) {
+        relative[i] = (uint32_t)initial_long(mapd + table_offset + i * 4);
+        if (relative[i] > record_size - table_offset - 4u ||
+            memcmp(mapd + table_offset + relative[i], "\x00\x40\x00\x1c", 4))
+            return 0;
+    }
+    memcpy(ram + offset, mapd, record_size);
+    for (size_t i = 0; i < 5; ++i)
+        initial_store_long(ram + offset + table_offset + i * 4,
+            record_address + (uint32_t)table_offset + relative[i]);
+    initial_store_long(ram + 0x82d08u, record_address + (uint32_t)table_offset);
+    return 1;
+}
+
 int nexus_v1_title_sound_transfer(const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int verified, int32_t command,
     Nexus_V1_TitleSoundTransfer *transfer)

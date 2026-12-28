@@ -467,6 +467,13 @@ int nexus_v1_title_state12_step(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t ticks,
     uint16_t buttons, int probe_result, Nexus_V1_TitleState12Plan *plan);
 
+/* Copy an authenticated MAPD record to a caller-owned high-RAM allocation.
+ * Relocate its five relative sound pointers and publish the table at 06082D08.
+ * The address includes the eight-byte record header. The caller owns allocation
+ * and lifetime. Failure leaves RAM unchanged. */
+int nexus_v1_title_mapd_load_sound_table(const uint8_t *mapd, size_t mapd_size,
+    uint8_t *ram, size_t ram_size, uint32_t record_address);
+
 typedef struct {
     const uint8_t *bytes;
     size_t size;

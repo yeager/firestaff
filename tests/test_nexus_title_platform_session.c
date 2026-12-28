@@ -697,6 +697,36 @@ int main(int argc, char **argv)
         !(bootstrapped ? bootstrap_title_platform(dm, rhi, rlow, ram, vram, NULL, &boot) :
             nexus_v1_scene_pool_initialize_from_work_ram(ram, sizeof(ram), 1,
                 vram, sizeof(vram), &head))) { fprintf(stderr, "Input or pool initialization failed\n"); return 1; }
+    {
+        static uint8_t sound_ram[0x100000], saved_ram[0x100000];
+        Nexus_V1_TitleSoundTransfer transfer;
+        memset(sound_ram, 0x5a, sizeof(sound_ram));
+        memcpy(saved_ram, sound_ram, sizeof(sound_ram));
+        if (nexus_v1_title_mapd_load_sound_table(title_bin + 0xe278, sizeof(title_bin) - 0xe278,
+                sound_ram, sizeof(sound_ram), 0x060ffffcu) ||
+            nexus_v1_title_mapd_load_sound_table(title_bin + 0xe278, sizeof(title_bin) - 0xe278,
+                sound_ram, sizeof(sound_ram), 0x06082d08u) ||
+            memcmp(sound_ram, saved_ram, sizeof(sound_ram))) return 1;
+        if (!nexus_v1_title_mapd_load_sound_table(title_bin + 0xe278, sizeof(title_bin) - 0xe278,
+                sound_ram, sizeof(sound_ram), 0x060b7ff8u) ||
+            (((uint32_t)sound_ram[0x82d08] << 24) | ((uint32_t)sound_ram[0x82d09] << 16) |
+             ((uint32_t)sound_ram[0x82d0a] << 8) | sound_ram[0x82d0b]) != 0x060b8020u)
+            return 1;
+        /* Hash of the complete relocated MAPD in the retained retail frame. */
+        uint64_t hash = UINT64_C(1469598103934665603);
+        for (size_t i = 0; i < 0x8c74u; ++i) {
+            hash ^= sound_ram[0xb7ff8u + i];
+            hash *= UINT64_C(1099511628211);
+        }
+        if (hash != UINT64_C(0x5461f5d79b188bb3)) return 1;
+        for (int32_t command = 0; command < 5; ++command) {
+            if (!nexus_v1_title_sound_transfer(dm, sizeof(dm), sound_ram, sizeof(sound_ram),
+                    1, command, &transfer) ||
+                transfer.bytes != sound_ram + 0xb803c + command * 0x1c04 ||
+                transfer.size != 0x1c00u || transfer.destination != 0x25e5c000u)
+                return 1;
+        }
+    }
     if (getenv("FIRESTAFF_NEXUS_TITLE_PLACEMENT_CAPTURE") &&
         !title_placement_capture_test(dm, sizeof(dm),
             getenv("FIRESTAFF_NEXUS_TITLE_PLACEMENT_CAPTURE"))) {
@@ -944,13 +974,12 @@ int main(int argc, char **argv)
             if (installed) {
                 Nexus_V1_RetailTitleMenuState initial;
                 Nexus_V1_TitleFrameResult frame_result;
-                TitleInitialProbe probe = {0, 0};
                 nexus_v1_retail_title_menu_init(&initial);
                 installed = nexus_v1_title_session_step_frame_from_work_ram(&source_title,
-                    &initial, 1, 0, 0, 0, title_initial_probe, &probe, &frame_result) &&
+                    &initial, 1, 0, 0, 0, NULL, NULL, &frame_result) &&
                     frame_result.source_state == 0 && frame_result.processed &&
                     source_title.scene_binding->scene->work_ram_high[0x82d1b] == 1;
-                if (!installed) fprintf(stderr, "Source bootstrap state zero failed after %u callbacks\n", probe.calls);
+                if (!installed) fprintf(stderr, "Source bootstrap state zero failed\n");
                 if (installed) {
                     int16_t word = 0;
                     /* The first retail pose is outside the zoom threshold.
@@ -959,7 +988,7 @@ int main(int argc, char **argv)
                         source_title.scene_binding->scene->work_ram_high, 0x100000u, &word) &&
                         word == 39 &&
                         nexus_v1_title_session_step_frame_from_work_ram(&source_title,
-                            &initial, 1, 0, 0, 0, title_initial_probe, &probe, &frame_result) &&
+                            &initial, 1, 0, 0, 0, NULL, NULL, &frame_result) &&
                         frame_result.source_state == 1 && !frame_result.processed;
                 }
                 if (installed) {

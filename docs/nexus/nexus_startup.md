@@ -6369,3 +6369,16 @@ through the collision and placement routines until the camera word reaches
 32, then verifies the state-one zoom and state-two sound request. The test
 supplies movement inputs and leaves sound pending. The launcher does not
 yet schedule the original title movement or sound.
+
+The title sound transfer table is embedded in the MAPD record of TITLE.BIN.
+The five longwords at record offset 0x28 are relative to the table itself.
+In the retained title frame, the loaded record begins at 060B7FF8, the
+table is at 060B8020, and 06082D08 points to the table. The complete loaded
+record differs from the source only in these five relocated pointers.
+
+`nexus_v1_title_mapd_load_sound_table` copies the authenticated record to a
+caller-owned work-RAM allocation, relocates the pointers and publishes the
+table address. The platform session test checks the complete record against
+the retained frame's hash and resolves all five sound payloads. The allocation
+and its lifetime still need to be established in the live startup path.
+The helper does not initialize the audio driver or play the payload.
