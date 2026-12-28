@@ -14622,6 +14622,36 @@ exactly. Nonfinite wall bounds were rejected. In a short 640x400 test,
 hardware lit/unlit p50 was 1.869/1.326 ms and Mesa was 2.545/1.995 ms.
 The test includes readback and does not establish 4K performance.
 
+## CSB Modern Oitu side view
+
+ReDMCSB DUNVIEW.C G0219:1648, F0115:5321–5324,5529 and DEFS.H
+M618:2392 give G654 for both C21 profiles. Delta 1 reflects the
+native pose. The 94 by 81 frame has pixel FNV-1a 89b5d978 in F31E
+and F31J. DUNGEON.C G0243:721 gives C21 a full square. The old
+rotated stance occupied 0.71 squares across and 1.09 in depth.
+The new Bob joint guides lower the shell, separate the high knees
+and lift the far foot. The profile now fits within 0.98 squares
+along both axes, with the original shell UVs and CSB palette.
+
+Run `python3 tools/csb_models/export_oitu_profile.py` to rebuild the
+guides from `oitu_profile.pipe` and the shared `21-oitu.pipe`. Strict
+Bob evaluation found 51 closed parts and a repeat export matched
+byte for byte. The CSB profile retained 2,710 vertices and 5,200
+triangles with no open or non-manifold edges. No faces reversed
+against the rotated rest mesh. GCC and Clang produced identical
+expanded geometry.
+
+At 0.98 squares across G654 and the usual 0.9 per 82 rows, silhouette
+intersection over union rose from 1,326/3,234 to 1,966/2,842. The
+top 26 rows now cover 432 of 521 source pixels, up from 155. The
+bottom 25 rows cover 233 of 430, up from 132. This includes the
+painted shadow. The GL probe substitutes one centered Oitu for
+the paired Rockpiles and exercises both sides, front, rear and
+attack. F31E/J passed on default and software GL with exact scene
+restoration. The centered front, rear and strike in F31E default GL
+matched the previous build byte for byte. Natural movement and wall
+occlusion remain unverified.
+
 ## CSB Modern Oitu shell
 
 F31 G653–G656 identify the Oitu shell and its dominant source indices

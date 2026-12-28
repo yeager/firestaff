@@ -537,6 +537,7 @@ int main(void)
                     if (!attack && type != 0 && type != 1 && type != 2 && type != 3 &&
                         type != 4 && type != 6 && type != 8 && type != 11 &&
                         type != 13 && type != 16 && type != 17 && type != 20 &&
+                        !(type == 21 && (direction & 1)) &&
                         type != 22 && type != 23 && type != 26) {
                         /* +Z is model forward. Delta 3 means the creature
                          * faces the viewer's right, delta 1 the left. */
@@ -557,6 +558,35 @@ int main(void)
                 }
             }
         assert(!csb_v22_shared_creature_build(type, 4, 0, vertices, capacity, &count));
+        if (type == 21) {
+            /* F0115:5321,5529 selects G654 even during an attack.
+             * The viewport reflects this same pose for delta 1. */
+            assert(csb_v22_shared_creature_build(21, 3, 0,
+                reference, capacity, &reference_count));
+            assert(reference_count == 15600);
+            for (int delta = 1; delta <= 3; delta += 2)
+                for (int attack = 0; attack < 2; ++attack) {
+                    assert(csb_v22_shared_creature_build(21, delta, attack,
+                        vertices, capacity, &count));
+                    assert(count == reference_count &&
+                        !memcmp(vertices, reference, count*8u*sizeof(float)));
+                }
+            int near_knee = 0, far_knee = 0, planted = 0, lifted = 0;
+            for (int i = 0; i < count; ++i) {
+                const float *v = vertices + i*8;
+                assert(fabsf(v[0]) < 0.49f && fabsf(v[2]) < 0.49f);
+                assert(v[1] >= 0 && v[1] <= 81*(0.9f/82));
+                near_knee += v[1] > 0.86f && v[0] < -0.08f;
+                far_knee += v[1] > 0.88f && v[0] > 0.18f;
+                if ((int)(4*v[3]) == 1) {
+                    planted += v[0] < -0.48f && v[1] < 0.01f;
+                    lifted += v[0] > 0.48f && v[1] > 0.18f;
+                }
+            }
+            assert(near_knee && far_knee && planted && lifted);
+            assert(!csb_v22_shared_creature_build(21, 3, 0,
+                vertices, count*8u-1u, &count));
+        }
         if (type == 16) {
             /* DUNVIEW.C F0115:5321-5328,5465-5468 selects G636 before
              * attack. The viewport reflects the same mesh at delta one. */

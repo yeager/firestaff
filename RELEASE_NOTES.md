@@ -651,6 +651,9 @@
 
 - CSB Modern shows red Rockpile attack arcs and a white eye using
   the active dungeon palette.
+- CSB Modern shows the Oitu in a wider stride from the side. Its
+  raised knees and lifted foot now follow the original pose in both
+  directions.
 - CSB Modern Skeletons face the correct direction in profile and
   carry their shields forward. Their stride shortens in tight groups.
   Facing the party, a Skeleton holds its sword clear of its neighbour.

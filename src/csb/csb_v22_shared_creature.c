@@ -6,6 +6,7 @@
 #include "csb_v22_giggler_profile.inc"
 #include "csb_v22_hellhound.inc"
 #include "csb_v22_muncher.inc"
+#include "csb_v22_oitu_profile.inc"
 #include "csb_v22_rive_idle.inc"
 #include "csb_v22_rive_burst.inc"
 #include "csb_v22_scorpion_profile.inc"
@@ -877,6 +878,38 @@ fail:
     return 0;
 }
 
+/* ReDMCSB DUNVIEW.C G0219:1648, F0115:5321-5324,5529. G654 lifts
+ * the far foot and separates the two tall knee arches. Work on the
+ * local 21-oitu.pipe rest mesh before expanding the indexed corners.
+ * Keep its shell UVs and carry the normals through each joint. */
+static int oitu_profile(DM1ModernCreatureMesh *mesh)
+{
+    const float rows = 77.0f/1.8f, dx = 0.98f/94, dy = 0.9f/82;
+    /* In the rest frame the two feet span depth rows -47.47..52.24.
+     * Center their stride with one hundredth of a square to spare. */
+    const float dz = 0.98f/100;
+    unsigned start = 0;
+    if (mesh->vertexCount != OITU_PROFILE_VERTICES) return 0;
+    for (size_t j = 0; j < sizeof(oitu_spans)/sizeof(oitu_spans[0]); ++j) {
+        const float *g = oitu_guides[oitu_spans[j].joint];
+        for (; start < oitu_spans[j].end; ++start) {
+            DM1ModernCreatureVertex *v = &mesh->vertices[start];
+            float x = 47 + v->z*rows, y = v->y*rows, z = -v->x*rows;
+            float t = fminf(1, y/73);
+            float slope = g[1] + (t < 1 ? 4*g[5]*(1-2*t)/73 : 0);
+            float nx = v->nz/g[0];
+            float nz = -v->nx/dz;
+            v->x = (g[0]*x + g[1]*y + g[2] + 4*g[5]*t*(1-t) - 47)*dx;
+            v->y = (g[3]*y + g[4])*dy;
+            v->z = (z - 2.4f)*dz;
+            v->nx = nx/dx;
+            v->ny = (v->ny - slope*nx)/(dy*g[3]);
+            v->nz = nz;
+        }
+    }
+    return start == mesh->vertexCount;
+}
+
 int csb_v22_shared_creature_build(int type, int delta, int attack,
                                   float *vertices, size_t capacity,
                                   int *vertex_count)
@@ -911,6 +944,10 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     /* G0243:673 (0x623D) uses G585 and G586 before G587.
      * F0115:5465-5468 also allows front and attack flips. */
     if ((type == 0 || type == 23) && delta != 2) attack = 0;
+    /* G0243:721 (0xA3BD) selects G654 before checking attack.
+     * Both sides use one template, mirrored by the viewport at delta 1. */
+    const int oitu_side = type == 21 && (delta & 1);
+    if (oitu_side) attack = 0;
     /* G0243:680 (0x6198) selects only G590, G591 and G592.
      * G590 plants the right foot. G591 and G592 plant the left.
      * Use the two Bob stride endpoints of the shared import. */
@@ -977,6 +1014,13 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     /* The nominal Mummy reference is 82 pixels for 0.9 scene units. */
     float scale = (0.9f * shared_creatures[asset].height / 82.0f) / 1.8f;
     if (type == 0) scale = 1;
+    if (oitu_side) {
+        if (!oitu_profile(mesh)) { free(mesh); return 0; }
+        /* The guide already places the profile in scene coordinates. */
+        cs = 1;
+        sn = 0;
+        scale = 1;
+    }
     /* F31 M618+33/34 and +67/68 have distinct
      * front and attack heights. */
     /* ReDMCSB DUNVIEW.C G0219:1641, F0115:5319-5394. F31E/J

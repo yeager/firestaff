@@ -1,0 +1,13 @@
+# CSB G654 on the shared 21-oitu.pipe rest sample. Columns run to the
+# right and rows rise from the floor. Pin each segment to a joint in
+# the 94 by 81 frame. The two shin bows peak halfway to the knee.
+def guide(x,y,u,v,sx,lean,sy,bow) = (sx,lean,u-x*sx-y*lean,sy,v-y*sy,bow)
+shell_pose = guide(47,43,51,38,0.85,0.08,0.92,0)
+near_upper = guide(35,73,37,76,1.30,0.04,1.14,0)
+far_upper = guide(59,73,66,76,1.50,-0.09,1.10,0)
+near_shin = guide(35,73,36.5,76,1.36,0.121,76/73,-2)
+far_shin = guide(59,73,67,77.65,1.25,-0.021,0.83,1.5)
+near_rear = guide(59,52,69,55,1.52,0.04,0.90,0)
+far_rear = guide(35,52,35,55,1.60,0.005,0.80,0)
+folded_jaws = guide(47,43,45,36,1.04,0,0.605,0)
+print([shell_pose,near_upper,far_upper,near_shin,far_shin,near_rear,far_rear,folded_jaws])

@@ -4261,11 +4261,10 @@ for the rising wave.
 
 ## V2.2 live Oitu and wall occlusion verification
 
-The isolated 3D viewport draws original F31 Oitu front/side/back/attack
-images. Verify a live encounter after M11 integration and compare the
-same pose with an original emulator frame. The constructed Rockpile
-pose shows the wide Oitu near the left wall; wall occlusion and exact
-scale need a matched reference before claiming visual parity.
+Compare a moving Oitu with matched F31 emulator frames. Check the
+raised foot, knee clearance and wall occlusion as the creature turns
+between G654 and the wider front, rear and attack poses. The GL probe
+uses a centered C21 substitution in an original dungeon scene.
 
 ## V2.2 live Demon verification
 

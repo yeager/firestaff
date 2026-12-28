@@ -1377,6 +1377,40 @@ static int projected_at(const float *vertices, int count, float sx, float sy)
     return 0;
 }
 
+/* G0219:1648 and F0115:5321-5324,5529. Both Oitu profiles use
+ * the same G654 geometry. Compare its native direction before the
+ * viewport reflects it. Include the painted ground shadow. */
+static int check_oitu_profile(const uint8_t *graphics, size_t graphics_size)
+{
+    enum { width = 94, height = 81, clear = 4 };
+    size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
+    float *vertices = malloc(capacity * sizeof(float));
+    uint8_t indexed[width*height];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    int hits = 0, combined = 0, knees = 0, lower = 0, count, ok = 0;
+    if (!vertices || !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+            654, indexed, sizeof(indexed), &receipt) ||
+        receipt.width != width || receipt.height != height ||
+        !csb_v22_shared_creature_build(21, 3, 0, vertices, capacity, &count)) goto done;
+    for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
+        float sx = (x + 0.5f - width*0.5f)*(0.98f/width);
+        float sy = (height-y-0.5f)*(0.9f/82);
+        int source = indexed[y*width+x] != clear;
+        int projected = projected_at(vertices, count, sx, sy);
+        combined += source || projected;
+        if (!source || !projected) continue;
+        ++hits;
+        knees += y < 26;
+        lower += y >= 56;
+    }
+    printf("CSB Oitu G654 overlap=%d/%d knees=%d lower=%d\n",
+           hits, combined, knees, lower);
+    ok = 100*hits >= 68*combined && knees >= 420 && lower >= 225;
+done:
+    free(vertices);
+    return ok;
+}
+
 /* ReDMCSB DUNVIEW.C G0219:1639, F0115:5321-5352,5529. Compare
  * G619, both G620 profiles, G621 and the shorter G622 at G619 scale. */
 static int check_skeleton_projection(const uint8_t *graphics, size_t graphics_size,
@@ -6533,7 +6567,13 @@ int main(int argc, char **argv)
         uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
             &dungeon, 0x100au, NULL, NULL, NULL);
         CSB_V1_RuntimeActiveGroupState *oitu = NULL;
-        size_t changed[4] = {0};
+        static const char *captures[] = {
+            "FIRESTAFF_CSB_V22_OITU_CAPTURE", "FIRESTAFF_CSB_V22_OITU_SIDE_CAPTURE",
+            "FIRESTAFF_CSB_V22_OITU_BACK_CAPTURE", "FIRESTAFF_CSB_V22_OITU_ATTACK_CAPTURE",
+            "FIRESTAFF_CSB_V22_OITU_PROFILE_CAPTURE"
+        };
+        static const int deltas[] = {2, 1, 0, 2, 3};
+        size_t changed[5] = {0};
         unsigned old_directions;
         int slot, pose;
         if (!record || record[4] != 7u) goto cleanup;
@@ -6541,36 +6581,44 @@ int main(int argc, char **argv)
             if (runtime->active_group_state[slot].valid &&
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) oitu = &runtime->active_group_state[slot];
-        if (!oitu || oitu->aspect[0] & 0xc0u) goto cleanup;
+        if (!oitu || oitu->aspect[0] & 0xc0u ||
+            !check_oitu_profile(graphics, graphics_size)) goto cleanup;
+        /* DUNGEON.C G0243:721, DEFS.H:1597,1614 assign one full
+         * square to C21. Replace the paired Rockpiles for this probe. */
+        const uint8_t old_cells = oitu->cells, old_count = record[14];
+        const uint8_t old_aspect = oitu->aspect[0];
         old_directions = oitu->directions;
+        oitu->cells = 0xffu;
+        record[14] &= 0x9fu;
         record[4] = 21u; /* ReDMCSB DUNVIEW.C G0219:1648 Oitu. */
-        for (pose = 0; pose < 4; ++pose) {
+        for (pose = 0; pose < 5; ++pose) {
             oitu->directions = (old_directions & ~3u) |
-                               (unsigned)(pose == 0 || pose == 3 ? 3 :
-                                          pose == 1 ? 0 : 1);
+                               (unsigned)((runtime->party_dir + 4 - deltas[pose]) & 3);
             oitu->aspect[0] = pose == 3 ? 0x80u : 0u;
             if (!csb_v22_gl_viewport_draw(
                     &viewport, profile, runtime, initial_palette,
                     view_projection, first, pixels, WIDTH * 4,
                     &viewport_quads)) goto cleanup;
-            if (pose == 0 && !write_capture(
-                    getenv("FIRESTAFF_CSB_V22_OITU_CAPTURE"), first))
-                goto cleanup;
+            if (!write_capture(getenv(captures[pose]), first)) goto cleanup;
+            if (pose == 1) memcpy(saved, first, pixels);
+            if (pose == 4 && !memcmp(saved, first, pixels)) goto cleanup;
             for (i = 0; i < pixels; i += 4u)
                 changed[pose] += memcmp(first + i, second + i, 3u) != 0;
         }
-        oitu->aspect[0] = 0u;
+        oitu->aspect[0] = old_aspect;
         oitu->directions = old_directions;
+        oitu->cells = old_cells;
+        record[14] = old_count;
         record[4] = 7u;
         if (changed[0] < 100u || changed[1] < 100u ||
-            changed[2] < 100u || changed[3] < 100u ||
+            changed[2] < 100u || changed[3] < 100u || changed[4] < 100u ||
             !csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, first, pixels, WIDTH * 4,
                 &viewport_quads) ||
             memcmp(first, second, pixels) != 0) goto cleanup;
-        printf("CSB V2.2 original Oitu: front=%zu side=%zu back=%zu attack=%zu restored=yes\n",
-               changed[0], changed[1], changed[2], changed[3]);
+        printf("CSB V2.2 original Oitu: front=%zu left=%zu right=%zu back=%zu attack=%zu restored=yes\n",
+               changed[0], changed[1], changed[4], changed[2], changed[3]);
     }
     {
         uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
