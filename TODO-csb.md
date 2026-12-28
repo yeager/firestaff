@@ -4191,11 +4191,12 @@ Check the moving legs, claw tips, sting and G0219 coordinate set 1
 against matched F31 emulator frames. Map 4 checks cover saved groups
 and a diagnostic attack. A naturally triggered attack remains open.
 
-The MINI map 4 view north from (18,4) fails on both editions with the
-original and adjusted C00. The D3 field composition check in
-`csb_v22_gl_viewport_draw` rejects a non-corridor square. Review the
-field and wall draw order before enabling that view. Group `0x104E`
-at (18,3) is visible from (17,3) looking east.
+Compare the MINI map 4 view north from (18,4) with a matching emulator
+frame. The closed D2C fake wall covers the D3C field, so the Modern
+viewport now accepts this view. The camera and original group `0x104E`
+were checked with a controlled placement in both editions. Natural
+movement and matching emulator frames remain open. The group is also
+visible from (17,3) looking east.
 
 ## V2.2 live Slime Devil verification
 

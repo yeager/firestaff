@@ -18202,3 +18202,21 @@ ownership, load changes, and rejection when empty. A power-250 C13 EE potion
 checks the 900 mana cap, excess-mana reduction, retained power and empty-flask
 weight. The champion and consumables are controlled fixtures. Natural
 campaign encounters and paired emulator timing remain unverified.
+
+## CSB Modern center field behind a closed D2C wall
+
+ReDMCSB DUNVIEW.C F0128 calls F0118 before F0121, whose F0765
+copies the D2C wall without transparency. The C704 center field at
+(77,25), 70x49, is entirely inside the C709 wall at (59,19), 106x74.
+DUNGEON.C F0172 resolves a closed fake wall to the same wall element.
+The viewport now masks the earlier field and accepts this bounded case,
+including foreground geometry and Things. Other overlapping field cases
+retain their existing checks.
+
+The original F31E/J GL tests compare solid and closed fake walls against
+the field-free baseline with side walls present. They verify the field
+is covered and an unsupported nearer wall still rejects the frame.
+A private MINI startup probe also rendered map 4 from (18,4) north with
+group 0x104E in both editions after the previous renderer rejected it.
+This is a controlled camera placement. Matching emulator frames and
+natural movement remain open.

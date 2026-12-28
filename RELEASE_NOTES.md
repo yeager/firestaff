@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- CSB Modern now renders the map 4 view north from (18,4) when the closed
+  fake wall hides the distant teleporter field.
+
 - CSB Modern smooths the Vexirk's sash edges at high resolutions.
 
 - CSB Modern Vexirk lightning has a warm HDR core and a subtle bloom.

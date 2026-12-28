@@ -8338,6 +8338,47 @@ int main(int argc, char **argv)
             hidden += side_hidden;
             visible += side_visible;
         }
+        /* F0121's opaque C709 wall also covers the center F0118 field.
+         * Exercise both a solid wall and F0172's closed fake wall. */
+        for (int fake = 0; valid && fake < 2; ++fake) {
+            size_t covered = 0, uncovered = 0;
+            dungeon.raw_data[offsets[14]] = 0x20u;
+            dungeon.raw_data[offsets[15]] = 0x20u;
+            dungeon.raw_data[offsets[6]] = fake ? 0xc8u : 0u;
+            dungeon.raw_data[offsets[7]] = 0u;
+            dungeon.raw_data[offsets[8]] = 0u;
+            dungeon.raw_data[offsets[13]] = 0u;
+            dungeon.raw_data[offsets[11]] = 0x20u;
+            dungeon.map_random_wall_ornament_count[level] = 1;
+            valid = csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                initial_palette, view_projection, first, pixels, WIDTH * 4, &viewport_quads);
+            dungeon.raw_data[offsets[11]] = 0xacu;
+            valid = valid && csb_v22_fmtowns_d3_field_fill(
+                graphics, graphics_size, (const uint8_t (*)[3])palette, 0, 0,
+                (int)((runtime->tick_count >> 1) & 1u),
+                (int)(runtime->tick_count & 31u), field, 224u * 136u * 4u);
+            if (valid) for (int y = 0; y < 136; ++y)
+                for (int x = 0; x < 224; ++x) {
+                    size_t p = ((size_t)y * 224u + (size_t)x) * 4u;
+                    if (!field[p + 3u]) continue;
+                    if (x >= left && x < left + 106 && y >= top && y < top + 74)
+                        ++covered;
+                    else ++uncovered;
+                }
+            valid = valid && covered > 0 && uncovered == 0 &&
+                csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads);
+            if (valid) for (size_t p = 0; p < pixels; p += 4u)
+                if (memcmp(first + p, second + p, 3u)) valid = 0;
+            dungeon.raw_data[offsets[4]] = 0u;
+            if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads))
+                valid = 0;
+            dungeon.raw_data[offsets[4]] = 0x20u;
+            dungeon.raw_data[offsets[7]] = 0x20u;
+            dungeon.raw_data[offsets[8]] = 0x20u;
+            dungeon.raw_data[offsets[13]] = 0x20u;
+        }
         for (int side = 0; side < 2; ++side) if (heads[side] >= 0) {
             dungeon.raw_data[heads[side]] = saved_heads[side][0];
             dungeon.raw_data[heads[side] + 1] = saved_heads[side][1];

@@ -5598,6 +5598,7 @@ int csb_v22_gl_viewport_draw(
     int d3_outer_tele_mask = 0, d3_outer_flux_pair = 0, d3_mixed_fields = 0;
     int d3_outer_flux_mask = 0, d3_mixed_flux = 0, d3_outer_mixed = 0;
     int d3_d1c_wall_occlusion = 0, d3_d2c_wall_disjoint = 0;
+    int d3_center_d2_wall_occlusion = 0;
     int d2_outer_teleporters = 0; /* Bits 0 and 1 select D2L2 and D2R2. */
     CSB_V22_GLActorDraw actor_draws[CSB_V22_GL_MAX_ACTORS];
     CSB_V22_LiveMaterialF31 *next = NULL;
@@ -5958,10 +5959,27 @@ int csb_v22_gl_viewport_draw(
             d3_d1c_wall_occlusion = snapshot.cells[3].raw_square == 0;
             d3_d2c_wall_disjoint = snapshot.cells[6].raw_square == 0;
         }
+        /* F0121 draws the opaque D2C wall after F0118's center field.
+         * F0172 resolves a closed fake wall to the same wall element. */
+        if (square == 11 && !d3_fluxcage && !d3_inner_mask &&
+            !d3_outer_pair && !d3_outer_flux_pair && !d3_mixed_fields &&
+            !d3_mixed_flux && !d3_outer_mixed &&
+            runtime->dungeon_handle && runtime->current_level >= 0 &&
+            runtime->current_level < runtime->dungeon_handle->level_count &&
+            runtime->dungeon_handle->map_wall_set[runtime->current_level] == 0 &&
+            (snapshot.cells[6].square_type == 0 ||
+             (snapshot.cells[6].square_type == 6 &&
+              !(snapshot.cells[6].raw_square & 4))))
+            d3_center_d2_wall_occlusion = 1;
         /* F0116-F0118 precede all nearer squares. */
         for (int i = 0; i <= (square >= 14 ? 15 : 13); ++i)
             if (i != square && !(d3_d1c_wall_occlusion && i == 3) &&
                 !(d3_d2c_wall_disjoint && i == 6) &&
+                /* The opaque D2C wall covers the entire C704 field.
+                 * Other D2 geometry cannot expose any of that field. */
+                !(d3_center_d2_wall_occlusion && i >= 6 && i <= 8) &&
+                /* F0116/F0117 draw D3L/R before F0118's center field. */
+                !(square == 11 && !d3_inner_mask && !d3_fluxcage && (i == 12 || i == 13)) &&
                 !(d3_outer_pair && i == 15) &&
                 !(i >= 14 && (d3_outer_flux_mask & (1 << (i - 14)))) &&
                 !((d3_mixed_fields || d3_outer_mixed) && i >= 14 &&
@@ -5975,6 +5993,12 @@ int csb_v22_gl_viewport_draw(
                           (d3_inner_mask & 4) ? 13 : 11;
         for (int i = 0; i < drawable_things.count; ++i)
             if (drawable_things.items[i].view_square < (square >= 14 ? 16 : 14) &&
+                /* The C704 center field lies wholly inside the later
+                 * opaque C709 wall. Foreground Things cannot cover it. */
+                !(square == 11 && d3_center_d2_wall_occlusion) &&
+                !(square == 11 && !d3_inner_mask && !d3_fluxcage &&
+                  (drawable_things.items[i].view_square == 12 ||
+                   drawable_things.items[i].view_square == 13)) &&
                 (d3_outer_pair || d3_outer_flux_pair || d3_mixed_flux ||
                  (d3_outer_mixed && drawable_things.items[i].view_square !=
                   (((d3_outer_flux_mask | d3_outer_tele_mask) & 1) ? 14 : 15)) ||
@@ -6316,6 +6340,17 @@ int csb_v22_gl_viewport_draw(
                     memcpy(state->d0c_overlay + pixel,
                            state->d0c_pattern + pixel, 4u);
         }
+    }
+    if (d3_center_d2_wall_occlusion) {
+        int left, top;
+        /* F0121 uses F0765 for the opaque center wall. C704's
+         * 70x49 field at (77,25) lies inside C709's 106x74 wall. */
+        if (!csb_v1_fmtowns_media720_floorpit_origin(graphics, graphics_size,
+                102, 709, 106, 74, &left, &top) || left != 59 || top != 19)
+            return reject_frame(state);
+        for (int y = top; y < top + 74; ++y)
+            for (int x = left; x < left + 106; ++x)
+                state->d0c_overlay[((size_t)y * 224u + (size_t)x) * 4u + 3u] = 0;
     }
     if (d3_d1c_wall_occlusion) {
         uint8_t wall[160u * 111u];
