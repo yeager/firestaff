@@ -15304,3 +15304,9 @@ Cross-map and explosive combinations remain guarded.
 GPT-6.3 Astra authored the Bob mirror from the original contour. Geometry,
 export, original floor and staged flight passed on default and software GL.
 Depth and finish are inferred. Close views and natural throws remain open.
+
+## CSB G557 Moonstone
+
+GPT-6.3 Astra authored the Bob Moonstone from both original contours.
+Geometry, export, original floor and staged flight passed on default and
+software GL. Depth and finish are inferred. Natural throws remain open.

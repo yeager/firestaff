@@ -16,7 +16,7 @@ def main():
                                  "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword", "mace",
                                  "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn", "wand", "ring",
                                  "complete_staff", "magnifier", "lock_picks", "choker",
-                                 "rabbit_foot", "rope", "dawn_mirror"))
+                                 "rabbit_foot", "rope", "dawn_mirror", "moonstone"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -85,6 +85,8 @@ def main():
         materials = {"coil": 0}
     elif model == "dawn_mirror":
         materials = {"frame": 0, "handle": 2}
+    elif model == "moonstone":
+        materials = {"chain": 0, "bezel": 2, "stone": 4}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -187,6 +189,15 @@ def main():
                                        (y < 2.8 and z < 1.4) or x > -0.02)
                         elif material == 4 and x < 1 and z > -1.42:
                             band = 1
+                    elif model == "moonstone":
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        # G557 shows a pale upper left on the inset stone.
+                        if material == 4:
+                            band = 5 if x+1.9*z < 1.0 and y > 1.96 else 4
+                        elif material == 2:
+                            band = 3 if y < 1.45 else 2
+                        else:
+                            band = int(cross[1] < 0.26*math.sqrt(sum(t*t for t in cross)))
                     elif model == "dawn_mirror":
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
                         # G563 has dark trim inside the rim and along the grip.
