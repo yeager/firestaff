@@ -15322,3 +15322,8 @@ GPT-6.3 Astra authored a shared Bob model from the original contour.
 Both names retain their own inventory icons. Geometry, export, original
 floor and staged flight passed on default and software GL. Depth is
 inferred. Close views and natural throws remain open.
+
+## CSB F31J lateral and backward movement
+
+Runtime strafe and backward route suffixes matched Tsugaru across 14
+frames and 426,496 pixels. The focused original-media route test passed.
