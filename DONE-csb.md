@@ -15012,3 +15012,11 @@ viewport. It allocates only the selected scene targets, and retries at
 viewport API rejects invalid scales. F31E/J live SDL and Modern GL tests
 passed on default and software GL. The original-media benchmark opened
 at 70 and 100 percent. Low-memory GPU failure recovery remains untested.
+
+## CSB G550 Serpent Staff
+
+GPT-6.3 Astra authored a Bob Serpent Staff with the red eye and coiling
+serpent visible in the original G550 contour. Geometry, export, original
+floor data and F31E/J Modern GL passed on default and software GL. The
+wide projectile test also admits its fixed object aspect. Natural throws
+and close views remain to be reviewed.

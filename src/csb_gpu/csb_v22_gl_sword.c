@@ -842,6 +842,37 @@ int csb_v22_vorpal_blade_textures(const uint8_t palette[16][3], uint8_t *color,
     return weapon_wood_palette(palette, color, detail, capacity, indices, roughness);
 }
 
+/* ReDMCSB DUNGEON.C G0237:144 maps weapon 40 to aspect 51.
+ * DUNVIEW.C G0209:1475 adds 52 to DEFS.H M612:2391 for G550.
+ * F31E M564 entry 64 names the Serpent Staff. C064 on G044 shows
+ * its red eye. G0238:303 and F0142:1219-1226 keep G550 in flight. */
+#include "csb_v22_serpent_staff_mesh.inc"
+
+int csb_v22_serpent_staff_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(serpent_staff_faces)/sizeof(serpent_staff_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        float *triangle = vertices+i*24u;
+        sword_triangle(triangle, serpent_staff_points[serpent_staff_faces[i].a],
+                       serpent_staff_points[serpent_staff_faces[i].b],
+                       serpent_staff_points[serpent_staff_faces[i].c], 0);
+        /* Split each metal-mask band into two 16-texel palette strips. */
+        for (int j = 0; j < 3; ++j)
+            triangle[j*8+3] = 0.125f*serpent_staff_faces[i].material + 0.5f*triangle[j*8+3];
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_serpent_staff_textures(const uint8_t palette[16][3], uint8_t *color,
+                                 uint8_t *detail, size_t capacity)
+{
+    static const int indices[8] = {7,6,13,1,2,2,8,8};
+    static const uint8_t roughness[8] = {150,173,88,118,134,134,55,55};
+    return blade_palette(palette, color, detail, capacity, indices, roughness);
+}
+
 /* Bob-authored geometry follows F31 bitmap 532. The editable source and
  * deterministic export live in tools/csb_models. */
 #include "csb_v22_morningstar_mesh.inc"

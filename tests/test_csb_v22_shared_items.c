@@ -801,6 +801,41 @@ int main(void)
     for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[vorpal_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[3*64+3] < detail[3]);
+    assert(!csb_v22_serpent_staff_build(front, 1, &n));
+    assert(csb_v22_serpent_staff_build(front, capacity, &n) && n == 5940);
+    assert(!csb_v22_serpent_staff_build(front, (size_t)n*8u-1, &n));
+    unsigned serpent_bands = 0, coil_turns = 0;
+    float serpent_left = 0, serpent_right = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        unsigned band = (unsigned)(8*v[3]);
+        serpent_bands |= 1u << band;
+        float column = 30.5f + v[0]*82/0.9f;
+        float row = 6.5f + v[2]*82/0.9f;
+        if (band == 6) {
+            assert(column > 51 && column < 54 && row > 0 && row < 2);
+            assert(v[1] > 0.065f);
+        } else if (band < 2) {
+            if (column < 10 && row < 10) coil_turns |= 1u;
+            if (column > 12 && column < 20 && row > 12) coil_turns |= 2u;
+            if (column > 27 && column < 34 && row < 5) coil_turns |= 4u;
+            if (column > 37 && column < 45 && row > 9) coil_turns |= 8u;
+        }
+        serpent_left = fminf(serpent_left, v[0]);
+        serpent_right = fmaxf(serpent_right, v[0]);
+    }
+    assert(serpent_bands == 0x5f && coil_turns == 15);
+    assert(fabsf(serpent_left + 0.9f*30.5f/82) < 0.00001f);
+    assert(fabsf(serpent_right - 0.9f*29.74f/82) < 0.00001f);
+    assert(!csb_v22_serpent_staff_textures(palette, color, detail, 1));
+    assert(csb_v22_serpent_staff_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    const int serpent_indices[] = {7,6,13,1,2,2,8,8};
+    for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
+        assert(color[i*64+c] == (uint8_t)(palette[serpent_indices[i]][c]*255.0f/63.0f+0.5f));
+    assert(detail[6*64+3] < detail[3]);
     assert(!csb_v22_mace_build(front, 1, &n));
     assert(csb_v22_mace_build(front, capacity, &n) && n == 5916);
     assert(!csb_v22_mace_build(front, (size_t)n*8u-1, &n));

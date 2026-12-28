@@ -4761,3 +4761,7 @@ Inspect the black blade and pale ridge in natural flight and close views.
 Measure the temporal-enabled presenter on discrete GPUs during natural
 movement and with multiple actors and torches. Local 4K and 32:9 timings
 remain above a 60 Hz frame budget.
+
+## CSB G550 Serpent Staff review
+
+Inspect the serpent eye and coil in natural throws and close views.

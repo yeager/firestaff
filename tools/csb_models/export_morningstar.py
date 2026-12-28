@@ -14,7 +14,7 @@ def main():
                         choices=("morningstar", "stone_club", "rock", "wood_club",
                                  "stick", "throwing_star", "dart", "flamitt", "crossbow",
                                  "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword", "mace",
-                                 "vorpal_blade"))
+                                 "vorpal_blade", "serpent_staff"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -55,6 +55,8 @@ def main():
         materials = {"haft": 0, "head": 2, "rib": 4}
     elif model == "vorpal_blade":
         materials = {"grip": 0, "blade": 2, "guard": 4, "band": 6}
+    elif model == "serpent_staff":
+        materials = {"coil": 0, "head": 0, "rod": 2, "eye": 6}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -104,6 +106,15 @@ def main():
                         else:
                             # G479 shows a dark wrap every three pixels.
                             band = 7 if (x + 0.30*z + 37.28) % 3 < 1.23 else 6
+                    elif model == "serpent_staff":
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        if material == 0:
+                            # G550 highlights the upper edge of each coil.
+                            band = int(cross[2] > 0.18*math.sqrt(sum(t*t for t in cross)))
+                        elif material == 2:
+                            # Pale reflection, dark middle and grey lower edge.
+                            side = z - (1.14-0.161*x)
+                            band = 2 if side < -0.5 and x < 17 else 3 if side < 0.16 else 4
                     elif model == "vorpal_blade":
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
                         if material == 0:
