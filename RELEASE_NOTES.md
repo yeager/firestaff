@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern reduces source stipple in wall color and joint relief.
+
 - CSB Modern refines the Sceptre of Lyf and supports opt-in native HDR10 PQ output on compatible displays.
 
 - CSB resolves owned kinetic projectile chains through their source attack records.

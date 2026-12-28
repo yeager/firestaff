@@ -500,11 +500,11 @@ static const char scene_fragment_source[] =
     "ao=orm.r;metal=orm.b;}"
     "else if(shared_enabled!=0){for(int i=0;i<11;i++){vec4 r=shared_rects[i];"
     "if(all(greaterThanEqual(uv,r.xy))&&all(lessThanEqual(uv,r.zw))){"
-    /* Wall source color is interpolated within its atlas rectangle.
-     * The native coverage test above remains unfiltered. */
+    /* Filter the wall's alternating source stipple while retaining
+     * the original joint positions. Coverage remains unfiltered. */
     "if(i>=2&&source_mask!=0)source=(i==3||i==4)?"
     "grate_tint(albedo_atlas,uv,r):i==2?"
-    "source_cubic_tint(albedo_atlas,uv,r):source_linear_tint(albedo_atlas,uv,r);"
+    "source_spline_tint(albedo_atlas,uv,r,true):source_linear_tint(albedo_atlas,uv,r);"
     "vec2 extent=max(r.zw-r.xy,vec2(0.000001));vec2 p=(uv-r.xy)/extent;"
     "vec2 gx=uv_dx/extent,gy=uv_dy/extent;"
     /* The normal frame and material sampler share the same map-space
@@ -570,7 +570,7 @@ static const char scene_fragment_source[] =
      * supplies fine detail without a second set of brick joints. */
     "if(i==2&&source_mask!=0){vec3 grain=detail.rgb*2.0-1.0;"
     "grain.xy=wall_grain_slope(grain.xy);"
-    "vec3 joint=source_cubic_tint(detail_atlas,uv,r).rgb*2.0-1.0;"
+    "vec3 joint=source_spline_tint(detail_atlas,uv,r,true).rgb*2.0-1.0;"
     "vec3 relief=normalize(vec3(grain.xy*0.28+joint.xy,max(grain.z,0.1)));"
     "detail.rgb=relief*0.5+0.5;}"
     "normal_length=filtered_normal_length(detail.rgb);"

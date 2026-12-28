@@ -1,3 +1,18 @@
+## CSB Modern wall stipple filtering
+
+The F31 G097 wall color and joint normals now use the same bounded
+stipple reconstruction as the horizontal source tint. The source
+coverage and shared world-space stone material remain unchanged.
+ReDMCSB DUNVIEW.C F0095 and F0124 select the wall source.
+
+The F31E/J original-media horizontal tint and Modern viewport tests
+passed on default and software GL. The tint test compares G097 against
+the direct filter at fractional positions, including atlas edges.
+In a controlled 4K Golem scene, the left wall crop's mean difference
+from a two-pixel Gaussian blur fell from 1.82 to 1.72 byte levels.
+The crop changed by 1.54 levels per RGB channel on average.
+Natural motion and other wall sets still need visual review.
+
 ## CSB PC-9801 static candidate differential checks
 
 The local original CSB.EXE was checked with the pcrecomp differential
