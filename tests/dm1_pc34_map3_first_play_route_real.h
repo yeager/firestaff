@@ -137,7 +137,7 @@ static int dm1m3_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goalX,i
   * recycled native C04 is a new observed lifetime, not a seeded original.
   * Use the shared actual strike/retreat policy instead of spending spell
   * practice and full cooldown waits beside this live blocking creature. */
- if(s->world.party.mapIndex==3) {
+ if(s->world.party.mapIndex==3&&!getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
   int kiteResolved=dm1fd_map3_rockpile_kite(s,fb,3,gi,goalX,goalY,&deaths);
   M3_REQUIRE(dm1iron_party_alive(s)&&dm1m3_c14(s)&&
              (kiteResolved||g->health[0]>0),
@@ -322,6 +322,11 @@ static int dm1m3_consume_supplies(M11_GameViewState *s,unsigned char *fb)
 }
 static int dm1m3_normal_apple_recovery(M11_GameViewState *s,unsigned char *fb)
 {
+ /* A recovered party can retain the real Apple when its native food
+  * and stamina already satisfy the first approach's recovery targets. */
+ if(s->world.party.champions[2].food>=0&&s->world.party.champions[2].stamina.current>=100&&
+    s->world.party.champions[0].stamina.current>=200)
+  return dm1cavern_owners(s,0x28ea)==1;
  unsigned char *raw=s->world.things->rawThingData[THING_TYPE_JUNK]+234*4;
  M3_REQUIRE(dm1gem_retrieve(s,fb,0x28ea)&&s->world.party.champions[2].food<0&&
   dm1cavern_owners(s,0x28ea)==1,"the carried original Apple remains available at normal map3 arrival");

@@ -12,11 +12,11 @@ int main(void){
  CHECK(!dm1_modern_creature_mesh_build(0,NAN,&a));
  CHECK(!dm1_modern_creature_mesh_build_pose(0,0,NAN,&a));
  CHECK(!a.vertexCount&&!a.indexCount);
- /* G585, G614, G624, G632, G636, G654 and G658 look right before mirroring.
+ /* G585, G601, G610, G614, G620, G624, G632, G636, G644, G654, G658 and G662 look right before mirroring.
   * Each derived depth must agree with the source profile and mirror. */
  for(int camera=0;camera<4;camera++)for(int dir=0;dir<4;dir++){
   int relative=(dir+4-camera)&3;
-  for(int t=0;t<27;t++)if(t!=0&&t!=2&&t!=3&&t!=10&&t!=13&&t!=15&&t!=16&&t!=21&&t!=22)
+  for(int t=0;t<27;t++)if(t!=0&&t!=2&&t!=3&&t!=5&&t!=9&&t!=10&&t!=12&&t!=13&&t!=15&&t!=16&&t!=18&&t!=21&&t!=22&&t!=23)
    CHECK(dm1_modern_creature_draw_facing(t,dir,camera,0,658,0)==dir);
   /* The selected Giggler image can lag ACTIVE during a turn. */
   static const int giggler[3][3]={{590,775,774},{591,777,776},{592,779,778}};
@@ -37,8 +37,8 @@ int main(void){
   }
   CHECK(dm1_modern_creature_draw_facing(3,dir,camera,0,592,0)<0);
   static const struct {int type,ids[3];} profiles[]={
-   {0,{585,765,764}},{10,{614,821,820}},{13,{624,841,840}},{15,{632,857,856}},
-   {16,{636,865,864}},{21,{654,901,900}},{22,{658,909,908}}
+   {0,{585,765,764}},{5,{601,795,794}},{9,{610,813,812}},{10,{614,821,820}},{12,{620,833,832}},{13,{624,841,840}},{15,{632,857,856}},
+   {16,{636,865,864}},{18,{644,881,880}},{21,{654,901,900}},{22,{658,909,908}},{23,{662,917,916}}
   };
   for(unsigned i=0;i<sizeof(profiles)/sizeof(profiles[0]);i++){
    int type=profiles[i].type;
@@ -61,18 +61,19 @@ int main(void){
  CHECK(dm1_modern_creature_draw_facing(13,3,1,0,626,0)==3);
  CHECK(dm1_modern_creature_draw_facing(15,3,1,0,634,0)==3);
  CHECK(dm1_modern_creature_draw_facing(16,3,1,0,638,0)==3);
+ CHECK(dm1_modern_creature_draw_facing(18,3,1,0,646,0)==3);
  CHECK(dm1_modern_creature_draw_facing(21,3,1,0,656,0)==3);
  CHECK(dm1_modern_creature_draw_facing(22,3,1,0,660,0)==3);
  for(int t=0;t<27;t++){
   CHECK(dm1_modern_creature_name(t));
-  CHECK(dm1_modern_creature_index_limit(t)==(t==14?24000u:16384u));
+  CHECK(dm1_modern_creature_index_limit(t)==(t==5||t==9||t==12||t==13||t==14||t==16||t==18||t==24||t==25||t==26?24000u:16384u));
   CHECK(dm1_modern_creature_mesh_build(t,0.4f,&a));
   CHECK(a.vertexCount>30&&a.vertexCount<=DM1_MODERN_CREATURE_MAX_VERTICES);
   CHECK(a.indexCount>0&&a.indexCount<=dm1_modern_creature_index_limit(t)&&a.indexCount%3==0);
   const DM1ModernCreatureImport *asset=dm1_modern_creature_import(t);
   if(t==25||t==26){
    DM1ModernCreatureMaterial eyes;
-   CHECK(!asset&&a.vertexCount==(t==25?912:1518));
+   CHECK(!asset&&a.vertexCount==(t==25?4045:3931));
    CHECK(dm1_modern_creature_material(t,3,&eyes));
    for(int c=0;c<3;c++)CHECK(eyes.emissive[c]==0);
    CHECK(eyes.baseColor[0]<0.01f&&eyes.baseColor[1]<0.01f);
@@ -96,7 +97,15 @@ int main(void){
   }
   if(t==5){
    CHECK(asset&&asset->materialCount==4&&asset->surfaceCount==a.vertexCount);
-   CHECK(a.vertexCount==3048&&a.indexCount==16344);
+   CHECK(a.vertexCount==3814&&a.indexCount==20916);
+   /* 05-ruster.pipe starts with three closed body parts, then
+    * ninety pale-edged ochre plates with two eight-point rings. */
+   for(unsigned i=246;i<1866;i+=18){
+    const DM1ModernCreatureSurface *lip=asset->surfaces+i+1,*crown=asset->surfaces+i+17;
+    CHECK(lip->baseColor[2]>0.19f&&lip->baseColor[0]<lip->baseColor[2]*1.2f);
+    CHECK(crown->baseColor[0]>1.8f*crown->baseColor[1]&&crown->baseColor[2]<0.01f);
+    CHECK(crown->roughness>=0.49f);
+   }
    CHECK(asset->corners==asset->rest->indices);
    CHECK(asset->materials[2].baseColor[1]>0.5f);
    CHECK(asset->materials[3].baseColor[0]>0.7f);
@@ -117,7 +126,7 @@ int main(void){
   }
   if(t==9){
    const DM1ModernCreatureFinish *finish=dm1_modern_creature_finish(t,a.vertexCount);
-   CHECK(!asset&&finish&&a.vertexCount==2929&&a.indexCount==16362);
+   CHECK(!asset&&finish&&a.vertexCount==3383&&a.indexCount==19134);
    CHECK(!dm1_modern_creature_finish(t,a.vertexCount-1));
    unsigned pale=0,dark=0,rough=0;
    for(unsigned i=0;i<a.vertexCount;i++){
@@ -136,7 +145,7 @@ int main(void){
   }
   if(t==10){
    CHECK(asset&&asset->materialCount==1&&asset->surfaceCount>a.vertexCount);
-   CHECK(a.vertexCount==2222&&a.indexCount==13452);
+   CHECK(a.vertexCount==2726&&a.indexCount==16356);
   }
   if(t==4){
    CHECK(asset&&asset->materialCount==4&&asset->surfaceCount>a.vertexCount);
@@ -201,7 +210,10 @@ int main(void){
     CHECK(blueArm>100&&greenLeg>100&&redBody>100&&roughMax-roughMin>0.05f);
     CHECK(whiteEyes[0]>5&&whiteEyes[1]>5&&brownRear>100);
    }
-   if(t==10)CHECK(redMax-redMin>0.5f&&roughMax-roughMin>0.25f&&metalMax>0.1f);
+   if(t==10){
+    CHECK(redMax-redMin>0.5f&&roughMax-roughMin>0.25f);
+    CHECK(roughMin>0.70f&&metalMax==0.0f);
+   }
   }
   for(int m=0;m<4;m++){
    DM1ModernCreatureMaterial mat;
@@ -295,14 +307,22 @@ int main(void){
   if(t==10){
    /* G614's forearms reach past the chest. Both fists rise beside the
     * head in G616 while the split stance stays grounded. */
-   unsigned raised[2]={0};
+   unsigned raised[2]={0},hands[2]={0},knees[2]={0};
+   float height[2]={0},reach[2]={0};
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    int side=p->x>0;
     if(p->y<0.7f)CHECK(p->y==q->y);
+    if(p->z>0.31f&&fabsf(p->x)>0.20f){height[side]+=p->y;hands[side]++;}
+    if(fabsf(p->y-0.50f)<0.055f){reach[side]+=p->z;knees[side]++;}
     if(p->z>0.31f&&p->y>0.9f&&p->y<1.17f&&q->y>1.59f&&fabsf(q->x)>0.18f)
      ++raised[q->x>0];
    }
    CHECK(raised[0]>25&&raised[1]>25);
+   /* G614 separates the hands vertically and the knees in depth. */
+   CHECK(hands[0]>40&&hands[1]>40&&knees[0]>30&&knees[1]>30);
+   CHECK(height[0]/hands[0]-height[1]/hands[1]>0.13f);
+   CHECK(reach[1]/knees[1]-reach[0]/knees[0]>0.17f);
    unsigned shadow=0,highlight=0;
    for(unsigned i=0;i<sizeof(dm1_modern_mummy_cloth);i++){
     unsigned value=dm1_modern_mummy_cloth[i];
@@ -441,11 +461,11 @@ int main(void){
   }else if(t==12){
    /* G619 has a rounded skull, empty orbits, and vertebrae joining
     * the ribs to the pelvis. G622 raises the oak over the chest. */
-   CHECK(!asset&&a.vertexCount==3048&&a.indexCount==16260);
+   CHECK(!asset&&a.vertexCount==4018&&a.indexCount==22428);
    /* Six paired arches reach around the flanks, with space between
     * successive pairs in the G619 guard and the G622 strike. */
    for(int pose=0;pose<2;pose++){
-    const DM1ModernCreatureVertex *ribs=(pose?b.vertices:a.vertices)+964;
+    const DM1ModernCreatureVertex *ribs=(pose?b.vertices:a.vertices)+1097;
     for(int pair=0;pair<6;pair++){
      float left=0,right=0,front=-1,back=1;
      for(int i=0;i<56;i++){
@@ -457,7 +477,10 @@ int main(void){
      CHECK(right-left>0.26f&&front-back>0.19f);
     }
    }
-   DM1ModernCreatureMaterial oak;
+   DM1ModernCreatureMaterial oak,iron;
+   CHECK(dm1_modern_creature_material(t,1,&iron));
+   CHECK(iron.metallic>0.65f&&iron.roughness<0.44f);
+   CHECK(iron.baseColor[2]>=iron.baseColor[0]);
    CHECK(dm1_modern_creature_material(t,3,&oak));
    CHECK(oak.baseColor[0]>oak.baseColor[1]*3&&oak.roughness>0.6f);
    for(int c=0;c<3;c++)CHECK(oak.emissive[c]==0);
@@ -466,32 +489,50 @@ int main(void){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
     if(p->material==0){
      CHECK(p->u==q->u&&p->v==q->v);
-     if(p->y>0.99f&&p->y<1.07f&&fabsf(p->x)<0.06f)spine++;
+     if(p->y>0.99f&&p->y<1.07f&&fabsf(p->x-0.134f)<0.06f)spine++;
      if(p->y>1.74f&&fabsf(p->x)>0.05f)dome++;
      if(p->x<0&&p->y<0.15f&&q->z<p->z-0.10f)heel++;
     }
-    if(p->material==3){
+    if(i>=3470&&i<3590){
+     CHECK(p->material==3&&q->material==3);
      shield++;
      if(q->x<p->x-0.1f&&q->y>p->y+0.07f)raised++;
     }
    }
-   CHECK(spine>=12&&dome>=8&&shield>=200&&raised>=40&&heel>=10);
+   CHECK(spine>=12&&dome>=8&&shield==120&&raised>=40&&heel>=10);
   }else if(t==13){
-   /* Check the material boundaries for the coil and face. G626
-    * raises the upper fangs and sweeps both wings down. */
-   CHECK(!asset&&a.vertexCount==2674&&a.indexCount==15588);
-   unsigned wings[2]={0},raised=0;
+   /* G623 banks left. G624 carries both wings astern and G625
+    * raises both wing tips above the spine. G626 drops both tips. */
+   CHECK(!asset&&a.vertexCount==3258&&a.indexCount==18876);
+   static DM1ModernCreatureMesh profile,rear;
+   CHECK(dm1_modern_couatl_mesh(DM1_COUATL_PROFILE,0.4f,&profile));
+   CHECK(dm1_modern_couatl_mesh(DM1_COUATL_REAR,0.4f,&rear));
+   CHECK(profile.vertexCount==a.vertexCount&&rear.vertexCount==a.vertexCount);
+   CHECK(profile.indexCount==a.indexCount&&rear.indexCount==a.indexCount);
+   CHECK(!memcmp(a.indices,profile.indices,a.indexCount*sizeof(a.indices[0])));
+   CHECK(!memcmp(a.indices,rear.indices,a.indexCount*sizeof(a.indices[0])));
+   unsigned raised=0;
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
-    if(i<1040)CHECK(p->material==0);
+    CHECK(p->material==profile.vertices[i].material&&p->material==rear.vertices[i].material);
+    if(i<DM1_MODERN_COUATL_COIL){
+     CHECK(p->material==0&&p->roughness>0.45f);
+     CHECK(p->u==(i%16u)/16.0f&&p->u==q->u&&p->v==q->v);
+     CHECK(p->u==rear.vertices[i].u&&p->v==profile.vertices[i].v);
+    }
     else if(i<1127)CHECK(p->material==2);
     else if(i<1339){
      CHECK(p->material==3);
      if(i>=1211&&q->y>p->y+0.22f)raised++;
     }
-    if(p->material==1&&fabsf(p->x)>0.32f&&p->y>q->y+0.28f)wings[p->x>0]++;
+    if(i>=2674&&i<2722)CHECK(p->material==3);
+    if(i>=2782)CHECK(p->material==1&&p->roughness>0.55f&&q->material==1);
+    if((i>=2231&&i<2243)||(i>=2291&&i<2303)){
+     CHECK(p->material==1&&(i<2243?p->y<0.8f:p->y>1.65f));
+     CHECK(q->y<0.75f&&rear.vertices[i].y>1.7f&&profile.vertices[i].z<0);
+    }
    }
-   CHECK(wings[0]>=45&&wings[1]>=45&&raised>=40);
+   CHECK(raised>=40);
   }else if(t==14){
    /* G627 has two blue eyes and concealed sparks. In G630 both
     * hands rise from the waist and the arcs clear the hood. */
@@ -665,7 +706,7 @@ int main(void){
   }else if(t==16){
    /* G635 to G638. Lower the raised club, lift the free fist and
     * exchange the leading foot without sliding the skin pattern. */
-   CHECK(!asset&&a.vertexCount==2762&&a.indexCount==15816);
+   CHECK(!asset&&a.vertexCount==3811&&a.indexCount==22374);
    /* Twenty sections of the continuous face follow the 42 mouth
     * vertices and the chin pole. Both sockets sit behind the brow.
     * The central groove separates the two crests even in G638. */
@@ -682,7 +723,7 @@ int main(void){
    float high=0,low=0,reach=0;
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
-    if(i<42)CHECK(p->material==2&&fabsf(p->x)<0.05f);
+    if(i<42)CHECK(p->material==2&&fabsf(p->x+0.027f)<0.05f);
     if(p->material==0){
      CHECK(p->u==q->u&&p->v==q->v);
      if(p->x<-0.53f&&q->y>p->y+0.32f)fist++;
@@ -735,7 +776,7 @@ int main(void){
   }else if(t==18){
    /* The pale G643 plate surrounds a dark visor. In G646 the armet
     * tilts right as the gauntlet follows its forward grip. */
-   CHECK(!asset&&a.vertexCount==2983&&a.indexCount==16314);
+   CHECK(!asset&&a.vertexCount==3935&&a.indexCount==22122);
    /* Each rolled plate edge projects past and down over the shell below. */
    for(int lip=2;lip<=11;lip+=3){
     const DM1ModernCreatureVertex *edge=a.vertices+16*lip+4;
@@ -745,29 +786,62 @@ int main(void){
    CHECK(dm1_modern_creature_material(t,0,&plate)&&dm1_modern_creature_material(t,1,&blade));
    CHECK(plate.baseColor[0]>0.6f&&plate.metallic>0.5f&&plate.roughness>0.33f);
    CHECK(blade.metallic==0.8f&&blade.roughness==0.32f);
-   unsigned lean=0,visor=0,swords=0,grip=0;
+   CHECK(blade.baseColor[2]>0.85f&&blade.baseColor[0]>0.75f);
+   DM1ModernCreatureMaterial gold;
+   CHECK(dm1_modern_creature_material(t,3,&gold)&&gold.metallic>0.7f);
+   CHECK(gold.baseColor[0]>gold.baseColor[1]&&gold.baseColor[1]>gold.baseColor[2]*8);
+   CHECK(gold.emissive[0]==0&&gold.emissive[1]==0&&gold.emissive[2]==0);
+   unsigned lean=0,visor=0,swords=0,grip=0,guards=0;
    float front=0,back=0;
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
-    CHECK(p->material!=3);
+    guards+=p->material==3;
     CHECK(dm1_modern_fluted_plate(t,i)==(i<855));
-    CHECK(dm1_modern_armour_leg(t,i)==(i>=2286));
-    if(i>=2286)CHECK(p->material==0&&p->u==q->u&&p->v==q->v);
+    CHECK(dm1_modern_armour_leg(t,i)==(i>=3028));
+    if(i>=3028)CHECK(p->material==0&&p->u==q->u&&p->v==q->v);
     if(i<855){
      CHECK(p->material==0&&p->u==q->u&&p->v==q->v);
      CHECK(p->u>=0&&p->u<=1&&p->v>1.0f);
     }
-    if(p->material==2&&p->y>1.3f){
+    if(p->material==2&&i<1243){
      visor++;
      if(q->x>p->x+0.07f)lean++;
     }
     if(p->material==1)swords++;
-    if(p->material==0&&p->x< -0.45f&&p->z>0.245f&&q->z>p->z+0.32f)grip++;
+    if(i>=2526&&i<2636&&p->x< -0.4f&&q->y>p->y+0.42f)grip++;
     if(p->material==0&&p->y<0.16f){
      front=fmaxf(p->z,front);back=fminf(p->z,back);
     }
    }
-   CHECK(swords==380&&visor==136&&lean>=125&&grip>=90&&front-back>0.72f);
+   CHECK(swords==146&&guards==126&&visor==248&&lean>=220&&grip>=90&&front-back>0.72f);
+   /* The blade over the right gauntlet turns from vertical in
+    * G643 to horizontal beside the armet in G646. The other tip
+    * moves away from the head as the left hand drops. */
+   const DM1ModernCreatureVertex *upright=a.vertices+2709,*cross=b.vertices+2709;
+   CHECK(upright[72].y>upright->y+0.58f&&fabsf(upright[72].x-upright->x)<0.065f);
+   CHECK(cross[72].x>cross->x+0.65f&&fabsf(cross[72].y-cross->y)<0.06f);
+   CHECK(b.vertices[2708].x>a.vertices[2708].x+0.15f);
+   CHECK(b.vertices[2416].y<a.vertices[2416].y-0.32f);
+  }else if(t==19){
+   /* G650 thickens the five main coils. The core stays above them
+    * and the dark branches unfold from the lower two arcs. */
+   CHECK(!asset&&a.vertexCount==2972&&a.indexCount==16356);
+   unsigned branches=0,core=0;
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    if(p->material==3&&p->y>1.4f&&q->y>1.4f)core++;
+    if(p->material==2&&fabsf(p->x-q->x)>0.12f)branches++;
+   }
+   CHECK(core==DM1_MATERIALIZER_CORE_VERTICES&&branches>64);
+   for(unsigned ring=162;ring<1058;ring+=8){
+    float diameter[2];
+    for(int strike=0;strike<2;strike++){
+     const DM1ModernCreatureVertex *v=(strike?b.vertices:a.vertices)+ring;
+     float x=v[4].x-v->x,y=v[4].y-v->y,z=v[4].z-v->z;
+     diameter[strike]=x*x+y*y+z*z;
+    }
+    CHECK(diameter[1]>2.0f*diameter[0]);
+   }
   }else if(t==20){
    /* G651 spreads close to the floor. G652 has a narrower base,
     * with a broad fan of raised streams on both sides of the crest. */
@@ -867,10 +941,53 @@ int main(void){
     if(p->material==3&&p->y>1.3f)eyes++;
    }
    CHECK(wrists>60&&extended>30&&eyes>24);
+  }else if(t==23){
+   /* G664 brings the four claws out of the hanging sleeve and
+    * up to the chest. The two eyes stay above the casting hand. */
+   CHECK(!asset&&a.vertexCount==2782&&a.indexCount==15900);
+   unsigned claws=0,eyes=0;
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    if(p->material==3&&p->y>1.4f&&q->y>1.4f)eyes++;
+    if(p->material==1&&p->y<0.8f&&p->x<-0.19f&&q->y>1.0f&&
+       fabsf(q->x)<0.12f&&q->z>p->z+0.15f)claws++;
+   }
+   CHECK(eyes==84&&claws==96);
+  }else if(t==25){
+   /* G669 encloses the fingers between the folded cuffs and sets
+    * three rings of gold on each blue shoulder. */
+   CHECK(a.indexCount==23886);
+   unsigned eyes[2]={0},rings[2]={0},fingers=0,weave=0;
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    if(p->material==3&&p->y>1.45f&&p->z>0.2f)eyes[p->x>0]++;
+    if(p->material==2&&p->y<1.1f&&p->y>0.8f&&p->z>0.25f&&fabsf(p->x)<0.2f)fingers++;
+    if(i>=1931&&i<2123&&p->material==1&&p->y>1.23f&&fabsf(p->x)>0.18f)rings[p->x>0]++;
+    if(p->material==0){
+     CHECK(p->u==q->u&&p->v==q->v);
+     if(p->u>0&&p->u<1&&p->v>0.1f)weave++;
+    }
+   }
+   CHECK(eyes[0]==42&&eyes[1]==42&&rings[0]==96&&rings[1]==96&&fingers==343&&weave>850);
+  }else if(t==26){
+   /* G670 keeps the open hands on opposite sides of the gold
+    * cuffs and the irises in the hood. Weave follows the garment. */
+   CHECK(a.indexCount==23274);
+   unsigned fingers[2]={0},eyes[2]={0},weave=0;
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    if(p->material==3&&p->y>1.45f&&p->z>0.2f)eyes[p->x>0]++;
+    if(p->material==2&&fabsf(p->x)>0.46f&&p->z>0.23f)fingers[p->x>0]++;
+    if(p->material==0){
+     CHECK(p->u==q->u&&p->v==q->v);
+     if(p->u>0&&p->u<1&&p->v>0.1f)weave++;
+    }
+   }
+   CHECK(eyes[0]==42&&eyes[1]==42&&fingers[0]>100&&fingers[1]>100&&weave>500);
   }else if(t==24){
    /* G665 braces on spread talons. G668 lifts the muzzle as the
     * lower tooth row drops and the tail sweeps out to the right. */
-   CHECK(!asset&&a.vertexCount==2888&&a.indexCount==16320);
+   CHECK(!asset&&a.vertexCount==4038&&a.indexCount==22764);
    unsigned upper=0,lower=0,claws=0,eyes=0,tail=0,advance=0;
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
@@ -901,12 +1018,12 @@ int main(void){
    }
    CHECK(seams>600&&scales>1600);
   }else CHECK(b.vertices[b.vertexCount/2].y==a.vertices[a.vertexCount/2].y);
-  /* Check the Golem club, rising Water Elemental and Dragon fangs
+  /* Check the Golem club, Couatl fangs, rising Water Elemental and Dragon
    * above. Their middle vertices can recede during the strike. */
-  if(t!=9&&t!=20&&t!=24){
-   /* Keep testing the same Vexirk waist fold. The anatomical face
-    * changes the position of the fold within the vertex array. */
-   unsigned landmark=t==14?1694+7*50+9:a.vertexCount/2;
+  if(t!=9&&t!=13&&t!=20&&t!=24){
+   /* Follow the Skeleton blade tip, Vexirk waist fold and Trolin
+    * club tip. A midpoint on a trailing leg may move backwards. */
+   unsigned landmark=t==12?3237:t==14?1694+7*50+9:t==16?3403+5*13:a.vertexCount/2;
    CHECK(b.vertices[landmark].z>a.vertices[landmark].z);
   }
   /* Baked contact deltas must preserve the indexed mesh and material slots
@@ -928,6 +1045,90 @@ int main(void){
      CHECK(fabsf(p->nx*p->nx+p->ny*p->ny+p->nz*p->nz-1)<0.001f);
      CHECK(p->y>=0&&p->y<=1.801f);
     }
+   }
+  }
+  if(t==9){
+   CHECK(!dm1_modern_golem_mesh(-1,0,&a));
+   CHECK(!dm1_modern_golem_mesh(DM1_GOLEM_FRONT,0,&a));
+   for(int phase=-1;phase<=1;phase++){
+    CHECK(dm1_modern_golem_mesh(DM1_GOLEM_PROFILE,phase*1.57079633f,&a));
+    CHECK(dm1_modern_golem_mesh(DM1_GOLEM_REAR,phase*1.57079633f,&b));
+    CHECK(a.vertexCount==b.vertexCount&&a.indexCount==b.indexCount);
+    CHECK(!memcmp(a.indices,b.indices,a.indexCount*sizeof(a.indices[0])));
+    /* G610 braces the shaft upright over the low clasp. G611
+     * carries the head of the club beyond the shoulder. */
+    const DM1ModernCreatureVertex *tip=a.vertices+3099;
+    CHECK(tip->material==1&&fabsf(tip->x)<0.12f&&tip->z>0.45f);
+    CHECK(tip->y>a.vertices[2827].y+0.74f);
+    CHECK(b.vertices[3099].x< -0.5f);
+    float heel=1.8f;
+    for(unsigned i=0;i<a.vertexCount;i++){
+     if(i>=1417&&i<1520)heel=fminf(heel,b.vertices[i].y);
+     CHECK(a.vertices[i].u==b.vertices[i].u&&a.vertices[i].v==b.vertices[i].v);
+    }
+    CHECK(heel>0.07f);
+   }
+  }
+  if(t==12){
+   CHECK(!dm1_modern_skeleton_mesh(-1,0,&a));
+   CHECK(!dm1_modern_skeleton_mesh(DM1_SKELETON_FRONT,0,&a));
+   for(int phase=-1;phase<=1;phase++){
+    CHECK(dm1_modern_skeleton_mesh(DM1_SKELETON_PROFILE,phase*1.57079633f,&a));
+    CHECK(dm1_modern_skeleton_mesh(DM1_SKELETON_REAR,phase*1.57079633f,&b));
+    CHECK(a.vertexCount==b.vertexCount&&a.indexCount==b.indexCount);
+    CHECK(!memcmp(a.indices,b.indices,a.indexCount*sizeof(a.indices[0])));
+    /* The G620 blade reaches past the rim while the rear foot
+     * trails the hips. G621 shows the blade outside the elbow. */
+    CHECK(a.vertices[3237].z>a.vertices[3590].z+0.18f);
+    CHECK(b.vertices[3237].x< -0.5f);
+    float heel=0,toe=0;
+    for(unsigned i=0;i<a.vertexCount;i++){
+     if(a.vertices[i].y>0.25f)continue;
+     heel=fminf(heel,a.vertices[i].z);
+     toe=fmaxf(toe,a.vertices[i].z);
+    }
+    CHECK(heel< -0.37f&&toe>0.3f);
+   }
+  }
+  if(t==18){
+   CHECK(!dm1_modern_armour_mesh(-1,0,&a));
+   CHECK(!dm1_modern_armour_mesh(DM1_ARMOUR_FRONT,0,&a));
+   for(int phase=-1;phase<=1;phase++){
+    CHECK(dm1_modern_armour_mesh(DM1_ARMOUR_PROFILE,phase*1.57079633f,&a));
+    CHECK(dm1_modern_armour_mesh(DM1_ARMOUR_REAR,phase*1.57079633f,&b));
+    CHECK(a.vertexCount==b.vertexCount&&a.indexCount==b.indexCount);
+    CHECK(!memcmp(a.indices,b.indices,a.indexCount*sizeof(a.indices[0])));
+    /* In G644 both blades reach forward. The lower one dips below
+     * the knee, while the right blade in G645 points straight up. */
+    CHECK(a.vertices[2708].z>0.83f&&a.vertices[2781].z>0.75f);
+    CHECK(a.vertices[2708].y>a.vertices[2781].y+0.7f);
+    CHECK(b.vertices[2781].y>b.vertices[2709].y+0.55f);
+    CHECK(fabsf(b.vertices[2781].x-b.vertices[2709].x)<0.07f);
+   }
+  }
+  if(t==16){
+   /* G636 bends the elbow behind the body. G637 lifts the foot
+    * opposite the club. Both poses keep the same rest-pose UVs. */
+   CHECK(!dm1_modern_trolin_mesh(-1,0,&a));
+   CHECK(!dm1_modern_trolin_mesh(DM1_TROLIN_FRONT,0,&a));
+   for(int phase=-1;phase<=1;phase++){
+    CHECK(dm1_modern_trolin_mesh(DM1_TROLIN_PROFILE,phase*1.57079633f,&a));
+    CHECK(dm1_modern_trolin_mesh(DM1_TROLIN_REAR,phase*1.57079633f,&b));
+    CHECK(a.vertexCount==b.vertexCount&&a.indexCount==b.indexCount);
+    CHECK(!memcmp(a.indices,b.indices,a.indexCount*sizeof(a.indices[0])));
+    float sideHand=-1,rearHand=-1;
+    unsigned raised=0;
+    for(unsigned i=0;i<a.vertexCount;i++){
+     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+     CHECK(p->material==q->material);
+     if(!p->material)CHECK(p->u==q->u&&p->v==q->v);
+     if(p->material==1){
+      sideHand=fmaxf(sideHand,p->z);
+      rearHand=fmaxf(rearHand,q->z);
+     }
+     if(p->x<0&&p->y<0.15f&&q->y>p->y+0.18f)raised++;
+    }
+    CHECK(raised>150&&sideHand>rearHand+0.25f);
    }
   }
   if(t==14)for(int phase=-1;phase<=1;phase++){

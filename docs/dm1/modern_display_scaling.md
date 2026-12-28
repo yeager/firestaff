@@ -1,5 +1,33 @@
 # Modern DM1 display scaling
 
+## Display setup
+
+Select Modern for DM1 in the launcher. Select `32:9` as the display aspect
+to enable the extended world view on widescreen and ultrawide displays,
+including 16:9 and 21:9. The launcher's **Resolution** row offers
+`3840x2160` followed by `3840x1080`, `5120x1440` and `7680x2160`.
+Resolution is saved separately for each game. Earlier saved selections
+retain their original indices.
+
+Resolution sets the presentation target. The **Aspect** setting enables
+the side views, and the window or desktop determines the actual drawable.
+Changing resolution leaves the window size unchanged. The shared indexed
+presenter accepts up to 8192 pixels across with a 16,777,216-pixel budget.
+The largest target needs support for a 7680-pixel-wide texture when
+uploaded at full size. The Modern scene still scales independently.
+
+Windowed sizes can be requested with
+`firestaff --width 3840 --height 2160` or, for a 4K-height ultrawide,
+`firestaff --width 7680 --height 2160`. The latter requires a display and
+GPU that support that drawable size. Window and drawable sizes can differ
+on HiDPI systems.
+
+The central HUD and controls retain their original proportions. Modern
+renders additional world views in the side bands where the scene is
+supported, and retains the fitted central view otherwise. GPU scene scale
+can adapt to frame time. Set `FIRESTAFF_DM1_MODERN_DYNAMIC_SCALE=0` to
+disable adaptive scaling for the central scene.
+
 ## Fixed-scale temporal resolve on RadeonSI
 
 The Modern GL temporal resolve now fetches four history samples at safe
@@ -133,8 +161,9 @@ projects from the central viewport's optical center, which sits left of the
 HUD. The presenter tries OpenGL and can render the same side scene on
 the CPU. A [walking Mummy](DM1_MODERN_ULTRAWIDE.md#a-single-mummy-in-the-side-bands)
 or [one or two Vexirks](DM1_MODERN_ULTRAWIDE.md#two-vexirks-in-one-side-band)
-can appear independently of the central viewport. The cached image ranges from 712×200 to 2848×800. SDL fits its
-outer bands to the drawable. The middle of this image never replaces
+can appear independently of the central viewport. The [side image](DM1_MODERN_ULTRAWIDE.md#side-resolution-and-fallbacks)
+can reach 7832×2200 on OpenGL. The CPU path stays within 2848×800.
+SDL fits the outer bands to the drawable. The middle of this image never replaces
 the central canvas or receives pointer input.
 
 ## Central GPU resolution
@@ -153,9 +182,20 @@ detail at higher scales.
 | 1600×900 | 1344×816 | 1920×1200 | 1440×900 |
 | 3840×2160 | 2688×1632 | 3840×2400 | 3456×2160 |
 | 3840×1080 at 32:9 | 1344×816 | 1920×1200 | 1728×1080 |
+| 5120×1440 at 32:9 | 1792×1088 | 2560×1600 | 2304×1440 |
+| 7680×2160 at 32:9 | 2688×1632 | 3840×2400 | 3456×2160 |
+
+The command line and runtime window sizing accept widths up to 8192
+pixels. This accommodates a 7680×2160 desktop without changing the
+central canvas or pointer mapping.
 
 The original-media host regression checks every HUD pixel, the fitted
 rectangle, the GL target dimensions and a pointer and touch round trip.
+A separate opt-in check runs the game presenter on a controlled empty PC34
+corridor at 3840×2160, 2560×1080, 3840×1080, 5120×1440 and 7680×2160.
+It checks GPU presentation and reads a pixel from each side margin. The
+same resolution does not guarantee side eligibility in other scenes.
+This is an offscreen check, not a physical-monitor performance test.
 A failed GPU presentation retries the established 4× path. Set
 `FIRESTAFF_PROGRESSIVE_TEST_4K=1` for the two largest cases in
 `m11_dm1_modern_progressive_gpu_real`. Fixed scaling that would crop

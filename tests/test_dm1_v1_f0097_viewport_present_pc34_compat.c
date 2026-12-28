@@ -144,13 +144,18 @@ int main(void)
         map.allowedCreatureTypes[1] = 4;
         map.allowedCreatureTypes[2] = DM1_CREATURE_SWAMP_SLIME;
         CHECK(dm1_viewport_3d_build_pc34_indexed_palette_for_map(0, &map, rgb6) &&
-                  rgb6[25][0] == 0x00 && rgb6[25][1] == 0x00 &&
-                  rgb6[25][2] == 0x28 && rgb6[26][0] == 0x20 &&
-                  rgb6[26][1] == 0x18 && rgb6[26][2] == 0x00,
-              "I34E applies nonzero creature palette sets in map order");
+                  rgb6[25][0] == 0x18 && rgb6[25][1] == 0x10 && rgb6[25][2] == 0x00 &&
+                  rgb6[26][0] == 0x00 && rgb6[26][1] == 0x18 && rgb6[26][2] == 0x00,
+              "I34E converts nonzero creature palette ordinals in map order");
         CHECK(dm1_viewport_3d_build_pc34_indexed_palette_for_map(2, &map, rgb6) &&
-                  rgb6[25][0] == 0x00 && rgb6[25][1] == 0x00 && rgb6[25][2] == 0x18,
+                  rgb6[25][0] == 0x08 && rgb6[25][1] == 0x00 && rgb6[25][2] == 0x00,
               "I34E selects creature replacement RGB from the active light row");
+        map.creatureTypeCount = 1;
+        map.allowedCreatureTypes[0] = 19; /* Materializer, packed 0xA9 */
+        CHECK(dm1_viewport_3d_build_pc34_indexed_palette_for_map(0, &map, rgb6) &&
+                  rgb6[25][0] == 0x38 && rgb6[25][1] == 0x28 && rgb6[25][2] == 0x00 &&
+                  rgb6[26][0] == 0x38 && rgb6[26][1] == 0x20 && rgb6[26][2] == 0x00,
+              "I34E maps Materializer ordinals to the amber VGA rows");
         map.creatureTypeCount = 1;
         map.allowedCreatureTypes[0] = DM1_CREATURE_TYPE_COUNT;
         memset(rgb6, 0xa5, sizeof(rgb6));

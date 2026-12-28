@@ -1,43 +1,80 @@
-#strike deform(shear,axis=z,dir=-y,factor=0.085)
+#strike deform(shear,axis=z,dir=-y,factor=0.024)
 #closed
-# G623-G626. Draw the tail back towards the belly, then carry
-# the S bend through the shoulders into the wide, wedge-shaped head.
+# G623 banks, G624 sweeps the wings back, G625 raises them, G626 bites.
+# Native animation uses the two extra Bob samples for the profile and rear.
+p = max(0,-s)
+b = max(0,s)
 h = hit
-path = [(0.01,0.61,0.505),(-0.15,0.74,0.41),(-0.38,1.005,0.293),(-0.535,1.078,0.17),(-0.511,0.767,0.095),(-0.235,0.258,0.097),(0.14,-0.175,0.159),(0.356,-0.284,0.307),(0.366-0.155*h,-0.276,0.486),(0.152-0.1*h,-0.045,0.625),(-0.139+0.125*h,0.207,0.752),(-0.309+0.285*h,0.332,0.937),(-0.307+0.307*h,0.303,1.125),(-0.222+0.222*h,0.102,1.266),(-0.1+0.1*h,-0.15,1.297),(0,-0.444,1.258),(0.057-0.057*h,-0.668,1.2)]
+f = 1-p-b-h
+def knot(ax,ay,az,bx,by,bz,cx,cy,cz,dx,dy,dz) = (ax*f+bx*p+cx*b+dx*h,ay*f+by*p+cy*b+dy*h,az*f+bz*p+cz*b+dz*h)
+# Corresponding knots run from the fin, around the low loop, through
+# the S bend, to the base of the skull. The spine has 65 sections.
+path = [
+    knot(-0.11,0.16,0.413, 0.186,0.665,0.584, -0.071,0.223,0.201, 0.103,0.163,0.423),
+    knot(-0.012,0.212,0.259, 0.113,0.639,0.443, 0.071,0.309,0.314, 0.181,0.251,0.302),
+    knot(-0.025,0.15,0.117, 0.115,0.897,0.347, 0.319,0.257,0.417, 0.111,0.221,0.19),
+    knot(-0.242,-0.004,0.088, 0.008,1.0,0.281, 0.43,0.11,0.467, -0.149,0.182,0.123),
+    knot(-0.481,-0.003,0.131, -0.078,0.964,0.192, 0.431,-0.057,0.516, -0.392,0.103,0.106),
+    knot(-0.489,-0.106,0.227, -0.138,0.568,0.171, 0.234,-0.204,0.482, -0.44,-0.023,0.204),
+    knot(-0.25,-0.121,0.29, -0.128,0.17,0.227, -0.09,-0.235,0.377, -0.334,-0.103,0.294),
+    knot(0.083,-0.18,0.319, -0.118,-0.103,0.295, -0.37,-0.163,0.438, -0.121,-0.172,0.387),
+    knot(0.319,-0.073,0.38, 0.06,-0.269,0.55, -0.445,0.029,0.559, 0.047,-0.128,0.515),
+    knot(0.406,0.078,0.463, 0.12,-0.119,0.792, -0.293,0.128,0.658, 0.076,-0.023,0.679),
+    knot(0.197,0.193,0.559, 0.105,0.23,0.94, 0.038,0.174,0.724, 0.068,0.135,0.801),
+    knot(-0.152,0.23,0.69, 0.044,0.407,1.132, 0.182,0.097,0.777, 0.045,0.182,0.962),
+    knot(-0.287,0.186,0.869, 0.018,0.331,1.274, 0.139,0.019,0.936, 0.032,0.119,1.12),
+    knot(-0.241,0.097,1.052, -0.045,0.136,1.329, -0.025,-0.01,1.028, 0.018,0.056,1.294),
+    knot(-0.155,-0.045,1.154, -0.072,-0.135,1.354, -0.075,-0.02,1.193, 0.028,-0.055,1.345),
+    knot(-0.04,-0.263,1.094, -0.038,-0.452,1.273, -0.039,-0.2,1.294, 0.047,-0.191,1.351),
+    knot(0.045,-0.432,0.996, 0.028,-0.655,1.19, 0.075,-0.351,1.295, 0.049,-0.34,1.338)]
 spine = spline(path,n=4)
-def twist(k) = k | rot(0,0,3*s,origin=(0,-0.34,0.9))
-body_serpent = twist(tube(spine,r=[0.036+0.084*min(j/31,1)+0.005*cos(j*pi) for j in range(65)],segs=16))
+body_serpent = tube(spine,r=[0.034+0.098*min(j/38,1)+0.021*h*min(j/42,1)+0.007*cos(j*pi) for j in range(65)],segs=16)
 
-# Keep the tongue, eyes and teeth together ahead of the other head parts.
-def skull(k) = k | move(0.06-0.06*h,-0.7,1.162+0.142*h)
+# The closed muzzle turns towards the raised wing. The jaw opens
+# and the brow shields flare out sideways as the neck straightens.
+def skull(k) = k | scale(1+0.48*h,1,1+0.18*h) | rot(12*f,0,15*f) | move(0.049*f+0.041*h+0.078*b,-0.41-0.239*p+0.079*h,0.943*f+1.217*p+1.312*b+1.308*h)
 def upper(k) = skull(k | rot(-41*h,0,0))
 def lower(k) = skull(k | rot(43*h,0,0))
-dark_tongue = lower(egg(0,-0.287,0.019,0.069,0.133,0.021) | scale(0.31+0.69*h,1,1))
+dark_tongue = lower(egg(0,-0.238,0.04,0.046,0.128,0.028) | scale(0.28+0.72*h,1,1))
 dark_fork = lower(stem([(0.0,-0.35,0.018),(0.022,-0.413,-0.015),(0.032,-0.459,-0.046)],[0.012,0.01,0.003]) | mirror("x"))
-light_eyes = upper(egg(0.147,-0.171,0.081,0.023,0.021,0.021) | mirror("x"))
-light_fang = upper(stem([(0.108,-0.31,0.06),(0.103,-0.316,0.004),(0.086,-0.294,-0.069)],[0.022,0.017,0.003]) | mirror("x"))
-light_fanglet = upper(stem([(0.128,-0.23,0.053),(0.128,-0.234,0.001),(0.122,-0.22,-0.036)],[0.014,0.011,0.003]) | mirror("x"))
-light_tooth = lower(stem([(0.112,-0.249,-0.03),(0.107,-0.26,0.04)],[0.014,0.003]) | mirror("x"))
-body_head = upper(icosphere(1,2) | scale(0.181,0.186,0.142) | move(0,-0.018,0.046))
+light_eyes = upper(egg(0.147,-0.171,0.081,0.025,0.022,0.021) | mirror("x"))
+light_fang = upper(stem([(0.094,-0.312,0.069),(0.091,-0.332,0.006),(0.079,-0.351,-0.056-0.065*h)],[0.022,0.017,0.003]) | mirror("x"))
+light_fanglet = upper(stem([(0.119,-0.237,0.057),(0.115,-0.252,0.003),(0.105,-0.271,-0.03-0.053*h)],[0.014,0.011,0.003]) | mirror("x"))
+light_tooth = lower(stem([(0.112,-0.249,-0.03),(0.096,-0.281,0.04+0.06*h)],[0.014,0.003]) | mirror("x"))
+body_head = upper(icosphere(1,2) | scale(0.181,0.186-0.085*h,0.142) | move(0,-0.018+0.048*h,0.046))
 body_muzzle = upper(icosphere(1,2) | scale(0.142,0.189,0.083) | move(0,-0.189,0.075))
 body_brow = upper(stem([(0.087,-0.236,0.103),(0.142,-0.102,0.141),(0.19,0.006,0.166),(0.251,0.121,0.192)],[0.018,0.041,0.031,0.003]) | mirror("x"))
 dark_socket = upper(egg(0.134,-0.148,0.077,0.04,0.048,0.031) | mirror("x"))
 dark_nostril = upper(egg(0.066,-0.346,0.094,0.014,0.013,0.012) | mirror("x"))
 light_jaw = lower(icosphere(1,2) | scale(0.14,0.183,0.044) | move(0,-0.164,-0.043))
-dark_throat = skull(egg(0,-0.084,0.005,0.143,0.097,0.048+0.157*h))
+# Deep oral cavity between the two rows of teeth. The front rim
+# stands proud of the recessed floor at the back of the throat.
+def gape(y,w,z) = [(w*cos(t),y,(0.18+0.82*h)*z*sin(t)) for t in linspace(0,2*pi*9/10,10)]
+dark_throat = skull(loft([[(0,0.009,0)],gape(-0.02,0.123,0.114),
+    gape(-0.119,0.145,0.163),gape(-0.176,0.124,0.151),
+    gape(-0.126,0.082,0.103),[(0,-0.111,0)]]))
 dark_palate = upper(egg(0,-0.196,0.017,0.117,0.162,0.024))
 dark_floor = lower(egg(0,-0.168,-0.006,0.128,0.173,0.024))
 
-# Sweep the wings down on the strike. A stiff leading spar carries
-# the tapered blue vanes. The tail has a smaller pair of fins.
-def beat(k,d) = k | rot(0,d*(-34+7*s+84*h)-23*(1-h)*(1-d)/2,0) | move(d*0.044-0.087*(1-h),-0.207,1.286)
-def wing(d) = beat(tube([(0,0,0),(d*0.205,0.05,0.043),(d*0.443,0.12,0.063),(d*0.627,0.24,0.041),(d*0.733,0.34,-0.029)],r=[0.035,0.094,0.121,0.066,0.003],segs=12) | scale(1,1.22,0.58),d)
+# Each wing is rooted in the last arch of the coil. The asymmetric
+# arc in G623 puts the left wing below the shoulder. G624 folds the
+# tips back by different amounts, exposing both flight surfaces.
+def pitch(d) = f*(-4+45*d)+b*46+p*(39+6*d)
+def yaw(d) = d*(p*(49-16*d)-4*f+5*b)
+def beat(k,d) = k | scale(1.079+0.115*d*f+0.04*b+0.185*p-0.079*h,1,1) | rot(0,-d*pitch(d),yaw(d)) | move(d*0.032-0.042*f+0.008*h,-0.137-0.314*p-0.053*f-0.078*h,1.183*f+1.273*p+1.177*b+1.374*h)
+# The outer primaries bend down as the Couatl lunges.
+def arc(d,u,v,w) = (d*(u*(1-h)+0.567*h*sin(2.02*u)),v*(1-0.43*h),w-1.651*h*u*u-0.092*f*sin(4*u)-0.125*b*sin(4.5*u)-0.068*p*sin(4.5*u))
+def wing(d) = beat(tube([arc(d,0,0,0),arc(d,0.205,0.05,0.043),arc(d,0.443,0.12,0.063),
+    arc(d,0.627,0.24,0.041),arc(d,0.733,0.34,-0.029)],r=[0.043,0.107,0.121-0.028*h,0.081-0.036*h,0.004],segs=12) | scale(1,1.17,0.916),d)
 accent_wing_l = wing(-1)
 accent_wing_r = wing(1)
-def spar(d) = beat(stem([(0,0,0),(d*0.205,-0.024,0.046),(d*0.443,0.026,0.065),(d*0.627,0.212,0.045),(d*0.734,0.413,-0.03)],[0.034,0.025,0.019,0.01,0.002]),d)
+def spar(d) = beat(stem([arc(d,0,0,0),arc(d,0.205,-0.024,0.046),arc(d,0.443,0.026,0.065),
+    arc(d,0.627,0.212,0.045),arc(d,0.734,0.413,-0.03)],[0.034,0.025,0.019,0.01,0.002]),d)
 body_spar_l = spar(-1)
 body_spar_r = spar(1)
-def vane(d,j) = beat(stem([(d*(0.092+j*0.092),0.041+0.04*j,0.039),(d*(0.139+j*0.098),0.178+0.03*j,0.039),(d*(0.29+j*0.082),0.41+0.041*j,-0.023)],[0.04,0.072,0.003]) | scale(1,1,0.49),d)
+def vane(d,j) = beat(stem([arc(d,0.092+j*0.092,0.041+0.04*j,0.039),
+    arc(d,0.139+j*0.098,0.178+0.03*j,0.039),arc(d,0.29+j*0.082,0.41+0.041*j,-0.023)],
+    [0.04,0.072,0.003]) | scale(1,1,0.78+0.14*h),d)
 accent_vane_la = vane(-1,0)
 accent_vane_lb = vane(-1,1)
 accent_vane_lc = vane(-1,2)
@@ -48,4 +85,25 @@ accent_vane_rb = vane(1,1)
 accent_vane_rc = vane(1,2)
 accent_vane_rd = vane(1,3)
 accent_vane_re = vane(1,4)
-accent_fin = twist(stem([(0.01,0.61,0.505),(0.048,0.683,0.581),(0.144,0.81,0.625)],[0.042,0.071,0.004]) | mirror("x"))
+# A forked tail vane trails the returning coil. It turns down in G625.
+def fin(k) = k | rot(-133*b+13*p+37*f,0,0) | move(-0.11*f+0.176*p-0.071*b+0.103*h,
+    0.16*f+0.665*p+0.223*b+0.163*h,0.413*f+0.584*p+0.201*b+0.423*h)
+accent_fin = fin(stem([(0.01,0,0),(0.058,0.073,0.076),(0.158,0.203,0.142)],[0.042,0.081,0.004]) | mirror("x"))
+
+# Rear teeth along the hinge, and the ridges of the outer upper lip.
+light_cusps = upper(stem([(0.116,-0.184,0.029),(0.115,-0.195,0.003),
+    (0.099,-0.24,-0.018-0.079*h)],[0.014,0.012,0.002]) | mirror("x"))
+body_lips = upper(tube([(0.131,-0.11,0.014),(0.146,-0.192,0.021),
+    (0.127,-0.271,0.023),(0.084,-0.336,0.034),(0.004,-0.365,0.039)],
+    r=[0.013,0.019,0.021,0.016,0.009],segs=6) | mirror("x"))
+
+# Seven overlapping coverts on each leading edge. The central keel
+# catches the light while the folded edges turn back under the spar.
+def rachis(u) = 0.048+0.375*u*u-0.123*sin(4.23*u)
+def blade(d,u,z,r) = [arc(d,u+0.07*r*sin(t),rachis(u)-0.02*r*cos(t)-0.025*r*(1-abs(sin(t))),
+    z+(0.031-0.016*h)*r*sin(t)) for t in linspace(0,2*pi*7/8,8)]
+def plume(d,u) = beat(loft([[arc(d,u-0.048,rachis(u)+0.029,0.102)],
+    blade(d,u-0.027,0.076,0.65),blade(d,u+0.007,0.049,0.92),
+    blade(d,u+0.041,0.023,0.99),blade(d,u+0.076,-0.009,0.64),
+    [arc(d,u+0.123,rachis(u+0.121)+0.029,-0.052)]]),d)
+accent_coverts = join([plume(d,0.092+0.075*j) for d in sides for j in range(7)])

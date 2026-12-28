@@ -154,6 +154,30 @@
   on actuator tiles. Correct cloud timer catch-up and bones identification.
   DOS save and startup fixtures cover these paths.
 
+- The launcher now offers 3840×1080, 5120×1440 and 7680×2160. Existing
+  per-game resolution choices keep their previous values.
+
+- Modern DM1 can fill intermediate widescreen and ultrawide displays
+  when the 32:9 aspect is selected. Stairs and open pits beyond the
+  visible edges can now stay outside the crop without hiding the sides.
+
+- PC34 creature colors now use the original map palette ordinals, including
+  the Materializer’s amber tones in the native D1 view.
+
+- In Modern DM1, Lord Chaos now faces the correct way in profile and raises a clawed hand from his torn cloak to cast.
+
+- The Modern DM1 Couatl banks, lifts its wings and bares its fangs to match the original poses. Overlapping feathers and scales follow its movement.
+
+- The Modern DM1 Materializer sheds its amber coils in a shower of sparks and gathers them around the blue core to attack.
+
+- Modern DM1 Lord Order folds his arms over a red-lined robe and wears a ridged headdress and blue shoulders striped with gold.
+
+- The Modern DM1 Grey Lord has open hands, a sculpted face and beard, and a gold-trimmed wool robe.
+
+- The Modern DM1 Red Dragon now crouches over splayed talons, curls its tail around its haunch and shows overlapping throat and shoulder scales.
+
+- The Modern DM1 Mummy has overlapping linen folds, a staggered reach and a clearer stride in profile.
+
 - Modern DM1 keeps the floor beneath nearby source-projected creatures sharper during cinematic focus.
 
 - Modern DM1 avoids replacing unchanged dungeon surface and ornament textures each frame.
@@ -174,6 +198,50 @@
 
 - A lone map 4 Couatl now uses its live attack aspect to show its bite
   in Modern, even when the party has not taken damage.
+
+- Modern DM1 keeps the 32:9 side views in more Hall of Champions
+  corridors where the game stores invisible champion records.
+
+- Modern DM1 can keep the 32:9 side views when a wall fitting faces
+  away from the party and the floor sensor has no visible mark.
+
+- Modern DM1 keeps the 32:9 side views across up to four closed
+  pits. A single covered pit can also share the view with an unmarked
+  floor sensor. Opening a visible pit restores the fitted central view.
+
+- Modern DM1 keeps the 32:9 side views across up to two invisible
+  teleporters or one closed teleporter with a clear floor.
+
+- Modern DM1 keeps the 32:9 side views in corridors with a bare
+  closed fake wall, including walls you can walk through. One unmarked
+  floor plate can share that view until the wall opens.
+
+- Modern DM1 keeps the 32:9 side views when walking past a nearby
+  item that has moved completely out of view.
+
+- Modern DM1’s 32:9 side views now show keys, scrolls, empty flasks
+  and necklaces when a single item lies outside the central view.
+
+- The Basinet appears around a corner in Modern DM1’s 32:9
+  side view as you walk past the wall.
+
+- Modern DM1 shows SAR and gold coins in the 32:9 side views
+  with their individual metal finishes.
+
+- The Buckler now appears in Modern DM1’s 32:9 side views and
+  returns to the central viewport when you turn toward it.
+
+- Modern DM1 keeps the 32:9 side views behind a wall that hides
+  a single switch or champion mirror.
+
+- Modern DM1 keeps the 32:9 side views visible when crossing an
+  otherwise empty corridor with up to two unmarked party sensors
+  or creature generators. This now also covers a single plate with
+  three unmarked party sensors.
+
+- Modern DM1 can render sharper side views on 32:9 displays through
+  7680×2160. On slower GPUs the side views can lower resolution during
+  movement and restore detail after a pause.
 
 - In Modern DM1, diagonal walls meet the floor and ceiling more
   smoothly at higher resolutions.
@@ -197,10 +265,13 @@
   trim that catch the dungeon light.
 - Modern DM1 now uses image lighting sampled from a real castle cellar.
   The original dungeon palette and the older presentation are preserved.
-- Modern DM1 Skeletons now have distinct, connected ribs that remain
-  visible as they raise their shields.
-- The Animated Armour in Modern DM1 keeps its shoulder width as it
-  lunges. Its waist plates now curve smoothly around the body.
+- Modern DM1 Skeletons now face the right way in profile. Their longer
+  stride, curved blades and raised oak shields follow the original
+  poses. The skull has recessed sockets and the ribs remain visible
+  around the shield.
+- Animated Armour in Modern DM1 now faces the right way in profile.
+  Both swords move with the gauntlets. The visor, gold guards and
+  steel blades follow the original artwork.
 - The Modern DM1 Demon’s shoulders now curve into its chest and back
   as it leans forward to strike.
 - The Oitu’s raised brows now curve into a single shell that lifts
@@ -319,8 +390,9 @@
   crease at the elbows and tuck into the rolled cuffs as the hands rise.
   The front panels part a little farther at the feet during a cast.
 
-- Modern DM1 Trolins have a continuous ridged forehead, deeper eye
-  sockets and a jaw that opens slightly as the club swings down.
+- Modern DM1 Trolins draw their free arm back in profile and lift a
+  heel when seen from behind. Their mottled skin follows the contours
+  of the chest and legs. The jaw opens slightly as the club swings down.
 
 - Modern DM1 Screamers now use the recovered Tripo study for the
   crown shape, cyan markings and bark finish. Their roots still sweep
@@ -464,7 +536,8 @@
 - Restore the red glow around Lord Chaos’s eyes and deepen the shadows
   on the back of his robe in Modern DM1.
 
-- Restore the cyan edges of the Ruster’s legs and tail in Modern DM1.
+- The Modern DM1 Ruster turns the right way in profile. Its pale-edged
+  ochre plates, rust legs and cyan-tipped tail follow the map 8 colors.
 
 - Bring out the Giggler’s cyan highlights and deep blue arms in Modern DM1.
 
@@ -551,6 +624,10 @@
 
 - Show only the floating core when a nearby Materializer turns its back
   in Modern DM1.
+
+- The Modern DM1 Stone Golem now faces the right way in profile and
+  lowers its chipped club to the waist. Its rounded head has recessed
+  white eyes and a cracked brow.
 
 - Give the Modern DM1 Stone Golem a continuous stone back that narrows
   at the waist and flares over the hips.

@@ -1,3 +1,48 @@
+## PC34 Lord Chaos
+
+Compare the derived D2 and D3 silhouettes on map 12 and follow a
+natural turn into a cast through the encounter. The controlled D1
+checks cover all five views, with the largest differences along the
+ragged profile of the cloak.
+
+## PC34 Dragon palette and projectile
+
+Check the indexed D1 colors against a live VGA capture on map 13.
+The host currently remaps slots 9 and 10 before the dungeon palette
+takes effect. Verify the 3D Dragon together with the live fireball
+and compare the D2/D3 silhouettes against the derived source views.
+
+## PC34 Materializer
+
+Capture the D2/D3 derived views on map 11 before applying the sparse
+forms at those distances. Compare a natural charge and disappearance
+against the controlled D1 cases. The Modern core stays solid while
+the original scatters some samples inside it.
+
+## PC34 Couatl
+
+Verify distant G840–841 profiles and G844–845 bites on a native route.
+Review the lower loop in profile and the moving wing tips against the
+PC34 shadows. Check overlapping members and retail bite timing.
+
+## PC34 Lord Order and Grey Lord
+
+Verify G669 and G670 during a full native FUSE sequence. The controlled
+map 12 checks reproduce the F0446 poses separately. They do not cover
+the explosions, the alternation with Lord Chaos or the final transition.
+
+## Modern Mummy
+
+Check alternating foot plants and cloth motion against PC34 views before
+replacing the fixed split stance.
+
+## Modern Ruster
+
+Compare the G601 feet and feelers during a natural map 8 turn. The
+controlled D1 profile still has the largest gap in silhouette coverage.
+Verify the D2 and D3 silhouettes separately from the checked sprite
+indices and mirror flags.
+
 ## Modern Giggler
 
 Check the G774–G779 silhouettes in live distant groups.
@@ -138,9 +183,24 @@ covers four C2500 items and the G358 ornament behind the Mummy.
 Check the same view after picking up an item. The guard currently
 requires all four item draws. Verify other wall fixtures separately.
 
+Compare the Golem’s G812 and G813 profiles on map 6 and follow the
+G612 swing through a natural turn. Controlled D1 checks exercise
+both G610 orientations and verify the derived graphic IDs.
+
+Follow map 9 Skeleton group 126 through a natural turn and attack.
+Compare the G830–837 silhouettes at D2 and D3, especially the rear
+heel and the shield rim. The controlled PC34 checks cover D1 poses
+and selection of the derived images.
+
+Check Animated Armour’s G646 during a live attack on map 11. Group
+20 turned through G645, mirrored G644 and G643 on approach, but no
+G646 appeared in 180 sampled frames. The controlled test covers
+the strike. Compare the derived D2 and D3 silhouettes separately.
+
 Verify the Trolin’s G638 strike in live combat and compare its G864
-far profile with the original. The motion between source frames and
-the blue and violet skin pattern are artistic interpretations.
+far profile with the original. Map 2 tests control the G637 turn and
+G638 cue. Check the trailing heel and the gap between the face and
+club as an active group turns through the two G636 profiles.
 
 Compare the Vexirk’s hood, hand motion and sparks at distance and
 check the G630 robe under other light levels. Map 8 LIGHT0 single

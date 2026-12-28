@@ -939,21 +939,27 @@ int dm1_modern_source_creature_from_pc34_rect(
  return 1;
 }
 
-void dm1_modern_fit_materializer_rear(Dm1ModernPrimitive *p,int partyFacing,
+void dm1_modern_fit_materializer(Dm1ModernPrimitive *p,int partyFacing,
  int depthIndex,int graphicsId,int mirrored,int width,int height){
- /* PC34 G649 has 58 opaque samples in x=24..38, y=3..15.
-  * Retain the full source rectangle for visibility and ownership. */
+ /* ReDMCSB DUNVIEW.C G0219:1646 and F0115:5321-5344. G648
+  * and G649 progressively lose the coils. Keep the full source
+  * rectangle for visibility and ownership in both dissolving views. */
  if(!p||p->kind!=DM1_MODERN_CREATURE||!p->sourceCreatureMesh||
     p->sourceCreatureType!=19||partyFacing<0||partyFacing>3||
-    p->sourceCreatureFacing!=partyFacing||depthIndex!=0||graphicsId!=649||
-    mirrored||width!=64||height!=84||p->sourceMaterializerCoreOnly)return;
+    depthIndex!=0||width!=64||height!=84||p->sourceMaterializerForm)return;
+ if(graphicsId==648 && p->sourceCreatureFacing==((partyFacing+(mirrored?1:3))&3)){
+  p->sourceMaterializerForm=DM1_MATERIALIZER_SPARKS;
+  return;
+ }
+ /* G649 has 58 opaque samples in x=24..38, y=3..15. */
+ if(p->sourceCreatureFacing!=partyFacing||graphicsId!=649||mirrored)return;
  static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
  p->previousX=p->x-=rightX[partyFacing]*p->width*(0.5f/64.0f);
  p->previousZ=p->z-=rightZ[partyFacing]*p->width*(0.5f/64.0f);
  p->previousY=p->y+=p->height*(32.5f/84.0f);
  p->width*=15.0f/64.0f;
  p->height*=13.0f/84.0f;
- p->sourceMaterializerCoreOnly=1;
+ p->sourceMaterializerForm=DM1_MATERIALIZER_CORE;
 }
 
 void dm1_modern_fit_water_elemental(Dm1ModernPrimitive *p,float sourceDepth){
@@ -1523,12 +1529,18 @@ static float screamer_detail(float u,float v,int bark,float strike,float *dx,flo
 static float trolin_detail(float u,float v,float *dx,float *dy){
  float a=1.77f*u+2.6f*sinf(6.0f*v+0.36f*u);
  float b=47.0f*v+1.4f*sinf(0.9f*u-19.0f*v);
+ /* Stagger fine pebbles along the folds. Keep the raised centre
+  * smooth and darken the valleys between adjacent patches. */
  float sa=sinf(a),cb=cosf(b);
- *dx=0.15f*cosf(a)*cb;*dy=-0.15f*sa*sinf(b);
- return 0.23f*sa*cb+0.10f*sinf(2.0f*a+b);
+ float row=30.0f*v+0.21f*sa,col=1.61f*u+0.41f*floorf(row)+0.23f*cb;
+ float x=col-floorf(col)-0.5f,y=row-floorf(row)-0.5f;
+ float patch=fmaxf(0.0f,1.0f-4.0f*(x*x+y*y));
+ *dx=0.16f*cosf(a)*cb-0.85f*x*patch;
+ *dy=-0.16f*sa*sinf(b)-0.85f*y*patch;
+ return 0.26f*sa*cb+0.11f*sinf(2.0f*a+b)+0.28f*(patch*patch-0.26f);
 }
 
-/* G584–587 and G653–656. Follow the shell coordinates with shallow
+/* G584–587, G600–602 and G653–656. Follow the shell coordinates with shallow
  * ridges. Stagger the small pits so they do not form straight rows. */
 static float chitin_detail(float u,float v,float *dx,float *dy){
  float a=u+17.0f*v,b=0.85f*u-20.0f*v;
@@ -1754,9 +1766,6 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     if(p->kind==DM1_MODERN_CREATURE && p->sourceCreatureType==2)
      dm1_giggler_arm(asset->rest->vertices+mesh->indices[i+k],camera,corners[k].world[0],
                      corners[k].world[1],corners[k].world[2],corners[k].normal,corners[k].color);
-    if(p->kind==DM1_MODERN_CREATURE && p->sourceCreatureType==5)
-     dm1_ruster_rim(mesh->indices[i+k],camera,corners[k].world[0],corners[k].world[1],
-                    corners[k].world[2],corners[k].normal,corners[k].color);
     corners[k].u=surface->u;corners[k].v=surface->v;
     corners[k].roughness=surface->roughness;corners[k].metallic=surface->metallic;
    }
@@ -1768,6 +1777,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   float au=a->u,bu=b->u,cu=c->u;
   int chitin=!p->sourceItemMesh&&p->kind==DM1_MODERN_CREATURE&&
              (dm1_modern_scorpion_shell(p->sourceCreatureType,mesh->indices[i])||
+              dm1_modern_ruster_chitin(p->sourceCreatureType,mesh->indices[i])||
               (p->sourceCreatureType==21&&mesh->vertices[mesh->indices[i]].material==0));
   int bone=!p->sourceItemMesh&&p->sourceCreatureType==12&&
            mesh->vertices[mesh->indices[i]].material==0;
@@ -1797,7 +1807,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
              mesh->vertices[mesh->indices[i]].material==0;
   int mail=p->sourceItemMesh&&p->sourceItemType==THING_TYPE_ARMOUR&&
            dm1_modern_mail_surface(p->sourceItemSubtype,mesh->vertices[mesh->indices[i]].material);
-  int robe=!p->sourceItemMesh&&p->sourceCreatureType==14&&
+  int robe=!p->sourceItemMesh&&(p->sourceCreatureType==14||p->sourceCreatureType==25||p->sourceCreatureType==26)&&
            mesh->vertices[mesh->indices[i]].material==0;
   int silk=p->sourceItemMesh && p->materialId==13 && p->sourceItemType==THING_TYPE_ARMOUR &&
            p->sourceItemSubtype==10;
@@ -1863,6 +1873,9 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
    mat.metallic=wa*a->metallic+wb*b->metallic+wc*c->metallic;
    float u=(wa*au+wb*bu+wc*cu)*8.0f;
    float v=(wa*a->v+wb*b->v+wc*c->v)*8.0f;
+   if(scales&&p->sourceCreatureType==13&&mesh->indices[i]<DM1_MODERN_COUATL_COIL){
+    u*=DM1_MODERN_COUATL_UV_GAIN;v*=DM1_MODERN_COUATL_UV_GAIN;
+   }
    if(mapped){
     float factor=creature_contrast(contrast,DM1_MODERN_CREATURE_ATLAS_SIZE,u*0.125f,v*0.125f);
     if(p->sourceCreatureType==10){

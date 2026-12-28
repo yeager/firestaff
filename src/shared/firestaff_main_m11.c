@@ -202,7 +202,7 @@ static int parse_ui_language(const char* value, int* out_index) {
     return 0;
 }
 
-static int parse_window_dimension(const char* value, int* out_dimension) {
+static int parse_window_dimension(const char* value, int maximum, int* out_dimension) {
     const char* cursor;
     char* end = NULL;
     long parsed;
@@ -211,7 +211,7 @@ static int parse_window_dimension(const char* value, int* out_dimension) {
         if (*cursor < '0' || *cursor > '9') return 0;
     }
     parsed = strtol(value, &end, 10);
-    if (end == value || *end != '\0' || parsed < 1 || parsed > 4096) {
+    if (end == value || *end != '\0' || parsed < 1 || parsed > maximum) {
         return 0;
     }
     *out_dimension = (int)parsed;
@@ -958,9 +958,10 @@ int main(int argc, char** argv) {
         }
         if (strcmp(a, "--width") == 0) {
             if (i + 1 >= argc ||
-                !parse_window_dimension(argv[++i], &opts.windowWidth)) {
+                !parse_window_dimension(argv[++i], M11_MAX_WINDOW_WIDTH, &opts.windowWidth)) {
                 fprintf(stderr,
-                        "firestaff: --width must be an integer from 1 through 4096\n");
+                        "firestaff: --width must be an integer from 1 through %d\n",
+                        M11_MAX_WINDOW_WIDTH);
                 return 2;
             }
             /* An explicit size describes a windowed presentation.  The
@@ -971,9 +972,10 @@ int main(int argc, char** argv) {
         }
         if (strcmp(a, "--height") == 0) {
             if (i + 1 >= argc ||
-                !parse_window_dimension(argv[++i], &opts.windowHeight)) {
+                !parse_window_dimension(argv[++i], M11_MAX_WINDOW_HEIGHT, &opts.windowHeight)) {
                 fprintf(stderr,
-                        "firestaff: --height must be an integer from 1 through 4096\n");
+                        "firestaff: --height must be an integer from 1 through %d\n",
+                        M11_MAX_WINDOW_HEIGHT);
                 return 2;
             }
             opts.windowModeOverride = M11_WINDOW_MODE_WINDOWED;

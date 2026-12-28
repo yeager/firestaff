@@ -2,7 +2,7 @@
 # G665-G668. Only the swept brows and cheek ridges break the head
 # outline. Reuse the study's skull, lower jaw, teeth and broad feet.
 #closed
-#lod omit 0 wing|sail|frill|great horn|shoulder spur|snout scale|tail|crown prong|chin spur|knuckle|spinal crest|inner flame|throat shield|vambrace|nostril rim|nasal ridge [456]|hindfoot talon|shoulder shield
+#lod omit 0 wing|sail|frill|great horn|shoulder spur|tail|crown prong|chin spur|knuckle|spinal crest|inner flame|nasal ridge [456]
 #lod dark_socket 158 eye socket|nostril
 #lod light_eye 124 eye
 #lod dark_left 36 left slit
@@ -14,34 +14,46 @@
 #lod body_jaw 256 lower jaw
 #lod body_skull 632 maxilla
 #lod body_brow 372 brow|cheekbone|nasal ridge
-#lod body_neck 214 bent neck
-#lod body_chest 386 haunches and rib cage
-#lod body_left_arm 308 left (upper arm|forearm)
-#lod body_right_arm 308 right (upper arm|forearm)
+#lod body_neck 302 bent neck
+#lod body_chest 500 haunches and rib cage
+#lod body_left_arm 380 left (upper arm|forearm)
+#lod body_right_arm 380 right (upper arm|forearm)
 #lod accent_left 128 left forefoot talon
 #lod accent_right 128 right forefoot talon
 #lod body_left_foot 188 left forefoot
 #lod body_right_foot 188 right forefoot
-#lod body_hind 696 .*
+#lod body_snout 330 nostril rim|snout scale
+#lod body_shield_left 198 left shoulder shield
+#lod body_shield_right 198 right shoulder shield
+#lod body_plates_left 168 left vambrace
+#lod body_plates_right 168 right vambrace
+#lod accent_hind 184 hindfoot talon
+#lod body_gorget 248 throat shield
+#lod body_hind 895 .*
 
 def crouch(k) = k | scale(0.54,0.445,0.42)
 # Reopen the study's Skull and Jaw hinge pivots in local space.
 def local(k) = k | rot(0,0,-12.089,origin=(0,-1.564,2.27))
-def face(k) = crouch(k | scale(1.24,0.924,0.952) | rot(-6-16*hit,9-10*hit,15+2*s-15*hit,origin=(0,-1.564,2.27)) | move(0,-0.106-0.046*hit,-0.553+0.111*hit+0.022*s))
+def face(k) = crouch(k | scale(1.33,0.92+0.045*hit,0.955) | rot(-10-12*hit,8-9*hit,9+2*s-9*hit,origin=(0,-1.564,2.27)) | move(0,-0.106-0.046*hit,-0.63+0.188*hit+0.022*s))
 def head(k) = face(local(k))
-def lower(k) = face(k | move(0,2.104,-1.984) | scale(1,1.02+0.17*hit,1.01) | rot(0.5+45.5*hit,0,0) | move(0,-2.104,1.984))
+def lower(k) = face(k | move(0,2.104,-1.984) | scale(1,1.02+0.17*hit,1.01) | rot(-4+50*hit,0,0) | move(0,-2.104,1.984))
 def hinge(k) = lower(local(k))
 
 # Keep the tongue first for the native damp charcoal finish.
 dark_tongue = lower(local(load("@dark_tongue.obj")) | move(0,2.64,-1.72) | scale(1.1,1+0.24*hit,1.1) | rot(6*hit,0,0) | move(0,-2.58-0.088*hit,1.707+0.046*hit))
-body_chest = crouch(load("@body_chest.obj") | scale(1.13,1,1.065+0.026*s))
-body_hind = crouch(load("@body_hind.obj"))
-body_neck = crouch(load("@body_neck.obj") | scale(1.12,1,0.862+0.082*hit))
+body_chest = crouch(load("@body_chest.obj") | scale(1.44,1.20,1.06+0.026*s))
+body_gorget = crouch(load("@body_gorget.obj") | scale(1.35,1.06,0.889+0.063*hit))
+# Fold the hocks against the ribs and match the splayed rear stance.
+def hind(k) = crouch(k | scale(1.056,1.31,1.237))
+body_hind = hind(load("@body_hind.obj"))
+accent_hind = hind(load("@accent_hind.obj"))
+body_neck = crouch(load("@body_neck.obj") | scale(1.33,1.07,0.816+0.128*hit))
 
 body_skull = head(load("@body_skull.obj"))
 body_brow = head(load("@body_brow.obj"))
+body_snout = head(load("@body_snout.obj"))
 dark_socket = head(load("@dark_socket.obj"))
-def iris(k) = face(k | scale(1.117,1,1.42) | move(0,-0.042,-1.035))
+def iris(k) = face(k | scale(1.137,1.004,1.30) | move(0,-0.043,-0.75))
 light_eye = iris(local(load("@light_eye.obj")))
 def pupil(k,d) = iris(local(k) | move(-0.45*d,2.672,-2.411) | scale(2.4,2.8,1.25) | move(0.45*d,-2.669,2.411))
 dark_left = pupil(load("@dark_left.obj"),-1)
@@ -52,15 +64,27 @@ accent_lower = hinge(load("@accent_lower.obj") | move(0,0,-0.018))
 dark_throat = face(local(load("@dark_throat.obj")) | move(0,2.34,-1.87) | scale(1+0.09*hit,1.72-0.98*hit,0.762+2.078*hit) | rot(17-5*hit,0,0) | move(0,-2.669+0.491*hit,1.724-0.244*hit))
 
 # Brace the forefeet out to either side. Each talon follows its toe.
-def reach(k,d) = crouch(k | rot(0,-d*(7+4*hit),0,origin=(d*0.68,-0.753,1.75)) | scale(1.055,1,1.045) | move(0,0,-0.129))
-def foot(k,d) = crouch(k | move(-d*1.356,1.63,0) | scale(1.315,1.14,1.31) | rot(0,0,d*(13+5*hit)) | move(d*(1.576+0.133*hit),-1.63,0))
+def reach(k,d) = crouch(k | rot(0,-d*(3+4*hit),0,origin=(d*0.68,-0.753,1.75)) | scale(1.23,1.10,0.96) | move(0,0.176,-0.023))
+def foot(k,d) = crouch(k | move(-d*1.356,1.63,0) | scale(1.39,1.12,1.27) | rot(0,0,d*(13+5*hit)) | move(d*(1.635+0.088*hit),-1.45,0))
 body_left_arm = reach(load("@body_left_arm.obj"),-1)
 body_right_arm = reach(load("@body_right_arm.obj"),1)
+# Overlapping shoulder and forearm scales rotate with each elbow.
+body_shield_left = reach(load("@body_shield_left.obj"),-1)
+body_shield_right = reach(load("@body_shield_right.obj"),1)
+body_plates_left = reach(load("@body_plates_left.obj"),-1)
+body_plates_right = reach(load("@body_plates_right.obj"),1)
 body_left_foot = foot(load("@body_left_foot.obj"),-1)
 body_right_foot = foot(load("@body_right_foot.obj"),1)
 accent_left = foot(load("@accent_left.obj"),-1)
 accent_right = foot(load("@accent_right.obj"),1)
 # The rear view loops the tail behind the shoulders, with a thin
 # free tip emerging to the right as the jaw opens in G668.
-tail = [(0,1.62,1.225),(-0.175,2.131,1.086),(-0.777,2.488,1.043),(-1.455,2.15,1.206),(-1.832,1.856,1.62),(-1.886,1.34,2.132),(-1.531+0.31*hit,1.108,2.555),(-0.93+0.622*hit,0.821,2.78),(-0.209+0.917*hit,0.587,2.85),(0.395+0.976*hit,0.536,2.84),(0.663+1.581*hit,0.071,2.392+0.539*hit)]
-body_tail = crouch(tube(spline(tail,n=2),r=[0.533,0.471,0.403,0.374,0.338,0.306,0.28,0.26,0.236,0.217,0.195,0.178,0.159,0.14,0.127,0.107,0.082,0.066,0.041,0.022,0.005],segs=10) | rot(0,0,6*s,origin=(0,1.62,1.225)))
+tail = [(0,1.44,1.32),(-0.312,2.23,1.18),(-1.122,2.690,1.107),
+    (-1.732,2.34,0.842),(-2.096,1.72,0.593),(-2.196,1.30,0.912),
+    (-2.15,1.461,1.445),(-2.011,1.732,2.04),(-1.794+0.35*hit,1.735,2.427),
+    (-0.916+0.647*hit,1.627,2.743),(0.079+1.052*hit,0.674,2.846),
+    (0.798+1.417*hit,0.184,2.665+0.328*hit)]
+body_tail = crouch(tube(spline(tail,n=2),r=[
+    0.664,0.577,0.50,0.453,0.412,0.376,0.354,0.328,0.303,0.285,
+    0.275,0.264,0.256,0.243,0.213,0.19,0.176,0.153,0.125,0.091,
+    0.062,0.034,0.005],segs=12) | rot(0,0,4*s,origin=(0,1.62,1.225)))

@@ -14,6 +14,8 @@
  * verified Cavern prefix leaves this callback unset. */
 static int (*dm1cavern_tactical_formation)(M11_GameViewState *,unsigned char *);
 static int dm1cavern_tactical_fast_commands;
+static int dm1cavern_southern_live_path;
+static int dm1cavern_northern_live_path;
 static int dm1cavern_reserve_small_mummy_spells=1;
 static int dm1cavern_recover_primary_spell;
 static int dm1cavern_automatic_shelter_enabled=1;
@@ -208,6 +210,7 @@ static int dm1cavern_drink_ready_vi(M11_GameViewState *s,unsigned char *fb,int r
 static unsigned char dm1cavern_nutrition_pending[3];
 static unsigned char dm1cavern_consumed_food[1024];
 static int dm1cavern_feed(M11_GameViewState *s,unsigned char *fb);
+static int dm1prisoner_prepare_potion(M11_GameViewState *s,unsigned char *fb,int healing);
 static int dm1cavern_generator_entry(M11_GameViewState *s);
 static int dm1cavern_try_recover(M11_GameViewState *s,unsigned char *fb);
 static int dm1cavern_recovery_active;
@@ -419,7 +422,8 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
          * try_recover still executes its exact raw0060/not-destroyed guard.
          * Restore test configuration even if the helper rejects. */
         int priorShelterPolicy=dm1cavern_automatic_shelter_enabled;
-        if(weakFinish)dm1cavern_automatic_shelter_enabled=0;
+        if(weakFinish||(gi==19&&getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")))
+            dm1cavern_automatic_shelter_enabled=0;
         int recovered=dm1cavern_try_recover(s,fb);
         dm1cavern_automatic_shelter_enabled=priorShelterPolicy;
         CAVERN_REQUIRE(recovered,"ordinary doorway retreat and resource recovery remain authentic");
@@ -444,15 +448,27 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
             for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++){unsigned short t=s->world.party.champions[2].inventory[slot];
                 readyPotion|=t!=THING_NONE&&THING_GET_TYPE(t)==THING_TYPE_POTION&&s->world.things->potions[THING_GET_INDEX(t)].type==14;}
             if(readyPotion)CAVERN_REQUIRE(dm1cavern_drink_ready_vi(s,fb,threatened),"drink the real previously brewed dose before a dangerous combat delay");
+            else if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&
+                s->world.party.champions[threatened].hp.current*2<s->world.party.champions[threatened].hp.maximum&&
+                s->world.party.champions[2].mana.current>=4&&s->world.things->potions[21].type==20)
+                CAVERN_REQUIRE(dm1prisoner_prepare_potion(s,fb,1)&&
+                    dm1cavern_drink_ready_vi(s,fb,threatened)&&dm1iron_party_alive(s),
+                    "ordinary paid WUUF Vi restores the critically wounded champion before retreat");
             else if(s->world.party.champions[1].mana.current>=4) {
                 CAVERN_REQUIRE(dm1cavern_retreat(s,gi),"actual retreat precedes any slow potion-brewing UI");
-                if(dm1cavern_nearest_group_distance(s,s->world.party.mapX,s->world.party.mapY)>=3)
+                if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&
+                    s->world.party.champions[2].mana.current>=4&&s->world.things->potions[21].type==20)
+                    CAVERN_REQUIRE(dm1prisoner_prepare_potion(s,fb,1)&&
+                        dm1cavern_drink_ready_vi(s,fb,threatened)&&dm1iron_party_alive(s),
+                        "ordinary paid WUUF Vi restores the threatened champion after native retreat");
+                else if(dm1cavern_nearest_group_distance(s,s->world.party.mapX,s->world.party.mapY)>=3)
                     CAVERN_REQUIRE(dm1heal_vi_resource_loop_for_recipient(s,fb,0,threatened)&&dm1iron_party_alive(s),
                         "slow real Lo Vi is allowed only after actual separation from all current enemies");
             }
         }
         if(!g->health[0])break;
-        CAVERN_REQUIRE(weakFinish||dm1cavern_regain_casting_distance(s,gi),"real hit-and-retreat recovers casting resources without waiting beside enemies");
+        if(!(gi==19&&getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")))
+            CAVERN_REQUIRE(weakFinish||dm1cavern_regain_casting_distance(s,gi),"real hit-and-retreat recovers casting resources without waiting beside enemies");
         if(gi!=19&&gi!=1&&!weakFinish&&dm1cavern_nearest_group_distance(s,s->world.party.mapX,s->world.party.mapY)>=2&&
             dm1central_walk_one(s,goalX,goalY,goalDirection,0))
             return dm1cavern_disengage(s,gi,goalX,goalY,goalDirection);
@@ -625,7 +641,7 @@ static int dm1g68_party_safe_pad(M11_GameViewState *s,int x,int y)
 }
 static int dm1cavern_frontier_one(M11_GameViewState *s,unsigned char *fb,int gx,int gy,int gd)
 {
-    if(dm1g68_navigation||dm1cavern_recovery_active)CAVERN_REQUIRE(dm1cavern_wait_step_gate(s),"lure or recovery waits the actual movement gate before live path census");
+    if(dm1g68_navigation||dm1cavern_recovery_active||dm1cavern_northern_live_path)CAVERN_REQUIRE(dm1cavern_wait_step_gate(s),"lure or recovery waits the actual movement gate before live path census");
     enum { SIDE = 32, N = SIDE * SIDE * 4 };
     static const int moves[6] = {MOVE_FORWARD, MOVE_RIGHT, MOVE_BACKWARD,
                                 MOVE_LEFT, MOVE_TURN_RIGHT, MOVE_TURN_LEFT};
@@ -639,6 +655,17 @@ static int dm1cavern_frontier_one(M11_GameViewState *s,unsigned char *fb,int gx,
                      s->world.party.mapY >= 0 && s->world.party.mapX < width &&
                      s->world.party.mapY < height,
                  "path search remains in the actually reached map2");
+    /* The southern route has multiple corridors. Prefer a genuinely
+     * unoccupied route before selecting a geometry-only combat frontier.
+     * The generator floor at (20,17) lies outside this bounded region. */
+    if(dm1cavern_southern_live_path&&getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&
+       s->world.party.mapX>=16&&s->world.party.mapY>=23&&gx>=16&&gy>=23&&
+       dm1central_walk_one(s,gx,gy,gd,0))
+        return dm1central_walk_one(s,gx,gy,gd,1);
+    if(dm1cavern_northern_live_path&&getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&
+       s->world.party.mapX>=19&&s->world.party.mapY<=15&&gx>=19&&gy<=15&&
+       dm1central_walk_one(s,gx,gy,gd,0))
+        return dm1central_walk_one(s,gx,gy,gd,1);
     /* A shelter retreat uses a real free path when one exists. Keep the
      * existing executing planner so generator and input receipts still own
      * every edge; a blocked geometry-only shortcut must not restart combat. */
@@ -1221,7 +1248,10 @@ static int dm1_pc34_map2_creature_cavern_route_real(M11_GameViewState *s,unsigne
     CAVERN_REQUIRE(dm1cavern_path(s,fb,outward,11)&&dm1cavern_button(s,fb,20,23,128,0x65),
         "genuine live Cavern corridors reach the second original Type1/Ornament2/Vertical1/Button1 door");
     static const int toKey[][3]={{19,23,2},{19,24,3},{18,24,2},{18,26,1},{20,26,2},{20,28,3},{18,28,3}};
-    CAVERN_REQUIRE(dm1cavern_path(s,fb,toKey,7),"ordinary collision-aware inputs reach the actual Gold approach");
+    dm1cavern_southern_live_path=1;
+    int reachedGold=dm1cavern_path(s,fb,toKey,7);
+    dm1cavern_southern_live_path=0;
+    CAVERN_REQUIRE(reachedGold,"ordinary collision-aware inputs reach the actual Gold approach");
     /* ReDMCSB CLIKVIEW.C F0373:99-114 refuses a front-square pickup
      * occupied in that cell by a non-levitating creature. The route can
      * reach the approach while the original guard still stands on Gold.

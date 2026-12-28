@@ -36,6 +36,9 @@ static void force_dm1_available(M12_StartupMenuState* state) {
     state->assetStatus.versions[0][0].label = "PC 3.4 English";
     state->assetStatus.versions[0][0].shortLabel = "PC 3.4 EN";
     state->assetStatus.versions[0][0].matched = 1;
+    /* Model a scanner match for the supported PC34 graphics. */
+    strcpy(state->assetStatus.versions[0][0].matchedMd5,
+           "fa6b1aa29e191418713bf2cda93d962e");
     state->gameOptions[0].versionIndex = 0;
     state->settings.rendererBackendIndex = M12_RENDERER_BACKEND_SOFTWARE;
     state->activatedIndex = 0;
@@ -63,7 +66,8 @@ static int write_fake_quicksave(const char* path) {
 }
 
 int main(void) {
-    char tmpTemplate[] = "/tmp/firestaff-dm1-v2-launch-XXXXXX";
+    char tmpTemplate[] = "firestaff-dm1-v2-launch-XXXXXX";
+    char configPath[128];
     char savePath[512];
     M12_StartupMenuState menu;
     M12_StartupMenuState reloaded;
@@ -77,10 +81,12 @@ int main(void) {
         perror("mkdtemp");
         return 1;
     }
-    m12_test_setenv("HOME", tmpTemplate);
+    snprintf(configPath, sizeof(configPath), "%s/startup-menu.toml", tmpTemplate);
+    CHECK(m12_test_setenv("FIRESTAFF_CONFIG_PATH", configPath) == 0);
+    CHECK(m12_test_setenv("HOME", tmpTemplate) == 0);
     M12_Config_SetLastSavePath("");
 
-    M12_StartupMenu_InitWithDataDir(&menu, "/tmp/firestaff-test-no-assets", NULL);
+    M12_StartupMenu_InitWithDataDir(&menu, tmpTemplate, NULL);
     force_dm1_available(&menu);
 
     /* Phase 1 launch-smoke source anchors:
@@ -104,7 +110,7 @@ int main(void) {
     CHECK(intent.savePath == NULL);
 
     M12_StartupMenu_SaveConfig(&menu);
-    M12_StartupMenu_InitWithDataDir(&reloaded, "/tmp/firestaff-test-no-assets", NULL);
+    M12_StartupMenu_InitWithDataDir(&reloaded, tmpTemplate, NULL);
     force_dm1_available(&reloaded);
     CHECK(reloaded.settings.graphicsIndex == M12_PRESENTATION_V21_UPSCALED);
     CHECK(reloaded.gameOptions[0].resolution == M12_RES_3840x2160);
@@ -118,7 +124,8 @@ int main(void) {
     snprintf(savePath, sizeof(savePath), "%s/firestaff-dm1-quicksave.sav", tmpTemplate);
     CHECK(write_fake_quicksave(savePath));
     M12_Config_SetLastSavePath(savePath);
-    M12_StartupMenu_InitWithDataDir(&reloaded, "/tmp/firestaff-test-no-assets", NULL);
+    M12_StartupMenu_Destroy(&reloaded);
+    M12_StartupMenu_InitWithDataDir(&reloaded, tmpTemplate, NULL);
     force_dm1_available(&reloaded);
     CHECK(reloaded.quickResumeAvailable == 1);
     CHECK(strcmp(reloaded.quickResumeSavePath, savePath) == 0);
@@ -147,7 +154,8 @@ int main(void) {
     CHECK(intent.resolutionHeight == 2160);
 
     M12_StartupMenu_SaveConfig(&menu);
-    M12_StartupMenu_InitWithDataDir(&reloaded, "/tmp/firestaff-test-no-assets", NULL);
+    M12_StartupMenu_Destroy(&reloaded);
+    M12_StartupMenu_InitWithDataDir(&reloaded, tmpTemplate, NULL);
     force_dm1_available(&reloaded);
     intent = M12_StartupMenu_GetLaunchIntent(&reloaded);
     CHECK(intent.valid == 1);
@@ -163,23 +171,27 @@ int main(void) {
     CHECK(intent.resolutionWidth == 640);
     CHECK(intent.resolutionHeight == 400);
 
+    /* Original keeps native source pixels and the selected host size. */
     menu.settings.graphicsIndex = M12_PRESENTATION_V1_ORIGINAL;
     menu.gameOptions[0].presentationModeIndex = M12_PRESENTATION_V1_ORIGINAL;
     menu.gameOptions[0].resolution = M12_RES_3840x2160;
     intent = M12_StartupMenu_GetLaunchIntent(&menu);
     CHECK(intent.valid == 1);
-    CHECK(intent.options.resolution == M12_RES_320x200);
-    CHECK(intent.resolutionWidth == 320);
-    CHECK(intent.resolutionHeight == 200);
+    CHECK(intent.presentationMode == M12_PRESENTATION_V1_ORIGINAL);
+    CHECK(intent.options.resolution == M12_RES_3840x2160);
+    CHECK(intent.resolutionWidth == 3840);
+    CHECK(intent.resolutionHeight == 2160);
 
     M12_StartupMenu_SaveConfig(&menu);
-    M12_StartupMenu_InitWithDataDir(&reloaded, "/tmp/firestaff-test-no-assets", NULL);
+    M12_StartupMenu_Destroy(&reloaded);
+    M12_StartupMenu_InitWithDataDir(&reloaded, tmpTemplate, NULL);
     force_dm1_available(&reloaded);
     intent = M12_StartupMenu_GetLaunchIntent(&reloaded);
     CHECK(intent.valid == 1);
-    CHECK(intent.options.resolution == M12_RES_320x200);
-    CHECK(intent.resolutionWidth == 320);
-    CHECK(intent.resolutionHeight == 200);
+    CHECK(intent.presentationMode == M12_PRESENTATION_V1_ORIGINAL);
+    CHECK(intent.options.resolution == M12_RES_3840x2160);
+    CHECK(intent.resolutionWidth == 3840);
+    CHECK(intent.resolutionHeight == 2160);
 
     menu.settings.graphicsIndex = M12_PRESENTATION_V21_UPSCALED;
     menu.gameOptions[0].presentationModeIndex = M12_PRESENTATION_V21_UPSCALED;
@@ -227,7 +239,8 @@ int main(void) {
     menu.gameOptions[0].presentationModeIndex = M12_PRESENTATION_V22_MODERN;
     menu.gameOptions[0].resolution = M12_RES_2560x1440;
     M12_StartupMenu_SaveConfig(&menu);
-    M12_StartupMenu_InitWithDataDir(&reloaded, "/tmp/firestaff-test-no-assets", NULL);
+    M12_StartupMenu_Destroy(&reloaded);
+    M12_StartupMenu_InitWithDataDir(&reloaded, tmpTemplate, NULL);
     force_dm1_available(&reloaded);
     CHECK(reloaded.settings.graphicsIndex == M12_PRESENTATION_V22_MODERN);
     CHECK(reloaded.gameOptions[0].resolution == M12_RES_2560x1440);
@@ -253,6 +266,50 @@ int main(void) {
     CHECK(intent.resolutionWidth == 3200);
     CHECK(intent.resolutionHeight == 2000);
 
+    /* The menu saves on each arrow. Keep the 4K row at its historical
+     * index and preserve CSB's independent per-game setting. */
+    static const int wide[][3] = {
+        {M12_RES_3840x1080, 3840, 1080},
+        {M12_RES_5120x1440, 5120, 1440},
+        {M12_RES_7680x2160, 7680, 2160}
+    };
+    CHECK(M12_RES_3840x2160 == 9);
+    menu.view = M12_MENU_VIEW_GAME_OPTIONS;
+    menu.gameCardFlowStage = 2;
+    menu.gameOptSelectedRow = M12_GAME_OPT_ROW_RESOLUTION;
+    menu.gameOptions[0].resolution = M12_RES_3840x2160;
+    menu.gameOptions[0].aspectRatio = M12_ASPECT_32_9;
+    menu.gameOptions[M12_GAME_SELECT_CSB].resolution = M12_RES_1920x1080;
+    for (size_t i = 0; i < sizeof(wide) / sizeof(wide[0]); ++i) {
+        M12_StartupMenu_HandleInput(&menu, M12_MENU_INPUT_RIGHT);
+        CHECK(menu.gameOptions[0].resolution == wide[i][0]);
+        M12_StartupMenu_Destroy(&reloaded);
+        M12_StartupMenu_InitWithDataDir(&reloaded, tmpTemplate, NULL);
+        force_dm1_available(&reloaded);
+        CHECK(reloaded.gameOptions[M12_GAME_SELECT_CSB].resolution == M12_RES_1920x1080);
+        intent = M12_StartupMenu_GetLaunchIntent(&reloaded);
+        CHECK(intent.valid && intent.presentationMode == M12_PRESENTATION_V22_MODERN);
+        CHECK(intent.options.aspectRatio == M12_ASPECT_32_9);
+        CHECK(intent.options.resolution == wide[i][0]);
+        CHECK(intent.resolutionWidth == wide[i][1]);
+        CHECK(intent.resolutionHeight == wide[i][2]);
+    }
+    M12_StartupMenu_HandleInput(&menu, M12_MENU_INPUT_RIGHT);
+    CHECK(menu.gameOptions[0].resolution == M12_RES_320x200);
+    M12_StartupMenu_HandleInput(&menu, M12_MENU_INPUT_LEFT);
+    CHECK(menu.gameOptions[0].resolution == M12_RES_7680x2160);
+
+    M12_StartupMenu_Destroy(&reloaded);
+    M12_StartupMenu_Destroy(&menu);
+    remove(savePath);
+    remove(configPath);
+    snprintf(savePath, sizeof(savePath), "%s/.firestaff/cache/asset_scan_cache_v2.dat", tmpTemplate);
+    remove(savePath);
+    snprintf(savePath, sizeof(savePath), "%s/.firestaff/cache", tmpTemplate);
+    rmdir(savePath);
+    snprintf(savePath, sizeof(savePath), "%s/.firestaff", tmpTemplate);
+    rmdir(savePath);
+    rmdir(tmpTemplate);
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

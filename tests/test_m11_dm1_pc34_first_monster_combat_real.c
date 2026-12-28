@@ -2630,7 +2630,8 @@ static int probe_legal_mummy_retreat(M11_GameViewState* state,
                 receipt.sourceMapY == 1 && receipt.graphicsId == 613 &&
                 receipt.destinationX == 47 && receipt.destinationY == 62 &&
                 width == 64u && height == 82u && !receipt.mirrored &&
-                receipt.paletteChecksum == 0x91b980b6u &&
+                /* F0115 D1 copies all sixteen source indices directly. */
+                receipt.paletteChecksum == 0xc8fff215u &&
                 opaque == 1880u && postMatch == opaque &&
                 postFinalMatch == 970u && matching == postFinalMatch &&
                 mismatchBank16 == 910u && mismatchOtherBank == 0u &&

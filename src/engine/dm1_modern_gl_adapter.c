@@ -208,14 +208,17 @@ int dm1_modern_gl_adapter_lateral(void *user,const Dm1ModernScene *scene,
  Dm1ModernPostFx post={0};
  Dm1ModernFrame frame={0};
  int ok;
- if(!adapter||!scene||!camera||!rgba||width<1||width>8544||
-    height<1||height>2400)return 0;
+ if(!adapter||adapter->unavailable||!scene||!camera||!rgba||
+    width<1||width>712*DM1_LATERAL_GPU_MAX_SCALE||
+    height<1||height>200*DM1_LATERAL_GPU_MAX_SCALE)return 0;
+ if((height>200*DM1_LATERAL_CPU_MAX_SCALE||width>712*DM1_LATERAL_CPU_MAX_SCALE) &&
+    (height%200||width!=712*(height/200)))return 0;
  frame.width=width;frame.height=height;
  ok=dm1_modern_gl_adapter_render(adapter,scene,camera,revision,&frame)&&
     dm1_modern_gl_adapter_present(adapter,scene,camera,rgba,width*4,
                                    exposure,&post,0.0f,1);
- /* A large target can exceed device limits. Permit the bounded fallback
-  * to create a smaller context after an allocation failure. */
- if(!ok && adapter->unavailable)dm1_modern_gl_adapter_destroy(adapter);
+ /* Release an oversized target before retrying the smaller renderer. */
+ if(!ok && height>200*DM1_LATERAL_CPU_MAX_SCALE)
+    dm1_modern_gl_adapter_destroy(adapter);
  return ok;
 }

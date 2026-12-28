@@ -175,7 +175,7 @@ static int dm1stairs_mummies(M11_GameViewState *s,unsigned char *fb,int index,in
         /* Undertrained Fire casters can spend mana and time without producing
          * a projectile. Use the equipped Katana in the normal-resource run. */
         int caster=getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")?
-            ((index==9||(index==8&&dm1stairs_time_trip_combat))&&
+            ((index==9||index==8)&&
                 s->world.party.champions[0].mana.current>=13&&
                 M11_GameView_GetSkillLevel(s,0,16)>=3&&!s->actionDisabledTicks[0]?0:-1):
             s->world.party.champions[0].mana.current>=13&&!s->actionDisabledTicks[0]?0:

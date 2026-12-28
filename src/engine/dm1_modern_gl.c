@@ -447,7 +447,7 @@ static const char fragment_shader[]=
  "   return uv-delta*(i>0?(float(i-1)+t)/8.0:0.0);}previousGap=gap;}\n"
  " return uv;}\n"
  /* GLSL atan(0,0) is undefined. Choose the central longitude for
-  * vertical directions, including flat facets of the G620 Skeleton. */
+  * vertical directions, including flat faces on creature meshes. */
  "float longitude(vec2 d){if(all(equal(d,vec2(0))))return 0.5;\n"
  " return atan(d.y,d.x)/6.2831853+0.5;}\n"
  "float canopyCell(ivec2 cell){int index=cell.y*32+cell.x;\n"
@@ -649,8 +649,12 @@ static const char fragment_shader[]=
  "  }else if(streaks){\n"
  "   float u=vUv.x,w=vUv.y;\n"
  "    float a=1.77*u+2.6*sin(6.0*w+0.36*u),b=47.0*w+1.4*sin(0.9*u-19.0*w);\n"
- "    float sa=sin(a),cb=cos(b);dx=0.15*cos(a)*cb;dy=-0.15*sa*sin(b);\n"
- "    surfaceVariation=0.23*sa*cb+0.10*sin(2.0*a+b);}\n"
+ "    float sa=sin(a),cb=cos(b);\n"
+ "    float row=30.0*w+0.21*sa,col=1.61*u+0.41*floor(row)+0.23*cb;\n"
+ "    float x=fract(col)-0.5,y=fract(row)-0.5;\n"
+ "    float pebble=max(0.0,1.0-4.0*(x*x+y*y));\n"
+ "    dx=0.16*cos(a)*cb-0.85*x*pebble;dy=-0.16*sa*sin(b)-0.85*y*pebble;\n"
+ "    surfaceVariation=0.26*sa*cb+0.11*sin(2.0*a+b)+0.28*(pebble*pebble-0.26);}\n"
  "  else if(!tree){\n"
  "   vec2 q=vUv*12.0,stepUv=vec2(1.0/64.0,0);\n"
  "   dx=texture(meshDetailMap,q+stepUv).a-texture(meshDetailMap,q-stepUv).a;\n"
@@ -2133,7 +2137,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
   /* -2 uses mesh color, -3 through -6 select RGBA atlas contrast,
    * -7 uses stone grain in the built-in wall roughness map, and
    * -8 reads Dragon scales, -9 and -10 select Screamer foliage and bark,
-   * -11 reads Couatl scales, -12.75 silk, -13 selects cloth, -13.25 Vexirk wool, -14 Trolin skin,
+   * -11 reads Couatl scales, -12.75 silk, -13 selects cloth, -13.25 robe wool, -14 Trolin skin,
    * -15 chitin, -16 Demon hide, -17 Magenta Worm hide, -18 Wasp eyes,
    * -19 Skeleton bone, -20 Water Elemental currents and -21 fluted steel. */
   v.tint=p->sourceItemMesh?-2.0f:p->sourceCreatureType==10?-3.0f:
@@ -2141,12 +2145,14 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
          p->sourceCreatureType==6&&point->material!=3?
           (point->material==0?-10.0f:-9.0f+0.25f*fminf(1.0f,fmaxf(0.0f,p->creatureAttack))):
          p->sourceCreatureType==12&&point->material==0?-19.0f:
-         p->sourceCreatureType==14&&point->material==0?-13.25f:
+         (p->sourceCreatureType==14||p->sourceCreatureType==25||p->sourceCreatureType==26)&&point->material==0?-13.25f:
          p->sourceCreatureType==15&&i<DM1_MODERN_WORM_HIDE_VERTICES?-17.0f:
          dm1_modern_wasp_eye(p->sourceCreatureType,i)?-18.0f:
          p->sourceCreatureType==16&&point->material==0?-14.0f:
          (p->sourceCreatureType==21&&point->material==0)||
-         (p->kind==DM1_MODERN_CREATURE&&dm1_modern_scorpion_shell(p->sourceCreatureType,i))?-15.0f:
+         (p->kind==DM1_MODERN_CREATURE&&
+          (dm1_modern_scorpion_shell(p->sourceCreatureType,i)||
+           dm1_modern_ruster_chitin(p->sourceCreatureType,i)))?-15.0f:
          dm1_modern_fluted_plate(p->sourceCreatureType,i)?-21.0f:
          p->sourceCreatureType==20&&point->material<3?-20.0f:
          p->sourceCreatureType==22&&point->material==0?-16.0f:
@@ -2210,8 +2216,6 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
     if(p->kind==DM1_MODERN_CREATURE && p->sourceCreatureType==2)
      dm1_giggler_arm(asset->rest->vertices+index,camera,triangle[k].x,triangle[k].y,
                      triangle[k].z,normal,color);
-    if(p->kind==DM1_MODERN_CREATURE && p->sourceCreatureType==5)
-     dm1_ruster_rim(index,camera,triangle[k].x,triangle[k].y,triangle[k].z,normal,color);
     triangle[k].r=color[0];triangle[k].g=color[1];triangle[k].b=color[2];
     triangle[k].u=surface->u;triangle[k].v=surface->v;
     triangle[k].roughness=surface->roughness;triangle[k].metallic=surface->metallic;
@@ -2238,6 +2242,10 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
    if(!asset&&triangle[k].tint!=-14.0f&&triangle[k].tint!=-15.0f&&
       triangle[k].tint!=-19.0f&&triangle[k].tint!=-20.0f&&
       hi-lo>0.5f&&triangle[k].u<0.5f)triangle[k].u+=1.0f;
+   if(triangle[k].tint==-11.0f&&mesh->indices[i]<DM1_MODERN_COUATL_COIL){
+    triangle[k].u*=DM1_MODERN_COUATL_UV_GAIN;
+    triangle[k].v*=DM1_MODERN_COUATL_UV_GAIN;
+   }
    list->data[list->count++]=triangle[k];
   }
  }

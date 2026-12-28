@@ -217,14 +217,12 @@ The private G600-guided Tripo export has SHA-256
 `7cdc16529ad1a5f2c891860cb93de1b2b133b75ba40f1a09723da58a249a3cf7`.
 Its 4,490 triangles include a fused ground shadow and 18 open edges.
 The G601 profile shows a much longer body than the single-view study.
-The importer selects 403 raised carapace samples and transfers their depth,
-UVs, color, roughness and metallic values to the curved Bob shell and
-armor plates. Bob forms nine staggered rows of ten overlapping scales,
-a low brow over the eyes and a second ridge along the forked tail.
-The importer measures height from Bob's tilted shell to distinguish the
-silver crests from cyan rims and the darker seams below. The finished mesh
-uses Bob topology throughout. The importer and runtime recalculate normals
-on the plated surface as it moves.
+The importer transfers relief and surface variation from 403 raised
+carapace samples onto Bob's nine staggered rows of ten closed plates.
+Each plate has an ochre crown with a pale rim. The shell, legs and tail
+share the Scorpion and Oitu chitin shader. An oblique projection in the
+rest pose keeps the pits and ridges on their own plates during a stride.
+The importer and runtime recalculate normals on the moving surface.
 
 ```sh
 python3 tools/import_dm1_tripo_glb.py "$RUSTER_GLB" \
@@ -236,19 +234,29 @@ Bob 1.3.1 evaluates `assets-v2/creatures/modern3d/bob/details/05-ruster.pipe`
 at rest and at both gait extremes. Each step raises three alternating
 feet, moving both hooked claws on each foot with their legs and swaying
 the green feelers and blue fork. G600 repeats on attack, so the existing forward lunge remains.
-The front and rear frames measure 48 by 49 pixels and the profile 80 by
-49. Both renderers use their shared height to preserve the long body.
+ReDMCSB `DUNVIEW.C` G0219:1632 and F0115:5321–5331 select the
+48 by 49 front and rear images or the 80 by 49 profile. G601 faces right
+before reflection. Its D2 and D3 derivatives are 795 and 794. The fork
+appears on the left in both G600 and G602, so the rear pose reflects
+the whole asymmetrical stance. D1 placement compensates for the nearer
+feet projecting below the reference frame.
 
-Bob reports 162 closed components, 3,048 vertices and 5,448 triangles
-at rest, at both stride extremes and on attack. The mottling on the
-sides and back reuses the frontal sample patch. Fine texture and the
-individual joints are interpretations of G600 through G602.
+Map 8 group 0x104c viewed from (23,11) facing north gives these D1 counts
+under dungeon palette 0. The projected pixels use the original indices
+directly. The previous cyan edging came from remapping index 9 to 4.
 
-On map 8, G600 maps all 455 samples of index 9 to cyan (4).
-G600–602 show the color along the rust legs and tail. Modern estimates
-the edge from the angle between the camera ray and the posed Bob normal.
-The knee plates and spurs keep the sampled relief and use a rust center.
-The gold claws, blue fork and overlapping back scales retain their colors.
+| PC34 image | Ochre (9, #614100) | Cyan (4, #00dbdb) |
+| --- | ---: | ---: |
+| G600 front | 455 | 11 |
+| G601 profile | 546 | 12 |
+| G602 rear | 509 | 11 |
+
+The blue fork has cyan tips. The legs, knee plates and tail use rust
+and the hooked claws use gold. The fine texture, depth of the shell
+and joint positions are interpretations of the three source images.
+The 35 Bob parts contain 164 closed components, 3,814 vertices and
+6,972 triangles at rest and at both stride extremes. The attack lunge
+is applied by the engine.
 
 ## Screamer (ID 6)
 
@@ -361,13 +369,14 @@ disconnected wisps can break into dots at a distance.
 ## Stone Golem (ID 9)
 
 The original [Stone Golem study](../../assets-v2/creatures/modern3d/stone-golem-blender/README.md)
-provides the head, spine, limbs and club. The [Bob scene](../../assets-v2/creatures/modern3d/bob/09-stone-golem.pipe)
-joins the hips, chest and neck with one shell. G609 holds the
+provides the spine, shoulders, limbs and fists. The [Bob scene](../../assets-v2/creatures/modern3d/bob/09-stone-golem.pipe)
+joins the hips, chest and neck with one shell and builds the head,
+facial features and chipped club. G609 holds the
 club in both hands across the chest. The forearms drop together in
 G612. The left fist and the club share a pivot through the strike.
 Bob poses the sculpt's thighs, shins and feet separately. The Golem
 shifts its weight onto a bent knee and turns the trailing foot outward.
-The reduced cranium leaves the small white eyes recessed in the brow.
+G610 lowers the grip to the waist and exposes one recessed white eye.
 Both rasterizers use the Golem's lateral extent to keep the shoulders
 at a consistent scale as the club swings forward.
 
@@ -382,9 +391,10 @@ and club. Rest coordinates keep the detail attached through the strike.
 
 G609 and G612 show a dark area beneath the forearms. Modern approximates
 this local shadow on the torso from the height of the clasped hands in
-the two Bob poses. The inner thighs and shins darken toward the narrow gap
-seen in G611. Only body stone receives this shading. The club, crest,
-sockets and eyes keep their existing materials.
+two front poses. The low G610 grip shades the waist. The inner thighs
+and shins darken toward the narrow gap seen in G611. Three recessed
+patches on the club have separate occlusion that moves with the striking
+end. The crest, sockets and eyes keep their own materials.
 
 ```sh
 python3 tools/bake_dm1_bob_creatures.py --check
@@ -395,15 +405,16 @@ python3 tools/import_dm1_tripo_glb.py "$STONE_GOLEM_GLB" \
 
 Regenerate in this order after changing the Pipe scene. The finish records
 a hash of the Golem rest coordinates because sample order follows the Bob
-bake. Bob verified 101 closed components across 2,929 vertices and 5,454
-triangles at rest, on attack and at both gait extremes. G609–G612
+bake. Bob verified 27 closed parts across 3,383 vertices and 6,378
+triangles in the guard, profile, rear and strike poses. G609–G612
 constrain the silhouette. Joint depth and intermediate poses are inferred,
 and the sculpt retains angular stone plates.
 
 ## Mummy (ID 10) and Python setup
 
-The Mummy retains the 4,484 triangles and 2,222 welded positions of the
-realistic Tripo study. Its local GLB has SHA-256
+The Mummy adds 968 triangles of rolled linen to the 4,484 triangles
+of the realistic Tripo study. The combined mesh uses 2,726 positions
+and 5,452 triangles. The local GLB has SHA-256
 `78cf5c5026cfebba7349cca8b5ef0abf8ef29ee529309b54c443c295c77fbec2`.
 The original G613–G616 views guide its pale linen, dark sockets, forward
 reach, split stance and raised hands. The importer blends three relaxation
@@ -412,12 +423,17 @@ single-channel contrast map derived from the Tripo atlas follows the
 original corner UVs. CPU and GL apply it over the sampled vertex colors.
 
 Bob 1.3.1 evaluates `assets-v2/creatures/modern3d/bob/details/10-mummy.pipe`
-to position the shoulders, elbows and wrists. The importer bakes the two
-arm poses and their normal changes. The existing gait and a reduced forward
-lunge still move the full body. This is a fixed split stance with upper-body
-animation. The legs do not alternate as in a full walking rig. Bob reported
-watertight rest and strike meshes. The comparison used controlled native
-renderer views, including a four-member overlap, outside the campaign.
+to position the shoulders, elbows, wrists and knees. G614 shows one wrist
+above the other. The forearms rotate separately and the two hands rise
+together for the strike. Ten closed Bob lofts form the brow, collar,
+crossed chest, waist, hip, thigh and calf turns. The inset rims darken the
+folds and the linen uses zero metallic weight across the UV seams.
+
+The native checks cover the Mummy trio, both sidesteps, torch combat,
+the doorstep and the grate on the original PC34 data. Bob reported
+watertight geometry for rest, two gait extremes and the strike. The wraps
+overlap the body and remain fixed relative to it. The knees separate in
+profile, but the soles still move with the body in a fixed split stance.
 
 G613 has two black pixels at columns 33–34 on row 14 below the eye
 sockets. G616 extends the opening to row 13. The renderer shades the

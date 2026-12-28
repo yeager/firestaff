@@ -5807,6 +5807,20 @@ int main(void)
     REQUIRE(dm1_pc34_map3_worms_teowand_route_real(&state, frame),
             "natural map3 Teowand through original doors, source-live Worm bypass and Ghost32 death via native C25 explosion");
     puts("PASS natural PC34 campaign to original map3 Teowand with living original Worms and Ghost32 death via native C25 explosion");
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP3_TEOWAND_ONLY")) {
+        int verified = normal && strcmp(normal, "1") == 0 &&
+            getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP9_AFTER_REST") &&
+            dm1iron_party_alive(&state) && pose(&state, 3, 20, 18, 0) &&
+            dm1wt_ghost_c25_death_valid(&state) &&
+            dm1m3_live(&state, 30) && dm1m3_live(&state, 31) &&
+            dm1cavern_owners(&state, 0x143d) == 1 &&
+            dm1cavern_owners(&state, 0x287c) == 1 &&
+            dm1cavern_owners(&state, 0x28fe) == 1;
+        puts(verified ? "PASS normal-resource PC34 map3 Teowand endpoint" :
+                        "FAIL normal-resource PC34 map3 Teowand endpoint");
+        M11_GameView_Shutdown(&state);
+        return verified ? 0 : 1;
+    }
     REQUIRE(dm1_pc34_map3_west_food_route_real(&state, frame),
             "natural map3 west-food checkpoint: real doors, complete generated Worm retirement, source-verified Rounds and original ration");
     puts("PASS natural PC34 campaign through original map3 west food and source-owned Worm retirement");
@@ -5855,10 +5869,11 @@ int main(void)
     int normalStorageOnly = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP7_STORAGE_ONLY") != NULL;
     int normalGhostOnly = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP7_GHOST_ONLY") != NULL;
     const int map8ArrivalOnly=getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_ARRIVAL_ONLY")!=NULL;
+    const int map8Recipe=map8ArrivalOnly||getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP9_AFTER_REST")!=NULL;
     if (normal && strcmp(normal, "1") == 0 && !normalStorageOnly && !normalGhostOnly) {
         REQUIRE(dm1m6_eat_near_stair_food_real(&state, frame),
             "two source-owned map6 rations feed IAIDO through public pickup and mouth input");
-        if(map8ArrivalOnly){
+        if(map8Recipe){
             REQUIRE(dm1fd_prepare_ya(&state,frame,1)&&dm1fd_drink_ya(&state,frame,1)&&
                 dm1prisoner_prepare_potion(&state,frame,1)&&dm1cavern_drink_ready_vi(&state,frame,0),
                 "native map6 recipe pays for IAIDO stamina and CHANI healing");
@@ -5875,7 +5890,7 @@ int main(void)
         }
         REQUIRE(dm1m6_rest_after_food_real(&state),
             "bounded native REST phases restore stamina and mana with the original party alive");
-        if(map8ArrivalOnly){
+        if(map8Recipe){
             for(int h=0;h<3;h+=2)if(state.world.party.champions[2].mana.current>=4)
                 REQUIRE(dm1prisoner_prepare_potion(&state,frame,1)&&dm1cavern_drink_ready_vi(&state,frame,h),
                     "native paid post-rest Vi restores the wounded champion");
@@ -5973,7 +5988,7 @@ int main(void)
     }
     REQUIRE(dm1_pc34_arena_skeleton_key_real(&state, frame),
         "recover the original Arena chest key before leaving the main Arena");
-    if(map8ArrivalOnly){
+    if(map8Recipe){
         int from=-1,to=-1;
         for(int i=CHAMPION_SLOT_BACKPACK_1;i<=CHAMPION_SLOT_BACKPACK_17;i++){
             if(from<0&&state.world.party.champions[1].inventory[i]!=THING_NONE)from=i;
@@ -5991,6 +6006,33 @@ int main(void)
 
     REQUIRE(dm1fd_unlock_solid(&state, frame), "the original Solid key opens its Arena lock");
     puts("PASS natural PC34 campaign through original map7 Solid lock");
+    if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP9_AFTER_REST")){
+        REQUIRE(chain_has(&state,7,2,11,0x2888)&&dm1fd_walk_to_square(&state,7,2,11)&&
+            M11_GameView_HandleInput(&state,M12_MENU_INPUT_PICKUP_ITEM)!=M11_GAME_INPUT_IGNORED&&
+            (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state)&0x3fff)==0x2888&&
+            dm1west_eat_cursor(&state,frame,0x2888,2)&&dm1cavern_owners(&state,0x2888)==0,
+            "original map7 Cheese feeds WUUF through ordinary input");
+        REQUIRE(M11_GameView_HandleInput(&state,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&state.resting,
+            "native rest starts beside the original Cheese");
+        int ticks=0;
+        for(;ticks<384&&state.resting&&dm1iron_party_alive(&state);ticks++){
+            int nearest=64;
+            for(int x=0;x<state.world.dungeon->maps[7].width;x++)
+             for(int y=0;y<state.world.dungeon->maps[7].height;y++)
+              if(dm1m4_group(&state,7,x,y)>=0){
+               int d=abs(x-state.world.party.mapX)+abs(y-state.world.party.mapY);
+               if(d<nearest)nearest=d;
+              }
+            if(nearest<4||M11_GameView_AdvanceIdleTick(&state)==M11_GAME_INPUT_IGNORED)break;
+        }
+        if(state.resting)(void)M11_GameView_HandleInput(&state,M12_MENU_INPUT_REST_TOGGLE);
+        REQUIRE(!state.resting&&dm1iron_party_alive(&state)&&dm1wt_poison(&state),
+            "native rest ends with the original party alive");
+        fprintf(stderr,"Map7 cheese rest ticks%d T%u stamina%u/%u/%u food%d/%d/%d\n",
+            ticks,state.world.gameTick,state.world.party.champions[0].stamina.current,
+            state.world.party.champions[1].stamina.current,state.world.party.champions[2].stamina.current,
+            state.world.party.champions[0].food,state.world.party.champions[1].food,state.world.party.champions[2].food);
+    }
     if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP7_CHEESE_ONLY")) {
         int foodBefore = state.world.party.champions[2].food;
         REQUIRE(normal && strcmp(normal, "1") == 0 &&
