@@ -15390,3 +15390,9 @@ inferred. Close views and natural throws remain open.
 Both editions allow passage through the visually closed imaginary fakewall
 at the tested coordinates. The native command and viewport matched Tsugaru
 at 30,464 pixels per edition. CLIKMENU.C F0366 distinguishes imaginary walls.
+
+## CSB F31J solid-wall collision after imaginary wall
+
+The native route crossed the imaginary wall, advanced and turned like
+Tsugaru. Four captured frames matched across 121,856 pixels. The next
+forward command was rejected at the solid wall without an output frame.

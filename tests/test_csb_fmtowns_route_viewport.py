@@ -112,6 +112,29 @@ def main():
                     hashlib.sha256(raster).hexdigest() !=
                     "d8cee0bf3abf9535af2cee160af7bb63f07b59d2c5b5a997aa9a6d93f2172674"):
                 raise AssertionError(f"{language} imaginary fakewall traversal changed")
+        # F31J continues through the imaginary wall into the eastern
+        # corridor. A turn south faces a solid wall at (16,7). Tsugaru
+        # retained (16,6,S) after the blocked forward input.
+        traversal = "FFFFFFLFFFRFLFFLFRFFR"
+        for step, pose, digest in (
+            (20, (16, 6, 1), "bec9374fcc868c72ad7a53d1a73e5f2da2f21aafa22f9b5a7e208548aad5afa6"),
+            (21, (16, 6, 2), "653d2d4afe6979be03db579b09940f395ac3d4c51a1f4a69849d0d189a7f19d5"),
+        ):
+            output = Path(directory) / f"japanese-traverse-{step}.raw"
+            run = subprocess.run(
+                [probe, "ja", data, "--route", str(output), traversal[:step]],
+                capture_output=True, text=True, check=True)
+            raster = output.read_bytes()
+            x, y, direction = pose
+            if (run.stdout.strip() != f"level=0 x={x} y={y} direction={direction}" or
+                    len(raster) != 224 * 136 or max(raster) > 15 or
+                    hashlib.sha256(raster).hexdigest() != digest):
+                raise AssertionError(f"F31J eastern corridor step {step} changed")
+        blocked = Path(directory) / "japanese-solid-wall.raw"
+        run = subprocess.run([probe, "ja", data, "--route", str(blocked), traversal + "F"],
+                             capture_output=True)
+        if run.returncode == 0 or blocked.exists():
+            raise AssertionError("F31J solid wall accepted forward traversal")
         # A separate F31J Tsugaru walk turns north at (11,6), then
         # approaches the upper stair corridor from the west. Each command
         # prefix below matches a paused RAM pose and full LIGHT0 viewport.
