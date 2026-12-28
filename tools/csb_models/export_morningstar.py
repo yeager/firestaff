@@ -12,7 +12,7 @@ def main():
     parser.add_argument("--output", required=True, type=pathlib.Path)
     parser.add_argument("--model", default="morningstar",
                         choices=("morningstar", "stone_club", "rock", "wood_club",
-                                 "stick", "throwing_star", "dart", "flamitt", "crossbow",
+                                 "stick", "stick_far", "throwing_star", "dart", "flamitt", "crossbow",
                                  "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword", "mace",
                                  "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn", "wand", "ring",
                                  "complete_staff", "magnifier", "lock_picks", "choker",
@@ -33,6 +33,7 @@ def main():
     round_bottle = model in ("round_potion", "round_potion_far")
     script, settings = {
         "bones_far": ("bones", ["--set", "_distant=1"]),
+        "stick_far": ("stick", ["--set", "_distant=1"]),
         "bread_far": ("bread", ["--set", "_distant=1"]),
         "round_potion_far": ("round_potion", ["--set", "_sides=12"]),
     }.get(model, (model, []))
@@ -174,7 +175,7 @@ def main():
                 raise ValueError("Invalid face")
             indices = [source_indices[j] for j in indices]
             cap = len(indices) > 4 and (slice_sides or steak or bread or round_bottle or model in (
-                "gem", "corn_far", "cheese_far", "chest_far", "shank_far", "apple_far", "waterskin_far"))
+                "gem", "stick_far", "corn_far", "cheese_far", "chest_far", "shank_far", "apple_far", "waterskin_far"))
             if cap:
                 # Fan out from an interior point and verify the winding
                 # even where the food profile is concave.
@@ -637,7 +638,7 @@ def main():
                             band = 1 if abs(ny) > 0.6 else 0
                         elif material == 2:
                             band = 4 if ny > 0.5 else 3 if ny < -0.5 else 2
-                    elif model == "stick":
+                    elif model in ("stick", "stick_far"):
                         # Only palette 3 and 5 occur above the G549 shadow.
                         ny = cross[1] / math.sqrt(sum(t*t for t in cross))
                         x, _, z = ((p[k]+q[k]+r[k])/3 for k in range(3))

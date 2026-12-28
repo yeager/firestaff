@@ -8675,6 +8675,9 @@ int main(int argc, char **argv)
                         fprintf(stderr, "Fixed flying weapon %d visible=%zu\n", subtypes[fixed], visible);
                         goto cleanup;
                     }
+                    if (graphics[fixed] == 549 &&
+                        !check_floor_distance(&viewport, profile, runtime, initial_palette,
+                            view_projection, second, first, saved, group, next, 549)) goto cleanup;
                     printf("CSB Modern fixed flying weapon %d: visible=%zu\n",
                            subtypes[fixed], visible);
                 }
@@ -9388,6 +9391,9 @@ int main(int argc, char **argv)
                 if (type == 5 && subtype == 33) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                             type, subtype) != 549 || changed < 20u) goto cleanup;
+                    if (!check_floor_distance(&viewport, profile, runtime, initial_palette,
+                            view_projection, first, second, saved, group_record, old_next,
+                            549)) goto cleanup;
                     printf("CSB V2.2 F31 stick viewport: changed=%zu\n", changed);
                 }
                 if (type == 5 && subtype == 30) {

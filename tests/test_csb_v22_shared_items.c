@@ -960,29 +960,47 @@ int main(void)
         for (int c = 0; c < 3; ++c)
             assert(color[band*128+c] == (uint8_t)(palette[index][c]*255.0f/63.0f+0.5f));
     }
-    assert(!csb_v22_stick_build(front, 1, &n));
-    assert(csb_v22_stick_build(front, capacity, &n) && n == 6024);
-    assert(!csb_v22_stick_build(front, (size_t)n*8u-1, &n));
-    unsigned stick_bands = 0;
-    float stick_left = 0, stick_right = 0, spur = 0, hook = 0;
-    for (int i = 0; i < n; ++i) {
-        const float *v = front+i*8;
-        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
-        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        assert(v[1] > 0 && v[1] < 0.041f && fabsf(v[2]) < 0.061f);
-        assert(v[3] > 0 && v[3] < 0.5f);
-        stick_bands |= 1u << (unsigned)(4*v[3]);
-        stick_left = fminf(stick_left, v[0]);
-        stick_right = fmaxf(stick_right, v[0]);
-        if (v[2] < -0.042f) {
-            assert(v[0] > 0.12f && v[0] < 0.15f);
-            spur = fminf(spur, v[2]);
+    for (int distant = 0; distant <= 1; ++distant) {
+        int (*build)(float *, size_t, int *) =
+            distant ? csb_v22_distant_stick_build : csb_v22_stick_build;
+        assert(!build(front, 1, &n));
+        assert(build(front, capacity, &n) && n == (distant ? 2880 : 6024));
+        assert(!build(front, (size_t)n*8u-1, &n));
+        unsigned stick_bands = 0;
+        float stick_left = 0, stick_right = 0, spur = 0, hook = 0;
+        for (int i = 0; i < n; ++i) {
+            const float *v = front+i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            assert(v[1] > 0 && v[1] < 0.041f && fabsf(v[2]) < 0.061f);
+            assert(v[3] > 0 && v[3] < 0.5f);
+            stick_bands |= 1u << (unsigned)(4*v[3]);
+            stick_left = fminf(stick_left, v[0]);
+            stick_right = fmaxf(stick_right, v[0]);
+            if (v[2] < -0.042f) {
+                assert(v[0] > 0.12f && v[0] < 0.15f);
+                spur = fminf(spur, v[2]);
+            }
+            if (v[0] > 0.21f) hook = fmaxf(hook, v[2]);
         }
-        if (v[0] > 0.21f) hook = fmaxf(hook, v[2]);
+        assert(stick_bands == 3 && spur < -0.055f && hook > 0.045f);
+        assert(fabsf(stick_left + 29.5f*0.9f/82) < 0.00001f);
+        assert(fabsf(stick_right - 27.75f*0.9f/82) < 0.00001f);
+        /* F31E/J G549 spans, including the two dark pixels at the fork
+         * but excluding the cast shadow below the wood. */
+        static const int spans[11][4] = {
+            {42,42,-1,-1}, {42,42,-1,-1}, {41,42,-1,-1}, {39,42,-1,-1},
+            {38,41,-1,-1}, {35,44,-1,-1}, {28,49,-1,-1}, {13,57,-1,-1},
+            {5,34,46,56}, {0,18,49,53}, {1,6,-1,-1}
+        };
+        for (int row = 0; row < 11; ++row) {
+            const int *r = spans[row];
+            for (int x = 0; x < 60; ++x) {
+                int wood = (x >= r[0] && x <= r[1]) || (x >= r[2] && x <= r[3]);
+                assert(!!isfinite(item_surface(front, n, x-29.5f, row-5, 4, NULL)) == wood);
+            }
+        }
     }
-    assert(stick_bands == 3 && spur < -0.055f && hook > 0.045f);
-    assert(fabsf(stick_left + 29.5f*0.9f/82) < 0.00001f);
-    assert(fabsf(stick_right - 27.75f*0.9f/82) < 0.00001f);
     assert(!csb_v22_rock_build(front, 1, &n));
     assert(csb_v22_rock_build(front, capacity, &n) && n == 4620);
     assert(!csb_v22_rock_build(front, (size_t)n*8u-1, &n));

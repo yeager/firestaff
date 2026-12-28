@@ -504,6 +504,23 @@ int csb_v22_stick_build(float *vertices, size_t capacity, int *vertex_count)
     return 1;
 }
 
+#include "csb_v22_stick_far_mesh.inc"
+
+int csb_v22_distant_stick_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(stick_far_faces)/sizeof(stick_far_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        sword_triangle(vertices+i*24u,
+            stick_far_points[stick_far_faces[i].a],
+            stick_far_points[stick_far_faces[i].b],
+            stick_far_points[stick_far_faces[i].c],
+            stick_far_faces[i].material);
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
 /* ReDMCSB DUNGEON.C G0237:133-134 assigns aspect 47 to weapon 30
  * (Rock). The Sling is weapon 29, aspect 11. DUNVIEW.C G0209:1471
  * and F0115:4927-4933 add 48 to DEFS.H M612:2391 for G546. */

@@ -15902,3 +15902,24 @@ CHTWJ.EXP. The probe does not establish glyph appearance without the
 authorized FM Towns font ROM or cover every failure reason through live
 input. The full handoff suite has unrelated existing failures on this
 checkout, including C436 resume and map presentation.
+
+## CSB G549 Stick at C14
+
+Both original F31 editions decode G549 to the same 60 by 11 graphic
+(db4583f9). The distant Bob model keeps all shaft and spur sections
+with 12 and 8 sides respectively. It reduces the triangle count from
+2,008 to 960. Both models cover the same 160 source pixel centres,
+including the two dark pixels inside the fork and excluding cast shadow.
+Projected silhouette overlap ranged from 95.7% to 98.0% at four angles.
+All 64 prior exports and the near mesh packet remained byte-identical.
+
+The fixed projectile dispatch now sends C05 subtype 33 to the mesh
+when F0142 selects G549. Wide admission alone had left this flight on
+the raster path. On both editions, the GL probe submitted 6,024, 2,880
+and 6,024 vertices at D1, D2 and D1 on the floor and in controlled flight.
+Both default and software GL restored the near frames exactly and drew all 180
+floor objects. DM1 item rendering passed on CPU and both GL paths.
+
+Three runs of 2,000 placements measured median floor packet CPU time
+of 2.89 microseconds nearby and 1.47 at distance. Flight took 7.47
+and 3.69 microseconds. These timings exclude GPU drawing.

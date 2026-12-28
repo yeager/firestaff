@@ -144,8 +144,8 @@ enum {
     FIXED_GREEN_BOX, FIXED_BLUE_BOX, FIXED_ASHES, FIXED_BONES, FIXED_CORBUM,
     FIXED_ITEM_COUNT, FIRST_FIXED_ITEM = 10,
     CSB_WEAPON_MODELS = FIRST_FIXED_ITEM + FIXED_ITEM_COUNT,
-    /* The C14 bone pile shares its near palette, but has a separate mesh. */
-    BONES_FAR_SHAPE = CSB_WEAPON_MODELS, CSB_WEAPON_SHAPES
+    /* C14 shapes reuse the palette of their near model. */
+    BONES_FAR_SHAPE = CSB_WEAPON_MODELS, STICK_FAR_SHAPE, CSB_WEAPON_SHAPES
 };
 
 /* Each distance has its own lazily populated shape slots. Both use
@@ -1783,12 +1783,19 @@ static int prepare_fixed_item(CSB_V22_GLViewportState *state, int kind, int flyi
                    "fixed item cache size");
     if (kind < 0 || kind >= FIXED_ITEM_COUNT) return 0;
     const int model = FIRST_FIXED_ITEM + kind;
-    const int reduced = distant && kind == FIXED_BONES;
-    const int shape = reduced ? BONES_FAR_SHAPE : model;
+    static const struct {
+        int shape;
+        int (*build)(float *, size_t, int *);
+    } far_models[FIXED_ITEM_COUNT] = {
+        [FIXED_BONES] = {BONES_FAR_SHAPE, csb_v22_distant_bones_build},
+        [FIXED_STICK] = {STICK_FAR_SHAPE, csb_v22_distant_stick_build}
+    };
+    const int reduced = distant && far_models[kind].build;
+    const int shape = reduced ? far_models[kind].shape : model;
     const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
     if (!state->weapon_template[shape]) {
         int (*build)(float *, size_t, int *) =
-            reduced ? csb_v22_distant_bones_build : builds[kind];
+            reduced ? far_models[kind].build : builds[kind];
         state->weapon_template[shape] = malloc(capacity * sizeof(float));
         if (!state->weapon_template[shape] ||
             !build(state->weapon_template[shape], capacity, &state->weapon_vertex_count[shape])) {
@@ -3153,7 +3160,7 @@ static int prepare_scene_actors(
                 int kind = fixed_item_kind(object.thing_type, object.subtype_index, native_graphic);
                 /* Keep the native raster flight path for the other object
                  * aspects. Only use metadata after F0142 resolved it. */
-                if (kind == FIXED_MACE || kind == FIXED_VORPAL ||
+                if (kind == FIXED_STICK || kind == FIXED_MACE || kind == FIXED_VORPAL ||
                     kind == FIXED_SERPENT_STAFF || kind == FIXED_SCEPTRE ||
                     kind == FIXED_DRAGON_SPIT || kind == FIXED_HORN ||
                     kind == FIXED_WAND || kind == FIXED_RING || kind == FIXED_COMPLETE_STAFF ||

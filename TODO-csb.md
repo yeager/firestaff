@@ -5020,3 +5020,8 @@ The controlled F31E fixture covers scent updates only.
 Inspect the gaps between ribs and the ends of long bones during natural
 throws across C14. Compare the remaining 65 silhouette differences with
 the original floor graphic before adjusting the thinner shafts.
+
+## CSB G549 distance review
+
+Inspect the spur and bark of the Stick during natural throws across
+C14, especially when the branch is nearly edge-on.
