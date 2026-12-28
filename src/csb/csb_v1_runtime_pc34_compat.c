@@ -17414,7 +17414,9 @@ static int csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
         return 1;
     }
     object_type = csb_v1_runtime_object_type_from_thing(dungeon, placed_thing);
-    if (object_type < 0) return 1;
+    /* F0267:893 routes a teleported C15 through F0276 even though
+     * F0032 returns no object type. Only C001 can match that arrival. */
+    if (object_type < 0 && placed_thing_type != THING_TYPE_EXPLOSION) return 1;
 
     first_thing = csb_v1_dungeon_get_first_thing(
         dungeon,
@@ -30118,6 +30120,36 @@ static int csb_v1_runtime_square_blocks_effect_move(
     return guard >= 128;
 }
 
+/* Restrict C15 arrival effects to one remote C001 with no immediate
+ * side effects. This allows a failed timer allocation to roll back the
+ * C15 link without having to unwind other sensor effects. */
+static int csb_v1_runtime_c15_arrival_sensor_supported(
+    const CSB_V1_DungeonData *dungeon, int level, int x, int y, int *has_sensor)
+{
+    int thing = csb_v1_dungeon_get_first_thing(dungeon, level, x, y);
+    *has_sensor = 0;
+    for (int n = 0; n < 128 && thing >= 0 &&
+         thing != THING_NONE && thing != THING_ENDOFLIST; ++n) {
+        int type, size;
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(
+            dungeon, (uint16_t)thing, &type, NULL, &size);
+        if (!record || size < 2) return 0;
+        if (type == THING_TYPE_SENSOR) {
+            uint16_t data, flags;
+            int square = csb_v1_dungeon_get_raw_square(dungeon, level, x, y);
+            if (size < 8 || *has_sensor || square < 0 ||
+                ((square >> 5) & 7) == DM1_SQUARE_WALL) return 0;
+            data = csb_v1_runtime_read_u16(record + 2);
+            flags = csb_v1_runtime_read_u16(record + 4);
+            if ((data & 0x7fu) != DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT ||
+                (flags & (0x0004u | 0x0040u | 0x0800u))) return 0;
+            *has_sensor = 1;
+        }
+        thing = csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon, (uint16_t)thing);
+    }
+    return thing == THING_ENDOFLIST || thing == THING_NONE || thing < 0;
+}
+
 static int csb_v1_runtime_f0249_move_imported_c15(
     CSB_V1_RuntimeProfile *profile, uint16_t thing, int level, int x, int y)
 {
@@ -30130,7 +30162,7 @@ static int csb_v1_runtime_f0249_move_imported_c15(
     unsigned short owner;
     unsigned char priority;
     int type, size, scope, square, slot = -1;
-    int target_square, target_level, target_x, target_y, receipt;
+    int target_square, target_level, target_x, target_y, receipt, arrival_sensor;
 
     if (!dungeon || dungeon->square_bytes != 1 ||
         !csb_v1_runtime_square_contains_thing(dungeon, thing, level, x, y))
@@ -30151,7 +30183,9 @@ static int csb_v1_runtime_f0249_move_imported_c15(
         (((target_square >> 5) & 7) == 5 && (target_square & 8)) ||
         csb_v1_runtime_square_blocks_effect_move(dungeon, level, x, y, thing, 1) ||
         csb_v1_runtime_square_blocks_effect_move(
-            dungeon, target_level, target_x, target_y, -1, 1))
+            dungeon, target_level, target_x, target_y, -1, 0) ||
+        !csb_v1_runtime_c15_arrival_sensor_supported(
+            dungeon, target_level, target_x, target_y, &arrival_sensor))
         return 0;
     for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i) {
         struct ExplosionInstance_Compat *candidate = &profile->explosions.entries[i];
@@ -30188,10 +30222,25 @@ static int csb_v1_runtime_f0249_move_imported_c15(
             &teleporter, thing, x, &rotation) != 0 ||
         !dm1_v1_c25_owner_receipt_pack_pc34(rotation.thing, priority, &receipt))
         return 0;
+    /* Restoring by appending is exact only when the source C15 is last. */
+    if (arrival_sensor && csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon, thing) !=
+            THING_ENDOFLIST) return 0;
     if (!csb_v1_runtime_unlink_thing_from_square(dungeon, thing, level, x, y))
         return 0;
     if (!csb_v1_runtime_append_thing_to_square_tail(
             dungeon, rotation.thing, target_level, target_x, target_y)) {
+        (void)csb_v1_runtime_append_thing_to_square_tail(dungeon, thing, level, x, y);
+        return 0;
+    }
+    /* F0264/F0267: C15 is unlinked without source sensor processing,
+     * but F0276 handles its destination unlike a C14 projectile. */
+    if (arrival_sensor &&
+        !csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
+            profile, dungeon, rotation.thing, target_level, target_x, target_y, 1,
+            target_level == profile->current_level &&
+                target_x == profile->party_x && target_y == profile->party_y)) {
+        (void)csb_v1_runtime_unlink_thing_from_square(
+            dungeon, rotation.thing, target_level, target_x, target_y);
         (void)csb_v1_runtime_append_thing_to_square_tail(dungeon, thing, level, x, y);
         return 0;
     }

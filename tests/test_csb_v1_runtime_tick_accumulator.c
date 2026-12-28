@@ -25765,6 +25765,122 @@ static int test_original_f0373_alcove_group_guard(const char *path)
 /* Original CSB dungeon and weapon record, with a controlled C14 crossing.
  * Only the in-memory copy is modified. F0266 checks both the source cell
  * and the two leading destination cells before F0267 commits movement. */
+/* Original C001 and C01 records, with a controlled live C15 and target.
+ * F0267 invokes F0276 at the destination of a teleported C15. */
+static int test_original_f0267_c15_sensor(const char *path)
+{
+    CSB_V1_DungeonData d;
+    CSB_V1_RuntimeProfile p;
+    struct ExplosionCreateInput_Compat input;
+    struct TimelineEvent_Compat first;
+    uint8_t bytes[32684];
+    FILE *f = fopen(path, "rb");
+    int sl = -1, sx = -1, sy = -1, tl = -1, tx = -1, ty = -1;
+    int sensor = -1, tele = -1, last = -1, fake_x = -1, fake_y = -1;
+    int slot = -1, receipt = 0, c15 = -1;
+    unsigned checksum = 0;
+    if (!f) return 77;
+    if (fseek(f,10092,SEEK_SET) || fread(bytes,1,sizeof(bytes),f)!=sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i=0;i<sizeof(bytes)-2;++i) checksum += bytes[i];
+    if ((checksum&65535u)!=0x62dfu || test_get_le16(bytes,sizeof(bytes)-2)!=0x62dfu) return 1;
+    memset(&d,0,sizeof(d));
+    if (csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes)) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) return 1;
+    csb_v1_dungeon_set_current(&d);
+    for (int l=0;l<d.level_count;++l) {
+        for (int x=0;x<d.level_widths[l];++x) for (int y=0;y<d.level_heights[l];++y) {
+            int raw=csb_v1_dungeon_get_raw_square(&d,l,x,y);
+            int t=csb_v1_dungeon_get_first_thing(&d,l,x,y), first_t=t;
+            int only_sensor=-1, has_object=0, sensors=0, tail=-1;
+            for (int n=0;n<128 && t>=0 && t!=THING_NONE && t!=THING_ENDOFLIST;++n) {
+                int type,size;
+                const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,(uint16_t)t,&type,NULL,&size);
+                if (!r || size<2) break;
+                if (type>=4) has_object=1;
+                if (type==3 && size>=8) {
+                    ++sensors;
+                    if ((test_get_le16(r,2)&127)==1) only_sensor=t;
+                }
+                tail=t; t=test_get_le16(r,0);
+            }
+            if (sl<0 && ((raw>>5)&7)==5 && (raw&8) && !sensors && !has_object &&
+                first_t>=0 && ((first_t>>10)&15)==1 && tail>=0) {
+                sl=l; sx=x; sy=y; tele=first_t; last=tail;
+            }
+            if (tl<0 && ((raw>>5)&7)==1 && sensors==1 && only_sensor>=0 && !has_object) {
+                tl=l; tx=x; ty=y; sensor=only_sensor;
+            }
+        }
+    }
+    if (sl<0 || tl<0) goto fail;
+    for (int x=0;x<d.level_widths[tl] && fake_x<0;++x)
+        for (int y=0;y<d.level_heights[tl];++y)
+            if (((csb_v1_dungeon_get_raw_square(&d,tl,x,y)>>5)&7)==6) {
+                fake_x=x; fake_y=y; break;
+            }
+    for (int i=0;i<d.thing_type_counts[15];++i) {
+        int size;
+        uint16_t t=(uint16_t)((15<<10)|i);
+        const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,t,NULL,NULL,&size);
+        if (r && size>=4 && test_get_le16(r,0)==THING_NONE) { c15=t; break; }
+    }
+    if (fake_x<0 || c15<0) goto fail;
+    d.raw_data[d.level_offsets[tl]+fake_x*d.level_heights[tl]+fake_y] &= (uint8_t)~4u;
+    {
+        int size;
+        const uint8_t *tr=csb_v1_dungeon_get_thing_record(&d,(uint16_t)tele,NULL,NULL,&size);
+        const uint8_t *sr=csb_v1_dungeon_get_thing_record(&d,(uint16_t)sensor,NULL,NULL,&size);
+        const uint8_t *lr=csb_v1_dungeon_get_thing_record(&d,(uint16_t)last,NULL,NULL,&size);
+        const uint8_t *cr=csb_v1_dungeon_get_thing_record(&d,(uint16_t)c15,NULL,NULL,&size);
+        if (!tr || !sr || !lr || !cr) goto fail;
+        test_put_le16(d.raw_data,(int)(tr-d.raw_data)+2,(uint16_t)(tx|(ty<<5)));
+        test_put_le16(d.raw_data,(int)(tr-d.raw_data)+4,(uint16_t)(tl<<8));
+        test_put_le16(d.raw_data,(int)(sr-d.raw_data)+4,(uint16_t)(DM1_EFFECT_SET<<3));
+        test_put_le16(d.raw_data,(int)(sr-d.raw_data)+6,make_sensor_target(fake_x,fake_y,0));
+        test_put_le16(d.raw_data,(int)(lr-d.raw_data),(uint16_t)c15);
+        test_put_le16(d.raw_data,(int)(cr-d.raw_data),THING_ENDOFLIST);
+        d.raw_data[cr-d.raw_data+2]=C040_EXPLOSION_SMOKE;
+        d.raw_data[cr-d.raw_data+3]=255;
+    }
+    csb_v1_runtime_init(&p,NULL);
+    p.dungeon_handle=&d; p.current_level=sl; p.party_x=-1; p.party_y=-1;
+    memset(&input,0,sizeof(input));
+    input.explosionType=C040_EXPLOSION_SMOKE; input.attack=255;
+    input.mapIndex=sl; input.mapX=sx; input.mapY=sy; input.cell=0;
+    input.ownerIndex=-1; input.creatorProjectileSlot=-1;
+    if (!F0821_EXPLOSION_Create_Compat(&input,&p.explosions,&slot,&first) || slot<0)
+        goto fail_profile;
+    if (!dm1_v1_c25_owner_receipt_pack_pc34((uint16_t)c15,slot,&receipt)) goto fail_profile;
+    p.explosions.entries[slot].sourceC25Priority=receipt;
+    {
+        const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,(uint16_t)c15,NULL,NULL,NULL);
+        p.explosions.entries[slot].sourceC15Fingerprint=dm1_v1_c15_layout_fingerprint_pc34(r,4);
+    }
+    queue_explosion_advance_event(&p,&first);
+    queue_square_event(&p,DM1_EVENT_TELEPORTER,DM1_EFFECT_SET,sx,sy);
+    /* The helper uses current_level for the event map. */
+    if (!csb_v1_runtime_tick_v1(&p) ||
+        p.explosions.entries[slot].mapIndex!=tl ||
+        p.explosions.entries[slot].mapX!=tx || p.explosions.entries[slot].mapY!=ty ||
+        !(csb_v1_dungeon_get_raw_square(&d,tl,fake_x,fake_y)&4)) {
+        fprintf(stderr,"F0267 C15 destination C001 failed: %d,%d,%d -> %d,%d,%d actual %d,%d,%d events %d\n",
+            sl,sx,sy,tl,tx,ty,p.explosions.entries[slot].mapIndex,p.explosions.entries[slot].mapX,p.explosions.entries[slot].mapY,count_queued_event_type(&p,DM1_EVENT_FAKEWALL));
+        goto fail_profile;
+    }
+    p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+    puts("Original CSB C001 receives a teleported C15 arrival.");
+    return 0;
+fail_profile:
+    p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
+fail:
+    csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d); return 1;
+}
+
 static int test_original_f0275_storage_load(const char *path)
 {
     CSB_V1_DungeonData d;
@@ -27098,6 +27214,8 @@ int main(int argc, char **argv)
         return test_original_self_teleporter_arrival(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0366-map-context") == 0)
         return test_original_f0366_map_context(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0267-c15-sensor") == 0)
+        return test_original_f0267_c15_sensor(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0275-storage-load") == 0)
         return test_original_f0275_storage_load(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0245-generated-floor-sensor") == 0)

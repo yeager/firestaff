@@ -17108,3 +17108,18 @@ from 36.5 to 67.3 against 108.8 in the source. The horizon fade still
 limits the far ceiling. The normal-filter GLSL test and F31E/J wide
 floor-type and shared-output GL tests passed. Other scenes and motion
 remain unreviewed.
+
+## CSB teleported explosion arrival sensors
+
+ReDMCSB MOVESENS.C F0264/F0267 distinguishes C15 explosions from C14
+projectiles. F0267:893 calls F0276 at the destination of a C15 move.
+The authenticated C15 transition now supports a single remote C001 floor
+sensor without immediate side effects. A failed timer insertion restores
+the source link. Complex sensors, wall destinations and chained teleporters
+remain deferred.
+
+A controlled original F31E test retargets a C01 to an original C001 and
+attaches a live C15. The destination opens the selected fakewall during
+the tick. The prior runtime leaves the C15 at its source. The full local
+accumulator suite also passed. Natural explosion and teleporter timing
+remain unverified.
