@@ -471,13 +471,17 @@ no visible eyes. CPU and OpenGL tests cover both views and the attack
 without incident light. All 1,170 Bob vertices and pose deltas matched
 the existing bake.
 
-## Modern Ruster leg and tail colors
+## Modern Ruster shell, legs and profile
 
-Four controlled PC34 directions for map 8 group 0x104c from (23,11)
-kept identical ownership masks on CPU and OpenGL. The G601 profile test
-samples the lower legs below the knee plates. The previous renderer had
-zero cyan samples there. Bob reproduced all 632 moving vertices’ gait
-deltas across the two stride extremes.
+Map 8 group 0x104c from (23,11) now faces the same way as G601
+and carries the fork to the left in G602. The direct PC34 D1 palette
+places cyan on the fork. This supersedes the earlier leg-edge study.
+The [Bob model](docs/dm1/tripo-creature-import.md#ruster-id-5) has 90
+overlapping plates, raised eye sockets and six articulated legs.
+CPU and OpenGL coverage agreed across five controlled original-media
+views. Source silhouette overlap reached 72% from the front, 71% from
+the rear and 56% from either side. Mesh and render tests cover both
+stride extremes, the attack and chitin detail.
 
 ## Modern Giggler stride
 

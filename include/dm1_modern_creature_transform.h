@@ -194,7 +194,8 @@ static inline int dm1_creature_mirrors_stance(const Dm1ModernPrimitive *p)
 {
     return p->sourceCreatureMesh && p->sourceOituProfileMirror &&
            (p->sourceCreatureType == 2 || p->sourceCreatureType == 3 ||
-            p->sourceCreatureType == 9 || p->sourceCreatureType == 12 ||
+            p->sourceCreatureType == 5 || p->sourceCreatureType == 9 ||
+            p->sourceCreatureType == 12 ||
             p->sourceCreatureType == 13 ||
             p->sourceCreatureType == 15 ||
             p->sourceCreatureType == 16 || p->sourceCreatureType == 18 ||
@@ -1160,31 +1161,6 @@ static inline void dm1_giggler_arm(const DM1ModernCreatureVertex *rest,
     color[0]*=0.32f;
     color[1]=fminf(1.0f,color[1]*(0.09f+2.55f*cyan));
     color[2]=fminf(1.0f,color[2]*(1.55f-0.38f*cyan));
-}
-
-/* On map 8, G600–602 outline the rust limbs and tail in cyan
- * (9 maps to 4). Bob's knee plates and spurs share the shell atlas.
- * Give them rust centers and roll the cyan onto grazing surfaces. */
-static inline void dm1_ruster_rim(unsigned index, const Dm1ModernCamera *camera,
-    float x, float y, float z, const float normal[3], float color[3])
-{
-    enum { LEGS=1368, CLAWS=1764, TAIL=2276, FORK=2388, KNEES=2436,
-           PLATES=2580, GLINTS=2724 };
-    int plate=index>=PLATES && index<GLINTS;
-    if (!((index>=LEGS && index<CLAWS) || (index>=TAIL && index<FORK) ||
-          (index>=KNEES && index<GLINTS))) return;
-    float cosine2=dm1_creature_view_cosine2(camera,x,y,z,normal);
-    float rim=fmaxf(0.0f,1.0f-3.5f*cosine2);
-    rim*=rim;
-    if (plate) {
-        float tone=0.72f+color[1];
-        color[0]=0.282f*tone;
-        color[1]=0.061f*tone;
-        color[2]=0.006f*tone;
-    }
-    color[0]*=1.0f-rim;
-    color[1]+=(0.62f-color[1])*rim;
-    color[2]+=(0.69f-color[2])*rim;
 }
 
 /* G605/G606 show squared planes on the stones, even when they

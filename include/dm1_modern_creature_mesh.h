@@ -6,12 +6,13 @@
 #define DM1_MODERN_CREATURE_MAX_VERTICES 4096u
 #define DM1_MODERN_CREATURE_MAX_INDICES 16384u
 #define DM1_MODERN_CREATURE_MATERIALS 4
-/* The Stone Golem, Skeleton, Couatl, Vexirk, Trolin, Animated Armour, Red Dragon and both final Lords need extra
- * triangles for feathers, faces and seams. Keep ordinary Bob models and item imports
- * within their original limits. All fit the CSB actor packet. */
+/* The Ruster, Stone Golem, Skeleton, Couatl, Vexirk, Trolin, Animated
+ * Armour, Red Dragon and both final Lords need extra triangles for
+ * plates, feathers, faces and seams. Keep ordinary Bob models and item
+ * imports within their original limits. All fit the CSB actor packet. */
 #define DM1_MODERN_DETAILED_MAX_INDICES 24000u
 static inline unsigned dm1_modern_creature_index_limit(int type){
-    return type==9 || type==12 || type==13 || type==14 || type==16 || type==18 || type==24 || type==25 || type==26 ? DM1_MODERN_DETAILED_MAX_INDICES : DM1_MODERN_CREATURE_MAX_INDICES;
+    return type==5 || type==9 || type==12 || type==13 || type==14 || type==16 || type==18 || type==24 || type==25 || type==26 ? DM1_MODERN_DETAILED_MAX_INDICES : DM1_MODERN_CREATURE_MAX_INDICES;
 }
 
 /* G627 and G630 ambient visibility through the second cuff welt. */
@@ -29,6 +30,13 @@ extern const uint8_t dm1_modern_vexirk_eye_light[1092];
  * Keep the eyes, mouth and sting smooth. */
 static inline int dm1_modern_scorpion_shell(int type,unsigned index){
     return type==0 && (index<611u || (index>=947u && index<2813u));
+}
+
+/* G600–602. Body, legs, eye sockets, tail and plates in
+ * details/05-ruster.pipe. Leave the eyes, fork and mouthparts smooth. */
+static inline int dm1_modern_ruster_chitin(int type,unsigned i){
+    return type==5 && (i<2388u || (i>=2604u && i<2688u) ||
+           (i>=3042u && i<3154u) || (i>=3202u && i<3490u) || i>=3514u);
 }
 
 /* G643–646. Only the cuirass, fauld and armet use the study's

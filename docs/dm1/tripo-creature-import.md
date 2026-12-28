@@ -205,14 +205,12 @@ The private G600-guided Tripo export has SHA-256
 `7cdc16529ad1a5f2c891860cb93de1b2b133b75ba40f1a09723da58a249a3cf7`.
 Its 4,490 triangles include a fused ground shadow and 18 open edges.
 The G601 profile shows a much longer body than the single-view study.
-The importer selects 403 raised carapace samples and transfers their depth,
-UVs, color, roughness and metallic values to the curved Bob shell and
-armor plates. Bob forms nine staggered rows of ten overlapping scales,
-a low brow over the eyes and a second ridge along the forked tail.
-The importer measures height from Bob's tilted shell to distinguish the
-silver crests from cyan rims and the darker seams below. The finished mesh
-uses Bob topology throughout. The importer and runtime recalculate normals
-on the plated surface as it moves.
+The importer transfers relief and surface variation from 403 raised
+carapace samples onto Bob's nine staggered rows of ten closed plates.
+Each plate has an ochre crown with a pale rim. The shell, legs and tail
+share the Scorpion and Oitu chitin shader. An oblique projection in the
+rest pose keeps the pits and ridges on their own plates during a stride.
+The importer and runtime recalculate normals on the moving surface.
 
 ```sh
 python3 tools/import_dm1_tripo_glb.py "$RUSTER_GLB" \
@@ -224,19 +222,29 @@ Bob 1.3.1 evaluates `assets-v2/creatures/modern3d/bob/details/05-ruster.pipe`
 at rest and at both gait extremes. Each step raises three alternating
 feet, moving both hooked claws on each foot with their legs and swaying
 the green feelers and blue fork. G600 repeats on attack, so the existing forward lunge remains.
-The front and rear frames measure 48 by 49 pixels and the profile 80 by
-49. Both renderers use their shared height to preserve the long body.
+ReDMCSB `DUNVIEW.C` G0219:1632 and F0115:5321–5331 select the
+48 by 49 front and rear images or the 80 by 49 profile. G601 faces right
+before reflection. Its D2 and D3 derivatives are 795 and 794. The fork
+appears on the left in both G600 and G602, so the rear pose reflects
+the whole asymmetrical stance. D1 placement compensates for the nearer
+feet projecting below the reference frame.
 
-Bob reports 162 closed components, 3,048 vertices and 5,448 triangles
-at rest, at both stride extremes and on attack. The mottling on the
-sides and back reuses the frontal sample patch. Fine texture and the
-individual joints are interpretations of G600 through G602.
+Map 8 group 0x104c viewed from (23,11) facing north gives these D1 counts
+under dungeon palette 0. The projected pixels use the original indices
+directly. The previous cyan edging came from remapping index 9 to 4.
 
-On map 8, G600 maps all 455 samples of index 9 to cyan (4).
-G600–602 show the color along the rust legs and tail. Modern estimates
-the edge from the angle between the camera ray and the posed Bob normal.
-The knee plates and spurs keep the sampled relief and use a rust center.
-The gold claws, blue fork and overlapping back scales retain their colors.
+| PC34 image | Ochre (9, #614100) | Cyan (4, #00dbdb) |
+| --- | ---: | ---: |
+| G600 front | 455 | 11 |
+| G601 profile | 546 | 12 |
+| G602 rear | 509 | 11 |
+
+The blue fork has cyan tips. The legs, knee plates and tail use rust
+and the hooked claws use gold. The fine texture, depth of the shell
+and joint positions are interpretations of the three source images.
+The 35 Bob parts contain 164 closed components, 3,814 vertices and
+6,972 triangles at rest and at both stride extremes. The attack lunge
+is applied by the engine.
 
 ## Screamer (ID 6)
 

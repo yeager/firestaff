@@ -30,7 +30,7 @@ static int motionMode, transparentSource, rearReceipt;
 static float flamePhase = 0.7f;
 static uint8_t transparentSprite[224 * 136 * 4];
 
-static const int surfaces[] = {0, 12, 14, 15, 16, 17, 18, 20, 21, 22, 25, 26};
+static const int surfaces[] = {0, 5, 12, 14, 15, 16, 17, 18, 20, 21, 22, 25, 26};
 
 static int checks_surface_normals(int type)
 {
@@ -111,6 +111,7 @@ static unsigned render(int type, unsigned facing, float attack)
         p.height = 0.55f;
     }
     if (type == 5) {
+        p.sourceOituProfileMirror = facing==0 || facing==1;
         p.width = (facing & 1u) ? 0.628f : 1.046f;
         p.height = 0.641f;
     }
@@ -399,18 +400,23 @@ static int golem_clasp(void)
     return 0;
 }
 
-/* G601. Sample below the carapace to isolate the leg outlines. */
+/* G601. The map-8 D1 image reserves cyan for the upper fork.
+ * The lower legs are rust with gold claws. */
 static int ruster_legs(const float *pixels, const uint16_t *ids)
 {
-    unsigned cyan=0,rust=0;
-    for (int i=(H/2+60)*W;i<N;i++) {
+    unsigned fork=0,cyan=0,rust=0,gold=0;
+    for (int i=0;i<N;i++) {
         const float *c=pixels+3*i;
         if (ids[i]!=6) continue;
-        if (c[1]>2.0f*c[0] && c[2]>2.0f*c[0] && c[2]>0.01f) cyan++;
+        int turquoise=c[1]>2.0f*c[0] && c[2]>2.0f*c[0] && c[2]>0.01f;
+        if (i<W*H/2 && turquoise && c[1]>0.7f*c[2]) fork++;
+        if (i<(H/2+60)*W) continue;
+        cyan+=turquoise;
         if (c[0]>2.0f*c[1] && c[0]>2.0f*c[2] && c[0]>0.01f) rust++;
+        if (c[0]>0.1f && c[1]>0.4f*c[0] && c[2]<0.2f*c[1]) gold++;
     }
-    if (cyan>=80 && rust>=60) return 1;
-    fprintf(stderr,"G601 legs cyan=%u rust=%u\n",cyan,rust);
+    if (fork>=10 && cyan<=2 && rust>=100 && gold>=20) return 1;
+    fprintf(stderr,"G601 fork=%u legs cyan=%u rust=%u gold=%u\n",fork,cyan,rust,gold);
     return 0;
 }
 
@@ -1239,17 +1245,17 @@ int main(void)
     for (unsigned model = 0; model < sizeof(detailed)/sizeof(*detailed); ++model)
     for (unsigned view = 0; view < 4; ++view) {
         int type = detailed[model];
-        /* GL always integrates the split-sum BRDF. Exercise reflective
+        /* GL always integrates the split-sum BRDF. Exercise the Ruster and
          * steel with the same CPU cache used by the game. Keep the
          * fixture's uniform environment and all fallback cases intact. */
-        if (type == 18 && view == 0) {
+        if ((type == 5 || type == 18) && view == 0) {
             scene.environment = (Dm1ModernEnvironment){scene.environmentColor, 1, 1, 3};
             if (!dm1_modern_specular_environment_build(&specular, &scene.environment,
                                                          scene.environmentColor)) return 1;
             scene.specularEnvironment = &specular;
         }
         scene.creatureMeshDetailStrength =
-            (checks_surface_normals(type) || type == 5 || type == 7 || type == 9 || type == 24) ? 0.8f : 0.0f;
+            (checks_surface_normals(type) || type == 7 || type == 9 || type == 24) ? 0.8f : 0.0f;
         const unsigned facing[4] = {3, 2, 1, 3};
         if (type == 12 && view == 1) {
             /* The smooth G620 skull no longer presents a horizontal
@@ -1347,7 +1353,7 @@ int main(void)
             if (!armour_legs(gpuHdr,gpuMaterial,view == 2)) return 1;
 #endif
         }
-        if (type == 18 && view == 3) {
+        if ((type == 5 || type == 18) && view == 3) {
             scene.specularEnvironment = NULL;
             scene.environment = (Dm1ModernEnvironment){0};
             dm1_modern_specular_environment_destroy(&specular);

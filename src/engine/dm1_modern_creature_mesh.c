@@ -93,13 +93,14 @@ int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
  int depthIndex,int graphicsId,int mirrored){
  /* ReDMCSB DUNVIEW.C G0219:1627,1642,1645,1650, F0115:5314-5379,5529-5533
   * and STARTUP2.C F0460:907-926.
-  * G585 Scorpion, G610 Stone Golem, G614 Mummy, G620 Skeleton, G624 Couatl, G632 Worm, G636 Trolin,
+  * G585 Scorpion, G601 Ruster, G610 Stone Golem, G614 Mummy, G620 Skeleton, G624 Couatl, G632 Worm, G636 Trolin,
   * G644 Animated Armour, G654 Oitu, G658 Demon and G662 Lord Chaos look right.
   * Their derived views retain that orientation. Require the bitmap and F0115 mirror flag before
   * mapping a profile to screen space. */
  static const int scorpion[3]={585,765,764};
  static const int mummy[3]={614,821,820},couatl[3]={624,841,840},worm[3]={632,857,856};
  static const int demon[3]={658,909,908},trolin[3]={636,865,864},oitu[3]={654,901,900};
+ static const int ruster[3]={601,795,794};
  static const int golem[3]={610,813,812};
  static const int skeleton[3]={620,833,832};
  static const int armour[3]={644,881,880},chaos[3]={662,917,916};
@@ -122,6 +123,7 @@ int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
   case 3:
    /* Keep the pupil in view regardless of the GROUP travel direction. */
    return dm1_modern_wizard_eye_pose(depthIndex,graphicsId)<0?-1:((partyFacing+2)&3);
+  case 5:profile=ruster;break;
   case 10:
    /* The active direction can lead the indexed GROUP image during a
     * turn. Keep the existing front and rear admission rules. */
@@ -345,14 +347,14 @@ static void posed_normals(DM1ModernCreatureMesh *m){
 /* Fit Bob's horizontal displacements to a ground-anchored affine motion.
  * Imported rest meshes have different topology and no source-compatible rig.
  * The least-squares fit transfers sway and lunge without remapping joints. */
-static int pose_import(const DM1ModernCreatureImport *asset,const BobModel *model,
+static int pose_import(int type,const DM1ModernCreatureImport *asset,const BobModel *model,
                        float s,float attack,DM1ModernCreatureMesh *m){
  const DM1ModernCreatureMesh *rest=asset->rest;
  unsigned count=0;
  float low=INFINITY,xx=0.0f,xz=0.0f,yy=0.0f;
  if(!rest->vertexCount||!rest->indexCount||
     rest->vertexCount>DM1_MODERN_CREATURE_MAX_VERTICES||
-    rest->indexCount>DM1_MODERN_CREATURE_MAX_INDICES)return 0;
+    rest->indexCount>dm1_modern_creature_index_limit(type))return 0;
  for(unsigned i=0;i<model->count;i++)count+=bobParts[model->part+i].vertices;
  for(unsigned i=0;i<count;i++)low=fminf(low,(float)bobPoints[model->point+i].y);
  for(unsigned i=0;i<count;i++){
@@ -406,7 +408,7 @@ static int build_pose(int t,float phase,float attack,int form,
   /* These authored attacks already reach forward. Keep only a quarter
    * of the old whole-body lunge. */
   float lunge=(t==1||t==2||t==3||t==4||t==8||t==10||t==11)?0.25f*attack:attack;
-  if(!pose_import(asset,model,t==5?0.0f:s,lunge,m))return 0;
+  if(!pose_import(t,asset,model,t==5?0.0f:s,lunge,m))return 0;
   if(((t==4||t==10)&&attack>0.0f)||(t==2&&amount>0.0f)){
    /* Bob-authored position and normal offsets share the existing
     * ground-anchored gait. Apply the inverse transpose after blending. */

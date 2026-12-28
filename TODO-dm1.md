@@ -36,6 +36,13 @@ the explosions, the alternation with Lord Chaos or the final transition.
 Check alternating foot plants and cloth motion against PC34 views before
 replacing the fixed split stance.
 
+## Modern Ruster
+
+Compare the G601 feet and feelers during a natural map 8 turn. The
+controlled D1 profile still has the largest gap in silhouette coverage.
+Verify the D2 and D3 silhouettes separately from the checked sprite
+indices and mirror flags.
+
 ## Modern Giggler
 
 Check the G774–G779 silhouettes in live distant groups.

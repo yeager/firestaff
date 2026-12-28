@@ -2064,6 +2064,21 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         primitive.creatureDrawSequence=draw.drawSequence;
         primitive.creaturePhase=(float)(view->world.gameTick%4096u)*0.22f+
             (float)(draw.groupThing&15u)*0.37f+(float)draw.creatureOrdinal;
+        if(draw.creatureType==5){
+            /* G0219:1632, F0115:5321–5331. Both G600 and G602 show
+             * the blue fork on the left. Reflect the rear and the
+             * reversed G601 profile with all six foot contacts.
+             * Offset the nearer feet in D1. Retain the ACTIVE lunge
+             * below, since G600 is also the attack frame. */
+            int g=draw.graphicsId;
+            primitive.sourceOituProfileMirror=(uint8_t)(draw.mirrored ||
+                g==602 || g==796 || g==797);
+            if(!draw.depthIndex){
+                float row=primitive.height/49.0f;
+                primitive.previousY=primitive.y+=row*(g==602?0.5f:3.0f);
+                primitive.height-=row*(g==602?1.0f:4.0f);
+            }
+        }
         /* For the pair the checked F0115 selection already resolved
          * side/back precedence and the owning ACTIVE aspect. */
         if(draw.creatureType==3){

@@ -488,7 +488,8 @@
 - Restore the red glow around Lord Chaos’s eyes and deepen the shadows
   on the back of his robe in Modern DM1.
 
-- Restore the cyan edges of the Ruster’s legs and tail in Modern DM1.
+- The Modern DM1 Ruster turns the right way in profile. Its pale-edged
+  ochre plates, rust legs and cyan-tipped tail follow the map 8 colors.
 
 - Bring out the Giggler’s cyan highlights and deep blue arms in Modern DM1.
 

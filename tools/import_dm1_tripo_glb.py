@@ -892,11 +892,11 @@ def combine_ruster(data, indices, materials, seams):
     seams.clear()
     materials.clear()
     materials.update({
-        "shell": (0, np.array([.001, .043, .054])), "rust": (1, np.zeros(3)),
+        "shell": (0, np.zeros(3)), "rust": (1, np.zeros(3)),
         "green": (2, np.array([.001, .136, .0005])), "gold": (3, np.array([.2, .113, .013])),
     })
     styles = {
-        "rust": (1, [.282, .061, .006], .58, .175), "green": (2, [.012, .532, .003], .33, .16),
+        "rust": (1, [.195, .039, .003], .74, .024), "green": (2, [.012, .532, .003], .33, .16),
         "pearl": (3, [.924, .981, .936], .23, .04), "black": (1, [.002, .003, .008], .18, .01),
         "gold": (3, [.88, .595, .014], .402, .48), "blue": (0, [.014, .088, .767], .3, .49),
     }
@@ -915,38 +915,35 @@ def combine_ruster(data, indices, materials, seams):
             coords = np.column_stack((x*.691+z*.117, .81+.28*np.sin(4.65*z+1.32*y)))
             distances = np.sum((coords[:, None]-patch[None, :, :2])**2, axis=2)
             sample = patch[np.argmin(distances, axis=1)]
-            block[:, 6:8] = sample[:, 6:8]
-            block[:, 8] = .267 + .729*sample[:, 8]
-            block[:, 13] = .113 + 1.025*sample[:, 13]
-            tone = np.clip((sample[:, 11:12]-.085)*1.523, .008, .599)
-            block[:, 10:13] = tone*[.87, .925, 1.08] + [.005, .009, .012]
-            cyan = sample[:, 11] > sample[:, 10]*3
-            block[cyan, 10:13] = tone[cyan]*[.09, 1.48, 1.62] + [.001, .097, .128]
-            if kind == "plate":
-                block[:, 10:13] = block[:, 10:13]*.61 + [.01, .111, .134]
-            if part.startswith("plate_tail") or part in ("plate_knees", "plate_spurs"):
-                block[:, 10:13] = block[:, 10:13]*.33 + [.002, .33, .397]
-            if part in ("plate_visor", "plate_haunch"):
-                block[:, 10:13] = block[:, 10:13]*.58 + [.013, .023, .039]
+            # G600–602 on map 8 use indices 9 and 10 for ochre
+            # and 1, 2 and 13 for grey. Keep the 403 Tripo samples
+            # for variation in relief, roughness and albedo.
+            block[:, 8] = .5 + .52*sample[:, 8]
+            block[:, 13] = .025 + .18*sample[:, 13]
+            tone = np.clip(.68 + .93*sample[:, 11:12], .65, 1.24)
+            block[:, 10:13] = tone*[.145, .058, .004]
             if kind == "scale":
-                # Wrap G600 silver highlights around the rounded plate above
-                # a cyan rim. The recessed cap remains visible between scales.
-                # Invert dome() from 05-ruster.pipe in native Y-up coordinates.
-                cap = np.array([0, .731, -.02])
-                t = np.radians(12)
-                r = np.array([[1, 0, 0], [0, np.cos(t), -np.sin(t)],
-                              [0, np.sin(t), np.cos(t)]])
-                dome = ((block[:, :3]-cap)@r)/[.675, .446, .924]
-                height = np.linalg.norm(dome, axis=1)
-                crest = np.clip((height-1.07)/.07, 0, 1)
-                silver = (.075+.85*tone)*[.72, .79, .90]
-                rim = (.071+.42*tone)*[.011, 1.14, 1.27]
-                block[:, 10:13] = rim+(silver-rim)*crest[:, None]
-                block[:, 10:13] *= np.clip(.76+.31*block[:, 4:5], .48, 1)
-                block[:, 8] = .21+.49*sample[:, 8]
-                block[:, 13] = .235+.21*sample[:, 13]
-            if part == "shell_cap":
-                block[:, 10:13] = (.008+.083*tone)*[.25, .6, .89]
+                # Nine staggered rows. Each closed plate has one
+                # underside, two eight-point rings and a crown.
+                require(len(block) == 90*18, "unexpected G600 plate topology")
+                ring = np.arange(len(block)) % 18
+                lip = (ring >= 1) & (ring <= 8)
+                # Mottle the crowns with the sampled relief and vary the
+                # density of the keratin across adjacent plates.
+                crown = np.arange(len(block))//18
+                wear = .12*np.sin(7.5*crown) + .11*np.sin(21*x+13*y+19*z)
+                tone *= 1 + wear[:, None]
+                block[:, 10:13] = tone*[.148, .076, .004]
+                block[lip, 10:13] = tone[lip]*[.435, .417, .385]
+                block[ring == 0, 10:13] *= .23
+                block[:, 8] = np.clip(.47+.57*sample[:, 8]-.38*wear, .49, .91)
+                block[:, 13] = .025+.11*sample[:, 13]
+            elif part in ("shell_cap", "shell_face"):
+                block[:, 10:13] = tone*[.068, .025, .003]
+            elif part.startswith("plate_tail") or part in ("plate_knees", "plate_spurs"):
+                block[:, 10:13] = tone*[.15, .043, .005]
+            elif part in ("plate_visor", "plate_haunch"):
+                block[:, 10:13] = tone*[.222, .175, .104]
             block[:, 10:13] = np.clip(block[:, 10:13], 0, 1)
             depth = {"shell_cap": .085, "plate_tail": .002,
                      "plate_tail_ridge": .002, "scale_rows": .13}.get(part, .071)
@@ -954,16 +951,30 @@ def combine_ruster(data, indices, materials, seams):
             block[:, 3:6] = area_normals(block[:, :3], triangles)
         else:
             block[:, 9], block[:, 10:13], block[:, 8], block[:, 13] = styles[kind]
+            if kind == "blue":
+                # Each branch ends in a cyan tip on a cobalt root.
+                require(len(block) == 24, "unexpected G600 fork")
+                block[12:, 10:13] = [.001, .71, .72]
             if kind == "rust":
                 tint = .76 + .431*np.sin(24*y+7*x+16*z) + .14*np.cos(33*x-17*z)
                 block[:, 10:13] *= np.clip(tint, .26, 1.31)[:, None]
+                block[:, 8] -= .115*(tint-.76)
+        if kind in ("scale", "rust", "shell", "plate"):
+            # Oblique rest-space projection for the CPU and GL chitin
+            # ridges. Nearby samples can come from unrelated UV islands.
+            block[:, 6] = 36*x + 20*y - 15*z + 1.5*np.sin(17*z+9*x)
+            block[:, 7] = .54*x + 1.32*y + 1.5*z + .095*np.cos(14*x+12*y)
+            if kind == "scale":
+                # Vary the angle and start of each row's growth marks.
+                block[:, 6] += 11*np.sin(5.1*crown)*y + .7*crown
+                block[:, 7] += .4*np.cos(4.2*crown)*x
         delta = np.rint(np.column_stack((low, high))*8192)
         require(np.max(np.abs(delta)) <= 32767, "Ruster stride outside native range")
         for i in np.flatnonzero(delta.any(axis=1)):
             motion.append((len(data)+i, delta[i].astype(int)))
         indices.extend((triangles+len(data)).tolist())
         data = np.vstack((data, block))
-    require(len(indices) <= MAX_FACES*3 and len(data) <= MAX_VERTICES, "Ruster exceeds native limits")
+    require(len(indices) <= 24000 and len(data) <= MAX_VERTICES, "Ruster exceeds native limits")
     return data, motion
 
 

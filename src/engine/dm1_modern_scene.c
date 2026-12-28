@@ -1425,7 +1425,7 @@ static float trolin_detail(float u,float v,float *dx,float *dy){
  return 0.26f*sa*cb+0.11f*sinf(2.0f*a+b)+0.28f*(patch*patch-0.26f);
 }
 
-/* G584–587 and G653–656. Follow the shell coordinates with shallow
+/* G584–587, G600–602 and G653–656. Follow the shell coordinates with shallow
  * ridges. Stagger the small pits so they do not form straight rows. */
 static float chitin_detail(float u,float v,float *dx,float *dy){
  float a=u+17.0f*v,b=0.85f*u-20.0f*v;
@@ -1651,9 +1651,6 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     if(p->kind==DM1_MODERN_CREATURE && p->sourceCreatureType==2)
      dm1_giggler_arm(asset->rest->vertices+mesh->indices[i+k],camera,corners[k].world[0],
                      corners[k].world[1],corners[k].world[2],corners[k].normal,corners[k].color);
-    if(p->kind==DM1_MODERN_CREATURE && p->sourceCreatureType==5)
-     dm1_ruster_rim(mesh->indices[i+k],camera,corners[k].world[0],corners[k].world[1],
-                    corners[k].world[2],corners[k].normal,corners[k].color);
     corners[k].u=surface->u;corners[k].v=surface->v;
     corners[k].roughness=surface->roughness;corners[k].metallic=surface->metallic;
    }
@@ -1665,6 +1662,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   float au=a->u,bu=b->u,cu=c->u;
   int chitin=!p->sourceItemMesh&&p->kind==DM1_MODERN_CREATURE&&
              (dm1_modern_scorpion_shell(p->sourceCreatureType,mesh->indices[i])||
+              dm1_modern_ruster_chitin(p->sourceCreatureType,mesh->indices[i])||
               (p->sourceCreatureType==21&&mesh->vertices[mesh->indices[i]].material==0));
   int bone=!p->sourceItemMesh&&p->sourceCreatureType==12&&
            mesh->vertices[mesh->indices[i]].material==0;

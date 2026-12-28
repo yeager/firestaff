@@ -2124,7 +2124,9 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
          dm1_modern_wasp_eye(p->sourceCreatureType,i)?-18.0f:
          p->sourceCreatureType==16&&point->material==0?-14.0f:
          (p->sourceCreatureType==21&&point->material==0)||
-         (p->kind==DM1_MODERN_CREATURE&&dm1_modern_scorpion_shell(p->sourceCreatureType,i))?-15.0f:
+         (p->kind==DM1_MODERN_CREATURE&&
+          (dm1_modern_scorpion_shell(p->sourceCreatureType,i)||
+           dm1_modern_ruster_chitin(p->sourceCreatureType,i)))?-15.0f:
          dm1_modern_fluted_plate(p->sourceCreatureType,i)?-21.0f:
          p->sourceCreatureType==20&&point->material<3?-20.0f:
          p->sourceCreatureType==22&&point->material==0?-16.0f:
@@ -2188,8 +2190,6 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
     if(p->kind==DM1_MODERN_CREATURE && p->sourceCreatureType==2)
      dm1_giggler_arm(asset->rest->vertices+index,camera,triangle[k].x,triangle[k].y,
                      triangle[k].z,normal,color);
-    if(p->kind==DM1_MODERN_CREATURE && p->sourceCreatureType==5)
-     dm1_ruster_rim(index,camera,triangle[k].x,triangle[k].y,triangle[k].z,normal,color);
     triangle[k].r=color[0];triangle[k].g=color[1];triangle[k].b=color[2];
     triangle[k].u=surface->u;triangle[k].v=surface->v;
     triangle[k].roughness=surface->roughness;triangle[k].metallic=surface->metallic;
