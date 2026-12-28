@@ -13091,12 +13091,14 @@ static int csb_v1_runtime_materialize_projectile_associated_object(
 
     placed_thing = (uint16_t)((associated_thing & 0x3FFFu) |
                               (uint16_t)(cell << 14));
-    /* ReDMCSB PROJEXPL.C F0215 lines 239-259: deleting a projectile whose
-     * Projectile.Slot is not an explosion moves that associated object to
-     * the projectile square via F0267_MOVE_GetMoveResult_CPSCE. This CSB
-     * bridge performs the real-format thing-list writeback for squares whose
-     * first-thing slot already exists; first-thing table expansion remains a
-     * later full F0267 integration slice. */
+    /* F0215:258 calls F0267 with CM2_MAPX_PROJECTILE_ASSOCIATED_OBJECT.
+     * F0267 resolves the complete teleporter/pit/stair chain before
+     * F0276 sees the final arrival (MOVESENS.C:470-540, 890-900).
+     * CM2 preserves the projectile's cell at the first teleporter. */
+    (void)csb_v1_runtime_resolve_object_transit_chain(
+        profile, dungeon,
+        CSB_V1_TELEPORTER_ROTATION_SOURCE_PROJECTILE_ASSOCIATED_OBJECT_PC34,
+        &map_index, &map_x, &map_y, &placed_thing, 0, 0);
     if (!csb_v1_runtime_append_thing_to_square_tail(
             dungeon,
             placed_thing,
@@ -13113,14 +13115,7 @@ static int csb_v1_runtime_materialize_projectile_associated_object(
         map_x,
         map_y,
         1);
-    return csb_v1_runtime_apply_object_consequences_at_square(
-               profile,
-               dungeon,
-               &placed_thing,
-               CSB_V1_TELEPORTER_ROTATION_SOURCE_PROJECTILE_ASSOCIATED_OBJECT_PC34,
-               &map_index,
-               &map_x,
-               &map_y) >= 0;
+    return 1;
 }
 
 static int csb_v1_runtime_materialize_launcher_create_failure(

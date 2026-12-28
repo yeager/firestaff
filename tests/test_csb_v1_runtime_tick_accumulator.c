@@ -25861,6 +25861,120 @@ fail:
 
 /* F0366 must inspect the party map, even while a host operation has
  * temporarily selected another map. The original dungeon remains in RAM. */
+/* F0215:258 -> F0267:470-540,890-900. A projectile's associated
+ * object is placed at the end of its transit chain. The transit square's
+ * F0276 sensor must not see a transient addition. Use an original F31
+ * dungeon, with an in-memory teleporter inserted before a real C03. */
+static int test_original_projectile_transit_sensor(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    uint8_t bytes[32684];
+    FILE *f = fopen(path, "rb");
+    unsigned checksum = 0;
+    int level = -1, sx = -1, sy = -1, tx = -1, ty = -1, slot = -1;
+    int first_index = -1, sensor_offset = -1, sensor_kind, sensor_size;
+    uint16_t sensor = 0xffffu, object, teleporter;
+    const uint8_t *record;
+    struct ProjectileCreateInput_Compat input;
+    struct TimelineEvent_Compat first;
+    int ok = 0;
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) goto done;
+    for (int l = 0; l < d.level_count && level < 0; ++l)
+        for (int x = 0; x < d.level_widths[l] && level < 0; ++x)
+            for (int y = 1; y < d.level_heights[l] && level < 0; ++y) {
+                int square = csb_v1_dungeon_get_raw_square(&d, l, x, y);
+                int wall = csb_v1_dungeon_get_raw_square(&d, l, x, y-1);
+                int thing = csb_v1_dungeon_get_first_thing(&d, l, x, y);
+                int kind, size;
+                const uint8_t *r;
+                if (square < 0 || (square & 0xf0) != 0x30 ||
+                    wall < 0 || (wall & 0xe0) != 0 || thing < 0) continue;
+                r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)thing, &kind, NULL, &size);
+                if (!r || kind != 3 || size < 8 || test_get_le16(r, 0) != 0xfffeu) continue;
+                for (int xx = 0; xx < d.level_widths[l] && level < 0; ++xx)
+                    for (int yy = 0; yy < d.level_heights[l] && level < 0; ++yy)
+                        if (csb_v1_dungeon_get_raw_square(&d, l, xx, yy) == 0x20 &&
+                            csb_v1_dungeon_get_first_thing(&d, l, xx, yy) < 0) {
+                            level = l; sx = x; sy = y; tx = xx; ty = yy;
+                            sensor = (uint16_t)thing;
+                        }
+            }
+    if (level < 0) goto done;
+    record = csb_v1_dungeon_get_thing_record(&d, sensor, &sensor_kind, NULL, &sensor_size);
+    if (!record || sensor_kind != 3 || sensor_size < 8) goto done;
+    sensor_offset = (int)(record - d.raw_data);
+    {
+        int col = sx, base = 44 + d.level_count * 16;
+        for (int l = 0; l < level; ++l) col += d.level_widths[l];
+        first_index = test_get_le16(d.raw_data, base + col * 2);
+        for (int y = 0; y < sy; ++y)
+            if (d.raw_data[d.level_offsets[level] + sx * d.level_heights[level] + y] & 0x10u)
+                ++first_index;
+    }
+    if (first_index < 0 || first_index >= d.square_first_thing_count) goto done;
+    object = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 5, NULL, NULL);
+    record = csb_v1_dungeon_get_thing_record(&d, object, &sensor_kind, NULL, &sensor_size);
+    if (object == 0xffffu || !record || sensor_kind != 5 || sensor_size < 4) goto done;
+    teleporter = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 1, NULL, NULL);
+    record = csb_v1_dungeon_get_thing_record(&d, teleporter, &sensor_kind, NULL, &sensor_size);
+    if (teleporter == 0xffffu || !record || sensor_kind != 1 || sensor_size < 6) goto done;
+    {
+        uint8_t *raw = d.raw_data;
+        int offset = (int)(record - raw);
+        memset(raw + offset, 0, 6);
+        test_put_le16(raw, offset, sensor);
+        test_put_le16(raw, offset + 2, (uint16_t)(tx | (ty << 5) | (2u << 13)));
+        test_put_le16(raw, offset + 4, (uint16_t)(level << 8));
+        test_put_le16(raw, d.square_first_thing_base + first_index * 2, teleporter);
+        raw[d.level_offsets[level] + sx * d.level_heights[level] + sy] = 0xb8;
+        test_put_le16(raw, sensor_offset + 2, DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT);
+        test_put_le16(raw, sensor_offset + 4, (DM1_EFFECT_SET << 3) | 4u);
+        test_put_le16(raw, sensor_offset + 6, make_sensor_target(tx, ty, 0));
+        record = csb_v1_dungeon_get_thing_record(&d, object, NULL, NULL, NULL);
+        test_put_le16(raw, (int)(record - raw), 0xfffeu);
+        test_put_le16(raw, (int)(record - raw) + 2, 27u);
+    }
+    csb_v1_dungeon_set_current(&d);
+    csb_v1_dungeon_set_current_level(level);
+    csb_v1_runtime_init(&p, NULL);
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.dungeon_handle = &d; p.current_level = level;
+    p.party_x = p.party_y = -100;
+    memset(&input, 0, sizeof(input)); memset(&first, 0, sizeof(first));
+    input.category = PROJECTILE_CATEGORY_KINETIC;
+    input.subtype = PROJECTILE_SUBTYPE_KINETIC_ARROW;
+    input.ownerKind = PROJECTILE_OWNER_LAUNCHER;
+    input.mapIndex = level; input.mapX = sx; input.mapY = sy;
+    input.cell = 0; input.direction = 0; input.kineticEnergy = 10;
+    input.attack = input.launcherStrength = 20; input.stepEnergy = 1;
+    input.associatedThing = object; input.currentTick = (int)p.game_time;
+    if (F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &slot, &first)) {
+        queue_projectile_move_event(&p, &first);
+        ok = csb_v1_runtime_tick_v1(&p) && csb_v1_runtime_tick_v1(&p) &&
+             p.projectiles.count == 0 &&
+             csb_v1_dungeon_get_first_thing(&d, level, tx, ty) == object &&
+             test_get_le16(d.raw_data, sensor_offset + 2) ==
+                 DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT;
+    }
+    p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_unload();
+done:
+    csb_v1_dungeon_free(&d);
+    if (ok) puts("F0215/F0267 places the associated object without triggering the transit sensor.");
+    return !ok;
+}
+
 static int test_original_f0366_map_context(const char *path)
 {
     CSB_V1_DungeonData d = {0};
@@ -25933,6 +26047,8 @@ fail:
 
 int main(int argc, char **argv)
 {
+    if (argc == 3 && strcmp(argv[1], "--original-projectile-transit-sensor") == 0)
+        return test_original_projectile_transit_sensor(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0366-map-context") == 0)
         return test_original_f0366_map_context(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0266-party-crossing") == 0)

@@ -21450,6 +21450,11 @@ if(BUILD_TESTING)
         COMMAND test_csb_v1_runtime_tick_accumulator
     )
 
+    add_test(NAME csb_projectile_transit_sensor_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-projectile-transit-sensor
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_projectile_transit_sensor_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
     add_test(NAME csb_f0366_map_context_original_E
         COMMAND test_csb_v1_runtime_tick_accumulator --original-f0366-map-context
         "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")

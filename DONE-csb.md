@@ -16237,3 +16237,12 @@ rendering passed on CPU and both GL paths.
 Median CPU time across three runs of 2,000 placements fell from 3.96
 to 2.05 microseconds for floor geometry and 6.87 to 3.56 for the flight
 packet. These local measurements exclude GPU drawing.
+
+## CSB projectile-associated object transit
+
+F0215/F0267 now resolves an associated object's teleporter, pit and stair
+chain before linking it and processing the destination sensor. A focused
+F31E MINI.DAT test inserts a controlled teleporter before an original
+sensor in memory. It verifies the object reaches the destination without
+consuming the transit sensor and fails on the previous implementation.
+Other projectile impact behavior and full campaign parity remain open.
