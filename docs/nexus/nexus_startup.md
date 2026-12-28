@@ -6546,3 +6546,13 @@ the live error target and arguments and can modify the staged images.
 Callback rejection or a later failure leaves the original images unchanged.
 The verifier exercises normal insertion, recovery that frees a slot between
 the calls, and rejection with rollback.
+
+The complete index-three path sends a second packet at 060207E2.
+Its first four bytes are replaced and its last four retain the first
+packet's values. `nexus_v1_title_low_mode3_execute` stages both packets,
+handles the first queue failure through the source error call, and applies
+the 06024248 event queue reset. The second enqueue's return is ignored by
+the source. An enabled sound service is delegated to the host after the
+reset. Callback rejection rolls back both work RAM images. The verifier
+checks the second packet against SH-2 instructions and exercises queue-full
+recovery and service rejection.

@@ -161,11 +161,15 @@ def main():
             'return nexus_v1_title_low_mode1_sound(d,n,h,hs,l,ls,slot); }\n'
             '__attribute__((visibility("default"))) int execute1(const uint8_t *d,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,Nexus_V1_LowErrorCall cb,void *ctx) {'
-            'return nexus_v1_title_low_mode1_execute(d,n,h,hs,l,ls,cb,ctx); }\n')
+            'return nexus_v1_title_low_mode1_execute(d,n,h,hs,l,ls,cb,ctx); }\n'
+            '__attribute__((visibility("default"))) int execute3(const uint8_t *d,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,Nexus_V1_LowErrorCall cb,void *ctx) {'
+            'return nexus_v1_title_low_mode3_execute(d,n,h,hs,l,ls,cb,ctx); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
                         "-ffunction-sections", "-Wl,--gc-sections", "-I", str(root / "include"),
                         str(work / "native.c"),
                         str(root / "src/nexus/nexus_v1_title_initial_angle.c"),
+                        str(root / "src/nexus/nexus_v1_title_scene_initial.c"),
                         "-o", str(work / "native.so")], check=True)
         native = ctypes.CDLL(str(work / "native.so")).run
         native.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p,
@@ -573,6 +577,49 @@ def main():
             if ok and full and bytes(h)[0x792ec:0x792f4] != bytes.fromhex("000f100200000000"):
                 raise ValueError("Mode-one did not resume after error")
         print("PASS: transactional mode-one execution and queue-full recovery")
+        execute3 = ctypes.CDLL(str(work / "native.so")).execute3
+        execute3.argtypes = execute.argtypes
+        for full, enabled, reject in ((False, False, False), (True, True, False),
+                                      (True, True, True), (False, True, True)):
+            high_seed = bytearray(high)
+            high_seed[0x792ec:0x794ec] = (b"\x00" if full else b"\xff") * 512
+            high_seed[0x4be24:0x4be28] = int(enabled).to_bytes(4, "big")
+            h = (ctypes.c_ubyte * len(high_seed)).from_buffer_copy(high_seed)
+            l = (ctypes.c_ubyte * len(low)).from_buffer_copy(low)
+            seen = []
+            @error_type
+            def report3(_ctx, event, hp, _lp):
+                e = event.contents
+                seen.append((e.target, e.r4, e.r5))
+                if e.target == 0x06024084:
+                    ctypes.memmove(hp + 0x792ec, b"\xff\xff", 2)
+                return int(not reject)
+            ok = execute3(source, len(dm), h, len(h), l, len(l), report3, None)
+            if reject:
+                if ok or bytes(h) != high_seed or bytes(l) != low:
+                    raise ValueError("Rejected mode-three execution published state")
+            elif not ok:
+                raise ValueError("Mode-three execution failed")
+            expected_calls = ([(0x06024084, 0x06046a64, 0xdf)] if full else [])
+            if enabled and not (full and reject):
+                expected_calls.append((0x06023cd8, 0, 0))
+            if seen != expected_calls:
+                raise ValueError("Mode-three service order differs")
+            if ok:
+                expected = bytes.fromhex("000004011d2f8000") if full else bytes.fromhex("003c0d011d2f8000000004011d2f8000")
+                if bytes(h)[0x792ec:0x792ec+len(expected)] != expected:
+                    raise ValueError("Mode-three second packet differs")
+                if any(bytes(h)[i:i+4] != bytes(4) for i in (0x7983c, 0x79810, 0x79814)):
+                    raise ValueError("Mode-three event queue was not reset")
+        second = SoundPacketMachine(dm, low, high)
+        second.r[15] = LOW + 0xff000
+        offset = second.r[15] - LOW
+        second.low[offset:offset+8] = bytes.fromhex("003c0d011d2f8000")
+        if second.run(0x060207d0, {0x060207e2}) != 0x060207e2:
+            raise ValueError("Second mode-three packet did not reach enqueue")
+        if second.low[offset:offset+8] != bytes.fromhex("000004011d2f8000"):
+            raise ValueError("Second mode-three packet differs from SH-2")
+        print("PASS: mode-three second packet, reset and transactional recovery")
 
 
 if __name__ == "__main__":

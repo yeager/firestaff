@@ -1,4 +1,5 @@
 #include "nexus_v1_title_initial_angle.h"
+#include "nexus_v1_title_scene_initial.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -242,6 +243,59 @@ int nexus_v1_title_low_mode3_sound(const uint8_t *dm, size_t dm_size,
     /* 06020798 takes the low byte of each of the five descriptor longs. */
     for (unsigned i = 0; i < 5; ++i) packet[3 + i] = low_ram[0x7fb + 4 * i];
     return angle_queue_packet(high_ram, packet, slot);
+}
+
+int nexus_v1_title_low_mode3_execute(const uint8_t *dm, size_t dm_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    Nexus_V1_LowErrorCall call, void *context)
+{
+    uint8_t *high = NULL, *low = NULL, second[8] = {0, 0, 4, 1};
+    int ok = 0, slot;
+    Nexus_V1_LowServiceCall event;
+    if (high_size != 0x100000u || low_size != 0x100000u ||
+        !angle_dm_verified(dm, dm_size) ||
+        !angle_separate(dm, dm_size, high_ram, high_size) ||
+        !angle_separate(dm, dm_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        angle_long(high_ram + 0x20864) != 0x06024248U ||
+        angle_long(high_ram + 0x243bc) != 0x060797acU ||
+        angle_long(high_ram + 0x243ec) != 0x06049b58U ||
+        angle_long(high_ram + 0x243f0) != 0x06079810U ||
+        angle_long(high_ram + 0x243f4) != 0x06079814U ||
+        angle_long(high_ram + 0x243f8) != 0x0607983cU ||
+        angle_long(high_ram + 0x24400) != 0x06023cd8U ||
+        memcmp(high_ram + 0x24248, dm + 0x14248, 0x30)) return 0;
+    high = malloc(high_size);
+    low = malloc(low_size);
+    if (!high || !low) goto done;
+    memcpy(high, high_ram, high_size);
+    memcpy(low, low_ram, low_size);
+    if (!nexus_v1_title_low_mode3_prepare(low, low_size, &event) ||
+        !nexus_v1_title_low_mode3_sound(dm, dm_size, high, high_size, low, low_size, &slot))
+        goto done;
+    /* The second packet retains the last four bytes of the stack packet. */
+    for (unsigned i = 0; i < 4; ++i) second[4 + i] = low[0x7ff + 4 * i];
+    if (slot < 0) {
+        uint32_t message = angle_word(high + 0x20846);
+        if (message & 0x8000u) message |= 0xffff0000u;
+        event = (Nexus_V1_LowServiceCall){angle_long(high + 0x20860),
+            angle_long(high + 0x2085c), message};
+        if (!call || !call(context, &event, high, low)) goto done;
+    }
+    /* 060207E2 ignores the second enqueue's return value. */
+    angle_queue_packet(high, second, &slot);
+    if (!nexus_v1_title_event_queue_reset(dm, dm_size, high, high_size, 1)) goto done;
+    if (angle_long(high + 0x4be24)) {
+        event = (Nexus_V1_LowServiceCall){0x06023cd8U, 0, 0};
+        if (!call || !call(context, &event, high, low)) goto done;
+    }
+    memcpy(high_ram, high, high_size);
+    memcpy(low_ram, low, low_size);
+    ok = 1;
+done:
+    free(low);
+    free(high);
+    return ok;
 }
 
 static int angle_loader_header(uint32_t address)

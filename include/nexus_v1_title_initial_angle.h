@@ -136,6 +136,12 @@ int nexus_v1_title_low_mode1_execute(const uint8_t *dm, size_t dm_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     Nexus_V1_LowErrorCall error_call, void *context);
 
+/* Execute index three, including its second packet and event queue reset.
+ * The callback handles source error reporting and an enabled sound service. */
+int nexus_v1_title_low_mode3_execute(const uint8_t *dm, size_t dm_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    Nexus_V1_LowErrorCall call, void *context);
+
 typedef enum {
     NEXUS_V1_TITLE_ENTRY_UNAVAILABLE = 0,
     NEXUS_V1_TITLE_ENTRY_READY,
