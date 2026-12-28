@@ -15155,6 +15155,23 @@ FIRESTAFF_CSB_PBR_DIR='' ctest -j2 -R '^csb_v22_wide_door_button_gl_original_[EJ
 
 This checks color at a fixed pose. Natural destruction remains unverified.
 
+## CSB Modern grate edge lighting
+
+The F31 source detail atlas stores zero RGBA in transparent holes.
+Linear filtering mixed those zeros into visible G248 normals and
+roughness. The fallback shader now divides the filtered detail by
+filtered albedo alpha, the sum of the visible sample weights. The
+G439 mask still uses nearest coverage, and the optional PBR pack
+retains its own material.
+
+The 384×176 GL probe samples each original F31E/J atlas slot. On the
+default GPU, 48 of 4,676 visible edge samples on the intact grate and
+78 of 1,869 on the damaged grate had backward normals. Another check
+found 824 and 286 samples respectively below the source roughness
+range. Both counts now reach zero for each grate on default and
+software GL. These are isolated material samples. Runtime appearance
+under moving lights still needs review.
+
 ## CSB Modern iron grate relief
 
 The set-zero closed front grate uses Astra-reviewed, Bob-authored

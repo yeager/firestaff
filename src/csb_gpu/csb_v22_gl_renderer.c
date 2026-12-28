@@ -461,7 +461,8 @@ static const char scene_fragment_source[] =
      * transparent source pixel must not color the remaining iron. */
     "for(int i=3;i<=4;i++){vec4 r=shared_rects[i];"
     "if(all(greaterThanEqual(uv,r.xy))&&all(lessThanEqual(uv,r.zw))){"
-    "albedo=grate_tint(albedo_atlas,uv,r).rgb;break;"
+    "albedo=grate_tint(albedo_atlas,uv,r).rgb;"
+    "detail=grate_source_detail(detail,source.a);break;"
     "}}}"
     "else if(decal_mode>=2 && shared_enabled!=0){"
     "vec2 p;frame_map_uv(world_pos,wall_px,wall_py,p,map_gx,map_gy);"

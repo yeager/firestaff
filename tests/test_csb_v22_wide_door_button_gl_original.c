@@ -6,6 +6,7 @@
 #include "csb_v22_gl_viewport.h"
 #include "csb_v22_door_source.h"
 #include "csb_v22_fmtowns_material.h"
+#include "csb_v22_live_material_f31.h"
 #include "csb_v22_source_projection.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 #include "csb_v1_inscription_presentation.h"
@@ -36,9 +37,12 @@ static uint8_t *read_file(const char *path, size_t *size)
 
 /* Compare the production contour filter with bilinear interpolation of
  * every decoded G248 texel. The original source has index 10 in its holes. */
-static int check_door_materials(const uint8_t *indices)
+static int check_door_materials(const uint8_t *indices,
+                                const CSB_V1_BootProfile *profile,
+                                const uint8_t palette[16][3])
 {
-    enum { SW=96, SH=88, TW=384, TH=176 };
+    enum { SW=96, SH=88, TW=384, TH=176,
+           AW=CSB_V22_F31_ATLAS_WIDTH, AH=CSB_V22_F31_ATLAS_HEIGHT };
     static uint8_t rgba[SW*SH*4];
     static const char *vertex =
         "#version 330 core\n"
@@ -46,10 +50,17 @@ static int check_door_materials(const uint8_t *indices)
         "gl_Position=vec4(p*2.0-1.0,0,1);}";
     static const char *fragment =
         "#version 330 core\n"
-        "uniform sampler2D atlas;uniform float crop;out vec4 color;"
+        "uniform sampler2D atlas,details;uniform float crop;uniform vec4 panel;"
+        "out vec4 color;"
 #include "../src/csb_gpu/csb_v22_grate_mask_glsl.inc"
         "void main(){vec4 r=vec4(0.5/96.0,0.5/88.0,95.5/96.0,87.5/88.0);"
         "vec4 m=r;vec2 uv=gl_FragCoord.xy/vec2(384,176);"
+        "if(panel.z>0.0){"
+        "uv=mix(panel.xy,panel.zw,uv);float weight=texture(atlas,uv).a;"
+        "vec4 d=grate_source_detail(texture(details,uv),weight);"
+        "ivec2 texel=ivec2(uv*vec2(textureSize(atlas,0)));"
+        "float visible=crop>0.0?weight:texelFetch(atlas,texel,0).a;"
+        "color=vec4(d.b,d.a,weight,visible);return;}"
         "if(crop>0.0){m.w=mix(r.y,r.w,crop);uv=mix(m.xy,m.zw,uv);}"
         "float a=grate_coverage(atlas,uv,r);"
         "float shadow=door_shadow_coverage(atlas,uv,m,r);"
@@ -67,6 +78,8 @@ static int check_door_materials(const uint8_t *indices)
         "riveted_material(p,r,vec2(1.0/384.0,0),vec2(0,1.0/176.0),c,d);"
         "color=d;}";
     GLuint vs=0,fs=0,program=0,vao=0,texture=0,target=0,fbo=0;
+    GLuint details=0;
+    CSB_V22_LiveMaterialF31 *material=NULL;
     GLint ok=0;
     int success=0, fractional=0, contour_changes=0, max_error=0;
     GLboolean dither=glIsEnabled(GL_DITHER);
@@ -149,6 +162,41 @@ static int check_door_materials(const uint8_t *indices)
     printf("G248 moving shadow: %d mismatches across %d samples\n",
            mismatches,9*TW*TH);
     if (mismatches) goto done;
+    /* Transparent texels have zero detail. Filtering must not invert
+     * the visible iron's normal or introduce a polished rim. */
+    if (!csb_v22_live_material_build_f31(profile,palette,&material)) goto done;
+    glTexImage2D(GL_TEXTURE_2D,0,GL_SRGB8_ALPHA8,AW,AH,0,GL_RGBA,
+                 GL_UNSIGNED_BYTE,material->albedo_rgba);
+    glActiveTexture(GL_TEXTURE1);
+    glGenTextures(1,&details); glBindTexture(GL_TEXTURE_2D,details);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,AW,AH,0,GL_RGBA,
+                 GL_UNSIGNED_BYTE,material->detail_rgba);
+    glUniform1i(glGetUniformLocation(program,"details"),1);
+    glActiveTexture(GL_TEXTURE0);
+    for (int damaged=0;damaged<=1;++damaged) {
+        const CSB_V22_AtlasRect *rect=&material->rects[damaged ?
+            CSB_V22_F31_DOOR_DESTROYED_D1C_SET0 : CSB_V22_F31_DOOR_D1C_SET0];
+        glUniform4f(glGetUniformLocation(program,"panel"),rect->u0,rect->v0,rect->u1,rect->v1);
+        glUniform1f(crop_location,damaged ? 0.0f : 1.0f);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(0,0,TW,TH,GL_RGBA,GL_UNSIGNED_BYTE,plain);
+        if (glGetError()!=GL_NO_ERROR) goto done;
+        int edges=0, inverted=0, glossy=0;
+        for (int k=0;k<TW*TH*4;k+=4) {
+            if (plain[k+3]<128 || plain[k+2]==255) continue;
+            ++edges;
+            /* The atlas builder emits a forward normal and roughness
+             * of at least 0.5. Allow two bytes for GL filtering. */
+            inverted+=plain[k]<128;
+            glossy+=plain[k+1]<126;
+        }
+        printf("G248 damaged=%d visible edges=%d inverted=%d glossy=%d\n",
+               damaged,edges,inverted,glossy);
+        if (edges<1000 || inverted || glossy) goto done;
+    }
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,SW,SH,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba);
     glDeleteProgram(program); program=0;
     glShaderSource(fs,1,&metal_fragment,NULL); glCompileShader(fs);
     glGetShaderiv(fs,GL_COMPILE_STATUS,&ok); if (!ok) goto done;
@@ -173,6 +221,8 @@ static int check_door_materials(const uint8_t *indices)
                 rough_high-rough_low>=8 && rough_high-rough_low<80;
     }
 done:
+    csb_v22_live_material_free_f31(material);
+    if (details) glDeleteTextures(1,&details);
     if (dither) glEnable(GL_DITHER);
     glBindFramebuffer(GL_FRAMEBUFFER,0); glUseProgram(0);
     glBindVertexArray(0); glBindTexture(GL_TEXTURE_2D,0);
@@ -301,7 +351,7 @@ int main(int argc, char **argv)
     if (!window || !(context=SDL_GL_CreateContext(window))) { result=77; FAIL(); }
     if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,248,
             decoded,sizeof(decoded),&part) || part.width!=96 || part.height!=88 ||
-        part.pixel_fnv1a!=0xdee3684au || !check_door_materials(decoded)) FAIL();
+        part.pixel_fnv1a!=0xdee3684au || !check_door_materials(decoded,&profile,palette)) FAIL();
     if (!csb_v22_source_projection(W,H,projection) ||
         !csb_v22_gl_viewport_open(&viewport,W,H,&profile,palette)) FAIL();
     /* G453 has five beveled bands of four quads and one front cap. */
