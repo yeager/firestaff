@@ -15,7 +15,13 @@ static const char fragment[] =
     "uniform sampler2D depth_map;\n"
 #include "../src/csb_gpu/csb_v22_dof_glsl.inc"
 #include "../src/csb_gpu/csb_v22_post_glsl.inc"
-    "void main(){if(post_test==5){ivec2 p=ivec2(extent),ds=textureSize(depth_map,0);"
+    "void main(){if(post_test==6){ivec2 p=ivec2(extent),ds=textureSize(depth_map,0);"
+    "ivec2 q=clamp(p+ivec2(velocity),ivec2(0),ds-1);"
+    "float c=texelFetch(depth_map,p,0).r,sd=texelFetch(depth_map,q,0).r;"
+    "vec2 slope=post_depth_plane(depth_map,p,ds,c);"
+    "color=vec4(post_depth_weight(sd,c,slope,vec2(q-p)),"
+    "post_depth_weight(sd,c,vec2(0),vec2(0)),0,1);return;}"
+    "if(post_test==5){ivec2 p=ivec2(extent),ds=textureSize(depth_map,0);"
     "float c=texelFetch(depth_map,p,0).r;vec2 s=post_depth_plane(depth_map,p,ds,c);"
     "color=vec4(s,post_depth_matches(strength,c,s,velocity)?1:0,1);return;}"
     "if(post_test==4){float s=post_depth_slope(depth,focus,scale);"
@@ -206,6 +212,26 @@ int main(void)
                     fabsf(pixel[1]-cases[i].sy)>1e-6f ||
                     fabsf(pixel[2]-cases[i].match)>1e-6f) {
                     fprintf(stderr,"Depth texture case %u failed\n",i);
+                    goto cleanup;
+                }
+            }
+            /* A distant aperture sample on a sloped plane remains fully
+             * weighted. A discontinuity at the same sample is rejected. */
+            glUniform1i(glGetUniformLocation(program,"post_test"),6);
+            glUniform2f(glGetUniformLocation(program,"extent"),2,2);
+            glUniform2f(glGetUniformLocation(program,"velocity"),2,-1);
+            for (int step=0;step<2;++step) {
+                float pixel[4]={0};
+                for (int y=0;y<5;++y) for (int x=0;x<5;++x)
+                    depths[y*5+x]=0.5f+(x-2)*0.004f-(y-2)*0.002f;
+                if (step) depths[1*5+4]=0.9f;
+                glTexImage2D(GL_TEXTURE_2D,0,GL_R32F,5,5,0,GL_RED,GL_FLOAT,depths);
+                glDrawArrays(GL_TRIANGLES,0,3);
+                glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+                if (glGetError()!=GL_NO_ERROR ||
+                    fabsf(pixel[0]-(step?0.0f:1.0f))>1e-6f ||
+                    fabsf(pixel[1])>1e-6f) {
+                    fprintf(stderr,"Aperture plane case %d failed\n",step);
                     goto cleanup;
                 }
             }

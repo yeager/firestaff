@@ -4882,3 +4882,8 @@ Verify lethal poison and natural encounter timing.
 ## CSB coin visual review
 
 Review the three stamps in close views and natural throws.
+
+## CSB Modern sloping depth of field review
+
+Review focus transitions across sloped floors and occlusion boundaries
+in natural scenes on physical displays.

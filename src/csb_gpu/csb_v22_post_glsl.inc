@@ -29,6 +29,11 @@
 "float predicted=center+dot(slope,offset);"
 "return abs(sample_depth-predicted)<post_history_depth_tolerance("
 "max(sample_depth,predicted));}\n"
+/* Aperture samples on a sloping surface follow its projected depth plane. */
+"float post_depth_weight(float sample_depth,float center,vec2 slope,vec2 offset){"
+"float predicted=center+dot(slope,offset);"
+"float tolerance=post_history_depth_tolerance(max(sample_depth,predicted));"
+"return 1.0-smoothstep(tolerance*0.6,tolerance*2.4,abs(sample_depth-predicted));}\n"
 /* Opposite and orthogonal pairs balance the aperture in both axes.
  * Precomputed offsets avoid per-fragment trigonometry. */
 "vec2 post_bokeh_offset(int i){const vec2 disk[16]=vec2[16]("

@@ -15519,3 +15519,11 @@ shared milled coin. The source selects the three designs and palettes.
 F31E/J floor and wide flight GL tests passed on default and software
 rendering, and DM1 coin CPU and GL tests passed. The source metal
 contours matched at a 25-degree tilt. Stamp relief is inferred.
+
+## CSB Modern depth of field on sloping surfaces
+
+Aperture samples now compare against the local projected depth plane.
+The GPU regression accepts a sloping plane and rejects a depth step.
+The flat-depth comparison failed the plane case. The corrected test
+and original F31E/J GL routes passed on default and software GL.
+Natural focus transitions and physical display review remain open.
