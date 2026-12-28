@@ -147,7 +147,7 @@ enum {
     /* C14 shapes reuse the palette of their near model. */
     BONES_FAR_SHAPE = CSB_WEAPON_MODELS, STICK_FAR_SHAPE,
     WOOD_CLUB_FAR_SHAPE, STONE_CLUB_FAR_SHAPE, STAR_FAR_SHAPE, DART_FAR_SHAPE,
-    ARROW_FAR_SHAPE, SLAYER_FAR_SHAPE, CSB_WEAPON_SHAPES
+    ARROW_FAR_SHAPE, SLAYER_FAR_SHAPE, BOW_FAR_SHAPE, CSB_WEAPON_SHAPES
 };
 
 enum {
@@ -1605,6 +1605,7 @@ static int prepare_weapon_shape(CSB_V22_GLViewportState *state, int model,
     } far_models[sizeof(builds)/sizeof(builds[0])] = {
         [0] = {WOOD_CLUB_FAR_SHAPE, csb_v22_distant_wood_club_build},
         [1] = {STONE_CLUB_FAR_SHAPE, csb_v22_distant_stone_club_build},
+        [2] = {BOW_FAR_SHAPE, csb_v22_distant_bow_build},
         [4] = {SLAYER_FAR_SHAPE, csb_v22_distant_slayer_build},
         [5] = {ARROW_FAR_SHAPE, csb_v22_distant_arrow_build}
     };
@@ -3167,7 +3168,9 @@ static int prepare_scene_actors(
                 if (object.thing_type == 5 && (native_graphic == 510 ||
                         native_graphic == 532 || native_graphic == 513 ||
                         native_graphic == 544)) {
-                    if (!prepare_flying_weapon(state, native_graphic, 0, 0, 0,
+                    if (!prepare_flying_weapon(state, native_graphic, 0, 0,
+                            csb_v22_item_is_distant(group->depth,
+                                (group->cell - runtime->party_dir + 4) & 3),
                             actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count]))
                         return -1;

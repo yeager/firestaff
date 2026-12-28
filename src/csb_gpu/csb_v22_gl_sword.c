@@ -348,18 +348,36 @@ int csb_v22_wood_club_textures(const uint8_t palette[16][3], uint8_t *color,
  * to aspect 14. DUNVIEW.C G0209:1438 and F0115:4927-4933 add 15 to
  * DEFS.H M612:2391. The F31 G513 limbs meet a red and black grip. */
 #include "csb_v22_bow_mesh.inc"
+#include "csb_v22_bow_far_mesh.inc"
+
+static void bow_triangle(float *triangle, const SwordPoint *points,
+    int a, int b, int c, int strip)
+{
+    sword_triangle(triangle, points[a], points[b], points[c], 0);
+    /* Split each metal-mask band into two 16-texel palette strips. */
+    for (int j = 0; j < 3; ++j)
+        triangle[j*8+3] = 0.125f*strip + 0.5f*triangle[j*8+3];
+}
 
 int csb_v22_bow_build(float *vertices, size_t capacity, int *vertex_count)
 {
     size_t faces = sizeof(bow_faces)/sizeof(bow_faces[0]);
     if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
     for (size_t i = 0; i < faces; ++i) {
-        float *triangle = vertices+i*24u;
-        sword_triangle(triangle, bow_points[bow_faces[i].a],
-                       bow_points[bow_faces[i].b], bow_points[bow_faces[i].c], 0);
-        /* Split each metal-mask band into two 16-texel palette strips. */
-        for (int j = 0; j < 3; ++j)
-            triangle[j*8+3] = 0.125f*bow_faces[i].material + 0.5f*triangle[j*8+3];
+        bow_triangle(vertices+i*24u, bow_points,
+            bow_faces[i].a, bow_faces[i].b, bow_faces[i].c, bow_faces[i].material);
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_distant_bow_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(bow_far_faces)/sizeof(bow_far_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        bow_triangle(vertices+i*24u, bow_far_points,
+            bow_far_faces[i].a, bow_far_faces[i].b, bow_far_faces[i].c, bow_far_faces[i].material);
     }
     *vertex_count = (int)(faces*3u);
     return 1;

@@ -14,7 +14,7 @@ def main():
                         choices=("morningstar", "axe_far", "stone_club", "stone_club_far", "rock", "wood_club", "wood_club_far",
                                  "stick", "stick_far", "throwing_star", "throwing_star_far",
                                  "dart", "dart_far", "flamitt", "crossbow",
-                                 "bow", "dagger", "dagger_far", "axe", "slayer", "slayer_far",
+                                 "bow", "bow_far", "dagger", "dagger_far", "axe", "slayer", "slayer_far",
                                  "arrow", "arrow_far", "staff", "sword", "sword_far", "mace",
                                  "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn", "wand", "ring",
                                  "complete_staff", "magnifier", "lock_picks", "choker",
@@ -34,6 +34,7 @@ def main():
     bread = model in ("bread", "bread_far")
     round_bottle = model in ("round_potion", "round_potion_far")
     script, settings = {
+        "bow_far": ("bow", ["--set", "_distant=1"]),
         "dagger_far": ("dagger", ["--set", "_distant=1"]),
         "axe_far": ("axe", ["--set", "_distant=1"]),
         "sword_far": ("sword", ["--set", "_distant=1"]),
@@ -68,7 +69,7 @@ def main():
         materials = {"embers": 0, "hide": 1, "trim": 2, "welt": 3}
     elif model == "crossbow":
         materials = {"wood": 0, "iron": 2, "bindings": 3, "cord": 6}
-    elif model == "bow":
+    elif model in ("bow", "bow_far"):
         materials = {"limb": 0, "grip": 4, "cord": 6, "binding": 3}
     elif model in ("dagger", "dagger_far"):
         materials = {"blade": 0, "wraps": 1, "guard": 2, "grip": 3}
@@ -187,7 +188,7 @@ def main():
             indices = [source_indices[j] for j in indices]
             cap = len(indices) > 4 and (slice_sides or steak or bread or round_bottle or model in (
                 "gem", "slayer_far", "arrow_far", "dart_far", "throwing_star_far", "stone_club_far", "wood_club_far",
-                "stick_far", "sword_far", "dagger_far", "corn_far", "cheese_far", "chest_far",
+                "bow_far", "stick_far", "sword_far", "dagger_far", "corn_far", "cheese_far", "chest_far",
                 "shank_far", "apple_far", "waterskin_far"))
             if cap:
                 # Fan out from an interior point and verify the winding
@@ -633,7 +634,7 @@ def main():
                         # G459 has a continuous darker longitudinal ridge.
                         if abs(p[2]+q[2]+r[2]) < 1.15:
                             band = 1
-                    elif model == "bow" and material == 0:
+                    elif model in ("bow", "bow_far") and material == 0:
                         # G513 has a dark grip core and pale limb edges.
                         x = (p[0]+q[0]+r[0])/3
                         ny = cross[1] / math.sqrt(sum(t*t for t in cross))

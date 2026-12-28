@@ -900,35 +900,50 @@ int main(void)
     assert(csb_v22_wood_club_textures(palette, color, detail,
                                        CSB_V22_CHEST_TEXTURE_BYTES));
     assert(detail[3] > 140 && detail[3] < 170);
-    assert(!csb_v22_bow_build(front, 1, &n));
-    assert(csb_v22_bow_build(front, capacity, &n) && n == 5832);
-    assert(!csb_v22_bow_build(front, (size_t)n*8u-1, &n));
-    unsigned bow_strips = 0, bow_nocks = 0;
-    float grip_top = 0, grip_bottom = 1;
-    float bow_left = 0, bow_right = 0;
-    for (int i = 0; i < n; ++i) {
-        const float *v = front+i*8;
-        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
-        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        assert(v[1] > 0 && v[1] < 0.044f && fabsf(v[2]) < 0.094f);
-        assert(v[3] > 0 && v[3] < 1);
-        unsigned strip = (unsigned)(8*v[3]);
-        bow_strips |= 1u << strip;
-        if (strip == 4) {
-            assert(fabsf(v[0]) < 0.051f && v[2] < -0.02f);
-            grip_top = fmaxf(grip_top, v[1]);
-            grip_bottom = fminf(grip_bottom, v[1]);
+    int bow_outline[17][80];
+    for (int distant = 0; distant <= 1; ++distant) {
+        int (*build)(float *, size_t, int *) =
+            distant ? csb_v22_distant_bow_build : csb_v22_bow_build;
+        assert(!build(front, 1, &n));
+        assert(build(front, capacity, &n) && n == (distant ? 3744 : 5832));
+        assert(!build(front, (size_t)n*8u-1, &n));
+        unsigned bow_strips = 0, bow_nocks = 0, cord_ends = 0;
+        float grip_top = 0, grip_bottom = 1;
+        float bow_left = 0, bow_right = 0;
+        for (int i = 0; i < n; ++i) {
+            const float *v = front+i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            assert(v[1] > 0 && v[1] < 0.044f && fabsf(v[2]) < 0.094f);
+            assert(v[3] > 0 && v[3] < 1);
+            unsigned strip = (unsigned)(8*v[3]);
+            bow_strips |= 1u << strip;
+            if (strip == 4) {
+                assert(fabsf(v[0]) < 0.051f && v[2] < -0.02f);
+                grip_top = fmaxf(grip_top, v[1]);
+                grip_bottom = fminf(grip_bottom, v[1]);
+            }
+            if (strip == 6 || strip == 3) {
+                assert(fabsf(v[0]) > (strip == 6 ? 0.43f : 0.42f) && v[0]*v[2] < 0);
+                if (strip == 6) cord_ends |= 1u << (v[0] > 0);
+                else bow_nocks |= 1u << (v[0] > 0);
+            }
+            bow_left = fminf(bow_left, v[0]); bow_right = fmaxf(bow_right, v[0]);
         }
-        if (strip == 6) {
-            assert(fabsf(v[0]) > 0.43f && v[0]*v[2] < 0);
-            bow_nocks |= 1u << (v[0] > 0);
+        assert(bow_strips == 0x7f && bow_nocks == 3 && cord_ends == 3);
+        assert(grip_top > 0.041f && grip_bottom < 0.002f);
+        assert(bow_left <= -0.9f*39/82 && bow_left > -0.9f*40/82);
+        assert(bow_right >= 0.9f*39/82 && bow_right < 0.9f*40/82);
+        /* G513 uses a single aspect on the floor and in flight. Preserve
+         * every native sample, including the one-pixel string. */
+        for (int row = 0; row < 17; ++row) {
+            for (int x = 0; x < 80; ++x) {
+                int solid = !!isfinite(item_surface(front, n, x-39.5f, row-8, 8, NULL));
+                if (distant) assert(solid == bow_outline[row][x]);
+                else bow_outline[row][x] = solid;
+            }
         }
-        bow_left = fminf(bow_left, v[0]); bow_right = fmaxf(bow_right, v[0]);
     }
-    assert(bow_strips == 0x7f && bow_nocks == 3);
-    assert(grip_top > 0.041f && grip_bottom < 0.002f);
-    assert(bow_left <= -0.9f*39/82 && bow_left > -0.9f*40/82);
-    assert(bow_right >= 0.9f*39/82 && bow_right < 0.9f*40/82);
     assert(!csb_v22_bow_textures(palette, color, detail, 1));
     assert(csb_v22_bow_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
     for (int strip = 0; strip < 7; ++strip) {

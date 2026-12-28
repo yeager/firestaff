@@ -16377,3 +16377,18 @@ original English FM Towns MINI probe cross the 99-light palette threshold
 and check the immediate palette change. The original probe fails without
 the fix. This checks palette state, and does not establish visual parity
 for all lighting and hand-item combinations.
+
+
+## CSB G513 Bow at C14
+
+Both original F31 editions decode the same 80 by 17 bow (a8018673).
+The Bob mesh keeps all 31 stave sections, all four red grip wraps and
+the full string profile. The distant shape has 1,248 triangles instead
+of 1,944. Both shapes agree at all 1,360 sample centres and match
+1,348 original samples with the cast shadow excluded. The near vertex
+packet and the 74 existing exports remained byte-identical.
+
+The fixed flight aspect and floor object restored their near frames on
+X11 and software GL in both editions. All 180 floor routes, shared item
+geometry and DM1 item checks passed. The local harness checked both
+shape IDs and the shared flight texture across the distance transition.
