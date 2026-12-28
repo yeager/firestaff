@@ -15208,3 +15208,8 @@ throws remain open.
 Eight representative camera overrides match Tsugaru-validated indexed
 rasters. All 20 captured frames matched across 609,280 pixels. The route
 regression passed. These static poses do not establish saved-state replay.
+
+## CSB two-hop self-targeting teleporter endpoint
+
+F0267 applies the second rotation and breaks when C01 targets itself.
+Local tick tests and controlled F31E/J dungeon probes passed.

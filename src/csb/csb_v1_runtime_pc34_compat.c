@@ -45394,7 +45394,7 @@ static int csb_v1_runtime_f0225_teleporter(
     const uint8_t *r, *g;
     int thing = csb_v1_dungeon_get_first_thing(d, level, nx, ny), type, size;
     uint16_t word;
-    int target_x, target_y;
+    int target_x, target_y, self_target = 0;
     if (thing < 0 || !(r = csb_v1_dungeon_get_thing_record(
             d, (uint16_t)thing, &type, NULL, &size)) ||
         type != THING_TYPE_TELEPORTER || size < 6 ||
@@ -45431,14 +45431,17 @@ static int csb_v1_runtime_f0225_teleporter(
             if (!(sw & 0x1000u)) rotation += (word >> 10) & 3u;
             word = (uint16_t)((word & ~0x8c00u) | ((rotation & 3u) << 10) |
                 (sw & 0x9000u));
+            int previous_x = target_x, previous_y = target_y;
             target_x = sw & 31u; target_y = (sw >> 5) & 31u;
+            /* F0267 breaks after applying a C01 that targets its own square. */
+            self_target = target_x == previous_x && target_y == previous_y;
             square = csb_v1_dungeon_get_raw_square(d, level, target_x, target_y);
             /* F0267 handles pits, doors and levitating floor sensors after the loop. */
-            if (square < 0 || ((square & 0xf0) != 0x20 &&
+            if (!self_target && (square < 0 || ((square & 0xf0) != 0x20 &&
                                (square & 0xf0) != 0x40 &&
                                (square & 0xf0) != 0x90 &&
                                (square & 0xf0) != 0x30 &&
-                               (square & 0xf0) != 0xb0)) return 0;
+                               (square & 0xf0) != 0xb0))) return 0;
         }
         const struct CreatureBehaviorProfile_Compat *chaos =
             CREATURE_GetProfile_Compat(23);
@@ -45469,7 +45472,7 @@ static int csb_v1_runtime_f0225_teleporter(
                 d, level, target_x, target_y, (square & 8) != 0);
         if ((target_x == x && target_y == y) || square < 0 ||
             (!plain_corridor && !levitated_pit && !plain_door && !levitated_sensor &&
-             !inert_teleporter) ||
+             !inert_teleporter && !self_target) ||
             csb_v1_runtime_group_destination_has_party_or_group(
                 profile, level, target_x, target_y)) return 0;
     }
