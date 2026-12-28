@@ -17220,3 +17220,20 @@ eyes are faint and the yellow waist tie is missing. This check used
 camera overrides without changing group records or forcing attacks.
 Walking there, casting in live gameplay and matched emulator frames
 remain unverified.
+## CSB Modern neutral ceiling illumination
+
+The source-derived environment contains warm floor samples. Apply the
+existing source-chroma adaptation to the structural ceiling as well as
+the walls and floor. Colored surfaces retain their source-dependent
+adaptation. The change excludes decals and nonstructural geometry.
+
+At the F31E prison entrance, the original ceiling crop at y=20..29 was
+neutral grey. In the corresponding Modern crop, the range between mean
+RGB channels fell from 3.43 to 1.00 byte values. At y=30..39 it fell
+from 4.25 to 1.83. A wall control crop was unchanged. These measurements
+use a fixed camera and software GL. The original and Modern brightness
+still differ, especially near the horizon.
+
+The normal-filter GLSL test, shared creature and Bob checks, and F31E/J
+wide shared-output GL tests passed. Natural motion and physical HDR
+display output remain unverified.
