@@ -21063,6 +21063,13 @@ input perturbations measured about 24 ms scalar and 9 ms AVX2 with GCC
 on this host. This excludes rendering, upload and presentation. Physical
 HDR display latency and sustained frame cost remain unmeasured.
 
+The CSB GPU readback test uploads the actual PQ encoder output at
+67, 2848, 5120 and 7680 pixels wide, then compares every visible
+10-bit pixel with the scalar reference. It passed on the local Vulkan
+backend under Xvfb. It does not negotiate an HDR swapchain or verify
+physical display output. The test skips when the SDL GPU format is
+unavailable.
+
 ## CSB saved-route turn comparison
 
 Six paused F31J Tsugaru captures from a local saved game covered all
