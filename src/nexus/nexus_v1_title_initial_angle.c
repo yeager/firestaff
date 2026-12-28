@@ -54,6 +54,28 @@ static int angle_loader_header(uint32_t address)
         address <= UINT32_C(0x002ffff4) && !(address & 3u);
 }
 
+int nexus_v1_title_outer_loader_reset_header(const uint8_t *dm, size_t dm_size,
+    const uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size)
+{
+    uint32_t address;
+    uint8_t *header;
+    if (high_size != 0x100000u || low_size != 0x100000u ||
+        !angle_dm_verified(dm, dm_size) ||
+        !angle_separate(dm, dm_size, high_ram, high_size) ||
+        !angle_separate(dm, dm_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        angle_long(dm + 0xf578) != 0x060792acU) return 0;
+    address = angle_long(high_ram + 0x792ac);
+    if (!angle_loader_header(address)) return 0;
+    header = low_ram + (address - 0x00200000u);
+    /* 0601F53A..0601F550 leaves bytes six and seven untouched. */
+    header[4] = 0x4c;
+    header[5] = 0x64;
+    memset(header, 0, 4);
+    memset(header + 8, 0, 4);
+    return 1;
+}
+
 static const unsigned title_loader_vectors[12] = {110,109,108,104,105,96,97,98,99,100,101,102};
 static const unsigned title_loader_offsets[12] = {60,64,68,72,76,80,84,88,92,96,100,104};
 

@@ -105,7 +105,10 @@ def main():
             '__attribute__((visibility("default"))) int prepare_state(const uint8_t *d,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t m,Nexus_V1_TitleLoaderCall err,'
             'void *ctx,Nexus_V1_TitleSystemState *state,uint32_t *target) {'
-            'return nexus_v1_title_outer_loader_prepare_with_state(d,n,h,hs,l,ls,m,err,ctx,state,target); }\n')
+            'return nexus_v1_title_outer_loader_prepare_with_state(d,n,h,hs,l,ls,m,err,ctx,state,target); }\n'
+            '__attribute__((visibility("default"))) int reset_header(const uint8_t *d,size_t n,'
+            'const uint8_t *h,size_t hs,uint8_t *l,size_t ls) {'
+            'return nexus_v1_title_outer_loader_reset_header(d,n,h,hs,l,ls); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
                         "-ffunction-sections", "-Wl,--gc-sections", "-I", str(root / "include"),
                         str(work / "native.c"),
@@ -340,6 +343,24 @@ def main():
                   any(state.handlers[e.r4] != e.r5 for e in events if e.service == 0x06000310)):
                 raise ValueError("Prepared system state differs")
         print("PASS: transactional loader system state")
+        reset_header = ctypes.CDLL(str(work / "native.so")).reset_header
+        reset_header.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p,
+                                  ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t]
+        for offset in (0x100, 0x4000, 0xffff4):
+            high_seed = bytearray(high)
+            high_seed[0x792ac:0x792b0] = (LOW + offset).to_bytes(4, "big")
+            machine = LoaderMachine(dm, low, high_seed)
+            if machine.run(0x0601f53a, {0x0601f552}) != 0x0601f552:
+                raise ValueError("Header reset source did not finish")
+            h = (ctypes.c_ubyte * len(high_seed)).from_buffer_copy(high_seed)
+            l = (ctypes.c_ubyte * len(low)).from_buffer_copy(low)
+            if not reset_header(source, len(dm), h, len(h), l, len(l)) or bytes(l) != machine.low:
+                raise ValueError("Header reset differs from source")
+        h[0x792ac:0x792b0] = (0xffffffff).to_bytes(4, "big")
+        snapshot = bytes(l)
+        if reset_header(source, len(dm), h, len(h), l, len(l)) or bytes(l) != snapshot:
+            raise ValueError("Invalid reset pointer changed RAM")
+        print("PASS: loader error header stores and live pointer bounds")
 
 
 if __name__ == "__main__":

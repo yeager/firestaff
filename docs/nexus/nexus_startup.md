@@ -6498,3 +6498,11 @@ state with both RAM images. It publishes the state only after the loader
 successfully validates the reloaded header pointer. Existing registrations
 outside the loader's writes are preserved. The verifier checks successful
 publication and rejection after the system calls have run.
+
+After the error handler's reporting calls, the source reloads the header
+pointer and writes the `Ld` signature and two zero longwords.
+`nexus_v1_title_outer_loader_reset_header` implements these final stores
+on bounded work RAM, preserving bytes six and seven. The caller can invoke
+it from the loader error callback after reporting. The verifier compares
+the stores with SH-2 execution at several derived pointer positions and
+checks rejection of an invalid pointer.
