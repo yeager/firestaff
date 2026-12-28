@@ -9,8 +9,13 @@ The original-media GL test passed for F31E and F31J at 448 by 272 and
 32:9. It checks matching native and wide composition at equal dimensions,
 matching shared-texture output and a visible change when the button is
 removed. The previous native path failed the composition check. The Modern
-GL tests also passed. This establishes layer coverage at the tested pose,
-with wider scene parity and hardware performance still open.
+GL tests also passed. This establishes layer coverage at the tested pose.
+
+A private 448 by 272 F31E door probe timed 20 completed readback frames
+per run. Three repeat runs averaged 1.93 to 1.95 ms per frame on the new
+path and 1.40 to 1.49 ms on the legacy path. The scene grew from 77 to
+128 quads. This short controlled test excludes SDL presentation and does
+not establish sustained performance or wider scene parity.
 
 ## CSB Modern view from the Rockpile stairs
 
