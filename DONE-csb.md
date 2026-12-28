@@ -15085,3 +15085,14 @@ The controlled map 0 (16,6,E) pose checks the closed portcullis and side
 button against Tsugaru. F31J has zero differences across 30,464 indexed
 viewport pixels. The extracted-media route suite passed. Operation and
 traversal remain unverified.
+
+## CSB Modern depth-of-field visibility
+
+The autofocus proxy now samples upper-body triangle interiors and tests
+their projected depth against the completed scene on the GPU. Hidden
+creatures no longer pull focus when their sampled surfaces fail the depth
+test. Eight samples per subject bound work, and the 1 by 1 focus target
+avoids a CPU readback. A GPU test covers hidden, visible, cleared and empty
+candidate cases. The focused DOF, F31E/J Modern and wall tests passed on
+default and software GL. The proxy still approximates the eyes and may miss
+a small visible part of a heavily occluded creature.

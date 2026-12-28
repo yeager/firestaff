@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern checks creature visibility before selecting depth-of-field focus.
 - CSB Modern renders the sculpted Dragon Spit on the floor and in flight.
 - CSB Modern maps masonry detail onto the sides and lintels of wall frames.
 - CSB preserves absolute rotation through bounded two-hop silent teleporters.

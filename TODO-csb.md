@@ -4783,3 +4783,8 @@ Inspect side returns and lintels at close range in natural wall encounters.
 ## CSB G531 Dragon Spit review
 
 Inspect the flared head in close views and natural throws.
+
+## CSB Modern autofocus review
+
+Inspect focus transitions with partially occluded creatures and verify
+the eye region in natural encounters. The upper-body proxy is bounded.

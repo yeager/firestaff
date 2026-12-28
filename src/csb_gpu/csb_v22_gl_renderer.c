@@ -153,6 +153,7 @@ typedef struct CSB_V22_GLState {
     GLuint temporal_fbo, temporal_color[2], history_depth;
     GLuint display_fbo, display_color, bloom_fbo, bloom_color;
     GLuint bloom_resolve_fbo, bloom_resolve_color, contact_fbo, contact_color;
+    GLuint focus_program, focus_fbo, focus_color;
     uint8_t *readback;
     float environment_cache[CSB_V22_ENV_CACHE_SLOTS][CSB_V22_ENV_FLOATS];
     float irradiance_cache[CSB_V22_ENV_CACHE_SLOTS][CSB_V22_ENV_FLOATS];
@@ -627,6 +628,9 @@ static const char scene_fragment_source[] =
 static const char temporal_fragment_source[] =
 #include "csb_v22_temporal_glsl.inc"
     ;
+static const char focus_fragment_source[] =
+#include "csb_v22_focus_glsl.inc"
+    ;
 static const char display_vertex_source[] =
     "#version 330 core\n"
     "out vec2 uv;\n"
@@ -671,10 +675,10 @@ static const char contact_fragment_source[] =
 static const char display_fragment_source[] =
     "#version 330 core\n"
     "in vec2 uv; out vec4 result; uniform sampler2D hdr_scene;\n"
-    "uniform sampler2D motion_map,scene_depth,bloom_scene,contact_scene;"
+    "uniform sampler2D motion_map,scene_depth,bloom_scene,contact_scene,focus_scene;"
     "uniform float use_contact_map;"
     "uniform float exposure,bloom_strength,motion_blur_strength,history_ready,contact_occlusion_strength;"
-    "uniform float dof_strength,dof_focus_depth;"
+    "uniform float dof_strength,dof_has_focus;"
     "uniform vec4 dof_projection_z;uniform float dof_pixels_per_unit;"
     "uniform vec2 jitter_delta_uv,display_extent;\n"
 #include "csb_v22_dof_glsl.inc"
@@ -702,7 +706,9 @@ static const char display_fragment_source[] =
     "radiance=total/count;}}}\n"
     /* Gather a depth-compatible disc using a bounded thin-lens
      * approximation. The focus is the visible upper-body proxy. */
-    "if(dof_strength>0.0&&dof_focus_depth>=0.0){"
+     "if(dof_strength>0.0&&dof_has_focus>0.5){"
+    "float dof_focus_depth=texelFetch(focus_scene,ivec2(0),0).r;"
+    "if(dof_focus_depth>=0.0){"
     "float depth=texture(scene_depth,sample_uv).r;"
     "float distance_to_eye=dof_distance(depth,dof_projection_z);"
     "float focus=dof_distance(dof_focus_depth,dof_projection_z);"
@@ -724,7 +730,7 @@ static const char display_fragment_source[] =
     "float tolerance=post_history_depth_tolerance(max(sd,depth));"
     "float w=1.0-smoothstep(tolerance*0.6,tolerance*2.4,abs(sd-depth));"
     "sum+=texture(hdr_scene,p).rgb*w;weight+=w;}}"
-    "radiance=mix(radiance,sum/weight,smoothstep(0.75,1.5,radius));}}\n"
+    "radiance=mix(radiance,sum/weight,smoothstep(0.75,1.5,radius));}}}\n"
     "if(contact_occlusion_strength>0.0){"
     "float center=texture(scene_depth,sample_uv).r;"
     "float scale=max(fwidth(center),0.00005);"
@@ -961,6 +967,7 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     if (state->bloom_program) glDeleteProgram(state->bloom_program);
     if (state->bloom_resolve_program) glDeleteProgram(state->bloom_resolve_program);
     if (state->contact_program) glDeleteProgram(state->contact_program);
+    if (state->focus_program) glDeleteProgram(state->focus_program);
     if (state->vbo) glDeleteBuffers(1, &state->vbo);
     if (state->index_buffer) glDeleteBuffers(1, &state->index_buffer);
     free(state->indexed_vertices);
@@ -994,12 +1001,14 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     if (state->bloom_color) glDeleteTextures(1, &state->bloom_color);
     if (state->bloom_resolve_color) glDeleteTextures(1, &state->bloom_resolve_color);
     if (state->contact_color) glDeleteTextures(1, &state->contact_color);
+    if (state->focus_color) glDeleteTextures(1, &state->focus_color);
     if (state->hdr_fbo) glDeleteFramebuffers(1, &state->hdr_fbo);
     if (state->temporal_fbo) glDeleteFramebuffers(1, &state->temporal_fbo);
     if (state->display_fbo) glDeleteFramebuffers(1, &state->display_fbo);
     if (state->bloom_fbo) glDeleteFramebuffers(1, &state->bloom_fbo);
     if (state->bloom_resolve_fbo) glDeleteFramebuffers(1, &state->bloom_resolve_fbo);
     if (state->contact_fbo) glDeleteFramebuffers(1, &state->contact_fbo);
+    if (state->focus_fbo) glDeleteFramebuffers(1, &state->focus_fbo);
     free(state->readback);
     free(state);
     renderer->state = NULL;
@@ -1126,7 +1135,8 @@ int csb_v22_gl_renderer_create_scaled(
     state->bloom_resolve_program = link_program(display_vertex_source,
                                                bloom_resolve_fragment_source);
     state->contact_program = link_program(display_vertex_source, contact_fragment_source);
-    if (!state->contact_program || !state->scene_program ||
+    state->focus_program = link_program(display_vertex_source, focus_fragment_source);
+    if (!state->focus_program || !state->contact_program || !state->scene_program ||
         !state->temporal_program || !state->display_program || !state->bloom_program ||
         !state->bloom_resolve_program)
         goto failed;
@@ -1280,6 +1290,15 @@ int csb_v22_gl_renderer_create_scaled(
     glBindFramebuffer(GL_FRAMEBUFFER, state->contact_fbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
                            GL_TEXTURE_2D, state->contact_color, 0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+        goto failed;
+    glGenTextures(1, &state->focus_color);
+    upload_texture(state->focus_color, GL_R32F, 1, 1, GL_RED, GL_FLOAT,
+                   NULL, GL_NEAREST, GL_CLAMP_TO_EDGE);
+    glGenFramebuffers(1, &state->focus_fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, state->focus_fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                           GL_TEXTURE_2D, state->focus_color, 0);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
         goto failed;
     glGenFramebuffers(3, framebuffers);
@@ -2028,40 +2047,75 @@ static float halton(unsigned int index, unsigned int base)
     return result;
 }
 
-/* Focus on the nearest visible upper-body surface, rather than a fixed
- * screen center. The depth is in the same window-space units as scene_depth.
- * The viewport marks only source creature groups as potential subjects. */
-static float creature_focus_depth(const CSB_V22_GLActorDraw *actors, int count,
-                                  const float vp[16], const float *bottoms,
-                                  const float *tops)
+/* Sample upper-body triangle interiors. The GPU checks their depth against
+ * the completed scene, so a creature behind a wall cannot pull focus.
+ * Eight evenly spaced triangles per subject bound both upload and GPU work. */
+static int creature_focus_candidates(const CSB_V22_GLActorDraw *actors, int count,
+                                     const float vp[16], const float jitter[2],
+                                     const float *bottoms, const float *tops,
+                                     int width, int height, float out[128][4])
 {
-    float nearest = 2.0f;
+    int written = 0;
     for (int a = 0; a < count; ++a) {
         const CSB_V22_ActorPacket *packet = actors[a].packet;
         const float *vertices;
-        float bottom, top;
-        if (!actors[a].dof_subject || !packet || packet->vertex_count < 1 ||
+        int eligible = 0, ordinal = 0, sample = 0;
+        float bottom, top, low, high;
+        if (!actors[a].dof_subject || !packet || packet->vertex_count < 3 ||
             packet->vertex_count > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
             !(vertices = csb_v22_actor_packet_vertices(packet))) continue;
-        bottom = bottoms[a];
-        top = tops[a];
+        bottom = bottoms[a]; top = tops[a];
         if (!isfinite(bottom) || !isfinite(top) || top <= bottom) continue;
-        for (int i = 0; i < packet->vertex_count; ++i) {
-            const float *v = vertices + i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
-            float x, y, z, w, depth;
-            if (v[1] < bottom + (top - bottom) * 0.65f ||
-                v[1] > bottom + (top - bottom) * 0.92f) continue;
-            x = vp[0]*v[0] + vp[4]*v[1] + vp[8]*v[2] + vp[12];
-            y = vp[1]*v[0] + vp[5]*v[1] + vp[9]*v[2] + vp[13];
-            z = vp[2]*v[0] + vp[6]*v[1] + vp[10]*v[2] + vp[14];
-            w = vp[3]*v[0] + vp[7]*v[1] + vp[11]*v[2] + vp[15];
-            if (!isfinite(w) || w <= 0.00001f || fabsf(x) > w ||
-                fabsf(y) > w || z < -w || z > w) continue;
-            depth = 0.5f * (z / w) + 0.5f;
-            if (isfinite(depth) && depth < nearest) nearest = depth;
+        low = bottom + (top-bottom)*0.65f;
+        high = bottom + (top-bottom)*0.92f;
+        for (int i = 0; i+2 < packet->vertex_count; i += 3) {
+            const float *v = vertices + i*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+            float y = (v[1]+v[CSB_V22_ACTOR_PACKET_VERTEX_FLOATS+1]+
+                       v[2*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS+1])/3.0f;
+            if (y >= low && y <= high) ++eligible;
+        }
+        int samples = eligible < 8 ? eligible : 8;
+        for (int i = 0; i+2 < packet->vertex_count && sample < samples; i += 3) {
+            const float *v = vertices + i*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+            float y = (v[1]+v[CSB_V22_ACTOR_PACKET_VERTEX_FLOATS+1]+
+                       v[2*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS+1])/3.0f;
+            if (y < low || y > high) continue;
+            int selected = ordinal++ == ((2*sample+1)*eligible)/(2*samples);
+            if (!selected) continue;
+            ++sample;
+            float q[3][3];
+            int valid = 1;
+            for (int k = 0; k < 3; ++k) {
+                const float *u = v + k*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+                float w = vp[3]*u[0]+vp[7]*u[1]+vp[11]*u[2]+vp[15];
+                if (!isfinite(w) || w <= 0.00001f) { valid = 0; break; }
+                for (int c = 0; c < 3; ++c)
+                    q[k][c] = (vp[c]*u[0]+vp[4+c]*u[1]+vp[8+c]*u[2]+vp[12+c])/w;
+                q[k][0] = (q[k][0]+jitter[0])*0.5f+0.5f;
+                q[k][1] = (q[k][1]+jitter[1])*0.5f+0.5f;
+                q[k][2] = q[k][2]*0.5f+0.5f;
+            }
+            if (!valid) continue;
+            float x = (q[0][0]+q[1][0]+q[2][0])/3.0f;
+            float sy = (q[0][1]+q[1][1]+q[2][1])/3.0f;
+            float z = (q[0][2]+q[1][2]+q[2][2])/3.0f;
+            if (!isfinite(x) || !isfinite(sy) || !isfinite(z) ||
+                x <= 0 || x >= 1 || sy <= 0 || sy >= 1 || z <= 0 || z >= 1)
+                continue;
+            float ux = (q[1][0]-q[0][0])*width, uy = (q[1][1]-q[0][1])*height;
+            float vx = (q[2][0]-q[0][0])*width, vy = (q[2][1]-q[0][1])*height;
+            float uz = q[1][2]-q[0][2], vz = q[2][2]-q[0][2];
+            float det = ux*vy-uy*vx, tolerance = 0.00003f;
+            if (fabsf(det) > 0.00001f) {
+                float dx = (uz*vy-vz*uy)/det, dy = (ux*vz-vx*uz)/det;
+                tolerance += 0.75f*(fabsf(dx)+fabsf(dy));
+            }
+            out[written][0] = x; out[written][1] = sy; out[written][2] = z;
+            out[written][3] = fminf(tolerance, 0.0015f);
+            ++written;
         }
     }
-    return nearest <= 1.0f ? nearest : -1.0f;
+    return written;
 }
 
 /* Compact only exact duplicate attributes. An invalid map or allocation
@@ -3290,6 +3344,25 @@ static int draw_internal(
         glUniform1i(glGetUniformLocation(state->bloom_resolve_program, "bloom_scene"), 0);
         glDrawArrays(GL_TRIANGLES, 0, 3);
     }
+    int focus_count = 0;
+    if (state->depth_of_field_strength > 0.0f) {
+        float candidates[128][4];
+        focus_count = creature_focus_candidates(actors, actor_count, view_projection,
+            jitter, focus_bottoms, focus_tops, state->scene_width, state->scene_height,
+            candidates);
+        if (focus_count) {
+            glBindFramebuffer(GL_FRAMEBUFFER, state->focus_fbo);
+            glViewport(0, 0, 1, 1);
+            glUseProgram(state->focus_program);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, state->hdr_depth);
+            glUniform1i(glGetUniformLocation(state->focus_program, "scene_depth"), 0);
+            glUniform1i(glGetUniformLocation(state->focus_program, "candidate_count"), focus_count);
+            glUniform4fv(glGetUniformLocation(state->focus_program, "candidates"), focus_count,
+                         &candidates[0][0]);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+        }
+    }
     glBindFramebuffer(GL_FRAMEBUFFER, state->display_fbo);
     glViewport(0, 0, state->width, state->height);
     if (state->bloom_strength > 0.0f) {
@@ -3323,13 +3396,13 @@ static int draw_internal(
                                     "contact_occlusion_strength"),
                 state->contact_occlusion_strength);
     {
-        float focus = state->depth_of_field_strength > 0.0f
-            ? creature_focus_depth(actors, actor_count, view_projection,
-                                   focus_bottoms, focus_tops) : -1.0f;
+        glActiveTexture(GL_TEXTURE5);
+        glBindTexture(GL_TEXTURE_2D, state->focus_color);
+        glUniform1i(glGetUniformLocation(state->display_program, "focus_scene"), 5);
         glUniform1f(glGetUniformLocation(state->display_program, "dof_strength"),
                     state->depth_of_field_strength);
-        glUniform1f(glGetUniformLocation(state->display_program, "dof_focus_depth"),
-                    focus);
+        glUniform1f(glGetUniformLocation(state->display_program, "dof_has_focus"),
+                    focus_count ? 1.0f : 0.0f);
         glUniform4f(glGetUniformLocation(state->display_program, "dof_projection_z"),
                     view_projection[10], view_projection[14],
                     view_projection[11], view_projection[15]);
