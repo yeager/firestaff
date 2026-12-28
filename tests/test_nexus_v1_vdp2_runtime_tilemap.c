@@ -1135,6 +1135,44 @@ static int run_external_tilemap_capture(void)
     return ok;
 }
 
+/* Controlled VRAM probe for the one-word auxiliary-mode address rule.
+ * The expected character addresses follow Mednafen TileFetcher::Fetch.
+ * This probe verifies address decoding, and supplies no game graphics. */
+static int test_nbg1_auxiliary_character_address(void)
+{
+    uint8_t *vram = calloc(1, NEXUS_V1_SATURN_VDP2_VRAM_BYTES);
+    uint8_t *cram = calloc(1, NEXUS_V1_SATURN_VDP2_CRAM_BYTES);
+    Nexus_V1_Vdp2CapturePlane *plane = malloc(sizeof(*plane));
+    uint8_t registers[512] = {0};
+    Nexus_V1_Vdp2Nbg1CapturePlaneReceipt receipt;
+    Nexus_V1_Vdp2SceneInput input;
+    int ok = 0;
+    if (!vram || !cram || !plane) goto done;
+    be16(registers + 0x00, 0x8000);
+    be16(registers + 0x20, 2);
+    be16(registers + 0x88, 1);
+    be16(registers + 0x8c, 1);
+    input = (Nexus_V1_Vdp2SceneInput){NULL, vram, cram, registers,
+        NEXUS_V1_SATURN_VDP2_VRAM_BYTES, NEXUS_V1_SATURN_VDP2_CRAM_BYTES, sizeof(registers), 1};
+    be16(vram, 1);
+    /* With supplement 7, auxiliary mode ignores bits 0..1. */
+    vram[0x20020] = 0x10;
+    vram[0x38020] = 0x20;
+    be16(registers + 0x32, 0xc007);
+    if (!nexus_v1_vdp2_scene_decode_nbg1(plane, &input, &receipt) ||
+        plane->index_buffer[0] != 1) { fprintf(stderr, "aux first index %u valid %d\n", plane->index_buffer[0], receipt.valid); goto done; }
+    /* Normal mode retains all five supplement bits. */
+    be16(registers + 0x32, 0x8007);
+    if (!nexus_v1_vdp2_scene_decode_nbg1(plane, &input, &receipt) ||
+        plane->index_buffer[0] != 2) { fprintf(stderr, "aux second index %u valid %d\n", plane->index_buffer[0], receipt.valid); goto done; }
+    ok = 1;
+done:
+    free(plane);
+    free(cram);
+    free(vram);
+    return ok;
+}
+
 int main(void)
 {
     const size_t prefix = sizeof(NEXUS_V1_SATURN_RUNTIME_CAPTURE_MAGIC) - 1U;
@@ -1160,6 +1198,11 @@ int main(void)
     int i;
 
     if (!blob) return 1;
+    if (!test_nbg1_auxiliary_character_address()) {
+        fprintf(stderr, "FAIL: NBG1 auxiliary character address\n");
+        free(blob);
+        return 1;
+    }
     memcpy(blob + offset, NEXUS_V1_SATURN_RUNTIME_CAPTURE_MAGIC, prefix);
     offset += prefix;
     memcpy(blob + offset, "frame=0\n", sizeof("frame=0\n") - 1U);
