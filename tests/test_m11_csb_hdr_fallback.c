@@ -276,7 +276,8 @@ int main(int argc, char **argv)
         !check_display_properties() || !check_pq_staging() || !check_pq_page_layout() ||
         !check_pq_parallel() || !check_pq_avx2()) return 1;
     memset(page, 127, sizeof(page));
-    int native=argc==2 && !strcmp(argv[1],"--native");
+    int fallback=argc==2 && !strcmp(argv[1],"--native-fallback");
+    int native=fallback || (argc==2 && !strcmp(argv[1],"--native"));
     SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "FIRESTAFF_CSB_HDR10",
                                native?"pq":"1", true);
     M11_Render_SetBackendPreference(native?0:1);
@@ -285,6 +286,9 @@ int main(int argc, char **argv)
         return 1;
     if (native) {
         float range=M11_Render_CsbHdrHeadroom();
+        /* The dummy video driver cannot advertise a physical HDR display.
+         * An explicit PQ request must still leave SDR presentation usable. */
+        if (fallback && range!=0.0f) goto done;
         if (range>1.0f && !M11_Render_PresentCsbHdrFullHalf(half,2,2)) goto done;
         if (M11_Render_PresentRGBA(page,4,4)!=M11_RENDER_OK) goto done;
         result=0;

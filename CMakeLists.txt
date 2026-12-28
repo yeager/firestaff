@@ -84063,6 +84063,8 @@ if(BUILD_TESTING AND TARGET firestaff_m11)
     target_link_libraries(test_m11_csb_hdr_fallback PRIVATE firestaff_m11)
     add_test(NAME m11_csb_hdr_fallback COMMAND test_m11_csb_hdr_fallback)
     set_tests_properties(m11_csb_hdr_fallback PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+    add_test(NAME m11_csb_hdr_native_fallback COMMAND test_m11_csb_hdr_fallback --native-fallback)
+    set_tests_properties(m11_csb_hdr_native_fallback PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
 endif()
 
 if(BUILD_TESTING)
