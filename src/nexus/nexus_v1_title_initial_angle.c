@@ -975,6 +975,43 @@ fail:
     return 0;
 }
 
+int nexus_v1_title_swtchr_work_clear(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    Nexus_V1_SwtchrInvoke invoke, void *context, uint32_t *result)
+{
+    uint8_t *high, *low;
+    uint32_t base, callback, status = 0, value;
+    if (!invoke || !result || source_size != 38640u || high_size != 0x100000u ||
+        low_size != 0x100000u || !angle_separate(source, source_size, high_ram, high_size) ||
+        !angle_separate(source, source_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        memcmp(low_ram + 0x3678, source + 0x3668, 0x44)) return 0;
+    base = angle_long(low_ram + 0x961c);
+    if (base > UINT32_MAX - 0xa4u ||
+        !angle_mapped_long(high_ram, low_ram, base + 0xa0u, &callback)) return 0;
+    high = malloc(high_size);
+    low = malloc(low_size);
+    if (!high || !low) goto fail;
+    memcpy(high, high_ram, high_size);
+    memcpy(low, low_ram, low_size);
+    if (callback) status = UINT32_C(0xfffffff9);
+    else if (!angle_mapped_put(high, low, base + 0x9cu, 0) ||
+             !angle_mapped_put(high, low, base + 0xa0u, 0) ||
+             !angle_mapped_put(high, low, base + 0xa4u, 0)) goto fail;
+    if (!nexus_v1_title_swtchr_status(source, source_size, high, high_size, low, low_size,
+            status, invoke, context, &value)) goto fail;
+    memcpy(high_ram, high, high_size);
+    memcpy(low_ram, low, low_size);
+    *result = value;
+    free(high);
+    free(low);
+    return 1;
+fail:
+    free(high);
+    free(low);
+    return 0;
+}
+
 int nexus_v1_title_swtchr_slot_dispatch(const uint8_t *source, size_t source_size,
     const uint8_t *low_ram, size_t low_size, uint32_t index, uint32_t *target)
 {

@@ -315,6 +315,37 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
         else:
             super().write(address, size, value)
 
+    def clear_work(self):
+        self.r[4], self.pr, self.r[15] = 0, 0xffffffff, 0x060ff080
+        pc = 0x00203678
+        for _ in range(128):
+            op = self.read(pc, 2)
+            if op >> 8 in (0x89, 0x8b, 0x8d, 0x8f):
+                high = op >> 8
+                taken = self.t if high in (0x89, 0x8d) else not self.t
+                target = pc + 4 + signed(op & 255, 8)*2 if taken else pc + (4 if high in (0x8d, 0x8f) else 2)
+                if high in (0x8d, 0x8f):
+                    self.plain(pc + 2)
+                pc = target
+            elif op >> 12 == 10:
+                target = pc + 4 + signed(op & 4095, 12)*2
+                self.plain(pc + 2)
+                pc = target
+            elif op & 0xf0ff == 0x402b:
+                target = self.r[(op >> 8) & 15]
+                self.plain(pc + 2)
+                if target != 0x00204660:
+                    raise ValueError("Unexpected SWTCHR clear call")
+                nested = SwtchrStatusMachine(self.low, self.high)
+                value = nested.check_status(self.r[4])
+                self.low, self.high = nested.low, nested.high
+                self.calls.extend(nested.calls)
+                return value
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR work clear budget exceeded")
+
     def initialize_work(self, count):
         self.r[4], self.pr, self.r[15] = count, 0xffffffff, 0x060ff080
         pc = 0x002044c0
@@ -1764,6 +1795,9 @@ def main():
             '__attribute__((visibility("default"))) int swtchr_work_init(const uint8_t *s,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t count) {'
             'return nexus_v1_title_swtchr_work_initialize(s,n,h,hs,l,ls,count); }\n'
+            '__attribute__((visibility("default"))) int swtchr_work_clear(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,Nexus_V1_SwtchrInvoke cb,void *ctx,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_work_clear(s,n,h,hs,l,ls,cb,ctx,r); }\n'
             '__attribute__((visibility("default"))) int boot_header(const uint8_t *s,size_t n,'
             'uint8_t *l,size_t z) { return nexus_v1_title_low_boot_header(s,n,l,z); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
@@ -3823,6 +3857,38 @@ def main():
                         bytes(ram) != machine.low or bytes(hr) != machine.high):
                         raise ValueError(f"SWTCHR work initialization differs: {base:x}, {count:x}")
             print("PASS: SWTCHR work-table initialization against retail SH-2")
+            work_clear = lib.swtchr_work_clear
+            work_clear.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, invoke_type, ctypes.c_void_p,
+                ctypes.POINTER(ctypes.c_uint32)]
+            for base in (0x002005c0, 0x00280000, 0x06080000):
+                for callback in (0, 0x00290000):
+                    seed, high_case = bytearray(before), bytearray(high_seed)
+                    seed[0x10:0x10+len(swtchr)] = swtchr
+                    seed[0x961c:0x9620] = base.to_bytes(4, "big")
+                    storage = seed if base < 0x06000000 else high_case
+                    offset = base - (0x00200000 if base < 0x06000000 else 0x06000000)
+                    storage[offset+0xa0:offset+0xa8] = callback.to_bytes(4, "big") + (2).to_bytes(4, "big")
+                    storage[offset+0xb8:offset+0xbc] = bytes(4)
+                    machine = SwtchrStatusMachine(seed, high_case)
+                    expected = machine.clear_work()
+                    ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                    hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                    calls = []
+                    @invoke_type
+                    def clear_call(_ctx, event, _lp, result):
+                        calls.append(event.contents.target)
+                        result[0] = 0
+                        return 1
+                    result = ctypes.c_uint32()
+                    if (not work_clear(swtchr, len(swtchr), hr, len(hr), ram, len(ram), clear_call,
+                            None, ctypes.byref(result)) or result.value != expected or
+                        bytes(ram) != machine.low or bytes(hr) != machine.high or calls):
+                        diff = [(i, ram[i], machine.low[i]) for i in range(len(ram))
+                                if ram[i] != machine.low[i]][:24]
+                        raise ValueError(f"SWTCHR work clear differs: {base:x}, {callback:x} "
+                                         f"{result.value:x}/{expected:x} {diff} {calls}")
+            print("PASS: SWTCHR null work clear against retail SH-2")
         if args.boot:
             boot = args.boot.read_bytes()
             if hashlib.sha256(boot).hexdigest() != "8a026f155af27cfd43a33b29f7da5b75ee7b09b2c4f016fc3be1ebb4787d20b6":

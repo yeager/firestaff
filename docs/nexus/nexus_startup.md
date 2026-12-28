@@ -6838,3 +6838,8 @@ the source function addresses and clears the source fields and record flags.
 The SH-2 verifier covers both WRAM banks, the cold descriptor address, and
 zero, positive and negative counts. Device initialization around this routine
 remains delegated to the host.
+
+`nexus_v1_title_swtchr_work_clear` executes the null-argument branch of
+00203678 and the following status service. The source branch delay slot
+also clears the word at table offset 009C. Retail SH-2 comparisons cover
+both WRAM banks, the cold table address and the occupied callback path.
