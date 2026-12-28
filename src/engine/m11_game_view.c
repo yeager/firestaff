@@ -879,6 +879,18 @@ static int m11_creature_palette_for_depth(
         for (i = 0; i < 16; ++i) palette[i] = (unsigned char)i;
         return 1;
     }
+    /* PC34 DUNVIEW.C F0115 copies D1 indices directly. F0093/F8160
+     * changes the viewport DAC entries 9 and 10 for the whole map.
+     * Keep those indices intact for the later viewport bank selection. */
+    if (depthIndex == 0 && state &&
+        (state->sourceKind == M11_GAME_SOURCE_BUILTIN_CATALOG ||
+         state->sourceKind == M11_GAME_SOURCE_CUSTOM_DUNGEON ||
+         state->sourceKind == M11_GAME_SOURCE_DIRECT_DUNGEON) &&
+        (!strcmp(state->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") ||
+         !strcmp(state->bootAssetMd5, "f934d97e43e1ba6e5159839acbcd0611"))) {
+        for (i = 0; i < 16; ++i) palette[i] = (unsigned char)i;
+        return 1;
+    }
     for (i = 0; i < 16; ++i) palette[i] = src[i];
 
     /* ReDMCSB DUNVIEW.C F0093/F0695 changes the active VGA palette entries
@@ -70586,26 +70598,25 @@ static void m11_draw_dm1_floor_pits(const M11_GameViewState* state,
 /* F0112 calls F0154 with the already-relative viewport square and a -1
  * level delta.  Do not use the current square's pit bit: the visible hole is
  * owned by the open pit at the same global coordinate on the level above. */
-static int m11_dm1_f0112_has_open_pit_above(const M11_GameViewState *state,
-                                            const M11_ViewportCell *cell)
+int M11_GameView_Dm1CeilingPitAt(const M11_GameViewState *state,
+                                  int map_x, int map_y)
 {
     const struct DungeonDatState_Compat *dungeon;
     DM1_V1_DungeonMapDescriptorF0154Pc34 maps[256];
     int target_map = -1;
-    int map_x;
-    int map_y;
     unsigned char square;
     int i;
     int map_count;
 
-    if (!state || !cell || !cell->valid || !state->world.dungeon ||
-        !state->world.dungeon->maps || !state->world.dungeon->tilesLoaded)
-        return 0;
+    if (!state || !state->world.dungeon ||
+        !state->world.dungeon->maps || !state->world.dungeon->tiles ||
+        !state->world.dungeon->tilesLoaded)
+        return -1;
     dungeon = state->world.dungeon;
     map_count = (int)dungeon->header.mapCount;
     if (map_count <= 0 || map_count > (int)(sizeof(maps) / sizeof(maps[0])) ||
         state->world.party.mapIndex < 0 ||
-        state->world.party.mapIndex >= map_count) return 0;
+        state->world.party.mapIndex >= map_count) return -1;
     for (i = 0; i < map_count; ++i) {
         maps[i].sourceLevel = dungeon->maps[i].level;
         maps[i].offsetMapX = dungeon->maps[i].offsetMapX;
@@ -70613,13 +70624,11 @@ static int m11_dm1_f0112_has_open_pit_above(const M11_GameViewState *state,
         maps[i].width = dungeon->maps[i].width;
         maps[i].height = dungeon->maps[i].height;
     }
-    map_x = cell->mapX;
-    map_y = cell->mapY;
     if (!F0154_DUNGEON_GetLocationAfterLevelChange(
             maps, (size_t)map_count, state->world.party.mapIndex, -1,
-            &map_x, &map_y, &target_map) || target_map < 0 ||
-        !m11_get_square_byte(&state->world, target_map, map_x, map_y,
-                             &square)) return 0;
+            &map_x, &map_y, &target_map) || target_map < 0) return 0;
+    if (!m11_get_square_byte(&state->world, target_map, map_x, map_y,
+                             &square)) return -1;
     return ((square & DUNGEON_SQUARE_MASK_TYPE) >> 5) == DUNGEON_ELEMENT_PIT &&
            (square & 0x08) != 0;
 }
@@ -70647,7 +70656,8 @@ static void m11_draw_dm1_ceiling_pit_at(const M11_GameViewState* state,
             routes[i].relSide != relSide ||
             !m11_sample_viewport_cell(state, routes[i].relForward,
                                       routes[i].relSide, &cell) ||
-            !m11_dm1_f0112_has_open_pit_above(state, &cell)) continue;
+            !cell.valid ||
+            M11_GameView_Dm1CeilingPitAt(state, cell.mapX, cell.mapY) <= 0) continue;
         if (m11_is_dm1_source_kind(state->sourceKind) &&
             (state->assetLoader.dm1Amiga36 ||
              DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5))) {
@@ -76948,7 +76958,8 @@ static int m11_draw_creature_sprite_source_anchored(
         creatureOrdinal = pair.member;
         creatureDir = pair.facing;
         useAttackPose = pair.attacking;
-    } else if ((creatureType == 21 || creatureType == 14 || creatureType == 13) &&
+    } else if ((creatureType == 21 || creatureType == 14 || creatureType == 13 ||
+                creatureType == 24) &&
         creatureOrdinal == 0 &&
         m11_dm1_pc34_layout_active(state)) {
         active = m11_dm1_pc34_single_active(
@@ -76957,7 +76968,8 @@ static int m11_draw_creature_sprite_source_anchored(
             creatureDir = active->groupDirection & 3;
             useAttackPose = (active->aspect[0] & 0x80u) != 0;
         }
-        else if ((creatureType == 14 || creatureType == 13) && state->attackCueTimer > 0 &&
+        else if ((creatureType == 14 || creatureType == 13 || creatureType == 24) &&
+                 state->attackCueTimer > 0 &&
                  state->attackCueCreatureType == creatureType) useAttackPose = 1;
     } else if (state->attackCueTimer > 0 &&
                state->attackCueCreatureType == creatureType) {

@@ -1,10 +1,62 @@
-#strike deform(shear,axis=z,dir=-y,factor=0.21)
-# G647-G650. Thin, twisting strands coil around a floating blue core.
-def strand(j) = tube([(0.225*cos(k*0.59+j)+0.137*sin(k*0.265),0.174*sin(k*0.59+j),0.046+0.078*k) for k in range(21)],r=[0.009+0.012*sin(pi*k/21) for k in range(21)],segs=6) | rot(0,0,s*24,origin=(0,0,1.53))
-body_cable = strand(0)
-body_wisp = strand(2.374)
-accent_wisp = strand(4.77)
-accent_orbit = face_ring(0,1.536,0.342,0.184,0.086) | rot(0,32+19*s,0,origin=(0,0,1.536))
-body_orbit = face_ring(0,1.536,0.337,0.162,0.082) | rot(0,-39+17*s,0,origin=(0,0,1.536))
-light_core = icosphere(0.157,2) | move(0,0,1.549+s*0.064) | scale(1+0.37*hit,1+0.25*hit,1)
-inst(stud(0.019,0.019,0.022),at=[(0.196*sin(j*1.6),0.213*cos(j*1.93),0.174+j*0.049+s*0.063) for j in range(24)],name="accent_speck")
+#strike deform(shear,axis=z,dir=-y,factor=0.019)
+#closed
+# G647-G650. Keep the existing G649 orb at the top of the vortex.
+# Reuse the depth spiral from tools/csb_models/materializer.pipe, the
+# CSB Zytaz study. DM1 has two high loops and several trailing forks.
+# The sweep guides below use a 64 by 84 frame, with depth in model units.
+light_core = icosphere(0.157,2) | move(0,0,1.602+0.009*s)
+unit = 1.8/84
+def depth(a,t) = (0.046+0.138*sin(pi*t))*sin(a+3.4*t)
+def flow(u,v,a) = ((u-32)*unit+0.006*s*sin(a+0.12*v),depth(a,1-v/84)+0.011*s*cos(a+v*0.17),(84-v)*unit)
+def edge(y,a) = (0.65+0.29*sin(0.125*y+a)**2)*min(1.0,0.12+0.075*(83-y))
+def twist(path,a,r) = tube([flow(x,y,a) for x,y in path],
+    r=[r*unit*(edge(y,a)+0.87*hit*min(1,0.23+0.07*(83-y))) for x,y in path],segs=8)
+# The outer arc wraps behind the eye. The inner loop crosses the
+# front twice and sweeps right below the waist of the vortex.
+outer = [(30,9),(35,5),(40,2.1),(45,1.15),(49,1.8),(51,4),(51,8),(49,11),(45,15),
+    (40,19),(35,22),(30,25),(27,28),(25,33),(24,38),(23.7,44),(23.4,50),
+    (24,56),(25,62),(27,67),(30,72),(34,77),(37,80)]
+inner = [(28,10),(24,8),(20,8.5),(17,11),(16,14),(17,18),(20,22),(24,25),
+    (28,27),(32,30),(35,33),(37,37),(37,41),(35,45),(31,49),(26,52),(20,55),
+    (15,58),(11,62),(8,66),(6.5,70),(6.5,75),(8,79),(11,83)]
+turn = [(35,9),(38,13),(40,17),(42,22),(42,26),(40,30),(37,33),(33,35),
+    (31,38),(29,42),(26,45),(21,47),(16,48),(12,50),(10,52),(10,55),(13,58),
+    (17,61),(21,63),(26,65),(32,68),(38,71),(45,74),(51,77),(56,79)]
+curl = [(31,10),(35,6),(40,4),(43,5),(45,8),(46,12),(44,16),(42,19),
+    (42,23),(44,27),(46,30),(47,34),(46,38),(43,41),(39,44),(34,46),(29,47),
+    (24,48),(20,51),(18,55),(17,60),(17,66),(18,73),(20,78)]
+spine = [(31,12),(28,15),(26,20),(25,24),(26,28),(28,33),(31,37),(33,41),
+    (35,46),(36,51),(36,56),(35,61),(33,66),(31,72),(29,78),(26,82)]
+body_outer = twist(outer,4.7,1.07)
+body_inner = twist(inner,1.32,1.10)
+body_turn = twist(turn,3.8,0.83)
+body_curl = twist(curl,5.91,0.94)
+body_spine = twist(spine,2.91,0.78)
+# A winding ridge catches the current on the broadest three filaments.
+# The small radial deflection carries light around the circumference.
+def pulse(path,a) = tube([((x-32)*unit+0.023*cos(0.39*y+a),depth(a,1-y/84)+0.023*sin(0.39*y+a),(84-y)*unit) for x,y in path],
+    r=[0.009*edge(y,a)*(1+0.61*hit) for x,y in path],segs=5)
+body_ridge = pulse(outer,4.7)
+body_flash = pulse(inner,1.32)
+body_arc = pulse(curl,5.91)
+# Dark offshoots on the underside spread out along the lower coils in G650.
+# Both trails uncoil from inside the existing lower loops.
+def trail(path,a) = tube([((u+(x-u)*hit-32)*unit+(1-hit)*0.006*s*sin(a+0.12*v),
+    (1-hit)*(depth(a,1-v/84)+0.011*s*cos(a+v*0.17))+hit*(0.008+0.041*cos(y*0.17)),
+    (84-v-(y-v)*hit)*unit) for u,v,x,y in path],
+    r=[unit*(0.13+0.81*hit)*min(1,0.42+0.1*(83-y)) for u,v,x,y in path],segs=5)
+dark_tail = trail([(35,45,38,44),(31,49,40,49),(26,52,39,52),(20,55,36,55),
+    (15,58,31,56),(11,62,26,60),(8,66,20,63),(6.5,70,15,68),
+    (6.5,75,11,74),(8,79,10,79),(11,83,12,83)],1.32)
+dark_fork = trail([(16,48,23,58),(12,50,28,55),(10,52,34,54),(10,55,39,55),
+    (13,58,43,57),(17,61,41,60),(21,63,36,62),(26,65,30,62),
+    (32,68,26,66),(38,71,28,70),(45,74,33,73),(51,77,40,75),(56,79,51,79)],3.8)
+# Pinpoints linger as the strands recede in G648. Keep their material
+# separate so the same 3D coils can shed everything except these sparks.
+def plume(x,y,a) = flow(x+0.69*cos(y*0.52+a),y+0.65*sin(x*0.7+a),a)
+def mote(r) = icosphere(1,0) | scale(r,r,1.32*r) | rot(12,21,0)
+inst(mote(0.016),at=[plume(x,y,4.7) for x,y in outer],name="accent_outer")
+inst(mote(0.014),at=[plume(x,y,1.32) for x,y in inner],name="accent_inner")
+inst(mote(0.017),at=[plume(x,y,3.8) for x,y in turn],name="accent_turn")
+inst(mote(0.015),at=[plume(x,y,5.91) for x,y in curl],name="accent_curl")
+inst(mote(0.013),at=[plume(x,y,2.91) for x,y in spine],name="accent_spine")

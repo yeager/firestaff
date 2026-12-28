@@ -159,7 +159,7 @@ int M11_MapPresentedGamePointToSourceForPresentation(int presentationMode,
    overlay hit-tests, HUD button bounds, and mouse cursor positions
    that need to land on the *presented* surface (V2.0 = 640x400;
    Original host targets and V2.1/V2.2 = user-selected
-   320x200..3840x2160). Source-sized V1 Original is a pass-through;
+   320x200..7680x2160). Source-sized V1 Original is a pass-through;
    selected targets require positive extents. */
 int M11_MapSourcePointToPresentedForPresentation(int presentationMode,
                                                  int presentationWidth,

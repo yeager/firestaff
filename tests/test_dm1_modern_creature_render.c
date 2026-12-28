@@ -30,7 +30,7 @@ static int motionMode, transparentSource, rearReceipt;
 static float flamePhase = 0.7f;
 static uint8_t transparentSprite[224 * 136 * 4];
 
-static const int surfaces[] = {0, 12, 14, 15, 16, 17, 18, 20, 21, 22};
+static const int surfaces[] = {0, 5, 12, 14, 15, 16, 17, 18, 20, 21, 22, 25, 26};
 
 static int checks_surface_normals(int type)
 {
@@ -71,7 +71,7 @@ static unsigned render(int type, unsigned facing, float attack)
          * inside the test camera at the same angular size as D1. */
         p.width = 0.525f;
         p.height = p.width * 84.0f / 64.0f;
-        if (rearReceipt) dm1_modern_fit_materializer_rear(&p,1,0,649,0,64,84);
+        if (rearReceipt) dm1_modern_fit_materializer(&p,1,0,649,0,64,84);
     }
     if (type == 20) {
         p.width = 1.16f;
@@ -80,6 +80,9 @@ static unsigned render(int type, unsigned facing, float attack)
         dm1_modern_fit_water_elemental(&p, p.x - camera.x);
     }
     if (type == 16) {
+        p.sourceTrolinForm = !(facing&1u) ? DM1_TROLIN_PROFILE :
+                             facing==1 ? DM1_TROLIN_REAR : DM1_TROLIN_FRONT;
+        p.sourceOituProfileMirror = facing==0;
         p.width = 0.63f;
         p.height = p.width * ((facing & 1u) && !attack ? 83.0f : 74.0f) / 64.0f;
         p.y = -0.018f;
@@ -108,6 +111,7 @@ static unsigned render(int type, unsigned facing, float attack)
         p.height = 0.55f;
     }
     if (type == 5) {
+        p.sourceOituProfileMirror = facing==0 || facing==1;
         p.width = (facing & 1u) ? 0.628f : 1.046f;
         p.height = 0.641f;
     }
@@ -116,6 +120,9 @@ static unsigned render(int type, unsigned facing, float attack)
         p.height = p.width * (attack ? 93.0f : 83.0f) / 64.0f;
     }
     if (type == 9) {
+        p.sourceGolemForm = !(facing&1u) ? DM1_GOLEM_PROFILE :
+                            facing==1 ? DM1_GOLEM_REAR : DM1_GOLEM_FRONT;
+        p.sourceOituProfileMirror = facing==0;
         p.width = 0.568f;
         p.height = 0.896f;
     }
@@ -125,10 +132,15 @@ static unsigned render(int type, unsigned facing, float attack)
         p.height = p.width * (attack ? 99.0f : 80.0f) / 64.0f;
     }
     if (type == 12) {
+        p.sourceSkeletonForm = !(facing&1u) ? DM1_SKELETON_PROFILE :
+                               facing==1 ? DM1_SKELETON_REAR : DM1_SKELETON_FRONT;
+        p.sourceOituProfileMirror = facing==0;
         p.width = 0.66f;
         p.height = p.width * (attack ? 76.0f : 80.0f) / 64.0f;
     }
     if (type == 13) {
+        p.sourceCouatlForm = !(facing&1u) ? DM1_COUATL_PROFILE :
+                             facing==1 ? DM1_COUATL_REAR : DM1_COUATL_FRONT;
         p.width = 0.55f * ((facing & 1u) ? 64.0f : 112.0f) / 64.0f;
         p.height = 0.55f * ((facing & 1u) ? (attack ? 90.0f : 96.0f) : 93.0f) / 64.0f;
     }
@@ -148,6 +160,9 @@ static unsigned render(int type, unsigned facing, float attack)
         p.y = 0.075f;
     }
     if (type == 18) {
+        p.sourceArmourForm = !(facing&1u) ? DM1_ARMOUR_PROFILE :
+                             facing==1 ? DM1_ARMOUR_REAR : DM1_ARMOUR_FRONT;
+        p.sourceOituProfileMirror = facing==0;
         p.width = 0.66f;
         p.height = p.width * 89.0f / 64.0f;
         p.y = 0.04f;
@@ -273,21 +288,41 @@ static int materializer_receipts(void)
     p.width=64;
     p.height=84;
     for (int g=647;g<=650;g++)
-        if (g!=649) dm1_modern_fit_materializer_rear(&p,1,0,g,0,64,84);
-    dm1_modern_fit_materializer_rear(&p,3,0,649,0,64,84);
-    dm1_modern_fit_materializer_rear(&p,1,1,649,0,64,84);
-    dm1_modern_fit_materializer_rear(&p,1,0,649,1,64,84);
-    dm1_modern_fit_materializer_rear(&p,1,0,649,0,63,84);
-    dm1_modern_fit_materializer_rear(&p,1,0,649,0,64,83);
+        if (g!=649) dm1_modern_fit_materializer(&p,1,0,g,0,64,84);
+    dm1_modern_fit_materializer(&p,3,0,649,0,64,84);
+    dm1_modern_fit_materializer(&p,1,1,649,0,64,84);
+    dm1_modern_fit_materializer(&p,1,0,649,1,64,84);
+    dm1_modern_fit_materializer(&p,1,0,649,0,63,84);
+    dm1_modern_fit_materializer(&p,1,0,649,0,64,83);
     p.sourceCreatureType=20;
-    dm1_modern_fit_materializer_rear(&p,1,0,649,0,64,84);
-    if (p.sourceMaterializerCoreOnly || p.width!=64 || p.height!=84) return 0;
+    dm1_modern_fit_materializer(&p,1,0,649,0,64,84);
+    if (p.sourceMaterializerForm || p.width!=64 || p.height!=84) return 0;
     p.sourceCreatureType=19;
-    dm1_modern_fit_materializer_rear(&p,1,0,649,0,64,84);
+    for (int mirror=0;mirror<2;mirror++) {
+        p.sourceCreatureFacing=mirror?2:0;
+        dm1_modern_fit_materializer(&p,1,0,648,!mirror,64,84);
+        dm1_modern_fit_materializer(&p,1,1,648,mirror,64,84);
+        dm1_modern_fit_materializer(&p,1,0,648,mirror,64,83);
+        if (p.sourceMaterializerForm) return 0;
+        dm1_modern_fit_materializer(&p,1,0,648,mirror,64,84);
+        const DM1ModernCreatureMesh *sparks=dm1_creature_draw_mesh(&p,0,1);
+        if (p.sourceMaterializerForm!=DM1_MATERIALIZER_SPARKS || !sparks ||
+            sparks->vertexCount!=1506 || sparks->indexCount!=7680 ||
+            p.width!=64 || p.height!=84) return 0;
+        unsigned coreCount=0;
+        for (unsigned i=0;i<sparks->vertexCount;i++) {
+            if (sparks->vertices[i].material==3) coreCount++;
+            else if (sparks->vertices[i].material!=1) return 0;
+        }
+        if (coreCount!=DM1_MATERIALIZER_CORE_VERTICES) return 0;
+        p.sourceMaterializerForm=0;
+    }
+    p.sourceCreatureFacing=1;
+    dm1_modern_fit_materializer(&p,1,0,649,0,64,84);
     const DM1ModernCreatureMesh *core=dm1_creature_draw_mesh(&p,0,0);
     const DM1ModernCreatureMesh *full=dm1_creature_cached_mesh(19,0,0);
     if (!core || !full || core->vertexCount!=162 || core->indexCount!=960 ||
-        full->vertexCount!=1836 || p.width!=15 || p.height!=13 ||
+        full->vertexCount!=2972 || p.width!=15 || p.height!=13 ||
         p.y!=32.5f || p.z!=-0.5f) return 0;
     for (unsigned i=0;i<core->vertexCount;i++)
         if (core->vertices[i].material!=3) return 0;
@@ -295,8 +330,8 @@ static int materializer_receipts(void)
 }
 
 /* G661 and G664 have two red eyes with warm centers. The back
- * of the hood occludes both lights in G663. */
-static int chaos_eyes(const float *pixels, const uint16_t *ids, int rear)
+ * of the hood occludes both lights in G663. G662 exposes one. */
+static int chaos_eyes(const float *pixels, const uint16_t *ids, int expected)
 {
     int red=0,warm=0,runs=0,previous=0;
     for (int x=0;x<W;x++) {
@@ -312,8 +347,8 @@ static int chaos_eyes(const float *pixels, const uint16_t *ids, int rear)
         if (lit && !previous) runs++;
         previous=lit;
     }
-    if (rear ? runs==0 : (runs==2 && red>=4 && warm>=2)) return 1;
-    fprintf(stderr,"Lord Chaos rear=%d runs=%d red=%d warm=%d\n",rear,runs,red,warm);
+    if (runs==expected && (expected<2 || (red>=4 && warm>=2))) return 1;
+    fprintf(stderr,"Lord Chaos expected=%d runs=%d red=%d warm=%d\n",expected,runs,red,warm);
     return 0;
 }
 
@@ -331,7 +366,18 @@ static int golem_clasp(void)
     for (int strike=0;strike<2;strike++) {
         p.creatureAttack=(float)strike;
         const DM1ModernCreatureMesh *m=dm1_creature_cached_mesh(9,0,p.creatureAttack);
-        if (!m || m->vertexCount!=2929) return 0;
+        if (!m || m->vertexCount!=3383) return 0;
+        const DM1ModernCreatureFinish *finish=dm1_modern_creature_finish(9,m->vertexCount);
+        if (!finish) return 0;
+        /* The G610 recesses travel with the club. Divide out the
+         * baked grain to isolate the occlusion on adjacent spokes. */
+        for (int j=0;j<2;j++) {
+            unsigned k=2827+12*16+(j?4:2);
+            DM1ModernCreatureMaterial basalt=dm1_creature_vertex_material(&p,slots,m->vertices+k,finish,k);
+            float gain=basalt.baseColor[0]*128.0f/(slots[1].baseColor[0]*finish[k].value);
+            if (!isfinite(gain) || fabsf(gain-(j?0.21f:0.84f))>0.001f ||
+                basalt.roughness<0.55f || basalt.metallic>0.28f) return 0;
+        }
         float weight=0;
         for (unsigned i=0;i<m->vertexCount;i++) {
             const DM1ModernCreatureVertex *v=m->vertices+i;
@@ -354,18 +400,23 @@ static int golem_clasp(void)
     return 0;
 }
 
-/* G601. Sample below the carapace to isolate the leg outlines. */
+/* G601. The map-8 D1 image reserves cyan for the upper fork.
+ * The lower legs are rust with gold claws. */
 static int ruster_legs(const float *pixels, const uint16_t *ids)
 {
-    unsigned cyan=0,rust=0;
-    for (int i=(H/2+60)*W;i<N;i++) {
+    unsigned fork=0,cyan=0,rust=0,gold=0;
+    for (int i=0;i<N;i++) {
         const float *c=pixels+3*i;
         if (ids[i]!=6) continue;
-        if (c[1]>2.0f*c[0] && c[2]>2.0f*c[0] && c[2]>0.01f) cyan++;
+        int turquoise=c[1]>2.0f*c[0] && c[2]>2.0f*c[0] && c[2]>0.01f;
+        if (i<W*H/2 && turquoise && c[1]>0.7f*c[2]) fork++;
+        if (i<(H/2+60)*W) continue;
+        cyan+=turquoise;
         if (c[0]>2.0f*c[1] && c[0]>2.0f*c[2] && c[0]>0.01f) rust++;
+        if (c[0]>0.1f && c[1]>0.4f*c[0] && c[2]<0.2f*c[1]) gold++;
     }
-    if (cyan>=80 && rust>=60) return 1;
-    fprintf(stderr,"G601 legs cyan=%u rust=%u\n",cyan,rust);
+    if (fork>=10 && cyan<=2 && rust>=100 && gold>=20) return 1;
+    fprintf(stderr,"G601 fork=%u legs cyan=%u rust=%u gold=%u\n",fork,cyan,rust,gold);
     return 0;
 }
 
@@ -970,7 +1021,7 @@ static unsigned screamer_spots(const float *pixels, const uint16_t *ids)
 static int skeleton_bones(const float *pixels, const uint16_t *ids, int strike)
 {
     static const int centers[2][2][2] = {
-        {{217,50},{233,49}}, {{226,68},{242,72}}
+        {{231,46},{246,46}}, {{229,47},{244,51}}
     };
     for (int eye=0; eye<2; ++eye) {
         const int *center=centers[strike][eye];
@@ -988,7 +1039,7 @@ static int skeleton_bones(const float *pixels, const uint16_t *ids, int strike)
     }
     /* The seam moves with each knee. Its white cap remains visible. */
     static const int knees[2][2][2] = {
-        {{206,182},{245,183}}, {{203,187},{250,186}}
+        {{220,182},{258,178}}, {{202,179},{243,177}}
     };
     for (int leg=0; leg<2; ++leg) {
         const int *center=knees[strike][leg];
@@ -1016,14 +1067,19 @@ static int skeleton_bones(const float *pixels, const uint16_t *ids, int strike)
 static int couatl_strike(const float *pixels, const uint16_t *ids)
 {
     unsigned cyan[2] = {0, 0}, blue[2] = {0, 0}, palate = 0;
-    for (int y=10; y<30; ++y)
+    /* The recessed palate lies behind the fangs, below the green
+     * upper lip. Exclude both the dark throat and red tongue. */
+    for (int y=34; y<54; ++y)
         for (int x=W/2-14; x<W/2+14; ++x) {
             unsigned i=y*W+x;
             const float *c=pixels+3*i;
             if (ids[i]==6 && c[0]>0.012f && c[0]>1.3f*c[1] && c[0]>1.1f*c[2])
                 ++palate;
         }
-    if (palate<200) return 0;
+    if (palate<200) {
+        fprintf(stderr,"G626 palate=%u\n",palate);
+        return 0;
+    }
     for (int i=0; i<W*160; ++i) {
         const float *c = pixels+3*i;
         if (ids[i]!=6 || c[2]<0.02f || c[2]<1.5f*c[0]) continue;
@@ -1032,7 +1088,10 @@ static int couatl_strike(const float *pixels, const uint16_t *ids)
         if (c[2]>2.0f*c[1]) ++blue[wing];
     }
     for (int k=0; k<2; ++k)
-        if (cyan[k]<400 || blue[k]<15 || cyan[k]<3*blue[k]) return 0;
+        if (cyan[k]<400 || blue[k]<15 || cyan[k]<3*blue[k]) {
+            fprintf(stderr,"G626 wing=%d cyan=%u blue=%u\n",k,cyan[k],blue[k]);
+            return 0;
+        }
     return 1;
 }
 
@@ -1054,10 +1113,12 @@ static int mummy_mouth(const float *pixels, const uint16_t *ids, int strike)
     return 0;
 }
 
-/* G669 puts blue at the shoulders. G670 has blue eyes above
+/* G669 has gold stripes over blue shoulders and a dark red lining
+ * in the shadow of the cuffs. G670 has blue eyes above
  * a gold border on each sleeve and along the hem. */
 static int lord_colors(const float *pixels, const uint16_t *ids, int type)
 {
+    unsigned stripes[2] = {0}, lining = 0;
     unsigned blue = 0, face = 0, cuffs[2] = {0, 0}, hem = 0;
     for (int i=0; i<N; ++i) {
         if (ids[i]!=6) continue;
@@ -1065,16 +1126,20 @@ static int lord_colors(const float *pixels, const uint16_t *ids, int type)
         int y=i/W;
         if (c[2]>0.025f && c[2]>1.8f*c[0] && c[2]>1.8f*c[1] &&
             (type==25 ? y>=85 && y<115 : y<80)) ++blue;
+        if (type==25 && y>153 && y<193 && abs(i%W-W/2)<6 &&
+            c[0]>0.008f && c[0]>1.6f*c[1] && c[0]>1.2f*c[2]) ++lining;
         if (y<85 && c[0]>0.019f && c[0]>1.6f*c[1] && c[1]>1.25f*c[2]) ++face;
         if (c[1]>0.025f && c[1]>2*c[2] && c[0]>2*c[2] && c[0]<1.6f*c[1]) {
+            if (type==25 && y>=85 && y<115) ++stripes[i%W>=W/2];
             if (y>=200) ++hem;
             else if (y>=110) ++cuffs[i%W>=W/2];
         }
     }
     if (face>40 && blue>(type==25 ? 60u : 8u) &&
-        (type==25 || (cuffs[0]>10 && cuffs[1]>10 && hem>10))) return 1;
-    fprintf(stderr,"Lord %d face=%u blue=%u cuffs=%u,%u hem=%u\n",
-            type,face,blue,cuffs[0],cuffs[1],hem);
+        (type==25 ? (stripes[0]>25 && stripes[1]>25 && lining>65) :
+                    (cuffs[0]>10 && cuffs[1]>10 && hem>10))) return 1;
+    fprintf(stderr,"Lord %d face=%u blue=%u cuffs=%u,%u hem=%u stripes=%u,%u red=%u\n",
+            type,face,blue,cuffs[0],cuffs[1],hem,stripes[0],stripes[1],lining);
     return 0;
 }
 
@@ -1180,30 +1245,42 @@ int main(void)
     for (unsigned model = 0; model < sizeof(detailed)/sizeof(*detailed); ++model)
     for (unsigned view = 0; view < 4; ++view) {
         int type = detailed[model];
-        /* GL always integrates the split-sum BRDF. Exercise reflective
+        /* GL always integrates the split-sum BRDF. Exercise the Ruster and
          * steel with the same CPU cache used by the game. Keep the
          * fixture's uniform environment and all fallback cases intact. */
-        if (type == 18 && view == 0) {
+        if ((type == 5 || type == 18) && view == 0) {
             scene.environment = (Dm1ModernEnvironment){scene.environmentColor, 1, 1, 3};
             if (!dm1_modern_specular_environment_build(&specular, &scene.environment,
                                                          scene.environmentColor)) return 1;
             scene.specularEnvironment = &specular;
         }
         scene.creatureMeshDetailStrength =
-            (checks_surface_normals(type) || type == 5 || type == 7 || type == 9 || type == 24) ? 0.8f : 0.0f;
+            (checks_surface_normals(type) || type == 7 || type == 9 || type == 24) ? 0.8f : 0.0f;
         const unsigned facing[4] = {3, 2, 1, 3};
         if (type == 12 && view == 1) {
-            /* G620 has a vertical facet before the bone grain perturbs
-             * it. Keep the exact north pole probe and then render the
-             * detailed profile for the CPU and GL contrast check. */
+            /* The smooth G620 skull no longer presents a horizontal
+             * facet. Test the exact pole in each transform, then check
+             * the nearly vertical surface in both renderers. */
+            for (int dir=0; dir<4; ++dir) {
+                Dm1ModernPrimitive pose = {0};
+                pose.sourceCreatureMesh = 1;
+                pose.sourceCreatureType = 12;
+                pose.sourceCreatureFacing = dir;
+                pose.sourceOituProfileMirror = dir==0;
+                pose.height = 0.825f;
+                DM1ModernCreatureVertex top = {.ny=1.0f};
+                float point[3], n[3];
+                dm1_creature_transform(&pose,&top,0.46f,point,n);
+                if (n[1]<=0 || n[0]!=0 || n[2]!=0 ||
+                    dm1_modern_longitude(n[0],n[2])!=0.5f) return 1;
+            }
             scene.creatureMeshDetailStrength = 0.0f;
             if (!render(type, facing[view], 0)) return 1;
             unsigned poles = 0;
             for (int i = 0; i < N; ++i) {
-                if (material[i] != 6 || normal[i*3] != 0.0f ||
-                    normal[i*3+2] != 0.0f || normal[i*3+1] < 0.99f) continue;
+                if (material[i] != 6 || normal[i*3+1] < 0.995f) continue;
 #ifdef DM1_CREATURE_RENDER_GL
-                if (gpuMaterial[i] != 6) continue;
+                if (gpuMaterial[i] != 6 || gpuNormals[i*3+1] < 0.995f) continue;
 #endif
                 ++poles;
             }
@@ -1276,7 +1353,7 @@ int main(void)
             if (!armour_legs(gpuHdr,gpuMaterial,view == 2)) return 1;
 #endif
         }
-        if (type == 18 && view == 3) {
+        if ((type == 5 || type == 18) && view == 3) {
             scene.specularEnvironment = NULL;
             scene.environment = (Dm1ModernEnvironment){0};
             dm1_modern_specular_environment_destroy(&specular);
@@ -1500,10 +1577,10 @@ int main(void)
             float change = 0;
             for (int j = 0; j < 3; j++)
                 change += fabsf(normal[3*i+j] - scaleNormals[3*i+j]);
-            /* Irregular Vexirk wool has a shallower slope than the old
+            /* The wool on the Vexirk and both Lords has a shallower slope than the old
              * repeating weave. Check both weak and strong relief, including
              * the lower robe where facial pores cannot satisfy the test. */
-            if (change < (type==14 ? 0.04f : 0.07f)) continue;
+            if (change < (type==14 || type==25 || type==26 ? 0.04f : 0.07f)) continue;
 #ifdef DM1_CREATURE_RENDER_GL
             if (gpuMaterial[i] != 6) continue;
             float error = 0;
@@ -1513,7 +1590,7 @@ int main(void)
 #endif
             const float *c = hdr + 3*i;
             if (type == 20 ? (c[2] > 2*c[1] && c[2] > c[0]) :
-                (type == 12 || type == 18) ? (c[0] > 0.05f && c[2] > 0.5f*c[0]) :
+                (type == 12 || type == 18 || type == 25 || type == 26) ? (c[0] > 0.05f && c[2] > 0.5f*c[0]) :
                 type == 17 ? (c[0] < 0.08f && c[1] < 0.08f && c[2] < 0.08f) :
                 type == 15 ? (c[0] > 2*c[1] && c[2] > 2*c[1]) :
                 type == 16 ? (c[2] > 2*c[1] && c[2] > c[0]) :
@@ -1530,7 +1607,13 @@ int main(void)
         /* Only the upper plates carry flutes, and only the Wasp eyes have lenses. */
         unsigned minimum = type == 17 ? 250u : 1000u;
         if (type == 18) minimum = strike ? 250u : 500u;
-        if (relief < minimum || (type==14 && (hem<400 || strong<80))) {
+        /* G669–670 have smaller projected robes with smooth cuffs
+         * and separate trims. Require both strengths on the wool. */
+        if (type == 25) minimum = 750u;
+        if (type == 26) minimum = 350u;
+        if (relief < minimum || (type==14 && (hem<400 || strong<80)) ||
+            (type==25 && (hem<255 || strong<45)) ||
+            (type==26 && (hem<140 || strong<28))) {
             fprintf(stderr, "Creature %d strike=%d relief=%u hem=%u strong=%u\n",
                     type, strike, relief, hem, strong);
             return 1;
@@ -1670,7 +1753,7 @@ int main(void)
             float scale;
             if (!current) return 1;
             p.sourceCreatureType = (uint8_t)type;
-            if (type == 15 || type == 21) {
+            if (type == 15 || type == 18 || type == 21) {
                 p.sourceCreatureMesh = 1;
                 p.sourceOituProfileMirror = 1;
             }
@@ -1681,8 +1764,8 @@ int main(void)
             p.previousCreatureHeight = type == 4 ? 0.55f : 1.1f;
             if (!dm1_creature_previous_pose(&p, current, &previous, &prior, &scale) ||
                 !prior || scale <= 0 || previous.sourceCreatureFacing != 2) return 1;
-            if (type == 15 || type == 21) {
-                /* For G632 and G654 facing south the local lateral axis
+            if (type == 15 || type == 18 || type == 21) {
+                /* For G632, G644 and G654 facing south the local lateral axis
                  * is world X. Motion and shadow geometry share this transform. */
                 if (!previous.sourceOituProfileMirror) return 1;
                 Dm1ModernPrimitive plain = previous;
@@ -1735,8 +1818,8 @@ int main(void)
                 if (!restWidth || openWidth < restWidth * 1.05f) return 1;
             }
             if (type == 18) {
-                /* G643 covers 57 columns and G646 covers 55. The forward
-                 * blade keeps its depth fit without squeezing the guard. */
+                /* G643 covers 57 columns and G646 covers 55. Blades,
+                 * plate and contacts use the same scale in both poses. */
                 float strike = dm1_creature_pose_horizontal_scale(current, previous.width,
                     previous.height, type);
                 Dm1ModernPrimitive pose = previous;
@@ -1744,9 +1827,10 @@ int main(void)
                 float pos[3], n[3];
                 pose.sourceCreatureMesh = 1;
                 pose.creatureAttack = 1.0f;
+                pose.sourceOituProfileMirror = 0;
                 dm1_creature_transform(&pose, &v, strike, pos, n);
                 float span = pos[0] - pose.x, reach = pos[2] - pose.z;
-                if (span < scale*0.94f || span > scale || fabsf(reach-strike) > 1e-5f ||
+                if (span != scale || scale != strike || fabsf(reach-strike) > 1e-5f ||
                     fabsf(n[0]*span - n[2]*reach) > 1e-5f) return 1;
                 pose.sourceCreatureMesh = 0;
                 pose.sourceItemMesh = 1;
@@ -1802,11 +1886,12 @@ int main(void)
             !ghost_glints(gpuHdr, gpuMaterial) || (ghost_mouth(gpuHdr, gpuMaterial) > 60) != strike) return 1;
 #endif
     }
-    for (int view=0;view<3;view++) {
-        int rear=view==1;
-        if (!render(23,rear ? 1 : 3,view==2) || !chaos_eyes(hdr,material,rear)) return 1;
+    for (int view=0;view<5;view++) {
+        const unsigned facing[5]={3,1,3,0,2};
+        int eyes=view==1 ? 0 : view>=3 ? 1 : 2;
+        if (!render(23,facing[view],view==2) || !chaos_eyes(hdr,material,eyes)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
-        if (!chaos_eyes(gpuHdr,gpuMaterial,rear)) return 1;
+        if (!chaos_eyes(gpuHdr,gpuMaterial,eyes)) return 1;
 #endif
     }
     for (unsigned view=0;view<4;view++) {

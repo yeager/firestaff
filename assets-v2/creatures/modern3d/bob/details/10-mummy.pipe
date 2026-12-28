@@ -1,5 +1,6 @@
 # G613 to G616, sagittal joint guides in Bob Z-up space.
-# Positive reach runs along -Y. Reflect the same rig across the chest.
+# Positive reach runs along -Y. The nearer hand rises above the far one
+# in profile. The two wrists converge at the top of the attack.
 s = 0
 hit = 0
 def joint(reach,h) = icosphere(0.007,0) | move(0,-reach,h)
@@ -7,7 +8,29 @@ shoulder = joint(-0.035,1.345)
 bind_elbow = joint(-0.043,1.102)
 bind_wrist = joint(0.120,0.858)
 elbow = joint(0.068+0.127*hit,1.125+0.300*hit)
-wrist = joint(0.357+0.003*hit,1.073+0.594*hit)
+wrist_high = joint(0.357+0.003*hit,1.163+0.504*hit)
+wrist_low = joint(0.357+0.003*hit,1.004+0.663*hit)
 # Hold a split stance and lean forward above the shoulder.
 ankle = joint(0.091,0.083)
+knee = joint(0.096,0.498)
 crown = joint(0.073,1.784)
+
+# Uneven folds. The inner rings sink into the body, while the two outer
+# ones turn back around the edges of the linen. Vary pitch at each turn.
+def edge(x,y,z,w,d,p,t,n) = [(x+w*cos(a),-y+d*sin(a),
+    z+p*cos(a)+t*sin(a)+0.004*sin(3*a+17*z)) for a in linspace(0,2*pi*(n-1)/n,n)]
+def wind(x,y,z,w,d,p,t,h,n) = loft([
+    edge(x,y,z-h,w*0.79,d*0.78,p,t,n),
+    edge(x,y,z-h+0.012,w,d,p,t,n),
+    edge(x,y,z+h-0.010,w*0.985,d*0.975,p,t,n),
+    edge(x,y,z+h,w*0.78,d*0.8,p,t,n)])
+wrap_brow = wind(0,0.108,1.725,0.089,0.113,0.016,0.003,0.028,14)
+wrap_collar = wind(0,0.055,1.503,0.088,0.092,-0.029,0.007,0.034,12)
+wrap_rib = wind(0,0.034,1.269,0.147,0.138,0.071,0.018,0.044,16)
+wrap_chest = wind(0,0.033,1.354,0.179,0.147,-0.064,-0.024,0.042,16)
+wrap_waist = wind(0,0.043,1.105,0.143,0.111,-0.042,-0.014,0.039,14)
+wrap_hip = wind(0,0.021,0.929,0.179,0.131,0.049,0.022,0.039,14)
+wrap_near_thigh = wind(0.116,0.062,0.697,0.076,0.089,-0.034,-0.01,0.044,10)
+wrap_far_thigh = wind(-0.110,-0.012,0.649,0.071,0.079,0.019,-0.013,0.043,10)
+wrap_near_calf = wind(0.128,0.055,0.356,0.063,0.068,0.024,-0.016,0.042,10)
+wrap_far_calf = wind(-0.128,-0.151,0.349,0.062,0.078,-0.016,-0.023,0.041,10)

@@ -1,6 +1,8 @@
 #ifndef DM1_MODERN_DYNAMIC_SCALE_H
 #define DM1_MODERN_DYNAMIC_SCALE_H
 
+#include <stdint.h>
+
 /* Only the large progressive GPU scene changes size. The canvas, source
  * masks, door overlay and input transform remain at the requested scale. */
 typedef struct Dm1ModernDynamicScale {
@@ -56,6 +58,58 @@ static inline void dm1_modern_dynamic_scale_record(Dm1ModernDynamicScale *state,
         state->headroom=0;
     }
     state->samples=state->slow=state->fast=0;
+}
+
+/* The independent side adapter has no supersampling pass at 4x.
+ * Measure actual GPU redraws, never the cheap stationary cache hits. */
+typedef struct Dm1ModernLateralScale {
+    uint64_t key,changedMs;
+    int limit,moving,displayed,warmed,slow,fast,still;
+} Dm1ModernLateralScale;
+
+static inline int dm1_modern_lateral_begin(Dm1ModernLateralScale *s,int limit,
+    uint64_t key,uint64_t nowMs)
+{
+    if(s->limit!=limit){
+        *s=(Dm1ModernLateralScale){0};
+        s->limit=s->moving=s->displayed=limit;
+        s->key=key;s->changedMs=nowMs;
+    }else if(key!=s->key){
+        s->displayed=s->moving;
+        s->key=key;s->changedMs=nowMs;s->still=0;
+    }else if(s->displayed<limit){
+        /* Refine once at rest. A brief pause between steps must not
+         * alternate full and reduced render targets. */
+        if(s->still<6)s->still++;
+        if(s->still>=6 && nowMs-s->changedMs>=650)s->displayed=limit;
+    }
+    return s->displayed;
+}
+
+static inline int dm1_modern_lateral_lower(int scale)
+{
+    return scale>8?8:scale>6?6:4;
+}
+
+static inline void dm1_modern_lateral_record(Dm1ModernLateralScale *s,double ms)
+{
+    if(s->limit<=4 || s->displayed!=s->moving || !(ms>0.0))return;
+    if(!s->warmed){s->warmed=1;return;}
+    int current=s->moving;
+    int next=current<6?6:current<8?8:s->limit;
+    if(next>s->limit)next=s->limit;
+    /* Require two consecutive overruns before reducing. Use the pixel
+     * ratio to skip intermediate sizes that would also be over budget.
+     * Promotion needs sustained headroom for the larger image. */
+    s->slow=ms>18.0 && current>4?s->slow+1:0;
+    s->fast=next>current && ms*next*next<12.0*current*current?s->fast+1:0;
+    if(s->slow>=2){
+        next=dm1_modern_lateral_lower(current);
+        while(next>4 && ms*next*next>16.0*current*current)
+            next=dm1_modern_lateral_lower(next);
+    }else if(s->fast<32)return;
+    s->moving=next;
+    s->warmed=s->slow=s->fast=0;
 }
 
 #endif

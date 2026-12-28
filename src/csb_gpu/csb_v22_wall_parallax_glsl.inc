@@ -4,7 +4,7 @@
 "vec2 wall_parallax_uv(sampler2D atlas,vec2 uv,vec4 rect,vec3 p,vec3 n,"
 "vec3 eye,vec3 px,vec3 py,vec2 ux,vec2 uy){"
 "float det=ux.x*uy.y-ux.y*uy.x;"
-"if(abs(det)<1e-10)return uv;"
+"if(!valid_uv_jacobian(ux,uy))return uv;"
 "vec3 t=(px*uy.y-py*ux.y)/det,b=(py*ux.x-px*uy.x)/det;"
 "float tl=length(t),bl=length(b);"
 "if(tl<1e-5||bl<1e-5)return uv;"

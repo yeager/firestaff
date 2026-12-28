@@ -346,6 +346,7 @@ static const char scene_fragment_source[] =
 #include "csb_v22_frame_map_glsl.inc"
     "vec2 env_uv(vec3 d){d=normalize(d);return vec2(atan(d.z,d.x)/"
     "(2.0*pi)+0.5+environment_turn,acos(clamp(d.y,-1.0,1.0))/pi);}\n"
+#include "csb_v22_uv_jacobian_glsl.inc"
 #include "csb_v22_wall_parallax_glsl.inc"
     "void main(){\n"
     "if(field_mode!=0){vec2 fuv=fract(vertex_uv*vec2(4.0,4.0)+field_offset);"
@@ -508,7 +509,7 @@ static const char scene_fragment_source[] =
     /* Invert the UV Jacobian before normalizing. Determine handedness
      * from both world-space derivatives so mirrored UVs retain direction. */
     "vec3 n=n0;\n"
-    "if(abs(det)>1e-8){"
+    "if(valid_uv_jacobian(dudx,dudy)){"
     "vec3 tangent=(dpdx*dudy.y-dpdy*dudx.y)/det;"
     "vec3 bitangent_ref=(dpdy*dudx.x-dpdx*dudy.x)/det;"
     "tangent-=n0*dot(n0,tangent);"

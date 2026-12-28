@@ -68,3 +68,56 @@ Run with `ctest -R '^m11_dm1_pc34_normal_map8_arrival_real$' --output-on-failure
 from a configured build with the original archive in the configured
 workspace data directory. Missing media skips the test. This checkpoint
 does not establish the subsequent map8 route or completion of the campaign.
+
+## Normal-resource Teowand checkpoint
+
+The opt-in `m11_dm1_pc34_normal_map3_teowand_real` test starts from
+the original PC34 media and uses the public game input path. It follows
+the finite-food route through the four map2 Gold gates and reaches map3
+Teowand with all three original champions alive. It verifies the real
+Des Ew projectile, native C25 Ghost32 death and smoke retirement, and
+the original Worm30/31, Teowand, Gold and Ra owners. No combat assist
+or resource injection is enabled.
+
+The checkpoint uses `FIRESTAFF_TEST_DM1_NORMAL_MAP9_AFTER_REST=1`,
+`FIRESTAFF_TEST_DM1_MAP8_DOOR122_NATIVE_ROUTE=1` and
+`FIRESTAFF_TEST_DM1_NORMAL_MAP3_TEOWAND_ONLY=1` alongside native boot
+and normal resources. It ends at map3 (20,18,N).
+
+
+## Normal-resource west-food checkpoint
+
+The opt-in `m11_dm1_pc34_normal_map3_west_food_real` test continues
+the same native route to map3 (6,18,N). It resolves the genuinely
+blocking Worm through paid source combat, verifies the delayed original
+generator's native C04 birth and Worm Round allocations, and consumes
+the original ration through ordinary input. The original Worm30/31,
+Teowand, Gold and Ra remain owned. No combat assist or resource
+injection is enabled.
+
+The test uses `FIRESTAFF_TEST_DM1_NORMAL_MAP3_WEST_FOOD_ONLY=1`
+alongside the native boot and normal-resource settings of the Teowand
+checkpoint. The next bounded checkpoint is described below.
+
+## Normal-resource prisoner release checkpoint
+
+The opt-in `m11_dm1_pc34_normal_prisoner_release_real` test continues
+from west food through the native Rockpile, Door55 and Door54 approach,
+then kills prisoner38 with the original ThrowingStar. It checks all seven
+departure effects and four resident Worm transports, including physical and
+AI ownership, source slots, history and scheduled C37 events.
+
+The southwest approach uses ordinary F0070 input to put CHANI and IAIDO
+in front, and moves away from blocked edges while replanning against live
+groups. The verified endpoint is map3 (7,3,S), tick 24091, with
+HP 37/27/48 and mana 14/5/5 for CHANI/IAIDO/WUUF. Gold, Ra and the
+original carried possessions remain source-owned. No combat assist,
+resource injection or forced creature state is used.
+
+Set `FIRESTAFF_TEST_DM1_NATIVE_BOOT=1`,
+`FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1`,
+`FIRESTAFF_TEST_DM1_NORMAL_MAP9_AFTER_REST=1`,
+`FIRESTAFF_TEST_DM1_MAP8_DOOR122_NATIVE_ROUTE=1` and
+`FIRESTAFF_TEST_DM1_NORMAL_PRISONER_RELEASE_ONLY=1` with the authorized
+PC34 archive. The test stops before the pit-barrier rest and map4 arrival.
+The subsequent normal-resource campaign and ending remain unverified.

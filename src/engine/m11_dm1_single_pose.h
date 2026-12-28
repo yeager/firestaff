@@ -22,7 +22,7 @@ static inline const struct CreatureAIState_Compat *m11_dm1_pc34_single_active(
     if(THING_GET_TYPE(groupThing)!=THING_TYPE_GROUP || !things || !things->groups ||
        group>=things->groupCount ||
        (things->groups[group].creatureType!=21 && things->groups[group].creatureType!=14 &&
-        things->groups[group].creatureType!=13 &&
+        things->groups[group].creatureType!=13 && things->groups[group].creatureType!=24 &&
         things->groups[group].creatureType!=10) ||
        things->groups[group].count || !things->groups[group].health[0] ||
        mapIndex!=state->world.partyMapIndex || mapIndex!=state->world.party.mapIndex ||
@@ -249,6 +249,54 @@ static inline int m11_dm1_pc34_single_facing(const struct CreatureAIState_Compat
        m11_dm1_pc34_single_mirror(active,partyDirection,draw->depthIndex)!=draw->mirrored)
         return -1;
     return facing;
+}
+
+/* ReDMCSB DUNVIEW.C G0219:1650, F0115:5314-5344 and STARTUP2.C
+ * F0460:907-926. Only G664 and its derivatives lift the casting hand.
+ * A latched attack must not change the side or rear silhouette. */
+static inline void m11_dm1_pc34_chaos_pose(Dm1ModernPrimitive *p,
+    const M11_Dm1CreatureHostPresentationReceipt *draw, float depth)
+{
+    /* The hem extends about 80% of the fitted radius towards the
+     * camera. Keep its projection on the bottom row. In profile the
+     * near edge of the mantle also passes in front of the crown. */
+    int side=draw->graphicsId==662 || draw->graphicsId==917 || draw->graphicsId==916;
+    int rear=draw->graphicsId==663 || draw->graphicsId==919 || draw->graphicsId==918;
+    float scale=0.5f*p->width/depth;
+    float top=(p->y+0.5f*p->height)*(1.0f-(side?0.86f:rear?0.28f:0.0f)*scale);
+    float bottom=(p->y-0.5f*p->height)*(1.0f-0.80f*scale);
+    /* The ragged edges are behind the projection plane from the
+     * front and in front of it from the back. */
+    p->width*=1.0f+(rear?-0.33f:0.36f)*scale;
+    p->height=top-bottom;
+    p->previousY=p->y=0.5f*(top+bottom);
+    p->sourceOituProfileMirror=(uint8_t)draw->mirrored;
+    p->creatureAttack=(float)(draw->graphicsId==664 || draw->graphicsId==921 ||
+                               draw->graphicsId==920);
+}
+
+/* ReDMCSB DUNVIEW.C G0219:1651, F0115:5314-5344 and
+ * STARTUP2.C F0460:907-926. Only the selected G668 or its two
+ * derivatives open the jaw. Side and back take precedence. */
+static inline void m11_dm1_pc34_dragon_pose(Dm1ModernPrimitive *p,
+    const M11_Dm1CreatureHostPresentationReceipt *draw, float depth)
+{
+    /* Project the nearest talons onto the last rows of G665–G668.
+     * Their forward reach is about 70% of the fitted mesh radius.
+     * In the rear view the hind feet reach only half that far. */
+    int rear=draw->graphicsId==667 || draw->graphicsId==927 || draw->graphicsId==926;
+    int side=draw->graphicsId==666 || draw->graphicsId==925 || draw->graphicsId==924;
+    float scale=0.5f*p->width/depth;
+    /* In G666 the high arc of the tail passes closer to the camera.
+     * Reserve its lateral overhang as well as the splay of the claws. */
+    float top=(p->y+0.5f*p->height)*(1.0f-(rear?0.35f:side?0.23f:0.04f)*scale);
+    float bottom=(p->y-0.5f*p->height)*(1.0f-(rear?0.39f:side?0.80f:0.71f)*scale);
+    p->width*=1.0f-(rear?0.0f:side?0.12f:0.10f)*scale;
+    p->height=top-bottom;
+    p->previousY=p->y=0.5f*(top+bottom);
+    p->sourceOituProfileMirror=(uint8_t)draw->mirrored;
+    p->creatureAttack=(float)(draw->graphicsId==668 || draw->graphicsId==929 ||
+                               draw->graphicsId==928);
 }
 
 /* F0115 prefers a side or back image even during a cast. The

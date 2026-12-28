@@ -246,6 +246,10 @@ typedef enum {
     M12_RES_2560x1440,
     M12_RES_3200x2000,
     M12_RES_3840x2160,
+    /* Saved per game by numeric index. Keep existing entries in order. */
+    M12_RES_3840x1080,
+    M12_RES_5120x1440,
+    M12_RES_7680x2160,
     M12_RES_COUNT
 } M12_Resolution;
 

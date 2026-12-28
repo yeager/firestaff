@@ -30,13 +30,12 @@ static inline void dm1_contact_project(const Dm1ModernPrimitive *p,
     const Dm1ContactBounds *b,float ground[4])
 {
     static const float fx[4]={0,1,0,-1},fz[4]={-1,0,1,0};
-    float lateral=dm1_creature_lateral_scale(p,scale);
-    float x=(b->minX+b->maxX)*0.5f*lateral,z=(b->minZ+b->maxZ)*0.5f*scale;
+    float x=(b->minX+b->maxX)*0.5f*scale,z=(b->minZ+b->maxZ)*0.5f*scale;
     if(p->sourceItemMesh && p->sourceItemMirror && !p->sourceItemGreavesFloor)x=-x;
     /* Reflect the center in mesh space before facing and camera projection.
      * The widths of the axis-aligned leg bounds stay unchanged. */
     if(!p->sourceItemMesh && dm1_creature_mirrors_stance(p))x=-x;
-    float rx=fmaxf(0.035f,fminf(0.75f,(b->maxX-b->minX)*0.70f*lateral));
+    float rx=fmaxf(0.035f,fminf(0.75f,(b->maxX-b->minX)*0.70f*scale));
     float rz=fmaxf(0.035f,fminf(0.75f,(b->maxZ-b->minZ)*0.70f*scale));
     ground[0]=p->x+fz[facing]*x+fx[facing]*z;
     ground[1]=p->z-fx[facing]*x+fz[facing]*z;
@@ -67,7 +66,7 @@ static inline int dm1_contact_ground_footprints(const Dm1ModernPrimitive *p,
         scale=dm1_creature_horizontal_scale(mesh,p->width);
     }else if(p->sourceCreatureMesh){
         if(p->sourceCreatureFacing>3u||
-           (p->sourceCreatureType==19&&p->sourceMaterializerCoreOnly))return 0;
+           (p->sourceCreatureType==19&&p->sourceMaterializerForm))return 0;
         mesh=dm1_creature_cached_mesh(p->sourceCreatureType,p->creaturePhase,
                                       p->creatureAttack);
         if(!mesh)return 0;

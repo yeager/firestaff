@@ -60,6 +60,8 @@ void dm1_modern_backend_register_lateral(Dm1ModernBackendLateral callback,void *
     registeredLateralUser=callback?user:0;
 }
 
+int dm1_modern_backend_can_render_lateral(void){return registeredLateral!=0;}
+
 int dm1_modern_backend_lateral(const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint64_t revision,int width,int height,
     uint8_t *rgba,float exposure){

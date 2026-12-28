@@ -125,8 +125,8 @@ def study_lods(path, directory):
         if tris.min() < 0 or tris.max() >= len(points):
             raise ValueError(f"{name}: invalid GLB part index")
         if key in snap:
-            # Weld subpixel seams before reduction. Otherwise the tiny
-            # edges inside the Skeleton's sockets consume the vault budget.
+            # Weld subpixel seams before reduction so tiny edges
+            # do not consume the triangle budget.
             points = np.rint(points * SCALE) / SCALE
         points, tris = simplify_parts(points, tris, int(budget))
         # Retain only triangles which survive the native fixed-point export.
@@ -154,15 +154,16 @@ def study_lods(path, directory):
 def assemble(path, directory):
     if "#lod " in path.read_text():
         study_lods(path, directory)
-    if path.name == "14-vexirk.pipe":
-        for part in ("face", "hand", "curl"):
-            obj = path.with_name(f"{path.stem}-{part}.obj")
+    if path.name in ("14-vexirk.pipe", "25-lord-order.pipe", "26-grey-lord.pipe"):
+        parts = ("face", "hand", "curl") if path.name == "14-vexirk.pipe" else ("face", "hand")
+        for part in parts:
+            obj = path.with_name(f"14-vexirk-{part}.obj")
             (directory / obj.name).write_bytes(obj.read_bytes())
     lines = [(SCENES / "common.pipe").read_text()]
     for line in path.read_text().splitlines():
         if line.startswith("#include "):
             name = line.split()[1]
-            if name not in ("biped", "torso", "lords"):
+            if name not in ("biped", "torso"):
                 raise ValueError(f"{path}: unknown Pipe fragment {name}")
             line = (SCENES / (name + ".pipe")).read_text()
         line = line.replace('load("@', 'load("' + path.stem + '-')
@@ -372,6 +373,58 @@ def bake(directory):
         if path.name.startswith("14-"):
             visibility = [vexirk_visibility(pose) for pose in (rest, strike)]
             eye_light = vexirk_eye_light(strike)
+        if path.name.startswith(("09-", "12-", "13-", "16-", "18-", "24-", "25-", "26-")):
+            # dm1_creature_vertex_material uses these boundaries for
+            # scales, leg streaks, exposed skin, lips and embroidered borders.
+            ranges = {}
+            offset = 0
+            for name, (vertices, _) in rest.items():
+                ranges[name] = offset, offset + len(vertices)
+                offset += len(vertices)
+            if path.name.startswith("09-"):
+                expected = {"body_rock": (0, 773), "body_left_thigh": (952, 1045),
+                            "body_left_foot": (1417, 1520), "body_head": (1625, 1818),
+                            "light_eye": (1902, 1986), "body_left_arm": (2375, 2540),
+                            "accent_club": (2827, 3100)}
+            elif path.name.startswith("12-"):
+                expected = {"dark_orbit": (145, 229), "dark_nose": (229, 277),
+                            "body_rib_a": (1097, 1153), "body_condyle_l": (1825, 1911),
+                            "body_condyle_r": (1911, 1997), "accent_blade": (3189, 3238),
+                            "light_board": (3470, 3590)}
+            elif path.name.startswith("13-"):
+                expected = {"body_serpent": (0, 1040), "dark_fork": (1082, 1127),
+                            "light_tooth": (1307, 1339), "dark_throat": (2057, 2099),
+                            "dark_floor": (2141, 2183), "accent_wing_l": (2183, 2243),
+                            "accent_wing_r": (2243, 2303), "accent_vane_la": (2383, 2407),
+                            "accent_fin": (2623, 2674), "light_cusps": (2674, 2722),
+                            "accent_coverts": (2782, 3258)}
+            elif path.name.startswith("16-"):
+                expected = {"dark_mouth": (0, 42), "body_head": (42, 544),
+                            "body_leg_l": (1490, 1798), "body_leg_r": (1798, 2106),
+                            "accent_club": (3403, 3481)}
+            elif path.name.startswith("18-"):
+                expected = {"body_waist": (436, 577), "body_helm": (577, 855),
+                            "accent_blade_l": (2636, 2709), "accent_blade_r": (2709, 2782),
+                            "dark_hilt_l": (2908, 2968), "dark_hilt_r": (2968, 3028),
+                            "body_thigh_l": (3028, 3196), "body_foot_r": (3819, 3935)}
+            elif path.name.startswith("24-"):
+                expected = {"dark_tongue": (0, 90), "body_gorget": (342, 477),
+                            "body_brow": (1528, 1727), "body_snout": (1727, 1901),
+                            "body_shield_left": (3020, 3126), "body_shield_right": (3126, 3232),
+                            "body_plates_left": (3232, 3323), "body_plates_right": (3323, 3414)}
+            elif path.name.startswith("25-"):
+                expected = {"dark_face": (0, 1092), "dark_hand": (1092, 1435),
+                            "dark_brows": (1519, 1567), "dark_lips": (1567, 1609),
+                            "dark_throat": (1609, 1643), "dark_lining": (1643, 1715),
+                            "dark_boots": (1715, 1831), "accent_wings": (1831, 1931),
+                            "accent_gold": (1931, 2123), "accent_clasps": (2123, 2207)}
+            else:
+                expected = {"dark_face": (0, 1092), "dark_hands": (1092, 1778),
+                            "dark_lips": (2323, 2365), "accent_edge": (3205, 3397),
+                            "accent_border": (3397, 3541), "accent_lapel": (3541, 3613),
+                            "accent_neck": (3613, 3653)}
+            if any(ranges.get(part) != span for part, span in expected.items()):
+                raise ValueError(f"{path}: check the material ranges after editing the Bob scene")
         first, start = len(points), len(parts)
         count = 0
         for name, (vertices, indices) in rest.items():
@@ -395,11 +448,13 @@ def bake(directory):
                     raise ValueError(f"{path}: {name} motion overflow")
                 points.append((*point, motions.setdefault(delta, len(motions))))
         size = len(points) - first
-        if size > 4096 or count > (24000 if path.name.startswith("14-") else 16384):
+        if size > 4096 or count > (24000 if path.name.startswith(("09-", "12-", "13-", "14-", "16-", "18-", "24-", "25-", "26-")) else 16384):
             raise ValueError(f"{path}: mesh exceeds native capacity ({size}, {count//3})")
         models.append((first, start, len(parts) - start))
         print(f"{path.stem}: {size} vertices, {count // 3} triangles")
-    if len(elements) > 0xffffffff or max(len(points), len(parts), len(motions)) > 65535:
+    # The aggregate point and index arrays now use 32-bit base offsets.
+    # Per-model triangle indices, part and motion indices remain 16-bit.
+    if max(len(points), len(elements)) > 0xffffffff or max(len(parts), len(motions)) > 65535:
         raise ValueError("Native table index overflow")
     lines = ["/* Generated by tools/bake_dm1_bob_creatures.py using Bob 1.3.1. */",
              f"#define BOB_SCALE {SCALE}.0f"]
@@ -443,6 +498,8 @@ def color_scene(script, creature):
         palette["light"] = "e6e2d3"
     if creature == 6:
         palette.update(dark="0d741f", light="ffd634")
+    if creature == 12:
+        palette.update(socket="000000")
     if creature == 13:
         palette.update(dark="101609", light="ffdb24", red="fa1714", ivory="fff9ef", blue="1233ff")
     if creature == 14:
@@ -453,12 +510,21 @@ def color_scene(script, creature):
         palette.update(dark="100a0d", light="f5f8ff", red="ea0a0d", foot="309356")
     if creature == 17:
         palette.update(dark="1b1816", light="e6f0f5", red="dc200f", feeler="4a9f2d")
+    if creature == 18:
+        palette.update(light="ffda34", hilt="6e4222")
     if creature == 20:
         palette.update(dark="1a1e8b", light="f2f8ff")
     if creature == 21:
         palette.update(dark="100a0d", light="f5f8ff")
     if creature == 22:
         palette.update(dark="262134", light="ffe630")
+    if creature == 23:
+        palette.update(dark="070707", light="ff210b")
+    if creature == 25:
+        palette.update(dark="101010", light="070707", skin="924903", red="6d0606",
+                       blue="0000ff", gold="fff000", scarlet="ff0000")
+    if creature == 26:
+        palette.update(dark="923c00", light="0404ff", rope="703000", lips="ae0c04", gold="fff018")
     lines = []
     source_lines = iter(script.read_text().splitlines())
     for line in source_lines:
@@ -470,10 +536,10 @@ def color_scene(script, creature):
             if creature == 0:
                 rough = {"body": 0.41, "accent": 0.41, "dark": 0.28, "light": 0.35}[slot]
             elif creature == 13:
-                rough = {"body": 0.34, "accent": 0.27, "dark": 0.24, "light": 0.47}[slot]
+                rough = {"body": 0.52, "accent": 0.62, "dark": 0.36, "light": 0.51}[slot]
                 if line.startswith(("dark_tongue ", "dark_fork ")):
                     slot = "red"
-                elif line.startswith(("light_eyes ", "light_fang", "light_tooth ")):
+                elif line.startswith(("light_eyes ", "light_fang", "light_tooth ", "light_cusps ")):
                     slot, rough = "ivory", 0.23
                 elif line.startswith("accent_vane_"):
                     slot = "blue"
@@ -490,7 +556,7 @@ def color_scene(script, creature):
             elif creature == 15:
                 rough = {"body": 0.46, "accent": 0.68, "dark": 0.92, "light": 0.33}[slot]
             elif creature == 16:
-                rough = {"body": 0.48, "accent": 0.81, "dark": 0.23, "light": 0.23}[slot]
+                rough = {"body": 0.71, "accent": 0.81, "dark": 0.23, "light": 0.23}[slot]
                 if line.startswith("dark_mouth "):
                     slot = "red"
                 elif line.startswith(("body_instep_", "body_toe_")):
@@ -503,21 +569,60 @@ def color_scene(script, creature):
                     slot, rough = "feeler", 0.51
             elif creature == 6:
                 rough = {"body": 0.86, "accent": 0.64, "dark": 0.64, "light": 0.67}[slot]
-            elif creature == 18 and slot == "body":
-                metal, rough = 0.58, 0.36
+            elif creature == 18:
+                metal = {"body": 0.58, "accent": 0.8, "dark": 0, "light": 0.78}[slot]
+                rough = {"body": 0.36, "accent": 0.32, "dark": 0.74, "light": 0.33}[slot]
+                if line.startswith("dark_hilt_"):
+                    slot = "hilt"
+            elif creature == 19:
+                rough = {"body": 0.34, "accent": 0.24, "dark": 0.62, "light": 0.23}[slot]
             elif creature == 20:
                 rough = {"body": 0.26, "accent": 0.17, "dark": 0.26, "light": 0.21}[slot]
             elif creature == 21:
                 rough = {"body": 0.36, "accent": 0.51, "dark": 0.21, "light": 0.19}[slot]
             elif creature == 22:
                 rough = {"body": 0.57, "accent": 0.43, "dark": 0.34, "light": 0.23}[slot]
+            elif creature == 23:
+                rough = {"body": 0.94, "accent": 0.47, "dark": 0.98, "light": 0.31}[slot]
             elif creature == 24 and line.startswith("dark_tongue "):
                 slot, rough = "tongue", 0.49
                 palette[slot] = "605254"
+            elif creature == 24 and line.startswith("body_gorget "):
+                slot, rough = "gorget", 0.66
+                palette[slot] = "d06f3d"
+            elif creature == 24 and line.startswith(("body_brow ", "body_snout ", "body_shield_", "body_plates_")):
+                slot, rough = "scute", 0.39
+                palette[slot] = "d15431"
             elif creature == 24 and slot in ("body", "accent"):
                 rough = 0.54 if slot == "body" else 0.34
+            elif creature == 25:
+                rough = {"body": 0.93, "accent": 0.84, "dark": 0.63, "light": 0.23}[slot]
+                if line.startswith(("dark_face ", "dark_hand ")):
+                    slot = "skin"
+                elif line.startswith(("dark_lips ", "dark_throat ", "dark_lining ")):
+                    slot, rough = "red", 0.45 if line.startswith("dark_lips ") else 0.86
+                elif line.startswith("accent_wings "):
+                    slot, rough = "blue", 0.64
+                elif line.startswith("accent_gold "):
+                    slot, rough, metal = "gold", 0.35, 0.35
+                elif line.startswith("accent_clasps "):
+                    slot, rough = "scarlet", 0.35
+            elif creature == 26:
+                rough = {"body": 0.93, "accent": 0.84, "dark": 0.63, "light": 0.23}[slot]
+                if line.startswith(("accent_edge ", "accent_border ", "accent_lapel ", "accent_neck ")):
+                    slot, rough, metal = "gold", 0.39, 0.22
+                elif line.startswith(("dark_belt ", "dark_knot ", "dark_cord ", "dark_tie ", "dark_loop ")):
+                    slot, rough = "rope", 0.86
+                elif line.startswith("dark_lips "):
+                    slot, rough = "lips", 0.45
+            elif creature == 9 and slot in ("body", "accent"):
+                metal, rough = 0.18, 0.88
+            elif creature == 12 and slot == "accent":
+                metal, rough = 0.71, 0.39
+            elif creature == 12 and line.startswith(("dark_orbit ", "dark_nose ")):
+                slot, rough = "socket", 1.0
             elif slot in ("body", "accent"):
-                metal = {7: 0.18, 9: 0.18, 18: 0.8}.get(creature, 0)
+                metal = {7: 0.18, 18: 0.8}.get(creature, 0)
                 rough = 0.28 if creature in (1, 3) else 0.78
             elif slot == "light" and creature == 12:
                 rough = 0.75

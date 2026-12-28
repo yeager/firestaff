@@ -79,6 +79,12 @@ int csb_v22_dragon_spit_textures(const uint8_t palette[16][3], uint8_t *color,
 int csb_v22_horn_build(float *vertices, size_t capacity, int *vertex_count);
 int csb_v22_horn_textures(const uint8_t palette[16][3], uint8_t *color,
                           uint8_t *detail, size_t capacity);
+int csb_v22_wand_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_wand_textures(const uint8_t palette[16][3], uint8_t *color,
+                          uint8_t *detail, size_t capacity);
+int csb_v22_ring_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_ring_textures(const uint8_t palette[16][3], uint8_t *color,
+                          uint8_t *detail, size_t capacity);
 int csb_v22_morningstar_build(float *vertices, size_t capacity, int *vertex_count);
 int csb_v22_morningstar_textures(const uint8_t palette[16][3], uint8_t *color,
                                  uint8_t *detail, size_t capacity);

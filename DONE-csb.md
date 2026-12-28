@@ -15118,3 +15118,37 @@ The bounded two-hop route now retains both targets and requests their sounds
 in order. The local suite passed 5,450 checks. Both original editions
 passed 256 additional controlled direction, absolute and sound combinations.
 Longer routes and other destination effects remain guarded.
+
+## CSB F31J D1C closed fakewall
+
+The controlled map 0 (14,6,E) pose matches Tsugaru at all 30,464
+indexed viewport pixels. The extracted-media route suite passed.
+Interaction and traversal remain unverified.
+
+## CSB Modern resolution-independent UV frame
+
+The tangent and wall parallax Jacobian checks now use a relative
+degeneracy threshold, allowing small valid derivatives at high resolution.
+Focused wall parallax, frame projection and F31E/J Modern GL tests passed.
+A dedicated high-resolution visual comparison remains open.
+
+## CSB G530 Wand and Teowand
+
+GPT-6.3 Astra authored a shared Bob model for subtypes 35 and 36.
+The original floor contours match in both editions. Inventory colors
+distinguish the two weapons. Geometry, export, original floor and staged
+flight passed six focused tests on default and software GL. Depth is
+inferred. Natural throws and close views remain open.
+
+## CSB two-hop pit landing
+
+F0267 checks levitation after the teleporter loop. Two-hop Chaos routes
+now admit pit endpoints. The local tick suite and 1,092 controlled F31E/J
+probes passed. Cross-map and longer routes remain guarded.
+
+## CSB G537 Eye of Time and Stormring
+
+GPT-6.3 Astra authored a shared Bob ring from the six by three pixel
+original contour. The inventory icons differ. Both editions passed
+geometry, export, original floor and staged flight tests on default and
+software GL. The flight test uses cell 1. Natural throws remain open.

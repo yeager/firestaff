@@ -1,3 +1,28 @@
+## Launcher resolution choices for 32:9 displays
+
+The per-game selector now includes 3840×1080, 5120×1440 and 7680×2160.
+Original and upscaled pointer mappings and the shared indexed presenters
+cover the new targets. The PC34 Modern launcher retained each selection
+in a local original-media check. See [display setup](docs/dm1/modern_display_scaling.md#display-setup).
+
+## Modern intermediate ultrawide layouts
+
+With 32:9 selected, the side presenter crops its 32:9 world view to fit
+intermediate drawable widths without stretching the image. Focused layout
+and SDL readback tests cover 16:9, 21:9 and 32:9 dimensions. Original PC34
+CPU and OpenGL checks cover [stairs and a pit beyond the crop](docs/dm1/DM1_MODERN_ULTRAWIDE.md#terrain-outside-a-cropped-view).
+Objects and creatures still require full-width validation. A drawable
+resize drops the old crop before it can expose unverified columns.
+
+## Modern Mummy anatomy and linen
+
+The existing realistic Tripo body now carries ten modeled Bob linen
+turns. The G614 profile separates the wrists and knees. Both hands
+rise for the attack. The fabric is rough and nonmetallic on both sides
+of the UV seams. Bob verified closed geometry in four poses. Focused
+PC34 CPU and OpenGL checks covered the trio, torch combat, both sidesteps,
+the threshold and the descending grate.
+
 ## Modern source-creature focus
 
 Autofocus considers the projected lower edge of a source creature when
@@ -77,6 +102,117 @@ random states. Both the default queue and native event pool passed.
 The [three floor images](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#floor-after-landing)
 match the retail pixel changes after restoring odd-cell pile shifts at
 D2C and D3C and keeping corridor text separate from mirror possessions.
+
+## Modern 32:9 closed pits
+
+PC34 maps 7 and 11 show [ordinary floor over closed pits](docs/dm1/DM1_MODERN_ULTRAWIDE.md#closed-pits).
+The CPU and OpenGL checks cover both bands, a strafe onto a cover
+and a return to the same viewpoint after the map 11 pressure plate
+opens four pits. The [map 7 pressure plate](docs/dm1/DM1_MODERN_ULTRAWIDE.md#one-cover-and-one-unmarked-sensor)
+route also verifies a generator firing and the same view before and
+after a single cover opens. Visible openings retain the central view.
+
+## Modern 32:9 hidden and closed teleporters
+
+Four PC34 views show [ordinary floor across a teleporter](docs/dm1/DM1_MODERN_ULTRAWIDE.md#teleporters-without-a-visible-field).
+The CPU and OpenGL checks compare each path with an obstructed copy
+and verify the original map 2 rotation and map 9 destination.
+[Paired teleporters](docs/dm1/DM1_MODERN_ULTRAWIDE.md#two-invisible-teleporters)
+on maps 2, 4 and 9 pass independent checks for both squares. Native
+input reaches the third-square limit on map 4.
+
+## Modern 32:9 closed fake walls
+
+The side views stop at one [bare closed fake wall](docs/dm1/DM1_MODERN_ULTRAWIDE.md#closed-fake-walls).
+Four PC34 fixtures cover the imaginary and random flags on both
+backends. A native map 3 strafe enters the wall and returns. Open
+walls and mismatched grids cannot reuse the cached view.
+
+Three additional PC34 views cover an unmarked plate beside a closed
+fake wall. The map 10 test trips the pressure plate and returns to the
+same pose. Both CPU and OpenGL reject the old scene after the wall opens.
+
+## Modern 32:9 floor catalog
+
+The [floor catalog](docs/dm1/DM1_MODERN_ULTRAWIDE.md#floor-catalog-and-source-dimensions)
+uses the original PC34 subtype and graphic dimensions to place one
+reviewed floor model. CPU and OpenGL checks covered six side views
+with Gold and Solid Keys, an Empty Flask, the Gem of Ages and a Scroll.
+Central floor draws, the D1C Magnifier fit and stale compact records
+keep the fitted view.
+The [outer edge test](docs/dm1/DM1_MODERN_ULTRAWIDE.md#items-outside-the-view)
+keeps the bands when a nearby model is entirely behind the camera or
+outside the widest view. Five original PC34 items passed the CPU and
+OpenGL checks, including a walk past the Buckler and back.
+
+## Modern 32:9 Basinet
+
+The [map 3 Basinet](docs/dm1/DM1_MODERN_ULTRAWIDE.md#basinet-behind-a-wall)
+now appears in the left side view when walking past a corner. CPU and
+OpenGL checks cover complete and partial wall occlusion, the original
+D2R draw and the return to the side view.
+
+## Modern 32:9 G503 coins
+
+[SAR and gold coins](docs/dm1/DM1_MODERN_ULTRAWIDE.md#sar-and-gold-coins)
+now use their own metal finishes in the side views. Original-media tests
+covered maps 1, 3 and 13, a sidestep into D1C and back, stale records
+and silver coin rejection. CPU and OpenGL used equal-resolution samples
+for the small coin silhouettes.
+
+## Modern 32:9 Buckler
+
+The [map 1 Buckler](docs/dm1/DM1_MODERN_ULTRAWIDE.md#buckler-in-the-side-views)
+uses its verified floor mesh on either side. Original-media CPU and
+OpenGL checks cover three views and the turn into a clipped D2L draw.
+A mismatched armour record or another shield with G553 prevents admission.
+
+## Modern 32:9 Hall corridors
+
+[Invisible Hall records](docs/dm1/DM1_MODERN_ULTRAWIDE.md#invisible-hall-records)
+now allow 29 more controlled PC34 poses. A native walk from the start
+exercises one through four records, both bands and mirror recruitment.
+CPU and OpenGL checks reject visible text and stale grid or record data.
+
+## Modern 32:9 hidden wall fittings
+
+The side views now remain visible behind a single
+[wall fitting](docs/dm1/DM1_MODERN_ULTRAWIDE.md#hidden-wall-fittings).
+Original-media CPU and OpenGL checks covered four mounting directions,
+both sides of each wall and turns behind the Hall mirror. The 3840 × 1080
+Hall capture preserved the central image pixel for pixel.
+[Mixed wall and floor sensors](docs/dm1/DM1_MODERN_ULTRAWIDE.md#a-hidden-fitting-and-an-unmarked-floor-sensor)
+also retain the sides in five checked views on maps 2, 9 and 11.
+Turning the fitting towards the party restores the fitted centre.
+
+## Modern 32:9 unmarked floor sensor
+
+[Unmarked party sensors](docs/dm1/DM1_MODERN_ULTRAWIDE.md#unmarked-party-sensors)
+can retain the side images. CPU and OpenGL checks covered a sidestep
+onto map 1 sensor 0x0C09 and back, marked and malformed controls, and
+byte-identical center rendering.
+
+The map 2 and 3 CPU and OpenGL checks now include an unmarked group
+generator, two sensor squares and a linked pair of party sensors.
+The appearance of group 0x1032 on a side ray correctly restores the
+fitted central view.
+
+Map 12 covers three unmarked C003 sensors on a single plate. Original
+PC34 CPU and OpenGL checks verify Chani strafing onto the plate and
+back, a pit outside the right crop and the right filtering margin.
+
+## Modern 32:9 side resolution
+
+[Side rendering](docs/dm1/DM1_MODERN_ULTRAWIDE.md#side-resolution-and-fallbacks)
+now covers 1080, 1440 and 2160 drawable lines on OpenGL. Offscreen SDL
+tests on PC34 map 0 checked all three sizes and the 3840×2160 center-only
+control, input bounds, unsupported terrain and forced GPU failures.
+
+[Adaptive side resolution](docs/dm1/DM1_MODERN_ULTRAWIDE.md#adaptive-side-resolution)
+reduces the cost of changing scenes and restores detail after a pause.
+The controlled map 0 camera sweep verified reduction, one refinement,
+renewed motion and the fixed-scale setting. The 11× refinement took
+267 ms on the test host.
 
 ## Modern 32:9 side Vexirk pair
 
@@ -323,6 +459,16 @@ dungeon palettes and the 4,454 opaque grate pixels. The foreground
 floor fell from 156 to 18 at zero charge, compared with 97 before the
 lighting change. See the [route and measurements](docs/dm1/modern_source_local_light.md#torch-burnout-and-room-lighting).
 
+## Modern Lord Chaos silhouette and casting pose
+
+The separate [Bob model](assets-v2/creatures/modern3d/bob/README.md#lord-chaos-g661g664)
+follows G662 to the right before mirroring. G664 raises the cuff and
+claws across the chest. In controlled D1 views of map 12 group 0x105f,
+the modern and PC34 silhouettes overlapped by 85% from the front,
+83% during the attack, 77% from either side and 85% from the rear
+(intersection over union). CPU and OpenGL differed by at most one
+material-mask pixel at 896×544. The other Lords keep their shared robe.
+
 ## Modern Lord Chaos materials
 
 The PC34 map 12 group 0x105f at (15,0) retained its source ownership
@@ -332,13 +478,17 @@ no visible eyes. CPU and OpenGL tests cover both views and the attack
 without incident light. All 1,170 Bob vertices and pose deltas matched
 the existing bake.
 
-## Modern Ruster leg and tail colors
+## Modern Ruster shell, legs and profile
 
-Four controlled PC34 directions for map 8 group 0x104c from (23,11)
-kept identical ownership masks on CPU and OpenGL. The G601 profile test
-samples the lower legs below the knee plates. The previous renderer had
-zero cyan samples there. Bob reproduced all 632 moving vertices’ gait
-deltas across the two stride extremes.
+Map 8 group 0x104c from (23,11) now faces the same way as G601
+and carries the fork to the left in G602. The direct PC34 D1 palette
+places cyan on the fork. This supersedes the earlier leg-edge study.
+The [Bob model](docs/dm1/tripo-creature-import.md#ruster-id-5) has 90
+overlapping plates, raised eye sockets and six articulated legs.
+CPU and OpenGL coverage agreed across five controlled original-media
+views. Source silhouette overlap reached 72% from the front, 71% from
+the rear and 56% from either side. Mesh and render tests cover both
+stride extremes, the attack and chitin detail.
 
 ## Modern Giggler stride
 
@@ -445,6 +595,24 @@ darkness at rest and on attack, along with the green mouth opening.
 Map 7 group `0x1073` retained its 388 source pixels from (21,14) east
 and (22,15) north on both renderers.
 
+## Modern Red Dragon anatomy and finish
+
+The Bob rig retains the study's throat and shoulder plates, snout scales,
+nostril rims and hind talons. Its tail sweeps around the haunch. A
+perspective adjustment keeps the splayed forefeet inside the close
+source frame. Map 13 mask overlap improved from 63.7% to 68.8% in G665,
+55.9% to 63.7% in G666, 67.6% to 76.2% in G667 and 68.2% to 72.6%
+in G668. The focused CPU and OpenGL checks covered both profiles.
+The palette evidence is in the Bob scene README.
+
+## PC34 Red Dragon facing and strike
+
+The single live Dragon follows the active direction and aspect through
+G665–G668 and their distance derivatives. Side and rear images suppress
+an attack pose. The focused Map 13 Dragon97 check follows two idle ticks
+from a controlled start through the first fireball, then isolates five
+poses without the missile and checks native CPU and OpenGL composition.
+
 ## Modern Red Dragon tongue
 
 The G668 attack fixture checks two lighter grey folds separated by a
@@ -463,6 +631,26 @@ views of map 12 groups `0x1081` and `0x1082` retained their original
 source ownership masks with room lighting on and off. Two G617 views
 covered 2,023 pixels each and five G827 views covered 899 each.
 
+## Modern Lord Order anatomy and clothing
+
+The [editable G669 model](assets-v2/creatures/modern3d/bob/README.md#lord-order-g669-and-grey-lord-g670)
+folds the arms across a split robe with a dark red lining. Bob verified
+23 closed parts in four poses. The controlled map 12 D1 test for PC34
+group 0x105f improved from 66% to 94% silhouette intersection over union.
+CPU and OpenGL produced identical 896×544 creature masks. Both check
+the blue and gold shoulders, visible lining and wool relief. All 26
+other creatures retained their geometry in four sampled poses.
+
+## Modern Grey Lord anatomy and clothing
+
+The [editable G670 model](assets-v2/creatures/modern3d/bob/README.md#lord-order-g669-and-grey-lord-g670)
+has connected fingers on open hands, a fluted beard, a knotted rope
+and a wool robe edged in gold. Bob verified closed geometry in four
+poses. In a controlled D1 view of PC34 map 12 group 0x105f, silhouette
+intersection over union improved from 76% to 87%. CPU and OpenGL
+material masks matched at 896×544. All other creature meshes retained
+their previous vertices and indices across four poses.
+
 ## Modern Lord Order and Grey Lord colors
 
 Decoded the 64×93 PC34 fronts G669 and G670. Bob 1.3.1 reproduces the
@@ -471,6 +659,16 @@ material test checks that neither pair of eyes emits light. CPU and GL
 fixtures check both faces, Lord Order's blue shoulders and the Grey
 Lord's blue eyes, gold cuffs and gold hem. These are isolated front
 views. The fusion sequence was not exercised.
+
+## Modern Couatl flight and bite
+
+The [editable Couatl](assets-v2/creatures/modern3d/bob/README.md#couatl-g623g626)
+banks in G623, folds both wings back in G624 and raises them in G625.
+The live G626 bite exposes the gold belly and the recessed palate.
+The [map 4 checks](docs/dm1/modern_couatl_bite.md) cover both mirrored
+profiles and three natural bite frames. CPU and OpenGL matched all
+seven D1 creature masks. The 26 other meshes retained their geometry
+in four sampled poses.
 
 ## Modern Couatl attack colors
 
@@ -489,6 +687,20 @@ original-media views on map 1 retained their coverage, with both rear
 views unchanged byte for byte under fixed lighting. A controlled
 attack cue and active aspect for group `0x1009` from (1,18) south
 produced G616 with 4,152 source pixels across the two Mummies.
+
+## Modern Skeleton stance and equipment
+
+The [editable Skeleton](assets-v2/creatures/modern3d/bob/README.md#skeleton-g619g622)
+turns with the indexed G620 profile, stretches its stride and raises
+the shield in G622. Bob verified all 82 parts as closed in four poses.
+The focused map 9 test at (3,12) north controls group 126 and checks
+the original images, the D2/D3 selection and five D1 compositions.
+CPU and OpenGL differed by at most one silhouette pixel at 896×544.
+Overlap with the PC34 mask ranged from 41% in the rear view to 60%
+in the attack. The original mask includes a broad black floor shadow
+that the 3D renderer handles separately. The smooth skull replaces
+the former flat facet. The tests now check the exact pole in all four
+transforms and an upward-facing area of the rendered profile.
 
 ## Modern Skeleton rib cage
 
@@ -582,6 +794,21 @@ Both Modern renderers show pale claw tips in G653 and G656, with
 yellow barbs and a grey needle during the strike. Thirteen map 11
 views and controlled front and strike views at (24,19) facing north
 retained the original ownership masks on CPU and OpenGL.
+
+## Modern Animated Armour sword poses
+
+The [editable plate and swords](assets-v2/creatures/modern3d/bob/README.md#animated-armour-g643g646)
+follow the selected PC34 view. The G644 profile faces right before
+reflection. Bob 1.3.1 verified 45 closed groups in each pose. Four
+samples of each of the other 26 creatures remained byte-identical.
+
+On map 11 at (9,24) north, controlled views of group 20 matched the
+original masks at 72% intersection over union in G643, 60% in both
+G644 profiles, 67% in G645 and 69% in G646. CPU and OpenGL silhouettes
+were identical at 896×544. The focused test checks all four yellow
+guard counts and the D1, D2 and D3 graphic IDs. A separate idle
+approach composed the natural rear, mirrored profile and guard.
+The new guard and strike fit the 89-row D1 height.
 
 ## Modern Animated Armour cuirass
 
@@ -684,6 +911,21 @@ adjacent helmet and wall, the Trolin, Couatls and the first Mummy.
 Map 11 LIGHT0 and LIGHT5 and the first open door also ran under
 ordinary cellar lighting. The default game lighting is unchanged.
 
+## Modern Trolin stance and skin
+
+The [editable Trolin](assets-v2/creatures/modern3d/bob/README.md#trolin-g635g638)
+uses separate poses for the low G636 grip and raised G637 heel. The
+torso and legs have continuous contours. Bob 1.3.1 verified 35 closed
+parts in each pose. Four sampled poses of the other 26 creatures
+produced byte-identical meshes before and after the bake.
+
+On map 2 at (1,15) south, the projected Modern silhouette overlapped
+the PC34 source mask by 75% for G635, 78% for the controlled G638
+strike and 73% for the controlled G637 turn. Both G636 group profiles
+reached 68% intersection over union at D1. CPU and OpenGL material
+masks differed at most by one pixel at 896×544. The mirrored G865
+D2 profile also composed on both paths.
+
 ## Modern Trolin face and club strike
 
 The new Bob head joins the double crest, brow, eye sockets, nose
@@ -704,6 +946,17 @@ PC34 G635–G638. Ten map 2 views and a controlled front and strike
 comparison at (1,15) facing south retained the same native ownership
 masks. Only the legs changed in the two controlled views.
 
+## Modern Materializer coils and sparks
+
+The [editable Bob scene](assets-v2/creatures/modern3d/bob/README.md#materializer-g647g650)
+adapts the Zytaz spiral without modifying CSB. On map 11, group 0x1084
+at (16,22) presented G647–650 to an east-facing party at (15,22).
+Both controlled G648 profiles now show 330–332 equivalent opaque
+pixels against 323 in PC34, down from 1,197–1,230. G650 silhouette
+intersection over union improved from 27% to 67%. The CPU and OpenGL
+material masks agreed in all five D1 cases. The G649 core retained
+its previous bounds.
+
 ## Modern Materializer rear view
 
 On PC34 map 11, looking north from (30,19), group 0x1089 presents two
@@ -713,6 +966,17 @@ source bounds. Three captured G647 and G648 views stayed byte-identical
 to their respective baselines. The mesh, CPU, OpenGL and contact shadow
 tests passed. The focused render tests also cover G650 and mismatched
 receipts.
+
+## Modern Stone Golem face, club and profile
+
+The [Bob Golem](assets-v2/creatures/modern3d/bob/README.md#stone-golem-g609g612)
+faces right in G610 before mirroring. The grip drops to the waist
+and G611 lifts the trailing foot. Bob verified all 27 parts in four
+poses. The mineral transfer uses the original G609 Tripo export.
+On map 6 at (4,15) north, controlled group 113 gave five native D1
+views. Mesh overlap with the original profile rose from 53% to 72%.
+At 896×544 CPU and OpenGL differed by at most one silhouette pixel.
+The PC34 mask includes a floor shadow that Modern casts separately.
 
 ## Modern Stone Golem torso
 

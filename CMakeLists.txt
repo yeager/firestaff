@@ -16523,6 +16523,18 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_TEST_DM1_NATIVE_BOOT=1;FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1;FIRESTAFF_TEST_DM1_NORMAL_MAP8_ARRIVAL_ONLY=1"
         LABELS "dm1;dos;pc34;real-media;campaign;native;skip-safe")
+    add_test(NAME m11_dm1_pc34_native_map3_west_food_real
+        COMMAND test_m11_dm1_pc34_campaign_first_key_real)
+    set_tests_properties(m11_dm1_pc34_native_map3_west_food_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_TEST_DM1_NATIVE_BOOT=1;FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1;FIRESTAFF_TEST_DM1_NORMAL_MAP9_AFTER_REST=1;FIRESTAFF_TEST_DM1_MAP8_DOOR122_NATIVE_ROUTE=1;FIRESTAFF_TEST_DM1_NORMAL_MAP3_WEST_FOOD_ONLY=1"
+        LABELS "dm1;dos;pc34;real-media;campaign;native;skip-safe")
+    add_test(NAME m11_dm1_pc34_normal_map3_teowand_real
+        COMMAND test_m11_dm1_pc34_campaign_first_key_real)
+    set_tests_properties(m11_dm1_pc34_normal_map3_teowand_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_TEST_DM1_NATIVE_BOOT=1;FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1;FIRESTAFF_TEST_DM1_NORMAL_MAP9_AFTER_REST=1;FIRESTAFF_TEST_DM1_MAP8_DOOR122_NATIVE_ROUTE=1;FIRESTAFF_TEST_DM1_NORMAL_MAP3_TEOWAND_ONLY=1"
+        LABELS "dm1;dos;pc34;real-media;campaign;native;skip-safe")
     add_test(NAME m11_dm1_pc34_normal_map7_cheese_real
         COMMAND test_m11_dm1_pc34_campaign_first_key_real)
     set_tests_properties(m11_dm1_pc34_normal_map7_cheese_real PROPERTIES
@@ -19875,11 +19887,12 @@ if(BUILD_TESTING)
 
     add_executable(test_csb_v1_boot_profile_smoke
         tests/test_csb_v1_boot_profile_smoke.c
+        src/csb/csb_v22_floor_ornament_ordinal.c
         src/csb/csb_v1_boot.c
         src/csb/csb_v1_amiga_graphics_dat.c
         src/csb/csb_v1_fmtowns_portrait.c
         src/csb/csb_v1_fmtowns_game.c
-        src/csb/csb_v1_fmtowns_portrait.c
+        src/csb/csb_v22_floor_ornament_ordinal.c
     src/csb/csb_v1_startup_runtime_surfaces_pc34_compat.c
     src/csb/csb_v1_startup_img3_decode_pc34_compat.c
     src/csb/redmcsb_f0691_draw_compressed_img3_pc34_compat.c

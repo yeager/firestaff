@@ -12,12 +12,15 @@
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
 #include "dm1_v1_field_teleporter_effect_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
+#include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
+#include "dm1_v1_viewport_fakewall_pc34_compat.h"
 #include "dm1_v1_wall_ornament_pc34_compat.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "dm1_modern_hdri.h"
 #include "dm1_modern_backend_registry.h"
 #include "dm1_modern_scene_default.h"
 #include "dm1_modern_dynamic_scale.h"
+#include "dm1_modern_lateral_layout.h"
 #include "menu_startup_m12.h"
 #include "render_sdl_m11.h"
 
@@ -30,7 +33,7 @@ enum { SOURCE_W = 224, SOURCE_H = 136, VIEW_Y = 33,
        BASE_W = 640, BASE_H = 400 };
 
 enum { LATERAL_W=712,LATERAL_H=200,LATERAL_CENTER_X=196,
-       LATERAL_VIEW_CENTER=308, LATERAL_MAX_SCALE=4 };
+       LATERAL_VIEW_CENTER=308 };
 
 /* GROUP.C F0176:86 and DUNVIEW.C F0115:5244 identify a single
  * centred creature. No source sprite exists beyond the PC34 viewport.
@@ -96,6 +99,117 @@ static int lateral_creature(const M11_GameViewState *view,const Dm1ModernCamera 
         type,active->groupDirection&3,0,0.25f,p);
 }
 
+/* ReDMCSB DUNGEON.C F0141:1136 and G0237:79-259, DUNVIEW.C
+ * G0209:1423-1508 and F0115:4854-4863. Select the floor model from
+ * the central catalog and read the native bitmap dimensions without
+ * allocating a sprite. Only these graphic families have a reviewed
+ * world fit independent of a particular central draw rectangle. */
+static int lateral_floor_model(const M11_GameViewState *view,unsigned short thing,
+    float focal,Dm1ModernPrimitive *p)
+{
+    const struct DungeonThings_Compat *things=view->world.things;
+    int raw=dm1_v1_dungeon_get_object_subtype_pc34(things,thing);
+    if(raw<0 || THING_GET_TYPE(thing)==THING_TYPE_WEAPON)return 0;
+    unsigned graphic=dm1_item_sprite_index(THING_GET_TYPE(thing),raw);
+    unsigned type,subtype;
+    unsigned short w,h;
+    if(!dm1_modern_item_identity(things,thing,graphic,&type,&subtype) ||
+       subtype!=(unsigned)raw ||
+       !M11_AssetLoader_QuerySize(&view->assetLoader,graphic,&w,&h))return 0;
+
+    /* Use the physical body without the sprite's cast shadow. The
+     * quarter-cell anchor is already its centre, so the compensating
+     * screen offsets from dm1_modern_bind_floor_mesh do not apply. */
+    p->width=w/focal;p->height=h/focal;
+    switch(graphic){
+    case 498: /* chest */
+        if(w!=47 || h!=27)return 0;
+        break;
+    case 504: /* drumstick */
+        if(w!=32 || h!=11)return 0;
+        break;
+    case 500: /* scroll */
+        if(w!=39 || h!=8)return 0;
+        p->width=(w-7)/focal;p->height=(h-1)/focal;
+        break;
+    case 503: /* SAR and gold */
+        if(w!=10 || h!=4)return 0;
+        p->width=(w-2)/focal;
+        break;
+    case 508: /* Basinet cap and straps */
+        if(subtype!=27 || w!=32 || h!=20)return 0;
+        p->width=(w-8)/focal;
+        break;
+    case 514: /* necklace */
+        if(w!=32 || h!=9)return 0;
+        p->width=(w-1)/focal;p->height=p->width*(2.5f/31.0f);
+        break;
+    case 517: /* silver keys */
+    case 561: /* gold keys */
+        if(w!=16 || h!=(graphic==517?4:5))return 0;
+        p->height=p->width*DM1_MODERN_KEY_HEIGHT_RATIO;
+        break;
+    case 525: /* cheese */
+    case 579: /* empty flask */
+        if(graphic==525 ? w!=29 || h!=15 : w!=16 || h!=18)return 0;
+        p->width=(w-4)/focal;
+        break;
+    case 533: /* compass */
+        if(w!=16 || h!=7)return 0;
+        p->height=p->width*(2.9327929f/15.388f);
+        break;
+    case 553: /* Buckler */
+        if(subtype!=28 || w!=57 || h!=23)return 0;
+        dm1_modern_shield_size(dm1_modern_shield_icon(subtype),&p->width,&p->height);
+        break;
+    case 562: /* green magical box */
+        if(w!=15 || h!=13)return 0;
+        p->width*=13.0f/15.0f;
+        p->height=p->width*0.68f;p->width*=1.34f;
+        break;
+    case 571: /* rope */
+        if(w!=32 || h!=15)return 0;
+        p->height=p->width*(1.06151f/13.3f);
+        break;
+    default:
+        return 0;
+    }
+    if(!dm1_modern_floor_item_import_checked(type,subtype))return 0;
+    p->kind=DM1_MODERN_ITEM;p->materialId=13;
+    p->sourceItemMesh=1;p->sourceItemType=(uint8_t)type;
+    p->sourceItemSubtype=(uint8_t)subtype;
+    p->sourceItemFacing=(uint8_t)((view->world.party.direction+2)&3);
+    return 1;
+}
+
+static int lateral_pc34_pose(const M11_GameViewState *view,const Dm1ModernCamera *camera,
+    float fx,float fz)
+{
+    float heading=((view->world.party.direction&3)-1)*1.570796327f;
+    return !strcmp(view->bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e") &&
+        !M11_GameView_GetDm1FloorItemDrawCount() && !view->world.lifecycle.status.thievesEyeCount &&
+        fabsf(fx-cosf(heading))<=0.00001f && fabsf(fz-sinf(heading))<=0.00001f &&
+        camera->x==view->world.party.mapX+0.5f && camera->z==view->world.party.mapY+0.5f &&
+        fabsf(camera->fieldOfViewRadians-1.10f)<=0.00001f;
+}
+
+/* Only after lateral_floor_model has authenticated the decoded type,
+ * index and dimensions. F0512 checks the separate compact next link. */
+static int lateral_item_ends_chain(const struct DungeonThings_Compat *t,unsigned short thing)
+{
+    int i=THING_GET_INDEX(thing);
+    switch(THING_GET_TYPE(thing)){
+        case THING_TYPE_ARMOUR:return t->armours[i].next==THING_ENDOFLIST;
+        case THING_TYPE_SCROLL:return t->scrolls[i].next==THING_ENDOFLIST;
+        case THING_TYPE_POTION:return t->potions[i].next==THING_ENDOFLIST;
+        case THING_TYPE_CONTAINER:return t->containers[i].next==THING_ENDOFLIST;
+        case THING_TYPE_JUNK:return t->junks[i].next==THING_ENDOFLIST;
+        default:return 0;
+    }
+}
+
+enum { LATERAL_ITEM_OUTSIDE=2 };
+
 /* ReDMCSB DEFS.H numbers cells NW, NE, SE, SW. The side bands have
  * no F0115 screen rectangles. Use the center of the original quarter
  * square and size the reviewed mesh from its native PC34 graphic at
@@ -103,73 +217,187 @@ static int lateral_creature(const M11_GameViewState *view,const Dm1ModernCamera 
 static int lateral_mesh(const M11_GameViewState *view,const Dm1ModernCamera *camera,
     unsigned short thing,int x,int z,float fx,float fz,float focal,Dm1ModernPrimitive *p)
 {
-    static const struct {int graphic,width,height;unsigned type,subtype;} assets[]={
-        {498,47,27,THING_TYPE_CONTAINER,0}, /* Chest */
-        {533,16,7,THING_TYPE_JUNK,0},      /* Compass */
-        {571,32,15,THING_TYPE_JUNK,45},    /* Rope */
-        {562,15,13,THING_TYPE_JUNK,43},    /* Magical box */
-        {514,32,9,THING_TYPE_JUNK,2},      /* Jewel Symal */
-        {514,32,9,THING_TYPE_JUNK,3},      /* Illumulet */
-        {504,32,11,THING_TYPE_JUNK,35},     /* Drumstick */
-        {525,25,15,THING_TYPE_JUNK,32}      /* Cheese without cast shadow */
-    };
-    unsigned type,subtype;
-    float heading=((view->world.party.direction&3)-1)*1.570796327f;
-    if(strcmp(view->bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e") ||
-       M11_GameView_GetDm1FloorItemDrawCount() ||
-       view->world.lifecycle.status.thievesEyeCount ||
-       fabsf(fx-cosf(heading))>0.00001f || fabsf(fz-sinf(heading))>0.00001f ||
-       camera->x!=view->world.party.mapX+0.5f || camera->z!=view->world.party.mapY+0.5f ||
-       fabsf(camera->fieldOfViewRadians-1.10f)>0.00001f)return 0;
+    if(!lateral_pc34_pose(view,camera,fx,fz))return 0;
     if(THING_GET_TYPE(thing)==THING_TYPE_GROUP)
         return lateral_creature(view,camera,thing,x,z,fx,fz,focal,p);
-    for(unsigned i=0;i<sizeof(assets)/sizeof(assets[0]);i++){
-        if(!dm1_modern_item_identity(view->world.things,thing,assets[i].graphic,
-                                      &type,&subtype))continue;
-        if(type!=assets[i].type || subtype!=assets[i].subtype ||
-           !dm1_modern_item_import_checked(type,subtype))return 0;
-        unsigned cell=THING_GET_CELL(thing);
-        p->x=p->previousX=x+((cell==1||cell==2)?0.75f:0.25f);
-        p->z=p->previousZ=z+(cell<2?0.25f:0.75f);
-        p->width=assets[i].width/focal;p->height=assets[i].height/focal;
-        if(type==THING_TYPE_JUNK&&subtype==0u)
-            p->height=p->width*(2.9327929f/15.388f);
-        if(type==THING_TYPE_JUNK&&subtype==45u)
-            p->height=p->width*(1.06151f/13.3f);
-        if(type==THING_TYPE_JUNK&&subtype==43u){
-            float width=p->width*(13.0f/15.0f);
-            p->width=width*1.34f;p->height=width*0.68f;
-        }
-        if(type==THING_TYPE_JUNK&&(subtype==2u||subtype==3u))
-            p->height=p->width*(2.5f/31.0f);
-        p->y=p->previousY=-0.5f+p->height*0.5f;
-        float dx=p->x-camera->x,dz=p->z-camera->z;
-        float depth=dx*fx+dz*fz,radius=p->width*0.5f;
-        if(depth<1.0f)return 0;
-        float offset=focal*(dz*fx-dx*fz)/depth;
-        float center=LATERAL_VIEW_CENTER+offset;
-        /* dm1_creature_horizontal_scale fits the mesh in this circle. */
-        float extent=(focal+fabsf(offset))*radius/(depth-radius);
-        if(center+extent>=LATERAL_CENTER_X &&
-           center-extent<=LATERAL_CENTER_X+320)return 0;
-        p->kind=DM1_MODERN_ITEM;p->materialId=13;
-        p->sourceItemMesh=1;p->sourceItemType=(uint8_t)type;
-        p->sourceItemSubtype=(uint8_t)subtype;
-        p->sourceItemFacing=(uint8_t)((view->world.party.direction+2)&3);
-        return 1;
+    if(!lateral_floor_model(view,thing,focal,p))return 0;
+    unsigned cell=THING_GET_CELL(thing);
+    p->x=p->previousX=x+((cell==1||cell==2)?0.75f:0.25f);
+    p->z=p->previousZ=z+(cell<2?0.25f:0.75f);
+    p->y=p->previousY=-0.5f+p->height*0.5f;
+    float dx=p->x-camera->x,dz=p->z-camera->z;
+    float depth=dx*fx+dz*fz,radius=p->width*0.5f;
+    float side=dz*fx-dx*fz;
+    if(depth<1.0f){
+        /* The ray can cross an item's square without reaching its quarter.
+         * dm1_creature_horizontal_scale encloses every untilted vertex
+         * in this circle. Require it entirely behind the camera or beyond
+         * the full side plane, including one base pixel for filtering.
+         * Lateral scenes have no primitive contact shadows. */
+        float edge=(side<0?LATERAL_VIEW_CENTER:LATERAL_W-LATERAL_VIEW_CENTER)+1.0f;
+        float bound=radius+0.0001f;
+        if(p->sourceItemDisplayTilt || !(depth+bound<0.0f ||
+           (depth-bound>0.05f && fabsf(side)*focal-depth*edge>bound*hypotf(focal,edge))) ||
+           !lateral_item_ends_chain(view->world.things,thing))return 0;
+        *p=(Dm1ModernPrimitive){0};
+        return LATERAL_ITEM_OUTSIDE;
     }
-    return 0;
+    float offset=focal*side/depth;
+    float center=LATERAL_VIEW_CENTER+offset;
+    /* dm1_creature_horizontal_scale fits the mesh in this circle. */
+    float extent=(focal+fabsf(offset))*radius/(depth-radius);
+    if(center+extent>=LATERAL_CENTER_X &&
+       center-extent<=LATERAL_CENTER_X+320)return 0;
+    return 1;
 }
 
-/* Walk every side ray. Accept at most one independently reviewed Thing
- * in an ordinary corridor. All other Things and special terrain block
- * the pass, even if an earlier ray already found a supported mesh. */
+typedef struct LateralSensor {
+    int x,z;
+    unsigned short thing;
+} LateralSensor;
+
+static const struct DungeonSensor_Compat *lateral_sensor(const M11_GameViewState *view,
+    unsigned short thing)
+{
+    const struct DungeonThings_Compat *things=view->world.things;
+    unsigned index=THING_GET_INDEX(thing);
+    if(THING_GET_TYPE(thing)!=THING_TYPE_SENSOR ||
+       strcmp(view->bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e") ||
+       view->world.lifecycle.status.thievesEyeCount ||
+       !things->sensors || !things->rawThingData[THING_TYPE_SENSOR] ||
+       things->sensorCount<=0 || things->thingCounts[THING_TYPE_SENSOR]<=0 ||
+       index>=(unsigned)things->sensorCount || index>=(unsigned)things->thingCounts[THING_TYPE_SENSOR])
+        return NULL;
+    const struct DungeonSensor_Compat *sensor=&things->sensors[index];
+    const unsigned char *raw=things->rawThingData[THING_TYPE_SENSOR]+
+        s_thingDataByteCount[THING_TYPE_SENSOR]*index;
+    if((raw[2]&0x7fu)!=sensor->sensorType || (raw[5]>>4)!=sensor->ornamentOrdinal ||
+       sensor->next!=F0512_DUNGEON_GetThingNext_Compat(things,thing))return NULL;
+    return sensor;
+}
+
+/* F0172:2716-2719 can mark corridors, closed pits and teleporters. */
+static int lateral_no_footprints(const M11_GameViewState *view,int x,int z,
+    unsigned char square)
+{
+    int first=view->world.magic.firstScentIndex,last=view->world.magic.lastScentIndex;
+    const DM1_V1_NeedsScentListPc34Compat *scents=&view->championScents;
+    return scents->count<=DM1_V1_NEEDS_SCENT_CAPACITY &&
+        first>=0 && first<=last && last<=scents->count &&
+        !dm1_v1_floor_footprints_visible_pc34(scents,view->world.party.mapIndex,
+                                              x,z,square,first,last);
+}
+
+/* PC34 DUNGEON.C F0172:2684-2689 shows a corridor unless both
+ * teleporter flags are set. T0172029 skips random floor decorations.
+ * A following sensor, item or group can still add a visible writer. */
+static int lateral_bare_teleporter(const M11_GameViewState *view,unsigned short thing,
+    int x,int z,unsigned char square)
+{
+    const struct DungeonThings_Compat *things=view->world.things;
+    int index=THING_GET_INDEX(thing);
+    if(!(square&DUNGEON_SQUARE_MASK_THING_LIST) || (square&3u) ||
+       !(square&(DM1_FIELD_TELEPORTER_VISIBLE_MASK_PC34|DM1_FIELD_TELEPORTER_OPEN_MASK_PC34)) ||
+       dm1_v1_field_square_is_visible_open_pc34(square) ||
+       THING_GET_TYPE(thing)!=THING_TYPE_TELEPORTER ||
+       !things->teleporters || index>=things->teleporterCount ||
+       !things->rawThingData[THING_TYPE_TELEPORTER] || index>=things->thingCounts[THING_TYPE_TELEPORTER] ||
+       things->teleporters[index].next!=THING_ENDOFLIST ||
+       F0512_DUNGEON_GetThingNext_Compat(things,thing)!=THING_ENDOFLIST)return 0;
+    return lateral_no_footprints(view,x,z,square);
+}
+
+/* PC34 DUNGEON.C F0172:2665-2682 walks through sensors before F0115.
+ * Only accept an unmarked C003 party sensor or C006 group generator.
+ * TIMELINE.C F0245:964-974 can add a GROUP. Reject any such successor
+ * even if the cached image and the first sensor are unchanged. */
+static int lateral_unmarked_sensors(const M11_GameViewState *view,unsigned short thing,
+    int x,int z,unsigned char square,LateralSensor seen[3],int *count)
+{
+    /* Multiple rays can revisit the same chain in one visibility walk. */
+    for(int i=0;i<*count;i++)
+        if(seen[i].x==x && seen[i].z==z)return seen[i].thing==thing;
+    /* Map 12 has three C003 records on one plate. Keep the two-record
+     * bound for separate squares and any C006 generator. */
+    int singlePlate=!*count;
+    while(thing!=THING_ENDOFLIST){
+        if(*count>=3)return 0;
+        for(int i=0;i<*count;i++)
+            if(THING_GET_INDEX(seen[i].thing)==THING_GET_INDEX(thing))return 0;
+        const struct DungeonSensor_Compat *sensor=lateral_sensor(view,thing);
+        if(!sensor || (sensor->sensorType!=3 && sensor->sensorType!=6) || sensor->ornamentOrdinal)
+            return 0;
+        if(sensor->sensorType!=3)singlePlate=0;
+        if(*count==2 && !singlePlate)return 0;
+        seen[(*count)++]=(LateralSensor){x,z,thing};
+        thing=sensor->next;
+    }
+    /* Ordinal zero suppresses even a random floor mark. F0108:3959-3962
+     * has no bitmap unless F0172:2716-2719 added visible footprints. */
+    return lateral_no_footprints(view,x,z,square);
+}
+
+/* F0172:2665-2682 skips C002 in corridors. The Hall's invisible
+ * champion records do not draw a floor ornament. F0245:949-959 can
+ * change visibility, so check both representations before reuse. */
+static int lateral_mirror_record(const M11_GameViewState *view,unsigned short thing)
+{
+    const struct DungeonThings_Compat *t=view->world.things;
+    int i=THING_GET_INDEX(thing);
+    if(view->world.party.mapIndex || THING_GET_CELL(thing) ||
+       !view->mirrorCatalogAvailable || view->mirrorCatalog.count<1 ||
+       view->mirrorCatalog.count>CHAMPION_MIRROR_CATALOG_MAX ||
+       !t->textStrings || !t->rawThingData[THING_TYPE_TEXTSTRING] || !t->textData ||
+       i>=t->textStringCount || i>=t->thingCounts[THING_TYPE_TEXTSTRING])return 0;
+    const struct DungeonTextString_Compat *record=&t->textStrings[i];
+    const unsigned char *raw=t->rawThingData[THING_TYPE_TEXTSTRING]+
+        i*s_thingDataByteCount[THING_TYPE_TEXTSTRING];
+    return !record->visible && !(raw[2]&1) && record->next==THING_ENDOFLIST &&
+        F0512_DUNGEON_GetThingNext_Compat(t,thing)==THING_ENDOFLIST &&
+        record->textDataWordOffset==((raw[2]|(raw[3]<<8))>>3) &&
+        record->textDataWordOffset<t->textDataWordCount &&
+        F0676_CHAMPION_MirrorCatalogGetOrdinalForTextStringIndex_Compat(&view->mirrorCatalog,i)>=0;
+}
+
+/* F0172:2568-2621 assigns a wall fitting to THING_GET_CELL only.
+ * Require the camera behind that face's plane, so no ray can see it,
+ * even at the corner of the adjacent face or at a different scale. */
+static int lateral_hidden_fitting(const M11_GameViewState *view,const Dm1ModernCamera *camera,
+    unsigned short thing,int x,int z,unsigned char square,unsigned wallOrnaments)
+{
+    /* Plain wall with a Thing list and no random ornaments on any face. */
+    if(square!=DUNGEON_SQUARE_MASK_THING_LIST)return 0;
+    const struct DungeonSensor_Compat *sensor=lateral_sensor(view,thing);
+    if(!sensor || (sensor->sensorType!=1 && sensor->sensorType!=4 && sensor->sensorType!=127) ||
+       !sensor->ornamentOrdinal || sensor->ornamentOrdinal>wallOrnaments ||
+       sensor->next!=THING_ENDOFLIST)return 0;
+    switch(THING_GET_CELL(thing)){
+        case 0:return camera->z>z;
+        case 1:return camera->x<x+1;
+        case 2:return camera->z<z+1;
+        default:return camera->x>x;
+    }
+}
+
+/* Walk every side ray. Accept one reviewed mesh placement, one hidden
+ * wall fitting, one closed fake wall, unmarked floor sensors,
+ * invisible Hall records or bare terrain (two teleporters or four
+ * closed pits). A hidden fitting, closed fake wall or single bare
+ * cover may share the view with one independently checked plate. */
 static int lateral_source_visible_at(const M11_GameViewState *view,
     const Dm1ModernCamera *camera,int scale,Dm1ModernPrimitive *mesh,
-    const Dm1ModernScene *scene)
+    const Dm1ModernScene *scene,const M11_Dm1LateralTarget *target)
 {
     unsigned short found=THING_NONE;
-    int meshX=0,meshZ=0,wallMismatch=0;
+    int meshX=0,meshZ=0,wallMismatch=0,fakeWall=-1;
+    int portals[2]={-1,-1};
+    int pits[4],pitCount=0;
+    struct { int square; unsigned short thing; } records[4];
+    int recordCount=0;
+    unsigned short firstPortal=THING_NONE;
+    LateralSensor sensors[3];
+    int sensorCount=0;
+    LateralSensor fitting={0,0,THING_NONE};
     if(!view||!camera)return 0;
     const struct DungeonDatState_Compat *d=view->world.dungeon;
     const struct DungeonThings_Compat *things=view->world.things;
@@ -187,6 +415,16 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
        camera->fieldOfViewRadians<=0.1f||camera->fieldOfViewRadians>=3.0f)return 0;
     float fx=cosf(camera->yawRadians),fz=sinf(camera->yawRadians);
     float focal=SOURCE_W/(2.0f*tanf(camera->fieldOfViewRadians*0.5f));
+    int first=0,end=LATERAL_W*scale;
+    if(target && lateral_pc34_pose(view,camera,fx,fz)){
+        Dm1LateralLayout layout;
+        if(!dm1_modern_lateral_layout(target->dw,target->dh,target->x,target->y,
+              target->w,target->h,LATERAL_W*scale,LATERAL_H*scale,LATERAL_CENTER_X*scale,
+              (LATERAL_CENTER_X+320)*scale,&layout))return 0;
+        /* Round outwards and keep the neighbour for SDL linear filtering. */
+        first=(int)floorf(layout.source[0].x)-1;
+        end=(int)ceilf(layout.source[1].x+layout.source[1].w)+1;
+    }
     for(int px=0;px<LATERAL_W*scale;px++){
         if(px>=LATERAL_CENTER_X*scale && px<(LATERAL_CENTER_X+320)*scale)continue;
         float slope=(((float)px+0.5f)/(float)scale-LATERAL_VIEW_CENTER)/focal;
@@ -199,16 +437,113 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
         float edgeZ=(sz>0?z+1.0f-camera->z:camera->z-z)*deltaZ;
         for(int step=0;step<2*DM1_MODERN_GRID_SIZE+2;step++){
             if(x<0||z<0||x>=map->width||z>=map->height)break;
-            unsigned element=(tiles[x*map->height+z]&DUNGEON_SQUARE_MASK_TYPE)>>5;
+            int index=x*map->height+z;
+            unsigned char square=tiles[index];
+            unsigned element=(square&DUNGEON_SQUARE_MASK_TYPE)>>5;
+            if(element==DUNGEON_ELEMENT_FAKEWALL){
+                /* PC34 DUNGEON.C F0172:2651-2664 jumps to line 2566
+                 * after the random ornament selection. Even an imaginary
+                 * wall draws as solid stone when seen from outside. */
+                if(fakeWall<0){
+                    if(!step || portals[0]>=0 || (square&(DUNGEON_SQUARE_MASK_THING_LIST|2u)) ||
+                       !DM1_V1_Viewport_SquareIsWallLikePc34Compat(square) ||
+                       !lateral_pc34_pose(view,camera,fx,fz))return 0;
+                    fakeWall=index;
+                }else if(fakeWall!=index)return 0;
+                element=DUNGEON_ELEMENT_WALL;
+            }
+            unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(d,things,mapIndex,x,z);
+            /* DEFS.H:1025-1029, open pit or either stairs orientation.
+             * The side renderer selects pits and stairs per floor ray.
+             * Only a bare tile wholly outside the padded crop may skip
+             * the terrain gate. Continue the full walk for every Thing,
+             * including meshes projecting across a crop boundary. */
+            if((px<first || px>=end) && (square==0x48 || (square&0xf3u)==0x60) &&
+               (thing==THING_NONE || thing==THING_ENDOFLIST) && scene &&
+               scene->sourceClass[z][x]==element && !scene->solid[z][x])
+                element=DUNGEON_ELEMENT_CORRIDOR;
+            if(element==DUNGEON_ELEMENT_PIT){
+                /* PC34 DUNGEON.C F0172:2628-2650 treats closed pits as
+                 * corridors without random marks. DUNVIEW.C F0112:4341-4370
+                 * can still draw a ceiling hole. Check once per square. */
+                int i=0;
+                while(i<pitCount && pits[i]!=index)i++;
+                if(i==pitCount){
+                    if(pitCount>=4 || (square!=0x40 && square!=0x44) ||
+                       (thing!=THING_NONE && thing!=THING_ENDOFLIST) ||
+                       (scene && scene->sourceClass[z][x]!=1) ||
+                       !lateral_pc34_pose(view,camera,fx,fz) ||
+                       !lateral_no_footprints(view,x,z,square) ||
+                       M11_GameView_Dm1CeilingPitAt(view,x,z)!=0)return 0;
+                    pits[pitCount++]=index;
+                }
+                element=DUNGEON_ELEMENT_CORRIDOR;
+            }
+            if(element==DUNGEON_ELEMENT_TELEPORTER){
+                /* F0172:2684-2689 resolves each square independently.
+                 * The measured pairs have distinct open, invisible
+                 * teleporters. A closed teleporter still stands alone. */
+                if(index!=portals[0] && index!=portals[1]){
+                    if(!step || fakeWall>=0 || portals[1]>=0 ||
+                       !lateral_pc34_pose(view,camera,fx,fz) ||
+                       !lateral_bare_teleporter(view,thing,x,z,square))return 0;
+                    if(portals[0]<0){
+                        portals[0]=index;firstPortal=thing;
+                    }else{
+                        if(!(square&DM1_FIELD_TELEPORTER_OPEN_MASK_PC34) ||
+                           tiles[portals[0]]!=square ||
+                           THING_GET_INDEX(thing)==THING_GET_INDEX(firstPortal))return 0;
+                        portals[1]=index;
+                    }
+                }
+                element=DUNGEON_ELEMENT_CORRIDOR;
+                thing=THING_ENDOFLIST;
+            }
             if(element!=DUNGEON_ELEMENT_WALL&&element!=DUNGEON_ELEMENT_CORRIDOR)return 0;
             if(scene && !!scene->solid[z][x]!=(element==DUNGEON_ELEMENT_WALL))wallMismatch=1;
-            unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(d,things,mapIndex,x,z);
             if(thing!=THING_NONE&&thing!=THING_ENDOFLIST){
-                if(found==THING_NONE){
-                    if(element!=DUNGEON_ELEMENT_CORRIDOR ||
-                       !lateral_mesh(view,camera,thing,x,z,fx,fz,focal,mesh) ||
-                       F0512_DUNGEON_GetThingNext_Compat(things,thing)!=THING_ENDOFLIST)
-                        return 0;
+                if(element==DUNGEON_ELEMENT_WALL){
+                    if(fitting.thing==THING_NONE){
+                        if(!step || found!=THING_NONE ||
+                           !lateral_hidden_fitting(view,camera,thing,x,z,tiles[x*map->height+z],
+                                                   map->wallOrnamentCount))return 0;
+                        fitting=(LateralSensor){x,z,thing};
+                    }else if(fitting.thing!=thing || fitting.x!=x || fitting.z!=z)return 0;
+                    break;
+                }
+                if(THING_GET_TYPE(thing)==THING_TYPE_TEXTSTRING){
+                    int i=0;
+                    while(i<recordCount && records[i].square!=index){
+                        if(records[i].thing==thing)return 0;
+                        i++;
+                    }
+                    if(i==recordCount){
+                        if(recordCount>=4 || square!=0x30 ||
+                           (scene && scene->sourceClass[z][x]!=1) ||
+                           !lateral_pc34_pose(view,camera,fx,fz) ||
+                           !lateral_mirror_record(view,thing) ||
+                           !lateral_no_footprints(view,x,z,square))return 0;
+                        records[i].square=index;records[i].thing=thing;recordCount++;
+                    }else if(records[i].thing!=thing)return 0;
+                }else if(THING_GET_TYPE(thing)==THING_TYPE_SENSOR){
+                    if(found!=THING_NONE || !lateral_unmarked_sensors(view,thing,x,z,
+                        tiles[x*map->height+z],sensors,&sensorCount))return 0;
+                }else if(found==THING_NONE){
+                    if(sensorCount || fitting.thing!=THING_NONE ||
+                       F0512_DUNGEON_GetThingNext_Compat(things,thing)!=THING_ENDOFLIST)return 0;
+                    int result=lateral_mesh(view,camera,thing,x,z,fx,fz,focal,mesh);
+                    if(!result)return 0;
+                    if(result==LATERAL_ITEM_OUTSIDE){
+                        int mx,mz,elementType,ordinal;
+                        float dx=x-view->world.party.mapX,dz=z-view->world.party.mapY;
+                        int forward=(int)lroundf(dx*fx+dz*fz),side=(int)lroundf(dz*fx-dx*fz);
+                        if((square!=0x30 && square!=0x38) ||
+                           (scene && scene->sourceClass[z][x]!=1) ||
+                           !lateral_no_footprints(view,x,z,square) ||
+                           !M11_GameView_ProbeViewportRenderMetadata(view,forward,side,
+                               &mx,&mz,&elementType,NULL,NULL,NULL,&ordinal) ||
+                           mx!=x || mz!=z || elementType!=DUNGEON_ELEMENT_CORRIDOR || ordinal)return 0;
+                    }
                     found=thing;meshX=x;meshZ=z;
                 }else if(found!=thing || meshX!=x || meshZ!=z)return 0;
             }
@@ -218,22 +553,61 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
             if(step==2*DM1_MODERN_GRID_SIZE+1)return 0;
         }
     }
-    return !mesh->sourceCreatureMesh || !wallMismatch;
+    if(recordCount)return !wallMismatch && fitting.thing==THING_NONE && !sensorCount &&
+        found==THING_NONE && !pitCount && fakeWall<0 && portals[0]<0;
+    if(fitting.thing!=THING_NONE && sensorCount){
+        /* F0172 checks the decorated wall face and the adjacent floor
+         * independently. Both chains must end after their first sensor. */
+        const LateralSensor *plate=sensors;
+        if(sensorCount!=1 || pitCount || fakeWall>=0 || portals[0]>=0 ||
+           wallMismatch || found!=THING_NONE || !lateral_pc34_pose(view,camera,fx,fz) ||
+           (scene && (scene->sourceClass[fitting.z][fitting.x]!=0 ||
+                      scene->sourceClass[plate->z][plate->x]!=1)))return 0;
+        int wallType=things->sensors[THING_GET_INDEX(fitting.thing)].sensorType;
+        int floorType=things->sensors[THING_GET_INDEX(plate->thing)].sensorType;
+        return (wallType==1 && floorType==3) || (wallType==4 && floorType==6);
+    }
+    if(pitCount && (fakeWall>=0 || portals[0]>=0))return 0;
+    if(pitCount && sensorCount){
+        /* PC34 F0172 resolves the cover and the unmarked corridor
+         * independently. Map 7 has one bare 0x40 cover beside a C003
+         * party plate or C006 generator. Recheck both on every frame. */
+        const LateralSensor *plate=sensors;
+        if(pitCount!=1 || tiles[pits[0]]!=0x40 || sensorCount!=1 ||
+           (scene && scene->sourceClass[plate->z][plate->x]!=1))return 0;
+        return !wallMismatch && fitting.thing==THING_NONE && found==THING_NONE;
+    }
+    if(fakeWall>=0 && sensorCount){
+        /* PC34 DUNGEON.C F0172:2651-2682 resolves each square separately.
+         * Require one unmarked plate with a single C003/C006 or a C003
+         * pair. A live trigger can open the wall or add a new Thing. */
+        const LateralSensor *plate=sensors;
+        if(sensorCount>2 || (sensorCount==2 &&
+           (sensors[1].x!=plate->x || sensors[1].z!=plate->z ||
+            things->sensors[THING_GET_INDEX(plate->thing)].sensorType!=3 ||
+            things->sensors[THING_GET_INDEX(sensors[1].thing)].sensorType!=3)))return 0;
+        if(scene && (scene->sourceClass[plate->z][plate->x]!=1 ||
+           scene->sourceClass[fakeWall%map->height][fakeWall/map->height]!=0))return 0;
+        return !wallMismatch && fitting.thing==THING_NONE && found==THING_NONE;
+    }
+    if(pitCount || fakeWall>=0 || portals[0]>=0)
+        return !wallMismatch && fitting.thing==THING_NONE && !sensorCount && found==THING_NONE;
+    return !wallMismatch || (fitting.thing==THING_NONE && !sensorCount && found==THING_NONE &&
+        !mesh->sourceCreatureMesh && !mesh->sourceItemMesh);
 }
 
 int M11_Dm1ModernLateralSourceVisible(const M11_GameViewState *view,
                                      const Dm1ModernCamera *camera)
 {
     Dm1ModernPrimitive mesh[2]={0};
-    return lateral_source_visible_at(view,camera,1,mesh,NULL);
+    return lateral_source_visible_at(view,camera,1,mesh,NULL,NULL);
 }
 
 int M11_Dm1ModernLateralScaleForHeight(int height)
 {
-    if(height<=LATERAL_H)return 1;
-    if(height<=LATERAL_H*2)return 2;
-    if(height<=LATERAL_H*3)return 3;
-    return LATERAL_MAX_SCALE;
+    for(int scale=1;scale<DM1_LATERAL_GPU_MAX_SCALE;scale++)
+        if(height<=LATERAL_H*scale)return scale;
+    return DM1_LATERAL_GPU_MAX_SCALE;
 }
 
 static uint64_t lateral_hash(uint64_t hash,const void *data,size_t size)
@@ -243,9 +617,33 @@ static uint64_t lateral_hash(uint64_t hash,const void *data,size_t size)
     return hash;
 }
 
-int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
-    const Dm1ModernScene *scene,const Dm1ModernCamera *camera,float exposure)
+static uint64_t lateral_mesh_hash(uint64_t hash,const Dm1ModernPrimitive *mesh,
+    int *count)
 {
+    int meshCount=mesh[1].sourceCreatureMesh?2:(mesh[0].sourceItemMesh || mesh[0].sourceCreatureMesh);
+    hash=lateral_hash(hash,&meshCount,sizeof(meshCount));
+    for(int i=0;i<meshCount;i++){
+        hash=lateral_hash(hash,&mesh[i].x,sizeof(mesh[i].x));
+        hash=lateral_hash(hash,&mesh[i].z,sizeof(mesh[i].z));
+        hash=lateral_hash(hash,&mesh[i].sourceCreatureMesh,sizeof(mesh[i].sourceCreatureMesh));
+        hash=lateral_hash(hash,&mesh[i].sourceCreatureType,sizeof(mesh[i].sourceCreatureType));
+        hash=lateral_hash(hash,&mesh[i].sourceCreatureFacing,sizeof(mesh[i].sourceCreatureFacing));
+        hash=lateral_hash(hash,&mesh[i].creaturePhase,sizeof(mesh[i].creaturePhase));
+        hash=lateral_hash(hash,&mesh[i].sourceItemType,sizeof(mesh[i].sourceItemType));
+        hash=lateral_hash(hash,&mesh[i].sourceItemSubtype,sizeof(mesh[i].sourceItemSubtype));
+    }
+    *count=meshCount;
+    return hash;
+}
+
+/* A negative result means the source view itself is unsupported. Never
+ * hide a rejected side ray by sampling it again at lower resolution. */
+static int lateral_queue_at(const M11_GameViewState *view,
+    const Dm1ModernScene *scene,const Dm1ModernCamera *camera,float exposure,
+    int *limit,int gpuRequested,const M11_Dm1LateralTarget *drawable)
+{
+    static Dm1ModernLateralScale timing;
+    int scale=*limit;
     static Dm1ModernScene workspace;
     static float *storage;
     static uint16_t *ids;
@@ -254,21 +652,8 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
     static uint64_t cached;
     static int valid;
     Dm1ModernCamera side;
-    int ww,wh,dw,dh;
-    if(!M11_Render_Dm1LateralRequested()||!view||!scene||!camera||
-       view->presentationMode!=M12_PRESENTATION_V22_MODERN||
-       strcmp(view->sourceId,"dm1")||
-       !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh))return 0;
-    int scale=M11_Dm1ModernLateralScaleForHeight(dh);
     Dm1ModernPrimitive mesh[2]={0};
-    if(!lateral_source_visible_at(view,camera,scale,mesh,scene))return 0;
-    int width=LATERAL_W*scale,height=LATERAL_H*scale;
-    size_t pixels=(size_t)width*(size_t)height;
-    if(pixels>rgbaPixels){
-        uint8_t *next=(uint8_t *)realloc(rgba,pixels*4u);
-        if(!next)return 0;
-        rgba=next;rgbaPixels=pixels;valid=0;
-    }
+    if(!lateral_source_visible_at(view,camera,scale,mesh,scene,drawable))return -1;
     uint64_t hash=UINT64_C(1469598103934665603);
 #define HASH_FIELD(field) hash=lateral_hash(hash,&scene->field,sizeof(scene->field))
     HASH_FIELD(solid);HASH_FIELD(materialId);HASH_FIELD(sourceClass);
@@ -287,22 +672,33 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
     hash=lateral_hash(hash,&camera->yawRadians,sizeof(camera->yawRadians));
     hash=lateral_hash(hash,&camera->fieldOfViewRadians,sizeof(camera->fieldOfViewRadians));
     hash=lateral_hash(hash,&exposure,sizeof(exposure));
+    int meshCount;
+    uint64_t base=hash;
+    hash=lateral_mesh_hash(base,mesh,&meshCount);
+    int adaptive=scale>DM1_LATERAL_CPU_MAX_SCALE && gpuRequested &&
+        dm1_modern_source_feature_requested(view->presentationMode,
+            getenv("FIRESTAFF_DM1_MODERN_DYNAMIC_SCALE"),NULL);
+    if(adaptive){
+        int target=dm1_modern_lateral_begin(&timing,scale,hash,SDL_GetTicks());
+        if(target!=scale){
+            /* Validate both grids. A reduced sample may see a different
+             * Thing or an unsupported tile through a narrow opening. */
+            Dm1ModernPrimitive reduced[2]={0};
+            int count;
+            if(!lateral_source_visible_at(view,camera,target,reduced,scene,drawable) ||
+               lateral_mesh_hash(base,reduced,&count)!=hash || count!=meshCount)return -1;
+            scale=target;
+        }
+    }else timing=(Dm1ModernLateralScale){0};
     hash=lateral_hash(hash,&scale,sizeof(scale));
-    int meshCount=mesh[1].sourceCreatureMesh?2:(mesh[0].sourceItemMesh || mesh[0].sourceCreatureMesh);
-    hash=lateral_hash(hash,&meshCount,sizeof(meshCount));
-    for(int i=0;i<meshCount;i++){
-        hash=lateral_hash(hash,&mesh[i].x,sizeof(mesh[i].x));
-        hash=lateral_hash(hash,&mesh[i].z,sizeof(mesh[i].z));
-        hash=lateral_hash(hash,&mesh[i].sourceCreatureMesh,sizeof(mesh[i].sourceCreatureMesh));
-        hash=lateral_hash(hash,&mesh[i].sourceCreatureType,sizeof(mesh[i].sourceCreatureType));
-        hash=lateral_hash(hash,&mesh[i].sourceCreatureFacing,sizeof(mesh[i].sourceCreatureFacing));
-        hash=lateral_hash(hash,&mesh[i].creaturePhase,sizeof(mesh[i].creaturePhase));
-        hash=lateral_hash(hash,&mesh[i].sourceItemType,sizeof(mesh[i].sourceItemType));
-        hash=lateral_hash(hash,&mesh[i].sourceItemSubtype,sizeof(mesh[i].sourceItemSubtype));
-    }
-    int gpuRequested=dm1_modern_gpu_requested(view->presentationMode,
-        getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU"));
     hash=lateral_hash(hash,&gpuRequested,sizeof(gpuRequested));
+    int width=LATERAL_W*scale,height=LATERAL_H*scale;
+    size_t pixels=(size_t)width*(size_t)height;
+    if(pixels>rgbaPixels){
+        uint8_t *next=(uint8_t *)realloc(rgba,pixels*4u);
+        if(!next){*limit=scale;return 0;}
+        rgba=next;rgbaPixels=pixels;valid=0;
+    }
     if(!valid||hash!=cached){
         side=*camera;
         side.previousX=side.x;side.previousZ=side.z;
@@ -314,14 +710,19 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
         valid=0;
         Dm1ModernCamera wide;
         if(!dm1_modern_scene_prepare_lateral(scene,&side,width,
-            LATERAL_CENTER_X*scale,SOURCE_W*scale,&workspace,&wide))return 0;
+            LATERAL_CENTER_X*scale,SOURCE_W*scale,&workspace,&wide))return -1;
         for(int i=0;i<meshCount;i++)
-            if(!dm1_modern_scene_add_primitive(&workspace,&mesh[i]))return 0;
+            if(!dm1_modern_scene_add_primitive(&workspace,&mesh[i]))return -1;
         uint64_t revision=lateral_hash(UINT64_C(1469598103934665603),
                                        scene->materials,sizeof(scene->materials));
         revision=lateral_hash(revision,&scene->environment,sizeof(scene->environment));
+        Uint64 start=adaptive?SDL_GetTicksNS():0;
         int gpu=gpuRequested && dm1_modern_backend_lateral(&workspace,&wide,revision,width,height,rgba,exposure);
+        if(gpu && adaptive)
+            dm1_modern_lateral_record(&timing,(SDL_GetTicksNS()-start)*1e-6);
         if(!gpu){
+            *limit=scale;
+            if(scale>DM1_LATERAL_CPU_MAX_SCALE)goto smaller;
             if(pixels>storagePixels){
                 float *next=(float *)malloc(pixels*9u*sizeof(float));
                 uint16_t *nextIds=(uint16_t *)malloc(pixels*sizeof(*ids));
@@ -343,8 +744,45 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
         }
         cached=hash;valid=1;
     }
-    return M11_Render_QueueDm1LateralRGBA(rgba,width,height,
-                                         LATERAL_CENTER_X*scale,320*scale,hash);
+    if(M11_Render_QueueDm1LateralForTarget(rgba,width,height,
+                                    LATERAL_CENTER_X*scale,320*scale,hash,drawable))return 1;
+smaller:
+    *limit=scale;
+    if(scale>DM1_LATERAL_CPU_MAX_SCALE){
+        free(rgba);rgba=NULL;rgbaPixels=0;valid=0;
+    }
+    return 0;
+}
+
+int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
+    const Dm1ModernScene *scene,const Dm1ModernCamera *camera,float exposure)
+{
+    static int requestedScale,workingScale;
+    int ww,wh,dw,dh;
+    M11_Render_ClearDm1Lateral();
+    if(!M11_Render_Dm1LateralRequested()||!view||!scene||!camera||
+       view->presentationMode!=M12_PRESENTATION_V22_MODERN||
+       strcmp(view->sourceId,"dm1")||
+       !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh))return 0;
+    M11_Dm1LateralTarget bounds={dw,dh,0,0,0,0};
+    const M11_Dm1LateralTarget *drawable=NULL;
+    if((int64_t)dw*9<(int64_t)dh*32 &&
+       M11_Render_GetPresentRect(&bounds.x,&bounds.y,&bounds.w,&bounds.h)==M11_RENDER_OK)
+        drawable=&bounds;
+    int scale=M11_Dm1ModernLateralScaleForHeight(dh);
+    int gpuRequested=dm1_modern_gpu_requested(view->presentationMode,
+        getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU"));
+    gpuRequested=gpuRequested && dm1_modern_backend_can_render_lateral();
+    if(!gpuRequested && scale>DM1_LATERAL_CPU_MAX_SCALE)
+        scale=DM1_LATERAL_CPU_MAX_SCALE;
+    /* Remember the reduced target across camera changes. Reconsider
+     * only when resizing or switching between CPU and GPU targets. */
+    if(requestedScale!=scale)requestedScale=workingScale=scale;
+    for(;;){
+        int result=lateral_queue_at(view,scene,camera,exposure,&workingScale,gpuRequested,drawable);
+        if(result || workingScale<=DM1_LATERAL_CPU_MAX_SCALE)return result>0;
+        workingScale=dm1_modern_lateral_lower(workingScale);
+    }
 }
 
 int M11_Dm1ModernProgressiveScaleForSize(int width,int height)
@@ -1407,7 +1845,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                 (draw.sourceMapY-view->world.party.mapY)*dy[direction];
         if(!found || forward<1 || forward>5) goto fail;
         const struct CreatureAIState_Compat *single=(draw.creatureType==21 || draw.creatureType==14 ||
-                                                     draw.creatureType==13)?
+                                                     draw.creatureType==13 || draw.creatureType==24)?
             m11_dm1_pc34_single_active(view,draw.groupThing,draw.sourceMapIndex,
                                      draw.sourceMapX,draw.sourceMapY):NULL;
         int singleFacing=single?m11_dm1_pc34_single_facing(single,&draw,direction):-1;
@@ -1617,7 +2055,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             primitive.previousY = primitive.y += 0.5f * shadow;
         }
         if (draw.creatureType == 19)
-            dm1_modern_fit_materializer_rear(&primitive,direction,draw.depthIndex,
+            dm1_modern_fit_materializer(&primitive,direction,draw.depthIndex,
                 draw.graphicsId,draw.mirrored,(int)width,(int)height);
         if (draw.creatureType == 20)
             dm1_modern_fit_water_elemental(&primitive, (float)forward);
@@ -1626,6 +2064,21 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         primitive.creatureDrawSequence=draw.drawSequence;
         primitive.creaturePhase=(float)(view->world.gameTick%4096u)*0.22f+
             (float)(draw.groupThing&15u)*0.37f+(float)draw.creatureOrdinal;
+        if(draw.creatureType==5){
+            /* G0219:1632, F0115:5321–5331. Both G600 and G602 show
+             * the blue fork on the left. Reflect the rear and the
+             * reversed G601 profile with all six foot contacts.
+             * Offset the nearer feet in D1. Retain the ACTIVE lunge
+             * below, since G600 is also the attack frame. */
+            int g=draw.graphicsId;
+            primitive.sourceOituProfileMirror=(uint8_t)(draw.mirrored ||
+                g==602 || g==796 || g==797);
+            if(!draw.depthIndex){
+                float row=primitive.height/49.0f;
+                primitive.previousY=primitive.y+=row*(g==602?0.5f:3.0f);
+                primitive.height-=row*(g==602?1.0f:4.0f);
+            }
+        }
         /* For the pair the checked F0115 selection already resolved
          * side/back precedence and the owning ACTIVE aspect. */
         if(draw.creatureType==3){
@@ -1633,14 +2086,100 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
              * direction. Reflect Bob's stalks with the indexed image. */
             primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
             primitive.creatureAttack=(float)dm1_modern_wizard_eye_pose(draw.depthIndex,draw.graphicsId);
-        }else if((single || vexirkPair) && draw.creatureType==14)
+        }else if(draw.creatureType==19)
+            primitive.creatureAttack=(float)dm1_modern_materializer_cast(draw.graphicsId);
+        else if(draw.creatureType==23)
+            m11_dm1_pc34_chaos_pose(&primitive,&draw,depth);
+        else if(single && draw.creatureType==24)
+            m11_dm1_pc34_dragon_pose(&primitive,&draw,depth);
+        else if((single || vexirkPair) && draw.creatureType==14)
             primitive.creatureAttack=(float)m11_dm1_pc34_vexirk_cast(draw.graphicsId);
-        else if(single && draw.creatureType==13)
-            /* F0115 prefers side/back views even while the ACTIVE aspect
-             * is attacking. Pose the bite only for its selected bitmap. */
-            primitive.creatureAttack=(float)(draw.graphicsId==626 ||
-                draw.graphicsId==844 || draw.graphicsId==845);
-        else if(pairFirst)primitive.creatureAttack=draw.graphicsId==656?1.0f:0.0f;
+        else if(draw.creatureType==9){
+            /* G0219:1636, F0115:5321–5331. Both hands hold the
+             * club upright in G610 even if ACTIVE has a strike. */
+            int g=draw.graphicsId;
+            primitive.creatureAttack=(float)(g==612 || g==816 || g==817);
+            if(g==610 || g==812 || g==813){
+                primitive.sourceGolemForm=DM1_GOLEM_PROFILE;
+                primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
+            }
+            if(g==611 || g==814 || g==815)
+                primitive.sourceGolemForm=DM1_GOLEM_REAR;
+            /* The crown and toe both project ahead of the center. */
+            if(g==609 || g==610 || g==612){
+                float row=primitive.height/101.0f;
+                primitive.height-=row*(g==612?9.0f:7.0f);
+                if(g==610)primitive.previousY=primitive.y+=2.0f*row;
+            }
+        }else if(draw.creatureType==12){
+            /* G0219:1639, F0115:5321–5331. Both profiles carry the
+             * shield ahead of the lead foot, including during a strike. */
+            int g=draw.graphicsId;
+            primitive.creatureAttack=(float)(g==622 || g==836 || g==837);
+            if(g==620 || g==832 || g==833){
+                primitive.sourceSkeletonForm=DM1_SKELETON_PROFILE;
+                primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
+            }
+            if(g==621 || g==834 || g==835)
+                primitive.sourceSkeletonForm=DM1_SKELETON_REAR;
+        }else if(draw.creatureType==13){
+            /* DUNVIEW.C G0219:1640, F0115:5321–5331 and STARTUP2.C
+             * F0460:907–926. Side and rear precede ACTIVE's attack. */
+            int g=draw.graphicsId;
+            primitive.creatureAttack=(float)(g==626 || g==844 || g==845);
+            if(g==624 || g==840 || g==841)
+                primitive.sourceCouatlForm=DM1_COUATL_PROFILE;
+            if(g==625 || g==842 || g==843)
+                primitive.sourceCouatlForm=DM1_COUATL_REAR;
+            primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
+            /* The open jaw projects six rows beyond the 90-row
+             * D1 frame. Leave room above it and fix the coil base. */
+            if(g==626){
+                float excess=primitive.height*(6.0f/90.0f);
+                primitive.height-=excess;
+                primitive.y-=0.5f*excess;
+                primitive.previousY=primitive.y;
+            }
+        }else if(draw.creatureType==16){
+            /* G0219:1643, F0115:5321–5331 and F0460:907–926.
+             * G636 holds the club low in front of the face. G637
+             * trails it beside the hip. The source selection takes
+             * precedence over a simultaneous ACTIVE attack cue. */
+            int g=draw.graphicsId;
+            primitive.creatureAttack=(float)(g==638 || g==868 || g==869);
+            /* The club in G638 approaches the camera. The two
+             * projected endpoints lie about 4 pixels beyond the
+             * rectangle at D1. Compensate at that depth alone. */
+            if(g==638){
+                primitive.height*=66.0f/74.0f;
+                primitive.width*=74.0f/83.0f;
+            }
+            if(g==636 || g==864 || g==865){
+                primitive.sourceTrolinForm=DM1_TROLIN_PROFILE;
+                primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
+            }
+            if(g==637 || g==866 || g==867)
+                primitive.sourceTrolinForm=DM1_TROLIN_REAR;
+        }else if(draw.creatureType==18){
+            /* G0219:1645, F0115:5321–5331 and F0460:907–926.
+             * The two swords cross in G646 alone. The side and rear
+             * frames use separate arm and leg poses. */
+            int g=draw.graphicsId;
+            primitive.creatureAttack=(float)(g==646 || g==884 || g==885);
+            /* The toe and the high tip of the swords are closer
+             * than the cuirass. Fit those extremes at D1. */
+            if(g==643 || g==646){
+                float row=primitive.height/89.0f;
+                primitive.height-=row*(g==643?4.0f:5.0f);
+                primitive.previousY=primitive.y+=row*(g==643?2.0f:0.75f);
+            }
+            if(g==644 || g==880 || g==881){
+                primitive.sourceArmourForm=DM1_ARMOUR_PROFILE;
+                primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
+            }
+            if(g==645 || g==882 || g==883)
+                primitive.sourceArmourForm=DM1_ARMOUR_REAR;
+        }else if(pairFirst)primitive.creatureAttack=draw.graphicsId==656?1.0f:0.0f;
         else for(int ai=0;ai<view->world.creatureAICount;ai++){
             const struct CreatureAIState_Compat *active=&view->world.creatureAI[ai];
             if(active->reserved0==(int)index &&
@@ -2534,7 +3073,12 @@ static int progressive_temporal_prepare(const M11_GameViewState *view,
                 const Dm1ModernPrimitive *old=&t->poses[j].pose;
                 if(t->poses[j].key!=keys[i] ||
                    old->sourceCreatureFacing!=p->sourceCreatureFacing ||
-                   old->sourceMaterializerCoreOnly!=p->sourceMaterializerCoreOnly ||
+                   old->sourceMaterializerForm!=p->sourceMaterializerForm ||
+                   old->sourceCouatlForm!=p->sourceCouatlForm ||
+                   old->sourceTrolinForm!=p->sourceTrolinForm ||
+                   old->sourceGolemForm!=p->sourceGolemForm ||
+                   old->sourceSkeletonForm!=p->sourceSkeletonForm ||
+                   old->sourceArmourForm!=p->sourceArmourForm ||
                    old->sourceOituProfileMirror!=p->sourceOituProfileMirror)continue;
                 p->hasPreviousCreaturePose=1;
                 p->previousX=old->x;p->previousY=old->y;p->previousZ=old->z;
