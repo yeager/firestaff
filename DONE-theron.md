@@ -1,5 +1,14 @@
 ## 2026-12-21 — compare native facing selection and collision gate
 
+## 2026-12-28 — verify regional bitmap and clip handoffs
+
+The native original-media replay reaches JP $59B3 at frame 3384 and US
+$C39E at frame 3147. Focused tests and native debug checks pass. Both
+replays remain partial with zero position changes. A literal source-guard
+checker compares regional startup guards against SHA-256-pinned Track 02
+files.
+
+
 ## 2026-12-28 — extend regional native bitmap continuations
 
 The JP threshold mapper, bitmap and selected pixel/mask paths retain their

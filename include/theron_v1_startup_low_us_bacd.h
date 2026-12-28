@@ -217,8 +217,10 @@ static inline bool theron_v1_startup_low_us_bacd_scan_step(TheronV1SceneColdMapp
  bool nested=(c.sp==0xdb || (child && c.sp==0xd9)) && lub_word(b,0x21dc,0xbbe8);
  bool vertical=child && c.sp==0xdb && lub_word(b,0x21dc,0xbbfd) &&
      (lub_word(b,0x21de,0xbb24) || lub_word(b,0x21de,0xbb33));
- if(!direct && !nested && !vertical) return false;
- if(child && !vertical && !(lub_wait_scan_raw(b,c.sp,0xb977) ||
+ bool horizontal=child && c.sp==0xdb && lub_word(b,0x21dc,0xbb64) &&
+     (lub_word(b,0x21de,0xbb08) || lub_word(b,0x21de,0xbb16));
+ if(!direct && !nested && !vertical && !horizontal) return false;
+ if(child && !vertical && !horizontal && !(lub_wait_scan_raw(b,c.sp,0xb977) ||
                 lub_wait_scan_raw(b,c.sp,0xb98b))) return false;
  switch(c.pc) {
  case 0xb962: if(!lub_r(b,0x20b6,&c.x)) return false;
@@ -282,8 +284,9 @@ static inline bool theron_v1_startup_low_us_bacd_scan_step(TheronV1SceneColdMapp
  case 0xb939: case 0xb945: {
   uint16_t ret=c.pc==0xb939?0xb977:0xb98b;
   if(!lub_wait_scan_raw(b,c.sp,ret)) {
-   if(c.pc!=0xb939 || !lub_wait_scan_raw(b,c.sp,0xbbfd)) return false;
-   ret=0xbbfd;
+   if(c.pc==0xb945 && lub_wait_scan_raw(b,c.sp,0xbb64)) ret=0xbb64;
+   else if(c.pc==0xb939 && lub_wait_scan_raw(b,c.sp,0xbbfd)) ret=0xbbfd;
+   else return false;
   }
   c.pc=(uint16_t)(ret+1u); c.sp+=2; n=7; break;
  }
