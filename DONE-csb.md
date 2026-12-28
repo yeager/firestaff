@@ -18967,3 +18967,20 @@ queued reactions, unchanged immune Chaos health and the F0216 RNG stream.
 The kinetic-pair test fails with the previous runtime. The existing
 kinetic/fireball tests also pass. Natural encounters and other magic or
 square types remain unverified.
+
+## CSB Modern G529 Sceptre of Lyf
+
+GPT-6.3 Astra and Bob refined the G529 stone, clasp and neck inlay.
+The near and distance meshes retain the original split silhouette and
+palette. The source selection is documented in the editable model.
+
+The F31E/J projection checks matched all 657 source samples under the
+documented shadow interpretation. Strict geometry checks verified eight
+closed solids. The original-media floor and flight probes passed with
+default and software GL. Natural movement and matched emulator frames
+remain open.
+
+The F31 entrance clock regression now starts each language with a fresh
+synthetic session and reactivates the host for the isolated credits
+checks after the terminal startup handoff. The focused clock test passes
+for both editions. This test does not establish a complete media boot.

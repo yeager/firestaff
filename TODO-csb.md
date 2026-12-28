@@ -5196,3 +5196,8 @@ throws.
 
 Verify ST2084 swapchain negotiation and output on a physical HDR display.
 Profile the CPU PQ encoder at 4K and 32:9 and investigate GPU encoding.
+
+## CSB Modern Sceptre motion follow-up
+
+Compare G529 during natural throws against matched Tsugaru frames.
+The controlled tests cover the floor and flight projections only.
