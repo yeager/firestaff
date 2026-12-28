@@ -3,6 +3,7 @@
 #include <GL/gl.h>
 #include <SDL3/SDL.h>
 #include "csb_v22_gl_viewport.h"
+#include "csb_v22_gl_session.h"
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_source_projection.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
@@ -205,6 +206,22 @@ int main(int argc, char **argv)
     }
     if (!csb_v22_gl_viewport_set_hdr_output(&viewport,0.0f) ||
         csb_v22_gl_viewport_read_hdr(&viewport,hdr,W*H*4)) FAIL();
+    {
+        CSB_V22_GLSession session={0};
+        int session_ok=csb_v22_gl_session_open_scaled(&session,W,H,1.0f,&profile,palette) &&
+            csb_v22_gl_session_set_hdr_output(&session,4.0f) &&
+            csb_v22_gl_session_draw_wide(&session,&profile,runtime,palette,projection,&shared_quads) &&
+            csb_v22_gl_session_read_hdr(&session,hdr,W*H*4) &&
+            SDL_GL_GetCurrentContext()==context;
+        float peak=0.0f;
+        for (size_t i=0;session_ok && i<W*H*4u;++i) {
+            if (!isfinite(hdr[i]) || hdr[i]<0.0f || hdr[i]>4.01f) session_ok=0;
+            if (hdr[i]>peak) peak=hdr[i];
+        }
+        csb_v22_gl_session_close(&session);
+        if (!session_ok || peak<=1.01f || SDL_GL_GetCurrentContext()!=context) FAIL();
+        printf("F31%s private panoramic HDR session peak %.3f\n",argv[4],peak);
+    }
     /* Open fake walls fall through F0170's random floor selection.
      * Pits and teleporters only consult floor sensors, even with bit 3 set. */
     dungeon.map_floor_ornament_count[level]=1;

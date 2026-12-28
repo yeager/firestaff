@@ -16531,3 +16531,9 @@ The SDL software test passed with the HDR request and verified SDR fallback.
 Physical HDR10 signaling, monitor calibration and performance on a supported
 HDR display remain unverified. CPU readback and upload can be expensive at 4K
 and 32:9. The Original presenter continues to use source SDR content.
+
+The panoramic private GL session also passed E and J original-media checks
+on software GL and X11, including context restoration after HDR readback and
+session close. A synthetic 3840×2160 HUD-only benchmark measured 10.7 ms/frame
+before and 7.3 ms/frame after reusing repeated source rows on one local run.
+This excludes GL readback and SDL upload and does not establish HDR frame rate.
