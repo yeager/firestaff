@@ -419,7 +419,10 @@ static int bench_output_extent(const CSB_V22_DrawPacket *packet,
         !csb_v22_gl_renderer_create_scaled(&renderer, width, height, 0.70f,
             material->albedo_rgba, sizeof(material->albedo_rgba),
             material->detail_rgba, sizeof(material->detail_rgba),
-            environment, CSB_V22_ENV_FLOATS)) goto done;
+            environment, CSB_V22_ENV_FLOATS) ||
+        !csb_v22_gl_renderer_set_temporal_aa(&renderer, 1) ||
+        !csb_v22_gl_renderer_set_motion_blur(&renderer, 0.15f) ||
+        !csb_v22_gl_renderer_set_depth_of_field(&renderer, 0.65f)) goto done;
     if (shared && !csb_v22_gl_renderer_shared_output(&renderer, 1)) goto done;
     printf("CSB output benchmark renderer=%s\n", glGetString(GL_RENDERER));
     for (int level = 0; level < 2; ++level) {
@@ -427,6 +430,9 @@ static int bench_output_extent(const CSB_V22_DrawPacket *packet,
         double samples[5];
         if (!csb_v22_gl_renderer_set_scene_scale(&renderer, scale) ||
             !csb_v22_gl_renderer_draw(&renderer, packet, projection,
+                                       pixels, shared ? 0 : bytes, width * 4)) goto done;
+        /* Prime temporal history before timing steady-state frames. */
+        if (!csb_v22_gl_renderer_draw(&renderer, packet, projection,
                                        pixels, shared ? 0 : bytes, width * 4)) goto done;
         glFinish();
         for (int frame = 0; frame < 5; ++frame) {
@@ -446,7 +452,7 @@ static int bench_output_extent(const CSB_V22_DrawPacket *packet,
             samples[j] = value;
         }
         printf("CSB output benchmark: %dx%d scale=%.2f median_ms=%.2f "
-               "max_ms=%.2f frames=5 readback=%s\n",
+               "max_ms=%.2f frames=5 readback=%s temporal=on\n",
                width, height, scale, samples[2], samples[4], shared ? "no" : "yes");
     }
     ok = 1;

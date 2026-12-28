@@ -15803,3 +15803,15 @@ passed controlled D1/D2/D1 restoration, with distinct source palettes.
 The CSB original-media GL and shared-item tests and DM1 red-potion CPU/GL
 tests passed. The G505 waterskin and long flasks retain separate models.
 Natural throws and sustained performance remain open.
+
+## CSB Modern temporal output benchmark
+
+The high-resolution probe now enables the viewport's temporal AA, motion
+blur and depth-of-field settings and primes history before timing. The
+previous measurements above used the raw renderer defaults.
+
+On the same AMD integrated GPU, five synchronized shared frames measured
+86.24 / 41.21 ms median at 100 / 70% for 3840x2160 and
+178.32 / 79.09 ms for 7680x2160. Readback measured 87.44 / 45.72 ms
+and 186.85 / 92.72 ms. This static source packet has no moving actors,
+HUD or window presentation. It does not measure full gameplay throughput.
