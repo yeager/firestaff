@@ -15135,6 +15135,26 @@ separately. F31E/J horizontal tint, wide floor and SDL presentation
 regressions passed. The nonshared path retains its original sampling.
 GPU timing improvement has not been measured.
 
+## CSB Modern damaged grate color
+
+Without the optional PBR pack, the renderer now excludes transparent
+texels from G248 tint filtering in the G439 damage slot too. The native
+coverage test, cutout positions and shadow sampling stay unchanged.
+
+The F31E/J prison test faces (18,6) from (17,6) east and controls state
+5 in memory. At 704×216, replacing only invisible palette entry 10 with
+entry 0 used to change 352 pixels by more than one RGB step, with a
+maximum difference of 93. The damaged and closed gate now each differ
+by zero on default and software GL. The optional PBR path retained its
+zero difference. To exercise the fallback in a checkout with bundled
+maps, run the focused test from the build directory.
+
+```sh
+FIRESTAFF_CSB_PBR_DIR='' ctest -j2 -R '^csb_v22_wide_door_button_gl_original_[EJ]$' --output-on-failure
+```
+
+This checks color at a fixed pose. Natural destruction remains unverified.
+
 ## CSB Modern iron grate relief
 
 The set-zero closed front grate uses Astra-reviewed, Bob-authored

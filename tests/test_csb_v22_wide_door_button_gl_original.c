@@ -378,21 +378,34 @@ int main(int argc, char **argv)
     uint8_t alt[256][3];
     memcpy(alt,palette,sizeof(alt));
     memcpy(alt[10],palette[0],3);
+    size_t gate=dungeon.level_offsets[0]+18*dungeon.level_heights[0]+6;
+    if (dungeon.raw_data[gate]!=0x94 || !(door[2]&0x20)) FAIL();
     if (!csb_v22_gl_viewport_open(&masked,W,H,&profile,alt)) FAIL();
-    int drawn=draw_frame(&masked,&profile,runtime,alt,projection,plain,
-                         &quads,&flat_primitives);
-    csb_v22_gl_viewport_close(&masked);
-    if (!drawn) FAIL();
-    int halo=0;
-    for (int y=30;y<158;++y) for (int x=285;x<419;++x) {
-        size_t i=((size_t)y*W+x)*4;
-        for (int c=0;c<3;++c) {
-            int delta=abs((int)plain[i+c]-(int)decorated[i+c]);
-            if (delta>halo) halo=delta;
+    for (int state=5;state>=4;--state) {
+        dungeon.raw_data[gate]=(uint8_t)(0x90|state);
+        int drawn=draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
+                             &quads,&frame_primitives) &&
+                  draw_frame(&masked,&profile,runtime,alt,projection,plain,
+                             &quads,&flat_primitives);
+        int halo=0, changed_pixels=0;
+        for (int y=30;y<158;++y) for (int x=285;x<419;++x) {
+            size_t i=((size_t)y*W+x)*4;
+            int pixel=0;
+            for (int c=0;c<3;++c) {
+                int delta=abs((int)plain[i+c]-(int)decorated[i+c]);
+                if (delta>pixel) pixel=delta;
+            }
+            if (pixel>halo) halo=pixel;
+            changed_pixels+=pixel>1;
+        }
+        printf("F31%s D1C G248 state %d transparent colour max delta: %d, pixels: %d\n",
+               argv[4],state,halo,changed_pixels);
+        if (!drawn || halo>1) {
+            csb_v22_gl_viewport_close(&masked);
+            FAIL();
         }
     }
-    printf("F31%s D1C transparent colour max delta: %d\n",argv[4],halo);
-    if (halo>1) FAIL();
+    csb_v22_gl_viewport_close(&masked);
     /* G257 has 18 faceted flares, G248 has 60 five-quad pieces. */
     const GLuint ra_triangles=18u*13u*2u;
     dungeon.map_door_set0[0]=3;
@@ -407,8 +420,6 @@ int main(int argc, char **argv)
         memcmp(decorated,plain,sizeof(plain))) FAIL();
     /* The prison gate rises vertically. Compare the projected lower
      * boundary of each C3791..3 crop with the same gate fully open. */
-    size_t gate=dungeon.level_offsets[0]+18*dungeon.level_heights[0]+6;
-    if (dungeon.raw_data[gate]!=0x94 || !(door[2]&0x20)) FAIL();
     dungeon.raw_data[gate]=0x90;
     if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
                     &quads,&flat_primitives)) FAIL();

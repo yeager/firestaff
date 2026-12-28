@@ -455,10 +455,12 @@ static const char scene_fragment_source[] =
     "all(lessThanEqual(uv,tr.zw))){"
     "timber_material(uv,tr,uv_dx,uv_dy,albedo,detail);metal=0.0;}"
     "else if(shared_enabled==0&&source_mask!=0&&decal_mode==0){"
-    "vec4 r=shared_rects[3];"
+    /* Both G248 slots need alpha-weighted tint. In the G439 slot a
+     * transparent source pixel must not color the remaining iron. */
+    "for(int i=3;i<=4;i++){vec4 r=shared_rects[i];"
     "if(all(greaterThanEqual(uv,r.xy))&&all(lessThanEqual(uv,r.zw))){"
-    "albedo=grate_tint(albedo_atlas,uv,r).rgb;"
-    "}}"
+    "albedo=grate_tint(albedo_atlas,uv,r).rgb;break;"
+    "}}}"
     "else if(decal_mode>=2 && shared_enabled!=0){"
     "vec2 p;frame_map_uv(world_pos,wall_px,wall_py,p,map_gx,map_gy);"
     "map_active=true;"
@@ -2516,6 +2518,13 @@ static const float native_grate[4] = {
     (CSB_V22_F31_GRATE_Y + 87.5f)/CSB_V22_F31_ATLAS_HEIGHT
 };
 
+static const float native_damaged_grate[4] = {
+    (CSB_V22_F31_DAMAGED_GRATE_X + 0.5f)/CSB_V22_F31_ATLAS_WIDTH,
+    (CSB_V22_F31_DAMAGED_GRATE_Y + 0.5f)/CSB_V22_F31_ATLAS_HEIGHT,
+    (CSB_V22_F31_DAMAGED_GRATE_X + 95.5f)/CSB_V22_F31_ATLAS_WIDTH,
+    (CSB_V22_F31_DAMAGED_GRATE_Y + 87.5f)/CSB_V22_F31_ATLAS_HEIGHT
+};
+
 static const float native_timber[4] = {
     (CSB_V22_F31_TIMBER_X + 0.5f)/CSB_V22_F31_ATLAS_WIDTH,
     (CSB_V22_F31_TIMBER_Y + 0.5f)/CSB_V22_F31_ATLAS_HEIGHT,
@@ -3267,6 +3276,8 @@ static int draw_internal(
     else {
         glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[3]"),
                      1, native_grate);
+        glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[4]"),
+                     1, native_damaged_grate);
         glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[5]"),
                      1, native_timber);
         glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[6]"),
