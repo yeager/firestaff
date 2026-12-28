@@ -4076,7 +4076,8 @@ static int prepare_scene_actors(
                     /* G630's yellow discharge occupies slot 3. The red
                      * eyes and hands use slot 1 and retain ordinary lighting. */
                     draws[count].emissive_bands = 1u << 3;
-                    draws[count].emissive_strength = 0.8f;
+                    draws[count].emissive_strength = 2.4f;
+                    draws[count].emissive_core = 0.55f;
                     /* The cast lights nearby geometry in the source yellow.
                      * Reuse the bounded point-light visibility budget. */
                     draws[count].torch_light_position[0] = actor_x;

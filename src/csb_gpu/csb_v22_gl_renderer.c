@@ -211,7 +211,7 @@ static const char scene_fragment_source[] =
     "uniform float shared_anisotropy;"
     "uniform vec4 shared_rects[11]; uniform int shared_enabled,source_mask,actor_detail_mips;\n"
     "uniform int floor_normal_filter;\n"
-    "uniform float material_metallic,emissive_strength; uniform int metallic_bands,emissive_bands;\n"
+    "uniform float material_metallic,emissive_strength,emissive_core; uniform int metallic_bands,emissive_bands;\n"
     "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
     "uniform float volumetric_scattering,source_specular_light,source_fog_light;\n"
     "uniform sampler2D planar_map; uniform int planar_pass;\n"
@@ -639,7 +639,8 @@ static const char scene_fragment_source[] =
     "vec3 env_f=mix(f,f0*brdf.x+brdf.y,integrated_reflection);\n"
     "radiance+=albedo*(1.0-metal)*0.96*env_d*diffuse_ibl_strength*ao+"
     "env_f*env_s*source_specular_light*(pit_shaft?pit_indirect_visibility(-world_pos.y):1.0);\n"
-    "radiance+=albedo*emission;\n"
+    "float facing=max(dot(n,v),0.0);float core=emissive_core*facing*facing;"
+    "radiance+=mix(albedo,vec3(1.0,0.88,0.62),core)*emission;\n"
     /* G86 is a monochrome stone track in F31. Restrain the warm indirect
      * cast on this near surface so it reads with the adjacent masonry. */
     "if(decal_mode==3){float luma=dot(radiance,vec3(0.2126,0.7152,0.0722));"
@@ -2759,6 +2760,8 @@ static int draw_internal(
             actor->metallic < 0 || actor->metallic > 1 || actor->metallic_bands > 15u ||
             actor->emissive_bands > 15u || !isfinite(actor->emissive_strength) ||
             actor->emissive_strength < 0 || actor->emissive_strength > 16 ||
+            !isfinite(actor->emissive_core) || actor->emissive_core < 0 ||
+            actor->emissive_core > 1 ||
             !isfinite(actor->torch_light_intensity) ||
             actor->torch_light_intensity < 0 || actor->torch_light_intensity > 4 ||
             (actor->detail_rgba && actor->detail_size < (size_t)actor->width * actor->height * 4u) ||
@@ -2975,6 +2978,8 @@ static int draw_internal(
                                    sizeof(actor->metallic_bands));
             signature = hash_bytes(signature, &actor->emissive_bands,
                                    sizeof(actor->emissive_bands));
+            signature = hash_bytes(signature, &actor->emissive_core,
+                                   sizeof(actor->emissive_core));
             /* A live torch can vary its brightness between frames. Keep
              * temporal history for that continuous change. Switching the
              * light on or off still invalidates history. */
@@ -3217,6 +3222,7 @@ static int draw_internal(
     glUniform1i(glGetUniformLocation(state->scene_program, "metallic_bands"), 0);
     glUniform1i(glGetUniformLocation(state->scene_program, "emissive_bands"), 0);
     glUniform1f(glGetUniformLocation(state->scene_program, "emissive_strength"), 0);
+    glUniform1f(glGetUniformLocation(state->scene_program, "emissive_core"), 0);
     glUniform1f(glGetUniformLocation(state->scene_program, "torch_shadow_radius"),
                 state->torch_shadow_radius);
     glUniform1i(glGetUniformLocation(state->scene_program, "torch_light_count"),
@@ -3415,6 +3421,8 @@ static int draw_internal(
                     (GLint)actor->emissive_bands);
         glUniform1f(glGetUniformLocation(state->scene_program, "emissive_strength"),
                     actor->emissive_strength);
+        glUniform1f(glGetUniformLocation(state->scene_program, "emissive_core"),
+                    actor->emissive_core);
         /* ReDMCSB DUNVIEW.C F0115:5319-5394 chooses the source actor
          * aspect. Use the same scene BRDF, depth and HDR target as walls. */
         glActiveTexture(GL_TEXTURE0);

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern Vexirk lightning has a warm HDR core and a subtle bloom.
+
 - CSB Modern Vexirk robes and sashes have distinct woven surface detail.
 
 - CSB Modern Vexirk spells illuminate nearby surfaces in the source yellow.

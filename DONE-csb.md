@@ -17697,6 +17697,13 @@ original-media GL probes passed with the cast, flip and restoration checks.
 The emissive strength is a Modern interpretation and does not establish
 the original game's cast timing.
 
+The discharge also uses a warm-white emissive core on front-facing
+surfaces. Its higher HDR radiance feeds the existing bloom pass. The
+controlled 1792×1088 F31E scene shows the effect with bundled PBR and HDRI.
+The GL probe checks the core changes emissive pixels and rejects nonfinite
+values. Both original-media editions passed. The core is an artistic
+interpretation of G630 and does not change the source silhouette.
+
 During a cast, a single bounded point light at the Vexirk's upper body
 also illuminates nearby surfaces in the active palette's yellow. It shares
 the torch visibility, wall masks and 16-light budget. A black palette entry
