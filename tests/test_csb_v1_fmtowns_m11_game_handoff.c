@@ -10843,6 +10843,33 @@ int main(int argc, char **argv)
                     free(saved_runtime);
                 }
             }
+            if (argc > 1 && strcmp(argv[1], "--flip-rng-only") == 0) {
+                CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view.csbBootProfile;
+                int before = failures;
+                if (profile && profile->runtime.party_state_valid &&
+                    view.world.party.championCount > 0) {
+                    CSB_V1_Champion *c = &profile->runtime.party_state.Champions[0];
+                    struct ChampionState_Compat *mirror = &view.world.party.champions[0];
+                    uint32_t expected = 3u;
+                    expected = expected * UINT32_C(0xbb40e62d) + 11u;
+                    expected = expected * UINT32_C(0xbb40e62d) + 11u;
+                    view.inventoryPanelActive = view.dialogOverlayActive = view.mapOverlayActive = 0;
+                    mirror->stamina.current = c->CurrentStamina = 100;
+                    mirror->stamina.maximum = c->MaximumStamina = 100;
+                    view.actionDisabledTicks[0] = 0;
+                    profile->runtime.csbwin_random_seed_valid = 1;
+                    profile->runtime.csbwin_random_seed = 3;
+                    CHECK(M11_GameView_TriggerNonMeleeActionByIndex(&view, 0, DM1_ACTION_FLIP) &&
+                              profile->runtime.csbwin_random_seed == expected,
+                          "F31 FLIP advances native G0349 for stamina and the coin");
+                } else {
+                    CHECK(0, "F31 FLIP requires an original boot champion");
+                }
+                M11_GameView_Shutdown(&view);
+                if (failures != before) return 1;
+                puts("PASS: F31 FLIP uses the native random stream");
+                return 0;
+            }
             if (argc > 1 && strcmp(argv[1], "--spell-failure-only") == 0) {
                 int spell_failed = failures != spell_failures_before;
                 M11_GameView_Shutdown(&view);

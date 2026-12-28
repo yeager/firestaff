@@ -86350,16 +86350,23 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
 
     switch (chosen) {
         case 5: {
-            /* FLIP (F0407 C005_ACTION_FLIP): M005_RANDOM(2) ->
-             * "IT COMES UP HEADS." or "IT COMES UP TAILS.".
-             * Pure player-facing cue.  We draw the bit from the
-             * world RNG so the outcome is deterministic for a
-             * given game seed, matching the original's RNG use. */
+            /* MENU.C F0407 C005 uses M005, which advances G0349
+             * through F0028. CSB shares that stream with the action
+             * stamina draw and subsequent gameplay. */
             DM1_ActionFlipInputPc34 flipIn;
             DM1_ActionFlipPlanPc34 flipPlan;
             memset(&flipIn, 0, sizeof(flipIn));
-            flipIn.randomDraw =
-                F0732_COMBAT_RngRandom_Compat(&state->world.masterRng, 2);
+            if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+                CSB_V1_BootProfile *profile =
+                    (CSB_V1_BootProfile *)state->csbBootProfile;
+                if (!profile || !profile->runtime.csbwin_random_seed_valid)
+                    return 0;
+                flipIn.randomDraw =
+                    csb_v1_runtime_main_random_bit(&profile->runtime);
+            } else {
+                flipIn.randomDraw =
+                    F0732_COMBAT_RngRandom_Compat(&state->world.masterRng, 2);
+            }
             if (!dm1_v1_action_flip_plan_f0407_pc34(&flipIn, &flipPlan) ||
                 !flipPlan.valid) {
                 return 0;

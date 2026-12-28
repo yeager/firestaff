@@ -16432,3 +16432,12 @@ Their sorted messages match a selectively reconstructed origin/main
 baseline run with a larger stack. The reconstruction used current
 focused libraries for unrelated objects, so a pristine full-build
 comparison remains open. The scoped English and Japanese spell checks pass.
+
+### FLIP shares the native CSB random stream
+
+MENU.C F0407 C005 uses M005, which calls BASE.C F0028 and advances
+G0349. The CSB action path now draws from the same native stream as the
+preceding stamina calculation and subsequent gameplay. The original FM
+Towns English and Japanese handoff probes verify two exact LCG advances;
+the English probe fails with the previous world-RNG path. The probe checks
+stream ownership, not the original text rendering or all RNG consumers.
