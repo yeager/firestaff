@@ -203,6 +203,11 @@ int nexus_v1_title_swtchr_work_clear(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     Nexus_V1_SwtchrInvoke invoke, void *context, uint32_t *result);
 
+/* Execute the non-null 00203678 descriptor binding and record scan. */
+int nexus_v1_title_swtchr_work_bind(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t control, Nexus_V1_SwtchrInvoke invoke, void *context, uint32_t *result);
+
 /* Execute 00206190 around the device transfer at 00206F68. */
 int nexus_v1_title_swtchr_device_enable(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
@@ -220,8 +225,8 @@ int nexus_v1_title_swtchr_open_native(const uint8_t *source, size_t source_size,
     uint32_t count, uint32_t table, uint32_t control, Nexus_V1_SwtchrObjectInvoke invoke,
     void *context, uint32_t *result);
 
-/* Execute the 002043E0 setup routing. Device operations and the non-null
- * 00203678 path remain host calls. */
+/* Execute the 002043E0 setup routing and both 00203678 branches.
+ * Device operations remain host calls. */
 int nexus_v1_title_swtchr_device_setup(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     uint32_t control, Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result);

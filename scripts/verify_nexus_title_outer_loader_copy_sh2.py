@@ -315,6 +315,50 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
         else:
             super().write(address, size, value)
 
+    def bind_work(self, control):
+        self.r[4], self.pr, self.r[15] = control, 0xffffffff, 0x060ff080
+        pc = 0x00203678
+        for _ in range(100000):
+            if pc == 0xffffffff:
+                return self.r[0]
+            op = self.read(pc, 2)
+            n, m = (op >> 8) & 15, (op >> 4) & 15
+            if op & 0xf00f == 0x3003:
+                self.t = signed(self.r[n], 32) >= signed(self.r[m], 32)
+                pc += 2
+            elif op & 0xf00f == 0x0006:
+                self.write((self.r[0] + self.r[n]) & 0xffffffff, 4, self.r[m])
+                pc += 2
+            elif op >> 8 in (0x89, 0x8b, 0x8d, 0x8f):
+                high = op >> 8
+                taken = self.t if high in (0x89, 0x8d) else not self.t
+                target = pc + 4 + signed(op & 255, 8)*2 if taken else pc + (4 if high in (0x8d, 0x8f) else 2)
+                if high in (0x8d, 0x8f):
+                    self.plain(pc + 2)
+                pc = target
+            elif op >> 12 in (10, 11) or op & 0xf0ff in (0x400b, 0x402b):
+                direct = op >> 12 in (10, 11)
+                target = pc + 4 + signed(op & 4095, 12)*2 if direct else self.r[n]
+                if op >> 12 == 11 or op & 0xf0ff == 0x400b:
+                    self.pr = pc + 4
+                self.plain(pc + 2)
+                if target == 0x00204660:
+                    nested = SwtchrStatusMachine(self.low, self.high)
+                    self.r[0] = nested.check_status(self.r[4])
+                    self.low, self.high = nested.low, nested.high
+                    self.calls.extend(nested.calls)
+                    pc = self.pr
+                else:
+                    pc = target
+            elif op == 0x000b:
+                target = self.pr
+                self.plain(pc + 2)
+                pc = target
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR work bind budget exceeded")
+
     def setup_device(self, control, probe, check, initialized):
         self.r[4], self.pr, self.r[15] = control, 0xffffffff, 0x060ff080
         pc = 0x002043e0
@@ -349,9 +393,9 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 if op >> 12 == 10:
                     pc = target
                     continue
-                if target == 0x00203678 and not self.r[4]:
+                if target == 0x00203678:
                     nested = SwtchrStatusMachine(self.low, self.high)
-                    self.r[0] = nested.clear_work()
+                    self.r[0] = nested.bind_work(self.r[4]) if self.r[4] else nested.clear_work()
                     self.low, self.high = nested.low, nested.high
                     self.calls.extend(nested.calls)
                 elif target == 0x00204660:
@@ -359,7 +403,7 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                     self.r[0] = nested.check_status(self.r[4])
                     self.low, self.high = nested.low, nested.high
                     self.calls.extend(nested.calls)
-                elif target in (0x00206f40, 0x0020510e, 0x00204914, 0x002035ec, 0x00203678):
+                elif target in (0x00206f40, 0x0020510e, 0x00204914, 0x002035ec):
                     arg = 0xffffffff if target == 0x0020510e else self.r[4]
                     self.calls.append((target, arg, self.r[5] if target == 0x002035ec else 0))
                     self.r[0] = (probe if target == 0x0020510e else check if target == 0x00204914
@@ -1986,6 +2030,10 @@ def main():
             '__attribute__((visibility("default"))) int swtchr_work_clear(const uint8_t *s,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,Nexus_V1_SwtchrInvoke cb,void *ctx,uint32_t *r) {'
             'return nexus_v1_title_swtchr_work_clear(s,n,h,hs,l,ls,cb,ctx,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_work_bind(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t control,Nexus_V1_SwtchrInvoke cb,'
+            'void *ctx,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_work_bind(s,n,h,hs,l,ls,control,cb,ctx,r); }\n'
             '__attribute__((visibility("default"))) int swtchr_enable(const uint8_t *s,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t mode,Nexus_V1_SwtchrRamInvoke cb,'
             'void *ctx,uint32_t *r) {'
@@ -4093,6 +4141,47 @@ def main():
                         raise ValueError(f"SWTCHR work clear differs: {base:x}, {callback:x} "
                                          f"{result.value:x}/{expected:x} {diff} {calls}")
             print("PASS: SWTCHR null work clear against retail SH-2")
+            work_bind = lib.swtchr_work_bind
+            work_bind.argtypes = work_clear.argtypes[:-3] + [ctypes.c_uint32, invoke_type,
+                ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+            for base in (0x00280000, 0x06080000):
+                for control in (0x002a0000, 0x060a0000):
+                    for kind, count, marked in ((0, 0, -1), (0, 3, 1), (1, 3, -1),
+                                                 (1, 3, 0), (1, 0xffffffff, -1)):
+                        seed, high_case = bytearray(before), bytearray(high_seed)
+                        seed[0x10:0x10+len(swtchr)] = swtchr
+                        seed[0x961c:0x9620] = base.to_bytes(4, "big")
+                        seed[0x963c:0x9640] = bytes(4)
+                        storage = seed if base < 0x06000000 else high_case
+                        offset = base - (0x00200000 if base < 0x06000000 else 0x06000000)
+                        storage[offset+0xb8:offset+0xbc] = bytes(4)
+                        cs = seed if control < 0x06000000 else high_case
+                        co = control - (0x00200000 if control < 0x06000000 else 0x06000000)
+                        pointer = control + 0x100
+                        cs[co:co+12] = b"".join(v.to_bytes(4, "big") for v in (kind, count, pointer))
+                        cs[co+0x100:co+0x150] = bytes(0x50)
+                        if marked >= 0:
+                            cs[co+0x100+marked*(24 if kind else 12)+11] = 1
+                        machine = SwtchrStatusMachine(seed, high_case)
+                        expected = machine.bind_work(control)
+                        ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                        hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                        calls = []
+                        @invoke_type
+                        def bind_call(_ctx, event, _lp, result):
+                            calls.append(event.contents.target)
+                            result[0] = 0
+                            return 1
+                        result = ctypes.c_uint32()
+                        if (not work_bind(swtchr, len(swtchr), hr, len(hr), ram, len(ram), control,
+                                bind_call, None, ctypes.byref(result)) or result.value != expected or
+                            bytes(ram) != machine.low or bytes(hr) != machine.high or calls):
+                            diff = [(i, ram[i], machine.low[i]) for i in range(len(ram))
+                                    if ram[i] != machine.low[i]][:24]
+                            raise ValueError(f"SWTCHR work bind differs: {base:x}, {control:x}, "
+                                f"{kind}, {count:x}, {marked}: {result.value:x}/{expected:x} "
+                                f"{diff} high={bytes(hr) == machine.high} calls={calls}/{machine.calls}")
+            print("PASS: SWTCHR descriptor binding and record scan against retail SH-2")
             enable = lib.swtchr_enable
             enable.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
                 ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ram_invoke_type, ctypes.c_void_p,
@@ -4175,10 +4264,9 @@ def main():
                     def device_call(_ctx, event, _packet, _hp, lp, result):
                         call = event.contents
                         calls.append((call.target, call.r4, call.r5))
-                        if call.target == 0x00203678:
-                            base = int.from_bytes(ctypes.string_at(lp + 0x961c, 4), "big") - 0x00200000
-                            for offset, value in ((0x98, 0), (0xa0, 0x00290000), (0xb8, 0)):
-                                ctypes.memmove(lp + base + offset, value.to_bytes(4, "big"), 4)
+                        if call.target in (0x00204914, 0x002035ec):
+                            descriptor = b"".join(v.to_bytes(4, "big") for v in (0, 0, 0x00290000))
+                            ctypes.memmove(lp + 0x12c8, descriptor, len(descriptor))
                         result[0] = 1 if call.target in (0x00204914, 0x002035ec) else 0
                         return int(not (reject and call.target == 0x00206f68))
                     @object_invoke_type
@@ -4216,6 +4304,8 @@ def main():
                         seed[0x10:0x10+len(swtchr)] = swtchr
                         seed[0x961c:0x9620] = (0x00280000).to_bytes(4, "big")
                         seed[0x963c:0x9640] = bytes(4)
+                        seed[0x12c8:0x12d4] = b"".join(v.to_bytes(4, "big")
+                            for v in (1, 0, 0x00290000))
                         seed[0x800b8:0x800bc] = bytes(4)
                         high_case[0xccc] = flag
                         high_case[0xcce:0xcd0] = bytes.fromhex("1234")

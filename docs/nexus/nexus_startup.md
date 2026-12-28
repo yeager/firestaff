@@ -6859,7 +6859,14 @@ responses. The platform title bootstrap still needs the remaining setup
 and live device inputs before this path can replace its current entry.
 
 `nexus_v1_title_swtchr_device_setup` executes the 002043E0 routing and
-the null work-clear branch. The native open and boot paths now call it
+both work-binding branches. The native open and boot paths call it
 internally. The remaining host calls include 00206F40, 0020510E, 00204914,
-the non-null 00203678 path and 002035EC. Retail SH-2 comparisons cover
+and 002035EC. Retail SH-2 comparisons cover
 both values of the device-state flag and the tested probe outcomes.
+
+`nexus_v1_title_swtchr_work_bind` copies the three control fields into the
+live work table and scans the record flag through the source's 12-byte or
+24-byte accessor. It updates the count and executes the status service.
+Retail SH-2 comparisons cover both RAM banks, both record layouts, early
+termination, exhaustion and a negative count. The setup and boot comparisons
+use controlled host device responses. Live device integration remains open.

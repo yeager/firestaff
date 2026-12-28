@@ -1223,6 +1223,66 @@ int nexus_v1_title_swtchr_open_native(const uint8_t *source, size_t source_size,
         count, table, control, invoke, context, result, 1);
 }
 
+int nexus_v1_title_swtchr_work_bind(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t control, Nexus_V1_SwtchrInvoke invoke, void *context, uint32_t *result)
+{
+    uint8_t *high, *low;
+    uint32_t base, first, second, pointer, count, scanned = 0, value;
+    if (!control || !invoke || !result || source_size != 38640u || high_size != 0x100000u ||
+        low_size != 0x100000u || !angle_separate(source, source_size, high_ram, high_size) ||
+        !angle_separate(source, source_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        memcmp(low_ram + 0x3678, source + 0x3668, 0x44) ||
+        memcmp(low_ram + 0x453c, source + 0x452c, 0x98) ||
+        memcmp(low_ram + 0x50e8, source + 0x50d8, 0x24) ||
+        memcmp(low_ram + 0x34e, source + 0x33e, 0x0c) ||
+        angle_long(low_ram + 0x368) != 0x0020034eu) return 0;
+    base = angle_long(low_ram + 0x961c);
+    if (base > UINT32_MAX - 0xa4u || control > UINT32_MAX - 8u) return 0;
+    high = malloc(high_size);
+    low = malloc(low_size);
+    if (!high || !low) goto fail;
+    memcpy(high, high_ram, high_size);
+    memcpy(low, low_ram, low_size);
+    /* 0020034E copies the control fields in descending address order. */
+    if (!angle_mapped_long(high, low, control + 8u, &pointer) ||
+        !angle_mapped_long(high, low, control + 4u, &second) ||
+        !angle_mapped_put(high, low, base + 0xa0u, pointer) ||
+        !angle_mapped_long(high, low, control, &first) ||
+        !angle_mapped_put(high, low, base + 0x9cu, second) ||
+        !angle_mapped_put(high, low, base + 0x98u, first) ||
+        !angle_mapped_long(high, low, control + 4u, &count) ||
+        !angle_mapped_long(high, low, control, &first) ||
+        !angle_mapped_long(high, low, control + 8u, &pointer)) goto fail;
+    /* 0020453C tests bit zero of byte 11 in each source record. */
+    if (count < UINT32_C(0x80000000)) {
+        uint32_t stride = first ? 24u : 12u;
+        while (scanned < count) {
+            uint64_t address = (uint64_t)pointer + (uint64_t)scanned * stride + 11u;
+            uint8_t *byte;
+            if (address > UINT32_MAX || !(byte = angle_mapped_bytes(high, low, (uint32_t)address, 1)))
+                goto fail;
+            if (*byte & 1u) break;
+            ++scanned;
+        }
+        value = scanned + 1u;
+    } else value = 0;
+    if (!angle_mapped_put(high, low, base + 0xa4u, value) ||
+        !nexus_v1_title_swtchr_status(source, source_size, high, high_size, low, low_size,
+            0, invoke, context, &value)) goto fail;
+    memcpy(high_ram, high, high_size);
+    memcpy(low_ram, low, low_size);
+    *result = value;
+    free(high);
+    free(low);
+    return 1;
+fail:
+    free(high);
+    free(low);
+    return 0;
+}
+
 int nexus_v1_title_swtchr_device_setup(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     uint32_t control, Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result)
@@ -1280,8 +1340,8 @@ int nexus_v1_title_swtchr_device_setup(const uint8_t *source, size_t source_size
         if (!control && response >= UINT32_C(0x80000000)) goto error;
     }
     if (control) {
-        call = (Nexus_V1_SwtchrCall){ 0x00203678u, control, 0, 0 };
-        if (!invoke(context, &call, NULL, high, low, &ignored)) goto fail;
+        if (!nexus_v1_title_swtchr_work_bind(source, source_size, high, high_size, low,
+                low_size, control, angle_swtchr_open_low, &bridge, &ignored)) goto fail;
     } else if (!nexus_v1_title_swtchr_work_clear(source, source_size, high, high_size, low,
                    low_size, angle_swtchr_open_low, &bridge, &ignored)) goto fail;
     if (!nexus_v1_title_swtchr_status(source, source_size, high, high_size, low, low_size,
