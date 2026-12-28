@@ -245,6 +245,120 @@ static void check_ultrawide_startup_progress_fit(void) {
     CHECK(x == 960 && y == 0 && w == 1920 && h == 1080);
 }
 
+static void check_modern_high_resolution_mapping(void)
+{
+    static const struct { int width, height, x, canvasWidth; } cases[] = {
+        {3840, 2160, 192, 3456},
+        {3840, 1080, 1056, 1728},
+        {5120, 1440, 1408, 2304},
+        {7680, 2160, 2112, 3456}
+    };
+    int aspect, scale, integer;
+    M11_Render_ResolvePresentationPolicy(1, M11_DISPLAY_ASPECT_32_9,
+        M11_SCALE_FIT, 0, &aspect, &scale, &integer);
+    CHECK(aspect == M11_DISPLAY_ASPECT_CONTENT && scale == M11_SCALE_FIT && !integer);
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        int x, y, w, h, fx, fy;
+        int sw = cases[i].width, sh = cases[i].height;
+        CHECK(M11_Render_ComputeDrawablePresentationRect(sw, sh, sw, sh,
+            1280, 800, scale, integer, aspect, &x, &y, &w, &h) == M11_RENDER_OK);
+        CHECK(x == cases[i].x && y == 0 && w == cases[i].canvasWidth && h == sh);
+        CHECK(M11_Render_MapPointToFramebuffer(sw / 2, sh / 2, sw, sh,
+            1280, 800, scale, integer, aspect, &fx, &fy));
+        CHECK(fx == 640 && fy == 400);
+        CHECK(!M11_Render_MapPointToFramebuffer(x - 1, sh / 2, sw, sh,
+            1280, 800, scale, integer, aspect, &fx, &fy));
+    }
+}
+
+static void check_wide_window_limits(void)
+{
+    /* Avoid resizing a real desktop window in the test. */
+    if (M11_Render_Init(640, 400, M11_SCALE_FIT) != M11_RENDER_OK) return;
+    const char *driver = SDL_GetCurrentVideoDriver();
+    if (driver && strcmp(driver, "dummy") == 0) {
+        CHECK(M11_Render_SetWindowSize(7680, 2160) == M11_RENDER_OK);
+        CHECK(M11_Render_SetWindowSize(M11_MAX_WINDOW_WIDTH + 1, 2160) == M11_RENDER_ERR_INVALID_ARG);
+        CHECK(M11_Render_SetWindowSize(7680, M11_MAX_WINDOW_HEIGHT + 1) == M11_RENDER_ERR_INVALID_ARG);
+    }
+    M11_Render_Shutdown();
+}
+
+static void check_intermediate_modern_lateral(void)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    static uint8_t sides[712*200*4],center[1280*800*4];
+    SDL_Surface *surface=NULL;
+    if(M11_Render_Init(2560,1080,M11_SCALE_FIT)!=M11_RENDER_OK)return;
+    const char *driver=SDL_GetCurrentVideoDriver();
+    if(!driver || (strcmp(driver,"dummy") && strcmp(driver,"offscreen")))goto done;
+    for(int y=0;y<200;y++)for(int x=0;x<712;x++){
+        uint8_t *p=sides+(y*712+x)*4;
+        p[0]=(uint8_t)(x/3);p[1]=40;p[2]=80;p[3]=255;
+    }
+    for(size_t i=0;i<sizeof(center);i+=4){
+        center[i]=12;center[i+1]=13;center[i+2]=14;center[i+3]=255;
+    }
+    CHECK(M11_Render_SetDisplayAspectMode(M11_DISPLAY_ASPECT_32_9)==M11_RENDER_OK);
+    M11_Render_SetDm1ModernCanvasFit(1);
+    CHECK(M11_Render_Dm1LateralRequested());
+    CHECK(M11_Render_QueueDm1LateralRGBA(sides,712,200,196,320,1));
+    CHECK(M11_Render_PresentRGBA(center,1280,800)==M11_RENDER_OK);
+    surface=SDL_RenderReadPixels(M11_Render_GetRenderer(),NULL);
+    CHECK(surface!=NULL);
+    if(surface){
+        static const int samples[][2]={{0,39},{415,65},{416,12},{2143,12},{2144,172},{2559,197}};
+        for(unsigned i=0;i<sizeof(samples)/sizeof(samples[0]);i++){
+            uint8_t r=0,g=0,b=0,a=0;
+            CHECK(SDL_ReadSurfacePixel(surface,samples[i][0],540,&r,&g,&b,&a));
+            CHECK(abs((int)r-samples[i][1])<=2 && a==255);
+            if(samples[i][1]==12)CHECK(g==13 && b==14);
+            else CHECK(g==40 && b==80);
+        }
+        SDL_DestroySurface(surface);
+    }
+    /* The GPU may complete after a native window resize. A stale
+     * source crop must never expose unverified columns, even when
+     * the queued texture revision matches the preceding upload. */
+    M11_Dm1LateralTarget checked={2560,1080,416,0,1728,1080};
+    CHECK(M11_Render_QueueDm1LateralForTarget(sides,712,200,196,320,1,&checked));
+    if(!strcmp(driver,"dummy")){
+        CHECK(M11_Render_HandleResize(2880,1080)==M11_RENDER_OK);
+    }else{
+        CHECK(SDL_SetWindowSize(M11_Render_GetWindow(),2880,1080));
+        CHECK(SDL_SyncWindow(M11_Render_GetWindow()));
+        SDL_PumpEvents();
+    }
+    int ww,wh,dw,dh;
+    CHECK(M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh) && dw==2880 && dh==1080);
+    CHECK(M11_Render_PresentRGBA(center,1280,800)==M11_RENDER_OK);
+    surface=SDL_RenderReadPixels(M11_Render_GetRenderer(),NULL);
+    CHECK(surface!=NULL);
+    if(surface){
+        uint8_t r=0,g=0,b=0,a=0;
+        CHECK(SDL_ReadSurfacePixel(surface,20,540,&r,&g,&b,&a));
+        CHECK(r==0 && g==0 && b==0);
+        CHECK(SDL_ReadSurfacePixel(surface,1440,540,&r,&g,&b,&a));
+        CHECK(r==12 && g==13 && b==14);
+        SDL_DestroySurface(surface);
+    }
+    checked.dw=2880;checked.x=576;
+    CHECK(M11_Render_QueueDm1LateralForTarget(sides,712,200,196,320,1,&checked));
+    CHECK(M11_Render_PresentRGBA(center,1280,800)==M11_RENDER_OK);
+    surface=SDL_RenderReadPixels(M11_Render_GetRenderer(),NULL);
+    CHECK(surface!=NULL);
+    if(surface){
+        uint8_t r=0,g=0,b=0,a=0;
+        CHECK(SDL_ReadSurfacePixel(surface,20,540,&r,&g,&b,&a));
+        CHECK(g==40 && b==80 && a==255);
+        SDL_DestroySurface(surface);
+    }
+done:
+    M11_Render_SetDm1ModernCanvasFit(0);
+    M11_Render_Shutdown();
+#endif
+}
+
 static void check_map_edges(int windowW,
                             int windowH,
                             int scaleMode,
@@ -1541,6 +1655,37 @@ static void check_sdl3_close_request_after_poll_uses_queue_drain(void) {
 #endif
 }
 
+static void check_ultrawide_indexed_targets(void) {
+    static const int sizes[][2] = {{3840, 1080}, {5120, 1440}, {7680, 2160}};
+    static const unsigned char frame[M11_FB_BYTES] = {0};
+    int w = 0, h = 0;
+    if (M11_Render_InitWithWindowMode(640, 400, M11_SCALE_FIT,
+                                      M11_WINDOW_MODE_WINDOWED) != M11_RENDER_OK) {
+        puts("SKIP ultrawide targets: no SDL presentation driver");
+        return;
+    }
+    /* Nearest maps to the drawable for this small window. Exercise the
+     * target guards without requiring an 8K texture in headless CI. */
+    CHECK(M11_Render_SetScaleFilter(M11_SCALE_FILTER_NEAREST) == M11_RENDER_OK);
+    M11_Render_SetModernPresentationActive(0);
+    for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); ++i) {
+        const int tw = sizes[i][0], th = sizes[i][1];
+        CHECK(M11_Render_PresentIndexedToResolution(frame, 320, 200, tw, th)
+              == M11_RENDER_OK);
+        CHECK(M11_Render_GetContentSize(&w, &h) && w == tw && h == th);
+        CHECK(M11_Render_PresentIndexedToResolutionWithSpecialPalette(
+                  frame, 320, 200, tw, th, 0) == M11_RENDER_OK);
+        CHECK(M11_Render_GetContentSize(&w, &h) && w == tw && h == th);
+    }
+    CHECK(M11_Render_PresentIndexedToResolution(frame, 320, 200, 8192, 2049)
+          == M11_RENDER_ERR_INVALID_ARG);
+    CHECK(M11_Render_PresentIndexedToResolutionWithSpecialPalette(
+              frame, 320, 200, 8193, 1080, 0) == M11_RENDER_ERR_INVALID_ARG);
+    CHECK(M11_Render_PresentIndexedToResolution(frame, 320, 200, 7680, 0)
+          == M11_RENDER_ERR_INVALID_ARG);
+    M11_Render_Shutdown();
+}
+
 static void check_renderer_bootstrap_honors_requested_windowed_geometry(void) {
     int initResult = M11_Render_InitWithWindowMode(
         1200, 800, M11_SCALE_FIT, M11_WINDOW_MODE_WINDOWED);
@@ -2012,6 +2157,9 @@ int main(void) {
     check_scaled_letterbox_rejection();
     check_fill_window_mapping();
     check_ultrawide_startup_progress_fit();
+    check_modern_high_resolution_mapping();
+    check_wide_window_limits();
+    check_intermediate_modern_lateral();
     check_modern_ultrawide_policy();
     check_rgba_canvas_ownership();
     check_modern_active_mapping();
@@ -2057,6 +2205,7 @@ int main(void) {
     check_sdl3_stale_pixel_resize_event_preserves_live_retina_pair();
     check_sdl3_window_close_request_quits_renderer();
     check_sdl3_close_request_after_poll_uses_queue_drain();
+    check_ultrawide_indexed_targets();
     check_renderer_bootstrap_honors_requested_windowed_geometry();
 
     /* Wire the dead-code check_integer_scaled_movement_arrows_at_resolution

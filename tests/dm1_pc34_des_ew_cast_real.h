@@ -157,6 +157,12 @@ static int dm1des_ew_cast_for_caster(M11_GameViewState *s,unsigned char *fb,int 
         const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_PROJECTILE]+i*8;
         fprintf(stderr,"actual rune C14 slot%d subtype%d runtimeThing%04x rawNext%04x rawSlot%04x event%u typedSlot%04x\n",i,s->world.projectiles.entries[i].projectileSubtype,(unsigned short)s->world.projectiles.entries[i].reserved1,dm1topaz_word(raw),dm1topaz_word(raw+2),dm1topaz_word(raw+6),s->world.things->projectiles[i].slot);
         if(i==nativeFree) {
+            int eventIndex=dm1topaz_word(raw+6);
+            struct TimelineEvent_Compat event;
+            struct DM1_Event_V1 nativeEvent;
+            int found=F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline)?
+                F0731_TIMELINE_NativeSlotLookup_Compat(&s->world.timeline,eventIndex,&nativeEvent,&event):
+                (eventIndex>=0&&eventIndex<s->world.timeline.count?(event=s->world.timeline.events[eventIndex],1):0);
             DES_EW_REQUIRE(dm1topaz_word(raw)!=THING_NONE&&
                 dm1topaz_word(raw)==s->world.things->projectiles[i].next&&
                 dm1topaz_word(raw+2)==0xff83&&dm1topaz_word(raw+6)==s->world.things->projectiles[i].eventIndex&&
@@ -169,10 +175,8 @@ static int dm1des_ew_cast_for_caster(M11_GameViewState *s,unsigned char *fb,int 
                 s->world.projectiles.entries[i].attack==raw[5]&&
                 s->world.projectiles.entries[i].stepEnergy==sourceLaunchStep&&
                 key_owner_count(s,(unsigned short)(0x3800|i))==1&&
-                dm1topaz_word(raw+6)<s->world.timeline.count&&
-                s->world.timeline.events[dm1topaz_word(raw+6)].kind==TIMELINE_EVENT_PROJECTILE_MOVE&&
-                s->world.timeline.events[dm1topaz_word(raw+6)].aux0==i&&
-                s->world.timeline.events[dm1topaz_word(raw+6)].fireAtTick==castBefore+1,
+                found&&event.kind==TIMELINE_EVENT_PROJECTILE_MOVE&&
+                event.aux0==i&&event.fireAtTick==castBefore+1,
                 "real successful rune Des Ew retains native raw/typed FF83 C14 event ownership");
             dm1des_ew_last_cast_projectile=i;
             magic++;

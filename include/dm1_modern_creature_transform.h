@@ -10,11 +10,11 @@
 /* Render-thread cache. Quantized phases bound rebuild work and ensure the
  * CPU and GPU use identical poses. Pointers remain valid until cache eviction. */
 static inline const DM1ModernCreatureMesh *dm1_creature_cached_pose(
-    int type, float phase, float attack, int coreOnly)
+    int type, float phase, float attack, int form)
 {
     enum { SLOTS=64, PHASES=16 };
     typedef struct Entry {
-        int type, phase, attack, coreOnly;
+        int type, phase, attack, form;
         unsigned age;
         DM1ModernCreatureMesh *mesh;
     } Entry;
@@ -28,11 +28,12 @@ static inline const DM1ModernCreatureMesh *dm1_creature_cached_pose(
     strike=attack>=0.5f;
     /* The Bob gait translates the orb. That motion cancels when
      * independently fitting it to the fixed rear rectangle. */
-    if (coreOnly) q=strike=0;
+    if (type==19 && form==DM1_MATERIALIZER_CORE) q=strike=0;
+    if (type==19 && form==DM1_MATERIALIZER_SPARKS) strike=0;
     ++clock;
     for(int i=0;i<SLOTS;i++){
         if(entries[i].mesh&&entries[i].type==type&&entries[i].phase==q&&
-           entries[i].attack==strike&&entries[i].coreOnly==coreOnly){
+           entries[i].attack==strike&&entries[i].form==form){
             entries[i].age=clock;
             return entries[i].mesh;
         }
@@ -40,14 +41,19 @@ static inline const DM1ModernCreatureMesh *dm1_creature_cached_pose(
     }
     if(!entries[slot].mesh)entries[slot].mesh=malloc(sizeof(*entries[slot].mesh));
     if(!entries[slot].mesh)return NULL;
-    int built=coreOnly ? dm1_modern_materializer_core_mesh(entries[slot].mesh) :
-        dm1_modern_creature_mesh_build_pose(type,q*(6.28318530718f/PHASES),
-                                            (float)strike,entries[slot].mesh);
+    float angle=q*(6.28318530718f/PHASES);
+    int built=type==13 && form ? dm1_modern_couatl_mesh(form,angle,entries[slot].mesh) :
+        type==9 && form ? dm1_modern_golem_mesh(form,angle,entries[slot].mesh) :
+        type==12 && form ? dm1_modern_skeleton_mesh(form,angle,entries[slot].mesh) :
+        type==16 && form ? dm1_modern_trolin_mesh(form,angle,entries[slot].mesh) :
+        type==18 && form ? dm1_modern_armour_mesh(form,angle,entries[slot].mesh) :
+        form ? dm1_modern_materializer_mesh(form,angle,entries[slot].mesh) :
+        dm1_modern_creature_mesh_build_pose(type,angle,(float)strike,entries[slot].mesh);
     if(!built){
         free(entries[slot].mesh);entries[slot].mesh=NULL;
         return NULL;
     }
-    entries[slot].coreOnly=coreOnly;
+    entries[slot].form=form;
     entries[slot].type=type;entries[slot].phase=q;entries[slot].attack=strike;entries[slot].age=clock;
     return entries[slot].mesh;
 }
@@ -62,7 +68,12 @@ static inline const DM1ModernCreatureMesh *dm1_creature_draw_mesh(
     const Dm1ModernPrimitive *p, float phase, float attack)
 {
     return dm1_creature_cached_pose(p->sourceCreatureType, phase, attack,
-        p->sourceCreatureType == 19 && p->sourceMaterializerCoreOnly);
+        p->sourceCreatureType == 19 ? p->sourceMaterializerForm :
+        p->sourceCreatureType == 13 ? p->sourceCouatlForm :
+        p->sourceCreatureType == 9 ? p->sourceGolemForm :
+        p->sourceCreatureType == 12 ? p->sourceSkeletonForm :
+        p->sourceCreatureType == 16 ? p->sourceTrolinForm :
+        p->sourceCreatureType == 18 ? p->sourceArmourForm : 0);
 }
 
 /* Fit a directional mesh to the source draw's projected bounds. */
@@ -98,12 +109,21 @@ static inline float dm1_creature_pose_horizontal_scale(
         const DM1ModernCreatureImport *fire = dm1_modern_creature_import(type);
         if (fire) return dm1_creature_horizontal_scale(fire->rest, width * (53.0f/64.0f));
     }
+    /* The luminous orb fits the same 15 columns through G647–650.
+     * Only the independently fitted G649 scales by its own diameter. */
+    if (type == 19 && mesh->vertexCount > DM1_MATERIALIZER_CORE_VERTICES) return width / (1.8f * 64.0f/84.0f);
     /* G653-G656 use 112 columns. Keep the leg span constant as
      * the knees open outward and the claws unfold. */
     if (type == 21) return width * (103.0f / 112.0f) / 2.45f;
     /* G657-G660 are 64 wide and 87-89 high. Keep the span as the Demon
      * uncurls both arms and leans forward in the attack pose. */
     if (type == 22) return width / (1.8f * 64.0f/89.0f);
+    /* G661-G664 are 64 columns wide. Fit the front and back to the
+     * same 96-row frame as the cuffs rise and both edges billow. */
+    if (type == 23) return width / (1.8f * 64.0f/96.0f);
+    /* G669 leaves six empty columns either side of the flared hem.
+     * Scale the folded sleeves and boots against the 93-row figure. */
+    if (type == 25) return height / 1.8f;
     /* G619-G622 are all 64 pixels wide. Use the 80-pixel standing
      * height to keep the skeleton proportional while its arms pivot. */
     if (type == 12) return width / (1.8f * 64.0f/80.0f);
@@ -117,6 +137,9 @@ static inline float dm1_creature_pose_horizontal_scale(
     /* G635-G638 all span 64 columns. Keep the 83-row standing
      * scale as the Trolin lowers the club into the 74-row strike. */
     if (type == 16) return width / (1.8f * 64.0f/83.0f);
+    /* G643–646 share a 64 by 89 frame. Preserve shoulder width
+     * as the two blades rotate into and out of the picture plane. */
+    if (type == 18) return width / 1.94f;
     /* G632 shows the full length of the worm in a 112x43 profile.
      * G631, G633 and G634 keep a narrower 64-pixel frontal width. */
     if (type == 15) {
@@ -171,20 +194,14 @@ static inline int dm1_creature_mirrors_stance(const Dm1ModernPrimitive *p)
 {
     return p->sourceCreatureMesh && p->sourceOituProfileMirror &&
            (p->sourceCreatureType == 2 || p->sourceCreatureType == 3 ||
+            p->sourceCreatureType == 5 || p->sourceCreatureType == 9 ||
+            p->sourceCreatureType == 12 ||
+            p->sourceCreatureType == 13 ||
             p->sourceCreatureType == 15 ||
-            p->sourceCreatureType == 21 ||
+            p->sourceCreatureType == 16 || p->sourceCreatureType == 18 ||
+            p->sourceCreatureType == 21 || p->sourceCreatureType == 23 ||
+            p->sourceCreatureType == 24 ||
             (p->sourceCreatureType == 14 && p->creatureAttack > 0.0f));
-}
-
-/* G643-G646 are all 64 by 89. The guard spans 57 source columns
- * and the attack still spans 55. The forward sword increases the
- * normalized bounding diameter from at most 2.01 in the guard to
- * 3.05 in G646. Let that extra reach affect only the depth fit. */
-static inline float dm1_creature_lateral_scale(const Dm1ModernPrimitive *p, float fit)
-{
-    if (p->sourceCreatureMesh && !p->sourceItemMesh && p->sourceCreatureType == 18)
-        return fmaxf(fit, p->width / 2.01f);
-    return fit;
 }
 
 static inline void dm1_creature_transform(
@@ -235,7 +252,6 @@ static inline void dm1_creature_transform(
         normalY = c*ny - s*normalZ;
         normalZ = s*ny + c*normalZ;
     }
-    horizontalScale = dm1_creature_lateral_scale(p, horizontalScale);
     position[0] = p->x + horizontalScale * rightX * vx * lateral + forwardX * localZ;
     position[1] = p->y + localY;
     position[2] = p->z + horizontalScale * rightZ * vx * lateral + forwardZ * localZ;
@@ -306,7 +322,7 @@ static inline int dm1_creature_pose_material(const Dm1ModernPrimitive *p,
 static inline float dm1_golem_stone_gain(const DM1ModernCreatureVertex *v,
                                          unsigned index, float attack)
 {
-    enum { THIGHS=952, FEET=1417, HEAD=1625, ARMS=2147 };
+    enum { THIGHS=952, FEET=1417, HEAD=1625, ARMS=2375 };
     float gain = 1.0f;
     if (index < THIGHS) {
         float clasp = attack >= 0.5f ? 0.94f : 1.27f;
@@ -353,8 +369,22 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 9 &&
         !p->sourceItemMesh && point->material == 0) {
-        float gain = dm1_golem_stone_gain(point,index,p->creatureAttack);
+        /* G610's low grip shades the waist as in G612. */
+        float low=p->sourceGolemForm==DM1_GOLEM_PROFILE?1.0f:p->creatureAttack;
+        float gain = dm1_golem_stone_gain(point,index,low);
         for (int c = 0; c < 3; c++) mat.baseColor[c] *= gain;
+    }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 9 &&
+        !p->sourceItemMesh && finish && index>=2827 && index<3099) {
+        /* G609 and G610 show dark pits in the club. The chipped
+         * rings in Bob carry these cavities through the strike. */
+        int ring=(index-2827)/16, spoke=(index-2827)%16;
+        float gain=0.84f;
+        if ((ring>=11 && ring<=13 && (spoke==4 || spoke==5)) ||
+            (ring>=9 && ring<=11 && (spoke==0 || spoke==1)) ||
+            (ring>=8 && ring<=10 && (spoke==9 || spoke==10)))
+            gain=0.21f;
+        for(int c=0;c<3;c++)mat.baseColor[c]*=gain;
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 11 &&
         !p->sourceItemMesh && point->material == 0) {
@@ -386,16 +416,14 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         }
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 12 &&
-        !p->sourceItemMesh && point->material == 2 && index >= 659 && index < 726) {
-        /* G619 and G622 have black eye and nose openings. Skip
-         * the first 30 jaw points of Bob's dark_socket group. The
-         * two orbits use 25 points each and the nose uses 17. */
+        !p->sourceItemMesh && point->material == 2 && index >= 145 && index < 277) {
+        /* G619 and G622 have black eye and nose openings. */
         mat.baseColor[0] = mat.baseColor[1] = mat.baseColor[2] = 0.0f;
         mat.roughness = 1.0f;
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 12 &&
         !p->sourceItemMesh && point->material == 0 &&
-        ((index >= 1741 && index < 1773) || (index >= 1855 && index < 1885))) {
+        index >= 1825 && index < 1997) {
         /* G619 and G621 show grey seams under the white kneecaps.
          * Shade the paired femoral condyles of each Bob thigh from
          * palette grey 2 to 12 underneath. Leave both patellae white. */
@@ -410,7 +438,10 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         enum { COIL = 65*16, FORK = COIL+42+45, TEETH = FORK+84+48+48+32 };
         if (index < COIL) {
             unsigned ring = index/16u;
-            if (point->ny < -0.28f) {
+            /* G626 turns the gold ventral plates toward the party.
+             * The return loop still shows its green back. */
+            int raised = p->creatureAttack > 0.5f && ring>=25 && ring<56;
+            if (raised ? point->nz > 0.57f : point->ny < -0.28f) {
                 mat = materials[3];
                 if (ring&1u) mat.baseColor[1] *= 0.39f;
                 mat.emissive[0] = 0.059f;
@@ -422,7 +453,7 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             }
         } else if (index < FORK) {
             mat.baseColor[0] = 0.95f;
-        } else if (index < TEETH) {
+        } else if (index < TEETH || (index>=2674 && index<2722)) {
             mat.baseColor[1] = 0.95f;
             mat.baseColor[2] = 0.86f;
             mat.roughness = 0.23f;
@@ -444,7 +475,27 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             if (index < FIN) {
                 int fringe = index >= VANES && (index-VANES)%24 >= 16;
                 float strike = fminf(1.0f, fmaxf(0.0f, p->creatureAttack));
-                if (!fringe) underside *= 1.0f-0.90f*strike;
+                /* Five 12-point rings run out to each tip. G626
+                 * retains a cobalt rim even when facing the party. */
+                int tip=index>=2183 && index<2303 && (index-2183)%60>=48;
+                if (strike>0.0f) {
+                    float swept=(fringe||tip)?1.0f:0.1f*underside;
+                    underside+=strike*(swept-underside);
+                } else if (p->sourceCouatlForm==DM1_COUATL_REAR) underside*=0.35f;
+                else if (p->sourceCouatlForm==DM1_COUATL_FRONT && !fringe)
+                    underside=point->x>0.0f?0.86f:0.06f;
+            }
+            if (index>=2782) {
+                /* Seven overlapping 34-point coverts per wing. The
+                 * keel catches the light above each shaded vane. */
+                unsigned local=(index-2782)%34;
+                float keel=(local>0 && local<33 && (local-1)%8==0)?1.0f:0.0f;
+                float shade=local<9 ? 0.57f : 0.87f;
+                underside=point->x>0 && p->sourceCouatlForm==DM1_COUATL_FRONT &&
+                          p->creatureAttack<0.5f ? 0.90f-0.64f*keel : 0.29f-0.23f*keel;
+                mat.baseColor[1]*=shade+0.33f*keel;
+                mat.baseColor[2]*=shade+0.22f*keel;
+                mat.roughness=0.74f-0.22f*keel;
             }
             mat.baseColor[1] *= 1.0f - 0.95f*underside;
             mat.baseColor[2] += 0.14f*underside;
@@ -650,20 +701,27 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             float violet = 0.5f + 0.5f*wave;
             float green = fminf(1.0f, fmaxf(0.0f, 1.16f - 1.84f*point->v));
             green *= 0.68f + 0.32f*cosf(point->u*1.63f - 19.0f*point->v);
-            /* Green streaks cross the knees and run down the shins
-             * in G635–638. Follow Bob's paired kneecaps, haunches and
-             * tendons, keeping the skin between them blue. */
-            enum { KNEES = 2012, TENDONS = KNEES+4*42, LIDS = TENDONS+2*32 };
-            if (index >= KNEES && index < TENDONS) {
-                float streak = 0.96f - 1.65f*fabsf(point->nx+0.31f*point->ny);
-                green = fmaxf(green, streak);
-            } else if (index >= TENDONS && index < LIDS) {
-                green = 0.88f + 0.12f*wave;
+            /* Two continuous 17-ring legs. The green streaks cross
+             * the kneecaps, then narrow along the raised shin tendons.
+             * Follow each ring so they stay fixed through a stride. */
+            enum { LEGS=1490, LEG=2+17*18 };
+            if (index >= LEGS && index < LEGS+2*LEG) {
+                unsigned i=(index-LEGS)%LEG;
+                if (i && i<LEG-1) {
+                    unsigned ring=(i-1)/18;
+                    float a=6.2831853f*((i-1)%18)/18.0f;
+                    float x=sinf(a)*(index<LEGS+LEG?1.0f:-1.0f);
+                    float tendon=fmaxf(0.0f,1.0f-2.7f*fabsf(x-0.34f));
+                    float knee=fmaxf(0.0f,1.0f-1.42f*fabsf(x+0.07f));
+                    float marking=ring<7?tendon:ring<=10?knee:0.72f*knee;
+                    if(ring<15 && cosf(a)>0.0f)
+                        green=fmaxf(green,marking*(0.89f+0.11f*wave));
+                }
             }
-            mat.baseColor[0] = (1.0f-green)*(0.018f+0.21f*violet);
+            mat.baseColor[0] = (1.0f-green)*(0.012f+0.115f*violet);
             mat.baseColor[1] += green*0.52f;
-            mat.baseColor[2] *= (1.0f-green)*(1.0f-0.59f*violet);
-            mat.roughness += 0.1f*wave;
+            mat.baseColor[2] *= (1.0f-green)*(1.0f-0.39f*violet);
+            mat.roughness += 0.065f*wave;
         } else if (index < 42) {
             mat.baseColor[0] = 0.82f;
         }
@@ -699,6 +757,15 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         }
     }
     if (p->kind == DM1_MODERN_CREATURE && !p->sourceItemMesh &&
+        p->sourceCreatureType == 18 && point->material == 2 && index >= 2908) {
+        /* G643–646 use brown (3 and 5) below the yellow guards.
+         * The other dark parts are the visor and its breathing slots. */
+        mat.baseColor[0] = 0.155f;
+        mat.baseColor[1] = 0.055f;
+        mat.baseColor[2] = 0.016f;
+        mat.roughness = 0.74f;
+    }
+    if (p->kind == DM1_MODERN_CREATURE && !p->sourceItemMesh &&
         dm1_modern_armour_leg(p->sourceCreatureType,index) &&
         point->u < -0.024f && point->v > 0.18f && point->v < 1.08f) {
         /* G645 shows grey backing (12) between brown fastenings
@@ -713,6 +780,22 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             mat.metallic = 0.0f;
             mat.roughness = 0.81f;
         }
+    }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 19 &&
+        !p->sourceItemMesh && point->material < 2) {
+        /* G647 shows two amber tones threaded with yellow. The
+         * G650 surge thickens into bronze with brown shaded sides. */
+        float attack = p->sourceMaterializerForm ? 0.0f : p->creatureAttack;
+        float pulse = 0.5f + 0.5f*sinf(19.0f*point->y + 6.0f*point->x -
+                                        3.0f*p->creaturePhase);
+        int spark = point->material == 1;
+        float crest = fmaxf(0.0f,0.85f*point->nz+0.52f*point->ny);
+        float glow = (spark ? 0.65f : 0.035f+0.45f*crest*crest)*
+                     (0.32f+0.68f*pulse)*(1.0f-0.51f*attack);
+        mat.emissive[0] = glow;
+        mat.emissive[1] = glow*(spark ? 0.75f : 0.34f+0.16f*pulse);
+        mat.baseColor[0] *= 1.0f - 0.45f*attack;
+        mat.baseColor[1] *= 1.0f - 0.66f*attack;
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 19 &&
         !p->sourceItemMesh && point->material == 3) {
@@ -823,17 +906,31 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 23 &&
         !p->sourceItemMesh && point->material < 2) {
-        /* G663 is entirely black. Fade the G661/G662 grey folds (12,1)
-         * and mask (2) into the back in model space. Bob places the six
-         * pleats after the robe and the sleeve bands after both sleeves. */
-        int pleat = index >= 110 && index < 302;
-        int trim = point->material == 1 && index >= 774;
-        float front = fminf(1.0f, fmaxf(0.0f, 0.30f + 0.86f*point->nz));
-        float gain = 0.042f + front*front*(3.0f-2.0f*front);
-        if (pleat) gain *= 2.25f;
-        if (trim) gain *= 0.39f;
+        /* G663 is entirely black. Only the raised faces of the woven
+         * G661/G662 folds and the burnished mask catch the light. */
+        float front = fminf(1.0f, fmaxf(0.0f, 0.29f + 0.85f*point->nz));
+        float gain = 0.009f + front*front*(3.0f-2.0f*front);
+        if (!point->material) gain *= 1.74f;
         for (int c = 0; c < 3; c++) mat.baseColor[c] *= gain;
         mat.roughness += (1.0f-mat.roughness)*(1.0f-front);
+    }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 24 &&
+        !p->sourceItemMesh && point->material == 0) {
+        /* G665–G668 place copper highlights next to deep red scales.
+         * The six throat plates are softer than the polished brow,
+         * shoulder shields and forearm scales of the Bob study. */
+        int plate = (index >= 1528 && index < 1901) || (index >= 3020 && index < 3414);
+        if (index >= 342 && index < 477) {
+            mat.baseColor[0] = 0.63f;
+            mat.baseColor[1] = 0.16f;
+            mat.baseColor[2] = 0.046f;
+            mat.roughness = 0.66f;
+        } else if (plate) {
+            mat.baseColor[0] = 0.64f;
+            mat.baseColor[1] = 0.092f;
+            mat.baseColor[2] = 0.031f;
+            mat.roughness = 0.39f;
+        }
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 24 &&
         !p->sourceItemMesh && point->material == 2 && index < 90u) {
@@ -843,39 +940,56 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         float height = fminf(1.0f, fmaxf(0.0f, (point->v-0.29f)*3.0f));
         float distance = fabsf(point->u) - (0.025f+0.087f*height);
         float ridge = fmaxf(0.0f, 1.0f-190.0f*distance*distance);
-        float grey = 0.07f + 0.27f*ridge*ridge;
+        float grey = 0.12f + 0.64f*ridge*ridge;
         mat.baseColor[0] = mat.baseColor[1] = mat.baseColor[2] = grey;
         mat.roughness = 0.53f - 0.16f*ridge;
     }
     if (p->kind == DM1_MODERN_CREATURE && !p->sourceItemMesh &&
-        (p->sourceCreatureType == 25 || p->sourceCreatureType == 26)) {
-        /* G669/G670 share Bob's face. Only the Grey Lord exposes
-         * his hands. Leave the dark robe seam, cord and belt alone. */
-        int grey = p->sourceCreatureType == 26;
-        if (point->material == 2 && ((index >= 344 && index < 386) ||
-            (grey && index >= 702 && index < 1206))) {
-            mat.baseColor[0] = 0.287f;
-            mat.baseColor[1] = 0.067f;
-            mat.baseColor[2] = 0.0f;
-        }
-        /* Each sleeve has four eight-point rings from shoulder to
-         * wrist. The gold border of G670 continues around the hem. */
-        unsigned sleeve = grey ? 638 : 470;
-        if (index >= sleeve && index < sleeve+64) {
-            unsigned ring = (index-sleeve)%32 / 8;
-            if (!grey && ring == 0) {
-                mat.baseColor[0] = mat.baseColor[1] = 0.0f;
-                mat.baseColor[2] = 1.0f;
-            } else if (grey && ring == 3) {
-                mat.baseColor[0] = mat.baseColor[1] = 1.0f;
-                /* The two cuffs wind in opposite directions. */
-                unsigned rim = (index-sleeve)%8;
-                if (index >= sleeve+32) rim = (8-rim)%8;
-                mat.baseColor[2] = rim < 4 ? 1.0f : 0.0f;
+        p->sourceCreatureType == 25) {
+        /* G669. Dark brows, red lining, black boots. Three gold
+         * stripes cross each epaulette. Keep these out of the robe
+         * weave and distinct from the scarlet collar clasps. */
+        if (point->material == 2) {
+            if (index < 1435) {
+                mat.baseColor[0] = 0.287f;
+                mat.baseColor[1] = 0.067f;
+                mat.baseColor[2] = 0.003f;
+            } else if (index >= 1567 && index < 1715) {
+                mat.baseColor[0] = 0.154f;
+                mat.baseColor[1] = mat.baseColor[2] = 0.002f;
+                mat.roughness = index < 1609 ? 0.45f : 0.86f;
+            } else {
+                mat.baseColor[0] = mat.baseColor[1] = mat.baseColor[2] = 0.005f;
             }
+        } else if (point->material == 1 && index < 2207) {
+            int blue = index < 1931;
+            int gold = !blue && index < 2123;
+            mat.baseColor[0] = blue ? 0.0f : 1.0f;
+            mat.baseColor[1] = gold ? 0.88f : 0.0f;
+            mat.baseColor[2] = blue ? 1.0f : 0.0f;
+            mat.roughness = blue ? 0.64f : 0.35f;
+            mat.metallic = gold ? 0.35f : 0.0f;
         }
-        if (grey && index >= 1374 && point->material == 1 && point->ny < 0.0f)
-            mat.baseColor[2] = 0.0f;
+    }
+    if (p->kind == DM1_MODERN_CREATURE && !p->sourceItemMesh &&
+        p->sourceCreatureType == 26) {
+        /* G670. Brown skin (5), red lips (8) and the knotted
+         * rope (3). The last four accent parts are the golden
+         * edging (11) sewn over the white cuffs, hem and collar. */
+        if (point->material == 2) {
+            int skin = index < 1778;
+            int lips = index >= 2323 && index < 2365;
+            mat.baseColor[0] = skin ? 0.287f : lips ? 0.42f : 0.163f;
+            mat.baseColor[1] = skin ? 0.067f : lips ? 0.004f : 0.023f;
+            mat.baseColor[2] = skin ? 0.003f : 0.001f;
+            mat.roughness = skin ? 0.63f : lips ? 0.45f : 0.86f;
+        } else if (point->material == 1 && index >= 3205) {
+            mat.baseColor[0] = 1.0f;
+            mat.baseColor[1] = 0.88f;
+            mat.baseColor[2] = 0.008f;
+            mat.roughness = 0.39f;
+            mat.metallic = 0.22f;
+        }
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 6 && !p->sourceItemMesh)
         dm1_modern_screamer_material(index, &mat);
@@ -1047,31 +1161,6 @@ static inline void dm1_giggler_arm(const DM1ModernCreatureVertex *rest,
     color[0]*=0.32f;
     color[1]=fminf(1.0f,color[1]*(0.09f+2.55f*cyan));
     color[2]=fminf(1.0f,color[2]*(1.55f-0.38f*cyan));
-}
-
-/* On map 8, G600–602 outline the rust limbs and tail in cyan
- * (9 maps to 4). Bob's knee plates and spurs share the shell atlas.
- * Give them rust centers and roll the cyan onto grazing surfaces. */
-static inline void dm1_ruster_rim(unsigned index, const Dm1ModernCamera *camera,
-    float x, float y, float z, const float normal[3], float color[3])
-{
-    enum { LEGS=1368, CLAWS=1764, TAIL=2276, FORK=2388, KNEES=2436,
-           PLATES=2580, GLINTS=2724 };
-    int plate=index>=PLATES && index<GLINTS;
-    if (!((index>=LEGS && index<CLAWS) || (index>=TAIL && index<FORK) ||
-          (index>=KNEES && index<GLINTS))) return;
-    float cosine2=dm1_creature_view_cosine2(camera,x,y,z,normal);
-    float rim=fmaxf(0.0f,1.0f-3.5f*cosine2);
-    rim*=rim;
-    if (plate) {
-        float tone=0.72f+color[1];
-        color[0]=0.282f*tone;
-        color[1]=0.061f*tone;
-        color[2]=0.006f*tone;
-    }
-    color[0]*=1.0f-rim;
-    color[1]+=(0.62f-color[1])*rim;
-    color[2]+=(0.69f-color[2])*rim;
 }
 
 /* G605/G606 show squared planes on the stones, even when they

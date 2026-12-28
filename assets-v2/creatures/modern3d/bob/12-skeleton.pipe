@@ -1,35 +1,52 @@
-#strike move(0,-0.065,0)
-# G619-G622. Preserve the existing falchion reduction. Its original
-# grouping also caught the pelvic rim, shield boss and shield rim.
-#deduplicate body_jaw body_left_leg body_right_leg body_right_arm body_left_arm
-#snap body_vault
-#lod omit 0 process|stud|tack|inlay|mark|distal|seam|watchfire|^sun ray|costal arch|sternum|acromion|scapula|clavicle|^bound rim[.]
-#lod accent_gear 187 falchion|guard|pommel|quillon|fuller
-#lod dark_grip 21 leather grip
-#lod dark_cap 13 ^grip ferrule$
-#lod dark_base 13 ^grip ferrule[.]
-#lod light_oak 334 oak stave|^grip$|^grip mount
-#lod accent_rim 230 ^bound rim|shield boss|boss pin
-#lod dark_socket 178 orbit|darkness|gap
-#lod body_vault 852 skull
+#strike move(0,-0.032,0)
+# G619 guard, G620 long step, G621 rear, G622 raised guard.
+# Retain the study's teeth, mandible, vertebrae and pelvic bones.
+#closed
+#lod omit 0 process|stud|tack|inlay|mark|distal|seam|watchfire
 #lod body_jaw 176 mandible|ramus
 #lod body_teeth 187 tooth
 #lod body_spine 422 vertebra|cervical
 #lod body_hip 240 ilium|obturator|sacr
-#lod body_right_thigh 202 ^(fem|patella).*001$|condyle.*00[23]$
-#lod body_left_thigh 202 ^fem|^patella|^condyle
-#lod body_right_leg 350 ^(tibia|fibula|talus|heel).*001$|^(metatarsal|toe).*00[5-9]$
-#lod body_left_leg 350 ^(tibia|fibula|talus|heel|metatarsal|toe)
-#lod body_upper 196 ^humer|olecranon
-#lod body_right_arm 262 ^(carpal block|radius|ulna|opposing thumb).*001$|metacarpal.*00[4-7]$|^gripping phalanx.*0(1[2-9]|2[0-3])$
-#lod body_left_arm 264 .*
-def sway(k) = k | rot(0,1.4*s+0.86*hit,0)
-def chest(k) = sway(k | rot(8*hit,6*hit,-12*hit,origin=(0,0,0.98)))
-def skull(k) = chest(k | scale(1.2,1,0.895) | move(0.012,-0.01,0.193) | rot(4*hit,8*hit,5+8*hit,origin=(0,-0.05,1.57)))
-body_vault = skull(load("@body_vault.obj"))
-body_jaw = skull(load("@body_jaw.obj") | rot(6*hit,0,0,origin=(0,-0.07,1.66)))
-body_teeth = skull(load("@body_teeth.obj"))
-dark_socket = skull(load("@dark_socket.obj"))
+#lod omit 0 .*
+side = max(0,-s)
+rear = max(0,s)
+def pose(front,walk,back,attack) = front*(1-side-rear-hit)+side*walk+rear*back+hit*attack
+def joint(d,l,r) = (l+r+d*(r-l))*0.5
+shift = pose(0.139,0,0.082,-0.055)
+def pelvis(k) = k | move(shift,0,0)
+def chest(k) = pelvis(k | scale(1.05,1+0.061*side,1) |
+    rot(9*hit,15*hit,-9*hit,origin=(0,0,0.968)))
+def skull(k) = chest(k | rot(-2*side,3*hit,-3+7*hit,origin=(0,-0.05,1.57)) | move(0,0.055*side,0))
+# Broad dome narrowing at the temples. The brow overhangs the
+# recessed orbits, with a second ledge under each cheek.
+def vault(z,w,b,r) = [(w*sin(a),b-r*cos(a),z) for a in linspace(0,15*pi/8,16)]
+body_vault = skull(loft([vault(1.623,0.05,-0.135,0.047),
+    vault(1.665,0.067,-0.121,0.061),vault(1.689,0.105,-0.054,0.12),
+    vault(1.714,0.112,-0.025,0.104),vault(1.759,0.116,-0.022,0.113),
+    vault(1.785,0.121,-0.05,0.141),vault(1.826,0.115,-0.052,0.133),
+    vault(1.863,0.091,-0.042,0.11),vault(1.883,0.055,-0.041,0.065),
+    [(0,-0.041,1.891)]]))
+def eye(k) = skull(k | rot(0,0,21) | move(0.055,-0.159,1.745) | mirror("x"))
+dark_orbit = eye(egg(0,0,0,0.05,0.021,0.044))
+dark_nose = skull(loft([vault(1.658,0.023,-0.18,0.013),vault(1.68,0.018,-0.182,0.014),vault(1.711,0.005,-0.177,0.011)]))
+body_brow = eye(tube([(-0.049,-0.015,0.02),(-0.03,-0.023,0.039),
+    (-0.002,-0.025,0.043),(0.034,-0.02,0.039),(0.047,0.004,0.025),
+    (0.051,0.01,-0.009),(0.042,0,-0.034),(0.016,-0.01,-0.044),
+    (-0.022,-0.022,-0.041),(-0.041,-0.023,-0.026),(-0.048,-0.016,0.024)],
+    r=[0.009,0.016,0.013,0.016,0.012,0.009,0.016,0.015,0.009,0.007,0.008],segs=6))
+body_cheek = skull(tube([(0.053,-0.15,1.664),(0.089,-0.14,1.692),
+    (0.107,-0.106,1.696),(0.105,-0.052,1.707)],r=[0.015,0.022,0.01,0.018],segs=7) | mirror("x"))
+body_jaw = skull(load("@body_jaw.obj") | rot(5*hit,0,0,origin=(0,-0.07,1.66)))
+body_teeth = skull(load("@body_teeth.obj") | move(0.015,0,0))
+dark_gap = skull(egg(0,-0.145,1.615,0.062,0.03,0.023))
+# The nuchal ridge rounds the back of the skull into the cervical
+# vertebrae. The teeth of the study stop short of the incisors.
+body_nape = skull(egg(0,0.018,1.718,0.093,0.063,0.079))
+def incisor(x,y) = skull(tube([(x,y,1.631),(x,y-0.002,1.609),
+    (x,y,1.603)],r=[0.009,0.008,0.006],segs=5) | mirror("x"))
+body_incisor = incisor(0.009,-0.185)
+body_lateral = incisor(0.026,-0.18)
+body_canine = incisor(0.043,-0.172)
 body_spine = chest(load("@body_spine.obj") | scale(1.10,1.02,1))
 
 # G619 and G621 show distinct pale arches with gaps between them.
@@ -70,26 +87,136 @@ body_scapula = chest(loft([blade(0.126,0.113,1.265,0.008,0.008),
 body_acromion = chest(loft([collar(0.175,0.092,1.42,0.018,0.016),
     collar(0.238,0.032,1.45,0.041,0.034),collar(0.267,-0.053,1.46,0.017,0.015)]) | mirror("x"))
 
-body_upper = chest(load("@body_upper.obj"))
-body_hip = sway(load("@body_hip.obj"))
-def step_leg(k,d) = sway(k | rot(-8*d*s-(10*d+4)*hit,2*d-6*d*hit,0,origin=(d*0.126,0,0.91)) | move(0,0,0.037*max(0,d*s)+0.007*(1-d)*hit))
-body_left_thigh = step_leg(load("@body_left_thigh.obj"),-1)
-body_right_thigh = step_leg(load("@body_right_thigh.obj"),1)
-body_left_leg = step_leg(load("@body_left_leg.obj") | rot(12*hit+4*s,0,0,origin=(-0.19,0.035,0.526)),-1)
-body_right_leg = step_leg(load("@body_right_leg.obj") | rot(16*hit-4*s,0,0,origin=(0.19,-0.25,0.526)),1)
-# Pivot both forearms at the elbow. G622 raises the oak shield in
-# front of the ribs while the trailing heel lifts from the floor.
-def guard(k) = chest(k | rot(2-62*hit,-2*hit,4-34*hit,origin=(0.374,-0.016,1.131)))
-def oak(k) = guard(k | scale(1.05,1,1.14) | move(-0.019,0,-0.157) | rot(-39+98*hit,7,26+29*hit,origin=(0.374,-0.29,1.122)))
-body_right_arm = guard(load("@body_right_arm.obj"))
-accent_rim = oak(load("@accent_rim.obj"))
-light_oak = oak(load("@light_oak.obj"))
-# The G619 silhouette is solid. Inset the board under the reduced
-# staves at the centre and inner radius of the original bound rim.
-light_inset = oak(cyl(0.251,0.009,axis=y,segs=22) | move(0.374,-0.365,1.122))
-def hand(k) = chest(k | rot(11-22*hit,26*hit,-12+21*hit,origin=(-0.374,-0.016,1.131)))
-body_left_arm = hand(load("@body_left_arm.obj"))
-accent_gear = hand(load("@accent_gear.obj"))
-dark_grip = hand(load("@dark_grip.obj"))
-dark_cap = hand(load("@dark_cap.obj"))
-dark_base = hand(load("@dark_base.obj"))
+body_hip = pelvis(load("@body_hip.obj") | scale(1.14,1.14,1))
+# Two condyles and a separate white patella on each knee. In
+# G620 the trailing ankle rises a full foot-length off the ground.
+def kx(d) = shift+pose(0.172*d,0.117*d,0.211*d,0.181*d+0.035)
+def ky(d) = pose(-0.036*d-0.075,-0.239*d+0.018,0.074*d+0.065,-0.178*d-0.058)
+def kz(d) = pose(0.557+0.019*d,0.531,0.515-0.008*d,0.542+0.026*d)
+def ax(d) = kx(d)+pose(0.002*d,0.01*d,0.002*d,-0.113)
+def ay(d) = pose(0.043*d+0.043,-0.381*d+0.144,-0.02*d-0.036,-0.197*d)
+def az(d) = pose(0.128+0.033*d,0.202-0.116*d,0.108+0.018*d,0.155-0.065*d)
+def hip(d,t) = ((shift+0.148*d)*(1-t)+kx(d)*t,ky(d)*t,0.922*(1-t)+kz(d)*t)
+def femur(d) = tube([hip(d,t) for t in [-0.051,0,0.118,0.25,0.79,0.946,1]],
+    r=[0.029,0.047,0.038,0.032,0.033,0.045,0.039],segs=8)
+body_thigh_l = femur(-1)
+body_thigh_r = femur(1)
+def end(d) = egg(0.021,0,0,0.033,0.049,0.042) | mirror("x") | move(kx(d),ky(d),kz(d)-0.011)
+body_condyle_l = end(-1)
+body_condyle_r = end(1)
+def cap(d) = egg(kx(d),ky(d)-0.045,kz(d)+0.01,0.047,0.026,0.034)
+body_patella_l = cap(-1)
+body_patella_r = cap(1)
+def shin(d,t,w) = (kx(d)*(1-t)+ax(d)*t+w*d,ky(d)*(1-t)+ay(d)*t,kz(d)*(1-t)+az(d)*t)
+def tibia(d) = tube([shin(d,t,-0.012) for t in [0.062,0.115,0.248,0.773,0.958,1.024]],
+    r=[0.028,0.033,0.024,0.019,0.03,0.025],segs=7)
+def fibula(d) = tube([shin(d,0.074,0.028),shin(d,0.173,0.042),
+    shin(d,0.78,0.043),shin(d,1.036,0.029)],r=[0.017,0.012,0.011,0.018],segs=6)
+body_tibia_l = tibia(-1)
+body_tibia_r = tibia(1)
+body_fibula_l = fibula(-1)
+body_fibula_r = fibula(1)
+def step(k,d) = k | rot(joint(d,67*side+26*hit,0),0,d*(13-13*side)) | move(ax(d),ay(d),az(d))
+def heel(d) = step(egg(0,-0.008,-0.028,0.051,0.066,0.049),d)
+body_heel_l = heel(-1)
+body_heel_r = heel(1)
+def toe(d,i) = step(tube([(0.015*i,-0.026,-0.023),(0.019*i,-0.072,-0.037),
+    (0.023*i,-0.122,-0.066),(0.023*i,-0.139,-0.068),
+    (0.024*i,-0.17+0.008*d*i,-0.071)],r=[0.012,0.009,0.014,0.01,0.013],segs=5),d)
+body_digit_l0 = toe(-1,-2)
+body_digit_l1 = toe(-1,-1)
+body_digit_l2 = toe(-1,0)
+body_digit_l3 = toe(-1,1)
+body_digit_l4 = toe(-1,2)
+body_digit_r0 = toe(1,-2)
+body_digit_r1 = toe(1,-1)
+body_digit_r2 = toe(1,0)
+body_digit_r3 = toe(1,1)
+body_digit_r4 = toe(1,2)
+
+# Each humerus runs from the outer end of its clavicle to the bent
+# elbow. Split the forearm into two shafts widening at opposite ends.
+def sx(d) = shift+d*0.266*(1-2*side)+hit*0.118
+def sy(d) = -0.042-hit*(0.081+0.042*d)
+def sz(d) = 1.45-0.064*hit*d
+def ex(d) = joint(d,pose(-0.19,0.238,-0.216,-0.253),pose(0.441,-0.221,0.43,0.253))
+def ey(d) = joint(d,pose(-0.082,0.294,-0.017,-0.232),pose(-0.07,-0.009,-0.043,-0.117))
+def ez(d) = joint(d,pose(1.219,1.213,1.177,1.072),pose(1.145,1.166,1.172,1.068))
+def hx(d) = joint(d,pose(-0.367,0.22,-0.308,-0.318),pose(0.357,-0.247,0.442,0.132))
+def hy(d) = joint(d,pose(-0.231,-0.028,-0.234,-0.248),pose(-0.338,-0.257,-0.297,-0.341))
+def hz(d) = joint(d,pose(1.052,1.089,0.951,1.232),pose(1.087,1.121,1.069,1.216))
+def upper(d,t) = (sx(d)*(1-t)+ex(d)*t,sy(d)*(1-t)+ey(d)*t,sz(d)*(1-t)+ez(d)*t)
+def lower(d,t,w) = (ex(d)*(1-t)+hx(d)*t+w,ey(d)*(1-t)+hy(d)*t,ez(d)*(1-t)+hz(d)*t+w*(1-hit))
+def humerus(d) = tube([upper(d,t) for t in [-0.049,0.03,0.148,0.28,0.8,0.976,1.04]],
+    r=[0.024,0.043,0.033,0.023,0.024,0.039,0.029],segs=8)
+def radius(d) = tube([lower(d,t,0.014) for t in [0,0.165,0.74,0.892,0.98]],
+    r=[0.021,0.011,0.013,0.02,0.016],segs=6)
+def ulna(d) = tube([lower(d,t,-0.015) for t in [-0.054,0.061,0.245,0.789,0.964]],
+    r=[0.023,0.021,0.014,0.012,0.017],segs=6)
+body_humerus_l = humerus(-1)
+body_humerus_r = humerus(1)
+body_radius_l = radius(-1)
+body_radius_r = radius(1)
+body_ulna_l = ulna(-1)
+body_ulna_r = ulna(1)
+
+# Both grips pass through closed fingers. Turn the flat of the
+# falchion towards the camera in profile and lower its point.
+def wield(k) = k | rot(0,pose(-27,54,-32,18),0) |
+    rot(0,0,-90*side) | rot(pose(7,-2,6,37),0,0) | move(hx(-1),hy(-1),hz(-1))
+def cover(k) = k | rot(0,0,pose(51,-88,71,12)) |
+    rot(0,pose(-48,0,-36,2),0) | move(hx(1),hy(1),hz(1))
+def finger(j) = tube([(0.026,0.036,0.021*j),(0.039,0.006,0.022*j),
+    (0.03,-0.028,0.022*j),(-0.002,-0.036,0.021*j),(-0.032,-0.018,0.019*j)],
+    r=[0.009,0.013,0.01,0.013,0.009],segs=5)
+def thumb() = tube([(-0.031,0.021,0),(-0.039,-0.006,0.042),(-0.017,-0.034,0.052)],
+    r=[0.016,0.012,0.014],segs=6)
+body_hand_l = wield(egg(0,0.025,0,0.038,0.022,0.043))
+body_hand_r = cover(egg(0,0.025,0,0.038,0.022,0.043))
+body_grip_l1 = wield(finger(-1.5))
+body_grip_l2 = wield(finger(-0.5))
+body_grip_l3 = wield(finger(0.5))
+body_grip_l4 = wield(finger(1.5))
+body_thumb_l = wield(thumb())
+body_grip_r1 = cover(finger(-1.5))
+body_grip_r2 = cover(finger(-0.5))
+body_grip_r3 = cover(finger(0.5))
+body_grip_r4 = cover(finger(1.5))
+body_thumb_r = cover(thumb())
+def falchion(z,c,w,t) = [(c+w*i,t*j,z) for (i,j) in
+    [(1,0),(0.79,0.65),(0.22,1),(-0.8,0.35),(-1,0),(-0.8,-0.35),(0.22,-1),(0.79,-0.65)]]
+accent_blade = wield(loft([falchion(0.086,0,0.032,0.011),
+    falchion(0.108,0,0.037,0.012),falchion(0.319,-0.012,0.029,0.009),
+    falchion(0.521,-0.016,0.034,0.008),falchion(0.622,-0.009,0.041,0.007),
+    falchion(0.671,0.002,0.031,0.005),[(0.042,0,0.73)]]) | scale(1,1,1-0.119*hit+0.129*side))
+light_guard = wield(tube([(-0.098,0,0.11),(-0.082,0,0.093),
+    (-0.051,0,0.089),(0,0,0.084),(0.075,0,0.101),(0.096,0,0.096)],
+    r=[0.007,0.015,0.011,0.021,0.011,0.007],segs=7))
+dark_handle = wield(cyl(0.022,0.223,segs=9) | move(0,0,-0.012))
+light_pommel = wield(egg(0,0,-0.113,0.034,0.032,0.031))
+# The shield presents a narrow ellipse to the viewer in G619/621
+# and a broad face in G622. Keep the iron binding proud of the oak.
+dark_strap = cover(cyl(0.026,0.196,segs=9))
+def cleat(i) = cover(box(0.045,0.096,0.021) | move(0,-0.04,0.089*i))
+accent_upper = cleat(1)
+accent_lower = cleat(-1)
+def rim(y,r) = [(r*sin(a),y,r*cos(a)) for a in linspace(0,23*pi/12,24)]
+accent_ring = cover(loft([rim(-0.069,0.278),rim(-0.077,0.293),
+    rim(-0.114,0.293),rim(-0.122,0.283)]))
+light_board = cover(loft([rim(-0.065,0.263),rim(-0.068,0.271),
+    rim(-0.122,0.271),rim(-0.131,0.26),rim(-0.137,0.123)]))
+accent_boss = cover(loft([rim(-0.133,0.072),rim(-0.143,0.071),
+    rim(-0.147,0.055),rim(-0.174,0.039),rim(-0.18,0.015)]))
+
+# Six shallow stave seams and flush forged pins on the outer face.
+def stave(x,h) = cover(tube([(x,-0.131,-h),(x,-0.135,-h/2),(x,-0.137,0),
+    (x,-0.135,h/2),(x,-0.131,h)],r=0.0039,segs=5) | mirror("x"))
+dark_seam_a = stave(0.038,0.255)
+dark_seam_b = stave(0.114,0.229)
+dark_seam_c = stave(0.19,0.173)
+def pin(a) = cover(cyl(0.012,0.013,axis=y,segs=8) |
+    move(0.234*sin(a),-0.132,0.234*cos(a)) | mirror("x"))
+accent_pin_a = pin(pi/8)
+accent_pin_b = pin(3*pi/8)
+accent_pin_c = pin(5*pi/8)
+accent_pin_d = pin(7*pi/8)

@@ -106,6 +106,8 @@ typedef struct Dm1ModernPrimitive {
     uint8_t sourceMummyFacing; /* Original active-group direction, 0=N, 1=E, 2=S, 3=W. */
     uint8_t sourceItemNeutralLoss; /* D3 G580 neutral albedo reduction, 0..255. */
     int16_t sourceMaskX,sourceMaskY; /* F0115 source rectangle origin in 320x200. */
+    uint8_t sourceCouatlForm; /* G623/G626 front, G624 profile or G625 rear. */
+    uint8_t sourceTrolinForm; /* G635/G638 front, G636 profile or G637 rear. */
     Dm1ModernTexture sprite; /* Optional source cutout or billboard art. */
     /* Optional full-viewport RGBA visibility mask for mesh ownership.
      * Alpha zero marks a later source writer. The source sprite silhouette
@@ -121,13 +123,16 @@ typedef struct Dm1ModernPrimitive {
     uint8_t sourceCreatureFacing; /* PC34 direction, north = 0. */
     uint8_t sourceOituProfileMirror; /* Reflect asymmetric creature poses and floor contacts. */
     uint8_t sourceItemGreavesFloor; /* G555 supported pose, never an inventory icon. */
+    uint8_t sourceArmourForm; /* G643/G646 front, G644 profile or G645 rear. */
+    uint8_t sourceSkeletonForm; /* G619/G622 front, G620 profile or G621 rear. */
+    uint8_t sourceGolemForm; /* G609/G612 front, G610 profile or G611 rear. */
     float creaturePhase;
     float creatureAttack;
     unsigned int creatureDrawSequence;
     /* Previous successfully presented pose of this same group member. */
     uint8_t hasPreviousCreaturePose;
     uint8_t previousCreatureFacing;
-    uint8_t sourceMaterializerCoreOnly; /* D1 G649 has no body below the orb. */
+    uint8_t sourceMaterializerForm; /* DM1MaterializerForm selected from the PC34 receipt. */
     uint8_t sourceWallRing; /* G272 fixed to a wall, no floor or inventory Thing. */
     float previousCreaturePhase, previousCreatureAttack;
     float previousCreatureWidth, previousCreatureHeight;
@@ -383,6 +388,9 @@ static inline int dm1_modern_flask_rect(const Dm1ModernScene *s,
     return 1;
 }
 
+/* The central source pass has separate scale and ownership limits. */
+enum { DM1_LATERAL_CPU_MAX_SCALE=4, DM1_LATERAL_GPU_MAX_SCALE=11 };
+
 /* A reviewed side Thing has no central sprite or mask. Keep
  * the exception to the PC34 viewport rule on the lateral target. */
 static inline int dm1_modern_lateral_mesh(const Dm1ModernScene *scene,
@@ -390,7 +398,8 @@ static inline int dm1_modern_lateral_mesh(const Dm1ModernScene *scene,
 {
     if(!scene->worldBoundaryWalls || scene->sourceSurfaceOwner ||
        scene->primitiveCount<1 || scene->primitiveCount>2 ||
-       height<200 || height>800 || height%200 || width!=712*(height/200))return 0;
+       height<200 || height>200*DM1_LATERAL_GPU_MAX_SCALE ||
+       height%200 || width!=712*(height/200))return 0;
     if(scene->primitiveCount==2){
         /* Only the two Vexirks in the NE and NW quarters of one
          * square may share this maskless target. */
@@ -489,7 +498,7 @@ int dm1_modern_source_creature_from_pc34_rect(
     uint8_t creatureType, const Dm1ModernTexture *sprite,
     Dm1ModernPrimitive *outPrimitive);
 /* Apply only to the mesh after binding the source rectangle. */
-void dm1_modern_fit_materializer_rear(Dm1ModernPrimitive *p, int partyFacing,
+void dm1_modern_fit_materializer(Dm1ModernPrimitive *p, int partyFacing,
     int depthIndex, int graphicsId, int mirrored, int width, int height);
 void dm1_modern_fit_water_elemental(Dm1ModernPrimitive *p, float sourceDepth);
 int dm1_modern_specular_environment_build(Dm1ModernSpecularEnvironment *owned,

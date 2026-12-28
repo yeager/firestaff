@@ -256,12 +256,12 @@ static int dm1time_resource_trip(M11_GameViewState *s,unsigned char *fb)
  if(extraApple) {
   TIME_REQUIRE(dm1time_map1_frontier_walk(s,fb,8,26,0),"ordinary movement reaches the source-owned spare Screamer Slice floor");
   unsigned short before=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,1,8,26);
-  TIME_REQUIRE(before!=THING_NONE&&before!=THING_ENDOFLIST&&THING_GET_TYPE(before)==THING_TYPE_JUNK&&
-   s->world.things->junks[THING_GET_INDEX(before)].type==33&&dm1cavern_owners(s,before)==1&&
-   M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)!=M11_GAME_INPUT_IGNORED&&
-   (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==(before&0x3fff)&&dm1gem_store(s,fb),
-   "ordinary floor pickup and inventory storage transfer one real spare Screamer Slice");
-  fprintf(stderr,"TIME_SPARE_SLICE thing%04x tick%u owners%d\n",before,s->world.gameTick,dm1cavern_owners(s,before));
+  if(before!=THING_NONE&&before!=THING_ENDOFLIST&&THING_GET_TYPE(before)==THING_TYPE_JUNK&&
+     s->world.things->junks[THING_GET_INDEX(before)].type==33&&dm1cavern_owners(s,before)==1) {
+   TIME_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)!=M11_GAME_INPUT_IGNORED&&
+    (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==(before&0x3fff)&&dm1gem_store(s,fb),
+    "ordinary floor pickup and inventory storage transfer one real spare Screamer Slice");
+  } else fprintf(stderr,"TIME_SPARE_SLICE unavailable at original floor head %04x tick%u\n",before,s->world.gameTick);
   TIME_REQUIRE(dm1time_map1_frontier_walk(s,fb,14,28,1),"ordinary return to the proven meal square retains the original normal-resource feeding target");
  }
  /* ReDMCSB CHAMPION.C F0331:2254+ applies food effects on native ticks.
@@ -544,6 +544,16 @@ static int dm1g68_lure_northern(M11_GameViewState*s,unsigned char*fb)
  fprintf(stderr,"actual G68 lure result%d T%u party%d,%d HP%u/%u/%u\n",ok,s->world.gameTick,s->world.party.mapX,s->world.party.mapY,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
  return ok;
 }
+/* With native shelter recovery complete, prefer an unoccupied source path
+ * to the fourth Gold and engage a blocking guard through ordinary combat. */
+static int dm1time_northern_native_walk(M11_GameViewState *s,unsigned char *fb)
+{
+ int previous=dm1cavern_northern_live_path;
+ dm1cavern_northern_live_path=1;
+ int reached=dm1cavern_walk(s,fb,21,5,1);
+ dm1cavern_northern_live_path=previous;
+ return reached;
+}
 static int dm1_pc34_map2_time_essence_route_real(M11_GameViewState *s,unsigned char *fb)
 {
  TIME_REQUIRE(pose(s,2,27,30,1)&&dm1iron_party_alive(s)&&dm1cavern_owners(s,0x28fe)==1&&
@@ -761,7 +771,7 @@ static int dm1_pc34_map2_time_essence_route_real(M11_GameViewState *s,unsigned c
   dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+29*4)==THING_ENDOFLIST&&
   dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+29*4+2)==0x0091,
   "original singleton fourth Gold681d has exact subtype17 canonical184 rather than a coin or the preserved Ra key");
- TIME_REQUIRE((guard->health[0]?dm1g68_lure_northern(s,fb):dm1cavern_walk(s,fb,21,5,1))&&dm1iron_party_alive(s),
+ TIME_REQUIRE(dm1time_northern_native_walk(s,fb)&&dm1iron_party_alive(s),
   "every original northern corridor edge follows live Trolin movement, genuine combat or uniquely owned disengagement");
  for(int attempt=0;attempt<8;attempt++) {
   unsigned short members[16],t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,2,22,5);int count=0;

@@ -156,6 +156,22 @@ static int dm1west_walk(M11_GameViewState *s,unsigned char *fb,int x,int y,int d
  for(int step=0;step<512&&!pose(s,3,x,y,d);step++) {
   WEST_FOOD_REQUIRE(dm1west_observed_step_gate(s)&&dm1wt_poison(s),"real movement gates expire before fresh source corridor and C04 planning; no stale edge is accepted after native AI advances");
   if(!dm1m3_walk_one(s,x,y,d,0)) {
+   /* A native Worm may occupy the waypoint after moving from another
+    * source group. Resolve its actual owned lifetime before replanning. */
+   int worm=-1,wormDistance=999;
+   for(int gi=0;gi<s->world.things->groupCount;gi++) {
+    int gx,gy;
+    if(s->world.things->groups[gi].health[0]&&s->world.things->groups[gi].creatureType==15&&
+       gi!=30&&gi!=31&&locate_group(s,gi,&gx,&gy,NULL)==3) {
+     int distance=abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY);
+     if(distance<=2&&distance<wormDistance){worm=gi;wormDistance=distance;}
+    }
+   }
+   if(worm>=0) {
+    WEST_FOOD_REQUIRE(dm1wt_worm(s,fb,worm,x,y,d)&&dm1west_observe_generator_birth(s),
+     "the actual source-owned blocking Worm resolves through paid native combat or genuine living disengagement");
+    continue;
+   }
    int blocker=-1,best=999;
    for(int gi=0;gi<s->world.things->groupCount;gi++)if(s->world.things->groups[gi].health[0]&&
       s->world.things->groups[gi].creatureType==7) {

@@ -39,6 +39,12 @@ static void expect_source_point(int presentationMode,
                                 int sourceY) {
     int mappedX = presented_center_for_source_axis(sourceX, 320, presentationWidth);
     int mappedY = presented_center_for_source_axis(sourceY, 200, presentationHeight);
+    int forwardX = sourceX;
+    int forwardY = sourceY;
+    CHECK(M11_MapSourcePointToPresentedForPresentation(
+              presentationMode, presentationWidth, presentationHeight,
+              &forwardX, &forwardY) == 1);
+    CHECK(forwardX == mappedX && forwardY == mappedY);
     CHECK(M11_MapPresentedGamePointToSourceForPresentation(
               presentationMode,
               presentationWidth,
@@ -90,7 +96,10 @@ static void expect_mode_matrix(int presentationMode) {
         {1920, 1080},
         {2560, 1440},
         {3200, 2000},
-        {3840, 2160}
+        {3840, 2160},
+        {3840, 1080},
+        {5120, 1440},
+        {7680, 2160}
     };
     size_t i;
 
@@ -227,6 +236,7 @@ static void expect_boundary_clamps_and_failures(void) {
 }
 
 int main(void) {
+    expect_mode_matrix(M12_PRESENTATION_V1_ORIGINAL);
     expect_mode_matrix(M12_PRESENTATION_V21_UPSCALED);
     expect_mode_matrix(M12_PRESENTATION_V22_MODERN);
     expect_non_selected_resolution_modes();

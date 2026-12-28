@@ -3421,7 +3421,9 @@ bool dm1_viewport_3d_build_pc34_indexed_palette_for_map(
         packed = aspects[type].replacementColorSetIndices;
         for (slot = 0; slot < 2; ++slot) {
             const uint8_t set = (uint8_t)((packed >> (slot * 4U)) & 0x0fU);
-            if (set != 0U) replacement_set[slot] = set;
+            /* DUNVIEW.C F0093:2810-2814 converts the nonzero ordinal
+             * with M001_ORDINAL_TO_INDEX before F8160 indexes G8175. */
+            if (set != 0U) replacement_set[slot] = (uint8_t)(set - 1U);
         }
     }
     /* C25/F8160 rewrites colors 9 and 10 in all six light tables. The

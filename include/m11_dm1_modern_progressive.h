@@ -18,7 +18,7 @@ int M11_Dm1ModernBindMummyTrio(const M11_GameViewState *view,const uint8_t *inde
 
 /* Choose a bounded integer source scale for the fitted drawable canvas. */
 int M11_Dm1ModernProgressiveScaleForSize(int width,int height);
-/* Bound lateral shading to four samples per source axis. */
+/* Requested side scale before applying the lower CPU fallback cap. */
 int M11_Dm1ModernLateralScaleForHeight(int height);
 /* Queue optional 32:9 world-surface bands behind the central DM1 canvas.
  * Returns zero when source visibility cannot be established. */

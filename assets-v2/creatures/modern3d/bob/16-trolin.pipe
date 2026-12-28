@@ -1,12 +1,16 @@
 #strike deform(shear,axis=z,dir=-y,factor=0.058)
 #closed
 # G635-G638. A broad, hunched back behind the deeply ridged brow.
-# The shorter G638 swaps the planted foot and brings the club forward.
+# s=-1 G636 profile, s=1 G637 rear, hit=1 G638. Each image puts
+# the grip in a different place. The feet exchange leads in G638.
+side = max(0,-s)
+rear = max(0,s)
 h = hit
-def head(k) = k | rot(4*h,-3*s+6*h,0,origin=(0,-0.196,1.34)) | move(0.009*s,-0.089*h,0)
+def head(k) = k | rot(4*h,4*h,0,origin=(0,-0.196,1.34)) |
+    move(-0.027+0.05*rear,0.026-0.059*h+0.218*side,0.085-0.147*h+0.04*side-0.106*rear)
 # The underbite relaxes as the club falls. Keep the red slit tucked
 # between the lips in both poses.
-dark_mouth = head(egg(0,-0.454,1.121-0.007*h,0.041,0.009,0.009+0.006*h))
+dark_mouth = head(egg(0,-0.454,1.121-0.007*h,0.041,0.012+0.004*h,0.009+0.015*h))
 
 # G635 and G638 show twin crests divided at the crown. Carry the
 # central groove down to the brow and sink both eyes into the same
@@ -17,10 +21,10 @@ def plane(x,z) = band(x,0,0.057)*band(z,1.205,0.045)*0.064+
     band(x,0,0.033)*band(z,1.256,0.08)*0.022-
     band(x,0.094,0.064)*band(z,1.29,0.073)*0.041+
     band(x,0.107,0.091)*band(z,1.354,0.061)*0.033+
-    (band(x,0.075,0.056)-0.58*band(x,0,0.048))*band(z,1.496,0.18)*0.047
+    (band(x,0.075,0.056)-0.58*band(x,0,0.048))*band(z,1.496,0.18)*0.069
 def row(z,w,tip,back) = [(w*sin(a),(back-tip)/2-(back+tip)*cos(a)/2-
     max(0,cos(a))*plane(abs(w*sin(a)),z),z-h*0.017*band(z,1.04,0.117)+
-    0.024*band(abs(w*sin(a)),0.067,0.061)*band(z,1.62837,0.088)) for a in angles]
+    0.049*band(abs(w*sin(a)),0.067,0.061)*band(z,1.62837,0.088)) for a in angles]
 body_head = head(loft([[(0,-0.302,1.019-0.016*h)],
     row(1.043,0.086,0.403,-0.189),row(1.078,0.125,0.454,-0.144),
     row(1.096,0.139,0.449,-0.124),row(1.108,0.148,0.466,-0.114),
@@ -41,27 +45,66 @@ dark_pupils = head(loft([[(0.085,-0.424,1.302)],lens(-0.429,0.91),
     lens(-0.434,1),lens(-0.441,0.82),lens(-0.446,0.51),
     [(0.085,-0.449,1.302)]]) | mirror("x"))
 
-def lean(k) = k | rot(5*h,0,3*s,origin=(0,0,0.895))
-body_spine = lean(stem([(0,0,0.703),(0,0.025,0.863),(0,0.078,1.061),(0,0.043,1.247),(0,-0.125,1.347)],[0.229,0.289,0.339,0.327,0.196]) | scale(1.16,0.853,1))
-body_belly = lean(egg(0,-0.098,0.904,0.328,0.219,0.239))
-body_breast = lean(egg(0.185,-0.157,1.106,0.218,0.184,0.164) | mirror("x"))
-body_shoulder = lean(egg(0.341,0.016,1.201,0.182,0.203,0.196) | mirror("x"))
-body_back = lean(stem([(0.094,0.211,1.364),(0.194,0.247,1.216),(0.212,0.222,1.036),(0.144,0.203,0.885)],[0.051,0.107,0.072,0.023]) | mirror("x"))
-body_ribs = lean(stem([(0.128,-0.25,0.939),(0.267,-0.168,0.906),(0.337,-0.019,0.897)],[0.037,0.065,0.041]) | mirror("x"))
-body_hips = egg(0,0.032,0.716,0.339,0.239,0.197)
+# A single closed torso. The lower ribs turn into the flanks, with
+# a broad shelf over the hips. Shape the sternum, paired pectorals,
+# abdominal folds, scapulae and spinal furrow on the same rings.
+def lean(k) = k | rot(3*h,0,4*h,origin=(0,0,0.895)) | move(-0.012,0.174*side,-0.045*rear)
+def chest(x,z) = 0.06*band(x,0.19,0.196)*band(z,1.135,0.164)-
+    0.025*band(x,0,0.048)*band(z,1.14,0.204)+
+    0.04*band(x,0.117,0.109)*band(z,0.88,0.104)-
+    0.039*band(x,0.249,0.117)*band(z,0.978,0.038)
+def backplane(x,z) = 0.094*band(x,0.207,0.191)*band(z,1.22,0.29)-
+    0.046*band(x,0,0.067)*band(z,1.178,0.309)
+def torso(z,w,f,b) = [(w*sin(a),(b-f)/2-(b+f)*cos(a)/2-
+    max(0,cos(a))*chest(abs(w*sin(a)),z)+max(0,-cos(a))*backplane(abs(w*sin(a)),z),
+    z-0.092*band(z,1.39,0.212)*band(abs(w*sin(a)),0.316,0.214)) for a in linspace(0,2*pi*31/32,32)]
+body_trunk = lean(loft([[(0,0.03,0.525)],
+    torso(0.546,0.133,0.092,0.126),torso(0.583,0.229,0.132,0.195),
+    torso(0.653,0.299,0.185,0.222),torso(0.712,0.317,0.217,0.235),
+    torso(0.764,0.293,0.245,0.229),torso(0.787,0.289,0.262,0.233),
+    torso(0.819,0.306,0.281,0.238),torso(0.862,0.309,0.287,0.256),
+    torso(0.898,0.319,0.272,0.284),torso(0.926,0.336,0.261,0.313),
+    torso(0.967,0.347,0.263,0.329),torso(0.988,0.361,0.274,0.333),
+    torso(1.025,0.375,0.311,0.342),torso(1.081,0.391,0.319,0.343),
+    torso(1.138,0.401,0.313,0.34),torso(1.201,0.433,0.291,0.329),
+    torso(1.255,0.451,0.26,0.305),torso(1.303,0.454,0.218,0.281),
+    torso(1.346,0.438,0.192,0.261),torso(1.388,0.411,0.181,0.239),
+    torso(1.415,0.366,0.177,0.216),torso(1.429,0.319,0.166,0.192),
+    torso(1.442,0.242,0.161,0.161),torso(1.451,0.148,0.139,0.124),
+    [(0,-0.031,1.462)]]))
 
-# Plant the two broad, three-toed feet at alternate depths.
-def stride(k,d) = k | rot(d*(9+6*s-19*h),0,0,origin=(0,0,0.733))
-def thigh(d) = stride(stem([(d*0.153,0.043,0.739),(d*0.184,0,0.617),(d*0.204,-0.119,0.452),(d*0.206,-0.148,0.409)],[0.131,0.181,0.134,0.09]),d)
-def shin(d) = stride(stem([(d*0.216,-0.118,0.44),(d*0.203,-0.071,0.346),(d*0.213,0.028,0.236),(d*0.23,0.017,0.091)],[0.101,0.136,0.112,0.082]),d)
-body_thigh_l = thigh(1)
-body_thigh_r = thigh(-1)
-body_calf_l = shin(1)
-body_calf_r = shin(-1)
-def foot(k,d) = k | move(d*0.222,d*(0.104+0.064*s-0.218*h),0)
-body_instep_l = foot(egg(0,-0.047,0.094,0.131,0.146,0.098),1)
-body_instep_r = foot(egg(0,-0.047,0.094,0.131,0.146,0.098),-1)
-def toe(d,j) = foot(tube([(0.047*j,-0.075,0.111),(0.083*j,-0.163,0.082),(0.106*j,-0.246+abs(j)*0.043,0.051),(0.113*j,-0.276+abs(j)*0.043,0.042)],r=[0.046,0.069,0.046,0.011],segs=7),d)
+# Join calf, knee and thigh on one surface. The leading knee folds
+# above a splayed foot, while the other heel slides behind the hip.
+def lift(d) = max(0,-d)*0.231*rear
+def lead(d) = d*(0.113+0.083*side-0.234*h)
+def bend(d,z) = lead(d)*min(1,max(0,(0.706-z)*1.57))+0.147*side+0.013-0.7*lift(d)
+def legrow(d,z,x,y,w,r) = [(d*x+w*sin(a),y+bend(d,z)-r*cos(a)-
+    0.023*band(z,0.428,0.109)*max(0,2.4*cos(a)-1.4)-
+    0.019*band(z,0.269,0.218)*band(d*sin(a),0.38,0.386)*max(0,cos(a)),z+lift(d)*min(1,max(0,(0.68-z)*2.1)))
+    for a in linspace(0,2*pi*17/18,18)]
+def leg(d) = loft([[(d*0.215,bend(d,0.038),0.037+lift(d))],
+    legrow(d,0.062,0.216,0,0.072,0.076),legrow(d,0.089,0.217,0.015,0.091,0.089),
+    legrow(d,0.137,0.219,0.012,0.098,0.091),legrow(d,0.188,0.222,0.008,0.102,0.094),
+    legrow(d,0.246,0.219,-0.003,0.118,0.118),legrow(d,0.293,0.219,-0.024,0.129,0.123),
+    legrow(d,0.346,0.206,-0.061,0.131,0.137),legrow(d,0.374,0.204,-0.078,0.117,0.117),
+    legrow(d,0.411,0.217,-0.087,0.129,0.124),legrow(d,0.443,0.219,-0.097,0.137,0.133),
+    legrow(d,0.487,0.211,-0.104,0.141,0.14),legrow(d,0.532,0.203,-0.078,0.158,0.164),
+    legrow(d,0.577,0.194,-0.044,0.171,0.174),legrow(d,0.626,0.183,-0.006,0.175,0.183),
+    legrow(d,0.678,0.172,0.023,0.154,0.176),legrow(d,0.742,0.148,0.026,0.125,0.142),
+    legrow(d,0.781,0.146,0.011,0.092,0.091),[(d*0.129,0.025+0.136*side,0.81)]])
+body_leg_l = leg(1)
+body_leg_r = leg(-1)
+def foot(k,d) = k | move(d*0.219,lead(d)+0.147*side+0.013-0.7*lift(d),lift(d))
+def pad(d) = foot(loft([[(0,-0.044,0.005)],
+    [(0.117*sin(a),-0.049-0.117*cos(a),0.015) for a in angles],
+    [(0.136*sin(a),-0.052-0.153*cos(a),0.047) for a in angles],
+    [(0.134*sin(a),-0.051-0.161*cos(a),0.071) for a in angles],
+    [(0.122*sin(a),-0.038-0.141*cos(a),0.099) for a in angles],
+    [(0.098*sin(a),-0.017-0.114*cos(a),0.127) for a in angles],
+    [(0.082*sin(a),0.001-0.087*cos(a),0.159) for a in angles],[(0,0.008,0.202)]]),d)
+body_instep_l = pad(1)
+body_instep_r = pad(-1)
+def toe(d,j) = foot(tube([(0.047*j,-0.075,0.111),(0.083*j,-0.163,0.082),(0.106*j,-0.246+abs(j)*0.043,0.051),(0.113*j,-0.276+abs(j)*0.043,0.042)],r=[0.046,0.069,0.046,0.011],segs=10),d)
 body_toe_la = toe(1,1)
 body_toe_lb = toe(1,0)
 body_toe_lc = toe(1,-1)
@@ -70,18 +113,52 @@ body_toe_rb = toe(-1,0)
 body_toe_rc = toe(-1,-1)
 
 # The left side of the silhouette follows the free hand as it swings up.
-def reach(k) = k | rot(5*s-32*h,0,0,origin=(-0.359,0,1.184)) | move(-0.027*h,0.095*h,0.075*h)
-body_arm = reach(stem([(-0.341,0.026,1.209),(-0.423,0.039,1.128),(-0.466,0.013,1.008),(-0.509,-0.059,0.912),(-0.589,-0.156,0.811),(-0.612,-0.241,0.723)],[0.141,0.153,0.102,0.111,0.089,0.063]))
-body_fist = reach(egg(-0.618,-0.253,0.675,0.101,0.093,0.121))
-def finger(j) = reach(stem([(-0.664+j*0.041,-0.288,0.683),(-0.658+j*0.037,-0.304,0.619),(-0.635+j*0.032,-0.337,0.641)],[0.025,0.027,0.012]))
+def reach(k) = k | rot(-29*h+33*side+11*rear,0,0,origin=(-0.359,0,1.184)) |
+    move(0.028+0.081*h+0.221*rear+0.359*side,0.046+0.087*h+0.324*side,0.059+0.188*h-0.061*rear-0.006*side)
+def armsection(x,y,z,px,py,pz) = (x+(px-x)*side,y+(py-y)*side,z+(pz-z)*side)
+body_arm = reach(tube([armsection(-0.299,0.061,1.274,-0.575,-0.174,1.275),
+    armsection(-0.362,0.024,1.237,-0.606,-0.136,1.238),
+    armsection(-0.402,0.013,1.176,-0.646,-0.095,1.184),
+    armsection(-0.434,0.016,1.102,-0.663,-0.045,1.121),
+    armsection(-0.448,0.013,1.042,-0.676,-0.031,1.071),
+    armsection(-0.466,0.013,1.008,-0.699,-0.008,1.021),
+    armsection(-0.497,-0.035,0.939,-0.697,-0.026,0.944),
+    armsection(-0.533,-0.085,0.902,-0.68,-0.071,0.885),
+    armsection(-0.569,-0.14,0.847,-0.657,-0.128,0.841),
+    armsection(-0.593,-0.179,0.798,-0.633,-0.178,0.791),
+    (-0.604,-0.228,0.743)],
+    r=[0.107,0.157,0.159,0.134,0.121,0.098,0.109,0.111,0.091,0.078,0.059],segs=15))
+body_fist = reach(egg(-0.618,-0.245,0.708,0.087,0.071,0.088))
+def finger(j) = reach(tube([(-0.672+j*0.05,-0.256,0.697),(-0.683+j*0.047,-0.291,0.652),
+    (-0.685+j*0.043,-0.31,0.608+0.011*j),(-0.66+j*0.046,-0.317,0.571+0.015*j),
+    (-0.633+j*0.04,-0.337,0.584+0.012*j)],r=[0.023,0.028,0.026,0.019,0.008],segs=8))
 body_digit_a = finger(0)
 body_digit_b = finger(1)
 body_digit_c = finger(2)
-body_thumb = reach(egg(-0.549,-0.289,0.699,0.034,0.055,0.057))
+body_thumb = reach(tube([(-0.567,-0.237,0.731),(-0.538,-0.287,0.696),
+    (-0.518,-0.311,0.677),(-0.534,-0.328,0.646)],r=[0.036,0.037,0.022,0.008],segs=9))
 
 # Joint centers are shared by the raised hand and the wooden club.
-def wield(k) = k | rot(-4*s+7*h,0,-4*s,origin=(0.475,-0.334,1.329)) | move(-0.122*h,-0.136-0.047*h,-0.536*h)
-body_elbow = stem([(0.335,0,1.208),(0.447,-0.057,1.094),(0.467,-0.172,0.989-0.113*h),(0.481,-0.322-0.063*h,1.127-0.312*h),(0.475-0.122*h,-0.47-0.047*h,1.329-0.536*h)],[0.14,0.133,0.077,0.097,0.065])
+gx = 0.414-0.092*h+0.084*rear-0.245*side
+gy = -0.419-0.071*h+0.052*side+0.431*rear
+gz = 1.335-0.534*h-0.465*side-0.401*rear
+def wield(k) = k | rot(7*h-9*side,-6*rear,0,origin=(0.475,-0.334,1.329)) |
+    move(gx-0.475,gy+0.334,gz-1.329)
+# Separate the two closed arm volumes at the elbow. G635 folds
+# the forearm tightly over the upper arm around this joint.
+ex = 0.411-0.207*side
+ey = -0.164+0.129*side+0.31*rear
+ez = 0.966-0.099*h-0.071*side-0.064*rear
+def upper(t) = (0.273+0.052*side+(ex-0.273-0.052*side)*t+0.069*sin(pi*t),
+    ey*t+(0.031+0.147*side)*(1-t),
+    ez*t+(1-t)*(1.236+0.047*h))
+body_elbow = tube([upper(-0.027),upper(0.152),upper(0.335),upper(0.536),
+    upper(0.7),upper(0.89),upper(1.02),upper(1.164)],
+    r=[0.107,0.151,0.162,0.145,0.119,0.106,0.093,0.066],segs=14)
+def lower(t) = (ex+(gx-ex)*t,ey+(gy-ey)*t-0.019*sin(pi*t),ez+(gz-ez)*t-0.027*sin(pi*t))
+body_wrist = tube([lower(-0.151),lower(0),lower(0.227),lower(0.435),
+    lower(0.621),lower(0.824),lower(1.008)],
+    r=[0.063,0.099,0.111,0.103,0.09,0.073,0.061],segs=14)
 body_grip = wield(egg(0.481,-0.334,1.329,0.106,0.081,0.111))
 def knuckle(j) = wield(stem([(0.54,-0.349,1.257+0.046*j),(0.499,-0.401,1.262+0.046*j),(0.449,-0.406,1.266+0.046*j)],[0.026,0.031,0.017]))
 body_grip_a = knuckle(0)
@@ -89,29 +166,21 @@ body_grip_b = knuckle(1)
 body_grip_c = knuckle(2)
 body_grip_d = knuckle(3)
 body_grip_thumb = wield(egg(0.416,-0.37,1.362,0.031,0.04,0.063))
-accent_club = wield(tube([(0.533,-0.296,1.147),(0.481,-0.334,1.329),(0.446+0.057*h,-0.395,1.469+0.057*h),(0.377+0.184*h,-0.466,1.649+0.128*h),(0.315+0.267*h,-0.485,1.747+0.156*h),(0.288+0.283*h,-0.49,1.787+0.183*h)],r=[0.027,0.042,0.061,0.104,0.119,0.072],segs=13) | deform(noise,amount=0.012,scale=12,seed=19))
-
-# Overlapping kneecaps and thigh muscles follow each stride.
-def cap(d) = stride(egg(d*0.215,-0.138,0.43,0.122,0.115,0.119),d)
-def haunch(d) = stride(egg(d*0.229,0.022,0.612,0.132,0.134,0.176),d)
-body_knee_l = cap(1)
-body_knee_r = cap(-1)
-body_haunch_l = haunch(1)
-body_haunch_r = haunch(-1)
-def tendon(d) = stride(stem([(d*0.247,-0.189,0.409),(d*0.254,-0.173,0.311),(d*0.27,-0.08,0.219),(d*0.253,-0.054,0.114)],[0.033,0.042,0.035,0.013]),d)
-body_tendon_l = tendon(1)
-body_tendon_r = tendon(-1)
+# The wood follows the low grip in profile. The end flares outwards
+# in G637 and the striking tip advances beyond the knuckles in G638.
+def wood(x,y,z) = (x+(z-1.329)*(0.528*rear+0.034*h),y-0.12*side*(z-1.329),z+(0.36*side+0.346*rear)*(z-1.329))
+accent_club = wield(tube([wood(0.533,-0.296,1.147),wood(0.481,-0.334,1.329),
+    wood(0.446+0.057*h,-0.395,1.469+0.057*h),wood(0.394+0.167*h,-0.466,1.649+0.128*h),
+    wood(0.334+0.248*h,-0.485,1.747+0.156*h),wood(0.299+0.273*h,-0.49,1.787+0.183*h)],
+    r=[0.027,0.042,0.054,0.081+0.014*h,0.098+0.009*h,0.067],segs=13) | deform(noise,amount=0.012,scale=12,seed=19))
 
 # Small ridges pick up highlights along the brow, back and neck.
-body_lid = head(tube([(0.023,-0.428,1.322),(0.068,-0.443,1.332),
-    (0.117,-0.421,1.348),(0.169,-0.337,1.349)],
+body_lid = head(tube([(0.018,-0.428,1.302),(0.068,-0.443,1.322),
+    (0.117,-0.421,1.355),(0.169,-0.337,1.349)],
     r=[0.009,0.025,0.03,0.011],segs=8) | mirror("x"))
 body_socket = head(stem([(0.043,-0.417,1.263),(0.093,-0.412,1.239),
     (0.141,-0.379,1.263),(0.158,-0.349,1.325)],[0.006,0.013,0.017,0.007]) | mirror("x"))
 dark_nostrils = head(egg(0.022,-0.474,1.204,0.011,0.008,0.007) | mirror("x"))
-body_hide = lean(stem([(0.239,0.112,1.374),(0.141,0.265,1.286),(0.069,0.322,1.139),(0.074,0.317,1.056),(0.156,0.256,0.899)],[0.013,0.059,0.056,0.044,0.014]) | mirror("x"))
-body_spinal = lean(stem([(0,0.172,1.417),(0,0.298,1.299),(0,0.363,1.167),(0,0.344,1.016),(0,0.234,0.859)],[0.009,0.051,0.048,0.041,0.012]))
-body_biceps = reach(egg(-0.436,-0.045,1.082,0.117,0.12,0.165))
-body_forearm = reach(stem([(-0.484,-0.068,0.962),(-0.53,-0.135,0.919),(-0.606,-0.226,0.797),(-0.62,-0.255,0.708)],[0.017,0.059,0.046,0.02]))
-body_shield = lean(stem([(0.283,-0.083,1.339),(0.391,-0.134,1.252),(0.464,-0.126,1.179)],[0.022,0.066,0.019]) | mirror("x"))
+body_spinal = lean(tube([(0,0.164,1.419),(0,0.249,1.337),(0,0.289,1.264),
+    (0,0.308,1.156),(0,0.309,1.013),(0,0.249,0.87)],r=[0.017,0.042,0.037,0.042,0.033,0.009],segs=9))
 body_jowl = head(stem([(0.164,-0.337,1.241),(0.14,-0.363,1.193),(0.107,-0.39,1.128),(0.06,-0.404,1.077)],[0.009,0.036,0.026,0.005]) | mirror("x"))

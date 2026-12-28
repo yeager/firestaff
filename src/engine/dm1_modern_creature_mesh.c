@@ -91,15 +91,19 @@ int dm1_modern_wizard_eye_pose(int depthIndex,int graphicsId)
 
 int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
  int depthIndex,int graphicsId,int mirrored){
- /* ReDMCSB DUNVIEW.C G0219:1627,1642, F0115:5314-5379,5529-5533
+ /* ReDMCSB DUNVIEW.C G0219:1627,1642,1645,1650, F0115:5314-5379,5529-5533
   * and STARTUP2.C F0460:907-926.
-  * G585 Scorpion, G614 Mummy, G624 Couatl, G632 Worm, G636 Trolin,
-  * G654 Oitu and G658 Demon look right. Their derived views retain that
-  * orientation. Require the bitmap and F0115 mirror flag before
+  * G585 Scorpion, G601 Ruster, G610 Stone Golem, G614 Mummy, G620 Skeleton, G624 Couatl, G632 Worm, G636 Trolin,
+  * G644 Animated Armour, G654 Oitu, G658 Demon and G662 Lord Chaos look right.
+  * Their derived views retain that orientation. Require the bitmap and F0115 mirror flag before
   * mapping a profile to screen space. */
  static const int scorpion[3]={585,765,764};
  static const int mummy[3]={614,821,820},couatl[3]={624,841,840},worm[3]={632,857,856};
  static const int demon[3]={658,909,908},trolin[3]={636,865,864},oitu[3]={654,901,900};
+ static const int ruster[3]={601,795,794};
+ static const int golem[3]={610,813,812};
+ static const int skeleton[3]={620,833,832};
+ static const int armour[3]={644,881,880},chaos[3]={662,917,916};
  const int *profile;
  if(facing<0||facing>3||partyFacing<0||partyFacing>3)return -1;
  switch(type){
@@ -119,16 +123,21 @@ int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
   case 3:
    /* Keep the pupil in view regardless of the GROUP travel direction. */
    return dm1_modern_wizard_eye_pose(depthIndex,graphicsId)<0?-1:((partyFacing+2)&3);
+  case 5:profile=ruster;break;
   case 10:
    /* The active direction can lead the indexed GROUP image during a
     * turn. Keep the existing front and rear admission rules. */
    if(graphicsId!=mummy[0]&&graphicsId!=mummy[1]&&graphicsId!=mummy[2])return facing;
    profile=mummy;break;
+  case 9:profile=golem;break;
+  case 12:profile=skeleton;break;
   case 13:profile=couatl;break;
   case 15:profile=worm;break;
   case 16:profile=trolin;break;
+  case 18:profile=armour;break;
   case 21:profile=oitu;break;
   case 22:profile=demon;break;
+  case 23:profile=chaos;break;
   default:return facing;
  }
  int relative=(facing+4-partyFacing)&3;
@@ -146,11 +155,11 @@ static const unsigned char colors[27][6]={
  {75,139,145,139,137,123},{92,63,51,177,116,94},{101,134,131,144,83,39},
  {111,65,21,32,158,51},{102,99,93,163,155,145},{25,37,29,39,95,41},
  {133,141,156,102,107,116},{196,187,166,231,226,204},{29,25,26,148,55,26},
- {221,219,207,149,140,115},{20,157,31,18,216,231},{141,65,21,139,92,32},
+ {234,232,224,154,158,162},{20,157,31,18,216,231},{141,65,21,139,92,32},
  {158,43,123,136,59,32},{42,55,207,140,68,22},{215,148,33,255,223,46},
- {207,211,217,169,154,124},{86,108,58,114,151,73},{137,36,152,42,76,237},
+ {207,211,217,233,237,247},{227,134,6,255,213,25},{137,36,152,42,76,237},
  {225,118,12,23,188,11},{146,69,32,48,62,151},{73,73,73,146,146,146},
- {151,39,30,232,224,201},{224,224,224,182,182,182},{164,164,164,255,255,255}
+ {190,56,28,246,236,218},{224,224,224,182,182,182},{164,164,164,255,255,255}
 };
 static float linear(unsigned char c){float x=(float)c/255;return x<=0.04045f?x/12.92f:powf((x+0.055f)/1.055f,2.4f);}
 int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
@@ -268,20 +277,30 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
  out->metallic=(t==18&&m<2)?0.8f:(t==7||t==9)&&m<2?0.18f:0.0f;
  if(t==0)out->roughness=m<2?0.41f:m==2?0.28f:0.35f;
  if(t==6)out->roughness=m==0?0.86f:m==3?0.67f:0.64f;
+ if(t==12&&m==1){out->metallic=0.71f;out->roughness=0.39f;}
  if(t==12&&m==3)out->roughness=0.75f;
- if(t==13)out->roughness=m==0?0.34f:m==1?0.27f:m==2?0.24f:0.47f;
+ if(t==13)out->roughness=m==0?0.52f:m==1?0.62f:m==2?0.36f:0.51f;
  if(t==14)out->roughness=m==0?0.89f:m==1?0.57f:m==2?0.96f:0.21f;
- if(t==16)out->roughness=m==0?0.48f:m==1?0.81f:0.23f;
+ if(t==16)out->roughness=m==0?0.71f:m==1?0.81f:0.23f;
  if(t==17)out->roughness=m==2?0.235f:m==3?0.35f:0.46f;
+ if(t==19)out->roughness=m==0?0.34f:m==1?0.24f:m==2?0.62f:0.23f;
  if(t==21)out->roughness=m==0?0.36f:m==1?0.51f:m==2?0.21f:0.19f;
  if(t==22)out->roughness=m==0?0.57f:m==1?0.43f:m==2?0.34f:0.23f;
  if(t==23)out->roughness=m==0?0.94f:m==1?0.47f:m==2?0.98f:0.31f;
+ if(t==25||t==26)out->roughness=m==0?0.93f:m==1?0.84f:m==2?0.63f:0.23f;
  if(t==24&&m<2)out->roughness=m?0.34f:0.54f;
  if(t==15)out->roughness=m==0?0.46f:m==1?0.68f:m==2?0.92f:0.33f;
  if(t==18&&m<2){
-  /* G643-G646 show pale steel plate. Preserve the existing blade finish. */
+  /* G643-G646 show pale plate and bright blades. */
   if(!m)out->metallic=0.58f;
   out->roughness=m?0.32f:0.36f;
+ }
+ if(t==18&&m==2)out->roughness=0.74f;
+ if(t==18&&m==3){
+  /* G643–646 reserve yellow (11) for the hilts. */
+  out->baseColor[0]=1;out->baseColor[1]=linear(218);out->baseColor[2]=linear(52);
+  memset(out->emissive,0,sizeof(out->emissive));
+  out->roughness=0.33f;out->metallic=0.78f;
  }
  if((t==7||t==9||t==10)&&m<2)out->roughness=0.88f;
  if((t==1||t==3)&&m<2)out->roughness=0.28f;
@@ -291,7 +310,7 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
 
 /* Each model owns a contiguous range of parts and rest points. Parts share
  * local index lists. Points with the same displacement share one motion. */
-typedef struct { uint16_t point, part, count; } BobModel;
+typedef struct { uint32_t point; uint16_t part, count; } BobModel;
 typedef struct { uint16_t material, vertices; uint32_t element; uint16_t indices; } BobPart;
 typedef struct { int16_t x, y, z; uint16_t motion; } BobPoint;
 typedef struct { int16_t lx, ly, lz, hx, hy, hz, ax, ay, az; } BobMotion;
@@ -328,14 +347,14 @@ static void posed_normals(DM1ModernCreatureMesh *m){
 /* Fit Bob's horizontal displacements to a ground-anchored affine motion.
  * Imported rest meshes have different topology and no source-compatible rig.
  * The least-squares fit transfers sway and lunge without remapping joints. */
-static int pose_import(const DM1ModernCreatureImport *asset,const BobModel *model,
+static int pose_import(int type,const DM1ModernCreatureImport *asset,const BobModel *model,
                        float s,float attack,DM1ModernCreatureMesh *m){
  const DM1ModernCreatureMesh *rest=asset->rest;
  unsigned count=0;
  float low=INFINITY,xx=0.0f,xz=0.0f,yy=0.0f;
  if(!rest->vertexCount||!rest->indexCount||
     rest->vertexCount>DM1_MODERN_CREATURE_MAX_VERTICES||
-    rest->indexCount>DM1_MODERN_CREATURE_MAX_INDICES)return 0;
+    rest->indexCount>dm1_modern_creature_index_limit(type))return 0;
  for(unsigned i=0;i<model->count;i++)count+=bobParts[model->part+i].vertices;
  for(unsigned i=0;i<count;i++)low=fminf(low,(float)bobPoints[model->point+i].y);
  for(unsigned i=0;i<count;i++){
@@ -375,7 +394,7 @@ static void apply_pose_delta(DM1ModernCreatureMesh *m,const DM1ModernCreatureImp
  p->nx=normal.x;p->ny=normal.y;p->nz=normal.z;
 }
 
-static int build_pose(int t,float phase,float attack,int coreOnly,
+static int build_pose(int t,float phase,float attack,int form,
     DM1ModernCreatureMesh *m){
  if(!m)return 0;
  m->vertexCount=m->indexCount=0;
@@ -389,7 +408,7 @@ static int build_pose(int t,float phase,float attack,int coreOnly,
   /* These authored attacks already reach forward. Keep only a quarter
    * of the old whole-body lunge. */
   float lunge=(t==1||t==2||t==3||t==4||t==8||t==10||t==11)?0.25f*attack:attack;
-  if(!pose_import(asset,model,t==5?0.0f:s,lunge,m))return 0;
+  if(!pose_import(t,asset,model,t==5?0.0f:s,lunge,m))return 0;
   if(((t==4||t==10)&&attack>0.0f)||(t==2&&amount>0.0f)){
    /* Bob-authored position and normal offsets share the existing
     * ground-anchored gait. Apply the inverse transpose after blending. */
@@ -538,12 +557,44 @@ static int build_pose(int t,float phase,float attack,int coreOnly,
   }
   return 1;
  }
+ /* G623–626 each have a separate bank and coil on a common skeleton.
+  * The Bob low/high samples carry the profile/rear joints, leaving
+  * the regular phase free for a small continuous wingbeat. */
+ float wingBeat=0.041f*s;
+ if(t==13){
+  s=form==DM1_COUATL_PROFILE?-1.0f:form==DM1_COUATL_REAR?1.0f:0.0f;
+  amount=fabsf(s);
+ }
+ /* G610 lowers the hands and G611 reveals a trailing heel.
+  * G620 and G621 change the shield, blade and leg stance.
+  * G636 and G637 show two different positions of both arms.
+  * G644 and G645 also have distinct grips and foot placement.
+  * Use Bob's two side samples for the joints and carry the step
+  * through all four poses. The upper body follows the lead foot. */
+ float stride=0.052f*s;
+ if(t==9){
+  s=form==DM1_GOLEM_PROFILE?-1.0f:form==DM1_GOLEM_REAR?1.0f:0.0f;
+  amount=fabsf(s);
+ }
+ if(t==12){
+  s=form==DM1_SKELETON_PROFILE?-1.0f:form==DM1_SKELETON_REAR?1.0f:0.0f;
+  amount=fabsf(s);
+ }
+ if(t==16){
+  s=form==DM1_TROLIN_PROFILE?-1.0f:form==DM1_TROLIN_REAR?1.0f:0.0f;
+  amount=fabsf(s);
+ }
+ if(t==18){
+  s=form==DM1_ARMOUR_PROFILE?-1.0f:form==DM1_ARMOUR_REAR?1.0f:0.0f;
+  amount=fabsf(s);
+ }
  unsigned sourceBase=0;
  for(unsigned i=0;i<model->count;i++){
   const BobPart *part=bobParts+model->part+i;
   unsigned first=sourceBase;
   sourceBase+=part->vertices;
-  if(coreOnly&&part->material!=3)continue;
+  if(t==19&&form==DM1_MATERIALIZER_CORE&&part->material!=3)continue;
+  if(t==19&&form==DM1_MATERIALIZER_SPARKS&&part->material!=3&&part->material!=1)continue;
   DM1ModernCreatureMaterial material;
   if(!dm1_modern_creature_material(t,part->material,&material))goto fail;
   unsigned base=m->vertexCount;
@@ -557,6 +608,20 @@ static int build_pose(int t,float phase,float attack,int coreOnly,
    p->x=(point->x+amount*(s<0?motion->lx:motion->hx)+attack*motion->ax)/BOB_SCALE;
    p->y=(point->y+amount*(s<0?motion->ly:motion->hy)+attack*motion->ay)/BOB_SCALE;
    p->z=(point->z+amount*(s<0?motion->lz:motion->hz)+attack*motion->az)/BOB_SCALE;
+   if(t==9||t==12||t==16||t==18){
+    float leg=fminf(1.0f,fmaxf(0.0f,(0.76f-p->y)*1.8f));
+    p->z+=stride*(leg*(p->x<0?1.0f:-1.0f)+0.4f*(p->y-0.76f)*p->x);
+   }
+   if(t==13&&((first>=2183&&first<2623)||first==2782)){
+    float hinge=form==DM1_COUATL_FRONT ? -0.042f+0.05f*attack : 0.0f;
+    p->y+=wingBeat*fabsf(p->x-hinge);
+   }
+   if(t==19&&form==DM1_MATERIALIZER_SPARKS&&part->material==1){
+    /* Both G648 profiles show the front coil paths as sparks.
+     * Turn only the sparks into the side plane. The orb loses its
+     * front glint, and F0115 mirrors the opposite view by heading. */
+    float x=p->x;p->x=p->z;p->z=-x;
+   }
    if(t==6){
     if(first+j>=SCREAMER_POINTS)goto fail;
     const ScreamerSample *sample=dm1_screamer_samples+first+j;
@@ -605,14 +670,19 @@ static int build_pose(int t,float phase,float attack,int coreOnly,
    /* Project stone grain once in the Golem's rest frame so the surface
     * stays attached to the club, feet and hands throughout the strike. */
    const BobPoint *rest=bobPoints+model->point+i;
-   p->u=0.5f+(0.53f*rest->x+0.27f*rest->z)/BOB_SCALE;
-   p->v=0.11f+(0.48f*rest->y-0.17f*rest->z)/BOB_SCALE;
+   p->u=0.5f+(1.37f*rest->x+0.698f*rest->z)/BOB_SCALE;
+   p->v=0.11f+(1.24f*rest->y-0.439f*rest->z)/BOB_SCALE;
   }else if(t==12&&p->material==0){
    /* G619–622. Bone grain follows the undeformed skull, ribs and
     * limbs. Oblique axes keep it visible on the sides of the skull. */
    const BobPoint *rest=bobPoints+model->point+i;
    p->u=(rest->x+0.73f*rest->z)/BOB_SCALE;
    p->v=(rest->y-0.37f*rest->z)/BOB_SCALE;
+  }else if(t==13&&i<DM1_MODERN_COUATL_COIL){
+   /* The 65 sections of the coil each have 16 corners. Keep scales
+    * tied to that topology as the neck rises or turns sideways. */
+   p->u=(i%16u)/16.0f;
+   p->v=0.058f*(i/16u);
   }else if(t==14&&((i>=84&&i<1176)||(i>=2779&&i<3465))){
    /* The face retains the rest UVs. Both hands sample the open palm
     * pose even during flexion. Strike shear affects only model Z. */
@@ -625,8 +695,8 @@ static int build_pose(int t,float phase,float attack,int coreOnly,
     p->u=0.5f+2.0f*rest->x/BOB_SCALE;
     p->v=2.0f*(rest->y/BOB_SCALE-1.10f);
    }
-  }else if(t==14&&p->material==0){
-   /* G627–630. Wrap the weave around the hood and flared robe in
+  }else if((t==14||t==25||t==26)&&p->material==0){
+   /* G627–630 and G669–670. Wrap the weave around the hood and flared robe in
     * the resting Bob pose so the sleeves retain it during casting. */
    const BobPoint *rest=bobPoints+model->point+i;
    p->u=0.5f+atan2f(rest->x,rest->z)/(2.0f*PI);
@@ -711,7 +781,7 @@ static int build_pose(int t,float phase,float attack,int coreOnly,
    /* Oblique rest projection keeps the scales fixed on the jaw and
     * tail throughout the roar, including the side of the muzzle. */
    const BobPoint *rest=bobPoints+model->point+i;
-   p->u=0.5f+(0.21f*rest->x+0.097f*rest->z)/BOB_SCALE;
+   p->u=0.5f+(0.21f*rest->x+0.157f*rest->z)/BOB_SCALE;
    p->v=0.19f+(0.23f*rest->y-0.128f*rest->z)/BOB_SCALE;
   }else{
    p->u=0.5f+atan2f(p->x,p->z)/(2.0f*PI);
@@ -724,8 +794,34 @@ fail:
  return 0;
 }
 
-int dm1_modern_materializer_core_mesh(DM1ModernCreatureMesh *out){
- return build_pose(19,0.0f,0.0f,1,out);
+int dm1_modern_couatl_mesh(int form,float phase,DM1ModernCreatureMesh *out){
+ if(form!=DM1_COUATL_PROFILE&&form!=DM1_COUATL_REAR)return 0;
+ return build_pose(13,phase,0.0f,form,out);
+}
+
+int dm1_modern_golem_mesh(int form,float phase,DM1ModernCreatureMesh *out){
+ if(form!=DM1_GOLEM_PROFILE&&form!=DM1_GOLEM_REAR)return 0;
+ return build_pose(9,phase,0.0f,form,out);
+}
+
+int dm1_modern_skeleton_mesh(int form,float phase,DM1ModernCreatureMesh *out){
+ if(form!=DM1_SKELETON_PROFILE&&form!=DM1_SKELETON_REAR)return 0;
+ return build_pose(12,phase,0.0f,form,out);
+}
+
+int dm1_modern_trolin_mesh(int form,float phase,DM1ModernCreatureMesh *out){
+ if(form!=DM1_TROLIN_PROFILE&&form!=DM1_TROLIN_REAR)return 0;
+ return build_pose(16,phase,0.0f,form,out);
+}
+
+int dm1_modern_armour_mesh(int form,float phase,DM1ModernCreatureMesh *out){
+ if(form!=DM1_ARMOUR_PROFILE&&form!=DM1_ARMOUR_REAR)return 0;
+ return build_pose(18,phase,0.0f,form,out);
+}
+
+int dm1_modern_materializer_mesh(int form,float phase,DM1ModernCreatureMesh *out){
+ if(form!=DM1_MATERIALIZER_CORE&&form!=DM1_MATERIALIZER_SPARKS)return 0;
+ return build_pose(19,phase,0.0f,form,out);
 }
 
 int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,

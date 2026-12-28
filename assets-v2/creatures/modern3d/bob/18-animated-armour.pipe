@@ -1,25 +1,28 @@
-#strike deform(shear,axis=z,dir=-y,factor=0.24)
-# G643-G646. Preserve both sword groups and their original gait,
-# contact and lunge transforms. Pose each gauntlet around that grip.
+#strike deform(shear,axis=z,dir=-y,factor=0.082)
+# G643-G646. The stance, two elbows and sword grips follow each
+# projected frame. Retain the DM1 study's forged plate assemblies.
 #closed
-#lod accent_blade_l 390 sword.L
-#lod accent_blade_r 390 sword.R
-#lod body_leg_l 630 (cuisse|greave|sabatons).L
-#lod body_leg_r 630 (cuisse|greave|sabatons).R
-#lod body_helm 516 armet
+#lod body_thigh_l 304 cuisse.L
+#lod body_thigh_r 304 cuisse.R
+#lod body_knee_l 324 greave.L
+#lod body_knee_r 324 greave.R
+#lod body_foot_l 216 sabatons.L
+#lod body_foot_r 216 sabatons.R
 #lod body_waist 252 fauld
 #lod body_upper_l 312 pauldron.L
 #lod body_upper_r 312 pauldron.R
-#lod body_arm_l 234 vambrace.L
-#lod body_arm_r 234 vambrace.R
 #lod body_hand_l 196 gauntlet.L
 #lod body_hand_r 196 gauntlet.R
 #lod omit 0 .*
 
-# The G646 breastplate and helmet lean into the strike. The crest
-# retains the original upper bound throughout the turn.
-def torso(k) = k | rot(1.4*hit,7*hit,-7*hit,origin=(0,0,1.22))
-def helm(k) = k | scale(1.344,1.083,1.012) | move(0,0,-0.032) | rot(0,12*hit,4*s+7*hit,origin=(0,-0.03,2.18)) | move(0.114*hit,-0.01*hit,0)
+# G643 guard, G644 profile, G645 rear and G646 strike.
+side = max(0,-s)
+rear = max(0,s)
+def pose(front,walk,back,attack) = front*(1-side-rear-hit)+side*walk+rear*back+hit*attack
+def torso(k) = k | scale(1.136,1+0.557*side,1) |
+    rot(1.4*hit,13*hit,-7*hit,origin=(0,0,1.22)) | move(0.048*hit,0.166*side,0)
+def helm(k) = k | rot(-4*side,13*hit,7*hit,origin=(0,-0.03,2.18)) |
+    move(0.279*hit,-0.01*hit-0.034*side,0)
 
 # The study's three overlapping waist plates taper to the sides.
 # Trace their rolled lower edges in one section so decimating the
@@ -52,30 +55,119 @@ def rivet(x,y,z) = torso(loft([boss(x,y+0.026,z,0.023),boss(x,y-0.013,z,0.014)])
 body_rivet_a = rivet(0.252,-0.265,1.645)
 body_rivet_b = rivet(0.374,-0.191,1.674)
 body_rivet_c = rivet(0.193,-0.214,1.899)
-body_waist = load("@body_waist.obj") | scale(1.398,1.154,1)
-body_helm = helm(load("@body_helm.obj"))
-body_crest = sphere(1,segs=10) | scale(0.139,0.169,0.104) | move(0.162*hit,-0.043-0.01*hit,2.315921875)
+body_waist = load("@body_waist.obj") | scale(1.434,1.154+0.43*side,1) | move(0,0.154*side,0)
+# The rounded G643 helmet has a slit above a chevron of dark vents.
+# Widen the lower beak towards the front for G644.
+def armet(z,w,f,b) = [(w*sin(a),(b-f)/2-(f+b)*cos(a)/2-
+    0.026*max(0,cos(a))**16,z) for a in linspace(0,2*pi*22/23,23)]
+body_helm = helm(loft([[(0,0.005,1.907)],
+    armet(1.935,0.161,0.164,0.184),armet(1.963,0.195,0.208,0.221),
+    armet(2.007,0.239,0.271,0.251),armet(2.05,0.251,0.304,0.282),
+    armet(2.124,0.284,0.339,0.301),armet(2.157,0.276,0.314,0.311),
+    armet(2.183,0.279,0.334,0.303),armet(2.208,0.273,0.342,0.296),
+    armet(2.278,0.261,0.284,0.272),armet(2.339,0.21,0.221,0.231),
+    armet(2.379,0.146,0.159,0.162),armet(2.4,0.096,0.111,0.109),
+    [(0,-0.006,2.418)]]))
+# Curved lower visor lip above the breathing slots.
+body_beak = helm(tube([(-0.254,-0.144,2.123),(-0.193,-0.247,2.127),
+    (-0.094,-0.327,2.129),(0,-0.356,2.127),(0.094,-0.327,2.129),
+    (0.193,-0.247,2.127),(0.254,-0.144,2.123)],
+    r=[0.009,0.015,0.017,0.014,0.017,0.015,0.009],segs=10))
+body_crest = helm(tube([(0,0.243,2.306),(0,0.117,2.388),(0,-0.011,2.408),
+    (0,-0.146,2.384),(0,-0.239,2.334),(0,-0.306,2.267),(0,-0.359,2.195)],
+    r=[0.009,0.024,0.024,0.026,0.023,0.017,0.009],segs=10))
+dark_visor = helm(tube([(0.015,-0.342,2.157),(0.084,-0.309,2.158),
+    (0.157,-0.267,2.158),(0.215,-0.201,2.159),(0.252,-0.114,2.15)],
+    r=[0.026,0.026,0.023,0.022,0.014],segs=8) | mirror("x"))
+def slit(x,y,z) = helm(tube([(x,y+0.009,z),(x+0.009,y-0.009,z+0.029),
+    (x+0.018,y-0.018,z+0.063)],r=[0.012,0.017,0.015],segs=7) | mirror("x"))
+dark_slot_a = slit(0.019,-0.294,2.013)
+dark_slot_b = slit(0.064,-0.292,2.027)
+dark_slot_c = slit(0.106,-0.279,2.042)
+dark_slot_d = slit(0.151,-0.254,2.054)
 
-# A narrow black sight and paired breathing slots on the armet.
-dark_visor = helm(tube([(0.014,-0.259,2.159),(0.081,-0.239,2.163),(0.142,-0.185,2.164),(0.176,-0.118,2.16)],r=[0.018,0.022,0.02,0.009],segs=8) | mirror("x"))
-def slit(x,y,z) = helm(tube([(x,y+0.011,z),(x+0.001,y-0.004,z+0.062)],r=[0.012,0.015],segs=6) | mirror("x"))
-dark_slot_a = slit(0.044,-0.244,2.031)
-dark_slot_b = slit(0.08,-0.229,2.036)
-dark_slot_c = slit(0.11,-0.207,2.04)
-
-# Shoulder plates overlap the upper sleeves at the study's elbows.
-def shoulder(k,d) = k | move(-0.427*d,0,0) | scale(1.178,1.1,1) | move(d*(0.565+0.045*hit),-0.027*hit,0) | rot(0,4*hit,-7*hit,origin=(d*0.56,-0.022,1.489))
+# Both upper arms pivot from the shoulders of the leaning cuirass.
+def shoulder(k,d) = k | move(-0.427*d,0,0) | scale(1.178,1.1,1) |
+    move(d*0.52+0.108*hit,0.222*side,0.036-0.083*d*hit)
 body_upper_l = shoulder(load("@body_upper_l.obj"),1)
 body_upper_r = shoulder(load("@body_upper_r.obj"),-1)
-body_arm_l = load("@body_arm_l.obj") | rot(-s*10,0,0,origin=(0,-0.46,1.34)) | rot(0,0,-16-8*hit,origin=(0.611,-0.452,1.367))
-body_arm_r = load("@body_arm_r.obj") | rot(s*10,0,0,origin=(0,-0.39,1.59)) | scale(1,1+0.245*hit,1) | rot(0,0,13+6*hit,origin=(-0.78,-0.381-0.113*hit,1.61))
-body_hand_l = load("@body_hand_l.obj") | scale(1.17,1,1) | move(-0.104,0,0) | rot(-s*10,0,0,origin=(0,-0.46,1.34))
-body_hand_r = load("@body_hand_r.obj") | scale(1.17,1,1) | move(0.133,0,0) | rot(s*10,0,0,origin=(0,-0.39,1.59)) | move(0,-0.113*hit,0)
-accent_blade_l = load("@accent_blade_l.obj") | rot(-s*10,0,0,origin=(0,-0.46,1.34))
-accent_blade_r = load("@accent_blade_r.obj") | rot(s*10,0,0,origin=(0,-0.39,1.59)) | deform(shear,axis=z,dir=-y,factor=0.56*hit)
 
-# G644 separates the sabatons in depth. Shear each greave about
-# the hip without changing the existing step height at the ankle.
-def stride(k,d) = k | scale(1.341,1,1) | rot(d*s*11,0,0,origin=(0,0,1.18)) | deform(shear,axis=z,dir=y,factor=d*(0.206+0.036*s-0.096*hit)) | move(0,-d*1.16*(0.206+0.036*s-0.096*hit),0)
-body_leg_l = stride(load("@body_leg_l.obj"),1)
-body_leg_r = stride(load("@body_leg_r.obj"),-1)
+# Pose coordinates in the Bob scene. The far arm carries the rising
+# blade in G644, while the near arm sweeps down past the knee.
+def choose(d,l,r) = ((1+d)*l+(1-d)*r)/2
+def ax(d) = choose(d,pose(0.953,0.377,0.898,0.29),pose(-0.72,-0.564,-0.863,-1.03))
+def ay(d) = choose(d,pose(-0.33,-0.405,-0.23,-0.542),pose(-0.487,-0.066,-0.301,0.22))
+def az(d) = choose(d,pose(1.937,1.293,1.319,1.311),pose(1.221,1.124,1.411,2.218))
+def ex(d) = choose(d,pose(0.683,0.473,0.929,0.687),pose(-0.868,-0.554,-0.632,-0.869))
+def ey(d) = choose(d,pose(-0.169,0.113,0.136,-0.124),pose(-0.103,0.7,-0.11,0.17))
+def ez(d) = choose(d,pose(1.414,1.406,1.482,1.313),pose(1.408,1.43,1.25,1.689))
+def upper(d,t) = ((1-t)*(d*0.529+0.096*hit)+t*ex(d),
+    (1-t)*0.244*side+t*ey(d),(1-t)*(1.78-0.081*d*hit)+t*ez(d))
+def sleeve(d) = tube([upper(d,0.12),upper(d,0.36),upper(d,0.68),upper(d,0.97),upper(d,1.055)],
+    r=[0.148,0.142,0.123,0.114,0.097],segs=12)
+body_sleeve_l = sleeve(1)
+body_sleeve_r = sleeve(-1)
+def lower(d,t) = ((1-t)*ex(d)+t*ax(d),(1-t)*ey(d)+t*ay(d),(1-t)*ez(d)+t*az(d))
+def bracer(d) = tube([lower(d,-0.078),lower(d,0),lower(d,0.131),lower(d,0.215),
+    lower(d,0.514),lower(d,0.771),lower(d,0.843),lower(d,0.988)],
+    r=[0.094,0.139,0.136,0.121,0.108,0.093,0.116,0.101],segs=14)
+body_arm_l = bracer(1)
+body_arm_r = bracer(-1)
+def cuff(d) = tube([lower(d,0.642),lower(d,0.696),lower(d,0.757),lower(d,0.779)],
+    r=[0.093,0.111,0.114,0.093],segs=12)
+body_cuff_l = cuff(1)
+body_cuff_r = cuff(-1)
+def band(d,t,r) = tube([lower(d,t-0.046),lower(d,t-0.018),lower(d,t+0.016),lower(d,t+0.041)],
+    r=[r-0.012,r+0.007,r+0.007,r-0.012],segs=12)
+body_band_l = band(1,0.267,0.125)
+body_band_r = band(-1,0.267,0.125)
+body_roll_l = band(1,0.557,0.108)
+body_roll_r = band(-1,0.557,0.108)
+def joint(d) = sphere(1,segs=9) | scale(0.141,0.143,0.146) | move(ex(d),ey(d),ez(d))
+body_joint_l = joint(1)
+body_joint_r = joint(-1)
+
+# The study's grip and gauntlet share a pivot with its diamond blade
+# and swept crossguard. Roll the blade edge-on in the G643 guard.
+def rake(d) = choose(d,pose(-32,0,-33,30),pose(0,0,0,90))
+def pitch(d) = choose(d,pose(78,47,70,17),pose(16,109,14,0))
+def twist(d) = choose(d,pose(17,81,14,-13),pose(56,86,54,0))
+def hold(k,d) = k | rot(0,0,twist(d)) | rot(0,rake(d),0) |
+    rot(pitch(d),0,0) | move(ax(d),ay(d),az(d))
+body_hand_l = hold(load("@body_hand_l.obj") | move(-0.611,0.452,-1.367) | scale(1.27,1.125,1.134),1)
+body_hand_r = hold(load("@body_hand_r.obj") | move(0.78,0.381,-1.61) | scale(1.27,1.125,1.134),-1)
+def ring(h,w,d) = [(w*x,d*y,h) for (x,y) in [(1,0),(0.68,0.55),(0.18,1),(0,1.025),(-0.18,1),(-0.68,0.55),
+    (-1,0),(-0.68,-0.55),(-0.18,-1),(0,-1.025),(0.18,-1),(0.68,-0.55)]]
+def sword(d) = hold(loft([ring(0.136,0.04,0.016),ring(0.18,0.061,0.02),ring(0.216,0.062,0.021),
+    ring(0.307,0.054,0.019),ring(0.816,0.049,0.012),ring(0.975,0.035,0.009),[(0,0,1.063)]]) | scale(1.11,1,1+0.143*side+0.063*hit),d)
+accent_blade_l = sword(1)
+accent_blade_r = sword(-1)
+def guard(d) = hold(tube([(-0.188,0,0.196),(-0.164,0,0.174),(-0.089,0,0.148),
+    (0,0,0.144),(0.089,0,0.148),(0.164,0,0.174),(0.188,0,0.196)],
+    r=[0.011,0.022,0.019,0.037,0.019,0.022,0.011],segs=9),d)
+light_guard_l = guard(1)
+light_guard_r = guard(-1)
+def grip(d) = hold(tube([(0,0,-0.242),(0,0,-0.211),(0,0,-0.179),(0,0,-0.14),
+    (0,0,0.106),(0,0,0.161)],r=[0.018,0.062,0.061,0.034,0.029,0.041],segs=10),d)
+dark_hilt_l = grip(1)
+dark_hilt_r = grip(-1)
+
+# Cuisse, greave and sabaton follow the three pivots of the study.
+# In G644 the rear knee bends forward but the heel lifts behind it.
+def knee(d) = -0.064-0.106*d
+def heel(d) = -0.019-0.166*d
+def step(d) = pose(d*0.206,0.245*d+0.143,d*(-0.058),0.042*d)
+# Bob measures shear from each separate solid's lowest point.
+# Restore that height so all three segments pivot about the same hip.
+def hip(k,d,base) = k | scale(1.23,1,1) | deform(shear,axis=z,dir=y,factor=step(d)) |
+    move(0,(base-1.16)*step(d)+0.108*side,0)
+def pivot(d) = knee(d)-0.502*step(d)+0.108*side
+def angle(d) = side*choose(d,16,42)
+def calf(k,d,base) = hip(k,d,base) | rot(angle(d),0,0,origin=(0,pivot(d),0.658))
+def ankle(k,d) = calf(k | scale(1,1+0.311*side,1) | move(0,-heel(d)*0.311*side,0) | rot(-side*choose(d,16,16),0,0,origin=(0,heel(d),0.154)),d,0)
+body_thigh_l = hip(load("@body_thigh_l.obj"),1,0.642)
+body_thigh_r = hip(load("@body_thigh_r.obj"),-1,0.661)
+body_knee_l = calf(load("@body_knee_l.obj"),1,0.144)
+body_knee_r = calf(load("@body_knee_r.obj"),-1,0.136)
+body_foot_l = ankle(load("@body_foot_l.obj"),1)
+body_foot_r = ankle(load("@body_foot_r.obj"),-1)

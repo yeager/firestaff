@@ -487,35 +487,31 @@ const char *m12_localized_main_label(int index);
 const char *m12_localized_extras_label(int index);
 
 static const char* g_aspectRatios[] = {_("ORIGINAL"), "4:3", "16:9", "16:10", "32:9"};
-static const char* g_resolutions[] = {
-    "320x200",
-    "640x400",
-    "800x600",
-    "1024x768",
-    "1280x960",
-    "1600x1000",
-    "1920x1080",
-    "2560x1440",
-    "3200x2000",
-    "3840x2160"
-};
 typedef struct {
     int width;
     int height;
+    const char* label;
 } M12_ResolutionSize;
 
-static const M12_ResolutionSize g_resolutionSizes[M12_RES_COUNT] = {
-    {320, 200},
-    {640, 400},
-    {800, 600},
-    {1024, 768},
-    {1280, 960},
-    {1600, 1000},
-    {1920, 1080},
-    {2560, 1440},
-    {3200, 2000},
-    {3840, 2160}
+#define M12_RES_SIZE(w, h) {w, h, #w "x" #h}
+static const M12_ResolutionSize g_resolutionSizes[] = {
+    M12_RES_SIZE(320, 200),
+    M12_RES_SIZE(640, 400),
+    M12_RES_SIZE(800, 600),
+    M12_RES_SIZE(1024, 768),
+    M12_RES_SIZE(1280, 960),
+    M12_RES_SIZE(1600, 1000),
+    M12_RES_SIZE(1920, 1080),
+    M12_RES_SIZE(2560, 1440),
+    M12_RES_SIZE(3200, 2000),
+    M12_RES_SIZE(3840, 2160),
+    M12_RES_SIZE(3840, 1080),
+    M12_RES_SIZE(5120, 1440),
+    M12_RES_SIZE(7680, 2160)
 };
+#undef M12_RES_SIZE
+_Static_assert(sizeof(g_resolutionSizes) / sizeof(g_resolutionSizes[0]) == M12_RES_COUNT,
+               "Every stored resolution needs a launcher entry");
 /* UI language cycle.  Order = display order in the LANGUAGE row.
  * Codes are also used to resolve `po/startup-menu.<code>.po` at runtime.
  * Codes match the second column of the dm1.<lang>.po locale list.
@@ -614,16 +610,8 @@ static void m12_apply_explicit_media_architecture(M12_StartupMenuState* state,
 }
 
 int M12_PresentationMode_AllowsResolutionChoice(int presentationMode) {
-    /* V2.0 (filtered), V2.1 (upscaled) and V2.2 (modern) all
-     * share the same 640x400..3840x2160 resolution selector.
-     * V1 original is locked to 320x200 (no resolution choice).
-     * ReDMCSB: COMMAND.C F0359 "LoadGameSettings" allows the
-     * 320x200..640x400..4K range when presentation is enhanced.
-     * Source-locked via the m12_StartupMenuOptions / GameOptions
-     * model: opts->resolution cycles 320x200 -> 640x400 ->
-     * 800x600 -> 1024x768 -> 1280x960 -> 1600x1000 -> 1920x1080 ->
-     * 2560x1440 -> 3200x2000 -> 3840x2160 for V2.0/V2.1/V2.2.
-     */
+    /* These modes share a 640x400 minimum at launch. Original mode
+     * retains native game rendering with the selected host output size. */
     return presentationMode == M12_PRESENTATION_V20_FILTERED ||
            presentationMode == M12_PRESENTATION_V21_UPSCALED ||
            presentationMode == M12_PRESENTATION_V22_MODERN;
@@ -14152,7 +14140,8 @@ static void m12_draw_game_options_view_modern(const M12_StartupMenuState* state,
                           rowY,
                           panelW - 20,
                           m12_tr(state, "RESOLUTION"),
-                          m12_tr(state, g_resolutions[m12_clamp_index(opts->resolution, M12_RES_COUNT)]),
+                          m12_tr(state, g_resolutionSizes[
+                              m12_clamp_index(opts->resolution, M12_RES_COUNT)].label),
                           state->gameOptSelectedRow == M12_GAME_OPT_ROW_RESOLUTION,
                           resLocked,
                           0,

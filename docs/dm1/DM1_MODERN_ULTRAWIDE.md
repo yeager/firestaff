@@ -1,27 +1,582 @@
 # Modern DM1 ultrawide presentation
 
-The optional 32:9 Modern presentation retains the original central viewport,
-HUD and input mapping. Separate world-only bands are drawn on either side.
-A source-map ray walk accepts ordinary corridors with at most one reviewed
-floor item or one verified group. Supported groups are a lone walking
-Mummy, a lone Vexirk and the map 8 Vexirk pair. Additional Things,
-visible projectiles, doors and special terrain retain the fitted central
-canvas.
+## Coverage limits
 
-The lateral image uses an integer scale chosen from the drawable height,
-bounded to 4×. Its maximum size is 2848 × 800. The independent OpenGL adapter
-renders and presents the bands when the Modern GPU backend is available.
-It does not share the central viewport's temporal history. The CPU reference
-renders the same world-only scene if the GPU is unavailable or fails. The
-CPU scratch allocation is bounded to approximately 83 MiB, plus an RGBA
-image of approximately 9 MiB. GPU driver allocations are additional.
+A bounded PC34 source census before invisible Hall record support checked four
+facings from corridor and bare closed-pit squares on maps 0, 1, 7 and 11. It excluded
+starting squares occupied by groups and evaluated the full-width source gate
+at 1× after drawing each indexed view. Of 6,588 controlled poses, 2,826
+(42.9%) passed. Map results were 127/548, 972/1,872, 515/2,304 and
+1,212/1,864 respectively.
+
+The first rejection was a group in 809 poses, a teleporter in 735, an item
+in 592, a wall sensor in 460 and a door in 334. Other first rejections
+included floor sensors, text, pits and stairs. A first rejection does not
+establish that removing it would admit the pose. These counts describe
+controlled source checks without game ticks or AI activation. They do not
+measure reachable gameplay, cropped-display coverage or GPU presentation.
+
+After admitting [invisible Hall records](#invisible-hall-records), the
+same census passed 2,855 of 6,588 poses (43.3%). Map 0 rose from 127 to
+156 of 548. All other results were unchanged. The 257 first rejections
+at invisible corridor records translated into 29 additional clear views.
+
+Checking [items outside the view](#items-outside-the-view) added another
+40 poses. The same four maps now pass 156, 1,004, 520 and 1,215 poses
+respectively (2,895 of 6,588, or 43.9%). No previously accepted pose
+changed eligibility.
+
+The optional 32:9 Modern presentation also supports intermediate drawable
+ratios above 8:5. It crops the outer edges of the 32:9 world view without
+stretching the projection. Displays wider than 32:9 retain outer bars.
+It retains the original central viewport,
+HUD and input mapping. Separate world-only bands are drawn on either side.
+A source-map ray walk accepts ordinary corridors with one reviewed floor
+item, one verified group, one hidden wall fitting, one bare closed
+fake wall, up to four closed pits, up to two clear teleporter squares
+or unmarked floor sensors as described below. The Hall also allows
+up to four invisible champion records in plain corridors. Supported groups are a lone walking
+Mummy, a lone Vexirk and the map 8 Vexirk pair. Additional Things, visible
+projectiles, doors and unsupported terrain retain the fitted central canvas.
+
+## Terrain outside a cropped view
+
+The intermediate layout uses the same source rectangles for visibility
+and drawing. The renderer rounds each outer edge outwards and retains
+one extra texture column for SDL linear filtering. A bare open pit
+(`0x48`) or stairs (`0x60`, `0x64`, `0x68`, `0x6c`) can lie beyond
+that margin without forcing the fitted central view. The ray walk still
+checks every Thing across both complete bands. A mesh can extend beyond
+its square. No object or creature is removed based on the crop.
+
+The PC34 tests compare each original view with a scene copy in which
+a wall blocks the hidden square. The counts below are changed samples
+at matching ray centres on 712 × 200 CPU and 2136 × 600 OpenGL images.
+Neither side changed inside its padded crop. The central 1280 × 800
+image was byte-identical with and without the side pass.
+
+| Drawable | Map and pose | Hidden square | CPU changes | GL changes | Both |
+| --- | --- | --- | ---: | ---: | ---: |
+| 800 × 450 | 1 (6,27,E) | Stairs (6,26) | 24,979 | 24,984 | 24,979 |
+| 1066 × 450 | 2 (11,1,S) | Pit (15,3) | 3,209 | 3,304 | 3,173 |
+| 1200 × 450 | 12 (12,16,N) | Pit (19,13) | 3,719 | 3,720 | 3,719 |
+
+The first two squares lie beyond the left edge. Map 12 puts the pit
+beyond the right edge. For that distant pit only, the control uses a
+white wall. Its silhouette count requires a change of at least eight
+RGB levels in one channel to separate it from small differences on
+the distant floor. Both padded bands still require exact RGB equality.
+
+At 1600 × 450 all three poses retain the fitted central canvas.
+At 1036 × 450 the left crop starts at column 376.85 of the 3× texture.
+Column 375 still intersects the stair. At 1309 × 450 the right edge
+falls at column 1941.33 and column 1942 intersects the map 12 pit.
+The extra filtering margin rejects both views. Removing the margin on
+either side failed the corresponding regression.
+
+A queued crop belongs to the validated drawable and central rectangle.
+If either changes before presentation, SDL skips the bands for that
+frame. The resize test queues a 2560 × 1080 layout, widens it to
+2880 × 1080 and verifies the central image and empty bands. Queuing
+the same texture revision for the new layout restores the sides.
+
+## Closed pits
+
+ReDMCSB `DUNGEON.C` F0172 lines 2628–2650 treats a closed pit as
+ordinary floor and skips random ornaments. Footprints can still appear.
+The PC34 side pass accepts up to four bare covers (`0x40` or `0x44`)
+without footprints or other special features. It checks each cover
+before reusing a frame. The same F0112 ceiling test as the central
+view checks the level above via F0154. An opening on either level,
+a Thing list or a stale grid keeps the fitted central view.
+
+The original-media test starts at controlled poses. It compares each
+cover against an obstructed copy of the scene at matching ray centres
+on a 712 × 200 CPU image and a 2136 × 600 OpenGL image. Changes stayed
+in the expected band. Enabling the sides preserved all 1280 × 800
+central pixels.
+
+| Map and pose | Blocked square | Band | CPU changes | GL changes | Both |
+| --- | --- | --- | ---: | ---: | ---: |
+| 7 (8,16,N) | (10,15) | Right | 36,074 | 36,117 | 35,969 |
+| 7 (21,16,S) | (21,17) | Left | 14,200 | 14,386 | 14,200 |
+| 7 (20,17,E) | (21,17) | Left | 14,129 | 14,137 | 14,123 |
+| 11 (9,26,N) | (10,26) | Right | 39,200 | 39,200 | 39,200 |
+| 11 (9,27,E) | (10,26) | Left | 39,107 | 39,117 | 39,067 |
+| 11 (9,27,E) | (10,28) | Right | 38,684 | 38,685 | 38,593 |
+
+A right strafe from (9,26,N) onto the first cover retains the sides.
+A separate route recruits Chani and starts at (11,26,W) on map 11.
+Back up and strafe right onto the pressure plate at (12,25). Its four
+C003 sensors open the row at (10,26–29), changing `0x44` to `0x4c`.
+Strafe left and step forward to return to the original pose. The
+side view now falls back. This route uses normal input after placement.
+Separate in-memory negative controls open each cover individually,
+add a footprint or a Thing flag, and simulate a ceiling hole above
+map 7 at map 6 (25,21).
+
+### One cover and one unmarked sensor
+
+F0172 lines 2665–2682 checks the corridor sensor separately from
+the cover. A single bare `0x40` pit can share the side views with one
+unmarked C003 party plate or C006 group generator. Both squares must
+still be clear floor in the current grid. An additional sensor, a
+visible ornament or another Thing on a checked ray restores the
+fitted centre. This check also runs before reusing a cached view.
+
+The map 7 test recruits Chani and places the party at (21,16,S).
+The side rays see the covered pit at (21,17) and generator `0x0cf1`
+at (24,20). Step forward onto the cover to expose both sensor squares
+and suppress the bands. Turn twice to face north. Only the plate
+at (20,17) remains in the side view. Strafe left onto that plate
+(`0x0cf5`) and turn right. The generator has deactivated and group
+`0x10b6` has appeared outside the checked rays. The view at (20,17,E)
+still shows the cover. Back up, then walk forward to the same pose.
+The pit now reads `0x48` and the old scene cannot be reused. All movement
+after placement uses ordinary input. Separate controls change the
+sensor ornament and cached floor class in memory.
+
+## Teleporters without a visible field
+
+ReDMCSB `DUNGEON.C` F0172 lines 2684–2689 shows a corridor when
+either the teleporter’s open flag or its visible flag is clear. The
+jump to T0172029 skips random floor decorations but allows footprints.
+The side pass accepts the two measured square values below with a
+single teleporter record. A visible field, a following Thing in either
+the compact or decoded chain, a footprint or the camera on that square
+keeps the fitted central view.
+
+The test compares each original corridor against a copy of the scene
+with a wall blocking that square. The counts measure changed samples
+at matching ray centres on a 712 × 200 CPU image and a 2136 × 600
+OpenGL image. Changes stayed in the expected band. The 1280 × 800
+central canvas was byte-identical with and without side views.
+
+| Map and pose | Teleporter | Square | Side | CPU | OpenGL | Both |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 (18,22,N) | 0x412 | 0xb8 | Left | 14122 | 14131 | 14088 |
+| 2 (2,4,N) | 0x418 | 0xb8 | Right | 38786 | 38782 | 38680 |
+| 3 (23,16,N) | 0x46a | 0xb4 | Left | 14161 | 14156 | 14130 |
+| 9 (7,9,N) | 0x472 | 0xb8 | Right | 39199 | 39199 | 39199 |
+
+From these controlled starts the original movement commands still
+follow `MOVESENS.C` F0267 lines 476–535. A right strafe on map 2
+turns the party east on (3,4). The same command on map 9 moves the
+party to (14,12), facing north. A forward step on maps 1 and 3
+enters the adjacent square without moving the party elsewhere.
+
+### Two invisible teleporters
+
+Two separate 0xb8 squares can occur in the same view. Both must have
+distinct single teleporter records. The test blocks each square alone
+in a copy of the scene and measures the changed samples as above.
+The map 4 squares lie one behind the other in the right band.
+
+| Map and pose | Teleporter | Square position | Side | CPU | OpenGL | Both |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2 (4,4,N) | 0x418 | (3,4) | Left | 24859 | 24876 | 24781 |
+| 2 (4,4,N) | 0x47f | (5,4) | Right | 38786 | 38782 | 38680 |
+| 4 (23,17,N) | 0x447 | (24,17) | Right | 39193 | 39195 | 39193 |
+| 4 (23,17,N) | 0x446 | (24,16) | Right | 39125 | 39143 | 39081 |
+| 9 (7,10,E) | 0x472 | (8,9) | Left | 24935 | 24929 | 24921 |
+| 9 (7,10,E) | 0x471 | (8,11) | Right | 37991 | 37985 | 37785 |
+
+A right strafe from the map 2 start reaches (5,4,S). Two steps
+forward and two right turns from the map 4 start bring a third
+teleporter at (24,15) into view. That case, a duplicate record,
+a visible field or a closed member keeps the fitted central view.
+
+## Closed fake walls
+
+PC34 uses a solid wall for a closed fake wall even when the party
+can walk through it. In ReDMCSB `DUNGEON.C` F0172 lines 2651–2664,
+the closed case jumps to line 2566, skipping random wall decoration.
+An explicit fitting could still be visible. Side rays therefore stop
+at one closed fake wall only when it has no Thing list, no reserved
+flag and the scene grid agrees with the source. Thieves’ Eye, an
+open wall or a camera inside the wall keeps the fitted view.
+
+A separate unmarked plate can share the view. F0172 lines 2665–2682
+checks its sensor chain independently of the wall. The measured cases
+have one C003 party sensor, a pair of C003s on the same square, or a
+single C006 generator. A group, visible mark, extra sensor square or
+mismatched grid restores the fitted view.
+
+The original-media test uses seven controlled poses. It checks the
+central viewport’s effective wall classification and confirms that
+enabling the side views preserves the 1280 × 800 centre byte for byte.
+To measure occlusion it removes the wall in a separate rendering grid
+and counts the changed side pixels. The CPU renders 712 × 200 and
+OpenGL renders 2136 × 600, sampled at the same ray centres. No samples
+changed in the opposite band.
+
+| Map and pose | Wall | Square | Side | CPU | OpenGL | Both |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 (14,30,N) | (14,29) | 0xc0 | Left | 14160 | 14162 | 14140 |
+| 2 (7,8,S) | (7,9) | 0xc1 | Left | 13425 | 13439 | 13341 |
+| 2 (29,24,E) | (29,25) | 0xc8 | Right | 38490 | 38485 | 38404 |
+| 3 (8,18,S) | (7,18) | 0xc9 | Right | 39199 | 39198 | 39198 |
+| 3 (7,17,E) | (7,18) | 0xc9 | Right | 39200 | 39200 | 39200 |
+| 5 (29,17,W) | (29,16) | 0xc0 | Right | 38845 | 38862 | 38624 |
+| 10 (24,2,W) | (24,3) | 0xc0 | Left | 25000 | 25000 | 25000 |
+
+On map 3 a right strafe enters the imaginary wall at (7,18).
+The side pass rejects that position and accepts (8,18) again after
+a left strafe. On map 1 separate negative controls open the wall
+or remove it from the rendering grid after caching the closed view.
+
+The final three views include the map 3 linked party sensors at (7,16),
+the map 5 generator under the party at (29,17), and the map 10 pressure
+plate at (23,1). The map 10 test recruits Chani and sets the controlled
+start at (24,2,W). Strafe right and step forward. Sensor 0x0C8E fires
+once, disabling itself and opening the wall at (24,3) from 0xc0 to 0xc4.
+See `MOVESENS.C` F0276 line 1674 and `TIMELINE.C` F0242 lines 820–868.
+Back up and strafe left to return to the same viewpoint. The side pass
+rejects the cached closed scene without changing the map or the sensor.
+
+## Floor catalog and source dimensions
+
+The side pass reads the compact Thing subtype and verifies it against
+the decoded object. ReDMCSB `DUNGEON.C` F0141 lines 1136–1162 and
+G0237 lines 79–259 select the aspect. `DUNVIEW.C` G0209 lines 1423–1508
+and F0115 lines 4854–4863 identify the native floor graphic. The PC34
+archive supplies its dimensions. The checked floor catalog supplies
+the model, including the shared chain for the Gem of Ages and the
+two key finishes for all sixteen key rows.
+
+The original game has no side viewport. The extra view centres the
+physical model on the Thing’s quarter square and uses the reviewed
+body dimensions at one cell distance. For example, the scroll occupies
+32 × 7 of its 39 × 8 image. Its cast shadow contributes no body width.
+No central sprite rectangle is synthesized. Each graphic family needs
+a reviewed fit, and the renderer must agree with the source wall grid
+along every side ray. Multiple items, stale records, unreviewed fits
+and a central floor draw suppress the side pass.
+
+These controlled PC34 viewpoints retain the original Things. At
+2136 × 600, every CPU item sample changed in the OpenGL comparison
+against the same scene without its item. The 1280 × 800 centre was
+byte-identical with and without the side pass. Neither the central
+canvas nor the opposite band contained any changed item pixels.
+
+| Map and pose | Thing | Item | Graphic | Side | CPU samples |
+| --- | --- | --- | --- | --- | --- |
+| 1 (9,2,W) | 0xe813 | Gold Key | G561 | Left | 148 |
+| 2 (26,19,W) | 0x2821 | Gold Key | G561 | Right | 162 |
+| 3 (1,19,N) | 0x2004 | Empty Flask | G579 | Right | 1273 |
+| 4 (22,25,E) | 0xe83c | Gem of Ages | G514 | Right | 213 |
+| 5 (21,2,W) | 0xe88f | Solid Key | G517 | Left | 148 |
+| 8 (9,22,S) | 0x9c0d | Scroll | G500 | Left | 1415 |
+
+Map 1 (10,2,S) has two central draws. Map 9 (17,1,E) has a G577
+Magnifier whose fit requires the D1C rectangle. Both retain the
+fitted central canvas. The map 10 cache test changes a Drumstick
+to Cheese in memory and rejects a mismatch between its compact and
+decoded records before allowing the consistent change.
+
+## Items outside the view
+
+A ray can enter a floor square while missing its occupied quarter.
+For a single reviewed item nearer than one square, the side pass checks
+the entire mesh against the widest 32:9 projection. The renderer fits
+all untilted vertices inside a horizontal circle of radius half the
+model width. The circle must be wholly behind the camera or wholly
+in front of the near plane and beyond an outer edge by an extra pixel
+at base resolution. Neither intermediate crops nor adaptive scale
+narrow this test. The lateral pass disables primitive contact shadows.
+
+Both Thing links must end and the source square must be an unmarked
+corridor without footprints. The original central draw and grid
+guards still apply. The test transforms each vertex independently for
+the following original PC34 items.
+
+| Map and pose | Thing | Item | Position |
+| --- | --- | --- | --- |
+| 1 (4,20,E) | 0x186B | Buckler | Beyond left edge |
+| 1 (3,31,N) | 0x2400 | Chest | Beyond left edge |
+| 1 (2,9,S) | 0x280F | Key | Behind camera |
+| 7 (16,27,E) | 0xE8E8 | Coin | Behind camera |
+| 11 (18,29,W) | 0x28A2 | Drumstick | Beyond right edge |
+
+For the three forward items, adding the model back to the scene
+produced zero CPU item samples and a byte-identical OpenGL image.
+Both rear items had every vertex behind the camera. The CPU mesh
+renderer rejects geometry behind its near plane, so these two checks
+use the transformed vertices directly. The centre stayed unchanged
+in all five poses.
+
+At (3,20,E) on map 1, the Buckler has 3,150 CPU samples in the left
+band. Walk forward to (4,20,E) and the model leaves the frame.
+Strafe left to (4,19,E) and its bound intersects the view, requiring
+fallback. Back up and strafe right to recover the original Buckler.
+The same route rejects a stale wall grid and a changed Thing link.
+
+## Basinet behind a wall
+
+The PC34 Basinet on map 3 is Thing 0x5859 in the northeast quarter
+of (18,2). ReDMCSB `DUNGEON.C` G0237 line 177 maps armour subtype
+27 to icon 98 and aspect 9. `DUNVIEW.C` G0209 line 1433 selects
+G508 without reflection. The side pass reuses the central model’s
+24 × 20 fit within the 32 × 20 graphic. Three other helmets share
+G508 and remain outside this exception.
+
+The original-media check starts at the controlled pose (15,4,N) and
+uses ordinary movement commands. Each step retains the same central
+pixels with and without the side pass. The last column is a CPU control
+that removes (17,2) only from a copy of the rendering grid. The counts
+use a 2136 × 600 side render.
+
+| Commands | Pose | CPU helmet pixels | Also changed on OpenGL | Without wall |
+| --- | --- | --- | --- | --- |
+| Start | (15,4,N) | 0 | 0 | 742 |
+| Turn right, step forward | (16,4,E) | 310 | 310 | 633 |
+| Step forward, strafe left | (17,3,E) | 1091 | 1091 | 2248 |
+| Strafe right, turn left | (17,4,N) | Central D2R only | No side mesh | — |
+| Turn right, strafe left | (17,3,E) | 1091 | 1091 | 2248 |
+
+The D2R receipt places G508 at (210,103). The side pass submits no
+duplicate. A separate 3840 × 1080 SDL readback at (17,3,E) showed the
+Basinet partly behind the left wall and preserved the 1728 × 1080 center.
+
+## SAR and gold coins
+
+PC34 uses G503 for both coins. ReDMCSB `DUNGEON.C` G0237 lines
+214–216 give SAR and gold the same aspect 4, with distinct icons
+125 and 127. `DUNVIEW.C` G0209 line 1428 selects G503 without
+reflection. Only the eight coin columns of the 10 × 4 image contribute
+to the estimated width. The clear column and cast shadow are excluded.
+The central and lateral passes share the existing metal finishes and
+floor model. Silver uses G582 and remains outside this exception.
+
+The original-media test compares a 2136 × 600 OpenGL render against
+a CPU render at the same resolution for these small objects.
+
+| Map | Controlled pose | Coin | Square | CPU coin pixels also changed in OpenGL |
+| --- | --- | --- | --- | --- |
+| 1 | (28,21,E) | SAR 0x280A | (30,19) | 51 of 51 |
+| 3 | (8,10,E) | Gold 0x2838 | (10,8) | 51 of 51 |
+| 13 | (10,9,W) | SAR 0xE889 | (9,10) | 130 of 130 |
+
+All three appear on the left. On map 13 a left strafe brings the
+same coin into the original central draw at (78,129). A right strafe
+restores the side view. A separate SDL readback at 3840 × 1080 at
+the starting position preserved every central pixel and filled both
+previously black margins.
+
+## Buckler in the side views
+
+The PC34 Buckler on map 1 is Thing 0x186B in the northwest quarter of
+(5,18). ReDMCSB `DUNGEON.C` G0237 line 178 maps armour subtype 28 to
+icon 105 and aspect 54. `DUNVIEW.C` G0209 line 1478 selects G553
+without the right-side reflection flag. The other shields that share
+G553 remain outside this exception.
+
+The side pass uses the existing floor model at (5.25,18.25). Its size
+comes from the 57 × 23 graphic at one square, with the same correction
+for the rim and grip as the central model. There is no PC34 sprite
+outside the native viewport. The side view estimates its projection
+from the actual quarter square and requires a matching wall grid.
+
+At controlled map 1 positions (1,21,E) and (3,20,E), the Buckler
+appears on the left. At (6,20,W) it appears on the right. A right
+turn from there transfers the same item to the original PC34 D2L draw
+at (−2,101). A left turn restores the side view. The test checks the
+source icon, dimensions, direction, floor contact and absence of
+central changes. In a separate 3840 × 1080 SDL readback at (6,20,W),
+both margins rendered and the 1728 × 1080 center stayed byte-identical.
+
+## Invisible Hall records
+
+PC34 stores champion details in invisible C002 text records in Hall
+corridors. ReDMCSB `DUNGEON.C` F0172 lines 2665–2682 skips these records
+when selecting floor ornaments. Wall inscriptions follow a different
+branch at lines 2576–2593. `MOVESENS.C` lines 1630–1632 handles party
+entry messages and `TIMELINE.C` F0245 lines 949–959 can change visibility.
+The side pass neither decodes messages nor changes those events.
+
+On map 0 the side rays may cross up to four distinct plain `0x30`
+corridors, each with a single cell-zero text record in the champion
+catalog. Both compact and decoded records must be invisible, end the
+chain and agree on the text offset. Every square must still be clear
+floor without footprints. The random ornament flag, a visible message,
+other Things or a stale grid prevent reuse. A wall inscription never
+qualifies as a corridor record.
+
+The original-media test walks from (1,3,S) using ordinary inputs. Each
+row continues from the previous one. Digits 1 and 3 strafe left and
+right, 2 and 5 move back and forward, and 4 and 6 turn left and right.
+For each pose the centre remains byte-identical at 1280 × 800.
+Blocking one indicated floor square in a test grid changed these
+matching CPU and OpenGL samples, all in the intended band.
+
+| Pose | Input | Records | Blocked square | Band | CPU | OpenGL | Both |
+| --- | --- | ---: | --- | --- | ---: | ---: | ---: |
+| (7,10,E) | `5555111222221151151555553354` | 1 | (7,9) | Left | 24,997 | 24,998 | 24,995 |
+| (8,13,N) | `33534` | 2 | (7,13) | Left | 24,999 | 25,012 | 24,999 |
+| Same | | 2 | (9,13) | Right | 39,200 | 39,199 | 39,199 |
+| (12,13,E) | `322335356` | 4 | (13,12) | Left | 14,200 | 14,200 | 14,200 |
+| Same | | 4 | (13,14) | Right | 39,191 | 39,192 | 39,187 |
+| (12,10,N) | `5511112234` | 3 | (11,10) | Left | 25,000 | 25,027 | 25,000 |
+
+Continue with `53335555551` to (14,3,N). The side pass falls back.
+The ordinary mirror and recruitment clicks at (112,83) and (130,115)
+select mirror ordinal 5 and add one champion.
+
+## Hidden wall fittings
+
+ReDMCSB `DUNGEON.C` F0172 lines 2568–2621 select a wall ornament by
+the sensor's cell relative to the party direction. For PC34, a C127
+portrait also requires the front wall. The side pass accepts a single
+C001 or C004 fitting or C127 portrait when the camera is strictly
+behind the plane of the decorated face. That face remains hidden at
+every sampling scale. The opposite face and neighboring faces show
+the ordinary solid wall.
+
+The compact and decoded sensor records must agree. The wall byte must
+be 0x10, indicating a Thing list without random ornament flags. A
+second Thing on the wall, an exposed fitting, Thieves' Eye or a mismatch between
+the source wall and the rendered grid prevents this exception.
+
+The original-media regression compares four PC34 fixtures from both
+sides. It also reverses only the sensor cell at each hidden pose and
+checks that the same camera then loses the side view.
+
+| Map | Wall | Sensor | Decorated face | Ornament |
+| --- | --- | --- | --- | --- |
+| 0 | (5,13) | 0x4C0E | East | 10, portrait 23 |
+| 1 | (2,12) | 0x8C05 | South | 12 |
+| 5 | (25,3) | 0x0DD3 | North | 13 |
+| 11 | (3,26) | 0xCDA6 | West | 8 |
+
+At the controlled Hall position (4,13,E), a left turn followed by
+two right turns moves the blank west face between the two side views.
+At (4,13,N), 3840 × 1080 SDL readback filled both 1056-pixel margins
+and preserved every pixel of the 1728 × 1080 center.
+
+### A hidden fitting and an unmarked floor sensor
+
+F0172 checks each wall face separately from the floor ornament.
+The side pass accepts only two combinations with one sensor on each
+square. A hidden C001 fitting can share the view with an unmarked
+C003 party plate. A hidden C004 fitting can share it with an unmarked
+C006 generator. Both squares must match the current grid. No other
+special terrain or Thing is allowed on these rays.
+
+The PC34 test recruits Chani before controlled placement. On map 2,
+strafe left from (23,28,S) onto the generator at (24,28). The plain
+back of the wall moves from the left band into the right. On map 11,
+step forward from (22,8,N) onto the plate and turn left. In both
+cases the test uses normal input after placement. Map 9 has a
+separate stationary check. Each pose preserves all 1280 × 800 centre
+pixels. Removing only the wall in a test grid changed these samples
+at matching CPU and OpenGL ray centres.
+
+| Map and pose | Wall | Floor | Band | CPU | OpenGL | Both |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| 2 (23,28,S) | 0x8C0C | 0x0E21 | Left | 13,434 | 13,429 | 13,335 |
+| 2 (24,28,S) | 0x8C0C | 0x0E21 | Right | 39,199 | 39,200 | 39,199 |
+| 9 (25,28,W) | 0xCD22 | 0x0DD9 | Left | 24,970 | 24,980 | 24,953 |
+| 11 (22,8,N) | 0x0C73 | 0x0DD7 | Left | 14,143 | 14,135 | 14,097 |
+| 11 (22,7,W) | 0x0C73 | 0x0DD7 | Left | 14,199 | 14,199 | 14,199 |
+
+Separate controls turn the fitting towards the camera, add a floor
+ornament, switch the floor sensor type or change either grid class.
+Each rejects the cached view. Turning the fitting on a wall directly
+ahead exposes ordinal 5 on map 2 and ordinal 14 on map 11.
+
+## Unmarked party sensors
+
+PC34 C003 party sensors and C006 group generators can trigger gameplay
+without drawing a plate. In ReDMCSB `DUNGEON.C` F0172 lines 2665–2682 the sensor overwrites
+the random ornament selection even when its own ordinal is zero. Lines
+2716–2721 can add footprints. `DUNVIEW.C` F0108 lines 3959–3962 has no
+floor image to draw when both are absent.
+
+The side pass accepts up to two sensors on one or two corridor squares,
+or three C003 party sensors on one square. Three records cannot include
+a generator. Both compact and decoded records must agree on type,
+zero ornament and successor. Repeated rays through the same chain count
+it once. Each render request checks the chains again. ReDMCSB
+`TIMELINE.C` F0245 lines 964–974 can add a group at a generator.
+A group, object, fourth sensor, visible mark, wall mismatch or active
+Thieves' Eye keeps the fitted central view. The sensors retain their
+ordinary gameplay behavior.
+
+The original-media check starts at a controlled map 1 pose (26,27,N).
+The party strafes right onto sensor 0x0C09 at (27,27), then left again.
+The original square byte 0x38 allows a random ornament, and F0172 selects
+zero. Both CPU and OpenGL retain the central image. At 3840 × 1080 the
+SDL readback changed both 1056-pixel margins and preserved all 1728 × 1080
+center pixels in the starting pose.
+
+Additional original-media controls start at four positions.
+
+- On map 2 at (24,27,E), the side view includes generator 0x0E21 at
+  (24,28). After a right strafe, group 0x1032 occupies (24,27) and
+  prevents the side pass.
+- On map 3 at (4,14,E), strafing right and left changes which sensor
+  lies under the party. Both 0x0E1D and 0x0C77 stay unmarked.
+- On map 3 at (7,17,N), both party sensors 0x0C7E and 0x0C7C are on
+  (7,16). Marking either record or adding a generator rejects the side view.
+- On map 12 at (18,14,W), Chani strafes right onto the plate at (18,13)
+  and returns. Its chain is 0x0DFE → 0x0DFD → 0x0DFC. F0172 selects no
+  ornament at any of the three steps. From (12,16,N), the same plate
+  is checked even when the pit at (19,13) is cropped away. A mark or
+  generator in any position, or a fourth unmarked sensor, rejects a
+  previously cached view.
+
+## Side resolution and fallbacks
+
+The independent OpenGL adapter requests the smallest integer multiple of
+712 × 200 that covers the drawable height, up to 11×. It does not share
+the central viewport's temporal history. The middle of this side texture
+is never displayed.
+
+| Drawable | Center rectangle | Side target | Scale |
+| --- | --- | --- | --- |
+| 3840 × 2160 | 3456 × 2160 | none | — |
+| 3840 × 1080 | 1728 × 1080 | 4272 × 1200 | 6× |
+| 5120 × 1440 | 2304 × 1440 | 5696 × 1600 | 8× |
+| 7680 × 2160 | 3456 × 2160 | 7832 × 2200 | 11× |
+
+If allocation, rendering or SDL upload fails, the presenter tries the
+lower targets in descending order at 8×, 6× and 4×. It remembers the
+reduced limit across camera changes until the requested scale changes.
+A source visibility rejection stops the pass immediately. Each attempt
+checks the actual sampled rays. CPU fallback stays at 4× or below, with
+at most 83 MiB of scratch space plus about 9 MiB for color. The six GL
+targets at 11× require approximately 493 MiB in total before driver
+overhead. Each full RGBA image at that scale occupies about 66 MiB.
+The SDL texture, transfer buffer and host copy are additional.
 
 The image and its SDL upload are reused while the scene, camera, exposure
 and scale remain unchanged. The source visibility gate is still checked
-against the current map on every submission. The 4× cap limits memory and
-work on large displays. At 2160 drawable lines the bands are still scaled
-up for presentation. CPU fallback can be expensive during camera movement.
-The bands do not contain source sprites, doors or interactive objects.
+against the current map on every submission. The bands contain no
+interactive objects.
+
+## Adaptive side resolution
+
+For a target above 4×, the presenter times the independent GPU render and
+readback. It ignores the first draw at each moving scale. Two consecutive
+draws over 18 ms reduce the next changed view, using the expected pixel
+count to skip sizes that would exceed 16 ms. The minimum moving scale is
+4×. Promotion while moving requires 32 consecutive samples that predict
+less than 12 ms for the next size. Each reduced view must pass the source
+visibility check at both sizes with the same side meshes.
+
+An unchanged view keeps its cached image. After at least six repeats and
+650 ms without a change, the renderer refines a reduced image once to the
+highest working scale. Movement resumes at the previous moving scale.
+Set `FIRESTAFF_DM1_MODERN_DYNAMIC_SCALE=0` to disable adaptive scaling
+for both the side views and central scene. Allocation fallbacks still apply.
+
+In a controlled camera sweep on PC34 map 0 at 7680 × 2160, two 11× side
+draws measured 139 and 138 ms on the test host. Once the target settled
+at 4×, three draws measured 20, 19 and 17 ms. After a 675 ms pause the
+single 11× refinement took **267 ms**, which can cause a visible hitch.
+With adaptation disabled the same sweep stayed at 11×. These timings
+cover the side adapter including GPU readback, excluding the central
+scene and SDL upload. They do not predict frame rates on other hardware.
 
 ## Maximum canvas verification
 
@@ -30,7 +585,10 @@ With the PC 3.4 archive and an OpenGL-capable test build, set
 `FIRESTAFF_PROGRESSIVE_TEST_4K=1` when running the Modern progressive
 original-media test. The additional case exercises the 2688 × 1632 viewport
 and 3840 × 2400 canvas used before fitting to a 4K drawable. It verifies GPU
-presentation and source admission. It does not measure sustained frame rate
+presentation and source admission. The map 0 (0,5,S) control also checks
+the four fitted rectangles above, rejects clicks just outside the center,
+and forces both an 8× to 6× GPU retry and a complete 11× to CPU fallback.
+It does not measure sustained frame rate
 or the final physical display scaling.
 
 ## A single Mummy in the side bands

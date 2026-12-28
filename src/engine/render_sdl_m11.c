@@ -11,6 +11,7 @@
  */
 
 #include "render_sdl_m11.h"
+#include "dm1_modern_lateral_layout.h"
 #include "m11_rgba_overlay.h"
 #include "firestaff_version.h"
 #include <stdio.h>
@@ -96,6 +97,7 @@ typedef struct {
     size_t dm1LateralCapacity;
     int dm1LateralW,dm1LateralH,dm1LateralCenterX,dm1LateralCenterW;
     int dm1LateralPending;
+    M11_Dm1LateralTarget dm1LateralTarget;
     int dm1LateralUploadValid,dm1LateralBrightness;
     uint64_t dm1LateralRevision;
     SDL_Rect      nextViewportRect;
@@ -751,9 +753,8 @@ void M11_Render_ResolvePresentationPolicy(int modern, int selectedAspect,
                                         int selectedScale, int integerScaling,
                                         int *aspect, int *scale, int *integer)
 {
-    /* A 32:9 desktop does not make the authored 16:10 HUD or dungeon
-     * geometry wider. Fit the complete Modern canvas until the renderer
-     * supports independent ultrawide scene and HUD composition. */
+    /* Fit the authored canvas without stretching the HUD. The separate
+     * Modern side pass fills the available width when it can be verified. */
     if (modern && selectedAspect == M11_DISPLAY_ASPECT_32_9) {
         selectedAspect = M11_DISPLAY_ASPECT_CONTENT;
         selectedScale = M11_SCALE_FIT;
@@ -1943,7 +1944,7 @@ int M11_Render_Dm1LateralRequested(void)
         g_state.displayAspectMode != M11_DISPLAY_ASPECT_32_9 ||
         g_state.presentationFillWindow || g_state.presentationFitWindow ||
         !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh)) return 0;
-    return (int64_t)dw * 9 >= (int64_t)dh * 32;
+    return dm1_modern_lateral_drawable(dw,dh);
 }
 
 void M11_Render_ClearDm1Lateral(void)
@@ -1953,6 +1954,12 @@ void M11_Render_ClearDm1Lateral(void)
 
 int M11_Render_QueueDm1LateralRGBA(const uint8_t *rgba,int width,int height,
                                    int centerX,int centerWidth,uint64_t revision)
+{
+    return M11_Render_QueueDm1LateralForTarget(rgba,width,height,centerX,centerWidth,revision,NULL);
+}
+
+int M11_Render_QueueDm1LateralForTarget(const uint8_t *rgba,int width,int height,
+    int centerX,int centerWidth,uint64_t revision,const M11_Dm1LateralTarget *target)
 {
 #if SDL_VERSION_ATLEAST(3, 0, 0)
     if (!rgba || width <= 0 || width > 8192 || height <= 0 ||
@@ -2001,9 +2008,11 @@ int M11_Render_QueueDm1LateralRGBA(const uint8_t *rgba,int width,int height,
     }
     g_state.dm1LateralCenterX=centerX;
     g_state.dm1LateralCenterW=centerWidth;
+    g_state.dm1LateralTarget=target?*target:(M11_Dm1LateralTarget){0};
     g_state.dm1LateralPending=1;
     return 1;
 #else
+    (void)target;
     (void)rgba;(void)width;(void)height;(void)centerX;(void)centerWidth;(void)revision;
     return 0;
 #endif
@@ -2012,30 +2021,28 @@ int M11_Render_QueueDm1LateralRGBA(const uint8_t *rgba,int width,int height,
 static int m11_draw_dm1_lateral(int centerX,int centerY,int centerW,int centerH)
 {
 #if SDL_VERSION_ATLEAST(3, 0, 0)
-    int outerX,outerY,outerW,outerH,ww,wh,dw,dh;
+    int ww,wh,dw,dh;
     SDL_FRect src,dst;
+    Dm1LateralLayout layout;
     int left=g_state.dm1LateralCenterX;
     int right=left+g_state.dm1LateralCenterW;
     if (!g_state.dm1LateralPending) return 1;
     g_state.dm1LateralPending=0;
     if (!g_state.dm1LateralTexture || !M11_Render_Dm1LateralRequested()) return 1;
+    /* A resize between source validation and presentation can expose
+     * unverified columns. Consume this queue entry without drawing it. */
+    const M11_Dm1LateralTarget *t=&g_state.dm1LateralTarget;
     if (!M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh) ||
-        M11_Render_ComputeFillWindowPresentationRect(
-            dw,dh,&outerX,&outerY,&outerW,&outerH) != M11_RENDER_OK) return 1;
-    /* The central canvas is fitted to the same full-height 32:9 desktop.
-     * Its source coordinates and pointer transform remain unchanged. */
-    outerW=(int)(((int64_t)outerH*32)/9);
-    outerX=(dw-outerW)/2;
-    if (outerW > dw || centerY != outerY || centerH != outerH ||
-        centerX <= outerX || centerX+centerW >= outerX+outerW) return 1;
-    src=(SDL_FRect){0,0,(float)left,(float)g_state.dm1LateralH};
-    dst=(SDL_FRect){(float)outerX,(float)outerY,(float)(centerX-outerX),(float)outerH};
-    if (!SDL_RenderTexture(g_state.renderer,g_state.dm1LateralTexture,&src,&dst)) return 0;
-    src=(SDL_FRect){(float)right,0,(float)(g_state.dm1LateralW-right),
-                   (float)g_state.dm1LateralH};
-    dst=(SDL_FRect){(float)(centerX+centerW),(float)outerY,
-        (float)(outerX+outerW-centerX-centerW),(float)outerH};
-    if (!SDL_RenderTexture(g_state.renderer,g_state.dm1LateralTexture,&src,&dst)) return 0;
+        (t->dw && (dw!=t->dw || dh!=t->dh || centerX!=t->x || centerY!=t->y ||
+                   centerW!=t->w || centerH!=t->h)) ||
+        !dm1_modern_lateral_layout(dw,dh,centerX,centerY,centerW,centerH,
+            g_state.dm1LateralW,g_state.dm1LateralH,left,right,&layout)) return 1;
+    for (int i=0;i<2;i++) {
+        Dm1LateralRect s=layout.source[i],d=layout.destination[i];
+        src=(SDL_FRect){s.x,s.y,s.w,s.h};
+        dst=(SDL_FRect){d.x,d.y,d.w,d.h};
+        if (!SDL_RenderTexture(g_state.renderer,g_state.dm1LateralTexture,&src,&dst)) return 0;
+    }
 #else
     (void)centerX;(void)centerY;(void)centerW;(void)centerH;
 #endif
@@ -2239,6 +2246,14 @@ int M11_Render_PresentScaledIndexed(const unsigned char* framebuffer,
     return M11_RENDER_OK;
 }
 
+/* Keep the previous 4096-square pixel budget while allowing 32:9 targets.
+ * Both normal and special-palette frames must accept the same sizes. */
+static int m11_indexed_target_valid(int width, int height) {
+    return width > 0 && width <= M11_MAX_WINDOW_WIDTH &&
+           height > 0 && height <= M11_MAX_WINDOW_HEIGHT &&
+           width <= (4096 * 4096) / height;
+}
+
 int M11_Render_PresentIndexedToResolution(const unsigned char* framebuffer,
                                           int logicalWidth,
                                           int logicalHeight,
@@ -2265,8 +2280,7 @@ int M11_Render_PresentIndexedToResolution(const unsigned char* framebuffer,
     }
     if (!framebuffer ||
         logicalWidth <= 0 || logicalHeight <= 0 ||
-        targetWidth <= 0 || targetHeight <= 0 ||
-        targetWidth > 4096 || targetHeight > 4096) {
+        !m11_indexed_target_valid(targetWidth, targetHeight)) {
         return M11_RENDER_ERR_INVALID_ARG;
     }
     if (g_present_timing_enabled) {
@@ -2445,8 +2459,7 @@ int M11_Render_PresentIndexedToResolutionWithSpecialPalette(
     }
     if (!framebuffer ||
         logicalWidth <= 0 || logicalHeight <= 0 ||
-        targetWidth <= 0 || targetHeight <= 0 ||
-        targetWidth > 4096 || targetHeight > 4096 ||
+        !m11_indexed_target_valid(targetWidth, targetHeight) ||
         specialPalette < 0 ||
         specialPalette >= VGA_PALETTE_PC34_SPECIAL_PALETTE_COUNT) {
         return M11_RENDER_ERR_INVALID_ARG;
@@ -3345,10 +3358,9 @@ int M11_Render_SetWindowSize(int width, int height) {
     if (!g_state.initialised) {
         return M11_RENDER_ERR_NOT_INIT;
     }
-    /* Wide displays may exceed 4096 pixels horizontally. Retain the
-     * previous maximum pixel budget while admitting 5120x1440 and 32:9. */
-    if (width <= 0 || height <= 0 || width > 8192 || height > 4096 ||
-        (int64_t)width * height > 16777216) {
+    /* Preserve the pixel budget while admitting 4K-height ultrawide windows. */
+    if (width <= 0 || height <= 0 || width > M11_MAX_WINDOW_WIDTH ||
+        height > M11_MAX_WINDOW_HEIGHT || (int64_t)width * height > 16777216) {
         return M11_RENDER_ERR_INVALID_ARG;
     }
     if (g_state.windowMode != M11_WINDOW_MODE_WINDOWED) {

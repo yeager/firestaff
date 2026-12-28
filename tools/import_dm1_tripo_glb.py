@@ -794,17 +794,36 @@ def pose_mummy(data, indices, seams):
         e, wrist = guides["bind_elbow"], guides["bind_wrist"]
         elbow = guides["elbow"]
         top = p + rotate(body[:, 1:]-p, e-p, elbow-p)
-        fore = elbow + rotate(body[:, 1:]-e, wrist-e, guides["wrist"]-elbow)
+        # Pad the thin radius/ulna along the transverse axis. Blend out
+        # at both joints so the fingers and shoulder keep their proportions.
+        bone = wrist-e
+        along = (body[:, 1:]-e) @ bone / (bone @ bone)
+        pad = .30*ramp(.04, .37, along)*ramp(1.02, .72, along)
+        forearm = body[:, 1:]-e
+        forearm += pad[:, None]*(forearm-along[:, None]*bone)
+        high = rotate(forearm, bone, guides["wrist_high"]-elbow)
+        low = rotate(forearm, bone, guides["wrist_low"]-elbow)
+        fore = elbow + np.where(x[:, None] < 0, high, low)
         weight = ramp(.972, 1.128, y)[:, None]
         arm = np.where(arms, 1., ramp(.14, .226, abs(x))*ramp(1.40, 1.26, y)*ramp(1.20, 1.265, y))
         out = body.copy()
         out[:, 1:] += arm[:, None]*(weight*top + (1-weight)*fore - out[:, 1:])
-        out[:, 2] += np.sign(x)*(1-ramp(.08, .78, y))*guides["ankle"][1]
+        out[:, 0] += arm*pad*(out[:, 0]-.289*np.sign(x))
+        # Keep the trailing knee visible without moving the soles away
+        # from their floor contacts.
+        leg = 1-ramp(.08, .78, y)
+        knee = ramp(.10, .49, y)*ramp(.82, .51, y)
+        out[:, 2] += np.sign(x)*(leg*guides["ankle"][1]+knee*guides["knee"][1])
+        out[:, 0] *= 1 + .085*(1-arm)*ramp(.18, .64, y)*ramp(1.50, 1.32, y)
         out[:, 2] += ramp(1.09, 1.78, y)*guides["crown"][1]
         return out
 
-    rest, strike = {}, {}
-    for part, block, _, offset in bob_detail_parts("10-mummy.pipe"):
+    rest, strike, wraps = {}, {}, []
+    for part, block, triangles, offset in bob_detail_parts("10-mummy.pipe"):
+        if part.startswith("wrap_"):
+            require(not offset.any() and len(block) % 4 == 0, "expected four static rings in " + part)
+            wraps.append((block, triangles))
+            continue
         rest[part] = block[:, 1:3].mean(axis=0)
         strike[part] = rest[part] + offset[:, 1:3].mean(axis=0)
     data[:, :3] = pose(rest)
@@ -829,17 +848,35 @@ def pose_mummy(data, indices, seams):
 
     def linen(colors, mask):
         light = colors @ np.array([.2126, .7152, .0722])
-        ivory = np.minimum(.025 + 1.23*light**.69, 1)*(1-.65*mask)
-        colors[:] = ivory[:, None]*[1, .965, .89]
+        ivory = np.minimum(.052 + 1.20*light**.66, 1)*(1-.86*mask)
+        colors[:] = ivory[:, None]*[1, .972, .910]
 
     linen(data[:, 10:13], eye)
+    # Desiccated linen is a rough dielectric, including on UV boundaries.
+    data[:, 8] = .49 + .50*data[:, 8]
+    data[:, 13] = 0
     samples = np.stack([sample for _, sample in seams])
     corners = np.array([indices[c] for c, _ in seams])
     linen(samples[:, 4:7], eye[corners])
+    samples[:, 2] = .49 + .50*samples[:, 2]
+    samples[:, 3] = 0
     samples[:, 7:10] = normal[corners]
     for (_, sample), adjusted in zip(seams, samples):
         sample[:] = adjusted
-    return [(i, row) for i, row in enumerate(motion) if row.any()]
+    for block, triangles in wraps:
+        # Keep the inset rims darker than the rolled edges.
+        n = len(block)//4
+        # Prevent the hidden end caps from flattening the fold normals.
+        rim = block[:, :3].reshape(4, n, 3)
+        radial = rim-rim.mean(axis=1, keepdims=True)
+        radial[:, :, 1] = 0
+        block[:, 3:6] = normalized(.48*block[:, 3:6] + .52*normalized(radial.reshape(-1, 3)))
+        block[:, 8] = .95
+        block[:, 10:13] = np.repeat([.33, .85, .65, .40], n)[:, None]*[1, .972, .910]
+        indices.extend((triangles+len(data)).tolist())
+        data = np.vstack((data, block))
+    require(len(indices) <= MAX_FACES*3 and len(data) <= MAX_VERTICES, "Mummy exceeds native limits")
+    return data, [(i, row) for i, row in enumerate(motion) if row.any()]
 
 
 def combine_ruster(data, indices, materials, seams):
@@ -855,11 +892,11 @@ def combine_ruster(data, indices, materials, seams):
     seams.clear()
     materials.clear()
     materials.update({
-        "shell": (0, np.array([.001, .043, .054])), "rust": (1, np.zeros(3)),
+        "shell": (0, np.zeros(3)), "rust": (1, np.zeros(3)),
         "green": (2, np.array([.001, .136, .0005])), "gold": (3, np.array([.2, .113, .013])),
     })
     styles = {
-        "rust": (1, [.282, .061, .006], .58, .175), "green": (2, [.012, .532, .003], .33, .16),
+        "rust": (1, [.195, .039, .003], .74, .024), "green": (2, [.012, .532, .003], .33, .16),
         "pearl": (3, [.924, .981, .936], .23, .04), "black": (1, [.002, .003, .008], .18, .01),
         "gold": (3, [.88, .595, .014], .402, .48), "blue": (0, [.014, .088, .767], .3, .49),
     }
@@ -878,38 +915,35 @@ def combine_ruster(data, indices, materials, seams):
             coords = np.column_stack((x*.691+z*.117, .81+.28*np.sin(4.65*z+1.32*y)))
             distances = np.sum((coords[:, None]-patch[None, :, :2])**2, axis=2)
             sample = patch[np.argmin(distances, axis=1)]
-            block[:, 6:8] = sample[:, 6:8]
-            block[:, 8] = .267 + .729*sample[:, 8]
-            block[:, 13] = .113 + 1.025*sample[:, 13]
-            tone = np.clip((sample[:, 11:12]-.085)*1.523, .008, .599)
-            block[:, 10:13] = tone*[.87, .925, 1.08] + [.005, .009, .012]
-            cyan = sample[:, 11] > sample[:, 10]*3
-            block[cyan, 10:13] = tone[cyan]*[.09, 1.48, 1.62] + [.001, .097, .128]
-            if kind == "plate":
-                block[:, 10:13] = block[:, 10:13]*.61 + [.01, .111, .134]
-            if part.startswith("plate_tail") or part in ("plate_knees", "plate_spurs"):
-                block[:, 10:13] = block[:, 10:13]*.33 + [.002, .33, .397]
-            if part in ("plate_visor", "plate_haunch"):
-                block[:, 10:13] = block[:, 10:13]*.58 + [.013, .023, .039]
+            # G600–602 on map 8 use indices 9 and 10 for ochre
+            # and 1, 2 and 13 for grey. Keep the 403 Tripo samples
+            # for variation in relief, roughness and albedo.
+            block[:, 8] = .5 + .52*sample[:, 8]
+            block[:, 13] = .025 + .18*sample[:, 13]
+            tone = np.clip(.68 + .93*sample[:, 11:12], .65, 1.24)
+            block[:, 10:13] = tone*[.145, .058, .004]
             if kind == "scale":
-                # Wrap G600 silver highlights around the rounded plate above
-                # a cyan rim. The recessed cap remains visible between scales.
-                # Invert dome() from 05-ruster.pipe in native Y-up coordinates.
-                cap = np.array([0, .731, -.02])
-                t = np.radians(12)
-                r = np.array([[1, 0, 0], [0, np.cos(t), -np.sin(t)],
-                              [0, np.sin(t), np.cos(t)]])
-                dome = ((block[:, :3]-cap)@r)/[.675, .446, .924]
-                height = np.linalg.norm(dome, axis=1)
-                crest = np.clip((height-1.07)/.07, 0, 1)
-                silver = (.075+.85*tone)*[.72, .79, .90]
-                rim = (.071+.42*tone)*[.011, 1.14, 1.27]
-                block[:, 10:13] = rim+(silver-rim)*crest[:, None]
-                block[:, 10:13] *= np.clip(.76+.31*block[:, 4:5], .48, 1)
-                block[:, 8] = .21+.49*sample[:, 8]
-                block[:, 13] = .235+.21*sample[:, 13]
-            if part == "shell_cap":
-                block[:, 10:13] = (.008+.083*tone)*[.25, .6, .89]
+                # Nine staggered rows. Each closed plate has one
+                # underside, two eight-point rings and a crown.
+                require(len(block) == 90*18, "unexpected G600 plate topology")
+                ring = np.arange(len(block)) % 18
+                lip = (ring >= 1) & (ring <= 8)
+                # Mottle the crowns with the sampled relief and vary the
+                # density of the keratin across adjacent plates.
+                crown = np.arange(len(block))//18
+                wear = .12*np.sin(7.5*crown) + .11*np.sin(21*x+13*y+19*z)
+                tone *= 1 + wear[:, None]
+                block[:, 10:13] = tone*[.148, .076, .004]
+                block[lip, 10:13] = tone[lip]*[.435, .417, .385]
+                block[ring == 0, 10:13] *= .23
+                block[:, 8] = np.clip(.47+.57*sample[:, 8]-.38*wear, .49, .91)
+                block[:, 13] = .025+.11*sample[:, 13]
+            elif part in ("shell_cap", "shell_face"):
+                block[:, 10:13] = tone*[.068, .025, .003]
+            elif part.startswith("plate_tail") or part in ("plate_knees", "plate_spurs"):
+                block[:, 10:13] = tone*[.15, .043, .005]
+            elif part in ("plate_visor", "plate_haunch"):
+                block[:, 10:13] = tone*[.222, .175, .104]
             block[:, 10:13] = np.clip(block[:, 10:13], 0, 1)
             depth = {"shell_cap": .085, "plate_tail": .002,
                      "plate_tail_ridge": .002, "scale_rows": .13}.get(part, .071)
@@ -917,16 +951,30 @@ def combine_ruster(data, indices, materials, seams):
             block[:, 3:6] = area_normals(block[:, :3], triangles)
         else:
             block[:, 9], block[:, 10:13], block[:, 8], block[:, 13] = styles[kind]
+            if kind == "blue":
+                # Each branch ends in a cyan tip on a cobalt root.
+                require(len(block) == 24, "unexpected G600 fork")
+                block[12:, 10:13] = [.001, .71, .72]
             if kind == "rust":
                 tint = .76 + .431*np.sin(24*y+7*x+16*z) + .14*np.cos(33*x-17*z)
                 block[:, 10:13] *= np.clip(tint, .26, 1.31)[:, None]
+                block[:, 8] -= .115*(tint-.76)
+        if kind in ("scale", "rust", "shell", "plate"):
+            # Oblique rest-space projection for the CPU and GL chitin
+            # ridges. Nearby samples can come from unrelated UV islands.
+            block[:, 6] = 36*x + 20*y - 15*z + 1.5*np.sin(17*z+9*x)
+            block[:, 7] = .54*x + 1.32*y + 1.5*z + .095*np.cos(14*x+12*y)
+            if kind == "scale":
+                # Vary the angle and start of each row's growth marks.
+                block[:, 6] += 11*np.sin(5.1*crown)*y + .7*crown
+                block[:, 7] += .4*np.cos(4.2*crown)*x
         delta = np.rint(np.column_stack((low, high))*8192)
         require(np.max(np.abs(delta)) <= 32767, "Ruster stride outside native range")
         for i in np.flatnonzero(delta.any(axis=1)):
             motion.append((len(data)+i, delta[i].astype(int)))
         indices.extend((triangles+len(data)).tolist())
         data = np.vstack((data, block))
-    require(len(indices) <= MAX_FACES*3 and len(data) <= MAX_VERTICES, "Ruster exceeds native limits")
+    require(len(indices) <= 24000 and len(data) <= MAX_VERTICES, "Ruster exceeds native limits")
     return data, motion
 
 
@@ -1785,9 +1833,9 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
         data, moving = combine_swamp_slime(data, indices, materials, seams)
         options.append("G588-G589 Swamp Slime with four-pass hull relaxation, Bob hood and five curling siphons")
     if realistic_mummy:
-        moving = pose_mummy(data, indices, seams)
+        data, moving = pose_mummy(data, indices, seams)
         contrast = surface_contrast(Glb(raw), 138, 1.72)
-        options.append("Mummy with three-pass partial relaxation, Bob arm poses and G613-G616 linen")
+        options.append("Mummy with three-pass partial relaxation, Bob wrist poses and rolled G613-G616 wraps")
     if wizard_eye:
         data, moving = combine_wizard_eye(data, indices, materials, seams)
         contrast = wizard_iris_contrast()
