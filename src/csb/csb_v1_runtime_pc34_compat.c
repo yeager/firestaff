@@ -44547,7 +44547,7 @@ static int csb_v1_runtime_apply_wall_collision_f0366(
 }
 
 /* F0267 calls F0266 before moving the party. Bound the crossing to
- * adjacent corridors or pits and owned C14s. The
+ * adjacent corridors, pits or destination teleporters and owned C14s. The
  * destination check uses the intermediary cells from MOVESENS.C F0266
  * (source scan first, then destination scan). Supported explosive spells
  * also create a C15 at the projectile's square. */
@@ -44569,11 +44569,12 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
     {
         int a = csb_v1_dungeon_get_raw_square(d, level, x, y);
         int b = csb_v1_dungeon_get_raw_square(d, level, nx, ny);
-        /* F0267 checks F0266 before resolving an open destination pit.
+        /* F0267 checks F0266 before resolving destination pits or teleporters.
          * A source pit is admitted only when closed. */
         if (d->square_bytes != 1 || a < 0 || b < 0 ||
             !(((a >> 5) & 7) == 1 || (((a >> 5) & 7) == 2 && !(a & 8))) ||
-            !(((b >> 5) & 7) == 1 || ((b >> 5) & 7) == 2)) return;
+            !(((b >> 5) & 7) == 1 || ((b >> 5) & 7) == 2 ||
+              ((b >> 5) & 7) == 5)) return;
     }
     primary = nx > x ? 1 : nx < x ? 3 : ny > y ? 2 : 0;
     /* F0266 walks each square's intrusive list in order. The source

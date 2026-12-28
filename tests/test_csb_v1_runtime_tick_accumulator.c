@@ -25785,16 +25785,17 @@ static int test_original_f0266_party_crossing(const char *path)
     if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
         csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0)
         goto fail;
-    for (int scenario = 0; scenario < 21; ++scenario) {
-        int pit = scenario >= 15, open_pit = scenario >= 19;
-        int explosive = scenario >= 7 && !pit;
+    for (int scenario = 0; scenario < 23; ++scenario) {
+        int teleporter_case = scenario >= 21;
+        int pit = scenario >= 15 && !teleporter_case, open_pit = scenario >= 19 && pit;
+        int explosive = scenario >= 7 && !pit && !teleporter_case;
         int spell = explosive ? (scenario - 7) / 2 : 0;
         int subtype = spell == 1 ? PROJECTILE_SUBTYPE_LIGHTNING_BOLT :
             spell == 2 ? PROJECTILE_SUBTYPE_POISON_BOLT :
             spell == 3 ? PROJECTILE_SUBTYPE_POISON_CLOUD : PROJECTILE_SUBTYPE_FIREBALL;
         int destination = explosive ? (scenario - 7) & 1 :
-            pit ? (scenario - 15) & 1 : scenario & 1;
-        int slime = scenario >= 2 && !explosive && !pit;
+            teleporter_case ? (scenario - 21) & 1 : pit ? (scenario - 15) & 1 : scenario & 1;
+        int slime = scenario >= 2 && !explosive && !pit && !teleporter_case;
         int pair = scenario >= 4 && scenario <= 6, same_square = scenario >= 5, grace = scenario == 6;
         if (pair) destination = 0;
         CSB_V1_RuntimeProfile p;
@@ -25803,6 +25804,7 @@ static int test_original_f0266_party_crossing(const char *path)
         struct ProjectileCreateInput_Compat input;
         struct TimelineEvent_Compat first;
         int level = -1, x = -1, y = -1, wx = -1, wy = -1, weapon = -1, wl = -1;
+        int teleporter=-1, tl=-1, tx=-1, ty=-1;
         int slot = -1, c14;
         /* Use an original corridor pair with allocated square-list entries,
          * and an original C05 removed from its old square. */
@@ -25814,6 +25816,9 @@ static int test_original_f0266_party_crossing(const char *path)
                     for (int g = 0; g < 128 && t >= 0 && t != 0xfffe && t != 0xffff; ++g) {
                         if (((t >> 10) & 15) == THING_TYPE_WEAPON && weapon < 0) {
                             weapon = t; wl = l; wx = xx; wy = yy;
+                        }
+                        if (((t >> 10) & 15) == 1 && teleporter < 0) {
+                            teleporter=t; tl=l; tx=xx; ty=yy;
                         }
                         t = csb_v1_dungeon_f0159_get_next_thing_pc34(&d, (uint16_t)t);
                     }
@@ -25849,6 +25854,27 @@ static int test_original_f0266_party_crossing(const char *path)
             int pit_x=x+(scenario < 17 || open_pit);
             int offset=d.level_offsets[level]+pit_x*d.level_heights[level]+y;
             d.raw_data[offset]=(uint8_t)((d.raw_data[offset]&0x10u)|0x40u|(open_pit ? 8u : 0u));
+        }
+        if (teleporter_case) {
+            int size, offset;
+            const uint8_t *record;
+            /* F0267 reads C01 as the first Thing. Remove the unrelated
+             * corridor contents before placing the original teleporter. */
+            for (int guard=0;guard<128;++guard) {
+                int first_thing=csb_v1_dungeon_get_first_thing(&d,level,x+1,y);
+                if (first_thing<0 || first_thing==THING_ENDOFLIST) break;
+                if (csb_dungeon_move_thing_between_levels_default((uint16_t)first_thing,
+                        level,x+1,y,level,-1,0) != 0) goto fail_current;
+            }
+            if (teleporter < 0 || csb_dungeon_move_thing_between_levels_default(
+                    (uint16_t)teleporter,tl,tx,ty,level,x+1,y) != 0) goto fail_current;
+            record=csb_v1_dungeon_get_thing_record(&d,(uint16_t)teleporter,NULL,NULL,&size);
+            if (!record || size<6) goto fail_current;
+            offset=(int)(record-d.raw_data);
+            test_put_le16(d.raw_data,offset+2,(uint16_t)(x|(y<<5)|(2<<13)));
+            d.raw_data[offset+5]=(uint8_t)level;
+            offset=d.level_offsets[level]+(x+1)*d.level_heights[level]+y;
+            d.raw_data[offset]=(uint8_t)((d.raw_data[offset]&0x10u)|0xa8u);
         }
         test_put_le16(d.raw_data, d.thing_data_bases[14], 0xfffe);
         c14 = 14 << 10;
@@ -25910,7 +25936,8 @@ static int test_original_f0266_party_crossing(const char *path)
                 &queue,DM1_V1_COMMAND_MOVE_FORWARD,0,0) ||
             csb_v1_runtime_process_input_queue(&p,&queue,0,0,0,&result) != 1 ||
             !result.movement_step_applied ||
-            (open_pit ? !result.pit_fall_applied || p.current_level == level : p.party_x != x+1) ||
+            (teleporter_case ? !result.teleporter_transition_applied || p.party_x != x || p.party_y != y :
+             open_pit ? !result.pit_fall_applied || p.current_level == level : p.party_x != x+1) ||
             p.projectiles.count != (grace ? 1 : 0) ||
             (spell == 3 ? p.champion_pending_damage[0] != 0 : p.champion_pending_damage[0] == 0) ||
             (explosive && (p.explosions.count != 1 ||
@@ -25932,13 +25959,20 @@ static int test_original_f0266_party_crossing(const char *path)
                 scenario,p.explosions.count,p.explosions.entries[0].explosionType,
                 p.explosions.entries[0].cell,p.explosions.entries[0].creatorProjectileSlot,
                 count_queued_event_type(&p, DM1_EVENT_EXPLOSION));
+            fprintf(stderr,"origin %d,%d level %d now %d,%d level %d teleport %d pit %d\n",
+                x,y,level,p.party_x,p.party_y,p.current_level,
+                result.teleporter_transition_applied,result.pit_fall_applied);
+            fprintf(stderr,"dest type %d raw %x open %d scope %d first %x\n",
+                result.movement_destination_square_type,result.movement_destination_raw_square,
+                result.teleporter_open,result.teleporter_scope,
+                csb_v1_dungeon_get_first_thing(&d,level,x+1,y));
             goto fail_profile;
         }
         p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
         /* Reload for the next independent crossing. */
         csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
         memset(&d,0,sizeof(d));
-        if (scenario < 20 &&
+        if (scenario < 22 &&
             (csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes)) != 0 ||
              csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
              csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0)) goto fail;

@@ -16665,3 +16665,12 @@ mapping. Source and destination projectiles are retired before the fall,
 which the fixture confirms through the level transition. Both cases failed
 before the change. The local accumulator suite passed. Teleporter and stair
 transitions remain outside this bounded crossing path.
+
+## CSB F0266 teleporter arrivals
+
+The adjacent destination may now be a teleporter. F0266 resolves projectile
+impacts before F0267 follows the party-scoped C01. The F31E MINI fixture moves
+an original C01 to the destination and points it back to the source square.
+Both source and destination projectile cases failed before the change and
+passed afterward, including the teleport transition. The accumulator suite
+passed. Stair transitions and projectile-bearing chained arrivals remain open.
