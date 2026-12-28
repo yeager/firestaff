@@ -36150,10 +36150,10 @@ int dm2_v1_runtime_test_interface_sensors(int require_sound)
         if (!marker || !sensor) return 0;
         dm2_runtime_record_wr16(rt, marker, (uint16_t)((3 << 10) | (index + i)));
         dm2_runtime_record_wr16(rt, sensor, 0xfffeu);
-        /* Mode 2 seeds a directional sensor facing the party on arrival. */
-        unsigned sensor_word = require_sound == 2
-            ? 2u | (((unsigned)(((DM2_V1_GameState *)rt->boot->dm2_state)->party_dir & 3) + 1u) << 7)
-            : 1u;
+        /* Modes 2 and 3 seed matching and mismatching directional sensors. */
+        unsigned direction = (unsigned)(((DM2_V1_GameState *)rt->boot->dm2_state)->party_dir & 3);
+        unsigned sensor_direction = (direction + (require_sound == 3 ? 1u : 0u)) % 4u + 1u;
+        unsigned sensor_word = require_sound >= 2 ? (2u | (sensor_direction << 7)) : 1u;
         dm2_runtime_record_wr16(rt, sensor + 2, (uint16_t)sensor_word);
         /* Action 3 invokes on both arrival and departure. */
         dm2_runtime_record_wr16(rt, sensor + 4, (uint16_t)(0x18u | (require_sound == 1 ? 0x40u : 0u)));

@@ -105,11 +105,12 @@ int main(int argc, char **argv)
         }
         REQUIRE(dm2_v1_runtime_test_interface_fixture(2));
         if (strcmp(argv[1], "sensors") == 0 || strcmp(argv[1], "sensor-sound") == 0 ||
-            strcmp(argv[1], "sensor-full") == 0 || strcmp(argv[1], "sensor-direction") == 0) {
+            strcmp(argv[1], "sensor-full") == 0 || strcmp(argv[1], "sensor-direction") == 0 || strcmp(argv[1], "sensor-mismatch") == 0) {
+            int mismatch = strcmp(argv[1], "sensor-mismatch") == 0;
             int full = strcmp(argv[1], "sensor-full") == 0;
             int reject = strcmp(argv[1], "sensor-sound") == 0;
             uint32_t before;
-            REQUIRE(dm2_v1_runtime_test_interface_sensors(strcmp(argv[1], "sensor-direction") == 0 ? 2 : reject));
+            REQUIRE(dm2_v1_runtime_test_interface_sensors(mismatch ? 3 : strcmp(argv[1], "sensor-direction") == 0 ? 2 : reject));
             REQUIRE(dm2_v1_runtime_test_clear_hand_cooldown(0, 0));
             if (full) REQUIRE(dm2_v1_runtime_test_fill_enchant_timer_queue());
             before = dm2_v1_runtime_test_timer_queue_fingerprint();
@@ -125,7 +126,7 @@ int main(int argc, char **argv)
                 REQUIRE(dm2_v1_runtime_get_party_pose(&map, &px, &py, &dir));
                 REQUIRE(map > 0 && dir == old_dir);
                 REQUIRE(dm2_v1_runtime_test_interface_sensor_timer(old_map, 7, 9, 1) == 1);
-                REQUIRE(dm2_v1_runtime_test_interface_sensor_timer(map, 8, 10, 0) == 1);
+                REQUIRE(dm2_v1_runtime_test_interface_sensor_timer(map, 8, 10, mismatch ? 1 : 0) == 1);
             }
             puts("PASS: interface floor sensor transaction");
             ok = 1;
