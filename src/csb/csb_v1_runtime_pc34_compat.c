@@ -23451,7 +23451,12 @@ int csb_v1_runtime_add_skill_experience_pc34(
         profile->csbwin_random_seed = rng.seed;
         champion->MaximumHealth = life.maxHealth;
         champion->MaximumStamina = life.maxStamina;
-        champion->MaximumMana = life.maxMana;
+        /* CHAMPION.C F0304: only the Priest/Wizard branches add and
+         * cap MaximumMana at 900. The shared lifecycle helper caps it
+         * for every class. A mana-enhancing equipped object can put
+         * a Fighter/Ninja above 900, and their level-up must preserve it. */
+        if (base == LIFECYCLE_SKILL_PRIEST || base == LIFECYCLE_SKILL_WIZARD)
+            champion->MaximumMana = life.maxMana;
         for (i = 0; i < CSB_V1_STAT_COUNT; ++i)
             champion->Statistics[i][CSB_V1_STAT_MAX] = (uint8_t)(
                 original_maximum[i] +

@@ -15748,3 +15748,4 @@ F0282 reincarnation now maps source RNG stat indices to runtime storage. A fixed
 GPT-6.3 Astra authored a 672-triangle C14 chest versus 3,000 near.
 Controlled GL verified D1/D2/D1 restoration in both editions. CSB and
 DM1 chest tests passed. Side views in natural play remain open.
+F0304 preserves nonmagical maximum mana above 900 during Fighter and Ninja level-ups. F31E/J passed controlled level-up regressions.

@@ -4443,6 +4443,33 @@ static void f31_check_reincarnation_stat_order(CSB_V1_BootProfile *profile)
     free(copy);
 }
 
+/* F0304 caps mana only in the Priest/Wizard branches. An equipped
+ * mana modifier can put the source maximum above 900. */
+static void f31_check_levelup_mana_cap(CSB_V1_BootProfile *profile)
+{
+    static const int skills[3] = {4, 8, 16}; /* Swing, Steal, Fire */
+    CSB_V1_RuntimeProfile *copy = malloc(sizeof(*copy));
+    if (!copy) { CHECK(0, "F31 level-up fixture allocation"); return; }
+    for (int i = 0; i < 3; ++i) {
+        CSB_V1_Champion *c;
+        *copy = profile->runtime;
+        copy->game_time = 200;
+        copy->csbwin_last_monster_attack_time = 100;
+        copy->csbwin_random_seed = UINT32_C(0x12345678);
+        copy->csbwin_random_seed_valid = 1;
+        copy->csbwin_party_sleeping = 0;
+        c = &copy->party_state.Champions[0];
+        memset(c->SkillExperience, 0, sizeof(c->SkillExperience));
+        memset(c->SkillTemporaryExperience, 0, sizeof(c->SkillTemporaryExperience));
+        c->SkillExperienceValid = 1;
+        c->MaximumMana = 905;
+        CHECK(csb_v1_runtime_add_skill_experience_pc34(copy, 0, skills[i], 500) == 1 &&
+              c->MaximumMana == (i == 2 ? 900 : 905),
+              "F31 F0304 caps mana only for magical classes");
+    }
+    free(copy);
+}
+
 /* Focused original-media route. This bypasses unrelated Utility, audio and
  * save-corpus fixtures in the larger handoff test. */
 static int test_f31_new_game_route(void)
@@ -4531,6 +4558,7 @@ static int test_f31_new_game_route(void)
     if (!ready) goto done;
     f31_check_candidate_action_hand(view, profile);
     f31_check_reincarnation_stat_order(profile);
+    f31_check_levelup_mana_cap(profile);
     f31_check_original_equipment_staging(profile);
     CHECK(f31_check_inventory_identity(view),
           "F31 candidate F0292 draws the original C553 identity");
