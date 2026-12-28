@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare bounded mixed runtime commands with F31E Tsugaru captures."""
+"""Compare bounded runtime commands with F31E and F31J Tsugaru captures."""
 
 import hashlib
 import os
@@ -35,6 +35,26 @@ def main():
             raster = output.read_bytes()
             if len(raster) != 224 * 136 or hashlib.sha256(raster).hexdigest() != digest:
                 raise AssertionError(f"F31E route {suffix} raster changed")
+        # F31J was independently driven through these moves in Tsugaru.
+        # Paused RAM confirmed the poses and LIGHT0 capture comparison
+        # matched every native viewport pixel. Unlike camera overrides,
+        # these commands also exercise the runtime movement and turns.
+        japanese_routes = (
+            ("F", (9, 1, 2), "9f3035ee69a923180c7f6a500680d09c66cd1fcb420410f08fd223998f55a429"),
+            ("FF", (9, 2, 2), "f924fcd108e00c88bf31a7089695e23fc6a719650a26962937ef427642bd1364"),
+            ("FFR", (9, 2, 3), "cdcf2eca1a2db0ba98fded3ea1533972d43894a81968517cd030248f884853c4"),
+            ("FFRF", (8, 2, 3), "a9f1468daf8b1e71d6b82134d5f3d69b596163ea0e4682ee8377f8374ea00f7b"),
+            ("FFRFR", (8, 2, 0), "4fe625e9ef86a9de8ae651e700547e9ac05a943db15cb2a7f904fd4fa0edf68e"),
+        )
+        for i, (commands, (x, y, direction), digest) in enumerate(japanese_routes):
+            output = Path(directory) / f"japanese-route-{i}.raw"
+            run = subprocess.run([probe, "ja", data, "--route", str(output), commands],
+                                 capture_output=True, text=True, check=True)
+            raster = output.read_bytes()
+            if (run.stdout.strip() != f"level=0 x={x} y={y} direction={direction}" or
+                    len(raster) != 224 * 136 or max(raster) > 15 or
+                    hashlib.sha256(raster).hexdigest() != digest):
+                raise AssertionError(f"F31J route {commands} raster changed")
         # Tsugaru reached (17,6) east via normal movement. Its complete
         # viewport matched this canonical raster, including the door button
         # whose native framebuffer uses palette registers 0x10..0x1f.
@@ -262,7 +282,7 @@ def main():
                                  capture_output=True)
             if run.returncode == 0 or output.exists():
                 raise AssertionError("Invalid or blocked route was accepted")
-    print("F31E mixed commands and six natural poses match Tsugaru viewports")
+    print("F31E mixed commands and F31J movement routes match Tsugaru viewports")
     return 0
 
 
