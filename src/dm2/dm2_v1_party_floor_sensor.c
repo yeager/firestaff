@@ -10,7 +10,7 @@ static uint16_t sensor_word(const uint8_t *p, int big_endian)
 
 int dm2_v1_plan_party_floor_sensor(const uint8_t record[6], int big_endian,
                                   int arriving, int party_present,
-                                  int party_direction, int nonfloating_creature,
+                                  int party_direction, int nonfloating_creature, int inventory_match,
                                   DM2_V1_PartyFloorSensorPlan *plan)
 {
     uint16_t w2, w4, data;
@@ -22,7 +22,7 @@ int dm2_v1_plan_party_floor_sensor(const uint8_t record[6], int big_endian,
     w2 = sensor_word(record + 2, big_endian);
     w4 = sensor_word(record + 4, big_endian);
     type = w2 & 0x7f;
-    if (type != 1 && type != 2 && type != 3 && type != 4 && type != 5 && type != 6 && type != 7) return 0;
+    if (type != 1 && type != 2 && type != 3 && type != 4 && type != 5 && type != 6 && type != 7 && type != 8) return 0;
     data = (w2 >> 7) & 0x1ff;
     plan->supported = 1;
 
@@ -44,6 +44,12 @@ int dm2_v1_plan_party_floor_sensor(const uint8_t record[6], int big_endian,
     if (type == 1 && nonfloating_creature)
         return 1;
     active = arriving;
+    /* Type 8 evaluates the party inventory independently of direction.
+     * SKULLWIN/c_moverec.cpp:1873-1880 calls _2fcf_16ff. */
+    if (type == 8) {
+        if (inventory_match < 0 || inventory_match > 1) return 0;
+        active = inventory_match;
+    }
     /* Type 3 takes the party-facing path at 3D352. For a party
      * transition it has the same directional predicate as type 2. */
     if ((type == 2 || type == 3) && data != 0)

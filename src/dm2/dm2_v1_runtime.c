@@ -35609,7 +35609,7 @@ static int dm2_runtime_plan_party_floor(
             if (sensor_count >= (int)(sizeof(sensors) / sizeof(sensors[0])))
                 return 0;
             type = dm2_actu_type_for_pool(record, &rt->record_pools);
-            if (type != 1 && type != 2 && type != 3 && type != 4 && type != 5 && type != 6 && type != 7) return 0;
+            if (type != 1 && type != 2 && type != 3 && type != 4 && type != 5 && type != 6 && type != 7 && type != 8) return 0;
             sensors[sensor_count++] = record;
         } else if (pool == 4) {
             const DM2_AIDefinition *ai = NULL;
@@ -35632,10 +35632,15 @@ static int dm2_runtime_plan_party_floor(
     for (int i = 0; i < sensor_count; ++i) {
         DM2_V1_PartyFloorSensorPlan plan;
         size_t count = queue->count;
+        int inventory_match = -1;
+        if (dm2_actu_type_for_pool(sensors[i], &rt->record_pools) == 8) {
+            unsigned itemtype = dm2_actu_w2_for_pool(sensors[i], &rt->record_pools) >> 7;
+            inventory_match = dm2_runtime_shop_party_has_item(rt, (uint16_t)itemtype);
+        }
         if (!dm2_v1_plan_party_floor_sensor(sensors[i],
                 rt->record_pools.source_words_big_endian, arriving,
                 rt->source_party.heros_in_party != 0, facing, nonfloating,
-                &plan)) return 0;
+                inventory_match, &plan)) return 0;
         if (plan.sound_required) {
             uint8_t graphics[16], selector = 0xffu;
             unsigned ordinal = dm2_actu_w4_for_pool(sensors[i], &rt->record_pools) >> 12;
@@ -36167,7 +36172,22 @@ int dm2_v1_runtime_test_interface_sensors(int require_sound)
     DM2_V1_RecordPool *markers = &rt->record_pools.pools[2];
     DM2_V1_RecordPool *sensors = &rt->record_pools.pools[3];
     int index = sensors->record_count;
+    uint16_t inventory_type = 0xffffu;
     uint8_t *grown;
+    if (require_sound == 11) {
+        for (int h = 0; h < rt->source_party.heros_in_party && inventory_type == 0xffffu; ++h) {
+            if (rt->source_party.hero[h].curHP <= 0) continue;
+            for (int slot = 0; slot < DM2_NUM_ITEMS; ++slot) {
+                uint16_t item = (uint16_t)rt->source_party.hero[h].item[slot], type;
+                if (item != 0xffffu && item != 0xfffeu &&
+                    dm2_runtime_shop_item_distinctive_type(rt, item, &type) && type <= 511u) {
+                    inventory_type = type;
+                    break;
+                }
+            }
+        }
+        if (inventory_type == 0xffffu) return 0;
+    }
     if (!markers->bytes || markers->record_count < 2 || !sensors->bytes ||
         sensors->record_size < 8 || sensors->extension_count ||
         index < 0 || index + 2 > 1024) return 0;
@@ -36191,6 +36211,7 @@ int dm2_v1_runtime_test_interface_sensors(int require_sound)
         unsigned sensor_word = require_sound == 8 ? (unsigned)(5 + i) :
             require_sound == 9 ? (unsigned)(3 + i) :
             require_sound == 10 ? 7u :
+            require_sound == 11 ? (8u | ((unsigned)inventory_type << 7)) :
             require_sound >= 2 ? (2u | (sensor_direction << 7)) : 1u;
         dm2_runtime_record_wr16(rt, sensor + 2, (uint16_t)sensor_word);
         /* Action 3 invokes on both arrival and departure. */

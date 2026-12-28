@@ -5390,3 +5390,10 @@ does not. Natural encounters and other actuator types remain unverified.
 Type 7 also leaves the party sentinel unmatched in the floor dispatch
 at SKULLWIN/c_moverec.cpp:1862-1871. The seeded DOS interface test verifies
 that it creates no timer or sound request. This covers party movement only.
+
+Type 8 now uses the existing bounded party possession search when it can
+prove a matching item. The seeded DOS test selects an actual living hero's
+item and checks the resulting transition timers. Unmatched searches remain
+fail-closed because the source hand-container mode global is still unowned.
+The isolated planner tests both resolved results. Natural encounters and
+hand-container mode parity remain open.

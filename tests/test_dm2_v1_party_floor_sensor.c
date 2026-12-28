@@ -16,7 +16,7 @@ static void check(int type, int data, int control, int arriving, int present,
         record[4 + be] = (uint8_t)w4;
         record[5 - be] = (uint8_t)(w4 >> 8);
         assert(dm2_v1_plan_party_floor_sensor(record, be, arriving, present,
-                                             facing, creature, &plan));
+                                             facing, creature, -1, &plan));
         assert(plan.supported && plan.invoke == invoke);
         if (invoke) assert(plan.action == action);
         assert(plan.sound_required == sound);
@@ -25,11 +25,11 @@ static void check(int type, int data, int control, int arriving, int present,
 
 int main(void)
 {
-    uint8_t unsupported[6] = {0, 0, 8, 0, 0, 0};
+    uint8_t unsupported[6] = {0, 0, 9, 0, 0, 0};
     DM2_V1_PartyFloorSensorPlan plan;
-    assert(!dm2_v1_plan_party_floor_sensor(unsupported, 0, 1, 1, 0, 0, &plan));
+    assert(!dm2_v1_plan_party_floor_sensor(unsupported, 0, 1, 1, 0, 0, -1, &plan));
     assert(!plan.supported && !plan.invoke);
-    assert(!dm2_v1_plan_party_floor_sensor(NULL, 0, 1, 1, 0, 0, &plan));
+    assert(!dm2_v1_plan_party_floor_sensor(NULL, 0, 1, 1, 0, 0, -1, &plan));
     /* Type 1: nonfloating creatures suppress the ordinary transition. */
     check(1, 0, 0, 1, 1, 0, 0, 1, 0, 0);
     check(1, 0, 8, 0, 1, 0, 0, 0, 0, 0);
@@ -62,6 +62,14 @@ int main(void)
     check(3, 2, 8, 1, 1, 2, 0, 0, 0, 0);
     check(3, 2, 40, 0, 1, 1, 0, 1, 1, 0);
     check(4, 511, 0x0040, 1, 1, 0, 0, 0, 0, 0);
+    {
+        uint8_t record[6] = {0, 0, 8, 0, 24, 0};
+        assert(!dm2_v1_plan_party_floor_sensor(record, 0, 1, 1, 0, 0, -1, &plan));
+        assert(dm2_v1_plan_party_floor_sensor(record, 0, 1, 1, 0, 0, 1, &plan));
+        assert(plan.invoke && plan.action == 0);
+        assert(dm2_v1_plan_party_floor_sensor(record, 0, 0, 1, 0, 0, 0, &plan));
+        assert(plan.invoke && plan.action == 1);
+    }
     puts("PASS: party floor sensor planning in both byte orders");
     return 0;
 }
