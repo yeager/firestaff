@@ -1643,34 +1643,52 @@ int main(void)
     for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[sceptre_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[6*64+3] < detail[3]);
-    assert(!csb_v22_dragon_spit_build(front, 1, &n));
-    assert(csb_v22_dragon_spit_build(front, capacity, &n) && n == 4884);
-    assert(!csb_v22_dragon_spit_build(front, (size_t)n*8u-1, &n));
-    unsigned spit_bands = 0, spit_parts = 0;
-    for (int i = 0; i < n; ++i) {
-        const float *v = front+i*8;
-        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
-        assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
-        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        unsigned band = (unsigned)(4*v[3]);
-        spit_bands |= 1u << band;
-        float column = 24 + v[0]*82/0.9f;
-        float row = 1.5f + v[2]*82/0.9f;
-        assert(column > -0.5f && column < 47.5f);
-        if (!band) {
-            assert(row > 0 && row < 2 && column < 39);
-            if (column < 0) spit_parts |= 1u;
-        } else if (band == 1) {
-            assert(column > 38 && column < 43);
-            if (row > 3 && column > 41) spit_parts |= 2u;
-            if (row < 0 && column > 41) spit_parts |= 4u;
-        } else {
-            assert(column > 40 && row < 2.5f);
-            if (band == 2 && column > 45 && row < 0) spit_parts |= 8u;
-            if (band == 3 && column > 47) spit_parts |= 16u;
+    /* G531 silhouette without the cast shadow. The existing tip extends the red
+       band through column 46 on row 1, one sample beyond the source. */
+    static const int spit_spans[4][2] = {{39,46}, {0,47}, {39,46}, {41,42}};
+    for (int distant = 0; distant <= 1; ++distant) {
+        int (*build)(float *, size_t, int *) = distant ?
+            csb_v22_distant_dragon_spit_build : csb_v22_dragon_spit_build;
+        assert(!build(front, 1, &n));
+        assert(build(front, capacity, &n) && n == (distant ? 2976 : 4884));
+        assert(!build(front, (size_t)n*8u-1, &n));
+        unsigned spit_bands = 0, spit_parts = 0;
+        for (int i = 0; i < n; ++i) {
+            const float *v = front+i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+            assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            unsigned band = (unsigned)(4*v[3]);
+            spit_bands |= 1u << band;
+            float column = 24 + v[0]*82/0.9f;
+            float row = 1.5f + v[2]*82/0.9f;
+            assert(column > -0.5f && column < 47.5f);
+            if (!band) {
+                assert(row > 0 && row < 2 && column < 39);
+                if (column < 0) spit_parts |= 1u;
+            } else if (band == 1) {
+                assert(column > 38 && column < 43);
+                if (row > 3 && column > 41) spit_parts |= 2u;
+                if (row < 0 && column > 41) spit_parts |= 4u;
+            } else {
+                assert(column > 40 && row < 2.5f);
+                if (band == 2 && column > 45 && row < 0) spit_parts |= 8u;
+                if (band == 3 && column > 47) spit_parts |= 16u;
+            }
+        }
+        assert(spit_bands == 15 && spit_parts == 31);
+        for (int row = 0; row < 4; ++row) {
+            for (int x = 0; x < 49; ++x) {
+                int band = -1;
+                int solid = !!isfinite(item_surface(front, n, x-24, row-1.5f, 4, &band));
+                assert(solid == (x >= spit_spans[row][0] && x <= spit_spans[row][1]));
+                if (!solid) continue;
+                if (x < 39) assert(band == 0);
+                else if (row == 3 || x < (row == 1 ? 41 : 42)) assert(band == 1);
+                else assert(band == (row == 2 || x == 47 ? 3 : 2));
+            }
         }
     }
-    assert(spit_bands == 15 && spit_parts == 31);
     assert(!csb_v22_dragon_spit_textures(palette, color, detail, 1));
     assert(csb_v22_dragon_spit_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
     const int spit_indices[] = {12,12,12,12,8,8,5,5};

@@ -90,6 +90,7 @@ int csb_v22_distant_sceptre_build(float *vertices, size_t capacity, int *vertex_
 int csb_v22_sceptre_textures(const uint8_t palette[16][3], uint8_t *color,
                              uint8_t *detail, size_t capacity);
 int csb_v22_dragon_spit_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_distant_dragon_spit_build(float *vertices, size_t capacity, int *vertex_count);
 int csb_v22_dragon_spit_textures(const uint8_t palette[16][3], uint8_t *color,
                                  uint8_t *detail, size_t capacity);
 int csb_v22_horn_build(float *vertices, size_t capacity, int *vertex_count);

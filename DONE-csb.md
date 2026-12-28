@@ -16857,3 +16857,18 @@ the software GL test, so reduced scale can lose subpixel highlights.
 Automatic timing decisions and physical HDR display presentation remain
 unverified on a supported display backend. Readback and upload bandwidth
 remain full resolution.
+## CSB G531 Dragon Spit at C14
+
+Both original F31 editions agree on G531 (49 by 4, pixel FNV-1a
+41c9400e) and G044 (559e20fa, icon 65). Both Bob meshes have five
+watertight parts. The distant mesh keeps every grip ring and the tip
+profile with 992 triangles versus 1,628. GCC and Clang checks matched
+the silhouette without the cast shadow and found identical near and
+distant palette bands at all 196 samples. Both show red where G531
+shows brown at column 46 on row 1. The other 65 covered samples match
+the original palette. The near packet and repeat exports were byte-identical.
+
+Controlled F31E/J X11 and software GL checks restored the near frames
+exactly after D2 on the floor and in fixed flight. A separate F31E trace
+confirmed 4,884 to 2,976 vertices and back on both paths. All 180 floor
+routes and wide projectile readback checks passed.

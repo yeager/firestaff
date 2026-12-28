@@ -1114,6 +1114,7 @@ int csb_v22_sceptre_textures(const uint8_t palette[16][3], uint8_t *color,
  * F31E M564 entry 65 names Dragon Spit. G0238:304 and
  * F0142:1219-1226 keep the same object aspect in flight. */
 #include "csb_v22_dragon_spit_mesh.inc"
+#include "csb_v22_dragon_spit_far_mesh.inc"
 
 int csb_v22_dragon_spit_build(float *vertices, size_t capacity, int *vertex_count)
 {
@@ -1123,6 +1124,18 @@ int csb_v22_dragon_spit_build(float *vertices, size_t capacity, int *vertex_coun
         sword_triangle(vertices+i*24u, dragon_spit_points[dragon_spit_faces[i].a],
                        dragon_spit_points[dragon_spit_faces[i].b],
                        dragon_spit_points[dragon_spit_faces[i].c], dragon_spit_faces[i].material);
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_distant_dragon_spit_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(dragon_spit_far_faces)/sizeof(dragon_spit_far_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i)
+        sword_triangle(vertices+i*24u, dragon_spit_far_points[dragon_spit_far_faces[i].a],
+                       dragon_spit_far_points[dragon_spit_far_faces[i].b],
+                       dragon_spit_far_points[dragon_spit_far_faces[i].c], dragon_spit_far_faces[i].material);
     *vertex_count = (int)(faces*3u);
     return 1;
 }

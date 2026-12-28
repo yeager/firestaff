@@ -8851,7 +8851,7 @@ int main(int argc, char **argv)
                                subtypes[fixed], flight_count - empty_count);
                     }
                     if ((graphics[fixed] == 549 || graphics[fixed] == 541 ||
-                         graphics[fixed] == 529) &&
+                         graphics[fixed] == 529 || graphics[fixed] == 531) &&
                         !check_floor_distance(&viewport, profile, runtime, initial_palette,
                             view_projection, second, first, saved, group, next, graphics[fixed])) goto cleanup;
                     printf("CSB Modern fixed flying weapon %d: visible=%zu\n",
@@ -9633,6 +9633,9 @@ int main(int argc, char **argv)
                 if (type == 5 && subtype == 41) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                             type, subtype) != 531 || changed < 20u) goto cleanup;
+                    if (!check_floor_distance(&viewport, profile, runtime, initial_palette,
+                            view_projection, first, second, saved, group_record, old_next,
+                            531)) goto cleanup;
                     printf("CSB V2.2 F31 Dragon Spit viewport: changed=%zu\n", changed);
                 }
                 if (type == 5 && subtype == 43) {

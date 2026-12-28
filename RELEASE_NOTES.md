@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern preserves Dragon Spit’s turned grip and flared tip with 39% fewer triangles at distance.
 - CSB Modern preserves the forked setting and stone of the Sceptre of Lyf with 31% fewer triangles at distance.
 - CSB Modern preserves both ash ridges and the scattered ash with 28% fewer triangles at distance.
 - CSB Modern preserves all nine sparks around Corbum and Zokathra with one third fewer triangles at distance.
