@@ -15219,3 +15219,8 @@ Local tick tests and controlled F31E/J dungeon probes passed.
 Three additional static turn poses match Tsugaru-validated indexed
 rasters. Six captured frames matched across 182,784 pixels. The focused
 route regression passed. Saved-state replay remains unverified.
+
+## CSB three-hop self-targeting endpoint
+
+Two silent C01 predecessors may reach a self-targeting third C01.
+Local tick tests and controlled F31E/J dungeon probes passed.

@@ -45408,7 +45408,10 @@ static int csb_v1_runtime_f0225_teleporter(
         int square = csb_v1_dungeon_get_raw_square(d, level, target_x, target_y);
         /* F0267 repeats its teleporter loop. Admit exactly one further
          * C01, followed by an empty same-map corridor. */
-        if (square >= 0 && (square & 0xf0) == 0xb0 && (square & 8)) {
+        for (int hop = 1; hop <= 2 && !self_target && square >= 0 &&
+             (square & 0xf0) == 0xb0 && (square & 8); ++hop) {
+            /* The third hop is bounded to silent preceding links. */
+            if (hop == 2 && (*first_buzz_x >= 0 || (word & 0x8000u))) return 0;
             int second = csb_v1_dungeon_get_first_thing(d, level, target_x, target_y);
             int second_type, second_size;
             const uint8_t *sr = second >= 0 ? csb_v1_dungeon_get_thing_record(
@@ -45421,7 +45424,7 @@ static int csb_v1_runtime_f0225_teleporter(
                 (csb_v1_runtime_read_u16(sr + 4) >> 8) != level) return 0;
             /* F0267 requests each audible C01's BUZZ at its target
              * before applying F0262. Preserve the first target separately. */
-            if (word & 0x8000u) {
+            if (hop == 1 && (word & 0x8000u)) {
                 *first_buzz_x = target_x;
                 *first_buzz_y = target_y;
             }
