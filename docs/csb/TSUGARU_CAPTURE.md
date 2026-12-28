@@ -346,9 +346,39 @@ gap in the line at this resolution.
 With shared PBR maps and HDR lighting, all five English frames matched
 the page's bottom 31 rows across the entire 864 by 84 message strip.
 Use source x = floor(x × 320 / 864) and y = 169 + floor(y × 31 / 84)
-relative to the strip. All five Japanese frames were unchanged. Their
-indexed message area was already blank. These are native presentation
-checks against the indexed page, independent of Tsugaru message timing.
+relative to the strip. The Japanese frames were unchanged. The initial
+standalone probe lacked the Towns font, so those blank indexed pages
+could establish only that the layout change left F31J unchanged.
+
+### Japanese message visibility
+
+Start Tsugaru from the original disc, select the Japanese game and enter
+the prison. Follow the route above through Slogar's resurrection. For the
+native replay, supply the local Towns font through
+`FIRESTAFF_FMTOWNS_FONT_ROM` if no font host is already bound. The F31J
+glyph resolver leaves unavailable Japanese glyphs black. A fast replay
+can retain the opening instructions all the way to the mirror. To check
+the expired state, wait 75 native idle ticks before the final left strafe
+to (17,6). The message timer is 70 ticks. No timer or party state was
+written directly.
+
+All 28 direction/X/Y samples through resurrection agreed between the
+Japanese emulator and native replays. In the 640 by 480 Tsugaru captures,
+sample every second pixel from (0,374) to recover C015 at (0,167) in
+the 320 by 200 page. The 224 by 33 glyph masks matched at four points.
+
+| Map 0 pose | C015 result | Lit pixels |
+| --- | --- | ---: |
+| (9,6) south | Two instruction rows | 1,275 |
+| (17,6) east | Expired | 0 |
+| (16,2) east | Expired before portrait selection | 0 |
+| (16,2) east | Slogar resurrected | 441 |
+
+The white instruction pixels matched exactly. Resurrection green was
+219 on the native page and 221 in Tsugaru. At 960 by 540 the entire
+605 by 89 message strip at (0,451) matched nearest scaling of the native
+page in all four SDL readbacks. This compares visible and expired states
+without asserting that either replay reached them at the same time.
 
 ### Landing visibility check
 

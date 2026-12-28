@@ -3,9 +3,9 @@
 Review the thinner, less branched Rockpile attack arcs and weaker amber
 highlights on map 1 (18,4) south. Review the landing's slightly heavy
 middle step during movement and on ultrawide displays. The full HUD replay
-shows the door button and Slogar's slightly brighter portrait. Compare
-Japanese C015 against a matching Tsugaru F31J replay. Its indexed page
-already had a blank message area in the five sampled frames.
+shows the door button and Slogar's slightly brighter portrait. The
+[Japanese C015 replay](docs/csb/TSUGARU_CAPTURE.md#japanese-message-visibility)
+confirmed the message glyphs and their disappearance after expiry.
 
 ## CSB Modern Ant Man clearance follow-up
 
