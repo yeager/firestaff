@@ -91,6 +91,9 @@ int csb_v22_scene_creature_position_pc34(
     const CSB_V22_SceneThing *group, int party_direction,
     int creature_index, float *out_x, float *out_z);
 
+/* Fit a newly built C15 position/UV/normal stream to its occupied half. */
+int csb_v22_scene_fit_worm_template(float *vertices, int count, int delta);
+
 /* F31 G2028 source-visible explosion cells and centered C15 placement. */
 int csb_v22_scene_explosion_position_pc34(
     const CSB_V22_SceneThing *explosion, int party_direction,

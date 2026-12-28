@@ -17337,8 +17337,8 @@ order 15, 3, 9, 0 selected LIGHT0 replacement sets 0 and 2 for slots
 9 and 10. Cameras at (20,18) looking east and (24,18) looking west
 showed placed groups. A separate diagnostic facing and attack override
 for 0x1097 showed the lower side profile and raised jaws. The frontal
-rest view from (20,18) remained unchanged in F31E. Wall intersections
-and rejected nearby camera views remain open. No natural attack timing
+rest view from (20,18) remained unchanged in F31E. This baseline showed wall
+intersections and rejected nearby camera views. No natural attack timing
 or matching Tsugaru encounter was verified.
 
 ## CSB held-object transit and floor sensors
@@ -17367,3 +17367,30 @@ junk Thing to bones and dispatches C13 step 1. The prior runtime left
 the square-list flag set; the corrected runtime reclaims the slot and
 queues step 0. The full focused accumulator passed. Natural altar
 placement and multi-stage rebirth timing remain unverified here.
+
+## CSB Modern Armoured Worm corridor clearance
+
+ReDMCSB DUNGEON.C:709 assigns C15 a half-square. GROUP.C F0176:86-99
+pairs the cells by direction. DUNVIEW.C F0115:5244-5284 draws a column
+or row according to facing. Normal and wide views now center each worm
+along the length of its occupied half. Centered singletons stay centered.
+The viewport fits each new C15 template to 0.48 by 0.98 squares, leaving
+0.01 on each edge. This is a Modern clearance choice. It preserves pose
+height, packed group cells, the shared model and normal depth testing.
+
+In the original F31E MINI.DAT map 4 view from (24,18) facing west,
+0x1098 at (23,18) formerly extended to x=-0.6946 past the x=-0.5
+wall. Of 16,296 submitted vertices, 2,088 lay inside wall cells.
+Its corrected rear pose spans x=-0.49..-0.01 and z=-1.49..-0.51.
+The tip is visible again. The foreground worm appears narrower and
+the side profile flatter. The renderer keeps this footprint in open
+space too, avoiding changes in scale as nearby walls come into view.
+
+A private GL check used the original F31E/J placements and LIGHT0 with
+map 4 replacements. Each edition covered the original orientation and
+five controlled poses of 0x1098 (four directions and a frontal attack).
+All 24 submissions of 0x1097 and 0x1098 stayed within their own squares.
+The scene and wide placement checks passed with original media in both
+editions. Controlled tests covered all camera directions and cells,
+paired and centered placement, pose heights and normals. These fixed
+cameras do not establish parity during movement or a live Tsugaru match.

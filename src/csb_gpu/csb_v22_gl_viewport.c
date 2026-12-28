@@ -3803,7 +3803,10 @@ static int prepare_scene_actors(
                     if (!state->shared_templates[pose] ||
                         !csb_v22_shared_creature_build(group->creature_type,
                             delta, attack, state->shared_templates[pose],
-                            capacity, &state->shared_vertex_count[pose])) {
+                            capacity, &state->shared_vertex_count[pose]) ||
+                        (group->creature_type == 15 &&
+                         !csb_v22_scene_fit_worm_template(state->shared_templates[pose],
+                             state->shared_vertex_count[pose], delta))) {
                         free(state->shared_templates[pose]);
                         state->shared_templates[pose] = NULL;
                         return -1;

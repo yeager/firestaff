@@ -2,6 +2,7 @@
 #include "csb_v22_actor_packet.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -29,6 +30,78 @@ static int check_member(const CSB_V22_WideThings *things, int index,
         p.visible == (group->view_square == CSB_V22_NO_SOURCE_VIEW_SQUARE ? 1 : visible) &&
         p.heading_delta == ((dir - ((group->active_directions >> (member*2)) & 3) + 4) & 3) &&
         p.aspect == group->active_aspects[member];
+}
+
+static int check_worm_template(int delta, float height)
+{
+    /* Off-center bounds and a diagonal normal expose pivot and scale errors. */
+    float vertices[] = {
+        -1, 0,      2, 0, 0, 1, 1, 1,
+         1, height, 6, 1, 1, 1, 1, 1
+    };
+    const float x = (delta & 1) ? 0.49f : 0.24f;
+    const float z = (delta & 1) ? 0.24f : 0.49f;
+    if (!csb_v22_scene_fit_worm_template(vertices, 2, delta)) return 0;
+    for (int i = 0; i < 2; ++i) {
+        const float *v = vertices + i * 8;
+        const float sign = i ? 1.0f : -1.0f;
+        if (v[0] != sign * x || v[1] != i * height || v[2] != sign * z ||
+            v[3] != i || v[4] != i || v[6] <= 0 ||
+            fabsf(v[5] * x - v[6]) > 1e-6f ||
+            fabsf(v[7] * z * 0.5f - v[6]) > 1e-6f ||
+            fabsf(v[5]*v[5] + v[6]*v[6] + v[7]*v[7] - 1) > 1e-6f)
+            return 0;
+    }
+    return 1;
+}
+
+static int check_worm_placement(void)
+{
+    static const int rows[] = {58, 43, 59, 43};
+    CSB_V22_WideThings things = {0};
+    CSB_V22_WideCells cells = {0};
+    CSB_V22_SceneThing *g = &things.items[0];
+    CSB_V22_WideCreaturePlacement p;
+    things.count = cells.count = 1;
+    g->type = 4;
+    g->creature_type = 15;
+    g->active_group_resolved = 1;
+    g->view_square = CSB_V22_NO_SOURCE_VIEW_SQUARE;
+    cells.cells[0].depth = g->depth = 2;
+    cells.cells[0].lateral = g->lateral = -4;
+    for (int camera = 0; camera < 4; ++camera) {
+        for (int facing = 0; facing < 4; ++facing) {
+            const int delta = (camera - facing + 4) & 3;
+            g->active_directions = facing | (facing << 2);
+            g->creature_count = 1;
+            g->active_cells = 0xff;
+            if (!check_worm_template(delta, 0.9f * rows[delta] / 82) ||
+                (delta == 2 && !check_worm_template(delta, 0.9f * 67 / 82)) ||
+                !csb_v22_wide_creature_placement(&things, 0, &cells, camera, 0, &p) ||
+                p.x != -4 || p.z != -2) return 0;
+            for (int cell = 0; cell < 4; ++cell) {
+                const int view = (cell - camera + 4) & 3;
+                const float dx = (delta & 1) ? 0 :
+                    (view == 0 || view == 3 ? -0.25f : 0.25f);
+                const float dz = (delta & 1) ? (view < 2 ? -0.25f : 0.25f) : 0;
+                const int packed = cell | ((cell ^ 2) << 2);
+                float x, z;
+                g->active_cells = packed;
+                g->creature_count = 1;
+                if (!csb_v22_scene_creature_position_pc34(g, camera, 0, &x, &z) ||
+                    x != -4 + dx || z != -2 + dz) return 0;
+                g->creature_count = 2;
+                for (int member = 0; member < 2; ++member) {
+                    const float sign = member ? -1.0f : 1.0f;
+                    if (!csb_v22_wide_creature_placement(
+                            &things, 0, &cells, camera, member, &p) ||
+                        p.x != -4 + sign * dx || p.z != -2 + sign * dz ||
+                        g->active_cells != packed) return 0;
+                }
+            }
+        }
+    }
+    return 1;
 }
 
 static int check_local(void)
@@ -159,6 +232,7 @@ done:
 
 int main(int argc, char **argv)
 {
+    if (!check_worm_placement()) { fputs("C15 footprint failed\n", stderr); return 1; }
     if (!check_local()) { fputs("Wide creature local check failed\n", stderr); return 1; }
     if (argc == 2 && !strcmp(argv[1], "--local")) return 0;
     return check_original(getenv("FIRESTAFF_CSB_DUNGEON_DAT"),

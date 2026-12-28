@@ -4045,23 +4045,12 @@ Use the placed map 8 group at (3,26) to check movement and attacks.
 Fixed camera checks do not establish live encounter parity. The H3.1
 export has nonfinite tangents and lacks the shared casting pose.
 
-## V2.2 live Magenta Worm and corridor occlusion
-
-The isolated 3D viewport draws original F31 Magenta Worm front/side/
-back/attack art, including its 112-pixel side image. In the constructed
-original Rockpile pose, the front silhouette extends into the left wall
-area of the GPU capture. Verify a real Worm encounter, source cell
-placement and occlusion, then compare matched emulator frames after M11
-integration. The F31 startup maps contain only Rockpile and Mummy groups.
-
-
 ## V2.2 live Armoured Worm corridor verification
 
-Check the C15 Armoured Worm tail against the corridor walls. The F31E
-map 4 camera at (24,18) looking west still shows the foreground tail
-entering the left wall. Review both side orientations, body segmentation
-and group spacing. Investigate rejected views at (22,18) looking east
-and west. Verify movement and attack timing against a live F31 encounter.
+Review the narrower Armoured Worm profile, body arch, segmentation
+and tail tip against matched F31 encounters. Check paired groups in
+motion, including tight turns near walls. Investigate rejected views at
+(22,18) looking east and west on map 4. Verify natural attack timing.
 
 ## V2.2 live Ant Man verification
 

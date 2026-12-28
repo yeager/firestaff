@@ -2,6 +2,7 @@
 #include "dm1_v1_combat_pc34_compat.h"
 #include "dm1_v1_projectile_explosion_render_pc34_compat.h"
 
+#include <math.h>
 #include <string.h>
 
 static int is_wall_square(const CSB_V22_SnapshotCell *cell)
@@ -609,7 +610,52 @@ int csb_v22_scene_creature_position_pc34(
     cell = group->active_cells == 0xffu ? 4 :
         (group->active_cells >> (creature_index * 2)) & 3;
     if (cell == 4 && group->creature_count != 1) return 0;
-    return position_for_cell(group, party_direction, cell, out_x, out_z);
+    if (!position_for_cell(group, party_direction, cell, out_x, out_z)) return 0;
+    /* ReDMCSB DUNGEON.C:709 marks C15 half-square. GROUP.C F0176:86-99
+     * pairs cells by group direction. DUNVIEW.C F0115:5244-5284 keeps
+     * the occupied column for front/rear views and row for side views. */
+    if (group->creature_type == 15 && cell != 4) {
+        if ((group->active_directions ^ party_direction) & 1)
+            *out_x = (float)group->lateral;
+        else
+            *out_z = -(float)group->depth;
+    }
+    return 1;
+}
+
+int csb_v22_scene_fit_worm_template(float *vertices, int count, int delta)
+{
+    float min_x, max_x, min_z, max_z;
+    if (!vertices || count <= 0 || delta < 0 || delta > 3) return 0;
+    min_x = max_x = vertices[0];
+    min_z = max_z = vertices[2];
+    for (int i = 1; i < count; ++i) {
+        const float *v = vertices + (size_t)i * 8;
+        if (v[0] < min_x) min_x = v[0];
+        if (v[0] > max_x) max_x = v[0];
+        if (v[2] < min_z) min_z = v[2];
+        if (v[2] > max_z) max_z = v[2];
+    }
+    if (max_x <= min_x || max_z <= min_z) return 0;
+
+    /* Leave 0.01 square on each edge of the occupied half. The shared
+     * template is already rotated and has its F31 pose height. */
+    const float mid_x = (min_x + max_x) * 0.5f;
+    const float mid_z = (min_z + max_z) * 0.5f;
+    const float sx = (delta & 1 ? 0.98f : 0.48f) / (max_x - min_x);
+    const float sz = (delta & 1 ? 0.48f : 0.98f) / (max_z - min_z);
+    for (int i = 0; i < count; ++i) {
+        float *v = vertices + (size_t)i * 8;
+        const float nx = v[5] / sx, ny = v[6], nz = v[7] / sz;
+        const float length = sqrtf(nx * nx + ny * ny + nz * nz);
+        if (!(length > 0.0f)) return 0;
+        v[0] = (v[0] - mid_x) * sx;
+        v[2] = (v[2] - mid_z) * sz;
+        v[5] = nx / length;
+        v[6] = ny / length;
+        v[7] = nz / length;
+    }
+    return 1;
 }
 
 static int cell_in_f0115_order(int view_square, int view_cell)
