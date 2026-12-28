@@ -10,6 +10,7 @@
 #include "csb_v22_draw_packet.h"
 #include "csb_v22_actor_packet.h"
 #include "csb_v22_sword.h"
+#include "csb_v22_corbum.h"
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 #include "csb_v1_inscription_presentation.h"
@@ -1297,6 +1298,7 @@ static int check_fixed_item_projection(const uint8_t *graphics, size_t graphics_
         {550, 62, 14, 8, {7,6,13,1,2,2,8,8},
          {csb_v22_serpent_staff_build, csb_v22_distant_serpent_staff_build}},
         {564, 32, 14, 4, {3,5,3,0}, {csb_v22_horn_build, csb_v22_distant_horn_build}},
+        {573, 16, 15, 8, {8,11,5,0,4,4,4,4}, {csb_v22_corbum_build, csb_v22_distant_corbum_build}},
     };
     const size_t count = sizeof(models)/sizeof(models[0]);
     size_t model = 0;
@@ -10690,7 +10692,9 @@ int main(int argc, char **argv)
                 }
                 if (type == 10 && (subtype == 47 || subtype == 51)) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
-                            type, subtype) != 573 || changed < 20u) goto cleanup;
+                            type, subtype) != 573 || changed < 20u ||
+                        !check_fixed_item_projection(graphics, graphics_size, 573, actor_packet))
+                        goto cleanup;
                     if (!check_floor_distance(&viewport, profile, runtime, initial_palette,
                             view_projection, first, second, saved, group_record, old_next,
                             573)) goto cleanup;

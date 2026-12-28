@@ -6,6 +6,30 @@ import pathlib
 import subprocess
 
 
+def corbum_band(station, edge, triangle):
+    """G573. Both cuts keep the same eight upper edges on every section."""
+    # The black crust wraps the narrow end. The brown rim follows
+    # the underside and breaks into the red core at the two shoulders.
+    if station >= 13 or (station == 12 and edge in (0, 7)):
+        return 3
+    if edge >= 7 or (station == 0 and not 2 <= edge <= 4):
+        return 2
+    if station >= 11:
+        return 1 if edge in (3, 5) else 2
+    if edge == 6 and (station in (3, 6, 7, 10) or (station == 9 and triangle == 1)):
+        return 2
+    if (station, edge) in ((4, 5), (10, 4)):
+        return 2
+
+    # Gold veins cross the red facets. Taper their ends along the
+    # triangulation diagonal where only half of a facet is bright.
+    veins = ((), (2, 3, 4), (2, 3), (0, 2, 3, 5), (0,), (1, 4, 6),
+             (1, 3), (0,), (0, 3, 5), (3,), (2,))
+    tips = ((4, 2, 2), (6, 2, 2), (6, 5, 1), (7, 3, 2), (7, 5, 2),
+            (8, 1, 1), (8, 6, 1), (9, 1, 2), (9, 4, 1), (9, 6, 2))
+    return int(edge in veins[station] or (station, edge, triangle) in tips)
+
+
 def horn_band(material, distant, start, p, end):
     """G564. Follow the Bob loft faces around the body and rolled rim."""
     if material == 0:
@@ -557,15 +581,12 @@ def main():
                         elif material == 4 and x < 1 and z > -1.42:
                             band = 1
                     elif model in ("corbum", "corbum_far") and material == 0:
-                        # G573 has gold flashes on a red centre, with a
-                        # brown lower rim and black along the right edge.
-                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
-                        if x > 6 or (x > 5.3 and z < -1.65):
-                            band = 3
-                        elif z > 5.45 or (y < 3.8 and z > 0) or (x > 4.65 and y < 3):
-                            band = 2
+                        if len(indices) == 4:
+                            sides = 12 if model == "corbum_far" else 16
+                            station, edge = divmod(a-part_start, sides)
+                            band = corbum_band(station, edge, i)
                         else:
-                            band = int(math.sin(4.72*x+2.9*z+5.23*y) > 0.1)
+                            band = 3 if p[0] > 0 else 2
                     elif model in ("bones", "bones_far"):
                         # G540 has paired dark sockets and a shaded nasal cavity.
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
