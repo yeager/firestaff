@@ -4720,3 +4720,7 @@ presentation.
 Absolute and relative rotations cover centered active non-attacking
 groups on silent and audible self-target C01. Other teleporter and group states
 remain guarded and need separate source-backed evidence.
+
+## CSB G511 sword review
+
+Inspect the shared sword mesh in natural throws and close views.

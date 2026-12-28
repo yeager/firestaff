@@ -192,21 +192,33 @@ int main(void)
     assert(!csb_v22_coin_textures(2, palette, color, detail,
                                     CSB_V22_CHEST_TEXTURE_BYTES));
     assert(!csb_v22_sword_build(front, 1, &n));
-    assert(csb_v22_sword_build(front, capacity, &n) && n == 684);
+    assert(csb_v22_sword_build(front, capacity, &n) && n == 6012);
+    assert(!csb_v22_sword_build(front, (size_t)n*8u-1, &n));
+    unsigned sword_bands = 0;
+    int up_faces = 0, down_faces = 0;
     float sword_left = 0, sword_right = 0, sword_height = 0, sword_width = 0;
     for (int i = 0; i < n; ++i) {
         const float *v = front + i*8;
         for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
         assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[3] > 0 && v[3] < 1);
+        unsigned strip = (unsigned)(8*v[3]);
+        sword_bands |= 1u << strip;
+        if (strip < 2) {
+            up_faces += v[6] > 0.5f;
+            down_faces += v[6] < -0.5f;
+        }
+        if (v[2] < -0.04f) assert(v[0] > -0.19f);
+        if (v[2] > 0.04f) assert(v[0] < -0.235f);
         sword_left = fminf(sword_left, v[0]);
         sword_right = fmaxf(sword_right, v[0]);
         sword_height = fmaxf(sword_height, v[1]);
         sword_width = fmaxf(sword_width, fabsf(v[2]));
         assert(v[1] >= 0);
     }
-    assert(fabsf(sword_left + 0.9f*35/82) < 0.00001f);
-    assert(fabsf(sword_right - 0.9f*36/82) < 0.00001f);
-    assert(fabsf(sword_width - 0.9f*4/82) < 0.00001f);
+    assert(fabsf(sword_left + 0.9f*35.5325f/82) < 0.00001f);
+    assert(fabsf(sword_right - 0.9f*35.5533f/82) < 0.00001f);
+    assert(fabsf(sword_width - 0.9f*4.0025f/82) < 0.00001f);
     assert(sword_height > 0.9f*1.9f/82);
     int mapped_triangles = 0;
     for (int i = 0; i < n; i += 3) {
@@ -220,7 +232,7 @@ int main(void)
     }
     assert(mapped_triangles > n/3*95/100);
 
-    assert(front[6] < 0); /* The first blade facet faces down. */
+    assert(sword_bands == 255 && up_faces > 0 && down_faces > 0);
     assert(!csb_v22_dagger_build(front, 1, &n));
     assert(csb_v22_dagger_build(front, capacity, &n) && n == 4908);
     assert(!csb_v22_dagger_build(front, (size_t)n*8u-1, &n));
@@ -641,7 +653,7 @@ int main(void)
                     int source = i - i%3 + (i%3 ? 3-i%3 : 0);
                     const float *a = front+source*8, *b = mirror+i*8;
                     float forward = (b[0]-0.3f)*dx[dir]+(b[2]+0.7f)*dz[dir];
-                    if (graphics[model] == 516) {
+                    if (graphics[model] != 512) {
                         if (!(i%3)) {
                             /* After undoing the floor fit, the normal still
                              * follows the reflected triangle winding. */
@@ -653,11 +665,14 @@ int main(void)
                         }
                         tip = fmaxf(tip, forward);
                         guard = fmaxf(guard, fabsf(b[1]-0.5f));
-                        if (forward > 0.169f) assert(fabsf(b[1]-0.5f) < 0.001f);
+                        if (forward > (model == 0 ? 0.455f : 0.169f)) assert(fabsf(b[1]-0.5f) < 0.001f);
                     } else assert(fabsf(forward-a[0]) < 0.00001f);
                     assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1) < 0.0001f);
                 }
-                if (graphics[model] == 516) {
+                if (graphics[model] == 511) {
+                    assert(fabsf(tip-41.5f*0.9f/82) < 0.00001f);
+                    assert(fabsf(guard-8.5f*0.9f/82) < 0.00001f);
+                } else if (graphics[model] == 516) {
                     assert(fabsf(tip-15.5f*0.9f/82) < 0.00001f);
                     assert(fabsf(guard-5.15f*0.9f/82) < 0.00001f);
                 }
@@ -771,7 +786,14 @@ int main(void)
     assert(!csb_v22_sword_textures(palette, color, detail, 1));
     assert(csb_v22_sword_textures(palette, color, detail,
                                    CSB_V22_CHEST_TEXTURE_BYTES));
-    assert(color[0] == (uint8_t)(palette[15][0]*255.0f/63.0f+0.5f));
+    const int sword_indices[] = {15,13,11,12,11,15,5,3};
+    for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
+        assert(color[i*64+c] == (uint8_t)(palette[sword_indices[i]][c]*255.0f/63.0f+0.5f));
+    assert(detail[3] < detail[6*64+3]);
+    assert(csb_v22_dagger_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    const int dagger_indices[] = {15,13,11,5};
+    for (int i = 0; i < 4; ++i) for (int c = 0; c < 3; ++c)
+        assert(color[i*128+c] == (uint8_t)(palette[dagger_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(!csb_v22_key_build(front, 1, &n));
     assert(csb_v22_key_build(front, capacity, &n) && n == 1260);
     float key_left = 0, key_right = 0, key_height = 0;

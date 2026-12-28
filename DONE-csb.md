@@ -14845,3 +14845,12 @@ C01 self-target rotations with the audible bit set. The tick suite passed
 4,701 checks and all 68 integer-dispatched F31E/J probes passed. These use
 controlled in-memory C01 records in original C04 scenes. CSB has no native
 C01 records for a natural encounter comparison.
+
+## CSB G511 shared sword
+
+GPT-6.3 Astra authored a Bob sword mesh shared by ten source-linked
+weapon types. Its floor projection matched the original silhouette after
+excluding the shadow. Sword and Falchion produced identical controlled
+images, while dagger geometry and textures remained unchanged. Geometry,
+flight winding and F31E/J Modern GL passed on default and software GL.
+Natural throws and close views remain to be reviewed.

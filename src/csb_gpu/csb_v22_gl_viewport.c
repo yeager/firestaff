@@ -309,10 +309,10 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t weapon_color[13][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t weapon_detail[13][CSB_V22_CHEST_TEXTURE_BYTES];
     int sword_vertex_count, dagger_vertex_count, axe_vertex_count;
-    int blade_texture_valid[2];
-    uint64_t blade_texture_id[2];
-    uint8_t blade_color[2][CSB_V22_CHEST_TEXTURE_BYTES];
-    uint8_t blade_detail[2][CSB_V22_CHEST_TEXTURE_BYTES];
+    int blade_texture_valid[3];
+    uint64_t blade_texture_id[3];
+    uint8_t blade_color[3][CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t blade_detail[3][CSB_V22_CHEST_TEXTURE_BYTES];
     int key_vertex_count, key_texture_valid[2];
     uint64_t key_texture_id[2];
     uint8_t key_color[2][CSB_V22_CHEST_TEXTURE_BYTES];
@@ -1623,20 +1623,21 @@ static int prepare_flying_weapon(CSB_V22_GLViewportState *state,
 static int prepare_blade_texture(CSB_V22_GLViewportState *state, int graphic,
     const uint8_t palette[16][3], CSB_V22_GLActorDraw *draw)
 {
-    const int axe = graphic == 512;
-    if (!state->blade_texture_valid[axe]) {
-        if (!(axe ? csb_v22_axe_textures : csb_v22_sword_textures)(
-                palette, state->blade_color[axe], state->blade_detail[axe],
-                sizeof(state->blade_color[axe])) || ++state->next_texture_id == 0)
+    const int slot = graphic == 512 ? 1 : graphic == 516 ? 2 : 0;
+    if (!state->blade_texture_valid[slot]) {
+        if (!(graphic == 512 ? csb_v22_axe_textures :
+              graphic == 516 ? csb_v22_dagger_textures : csb_v22_sword_textures)(
+                palette, state->blade_color[slot], state->blade_detail[slot],
+                sizeof(state->blade_color[slot])) || ++state->next_texture_id == 0)
             return 0;
-        state->blade_texture_id[axe] = state->next_texture_id;
-        state->blade_texture_valid[axe] = 1;
+        state->blade_texture_id[slot] = state->next_texture_id;
+        state->blade_texture_valid[slot] = 1;
     }
-    draw->rgba = state->blade_color[axe];
-    draw->rgba_size = sizeof(state->blade_color[axe]);
-    draw->detail_rgba = state->blade_detail[axe];
-    draw->detail_size = sizeof(state->blade_detail[axe]);
-    draw->texture_id = state->blade_texture_id[axe];
+    draw->rgba = state->blade_color[slot];
+    draw->rgba_size = sizeof(state->blade_color[slot]);
+    draw->detail_rgba = state->blade_detail[slot];
+    draw->detail_size = sizeof(state->blade_detail[slot]);
+    draw->texture_id = state->blade_texture_id[slot];
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
     draw->metallic = 0;

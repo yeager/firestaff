@@ -13,7 +13,7 @@ def main():
     parser.add_argument("--model", default="morningstar",
                         choices=("morningstar", "stone_club", "rock", "wood_club",
                                  "stick", "throwing_star", "dart", "flamitt", "crossbow",
-                                 "bow", "dagger", "axe", "slayer", "arrow", "staff"))
+                                 "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -48,6 +48,8 @@ def main():
         materials = {"shaft": 0, "socket": 3, "head": 2, "vanes": 4, "nock": 6}
     elif model == "staff":
         materials = {"shaft": 0, "ferrule": 2}
+    elif model == "sword":
+        materials = {"blade": 0, "guard": 2, "pommel": 4, "grip": 6}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -85,6 +87,18 @@ def main():
                             band = 0
                     elif model == "dart" and material == 6:
                         band = 7 if cross[1] > 0.65*math.sqrt(sum(t*t for t in cross)) else 6
+                    elif model == "sword":
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        if material == 0:
+                            # Dark ridge on the broadside, light cutting edges.
+                            band = int(abs(z) < 0.39)
+                        elif material == 2:
+                            band = 3 if cross[1] < 0 or x < -22 else 2
+                        elif material == 4:
+                            band = 5 if abs(z) < 1 and y > 2.4 else 4
+                        else:
+                            # G479 shows a dark wrap every three pixels.
+                            band = 7 if (x + 0.30*z + 37.28) % 3 < 1.23 else 6
                     elif model == "staff":
                         # G510 highlights the upper left quadrant in row 1.
                         # The wooden end from column 60 is uniformly dark.

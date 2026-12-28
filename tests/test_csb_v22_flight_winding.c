@@ -1,4 +1,5 @@
 #include "csb_v22_sword.h"
+#include "csb_v22_actor_packet.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -28,10 +29,11 @@ int main(void)
         csb_v22_dagger_build, csb_v22_throwing_star_build
     };
     const int graphics[] = {511, 512, 516, 0};
-    float mesh[32768], original[32768];
+    enum { capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8 };
+    static float mesh[capacity], original[capacity];
     for (int k = 0; k < 4; ++k) {
         int count = 0;
-        if (!build[k](original, 32768, &count) || count % 3 ||
+        if (!build[k](original, capacity, &count) || count % 3 ||
             !outward(original, count)) return 1;
         for (int direction = 0; direction < 4; ++direction) {
             memcpy(mesh, original, (size_t)count*8*sizeof(float));

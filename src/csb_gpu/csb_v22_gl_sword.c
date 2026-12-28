@@ -34,84 +34,45 @@ static void sword_triangle(float *out, SwordPoint a, SwordPoint b,
     }
 }
 
-static void sword_quad(float *out, SwordPoint a, SwordPoint b,
-                       SwordPoint c, SwordPoint d, int material)
+/* ReDMCSB DUNGEON.C G0237:109-110,113-119,121 maps ten weapons
+ * to aspect 12. DUNVIEW.C G0209:1436 adds 13 to DEFS.H M612:2391.
+ * G0238:268-269,272-278,280 gives ordinal 9, G0210:1520 selects
+ * G477-479. Fit the G479 broadside to the G511 floor landmarks. */
+#include "csb_v22_sword_mesh.inc"
+
+typedef struct { float xx, xz, x0, zz, z0; } SwordFit;
+
+/* The four UV bands identify the blade, guard, pommel and grip.
+ * The foreshortening of the diagonal guard differs from the grip. */
+static const SwordFit sword_floor[4] = {
+    {0.855f,-0.52f, 0.05f,0.54f,-0.5f},
+    {1.60f, -0.40f,14.18f,0.465f,-0.05f},
+    {0.855f, 0,    -0.05f,0.8f,-0.5f},
+    {0.855f,-0.19f,-0.15f,0.565f,-0.5f}
+};
+
+static SwordPoint sword_floor_point(SwordPoint p, SwordFit fit)
 {
-    sword_triangle(out, a, b, c, material);
-    sword_triangle(out+24, a, c, d, material);
+    return (SwordPoint){fit.xx*p.x + fit.xz*p.z + fit.x0, p.y, fit.zz*p.z + fit.z0};
 }
 
 int csb_v22_sword_build(float *vertices, size_t capacity, int *vertex_count)
 {
-    /* The blade has four facets. The grip and pommel use elliptical
-     * cross sections, with raised bands derived from the native grip pattern. */
-    enum { BLADE = 4*6 + 4*3, SIDES = 12, RINGS = 9,
-           HILT = (RINGS-1)*SIDES*6 + SIDES*3, GUARD = 6*6,
-           COUNT = BLADE+HILT+GUARD };
-    static const float hx[RINGS] = {-35,-34,-32,-30,-28,-26,-24,-22,-9};
-    static const float hr[RINGS] = {0.35f,1.35f,1.45f,1.1f,1.4f,1.1f,1.4f,1.1f,1.05f};
-    static const SwordPoint base[4] = {
-        {-7,0.65f,0},{-7,1.2f,2},{-7,1.9f,0},{-7,1.2f,-2}
-    };
-    static const SwordPoint shoulder[4] = {
-        {29,0.7f,0},{29,1.2f,1.4f},{29,1.8f,0},{29,1.2f,-1.4f}
-    };
-    const SwordPoint tip = {36,1.2f,0};
-    static const SwordPoint guard[4] = {
-        {-8,1.2f,-4},{-6,1.2f,-3},{-6,1.2f,3},{-8,1.2f,4}
-    };
-    int n = 0;
-    if (!vertices || !vertex_count || capacity < (size_t)COUNT*8u) return 0;
-    for (int i = 0; i < 4; ++i) {
-        int j = (i+1)%4;
-        sword_quad(vertices+n*8, base[j], base[i], shoulder[i], shoulder[j],
-                   i == 1 || i == 2 ? 0 : 1);
-        n += 6;
-        sword_triangle(vertices+n*8, shoulder[j], shoulder[i], tip,
-                       i == 1 || i == 2 ? 0 : 1);
-        n += 3;
+    size_t faces = sizeof(sword_faces)/sizeof(sword_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        float *triangle = vertices+i*24u;
+        int strip = sword_faces[i].material;
+        SwordFit fit = sword_floor[strip/2];
+        sword_triangle(triangle,
+            sword_floor_point(sword_points[sword_faces[i].a], fit),
+            sword_floor_point(sword_points[sword_faces[i].b], fit),
+            sword_floor_point(sword_points[sword_faces[i].c], fit), 0);
+        for (int j = 0; j < 3; ++j)
+            triangle[j*8+3] = 0.125f*strip + 0.5f*triangle[j*8+3];
     }
-    for (int r = 0; r < RINGS-1; ++r) for (int s = 0; s < SIDES; ++s) {
-        SwordPoint p[4];
-        for (int k = 0; k < 4; ++k) {
-            int ring = r+(k >= 2), side = s+(k == 1 || k == 2);
-            float angle = 6.28318530718f*side/SIDES;
-            p[k] = (SwordPoint){hx[ring], 1.2f+hr[ring]*0.75f*cosf(angle),
-                                 hr[ring]*sinf(angle)};
-        }
-        sword_quad(vertices+n*8, p[0],p[1],p[2],p[3],
-                   r < 2 ? 2 : (r%2 ? 3 : 4));
-        n += 6;
-    }
-    for (int s = 0; s < SIDES; ++s) {
-        SwordPoint p[2];
-        for (int k = 0; k < 2; ++k) {
-            float angle = 6.28318530718f*(s+k)/SIDES;
-            p[k] = (SwordPoint){hx[0], 1.2f+hr[0]*0.75f*cosf(angle),
-                                 hr[0]*sinf(angle)};
-        }
-        sword_triangle(vertices+n*8, (SwordPoint){hx[0],1.2f,0},p[1],p[0],2);
-        n += 3;
-    }
-    for (int side = 0; side < 2; ++side) {
-        SwordPoint p[4];
-        for (int i = 0; i < 4; ++i) {
-            p[i] = guard[i];
-            p[i].y = side ? 1.85f : 0.55f;
-        }
-        if (side) sword_quad(vertices+n*8,p[3],p[2],p[1],p[0],2);
-        else sword_quad(vertices+n*8,p[0],p[1],p[2],p[3],2);
-        n += 6;
-    }
-    for (int i = 0; i < 4; ++i) {
-        int j = (i+1)%4;
-        SwordPoint a=guard[i], b=guard[j], c=guard[j], d=guard[i];
-        a.y=b.y=0.55f; c.y=d.y=1.85f;
-        sword_quad(vertices+n*8,b,a,d,c,2);
-        n += 6;
-    }
-    *vertex_count = n;
-    return n == COUNT;
+    *vertex_count = (int)(faces*3u);
+    return 1;
 }
 
 /* ReDMCSB DUNGEON.C G0237:112 gives weapon 8 aspect 17. DUNVIEW.C
@@ -144,24 +105,39 @@ int csb_v22_dagger_build(float *vertices, size_t capacity, int *vertex_count)
     return 1;
 }
 
-int csb_v22_sword_textures(const uint8_t palette[16][3], uint8_t *color,
-                           uint8_t *detail, size_t capacity)
+static int blade_palette(const uint8_t palette[16][3], uint8_t *color,
+                         uint8_t *detail, size_t capacity,
+                         const int indices[8], const uint8_t *roughness)
 {
-    static const int indices[4] = {15,13,11,5};
     if (!palette || !color || !detail || capacity < CSB_V22_CHEST_TEXTURE_BYTES)
         return 0;
     for (int i = 0; i < 16; ++i) for (int c = 0; c < 3; ++c)
         if (palette[i][c] > 63) return 0;
     for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) {
         size_t i = ((size_t)y*128u+x)*4u;
-        int material = indices[x/32];
+        int material = indices[x/16];
         for (int c = 0; c < 3; ++c)
             color[i+c] = (uint8_t)(palette[material][c]*255.0f/63.0f+0.5f);
         color[i+3] = 255;
         detail[i] = detail[i+1] = 128; detail[i+2] = 255;
-        detail[i+3] = (uint8_t)(y*255.0f/63.0f+0.5f);
+        detail[i+3] = roughness ? roughness[x/16] : (uint8_t)(y*255.0f/63.0f+0.5f);
     }
     return 1;
+}
+
+int csb_v22_dagger_textures(const uint8_t palette[16][3], uint8_t *color,
+                            uint8_t *detail, size_t capacity)
+{
+    static const int indices[8] = {15,15,13,13,11,11,5,5};
+    return blade_palette(palette, color, detail, capacity, indices, NULL);
+}
+
+int csb_v22_sword_textures(const uint8_t palette[16][3], uint8_t *color,
+                           uint8_t *detail, size_t capacity)
+{
+    static const int indices[8] = {15,13,11,12,11,15,5,3};
+    static const uint8_t roughness[8] = {73,95,116,132,108,80,183,204};
+    return blade_palette(palette, color, detail, capacity, indices, roughness);
 }
 
 /* ReDMCSB DUNGEON.C G0237:122-123 maps weapons 18 and 19 to aspect 13.
@@ -493,7 +469,7 @@ int csb_v22_flamitt_textures(const uint8_t palette[16][3], uint8_t *color,
 {
     static const int indices[4] = {8,0,12,1};
     static const int roughness[4] = {95,194,163,178};
-    if (!csb_v22_sword_textures(palette, color, detail, capacity)) return 0;
+    if (!csb_v22_dagger_textures(palette, color, detail, capacity)) return 0;
     for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) {
         size_t i = ((size_t)y*128u+x)*4u;
         int band = x/32;
@@ -699,7 +675,20 @@ int csb_v22_blade_flight_transform(float *vertices, int vertex_count,
         float *v = vertices + i*8;
         float px = v[0], py = v[2], pz = v[1] - 0.0132f;
         float nx = v[5], ny = v[6], nz = v[7];
-        if (graphic == 516) {
+        if (graphic == 511) {
+            /* Invert the floor projection and apply its transpose to normals.
+             * The strip is constant across the triangle. */
+            const float unit = 0.9f/82.0f;
+            int band = v[3] >= 0 && v[3] < 1 ? (int)(v[3]*4) : 0;
+            SwordFit fit = sword_floor[band];
+            py = (py - fit.z0*unit)/fit.zz;
+            px = (px - fit.x0*unit - fit.xz*py)/fit.xx;
+            pz = v[1] - 1.48f*unit;
+            nx = fit.xx*v[5];
+            nz = fit.xz*v[5] + fit.zz*v[7];
+            float length = sqrtf(nx*nx+ny*ny+nz*nz);
+            nx /= length; ny /= length; nz /= length;
+        } else if (graphic == 516) {
             /* Undo the G516 floor fit before applying the C14 direction.
              * Positions use its inverse and normals its transpose. */
             const float unit = 0.9f/82.0f;
