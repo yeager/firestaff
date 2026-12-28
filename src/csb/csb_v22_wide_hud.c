@@ -1,6 +1,7 @@
 #include "csb_v22_wide_hud.h"
 
 #include <stdint.h>
+#include <math.h>
 #include <string.h>
 
 static int scaled(int n, int height)
@@ -86,6 +87,37 @@ int csb_v22_wide_hud_composite(const CSB_V22_WideHud *layout,
             for (int x = 0; x < d->width; ++x) {
                 int sx = s->x + (int)((int64_t)x * s->width / d->width);
                 memcpy(row + (size_t)(d->x + x) * 4u, src + (size_t)sx * 4u, 4);
+            }
+        }
+    }
+    return 1;
+}
+
+int csb_v22_wide_hud_composite_hdr(const CSB_V22_WideHud *layout,
+    const uint8_t *indices, const uint8_t palette[256][3],
+    float *rgba, size_t count)
+{
+    float linear[64];
+    if (!indices || !palette || !rgba || !valid_layout(layout) ||
+        (size_t)layout->width > SIZE_MAX / (size_t)layout->height / 4u ||
+        count < (size_t)layout->width * (size_t)layout->height * 4u) return 0;
+    for (int i = 0; i < 256; ++i)
+        for (int c = 0; c < 3; ++c)
+            if (palette[i][c] > 63) return 0;
+    for (int i = 0; i < 64; ++i) {
+        float s = (float)((i << 2) | (i >> 4)) / 255.0f;
+        linear[i] = s <= 0.04045f ? s / 12.92f : powf((s + 0.055f) / 1.055f, 2.4f);
+    }
+    for (int i = 0; i < 3; ++i) {
+        const CSB_V22_HudRect *d = &layout->destination[i], *s = &layout->source[i];
+        for (int y = 0; y < d->height; ++y) {
+            int sy = s->y + (int)((int64_t)y * s->height / d->height);
+            float *row = rgba + ((size_t)(d->y + y) * layout->width + d->x) * 4u;
+            for (int x = 0; x < d->width; ++x) {
+                int sx = s->x + (int)((int64_t)x * s->width / d->width);
+                const uint8_t *color = palette[indices[sy * 320 + sx]];
+                for (int c = 0; c < 3; ++c) row[x * 4 + c] = linear[color[c]];
+                row[x * 4 + 3] = 1.0f;
             }
         }
     }

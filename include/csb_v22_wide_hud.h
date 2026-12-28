@@ -33,4 +33,10 @@ int csb_v22_wide_hud_composite(const CSB_V22_WideHud *layout,
                                int source_stride, uint8_t *destination,
                                size_t destination_size, int destination_stride);
 
+/* Overlay the indexed HUD onto a top-down linear Rec.709 float RGBA world.
+ * Palette components are original six-bit sRGB values. Count is in floats. */
+int csb_v22_wide_hud_composite_hdr(const CSB_V22_WideHud *layout,
+    const uint8_t *indices, const uint8_t palette[256][3],
+    float *rgba, size_t count);
+
 #endif

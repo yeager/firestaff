@@ -3,6 +3,25 @@
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
+
+static void check_hdr(void)
+{
+    CSB_V22_WideHud layout;
+    uint8_t indices[320 * 200] = {0}, palette[256][3] = {{0}};
+    float pixels[640 * 400 * 4];
+    size_t count = sizeof(pixels) / sizeof(pixels[0]);
+    assert(csb_v22_wide_hud_layout(640, 400, 31, &layout));
+    for (size_t i = 0; i < count; ++i) pixels[i] = 2.0f;
+    palette[0][0] = 63; palette[0][1] = 32;
+    assert(!csb_v22_wide_hud_composite_hdr(&layout, indices, palette, pixels, count - 1));
+    assert(csb_v22_wide_hud_composite_hdr(&layout, indices, palette, pixels, count));
+    assert(pixels[0] == 1.0f && fabsf(pixels[1] - 0.223228f) < 0.001f);
+    assert(pixels[2] == 0.0f && pixels[3] == 1.0f);
+    assert(pixels[((size_t)100 * 640 + 300) * 4] == 2.0f);
+    palette[0][0] = 64;
+    assert(!csb_v22_wide_hud_composite_hdr(&layout, indices, palette, pixels, count));
+}
 
 static void check_layout(int vy)
 {
@@ -75,6 +94,7 @@ static void check_composite(int width, int height, int vy)
 
 int main(void)
 {
+    check_hdr();
     for (int vy = 31; vy <= 33; vy += 2) {
         check_layout(vy);
         check_composite(320, 200, vy);
