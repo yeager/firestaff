@@ -10616,6 +10616,45 @@ the frame byte for byte. The English GPU capture was visually
 inspected. This verifies isolated presentation, not a live Grey Lord
 encounter or matched emulator parity.
 
+## CSB Modern Giant Scorpion poses and shell
+
+F31E/J G584..587 decode to 100×84, 105×84, 104×70 and 110×83
+with indexed FNV-1a hashes `5ac2619b`, `2d6b4c94`, `36151158` and
+`98394db9`. ReDMCSB `DUNVIEW.C` G0219:1627 and F0115:5321–5346,
+5465–5468 use a reflected profile at delta 1, allow front and strike
+flips and prefer side and rear views to a strike. `DUNGEON.C`
+G0243:673 assigns C00 a full square.
+
+The CSB adapter poses the shared Bob mesh locally. The legs, pincers
+and tail occupy 0.98 units in each horizontal axis. G586 lowers the
+rear silhouette by 14 rows. The shell uses the active gold, brown and
+yellow shades with cool highlights, white fangs and a grey strike tip.
+The short ridges and roughness are inferred from the art. Strict Bob
+checks of all four adapted exports found 27 watertight parts and
+5,444 triangles per view.
+
+At native pixel centers over a 0.98-unit width and 0.9/82 units per
+row, unlit silhouette intersection over union rose from
+58.3/55.2/53.4/58.7% to 63.0/61.3/65.9/68.8%. These comparisons
+include the original painted shadows. The visible palette index sets
+match all four frames. Five of fifteen frontal white samples and seven
+of twenty-one attack samples land on the model's white fangs.
+
+GCC and Clang shared creature tests, the F31E/J scene check and both
+editions of the Modern GL probe passed with the default driver and
+software rendering. The centered probe substitutes C00 for two
+Rockpiles and verifies byte-exact restoration.
+
+Separate MINI checks loaded both complete map 4 startup states with
+eight active groups each and F0093 sets 0 and 2. At (1,19) facing
+south, group `0x1072` has aspect `0x00` in English and `0x40` in
+Japanese. The views differed by 43,596 RGB pixels. Toggling that bit
+alone reproduced the other edition's frame byte for byte in both
+directions. The saved views of groups `0x104D`, `0x104E` and
+`0x1051` matched across editions looking west from (18,4), east
+from (17,3) and east from (18,4). The attack and its reflection used
+diagnostic aspect bits on `0x1072`.
+
 ## V2.2 original F31 Giant Scorpion in the isolated 3D viewport
 
 ReDMCSB `DUNVIEW.C` G0219:1627 maps creature type 0 to native

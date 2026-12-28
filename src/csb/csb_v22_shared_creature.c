@@ -19,7 +19,7 @@ static const struct {
     int type, height;
     uint8_t colors[4];
 } shared_creatures[CSB_V22_SHARED_CREATURE_COUNT] = {
-    {0, 84, {9,3,0,11}}, {1, 64, {7,6,10,0}},
+    {0, 84, {9,5,0,15}}, {1, 64, {7,6,10,0}},
     {2, 48, {4,14,0,15}}, {3, 61, {9,10,0,8}},
     {4, 64, {0,12,8,11}}, {6, 60, {3,6,6,11}},
     {7, 43, {1,12,0,13}}, {8, 93, {13,15,0,8}},
@@ -195,6 +195,81 @@ static unsigned couatl_slot(const DM1ModernCreatureMesh *mesh, unsigned i,
     return index >= 2383 && index < 2623 ? 1 : 3;
 }
 
+/* DUNVIEW.C G0219:1627 and M618 select F31E/J G584..587. The shared
+ * 00-giant-scorpion.pipe rig has four pairs of legs starting at 947,
+ * arms at 1689, pincers at 1873 and six tail plates at 2329.
+ * Pose in the rig's local axes before turning the model. */
+static void scorpion_pose(DM1ModernCreatureMesh *mesh, int delta, int attack)
+{
+    const float px = 1.8f/84;
+    const int side = delta == 3, rear = delta == 0;
+    float left = INFINITY, right = -INFINITY, back = INFINITY, front = -INFINITY;
+    for (unsigned i = 0; i < mesh->vertexCount; ++i) {
+        DM1ModernCreatureVertex *v = &mesh->vertices[i];
+        float sx = 1, sy = 1, dx = 0, dy = 0, shear = 0;
+        if (i < 947) {
+            sy = rear ? 1.22f : 1.1f;
+            if (side) {
+                v->y -= 0.13f*v->z;
+                v->nz += 0.13f*v->ny;
+            }
+            dy = attack || side ? 0 : 3;
+        } else if (i < 1689) {
+            /* The knees behind the shield reach row 27 in G584.
+             * Keep the tips of the walking legs on the floor. */
+            sy = 1.19f;
+            if (!side && !rear) {
+                float t = fmaxf(0, fminf(1, 0.5f - 1.5f*v->z));
+                sy += 0.3f*t;
+                if (t > 0 && t < 1) v->nz += 0.45f*v->y*v->ny/sy;
+            }
+        } else if (i < 2329) {
+            /* G585 raises the pincers. G584 and G587 bring both
+             * opposing fingers inwards, crossing the lower shield. */
+            sy = side ? 1.59f : rear ? 1.48f : attack ? 0.84f : 0.87f;
+            dy = side ? 1 : rear ? 3 : attack ? 12 : 9;
+            if (side && v->x > 0) {
+                sy = 1.1f;
+                v->z += 3*px;
+            }
+            if (i >= 1873 && !side && !rear) {
+                shear = v->x > 0 ? -0.55f : 0.55f;
+                dx = -shear * (attack ? 33 : 29);
+                sx = 1.08f;
+            }
+        } else if (side) {
+            v->z += (i < 2725 ? 3 : 2)*px;
+        } else {
+            /* G586 shows a broader tail arch than G584. The G587
+             * venom bulb leans right over the open mouth. */
+            sx = rear ? 1.87f : attack ? 1.83f : 1.40f;
+            dx = rear ? 4 : 0;
+        }
+        v->x = sx*v->x + shear*v->z + dx*px;
+        v->y = sy*v->y + dy*px;
+        v->nx /= sx;
+        v->ny /= sy;
+        v->nz -= shear*v->nx;
+        left = fminf(left, v->x);
+        right = fmaxf(right, v->x);
+        back = fminf(back, v->z);
+        front = fmaxf(front, v->z);
+    }
+    /* DUNGEON.C G0243:673 gives C00 one full square. Keep the legs,
+     * tail and both claw tips clear of neighboring walls. */
+    const float sx = 0.98f/(right-left), sz = 0.98f/(front-back);
+    const float sy = (0.9f/82)*(attack ? 83 : rear ? 70 : 84)/1.8f;
+    for (unsigned i = 0; i < mesh->vertexCount; ++i) {
+        DM1ModernCreatureVertex *v = &mesh->vertices[i];
+        v->x = (v->x - (left+right)*0.5f)*sx;
+        v->y *= sy;
+        v->z = (v->z - (back+front)*0.5f)*sz;
+        v->nx /= sx;
+        v->ny /= sy;
+        v->nz /= sz;
+    }
+}
+
 /* G603/604 show the same dome above a moving root fan. Keep the shared
  * Tripo offsets and Bob attack rig. Open the yellow collar to columns
  * 10..47 and move the crown over its centre, near column 28. */
@@ -307,8 +382,10 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     /* DUNGEON.C G0243:730 (0x0038) gives the same precedence to
      * G662 and G663. F0115:5465-5466 reflects the profile at delta 1
      * and honors the explicit flip on G664. */
-    if (type == 23 && delta != 2) attack = 0;
-    if ((type == 13 || type == 23) && delta == 1) delta = 3;
+    /* G0243:673 (0x623D) uses G585 and G586 before G587.
+     * F0115:5465-5468 also allows front and attack flips. */
+    if ((type == 0 || type == 23) && delta != 2) attack = 0;
+    if ((type == 0 || type == 13 || type == 23) && delta == 1) delta = 3;
     /* DUNVIEW.C G0219:1633, F0115:5321-5346 and DUNGEON.C G0243:685.
      * Screamer has no side or rear view, including during attacks. */
     if (type == 6) delta = 2;
@@ -323,6 +400,10 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         capacity < (size_t)mesh->indexCount * 8u) {
         free(mesh);
         return 0;
+    }
+    if (type == 0) {
+        if (mesh->vertexCount != 2860) { free(mesh); return 0; }
+        scorpion_pose(mesh, delta, attack);
     }
     if (type == 6) screamer_pose(mesh);
     if (type == 23 && delta == 2) {
@@ -347,6 +428,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     }
     /* The nominal Mummy reference is 82 pixels for 0.9 scene units. */
     float scale = (0.9f * shared_creatures[asset].height / 82.0f) / 1.8f;
+    if (type == 0) scale = 1;
     /* F31 M618+33/34 and +67/68 have distinct
      * front and attack heights. */
     /* ReDMCSB DUNVIEW.C G0219:1641, F0115:5319-5394. F31E/J
@@ -418,6 +500,23 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         out[3] = (material*144.0f + 1.5f +
                   141.0f*fminf(1, fmaxf(0, v->u))) / 576.0f;
         out[4] = (1.5f + 381.0f*fminf(1, fmaxf(0, v->v))) / 384.0f;
+        if (type == 0) {
+            float ny = v->ny / sqrtf(v->nx*v->nx + v->ny*v->ny + v->nz*v->nz);
+            if (dm1_modern_scorpion_shell(type, index)) {
+                /* The shared shield, claws and plates carry different
+                 * UV scales. Keep shell tone on the local surface. */
+                float band = index >= 1873 ? 1 : 0;
+                out[3] = (band + 0.50f + 0.45f*ny)/4;
+                out[4] = 0.5f + 0.43f*sinf(2*v->u + 3*v->v);
+            } else if (material == 1) {
+                out[3] = 0.16f; /* amber pupils */
+            } else if (material == 3) {
+                out[4] = 0.125f;
+            } else if (attack && index >= 2813) {
+                out[3] = 0.875f;
+                out[4] = 0.625f + 0.30f*ny;
+            }
+        }
         if (type == 6) {
             /* G603/604 show yellow tips down to row 29. The dome occupies
              * rows 0..23. Use matching UVs on its core and outer fronds. */
@@ -552,6 +651,46 @@ static float slime_field(float u, float v, int period)
     float bottom = slime_noise(ix, iy+1, period)*(1-a) +
                    slime_noise(ix+1, iy+1, period)*a;
     return top*(1-b) + bottom*b;
+}
+
+/* G584..587 show yellow ridges over a gold and brown shell. Cyan
+ * and blue highlights run across the claws and the tail plates.
+ * G587 adds short grey marks on the sting and beside the fangs. */
+static uint8_t scorpion_ink(int band, float u, float v)
+{
+    if (band == 2) return 0;
+    if (band == 3) return v < 0.25f ? 15 : v < 0.5f ? 12 : v < 0.75f ? 1 : 2;
+    float grain = slime_field(u,v*0.65f,10);
+    float ridge = u + (grain-0.5f)*0.17f;
+    if (band == 1 && grain > 0.79f && u > 0.45f)
+        return grain > 0.88f ? 4 : 14;
+    if (ridge < 0.08f) return 0;
+    return ridge < 0.30f ? 3 : ridge < 0.50f ? 5 : ridge < 0.74f ? 9 : 11;
+}
+
+/* G584..587 imply polished claw ridges and a darker, rougher
+ * underside. Leave the eye sockets, fangs and sting smooth. */
+int csb_v22_scorpion_detail(uint8_t *detail, size_t capacity)
+{
+    if (!detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
+        float nx = 0, ny = 0, rough = x < 432 ? 0.26f : 0.34f;
+        if (x < 288) {
+            float u = (x%144)/143.0f, v = y/383.0f;
+            float rib = 28*u + 1.4f*sinf(9*v);
+            float strength = x < 144 ? 0.06f : 0.12f;
+            nx = strength*cosf(rib);
+            ny = 0.45f*nx*cosf(9*v);
+            rough = 0.58f - 0.28f*u + 0.04f*sinf(rib);
+        }
+        float inv = 1.0f/sqrtf(nx*nx + ny*ny + 1);
+        size_t i = ((size_t)y * 576 + x)*4;
+        detail[i] = (uint8_t)(128 + 127*nx*inv);
+        detail[i+1] = (uint8_t)(128 + 127*ny*inv);
+        detail[i+2] = (uint8_t)(128 + 127*inv);
+        detail[i+3] = (uint8_t)(255*rough + 0.5f);
+    }
+    return 1;
 }
 
 /* G603 has thirteen small black gaps in its green surface. In G604
@@ -831,7 +970,7 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
         int material = x / 144;
         float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
         float shade;
-        if (type == 1 || type == 3 || type == 4 || type == 6 || type == 8 ||
+        if (type == 0 || type == 1 || type == 3 || type == 4 || type == 6 || type == 8 ||
             type == 13 || type == 16 || type == 17 || type == 22 || type == 23 ||
             (type == 14 && material == 0)) {
             /* C03, C13, C16, C22 and C23 need two extra rows.
@@ -846,7 +985,8 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
             static const uint8_t rive_lower[] = {11, 12, 0, 8};
             static const uint8_t muncher_lower[] = {15, 11, 12, 13};
             int row = y / (type == 3 || type == 13 || type == 16 || type == 22 || type == 23 ? 128 : 192);
-            int color = type == 6 ? screamer_ink(material, u, v)
+            int color = type == 0 ? scorpion_ink(material, u, v)
+                      : type == 6 ? screamer_ink(material, u, v)
                       : type == 14 ? vexirk_tie((x - 1.0f) / 141.0f,
                                                 (y - 1.0f) / 381.0f)
                       : !row ? shared_creatures[asset].colors[material]

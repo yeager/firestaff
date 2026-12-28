@@ -91,15 +91,16 @@ int main(void)
                     assert(count != reference_count);
                 else
                     assert(count == reference_count);
-                if (type == 13 || type == 14 || type == 15 || type == 23) {
-                    /* G623..634 and G661..664. Only the front has a strike view. */
+                if (type == 0 || type == 13 || type == 14 || type == 15 || type == 23) {
+                    /* G584..587, G623..634 and G661..664. Only the front can strike. */
+                    const int scorpion[] = {70, 84, 84, 84, 83};
                     const int couatl[] = {96, 93, 96, 93, 90};
                     const int vexirk[] = {49, 49, 49, 49, 56};
                     const int worm[] = {58, 43, 59, 43, 67};
                     const int chaos[] = {96, 94, 97, 94, 95};
                     const int *heights = type == 13 ? couatl : type == 14 ? vexirk :
-                                         type == 23 ? chaos : worm;
-                    const int fitted = type == 13 || type == 23;
+                                         type == 23 ? chaos : type == 0 ? scorpion : worm;
+                    const int fitted = type == 0 || type == 13 || type == 23;
                     const int pose = direction == 2 && attack ? 4 : direction;
                     const float unit = type == 23 ? 0.99f/97 : type == 13 ? 0.99f/96 : 0.9f/82;
                     float top = 0, bottom = 1, left = 0, right = 0;
@@ -111,6 +112,10 @@ int main(void)
                         left = fminf(left, v[0]);
                         right = fmaxf(right, v[0]);
                         assert(fabsf(v[2]) <= 0.4901f);
+                        if (type == 0) {
+                            assert((int)(v[3]*4) == (int)(vertices[(i-i%3)*8+3]*4));
+                            continue;
+                        }
                         /* No interpolation across the palette tiles. */
                         assert(v[3] == vertices[(i-i%3)*8+3]);
                         assert(v[4] == vertices[(i-i%3)*8+4]);
@@ -119,9 +124,9 @@ int main(void)
                     if (fitted) {
                         const int shadow[] = {0, 5, 9, 5, 5};
                         const int widths[] = {64, 64, 54, 64, 59};
-                        float half = type == 23 ? widths[pose]*unit*0.5f :
+                        float half = type == 0 ? 0.49f : type == 23 ? widths[pose]*unit*0.5f :
                                      direction & 1 ? 0.49f : 32*unit;
-                        assert(fabsf(bottom - (type == 23 ? 0 : shadow[pose])*unit) < 0.0001f);
+                        assert(fabsf(bottom - (type == 13 ? shadow[pose] : 0)*unit) < 0.0001f);
                         assert(fabsf(left + half) < 0.0001f && fabsf(right - half) < 0.0001f);
                         assert(!csb_v22_shared_creature_build(type, direction, attack,
                             vertices, count*8u - 1u, &count));
@@ -164,7 +169,8 @@ int main(void)
                 for (int i = 0; i < count; ++i) {
                     const float *v = vertices + i*8;
                     const float *front = reference + i*8;
-                    if (!attack && type != 1 && type != 3 && type != 4 && type != 6 && type != 8 &&
+                    if (!attack && type != 0 && type != 1 && type != 3 && type != 4 &&
+                        type != 6 && type != 8 &&
                         type != 13 && type != 16 && type != 17 && type != 22 && type != 23) {
                         /* +Z is model forward. Delta 3 means the creature
                          * faces the viewer's right, delta 1 the left. */
@@ -479,7 +485,16 @@ int main(void)
                 if (slot < 2) assert(high > low + 100);
             }
         }
-        if (type == 0 || type == 24)
+        if (type == 0) {
+            /* Map 4 gold on the shell, black eye sockets and white fangs. */
+            const uint8_t *shell = texture + 4*(576*192+92);
+            const uint8_t *socket = texture + 4*(576*192+360);
+            const uint8_t *fang = texture + 4*(576*48+504);
+            assert(shell[0] >= 254 && shell[1] > 100 && !shell[2]);
+            assert(!(socket[0] | socket[1] | socket[2]));
+            for (int c = 0; c < 3; ++c) assert(fang[c] >= 254);
+        }
+        if (type == 24)
             assert(texture[0] > 200 && texture[1] > 100 && texture[2] == 0);
         int red_marks = 0;
         for (int y = 0; y < 384; ++y) for (int x = 0; x < 144; ++x) {
@@ -552,6 +567,23 @@ int main(void)
         assert(stone_detail > 100 && bark_detail > 100);
     }
     int count = 0;
+    assert(!csb_v22_scorpion_detail(NULL, CSB_V22_SHARED_TEXTURE_BYTES));
+    assert(!csb_v22_scorpion_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
+    assert(csb_v22_scorpion_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES));
+    {
+        int ridges = 0;
+        for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
+            const uint8_t *p = texture + 4*(576*y+x);
+            float nx = (p[0]-128.0f)/127, ny = (p[1]-128.0f)/127;
+            float nz = (p[2]-128.0f)/127;
+            assert(fabsf(nx*nx+ny*ny+nz*nz-1) < 0.025f);
+            if (x < 288) {
+                ridges += abs((int)p[0]-128) > 5;
+                assert(p[3] >= 65 && p[3] <= 160);
+            } else assert(p[0] == 128 && p[1] == 128 && p[2] == 255);
+        }
+        assert(ridges > 50000);
+    }
     assert(!csb_v22_vexirk_detail(NULL, CSB_V22_SHARED_TEXTURE_BYTES));
     assert(!csb_v22_vexirk_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
     assert(csb_v22_vexirk_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES));

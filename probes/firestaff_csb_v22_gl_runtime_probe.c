@@ -780,11 +780,13 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                               type == 23 ? sizeof(chaos) : sizeof(muncher);
     const int rows = type == 14 ? 1 :
                      type == 3 || type == 13 || type == 16 || type == 22 || type == 23 ? 3 : 2;
-    /* G0219:1628,1633,1640 pack 0x0B, 0x0D and 0x1D for C01, C06 and C13. */
-    const uint8_t clear = type == 1 ? 11 : type == 6 || type == 13 ? 13 : 4;
+    /* G0219:1627,1628,1633,1640 pack clear indices D, B, D and D. */
+    const uint8_t clear = type == 1 ? 11 : type == 0 || type == 6 || type == 13 ? 13 : 4;
     static const struct {
         int type, item, width, height, delta, attack, min_overlap;
     } poses[] = {
+        {0, 584, 100, 84, 2, 0, 61}, {0, 585, 105, 84, 3, 0, 60},
+        {0, 586, 104, 70, 0, 0, 64}, {0, 587, 110, 83, 2, 1, 67},
         {1, 588, 53, 64, 2, 0, 86}, {1, 589, 64, 67, 2, 1, 84},
         {3, 594, 64, 61, 2, 0, 81}, {3, 595, 63, 61, 2, 1, 78},
         {4, 596, 62, 64, 2, 0, 77}, {4, 597, 109, 64, 3, 0, 75},
@@ -809,8 +811,8 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
     const float unit = 0.9f / 82.0f;
     int ok = 0, checked = 0;
     uint8_t *atlas = NULL;
-    if (type == 6) {
-        /* Screamer uses continuous bark and dome UVs. Recover DAC indices
+    if (type == 0 || type == 6) {
+        /* These models use continuous UVs. Recover DAC indices
          * from the generated atlas with a distinct red level per ink. */
         uint8_t palette[16][3] = {{0}};
         for (int i = 0; i < 16; ++i) palette[i][0] = 4*i;
@@ -824,10 +826,10 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         int attack = poses[pose].attack, item = poses[pose].item;
         int width = poses[pose].width, height = poses[pose].height;
         int delta = poses[pose].delta, count;
-        /* G624 fits the full square. G623 and G625 clear the ceiling. */
+        /* G584..587 and G624 span one square. G623 and G625 clear the ceiling. */
         float dy_unit = type == 23 ? 0.99f/97 : type == 13 ? 0.99f/96 :
                         item == 608 ? 0.99f/height : unit;
-        float dx_unit = item == 624 ? 0.98f/111 :
+        float dx_unit = type == 0 || item == 624 ? 0.98f/width :
                         type == 13 || type == 23 ? dy_unit : unit;
         int raw_hits = 0, raw_union = 0, yellow = 0, white = 0;
         unsigned source_colors = 0, mesh_colors = 0;
@@ -904,6 +906,11 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
             printf("CSB Vexirk G630: overlap=%d/%d red=%d arc_hits=%d yellow=%d\n",
                    intersection, combined, red, yellow_hits, yellow);
             if (red < 60 || yellow_hits < 210 || yellow < 330 || yellow > 440) goto done;
+        } else if (type == 0) {
+            printf("CSB Giant Scorpion G%d: overlap=%d/%d colors=%04x/%04x gold=%d yellow=%d fangs=%d\n",
+                   item, intersection, combined, mesh_colors, source_colors, gold, yellow_hits, sclera);
+            if (mesh_colors != source_colors || gold < 300 || yellow_hits < 40 ||
+                (delta == 2 && sclera < 4)) goto done;
         } else if (type == 6) {
             printf("CSB Screamer G%d: overlap=%d/%d bark=%d leaves=%d collar=%d dark=%d\n",
                    item, intersection, combined, bark, leaves, yellow_hits, dark);
@@ -4955,28 +4962,37 @@ int main(int argc, char **argv)
             if (runtime->active_group_state[slot].valid &&
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) scorpion = &runtime->active_group_state[slot];
-        if (!scorpion) goto cleanup;
+        if (!scorpion || !check_slot_projection(graphics, graphics_size, 0)) goto cleanup;
+        static const char *const captures[] = {
+            "FIRESTAFF_CSB_V22_SCORPION_CAPTURE", "FIRESTAFF_CSB_V22_SCORPION_SIDE_CAPTURE",
+            "FIRESTAFF_CSB_V22_SCORPION_REAR_CAPTURE", "FIRESTAFF_CSB_V22_SCORPION_ATTACK_CAPTURE"
+        };
+        /* G0243:673 specifies a single full-square actor. Restore the
+         * two Rockpiles and their cells after checking the four poses. */
+        const uint8_t old_cells = scorpion->cells, old_count = record[14];
         old_directions = scorpion->directions;
         old_aspect = scorpion->aspect[0];
         record[4] = 0u;
+        scorpion->cells = 0xffu;
+        record[14] &= 0x9fu;
         for (int pose = 0; pose < 4; ++pose) {
-            int direction = (runtime->party_dir + 2 + (pose == 3 ? 0 : pose)) & 3;
-            scorpion->directions = (old_directions & ~3u) | direction;
-            scorpion->aspect[0] = (old_aspect & 0x7fu) | (pose == 3 ? 0x80u : 0);
+            int delta = pose == 1 ? 3 : pose == 2 ? 0 : 2;
+            scorpion->directions = (old_directions & ~3u) | ((runtime->party_dir + 4 - delta) & 3);
+            scorpion->aspect[0] = (old_aspect & 0x3fu) | (pose == 3 ? 0x80u : 0);
             if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
                     initial_palette, view_projection, first, pixels,
-                    WIDTH * 4, &viewport_quads)) goto cleanup;
+                    WIDTH * 4, &viewport_quads) ||
+                !write_capture(getenv(captures[pose]), first)) goto cleanup;
             for (i = 0; i < pixels; i += 4u)
                 changes[pose] += memcmp(first + i, second + i, 3u) != 0;
             if (pose == 0) memcpy(saved, first, pixels);
             else for (i = 0; i < pixels; i += 4u)
                 pose_changes[pose] += memcmp(first + i, saved + i, 3u) != 0;
-            if (pose == 3 && !write_capture(
-                    getenv("FIRESTAFF_CSB_V22_SCORPION_ATTACK_CAPTURE"), first))
-                goto cleanup;
         }
         scorpion->directions = old_directions;
         scorpion->aspect[0] = old_aspect;
+        scorpion->cells = old_cells;
+        record[14] = old_count;
         record[4] = 7u;
         if (changes[0] < 100 || changes[1] < 100 || changes[2] < 100 ||
             changes[3] < 100 || pose_changes[1] < 100 ||
@@ -4989,7 +5005,7 @@ int main(int argc, char **argv)
                changes[0], changes[1], changes[2], changes[3]);
     }
     {
-        static const uint8_t types[] = {1, 2, 3, 4, 6, 7, 8, 11, 13, 14, 15, 16, 17, 20, 21, 22, 23, 26};
+        static const uint8_t types[] = {0, 1, 2, 3, 4, 6, 7, 8, 11, 13, 14, 15, 16, 17, 20, 21, 22, 23, 26};
         uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
             &dungeon, 0x100au, NULL, NULL, NULL);
         CSB_V1_RuntimeActiveGroupState *group = NULL;
@@ -5032,7 +5048,8 @@ int main(int argc, char **argv)
             }
             /* F0115 reflects the side for delta 1. The front and
              * attack bits have different rules for these groups. */
-            if (types[type] == 4 || types[type] == 6 || types[type] == 13 || types[type] == 16 ||
+            if (types[type] == 0 || types[type] == 4 || types[type] == 6 ||
+                types[type] == 13 || types[type] == 16 ||
                 types[type] == 17 || types[type] == 22 || types[type] == 23) {
                 size_t flipped[3] = {0};
                 for (int pose = 0; pose < 3; ++pose) {
@@ -5056,6 +5073,7 @@ int main(int argc, char **argv)
                         goto cleanup;
                 }
                 printf("CSB %s front/side/attack flips=%zu/%zu/%zu\n",
+                       types[type] == 0 ? "Giant Scorpion" :
                        types[type] == 4 ? "Hellhound" : types[type] == 6 ? "Screamer" :
                        types[type] == 13 ? "Couatl" :
                        types[type] == 16 ? "Ant Man" : types[type] == 22 ? "Viper Demon" :
@@ -5793,49 +5811,6 @@ int main(int argc, char **argv)
             memcmp(first, second, pixels) != 0) goto cleanup;
         printf("CSB V2.2 original Grey Lord: front=%zu restored=yes\n",
                changed);
-    }
-    {
-        uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
-            &dungeon, 0x100au, NULL, NULL, NULL);
-        CSB_V1_RuntimeActiveGroupState *scorpion = NULL;
-        size_t changed[4] = {0};
-        unsigned old_directions;
-        int slot, pose;
-        if (!record || record[4] != 7u) goto cleanup;
-        for (slot = 0; slot < runtime->active_group_state_count; ++slot)
-            if (runtime->active_group_state[slot].valid &&
-                (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
-                    0x100au) scorpion = &runtime->active_group_state[slot];
-        if (!scorpion || scorpion->aspect[0] & 0xc0u) goto cleanup;
-        old_directions = scorpion->directions;
-        record[4] = 0u; /* ReDMCSB DUNVIEW.C G0219:1627 Scorpion. */
-        for (pose = 0; pose < 4; ++pose) {
-            scorpion->directions = (old_directions & ~3u) |
-                                   (unsigned)(pose == 0 || pose == 3 ? 3 :
-                                              pose == 1 ? 0 : 1);
-            scorpion->aspect[0] = pose == 3 ? 0x80u : 0u;
-            if (!csb_v22_gl_viewport_draw(
-                    &viewport, profile, runtime, initial_palette,
-                    view_projection, first, pixels, WIDTH * 4,
-                    &viewport_quads)) goto cleanup;
-            if (pose == 0 && !write_capture(
-                    getenv("FIRESTAFF_CSB_V22_SCORPION_CAPTURE"), first))
-                goto cleanup;
-            for (i = 0; i < pixels; i += 4u)
-                changed[pose] += memcmp(first + i, second + i, 3u) != 0;
-        }
-        scorpion->aspect[0] = 0u;
-        scorpion->directions = old_directions;
-        record[4] = 7u;
-        if (changed[0] < 100u || changed[1] < 100u ||
-            changed[2] < 100u || changed[3] < 100u ||
-            !csb_v22_gl_viewport_draw(
-                &viewport, profile, runtime, initial_palette,
-                view_projection, first, pixels, WIDTH * 4,
-                &viewport_quads) ||
-            memcmp(first, second, pixels) != 0) goto cleanup;
-        printf("CSB V2.2 original Giant Scorpion: front=%zu side=%zu back=%zu attack=%zu restored=yes\n",
-               changed[0], changed[1], changed[2], changed[3]);
     }
     for (int which = 0; which < 2; ++which) {
         uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(

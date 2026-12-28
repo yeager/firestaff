@@ -4187,11 +4187,15 @@ type 26 on an original Rockpile pose.
 
 ## V2.2 live Giant Scorpion verification
 
-The isolated 3D viewport draws original F31 Giant Scorpion front/
-side/back/attack images. Verify a live encounter after M11 integration
-and compare matching original emulator frames. Source G0219 uses
-coordinate set 1, whose exact 3D vertical position still needs a
-matched reference; the GPU probe constructs type 0 on a Rockpile pose.
+Check the moving legs, claw tips, sting and G0219 coordinate set 1
+against matched F31 emulator frames. Map 4 checks cover saved groups
+and a diagnostic attack. A naturally triggered attack remains open.
+
+The MINI map 4 view north from (18,4) fails on both editions with the
+original and adjusted C00. The D3 field composition check in
+`csb_v22_gl_viewport_draw` rejects a non-corridor square. Review the
+field and wall draw order before enabling that view. Group `0x104E`
+at (18,3) is visible from (17,3) looking east.
 
 ## V2.2 live Slime Devil verification
 
@@ -4434,8 +4438,6 @@ orthographic projections and a substituted group in the GL probe.
 
 Review the shared Bob Red Dragon in a natural CSB encounter. Compare the
 F31 silhouette, scale markings and attack with a matched emulator frame.
-Review the shared Giant Scorpion's claws, tail and attack in a natural
-encounter against the F31 source views.
 Review the shared Oitu in a natural encounter. Check its active-map
 colors, scale and attack pose against matched source frames.
 Review the shared Giggler, Rockpile, Couatl, Magenta

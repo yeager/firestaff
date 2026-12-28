@@ -215,6 +215,7 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t *rockpile_detail;
     int rockpile_attack_texture_valid;
     uint64_t rockpile_attack_texture_id;
+    uint8_t *scorpion_detail;
     uint8_t *slime_devil_detail;
     uint8_t *flying_eye_detail;
     uint8_t *hellhound_detail;
@@ -428,6 +429,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
         free(state->shared_rgba[slot]);
     free(state->rockpile_attack_rgba);
     free(state->rockpile_detail);
+    free(state->scorpion_detail);
     free(state->slime_devil_detail);
     free(state->flying_eye_detail);
     free(state->hellhound_detail);
@@ -3836,9 +3838,10 @@ static int prepare_scene_actors(
                     break;
                 }
                 pose = asset * 8 + delta * 2 + attack;
-                /* Preserve explicit front and attack flips. C04, C13, C16,
+                /* Preserve explicit front and attack flips. C00, C04, C13, C16,
                  * C17, C22 and C23 also reflect the side at delta 1. */
-                reflect = !!mirror && (group->creature_type == 1 ||
+                reflect = !!mirror && (group->creature_type == 0 ||
+                                       group->creature_type == 1 ||
                                        group->creature_type == 3 ||
                                        group->creature_type == 4 ||
                                        group->creature_type == 6 ||
@@ -3905,6 +3908,16 @@ static int prepare_scene_actors(
                             CSB_V22_SHARED_TEXTURE_BYTES)) {
                         free(state->rockpile_detail);
                         state->rockpile_detail = NULL;
+                        return -1;
+                    }
+                }
+                if (group->creature_type == 0 && !state->scorpion_detail) {
+                    state->scorpion_detail = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
+                    if (!state->scorpion_detail ||
+                        !csb_v22_scorpion_detail(state->scorpion_detail,
+                                             CSB_V22_SHARED_TEXTURE_BYTES)) {
+                        free(state->scorpion_detail);
+                        state->scorpion_detail = NULL;
                         return -1;
                     }
                 }
@@ -4035,6 +4048,10 @@ static int prepare_scene_actors(
                 draws[count].packet = packet;
                 draws[count].rgba = state->shared_rgba[asset];
                 draws[count].rgba_size = CSB_V22_SHARED_TEXTURE_BYTES;
+                if (group->creature_type == 0) {
+                    draws[count].detail_rgba = state->scorpion_detail;
+                    draws[count].detail_size = CSB_V22_SHARED_TEXTURE_BYTES;
+                }
                 if (group->creature_type == 1) {
                     draws[count].detail_rgba = state->slime_devil_detail;
                     draws[count].detail_size = CSB_V22_SHARED_TEXTURE_BYTES;

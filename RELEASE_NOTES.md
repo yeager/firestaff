@@ -42,6 +42,7 @@
 - CSB Modern tapers the stair edges to match the original artwork and keeps the Rockpiles and their red attacks visible ahead.
 - CSB Modern handles mirrored Rockpile attacks without rejecting the combat frame.
 
+- CSB Modern Giant Scorpions keep their claws and arched tails inside the corridor. Their gold shell catches blue highlights and the sting sweeps to either side during attacks.
 - CSB Modern Screamers have brown roots and a yellow collar under a mottled green crown. Their roots stay clear of neighbors and sweep to either side during attacks.
 - CSB Modern Couatls bank their wings and change their coils as they turn. Their wings clear the ceiling and their jaws stay inside the corridor.
 - CSB Modern Zytaz now show a single fiery eye inside a dark shroud that grows denser as they attack.
