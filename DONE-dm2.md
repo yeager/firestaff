@@ -5369,3 +5369,6 @@ A seeded DOS interface test verifies the undecorated sound class, priority,
 volume and duplicate suppression using a private sample binding. A second
 fixture verifies distinct samples for the map-local decoration and the
 undecorated source. Audible playback and natural encounters remain unverified.
+
+The timer-exhaustion fixture additionally verifies that planned sound requests
+are discarded when the movement transaction fails.

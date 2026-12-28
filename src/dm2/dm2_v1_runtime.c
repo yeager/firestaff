@@ -36191,7 +36191,7 @@ int dm2_v1_runtime_test_interface_sensors(int require_sound)
         unsigned sensor_word = require_sound >= 2 ? (2u | (sensor_direction << 7)) : 1u;
         dm2_runtime_record_wr16(rt, sensor + 2, (uint16_t)sensor_word);
         /* Action 3 invokes on both arrival and departure. */
-        dm2_runtime_record_wr16(rt, sensor + 4, (uint16_t)(0x18u | (require_sound == 1 ? 0xf040u : require_sound == 4 ? 0x40u : require_sound == 5 ? (i ? 0x1040u : 0x40u) : 0u)));
+        dm2_runtime_record_wr16(rt, sensor + 4, (uint16_t)(0x18u | (require_sound == 1 ? 0xf040u : (require_sound == 4 || require_sound == 7) ? 0x40u : require_sound == 5 ? (i ? 0x1040u : 0x40u) : 0u)));
         dm2_runtime_record_wr16(rt, sensor + 6, (uint16_t)(((9 + i) << 11) | ((7 + i) << 6)));
     }
     return 1;

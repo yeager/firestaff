@@ -108,23 +108,25 @@ int main(int argc, char **argv)
         }
         REQUIRE(dm2_v1_runtime_test_interface_fixture(strcmp(argv[1], "sensor-decorated") == 0 ? 6 : 2));
         if (strcmp(argv[1], "sensors") == 0 || strcmp(argv[1], "sensor-sound") == 0 ||
-            strcmp(argv[1], "sensor-full") == 0 || strcmp(argv[1], "sensor-direction") == 0 || strcmp(argv[1], "sensor-mismatch") == 0 || strcmp(argv[1], "sensor-audio") == 0 || strcmp(argv[1], "sensor-decorated") == 0) {
+            strcmp(argv[1], "sensor-full") == 0 || strcmp(argv[1], "sensor-direction") == 0 || strcmp(argv[1], "sensor-mismatch") == 0 || strcmp(argv[1], "sensor-audio") == 0 || strcmp(argv[1], "sensor-decorated") == 0 || strcmp(argv[1], "sensor-audio-full") == 0) {
+            int audio_full = strcmp(argv[1], "sensor-audio-full") == 0;
             int decorated = strcmp(argv[1], "sensor-decorated") == 0;
             int audio = strcmp(argv[1], "sensor-audio") == 0;
             int mismatch = strcmp(argv[1], "sensor-mismatch") == 0;
             int full = strcmp(argv[1], "sensor-full") == 0;
             int reject = strcmp(argv[1], "sensor-sound") == 0;
             uint32_t before;
-            REQUIRE(dm2_v1_runtime_test_interface_sensors(decorated ? 5 : audio ? 4 : mismatch ? 3 : strcmp(argv[1], "sensor-direction") == 0 ? 2 : reject));
+            REQUIRE(dm2_v1_runtime_test_interface_sensors(audio_full ? 7 : decorated ? 5 : audio ? 4 : mismatch ? 3 : strcmp(argv[1], "sensor-direction") == 0 ? 2 : reject));
             REQUIRE(dm2_v1_runtime_test_clear_hand_cooldown(0, 0));
             if (decorated) REQUIRE(dm2_v1_runtime_test_floor_decorated_seed());
-            if (audio) REQUIRE(dm2_v1_runtime_test_floor_sound_seed());
-            if (full) REQUIRE(dm2_v1_runtime_test_fill_enchant_timer_queue());
+            if (audio || audio_full) REQUIRE(dm2_v1_runtime_test_floor_sound_seed());
+            if (full || audio_full) REQUIRE(dm2_v1_runtime_test_fill_enchant_timer_queue());
             before = dm2_v1_runtime_test_timer_queue_fingerprint();
-            if (reject || full) {
+            if (reject || full || audio_full) {
                 REQUIRE(!dm2_v1_runtime_proceed_hand_command(menu, &receipt));
                 REQUIRE(receipt.fail_closed && !receipt.interface_loaded);
                 REQUIRE(dm2_v1_runtime_test_timer_queue_fingerprint() == before);
+                if (audio_full) REQUIRE(dm2_v1_runtime_test_floor_sound_result() == 0);
                 REQUIRE(dm2_v1_runtime_get_party_pose(&map, &px, &py, &dir));
                 REQUIRE(map == old_map && px == old_x && py == old_y && dir == old_dir);
             } else {
