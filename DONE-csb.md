@@ -15231,3 +15231,8 @@ GPT-6.3 Astra authored a Bob case and clasp from the original contour,
 excluding its cast shadow. The case depth is inferred. Geometry, export,
 original floor and staged flight passed on default and software GL.
 Natural throws and close views remain open.
+
+## CSB F31E extended runtime routes
+
+Ten representative prefixes cover both editions. All 29 F31E captures
+matched Tsugaru across 883,456 indexed pixels. The route test passed.

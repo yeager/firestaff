@@ -55,11 +55,11 @@ def main():
                     len(raster) != 224 * 136 or max(raster) > 15 or
                     hashlib.sha256(raster).hexdigest() != digest):
                 raise AssertionError(f"F31J route {commands} raster changed")
-        # A longer independently captured F31J route crosses the prison,
-        # turns at the fakewall and returns along the western corridor.
-        # Check representative later frames through actual runtime commands.
-        japanese_route = "FFFFFFLFFFRFLFFRFFFFRFLFFFRFF"
-        japanese_later = (
+        # Both editions were independently captured along this longer route
+        # across the prison and back through the western corridor. Their
+        # representative indexed viewports match despite different layouts.
+        extended_route = "FFFFFFLFFFRFLFFRFFFFRFLFFFRFF"
+        later_frames = (
             (8, (10, 6, 1), "032c8da18720454a5ea909d097e5b19f4ee0bbf1a11e95208d4f0ab50735a804"),
             (10, (12, 6, 1), "d0f16c11d200b6f3f768547cf1adfc5fcca6eec71d6a6a90b6a9fb9611c18da8"),
             (13, (12, 7, 1), "e1c133e811386e6c453a8aa609cdac8637047c90fb50fb2357800bc4c1ff54c6"),
@@ -71,16 +71,17 @@ def main():
             (27, (13, 14, 3), "8157248d876c5f92033518aeb6c39396f5c939c98befa80757e7e3559af59cbf"),
             (29, (11, 14, 3), "13b3a198e7db339b0b96b82392f8abe14b828781e6c88666fb3a341f95932f58"),
         )
-        for step, (x, y, direction), digest in japanese_later:
-            output = Path(directory) / f"japanese-later-{step}.raw"
-            run = subprocess.run(
-                [probe, "ja", data, "--route", str(output), japanese_route[:step]],
-                capture_output=True, text=True, check=True)
-            raster = output.read_bytes()
-            if (run.stdout.strip() != f"level=0 x={x} y={y} direction={direction}" or
-                    len(raster) != 224 * 136 or max(raster) > 15 or
-                    hashlib.sha256(raster).hexdigest() != digest):
-                raise AssertionError(f"F31J extended route step {step} changed")
+        for language in ("en", "ja"):
+            for step, (x, y, direction), digest in later_frames:
+                output = Path(directory) / f"{language}-later-{step}.raw"
+                run = subprocess.run(
+                    [probe, language, data, "--route", str(output), extended_route[:step]],
+                    capture_output=True, text=True, check=True)
+                raster = output.read_bytes()
+                if (run.stdout.strip() != f"level=0 x={x} y={y} direction={direction}" or
+                        len(raster) != 224 * 136 or max(raster) > 15 or
+                        hashlib.sha256(raster).hexdigest() != digest):
+                    raise AssertionError(f"{language} extended route step {step} changed")
         # A separate F31J saved-game Tsugaru route exposes stair and wall
         # views on map 0. Its viewport matches the original new-game map at
         # these poses with the live page-1 palette. These camera overrides
