@@ -10288,6 +10288,36 @@ front/side/back/attack differ by 42,075/2,025/1,999/1,907 RGB pixels;
 restoring the type restores the original frame exactly. The English
 GPU capture was visually inspected. This verifies the isolated viewport
 path, not live encounter behavior or matched emulator parity.
+## CSB Modern Black Flame scale, forks and embers
+
+F31E/J G617 (53×80, indexed FNV-1a `eea21cc4`) and G618
+(64×99, `25dbc333`) both leave seven clear rows under the coals.
+ReDMCSB `DUNGEON.C` G0243:699 gives C11 one square, movement ticks
+255 and GraphicInfo `0x0225`. `DUNVIEW.C` G0219:1638 and
+F0115:5321–5346,5465–5468 select only front, attack and reflection.
+This supersedes the earlier direction changes for this model.
+
+The CSB adapter fits the existing Tripo shell and Bob branches to
+73 and 92 visible rows. The raised tips now stop at 0.99 of the
+ceiling height instead of reaching 1.087. Two left branches open
+during the attack. The shared coals, soot, smoke and tongues use
+the source palette, with a low glow on the hot bands. The exact
+positions of individual sparks and the two dark brown attack pixels
+remain approximate. No shared DM1 model or shader changed.
+
+Strict Bob checks on each fitted pose found 51 watertight parts and
+5,456 triangles. Unlit silhouette overlap at native pixel centers rose
+from 68.6% to 78.5% for G617 and from 72.4% to 75.6% for G618.
+GCC and Clang geometry checks, all 16 F31E/J direction and aspect
+combinations and both editions of the default and software Modern GL
+probe passed. The centered substitution restored the scene exactly.
+
+On MINI map 2, original groups `0x107d`, `0x107e` and `0x1082` gave
+identical adjacent views between editions. From (4,16) facing north
+the four controlled aspect combinations of `0x107e` also matched.
+The separate wall-item rejection at (4,17), a naturally triggered
+attack and matched emulator comparisons remain open.
+
 ## V2.2 original F31 Black Flame in the isolated 3D viewport
 
 ReDMCSB `DUNVIEW.C` G0219:1638 maps type 11 front/attack art to native

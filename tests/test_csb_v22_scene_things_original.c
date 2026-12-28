@@ -559,21 +559,20 @@ static int check_edition(const char *path)
                 golem_aspect != CSB_V22_F31_STONE_GOLEM_ATTACK || mirrored)
                 goto cleanup;
             rock.creature_type = 11;
-            rock.active_aspects[0] = 0;
-            if (!csb_v22_black_flame_aspect_for_group_pc34(
-                    &rock, 0, &flame_aspect, &mirrored) ||
-                flame_aspect != CSB_V22_F31_BLACK_FLAME_FRONT || mirrored)
-                goto cleanup;
-            rock.active_aspects[0] = 0x80u;
-            if (!csb_v22_black_flame_aspect_for_group_pc34(
-                    &rock, 0, &flame_aspect, &mirrored) ||
-                flame_aspect != CSB_V22_F31_BLACK_FLAME_ATTACK || mirrored)
-                goto cleanup;
-            rock.active_aspects[0] = 0x40u;
-            if (!csb_v22_black_flame_aspect_for_group_pc34(
-                    &rock, 0, &flame_aspect, &mirrored) ||
-                flame_aspect != CSB_V22_F31_BLACK_FLAME_FRONT || !mirrored)
-                goto cleanup;
+            /* G0243:719 has only G651 and G652. The mirror bit is
+             * independent of both direction and attack. */
+            for (int direction = 0; direction < 4; ++direction)
+                for (int flags = 0; flags < 4; ++flags) {
+                    rock.active_directions = direction;
+                    rock.active_aspects[0] = flags << 6;
+                    CSB_V22_F31_BlackFlameAspect expected = flags & 2
+                        ? CSB_V22_F31_BLACK_FLAME_ATTACK
+                        : CSB_V22_F31_BLACK_FLAME_FRONT;
+                    if (!csb_v22_black_flame_aspect_for_group_pc34(
+                            &rock, 0, &flame_aspect, &mirrored) ||
+                        flame_aspect != expected || mirrored != (flags & 1))
+                        goto cleanup;
+                }
             rock.creature_type = 13;
             rock.active_aspects[0] = 0;
             rock.active_directions = 3u;

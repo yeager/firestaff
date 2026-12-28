@@ -796,6 +796,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {4, 598, 64, 64, 0, 0, 68}, {4, 599, 64, 64, 2, 1, 72},
         {6, 603, 61, 60, 2, 0, 73}, {6, 604, 60, 60, 2, 1, 71},
         {8, 607, 64, 13, 2, 0, 100}, {8, 608, 64, 93, 2, 1, 55},
+        {11, 617, 53, 80, 2, 0, 77}, {11, 618, 64, 99, 2, 1, 74},
         {13, 623, 64, 96, 2, 0, 57}, {13, 624, 111, 93, 3, 0, 56},
         {13, 625, 64, 96, 0, 0, 63}, {13, 626, 64, 90, 2, 1, 65},
         {14, 630, 64, 56, 2, 1, 70},
@@ -816,7 +817,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
     const float unit = 0.9f / 82.0f;
     int ok = 0, checked = 0;
     uint8_t *atlas = NULL;
-    if (type == 0 || type == 2 || type == 6 || type == 20 || type == 26) {
+    if (type == 0 || type == 2 || type == 6 || type == 11 || type == 20 || type == 26) {
         /* These models use continuous UVs. Recover DAC indices
          * from the generated atlas with a distinct red level per ink. */
         uint8_t palette[16][3] = {{0}};
@@ -833,9 +834,9 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         int delta = poses[pose].delta, count;
         /* G584..587, G624 and G651 span one square. G623 and G625 clear the ceiling. */
         float dy_unit = type == 23 ? 0.99f/97 : type == 13 ? 0.99f/96 :
-                        item == 608 ? 0.99f/height : unit;
+                        type == 11 ? 0.99f/92 : item == 608 ? 0.99f/height : unit;
         float dx_unit = type == 0 || item == 624 || item == 651 ? 0.98f/width :
-                        type == 13 || type == 23 ? dy_unit : unit;
+                        type == 11 || type == 13 || type == 23 ? dy_unit : unit;
         int raw_hits = 0, raw_union = 0, yellow = 0, white = 0;
         unsigned source_colors = 0, mesh_colors = 0;
         int bark = 0, leaves = 0, arms = 0, navy = 0;
@@ -848,7 +849,8 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
             !csb_v22_shared_creature_build(type, delta, attack, vertices, capacity, &count))
             goto done;
         for (int y = 0; y < height; ++y) {
-            float sy = (height - y - 0.5f) * dy_unit;
+            /* G617 and G618 leave seven clear rows below the coals. */
+            float sy = (height - y - 0.5f - (type == 11 ? 7 : 0)) * dy_unit;
             for (int x = 0; x < width; ++x) {
                 float sx = (x + 0.5f - width*0.5f) * dx_unit, nearest = -INFINITY;
                 uint8_t source = indexed[y*width + x], projected = clear;
@@ -943,6 +945,13 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 (item == 663 && (mesh_colors != 0x11 || dark != intersection)) ||
                 (item == 664 && (yellow_hits != 6 || red < 35 || silver < 2)))
                 goto done;
+        } else if (type == 11) {
+            /* The source coals stay red. G618 adds red and brown
+             * above the coal bed. Neither aspect contains yellow. */
+            printf("CSB Black Flame G%d: overlap=%d/%d colors=%04x/%04x black=%d red=%d brown=%d\n",
+                   item, intersection, combined, mesh_colors, source_colors, dark, red, bark);
+            if (mesh_colors != source_colors || dark < (attack ? 1500 : 980) ||
+                red < (attack ? 40 : 9) || bark < (attack ? 50 : 8)) goto done;
         } else if (type == 20) {
             /* The same 9 slot as the Scorpion's gold is blue here.
              * Check the positions of both map colors and bright E.
@@ -994,7 +1003,8 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         ++checked;
     }
     ok = checked == (type == 14 || type == 26 ? 1 : type == 2 ? 3 :
-                     type == 1 || type == 3 || type == 6 || type == 8 || type == 20 ? 2 : 4);
+                     type == 1 || type == 3 || type == 6 || type == 8 ||
+                     type == 11 || type == 20 ? 2 : 4);
 done:
     free(atlas);
     free(vertices);
@@ -5066,12 +5076,12 @@ int main(int argc, char **argv)
                     changes[pose] += memcmp(first + i,
                         pose == 0 ? second + i : saved + i, 3u) != 0;
             }
-            /* DUNGEON.C G0243:675,682,685,691,719,733 and DUNVIEW.C F0115:5321-5331.
-             * C01, C03, C06, C08, C20 and C26 have no side or rear graphics.
+            /* DUNGEON.C G0243:675,682,685,691,699,719,733 and DUNVIEW.C F0115:5321-5331.
+             * C01, C03, C06, C08, C11, C20 and C26 have no side or rear graphics.
              * Direction alone must leave every rendered pixel unchanged. */
             int direction_failed = types[type] == 1 || types[type] == 3 ||
                                    types[type] == 6 || types[type] == 8 ||
-                                   types[type] == 20 || types[type] == 26
+                                   types[type] == 11 || types[type] == 20 || types[type] == 26
                 ? (changes[1] != 0 || changes[2] != 0)
                 : (changes[1] < 100u || changes[2] < 100);
             if (changes[0] < 100 || direction_failed ||
@@ -5144,6 +5154,12 @@ int main(int argc, char **argv)
             fprintf(stderr, "Black Flame source group unavailable\n");
             goto cleanup;
         }
+        if (!check_slot_projection(graphics, graphics_size, 11)) goto cleanup;
+        /* G0243:699 specifies one full-square Black Flame. */
+        const uint8_t old_cells = flame->cells, old_count = record[14];
+        const uint8_t old_aspect = flame->aspect[0];
+        flame->cells = 0xffu;
+        record[14] &= 0x9fu;
         record[4] = 11u; /* Source creature #11 on original C07 pose. */
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -5157,17 +5173,21 @@ int main(int argc, char **argv)
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
-                &viewport_quads)) goto cleanup;
+                &viewport_quads) ||
+            !write_capture(getenv("FIRESTAFF_CSB_V22_FLAME_ATTACK_CAPTURE"), saved))
+            goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             flame_attack_changed += memcmp(saved + i, first + i, 3u) != 0;
-        flame->aspect[0] = 0x40u;
+        flame->aspect[0] = old_aspect | 0x40u;
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             flame_mirror_changed += memcmp(saved + i, first + i, 3u) != 0;
-        flame->aspect[0] = 0;
+        flame->aspect[0] = old_aspect;
+        flame->cells = old_cells;
+        record[14] = old_count;
         record[4] = 7u;
         if (flame_changed < 100u || flame_attack_changed < 100u ||
             flame_mirror_changed < 100u ||

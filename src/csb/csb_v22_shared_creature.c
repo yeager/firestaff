@@ -23,7 +23,7 @@ static const struct {
     {2, 48, {4,14,0,15}}, {3, 61, {9,10,0,8}},
     {4, 64, {0,12,8,11}}, {6, 60, {3,6,6,11}},
     {7, 43, {1,12,0,13}}, {8, 93, {13,15,0,8}},
-    {11, 80, {1,8,0,11}},
+    {11, 80, {0,12,5,8}},
     {13, 96, {6,14,0,4}},
     {14, 49, {1,8,0,11}}, {15, 59, {10,5,0,9}},
     {16, 80, {9,10,0,14}}, {17, 34, {3,5,0,8}},
@@ -481,6 +481,31 @@ static void water_vertex(const DM1ModernCreatureVertex *v, unsigned index,
     }
 }
 
+/* G618 opens the left fork out to columns 2..20 above the coals.
+ * combine_black_flame in import_dm1_tripo_glb.py appends the nine
+ * sheets and hooks from details/11-black-flame.pipe. Lift the two
+ * left branches through the gap. Keep each root anchored and transform
+ * normals by the inverse transpose of the local stretch and shear. */
+static void flame_fork(unsigned index, float *out, float nx, float *ny)
+{
+    float rise, lean, root;
+    if (index >= 1574 && index < 1706) {
+        root = 20;
+        rise = index < 1640 ? 18.0f/53 : 3.0f/43;
+        lean = index < 1640 ? 0 : -8.0f/43;
+    } else if (index >= 2372 && index < 2444) {
+        root = 35;
+        rise = index < 2408 ? 18.0f/37 : 6.0f/27;
+        lean = index < 2408 ? -6.0f/37 : -6.0f/27;
+    } else return;
+    float h = out[1] - root*(0.99f/92);
+    if (h > 0) {
+        out[0] += lean*h;
+        out[1] += rise*h;
+        *ny = (*ny - lean*nx)/(1 + rise);
+    }
+}
+
 int csb_v22_shared_creature_build(int type, int delta, int attack,
                                   float *vertices, size_t capacity,
                                   int *vertex_count)
@@ -533,9 +558,9 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     /* DUNVIEW.C G0219:1633, F0115:5321-5346 and DUNGEON.C G0243:685.
      * Screamer has no side or rear view, including during attacks. */
     if (type == 6) delta = 2;
-    /* G0243:719 (0x0225) selects G651 or G652 for every
-     * direction. The viewport applies the separate reflection bit. */
-    if (type == 20) delta = 2;
+    /* G0243:699,719 (0x0225) select only G617/618 or G651/652.
+     * The viewport applies the separate reflection bit. */
+    if (type == 11 || type == 20) delta = 2;
     /* G0243:733 gives C26 GraphicInfo 0. F0115:5321-5346
      * selects G670 in every direction, including on attack. */
     if (type == 26) { delta = 2; attack = 0; }
@@ -557,6 +582,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         if (mesh->vertexCount != 2860) { free(mesh); return 0; }
         scorpion_pose(mesh, delta, attack);
     }
+    if (type == 11 && mesh->vertexCount != 2804) { free(mesh); return 0; }
     if (type == 20 && mesh->vertexCount != 2809) { free(mesh); return 0; }
     if (type == 26 && mesh->vertexCount != 3931) { free(mesh); return 0; }
     if (type == 6) screamer_pose(mesh);
@@ -588,11 +614,11 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     /* ReDMCSB DUNVIEW.C G0219:1641, F0115:5319-5394. F31E/J
      * G627..629 are 49 px high. G630 reaches 56 with raised sparks.
      * The shared builder normalizes each pose independently. */
-    float rise = type == 11 ? (attack ? 99.0f/80.0f : 1.0f) :
+    float rise = type == 11 ? (attack ? 1.0f : 73.0f/92.0f) :
                        type == 14 && attack ? 56.0f/49.0f :
                        type == 20 ? (attack ? 1.0f : 26.0f/80.0f) : 1.0f;
     float stretch = 1, centre = 0, lift = 0;
-    if (giggler || type == 6 || type == 13 || type == 20 || type == 23) {
+    if (giggler || type == 6 || type == 11 || type == 13 || type == 20 || type == 23) {
         /* F31E/J G603/604 keep their normal scale. Leave 0.01 at the
          * ceiling for taller actors. G623..626 leave 9/5/0/5 rows of
          * shadow below the body and G624 spans a full square.
@@ -607,6 +633,11 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
             width = (delta == 3 ? 47 : 42)*(0.9f/82);
         } else if (type == 6) {
             width = (attack ? 60 : 61)*(0.9f/82);
+        } else if (type == 11) {
+            /* The last seven rows of G617 and G618 are clear. Keep
+             * the coals on the ground and the tips below the ceiling. */
+            scale = 0.99f/1.8f;
+            width = (attack ? 64 : 53)*(0.99f/92);
         } else if (type == 20) {
             /* The shared builder normalizes each pose by height.
              * G651 spans 95 pixels, G652 spans 85. Constrain the
@@ -758,6 +789,17 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
             nx = -nx;
         }
         if (giggler) giggler_fit(delta, out, &nx, &ny);
+        if (type == 11) {
+            /* The shared shell, coals, tongues and smoke interpolate
+             * across the heat ramp. Offset the bands along each curl. */
+            static const float heat[] = {0.06f,0.96f,0.89f,0.45f};
+            out[2] *= stretch;
+            nz /= stretch;
+            if (attack) flame_fork(index, out, nx, &ny);
+            float bend = sinf(27*v->x + 12*v->z + 11*v->y);
+            out[3] = heat[material] + 0.035f*bend;
+            out[4] = (attack + 0.05f + 0.9f*v->y/1.8f + 0.04f*bend)*0.5f;
+        }
         if (type == 20) {
             /* Preserve the shallow fan and round column in depth. */
             out[2] *= stretch;
@@ -849,6 +891,22 @@ static float slime_field(float u, float v, int period)
     float bottom = slime_noise(ix, iy+1, period)*(1-a) +
                    slime_noise(ix+1, iy+1, period)*a;
     return top*(1-b) + bottom*b;
+}
+
+/* G617 has red only at its foot. G618 adds red inside the upper
+ * forks and two dark brown pixels at the red to brown transition.
+ * Sample the two poses in separate halves of the heat ramp. */
+static uint8_t flame_ink(float heat, float v)
+{
+    int attack = v >= 0.5f;
+    float y = (2*v - attack - 0.05f)/0.9f;
+    if (y < 0.16f) return heat > 0.77f ? 8 : 0;
+    if (y > 0.90f && !attack) return 0;
+    if (heat < (attack ? 0.24f : 0.28f)) return 0;
+    if (attack && y > 0.58f && heat > 0.59f && heat < 0.60f) return 3;
+    if (attack && y > 0.42f && heat > 0.60f) return 8;
+    if (heat > (attack ? 0.39f : 0.76f)) return 5;
+    return 12;
 }
 
 /* Use the two currents of dm1_modern_scene.c water_detail for both
@@ -1273,7 +1331,7 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
         float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
         float shade;
         if (type == 0 || type == 1 || type == 2 || type == 3 || type == 4 || type == 6 || type == 8 ||
-            type == 13 || type == 16 || type == 17 || type == 20 || type == 22 || type == 23 || type == 26 ||
+            type == 11 || type == 13 || type == 16 || type == 17 || type == 20 || type == 22 || type == 23 || type == 26 ||
             (type == 14 && material == 0)) {
             /* C03, C13, C16, C22 and C23 need two extra rows.
              * C01, C04, C08 and C17 use one extra row each. */
@@ -1290,6 +1348,7 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
             int color = type == 0 ? scorpion_ink(material, u, v)
                       : type == 2 ? giggler_ink(x, y)
                       : type == 6 ? screamer_ink(material, u, v)
+                      : type == 11 ? flame_ink(x/575.0f, v)
                       : type == 20 ? water_ink(material, u, v)
                       : type == 26 ? grey_lord_ink(row*4 + material, u, v)
                       : type == 14 ? vexirk_tie((x - 1.0f) / 141.0f,
