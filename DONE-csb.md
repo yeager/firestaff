@@ -19317,3 +19317,18 @@ the near model and all four flight directions rendered.
 
 These controlled checks do not establish natural throw timing or exact
 projectile pixel parity.
+
+## CSB F0338 torch redraw ownership
+
+PANEL.C F0338:434-476 calls F0296 after a torch charge changes.
+CHAMDRAW.C F0296:1230-1248 excludes the selected inventory from the
+status-box pass and marks its viewport when its icon changes. It returns
+without drawing when a candidate is present and no inventory is selected.
+The CSB runtime now publishes the corresponding viewport or status flags
+for a changed hand icon, retaining the action-icon update.
+
+A focused original F31E MINI.DAT weapon record with controlled charge
+and champion ownership checks selected, other, candidate-only and
+unchanged-icon cases. The previous runtime fails the selected case.
+The test verifies redraw flags and charge changes, not final raster
+pixels or natural torch decay timing.

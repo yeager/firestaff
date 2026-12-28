@@ -4153,10 +4153,19 @@ static void csb_v1_runtime_f0338_decrease_torches(CSB_V1_RuntimeProfile *profile
              * F0033 before redrawing. Charge changes within the same
              * torch icon tier do not change the hand display. */
             if (csb_v1_runtime_object_icon_index(profile, thing) != icon) {
-                profile->party_state.Champions[champion_index].Attributes |=
-                    CSB_V1_CHAMPION_ATTRIBUTE_STATUS_BOX;
+                CSB_V1_Champion *champion = &profile->party_state.Champions[champion_index];
+                int inventory = profile->csbwin_inventory_champion_ordinal;
+                /* CHAMDRAW.C F0296:1230-1248 skips G0423 in the
+                 * status-box pass and redraws its viewport instead.
+                 * It returns altogether for a candidate without inventory. */
+                if (!inventory && profile->candidate_champion_ordinal) continue;
+                if (inventory == champion_index + 1) {
+                    champion->Attributes |= 0x4000u; /* MASK0x4000_VIEWPORT */
+                } else {
+                    champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATUS_BOX;
+                }
                 if (slot == CSB_V1_SLOT_ACTION_HAND)
-                    profile->party_state.Champions[champion_index].Attributes |= 0x8000u;
+                    champion->Attributes |= 0x8000u;
             }
         }
     }
