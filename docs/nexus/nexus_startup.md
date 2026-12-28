@@ -6432,3 +6432,8 @@ returns zero when its service flag is clear. The session handles the
 VRAM clear and TITL palette operation internally and rejects external
 services it cannot execute. Retail bootstrap tests cover the first frame
 and the timing threshold through this entry point.
+
+While state one remains above the source zoom gate, a frame with no service
+calls updates the timer in place. The scene and cached presentation stay
+valid. Frames that need a service or enter the zoom path use the full
+transactional dispatcher.

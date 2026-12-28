@@ -1108,6 +1108,9 @@ int main(int argc, char **argv)
                 if (!installed) fprintf(stderr, "Source bootstrap state zero failed\n");
                 if (installed) {
                     int16_t word = 0;
+                    int triggered = -1;
+                    const uint8_t *ram = source_title.scene_binding->scene->work_ram_high;
+                    uint8_t elapsed = ram[0x82d5b];
                     /* The first retail pose is outside the zoom threshold.
                      * Advancing the camera in work RAM is still a separate boundary. */
                     installed = nexus_v1_title_zoom_camera_word_from_work_ram(
@@ -1115,7 +1118,13 @@ int main(int argc, char **argv)
                         word == 39 &&
                         nexus_v1_title_session_step_frame_from_work_ram(&source_title,
                             &initial, 1, 0, 0, 0, NULL, NULL, &frame_result) &&
-                        frame_result.source_state == 1 && !frame_result.processed;
+                        frame_result.source_state == 1 && !frame_result.processed &&
+                        nexus_v1_title_session_step_outer_idle_frame(&source_title,
+                            &initial, 1, 0, 0, &triggered, &frame_result) &&
+                        triggered == 0 && frame_result.source_state == 1 &&
+                        !frame_result.processed &&
+                        source_title.scene_binding->scene->work_ram_high[0x82d5b] ==
+                            (uint8_t)(elapsed + 1U);
                 }
                 if (installed) {
                     /* Controlled northward steps exercise the real level and

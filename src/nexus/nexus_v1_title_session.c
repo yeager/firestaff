@@ -1525,6 +1525,25 @@ int nexus_v1_title_session_step_outer_frame(Nexus_TitleScreen *title,
     if (!title || !(session = title->owned_scene_session) ||
         title->scene_binding != &session->host || !session->ram || !state ||
         !triggered || !result) return 0;
+    /* Before the zoom gate opens, state one performs no writes. A prefix
+     * without service calls only changes the timer, so the existing scene
+     * and its presentation remain valid without rebinding or rendering. */
+    if (title_session_read_long(session->ram + 0x82d18) == 1) {
+        int16_t camera_word;
+        Nexus_V1_TitleFrameResult quiet = {0};
+        int quiet_trigger;
+        quiet.source_state = 1;
+        if (!title_session_outer_handoff(session->ram, &quiet) &&
+            nexus_v1_title_zoom_camera_word_from_work_ram(session->ram, 0x100000u,
+                &camera_word) && camera_word > 36 &&
+            nexus_v1_title_outer_prelude_apply(session->host.dm, session->host.dm_size,
+                session->ram, 0x100000u, 1, ticks, probe_result, NULL, NULL,
+                &quiet_trigger)) {
+            *triggered = quiet_trigger;
+            *result = quiet;
+            return 1;
+        }
+    }
     saved = malloc(sizeof(*saved));
     staged = malloc(0x100000u);
     if (!saved || !staged) {
