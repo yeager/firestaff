@@ -19169,3 +19169,9 @@ against the F31J RAM words at 0x904E6. Native re-exports matched all
 re-export also matched its 30 recorded poses. These checks establish
 fixed-pose raster parity under the captured lighting, not movement
 timing or Modern shading parity. Captures and RAM remain private.
+
+The registered new-game viewport regression now runs separately for
+F31E and F31J. A fresh Japanese Tsugaru capture verified all four
+directions at (9,0), using the Japanese RAM offset and control layout.
+Both editions produce the same four indexed raster digests. Both
+original-media CTest cases passed, including output protection.

@@ -66820,15 +66820,24 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_user_save_corpu
     if(NOT MSVC)
         target_compile_options(csb_fmtowns_save_viewport PRIVATE -Wall -Wextra)
     endif()
-    add_test(NAME csb_fmtowns_new_game_viewport_real
-        COMMAND ${Python3_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_fmtowns_new_game_viewport.py
-            $<TARGET_FILE:csb_fmtowns_save_viewport> ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(csb_fmtowns_new_game_viewport_real PROPERTIES
-        SKIP_RETURN_CODE 77
-        LABELS "csb;fmtowns;english;viewport;real-media;skip-safe"
-        ENVIRONMENT
-            "FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip;FIRESTAFF_AUDIO_ENABLE_SDL=0")
+    foreach(_edition IN ITEMS en ja)
+        if(_edition STREQUAL "en")
+            set(_test_name csb_fmtowns_new_game_viewport_real)
+            set(_language_label english)
+        else()
+            set(_test_name csb_fmtowns_new_game_viewport_ja_real)
+            set(_language_label japanese)
+        endif()
+        add_test(NAME ${_test_name}
+            COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_fmtowns_new_game_viewport.py
+                $<TARGET_FILE:csb_fmtowns_save_viewport> ${CMAKE_CURRENT_BINARY_DIR} ${_edition})
+        set_tests_properties(${_test_name} PROPERTIES
+            SKIP_RETURN_CODE 77
+            LABELS "csb;fmtowns;${_language_label};viewport;real-media;skip-safe"
+            ENVIRONMENT
+                "FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip;FIRESTAFF_AUDIO_ENABLE_SDL=0")
+    endforeach()
     add_test(NAME csb_fmtowns_walk_viewport_real
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_fmtowns_walk_viewport.py
