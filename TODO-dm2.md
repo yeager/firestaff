@@ -1,14 +1,14 @@
 ## DM2 Modern door composition
 
-The world-leaf adapter and depth-tested GPU panel pass cover provisional
-horizontal splits and vertical lifts. Integrate them with the live compositor
-after verifying source-image reprojection and door dimensions against matched
-DOS poses. Physical frames and continuous motion remain open.
+The opt-in world-leaf path binds full source images to depth-tested door
+geometry for horizontal splits and vertical lifts. Verify reprojection and
+door dimensions against matched DOS poses. Physical frames, continuous
+motion and noncentral door coverage remain open.
 
 The experimental GPU preview supports source-bound doors and creatures
 together in eligible indoor frames. Partial and closed panels have an optional
 beveled PBR volume using the source projection and visibility mask. Continue with
-world-space door placement, physical frames, source-depth composition for
+physical frames, source-depth composition for
 other overlays, and continuous opening-motion verification. Validate against matched DOS executable captures before
 claiming visual parity. Greatstone's DM2 gallery is a visual reference only.
 Keep game assets sourced from the installed original media.
@@ -6096,3 +6096,65 @@ Verify natural encounters with equipped heroes and matched DOS frames,
 including wake presentation and poison timing.
 
 Verify natural DOS poison acquisition and timing, including recruitment and simultaneous wound timers. Audit remaining timer producers that still assign slot zero.
+
+## Remaining CONSUME and door ordering coverage
+
+Bind remaining potion effects and their timer/status owners. Kinds 0–3,
+5, 7, 8 and 9 now have bounded PC hand transactions. Kind 8 now clears injury bits with the DOS random stream in the bounded
+PC hand transaction. Verify natural hand selection, injury recovery,
+open-chest weight accounting and command timing against the DOS executable.
+
+Extend door/object ordering to proven same-pass source masks and
+standalone missile, stair and teleporter passes. Compare matched DOS
+poses with overlapping doors and objects. The strictly nearer object
+replay test does not establish full viewport parity.
+
+Run a clean full-tree DOS M11 regression and verify unavailable platform
+media and poisoned-status overlap when suitable fixtures are present.
+
+## Remaining EQUIP coverage
+
+Bind deferred light ownership for light-bearing equipment and verify
+natural empty-hand menu selection in an original DOS session. The
+bounded EQUIP path rejects occupied destinations and unsupported light
+effects.
+
+Verify self-enchantment hand selection in a natural DOS session and
+source-slot reuse in a focused fixture. Seeded menu and queue-exhaustion
+rollback checks now pass.
+
+Verify CREATE_CLOUD in a naturally encountered DOS hand slot. The
+seeded retail menu and queue-full rollback are covered.
+
+Verify HERO_ACT selection during natural play and source behavior
+outside the bounded delay range. Seeded retail menus and mana
+boundaries are covered.
+
+## Remaining LOAD_GDAT_INTERFACE ownership
+
+Verify interface transitions on actuator-bearing squares and resumed
+mutable-map ownership. Subtype-15 flag clearing and subtype-16 plain-floor
+cross-map movement are covered by seeded DOS tests. Verify a naturally
+encountered interface command in DOS play.
+
+## Remaining SET_MINION_DESTINATION verification
+
+Verify the command through naturally encountered map items and compare
+live map selection with the reference. The seeded DOS test covers
+bounded destination updates and rejection.
+
+Verify action 39 light XP through an authentic hand row and exercise
+these skill awards during natural play. Seeded tests do not establish
+all retail command rows or saved-map dynamic lighting.
+
+Verify same-pass door occlusion in matched authentic DOS poses. Complete
+side-cell post-leaf frame masks and missile-only slot ordering. The
+focused synthetic pixel test does not establish full visual parity.
+
+## Modern lighting and camera
+
+DM2 Modern still uses the fallback presentation. Integrate the lighting,
+PBR, planar water, atmospheric depth and camera focus paths only after
+source-owned scene geometry is available. The experimental GPU preview
+does not establish playable Modern coverage. See
+[Modern lighting](docs/design/MODERN_3D_LIGHTING.md).

@@ -1040,10 +1040,10 @@ set_tests_properties(nexus_v1_title_initial_angle_real PROPERTIES
     SKIP_RETURN_CODE 77 LABELS "nexus;title;real-data")
 
 add_executable(test_nexus_v1_title_entry_state_real
-    tests/test_nexus_v1_title_entry_state_real.c
-    src/nexus/nexus_v1_title_initial_angle.c)
+    tests/test_nexus_v1_title_entry_state_real.c)
 target_include_directories(test_nexus_v1_title_entry_state_real PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_nexus_v1_title_entry_state_real PRIVATE firestaff_nexus)
 add_test(NAME nexus_v1_title_entry_state_real COMMAND test_nexus_v1_title_entry_state_real)
 set_tests_properties(nexus_v1_title_entry_state_real PROPERTIES
     SKIP_RETURN_CODE 77 LABELS "nexus;title;real-data")
@@ -7897,6 +7897,7 @@ list(REMOVE_ITEM M10_SOURCES
 
 add_library(firestaff_m10 STATIC
     ${M10_SOURCES}
+    src/csb/csb_v22_floor_ornament_ordinal.c
     src/csb/csb_v1_amiga_spell_table.c
     src/shared/firestaff_ftl_decode.c
     src/shared/firestaff_ftl_container.c
@@ -8944,6 +8945,9 @@ if(DM2_SOURCES)
     # private copy of the runtime solely for that test with its fixture API.
     add_library(firestaff_dm2_runtime_weather_fixture OBJECT
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
+        src/dm2/dm2_v1_potion_ability_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -9271,6 +9275,7 @@ list(REMOVE_ITEM DM2_V2_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_creature.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_live_creatures.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_live_doors.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_live_door_leaf_material.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_frame_owner.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_door_material.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_rgba_material.c"
@@ -9312,6 +9317,7 @@ if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
         src/dm2/dm2_v2_gpu_creature.c
         src/dm2/dm2_v2_gpu_live_creatures.c
         src/dm2/dm2_v2_gpu_live_doors.c
+        src/dm2/dm2_v2_live_door_leaf_material.c
         src/dm2/dm2_v2_gpu_frame_owner.c
         src/dm2/dm2_v2_gpu_door_material.c
         src/dm2/dm2_v2_gpu_rgba_material.c
@@ -9321,6 +9327,14 @@ if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
     target_include_directories(firestaff_dm2_v2_gpu_scene PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_link_libraries(firestaff_dm2_v2_gpu_scene PUBLIC SDL3::SDL3
         PRIVATE firestaff_dm2_v2)
+    add_executable(test_dm2_v2_live_door_leaf_material
+        tests/test_dm2_v2_live_door_leaf_material.c
+        src/dm2/dm2_v2_live_door_leaf_material.c
+        src/dm2/dm2_v2_door_material_rgba.c)
+    target_include_directories(test_dm2_v2_live_door_leaf_material PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME dm2_v2_live_door_leaf_material
+        COMMAND test_dm2_v2_live_door_leaf_material)
     if(NOT MSVC)
         target_compile_options(firestaff_dm2_v2_gpu_scene PRIVATE -Wall -Wextra -Werror)
     endif()
@@ -9380,6 +9394,18 @@ if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
             DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_door_panel.frag.glsl")
         add_custom_target(dm2_v2_door_panel_shaders
             DEPENDS "${DM2_DOOR_VERT_SPV}" "${DM2_DOOR_FRAG_SPV}")
+        set(DM2_DOOR_EMBEDDED_H
+            "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_door_panel_embedded.h")
+        add_custom_command(OUTPUT "${DM2_DOOR_EMBEDDED_H}"
+            COMMAND "${Python3_EXECUTABLE}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_dm2_scene_spirv.py"
+                    "${DM2_DOOR_EMBEDDED_H}"
+                    "${DM2_DOOR_VERT_SPV}" "${DM2_DOOR_FRAG_SPV}"
+                    dm2_v2_door_panel
+            DEPENDS "${DM2_DOOR_VERT_SPV}" "${DM2_DOOR_FRAG_SPV}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_dm2_scene_spirv.py")
+        add_custom_target(dm2_v2_door_panel_embedded
+            DEPENDS "${DM2_DOOR_EMBEDDED_H}")
         set(DM2_WALL_VERT_SPV "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_wall_panel.vert.spv")
         set(DM2_WALL_FRAG_SPV "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_wall_panel.frag.spv")
         add_custom_command(OUTPUT "${DM2_WALL_VERT_SPV}"
@@ -10759,6 +10785,9 @@ endif()
 if(TARGET dm2_v2_wall_panel_embedded)
     add_dependencies(firestaff_m11 dm2_v2_wall_panel_embedded)
 endif()
+if(TARGET dm2_v2_door_panel_embedded)
+    add_dependencies(firestaff_m11 dm2_v2_door_panel_embedded)
+endif()
 if(NOT MSVC)
     target_compile_options(firestaff_m11 PRIVATE -Wall -Wextra -O2)
     # GCC 15.2 can ICE in tree-ccp while compiling the large M11 dispatcher
@@ -11618,6 +11647,9 @@ add_executable(firestaff_dm2_v2_phase3_hud_overlay_probe
     src/dm2/dm2_v2_outdoor_enhanced.c
     src/dm2/dm2_v2_smooth_movement.c
     src/dm2/dm2_v1_runtime.c
+    src/dm2/dm2_v1_party_floor_sensor.c
+    src/dm2/dm2_v1_potion_stamina_pc34.c
+    src/dm2/dm2_v1_potion_ability_pc34.c
     src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -11698,6 +11730,9 @@ add_executable(firestaff_dm2_v2_hud_runtime_probe
     src/dm2/dm2_v2_interaction_feedback.c
     src/dm2/dm2_v2_phase_gate.c
     src/dm2/dm2_v1_runtime.c
+    src/dm2/dm2_v1_party_floor_sensor.c
+    src/dm2/dm2_v1_potion_stamina_pc34.c
+    src/dm2/dm2_v1_potion_ability_pc34.c
     src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -11776,6 +11811,9 @@ add_executable(firestaff_dm2_v2_touch_runtime_probe
     src/dm2/dm2_v2_touch_controller_affordance.c
     src/dm2/dm2_v2_phase_gate.c
     src/dm2/dm2_v1_runtime.c
+    src/dm2/dm2_v1_party_floor_sensor.c
+    src/dm2/dm2_v1_potion_stamina_pc34.c
+    src/dm2/dm2_v1_potion_ability_pc34.c
     src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -11854,6 +11892,9 @@ add_executable(firestaff_dm2_v2_lighting_runtime_probe
     src/dm2/dm2_v2_outdoor_enhanced.c
     src/dm2/dm2_v2_phase_gate.c
     src/dm2/dm2_v1_runtime.c
+    src/dm2/dm2_v1_party_floor_sensor.c
+    src/dm2/dm2_v1_potion_stamina_pc34.c
+    src/dm2/dm2_v1_potion_ability_pc34.c
     src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -12049,6 +12090,9 @@ add_executable(firestaff_dm2_v2_m11_game_loop_wireup_probe
     src/dm2/dm2_v2_smooth_movement.c
     src/dm2/dm2_v2_runtime.c
     src/dm2/dm2_v1_runtime.c
+    src/dm2/dm2_v1_party_floor_sensor.c
+    src/dm2/dm2_v1_potion_stamina_pc34.c
+    src/dm2/dm2_v1_potion_ability_pc34.c
     src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -12134,6 +12178,9 @@ add_executable(firestaff_dm2_v2_verification_suite_probe
     src/dm2/dm2_v2_lighting_runtime.c
     src/dm2/dm2_v2_runtime.c
     src/dm2/dm2_v1_runtime.c
+    src/dm2/dm2_v1_party_floor_sensor.c
+    src/dm2/dm2_v1_potion_stamina_pc34.c
+    src/dm2/dm2_v1_potion_ability_pc34.c
     src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -12214,6 +12261,9 @@ add_executable(firestaff_dm2_v2_smooth_movement_probe
     src/dm2/dm2_v2_hud_overlay.c
     src/dm2/dm2_v2_interaction_feedback.c
     src/dm2/dm2_v1_runtime.c
+    src/dm2/dm2_v1_party_floor_sensor.c
+    src/dm2/dm2_v1_potion_stamina_pc34.c
+    src/dm2/dm2_v1_potion_ability_pc34.c
     src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -12978,6 +13028,9 @@ add_executable(firestaff_dm2_v22_viewport_swap_wireup_probe
     src/dm2/dm2_v2_hud_overlay.c
     src/dm2/dm2_v2_interaction_feedback.c
     src/dm2/dm2_v1_runtime.c
+    src/dm2/dm2_v1_party_floor_sensor.c
+    src/dm2/dm2_v1_potion_stamina_pc34.c
+    src/dm2/dm2_v1_potion_ability_pc34.c
     src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -15931,6 +15984,8 @@ if(BUILD_TESTING)
     target_link_libraries(test_m11_dm1_modern_progressive_real PRIVATE firestaff_m11)
     add_test(NAME m11_dm1_modern_progressive_real
         COMMAND test_m11_dm1_modern_progressive_real)
+    add_test(NAME m11_dm1_modern_display_scales
+        COMMAND test_m11_dm1_modern_progressive_real --display-scales)
     set_tests_properties(m11_dm1_modern_progressive_real PROPERTIES
         SKIP_RETURN_CODE 77 TIMEOUT 120
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=offscreen"
@@ -22771,6 +22826,12 @@ if(BUILD_TESTING)
         ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
         LABELS "dm2;dos;hud;poison;resume;real-media;in-memory;skip-safe"
     )
+    add_test(NAME dm2_v1_dos_new_game_light_timer_real_media
+        COMMAND test_dm2_v1_dos_m11_new_game_real_media --new-game-light-timer-only)
+    set_tests_properties(dm2_v1_dos_new_game_light_timer_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;lighting;real-media;in-memory;skip-safe")
     add_test(NAME dm2_v1_dos_fr_new_game_input_real_media
         COMMAND test_dm2_v1_dos_m11_new_game_real_media --new-game-input-only)
     set_tests_properties(dm2_v1_dos_fr_new_game_input_real_media PROPERTIES
@@ -23032,6 +23093,245 @@ endif()
     endif()
     add_test(NAME dm2_v1_weather_runtime_slot_gate
              COMMAND test_dm2_v1_weather_runtime_slot_gate)
+
+    add_executable(test_dm2_v1_sleep_pending_push_pull_real_media
+        tests/test_dm2_v1_dos_m11_new_game_real_media.c
+        $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>)
+    target_include_directories(test_dm2_v1_sleep_pending_push_pull_real_media PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_compile_definitions(test_dm2_v1_sleep_pending_push_pull_real_media PRIVATE
+        FIRESTAFF_DM2_RUNTIME_TESTING=1)
+    target_link_libraries(test_dm2_v1_sleep_pending_push_pull_real_media PRIVATE
+        firestaff_m11 firestaff_m12 firestaff_m10)
+    add_test(NAME dm2_v1_sleep_pending_push_pull_real_media
+        COMMAND test_dm2_v1_sleep_pending_push_pull_real_media
+            --new-game-sleep-pending-push-pull-only)
+    set_tests_properties(dm2_v1_sleep_pending_push_pull_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;push-pull;real-media;seeded")
+
+    add_executable(test_dm2_v1_dos_engage_step_real_media
+        tests/test_dm2_v1_dos_engage_step_real_media.c)
+    target_include_directories(test_dm2_v1_dos_engage_step_real_media PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm2_v1_dos_engage_step_real_media PRIVATE
+        firestaff_dm2 firestaff_m10 m)
+    add_test(NAME dm2_v1_dos_engage_step_real_media
+        COMMAND test_dm2_v1_dos_engage_step_real_media)
+    set_tests_properties(dm2_v1_dos_engage_step_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE3_BAK=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave3.bak"
+        LABELS "dm2;dos;engage;real-media;seeded")
+
+    add_executable(test_dm2_v1_dos_engage_confuse_real_media
+        tests/test_dm2_v1_dos_engage_confuse_real_media.c)
+    target_include_directories(test_dm2_v1_dos_engage_confuse_real_media PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm2_v1_dos_engage_confuse_real_media PRIVATE
+        firestaff_dm2 firestaff_m10 m)
+    add_test(NAME dm2_v1_dos_engage_confuse_real_media
+        COMMAND test_dm2_v1_dos_engage_confuse_real_media)
+    set_tests_properties(dm2_v1_dos_engage_confuse_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE3_BAK=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave3.bak"
+        LABELS "dm2;dos;engage;real-media;seeded")
+
+    add_executable(test_dm2_v1_door_wall_replay_pixels
+        tests/test_dm2_v1_door_wall_replay_pixels.c)
+    target_include_directories(test_dm2_v1_door_wall_replay_pixels PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm2_v1_door_wall_replay_pixels PRIVATE
+        firestaff_dm2 firestaff_m10 m)
+    if(MSVC)
+        target_compile_options(test_dm2_v1_door_wall_replay_pixels PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_dm2_v1_door_wall_replay_pixels PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME dm2_v1_door_wall_replay_pixels
+        COMMAND test_dm2_v1_door_wall_replay_pixels)
+
+    add_executable(test_dm2_v1_missile_replay_real_media
+        tests/test_dm2_v1_missile_replay_real_media.c)
+    target_include_directories(test_dm2_v1_missile_replay_real_media PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm2_v1_missile_replay_real_media PRIVATE
+        firestaff_dm2 firestaff_m10 m)
+    add_test(NAME dm2_v1_missile_replay_real_media
+        COMMAND test_dm2_v1_missile_replay_real_media)
+    set_tests_properties(dm2_v1_missile_replay_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;viewport;real-media;seeded")
+
+    add_executable(test_dm2_v1_dos_engage_mana_gain_real_media
+        tests/test_dm2_v1_dos_engage_mana_gain_real_media.c)
+    target_include_directories(test_dm2_v1_dos_engage_mana_gain_real_media PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm2_v1_dos_engage_mana_gain_real_media PRIVATE
+        firestaff_dm2 firestaff_m10 m)
+    add_test(NAME dm2_v1_dos_engage_mana_gain_real_media
+        COMMAND test_dm2_v1_dos_engage_mana_gain_real_media)
+    set_tests_properties(dm2_v1_dos_engage_mana_gain_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
+        LABELS "dm2;dos;engage;real-media;seeded")
+
+    add_executable(test_dm2_v1_dos_consume_hand_real_media
+        tests/test_dm2_v1_dos_consume_hand_real_media.c
+        $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>)
+    target_include_directories(test_dm2_v1_dos_consume_hand_real_media PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_compile_definitions(test_dm2_v1_dos_consume_hand_real_media PRIVATE
+        FIRESTAFF_DM2_RUNTIME_TESTING=1)
+    target_link_libraries(test_dm2_v1_dos_consume_hand_real_media PRIVATE
+        firestaff_dm2 firestaff_m10 m)
+    add_test(NAME dm2_v1_dos_consume_hand_real_media
+        COMMAND test_dm2_v1_dos_consume_hand_real_media)
+    set_tests_properties(dm2_v1_dos_consume_hand_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE3_BAK=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave3.bak"
+        LABELS "dm2;dos;engage;real-media;seeded")
+
+    add_executable(test_dm2_v1_dos_engage_interface_real_media
+        tests/test_dm2_v1_dos_engage_interface_real_media.c
+        $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>)
+    target_include_directories(test_dm2_v1_dos_engage_interface_real_media PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_compile_definitions(test_dm2_v1_dos_engage_interface_real_media PRIVATE
+        FIRESTAFF_DM2_RUNTIME_TESTING=1)
+    target_link_libraries(test_dm2_v1_dos_engage_interface_real_media PRIVATE
+        firestaff_dm2 firestaff_m10 m)
+    add_test(NAME dm2_v1_dos_engage_interface_real_media
+        COMMAND test_dm2_v1_dos_engage_interface_real_media)
+    set_tests_properties(dm2_v1_dos_engage_interface_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;engage;real-media;seeded")
+    add_test(NAME dm2_v1_dos_interface_cross_map_real_media
+        COMMAND test_dm2_v1_dos_engage_interface_real_media cross-map)
+    set_tests_properties(dm2_v1_dos_interface_cross_map_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;engage;real-media;seeded")
+    add_test(NAME dm2_v1_dos_interface_blocked_real_media
+        COMMAND test_dm2_v1_dos_engage_interface_real_media blocked)
+    set_tests_properties(dm2_v1_dos_interface_blocked_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;engage;real-media;seeded")
+
+    add_executable(test_dm2_v1_dos_interface_clear_targets_real_media
+        tests/test_dm2_v1_dos_interface_clear_targets_real_media.c
+        $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>)
+    target_include_directories(test_dm2_v1_dos_interface_clear_targets_real_media PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_compile_definitions(test_dm2_v1_dos_interface_clear_targets_real_media PRIVATE
+        FIRESTAFF_DM2_RUNTIME_TESTING=1)
+    target_link_libraries(test_dm2_v1_dos_interface_clear_targets_real_media PRIVATE
+        firestaff_dm2 firestaff_m10 m)
+    add_test(NAME dm2_v1_dos_interface_clear_targets_real_media
+        COMMAND test_dm2_v1_dos_interface_clear_targets_real_media)
+    set_tests_properties(dm2_v1_dos_interface_clear_targets_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;engage;real-media;seeded")
+
+    add_executable(test_dm2_v1_dos_engage_minion_dest_real_media
+        tests/test_dm2_v1_dos_engage_minion_dest_real_media.c
+        $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>)
+    target_include_directories(test_dm2_v1_dos_engage_minion_dest_real_media PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_compile_definitions(test_dm2_v1_dos_engage_minion_dest_real_media PRIVATE
+        FIRESTAFF_DM2_RUNTIME_TESTING=1)
+    target_link_libraries(test_dm2_v1_dos_engage_minion_dest_real_media PRIVATE
+        firestaff_dm2 firestaff_m10 m)
+    add_test(NAME dm2_v1_dos_engage_minion_dest_real_media
+        COMMAND test_dm2_v1_dos_engage_minion_dest_real_media)
+    set_tests_properties(dm2_v1_dos_engage_minion_dest_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;engage;real-media;seeded")
+
+    add_executable(test_dm2_v1_dos_engage_hero_act_real_media
+        tests/test_dm2_v1_dos_engage_hero_act_real_media.c
+        $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>)
+    target_include_directories(test_dm2_v1_dos_engage_hero_act_real_media PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_compile_definitions(test_dm2_v1_dos_engage_hero_act_real_media PRIVATE
+        FIRESTAFF_DM2_RUNTIME_TESTING=1)
+    target_link_libraries(test_dm2_v1_dos_engage_hero_act_real_media PRIVATE
+        firestaff_dm2 firestaff_m10 m)
+    add_test(NAME dm2_v1_dos_engage_hero_act_real_media
+        COMMAND test_dm2_v1_dos_engage_hero_act_real_media)
+    set_tests_properties(dm2_v1_dos_engage_hero_act_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
+        LABELS "dm2;dos;engage;real-media;seeded")
+
+    add_executable(test_dm2_v1_dos_engage_cloud_real_media
+        tests/test_dm2_v1_dos_engage_cloud_real_media.c
+        $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>)
+    target_include_directories(test_dm2_v1_dos_engage_cloud_real_media PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_compile_definitions(test_dm2_v1_dos_engage_cloud_real_media PRIVATE
+        FIRESTAFF_DM2_RUNTIME_TESTING=1)
+    target_link_libraries(test_dm2_v1_dos_engage_cloud_real_media PRIVATE
+        firestaff_dm2 firestaff_m10 m)
+    add_test(NAME dm2_v1_dos_engage_cloud_real_media
+        COMMAND test_dm2_v1_dos_engage_cloud_real_media)
+    set_tests_properties(dm2_v1_dos_engage_cloud_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
+        LABELS "dm2;dos;engage;real-media;seeded")
+
+    add_executable(test_dm2_v1_dos_engage_light_real_media
+        tests/test_dm2_v1_dos_engage_light_real_media.c
+        $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>)
+    target_include_directories(test_dm2_v1_dos_engage_light_real_media PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_compile_definitions(test_dm2_v1_dos_engage_light_real_media PRIVATE
+        FIRESTAFF_DM2_RUNTIME_TESTING=1)
+    target_link_libraries(test_dm2_v1_dos_engage_light_real_media PRIVATE
+        firestaff_dm2 firestaff_m10 m)
+    add_test(NAME dm2_v1_dos_engage_light_real_media
+        COMMAND test_dm2_v1_dos_engage_light_real_media)
+    set_tests_properties(dm2_v1_dos_engage_light_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
+        LABELS "dm2;dos;engage;real-media;seeded")
+
+    add_executable(test_dm2_v1_dos_engage_enchant_real_media
+        tests/test_dm2_v1_dos_engage_enchant_real_media.c
+        $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>)
+    target_include_directories(test_dm2_v1_dos_engage_enchant_real_media PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_compile_definitions(test_dm2_v1_dos_engage_enchant_real_media PRIVATE
+        FIRESTAFF_DM2_RUNTIME_TESTING=1)
+    target_link_libraries(test_dm2_v1_dos_engage_enchant_real_media PRIVATE
+        firestaff_dm2 firestaff_m10 m)
+    add_test(NAME dm2_v1_dos_engage_enchant_real_media
+        COMMAND test_dm2_v1_dos_engage_enchant_real_media)
+    set_tests_properties(dm2_v1_dos_engage_enchant_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
+        LABELS "dm2;dos;engage;real-media;seeded")
+
+    add_executable(test_dm2_v1_dos_engage_heal_real_media
+        tests/test_dm2_v1_dos_engage_heal_real_media.c
+        $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>)
+    target_include_directories(test_dm2_v1_dos_engage_heal_real_media PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_compile_definitions(test_dm2_v1_dos_engage_heal_real_media PRIVATE
+        FIRESTAFF_DM2_RUNTIME_TESTING=1)
+    target_link_libraries(test_dm2_v1_dos_engage_heal_real_media PRIVATE
+        firestaff_dm2 firestaff_m10 m)
+    add_test(NAME dm2_v1_dos_engage_heal_real_media
+        COMMAND test_dm2_v1_dos_engage_heal_real_media)
+    set_tests_properties(dm2_v1_dos_engage_heal_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
+        LABELS "dm2;dos;engage;real-media;seeded")
 
     add_executable(test_dm2_v1_wound_real_media
         tests/test_dm2_v1_wound_real_media.c
@@ -24135,6 +24435,9 @@ endif()
         src/dm2/dm2_v1_music_map.c
         src/dm2/dm2_v1_cdda_cd_dat.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
+        src/dm2/dm2_v1_potion_ability_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -24225,6 +24528,9 @@ endif()
         src/dm2/dm2_v1_music_map.c
         src/dm2/dm2_v1_cdda_cd_dat.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
+        src/dm2/dm2_v1_potion_ability_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -24315,6 +24621,9 @@ endif()
         src/dm2/dm2_v1_music_map.c
         src/dm2/dm2_v1_cdda_cd_dat.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
+        src/dm2/dm2_v1_potion_ability_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -25855,6 +26164,9 @@ endif()
         src/dm2/dm2_v1_runtime_parity_pc34_compat.c
         src/dm2/dm2_v1_shop.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
+        src/dm2/dm2_v1_potion_ability_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -25930,6 +26242,9 @@ endif()
         src/dm2/dm2_v1_world_model.c
         src/dm2/dm2_v1_record_pool_pc34_compat.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
+        src/dm2/dm2_v1_potion_ability_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -26003,6 +26318,9 @@ endif()
         tests/test_dm2_v1_weather_seed_regression.c
         src/dm2/dm2_v1_weather.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
+        src/dm2/dm2_v1_potion_ability_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -26089,6 +26407,9 @@ endif()
         tests/test_dm2_v1_weather_timer_producer_pc34_compat.c
         src/dm2/dm2_v1_weather.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
+        src/dm2/dm2_v1_potion_ability_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -26175,6 +26496,9 @@ endif()
         tests/test_dm2_v1_think_creature_runtime_pc34_compat.c
         src/dm2/dm2_v1_weather.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
+        src/dm2/dm2_v1_potion_ability_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -26261,6 +26585,9 @@ endif()
         tests/test_dm2_v1_creature_schedule_runtime_pc34_compat.c
         src/dm2/dm2_v1_weather.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
+        src/dm2/dm2_v1_potion_ability_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -26347,6 +26674,9 @@ endif()
         tests/test_dm2_v1_caii_alloc_runtime_pc34_compat.c
         src/dm2/dm2_v1_weather.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
+        src/dm2/dm2_v1_potion_ability_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -26435,6 +26765,9 @@ endif()
         tests/test_dm2_v1_caii_reschedule_runtime_pc34_compat.c
         src/dm2/dm2_v1_weather.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
+        src/dm2/dm2_v1_potion_ability_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -26523,6 +26856,9 @@ endif()
         tests/test_dm2_v1_caii_free_runtime_pc34_compat.c
         src/dm2/dm2_v1_weather.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
+        src/dm2/dm2_v1_potion_ability_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -26621,6 +26957,9 @@ endif()
         src/dm2/dm2_v1_shop.c
         src/dm2/dm2_v1_weather.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
+        src/dm2/dm2_v1_potion_ability_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -28487,6 +28826,75 @@ endif()
         COMMAND test_dm2_v1_engage_command_pc34_compat
     )
 
+    add_executable(test_dm2_v1_engage_confuse_command
+        tests/test_dm2_v1_engage_confuse_command.c)
+    target_include_directories(test_dm2_v1_engage_confuse_command PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm2_v1_engage_confuse_command PRIVATE
+        firestaff_dm2 firestaff_m10 m)
+    if(MSVC)
+        target_compile_options(test_dm2_v1_engage_confuse_command PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_dm2_v1_engage_confuse_command PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME dm2_v1_engage_confuse_command
+        COMMAND test_dm2_v1_engage_confuse_command)
+
+    add_executable(test_dm2_v1_potion_ability_pc34
+        tests/test_dm2_v1_potion_ability_pc34.c
+        src/dm2/dm2_v1_potion_ability_pc34.c)
+    target_include_directories(test_dm2_v1_potion_ability_pc34 PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm2_v1_potion_ability_pc34 PRIVATE
+        firestaff_dm2 firestaff_m10 m)
+    if(MSVC)
+        target_compile_options(test_dm2_v1_potion_ability_pc34 PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_dm2_v1_potion_ability_pc34 PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME dm2_v1_potion_ability_pc34
+        COMMAND test_dm2_v1_potion_ability_pc34)
+
+    add_executable(test_dm2_v1_potion_stamina_pc34
+        tests/test_dm2_v1_potion_stamina_pc34.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c)
+    target_include_directories(test_dm2_v1_potion_stamina_pc34 PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    if(MSVC)
+        target_compile_options(test_dm2_v1_potion_stamina_pc34 PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_dm2_v1_potion_stamina_pc34 PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME dm2_v1_potion_stamina_pc34
+        COMMAND test_dm2_v1_potion_stamina_pc34)
+
+    add_executable(test_dm2_v1_engage_consume_command
+        tests/test_dm2_v1_engage_consume_command.c)
+    target_include_directories(test_dm2_v1_engage_consume_command PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm2_v1_engage_consume_command PRIVATE
+        firestaff_dm2 firestaff_m10 m)
+    if(MSVC)
+        target_compile_options(test_dm2_v1_engage_consume_command PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_dm2_v1_engage_consume_command PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME dm2_v1_engage_consume_command
+        COMMAND test_dm2_v1_engage_consume_command)
+
+    add_executable(test_dm2_v1_party_floor_sensor
+        tests/test_dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_party_floor_sensor.c)
+    target_include_directories(test_dm2_v1_party_floor_sensor PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    if(MSVC)
+        target_compile_options(test_dm2_v1_party_floor_sensor PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_dm2_v1_party_floor_sensor PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME dm2_v1_party_floor_sensor
+        COMMAND test_dm2_v1_party_floor_sensor)
+
     # ── DM2: input dispatcher (c_input.cpp) ──
     add_executable(test_dm2_v1_input_pc34_compat
         tests/test_dm2_v1_input_pc34_compat.c
@@ -29409,6 +29817,9 @@ endif()
         src/dm2/dm2_v1_game.c
         src/dm2/dm2_v1_shop.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
+        src/dm2/dm2_v1_potion_ability_pc34.c
         src/dm2/dm2_v1_champion_stat_bridge.c
         # The stat bridge calls the three-stat GDAT bar-colour helper.  Keep
         # its implementation in this standalone probe as well as its header;
@@ -30003,6 +30414,9 @@ endif()
         src/dm2/dm2_v2_hud_overlay.c
         src/dm2/dm2_v2_phase_gate.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
+        src/dm2/dm2_v1_potion_ability_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -64516,6 +64930,9 @@ if(FALSE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_runtime_stati
     add_executable(test_dm2_v1_runtime_static_scene_receipt
         tests/test_dm2_v1_runtime_static_scene_receipt.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
+        src/dm2/dm2_v1_potion_ability_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -64731,6 +65148,9 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_scene_light_control.c"
         src/dm2/dm2_v1_music_map.c
         src/dm2/dm2_v1_cdda_cd_dat.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
+        src/dm2/dm2_v1_potion_ability_pc34.c
         src/dm2/dm2_v1_champion_stat_bridge.c
         src/dm2/dm2_v1_champion_hud_helpers.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
@@ -70135,6 +70555,24 @@ set_tests_properties(test_dm2_v1_dos_spell12_reflector_cloud_real_media PROPERTI
     SKIP_RETURN_CODE 77
     ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;SDL_AUDIODRIVER=dummy"
     LABELS "tier2;dm2;dos;resume;spell;cloud;real-media;in-memory;native")
+add_test(NAME test_dm2_v1_dos_overdue_cloud_real_media
+    COMMAND test_dm2_v1_dos_spell12_reflector_cloud_real_media --overdue-cloud)
+add_test(NAME test_dm2_v1_dos_resurrection_timing_real_media
+    COMMAND test_dm2_v1_dos_spell12_reflector_cloud_real_media --resurrection-timing)
+add_test(NAME test_dm2_v1_dos_resurrection_actuator_real_media
+    COMMAND test_dm2_v1_dos_spell12_reflector_cloud_real_media --resurrection-actuator)
+set_tests_properties(test_dm2_v1_dos_resurrection_actuator_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;SDL_AUDIODRIVER=dummy"
+    LABELS "tier2;dm2;dos;resume;resurrection;real-media;in-memory;native")
+set_tests_properties(test_dm2_v1_dos_resurrection_timing_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;SDL_AUDIODRIVER=dummy"
+    LABELS "tier2;dm2;dos;resume;resurrection;real-media;in-memory;native")
+set_tests_properties(test_dm2_v1_dos_overdue_cloud_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;SDL_AUDIODRIVER=dummy"
+    LABELS "tier2;dm2;dos;resume;spell;cloud;real-media;in-memory;native")
 target_include_directories(test_dm2_v1_dos_m11_spell_cast_real_media PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(test_dm2_v1_dos_m11_spell_cast_real_media PRIVATE
@@ -70334,6 +70772,34 @@ set_tests_properties(test_dm2_v1_dos_fr_floor_pickup_real_media PROPERTIES
 
 add_executable(test_dm2_v1_dos_door_button_real_media
     tests/test_dm2_v1_dos_door_button_real_media.c)
+add_executable(test_dm2_v1_dos_water_spring_real_media
+    tests/test_dm2_v1_dos_water_spring_real_media.c)
+add_executable(test_dm2_v1_dos_engage_speed_real_media
+    tests/test_dm2_v1_dos_engage_speed_real_media.c)
+target_include_directories(test_dm2_v1_dos_engage_speed_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_engage_speed_real_media PRIVATE
+    firestaff_m11 firestaff_m12 firestaff_v2 firestaff_m10 SDL3::SDL3 m)
+add_test(NAME dm2_v1_dos_engage_speed_real_media
+    COMMAND test_dm2_v1_dos_engage_speed_real_media)
+set_tests_properties(dm2_v1_dos_engage_speed_real_media PROPERTIES
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
+    SKIP_RETURN_CODE 77
+    LABELS "dm2;dos;speed;real-media;seeded;skip-safe")
+target_include_directories(test_dm2_v1_dos_water_spring_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_water_spring_real_media PRIVATE
+    firestaff_m11 firestaff_m12 firestaff_v2 firestaff_m10 SDL3::SDL3 m)
+if(NOT MSVC)
+    target_compile_options(test_dm2_v1_dos_water_spring_real_media PRIVATE
+        -Wall -Wextra -Werror -O2)
+endif()
+add_test(NAME test_dm2_v1_dos_water_spring_real_media
+    COMMAND test_dm2_v1_dos_water_spring_real_media)
+set_tests_properties(test_dm2_v1_dos_water_spring_real_media PROPERTIES
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    SKIP_RETURN_CODE 77
+    LABELS "dm2;dos;water;real-media;in-memory;skip-safe")
 add_executable(test_dm2_v1_dos_alcove_item_placement_real_media
     tests/test_dm2_v1_dos_alcove_item_placement_real_media.c)
 target_include_directories(test_dm2_v1_dos_alcove_item_placement_real_media PRIVATE
@@ -70425,7 +70891,10 @@ set_tests_properties(dm2_v1_dos_m11_chest_real_media PROPERTIES
 add_executable(test_dm2_v1_dos_action_chest_real_media
     tests/test_dm2_v1_dos_action_chest_real_media.c)
 add_executable(test_dm2_v1_dos_potion_antidote_real_media
-    tests/test_dm2_v1_dos_potion_antidote_real_media.c)
+    tests/test_dm2_v1_dos_potion_antidote_real_media.c
+    $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>)
+target_compile_definitions(test_dm2_v1_dos_potion_antidote_real_media PRIVATE
+    FIRESTAFF_DM2_RUNTIME_TESTING=1)
 add_executable(test_dm2_v1_dos_potion_water_real_media
     tests/test_dm2_v1_dos_potion_water_real_media.c)
 add_executable(test_dm2_v1_dos_potion_ability_real_media
@@ -70525,7 +70994,7 @@ set_tests_properties(dm2_v1_dos_potion_water_real_media PROPERTIES
 target_include_directories(test_dm2_v1_dos_potion_antidote_real_media PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(test_dm2_v1_dos_potion_antidote_real_media PRIVATE
-    firestaff_dm2)
+    firestaff_dm2 firestaff_m10 m)
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(test_dm2_v1_dos_potion_antidote_real_media PRIVATE
         -Wall -Wextra -Werror -UNDEBUG)

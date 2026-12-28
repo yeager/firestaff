@@ -55348,7 +55348,7 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
             return M11_GAME_INPUT_IGNORED;
         }
         if (state->dm2DosSoundDialogActive) {
-            if (input == M12_MENU_INPUT_BACK) {
+            if (input == M12_MENU_INPUT_BACK || input == M12_MENU_INPUT_ACCEPT) {
                 state->dm2DosSoundDialogActive = 0;
                 return M11_GAME_INPUT_REDRAW;
             }
@@ -56084,7 +56084,9 @@ M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state, M12_MenuI
 {
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         state->dm2DosSoundDialogActive) {
-        if (input == M12_MENU_INPUT_BACK) {
+        /* SKWINDOS/dm2byh.cpp:4601-4604 posts dialog event
+         * 0xDB on the source Enter scan code 0x1C. */
+        if (input == M12_MENU_INPUT_BACK || input == M12_MENU_INPUT_ACCEPT) {
             state->dm2DosSoundDialogActive = 0;
             return M11_GAME_INPUT_REDRAW;
         }
@@ -59859,14 +59861,39 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         const DM2_V1_BootProfile *profile =
             (const DM2_V1_BootProfile *)state->dm2BootProfile;
         int source_slot = -1;
+        int source_route_claimed = 0;
         DM2_V1_GdatRaw4BlitPlacement eye_placement;
         DM2_V1_QueryGdatSummaryImageReceipt eye_image;
         const DM2_V1_AssetLoader *eye_loader = dm2_v1_boot_asset_loader(profile);
-        DM2_V1_BootExpandedRectReceipt sound_rect;
-        if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) &&
-            dm2_v1_boot_query_expanded_rect_receipt(profile, 0x238u, &sound_rect) &&
-            m11_point_in_rect(x, y, sound_rect.rect.x, sound_rect.rect.y,
-                              sound_rect.rect.w, sound_rect.rect.h)) {
+        DM2_V1_GdatRaw4BlitPlacement sound_rect;
+        DM2_V1_QueryGdatSummaryImageReceipt sound_image;
+        DM2_V1_InterfaceRect viewport;
+        if (!dm2_v1_boot_query_blit_rect_for_dimensions(
+                profile, 5u, 224, 136, &viewport))
+            return M11_GAME_INPUT_IGNORED;
+        /* Reserve all source-owned controls before the optional sound
+         * hitbox. Portrait selection below precedes the broad return
+         * header, which belongs only to the selected champion. */
+        {
+            DM2_V1_DungeonInputOwner owner;
+            DM2_V1_DungeonInputReceipt route;
+            if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) &&
+                dm2_v1_dungeon_input_owner_init(&owner, profile->graphics_md5) &&
+                dm2_v1_dungeon_input_owner_route_pc_view(
+                    &owner, DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                    (int16_t)x, (int16_t)y, buttonMask, NULL, NULL, &route))
+                source_route_claimed = route.accepted;
+        }
+        if (!source_route_claimed && (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) &&
+            eye_loader && dm2_v1_query_gdat_summary_image_receipt(eye_loader,
+                DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x11, &sound_image) &&
+            sound_image.accepted &&
+            dm2_v1_gdat_door_overlay_query_raw4_blit_placement(eye_loader,
+                0x238u, sound_image.metadata.width, sound_image.metadata.height,
+                &sound_rect) &&
+            m11_point_in_rect(x - viewport.x, y - viewport.y,
+                sound_rect.destination.x, sound_rect.destination.y,
+                sound_rect.destination.w, sound_rect.destination.h)) {
             int hero, next;
             if (!dm2_v1_runtime_get_inventory_name_source_state(&hero, &next) ||
                 next != 0) return M11_GAME_INPUT_IGNORED;
@@ -59886,9 +59913,10 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
                 eye_loader, 0x222, eye_image.metadata.width,
                 eye_image.metadata.height, &eye_placement) &&
-            x >= eye_placement.destination.x && y >= eye_placement.destination.y &&
-            x < eye_placement.destination.x + eye_placement.destination.w &&
-            y < eye_placement.destination.y + eye_placement.destination.h) {
+            x - viewport.x >= eye_placement.destination.x &&
+            y - viewport.y >= eye_placement.destination.y &&
+            x - viewport.x < eye_placement.destination.x + eye_placement.destination.w &&
+            y - viewport.y < eye_placement.destination.y + eye_placement.destination.h) {
             /* SKW_CLICK_INVENTORY_EYE sets v1e0228 until release
              * (SKWINDOS/dm2byb.cpp:948). It leaves the inventory
              * champion unchanged. */
@@ -59948,8 +59976,31 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                     &owner, DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
                     (int16_t)x, (int16_t)y, buttonMask,
                     NULL, NULL, &route) && route.accepted &&
-                route.event_index == 11u &&
-                dm2_v1_runtime_select_status_champion(-1)) {
+                route.event_index == 11u) {
+                /* The four broad portrait headers share event 11. Source
+                 * _1031_003e enables only the selected champion's header.
+                 * The separate close icon remains active. */
+                if (route.source_y == 0 && route.source_h == 37) {
+                    int selected =
+                        dm2_v1_runtime_get_inventory_eye_champion_index();
+                    int selected_header = 0;
+                    for (unsigned i = 0; i < DM2_TOUCHCLICK_Compat_GetViewZoneCount(
+                             DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT); ++i) {
+                        Dm2TouchClickZonePc34Compat zone;
+                        if (DM2_TOUCHCLICK_Compat_GetViewZone(
+                                DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                                i, &zone) && zone.commandId == selected + 7 &&
+                            zone.y == 0 && zone.h == 11 &&
+                            zone.x >= route.source_x &&
+                            zone.x < route.source_x + route.source_w) {
+                            selected_header = 1;
+                            break;
+                        }
+                    }
+                    if (!selected_header) return M11_GAME_INPUT_IGNORED;
+                }
+                if (!dm2_v1_runtime_select_status_champion(-1))
+                    return M11_GAME_INPUT_IGNORED;
                 state->inventoryPanelActive = 0;
                 state->inventorySelectedSlot = -1;
                 m11_sync_dm2_state_from_runtime(state);
@@ -61040,10 +61091,14 @@ static M11_GameInputResult m11_dm2_dos_sound_pointer(
 {
     const DM2_V1_BootProfile *profile = state->dm2BootProfile;
     const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+    DM2_V1_InterfaceRect viewport;
     DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
     int w = 0, h = 0;
     uint8_t *pixels;
     if (!(button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) || !loader)
+        return M11_GAME_INPUT_IGNORED;
+    if (!dm2_v1_boot_query_blit_rect_for_dimensions(
+            profile, 5u, 224, 136, &viewport))
         return M11_GAME_INPUT_IGNORED;
     pixels = dm2_v1_asset_load_image_field(loader, 0x1au, 0x87u, 2u,
                                            &w, &h, &format);
@@ -61054,7 +61109,8 @@ static M11_GameInputResult m11_dm2_dos_sound_pointer(
             DM2_V1_GdatRaw4BlitPlacement p;
             if (!dm2_v1_gdat_door_overlay_query_raw4_blit_placement(loader,
                     (uint16_t)(0x160u + bank * 0x11u + value), w, h, &p) ||
-                !m11_point_in_rect(x, y, p.destination.x, p.destination.y,
+                !m11_point_in_rect(x - viewport.x, y - viewport.y,
+                                   p.destination.x, p.destination.y,
                                    p.destination.w, p.destination.h)) continue;
             return dm2_v1_runtime_set_sound_mode(bank, value)
                 ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
@@ -103504,29 +103560,44 @@ static void m11_draw_dm2_dos_sound_dialog(
     const uint8_t *font = NULL;
     uint32_t font_hash = 0;
     DM2_V1_InterfacePalette palette;
+    DM2_V1_InterfaceRect viewport;
+    uint8_t page[224 * 136];
     uint8_t modes[2];
     if (!loader || !dm2_v1_runtime_get_sound_modes(&modes[0], &modes[1]) ||
         !dm2_v1_boot_interface_font_table((DM2_V1_BootProfile *)profile,
                                          &font, &font_hash) ||
-        !dm2_v1_boot_interface_palette((DM2_V1_BootProfile *)profile, &palette))
+        !dm2_v1_boot_interface_palette((DM2_V1_BootProfile *)profile, &palette) ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(
+            profile, 5u, 224, 136, &viewport) ||
+        viewport.w != 224 || viewport.h != 136 || viewport.x < 0 ||
+        viewport.y < 0 || viewport.x + 224 > width || viewport.y + 136 > height)
+        return;
+    /* SKWINDOS/dm2byg.cpp:4492-4507 draws the dialogue picture in
+     * expanded rect 4 before R_AB26 adds the controls and labels.
+     * The sound dialogue uses GDAT dialogue 0x87, image field 0. */
+    memset(page, 0, sizeof(page));
+    if (!m11_draw_dm2_item_survey_image(loader, page, 224, 136,
+                                         0x1au, 0x87u, 0u, 4u, 0xffu))
         return;
     for (unsigned bank = 0; bank < 2; ++bank) {
-        for (int i = 8; i >= 0; --i) {
+        /* SKWINDOS/dm2byh.cpp:4678-4700 predecrements from 8,
+         * drawing values 7 through 0 in each bank. */
+        for (int i = 7; i >= 0; --i) {
             uint16_t rect = (uint16_t)(0x160u + bank * 0x11u + (unsigned)i);
             uint16_t label = (uint16_t)(0x168u + bank * 0x11u + (unsigned)i);
             DM2_V1_InterfaceRect anchor;
             DM2_V1_GdatTextReceipt text;
             char digit[2] = {(char)('0' + i), 0};
             const char *caption = digit;
-            (void)m11_draw_dm2_item_survey_image(loader, framebuffer, width,
-                height, 0x1au, 0x87u, (uint8_t)(2 + (i == modes[bank])),
+            (void)m11_draw_dm2_item_survey_image(loader, page, 224,
+                136, 0x1au, 0x87u, (uint8_t)(2 + (i == modes[bank])),
                 rect, 0xffu);
             if (i == 0 && dm2_v1_query_gdat_text_receipt(loader, 0x1a, 0x87,
                     bank ? 0x3d : 0x29, &text) && text.accepted)
                 caption = text.text;
             if (dm2_v1_boot_query_blit_rect_for_dimensions(profile, label, 1, 1,
                                                            &anchor))
-                m11_draw_dm2_panel_string(framebuffer, width, height, font,
+                m11_draw_dm2_panel_string(page, 224, 136, font,
                     palette.palette16, anchor.x, anchor.y + 4, caption, 11);
         }
         {
@@ -103536,10 +103607,13 @@ static void m11_draw_dm2_dos_sound_dialog(
                     bank ? 0x3c : 0x28, &text) && text.accepted &&
                 dm2_v1_boot_query_blit_rect_for_dimensions(profile,
                     (uint16_t)(0x15fu + bank * 0x11u), 1, 1, &anchor))
-                m11_draw_dm2_panel_string(framebuffer, width, height, font,
+                m11_draw_dm2_panel_string(page, 224, 136, font,
                     palette.palette16, anchor.x, anchor.y + 4, text.text, 11);
         }
     }
+    for (int y = 0; y < 136; ++y)
+        memcpy(framebuffer + (viewport.y + y) * width + viewport.x,
+               page + y * 224, 224u);
 }
 
 static void m11_dm2_scroll_draw_static_pic(
@@ -103921,95 +103995,97 @@ static int m11_draw_dm2_source_inventory_status(
     bar_rects[1] = panel.water_bar_rect;
     bar_rects[2] = panel.poison_bar_rect;
 
-    /* PC DOS draws food and water labels unconditionally. Poison's count
-     * controls both the label and bar; the amount supplies the bar value. */
-    for (int label = 0; label < 3; ++label) {
-        uint8_t *pixels = NULL;
-        int width = 0, height = 0;
-        int16_t source_x = 0, source_y = 0;
-        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
-        DM2_V1_InterfaceRect rect;
-        if (label == 2 && hero.poisoned == 0) continue;
-        if (!dm2_v1_query_gdat_summary_image_receipt(
-                loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0,
-                label_fields[label], &summary) || !summary.accepted ||
-            summary.colors != 16u ||
-            (summary.metadata.bits_per_pixel != 4u &&
-             summary.metadata.bits_per_pixel != 8u)) continue;
-        pixels = dm2_v1_asset_load_image_field(
-            loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0,
-            label_fields[label], &width, &height, &format);
-        memset(&rect, 0, sizeof(rect));
-        if (!pixels || width <= 0 || height <= 0 ||
-            (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4 &&
-             format != DM2_IMG_FMT_IMG9) ||
-            !dm2_v1_boot_query_blit_rect_details(
-                profile, label_rects[label], width, height, &rect,
-                &source_x, &source_y) ||
-            rect.x < 0 || rect.y < 0 || rect.w <= 0 ||
-            rect.h <= 0 || source_x < 0 || source_y < 0 ||
-            source_x + rect.w > width || source_y + rect.h > height ||
-            rect.x + rect.w > framebuffer_width ||
-            rect.y + rect.h > framebuffer_height) {
-            dm2_v1_asset_free_pixels(pixels);
-            continue;
-        }
-        for (int y = 0; y < rect.h; ++y) {
-            for (int x = 0; x < rect.w; ++x) {
-                uint8_t index = pixels[(size_t)(source_y + y) *
-                                       (size_t)width +
-                                       (size_t)(source_x + x)];
-                if (index != 0x0cu &&
-                    (summary.metadata.bits_per_pixel == 8u || index < 16u))
+    /* SKW_DRAW_FOOD_WATER_POISON_PANEL draws food and water bars,
+     * then their labels, followed by the conditional poison bar and label. */
+    for (int phase = 0; phase < 2; ++phase) {
+        for (int bar = phase == 0 ? 0 : 2; bar < (phase == 0 ? 2 : 3); ++bar) {
+            DM2_V1_InterfaceRect rect;
+            DM2_V1_SkprojectDrawPowerStatBarReceipt bar_plan;
+            int16_t value = bar == 0 ? hero.food :
+                            bar == 1 ? hero.water : hero.poison;
+            int16_t color = bar == 0 ? 5 : bar == 1 ? 14 : 8;
+            const int16_t min_value = bar == 2 ? 0 : -1024;
+            const int16_t max_value = bar == 2 ? 0x0c00 : 0x0800;
+            if (bar == 2 && hero.poisoned == 0) continue;
+            int32_t ratio = ((int32_t)value - min_value) * 10000 /
+                            ((int32_t)max_value - min_value);
+            if (ratio <= 0) continue;
+            if (ratio > 10000) ratio = 10000;
+            if (!dm2_v1_boot_query_scale_rect(
+                    profile, bar_rects[bar], ratio, 10000, &rect) ||
+                rect.x < 0 || rect.y < 0 || rect.w <= 0 || rect.h <= 0 ||
+                rect.x + rect.w > framebuffer_width ||
+                rect.y + rect.h > framebuffer_height ||
+                !dm2_v1_skproject_draw_power_stat_bar(
+                    value, bar_rects[bar], (uint16_t)color, min_value,
+                    0, 1, &bar_plan) || !bar_plan.valid) continue;
+            uint8_t background = survey->palette16[0];
+            uint8_t foreground = survey->palette16[bar_plan.selected_color & 15u];
+            /* SKW_24a5_0e82 fills the entire offset black rectangle
+             * before filling the value rectangle. The two can overlap. */
+            for (int y = 0; y < rect.h; ++y)
+                for (int x = 0; x < rect.w; ++x) {
+                    int bg_x = rect.x + x + 2;
+                    int bg_y = rect.y + y + 2;
+                    if (bg_x >= 0 && bg_x < framebuffer_width &&
+                        bg_y >= 0 && bg_y < framebuffer_height)
+                        framebuffer[(size_t)bg_y * (size_t)framebuffer_width +
+                                    (size_t)bg_x] = background;
+                }
+            for (int y = 0; y < rect.h; ++y)
+                for (int x = 0; x < rect.w; ++x)
                     framebuffer[(size_t)(rect.y + y) *
                                 (size_t)framebuffer_width +
-                                (size_t)(rect.x + x)] =
-                        summary.metadata.bits_per_pixel == 8u
-                            ? index : summary.palette16[index];
-            }
+                                (size_t)(rect.x + x)] = foreground;
         }
-        dm2_v1_asset_free_pixels(pixels);
-    }
+        for (int label = phase == 0 ? 0 : 2; label < (phase == 0 ? 2 : 3); ++label) {
+            uint8_t *pixels = NULL;
+            int width = 0, height = 0;
+            int16_t source_x = 0, source_y = 0;
+            DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+            DM2_V1_InterfaceRect rect;
+            if (label == 2 && hero.poisoned == 0) continue;
+            if (!dm2_v1_query_gdat_summary_image_receipt(
+                    loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0,
+                    label_fields[label], &summary) || !summary.accepted ||
+                summary.colors != 16u ||
+                (summary.metadata.bits_per_pixel != 4u &&
+                 summary.metadata.bits_per_pixel != 8u)) continue;
+            pixels = dm2_v1_asset_load_image_field(
+                loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0,
+                label_fields[label], &width, &height, &format);
+            memset(&rect, 0, sizeof(rect));
+            if (!pixels || width <= 0 || height <= 0 ||
+                (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4 &&
+                 format != DM2_IMG_FMT_IMG9) ||
+                !dm2_v1_boot_query_blit_rect_details(
+                    profile, label_rects[label], width, height, &rect,
+                    &source_x, &source_y) ||
+                rect.x < 0 || rect.y < 0 || rect.w <= 0 ||
+                rect.h <= 0 || source_x < 0 || source_y < 0 ||
+                source_x + rect.w > width || source_y + rect.h > height ||
+                rect.x + rect.w > framebuffer_width ||
+                rect.y + rect.h > framebuffer_height) {
+                dm2_v1_asset_free_pixels(pixels);
+                continue;
+            }
+            for (int y = 0; y < rect.h; ++y) {
+                for (int x = 0; x < rect.w; ++x) {
+                    uint8_t index = pixels[(size_t)(source_y + y) *
+                                           (size_t)width +
+                                           (size_t)(source_x + x)];
+                    if (index != 0x0cu &&
+                        (summary.metadata.bits_per_pixel == 8u || index < 16u))
+                        framebuffer[(size_t)(rect.y + y) *
+                                    (size_t)framebuffer_width +
+                                    (size_t)(rect.x + x)] =
+                            summary.metadata.bits_per_pixel == 8u
+                                ? index : summary.palette16[index];
+                }
+            }
+            dm2_v1_asset_free_pixels(pixels);
+        }
 
-    for (int bar = 0; bar < 3; ++bar) {
-        DM2_V1_InterfaceRect rect;
-        DM2_V1_SkprojectDrawPowerStatBarReceipt bar_plan;
-        int16_t value = bar == 0 ? hero.food :
-                        bar == 1 ? hero.water : hero.poison;
-        int16_t color = bar == 0 ? 5 : bar == 1 ? 14 : 8;
-        const int16_t min_value = bar == 2 ? 0 : -1024;
-        const int16_t max_value = bar == 2 ? 0x0c00 : 0x0800;
-        if (bar == 2 && hero.poisoned == 0) continue;
-        int32_t ratio = ((int32_t)value - min_value) * 10000 /
-                        ((int32_t)max_value - min_value);
-        if (ratio <= 0) continue;
-        if (ratio > 10000) ratio = 10000;
-        if (!dm2_v1_boot_query_scale_rect(
-                profile, bar_rects[bar], ratio, 10000, &rect) ||
-            rect.x < 0 || rect.y < 0 || rect.w <= 0 || rect.h <= 0 ||
-            rect.x + rect.w > framebuffer_width ||
-            rect.y + rect.h > framebuffer_height ||
-            !dm2_v1_skproject_draw_power_stat_bar(
-                value, bar_rects[bar], (uint16_t)color, min_value,
-                0, 1, &bar_plan) || !bar_plan.valid) continue;
-        uint8_t background = survey->palette16[0];
-        uint8_t foreground = survey->palette16[bar_plan.selected_color & 15u];
-        /* Food bars scale horizontally and keep their full height. With
-         * extra_color=0, source draws a black copy at the two-pixel GUI
-         * border offset, then the colored bar at the unshifted rectangle. */
-        for (int y = 0; y < rect.h; ++y) {
-            for (int x = 0; x < rect.w; ++x) {
-                int bg_x = rect.x + x + 2;
-                int bg_y = rect.y + y + 2;
-                if (bg_x >= 0 && bg_x < framebuffer_width &&
-                    bg_y >= 0 && bg_y < framebuffer_height)
-                    framebuffer[(size_t)bg_y * (size_t)framebuffer_width +
-                                (size_t)bg_x] = background;
-                framebuffer[(size_t)(rect.y + y) *
-                            (size_t)framebuffer_width +
-                            (size_t)(rect.x + x)] = foreground;
-            }
-        }
     }
     return 1;
 }
@@ -104244,6 +104320,11 @@ static int m11_draw_dm2_source_inventory_panel(
         m11_draw_dm2_source_inventory_icons(state, framebuffer,
                                             framebuffer_width,
                                             framebuffer_height, loader);
+        /* SKWINDOS/dm2bye.cpp draws the mouth and eye before the
+         * selected champion's food/water or item survey panel. */
+        if (is_dos)
+            m11_draw_dm2_inventory_eye(state, framebuffer, framebuffer_width,
+                                       framebuffer_height, loader);
         if ((is_dos || (is_mac && m11_dm2_eye_held_chest_present())) &&
             state->dm2State.inventoryEyeHeld) {
             uint32_t held_item = dm2_v1_runtime_get_leader_hand_object();
@@ -104269,10 +104350,8 @@ static int m11_draw_dm2_source_inventory_panel(
                 loader, &survey);
         }
         /* SKWINSPX/src/v5/skguidrw.cpp:4685-4689 draws the opaque mouth
-         * and eye pictures after the selected hero status pass. DOS, Amiga
-         * and Towns use local palettes. Macintosh C8 pictures use direct
-         * indices, as established by the GDAT metadata query. */
-        if (is_dos || is_amiga || is_fmtowns || is_mac)
+         * and eye pictures after the selected hero status pass. */
+        if (is_amiga || is_fmtowns || is_mac)
             m11_draw_dm2_inventory_eye(state, framebuffer, framebuffer_width,
                                        framebuffer_height, loader);
         m11_draw_dm2_inventory_options(state, profile, loader, framebuffer,
@@ -106534,8 +106613,41 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
              * authenticated platform palette/format, RECT_1EE material and
              * RAW4 placement; a missing frame must not leave the live dungeon
              * visible behind an asserted inventory state. */
-            if (!m11_draw_dm2_source_inventory_panel(
-                    state, framebuffer, framebufferWidth, framebufferHeight)) {
+            const DM2_V1_BootProfile *profile = state->dm2BootProfile;
+            int drawn = 0;
+            if (profile && (profile->platform == DM2_PLATFORM_PC_EN ||
+                            profile->platform == DM2_PLATFORM_PC_FR)) {
+                uint8_t page[224 * 136] = {0};
+                DM2_V1_InterfaceRect viewport;
+                const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+                DM2_V1_QueryGdatSummaryImageReceipt background;
+                /* SKW_REFRESH_PLAYER_STAT_DISP draws CHARSHEET/0/0 at rect 4 into
+                 * bitmapptr before the selected panel (dm2bye.cpp:985).
+                 * SKW_DRAW_STATIC_PIC targets the 224x136 bitmap allocated
+                 * by SKW_38c8_00c8 (dm2byb.cpp:1334). */
+                if (loader && dm2_v1_boot_query_blit_rect_for_dimensions(
+                        profile, 5u, 224, 136, &viewport) &&
+                    viewport.x >= 0 && viewport.y >= 0 &&
+                    viewport.x + 224 <= framebufferWidth &&
+                    viewport.y + 136 <= framebufferHeight &&
+                    dm2_v1_query_gdat_summary_image_receipt(loader,
+                        DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0, &background) &&
+                    background.accepted && background.metadata.width == 224 &&
+                    background.metadata.height == 136) {
+                    m11_draw_dm2_inventory_glyph(page, 224, 136, loader, 0, 4u);
+                    drawn = m11_draw_dm2_source_inventory_panel(state, page, 224, 136);
+                    if (drawn) {
+                        for (int row = 0; row < 136; ++row)
+                            memcpy(framebuffer + (size_t)(viewport.y + row) *
+                                       framebufferWidth + viewport.x,
+                                   page + row * 224, 224);
+                    }
+                }
+            } else {
+                drawn = m11_draw_dm2_source_inventory_panel(
+                    state, framebuffer, framebufferWidth, framebufferHeight);
+            }
+            if (!drawn) {
                 m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                               0, 0, framebufferWidth, framebufferHeight,
                               M11_COLOR_BLACK);

@@ -57,6 +57,7 @@ int dm2_v1_engage_command(
     DM2_V1_EngageCommandReceipt *receipt)
 {
     int action_case;
+    int enchant_partial = 0;
 
     if (!receipt) return 0;
     memset(receipt, 0, sizeof(*receipt));
@@ -182,18 +183,20 @@ int dm2_v1_engage_command(
         }
         break;
 
-    case 4: /* CONFUSE_CREATURE — skengage.cpp:315-328 */
-        if (request->confuse_cb) {
-            int16_t power = request->cmd.delay;
+    case 4: /* CONFUSE_CREATURE — SKULLWIN/c_engage.cpp:315-328 */
+        if (request->confuse_cb && request->confuse_cb->get_record_address &&
+            request->confuse_cb->get_creature_type &&
+            request->confuse_cb->query_ai_spec_resistance &&
+            request->confuse_cb->rand16 &&
+            request->confuse_cb->attack_creature) {
+            int16_t power = (int16_t)(request->cmd.delay +
+                                      request->confuse_skill_level);
             int conf_r = dm2_v1_confuse_creature_simple(
-                power, request->party_x, request->party_y,
-                request->confuse_damage,
+                power, request->party_x, request->party_y, 0,
                 request->confuse_cb, request->confuse_ctx);
-            receipt->creature_confused = 1;
-            if (conf_r == 0)
-                receipt->skill_exp_gained >>= 2;
+            receipt->creature_confused = conf_r != 0;
+            receipt->success = conf_r != 0;
         } else {
-            receipt->creature_confused = 1;
             receipt->fail_closed = 1;
         }
         break;
@@ -220,10 +223,13 @@ int dm2_v1_engage_command(
         if (request->create_cloud_cb) {
             int16_t power = request->cmd.delay;
             if (power < 2) power = 2;
-            request->create_cloud_cb(request->create_cloud_ctx,
-                                     (int16_t)0xff8e, power,
-                                     request->party_x, request->party_y,
-                                     0xff);
+            if (!request->create_cloud_cb(request->create_cloud_ctx,
+                                          (int16_t)0xff8e, power,
+                                          request->party_x, request->party_y,
+                                          0xff)) {
+                receipt->cloud_created = 0;
+                receipt->fail_closed = 1;
+            }
         } else {
             receipt->fail_closed = 1;
         }
@@ -236,25 +242,21 @@ int dm2_v1_engage_command(
             receipt->cooldown_applied = 32;
         break;
 
-    case 9: /* STEP_FORWARD — skengage.cpp:354-387 */
-        receipt->stepped_forward = 1;
-        if (request->move_record_cb) {
-            int can_step = 1;
-            if (request->step_creature_flags >= 0 &&
-                (request->step_creature_flags & 0x8000) == 0)
-                can_step = 0;
-            if (request->step_tile_type != 2)
-                can_step = 0;
-            if (can_step) {
-                request->move_record_cb(request->move_record_ctx,
-                                        request->party_x, request->party_y,
-                                        request->step_target_x,
-                                        request->step_target_y);
-            } else {
-                receipt->success = 0;
-            }
-        } else {
+    case 9: /* STEP_FORWARD — SKULLWIN/c_engage.cpp:354-384 */
+        /* A blocked source step returns success without moving and clears
+         * vol_20, suppressing the hand cooldown. Stamina and XP still run. */
+        if (request->step_tile_type != 2 ||
+            (request->step_creature_flags >= 0 &&
+             (request->step_creature_flags & 0x8000) == 0)) {
+            receipt->hand_cooldown_delay = 0;
+        } else if (!request->move_record_cb ||
+                   !request->move_record_cb(request->move_record_ctx,
+                       request->party_x, request->party_y,
+                       request->step_target_x, request->step_target_y)) {
+            /* The runtime movement owner could not commit the source step. */
             receipt->fail_closed = 1;
+        } else {
+            receipt->stepped_forward = 1;
         }
         break;
 
@@ -285,23 +287,32 @@ int dm2_v1_engage_command(
         break;
     }
 
-    case 15: /* CONSUME — skengage.cpp:422-424 */
-        receipt->consumed = 1;
+    case 15: /* CONSUME — SKULLWIN/c_engage.cpp:421-425 */
         if (request->consume_cb) {
-            request->consume_cb(request->consume_ctx,
-                                request->hero_index,
-                                (uint16_t)request->item_handle,
-                                request->hand);
+            int effect = request->consume_cb(request->consume_ctx,
+                                             request->hero_index,
+                                             (uint16_t)request->item_handle,
+                                             request->hand);
+            if (effect < 0) {
+                receipt->fail_closed = 1;
+                receipt->hand_cooldown_delay = 0;
+            } else {
+                /* PLAYER_CONSUME_OBJECT is void. An unsupported object
+                 * can return without effect and the command still finishes. */
+                receipt->consumed = effect > 0;
+            }
         } else {
             receipt->fail_closed = 1;
+            receipt->hand_cooldown_delay = 0;
         }
         break;
 
     case 16: /* EQUIP — skengage.cpp:426-439 */
-        receipt->equipped = 1;
         if (request->equip_cb) {
-            request->equip_cb(request->equip_ctx,
-                              request->hero_index, request->hand);
+            int result = request->equip_cb(request->equip_ctx,
+                                           request->hero_index, request->hand);
+            if (result < 0) receipt->fail_closed = 1;
+            else receipt->equipped = result > 0;
         } else {
             receipt->fail_closed = 1;
         }
@@ -341,6 +352,7 @@ int dm2_v1_engage_command(
         else
             ench_type = 2;
         if (request->hero && request->enchant_cb) {
+            int had_mp = ((DM2_V1_HeroState *)request->hero)->cur_mp != 0;
             int r = request->spx_v4_enchantment_mp_semantics
                 ? dm2_v1_hero_cast_enchantment_spx_v4(
                     (DM2_V1_HeroState *)request->hero, ench_type, delay, 1,
@@ -350,39 +362,40 @@ int dm2_v1_engage_command(
                     (DM2_V1_HeroState *)request->hero, ench_type, delay, 1,
                     (const DM2_V1_CastEnchantCallbacks *)request->enchant_cb,
                     request->enchant_ctx);
-            receipt->enchantment_cast = 1;
-            if (!r) receipt->skill_exp_gained >>= 2;
+            receipt->enchantment_cast = had_mp;
+            enchant_partial = !r;
         } else {
             receipt->fail_closed = 1;
         }
         break;
     }
 
-    case 35: /* HEAL_SELF: convert MP to HP.
-            * skengage.cpp:740-779: heal_amount = min(power_base, 10),
-            * loop: heal up to heal_amount HP costing 2 MP each. */
+    case 35: /* SKWINDOS/dm2bye.cpp:4398-4418: heal in skill-sized
+              * chunks, spending two mana and adding two skill XP per chunk. */
     {
         int16_t hp_deficit = request->hero_max_hp - request->hero_hp;
         int16_t mp_avail = request->hero_mp;
-        int16_t heal_amount;
-        int16_t healed = 0;
-        int16_t mp_spent = 0;
-
-        if (hp_deficit <= 0 || mp_avail <= 0) {
-            receipt->success = 0;
+        int16_t amount = request->heal_skill_level;
+        int healed = 0, chunks = 0;
+        if (hp_deficit <= 0 || mp_avail == 0) break;
+        if (amount > 10) amount = 10;
+        if (amount < 1) {
+            receipt->fail_closed = 1;
             break;
         }
-        heal_amount = request->cmd.power_base;
-        if (heal_amount > 10) heal_amount = 10;
-        if (heal_amount < 1) heal_amount = 1;
-
-        while (healed < heal_amount && healed < hp_deficit && mp_avail >= 2) {
-            healed++;
+        do {
+            int16_t part = hp_deficit < amount ? hp_deficit : amount;
+            healed += part;
+            hp_deficit -= part;
             mp_avail -= 2;
-            mp_spent += 2;
-        }
+            ++chunks;
+        } while (mp_avail > 0 && hp_deficit > 0);
         receipt->healed_self = 1;
-        receipt->success = (healed > 0) ? 1 : 0;
+        receipt->healed_hp = (int16_t)healed;
+        receipt->heal_mp_spent = (int16_t)(request->hero_mp -
+                                          (mp_avail < 0 ? 0 : mp_avail));
+        /* This action replaces CMDSTR's skill XP with 2 + 2 per chunk. */
+        receipt->skill_exp_gained = (int16_t)(2 + 2 * chunks);
         break;
     }
 
@@ -416,8 +429,15 @@ int dm2_v1_engage_command(
                 request->item_handle,
                 request->party_x, request->party_y,
                 request->party_map);
-            if (!r) {
+            if (r < 0) {
+                receipt->minion_dest_set = 0;
+                receipt->fail_closed = 1;
+            } else if (!r) {
+                receipt->minion_dest_set = 0;
+                /* c_engage.cpp:570–576 clears skill XP and sets
+                 * vol_20 to one on an out-of-bounds destination. */
                 receipt->success = 0;
+                receipt->hand_cooldown_delay = 1;
                 receipt->skill_exp_gained = 0;
             }
         } else {
@@ -483,12 +503,12 @@ int dm2_v1_engage_command(
         break;
 
     case 53: /* LOAD_GDAT_INTERFACE — skengage.cpp:645-655 */
-        receipt->interface_loaded = 1;
         if (request->load_interface_cb) {
             int r = request->load_interface_cb(request->load_interface_ctx);
-            if (r) {
-                receipt->success = 0;
-            }
+            if (r < 0) receipt->fail_closed = 1;
+            else receipt->interface_loaded = r > 0;
+            /* A missing interface is an ordinary source failure with
+             * feedback, and RG61l remains set. */
         } else {
             receipt->fail_closed = 1;
         }
@@ -509,7 +529,15 @@ int dm2_v1_engage_command(
      * they must not acquire gameplay side effects here. */
     if (!receipt->fail_closed && !request->cmd_flag_8000) {
         receipt->stamina_cost = request->cmd.power_random;
-        receipt->skill_exp_gained = request->cmd.skill_exp;
+        if (!receipt->healed_self) {
+            receipt->skill_exp_gained = request->cmd.skill_exp;
+            /* CONFUSE_CREATURE quarters field 9 on an ordinary miss. */
+            if (action_case == 43 && !receipt->minion_dest_set)
+                receipt->skill_exp_gained = 0;
+            if ((action_case == 4 && !receipt->creature_confused) ||
+                enchant_partial)
+                receipt->skill_exp_gained >>= 2;
+        }
     }
 
     return receipt->success ? 1 : 0;

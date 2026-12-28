@@ -74,11 +74,16 @@ typedef struct {
     int (*rotate_click_event)(void *ctx, int redraw);
     /* Return zero when the current UI event must be retried. */
     int (*handle_current_ui_event)(void *ctx);
-    void (*draw_gdat_image)(void *ctx, uint8_t category, uint8_t entry,
-                            uint8_t field, uint8_t alpha);
+    /* Source query order is category, field, entry. The final operand
+     * is a signed transparent color, with -1 meaning no color key. */
+    void (*draw_gdat_image)(void *ctx, uint8_t category, uint8_t field,
+                            uint8_t entry, int8_t transparent_color);
     void (*draw_squad_icon)(void *ctx, uint8_t hero);
     int (*resolve_hero)(void *ctx, uint8_t relative_position);
-    void (*draw_hand_action_icons)(void *ctx, uint8_t mask);
+    /* Resolve v1e0b74-1 or the current 0x74..0x7B hand event.
+     * Return -1 when neither source owns the hand panel. */
+    int (*resolve_hand_action)(void *ctx);
+    void (*draw_hand_action_icons)(void *ctx, uint8_t hero, uint8_t mask);
     void (*draw_command_text)(void *ctx);
     void (*draw_spell)(void *ctx);
     void (*draw_command_slot)(void *ctx, uint8_t slot);
@@ -116,6 +121,25 @@ void dm2_v1_handle_ui_event(
     void *ctx,
     const DM2_V1_HandleUiEventRequest *req,
     DM2_V1_HandleUiEventReceipt *receipt);
+
+/* Resolve the DOS option scripts selected by SKW_TRANSMIT_UI_EVENT.
+ * Returns NULL for events outside this source-backed subset. */
+const int8_t *dm2_v1_option_event_script(uint8_t event_index);
+
+/* Source SKW_1031_111e delay and input gates. The caller owns the
+ * cursor and clears the blocking flags at their source lifecycle points. */
+typedef struct {
+    const int8_t *cursor;
+    uint16_t delay;
+    uint8_t mouse_busy;
+    uint8_t flag_0478;
+    uint8_t flag_048c;
+} DM2_V1_EventClock;
+
+/* Decrement delay even while blocked. Return nonzero when a slice ran.
+ * Callbacks may update the clock through their context. */
+int dm2_v1_event_clock_advance(DM2_V1_EventClock *clock, uint16_t elapsed,
+                              const DM2_V1_ExecEventCallbacks *cb, void *ctx);
 
 /* Advance one source execution slice. The caller retains the cursor between
  * slices and supplies source-owned delay/queue state. NULL means finished.

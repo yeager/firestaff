@@ -124,6 +124,10 @@ int csb_v22_gl_renderer_set_background(
  * the scattered light color is sampled from the source-image environment. */
 int csb_v22_gl_renderer_set_atmosphere(
     CSB_V22_GLRenderer *renderer, float density);
+/* Scale shadow-aware torch scattering independently of distance extinction.
+ * Zero disables the scattering pass. The default is one. */
+int csb_v22_gl_renderer_set_volumetric_strength(
+    CSB_V22_GLRenderer *renderer, float strength);
 
 /* Scale wall-shadowed single scattering from live torch lights. Zero
  * disables shafts while retaining distance haze. Range 0..2. */

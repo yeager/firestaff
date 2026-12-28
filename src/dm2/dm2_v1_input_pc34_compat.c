@@ -229,6 +229,11 @@ void dm2_v1_exec_event_step(
                 *cursor = (const int8_t *)instruction;
                 return;
             }
+            /* SKWINDOS/dm2bya.cpp:6850-6879 sets doit after a
+             * successful rotation only for opcode 6. A full queue yields
+             * before this update. */
+            if (opcode == 6 && cb->schedule_event_step)
+                cb->schedule_event_step(ctx);
             break;
         case 5:
             if (cb->handle_current_ui_event &&
@@ -238,10 +243,12 @@ void dm2_v1_exec_event_step(
             }
             break;
         case 7: {
-            uint8_t category = *p++, entry = *p++, field = *p++;
-            uint8_t alpha = *p++;
+            /* SKWINDOS/dm2bya.cpp:6890-6903 queries category,
+             * field, entry and sign-extends the blit color key. */
+            uint8_t category = *p++, field = *p++, entry = *p++;
+            int8_t transparent_color = (int8_t)*p++;
             if (cb->draw_gdat_image)
-                cb->draw_gdat_image(ctx, category, entry, field, alpha);
+                cb->draw_gdat_image(ctx, category, field, entry, transparent_color);
             break;
         }
         case 8: {
@@ -253,7 +260,11 @@ void dm2_v1_exec_event_step(
         }
         case 9: {
             uint8_t mask = *p++;
-            if (cb->draw_hand_action_icons) cb->draw_hand_action_icons(ctx, mask);
+            /* SKWINDOS/dm2bya.cpp:6909-6935 consumes the mask
+             * even when no active hand or hand event owns the panel. */
+            int hero = cb->resolve_hand_action ? cb->resolve_hand_action(ctx) : -1;
+            if (hero >= 0 && hero < 4 && cb->draw_hand_action_icons)
+                cb->draw_hand_action_icons(ctx, (uint8_t)hero, mask);
             break;
         }
         case 10:
@@ -293,6 +304,38 @@ void dm2_v1_exec_event_step(
         *cursor = (raw & 0x80) ? NULL : (const int8_t *)p;
         if ((raw & 0x80) || !cont) return;
     }
+}
+
+const int8_t *dm2_v1_option_event_script(uint8_t event_index)
+{
+    /* SKWINDOS/dm2byh.cpp:229-234 selects table1d3efd offsets
+     * B1, B6 and BB. Bytes include the source delay and queue opcode. */
+    static const int8_t option_b1[] = {0x4d, 0x02, 0x00, 0x06, (int8_t)0x86};
+    static const int8_t option_b6[] = {0x4d, 0x04, 0x00, 0x06, (int8_t)0x85};
+    static const int8_t option_bb[] = {0x4d, 0x08, 0x00, 0x06, (int8_t)0x86};
+    switch (event_index) {
+    case 0x0b: case 0x93: return option_b1;
+    case 0x8e: return option_b6;
+    case 0x8c: return option_bb;
+    default: return NULL;
+    }
+}
+
+int dm2_v1_event_clock_advance(DM2_V1_EventClock *clock, uint16_t elapsed,
+                              const DM2_V1_ExecEventCallbacks *cb, void *ctx)
+{
+    /* SKWINDOS/dm2bya.cpp:6804-6821 subtracts elapsed before
+     * checking mouse and event flags. An expired delay runs immediately. */
+    if (!clock || !cb) return 0;
+    if (elapsed < clock->delay) {
+        clock->delay -= elapsed;
+        return 0;
+    }
+    clock->delay = 0;
+    if (clock->mouse_busy || clock->flag_0478 || clock->flag_048c ||
+        !clock->cursor) return 0;
+    dm2_v1_exec_event_step(cb, ctx, &clock->cursor);
+    return 1;
 }
 
 void dm2_v1_exec_event(

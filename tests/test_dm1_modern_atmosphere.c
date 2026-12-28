@@ -15,6 +15,7 @@ int main(void){
  float base,changed,opacity;
  size_t center=(H/2)*W+W/2;
  dm1_modern_scene_init(&scene);
+ scene.atmosphere.density=0.0f;
  CHECK(dm1_modern_scene_set_cell(&scene,8,5,1,2));
  camera.x=5.5f;camera.z=5.5f;camera.fieldOfViewRadians=1.1f;
  frame.width=W;frame.height=H;

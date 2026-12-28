@@ -23,9 +23,12 @@ static int reviewed_texture(void *context,int sourceId,Dm1ModernTexture *output)
 
 int main(void){
     Dm1ModernScene scene;
+    static const uint8_t pixel[4]={180,170,160,255};
     int wall, floor, door;
     dm1_modern_scene_init(&scene);
+    scene.materials[0].metallicMap=(Dm1ModernTexture){pixel,1,1,4};
     assert(dm1_modern_scene_bind_v22_materials(&scene,NULL,NULL));
+    assert(!scene.materials[0].metallicMap.rgba8);
     for(int id=0;id<3;id++){
         const Dm1ModernMaterial *m=&scene.materials[id];
         const Dm1ModernTexture *maps[]={&m->albedo,&m->normal,&m->roughnessMap};

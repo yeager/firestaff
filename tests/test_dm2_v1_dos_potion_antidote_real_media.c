@@ -79,14 +79,54 @@ static int check_case(const char *archive, int mode)
         first_timer_slot = dm2_v1_timer_queue(&candidate->timer_queue, &timer);
         if (first_timer_slot < 0) goto done;
         timer.xA = 7;
-        dm2_v1_timer_set_mticks(&timer, 0,
-                                (int32_t)candidate->source_game_tick + 100);
+        dm2_v1_timer_set_mticks(&timer,
+            mode == 3 ? (candidate->source_party_map == 0 ? 1 : 0) : 0,
+            (int32_t)candidate->source_game_tick + (mode == 3 ? 1 : 100));
         second_timer_slot = dm2_v1_timer_queue(&candidate->timer_queue, &timer);
         if (second_timer_slot < 0 || second_timer_slot <= first_timer_slot)
             goto done;
     }
+    if (mode == 3) {
+        candidate->party.hero[0].ench_power = 10;
+        candidate->party.hero[1].heroflag &= (uint16_t)~0x0800u;
+        if (candidate->party.hero[1].maxHP <= 0) goto done;
+        candidate->party.hero[1].curHP = 0;
+        candidate->party.hero[1].partypos = candidate->party.hero[0].partypos;
+        candidate->party.hero[1].absdir = (candidate->party.absdir + 2) & 3;
+    }
     stage = 3;
     if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile)) goto done;
+    if (mode == 3) {
+        DM2_V1_SourceTimer enchant = {0};
+        enchant.type = 0x47u;
+        enchant.ticks_and_map =
+            ((uint32_t)(candidate->source_party_map == 0 ? 1 : 0) << 24) |
+            ((candidate->source_game_tick + 1u) & 0xffffffu);
+        DM2_V1_SourceTimer indicator = enchant;
+        indicator.type = DM2_V1_TIMER_PROCESS_0C;
+        indicator.actor = 1u;
+        if (dm2_v1_runtime_allocate_source_timer(&indicator, NULL) !=
+            DM2_V1_SOURCE_TIMER_OK) goto done;
+        DM2_V1_SourceTimer resurrection = enchant;
+        resurrection.type = DM2_V1_TIMER_RESURRECTION;
+        resurrection.actor = 1u;
+        if (dm2_v1_runtime_allocate_source_timer(&resurrection, NULL) !=
+            DM2_V1_SOURCE_TIMER_OK) goto done;
+        DM2_V1_SourceTimer power = enchant;
+        power.type = DM2_V1_TIMER_ENCH_POWER;
+        power.actor = 1u;
+        power.value_a = 3;
+        if (dm2_v1_runtime_allocate_source_timer(&power, NULL) !=
+            DM2_V1_SOURCE_TIMER_OK) goto done;
+        DM2_V1_SourceTimer light = enchant;
+        light.type = DM2_V1_TIMER_LIGHT;
+        light.value_a = 2;
+        if (dm2_v1_runtime_allocate_source_timer(&light, NULL) !=
+            DM2_V1_SOURCE_TIMER_OK) goto done;
+        dm2_v1_runtime_test_set_hero_ench(1u, 1);
+        if (dm2_v1_runtime_allocate_source_timer(&enchant, NULL) !=
+            DM2_V1_SOURCE_TIMER_OK) goto done;
+    }
     stage = 31;
     if (!dm2_v1_runtime_activate_action_hand(0, 0) ||
         dm2_v1_runtime_get_leader_hand_object() != 0x2000u) goto done;
@@ -172,6 +212,102 @@ static int check_case(const char *archive, int mode)
                 0, &surviving_slot, &surviving_amount) ||
             surviving_slot != (uint16_t)second_timer_slot ||
             surviving_amount != 2) goto done;
+        {
+            DM2_V1_SourceTimer probe = {0};
+            uint16_t allocated = UINT16_MAX;
+            /* The fully cured first timer was deleted, so the next source
+             * allocation must reuse its slot. No tick is advanced here. */
+            probe.type = DM2_V1_TIMER_UPDATE_WEATHER;
+            probe.ticks_and_map = DM2_V1_SOURCE_TIMER_TICK_MASK;
+            if (dm2_v1_runtime_allocate_source_timer(&probe, &allocated) !=
+                    DM2_V1_SOURCE_TIMER_OK ||
+                allocated != (uint16_t)first_timer_slot) goto done;
+        }
+        if (mode == 3) {
+            DM2_V1_SourceTimer timers[DM2_V1_SOURCE_TIMER_MAX];
+            uint16_t indices[DM2_V1_SOURCE_TIMER_MAX];
+            int party_map = -1, party_x, party_y, party_dir;
+            int hp_before_tick = after.cur_hp;
+            uint8_t countdown_before, countdown_after;
+            int16_t light_before = dm2_v1_runtime_test_get_light();
+            DM2_V1_RuntimeSourceHeroStateReceipt second_hero, second_before;
+            int map_after, x_after, y_after, dir_after;
+            size_t count;
+            if (!dm2_v1_runtime_get_party_pose(
+                    &party_map, &party_x, &party_y, &party_dir) ||
+                party_map == (candidate->source_party_map == 0 ? 1 : 0))
+                goto done;
+            int expected_position = -1;
+            for (int offset = 0; offset < 4; ++offset) {
+                int position = (party_dir + offset) & 3;
+                int occupied = 0;
+                for (int i = 0; i < dm2_v1_runtime_get_champion_count(); ++i) {
+                    DM2_V1_RuntimeSourceHeroStateReceipt member;
+                    if (!dm2_v1_runtime_get_source_hero_state((uint8_t)i, &member))
+                        goto done;
+                    if (i != 1 && member.cur_hp != 0 &&
+                        member.party_position == position) occupied = 1;
+                }
+                if (!occupied) { expected_position = position; break; }
+            }
+            if (!dm2_v1_runtime_get_source_hero_state(1, &second_before) ||
+                !dm2_v1_runtime_get_hero_ench_countdown(&countdown_before)) goto done;
+            /* Strengthen the defeated hero's in-memory inventory to check
+             * that revival clears the source and presentation owners. */
+            if (dm2_v1_runtime_set_champion_inventory_object(
+                    1, 29, (uint32_t)flask) != 0 ||
+                !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
+                ((const DM2_ChampionRecord *)snapshot.champion_data[1])
+                    ->inventory[29] != (uint32_t)flask) goto done;
+            dm2_v1_runtime_tick();
+            if (!dm2_v1_runtime_get_hero_ench_countdown(&countdown_after) ||
+                countdown_after != (uint8_t)(countdown_before - 1u) ||
+                dm2_v1_runtime_test_get_light() != (int16_t)(light_before + 14) ||
+                dm2_v1_runtime_test_get_savegame_light() !=
+                    (uint16_t)dm2_v1_runtime_test_get_light() ||
+                !dm2_v1_runtime_get_source_hero_state(0, &after) ||
+                !dm2_v1_runtime_get_party_pose(
+                    &map_after, &x_after, &y_after, &dir_after) ||
+                map_after != party_map || x_after != party_x ||
+                y_after != party_y || dir_after != party_dir ||
+                !dm2_v1_runtime_get_source_hero_state(1, &second_hero) ||
+                !(second_hero.heroflag & 0x0800u) ||
+                !(second_hero.heroflag & 0x4000u) ||
+                expected_position < 0 ||
+                second_hero.party_position != expected_position ||
+                second_hero.absolute_direction != party_dir ||
+                dm2_v1_runtime_get_champion_inventory_object(1, 29) != 0u ||
+                !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
+                ((const DM2_ChampionRecord *)snapshot.champion_data[1])
+                    ->inventory[29] != 0u ||
+                second_hero.max_hp !=
+                    (second_before.max_hp - second_before.max_hp / 64 - 1 < 25
+                         ? 25 : second_before.max_hp - second_before.max_hp / 64 - 1) ||
+                second_hero.cur_hp != second_hero.max_hp / 2 ||
+                after.ench_power != 7 ||
+                after.poison != 1 || after.poisoned != 1 ||
+                after.cur_hp != hp_before_tick - 1 ||
+                !dm2_v1_runtime_get_poison_timer_slot(
+                    0, &surviving_slot, &surviving_amount) ||
+                surviving_amount != 1) goto done;
+            count = dm2_v1_runtime_copy_source_timers(
+                timers, indices, DM2_V1_SOURCE_TIMER_MAX);
+            {
+                int found_light = 0;
+                for (size_t i = 0; i < count; ++i)
+                    if (timers[i].type == DM2_V1_TIMER_LIGHT &&
+                        timers[i].value_a == 1 &&
+                        (int)(timers[i].ticks_and_map >> 24) == party_map)
+                        found_light = 1;
+                if (!found_light) goto done;
+            }
+            for (size_t i = 0; i < count; ++i)
+                if (indices[i] == surviving_slot && timers[i].type == 0x4bu &&
+                    (int)(timers[i].ticks_and_map >> 24) == party_map)
+                    goto poison_map_verified;
+            goto done;
+        poison_map_verified:;
+        }
     }
     printf("PASS: in-memory source-kind4 DOS potion became empty flask; poison=%d timers=%d\n",
            after.poison, live_timers);
@@ -193,5 +329,5 @@ int main(void)
     if (!file) return 77;
     fclose(file);
     return check_case(archive, 0) && check_case(archive, 1) &&
-        check_case(archive, 2) ? 0 : 1;
+        check_case(archive, 2) && check_case(archive, 3) ? 0 : 1;
 }

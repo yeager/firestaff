@@ -138,6 +138,17 @@ if(BUILD_TESTING)
         LABELS "dm1;modern;assets")
   endif()
 
+    add_executable(test_dm1_modern_bridge
+        tests/test_dm1_modern_bridge.c
+        src/engine/dm1_modern_scene.c
+        src/engine/dm1_modern_scene_bridge.c)
+    target_include_directories(test_dm1_modern_bridge PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm1_modern_bridge PRIVATE firestaff_v2 m)
+    add_test(NAME dm1_modern_bridge COMMAND test_dm1_modern_bridge)
+    set_tests_properties(dm1_modern_bridge PROPERTIES
+        LABELS "dm1;modern;render")
+
     add_executable(test_dm1_modern_taa_jitter
         tests/test_dm1_modern_taa_jitter.c
         src/engine/dm1_modern_scene.c)

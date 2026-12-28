@@ -91,6 +91,7 @@ typedef struct {
     int16_t hero_hp;
     int16_t hero_max_hp;
     int16_t hero_mp;
+    int16_t heal_skill_level; /* QUERY_PLAYER_SKILL_LV(hero, true, 13) */
     int16_t hero_abs_dir;
     int16_t hero_party_pos;
     int16_t item_handle;      /* item in hand, -1 if empty */
@@ -113,7 +114,8 @@ typedef struct {
     void *light_ctx;
     const DM2_V1_ConfuseCreatureSimpleCallbacks *confuse_cb;
     void *confuse_ctx;
-    int32_t confuse_damage;   /* skengage.cpp:322: RG61l (accumulated) */
+    int16_t confuse_skill_level; /* true skill 14, SKULLWIN/c_engage.cpp:317 */
+    int32_t confuse_damage;   /* retained for source compatibility; action 5 passes 0 */
 
     void *hero;               /* DM2_V1_HeroState* (for MP deduction) */
     const void *enchant_cb;   /* DM2_V1_CastEnchantCallbacks* */
@@ -154,7 +156,9 @@ typedef struct {
     int16_t step_creature_flags; /* creature AI spec flags at target */
     int16_t step_tile_type;   /* tile type at step target (bits 7:5) */
 
-    /* case 15 CONSUME */
+    /* Case 15 CONSUME. Return 1 when an effect was applied, 0 for a
+     * source-defined no-op, or -1 when the runtime owner cannot execute.
+     * The source command succeeds and runs its epilogue on a no-op. */
     int (*consume_cb)(void *ctx, int hero_idx, uint16_t item, int hand);
     void *consume_ctx;
 
@@ -218,6 +222,8 @@ typedef struct {
     int equipped;
     int missile_shot;
     int healed_self;
+    int16_t healed_hp;
+    int16_t heal_mp_spent;
     int healed_party;
     int mana_gained;
     int stepped_forward;

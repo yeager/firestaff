@@ -1,3 +1,128 @@
+## Experimental world-space DM2 doors
+
+The opt-in `FIRESTAFF_DM2_V2_GPU_WORLD_DOORS=1` path binds complete
+mounted panel textures to depth-tested world leaves. It checks the accepted
+frame and source identities before drawing, and retains V1 when binding
+fails. Split panels require complementary source halves. The source-binding
+test passes through CMake/CTest. GPU depth and
+DOS New Game motion checks passed with in-memory door states 1–4.
+Matched DOS perspective, lighting, continuous motion and physical frames
+remain unverified. The default preview is unchanged.
+
+## Aura of Speed command
+
+The CMDSTR action 9 dispatcher now updates the same capped source speed
+byte used by spell casting and movement. Retail commands can omit WHERE
+and damage type. A DOS saved-session test invokes the command directly,
+checks the minimum increment, saturation and tick decay, and fails on
+the previous runtime. Natural hand-slot selection remains unverified.
+
+## Pending movement during sleep
+
+The source keeps the pending push/pull countdown in the awake branch
+(SKWINDOS/dm2byf.cpp:6209-6236). The runtime now leaves it unchanged
+while sleeping and resumes it after waking. A DOS New Game regression
+uses the mounted creature and tile chains with a seeded countdown.
+It passes with the guard and fails without it. The fixture bypasses
+pointer selection and lifting, so it does not prove that route.
+
+## Modern door record word order
+
+The live scene reads DB0 door flags through the mounted dungeon's
+source-word reader. The previous direct little-endian read could assign
+incorrect door types, opening directions and buttons on big-endian editions.
+The source compiles with strict warnings and the DOS live door capture
+remains valid. Matched big-endian live-door rendering still needs verification.
+
+## Source item-type helper
+
+The SKProject compatibility setter now also replaces item-type bits in
+source word order. Its focused helper test covers both byte orders for
+DB5, DB6, DB8, DB9 and DB10. The previous helper fails the new checks.
+
+## Item type replacement
+
+The shared record-pool setter now replaces the type bits in source word order
+for weapons, clothing, potions, containers and miscellaneous items.
+The regression exercises nonzero old types in both byte orders. Spring flask
+conversion now uses this setter and synchronizes the dungeon record mirror.
+The DOS spring media test exercises flask conversion. A big-endian spring
+interaction still needs an original-media integration check.
+
+## DOS sound dialog background
+
+The sound dialog now draws the retail GDAT dialogue picture before its
+controls, following SKWINDOS/dm2byg.cpp:4492-4507. The DOS media fixture
+compares the rendered background against decoded source pixels while
+allowing for the overlaid controls and text. It also checks the label area
+against the source picture. Matched executable captures remain open.
+Enter now closes the dialog through the source 0xDB action. The fixture
+checks both Enter and the existing Back adaptation.
+The source dialogue bitmap is 224×136. Rendering and hit testing now
+translate between that bitmap and the screen viewport. The fixture also
+checks that the status area remains unchanged when the dialog opens.
+
+## DOS sound dialog control count
+
+The sound dialog draws eight controls per bank, following the predecrement
+loops in SKWINDOS/dm2byh.cpp:4678-4700. The retail-media option fixture
+checks that the following label area retains its underlying pixels.
+The previous nine-control loop fails this check with zero unchanged pixels.
+Matched DOS executable captures of the complete dialog remain open.
+
+## DOS redraw queue rotation
+
+The event interpreter now requests the source queue update after a successful
+opcode-6 rotation, following SKWINDOS/dm2bya.cpp:6850-6879. A full queue
+retains the opcode without requesting the update. The focused input test
+checks both the blocked and resumed paths. Live input still needs to own
+the event clock and queue lifecycle.
+
+## New-game pending damage reset
+
+The new-dungeon reset clears the previous party's pending v1e0bb0
+damage and character-sheet option bits alongside the injury masks.
+The DOS wound fixture now seeds all four pending slots and verifies
+the reset clears them before another session is loaded.
+
+## DOS event image color keys
+
+Opcode 7 now passes the signed transparent-color operand to the image
+callback, preserving -1 for an unkeyed blit. The focused test exercises
+the negative key and source GDAT argument order.
+
+## DOS hand-panel event ownership
+
+Opcode 9 now consumes its mask without drawing when no source hero
+owns the hand panel, following SKWINDOS/dm2bya.cpp:6909-6935.
+The callback receives the resolved hero index. The focused test covers
+both an owned hand and an absent owner.
+
+## DOS option scripts and original pictures
+
+The DOS resume fixture now advances the source option scripts through
+the event clock and applies opcode 13 to the selected runtime hero.
+It checks each resulting mask against retail GDAT option pixels in
+both sound modes and checks the six-unit delay. Terminal UI and queue
+callbacks are not bound to live input by this fixture.
+
+## DOS option event script selection
+
+SKW_TRANSMIT_UI_EVENT maps 0x0B/0x93, 0x8E and 0x8C to
+table1d3efd offsets B1, B6 and BB. The compatibility resolver retains
+the source option masks, six-unit delays and terminal queue/UI opcodes.
+The focused test checks all four event IDs and rejects unrelated IDs.
+Live dispatch still requires the source click queue and flag lifecycle.
+
+## DOS event clock gate
+
+The compatibility event clock now follows SKW_1031_111e
+(SKWINDOS/dm2bya.cpp:6804-6821). It subtracts elapsed time before
+checking mouse and event blockers and resumes the retained cursor when
+the delay expires. The focused test covers partial and excess elapsed
+time, each blocker, and terminal execution. The live input loop still
+needs to own the clock and its source flag lifecycle.
+
 ## DOS character-sheet option mask owner
 
 The runtime now owns v1e100c option bits, admits opcode-13 updates only
@@ -4615,6 +4740,9 @@ reproduces the catalogue comparison using HTTP HTML legends only. The tool
 excludes ambiguous labels and never downloads image or audio files. A separate
 DOS/Mac comparison found 2,994 unique shared labels and 5 shared indices.
 The offline parser test covers entity decoding and duplicate labels.
+Add `--json` to export candidate index mappings for local asset review.
+The report explicitly marks identity as unverified. It contains catalogue
+metadata only and does not download the referenced pictures.
 
 The bounded spell timer handler also allocates a free slot for each light
 continuation. Its focused source-lock test keeps a damage timer live while
@@ -4689,3 +4817,518 @@ not pixel equality or permission to redistribute graphics. Use
 with `mac` to repeat the comparison. Verify decoded local media, palette,
 dimensions and pose before reusing a model or texture. No remote images
 were downloaded.
+
+For repeatable offline comparisons, pass `--catalogue-dir DIRECTORY`
+containing the saved HTML indexes `dm2_pc10_en.html`,
+`dm2_amiga_10_enfrge.html` and/or `dm2_mac_en.html` for the selected
+platforms. These snapshots are metadata only.
+
+The comparison also accepts the indexed Japanese Mac, FM Towns, PC-98,
+PC-9821, Mega CD, Sega CD, IBM PSV, PC-09, French DOS and German DOS
+catalogues. All 13 configured HTTP indexes returned parseable legends in
+the 2026-12-27 check. DOS/FM Towns and DOS/PC-98 yielded 910 and 916
+unique shared labels respectively. These counts describe catalogue labels
+only. Reuse still requires local checks of decoded pixels, palettes,
+dimensions and pose.
+
+## DOS character-sheet bitmap composition
+
+The DOS character sheet now starts with the authenticated CHARSHEET/0/0
+background in a 224×136 bitmap. The selected panel, icons and text are
+composed in bitmap coordinates before copying to the viewport. The sound
+and eye pointer routes now translate screen coordinates to that bitmap.
+SKWINDOS/dm2bye.cpp:985 and SKWINDOS/dm2byc.cpp:752 establish the
+background draw and bitmap destination.
+
+The DOS `--dos-options-only` retail-media fixture passes with the new
+background, option pixels and sound controls. The same fixture fails on
+the previous compositor. The full DOS test currently stops at the
+squad-drag pixel assertion on both the previous and new builds. The
+portrait test now checks the selected inventory owner instead of an obsolete
+compatibility HUD trace. Matched original-executable inventory captures and the remaining DOS
+inventory interactions still need verification.
+
+## Door and shooter timer ownership
+
+Door actions and delayed collision/shooter sounds now allocate a free
+source timer slot. Door continuations also allocate after sounds, since
+SKULLWIN/c_sfx.cpp:326-330 queues an independent timer and can reuse the
+just-freed triggering slot. SKULLWIN/c_timer.cpp:235-256 owns allocation.
+
+The DOS real-media pit/door runtime test passed, including the new check
+that a door action adds a previously unused source slot. Reverting just
+the door-action allocation in a temporary build made the check fail.
+This does not establish matched sound timing or every timer producer.
+
+## Poison cure source-slot recycling
+
+The potion cure now cancels the exact queued timer through the source timer
+owner, returning its source slot to the free list as in
+SKULLWIN/c_hero.cpp::DM2_CURE_POISON and c_timer.cpp::DM2_DELETE_TIMER.
+The DOS original-media antidote fixture verifies a surviving poison timer
+and immediate reuse of the deleted slot. A temporary build with the prior
+direct queue compaction fails the reuse check. Natural poison acquisition
+and matched original-executable timing remain unverified.
+
+## Poison across map transitions
+
+SKULLWIN/c_tim_proc.cpp:3998-4007 processes each timer on its stored
+map and restores the party map after the batch. Poison is a party effect.
+The live poison handler now accepts a valid earlier map and schedules
+its continuation on the party's current map, as in c_hero.cpp:3444-3447.
+A DOS save-derived fixture verifies one HP of damage, remaining poison
+and the continuation map after an off-map timer fires. The prior handler
+fails this fixture. Natural transitions and original-executable timing
+remain to be compared.
+
+## Global hero enchantment countdown across map transitions
+
+SKULLWIN/c_tim_proc.cpp:4110-4121 processes the type-0x47 countdown
+against the global hero state regardless of the stored timer map. The
+runtime now accepts valid timers from another map. The DOS save fixture
+injects a countdown and target after loading and checks the countdown and
+poison postconditions on the next tick. Restoring the previous map guard
+makes the focused test fail. This is a source comparison and a local
+DOS-media test with a strengthened in-memory fixture, not an executable
+capture or proof of complete enchantment parity.
+
+## Global light timers across map transitions
+
+SKULLWIN/c_tim_proc.cpp:4098-4103 switches to the party map before
+processing type 0x46, and line 956 queues its continuation on that map.
+The runtime now follows that map choice even if the original timer was
+queued on another map. The DOS save fixture checks the light delta and
+continuation map alongside the poison and enchantment postconditions.
+Restoring the old map guard fails the fixture. The timer is injected into
+the in-memory session, so this does not establish a matched DOS executable
+capture or complete lighting parity.
+
+## Global enchantment power timers across map transitions
+
+SKULLWIN/c_tim_proc.cpp:4126-4153 applies type 0x48 to the party's
+hero records without restricting it to the stored timer map. The runtime
+now accepts the valid off-map timer. The DOS save fixture seeds a hero's
+power and checks its decrement alongside the other global timer effects.
+Restoring the old map guard fails the fixture. The injected timer does
+not establish a naturally cast spell or full spell parity.
+
+## Damage indicator timers preserve the party pose
+
+Type 0x0C in SKULLWIN/c_tim_proc.cpp:25-31 only changes the hero timer
+index and flag. Although the source scheduler temporarily selects the
+timer map, it restores the party map after processing. The runtime no longer
+changes its persistent party map for this hero-only handler. The DOS save
+fixture injects an off-map indicator and checks the second hero's flag and
+unchanged party coordinates and direction. Restoring the previous handler
+fails the fixture. The injected timer does not prove a natural combat hit.
+
+## Resurrection timers preserve the party pose
+
+The source uses the timer map explicitly for altar and cloud records and
+restores the party map after processing (SKULLWIN/c_tim_proc.cpp:39-125,
+3995-4008). The runtime no longer overwrites the persistent party location
+while handling a resurrection timer. The DOS save fixture seeds a defeated
+second hero and checks phase-zero HP and the unchanged party pose. Restoring
+the previous handler fails the fixture. Natural altar interaction and
+off-map phase-one and phase-two record effects remain unverified.
+
+## Revival formation placement
+
+SKULLWIN/c_hero.cpp:873-914 temporarily excludes the reviving hero from
+position queries. An occupied or unassigned position is replaced with the
+first free position starting at the party facing, and the hero's facing
+is reset. The runtime now follows this placement before restoring HP.
+The DOS save fixture seeds a defeated hero on an occupied position with a
+different facing and checks the resulting position, facing and HP. The
+previous implementation fails the focused test. This covers phase-zero
+revival in a strengthened fixture. Natural altar interaction remains open.
+
+Revival now also clears the inventory projection and updates the session
+snapshot from the live hero. The DOS fixture seeds an in-memory possession
+on the defeated hero and checks both live and snapshot slots after revival.
+The previous handler leaves the snapshot stale and fails this check.
+
+## Source light word synchronization
+
+SKULLWIN/c_tim_proc.cpp:949 updates savegames1.w_00 when processing
+a light timer. The runtime now synchronizes that word's canonical bytes
+with the live light value on load, timer updates, item bonuses and rollback.
+The DOS save fixture checks the word after an injected light timer. Removing
+the byte synchronization fails the test. This verifies state consistency,
+with matched rendered lighting still requiring separate evidence.
+
+## Dynamic scene lighting after a light timer
+
+SKULLWIN/c_tim_proc.cpp:4098-4103 recalculates light after processing
+type 0x46. The live runtime now updates the dynamic c_light receipt after
+the timer changes the source light value, and invalidates the receipt if
+recalculation cannot be proved. The DOS New Game media fixture selects a
+map with an authenticated dynamic light receipt and checks that the
+injected timer changes its source-state hash. The previous handler fails
+this test. The test verifies receipt refresh, with matched DOS pixel
+brightness and natural spell expiration still open.
+
+## Projectile continuation slot ownership
+
+SKULLWIN/c_tim_proc.cpp:895-899 writes the slot returned by
+DM2_QUEUE_TIMER into DB14 word 6 after a projectile step. The runtime
+now allocates the continuation slot and updates the pool record and any
+raw mirror. The DOS reflector fixture keeps the old slot occupied in
+a strengthened queue and verifies the new slot, unique ownership and
+record word. The old implementation fails this fixture. Natural nested
+timer allocation during a projectile move remains to be verified.
+
+## Overdue cloud continuation
+
+SKULLWIN/c_cloud.cpp:753-755 increments the timer's original due time
+before queueing its continuation. The runtime now follows that timestamp
+and allocates a source slot for each continuation. This permits overdue
+clouds to catch up during the current timer pass.
+
+The DOS SKSAVE1 Spell Reflector test still verifies the normal expiry.
+A separate invocation seeds an in-memory subtype 0x28 cloud on the
+retail-allocated DB15 record and verifies three dispatches in one pass.
+The previous implementation fails this strengthened fixture. Natural
+overdue clouds and matching emulator frames remain unverified.
+
+## Resurrection phase continuations
+
+SKULLWIN/c_tim_proc.cpp:100-124 queues phase zero one source tick after
+consuming matching bones. Phase two creates a cloud, advances its original
+timer by five ticks and queues phase one. The runtime now owns both
+continuations, including allocation and phase-two rollback of the timer queue.
+A valid tile without matching bones is a consumed no-op as in the source.
+
+The DOS startup gate checks that an overdue bone timer triggers phase-zero
+HP changes in the same pass. The focused assertion fails with the previous
+runtime. A separate DOS save fixture checks the phase-two continuation's
+original due time and the cloud's independently scheduled expiry. Natural
+altar use and matched executable presentation remain unverified.
+
+The DOS startup gate passed after rebuilding the current viewport and boot
+objects for the local link. With the same objects the baseline runtime fails
+the new revival assertion. The gate reports its existing optional item-root
+fixture as skipped for the selected party.
+
+## Resurrection bones classification
+
+The source checks DB10 class 2 through c_record.cpp:245-249, then
+compares the charge from word bits 14-15 with the hero index. The runtime
+now checks the record's low seven bits instead of its pool index. The DOS
+startup fixture uses a nonzero DB10 index and passes the complete gate.
+The previous runtime fails both the bone removal and revival assertions.
+The fixture is source-shaped and does not establish a natural altar route.
+
+## Revival clouds on actuator tiles
+
+SKULLWIN/c_cloud.cpp::DM2_CREATE_CLOUD appends the new DB15 record to
+the tile chain. The resurrection handler no longer rejects a DB3
+predecessor. A DOS save fixture selects an existing actuator tile,
+checks the original head and tail, the appended cloud, its raw tail
+mirror and its scheduled continuation. The old guard fails this test.
+The complete DOS startup gate and the normal cloud timing tests pass.
+Natural altar interaction and other platform routes remain unverified.
+
+## Resurrection record links and word order
+
+The resurrection handler now treats directional record handles with bit 15
+set as valid and checks only the null and end sentinels. SKULLWIN
+c_record.cpp:56-79 describes the linked-record representation. Bone class
+and charge and mirrored chain words use the dungeon's word order.
+
+A separate temporary DOS startup fixture sets direction bit 15 on the
+altar bone handle. The complete gate passes with this change and fails
+the bone-cut and revival assertions with the preceding runtime. A focused
+word-access check covers both byte orders. A full big-endian resurrection
+transaction and natural altar interaction remain unverified.
+
+## DOS water springs
+
+The wall click path now resolves the source ornament's GDAT water flag
+(field 0x0b) and fills living champions to 0x800 when the hand is empty.
+Held items follow the source charge or water-flask branch, with both
+record owners updated. SKWINDOS/dm2byf.cpp:1650-1674 establishes the
+interaction. The separate movement test in dm2bye.cpp uses field 0x0c.
+
+The DOS retail test clicks the map-2 spring through the viewport, checks
+all living champions, and checks a held container's charge and raw mirror.
+Its hand is cleared and then populated in memory for the fixture. The old
+runtime fails the test. The complete DOS startup gate also passes, with
+its existing optional item-root skip. Other platform spring behavior and
+natural rebirth-altar use remain unverified.
+
+## HEAL_SELF command
+
+The command now follows SKULLWIN/c_engage.cpp:513-544 and 839-870
+for skill-sized healing chunks, mana clamping and command skill XP.
+The hand-command dispatcher accepts action 36 and awards the computed XP.
+The SKWINDOS decompilation differs in one healing assignment, so exact
+DOS behavior for partial final chunks remains unverified.
+
+Focused command unit tests and the local DOS saved-session runtime test
+pass. The latter seeds a wound and directly invokes the runtime command,
+checking HP, mana and the hero update flag. Natural hand selection and
+live skill XP awards remain unverified.
+
+## MANA_GAIN command
+
+The hand dispatcher now admits source action 11. The runtime updates
+savegames1.b_03 using the command delay, caps it at 200, and consumes
+one unit per source tick, following SKULLWIN/c_engage.cpp:390-396 and
+startend.cpp:884-889. This byte influences creature AI.
+
+The local DOS saved-session test passes for increment, saturation and
+tick decay using a constructed command. Natural hand selection, skill
+XP and the full creature response remain unverified.
+
+## Indoor missile replay after creatures
+
+SKWINDOS/dm2byf.cpp:1980-1993 replays earlier flying-item slots
+after a successful creature draw. The live renderer now repeats the
+PICST selection and draw at that point, with the existing wall replay.
+The unsigned source subtraction skips lookback for slots 0–6, and the
+first eligible slot is 7. The focused scheduler checks cover both edges.
+
+The scheduler tests, DOS startup gate and seeded authentic-GDAT raster
+test pass. The raster test exercises the private replay helper using a
+controlled DB14 event and compares framebuffer output at the lookback
+boundaries. A matched overlapping creature and missile frame is still
+needed to verify pixel ordering through the complete live viewport.
+
+Retail DOS CMDSTR inspection also confirmed that all three Mana Gain
+rows omit WHERE. The dispatcher now accepts that optional field as zero.
+The media test checks those rows and their source delays.
+
+## CONFUSE_CREATURE hand command
+
+The command now follows SKULLWIN/c_engage.cpp:315-328 and
+c_creature.cpp:1308-1339. It uses true skill 14, the source creature
+resistance nibble and session RNG, then dispatches the source CAII attack
+with zero HP damage. Ordinary misses award one quarter of field 9 XP.
+The hand dispatcher accepts the optional CMDSTR fields omitted by retail
+rows. CAII's source providers are bound before a hand command can run,
+including before the first creature think timer.
+
+Focused command tests and a seeded DOS saved-session target/empty-tile
+test pass. The latter checks source RNG advancement and the miss receipt.
+The command is constructed in that fixture. Natural hand selection,
+live XP awards and matched DOS presentation remain unverified.
+
+## Projectile map-chip mirror direction
+
+SKWIN/SkWinCore.cpp:10720-10725 selects the map-chip mirror from
+ObjectID direction relative to the party. The timer direction still
+selects the frame class. A focused render-plan test passes with distinct
+object and timer directions. The legacy projectile drain does not retain
+an independent ObjectID direction, so live map-chip parity remains
+unverified. The separate DB14 flying-item path retains its own source
+geometry and mirror rules.
+
+## STEP_FORWARD and floor sensors
+
+SKULLWIN/c_engage.cpp:354-384 keeps a blocked step successful while
+clearing its hand cooldown. The command now binds the party movement
+owner and source creature flags. For ordinary floor transitions, the
+bounded c_moverec.cpp:1790-1973 sensor planner handles DB3 types 1 and 2
+and queues source-ordered actuator messages. Unsupported sensors, required
+sound effects and special-square transitions reject before movement.
+
+Focused command and sensor tests pass. A DOS saved-session fixture
+checks floor movement, blocked walls, seeded sensor arrival and departure
+timers, and unchanged state on an unsupported sensor. Natural hand
+selection, sound effects, other sensor types, and matched DOS behavior
+remain unverified.
+
+## CONSUME food and charged water
+
+The PC command now binds the active hero's selected hand to the
+SKULLWIN/c_hero.cpp consumption path. Food applies the item bonus and
+removes the record from the hand. Charged water decrements its charge
+and retains the item. The owner clamps HP and stamina and refreshes
+inventory weight and presentation flags. The command distinguishes a
+source no-op from an unavailable owner.
+
+Focused command tests and a seeded retail DOS hand test pass for food
+and water. Natural hand-menu selection, potion effects, and matched
+original-executable timing remain unverified.
+
+## Nearer door pixel replay
+
+The source-material viewport captures opaque door pixels even when no
+stairs are visible. After a proven object pass, strictly nearer doors
+are replayed with wall occlusion respected. The focused pixel test
+checks transparent walls, nearer and farther doors, and foreground
+objects. Same-pass ordering and matched DOS overlap captures remain open.
+
+## Bounded stamina potion
+
+The PC CONSUME owner now admits DB8 kind 5 stamina potions with
+powers 0–34, following the SKULLWIN integer arithmetic. It replaces
+the consumed potion with an empty flask and refreshes the selected hand
+and weight. Allocation or synchronization failure rolls back the
+transaction. The focused arithmetic test and seeded DOS hand test pass.
+Other potion kinds and out-of-range powers remain unavailable.
+
+## DOS inventory input precedence
+
+The PC inventory click table now takes precedence over the optional
+host sound dialog. The RAW4 sound icon overlaps the source return
+control, so its drawing rectangle cannot serve as the entire hit
+region. The host dialog remains accessible from unclaimed icon pixels.
+The focused DOS options test passes with the updated click selection.
+
+## Ability and water potions
+
+The shared PC flask transaction now admits potion kinds 0–3 and 9.
+The ability effects use SKULLWIN's source ability indices and
+diminishing returns. Water adds 0x640 up to 0x800. The seeded DOS
+hand test verifies all six supported kinds, including stamina, and
+checks the replacement flask. Focused effect tests pass.
+
+## Bounded mana potion
+
+Kind 7 now uses the shared flask transaction. The source-shaped
+candidate is capped at 900 before excess mana is reduced. The focused
+test covers normal and over-maximum mana and the cap. The seeded DOS
+hand test passes for all seven supported kinds. Abnormal mana values
+and a zero source divisor remain rejected.
+
+## Bounded healing potion
+
+Kind 8 applies the source HP gain for heroes with no body injuries,
+with the source quotient and maximum-HP clamp. The seeded DOS hand
+test checks healing and flask replacement. Injured heroes and powers
+outside the bounded range remain unavailable until the injury and RNG
+path is bound.
+
+## DOS inventory raster and input regression
+
+The DOS inventory now gives nonselected portrait selection precedence
+over the broad return region. Source-order food/water bars and labels,
+and the eye/status ordering, follow SKWINDOS. The DOS M11 regression
+now translates viewport-local GDAT coordinates to screen coordinates
+when checking status, portraits, CHARSHEET, icons and survey text.
+
+The focused authentic DOS new-game/resume regression exits successfully
+with freshly compiled M11 and test objects and reused local libraries.
+It covers portrait switching, inventory transfer/restore and the
+available retail art. Some media and an edible hand candidate were
+unavailable. This incremental run is not a full clean build.
+
+## Empty-hand EQUIP and natural command fields
+
+The PC hand menu now resolves source hero-class commands for an empty
+hand. EQUIP transfers the selected pouch/scabbard possession using
+source slot priority and removal/equip bonuses. The transaction rolls
+back on unsupported bonus or weight ownership. Occupied destinations
+and unowned light effects remain closed.
+
+Retail DOS CMDSTR scans found 32 EQUIP and 24 CONSUME rows without
+field 9. Missing source-zero fields are now accepted for these commands.
+Seeded DOS tests exercise both actual compacted menus and hand transfers.
+A naturally encountered selection and light-bearing equipment remain
+unverified.
+
+## Self-enchantment hand commands
+
+PC hand actions 12–15 now bind the source aura mapping and timer
+transaction. Replacing an aura returns removed timer slots to the
+source allocator. The seeded DOS test checks each aura, power,
+duration, replacement of the prior timer and rollback on queue
+exhaustion. All four commands also execute through the compacted
+retail hand menu with seeded items. Naturally encountered selection
+remains unverified.
+
+## CREATE_CLOUD hand command
+
+The PC hand action now uses the shared DB15 Spell Reflector cloud
+owner for subtype 0xff8e. Hand power retains its source word duration.
+A rejected owner restores hand state, flags and RNG before costs or
+charges are applied. The seeded DOS test exercises the retail compacted
+menu, expiry, the 256-power boundary and full-queue rollback.
+
+## HERO_ACT hand commands
+
+PC actions 33–35 bind source auras 1, 0 and 2. Zero mana skips the
+effect, partial mana drains the remainder and halves the duration,
+and full cost spends four mana. Partial and zero-mana commands
+quarter the source skill experience. The seeded DOS test exercises
+all three retail menus, MP 0/1/3/4, timer values and queue rejection.
+The bounded adapter rejects delays above 10922.
+
+## Optional GPU renderer compilation
+
+The opt-in SDL renderer translation unit compiles with
+FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE enabled after generating the
+embedded shader headers locally. All seven DM2 shader modules pass
+SPIR-V validation, and the live door-leaf material test passes.
+This checks compilation and shader validity. It does not establish
+live GPU presentation or visual parity.
+
+## LOAD_GDAT_INTERFACE hand command
+
+PC action 54 binds the subtype-16 command marker to the first active
+subtype-15 text record in source map/x/y order. The bounded owner
+supports plain-floor moves on the current map. Missing matches update
+the source feedback counter and countdown. The seeded DOS test exercises
+the retail compacted menu, no-match countdown boundaries and a same-map
+destination. The test changes only in-memory session records.
+
+## SET_MINION_DESTINATION bounds and hand transaction
+
+PC action 44 now distinguishes an out-of-bounds destination from an
+unbound runtime owner. Source failure retains the hand flag, sets a
+one-tick cooldown and awards no skill experience. Adapter rejection
+restores the pre-dispatch state. The seeded DOS test checks bounds,
+destination word preservation, hand flags, successful XP and rollback.
+The nonzero XP field is supplied by the test fixture.
+
+## Live hand skill experience
+
+The live PC hand dispatcher now awards source field-9 skill experience
+for cloud, light, party healing, self-enchantment and interface commands.
+Seeded DOS menu tests verify skill changes and enchantment/light queue
+rollback. The light test covers retail actions 6 and 38. Action 39 lacks
+a discovered retail DOS hand row. Test-only field-9 overrides provide
+nonzero XP where retail rows omit it.
+
+## Same-pass door and static-object ordering
+
+The source scheduler now places the player-cell door after the dungeon
+tile passes and carries the raw tile-head handle into the viewport.
+Same-pass static objects replay the captured door surface for source
+pre-door slots. Focused pixel and door scene-control tests pass in the
+local build. Source side-frame masks and missile-only ordering remain
+incomplete.
+
+## Missile-only door occlusion
+
+The indoor missile path now applies the source door slot mask and
+nearer wall/door replay even when no item or creature owns the slot.
+The focused door pixel regression and local executable build pass.
+Matched DOS scene captures remain outstanding.
+
+## Interface target flag clearing
+
+The DOS hand-action subtype-15 path now follows SKWINDOS
+`dm2bye.cpp` R_3D93B type 4 by clearing the active bit on DB2 subtype-15
+records in marked squares. The traversal validates chains before mutation.
+The seeded original-media test covers a second map, inactive and unrelated
+records, a corrupt cycle and the no-movement result. Resumed mutable-map
+ownership and natural play remain unverified.
+
+## DOS injured-hero healing potion
+
+The PC hand transaction now applies the source injury-clearing loop after
+healing. Its random stream is committed only after flask replacement and
+weight accounting succeed. The seeded DOS original-media test verifies a
+four-draw recovery and the resulting RNG state. Natural use and the other
+platforms remain unverified.
+
+## DOS cross-map interface floors
+
+The subtype-16 hand command now loads the destination map for floors
+containing only interface markers or inert records, following SKWINDOS `dm2bya.cpp` R_3BF83 and
+`dm2bye.cpp` R_3D93B. A seeded original-media DOS test verifies the map
+change and retained facing. Other actuator-bearing squares, resumed mutable-map
+ownership and natural command discovery remain unverified.

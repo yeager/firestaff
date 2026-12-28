@@ -61,7 +61,8 @@ typedef struct Dm1ModernMaterial {
     Dm1ModernTexture albedo;
     Dm1ModernTexture normal;
     Dm1ModernTexture roughnessMap;
-    /* Optional linear red-channel map multiplied by metallic. */
+    /* Optional linear map, red channel in [0,255]. When absent the
+     * metallic scalar is used. The map uses the same UVs as the other maps. */
     Dm1ModernTexture metallicMap;
 } Dm1ModernMaterial;
 
@@ -79,6 +80,15 @@ typedef struct Dm1ModernAtmosphere {
     float color[3];      /* Linear HDR in-scattering color. */
     float maxOpacity;    /* Clamped to 0..0.35; clue materials cap at 0.15. */
 } Dm1ModernAtmosphere;
+
+/* Optional authored horizontal canopy plane. Each byte is the fraction of
+ * sunlight transmitted at a cell center. Outside the grid is opaque. The
+ * scene owns the grid and the caller explicitly enables it. */
+typedef struct Dm1ModernCanopy {
+    int enabled;
+    float originX, originZ, cellSize, height;
+    uint8_t transmission[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
+} Dm1ModernCanopy;
 
 typedef struct Dm1ModernCamera {
     float x;
@@ -199,11 +209,18 @@ typedef struct Dm1ModernScene {
     uint8_t sourceItemRoughness[4];
     uint8_t proceduralRoughness[DM1_MODERN_MATERIAL_CAPACITY][16];
     uint8_t floorMaterialId;
+    /* Explicit authored water ownership. Disabled by default. Only fragments
+     * with this material ID on the horizontal plane receive planar reflection. */
+    int planarWaterEnabled;
+    uint8_t planarWaterMaterialId;
+    float planarWaterHeight;
+    float planarWaterRippleStrength; /* 0 is flat, 1 is a subtle world-anchored ripple. */
     uint8_t ceilingMaterialId;
     uint8_t sourceFlaskStack; /* Restored F0115 floor stack ending in a clear flask. */
     uint8_t sourceCeilingLight; /* Filtered G79 bounce on the built-in ceiling. */
     float environmentColor[3];
     Dm1ModernAtmosphere atmosphere;
+    Dm1ModernCanopy canopy;
     Dm1ModernEnvironment environment;
     const Dm1ModernSpecularEnvironment *specularEnvironment;
     float lightDirection[3];

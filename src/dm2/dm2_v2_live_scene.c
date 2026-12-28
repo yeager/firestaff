@@ -32,7 +32,8 @@ static void dm2_v2_live_scene_bind_door_records(
                 (uint16_t)(1u << door->cell_index);
             continue;
         }
-        word2 = (uint16_t)record[2] | ((uint16_t)record[3] << 8);
+        /* DB0 remains in the mounted edition's source word order. */
+        word2 = dm2_v1_dungeon_read_record_u16(dungeon, record + 2);
         door->source_record_handle = (uint16_t)handle;
         door->source_record_word2 = word2;
         door->record_type = (uint8_t)(word2 & 1u);

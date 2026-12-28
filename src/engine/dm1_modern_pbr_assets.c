@@ -46,11 +46,15 @@ int dm1_modern_pbr_assets_load(Dm1ModernPbrAssets *assets,
     admission->provenance!=DM1_MODERN_PBR_PROVENANCE_AUTHORED_SYNTHETIC)
   return 0;
  for(material=0;material<DM1_MODERN_PBR_MATERIAL_COUNT;material++)
-  for(channel=0;channel<DM1_MODERN_PBR_CHANNEL_COUNT;channel++){
-   const Dm1ModernPbrMapSpec *spec=&admission->maps[material][channel];
+  for(channel=0;channel<=DM1_MODERN_PBR_CHANNEL_COUNT;channel++){
+   int isMetallic=channel==DM1_MODERN_PBR_CHANNEL_COUNT;
+   const Dm1ModernPbrMapSpec *spec=isMetallic?&admission->metallic[material]:
+       &admission->maps[material][channel];
    void *decoded=NULL;
    size_t bytes=0;
    int width=0,height=0,x,y,c;
+   if(isMetallic&&!spec->path&&!spec->expectedFnv1a64&&
+      !spec->width&&!spec->height)continue;
    if(!file_hash_and_header(spec)||
       !dm1_v22_decode_png_rgba(spec->path,&width,&height,&decoded,&bytes))goto fail;
    if(width!=spec->width||height!=spec->height||
@@ -59,11 +63,13 @@ int dm1_modern_pbr_assets_load(Dm1ModernPbrAssets *assets,
     const uint8_t *source=(const uint8_t *)decoded+
         ((size_t)(y*height/DM1_MODERN_PBR_TILE_SIZE)*width+
          x*width/DM1_MODERN_PBR_TILE_SIZE)*4;
-    uint8_t *target=assets->rgba[material][channel]+
+    uint8_t *target=(isMetallic?assets->metallic[material]:
+        assets->rgba[material][channel])+
         ((size_t)y*DM1_MODERN_PBR_TILE_SIZE+x)*4;
     for(c=0;c<4;c++)target[c]=source[c];
    }
    free(decoded);
+   if(isMetallic)assets->metallicMask|=1u<<material;
   }
  assets->admitted=1;
  return 1;
@@ -85,6 +91,11 @@ int dm1_modern_pbr_assets_bind(Dm1ModernScene *scene,
    *targets[channel]=(Dm1ModernTexture){assets->rgba[material][channel],
        DM1_MODERN_PBR_TILE_SIZE,DM1_MODERN_PBR_TILE_SIZE,
        DM1_MODERN_PBR_TILE_SIZE*4};
+  scene->materials[material].metallicMap=(Dm1ModernTexture){0};
+  if(assets->metallicMask&(1u<<material))
+   scene->materials[material].metallicMap=(Dm1ModernTexture){
+       assets->metallic[material],DM1_MODERN_PBR_TILE_SIZE,
+       DM1_MODERN_PBR_TILE_SIZE,DM1_MODERN_PBR_TILE_SIZE*4};
  }
  return 1;
 }

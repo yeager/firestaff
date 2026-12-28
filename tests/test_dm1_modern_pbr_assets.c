@@ -81,7 +81,23 @@ int main(void){
   CHECK(m->normal.rgba8==assets->rgba[material][DM1_MODERN_PBR_NORMAL]);
   CHECK(m->roughnessMap.rgba8==assets->rgba[material][DM1_MODERN_PBR_ROUGHNESS]);
   CHECK(m->albedo.rgba8[0]==200&&m->albedo.rgba8[1]==30&&m->albedo.rgba8[2]==20);
+  CHECK(!m->metallicMap.rgba8);
  }
+ admission.metallic[1]=admission.maps[1][DM1_MODERN_PBR_ROUGHNESS];
+ admission.metallic[1].expectedFnv1a64++;
+ CHECK(!dm1_modern_pbr_assets_load(assets,&admission));
+ CHECK(!dm1_modern_pbr_assets_bind(&scene,assets));
+ admission.metallic[1].expectedFnv1a64--;
+ CHECK(dm1_modern_pbr_assets_load(assets,&admission));
+ CHECK(assets->metallicMask==2u);
+ CHECK(dm1_modern_pbr_assets_bind(&scene,assets));
+ CHECK(scene.materials[1].metallicMap.rgba8==assets->metallic[1]);
+ CHECK(scene.materials[1].metallicMap.rgba8[0]==200);
+ CHECK(!scene.materials[0].metallicMap.rgba8);
+ memset(&admission.metallic[1],0,sizeof(admission.metallic[1]));
+ CHECK(dm1_modern_pbr_assets_load(assets,&admission));
+ CHECK(dm1_modern_pbr_assets_bind(&scene,assets));
+ CHECK(!scene.materials[1].metallicMap.rgba8);
  CHECK(unlink(path)==0&&rmdir(base)==0);
  free(assets);
  return 0;

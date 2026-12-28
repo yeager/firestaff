@@ -991,9 +991,10 @@ int dm2_v1_viewport_build_indoor_live_missile_draw_plan(
 
         for (int slot_index = 0; slot_index < slot_count; ++slot_index) {
             const uint8_t current_position = order[slot_index];
-            if (creature_draw_success[pass][slot_index]) {
+            /* The source subtracts seven into an unsigned 16-bit index.
+             * Slots below seven wrap and therefore skip the replay loop. */
+            if (slot_index >= 7 && creature_draw_success[pass][slot_index]) {
                 int first_replay = slot_index - 7;
-                if (first_replay < 0) first_replay = 0;
                 for (int replay = first_replay; replay < slot_index; ++replay) {
                     const uint8_t position = order[replay];
                     if ((missile_mask & (1u << position)) == 0u) continue;
@@ -4693,11 +4694,8 @@ int dm2_v1_viewport_build_door_render_plan(
         return 1;
     }
 
-    /* Source frames follow DM2_DRAW_DUNGEON_TILES plus the front-player tile.
-     * table1d7029 does not list cell zero, but skproject still draws an
-     * admitted directly-facing DB0 door through the later player-tile/
-     * DRAW_DOOR path. Admit D0C only after runtime has attached that G1 root;
-     * all other cells remain bound to the table1d7029 scheduler below. */
+    /* DRAW_PLAYER_TILE calls DRAW_DOOR_TILE(0) after the table1d7029
+     * cells. Its direct door call has no frames. */
     const int source_scheduler =
         s->source_materials_required && s->gdat_scene_control_ready;
     const int iteration_count = source_scheduler
@@ -4711,16 +4709,11 @@ int dm2_v1_viewport_build_door_render_plan(
         DM2_V1_DoorRender *row;
         DM2_V1_ViewportRect panel_rect;
 
-        if (source_scheduler && iteration == 0) {
+        if (source_scheduler && iteration == 20) {
             square = DM2_SQ_D0C;
-            source_pass = -1;
             vs = &s->squares[square];
-            if (!vs->door_direct_g1_root) {
-                continue;
-            }
         } else if (source_scheduler) {
-            const int cell = s_dm2_draw_dungeon_tiles_cells[iteration - 1];
-            source_pass = iteration - 1;
+            const int cell = s_dm2_draw_dungeon_tiles_cells[iteration];
             for (int candidate = 0; candidate < DM2_SQ_COUNT; ++candidate) {
                 if (dm2_v1_viewport_skproject_cell_for_square(candidate) == cell) {
                     square = candidate;
@@ -4779,8 +4772,10 @@ int dm2_v1_viewport_build_door_render_plan(
                 dm2_v1_viewport_door_panel_graphic_index_for_square(square);
         }
         row->frame_gdat_index =
+            source_scheduler && source_pass == 20 ? 0 :
             dm2_v1_viewport_door_frame_graphic_index_for_square(square);
-        for (int side = 0; side < 2; ++side) {
+        for (int side = 0; side < 2 &&
+             !(source_scheduler && source_pass == 20); ++side) {
             int field, rect_number, mirror_flip, offset_x, offset_y;
             if (dm2_v1_viewport_door_side_frame_source_for_movement(
                     square, side, s->gdat_scene_movement_active, &field,
@@ -4832,7 +4827,8 @@ int dm2_v1_viewport_build_door_render_plan(
             dm2_v1_viewport_door_visible_panel_rect(&panel_rect,
                                                     row->door_open_pct);
         row->frame_rect = dm2_v1_viewport_wall_frame_rect(square);
-        if (vs->door_button || vs->door_wall_button) {
+        if (!(source_scheduler && source_pass == 20) &&
+            (vs->door_button || vs->door_wall_button)) {
             if (!dm2_v1_viewport_door_button_rect_for_square_from_source(
                     s, square, &row->button_rect)) {
                 /* Default button placement is likewise a RAW4-owned source
@@ -6033,6 +6029,66 @@ static void dm2_v1_replay_stair_doors(DM2_V1_ViewportState *s,
                 s->framebuffer[pos] = replay->pixels[pos];
         }
     }
+}
+
+static void dm2_v1_replay_same_pass_door_before_static(
+    DM2_V1_ViewportState *s, const DM2_V1_StairDoorReplay *replay,
+    int source_pass, int display_index)
+{
+    uint8_t order[25];
+    int cell, square = -1, count;
+
+    /* SKULLWIN c_gui_vp.cpp DM2_DRAW_DOOR_TILE draws static positions
+     * 0..9 (mask 0x3ff), then the door, then positions 10..24
+     * (mask 0x1fffc00). DRAW_STATIC_OBJECT tests the 5x5 position,
+     * which differs from the display index for center/right cells. */
+    if (!s || !s->framebuffer || !replay || !replay->passes ||
+        !replay->pixels || source_pass < 0 || source_pass > 20)
+        return;
+    cell = source_pass == 20 ? 0 : s_dm2_draw_dungeon_tiles_cells[source_pass];
+    count = dm2_v1_viewport_static_object_display_order(cell, order);
+    if (display_index < 0 || display_index >= count)
+        return;
+    for (int i = 0; i < DM2_SQ_COUNT; ++i) {
+        if (dm2_v1_viewport_skproject_cell_for_square(i) == cell) {
+            square = i;
+            break;
+        }
+    }
+    if (square < 0 || !(s->squares[square].flags & DM2_SQF_HAS_DOOR))
+        return;
+    if (source_pass == 20) {
+        /* DRAW_DOOR_TILE(0) returns immediately after DRAW_DOOR:
+         * positions 0..9 and the optional 12 all precede the door. */
+        if (order[display_index] >= 10 &&
+            (order[display_index] != 12 ||
+             !s->squares[square].door_tile_head_valid ||
+             s->squares[square].door_tile_head == 5u))
+            return;
+    } else if (order[display_index] >= 10) return;
+    for (int y = 0; y < replay->height; ++y) {
+        for (int x = 0; x < dm2_v1_viewport_draw_width(s); ++x) {
+            size_t pos = (size_t)y * (size_t)replay->stride + (size_t)x;
+            if (replay->passes[pos] == (uint8_t)(source_pass + 1))
+                s->framebuffer[pos] = replay->pixels[pos];
+        }
+    }
+}
+
+static int dm2_v1_player_door_static_slot_admitted(
+    const DM2_V1_ViewportState *s, int source_pass, int display_index)
+{
+    uint8_t order[25];
+    int count;
+    if (!s || source_pass != 20 ||
+        !(s->squares[DM2_SQ_D0C].flags & DM2_SQF_HAS_DOOR))
+        return 1;
+    count = dm2_v1_viewport_static_object_display_order(0, order);
+    if (display_index < 0 || display_index >= count) return 0;
+    return order[display_index] < 10 ||
+        (order[display_index] == 12 &&
+         s->squares[DM2_SQ_D0C].door_tile_head_valid &&
+         s->squares[DM2_SQ_D0C].door_tile_head != 5u);
 }
 
 static void dm2_v1_blit_tiled_material_bitmap(DM2_V1_ViewportState *s,
@@ -7248,8 +7304,10 @@ int dm2_v1_viewport_build_projectile_render_plan(
             category,
             src->projectile_type,
             src->frame_index);
+        /* SKWIN DRAW_MAP_CHIP uses timer direction for the frame class,
+         * but the missile ObjectID direction for the mirror table. */
         row->flip_mirror = dm2_v1_viewport_projectile_flip_for_direction(
-            src->direction,
+            src->object_direction,
             s->party_dir);
         row->cloud_flip_from_seed =
             (src->render_kind == DM2_V1_PROJECTILE_RENDER_CLOUD);
@@ -8280,10 +8338,10 @@ void dm2_v1_render_walls(DM2_V1_ViewportState *s)
     dm2_v1_render_walls_with_replay(s, NULL);
 }
 
-static void dm2_v1_replay_nearer_walls(DM2_V1_ViewportState *s,
-                                       const DM2_V1_WallReplayPlan *replay,
-                                       const uint8_t *pre_objects,
-                                       int object_pass, int include_same_pass)
+static void dm2_v1_replay_nearer_walls_with_doors(
+    DM2_V1_ViewportState *s, const DM2_V1_WallReplayPlan *replay,
+    const uint8_t *pre_objects, int object_pass, int include_same_pass,
+    const DM2_V1_StairDoorReplay *doors)
 {
     if (!s || !replay || !pre_objects || !s->framebuffer || object_pass < 0)
         return;
@@ -8312,6 +8370,15 @@ static void dm2_v1_replay_nearer_walls(DM2_V1_ViewportState *s,
                 if ((unsigned)fx >= (unsigned)dm2_v1_viewport_draw_width(s) ||
                     sx < 0 || sx >= material->width ||
                     sx >= material->stride) continue;
+                /* A nearer door already restored over the object must
+                 * survive a wall that is behind that door. */
+                if (doors && doors->passes && doors->stride == s->fb_stride &&
+                    fy < doors->height &&
+                    doors->passes[fy * doors->stride + fx] >
+                        (uint8_t)(panel->render_step + 1) &&
+                    doors->passes[fy * doors->stride + fx] >
+                        (uint8_t)(object_pass + 1))
+                    continue;
                 if (material->pixels[sy * material->stride + sx] !=
                     (uint8_t)s->gdat_scene_colorkey)
                     s->framebuffer[fy * s->fb_stride + fx] =
@@ -8319,6 +8386,15 @@ static void dm2_v1_replay_nearer_walls(DM2_V1_ViewportState *s,
             }
         }
     }
+}
+
+static void dm2_v1_replay_nearer_walls(DM2_V1_ViewportState *s,
+                                       const DM2_V1_WallReplayPlan *replay,
+                                       const uint8_t *pre_objects,
+                                       int object_pass, int include_same_pass)
+{
+    dm2_v1_replay_nearer_walls_with_doors(s, replay, pre_objects,
+                                          object_pass, include_same_pass, NULL);
 }
 
 static int dm2_v1_draw_source_image(
@@ -9448,269 +9524,6 @@ static void dm2_v1_render_doors_with_stair_capture(
         int frame_drawn_asset = 0;
         int button_drawn_asset = 0;
 
-        if (!custom_wall_button_only && s->source_materials_required &&
-            door->panel_visible_rect.w > 0 &&
-            door->panel_visible_rect.h > 0) {
-            const DM2_V1_DoorMaterial *panel =
-                &materials[i][DM2_DOOR_MATERIAL_PANEL];
-            source_door = *door;
-            source_door.panel_rect = panel->source_rect;
-            /* The only admitted current geometry route is the closed panel;
-             * partial opening/split-panel placement remains fail-closed. */
-            source_door.panel_visible_rect = panel->source_rect;
-            render_door = &source_door;
-        }
-
-        if (!custom_wall_button_only &&
-            render_door->panel_visible_rect.w > 0 &&
-            render_door->panel_visible_rect.h > 0) {
-            const uint8_t *panel_pixels = NULL;
-            int panel_w = 0;
-            int panel_h = 0;
-            int panel_stride = 0;
-            int panel_drawn_asset = 0;
-            const DM2_V1_DoorMaterial *source_panel =
-                &materials[i][DM2_DOOR_MATERIAL_PANEL];
-            const int horizontal_split = s->source_materials_required &&
-                source_panel->panel_command_count == 2;
-            if (horizontal_split) {
-                int split_drawn = 0;
-                for (int part = 0; part < source_panel->panel_command_count;
-                     ++part) {
-                    const DM2_V1_GdatDoorOverlayM11Command *command =
-                        source_panel->panel_commands[part];
-                    if (!command || !command->pixels || !command->decoded_hash ||
-                        !command->palette_hash ||
-                        (command->light_palette != 0u &&
-                         (!s->gdat_c_light_receipt_ready ||
-                          command->palette_darkness > 64u ||
-                          command->palette_light_receipt_hash !=
-                              s->gdat_c_light_receipt_hash ||
-                          command->palette_transform_hash == 0u)) ||
-                        command->source_width == 0u || command->source_height == 0u ||
-                        command->source_x + command->source_width > command->width ||
-                        command->source_y + command->source_height > command->height ||
-                        command->rect_width == 0u || command->rect_height == 0u ||
-                        dm2_v1_weather_pixels_hash(command->pixels,
-                                                   command->width,
-                                                   command->height,
-                                                   command->width) !=
-                            command->decoded_hash ||
-                        dm2_v1_weather_pixels_hash(command->palette16, 16, 1,
-                                                   16) != command->palette_hash) {
-                        dm2_v1_block_source_material(
-                            s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_DOOR);
-                        return;
-                    }
-                    memcpy(s->active_asset_palette16, command->palette16,
-                           sizeof(s->active_asset_palette16));
-                    s->active_asset_palette_hash = command->palette_hash;
-                    s->active_asset_palette_ready = 1;
-                    dm2_v1_blit_door_capture(
-                        s, vp, stride, command->rect_x, command->rect_y,
-                        command->rect_width, command->rect_height,
-                        command->pixels, command->source_x, command->source_y,
-                        command->source_width, command->source_height,
-                        command->width, command->color_key, 0,
-                        &s->gdat_sprite_palette_consumed_count, replay, door->source_pass < 0 ? 20 : door->source_pass);
-                    ++split_drawn;
-                    ++door_panel_asset_count;
-                    s->last_door_panel_asset_blit_valid = 1;
-                    s->last_door_panel_asset_blit = (DM2_V1_DoorAssetBlit){
-                        command->gdat_index,
-                        { (int)command->source_x, (int)command->source_y,
-                          (int)command->source_width, (int)command->source_height },
-                        { command->rect_x, command->rect_y,
-                          command->rect_width, command->rect_height },
-                        command->width, command->color_key };
-                    s->last_door_panel_asset_src_w = command->width;
-                    s->last_door_panel_asset_src_h = command->height;
-                    s->last_door_panel_asset_src_stride = command->width;
-                }
-                if (split_drawn != 2) {
-                    dm2_v1_block_source_material(
-                        s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_DOOR);
-                    return;
-                }
-                materials[i][DM2_DOOR_MATERIAL_PANEL].consumed = 1;
-                panel_drawn_asset = 1;
-            }
-            if (!horizontal_split && s->source_materials_required) {
-                const DM2_V1_DoorMaterial *material =
-                    &materials[i][DM2_DOOR_MATERIAL_PANEL];
-                panel_pixels = material->pixels;
-                panel_w = material->width;
-                panel_h = material->height;
-                panel_stride = material->stride;
-                memcpy(s->active_asset_palette16, material->palette16,
-                       sizeof(s->active_asset_palette16));
-                s->active_asset_palette_hash = material->palette_hash;
-                s->active_asset_palette_ready = material->palette_hash != 0u;
-            }
-            if (!horizontal_split && ((s->source_materials_required && panel_pixels &&
-                  panel_w > 0 && panel_h > 0) ||
-                 (!s->source_materials_required && render_door->panel_gdat_index != 0 &&
-                dm2_v1_fetch_viewport_local_material(s,
-                                                      render_door->panel_gdat_index,
-                                                      &panel_pixels,
-                                                      &panel_w,
-                                                      &panel_h,
-                                                      &panel_stride) == 0 &&
-                  panel_pixels && panel_w > 0 && panel_h > 0))) {
-                DM2_V1_DoorAssetBlit blit;
-                /* SKProject SKWINSPX/src/v5/skguivwp.cpp::DM2_DRAW_DOOR
-                 * (4861-4878) selects the map-local DOORS image from the
-                 * door record's DoorType. The render plan carries the image
-                 * selected from an authenticated DB0 root in
-                 * panel_gdat_index; unrecorded compatibility panels use the
-                 * square-specific source field. */
-                if (dm2_v1_viewport_door_panel_asset_blit(render_door,
-                                                          panel_w,
-                                                          panel_h,
-                                                          panel_stride,
-                                                          &blit)) {
-                    if (s->source_materials_required) {
-                        blit.transparent_color =
-                            materials[i][DM2_DOOR_MATERIAL_PANEL]
-                                .transparent_color;
-                    }
-                    dm2_v1_blit_door_capture(
-                        s, vp,
-                        stride,
-                        blit.dst_rect.x,
-                        blit.dst_rect.y,
-                        blit.dst_rect.w,
-                        blit.dst_rect.h,
-                        panel_pixels,
-                        blit.src_rect.x,
-                        blit.src_rect.y,
-                        blit.src_rect.w,
-                        blit.src_rect.h,
-                        blit.src_stride,
-                        blit.transparent_color,
-                        0,
-                        &s->gdat_sprite_palette_consumed_count, replay, door->source_pass < 0 ? 20 : door->source_pass);
-                    ++door_panel_asset_count;
-                    s->last_door_panel_asset_blit_valid = 1;
-                    s->last_door_panel_asset_blit = blit;
-                    s->last_door_panel_asset_src_w = panel_w;
-                    s->last_door_panel_asset_src_h = panel_h;
-                    s->last_door_panel_asset_src_stride =
-                        panel_stride > 0 ? panel_stride : panel_w;
-                    panel_drawn_asset = 1;
-                    if (s->source_materials_required) {
-                        materials[i][DM2_DOOR_MATERIAL_PANEL].consumed = 1;
-                    }
-                }
-            }
-            if (!panel_drawn_asset) {
-                /* DRAW_DOOR resolves the selected DOORS image before it
-                 * paints a panel.  Never replace a missing GDAT panel with
-                 * a generated rectangle. */
-                dm2_v1_block_source_material(
-                    s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_DOOR);
-            }
-        }
-        if (!custom_wall_button_only) {
-            const int overlay_indices[2] = {
-                door->ornate_gdat_index,
-                door->destroyed_mask_gdat_index
-            };
-            for (int overlay_i = 0; overlay_i < 2; ++overlay_i) {
-                const uint8_t *overlay_pixels = NULL;
-                int overlay_w = 0;
-                int overlay_h = 0;
-                int overlay_stride = 0;
-                const int material_kind = overlay_i == 0
-                    ? DM2_DOOR_MATERIAL_ORNATE
-                    : DM2_DOOR_MATERIAL_DESTROYED_MASK;
-                if (s->source_materials_required &&
-                    materials[i][material_kind].required) {
-                    const DM2_V1_DoorMaterial *material =
-                        &materials[i][material_kind];
-                    overlay_pixels = material->pixels;
-                    overlay_w = material->width;
-                    overlay_h = material->height;
-                    overlay_stride = material->stride;
-                    memcpy(s->active_asset_palette16, material->palette16,
-                           sizeof(s->active_asset_palette16));
-                    s->active_asset_palette_hash = material->palette_hash;
-                    s->active_asset_palette_ready = material->palette_hash != 0u;
-                }
-                if (((s->source_materials_required && overlay_pixels &&
-                      overlay_w > 0 && overlay_h > 0) ||
-                     (!s->source_materials_required && overlay_indices[overlay_i] != 0 &&
-                    render_door->panel_rect.w > 0 && render_door->panel_rect.h > 0 &&
-                    dm2_v1_fetch_viewport_local_material(
-                        s, overlay_indices[overlay_i], &overlay_pixels,
-                        &overlay_w, &overlay_h, &overlay_stride) == 0 &&
-                      overlay_pixels && overlay_w > 0 && overlay_h > 0))) {
-                    DM2_V1_DoorAssetBlit blit;
-                    if (dm2_v1_viewport_full_rect_asset_blit(
-                            overlay_indices[overlay_i],
-                            &render_door->panel_rect,
-                            overlay_w,
-                            overlay_h,
-                            overlay_stride,
-                            &blit)) {
-                        /* skproject/SKULLWIN/c_gui_vp.cpp DM2_DRAW_DOOR
-                         * draws ornate and destroyed-door overlays through
-                         * the active GDAT palette just like the base door
-                         * panel.  Keeping these pixels on the raw blitter
-                         * made real logical indices bypass dtPalette16. */
-                        dm2_v1_blit_door_capture(
-                            s, vp,
-                            stride,
-                            blit.dst_rect.x,
-                            blit.dst_rect.y,
-                            blit.dst_rect.w,
-                            blit.dst_rect.h,
-                            overlay_pixels,
-                            blit.src_rect.x,
-                            blit.src_rect.y,
-                            blit.src_rect.w,
-                            blit.src_rect.h,
-                            blit.src_stride,
-                            blit.transparent_color, 0,
-                            &s->gdat_sprite_palette_consumed_count, replay, door->source_pass < 0 ? 20 : door->source_pass);
-                        ++door_overlay_asset_count;
-                        if (s->source_materials_required) {
-                            materials[i][material_kind].consumed = 1;
-                        }
-                        if (overlay_i == 0) {
-                            ornate_drawn_asset = 1;
-                            s->last_door_ornate_asset_blit_valid = 1;
-                            s->last_door_ornate_asset_blit = blit;
-                            s->last_door_ornate_asset_src_w = overlay_w;
-                            s->last_door_ornate_asset_src_h = overlay_h;
-                            s->last_door_ornate_asset_src_stride =
-                                overlay_stride > 0 ? overlay_stride :
-                                                     overlay_w;
-                        } else {
-                            destroyed_mask_drawn_asset = 1;
-                            s->last_door_destroyed_mask_asset_blit_valid = 1;
-                            s->last_door_destroyed_mask_asset_blit = blit;
-                            s->last_door_destroyed_mask_asset_src_w =
-                                overlay_w;
-                            s->last_door_destroyed_mask_asset_src_h =
-                                overlay_h;
-                            s->last_door_destroyed_mask_asset_src_stride =
-                                overlay_stride > 0 ? overlay_stride :
-                                                     overlay_w;
-                        }
-                    }
-                }
-                if (overlay_indices[overlay_i] != 0 &&
-                    s->source_materials_required &&
-                    ((overlay_i == 0 &&
-                      !ornate_drawn_asset) ||
-                     (overlay_i == 1 &&
-                      !destroyed_mask_drawn_asset))) {
-                    dm2_v1_block_source_material(
-                        s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_DOOR);
-                }
-            }
-        }
         if (!custom_wall_button_only && !source_no_frames &&
             door->frame_gdat_index != 0 &&
             door->frame_rect.w > 0 &&
@@ -9985,6 +9798,269 @@ static void dm2_v1_render_doors_with_stair_capture(
                 (!wall_button_material_bound || !button_drawn_asset)) {
                 dm2_v1_block_source_material(
                     s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_DOOR);
+            }
+        }
+        if (!custom_wall_button_only && s->source_materials_required &&
+            door->panel_visible_rect.w > 0 &&
+            door->panel_visible_rect.h > 0) {
+            const DM2_V1_DoorMaterial *panel =
+                &materials[i][DM2_DOOR_MATERIAL_PANEL];
+            source_door = *door;
+            source_door.panel_rect = panel->source_rect;
+            /* The only admitted current geometry route is the closed panel;
+             * partial opening/split-panel placement remains fail-closed. */
+            source_door.panel_visible_rect = panel->source_rect;
+            render_door = &source_door;
+        }
+
+        if (!custom_wall_button_only &&
+            render_door->panel_visible_rect.w > 0 &&
+            render_door->panel_visible_rect.h > 0) {
+            const uint8_t *panel_pixels = NULL;
+            int panel_w = 0;
+            int panel_h = 0;
+            int panel_stride = 0;
+            int panel_drawn_asset = 0;
+            const DM2_V1_DoorMaterial *source_panel =
+                &materials[i][DM2_DOOR_MATERIAL_PANEL];
+            const int horizontal_split = s->source_materials_required &&
+                source_panel->panel_command_count == 2;
+            if (horizontal_split) {
+                int split_drawn = 0;
+                for (int part = 0; part < source_panel->panel_command_count;
+                     ++part) {
+                    const DM2_V1_GdatDoorOverlayM11Command *command =
+                        source_panel->panel_commands[part];
+                    if (!command || !command->pixels || !command->decoded_hash ||
+                        !command->palette_hash ||
+                        (command->light_palette != 0u &&
+                         (!s->gdat_c_light_receipt_ready ||
+                          command->palette_darkness > 64u ||
+                          command->palette_light_receipt_hash !=
+                              s->gdat_c_light_receipt_hash ||
+                          command->palette_transform_hash == 0u)) ||
+                        command->source_width == 0u || command->source_height == 0u ||
+                        command->source_x + command->source_width > command->width ||
+                        command->source_y + command->source_height > command->height ||
+                        command->rect_width == 0u || command->rect_height == 0u ||
+                        dm2_v1_weather_pixels_hash(command->pixels,
+                                                   command->width,
+                                                   command->height,
+                                                   command->width) !=
+                            command->decoded_hash ||
+                        dm2_v1_weather_pixels_hash(command->palette16, 16, 1,
+                                                   16) != command->palette_hash) {
+                        dm2_v1_block_source_material(
+                            s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_DOOR);
+                        return;
+                    }
+                    memcpy(s->active_asset_palette16, command->palette16,
+                           sizeof(s->active_asset_palette16));
+                    s->active_asset_palette_hash = command->palette_hash;
+                    s->active_asset_palette_ready = 1;
+                    dm2_v1_blit_door_capture(
+                        s, vp, stride, command->rect_x, command->rect_y,
+                        command->rect_width, command->rect_height,
+                        command->pixels, command->source_x, command->source_y,
+                        command->source_width, command->source_height,
+                        command->width, command->color_key, 0,
+                        &s->gdat_sprite_palette_consumed_count, replay, door->source_pass < 0 ? 20 : door->source_pass);
+                    ++split_drawn;
+                    ++door_panel_asset_count;
+                    s->last_door_panel_asset_blit_valid = 1;
+                    s->last_door_panel_asset_blit = (DM2_V1_DoorAssetBlit){
+                        command->gdat_index,
+                        { (int)command->source_x, (int)command->source_y,
+                          (int)command->source_width, (int)command->source_height },
+                        { command->rect_x, command->rect_y,
+                          command->rect_width, command->rect_height },
+                        command->width, command->color_key };
+                    s->last_door_panel_asset_src_w = command->width;
+                    s->last_door_panel_asset_src_h = command->height;
+                    s->last_door_panel_asset_src_stride = command->width;
+                }
+                if (split_drawn != 2) {
+                    dm2_v1_block_source_material(
+                        s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_DOOR);
+                    return;
+                }
+                materials[i][DM2_DOOR_MATERIAL_PANEL].consumed = 1;
+                panel_drawn_asset = 1;
+            }
+            if (!horizontal_split && s->source_materials_required) {
+                const DM2_V1_DoorMaterial *material =
+                    &materials[i][DM2_DOOR_MATERIAL_PANEL];
+                panel_pixels = material->pixels;
+                panel_w = material->width;
+                panel_h = material->height;
+                panel_stride = material->stride;
+                memcpy(s->active_asset_palette16, material->palette16,
+                       sizeof(s->active_asset_palette16));
+                s->active_asset_palette_hash = material->palette_hash;
+                s->active_asset_palette_ready = material->palette_hash != 0u;
+            }
+            if (!horizontal_split && ((s->source_materials_required && panel_pixels &&
+                  panel_w > 0 && panel_h > 0) ||
+                 (!s->source_materials_required && render_door->panel_gdat_index != 0 &&
+                dm2_v1_fetch_viewport_local_material(s,
+                                                      render_door->panel_gdat_index,
+                                                      &panel_pixels,
+                                                      &panel_w,
+                                                      &panel_h,
+                                                      &panel_stride) == 0 &&
+                  panel_pixels && panel_w > 0 && panel_h > 0))) {
+                DM2_V1_DoorAssetBlit blit;
+                /* SKProject SKWINSPX/src/v5/skguivwp.cpp::DM2_DRAW_DOOR
+                 * (4861-4878) selects the map-local DOORS image from the
+                 * door record's DoorType. The render plan carries the image
+                 * selected from an authenticated DB0 root in
+                 * panel_gdat_index; unrecorded compatibility panels use the
+                 * square-specific source field. */
+                if (dm2_v1_viewport_door_panel_asset_blit(render_door,
+                                                          panel_w,
+                                                          panel_h,
+                                                          panel_stride,
+                                                          &blit)) {
+                    if (s->source_materials_required) {
+                        blit.transparent_color =
+                            materials[i][DM2_DOOR_MATERIAL_PANEL]
+                                .transparent_color;
+                    }
+                    dm2_v1_blit_door_capture(
+                        s, vp,
+                        stride,
+                        blit.dst_rect.x,
+                        blit.dst_rect.y,
+                        blit.dst_rect.w,
+                        blit.dst_rect.h,
+                        panel_pixels,
+                        blit.src_rect.x,
+                        blit.src_rect.y,
+                        blit.src_rect.w,
+                        blit.src_rect.h,
+                        blit.src_stride,
+                        blit.transparent_color,
+                        0,
+                        &s->gdat_sprite_palette_consumed_count, replay, door->source_pass < 0 ? 20 : door->source_pass);
+                    ++door_panel_asset_count;
+                    s->last_door_panel_asset_blit_valid = 1;
+                    s->last_door_panel_asset_blit = blit;
+                    s->last_door_panel_asset_src_w = panel_w;
+                    s->last_door_panel_asset_src_h = panel_h;
+                    s->last_door_panel_asset_src_stride =
+                        panel_stride > 0 ? panel_stride : panel_w;
+                    panel_drawn_asset = 1;
+                    if (s->source_materials_required) {
+                        materials[i][DM2_DOOR_MATERIAL_PANEL].consumed = 1;
+                    }
+                }
+            }
+            if (!panel_drawn_asset) {
+                /* DRAW_DOOR resolves the selected DOORS image before it
+                 * paints a panel.  Never replace a missing GDAT panel with
+                 * a generated rectangle. */
+                dm2_v1_block_source_material(
+                    s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_DOOR);
+            }
+        }
+        if (!custom_wall_button_only) {
+            const int overlay_indices[2] = {
+                door->ornate_gdat_index,
+                door->destroyed_mask_gdat_index
+            };
+            for (int overlay_i = 0; overlay_i < 2; ++overlay_i) {
+                const uint8_t *overlay_pixels = NULL;
+                int overlay_w = 0;
+                int overlay_h = 0;
+                int overlay_stride = 0;
+                const int material_kind = overlay_i == 0
+                    ? DM2_DOOR_MATERIAL_ORNATE
+                    : DM2_DOOR_MATERIAL_DESTROYED_MASK;
+                if (s->source_materials_required &&
+                    materials[i][material_kind].required) {
+                    const DM2_V1_DoorMaterial *material =
+                        &materials[i][material_kind];
+                    overlay_pixels = material->pixels;
+                    overlay_w = material->width;
+                    overlay_h = material->height;
+                    overlay_stride = material->stride;
+                    memcpy(s->active_asset_palette16, material->palette16,
+                           sizeof(s->active_asset_palette16));
+                    s->active_asset_palette_hash = material->palette_hash;
+                    s->active_asset_palette_ready = material->palette_hash != 0u;
+                }
+                if (((s->source_materials_required && overlay_pixels &&
+                      overlay_w > 0 && overlay_h > 0) ||
+                     (!s->source_materials_required && overlay_indices[overlay_i] != 0 &&
+                    render_door->panel_rect.w > 0 && render_door->panel_rect.h > 0 &&
+                    dm2_v1_fetch_viewport_local_material(
+                        s, overlay_indices[overlay_i], &overlay_pixels,
+                        &overlay_w, &overlay_h, &overlay_stride) == 0 &&
+                      overlay_pixels && overlay_w > 0 && overlay_h > 0))) {
+                    DM2_V1_DoorAssetBlit blit;
+                    if (dm2_v1_viewport_full_rect_asset_blit(
+                            overlay_indices[overlay_i],
+                            &render_door->panel_rect,
+                            overlay_w,
+                            overlay_h,
+                            overlay_stride,
+                            &blit)) {
+                        /* skproject/SKULLWIN/c_gui_vp.cpp DM2_DRAW_DOOR
+                         * draws ornate and destroyed-door overlays through
+                         * the active GDAT palette just like the base door
+                         * panel.  Keeping these pixels on the raw blitter
+                         * made real logical indices bypass dtPalette16. */
+                        dm2_v1_blit_door_capture(
+                            s, vp,
+                            stride,
+                            blit.dst_rect.x,
+                            blit.dst_rect.y,
+                            blit.dst_rect.w,
+                            blit.dst_rect.h,
+                            overlay_pixels,
+                            blit.src_rect.x,
+                            blit.src_rect.y,
+                            blit.src_rect.w,
+                            blit.src_rect.h,
+                            blit.src_stride,
+                            blit.transparent_color, 0,
+                            &s->gdat_sprite_palette_consumed_count, replay, door->source_pass < 0 ? 20 : door->source_pass);
+                        ++door_overlay_asset_count;
+                        if (s->source_materials_required) {
+                            materials[i][material_kind].consumed = 1;
+                        }
+                        if (overlay_i == 0) {
+                            ornate_drawn_asset = 1;
+                            s->last_door_ornate_asset_blit_valid = 1;
+                            s->last_door_ornate_asset_blit = blit;
+                            s->last_door_ornate_asset_src_w = overlay_w;
+                            s->last_door_ornate_asset_src_h = overlay_h;
+                            s->last_door_ornate_asset_src_stride =
+                                overlay_stride > 0 ? overlay_stride :
+                                                     overlay_w;
+                        } else {
+                            destroyed_mask_drawn_asset = 1;
+                            s->last_door_destroyed_mask_asset_blit_valid = 1;
+                            s->last_door_destroyed_mask_asset_blit = blit;
+                            s->last_door_destroyed_mask_asset_src_w =
+                                overlay_w;
+                            s->last_door_destroyed_mask_asset_src_h =
+                                overlay_h;
+                            s->last_door_destroyed_mask_asset_src_stride =
+                                overlay_stride > 0 ? overlay_stride :
+                                                     overlay_w;
+                        }
+                    }
+                }
+                if (overlay_indices[overlay_i] != 0 &&
+                    s->source_materials_required &&
+                    ((overlay_i == 0 &&
+                      !ornate_drawn_asset) ||
+                     (overlay_i == 1 &&
+                      !destroyed_mask_drawn_asset))) {
+                    dm2_v1_block_source_material(
+                        s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_DOOR);
+                }
             }
         }
     }
@@ -10505,19 +10581,82 @@ void dm2_v1_render_items(DM2_V1_ViewportState *s)
     }
 }
 
+static void dm2_v1_replay_missile_occluders(
+    DM2_V1_ViewportState *s, const DM2_V1_WallReplayPlan *replay,
+    const uint8_t *pre_objects, const DM2_V1_StairDoorReplay *door_replay,
+    int pass, int slot)
+{
+    /* DRAW_STATIC_OBJECT draws a flying item at its position even when
+     * no floor item or creature owns that display slot. Replay here on
+     * every missile draw, including creature lookback draws. */
+    dm2_v1_replay_same_pass_door_before_static(s, door_replay, pass, slot);
+    dm2_v1_replay_stair_doors(s, door_replay, pass);
+    dm2_v1_replay_nearer_walls_with_doors(
+        s, replay, pre_objects, pass, 0, door_replay);
+}
+
+/* SKW_DRAW_STATIC_OBJECT (SKWINDOS/dm2byf.cpp:1980-1993)
+ * invokes DRAW_FLYING_ITEM again after a successful creature draw. Run the
+ * source material selection again for each call rather than reusing pixels. */
+static void dm2_v1_render_live_missile_event(
+    DM2_V1_ViewportState *s, const DM2_V1_IndoorLiveMissileEvent *missile,
+    const DM2_V1_WallReplayPlan *replay, const uint8_t *pre_objects,
+    const DM2_V1_StairDoorReplay *door_replay,
+    int *partial)
+{
+    DM2_V1_IndoorLiveMissilePicstPlan picst;
+    /* DRAW_STATIC_OBJECT applies the door masks to flying items as well
+     * as to floor items and creatures. DRAW_DOOR_TILE(0) returns early. */
+    if (!dm2_v1_player_door_static_slot_admitted(
+            s, missile->source_pass, missile->display_index))
+        return;
+    if (!dm2_v1_viewport_plan_indoor_live_missile_picst(s, missile, &picst) ||
+        !dm2_v1_draw_indoor_live_missile_picst(s, &picst)) {
+        *partial = 1;
+        return;
+    }
+    s->last_indoor_live_missile_picst_plan = picst;
+    ++s->asset_indoor_live_missile_picst_drawn_count;
+    dm2_v1_replay_missile_occluders(s, replay, pre_objects, door_replay,
+        missile->source_pass, missile->display_index);
+}
+
+static void dm2_v1_render_creature_missile_replay(
+    DM2_V1_ViewportState *s, const DM2_V1_IndoorLiveMissilePlan *missiles,
+    int pass, int slot, const DM2_V1_WallReplayPlan *replay,
+    const uint8_t *pre_objects, const DM2_V1_StairDoorReplay *door_replay,
+    int *partial)
+{
+    /* The source subtracts seven from an unsigned slot index. For slots
+     * 0–6 the subtraction wraps and the replay loop does not execute. */
+    if (slot < 7) return;
+    int first_slot = slot - 7;
+    /* Events are validated in source pass, display slot, and chain order
+     * when the current-slot draw plan is built. The source excludes the
+     * creature's current slot from this lookback. */
+    for (int i = 0; i < missiles->event_count; ++i) {
+        const DM2_V1_IndoorLiveMissileEvent *missile = &missiles->events[i];
+        if (missile->source_pass == pass &&
+            missile->display_index >= first_slot &&
+            missile->display_index < slot)
+            dm2_v1_render_live_missile_event(s, missile, replay, pre_objects,
+                                             door_replay, partial);
+    }
+}
+
 static void dm2_v1_render_current_missiles_through(
     DM2_V1_ViewportState *s,
     const DM2_V1_IndoorLiveMissilePlan *missiles,
     const DM2_V1_IndoorLiveMissileDrawPlan *draws,
     int *cursor, int pass, int slot,
     const DM2_V1_WallReplayPlan *replay, const uint8_t *pre_objects,
+    const DM2_V1_StairDoorReplay *door_replay,
     int *partial)
 {
     if (!s || !missiles || !draws || !cursor || !partial) return;
     while (*cursor < draws->event_count) {
         const DM2_V1_IndoorLiveMissileDrawEvent *draw =
             &draws->events[*cursor];
-        DM2_V1_IndoorLiveMissilePicstPlan picst;
         const DM2_V1_IndoorLiveMissileEvent *missile;
         if (draw->source_pass > pass ||
             (draw->source_pass == pass && draw->display_index > slot))
@@ -10529,16 +10668,8 @@ static void dm2_v1_render_current_missiles_through(
             continue;
         }
         missile = &missiles->events[draw->missile_event_index];
-        if (!dm2_v1_viewport_plan_indoor_live_missile_picst(s, missile,
-                                                              &picst) ||
-            !dm2_v1_draw_indoor_live_missile_picst(s, &picst)) {
-            *partial = 1;
-            continue;
-        }
-        s->last_indoor_live_missile_picst_plan = picst;
-        ++s->asset_indoor_live_missile_picst_drawn_count;
-        dm2_v1_replay_nearer_walls(s, replay, pre_objects,
-                                   draw->source_pass, 0);
+        dm2_v1_render_live_missile_event(s, missile, replay, pre_objects,
+                                         door_replay, partial);
     }
 }
 
@@ -10631,9 +10762,9 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
     s->last_frame_composition.indoor_draw_order_fallback_creature_count =
         receipt.fallback_creature_count;
 
-    /* With no creature successes yet, the source scheduler yields the
-     * current 5x5 missile slots. Creature-triggered lookback is rebuilt
-     * after the creature walk and remains a separate partial path. */
+    /* The initial plan contains current-slot missiles. Successful creature
+     * draws replay their preceding slots immediately during the walk.
+     * The final plan records both kinds for the frame receipt. */
     if (!dm2_v1_viewport_build_indoor_live_missile_draw_plan(
             &live_missile_plan, creature_draw_success,
             &current_missile_draws)) {
@@ -10656,7 +10787,7 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
                 &current_missile_draws, &current_missile_cursor,
                 next_teleporter_pass,
                 DM2_V1_INDOOR_STATIC_OBJECT_SLOT_COUNT,
-                replay, pre_objects, &current_missile_partial);
+                replay, pre_objects, door_replay, &current_missile_partial);
             if (dm2_v1_render_source_teleporters_at_pass(s, next_teleporter_pass))
                 dm2_v1_replay_nearer_walls(s, replay, pre_objects,
                                            next_teleporter_pass, 0);
@@ -10667,7 +10798,11 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
             dm2_v1_render_towns_stair_at_pass(s, next_teleporter_pass,
                 &towns_stair_pass_done, replay, pre_objects, door_replay);
         }
-        if (event->kind == DM2_V1_INDOOR_DRAW_ORDER_ITEM &&
+        if (event->source_key_proven &&
+            !dm2_v1_player_door_static_slot_admitted(
+                s, event->source_pass, event->display_index)) {
+            /* DRAW_DOOR_TILE(0) returns before its general post-door mask. */
+        } else if (event->kind == DM2_V1_INDOOR_DRAW_ORDER_ITEM &&
             event->plan_index < item_plan.item_count) {
             dm2_v1_render_item_row(s, &item_plan.items[event->plan_index], i);
         } else if (event->kind == DM2_V1_INDOOR_DRAW_ORDER_CREATURE &&
@@ -10683,6 +10818,11 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
                     DM2_V1_INDOOR_STATIC_OBJECT_SLOT_COUNT) {
                 creature_draw_success[event->source_pass]
                                      [event->display_index] = 1u;
+                if (event->source_key_proven && current_missile_draws.valid)
+                    dm2_v1_render_creature_missile_replay(
+                        s, &live_missile_plan, event->source_pass,
+                        event->display_index, replay, pre_objects, door_replay,
+                        &current_missile_partial);
             }
         }
         if (event->source_key_proven &&
@@ -10693,12 +10833,20 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
             dm2_v1_render_current_missiles_through(s, &live_missile_plan,
                 &current_missile_draws, &current_missile_cursor,
                 event->source_pass, event->display_index,
-                replay, pre_objects, &current_missile_partial);
+                replay, pre_objects, door_replay, &current_missile_partial);
+        if (event->source_key_proven)
+            dm2_v1_replay_same_pass_door_before_static(
+                s, door_replay, event->source_pass, event->display_index);
         if (replay && event->source_key_proven &&
             (i + 1 == receipt.event_count ||
              receipt.events[i + 1].source_pass != event->source_pass))
-            dm2_v1_replay_nearer_walls(s, replay, pre_objects,
-                                       event->source_pass, 1);
+        {
+            /* Only strictly nearer doors are proven by pass order here.
+             * Same-pass objects need the source's pre/post-door slot masks. */
+            dm2_v1_replay_stair_doors(s, door_replay, event->source_pass);
+            dm2_v1_replay_nearer_walls_with_doors(
+                s, replay, pre_objects, event->source_pass, 1, door_replay);
+        }
         if (event->source_key_proven && next_teleporter_pass == event->source_pass &&
             (i + 1 == receipt.event_count ||
              !receipt.events[i + 1].source_key_proven ||
@@ -10707,7 +10855,7 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
                 &current_missile_draws, &current_missile_cursor,
                 next_teleporter_pass,
                 DM2_V1_INDOOR_STATIC_OBJECT_SLOT_COUNT,
-                replay, pre_objects, &current_missile_partial);
+                replay, pre_objects, door_replay, &current_missile_partial);
             if (dm2_v1_render_source_teleporters_at_pass(s, next_teleporter_pass))
                 dm2_v1_replay_nearer_walls(s, replay, pre_objects,
                                            next_teleporter_pass, 0);
@@ -10721,7 +10869,7 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
             &current_missile_draws, &current_missile_cursor,
             next_teleporter_pass,
             DM2_V1_INDOOR_STATIC_OBJECT_SLOT_COUNT,
-            replay, pre_objects, &current_missile_partial);
+            replay, pre_objects, door_replay, &current_missile_partial);
         if (dm2_v1_render_source_teleporters_at_pass(s, next_teleporter_pass))
             dm2_v1_replay_nearer_walls(s, replay, pre_objects,
                                        next_teleporter_pass, 0);
@@ -10736,14 +10884,6 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
         current_missile_partial;
     s->last_frame_composition.indoor_live_missile_draw_call_count =
         s->last_indoor_live_missile_draw_plan.event_count;
-    for (int i = 0; i < s->last_indoor_live_missile_draw_plan.event_count;
-         ++i) {
-        const DM2_V1_IndoorLiveMissileDrawEvent *draw =
-            &s->last_indoor_live_missile_draw_plan.events[i];
-        if (draw->draw_kind != DM2_V1_INDOOR_LIVE_MISSILE_DRAW_CURRENT) {
-            s->last_frame_composition.indoor_live_missile_draw_plan_partial = 1;
-        }
-    }
 }
 
 void dm2_v1_render_indoor_items_and_creatures(DM2_V1_ViewportState *s)
@@ -15138,19 +15278,17 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
                 s->last_wall_ornament_material_consumed_mask;
         }
 
+        /* Wall replay needs the wall/ornament surface before doors are
+         * painted. Door pixels have their own source-pass capture below. */
+        if (pre_layers) memcpy(pre_layers, s->framebuffer, frame_bytes);
+
         /* 4. Doors */
         if (s->source_materials_required && s->fb_stride > 0) {
-            int has_stair = s->g1_pit_roof_mask != 0u, has_door = 0;
+            int has_door = 0;
             int height = dm2_v1_viewport_draw_height(s);
-            for (int i = 0; i < DM2_SQ_COUNT; ++i) {
-                has_stair |= s->squares[i].towns_stair_source_bound != 0 ||
-                    s->squares[i].square_type == DM2_SQUARE_PIT;
+            for (int i = 0; i < DM2_SQ_COUNT; ++i)
                 has_door |= (s->squares[i].flags & DM2_SQF_HAS_DOOR) != 0;
-            }
-            for (int i = 0; i < DM2_V1_OUTER_WALL_ORNAMENT_COUNT; ++i)
-                has_stair |= s->outer_wall_ornament_squares[i].towns_stair_source_bound != 0 ||
-                    s->outer_wall_ornament_squares[i].square_type == DM2_SQUARE_PIT;
-            if (has_stair && has_door && height > 0 &&
+            if (has_door && height > 0 &&
                 (size_t)s->fb_stride <= SIZE_MAX / (size_t)height / 2u) {
                 size_t bytes = (size_t)s->fb_stride * (size_t)height;
                 stair_door_storage = calloc(bytes, 2u);
@@ -15192,7 +15330,6 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
 
         /* 5–6. Floor items and creatures share the source-owned indoor
          * table1d7029 painter walk. */
-        if (pre_layers) memcpy(pre_layers, s->framebuffer, frame_bytes);
         dm2_v1_render_indoor_items_and_creatures_with_replay(
             s, &wall_replay, pre_layers, &stair_doors);
         free(stair_door_storage);

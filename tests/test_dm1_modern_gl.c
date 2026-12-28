@@ -160,6 +160,7 @@ static void check_sun_surfaces(Dm1ModernGl *backend,Dm1ModernFrame *frame)
  float cpu[COUNT][2],gpu[COUNT][2];
  assert(room);
  dm1_modern_scene_init(room);
+ room->atmosphere.density=0.0f;
  camera.x=5.5f;camera.z=5.5f;camera.fieldOfViewRadians=1.1f;
  assert(dm1_modern_scene_set_cell(room,10,5,1,0));
  room->lightDirection[0]=-0.75f;room->lightDirection[1]=1.0f;room->lightDirection[2]=3.0f;
@@ -261,7 +262,7 @@ int main(void){
   uint16_t cpuIds[N];
   Dm1ModernFrame cpu={W,H,cpuRgb,cpuDepth,cpuNormal,cpuVelocity,cpuIds};
   int gpuChanged=0,cpuChanged=0;
-  scene.materials[0].metallic=1.0f;
+  scene.materials[0].metallic=0.0f;
   scene.materials[0].metallicMap=(Dm1ModernTexture){metalPixel,1,1,4};
   assert(dm1_modern_gl_upload_materials(&backend,&scene));
   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
@@ -1145,6 +1146,22 @@ int main(void){
   free(reference.velocityXy);free(reference.materialId);
  }
  check_air_shadow(&backend,&frame);
+ {
+  /* Exercise the packed canopy grid even when the point light is off. */
+  Dm1ModernCanopy saved=scene.canopy;
+  float closed=0.0f,opened=0.0f;
+  scene.pointLightIntensity=0.0f;
+  scene.canopy.enabled=1;scene.canopy.originX=-32.0f;scene.canopy.originZ=-32.0f;
+  scene.canopy.cellSize=4.0f;scene.canopy.height=2.0f;
+  memset(scene.canopy.transmission,0,sizeof(scene.canopy.transmission));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  for(int pixel=0;pixel<N*3;pixel++)closed+=frame.hdrRgb[pixel];
+  memset(scene.canopy.transmission,255,sizeof(scene.canopy.transmission));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  for(int pixel=0;pixel<N*3;pixel++)opened+=frame.hdrRgb[pixel];
+  assert(opened>closed+1.0f);
+  scene.canopy=saved;
+ }
  check_sunlight(&backend,&frame);
  check_sun_surfaces(&backend,&frame);
  dm1_modern_gl_destroy(&backend);

@@ -18,7 +18,7 @@
  "   float first=max(0.0,along-span),last=min(path,along+span);\n"
  "   if(last>first){float ds=(last-first)/(path*4.0);\n"
  "    for(int i=0;i<4;i++){vec3 p=offset+ray*(first/path+(float(i)+0.5)*ds);\n"
- "     float blocker=textureLod(pointShadowMap,vec2(longitude(p.xz),0.5),0.0).r;\n"
+ "     float blocker=textureLod(pointShadowMap,vec2(longitude(p.xz),1.0/6.0),0.0).r;\n"
  "     if(dot(p.xz,p.xz)>blocker*blocker)continue;\n"
  "     float r2=dot(p,p),ratio2=r2/(pointRadius*pointRadius);\n"
  "     float window=max(0.0,1.0-ratio2*ratio2);\n"

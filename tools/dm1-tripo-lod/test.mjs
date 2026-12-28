@@ -8,7 +8,7 @@ import {prepare} from './prepare.mjs';
 // A one-pixel synthetic RGB image, separate from any private texture.
 const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4nyICAAPdAXifYkJGAAAAAElFTkSuQmCC', 'base64');
 
-async function grid(compressed, tangent = null) {
+async function grid(compressed, tangent = null, shuffled = false) {
     const doc = new Document(), buffer = doc.createBuffer();
     const attribute = (type, array) => doc.createAccessor().setBuffer(buffer).setType(type).setArray(array);
     const xyz = [], normals = [], uvs = [], indices = [];
@@ -20,6 +20,12 @@ async function grid(compressed, tangent = null) {
             const i = y * 16 + x;
             if (x < 15 && y < 15) indices.push(i, i + 1, i + 16, i + 16, i + 1, i + 17);
         }
+    }
+    if (shuffled) {
+        const triangles = [];
+        for (let i = 0; i < indices.length; i += 3) triangles.push(indices.slice(i, i + 3));
+        const reordered = triangles.map((_, i) => triangles[(i * 137) % triangles.length]);
+        indices.splice(0, indices.length, ...reordered.flat());
     }
     const texture = doc.createTexture().setImage(image).setMimeType('image/png');
     const material = doc.createMaterial().setBaseColorTexture(texture)
@@ -80,6 +86,36 @@ test('reject invalid inputs and impossible budgets', async () => {
     const source = await grid(true);
     await assert.rejects(prepare(source, 0), /budget/);
     await assert.rejects(prepare(source, 5462), /budget/);
+});
+
+test('optional GPU ordering preserves oriented triangles and all vertex streams', async () => {
+    const input = await grid(false, null, true);
+    const baseline = await prepare(input, 500, {gpuOrder: false});
+    const optimized = await prepare(input, 500, {gpuOrder: true});
+    assert.equal(baseline.report.gpuOrder, undefined);
+    assert.ok(optimized.report.gpuOrder.missesAfter < optimized.report.gpuOrder.missesBefore);
+    assert.equal(optimized.report.outputSHA256,
+        (await prepare(input, 500, {gpuOrder: true})).report.outputSHA256);
+    async function triangles(bytes) {
+        const doc = await new NodeIO().readBinary(bytes);
+        const p = doc.getRoot().listMeshes()[0].listPrimitives()[0];
+        const semantics = p.listSemantics().sort();
+        assert.equal(doc.getRoot().listAccessors().length, semantics.length + 1);
+        const indices = p.getIndices().getArray();
+        const streams = semantics.map(name => {
+            const a = p.getAttribute(name);
+            return {data: a.getArray(), width: a.getElementSize()};
+        });
+        const vertex = i => streams.map(({data, width}) =>
+            Array.from(data.subarray(i * width, (i + 1) * width)));
+        const faces = [];
+        for (let i = 0; i < indices.length; i += 3)
+            faces.push(JSON.stringify([vertex(indices[i]), vertex(indices[i + 1]), vertex(indices[i + 2])]));
+        return {semantics, faces: faces.sort()};
+    }
+    assert.deepEqual(await triangles(optimized.output), await triangles(baseline.output));
+    const reduced = await prepare(input, 100, {gpuOrder: true});
+    assert.deepEqual(await triangles(reduced.output), await triangles((await prepare(input, 100, {gpuOrder: false})).output));
 });
 
 test('vertex ordering preserves every oriented triangle without reduction', async () => {

@@ -2,8 +2,15 @@
 
 [Textured model](model.glb) · [Blender Cycles preview](preview.png)
 
-The model is a static Modern art candidate. It is not yet bound to the
-Firestaff viewport or animated. Original-mode graphics remain unchanged.
+The shipped model is a static Modern art candidate. An optional local
+authoring script adds a grounded breathing study. Neither is bound to the
+Firestaff viewport. Original-mode graphics remain unchanged.
+
+Generate the study with
+`python3 tools/bob/rig_dm2_thorn_demon.py /dev/shm/thorn-idle.glb`
+from the repository root. Check the export with `bob inspect --json` and
+run `python3 -B tests/test_dm2_thorn_demon_rig.py`. The motion is a Modern
+interpretation. It keeps the feet anchored and does not establish DOS timing.
 
 ## Provenance
 

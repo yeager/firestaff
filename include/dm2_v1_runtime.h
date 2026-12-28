@@ -1563,6 +1563,12 @@ int dm2_v1_runtime_last_timer_post_load_receipt(
  * dm2_v1_runtime_tick; no host-side behavioural substitution. */
 DM2_V1_SourceTimerResult dm2_v1_runtime_enqueue_source_timer(
     const DM2_V1_SourceTimer *timer, uint16_t source_index);
+DM2_V1_SourceTimerResult dm2_v1_runtime_allocate_source_timer(
+    const DM2_V1_SourceTimer *timer, uint16_t *out_source_index);
+/* Copy pending timers and their source slots in dispatch order. Returns the
+ * number copied, bounded by capacity. Both output arrays must be supplied. */
+size_t dm2_v1_runtime_copy_source_timers(DM2_V1_SourceTimer *timers,
+                                         uint16_t *indices, size_t capacity);
 int dm2_v1_runtime_last_proceed_timers_receipt(
     DM2_V1_ProceedTimersReceipt *out_receipt);
 /* DM2-003 follow-up: 1 while a producer-bound type-0x54 weather timer
@@ -1636,6 +1642,8 @@ typedef struct {
     int resolved, pending, injury, hp_before, hp_after, body_before, body_after;
     int sleeping_after, timer_after, pending_after, injury_after, armor_word;
 } DM2_V1_WoundRuntimeTestReceipt;
+/* Destructive fixture: seeds pending wounds and clears the current session. */
+int dm2_v1_runtime_test_new_game_pending_reset(void);
 int dm2_v1_runtime_test_live_wound(int hero_index, int16_t damage,
     uint16_t body_mask, int16_t damage_type, DM2_V1_WoundRuntimeTestReceipt *out);
 int dm2_v1_runtime_test_wound(int16_t damage, uint16_t body_mask,
@@ -2131,6 +2139,13 @@ int dm2_v1_runtime_get_source_rng_seed(uint32_t *out_seed);
  * postconditions. Returns 0 when the requested ordinal is absent. */
 int dm2_v1_runtime_get_enchant_timer(uint16_t ordinal,
                                      DM2_V1_SourceTimer *out_timer);
+#ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+uint16_t dm2_v1_runtime_test_get_savegame_light(void);
+int16_t dm2_v1_runtime_test_get_light(void);
+void dm2_v1_runtime_test_set_hero_ench(uint8_t countdown, int16_t target);
+#endif
+/* Read the global source hero enchantment countdown. */
+int dm2_v1_runtime_get_hero_ench_countdown(uint8_t *out_countdown);
 int dm2_v1_runtime_get_source_hero_state(
     uint8_t champion, DM2_V1_RuntimeSourceHeroStateReceipt *out_state);
 int dm2_v1_runtime_last_defeat_receipt(DM2_V1_RuntimeDefeatReceipt *out_receipt);
@@ -2148,6 +2163,8 @@ int dm2_v1_runtime_last_creature_movement_receipt(
 size_t dm2_v1_runtime_creature_movement_receipts_since(
     uint64_t *inout_sequence, DM2_V1_RuntimeCreatureMovementReceipt *out,
     size_t capacity, uint64_t *out_dropped);
+/* Read-only owner receipt for savegames1.b_03 (Mana Gain). */
+int dm2_v1_runtime_get_source_mana_gain(uint8_t *out_value);
 /* Read-only owner receipt for savegames1.b_04 (Aura of Speed). */
 int dm2_v1_runtime_get_source_aura_of_speed(uint8_t *out_value);
 /* Read the Towns source savegames1.b_02 count used by live 0x47 timers. */

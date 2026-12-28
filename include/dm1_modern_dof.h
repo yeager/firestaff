@@ -2,6 +2,7 @@
 #define DM1_MODERN_DOF_H
 
 #include "dm1_modern_scene.h"
+#include "dm1_modern_focus.h"
 #include <math.h>
 
 /* Test the center sight line against the same solid cells and door-side
@@ -41,6 +42,10 @@ static inline float dm1_modern_dof_focus(const Dm1ModernScene *scene,
 {
     float best=1.0e30f,focus=0.0f;
     if(!scene||!camera)return focus;
+    int verifiedEye=0;
+    if(dm1_modern_creature_focus(scene,camera,&focus,&verifiedEye)&&verifiedEye)
+        return focus;
+    focus=0.0f;
     float fx=cosf(camera->yawRadians),fz=sinf(camera->yawRadians);
     float plane=tanf(camera->fieldOfViewRadians*0.5f);
     if(!isfinite(plane)||plane<=0.0f)return focus;

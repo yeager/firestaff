@@ -12310,6 +12310,33 @@ int main(void)
               "set_itemtype: type 5 writes word[1] low 7 bits");
     }
 
+    /* SET_ITEMTYPE replaces existing bits in the source word order. */
+    for (int big = 0; big <= 1; ++big) {
+        const int dbs[] = {5, 6, 8, 9, 10};
+        for (size_t i = 0; i < sizeof(dbs) / sizeof(dbs[0]); ++i) {
+            DM2_V1_RecordPoolSet pools = {0};
+            DM2_V1_SkprojectSetItemtypeReceipt receipt;
+            uint8_t bytes[8];
+            uint8_t *word;
+            uint16_t actual;
+            int db = dbs[i];
+            memset(bytes, 0xff, sizeof(bytes));
+            pools.valid = 1;
+            pools.source_words_big_endian = big;
+            pools.pools[db].bytes = bytes;
+            pools.pools[db].record_count = 1;
+            pools.pools[db].record_size = sizeof(bytes);
+            dm2_v1_skproject_set_itemtype((uint16_t)(db << 10), 0x10,
+                                          &pools, &receipt);
+            word = bytes + (db == 9 ? 4 : 2);
+            actual = big ? (uint16_t)((word[0] << 8) | word[1])
+                         : (uint16_t)(word[0] | (word[1] << 8));
+            CHECK(receipt.valid && actual == (db == 8 ? 0x90ffu :
+                  db == 9 ? 0x1ffdu : 0xff90u),
+                  "set_itemtype replaces source word bits");
+        }
+    }
+
     /* --- DM2_SET_ITEM_IMPORTANCE tests --- */
     {
         DM2_V1_SkprojectSetItemImportanceReceipt receipt;

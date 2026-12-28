@@ -364,10 +364,10 @@ static int sequence_ui(void *ctx)
     return !state->blocked;
 }
 
-static void sequence_image(void *ctx, uint8_t category, uint8_t entry,
-                           uint8_t field, uint8_t alpha)
+static void sequence_image(void *ctx, uint8_t category, uint8_t field,
+                           uint8_t entry, int8_t transparent_color)
 {
-    assert(category == 1 && entry == 2 && field == 3 && alpha == 4);
+    assert(category == 1 && field == 2 && entry == 3 && transparent_color == -1);
     sequence_step(ctx);
 }
 
@@ -384,9 +384,15 @@ static void sequence_squad(void *ctx, uint8_t hero)
     sequence_step(ctx);
 }
 
-static void sequence_hand(void *ctx, uint8_t mask)
+static int sequence_hand_hero(void *ctx)
 {
-    assert(mask == 8);
+    (void)ctx;
+    return 2;
+}
+
+static void sequence_hand(void *ctx, uint8_t hero, uint8_t mask)
+{
+    assert(hero == 2 && mask == 8);
     sequence_step(ctx);
 }
 
@@ -448,12 +454,32 @@ static void test_exec_event_source_option_timing(void)
     printf("  PASS: exec_event_source_option_timing\n");
 }
 
+static int sequence_no_hand(void *ctx)
+{
+    (void)ctx;
+    return -1;
+}
+
+static void test_event_without_hand(void)
+{
+    const int8_t code[] = {0x49, 8, (int8_t)0x81};
+    EventSequence state = {0, 0, 0};
+    DM2_V1_ExecEventCallbacks cb;
+    memset(&cb, 0, sizeof(cb));
+    cb.resolve_hand_action = sequence_no_hand;
+    cb.draw_hand_action_icons = sequence_hand;
+    cb.schedule_event_step = sequence_step;
+    dm2_v1_exec_event(&cb, &state, code);
+    assert(state.calls == 1);
+    printf("  PASS: event_without_hand\n");
+}
+
 static void test_exec_event_source_sequence(void)
 {
     DM2_V1_ExecEventCallbacks cb;
     EventSequence state = {0, 0, 0};
     const int8_t code[] = {
-        0x41, 0x44, 0x46, 0x45, 0x47, 1, 2, 3, 4,
+        0x41, 0x44, 0x46, 0x45, 0x47, 1, 2, 3, (int8_t)0xff,
         0x48, 2, 0x49, 8, 0x4a, 0x4b, (int8_t)0x8c, 5
     };
     memset(&cb, 0, sizeof(cb));
@@ -463,12 +489,13 @@ static void test_exec_event_source_sequence(void)
     cb.draw_gdat_image = sequence_image;
     cb.resolve_hero = sequence_hero;
     cb.draw_squad_icon = sequence_squad;
+    cb.resolve_hand_action = sequence_hand_hero;
     cb.draw_hand_action_icons = sequence_hand;
     cb.draw_command_text = sequence_step;
     cb.draw_spell = sequence_step;
     cb.draw_command_slot = sequence_slot;
     dm2_v1_exec_event(&cb, &state, code);
-    assert(state.rotations == 2 && state.calls == 8);
+    assert(state.rotations == 2 && state.calls == 9);
     state = (EventSequence){0, 0, 1};
     {
         const int8_t *cursor = code;
@@ -480,6 +507,24 @@ static void test_exec_event_source_sequence(void)
         assert(!cursor && state.rotations == 2);
     }
     printf("  PASS: exec_event_source_sequence\n");
+}
+
+static void test_event_redraw_rotation_update(void)
+{
+    const int8_t code[] = {(int8_t)0x86};
+    const int8_t *cursor = code;
+    EventSequence state = {0, 1, 1};
+    DM2_V1_ExecEventCallbacks cb;
+    memset(&cb, 0, sizeof(cb));
+    cb.rotate_click_event = sequence_rotate;
+    cb.schedule_event_step = sequence_step;
+    dm2_v1_exec_event_step(&cb, &state, &cursor);
+    assert(cursor == code && state.calls == 0);
+    state.blocked = 0;
+    state.rotations = 1;
+    dm2_v1_exec_event_step(&cb, &state, &cursor);
+    assert(!cursor && state.calls == 1);
+    printf("  PASS: event_redraw_rotation_update\n");
 }
 
 static void test_exec_event_null_safety(void)
@@ -578,6 +623,98 @@ static void test_handle_ui_event_viewport(void)
     printf("  PASS: handle_ui_event_viewport\n");
 }
 
+static void test_option_script_selection(void)
+{
+    const int8_t *b1 = dm2_v1_option_event_script(0x0b);
+    const int8_t *b6 = dm2_v1_option_event_script(0x8e);
+    const int8_t *bb = dm2_v1_option_event_script(0x8c);
+    assert(b1 && b6 && bb);
+    assert(b1 == dm2_v1_option_event_script(0x93));
+    assert(!dm2_v1_option_event_script(0x91));
+    assert(!dm2_v1_option_event_script(0));
+    assert((uint8_t)b1[1] == 2 && (uint8_t)b1[4] == 0x86);
+    assert((uint8_t)b6[1] == 4 && (uint8_t)b6[4] == 0x85);
+    assert((uint8_t)bb[1] == 8 && (uint8_t)bb[4] == 0x86);
+    assert(b1[2] == 0 && b1[3] == 6);
+    assert(b6[2] == 0 && b6[3] == 6);
+    assert(bb[2] == 0 && bb[3] == 6);
+    printf("  PASS: option_script_selection\n");
+}
+
+typedef struct {
+    DM2_V1_EventClock clock;
+    unsigned mask;
+    unsigned ui_calls;
+} OptionClockFixture;
+
+static int clock_option_bits(void *ctx, uint8_t mask)
+{
+    OptionClockFixture *f = ctx;
+    f->mask |= mask;
+    return 0;
+}
+
+static void clock_option_delay(void *ctx, uint8_t delay)
+{
+    ((OptionClockFixture *)ctx)->clock.delay = delay;
+}
+
+static int clock_option_ui(void *ctx)
+{
+    ((OptionClockFixture *)ctx)->ui_calls++;
+    return 1;
+}
+
+static void test_source_option_clock(void)
+{
+    OptionClockFixture f = {0};
+    DM2_V1_ExecEventCallbacks cb;
+    memset(&cb, 0, sizeof(cb));
+    cb.add_charsheet_option_bits = clock_option_bits;
+    cb.set_delay = clock_option_delay;
+    cb.handle_current_ui_event = clock_option_ui;
+    f.clock.cursor = dm2_v1_option_event_script(0x8e);
+    assert(dm2_v1_event_clock_advance(&f.clock, 0, &cb, &f));
+    assert(f.mask == 4 && f.clock.delay == 6 && f.ui_calls == 0);
+    assert(!dm2_v1_event_clock_advance(&f.clock, 5, &cb, &f));
+    assert(f.clock.delay == 1 && f.ui_calls == 0);
+    assert(dm2_v1_event_clock_advance(&f.clock, 1, &cb, &f));
+    assert(!f.clock.cursor && f.ui_calls == 1);
+    printf("  PASS: source_option_clock\n");
+}
+
+static void clock_delay(void *ctx, uint8_t delay)
+{
+    ((DM2_V1_EventClock *)ctx)->delay = delay;
+}
+
+static void test_event_clock(void)
+{
+    const int8_t code[] = {0x00, 6, (int8_t)0x81};
+    DM2_V1_EventClock clock = {code, 0, 0, 0, 0};
+    DM2_V1_ExecEventCallbacks cb;
+    memset(&cb, 0, sizeof(cb));
+    cb.set_delay = clock_delay;
+    assert(dm2_v1_event_clock_advance(&clock, 0, &cb, &clock));
+    assert(clock.delay == 6 && clock.cursor == code + 2);
+    clock.mouse_busy = 1;
+    assert(!dm2_v1_event_clock_advance(&clock, 4, &cb, &clock));
+    assert(clock.delay == 2);
+    assert(!dm2_v1_event_clock_advance(&clock, 9, &cb, &clock));
+    assert(clock.delay == 0 && clock.cursor == code + 2);
+    clock.mouse_busy = 0;
+    clock.flag_0478 = 1;
+    assert(!dm2_v1_event_clock_advance(&clock, 0, &cb, &clock));
+    clock.flag_0478 = 0;
+    clock.flag_048c = 1;
+    assert(!dm2_v1_event_clock_advance(&clock, 0, &cb, &clock));
+    clock.flag_048c = 0;
+    assert(dm2_v1_event_clock_advance(&clock, 0, &cb, &clock));
+    assert(!clock.cursor);
+    assert(!dm2_v1_event_clock_advance(&clock, 1, &cb, &clock));
+    printf("  PASS: event_clock\n");
+}
+
 int main(void)
 {
     printf("dm2_v1_input_pc34_compat tests:\n");
@@ -593,6 +730,11 @@ int main(void)
     test_exec_event_set_delay();
     test_exec_event_charsheet_options();
     test_exec_event_source_sequence();
+    test_event_redraw_rotation_update();
+    test_event_without_hand();
+    test_event_clock();
+    test_option_script_selection();
+    test_source_option_clock();
     test_exec_event_terminal_opcode();
     test_exec_event_source_option_timing();
     test_exec_event_null_safety();
@@ -601,6 +743,6 @@ int main(void)
     test_handle_ui_event_consume_object();
     test_handle_ui_event_viewport();
 
-    printf("All 18 tests passed.\n");
+    printf("All 23 tests passed.\n");
     return 0;
 }

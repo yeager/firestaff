@@ -1,5 +1,6 @@
 #include "dm1_modern_item_mesh.h"
 #include "dm1_modern_scene.h"
+#include "dm1_modern_focus.h"
 #include "dm1_modern_creature_transform.h"
 #include "dm1_modern_longitude.h"
 #include "dm1_modern_environment_sample.h"
@@ -18,6 +19,52 @@
 #ifdef FIRESTAFF_DM1_PARALLEL_SCENE
 #include <SDL3/SDL.h>
 #endif
+
+int dm1_modern_creature_focus(const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,float *distance,int *verifiedEye)
+{
+ const Dm1ModernPrimitive *target=NULL;
+ float nearest=64.0f,fx,fz,half;
+ if(distance)*distance=0.0f;
+ if(verifiedEye)*verifiedEye=0;
+ if(!scene||!camera||!distance||!isfinite(camera->yawRadians)||
+    !isfinite(camera->fieldOfViewRadians)||camera->fieldOfViewRadians<=0.1f||
+    camera->fieldOfViewRadians>=3.0f||scene->primitiveCount<0||
+    scene->primitiveCount>DM1_MODERN_PRIMITIVE_CAPACITY)return 0;
+ fx=cosf(camera->yawRadians);fz=sinf(camera->yawRadians);
+ half=tanf(camera->fieldOfViewRadians*0.5f);
+ for(int i=0;i<scene->primitiveCount;i++){
+  const Dm1ModernPrimitive *p=&scene->primitives[i];
+  float x=p->x-camera->x,z=p->z-camera->z;
+  float forward=x*fx+z*fz,side=-x*fz+z*fx;
+  if(p->kind!=DM1_MODERN_CREATURE||forward<=0.1f||forward>=nearest||
+     fabsf(side)>forward*half+p->width*0.5f||
+     fabsf(p->y)>forward*half*(136.0f/224.0f)+p->height*0.5f)continue;
+  target=p;nearest=forward;
+ }
+ if(!target)return 0;
+ *distance=nearest;
+ /* G639–642 have an identified pair of compound eyes in the Bob mesh.
+  * For other types the source center is the conservative focus fallback. */
+ if(target->sourceCreatureType==17&&target->sourceCreatureMesh){
+  const DM1ModernCreatureMesh *mesh=dm1_creature_draw_mesh(target,
+       target->creaturePhase,target->creatureAttack);
+  if(mesh){
+   float scale=dm1_creature_pose_horizontal_scale(mesh,target->width,
+                              target->height,target->sourceCreatureType);
+   float sum=0.0f;unsigned count=0;
+   for(unsigned i=0;i<mesh->vertexCount;i++)if(dm1_modern_wasp_eye(17,i)){
+    float pos[3],normal[3];
+    dm1_creature_transform(target,&mesh->vertices[i],scale,pos,normal);
+    sum+=(pos[0]-camera->x)*fx+(pos[2]-camera->z)*fz;count++;
+   }
+   if(count&&sum/count>0.1f){
+    *distance=sum/count;if(verifiedEye)*verifiedEye=1;
+   }
+  }
+ }
+ return 1;
+}
 
 static float limit(float x,float a,float b){return x<a?a:(x>b?b:x);}
 static float dot(const float a[3],const float b[3]){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
@@ -817,6 +864,9 @@ void dm1_modern_scene_init(Dm1ModernScene *s){
  s->environmentColor[0]=0.11f;s->environmentColor[1]=0.14f;s->environmentColor[2]=0.20f;
  s->atmosphere.color[0]=0.11f;s->atmosphere.color[1]=0.14f;
  s->atmosphere.color[2]=0.20f;s->atmosphere.maxOpacity=0.35f;
+ /* A light blue haze in Modern rooms. The source presentation has its own
+  * lighting owner; this density is used by the Modern scene renderer. */
+ s->atmosphere.density=0.04f;s->atmosphere.heightFalloff=0.6f;
  s->lightDirection[0]=0.35f;s->lightDirection[1]=0.75f;s->lightDirection[2]=0.56f;
  s->lightColor[0]=1.0f;s->lightColor[1]=0.78f;s->lightColor[2]=0.52f;s->lightIntensity=3.0f;
 }
@@ -969,6 +1019,70 @@ static void stone_relief_uv(const Dm1ModernTexture *map,const float n[3],
  }
 }
 
+/* Project a ray towards the directional light onto the authored canopy.
+ * Bilinear cell-center sampling softens the transition at a gap boundary. */
+static float canopy_visibility(const Dm1ModernScene *s,const float p[3]){
+ const Dm1ModernCanopy *c=&s->canopy;
+ float x,z,fx,fz;
+ int x0,z0,x1,z1;
+ if(!c->enabled)return 1.0f;
+ if(c->cellSize<=0.0f||s->lightDirection[1]<=0.0001f)return 0.0f;
+ if(p[1]>=c->height)return 1.0f;
+ x=(p[0]+s->lightDirection[0]*(c->height-p[1])/s->lightDirection[1]-c->originX)/c->cellSize;
+ z=(p[2]+s->lightDirection[2]*(c->height-p[1])/s->lightDirection[1]-c->originZ)/c->cellSize;
+ if(x<0.0f||z<0.0f||x>=DM1_MODERN_GRID_SIZE||z>=DM1_MODERN_GRID_SIZE)return 0.0f;
+ x=limit(x-0.5f,0.0f,DM1_MODERN_GRID_SIZE-1.0f);
+ z=limit(z-0.5f,0.0f,DM1_MODERN_GRID_SIZE-1.0f);
+ x0=(int)x;z0=(int)z;x1=x0+1<DM1_MODERN_GRID_SIZE?x0+1:x0;
+ z1=z0+1<DM1_MODERN_GRID_SIZE?z0+1:z0;fx=x-x0;fz=z-z0;
+ return ((c->transmission[z0][x0]*(1.0f-fx)+c->transmission[z0][x1]*fx)*(1.0f-fz)+
+         (c->transmission[z1][x0]*(1.0f-fx)+c->transmission[z1][x1]*fx)*fz)/255.0f;
+}
+
+/* Integrate sunlight through the medium over a bounded view ray. The same
+ * four midpoint samples and phase function are used by the GL renderer. */
+static float sunlight_scatter(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
+                              const float p[3],float cap){
+ float ray[3]={p[0]-camera->x,p[1],p[2]-camera->z};
+ float light[3]={s->lightDirection[0],s->lightDirection[1],s->lightDirection[2]};
+ float length,step,density,falloff,transmission=1.0f,scatter=0.0f,cosine,phase;
+ if(!s->canopy.enabled||s->lightIntensity<=0.0f||s->atmosphere.density<=0.0f||cap<=0.0f)
+  return 0.0f;
+ length=sqrtf(dot(ray,ray));if(length<0.0001f)return 0.0f;
+ for(int i=0;i<3;i++)ray[i]/=length;
+ unit(light);cosine=limit(dot(ray,light),-1.0f,1.0f);
+ phase=(1.0f-0.65f*0.65f)/
+       (12.5663706f*powf(fmaxf(1.0f+0.65f*0.65f-1.3f*cosine,0.001f),1.5f));
+ step=fminf(length,16.0f)*0.25f;
+ density=limit(s->atmosphere.density,0.0f,0.25f);
+ falloff=limit(s->atmosphere.heightFalloff,0.0f,4.0f);
+ for(int i=0;i<4;i++){
+  float sample[3]={camera->x+ray[0]*(i+0.5f)*step,ray[1]*(i+0.5f)*step,
+                   camera->z+ray[2]*(i+0.5f)*step};
+  float local=density*expf(-falloff*limit(sample[1]+0.5f,0.0f,1.5f));
+  float segmentT=expf(-local*step);
+  scatter+=transmission*(1.0f-segmentT)*0.72f*phase*
+           s->lightIntensity*canopy_visibility(s,sample);
+  transmission*=segmentT;
+ }
+ return scatter*fminf(1.0f,cap/fmaxf(1.0f-transmission,0.0001f));
+}
+
+/* Keep the upstream air integration as the sole owner of extinction and
+ * point scattering. The optional canopy contributes directional sunlight. */
+static void modern_scene_air_shade(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
+    const float position[3],unsigned material,const float *shadow,float color[3]){
+ dm1_modern_air_shade(s,camera,position,material,shadow,color);
+ if(s->canopy.enabled&&s->atmosphere.density>0.0f&&s->atmosphere.maxOpacity>0.0f){
+  float cap=limit(s->atmosphere.maxOpacity,0.0f,material>=2u?0.15f:0.35f);
+  float sunlight=sunlight_scatter(s,camera,position,cap);
+  float room=(material==0u||material==1u||(material==12u&&s->sourceFramePaint)||
+              (material==7u&&!s->sourceCeilingLight))?
+              s->srgbToLinear[s->sourceRoomWhite]:1.0f;
+  for(int c=0;c<3;c++)color[c]+=sunlight*s->lightColor[c]*room;
+ }
+}
+
 /* Use unwarped world coordinates for the fine grains. A single tap
  * along the relief trace made the dark wall look striated in profile.
  * The perpendicular pair shares the scan variance (1/sqrt(2)). Rotate
@@ -1019,13 +1133,13 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
  const uint8_t *a=smooth?texel_linear(&m->albedo,u,v,albedoSample):texel(&m->albedo,u,v);
  const uint8_t *r=smooth?texel_linear(&m->roughnessMap,u,v,roughnessSample):texel(&m->roughnessMap,u,v);
  const uint8_t *n=smooth?texel_linear(&m->normal,u,v,normalSample):texel(&m->normal,u,v);
+ const uint8_t *metalMap=smooth?texel_linear(&m->metallicMap,u,v,metallicSample):
+                                  texel(&m->metallicMap,u,v);
  float base[3],light[3],halfway[3],envDiffuse[3],envSpecular[3],reflection[3];
  float environmentBrdf[2]={0.0f,0.0f};
  float rough=limit(r?r[0]/255.0f:m->roughness,0.04f,1.0f);
- float metal=limit(m->metallic,0.0f,1.0f),ndotl,ndotv,ndoth,vdoth,alpha2,d,g,fog;
- const uint8_t *metalMap=smooth?texel_linear(&m->metallicMap,u,v,metallicSample):
-                                  texel(&m->metallicMap,u,v);
- if(metalMap)metal*=metalMap[0]/255.0f;
+ float metal=limit(metalMap?metalMap[0]/255.0f:m->metallic,0.0f,1.0f);
+ float ndotl,ndotv,ndoth,vdoth,alpha2,d,g,fog;
  float point[3],pointDistance,pointFactor=0.0f,pointScatter=0.0f;
  float pointHalf[3]={0.0f,0.0f,0.0f};
  int c,filteredSpecular;
@@ -1153,15 +1267,15 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
   float f0=0.04f*(1.0f-metal)+base[c]*metal;
   float fresnel=f0+(1.0f-f0)*powf(1.0f-vdoth,5.0f);
   float spec=d*g*fresnel/(4.0f*ndotv*ndotl+0.0001f);
-  float direct=((1.0f-metal)*base[c]/3.14159265f+spec)*s->lightColor[c]*s->lightIntensity*ndotl*sunlight;
+  float direct=((1.0f-metal)*base[c]/3.14159265f+spec)*s->lightColor[c]*s->lightIntensity*ndotl*sunlight*canopy_visibility(s,position);
   if(silk)direct+=base[c]*(dm1_silk_diffuse(dot(normal,light))-ndotl)*
-                   s->lightColor[c]*s->lightIntensity*sunlight/3.14159265f;
+                   s->lightColor[c]*s->lightIntensity*sunlight*canopy_visibility(s,position)/3.14159265f;
   if(wool)direct+=base[c]*wool_sheen(ndotl,ndotv,ndoth)*s->lightColor[c]*
-                  s->lightIntensity*ndotl*sunlight;
+                  s->lightIntensity*ndotl*sunlight*canopy_visibility(s,position);
   if(skin){
    static const float scatter[3]={0.35f,0.12f,0.06f};
    float wrap=fmaxf(0.0f,(dot(normal,light)+0.25f)/1.25f)-ndotl;
-   direct+=base[c]*scatter[c]*wrap*s->lightColor[c]*s->lightIntensity*sunlight/3.14159265f;
+   direct+=base[c]*scatter[c]*wrap*s->lightColor[c]*s->lightIntensity*sunlight*canopy_visibility(s,position)/3.14159265f;
   }
   float ambient=envDiffuse[c]*base[c]*(1.0f-metal)*0.55f+
       envSpecular[c]*(filteredSpecular?
@@ -1194,6 +1308,7 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
           (emissive?emissive[c]:0.0f))*(1.0f-fog)+
       s->environmentColor[c]*room*fog;
  }
+
 }
 
 /* Reconstruct color within the source owner's footprint. The nearest
@@ -1853,7 +1968,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     }
     if((scales||tree||plate||eye||worm||demon||streaks)&&distance<3.8f){
      float fade=limit((distance-1.6f)/2.2f,0.0f,1.0f);
-     float dx,dy,fleck=0;
+     float dx=0,dy=0,fleck=0;
      float variation;
      if(plate)
       variation=plate_detail(u*0.125f,v*0.125f,&dx,&dy);
@@ -1938,7 +2053,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
    }
    shade(s,p->materialId,normal,view,position,position,u,v,distance,
          pointShadow,NULL,color,normal,cache,&mat,emissive,NULL,robe,skin,silk);
-   dm1_modern_air_shade(s,camera,position,p->materialId,pointShadow,color);
+   modern_scene_air_shade(s,camera,position,p->materialId,pointShadow,color);
    for(int k=0;k<3;k++){
     frame->hdrRgb[at*3+k]=color[k];frame->normalXyz[at*3+k]=normal[k];
    }
@@ -2024,7 +2139,7 @@ static int draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *ca
     float position[3]={p->x-forwardZ*localX,p->y+(0.5f-v)*p->height,p->z+forwardX*localX};
     shade(scene,p->materialId,facing,view,centre,position,u,v,distance,
           pointShadow,sprite,color,normal,environmentCache,NULL,NULL,NULL,0,0,0);
-    dm1_modern_air_shade(scene,camera,position,p->materialId,pointShadow,color);
+    modern_scene_air_shade(scene,camera,position,p->materialId,pointShadow,color);
    }
    if(((scene->sourceMummyLuminance&&p->sourceMummyExtrusion)||
        p->sourceSpriteLuminance==1u)&&sprite){
@@ -2306,7 +2421,7 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
       for(int c=0;c<3;c++)color[c]=color[c]*(1-fresnel)+refColor[c]*fresnel;
      }
     }
-    dm1_modern_air_shade(s,camera,position,material,pointShadowValues,color);
+    modern_scene_air_shade(s,camera,position,material,pointShadowValues,color);
    }
    if(s->sourceWallLuminance&&ornament&&material==12u){
     unsigned luma=(54u*ornament[0]+183u*ornament[1]+19u*ornament[2]+128u)>>8;
@@ -2633,7 +2748,7 @@ int dm1_modern_scene_overlay_panel_preview(const Dm1ModernScene *s,
    shade(s,15,normal,view,position,position,
          (sourceX+0.5f)/art->width,(sourceY+0.5f)/art->height,
          depth,pointShadowValues,NULL,color,mappedNormal,&environmentCache,NULL,NULL,NULL,0,0,0);
-   dm1_modern_air_shade(s,camera,position,15,pointShadowValues,color);
+   modern_scene_air_shade(s,camera,position,15,pointShadowValues,color);
    if(s->sourceDoorLuminance){
     unsigned luma=(54u*pixel[0]+183u*pixel[1]+19u*pixel[2]+128u)>>8;
     calibrate_source_luminance(color,doorTarget[luma]);

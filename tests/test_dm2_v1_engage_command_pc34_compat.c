@@ -18,6 +18,7 @@ static DM2_V1_EngageCommandRequest make_request(int action_id)
     req.hero_hp = 100;
     req.hero_max_hp = 200;
     req.hero_mp = 50;
+    req.heal_skill_level = 4;
     req.hero_abs_dir = 0;
     req.item_handle = -1;
     req.creature_at_target = -1;
@@ -111,7 +112,7 @@ static void test_confuse(void)
     int r = dm2_v1_engage_command(&req, &receipt);
     assert(r == 0);
     assert(receipt.fail_closed == 1);
-    assert(receipt.creature_confused == 1);
+    assert(receipt.creature_confused == 0);
 
     printf("  PASS: confuse\n");
 }
@@ -135,7 +136,7 @@ static void test_consume(void)
     int r = dm2_v1_engage_command(&req, &receipt);
     assert(r == 0);
     assert(receipt.fail_closed == 1);
-    assert(receipt.consumed == 1);
+    assert(receipt.consumed == 0);
 
     printf("  PASS: consume\n");
 }
@@ -147,6 +148,9 @@ static void test_heal_self(void)
     int r = dm2_v1_engage_command(&req, &receipt);
     assert(r == 1);
     assert(receipt.healed_self == 1);
+    assert(receipt.healed_hp == 100);
+    assert(receipt.heal_mp_spent == 50);
+    assert(receipt.skill_exp_gained == 52);
 
     printf("  PASS: heal_self\n");
 }
@@ -157,7 +161,7 @@ static void test_heal_self_full_hp(void)
     DM2_V1_EngageCommandRequest req = make_request(36);
     req.hero_hp = req.hero_max_hp;
     int r = dm2_v1_engage_command(&req, &receipt);
-    assert(r == 0);
+    assert(r == 1);
     assert(receipt.healed_self == 0);
 
     printf("  PASS: heal_self_full_hp\n");
@@ -169,9 +173,21 @@ static void test_heal_self_no_mp(void)
     DM2_V1_EngageCommandRequest req = make_request(36);
     req.hero_mp = 0;
     int r = dm2_v1_engage_command(&req, &receipt);
-    assert(r == 0);
+    assert(r == 1);
+    assert(receipt.healed_self == 0);
 
     printf("  PASS: heal_self_no_mp\n");
+}
+
+static void test_heal_self_partial_mana(void)
+{
+    DM2_V1_EngageCommandReceipt receipt;
+    DM2_V1_EngageCommandRequest req = make_request(36);
+    req.hero_mp = 5;
+    assert(dm2_v1_engage_command(&req, &receipt) == 1);
+    assert(receipt.healed_hp == 12);
+    assert(receipt.heal_mp_spent == 5);
+    assert(receipt.skill_exp_gained == 8);
 }
 
 static void test_release_minion(void)
@@ -208,8 +224,9 @@ static void test_epilogue_stamina(void)
 static int mock_confuse_attacked;
 static uint8_t *mock_confuse_get_record(void *ctx, uint16_t record)
 {
+    static uint8_t creature[8];
     (void)ctx; (void)record;
-    return NULL;
+    return creature;
 }
 static uint8_t mock_confuse_get_type(void *ctx, uint16_t record)
 {
@@ -545,6 +562,31 @@ static void test_consume_with_callback(void)
     printf("  PASS: consume_with_callback\n");
 }
 
+static int mock_equip_result(void *ctx, int hero, int hand)
+{
+    assert(hero == 2 && hand == 1);
+    return *(int *)ctx;
+}
+
+static void test_equip_callback_results(void)
+{
+    DM2_V1_EngageCommandReceipt receipt;
+    DM2_V1_EngageCommandRequest req = make_request(17);
+    int result = 1;
+    req.hero_index = 2;
+    req.hand = 1;
+    req.equip_cb = mock_equip_result;
+    req.equip_ctx = &result;
+    assert(dm2_v1_engage_command(&req, &receipt) && receipt.equipped);
+    result = 0;
+    assert(dm2_v1_engage_command(&req, &receipt) &&
+           !receipt.equipped && !receipt.fail_closed);
+    result = -1;
+    assert(!dm2_v1_engage_command(&req, &receipt) &&
+           receipt.fail_closed && !receipt.equipped &&
+           !receipt.stamina_cost && !receipt.skill_exp_gained);
+}
+
 static int g_cloud_created;
 
 static int mock_create_cloud(void *ctx, int16_t type, int16_t power,
@@ -603,8 +645,25 @@ static void test_step_forward_with_callback(void)
     req.step_tile_type = 4;
     g_move_called = 0;
     r = dm2_v1_engage_command(&req, &receipt);
-    assert(r == 0);
+    assert(r == 1);
+    assert(!receipt.stepped_forward && receipt.hand_cooldown_delay == 0);
+    assert(receipt.stamina_cost == req.cmd.power_random);
+    assert(receipt.skill_exp_gained == req.cmd.skill_exp);
     assert(!g_move_called);
+
+    /* A non-permissive creature also leaves the source command successful
+     * without calling the movement owner or applying a hand cooldown. */
+    req.step_tile_type = 2;
+    req.step_creature_flags = 0;
+    req.move_record_cb = NULL;
+    r = dm2_v1_engage_command(&req, &receipt);
+    assert(r == 1 && !receipt.stepped_forward && !receipt.fail_closed);
+    assert(receipt.hand_cooldown_delay == 0);
+
+    /* An allowed step needs a working runtime owner. */
+    req.step_creature_flags = -1;
+    r = dm2_v1_engage_command(&req, &receipt);
+    assert(r == 0 && receipt.fail_closed && !receipt.stepped_forward);
 
     printf("  PASS: step_forward_with_callback\n");
 }
@@ -676,6 +735,37 @@ static void test_release_minion_with_callback(void)
     printf("  PASS: release_minion_with_callback\n");
 }
 
+static int minion_destination_result(void *ctx, uint16_t item,
+    int16_t x, int16_t y, int16_t map)
+{
+    (void)item; (void)x; (void)y; (void)map;
+    return *(const int *)ctx;
+}
+
+static void test_minion_destination_bounds(void)
+{
+    DM2_V1_EngageCommandRequest req = make_request(44);
+    DM2_V1_EngageCommandReceipt receipt;
+    int outcome = 1;
+    req.cmd.power_base = 9;
+    req.cmd.power_random = 4;
+    req.cmd.skill_exp = 12;
+    req.set_minion_dest_cb = minion_destination_result;
+    req.set_minion_dest_ctx = &outcome;
+    assert(dm2_v1_engage_command(&req, &receipt));
+    assert(receipt.minion_dest_set && receipt.hand_cooldown_delay == 9 &&
+           receipt.skill_exp_gained == 12 && receipt.stamina_cost == 4);
+    outcome = 0;
+    assert(!dm2_v1_engage_command(&req, &receipt));
+    assert(!receipt.fail_closed && !receipt.minion_dest_set &&
+           receipt.hand_cooldown_delay == 1 && receipt.skill_exp_gained == 0 &&
+           receipt.stamina_cost == 4);
+    outcome = -1;
+    assert(!dm2_v1_engage_command(&req, &receipt));
+    assert(receipt.fail_closed && receipt.skill_exp_gained == 0 &&
+           receipt.stamina_cost == 0);
+}
+
 int main(void)
 {
     printf("test_dm2_v1_engage_command_pc34_compat:\n");
@@ -691,6 +781,7 @@ int main(void)
     test_heal_self();
     test_heal_self_full_hp();
     test_heal_self_no_mp();
+    test_heal_self_partial_mana();
     test_release_minion();
     test_epilogue_stamina();
     test_confuse_with_callback();
@@ -702,10 +793,12 @@ int main(void)
     test_cast_missile_with_callback();
     test_attack_with_timer_callback();
     test_consume_with_callback();
+    test_equip_callback_results();
     test_cloud_with_callback();
     test_step_forward_with_callback();
     test_throw_action_with_callback();
     test_release_minion_with_callback();
+    test_minion_destination_bounds();
     printf("All engage command tests passed.\n");
     return 0;
 }

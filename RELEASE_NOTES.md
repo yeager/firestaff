@@ -115,6 +115,51 @@
 - CSB projectile and explosion impacts now check the door's destruction
   flags, state and defense. Open Door impacts toggle only doors with buttons.
 
+- Modern DM1 can render ultrawide side views at higher GPU resolutions,
+  with a bounded software fallback when large targets are unavailable.
+
+- Support DM2 DOS interface travel between interface-marker floors on different maps.
+
+- DM2 DOS healing potions can now clear hero injuries using the source random stream.
+
+- Add bounded Modern lighting and atmospheric scattering, optional metallic maps, and DM1 renderer support for planar water and depth of field. Water gameplay binding remains open.
+
+- Enable DM2 forward-step commands with bounded floor sensor handling.
+
+- Select DM2 map-chip mirroring from the projectile object direction.
+
+- Enable DM2 confusion commands with source resistance and miss experience.
+
+- Replay DM2 flying items after successful creature draws in source slot order.
+
+- Enable the DM2 Mana Gain command and its source timer.
+
+- Implement DM2 self-healing with skill-sized healing and mana consumption.
+
+- Add opt-in depth-tested world-space DM2 door leaves. Set
+  `FIRESTAFF_DM2_V2_GPU_WORLD_DOORS=1` with the experimental GPU preview.
+
+- Enable the DM2 Aura of Speed hand command's source speed counter.
+
+- Pause pending DM2 push/pull movement while the party sleeps.
+
+- Read Modern DM2 door flags in the mounted edition's word order.
+
+- Correct source-word item-type replacement in the SKProject compatibility
+  helper for both byte orders.
+
+- Correct item-type replacement in DM2 record pools, including big-endian
+  words, and use it for water-spring flask conversion.
+
+- DM2 water springs now refill living champions and held water containers.
+
+- Fix DM2 resurrection when altar bones have a directional record handle
+  with its high bit set.
+
+- Continue DM2 resurrection after consuming bones and support revival clouds
+  on actuator tiles. Correct cloud timer catch-up and bones identification.
+  DOS save and startup fixtures cover these paths.
+
 - The launcher now offers 3840×1080, 5120×1440 and 7680×2160. Existing
   per-game resolution choices keep their previous values.
 
@@ -10914,6 +10959,30 @@ through $D1F6. Interactive native movement remains under verification.
   27-creature PC34 roster. Runtime visual verification remains in progress.
 - Modern DM1 creature geometry now has connected joints, more varied
   silhouettes and an optional strike pose.
+
+- DM2: bind PC food and charged-water consumption and replay strictly
+  nearer door pixels over source-ordered objects. Potion effects and
+  same-pass door ordering remain under verification.
+- DM2: support bounded stamina-potion consumption and empty-flask replacement.
+- DM2: preserve DOS inventory return input where the host sound icon overlaps it.
+- DM2: bind bounded ability and water potion effects to the hand-flask transaction.
+- DM2: add the bounded mana-potion effect to the hand-flask transaction.
+- DM2: support bounded healing potions for heroes without body injuries.
+- DM2: correct DOS inventory portrait precedence and source-order status rendering.
+- DM2: bind empty-hand EQUIP and accept source-zero optional CONSUME fields.
+- DM2: bind self-enchantment hand commands and preserve freed timer slots.
+- DM2: bind the CREATE_CLOUD hand command with atomic failure rollback.
+- DM2: bind HERO_ACT aura commands with bounded mana and timer handling.
+
+- DM2 binds the bounded same-map LOAD_GDAT_INTERFACE hand action, including source no-match feedback.
+
+- DM2 preserves source destination bounds failure, hand flags and skill experience handling.
+
+- DM2 applies source hand-command skill experience for light, cloud, healing, enchantments and interfaces.
+
+- DM2 corrects bounded same-pass door occlusion and player-cell scheduling.
+
+- DM2 applies door occlusion to missile-only static slots.
 
 - CSB has an experimental panoramic GPU path for resolved creature groups
   in plain corridors. The gameplay presenter remains unchanged.

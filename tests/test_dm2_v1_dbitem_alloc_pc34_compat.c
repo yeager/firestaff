@@ -424,6 +424,29 @@ int main(void)
         dm2_v1_record_pool_set_free(&set);
     }
 
+    /* Replacing an existing type clears old bits in either word order. */
+    for (int big = 0; big <= 1; ++big) {
+        const int dbs[] = {5, 6, 8, 9, 10};
+        DM2_V1_RecordPoolSet set;
+        memset(&set, 0, sizeof(set));
+        set.source_words_big_endian = big;
+        set.valid = 1;
+        for (size_t i = 0; i < sizeof(dbs) / sizeof(dbs[0]); ++i) {
+            int db = dbs[i];
+            uint8_t *bytes;
+            uint16_t word;
+            add_pool(&set, db, 8, 1, 1);
+            bytes = set.pools[db].bytes + (db == 9 ? 4 : 2);
+            bytes[0] = bytes[1] = 0xff;
+            CHECK(dm2_v1_record_pool_set_itemtype(&set, mk_handle(db, 0), 0x10),
+                  "replace item type");
+            word = big ? (uint16_t)rd16be(bytes) : (uint16_t)rd16(bytes);
+            CHECK(word == (db == 8 ? 0x90ffu : db == 9 ? 0x1ffdu : 0xff90u),
+                  "replace clears old item type bits");
+        }
+        dm2_v1_record_pool_set_free(&set);
+    }
+
     /* ── ALLOC_NEW_DBITEM (c_record.cpp:1142-1165) ───────────────── */
     {
         DM2_V1_RecordPoolSet set;

@@ -41,6 +41,10 @@ int dm1_modern_gl_upload_reference_hdr(Dm1ModernGl *backend,
                                        const Dm1ModernFrame *frame);
 /* Select depth-aware subpixel five-tap blur for subsequent presentations. */
 void dm1_modern_gl_set_motion_blur_quality(Dm1ModernGl *backend,int quality);
+/* Set a forward-distance focal plane and maximum aperture radius in pixels.
+ * A zero radius disables the depth-aware presentation effect. */
+void dm1_modern_gl_set_depth_of_field(Dm1ModernGl *backend,
+                                      float focusDistance,float radiusPixels);
 /* Optional GPU HDR->LDR presentation. Call after render on the same context.
  * bloomStrength=0 matches the CPU ACES-like tone curve up to shader precision.
  * Caller supplies its existing exposure value; no eye adaptation is changed. */

@@ -8422,3 +8422,10 @@ green materials, matching source graphics G502, G559 and G560. Live Thing
 and graphic checks gate mesh admission. Other identities retain their source
 sprites. Held-item presentation remains open. Regenerate with
 `python3 tools/bake_dm1_gems.py` and verify with `--check`.
+
+## Modern lighting integration
+
+Connect verified water geometry to the planar reflection controls, classify
+eyes for additional creature meshes and review live depth of field. Measure
+4K and 32:9 frame times and investigate outdoor sunlight and canopy support.
+See [Modern lighting](docs/design/MODERN_3D_LIGHTING.md).

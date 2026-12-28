@@ -2000,7 +2000,10 @@ int csb_v22_gl_viewport_open_scaled(
             sizeof(state->material_cache[0].material->albedo_rgba),
             state->material_cache[0].material->detail_rgba,
             sizeof(state->material_cache[0].material->detail_rgba),
-            environment, CSB_V22_ENV_FLOATS)) {
+            environment, CSB_V22_ENV_FLOATS) ||
+        /* The V2.2 Modern viewport owns this synthetic air density.
+         * Original rendering never opens this GL viewport. */
+        !csb_v22_gl_renderer_set_atmosphere(&state->renderer, 0.045f)) {
         csb_v22_gl_viewport_close(viewport);
         return 0;
     }

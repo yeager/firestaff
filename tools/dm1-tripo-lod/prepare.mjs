@@ -85,32 +85,51 @@ function reduce(primitive, budget) {
     compactPrimitive(primitive);
 }
 
-// Improve locality after simplification. Remap every attribute together so
-// normals, UV seams and vertex colors remain attached to the same corners.
-function optimizeVertexOrder(primitive) {
-    const indices = new Uint32Array(primitive.getIndices().getArray());
-    const [remap, count] = MeshoptEncoder.reorderMesh(indices, true, false);
-    const remapped = new Set();
-    for (const semantic of primitive.listSemantics()) {
-        const attribute = primitive.getAttribute(semantic);
-        if (remapped.has(attribute)) continue;
-        remapped.add(attribute);
-        const source = attribute.getArray(), width = attribute.getElementSize();
-        const target = new source.constructor(count * width);
-        for (let old = 0; old < remap.length; old++) {
-            if (remap[old] === 0xffffffff) continue;
-            target.set(source.subarray(old * width, (old + 1) * width), remap[old] * width);
-        }
-        attribute.setArray(target);
+// A small LRU simulation is a diagnostic, not a GPU performance measurement.
+function cacheMisses(indices, size = 16) {
+    const cache = [];
+    let misses = 0;
+    for (const index of indices) {
+        const hit = cache.indexOf(index);
+        if (hit < 0) misses++;
+        else cache.splice(hit, 1);
+        cache.unshift(index);
+        if (cache.length > size) cache.pop();
     }
-    primitive.getIndices().setArray(indices);
+    return misses;
 }
 
-export async function prepare(bytes, budget = 5000) {
+function orderForGpu(primitive) {
+    const original = new Uint32Array(primitive.getIndices().getArray());
+    const indices = original.slice();
+    const before = cacheMisses(indices);
+    // reorderMesh mutates indices and returns an old-to-new vertex map.
+    const [remap, count] = MeshoptEncoder.reorderMesh(indices, true, false);
+    for (const semantic of primitive.listSemantics()) {
+        const old = primitive.getAttribute(semantic);
+        const data = old.getArray(), width = old.getElementSize();
+        requireValue(remap.length <= old.getCount(), 'Invalid vertex remap');
+        const reordered = new data.constructor(count * width);
+        for (let i = 0; i < remap.length; i++) {
+            if (remap[i] === 0xffffffff) continue;
+            requireValue(remap[i] < count, 'Invalid vertex destination');
+            reordered.set(data.subarray(i * width, (i + 1) * width), remap[i] * width);
+        }
+        // Clone the accessor so shared streams cannot be modified twice.
+        primitive.setAttribute(semantic, old.clone().setArray(reordered));
+    }
+    const indexAccessor = primitive.getIndices().clone();
+    indexAccessor.setArray(count <= 65535 ? new Uint16Array(indices) : indices);
+    primitive.setIndices(indexAccessor);
+    return {cacheSize: 16, missesBefore: before, missesAfter: cacheMisses(indices)};
+}
+
+export async function prepare(bytes, budget = 5000, {gpuOrder = true} = {}) {
     requireValue(Number.isInteger(budget) && budget >= 1 && budget <= 5461,
         'Triangle budget must be 1..5461');
     preflight(bytes);
-    await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
+    await Promise.all([MeshoptDecoder.ready, MeshoptSimplifier.ready,
+        ...(gpuOrder ? [MeshoptEncoder.ready] : [])]);
     const io = new NodeIO().registerExtensions([EXTMeshoptCompression, KHRMeshQuantization])
         .registerDependencies({'meshopt.decoder': MeshoptDecoder});
     const document = await io.readBinary(bytes);
@@ -127,8 +146,12 @@ export async function prepare(bytes, budget = 5000) {
     const inputTriangles = primitive.getIndices().getCount() / 3;
     await document.transform(dequantize(), weld());
     reduce(primitive, budget);
-    optimizeVertexOrder(primitive);
     await document.transform(prune({keepAttributes: true, keepIndices: true, keepSolidTextures: true}));
+    const gpuOrderReport = gpuOrder ? orderForGpu(primitive) : null;
+    // Cloned accessors replace the original streams. Remove the unused copies
+    // before writing the GLB so the optional pass does not inflate the file.
+    if (gpuOrderReport)
+        await document.transform(prune({keepAttributes: true, keepIndices: true, keepSolidTextures: true}));
     const positions = primitive.getAttribute('POSITION').getArray();
     const remap = MeshoptSimplifier.generatePositionRemap(positions, 3);
     const welded = new Set(remap).size;
@@ -140,14 +163,22 @@ export async function prepare(bytes, budget = 5000) {
         materials: document.getRoot().listMaterials().length,
         textures: document.getRoot().listTextures().length,
     };
+    if (gpuOrderReport) report.gpuOrder = gpuOrderReport;
     return {output, report};
 }
 
 async function main() {
-    const [source, dest, target = '5000', extra] = process.argv.slice(2);
-    requireValue(source && dest && !extra, 'Usage: node prepare.mjs input.glb output.glb [triangles]');
+    const args = process.argv.slice(2);
+    const enableOrder = args.includes('--gpu-order');
+    const disableOrder = args.includes('--no-gpu-order');
+    const gpuOrder = !disableOrder;
+    const positional = args.filter(arg => arg !== '--gpu-order' && arg !== '--no-gpu-order');
+    const [source, dest, target = '5000', extra] = positional;
+    requireValue(source && dest && !extra && !(enableOrder && disableOrder) &&
+        args.length === positional.length + Number(enableOrder) + Number(disableOrder),
+        'Usage: node prepare.mjs input.glb output.glb [triangles] [--no-gpu-order]');
     requireValue((await stat(source)).size <= maxBytes, 'Input exceeds 256 MiB');
-    const {output, report} = await prepare(await readFile(source), Number(target));
+    const {output, report} = await prepare(await readFile(source), Number(target), {gpuOrder});
     await writeFile(dest, output, {flag: 'wx'});
     console.log(JSON.stringify(report, null, 2));
 }

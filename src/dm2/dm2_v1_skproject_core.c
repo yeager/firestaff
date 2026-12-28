@@ -27530,6 +27530,22 @@ int dm2_v1_skproject_query_cls2_from_record(
  * the inverse of CLS2 extraction for types 4-10.  The switch index is
  * (record_type - 4); only types 4-10 are valid targets.
  * ----------------------------------------------------------------------- */
+/* c_record.cpp writes source words even on big-endian editions. */
+static uint16_t dm2_skproject_item_word(const DM2_V1_RecordPoolSet *pools,
+                                        const uint8_t *p)
+{
+    return pools->source_words_big_endian
+        ? (uint16_t)(((uint16_t)p[0] << 8) | p[1])
+        : (uint16_t)(p[0] | ((uint16_t)p[1] << 8));
+}
+
+static void dm2_skproject_item_write_word(const DM2_V1_RecordPoolSet *pools,
+                                         uint8_t *p, uint16_t w)
+{
+    p[pools->source_words_big_endian ? 1 : 0] = (uint8_t)w;
+    p[pools->source_words_big_endian ? 0 : 1] = (uint8_t)(w >> 8);
+}
+
 int dm2_v1_skproject_set_itemtype(
     uint16_t record_word,
     uint8_t new_itemtype,
@@ -27573,31 +27589,29 @@ int dm2_v1_skproject_set_itemtype(
     case 1: /* type 5 */
     case 2: /* type 6 */
     case 6: /* type 10 */
-        rec[2] = (rec[2] & 0x80) | (new_itemtype & 0x7f);
+        dm2_skproject_item_write_word(pools, rec + 2,
+            (uint16_t)((dm2_skproject_item_word(pools, rec + 2) & 0xff80u) |
+                       (new_itemtype & 0x7fu)));
         out_receipt->valid = 1;
         return 1;
 
     case 4: { /* type 8 */
-        rec[3] &= 0x80;
-        uint16_t w1 = (uint16_t)rec[2] | ((uint16_t)rec[3] << 8);
-        w1 |= (uint16_t)(new_itemtype & 0x7f) << 8;
-        rec[2] = (uint8_t)(w1 & 0xff);
-        rec[3] = (uint8_t)((w1 >> 8) & 0xff);
+        uint16_t w1 = dm2_skproject_item_word(pools, rec + 2);
+        w1 = (uint16_t)((w1 & 0x80ffu) | ((new_itemtype & 0x7fu) << 8));
+        dm2_skproject_item_write_word(pools, rec + 2, w1);
         out_receipt->valid = 1;
         return 1;
     }
 
     case 5: { /* type 9 — complex split */
-        uint16_t w2 = (uint16_t)rec[4] | ((uint16_t)rec[5] << 8);
+        uint16_t w2 = dm2_skproject_item_word(pools, rec + 4);
         uint8_t hi_part = (uint8_t)(new_itemtype / 8);
         w2 = (w2 & ~0x6u) | (uint16_t)((hi_part & 0x3) * 2);
         uint8_t lo_part = new_itemtype & 0x7;
         w2 = (w2 & 0x1fffu) | ((uint16_t)(lo_part & 0x7) << 13);
-        rec[4] = (uint8_t)(w2 & 0xff);
-        rec[5] = (uint8_t)((w2 >> 8) & 0xff);
+        dm2_skproject_item_write_word(pools, rec + 4, w2);
         if ((w2 & 0x6) == 2) {
-            rec[6] = 0xff;
-            rec[7] = 0xff;
+            dm2_skproject_item_write_word(pools, rec + 6, 0xffffu);
         }
         out_receipt->valid = 1;
         return 1;

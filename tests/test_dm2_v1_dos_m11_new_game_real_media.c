@@ -7,6 +7,7 @@
 #include "dm2_v1_wall_ornament.h"
 #include "dm2_v1_gdat_hud_m11_command.h"
 #include "dm2_v1_runtime.h"
+#include "dm2_v1_input_pc34_compat.h"
 #include "dm2_v1_sound.h"
 #include "dm2_v1_creature.h"
 #include "dm2_v1_startup_menu.h"
@@ -2491,6 +2492,59 @@ static int dos_new_game_command4_pull_check(M11_GameViewState *view,
     return 1;
 }
 
+#if defined(FIRESTAFF_DM2_RUNTIME_TESTING)
+extern int dm2_v1_runtime_test_seed_pending_push_pull(int16_t ticks);
+
+/* The retail New Game world supplies the body and tile chains. Only the
+ * pending countdown is seeded, so this does not verify the pointer/lift path. */
+static int dos_new_game_sleep_pending_push_pull_check(void)
+{
+    int16_t source = DM2_V1_RECORD_HANDLE_NULL;
+    int16_t destination = DM2_V1_RECORD_HANDLE_NULL;
+    DM2_V1_RuntimeCreatureRecordReceipt body;
+    dm2_v1_runtime_set_position(11, 7, 10, 1);
+    if (!dm2_v1_runtime_query_creature_at(11, 8, 10, &source) ||
+        source == DM2_V1_RECORD_HANDLE_NULL ||
+        !dm2_v1_runtime_creature_record_receipt(source, &body) ||
+        body.creature_type != 22u ||
+        !dm2_v1_runtime_query_creature_at(11, 8, 9, &destination) ||
+        destination != DM2_V1_RECORD_HANDLE_NULL ||
+        !dm2_v1_runtime_test_seed_pending_push_pull(3)) return 0;
+    const int16_t original = source;
+    dm2_v1_runtime_set_sleeping(1);
+    if (!dm2_v1_runtime_is_sleeping()) return 0;
+    for (int tick = 0; tick < 5; ++tick) {
+        dm2_v1_runtime_tick();
+        if (!dm2_v1_runtime_query_creature_at(11, 8, 10, &source) ||
+            !dm2_v1_runtime_query_creature_at(11, 8, 9, &destination) ||
+            source != original || destination != DM2_V1_RECORD_HANDLE_NULL ||
+            dm2_v1_runtime_get_party_x() != 7 ||
+            dm2_v1_runtime_get_party_y() != 10 ||
+            dm2_v1_runtime_get_party_dir() != 1) {
+            fputs("FAIL: sleep advanced pending push/pull\n", stderr);
+            dm2_v1_runtime_set_sleeping(0);
+            return 0;
+        }
+    }
+    dm2_v1_runtime_set_sleeping(0);
+    for (int tick = 0; tick < 2; ++tick) {
+        dm2_v1_runtime_tick();
+        if (dm2_v1_runtime_get_party_x() != 7 ||
+            dm2_v1_runtime_get_party_y() != 10) return 0;
+    }
+    dm2_v1_runtime_tick();
+    if (!dm2_v1_runtime_query_creature_at(11, 8, 10, &source) ||
+        !dm2_v1_runtime_query_creature_at(11, 8, 9, &destination) ||
+        source != DM2_V1_RECORD_HANDLE_NULL || destination != original ||
+        dm2_v1_runtime_get_party_x() != 8 || dm2_v1_runtime_get_party_y() != 10) {
+        fputs("FAIL: pending push/pull did not resume after wake\n", stderr);
+        return 0;
+    }
+    puts("PASS: seeded retail push/pull waits through sleep and resumes after wake");
+    return 1;
+}
+#endif
+
 /* Probe an unmodified mounted-dungeon creature from the normal New Game
  * session. The party pose is local to this process; no campaign route is
  * implied. A side-zone hit cannot arm SKProject's C080 push/pull path. */
@@ -4123,8 +4177,11 @@ static int dos_inventory_icons_match_retail_gdat(
     int champion = dm2_v1_runtime_get_inventory_eye_champion_index();
     unsigned int icons_checked = 0u;
     unsigned int background_texels_checked = 0u;
+    DM2_V1_InterfaceRect viewport;
 
-    if (!loader || champion < 0 || champion >= 4) return 0;
+    if (!loader || champion < 0 || champion >= 4 ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(
+            profile, 5u, 224, 136, &viewport)) return 0;
     {
         DM2_V1_QueryGdatSummaryImageReceipt background_summary;
         DM2_V1_GdatGfxRawMaterialReceipt background_material;
@@ -4159,8 +4216,8 @@ static int dos_inventory_icons_match_retail_gdat(
                     rect.rect.x < 0 || rect.rect.y < 0 ||
                     rect.rect.x + rect.rect.w > width ||
                     rect.rect.y + rect.rect.h > height ||
-                    rect.rect.x + rect.rect.w > M11_FB_WIDTH ||
-                    rect.rect.y + rect.rect.h > M11_FB_HEIGHT) continue;
+                    viewport.x + rect.rect.x + rect.rect.w > M11_FB_WIDTH ||
+                    viewport.y + rect.rect.y + rect.rect.h > M11_FB_HEIGHT) continue;
                 /* Late inventory cells have no selection slab. The fixed
                  * lower-right texel is outside the centered item glyph in
                  * the resumed retail save and remains owned by CHARSHEET. */
@@ -4168,7 +4225,8 @@ static int dos_inventory_icons_match_retail_gdat(
                 y = rect.rect.y + rect.rect.h - 2;
                 index = background[(size_t)y * (size_t)width + (size_t)x];
                 if (index < 16u &&
-                    framebuffer[(size_t)y * M11_FB_WIDTH + (size_t)x] ==
+                    framebuffer[(size_t)(viewport.y + y) * M11_FB_WIDTH +
+                                (size_t)(viewport.x + x)] ==
                         background_summary.palette16[index]) {
                     ++background_texels_checked;
                 }
@@ -4220,8 +4278,8 @@ static int dos_inventory_icons_match_retail_gdat(
                 destination.y < 0 || destination.w <= 0 || destination.h <= 0 ||
                 source_x + destination.w > width ||
                 source_y + destination.h > height ||
-                destination.x + destination.w > M11_FB_WIDTH ||
-                destination.y + destination.h > M11_FB_HEIGHT) {
+                viewport.x + destination.x + destination.w > M11_FB_WIDTH ||
+                viewport.y + destination.y + destination.h > M11_FB_HEIGHT) {
             dm2_v1_asset_free_pixels(pixels);
             return 0;
             }
@@ -4232,8 +4290,8 @@ static int dos_inventory_icons_match_retail_gdat(
                     (size_t)(source_y + row) * (size_t)width +
                     (size_t)(source_x + column)];
                 const size_t offset =
-                    (size_t)(destination.y + row) * M11_FB_WIDTH +
-                    (size_t)(destination.x + column);
+                    (size_t)(viewport.y + destination.y + row) * M11_FB_WIDTH +
+                    (size_t)(viewport.x + destination.x + column);
                 if (index >= 16u) {
                     fprintf(stderr, "DM2 inventory icon index invalid at slot %d (%u)\n",
                             slot, (unsigned)index);
@@ -4454,10 +4512,13 @@ static int dos_inventory_source_rect_unique_point(
     if (source_slot < 8) {
         DM2_V1_GdatRaw4BlitPlacement eye_placement;
         DM2_V1_QueryGdatSummaryImageReceipt eye_image;
+        DM2_V1_InterfaceRect viewport;
         const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
         memset(&eye_placement, 0, sizeof(eye_placement));
         memset(&eye_image, 0, sizeof(eye_image));
         const int eye_visible = loader &&
+            dm2_v1_boot_query_blit_rect_for_dimensions(profile, 5u, 224, 136,
+                                                       &viewport) &&
             dm2_v1_query_gdat_summary_image_receipt(loader,
                 DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x20, &eye_image) &&
             eye_image.accepted &&
@@ -4477,10 +4538,10 @@ static int dos_inventory_source_rect_unique_point(
             for (int y = zone.y; y < zone.y + zone.h; ++y) {
                 for (int x = zone.x; x < zone.x + zone.w; ++x) {
                     if (eye_visible &&
-                        x >= eye_placement.destination.x &&
-                        x < eye_placement.destination.x + eye_placement.destination.w &&
-                        y >= eye_placement.destination.y &&
-                        y < eye_placement.destination.y + eye_placement.destination.h)
+                        x - viewport.x >= eye_placement.destination.x &&
+                        x - viewport.x < eye_placement.destination.x + eye_placement.destination.w &&
+                        y - viewport.y >= eye_placement.destination.y &&
+                        y - viewport.y < eye_placement.destination.y + eye_placement.destination.h)
                         continue;
                     *out_x = x;
                     *out_y = y;
@@ -4815,6 +4876,8 @@ static int dos_inventory_item_survey_check(
     DM2_V1_GdatNameReceipt item_name;
     DM2_V1_GdatTextReceipt weight_template;
     DM2_V1_GdatRaw4BlitPlacement eye, name_anchor, weight_anchor;
+    DM2_V1_InterfaceRect viewport;
+    uint8_t page[M11_FB_WIDTH * M11_FB_HEIGHT] = {0};
     DM2_V1_InterfacePalette palette;
     DM2_ImageFormat eye_format = DM2_IMG_FMT_UNKNOWN;
     const uint8_t *font = NULL;
@@ -4834,6 +4897,11 @@ static int dos_inventory_item_survey_check(
     memset(&name_anchor, 0, sizeof(name_anchor));
     memset(&weight_anchor, 0, sizeof(weight_anchor));
     if (!view || !profile || !loader || !framebuffer ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(
+            profile, 5u, 224, 136, &viewport) ||
+        viewport.x < 0 || viewport.y < 0 ||
+        viewport.x + 224 > M11_FB_WIDTH ||
+        viewport.y + 136 > M11_FB_HEIGHT ||
         dm2_v1_runtime_get_leader_hand_object() != expected_item ||
         !dm2_v1_runtime_get_leader_hand_item_survey_source(&source) ||
         !source.valid || source.source_record != expected_item ||
@@ -4867,25 +4935,31 @@ static int dos_inventory_item_survey_check(
     if (eye_width <= 0 || eye_height <= 0 || eye_format == DM2_IMG_FMT_UNKNOWN)
         return 0;
 
-    eye_x = eye.destination.x + 1;
-    eye_y = eye.destination.y + 1;
+    eye_x = viewport.x + eye.destination.x + 1;
+    eye_y = viewport.y + eye.destination.y + 1;
     if (M11_GameView_HandlePointerButton(
             view, eye_x, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
             M11_GAME_INPUT_REDRAW || !view->dm2State.inventoryEyeHeld) return 0;
     pressed = 1;
     memset(framebuffer, 0, M11_FB_WIDTH * M11_FB_HEIGHT);
     M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    /* Survey checks below use source-page coordinates. Preserve their
+     * source stride while extracting the DOS viewport from the screen. */
+    for (int row = 0; row < 136; ++row)
+        memcpy(page + (size_t)row * M11_FB_WIDTH,
+               framebuffer + (size_t)(viewport.y + row) * M11_FB_WIDTH +
+                   viewport.x, 224u);
     if (dm2_v1_runtime_get_leader_hand_object() != expected_item ||
         !dos_item_survey_icon_pixels_check(
-            framebuffer, loader, &source, &rendered_image_field) ||
+            page, loader, &source, &rendered_image_field) ||
         !dos_item_survey_string_pixels_check(
-            framebuffer, font, palette.palette16,
+            page, font, palette.palette16,
             name_anchor.destination.x, name_anchor.destination.y + 4,
             source.name, 13, &name_checked, &name_mismatches)) {
         fprintf(stderr,
                 "DM2 item survey icon/name pixels: icon matched=%d name checked=%d mismatches=%d\n",
                 dos_item_survey_icon_pixels_check(
-                    framebuffer, loader, &source, &rendered_image_field),
+                    page, loader, &source, &rendered_image_field),
                 name_checked, name_mismatches);
         goto done;
     }
@@ -4908,7 +4982,7 @@ static int dos_inventory_item_survey_check(
             memcpy(segment, expected_weight + cursor, segment_length);
             segment[segment_length] = '\0';
             if (!dos_item_survey_string_pixels_check(
-                    framebuffer, font, palette.palette16,
+                    page, font, palette.palette16,
                     weight_anchor.destination.x,
                     weight_anchor.destination.y + line * 7,
                     segment, 13, &checked, &mismatches)) {
@@ -4926,7 +5000,7 @@ static int dos_inventory_item_survey_check(
         }
     }
     if (source.stat_bar_count > 0u &&
-        !dos_item_survey_stat_bar_pixels_check(profile, framebuffer, &source)) {
+        !dos_item_survey_stat_bar_pixels_check(profile, page, &source)) {
         fprintf(stderr, "DOS survey bar pixel check failed for %u bars\n",
                 source.stat_bar_count);
         goto done;
@@ -5041,6 +5115,7 @@ static int dos_inventory_scroll_survey_check(
     DM2_V1_GdatRaw4BlitPlacement eye;
     DM2_V1_InterfaceRect text_anchor, text_rect;
     DM2_V1_InterfaceRect text_anchor_rect;
+    DM2_V1_InterfaceRect viewport;
     DM2_V1_BootExpandedRectReceipt text_rect_raw4;
     DM2_V1_InterfacePalette palette;
     DM2_ImageFormat eye_format = DM2_IMG_FMT_UNKNOWN;
@@ -5061,7 +5136,9 @@ static int dos_inventory_scroll_survey_check(
     memset(&text_rect, 0, sizeof(text_rect));
     memset(&text_anchor_rect, 0, sizeof(text_anchor_rect));
     memset(&text_rect_raw4, 0, sizeof(text_rect_raw4));
-    if (!view || !profile || !loader || !framebuffer) goto done;
+    if (!view || !profile || !loader || !framebuffer ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(
+            profile, 5u, 224, 136, &viewport)) goto done;
     if (!dm2_v1_runtime_live_missile_selector_context(
             &dungeon, &pools, &runtime_loader) || !dungeon || !pools ||
         runtime_loader != loader || pools->pools[7].record_count <= 0) {
@@ -5084,9 +5161,11 @@ static int dos_inventory_scroll_survey_check(
               stderr);
         goto done;
     }
-    text_anchor.x = text_anchor_rect.x;
-    text_anchor.y = text_anchor_rect.y;
+    text_anchor.x = text_anchor_rect.x + viewport.x;
+    text_anchor.y = text_anchor_rect.y + viewport.y;
     text_rect = text_rect_raw4.rect;
+    text_rect.x += viewport.x;
+    text_rect.y += viewport.y;
     phase = 1;
     eye_pixels = dm2_v1_asset_load_image_field(
         loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x21,
@@ -5099,8 +5178,8 @@ static int dos_inventory_scroll_survey_check(
     phase = 2;
     dm2_v1_asset_free_pixels(eye_pixels);
     eye_pixels = NULL;
-    eye_x = (int16_t)(eye.destination.x + 1);
-    eye_y = (int16_t)(eye.destination.y + 1);
+    eye_x = (int16_t)(viewport.x + eye.destination.x + 1);
+    eye_y = (int16_t)(viewport.y + eye.destination.y + 1);
 
     if (expected_scroll != 0u && expected_scroll != 0xffffu) {
         if (dm2_v1_record_handle_pool((int16_t)expected_scroll) != 7 ||
@@ -5201,6 +5280,7 @@ static int dos_inventory_bones_survey_check(
     DM2_V1_SourceItemNameReceipt item_name;
     DM2_V1_RuntimeItemSurveySource source;
     DM2_V1_GdatRaw4BlitPlacement eye, name_anchor;
+    DM2_V1_InterfaceRect viewport;
     DM2_V1_InterfacePalette palette;
     const uint8_t *font = NULL;
     uint32_t font_hash = 0u;
@@ -5216,6 +5296,8 @@ static int dos_inventory_bones_survey_check(
     memset(&eye, 0, sizeof(eye));
     memset(&name_anchor, 0, sizeof(name_anchor));
     if (!view || !profile || !loader || !framebuffer ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(
+            profile, 5u, 224, 136, &viewport) ||
         !dm2_v1_runtime_live_missile_selector_context(
             &dungeon, &pools, &runtime_loader) || !pools ||
         runtime_loader != loader || !dm2_v1_boot_interface_font_table(
@@ -5268,8 +5350,8 @@ static int dos_inventory_bones_survey_check(
             5, &name_anchor)) goto done;
     dm2_v1_asset_free_pixels(eye_pixels);
     eye_pixels = NULL;
-    eye_x = eye.destination.x + 1;
-    eye_y = eye.destination.y + 1;
+    eye_x = viewport.x + eye.destination.x + 1;
+    eye_y = viewport.y + eye.destination.y + 1;
     if (M11_GameView_HandlePointerButton(
             view, eye_x, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
             M11_GAME_INPUT_REDRAW || !view->dm2State.inventoryEyeHeld)
@@ -5279,7 +5361,8 @@ static int dos_inventory_bones_survey_check(
     M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
     if (!dos_item_survey_string_pixels_check(
             framebuffer, font, palette.palette16,
-            name_anchor.destination.x, name_anchor.destination.y + 4,
+            viewport.x + name_anchor.destination.x,
+            viewport.y + name_anchor.destination.y + 4,
             source.name, 13, &checked, &mismatches) ||
         dm2_v1_runtime_get_leader_hand_object() != selected) goto done;
     if (M11_GameView_HandlePointerButtonRelease(
@@ -5312,7 +5395,9 @@ static int dos_inventory_option_pixels(
         {0x0bu, 0x236u, 0x02u}
     };
     const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
-    if (!loader) return 0;
+    DM2_V1_InterfaceRect viewport;
+    if (!loader || !dm2_v1_boot_query_blit_rect_for_dimensions(
+            profile, 5u, 224, 136, &viewport)) return 0;
     for (size_t i = 0; i < sizeof(options) / sizeof(options[0]); ++i) {
         DM2_V1_QueryGdatSummaryImageReceipt summary;
         DM2_V1_GdatRaw4BlitPlacement placement;
@@ -5351,7 +5436,8 @@ static int dos_inventory_option_pixels(
                     py >= name_rect->y - 1 && py < name_rect->y + 7) continue;
                 if (px < 0 || px >= M11_FB_WIDTH || py < 0 ||
                     py >= M11_FB_HEIGHT || index >= 16u ||
-                    framebuffer[py * M11_FB_WIDTH + px] != summary.palette16[index]) {
+                    framebuffer[(py + viewport.y) * M11_FB_WIDTH +
+                                px + viewport.x] != summary.palette16[index]) {
                     dm2_v1_asset_free_pixels(pixels);
                     return 0;
                 }
@@ -5370,7 +5456,7 @@ static int dos_inventory_name_pixels(
     DM2_V1_RuntimeSourceHeroStateReceipt hero;
     DM2_V1_InterfacePalette palette;
     DM2_V1_InterfaceActionTable actions;
-    DM2_V1_InterfaceRect rect;
+    DM2_V1_InterfaceRect rect, viewport;
     const uint8_t *font = NULL;
     uint8_t colors[16], mask[7][175] = {{0}};
     uint32_t hash = 0;
@@ -5399,7 +5485,9 @@ static int dos_inventory_name_pixels(
     for (size_t i = 0; i < n; ++i)
         if ((uint8_t)name[i] >= 128u) return 0;
     if (!dm2_v1_boot_query_blit_rect_for_dimensions(
-            profile, 0x229u, (int)n * 6 - 1, 5, &rect)) return 0;
+            profile, 0x229u, (int)n * 6 - 1, 5, &rect) ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(
+            profile, 5u, 224, 136, &viewport)) return 0;
     for (int pass = 0; pass < 3; ++pass)
         for (size_t i = 0; i < n; ++i)
             for (int row = 0; row < 6; ++row)
@@ -5414,7 +5502,7 @@ static int dos_inventory_name_pixels(
     if (next_champion != 0) {
         for (int y = -1; y < 6; ++y)
             for (int x = -1; x < (int)n * 6; ++x) {
-                int px = rect.x + x, py = rect.y + y;
+                int px = viewport.x + rect.x + x, py = viewport.y + rect.y + y;
                 if (y >= 0 && x >= 0 && mask[y][x]) continue;
                 if (px < 0 || px >= M11_FB_WIDTH || py < 0 ||
                     py >= M11_FB_HEIGHT ||
@@ -5424,7 +5512,7 @@ static int dos_inventory_name_pixels(
     }
     for (int y = 0; y < 7; ++y)
         for (int x = 0; x < (int)n * 6 + 1; ++x) {
-            int px = rect.x + x, py = rect.y + y;
+            int px = viewport.x + rect.x + x, py = viewport.y + rect.y + y;
             int foreground = champion == event_hero && next_champion == 0
                 ? 9 : 15;
             if (!mask[y][x]) continue;
@@ -5447,6 +5535,60 @@ static int dos_inventory_name_pixels(
         M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
         return ok;
     }
+}
+
+typedef struct {
+    DM2_V1_EventClock clock;
+    int refreshed_hero;
+} DosOptionScriptFixture;
+
+static int dos_option_script_bits(void *ctx, uint8_t mask)
+{
+    (void)ctx;
+    return dm2_v1_runtime_add_charsheet_option_bits(mask);
+}
+
+static void dos_option_script_delay(void *ctx, uint8_t delay)
+{
+    ((DosOptionScriptFixture *)ctx)->clock.delay = delay;
+}
+
+static void dos_option_script_refresh(void *ctx, uint8_t hero)
+{
+    ((DosOptionScriptFixture *)ctx)->refreshed_hero = hero;
+}
+
+/* Exercise the source scripts against the selected live party and DOS
+ * pictures. The terminal UI/queue operations remain outside this fixture. */
+static int dos_option_script_pixels(M11_GameViewState *view,
+    DM2_V1_BootProfile *profile, uint8_t *framebuffer, uint16_t sound_mask)
+{
+    const uint8_t events[] = {0x0b, 0x8e, 0x8c};
+    const uint16_t masks[] = {2, 4, 8};
+    DosOptionScriptFixture fixture;
+    DM2_V1_ExecEventCallbacks callbacks;
+    uint16_t expected = sound_mask, actual;
+    memset(&fixture, 0, sizeof(fixture));
+    memset(&callbacks, 0, sizeof(callbacks));
+    callbacks.add_charsheet_option_bits = dos_option_script_bits;
+    callbacks.set_delay = dos_option_script_delay;
+    callbacks.refresh_stat = dos_option_script_refresh;
+    for (size_t i = 0; i < sizeof(events); ++i) {
+        fixture.clock.cursor = dm2_v1_option_event_script(events[i]);
+        fixture.refreshed_hero = -1;
+        if (!dm2_v1_event_clock_advance(&fixture.clock, 0, &callbacks, &fixture) ||
+            fixture.refreshed_hero != 0 || fixture.clock.delay != 6 ||
+            dm2_v1_event_clock_advance(&fixture.clock, 5, &callbacks, &fixture))
+            return 0;
+        expected |= masks[i];
+        if (!dm2_v1_runtime_get_charsheet_option_mode_mask(&actual) ||
+            actual != expected ||
+            !dos_inventory_name_pixels(view, profile, framebuffer, actual))
+            return 0;
+        if (!dm2_v1_event_clock_advance(&fixture.clock, 1, &callbacks, &fixture) ||
+            fixture.clock.cursor != NULL) return 0;
+    }
+    return 1;
 }
 
 static int dos_resume_option_mode_fixture(
@@ -5525,7 +5667,8 @@ static int dos_resume_option_mode_fixture(
         }
         /* Exercise the source opcode-13 owner and its actual GDAT
          * pressed pictures, then verify the source selection reset. */
-        if (dm2_v1_runtime_add_charsheet_option_bits(0x0fu) != 0 ||
+        if (!dos_option_script_pixels(view, profile, framebuffer, pressed ? 0x10u : 0u) ||
+            dm2_v1_runtime_add_charsheet_option_bits(0x01u) != 0 ||
             !dm2_v1_runtime_get_charsheet_option_mode_mask(&active_mask) ||
             active_mask != ((pressed ? 0x10u : 0u) | 0x0fu) ||
             !dos_inventory_name_pixels(view, profile, framebuffer, active_mask) ||
@@ -5538,9 +5681,14 @@ static int dos_resume_option_mode_fixture(
             goto done;
         }
         if (!pressed) {
-            DM2_V1_BootExpandedRectReceipt icon;
+            DM2_V1_DungeonInputOwner sound_owner;
+            DM2_V1_GdatRaw4BlitPlacement icon;
+            DM2_V1_QueryGdatSummaryImageReceipt icon_image;
+            int sound_x = -1, sound_y = -1;
             const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
             DM2_V1_GdatRaw4BlitPlacement button;
+            DM2_V1_InterfaceRect viewport;
+            static uint8_t before_dialog[M11_FB_WIDTH * M11_FB_HEIGHT];
             DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
             uint8_t a, b;
             int w = 0, h = 0;
@@ -5548,18 +5696,183 @@ static int dos_resume_option_mode_fixture(
                                                             2, &w, &h, &format);
             if (!image) { fputs("sound dialog image unavailable\n", stderr); goto done; }
             dm2_v1_asset_free_pixels(image);
-            if (!dm2_v1_boot_query_expanded_rect_receipt(profile, 0x238, &icon) ||
-                M11_GameView_HandlePointerButton(view, icon.rect.x + icon.rect.w / 2,
-                    icon.rect.y + icon.rect.h / 2, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+            if (!dm2_v1_boot_query_blit_rect_for_dimensions(
+                    profile, 5u, 224, 136, &viewport)) goto done;
+            M11_GameView_Draw(view, before_dialog, M11_FB_WIDTH, M11_FB_HEIGHT);
+            {
+                DM2_V1_QueryGdatSummaryImageReceipt background;
+                DM2_V1_GdatRaw4BlitPlacement placement;
+                DM2_ImageFormat bg_format = DM2_IMG_FMT_UNKNOWN;
+                int bw = 0, bh = 0, matched = 0, total = 0;
+                uint8_t *pixels = dm2_v1_asset_load_image_field(loader,
+                    DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0,
+                    &bw, &bh, &bg_format);
+                if (!pixels || !dm2_v1_query_gdat_summary_image_receipt(loader,
+                        DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0, &background) ||
+                    !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+                        loader, 4u, bw, bh, &placement)) {
+                    if (pixels) dm2_v1_asset_free_pixels(pixels);
+                    goto done;
+                }
+                for (int y = 0; y < placement.destination.h; ++y)
+                    for (int x = 0; x < placement.destination.w; ++x) {
+                        int sx = placement.source_x + x, sy = placement.source_y + y;
+                        int dx = viewport.x + placement.destination.x + x;
+                        int dy = viewport.y + placement.destination.y + y;
+                        if (sx < 0 || sx >= bw || sy < 0 || sy >= bh ||
+                            dx < 0 || dx >= M11_FB_WIDTH ||
+                            dy < 0 || dy >= M11_FB_HEIGHT) continue;
+                        uint8_t index = pixels[sy * bw + sx];
+                        uint8_t expected = background.metadata.bits_per_pixel == 8u
+                            ? index : (index < 16u ? background.palette16[index] : 0u);
+                        ++total;
+                        if (before_dialog[dy * M11_FB_WIDTH + dx] == expected)
+                            ++matched;
+                    }
+                dm2_v1_asset_free_pixels(pixels);
+                if (!total || matched * 4 < total * 3) {
+                    fprintf(stderr, "inventory backdrop: %d/%d pixels\n", matched, total);
+                    goto done;
+                }
+            }
+            /* The optional host sound dialog may use only icon pixels
+             * unclaimed by the DOS source input table. */
+            if (!dm2_v1_dungeon_input_owner_init(&sound_owner, profile->graphics_md5) ||
+                !dm2_v1_query_gdat_summary_image_receipt(loader,
+                    DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x11, &icon_image) ||
+                !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(loader,
+                    0x238, icon_image.metadata.width, icon_image.metadata.height, &icon))
+                goto done;
+            for (int iy = 0; iy < icon.destination.h && sound_x < 0; ++iy)
+                for (int ix = 0; ix < icon.destination.w; ++ix) {
+                    DM2_V1_DungeonInputReceipt route;
+                    int x = viewport.x + icon.destination.x + ix;
+                    int y = viewport.y + icon.destination.y + iy;
+                    if (!dm2_v1_dungeon_input_owner_route_pc_view(&sound_owner,
+                            DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                            (int16_t)x, (int16_t)y, DM1_V1_MOUSE_MASK_LEFT_PC34,
+                            NULL, NULL, &route) || !route.accepted) {
+                        sound_x = x;
+                        sound_y = y;
+                        break;
+                    }
+                }
+            if (sound_x < 0 || M11_GameView_HandlePointerButton(view, sound_x, sound_y,
+                    DM1_V1_MOUSE_MASK_LEFT_PC34) !=
                     M11_GAME_INPUT_REDRAW || !view->dm2DosSoundDialogActive)
                 { fputs("sound dialog open failed\n", stderr); goto done; }
+            /* Rect 0x168 starts the text label after the eight controls.
+             * Its background must come from the source dialogue picture. */
+            {
+                int unchanged = 0, sampled = 0;
+                int bg_w = 0, bg_h = 0;
+                DM2_V1_GdatRaw4BlitPlacement bg;
+                DM2_V1_QueryGdatSummaryImageReceipt bg_summary;
+                uint8_t *background = dm2_v1_asset_load_image_field(
+                    loader, 0x1au, 0x87u, 0u, &bg_w, &bg_h, &format);
+                if (!background ||
+                    !dm2_v1_query_gdat_summary_image_receipt(
+                        loader, 0x1au, 0x87u, 0u, &bg_summary) ||
+                    !bg_summary.accepted ||
+                    !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+                        loader, 4u, bg_w, bg_h, &bg)) {
+                    if (background) dm2_v1_asset_free_pixels(background);
+                    goto done;
+                }
+                if (!dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+                        loader, 0x168u, w, h, &button)) {
+                    dm2_v1_asset_free_pixels(background);
+                    goto done;
+                }
+                M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+                for (int y = 0; y < viewport.y; ++y)
+                    for (int x = 0; x < 160; ++x)
+                        if (framebuffer[y * M11_FB_WIDTH + x] !=
+                            before_dialog[y * M11_FB_WIDTH + x]) {
+                            fputs("sound dialog overwrote the status area\n", stderr);
+                            dm2_v1_asset_free_pixels(background);
+                            goto done;
+                        }
+                {
+                    int matching = 0, total = 0;
+                    for (int py = 0; py < bg.destination.h; ++py)
+                        for (int px = 0; px < bg.destination.w; ++px) {
+                            int x = viewport.x + bg.destination.x + px;
+                            int y = viewport.y + bg.destination.y + py;
+                            int sx = bg.source_x + px;
+                            int sy = bg.source_y + py;
+                            if (x < 0 || x >= M11_FB_WIDTH || y < 0 ||
+                                y >= M11_FB_HEIGHT || sx < 0 || sx >= bg_w ||
+                                sy < 0 || sy >= bg_h) continue;
+                            uint8_t src = background[sy * bg_w + sx];
+                            uint8_t expected =
+                                bg_summary.metadata.bits_per_pixel == 8u ? src :
+                                (src < 16u ? bg_summary.palette16[src] : 0u);
+                            ++total;
+                            if (framebuffer[y * M11_FB_WIDTH + x] == expected)
+                                ++matching;
+                        }
+                    if (!total || matching * 4 < total * 3) {
+                        fprintf(stderr, "sound dialog backdrop: %d/%d pixels\n",
+                                matching, total);
+                        dm2_v1_asset_free_pixels(background);
+                        goto done;
+                    }
+                }
+                for (int py = 0; py < button.destination.h; ++py)
+                    for (int px = 0; px < button.destination.w; ++px) {
+                        int x = viewport.x + button.destination.x + px;
+                        int y = viewport.y + button.destination.y + py;
+                        int bx = x - viewport.x - bg.destination.x + bg.source_x;
+                        int by = y - viewport.y - bg.destination.y + bg.source_y;
+                        if (x < 0 || x >= M11_FB_WIDTH || y < 0 ||
+                            y >= M11_FB_HEIGHT || bx < 0 || bx >= bg_w ||
+                            by < 0 || by >= bg_h ||
+                            x >= viewport.x + bg.destination.x + bg.destination.w ||
+                            y >= viewport.y + bg.destination.y + bg.destination.h) continue;
+                        uint8_t source = background[by * bg_w + bx];
+                        uint8_t expected = bg_summary.metadata.bits_per_pixel == 8u
+                            ? source : (source < 16u ? bg_summary.palette16[source] : 0u);
+                        ++sampled;
+                        if (framebuffer[y * M11_FB_WIDTH + x] == expected)
+                            ++unchanged;
+                    }
+                dm2_v1_asset_free_pixels(background);
+                if (!sampled || unchanged * 2 < sampled) {
+                    fprintf(stderr, "sound dialog extra control: %d/%d unchanged\n",
+                            unchanged, sampled);
+                    goto done;
+                }
+            }
+            /* Exercise every source control, including both endpoints.
+             * Changing one bank must preserve the other bank's value. */
+            for (unsigned bank = 0; bank < 2; ++bank) {
+                for (unsigned value = 0; value < 8; ++value) {
+                    uint8_t before_a, before_b;
+                    if (!dm2_v1_runtime_get_sound_modes(&before_a, &before_b) ||
+                        !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+                            loader, (uint16_t)(0x160u + bank * 0x11u + value),
+                            w, h, &button) ||
+                        M11_GameView_HandlePointerButton(view,
+                            viewport.x + button.destination.x + button.destination.w / 2,
+                            viewport.y + button.destination.y + button.destination.h / 2,
+                            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+                        !dm2_v1_runtime_get_sound_modes(&a, &b) ||
+                        a != (bank ? before_a : value) ||
+                        b != (bank ? value : before_b)) {
+                        fprintf(stderr, "sound dialog control %u/%u failed\n",
+                                bank, value);
+                        goto done;
+                    }
+                }
+            }
             for (unsigned bank = 0; bank < 2; ++bank) {
                 unsigned value = bank ? 2u : 3u;
                 if (!dm2_v1_gdat_door_overlay_query_raw4_blit_placement(loader,
                         (uint16_t)(0x160u + bank * 0x11u + value), w, h, &button) ||
                     M11_GameView_HandlePointerButton(view,
-                        button.destination.x + button.destination.w / 2,
-                        button.destination.y + button.destination.h / 2,
+                        viewport.x + button.destination.x + button.destination.w / 2,
+                        viewport.y + button.destination.y + button.destination.h / 2,
                         DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW)
                     { fprintf(stderr, "sound dialog bank %u click failed\n", bank); goto done; }
                 if (bank == 0u) {
@@ -5594,8 +5907,8 @@ static int dos_resume_option_mode_fixture(
                     for (int px = 0; px < placement.destination.w; ++px) {
                         uint8_t source = selected[(placement.source_y + py) * w +
                                                   placement.source_x + px];
-                        int dx = placement.destination.x + px;
-                        int dy = placement.destination.y + py;
+                        int dx = viewport.x + placement.destination.x + px;
+                        int dy = viewport.y + placement.destination.y + py;
                         if (source < 16 && dx >= 0 && dx < M11_FB_WIDTH && dy >= 0 &&
                             dy < M11_FB_HEIGHT && framebuffer[dy * M11_FB_WIDTH + dx] ==
                                 summary.palette16[source]) ++matched;
@@ -5630,6 +5943,14 @@ static int dos_resume_option_mode_fixture(
                     M11_GAME_INPUT_REDRAW || view->dm2DosSoundDialogActive)
                 { fprintf(stderr, "sound dialog mode or close failed a=%u b=%u active=%d\n",
                           a, b, view->dm2DosSoundDialogActive); goto done; }
+            if (M11_GameView_HandlePointerButton(view, sound_x, sound_y,
+                    DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+                !view->dm2DosSoundDialogActive ||
+                M11_GameView_HandleInput(view, M12_MENU_INPUT_ACCEPT) !=
+                    M11_GAME_INPUT_REDRAW || view->dm2DosSoundDialogActive) {
+                fputs("sound dialog Enter did not close\n", stderr);
+                goto done;
+            }
         }
         M11_GameView_Shutdown(view);
     }
@@ -5850,6 +6171,27 @@ static int dos_inventory_other_hand_clicks(
             if (zone.commandId == (unsigned)(7 + eye_champion)) {
                 eye_x = zone.x + zone.w / 2;
                 eye_y = zone.y + zone.h / 2;
+            }
+        }
+        /* The nonselected portrait's lower header shares event 11 with
+         * the selected header. It must not close CHARSHEET. */
+        {
+            DM2_V1_DungeonInputOwner owner;
+            DM2_V1_DungeonInputReceipt route;
+            if (other_x < 0 ||
+                !dm2_v1_dungeon_input_owner_init(&owner, profile->graphics_md5) ||
+                !dm2_v1_dungeon_input_owner_route_pc_view(
+                    &owner, DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                    (int16_t)other_x, 34, DM1_V1_MOUSE_MASK_LEFT_PC34,
+                    NULL, NULL, &route) || !route.accepted ||
+                route.event_index != 11u || route.source_h != 37 ||
+                M11_GameView_HandlePointerButton(view, other_x, 34,
+                    DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_IGNORED ||
+                !view->inventoryPanelActive ||
+                dm2_v1_runtime_get_inventory_eye_champion_index() != eye_champion) {
+                fputs("DM2 DOS nonselected lower portrait header accepted return\n",
+                      stderr);
+                return 0;
             }
         }
         if (other_x < 0 || eye_x < 0 ||
@@ -6235,21 +6577,6 @@ static int dos_new_game_empty_hands_match_retail_gdat(
     printf("PASS: DM2 DOS New Game shows %d activable empty-hand GDAT icons\n",
            checked);
     return checked == 2;
-}
-
-static int dos_selected_status_material(void)
-{
-    const int count = dm2_v1_runtime_last_hud_material_trace_count();
-    for (int i = 0; i < count; ++i) {
-        DM2_V1_RuntimeHudMaterialTrace trace;
-        if (dm2_v1_runtime_last_hud_material_trace(i, &trace) &&
-            trace.consumed &&
-            trace.kind == DM2_V1_GDAT_HUD_M11_COMMAND_MAC_STATUS_PANE &&
-            trace.destination_rect_id == 0xa1u && trace.gdat_index == 2 &&
-            trace.gdat_field == 9)
-            return 1;
-    }
-    return 0;
 }
 
 static int dos_squad_backdrop_matches_source(
@@ -6792,12 +7119,15 @@ static int dos_inventory_eye_hold_check(
 {
     DM2_V1_GdatRaw4BlitPlacement placement;
     DM2_V1_QueryGdatSummaryImageReceipt summary;
+    DM2_V1_InterfaceRect viewport;
     DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
     int width = 0, height = 0, ok = 1;
     uint8_t *pixels = dm2_v1_asset_load_image_field(
         loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x21,
         &width, &height, &format);
-    if (!pixels || !overlay_mask) {
+    if (!pixels || !overlay_mask ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(
+            profile, 5u, 224, 136, &viewport)) {
         dm2_v1_asset_free_pixels(pixels);
         return 0;
     }
@@ -6818,6 +7148,9 @@ static int dos_inventory_eye_hold_check(
         dm2_v1_asset_free_pixels(pixels);
         return 0;
     }
+    /* DOS inventory graphics and hit rectangles are viewport-local. */
+    placement.destination.x += viewport.x;
+    placement.destination.y += viewport.y;
     int x = placement.destination.x + 1;
     int y = placement.destination.y + 1;
     int selected = dm2_v1_runtime_get_inventory_eye_champion_index();
@@ -6854,6 +7187,10 @@ static int dos_inventory_eye_hold_check(
             dm2_v1_asset_free_pixels(pixels);
             return 0;
         }
+        labels.destination.x += viewport.x;
+        labels.destination.y += viewport.y;
+        values.destination.x += viewport.x;
+        values.destination.y += viewport.y;
         {
             DM2_V1_QueryGdatSummaryImageReceipt art;
             DM2_V1_GdatRaw4BlitPlacement art_placement;
@@ -6890,6 +7227,8 @@ static int dos_inventory_eye_hold_check(
                 dm2_v1_asset_free_pixels(pixels);
                 return 0;
             }
+            art_placement.destination.x += viewport.x;
+            art_placement.destination.y += viewport.y;
             for (int row = 0; row < art_placement.destination.h; ++row) {
                 for (int col = 0; col < art_placement.destination.w; ++col) {
                     const int xpix = art_placement.destination.x + col;
@@ -7121,6 +7460,7 @@ static int dos_inventory_status_pixels_check(
     DM2_V1_InventoryPanelSurveyFrameReceipt survey;
     DM2_V1_SkprojectDrawFoodWaterPoisonPanelReceipt panel;
     DM2_V1_BootExpandedRectReceipt poison_raw4;
+    DM2_V1_InterfaceRect viewport;
     int champion = dm2_v1_runtime_get_inventory_eye_champion_index();
     int exact_labels = 1;
     int exact_bars = 1;
@@ -7129,6 +7469,11 @@ static int dos_inventory_status_pixels_check(
     if (!profile || !loader || !framebuffer || !overlay_mask ||
         !prior_framebuffer || !panel_pixels || panel_width <= 0 ||
         !panel_placement || !panel_frame || !panel_frame->valid ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(
+            profile, 5u, 224, 136, &viewport) ||
+        viewport.x < 0 || viewport.y < 0 ||
+        viewport.x + 224 > M11_FB_WIDTH ||
+        viewport.y + 136 > M11_FB_HEIGHT ||
         champion < 0 || champion >= 4 ||
         !dm2_v1_runtime_get_source_hero_state((uint8_t)champion, &hero) ||
         !dm2_v1_inventory_panel_survey_frame_receipt(loader, &survey) ||
@@ -7187,6 +7532,15 @@ static int dos_inventory_status_pixels_check(
             dm2_v1_asset_free_pixels(pixels);
             return 0;
         }
+        /* RAW4 status rectangles are local to the DOS viewport page. */
+        rect.x += viewport.x;
+        rect.y += viewport.y;
+        if (rect.x < 0 || rect.y < 0 ||
+            rect.x + rect.w > M11_FB_WIDTH ||
+            rect.y + rect.h > M11_FB_HEIGHT) {
+            dm2_v1_asset_free_pixels(pixels);
+            return 0;
+        }
         if (label == 2 && hero.poisoned == 0) {
             /* Verify suppression against the actual panel underlay, not just
              * the state receipt: zero count must leave no poison label art. */
@@ -7197,15 +7551,15 @@ static int dos_inventory_status_pixels_check(
                     size_t offset = (size_t)screen_y * M11_FB_WIDTH +
                                     (size_t)screen_x;
                     uint8_t expected = prior_framebuffer[offset];
-                    if (screen_x >= panel_placement->destination.x &&
-                        screen_y >= panel_placement->destination.y &&
-                        screen_x < panel_placement->destination.x +
+                    if (screen_x >= viewport.x + panel_placement->destination.x &&
+                        screen_y >= viewport.y + panel_placement->destination.y &&
+                        screen_x < viewport.x + panel_placement->destination.x +
                                    panel_placement->destination.w &&
-                        screen_y < panel_placement->destination.y +
+                        screen_y < viewport.y + panel_placement->destination.y +
                                    panel_placement->destination.h) {
-                        int panel_x = panel_placement->source_x + screen_x -
+                        int panel_x = panel_placement->source_x + screen_x - viewport.x -
                                       panel_placement->destination.x;
-                        int panel_y = panel_placement->source_y + screen_y -
+                        int panel_y = panel_placement->source_y + screen_y - viewport.y -
                                       panel_placement->destination.y;
                         uint8_t panel_index = panel_pixels[
                             (size_t)panel_y * (size_t)panel_width +
@@ -7265,15 +7619,15 @@ static int dos_inventory_status_pixels_check(
                     const size_t screen_offset =
                         (size_t)screen_y * M11_FB_WIDTH + (size_t)screen_x;
                     uint8_t expected_underlay = prior_framebuffer[screen_offset];
-                    if (screen_x >= panel_placement->destination.x &&
-                        screen_y >= panel_placement->destination.y &&
-                        screen_x < panel_placement->destination.x +
+                    if (screen_x >= viewport.x + panel_placement->destination.x &&
+                        screen_y >= viewport.y + panel_placement->destination.y &&
+                        screen_x < viewport.x + panel_placement->destination.x +
                                    panel_placement->destination.w &&
-                        screen_y < panel_placement->destination.y +
+                        screen_y < viewport.y + panel_placement->destination.y +
                                    panel_placement->destination.h) {
-                        int source_x = panel_placement->source_x + screen_x -
+                        int source_x = panel_placement->source_x + screen_x - viewport.x -
                                        panel_placement->destination.x;
-                        int source_y = panel_placement->source_y + screen_y -
+                        int source_y = panel_placement->source_y + screen_y - viewport.y -
                                        panel_placement->destination.y;
                         uint8_t source_index = panel_pixels[
                             (size_t)source_y * (size_t)panel_width +
@@ -7317,6 +7671,8 @@ static int dos_inventory_status_pixels_check(
             return 0;
         }
         if (ratio <= 0) continue;
+        rect.x += viewport.x;
+        rect.y += viewport.y;
         if (rect.x < 0 || rect.y < 0 || rect.w <= 0 || rect.h <= 0 ||
             rect.x + rect.w > M11_FB_WIDTH || rect.y + rect.h > M11_FB_HEIGHT)
             return 0;
@@ -8164,6 +8520,64 @@ int main(int argc, char **argv)
         M11_GameView_Shutdown(&view);
         return 1;
     }
+#if defined(FIRESTAFF_DM2_RUNTIME_TESTING)
+    if (argc == 2 &&
+        strcmp(argv[1], "--new-game-sleep-pending-push-pull-only") == 0) {
+        int ok = dos_new_game_sleep_pending_push_pull_check();
+        M11_GameView_Shutdown(&view);
+        return ok ? 0 : 1;
+    }
+#endif
+    if (argc == 2 && strcmp(argv[1], "--new-game-light-timer-only") == 0) {
+        DM2_V1_CLightM11Receipt before, after;
+        DM2_V1_SourceTimer timer = {0};
+        int map, x, y, direction;
+        DM2_V1_BootProfile *profile = (DM2_V1_BootProfile *)view.dm2BootProfile;
+        DM2_V1_DungeonData *dungeon = (DM2_V1_DungeonData *)profile->dungeon_data;
+        int found = 0;
+        for (int level = 0; level < dungeon->level_count && !found; ++level) {
+            DM2_V1_CLightMapDescriptorReceipt descriptor;
+            if (!dm2_v1_dungeon_c_light_map_descriptor_receipt(
+                    dungeon, level, &descriptor) || !descriptor.dynamic_light)
+                continue;
+            for (int ty = 0; ty < dungeon->level_heights[level] && !found; ++ty)
+                for (int tx = 0; tx < dungeon->level_widths[level] && !found; ++tx) {
+                    if (dm2_v1_dungeon_get_square_type(dungeon, level, tx, ty) != 1)
+                        continue;
+                    dm2_v1_runtime_set_position(level, tx, ty, 0);
+                    found = dm2_v1_runtime_current_c_light_receipt(&before) &&
+                            before.dynamic_map;
+                    /* One floor per map is sufficient to admit the descriptor. */
+                    break;
+                }
+        }
+        if (!found || !dm2_v1_runtime_get_party_pose(&map, &x, &y, &direction)) {
+            fputs("FAIL: DOS New Game lacks a dynamic light receipt\n", stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        timer.type = DM2_V1_TIMER_LIGHT;
+        timer.value_a = 2;
+        timer.ticks_and_map = ((uint32_t)map << 24) |
+            (((uint32_t)dm2_v1_runtime_get_tick_count() + 1u) &
+             DM2_V1_SOURCE_TIMER_TICK_MASK);
+        if (dm2_v1_runtime_allocate_source_timer(&timer, NULL) !=
+            DM2_V1_SOURCE_TIMER_OK) {
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        dm2_v1_runtime_tick();
+        if (!dm2_v1_runtime_current_c_light_receipt(&after) ||
+            after.source_state_hash == before.source_state_hash) {
+            fputs("FAIL: DOS light timer did not refresh the source light receipt\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        puts("PASS: DOS New Game light timer refreshes the source light receipt");
+        M11_GameView_Shutdown(&view);
+        return 0;
+    }
     if (!dos_teleporter_local_palette_light_check(
             (DM2_V1_BootProfile *)view.dm2BootProfile)) {
         fputs("FAIL: DOS teleporter local palette did not follow c_light\n",
@@ -8392,7 +8806,8 @@ int main(int argc, char **argv)
             return 1;
         }
         M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
-        if (!dos_selected_status_material() ||
+        if (!view.inventoryPanelActive ||
+            dm2_v1_runtime_get_inventory_eye_champion_index() != 0 ||
             M11_GameView_HandlePointerButton(&view, 1, 1,
                 DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
             dm2_v1_runtime_get_inventory_eye_champion_index() != -1) {
@@ -8716,6 +9131,7 @@ int main(int argc, char **argv)
             dm2_v1_boot_asset_loader(profile);
         DM2_V1_InventoryPanelSurveyFrameReceipt frame;
         DM2_V1_GdatRaw4BlitPlacement placement;
+        DM2_V1_InterfaceRect viewport;
         DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
         uint8_t *pixels = NULL;
         int width = 0;
@@ -8732,6 +9148,8 @@ int main(int argc, char **argv)
         if (!loader || !inventory_overlay_mask || !prior_inventory_frame ||
             !dm2_v1_inventory_panel_survey_frame_receipt(loader, &frame) ||
             !frame.valid ||
+            !dm2_v1_boot_query_blit_rect_for_dimensions(
+                profile, 5u, 224, 136, &viewport) ||
             !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
                 loader, frame.expanded_rect_index, frame.decoded_width,
                 frame.decoded_height, &placement) ||
@@ -8791,8 +9209,8 @@ int main(int argc, char **argv)
                     (size_t)(placement.source_x + column)];
                 const uint8_t expected = frame.palette16[index & 0x0fu];
                 const size_t offset =
-                    (size_t)(placement.destination.y + row) * M11_FB_WIDTH +
-                    (size_t)(placement.destination.x + column);
+                    (size_t)(viewport.y + placement.destination.y + row) * M11_FB_WIDTH +
+                    (size_t)(viewport.x + placement.destination.x + column);
                 if (offset >= sizeof(framebuffer)) {
                     exact_pixels = 0;
                     break;
@@ -8800,8 +9218,8 @@ int main(int argc, char **argv)
                 if (inventory_overlay_mask[offset]) continue;
                 if (framebuffer[offset] != expected) {
                     fprintf(stderr, "DM2 inventory frame mismatch at %d,%d: got=%u expected=%u\n",
-                            placement.destination.x + column,
-                            placement.destination.y + row,
+                            viewport.x + placement.destination.x + column,
+                            viewport.y + placement.destination.y + row,
                             framebuffer[offset], expected);
                     exact_pixels = 0;
                     break;
