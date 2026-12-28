@@ -75579,6 +75579,12 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_scene_physical_video_io COMMAND test_theron_v1_scene_physical_video_io)
     set_tests_properties(theron_v1_scene_physical_video_io PROPERTIES
         LABELS "theron;real_data;disassembly")
+    if(UNIX)
+        add_test(NAME theron_native_presentation_geometry
+            COMMAND "${CMAKE_COMMAND}" -E env "CC=${CMAKE_C_COMPILER}"
+                sh "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_native_presentation_geometry.sh")
+        set_tests_properties(theron_native_presentation_geometry PROPERTIES LABELS "theron;presentation")
+    endif()
     add_executable(test_theron_v1_native_cold_runtime tests/test_theron_v1_native_cold_runtime.c)
     target_link_libraries(test_theron_v1_native_cold_runtime PRIVATE firestaff_theron)
     if(MSVC)
