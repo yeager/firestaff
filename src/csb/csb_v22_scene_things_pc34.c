@@ -623,10 +623,10 @@ int csb_v22_scene_creature_position_pc34(
     return 1;
 }
 
-int csb_v22_scene_fit_worm_template(float *vertices, int count, int delta)
+static int fit_footprint(float *vertices, int count, float width, float depth)
 {
     float min_x, max_x, min_z, max_z;
-    if (!vertices || count <= 0 || delta < 0 || delta > 3) return 0;
+    if (!vertices || count <= 0) return 0;
     min_x = max_x = vertices[0];
     min_z = max_z = vertices[2];
     for (int i = 1; i < count; ++i) {
@@ -638,12 +638,12 @@ int csb_v22_scene_fit_worm_template(float *vertices, int count, int delta)
     }
     if (max_x <= min_x || max_z <= min_z) return 0;
 
-    /* Leave 0.01 square on each edge of the occupied half. The shared
+    /* Leave 0.01 square on each edge of the occupied area. The shared
      * template is already rotated and has its F31 pose height. */
     const float mid_x = (min_x + max_x) * 0.5f;
     const float mid_z = (min_z + max_z) * 0.5f;
-    const float sx = (delta & 1 ? 0.98f : 0.48f) / (max_x - min_x);
-    const float sz = (delta & 1 ? 0.48f : 0.98f) / (max_z - min_z);
+    const float sx = width / (max_x - min_x);
+    const float sz = depth / (max_z - min_z);
     for (int i = 0; i < count; ++i) {
         float *v = vertices + (size_t)i * 8;
         const float nx = v[5] / sx, ny = v[6], nz = v[7] / sz;
@@ -656,6 +656,18 @@ int csb_v22_scene_fit_worm_template(float *vertices, int count, int delta)
         v[7] = nz / length;
     }
     return 1;
+}
+
+int csb_v22_scene_fit_worm_template(float *vertices, int count, int delta)
+{
+    if (delta < 0 || delta > 3) return 0;
+    return fit_footprint(vertices, count, delta & 1 ? 0.98f : 0.48f,
+                         delta & 1 ? 0.48f : 0.98f);
+}
+
+int csb_v22_scene_fit_rockpile_copy(float *vertices, int count)
+{
+    return fit_footprint(vertices, count, 0.48f, 0.48f);
 }
 
 static int cell_in_f0115_order(int view_square, int view_cell)

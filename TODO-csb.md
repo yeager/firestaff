@@ -4533,6 +4533,12 @@ Existing environment reflections remain available on PBR materials.
 
 ## CSB Modern Rockpile live attack review
 
+Check the narrower quarter-cell footprint under movement, especially
+the exposed dark floor edge at (17,5) looking east. Review the dark
+timber, rock shading and orange and white details in the G606 strike.
+The static map 1 view from (18,4) looking south has an obstructed
+sightline. It cannot replace the moving encounter below.
+
 Repeat the natural F31J route in docs/csb/TSUGARU_CAPTURE.md after the
 attack material change. Compare front and attack poses, simultaneous
 instances and the red arcs with matched original captures. The focused

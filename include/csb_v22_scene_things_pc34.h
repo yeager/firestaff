@@ -94,6 +94,16 @@ int csb_v22_scene_creature_position_pc34(
 /* Fit a newly built C15 position/UV/normal stream to its occupied half. */
 int csb_v22_scene_fit_worm_template(float *vertices, int count, int delta);
 
+/* F31 DUNGEON.C G0243:668,686 gives C07 quarter-square size.
+ * DUNVIEW.C F0115:5225,5244 treats the centered sentinel separately. */
+static inline int csb_v22_scene_quarter_rockpile(const CSB_V22_SceneThing *group)
+{
+    return group->creature_type == 7 && group->active_cells != 0xffu;
+}
+
+/* Fit only the local copy, before translating to the source cell pivot. */
+int csb_v22_scene_fit_rockpile_copy(float *vertices, int count);
+
 /* F31 G2028 source-visible explosion cells and centered C15 placement. */
 int csb_v22_scene_explosion_position_pc34(
     const CSB_V22_SceneThing *explosion, int party_direction,

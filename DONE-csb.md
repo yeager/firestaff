@@ -17418,3 +17418,28 @@ The scene and wide placement checks passed with original media in both
 editions. Controlled tests covered all camera directions and cells,
 paired and centered placement, pose heights and normals. These fixed
 cameras do not establish parity during movement or a live Tsugaru match.
+
+## CSB Modern Rockpile quarter-cell clearance
+
+ReDMCSB DUNGEON.C G0243:686 assigns C07 quarter-square size.
+DUNVIEW.C F0115:5225,5244 distinguishes a centered singleton from
+the packed cells. On original F31E/J prison map 1, the two Rockpiles
+at (15,5) use cells 0x01. Looking south from (15,4), the second
+member formerly reached x=0.6483 across the wall at x=0.5. Of 15,600
+submitted vertices, 788 lay in wall cells. The first member also
+extended into its neighbor's space.
+
+The viewport now fits a noncentered C07 copy to 0.48 by 0.48 squares
+before translation. It keeps both source pivots and pose heights.
+The two visible footprints are narrower and the piles are easier to
+distinguish. Centered 0xff copies retain the original dimensions.
+The world and GPU caches distinguish the two variants.
+
+Private GL checks used ten fixed cameras in each edition with LIGHT0
+and default F0093 sets 8 and 12. A second run forced the first member
+of groups 0x100A and 0x1007 to attack. All 176 submitted Rockpiles
+stayed inside their squares. The centered-only captures at (16,6)
+looking south and (17,7) looking west remained byte-identical to their
+baselines. The focused scene and wide placement checks passed with the
+original English and Japanese data. A controlled attack flag does not
+verify natural combat timing or a matched emulator frame.

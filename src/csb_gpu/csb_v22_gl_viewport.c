@@ -3799,7 +3799,10 @@ static int prepare_scene_actors(
                                        group->creature_type == 16 ||
                                        group->creature_type == 17 ||
                                        group->creature_type == 20);
-                world_pose = reflect ? -(17 + pose) : 17 + pose;
+                const int quarter = csb_v22_scene_quarter_rockpile(group);
+                /* Distinguish the fitted copy in both world and GPU caches. */
+                const int variant = quarter ? 0x20000 : 0;
+                world_pose = reflect ? -(17 + pose) : 17 + pose + variant;
                 if (!state->shared_templates[pose]) {
                     state->shared_templates[pose] = (float *)malloc(
                         capacity * sizeof(float));
@@ -3890,6 +3893,8 @@ static int prepare_scene_actors(
                     state->tripo_world_z[count] != actor_z) {
                     memcpy(state->tripo_world[count], state->shared_templates[pose],
                            (size_t)vertex_count * 8u * sizeof(float));
+                    if (quarter && !csb_v22_scene_fit_rockpile_copy(
+                            state->tripo_world[count], vertex_count)) return -1;
                     if (reflect) {
                         /* Reverse each triangle after reflection to retain
                          * front-face winding for the scene renderer. */
@@ -3927,7 +3932,7 @@ static int prepare_scene_actors(
                     packet->extended_vertices = NULL;
                 }
                 packet->extended_shape_id = UINT32_C(0x53485200) +
-                    (uint32_t)pose + (reflect ? UINT32_C(0x10000) : 0);
+                    (uint32_t)(pose + variant) + (reflect ? UINT32_C(0x10000) : 0);
                 draws[count].packet = packet;
                 draws[count].rgba = state->shared_rgba[asset];
                 draws[count].rgba_size = CSB_V22_SHARED_TEXTURE_BYTES;

@@ -7,6 +7,7 @@
 - CSB held objects resolve pit and teleporter transit before notifying destination sensors.
 - CSB altars reclaim the square's object slot after consuming the last bones.
 
+- CSB Modern keeps Rockpile groups in their own quarter cells so adjacent piles stay distinct and clear of walls. Centered Rockpiles keep their size.
 - CSB Modern Armoured Worms fit their half of the corridor, keeping their tails visible in tight spaces. Their side profile is lower and their jaws rise higher during frontal attacks.
 - CSB Modern Vexirks wear the original yellow waist tie, keep red eyes, raise red hands beneath yellow sparks and reach the original casting height relative to rest.
 - CSB Modern adds source-light-aware diffuse bounce to grazing dungeon walls.
