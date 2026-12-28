@@ -59,6 +59,20 @@ class SystemMachine(LoaderMachine):
             super().plain(pc)
 
 
+class LowDispatchMachine(LoaderMachine):
+    def plain(self, pc):
+        op = self.read(pc, 2)
+        if op == 0x3423:  # CMP/GE R2,R4
+            value = self.r[4]
+            self.t = (value if value < 0x80000000 else value - 0x100000000) >= self.r[2]
+        elif op == 0x4411:  # CMP/PZ R4
+            self.t = self.r[4] < 0x80000000
+        elif op == 0x0eee:  # MOV.L @(R0,R14),R14
+            self.r[14] = self.read((self.r[0] + self.r[14]) & 0xffffffff, 4)
+        else:
+            super().plain(pc)
+
+
 class SystemCall(ctypes.Structure):
     _fields_ = [(name, ctypes.c_uint32) for name in ("service", "r4", "r5")] + [
         ("arguments", ctypes.c_uint)]
@@ -66,6 +80,10 @@ class SystemCall(ctypes.Structure):
 
 class SystemState(ctypes.Structure):
     _fields_ = [("handlers", ctypes.c_uint32 * 128), ("scu_mask", ctypes.c_uint32)]
+
+
+class LowDispatchCall(ctypes.Structure):
+    _fields_ = [("target", ctypes.c_uint32), ("argument", ctypes.c_uint32)]
 
 
 def main():
@@ -108,7 +126,10 @@ def main():
             'return nexus_v1_title_outer_loader_prepare_with_state(d,n,h,hs,l,ls,m,err,ctx,state,target); }\n'
             '__attribute__((visibility("default"))) int reset_header(const uint8_t *d,size_t n,'
             'const uint8_t *h,size_t hs,uint8_t *l,size_t ls) {'
-            'return nexus_v1_title_outer_loader_reset_header(d,n,h,hs,l,ls); }\n')
+            'return nexus_v1_title_outer_loader_reset_header(d,n,h,hs,l,ls); }\n'
+            '__attribute__((visibility("default"))) int low_dispatch(uint8_t *l,size_t n,'
+            'uint32_t i,uint32_t a,Nexus_V1_LowDispatchCall *out) {'
+            'return nexus_v1_title_low_dispatch(l,n,i,a,out); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
                         "-ffunction-sections", "-Wl,--gc-sections", "-I", str(root / "include"),
                         str(work / "native.c"),
@@ -361,6 +382,44 @@ def main():
         if reset_header(source, len(dm), h, len(h), l, len(l)) or bytes(l) != snapshot:
             raise ValueError("Invalid reset pointer changed RAM")
         print("PASS: loader error header stores and live pointer bounds")
+        dispatch = ctypes.CDLL(str(work / "native.so")).low_dispatch
+        dispatch.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32,
+                             ctypes.c_uint32, ctypes.POINTER(LowDispatchCall)]
+        for index in (*range(28), 0x80000000, 0xffffffff):
+            machine = LowDispatchMachine(dm, low, high)
+            machine.r[4:6] = [index, 0x12345678]
+            machine.r[15] = LOW + 0xff000
+            pc = machine.run(0x00200010, {0x00200048, 0x0020002c, 0x00200042})
+            l = (ctypes.c_ubyte * len(low)).from_buffer_copy(low)
+            call = LowDispatchCall(0xffffffff, 0xffffffff)
+            status = dispatch(l, len(l), index, 0x12345678, ctypes.byref(call))
+            if bytes(l)[0x7f4:0x7f8] != machine.low[0x7f4:0x7f8]:
+                raise ValueError("Low dispatcher index store differs")
+            if pc == 0x00200048:
+                if status != 2 or call.target != machine.r[14] or call.argument != machine.r[4]:
+                    raise ValueError("Low dispatcher call differs")
+            elif status != 1 or call.target != 0xffffffff:
+                raise ValueError("Low dispatcher rejection differs")
+        # The table is mutable work RAM. Exercise an entry empty in the capture.
+        changed = bytearray(low)
+        changed[0x8fc + 5 * 4:0x900 + 5 * 4] = (0x00200134).to_bytes(4, "big")
+        machine = LowDispatchMachine(dm, changed, high)
+        machine.r[4:6] = [5, 0x87654321]
+        machine.r[15] = LOW + 0xff000
+        if machine.run(0x00200010, {0x00200048, 0x0020002c, 0x00200042}) != 0x00200048:
+            raise ValueError("Changed source table was not called")
+        l = (ctypes.c_ubyte * len(changed)).from_buffer_copy(changed)
+        call = LowDispatchCall()
+        if (dispatch(l, len(l), 5, 0x87654321, ctypes.byref(call)) != 2 or
+                call.target != machine.r[14] or call.argument != machine.r[4]):
+            raise ValueError("Low dispatcher ignored the live table")
+        l = (ctypes.c_ubyte * len(low)).from_buffer_copy(low)
+        l[0x10] ^= 1
+        before = bytes(l)
+        call = LowDispatchCall()
+        if dispatch(l, len(l), 0, 0, ctypes.byref(call)) or bytes(l) != before:
+            raise ValueError("Changed dispatcher code was admitted")
+        print("PASS: low RAM dispatcher calls, rejected indices and code identity")
 
 
 if __name__ == "__main__":

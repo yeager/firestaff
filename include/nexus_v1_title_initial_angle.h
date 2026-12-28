@@ -85,6 +85,22 @@ int nexus_v1_title_outer_loader_prepare_with_state(const uint8_t *dm, size_t dm_
     Nexus_V1_TitleSystemState *state, uint32_t *target);
 
 typedef enum {
+    NEXUS_V1_LOW_DISPATCH_UNAVAILABLE = 0,
+    NEXUS_V1_LOW_DISPATCH_REJECTED,
+    NEXUS_V1_LOW_DISPATCH_CALL
+} Nexus_V1_LowDispatchResult;
+
+typedef struct {
+    uint32_t target, argument;
+} Nexus_V1_LowDispatchCall;
+
+/* Execute the 00200010 dispatcher through its indirect call. Rejected
+ * indices and empty entries still store the requested index at 002007F4.
+ * The caller executes the returned target and handles its return value. */
+Nexus_V1_LowDispatchResult nexus_v1_title_low_dispatch(uint8_t *low_ram,
+    size_t low_size, uint32_t index, uint32_t argument, Nexus_V1_LowDispatchCall *call);
+
+typedef enum {
     NEXUS_V1_TITLE_ENTRY_UNAVAILABLE = 0,
     NEXUS_V1_TITLE_ENTRY_READY,
     NEXUS_V1_TITLE_ENTRY_INVALID_HEADER_CALL,

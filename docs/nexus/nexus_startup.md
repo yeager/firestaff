@@ -6506,3 +6506,15 @@ on bounded work RAM, preserving bytes six and seven. The caller can invoke
 it from the loader error callback after reporting. The verifier compares
 the stores with SH-2 execution at several derived pointer positions and
 checks rejection of an invalid pointer.
+
+The tail jump to 00200010 enters a second dispatcher in low work RAM.
+`nexus_v1_title_low_dispatch` models its index store, signed range check
+and live function table lookup. The captured dispatcher accepts indices
+0 through 25 and rejects empty entries. It returns the indirect target
+and the caller's R5 argument for host execution. A rejected index still
+updates 002007F4. The code identity check excludes the mutable table.
+
+The SH-2 verifier compares all indices and rejection paths against the
+captured dispatcher, including a changed table entry. The loader's final
+R5 value requires evidence from the system service return before a
+downstream routine that uses it can be executed.

@@ -48,6 +48,37 @@ static int angle_separate(const void *a, size_t an, const void *b, size_t bn)
     return a && b && (x <= y ? y - x >= an : x - y >= bn);
 }
 
+Nexus_V1_LowDispatchResult nexus_v1_title_low_dispatch(uint8_t *low_ram,
+    size_t low_size, uint32_t index, uint32_t argument, Nexus_V1_LowDispatchCall *call)
+{
+    uint64_t hash = UINT64_C(1469598103934665603);
+    uint32_t target;
+    if (low_size != 0x100000u ||
+        !angle_separate(low_ram, low_size, call, sizeof(*call)) ||
+        angle_long(low_ram + 0x110) != 0x002007f4U ||
+        angle_long(low_ram + 0x114) != 0x002008fcU)
+        return NEXUS_V1_LOW_DISPATCH_UNAVAILABLE;
+    /* Identity of the captured 00200010..00200052 dispatcher. The
+     * function table is live and is deliberately excluded. */
+    for (size_t i = 0x10; i < 0x54; ++i) {
+        hash ^= low_ram[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0xdd9c700be43294cc))
+        return NEXUS_V1_LOW_DISPATCH_UNAVAILABLE;
+    /* The delayed branch at 0020001E stores even rejected indices. */
+    low_ram[0x7f4] = (uint8_t)(index >> 24);
+    low_ram[0x7f5] = (uint8_t)(index >> 16);
+    low_ram[0x7f6] = (uint8_t)(index >> 8);
+    low_ram[0x7f7] = (uint8_t)index;
+    if (index >= 26u) return NEXUS_V1_LOW_DISPATCH_REJECTED;
+    target = angle_long(low_ram + 0x8fc + index * 4u);
+    if (!target) return NEXUS_V1_LOW_DISPATCH_REJECTED;
+    call->target = target;
+    call->argument = argument;
+    return NEXUS_V1_LOW_DISPATCH_CALL;
+}
+
 static int angle_loader_header(uint32_t address)
 {
     return address >= UINT32_C(0x00200000) &&
