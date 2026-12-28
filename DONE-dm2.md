@@ -5386,3 +5386,7 @@ unmatched item predicate for the party sentinel, following
 SKULLWIN/c_moverec.cpp:1820-1860. A seeded mixed-type DOS transition verifies
 that the directional sensor queues its timer while the item predicate
 does not. Natural encounters and other actuator types remain unverified.
+
+Type 7 also leaves the party sentinel unmatched in the floor dispatch
+at SKULLWIN/c_moverec.cpp:1862-1871. The seeded DOS interface test verifies
+that it creates no timer or sound request. This covers party movement only.

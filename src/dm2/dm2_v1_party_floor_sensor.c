@@ -22,7 +22,7 @@ int dm2_v1_plan_party_floor_sensor(const uint8_t record[6], int big_endian,
     w2 = sensor_word(record + 2, big_endian);
     w4 = sensor_word(record + 4, big_endian);
     type = w2 & 0x7f;
-    if (type != 1 && type != 2 && type != 3 && type != 4 && type != 5 && type != 6) return 0;
+    if (type != 1 && type != 2 && type != 3 && type != 4 && type != 5 && type != 6 && type != 7) return 0;
     data = (w2 >> 7) & 0x1ff;
     plan->supported = 1;
 
@@ -33,6 +33,9 @@ int dm2_v1_plan_party_floor_sensor(const uint8_t record[6], int big_endian,
     /* For the party sentinel vw_110 is -1. Type 4 compares the
      * unsigned nine-bit data against that value and cannot match. */
     if (type == 4) return 1;
+    /* Type 7 compares vw_10c and vw_104 at 3D3BB. Both are -1
+     * for the party on a floor, so skip00867 is never entered. */
+    if (type == 7) return 1;
 
     /* SKULLWIN/c_moverec.cpp:1790-1914. Type 1 checks nonfloating
      * creatures through skip00867. Type 2 with zero data takes the
