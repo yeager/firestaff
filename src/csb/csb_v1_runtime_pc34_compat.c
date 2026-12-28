@@ -45383,69 +45383,57 @@ static int csb_v1_runtime_f0225_inert_teleporter(
  * F0262:78-107 rotates the group and GROUP.C F0180 restarts wandering.
  * Admit relative or absolute rotation for one active, non-attacking
  * Chaos. F0262 rotates the occupied cell for its full-square size. */
+enum { CSB_F0267_MAX_TELEPORTERS = 999 };
+typedef struct CSB_F0267_Buzzes {
+    int count;
+    unsigned char x[CSB_F0267_MAX_TELEPORTERS];
+    unsigned char y[CSB_F0267_MAX_TELEPORTERS];
+} CSB_F0267_Buzzes;
+
+/* F0267:469-535 permits at most 999 chained moves. Preview the route
+ * without mutating state. Record audible targets in traversal order and
+ * apply them only when the enclosing move commits. */
 static int csb_v1_runtime_f0225_teleporter(
     CSB_V1_RuntimeProfile *profile, uint16_t group,
     int level, int x, int y, int nx, int ny, int *out_x, int *out_y,
-    int *first_buzz_x, int *first_buzz_y)
+    CSB_F0267_Buzzes *buzzes)
 {
     const CSB_V1_DungeonData *d = profile->dungeon_handle;
     CSB_V1_F0176CreatureOrdinalReceiptPc34 ordinal;
     CSB_V1_RuntimeActiveGroupState *active;
-    const uint8_t *r, *g;
-    int thing = csb_v1_dungeon_get_first_thing(d, level, nx, ny), type, size;
-    uint16_t word;
-    int target_x, target_y, self_target = 0;
-    if (thing < 0 || !(r = csb_v1_dungeon_get_thing_record(
-            d, (uint16_t)thing, &type, NULL, &size)) ||
-        type != THING_TYPE_TELEPORTER || size < 6 ||
-        csb_v1_runtime_read_u16(r) != THING_ENDOFLIST) return 0;
-    word = csb_v1_runtime_read_u16(r + 2);
-    target_x = word & 31u;
-    target_y = (word >> 5) & 31u;
-    if (!(word & 0x2000u) ||
-        (csb_v1_runtime_read_u16(r + 4) >> 8) != level) return 0;
-    if (target_x != nx || target_y != ny) {
-        int square = csb_v1_dungeon_get_raw_square(d, level, target_x, target_y);
-        /* F0267 repeats its teleporter loop. Admit exactly one further
-         * C01, followed by an empty same-map corridor. */
-        for (int hop = 1; hop <= 2 && !self_target && square >= 0 &&
-             (square & 0xf0) == 0xb0 && (square & 8); ++hop) {
-            /* The third hop is bounded to silent preceding links. */
-            if (hop == 2 && (*first_buzz_x >= 0 || (word & 0x8000u))) return 0;
-            int second = csb_v1_dungeon_get_first_thing(d, level, target_x, target_y);
-            int second_type, second_size;
-            const uint8_t *sr = second >= 0 ? csb_v1_dungeon_get_thing_record(
-                d, (uint16_t)second, &second_type, NULL, &second_size) : NULL;
-            uint16_t sw;
-            if (!sr || second_type != THING_TYPE_TELEPORTER || second_size < 6 ||
-                csb_v1_runtime_read_u16(sr) != THING_ENDOFLIST) return 0;
-            sw = csb_v1_runtime_read_u16(sr + 2);
-            if (!(sw & 0x2000u) ||
-                (csb_v1_runtime_read_u16(sr + 4) >> 8) != level) return 0;
-            /* F0267 requests each audible C01's BUZZ at its target
-             * before applying F0262. Preserve the first target separately. */
-            if (hop == 1 && (word & 0x8000u)) {
-                *first_buzz_x = target_x;
-                *first_buzz_y = target_y;
-            }
-            /* F0262 assigns an absolute direction or adds a relative
-             * rotation. The second absolute rotation supersedes the first. */
-            unsigned rotation = (sw >> 10) & 3u;
-            if (!(sw & 0x1000u)) rotation += (word >> 10) & 3u;
-            word = (uint16_t)((word & ~0x8c00u) | ((rotation & 3u) << 10) |
-                (sw & 0x9000u));
-            int previous_x = target_x, previous_y = target_y;
-            target_x = sw & 31u; target_y = (sw >> 5) & 31u;
-            /* F0267 breaks after applying a C01 that targets its own square. */
-            self_target = target_x == previous_x && target_y == previous_y;
-            square = csb_v1_dungeon_get_raw_square(d, level, target_x, target_y);
-            /* F0267 handles pits, doors and levitating floor sensors after the loop. */
-            if (!self_target && (square < 0 || ((square & 0xf0) != 0x20 &&
-                               (square & 0xf0) != 0x40 &&
-                               (square & 0xf0) != 0x90 &&
-                               (square & 0xf0) != 0x30 &&
-                               (square & 0xf0) != 0xb0))) return 0;
+    const uint8_t *g;
+    int type, size, target_x = nx, target_y = ny, self_target = 0;
+    int rotation = 0, absolute = 0, square = -1;
+    buzzes->count = 0;
+    for (int hop = 0; hop < CSB_F0267_MAX_TELEPORTERS; ++hop) {
+        int thing = csb_v1_dungeon_get_first_thing(d, level, target_x, target_y);
+        const uint8_t *r = thing >= 0 ? csb_v1_dungeon_get_thing_record(
+            d, (uint16_t)thing, &type, NULL, &size) : NULL;
+        uint16_t word;
+        if (!r || type != THING_TYPE_TELEPORTER || size < 6 ||
+            csb_v1_runtime_read_u16(r) != THING_ENDOFLIST) return 0;
+        word = csb_v1_runtime_read_u16(r + 2);
+        if (!(word & 0x2000u) || (csb_v1_runtime_read_u16(r + 4) >> 8) != level)
+            return 0;
+        int previous_x = target_x, previous_y = target_y;
+        target_x = word & 31u; target_y = (word >> 5) & 31u;
+        if (word & 0x8000u) {
+            buzzes->x[buzzes->count] = (unsigned char)target_x;
+            buzzes->y[buzzes->count++] = (unsigned char)target_y;
         }
+        /* F0262 assigns absolute rotation or adds relative rotation. */
+        if (word & 0x1000u) { rotation = (word >> 10) & 3; absolute = 1; }
+        else rotation = (rotation + ((word >> 10) & 3)) & 3;
+        self_target = target_x == previous_x && target_y == previous_y;
+        square = csb_v1_dungeon_get_raw_square(d, level, target_x, target_y);
+        if (self_target || square < 0 || (square & 0xf0) != 0xb0 || !(square & 8))
+            break;
+        if (csb_v1_runtime_f0225_inert_teleporter(d, level, target_x, target_y, 1))
+            break;
+        /* The original stops at the limit even for a cycle. */
+        if (hop + 1 == CSB_F0267_MAX_TELEPORTERS) self_target = 1;
+    }
+    if (!self_target || target_x != nx || target_y != ny) {
         const struct CreatureBehaviorProfile_Compat *chaos =
             CREATURE_GetProfile_Compat(23);
         /* F0264 and F0267:538: C23 levitates, so even an open,
@@ -45493,10 +45481,7 @@ static int csb_v1_runtime_f0225_teleporter(
         return 0;
     *out_x = target_x;
     *out_y = target_y;
-    /* Encode the four rotations in each of four absolute/audible
-     * combinations, plus one to reserve zero for unsupported C01s. */
-    return 1 + ((word >> 10) & 3u) + ((word & 0x1000u) ? 4 : 0) +
-        ((word & 0x8000u) ? 8 : 0);
+    return 1 + rotation + (absolute ? 4 : 0);
 }
 
 /* F0267 links the group through F0276, which handles C001/C002/C007 floor
@@ -45556,7 +45541,8 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
     int destination_ignore_impacts = 0;
     int source_pair_cells[2] = {-1, -1}, destination_pair_cells[2] = {-1, -1};
     int source_pair = 0, destination_pair = 0, teleporter_route = 0;
-    int final_x = 0, final_y = 0, first_buzz_x = -1, first_buzz_y = -1;
+    int final_x = 0, final_y = 0;
+    CSB_F0267_Buzzes teleporter_buzzes = {0};
     int intermediary_source_cell = -1, intermediary_creature_index = -1;
     int intermediary_creature_count = 0;
     uint16_t group;
@@ -45645,7 +45631,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
         teleporter_route = square_type == 5 && (square & 8) ?
             csb_v1_runtime_f0225_teleporter(
                 profile, group, profile->current_level, x, y, nx, ny,
-                &final_x, &final_y, &first_buzz_x, &first_buzz_y) : 0;
+                &final_x, &final_y, &teleporter_buzzes) : 0;
         int destination_only_projectile = 0;
         int floor_sensor = ordinary && (square & 0x10) &&
             csb_v1_runtime_f0225_floor_sensor(
@@ -45758,10 +45744,10 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
     profile->csbwin_random_seed = preview->csbwin_random_seed;
     /* MOVESENS.C F0267: the C04's C01 requests BUZZ before F0262
      * and before the subsequent F0266 impact checks. */
-    if (first_buzz_x >= 0)
-        csb_v1_runtime_request_buzz_sound(profile, first_buzz_x, first_buzz_y);
-    if (teleporter_route >= 9)
-        csb_v1_runtime_request_buzz_sound(profile, final_x, final_y);
+    if (teleporter_route)
+        for (int i = 0; i < teleporter_buzzes.count; ++i)
+            csb_v1_runtime_request_buzz_sound(profile, teleporter_buzzes.x[i],
+                                             teleporter_buzzes.y[i]);
     if (source_projectile && !source_ignore_impacts) {
         struct DM1_DispatchRecord_V1 impact_record;
         uint8_t *group_record;

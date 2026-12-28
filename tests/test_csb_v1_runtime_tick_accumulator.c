@@ -21742,7 +21742,7 @@ static void test_csb_f0225_one_hop_teleporter(void)
 /* F0267 follows two silent relative C01s before linking the group. */
 static void test_csb_f0225_two_teleporters(void)
 {
-    for (int mode = 0; mode < 266; ++mode) {
+    for (int mode = 0; mode < 268; ++mode) {
         CSB_V1_RuntimeProfile p;
         CSB_V1_DungeonData *d = calloc(1, sizeof(*d));
         uint8_t *raw = malloc(160), before[160];
@@ -21792,7 +21792,7 @@ static void test_csb_f0225_two_teleporters(void)
             raw[real_format_square_offset(1, 2)] = 0x30;
         }
         if (mode == 264) test_put_le16(raw, 108, 0x2000 | 2 | (2 << 5) | (((mode >> 2) & 3) << 10));
-        if (mode == 265) {
+        if (mode == 265 || mode == 266) {
             d->thing_type_counts[1] = 3;
             test_put_le16(raw, 112, 0xfffe);
             test_put_le16(raw, 114, 0x2000 | 1 | (2 << 5));
@@ -21803,6 +21803,12 @@ static void test_csb_f0225_two_teleporters(void)
             test_put_le16(raw, 64, 2);
             raw[real_format_square_offset(1, 2)] = 0xb8;
         }
+        if (mode == 266) {
+            for (int offset = 102; offset <= 114; offset += 6)
+                test_put_le16(raw, offset, test_get_le16(raw, offset) | 0x8000);
+        }
+        if (mode == 267)
+            test_put_le16(raw, 108, 0x2000 | 2 | (1 << 5) | (((mode >> 2) & 3) << 10));
         if (mode == 263) {
             d->thing_type_counts[1] = 3;
             test_put_le16(raw, 112, 0xfffe);
@@ -21845,6 +21851,24 @@ static void test_csb_f0225_two_teleporters(void)
                   p.audio_runtime.totalRequests == (unsigned)(1 + !!(mode & 64) + !!(mode & 128)) &&
                   (p.audio_runtime.fmtownsPendingVolume[CSB_V1_SOUND_BUZZ] > 0) == !!(mode & 192),
                   "two C01s rotate, request their sounds and relocate Chaos");
+        } else if (mode == 266) {
+            CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == 1 &&
+                  test_get_le16(raw, 112) == 0x1000 &&
+                  p.audio_runtime.totalRequests == 4 &&
+                  p.audio_runtime.fmtownsPendingVolume[CSB_V1_SOUND_BUZZ] > 0,
+                  "three audible C01s request each sound");
+        } else if (mode == 267) {
+            CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == 1 &&
+                  test_get_le16(raw, 106) == 0x1000 &&
+                  p.active_group_state[0].directions == 3 &&
+                  count_queued_c37_at(&p, 0, 2, 2) == 1,
+                  "C01 cycle stops at the source 999-hop limit");
+        } else if (mode == 257) {
+            CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == 1 &&
+                  test_get_le16(raw, 106) == 0x1000 &&
+                  p.active_group_state[0].directions == 2 &&
+                  count_queued_c37_at(&p, 0, 2, 2) == 1,
+                  "scope-excluding second C01 stops the chain");
         } else {
             CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == -1 &&
                   p.csbwin_random_seed == 6 && p.explosions.count == 0 &&
@@ -24389,7 +24413,7 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
             p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); goto fail_current;
         }
     }
-    if (probe_mode >= 17 && probe_mode <= 551) {
+    if (probe_mode >= 17 && probe_mode <= 552) {
         /* CSB's original dungeon has no C01 records. Append a controlled
          * C01 to the in-memory dungeon and retain the original C04. */
         int old_size = d.raw_size;
@@ -24453,11 +24477,11 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                 ok = csb_dungeon_move_thing_between_levels_default(
                     0x0401, level, tx, ty, level, tx + 1, ty) == 0;
                 raw[d.level_offsets[level] + (tx + 1) * d.level_heights[level] + ty] = 0xb8;
-                if (probe_mode == 549 || probe_mode == 551) {
+                if (probe_mode == 549 || probe_mode >= 551) {
                     uint8_t *third = second + 6;
                     memset(third, 0, 6);
                     test_put_le16(third, 0, 0xfffe);
-                    if (probe_mode == 551) {
+                    if (probe_mode >= 551) {
                         test_put_le16(third, 2, (uint16_t)(0x2000 | (final_x & 31) | ((final_y & 31) << 5)));
                         test_put_le16(third, 4, (uint16_t)(level << 8));
                     }
@@ -24465,7 +24489,12 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                     ok = ok && csb_dungeon_move_thing_between_levels_default(
                         0x0402, level, tx + 1, ty, level, final_x, final_y) == 0;
                     raw[d.level_offsets[level] + final_x * d.level_heights[level] + final_y] =
-                        probe_mode == 551 ? 0xb8 : 0xb0;
+                        probe_mode >= 551 ? 0xb8 : 0xb0;
+                }
+                if (probe_mode == 552) {
+                    test_put_le16(t, 2, test_get_le16(t, 2) | 0x8000);
+                    test_put_le16(second, 2, test_get_le16(second, 2) | 0x8000);
+                    test_put_le16(second + 6, 2, test_get_le16(second + 6, 2) | 0x8000);
                 }
                 if (probe_mode == 546)
                     raw[d.level_offsets[level] + final_x * d.level_heights[level] + final_y] = 0x48;
@@ -24587,8 +24616,10 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                          (((variant & 16) ? 0 : 1) + (variant & 3) + ((variant >> 2) & 3)) & 3) &&
                     count_queued_c37_at(&p, level, tx - 1, ty) == 0 &&
                     count_queued_c37_at(&p, level, final_x, final_y) == 1 &&
-                    (p.audio_runtime.fmtownsPendingVolume[CSB_V1_SOUND_BUZZ] > 0) == !!(variant & 192) &&
-                    p.audio_runtime.totalRequests >= (unsigned)(!!(variant & 64) + !!(variant & 128));
+                    (p.audio_runtime.fmtownsPendingVolume[CSB_V1_SOUND_BUZZ] > 0) ==
+                        (probe_mode == 552 || !!(variant & 192)) &&
+                    p.audio_runtime.totalRequests >= (unsigned)(probe_mode == 552 ? 3 :
+                        !!(variant & 64) + !!(variant & 128));
                 p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); csb_v1_dungeon_unload();
                 return !ok;
             }

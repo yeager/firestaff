@@ -15241,3 +15241,10 @@ matched Tsugaru across 883,456 indexed pixels. The route test passed.
 
 Five static poses match Tsugaru-validated indexed rasters. All eight
 sampled captures matched at 30,464 pixels each. The route test passed.
+
+## CSB generic teleporter traversal
+
+F0267 permits up to 999 C01 moves. The preview accumulates rotation and
+ordered BUZZ targets across the chain before committing. Local tick tests
+and 1,106 controlled F31E/J probes passed. Cross-map and other effects
+remain guarded.
