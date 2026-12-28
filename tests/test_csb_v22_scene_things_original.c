@@ -705,21 +705,20 @@ static int check_edition(const char *path)
                 armour_aspect != CSB_V22_F31_ANIMATED_ARMOUR_ATTACK)
                 goto cleanup;
             rock.creature_type = 20;
-            rock.active_aspects[0] = 0;
-            if (!csb_v22_water_elemental_aspect_for_group_pc34(
-                    &rock, 0, &water_aspect, &mirrored) ||
-                water_aspect != CSB_V22_F31_WATER_ELEMENTAL_FRONT || mirrored)
-                goto cleanup;
-            rock.active_aspects[0] = 0x80u;
-            if (!csb_v22_water_elemental_aspect_for_group_pc34(
-                    &rock, 0, &water_aspect, &mirrored) ||
-                water_aspect != CSB_V22_F31_WATER_ELEMENTAL_ATTACK || mirrored)
-                goto cleanup;
-            rock.active_aspects[0] = 0x40u;
-            if (!csb_v22_water_elemental_aspect_for_group_pc34(
-                    &rock, 0, &water_aspect, &mirrored) ||
-                water_aspect != CSB_V22_F31_WATER_ELEMENTAL_FRONT || !mirrored)
-                goto cleanup;
+            /* G0243:719 has only G651 and G652. The mirror bit is
+             * independent of both direction and attack. */
+            for (int direction = 0; direction < 4; ++direction)
+                for (int flags = 0; flags < 4; ++flags) {
+                    rock.active_directions = direction;
+                    rock.active_aspects[0] = flags << 6;
+                    CSB_V22_F31_WaterElementalAspect expected = flags & 2
+                        ? CSB_V22_F31_WATER_ELEMENTAL_ATTACK
+                        : CSB_V22_F31_WATER_ELEMENTAL_FRONT;
+                    if (!csb_v22_water_elemental_aspect_for_group_pc34(
+                            &rock, 0, &water_aspect, &mirrored) ||
+                        water_aspect != expected || mirrored != (flags & 1))
+                        goto cleanup;
+                }
             rock.creature_type = 21;
             rock.active_aspects[0] = 0;
             rock.active_directions = 3u;

@@ -10467,6 +10467,38 @@ dungeon pose gives front/side/back/attack deltas of
 restores the frame exactly. The English GPU capture was visually
 inspected. This verifies isolated presentation, not live encounter
 behavior, exact wall occlusion or matched emulator parity.
+## CSB Modern Water Elemental scale, direction and spray
+
+The shared Bob builder normalizes each pose by height. The CSB adapter
+previously lowered the resting pool but left it 2.85 squares wide. It
+now centers the wash in 0.98 of a square, scales its depth with its
+width and curls both edges up. The attack spans 85 native pixels at
+0.9/82 world units per pixel. Two low drops form the dark splashes at
+the foot of the wave. The shared mesh and DM1 renderer are unchanged.
+
+ReDMCSB `DUNGEON.C` G0243:719 specifies one full square and GraphicInfo
+`0x0225`. `DUNVIEW.C` G0219:1647 and F0115:5321–5346,5465–5468
+use only G651 and G652, with a separate mirror bit. This supersedes
+the earlier direction changes for water. Both F31 editions decode
+G651 at 95×26 (indexed FNV-1a `785e1c5f`) and G652 at 85×80
+(`69599ab1`). The fitted poses use all the source inks. The currents
+follow the shared UVs and sample map colors 9 and 10, blue and white.
+
+At native pixel centers the unlit silhouette intersection over union
+rose from 63.4% to 82.8% for G651 and from 77.7% to 79.1% for G652.
+Strict Bob checks on each fitted export found 36 watertight parts
+and 5,370 triangles. The GCC and Clang geometry tests passed.
+F31E/J scene tests covered all 16 direction and aspect combinations.
+The Modern GL probe passed on the default driver and in software
+with exact scene restoration after the centered C20 substitution.
+
+A separate check activated the original groups on MINI map 6 using
+F0195 and F0093 sets 4 and 5. All six adjacent views matched byte
+for byte across editions. From (5,24) looking south, group `0x102e`
+at (5,25) started mirrored. Its four controlled aspect combinations
+also matched. The wave shape and highlights remain approximations.
+A naturally triggered attack and matched emulator frames remain open.
+
 ## V2.2 original F31 Water Elemental in the isolated 3D viewport
 
 ReDMCSB `DUNVIEW.C` G0219:1647 maps type 20 front/attack art to native

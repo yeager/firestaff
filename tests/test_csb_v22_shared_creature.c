@@ -195,6 +195,38 @@ int main(void)
                             reference, capacity, &reference_count));
                     }
                 }
+                if (type == 20) {
+                    const float unit = 0.9f/82;
+                    const float half = attack ? 42.5f*unit : 0.49f;
+                    float left = 0, right = 0, low = 1, high = 0;
+                    int dark = 0;
+                    assert(count == 16110);
+                    for (int i = 0; i < count; ++i) {
+                        const float *v = vertices + i*8;
+                        left = fminf(left, v[0]);
+                        right = fmaxf(right, v[0]);
+                        low = fminf(low, v[1]);
+                        high = fmaxf(high, v[1]);
+                        assert(fabsf(v[2]) < (attack ? 0.48f : 0.29f));
+                        assert((int)(v[3]*4) == (int)(vertices[(i-i%3)*8+3]*4));
+                        if (v[3] > 0.75f && v[4] > 0.5f) {
+                            assert(v[1] > 12*unit && v[1] < 22*unit);
+                            ++dark;
+                        }
+                    }
+                    assert(dark == (attack ? 480 : 0));
+                    assert(low == 0 && fabsf(high-(attack ? 80 : 26)*unit) < 0.0001f);
+                    assert(fabsf(left + half) < 0.0001f && fabsf(right - half) < 0.0001f);
+                    assert(!csb_v22_shared_creature_build(type, direction, attack,
+                        vertices, count*8u - 1u, &count));
+                    if (attack) {
+                        assert(csb_v22_shared_creature_build(type, 2, 1,
+                            reference, capacity, &reference_count));
+                        assert(!memcmp(vertices, reference, count*8u*sizeof(float)));
+                        assert(csb_v22_shared_creature_build(type, 2, 0,
+                            reference, capacity, &reference_count));
+                    }
+                }
                 if (type == 26) {
                     const float unit = 0.9f/82;
                     float left = 0, right = 0, low = 1, high = 0;
@@ -217,7 +249,7 @@ int main(void)
                     assert(left >= -32*unit && right <= 32*unit);
                     assert(!csb_v22_shared_creature_build(type, direction, attack,
                         vertices, count*8u - 1u, &count));
-                } else if ((type == 1 || type == 3 || type == 6 || type == 8) && !attack)
+                } else if ((type == 1 || type == 3 || type == 6 || type == 8 || type == 20) && !attack)
                     assert(memcmp(vertices, reference, (size_t)count * 8u * sizeof(float)) == 0);
                 else if (count == reference_count && (direction != 2 || (attack && type != 2)))
                     assert(memcmp(vertices, reference, (size_t)count * 8u * sizeof(float)));
@@ -226,8 +258,8 @@ int main(void)
                     const float *front = reference + i*8;
                     if (!attack && type != 0 && type != 1 && type != 2 && type != 3 &&
                         type != 4 && type != 6 && type != 8 &&
-                        type != 13 && type != 16 && type != 17 && type != 22 &&
-                        type != 23 && type != 26) {
+                        type != 13 && type != 16 && type != 17 && type != 20 &&
+                        type != 22 && type != 23 && type != 26) {
                         /* +Z is model forward. Delta 3 means the creature
                          * faces the viewer's right, delta 1 the left. */
                         float x = direction == 0 ? -front[0] :

@@ -803,6 +803,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {16, 637, 62, 80, 0, 0, 71}, {16, 638, 49, 74, 2, 1, 70},
         {17, 639, 46, 34, 2, 0, 81}, {17, 640, 42, 35, 3, 0, 77},
         {17, 641, 41, 35, 0, 0, 68}, {17, 642, 48, 48, 2, 1, 78},
+        {20, 651, 95, 26, 2, 0, 81}, {20, 652, 85, 80, 2, 1, 78},
         {22, 657, 64, 87, 2, 0, 80}, {22, 658, 62, 90, 3, 0, 78},
         {22, 659, 64, 87, 0, 0, 81}, {22, 660, 64, 88, 2, 1, 78},
         {23, 661, 54, 97, 2, 0, 86}, {23, 662, 64, 94, 3, 0, 78},
@@ -815,7 +816,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
     const float unit = 0.9f / 82.0f;
     int ok = 0, checked = 0;
     uint8_t *atlas = NULL;
-    if (type == 0 || type == 2 || type == 6 || type == 26) {
+    if (type == 0 || type == 2 || type == 6 || type == 20 || type == 26) {
         /* These models use continuous UVs. Recover DAC indices
          * from the generated atlas with a distinct red level per ink. */
         uint8_t palette[16][3] = {{0}};
@@ -830,14 +831,14 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         int attack = poses[pose].attack, item = poses[pose].item;
         int width = poses[pose].width, height = poses[pose].height;
         int delta = poses[pose].delta, count;
-        /* G584..587 and G624 span one square. G623 and G625 clear the ceiling. */
+        /* G584..587, G624 and G651 span one square. G623 and G625 clear the ceiling. */
         float dy_unit = type == 23 ? 0.99f/97 : type == 13 ? 0.99f/96 :
                         item == 608 ? 0.99f/height : unit;
-        float dx_unit = type == 0 || item == 624 ? 0.98f/width :
+        float dx_unit = type == 0 || item == 624 || item == 651 ? 0.98f/width :
                         type == 13 || type == 23 ? dy_unit : unit;
         int raw_hits = 0, raw_union = 0, yellow = 0, white = 0;
         unsigned source_colors = 0, mesh_colors = 0;
-        int bark = 0, leaves = 0, arms = 0;
+        int bark = 0, leaves = 0, arms = 0, navy = 0;
         int red = 0, sclera = 0, silver = 0, blue = 0;
         int gold = 0, different = 0, intersection = 0, combined = 0, yellow_hits = 0, dark = 0;
         if (!vertices ||
@@ -893,6 +894,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 sclera += projected == 15 && source == 15;
                 silver += projected == 13 && source == 13;
                 blue += projected == 14 && source == 14;
+                navy += projected == 10 && source == 10;
                 bark += projected == source && (source == 3 || source == 5);
                 leaves += projected == source && (source == 6 || source == 7);
                 arms += projected == source && (source == 4 || source == 14);
@@ -941,6 +943,15 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 (item == 663 && (mesh_colors != 0x11 || dark != intersection)) ||
                 (item == 664 && (yellow_hits != 6 || red < 35 || silver < 2)))
                 goto done;
+        } else if (type == 20) {
+            /* The same 9 slot as the Scorpion's gold is blue here.
+             * Check the positions of both map colors and bright E.
+             * Only the attack has black and grey thrown droplets. */
+            printf("CSB Water Elemental G%d: overlap=%d/%d colors=%04x/%04x currents=%d/%d blue=%d white=%d\n",
+                   item, intersection, combined, mesh_colors, source_colors, gold, navy, blue, white);
+            if (mesh_colors != source_colors || gold < (attack ? 350 : 120) ||
+                navy < (attack ? 420 : 150) || blue < (attack ? 250 : 95) ||
+                white < 45 || white > 140 || (attack && dark < 7)) goto done;
         } else if (type == 26) {
             /* G670 has exactly two blue pixels. Check the positions
              * of both pupils, the white beard and the gold binding. */
@@ -983,7 +994,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         ++checked;
     }
     ok = checked == (type == 14 || type == 26 ? 1 : type == 2 ? 3 :
-                     type == 1 || type == 3 || type == 6 || type == 8 ? 2 : 4);
+                     type == 1 || type == 3 || type == 6 || type == 8 || type == 20 ? 2 : 4);
 done:
     free(atlas);
     free(vertices);
@@ -5055,11 +5066,12 @@ int main(int argc, char **argv)
                     changes[pose] += memcmp(first + i,
                         pose == 0 ? second + i : saved + i, 3u) != 0;
             }
-            /* DUNGEON.C G0243:675,682,685,691,733 and DUNVIEW.C F0115:5321-5331.
-             * C01, C03, C06, C08 and C26 have no side or rear graphics.
+            /* DUNGEON.C G0243:675,682,685,691,719,733 and DUNVIEW.C F0115:5321-5331.
+             * C01, C03, C06, C08, C20 and C26 have no side or rear graphics.
              * Direction alone must leave every rendered pixel unchanged. */
             int direction_failed = types[type] == 1 || types[type] == 3 ||
-                                   types[type] == 6 || types[type] == 8 || types[type] == 26
+                                   types[type] == 6 || types[type] == 8 ||
+                                   types[type] == 20 || types[type] == 26
                 ? (changes[1] != 0 || changes[2] != 0)
                 : (changes[1] < 100u || changes[2] < 100);
             if (changes[0] < 100 || direction_failed ||
@@ -5593,7 +5605,14 @@ int main(int argc, char **argv)
             if (runtime->active_group_state[slot].valid &&
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) water = &runtime->active_group_state[slot];
-        if (!water || water->aspect[0] & 0xc0u) goto cleanup;
+        if (!water || water->aspect[0] & 0xc0u ||
+            !check_slot_projection(graphics, graphics_size, 20)) goto cleanup;
+        /* G0243:719 specifies one full-square C20. Keep both
+         * G651 and G652 centered, including their reflections. */
+        const uint8_t old_cells = water->cells, old_count = record[14];
+        const uint8_t old_aspect = water->aspect[0];
+        record[14] &= 0x9fu;
+        water->cells = 0xffu;
         record[4] = 20u; /* Source creature #20 on original C07 pose. */
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -5607,17 +5626,21 @@ int main(int argc, char **argv)
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
-                &viewport_quads)) goto cleanup;
+                &viewport_quads) ||
+            !write_capture(getenv("FIRESTAFF_CSB_V22_WATER_ATTACK_CAPTURE"), saved))
+            goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             water_attack_changed += memcmp(saved + i, first + i, 3u) != 0;
-        water->aspect[0] = 0x40u;
+        water->aspect[0] = old_aspect | 0x40u;
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             water_mirror_changed += memcmp(saved + i, first + i, 3u) != 0;
-        water->aspect[0] = 0;
+        water->aspect[0] = old_aspect;
+        water->cells = old_cells;
+        record[14] = old_count;
         record[4] = 7u;
         if (water_changed < 100u || water_attack_changed < 100u ||
             water_mirror_changed < 100u ||

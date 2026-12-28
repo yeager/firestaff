@@ -27,7 +27,7 @@ static const struct {
     {13, 96, {6,14,0,4}},
     {14, 49, {1,8,0,11}}, {15, 59, {10,5,0,9}},
     {16, 80, {9,10,0,14}}, {17, 34, {3,5,0,8}},
-    {20, 80, {14,9,13,15}},
+    {20, 80, {9,14,10,15}},
     {21, 77, {10,9,0,2}}, {22, 87, {5,3,12,0}},
     {23, 97, {12,1,0,9}}, {24, 94, {9,10,0,8}},
     {26, 90, {13,2,0,15}}
@@ -446,6 +446,41 @@ static void grey_lord_vertex(unsigned index, float *out, float *nx, float *ny, f
     out[4] = (band/4 + 0.04f + 0.92f*v)/2;
 }
 
+/* 20-water-elemental.pipe has nine 42-vertex accent_drops
+ * after the three sets of crests and five jets. G652 shows a pair
+ * of dark splashes at the foot of the column, near (14,62) and
+ * (70,63). Reuse the two low drops hidden behind the column. */
+static void water_vertex(const DM1ModernCreatureVertex *v, unsigned index,
+                         int attack, float *out, float *nx, float *ny)
+{
+    const float unit = 0.9f/82;
+    const int left = index >= 1939 && index < 1981;
+    const int right = index >= 1855 && index < 1897;
+    if (!attack) {
+        /* The two ends of the G651 wash curl up from the floor. */
+        float edge = fmaxf(0, fabsf(out[0])-0.24f);
+        out[1] += edge*edge;
+        *nx -= 2*copysignf(edge, out[0])*(*ny);
+    }
+    const int splash = attack && (left || right);
+    if (splash) {
+        float slope = left ? -0.56f : 0.25f;
+        out[1] -= (left ? 19 : 17)*unit;
+        out[0] += (left ? -1 : 3)*unit + slope*(out[1] - 17*unit);
+        out[2] += 30*unit;
+        *ny -= slope*(*nx);
+    }
+    if (splash || v->material == 3) {
+        out[3] = 0.875f + 0.10f*v->ny;
+        out[4] = splash ? 0.75f : 0.25f;
+    } else {
+        /* The two shared currents span several periods. Leave a
+         * texel margin instead of clamping them to the first wave. */
+        out[3] = (v->material + (v->u + 6)/13)/4;
+        out[4] = (v->v + 5)/13;
+    }
+}
+
 int csb_v22_shared_creature_build(int type, int delta, int attack,
                                   float *vertices, size_t capacity,
                                   int *vertex_count)
@@ -498,6 +533,9 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     /* DUNVIEW.C G0219:1633, F0115:5321-5346 and DUNGEON.C G0243:685.
      * Screamer has no side or rear view, including during attacks. */
     if (type == 6) delta = 2;
+    /* G0243:719 (0x0225) selects G651 or G652 for every
+     * direction. The viewport applies the separate reflection bit. */
+    if (type == 20) delta = 2;
     /* G0243:733 gives C26 GraphicInfo 0. F0115:5321-5346
      * selects G670 in every direction, including on attack. */
     if (type == 26) { delta = 2; attack = 0; }
@@ -519,6 +557,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         if (mesh->vertexCount != 2860) { free(mesh); return 0; }
         scorpion_pose(mesh, delta, attack);
     }
+    if (type == 20 && mesh->vertexCount != 2809) { free(mesh); return 0; }
     if (type == 26 && mesh->vertexCount != 3931) { free(mesh); return 0; }
     if (type == 6) screamer_pose(mesh);
     if (type == 23 && delta == 2) {
@@ -553,7 +592,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
                        type == 14 && attack ? 56.0f/49.0f :
                        type == 20 ? (attack ? 1.0f : 26.0f/80.0f) : 1.0f;
     float stretch = 1, centre = 0, lift = 0;
-    if (giggler || type == 6 || type == 13 || type == 23) {
+    if (giggler || type == 6 || type == 13 || type == 20 || type == 23) {
         /* F31E/J G603/604 keep their normal scale. Leave 0.01 at the
          * ceiling for taller actors. G623..626 leave 9/5/0/5 rows of
          * shadow below the body and G624 spans a full square.
@@ -561,13 +600,18 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
          * decoded F31 dimensions, including the 97-row G661. */
         const float unit = 0.99f/shared_creatures[asset].height;
         float width, left = INFINITY, right = -INFINITY;
-        if (type != 6 && !giggler) scale = 0.99f/1.8f;
+        if (type == 13 || type == 23) scale = 0.99f/1.8f;
         if (giggler) {
             /* G591 stretches the lifted heel to the opposite edge
              * from the claw. G590 and G592 share a tighter stance. */
             width = (delta == 3 ? 47 : 42)*(0.9f/82);
         } else if (type == 6) {
             width = (attack ? 60 : 61)*(0.9f/82);
+        } else if (type == 20) {
+            /* The shared builder normalizes each pose by height.
+             * G651 spans 95 pixels, G652 spans 85. Constrain the
+             * resting fan to one square, leaving room at both edges. */
+            width = attack ? 85*(0.9f/82) : 0.98f;
         } else if (type == 13) {
             const int rows = attack ? 90 : delta == 3 ? 93 : 96;
             const int shadow = attack || delta == 3 ? 5 : delta == 2 ? 9 : 0;
@@ -714,6 +758,12 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
             nx = -nx;
         }
         if (giggler) giggler_fit(delta, out, &nx, &ny);
+        if (type == 20) {
+            /* Preserve the shallow fan and round column in depth. */
+            out[2] *= stretch;
+            nz /= stretch;
+            water_vertex(v, index, attack, out, &nx, &ny);
+        }
         if (type == 26) grey_lord_vertex(index, out, &nx, &ny, nz);
         if (casting) {
             /* F31E/J G630 spans columns 10..55 and rows 8..21 in red.
@@ -799,6 +849,23 @@ static float slime_field(float u, float v, int period)
     float bottom = slime_noise(ix, iy+1, period)*(1-a) +
                    slime_noise(ix+1, iy+1, period)*a;
     return top*(1-b) + bottom*b;
+}
+
+/* G0219:1647 packs replacement ordinals 5 and 6 for inks 9 and 10.
+ * Sample the shared water_detail waves in the active CSB palette. */
+static uint8_t water_ink(int material, float u, float v)
+{
+    if (material == 3) {
+        if (v > 0.5f) return u < 0.52f ? 0 : 12;
+        return u < 0.50f ? 14 : 15;
+    }
+    float a = 6.2831853f*(13*u - 6), b = 6.2831853f*(13*v - 5);
+    float wave = 0.60f*sinf(a + 0.65f*sinf(b)) +
+                 0.40f*sinf(b + 0.45f*sinf(2*a-b));
+    if (wave > 0.98f) return 15;
+    if (material == 1) return wave < -0.5f ? 9 : 14;
+    if (wave > 0.76f) return 14;
+    return wave > (material == 2 ? 0.22f : -0.11f) ? 9 : 10;
 }
 
 /* G0219:1653 uses palette index 4 for transparency. Preserve the
@@ -1165,7 +1232,7 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
         float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
         float shade;
         if (type == 0 || type == 1 || type == 2 || type == 3 || type == 4 || type == 6 || type == 8 ||
-            type == 13 || type == 16 || type == 17 || type == 22 || type == 23 || type == 26 ||
+            type == 13 || type == 16 || type == 17 || type == 20 || type == 22 || type == 23 || type == 26 ||
             (type == 14 && material == 0)) {
             /* C03, C13, C16, C22 and C23 need two extra rows.
              * C01, C04, C08 and C17 use one extra row each. */
@@ -1182,6 +1249,7 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
             int color = type == 0 ? scorpion_ink(material, u, v)
                       : type == 2 ? giggler_ink(x, y)
                       : type == 6 ? screamer_ink(material, u, v)
+                      : type == 20 ? water_ink(material, u, v)
                       : type == 26 ? grey_lord_ink(row*4 + material, u, v)
                       : type == 14 ? vexirk_tie((x - 1.0f) / 141.0f,
                                                 (y - 1.0f) / 381.0f)

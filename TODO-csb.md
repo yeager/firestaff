@@ -4134,12 +4134,12 @@ absence from saves or later dungeon data; obtain a matched emulator
 encounter before changing the three guarded 3D aspect paths.
 ## V2.2 live Water Elemental verification
 
-The isolated 3D viewport draws original F31 Water Elemental front/
-attack and mirror states. Verify a live moving and attacking encounter
-after M11 integration, then compare matching original emulator frames
-for its unusual short front aspect. The current GPU probe constructs
-type 20 in an original Rockpile pose; F31 startup maps contain only
-Rockpile and Mummy groups.
+Record a naturally triggered Water Elemental attack and movement on
+MINI map 6. Compare the pool, spray and reflections with matched
+emulator frames. Both editions passed adjacent views of the six
+placed groups and controlled poses for group `0x102e` at (5,25).
+Those checks set the camera directly and selected the attack bit
+for the rising wave.
 
 ## V2.2 live Oitu and wall occlusion verification
 

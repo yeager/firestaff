@@ -51,6 +51,7 @@
 - CSB Modern handles mirrored Rockpile attacks without rejecting the combat frame.
 
 - CSB Modern Giant Scorpions keep their claws and arched tails inside the corridor. Their gold shell catches blue highlights and the sting sweeps to either side during attacks.
+- In CSB Modern the Water Elemental fits in one square and rises from a low blue pool into a wave with white spray.
 - In CSB Modern the Grey Lord faces the party with open hands, blue eyes, a white beard and a gold-trimmed grey robe.
 - CSB Modern Gigglers now have blue arms, green legs and a brown face with wide eyes and a red tongue. Their running pose follows the direction they face.
 - CSB Modern Screamers have brown roots and a yellow collar under a mottled green crown. Their roots stay clear of neighbors and sweep to either side during attacks.
