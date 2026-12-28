@@ -22,7 +22,7 @@ int dm2_v1_plan_party_floor_sensor(const uint8_t record[6], int big_endian,
     w2 = sensor_word(record + 2, big_endian);
     w4 = sensor_word(record + 4, big_endian);
     type = w2 & 0x7f;
-    if (type != 1 && type != 2 && type != 5 && type != 6) return 0;
+    if (type != 1 && type != 2 && type != 3 && type != 4 && type != 5 && type != 6) return 0;
     data = (w2 >> 7) & 0x1ff;
     plan->supported = 1;
 
@@ -30,6 +30,9 @@ int dm2_v1_plan_party_floor_sensor(const uint8_t record[6], int big_endian,
      * after decrementing the DB3 type. These floor sensors never invoke
      * an actuator for a party transition, even with the sound bit set. */
     if (type == 5 || type == 6) return 1;
+    /* For the party sentinel vw_110 is -1. Type 4 compares the
+     * unsigned nine-bit data against that value and cannot match. */
+    if (type == 4) return 1;
 
     /* SKULLWIN/c_moverec.cpp:1790-1914. Type 1 checks nonfloating
      * creatures through skip00867. Type 2 with zero data takes the
@@ -38,7 +41,9 @@ int dm2_v1_plan_party_floor_sensor(const uint8_t record[6], int big_endian,
     if (type == 1 && nonfloating_creature)
         return 1;
     active = arriving;
-    if (type == 2 && data != 0)
+    /* Type 3 takes the party-facing path at 3D352. For a party
+     * transition it has the same directional predicate as type 2. */
+    if ((type == 2 || type == 3) && data != 0)
         active = arriving ? data == (unsigned)(party_direction + 1) : 0;
 
     /* At 3D4C9 the source XORs the transition value with bit 5.

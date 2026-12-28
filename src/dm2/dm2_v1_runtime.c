@@ -35609,7 +35609,7 @@ static int dm2_runtime_plan_party_floor(
             if (sensor_count >= (int)(sizeof(sensors) / sizeof(sensors[0])))
                 return 0;
             type = dm2_actu_type_for_pool(record, &rt->record_pools);
-            if (type != 1 && type != 2 && type != 5 && type != 6) return 0;
+            if (type != 1 && type != 2 && type != 3 && type != 4 && type != 5 && type != 6) return 0;
             sensors[sensor_count++] = record;
         } else if (pool == 4) {
             const DM2_AIDefinition *ai = NULL;
@@ -36189,6 +36189,7 @@ int dm2_v1_runtime_test_interface_sensors(int require_sound)
         unsigned direction = (unsigned)(((DM2_V1_GameState *)rt->boot->dm2_state)->party_dir & 3);
         unsigned sensor_direction = (direction + (require_sound == 3 ? 1u : 0u)) % 4u + 1u;
         unsigned sensor_word = require_sound == 8 ? (unsigned)(5 + i) :
+            require_sound == 9 ? (unsigned)(3 + i) :
             require_sound >= 2 ? (2u | (sensor_direction << 7)) : 1u;
         dm2_runtime_record_wr16(rt, sensor + 2, (uint16_t)sensor_word);
         /* Action 3 invokes on both arrival and departure. */

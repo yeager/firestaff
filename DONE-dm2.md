@@ -5380,3 +5380,9 @@ actuator or requesting sound, following SKULLWIN/c_moverec.cpp:1858-1860.
 The planner checks both byte orders and transitions. The seeded DOS
 original-media interface test checks movement across these records without
 creating sensor timers. Natural encounters and other floor types remain open.
+
+The party planner also handles type 3 facing sensors and type 4's
+unmatched item predicate for the party sentinel, following
+SKULLWIN/c_moverec.cpp:1820-1860. A seeded mixed-type DOS transition verifies
+that the directional sensor queues its timer while the item predicate
+does not. Natural encounters and other actuator types remain unverified.
