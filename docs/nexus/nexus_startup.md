@@ -6627,3 +6627,6 @@ present. Both RAM images are staged. The SH-2 verifier checks these
 boundaries with low and high RAM tables and different status values.
 The host still needs to execute the service at 00205076 and the rest of
 the descriptor routine before returning a descriptor to the overlay entry.
+`nexus_v1_title_swtchr_descriptor_finish` resolves the following
+0020385A call from the service and status returns. The verifier checks
+both signed return paths against the retail instructions.

@@ -94,6 +94,11 @@ int nexus_v1_title_swtchr_status(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     uint32_t requested, Nexus_V1_SwtchrInvoke invoke, void *context, uint32_t *result);
 
+/* Finish 002036BC after the status service and resolve the following
+ * 0020385A call in the enclosing descriptor routine. */
+int nexus_v1_title_swtchr_descriptor_finish(uint32_t service_result,
+    uint32_t status_result, Nexus_V1_SwtchrCall *next);
+
 /* The callback handles the source error handler or hardware initialization
  * on staged RAM only. Returning zero rejects the entire transfer. */
 typedef int (*Nexus_V1_TitleLoaderCall)(void *context, uint32_t address,

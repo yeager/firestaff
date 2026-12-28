@@ -290,6 +290,9 @@ class SwtchrDescriptorMachine(SwtchrEntryMachine):
             if op == 0x4e11:
                 self.t = signed(self.r[14], 32) >= 0
                 pc += 2
+            elif op == 0x4411:
+                self.t = signed(self.r[4], 32) >= 0
+                pc += 2
             elif op >> 8 in (0x89, 0x8b):
                 taken = self.t if op >> 8 == 0x89 else not self.t
                 pc = pc + 4 + signed(op & 255, 8)*2 if taken else pc + 2
@@ -348,6 +351,44 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 self.plain(pc)
                 pc += 2
         raise ValueError("SWTCHR status instruction budget exceeded")
+
+    def finish_descriptor(self, service, status):
+        self.r[0], self.pr = service, 0xffffffff
+        self.write(self.r[15], 4, 0)
+        self.write(self.r[15] + 4, 4, self.pr)
+        self.write(self.r[15] + 8, 4, 0)
+        pc = 0x00203702
+        for _ in range(64):
+            if pc == 0xffffffff:
+                # The enclosing 00200094 passes the result to 0020385A.
+                self.r[4] = self.r[0]
+                return (0x0020385a, self.r[4], 0, 0)
+            op = self.read(pc, 2)
+            high = op >> 8
+            if op == 0x4e11:
+                self.t = signed(self.r[14], 32) >= 0
+                pc += 2
+            elif op == 0x4411:
+                self.t = signed(self.r[4], 32) >= 0
+                pc += 2
+            elif high in (0x89, 0x8b):
+                taken = self.t if high == 0x89 else not self.t
+                pc = pc + 4 + signed(op & 255, 8)*2 if taken else pc + 2
+            elif op & 0xf0ff in (0x400b, 0x402b):
+                dest = self.r[(op >> 8) & 15]
+                if dest != 0x00204660:
+                    raise ValueError("Unexpected descriptor status call")
+                self.plain(pc + 2)
+                self.r[0] = status
+                pc = self.pr if op & 255 == 0x2b else pc + 4
+            elif op == 0x000b:
+                dest = self.pr
+                self.plain(pc + 2)
+                pc = dest
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR descriptor finish budget exceeded")
 
 
 class SystemCall(ctypes.Structure):
@@ -472,6 +513,8 @@ def main():
             '__attribute__((visibility("default"))) int swtchr_status(const uint8_t *s,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t r,Nexus_V1_SwtchrInvoke cb,'
             'void *ctx,uint32_t *out) {return nexus_v1_title_swtchr_status(s,n,h,hs,l,ls,r,cb,ctx,out); }\n'
+            '__attribute__((visibility("default"))) int swtchr_finish(uint32_t s,uint32_t r,'
+            'Nexus_V1_SwtchrCall *next) {return nexus_v1_title_swtchr_descriptor_finish(s,r,next); }\n'
             '__attribute__((visibility("default"))) int boot_header(const uint8_t *s,size_t n,'
             'uint8_t *l,size_t z) { return nexus_v1_title_low_boot_header(s,n,l,z); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
@@ -1204,6 +1247,19 @@ def main():
                             bytes(hr) != machine.high or calls != machine.calls):
                             raise ValueError(f"SWTCHR status differs for {table:x}, {state:x}, {requested:x}")
             print("PASS: SWTCHR status and callback against retail SH-2")
+            finish = ctypes.CDLL(str(work / "native.so")).swtchr_finish
+            finish.argtypes = [ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(SwtchrCall)]
+            for service in (0, 0x00280000, 0xfffffff7):
+                for status in (0, 0xfffffff8, 0xfffffff7):
+                    seed = bytearray(before)
+                    seed[0x10:0x10+len(swtchr)] = swtchr
+                    machine = SwtchrStatusMachine(seed, high_seed)
+                    expected = machine.finish_descriptor(service, status)
+                    next_call = SwtchrCall()
+                    if (not finish(service, status, ctypes.byref(next_call)) or
+                        tuple(getattr(next_call, key) for key in ("target", "r4", "r5", "r6")) != expected):
+                        raise ValueError("SWTCHR descriptor finish differs from SH-2")
+            print("PASS: SWTCHR descriptor finish against retail SH-2")
         if args.boot:
             boot = args.boot.read_bytes()
             if hashlib.sha256(boot).hexdigest() != "8a026f155af27cfd43a33b29f7da5b75ee7b09b2c4f016fc3be1ebb4787d20b6":

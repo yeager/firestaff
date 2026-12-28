@@ -341,6 +341,19 @@ fail:
     return 0;
 }
 
+int nexus_v1_title_swtchr_descriptor_finish(uint32_t service_result,
+    uint32_t status_result, Nexus_V1_SwtchrCall *next)
+{
+    uint32_t value;
+    if (!next) return 0;
+    /* 0020370A tail-calls on service failure. On success 0020371A
+     * returns a negative status or restores the service result. */
+    value = service_result >= UINT32_C(0x80000000) ||
+        status_result >= UINT32_C(0x80000000) ? status_result : service_result;
+    *next = (Nexus_V1_SwtchrCall){ 0x0020385au, value, 0, 0 };
+    return 1;
+}
+
 int nexus_v1_title_low_boot_header(const uint8_t *boot, size_t boot_size,
     uint8_t *low_ram, size_t low_size)
 {
