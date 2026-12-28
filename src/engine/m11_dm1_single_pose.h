@@ -21,11 +21,12 @@ static inline int m11_dm1_pc34_center_lane(const M11_GameViewState *s,
         y==s->world.party.mapY+(depth+1)*dy[dir];
 }
 
-/* I34E G0219:1664,1687. F0115:5321–5344 has no side or rear
- * bitmap for either of these single-creature projections. */
+/* I34E G0219:1664–1665,1687. F0115:5321–5344 has no side or rear
+ * bitmap for these single-creature projections. */
 static inline int m11_dm1_pc34_front_only(int type)
 {
-    return type==DM1_CREATURE_ROCKPILE || type==DM1_CREATURE_WATER_ELEMENTAL;
+    return type==DM1_CREATURE_ROCKPILE || type==DM1_CREATURE_GHOST ||
+           type==DM1_CREATURE_WATER_ELEMENTAL;
 }
 
 /* These species share the indexed ACTIVE selection in both Modern
@@ -39,8 +40,8 @@ static inline int m11_dm1_pc34_center_pose(const M11_GameViewState *s,
         m11_dm1_pc34_center_lane(s,x,y,depth);
 }
 
-/* DUNGEON.C:686 and F0115:5529–5533. G605 never flips, but the
- * raised stones in G606 and both Water Elemental poses can.
+/* DUNGEON.C:686,691 and F0115:5529–5533. G605 never flips.
+ * G606, both Ghost poses and both Water Elemental poses can.
  * G0219:1687 provides no side view of the pool. Keep its long
  * axis across the screen even on maps without an ACTIVE slot. */
 static inline void m11_dm1_pc34_front_pose(Dm1ModernPrimitive *p,
@@ -48,7 +49,8 @@ static inline void m11_dm1_pc34_front_pose(Dm1ModernPrimitive *p,
 {
     int g=draw->graphicsId;
     p->sourceCreatureFacing=(uint8_t)((camera+2)&3);
-    p->creatureAttack=(float)(g==606 || g==804 || g==805 || g==652 || g==896 || g==897);
+    p->creatureAttack=(float)(g==606 || g==804 || g==805 || g==608 || g==808 || g==809 ||
+                              g==652 || g==896 || g==897);
     p->sourceOituProfileMirror=(uint8_t)draw->mirrored;
 }
 
@@ -387,8 +389,8 @@ static inline int m11_dm1_pc34_single_facing(const struct CreatureAIState_Compat
           active->creatureType,draw->depthIndex,facing,partyDirection,attacking,NULL)!=(unsigned)draw->graphicsId ||
        m11_dm1_pc34_single_mirror(active,partyDirection,draw->depthIndex)!=draw->mirrored)
         return -1;
-    /* G605/G606 and G651/G652 always present their fronts. A turn
-     * perpendicular to the camera would mirror depth instead of X. */
+    /* Turning a front-only mesh perpendicular to the camera
+     * would reflect depth instead of the horizontal screen axis. */
     if(m11_dm1_pc34_front_only(active->creatureType))return (partyDirection+2)&3;
     return facing;
 }
@@ -405,13 +407,18 @@ static inline float m11_dm1_pc34_ceiling_depth(const M11_GameViewState *view,
     int golem=draw->creatureType==DM1_CREATURE_STONE_GOLEM;
     int d3=draw->depthIndex==2;
     int trolin=draw->creatureType==DM1_CREATURE_TROLIN;
+    int ghost=draw->creatureType==DM1_CREATURE_GHOST;
+    /* Before a party map transition the Ghost still uses the stored
+     * GROUP projection. Only ACTIVE owns a corrected centre rectangle. */
+    if(ghost && draw->sourceMapIndex!=view->world.partyMapIndex)return depth;
     if(!(golem && (d3 || draw->depthIndex==1)) &&
-       !((draw->creatureType==DM1_CREATURE_ANIMATED_ARMOUR || trolin) && d3))return depth;
+       !((draw->creatureType==DM1_CREATURE_ANIMATED_ARMOUR || trolin || ghost) && d3))return depth;
     if(!m11_dm1_pc34_center_lane(view,draw->sourceMapX,draw->sourceMapY,
                                  draw->depthIndex))return depth;
     const struct CreatureAIState_Compat *actor=m11_dm1_pc34_single_active(view,
         draw->groupThing,draw->sourceMapIndex,draw->sourceMapX,draw->sourceMapY);
     int height=golem?(d3?44:66):39;
+    if(ghost)height=draw->graphicsId==808?40:36;
     if(trolin)height=draw->graphicsId==864 || draw->graphicsId==868?32:36;
     if(!actor || m11_dm1_pc34_single_facing(actor,draw,view->world.party.direction)<0 ||
        depth!=draw->depthIndex+1 || draw->destinationW!=(d3?28:42) ||

@@ -457,6 +457,47 @@ Modern image separately from the keyed source pixels, since the
 dark original palette can obscure the arc. On these eight selected
 frames, CPU and OpenGL material masks differed by at most one sample.
 
+## Centred Ghost projection
+
+Map 3 GROUP 32 occupies cell 4 at (27,17). I34E G0219 line 1665
+assigns coordinate set 0. DUNGEON.C line 691 supplies graphic flags
+`0x5225`. F0115 lines 5321–5344 and 5529–5533 select G607 or G608
+using the ACTIVE attack bit. Both images reflect with bit 6 and
+have no side or rear view.
+
+Repeat the illuminated DOSBox-X comparison above with map 3 in
+slot 0 and GROUP 32 facing north. Face west on row 17. The D1
+diagnostic copy had MD5 `155088e3d2d577cb522540efdc4f6e07`.
+The four captured views matched every opaque sample without a shift.
+
+| Camera | Image and origin | Size | Opaque pixels | Retail frame |
+| --- | --- | --- | --- | --- |
+| (28,17,W) | G607 at 80,62 | 64×83 | 388 | 13 reflected, 15 ordinary |
+| (29,17,W) | G807 at 91,65 | 42×54 | 167 | 13 reflected |
+| (30,17,W) | G806 at 98,70 | 28×36 | 77 | 13 ordinary |
+
+The old centred G807 was one row too high. Even after correcting
+the offset, 106 of its 186 opaque samples differed at D2. F0129
+on G607 restores the fine green edges. The lateral G807 retains its
+existing sampling. Before the map entry tick there is no ACTIVE
+projection, so the first frame uses the stored GROUP.
+
+The host regression checks both resting and attacking reflections
+at all three distances. G608 starts at (80,52), G809 at (91,58)
+and G808 at (98,66). At D3 the same ceiling check as Animated Armour
+keeps the head and claws within the source square. Both red eyes
+stay level and the claws rise into the band above the resting Ghost.
+CPU and OpenGL material masks differed by at most one sample in all
+twelve views. The initial 3D wisps were considerably thicker than
+the keyed image, with only 13–15% intersection over union.
+
+From the D1 entry square, ordinary host idle ticks selected G608
+at +3, reflected it at +5, changed it back at +6 and restored G607
+at +10. On [map 7](../dm1/modern_general_static_ownership.md#two-ghosts-at-portal-93)
+the member on portal 93 strikes during four sampled frames. The
+39 original pixels behind the nearer wall stay hidden. No retail
+strike or independent retail turn timing was measured.
+
 ## Regression scope
 
 `test_dm1_v1_creature_render_pc34_compat_integration` checks both
@@ -477,5 +518,5 @@ Both map 11 views leave six G654 texels behind the flask. The
 verify both Ruster and Demon orientations against walls. The retail
 comparisons cover the centred Ruster, the visible Pain Rat poses
 and the illuminated Stone Golem, Skeleton, Animated Armour and Trolin
-views above, plus the Water Elemental pool and resting Rockpile. The ultrawide
+views above, plus the Water Elemental pool and resting Rockpile and Ghost. The ultrawide
 extensions are host-only.

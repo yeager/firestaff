@@ -264,6 +264,10 @@ check the G630 robe under other light levels. Map 8 LIGHT0 single
 casts are covered. Several map 8 views still use the original sprite
 fallback.
 
+Compare the Ghost’s G608 claw strike with retail combat and review
+the thickness of the green wisps. The [centred comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-ghost-projection)
+covers four retail resting views and host strikes on maps 3 and 7.
+
 Check the Rockpile’s G606 lightning against retail combat.
 The [centred comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-rockpile-projection)
 covers resting views at D1–D3 and host strikes. Map 2 still keeps

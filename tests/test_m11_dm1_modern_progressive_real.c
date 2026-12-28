@@ -580,6 +580,11 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 int d1=p->sprite.width==64;
                 minimum=p->creatureAttack>0.5f?(d1?52:58):(d1?75:79);
             }
+            else if(p->sourceCreatureType==8){
+                /* G806 has only 77 opaque pixels. Also require the
+                 * eyes and raised claws in the presented frame. */
+                minimum=p->sprite.width==64?12:13;
+            }
             else if(p->sourceCreatureType==9){
                 /* G810/812/814/816 occupy just 28x44 source pixels.
                  * Keep the D1 and D2 thresholds for larger projections. */
@@ -636,6 +641,10 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 both+=source&&meshPixel;
                 either+=source||meshPixel;
                 different+=meshPixel!=(frame->materialId[i]==6);
+            }
+            if(p->sourceCreatureType==8 && p->sprite.width==28){
+                float distance=camera->x-p->x; /* West from (30,17). */
+                if(distance<2.5f || distance>3.0f || p->y+0.5f*p->height>=0.5f)return 0;
             }
             if(p->sourceCreatureType==9 && p->sprite.width==42){
                 float distance=camera->x-p->x; /* West from (16,29). */
@@ -793,6 +802,7 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
     if(scene->primitiveCount==1 && scene->primitives[0].sourceCreatureMesh &&
        (scene->primitives[0].sourceCreatureType==4 || scene->primitives[0].sourceCreatureType==5 ||
         scene->primitives[0].sourceCreatureType==7 ||
+        scene->primitives[0].sourceCreatureType==8 ||
         scene->primitives[0].sourceCreatureType==9 ||
         scene->primitives[0].sourceCreatureType==12 ||
         scene->primitives[0].sourceCreatureType==16 ||
@@ -1756,8 +1766,13 @@ static int lateral_field_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rg
             int graphic=607;
             if(n==3 && tick<197)graphic=j==0?806:j==1?807:607;
             else if(!j && (tick==93 || tick==197))graphic=807;
+            /* The member on the portal actually strikes at these
+             * ticks, even when the party-wide cue has expired. */
+            if(j==n-1 && (tick==81 || tick==149 || tick==153 || tick==197))graphic=608;
+            int mirrored=(j==n-1 && (tick==81 || tick==85 || tick==149 || tick==197)) ||
+                         (n==3 && j==1 && tick<197);
             if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,j,&r,projected,sizeof(projected),&w,&h) ||
-               !r.valid || r.groupThing!=group || r.graphicsId!=graphic ||
+               !r.valid || r.groupThing!=group || r.graphicsId!=graphic || r.mirrored!=mirrored ||
                (tick==1 && r.destinationX!=(right?112:47)) ||
                r.destinationX<0 || r.destinationY<33 ||
                w>224u || h>136u || r.destinationX>224-(int)w || r.destinationY>169-(int)h)return 0;
@@ -1857,7 +1872,9 @@ static int split_field_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba
         }
         printf("PC34 split G%d east=%d tick=%d side=%d outer=%d mesh=%d\n",
                r.graphicsId,east,tick,side,outer,green);
-        if(visible!=(tick==1?186:388) || side<50 || outer<10 || green<100)return 0;
+        /* Only the centred D2C uses F0129 on G607. The side
+         * G807 remains on its original placement path. */
+        if(visible!=(tick==1?(east?186:167):388) || side<50 || outer<10 || green<100)return 0;
     }
     /* Reject a stale draw when either portal has since gone dark. */
     for(int x=14;x<=17;x+=3){
@@ -5768,11 +5785,35 @@ static int rockpile_source_arcs(const FrontView *v,const uint8_t *sprite,int mir
            (mirror?sourceLeft>sourceRight:sourceRight>sourceLeft);
 }
 
-/* Both front-only species use the member aspect, regardless of
+/* Both red eyes stay level while G608 raises the claws into
+ * the top strip above G607. Inspect each side independently. */
+static int ghost_features(const FrontView *v,const uint8_t *rgba,int d,int attack)
+{
+    static const int eyeY[3]={69,69,73};
+    for(int side=0;side<2;side++){
+        int eye=0,claw=0;
+        int left=4*v->left+side*2*v->w;
+        for(int x=left;x<left+2*v->w;x++){
+            for(int y=4*(eyeY[d]-3);y<4*(eyeY[d]+4);y++){
+                const uint8_t *p=rgba+4*(y*1280+x);
+                eye+=p[0]>128 && 2*p[0]>3*p[1] && 2*p[0]>3*p[2];
+            }
+            for(int y=4*(v->bottom-v->attackH);y<4*(v->bottom-v->restH);y++){
+                const uint8_t *p=rgba+4*(y*1280+x);
+                claw+=p[1]>90 && p[1]>2*p[0] && p[1]>2*p[2];
+            }
+        }
+        if(eye<12 || (claw>=2*v->w)!=attack)return 0;
+    }
+    return 1;
+}
+
+/* Front-only species use the member aspect, regardless of
  * travel direction. The global cue deliberately requests the opposite. */
 static int front_pose_check(M11_GameViewState *s,const char *archive,
-                            uint8_t *indexed,uint8_t *rgba,int type,int d,const FrontView *v)
+                            uint8_t *indexed,uint8_t *rgba,int type,int d,const FrontView views[3])
 {
+    const FrontView *v=&views[d];
     static uint8_t original[320*200],sprite[112*80*4],writers[224*136];
     uint8_t palette6[256][3],palette[256][3];
     if(!creature_approach(s,archive,indexed,v->map,v->x,v->y,v->camera))return 0;
@@ -5807,11 +5848,11 @@ static int front_pose_check(M11_GameViewState *s,const char *archive,
            r.destinationX!=v->left || r.destinationY!=v->bottom+1-height ||
            (int)w!=v->w || (int)h!=height || M11_GameView_GetDm1CreatureDrawCount()!=1 ||
            !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)) ||
-           !keyed_single_projection(s,&r,(rock?605:651)+attack,rock?64:112,
-                                    rock?(attack?64:43):(attack?80:27),original,sprite,writers,w,h,palette,
+           !keyed_single_projection(s,&r,attack?views->attack:views->rest,views->w,
+                                    attack?views->attackH:views->restH,original,sprite,writers,w,h,palette,
                                     v->opaque[attack],v->lit[attack],
                                     attack?0:v->retail[mirror]))return 0;
-        if(!rock && !d && !attack){
+        if(type==20 && !d && !attack){
             /* G651 after map 10 replaces slots 9 and 10. */
             unsigned navy=0,blue=0,rim=0;
             for(unsigned j=0;j<w*h;j++){
@@ -5841,9 +5882,10 @@ static int front_pose_check(M11_GameViewState *s,const char *archive,
             if(!indexed_owner_output(indexed,writers,rgba,0))return 0;
             continue;
         }
+        if(type==8 && !ghost_features(v,rgba,d,attack))return 0;
         if(rock && (!rockpile_arcs(v,rgba,attack,mirror) ||
            (attack && !rockpile_source_arcs(v,sprite,mirror))))return 0;
-        if(!rock && d==2 && !k){
+        if(type==20 && d==2 && !k){
             /* At (9,25) D5L3 holds a lone C003 sensor. */
             struct DungeonThings_Compat *t=s->world.things;
             if(!t->sensors || t->sensorCount<=0x1f4 || t->sensors[0x1f4].sensorType!=3 ||
@@ -5879,7 +5921,7 @@ static int water_elemental_pose_check(M11_GameViewState *s,const char *archive,
         {10,150,9,28,3,75,122,73,18,52,895,897,{552,1636},{552,1625},{0x600ceafeu,0x4b0b8c8cu}},
         {10,150,4,28,1,87,106,49,12,35,894,896,{250,738},{99,268},{0x49cc7a67u,0xd7a055dfu}}
     };
-    for(int d=0;d<3;d++)if(!front_pose_check(s,archive,indexed,rgba,20,d,&views[d]))return 0;
+    for(int d=0;d<3;d++)if(!front_pose_check(s,archive,indexed,rgba,20,d,views))return 0;
     return 1;
 }
 
@@ -5957,8 +5999,22 @@ static int rockpile_pose_check(M11_GameViewState *s,const char *archive,
         {3,29,26,30,0,91,118,42,28,42,803,805,{762,856},{628,624},{0xc0cef0bbu,0}},
         {2,11,5,24,1,98,105,28,19,28,802,804,{352,382},{261,277},{0x7f72af84u,0}}
     };
-    for(int d=0;d<3;d++)if(!front_pose_check(s,archive,indexed,rgba,7,d,&views[d]))return 0;
+    for(int d=0;d<3;d++)if(!front_pose_check(s,archive,indexed,rgba,7,d,views))return 0;
     return rockpile_idle_check(s,archive,indexed,rgba,views);
+}
+
+/* Map 3 GROUP 32 at (27,17). DOSBox-X showed both D1 G607
+ * orientations, reflected G807 and ordinary G806. */
+static int ghost_pose_check(M11_GameViewState *s,const char *archive,
+                            uint8_t *indexed,uint8_t *rgba)
+{
+    static const FrontView views[]={
+        {3,32,28,17,3,80,144,64,83,93,607,608,{388,502},{388,450},{0x3847a0e7u,0xabbd3e57u}},
+        {3,32,29,17,3,91,118,42,54,61,807,809,{167,220},{167,196},{0,0xb5f7e70au}},
+        {3,32,30,17,3,98,105,28,36,40,806,808,{77,87},{77,78},{0xd2384a43u,0}}
+    };
+    for(int d=0;d<3;d++)if(!front_pose_check(s,archive,indexed,rgba,8,d,views))return 0;
+    return 1;
 }
 
 /* Map 11 group 20 at (9,23). F0115:5321–5331 keeps both
@@ -10478,6 +10534,7 @@ int main(void)
     if(!golem_pose_check(&view,archive,indexed,rgba))goto done;
     if(!skeleton_pose_check(&view,archive,indexed,rgba))goto done;
     if(!armour_pose_check(&view,archive,indexed,rgba))goto done;
+    if(!ghost_pose_check(&view,archive,indexed,rgba))goto done;
     if(!rockpile_pose_check(&view,archive,indexed,rgba))goto done;
     if(!water_elemental_pose_check(&view,archive,indexed,rgba))goto done;
     if(!trolin_pose_check(&view,archive,indexed,rgba))goto done;

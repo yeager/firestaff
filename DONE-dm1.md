@@ -1,3 +1,9 @@
+## PC34 centred Ghost
+
+The [map 3 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-ghost-projection)
+covers the resting Ghost at D1–D3. Map 7 portal tests check both
+attack reflections against the field and the nearer wall.
+
 ## PC34 centred Rockpile
 
 The [map 3 and map 2 comparisons](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-rockpile-projection)

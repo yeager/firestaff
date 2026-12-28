@@ -77106,6 +77106,8 @@ static int m11_draw_creature_sprite_source_anchored(
             expectedHeight = graphic == 622 ? 76 : 80;
         } else if (creatureType == DM1_CREATURE_ROCKPILE) {
             expectedHeight = graphic == 606 ? 64 : 43;
+        } else if (creatureType == DM1_CREATURE_GHOST) {
+            expectedHeight = graphic == 608 ? 93 : 83;
         } else if (creatureType == DM1_CREATURE_WATER_ELEMENTAL) {
             expectedWidth = 112;
             expectedHeight = graphic == 652 ? 80 : 27;
@@ -77163,7 +77165,8 @@ static int m11_draw_creature_sprite_source_anchored(
         int halfProfile = (creatureType == DM1_CREATURE_RUSTER ||
                            creatureType == DM1_CREATURE_PAIN_RAT) &&
             ((creatureDir ^ state->world.party.direction) & 1);
-        int bottom = (creatureType == DM1_CREATURE_ROCKPILE || creatureType == DM1_CREATURE_TROLIN ||
+        int bottom = (creatureType == DM1_CREATURE_ROCKPILE || creatureType == DM1_CREATURE_GHOST ||
+                      creatureType == DM1_CREATURE_TROLIN ||
                       creatureType == DM1_CREATURE_SKELETON || creatureType == DM1_CREATURE_ANIMATED_ARMOUR) ?
             set0[depth] : set1[depth][halfProfile];
         unsigned char aspect = active->aspect[0];
