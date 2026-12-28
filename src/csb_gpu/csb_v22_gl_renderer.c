@@ -381,6 +381,9 @@ static const char scene_fragment_source[] =
     "if(all(greaterThanEqual(uv,wr.xy))&&all(lessThanEqual(uv,wr.zw)))"
     "uv=wall_parallax_uv(albedo_atlas,uv,wr,world_pos,normalize(world_normal),"
     "scene_eye,wall_px,wall_py,wall_ux,wall_uy);}"
+    /* Capture derivatives before material-specific UV remapping. The
+     * remap is a translation and must not introduce atlas jumps. */
+    "vec2 uv_dx=dFdx(uv),uv_dy=dFdy(uv);"
     "vec4 source=texture(albedo_atlas,uv);float horizontal_weight=1.0;\n"
     /* Actors use source_mask=0. Preserve tile UVs for world-space PBR,
      * and project only the source tint on horizontal dungeon surfaces.
@@ -435,7 +438,6 @@ static const char scene_fragment_source[] =
     "metal=(metallic_bands & (1<<band))!=0?0.9:0.0;}"
     "int emission_band=clamp(int(uv.x*4.0),0,3);"
     "float emission=(emissive_bands & (1<<emission_band))!=0?emissive_strength:0.0;"
-    "vec2 uv_dx=dFdx(uv),uv_dy=dFdy(uv);\n"
     "vec2 map_p=horizontal_map_uv(world_pos,horizontal_map_pose);"
     "vec2 map_gx=dFdx(map_p),map_gy=dFdy(map_p);bool map_active=false;"
     /* Front frame relief follows the wall material with its own source UV and

@@ -347,15 +347,15 @@ static int check_mirrored_normal(
     const float projection[16], const float *environment,
     uint8_t *first, uint8_t *second, size_t output_size)
 {
-    /* Keep both UV orientations in a uniform atlas region. The door
-     * rectangles override the test normals with their own materials. */
+    /* Keep both UV orientations in the unused bottom atlas rows. The
+     * source door rectangles override the test normals with their materials. */
     static const float corners[6][5] = {
-        {-0.6f, 0.0f, -2.0f, 0.42f, 0.91f},
-        { 0.6f, 0.0f, -2.0f, 0.58f, 0.91f},
-        { 0.6f, 1.0f, -2.0f, 0.58f, 0.75f},
-        {-0.6f, 0.0f, -2.0f, 0.42f, 0.91f},
-        { 0.6f, 1.0f, -2.0f, 0.58f, 0.75f},
-        {-0.6f, 1.0f, -2.0f, 0.42f, 0.75f}
+        {-0.6f, 0.0f, -2.0f, 0.42f, 0.98f},
+        { 0.6f, 0.0f, -2.0f, 0.58f, 0.98f},
+        { 0.6f, 1.0f, -2.0f, 0.58f, 0.93f},
+        {-0.6f, 0.0f, -2.0f, 0.42f, 0.98f},
+        { 0.6f, 1.0f, -2.0f, 0.58f, 0.93f},
+        {-0.6f, 1.0f, -2.0f, 0.42f, 0.93f}
     };
     CSB_V22_DrawPacket *packet = calloc(1, sizeof(*packet));
     uint8_t *albedo = malloc(CSB_V22_F31_ATLAS_RGBA_BYTES);

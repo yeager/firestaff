@@ -18371,3 +18371,14 @@ viewport shader tests passed with software GL. A controlled F31E corridor
 on the local Radeon at 3840x2160 measured 41.80 ms median shared at native
 scale and 27.02 ms at 70 percent, over three samples each. These include GL
 completion and do not establish sustained gameplay throughput.
+
+## CSB material remapping and mirrored normal regression
+
+The G439 material remap exposed a synthetic mirrored-normal probe that
+sampled the new damaged Ra rectangle. The probe now uses unused atlas rows,
+so it tests tangent handedness without invoking the door material.
+The scene shader also captures UV derivatives before the material-specific
+translation, avoiding artificial atlas jumps in the material footprint.
+The original F31E/J Modern GL and wide door tests passed with software GL,
+along with the DOF shader test. The mirrored-normal test does not validate
+natural door destruction timing.
