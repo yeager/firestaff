@@ -6444,3 +6444,12 @@ and one respectively. The return from 060319A0 replaces the state before
 the remaining tests. The session reports the state-eight call in
 `outer_call` when it reaches the handoff. The SH-2 verifier compares the
 branch sequence for nine states and checks the state-four return path.
+
+The reported 0601F3F8 call enters the outer loader. Its mode-two prefix
+copies the block at 00204000 to 0020C000, including the four-byte length
+header. The bounded `nexus_v1_title_outer_loader_copy` applies this
+overlapping copy to a supplied low RAM image. Other modes skip the copy.
+The following header check and hardware initialization remain separate.
+The SH-2 verifier compares the copy arguments and bytes against the
+retail instructions using a pinned low RAM capture and derived lengths,
+including wrapping addition.

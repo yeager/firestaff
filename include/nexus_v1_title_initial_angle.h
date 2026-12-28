@@ -17,6 +17,12 @@ int nexus_v1_title_initial_angle(const uint8_t *dm, size_t size,
 int nexus_v1_title_initial_mode(const uint8_t *dm, size_t size,
     uint32_t state, uint32_t *output);
 
+/* Apply the mode-two copy at the outer loader entry 0601F3F8.
+ * The following header check and hardware initialization remain separate.
+ * Failure leaves the low work RAM image unchanged. */
+int nexus_v1_title_outer_loader_copy(const uint8_t *dm, size_t dm_size,
+    uint8_t *low_ram, size_t low_size, uint32_t mode);
+
 typedef enum {
     NEXUS_V1_TITLE_ENTRY_UNAVAILABLE = 0,
     NEXUS_V1_TITLE_ENTRY_READY,

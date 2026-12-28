@@ -22,6 +22,25 @@ static int angle_dm_verified(const uint8_t *dm, size_t size)
     return hash == UINT64_C(0x8d82bb551f4c5b67);
 }
 
+int nexus_v1_title_outer_loader_copy(const uint8_t *dm, size_t dm_size,
+    uint8_t *low_ram, size_t low_size, uint32_t mode)
+{
+    uint32_t length;
+    uintptr_t source = (uintptr_t)dm, dest = (uintptr_t)low_ram;
+    if (!low_ram || low_size != 0x100000u || !angle_dm_verified(dm, dm_size) ||
+        (source <= dest ? dest - source < dm_size : source - dest < low_size) ||
+        angle_long(dm + 0xf460) != 0x00204000u ||
+        angle_long(dm + 0xf464) != 0x0020c000u ||
+        angle_long(dm + 0xf468) != 0x06041f6cu) return 0;
+    if (mode != 2) return 1;
+    /* 0601F406..0601F416 passes the source length plus its header to
+     * 06041F6C. The addition wraps as a 32-bit SH-2 longword. */
+    length = angle_long(low_ram + 0x4000) + UINT32_C(4);
+    if (length > low_size - 0x4000u || length > low_size - 0xc000u) return 0;
+    memmove(low_ram + 0xc000, low_ram + 0x4000, length);
+    return 1;
+}
+
 int nexus_v1_title_initial_mode(const uint8_t *dm, size_t size,
     uint32_t state, uint32_t *output)
 {
