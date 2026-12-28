@@ -19455,3 +19455,16 @@ refill and an explicit F0259 action-hand destination with selected
 and unselected inventory. The previous runtime fails the selected
 viewport case. This verifies slot and redraw ownership, not a
 natural firing sequence or final panel pixels.
+
+## CSB Modern G630 Mon Vexirk cast
+
+The CSB-specific cast fork and sparks now follow G630, while the shared
+Vexirk body remains unchanged. ReDMCSB DUNGEON.C G0243 and DUNVIEW.C
+G0219/F0115 identify the cast aspect and its mirroring.
+
+The F31E/J source projection matched all 401 visible yellow samples,
+including the final isolated spark. Overall silhouette overlap improved
+from 72.9% to 84.5%. The repeatable Bob export retains 440 triangles
+and 79 closed positive volumes. Default and software GL tests covered
+casting, mirroring and restoration. Natural cast timing, depth
+interpretation and packed moving views remain unverified.
