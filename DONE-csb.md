@@ -16383,6 +16383,24 @@ visible, and the mean vertical red-channel second difference across
 board interiors was 1.78 compared with 8.19 for the previous shader.
 Natural closed-door encounters and Tsugaru comparison remain open.
 
+## CSB Modern grate shadow motion
+
+The nine projected flame samples now integrate G248's fractional
+coverage. The blend fades to a binary contour below half a source
+texel of projected radius. Point lights retain the original threshold.
+ReDMCSB DUNVIEW.C F0111 supplies the zones and index 10 transparency.
+The finite flame is a Modern lighting effect.
+
+The F31E/J door and armour GL checks passed on RadeonSI and llvmpipe.
+For an interior 1/16-texel shift on either axis at radius 0.04, the
+peak opacity change fell from 57/255 on the F31E hardware baseline to
+6/255 on both editions and drivers. Split leaves still had zero seams.
+A local F31E comparison against 1,009 equally weighted disk samples
+at 12,936 interior positions reduced mean absolute error from 8.43 to
+5.50 out of 255. Paired 384×176 draws of the four-projection test
+took 111.1 and 111.7 µs before, 110.4 and 109.4 µs after on RadeonSI.
+These short isolated measurements exclude gameplay and presentation.
+
 ## CSB Modern grate shadow contours
 
 The G248 torch shadow now uses the same clamped bilinear coverage as the

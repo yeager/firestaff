@@ -57,6 +57,11 @@ static int check_door_materials(const uint8_t *indices,
 #include "../src/csb_gpu/csb_v22_blur_glsl.inc"
         "void main(){vec4 r=vec4(0.5/96.0,0.5/88.0,95.5/96.0,87.5/88.0);"
         "vec4 m=r;vec2 uv=gl_FragCoord.xy/vec2(384,176);"
+        "if(crop< -3.5){vec2 s=vec2(0.0625)/vec2(95,87),radius=vec2(0.04);"
+        "color=vec4(door_shadow_fraction(atlas,uv,radius,r,r),"
+        "door_shadow_fraction(atlas,uv+vec2(s.x,0),radius,r,r),"
+        "door_shadow_fraction(atlas,uv+vec2(0,s.y),radius,r,r),"
+        "door_shadow_fraction(atlas,uv,vec2(0),r,r));return;}"
         "if(crop< -2.5){vec2 size=vec2(144,132),p=gl_FragCoord.xy/size;"
         "vec3 c=texture(atlas,p).rgb,low=c,high=c;"
         "for(int i=0;i<4;i++){"
@@ -204,6 +209,27 @@ static int check_door_materials(const uint8_t *indices,
     }
     printf("G248 split shadow: %d shared samples, %d seams\n",across,seams);
     if (across<100 || seams) goto done;
+    /* Shift a finite flame's projection by 1/16 source texel in each
+     * direction. Inside the panel the coverage change cannot exceed
+     * the displacement times the full alpha range, plus rounding. */
+    glUniform1f(crop_location,-4.0f);
+    glDrawArrays(GL_TRIANGLES,0,3);
+    glReadPixels(0,0,TW,TH,GL_RGBA,GL_UNSIGNED_BYTE,plain);
+    if (glGetError()!=GL_NO_ERROR) goto done;
+    int peak=0,moving=0,opaque=0,holes=0;
+    for (int y=TH/16;y<TH-TH/16;++y) for (int x=TW/16;x<TW-TW/16;++x) {
+        int k=(y*TW+x)*4;
+        for (int i=1;i<=2;++i) {
+            int change=abs((int)plain[k]-plain[k+i]);
+            if (change>peak) peak=change;
+            moving+=change>0;
+        }
+        opaque+=plain[k+3]==255;
+        holes+=plain[k+3]==0;
+    }
+    printf("G248 finite shadow motion: %d changed, peak %d/255\n",moving,peak);
+    if (moving<100 || peak>18 || !opaque || !holes ||
+        opaque+holes!=(TW-TW/8)*(TH-TH/8)) goto done;
     /* Use the real G248 openings with controlled foreground and
      * background depths in red and contrasting colors in blue. An
      * interpolated tap must not admit light through an opaque bar. */

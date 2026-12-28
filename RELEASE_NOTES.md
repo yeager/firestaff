@@ -39,6 +39,7 @@
 - Floor shadows in CSB Modern no longer darken the faces of coins or other thin objects.
 
 - CSB Modern softens torch shadows through grates and damaged doors.
+  Shadows move more smoothly as the torch passes the iron bars.
 - CSB Modern creatures now cast torch shadows on dungeon ceilings.
 - CSB Modern skips distant shadow casters when lighting crowded rooms
   with multiple torches.

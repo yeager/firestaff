@@ -4587,8 +4587,9 @@ overrides do not replay simulation changes.
 ## CSB Modern door shadow review
 
 Review the nine-sample torch shadows in natural encounters with
-sliding, rising and destroyed doors. Check moving shadows for visible
-steps and compare steep angles and multiple overlapping cutouts.
+sliding, rising and destroyed doors. Extend the interior G248 motion
+check to the outer edges of moving leaves, grazing angles and multiple
+overlapping cutouts.
 Measure sustained cost with volumetric lighting at high resolutions.
 
 ## CSB Modern door edge review
