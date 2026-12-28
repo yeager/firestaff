@@ -3521,7 +3521,7 @@ static void check_f31_english_scroll(M11_GameViewState *view)
     CSB_V1_BootProfile *bp = view->csbBootProfile;
     CSB_V1_DungeonData *d;
     CSB_V1_Champion *champ;
-    M11_GameViewState saved;
+    M11_GameViewState *saved;
     unsigned short old;
     unsigned char frame[320 * 200], art[144 * 73];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
@@ -3552,7 +3552,12 @@ static void check_f31_english_scroll(M11_GameViewState *view)
           receipt.valid && receipt.width == 144 && receipt.height == 73,
           "F31E original C023 scroll panel");
     if (!receipt.valid || receipt.width != 144 || receipt.height != 73) return;
-    saved = *view;
+    /* A full view includes the frozen raster pages. Keep the test snapshot
+     * off the stack while the source renderer allocates its own workspace. */
+    saved = malloc(sizeof(*saved));
+    CHECK(saved != NULL, "F31 view snapshot allocation");
+    if (!saved) return;
+    *saved = *view;
     champ = &bp->runtime.party_state.Champions[0];
     old = champ->Slots[CHAMPION_SLOT_ACTION_HAND];
     champ->Slots[CHAMPION_SLOT_ACTION_HAND] = (uint16_t)(0x1c00u | n);
@@ -3592,7 +3597,8 @@ static void check_f31_english_scroll(M11_GameViewState *view)
                        wrong, tested, text);
     CHECK(tested > 100 && !wrong, "F31E F0341 draws source C023 and centered native scroll text");
     champ->Slots[CHAMPION_SLOT_ACTION_HAND] = old;
-    *view = saved;
+    *view = *saved;
+    free(saved);
 }
 
 
@@ -3601,7 +3607,7 @@ static void check_f31_chest_pixels(M11_GameViewState *view, int saved_session)
     CSB_V1_BootProfile *bp = view->csbBootProfile;
     CSB_V1_DungeonData *d;
     CSB_V1_Champion *champ;
-    M11_GameViewState saved;
+    M11_GameViewState *saved;
     CSB_V1_FmtownsItemDecodeReceipt receipt;
     unsigned short slots[8], chest = THING_NONE, old;
     unsigned char frame[320 * 200], panel[144 * 73], atlas[256 * 32];
@@ -3641,7 +3647,12 @@ static void check_f31_chest_pixels(M11_GameViewState *view, int saved_session)
         sizeof(atlas), &receipt) && receipt.valid && receipt.width >= 256 &&
         receipt.height >= 32, "F31 original chest icon atlas");
     if (!receipt.valid || receipt.width < 256 || receipt.height < 32) return;
-    saved = *view;
+    /* A full view includes the frozen raster pages. Keep the test snapshot
+     * off the stack while the source renderer allocates its own workspace. */
+    saved = malloc(sizeof(*saved));
+    CHECK(saved != NULL, "F31 view snapshot allocation");
+    if (!saved) return;
+    *saved = *view;
     champ = &bp->runtime.party_state.Champions[0];
     old = champ->Slots[CHAMPION_SLOT_ACTION_HAND];
     champ->Slots[CHAMPION_SLOT_ACTION_HAND] = chest;
@@ -3681,7 +3692,8 @@ static void check_f31_chest_pixels(M11_GameViewState *view, int saved_session)
     CHECK(checked > 1000 && icon_checked == 256 && !wrong,
           "F31 F0333 draws original C025 and opaque C537 chest icons");
     champ->Slots[CHAMPION_SLOT_ACTION_HAND] = old;
-    *view = saved;
+    *view = *saved;
+    free(saved);
 }
 /* Independent C696 C101/C503 record reader for the F0339 oracle. */
 static int f31_panel_child_zone(const CSB_V1_BootProfile *bp, unsigned zone,
@@ -3735,7 +3747,7 @@ static int f31_eye_zone(const CSB_V1_BootProfile *bp, int w, int h,
 static void check_f31_english_statistics(M11_GameViewState *view)
 {
     CSB_V1_BootProfile *bp = view ? view->csbBootProfile : NULL;
-    M11_GameViewState saved;
+    M11_GameViewState *saved;
     CSB_V1_Champion *champ;
     unsigned short old_current, old_maximum;
     unsigned char frame[320 * 200];
@@ -3749,7 +3761,12 @@ static void check_f31_english_statistics(M11_GameViewState *view)
           "F31E F0351 resolves C557/C559 from original C696");
     if (!f31_panel_child_zone(bp, 557u, 1, 1, &sx, &sy) ||
         !f31_panel_child_zone(bp, 559u, 1, 1, &tx, &ty)) return;
-    saved = *view;
+    /* A full view includes the frozen raster pages. Keep the test snapshot
+     * off the stack while the source renderer allocates its own workspace. */
+    saved = malloc(sizeof(*saved));
+    CHECK(saved != NULL, "F31 view snapshot allocation");
+    if (!saved) return;
+    *saved = *view;
     champ = &bp->runtime.party_state.Champions[0];
     old_current = champ->Statistics[0][CSB_V1_STAT_CUR];
     old_maximum = champ->Statistics[0][CSB_V1_STAT_MAX];
@@ -3791,7 +3808,8 @@ static void check_f31_english_statistics(M11_GameViewState *view)
           "F31E/J F0351 paints native ASCII labels and colored statistics");
     champ->Statistics[0][CSB_V1_STAT_CUR] = old_current;
     champ->Statistics[0][CSB_V1_STAT_MAX] = old_maximum;
-    *view = saved;
+    *view = *saved;
+    free(saved);
 }
 
 /* F0304/F0351/F0353 share G2016, indexed by champion and base skill. */
@@ -3801,7 +3819,7 @@ static void check_f31_recent_skill_highlight(M11_GameViewState *view)
     CSB_V1_F31InventorySlotRectangle face[2];
     CSB_V1_Champion champion;
     uint8_t flags[CSB_V1_MAX_CHAMPIONS][4];
-    M11_GameViewState saved;
+    M11_GameViewState *saved;
     unsigned char frame[320 * 200];
     int sx, sy, vx, vy;
     if (!bp || bp->variant_id != CSB_V1_VARIANT_FMTOWNS_EN ||
@@ -3809,7 +3827,12 @@ static void check_f31_recent_skill_highlight(M11_GameViewState *view)
         !f31_panel_child_zone(bp, 557u, 1, 1, &sx, &sy) ||
         !csb_v1_media720_f0635_f31_face_rectangles(
             bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size, 0, face)) return;
-    saved = *view;
+    /* A full view includes the frozen raster pages. Keep the test snapshot
+     * off the stack while the source renderer allocates its own workspace. */
+    saved = malloc(sizeof(*saved));
+    CHECK(saved != NULL, "F31 view snapshot allocation");
+    if (!saved) return;
+    *saved = *view;
     champion = bp->runtime.party_state.Champions[0];
     memcpy(flags, bp->runtime.skill_recently_upgraded, sizeof(flags));
     CSB_V1_Champion *c = &bp->runtime.party_state.Champions[0];
@@ -3861,13 +3884,14 @@ static void check_f31_recent_skill_highlight(M11_GameViewState *view)
     }
     bp->runtime.party_state.Champions[0] = champion;
     memcpy(bp->runtime.skill_recently_upgraded, flags, sizeof(flags));
-    *view = saved;
+    *view = *saved;
+    free(saved);
 }
 
 static void check_f31_object_surfaces(M11_GameViewState *view)
 {
     CSB_V1_BootProfile *bp = view ? view->csbBootProfile : NULL;
-    M11_GameViewState saved;
+    M11_GameViewState *saved;
     CSB_V1_FmtownsItemDecodeReceipt receipt = {0};
     DM1_V1_ObjectIconSourceZonePc34 zone;
     unsigned char panel[144*73], circle[26*26], atlas[256*32], frame[320*200];
@@ -3902,7 +3926,12 @@ static void check_f31_object_surfaces(M11_GameViewState *view)
               receipt.width == 256 && receipt.height == 32,
           "F31 F0332 resolves original object atlas");
     if (!receipt.valid || receipt.width != 256 || receipt.height != 32) return;
-    saved = *view;
+    /* A full view includes the frozen raster pages. Keep the test snapshot
+     * off the stack while the source renderer allocates its own workspace. */
+    saved = malloc(sizeof(*saved));
+    CHECK(saved != NULL, "F31 view snapshot allocation");
+    if (!saved) return;
+    *saved = *view;
     view->inventoryPanelActive = 1;
     view->candidateMirrorPanelActive = view->dm1PressingMouth = 0;
     view->v1FoodWaterPanelActive = view->v1ObjectDescriptionPanelActive = 0;
@@ -3936,7 +3965,8 @@ static void check_f31_object_surfaces(M11_GameViewState *view)
     }
     CHECK(checked > 100 && !wrong,
           "F31 F0342 presents native C020/C029/C505 without a text font");
-    *view = saved;
+    *view = *saved;
+    free(saved);
 }
 
 static void check_f31_object_panel_indicator(M11_GameViewState *view)
@@ -3944,7 +3974,7 @@ static void check_f31_object_panel_indicator(M11_GameViewState *view)
     CSB_V1_BootProfile *bp = view->csbBootProfile;
     CSB_V1_DungeonData *d;
     CSB_V1_Champion *champ;
-    M11_GameViewState saved;
+    M11_GameViewState *saved;
     uint16_t old, chest;
     unsigned char frame[320*200], art[1024];
     int vx, vy;
@@ -3954,7 +3984,12 @@ static void check_f31_object_panel_indicator(M11_GameViewState *view)
         !d->thing_type_counts[THING_TYPE_CONTAINER]) return;
     chest = (uint16_t)(THING_TYPE_CONTAINER << 10);
     champ = &bp->runtime.party_state.Champions[0];
-    saved = *view;
+    /* A full view includes the frozen raster pages. Keep the test snapshot
+     * off the stack while the source renderer allocates its own workspace. */
+    saved = malloc(sizeof(*saved));
+    CHECK(saved != NULL, "F31 view snapshot allocation");
+    if (!saved) return;
+    *saved = *view;
     old = champ->Slots[CHAMPION_SLOT_ACTION_HAND];
     champ->Slots[CHAMPION_SLOT_ACTION_HAND] = chest;
     view->inventoryPanelActive = 1;
@@ -4022,7 +4057,8 @@ static void check_f31_object_panel_indicator(M11_GameViewState *view)
         }
     }
     champ->Slots[CHAMPION_SLOT_ACTION_HAND] = old;
-    *view = saved;
+    *view = *saved;
+    free(saved);
 }
 
 /* PANEL.C F0352/F0353: C203/C202 are opaque 16x16 icon atlas
@@ -4032,7 +4068,7 @@ static void check_f31_eye_button(M11_GameViewState *view)
     CSB_V1_BootProfile *bp = view->csbBootProfile;
     CSB_V1_F31InventorySlotRectangle face[2];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
-    M11_GameViewState saved;
+    M11_GameViewState *saved;
     unsigned char frame[320*200], atlas[256*32], panel[224*136];
     int vx, vy;
     if (!bp || !csb_v1_media720_f0635_f31_face_rectangles(
@@ -4052,7 +4088,10 @@ static void check_f31_eye_button(M11_GameViewState *view)
         receipt.valid && receipt.width == 224 && receipt.height == 136,
         "F31 original C017 inventory");
     if (!receipt.valid || receipt.width != 224 || receipt.height != 136) return;
-    saved = *view;
+    saved = malloc(sizeof(*saved));
+    CHECK(saved != NULL, "F31 view snapshot allocation");
+    if (!saved) return;
+    *saved = *view;
     view->inventoryPanelActive = 1;
     view->dm1InventoryChampionOrdinal = 1;
     view->candidateMirrorPanelActive = view->dm1PressingMouth = 0;
@@ -4074,7 +4113,8 @@ static void check_f31_eye_button(M11_GameViewState *view)
         if (wrong) fprintf(stderr, "F31 C546 eye=%d wrong=%d\n", eye, wrong);
         CHECK(!wrong, "F31 C546 presents opaque C202/C203 source pixels");
     }
-    *view = saved;
+    *view = *saved;
+    free(saved);
 }
 
 /* PANEL.C F0337 scans action before ready, then sorts only four

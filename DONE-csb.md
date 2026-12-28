@@ -16422,3 +16422,13 @@ bilinear normal reconstruction measured 8.171 on software GL and failed
 the new 7.5 bound. A Tsugaru pose comparison showed the wall joint
 locations remain recognizable. Natural motion and other wall sets still
 need visual review.
+
+## CSB handoff test stack usage
+
+Six large view snapshots in the F31 handoff test now use heap storage.
+The registered English test completes on the default 8 MiB stack instead
+of crashing in the source renderer. It still reports 29 assertions.
+Their sorted messages match a selectively reconstructed origin/main
+baseline run with a larger stack. The reconstruction used current
+focused libraries for unrelated objects, so a pristine full-build
+comparison remains open. The scoped English and Japanese spell checks pass.
