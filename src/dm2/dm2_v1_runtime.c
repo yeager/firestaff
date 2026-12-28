@@ -36397,6 +36397,33 @@ static int dm2_runtime_interface_plain_floor(
     return 1;
 }
 
+#ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+static DM2_V1_SoundQueueReceipt dm2_test_interface_sound;
+static DM2_V1_SoundQueueState dm2_test_interface_sound_before;
+static DM2_V1_SoundSsoundEntry dm2_test_interface_entries[2];
+int dm2_v1_runtime_test_interface_sound_seed(void)
+{
+    DM2_V1_SoundQueueState *queue = &g_dm2_runtime.sound_queue;
+    /* A private sample binding makes the source class selection observable
+     * even when this retail session has not loaded the interface sound. */
+    dm2_test_interface_sound_before = *queue;
+    dm2_test_interface_entries[0] = (DM2_V1_SoundSsoundEntry){42, 0x0a, 0, (int8_t)0x88, -1};
+    dm2_test_interface_entries[1] = (DM2_V1_SoundSsoundEntry){43, 0x0a, (int8_t)0xfe, (int8_t)0x88, -1};
+    if (!dm2_v1_sound_queue_bind_entries(queue, dm2_test_interface_entries, 2, 2)) return 0;
+    queue->ssound_count = 2;
+    queue->positional_count = 0;
+    return 1;
+}
+int dm2_v1_runtime_test_interface_sound(int *sample, int *priority, int *volume)
+{
+    if (sample) *sample = dm2_test_interface_sound.sample_id;
+    if (priority) *priority = dm2_test_interface_sound.priority;
+    if (volume) *volume = dm2_test_interface_sound.volume;
+    g_dm2_runtime.sound_queue = dm2_test_interface_sound_before;
+    return dm2_test_interface_sound.queued_positional;
+}
+#endif
+
 static int dm2_runtime_hand_load_interface(void *ctx)
 {
     DM2_V1_RuntimeState *rt = ctx;
@@ -36501,9 +36528,14 @@ static int dm2_runtime_hand_load_interface(void *ctx)
         env.party_y = (int16_t)ty;
         env.gametick = (int32_t)rt->tick_count;
         memset(&sound, 0, sizeof(sound));
-        (void)dm2_v1_sound_queue_noise_gen2(&rt->sound_queue, 0x0a, selector,
-            (int8_t)0x88, (int8_t)0xfe, (int16_t)tx, (int16_t)ty,
+        /* SKWINDOS/dm2byf.cpp:2471 passes the selector as the alternate
+         * third class, with 0x88 as the fixed second class. */
+        (void)dm2_v1_sound_queue_noise_gen2(&rt->sound_queue, 0x0a, (int8_t)0x88,
+            (int8_t)0xfe, (int8_t)selector, (int16_t)tx, (int16_t)ty,
             1, 0x8c, 0x80, &env, &sound);
+#ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+        dm2_test_interface_sound = sound;
+#endif
     }
     return 1;
 }

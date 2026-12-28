@@ -5332,3 +5332,12 @@ containing only interface markers or inert records, following SKWINDOS `dm2bya.c
 `dm2bye.cpp` R_3D93B. A seeded original-media DOS test verifies the map
 change and retained facing. Other actuator-bearing squares, resumed mutable-map
 ownership and natural command discovery remain unverified.
+
+## Interface transition sound selection
+
+The DOS interface transition now passes the fixed 0x88 sound class and the
+record selector in the order used by SKWINDOS/dm2byf.cpp:2471 and
+SKW_QUEUE_NOISE_GEN2. The original-media New Game test verifies the movement
+with a private two-entry sound binding and checks the selected sample, priority
+and volume. Cross-map and rejected-actuator cases also pass. The binding is
+synthetic and does not establish audible playback or retail sample availability.

@@ -10,6 +10,8 @@
 extern void dm2_v1_runtime_test_hand_skill_exp(int, int);
 extern int dm2_v1_runtime_test_interface_fixture(int);
 extern int dm2_v1_runtime_test_interface_window(int);
+extern int dm2_v1_runtime_test_interface_sound(int *, int *, int *);
+extern int dm2_v1_runtime_test_interface_sound_seed(void);
 extern int dm2_v1_runtime_test_clear_hand_cooldown(int, int);
 extern int dm2_v1_runtime_test_hand_menu_slot(int, int, int);
 
@@ -121,8 +123,14 @@ int main(int argc, char **argv)
     y = dm2_v1_runtime_get_party_y();
     REQUIRE(dm2_v1_runtime_test_interface_fixture(1));
     REQUIRE(dm2_v1_runtime_test_clear_hand_cooldown(0, 0));
+    REQUIRE(dm2_v1_runtime_test_interface_sound_seed());
     REQUIRE(dm2_v1_runtime_proceed_hand_command(menu, &receipt));
     REQUIRE(receipt.interface_loaded && !receipt.fail_closed);
+    {
+        int sample, priority, volume;
+        REQUIRE(dm2_v1_runtime_test_interface_sound(&sample, &priority, &volume));
+        REQUIRE(sample == 42 && priority == 0x8c && volume == 0x80);
+    }
     REQUIRE(dm2_v1_runtime_get_party_x() != x || dm2_v1_runtime_get_party_y() != y);
     puts("PASS: retail interface menu, no-match and same-map text match");
     ok = 1;
