@@ -14,7 +14,7 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned d,bool jp)
  if(jp && (uint8_t)(sp+d)==0xe0u &&
     sw(b,sp,d+1,0xcc9du) && sw(b,sp,d+3,0x4577u)) {
   return sw(b,sp,d+5,0x4621u) && eq(b,st(sp,d+7),0x6a) &&
-   sw(b,sp,d+8,0xdc4au) && sw(b,sp,d+10,0x4577u) &&
+   (sw(b,sp,d+8,0xdc4au) || sw(b,sp,d+8,0xdc86u)) && sw(b,sp,d+10,0x4577u) &&
    sw(b,sp,d+12,0xd91du) && sw(b,sp,d+14,0x4621u) &&
    eq(b,st(sp,d+16),0x6e) && sw(b,sp,d+17,0xc2d9u) &&
    sw(b,sp,d+19,0xc14du) && sw(b,sp,d+21,0x4577u) &&

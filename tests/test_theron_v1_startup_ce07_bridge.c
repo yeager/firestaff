@@ -3482,6 +3482,34 @@ static void check_us_second_clip(const uint8_t *raw,size_t len,const char *md5,
     assert(cpu.pc==0x4b36 && cpu.sp==0xe4 && ram[1]==0 && ram[2]==0);
 }
 
+/* $CE70 consumes $457D, then the next reverse copy returns to $CCBD. */
+static void check_us_ce70_restore(const TheronV1SceneColdMappedBus *original)
+{
+    uint8_t ram[8192]={0};
+    TheronV1SceneColdMappedBus bus=*original;
+    bus.storage.main_ram=ram;
+    bus.mpr[0]=0xff; bus.mpr[1]=0xf8; bus.mpr[2]=0x68;
+    bus.mpr[3]=0x71; bus.mpr[4]=0x72; bus.mpr[5]=0x70;
+    bus.mpr[6]=0x6a; bus.mpr[7]=0;
+    static const uint8_t frame[]={0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,
+        0x46,0x69,0x07,0x42,0x3f,0x40};
+    memcpy(ram+0x1f3,frame,sizeof frame);
+    uint8_t value=0;
+    assert(lus_c12c_read(&bus,0xce70,&value) && value==0x60);
+    assert(lus_c12c_bytes(&bus,0x21f3,frame,sizeof frame));
+    TheronV1ColdCpu cpu={.pc=0x457e,.sp=0xf4,.p=2};
+    unsigned cycles=0;
+    ram[0x1f5]^=1;
+    assert(!theron_v1_startup_low_us_ce6f_restore_step(&bus,&cpu,&cycles));
+    ram[0x1f5]^=1;
+    ram[0xd6]=4; ram[0x303]=2;
+    unsigned steps=0;
+    while(cpu.pc!=0xccbd && steps++<30)
+        assert(theron_v1_startup_low_us_ce6f_restore_step(&bus,&cpu,&cycles) && cycles);
+    assert(cpu.pc==0xccbd && cpu.sp==0xf6 && steps<30);
+    assert(lus_c12c_bytes(&bus,0x21f7,frame+4,sizeof frame-4));
+}
+
 /* Exercise the second JP scene setup using the original code and stack. */
 static void check_jp_scene_second(const TheronV1SceneColdMappedBus *original)
 {
@@ -3523,6 +3551,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
     uint8_t mpr[]={0xff,0xf8,0x68,0x74,0x73,0x70,0x6a,0};
     assert(theron_v1_scene_cold_bus_bind(&host.bus,&storage,mpr,false));
     if(!jp && !poison_tii) check_us_second_clip(raw,(size_t)len,md5,&host.bus);
+    if(!jp && !poison_tii) check_us_ce70_restore(&host.bus);
     if(jp && !poison_tii) check_jp_scene_second(&host.bus);
     host.bus.storage.read_other=test_read_io;
     host.bus.storage.write_other=test_write_io;

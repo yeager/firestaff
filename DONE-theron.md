@@ -1,5 +1,12 @@
 ## 2026-12-28 — verify Modern input and regional continuations
 
+## 2026-12-28 — verify regional scene initialization
+
+The JP shifted pose builder and the US attribute and sprite continuations
+pass focused source-backed tests and native debug checks. Strict original-media
+replay remains partial at JP $C2A9 (frame 3385) and US $DC3E (frame 3149),
+with zero position changes. Interactive dungeon parity remains open.
+
 ## 2026-12-28 — verify regional scan and sprite return frames
 
 JP nested sprite dispatch and US direct bitmap helper stack handling pass

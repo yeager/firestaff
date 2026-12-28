@@ -119,6 +119,7 @@
 #include "theron_v1_startup_low_us_bb4b.h"
 #include "theron_v1_startup_low_us_c12c.h"
 #include "theron_v1_startup_low_us_c12c_restore.h"
+#include "theron_v1_startup_low_us_ce6f_restore.h"
 #include "theron_v1_startup_low_us_c653.h"
 #include "theron_v1_startup_low_us_4b23.h"
 #include "theron_v1_startup_low_us_4b2f.h"
@@ -3045,7 +3046,7 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
                 h->bus.mpr[6]==0x6au) {
                 b->startup_low_jp_restore=false; b->startup_phase=START_IDLE;
             } else if (b->startup_low_us_restore &&
-                (c.core.pc==0xcac4u || c.core.pc==0xcac9u || c.core.pc==0xda3au || c.core.pc==0xda47u || c.core.pc==0xd9d4u ||
+                (c.core.pc==0xc65bu || c.core.pc==0xcac4u || c.core.pc==0xcac9u || c.core.pc==0xda3au || c.core.pc==0xda47u || c.core.pc==0xd9d4u ||
                  c.core.pc==0xdb1au || c.core.pc==0xdb3du || c.core.pc==0xdb44u || c.core.pc==0xdb98u || c.core.pc==0xdbbbu || c.core.pc==0xdbd8u) && h->bus.mpr[6]==0x6au) {
                 b->startup_low_us_restore=false; b->startup_low_us_resume=true;
                 b->startup_phase=START_IDLE;
@@ -5098,6 +5099,73 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
                 return THERON_BOOT_BRIDGE_STEP;
             }
+        }
+        /* The final US far epilogue restores the $69 scene bank and
+         * returns to $4208 with only the $403F caller remaining. */
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            !b->startup_far_source.jp && !b->startup_scene_active &&
+            !b->borrowed_game_irq && !t->service_wait && !t->pending_master &&
+            h->cpu.pc==0x4628u && h->cpu.sp==0xfau &&
+            h->bus.mpr[0]==0xff && h->bus.mpr[1]==0xf8 &&
+            h->bus.mpr[2]==0x68 && h->bus.mpr[5]==0x70 &&
+            h->bus.mpr[6]==0x6a && h->bus.mpr[7]==0 &&
+            lus_c12c_bytes(&h->bus,0x21fbu,(const uint8_t[]){0x69,0x07,0x42,0x3f,0x40},5) &&
+            lus_c12c_bytes(&h->bus,0x4628u,(const uint8_t[]){0x85,0xd8,0x68,0x53,0x40,0xa5,0xd8,0x60},8)) {
+            b->startup_saved_mpr6=0x69u;
+            b->startup_low_us_resume=true;
+            b->startup_phase=START_RESTORE;
+            TheronV1BootBridgeResult q;
+            if (!step_startup_scene(b,&q)) return boundary(b,0);
+            return q;
+        }
+        /* $4B88's bitmap returns directly to the far epilogue.
+         * Claim this frame before the generic low-US renderer dispatch. */
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            !b->startup_far_source.jp && !b->startup_scene_active &&
+            !b->borrowed_game_irq && !t->service_wait && !t->pending_master &&
+            h->cpu.pc==0x4628u && h->cpu.sp==0xe7u &&
+            h->bus.mpr[6]==0x69u && lub_word(&h->bus,0x21e6u,0x4627u) &&
+            lub_word(&h->bus,0x21e9u,0xc65au) &&
+            lub_word(&h->bus,0x21ebu,0xc6c0u) &&
+            lub_word(&h->bus,0x21edu,0xdbbfu)) {
+            b->startup_low_us_resume=false;
+            b->startup_low_us_restore=true;
+            b->startup_phase=START_RESTORE;
+            TheronV1BootBridgeResult q;
+            if (!step_startup_scene(b,&q)) return boundary(b,0);
+            return q;
+        }
+        /* $CE70 consumes the synthetic $457D return after the $CE6D
+         * subcall. The $CCBC caller remains for the next reverse copy. */
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            !b->startup_far_source.jp && !b->startup_scene_active &&
+            !b->borrowed_game_irq && !t->service_wait && !t->pending_master &&
+            h->cpu.pc==0xce70u && h->cpu.sp==0xf2u && !(h->cpu.p&0x28u) &&
+            h->bus.mpr[0]==0xff && h->bus.mpr[1]==0xf8 && h->bus.mpr[2]==0x68 &&
+            h->bus.mpr[5]==0x70 && h->bus.mpr[6]==0x6a && h->bus.mpr[7]==0 &&
+            lus_c12c_bytes(&h->bus,0x21f3u,(const uint8_t[]){
+                0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40},13) &&
+            lus_c12c_bytes(&h->bus,0xce70u,(const uint8_t[]){0x60},1)) {
+            h->cpu.sp+=2u; h->cpu.pc=0x457eu;
+            b->remaining=(uint64_t)7u*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* $DBC6 consumes $457D and resumes the $CE6F outer trampoline. */
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            !b->startup_far_source.jp && !b->startup_scene_active &&
+            !b->borrowed_game_irq && !t->service_wait && !t->pending_master &&
+            (h->cpu.sp==0xf0u || h->cpu.sp==0xf4u) &&
+            h->cpu.pc>=0x457eu && h->cpu.pc<=0x45a4u &&
+            ((h->cpu.sp==0xf0u && lub_word(&h->bus,0x21f1u,0xce6fu) &&
+              lub_word(&h->bus,0x21f3u,0x457du)) ||
+             (h->cpu.sp==0xf4u && lub_word(&h->bus,0x21f5u,0xccbcu) &&
+              lub_word(&h->bus,0x21f7u,0x457du)))) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (!theron_v1_startup_low_us_ce6f_restore_step(&h->bus,&h->cpu,&cycles) ||
+                !cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
         }
         /* The low-US $C12C call has its own live $C652/$C6C0
          * frame. Claim it before the generic reference-exit helper. */

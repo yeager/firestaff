@@ -80,7 +80,7 @@ static bool run_scan(const char *path)
  CHECK(raw && ram && cd && fread(raw,1,(size_t)len,f)==(size_t)len);
  fclose(f); f=NULL;
  CHECK(theron_v1_track02_raw_bytes_match_md5(raw,(size_t)len,THERON_TRACK02_MD5_JP_BIN));
- for(unsigned i=0;i<5u*8192u;i++) {
+ for(unsigned i=0;i<8u*8192u;i++) {
   size_t off=0x81800u+i,physical=(off/2048u)*2352u+16u+off%2048u;
   CHECK(physical<(size_t)len); cd[i]=raw[physical];
  }
@@ -110,6 +110,19 @@ static bool run_scan(const char *path)
   CHECK(stepped && cycles);
  }
  CHECK(cpu.pc==0xdc2c && cpu.sp==0xe9);
+ CHECK(theron_v1_scene_cold_bus_write(&bus,0x20bb,1));
+ cpu=(TheronV1ColdCpu){.pc=0xdc5d,.sp=0xe9};
+ for(unsigned i=0;cpu.pc!=0xdc68 && i<1000;i++) {
+  bool stepped=(cpu.pc>=0x5b60 && cpu.pc<=0x5b96) ?
+    theron_v1_startup_5b60_step(&bus,&cpu,&cycles,true) :
+    theron_v1_startup_5be4_pose_owns(&bus,&cpu,true) ?
+    theron_v1_startup_5be4_step(&bus,&cpu,&cycles,true) :
+    theron_v1_startup_5be4_pose_child_owns(&bus,&cpu,true) ?
+    theron_v1_startup_5be4_pose_child_step(&bus,&cpu,&cycles,true) :
+    theron_v1_native_pose_draw_step(&bus,&cpu,true,&far,&cycles);
+  CHECK(stepped && cycles);
+ }
+ CHECK(cpu.pc==0xdc68 && cpu.sp==0xe9);
  cpu=(TheronV1ColdCpu){.pc=0xdc46,.sp=0xe9};
  CHECK(theron_v1_native_pose_draw_step(&bus,&cpu,true,&far,&cycles));
  CHECK(cpu.pc==0x45dd && cpu.sp==0xe7);
@@ -127,6 +140,42 @@ static bool run_scan(const char *path)
   CHECK(stepped && cycles);
  }
  CHECK(!nested.phase && cpu.pc==0xdc4b && bus.mpr[6]==0x6a && cpu.sp==0xe9);
+ /* $D156 also occurs with the pose initializer below the far frame. */
+ CHECK(theron_v1_scene_cold_bus_set_mpr(&bus,6,0x6e));
+ CHECK(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x74));
+ static const uint8_t postwait[]={0x21,0x46,0x6e,0x1e,0xc5,0x00,0x4d,0xc1,
+  0x77,0x45,0x21,0x46,0x69,0x89,0x5d,0x09,0x42,0x3f,0x40};
+ for(unsigned i=0;i<sizeof postwait;i++) ram[0x1ed+i]=postwait[i];
+ /* The $C51F TII uses the consumed far frame as register scratch. */
+ ram[0x1ef]=0x00; ram[0x1f0]=0x4d; ram[0x1f1]=0xc1;
+ cpu=(TheronV1ColdCpu){.pc=0xc526,.sp=0xf1,.p=0x13};
+ ram[0x1f2]^=1;
+ CHECK(!theron_v1_native_game_command_postwait_return_step(&bus,&cpu,&cycles));
+ ram[0x1f2]^=1;
+ CHECK(theron_v1_native_game_command_postwait_return_step(&bus,&cpu,&cycles));
+ CHECK(cpu.pc==0xc529 && cpu.sp==0xf1);
+ for(unsigned i=0;i<sizeof postwait;i++) ram[0x1ed+i]=postwait[i];
+
+ far=(TheronV1NativePoseFar){.phase=2,.caller=0xc51a,.entry_sp=0xef,.saved_mpr6=0x6e};
+ cpu=(TheronV1ColdCpu){.pc=0xd156,.sp=0xec,.p=0x12,.x=0xff};
+ ram[0x1f3]^=1;
+ CHECK(!theron_v1_native_pose_target_step(&bus,&cpu,true,&far,&cycles));
+ ram[0x1f3]^=1;
+ for(unsigned i=0;cpu.pc!=0x4578 && i<1000;i++) {
+  if(cpu.pc==0xd15e) {
+   uint8_t a,b;
+   CHECK(theron_v1_scene_cold_bus_read(&bus,0x208a,&a) &&
+    theron_v1_scene_cold_bus_read(&bus,0x208b,&b) &&
+    theron_v1_scene_cold_bus_write(&bus,0x20b6,a) &&
+    theron_v1_scene_cold_bus_write(&bus,0x20b7,b));
+   cpu.pc+=7; continue;
+  }
+  bool stepped=(cpu.pc>=0x453a && cpu.pc<=0x4577) ?
+   theron_v1_native_game_command_helper_step(&bus,&cpu,true,&cycles) :
+   theron_v1_native_pose_target_step(&bus,&cpu,true,&far,&cycles);
+  CHECK(stepped && cycles);
+ }
+ CHECK(cpu.pc==0x4578 && cpu.sp==0xec);
  ok=true;
 done:
  if(f) fclose(f);
