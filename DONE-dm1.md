@@ -8,6 +8,12 @@ scales with simulated headroom. CPU and GL side bands now preserve
 linear highlights on the map 0 test. Physical display validation
 remains open.
 
+## PC34 Hall full-screen RGB
+
+All three [controlled Hall views](docs/parity/DM1_PC34_DOSBOX_HALL.md)
+matched the original DOSBox-X RGB captures across all 64,000 pixels
+each. The Original regression checks the corridor, wall and door.
+
 ## PC34 Dragon profiles from the west
 
 The [map 13 profile checks](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#dragon-profiles-from-the-west)

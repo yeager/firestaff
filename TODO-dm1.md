@@ -5,6 +5,12 @@ Direct3D and Metal displays, including moves between monitors. Measure
 4K frame time and memory including the two SDL textures before raising
 the 2848×800 HDR side limit.
 
+## PC34 Hall input replay
+
+Compare a synchronized original input sequence with Firestaff from
+startup through the three [Hall poses](docs/parity/DM1_PC34_DOSBOX_HALL.md).
+The full-screen RGB checks place the camera directly.
+
 ## PC34 Lord Chaos
 
 Follow a natural turn into a cast through the encounter on map 12.
