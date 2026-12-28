@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern adds the sculpted Hellion and Feral pendants.
 - CSB Modern adds the sculpted Moonstone.
 - CSB Modern adds the sculpted Mirror of Dawn.
 - CSB Modern adds the sculpted coiled Rope.

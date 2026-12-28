@@ -138,7 +138,7 @@ enum {
     FIXED_ROCK, FIXED_STICK, FIXED_FLAMITT, FIXED_MACE, FIXED_VORPAL,
     FIXED_SERPENT_STAFF, FIXED_SCEPTRE, FIXED_DRAGON_SPIT, FIXED_HORN, FIXED_WAND,
     FIXED_RING, FIXED_COMPLETE_STAFF, FIXED_MAGNIFIER, FIXED_LOCK_PICKS, FIXED_CHOKER,
-    FIXED_RABBIT_FOOT, FIXED_ROPE, FIXED_DAWN_MIRROR, FIXED_MOONSTONE,
+    FIXED_RABBIT_FOOT, FIXED_ROPE, FIXED_DAWN_MIRROR, FIXED_MOONSTONE, FIXED_PENDANT,
     FIXED_ITEM_COUNT, FIRST_FIXED_ITEM = 10,
     CSB_WEAPON_MODELS = FIRST_FIXED_ITEM + FIXED_ITEM_COUNT
 };
@@ -1688,6 +1688,7 @@ static int fixed_item_kind(int type, int subtype, int graphic)
     if (type == 10 && subtype == 45 && graphic == 571) return FIXED_ROPE;
     if (type == 10 && subtype == 44 && graphic == 563) return FIXED_DAWN_MIRROR;
     if (type == 10 && subtype == 39 && graphic == 557) return FIXED_MOONSTONE;
+    if (type == 10 && (subtype == 40 || subtype == 41) && graphic == 558) return FIXED_PENDANT;
     if (type != 5) return -1;
     if (subtype == 30 && graphic == 546) return FIXED_ROCK;
     if (subtype == 33 && graphic == 549) return FIXED_STICK;
@@ -1715,7 +1716,7 @@ static int prepare_fixed_item(CSB_V22_GLViewportState *state, int kind, int flyi
         csb_v22_wand_build, csb_v22_ring_build, csb_v22_complete_staff_build,
         csb_v22_magnifier_build, csb_v22_lock_picks_build, csb_v22_choker_build,
         csb_v22_rabbit_foot_build, csb_v22_rope_build, csb_v22_dawn_mirror_build,
-        csb_v22_moonstone_build
+        csb_v22_moonstone_build, csb_v22_pendant_build
     };
     static int (*const textures[])(const uint8_t [16][3], uint8_t *, uint8_t *, size_t) = {
         csb_v22_stone_club_textures, csb_v22_wood_club_textures,
@@ -1724,7 +1725,7 @@ static int prepare_fixed_item(CSB_V22_GLViewportState *state, int kind, int flyi
         csb_v22_horn_textures, csb_v22_wand_textures, csb_v22_ring_textures,
         csb_v22_complete_staff_textures, csb_v22_magnifier_textures, csb_v22_lock_picks_textures,
         csb_v22_choker_textures, csb_v22_rabbit_foot_textures, csb_v22_rope_textures,
-        csb_v22_dawn_mirror_textures, csb_v22_moonstone_textures
+        csb_v22_dawn_mirror_textures, csb_v22_moonstone_textures, csb_v22_pendant_textures
     };
     static const uint32_t shapes[] = {
         UINT32_C(0x524f434b), UINT32_C(0x5354494b), UINT32_C(0x464c414d),
@@ -1732,9 +1733,9 @@ static int prepare_fixed_item(CSB_V22_GLViewportState *state, int kind, int flyi
         UINT32_C(0x4c594620), UINT32_C(0x44535054), UINT32_C(0x484f524e),
         UINT32_C(0x57414e44), UINT32_C(0x52494e46), UINT32_C(0x43535446), UINT32_C(0x4d41474e),
         UINT32_C(0x5049434a), UINT32_C(0x43484f4a), UINT32_C(0x52414254), UINT32_C(0x524f5046),
-        UINT32_C(0x4441574e), UINT32_C(0x4d4f4f4e)
+        UINT32_C(0x4441574e), UINT32_C(0x4d4f4f4e), UINT32_C(0x50454e44)
     };
-    static const unsigned metal[] = {0, 0, 0, 6, 14, 6, 3, 3, 0, 0, 3, 2, 3, 4, 4, 4, 0, 3, 3};
+    static const unsigned metal[] = {0, 0, 0, 6, 14, 6, 3, 3, 0, 0, 3, 2, 3, 4, 4, 4, 0, 3, 3, 2};
     _Static_assert(FIXED_ITEM_COUNT == sizeof(metal)/sizeof(metal[0]) &&
                    FIXED_ITEM_COUNT == sizeof(builds)/sizeof(builds[0]) &&
                    FIXED_ITEM_COUNT == sizeof(textures)/sizeof(textures[0]) &&
@@ -3095,7 +3096,7 @@ static int prepare_scene_actors(
                     kind == FIXED_WAND || kind == FIXED_RING || kind == FIXED_COMPLETE_STAFF ||
                     kind == FIXED_MAGNIFIER || kind == FIXED_LOCK_PICKS || kind == FIXED_CHOKER ||
                     kind == FIXED_RABBIT_FOOT || kind == FIXED_ROPE || kind == FIXED_DAWN_MIRROR ||
-                    kind == FIXED_MOONSTONE) {
+                    kind == FIXED_MOONSTONE || kind == FIXED_PENDANT) {
                     if (!prepare_fixed_item(state, kind, 1, actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count])) return -1;
                     draws[count].actor_key =

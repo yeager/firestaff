@@ -4832,3 +4832,7 @@ Inspect the mirror in close views and natural throws.
 ## CSB G557 Moonstone review
 
 Inspect the stone in close views and natural throws.
+
+## CSB G558 pendant review
+
+Inspect both pendants in close views and natural throws.

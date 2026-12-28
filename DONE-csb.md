@@ -15315,3 +15315,10 @@ software GL. Depth and finish are inferred. Natural throws remain open.
 
 Five further prefixes matched Tsugaru. All 23 captured frames matched
 across 700,672 indexed pixels. The route test passed.
+
+## CSB G558 Hellion and Feral pendants
+
+GPT-6.3 Astra authored a shared Bob model from the original contour.
+Both names retain their own inventory icons. Geometry, export, original
+floor and staged flight passed on default and software GL. Depth is
+inferred. Close views and natural throws remain open.

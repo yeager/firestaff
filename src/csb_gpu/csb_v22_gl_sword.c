@@ -1268,6 +1268,36 @@ int csb_v22_moonstone_textures(const uint8_t palette[16][3], uint8_t *color,
     return blade_palette(palette, color, detail, capacity, indices, roughness);
 }
 
+/* ReDMCSB DUNGEON.C G0237:248-249 maps junk 40 and 41 to aspect 59.
+ * DUNVIEW.C G0209:1483 adds 60 to M612 for G558. F0142:1226
+ * retains this aspect in flight. M564 entry 123 is The Hellion, 124 is Pendant Feral. */
+#include "csb_v22_pendant_mesh.inc"
+
+int csb_v22_pendant_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(pendant_faces)/sizeof(pendant_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        float *triangle = vertices+i*24u;
+        sword_triangle(triangle, pendant_points[pendant_faces[i].a],
+                       pendant_points[pendant_faces[i].b],
+                       pendant_points[pendant_faces[i].c], 0);
+        /* Split each metal-mask band into two 16-texel palette strips. */
+        for (int j = 0; j < 3; ++j)
+            triangle[j*8+3] = 0.125f*pendant_faces[i].material + 0.5f*triangle[j*8+3];
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_pendant_textures(const uint8_t palette[16][3], uint8_t *color,
+                                 uint8_t *detail, size_t capacity)
+{
+    static const int indices[8] = {0,0,0,2,8,1,8,1};
+    static const uint8_t roughness[8] = {142,176,83,115,41,92,41,92};
+    return blade_palette(palette, color, detail, capacity, indices, roughness);
+}
+
 /* Bob-authored geometry follows F31 bitmap 532. The editable source and
  * deterministic export live in tools/csb_models. */
 #include "csb_v22_morningstar_mesh.inc"
