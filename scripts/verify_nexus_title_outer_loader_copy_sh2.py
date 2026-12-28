@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from verify_nexus_title_loader_copy_sh2 import CopyMachine, DM_SHA, LOW
+from verify_nexus_title_loader_copy_sh2 import CopyMachine, DM_SHA, LOW, signed
 
 LOW_SHA = "af206e44b6270d1aebb104e5e67e78930012a8f2a7e0d26514b0ac1ffe84c8cb"
 HIGH_SHA = "f61d104f5aff5715ef61fce7fe69d3759ae09be7a8e1a251672c3e0ced1bde39"
@@ -88,6 +88,98 @@ class SoundPacketMachine(LowDispatchMachine):
             super().plain(pc)
 
 
+class BootHeaderMachine(LoaderMachine):
+    def write(self, address, size, value):
+        if 0x06010000 <= address <= 0x06010000 + len(self.dm) - size:
+            offset = address - 0x06010000
+            self.dm[offset:offset+size] = (value & ((1 << (size*8))-1)).to_bytes(size, "big")
+        else:
+            super().write(address, size, value)
+
+
+class SwtchrEntryMachine(CopyMachine):
+    def __init__(self, low, high, device):
+        super().__init__(b"", low)
+        self.high, self.device, self.stack = high, device, bytearray(256)
+        self.r[15] = 0x060ff080
+        self.calls = []
+
+    def read(self, address, size):
+        if address == 0x22020004 and size == 1:
+            return self.device
+        if 0x060ff000 <= address <= 0x060ff100 - size:
+            offset = address - 0x060ff000
+            return int.from_bytes(self.stack[offset:offset+size], "big")
+        if 0x06000000 <= address <= 0x06100000 - size:
+            offset = address - 0x06000000
+            return int.from_bytes(self.high[offset:offset+size], "big")
+        return super().read(address, size)
+
+    def write(self, address, size, value):
+        if 0x060ff000 <= address <= 0x060ff100 - size:
+            offset = address - 0x060ff000
+            self.stack[offset:offset+size] = value.to_bytes(size, "big")
+        else:
+            super().write(address, size, value)
+
+    def plain(self, pc):
+        op = self.read(pc, 2)
+        if op & 0xff0f in (0x3403, 0x3407):
+            left = signed(self.r[4], 32)
+            right = signed(self.r[(op >> 4) & 15], 32)
+            self.t = left >= right if op & 15 == 3 else left > right
+        else:
+            super().plain(pc)
+
+    def entry(self, mode, service_result):
+        self.r[4] = mode
+        return self.run_entry(0x00200010, service_result)
+
+    def resume(self, mode, descriptor, service_result):
+        self.r[0] = descriptor
+        return self.run_entry(0x00200036 if mode else 0x00200048, service_result)
+
+    def run_entry(self, pc, service_result):
+        for _ in range(256):
+            if pc in (0x00200032, 0x00200044):
+                return (0x00200064, self.r[4], self.r[14], 0)
+            if pc == 0x00200058:
+                return (0x06010000, self.r[4], 0, 0)
+            op = self.read(pc, 2)
+            high = op >> 8
+            if high in (0x89, 0x8b):
+                taken = self.t if high == 0x89 else not self.t
+                pc = pc + 4 + signed(op & 255, 8)*2 if taken else pc + 2
+            elif op >> 12 == 10:
+                dest = pc + 4 + signed(op & 4095, 12)*2
+                self.plain(pc + 2)
+                pc = dest
+            elif op >> 12 == 11:
+                dest = pc + 4 + signed(op & 4095, 12)*2
+                self.pr = pc + 4
+                self.plain(pc + 2)
+                pc = dest
+            elif op & 0xf0ff == 0x400b:
+                target = self.r[(op >> 8) & 15]
+                self.pr = pc + 4
+                self.plain(pc + 2)
+                if target == 0x00203504:
+                    self.calls.append((target, *self.r[4:7]))
+                    self.r[0] = service_result
+                else:
+                    self.calls.append((target, 0, 0, 0))
+                    self.r[0] = 0
+                pc += 4
+            elif op == 0x000b:
+                dest = self.pr
+                self.plain(pc + 2)
+                pc = dest
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR entry instruction budget exceeded")
+
+
 class SystemCall(ctypes.Structure):
     _fields_ = [(name, ctypes.c_uint32) for name in ("service", "r4", "r5")] + [
         ("arguments", ctypes.c_uint)]
@@ -105,6 +197,10 @@ class LowServiceCall(ctypes.Structure):
     _fields_ = [(name, ctypes.c_uint32) for name in ("target", "r4", "r5")]
 
 
+class SwtchrCall(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in ("target", "r4", "r5", "r6")]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dm", type=Path)
@@ -112,6 +208,8 @@ def main():
     parser.add_argument("high", type=Path)
     parser.add_argument("--scratch", type=Path, required=True)
     parser.add_argument("--slev00", type=Path, help="Authentic SLEV00.BIN for low RAM installation")
+    parser.add_argument("--boot", type=Path, help="Authentic 0DMSTRT.BIN for boot header verification")
+    parser.add_argument("--swtchr", type=Path, help="Authentic SWTCHR.BIN for cold-start installation")
     args = parser.parse_args()
     dm, low, high = args.dm.read_bytes(), args.low.read_bytes(), args.high.read_bytes()
     if (hashlib.sha256(dm).hexdigest() != DM_SHA or len(low) != 0x100000 or
@@ -176,7 +274,19 @@ def main():
             'Nexus_V1_TitleSystemState *s,uint32_t *r) {'
             'return nexus_v1_title_outer_execute(d,n,h,hs,l,ls,m,a,err,cb,ctx,s,r); }\n'
             '__attribute__((visibility("default"))) int load_slev(const uint8_t *s,size_t n,'
-            'uint8_t *l,size_t z) { return nexus_v1_title_low_load_slev00(s,n,l,z); }\n')
+            'uint8_t *l,size_t z) { return nexus_v1_title_low_load_slev00(s,n,l,z); }\n'
+            '__attribute__((visibility("default"))) int load_swtchr(const uint8_t *s,size_t n,'
+            'uint8_t *l,size_t z) { return nexus_v1_title_low_load_swtchr(s,n,l,z); }\n'
+            '__attribute__((visibility("default"))) int swtchr_entry(const uint8_t *s,size_t n,'
+            'const uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t m,uint8_t d,'
+            'Nexus_V1_SwtchrInvoke cb,void *ctx,Nexus_V1_SwtchrCall *next) {'
+            'return nexus_v1_title_swtchr_entry(s,n,h,hs,l,ls,m,d,cb,ctx,next); }\n'
+            '__attribute__((visibility("default"))) int swtchr_resume(uint32_t m,uint32_t d,'
+            'const uint8_t *h,size_t hs,uint8_t *l,size_t ls,Nexus_V1_SwtchrInvoke cb,'
+            'void *ctx,Nexus_V1_SwtchrCall *next) {'
+            'return nexus_v1_title_swtchr_resume(m,d,h,hs,l,ls,cb,ctx,next); }\n'
+            '__attribute__((visibility("default"))) int boot_header(const uint8_t *s,size_t n,'
+            'uint8_t *l,size_t z) { return nexus_v1_title_low_boot_header(s,n,l,z); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
                         "-ffunction-sections", "-Wl,--gc-sections", "-I", str(root / "include"),
                         str(work / "native.c"),
@@ -719,6 +829,106 @@ def main():
             if load_slev(slev, len(slev)-1, l, len(l)) or bytes(l) != snapshot:
                 raise ValueError("Truncated SLEV00 was admitted")
             print("PASS: authentic SLEV00 installation and captured code placement")
+        if args.swtchr:
+            swtchr = args.swtchr.read_bytes()
+            if hashlib.sha256(swtchr).hexdigest() != "749b4fd6aeebb15e6891d7f52ebe03b65a234f231a7b8d428699680460a17300":
+                raise ValueError("SWTCHR identity differs")
+            load_swtchr = ctypes.CDLL(str(work / "native.so")).load_swtchr
+            load_swtchr.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t]
+            l = (ctypes.c_ubyte * len(low)).from_buffer_copy(low)
+            before = bytes(l)
+            if not load_swtchr(swtchr, len(swtchr), l, len(l)):
+                raise ValueError("Authentic SWTCHR rejected")
+            if bytes(l) != before[:0x10] + swtchr + before[0x10+len(swtchr):]:
+                raise ValueError("SWTCHR installation overwrote unrelated RAM")
+            changed = bytearray(swtchr)
+            changed[0] ^= 1
+            snapshot = bytes(l)
+            if load_swtchr(bytes(changed), len(changed), l, len(l)) or bytes(l) != snapshot:
+                raise ValueError("Modified SWTCHR was admitted")
+            if load_swtchr(swtchr, len(swtchr)-1, l, len(l)) or bytes(l) != snapshot:
+                raise ValueError("Truncated SWTCHR was admitted")
+            print("PASS: authentic SWTCHR cold-start installation")
+            entry = ctypes.CDLL(str(work / "native.so")).swtchr_entry
+            invoke_type = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p,
+                ctypes.POINTER(SwtchrCall), ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32))
+            entry.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ctypes.c_uint8,
+                invoke_type, ctypes.c_void_p, ctypes.POINTER(SwtchrCall)]
+            high_seed = bytearray(high)
+            high_seed[0x26c:0x270] = (0x06001234).to_bytes(4, "big")
+            h = (ctypes.c_ubyte * len(high_seed)).from_buffer_copy(high_seed)
+            for mode in (0, 1, 3):
+                for device in (0, 65, 90, 91, 255):
+                    for service_result in (0, 1, 0xffffffff):
+                        seed = bytearray(before)
+                        seed[0x10:0x10+len(swtchr)] = swtchr
+                        machine = SwtchrEntryMachine(seed, high_seed, device)
+                        expected_next = machine.entry(mode, service_result)
+                        calls = []
+                        @invoke_type
+                        def invoke_swtchr(_ctx, event, _low, result):
+                            call = event.contents
+                            calls.append(tuple(getattr(call, key) for key in ("target", "r4", "r5", "r6")))
+                            result[0] = service_result if len(calls) == 1 else 0
+                            return 1
+                        ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                        next_call = SwtchrCall()
+                        if not entry(swtchr, len(swtchr), h, len(h), ram, len(ram), mode,
+                                     device, invoke_swtchr, None, ctypes.byref(next_call)):
+                            raise ValueError("SWTCHR entry rejected")
+                        if (bytes(ram) != machine.low or calls != machine.calls or
+                            tuple(getattr(next_call, key) for key in ("target", "r4", "r5", "r6")) != expected_next):
+                            offsets = [i for i, (a, b) in enumerate(zip(bytes(ram), machine.low)) if a != b][:12]
+                            raise ValueError(f"SWTCHR entry differs for {mode}, {device}, {service_result}: "
+                                f"offsets={offsets}, calls={calls}/{machine.calls}, "
+                                f"next={tuple(getattr(next_call, key) for key in ('target', 'r4', 'r5', 'r6'))}/{expected_next}")
+            print("PASS: SWTCHR entry and device selection against retail SH-2")
+            resume = ctypes.CDLL(str(work / "native.so")).swtchr_resume
+            resume.argtypes = [ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, invoke_type, ctypes.c_void_p, ctypes.POINTER(SwtchrCall)]
+            for mode in (0, 1, 3):
+                for descriptor, descriptor_value in ((0x00280000, 0), (0x00280000, 1), (0x00200000, 0)):
+                    seed = bytearray(before)
+                    seed[0x10:0x10+len(swtchr)] = swtchr
+                    seed[0x80000:0x80004] = descriptor_value.to_bytes(4, "big")
+                    machine = SwtchrEntryMachine(seed, high_seed, 0)
+                    machine.entry(mode, 1)
+                    seed = bytearray(machine.low)
+                    expected = machine.resume(mode, descriptor, 1)
+                    calls = []
+                    ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                    next_call = SwtchrCall()
+                    if not resume(mode, descriptor, h, len(h), ram, len(ram),
+                                  invoke_swtchr, None, ctypes.byref(next_call)):
+                        raise ValueError("SWTCHR resume rejected")
+                    if (bytes(ram) != machine.low or calls != machine.calls[1:] or
+                        next_call.target != expected[0] or
+                        (len(machine.calls) == 1 and next_call.r4 != expected[1])):
+                        raise ValueError("SWTCHR resume differs from SH-2")
+            print("PASS: SWTCHR descriptor return and boot handoff against retail SH-2")
+        if args.boot:
+            boot = args.boot.read_bytes()
+            if hashlib.sha256(boot).hexdigest() != "8a026f155af27cfd43a33b29f7da5b75ee7b09b2c4f016fc3be1ebb4787d20b6":
+                raise ValueError("0DMSTRT identity differs")
+            if boot[0x89c:0x8a7] != b"SWTCHR.BIN\0":
+                raise ValueError("Boot overlay filename differs")
+            boot_header = ctypes.CDLL(str(work / "native.so")).boot_header
+            boot_header.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t]
+            machine = BootHeaderMachine(bytearray(boot), low, high)
+            if machine.run(0x060100a2, {0x060100be}) != 0x060100be:
+                raise ValueError("Boot header source did not finish")
+            l = (ctypes.c_ubyte * len(low)).from_buffer_copy(low)
+            if not boot_header(boot, len(boot), l, len(l)) or bytes(l) != machine.low:
+                raise ValueError("Boot header differs from SH-2")
+            if machine.dm[0x35bc:0x35c0] != (0x00200000).to_bytes(4, "big"):
+                raise ValueError("Boot source header pointer store differs")
+            changed = bytearray(boot)
+            changed[0] ^= 1
+            snapshot = bytes(l)
+            if boot_header(bytes(changed), len(changed), l, len(l)) or bytes(l) != snapshot:
+                raise ValueError("Modified boot source was admitted")
+            print("PASS: authentic 0DMSTRT boot header stores")
 
 
 if __name__ == "__main__":

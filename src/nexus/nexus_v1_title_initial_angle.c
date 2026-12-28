@@ -49,20 +49,137 @@ static int angle_separate(const void *a, size_t an, const void *b, size_t bn)
     return a && b && (x <= y ? y - x >= an : x - y >= bn);
 }
 
+static int angle_load_low_program(const uint8_t *source, size_t source_size,
+    size_t expected_size, uint64_t expected_hash, uint8_t *low_ram, size_t low_size)
+{
+    uint64_t hash = UINT64_C(1469598103934665603);
+    if (source_size != expected_size || low_size != 0x100000u ||
+        !angle_separate(source, source_size, low_ram, low_size)) return 0;
+    for (size_t i = 0; i < source_size; ++i) {
+        hash ^= source[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != expected_hash) return 0;
+    /* Preserve the header and do not import captured runtime writes. */
+    memcpy(low_ram + 0x10, source, source_size);
+    return 1;
+}
+
 int nexus_v1_title_low_load_slev00(const uint8_t *slev, size_t slev_size,
     uint8_t *low_ram, size_t low_size)
 {
+    return angle_load_low_program(slev, slev_size, 2388u,
+        UINT64_C(0x76a9996ed7caf260), low_ram, low_size);
+}
+
+int nexus_v1_title_low_load_swtchr(const uint8_t *source, size_t source_size,
+    uint8_t *low_ram, size_t low_size)
+{
+    return angle_load_low_program(source, source_size, 38640u,
+        UINT64_C(0xdb4e26f74a83c107), low_ram, low_size);
+}
+
+static void angle_put_long(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)(v >> 24);
+    p[1] = (uint8_t)(v >> 16);
+    p[2] = (uint8_t)(v >> 8);
+    p[3] = (uint8_t)v;
+}
+
+int nexus_v1_title_swtchr_entry(const uint8_t *source, size_t source_size,
+    const uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t mode, uint8_t device_byte, Nexus_V1_SwtchrInvoke invoke,
+    void *context, Nexus_V1_SwtchrCall *next)
+{
     uint64_t hash = UINT64_C(1469598103934665603);
-    if (slev_size != 2388u || low_size != 0x100000u ||
-        !angle_separate(slev, slev_size, low_ram, low_size)) return 0;
-    for (size_t i = 0; i < slev_size; ++i) {
-        hash ^= slev[i];
+    uint8_t *stage;
+    uint32_t result = 0;
+    Nexus_V1_SwtchrCall call = { 0x00203504u, 1, 0x002005c0u, 0x002012c8u };
+    if (!invoke || !next || source_size != 38640u || high_size != 0x100000u ||
+        low_size != 0x100000u || !angle_separate(source, source_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size)) return 0;
+    for (size_t i = 0; i < source_size; ++i) {
+        hash ^= source[i];
         hash *= UINT64_C(1099511628211);
     }
-    if (hash != UINT64_C(0x76a9996ed7caf260)) return 0;
-    /* SLEV00 is the program at 00200010. Do not copy the captured
-     * runtime changes to its writable data or invent the preceding header. */
-    memcpy(low_ram + 0x10, slev, slev_size);
+    if (hash != UINT64_C(0xdb4e26f74a83c107) ||
+        memcmp(low_ram + 0x10, source, source_size) != 0) return 0;
+    stage = malloc(low_size);
+    if (!stage) return 0;
+    memcpy(stage, low_ram, low_size);
+    /* 00200196 reads the signed device byte at 22020004. */
+    angle_put_long(stage + 0x9620,
+        device_byte >= 65 && device_byte <= 90 ? 0x22020000u : 0u);
+    angle_put_long(stage + 0x12c8, 1);
+    angle_put_long(stage + 0x12d0, 0x002012d4u);
+    angle_put_long(stage + 0x12cc, 0x100u);
+    if (!invoke(context, &call, stage, &result)) goto fail;
+    if (result == 0 || result >= UINT32_C(0x80000000)) {
+        call = (Nexus_V1_SwtchrCall){ angle_long(high_ram + 0x26c), 0, 0, 0 };
+        if (!call.target || !invoke(context, &call, stage, &result)) goto fail;
+    }
+    /* The mode header store at 00200040 follows the descriptor call. */
+    *next = (Nexus_V1_SwtchrCall){ 0x00200064u,
+        mode ? 0x002005b0u : 0x002005b8u, 0x06010000u, 0 };
+    memcpy(low_ram, stage, low_size);
+    free(stage);
+    return 1;
+fail:
+    free(stage);
+    return 0;
+}
+
+int nexus_v1_title_swtchr_resume(uint32_t mode, uint32_t descriptor,
+    const uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    Nexus_V1_SwtchrInvoke invoke, void *context, Nexus_V1_SwtchrCall *next)
+{
+    uint8_t *stage;
+    uint32_t value, ignored = 0;
+    if (!invoke || !next || high_size != 0x100000u || low_size != 0x100000u ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) || (descriptor & 3))
+        return 0;
+    if (!((descriptor >= 0x00200000u && descriptor <= 0x002ffffcu) ||
+          (descriptor >= 0x06000000u && descriptor <= 0x060ffffcu))) return 0;
+    stage = malloc(low_size);
+    if (!stage) return 0;
+    memcpy(stage, low_ram, low_size);
+    if (mode) angle_put_long(stage, mode - 1);
+    value = descriptor < 0x00300000u ?
+        angle_long(stage + descriptor - 0x00200000u) :
+        angle_long(high_ram + descriptor - 0x06000000u);
+    if (value) {
+        Nexus_V1_SwtchrCall error = { angle_long(high_ram + 0x26c), 0, 0, 0 };
+        if (!error.target || !invoke(context, &error, stage, &ignored)) {
+            free(stage);
+            return 0;
+        }
+    }
+    *next = (Nexus_V1_SwtchrCall){ 0x06010000u, value ? 0u : descriptor, 0, 0 };
+    memcpy(low_ram, stage, low_size);
+    free(stage);
+    return 1;
+}
+
+int nexus_v1_title_low_boot_header(const uint8_t *boot, size_t boot_size,
+    uint8_t *low_ram, size_t low_size)
+{
+    uint64_t hash = UINT64_C(1469598103934665603);
+    if (boot_size != 39516u || low_size != 0x100000u ||
+        !angle_separate(boot, boot_size, low_ram, low_size)) return 0;
+    for (size_t i = 0; i < boot_size; ++i) {
+        hash ^= boot[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0xf00bae379d7c2e54) ||
+        angle_long(boot + 0x164) != 0x00200000U ||
+        angle_long(boot + 0x15c) != 0x00200010U) return 0;
+    /* 060100A2..060100BC writes the Ld signature and mode one. */
+    memset(low_ram, 0, 4);
+    low_ram[4] = 0x4c;
+    low_ram[5] = 0x64;
+    low_ram[8] = low_ram[9] = low_ram[10] = 0;
+    low_ram[11] = 1;
     return 1;
 }
 

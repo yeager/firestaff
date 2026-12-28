@@ -33,6 +33,35 @@ int nexus_v1_title_outer_loader_reset_header(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_low_load_slev00(const uint8_t *slev, size_t slev_size,
     uint8_t *low_ram, size_t low_size);
 
+/* Install the SWTCHR.BIN overlay selected by 0DMSTRT.BIN at 00200010. */
+int nexus_v1_title_low_load_swtchr(const uint8_t *source, size_t source_size,
+    uint8_t *low_ram, size_t low_size);
+
+/* Apply the 0DMSTRT.BIN stores at 060100A2..060100BC before the
+ * jump to 00200010. Bytes six, seven and the vector at twelve are retained. */
+int nexus_v1_title_low_boot_header(const uint8_t *boot, size_t boot_size,
+    uint8_t *low_ram, size_t low_size);
+
+/* Execute the SWTCHR entry through its first nested routine and optional
+ * error call. The host executes the calls on staged RAM. The next source
+ * call is 00200064, returned with its arguments after successful execution. */
+typedef struct {
+    uint32_t target, r4, r5, r6;
+} Nexus_V1_SwtchrCall;
+typedef int (*Nexus_V1_SwtchrInvoke)(void *context,
+    const Nexus_V1_SwtchrCall *call, uint8_t *low_ram, uint32_t *result);
+int nexus_v1_title_swtchr_entry(const uint8_t *source, size_t source_size,
+    const uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t mode, uint8_t device_byte, Nexus_V1_SwtchrInvoke invoke,
+    void *context, Nexus_V1_SwtchrCall *next);
+
+/* Resume after 00200064 returns its descriptor pointer. Apply the mode
+ * store, invoke the error handler if the descriptor is nonzero, and
+ * return the following call to the boot image at 06010000. */
+int nexus_v1_title_swtchr_resume(uint32_t mode, uint32_t descriptor,
+    const uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    Nexus_V1_SwtchrInvoke invoke, void *context, Nexus_V1_SwtchrCall *next);
+
 /* The callback handles the source error handler or hardware initialization
  * on staged RAM only. Returning zero rejects the entire transfer. */
 typedef int (*Nexus_V1_TitleLoaderCall)(void *context, uint32_t address,

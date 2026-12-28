@@ -6579,4 +6579,30 @@ The loader verifier accepts `--slev00 <SLEV00.BIN>` to check the source
 identity, placement against the pinned capture, preservation of surrounding
 RAM and rejection of altered or truncated files. The source placement is
 established by the matching code and absolute addresses. The original
-disc-read timing and header initialization remain to be traced.
+disc-read timing remains to be traced.
+
+## Cold-start overlay and header
+
+The authentic 0DMSTRT.BIN initializes the low RAM header before entering
+the overlay at 00200010. Its instructions at 060100A2 through 060100BC
+write the Ld signature and mode one, preserving bytes six and seven and the
+vector at 0020000C. The boot image also stores 00200000 in its own global
+at 060135BC. `nexus_v1_title_low_boot_header` applies the low RAM writes.
+The boot image's filename literal selects SWTCHR.BIN. The SLEV00.BIN
+placement above describes a later overlay and must not be used as evidence
+of the cold-start entry sequence.
+
+`nexus_v1_title_low_load_swtchr` installs the verified SWTCHR.BIN bytes at
+00200010. The verifier accepts `--boot <0DMSTRT.BIN>` and
+`--swtchr <SWTCHR.BIN>` to check source identities, the filename, the header
+stores against SH-2 execution and overlay placement.
+`nexus_v1_title_swtchr_entry` executes the overlay's entry through the
+device selection and first nested call. The host executes 00203504 and
+any required error handler on staged RAM. The next call is 00200064.
+After that call returns its descriptor pointer,
+`nexus_v1_title_swtchr_resume` applies the mode store, checks the live
+descriptor and resolves the call to 06010000. When the error handler
+intervenes, the returned R4 is unspecified and represented as zero.
+The verifier compares both boundaries with retail SH-2 execution.
+The nested routines and the boot-image call still require host execution
+before startup parity can be claimed.
