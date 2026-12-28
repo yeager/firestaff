@@ -116,7 +116,8 @@ int main(void){
   scene.primitiveCount=1;
   scene.solid[0][3]=0;
   scene.primitives[0]=(Dm1ModernPrimitive){.kind=DM1_MODERN_CREATURE,
-      .x=5,.z=0,.width=2,.height=2,.sourceCreatureType=17,.sourceCreatureMesh=1};
+      .x=5,.z=0,.width=2,.height=2,.sourceCreatureType=17,.sourceCreatureMesh=1,
+      .sourceCreatureFacing=3};
   camera.fieldOfViewRadians=1.1f;
   {
    float eye=0.0f;
@@ -124,6 +125,10 @@ int main(void){
    CHECK(dm1_modern_creature_focus(&scene,&camera,&eye,&verified)&&verified);
    dm1_modern_dof_configure(&fx,&scene,&camera,NULL);
    CHECK(fx.dofFocusDistance==eye&&eye>0.1f);
+   scene.primitives[0].sourceCreatureFacing=1;
+   CHECK(dm1_modern_creature_focus(&scene,&camera,&eye,&verified)&&!verified);
+   CHECK(eye==4.5f);
+   scene.primitives[0].sourceCreatureFacing=3;
   }
   /* Vexirk's paired eyes use their posed geometry, excluding spell arcs. */
   scene.primitives[0].sourceCreatureType=14;
@@ -144,6 +149,19 @@ int main(void){
    CHECK(eye==5.5f&&dm1_modern_dof_focus(&scene,&camera)==5.5f);
   }
   scene.primitiveCount=1;
+  for(int type=16;type<=26;type++){
+   if(type==17||type==22||type==23||type==25||type==26){
+    scene.primitives[0].sourceCreatureType=type;
+    float eye=0.0f;int verified=0;
+    CHECK(dm1_modern_creature_focus(&scene,&camera,&eye,&verified)&&verified);
+    CHECK(eye>0.1f&&dm1_modern_dof_focus(&scene,&camera)==eye);
+   }
+  }
+  scene.primitives[0].sourceCreatureType=16;
+  {
+   float eye=0.0f;int verified=0;
+   CHECK(dm1_modern_creature_focus(&scene,&camera,&eye,&verified)&&verified);
+  }
 
   /* A source-projected creature may place its visible feet on a
    * more distant floor plane than its mesh depth. */

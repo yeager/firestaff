@@ -375,6 +375,17 @@ def bake(directory):
                 raise ValueError(f"{path}: check the Vexirk eye focus range")
             visibility = [vexirk_visibility(pose) for pose in (rest, strike)]
             eye_light = vexirk_eye_light(strike)
+        eye_ranges = {16: (544, 628), 22: (1104, 1188), 23: (2698, 2782),
+                      25: (1435, 1519), 26: (1778, 1862)}
+        creature = int(path.name[:2])
+        if creature in eye_ranges:
+            offset = 0
+            for name, (vertices, _) in rest.items():
+                if name == "light_eyes" and (offset, offset + len(vertices)) != eye_ranges[creature]:
+                    raise ValueError(f"{path}: check the eye focus range")
+                offset += len(vertices)
+            if "light_eyes" not in rest:
+                raise ValueError(f"{path}: missing eye focus part")
         if path.name.startswith(("09-", "12-", "13-", "16-", "18-", "24-", "25-", "26-")):
             # dm1_creature_vertex_material uses these boundaries for
             # scales, leg streaks, exposed skin, lips and embroidered borders.

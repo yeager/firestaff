@@ -1,8 +1,9 @@
 # Modern DM1 depth of field
 
 The Modern presenter focuses on the visible creature nearest the camera
-centre. For the Giant Wasp and Vexirk, the focus plane uses the posed
-eye geometry. Other creatures use their source center. Foreground and focus-plane
+centre. For the Giant Wasp, Vexirk, Trolin, Demon, Lord Chaos, Lord Order
+and Grey Lord, the focus plane uses the posed eye geometry. Other creatures
+use their source center. Foreground and focus-plane
 pixels remain sharp, while the background receives a bounded disk filter
 whose radius increases with distance. Nearer samples are rejected when
 filtering the background to reduce silhouette halos. The HUD is composed

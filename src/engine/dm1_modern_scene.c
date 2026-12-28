@@ -33,16 +33,22 @@ int dm1_modern_creature_focus(const Dm1ModernScene *scene,
  fx=cosf(camera->yawRadians);fz=sinf(camera->yawRadians);
  *distance=nearest;
  /* Only explicitly modelled eye vertices define an eye plane. */
- if((target->sourceCreatureType==17||target->sourceCreatureType==14)&&target->sourceCreatureMesh){
+ /* Eyes on a rear view are hidden by the head. Use the source center
+  * when the camera is behind the posed creature. */
+ static const float facingX[4]={0,1,0,-1},facingZ[4]={-1,0,1,0};
+ unsigned facing=target->sourceCreatureFacing&3u;
+ float toX=camera->x-target->x,toZ=camera->z-target->z;
+ float front=toX*facingX[facing]+toZ*facingZ[facing];
+ if(target->sourceCreatureMesh&&dm1_modern_has_creature_eyes(target->sourceCreatureType)&&
+    front>=-0.15f*sqrtf(toX*toX+toZ*toZ)){
   const DM1ModernCreatureMesh *mesh=dm1_creature_draw_mesh(target,
        target->creaturePhase,target->creatureAttack);
   if(mesh){
    float scale=dm1_creature_pose_horizontal_scale(mesh,target->width,
                               target->height,target->sourceCreatureType);
    float sum=0.0f;unsigned count=0;
-   for(unsigned i=0;i<mesh->vertexCount;i++)if(
-      dm1_modern_wasp_eye(target->sourceCreatureType,i)||
-      dm1_modern_vexirk_eye(target->sourceCreatureType,i)){
+   for(unsigned i=0;i<mesh->vertexCount;i++)
+    if(dm1_modern_creature_eye(target->sourceCreatureType,i)){
     float pos[3],normal[3];
     dm1_creature_transform(target,&mesh->vertices[i],scale,pos,normal);
     sum+=(pos[0]-camera->x)*fx+(pos[2]-camera->z)*fz;count++;
