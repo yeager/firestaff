@@ -4887,3 +4887,8 @@ Review the three stamps in close views and natural throws.
 
 Review focus transitions across sloped floors and occlusion boundaries
 in natural scenes on physical displays.
+
+## CSB F31 candidate panel follow-up
+
+Complete source-backed slot frames, icons and right-side controls, then
+compare the full candidate panel with Tsugaru captures.

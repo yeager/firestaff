@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB F31 candidate panels show the original identity and statistics.
 - CSB Modern depth of field follows sloping surfaces more consistently.
 - CSB Modern adds distinct sculpted Sar, Silver and Gor coin stamps.
 - CSB F31 new games start at the original dungeon entrance with an empty party.

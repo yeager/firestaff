@@ -15527,3 +15527,11 @@ The GPU regression accepts a sloping plane and rejects a depth step.
 The flat-depth comparison failed the plane case. The corrected test
 and original F31E/J GL routes passed on default and software GL.
 Natural focus transitions and physical display review remain open.
+
+## CSB F31 candidate identity and statistics
+
+The native candidate panel now draws C553 identity and C550 through C552
+statistics and C555 load using the live candidate ordinal. The rename
+dialog retains its own text. Focused F31E/J original ZIP routes passed
+identity and foreground checks; both failed with the old compositor.
+Candidate slot icons and right-side controls remain incomplete.

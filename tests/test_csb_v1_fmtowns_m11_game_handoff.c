@@ -1506,7 +1506,8 @@ static int f31_check_invisible_inventory_portrait(M11_GameViewState *view)
     uint8_t pixels[320 * 200], portrait[CSB_FMTOWNS_PORTRAIT_PIXEL_COUNT];
     unsigned int previous;
     int owner, left, top, ok = 1;
-    if (!view || !view->inventoryPanelActive || !view->csbBootProfile ||
+    if (!view || (!view->inventoryPanelActive && !view->candidateMirrorPanelActive) ||
+        view->candidateMirrorRenameActive || !view->csbBootProfile ||
         !csb_v1_fmtowns_game_load_startup_portraits(
             &view->csbFmtownsGameHandoffReceipt, &portraits)) return 0;
     profile = (CSB_V1_BootProfile *)view->csbBootProfile;
@@ -4195,6 +4196,9 @@ static int test_f31_new_game_route(void)
         strcmp(profile->runtime.party_state.Champions[0].Name, "DEMA") == 0;
     CHECK(ready, "F31 original DEMA candidate opens");
     if (!ready) goto done;
+    CHECK(f31_check_inventory_identity(view),
+          "F31 candidate F0292 draws the original C553 identity");
+    check_f31_inventory_values(view);
     csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
     ready = csb_v1_fmtowns_f0346_candidate_rectangles(
         profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size, boxes);

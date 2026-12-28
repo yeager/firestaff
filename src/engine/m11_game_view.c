@@ -12980,8 +12980,9 @@ static void m11_draw_csb_fmtowns_inventory_values_with_mirror(
     int owner, viewport_x, viewport_y, x[3], y[3];
     char values[3][16];
 
-    if (!state || !framebuffer || !state->inventoryPanelActive ||
-        state->candidateMirrorPanelActive ||
+    if (!state || !framebuffer ||
+        (!state->inventoryPanelActive && !state->candidateMirrorPanelActive) ||
+        state->candidateMirrorRenameActive ||
         !state->originalFontAvailable ||
         !M11_Font_IsLoaded(&state->originalFont) ||
         M11_Font_ResolvedGraphicIndex(&state->originalFont) !=
@@ -12991,7 +12992,20 @@ static void m11_draw_csb_fmtowns_inventory_values_with_mirror(
         !profile->fmtowns_layout696_bytes) return;
     party = m11_csb_v1_party_hud_source_state(state, mirror);
     if (!party) return;
-    owner = m11_inventory_champion_index(party);
+    /* F0355 sets the inventory ordinal even for a candidate. F0292
+     * then draws the candidate's C553 identity, C550..552 values and
+     * C555 load on C017/C040. The candidate panel is not an ordinary
+     * inventory, so its owner must agree with the live F0280 receipt. */
+    if (state->candidateMirrorPanelActive) {
+        owner = state->candidateMirrorPartyIndex;
+        if (owner < 0 || owner >= CHAMPION_MAX_PARTY ||
+            profile->runtime.candidate_champion_ordinal != owner + 1 ||
+            state->dm1InventoryChampionOrdinal != owner + 1 ||
+            owner >= party->world.party.championCount ||
+            !party->world.party.champions[owner].present) return;
+    } else {
+        owner = m11_inventory_champion_index(party);
+    }
     if (owner < 0 || owner >= party->world.party.championCount ||
         owner >= CHAMPION_MAX_PARTY) return;
     champ = &party->world.party.champions[owner];
@@ -13127,7 +13141,9 @@ static void m11_draw_csb_fmtowns_inventory_values(
     int framebufferWidth, int framebufferHeight)
 {
     M11_GameViewState *mirror;
-    if (!state || !framebuffer || !state->inventoryPanelActive) return;
+    if (!state || !framebuffer ||
+        (!state->inventoryPanelActive && !state->candidateMirrorPanelActive) ||
+        state->candidateMirrorRenameActive) return;
     mirror = malloc(sizeof(*mirror));
     if (!mirror) return;
     m11_draw_csb_fmtowns_inventory_values_with_mirror(
@@ -14443,6 +14459,10 @@ static int m11_draw_csb_v1_inventory_surface(
                                     framebufferHeight);
         m11_draw_csb_fmtowns_music_button(state, framebuffer,
                                           framebufferWidth, framebufferHeight);
+        /* F0355 calls F0292 after drawing C017/C040. The rename dialog
+         * replaces C553 and must retain its own text ownership. */
+        m11_draw_csb_fmtowns_inventory_values(state, framebuffer,
+                                               framebufferWidth, framebufferHeight);
         if (state->candidateMirrorRenameActive) {
             const DM1_V1_ResurrectionRenameUiGatePc34Compat *rename =
                 &state->candidateMirrorRename;
