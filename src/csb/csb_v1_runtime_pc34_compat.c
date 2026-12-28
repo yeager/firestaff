@@ -45850,6 +45850,28 @@ static int csb_v1_runtime_f0225_simple_projectile(
           !(projectile->flags & PROJECTILE_FLAG_REMOVE_POTION_ON_IMPACT)));
 }
 
+/* MOVESENS.C F0266:292-310 can scan both squares. For the mixed
+ * fireball route, require an identifiable F0216 source before publishing
+ * any impact. A C15 spell has no allocated object; creature-created C14s
+ * can also carry THING_NONE in their runtime Slot. */
+static int csb_v1_runtime_f0225_owned_impact_source(
+    const CSB_V1_RuntimeProfile *p,
+    const struct ProjectileInstance_Compat *projectile)
+{
+    if (!p || !projectile ||
+        !csb_v1_runtime_projectile_has_f0216_source(
+            p->variant_id, projectile, p->dungeon_handle)) return 0;
+    if (projectile->projectileCategory == PROJECTILE_CATEGORY_MAGICAL) {
+        uint16_t slot = (uint16_t)projectile->reserved1;
+        if (projectile->flags & PROJECTILE_FLAG_REMOVE_POTION_ON_IMPACT)
+            return 0;
+        return slot == (uint16_t)(0xff00u | projectile->projectileSubtype) ||
+            (projectile->ownerKind == PROJECTILE_OWNER_CREATURE &&
+             (slot == 0 || slot == THING_NONE));
+    }
+    return 1;
+}
+
 /* Bound F0266 to one C14, or multiple simple C49s in the same cell.
  * A non-null ignore_impacts reports a single C48 without resolving it. */
 static int csb_v1_runtime_f0225_source_projectile(
@@ -46321,6 +46343,46 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
                 }
             }
             if (!destination_only_projectile) { free(preview); return -1; }
+        }
+        /* F0266's mixed fireball route requires identifiable C14.Slot
+         * owners on both squares. Other routes retain their admission rules. */
+        if (destination_projectile == 1 && !destination_ignore_impacts &&
+            (source_projectile > 0 || source_pair)) {
+            int slots[PROJECTILE_LIST_CAPACITY];
+            int n = csb_v1_runtime_collect_c14_slots_at_square(
+                d, profile->current_level, nx, ny, destination_projectile_cell,
+                slots, PROJECTILE_LIST_CAPACITY);
+            if (n != 1) { free(preview); return -1; }
+            if (profile->projectiles.entries[slots[0]].projectileSubtype ==
+                PROJECTILE_SUBTYPE_FIREBALL) {
+                if (!csb_v1_runtime_f0225_owned_impact_source(
+                        profile, &profile->projectiles.entries[slots[0]])) {
+                    free(preview);
+                    return -1;
+                }
+                if (source_pair) {
+                    for (int i = 0; i < source_pair; ++i) {
+                        const struct ProjectileInstance_Compat *p =
+                            &profile->projectiles.entries[source_pair_slots[i]];
+                        if (!p->firstMoveGraceFlag &&
+                            !csb_v1_runtime_f0225_owned_impact_source(profile, p)) {
+                            free(preview);
+                            return -1;
+                        }
+                    }
+                } else if (!source_ignore_impacts) {
+                    n = csb_v1_runtime_collect_c14_slots_at_square(
+                        d, profile->current_level, x, y, source_projectile_cell,
+                        slots, PROJECTILE_LIST_CAPACITY);
+                    if (n != source_projectile) { free(preview); return -1; }
+                    for (int i = 0; i < n; ++i)
+                        if (!csb_v1_runtime_f0225_owned_impact_source(
+                                profile, &profile->projectiles.entries[slots[i]])) {
+                            free(preview);
+                            return -1;
+                        }
+                }
+            }
         }
         /* F0266 scans the source before the destination, preserving
          * the intrusive-list order within each square. */

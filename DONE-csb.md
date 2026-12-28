@@ -17990,3 +17990,19 @@ The focused original F31E/J dungeon checks passed with a relocated original
 C04, controlled source arrow and destination fireball. Both failed against
 the previous runtime. The tick suite passed 11,769 checks. Natural timing,
 lethal outcomes and other mixed explosive categories remain open.
+
+
+## CSB F0266 mixed fireball source validation
+
+The mixed source-impact and destination-fireball route now checks the
+F0216 source identity before modifying the dungeon. MOVESENS.C F0266:292-310
+scans both lists, while PROJEXPL.C F0216:294-305 reads the associated
+weapon or explosion Thing. Missing weapons, mismatched spell Slots and
+unsupported owners are rejected before the impact.
+
+Original F31E/J dungeon checks passed with a copied original C05, a
+controlled C04 and C49s, including corrupted Slot rejection without
+changes to the raw dungeon, RNG or queued moves. The focused tick suite
+passed 11,777 checks. The new negative checks failed against the previous
+runtime. This validates ownership, not natural timing or F0216 damage
+and RNG parity in the F0266 collision helper.

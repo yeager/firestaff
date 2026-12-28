@@ -22425,6 +22425,7 @@ static void test_csb_f0225_kinetic_then_fireball(void)
     make_real_format_square_event_dungeon(d, raw, 160);
     d->square_first_thing_base = 66; d->square_first_thing_count = 2;
     d->thing_data_bases[4] = 70; d->thing_type_counts[4] = 1;
+    d->thing_data_bases[5] = 140; d->thing_type_counts[5] = 1;
     d->thing_data_bases[14] = 112; d->thing_type_counts[14] = 2;
     raw[real_format_square_offset(1, 1)] = 0x30;
     raw[real_format_square_offset(2, 1)] = 0x30;
@@ -22436,11 +22437,13 @@ static void test_csb_f0225_kinetic_then_fireball(void)
     test_put_le16(raw, 70, 0x7800);
     raw[74] = 23; raw[75] = 0xff;
     test_put_le16(raw, 76, 10000); test_put_le16(raw, 84, 0x0207);
+    test_put_le16(raw, 140, THING_ENDOFLIST);
+    test_put_le16(raw, 142, 27); /* C05 arrow */
     make_test_c14_record(raw, 112, 0, THING_ENDOFLIST);
     make_test_c14_record(raw, 112, 1, THING_ENDOFLIST);
     csb_v1_dungeon_set_current(d);
     csb_v1_runtime_init(&p, NULL);
-    p.dungeon_handle = d; p.party_state_valid = 1; p.party_state.ChampionCount = 1;
+    p.dungeon_handle = d; p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN; p.party_state_valid = 1; p.party_state.ChampionCount = 1;
     p.party_state.Champions[0].CurrentHealth = 100;
     p.party_x = 0; p.party_y = 1; p.party_dir = 1; p.game_time = 100;
     p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 6;
@@ -22450,7 +22453,7 @@ static void test_csb_f0225_kinetic_then_fireball(void)
     input.ownerKind = PROJECTILE_OWNER_CHAMPION; input.ownerIndex = 0;
     input.mapIndex = 0; input.mapY = 1; input.direction = 2;
     input.kineticEnergy = input.attack = 255; input.launcherStrength = 100;
-    input.stepEnergy = 8; input.currentTick = 100; input.associatedThing = THING_NONE;
+    input.stepEnergy = 8; input.currentTick = 100; input.associatedThing = 0x1400;
     input.category = PROJECTILE_CATEGORY_KINETIC;
     input.subtype = PROJECTILE_SUBTYPE_KINETIC_ARROW;
     input.mapX = 1; input.cell = 1;
@@ -22458,11 +22461,30 @@ static void test_csb_f0225_kinetic_then_fireball(void)
         queue_projectile_move_event(&p, &first);
     else CHECK(0, "create source kinetic projectile");
     input.category = PROJECTILE_CATEGORY_MAGICAL;
-    input.subtype = PROJECTILE_SUBTYPE_FIREBALL;
+    input.subtype = PROJECTILE_SUBTYPE_FIREBALL; input.associatedThing = 0xff80;
     input.mapX = 2; input.cell = reverse ? 3 : 0;
     if (F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &slot, &first))
         queue_projectile_move_event(&p, &first);
     else CHECK(0, "create destination fireball");
+    for (int bad = 0; bad < 4; ++bad) {
+        struct ProjectileInstance_Compat *source = &p.projectiles.entries[0];
+        struct ProjectileInstance_Compat *fireball = &p.projectiles.entries[1];
+        int saved_source = source->reserved1, saved_fireball = fireball->reserved1;
+        int saved_owner = source->ownerKind, saved_flags = fireball->flags;
+        uint8_t before[160];
+        memcpy(before, raw, sizeof(before));
+        if (bad == 0) source->reserved1 = THING_NONE;
+        if (bad == 1) fireball->reserved1 = 0xff82;
+        if (bad == 2) source->ownerKind = -1;
+        if (bad == 3) fireball->flags |= PROJECTILE_FLAG_REMOVE_POTION_ON_IMPACT;
+        int result = csb_v1_runtime_fuse_pc34(&p, 0);
+        CHECK(result == -1 && p.projectiles.count == 2 &&
+              p.explosions.count == 0 && p.csbwin_random_seed == 6 &&
+              memcmp(before, raw, sizeof(before)) == 0,
+              "Mixed fireball rejects an unauthenticated source without mutation");
+        source->reserved1 = saved_source; fireball->reserved1 = saved_fireball;
+        source->ownerKind = saved_owner; fireball->flags = saved_flags;
+    }
     int result = csb_v1_runtime_fuse_pc34(&p, 0);
     int found_burst = 0;
     for (int i = 0; i < p.explosions.count; ++i)
@@ -26682,7 +26704,7 @@ static int test_original_f0266_kinetic_fireball(const char *path)
     struct ProjectileCreateInput_Compat input;
     struct TimelineEvent_Compat first;
     int level = -1, x = -1, y = -1, gx = -1, gy = -1, ok = 0;
-    int slot = -1;
+    int slot = -1, slots[2] = {-1, -1};
     FILE *f = fopen(path, "rb");
     if (!f) return 77;
     fclose(f);
@@ -26709,7 +26731,22 @@ static int test_original_f0266_kinetic_fireball(const char *path)
     }
     if (level < 0) goto done;
     csb_v1_dungeon_set_current(&d);
+    int weapon = -1;
     csb_v1_dungeon_set_current_level(level);
+    /* C05s may be inside containers. Copy an original record to a free
+     * C05 slot, preserving the original container's ownership. */
+    {
+        int kind, size;
+        const uint8_t *source = csb_v1_dungeon_get_thing_record(
+            &d, 0x1400u, &kind, NULL, &size);
+        uint16_t free_thing = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 5, NULL, NULL);
+        const uint8_t *dest = csb_v1_dungeon_get_thing_record(
+            &d, free_thing, NULL, NULL, NULL);
+        if (!source || kind != 5 || size < 4 || !dest || free_thing == 0xffffu) goto done;
+        memcpy(d.raw_data + (dest - d.raw_data) + 2, source + 2, (size_t)size - 2);
+        test_put_le16(d.raw_data, (int)(dest - d.raw_data), THING_ENDOFLIST);
+        weapon = free_thing;
+    }
     if (csb_dungeon_move_thing_between_levels_default(group.group_thing,
             level, gx, gy, level, x, y) != 0) goto done;
     {
@@ -26746,9 +26783,32 @@ static int test_original_f0266_kinetic_fireball(const char *path)
         input.mapX = x+i; input.cell = i ? 0 : 1;
         input.category = i ? PROJECTILE_CATEGORY_MAGICAL : PROJECTILE_CATEGORY_KINETIC;
         input.subtype = i ? PROJECTILE_SUBTYPE_FIREBALL : PROJECTILE_SUBTYPE_KINETIC_ARROW;
+        input.associatedThing = i ? 0xff80 : weapon;
         if (!F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &slot, &first) ||
             slot != index) goto cleanup;
+        slots[i] = slot;
         queue_projectile_move_event(&p, &first);
+    }
+    /* Reject corrupt source and destination Slot identities before F0266
+     * changes the original dungeon, RNG, events, or group. */
+    {
+        uint8_t *before = malloc((size_t)d.raw_size);
+        if (!before) goto cleanup;
+        memcpy(before, d.raw_data, (size_t)d.raw_size);
+        for (int bad = 0; bad < 2; ++bad) {
+            struct ProjectileInstance_Compat *owner = &p.projectiles.entries[slots[bad]];
+            int saved = owner->reserved1;
+            owner->reserved1 = bad ? 0xff82 : THING_NONE;
+            int result = csb_v1_runtime_fuse_pc34(&p, 0);
+            owner->reserved1 = saved;
+            if (result != -1 || p.projectiles.count != 2 || p.explosions.count != 0 ||
+                p.csbwin_random_seed != 6 ||
+                count_queued_event_type(&p, DM1_EVENT_MOVE_PROJECTILE) != 2 ||
+                memcmp(before, d.raw_data, (size_t)d.raw_size) != 0) {
+                free(before); goto cleanup;
+            }
+        }
+        free(before);
     }
     if (csb_v1_runtime_fuse_pc34(&p, 0) == 1 && p.projectiles.count == 0 &&
         p.explosions.count == 2 &&

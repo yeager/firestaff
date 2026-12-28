@@ -3,6 +3,8 @@
 - CSB Modern adds a restrained emissive glow to the Vexirk's yellow
   casting sparks while keeping its eyes and hands normally lit.
 
+- CSB rejects mixed fireball crossings with missing or mismatched projectile sources before changing the dungeon.
+
 - CSB Modern contact shading follows sloping surfaces without darkening
   the surface solely because of its depth gradient.
 
