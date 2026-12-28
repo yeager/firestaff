@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Original candidate panels can display the authenticated F31 cursor.
 - CSB Modern adds a sculpted wax cap to cheese.
 - CSB Modern adds sculpted corn husk leaves.
 - CSB Modern adds sculpted flask lips and grooved corks.
