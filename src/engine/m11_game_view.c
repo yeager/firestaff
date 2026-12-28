@@ -77028,17 +77028,12 @@ static int m11_draw_creature_sprite_source_anchored(
         placement->source_depth_index > 2) {
         return 0;
     }
-    /* G0219:1632, F0115:5242-5255. A single centred half-square
-     * Ruster uses cell 3 in profile and cell 4 for front and rear.
+    /* G0219:1631-1632, F0115:5242-5255. A centred Pain Rat or
+     * Ruster uses half-square cell 3 in profile and 4 otherwise.
      * Limit these C696 coordinates to the straight D1C-D3C lane. */
-    int centerRuster = 0;
-    if (creatureType == DM1_CREATURE_RUSTER) {
-        static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
-        int dir = state->world.party.direction & 3;
-        int distance = placement->source_depth_index + 1;
-        centerRuster = sourceMapX == state->world.party.mapX + distance * dx[dir] &&
-                       sourceMapY == state->world.party.mapY + distance * dy[dir];
-    }
+    int centerHalfSquare =
+        (creatureType == DM1_CREATURE_RUSTER || creatureType == DM1_CREATURE_PAIN_RAT) &&
+        m11_dm1_pc34_center_lane(state, sourceMapX, sourceMapY, placement->source_depth_index);
     const struct CreatureAIState_Compat *active = NULL;
     M11_Dm1VexirkMember pair;
     int pairMember = creatureType == 14 && m11_dm1_pc34_layout_active(state) &&
@@ -77050,7 +77045,7 @@ static int m11_draw_creature_sprite_source_anchored(
         creatureDir = pair.facing;
         useAttackPose = pair.attacking;
     } else if ((creatureType == 21 || creatureType == 14 || creatureType == 13 ||
-                creatureType == 24 || centerRuster) &&
+                creatureType == 24 || centerHalfSquare) &&
         creatureOrdinal == 0 &&
         m11_dm1_pc34_layout_active(state)) {
         active = m11_dm1_pc34_single_active(
@@ -77090,7 +77085,7 @@ static int m11_draw_creature_sprite_source_anchored(
     }
     M11_AssetSlot clipped;
     unsigned char crop[64 * 56];
-    if (centerRuster && active && placement->source_depth_index) {
+    if (centerHalfSquare && active && placement->source_depth_index) {
         /* F0115:5560-5606, F0675/M078. G795 is 52 pixels wide.
          * Use the shared F0129 sampler on the native bitmap so the
          * legacy derived cache cannot supply a different width. */
@@ -77098,11 +77093,13 @@ static int m11_draw_creature_sprite_source_anchored(
         unsigned int graphic = dm1_creature_native_sprite_for_view(
             creatureType, creatureDir, state->world.party.direction, useAttackPose);
         const M11_AssetSlot *native = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader, graphic);
+        int rat = creatureType == DM1_CREATURE_PAIN_RAT;
+        int expectedWidth = rat ? (graphic == 597 ? 112 : 64) : (graphic == 601 ? 80 : 48);
         if (!native || !native->loaded || !native->pixels ||
-            native->width != (graphic == 601 ? 80 : 48) || native->height != 49) return 0;
+            native->width != expectedWidth || native->height != (rat ? 64 : 49)) return 0;
         int w = (native->width * scale + (scale >> 1)) >> 5;
         int h = (native->height * scale + (scale >> 1)) >> 5;
-        if (dm1_v1_viewport_3d_blit_wall_ornament_redmcsb_pc34(
+        if ((size_t)w*h > sizeof(crop) || dm1_v1_viewport_3d_blit_wall_ornament_redmcsb_pc34(
                 crop, w, h, w, 0, 0, w, h, native->pixels, native->width, native->height,
                 native->width, 0, 0, scale, scale, -1, 0, NULL) != w*h) return 0;
         /* I34E F0093/F0695 uses the G2025 map palette for slots 9/10. */
@@ -77135,7 +77132,7 @@ static int m11_draw_creature_sprite_source_anchored(
     int assetWidth = (int)slot->width;
     drawX = M11_VIEWPORT_X + placement->source_anchor_x - assetWidth / 2;
     drawY = M11_VIEWPORT_Y + placement->source_anchor_y - (int)slot->height;
-    if (centerRuster && active) {
+    if (centerHalfSquare && active) {
         /* C696 zones 3308/3309, 3293/3294, 3268/3269. COORD.C
          * F0635:2355-2358 uses an inclusive bottom for type 7.
          * DUNVIEW.C:5616-5620 applies the ACTIVE offsets via G0223. */

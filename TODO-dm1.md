@@ -73,6 +73,13 @@ Check the folded leg armour after a native pickup and drop on the
 other side of the corridor. The floor checks cover the original map
 3 and 5 placements and the combined coverage of the map 4 pile.
 
+## PC34 Pain Rat
+
+Compare the D2 rear, D3 and attack frames in a lit retail scene.
+The [dark map 8 captures](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-pain-rat-projection)
+leave the D2 rear and D3 silhouettes invisible. Check pairs and
+side lanes separately from the verified single centred placement.
+
 ## Modern Ruster
 
 Compare the G601 feet and feelers during a natural map 8 turn. The

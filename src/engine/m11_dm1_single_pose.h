@@ -7,6 +7,29 @@
 #include "dm1_v1_creature_render_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 
+/* C696 zones 3268/3269, 3293/3294 and 3308/3309 apply only
+ * to the straight centre lane of coordinate set 1. */
+static inline int m11_dm1_pc34_center_lane(const M11_GameViewState *s,
+    int x,int y,int depth)
+{
+    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+    int dir=s->world.party.direction&3;
+    return depth>=0 && depth<=2 &&
+        x==s->world.party.mapX+(depth+1)*dx[dir] &&
+        y==s->world.party.mapY+(depth+1)*dy[dir];
+}
+
+/* G0219:1631, F0115:5321-5331,5524-5533. The two profiles
+ * and the special D2 front use the indexed reflection. Only
+ * the three attack graphics extend the muzzle. */
+static inline void m11_dm1_pc34_pain_rat_pose(Dm1ModernPrimitive *p,
+    const M11_Dm1CreatureHostPresentationReceipt *draw)
+{
+    int g=draw->graphicsId;
+    p->sourceOituProfileMirror=(uint8_t)draw->mirrored;
+    p->creatureAttack=(float)(g==599 || g==790 || g==791);
+}
+
 /* ReDMCSB DUNGEON.C F0147:1303-1310 uses ACTIVE_GROUP directions
  * on the party map. DUNVIEW.C F0115:5222,5242-5244,5299,5321-5344
  * selects the individual direction and aspect. A centred single creature
@@ -23,7 +46,9 @@ static inline const struct CreatureAIState_Compat *m11_dm1_pc34_single_active(
        group>=things->groupCount ||
        (things->groups[group].creatureType!=21 && things->groups[group].creatureType!=14 &&
         things->groups[group].creatureType!=13 && things->groups[group].creatureType!=24 &&
-        things->groups[group].creatureType!=10 && things->groups[group].creatureType!=5) ||
+        things->groups[group].creatureType!=10 &&
+        things->groups[group].creatureType!=DM1_CREATURE_RUSTER &&
+        things->groups[group].creatureType!=DM1_CREATURE_PAIN_RAT) ||
        things->groups[group].count || !things->groups[group].health[0] ||
        mapIndex!=state->world.partyMapIndex || mapIndex!=state->world.party.mapIndex ||
        state->world.creatureAICount<1 ||

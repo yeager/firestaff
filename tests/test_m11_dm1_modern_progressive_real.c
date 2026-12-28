@@ -571,6 +571,9 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             unsigned minimum=80;
             if(p->sourceCreatureType==2)
                 minimum=(p->sourceCreatureFacing&1)?34:p->sourceCreatureFacing==2?43:41;
+            else if(p->sourceCreatureType==4)
+                minimum=(p->sourceCreatureFacing&1)?58:p->sourceCreatureFacing==0?62:
+                        p->creatureAttack>0.5f?56:65;
             else if(p->sourceCreatureType==5)
                 minimum=(p->sourceCreatureFacing&1)?53:p->sourceCreatureFacing==2?69:68;
             else if(p->sourceCreatureType==9)
@@ -744,7 +747,8 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
     memset(observedTrioX,0,sizeof(observedTrioX));
     observedSingleFacing=-1;
     if(scene->primitiveCount==1 && scene->primitives[0].sourceCreatureMesh &&
-       (scene->primitives[0].sourceCreatureType==5 || scene->primitives[0].sourceCreatureType==9 ||
+       (scene->primitives[0].sourceCreatureType==4 || scene->primitives[0].sourceCreatureType==5 ||
+        scene->primitives[0].sourceCreatureType==9 ||
         scene->primitives[0].sourceCreatureType==12 ||
         scene->primitives[0].sourceCreatureType==18 ||
         scene->primitives[0].sourceCreatureType==19 ||
@@ -5095,6 +5099,103 @@ static int chaos_pose_check(M11_GameViewState *s,const char *archive,
            (presentSuccess!=before+1||observedSingleFacing!=dir||observedSingleMirror!=r.mirrored||
             observedSingleAttack!=(r.graphicsId==664)))return 0;
 #endif
+    }
+    return 1;
+}
+
+/* Map 8 group 70 at (2,25) gives an unobstructed centre lane at
+ * all three depths. G0219:1631 uses coordinate set 1. F0115:5244-5255
+ * selects cell 3 for both profiles and cell 4 for the other poses. */
+static int pain_rat_pose_check(M11_GameViewState *s,const char *archive,
+                               uint8_t *indexed,uint8_t *rgba)
+{
+    if(!creature_approach(s,archive,indexed,8,2,26,0))return 0;
+    int ai=0;
+    while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=70)ai++;
+    if(ai==s->world.creatureAICount || s->world.creatureAI[ai].groupCells!=0xff)return 0;
+    static const struct {int dir,aspect,g[3],opaque[3],lit[3];} cases[]={
+        {0,0,{598,789,788},{2506,1086,479},{12,0,0}},
+        {1,0,{597,787,786},{3970,1702,757},{70,14,0}},
+        {2,0,{596,785,784},{2315,1014,445},{132,35,0}},
+        {3,0,{597,787,786},{3970,1702,757},{70,14,0}},
+        {2,0x80,{599,791,790},{2607,1134,506},{221,53,0}},
+        {2,0xc0,{599,791,790},{2607,1134,506},{221,53,0}},
+        /* F0115 keeps the side bitmap even when the attack bit is set. */
+        {3,0x80,{597,787,786},{3970,1702,757},{70,14,0}}
+    };
+    static const struct {int x,y,w,h;} rect[3][2]={
+        {{80,89,64,64},{56,81,112,64}},
+        {{91,81,42,42},{75,77,73,42}},
+        {{98,79,28,28},{87,76,49,28}}
+    };
+    static uint8_t original[320*200],sprite[112*64*4],writers[224*136];
+    uint8_t palette[256][3];
+    if(!M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+    for(int depth=0;depth<3;depth++)for(unsigned k=0;k<sizeof(cases)/sizeof(*cases);k++){
+        int dir=cases[k].dir,side=dir&1;
+        s->world.party.mapY=26+depth;
+        s->world.creatureAI[ai].groupDirection=dir;
+        s->world.pc34ActiveGroupDirections[ai]=(uint8_t)dir;
+        s->world.creatureAI[ai].aspect[0]=cases[k].aspect;
+        s->world.things->groups[70].direction=dir;
+        s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+        M11_GameView_Draw(s,original,320,200);
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        M11_GameView_Draw(s,indexed,320,200);
+        for(int y=33;y<169;y++)if(memcmp(original+y*320,indexed+y*320,224))return 0;
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        unsigned w,h;
+        if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,0,&r,sprite,sizeof(sprite),&w,&h) ||
+           !r.valid || r.groupThing!=0x1046 || r.graphicsId!=cases[k].g[depth] ||
+           r.destinationX!=rect[depth][side].x || r.destinationY!=rect[depth][side].y ||
+           (int)w!=rect[depth][side].w || (int)h!=rect[depth][side].h ||
+           r.mirrored!=(dir==3 || r.graphicsId==785 || cases[k].aspect==0xc0) || r.depthIndex!=depth ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)))return 0;
+        /* The D3 palette can make the rat entirely black. Check each
+         * source texel via F0129's half-step 6.6 sampler before colour. */
+        const M11_AssetSlot *native=M11_AssetLoader_Load(&s->assetLoader,cases[k].g[0]);
+        if(!native || !native->pixels || native->width!=(side?112:64) || native->height!=64)return 0;
+        unsigned sx=native->width*64u/w,sy=64u*64u/h;
+        int opaque=0,lit=0;
+        for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
+            unsigned u=(sx/2+(r.mirrored?w-1-x:x)*sx)>>6,v=(sy/2+y*sy)>>6;
+            int pixel=native->pixels[v*native->width+u]!=4;
+            if((sprite[4*(y*w+x)+3]!=0)!=pixel ||
+               writers[(r.destinationY-33+y)*224+r.destinationX+x]!=pixel)return 0;
+            if(pixel){
+                const uint8_t *rgb=sprite+4*(y*w+x);
+                if(memcmp(rgb,palette[original[(r.destinationY+y)*320+r.destinationX+x]],3))return 0;
+                lit+=rgb[0] || rgb[1] || rgb[2];
+                opaque++;
+            }
+        }
+        if(opaque!=cases[k].opaque[depth] || lit!=cases[k].lit[depth])return 0;
+        /* Exercise the host presenter on the west-facing profile. */
+        if(dir==3 && !cases[k].aspect){
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            int presented=presentSuccess;
+#endif
+            memcpy(M11_Render_GetFramebuffer(),indexed,320*200);
+            if(!M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+               (presentSuccess!=presented+1 || observedSingleFacing!=dir ||
+                !observedSingleMirror || observedSingleAttack))return 0;
+#endif
+        }
+        uint64_t meshes=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        silhouetteWriters=writers;
+        int before=presentSuccess;
+#endif
+        int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        silhouetteWriters=NULL;
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+           (presentSuccess!=before+1 || observedSingleFacing!=dir ||
+            observedSingleMirror!=r.mirrored || observedSingleAttack!=(cases[k].g[0]==599)))return 0;
+#endif
+        if(!ok || meshes!=1 || items)return 0;
     }
     return 1;
 }
@@ -9958,6 +10059,7 @@ int main(void)
     if(!chaos_pose_check(&view,archive,indexed,rgba))goto done;
     if(!fuse_lord_check(&view,archive,indexed,rgba,25) ||
        !fuse_lord_check(&view,archive,indexed,rgba,26))goto done;
+    if(!pain_rat_pose_check(&view,archive,indexed,rgba))goto done;
     if(!ruster_pose_check(&view,archive,indexed,rgba))goto done;
     if(!golem_pose_check(&view,archive,indexed,rgba))goto done;
     if(!skeleton_pose_check(&view,archive,indexed,rgba))goto done;

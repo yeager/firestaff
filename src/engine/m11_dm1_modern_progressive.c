@@ -1912,8 +1912,10 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         forward=(draw.sourceMapX-view->world.party.mapX)*dx[direction]+
                 (draw.sourceMapY-view->world.party.mapY)*dy[direction];
         if(!found || forward<1 || forward>5) goto fail;
+        int centerRat=draw.creatureType==DM1_CREATURE_PAIN_RAT &&
+            m11_dm1_pc34_center_lane(view,draw.sourceMapX,draw.sourceMapY,draw.depthIndex);
         const struct CreatureAIState_Compat *single=(draw.creatureType==21 || draw.creatureType==14 ||
-                                                     draw.creatureType==13 || draw.creatureType==24)?
+                                                     draw.creatureType==13 || draw.creatureType==24 || centerRat)?
             m11_dm1_pc34_single_active(view,draw.groupThing,draw.sourceMapIndex,
                                      draw.sourceMapX,draw.sourceMapY):NULL;
         int singleFacing=single?m11_dm1_pc34_single_facing(single,&draw,direction):-1;
@@ -2154,7 +2156,9 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
              * direction. Reflect Bob's stalks with the indexed image. */
             primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
             primitive.creatureAttack=(float)dm1_modern_wizard_eye_pose(draw.depthIndex,draw.graphicsId);
-        }else if(draw.creatureType==19)
+        }else if(single && centerRat)
+            m11_dm1_pc34_pain_rat_pose(&primitive,&draw);
+        else if(draw.creatureType==19)
             primitive.creatureAttack=(float)dm1_modern_materializer_cast(draw.graphicsId);
         else if(draw.creatureType==23)
             m11_dm1_pc34_chaos_pose(&primitive,&draw,depth);

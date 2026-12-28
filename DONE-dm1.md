@@ -1,3 +1,9 @@
+## PC34 centred Pain Rat
+
+The Pain Rat uses the [original half-square anchors](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-pain-rat-projection)
+and scaled bitmaps. Original and Modern share the indexed projection.
+The mesh reflects the special D2 front and both profile orientations.
+
 ## PC34 Ruster position and distance
 
 A centred Ruster uses the original profile height and derived scaling.

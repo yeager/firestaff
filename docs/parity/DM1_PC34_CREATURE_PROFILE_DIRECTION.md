@@ -96,9 +96,54 @@ extra cyan pixels came from fixed rounding, corner sampling and
 a per-creature palette. The corrected draw samples the native
 graphic into existing scratch space and uses the map's F0093/G2025
 slot 9 and 10 replacements. It leaves the general derived cache
-unchanged. This applies only to a verified single centred Ruster
-in the straight PC34 lane. Other species, side lanes and CSB keep
-their existing paths.
+unchanged. The same rules apply to verified single centred Pain
+Rats in the straight PC34 lane. Other species, side lanes and CSB
+keep their existing paths.
+
+## Centred Pain Rat projection
+
+G0219 line 1631 assigns the Pain Rat coordinate set 1. Its half-square
+size uses the same cells 3 and 4 as the Ruster. For the DOSBox-X
+comparison repeat the diagnostic setup above with GROUP record 71 at
+(2,14). Face north from (2,15), (2,16) and (2,17). For the eastbound
+D1 rat the diagnostic dungeon MD5 was
+`56e167dd73b04b88428275a776059b17`. All poses used the original art,
+executable and map 8 palette. In these captures, F0115 applied small
+G0223 shifts that varied between runs. Comparing the complete dark
+RGB projection under each keyed mask gave zero differences at these
+observed offsets from the base rectangle.
+
+| Graphic | Base top left | Size | Shift (X,Y) | Opaque | Nonblack |
+| --- | --- | --- | --- | ---: | ---: |
+| G596 front | 80,89 | 64×64 | +1,−1 | 2,315 | 132 |
+| G597 east | 56,81 | 112×64 | 0,0 | 3,970 | 70 |
+| G597 west | 56,81 | 112×64 | 0,+1 | 3,970 | 70 |
+| G598 rear | 80,89 | 64×64 | 0,0 | 2,506 | 12 |
+| G785 front | 91,81 | 42×42 | +1,−1 | 1,014 | 35 |
+| G787 east | 75,77 | 73×42 | 0,−1 | 1,702 | 14 |
+| G787 west | 75,77 | 73×42 | −1,0 | 1,702 | 14 |
+
+The offsets are measured matches within the source shift range.
+These screenshots do not prove which ACTIVE bits the executable used.
+The D2 rear and all D3 rat samples were black in this lighting, so
+those captures do not establish position.
+
+The host regression uses the unobstructed map 8 GROUP 70 at (2,25),
+facing north from (2,26) through (2,28). It controls the ACTIVE
+aspect and direction. It checks all four headings, two attack
+reflections and a profile with the attack bit set at each distance.
+The indexed comparison checks each opaque writer independently using
+the original mask and F0129 sampling. The renderer follows F0115
+lines 5524–5533 for the special reflected D2 front and applies the
+attack motion only to G599, G790 and G791. The host presenter also
+shows the west-facing profile at all three depths.
+
+CPU and OpenGL material masks differed by at most one sample across
+the 21 checked poses. Reflecting the stance raised the D1 west profile
+intersection over union with its source mask from 58.7% to 61.7%,
+matching the east profile. These are controlled host results. The
+original map 3 Magenta Worm groups all contain two members and are
+outside this single-member check.
 
 ## Regression scope
 
@@ -118,5 +163,5 @@ G820/G821 Mummy trio, G821 portal, map 11 Oitu overlap and G648.
 Both map 11 views leave six G654 texels behind the flask. The
 [ultrawide tests](../dm1/DM1_MODERN_ULTRAWIDE.md#ruster-turns-in-the-side-bands)
 verify both Ruster and Demon orientations against walls. The retail
-comparison covers the centred Ruster only. Other species use
-the same F0115 rule and the ultrawide extensions are host-only.
+comparisons cover the centred Ruster and the visible Pain Rat
+poses above. The ultrawide extensions are host-only.
