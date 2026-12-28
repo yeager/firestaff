@@ -83,6 +83,12 @@ static void check_food_contour(const float *vertices, int count, int subtype)
         {7,22,-1,-1},{6,22,-1,-1},{4,22,-1,-1},{3,22,-1,-1},
         {0,19,-1,-1},{0,18,-1,-1},{1,12,-1,-1}
     };
+    /* G565 has a hooked tip and a trailing black cast shadow. */
+    static const int steak[10][4] = {
+        {8,10,-1,-1},{6,12,-1,-1},{5,15,-1,-1},{4,17,-1,-1},
+        {2,19,-1,-1},{1,20,-1,-1},{0,22,-1,-1},{0,23,-1,-1},
+        {1,17,22,23},{5,15,-1,-1}
+    };
     static const struct {
         int width, height, centre, vertices;
         unsigned bands;
@@ -94,9 +100,10 @@ static void check_food_contour(const float *vertices, int count, int subtype)
         {29,15,12,12552,7,cheese},
         {21,24,10,18816,63,slice},
         {30,23,13,17664,255,worm},
-        {23,11,11,8904,31,shank}
+        {23,11,11,8904,31,shank},
+        {25,10,12,9984,15,steak}
     };
-    assert(subtype >= 29 && subtype <= 35);
+    assert(subtype >= 29 && subtype <= 36);
     int index = subtype-29;
     int width = cases[index].width, height = cases[index].height;
     int centre = cases[index].centre;
@@ -145,6 +152,11 @@ static void check_food_contour(const float *vertices, int count, int subtype)
     }
     if (subtype == 35) {
         assert(centre_band[5] == 0 && centre_band[7] == 1);
+    }
+    if (subtype == 36) {
+        assert(centre_band[2] == 0 && centre_band[4] == 1);
+        assert(depth[4] < depth[5] && centre_band[5] == 0);
+        assert(centre_band[8] == 2);
     }
     int differences = 0;
     for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
@@ -282,10 +294,8 @@ int main(void)
             height = fmaxf(height, v[1]);
         }
         assert(fabsf(height - 0.9f*food_heights[subtype-29]/82.0f) < 0.00001f);
-        if (subtype <= 35) {
-            check_food_contour(front, n, subtype);
-            assert(!csb_v22_shared_food_build(subtype, front, (size_t)n*8u-1, &n));
-        }
+        check_food_contour(front, n, subtype);
+        assert(!csb_v22_shared_food_build(subtype, front, (size_t)n*8u-1, &n));
         assert(csb_v22_shared_food_textures(subtype, palette, color, detail,
                                              CSB_V22_CHEST_TEXTURE_BYTES));
     }

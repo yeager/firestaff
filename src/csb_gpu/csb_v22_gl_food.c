@@ -12,6 +12,7 @@ typedef struct { unsigned short a, b, c; unsigned char material; } FoodFace;
 #include "csb_v22_worm_round_mesh.inc"
 #include "csb_v22_screamer_slice_mesh.inc"
 #include "csb_v22_shank_bone_mesh.inc"
+#include "csb_v22_dragon_steak_mesh.inc"
 
 /* ReDMCSB DUNGEON.C G0237:243 and DUNVIEW.C G0209:1429,
  * F0115:4927-4933 select G504. F31E names C174 SHANK. The black
@@ -96,7 +97,9 @@ static int shank_build(const DM1ModernCreatureMesh *mesh, float *vertices,
  * G0237:242 and G0209:1494 select G569 for C173. Both F31 editions
  * show a green cut surface, a dark bore and a red outer wall.
  * G0237:241 and G0209:1495 select G570 for C172. Its uppermost
- * row is shadow, leaving 23 rows of flesh, blue rim and green skin. */
+ * row is shadow, leaving 23 rows of flesh, blue rim and green skin.
+ * G0237:244 and G0209:1490 select G565 for C175. The fork visible
+ * on G047 runs across the cut above the pale lower rim. */
 static int cut_food_build(int subtype, float *vertices, size_t capacity, int *vertex_count)
 {
     static const struct {
@@ -109,9 +112,11 @@ static int cut_food_build(int subtype, float *vertices, size_t capacity, int *ve
         {screamer_slice_points,screamer_slice_faces,
          sizeof(screamer_slice_faces)/sizeof(FoodFace),21,16,23,8},
         {worm_round_points,worm_round_faces,
-         sizeof(worm_round_faces)/sizeof(FoodFace),27,28,23,8}
+         sizeof(worm_round_faces)/sizeof(FoodFace),27,28,23,8},
+        {dragon_steak_points,dragon_steak_faces,
+         sizeof(dragon_steak_faces)/sizeof(FoodFace),25,10,10,8}
     };
-    int index = subtype == 31 ? 0 : subtype == 33 ? 1 : 2;
+    int index = subtype == 31 ? 0 : subtype == 33 ? 1 : subtype == 34 ? 2 : 3;
     const Point *points = food[index].points;
     const FoodFace *faces = food[index].faces;
     size_t count = food[index].count;
@@ -348,9 +353,8 @@ static int corn_build(const DM1ModernCreatureMesh *mesh, float *vertices,
 int csb_v22_shared_food_build(int subtype, float *vertices, size_t capacity,
                               int *vertex_count)
 {
-    static const int height[8] = {13,10,16,15,23,23,11,10};
     if (subtype < 29 || subtype > 36 || !vertices || !vertex_count) return 0;
-    if (subtype == 31 || subtype == 33 || subtype == 34)
+    if (subtype == 31 || subtype == 33 || subtype == 34 || subtype == 36)
         return cut_food_build(subtype, vertices, capacity, vertex_count);
     const DM1ModernItemImport *asset = dm1_modern_item_import_checked(10, subtype);
     if (!asset || asset->rest->indexCount > capacity / 8u ||
@@ -358,22 +362,7 @@ int csb_v22_shared_food_build(int subtype, float *vertices, size_t capacity,
     if (subtype == 29) return apple_build(asset->rest, vertices, capacity, vertex_count);
     if (subtype == 30) return corn_build(asset->rest, vertices, capacity, vertex_count);
     if (subtype == 32) return cheese_build(asset->rest, vertices, capacity, vertex_count);
-    if (subtype == 35) return shank_build(asset->rest, vertices, capacity, vertex_count);
-    float scale = (0.9f * height[subtype-29] / 82.0f) / 1.8f;
-    for (unsigned i = 0; i < asset->rest->indexCount; ++i) {
-        const DM1ModernCreatureVertex *v = asset->rest->vertices + asset->rest->indices[i];
-        const DM1ModernCreatureSurface *s = asset->surfaces + asset->corners[i];
-        float *out = vertices + i*8u;
-        if (v->material >= 4) return 0;
-        float luma = fminf(1, fmaxf(0, 0.2126f*s->baseColor[0] +
-            0.7152f*s->baseColor[1] + 0.0722f*s->baseColor[2]));
-        out[0] = v->x*scale; out[1] = v->y*scale; out[2] = v->z*scale;
-        out[3] = (32.0f*v->material + 0.5f + 30.0f*luma) / 128.0f;
-        out[4] = (0.5f + 62.0f*fminf(1, fmaxf(0, s->roughness))) / 64.0f;
-        out[5] = v->nx; out[6] = v->ny; out[7] = v->nz;
-    }
-    *vertex_count = (int)asset->rest->indexCount;
-    return 1;
+    return shank_build(asset->rest, vertices, capacity, vertex_count);
 }
 
 int csb_v22_shared_food_textures(int subtype, const uint8_t palette[16][3],
@@ -406,25 +395,11 @@ int csb_v22_shared_food_textures(int subtype, const uint8_t palette[16][3],
     } else if (subtype == 35) {
         nearest[0] = 0; nearest[1] = 12; nearest[2] = 15; nearest[3] = 8; nearest[4] = 13;
     } else {
-        const DM1ModernItemImport *asset = dm1_modern_item_import_checked(10, subtype);
-        if (!asset || asset->materialCount > 4) return 0;
-        for (unsigned m = 0; m < asset->materialCount; ++m) {
-            float best = INFINITY;
-            for (int i = 0; i < 16; ++i) {
-                float error = 0;
-                for (int c = 0; c < 3; ++c) {
-                    float s = palette[i][c] / 63.0f;
-                    float linear = s <= 0.04045f ? s/12.92f : powf((s+0.055f)/1.055f, 2.4f);
-                    float d = linear-asset->materials[m].baseColor[c];
-                    error += d*d;
-                }
-                if (error < best) { best = error; nearest[m] = i; }
-            }
-        }
+        nearest[0] = 8; nearest[1] = 13; nearest[2] = 15; nearest[3] = 1;
     }
     for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) {
         size_t i = ((size_t)y*128u+x)*4u;
-        int material = x / (subtype >= 33 && subtype <= 35 ? 16 : 32);
+        int material = x / (subtype >= 33 ? 16 : 32);
         float shade = 0.72f + 0.28f*(float)(x % 32)/31.0f;
         if (subtype == 33) {
             float fibre = cosf(4*x+1.6f*sinf(y*0.41f))*sinf(0.7f*y);
@@ -442,6 +417,13 @@ int csb_v22_shared_food_textures(int subtype, const uint8_t palette[16][3],
             detail[i+1] = (uint8_t)(128+cosf(4*x+7*y)*12);
             detail[i+2] = 254;
             detail[i+3] = (uint8_t)((material < 3 ? 136 : 93)+grain*9);
+        } else if (subtype == 36) {
+            float fibre = sinf(6*x-0.8f*y+cosf(0.66f*y))*cosf(2*x+3*y);
+            shade = 0.94f+0.06f*fibre;
+            detail[i] = (uint8_t)(128+fibre*12);
+            detail[i+1] = (uint8_t)(128+cosf(8*x-y)*8);
+            detail[i+2] = 254;
+            detail[i+3] = (uint8_t)((material == 2 ? 132 : 94)+fibre*9);
         } else if (subtype == 31) {
             float grain = sinf(17*x+3*y)*cosf(11*y-2*x);
             float pore = material == 2 && grain < -0.75f ? 0.34f : 0;

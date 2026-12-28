@@ -19,7 +19,7 @@ def main():
                                  "rabbit_foot", "rope", "dawn_mirror", "moonstone", "pendant",
                                  "magical_box", "ashes", "bones", "corbum", "amulet", "key",
                                  "coin_stamp", "waterskin_strap", "flask_stop", "corn_husk",
-                                 "cheese_wax", "apple_stem", "bread", "worm_round", "screamer_slice", "shank_bone"))
+                                 "cheese_wax", "apple_stem", "bread", "worm_round", "screamer_slice", "shank_bone", "dragon_steak"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -104,6 +104,8 @@ def main():
         materials = {"core": 0, "rays": 4}
     elif model == "key":
         materials = {"blade": 0}
+    elif model == "dragon_steak":
+        materials = {"steak_body": 0}
     elif model == "shank_bone":
         materials = {"bone": 2, "cut": 3}
     elif model == "screamer_slice":
@@ -143,7 +145,7 @@ def main():
             indices = [int(f.split("/")[0])-1 for f in fields[1:]]
             if len(indices) < 3 or min(indices) < 0 or max(indices) >= len(vertices):
                 raise ValueError("Invalid face")
-            cap = model in ("bread", "screamer_slice") and len(indices) > 4
+            cap = model in ("bread", "screamer_slice", "dragon_steak") and len(indices) > 4
             if cap:
                 # Fan out from an interior point and verify the winding
                 # even where the food profile is concave.
@@ -158,13 +160,39 @@ def main():
                 v = [r[k]-p[k] for k in range(3)]
                 cross = (u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2],
                          u[0]*v[1]-u[1]*v[0])
+                if cap and model == "dragon_steak" and cross[0]*p[0] <= 0:
+                    raise ValueError("Reversed steak cap")
                 if cap and model == "bread" and cross[2]*p[2] <= 0:
                     raise ValueError("Reversed bread cap")
                 if cap and model == "screamer_slice" and cross[1]*(p[1]-11.5) <= 0:
                     raise ValueError("Reversed slice cap")
                 if sum(t*t for t in cross) > 1e-12:
                     band = material
-                    if model == "screamer_slice":
+                    if model == "dragon_steak":
+                        # G565 has two red lobes, a recessed seam, pale
+                        # lower rim and a dark pit near the high shoulder.
+                        x = (p[0]+q[0]+r[0])/3+12
+                        y = 9.5-(p[1]+q[1]+r[1])/3
+                        seam = max(3.02, 6.01-0.61*x, min(0.39*x-1.11, 0.22*x+1.04))
+                        edge = min(7.46, 5.95+0.19*x, 11.02-0.29*x)
+                        if (x-6.46)**2+1.6*(y-2)**2 < 0.89:
+                            band = 3
+                        elif x < 0.72 or (x < 5.32 and y < 5.9-0.43*x):
+                            band = 1
+                        elif x > 20.48:
+                            band = 1 if (x-21.99)**2+(y-8.06)**2 < 0.42 else 2
+                        elif x > 19.55:
+                            band = 1 if y > 5.57 else 2
+                        elif (x > 17.5 and 4.77 < y < 6.46) or abs(y-seam) < 0.57:
+                            band = 1
+                        elif y > edge or x < 1.49 or any(
+                                (x-h)**2+(y-k)**2 < 0.23 for h,k in
+                                ((7,5),(11,6),(12,1),(14,3))):
+                            band = 2
+                        elif y < 0.62 or (x < 8.45 and y < 3.2 and
+                                         (x > 7.59 or y < 1.53 or x < 5.36)):
+                            band = 1
+                    elif model == "screamer_slice":
                         # G570 has a pale cut face, a blue boundary and
                         # irregular green skin with four dark depressions.
                         t = (indices[0] % 64 + 0.5)*math.pi/32
@@ -531,7 +559,7 @@ def main():
                         elif ny < 0.45 or math.sin(3*z+0.65*math.sin(0.55*x)) < 0:
                             band = 1
                     triangles.append((a, b, c, band))
-    food_heights = {"bread": 16, "worm_round": 23, "screamer_slice": 23}
+    food_heights = {"bread": 16, "worm_round": 23, "screamer_slice": 23, "dragon_steak": 10}
     if model in food_heights and vertices:
         # G570 has 24 rows but its uppermost row contains only shadow.
         low, high = min(p[1] for p in vertices), max(p[1] for p in vertices)

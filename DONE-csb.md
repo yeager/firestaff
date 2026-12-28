@@ -15662,3 +15662,10 @@ the caster is cleared. F31E/J passed cancel, reopen and resurrection.
 GPT-6.3 Astra fitted a Bob bone and cut face to the shared roast.
 All 253 sampled silhouette points matched both editions. Floor and flight
 GL and DM1 food CPU/GL tests passed. Joint depth remains inferred.
+
+## CSB G565 Dragon Steak
+
+GPT-6.3 Astra authored the 3,328-triangle closed steak mesh. All 250
+silhouette samples matched both editions. Floor and flight GL and DM1
+food CPU/GL tests passed. Reverse and depth remain inferred. The eight
+food objects now have sampled contour checks.

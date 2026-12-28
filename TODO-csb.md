@@ -4941,3 +4941,7 @@ Review thickness and dimples during natural play.
 ## CSB G504 Shank review
 
 Review the joint depth and natural throws.
+
+## CSB G565 Dragon Steak review
+
+Review reverse, depth and natural throws.
