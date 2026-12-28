@@ -4037,9 +4037,10 @@ F31 startup maps contain only Rockpile and Mummy groups.
 Check the shared C14 Bob mesh in a natural moving and casting group
 against matched F31 emulator frames. Verify cell placement, floor contact,
 clipping, hood depth, folded sleeves and eye visibility under map lighting.
-Compare the G630 discharge width and branching, the G627..630 yellow
-waist tie and the two robe greys. The current model has curved arcs and
-a body-colored sash. Keep the rejected stepped H3.5 study out of runtime.
+Compare the G630 discharge width and branching and the two robe greys.
+Check the material tie under movement and dungeon lighting. The short
+end is partly hidden by a sleeve at rest. Keep the rejected stepped H3.5
+study out of runtime.
 Use the placed map 8 group at (3,26) to check movement and attacks.
 Fixed camera checks do not establish live encounter parity. The H3.1
 export has nonfinite tangents and lacks the shared casting pose.

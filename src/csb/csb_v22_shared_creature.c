@@ -161,6 +161,23 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         out[3] = (material*144.0f + 1.5f +
                   141.0f*fminf(1, fmaxf(0, v->u))) / 576.0f;
         out[4] = (1.5f + 381.0f*fminf(1, fmaxf(0, v->v))) / 384.0f;
+        if (type == 14 && material == 0) {
+            /* 14-vexirk.pipe body_robe and body_sash (Bob parts 437/438).
+             * The shared cylindrical V is 1.5 times rest height. Undo
+             * that repeat before clamping so the cast keeps its belt.
+             * Other cloth, including the low cuffs, samples plain grey. */
+            float height = index >= 1693 && index < 2335 ?
+                           v->v / (1.5f * 1.8f) : 1.0f;
+            out[4] = (1.5f + 381.0f*height) / 384.0f;
+            /* A rear seam triangle must never interpolate across the
+             * front knot. Both edges of the band are identical. */
+            if (i % 3 == 2) {
+                float *a = out - 16, *b = out - 8;
+                if (fmaxf(a[3], fmaxf(b[3], out[3])) -
+                    fminf(a[3], fminf(b[3], out[3])) > 0.125f)
+                    a[3] = b[3] = out[3] = 1.5f / 576.0f;
+            }
+        }
         float nx = cs*v->nx + sn*v->nz;
         float ny = v->ny / rise;
         float nz = -sn*v->nx + cs*v->nz;
@@ -238,6 +255,23 @@ int csb_v22_oitu_detail(uint8_t *detail, size_t capacity)
     return 1;
 }
 
+/* ReDMCSB DUNVIEW.C G0219:1641, F0115:5319-5394. F31E/J G627
+ * rows 29/30 are yellow over tan, with the right-hand knot and ends
+ * spanning rows 28..35. G628/629 continue the band alone. G630 adds
+ * seven rows above it. Measure from the hem in both poses. */
+static int vexirk_tie(float u, float v)
+{
+    float row = 49.0f * (1.8f - 1.8f*v) / (1.8f - 0.035f);
+    /* Waist radius ~8 source pixels, circumference ~50. */
+    float arc = (u - 0.5f) * 50.0f;
+    if (row >= 28 && row < 32 && fabsf(arc - 3.5f) < 1.4f) return 11;
+    if (row >= 31 && row < 36 && fabsf(arc - 3.5f) < 0.55f) return 11;
+    if (row >= 31 && row < 35 && fabsf(arc - 5.2f - 0.22f*(row-31)) < 0.55f)
+        return row < 32 ? 10 : 11;
+    if (row >= 29 && row < 31) return row < 30 ? 11 : 10;
+    return 1;
+}
+
 int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
                                     uint8_t *rgba, size_t capacity)
 {
@@ -251,12 +285,14 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
         int material = x / 144;
         float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
         float shade;
-        if (type == 8 || type == 17) {
+        if (type == 8 || type == 17 || (type == 14 && material == 0)) {
             /* The lower row adds the Rive's eyes and grey particles
              * or the Muncher's teeth and horn tips. */
             static const uint8_t rive_lower[] = {11, 12, 0, 8};
             static const uint8_t muncher_lower[] = {15, 11, 12, 13};
-            int color = y < 192 ? shared_creatures[asset].colors[material]
+            int color = type == 14 ? vexirk_tie((x - 1.0f) / 141.0f,
+                                                (y - 1.0f) / 381.0f)
+                      : y < 192 ? shared_creatures[asset].colors[material]
                       : type == 8 ? rive_lower[material] : muncher_lower[material];
             size_t dst = ((size_t)y * 576u + x) * 4u;
             for (int c = 0; c < 3; ++c)

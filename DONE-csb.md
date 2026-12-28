@@ -17215,8 +17215,8 @@ viewport submitted 23,994 C14 vertices per facing with the shared
 mesh and LIGHT0. All 22 pairs of 640x400 English and Japanese frames
 matched byte for byte. Looking south from (3,25) shows the original
 0x105A group at (3,26). Looking south from (4,26) shows two Vexirks.
-The captures confirm grey robes, dark hands and red eyes, though the
-eyes are faint and the yellow waist tie is missing. This check used
+The initial captures showed grey robes, dark hands and red eyes, though
+the eyes were faint and the yellow waist tie was missing. This check used
 camera overrides without changing group records or forcing attacks.
 Walking there, casting in live gameplay and matched emulator frames
 remain unverified.
@@ -17258,3 +17258,23 @@ The controlled original F31E test checks a reusable silent C001 and an
 audible once-only C001. The latter opens the fakewall, disables the
 sensor and plays the FM Towns switch sound. Natural timing and failed
 timer injection remain unverified. Local effects remain deferred.
+
+## CSB Modern Mon Vexirk waist tie
+
+ReDMCSB DUNVIEW.C G0219:1641 and F0115:5319-5394 select G627..630.
+Both F31 editions show a yellow band over a tan edge (indices 11 and
+10). The front knot and tails span rows 28..35 at rest and 35..42 in
+the attack. The CSB adapter uses rest-space coordinates on the existing
+robe and overlap. The tie is a material detail. The geometry is unchanged.
+
+The focused adapter test checked palette slots, the gap between the tails,
+casting UVs and the rear seam. Fixed-camera GL captures of the original
+map 8 groups with LIGHT0 matched byte for byte across 22 F31E/J pairs.
+The same 22 pairs matched between editions after setting the attack bit
+on group 0x105A in a separate diagnostic run. Looking south from (3,25)
+showed the tie in both poses. The shorter end is partly obscured at rest
+and the longer end appears slightly broad.
+
+The available Tsugaru state reproduced the prison entrance. The admitted
+Japanese user save also starts on map 0. No matched map 8 emulator frame,
+walked approach or naturally timed cast was verified.

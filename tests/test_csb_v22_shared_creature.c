@@ -7,6 +7,17 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Sample the CSB cloth atlas at source rows in the 49-pixel pose. */
+static void check_tie(const uint8_t *texture, const uint8_t rgb[3],
+                      float u, int row)
+{
+    int x = (int)(1.5f + 141*u);
+    int y = (int)(1.5f + 381*(1 - (row + 0.5f)*1.765f/(49*1.8f)));
+    const uint8_t *pixel = texture + 4*(576*y + x);
+    for (int c = 0; c < 3; ++c)
+        assert(pixel[c] == (uint8_t)(rgb[c]*(255.0f/63.0f)));
+}
+
 int main(void)
 {
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
@@ -162,6 +173,19 @@ int main(void)
                         unsigned slot = mesh->vertices[index].material;
                         int rest = (int)(reference[i*8+3] * 4);
                         int cast = (int)(vertices[i*8+3] * 4);
+                        if (slot == 0) {
+                            /* Only robe and overlap cross the belt rows.
+                             * No rear triangle may span the front knot. */
+                            float v = index >= 1693 && index < 2335 ?
+                                      mesh->vertices[index].v / 2.7f : 1.0f;
+                            float expected_v = (1.5f + 381*v) / 384;
+                            int next = i - i%3 + (i+1)%3;
+                            assert(rest == 0 && cast == 0);
+                            assert(fabsf(vertices[i*8+4] - expected_v) < 0.0001f);
+                            assert(fabsf(reference[i*8+4] - expected_v) < 0.0001f);
+                            assert(vertices[i*8+3] == reference[i*8+3]);
+                            assert(fabsf(vertices[i*8+3] - vertices[next*8+3]) < 0.125f);
+                        }
                         if (index < 84) {
                             assert(slot == 3 && rest == 1 && cast == 1);
                             ++eyes;
@@ -186,6 +210,19 @@ int main(void)
         assert(!csb_v22_shared_creature_texture(type, palette, texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
         assert(csb_v22_shared_creature_texture(type, palette, texture, CSB_V22_SHARED_TEXTURE_BYTES));
         if (type == 14) {
+            for (int i = 0; i <= 4; ++i) {
+                check_tie(texture, palette[11], i*0.25f, 29);
+                check_tie(texture, palette[10], i*0.25f, 30);
+                check_tie(texture, palette[1], i*0.25f, 33);
+            }
+            check_tie(texture, palette[11], 0.57f, 28);
+            check_tie(texture, palette[11], 0.57f, 35);
+            check_tie(texture, palette[11], 0.57f, 33);
+            check_tie(texture, palette[1], 0.59f, 33);
+            check_tie(texture, palette[1], 0.596f, 33);
+            check_tie(texture, palette[11], 0.615f, 33);
+            check_tie(texture, palette[1], 0.615f, 35);
+            check_tie(texture, palette[1], 0.57f, 36);
             const int colors[] = {1, 8, 0, 11};
             for (int band = 0; band < 4; ++band) {
                 const uint8_t *pixel = texture + 4*(144*band + 72 + 576*96);
