@@ -45437,7 +45437,8 @@ static int csb_v1_runtime_f0225_teleporter(
             if (square < 0 || ((square & 0xf0) != 0x20 &&
                                (square & 0xf0) != 0x40 &&
                                (square & 0xf0) != 0x90 &&
-                               (square & 0xf0) != 0x30)) return 0;
+                               (square & 0xf0) != 0x30 &&
+                               (square & 0xf0) != 0xb0)) return 0;
         }
         const struct CreatureBehaviorProfile_Compat *chaos =
             CREATURE_GetProfile_Compat(23);
@@ -45462,8 +45463,13 @@ static int csb_v1_runtime_f0225_teleporter(
             levitated_sensor = sr && sensor_type == CSB_THING_TYPE_SENSOR &&
                 sensor_size >= 8 && csb_v1_runtime_read_u16(sr) == THING_ENDOFLIST;
         }
+        /* F0267 stops when the next C01 is closed or excludes creatures. */
+        int inert_teleporter = square >= 0 && (square & 0xf0) == 0xb0 &&
+            csb_v1_runtime_f0225_inert_teleporter(
+                d, level, target_x, target_y, (square & 8) != 0);
         if ((target_x == x && target_y == y) || square < 0 ||
-            (!plain_corridor && !levitated_pit && !plain_door && !levitated_sensor) ||
+            (!plain_corridor && !levitated_pit && !plain_door && !levitated_sensor &&
+             !inert_teleporter) ||
             csb_v1_runtime_group_destination_has_party_or_group(
                 profile, level, target_x, target_y)) return 0;
     }

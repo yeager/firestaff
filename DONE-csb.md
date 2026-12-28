@@ -15183,3 +15183,8 @@ Natural throws and close views remain open.
 Ten further runtime command prefixes match Tsugaru-validated indexed
 rasters. The private 30-frame comparison found zero differences across
 913,920 pixels. The extracted-media route regression passed.
+
+## CSB two-hop inert teleporter endpoint
+
+The bounded route now accepts an isolated C01 that is closed or excludes
+creatures. Local tick tests and controlled F31E/J dungeon probes passed.
