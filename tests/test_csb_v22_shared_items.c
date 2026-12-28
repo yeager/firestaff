@@ -33,6 +33,30 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Sample the F31 coin at the flight tilt, excluding the cast shadow
+ * and transparent padding. G503 and G582 both span eight metal columns. */
+static void check_coin_contour(const float *vertices, int count)
+{
+    static const unsigned expected[4] = {0x3c, 0xff, 0xff, 0x7e};
+    unsigned rows[4] = {0};
+    for (int i = 0; i < count; i += 3) {
+        float x[3], y[3];
+        for (int k = 0; k < 3; ++k) {
+            const float *v = vertices+(i+k)*8;
+            x[k] = 3.5f+v[0]*82/0.9f;
+            y[k] = 1.85f+(v[2]*0.4226183f-v[1]*0.9063078f)*82/0.9f;
+        }
+        float a = x[1]-x[0], b = y[1]-y[0], c = x[2]-x[0], d = y[2]-y[0];
+        float area = a*d-b*c;
+        if (area <= 0.000001f) continue;
+        for (int r = 0; r < 4; ++r) for (int j = 0; j < 8; ++j) {
+            float u = (j-x[0])*d-(r-y[0])*c, v = (r-y[0])*a-(j-x[0])*b;
+            if (u >= 0 && v >= 0 && u+v <= area) rows[r] |= 1u<<j;
+        }
+    }
+    for (int r = 0; r < 4; ++r) assert(rows[r] == expected[r]);
+}
+
 int main(void)
 {
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
@@ -186,11 +210,37 @@ int main(void)
     }
     assert(fabsf(coin_radius - 0.9f*5.0f/82.0f) < 0.00001f);
     assert(fabsf(coin_height - 0.9f*0.95f/82.0f) < 0.00001f);
-    for (int silver = 0; silver <= 1; ++silver)
-        assert(csb_v22_coin_textures(silver, palette, color, detail,
+    for (int silver = 0; silver <= 1; ++silver) {
+        uint8_t coin_palette[16][3] = {{0}};
+        coin_palette[8][0] = 63;
+        coin_palette[1][1] = 63;
+        assert(csb_v22_coin_textures(silver, coin_palette, color, detail,
                                      CSB_V22_CHEST_TEXTURE_BYTES));
+        assert(color[112*4+silver] == 255 && color[112*4+1-silver] == 0);
+    }
     assert(!csb_v22_coin_textures(2, palette, color, detail,
                                     CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_f31_coin_build(5, front, capacity, &n));
+    assert(!csb_v22_f31_coin_build(9, front, capacity, &n));
+    for (int subtype = 6; subtype <= 8; ++subtype) {
+        static const int stamps[] = {1704,612,192};
+        int stamp = 0;
+        assert(csb_v22_f31_coin_build(subtype, front, capacity, &n));
+        assert(n == 2208+stamps[subtype-6]);
+        assert(!csb_v22_f31_coin_build(subtype, front, (size_t)n*8u-1, &m));
+        for (int i = 0; i < n; ++i) {
+            const float *v = front+i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            if (v[3] == 0.875f) {
+                ++stamp;
+                assert(hypotf(v[0],v[2]) < 3.12f*0.8f*0.9f/82);
+                assert(v[1] < 0.95f*0.8f*0.9f/82);
+            }
+        }
+        assert(stamp == stamps[subtype-6]);
+        check_coin_contour(front, n);
+    }
     assert(!csb_v22_sword_build(front, 1, &n));
     assert(csb_v22_sword_build(front, capacity, &n) && n == 6012);
     assert(!csb_v22_sword_build(front, (size_t)n*8u-1, &n));

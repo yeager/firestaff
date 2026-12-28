@@ -200,7 +200,7 @@ int main(int argc, char **argv)
     write16(dungeon.raw_data+record+6,0xffffu);
     const int weapons[]={3,30,33,20,21,16,40,42,41,43,35,36,0,1,45,25,26,44,4,29,34,37,38,39,22};
     /* These C10 objects use the same fixed flight rules. */
-    const int junk[]={50,49,48,46,45,44,39,40,41,42,43,4,5,52,47,51,2,3,37,38,9,16,17,24};
+    const int junk[]={50,49,48,46,45,44,39,40,41,42,43,4,5,52,47,51,2,3,37,38,9,16,17,24,6,7,8};
     dungeon.thing_data_bases[10]=record+8;
     dungeon.thing_type_counts[10]=1;
     const size_t weapon_count=sizeof(weapons)/sizeof(weapons[0]);

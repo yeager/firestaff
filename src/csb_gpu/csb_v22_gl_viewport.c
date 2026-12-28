@@ -215,7 +215,7 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t food_texture_id[8];
     uint8_t food_color[8][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t food_detail[8][CSB_V22_CHEST_TEXTURE_BYTES];
-    float *potion_template, *round_potion_template, *scroll_template, *coin_template;
+    float *potion_template, *round_potion_template, *scroll_template, *coin_template[3];
     float *key_template[2], *waterskin_template, *amulet_template, *wooden_shield_template, *round_shield_template, *iron_helmet_template;
     int wooden_shield_vertex_count, round_shield_vertex_count, wooden_shield_texture_valid;
     uint64_t wooden_shield_texture_id;
@@ -328,7 +328,7 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t key_texture_id[2];
     uint8_t key_color[2][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t key_detail[2][CSB_V22_CHEST_TEXTURE_BYTES];
-    int coin_vertex_count, coin_texture_valid[2];
+    int coin_vertex_count[3], coin_texture_valid[2];
     uint64_t coin_texture_id[2];
     uint8_t coin_color[2][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t coin_detail[2][CSB_V22_CHEST_TEXTURE_BYTES];
@@ -406,7 +406,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->potion_template);
     free(state->round_potion_template);
     free(state->scroll_template);
-    free(state->coin_template);
+    for (int i = 0; i < 3; ++i) free(state->coin_template[i]);
     free(state->key_template[0]);
     free(state->key_template[1]);
     free(state->wooden_shield_template);
@@ -1500,19 +1500,25 @@ static int prepare_food_actor(CSB_V22_GLViewportState *state, int count,
     return 1;
 }
 
-static int prepare_coin_actor(CSB_V22_GLViewportState *state, int silver,
+static int is_coin_aspect(int subtype, int graphic)
+{
+    return subtype >= 6 && subtype <= 8 && graphic == (subtype == 7 ? 582 : 503);
+}
+
+static int prepare_coin_actor(CSB_V22_GLViewportState *state, int subtype,
     int flying, float x, float z, const uint8_t palette[16][3],
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
 {
     const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
-    if (silver < 0 || silver > 1) return 0;
-    if (!state->coin_template) {
-        state->coin_template = malloc(capacity * sizeof(float));
-        if (!state->coin_template ||
-            !csb_v22_coin_build(state->coin_template, capacity,
-                                &state->coin_vertex_count)) {
-            free(state->coin_template);
-            state->coin_template = NULL;
+    if (subtype < 6 || subtype > 8) return 0;
+    int variant = subtype-6, silver = subtype == 7;
+    float **shape = &state->coin_template[variant];
+    int *vertices = &state->coin_vertex_count[variant];
+    if (!*shape) {
+        *shape = malloc(capacity * sizeof(float));
+        if (!*shape || !csb_v22_f31_coin_build(subtype, *shape, capacity, vertices)) {
+            free(*shape);
+            *shape = NULL;
             return 0;
         }
     }
@@ -1523,10 +1529,10 @@ static int prepare_coin_actor(CSB_V22_GLViewportState *state, int silver,
         state->coin_texture_id[silver] = state->next_texture_id;
         state->coin_texture_valid[silver] = 1;
     }
-    packet->vertex_count = state->coin_vertex_count;
+    packet->vertex_count = *vertices;
     packet->extended_vertices = NULL;
-    packet->extended_shape_id = UINT32_C(0x434f494e) + (unsigned)!!flying;
-    memcpy(packet->vertices, state->coin_template,
+    packet->extended_shape_id = UINT32_C(0x434f494e) + 2u*(unsigned)variant + (unsigned)!!flying;
+    memcpy(packet->vertices, *shape,
            (size_t)packet->vertex_count * 8u * sizeof(float));
     for (int i = 0; i < packet->vertex_count; ++i) {
         float *v = packet->vertices + i*8;
@@ -2683,10 +2689,9 @@ static int prepare_scene_actors(
                 ++count;
                 continue;
             }
-            if (group->type == 10 && group->object_subtype >= 6 &&
-                group->object_subtype <= 8 &&
-                native_graphic == (group->object_subtype == 7 ? 582 : 503)) {
-                if (!prepare_coin_actor(state, group->object_subtype == 7, 0,
+            if (group->type == 10 && is_coin_aspect(
+                    group->object_subtype, native_graphic)) {
+                if (!prepare_coin_actor(state, group->object_subtype, 0,
                         actor_x, actor_z, active_palette_rgb6,
                         &state->actor_packets[count], &draws[count])) return -1;
                 draws[count].actor_key =
@@ -3082,10 +3087,9 @@ static int prepare_scene_actors(
                     ++count;
                     continue;
                 }
-                if (object.thing_type == 10 && object.subtype_index >= 6 &&
-                    object.subtype_index <= 8 &&
-                    native_graphic == (object.subtype_index == 7 ? 582 : 503)) {
-                    if (!prepare_coin_actor(state, object.subtype_index == 7, 1,
+                if (object.thing_type == 10 && is_coin_aspect(
+                        object.subtype_index, native_graphic)) {
+                    if (!prepare_coin_actor(state, object.subtype_index, 1,
                             actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count]))
                         return -1;
@@ -5075,6 +5079,7 @@ static int draw_wide_contents_internal(
                     int graphic=csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                         object.thing_type,object.subtype_index);
                     carried=(object.thing_type==7 && object.subtype_index==0 && graphic==500) ||
+                        (object.thing_type==10 && is_coin_aspect(object.subtype_index, graphic)) ||
                         (object.thing_type==10 && is_amulet(object.subtype_index, graphic)) ||
                         (object.thing_type==10 && is_key_aspect(object.subtype_index, graphic)) ||
                         fixed_item_kind(object.thing_type, object.subtype_index, graphic)>=0 ||

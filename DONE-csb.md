@@ -15511,3 +15511,11 @@ The bounded scan also resolves an isolated adjacent poison bolt.
 The focused suite passed 10,006 checks, including the reduced poison
 burst at the source square. Controlled original F31E/J group probes
 passed. Lethal poison and natural combat remain open.
+
+## CSB G503 and G582 coins
+
+GPT-6.3 Astra authored the Sar, Silver and Gor stamps in Bob on the
+shared milled coin. The source selects the three designs and palettes.
+F31E/J floor and wide flight GL tests passed on default and software
+rendering, and DM1 coin CPU and GL tests passed. The source metal
+contours matched at a 25-degree tilt. Stamp relief is inferred.

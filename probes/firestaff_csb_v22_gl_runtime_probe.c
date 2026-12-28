@@ -9286,6 +9286,12 @@ int main(int argc, char **argv)
                         goto cleanup;
                     printf("CSB V2.2 F31 Key viewport %d: changed=%zu\n", subtype, changed);
                 }
+                if (type == 10 && subtype >= 6 && subtype <= 8) {
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != (subtype == 7 ? 582 : 503) || changed < 20u)
+                        goto cleanup;
+                    printf("CSB V2.2 F31 Coin viewport %d: changed=%zu\n", subtype, changed);
+                }
                 if (type == 10 && (subtype == 47 || subtype == 51)) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                             type, subtype) != 573 || changed < 20u) goto cleanup;

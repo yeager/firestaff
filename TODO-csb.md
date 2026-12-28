@@ -4878,3 +4878,7 @@ Verify lethal lightning and natural encounter timing.
 ## CSB adjacent poison bolt follow-up
 
 Verify lethal poison and natural encounter timing.
+
+## CSB coin visual review
+
+Review the three stamps in close views and natural throws.
