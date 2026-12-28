@@ -4034,6 +4034,13 @@ The current GPU probe constructs type 13 in an original Rockpile pose;
 F31 startup maps contain only Rockpile and Mummy groups.
 ## V2.2 live Vexirk verification
 
+Replace the rejected C14 H3.5 candidate before runtime integration.
+Sampled textured views matched the F31E/J G627 LIGHT0 front palette
+and outline, but mesh sections through the hood and waist showed flat
+faces and stepped sides. Require a sculpted hood recess, distinct sleeves
+and robe folds in profile. Validate the replacement and its reduced mesh
+in Bob before checking poses, floor contact, clipping and caster cues.
+
 The isolated 3D viewport draws original F31 Vexirk front/side/back/
 attack aspects. Verify a live moving and attacking encounter after M11
 integration, then compare matched original emulator frames. The probe
