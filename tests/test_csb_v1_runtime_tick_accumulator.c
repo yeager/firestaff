@@ -25765,6 +25765,96 @@ static int test_original_f0373_alcove_group_guard(const char *path)
 /* Original CSB dungeon and weapon record, with a controlled C14 crossing.
  * Only the in-memory copy is modified. F0266 checks both the source cell
  * and the two leading destination cells before F0267 commits movement. */
+static int test_original_f0275_storage_load(const char *path)
+{
+    CSB_V1_DungeonData d;
+    CSB_V1_RuntimeProfile p;
+    uint8_t bytes[32684];
+    FILE *f = fopen(path, "rb");
+    int level = -1, x = -1, y = -1, cell = -1, sensor = -1, object = -1;
+    int object_type = -1, weight;
+    unsigned checksum = 0;
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu) return 1;
+    memset(&d, 0, sizeof(d));
+    if (csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) return 1;
+    csb_v1_dungeon_set_current(&d);
+    for (int l = 0; l < d.level_count && sensor < 0; ++l)
+        for (int xx = 0; xx < d.level_widths[l] && sensor < 0; ++xx)
+            for (int yy = 0; yy < d.level_heights[l] && sensor < 0; ++yy) {
+                int first, t;
+                if (((csb_v1_dungeon_get_raw_square(&d,l,xx,yy)>>5)&7) != 0) continue;
+                first = t = csb_v1_dungeon_get_first_thing(&d,l,xx,yy);
+                for (int n=0; n<128 && t>=0 && t!=THING_ENDOFLIST && t!=THING_NONE; ++n) {
+                    int type, size;
+                    const uint8_t *r = csb_v1_dungeon_get_thing_record(&d,(uint16_t)t,&type,NULL,&size);
+                    if (!r || size < 2 || type >= 4) break;
+                    if (type == 3 && size >= 8 && (test_get_le16(r,2)&127)==13) {
+                        int u = first;
+                        for (int m=0; m<128 && u>=0 && u!=THING_ENDOFLIST && u!=THING_NONE; ++m) {
+                            int ut, us;
+                            CSB_V1_F0141G0209ObjectInfoReceiptPc34 receipt;
+                            const uint8_t *v = csb_v1_dungeon_get_thing_record(&d,(uint16_t)u,&ut,NULL,&us);
+                            if (!v || us < 2) break;
+                            if (ut > 4 && ut < 14 && ((u>>14)&3)==((t>>14)&3) &&
+                                csb_v1_runtime_f0141_g0209_object_info_receipt_pc34(&d,(uint16_t)u,&receipt)) {
+                                int ot = dm1_v1_dungeon_get_object_type_for_info_index_pc34(receipt.object_info_index);
+                                if (ot >= 0 && ot < 512) {
+                                    sensor=t; object=u; object_type=ot; level=l; x=xx; y=yy; cell=(t>>14)&3;
+                                    break;
+                                }
+                            }
+                            u=test_get_le16(v,0);
+                        }
+                    }
+                    t=test_get_le16(r,0);
+                }
+            }
+    if (sensor < 0) goto fail;
+    {
+        int size;
+        const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,(uint16_t)sensor,NULL,NULL,&size);
+        if (!r || size<8) goto fail;
+        /* Isolate the original C013 and its original wall object. */
+        test_put_le16(d.raw_data,(int)(r-d.raw_data)+2,(uint16_t)((object_type<<7)|13));
+        test_put_le16(d.raw_data,(int)(r-d.raw_data)+4,0x0800u);
+        test_put_le16(d.raw_data,(int)(r-d.raw_data)+6,0u);
+    }
+    csb_v1_runtime_init(&p,NULL);
+    p.dungeon_handle=&d; p.current_level=level; p.party_state_valid=1; p.leader_index=0;
+    p.party_state.ChampionCount=1; p.party_state.LeaderHandThing=THING_NONE;
+    p.party_state.Champions[0].Load=1000;
+    p.party_state.Champions[0].Attributes=0;
+    weight=csb_v1_runtime_get_object_weight_pc34_compat(&p,(uint16_t)object);
+    if (weight <= 0 ||
+        !csb_v1_runtime_trigger_wall_ornament_click_runtime_hand(&p,x,y,cell) ||
+        p.party_state.LeaderHandThing!=(uint16_t)object ||
+        p.party_state.Champions[0].Load!=1000+weight ||
+        !(p.party_state.Champions[0].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_LOAD)) goto fail_profile;
+    p.party_state.Champions[0].Attributes &= ~CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
+    if (!csb_v1_runtime_trigger_wall_ornament_click_runtime_hand(&p,x,y,cell) ||
+        p.party_state.LeaderHandThing!=THING_NONE ||
+        p.party_state.Champions[0].Load!=1000 ||
+        !(p.party_state.Champions[0].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_LOAD)) goto fail_profile;
+    p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_unload();csb_v1_dungeon_free(&d);
+    puts("Original CSB C013 pickup/deposit updates leader load and redraw flag.");
+    return 0;
+fail_profile:
+    fprintf(stderr,"F0275 C013 load failed at %d,%d,%d cell %d weight %d\n",level,x,y,cell,weight);
+    p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
+fail:
+    csb_v1_dungeon_unload();csb_v1_dungeon_free(&d); return 1;
+}
+
 /* F0245 -> F0185 -> F0267. The original C006 is activated with
  * controlled occupancy; only the private in-memory dungeon is changed. */
 static int test_original_f0245_generated_floor_sensor(const char *path)
@@ -27008,6 +27098,8 @@ int main(int argc, char **argv)
         return test_original_self_teleporter_arrival(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0366-map-context") == 0)
         return test_original_f0366_map_context(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0275-storage-load") == 0)
+        return test_original_f0275_storage_load(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0245-generated-floor-sensor") == 0)
         return test_original_f0245_generated_floor_sensor(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0245-occupied-generator") == 0)

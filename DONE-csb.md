@@ -17036,3 +17036,16 @@ and below-floor light cases. F31E/J wide floor-type GL tests and shared
 viewport comparisons passed with original media. These tests establish
 the visibility calculation and scene submission. A natural pit encounter
 and volumetric appearance against Tsugaru remain unreviewed.
+
+### Wall storage hand transfers
+
+ReDMCSB MOVESENS.C F0275 uses F0297/F0298 for leader-hand transfers.
+The runtime now routes wall storage hand changes through the existing
+leader load accounting and LOAD redraw flag handling. Explicit caller-owned
+hands remain independent of party load.
+
+A controlled original F31E MINI.DAT test picks up and deposits an existing
+object through a C013 wall sensor. It checks the hand, load and LOAD flag
+after each action. The prior runtime fails the pickup load check; the
+updated runtime and full local accumulator suite pass. This does not verify
+natural input timing or every wall sensor effect.

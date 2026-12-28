@@ -18024,6 +18024,20 @@ static int csb_v1_runtime_rotate_wall_cell_sensors(
     return 1;
 }
 
+/* F0275 uses F0297/F0298 for the real leader hand. An explicit
+ * caller-owned hand remains independent of the party's load. */
+static void csb_v1_runtime_set_wall_hand_pc34(
+    CSB_V1_RuntimeProfile *profile, uint16_t *hand, uint16_t thing)
+{
+    if (!hand) return;
+    if (profile && profile->party_state_valid &&
+        hand == &profile->party_state.LeaderHandThing) {
+        (void)csb_v1_runtime_set_leader_hand_f0297_f0298_pc34(profile, thing);
+    } else {
+        *hand = thing;
+    }
+}
+
 static int csb_v1_runtime_trigger_wall_ornament_click_core(
     CSB_V1_RuntimeProfile *profile,
     int map_x,
@@ -18313,7 +18327,7 @@ static int csb_v1_runtime_trigger_wall_ornament_click_core(
                 thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
                 continue;
             }
-            *leader_hand_thing = storage_thing;
+            csb_v1_runtime_set_wall_hand_pc34(profile, leader_hand_thing, storage_thing);
             leader_hand_empty = 0;
             object_type = sensor_data;
         } else if (storage_action == 2) {
@@ -18331,7 +18345,7 @@ static int csb_v1_runtime_trigger_wall_ornament_click_core(
                 thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
                 continue;
             }
-            *leader_hand_thing = 0xFFFFu;
+            csb_v1_runtime_set_wall_hand_pc34(profile, leader_hand_thing, 0xFFFFu);
             leader_hand_empty = 1;
             object_type = -1;
         } else if (storage_action == 3) {
@@ -18346,7 +18360,7 @@ static int csb_v1_runtime_trigger_wall_ornament_click_core(
                 continue;
             }
             csb_v1_runtime_write_u16(hand_record, 0xFFFFu);
-            *leader_hand_thing = 0xFFFFu;
+            csb_v1_runtime_set_wall_hand_pc34(profile, leader_hand_thing, 0xFFFFu);
             leader_hand_empty = 1;
             object_type = -1;
         } else if (storage_action == 4) {
@@ -18357,7 +18371,7 @@ static int csb_v1_runtime_trigger_wall_ornament_click_core(
              * F0167 cannot allocate an object. Leave the hand empty in
              * that case and continue the sensor's effects. */
             if (generated_thing != THING_NONE && generated_thing != THING_ENDOFLIST) {
-                *leader_hand_thing = generated_thing;
+                csb_v1_runtime_set_wall_hand_pc34(profile, leader_hand_thing, generated_thing);
                 leader_hand_empty = 0;
                 object_type = csb_v1_runtime_object_type_from_thing(
                     dungeon, generated_thing);
@@ -18394,7 +18408,7 @@ static int csb_v1_runtime_trigger_wall_ornament_click_core(
                 thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
                 continue;
             }
-            *leader_hand_thing = square_thing;
+            csb_v1_runtime_set_wall_hand_pc34(profile, leader_hand_thing, square_thing);
             leader_hand_empty = 0;
             object_type = csb_v1_runtime_object_type_from_thing(
                 dungeon,
@@ -18497,7 +18511,6 @@ int csb_v1_runtime_trigger_wall_ornament_click_runtime_hand(
     int map_y,
     int cell)
 {
-    uint16_t leader_hand;
     int queued;
 
     /* MOVESENS.C F0275:1397-1398 skips every wall sensor except
@@ -18505,7 +18518,7 @@ int csb_v1_runtime_trigger_wall_ornament_click_runtime_hand(
      * point handles ordinary wall clicks. */
     if (!profile || !profile->party_state_valid || profile->leader_index < 0)
         return 0;
-    leader_hand = csb_v1_runtime_normalize_leader_hand_thing(
+    profile->party_state.LeaderHandThing = csb_v1_runtime_normalize_leader_hand_thing(
         profile->party_state.LeaderHandThing);
     queued = csb_v1_runtime_trigger_wall_ornament_click_core(
         profile,
@@ -18513,9 +18526,7 @@ int csb_v1_runtime_trigger_wall_ornament_click_runtime_hand(
         map_y,
         cell,
         -1,
-        &leader_hand);
-    profile->party_state.LeaderHandThing =
-        csb_v1_runtime_normalize_leader_hand_thing(leader_hand);
+        &profile->party_state.LeaderHandThing);
     if (profile->csbwin_gameblock2_summary_valid) {
         profile->csbwin_object_in_hand = profile->party_state.LeaderHandThing;
     }

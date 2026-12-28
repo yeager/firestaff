@@ -21497,6 +21497,11 @@ if(BUILD_TESTING)
         "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
     set_tests_properties(csb_f0366_map_context_original_E
         PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    add_test(NAME csb_f0275_storage_load_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-f0275-storage-load
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_f0275_storage_load_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
     add_test(NAME csb_f0245_generated_floor_sensor_original_E
         COMMAND test_csb_v1_runtime_tick_accumulator --original-f0245-generated-floor-sensor
         "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
