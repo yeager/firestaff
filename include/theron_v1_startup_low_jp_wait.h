@@ -83,6 +83,11 @@ static inline bool gr_low_jp_wait_step(TheronV1SceneColdMappedBus *b,
 }
 /* The selected record's $4B2D caller uses the same inline dispatcher
  * with its return four stack bytes above the bitmap caller. */
+static inline bool gr_low_jp_scene_inline_word(TheronV1SceneColdMappedBus *b,uint16_t addr)
+{
+ return ljw_word(b,addr,0x4b2fu) || ljw_word(b,addr,0x4b38u) ||
+        ljw_word(b,addr,0x4b4du);
+}
 static inline bool gr_low_jp_scene_wait_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles)
 {
@@ -96,18 +101,29 @@ static inline bool gr_low_jp_scene_wait_step(TheronV1SceneColdMappedBus *b,
     b->mpr[2]!=0x68 || b->mpr[3]<0x68 || b->mpr[3]>0x87 ||
     b->mpr[5]!=0x70 || b->mpr[6]!=0x69 || b->mpr[7]!=0 ||
     !ljw_word(b,0x21e6,0x4621) || !lus_eq(b,0x21e8,0x6a)) return false;
- for(unsigned i=0;i<sizeof call;i++) if(!lus_eq(b,(uint16_t)(0x4b2du+i),call[i])) return false;
+ uint8_t lo,hi;
+ if(!lus_r(b,(cpu->pc==0xc1dfu)?0x21e3u:0x2001u,&lo) ||
+    !lus_r(b,(cpu->pc==0xc1dfu)?0x21e4u:0x2002u,&hi)) return false;
+ uint16_t ptr=(uint16_t)(lo|((unsigned)hi<<8));
+ if(cpu->pc>=0x5990u && cpu->pc<=0x5994u) ptr=0x4b2fu;
+ /* Once the inline helper starts, the pointer may still be on the stack. */
+ if(cpu->pc>=0x5981u && cpu->pc<=0x598fu) {
+  if(!lus_r(b,0x21e3u,&lo) || !lus_r(b,0x21e4u,&hi)) return false;
+  ptr=(uint16_t)(lo|((unsigned)hi<<8));
+ }
+ if(ptr!=0x4b2fu && ptr!=0x4b38u && ptr!=0x4b4du) return false;
+ for(unsigned i=0;i<sizeof call;i++) if(!lus_eq(b,(uint16_t)(ptr-2u+i),call[i])) return false;
  for(unsigned i=0;i<sizeof entry;i++) if(!lus_eq(b,(uint16_t)(0xc1dfu+i),entry[i])) return false;
  for(unsigned i=0;i<sizeof code;i++) if(!lus_eq(b,(uint16_t)(0x5981u+i),code[i])) return false;
  if ((cpu->pc==0xc1e2 || (cpu->pc>=0x5995 && cpu->pc<=0x59a0)) ?
-     !ljw_word(b,0x2001,0x4b2f) : !ljw_word(b,0x21e3,0x4b2f)) return false;
- TheronV1ColdCpu c=*cpu; unsigned n; uint8_t lo,hi;
+     !ljw_word(b,0x2001,ptr) : !ljw_word(b,0x21e3,ptr)) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n;
  if(c.pc==0xc1df) {
   if(c.sp!=0xe2 ||
      !lus_push(b,&c,0xc1) || !lus_push(b,&c,0xe1)) return false;
   c.pc=0x5981; n=7;
  } else if(c.pc==0xc1e2) {
-  if(c.sp!=0xe2 || !ljw_word(b,0x2001,0x4b2f) ||
+  if(c.sp!=0xe2 || !ljw_word(b,0x2001,ptr) ||
      !ljw_word(b,0x2003,0xc1e2) ||
      !lus_push(b,&c,0xc1) || !lus_push(b,&c,0xe4)) return false;
   c.pc=0xc39e; n=7;
@@ -117,9 +133,9 @@ static inline bool gr_low_jp_scene_wait_step(TheronV1SceneColdMappedBus *b,
              d<=20?0xe4:d==21?0xe3:0xe2;
   if(d>=sizeof code || c.sp!=sp ||
      (d<=14 && !ljw_word(b,0x21e1,0xc1e1)) ||
-     (d<=14 && !ljw_word(b,0x21e3,0x4b2f)) ||
+     (d<=14 && !ljw_word(b,0x21e3,ptr)) ||
      (d>=10 && !ljw_word(b,0x2003,0xc1e2)) ||
-     (d>=20 && !ljw_word(b,0x2001,0x4b2f))) return false;
+     (d>=20 && !ljw_word(b,0x2001,ptr))) return false;
   switch(d) {
   case 0: case 1:
    if(!lus_pop(b,&c,d==0?&c.x:&c.y)) return false;

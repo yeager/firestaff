@@ -1252,6 +1252,36 @@ static inline bool gr_low_us_d22f_step(TheronV1SceneColdMappedBus *b,
 }
 /* The selected second tile returns to the counter and VBlank wait.
  * The outer far frame remains live after the mapper frame is consumed. */
+/* The US nested far call resumes at $CAC9 with its $C6BA return
+ * above the retained $DBBF caller frame. */
+static inline bool gr_low_us_cac9_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t outer[]={0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
+  0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+ static const uint8_t code[]={0xee,0x26,0x29,0x20,0x2c,0x45,0x60};
+ if(!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=0xeau ||
+    b->mpr[6]!=0x6au || b->mpr[5]!=0x70u ||
+    !gr_code(b,0x21efu,outer,sizeof outer) ||
+    !gr_word(b,0x21ebu,0xc6bau) || !gr_word(b,0x21edu,0xdbbfu) ||
+    !gr_code(b,0xcac9u,code,sizeof code)) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v,lo,hi;
+ switch(c.pc) {
+ case 0xcac9:
+  if(!lus_r(b,0x2926u,&v)) return false;
+  ++v; if(!lus_w(b,0x2926u,v)) return false;
+  gr_nz(&c,v); c.pc+=3; n=7; break;
+ case 0xcacc:
+  if(!gr_jsr(b,&c,0x452cu)) return false;
+  n=7; break;
+ case 0xcacf:
+  if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi) ||
+     (lo|((unsigned)hi<<8))!=0xc6bau) return false;
+  c.pc=0xc6bbu; n=7; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
 static inline bool gr_low_jp_cab6_step(TheronV1SceneColdMappedBus *b,
  TheronV1ColdCpu *cpu,unsigned *cycles)
 {
