@@ -400,8 +400,10 @@
   crown shape, cyan markings and bark finish. Their roots still sweep
   forward during the attack.
 
-- In the nearest center floor view, Modern DM1 shows folded Leg Mail
-  and Mithral Mail, paired Hosen and a mail shirt for Flamebain.
+- In the nearest center floor view, Modern DM1 shows Leg Mail and
+  Mithral Mail with raised folds, rolled bindings and a dark cuff
+  opening. Hosen appears as a pair of stockings and Flamebain as
+  a mail shirt.
 
 - Modern DM1 shows the Elven Doublet and Elven Huke as folded green
   cloth with yellow stitching and red studs on the dungeon floor.

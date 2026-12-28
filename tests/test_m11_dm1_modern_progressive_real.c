@@ -544,7 +544,7 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             const M11_Dm1FloorItemHostPresentationReceipt *r=checkFloorArmour;
             int x=r->destinationX,y=r->destinationY;
             int folded=r->graphicsId==522||r->graphicsId==523;
-            unsigned opaque=folded?638:r->graphicsId==568?667:0;
+            unsigned opaque=folded?638:r->graphicsId==568?667:r->graphicsId==518?391:0;
             int left=x<0?0:x,right=x+r->destinationW;
             if(right>224)right=224;
             if(creatures || items!=1 || (r->graphicsId==554 && observedArmourSubtype!=3) ||
@@ -560,15 +560,18 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 different+=ids[i]!=frame->materialId[i];
                 int sx=(i%896)/4,sy=(i/896)/4+33;
                 gpu+=frame->materialId[i]==13;
-                if(scene->sourceSurfaceOwner[(sy-33)*224+sx]!=2 ||
+                /* G518 at (19,27) crosses the wall and floor boundary
+                 * at row 126. The other drops lie fully on the floor. */
+                int surface=(r->graphicsId==518 && sy<126)?1:2;
+                if(scene->sourceSurfaceOwner[(sy-33)*224+sx]!=surface ||
                    sx<x-6 || sx>=x+r->destinationW+6 ||
                    sy<y-4 || sy>=y+r->destinationH+4)return 0;
                 if(opaque && ids[i]==13 && sx>=x && sx<x+r->destinationW && sy>=y && sy<y+r->destinationH &&
                    p->sprite.rgba8[(sy-y)*p->sprite.strideBytes+(sx-x)*4+3])overlap++;
             }
-            /* The old G522 and G523 hems reached only 61% and 78%
-             * intersection over union with their native silhouettes. */
-            unsigned minPercent=folded?85u:75u;
+            /* Previous silhouette overlap on G518, G522 and G523 was
+             * 36%, 61% and 78% respectively. */
+            unsigned minPercent=folded?85u:r->graphicsId==518?81u:75u;
             if(opaque && 100*overlap<minPercent*(opaque*16+itemPixels-overlap))return 0;
             unsigned minimum=(unsigned)p->sprite.width*p->sprite.height*3;
             /* Allow isolated rasterization edge ties on other drivers. */
@@ -4795,6 +4798,40 @@ static int creature_approach(M11_GameViewState *s,const char *archive,uint8_t *f
             &s->world.dungeon->maps[map],palette6) ||
        M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)return 0;
     return 1;
+}
+
+/* Map 5, (19,27). The G518 receipt belongs to Mithral Mail in
+ * the leg slot, distinct from the torso and foot variants. */
+static int mithral_mail_check(M11_GameViewState *s,const char *archive,
+                              uint8_t *indexed,uint8_t *rgba)
+{
+    if(!creature_approach(s,archive,indexed,5,18,27,1))return 0;
+    M11_GameView_Draw(s,indexed,320,200);
+    M11_Dm1FloorItemHostPresentationReceipt r={0};
+    M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+    unsigned type,subtype;
+    uint8_t writers[224*136];
+    if(!r.valid||r.sourceThing!=0x5875||r.graphicsId!=518||r.sourceMirrored||
+       r.sourceZone!=2500||r.sourceZoneRow!=8||
+       r.destinationX!=61||r.destinationY!=117||r.destinationW!=39||r.destinationH!=14||
+       !dm1_modern_item_identity(s->world.things,r.sourceThing,518,&type,&subtype)||
+       type!=THING_TYPE_ARMOUR||subtype!=35||
+       !M11_GameView_CopyDm1ModernProgressiveItemOwners(s,writers,sizeof(writers)))return 0;
+    unsigned opaque=0;
+    for(unsigned i=0;i<sizeof(writers);i++)opaque+=writers[i]!=0;
+    if(opaque!=391)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    int before=presentSuccess;
+    checkFloorArmour=&r;
+#endif
+    uint64_t creatures=0,items=0;
+    int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    checkFloorArmour=NULL;
+    if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+       (presentSuccess!=before+1||observedArmourSubtype!=35))return 0;
+#endif
+    return ok&&!creatures&&items==1;
 }
 
 /* Map 13 Dragon97 has one centred member. First let F0179 latch its
@@ -9574,6 +9611,7 @@ int main(void)
         M11_GameView_Init(&view);
         if(!M11_GameView_StartDm1(&view,archive))goto done;
     }
+    if(!mithral_mail_check(&view,archive,indexed,rgba))goto done;
     if(!dragon_pose_check(&view,archive,indexed,rgba))goto done;
     if(!chaos_pose_check(&view,archive,indexed,rgba))goto done;
     if(!fuse_lord_check(&view,archive,indexed,rgba,25) ||

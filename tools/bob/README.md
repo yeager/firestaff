@@ -189,6 +189,17 @@ python3 -B tools/bob/export_dm1_mail.py \
     --output-dir src/engine
 ```
 
+ReDMCSB `DUNGEON.C` G0237 lines 183 and 185 map Leg Mail and
+Mithral Mail to aspect 19 with distinct icons 91 and 92. The folded
+trousers in [dm1_leg_mail.pipe](dm1_leg_mail.pipe) follow G518's
+bright central ridge, dark front opening and raised tip on the right.
+The cuff depth, six links on the rolled binding and the interior
+are inferred. The contact patch under the knee supports the central
+fold. The renderer fits the bounding circle of the mesh to the width
+of a source rectangle. The 1.104 width factor compensates for the
+depth of the cuffs. The 1.02 height factor preserves the floor anchor.
+The stockings retain their original fit.
+
 The optional box projection in the shared exporter chooses each face's
 widest plane for the ring pattern. It splits UV seams after calculating
 the smooth normals and omits collinear triangles from the OBJ fan.

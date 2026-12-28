@@ -338,7 +338,7 @@ static int render(int clipped,unsigned *coverage)
 #ifdef DM1_ITEM_MAIL_TEST
  p.height=p.width*(21.0f/59.0f);
  if(dm1_modern_floor_mail_icon(mailSubtype)>=0&&mailSubtype!=54u)
-  p.height*=DM1_MODERN_LOWER_MAIL_HEIGHT_RATIO;
+  p.height*=dm1_modern_lower_mail_height(mailSubtype);
 #endif
  p.sourceMaskX=0;p.sourceMaskY=33;
  memset(mask,255,sizeof(mask));memset(occluder,255,sizeof(occluder));
@@ -761,6 +761,22 @@ int main(void)
    }
    if(used!=3u)return 1;
   }
+  /* The binding and lifted folds share UV seams between both
+   * finishes. Require a grounded knee, dark cuffs and a bright ridge. */
+  unsigned grounded=0,dark=0,light=0,rough=0;
+  if(legs->rest->vertexCount!=3965 || legs->rest->indexCount!=15162)return 1;
+  for(unsigned i=0;i<legs->rest->vertexCount;i++){
+   const DM1ModernCreatureVertex *v=legs->rest->vertices+i;
+   const DM1ModernCreatureSurface *a=legs->surfaces+i,*b=bright->surfaces+i;
+   if(v->y<0 || v->y>1.8001f || a->u!=b->u || a->v!=b->v ||
+      a->baseColor[0]>=b->baseColor[0] || a->roughness<=b->roughness)return 1;
+   if(v->material)continue;
+   grounded+=v->y<0.0001f;
+   dark+=a->baseColor[0]<0.16f;
+   light+=a->baseColor[0]>0.31f;
+   rough+=a->roughness>0.67f;
+  }
+  if(grounded<10 || dark<150 || light<100 || rough<150)return 1;
   mailSubtype=33;
   if(!render(0,&baseline)||baseline<100)return 1;
   mailSubtype=35;

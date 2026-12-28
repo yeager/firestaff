@@ -269,6 +269,21 @@ const DM1ModernItemImport *dm1_modern_elven_garment_import(void)
     return &asset;
 }
 
+/* G518 has a bright diagonal fold between a darker gathered waist
+ * and a shaded cuff. Vary the finish in rest space to keep lighting
+ * consistent at the box-projected UV seams and through reflection. */
+static void finish_leg_mail(DM1ModernCreatureSurface *s,
+                            const DM1ModernCreatureVertex *v)
+{
+    float ridge=(v->x+0.38f*v->z+6.0f)/11.0f;
+    float sheen=expf(-ridge*ridge);
+    float exposed=fminf(1.0f,v->y*0.52f+0.18f);
+    float gain=(0.44f+0.81f*sheen)*exposed;
+    if(v->material)gain=v->z>10.0f?0.31f:0.87f;
+    for(int k=0;k<3;k++)s->baseColor[k]*=gain;
+    s->roughness+=0.18f*(1.0f-sheen)+0.08f*(1.0f-exposed);
+}
+
 const DM1ModernItemImport *dm1_modern_floor_mail_import(unsigned subtype)
 {
     /* Flamebain uses the G518 torso silhouette and keeps its own icon. */
@@ -296,16 +311,17 @@ const DM1ModernItemImport *dm1_modern_floor_mail_import(unsigned subtype)
                 COUNT(hosen_indices),finishes[0],2,0.210753f,-1.067795f,6.4f,
                 mesh,surfaces,base))return NULL;
         }else if(!build_item(leg_mail_vertices,COUNT(leg_mail_vertices),leg_mail_indices,
-            COUNT(leg_mail_indices),finishes[0],2,-0.238130f,-1.586230f,7.8f,
+            COUNT(leg_mail_indices),finishes[0],2,-0.150000f,-0.647000f,9.662140f,
             mesh,surfaces,base))return NULL;
         for(unsigned i=0;i<mesh->vertexCount;i++){
             DM1ModernCreatureVertex *v=mesh->vertices+i;
             /* Like the Aketon, choose the broadest projection per face
              * so the rings stay round on the sides of each fold. */
             unsigned axis=foot?hosen_axis[i]:leg_mail_axis[i];
-            float height=(v->y/1.8f-0.5f)*21.0f*DM1_MODERN_LOWER_MAIL_HEIGHT_RATIO;
+            float height=(v->y/1.8f-0.5f)*21.0f*dm1_modern_lower_mail_height(subtype);
             surfaces[i].u=v->u=0.5f+(axis==0?v->z:v->x)/60.0f;
             surfaces[i].v=v->v=0.5f+(axis==1?v->z:height)/24.0f;
+            if(!foot)finish_leg_mail(surfaces+i,v);
         }
     }
     if(variant!=1u)return base;
@@ -316,6 +332,7 @@ const DM1ModernItemImport *dm1_modern_floor_mail_import(unsigned subtype)
         *s=surfaces[i];
         s->roughness=m->roughness;s->metallic=m->metallic;
         memcpy(s->baseColor,m->baseColor,sizeof(s->baseColor));
+        finish_leg_mail(s,mesh->vertices+i);
     }
     DM1ModernItemImport mithral=*base;
     mithral.surfaces=legSurfaces[1];

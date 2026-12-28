@@ -36,6 +36,12 @@ the explosions, the alternation with Lord Chaos or the final transition.
 Check alternating foot plants and cloth motion against PC34 views before
 replacing the fixed split stance.
 
+## Modern floor mail
+
+Check the folded leg armour after a native pickup and drop on the
+other side of the corridor. The floor checks cover the original map
+3 and 5 placements and the combined coverage of the map 4 pile.
+
 ## Modern Ruster
 
 Compare the G601 feet and feelers during a natural map 8 turn. The

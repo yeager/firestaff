@@ -355,11 +355,14 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
             return;
         }
         if(subtype!=54u){
-            /* The D1C projection supplies the depth of the folded legs.
-             * Keep the lower edge fixed while reducing the vertical span. */
-            p->y-=0.5f*(1.0f-DM1_MODERN_LOWER_MAIL_HEIGHT_RATIO)*p->height;
+            /* Keep the D1C floor anchor. The common transform fits
+             * a bounding circle. Compensate for the leggings' folded
+             * depth so the raised cuffs span the full G518 image. */
+            float ratio=dm1_modern_lower_mail_height(subtype);
+            p->y+=0.5f*(ratio-1.0f)*p->height;
             p->previousY=p->y;
-            p->height*=DM1_MODERN_LOWER_MAIL_HEIGHT_RATIO;
+            p->height*=ratio;
+            if(subtype!=37u)p->width*=1.104f;
         }
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
         return;

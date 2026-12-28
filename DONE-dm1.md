@@ -13646,6 +13646,17 @@ agreed on all 20 sampled item receipts and eight after the drop.
 The map 6 probe did not expose a Flamebain receipt. Its shirt fit
 was checked in the focused render test.
 
+The revised [Bob leggings](tools/bob/README.md#pc34-g518-mail)
+have 13 closed components, 3,965 vertices after UV splits and 5,054
+triangles. The iron and mithral variants share the folds and use
+different finishes. Hosen reproduced byte for byte. In controlled
+PC34 views, the projected G518 silhouette overlap rose from 36.6% to
+82.9% for Leg Mail on map 3 at (3,23,W) and from 35.6% to 84.6% for
+Mithral Mail on map 5 at (18,27,E). CPU and OpenGL coverage agreed
+in both views and at (26,29,E) on map 4. The latter comparison covers
+the whole pile, whose overlapping items cannot be measured separately
+by material ID.
+
 ## Modern Screamer Tripo transfer
 
 Recovered the private G603 study and sampled 90,116 positions and UVs.

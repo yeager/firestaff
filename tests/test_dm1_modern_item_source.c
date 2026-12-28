@@ -417,6 +417,13 @@ int main(void)
    if(!p.sourceItemMesh||p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3)||
       dm1_modern_item_pose(&p)!=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,v)||
       fabsf(p.y-0.5f*p.height+7.0f)>0.001f||p.previousY!=p.y)return 1;
+   /* Only the leggings get the deeper fold. Both mirrors keep
+    * the source floor anchor and the stockings retain their fit. */
+   if(v==33||v==35||v==37){
+    float width=v==37?39.0f:39.0f*1.104f;
+    float height=v==37?14.0f*0.64f:14.0f*1.02f;
+    if(fabsf(p.width-width)>0.001f||fabsf(p.height-height)>0.001f)return 1;
+   }
    if(n<2)continue;
    r.sourceZoneRow=7;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
