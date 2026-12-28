@@ -14773,3 +14773,9 @@ All 44 integer-dispatched F31E/J probes passed. CSB's original
 dungeons contain no C01, so the new cases inject a controlled C01
 into the in-memory original C04 scene. They do not prove a natural
 CSB teleporter encounter.
+
+## CSB native open D1C doorway
+
+F31E map-0 (19,1,S) matched all 30,464 Tsugaru indices for the
+open D1C doorway at (19,2). The original-media route regression
+passed. This controlled view does not verify door operation or traversal.

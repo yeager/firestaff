@@ -148,6 +148,18 @@ def main():
                 hashlib.sha256(raster).hexdigest() !=
                 "f73fff472af58eacc3e1a7972bf626c92afaa0e1ec3263527984edba5e5ab625"):
             raise AssertionError("F31E D2 center wall portrait viewport changed")
+        # The open D1C door at (19,2) exposes the threshold from the north.
+        # This checks the source's open-door composition and adjacent walls.
+        doorway = Path(directory) / "d1-open-door.raw"
+        run = subprocess.run([probe, "en", data, "--new-game", str(doorway),
+                              "19", "1", "2"], capture_output=True,
+                             text=True, check=True)
+        raster = doorway.read_bytes()
+        if (run.stdout.strip() != "level=0 x=19 y=1 direction=2" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "64b39343d78de81a5cdf514f00c9441d0b158ae101daa9411a608ba688a601be"):
+            raise AssertionError("F31E open D1 center door viewport changed")
         for level in ("-1", "999", "invalid"):
             invalid_level = Path(directory) / "invalid-level.raw"
             run = subprocess.run([probe, "en", data, "--new-game", str(invalid_level),
