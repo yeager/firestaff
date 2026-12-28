@@ -4788,3 +4788,7 @@ Inspect the flared head in close views and natural throws.
 
 Inspect focus transitions with partially occluded creatures and verify
 the eye region in natural encounters. The upper-body proxy is bounded.
+
+## CSB G564 Horn of Fear review
+
+Inspect the opening and surface finish in close views and natural throws.

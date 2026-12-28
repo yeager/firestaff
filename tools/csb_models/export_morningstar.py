@@ -14,7 +14,7 @@ def main():
                         choices=("morningstar", "stone_club", "rock", "wood_club",
                                  "stick", "throwing_star", "dart", "flamitt", "crossbow",
                                  "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword", "mace",
-                                 "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit"))
+                                 "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -62,6 +62,8 @@ def main():
                      "upper": 0, "lower": 0, "stone": 2}
     elif model == "dragon_spit":
         materials = {"rod": 0, "socket": 1, "lip": 1, "rim": 1, "tip": 2}
+    elif model == "horn":
+        materials = {"body": 0, "bell": 2}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -111,6 +113,19 @@ def main():
                         else:
                             # G479 shows a dark wrap every three pixels.
                             band = 7 if (x + 0.30*z + 37.28) % 3 < 1.23 else 6
+                    elif model == "horn":
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        if material == 0:
+                            # Alternating raised bands on G564.
+                            if x < -6.5:
+                                band = int(abs(z+4.5) < 0.6)
+                            else:
+                                period = 2.71 if x < 3 else 2
+                                band = int((x+0.28*z+(8.08 if x < 3 else 7.08)) % period < 1.31)
+                        elif y-0.12*(z-2.01) > 5.94:
+                            band = 1
+                        elif y > 3 and ((x+9.46)/5.1)**2+((z-2.01)/4.25)**2 < 1:
+                            band = 2 if 3.72 < y < 3.94 else 3
                     elif model == "dragon_spit" and material == 2:
                         # G531 darkens the lower facets and the very end.
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))

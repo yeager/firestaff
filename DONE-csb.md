@@ -15102,3 +15102,11 @@ a small visible part of a heavily occluded creature.
 The controlled map 0 (19,1,N) portrait matches Tsugaru at all 30,464
 indexed viewport pixels. The extracted-media route suite passed. Natural
 routing and interaction remain unverified.
+
+## CSB G564 Horn of Fear
+
+GPT-6.3 Astra authored a Bob model from the original G564 contour.
+DUNVIEW G0209 maps weapon subtype 43 to the graphic and M564 name 135.
+Both F31 editions retain the contour and dark opening before lighting.
+Geometry, export, original floor and staged flight passed six focused
+tests on default and software GL. Depth and finish are inferred.

@@ -901,6 +901,39 @@ int main(void)
     for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[spit_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[4*64+3] < detail[2*64+3] && detail[2*64+3] < detail[3]);
+    assert(!csb_v22_horn_build(front, 1, &n));
+    assert(csb_v22_horn_build(front, capacity, &n) && n == 5820);
+    assert(!csb_v22_horn_build(front, (size_t)n*8u-1, &n));
+    unsigned horn_bands = 0, horn_parts = 0;
+    float throat = 0, lip = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        unsigned band = (unsigned)(4*v[3]);
+        horn_bands |= 1u << band;
+        float column = 15.5f + v[0]*82/0.9f;
+        float row = 6.5f + v[2]*82/0.9f;
+        assert(column > -0.5f && column < 27.5f);
+        if (column > 27) {
+            assert(row > 1 && row < 3 && band < 2);
+            horn_parts |= 1u;
+        }
+        if (column < 1 && row > 7) horn_parts |= 2u;
+        if (column > 10 && row < 0) horn_parts |= 4u;
+        if (column > 5 && column < 7 && row > 7.5f && row < 9.5f)
+            throat = fmaxf(throat, v[1]);
+        if (row > 12 && band == 1) lip = fmaxf(lip, v[1]);
+    }
+    assert(horn_bands == 15 && horn_parts == 7);
+    assert(throat > 0.03f && lip > throat + 0.025f);
+    assert(!csb_v22_horn_textures(palette, color, detail, 1));
+    assert(csb_v22_horn_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    const int horn_indices[] = {3,3,5,5,3,3,0,0};
+    for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
+        assert(color[i*64+c] == (uint8_t)(palette[horn_indices[i]][c]*255.0f/63.0f+0.5f));
+    assert(detail[2*64+3] < detail[3] && detail[3] < detail[6*64+3]);
     assert(!csb_v22_mace_build(front, 1, &n));
     assert(csb_v22_mace_build(front, capacity, &n) && n == 5916);
     assert(!csb_v22_mace_build(front, (size_t)n*8u-1, &n));

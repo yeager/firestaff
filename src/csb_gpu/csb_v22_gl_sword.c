@@ -925,6 +925,32 @@ int csb_v22_dragon_spit_textures(const uint8_t palette[16][3], uint8_t *color,
     return blade_palette(palette, color, detail, capacity, indices, roughness);
 }
 
+/* ReDMCSB DUNGEON.C G0237:147 maps weapon 43 to aspect 65.
+ * DUNVIEW.C G0209:1489 adds 66 to DEFS.H M612:2391 for G564.
+ * F31E M564 entry 135 names the Horn of Fear. G0238:306 and
+ * F0142:1219-1226 keep the same object aspect in flight. */
+#include "csb_v22_horn_mesh.inc"
+
+int csb_v22_horn_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(horn_faces)/sizeof(horn_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i)
+        sword_triangle(vertices+i*24u, horn_points[horn_faces[i].a],
+                       horn_points[horn_faces[i].b],
+                       horn_points[horn_faces[i].c], horn_faces[i].material);
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_horn_textures(const uint8_t palette[16][3], uint8_t *color,
+                          uint8_t *detail, size_t capacity)
+{
+    static const int indices[8] = {3,3,5,5,3,3,0,0};
+    static const uint8_t roughness[8] = {134,134,92,92,168,168,213,213};
+    return blade_palette(palette, color, detail, capacity, indices, roughness);
+}
+
 /* Bob-authored geometry follows F31 bitmap 532. The editable source and
  * deterministic export live in tools/csb_models. */
 #include "csb_v22_morningstar_mesh.inc"
