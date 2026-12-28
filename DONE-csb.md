@@ -15164,3 +15164,9 @@ These poses do not establish parity for the complete campaign.
 F0267 links the group after the teleporter loop. The isolated C00
 door guard also applies to the two-hop route. Local tick tests and
 controlled F31E/J dungeon probes passed. Longer routes remain guarded.
+
+## CSB two-hop levitating sensor landing
+
+F0267 links levitating C23 through F0163 without generic F0276 sensor
+processing. The isolated C03 guard now applies after two hops. The
+local tick suite and controlled F31E/J dungeon probes passed.

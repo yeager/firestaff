@@ -21742,7 +21742,7 @@ static void test_csb_f0225_one_hop_teleporter(void)
 /* F0267 follows two silent relative C01s before linking the group. */
 static void test_csb_f0225_two_teleporters(void)
 {
-    for (int mode = 0; mode < 262; ++mode) {
+    for (int mode = 0; mode < 263; ++mode) {
         CSB_V1_RuntimeProfile p;
         CSB_V1_DungeonData *d = calloc(1, sizeof(*d));
         uint8_t *raw = malloc(160), before[160];
@@ -21782,6 +21782,15 @@ static void test_csb_f0225_two_teleporters(void)
             test_put_le16(raw, 64, 2);
             raw[real_format_square_offset(1, 2)] = 0x98;
         }
+        if (mode == 262) {
+            d->thing_data_bases[3] = 120; d->thing_type_counts[3] = 1;
+            test_put_le16(raw, 120, 0xfffe);
+            test_put_le16(raw, 132, 0x0c00);
+            test_put_le16(raw, 134, 0x0400);
+            test_put_le16(raw, 136, 0x0401);
+            test_put_le16(raw, 64, 2);
+            raw[real_format_square_offset(1, 2)] = 0x30;
+        }
         csb_v1_dungeon_set_current(d);
         csb_v1_runtime_init(&p, NULL);
         p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
@@ -21793,7 +21802,7 @@ static void test_csb_f0225_two_teleporters(void)
         seed_test_active_group_target(&p, 0x1000, 1, 1, 0, 1, 1);
         p.active_group_state[0].cells = mode & 1 ? 0xa2 : 0xff;
         memcpy(before, raw, sizeof(before));
-        if (mode < 256 || mode == 260 || mode == 261) {
+        if (mode < 256 || mode == 260 || mode == 261 || mode == 262) {
             int second = (mode >> 2) & 3;
             int first = mode & 3;
             int direction = (mode & 32) ? second :
@@ -21803,7 +21812,7 @@ static void test_csb_f0225_two_teleporters(void)
             CHECK(result == 1 &&
                   csb_v1_dungeon_get_first_thing(d, 0, 2, 1) == 0x0400 &&
                   csb_v1_dungeon_get_first_thing(d, 0, 2, 2) == 0x0401 &&
-                  (mode == 261 ? test_get_le16(raw, 120) == 0x1000 :
+                  (mode == 261 || mode == 262 ? test_get_le16(raw, 120) == 0x1000 :
                    csb_v1_dungeon_get_first_thing(d, 0, 1, 2) == 0x1000) &&
                   p.active_group_state[0].directions == direction &&
                   p.active_group_state[0].cells == cells &&
@@ -24355,7 +24364,7 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
             p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); goto fail_current;
         }
     }
-    if (probe_mode >= 17 && probe_mode <= 547) {
+    if (probe_mode >= 17 && probe_mode <= 548) {
         /* CSB's original dungeon has no C01 records. Append a controlled
          * C01 to the in-memory dungeon and retain the original C04. */
         int old_size = d.raw_size;
@@ -24406,13 +24415,13 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                 memset(second, 0, 6);
                 test_put_le16(second, 0, 0xfffe);
                 test_put_le16(second, 2, (uint16_t)(0x2000 | (final_x & 31) |
-                    ((final_y & 31) << 5) | (((probe_mode == 547 ? 320 : probe_mode - 226) >> 2 & 3) << 10) |
-                    (((probe_mode == 547 ? 320 : probe_mode - 226) & 32) ? 0x1000 : 0) |
+                    ((final_y & 31) << 5) | (((probe_mode >= 547 ? 320 : probe_mode - 226) >> 2 & 3) << 10) |
+                    (((probe_mode >= 547 ? 320 : probe_mode - 226) & 32) ? 0x1000 : 0) |
                     ((probe_mode >= 290 && ((probe_mode - 290) & 128)) ? 0x8000 : 0)));
                 test_put_le16(second, 4, (uint16_t)(level << 8));
                 test_put_le16(t, 2, (uint16_t)(0x2000 | ((tx + 1) & 31) |
-                    ((ty & 31) << 5) | (((probe_mode == 547 ? 320 : probe_mode - 226) & 3) << 10) |
-                    (((probe_mode == 547 ? 320 : probe_mode - 226) & 16) ? 0x1000 : 0) |
+                    ((ty & 31) << 5) | (((probe_mode >= 547 ? 320 : probe_mode - 226) & 3) << 10) |
+                    (((probe_mode >= 547 ? 320 : probe_mode - 226) & 16) ? 0x1000 : 0) |
                     ((probe_mode >= 290 && ((probe_mode - 290) & 64)) ? 0x8000 : 0)));
                 test_put_le16(t, 0, 0x0401);
                 ok = csb_dungeon_move_thing_between_levels_default(
@@ -24420,6 +24429,29 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                 raw[d.level_offsets[level] + (tx + 1) * d.level_heights[level] + ty] = 0xb8;
                 if (probe_mode == 546)
                     raw[d.level_offsets[level] + final_x * d.level_heights[level] + final_y] = 0x48;
+                if (probe_mode == 548) {
+                    int sl = -1, sx = -1, sy = -1, kind, size;
+                    for (int l = 0; l < d.level_count && !door_record; ++l)
+                        for (int x = 0; x < d.level_widths[l] && !door_record; ++x)
+                            for (int y = 0; y < d.level_heights[l] && !door_record; ++y) {
+                                int thing = csb_v1_dungeon_get_first_thing(&d, l, x, y);
+                                if (thing < 0 || thing == 0xfffe || ((thing >> 10) & 15) != 3) continue;
+                                const uint8_t *r = csb_v1_dungeon_get_thing_record(
+                                    &d, (uint16_t)thing, &kind, NULL, &size);
+                                if (r && kind == 3 && size >= 8 && test_get_le16(r, 0) == 0xfffe) {
+                                    door_record = r; door_thing = (uint16_t)thing;
+                                    sl = l; sx = x; sy = y;
+                                }
+                            }
+                    ok = door_record && csb_dungeon_move_thing_between_levels_default(
+                        door_thing, sl, sx, sy, level, final_x, final_y) == 0;
+                    raw[d.level_offsets[level] + final_x * d.level_heights[level] + final_y] = 0x30;
+                    if (ok) {
+                        uint8_t *sensor = (uint8_t *)door_record;
+                        test_put_le16(sensor, 2, DM1_SENSOR_FLOOR_CREATURE);
+                        test_put_le16(sensor, 4, (1 << 6) | (DM1_EFFECT_SET << 3));
+                    }
+                }
                 if (probe_mode == 547) {
                     int dl = -1, dx = -1, dy = -1, kind, size;
                     for (int l = 0; l < d.level_count && !door_record; ++l)
@@ -24504,7 +24536,7 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                 ok = result == 1 &&
                     csb_v1_dungeon_get_first_thing(&d, level, tx, ty) == 0x0400 &&
                     csb_v1_dungeon_get_first_thing(&d, level, tx + 1, ty) == 0x0401 &&
-                    (probe_mode == 547 ? door_record &&
+                    (probe_mode >= 547 ? door_record &&
                      test_get_le16(door_record, 0) == group.group_thing :
                      csb_v1_dungeon_get_first_thing(&d, level, final_x, final_y) == group.group_thing) &&
                     p.active_group_state[0].map_x == final_x && p.active_group_state[0].map_y == final_y &&
