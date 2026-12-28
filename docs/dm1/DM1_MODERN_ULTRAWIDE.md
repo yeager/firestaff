@@ -35,9 +35,11 @@ A source-map ray walk accepts ordinary corridors with one reviewed floor
 item, one verified group, one hidden wall fitting, one bare closed
 fake wall, up to four closed pits, up to two clear teleporter squares
 or unmarked floor sensors as described below. The Hall also allows
-up to four invisible champion records in plain corridors. Supported groups are a lone walking
-Mummy, a lone Vexirk and the map 8 Vexirk pair. Additional Things, visible
-projectiles, doors and unsupported terrain retain the fitted central canvas.
+up to four invisible champion records in plain corridors. Supported groups
+include a lone Rockpile, Ghost, Mummy or Vexirk, a lone Demon in profile,
+a lone Ruster in profile or from behind, one or two Screamers, and the
+map 8 Vexirk pair. Additional Things, visible projectiles, doors and
+unsupported terrain retain the fitted central canvas.
 
 ## Terrain outside a cropped view
 
@@ -590,6 +592,134 @@ the four fitted rectangles above, rejects clicks just outside the center,
 and forces both an 8× to 6× GPU retry and a complete 11× to CPU fallback.
 It does not measure sustained frame rate
 or the final physical display scaling.
+
+## Ruster turns in the side bands
+
+PC34 DUNVIEW.C G0219 line 1632 gives the Ruster an 80×49 profile
+and a 48×49 rear view. F0115 lines 5321–5331 and 5529–5533 select
+G601 when the party direction minus the member direction is one or
+three modulo four. They mirror it for one and select G602 for zero.
+[Retail DOSBox-X measurements](../parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md)
+confirm the direction for G601. The same 49-row height keeps the 3D body
+at one scale across a turn. As in the central view, the mesh reflects
+its fork and feet together for G602 and the mirrored G601. The side
+cache records the reflection. The largest horizontal radius across
+16 walk phases was 0.221 squares, within the 0.25-square clearance.
+
+Two controlled PC34 map 8 entries cover opposite sides of a wall corner.
+Group 0x1039 occupies (15,30) and 0x104c occupies (23,10). In the
+2136×600 comparison, neither CPU nor OpenGL drew a creature sample on
+the hidden side of the corner. The CPU control removed just the wall
+at (16,30) for the northward view or (22,10) for the eastward view.
+
+| Party entry | Host tick | Source view | Visible samples | Wall removed | CPU/GL mask differences |
+| --- | ---: | --- | ---: | ---: | ---: |
+| (16,31,N) | 1 | G602 rear | 12,321 | 21,587 | 0 |
+| (16,31,N) | 2 | G601 | 15,388 | 25,624 | 0 |
+| (16,31,N) | 23 | G602 rear | 12,404 | 21,587 | 0 |
+| (22,11,E) | 1 | G601 mirrored | 10,153 | 22,707 | 0 |
+| (22,11,E) | 2 | G602 rear | 9,094 | 21,400 | 1 |
+
+The central canvas stayed byte-identical to the fitted view. This test
+uses the original archive and host idle ticks. Both encounters are in
+the left band. G600 front views, attacks, shifts, extra members and
+stale ACTIVE records still fall back to the fitted canvas.
+
+## Demon profiles in the side bands
+
+PC34 DUNVIEW.C G0219 line 1649 gives the Demon profile G658 a size
+of 64×89. F0115 lines 5321–5329 and 5529–5533 select it for an odd
+direction difference. They mirror it when party minus member direction
+is one modulo four. The side
+pass uses the same profile orientation as the central renderer. It
+requires a single centred member with a unique live ACTIVE owner,
+zero aspect and an unmarked corridor. Front, rear, shifted and attacking
+poses keep the fitted view.
+
+The original-media test uses controlled party entries to map 12 and a
+host idle update. At tick 1 group 0x105d stands at (13,17) facing north.
+Both views place it to the left of the central canvas. The test compares
+the CPU and offscreen OpenGL material masks at 2136×600 before
+post-processing. A separate CPU control removes walls from a scene copy.
+
+| Party entry | G658 mirror | Visible samples | Without walls | CPU/GL differences |
+| --- | --- | ---: | ---: | ---: |
+| (12,18,E) | Yes | 35,704 | 35,704 | 0 |
+| (17,13,W) | No | 1,150 | 2,126 | 0 |
+
+At tick 2 of the eastward view the Demon moves to (12,17), level with
+the camera. The side pass rejects that position. The central output
+matches the fitted canvas byte for byte. These observations cover the
+host timeline. The original game has no side bands.
+
+## Rockpile and Ghost in the side bands
+
+PC34 DUNVIEW.C G0219 lines 1634–1635 give G605 (64×43) and G607
+(64×83). Neither creature has a distinct side or rear sprite. The side
+pass places the existing mesh at the centre of its source square, uses
+the live F0147 direction and checks every walk phase against a quarter
+square of clearance from the central canvas. The same ownership checks
+as for Screamers apply. Only a lone member with zero aspect is supported.
+Additional members, attacks and shifts keep the fitted view.
+
+The original-media test uses controlled party entries to map 3 and host
+idle updates. A 2136×600 CPU and offscreen OpenGL comparison checks
+material IDs before post-processing.
+
+| Party entry | Tick | Observation | CPU samples | Mask differences |
+| --- | --- | --- | ---: | ---: |
+| (28,26,W) | 1 | Rockpile 0x101d at (26,28), north | 2,621 | 0 |
+| (28,26,W) | 2 | Same Rockpile turns west | 3,096 | 0 |
+| (29,26,S) | 1 | Same Rockpile behind a wall | 0 | 0 |
+| (29,19,N) | 1 | Ghost 0x1020 at (27,17), left | 3,659 | 1 |
+| (30,21,W) | 1 | Same Ghost at (27,17), right | 2,014 | 0 |
+| (30,21,W) | 15 | Ghost moves to (28,17) | 5,744 | 0 |
+| (30,21,W) | 26 | Ghost moves to (28,18) | 4,954 | 0 |
+
+Removing walls only in a CPU control exposed 5,517, 5,713 and 6,618
+Rockpile samples respectively. The live wall therefore obscured about
+half the mesh in the first two views and all of it in the third. From
+(29,19,N) the Ghost reached (28,17) at tick 3. One indexed creature
+draw then owned the scene and the side pass was rejected. The test
+compares the central canvas byte for byte with the fitted view.
+
+## Standing Screamers in the side bands
+
+The renderer accepts a centred Screamer or a pair with member zero in
+the northeast quarter and member one in the northwest. GROUP.C F0176
+lines 86–105 locate the members. DUNGEON.C F0145 and F0147 lines
+1264–1310 select active cells and packed directions on the party map.
+Each member faces independently. DUNVIEW.C G0219 line 1633 gives the
+64×60 standing image G603. The side view uses this size at one square
+to scale the existing mesh. There is no retail side-band sprite or
+additional hit target.
+
+The source gate checks the raw GROUP type and count, one live owner
+with a unique slot, the original image size and an unmarked corridor.
+Attacks, aspect shifts, other formations, extra Things on the square,
+central creature draws and meshes reaching the central canvas retain
+the fitted view. All 16 walk phases fit the horizontal radius used
+for this clearance test.
+
+### Original-media regression
+
+The test recruits Tiggy and controls the party entry to PC34 map 1.
+Host idle ticks update the original groups. The table compares CPU and
+offscreen OpenGL material masks at 2136×600, excluding contact shadows.
+
+| Party entry | Tick | Group and pose | CPU samples | Mask differences |
+| --- | --- | --- | ---: | ---: |
+| (6,24,N) | 2 | 0x109a moves to (5,23), left | 30,337 | 1 |
+| (10,27,N) | 1 | 0x109a at (5,24), behind wall | 0 | 0 |
+| (19,13,W) | 1 | 0x10a0 at (16,16), both north | 6,128 | 0 |
+| (19,13,W) | 2 | 0x10a0, only member zero turns east | 6,193 | 0 |
+| (20,14,S) | 1 | 0x10a0 at the right edge | 10,864 | 0 |
+
+In the last view member one alone covers 14 CPU samples. Behind member
+zero it adds no coverage and the GPU image matches member zero alone.
+The central 1280×800 canvas stays byte-identical with side rendering
+on and off. These controlled entries exercise the host timeline. The
+native save timeline's slot check has no separate visual witness here.
 
 ## A single Mummy in the side bands
 

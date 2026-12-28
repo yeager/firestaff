@@ -299,7 +299,7 @@ static int materializer_receipts(void)
     if (p.sourceMaterializerForm || p.width!=64 || p.height!=84) return 0;
     p.sourceCreatureType=19;
     for (int mirror=0;mirror<2;mirror++) {
-        p.sourceCreatureFacing=mirror?2:0;
+        p.sourceCreatureFacing=mirror?0:2;
         dm1_modern_fit_materializer(&p,1,0,648,!mirror,64,84);
         dm1_modern_fit_materializer(&p,1,1,648,mirror,64,84);
         dm1_modern_fit_materializer(&p,1,0,648,mirror,64,83);
@@ -1227,6 +1227,10 @@ int main(void)
     unsigned shoulders = creature_span(material);
     if (shoulders < 110 || !render(9, 3, 1) || creature_span(material) < shoulders*9/10 ||
         !render(9, 2, 0) || !render(9, 1, 0)) return 1;
+    /* The coverage checks above use the default atmosphere. Measure
+     * material colours and emission in clear air. Blue in-scattering
+     * masks the G669 red lining and the Wizard Eye's dark pupil. */
+    scene.atmosphere.density = 0.0f;
     /* Compare G584-G587 pincers, G588-G599 atlas channels, G600-G602 shell, G603-G604 foliage,
      * G605-G612 rubble, shroud and stone, G619-G622 bone and oak, G623-G626 wings, G627-G630 robes, G631-G634 hide, G635-G638 club,
      * G639-G642 wing veins, G643-G646 steel, G651-G652 spray, G653-G656 claws, G657-G660 coils and G665-G668 scales at front,
@@ -1247,10 +1251,10 @@ int main(void)
     for (unsigned model = 0; model < sizeof(detailed)/sizeof(*detailed); ++model)
     for (unsigned view = 0; view < 4; ++view) {
         int type = detailed[model];
-        /* GL always integrates the split-sum BRDF. Exercise the Ruster and
-         * steel with the same CPU cache used by the game. Keep the
-         * fixture's uniform environment and all fallback cases intact. */
-        if ((type == 5 || type == 18) && view == 0) {
+        /* GL always integrates the split-sum BRDF. Exercise the Ruster,
+         * steel and Water Elemental with the same CPU cache used by
+         * the game. Keep the uniform environment in this fixture. */
+        if ((type == 5 || type == 18 || type == 20) && view == 0) {
             scene.environment = (Dm1ModernEnvironment){scene.environmentColor, 1, 1, 3};
             if (!dm1_modern_specular_environment_build(&specular, &scene.environment,
                                                          scene.environmentColor)) return 1;
@@ -1355,7 +1359,7 @@ int main(void)
             if (!armour_legs(gpuHdr,gpuMaterial,view == 2)) return 1;
 #endif
         }
-        if ((type == 5 || type == 18) && view == 3) {
+        if ((type == 5 || type == 18 || type == 20) && view == 3) {
             scene.specularEnvironment = NULL;
             scene.environment = (Dm1ModernEnvironment){0};
             dm1_modern_specular_environment_destroy(&specular);
@@ -1654,17 +1658,17 @@ int main(void)
     scene.creatureMeshDetailStrength = 0.0f;
     /* Check G624, G636, G654 and G658 profile orientations under the east-facing camera. */
     for (int mirror = 0; mirror <= 1; mirror++) {
-        int dir = dm1_modern_creature_draw_facing(13, mirror ? 2 : 0, 1, 0, 624, mirror);
+        int dir = dm1_modern_creature_draw_facing(13, mirror ? 0 : 2, 1, 0, 624, mirror);
         if (dir != (mirror ? 0 : 2) || !render(13, (unsigned)dir, 0)) return 1;
-        dir = dm1_modern_creature_draw_facing(16, mirror ? 2 : 0, 1, 0, 636, mirror);
+        dir = dm1_modern_creature_draw_facing(16, mirror ? 0 : 2, 1, 0, 636, mirror);
         if (dir < 0 || !render(16, (unsigned)dir, 0) ||
             !trolin_club(hdr, material, !mirror)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
         if (!trolin_club(gpuHdr, gpuMaterial, !mirror)) return 1;
 #endif
-        dir = dm1_modern_creature_draw_facing(21, mirror ? 2 : 0, 1, 0, 654, mirror);
+        dir = dm1_modern_creature_draw_facing(21, mirror ? 0 : 2, 1, 0, 654, mirror);
         if (dir != (mirror ? 0 : 2) || !render(21, (unsigned)dir, 0)) return 1;
-        dir = dm1_modern_creature_draw_facing(22, mirror ? 2 : 0, 1, 0, 658, mirror);
+        dir = dm1_modern_creature_draw_facing(22, mirror ? 0 : 2, 1, 0, 658, mirror);
         if (dir < 0 || !render(22, (unsigned)dir, 0) ||
             !demon_eyes(hdr, material, !mirror) || demon_eyes(hdr, material, mirror)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL

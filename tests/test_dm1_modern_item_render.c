@@ -197,6 +197,37 @@ static int glass_check(const Dm1ModernCamera *camera,int gpu)
 }
 #endif
 #ifdef DM1_ITEM_GREAVES_TEST
+/* G521. Both plates and the loose end of the tie should meet the
+ * same floor. Check the actual projected lip in both handed views. */
+static int leg_plate_support(const Dm1ModernPrimitive *p,const Dm1ModernCamera *camera)
+{
+ const DM1ModernItemImport *floor=dm1_modern_item_pose(p);
+ if(!floor||floor->materialCount!=2)return 0;
+ float scale=dm1_creature_horizontal_scale(floor->rest,p->width);
+ float lowest=-INFINITY,rough=0,smooth=1;
+ unsigned contacts=0;
+ Dm1ModernPrimitive pose=*p;
+ pose.sourceCreatureFacing=p->sourceItemFacing;
+ for(unsigned i=0;i<floor->rest->vertexCount;i++){
+  const DM1ModernCreatureVertex *v=floor->rest->vertices+i;
+  if(v->y<0||v->y>1.8001f)return 0;
+  float world[3],n[3];
+  dm1_creature_transform(&pose,v,scale,world,n);
+  float row=101.0f-world[1]*112.0f/((world[0]-camera->x)*tanf(0.55f));
+  if(!isfinite(row))return 0;
+  lowest=fmaxf(lowest,row);
+  if(!v->material){
+   rough=fmaxf(rough,floor->surfaces[i].roughness);
+   smooth=fminf(smooth,floor->surfaces[i].roughness);
+  }
+  if(v->y<0.000002f){
+   if(row<125.0f||row>131.01f)return 0;
+   contacts|=v->material?4u:v->x<0?1u:2u;
+  }
+ }
+ return contacts==7u && fabsf(lowest-131.0f)<0.01f && rough-smooth>0.15f;
+}
+
 /* Use the corresponding inventory vertices to identify each rigid plate.
  * Uniform thin-shell centroids must lie inside their support triangles. */
 static int greave_support(const Dm1ModernPrimitive *p,const Dm1ModernCamera *camera)
@@ -338,7 +369,7 @@ static int render(int clipped,unsigned *coverage)
 #ifdef DM1_ITEM_MAIL_TEST
  p.height=p.width*(21.0f/59.0f);
  if(dm1_modern_floor_mail_icon(mailSubtype)>=0&&mailSubtype!=54u)
-  p.height*=DM1_MODERN_LOWER_MAIL_HEIGHT_RATIO;
+  p.height*=dm1_modern_lower_mail_height(mailSubtype);
 #endif
  p.sourceMaskX=0;p.sourceMaskY=33;
  memset(mask,255,sizeof(mask));memset(occluder,255,sizeof(occluder));
@@ -360,7 +391,10 @@ static int render(int clipped,unsigned *coverage)
   p.sourceItemMesh=1;p.sourceItemFacing=3;p.sourceItemMirror=greavesFloor==2;
   p.sourceMaskX=origin;p.sourceMaskY=top;
   p.sourceVisibility=(Dm1ModernTexture){mask,224,136,224*4};
-  if(plate)dm1_modern_fit_floor_leg_plate(&p);
+  if(plate){
+   dm1_modern_fit_floor_leg_plate(&p);
+   if(!leg_plate_support(&p,&camera))return 0;
+  }
   else if(!dm1_modern_fit_floor_greaves(&p)||!greave_support(&p,&camera))return 0;
  }
 #endif
@@ -441,8 +475,10 @@ static int render(int clipped,unsigned *coverage)
 #endif
 #ifdef DM1_ITEM_ROBE_TEST
  if(robeSubtype==10&&!clipped){
-  /* A grazing scatter term must vanish with the incident light. */
+  /* A grazing scatter term must vanish with the incident light.
+   * The haze also contributes radiance independently of the sky. */
   scene.lightIntensity=scene.pointLightIntensity=0;
+  memset(scene.atmosphere.color,0,sizeof(scene.atmosphere.color));
   memset(scene.environmentColor,0,sizeof(scene.environmentColor));
   /* Atmospheric in-scattering has its own color in this isolated test. */
   scene.atmosphere.density=0;
@@ -761,6 +797,22 @@ int main(void)
    }
    if(used!=3u)return 1;
   }
+  /* The binding and lifted folds share UV seams between both
+   * finishes. Require a grounded knee, dark cuffs and a bright ridge. */
+  unsigned grounded=0,dark=0,light=0,rough=0;
+  if(legs->rest->vertexCount!=3965 || legs->rest->indexCount!=15162)return 1;
+  for(unsigned i=0;i<legs->rest->vertexCount;i++){
+   const DM1ModernCreatureVertex *v=legs->rest->vertices+i;
+   const DM1ModernCreatureSurface *a=legs->surfaces+i,*b=bright->surfaces+i;
+   if(v->y<0 || v->y>1.8001f || a->u!=b->u || a->v!=b->v ||
+      a->baseColor[0]>=b->baseColor[0] || a->roughness<=b->roughness)return 1;
+   if(v->material)continue;
+   grounded+=v->y<0.0001f;
+   dark+=a->baseColor[0]<0.16f;
+   light+=a->baseColor[0]>0.31f;
+   rough+=a->roughness>0.67f;
+  }
+  if(grounded<10 || dark<150 || light<100 || rough<150)return 1;
   mailSubtype=33;
   if(!render(0,&baseline)||baseline<100)return 1;
   mailSubtype=35;

@@ -192,6 +192,10 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
     if(type==THING_TYPE_JUNK&&sub==50u&&
        (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=50||
         dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=193))return 0;
+    /* PC34 DUNGEON.C G0237:255,259 and OBJECT.C F0033:147-213. */
+    if(type==THING_TYPE_JUNK&&(sub==47u||sub==51u)&&
+       (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
+        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=(sub==47u?138:197)))return 0;
     /* F0033 selects rope icon 136. Its raw subtype must agree with the
      * decoded Thing before replacing the G571 floor graphic. */
     if(type==THING_TYPE_JUNK&&sub==45u&&
@@ -227,6 +231,25 @@ void dm1_modern_apply_floor_palette(Dm1ModernPrimitive *p,
     p->sourceItemNeutralLoss=(uint8_t)(255.0f*(1.0f-powf(gain,2.2f))+0.5f);
 }
 
+/* Measure the off-axis extent against the two rays through the sides
+ * of the PC34 rectangle. A near handle or loose end projects outwards. */
+static int floor_projected_span(const M11_Dm1FloorItemHostPresentationReceipt *item,
+    unsigned type,unsigned subtype,float *lo,float *hi)
+{
+    if(item->destinationW<=0)return 0;
+    const DM1ModernItemImport *asset=dm1_modern_floor_item_import_checked(type,subtype);
+    if(!asset)return 0;
+    float left=item->destinationX-112.0f,right=left+item->destinationW;
+    *lo=INFINITY;*hi=-INFINITY;
+    for(unsigned i=0;i<asset->rest->vertexCount;i++){
+        const DM1ModernCreatureVertex *v=asset->rest->vertices+i;
+        float x=item->sourceMirrored?-v->x:v->x;
+        float z=v->z*tanf(0.55f)/112.0f;
+        *lo=fminf(*lo,x+z*left);*hi=fmaxf(*hi,x+z*right);
+    }
+    return 1;
+}
+
 void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     const M11_Dm1FloorItemHostPresentationReceipt *item,
     unsigned type,unsigned subtype,int direction)
@@ -245,6 +268,17 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     p->sourceMaskX=(int16_t)item->destinationX;
     p->sourceMaskY=(int16_t)item->destinationY;
 
+    /* DUNVIEW.C G0209:1497 and F0115:4922-4933. G573 is 16 by 15
+     * including the isolated sparks. Preserve the full draw rectangle. */
+    if(type==THING_TYPE_JUNK&&(subtype==47u||subtype==51u)){
+        if(item->sourceZone!=2500||item->graphicsId!=573||
+           item->assetWidth!=16||item->assetHeight!=15){
+            p->sourceItemMesh=0;
+            return;
+        }
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        return;
+    }
     /* F0115 C2500. G517 and G561 differ in color and native height. */
     if(type==THING_TYPE_JUNK&&subtype>=9u&&subtype<=24u){
         int gold=subtype>=17u;
@@ -259,9 +293,8 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         p->previousY=p->y;
         return;
     }
-    /* The D1C Rabbit Foot spans columns 2..11 of 16. The Magnifier
-     * occupies columns 0..15 plus one column of shadow. Center their
-     * visible regions and compensate for the diagonal bounding circles. */
+    /* DUNVIEW.C G0209:1496,1501 and F0115:4922-4933. G572 spans
+     * columns 2..11 of 16. G577 points towards the lower left. */
     if(type==THING_TYPE_JUNK&&(subtype==46u||subtype==50u)){
         int foot=subtype==46u;
         if(item->sourceZone!=2500||item->sourceZoneRow!=8||
@@ -272,12 +305,32 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         }
         static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
         float pixel=p->width/item->assetWidth;
-        float side=(item->sourceMirrored?pixel:-pixel)*(foot?1.0f:0.5f);
-        float scale=foot?pixel*10.0f/9.199419f:pixel*16.0f/15.913377f;
+        float side=0;
+        if(foot){
+            /* Both D1C views occupy seven of ten projected columns.
+             * Fit that span and centre the pad and ring at column 4. */
+            float lo,hi,scale=pixel;
+            side=(item->sourceMirrored?1.4f:-1.4f)*pixel;
+            if(floor_projected_span(item,type,subtype,&lo,&hi) && hi>lo){
+                scale*=11.2f/(hi-lo);
+                side-=0.5f*(lo+hi)*scale;
+            }
+            p->width=13.343163f*scale;
+            p->height=4.90f*pixel;
+            p->y+=0.29f*pixel;
+        }else{
+            /* Keep the grip inside the original frame when perspective
+             * widens the diagonal. The upright bezel retains its height. */
+            float lo,hi,scale=pixel;
+            if(floor_projected_span(item,type,subtype,&lo,&hi) && hi-lo>17.0f){
+                scale*=17.0f/(hi-lo);
+                side=-0.5f*(lo+hi)*scale;
+            }
+            p->width=31.552961f*scale;
+            p->height=5.3792f*pixel;
+            p->y+=0.42f*pixel;
+        }
         p->x+=side*rightX[direction&3];p->z+=side*rightZ[direction&3];
-        p->width=(foot?12.255981f:21.265111f)*scale;
-        p->height=(foot?3.193044f:3.15f)*scale;
-        if(foot)p->y-=0.5f*pixel;
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
         p->previousX=p->x;p->previousY=p->y;p->previousZ=p->z;
         return;
@@ -306,6 +359,16 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
             return;
         }
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        /* DUNVIEW.C F0115:4923-4932. Fit the G506 flap in the two
+         * centre views. Its apparent depth grows with the angle below
+         * the horizon (row 101). At D0C the bottom is at row 164. */
+        if(item->sourceZoneRow==11||item->sourceZoneRow==8){
+            float bottom=(float)item->destinationY+item->destinationH;
+            float tilt=fminf(1.0f,fmaxf(0.0f,(bottom-101.0f)/63.0f));
+            p->y+=p->height*(2.15f/16.0f)*tilt;
+            p->previousY=p->y;
+            p->height*=1.0f-0.40f*tilt;
+        }
         return;
     }
     /* The open roll projects toward the viewer. Keep its bottom
@@ -355,11 +418,14 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
             return;
         }
         if(subtype!=54u){
-            /* The D1C projection supplies the depth of the folded legs.
-             * Keep the lower edge fixed while reducing the vertical span. */
-            p->y-=0.5f*(1.0f-DM1_MODERN_LOWER_MAIL_HEIGHT_RATIO)*p->height;
+            /* Keep the D1C floor anchor. The common transform fits
+             * a bounding circle. Compensate for the leggings' folded
+             * depth so the raised cuffs span the full G518 image. */
+            float ratio=dm1_modern_lower_mail_height(subtype);
+            p->y+=0.5f*(ratio-1.0f)*p->height;
             p->previousY=p->y;
-            p->height*=DM1_MODERN_LOWER_MAIL_HEIGHT_RATIO;
+            p->height*=ratio;
+            if(subtype!=37u)p->width*=1.104f;
         }
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
         return;
@@ -504,31 +570,44 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         p->sourceItemMesh=0;
         return;
     }
-    /* G562 and G578 are 15x13. The box spans 13 columns and the last two
-     * contain the cast shadow. Preserve the source bottom and mirror
-     * the offset along with the clasp. */
+    /* DUNVIEW.C G0209:1486,1502 and F0115:4923-4932. In each
+     * 15x13 image the case fills 13 columns and casts a two-column
+     * shadow. Mirror the offset and lift the near corner to the last
+     * row. The turned box's bounding circle spans the full 15 pixels. */
     if(type==THING_TYPE_JUNK&&((subtype==43u&&item->graphicsId==562)||
        (subtype==42u&&item->graphicsId==578))&&
        item->assetWidth==15&&item->assetHeight==13){
         static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
-        float side=p->width*(item->sourceMirrored?1.5f:-1.5f)/15.0f;
-        float width=p->width*13.0f/15.0f,oldHeight=p->height;
+        float pixel=p->width/15.0f;
+        float side=pixel*(item->sourceMirrored?0.9f:-0.9f);
         p->x+=side*rightX[direction&3];p->z+=side*rightZ[direction&3];
-        p->width=width*1.34f;p->height=width*0.68f;
-        p->y+=0.5f*(p->height-oldHeight);
+        float height=DM1_MODERN_FLOOR_BOX_HEIGHT*pixel;
+        p->y+=0.5f*(height-p->height)+1.15f*pixel;
+        p->height=height;
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
         p->previousX=p->x;p->previousY=p->y;p->previousZ=p->z;
         return;
     }
 
-    /* G571 is 32x15. Preserve the full coiled silhouette and reflect
-     * its spiral with the source. The authored rope rests on the floor. */
-    if(type==THING_TYPE_JUNK&&subtype==45u&&item->graphicsId==571&&
-       item->assetWidth==32&&item->assetHeight==15){
+    /* DUNGEON.C G0237:253 and DUNVIEW.C G0209:1495 select G571.
+     * Fit the stacked coil and let the loose tip reach the last row. */
+    if(type==THING_TYPE_JUNK&&subtype==45u){
+        if(item->graphicsId!=571||item->assetWidth!=32||item->assetHeight!=15){
+            p->sourceItemMesh=0;
+            return;
+        }
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
-        p->height=p->width*(1.06151f/13.3f);
-        p->y+=0.5f*p->height;
-        p->previousY=p->y;
+        float pixel=p->width/32.0f;
+        p->width=DM1_MODERN_FLOOR_ROPE_WIDTH*pixel;
+        p->height=DM1_MODERN_FLOOR_ROPE_HEIGHT*pixel;
+        p->y+=0.50f*pixel;
+        float lo,hi;
+        if(floor_projected_span(item,type,subtype,&lo,&hi)){
+            static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
+            float shift=-0.5f*(lo+hi)*p->width/DM1_MODERN_FLOOR_ROPE_DIAMETER;
+            p->x+=rightX[direction&3]*shift;p->z+=rightZ[direction&3]*shift;
+        }
+        p->previousX=p->x;p->previousY=p->y;p->previousZ=p->z;
         return;
     }
 

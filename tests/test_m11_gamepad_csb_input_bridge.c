@@ -187,12 +187,12 @@ int main(int argc, char **argv) {
     CHECK(M11_TheronNavigationInputFromScancode(SDL_SCANCODE_KP_6) ==
           M12_MENU_INPUT_RIGHT);
 
-    /* Nexus desktop keys fall through to the shared M11 bindings, while the
-     * connected Saturn ControlPad keeps its own D-pad turn semantics. */
+    /* The Ymir ControlPad route in docs/nexus/nexus_input.md maps A/D
+     * to turns in Nexus movement mode. Arrows use the shared bindings. */
     CHECK(M11_NexusMovementInputFromScancode(SDL_SCANCODE_A) ==
-          M12_MENU_INPUT_NONE);
+          M12_MENU_INPUT_TURN_LEFT);
     CHECK(M11_NexusMovementInputFromScancode(SDL_SCANCODE_D) ==
-          M12_MENU_INPUT_NONE);
+          M12_MENU_INPUT_TURN_RIGHT);
     CHECK(M11_NexusMovementInputFromScancode(SDL_SCANCODE_LEFT) ==
           M12_MENU_INPUT_NONE);
     CHECK(M11_NexusMovementInputFromScancode(SDL_SCANCODE_RIGHT) ==

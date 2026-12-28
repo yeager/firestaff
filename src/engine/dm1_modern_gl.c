@@ -125,7 +125,7 @@ typedef struct GlState {
  GlTexParameterfProc *textureParameterf;
  GLfloat materialAnisotropy;
  int anisotropySmooth;
- GLuint program,presentProgram,temporalProgram,vao,vbo,fbo,presentFbo,presentTexture,hdr,material,normal,velocity,depth;
+ GLuint program,presentProgram,temporalProgram,vao,vbo,fbo,presentFbo,presentTexture,displayHdr,hdr,material,normal,velocity,depth;
  GLuint temporalFbo[2],temporalColor[2],temporalMeta[2],temporalMaterial[2];
  GLuint contactFbo,contactTexture,contactGroundTexture;
  GLuint reflectionProgram,reflectionCompositeProgram,reflectionTraceFbo,reflectionTrace;
@@ -1016,7 +1016,8 @@ static const char *present_fragment_shader=
  "uniform int contactCount; uniform int contactFloorMaterial; uniform int contactStoneFloor;\n"
  "uniform vec4 contactPrimitives[128]; uniform sampler2D contactGround; uniform vec2 contactCameraXZ,contactForward;\n"
  "uniform float contactTanHalf,contactJitterX,contactJitterY; uniform int linearOnly;\n"
- "out vec4 outColor;\n"
+ "layout(location=0) out vec4 outColor;layout(location=1) out vec4 displayHdr;\n"
+ "uniform float displayHeadroom,displayBrightness;\n"
  "vec3 motionSample(vec2 pos,ivec2 center,ivec2 size,uint surface,float depth){\n"
  " ivec2 base=ivec2(floor(pos));vec2 f=pos-vec2(base);vec3 color=vec3(0);\n"
  " for(int dy=0;dy<2;dy++)for(int dx=0;dx<2;dx++){\n"
@@ -1150,6 +1151,12 @@ static const char *present_fragment_shader=
  "  }\n"
  " }\n"
  " vec3 v=max(vec3(0),(hdr*(1.0-contactAoStrength*occlusion)+bloom*bloomStrength)*exposure);\n"
+ /* Match dm1_modern_hdr_linear_rgb before the SDR curve clamps highlights. */
+ " if(displayHeadroom>1.0){\n"
+ "  vec3 c=v*displayBrightness;float peak=max(c.r,max(c.g,c.b));\n"
+ "  if(peak>1.0){float r=displayHeadroom-1.0;c*=(1.0+r*((peak-1.0)/(peak-1.0+r)))/peak;}\n"
+ "  displayHdr=vec4(c,1.0);\n"
+ " }\n"
  " vec3 m=(v*(2.51*v+0.03))/(v*(2.43*v+0.59)+0.14);\n"
  " float tag=edgeTags!=0?float(texelFetch(materialMap,p,0).r)/255.0:1.0;\n"
  " outColor=vec4(pow(clamp(m,0,1),vec3(1.0/2.2)),tag);\n"
@@ -1327,6 +1334,7 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
   if(state->sampleDepth)state->gl.DeleteTextures(1,&state->sampleDepth);
   if(state->hdr)state->gl.DeleteTextures(1,&state->hdr);
   if(state->presentTexture)state->gl.DeleteTextures(1,&state->presentTexture);
+  if(state->displayHdr)state->gl.DeleteTextures(1,&state->displayHdr);
   if(state->contactTexture)state->gl.DeleteTextures(1,&state->contactTexture);
   if(state->reflectionTrace)state->gl.DeleteTextures(1,&state->reflectionTrace);
   if(state->reflectionTexture)state->gl.DeleteTextures(1,&state->reflectionTexture);
@@ -1458,7 +1466,7 @@ fail:
  * cache in the owner context when dynamic resolution changes. */
 static void release_viewport_targets(GlState *s){
  GlApi *g=&s->gl;
- GLuint textures[]={s->hdr,s->presentTexture,s->material,s->normal,s->velocity,s->depth,
+ GLuint textures[]={s->hdr,s->presentTexture,s->displayHdr,s->material,s->normal,s->velocity,s->depth,
                     s->sampleColor,s->sampleDepth,s->contactTexture,s->reflectionTrace,s->reflectionTexture,
                     s->planarColor,s->planarDepth,
                     s->temporalColor[0],s->temporalColor[1],
@@ -1470,7 +1478,7 @@ static void release_viewport_targets(GlState *s){
   if(textures[i])g->DeleteTextures(1,&textures[i]);
  for(size_t i=0;i<sizeof(fbos)/sizeof(fbos[0]);i++)
   if(fbos[i])g->DeleteFramebuffers(1,&fbos[i]);
- s->hdr=s->presentTexture=s->material=s->normal=s->velocity=s->depth=0;
+ s->hdr=s->presentTexture=s->displayHdr=s->material=s->normal=s->velocity=s->depth=0;
  s->sampleColor=s->sampleDepth=s->sampleFbo=s->contactTexture=s->contactFbo=0;
  s->fbo=s->presentFbo=0;
  s->reflectionTrace=s->reflectionTexture=s->reflectionTraceFbo=s->reflectionFbo=0;
@@ -3235,12 +3243,13 @@ int dm1_modern_gl_upload_reference_hdr(Dm1ModernGl *backend,
  return 1;
 }
 
-int dm1_modern_gl_present_dof_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
+int dm1_modern_gl_present_dof_dual(Dm1ModernGl *backend,uint8_t *rgba8,
                                  int strideBytes,float exposure,
                                  float bloomStrength,float bloomThreshold,
                                  float motionBlurStrength,float contactAoStrength,
-                                 int gaussianBloom,float focusDistance,float aperture){
+                                 int gaussianBloom,float focusDistance,float aperture,Dm1ModernHdrPlane *output){
  GlState *s;GlApi *g;uint8_t *raw;int y;
+ if(output)output->valid=0;
  if(!backend||!backend->state||!rgba8||!SDL_GL_GetCurrentContext()||
     !isfinite(exposure)||exposure<=0.0f||!isfinite(bloomStrength)||
     !isfinite(bloomThreshold)||!isfinite(motionBlurStrength)||
@@ -3251,6 +3260,23 @@ int dm1_modern_gl_present_dof_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
  raw=(uint8_t *)malloc((size_t)s->width*s->height*4);
  if(!raw)return 0;
  g->BindFramebuffer(GL_FRAMEBUFFER,s->presentFbo);
+ int dual=output&&output->pixels&&output->width==s->width&&output->height==s->height&&
+          output->capacity>=(size_t)s->width*s->height&&output->brightness>=50&&
+          output->brightness<=150&&isfinite(output->headroom)&&output->headroom>1.0f;
+ const GLenum buffers[2]={GL_COLOR_ATTACHMENT0,GL_COLOR_ATTACHMENT1};
+ if(dual){
+  if(!s->displayHdr)s->displayHdr=make_texture(g,s->width,s->height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
+  g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT1,GL_TEXTURE_2D,s->displayHdr,0);
+  g->DrawBuffers(2,buffers);
+  GLenum status=g->CheckFramebufferStatus(GL_FRAMEBUFFER);
+  GLenum error=g->GetError();
+  if(!s->displayHdr||status!=GL_FRAMEBUFFER_COMPLETE||error!=GL_NO_ERROR){
+   g->DrawBuffers(1,buffers);
+   g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT1,GL_TEXTURE_2D,0,0);
+   if(s->displayHdr)g->DeleteTextures(1,&s->displayHdr);
+   s->displayHdr=0;dual=0;
+  }
+ }
  g->Viewport(0,0,s->width,s->height);
  g->Disable(GL_DEPTH_TEST);
  g->UseProgram(s->presentProgram);
@@ -3262,6 +3288,8 @@ int dm1_modern_gl_present_dof_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
  uniform_integer(g,s->presentProgram,"contactGround",5);
  uniform_integer(g,s->presentProgram,"contactCount",s->contactCount);
  uniform_integer(g,s->presentProgram,"linearOnly",0);
+ uniform1(g,s->presentProgram,"displayHeadroom",dual?output->headroom:0.0f);
+ uniform1(g,s->presentProgram,"displayBrightness",dual?output->brightness*0.01f:1.0f);
  uniform_integer(g,s->presentProgram,"contactFloorMaterial",s->contactFloorMaterial);
  uniform_integer(g,s->presentProgram,"contactStoneFloor",s->contactStoneFloor);
  uniform2(g,s->presentProgram,"contactCameraXZ",s->contactCameraX,s->contactCameraZ);
@@ -3300,13 +3328,22 @@ int dm1_modern_gl_present_dof_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
  g->ReadBuffer(GL_COLOR_ATTACHMENT0);
  g->PixelStorei(GL_PACK_ALIGNMENT,1);
  g->ReadPixels(0,0,s->width,s->height,GL_RGBA,GL_UNSIGNED_BYTE,raw);
- /* Carry final material IDs in the private RGBA readback. The public
-  * output remains opaque and no second GPU transfer is required. */
+ if(dual){
+  g->ReadBuffer(GL_COLOR_ATTACHMENT1);
+  g->ReadPixels(0,0,s->width,s->height,GL_RGBA,GL_HALF_FLOAT,output->pixels);
+  g->ReadBuffer(GL_COLOR_ATTACHMENT0);
+  g->DrawBuffers(1,buffers);
+  g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT1,GL_TEXTURE_2D,0,0);
+  output->valid=g->GetError()==GL_NO_ERROR;
+ }
+ /* Carry final material IDs in the private SDR readback. Resolved
+  * edge pixels also select the SDR sample on the optional HDR page. */
  if(edges){
   /* Snapshot the bound so byte stores to the output cannot force
    * a width reload per pixel and inhibit vectorization. */
   const int width=s->width;
-  dm1_modern_resolve_source_edges(s->sourceSurfaceCache.pixels,NULL,raw,width,s->height);
+  dm1_modern_resolve_source_edges_hdr(s->sourceSurfaceCache.pixels,NULL,raw,width,s->height,
+                                     dual&&output->valid?output->pixels:NULL);
   const uint8_t alpha[4]={0,0,0,255};
   uint32_t mask;
   memcpy(&mask,alpha,sizeof(mask));
@@ -3325,6 +3362,16 @@ int dm1_modern_gl_present_dof_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
          raw+(size_t)(s->height-1-y)*s->width*4,(size_t)s->width*4);
  g->BindFramebuffer(GL_FRAMEBUFFER,0);
  free(raw);return 1;
+}
+
+int dm1_modern_gl_present_dof_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
+                                 int strideBytes,float exposure,
+                                 float bloomStrength,float bloomThreshold,
+                                 float motionBlurStrength,float contactAoStrength,
+                                 int gaussianBloom,float focusDistance,float aperture){
+ return dm1_modern_gl_present_dof_dual(backend,rgba8,strideBytes,exposure,
+         bloomStrength,bloomThreshold,motionBlurStrength,contactAoStrength,
+         gaussianBloom,focusDistance,aperture,NULL);
 }
 
 int dm1_modern_gl_present_bloom_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,

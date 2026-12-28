@@ -48,8 +48,9 @@ const DM1ModernItemImport *dm1_modern_item_import_checked(unsigned type,unsigned
 }
 
 const DM1ModernItemImport *dm1_modern_key_import_checked(unsigned subtype);
-const DM1ModernItemImport *dm1_modern_blue_box_import(void);
+const DM1ModernItemImport *dm1_modern_floor_box_import(unsigned subtype);
 const DM1ModernItemImport *dm1_modern_wall_ring_import(void);
+const DM1ModernItemImport *dm1_modern_floor_rope_import(void);
 const DM1ModernItemImport *dm1_modern_rabbit_foot_import(void);
 const DM1ModernItemImport *dm1_modern_magnifier_import(void);
 const DM1ModernItemImport *dm1_modern_leg_plate_import(void);
@@ -69,14 +70,25 @@ int dm1_modern_leg_plate_icon(unsigned subtype)
 
 void dm1_modern_fit_floor_leg_plate(Dm1ModernPrimitive *p)
 {
-    /* G521 has 53 visible columns. Fit the 46.11-unit steel span before
-     * converting to the circular XZ bound. Compress the raised knee to
-     * fit the D1C projection and keep the bottom of the receipt fixed. */
-    float scale=p->width*53.0f/(55.0f*46.11068f);
-    p->width=55.686387f*scale;
-    p->y+=0.5f*(16.6f*scale-p->height);
+    /* DUNVIEW.C F0115:4929, C2500. G521 has 53 visible columns.
+     * Fit the steel span first, then compress the raised knee to
+     * fit the D1C projection. The lip closest to the camera projects
+     * below the centre, so fit the lowest projected point of the pair. */
+    const float height=18.85f;
+    float scale=p->width*53.0f/(55.0f*46.110682f),lift=0;
+    const DM1ModernItemImport *asset=dm1_modern_leg_plate_import();
+    if(asset && p->sprite.height>0){
+        float slope=(p->sourceMaskY+p->sprite.height-101)*tanf(0.55f)/112.0f;
+        const DM1ModernCreatureMesh *m=asset->rest;
+        for(unsigned i=0;i<m->vertexCount;i++){
+            const DM1ModernCreatureVertex *v=m->vertices+i;
+            lift=fmaxf(lift,v->z*slope-v->y*height/1.8f);
+        }
+    }
+    p->width=56.079052f*scale;
+    p->y+=0.5f*(height*scale-p->height)+lift*scale;
     p->previousY=p->y;
-    p->height=16.6f*scale;
+    p->height=height*scale;
 }
 
 const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,unsigned subtype)
@@ -100,7 +112,11 @@ const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,un
     /* G514 uses the same chain and pendant for all four necklace rows. */
     if(type==THING_TYPE_JUNK&&(subtype==37||subtype==38))
         return dm1_modern_item_import_checked(type,2);
-    if(type==THING_TYPE_JUNK&&subtype==42)return dm1_modern_blue_box_import();
+    if(type==THING_TYPE_JUNK&&(subtype==42||subtype==43))return dm1_modern_floor_box_import(subtype);
+    if(type==THING_TYPE_JUNK&&subtype==45)return dm1_modern_floor_rope_import();
+    /* DUNGEON.C G0237:255,259. Zokathra shares G573 only on the floor.
+     * Its white and yellow F0033 icon 197 must retain its own artwork. */
+    if(type==THING_TYPE_JUNK&&subtype==51)return dm1_modern_item_import_checked(type,47);
     if(type==THING_TYPE_JUNK&&subtype==46)return dm1_modern_rabbit_foot_import();
     if(type==THING_TYPE_JUNK&&subtype==50)return dm1_modern_magnifier_import();
     if(type==THING_TYPE_JUNK&&subtype>=9&&subtype<=24)
@@ -114,6 +130,10 @@ const DM1ModernItemImport *dm1_modern_item_pose(const Dm1ModernPrimitive *p)
         return p->materialId==12&&p->sourceVisibility.rgba8?dm1_modern_wall_ring_import():NULL;
     if(p->sourceItemGreavesFloor)
         return p->sourceItemType==THING_TYPE_ARMOUR?dm1_modern_floor_greaves_import(p->sourceItemSubtype):NULL;
+    /* Icons 133 and 136 keep their original tilted display models. */
+    if(p->sourceItemType==THING_TYPE_JUNK&&(p->sourceItemSubtype==43||p->sourceItemSubtype==45)&&
+       p->sourceItemDisplayTilt)
+        return dm1_modern_item_import_checked(THING_TYPE_JUNK,p->sourceItemSubtype);
     /* Only the verified G554 floor pose uses the splayed pair. */
     if(p->sourceItemType==THING_TYPE_ARMOUR&&p->sourceItemSubtype==3&&
        p->sourceItemDisplayTilt!=DM1_MODERN_SANDAL_FLOOR_TILT)

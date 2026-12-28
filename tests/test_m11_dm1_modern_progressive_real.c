@@ -46,9 +46,9 @@ enum { LATERAL_HALL_RECORD = -2, LATERAL_WALL_FITTING = -1 };
 static LateralTerrain sideTerrain[2];
 static int sideCropWidth;
 static int coinSubtype,coinCell;
-static int sidePair,sideHidden,sideClipped;
+static int sidePair,sideHidden,sideClipped,sideReflected;
 
-/* On the reviewed poses the two projected robes are disjoint. Render
+/* On the reviewed disjoint poses, render
  * each alone to prove that a wall can hide all of one and only a strip
  * of the other. The counterfactual open grid is a CPU control only. */
 static void lateral_pair_layers(void *user,const Dm1ModernScene *scene,
@@ -81,7 +81,7 @@ static void lateral_pair_layers(void *user,const Dm1ModernScene *scene,
         memset(solo.solid,0,sizeof(solo.solid));
         if(!dm1_modern_scene_render(&solo,reference,frame))exit(1);
         for(int p=0;p<frame->width*frame->height;p++)unblocked+=frame->materialId[p]==6;
-        fprintf(stderr,"G627 member %d CPU %u/%u GPU %u\n",i,hit,unblocked,delta);
+        fprintf(stderr,"G%d member %d CPU %u/%u GPU %u\n",lateralExpected,i,hit,unblocked,delta);
         int hidden=(sideHidden>>i)&1,clipped=(sideClipped>>i)&1;
         if(!unblocked || hit>unblocked || (hit<unblocked)!=clipped ||
            (!hit)!=hidden || (!delta)!=hidden)exit(1);
@@ -89,12 +89,12 @@ static void lateral_pair_layers(void *user,const Dm1ModernScene *scene,
         samples+=hit;
     }
     free(one);
-    if(total!=differences || samples*(width/712)*(width/712)!=object)exit(1);
+    if(total!=differences || samples*(width/frame->width)*(width/frame->width)!=object)exit(1);
 }
 
 static int lateral_gpu(void *user,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint64_t revision,int width,int height,
-    uint8_t *rgba,float exposure)
+    uint8_t *rgba,float exposure,Dm1ModernHdrPlane *hdrOutput)
 {
     ++lateralCalls;
     lateralAttempts=(lateralAttempts<<4)|(unsigned)(width/712);
@@ -107,15 +107,19 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
         if(ratio<1.666f || ratio>1.667f)return 0;
     }
     if(lateralFail==1 || (lateralFail>1 && height>200*lateralFail))return 0;
-    int ok=dm1_modern_gl_adapter_lateral(user,scene,camera,revision,width,height,
-                                         rgba,exposure);
+    int ok=dm1_modern_gl_adapter_lateral_hdr(user,scene,camera,revision,width,height,
+                                             rgba,exposure,hdrOutput);
     lateralSuccess+=ok!=0;
     if(ok){
         /* Use equal resolution at 3x for small floor meshes and the
          * helmet silhouette near the edge of a wall. */
         int exactItem=sideFloor || lateralExpected==503 || lateralExpected==508;
+        int creature=lateralExpected==613?10:lateralExpected==627?14:
+                     lateralExpected==603?6:lateralExpected==605?7:lateralExpected==607?8:
+                     lateralExpected==658?22:(lateralExpected==601 || lateralExpected==602)?5:0;
+        int exactCreature=(creature>=5 && creature<=8) || creature==22;
         const int unit=width/712;
-        const int referenceScale=exactItem && unit==3 ? 3 : 1;
+        const int referenceScale=(exactItem || exactCreature) && unit==3 ? 3 : 1;
         const int scale=unit/referenceScale,w=712*referenceScale,h=200*referenceScale;
         size_t n=(size_t)w*h;
         float *buf=calloc(n*9u,sizeof(*buf));
@@ -216,12 +220,22 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
             const Dm1ModernPrimitive *p=scene->primitives;
             uint8_t *base=malloc((size_t)width*height*4u);
             unsigned object=0,changed=0,differences=0,itemError=0;
-            int creature=lateralExpected==613?10:lateralExpected==627?14:0;
             empty=*scene;empty.primitiveCount=0;
             if(creature){
                 for(int i=0;i<scene->primitiveCount;i++,p++){
                     float x=sideX+(sidePair?(i?0.25f:0.75f):0.5f);
                     float z=sideZ+(sidePair?0.25f:0.5f);
+                    if(creature==5){
+                        float focal=112.0f/tanf(0.55f);
+                        if(fabsf(p->width*focal-(lateralExpected==601?80:48))>0.001f ||
+                           fabsf(p->height*focal-49)>0.001f ||
+                           p->sourceOituProfileMirror!=sideReflected)exit(1);
+                    }
+                    if(creature==7 || creature==8 || creature==22){
+                        float focal=112.0f/tanf(0.55f);
+                        if(fabsf(p->width*focal-64)>0.001f ||
+                           fabsf(p->height*focal-(creature==7?43:creature==8?83:89))>0.001f)exit(1);
+                    }
                     if(!dm1_modern_lateral_mesh(scene,p,width,height) || p->sourceCreatureType!=creature ||
                        !p->sourceCreatureMesh || p->x!=x || p->z!=z ||
                        p->sourceCreatureFacing!=((sideFacing>>(2*i))&3) ||
@@ -294,7 +308,76 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                 if(object<(lateralExpected==508?250u:40u) || changed*10<9*object ||
                    itemError>3*limit*object)exit(1);
             }
-            if(sidePair)lateral_pair_layers(user,scene,camera,revision,width,height,
+            if(exactCreature && unit==3){
+                /* Floor contact shadows also change RGB outside the mesh.
+                 * Compare the two material masks before post-processing. */
+                Dm1ModernFrame gl={0};
+                unsigned mismatch=0;
+                gl.width=w;gl.height=h;gl.materialId=malloc(n*sizeof(*ids));
+                if(!gl.materialId || !dm1_modern_gl_adapter_render(user,scene,camera,revision,&gl))
+                    exit(1);
+                /* Both Rusters stand diagonally ahead and left.
+                 * Opposite walls meet the same 45-degree sightline. */
+                int corner=(int)lroundf((308-112/tanf(0.55f))*unit);
+                for(size_t j=0;j<n;j++){
+                    mismatch+=(ids[j]==6)!=(gl.materialId[j]==6);
+                    if(creature==5 && (ids[j]==6 || gl.materialId[j]==6) &&
+                       (((int)j%w<corner)!=(sideX==15)))exit(1);
+                }
+                free(gl.materialId);
+                fprintf(stderr,"G%d CPU/GL coverage mismatch %u of %u\n",lateralExpected,mismatch,object);
+                if(1000*mismatch>object || (sideVisible && (object<500 || 10*changed<9*object)))
+                    exit(1);
+            }
+            if(creature==5 && unit==3){
+                int x=sideX==15?16:22,z=sideX==15?30:10;
+                unsigned open=0;
+                empty=*scene;
+                if(!empty.solid[z][x])exit(1);
+                empty.solid[z][x]=0;
+                if(!dm1_modern_scene_render(&empty,&reference,&frame))exit(1);
+                for(size_t j=0;j<n;j++)open+=ids[j]==6;
+                /* Removing just that wall exposes the other half. */
+                if(sideX==15 ? 2*object<=open || 3*object>=2*open :
+                               2*object>=open || 3*object<=open)exit(1);
+            }
+            if((creature==7 || creature==22) && unit==3){
+                /* Removing walls exposes the Rockpile and the distant
+                 * Demon. The nearer Demon must remain unchanged. */
+                unsigned open=0;
+                empty=*scene;
+                memset(empty.solid,0,sizeof(empty.solid));
+                if(!dm1_modern_scene_render(&empty,&reference,&frame))exit(1);
+                for(size_t j=0;j<n;j++)open+=ids[j]==6;
+                if(!open)exit(1);
+                if(creature==22 && !sideClipped){
+                    if(object!=open)exit(1);
+                }else if(sideVisible && (5*object<2*open || 5*object>3*open))exit(1);
+            }
+            if(creature==6 && sidePair && !sideLeft){
+                /* At (20,14,S), the second crown just enters the outer
+                 * edge. Its entire visible tip falls behind the first.
+                 * The pair must match member zero alone in both passes. */
+                uint8_t *one=malloc((size_t)width*height*4);
+                if(!one || scale!=1)exit(1);
+                for(int i=0;i<2;i++){
+                    unsigned hit=0,delta=0;
+                    empty.primitiveCount=1;
+                    empty.primitives[0]=scene->primitives[i];
+                    if(!dm1_modern_gl_adapter_lateral(user,&empty,camera,revision,width,height,
+                                                      one,exposure) ||
+                       !dm1_modern_scene_render(&empty,&reference,&frame))exit(1);
+                    for(size_t j=0;j<n;j++){
+                        hit+=ids[j]==6;
+                        delta+=memcmp(one+4*j,base+4*j,3)!=0;
+                        if(!i && memcmp(one+4*j,rgba+4*j,3))exit(1);
+                    }
+                    fprintf(stderr,"G603 overlap member %d CPU %u GPU %u\n",i,hit,delta);
+                    if(!i && (hit!=object || delta!=differences))exit(1);
+                    if(i && (!hit || !delta || hit>=object || delta>=differences))exit(1);
+                }
+                free(one);
+            }else if(sidePair)lateral_pair_layers(user,scene,camera,revision,width,height,
                 exposure,&reference,&frame,base,rgba,differences,object);
             free(base);
             if((creature || lateralExpected==508) && !sideVisible){
@@ -391,7 +474,7 @@ static unsigned vexirkShotCount;
 static int missingVexirkBackground;
 static int observedCut,observedPreviousPoses,observedPoseMotion;
 static float observedScreamerDepth[4],observedTrioX[3];
-static int observedMummyFacing,observedMummyAttack,observedWallRing;
+static int observedMummyFacing,observedMummyAttack,observedMummyMirror,observedWallRing;
 static uint16_t observedMummyWall[44*48];
 static int observedMummyWallValid;
 static int observedTrioFacing[3],observedTrioGaps;
@@ -400,7 +483,7 @@ static int checkUnion,unionPass;
 static const uint8_t *checkOrnament,*checkGreaves,*checkFlight;
 static uint8_t flightPage[64*16*4*4*4];
 static int flightWidth;
-static const M11_Dm1FloorItemHostPresentationReceipt *checkFloorArmour;
+static const M11_Dm1FloorItemHostPresentationReceipt *checkFloorObject;
 static int ornamentCreatures,greavesVerified;
 enum { MIX_SCALE=12, MIX_W=224*MIX_SCALE, MIX_H=136*MIX_SCALE };
 static uint8_t *mixedMaterials;
@@ -465,7 +548,7 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
         }
         return 1;
     }
-    if((creatures && items) || checkOrnament || checkGreaves || checkFlight || checkFloorArmour || silhouetteWriters){
+    if((creatures && items) || checkOrnament || checkGreaves || checkFlight || checkFloorObject || silhouetteWriters){
         static float hdr[896*544*3],depth[896*544],normal[896*544*3],velocity[896*544*2];
         static uint16_t ids[896*544];
         unsigned creaturePixels=0,itemPixels=0;
@@ -488,12 +571,28 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             unsigned minimum=80;
             if(p->sourceCreatureType==2)
                 minimum=(p->sourceCreatureFacing&1)?34:p->sourceCreatureFacing==2?43:41;
+            else if(p->sourceCreatureType==4)
+                minimum=(p->sourceCreatureFacing&1)?58:p->sourceCreatureFacing==0?62:
+                        p->creatureAttack>0.5f?56:65;
             else if(p->sourceCreatureType==5)
                 minimum=(p->sourceCreatureFacing&1)?53:p->sourceCreatureFacing==2?69:68;
-            else if(p->sourceCreatureType==9)
-                minimum=p->sourceGolemForm==DM1_GOLEM_PROFILE?70:
-                        p->sourceGolemForm==DM1_GOLEM_REAR?71:
-                        p->creatureAttack>0.5f?70:73;
+            else if(p->sourceCreatureType==7){
+                int d1=p->sprite.width==64;
+                minimum=p->creatureAttack>0.5f?(d1?52:58):(d1?75:79);
+            }
+            else if(p->sourceCreatureType==8){
+                /* G806 has only 77 opaque pixels. Also require the
+                 * eyes and raised claws in the presented frame. */
+                minimum=p->sprite.width==64?31:p->sprite.width==42?23:18;
+            }
+            else if(p->sourceCreatureType==9){
+                /* G810/812/814/816 occupy just 28x44 source pixels.
+                 * Keep the D1 and D2 thresholds for larger projections. */
+                int d3=p->sprite.width==28 && p->sprite.height==44;
+                minimum=p->sourceGolemForm==DM1_GOLEM_PROFILE?(d3?64:70):
+                        p->sourceGolemForm==DM1_GOLEM_REAR?(d3?67:71):
+                        p->creatureAttack>0.5f?(d3?68:77):(d3?65:73);
+            }
             else if(p->sourceCreatureType==12)
                 minimum=p->sourceSkeletonForm==DM1_SKELETON_PROFILE?54:
                         p->sourceSkeletonForm==DM1_SKELETON_REAR?40:
@@ -502,21 +601,46 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 minimum=p->sourceCouatlForm==DM1_COUATL_PROFILE?51:
                         p->sourceCouatlForm==DM1_COUATL_REAR?59:
                         p->creatureAttack>0.5f?68:58;
-            else if(p->sourceCreatureType==16)
-                minimum=pair?66:p->sourceTrolinForm==DM1_TROLIN_REAR?70:
-                        p->creatureAttack>0.5f?75:73;
+            else if(p->sourceCreatureType==16){
+                /* G636 and derived profiles share the earlier pair limit.
+                 * Only G869 has a 48-row attack frame. */
+                minimum=p->sourceTrolinForm==DM1_TROLIN_PROFILE?66:
+                        p->sourceTrolinForm==DM1_TROLIN_REAR?70:
+                        p->creatureAttack>0.5f?(p->sprite.height==48?73:75):73;
+            }
             else if(p->sourceCreatureType==18)
                 minimum=p->sourceArmourForm==DM1_ARMOUR_PROFILE?57:
                         p->sourceArmourForm==DM1_ARMOUR_REAR?62:
                         p->creatureAttack>0.5f?68:69;
-            else if(p->sourceCreatureType==19)
-                minimum=p->sourceMaterializerForm==DM1_MATERIALIZER_SPARKS?25:
-                        p->sourceMaterializerForm==DM1_MATERIALIZER_CORE?30:
-                        p->creatureAttack>0.5f?62:34;
+            else if(p->sourceCreatureType==19){
+                /* G888/G889 preserve just 54/138 spark samples. Avoid
+                 * accepting a full coil that overlaps scattered sparks. */
+                int d2=p->sprite.width==42,d3=p->sprite.width==28;
+                if(p->sourceMaterializerForm==DM1_MATERIALIZER_SPARKS){
+                    unsigned low=d3?51:d2?128:290,high=d3?76:d2?161:365;
+                    if(creaturePixels<low*16 || creaturePixels>high*16)return 0;
+                    minimum=(d3||d2)?22:25;
+                }else if(p->sourceMaterializerForm==DM1_MATERIALIZER_CORE)
+                    minimum=30;
+                else if(p->creatureAttack>0.5f)
+                    minimum=d2?58:62;
+                else minimum=34;
+            }
+            else if(p->sourceCreatureType==20){
+                /* G651 is a shallow pool with long radial ripples.
+                 * The taller G652 spray has a separate silhouette. */
+                int d1=p->sprite.width==112;
+                minimum=p->creatureAttack>0.5f?(d1?72:75):(d1?79:72);
+            }
             else if(p->sourceCreatureType==23)
-                minimum=(p->sourceCreatureFacing&1)?74:p->sourceCreatureFacing==2?81:83;
+                minimum=(p->sourceCreatureFacing&1)?(p->sprite.width==64?74:77):
+                        p->sourceCreatureFacing==2?81:83;
             else if(p->sourceCreatureType==24)
-                minimum=(p->sourceCreatureFacing&1)?61:p->sourceCreatureFacing==2?72:65;
+                /* G666 and its derivatives have a wider profile. The
+                 * eastward approach has north/south world facings. */
+                minimum=p->sprite.width==63?60:
+                        (p->sprite.width==95 || p->sprite.width==144)?61:
+                        p->sourceCreatureFacing==2?72:65;
             else if(p->sourceCreatureType==25)
                 minimum=91;
             else if(p->sourceCreatureType==26)
@@ -533,21 +657,90 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 either+=source||meshPixel;
                 different+=meshPixel!=(frame->materialId[i]==6);
             }
-            /* G648 has 323 opaque samples. A full coil fills the
-             * gaps even if a few sparks overlap the right pixels. */
-            if(p->sourceCreatureType==19 && p->sourceMaterializerForm==DM1_MATERIALIZER_SPARKS &&
-               (creaturePixels<290*16 || creaturePixels>365*16))return 0;
+            if(p->sourceCreatureType==8 && p->sprite.width==64){
+                /* G607 has 388 opaque pixels and G608 has 502. A thick
+                 * double shroud could cover the right pixels three times
+                 * over. Also constrain the projected area at 4x scale. */
+                unsigned source=(p->creatureAttack>0.5f?502u:388u)*16;
+                unsigned area=both+either-source;
+                if(area*100<source*88 || area*100>source*110)return 0;
+            }
+            if(p->sourceCreatureType==8 && p->sprite.width==28){
+                float distance=camera->x-p->x; /* West from (30,17). */
+                if(distance<2.5f || distance>3.0f || p->y+0.5f*p->height>=0.5f)return 0;
+            }
+            if(p->sourceCreatureType==9 && p->sprite.width==42){
+                float distance=camera->x-p->x; /* West from (16,29). */
+                if(distance<1.5f || distance>2.0f || p->y+0.5f*p->height>=0.5f)return 0;
+                /* G811/813/815/817 all touch the first source row.
+                 * The raised G817 brow previously reached seven samples
+                 * above it. Check the shifted top in both rasterizers. */
+                int top=4*(p->sourceMaskY-33),cpuCrown=0,glCrown=0;
+                if(top<88 || top>104)return 0;
+                for(int y=0;y<top+4;y++)for(int x=103*4;x<121*4;x++){
+                    int i=y*896+x;
+                    if(y<top && (ids[i]==6 || frame->materialId[i]==6))return 0;
+                    cpuCrown+=ids[i]==6;
+                    glCrown+=frame->materialId[i]==6;
+                }
+                if(cpuCrown<32 || glCrown<32)return 0;
+            }
+            if(p->sourceCreatureType==16 && !pair && p->sprite.width==28){
+                float distance=p->x-camera->x; /* East from (3,16). */
+                if(distance<2.5f || distance>3.0f || p->y+0.5f*p->height>=0.5f)return 0;
+            }
+            if(p->sourceCreatureType==18 && p->sprite.width==28){
+                /* At depth 3 the helmet used to project above the
+                 * y=0.5 ceiling. Check the actual crown in the first
+                 * two source rows, independently of total overlap. */
+                int top=4*(p->sourceMaskY-33),cpuCrown=0,glCrown=0;
+                float distance=p->x-camera->x; /* East from (6,23). */
+                if(top!=136 || distance<2.5f || distance>3.0f ||
+                   p->y+0.5f*p->height>=0.5f)return 0;
+                for(int y=top;y<top+8;y++)for(int x=108*4;x<116*4;x++){
+                    cpuCrown+=ids[y*896+x]==6;
+                    glCrown+=frame->materialId[y*896+x]==6;
+                }
+                if(cpuCrown<32 || glCrown<32)return 0;
+            }
+            if(p->sourceCreatureType==23 && p->sprite.width==28){
+                /* At square centre the ceiling removed 11–18 samples from
+                 * the D3 crown. Check the first two source rows at 4x. */
+                int top=4*(p->sourceMaskY-33),cpuCrown=0,glCrown=0;
+                float distance=camera->z-p->z;
+                if(distance<2.5f || distance>3.0f || p->y+0.5f*p->height>=0.5f)return 0;
+                for(int y=top;y<top+8;y++)for(int x=98*4;x<126*4;x++){
+                    cpuCrown+=ids[y*896+x]==6;
+                    glCrown+=frame->materialId[y*896+x]==6;
+                }
+                if(!cpuCrown || !glCrown)return 0;
+            }
+            /* The three source depths have 323, 138 and 54 opaque
+             * spark samples. Reject a full coil at each depth. */
+            if(p->sourceCreatureType==19 && p->sourceMaterializerForm==DM1_MATERIALIZER_SPARKS){
+                unsigned low=p->sprite.width==28?51:p->sprite.width==42?128:290;
+                unsigned high=p->sprite.width==28?76:p->sprite.width==42?161:365;
+                if(creaturePixels<low*16 || creaturePixels>high*16)return 0;
+            }
             return both && 100*both>=minimum*either && different<=8;
         }
-        if(checkFloorArmour){
+        if(checkFloorObject){
             const Dm1ModernPrimitive *p=scene->primitives;
-            const M11_Dm1FloorItemHostPresentationReceipt *r=checkFloorArmour;
+            const M11_Dm1FloorItemHostPresentationReceipt *r=checkFloorObject;
             int x=r->destinationX,y=r->destinationY;
-            int folded=r->graphicsId==522||r->graphicsId==523;
-            unsigned opaque=folded?638:r->graphicsId==568?667:0;
+            int folded=r->graphicsId==506||r->graphicsId==522||r->graphicsId==523;
+            unsigned opaque=folded?638:r->graphicsId==568?667:r->graphicsId==518?391:
+                            r->graphicsId==521?377:r->graphicsId==571?261:
+                            r->graphicsId==572?12:r->graphicsId==577?30:
+                            r->graphicsId==562?70:r->graphicsId==578?120:0;
+            int junk=r->graphicsId==562?43:r->graphicsId==578?42:
+                     r->graphicsId==571?45:r->graphicsId==572?46:r->graphicsId==577?50:-1;
             int left=x<0?0:x,right=x+r->destinationW;
             if(right>224)right=224;
             if(creatures || items!=1 || (r->graphicsId==554 && observedArmourSubtype!=3) ||
+               (junk>=0 && (p->sourceItemType!=THING_TYPE_JUNK ||
+                            p->sourceItemDisplayTilt || p->sourceItemSubtype!=junk ||
+                            p->sourceItemMirror!=r->sourceMirrored)) ||
                p->sourceMaskX!=left || p->sourceMaskY!=y ||
                p->sprite.width!=right-left || p->sprite.strideBytes!=4*r->destinationW ||
                !p->sprite.rgba8 || p->sprite.height!=r->destinationH ||
@@ -560,15 +753,21 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 different+=ids[i]!=frame->materialId[i];
                 int sx=(i%896)/4,sy=(i/896)/4+33;
                 gpu+=frame->materialId[i]==13;
-                if(scene->sourceSurfaceOwner[(sy-33)*224+sx]!=2 ||
+                /* These three cases cross the wall and floor boundary
+                 * at row 126. The other drops lie fully on the floor. */
+                int crosses=r->graphicsId==518 || r->graphicsId==521 || r->graphicsId==577;
+                int surface=crosses && sy<126?1:2;
+                if(scene->sourceSurfaceOwner[(sy-33)*224+sx]!=surface ||
                    sx<x-6 || sx>=x+r->destinationW+6 ||
                    sy<y-4 || sy>=y+r->destinationH+4)return 0;
                 if(opaque && ids[i]==13 && sx>=x && sx<x+r->destinationW && sy>=y && sy<y+r->destinationH &&
                    p->sprite.rgba8[(sy-y)*p->sprite.strideBytes+(sx-x)*4+3])overlap++;
             }
-            /* The old G522 and G523 hems reached only 61% and 78%
-             * intersection over union with their native silhouettes. */
-            unsigned minPercent=folded?85u:75u;
+            /* Previous silhouette overlap on G518, G521, G522 and G523
+             * was 36%, 38%, 61% and 78% respectively. */
+            unsigned minPercent=r->graphicsId==506?83u:folded?85u:r->graphicsId==518?81u:
+                                r->graphicsId==562||r->graphicsId==578?84u:
+                                r->graphicsId==572?70u:75u; /* G572 had 46% on 12 source pixels. */
             if(opaque && 100*overlap<minPercent*(opaque*16+itemPixels-overlap))return 0;
             unsigned minimum=(unsigned)p->sprite.width*p->sprite.height*3;
             /* Allow isolated rasterization edge ties on other drivers. */
@@ -602,7 +801,7 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 const uint8_t *mask=scene->primitives[p].sourceVisibility.rgba8;
                 if(!mask)return 0;
                 if(scene->primitives[p].sourceCreatureType==22 &&
-                   scene->primitives[p].sourceCreatureFacing!=2)return 0;
+                   scene->primitives[p].sourceCreatureFacing!=0)return 0;
                 for(int at=0;at<224*136;at++){
                     if(checkOrnament[at] && scene->sourceSurfaceOwner[at]!=2)return 0;
                     if(scene->sourceSurfaceOwner[at]==2 &&
@@ -651,10 +850,15 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
     memset(observedTrioX,0,sizeof(observedTrioX));
     observedSingleFacing=-1;
     if(scene->primitiveCount==1 && scene->primitives[0].sourceCreatureMesh &&
-       (scene->primitives[0].sourceCreatureType==5 || scene->primitives[0].sourceCreatureType==9 ||
+       (scene->primitives[0].sourceCreatureType==4 || scene->primitives[0].sourceCreatureType==5 ||
+        scene->primitives[0].sourceCreatureType==7 ||
+        scene->primitives[0].sourceCreatureType==8 ||
+        scene->primitives[0].sourceCreatureType==9 ||
         scene->primitives[0].sourceCreatureType==12 ||
+        scene->primitives[0].sourceCreatureType==16 ||
         scene->primitives[0].sourceCreatureType==18 ||
         scene->primitives[0].sourceCreatureType==19 ||
+        scene->primitives[0].sourceCreatureType==20 ||
         scene->primitives[0].sourceCreatureType==23 ||
         scene->primitives[0].sourceCreatureType==24)){
         const Dm1ModernPrimitive *p=scene->primitives;
@@ -677,10 +881,11 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
         observedEyeMirror=dm1_creature_mirrors_stance(p);
         observedEyeAttack=p->creatureAttack>0.5f;
     }
-    observedMummyFacing=-1;observedMummyAttack=0;
+    observedMummyFacing=-1;observedMummyAttack=0;observedMummyMirror=-1;
     if(scene->primitiveCount==1 && scene->primitives[0].sourceCreatureMesh &&
        scene->primitives[0].sourceCreatureType==10){
         observedMummyFacing=scene->primitives[0].sourceCreatureFacing;
+        observedMummyMirror=dm1_creature_mirrors_stance(scene->primitives);
         observedMummyAttack=scene->primitives[0].creatureAttack>0.5f;
     }
     observedVexirkMirror=observedVexirkCast=observedVexirkFacing=-1;
@@ -1357,7 +1562,7 @@ static int mixed_field_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba
     if(!M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
     for(int pose=0;pose<5;pose++){
         int groupX=pose>=3?30:29,groupY=pose<2?4:3;
-        int direction=pose==0?1:pose==1||pose==4?3:0;
+        int direction=pose==0||pose==4?3:pose==1?1:0;
         if(groupX!=oldX || groupY!=oldY){
             if(!F0515_DUNGEON_UnlinkThingFromList_Compat(s->world.dungeon,things,
                    0x1003,THING_ENDOFLIST,1,oldX,oldY) ||
@@ -1612,8 +1817,13 @@ static int lateral_field_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rg
             int graphic=607;
             if(n==3 && tick<197)graphic=j==0?806:j==1?807:607;
             else if(!j && (tick==93 || tick==197))graphic=807;
+            /* The member on the portal actually strikes at these
+             * ticks, even when the party-wide cue has expired. */
+            if(j==n-1 && (tick==81 || tick==149 || tick==153 || tick==197))graphic=608;
+            int mirrored=(j==n-1 && (tick==81 || tick==85 || tick==149 || tick==197)) ||
+                         (n==3 && j==1 && tick<197);
             if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,j,&r,projected,sizeof(projected),&w,&h) ||
-               !r.valid || r.groupThing!=group || r.graphicsId!=graphic ||
+               !r.valid || r.groupThing!=group || r.graphicsId!=graphic || r.mirrored!=mirrored ||
                (tick==1 && r.destinationX!=(right?112:47)) ||
                r.destinationX<0 || r.destinationY<33 ||
                w>224u || h>136u || r.destinationX>224-(int)w || r.destinationY>169-(int)h)return 0;
@@ -1713,7 +1923,9 @@ static int split_field_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba
         }
         printf("PC34 split G%d east=%d tick=%d side=%d outer=%d mesh=%d\n",
                r.graphicsId,east,tick,side,outer,green);
-        if(visible!=(tick==1?186:388) || side<50 || outer<10 || green<100)return 0;
+        /* Only the centred D2C uses F0129 on G607. The side
+         * G807 remains on its original placement path. */
+        if(visible!=(tick==1?(east?186:167):388) || side<50 || outer<10 || green<100)return 0;
     }
     /* Reject a stale draw when either portal has since gone dark. */
     for(int x=14;x<=17;x+=3){
@@ -1942,8 +2154,8 @@ static int screamer_group_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *r
  * the independent progressive fallback against the same indexed draw. */
 static int mummy_trio_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,int west)
 {
-    static const unsigned samples[2][3]={{211,62,40},{232,58,27}};
-    static const unsigned visible[2][3]={{4518,1665,800},{4186,1669,796}};
+    static const unsigned samples[2][3]={{211,54,39},{232,66,28}};
+    static const unsigned visible[2][3]={{4518,1669,796},{4186,1665,800}};
     static uint8_t owner[224*136],actor[224*136],planes[224*136],marks[224*136];
     uint8_t palette6[256][3],palette[256][3];
     s->presentationMode=M12_PRESENTATION_V22_MODERN;
@@ -1964,7 +2176,7 @@ static int mummy_trio_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
         M11_Dm1CreatureHostPresentationReceipt r={0};
         M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
         if(!r.valid || r.groupThing!=0x1006 || r.graphicsId!=graphic ||
-           r.mirrored!=(west && depth>1) || r.sourceMapX!=27 || r.sourceMapY!=20 ||
+           r.mirrored!=(!west && depth>1) || r.sourceMapX!=27 || r.sourceMapY!=20 ||
            s->world.party.mapX!=27+(west?depth:-depth) ||
            !M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)) ||
            !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,actor,sizeof(actor)) ||
@@ -1990,7 +2202,7 @@ static int mummy_trio_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
                 if(presentSuccess!=before+1 || observedTrioGaps)return 0;
                 for(int j=0;j<3;j++){
                     float error=observedTrioX[j]*(west?-1:1)-depth-(j<2?0.25f:-0.25f);
-                    if(error>0.0001f || error< -0.0001f || observedTrioFacing[j]!=(depth==1?3:2))return 0;
+                    if(error>0.0001f || error< -0.0001f || observedTrioFacing[j]!=(depth==1?3:0))return 0;
                 }
             }
 #endif
@@ -3455,12 +3667,12 @@ static int sandal_view(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
     if(count!=expected || delta!=changed)return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     int before=presentSuccess;
-    checkFloorArmour=&r;
+    checkFloorObject=&r;
 #endif
     if(!M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items) ||
        creatures || items!=1)return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-    checkFloorArmour=NULL;
+    checkFloorObject=NULL;
     if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)return 0;
 #endif
     if(x>=0 && x+r.destinationW<=224)return 1;
@@ -3665,7 +3877,7 @@ static int shirt_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,int r
     return shirt_view(s,indexed,rgba,92,0,NULL,side);
 }
 
-/* G522/G523 own 638 source pixels, the 61x18 G568 owns 667.
+/* G506/G522/G523 own 638 source pixels, the 61x18 G568 owns 667.
  * F0374 changes the cell bits while preserving the original Thing. */
 static int garment_drop_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
                               int right,int graphic,unsigned short thing,int subtype)
@@ -3680,7 +3892,8 @@ static int garment_drop_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
     uint64_t creatures=0,items=0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     int before=presentSuccess;
-    if(graphic==522||(graphic==523&&subtype!=10)||graphic==568)checkFloorArmour=&r;
+    if(graphic==506||graphic==522||(graphic==523&&subtype!=10)||graphic==568)
+        checkFloorObject=&r;
 #endif
     int blue=graphic==568,w=blue?61:64,h=blue?18:16;
     if(!r.valid||r.graphicsId!=graphic||r.sourceThing!=thing||
@@ -3690,7 +3903,7 @@ static int garment_drop_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
        !M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items)||
        creatures||items!=1)return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-    checkFloorArmour=NULL;
+    checkFloorObject=NULL;
     if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && (presentSuccess!=before+1||observedArmourSubtype!=subtype))return 0;
 #endif
     unsigned count=0;
@@ -3699,10 +3912,22 @@ static int garment_drop_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
         count++;
     }
     if(count!=(blue?667u:638u))return 0;
+    if(graphic==506){
+        /* Check the red fastenings on the near flap and the yellow
+         * stitches farther right, after lighting and composition. */
+        int red=0,yellow=0;
+        for(int y=0;y<64;y++)for(int x=0;x<256;x++){
+            const uint8_t *p=rgba+((4*r.destinationY+y)*1280+4*r.destinationX+x)*4;
+            if(y>=36&&x>=96&&x<176)red+=p[0]>p[1]+60&&p[0]>p[2]+60;
+            if(y<48&&x>=180)yellow+=p[0]>p[2]+60&&p[1]>p[2]+60;
+        }
+        if(red<30||yellow<50)return 0;
+    }
     /* Reject a stale decoded subtype sharing the same floor image. */
     struct DungeonArmour_Compat *garment=&s->world.things->armours[THING_GET_INDEX(r.sourceThing)];
     if(garment->type!=subtype)return 0;
-    if(subtype==9||subtype==20)garment->type=subtype==9?20:9;
+    if(subtype==13||subtype==14)garment->type=27-subtype;
+    else if(subtype==9||subtype==20)garment->type=subtype==9?20:9;
     else if(subtype==12||subtype==19)garment->type=subtype==12?19:12;
     else if(subtype==6||subtype==8)garment->type=subtype==6?8:6;
     else if(subtype==11||subtype==22)garment->type=subtype==11?22:11;
@@ -3847,7 +4072,7 @@ static int torch_sidestep_check(M11_GameViewState *s,uint8_t *indexed,int west)
         if(s->world.party.mapX!=(west?7:5) || s->world.party.mapY ||
            s->world.party.direction!=(west?3:1) ||
            !r.valid || r.groupThing!=0x10a9 || r.graphicsId!=(profile?614:613) ||
-           r.sourceMapX!=6 || r.sourceMapY || r.mirrored!=(profile && west) ||
+           r.sourceMapX!=6 || r.sourceMapY || r.mirrored!=(profile && !west) ||
            !weapon.valid || weapon.sourceThing!=0x1412 || weapon.graphicsId!=542 ||
            M11_GameView_GetDm1CreatureDrawCount()!=1 || M11_GameView_GetDm1FloorItemDrawCount()!=1 ||
            !M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)) ||
@@ -3863,7 +4088,7 @@ static int torch_sidestep_check(M11_GameViewState *s,uint8_t *indexed,int west)
         if(!canvas || w!=1280 || h!=800)return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
-           (presentSuccess!=before+1 || observedMummyFacing!=(profile?2:west?1:3) ||
+           (presentSuccess!=before+1 || observedMummyFacing!=(profile?0:west?1:3) ||
             observedMummyAttack!=(tick==499) || observedPreviousPoses!=(tick>480)))return 0;
 #endif
         unsigned visible=0,cloth=0,weaponPixels=0,floorRed=0;
@@ -3888,7 +4113,7 @@ static int torch_sidestep_check(M11_GameViewState *s,uint8_t *indexed,int west)
             }
         }
         if(visible!=(profile?1635u:1880u) || cloth<1000 ||
-           weaponPixels!=(west?(profile?155u:163u):(profile?280u:275u)) ||
+           weaponPixels!=(west?163u:(profile?240u:275u)) ||
            (west && profile && floorRed<80u*4*7*16))return 0;
         printf("PC34 sidestep west=%d tick=%u G%d cloth=%u weapon=%u floor=%u\n",
                west,tick,r.graphicsId,cloth,weaponPixels,floorRed/(4*7*16));
@@ -4009,7 +4234,7 @@ static int torch_threshold_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *
         for(int foot=0;foot<2;foot++){
             int sole=0,gap=0;
             for(int y=0;y<4;y++)for(int x=-5;x<5;x++){
-                int pos=(132+340+foot*2+y)*w+x;
+                int pos=(132+342-foot*2+y)*w+x;
                 sole+=canvas[(pos+424+foot*48)*4];
                 gap+=canvas[(pos+448)*4];
             }
@@ -4199,7 +4424,7 @@ static int torch_combat_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
         M11_Dm1CreatureHostPresentationReceipt r={0};
         M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
         if(!r.valid || r.graphicsId!=poses[n].graphic || r.groupThing!=0x10a9 ||
-           r.sourceMapX!=6 || r.sourceMapY!=r.depthIndex+1)return 0;
+           r.mirrored!=(r.graphicsId==819) || r.sourceMapX!=6 || r.sourceMapY!=r.depthIndex+1)return 0;
         if(n==0){
             static uint8_t owners[224*136];
             uint64_t creatures=0,items=0;
@@ -4238,7 +4463,8 @@ static int torch_combat_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
         if(!M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100))return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
-            if(presentSuccess!=before+1 || (poses[n].click&&!observedCut))return 0;
+            if(presentSuccess!=before+1 || observedMummyMirror!=r.mirrored ||
+               (poses[n].click&&!observedCut))return 0;
             /* The D2 to D1 step cuts pose velocity once. Preserve
              * animation within D1 through the former T447 probe. */
             if(poses[n].tick==446 && (!observedCut || observedPreviousPoses))return 0;
@@ -4248,6 +4474,21 @@ static int torch_combat_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
 #endif
         const uint8_t *canvas=M11_Render_GetPresentedRGBA(&w,&h);
         if(!canvas || w!=1280 || h!=800)return 0;
+        /* G613 and G616 have the same left sole on row 81. G819
+         * reverses the stance. Locate the last dark strip of each sole
+         * against the lit G78 floor on the actual 1280x800 canvas. */
+        if(poses[n].tick==427 || poses[n].tick==446 || poses[n].tick==464){
+            int d2=poses[n].tick==427,sole[2]={0};
+            for(int y=d2?450:550;y<(d2?490:600);y++){
+                int dark[2]={0};
+                for(int x=390;x<505;x++)dark[x>=448]+=canvas[(y*w+x)*4]<65;
+                for(int foot=0;foot<2;foot++)if(dark[foot]>=4)sole[foot]=y;
+            }
+            if(!sole[0] || !sole[1] ||
+               (d2 && sole[1]<=sole[0]) ||
+               (poses[n].tick==446 && sole[0]-sole[1]<5) ||
+               (poses[n].tick==464 && abs(sole[0]-sole[1])>2))return 0;
+        }
         unsigned total=0;
         for(int y=160;y<280;y++)for(int x=420;x<476;x++)
             total+=canvas[((y+132)*w+x)*4];
@@ -4322,7 +4563,7 @@ static int torch_combat_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
             int rear=r.graphicsId==822;
             for(int foot=0;foot<2;foot++){
                 int x=rear?(foot?465:431):(foot?473:423);
-                int y=rear?289:(foot?344:341);
+                int y=rear?289:(foot?343:341);
                 int radius=rear?4:6,rows=rear?2:4,sole=0,gap=0;
                 for(int dy=0;dy<rows;dy++)for(int dx=-radius;dx<radius;dx++){
                     int offset=(132+y+dy)*w+dx;
@@ -4491,17 +4732,17 @@ static int source_hud_matches(M11_GameViewState *view,uint8_t *frame)
  * two-pixel shadow and an (8,8) hotspot.
  * Exercise the real writer after F0373 pickup, including the first pack
  * before it contains any imported mesh. */
-static int held_flask_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,
+static int held_item_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,
                             int graphic,int x,int y)
 {
     static uint8_t before[320*200],restored[320*200],native[320*200];
     static uint8_t base[1280*800*4],epx[640*400*4];
-    int l,t,w,h,at=0;
+    int l,t,w,h,at=0,stone=graphic==573;
     unsigned type,sub,changed=0,shadow=0;
     M11_GameView_HandlePointerMove(s,x,y);
     M11_GameView_Draw(s,before,320,200);
     if(!M11_Dm1ModernProgressiveCompose(s,before,base,sizeof(base))){
-        if(!s->inventoryPanelActive||graphic!=501||
+        if(!s->inventoryPanelActive||(graphic!=501&&!stone)||
            !M11_Render_ExpandEpxIndexedRGBA(before,320,200,epx,640*4))return 0;
         for(int j=0;j<800;j++)for(int i=0;i<1280;i++)
             memcpy(base+(j*1280+i)*4,epx+(j/2*640+i/2)*4,4);
@@ -4510,8 +4751,10 @@ static int held_flask_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,
     M11_GameView_DrawLeaderHandCursor(s,frame,320,200);
     memcpy(native,frame,sizeof(native));
     if(!M11_GameView_Dm1ModernLeaderCursorFrame(s,frame,restored,&l,&t,&w,&h,&type,&sub)||
-       memcmp(before,restored,sizeof(before))||l!=x-6||t!=y-8||w!=12||h!=16||
-       type!=THING_TYPE_POTION||dm1_item_sprite_index(type,sub)!=graphic)return 0;
+       memcmp(before,restored,sizeof(before))||t!=y-8||
+       (stone ? l!=x-8||w!=16||h!=15||type!=THING_TYPE_JUNK||sub!=47 :
+                l!=x-6||w!=12||h!=16||type!=THING_TYPE_POTION)||
+       dm1_item_sprite_index(type,sub)!=graphic)return 0;
     while(at<320*200 && native[at]==before[at])at++;
     if(at==320*200)return 0;
     /* A later overlay writing even one F0702 pixel must keep its byte.
@@ -4773,9 +5016,9 @@ static int oitu_pair_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int
     return 1;
 }
 
-/* Recruit Tiggy through the mirror and use a controlled F0003 entry. */
-static int creature_approach(M11_GameViewState *s,const char *archive,uint8_t *frame,
-                        int map,int x,int y,int direction)
+/* Recruit through the mirror and use a controlled F0003 entry. */
+static int creature_approach_with_champion(M11_GameViewState *s,const char *archive,uint8_t *frame,
+                        int map,int x,int y,int direction,int halk)
 {
     uint8_t palette6[256][3];
     int left=M11_DM1_MOUSE_MASK_LEFT;
@@ -4783,10 +5026,10 @@ static int creature_approach(M11_GameViewState *s,const char *archive,uint8_t *f
     M11_GameView_Init(s);
     if(!M11_GameView_StartDm1(s,archive))return 0;
     s->presentationMode=M12_PRESENTATION_V22_MODERN;
-    s->world.party.mapX=9;s->world.party.mapY=13;s->world.party.direction=1;
+    s->world.party.mapX=halk?7:9;s->world.party.mapY=halk?9:13;s->world.party.direction=halk?0:1;
     if(!pointer_click(s,frame,112,83,left)||!s->candidateMirrorPanelActive||
        !pointer_click(s,frame,130,115,left)||s->world.party.championCount!=1 ||
-       memcmp(s->world.party.champions[0].name,"TIGGY",5))return 0;
+       memcmp(s->world.party.champions[0].name,halk?"HALK":"TIGGY",halk?4:5))return 0;
     s->world.party.mapIndex=s->world.newPartyMapIndex=map;
     s->world.party.mapX=x;s->world.party.mapY=y;s->world.party.direction=direction;
     if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED ||
@@ -4794,6 +5037,91 @@ static int creature_approach(M11_GameViewState *s,const char *archive,uint8_t *f
        !dm1_viewport_3d_build_pc34_indexed_palette_for_map(M11_GameView_GetDungeonPaletteIndex(s),
             &s->world.dungeon->maps[map],palette6) ||
        M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)return 0;
+    return 1;
+}
+
+static int creature_approach(M11_GameViewState *s,const char *archive,uint8_t *frame,
+                        int map,int x,int y,int direction)
+{
+    return creature_approach_with_champion(s,archive,frame,map,x,y,direction,0);
+}
+
+/* The original map 2 placement lacks a complete G78 floor underlay.
+ * Pick up the Huke there, then use a controlled map change to the
+ * Hall where both near cells have a verified floor. */
+static int elven_huke_check(M11_GameViewState *s,const char *archive,
+                            uint8_t *indexed,uint8_t *rgba)
+{
+    if(!creature_approach(s,archive,indexed,2,19,4,0))return 0;
+    M11_GameView_Draw(s,indexed,320,200);
+    M11_Dm1FloorItemHostPresentationReceipt r={0};
+    M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+    uint64_t creatures=0,items=0;
+    int left=M11_DM1_MOUSE_MASK_LEFT;
+    if(!r.valid||r.sourceThing!=0x184b||r.graphicsId!=506||
+       r.destinationX!=36||r.destinationY!=148||r.sourceZoneRow!=11||
+       !M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items)||
+       creatures||items||!pointer_click(s,indexed,70,155,left)||
+       DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=0x184b)return 0;
+    s->world.party.mapIndex=s->world.newPartyMapIndex=0;
+    s->world.party.mapX=14;s->world.party.mapY=3;s->world.party.direction=2;
+    return M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&
+           s->world.partyMapIndex==0&&s->world.newPartyMapIndex==-1&&
+           garment_drop_check(s,indexed,rgba,1,506,0xd84b,14)&&
+           pointer_click(s,indexed,150,155,left)&&
+           garment_drop_check(s,indexed,rgba,0,506,0x984b,14);
+}
+
+/* DUNGEON.C G0237:185,200,253,254,258. The G518 receipt belongs to
+ * Mithral Mail in the leg slot, G521 to the Poleyn of Darc, G571 to
+ * the rope, G572 to the Rabbit Foot and G577 to the Magnifier. */
+static int floor_equipment_check(M11_GameViewState *s,const char *archive,
+                            uint8_t *indexed,uint8_t *rgba)
+{
+    static const struct {
+        int map,x,y,facing,thing,graphic,type,subtype,left,top,width,height,opaque,mirror;
+    } cases[]={
+        {6,4,14,2,0xa8af,562,THING_TYPE_JUNK,43,79,123,10,8,70,0},
+        {1,14,31,1,0x28eb,578,THING_TYPE_JUNK,42,71,135,13,11,120,1},
+        {1,15,30,2,0x28eb,578,THING_TYPE_JUNK,42,145,135,13,11,120,0},
+        {11,24,28,3,0x1868,521,THING_TYPE_ARMOUR,50,124,114,36,17,377,0},
+        {5,18,27,1,0x5875,518,THING_TYPE_ARMOUR,35,61,117,39,14,391,0},
+        {8,17,1,3,0x68ab,571,THING_TYPE_JUNK,45,133,133,27,13,261,0},
+        {2,24,3,2,0xa8b5,572,THING_TYPE_JUNK,46,79,127,10,4,12,0},
+        {9,17,3,1,0xa912,577,THING_TYPE_JUNK,50,136,125,11,6,30,0}
+    };
+    for(unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);i++){
+        if(!creature_approach(s,archive,indexed,cases[i].map,cases[i].x,cases[i].y,
+                              cases[i].facing))return 0;
+        M11_GameView_Draw(s,indexed,320,200);
+        M11_Dm1FloorItemHostPresentationReceipt r={0};
+        M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+        unsigned type,subtype;
+        uint8_t writers[224*136];
+        if(!r.valid||r.sourceThing!=cases[i].thing||r.graphicsId!=cases[i].graphic||
+           r.sourceMirrored!=cases[i].mirror||r.sourceZone!=2500||r.sourceZoneRow!=8||
+           r.destinationX!=cases[i].left||r.destinationY!=cases[i].top||
+           r.destinationW!=cases[i].width||r.destinationH!=cases[i].height||
+           !dm1_modern_item_identity(s->world.things,r.sourceThing,r.graphicsId,&type,&subtype)||
+           type!=(unsigned)cases[i].type||subtype!=(unsigned)cases[i].subtype||
+           !M11_GameView_CopyDm1ModernProgressiveItemOwners(s,writers,sizeof(writers)))return 0;
+        int opaque=0;
+        for(unsigned j=0;j<sizeof(writers);j++)opaque+=writers[j]!=0;
+        if(opaque!=cases[i].opaque)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+        checkFloorObject=&r;
+#endif
+        uint64_t creatures=0,items=0;
+        int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        checkFloorObject=NULL;
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+           (presentSuccess!=before+1||
+            (type==THING_TYPE_ARMOUR && observedArmourSubtype!=cases[i].subtype)))return 0;
+#endif
+        if(!ok||creatures||items!=1)return 0;
+    }
     return 1;
 }
 
@@ -4811,6 +5139,32 @@ static int dragon_pose_check(M11_GameViewState *s,const char *archive,
         if(!r.valid||r.groupThing!=0x1061||r.creatureType!=24||
            r.graphicsId!=(tick==2?668:665)||r.mirrored!=(tick!=1)||
            M11_GameView_GetDm1ProjectileDrawCount()!=(unsigned)(tick==2))return 0;
+        if(tick==2){
+            static uint8_t projectile[224*136*4];
+            uint8_t palette[256][3];
+            M11_Dm1ProjectileHostPresentationReceipt shot={0};
+            unsigned w,h,visible=0;
+            uint64_t meshes=0,items=0;
+            if(!M11_GameView_CopyDm1ProjectileDrawProjectedRgba(s,0,&shot,
+                   projectile,sizeof(projectile),&w,&h) ||
+               !shot.valid || shot.graphicsId!=482 || shot.drawSequence!=2 ||
+               !M11_Render_CopyIndexedPaletteRgb8(palette) ||
+               !M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,
+                   1280*800*4,&meshes,&items) || meshes!=1 || items)return 0;
+            /* The C14 is drawn after G668. Preserve its surviving native
+             * pixels over the relit Dragon on the 4x output canvas. */
+            for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
+                const uint8_t *p=projectile+4*(y*w+x);
+                if(!p[3])continue;
+                int sx=shot.destinationX+(int)x,sy=shot.destinationY+(int)y;
+                if(sx<0 || sx>=224 || sy<33 || sy>=169 ||
+                   memcmp(p,palette[indexed[sy*320+sx]],3))return 0;
+                for(int j=0;j<4;j++)for(int i=0;i<4;i++)
+                    if(memcmp(rgba+4*(((sy*4+j)*1280)+sx*4+i),p,4))return 0;
+                visible++;
+            }
+            if(!visible)return 0;
+        }
     }
     if(!creature_approach(s,archive,indexed,13,24,8,2))return 0;
     int ai=0;
@@ -4865,7 +5219,108 @@ static int dragon_pose_check(M11_GameViewState *s,const char *archive,
             observedSingleAttack!=(r.graphicsId==668)))return 0;
 #endif
     }
+    /* F0128:8491-8542. Face east down map 13 row 9. G297 is on
+     * the left wall at D2 and D3. G503 and G560 follow G924. */
+    static const int profiles[]={666,925,924};
+    static const unsigned wallPixels[]={0,57,23};
+    static uint8_t wall[224*136*4],item[224*136],writers[224*136];
+    uint8_t palette[256][3];
+    if(!M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+    for(int d=0;d<3;d++)for(int dir=0;dir<=2;dir+=2){
+        s->world.party.direction=1;
+        s->world.party.mapY=9;
+        s->world.party.mapX=23-d;
+        s->world.creatureAI[ai].groupDirection=dir;
+        s->world.pc34ActiveGroupDirections[ai]=(uint8_t)dir;
+        s->world.creatureAI[ai].aspect[0]=0;
+        M11_GameView_Draw(s,indexed,320,200);
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
+        unsigned pixels=0;
+        if(!r.valid || r.groupThing!=0x1061 || r.graphicsId!=profiles[d] ||
+           r.mirrored!=(dir==0) || r.depthIndex!=d ||
+           M11_GameView_GetDm1FloorItemDrawCount()!=(d==2?2u:0u) ||
+           !M11_GameView_CopyDm1ModernWallOrnamentsRgba(s,wall,sizeof(wall),&pixels) ||
+           pixels!=wallPixels[d] ||
+           !M11_GameView_CopyDm1ModernProgressiveItemOwners(s,item,sizeof(item)) ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)))return 0;
+        uint64_t meshes=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        silhouetteWriters=writers;
+        int before=presentSuccess;
+#endif
+        int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        silhouetteWriters=NULL;
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+           (presentSuccess!=before+1 || observedSingleFacing!=dir ||
+            observedSingleMirror!=r.mirrored || observedSingleAttack))return 0;
+#endif
+        if(!ok || meshes!=1 || items)return 0;
+        unsigned seen[3]={0};
+        int samples[3]={0};
+        for(int i=0;i<224*136;i++)if(item[i] || wall[4*i+3]){
+            if(item[i]>2 || writers[i] || (item[i] && wall[4*i+3]))return 0;
+            seen[item[i]]++;
+            samples[item[i]]=320*(33+i/224)+i%224;
+            int x=i%224,y=33+i/224;
+            for(int j=0;j<4;j++)for(int k=0;k<4;k++)
+                if(memcmp(rgba+4*(1280*(4*y+j)+4*x+k),palette[indexed[320*y+x]],3))return 0;
+        }
+        if(seen[0]!=pixels || seen[1]!=(d==2?8u:0u) || seen[2]!=(d==2?23u:0u))return 0;
+        if(d==2 && !dir){
+            /* Reject stale G297/G503/G560 data or a changed second
+             * sensor instead of drawing over an unverified overlay. */
+            struct DungeonThings_Compat *t=s->world.things;
+            if(!t->sensors || t->sensorCount<=539 || t->sensors[539].sensorType!=8 ||
+               t->sensors[539].ornamentOrdinal)return 0;
+            for(int k=0;k<4;k++){
+                uint8_t old=0;
+                if(k<3){
+                    /* Several map 13 palette entries resolve to black. */
+                    old=indexed[samples[k]];
+                    int replacement=16;
+                    while(replacement<32 && !memcmp(palette[old],palette[replacement],3))replacement++;
+                    if(replacement==32)return 0;
+                    indexed[samples[k]]=(uint8_t)replacement;
+                }else t->sensors[539].ornamentOrdinal=1;
+                ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+                if(k<3)indexed[samples[k]]=old;
+                else t->sensors[539].ornamentOrdinal=0;
+                if(!ok || meshes || items)return 0;
+            }
+        }
+    }
     return 1;
+}
+
+/* A dark palette can make a creature entirely black. Check each
+ * source texel via F0129's half-step 6.6 sampler before colour. */
+static int keyed_single_projection(M11_GameViewState *s,
+    const M11_Dm1CreatureHostPresentationReceipt *receipt,unsigned graphic,
+    int width,int height,const uint8_t *original,const uint8_t *sprite,const uint8_t *writers,
+    unsigned w,unsigned h,uint8_t palette[256][3],int expectedOpaque,int expectedLit,
+    uint32_t retailDigest)
+{
+    const M11_AssetSlot *native=M11_AssetLoader_Load(&s->assetLoader,graphic);
+    if(!native || !native->pixels || native->width!=width || native->height!=height || !w || !h)return 0;
+    unsigned sx=width*64u/w,sy=height*64u/h;
+    uint32_t digest=2166136261u;
+    int opaque=0,lit=0;
+    for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
+        unsigned u=(sx/2+(receipt->mirrored?w-1-x:x)*sx)>>6,v=(sy/2+y*sy)>>6;
+        int pixel=native->pixels[v*native->width+u]!=4;
+        if((sprite[4*(y*w+x)+3]!=0)!=pixel ||
+           writers[(receipt->destinationY-33+y)*224+receipt->destinationX+x]!=pixel)return 0;
+        if(pixel){
+            const uint8_t *rgb=sprite+4*(y*w+x);
+            if(memcmp(rgb,palette[original[(receipt->destinationY+y)*320+receipt->destinationX+x]],3))return 0;
+            for(int j=0;j<3;j++)digest=(digest^rgb[j])*16777619u;
+            lit+=rgb[0] || rgb[1] || rgb[2];
+            opaque++;
+        }
+    }
+    return opaque==expectedOpaque && lit==expectedLit && (!retailDigest || digest==retailDigest);
 }
 
 /* Map 12, controlled views of the original single Lord Chaos.
@@ -4878,28 +5333,59 @@ static int chaos_pose_check(M11_GameViewState *s,const char *archive,
     int ai=0;
     while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=0x5f)ai++;
     if(ai==s->world.creatureAICount)return 0;
-    static const struct {int facing,attack,graphic,mirror;} cases[]={
-        {2,0,661,0},{2,1,664,0},{3,1,662,0},{0,1,663,0},{1,1,662,1}
+    static const struct {int facing,aspect,graphic[3],opaque[3],lit[3];} cases[]={
+        {2,0,{661,915,914},{4902,2130,937},{2,0,0}},
+        {2,0xc0,{664,921,920},{5061,2205,980},{6,1,0}},
+        {2,0x80,{664,921,920},{5061,2205,980},{6,1,0}},
+        {3,0x80,{662,917,916},{4218,1833,809},{1,0,0}},
+        {0,0x80,{663,919,918},{5031,2190,970},{0,0,0}},
+        {1,0x80,{662,917,916},{4218,1833,809},{1,0,0}}
     };
-    for(unsigned k=0;k<sizeof(cases)/sizeof(*cases);k++){
-        int dir=cases[k].facing,attack=cases[k].attack;
+    static const int width[]={64,42,28},bottom[]={153,123,107},height[]={96,63,42};
+    static uint8_t original[320*200],sprite[64*96*4],writers[224*136];
+    uint8_t palette[256][3];
+    if(!M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+    for(int d=0;d<3;d++)for(unsigned k=0;k<sizeof(cases)/sizeof(*cases);k++){
+        int dir=cases[k].facing,side=dir&1;
+        s->world.party.mapY=1+d;
         s->world.creatureAI[ai].groupDirection=dir;
         s->world.pc34ActiveGroupDirections[ai]=(uint8_t)dir;
         s->world.things->groups[0x5f].direction=dir;
-        s->world.creatureAI[ai].aspect[0]=attack?0x80:0;
-        s->attackCueTimer=attack;
+        s->world.creatureAI[ai].aspect[0]=cases[k].aspect;
+        /* Deliberately contradict the selected attack with the global cue. */
+        s->attackCueTimer=!cases[k].aspect;
         s->attackCueCreatureType=23;
+        s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+        M11_GameView_Draw(s,original,320,200);
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
         M11_GameView_Draw(s,indexed,320,200);
+        for(int y=33;y<169;y++)if(memcmp(original+y*320,indexed+y*320,224))return 0;
         M11_Dm1CreatureHostPresentationReceipt r={0};
-        M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
-        if(!r.valid||r.groupThing!=0x105f||r.creatureType!=23||r.graphicsId!=cases[k].graphic||
-           r.mirrored!=cases[k].mirror||r.destinationX!=80||r.destinationY!=((dir&1)?58:56)||
-           r.destinationW!=64||r.destinationH!=((dir&1)?94:96)||
-           M11_GameView_GetDm1CreatureDrawCount()!=1||M11_GameView_GetDm1ProjectileDrawCount())return 0;
+        unsigned w,h;
+        int expectedH=height[d]-(side?(d?1:2):0);
+        if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,0,&r,sprite,sizeof(sprite),&w,&h) ||
+           !r.valid || r.groupThing!=0x105f || r.creatureType!=23 || r.graphicsId!=cases[k].graphic[d] ||
+           r.mirrored!=(dir==3 || cases[k].aspect==0xc0) || r.depthIndex!=d || r.destinationX!=112-width[d]/2 ||
+           r.destinationY!=bottom[d]-expectedH || r.destinationW!=width[d] || r.destinationH!=expectedH ||
+           (int)w!=width[d] || (int)h!=expectedH ||
+           M11_GameView_GetDm1CreatureDrawCount()!=1 || M11_GameView_GetDm1ProjectileDrawCount() ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)))return 0;
+        if(!keyed_single_projection(s,&r,cases[k].graphic[0],64,side?94:96,original,
+                                    sprite,writers,w,h,palette,cases[k].opaque[d],cases[k].lit[d],0))return 0;
+        if(d==2 && cases[k].aspect==0xc0){
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            int presented=presentSuccess;
+#endif
+            memcpy(M11_Render_GetFramebuffer(),indexed,320*200);
+            if(!M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+               (presentSuccess!=presented+1 || observedSingleFacing!=dir ||
+                !observedSingleMirror || !observedSingleAttack))return 0;
+#endif
+        }
         uint64_t meshes=0,items=0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        uint8_t writers[224*136];
-        if(!M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)))return 0;
         silhouetteWriters=writers;
         int before=presentSuccess;
 #endif
@@ -4910,9 +5396,89 @@ static int chaos_pose_check(M11_GameViewState *s,const char *archive,
         if(!ok||meshes!=1||items)return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
-           (presentSuccess!=before+1||observedSingleFacing!=((4-dir)&3)||observedSingleMirror!=r.mirrored||
-            observedSingleAttack!=(r.graphicsId==664)))return 0;
+           (presentSuccess!=before+1||observedSingleFacing!=dir||observedSingleMirror!=r.mirrored||
+            observedSingleAttack!=(cases[k].graphic[0]==664)))return 0;
 #endif
+    }
+    return 1;
+}
+
+/* Map 8 group 70 at (2,25) gives an unobstructed centre lane at
+ * all three depths. G0219:1631 uses coordinate set 1. F0115:5244-5255
+ * selects cell 3 for both profiles and cell 4 for the other poses. */
+static int pain_rat_pose_check(M11_GameViewState *s,const char *archive,
+                               uint8_t *indexed,uint8_t *rgba)
+{
+    if(!creature_approach(s,archive,indexed,8,2,26,0))return 0;
+    int ai=0;
+    while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=70)ai++;
+    if(ai==s->world.creatureAICount || s->world.creatureAI[ai].groupCells!=0xff)return 0;
+    static const struct {int dir,aspect,g[3],opaque[3],lit[3];} cases[]={
+        {0,0,{598,789,788},{2506,1086,479},{12,0,0}},
+        {1,0,{597,787,786},{3970,1702,757},{70,14,0}},
+        {2,0,{596,785,784},{2315,1014,445},{132,35,0}},
+        {3,0,{597,787,786},{3970,1702,757},{70,14,0}},
+        {2,0x80,{599,791,790},{2607,1134,506},{221,53,0}},
+        {2,0xc0,{599,791,790},{2607,1134,506},{221,53,0}},
+        /* F0115 keeps the side bitmap even when the attack bit is set. */
+        {3,0x80,{597,787,786},{3970,1702,757},{70,14,0}}
+    };
+    static const struct {int x,y,w,h;} rect[3][2]={
+        {{80,89,64,64},{56,81,112,64}},
+        {{91,81,42,42},{75,77,73,42}},
+        {{98,79,28,28},{87,76,49,28}}
+    };
+    static uint8_t original[320*200],sprite[112*64*4],writers[224*136];
+    uint8_t palette[256][3];
+    if(!M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+    for(int depth=0;depth<3;depth++)for(unsigned k=0;k<sizeof(cases)/sizeof(*cases);k++){
+        int dir=cases[k].dir,side=dir&1;
+        s->world.party.mapY=26+depth;
+        s->world.creatureAI[ai].groupDirection=dir;
+        s->world.pc34ActiveGroupDirections[ai]=(uint8_t)dir;
+        s->world.creatureAI[ai].aspect[0]=cases[k].aspect;
+        s->world.things->groups[70].direction=dir;
+        s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+        M11_GameView_Draw(s,original,320,200);
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        M11_GameView_Draw(s,indexed,320,200);
+        for(int y=33;y<169;y++)if(memcmp(original+y*320,indexed+y*320,224))return 0;
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        unsigned w,h;
+        if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,0,&r,sprite,sizeof(sprite),&w,&h) ||
+           !r.valid || r.groupThing!=0x1046 || r.graphicsId!=cases[k].g[depth] ||
+           r.destinationX!=rect[depth][side].x || r.destinationY!=rect[depth][side].y ||
+           (int)w!=rect[depth][side].w || (int)h!=rect[depth][side].h ||
+           r.mirrored!=(dir==3 || r.graphicsId==785 || cases[k].aspect==0xc0) || r.depthIndex!=depth ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)))return 0;
+        if(!keyed_single_projection(s,&r,cases[k].g[0],side?112:64,64,original,
+                                    sprite,writers,w,h,palette,cases[k].opaque[depth],cases[k].lit[depth],0))return 0;
+        /* Exercise the host presenter on the west-facing profile. */
+        if(dir==3 && !cases[k].aspect){
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            int presented=presentSuccess;
+#endif
+            memcpy(M11_Render_GetFramebuffer(),indexed,320*200);
+            if(!M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+               (presentSuccess!=presented+1 || observedSingleFacing!=dir ||
+                !observedSingleMirror || observedSingleAttack))return 0;
+#endif
+        }
+        uint64_t meshes=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        silhouetteWriters=writers;
+        int before=presentSuccess;
+#endif
+        int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        silhouetteWriters=NULL;
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+           (presentSuccess!=before+1 || observedSingleFacing!=dir ||
+            observedSingleMirror!=r.mirrored || observedSingleAttack!=(cases[k].g[0]==599)))return 0;
+#endif
+        if(!ok || meshes!=1 || items)return 0;
     }
     return 1;
 }
@@ -4923,17 +5489,112 @@ static int ruster_pose_check(M11_GameViewState *s,const char *archive,
                              uint8_t *indexed,uint8_t *rgba)
 {
     if(!creature_approach(s,archive,indexed,8,23,11,0))return 0;
+    int ai=0;
+    while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=0x4c)ai++;
+    if(ai==s->world.creatureAICount)return 0;
+
+    /* Diagnostic retail DUNGEON.DAT copies, map 8 in slot 0. North at
+     * (23,11) for D1, south at (23,8) and (23,7) for D2/D3. FNV-1a
+     * covers row-major RGB on every keyed writer in the dark scene.
+     * See docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md. */
+    static const struct {
+        int depth,dir,graphic,x,y,w,h,opaque;
+        uint32_t rgb;
+    } poses[]={
+        {1,0,602, 88,104,48,49,1249,0x25dba32du},
+        {1,1,601, 72, 96,80,49,1601,0x01c3ad5fu},
+        {1,2,600, 88,104,48,49,1411,0x8964129bu},
+        {1,3,601, 72, 96,80,49,1601,0x50f52637u},
+        {2,0,793, 96, 91,31,32, 595,0x423918c0u},
+        {2,1,795, 86, 87,52,32, 689,0x57b73f14u},
+        {2,2,797, 96, 91,31,32, 521,0x91a2f374u},
+        {2,3,795, 86, 87,52,32, 689,0x0962db8cu},
+        {3,0,792,101, 86,21,21, 269,0xfcd4513fu},
+        {3,1,794, 94, 83,35,21, 303,0x6c03b20fu},
+        {3,2,796,101, 86,21,21, 245,0xa621ff9du},
+        {3,3,794, 94, 83,35,21, 303,0x88904f87u}
+    };
+    static uint8_t original[320*200];
+    uint8_t palette[256][3];
+    if(!M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+    for(unsigned i=0;i<sizeof(poses)/sizeof(*poses);i++){
+        int depth=poses[i].depth,dir=poses[i].dir;
+        s->world.party.mapY=depth==1?11:10-depth;
+        s->world.party.direction=depth==1?0:2;
+        s->world.creatureAI[ai].groupDirection=dir;
+        s->world.pc34ActiveGroupDirections[ai]=(uint8_t)dir;
+        s->world.things->groups[0x4c].direction=dir;
+        uint8_t sprite[80*49*4],writers[224*136];
+        unsigned w,h;
+        s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+        M11_GameView_Draw(s,original,320,200);
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        M11_GameView_Draw(s,indexed,320,200);
+        for(int y=33;y<169;y++)if(memcmp(original+y*320,indexed+y*320,224))return 0;
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,0,&r,sprite,sizeof(sprite),&w,&h) ||
+           !r.valid || r.groupThing!=0x104c || r.graphicsId!=poses[i].graphic ||
+           r.destinationX!=poses[i].x || r.destinationY!=poses[i].y ||
+           (int)w!=poses[i].w || (int)h!=poses[i].h || r.depthIndex!=depth-1 ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)))return 0;
+        uint32_t rgb=2166136261u;
+        int opaque=0;
+        for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
+            const uint8_t *c=sprite+4*(y*w+x);
+            if(writers[(r.destinationY-33+y)*224+r.destinationX+x]!=(c[3]!=0))return 0;
+            if(!c[3])continue;
+            if(memcmp(c,palette[original[(r.destinationY+y)*320+r.destinationX+x]],3))return 0;
+            for(int j=0;j<3;j++)rgb=(rgb^c[j])*16777619u;
+            opaque++;
+        }
+        if(opaque!=poses[i].opaque || rgb!=poses[i].rgb)return 0;
+        /* F0115:5619–5620. G0223 offsets (+3,-3) at D1
+         * become (+2,-2) at D2 and (+1,-1) at D3. */
+        if(dir==3){
+            s->world.creatureAI[ai].aspect[0]=3|(5<<3);
+            M11_GameView_Draw(s,indexed,320,200);
+            M11_Dm1CreatureHostPresentationReceipt shifted={0};
+            M11_GameView_GetDm1CreatureHostPresentationReceipt(&shifted);
+            if(!shifted.valid || shifted.graphicsId!=r.graphicsId ||
+               shifted.destinationX!=r.destinationX+4-depth ||
+               shifted.destinationY!=r.destinationY-4+depth)return 0;
+            s->world.creatureAI[ai].aspect[0]=0;
+            M11_GameView_Draw(s,indexed,320,200);
+        }
+        if(depth==1)continue; /* Bright D1 and attack controls follow. */
+        uint64_t meshes=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        silhouetteWriters=writers;
+        int before=presentSuccess;
+#endif
+        int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        silhouetteWriters=NULL;
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+           (presentSuccess!=before+1 || observedSingleFacing!=dir))return 0;
+#endif
+        if(!ok || meshes!=1 || items)return 0;
+    }
+    s->world.party.mapY=11;s->world.party.direction=0;
+    /* A stale ACTIVE owner cannot supply either its profile or
+     * its shift. GROUP still faces west in the fallback draw. */
+    s->world.creatureAI[ai].groupDirection=0;
+    s->world.creatureAI[ai].aspect[0]=3|(5<<3);
+    s->world.pc34ActiveGroupSourceSlotValid[ai]=0;
+    M11_GameView_Draw(s,indexed,320,200);
+    M11_Dm1CreatureHostPresentationReceipt stale={0};
+    M11_GameView_GetDm1CreatureHostPresentationReceipt(&stale);
+    if(!stale.valid || stale.graphicsId!=601 || !stale.mirrored || stale.destinationX!=72)return 0;
+    s->world.pc34ActiveGroupSourceSlotValid[ai]=1;
+
     s->world.magic.magicalLightAmount=99;
     uint8_t palette6[256][3];
     if(!dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,&s->world.dungeon->maps[8],palette6)||
        M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)return 0;
     static const unsigned profile[3]={601,795,794};
     static const unsigned ochre[3]={455,546,509},cyan[3]={11,12,11};
-    int ai=0;
-    while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=0x4c)ai++;
-    if(ai==s->world.creatureAICount)return 0;
     static const struct {int facing,attack,graphic,mirror;} cases[]={
-        {2,0,600,0},{2,1,600,0},{3,0,601,0},{0,0,602,0},{1,0,601,1}
+        {2,0,600,0},{2,1,600,0},{3,0,601,1},{0,0,602,0},{1,0,601,0}
     };
     for(unsigned k=0;k<sizeof(cases)/sizeof(*cases);k++){
         int dir=cases[k].facing,attack=cases[k].attack;
@@ -4953,7 +5614,8 @@ static int ruster_pose_check(M11_GameViewState *s,const char *archive,
         M11_Dm1CreatureHostPresentationReceipt r={0};
         M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
         if(!r.valid||r.groupThing!=0x104c||r.creatureType!=5||r.graphicsId!=cases[k].graphic||
-           r.mirrored!=cases[k].mirror||r.destinationX!=(r.graphicsId==601?72:88)||r.destinationY!=103||
+           r.mirrored!=cases[k].mirror||r.destinationX!=(r.graphicsId==601?72:88)||
+           r.destinationY!=(r.graphicsId==601?96:104)||
            r.destinationW!=(r.graphicsId==601?80:48)||r.destinationH!=49||
            M11_GameView_GetDm1CreatureDrawCount()!=1||M11_GameView_GetDm1ProjectileDrawCount())return 0;
         /* Count the D1 projected colours, catching a second palette
@@ -4970,6 +5632,18 @@ static int ruster_pose_check(M11_GameViewState *s,const char *archive,
         }
         unsigned graphic=cases[k].graphic-600;
         if(brown!=ochre[graphic]||blue!=cyan[graphic])return 0;
+        if(r.graphicsId==601){
+            /* The DOSBox-X east-facing profile keeps all twelve G601
+             * fork pixels. West reverses their columns. Compare local
+             * coordinates independently of the D1 vertical anchor. */
+            const M11_AssetSlot *native=M11_AssetLoader_Load(&s->assetLoader,601);
+            if(!native || !native->pixels || native->width!=80 || native->height!=49)return 0;
+            for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
+                const uint8_t *c=sprite+4*(y*w+x);
+                int fork=c[3] && c[0]==0 && c[1]==219 && c[2]==219;
+                if(fork!=(native->pixels[y*w+(dir==3?w-1-x:x)]==4))return 0;
+            }
+        }
         uint64_t meshes=0,items=0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         uint8_t writers[224*136];
@@ -4984,7 +5658,7 @@ static int ruster_pose_check(M11_GameViewState *s,const char *archive,
         if(!ok||meshes!=1||items)return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
-           (presentSuccess!=before+1||observedSingleFacing!=((4-dir)&3)||
+           (presentSuccess!=before+1||observedSingleFacing!=dir||
             observedSingleMirror!=(r.mirrored||r.graphicsId==602)||
             observedSingleAttack!=attack))return 0;
 #endif
@@ -4992,7 +5666,221 @@ static int ruster_pose_check(M11_GameViewState *s,const char *archive,
     return 1;
 }
 
-/* Map 6 group 113 at (4,14). F0115:5321–5331 keeps both
+typedef struct CenteredSwingView {
+    int group,x,y,camera,front;
+    int left,top,w,h,swingH;
+    int opaque[4],lit[4];
+    uint32_t retail[4];
+} CenteredSwingView;
+
+/* D2/D3 on map 9 retain the indexed Skeleton beside a visible
+ * inscription and floor item. */
+static int skeleton_indexed_scene(int depth)
+{
+    M11_Dm1ViewportInscriptionDrawFrameReceipt frame={0};
+    M11_Dm1ViewportInscriptionIndexedMaterial mat={0};
+    M11_GameView_GetDm1ViewportInscriptionDrawFrameReceipt(&frame);
+    if(!frame.valid || frame.overflow || frame.count!=1 ||
+       frame.entries[0].mapX!=2 || frame.entries[0].mapY!=12 ||
+       frame.entries[0].textStringIndex!=74 ||
+       !M11_GameView_CopyDm1ViewportInscriptionIndexedMaterial(0,&mat) ||
+       !mat.valid || mat.graphicIndex!=259 || mat.destinationX!=(depth==1?43:66) ||
+       mat.destinationY!=(depth==1?70:71) || M11_GameView_GetDm1FloorItemDrawCount()!=1)return 0;
+    return 1;
+}
+
+/* Compare EPX output wherever all four neighbours belong to the
+ * same indexed creature or wall fitting. */
+static int indexed_owner_output(const uint8_t *indexed,const uint8_t *writers,
+                                   const uint8_t *rgba,int golemTop)
+{
+    static uint8_t epx[640*400*4];
+    if(!M11_Render_ExpandEpxIndexedRGBA(indexed,320,200,epx,640*4))return 0;
+    int samples=0,crown=0;
+    for(int y=1;y<135;y++)for(int x=1;x<223;x++){
+        int i=y*224+x;
+        if(!writers[i] || !writers[i-224] || !writers[i+224] ||
+           !writers[i-1] || !writers[i+1])continue;
+        for(int v=0;v<4;v++)for(int u=0;u<4;u++){
+            int sx=4*x+u,sy=4*(y+33)+v;
+            if(memcmp(rgba+4*(sy*1280+sx),epx+4*((sy/2)*640+sx/2),4))return 0;
+        }
+        samples++;
+        if(y+33<golemTop+7)crown++;
+    }
+    return samples>0 && (!golemTop || crown>0);
+}
+
+/* Keep the indexed draw and mutate one input at a time. A stale
+ * actor, an open pit, a scheduled pit or a changed D5 sensor must
+ * never reuse the previous creature admission. */
+static int armour_scope_controls(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,int ai)
+{
+    int stride=s->world.dungeon->maps[11].height;
+    uint8_t *tiles=s->world.dungeon->tiles[11].squareData;
+    uint8_t *remote=tiles+10*stride+26,*near=tiles+8*stride+23;
+    struct DungeonThings_Compat *things=s->world.things;
+    if(*remote!=0x44 || *near!=0x28 || things->sensorCount<=0x14a ||
+       !things->sensors || things->sensors[0x149].sensorType!=3 ||
+       things->sensors[0x149].ornamentOrdinal!=1 ||
+       s->world.pc34ActiveGroupSourceSlotValid[ai]!=1)return 0;
+    for(int k=0;k<4;k++){
+        if(k==0)*remote=0x48;
+        if(k==1)*near=0x44;
+        if(k==2)things->sensors[0x149].ornamentOrdinal=0;
+        if(k==3)s->world.pc34ActiveGroupSourceSlotValid[ai]=0;
+        uint64_t meshes=0,items=0;
+        int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+        *remote=0x44;
+        *near=0x28;
+        things->sensors[0x149].ornamentOrdinal=1;
+        s->world.pc34ActiveGroupSourceSlotValid[ai]=1;
+        if(!ok || meshes || items)return 0;
+    }
+    return 1;
+}
+
+/* The left G331 stays indexed. Change one live receipt at a time
+ * and require fallback without changing the saved dungeon. */
+static int trolin_scope_controls(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
+                                 int depth,int ai)
+{
+    static uint8_t walls[224*136*4],writers[224*136];
+    unsigned pixels=0;
+    int sample=-1;
+    M11_Dm1WallOrnamentHostPresentationReceipt wall={0};
+    M11_GameView_GetDm1WallOrnamentHostPresentationReceipt(&wall);
+    if(!M11_GameView_CopyDm1ModernWallOrnamentsRgba(s,walls,sizeof(walls),&pixels) ||
+       pixels!=(depth==2?191:depth?462:0))return 0;
+    if(depth){
+        if(!wall.valid || wall.graphicIndex!=331 || wall.globalOrnamentIndex!=36 ||
+           wall.viewWallIndex!=(depth==2?5:10))return 0;
+        for(int i=0;i<224*136;i++){
+            writers[i]=walls[4*i+3]!=0;
+            if(writers[i])sample=(33+i/224)*320+i%224;
+        }
+        if(sample<0 || !indexed_owner_output(indexed,writers,rgba,0))return 0;
+    }
+    struct DungeonThings_Compat *t=s->world.things;
+    if(!t->sensors || t->sensorCount<=0x250 || t->sensors[0x250].sensorType!=8 ||
+       t->sensors[0x250].ornamentOrdinal || t->sensors[0x1f3].sensorType!=3 ||
+       t->sensors[0x1f3].ornamentOrdinal || !s->world.pc34ActiveGroupSourceSlotValid[ai])return 0;
+    for(int k=0;k<4;k++){
+        if((k==1 && depth==2) || (k==3 && !depth))continue;
+        if(!k)t->sensors[0x250].ornamentOrdinal=1;
+        if(k==1)t->sensors[0x1f3].ornamentOrdinal=1;
+        if(k==2)s->world.pc34ActiveGroupSourceSlotValid[ai]=0;
+        if(k==3)indexed[sample]^=15;
+        uint64_t meshes=0,items=0;
+        int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+        t->sensors[0x250].ornamentOrdinal=t->sensors[0x1f3].ornamentOrdinal=0;
+        s->world.pc34ActiveGroupSourceSlotValid[ai]=1;
+        if(k==3)indexed[sample]^=15;
+        if(!ok || meshes || items)return 0;
+    }
+    return 1;
+}
+
+/* G0219:1636,1639,1643,1645. These species order the poses as front, side,
+ * rear and attack. Compare FNV-1a digests from DOSBox-X by relative
+ * facing. Both attack reflections are controlled host checks. */
+static int centered_swing_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
+                                int type,const CenteredSwingView views[3])
+{
+    static const struct {int facing,aspect,pose,mirror;} cases[]={
+        {2,0,0,0},{2,0x80,3,0},{3,0x80,1,1},{0,0x80,2,0},{1,0x80,1,0},{2,0xc0,3,1},
+        {2,0x40,0,1},
+        /* Reach the extremes of the vertical G0223 shift set. */
+        {2,5<<3,0,0},{2,3<<3,0,0}
+    };
+    /* Use the same bright palette as the F0337 diagnostic captures,
+     * so colour differences and both reflected profiles are visible. */
+    static uint8_t original[320*200],sprite[64*101*4],writers[224*136];
+    uint8_t palette6[256][3],palette[256][3];
+    s->world.magic.magicalLightAmount=99;
+    if(!dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,&s->world.dungeon->maps[s->world.partyMapIndex],palette6) ||
+       M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK ||
+       !M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+    s->attackCueTimer=0;
+    for(int depth=0;depth<3;depth++)for(unsigned k=0;k<sizeof(cases)/sizeof(*cases);k++){
+        /* Only the Animated Armour flips the non-attacking front. */
+        int flipFront=cases[k].aspect==0x40;
+        if(flipFront && type!=18)continue;
+        int shift=0;
+        if(cases[k].aspect&0x38){
+            if(type!=9 || !depth)continue;
+            shift=(cases[k].aspect==(5<<3)?-1:1)*(depth==1?2:1);
+        }
+        const CenteredSwingView *v=&views[depth];
+        int group=v->group,ai=0;
+        int pose=cases[k].pose;
+        int graphic=views[0].front+pose;
+        int shortPose=pose==3 || (type==16 && pose==1);
+        int nativeH=shortPose?views[0].swingH:views[0].h;
+        int drawH=shortPose?v->swingH:v->h;
+        int fallback=(type==12 && depth) || (type==9 && depth==2);
+        while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=group)ai++;
+        if(ai==s->world.creatureAICount || s->world.creatureAI[ai].groupCells!=0xff)return 0;
+        int camera=v->camera,dir=(camera+cases[k].facing)&3;
+        s->world.party.mapX=v->x;
+        s->world.party.mapY=v->y;
+        s->world.party.direction=camera;
+        int mirror=0;
+        unsigned g=M11_GameView_GetCreatureSpriteForView(type,depth,dir,camera,cases[k].aspect>>7,&mirror);
+        unsigned expected=v->front+pose*(depth?2:1);
+        if(g!=expected || mirror!=(cases[k].facing==3))return 0;
+        s->world.creatureAI[ai].groupDirection=dir;
+        s->world.pc34ActiveGroupDirections[ai]=(uint8_t)dir;
+        s->world.things->groups[group].direction=dir;
+        s->world.creatureAI[ai].aspect[0]=cases[k].aspect;
+        /* F0113 draws a teleporter behind group 113. Give both
+         * renders the same two random samples for its field. */
+        struct RngState_Compat rng=s->world.masterRng;
+        s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+        M11_GameView_Draw(s,original,320,200);
+        s->world.masterRng=rng;
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        M11_GameView_Draw(s,indexed,320,200);
+        for(int y=33;y<169;y++)if(memcmp(original+y*320,indexed+y*320,224))return 0;
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        unsigned w,h;
+        uint32_t digest=pose==3?0:v->retail[cases[k].facing];
+        /* DOSBox-X showed both D1 fronts, one D3 front and the
+         * same reflected D2 front with or without the ACTIVE bit. */
+        if(flipFront && depth!=1)digest=depth?0:0xce5b84fcu;
+        if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,0,&r,sprite,sizeof(sprite),&w,&h) ||
+           !r.valid || r.groupThing!=0x1000+group || r.creatureType!=type || r.graphicsId!=expected ||
+           r.mirrored!=(cases[k].mirror || g==811 || g==879) || r.depthIndex!=depth ||
+           r.destinationX!=v->left || r.destinationY!=v->top+v->h-drawH+shift ||
+           (int)w!=v->w || (int)h!=drawH ||
+           M11_GameView_GetDm1CreatureDrawCount()!=1 || M11_GameView_GetDm1ProjectileDrawCount() ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)) ||
+           !keyed_single_projection(s,&r,graphic,64,nativeH,original,sprite,writers,w,h,palette,
+                                    v->opaque[pose],v->lit[pose],digest))return 0;
+        uint64_t meshes=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        silhouetteWriters=fallback?NULL:writers;
+        int before=presentSuccess;
+#endif
+        int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        silhouetteWriters=NULL;
+#endif
+        if(!ok || items || meshes!=(unsigned)!fallback)return 0;
+        if(fallback && type==12 && !skeleton_indexed_scene(depth))return 0;
+        if(fallback && !indexed_owner_output(indexed,writers,rgba,type==9?r.destinationY:0))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+           (presentSuccess!=before+1 || (!fallback && (observedSingleFacing!=dir ||
+            observedSingleMirror!=r.mirrored || observedSingleAttack!=(pose==3)))))return 0;
+#endif
+        if(type==16 && !k && !trolin_scope_controls(s,indexed,rgba,depth,ai))return 0;
+        if(type==18 && depth==1 && !k && !armour_scope_controls(s,indexed,rgba,ai))return 0;
+    }
+    return 1;
+}
+
+/* Map 6 groups 113 at (4,14) and 151 at (14,29). F0115:5321–5331 keeps both
  * profile views and the rear even when ACTIVE indicates a strike. */
 static int golem_pose_check(M11_GameViewState *s,const char *archive,
                             uint8_t *indexed,uint8_t *rgba)
@@ -5000,7 +5888,6 @@ static int golem_pose_check(M11_GameViewState *s,const char *archive,
     if(!creature_approach(s,archive,indexed,6,4,15,0))return 0;
     /* G609–612 and their D2/D3 derivatives. The original slot
      * numbers are also used by the progressive pose selector. */
-    static const unsigned profile[3]={610,813,812};
     static const unsigned white[4]={4,1,0,4};
     for(int i=0;i<4;i++){
         const M11_AssetSlot *native=M11_AssetLoader_Load(&s->assetLoader,609+i);
@@ -5009,52 +5896,15 @@ static int golem_pose_check(M11_GameViewState *s,const char *archive,
         for(int j=0;j<64*101;j++)n+=native->pixels[j]==15;
         if(n!=white[i])return 0;
     }
-    int ai=0;
-    while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=0x71)ai++;
-    if(ai==s->world.creatureAICount)return 0;
-    static const struct {int facing,attack,graphic,mirror;} cases[]={
-        {2,0,609,0},{2,1,612,0},{3,1,610,0},{0,1,611,0},{1,1,610,1}
+    static const CenteredSwingView views[]={
+        {113,4,15,0,609,80,52,64,101,101,{4235,2814,4248,3818},{3122,1956,3285,2761},
+            {0x3c5974a3u,0xac03cd5fu,0x02a55c4eu,0x6b90a189u}},
+        {151,16,29,3,811,91,57,42,66,66,{1836,1215,1848,1652},{1344,830,1411,1189},
+            {0x88432e7du,0x464e3f58u,0x95de04e1u,0xd14dcde2u}},
+        {151,17,29,3,810,98,63,28,44,44,{815,535,818,738},{419,200,428,330},
+            {0xec48230du,0x3f27bbd5u,0xde31502cu,0x59b2cf95u}}
     };
-    for(unsigned k=0;k<sizeof(cases)/sizeof(*cases);k++){
-        int dir=cases[k].facing,attack=cases[k].attack;
-        for(int depth=0;depth<3;depth++){
-            int mirror=0;
-            unsigned g=M11_GameView_GetCreatureSpriteForView(9,depth,dir,0,attack,&mirror);
-            unsigned expected=depth?profile[depth]+2*(cases[k].graphic-610):cases[k].graphic;
-            if(g!=expected||mirror!=cases[k].mirror)return 0;
-        }
-        s->world.creatureAI[ai].groupDirection=dir;
-        s->world.pc34ActiveGroupDirections[ai]=(uint8_t)dir;
-        s->world.things->groups[0x71].direction=dir;
-        s->world.creatureAI[ai].aspect[0]=attack?0x80:0;
-        s->attackCueTimer=attack;
-        s->attackCueCreatureType=9;
-        M11_GameView_Draw(s,indexed,320,200);
-        M11_Dm1CreatureHostPresentationReceipt r={0};
-        M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
-        if(!r.valid||r.groupThing!=0x1071||r.creatureType!=9||r.graphicsId!=cases[k].graphic||
-           r.mirrored!=cases[k].mirror||r.destinationX!=80||r.destinationY!=51||
-           r.destinationW!=64||r.destinationH!=101||
-           M11_GameView_GetDm1CreatureDrawCount()!=1||M11_GameView_GetDm1ProjectileDrawCount())return 0;
-        uint64_t meshes=0,items=0;
-#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        uint8_t writers[224*136];
-        if(!M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)))return 0;
-        silhouetteWriters=writers;
-        int before=presentSuccess;
-#endif
-        int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
-#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        silhouetteWriters=NULL;
-#endif
-        if(!ok||meshes!=1||items)return 0;
-#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
-           (presentSuccess!=before+1||observedSingleFacing!=((4-dir)&3)||observedSingleMirror!=r.mirrored||
-            observedSingleAttack!=(r.graphicsId==612)))return 0;
-#endif
-    }
-    return 1;
+    return centered_swing_check(s,indexed,rgba,9,views);
 }
 
 /* Map 9 group 126 at (3,11). F0115:5321–5331 keeps both
@@ -5065,7 +5915,6 @@ static int skeleton_pose_check(M11_GameViewState *s,const char *archive,
     if(!creature_approach(s,archive,indexed,9,3,12,0))return 0;
     /* G619–622 and their D2/D3 derivatives. The original slot
      * numbers are also used by the progressive pose selector. */
-    static const unsigned profile[3]={620,833,832};
     static const unsigned oak[4]={299,285,118,416};
     for(int i=0;i<4;i++){
         const M11_AssetSlot *native=M11_AssetLoader_Load(&s->assetLoader,619+i);
@@ -5074,51 +5923,328 @@ static int skeleton_pose_check(M11_GameViewState *s,const char *archive,
         for(int j=0;j<64*(i==3?76:80);j++)n+=native->pixels[j]==3;
         if(n!=oak[i])return 0;
     }
-    int ai=0;
-    while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=0x7e)ai++;
-    if(ai==s->world.creatureAICount)return 0;
-    static const struct {int facing,attack,graphic,mirror;} cases[]={
-        {2,0,619,0},{2,1,622,0},{3,1,620,0},{0,1,621,0},{1,1,620,1}
+    static const CenteredSwingView views[]={
+        {126,3,12,0,619,80,65,64,80,76,{1490,1387,1306,1558},{1105,1050,978,1242},
+            {0xb0e704a6u,0xc3ce59fau,0x6ec8bb89u,0x14a994a2u}},
+        {126,3,13,0,831,91,67,42,52,50,{645,604,579,678},{484,455,436,539},
+            {0xcf2af0abu,0x54abeebcu,0xb84d073cu,0x90ac7a36u}},
+        {126,3,14,0,830,98,71,28,35,33,{297,266,254,308},{205,193,184,225},
+            {0xda39655fu,0x077f18eeu,0xebfa6d1du,0xde97d2d0u}}
     };
-    for(unsigned k=0;k<sizeof(cases)/sizeof(*cases);k++){
-        int dir=cases[k].facing,attack=cases[k].attack;
-        for(int depth=0;depth<3;depth++){
-            int mirror=0;
-            unsigned g=M11_GameView_GetCreatureSpriteForView(12,depth,dir,0,attack,&mirror);
-            unsigned expected=depth?profile[depth]+2*(cases[k].graphic-620):cases[k].graphic;
-            if(g!=expected||mirror!=cases[k].mirror)return 0;
+    return centered_swing_check(s,indexed,rgba,12,views);
+}
+
+/* Map 10 GROUP 106 at (6,16). G636 and G638 use the shorter
+ * 74-row source. GROUP 105 behind it is outside the creature pass. */
+static int trolin_pose_check(M11_GameViewState *s,const char *archive,
+                              uint8_t *indexed,uint8_t *rgba)
+{
+    if(!creature_approach(s,archive,indexed,10,5,16,1))return 0;
+    static const CenteredSwingView views[]={
+        {106,5,16,1,635,80,62,64,83,74,{2522,2187,2348,2527},{2393,2089,2231,2426},
+            {0xfea9b50au,0xeae7521fu,0xcca0eb20u,0x1e3d3f63u}},
+        {106,4,16,1,863,91,65,42,54,48,{1080,936,1008,1083},{1021,897,958,1033},
+            {0x716aca01u,0xfcd877ebu,0x00332dd4u,0xd0ed65e1u}},
+        {106,3,16,1,862,98,70,28,36,32,{483,415,451,486},{196,191,173,213},
+            {0x552b4329u,0x357c125fu,0xec769277u,0xb30f3cdfu}}
+    };
+    return centered_swing_check(s,indexed,rgba,16,views);
+}
+
+typedef struct FrontView {
+    int map,group,x,y,camera,left,bottom,w,restH,attackH,rest,attack,opaque[2],lit[2];
+    uint32_t retail[2];
+} FrontView;
+
+/* G606 extends above the resting stones. In the corresponding
+ * band the longer red arc changes sides with the source flip. */
+static int rockpile_arcs(const FrontView *v,const uint8_t *rgba,int attack,int mirror)
+{
+    unsigned left=0,right=0;
+    for(int y=4*(v->bottom+1-v->attackH);y<4*(v->bottom+1-v->restH);y++)
+        for(int x=0;x<4*v->w;x++){
+            const uint8_t *c=rgba+4*(y*1280+4*v->left+x);
+            if(c[0]>128 && c[0]>3*c[1] && c[0]>3*c[2]){
+                if(x<2*v->w)left++;
+                else right++;
+            }
         }
-        s->world.creatureAI[ai].groupDirection=dir;
-        s->world.pc34ActiveGroupDirections[ai]=(uint8_t)dir;
-        s->world.things->groups[0x7e].direction=dir;
-        s->world.creatureAI[ai].aspect[0]=attack?0x80:0;
-        s->attackCueTimer=attack;
-        s->attackCueCreatureType=12;
+    if(!attack)return !left && !right;
+    return left+right>=200 && (mirror?left>right:right>left);
+}
+
+/* Compare the projected source in the illuminated diagnostic.
+ * G606 red becomes orange at D2 and can go black in darkness. */
+static int rockpile_source_arcs(const FrontView *v,const uint8_t *sprite,int mirror)
+{
+    unsigned sourceLeft=0,sourceRight=0;
+    for(int y=0;y<v->attackH-v->restH;y++)for(int x=0;x<v->w;x++){
+        const uint8_t *c=sprite+4*(y*v->w+x);
+        if(c[3] && c[0]>128 && c[0]>c[1] && !c[2]){
+            if(x<v->w/2)sourceLeft++;
+            else sourceRight++;
+        }
+    }
+    return sourceLeft+sourceRight==(v->w==64?94u:34u) &&
+           (mirror?sourceLeft>sourceRight:sourceRight>sourceLeft);
+}
+
+/* Both red eyes stay level while G608 raises the claws into
+ * the top strip above G607. Inspect each side independently. */
+static int ghost_features(const FrontView *v,const uint8_t *rgba,int d,int attack)
+{
+    static const int eyeY[3]={69,69,73};
+    for(int side=0;side<2;side++){
+        int eye=0,claw=0;
+        int left=4*v->left+side*2*v->w;
+        for(int x=left;x<left+2*v->w;x++){
+            for(int y=4*(eyeY[d]-3);y<4*(eyeY[d]+4);y++){
+                const uint8_t *p=rgba+4*(y*1280+x);
+                eye+=p[0]>128 && 2*p[0]>3*p[1] && 2*p[0]>3*p[2];
+            }
+            for(int y=4*(v->bottom-v->attackH);y<4*(v->bottom-v->restH);y++){
+                const uint8_t *p=rgba+4*(y*1280+x);
+                claw+=p[1]>90 && p[1]>2*p[0] && p[1]>2*p[2];
+            }
+        }
+        if(eye<12 || (claw>=2*v->w)!=attack)return 0;
+    }
+    return 1;
+}
+
+/* Front-only species use the member aspect, regardless of
+ * travel direction. The global cue deliberately requests the opposite. */
+static int front_pose_check(M11_GameViewState *s,const char *archive,
+                            uint8_t *indexed,uint8_t *rgba,int type,int d,const FrontView views[3])
+{
+    const FrontView *v=&views[d];
+    static uint8_t original[320*200],sprite[112*80*4],writers[224*136];
+    uint8_t palette6[256][3],palette[256][3];
+    if(!creature_approach(s,archive,indexed,v->map,v->x,v->y,v->camera))return 0;
+    int rock=type==7,fallback=(rock && d==2) || type==11;
+    int ai=0;
+    while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=v->group)ai++;
+    if(ai==s->world.creatureAICount || s->world.creatureAI[ai].groupCells!=0xff)return 0;
+    s->world.magic.magicalLightAmount=99;
+    if(!dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,&s->world.dungeon->maps[v->map],palette6) ||
+       M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK ||
+       !M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+    for(int k=0;k<4;k++){
+        int attack=k>>1,mirror=(k&1) && (attack || !rock);
+        int facing=k; /* A turn must not rotate a front-only projection. */
+        s->world.creatureAI[ai].groupDirection=facing;
+        s->world.pc34ActiveGroupDirections[ai]=(uint8_t)facing;
+        s->world.things->groups[v->group].direction=facing;
+        s->world.creatureAI[ai].aspect[0]=k<<6;
+        s->attackCueTimer=!attack;
+        s->attackCueCreatureType=type;
+        s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+        M11_GameView_Draw(s,original,320,200);
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
         M11_GameView_Draw(s,indexed,320,200);
+        for(int y=33;y<169;y++)if(memcmp(original+y*320,indexed+y*320,224))return 0;
         M11_Dm1CreatureHostPresentationReceipt r={0};
-        M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
-        if(!r.valid||r.groupThing!=0x107e||r.creatureType!=12||r.graphicsId!=cases[k].graphic||
-           r.mirrored!=cases[k].mirror||r.destinationX!=80||r.destinationY!=(r.graphicsId==622?68:64)||
-           r.destinationW!=64||r.destinationH!=(r.graphicsId==622?76:80)||
-           M11_GameView_GetDm1CreatureDrawCount()!=1||M11_GameView_GetDm1ProjectileDrawCount())return 0;
+        unsigned w,h;
+        int height=attack?v->attackH:v->restH;
+        if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,0,&r,sprite,sizeof(sprite),&w,&h) ||
+           !r.valid || r.groupThing!=0x1000+v->group || r.creatureType!=type || r.mirrored!=mirror ||
+           r.depthIndex!=d || r.graphicsId!=(attack?v->attack:v->rest) ||
+           r.destinationX!=v->left || r.destinationY!=v->bottom+1-height ||
+           (int)w!=v->w || (int)h!=height || M11_GameView_GetDm1CreatureDrawCount()!=1 ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)) ||
+           !keyed_single_projection(s,&r,attack?views->attack:views->rest,views->w,
+                                    attack?views->attackH:views->restH,original,sprite,writers,w,h,palette,
+                                    v->opaque[attack],v->lit[attack],
+                                    attack?0:v->retail[mirror]))return 0;
+        if(type==11){
+            /* The larger flame obscures more of the plate. Check surviving
+             * F0108 writes even when their colour matches the old floor. */
+            static const unsigned visible[3][4]={{434,434,320,316},{178,177,140,139},{79,79,63,63}};
+            static uint8_t planes[224*136],marks[224*136];
+            if(!M11_GameView_CopyDm1ModernPlanes(s,planes,marks,sizeof(marks)))return 0;
+            unsigned total=0;
+            for(unsigned i=0;i<sizeof(marks);i++)if(marks[i]){
+                if(writers[i] || marks[i]!=indexed[(33+i/224)*320+i%224])return 0;
+                total++;
+            }
+            if(total!=visible[d][k])return 0;
+        }
+        if(type==20 && !d && !attack){
+            /* G651 after map 10 replaces slots 9 and 10. */
+            unsigned navy=0,blue=0,rim=0;
+            for(unsigned j=0;j<w*h;j++){
+                const uint8_t *c=sprite+4*j;
+                if(c[3] && !c[0] && !c[1]){
+                    navy+=c[2]==130;
+                    blue+=c[2]==162;
+                    rim+=c[2]==255;
+                }
+            }
+            if(navy!=431 || blue!=465 || rim!=331)return 0;
+        }
         uint64_t meshes=0,items=0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        uint8_t writers[224*136];
-        if(!M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)))return 0;
-        silhouetteWriters=writers;
+        silhouetteWriters=fallback?NULL:writers;
         int before=presentSuccess;
 #endif
         int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         silhouetteWriters=NULL;
-#endif
-        if(!ok||meshes!=1||items)return 0;
-#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
-           (presentSuccess!=before+1||observedSingleFacing!=((4-dir)&3)||observedSingleMirror!=r.mirrored||
-            observedSingleAttack!=(r.graphicsId==622)))return 0;
+           (presentSuccess!=before+1 || (!fallback && (observedSingleFacing!=((v->camera+2)&3) ||
+            observedSingleMirror!=mirror || observedSingleAttack!=attack))))return 0;
 #endif
+        if(!ok || items || meshes!=(unsigned)!fallback)return 0;
+        if(fallback){
+            if(!indexed_owner_output(indexed,writers,rgba,0))return 0;
+            continue;
+        }
+        if(type==8 && !ghost_features(v,rgba,d,attack))return 0;
+        if(rock && (!rockpile_arcs(v,rgba,attack,mirror) ||
+           (attack && !rockpile_source_arcs(v,sprite,mirror))))return 0;
+        if(type==20 && d==2 && !k){
+            /* At (9,25) D5L3 holds a lone C003 sensor. */
+            struct DungeonThings_Compat *t=s->world.things;
+            if(!t->sensors || t->sensorCount<=0x1f4 || t->sensors[0x1f4].sensorType!=3 ||
+               t->sensors[0x1f4].ornamentOrdinal ||
+               F0512_DUNGEON_GetThingNext_Compat(t,0xdf4)!=THING_ENDOFLIST)return 0;
+            t->sensors[0x1f4].ornamentOrdinal=1;
+            ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+            t->sensors[0x1f4].ornamentOrdinal=0;
+            if(!ok || meshes || items || !indexed_owner_output(indexed,writers,rgba,0))return 0;
+        }
+        if(!d && !k){
+            /* Reject stale poses, reflections and ACTIVE slots.
+             * The Rockpile ignores bit 6 at rest. */
+            for(int change=0;change<3;change++){
+                if(rock && change==1)continue;
+                s->world.creatureAI[ai].aspect[0]=change==0?0x80:change==1?0x40:0;
+                s->world.pc34ActiveGroupSourceSlotValid[ai]=change!=2;
+                ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+                s->world.pc34ActiveGroupSourceSlotValid[ai]=1;
+                if(!ok || meshes || items || !indexed_owner_output(indexed,writers,rgba,0))return 0;
+            }
+        }
     }
+    return 1;
+}
+
+/* Map 10 GROUP 150 at (7,28). I34E G0219:1687 selects set 1. */
+static int water_elemental_pose_check(M11_GameViewState *s,const char *archive,
+                                      uint8_t *indexed,uint8_t *rgba)
+{
+    static const FrontView views[]={
+        {10,150,8,28,3,56,152,112,27,80,651,652,{1288,3853},{1288,3826},{0x70a0979bu,0xb055bba1u}},
+        {10,150,9,28,3,75,122,73,18,52,895,897,{552,1636},{552,1625},{0x600ceafeu,0x4b0b8c8cu}},
+        {10,150,4,28,1,87,106,49,12,35,894,896,{250,738},{99,268},{0x49cc7a67u,0xd7a055dfu}}
+    };
+    for(int d=0;d<3;d++)if(!front_pose_check(s,archive,indexed,rgba,20,d,views))return 0;
+    return 1;
+}
+
+/* Start beside GROUP 29 and let the host timeline choose both
+ * attack aspects. Do not edit the actor, cue or dungeon lighting. */
+static int rockpile_idle_check(M11_GameViewState *s,const char *archive,
+                                uint8_t *indexed,uint8_t *rgba,const FrontView *v)
+{
+    static uint8_t writers[224*136],sprite[64*64*4];
+    for(int south=0;south<2;south++){
+        if(!creature_approach(s,archive,indexed,3,25+south,28-south,1+south))return 0;
+        int ai=0,first=south?2:4,flip=south?3:6,end=south?6:8;
+        while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=29)ai++;
+        if(ai==s->world.creatureAICount)return 0;
+        for(int tick=0;tick<=end;tick++){
+            if(tick && M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
+            M11_GameView_Draw(s,indexed,320,200);
+            if(tick && tick!=first && tick!=flip && tick!=end)continue;
+            M11_Dm1CreatureHostPresentationReceipt r={0};
+            unsigned w,h;
+            int attack=tick==first || tick==flip,mirror=tick==flip;
+            if(s->world.creatureAI[ai].aspect[0]!=(attack?mirror?0xc0:0x80:0) ||
+               s->attackCueTimer || M11_GameView_GetDm1CreatureDrawCount()!=1 ||
+               !M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,0,&r,sprite,sizeof(sprite),&w,&h) ||
+               !r.valid || r.groupThing!=0x101d || r.graphicsId!=605+attack || r.mirrored!=mirror ||
+               w!=64 || h!=(unsigned)(attack?64:43) || r.destinationX!=80 || r.destinationY!=145-(int)h ||
+               !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)))return 0;
+            uint64_t meshes=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            int before=presentSuccess;
+            silhouetteWriters=writers;
+#endif
+            int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            silhouetteWriters=NULL;
+            if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+               (presentSuccess!=before+1 || observedSingleMirror!=mirror || observedSingleAttack!=attack))return 0;
+#endif
+            if(!ok || meshes!=1 || items || !rockpile_arcs(v,rgba,attack,mirror))return 0;
+            int samples=0;
+            for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
+                int opaque=sprite[4*(y*w+x)+3]!=0;
+                if(writers[(r.destinationY-33+y)*224+r.destinationX+x]!=opaque)return 0;
+                samples+=opaque;
+            }
+            if(samples!=v->opaque[attack])return 0;
+            if(tick!=end)continue;
+            /* Losing either remote-square receipt must restore the
+             * indexed stones. Restore each fixture before checking. */
+            struct DungeonThings_Compat *t=s->world.things;
+            int text=0x33+south;
+            uint8_t *stair=s->world.dungeon->tiles[3].squareData+30*s->world.dungeon->maps[3].height+31;
+            if(*stair!=0x6c || !t->textStrings || t->textStringCount<=text ||
+               t->textStrings[text].next!=THING_ENDOFLIST)return 0;
+            for(int change=0;change<2;change++){
+                if(change)*stair=0x64;
+                else t->textStrings[text].next=THING_NONE;
+                ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+                *stair=0x6c;
+                t->textStrings[text].next=THING_ENDOFLIST;
+                if(!ok || meshes || items || !indexed_owner_output(indexed,writers,rgba,0))return 0;
+            }
+        }
+    }
+    return 1;
+}
+
+/* Map 3 GROUP 29 at (26,28) and map 2 GROUP 11 at (8,24).
+ * At D3 keep the indexed draw beside the false wall at (7,23). */
+static int rockpile_pose_check(M11_GameViewState *s,const char *archive,
+                               uint8_t *indexed,uint8_t *rgba)
+{
+    static const FrontView views[]={
+        {3,29,26,29,0,80,144,64,43,64,605,606,{1790,1998},{1475,1473},{0x3976a006u,0}},
+        {3,29,26,30,0,91,118,42,28,42,803,805,{762,856},{628,624},{0xc0cef0bbu,0}},
+        {2,11,5,24,1,98,105,28,19,28,802,804,{352,382},{261,277},{0x7f72af84u,0}}
+    };
+    for(int d=0;d<3;d++)if(!front_pose_check(s,archive,indexed,rgba,7,d,views))return 0;
+    return rockpile_idle_check(s,archive,indexed,rgba,views);
+}
+
+/* Map 3 GROUP 32 at (27,17). DOSBox-X showed both D1 G607
+ * orientations, reflected G807 and ordinary G806. */
+static int ghost_pose_check(M11_GameViewState *s,const char *archive,
+                            uint8_t *indexed,uint8_t *rgba)
+{
+    static const FrontView views[]={
+        {3,32,28,17,3,80,144,64,83,93,607,608,{388,502},{388,450},{0x3847a0e7u,0xabbd3e57u}},
+        {3,32,29,17,3,91,118,42,54,61,807,809,{167,220},{167,196},{0,0xb5f7e70au}},
+        {3,32,30,17,3,98,105,28,36,40,806,808,{77,87},{77,78},{0xd2384a43u,0}}
+    };
+    for(int d=0;d<3;d++)if(!front_pose_check(s,archive,indexed,rgba,8,d,views))return 0;
+    return 1;
+}
+
+/* Map 12 GROUP 129. DOSBox-X captured both resting orientations
+ * at each distance. Preserve indexed ownership on this pressure plate. */
+static int black_flame_pose_check(M11_GameViewState *s,const char *archive,
+                                  uint8_t *indexed,uint8_t *rgba)
+{
+    static const FrontView views[]={
+        {12,129,14,4,0,80,152,64,80,99,617,618,{2023,3743},{543,1136},{0x5e081016u,0x9c5d3f7eu}},
+        {12,129,14,5,0,91,122,42,52,65,827,829,{861,1627},{240,484},{0x4715c9a9u,0x2a5ea7b9u}},
+        {12,129,14,6,0,98,106,28,35,43,826,828,{395,717},{33,156},{0xa5f5834au,0xb350c2aeu}}
+    };
+    for(int d=0;d<3;d++)if(!front_pose_check(s,archive,indexed,rgba,11,d,views))return 0;
     return 1;
 }
 
@@ -5130,7 +6256,6 @@ static int armour_pose_check(M11_GameViewState *s,const char *archive,
     if(!creature_approach(s,archive,indexed,11,9,24,0))return 0;
     /* G643–646 and their D2/D3 derivatives. The original slot
      * numbers are also used by the progressive pose selector. */
-    static const unsigned profile[3]={644,881,880};
     static const unsigned gold[4]={21,36,15,25};
     for(int i=0;i<4;i++){
         const M11_AssetSlot *native=M11_AssetLoader_Load(&s->assetLoader,643+i);
@@ -5139,86 +6264,61 @@ static int armour_pose_check(M11_GameViewState *s,const char *archive,
         for(int j=0;j<64*89;j++)n+=native->pixels[j]==11;
         if(n!=gold[i])return 0;
     }
-    int ai=0;
-    while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=0x14)ai++;
-    if(ai==s->world.creatureAICount)return 0;
-    static const struct {int facing,attack,graphic,mirror;} cases[]={
-        {2,0,643,0},{2,1,646,0},{3,1,644,0},{0,1,645,0},{1,1,644,1}
+    static const CenteredSwingView views[]={
+        {20,9,24,0,643,80,56,64,89,89,{2507,2256,2351,2435},{2348,2079,2164,2313},
+            {0x0b1c6f35u,0xea654eafu,0x5b9b1ef2u,0xb3c9d387u}},
+        {20,7,23,1,879,91,61,42,58,58,{1076,963,1008,1044},{1004,885,930,992},
+            {0xae69b115u,0xe3db21b1u,0x496b7f57u,0x00815bdbu}},
+        {20,6,23,1,878,98,67,28,39,39,{482,431,456,473},{434,388,390,435},
+            {0xaa8e5a5eu,0x162cbe2au,0xc0dec5a5u,0xbf362ffeu}}
     };
-    for(unsigned k=0;k<sizeof(cases)/sizeof(*cases);k++){
-        int dir=cases[k].facing,attack=cases[k].attack;
-        for(int depth=0;depth<3;depth++){
-            int mirror=0;
-            unsigned g=M11_GameView_GetCreatureSpriteForView(18,depth,dir,0,attack,&mirror);
-            unsigned expected=depth?profile[depth]+2*(cases[k].graphic-644):cases[k].graphic;
-            if(g!=expected||mirror!=cases[k].mirror)return 0;
-        }
-        s->world.creatureAI[ai].groupDirection=dir;
-        s->world.pc34ActiveGroupDirections[ai]=(uint8_t)dir;
-        s->world.things->groups[0x14].direction=dir;
-        s->world.creatureAI[ai].aspect[0]=attack?0x80:0;
-        s->attackCueTimer=attack;
-        s->attackCueCreatureType=18;
-        M11_GameView_Draw(s,indexed,320,200);
-        M11_Dm1CreatureHostPresentationReceipt r={0};
-        M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
-        if(!r.valid||r.groupThing!=0x1014||r.creatureType!=18||r.graphicsId!=cases[k].graphic||
-           r.mirrored!=cases[k].mirror||r.destinationX!=80||r.destinationY!=55||
-           r.destinationW!=64||r.destinationH!=89||
-           M11_GameView_GetDm1CreatureDrawCount()!=1||M11_GameView_GetDm1ProjectileDrawCount())return 0;
-        uint64_t meshes=0,items=0;
-#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        uint8_t writers[224*136];
-        if(!M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)))return 0;
-        silhouetteWriters=writers;
-        int before=presentSuccess;
-#endif
-        int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
-#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        silhouetteWriters=NULL;
-#endif
-        if(!ok||meshes!=1||items)return 0;
-#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
-           (presentSuccess!=before+1||observedSingleFacing!=((4-dir)&3)||observedSingleMirror!=r.mirrored||
-            observedSingleAttack!=(r.graphicsId==646)))return 0;
-#endif
-    }
-    return 1;
+    return centered_swing_check(s,indexed,rgba,18,views);
 }
 
 /* Map 11, original Materializer132 at (16,22). Drive the same
- * member through the G647–650 views from the clear square to its west. */
+ * member through G647–650 and their F0115 derivatives. */
 static int materializer_pose_check(M11_GameViewState *s,const char *archive,
-                                   uint8_t *indexed,uint8_t *rgba)
+                                   uint8_t *indexed,uint8_t *rgba,int depth)
 {
-    if(!creature_approach(s,archive,indexed,11,15,22,1))return 0;
+    static const struct {int x,y,facing,left,top,w,h,graphics[5],samples[5];} views[]={
+        {15,22,1,80,61,64,84,{647,650,648,649,648},{752,1609,323,58,323}},
+        {16,24,0,91,64,42,55,{887,893,889,891,889},{319,706,138,29,138}},
+        {16,25,0,98,70,28,36,{886,892,888,890,888},{156,307,54,10,54}}
+    };
+    int facing=views[depth].facing;
+    if(!creature_approach(s,archive,indexed,11,views[depth].x,views[depth].y,facing))return 0;
     int ai=0;
     while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=0x84)ai++;
     if(ai==s->world.creatureAICount)return 0;
-    static const struct {int facing,attack,graphic,mirror,form;} cases[]={
-        {3,0,647,0,DM1_MATERIALIZER_FULL},{3,1,650,0,DM1_MATERIALIZER_FULL},
-        {0,1,648,0,DM1_MATERIALIZER_SPARKS},{1,1,649,0,DM1_MATERIALIZER_CORE},
-        {2,1,648,1,DM1_MATERIALIZER_SPARKS}
+    static const struct {int relative,attack,mirror,form;} cases[]={
+        {2,0,0,DM1_MATERIALIZER_FULL},{2,1,0,DM1_MATERIALIZER_FULL},
+        {3,1,1,DM1_MATERIALIZER_SPARKS},{0,1,0,DM1_MATERIALIZER_CORE},
+        {1,1,0,DM1_MATERIALIZER_SPARKS}
     };
     for(unsigned k=0;k<sizeof(cases)/sizeof(*cases);k++){
-        int dir=cases[k].facing,attack=cases[k].attack;
+        int dir=(facing+cases[k].relative)&3,attack=cases[k].attack;
         s->world.creatureAI[ai].groupDirection=dir;
         s->world.pc34ActiveGroupDirections[ai]=(uint8_t)dir;
-        s->world.things->groups[0x84].direction=dir;
+        s->world.things->groups[0x84].direction=(dir+1)&3;
         s->world.creatureAI[ai].aspect[0]=attack?0x80:0;
-        s->attackCueTimer=attack;
+        s->attackCueTimer=!attack; /* ACTIVE takes precedence over a stale cue. */
         s->attackCueCreatureType=19;
         M11_GameView_Draw(s,indexed,320,200);
         M11_Dm1CreatureHostPresentationReceipt r={0};
         M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
-        if(!r.valid||r.groupThing!=0x1084||r.creatureType!=19||r.graphicsId!=cases[k].graphic||
-           r.mirrored!=cases[k].mirror||r.destinationX!=80||r.destinationY!=60||
-           r.destinationW!=64||r.destinationH!=84||M11_GameView_GetDm1CreatureDrawCount()!=1)return 0;
+        if(!r.valid||r.groupThing!=0x1084||r.creatureType!=19||r.depthIndex!=depth||
+           r.graphicsId!=views[depth].graphics[k]||
+           r.mirrored!=cases[k].mirror||
+           r.destinationX!=views[depth].left||r.destinationY!=views[depth].top||
+           r.destinationW!=views[depth].w||r.destinationH!=views[depth].h||
+           M11_GameView_GetDm1CreatureDrawCount()!=1)return 0;
         uint64_t meshes=0,items=0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         uint8_t writers[224*136];
         if(!M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)))return 0;
+        int samples=0;
+        for(size_t i=0;i<sizeof(writers);i++)samples+=writers[i]==1;
+        if(samples!=views[depth].samples[k])return 0;
         silhouetteWriters=writers;
         int before=presentSuccess;
 #endif
@@ -5230,7 +6330,7 @@ static int materializer_pose_check(M11_GameViewState *s,const char *archive,
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
            (presentSuccess!=before+1||observedSingleFacing!=dir||observedMaterializerForm!=cases[k].form||
-            observedSingleAttack!=(r.graphicsId==650)))return 0;
+            observedSingleAttack!=(k==1)))return 0;
 #endif
     }
     return 1;
@@ -5281,6 +6381,69 @@ static int fuse_lord_check(M11_GameViewState *s,const char *archive,
     return ok&&meshes==1&&!items;
 }
 
+/* Controlled F0407 setup on map 12. Move the party and clear cooldowns
+ * to deploy cages without a campaign inventory. Leave C23, its actual
+ * escape queries, the F0446 mutations and the F0445 draw clock intact. */
+static int fuse_sequence_check(M11_GameViewState *s,const char *archive,
+                               uint8_t *indexed,uint8_t *rgba)
+{
+    static const int cages[][2]={{16,0},{15,1},{15,0},{14,1},{16,1},{15,2}};
+    if(!creature_approach_with_champion(s,archive,indexed,12,15,1,0,1))return 0;
+    for(unsigned i=0;i<sizeof(cages)/sizeof(*cages);i++){
+        s->world.party.mapX=cages[i][0];
+        s->world.party.mapY=cages[i][1]+1;
+        s->world.party.champions[0].direction=0;
+        s->actionDisabledTicks[0]=0;
+        if(!M11_GameView_TriggerNonMeleeActionByIndex(s,0,35))return 0;
+    }
+    s->world.party.mapX=15;
+    s->world.party.mapY=2;
+    s->actionDisabledTicks[0]=0;
+    if(!M11_GameView_TriggerNonMeleeActionByIndex(s,0,43) ||
+       !M11_GameView_IsGameWon(s))return 0;
+    /* ENDGAME.C F0446:819-924. After both burst sequences the
+     * alternation holds each form for three, two then one update. */
+    static const int lengths[]={8,7,3,3,3,3,2,2,2,2,1,1,1,2,3};
+    int step=0;
+    for(unsigned run=0;run<sizeof(lengths)/sizeof(*lengths);run++)for(int j=0;j<lengths[run];j++,step++){
+        int type=step>=40?26:(run&1)?25:23;
+        if(s->dm1Pc34F0446Phase!=1 || s->dm1Pc34F0446Step!=step ||
+           M11_GameView_GetEndgameFinalPresentationReady(s))return 0;
+        M11_GameView_Draw(s,indexed,320,200);
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
+        if(!r.valid || r.groupThing!=0x105f || r.creatureType!=type ||
+           r.graphicsId!=(type==26?670:type==25?669:step?661:662) ||
+           s->dm1Pc34F0446Phase!=2 || s->dm1Pc34F0445DrawCount!=step+1 ||
+           s->dm1Pc34F0445SoundFlushCount!=step+1 ||
+           M11_GameView_GetEndgameFinalPresentationReady(s) ||
+           M11_GameView_GetEndgameDoNotDrawFluxcages(s)!=(step>=41))return 0;
+        if(step==8 || step>=39){
+            uint8_t palette6[256][3];
+            if(!dm1_viewport_3d_build_pc34_indexed_palette_for_map(M11_GameView_GetDungeonPaletteIndex(s),
+                 &s->world.dungeon->maps[12],palette6) ||
+               M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)return 0;
+            uint64_t meshes=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            int before=presentSuccess;
+            uint8_t writers[224*136];
+            if(!M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)))return 0;
+            if(step>=41)silhouetteWriters=writers;
+#endif
+            int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            silhouetteWriters=NULL;
+            if(step>=41 && getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)return 0;
+#endif
+            if(!ok || meshes!=(step>=41) || items)return 0;
+        }
+        for(int i=0;i<16 && s->dm1Pc34F0446Phase==2;i++)
+            M11_GameView_AdvanceDm1Pc34EndgameClockMs(s,55);
+    }
+    return step==43 && s->dm1Pc34F0446Phase==3 && s->endgameChaosOrderSwitchCount==12 &&
+           M11_GameView_GetEndgameFinalHandoffReady(s) && M11_GameView_GetEndgameFinalPresentationReady(s);
+}
+
 /* Controlled entry, then native idle ticks. During the turn F0147
  * reports south while the indexed GROUP draw still shows G591. */
 static int giggler_turn_check(M11_GameViewState *s,const char *archive,
@@ -5298,7 +6461,7 @@ static int giggler_turn_check(M11_GameViewState *s,const char *archive,
         M11_Dm1CreatureHostPresentationReceipt r={0};
         M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
         if(!r.valid||r.groupThing!=0x104e||r.creatureType!=2||
-           r.graphicsId!=(side?591:tick?590:592)||r.mirrored!=side||
+           r.graphicsId!=(side?591:tick?590:592)||r.mirrored||
            r.destinationX!=88||r.destinationY!=96||r.destinationW!=48||r.destinationH!=48||
            (s->world.creatureAI[ai].groupDirection&3)!=(tick?2:0)||
            s->world.things->groups[0x4e].direction!=(side?1:tick?2:0))return 0;
@@ -5316,8 +6479,8 @@ static int giggler_turn_check(M11_GameViewState *s,const char *archive,
         if(!ok||meshes!=1||items)return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
-           (presentSuccess!=before+1||observedGigglerFacing!=(side?3:tick?2:0)||
-            observedGigglerMirror!=(tick==0)))return 0;
+           (presentSuccess!=before+1||observedGigglerFacing!=(side?1:tick?2:0)||
+            observedGigglerMirror!=(side||tick==0)))return 0;
 #endif
     }
     return 1;
@@ -5365,7 +6528,7 @@ static int wizard_eye_check(M11_GameViewState *s,const char *archive,
 
 /* Compare the four D1 wing poses with the original writer, including
  * both mirrored profiles. G623–626 contain their own floor shadows. */
-static int couatl_d1_frame(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
+static int couatl_frame(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
                            uint64_t *mask)
 {
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
@@ -5379,6 +6542,57 @@ static int couatl_d1_frame(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
     silhouetteWriters=NULL;
 #endif
     return ok;
+}
+
+/* Start Halk on map 4 so he can survive the first bite and retreat.
+ * Leave group 45 and its ACTIVE direction, offset and attack untouched. */
+static int couatl_approach_check(M11_GameViewState *s,const char *archive,
+                                 uint8_t *indexed,uint8_t *rgba)
+{
+    static const struct {int tick,g,x,y,w,h,pixels;} frames[]={
+        {1,840,88,67,49,40,683}, {2,841,76,62,73,61,1510},
+        {4,624,58,60,112,93,3546}, {11,626,80,63,64,90,2557},
+        {12,845,91,64,42,59,1093}, {12,844,98,68,28,39,493}
+    };
+    if(!creature_approach_with_champion(s,archive,indexed,4,28,19,0,1))return 0;
+    int tick=0;
+    for(unsigned i=0;i<sizeof(frames)/sizeof(*frames);i++){
+        while(tick<frames[i].tick){
+            int result;
+            if(tick==1 || tick==3)result=M11_GameView_HandleInput(s,M12_MENU_INPUT_UP);
+            else if(tick==11)result=M11_GameView_HandleInput(s,M12_MENU_INPUT_DOWN);
+            else result=M11_GameView_AdvanceIdleTick(s);
+            if(result==M11_GAME_INPUT_IGNORED)return 0;
+            tick++;
+        }
+        /* The attack ends before a second backward step is possible.
+         * Replay the same live aspect at D3 as a controlled view only. */
+        int replay=frames[i].g==844;
+        int y=tick==1?19:tick==2||tick==12?18:17;
+        if(s->world.party.mapX!=28 || s->world.party.mapY!=y)return 0;
+        if(replay)s->world.party.mapY=19;
+        M11_GameView_Draw(s,indexed,320,200);
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
+        uint8_t writers[224*136];
+        if(!r.valid || r.creatureType!=13 || r.groupThing!=0x102d || !r.mirrored ||
+           r.graphicsId!=frames[i].g || r.depthIndex!=s->world.party.mapY-17 ||
+           r.destinationX!=frames[i].x || r.destinationY!=frames[i].y ||
+           r.destinationW!=frames[i].w || r.destinationH!=frames[i].h ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)))return 0;
+        int pixels=0;
+        for(size_t j=0;j<sizeof(writers);j++)pixels+=writers[j]==1;
+        uint64_t mask=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        if(pixels!=frames[i].pixels || !couatl_frame(s,indexed,rgba,&mask) || mask!=1u)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)return 0;
+#endif
+        if(replay)s->world.party.mapY=y;
+    }
+    return 1;
 }
 
 /* The live map 4 Couatl turns and attacks without a host damage cue.
@@ -5412,7 +6626,7 @@ static int couatl_bite_check(M11_GameViewState *s,const char *archive,
                 int before=presentSuccess;
 #endif
                 if(active<0 || !(active&0x80) || s->attackCueTimer ||
-                   !couatl_d1_frame(s,indexed,rgba,&mask) ||
+                   !couatl_frame(s,indexed,rgba,&mask) ||
                    mask!=1u)goto finished;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
                 if(gpu&&presentSuccess!=before+1)goto finished;
@@ -5422,6 +6636,7 @@ static int couatl_bite_check(M11_GameViewState *s,const char *archive,
         }
         if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)break;
     }
+    if(ok)ok=couatl_approach_check(s,archive,indexed,rgba);
 finished:
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     if(gpu){
@@ -5465,7 +6680,7 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
                                   uint8_t *frame,uint8_t *rgba,const LateralRoute *route)
 {
     const LateralPose *poses=route->poses;
-    int index=THING_GET_INDEX(route->thing),pair=route->thing==0x1049;
+    int index=THING_GET_INDEX(route->thing),pair=route->thing==0x1049 || route->thing==0x10a0;
     static uint8_t center[1280*800*4];
     Dm1ModernCamera camera={0};
     camera.x=route->x+0.5f;camera.z=route->z+0.5f;
@@ -5473,16 +6688,24 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
     camera.fieldOfViewRadians=1.10f;
     if(!creature_approach(s,archive,frame,route->map,route->x,route->z,route->dir))return 0;
     const M11_AssetSlot *g=M11_AssetLoader_Load(&s->assetLoader,route->graphic);
-    if(!g || g->width!=64 || g->height!=route->height)return 0;
+    int sourceWidth=route->type==5?80:64;
+    if(!g || g->width!=sourceWidth || g->height!=route->height)return 0;
+    if(route->type==5){
+        const M11_AssetSlot *rear=M11_AssetLoader_Load(&s->assetLoader,602);
+        if(!rear || rear->width!=48 || rear->height!=49)return 0;
+    }
     /* Check every quantized walk pose against the admitted radius. */
     float focal=112.0f/tanf(0.55f);
     for(unsigned q=0;q<16;q++){
         const DM1ModernCreatureMesh *m=dm1_creature_cached_mesh(route->type,(q+0.5f)*6.28318530718f/16,0);
         if(!m || !m->vertexCount)return 0;
-        float scale=dm1_creature_pose_horizontal_scale(m,64.0f/focal,route->height/focal,route->type);
+        float scale=dm1_creature_pose_horizontal_scale(m,sourceWidth/focal,route->height/focal,route->type);
+        if(route->type==5 && fabsf(scale-
+           dm1_creature_pose_horizontal_scale(m,48.0f/focal,49.0f/focal,5))>0.00001f)return 0;
         if(!(scale>0))return 0;
         for(unsigned v=0;v<m->vertexCount;v++)
-            if(!(scale*hypotf(m->vertices[v].x,m->vertices[v].z)<(pair?0.125f:0.25f)))return 0;
+            if(!(scale*hypotf(m->vertices[v].x,m->vertices[v].z)<
+                 (route->type==6?32.0f/focal+0.0001f:pair?0.125f:0.25f)))return 0;
     }
     int ai=0,tick=1;
     while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=index)ai++;
@@ -5504,6 +6727,20 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
            s->world.pc34ActiveGroupDirections[ai]!=poses[k].facing ||
            (active->groupDirection&3)!=(poses[k].facing&3) || M11_GameView_GetDm1CreatureDrawCount() ||
            !M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
+        int graphic=route->graphic,delta=(route->dir+4-poses[k].facing)&3;
+        if(route->type==5){
+            int mirror=0;
+            graphic=delta?601:602;
+            if(delta==2 ||
+               M11_GameView_GetCreatureSpriteForView(5,0,poses[k].facing,route->dir,0,&mirror)!=
+               (unsigned)graphic || mirror!=(delta==1))return 0;
+        }
+        if(route->type==22){
+            int mirror=0;
+            if(poses[k].facing!=0 ||
+               M11_GameView_GetCreatureSpriteForView(22,0,poses[k].facing,route->dir,0,&mirror)!=658 ||
+               mirror!=(route->dir==1))return 0;
+        }
         /* DUNGEON.C F0147:1303-1310. On this tick ACTIVE faces
          * east while the stored GROUP direction still reads south. */
         if(route->type==14 && tick==61 && s->world.things->groups[index].direction!=2)return 0;
@@ -5512,9 +6749,10 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
         M11_Render_SetDm1ModernCanvasFit(1);
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         int before=lateralCalls,verified=lateralVerified;
-        lateralExpected=route->graphic;
+        lateralExpected=graphic;
         sideLeft=poses[k].side<0;
         sideX=poses[k].x;sideZ=poses[k].z;sideFacing=poses[k].facing;
+        if(route->type==5)sideReflected=delta==0 || delta==1;
         sideVisible=poses[k].side!=0;
         sidePair=pair;sideHidden=poses[k].hidden;sideClipped=poses[k].clipped;
 #endif
@@ -5563,6 +6801,49 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
                 accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
                 active->groupCells=1;
             }
+            if(route->type==5 || route->type==22){
+                /* Reject a coherent front view. Only the Ruster also
+                 * has a verified rear pose beside the centre. */
+                int saved=active->groupDirection;
+                for(int offset=route->type==5?2:0;offset<=2;offset+=2){
+                    active->groupDirection=(route->dir+offset)&3;
+                    s->world.pc34ActiveGroupDirections[ai]=(uint8_t)active->groupDirection;
+                    accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+                }
+                active->groupDirection=saved;
+                s->world.pc34ActiveGroupDirections[ai]=(uint8_t)poses[k].facing;
+            }
+            if((route->type>=5 && route->type<=8) || route->type==22){
+                unsigned char *raw=s->world.things->rawThingData[THING_TYPE_GROUP]+16*index;
+                raw[4]^=1;
+                accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+                raw[4]^=1;
+                raw[5]^=1;
+                accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+                raw[5]^=1;
+                raw[14]^=32;
+                accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+                if(route->type!=6){
+                    /* A coherent second member still has no reviewed
+                     * placement for these creatures. */
+                    unsigned short otherHealth=group->health[1];
+                    group->count=1;group->health[1]=hp;active->groupCells=1;
+                    accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+                    group->count=0;group->health[1]=otherHealth;active->groupCells=0xff;
+                }
+                raw[14]^=32;
+                int saved=s->world.pc34ActiveGroupSourceSlot[ai];
+                s->world.pc34ActiveGroupSourceSlot[ai]=-1;
+                accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+                s->world.pc34ActiveGroupSourceSlot[ai]=saved;
+                int other=ai?0:1;
+                if(other>=s->world.creatureAICount || !s->world.pc34ActiveGroupSourceSlotValid[other])
+                    return 0;
+                int otherSlot=s->world.pc34ActiveGroupSourceSlot[other];
+                s->world.pc34ActiveGroupSourceSlot[other]=saved;
+                accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+                s->world.pc34ActiveGroupSourceSlot[other]=otherSlot;
+            }
             group->count++;
             accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
             group->count--;
@@ -5577,6 +6858,7 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
             const struct DungeonMapDesc_Compat *map=&s->world.dungeon->maps[route->map];
             for(int z=0;z<map->height;z++)for(int x=0;x<map->width;x++){
                 int cell=s->world.dungeon->tiles[route->map].squareData[x*map->height+z];
+                grid.sourceClass[z][x]=(cell>>5)==DUNGEON_ELEMENT_CORRIDOR;
                 if(!dm1_modern_scene_set_cell(&grid,x,z,(cell>>5)!=DUNGEON_ELEMENT_CORRIDOR,0))
                     return 0;
             }
@@ -5590,15 +6872,16 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
 #endif
         }
         printf("PC34 lateral G%d tick %d at (%d,%d) facing %d\n",
-               route->graphic,tick,poses[k].x,poses[k].z,poses[k].facing);
+               graphic,tick,poses[k].x,poses[k].z,poses[k].facing);
     }
     if(!route->rejectTick)return 1;
-    /* The next step enters the central canvas or reaches zero depth. */
+    /* The next step enters the central canvas or reaches zero depth.
+     * The Ghost and paired Vexirk routes each produce one indexed draw. */
     for(;tick<route->rejectTick;tick++)
         if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
     M11_GameView_Draw(s,frame,320,200);
     return active->groupMapX==route->rejectX && active->groupMapY==route->rejectZ &&
-        M11_GameView_GetDm1CreatureDrawCount()==(unsigned)pair &&
+        M11_GameView_GetDm1CreatureDrawCount()==(unsigned)(pair || route->type==8) &&
         !M11_Dm1ModernLateralSourceVisible(s,&camera);
 }
 
@@ -6415,7 +7698,7 @@ static int oitu_pickup_check(M11_GameViewState *s,const char *archive,uint8_t *f
             recovered++;
         }
         if(recovered!=173 || !oitu_pair_check(s,frame,rgba,west,0) ||
-           !held_flask_check(s,frame,rgba,graphic,153,135))return 0;
+           !held_item_check(s,frame,rgba,graphic,153,135))return 0;
         printf("PC34 G%d D0C pickup restored %u floor samples\n",graphic,recovered);
         if(west){
             /* D1C strikes on tick 7. D1L turns to a profile on tick 9. */
@@ -6431,6 +7714,67 @@ static int oitu_pickup_check(M11_GameViewState *s,const char *archive,uint8_t *f
         }
     }
     return oitu_distance_check(s,archive,frame,rgba);
+}
+
+/* Original map 8 Corbamite, with the party placed at the false wall
+ * west of it. F0373 picks up the floor Thing. F0702 uses icon 138. */
+static int corbamite_pickup_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
+{
+    static uint8_t base[640*400*4];
+    uint8_t palette[256][3];
+    int left=M11_DM1_MOUSE_MASK_LEFT,slot=CHAMPION_SLOT_BACKPACK_1;
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    s->world.party.mapX=9;s->world.party.mapY=13;s->world.party.direction=1;
+    if(!source_hud_matches(s,frame) || !pointer_click(s,frame,112,83,left) ||
+       !s->candidateMirrorPanelActive || !pointer_click(s,frame,130,115,left) ||
+       s->world.party.championCount!=1)return 0;
+    s->world.party.mapIndex=s->world.newPartyMapIndex=8;
+    s->world.party.mapX=2;s->world.party.mapY=1;s->world.party.direction=1;
+    if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED ||
+       s->world.partyMapIndex!=8 || !dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+           M11_GameView_GetDungeonPaletteIndex(s),&s->world.dungeon->maps[8],palette) ||
+       M11_Render_SetIndexedPaletteRgb6(palette)!=M11_RENDER_OK)return 0;
+    M11_GameView_Draw(s,frame,320,200);
+    M11_Dm1FloorItemHostPresentationReceipt r={0};
+    M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+    uint64_t creatures=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    int previous=presentSuccess;
+#endif
+    if(!r.valid || r.sourceThing!=0x284f || r.graphicsId!=573 ||
+       r.destinationX!=71 || r.destinationY!=133 || r.destinationW!=13 || r.destinationH!=13 ||
+       !M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&creatures,&items) ||
+       creatures || items!=1)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=previous+1)return 0;
+#endif
+    unsigned red=0,yellow=0,cyan=0;
+    for(int y=133*4;y<146*4;y++)for(int x=71*4;x<84*4;x++){
+        const uint8_t *c=rgba+(y*1280+x)*4;
+        red+=c[0]>80 && c[0]>2*c[1];
+        yellow+=c[0]>100 && c[1]>80 && c[2]<50;
+        cyan+=c[0]<60 && c[1]>100 && c[2]>100;
+    }
+    if(red<300 || yellow<150 || cyan<40 || !pointer_click(s,frame,77,139,left) ||
+       DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=0x284f ||
+       DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(s)!=138 ||
+       !held_item_check(s,frame,rgba,573,270,163) ||
+       !pointer_click(s,frame,112,83,M11_DM1_MOUSE_MASK_RIGHT) || !s->inventoryPanelActive ||
+       !held_item_check(s,frame,rgba,573,112,83) ||
+       !backpack_click(s,frame,slot) || s->world.party.champions[0].inventory[slot]!=0x284f ||
+       DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=THING_NONE)return 0;
+    M11_GameView_HandlePointerMove(s,219,140);
+    M11_GameView_Draw(s,frame,320,200);
+    int x,y,changed=0;
+    unsigned type,sub;
+    if(!M11_GameView_Dm1ModernInventoryIcon(s,frame,slot,&x,&y,&type,&sub) ||
+       type!=THING_TYPE_JUNK || sub!=47 ||
+       !M11_Render_ExpandEpxIndexedRGBA(frame,320,200,base,640*4) ||
+       !M11_Dm1ModernProgressiveCompose(s,frame,rgba,1280*800*4))return 0;
+    for(int j=4*y;j<4*y+64;j++)for(int i=4*x;i<4*x+64;i++)
+        changed+=memcmp(rgba+(j*1280+i)*4,base+(j/2*640+i/2)*4,4)!=0;
+    printf("PC34 G573 red=%u yellow=%u cyan=%u icon138 changed=%d\n",red,yellow,cyan,changed);
+    return changed>500;
 }
 
 /* Controlled approaches, actual mirror recruitment and F0003 handoffs.
@@ -6473,12 +7817,12 @@ static int flask_pickup_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
            r[0].graphicsId!=graphics[n]||
            !pointer_click(s,frame,r[0].destinationX+w/2,r[0].destinationY+h/2,left)||
            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=ids[n]||
-           !held_flask_check(s,frame,rgba,graphics[n],153,135)||
-           (n==0&&(!held_flask_check(s,frame,rgba,graphics[n],0,0)||
-                   !held_flask_check(s,frame,rgba,graphics[n],319,199)))||
-           (n==2&&!held_flask_check(s,frame,rgba,graphics[n],270,163))||
+           !held_item_check(s,frame,rgba,graphics[n],153,135)||
+           (n==0&&(!held_item_check(s,frame,rgba,graphics[n],0,0)||
+                   !held_item_check(s,frame,rgba,graphics[n],319,199)))||
+           (n==2&&!held_item_check(s,frame,rgba,graphics[n],270,163))||
            !pointer_click(s,frame,112,83,right)||!s->inventoryPanelActive||
-           !held_flask_check(s,frame,rgba,graphics[n],112,83)||
+           !held_item_check(s,frame,rgba,graphics[n],112,83)||
            champ->inventory[slot]!=THING_NONE||!backpack_click(s,frame,slot)||
            champ->inventory[slot]!=ids[n]||
            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=THING_NONE)return 0;
@@ -6727,6 +8071,9 @@ static int mirror_garment_check(M11_GameViewState *s,const char *archive,uint8_t
         {11,15,2,CHAMPION_SLOT_TORSO,20,73,568,0x181d},  /* STAMM, Tunic */
         {10,4,0,CHAMPION_SLOT_TORSO,21,74,523,0x9810},   /* IAIDO, Ghi */
         {10,4,0,CHAMPION_SLOT_LEGS,22,90,523,0x9811},    /* IAIDO, Ghi Trousers */
+        {9,9,2,CHAMPION_SLOT_TORSO,13,71,506,0x180e},    /* SYRA, Elven Doublet */
+        {12,9,0,CHAMPION_SLOT_TORSO,13,71,506,0x9820},   /* LINFLAS, Elven Doublet */
+        {12,9,0,CHAMPION_SLOT_LEGS,14,87,506,0x9821},    /* LINFLAS, Elven Huke */
         {9,9,2,CHAMPION_SLOT_LEGS,11,85,523,0x180f},     /* SYRA, Tabard */
         {7,13,2,CHAMPION_SLOT_LEGS,11,85,523,0x1803}     /* WU TSE, Tabard */
     };
@@ -6921,7 +8268,7 @@ static int oitu_boot_check(M11_GameViewState *s,const uint8_t *indexed,
             if(!owner[i])return 0;
             helmet++;
         }
-        if(helmet!=(mirror?16u:200u))return 0;
+        if(helmet!=(mirror?16u:334u))return 0;
     }
     printf("PC34 G580 recovered %u floor samples at x=%d\n",count,s->world.party.mapX);
     return count==visible[row-1][mirror];
@@ -7204,6 +8551,22 @@ int main(void)
         if(!lateral_catalog_check(&view,archive,indexed,rgba))goto done;
         if(!lateral_outside_item_check(&view,archive,indexed,rgba))goto done;
         static const LateralRoute routes[]={
+            {8,16,31,0,0x1039,5,601,49,
+             {{1,15,30,0,-1,0,1},{2,15,30,1,-1,0,1},{23,15,30,0,-1,0,1}},0,0,0},
+            {8,22,11,1,0x104c,5,601,49,{{1,23,10,0,-1,0,1},{2,23,10,1,-1,0,1}},0,0,0},
+            {12,12,18,1,0x105d,22,658,89,{{1,13,17,0,-1,0,0}},2,12,17},
+            {12,17,13,3,0x105d,22,658,89,{{1,13,17,0,-1,0,1}},0,0,0},
+            {3,28,26,3,0x101d,7,605,43,{{1,26,28,0,-1,0,0},{2,26,28,3,-1,0,0}},0,0,0},
+            {3,29,26,2,0x101d,7,605,43,{{1,26,28,0,0,0,0}},0,0,0},
+            {3,29,19,0,0x1020,8,607,83,{{1,27,17,0,-1,0,0}},3,28,17},
+            {3,30,21,3,0x1020,8,607,83,
+             {{1,27,17,0,1,0,0},{15,28,17,1,1,0,0},{26,28,18,2,1,0,0}},0,0,0},
+            /* The singleton moves north into the left band. The NE
+             * member of the pair turns east while the NW one stays north. */
+            {1,6,24,0,0x109a,6,603,60,{{2,5,23,0,-1,0,0}},0,0,0},
+            {1,10,27,0,0x109a,6,603,60,{{1,5,24,0,0,0,0}},2,5,23},
+            {1,19,13,3,0x10a0,6,603,60,{{1,16,16,0,-1,0,0},{2,16,16,1,-1,0,0}},0,0,0},
+            {1,20,14,2,0x10a0,6,603,60,{{1,16,16,0,1,0,0}},0,0,0},
             {1,26,17,3,0x1005,10,613,82,
              {{1,24,13,0,1,0,0},{2,24,14,3,0,0,0},{20,24,14,0,0,0,0},
               {52,25,15,2,1,0,0},{53,25,15,2,1,0,0}},
@@ -7832,31 +9195,31 @@ int main(void)
         static uint8_t pixels[112*81*4],after[224*136];
         M11_Dm1CreatureHostPresentationReceipt draw={0};
         unsigned directions=0xff,w,h,covered=0,protected=0,shell=0,foot=0;
-        int dir=mirror?3:1,top=169,bottom=0,edge=224;
+        int dir=mirror?1:3,top=169,bottom=0,edge=224;
         uint64_t creatures=0,items=0;
         view.world.party.mapX=24;view.world.party.mapY=13;
         view.world.party.direction=dir;
         M11_GameView_Draw(&view,indexed,320,200);
         unsigned short sensor=F0511_DUNGEON_GetSquareFirstThing_Compat(
-            view.world.dungeon,view.world.things,11,mirror?21:27,11);
-        if(sensor!=(mirror?0x0ea1:0x0ea0) ||
+            view.world.dungeon,view.world.things,11,mirror?27:21,11);
+        if(sensor!=(mirror?0x0ea0:0x0ea1) ||
            THING_GET_INDEX(sensor)>=(unsigned)view.world.things->sensorCount)goto done;
         struct DungeonSensor_Compat *record=&view.world.things->sensors[THING_GET_INDEX(sensor)];
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         int before=presentSuccess;
 #endif
         if(record->sensorType!=6 || record->ornamentOrdinal ||
-           M11_GameView_GetFloorOrnamentOrdinal(&view,3,mirror?2:-2) ||
+           M11_GameView_GetFloorOrnamentOrdinal(&view,3,mirror?-2:2) ||
            !M11_GameView_CopyDm1CreatureDrawProjectedRgba(
               &view,0,&draw,pixels,sizeof(pixels),&w,&h) ||
            !draw.valid || draw.creatureType!=21 || draw.graphicsId!=654 ||
-           draw.groupThing!=(mirror?0x10ac:0x10af) || draw.depthIndex!=0 ||
+           draw.groupThing!=(mirror?0x10af:0x10ac) || draw.depthIndex!=0 ||
            draw.mirrored!=mirror || w!=112 || h!=81 ||
            draw.destinationX!=56 || draw.destinationY!=71 ||
            !dm1_v1_dungeon_get_group_directions_f0147_pc34(view.world.things,view.world.creatureAI,
               view.world.creatureAICount,view.world.partyMapIndex,11,THING_GET_INDEX(draw.groupThing),
               &directions) || directions ||
-           dm1_modern_creature_draw_facing(21,0,dir,0,draw.graphicsId,draw.mirrored)!=2 ||
+           dm1_modern_creature_draw_facing(21,0,dir,0,draw.graphicsId,draw.mirrored)!=0 ||
            !M11_Render_CopyIndexedPaletteRgb8(palette) ||
            !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)) ||
            !M11_GameView_CopyDm1ModernProgressiveItemOwners(&view,itemWriters,sizeof(itemWriters)) ||
@@ -7892,9 +9255,9 @@ int main(void)
         }
         printf("PC34 G654 mirror=%d opaque=%u protected=%u shell=%u rows=%d..%d fork=%u edge=%d\n",
                mirror,covered,protected,shell,top,bottom,foot,edge);
-        if(covered!=2552 || protected!=(mirror?95u:0u) || shell<1300 ||
+        if(covered!=2552 || protected!=(mirror?0u:82u) || shell<1300 ||
            top<69 || top>73 || bottom<149 || bottom>153 || foot<20 || edge<59 || edge>63)goto done;
-        if(mirror){
+        if(!mirror){
             /* The D5R2 wall sensors are outside F0128. A changed
              * ornament there must not alter any native pixel. */
             static uint8_t plain[320*200];
@@ -7954,10 +9317,10 @@ int main(void)
      * floor ornament from row 12. On row 13 the same square is
      * outside the F0108 lanes. Compare the actual final F0115 writers
      * with the projection, including the fully hidden G901. */
-    for(int row=0;row<3;row++)for(int mirror=0;mirror<2;mirror++){
+    for(int row=0;row<3;row++)for(int west=0;west<2;west++){
         static const int sensorIds[]={0x2a3,0x2a2,0x29f,0x286,0x0ad};
         static const unsigned itemMasks[3][2]={{6,1},{1,6},{3,2}};
-        static const unsigned itemPixels[3][2]={{307,173},{330,369},{416,166}};
+        static const unsigned itemPixels[3][2]={{307,173},{330,369},{550,166}};
         static const unsigned group[3][2][3]={
             {{0x10ad,0x10ac},{0x10ae,0x10af}},
             {{0x1087,0x10af},{0x1087,0x10ac}},
@@ -7965,14 +9328,14 @@ int main(void)
         static const int graphics[]={654,901,900};
         static const unsigned opaque[]={2552,1092,485};
         static const unsigned mask[]={2,3,7};
-        static const int shellCenter[]={291,485,544};
+        static const int shellCenter[]={282,469,525};
         static uint8_t plain[320*200],marks[224*136],pixels[112*81*4];
         unsigned count=row==2?3:2,itemCount=0,marked=0,changed=0;
         int shell=0,mark=-1;
         uint64_t creatures=0,items=0;
-        view.world.party.mapX=24+(mirror?1:-1)*(row?row:3);
+        view.world.party.mapX=24+(west?1:-1)*(row?row:3);
         view.world.party.mapY=row?13:12;
-        view.world.party.direction=mirror?3:1;
+        view.world.party.direction=west?3:1;
         for(int k=0;k<5;k++){
             if(sensorIds[k]>=view.world.things->sensorCount)goto done;
             struct DungeonSensor_Compat *sensor=&view.world.things->sensors[sensorIds[k]];
@@ -7984,38 +9347,41 @@ int main(void)
         M11_GameView_Draw(&view,indexed,320,200);
         memset(marks,0,sizeof(marks));
         if((!row && !M11_GameView_CopyDm1ModernProgressiveFloorOrnaments(
-                &view,3,mirror?1:-1,marks,sizeof(marks))) ||
+                &view,3,west?1:-1,marks,sizeof(marks))) ||
            M11_GameView_GetDm1CreatureDrawCount()!=count ||
            !M11_Render_CopyIndexedPaletteRgb8(palette) ||
            !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)) ||
            !M11_GameView_CopyDm1ModernProgressiveItemOwners(&view,itemWriters,sizeof(itemWriters)) ||
            !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(&view,writers,sizeof(writers)))goto done;
         for(unsigned k=0;k<count;k++){
-            unsigned depth=count-k-1,w,h,visible=0,nearer=0,back=0;
+            unsigned depth=count-k-1,w,h,visible=0,nearer=0,back=0,flask=0;
             M11_Dm1CreatureHostPresentationReceipt draw={0};
             if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(
                    &view,k,&draw,pixels,sizeof(pixels),&w,&h) ||
                !draw.valid || draw.creatureType!=21 || draw.graphicsId!=graphics[depth] ||
-               draw.groupThing!=group[row][mirror][depth] || draw.depthIndex!=(int)depth ||
-               draw.mirrored!=mirror || draw.destinationX<0 || draw.destinationY<33 ||
+               draw.groupThing!=group[row][west][depth] || draw.depthIndex!=(int)depth ||
+               draw.mirrored!=!west || draw.destinationX<0 || draw.destinationY<33 ||
                draw.destinationX+w>224 || draw.destinationY+h>169)goto done;
             for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
                 if(!pixels[(y*w+x)*4+3])continue;
                 int at=(draw.destinationY-33+y)*224+draw.destinationX+x;
                 if(writers[at]==k+1)visible++;
                 else if(writers[at]>k+1)nearer++;
+                /* The near fork passes behind six G566/G567 pixels. */
+                else if(!row && !depth && itemWriters[at]==(west?1:3))flask++;
                 else if(owner[at])back++;
                 else goto done;
             }
-            unsigned expected=depth==0?2552u:depth==1?(row?500u:0u):(mirror?89u:90u);
-            if(visible!=expected || visible+nearer+back!=opaque[depth] ||
-               back!=(!row && depth==1?(mirror?598u:602u):0u))goto done;
+            unsigned expected=depth==0?(row?2552u:2546u):depth==1?(row?500u:0u):(west?90u:89u);
+            if(visible!=expected || visible+nearer+back+flask!=opaque[depth] ||
+               flask!=(!row && !depth?6u:0u) ||
+               back!=(!row && depth==1?(west?537u:551u):0u))goto done;
         }
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         int before=presentSuccess;
 #endif
-        if(!wall_compose(&view,indexed,rgba,sizeof(rgba),&creatures,&items,!row && !mirror) ||
-           creatures!=mask[row] || items!=itemMasks[row][mirror])goto done;
+        if(!wall_compose(&view,indexed,rgba,sizeof(rgba),&creatures,&items,!row && !west) ||
+           creatures!=mask[row] || items!=itemMasks[row][west])goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(gpuTest && presentSuccess!=before+1)goto done;
 #endif
@@ -8048,8 +9414,8 @@ int main(void)
         }
         printf("PC34 Oitu x=%d mask=%u items=%u marks=%u changed=%u shell=%d\n",
                view.world.party.mapX,mask[row],itemCount,marked,changed,shell);
-        if(itemCount!=itemPixels[row][mirror] || marked!=(row?0u:mirror?26u:25u) ||
-           changed!=(row?0u:mirror?10u:13u) || abs(shell-shellCenter[row])>20)goto done;
+        if(itemCount!=itemPixels[row][west] || marked!=(row?0u:west?26u:25u) ||
+           changed!=(row?0u:west?10u:13u) || abs(shell-shellCenter[row])>20)goto done;
         if(!row){
             /* G551 is partly behind the D0 wall. G566/G567 are on
              * the party square. Check the lit meshes and the contact
@@ -8059,23 +9425,23 @@ int main(void)
             for(int k=0;k<224*136;k++)if(itemWriters[k]){
                 int x=k%224,y=k/224+33;
                 const uint8_t *p=rgba+(((y*4+2)*1280+x*4+2)*4);
-                if(!mirror && itemWriters[k]==2){
+                if(!west && itemWriters[k]==2){
                     helmet++;
                     silver+=p[0]>60 && abs((int)p[0]-p[1])<32 && abs((int)p[0]-p[2])<32;
                 }else{
-                    if(itemWriters[k]!=(mirror?1:3))goto done;
+                    if(itemWriters[k]!=(west?1:3))goto done;
                     flask++;
-                    tint+=mirror?p[1]>p[0]+20:p[0]>p[1]+20;
+                    tint+=west?p[1]>p[0]+20:p[0]>p[1]+20;
                     stale=y*320+x;
                 }
             }
             for(int y=164*4;y<165*4;y++)for(int x=0;x<28;x++){
-                int at=(y*1280+x+(mirror?228:616))*4;
+                int at=(y*1280+x+(west?228:616))*4;
                 foot+=rgba[at];
                 gap+=rgba[at-48*4];
             }
             if(flask!=173 || tint<90 || !foot || gap-foot<12*28*4)goto done;
-            if(!mirror){
+            if(!west){
                 M11_Dm1FloorItemHostPresentationReceipt helm;
                 unsigned w,h,hidden=0;
                 if(helmet!=134 || silver<70 ||
@@ -8097,13 +9463,13 @@ int main(void)
              * beyond the G551 cut must be identical without the mesh. */
             uint8_t saved=indexed[stale];
             indexed[stale]=saved==31?16:31;
-            int ok=wall_compose(&view,indexed,rgba,sizeof(rgba),&creatures,&items,!mirror);
+            int ok=wall_compose(&view,indexed,rgba,sizeof(rgba),&creatures,&items,!west);
             indexed[stale]=saved;
             if(!ok || creatures!=2 || items)goto done;
-            if(!mirror)for(int y=0;y<56;y++)
+            if(!west)for(int y=0;y<56;y++)
                 if(memcmp(wall[y],rgba+(((107*4+y)*1280+191*4)*4),sizeof(wall[y])))goto done;
         }
-        if(row && !oitu_boot_check(&view,indexed,rgba,itemWriters,creatures,items,row,mirror))
+        if(row && !oitu_boot_check(&view,indexed,rgba,itemWriters,creatures,items,row,west))
             goto done;
         if(row==2){
             /* G78 starts at viewport row 39. In both original views
@@ -8111,7 +9477,7 @@ int main(void)
              * wall underneath produced a bright vertical streak. */
             unsigned upper=0,lower=0;
             for(int y=40;y<56;y++)for(int col=150;col<172;col++){
-                int x=mirror?223-col:col;
+                int x=west?223-col:col;
                 if(owner[y*224+x]!=2 || indexed[(y+33)*320+x]!=16)goto done;
                 for(int j=0;j<4;j++)for(int i=0;i<4;i++){
                     const uint8_t *c=rgba+(((y+33)*4+j)*1280+x*4+i)*4;
@@ -8122,7 +9488,7 @@ int main(void)
              * The old constant-V samples gave means of 41 and 113
              * on the mirrored upper margins. */
             for(int y=8;y<27;y++)for(int col=201;col<220;col++){
-                int x=mirror?223-col:col;
+                int x=west?223-col:col;
                 if(owner[y*224+x]!=1 || owner[(y+102)*224+x]!=1)goto done;
                 for(int j=0;j<4;j++)for(int i=0;i<4;i++){
                     int pos=(((y+33)*4+j)*1280+x*4+i)*4;
@@ -8350,25 +9716,24 @@ int main(void)
         view.world.magic.magicalLightAmount=light;
         if(!fixed_room_light(1))goto done;
     }
-    /* Two northbound groups show the right-facing profile from the
-     * eastward camera and the mirrored profile from the westward one. */
+    /* The northbound Trolins face left from the eastward camera. */
     for(int i=0;i<3;i++){
-        int mirror=i!=0,depth=i==2,dir=mirror?3:1;
+        int mirror=i==0,depth=i==2,dir=mirror?1:3;
         unsigned directions=0xff;
         uint64_t mask=0;
-        view.world.party.mapX=mirror?20+depth:29;
-        view.world.party.mapY=mirror?20+depth:19;
+        view.world.party.mapX=mirror?29:20+depth;
+        view.world.party.mapY=mirror?19:20+depth;
         view.world.party.direction=dir;
         M11_GameView_Draw(&view,indexed,320,200);
         M11_Dm1CreatureHostPresentationReceipt draw={0};
         M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
         if(!draw.valid || draw.creatureType!=16 || draw.graphicsId!=(depth?865:636) ||
-           draw.groupThing!=(mirror?0x1011:0x1016) || draw.depthIndex!=depth ||
+           draw.groupThing!=(mirror?0x1016:0x1011) || draw.depthIndex!=depth ||
            draw.mirrored!=mirror ||
            !dm1_v1_dungeon_get_group_directions_f0147_pc34(view.world.things,view.world.creatureAI,
               view.world.creatureAICount,view.world.partyMapIndex,2,THING_GET_INDEX(draw.groupThing),
               &directions) || directions ||
-           dm1_modern_creature_draw_facing(16,0,dir,depth,draw.graphicsId,draw.mirrored)!=2 ||
+           dm1_modern_creature_draw_facing(16,0,dir,depth,draw.graphicsId,draw.mirrored)!=0 ||
            !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(&view,writers,sizeof(writers)))goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         int before=presentSuccess;
@@ -8433,15 +9798,15 @@ int main(void)
             printf("PC34 G629 robe %d spans %d columns\n",side,width);
         }
     }
-    /* The original map 10 Water Elemental at D1. Verify both source
-     * envelopes, then check the pool and rim in the live rest pose. */
+    /* Off-map GROUP control without ACTIVE. The map-entry case above
+     * checks both reflections and the surge with a live source slot. */
     view.world.party.mapIndex=view.world.newPartyMapIndex=10;
     view.world.party.mapX=8;view.world.party.mapY=28;view.world.party.direction=3;
     M11_GameView_Draw(&view,indexed,320,200);
     {
         M11_Dm1CreatureHostPresentationReceipt draw={0};
         uint64_t mask=0;
-        unsigned covered=0,violet=0,blue=0;
+        unsigned covered=0,violet=0,blue=0,navy=0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         int before=presentSuccess;
 #endif
@@ -8472,11 +9837,15 @@ int main(void)
             if(pixel[2]>pixel[1]+25)bottom=y;
             if(writers[(y-33)*224+x]!=1)continue;
             if(pixel[2]>pixel[1]+25 && pixel[0]>pixel[1]+34)violet++;
-            if(pixel[2]>pixel[1]+27 && pixel[2]>pixel[0]+15)blue++;
+            if(pixel[2]>pixel[1]+27 && pixel[2]>pixel[0]+15){
+                blue++;
+                if(pixel[2]<160)navy++;
+            }
             covered++;
         }
-        printf("PC34 G651 verified %u violet and %u blue samples, rim row %d\n",violet,blue,bottom);
-        if(covered!=1288 || violet<180 || blue<100 || bottom<145 || bottom>152)goto done;
+        printf("PC34 G651 blue %u navy %u violet %u rim row %d\n",blue,navy,violet,bottom);
+        /* Check the two blues and the height of the resting rim. */
+        if(covered!=1288 || violet>12 || blue<660 || navy<120 || bottom<149 || bottom>152)goto done;
     }
     /* A single G603 Screamer in the westward corridor. Its head and
      * branching collar sit above the root fan in a 64 by 60 source draw. */
@@ -8761,26 +10130,25 @@ int main(void)
         printf("PC34 G%d verified %u D%d%c floor writes including %u same-color pixels\n",
                draw.graphicsId,marked,depth,side>0?'R':'L',marked-changed);
     }
-    /* Both northbound groups render the right-facing profile from the
-     * eastward camera and its mirror from the westward camera. */
+    /* Both northbound groups face left from the eastward camera. */
     for(int mirror=0;mirror<2;mirror++)for(int depth=0;depth<3;depth++){
         static const int profile[3]={658,909,908};
-        int dir=mirror?3:1;
+        int dir=mirror?1:3;
         unsigned directions=0xff;
         view.world.party.mapIndex=view.world.newPartyMapIndex=12;
-        view.world.party.mapX=mirror?18+depth:18-depth;
-        view.world.party.mapY=mirror?8:5;
+        view.world.party.mapX=mirror?18-depth:18+depth;
+        view.world.party.mapY=mirror?5:8;
         view.world.party.direction=dir;
         M11_GameView_Draw(&view,indexed,320,200);
         M11_Dm1CreatureHostPresentationReceipt draw={0};
         M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
         if(!draw.valid || draw.creatureType!=22 || draw.graphicsId!=profile[depth] ||
-           draw.groupThing!=(mirror?0x105b:0x105c) || draw.depthIndex!=depth ||
+           draw.groupThing!=(mirror?0x105c:0x105b) || draw.depthIndex!=depth ||
            draw.mirrored!=mirror ||
            !dm1_v1_dungeon_get_group_directions_f0147_pc34(view.world.things,view.world.creatureAI,
               view.world.creatureAICount,view.world.partyMapIndex,12,THING_GET_INDEX(draw.groupThing),
               &directions) || directions ||
-           dm1_modern_creature_draw_facing(22,0,dir,depth,draw.graphicsId,draw.mirrored)!=2)
+           dm1_modern_creature_draw_facing(22,0,dir,depth,draw.graphicsId,draw.mirrored)!=0)
             goto done;
     }
     /* Original PC34 map 2 has a non-weapon item alongside a four-member
@@ -9201,7 +10569,7 @@ int main(void)
            draw.graphicsId!=ids[rear][depth] || draw.depthIndex!=depth ||
            !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(&view,writers,sizeof(writers)) ||
            !(depth?M11_Dm1ModernProgressiveComposeWithCreatures(&view,indexed,rgba,sizeof(rgba),&mask):
-                   couatl_d1_frame(&view,indexed,rgba,&mask)) ||
+                   couatl_frame(&view,indexed,rgba,&mask)) ||
            mask!=1u)goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)goto done;
@@ -9253,12 +10621,12 @@ int main(void)
     for(int mirror=0;mirror<2;mirror++){
         M11_Dm1CreatureHostPresentationReceipt draw={0};
         unsigned directions=0xff;
-        int dir=mirror?3:1;
+        int dir=mirror?1:3;
         uint64_t mask=0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         int before=presentSuccess;
 #endif
-        view.world.party.mapX=mirror?8:6;view.world.party.mapY=23;
+        view.world.party.mapX=mirror?6:8;view.world.party.mapY=23;
         view.world.party.direction=dir;
         M11_GameView_Draw(&view,indexed,320,200);
         M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
@@ -9267,8 +10635,8 @@ int main(void)
            !dm1_v1_dungeon_get_group_directions_f0147_pc34(view.world.things,view.world.creatureAI,
               view.world.creatureAICount,view.world.partyMapIndex,4,THING_GET_INDEX(draw.groupThing),
               &directions) || directions ||
-           dm1_modern_creature_draw_facing(13,0,dir,0,draw.graphicsId,draw.mirrored)!=2 ||
-           !couatl_d1_frame(&view,indexed,rgba,&mask) ||
+           dm1_modern_creature_draw_facing(13,0,dir,0,draw.graphicsId,draw.mirrored)!=0 ||
+           !couatl_frame(&view,indexed,rgba,&mask) ||
            mask!=1u)goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)goto done;
@@ -9279,9 +10647,9 @@ int main(void)
             static uint8_t plain[320*200],prior[224*136],after[224*136];
             unsigned stride=view.world.dungeon->maps[4].height;
             unsigned char *tiles=view.world.dungeon->tiles[4].squareData;
-            unsigned pos=(mirror?6u:8u)*stride+25u;
+            unsigned pos=(mirror?8u:6u)*stride+25u;
             unsigned char saved=tiles[pos];
-            unsigned expected=mirror?DUNGEON_ELEMENT_STAIRS:DUNGEON_ELEMENT_PIT;
+            unsigned expected=mirror?DUNGEON_ELEMENT_PIT:DUNGEON_ELEMENT_STAIRS;
             if((saved>>5)!=expected ||
                !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,prior,sizeof(prior)))goto done;
             tiles[pos]=(unsigned char)((saved&31u)|(DUNGEON_ELEMENT_CORRIDOR<<5));
@@ -9574,21 +10942,34 @@ int main(void)
         M11_GameView_Init(&view);
         if(!M11_GameView_StartDm1(&view,archive))goto done;
     }
+    if(!elven_huke_check(&view,archive,indexed,rgba))goto done;
+    if(!floor_equipment_check(&view,archive,indexed,rgba))goto done;
+    if(!fuse_sequence_check(&view,archive,indexed,rgba))goto done;
     if(!dragon_pose_check(&view,archive,indexed,rgba))goto done;
     if(!chaos_pose_check(&view,archive,indexed,rgba))goto done;
     if(!fuse_lord_check(&view,archive,indexed,rgba,25) ||
        !fuse_lord_check(&view,archive,indexed,rgba,26))goto done;
+    if(!pain_rat_pose_check(&view,archive,indexed,rgba))goto done;
     if(!ruster_pose_check(&view,archive,indexed,rgba))goto done;
     if(!golem_pose_check(&view,archive,indexed,rgba))goto done;
     if(!skeleton_pose_check(&view,archive,indexed,rgba))goto done;
     if(!armour_pose_check(&view,archive,indexed,rgba))goto done;
-    if(!materializer_pose_check(&view,archive,indexed,rgba))goto done;
+    if(!ghost_pose_check(&view,archive,indexed,rgba))goto done;
+    if(!black_flame_pose_check(&view,archive,indexed,rgba))goto done;
+    if(!rockpile_pose_check(&view,archive,indexed,rgba))goto done;
+    if(!water_elemental_pose_check(&view,archive,indexed,rgba))goto done;
+    if(!trolin_pose_check(&view,archive,indexed,rgba))goto done;
+    for(int depth=0;depth<3;depth++)
+        if(!materializer_pose_check(&view,archive,indexed,rgba,depth))goto done;
     if(!giggler_turn_check(&view,archive,indexed,rgba))goto done;
     if(!wizard_eye_check(&view,archive,indexed,rgba))goto done;
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);
     if(!M11_GameView_StartDm1(&view,archive))goto done;
     if(!wall_ring_check(&view,indexed,rgba))goto done;
+    M11_GameView_Shutdown(&view);
+    M11_GameView_Init(&view);
+    if(!M11_GameView_StartDm1(&view,archive)||!corbamite_pickup_check(&view,indexed,rgba))goto done;
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);
     if(!M11_GameView_StartDm1(&view,archive)||!flask_pickup_check(&view,indexed,rgba))goto done;

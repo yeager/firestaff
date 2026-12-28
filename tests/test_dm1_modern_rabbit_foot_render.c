@@ -11,12 +11,42 @@
 #include <SDL3/SDL.h>
 static Dm1ModernGl gl;
 static uint16_t gpuMaterial[896*544];
+static float gpuHdr[896*544*3],gpuDepth[896*544];
 #endif
 enum { W=896,H=544,N=W*H };
 static Dm1ModernScene scene;
 static float hdr[N*3],depth[N],normal[N*3],velocity[N*2];
 static uint16_t material[N];
 static uint8_t source[11*6*4],visibility[224*136*4];
+
+/* G577 has a slanted cyan streak across its blue glass. */
+static int lens_colors(const float *rgb,const uint16_t *ids)
+{
+ unsigned cyan=0,blue=0;
+ for(int i=0;i<N;i++)if(ids[i]==13){
+  const float *c=rgb+3*i;
+  if(c[2]<0.025f||c[2]<3.0f*c[0])continue;
+  if(c[1]>0.48f*c[2]&&c[1]<1.4f*c[2])cyan++;
+  if(c[1]<0.25f*c[2])blue++;
+ }
+ if(cyan>=12 && blue>=50)return 1;
+ fprintf(stderr,"G577 cyan=%u blue=%u\n",cyan,blue);
+ return 0;
+}
+
+/* PC34 G572 has yellow metal at the upper end of a white paw. */
+static int foot_colors(const float *rgb,const uint16_t *ids)
+{
+ unsigned gold=0,fur=0;
+ for(int i=0;i<N;i++)if(ids[i]==13){
+  const float *c=rgb+3*i;
+  if(c[0]>0.03f&&c[1]>0.6f*c[0]&&c[1]>2.0f*c[2])gold++;
+  if(c[0]>0.07f&&c[1]>0.8f*c[0]&&c[2]>0.7f*c[0])fur++;
+ }
+ if(gold>=32&&fur>=60)return 1;
+ fprintf(stderr,"G572 gold=%u fur=%u\n",gold,fur);
+ return 0;
+}
 
 static unsigned render(int mirror,int clipped,int lens)
 {
@@ -29,6 +59,7 @@ static unsigned render(int mirror,int clipped,int lens)
  camera.fieldOfViewRadians=1.1f;
  r.sourceZone=2500;r.sourceZoneRow=8;r.graphicsId=lens?577:572;
  r.assetWidth=lens?17:16;r.assetHeight=lens?9:7;
+ r.destinationW=width;r.destinationH=height;
  r.destinationX=lens?136:79;r.destinationY=lens?125:127;r.sourceMirrored=mirror;
  if(!dm1_modern_source_creature_from_pc34_rect(&camera,1.0f,
        r.destinationX,r.destinationY,width,height,0,&texture,&p))return 0;
@@ -44,9 +75,11 @@ static unsigned render(int mirror,int clipped,int lens)
  if(!dm1_modern_scene_add_primitive(&scene,&p)||
     !dm1_modern_scene_render(&scene,&camera,&frame))return 0;
 #ifdef DM1_FOOT_RENDER_GL
- Dm1ModernFrame gpu={W,H,NULL,NULL,NULL,NULL,gpuMaterial};
+ Dm1ModernFrame gpu={W,H,gpuHdr,gpuDepth,NULL,NULL,gpuMaterial};
  if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 0;
+ if(!clipped&&!(lens?lens_colors(gpuHdr,gpuMaterial):foot_colors(gpuHdr,gpuMaterial)))return 0;
 #endif
+ if(!clipped&&!(lens?lens_colors(hdr,material):foot_colors(hdr,material)))return 0;
  unsigned count=0,diff=0;
  int base=0,accent=0,baseX=0,accentX=0;
  for(int i=0;i<N;i++){

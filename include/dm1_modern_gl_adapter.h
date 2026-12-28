@@ -35,6 +35,9 @@ int dm1_modern_gl_adapter_present(Dm1ModernGlAdapter *adapter,
                                   float historyWeight,int cameraCut);
 /* Render a world-only lateral image with an independent adapter/context.
  * Returns zero on failure so the caller can use the CPU reference. */
+int dm1_modern_gl_adapter_lateral_hdr(void *adapter,const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,uint64_t revision,int width,int height,
+    uint8_t *rgba,float exposure,Dm1ModernHdrPlane *hdrOutput);
 int dm1_modern_gl_adapter_lateral(void *adapter,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint64_t revision,int width,int height,
     uint8_t *rgba,float exposure);

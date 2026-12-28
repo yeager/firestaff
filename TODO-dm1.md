@@ -1,47 +1,116 @@
+## Modern HDR display
+
+Verify [HDR output](docs/dm1/DM1_MODERN_HDR_DISPLAY.md) on physical
+Direct3D and Metal displays, including moves between monitors. Measure
+4K frame time and memory including the two SDL textures before raising
+the 2848×800 HDR side limit.
+
 ## PC34 Lord Chaos
 
-Compare the derived D2 and D3 silhouettes on map 12 and follow a
-natural turn into a cast through the encounter. The controlled D1
-checks cover all five views, with the largest differences along the
-ragged profile of the cloak.
+Follow a natural turn into a cast through the encounter on map 12.
+Compare the moving cloak and casting hand with a retail capture.
+The controlled D1–D3 checks isolate each pose without a projectile.
 
 ## PC34 Dragon palette and projectile
 
-Check the indexed D1 colors against a live VGA capture on map 13.
+Compare the indexed D1 colors against a live VGA capture on map 13.
 The host currently remaps slots 9 and 10 before the dungeon palette
-takes effect. Verify the 3D Dragon together with the live fireball
-and compare the D2/D3 silhouettes against the derived source views.
+takes effect. The controlled G668 cast now retains the Modern Dragon
+under its native fireball. Verify natural encounters, distant front,
+rear and attack views, and compare the D2/D3 profiles with retail
+captures. Controlled host checks cover the approach from the west.
 
 ## PC34 Materializer
 
-Capture the D2/D3 derived views on map 11 before applying the sparse
-forms at those distances. Compare a natural charge and disappearance
-against the controlled D1 cases. The Modern core stays solid while
-the original scatters some samples inside it.
+Compare a natural charge and disappearance on map 11 against the
+controlled D1–D3 cases. The Modern core stays solid while the
+original scatters some samples inside it. Check off-centre views
+and overlapping group members separately.
 
 ## PC34 Couatl
 
-Verify distant G840–841 profiles and G844–845 bites on a native route.
+Find a live G844 bite at D3. On the [map 4 route](docs/dm1/modern_couatl_bite.md)
+the attack ends before Halk can take the second backward step.
 Review the lower loop in profile and the moving wing tips against the
 PC34 shadows. Check overlapping members and retail bite timing.
 
 ## PC34 Lord Order and Grey Lord
 
-Verify G669 and G670 during a full native FUSE sequence. The controlled
-map 12 checks reproduce the F0446 poses separately. They do not cover
-the explosions, the alternation with Lord Chaos or the final transition.
+Preserve the visible fluxcage fields and explosion pixels while fitting
+Modern meshes during the early FUSE draws. Compare their order and
+timing with a retail capture. Repeat the controlled map 12 sequence
+through normal Firestaff acquisition and party input.
 
 ## Modern Mummy
 
-Check alternating foot plants and cloth motion against PC34 views before
-replacing the fixed split stance.
+Check why the native indexed combat receipt still selects G613 at
+ticks 464 and 480 while Modern shows an attack. Compare the ACTIVE
+aspect and the GROUP direction against F0115 before changing the
+indexed attack selection.
+
+## Modern Corbamite
+
+Check a normal walk to the map 8 stone, the Door100 alcove and a
+dropped Zokathra spell. The current Corbamite pickup starts at (2,1,E)
+and covers one D1C floor view. Review the shared pose against the
+different spark positions in inventory icon 138.
+
+## Modern floor magical boxes
+
+Check close drops of G562 and G578, including a mirrored green box,
+and a green box in a 32:9 side lane. The native comparisons cover
+D1C. The hinge design, handle thickness and metal finishes are inferred.
+
+## Modern floor Rabbit Foot
+
+Compare a close drop and a side view before extending G572 beyond D1C.
+The two verified centre views have only 12 source pixels each. The
+shape of the toes and the cap remain an interpretation of icon 137.
+
+## Modern floor Magnifier
+
+Check an actual mirrored drop of G577 and its surroundings. Map 9
+(18,2,S) retained the original sprite. The controlled projection test
+covers mirroring and clipping. The raised glass has a fixed reflection.
+
+## Modern floor rope
+
+Check a naturally dropped G571 in a visible 32:9 side lane and in a pile.
+The original map 8 comparison covers the D1 centre view. The side test
+used a controlled subtype change. Review the size of the central opening
+and the overlap of the two turns from an oblique angle.
+
+## Modern elven clothing
+
+Compare G506 in the side lanes and in a pile. The controlled Hall
+drops and map 2 centre views cover isolated garments. Keep the
+original image wherever the near floor underlay is incomplete.
+
+## Modern floor leg plates
+
+Check Leg Plate and the Poleyn of Lyte in native floor views. Compare
+the far knee and leather loop after a mirrored drop. The map 11 test
+covers the original placement of the Poleyn of Darc.
+
+## Modern floor mail
+
+Check the folded leg armour after a native pickup and drop on the
+other side of the corridor. The floor checks cover the original map
+3 and 5 placements and the combined coverage of the map 4 pile.
+
+## PC34 Pain Rat
+
+Compare the D2 rear, D3 and attack frames in a lit retail scene.
+The [dark map 8 captures](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-pain-rat-projection)
+leave the D2 rear and D3 silhouettes invisible. Check pairs and
+side lanes separately from the verified single centred placement.
 
 ## Modern Ruster
 
 Compare the G601 feet and feelers during a natural map 8 turn. The
 controlled D1 profile still has the largest gap in silhouette coverage.
-Verify the D2 and D3 silhouettes separately from the checked sprite
-indices and mirror flags.
+Check side lanes and two-member groups separately from the
+[centred D1–D3 views](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-ruster-projection).
 
 ## Modern Giggler
 
@@ -85,6 +154,10 @@ Review kinetic scaling for other materials and CSB.
 Verify a left-side Mummy approach and attacks for both Mummies and
 Vexirks. Find a side view with overlapping robes. Map 8 covers wall
 occlusion of the pair and independent motion in separate silhouettes.
+Verify Rockpile groups and shifted or attacking Ghosts. Check Demons
+from the front and rear and during attacks. Check G600 front and attack views
+and a right-band Ruster. Verify these side views against a native PC34
+saved timeline as well as controlled host entries.
 Check other species and multiple Things against native movement.
 
 ## Normal-resource campaign continuation
@@ -183,33 +256,51 @@ covers four C2500 items and the G358 ornament behind the Mummy.
 Check the same view after picking up an item. The guard currently
 requires all four item draws. Verify other wall fixtures separately.
 
-Compare the Golem’s G812 and G813 profiles on map 6 and follow the
-G612 swing through a natural turn. Controlled D1 checks exercise
-both G610 orientations and verify the derived graphic IDs.
+Follow the Stone Golem’s G612 swing through a natural turn on map 6.
+[Controlled checks](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-stone-golem-projection)
+cover the centred profiles at D1–D3 and both swing reflections.
+Check the new G612 foot placement through an uninterrupted step.
+D3 keeps the indexed Golem. Any 3D replacement must fit the complete
+head below the ceiling without leaving the source square.
 
 Follow map 9 Skeleton group 126 through a natural turn and attack.
-Compare the G830–837 silhouettes at D2 and D3, especially the rear
-heel and the shield rim. The controlled PC34 checks cover D1 poses
-and selection of the derived images.
+Verify the G259 wall inscription and floor item together before
+enabling 3D G830–837 silhouettes at D2 and D3. Check the rear heel
+and shield rim. The [controlled projections](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-skeleton-projection)
+cover the D1 mesh and D2/D3 indexed fallback.
 
 Check Animated Armour’s G646 during a live attack on map 11. Group
 20 turned through G645, mirrored G644 and G643 on approach, but no
-G646 appeared in 180 sampled frames. The controlled test covers
-the strike. Compare the derived D2 and D3 silhouettes separately.
+G646 appeared in 180 sampled frames. The [controlled projections](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-animated-armour-projection)
+cover the strike and the D1–D3 silhouettes.
 
-Verify the Trolin’s G638 strike in live combat and compare its G864
-far profile with the original. Map 2 tests control the G637 turn and
-G638 cue. Check the trailing heel and the gap between the face and
-club as an active group turns through the two G636 profiles.
+Verify the Trolin’s G638 strike in live combat. The [map 10 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-trolin-projection)
+covers both G864 profiles and the host tests control the swing.
+Check the trailing heel and the gap between the face and club as
+an active group turns through the two G636 profiles.
 
 Compare the Vexirk’s hood, hand motion and sparks at distance and
 check the G630 robe under other light levels. Map 8 LIGHT0 single
 casts are covered. Several map 8 views still use the original sprite
 fallback.
 
-Verify the Water Elemental’s G652 surge during live PC34 combat. Check the
-animated rim at distance and compare the opaque spray with the original
-under several light levels.
+Check Black Flame G618 against retail combat. The [map 12 plate](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-black-flame-projection)
+needs a 3D silhouette that stays behind its near rim and covers its
+centre without hiding surviving floor pixels.
+
+Compare the Ghost’s G608 claw strike with retail combat and check
+the thin wisps in dim light at D3. The [centred comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-ghost-projection)
+covers four retail resting views and host strikes on maps 3 and 7.
+
+Check the Rockpile’s G606 lightning against retail combat.
+The [centred comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-rockpile-projection)
+covers resting views at D1–D3 and host strikes. Map 2 still keeps
+the indexed image beside the false wall at (7,23).
+
+Verify the Water Elemental’s G652 surge during live PC34 combat.
+The [map 10 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-water-elemental-projection)
+covers the pool and controlled host strikes at full light. Check
+the new D1 rim and the white spray under dimmer light.
 
 DM1 PC34 I34E source uses `SELECTOR.C F8360` for the Entrance; both
 `ENTRANCE.C F0797` and its `F0097` post-door call are excluded from I34E.

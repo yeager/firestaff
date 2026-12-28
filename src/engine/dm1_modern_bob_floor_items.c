@@ -5,8 +5,10 @@
 #include <string.h>
 
 typedef struct { float p[3],n[3]; unsigned char mat; } BobItemPoint;
+#include "dm1_modern_floor_rope_mesh.inc"
 #include "dm1_modern_rabbit_foot_mesh.inc"
 #include "dm1_modern_magnifier_mesh.inc"
+#include "dm1_modern_corbamite_mesh.inc"
 #include "dm1_modern_leg_plate_mesh.inc"
 #include "dm1_modern_elven_garment_mesh.inc"
 #include "dm1_modern_silk_shirt_mesh.inc"
@@ -81,26 +83,105 @@ const DM1ModernItemImport *dm1_modern_wall_ring_import(void)
     return &asset;
 }
 
+/* PC34 G571 uses two browns (3 and 5) and dark grey shadows (12).
+ * Shade the underside and the grooves between individual plies. */
+const DM1ModernItemImport *dm1_modern_floor_rope_import(void)
+{
+    static const DM1ModernCreatureMaterial finishes[]={
+        {{0.27f,0.074f,0.002f},0.82f,0,{0}},
+        {{0.14f,0.024f,0.001f},0.91f,0,{0}},
+        {{0.235f,0.066f,0.004f},0.86f,0,{0}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface surfaces[COUNT(floor_rope_vertices)];
+    static DM1ModernItemImport asset;
+    if(asset.rest)return &asset;
+    if(!build_item(floor_rope_vertices,COUNT(floor_rope_vertices),
+        floor_rope_indices,COUNT(floor_rope_indices),finishes,COUNT(finishes),
+        0.077880f,-0.880217f,5.835779f,&mesh,surfaces,&asset))return NULL;
+    for(unsigned i=0;i<mesh.vertexCount;i++){
+        const BobItemPoint *v=floor_rope_vertices+i;
+        float fibre=sinf(v->p[0]*2.2f+v->p[2]*1.3f+v->p[1]*3.7f);
+        float gain=0.76f+0.33f*v->n[1]+0.12f*fibre;
+        for(int c=0;c<3;c++)surfaces[i].baseColor[c]*=gain;
+        mesh.vertices[i].roughness+=0.045f*fibre;
+        surfaces[i].roughness=mesh.vertices[i].roughness;
+    }
+    return &asset;
+}
+
 const DM1ModernItemImport *dm1_modern_rabbit_foot_import(void)
 {
     static const DM1ModernCreatureMaterial finishes[2]={
-        {{0.60f,0.59f,0.61f},0.93f,0.0f,{0}},
-        {{0.22f,0.078f,0.012f},0.65f,0.0f,{0}}
+        {{0.86f,0.93f,1.00f},0.93f,0.0f,{0}},
+        {{1.00f,0.85f,0.002f},0.32f,0.54f,{0}}
     };
     static DM1ModernCreatureMesh mesh;
     static DM1ModernCreatureSurface surfaces[COUNT(rabbit_foot_vertices)];
     static DM1ModernItemImport asset;
-    return build_item(rabbit_foot_vertices,COUNT(rabbit_foot_vertices),
+    if(asset.rest)return &asset;
+    if(!build_item(rabbit_foot_vertices,COUNT(rabbit_foot_vertices),
         rabbit_foot_indices,COUNT(rabbit_foot_indices),finishes,COUNT(finishes),
-        0.242513f,-0.317295f,3.193044f,&mesh,surfaces,&asset);
+        0.588179f,-1.156365f,4.997485f,&mesh,surfaces,&asset))return NULL;
+    /* G572 uses light grey and white fur. Darken the underside and
+     * vary the nap across the toes and arch. */
+    for(unsigned i=0;i<mesh.vertexCount;i++){
+        const BobItemPoint *v=rabbit_foot_vertices+i;
+        if(v->mat)continue;
+        float fibre=sinf(v->p[0]*12.0f+v->p[2]*10.0f+v->p[1]*3.6f);
+        float gain=0.84f+0.10f*v->n[1]+0.06f*fibre;
+        for(int c=0;c<3;c++)surfaces[i].baseColor[c]*=gain;
+        surfaces[i].roughness=mesh.vertices[i].roughness=0.93f+0.05f*fibre;
+    }
+    return &asset;
+}
+
+/* PC34 G573 and F0033 icon 138. The cyan sparks are separate solids.
+ * Use flat normals for the broken surface and a brown rim along
+ * the base. Both red and yellow facets catch the torchlight. */
+const DM1ModernItemImport *dm1_modern_corbamite_import(void)
+{
+    static const DM1ModernCreatureMaterial finishes[]={
+        {{0.93f,0.008f,0.002f},0.38f,0.02f,{0.25f,0,0}},
+        {{0.005f,0.69f,0.69f},0.18f,0,{0,0.55f,0.55f}},
+        {{0.98f,0.86f,0.002f},0.24f,0.02f,{0.48f,0.35f,0}},
+        {{0.29f,0.067f,0.002f},0.61f,0,{0.04f,0.007f,0}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface surfaces[COUNT(corbamite_vertices)];
+    static DM1ModernItemImport asset;
+    if(asset.rest)return &asset;
+    if(!build_item(corbamite_vertices,COUNT(corbamite_vertices),
+        corbamite_indices,COUNT(corbamite_indices),finishes,COUNT(finishes),
+        0,0,15.25f,&mesh,surfaces,&asset))return NULL;
+    for(unsigned i=0;i<mesh.indexCount;i+=3){
+        const uint16_t *tri=mesh.indices+i;
+        const BobItemPoint *a=corbamite_vertices+tri[0];
+        if(a->mat)continue;
+        float y=(a->p[1]+corbamite_vertices[tri[1]].p[1]+corbamite_vertices[tri[2]].p[1])/3;
+        /* A face keeps one color across all three corners. Vary the
+         * inclusions along the loft without changing the gameplay RNG. */
+        uint32_t h=(i/3u+1u)*2654435761u;
+        unsigned band=((h^(h>>16))*2246822519u)>>28;
+        unsigned mat=y<2.6f || a->n[1]<-0.64f ? 3u : band<6u ? 2u : 0u;
+        for(int j=0;j<3;j++){
+            DM1ModernCreatureSurface *s=surfaces+tri[j];
+            mesh.vertices[tri[j]].material=(uint8_t)mat;
+            mesh.vertices[tri[j]].roughness=s->roughness=finishes[mat].roughness;
+            s->metallic=finishes[mat].metallic;
+            memcpy(s->baseColor,finishes[mat].baseColor,sizeof(s->baseColor));
+            if(!mat && band<9u)s->baseColor[1]=0.27f;
+        }
+    }
+    return &asset;
 }
 
 const DM1ModernItemImport *dm1_modern_magnifier_import(void)
 {
     /* G577 shows a solid blue lens with a bright reflection. */
     static const DM1ModernCreatureMaterial finishes[2]={
-        {{0.33f,0.36f,0.41f},0.23f,0.82f,{0}},
-        {{0.004f,0.032f,0.34f},0.14f,0.12f,{0}}
+        {{0.60f,0.60f,0.60f},0.26f,0.82f,{0}},
+        {{0.004f,0.02f,0.89f},0.14f,0.08f,{0}}
     };
     static DM1ModernCreatureMesh mesh;
     static DM1ModernCreatureSurface surfaces[COUNT(magnifier_vertices)];
@@ -108,16 +189,17 @@ const DM1ModernItemImport *dm1_modern_magnifier_import(void)
     if(asset.rest)return &asset;
     if(!build_item(magnifier_vertices,COUNT(magnifier_vertices),
         magnifier_indices,COUNT(magnifier_indices),finishes,COUNT(finishes),
-        -0.082597f,-0.247207f,3.15f,&mesh,surfaces,&asset))return NULL;
+        5.034560f,-8.329729f,5.379200f,&mesh,surfaces,&asset))return NULL;
     /* The three cyan pixels on the native lens slope up to the right.
      * Tint the surface itself so the streak mirrors with the handle. */
     for(unsigned i=0;i<mesh.vertexCount;i++){
         const BobItemPoint *v=magnifier_vertices+i;
         if(!v->mat||v->n[1]<=0.0f)continue;
-        float offset=v->p[0]+0.55f*v->p[2]-2.65f;
-        float weight=fmaxf(0.0f,1.0f-fabsf(offset)/1.20f);
-        surfaces[i].baseColor[1]+=0.70f*weight;
-        surfaces[i].baseColor[2]+=0.44f*weight;
+        float offset=v->p[0]+0.66f*v->p[2]-0.20f;
+        float weight=fmaxf(0.0f,1.0f-fabsf(offset)/1.68f);
+        weight*=fminf(1.0f,(3.90f-fabsf(v->p[2]))*0.68f);
+        surfaces[i].baseColor[1]+=0.78f*weight;
+        surfaces[i].baseColor[2]+=0.09f*weight;
     }
     return &asset;
 }
@@ -131,9 +213,32 @@ const DM1ModernItemImport *dm1_modern_leg_plate_import(void)
     static DM1ModernCreatureMesh mesh;
     static DM1ModernCreatureSurface surfaces[COUNT(leg_plate_vertices)];
     static DM1ModernItemImport asset;
-    return build_item(leg_plate_vertices,COUNT(leg_plate_vertices),
+    if(asset.rest)return &asset;
+    if(!build_item(leg_plate_vertices,COUNT(leg_plate_vertices),
         leg_plate_indices,COUNT(leg_plate_indices),finishes,COUNT(finishes),
-        -0.517125f,-1.401453f,22.939794f,&mesh,surfaces,&asset);
+        -0.517125f,-1.131508f,26.512917f,&mesh,surfaces,&asset))return NULL;
+    /* G521 has pale highlights across the raised lames and dark iron
+     * under the crossing. Give exposed steel a smoother finish, and
+     * keep the loose brown loop distinct from the recessed lining. */
+    for(unsigned i=0;i<mesh.vertexCount;i++){
+        const BobItemPoint *v=leg_plate_vertices+i;
+        float x=v->p[0],z=v->p[2],height=v->p[1];
+        float polish=fmaxf(v->n[1],0.0f);
+        float grain=sinf(1.63f*x+1.79f*z+height);
+        float gain,rough;
+        if(v->mat){
+            gain=(x<-14.0f && z>15.0f ? 2.5f : 0.43f)+0.11f*grain;
+            rough=0.78f+0.06f*grain;
+        }else{
+            float gap=x*0.682f+z*0.731f;
+            float shade=height<11.0f ? 1.0f-0.65f*expf(-gap*gap/80.0f) : 1.0f;
+            gain=shade*(0.41f+1.10f*polish+0.12f*grain);
+            rough=0.58f-0.22f*polish+0.055f*grain;
+        }
+        surfaces[i].roughness=mesh.vertices[i].roughness=rough;
+        for(int c=0;c<3;c++)surfaces[i].baseColor[c]*=gain;
+    }
+    return &asset;
 }
 
 /* ReDMCSB DUNGEON.C G0237:160. The folded G523 Silk Shirt has
@@ -248,10 +353,10 @@ const DM1ModernItemImport *dm1_modern_elven_garment_import(void)
 {
     /* G506 uses green indices 6/7, dark binding, yellow thread and red studs. */
     static const DM1ModernCreatureMaterial finishes[]={
-        {{0.006f,0.31f,0.005f},0.88f,0.0f,{0}},
-        {{0.046f,0.035f,0.019f},0.89f,0.0f,{0}},
-        {{0.95f,0.73f,0.009f},0.68f,0.0f,{0}},
-        {{0.58f,0.009f,0.003f},0.40f,0.15f,{0}}
+        {{0.002f,0.36f,0.002f},0.88f,0.0f,{0}},
+        {{0.066f,0.066f,0.066f},0.89f,0.0f,{0}},
+        {{1.0f,0.94f,0.002f},0.68f,0.0f,{0}},
+        {{0.91f,0.004f,0.002f},0.40f,0.15f,{0}}
     };
     static DM1ModernCreatureMesh mesh;
     static DM1ModernCreatureSurface surfaces[COUNT(elven_garment_vertices)];
@@ -259,14 +364,39 @@ const DM1ModernItemImport *dm1_modern_elven_garment_import(void)
     if(asset.rest)return &asset;
     if(!build_item(elven_garment_vertices,COUNT(elven_garment_vertices),
         elven_garment_indices,COUNT(elven_garment_indices),finishes,COUNT(finishes),
-        -0.083043f,-1.5f,6.784453f,&mesh,surfaces,&asset))return NULL;
+        -0.365000f,-0.045968f,8.093309f,&mesh,surfaces,&asset))return NULL;
+    bias_weave(&mesh,surfaces);
     for(unsigned i=0;i<mesh.vertexCount;i++){
         DM1ModernCreatureVertex *v=mesh.vertices+i;
-        surfaces[i].u=v->u=0.5f+v->x/64.0f;
-        surfaces[i].v=v->v=0.5f+v->z/25.0f;
-        if(!v->material)surfaces[i].baseColor[1]+=0.12f*(v->y-0.8f);
+        DM1ModernCreatureSurface *s=surfaces+i;
+        if(!v->material){
+            /* The two PC34 greens follow the gathers. Keep the low
+             * return in shade and catch light on raised threads. */
+            float ridge=0.5f+0.5f*sinf(0.58f*v->x+0.31f*v->z+v->y);
+            float thread=0.5f+0.5f*cosf(1.47f*v->x-2.2f*v->y+1.57f*v->z);
+            s->baseColor[1]=0.19f+0.145f*v->y+0.28f*ridge+0.13f*thread;
+            s->roughness=v->roughness=0.97f-0.12f*ridge-0.10f*thread;
+        }else if(v->material==1 && (v->x<-7.0f || (v->x<-3.0f && v->z<-6.0f))){
+            /* G506 index 3 on the turned left edge is brown. */
+            s->baseColor[0]=0.16f;s->baseColor[1]=0.02f;s->baseColor[2]=0;
+        }
     }
     return &asset;
+}
+
+/* G518 has a bright diagonal fold between a darker gathered waist
+ * and a shaded cuff. Vary the finish in rest space to keep lighting
+ * consistent at the box-projected UV seams and through reflection. */
+static void finish_leg_mail(DM1ModernCreatureSurface *s,
+                            const DM1ModernCreatureVertex *v)
+{
+    float ridge=(v->x+0.38f*v->z+6.0f)/11.0f;
+    float sheen=expf(-ridge*ridge);
+    float exposed=fminf(1.0f,v->y*0.52f+0.18f);
+    float gain=(0.44f+0.81f*sheen)*exposed;
+    if(v->material)gain=v->z>10.0f?0.31f:0.87f;
+    for(int k=0;k<3;k++)s->baseColor[k]*=gain;
+    s->roughness+=0.18f*(1.0f-sheen)+0.08f*(1.0f-exposed);
 }
 
 const DM1ModernItemImport *dm1_modern_floor_mail_import(unsigned subtype)
@@ -296,16 +426,17 @@ const DM1ModernItemImport *dm1_modern_floor_mail_import(unsigned subtype)
                 COUNT(hosen_indices),finishes[0],2,0.210753f,-1.067795f,6.4f,
                 mesh,surfaces,base))return NULL;
         }else if(!build_item(leg_mail_vertices,COUNT(leg_mail_vertices),leg_mail_indices,
-            COUNT(leg_mail_indices),finishes[0],2,-0.238130f,-1.586230f,7.8f,
+            COUNT(leg_mail_indices),finishes[0],2,-0.150000f,-0.647000f,9.662140f,
             mesh,surfaces,base))return NULL;
         for(unsigned i=0;i<mesh->vertexCount;i++){
             DM1ModernCreatureVertex *v=mesh->vertices+i;
             /* Like the Aketon, choose the broadest projection per face
              * so the rings stay round on the sides of each fold. */
             unsigned axis=foot?hosen_axis[i]:leg_mail_axis[i];
-            float height=(v->y/1.8f-0.5f)*21.0f*DM1_MODERN_LOWER_MAIL_HEIGHT_RATIO;
+            float height=(v->y/1.8f-0.5f)*21.0f*dm1_modern_lower_mail_height(subtype);
             surfaces[i].u=v->u=0.5f+(axis==0?v->z:v->x)/60.0f;
             surfaces[i].v=v->v=0.5f+(axis==1?v->z:height)/24.0f;
+            if(!foot)finish_leg_mail(surfaces+i,v);
         }
     }
     if(variant!=1u)return base;
@@ -316,6 +447,7 @@ const DM1ModernItemImport *dm1_modern_floor_mail_import(unsigned subtype)
         *s=surfaces[i];
         s->roughness=m->roughness;s->metallic=m->metallic;
         memcpy(s->baseColor,m->baseColor,sizeof(s->baseColor));
+        finish_leg_mail(s,mesh->vertices+i);
     }
     DM1ModernItemImport mithral=*base;
     mithral.surfaces=legSurfaces[1];

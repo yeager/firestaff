@@ -105,18 +105,34 @@ int main(void)
  }
  if(slots!=15)return 3;
  const DM1ModernItemImport *blue=dm1_modern_floor_item_import_checked(THING_TYPE_JUNK,42);
- if(!blue||blue==a||blue->materialCount!=3||dm1_modern_item_import_checked(THING_TYPE_JUNK,42)||
+ if(!blue||blue==a||blue->materialCount!=4||dm1_modern_item_import_checked(THING_TYPE_JUNK,42)||
     blue->materials[0].baseColor[2]<=blue->materials[0].baseColor[1]||
     blue->materials[2].baseColor[0]<0.8f)return 11;
- slots=0;
- for(unsigned i=0;i<blue->rest->vertexCount;i++){
-  const DM1ModernCreatureVertex *v=blue->rest->vertices+i;
-  if(fabsf(v->nx*v->nx+v->ny*v->ny+v->nz*v->nz-1)>0.001f||
-     v->y<0||v->y>1.8001f)return 12;
-  if(v->material==2&&v->z<0.7f)return 13;
-  slots|=1u<<v->material;
+ const DM1ModernItemImport *green=dm1_modern_floor_item_import_checked(THING_TYPE_JUNK,43);
+ Dm1ModernPrimitive inventory={0};
+ inventory.sourceItemType=THING_TYPE_JUNK;inventory.sourceItemSubtype=43;
+ inventory.sourceItemDisplayTilt=1;
+ if(!green||green==a||green==blue||green->materialCount!=4||
+    dm1_modern_item_pose(&inventory)!=a||green->materials[0].baseColor[1]<0.8f||
+    green->materials[2].baseColor[0]<0.8f||green->materials[2].baseColor[2]>0.1f||
+    blue->materials[2].baseColor[2]<0.8f)return 15;
+ for(int k=0;k<2;k++){
+  const DM1ModernItemImport *box=k?blue:green;
+  unsigned crest=0,side=0;
+  slots=0;
+  for(unsigned i=0;i<box->rest->vertexCount;i++){
+   const DM1ModernCreatureVertex *v=box->rest->vertices+i;
+   const float *rgb=box->surfaces[i].baseColor;
+   if(fabsf(v->nx*v->nx+v->ny*v->ny+v->nz*v->nz-1)>0.001f||
+      v->y<0||v->y>1.8001f)return 12;
+   /* Undo the 20 degree turn to test both clasps in case space. */
+   if(v->material==2&&(0.9396926f*v->z-0.3420201f*v->x<0.7f||v->y>1.56f))return 13;
+   if(v->material==3&&v->y>1.74f)crest++;
+   if(!v->material && (k?rgb[2]>0.5f&&rgb[1]<0.1f:rgb[1]<0.3f))side++;
+   slots|=1u<<v->material;
+  }
+  if(slots!=15||!crest||!side)return 14;
  }
- if(slots!=7)return 14;
 #ifdef DM1_BOX_RENDER_GL
  SDL_Window *window;SDL_GLContext context;
  if(!SDL_Init(SDL_INIT_VIDEO)){

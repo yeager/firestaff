@@ -3,11 +3,12 @@
  *
  * Source-locked to ReDMCSB:
  *
- *   DUNGEON.C:683   G0243_as_Graphic559_CreatureInfo[10] (PC 3.4 / I34E)
+ *   DUNGEON.C:694   G0243_as_Graphic559_CreatureInfo[10] (PC 3.4 / I34E)
  *                    { AspectIndex=10, AttackSoundOrdinal=13,
- *                      GraphicInfo=0x1480, MovementTicks=17, AttackTicks=12,
+ *                      Attributes=0x1480, GraphicInfo=0x11B8,
+ *                      MovementTicks=17, AttackTicks=12,
  *                      Defense=25, BaseHealth=33, Attack=20, ... }
- *   DUNGEON.C:439   Same row for the original (PC 3.4 pre-1.2EN) variant.
+ *   DUNGEON.C:461   Earlier table has AttackSoundOrdinal=2.
  *   DUNVIEW.C:1656  G0219_as_Graphic558_CreatureAspects[10]
  *                    { firstNativeRelativeIndex=29, firstDerivedBitmapIndex=0 }
  *                    (STARTUP2.C:865-897 computes firstDerivedBitmapIndex at

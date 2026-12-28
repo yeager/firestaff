@@ -63,9 +63,9 @@ accent_crest = upper(load("@accent_crest.obj"))
 # The right leg leads the strike. Flex the thigh and shin toward the
 # same knee while keeping the foot braced and the rear heel lifted.
 def hip(k,d) = k | scale(1.161-0.132*profile,1.15,1.44) | move(-0.145*d,0.153*d+0.094*profile*d,0)
-def thigh(k,d) = sway(hip(k,d) | rot(-(8+11*d)*hit+3*d*rear,-4*d*hit,0,origin=(0.583*d,-0.092*d,2.29)))
-def shin(k,d) = sway(hip(k,d) | rot((14+2*d)*hit,-5*d*hit,0,origin=(0.81*d,-0.13*d,0.358)) | move(0.104*d*hit,0.109*hit-0.204*d*hit+0.16*d*rear-0.049*d*profile,0.026*(1-d)*hit+0.153*rear*max(0,-d)))
-def foot(k,d) = sway(hip(k,d) | rot(0,0,d*(34+6*hit-32*profile),origin=(0.882*d,-0.121*d,0)) | move(0.105*d*hit,0.109*hit-0.204*d*hit+0.222*d*rear-0.021*d*profile,0.064*(1-d)*hit+0.288*rear*max(0,-d)))
+def thigh(k,d) = sway(hip(k,d) | rot(-(8+11*d)*hit+3*d*rear,5*d*hit,0,origin=(0.583*d,-0.092*d,2.29)))
+def shin(k,d) = sway(hip(k,d) | rot((14+2*d)*hit,-5*d*hit,0,origin=(0.81*d,-0.13*d,0.358)) | move((-0.15*d-0.047)*hit,0.109*hit-0.204*d*hit+0.16*d*rear-0.049*d*profile,0.026*(1-d)*hit+0.153*rear*max(0,-d)))
+def foot(k,d) = sway(hip(k,d) | rot(0,0,d*(34-12*hit-32*profile),origin=(0.882*d,-0.121*d,0)) | move((-0.15*d-0.047)*hit,0.109*hit-0.204*d*hit+0.222*d*rear-0.021*d*profile,0.064*(1-d)*hit+0.288*rear*max(0,-d)))
 body_left_thigh = thigh(load("@body_left_thigh.obj"),-1)
 body_right_thigh = thigh(load("@body_right_thigh.obj"),1)
 body_left_shin = shin(load("@body_left_shin.obj"),-1)
@@ -109,9 +109,9 @@ dark_cut = face(tube([(0.239,-0.906,3.87),(0.204,-0.891,3.937),
 
 # Lower both clasped hands over the waist in profile. The club,
 # hand and stone haft share the same pivot as the attack swings out.
-body_left_arm = upper(load("@body_left_arm.obj") | move(1.65,0.12,-2.28) | rot(0,0,104.53) | rot(0,-13.6,0) | scale(1.761,0.942,0.909) | rot(0,-18+26*hit+34*profile,0) | rot(0,0,-40-3*hit+8*profile) | move(-1.65,-0.12,2.28))
-body_right_arm = upper(load("@body_right_arm.obj") | move(-1.66,0.31,-2.28) | rot(0,0,84.6) | rot(0,-38,0) | scale(1.803+0.078*hit,0.935,0.943) | rot(0,-18+26*hit+34*profile,0) | rot(0,0,-141-hit-8*profile) | move(1.66,-0.31,2.28))
-def grip(k) = upper(k | scale(0.872,0.872,0.872+0.087*profile) | rot(0,-26+49*hit+54*profile,0) | rot(26+49*hit-13*profile,0,0) | move(-0.233-0.106*hit,-1.354-0.184*hit+0.126*profile,2.83-0.566*hit-1.031*profile))
+body_left_arm = upper(load("@body_left_arm.obj") | move(1.65,0.12,-2.28) | rot(0,0,104.53) | rot(0,-13.6,0) | scale(1.761,0.942,0.909) | rot(0,-18+21*hit+34*profile,0) | rot(0,0,-40-3*hit+8*profile) | move(-1.65,-0.12,2.28))
+body_right_arm = upper(load("@body_right_arm.obj") | move(-1.66,0.31,-2.28) | rot(0,0,84.6) | rot(0,-38,0) | scale(1.803+0.078*hit,0.935,0.943) | rot(0,-18+21*hit+34*profile,0) | rot(0,0,-141-hit-8*profile) | move(1.66,-0.31,2.28))
+def grip(k) = upper(k | scale(0.872,0.872,0.872+0.087*profile) | rot(0,-26+44*hit+54*profile,0) | rot(26+44*hit-13*profile,0,0) | move(-0.233-0.106*hit,-1.354-0.184*hit+0.126*profile,2.83-0.446*hit-1.031*profile))
 body_left_fist = grip(load("@body_left_fist.obj") | move(1.93,1.20,-2.01))
 
 # G609 and G610 show an uneven stone swell on a tapered shaft.
@@ -130,7 +130,7 @@ accent_club = weapon(loft([rock(-0.581,0.102),rock(-0.491,0.151),
     rock(1.433,0.463),rock(1.556,0.477),rock(1.686,0.456),
     rock(1.765,0.411),rock(1.879,0.272),rock(1.954,0.123),
     [(0,0,1.992)]]))
-body_right_fist = upper(load("@body_right_fist.obj") | move(-1.74,1.15,-1.62) | scale(0.842,0.86,0.872) | rot(0,20*hit,0) | move(0.235-0.055*hit,-1.439-0.031*hit+0.119*profile,2.838-0.791*hit-1.018*profile))
+body_right_fist = upper(load("@body_right_fist.obj") | move(-1.74,1.15,-1.62) | scale(0.842,0.86,0.872) | rot(0,20*hit,0) | move(0.235-0.055*hit,-1.439-0.031*hit+0.119*profile,2.838-0.659*hit-1.018*profile))
 
 # Raised knuckles lie over the stone palm. Keep these small chips
 # in the same local coordinates as the left fingers.

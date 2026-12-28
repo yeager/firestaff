@@ -30,13 +30,14 @@ static int projected_footprint(void)
  camera.x=camera.previousX=5.5f;camera.z=camera.previousZ=6.5f;
  camera.fieldOfViewRadians=1.1f;
  r.graphicsId=571;r.assetWidth=32;r.assetHeight=15;
- r.destinationX=96;r.destinationY=132;
+ r.destinationX=96;r.destinationY=132;r.destinationW=32;r.destinationH=15;
  float focal=W/(2.0f*tanf(camera.fieldOfViewRadians*0.5f));
  float floorDepth=0.5f*focal/77.0f;
  if(!dm1_modern_source_creature_from_pc34_rect(&camera,floorDepth,
        96,132,32,15,0,&texture,&p))return 0;
  p.kind=DM1_MODERN_ITEM;p.materialId=13;
- dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,45,0);
+ /* Zero yaw looks east. */
+ dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,45,1);
  dm1_modern_scene_init(&scene);
  if(!dm1_modern_scene_add_primitive(&scene,&p)||
     !dm1_modern_scene_render(&scene,&camera,&frame))return 0;
@@ -49,8 +50,8 @@ static int projected_footprint(void)
   int x=i%W,y=i/W;
   if(x<l)l=x;if(x>right)right=x;if(y<top)top=y;if(y>b)b=y;
  }
- return l>=188&&l<=199&&right>=248&&right<=259&&
-        top>=193&&top<=214&&b>=211&&b<=233;
+ return l>=189&&l<=193&&right>=252&&right<=256&&
+        top>=196&&top<=200&&b>=219&&b<=223;
 }
 
 static unsigned render(int mirror,int clipped,int tilt)
@@ -68,6 +69,10 @@ static unsigned render(int mirror,int clipped,int tilt)
  r.destinationX=0;r.destinationY=33;
  dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,45,1);
  p.sourceItemDisplayTilt=(uint8_t)tilt;
+ if(tilt){
+  p.width=0.8f;p.height=p.width*1.06151f/13.3f;
+  p.y=p.previousY=-0.35f;
+ }
  memset(visibility,255,sizeof(visibility));memset(other,255,sizeof(other));
  if(clipped)dm1_modern_source_occlude(visibility,10,11,112,33,112,136,other);
  p.sourceVisibility=(Dm1ModernTexture){visibility,224,136,224*4};
@@ -103,6 +108,17 @@ int main(void)
   slots|=1u<<v->material;
  }
  if(slots!=7)return 3;
+ const DM1ModernItemImport *floorRope=dm1_modern_floor_item_import_checked(THING_TYPE_JUNK,45);
+ if(!floorRope||floorRope==a||floorRope->materialCount!=3||
+    !dm1_modern_item_import_valid(floorRope))return 7;
+ unsigned grounded=0;
+ for(unsigned i=0;i<floorRope->rest->vertexCount;i++){
+  const DM1ModernCreatureVertex *v=&floorRope->rest->vertices[i];
+  if(v->y<0||v->y>1.8001f||v->roughness<0.76f||v->roughness>0.96f||
+     fabsf(v->nx*v->nx+v->ny*v->ny+v->nz*v->nz-1)>0.001f)return 8;
+  if(v->y<0.0001f)grounded|=1u<<v->material;
+ }
+ if(grounded!=7)return 8;
 #ifdef DM1_ROPE_RENDER_GL
  SDL_Window *window;SDL_GLContext context;
  if(!SDL_Init(SDL_INIT_VIDEO)){

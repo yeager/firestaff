@@ -311,6 +311,35 @@ red surface, a dark meniscus and a metallic grey stopper. It does not provide
 physical transmission or refraction. The regular live Thing, graphic, draw
 order and occlusion checks still own admission. Projectile presentation retains its existing path.
 
+## Corbamite
+
+ReDMCSB DUNGEON.C G0237:255,259 and DUNVIEW.C G0209:1497 select
+the same 16×15 G573 image for Corbamite and Zokathra. OBJECT.C
+F0033:147–213 gives them different icons. Corbamite uses the red
+crystal in icon 138. Zokathra keeps its yellow and white icon 197.
+
+The editable Bob scene adapts the CSB Corbum model from 8dd5988bc7.
+Its broad face follows G573. The red, yellow and brown facets and
+the nine cyan sparks follow PC34 palette entries 8, 11, 5 and 4.
+The thickness, glow, face colors and the use of this same shape
+for the held stone are inferred. Icon 138 has a different spark layout.
+
+```sh
+python3 tools/bob/export_dm1_corbamite.py --work-dir build-corbamite \
+  --output src/engine/dm1_modern_corbamite_mesh.inc
+bob inspect build-corbamite/corbamite.obj
+```
+
+Bob 1.3.1 verified closed geometry. The export has 720 triangles and
+1,728 positions including the split facet normals. The controlled PC34
+test recruits Tiggy and places the party on map 8 at (2,1,E).
+The original Thing 0x284f lies at (3,1). CPU and OpenGL each drew
+one mesh at (71,133) in the 13×13 source rectangle. At 1280×800
+the color check counted 568 red, 380 yellow and 94 cyan samples.
+F0373 picked up the stone. The F0702 pointer and backpack checks
+used the original 16×15 visible bounds, preserving the indexed frame.
+The icon renderer uses the same CPU cache on both presentation paths.
+
 ## Champion inventory
 
 In Modern mode the English PC 3.4 inventory can display the reviewed

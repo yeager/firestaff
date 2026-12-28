@@ -23,37 +23,32 @@
 int dm1_modern_creature_focus(const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,float *distance,int *verifiedEye)
 {
- const Dm1ModernPrimitive *target=NULL;
- float nearest=64.0f,fx,fz,half;
+ const Dm1ModernPrimitive *target;
+ float nearest,fx,fz;
  if(distance)*distance=0.0f;
  if(verifiedEye)*verifiedEye=0;
- if(!scene||!camera||!distance||!isfinite(camera->yawRadians)||
-    !isfinite(camera->fieldOfViewRadians)||camera->fieldOfViewRadians<=0.1f||
-    camera->fieldOfViewRadians>=3.0f||scene->primitiveCount<0||
-    scene->primitiveCount>DM1_MODERN_PRIMITIVE_CAPACITY)return 0;
- fx=cosf(camera->yawRadians);fz=sinf(camera->yawRadians);
- half=tanf(camera->fieldOfViewRadians*0.5f);
- for(int i=0;i<scene->primitiveCount;i++){
-  const Dm1ModernPrimitive *p=&scene->primitives[i];
-  float x=p->x-camera->x,z=p->z-camera->z;
-  float forward=x*fx+z*fz,side=-x*fz+z*fx;
-  if(p->kind!=DM1_MODERN_CREATURE||forward<=0.1f||forward>=nearest||
-     fabsf(side)>forward*half+p->width*0.5f||
-     fabsf(p->y)>forward*half*(136.0f/224.0f)+p->height*0.5f)continue;
-  target=p;nearest=forward;
- }
+ if(!distance)return 0;
+ target=dm1_modern_dof_target(scene,camera,&nearest);
  if(!target)return 0;
+ fx=cosf(camera->yawRadians);fz=sinf(camera->yawRadians);
  *distance=nearest;
- /* G639–642 have an identified pair of compound eyes in the Bob mesh.
-  * For other types the source center is the conservative focus fallback. */
- if(target->sourceCreatureType==17&&target->sourceCreatureMesh){
+ /* Only explicitly modelled eye vertices define an eye plane. */
+ /* Eyes on a rear view are hidden by the head. Use the source center
+  * when the camera is behind the posed creature. */
+ static const float facingX[4]={0,1,0,-1},facingZ[4]={-1,0,1,0};
+ unsigned facing=target->sourceCreatureFacing&3u;
+ float toX=camera->x-target->x,toZ=camera->z-target->z;
+ float front=toX*facingX[facing]+toZ*facingZ[facing];
+ if(target->sourceCreatureMesh&&dm1_modern_has_creature_eyes(target->sourceCreatureType)&&
+    front>=-0.15f*sqrtf(toX*toX+toZ*toZ)){
   const DM1ModernCreatureMesh *mesh=dm1_creature_draw_mesh(target,
        target->creaturePhase,target->creatureAttack);
   if(mesh){
    float scale=dm1_creature_pose_horizontal_scale(mesh,target->width,
                               target->height,target->sourceCreatureType);
    float sum=0.0f;unsigned count=0;
-   for(unsigned i=0;i<mesh->vertexCount;i++)if(dm1_modern_wasp_eye(17,i)){
+   for(unsigned i=0;i<mesh->vertexCount;i++)
+    if(dm1_modern_creature_eye(target->sourceCreatureType,i)){
     float pos[3],normal[3];
     dm1_creature_transform(target,&mesh->vertices[i],scale,pos,normal);
     sum+=(pos[0]-camera->x)*fx+(pos[2]-camera->z)*fz;count++;
@@ -941,37 +936,48 @@ int dm1_modern_source_creature_from_pc34_rect(
 
 void dm1_modern_fit_materializer(Dm1ModernPrimitive *p,int partyFacing,
  int depthIndex,int graphicsId,int mirrored,int width,int height){
- /* ReDMCSB DUNVIEW.C G0219:1646 and F0115:5321-5344. G648
-  * and G649 progressively lose the coils. Keep the full source
-  * rectangle for visibility and ownership in both dissolving views. */
+ /* ReDMCSB DUNVIEW.C G0219:1681 and F0115:5321-5344,5560-5606.
+  * Side and back take precedence over attack. Shrinking changes the
+  * bounds of the surviving core, so fit each PC34 owner mask separately.
+  * Keep the full source rectangle for visibility and ownership. */
+ static const struct {int side,back,w,h,x,y,coreW,coreH;} views[]={
+  {648,649,64,84,24,3,15,13},
+  {889,891,42,55,16,2,10,9},
+  {888,890,28,36,12,1,5,5}
+ };
  if(!p||p->kind!=DM1_MODERN_CREATURE||!p->sourceCreatureMesh||
     p->sourceCreatureType!=19||partyFacing<0||partyFacing>3||
-    depthIndex!=0||width!=64||height!=84||p->sourceMaterializerForm)return;
- if(graphicsId==648 && p->sourceCreatureFacing==((partyFacing+(mirrored?1:3))&3)){
+    depthIndex<0||depthIndex>2||width!=views[depthIndex].w||
+    height!=views[depthIndex].h||p->sourceMaterializerForm)return;
+ if(graphicsId==views[depthIndex].side && p->sourceCreatureFacing==((partyFacing+(mirrored?3:1))&3)){
   p->sourceMaterializerForm=DM1_MATERIALIZER_SPARKS;
   return;
  }
- /* G649 has 58 opaque samples in x=24..38, y=3..15. */
- if(p->sourceCreatureFacing!=partyFacing||graphicsId!=649||mirrored)return;
+ if(p->sourceCreatureFacing!=partyFacing||graphicsId!=views[depthIndex].back||mirrored)return;
  static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
- p->previousX=p->x-=rightX[partyFacing]*p->width*(0.5f/64.0f);
- p->previousZ=p->z-=rightZ[partyFacing]*p->width*(0.5f/64.0f);
- p->previousY=p->y+=p->height*(32.5f/84.0f);
- p->width*=15.0f/64.0f;
- p->height*=13.0f/84.0f;
+ int w=views[depthIndex].coreW,h=views[depthIndex].coreH;
+ float shift=p->width*((views[depthIndex].x+0.5f*(w-width))/width);
+ p->previousX=p->x+=rightX[partyFacing]*shift;
+ p->previousZ=p->z+=rightZ[partyFacing]*shift;
+ p->previousY=p->y+=p->height*((0.5f*(height-h)-views[depthIndex].y)/height);
+ p->width*=(float)w/width;
+ p->height*=(float)h/height;
  p->sourceMaterializerForm=DM1_MATERIALIZER_CORE;
 }
 
 void dm1_modern_fit_water_elemental(Dm1ModernPrimitive *p,float sourceDepth){
- /* ReDMCSB DUNVIEW.C G0219:1647. G651 occupies columns 10..104
-  * and G652 occupies 16..100, both in 112 columns. The near rim
-  * projects at depth minus radius. Lift it to the bitmap baseline
-  * while leaving the crest at the original top of the rectangle. */
+ /* ReDMCSB DUNVIEW.C G0219:1687 (I34E), F0115:5321-5344.
+  * G651 occupies columns 10..104 and G652 occupies 16..100.
+  * The resting fan is shallower than it is wide. At D1 its
+  * visible front lip projects like a point 42% of the radius
+  * towards the viewer. The rising column has a round base.
+  * Keep the top droplet fixed when lifting the near edge. */
  if(!p||!p->sourceCreatureMesh||p->sourceCreatureType!=20||
     !isfinite(sourceDepth)||sourceDepth<=0.0f)return;
- float span=p->height>0.5f*p->width?85.0f:95.0f;
- float width=p->width*(span/112.0f);
- float lift=(0.5f*p->height-p->y)*(0.5f*width/sourceDepth);
+ int strike=p->height>0.5f*p->width;
+ float width=p->width*((strike?85.0f:95.0f)/112.0f);
+ float rimDepth=0.5f*width*(strike?1.0f:0.42f);
+ float lift=(0.5f*p->height-p->y)*(rimDepth/sourceDepth);
  if(lift<0.0f||lift>=p->height)return;
  p->width=width;
  p->height-=lift;

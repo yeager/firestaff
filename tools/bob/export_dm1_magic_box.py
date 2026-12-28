@@ -11,21 +11,24 @@ def main():
     parser.add_argument("--work-dir", required=True, type=pathlib.Path)
     parser.add_argument("--output", required=True, type=pathlib.Path)
     parser.add_argument("--bob", default="bob")
-    parser.add_argument("--blue-clasp", action="store_true",
-                        help="Export only the G578 silver clasp for the shared box")
+    parser.add_argument("--floor", action="store_true",
+                        help="Export both C2500 clasps and the shared floor case")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
-    name = "blue_clasp" if args.blue_clasp else "box"
+    name = "floor_box" if args.floor else "box"
     obj = args.work_dir / (name + ".obj")
     source = pathlib.Path(__file__).with_name(
-        "dm1_blue_box_clasp.pipe" if args.blue_clasp else "dm1_magic_box.pipe")
+        "dm1_floor_box.pipe" if args.floor else "dm1_magic_box.pipe")
     names = {"enamel": 0, "metal": 1, "setting": 2, "gem": 3}
-    if args.blue_clasp:
-        names = {"clasp": 2}
-    export(args, obj, source, name, names, "BoxPoint", __file__)
+    if args.floor:
+        names = {"casebody": 0, "lid": 0, "joint": 1, "fittings": 1,
+                 "green": 2, "blue": 3, "handle": 4}
+    export(args, obj, source, name, names, "BoxPoint", __file__,
+           flat_material=None if args.floor else 3)
 
 
-def export(args, obj, source, name, names, point_type, generator, box_map=False):
+def export(args, obj, source, name, names, point_type, generator, box_map=False,
+           flat_material=3):
     """Export a Bob scene with one material per named object."""
     subprocess.run([args.bob, "eval", "-q", "--scene", "--strict",
                     "--out", str(obj), str(source)], check=True)
@@ -54,7 +57,7 @@ def export(args, obj, source, name, names, point_type, generator, box_map=False)
     for face_index, triangle in enumerate(triangles):
         face = []
         for i in triangle:
-            key = (i, face_index if materials[i] == 3 else -1)
+            key = (i, face_index if materials[i] == flat_material else -1)
             if key not in lookup:
                 lookup[key] = len(points)
                 points.append(vertices[i])

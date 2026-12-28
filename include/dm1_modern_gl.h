@@ -71,7 +71,14 @@ int dm1_modern_gl_present_bloom_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
                                  float motionBlurStrength,float contactAoStrength,
                                  int gaussianBloom);
 /* Optional depth-aware far-field lens blur. Zero aperture preserves the
- * existing presenter. Distances use the scene's camera-forward units. */
+ * existing presenter. Distances use the scene's camera-forward units.
+ * The dual variant returns SDR success. Check output->valid independently
+ * before consuming the optional bottom-up linear FP16 attachment. */
+int dm1_modern_gl_present_dof_dual(Dm1ModernGl *backend,uint8_t *rgba8,
+                                 int strideBytes,float exposure,
+                                 float bloomStrength,float bloomThreshold,
+                                 float motionBlurStrength,float contactAoStrength,
+                                 int gaussianBloom,float focusDistance,float aperture, Dm1ModernHdrPlane *output);
 int dm1_modern_gl_present_dof_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
                                  int strideBytes,float exposure,
                                  float bloomStrength,float bloomThreshold,

@@ -1546,7 +1546,7 @@ int main(int argc, char** argv) {
     dm1_modern_backend_register_materials(render_dm1_modern_gl,&dm1ModernGlAdapter);
     dm1_modern_backend_register_present_only(render_dm1_modern_gl,&dm1ModernGlAdapter);
     dm1_modern_backend_register_present(present_dm1_modern_gl,&dm1ModernGlAdapter);
-    dm1_modern_backend_register_lateral(dm1_modern_gl_adapter_lateral,&dm1LateralGlAdapter);
+    dm1_modern_backend_register_lateral(dm1_modern_gl_adapter_lateral_hdr,&dm1LateralGlAdapter);
 #endif
     int rc = M11_PhaseA_Run(&opts);
 #ifdef FIRESTAFF_DM1_MODERN_GL_AVAILABLE

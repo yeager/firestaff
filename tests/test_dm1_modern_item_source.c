@@ -89,6 +89,40 @@ int main(void)
   }
   things.junks=NULL;things.junkCount=0;things.rawThingData[THING_TYPE_JUNK]=NULL;
  }
+ /* G573 is shared by the stone and spell. Only icon 138 depicts
+  * the same red crystal. Icon 197 is a yellow-white burst. */
+ {
+  struct DungeonJunk_Compat junk[1]={{0}};
+  unsigned char raw[4]={0};
+  unsigned short thing=(unsigned short)(THING_TYPE_JUNK<<10);
+  const DM1ModernItemImport *stone=dm1_modern_item_import_checked(THING_TYPE_JUNK,47);
+  if(!stone||stone->materialCount!=4||dm1_modern_item_import_checked(THING_TYPE_JUNK,51))return 1;
+  things.loaded=1;things.junks=junk;things.junkCount=1;
+  things.thingCounts[THING_TYPE_JUNK]=1;
+  things.rawThingData[THING_TYPE_JUNK]=raw;
+  for(unsigned v=47;v<=51;v+=4){
+   junk[0].type=raw[2]=(unsigned char)v;
+   if(dm1_item_sprite_index(THING_TYPE_JUNK,v)!=573||
+      dm1_v1_dungeon_get_object_icon_index_pc34(&things,thing,0)!=(v==47?138:197)||
+      !dm1_modern_item_identity(&things,thing,573,&type,&sub)||
+      type!=THING_TYPE_JUNK||sub!=v||dm1_modern_floor_item_import_checked(type,sub)!=stone||
+      dm1_modern_item_identity(&things,thing,574,&type,&sub))return 1;
+   raw[2]=(unsigned char)(v==47?51:47);
+   if(dm1_modern_item_identity(&things,thing,573,&type,&sub))return 1;
+   M11_Dm1FloorItemHostPresentationReceipt r={0};
+   Dm1ModernPrimitive p={0};
+   r.sourceZone=2500;r.graphicsId=573;r.assetWidth=16;r.assetHeight=15;r.sourceMirrored=1;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,v,1);
+   if(!p.sourceItemMesh||!p.sourceItemMirror||dm1_modern_item_pose(&p)!=stone)return 1;
+   r.assetHeight=14;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,v,1);
+   if(p.sourceItemMesh)return 1;
+   r.assetHeight=15;r.sourceZone=2548;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,v,1);
+   if(p.sourceItemMesh)return 1;
+  }
+  things.junks=NULL;things.junkCount=0;things.rawThingData[THING_TYPE_JUNK]=NULL;
+ }
  /* G575 is the boulder, C25 and icon 128. Reject a stale raw Thing
   * before using the shared rock mesh. */
  {
@@ -417,6 +451,13 @@ int main(void)
    if(!p.sourceItemMesh||p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3)||
       dm1_modern_item_pose(&p)!=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,v)||
       fabsf(p.y-0.5f*p.height+7.0f)>0.001f||p.previousY!=p.y)return 1;
+   /* Only the leggings get the deeper fold. Both mirrors keep
+    * the source floor anchor and the stockings retain their fit. */
+   if(v==33||v==35||v==37){
+    float width=v==37?39.0f:39.0f*1.104f;
+    float height=v==37?14.0f*0.64f:14.0f*1.02f;
+    if(fabsf(p.width-width)>0.001f||fabsf(p.height-height)>0.001f)return 1;
+   }
    if(n<2)continue;
    r.sourceZoneRow=7;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
@@ -449,10 +490,17 @@ int main(void)
     M11_Dm1FloorItemHostPresentationReceipt r={0};
     Dm1ModernPrimitive p={0};
     r.graphicsId=506;r.assetWidth=64;r.assetHeight=16;r.sourceMirrored=mirror;
-    r.sourceZone=2500;r.sourceZoneRow=8;
+    r.sourceZone=2500;r.sourceZoneRow=8;r.destinationY=121;r.destinationH=10;
+    p.height=10;
     dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,1);
     if(!p.sourceItemMesh||p.sourceItemMirror!=mirror||p.sourceItemFacing!=3||
-       dm1_modern_item_pose(&p)!=base)return 1;
+       dm1_modern_item_pose(&p)!=base||p.y!=p.previousY||
+       fabsf(p.height-8.095238f)>0.001f||fabsf(p.y-0.639881f)>0.001f)return 1;
+    r.sourceZoneRow=11;r.destinationY=148;r.destinationH=16;
+    p.y=0;p.height=16;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,1);
+    if(!p.sourceItemMesh||p.sourceItemMirror!=mirror||dm1_modern_item_pose(&p)!=base||
+       p.y!=p.previousY||fabsf(p.height-9.60f)>0.001f||fabsf(p.y-2.15f)>0.001f)return 1;
     r.assetHeight=15;
     dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,1);
     if(p.sourceItemMesh)return 1;
@@ -915,7 +963,7 @@ int main(void)
   }
   if(variant){
    if(supports[0]<32||supports[1])return 1;
-  }else if(supports[0]<3||!supports[1])return 1;
+  }else if(supports[0]<4||supports[1]<3)return 1;
   for(int d=0;d<4;d++)for(int mirror=0;mirror<=1;mirror++){
    static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
    M11_Dm1FloorItemHostPresentationReceipt r={0};
@@ -924,11 +972,11 @@ int main(void)
    r.assetWidth=variant?17:16;r.assetHeight=variant?9:7;r.sourceMirrored=mirror;
    p.width=r.assetWidth;p.height=r.assetHeight;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,subtype,d);
-   float side=(mirror?1.0f:-1.0f)*(variant?0.5f:1.0f);
+   float side=(mirror?1.0f:-1.0f)*(variant?0.0f:1.4f);
    if(!p.sourceItemMesh||p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3)||
-      p.x!=side*rightX[d]||p.z!=side*rightZ[d]||p.y!=(variant?0.0f:-0.5f)||
+      p.x!=side*rightX[d]||p.z!=side*rightZ[d]||p.y!=(variant?0.42f:0.29f)||
       p.previousX!=p.x||p.previousY!=p.y||p.previousZ!=p.z||
-      fabsf(p.width-(variant?21.38f:13.32f))>0.02f||fabsf(p.height-(variant?3.17f:3.47f))>0.02f)return 1;
+      fabsf(p.width-(variant?31.55f:13.34f))>0.02f||fabsf(p.height-(variant?5.38f:4.90f))>0.02f)return 1;
    for(int bad=0;bad<6;bad++){
     M11_Dm1FloorItemHostPresentationReceipt invalid=r;
     if(bad==0)invalid.sourceZone=2548;
@@ -971,10 +1019,10 @@ int main(void)
    r.destinationX=89;r.destinationY=99;r.drawSequence=3;
    p.width=15;p.height=13;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,v,d);
-   float side=mirror?1.5f:-1.5f;
-   if(!p.sourceItemMesh||fabsf(p.width-13*1.34f)>0.0001f||fabsf(p.height-13*0.68f)>0.0001f||
+   float side=mirror?0.9f:-0.9f;
+   if(!p.sourceItemMesh||p.width!=15||fabsf(p.height-11.4f)>0.0001f||
       p.x!=side*rightX[d]||p.z!=side*rightZ[d]||
-      fabsf(p.y-0.5f*(13*0.68f-13))>0.0001f||
+      fabsf(p.y-0.35f)>0.0001f||
       p.previousX!=p.x||p.previousY!=p.y||p.previousZ!=p.z||
       p.sourceItemMirror!=mirror||p.sourceMaskX!=89||p.sourceMaskY!=99||
       p.creatureDrawSequence!=3||p.sourceItemFacing!=((d+2)&3))return 1;
@@ -1011,13 +1059,16 @@ int main(void)
   r.destinationX=89;r.destinationY=99;r.drawSequence=3;
   p.width=32;p.height=15;
   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,45,d);
-  if(p.width!=32||fabsf(p.height-32*1.06151f/13.3f)>0.0001f||
-     p.y!=0.5f*p.height||p.previousY!=p.y||p.sourceItemMirror!=mirror||
+  if(fabsf(p.width-41.114191f)>0.001f||fabsf(p.height-8.05f)>0.001f||
+     p.y!=0.50f||p.previousY!=p.y||p.sourceItemMirror!=mirror||
      p.sourceMaskX!=89||p.sourceMaskY!=99||p.creatureDrawSequence!=3||
-     p.sourceItemFacing!=((d+2)&3))return 1;
+     p.sourceItemFacing!=((d+2)&3)||p.sourceItemDisplayTilt||
+     dm1_modern_item_pose(&p)!=dm1_modern_floor_item_import_checked(THING_TYPE_JUNK,45))return 1;
+  p.sourceItemDisplayTilt=1;
+  if(dm1_modern_item_pose(&p)!=dm1_modern_item_import_checked(THING_TYPE_JUNK,45))return 1;
   p=(Dm1ModernPrimitive){0};p.width=32;p.height=15;r.assetWidth=31;
   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,45,d);
-  if(p.width!=32||p.height!=15||p.y!=0||p.sourceItemMirror)return 1;
+  if(p.sourceItemMesh||p.width!=32||p.height!=15||p.y!=0||p.sourceItemMirror)return 1;
  }
  /* The compass has a direction-dependent inventory icon and fixed G533. */
  {

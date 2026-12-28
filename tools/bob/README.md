@@ -21,13 +21,85 @@ result with the source in multiple views before authoring an animated model.
 Bob uses Z-up coordinates. Convert to Firestaff's Y-up convention before
 integrating any production mesh.
 
+## PC34 G562 and G578 magical boxes
+
+DUNGEON.C G0237:250–251 pairs junk rows 42 and 43 with icons 132 and
+133. DUNVIEW.C G0209:1486,1502 and F0115:4923–4933 select G578 and G562.
+Both 15 × 13 floor views show a raised handle and a dark lid joint.
+The two rightmost columns contain shadow. G46 confirms the white
+cross on the blue case and gold stem on the green one.
+
+The [floor assembly](dm1_floor_box.pipe) adapts the CSB Bob case from
+`tools/csb_models/magical_box.pipe` at revision `b0ac88eb0c`. DM1 adds
+two stepped handle sockets and rear hinge barrels. Both clasps occupy
+the same position for export. Hide one to inspect the other. The DM1
+import selects one clasp and turns the case 20 degrees before mirroring.
+The renderer applies the individual enamel and hardware finishes.
+The [green inventory box](dm1_magic_box.pipe) keeps its original crystal.
+
+```sh
+work=$(mktemp -d /dev/shm/dm1-box.XXXXXX)
+bob eval --strict --scene --json --out "$work/box.glb" tools/bob/dm1_floor_box.pipe
+python3 -B tools/bob/export_dm1_magic_box.py --floor --work-dir "$work" --output "$work/floor.inc"
+cmp "$work/floor.inc" src/engine/dm1_modern_floor_box_mesh.inc
+python3 -B tools/bob/export_dm1_magic_box.py --work-dir "$work" --output "$work/icon.inc"
+cmp "$work/icon.inc" src/engine/dm1_modern_box_mesh.inc
+```
+
+## PC34 G572 Rabbit Foot
+
+DUNGEON.C G0237:254 links junk subtype 46 to icon 137 and aspect 73.
+DUNVIEW.C G0209:1496 selects the 16 × 7 image. The [paw](dm1_rabbit_foot.pipe)
+follows the pale taper at lower left and yellow tip at upper right. G46
+icon 137 shows the ring and cap in reverse orientation. Four individual
+toes and the fluted binding are inferred. The toes and the lip of the cap
+touch the floor. The CSB Corbum model also refers to G572 in its own
+catalogue and represents a faceted solid.
+
+```sh
+python3 -B tools/bob/export_dm1_rabbit_foot.py --work-dir .codex-scratch/rabbit-foot --output src/engine/dm1_modern_rabbit_foot_mesh.inc
+```
+
+## PC34 G577 Magnifier
+
+DUNGEON.C G0237:258 assigns icon 193 and aspect 78 to junk subtype 50.
+DUNVIEW.C G0209:1501 selects the 17 × 9 image. The [Magnifier](dm1_magnifier.pipe)
+has a fluted silver handle, an inclined rolled bezel and biconvex glass.
+The angle and hidden side of the mount are inferred. Its lower rim and
+the rounded end of the handle rest on the ground. Only the metal touches
+the floor. The engine tints the three-pixel cyan reflection on the blue
+glass. The lens remains opaque.
+
+```sh
+python3 -B tools/bob/export_dm1_magnifier.py --work-dir .codex-scratch/magnifier --output src/engine/dm1_modern_magnifier_mesh.inc
+```
+
+## PC34 G571 floor rope
+
+DUNGEON.C G0237:253 links junk subtype 45 to icon 136 and aspect 72.
+DUNVIEW.C G0209:1495 selects the 32 × 15 floor image. The [floor
+coil](dm1_floor_rope.pipe) follows the open loop and loose end at lower
+right. Three closed strands twist around a spline, with a second turn
+over the first. The lay, height and return path are inferred. Adjacent
+strands intersect slightly along their contact surfaces. The two brown
+finishes follow PC34 slots 3 and 5, with darker grooves and a matte
+surface. The [compact coil](dm1_rope.pipe) remains the inventory model.
+
+```sh
+python3 -B tools/bob/export_dm1_rope.py --floor --work-dir .codex-scratch/floor-rope --output src/engine/dm1_modern_floor_rope_mesh.inc
+```
+
+Omit `--floor` and use `src/engine/dm1_modern_rope_mesh.inc` for icon 136.
+
 ## PC34 G521 leg plates
 
 The 55 × 26 floor image for armour subtypes 40, 45 and 50 shows crossed
 plates with a brown loop at lower left and overlapping bands at upper right.
 The shared CSB G521 study has finger and thumb geometry. The PC34 names and
-icons identify these objects as leg armour, so the Bob model uses tapered
-sleeves and knee guards. The hollow interiors and lining are inferred.
+icons identify these objects as leg armour. The [DM1 model](dm1_leg_plate.pipe)
+uses tapered sleeves with articulated knee guards. The ribs, rivets, wing,
+hollow interiors and attachment of the loop are inferred. The runtime
+varies steel roughness across the raised surfaces and shades the crossing.
 
 ```sh
 python3 -B tools/bob/export_dm1_leg_plate.py \
@@ -35,10 +107,14 @@ python3 -B tools/bob/export_dm1_leg_plate.py \
     --output src/engine/dm1_modern_leg_plate_mesh.inc
 ```
 
-The two steel pieces each reach the local floor to within 0.00002 Bob
-units. The upper piece crosses the lower one with under 0.0001 units of
-clearance. If the profile or rotations change, recompute the XZ center,
-diameter, steel span and height in the floor import and fit functions.
+Bob 1.3.1 produces 2,756 vertices and 5,436 triangles. The wing supports
+the upper knee and the two stud heads support the lower knee. Each sleeve
+lip reaches the floor within 0.00002 Bob units. Both thin-shell centroids
+project inside their respective support polygons. The two assemblies
+clear each other by about 0.000075 units. If the profile or rotations
+change, recompute the XZ center, diameter, steel span and height in the
+floor import and fit functions. Check projected floor contact on both
+sides of the corridor with the greaves render tests.
 
 ## PC34 G555 greave fastenings
 
@@ -162,11 +238,18 @@ These weights are inferred. Neither material emits light.
 
 ## PC34 G506 elven clothing
 
-The Elven Doublet and Elven Huke share a 64 × 16 green floor graphic.
-Its lower flap, red spots and yellow dashes along the right edge differ
-from the shared CSB G523 robe. The Bob model interprets the spots as
-studs and the dashes as stitches. Only the green fabric uses the woven
-surface shader. The fold heights and seams are inferred from one view.
+The Elven Doublet and Elven Huke share the 64 × 16 green floor graphic
+selected by DUNGEON.C G0237 lines 163–164. Its brown left edge, grey
+binding, four red marks and five yellow dashes distinguish it from the
+shared CSB G523 robe. The [editable model](dm1_elven_garment.pipe)
+interprets the marks as studs and stitches. The fold heights and seams
+are inferred. Only the green fabric uses the bias weave.
+
+Bob 1.3.1 validated four closed material groups. Two folded cloth
+surfaces carry four runs of binding and the fastenings. The 3,544
+vertices and 5,444 triangles include separate corners for the studs.
+The D0C and D1C fits account for the flap projecting towards the
+viewer. Check both near cells when changing the profile or its height.
 
 ```sh
 python3 -B tools/bob/export_dm1_elven_garment.py \
@@ -188,6 +271,17 @@ python3 -B tools/bob/export_dm1_mail.py \
     --work-dir .codex-scratch/mail \
     --output-dir src/engine
 ```
+
+ReDMCSB `DUNGEON.C` G0237 lines 183 and 185 map Leg Mail and
+Mithral Mail to aspect 19 with distinct icons 91 and 92. The folded
+trousers in [dm1_leg_mail.pipe](dm1_leg_mail.pipe) follow G518's
+bright central ridge, dark front opening and raised tip on the right.
+The cuff depth, six links on the rolled binding and the interior
+are inferred. The contact patch under the knee supports the central
+fold. The renderer fits the bounding circle of the mesh to the width
+of a source rectangle. The 1.104 width factor compensates for the
+depth of the cuffs. The 1.02 height factor preserves the floor anchor.
+The stockings retain their original fit.
 
 The optional box projection in the shared exporter chooses each face's
 widest plane for the ring pattern. It splits UV seams after calculating

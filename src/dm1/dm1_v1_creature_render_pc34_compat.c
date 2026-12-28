@@ -178,8 +178,13 @@ unsigned int dm1_creature_sprite_for_depth(int creatureType, int depthIndex) {
            (depthIndex >= 2 ? 0u : 1u);
 }
 
-static int dm1_creature_m11_relative_facing(int creatureDir, int partyDir) {
+static int dm1_creature_m11_relative_facing(int type, int creatureDir, int partyDir) {
     if (creatureDir < 0 || partyDir < 0) return 2;
+    /* DUNVIEW.C F0115:5242,5321,5529. A side bitmap uses party
+     * minus member. Preserve the existing front and attack flip
+     * convention when a creature has no side bitmap. */
+    if (dm1_creature_has_side_bitmap(type))
+        return dm1_creature_direction_delta(partyDir, creatureDir);
     return (creatureDir - partyDir) & 3;
 }
 
@@ -236,7 +241,7 @@ unsigned int dm1_creature_sprite_for_view(int creatureType,
                                           int partyDir,
                                           int attacking,
                                           int *outMirror) {
-    int relFacing = dm1_creature_m11_relative_facing(creatureDir, partyDir);
+    int relFacing = dm1_creature_m11_relative_facing(creatureType, creatureDir, partyDir);
     int pose = dm1_creature_pose_from_delta(relFacing, attacking,
         (uint16_t)dm1_creature_graphic_info(creatureType));
     if (outMirror) {
@@ -832,7 +837,7 @@ int dm1_creature_place_group_cells(int creatureLastOrdinal, int creatureSize,
  *       P0142_i_Direction - M050_CREATURE_VALUE(
  *           L0153_ps_ActiveGroup->Directions, AP0141_ui_CreatureIndex));
  * M021_NORMALIZE(x) = (x) & 3
- * Result: 0=back, 1=side-right, 2=front, 3=side-left
+ * Result: 0=back, 1=facing screen left, 2=front, 3=facing screen right
  */
 int dm1_creature_direction_delta(int partyDir, int creatureDir) {
     return (partyDir - creatureDir) & 3;

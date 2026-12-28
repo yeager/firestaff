@@ -333,11 +333,12 @@ splinters remain angular in close-up.
 The private G607-guided Tripo export has SHA-256
 `3cbc8ba36f25ce0a24283dca771de10130f6f052c1b3243d6f40452d4f78b9da`.
 The original sprite leaves the torso open between a dotted green outline
-and red eyes. Seven disconnected hand fragments in the 4,496-triangle
-Tripo study flatten into loops when raised. The importer replaces those
-676 triangles with articulated fingers, retaining the eyes and the long
-trails around the open shroud. It uses averaged atlas color and one PBR
-sample per welded vertex. Gaps in the geometry keep the torso transparent.
+and red eyes. The long Tripo trails overlapped the Bob shroud and
+made the arms and tail too thick. The importer keeps both complete
+eye shells from the 4,496-triangle study. It rejects a mesh that
+joins either eye to the surrounding trails. The eyes use averaged
+atlas color and one PBR sample per welded vertex. The open geometry
+leaves the torso transparent.
 
 ```sh
 python3 tools/import_dm1_tripo_glb.py "$GHOST_GLB" \
@@ -347,23 +348,26 @@ python3 tools/import_dm1_tripo_glb.py "$GHOST_GLB" \
 
 Bob 1.3.1 evaluates `assets-v2/creatures/modern3d/bob/details/08-ghost.pipe`
 at rest and on attack. Its hood, wisps, arms, eight hooked fingers and
-tapered mouth add 1,624 triangles. G608 raises the hands above the hood,
-lowers the eyes, opens the green mouth and curls the tail to the right.
-The runtime applies signed offsets in Bob units and recalculates geometric
-normals during the strike. Both renderers keep the resting horizontal
-scale. The lower wisps drift as the creature moves. The displacement and
-its slope go to zero at the waist so the hood and eyes remain unaffected.
+tapered mouth add 2,548 triangles. Each control point in `p` gives the
+rest position followed by the strike position in Bob coordinates.
+G608 raises the hands above the hood and opens the green mouth. The
+eyes stay level on screen in the taller frame. The tail curls right.
+The runtime applies signed offsets in Bob units and recalculates
+geometric normals during the strike. Both renderers fit the 64-column
+frame to 1.312 units. The lower wisps drift as the creature moves.
+The displacement and its slope go to zero at the waist so the hood
+and eyes remain unaffected.
 
 G607 and G608 each use index 11 for one yellow pixel per red eye.
 The 20 Tripo eye highlight vertices and the Bob mouth share material
-slot 3. Only the highlights among the first 1,946 vertices emit yellow.
-The remaining 852 vertices come from Bob and retain their green shading.
+slot 3. Only the highlights among the first 193 vertices emit yellow.
+The remaining 1,316 vertices come from Bob and retain their green shading.
 If the import order changes, update the boundary in
 `dm1_creature_vertex_material` and check both poses in darkness.
 
-Bob reports 40 closed components across 2,798 vertices and 5,444
-triangles at rest, on attack and at both gait extremes. G607 repeats for
-all resting views. Side and back depth are interpretations, and the fine
+Bob reports 24 closed components across 1,509 vertices and 2,926
+triangles at rest, midway through the strike, at full extension and
+at both gait extremes. G607 repeats for all resting views. Side and back depth are interpretations, and the fine
 disconnected wisps can break into dots at a distance.
 
 ## Stone Golem (ID 9)
@@ -431,9 +435,39 @@ folds and the linen uses zero metallic weight across the UV seams.
 
 The native checks cover the Mummy trio, both sidesteps, torch combat,
 the doorstep and the grate on the original PC34 data. Bob reported
-watertight geometry for rest, two gait extremes and the strike. The wraps
-overlap the body and remain fixed relative to it. The knees separate in
-profile, but the soles still move with the body in a fixed split stance.
+watertight geometry for rest, two gait extremes and the strike.
+
+### Mummy foot placement
+
+The PC34 loader decodes G613 at 64×82 and G616 at 64×83. In zero-based
+coordinates, columns 0–31 on rows 64–81 are identical. The left sole
+ends at x=23–28 on row 81 in both images. The right sole ends at x=38–42
+on row 76 at rest and x=40–44 on row 81 during the strike. G614 and G615
+are the profile and rear views. ReDMCSB DUNGEON.C G0243:694 sets
+GraphicInfo to 0x11B8. GROUP.C F0179:265 and DUNVIEW.C F0115:5321–5371
+show why there is no alternating non-attack frame for this creature.
+
+The Bob far_step guide brings the trailing toe forward by the resting
+toe separation of 0.167 model units. The sole stays flat. The calf and
+thigh rolls use the same deformation as the underlying leg. The depth
+and interpolation are inferred. Bob checked the exported mesh at rest,
+half strike and full strike.
+
+PC34 DUNVIEW.C F0115:5522–5533 reflects the D2 front when both
+0x0080 and 0x0100 are set. Only G819 receives that reflection here.
+In the first native torch encounter, the 1280×800 readback shows
+the bottom row of each dark sole strip in full canvas coordinates.
+
+| Tick | Indexed draw | CPU left / right | OpenGL left / right |
+|---|---|---|---|
+| 427 | G819 mirrored | 470 / 473 | 471 / 473 |
+| 446 | G613 | 583 / 574 | 583 / 575 |
+| 464 | G613, Modern strike | 583 / 584 | 583 / 584 |
+
+The floor tests sample the contact below each new sole position.
+The native indexed combat receipt still reports G613 on the Modern
+strike. This comparison checks the 3D step against the decoded G616
+pose. It does not establish indexed attack timing or emulator parity.
 
 G613 has two black pixels at columns 33–34 on row 14 below the eye
 sockets. G616 extends the opening to row 13. The renderer shades the
