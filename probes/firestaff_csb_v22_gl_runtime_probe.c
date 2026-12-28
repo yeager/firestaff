@@ -2822,6 +2822,26 @@ int main(int argc, char **argv)
                         memcmp(actor_first, actor_second, pixels) == 0;
                     if (drawn) printf("CSB V2.2 torch abrupt change: history=reset\n");
                 }
+                if (drawn) {
+                    /* A spectrum change invalidates history even when
+                     * intensity and position remain identical. */
+                    couatl_draw.torch_light_intensity = 0.65f;
+                    drawn = csb_v22_gl_renderer_reset_temporal_aa(&fresh) &&
+                        csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                            &couatl_draw, 1, view_projection, actor_first, pixels, WIDTH*4);
+                    couatl_draw.torch_light_color[0] = 0.1f;
+                    couatl_draw.torch_light_color[1] = 1.0f;
+                    couatl_draw.torch_light_color[2] = 0.2f;
+                    if (drawn) drawn = csb_v22_gl_renderer_draw_with_actors(&fresh,
+                        &packet, &couatl_draw, 1, view_projection, actor_second, pixels, WIDTH*4) &&
+                        csb_v22_gl_renderer_reset_temporal_aa(&fresh) &&
+                        csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                            &couatl_draw, 1, view_projection, actor_first, pixels, WIDTH*4) &&
+                        !memcmp(actor_first, actor_second, pixels);
+                    memset(couatl_draw.torch_light_color, 0,
+                           sizeof(couatl_draw.torch_light_color));
+                    if (drawn) puts("CSB point light spectrum: temporal history reset=yes");
+                }
                 couatl_draw.torch_light_intensity = NAN;
                 if (csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
                         &couatl_draw, 1, view_projection, actor_second, pixels, WIDTH * 4))

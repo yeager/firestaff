@@ -17706,7 +17706,8 @@ and atmospheric scattering use the selected spectrum.
 
 The F31E/J GL probes passed. A controlled source-scene test changed 218,669
 pixels when switching the light spectrum and restored the warm output exactly.
-The test also rejects a nonfinite spectrum. The light is an artistic
+The test also rejects a nonfinite spectrum and verifies that changing the
+spectrum resets temporal history. The light is an artistic
 approximation and does not model individual sparks or establish physical
 light intensity. Crowded scenes can exhaust the shared light budget.
 
