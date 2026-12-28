@@ -22413,7 +22413,7 @@ static void test_csb_f0225_destination_elemental_burst(void)
 
 static void test_csb_f0225_kinetic_then_fireball(void)
 {
-    for (int reverse = 0; reverse < 2; ++reverse) {
+    for (int reverse = 0; reverse < 3; ++reverse) {
     CSB_V1_RuntimeProfile p;
     CSB_V1_DungeonData *d = calloc(1, sizeof(*d));
     uint8_t *raw = malloc(160);
@@ -22433,7 +22433,7 @@ static void test_csb_f0225_kinetic_then_fireball(void)
     raw[real_format_square_offset(1, 0)] = 0;
     raw[real_format_square_offset(1, 2)] = 0;
     test_put_le16(raw, 60, 0); test_put_le16(raw, 62, 0); test_put_le16(raw, 64, 1);
-    test_put_le16(raw, 66, 0x1000); test_put_le16(raw, 68, (uint16_t)(0x3801 | ((reverse ? 3 : 0) << 14)));
+    test_put_le16(raw, 66, 0x1000); test_put_le16(raw, 68, (uint16_t)(0x3801 | ((reverse == 2 ? 1 : reverse ? 3 : 0) << 14)));
     test_put_le16(raw, 70, 0x7800);
     raw[74] = 23; raw[75] = 0xff;
     test_put_le16(raw, 76, 10000); test_put_le16(raw, 84, 0x0207);
@@ -22462,10 +22462,28 @@ static void test_csb_f0225_kinetic_then_fireball(void)
     else CHECK(0, "create source kinetic projectile");
     input.category = PROJECTILE_CATEGORY_MAGICAL;
     input.subtype = PROJECTILE_SUBTYPE_FIREBALL; input.associatedThing = 0xff80;
-    input.mapX = 2; input.cell = reverse ? 3 : 0;
+    input.mapX = 2; input.cell = reverse == 2 ? 1 : reverse ? 3 : 0;
     if (F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &slot, &first))
         queue_projectile_move_event(&p, &first);
     else CHECK(0, "create destination fireball");
+    /* The third case has no destination intersection. Derive the
+     * source F0216 damage and G0349 state independently of F0266. */
+    struct RngState_Compat expected_rng;
+    DM1ProjectileImpactReceipt_Compat expected_hit;
+    uint32_t expected_seed = p.csbwin_random_seed;
+    int visited = 0;
+    for (int attempt = 0; attempt < 4; ++attempt) {
+        int start = test_source_random(&expected_seed, 4), k = start;
+        while (visited & (1 << k)) k = (k + 1) & 3;
+        visited |= 1 << k;
+        if (k == 1) break; /* Only the east square is open. */
+    }
+    expected_rng.seed = expected_seed;
+    memset(&expected_hit, 0, sizeof(expected_hit));
+    CHECK(csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
+              &p.projectiles.entries[0], d, p.variant_id, 0,
+              PROJECTILE_RESULT_HIT_CREATURE, &expected_rng, &expected_hit),
+          "Resolve the real C05 with F0216 for the mixed crossing oracle");
     for (int bad = 0; bad < 4; ++bad) {
         struct ProjectileInstance_Compat *source = &p.projectiles.entries[0];
         struct ProjectileInstance_Compat *fireball = &p.projectiles.entries[1];
@@ -22491,6 +22509,17 @@ static void test_csb_f0225_kinetic_then_fireball(void)
         if (p.explosions.entries[i].explosionType == C000_EXPLOSION_FIREBALL &&
             p.explosions.entries[i].mapX == 1 && p.explosions.entries[i].mapY == 1)
             found_burst = 1;
+    if (reverse == 2) {
+        CHECK(result == 1 && p.projectiles.count == 1 &&
+              expected_hit.impactAttack > 0 && expected_hit.impactAttack != 255 &&
+              CREATURE_GetProfile_Compat(23)->baseDefense == 255 &&
+              test_get_le16(raw, 76) == 10000 &&
+              count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 1 &&
+              p.csbwin_random_seed == expected_rng.seed,
+              "Mixed crossing uses F0216 source damage and shared RNG");
+        p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); csb_v1_dungeon_unload();
+        continue;
+    }
     CHECK(result == 1 && p.projectiles.count == 0 &&
           p.explosions.count == 2 && found_burst &&
           count_queued_event_type(&p, DM1_EVENT_EXPLOSION) == 2 &&

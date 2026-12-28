@@ -2,6 +2,8 @@
 
 - CSB Modern Vexirk spells illuminate nearby surfaces in the source yellow.
 
+- CSB mixed fireball crossings use source projectile attack rolls and the shared random stream.
+
 - CSB Modern adds a restrained emissive glow to the Vexirk's yellow
   casting sparks while keeping its eyes and hands normally lit.
 

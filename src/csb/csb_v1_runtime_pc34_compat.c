@@ -15853,11 +15853,22 @@ static void csb_v1_runtime_request_f0217_impact_sound(
     }
 }
 
+typedef struct {
+    uint16_t event_index;
+    CSB_V1_VariantId variant_id;
+    const CSB_V1_DungeonData *dungeon;
+    int poison_attack;
+} CSB_V1_F0216ProjectileImpactContext;
+
+static int csb_v1_runtime_resolve_projectile_impact_f0216(
+    void *opaque, const struct ProjectileInstance_Compat *projectile,
+    int impact_target, struct RngState_Compat *rng,
+    DM1ProjectileImpactReceipt_Compat *out_receipt);
+
 /* ReDMCSB PROJEXPL.C F0218 scans C14s at the exact current square/cell and
  * resolves F0217 before C38 commits a quarter-creature cell change. Return
  * 1 when the group died, 2 after F0190 compacted a survivor, 0 when there was
  * no impact/only damage, and -1 for a stale or malformed owner. */
-
 static int csb_v1_runtime_f0218_group_cell_impacts_selected(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_DispatchRecord_V1 *record,
@@ -15865,7 +15876,8 @@ static int csb_v1_runtime_f0218_group_cell_impacts_selected(
     uint8_t *group_record,
     int creature_count,
     int creature_index,
-    int creature_cell, int projectile_x, int projectile_y, int projectile_cell, int selected_slot)
+    int creature_cell, int projectile_x, int projectile_y, int projectile_cell,
+    int selected_slot, int source_aware)
 {
     CSB_V1_DungeonData *dungeon;
     const struct CreatureBehaviorProfile_Compat *creature_profile;
@@ -15964,8 +15976,21 @@ static int csb_v1_runtime_f0218_group_cell_impacts_selected(
          * first-move grace flag belongs to F0219 motion and must not skip the
          * source's direct F0217 current-cell collision check. */
         impact_projectile.firstMoveGraceFlag = 0;
-        if (!profile->csbwin_random_seed_valid ||
-            !F0820_PROJECTILE_ResolveCollision_Compat(
+        if (!profile->csbwin_random_seed_valid) return -1;
+        if (source_aware) {
+            /* F0217:535 calls F0216 before F0190. Keep its G0349 draws
+             * in the same stream as damage and subsequent C15 bursts. */
+            CSB_V1_F0216ProjectileImpactContext context;
+            context.event_index = (uint16_t)event_index;
+            context.variant_id = profile->variant_id;
+            context.dungeon = dungeon;
+            context.poison_attack = 0;
+            if (!F0820_PROJECTILE_ResolveCollisionForSource_Compat(
+                    &impact_projectile, &digest, PROJECTILE_RESULT_HIT_CREATURE,
+                    profile->game_time, 1, &rng, &impact,
+                    csb_v1_runtime_resolve_projectile_impact_f0216, &context))
+                return -1;
+        } else if (!F0820_PROJECTILE_ResolveCollision_Compat(
                 &impact_projectile, &digest, PROJECTILE_RESULT_HIT_CREATURE,
                 profile->game_time, &rng, &impact)) {
             return -1;
@@ -16090,7 +16115,7 @@ static int csb_v1_runtime_f0218_group_cell_impacts_at(
 {
     return csb_v1_runtime_f0218_group_cell_impacts_selected(profile, record,
         group_thing, group_record, creature_count, creature_index, creature_cell,
-        projectile_x, projectile_y, projectile_cell, -1);
+        projectile_x, projectile_y, projectile_cell, -1, 0);
 }
 
 /* Ordinary F0218 checks the projectile and creature in the same square.
@@ -28468,13 +28493,6 @@ static int csb_v1_runtime_apply_f0213_initial_burst(
     csb_v1_runtime_end_f0190_death_transaction(&transaction);
     return 1;
 }
-
-typedef struct {
-    uint16_t event_index;
-    CSB_V1_VariantId variant_id;
-    const CSB_V1_DungeonData *dungeon;
-    int poison_attack;
-} CSB_V1_F0216ProjectileImpactContext;
 
 /* F0216's C05 branch reads the original weapon table through F0156, while
  * F0140 also needs the same raw table for the weapon's weight. Bind only the
@@ -46175,7 +46193,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
     int source_projectile_cell = -1, source_projectile;
     int source_ignore_impacts = 0;
     int destination_projectile_cell = -1, destination_projectile = 0;
-    int destination_ignore_impacts = 0;
+    int destination_ignore_impacts = 0, mixed_fireball = 0;
     int source_pair_cells[PROJECTILE_LIST_CAPACITY], destination_pair_cells[PROJECTILE_LIST_CAPACITY];
     int source_pair_slots[PROJECTILE_LIST_CAPACITY], destination_pair_slots[PROJECTILE_LIST_CAPACITY];
     int source_pair = 0, destination_pair = 0, teleporter_route = 0;
@@ -46355,6 +46373,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             if (n != 1) { free(preview); return -1; }
             if (profile->projectiles.entries[slots[0]].projectileSubtype ==
                 PROJECTILE_SUBTYPE_FIREBALL) {
+                mixed_fireball = 1;
                 if (!csb_v1_runtime_f0225_owned_impact_source(
                         profile, &profile->projectiles.entries[slots[0]])) {
                     free(preview);
@@ -46447,10 +46466,11 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
         impact_record.mapX = x;
         impact_record.mapY = y;
         group_record = csb_v1_runtime_mutable_thing_record(d, group, NULL, NULL);
-        impact = group_record ? csb_v1_runtime_f0218_group_cell_impacts(
+        impact = group_record ? csb_v1_runtime_f0218_group_cell_impacts_selected(
             profile, &impact_record, group, group_record,
             (int)((csb_v1_runtime_read_u16(group_record + 14) >> 5) & 3u) + 1,
-            0, source_projectile_cell) : -1;
+            0, source_projectile_cell, x, y, source_projectile_cell, -1,
+            mixed_fireball) : -1;
         if (impact < 0) {
             memcpy(d->raw_data, raw_before, (size_t)d->raw_size);
             *profile = *before;
@@ -46476,7 +46496,8 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             int count = g ? (int)((csb_v1_runtime_read_u16(g + 14) >> 5) & 3u) + 1 : 0;
             if (!g) impact = -1;
             else impact = csb_v1_runtime_f0218_group_cell_impacts_selected(
-                profile, &impact_record, group, g, count, 0, cell, x, y, cell, source_pair_slots[i]);
+                profile, &impact_record, group, g, count, 0, cell, x, y, cell,
+                source_pair_slots[i], mixed_fireball);
             if (impact < 0) {
                 memcpy(d->raw_data, raw_before, (size_t)d->raw_size);
                 *profile = *before;
@@ -46497,10 +46518,11 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
         impact_record.mapIndex = profile->current_level;
         impact_record.mapX = x;
         impact_record.mapY = y;
-        impact = group_record ? csb_v1_runtime_f0218_group_cell_impacts_at(
+        impact = group_record ? csb_v1_runtime_f0218_group_cell_impacts_selected(
             profile, &impact_record, group, group_record,
             intermediary_creature_count, intermediary_creature_index,
-            intermediary_source_cell, nx, ny, destination_projectile_cell) : -1;
+            intermediary_source_cell, nx, ny, destination_projectile_cell, -1,
+            mixed_fireball) : -1;
         if (impact < 0) {
             memcpy(d->raw_data, raw_before, (size_t)d->raw_size);
             *profile = *before;
@@ -46530,7 +46552,8 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
                 int source_cell = cell == ((primary + 3) & 3) ? primary :
                     cell == ((primary + 2) & 3) ? ((primary + 1) & 3) : -1;
                 if (source_cell >= 0) impact = csb_v1_runtime_f0218_group_cell_impacts_selected(
-                    profile, &impact_record, group, g, count, 0, source_cell, nx, ny, cell, destination_pair_slots[i]);
+                    profile, &impact_record, group, g, count, 0, source_cell, nx, ny, cell,
+                    destination_pair_slots[i], mixed_fireball);
             }
             if (impact < 0) {
                 memcpy(d->raw_data, raw_before, (size_t)d->raw_size);

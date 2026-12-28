@@ -18019,3 +18019,18 @@ changes to the raw dungeon, RNG or queued moves. The focused tick suite
 passed 11,777 checks. The new negative checks failed against the previous
 runtime. This validates ownership, not natural timing or F0216 damage
 and RNG parity in the F0266 collision helper.
+
+
+## CSB F0266 mixed fireball impact rolls
+
+The authenticated mixed source and destination fireball path now calls the
+existing F0216 source resolver before F0190, using the same G0349 stream for
+the impact and its consequences. PROJEXPL.C F0217:535-539 calls F0216
+before applying creature damage. Other F0266 paths retain their existing
+behavior.
+
+The focused original F31E/J dungeon tests passed with controlled C04/C05/C49
+owners. The tick suite passed 11,787 checks. An independent C05 F0216
+receipt and RNG oracle failed on the previous runtime and passed now.
+Lord Chaos has Defense 255, so its unchanged health does not prove lethal
+damage behavior. Natural combat timing and other F0266 routes remain open.
