@@ -23,6 +23,7 @@ int main(void)
     float *local = malloc(floats * sizeof(float));
     float *world = malloc(floats * sizeof(float));
     uint8_t palette[16][3], *texture = malloc(CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES);
+    const uint8_t (*colors)[3] = (const uint8_t (*)[3])palette;
     CSB_V22_ActorPacket packet = {0};
     {
         const uint8_t *detail = csb_v22_tripo_golem_pbr();
@@ -42,8 +43,8 @@ int main(void)
            count <= CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES);
     for (int i = 0; i < 16; ++i)
         for (int c = 0; c < 3; ++c) palette[i][c] = (uint8_t)(i * 4);
-    assert(csb_v22_tripo_golem_texture(palette, texture, CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES));
-    assert(!csb_v22_tripo_golem_texture(palette, texture, CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES-1));
+    assert(csb_v22_tripo_golem_texture(colors, texture, CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES));
+    assert(!csb_v22_tripo_golem_texture(colors, texture, CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES-1));
     for (size_t i = 3; i < CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES; i += 4) assert(texture[i] == 255);
     {
         uint16_t *indices = malloc((size_t)count * sizeof(*indices));
@@ -130,17 +131,39 @@ int main(void)
     assert(csb_v22_tripo_golem_build(2, 0, world, floats));
     assert(csb_v22_tripo_golem_build(2, 1, local, floats));
     {
-        int changed = 0;
-        float neutral_forward = -1, attack_forward = -1;
+        int changed = 0, club = 0;
+        float neutral_forward = -1, attack_forward = -1, crown = 0;
         for (int i = 0; i < count; ++i) {
-            changed += fabsf(local[i*8+1] - world[i*8+1]) > 0.001f;
-            neutral_forward = fmaxf(neutral_forward, world[i*8+2]);
-            attack_forward = fmaxf(attack_forward, local[i*8+2]);
+            const float *rest = world + i*8, *strike = local + i*8;
+            changed += fabsf(strike[1] - rest[1]) > 0.001f;
+            neutral_forward = fmaxf(neutral_forward, rest[2]);
+            attack_forward = fmaxf(attack_forward, strike[2]);
+            crown = fmaxf(crown, strike[1]);
+            /* G612 keeps the stone projections on the unposed surface. */
+            assert(strike[0] == rest[0]);
+            assert(fabsf(strike[3] - 0.01f - rest[1]) < 1e-6f);
+            assert(fabsf(strike[4] - 0.5f - rest[2]) < 1e-6f);
+            if (rest[1] <= 0.4f) {
+                assert(fabsf(strike[1] - rest[1]) < 1e-6f);
+                assert(strike[2] == rest[2]);
+            }
+            if (rest[0] < -0.2f && rest[1] > 0.85f) {
+                assert(strike[1] < rest[1] - 0.1f);
+                assert(strike[2] > rest[2] + 0.1f);
+                ++club;
+            }
         }
         assert(changed > 100 && attack_forward > neutral_forward + 0.05f);
+        assert(club > 0 && crown > 0.88f && crown <= 0.9f);
+        for (int i = 0; i < count; i += 3) {
+            float a[3], b[3];
+            triangle_normal(world + 8*i, a);
+            triangle_normal(local + 8*i, b);
+            assert(a[0]*b[0] + a[1]*b[1] + a[2]*b[2] > 0);
+        }
     }
     palette[0][0] = 64;
-    assert(!csb_v22_tripo_golem_texture(palette, texture, CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES));
+    assert(!csb_v22_tripo_golem_texture(colors, texture, CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES));
     packet.vertex_count = count;
     packet.extended_vertices = world;
     assert(csb_v22_actor_packet_vertices(&packet) == world);

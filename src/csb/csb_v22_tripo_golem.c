@@ -10,6 +10,7 @@ typedef struct CSB_TripoTriangle {
 } CSB_TripoTriangle;
 #include "csb_v22_tripo_golem.inc"
 #include "csb_v22_tripo_golem_rear.inc"
+#include "csb_v22_tripo_golem_attack.inc"
 #include "csb_v22_tripo_golem_albedo.inc"
 #include "csb_v22_tripo_golem_pbr.inc"
 
@@ -31,12 +32,11 @@ static void pose_vertex(const CSB_TripoVertex *v, int delta, int attack, float p
     static const float sine[4] = {0, 1, 0, -1};
     float x = v->x, y = v->y, z = v->z;
     if (attack) {
-        /* ReDMCSB DUNVIEW.C F0115:5319-5394 selects the attack aspect
-         * when the live aspect has bit 7.
-         * The F31 attack shows the club brought forward in both hands.
-         * Lean the connected torso and club about the hips. */
+        /* ReDMCSB DUNVIEW.C F0115:5321-5349 only shows the attack
+         * from the front. G612 keeps the crown high as the club swings.
+         * Retain the old lean in non-front diagnostic poses. */
         float weight = fminf(1, fmaxf(0, (y - 0.40f) / 0.15f));
-        float angle = 0.55f * weight * weight * (3 - 2*weight);
+        float angle = (delta == 2 ? 0.20f : 0.55f) * weight * weight * (3 - 2*weight);
         float dy = y - 0.45f;
         y = 0.45f + cosf(angle)*dy - sinf(angle)*z;
         z = sinf(angle)*dy + cosf(angle)*z;
@@ -141,6 +141,16 @@ int csb_v22_tripo_golem_build(int delta, int attack, float *vertices,
             pose_vertex(&tripo_golem_rear[j].point, delta, attack, posed[i]);
         }
     }
+    /* G0219:1636 and DEFS.H M618:2392 give G584 + 25 + 3 = G612.
+     * The Bob swing moves the connected forearm and club before the
+     * torso lean. All affected points remain above the hip blend. */
+    if (delta == 2 && attack) {
+        for (size_t j = 0; j < sizeof(tripo_golem_attack)/sizeof(tripo_golem_attack[0]); ++j) {
+            unsigned i = tripo_golem_attack[j].index;
+            if (i >= vertex_count) return 0;
+            pose_vertex(&tripo_golem_attack[j].point, delta, attack, posed[i]);
+        }
+    }
     accumulate_normals((const float (*)[3])posed, normals, vertex_count);
     for (size_t i = 0; i < TRIPO_FACE_COUNT; ++i) {
         const CSB_TripoTriangle *face = &tripo_golem_faces[i];
@@ -168,8 +178,15 @@ int csb_v22_tripo_golem_build(int delta, int attack, float *vertices,
             u = fminf(1, fmaxf(0, (p[ua]-low[ua])/(high[ua]-low[ua])));
             t = fminf(1, fmaxf(0, (p[va]-low[va])/(high[va]-low[va])));
             for (int c = 0; c < 3; ++c) vertices[cursor++] = posed[index][c];
-            vertices[cursor++] = ((tile%3)*192 + 1.5f + 189*u) / 576;
-            vertices[cursor++] = ((tile/3)*192 + 1.5f + 189*t) / 384;
+            if (delta == 2 && attack) {
+                /* G612 uses triplanar projection. Pass the original YZ
+                 * in the UV slot, biased into (0,1). X never changes. */
+                vertices[cursor++] = v->y + 0.01f;
+                vertices[cursor++] = v->z + 0.5f;
+            } else {
+                vertices[cursor++] = ((tile%3)*192 + 1.5f + 189*u) / 576;
+                vertices[cursor++] = ((tile/3)*192 + 1.5f + 189*t) / 384;
+            }
             for (int c = 0; c < 3; ++c) vertices[cursor++] = normals[index][c];
         }
     }

@@ -202,7 +202,7 @@ static const char scene_vertex_source[] =
     "decal_uvq=vec3(texture_uv,surface_normal.x);"
     "golem_yza=vec3(0.0);"
     "if(rock_surface==3){vec2 xz=position.xz-rock_origin;"
-    "golem_yza=golem_rest(vec2(position.y,dot(rock_basis.yx,xz)));}"
+    "golem_yza=golem_rest(vec2(position.y,dot(rock_basis.yx,xz)),texture_uv,rock_basis.x);}"
     "world_normal=decal_mode!=0?decal_normal:surface_normal;"
     "gl_Position=view_projection*vec4(position,1.0);"
     "gl_Position.xy+=jitter_ndc*gl_Position.w;}\n";

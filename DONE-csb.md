@@ -13352,6 +13352,36 @@ and restoration. They do not prove matched emulator parity or natural
 encounter animation. The attack deformation and material boundaries
 remain interpreted approximations.
 
+## CSB Modern Stone Golem front attack
+
+ReDMCSB DUNVIEW.C G0219:1636, F0115:5321–5349 and DEFS.H M618:2392
+select G612 when C09 attacks facing the party. G607 and G608 belong
+to C08. F31E and F31J agree on the 57 by 100 attack image (pixel
+FNV-1a 868d178d). The Bob recipe in `tools/csb_models/golem_attack.pipe`
+turns the existing CSB Tripo club forward and down with the forearm.
+The torso leans 0.20 radians instead of 0.55. The front attack now
+passes rest YZ in the UV slot for the stone projection. X stays fixed.
+The active palette, gameplay and DM1 model are unchanged.
+
+Run `python3 tools/csb_models/export_golem_rear.py` to regenerate the
+rear and attack tables. The attack changes 502 positions before the
+lean. Strict Bob export reproduced both tables. Bob inspection found
+4,002 vertices, 7,999 faces and the same three boundary edges and 33
+non-manifold edges in both rest and attack. GCC and Clang geometry
+tests found no reversed triangles. A binary comparison preserved the
+index map and the other seven direction and attack combinations.
+
+At G609 scale with feet aligned, intersection over union rose from
+3,564/4,476 to 3,684/4,383. Coverage in the first twelve rows rose
+from 105/210 to 206/210, with 12 extra pixels. The G611 rear result
+remained 3,880/4,731. Original F31E/J GL probes checked the poses
+and restoration on default and software GL. The material tests passed
+on both. In 640 by 400 F31E captures, the front idle frame stayed
+identical. The 17,474 changed attack pixels were confined to the
+attacking figure. Indexed and expanded front and attack captures
+matched. The probe substitutes a group in the original dungeon.
+The swing and stone shading remain Modern interpretations.
+
 ## CSB Modern Stone Golem rear pose
 
 ReDMCSB DUNVIEW.C G0219:1636 and F0115:5321-5360 select the rear

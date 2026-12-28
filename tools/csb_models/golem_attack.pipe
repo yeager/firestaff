@@ -1,0 +1,10 @@
+# CSB G612. Turn the head of the club over the gripping forearm and
+# drive it forward independently of the shallow torso lean. Blend across
+# the shoulder without changing X so triplanar stone stays on the arm.
+def soft(a,b) = min(a,b)-max(0,0.18-abs(a-b))**2/0.72
+def pitch(p) = max(0,soft(p[1]-0.59,soft((-p[0]-0.08)*1.8,(p[2]+0.17)*1.6)))
+def turn(w) = 0.4*w*w*(3-2*w)
+def swing(p,t,a) = (p[0],
+    0.83+(p[1]-0.83)*cos(a)-(p[2]-0.045)*sin(a)-0.53*t,
+    0.045+(p[1]-0.83)*sin(a)+(p[2]-0.045)*cos(a)+0.69*t)
+def lower(p) = swing(p,pitch(p),turn(min(1,4*pitch(p)))) if pitch(p)>0 else p
