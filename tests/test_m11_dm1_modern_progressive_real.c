@@ -607,6 +607,12 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 minimum=p->sourceMaterializerForm==DM1_MATERIALIZER_SPARKS?25:
                         p->sourceMaterializerForm==DM1_MATERIALIZER_CORE?30:
                         p->creatureAttack>0.5f?62:34;
+            else if(p->sourceCreatureType==20){
+                /* G651 is a shallow pool with long radial ripples.
+                 * The taller G652 spray has a separate silhouette. */
+                int d1=p->sprite.width==112;
+                minimum=p->creatureAttack>0.5f?(d1?72:75):(d1?51:69);
+            }
             else if(p->sourceCreatureType==23)
                 minimum=(p->sourceCreatureFacing&1)?74:p->sourceCreatureFacing==2?81:83;
             else if(p->sourceCreatureType==24)
@@ -787,6 +793,7 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
         scene->primitives[0].sourceCreatureType==16 ||
         scene->primitives[0].sourceCreatureType==18 ||
         scene->primitives[0].sourceCreatureType==19 ||
+        scene->primitives[0].sourceCreatureType==20 ||
         scene->primitives[0].sourceCreatureType==23 ||
         scene->primitives[0].sourceCreatureType==24)){
         const Dm1ModernPrimitive *p=scene->primitives;
@@ -5718,6 +5725,97 @@ static int trolin_pose_check(M11_GameViewState *s,const char *archive,
     return centered_swing_check(s,indexed,rgba,16,views);
 }
 
+/* Map 10 GROUP 150 at (7,28). I34E G0219:1687 selects set 1.
+ * The retail comparisons cover both orientations of the pool.
+ * The two surges use controlled ACTIVE aspects on the host. */
+static int water_elemental_pose_check(M11_GameViewState *s,const char *archive,
+                                      uint8_t *indexed,uint8_t *rgba)
+{
+    static const struct {
+        int x,camera,left,bottom,w,poolH,surgeH,pool,surge,opaque[2],lit[2];
+        uint32_t retail[2];
+    } views[]={
+        {8,3,56,152,112,27,80,651,652,{1288,3853},{1288,3826},{0x70a0979bu,0xb055bba1u}},
+        {9,3,75,122,73,18,52,895,897,{552,1636},{552,1625},{0x600ceafeu,0x4b0b8c8cu}},
+        {4,1,87,106,49,12,35,894,896,{250,738},{99,268},{0x49cc7a67u,0xd7a055dfu}}
+    };
+    static uint8_t original[320*200],sprite[112*80*4],writers[224*136];
+    uint8_t palette6[256][3],palette[256][3];
+    if(!creature_approach(s,archive,indexed,10,8,28,3))return 0;
+    int ai=0;
+    while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=150)ai++;
+    if(ai==s->world.creatureAICount || s->world.creatureAI[ai].groupCells!=0xff)return 0;
+    s->world.magic.magicalLightAmount=99;
+    if(!dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,&s->world.dungeon->maps[10],palette6) ||
+       M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK ||
+       !M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+    for(int d=0;d<3;d++)for(int k=0;k<4;k++){
+        int attack=k>>1,mirror=k&1;
+        int facing=k; /* A turn must not rotate a front-only projection. */
+        s->world.party.mapX=views[d].x;
+        s->world.party.direction=views[d].camera;
+        s->world.creatureAI[ai].groupDirection=facing;
+        s->world.pc34ActiveGroupDirections[ai]=(uint8_t)facing;
+        s->world.things->groups[150].direction=facing;
+        s->world.creatureAI[ai].aspect[0]=k<<6;
+        s->attackCueTimer=!attack;
+        s->attackCueCreatureType=20;
+        s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+        M11_GameView_Draw(s,original,320,200);
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        M11_GameView_Draw(s,indexed,320,200);
+        for(int y=33;y<169;y++)if(memcmp(original+y*320,indexed+y*320,224))return 0;
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        unsigned w,h;
+        int height=attack?views[d].surgeH:views[d].poolH;
+        if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,0,&r,sprite,sizeof(sprite),&w,&h) ||
+           !r.valid || r.groupThing!=0x1096 || r.creatureType!=20 || r.mirrored!=mirror ||
+           r.depthIndex!=d || r.graphicsId!=(attack?views[d].surge:views[d].pool) ||
+           r.destinationX!=views[d].left || r.destinationY!=views[d].bottom+1-height ||
+           (int)w!=views[d].w || (int)h!=height || M11_GameView_GetDm1CreatureDrawCount()!=1 ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)) ||
+           !keyed_single_projection(s,&r,651+attack,112,attack?80:27,original,sprite,writers,w,h,palette,
+                                    views[d].opaque[attack],views[d].lit[attack],
+                                    attack?0:views[d].retail[mirror]))return 0;
+        uint64_t meshes=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        silhouetteWriters=writers;
+        int before=presentSuccess;
+#endif
+        int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        silhouetteWriters=NULL;
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+           (presentSuccess!=before+1 || observedSingleFacing!=((views[d].camera+2)&3) ||
+            observedSingleMirror!=mirror || observedSingleAttack!=attack))return 0;
+#endif
+        if(!ok || items || meshes!=1)return 0;
+        if(d==2 && !k){
+            /* At (9,25) D5L3 holds a lone C003 sensor. */
+            struct DungeonThings_Compat *t=s->world.things;
+            if(!t->sensors || t->sensorCount<=0x1f4 || t->sensors[0x1f4].sensorType!=3 ||
+               t->sensors[0x1f4].ornamentOrdinal ||
+               F0512_DUNGEON_GetThingNext_Compat(t,0xdf4)!=THING_ENDOFLIST)return 0;
+            t->sensors[0x1f4].ornamentOrdinal=1;
+            ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+            t->sensors[0x1f4].ornamentOrdinal=0;
+            if(!ok || meshes || items || !indexed_owner_output(indexed,writers,rgba,0))return 0;
+        }
+        if(!d && !k){
+            /* The pool cannot be reused after a strike, a reflection
+             * or the loss of its source ACTIVE slot. */
+            for(int change=0;change<3;change++){
+                s->world.creatureAI[ai].aspect[0]=change==0?0x80:change==1?0x40:0;
+                s->world.pc34ActiveGroupSourceSlotValid[ai]=change!=2;
+                ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+                s->world.pc34ActiveGroupSourceSlotValid[ai]=1;
+                if(!ok || meshes || items || !indexed_owner_output(indexed,writers,rgba,0))return 0;
+            }
+        }
+    }
+    return 1;
+}
+
 /* Map 11 group 20 at (9,23). F0115:5321–5331 keeps both
  * profile views and the rear even when ACTIVE indicates a strike. */
 static int armour_pose_check(M11_GameViewState *s,const char *archive,
@@ -9080,8 +9178,8 @@ int main(void)
             printf("PC34 G629 robe %d spans %d columns\n",side,width);
         }
     }
-    /* The original map 10 Water Elemental at D1. Verify both source
-     * envelopes, then check the pool and rim in the live rest pose. */
+    /* Off-map GROUP control without ACTIVE. The map-entry case above
+     * checks both reflections and the surge with a live source slot. */
     view.world.party.mapIndex=view.world.newPartyMapIndex=10;
     view.world.party.mapX=8;view.world.party.mapY=28;view.world.party.direction=3;
     M11_GameView_Draw(&view,indexed,320,200);
@@ -10231,6 +10329,7 @@ int main(void)
     if(!golem_pose_check(&view,archive,indexed,rgba))goto done;
     if(!skeleton_pose_check(&view,archive,indexed,rgba))goto done;
     if(!armour_pose_check(&view,archive,indexed,rgba))goto done;
+    if(!water_elemental_pose_check(&view,archive,indexed,rgba))goto done;
     if(!trolin_pose_check(&view,archive,indexed,rgba))goto done;
     if(!materializer_pose_check(&view,archive,indexed,rgba))goto done;
     if(!giggler_turn_check(&view,archive,indexed,rgba))goto done;

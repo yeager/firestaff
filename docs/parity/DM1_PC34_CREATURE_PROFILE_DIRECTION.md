@@ -334,6 +334,56 @@ with their source masks. CPU and OpenGL masks agreed exactly in 16
 of 18 controlled poses. The two D1 strikes differed by one sample
 each. The strikes were exercised on the host only.
 
+## Centred Water Elemental projection
+
+Map 10 GROUP 150 at (7,28) has one Water Elemental in cell 4.
+Use G0219 line 1687 for I34E. The high nibble of `0x14` selects
+coordinate set 1. The earlier editions at lines 1647 and 1683 used
+set 0. C696 zones 3309, 3294 and 3269 give inclusive bottom rows
+152, 122 and 106 on the full page. F0115 lines 5321–5344 and
+5529–5533 select G651 or G652 from the member's attack bit and
+reflect either image on bit 6. There is no separate side or rear view.
+
+Repeat the illuminated DOSBox-X diagnostic above with map 10 in slot
+0 and GROUP 150 facing east. The D1 diagnostic dungeon had MD5
+`13328f69a76a0735565fd22c0922145f`. The two frames at each distance
+showed opposite reflections of the pool. Every opaque RGB sample
+matched at the stated coordinates without a shift.
+
+| Camera | Pool and origin | Size | Opaque pixels | Ordinary / reflected frame |
+| --- | --- | --- | --- | --- |
+| (8,28,W) | G651 at 56,126 | 112×27 | 1288 | 14 / 13 |
+| (9,28,W) | G895 at 75,105 | 73×18 | 552 | 14 / 13 |
+| (4,28,E) | G894 at 87,95 | 49×12 | 250 | 13 / 14 |
+
+Previously the host scaled G895 to 74 columns. Even after searching
+nearby offsets, the best ordinary frame differed in 431 of its 571
+opaque samples. G894 also started one column to the right. The
+corrected path uses the original F0129 sampler on the native bitmap.
+
+The host previously selected the pool even when the member's
+`0x80` attack aspect made the model surge. Controlled ACTIVE tests
+now verify G652 at 112×80, G897 at 73×52 and G896 at 49×35, with
+both reflections. They also set the global attack cue to the
+opposite state. These tests do not establish retail strike timing.
+A stale bitmap, flip or ACTIVE slot leaves the indexed image in place.
+
+The eastward D3 approach also sees a terminal type 3 pressure
+sensor at (9,25) in the host scan. F0128 lines 8466–8542 never
+draw that square, five ahead and three left. Modern requires the
+sensor to be unornamented, the floor overlay to be empty and the
+centred creature to have a single verified ACTIVE owner. Every
+pixel of the 224×136 page must belong to the keyed creature or a
+static surface. Adding an ornament restores indexed fallback.
+
+The mesh presents its front even during a turn, so reflection
+stays horizontal on screen. The intersection over union of the
+source and mesh masks was 52% for the shallow pool and 73% for the
+surge at D1. At D2 it was 71% and 77%, respectively, and at D3
+71% and 79%. CPU and OpenGL material masks differed by one sample
+on the unreflected D1 strike and the reflected D3 strike. The other
+ten masks agreed exactly.
+
 ## Regression scope
 
 `test_dm1_v1_creature_render_pc34_compat_integration` checks both
@@ -354,4 +404,5 @@ Both map 11 views leave six G654 texels behind the flask. The
 verify both Ruster and Demon orientations against walls. The retail
 comparisons cover the centred Ruster, the visible Pain Rat poses
 and the illuminated Stone Golem, Skeleton, Animated Armour and Trolin
-views above. The ultrawide extensions are host-only.
+views above, plus the Water Elemental pool. The ultrawide
+extensions are host-only.

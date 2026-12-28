@@ -199,7 +199,8 @@ static inline int dm1_creature_mirrors_stance(const Dm1ModernPrimitive *p)
             p->sourceCreatureType == 13 ||
             p->sourceCreatureType == 15 ||
             p->sourceCreatureType == 16 || p->sourceCreatureType == 18 ||
-            p->sourceCreatureType == 21 || p->sourceCreatureType == 23 ||
+            p->sourceCreatureType == 20 || p->sourceCreatureType == 21 ||
+            p->sourceCreatureType == 23 ||
             p->sourceCreatureType == 24 ||
             (p->sourceCreatureType == 14 && p->creatureAttack > 0.0f));
 }

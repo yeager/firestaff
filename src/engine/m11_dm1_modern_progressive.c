@@ -889,7 +889,7 @@ static void progressive_source_epx(uint8_t *out,const uint8_t *owner,
 enum { G358_WIDTH=11, G358_HEIGHT=12 };
 typedef struct ProgressiveFloorSensor {
     int forward,side,outside,oituProfiles,mummyRear,fieldForward,fieldSide,fieldTextSide;
-    int fieldPlate,splitField,mummyWall,trolinLane;
+    int fieldPlate,splitField,mummyWall,trolinLane,waterLane;
     uint64_t spellSlots;
     const uint8_t *spellWriters;
     int vexirkLane; /* Signed distance, negative on the left. */
@@ -980,7 +980,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
     unsigned short fieldActor=THING_ENDOFLIST;
     int wallOrnamentsVerified=0,outerFieldSide=0,splitSide=0;
     int oituProfile=0,mummyLane=0,singleCreature=0,centerField=0;
-    int mummyItems=0,distantArmour=0,centerTrolin=0;
+    int mummyItems=0,distantArmour=0,centerTrolin=0,distantWater=0;
     unsigned drawCount=M11_GameView_GetDm1CreatureDrawCount();
     unsigned short fullGroup=0,pair=0;
     if(floorSensor && drawCount>=1 && drawCount<=4){
@@ -1025,6 +1025,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
             singleCreature=planned && drawCount==1 && !M11_GameView_GetDm1FloorItemDrawCount();
             if(singleCreature && !shots &&
                (draw.creatureType==DM1_CREATURE_TROLIN ||
+                (draw.creatureType==DM1_CREATURE_WATER_ELEMENTAL && draw.depthIndex==2) ||
                 (draw.creatureType==DM1_CREATURE_ANIMATED_ARMOUR && draw.depthIndex>=1)) &&
                m11_dm1_pc34_center_lane(view,draw.sourceMapX,draw.sourceMapY,draw.depthIndex)){
                 const struct CreatureAIState_Compat *actor=m11_dm1_pc34_single_active(view,
@@ -1032,6 +1033,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
                 if(actor && m11_dm1_pc34_single_facing(actor,&draw,direction)>=0){
                     distantArmour=draw.creatureType==DM1_CREATURE_ANIMATED_ARMOUR;
                     centerTrolin=draw.creatureType==DM1_CREATURE_TROLIN;
+                    distantWater=draw.creatureType==DM1_CREATURE_WATER_ELEMENTAL;
                 }
             }
             if(planned && !M11_GameView_GetDm1FloorItemDrawCount() && draw.creatureType==14 &&
@@ -1329,6 +1331,16 @@ static int progressive_source_scope(const M11_GameViewState *view,
                        things->groups[group].count!=3 ||
                        F0512_DUNGEON_GetThingNext_Compat(things,next)!=THING_ENDOFLIST)return 0;
                     floorSensor->trolinLane=1;
+                    break;
+                }
+                /* F0128:8466–8542 has no D5L3 pass. Only a terminal
+                 * unornamented pressure sensor may be skipped. */
+                if(distantWater && !guard && forward==5 && side==-3 &&
+                   element==DUNGEON_ELEMENT_CORRIDOR &&
+                   M11_GameView_GetF0115ViewSquareIndex(forward,side)<0 &&
+                   things->sensors[index].sensorType==3 && !things->sensors[index].ornamentOrdinal &&
+                   F0512_DUNGEON_GetThingNext_Compat(things,thing)==THING_ENDOFLIST){
+                    floorSensor->waterLane=1;
                     break;
                 }
                 /* F0128:8466-8542 has no D5 pass. Neither remote
@@ -1786,10 +1798,10 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
     }
     const uint8_t *wallOrder=floorSensor->wallOrder;
     if(floorSensor->screamerGroup && (floorSensor->side || floorSensor->fieldForward))return 0;
-    if(floorSensor->trolinLane && (floorSensor->side || floorSensor->fieldForward ||
+    if((floorSensor->trolinLane || floorSensor->waterLane) && (floorSensor->side || floorSensor->fieldForward ||
        floorSensor->fieldPlate || floorSensor->splitField))return 0;
     if(floorSensor->fieldPlate || floorSensor->splitField || floorSensor->screamerGroup ||
-       floorSensor->trolinLane){
+       floorSensor->trolinLane || floorSensor->waterLane){
         static uint8_t marks[SOURCE_W*SOURCE_H];
         if(!M11_GameView_CopyDm1ModernPlanes(view,arena,marks,sizeof(marks)))return 0;
         int marked=0;
@@ -1953,6 +1965,15 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             }
         }else if((floorSide>0 && draw.destinationX+(int)width>floorEdge) ||
                  (floorSide<0 && draw.destinationX<=floorEdge))goto fail;
+        if(floorSensor->waterLane){
+            /* G894/G896 must be unobstructed. Every other pixel
+             * belongs to a static surface, with no later overlay. */
+            for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
+                unsigned u=i%SOURCE_W-draw.destinationX,v=i/SOURCE_W+VIEW_Y-draw.destinationY;
+                int opaque=u<width && v<height && arena[used+4u*(v*width+u)+3u];
+                if(writers[i]!=opaque || (scene->sourceSurfaceOwner[i]!=0)==opaque)goto fail;
+            }
+        }
         if(floorSensor->trolinLane){
             /* G331 on the left wall remains indexed. Every final
              * pixel must be a static surface, that F0107 ornament
@@ -2044,6 +2065,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             vexirkMembers++;
         }
         if(single && singleFacing<0)goto fail;
+        if(!single && centerPose && draw.creatureType==DM1_CREATURE_WATER_ELEMENTAL &&
+           draw.sourceMapIndex==view->world.partyMapIndex)goto fail;
         if(pairFirst){
             /* G0219:1648 supplies set 1. F0115:5616-5627 uses its C3200
              * centre slot for each single Oitu. D1L/R precedes D1C. */
@@ -2258,7 +2281,9 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
              * direction. Reflect Bob's stalks with the indexed image. */
             primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
             primitive.creatureAttack=(float)dm1_modern_wizard_eye_pose(draw.depthIndex,draw.graphicsId);
-        }else if(single && draw.creatureType==DM1_CREATURE_PAIN_RAT)
+        }else if(single && draw.creatureType==DM1_CREATURE_WATER_ELEMENTAL)
+            m11_dm1_pc34_water_pose(&primitive,&draw);
+        else if(single && draw.creatureType==DM1_CREATURE_PAIN_RAT)
             m11_dm1_pc34_pain_rat_pose(&primitive,&draw);
         else if(draw.creatureType==19)
             primitive.creatureAttack=(float)dm1_modern_materializer_cast(draw.graphicsId);

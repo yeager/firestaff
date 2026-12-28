@@ -264,9 +264,11 @@ check the G630 robe under other light levels. Map 8 LIGHT0 single
 casts are covered. Several map 8 views still use the original sprite
 fallback.
 
-Verify the Water Elemental’s G652 surge during live PC34 combat. Check the
-animated rim at distance and compare the opaque spray with the original
-under several light levels.
+Verify the Water Elemental’s G652 surge during live PC34 combat.
+The [map 10 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-water-elemental-projection)
+covers the pool and controlled host strikes. Check the D1 rim and
+spray under several light levels, especially the shallow D1 pool
+whose mesh covers only 52% of the union with its source mask.
 
 DM1 PC34 I34E source uses `SELECTOR.C F8360` for the Entrance; both
 `ENTRANCE.C F0797` and its `F0097` post-door call are excluded from I34E.

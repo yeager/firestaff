@@ -1,3 +1,9 @@
+## PC34 centred Water Elemental
+
+The [map 10 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-water-elemental-projection)
+covers each pool reflection at D1–D3. Controlled host strikes
+select the surge consistently in Original and Modern.
+
 ## PC34 centred Trolin
 
 The [map 10 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-trolin-projection)

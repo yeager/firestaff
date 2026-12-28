@@ -77057,7 +77057,7 @@ static int m11_draw_creature_sprite_source_anchored(
             useAttackPose = (active->aspect[0] & 0x80u) != 0;
         }
         else if ((creatureType == 14 || creatureType == 13 || creatureType == 24 ||
-                  creatureType == DM1_CREATURE_TROLIN) &&
+                  creatureType == DM1_CREATURE_TROLIN || creatureType == DM1_CREATURE_WATER_ELEMENTAL) &&
                  state->attackCueTimer > 0 &&
                  state->attackCueCreatureType == creatureType) useAttackPose = 1;
     } else if (state->attackCueTimer > 0 &&
@@ -77086,7 +77086,7 @@ static int m11_draw_creature_sprite_source_anchored(
         return 0;
     }
     M11_AssetSlot clipped;
-    unsigned char crop[64 * 56];
+    unsigned char crop[73 * 52]; /* G897 is the largest D2 bitmap here. */
     if (centerPose && active && placement->source_depth_index) {
         /* F0115:5560-5606, F0675/M078. G795 is 52 pixels wide.
          * Use the shared F0129 sampler on the native bitmap so the
@@ -77104,6 +77104,9 @@ static int m11_draw_creature_sprite_source_anchored(
             expectedHeight = 49;
         } else if (creatureType == DM1_CREATURE_SKELETON) {
             expectedHeight = graphic == 622 ? 76 : 80;
+        } else if (creatureType == DM1_CREATURE_WATER_ELEMENTAL) {
+            expectedWidth = 112;
+            expectedHeight = graphic == 652 ? 80 : 27;
         } else if (creatureType == DM1_CREATURE_TROLIN) {
             expectedHeight = (graphic == 636 || graphic == 638) ? 74 : 83;
         } else if (creatureType == DM1_CREATURE_ANIMATED_ARMOUR) {
@@ -77149,7 +77152,8 @@ static int m11_draw_creature_sprite_source_anchored(
     if (centerPose && active) {
         /* F0115:5616-5620, COORD.C F0635:2355-2358. Set 0 uses
          * cell 4 (zones 3244,3229,3204). Set 1 uses cell 4 (zones
-         * 3309,3294,3269) except for half-square profiles in cell 3
+         * 3309,3294,3269, including I34E Water Elemental G0219:1687)
+         * except for half-square profiles in cell 3
          * (3308,3293,3268). Type 7 bottom coordinates are inclusive. */
         static const int set0[3] = {111,85,72};
         static const int set1[3][2] = {{119,111}, {89,85}, {73,70}};

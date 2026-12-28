@@ -28,8 +28,18 @@ static inline int m11_dm1_pc34_center_pose(const M11_GameViewState *s,
 {
     return (type==DM1_CREATURE_PAIN_RAT || type==DM1_CREATURE_STONE_GOLEM ||
             type==DM1_CREATURE_SKELETON || type==DM1_CREATURE_ANIMATED_ARMOUR ||
-            type==DM1_CREATURE_TROLIN) &&
+            type==DM1_CREATURE_TROLIN || type==DM1_CREATURE_WATER_ELEMENTAL) &&
         m11_dm1_pc34_center_lane(s,x,y,depth);
+}
+
+/* I34E G0219:1687, F0115:5321–5344. There is no profile or
+ * rear bitmap. The pool and surge can both be reflected. */
+static inline void m11_dm1_pc34_water_pose(Dm1ModernPrimitive *p,
+    const M11_Dm1CreatureHostPresentationReceipt *draw)
+{
+    int g=draw->graphicsId;
+    p->creatureAttack=(float)(g==652 || g==896 || g==897);
+    p->sourceOituProfileMirror=(uint8_t)draw->mirrored;
 }
 
 /* G0219:1643, F0115:5321–5331 and F0460:907–926. G636 holds
@@ -133,6 +143,7 @@ static inline const struct CreatureAIState_Compat *m11_dm1_pc34_single_active(
         things->groups[group].creatureType!=DM1_CREATURE_SKELETON &&
         things->groups[group].creatureType!=DM1_CREATURE_ANIMATED_ARMOUR &&
         things->groups[group].creatureType!=DM1_CREATURE_TROLIN &&
+        things->groups[group].creatureType!=DM1_CREATURE_WATER_ELEMENTAL &&
         things->groups[group].creatureType!=DM1_CREATURE_PAIN_RAT) ||
        things->groups[group].count || !things->groups[group].health[0] ||
        mapIndex!=state->world.partyMapIndex || mapIndex!=state->world.party.mapIndex ||
@@ -354,8 +365,8 @@ static inline void m11_dm1_pc34_vexirk_unclip(Dm1ModernPrimitive *p,
     p->previousZ=p->z;
 }
 
-/* For a checked single creature the source-selected facing is already
- * the world-space mesh facing. Reject stale bitmap and flip receipts. */
+/* Validate the bitmap and flip against the live creature before
+ * selecting the world-space mesh facing. */
 static inline int m11_dm1_pc34_single_facing(const struct CreatureAIState_Compat *active,
     const M11_Dm1CreatureHostPresentationReceipt *draw,int partyDirection)
 {
@@ -366,6 +377,9 @@ static inline int m11_dm1_pc34_single_facing(const struct CreatureAIState_Compat
           active->creatureType,draw->depthIndex,facing,partyDirection,attacking,NULL)!=(unsigned)draw->graphicsId ||
        m11_dm1_pc34_single_mirror(active,partyDirection,draw->depthIndex)!=draw->mirrored)
         return -1;
+    /* G651/G652 always present the same front. A travel direction
+     * perpendicular to the camera would mirror depth instead of X. */
+    if(active->creatureType==DM1_CREATURE_WATER_ELEMENTAL)return (partyDirection+2)&3;
     return facing;
 }
 
