@@ -57,6 +57,9 @@ static int check_door_materials(const uint8_t *indices,
 #include "../src/csb_gpu/csb_v22_blur_glsl.inc"
         "void main(){vec4 r=vec4(0.5/96.0,0.5/88.0,95.5/96.0,87.5/88.0);"
         "vec4 m=r;vec2 uv=gl_FragCoord.xy/vec2(384,176);"
+        "if(crop< -4.5){vec2 s=vec2(0.0625/95.0,0),radius=vec2(0.04,0.000001);"
+        "color=vec4(door_shadow_fraction(atlas,uv,radius,r,r),"
+        "door_shadow_fraction(atlas,uv+s,radius,r,r),0,1);return;}"
         "if(crop< -3.5){vec2 s=vec2(0.0625)/vec2(95,87),radius=vec2(0.04);"
         "color=vec4(door_shadow_fraction(atlas,uv,radius,r,r),"
         "door_shadow_fraction(atlas,uv+vec2(s.x,0),radius,r,r),"
@@ -230,6 +233,23 @@ static int check_door_materials(const uint8_t *indices,
     printf("G248 finite shadow motion: %d changed, peak %d/255\n",moving,peak);
     if (moving<100 || peak>18 || !opaque || !holes ||
         opaque+holes!=(TW-TW/8)*(TH-TH/8)) goto done;
+    /* A grazing flame can span several texels horizontally while its
+     * vertical footprint is nearly zero. Horizontal motion must remain
+     * continuous in this anisotropic projection too. */
+    glUniform1f(crop_location,-5.0f);
+    glDrawArrays(GL_TRIANGLES,0,3);
+    glReadPixels(0,0,TW,TH,GL_RGBA,GL_UNSIGNED_BYTE,plain);
+    if (glGetError()!=GL_NO_ERROR) goto done;
+    int grazing_peak=0,grazing_moving=0;
+    for (int y=TH/16;y<TH-TH/16;++y) for (int x=TW/16;x<TW-TW/16;++x) {
+        int k=(y*TW+x)*4;
+        int change=abs((int)plain[k]-plain[k+1]);
+        if (change>grazing_peak) grazing_peak=change;
+        grazing_moving+=change>0;
+    }
+    printf("G248 grazing shadow motion: %d changed, peak %d/255\n",
+           grazing_moving,grazing_peak);
+    if (grazing_moving<100 || grazing_peak>18) goto done;
     /* Use the real G248 openings with controlled foreground and
      * background depths in red and contrasting colors in blue. An
      * interpolated tap must not admit light through an opaque bar. */

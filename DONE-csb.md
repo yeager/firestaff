@@ -1,3 +1,14 @@
+## CSB Modern grazing grate shadows
+
+Finite G248 shadow coverage now follows the widest projected footprint
+axis when selecting continuous source alpha. A grazing flame can span
+many horizontal texels while its vertical footprint remains narrow.
+
+F31E/J door GL tests passed on default and software GL. A horizontal
+1/16-texel shift changed 18,716 and 18,712 samples respectively, with a
+peak change of four byte levels. The shadow still uses nine taps.
+Natural motion and sustained GPU cost remain unverified.
+
 ## CSB Modern rough diffuse response
 
 Direct key and torch diffuse lighting now blend a bounded Oren-Nayar

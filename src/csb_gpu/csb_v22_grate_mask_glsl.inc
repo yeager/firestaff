@@ -23,15 +23,17 @@
  * Use half-open bounds so a sample on a split belongs to one leaf.
  * A sample outside the leaf passes through without reading the atlas. */
 "float door_shadow_fraction(sampler2D atlas,vec2 p,vec2 radius,vec4 mask,vec4 grate){"
-"if(radius.y==0.0)return step(0.5,door_shadow_coverage(atlas,"
+"if(all(lessThanEqual(radius,vec2(0))))return step(0.5,door_shadow_coverage(atlas,"
 "mix(mask.xy,mask.zw,clamp(p,0.0,1.0)),mask,grate));"
 /* Let a finite footprint integrate the visible G248 contour instead
  * of snapping an entire ninth of the shadow at each crossing. Fade to
- * the hard point test below half a source texel. Use the actual mask
- * span so splitting a leaf does not change the projected footprint.
+ * the hard point test below half a source texel. A grazing projection
+ * may cover many texels on one axis only. Use its widest axis to retain
+ * continuous coverage there. Use the actual mask span so splitting a
+ * leaf does not change the projected footprint.
  * Other door masks return binary texels, unchanged by this blend. */
 "vec2 span=radius*abs(mask.zw-mask.xy)*vec2(textureSize(atlas,0));"
-"float blend=smoothstep(0.0,0.5,min(span.x,span.y));"
+"float blend=smoothstep(0.0,0.5,max(span.x,span.y));"
 "float total=0.0;"
 "for(int j=0;j<9;++j){vec2 q=vec2(j%3-1,j/3-1);"
 "vec2 f=p+radius*(mat2(0.60,0.25,-0.25,0.60)*q);"

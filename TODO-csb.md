@@ -1,3 +1,8 @@
+## CSB Modern grazing grate shadow review
+
+Review shadows from moving flames at oblique G248 openings during play.
+Measure sustained cost with multiple nearby masked doors.
+
 ## CSB Modern rough diffuse review
 
 Review the direct diffuse response of grazing stone and moving torches

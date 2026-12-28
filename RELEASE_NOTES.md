@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern smooths grazing flame shadows through grates.
+
 - CSB Modern uses roughness-dependent diffuse response for direct light.
 
 - CSB Modern samples volumetric light more closely around nearby flames.
