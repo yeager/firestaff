@@ -5174,3 +5174,6 @@ scene preparation only.
 
 Compare the Flamitt's cuff, thumb and embers during natural throws and
 oblique views against Tsugaru.
+
+Measure static GPU upload savings and byte-comparison cost during
+continuous movement and planar reflection at 4K and 32:9.

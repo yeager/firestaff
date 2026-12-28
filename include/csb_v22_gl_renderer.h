@@ -409,6 +409,11 @@ unsigned int csb_v22_gl_renderer_draw_wide_shared(
 uint64_t csb_v22_gl_renderer_actor_upload_count(
     const CSB_V22_GLRenderer *renderer);
 
+/* Number of static scene vertex uploads, including changes to the same packet.
+ * Planar and primary passes share the uploaded geometry. */
+uint64_t csb_v22_gl_renderer_scene_upload_count(
+    const CSB_V22_GLRenderer *renderer);
+
 void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer);
 
 #endif

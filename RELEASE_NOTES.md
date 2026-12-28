@@ -11241,3 +11241,5 @@ through $D1F6. Interactive native movement remains under verification.
   updating live Things each frame.
 - CSB Modern improves the Flamitt glove and uses a lower-detail distant
   cut for floor and flight presentation.
+- CSB Modern retains unchanged structural vertices on the GPU across
+  frames and shares them between reflection and primary passes.

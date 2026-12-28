@@ -18750,3 +18750,17 @@ samples at both detail levels. Both cuts have 22 closed volumes. Controlled
 floor and flight probes passed with hardware and software GL. Black was
 interpreted as leather. Natural throws and oblique views against Tsugaru
 remain unreviewed.
+
+## CSB Modern static GPU vertex uploads
+
+A separate scene VAO and VBO retain the structural geometry across draws.
+Actor, decal and relief submissions keep their dynamic buffer. The renderer
+compares vertex bytes so an in-place packet edit also uploads correctly.
+The mirrored and primary passes share the same scene upload.
+
+F31E/J Modern GL probes verify no upload on an unchanged packet, one upload
+on an in-place edit, and another on restoration with identical restored
+pixels. Wide door and floor probes passed with software GL. M11 built.
+The counter measures uploads, and does not establish a frame-time gain on
+a physical GPU during movement. The CPU comparison and temporal signature
+still traverse scene data.

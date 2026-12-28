@@ -4387,6 +4387,28 @@ int main(int argc, char **argv)
         memcmp(saved, second, pixels) != 0 ||
         csb_v22_gl_renderer_actor_upload_count(&renderer) != cached_uploads)
         goto cleanup;
+    {
+        uint64_t uploads = csb_v22_gl_renderer_scene_upload_count(&renderer);
+        float original = packet.vertices[0];
+        if (!csb_v22_gl_renderer_draw_with_actors(
+                &renderer, &packet, group_draws, active_actor_count,
+                view_projection, second, pixels, WIDTH * 4) ||
+            csb_v22_gl_renderer_scene_upload_count(&renderer) != uploads)
+            goto cleanup;
+        packet.vertices[0] = original + 0.125f;
+        if (!csb_v22_gl_renderer_draw_with_actors(
+                &renderer, &packet, group_draws, active_actor_count,
+                view_projection, second, pixels, WIDTH * 4) ||
+            csb_v22_gl_renderer_scene_upload_count(&renderer) != uploads + 1)
+            goto cleanup;
+        packet.vertices[0] = original;
+        if (!csb_v22_gl_renderer_draw_with_actors(
+                &renderer, &packet, group_draws, active_actor_count,
+                view_projection, second, pixels, WIDTH * 4) ||
+            csb_v22_gl_renderer_scene_upload_count(&renderer) != uploads + 2 ||
+            memcmp(saved, second, pixels) != 0) goto cleanup;
+        puts("CSB static scene uploads: exact reuse and in-place edits verified.");
+    }
     active_rgba[0][0] ^= 1u;
     if (!csb_v22_gl_renderer_draw_with_actors(
             &renderer, &packet, group_draws, active_actor_count,

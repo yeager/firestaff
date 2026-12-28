@@ -149,7 +149,10 @@ typedef struct CSB_V22_GLState {
     int shared_output, hdr_frame_valid;
     float hdr_output_headroom;
     GLuint hdr_display_color;
-    GLuint vao, vbo, wall_ubo, index_buffer;
+    GLuint vao, vbo, scene_vao, scene_vbo, wall_ubo, index_buffer;
+    float *scene_vertices;
+    size_t scene_vertex_bytes;
+    uint64_t scene_uploads;
     float *indexed_vertices;
     GLuint albedo, detail, environment, irradiance, brdf_lut;
     GLuint shared_maps[3];
@@ -1082,6 +1085,9 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     if (state->contact_program) glDeleteProgram(state->contact_program);
     if (state->focus_program) glDeleteProgram(state->focus_program);
     if (state->vbo) glDeleteBuffers(1, &state->vbo);
+    if (state->scene_vbo) glDeleteBuffers(1, &state->scene_vbo);
+    if (state->scene_vao) glDeleteVertexArrays(1, &state->scene_vao);
+    free(state->scene_vertices);
     if (state->index_buffer) glDeleteBuffers(1, &state->index_buffer);
     free(state->indexed_vertices);
     if (state->wall_ubo) glDeleteBuffers(1, &state->wall_ubo);
@@ -1290,6 +1296,24 @@ int csb_v22_gl_renderer_create_scaled(
                           CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float),
                           (void *)(5 * sizeof(float)));
     glEnableVertexAttribArray(2);
+    /* Scene geometry survives the dynamic actor, decal and relief uploads. */
+    glGenVertexArrays(1, &state->scene_vao);
+    glBindVertexArray(state->scene_vao);
+    glGenBuffers(1, &state->scene_vbo);
+    glBindBuffer(GL_ARRAY_BUFFER, state->scene_vbo);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE,
+                          CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float), NULL);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE,
+                          CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float),
+                          (void *)(3 * sizeof(float)));
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE,
+                          CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float),
+                          (void *)(5 * sizeof(float)));
+    glEnableVertexAttribArray(2);
+    glBindVertexArray(state->vao);
+    glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
     glGenTextures(12 + 2 * CSB_V22_GL_MAX_ACTORS, textures);
     state->albedo = textures[0];
     state->detail = textures[1];
@@ -2234,6 +2258,14 @@ uint64_t csb_v22_gl_renderer_actor_upload_count(
     return state ? state->actor_texture_uploads : 0;
 }
 
+uint64_t csb_v22_gl_renderer_scene_upload_count(
+    const CSB_V22_GLRenderer *renderer)
+{
+    const CSB_V22_GLState *state = renderer
+        ? (const CSB_V22_GLState *)renderer->state : NULL;
+    return state ? state->scene_uploads : 0;
+}
+
 static uint64_t hash_bytes(uint64_t hash, const void *bytes, size_t count)
 {
     const uint8_t *data = (const uint8_t *)bytes;
@@ -2419,6 +2451,30 @@ typedef struct CSB_V22_Submission {
     const CSB_V22_DrawWall *walls;
     int wall_count, max_vertices, max_walls;
 } CSB_V22_Submission;
+
+/* Exact comparison also supports callers that edit a packet in place.
+ * If the CPU copy cannot be allocated, upload without caching. */
+static void upload_scene_vertices(CSB_V22_GLState *state,
+                                  const CSB_V22_Submission *packet)
+{
+    size_t bytes = (size_t)packet->vertex_count *
+        CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float);
+    if (state->scene_vertex_bytes == bytes && state->scene_vertices &&
+        !memcmp(state->scene_vertices, packet->vertices, bytes)) return;
+    glBindBuffer(GL_ARRAY_BUFFER, state->scene_vbo);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)bytes, packet->vertices, GL_STATIC_DRAW);
+    ++state->scene_uploads;
+    if (state->scene_vertex_bytes != bytes || !state->scene_vertices) {
+        float *copy = (float *)realloc(state->scene_vertices, bytes);
+        if (!copy) {
+            state->scene_vertex_bytes = 0;
+            return;
+        }
+        state->scene_vertices = copy;
+    }
+    memcpy(state->scene_vertices, packet->vertices, bytes);
+    state->scene_vertex_bytes = bytes;
+}
 
 #include "csb_v22_front_frame.inc"
 
@@ -3143,6 +3199,8 @@ static int draw_internal(
     glDepthRange(0.0, 1.0);
     glBindVertexArray(state->vao);
     glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
+    upload_scene_vertices(state, packet);
+    glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
     /* The optional mirrored scene is drawn first. The normal pass then
      * samples its HDR color only on the chosen horizontal plane. */
     for (int planar_pass = state->planar_strength > 0.0f ? 1 : 0;
@@ -3158,11 +3216,6 @@ static int draw_internal(
         }
         pass_projection = mirrored_projection;
     }
-    glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
-    glBufferData(GL_ARRAY_BUFFER,
-                 (GLsizeiptr)packet->vertex_count *
-                     CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float),
-                 packet->vertices, GL_DYNAMIC_DRAW);
     glViewport(0, 0, planar_pass ? (state->width+1)/2 : state->scene_width,
                      planar_pass ? (state->height+1)/2 : state->scene_height);
     glBindFramebuffer(GL_FRAMEBUFFER, planar_pass ? state->planar_fbo : state->hdr_fbo);
@@ -3360,7 +3413,10 @@ static int draw_internal(
                  state->history_valid ? state->previous_jitter : jitter);
     glUniform3f(glGetUniformLocation(state->scene_program,
                                     "previous_world_offset"), 0.0f, 0.0f, 0.0f);
+    glBindVertexArray(state->scene_vao);
     glDrawArrays(GL_TRIANGLES, 0, packet->vertex_count);
+    glBindVertexArray(state->vao);
+    glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
     draw_door_relief(state, packet);
     /* Reflect the same source decals as the primary scene. The planar
      * shader clips geometry at the water plane; the reflected depth buffer
