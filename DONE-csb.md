@@ -18247,7 +18247,7 @@ ReDMCSB DUNVIEW.C F0128 calls F0118 before F0121, whose F0765
 copies the D2C wall without transparency. The C704 center field at
 (77,25), 70x49, is entirely inside the C709 wall at (59,19), 106x74.
 DUNGEON.C F0172 resolves a closed fake wall to the same wall element.
-The viewport now masks the earlier field and accepts this bounded case,
+The viewport now omits the covered field and accepts this bounded case,
 including foreground geometry and Things. Other overlapping field cases
 retain their existing checks.
 
@@ -18259,9 +18259,8 @@ group 0x104E in both editions after the previous renderer rejected it.
 This is a controlled camera placement. Matching emulator frames and
 natural movement remain open.
 
-The fully covered field is now omitted before compositing. The same
-original-media tests also exercise shared GPU output, which otherwise
-rejects CPU-only field overlays.
+The same original-media tests also exercise shared GPU output, which
+otherwise rejects CPU-only field overlays.
 
 
 ## CSB F0349 original floor-food pickup
