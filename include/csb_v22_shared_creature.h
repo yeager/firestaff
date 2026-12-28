@@ -17,6 +17,8 @@ int csb_v22_shared_creature_index(int type);
 int csb_v22_shared_creature_build(int type, int delta, int attack,
                                   float *vertices, size_t float_capacity,
                                   int *vertex_count);
+/* Apply to a local G630 copy for a noncentered C14 in a packed group. */
+void csb_v22_vexirk_fit_cast(float *vertices, int count);
 int csb_v22_shared_creature_texture(int type, const uint8_t palette_rgb6[16][3],
                                     uint8_t *rgba, size_t capacity);
 /* F31 G606 attack palette for the Rockpile's eye and lightning slots.

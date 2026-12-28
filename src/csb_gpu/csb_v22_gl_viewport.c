@@ -3841,13 +3841,18 @@ static int prepare_scene_actors(
                                        group->creature_type == 8 ||
                                        group->creature_type == 11 ||
                                        group->creature_type == 13 ||
+                                       (group->creature_type == 14 && attack) ||
                                        group->creature_type == 16 ||
                                        group->creature_type == 17 ||
                                        group->creature_type == 20 ||
                                        group->creature_type == 22);
+                /* G630 spans 64 pixels. Only the casting pose extends
+                 * beyond a quarter square (DUNGEON.C G0243:708). */
+                const int packed_cast = group->creature_type == 14 && attack &&
+                                        group->active_cells != 0xffu;
                 const int quarter = csb_v22_scene_needs_quarter_fit(group);
                 /* Distinguish the fitted copy in both world and GPU caches. */
-                const int variant = quarter ? 0x20000 : 0;
+                const int variant = quarter || packed_cast ? 0x20000 : 0;
                 world_pose = reflect ? -(17 + pose + variant) : 17 + pose + variant;
                 if (!state->shared_templates[pose]) {
                     state->shared_templates[pose] = (float *)malloc(
@@ -3969,6 +3974,8 @@ static int prepare_scene_actors(
                     state->tripo_world_z[count] != actor_z) {
                     memcpy(state->tripo_world[count], state->shared_templates[pose],
                            (size_t)vertex_count * 8u * sizeof(float));
+                    if (packed_cast)
+                        csb_v22_vexirk_fit_cast(state->tripo_world[count], vertex_count);
                     if (quarter && !csb_v22_scene_fit_quarter_copy(
                             state->tripo_world[count], vertex_count)) return -1;
                     if (reflect) {

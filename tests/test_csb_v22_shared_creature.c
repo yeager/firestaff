@@ -82,14 +82,20 @@ int main(void)
                     assert(fabsf(bottom - unit * padding) < 0.0001f);
                     assert(!csb_v22_shared_creature_build(type, direction, attack,
                         vertices, count*8u - 1u, &count));
+                } else if (type == 14 && attack && direction == 2) {
+                    assert(count == 24258 && reference_count == 23994);
+                    assert(!csb_v22_shared_creature_build(type, direction, attack,
+                        vertices, count*8u - 1u, &count));
                 } else if ((type == 1 || type == 3 || type == 8) && attack)
                     assert(count != reference_count);
                 else
                     assert(count == reference_count);
-                if (type == 13 || type == 15) {
-                    /* G623..626 and G631..634. Only the front has a strike view. */
+                if (type == 13 || type == 14 || type == 15) {
+                    /* G623..634. Only the front has a strike view. */
                     const int couatl[] = {96, 93, 96, 93, 90};
+                    const int vexirk[] = {49, 49, 49, 49, 56};
                     const int worm[] = {58, 43, 59, 43, 67};
+                    const int *heights = type == 13 ? couatl : type == 14 ? vexirk : worm;
                     const int pose = direction == 2 && attack ? 4 : direction;
                     const float unit = type == 13 ? 0.99f/96 : 0.9f/82;
                     float top = 0, bottom = 1, left = 0, right = 0;
@@ -105,7 +111,7 @@ int main(void)
                         assert(v[3] == vertices[(i-i%3)*8+3]);
                         assert(v[4] == vertices[(i-i%3)*8+4]);
                     }
-                    assert(fabsf(top - unit*(type == 13 ? couatl : worm)[pose]) < 0.0001f);
+                    assert(fabsf(top - unit*heights[pose]) < 0.0001f);
                     if (type == 13) {
                         const int shadow[] = {0, 5, 9, 5, 5};
                         float half = direction & 1 ? 0.49f : 32*unit;
@@ -261,9 +267,23 @@ int main(void)
                     /* G627 -> G630. Compare the two CSB packets to
                      * the authored Bob parts in the shared index stream. */
                     int eyes = 0, hands = 0, sparks = 0;
-                    assert(mesh->indexCount == (unsigned)count);
+                    float left = 0, right = 0, arc_left = 0, arc_right = 0;
+                    const float unit = 0.9f/82;
+                    assert(mesh->indexCount == (unsigned)reference_count);
+                    /* All shared points before light_cast retain their
+                     * order. The CSB discharge has its own topology. */
                     for (int i = 0; i < count; ++i) {
+                        const float *v = vertices + i*8;
+                        if (i >= 22938) {
+                            assert((int)(v[3] * 4) == 3);
+                            assert(v[1] >= 36*unit - 0.0001f && v[1] <= 56*unit + 0.0001f);
+                            arc_left = fminf(arc_left, v[0]);
+                            arc_right = fmaxf(arc_right, v[0]);
+                            ++sparks;
+                            continue;
+                        }
                         unsigned index = mesh->indices[i];
+                        assert(index < 3863);
                         unsigned slot = mesh->vertices[index].material;
                         int rest = (int)(reference[i*8+3] * 4);
                         int cast = (int)(vertices[i*8+3] * 4);
@@ -285,13 +305,35 @@ int main(void)
                             ++eyes;
                         } else if (slot == 1) {
                             assert(rest == 2 && cast == 1);
+                            left = fminf(left, v[0]);
+                            right = fmaxf(right, v[0]);
                             ++hands;
-                        } else if (slot == 3) {
-                            assert(rest == 3 && cast == 3);
-                            ++sparks;
                         }
                     }
-                    assert(eyes && hands && sparks);
+                    for (int i = 22938; i < reference_count; ++i)
+                        assert((int)(reference[i*8+3] * 4) == 3);
+                    assert(eyes && hands && sparks == 440*3);
+                    assert(fabsf(left + 22*unit) < 0.0001f);
+                    assert(fabsf(right - 24*unit) < 0.0001f);
+                    assert(fabsf(arc_left + 32*unit) < 0.0001f);
+                    assert(fabsf(arc_right - 32*unit) < 0.0001f);
+                    /* Fit a copy as the viewport does for a packed
+                     * group. Keep the hood, texture and height intact. */
+                    memcpy(reference, vertices, count*8u*sizeof(float));
+                    csb_v22_vexirk_fit_cast(reference, count);
+                    left = right = 0;
+                    for (int i = 0; i < count; ++i) {
+                        const float *v = vertices + i*8, *q = reference + i*8;
+                        left = fminf(left, q[0]);
+                        right = fmaxf(right, q[0]);
+                        if (fabsf(v[0]) <= 9*unit)
+                            assert(!memcmp(q, v, 8*sizeof(float)));
+                        assert(!memcmp(q+1, v+1, 4*sizeof(float)));
+                        assert(fabsf(q[2]) < 0.24f);
+                        float n = q[5]*q[5] + q[6]*q[6] + q[7]*q[7];
+                        assert(fabsf(n - 1) < 0.0001f);
+                    }
+                    assert(fabsf(left + 0.24f) < 0.0001f && fabsf(right - 0.24f) < 0.0001f);
                     assert(fabsf(ratio - 56.0f/49.0f) < 0.001f);
                 }
                 assert(native_height[0] > 0);

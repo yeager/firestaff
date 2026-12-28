@@ -8,6 +8,7 @@
 #include "csb_v22_rive_burst.inc"
 #include "csb_v22_slime_devil.inc"
 #include "csb_v22_viper_demon.inc"
+#include "csb_v22_vexirk_cast.inc"
 
 #include <math.h>
 #include <stdlib.h>
@@ -130,6 +131,9 @@ static int slot_mesh_build(const CSB_SlotMesh *mesh, int type, int rear, float *
             } else if (type == 22) {
                 out[3] += v[0] * 0.32f;
                 out[4] += (0.495f - v[1]) * 0.298f;
+            } else if (type == 14) {
+                /* G630's discharge straddles the open hands. */
+                out[2] += 10*0.9f/82;
             } else if (type == 16) {
                 /* C16 uses a local projection within each material tile.
                  * Keep the outer pixels free for filtering. */
@@ -219,9 +223,9 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         int pose = delta & 1 ? 1 : delta == 2 && attack ? 2 : 0;
         return slot_mesh_build(&muncher[pose], type, delta == 0, vertices, capacity, vertex_count);
     }
-    /* ReDMCSB DUNVIEW.C G0219:1640,1642 and F0115:5321-5346.
-     * Side and rear take precedence over the G626 and G634 strikes. */
-    if ((type == 13 || type == 15) && delta != 2) attack = 0;
+    /* ReDMCSB DUNVIEW.C G0219:1640-1642 and F0115:5321-5346.
+     * Side and rear take precedence over G626, G630 and G634. */
+    if ((type == 13 || type == 14 || type == 15) && delta != 2) attack = 0;
     /* C13 uses the right-facing profile at both side deltas. The
      * viewport applies the F0115 reflection at delta 1. */
     if (type == 13 && delta == 1) delta = 3;
@@ -236,6 +240,22 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         capacity < (size_t)mesh->indexCount * 8u) {
         free(mesh);
         return 0;
+    }
+    const int casting = type == 14 && attack;
+    unsigned shared_count = mesh->indexCount;
+    if (casting) {
+        /* bake_dm1_bob_creatures.py vexirk_visibility stops at light_cast.
+         * Replace the four trailing light parts in G630 only. */
+        const unsigned body = sizeof(dm1_modern_vexirk_visibility[0]) /
+                              sizeof(dm1_modern_vexirk_visibility[0][0]);
+        while (shared_count && mesh->indices[shared_count-1] >= body) --shared_count;
+        const size_t count = shared_count + 3u * (sizeof(vexirk_cast_faces) /
+                                                  sizeof(vexirk_cast_faces[0]));
+        if (!shared_count || shared_count % 3 || shared_count == mesh->indexCount ||
+            count > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES || capacity < count*8u) {
+            free(mesh);
+            return 0;
+        }
     }
     /* The nominal Mummy reference is 82 pixels for 0.9 scene units. */
     float scale = (0.9f * shared_creatures[asset].height / 82.0f) / 1.8f;
@@ -275,7 +295,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         const float heights[] = {58, 43, 59, 43};
         rise = (attack ? 67.0f : heights[delta]) / shared_creatures[asset].height;
     }
-    for (unsigned i = 0; i < mesh->indexCount; ++i) {
+    for (unsigned i = 0; i < shared_count; ++i) {
         const unsigned index = mesh->indices[i];
         if (index >= mesh->vertexCount) { free(mesh); return 0; }
         const DM1ModernCreatureVertex *v = &mesh->vertices[index];
@@ -325,15 +345,67 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         float nx = (cs*v->nx + sn*v->nz) / stretch;
         float ny = v->ny / rise;
         float nz = -sn*v->nx + cs*v->nz;
+        if (casting) {
+            /* F31E/J G630 spans columns 10..55 and rows 8..21 in red.
+             * The right hand reaches further. Move its cuff with it. */
+            const float unit = 0.9f/82;
+            if (v->material == 1) {
+                /* Preserve the half-span of 23 pixels about column 33.
+                 * The shared fingertips reach 18.375 from center. */
+                const float sx = 1.68f, sy = 1.50f;
+                out[0] = sx*out[0] + copysignf(1, out[0])*(23 - 18.375f*sx)*unit + unit;
+                out[1] = (out[1] - 42*unit)*sy + 41.7f*unit;
+                out[2] += unit;
+                nx /= sx;
+                ny /= sy;
+            } else if (out[0] > 0 && ((index >= 2335 && index < 2779) ||
+                       (index >= 3465 && index < 3545) || index >= 3723)) {
+                /* 14-vexirk.pipe sleeves, cuff, lining and welt. */
+                out[0] *= 1.12f;
+                nx /= 1.12f;
+            }
+        }
         float length = sqrtf(nx*nx + ny*ny + nz*nz);
         if (!(length > 0) || !isfinite(length)) { free(mesh); return 0; }
         out[5] = nx / length;
         out[6] = ny / length;
         out[7] = nz / length;
     }
-    *vertex_count = (int)mesh->indexCount;
+    if (casting) {
+        const CSB_SlotMesh arcs = SLOT_MESH(vexirk_cast);
+        int arc_count;
+        if (!slot_mesh_build(&arcs, type, 0, vertices + shared_count*8u,
+                             capacity - shared_count*8u, &arc_count)) {
+            free(mesh);
+            return 0;
+        }
+        shared_count += arc_count;
+    }
+    *vertex_count = (int)shared_count;
     free(mesh);
     return 1;
+}
+
+void csb_v22_vexirk_fit_cast(float *vertices, int count)
+{
+    /* The hood occupies the inner 18 columns. Leave those undistorted
+     * and bend the extended arms and sparks progressively inward,
+     * mapping each outer tip to 0.01 short of the quarter-cell edge. */
+    const float unit = 0.9f/82, hood = 9*unit;
+    const float k = 1/(0.24f - hood) - 1/(32*unit - hood);
+    for (int i = 0; i < count; ++i) {
+        float *v = vertices + i*8;
+        float offset = fabsf(v[0]) - hood;
+        if (offset <= 0) continue;
+        float divisor = 1 + k*offset;
+        v[0] = copysignf(hood + offset/divisor, v[0]);
+        /* The local horizontal scale is the reciprocal square. */
+        v[5] *= divisor*divisor;
+        float len = sqrtf(v[5]*v[5] + v[6]*v[6] + v[7]*v[7]);
+        v[5] /= len;
+        v[6] /= len;
+        v[7] /= len;
+    }
 }
 
 static float slime_noise(int x, int y, int period)

@@ -753,7 +753,8 @@ done:
  * G607 has isolated points. G608 has overlapping translucent-looking veils,
  * so test its silhouette and yellow eyes. Compare C13's shared Bob poses
  * with their native frames, including the painted shadows in the original.
- * Check the silhouette and all visible colors of the other creatures. */
+ * C14 checks the cast silhouette and hand and arc positions before
+ * the robe texture adds the tie. Check all colors on the other actors. */
 static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, int type)
 {
     static const uint8_t slime[] = {7, 6, 10, 0, 9, 5, 12, 3};
@@ -761,18 +762,20 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
     static const uint8_t hound[] = {0, 12, 8, 11, 1, 15, 3, 15};
     static const uint8_t rive[] = {13, 15, 0, 8, 11, 12};
     static const uint8_t couatl[] = {6, 14, 0, 4, 15, 3, 8, 11, 7, 10, 5, 0};
+    static const uint8_t vexirk[] = {1, 8, 0, 11};
     static const uint8_t ant[] = {9, 10, 0, 14, 8, 15, 3, 5, 12, 13};
     static const uint8_t muncher[] = {3, 5, 0, 8, 15, 11, 12, 13};
     static const uint8_t viper[] = {5, 3, 12, 0, 9, 10, 8, 11, 15, 13, 1, 2};
     const uint8_t *slots = type == 1 ? slime : type == 3 ? eye :
                            type == 4 ? hound : type == 8 ? rive :
-                           type == 13 ? couatl : type == 16 ? ant :
-                           type == 22 ? viper : muncher;
+                           type == 13 ? couatl : type == 14 ? vexirk :
+                           type == 16 ? ant : type == 22 ? viper : muncher;
     const size_t slot_count = type == 1 ? sizeof(slime) : type == 3 ? sizeof(eye) :
                               type == 4 ? sizeof(hound) : type == 8 ? sizeof(rive) :
-                              type == 13 ? sizeof(couatl) : type == 16 ? sizeof(ant) :
-                              type == 22 ? sizeof(viper) : sizeof(muncher);
-    const int rows = type == 3 || type == 13 || type == 16 || type == 22 ? 3 : 2;
+                              type == 13 ? sizeof(couatl) : type == 14 ? sizeof(vexirk) :
+                              type == 16 ? sizeof(ant) : type == 22 ? sizeof(viper) : sizeof(muncher);
+    const int rows = type == 14 ? 1 :
+                     type == 3 || type == 13 || type == 16 || type == 22 ? 3 : 2;
     /* G0219:1628,1640 pack 0x0B for Slime Devil and 0x1D for Couatl. */
     const uint8_t clear = type == 1 ? 11 : type == 13 ? 13 : 4;
     static const struct {
@@ -785,6 +788,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {8, 607, 64, 13, 2, 0, 100}, {8, 608, 64, 93, 2, 1, 55},
         {13, 623, 64, 96, 2, 0, 57}, {13, 624, 111, 93, 3, 0, 56},
         {13, 625, 64, 96, 0, 0, 63}, {13, 626, 64, 90, 2, 1, 65},
+        {14, 630, 64, 56, 2, 1, 70},
         {16, 635, 63, 80, 2, 0, 71}, {16, 636, 56, 74, 3, 0, 62},
         {16, 637, 62, 80, 0, 0, 71}, {16, 638, 49, 74, 2, 1, 70},
         {17, 639, 46, 34, 2, 0, 81}, {17, 640, 42, 35, 3, 0, 77},
@@ -809,7 +813,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         int raw_hits = 0, raw_union = 0, yellow = 0, white = 0;
         unsigned source_colors = 0, mesh_colors = 0;
         int red = 0, sclera = 0;
-        int gold = 0, different = 0, intersection = 0, combined = 0, eyes = 0, dark = 0;
+        int gold = 0, different = 0, intersection = 0, combined = 0, yellow_hits = 0, dark = 0;
         if (!vertices ||
             !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
                 item, indexed, sizeof(indexed), &receipt) ||
@@ -849,7 +853,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 different += projected != source;
                 intersection += projected != clear && source != clear;
                 combined += projected != clear || source != clear;
-                eyes += projected == 11 && source == 11;
+                yellow_hits += projected == 11 && source == 11;
                 dark += projected == 0 && source == 0;
                 gold += projected == 9 && source == 9;
                 red += projected == 8 && source == 8;
@@ -865,10 +869,15 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                    item, intersection, combined, mesh_colors, source_colors, white);
             if ((mesh_colors & ~source_colors) || (mesh_colors & 0x4010) != 0x4010 ||
                 (attack && white < 40)) goto done;
+        } else if (type == 14) {
+            /* Only yellow above the waist comes from the modeled arcs. */
+            printf("CSB Vexirk G630: overlap=%d/%d red=%d arc_hits=%d yellow=%d\n",
+                   intersection, combined, red, yellow_hits, yellow);
+            if (red < 60 || yellow_hits < 210 || yellow < 330 || yellow > 440) goto done;
         } else if (type == 8) {
             printf("CSB Rive G%d: differences=%d overlap=%d/%d yellow=%d black=%d\n",
-                   item, different, intersection, combined, eyes, dark);
-            if ((!attack && different) || (attack && (eyes < 200 || dark < 600)))
+                   item, different, intersection, combined, yellow_hits, dark);
+            if ((!attack && different) || (attack && (yellow_hits < 200 || dark < 600)))
                 goto done;
         } else {
             printf("CSB %s G%d: overlap=%d/%d colors=%04x/%04x raw=%d/%d\n",
@@ -898,7 +907,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         if (type == 3 && !check_flying_eye_placement(vertices, count)) goto done;
         ++checked;
     }
-    ok = checked == (type == 1 || type == 3 || type == 8 ? 2 : 4);
+    ok = checked == (type == 14 ? 1 : type == 1 || type == 3 || type == 8 ? 2 : 4);
 done:
     free(vertices);
     return ok;
@@ -5093,7 +5102,9 @@ int main(int argc, char **argv)
             if (runtime->active_group_state[slot].valid &&
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) vexirk = &runtime->active_group_state[slot];
-        if (!vexirk || vexirk->aspect[0] & 0x80u) goto cleanup;
+        if (!vexirk || vexirk->aspect[0] & 0x80u ||
+            !check_slot_projection(profile->fmtowns_graphics_bytes,
+                                   profile->fmtowns_graphics_size, 14)) goto cleanup;
         old_directions = vexirk->directions;
         vexirk->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         record[4] = 14u; /* Source creature #14 on original C07 pose. */
@@ -5124,10 +5135,23 @@ int main(int argc, char **argv)
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
-                &viewport_quads)) goto cleanup;
+                &viewport_quads) ||
+            !write_capture(getenv("FIRESTAFF_CSB_V22_VEXIRK_ATTACK_CAPTURE"), saved))
+            goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             vexirk_attack_changed += memcmp(saved + i, first + i, 3u) != 0;
-        vexirk->aspect[0] &= 0x7fu;
+        /* ReDMCSB DUNVIEW.C F0115:5466 reflects the attacking image. */
+        vexirk->aspect[0] ^= 0x40u;
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        size_t flipped = 0;
+        for (i = 0; i < pixels; i += 4u)
+            flipped += memcmp(saved + i, first + i, 3u) != 0;
+        if (flipped < 100u) goto cleanup;
+        printf("CSB Vexirk G630 cast flip=%zu\n", flipped);
+        vexirk->aspect[0] ^= 0xc0u;
         vexirk->directions = old_directions;
         record[4] = 7u;
         if (vexirk_changed < 100u || vexirk_side_changed < 100u ||

@@ -4067,7 +4067,9 @@ live attack timing and occlusion during movement open.
 Check the shared C14 Bob mesh in a natural moving and casting group
 against matched F31 emulator frames. Verify cell placement, floor contact,
 clipping, hood depth, folded sleeves and eye visibility under map lighting.
-Compare the G630 discharge width and branching and the two robe greys.
+Compare the timing and pattern of the G630 discharge and the two robe
+greys. Check the packed cast at (4,26) facing south in motion. The
+authored branches still differ from the original scattered sparks.
 Check the material tie under movement and dungeon lighting. The short
 end is partly hidden by a sleeve at rest. Keep the rejected stepped H3.5
 study out of runtime.

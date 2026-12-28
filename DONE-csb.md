@@ -17574,6 +17574,39 @@ audible once-only C001. The latter opens the fakewall, disables the
 sensor and plays the FM Towns switch sound. Natural timing and failed
 timer injection remain unverified. Local effects remain deferred.
 
+## CSB Modern G630 Vexirk discharge
+
+ReDMCSB `DUNVIEW.C` G0219:1641 and F0115:5321-5346,5465-5468
+select the frontal cast and its flip for C14 (`DUNGEON.C` G0243:708).
+Both F31 editions decode G630 to 64 by 56 with index FNV-1a
+`198c503d`. The open hands now span the original 46 columns, up
+from 36.75. CSB keeps the shared Bob body and replaces its four
+trailing light parts during a cast. The new branching discharge uses
+246 points and 440 triangles. The full cast fits in 24,258 of the
+24,300 available vertices. A packed cast keeps the central 18 columns
+at full width and bends the outer edges into its quarter square.
+
+Bob 1.3.1 strict checks passed for all 26 shared parts at rest and
+in attack and both new spark parts. Re-exporting the CSB mesh produced
+identical bytes. The local eightfold supersampled mask comparison
+improved cast intersection over union from 61.5% to 73.5%. The other
+three views remained at 92.2%, 79.6% and 92.8%. Sampling visible
+triangles at native pixel centers gave 1318/1808 for G630. Of the 401
+yellow pixels above the waist, 226 aligned with the modeled arcs, up
+from 42. Matching red samples rose from 26 to 70 of 113. Depth and
+individual forks remain interpretations of the original artwork.
+
+GCC and Clang shared creature checks passed. Both F31 editions passed
+the default and software GL probes with a mirrored cast and exact
+restoration of the original Rockpile frame. A separate MINI map 8
+check used 22 fixed camera positions per edition. All resting frame
+hashes matched the previous build. English and Japanese hashes also
+matched after setting the attack bit on the placed group at (3,26),
+then on five additional packed groups, and with the cast flip. All 23
+submitted cast packets per edition stayed inside their source squares
+in each six-group run. Live attack timing and a matched emulator
+comparison remain open.
+
 ## CSB Modern Mon Vexirk waist tie
 
 ReDMCSB DUNVIEW.C G0219:1641 and F0115:5319-5394 select G627..630.

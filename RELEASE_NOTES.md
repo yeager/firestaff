@@ -31,7 +31,7 @@
 - CSB Modern keeps grouped Viper Demons within their own quarter cells so adjacent bodies stay separate. Centered demons retain their size.
 - CSB Modern keeps Rockpile groups in their own quarter cells so adjacent piles stay distinct and clear of walls. Centered Rockpiles keep their size.
 - CSB Modern Armoured Worms fit their half of the corridor, keeping their tails visible in tight spaces. Their side profile is lower and their jaws rise higher during frontal attacks.
-- CSB Modern Vexirks wear the original yellow waist tie, keep red eyes, raise red hands beneath yellow sparks and reach the original casting height relative to rest.
+- CSB Modern Vexirks wear the original yellow waist tie, keep red eyes and spread their hands beneath branching yellow sparks. Neighboring casters keep their spells within their own space.
 - CSB Modern adds source-light-aware diffuse bounce to grazing dungeon walls.
 - CSB Modern ambient haze dims with the dungeon lighting palette.
 - CSB Modern preserves active floor colors across the panoramic view and limits optional planar reflections to structural floors.
