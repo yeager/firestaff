@@ -8426,11 +8426,13 @@ int main(int argc, char **argv)
             for (i = 0; i < pixels; i += 4u)
                 weapon_changed += memcmp(saved + i, second + i, 3u) != 0;
             {
-                const int subtypes[] = {4, 22, 25, 26, 30, 33, 3, 20, 21, 16, 40, 42, 41, 43, 35, 36};
-                const int graphics[] = {510, 532, 513, 544, 546, 549, 536, 520, 520, 541, 550, 529, 531, 564, 530, 530};
+                const int subtypes[] = {4, 22, 25, 26, 30, 33, 3, 20, 21, 16, 40, 42, 41, 43, 35, 36, 0, 1};
+                const int graphics[] = {510, 532, 513, 544, 546, 549, 536, 520, 520, 541, 550, 529, 531, 564, 530, 530, 537, 537};
                 for (size_t fixed = 0; fixed < sizeof(subtypes)/sizeof(subtypes[0]); ++fixed) {
                     size_t visible = 0;
                     expanded[old_size + 10] = (uint8_t)subtypes[fixed];
+                    /* The tiny G537 ring is hidden in cell zero of this scene. */
+                    group[1] = graphics[fixed] == 537 ? 0x78u : 0x38u;
                     if (!csb_v22_scene_projectile_object_pc34(
                             &projectile, runtime, &object) ||
                         csb_v1_viewport_f0115_first_object_native_graphic_pc34(
@@ -8448,6 +8450,7 @@ int main(int argc, char **argv)
                            subtypes[fixed], visible);
                 }
             }
+            group[1] = 0x38u;
             expanded[old_size + 10] = 5u; /* M066 selects M613 */
             if (weapon_changed < 20u || csb_v22_scene_projectile_object_pc34(
                     &projectile, runtime, &object)) goto cleanup;
@@ -9206,6 +9209,11 @@ int main(int argc, char **argv)
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                             type, subtype) != 530 || changed < 20u) goto cleanup;
                     printf("CSB V2.2 F31 wand %d viewport: changed=%zu\n", subtype, changed);
+                }
+                if (type == 5 && (subtype == 0 || subtype == 1)) {
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 537 || changed < 20u) goto cleanup;
+                    printf("CSB V2.2 F31 ring %d viewport: changed=%zu\n", subtype, changed);
                 }
                 if (type == 5 && subtype == 16) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(

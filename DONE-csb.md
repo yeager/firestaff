@@ -15145,3 +15145,10 @@ inferred. Natural throws and close views remain open.
 F0267 checks levitation after the teleporter loop. Two-hop Chaos routes
 now admit pit endpoints. The local tick suite and 1,092 controlled F31E/J
 probes passed. Cross-map and longer routes remain guarded.
+
+## CSB G537 Eye of Time and Stormring
+
+GPT-6.3 Astra authored a shared Bob ring from the six by three pixel
+original contour. The inventory icons differ. Both editions passed
+geometry, export, original floor and staged flight tests on default and
+software GL. The flight test uses cell 1. Natural throws remain open.

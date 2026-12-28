@@ -14,7 +14,7 @@ def main():
                         choices=("morningstar", "stone_club", "rock", "wood_club",
                                  "stick", "throwing_star", "dart", "flamitt", "crossbow",
                                  "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword", "mace",
-                                 "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn", "wand"))
+                                 "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn", "wand", "ring"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -66,6 +66,8 @@ def main():
         materials = {"body": 0, "bell": 2}
     elif model == "wand":
         materials = {"wand": 0}
+    elif model == "ring":
+        materials = {"band": 0, "seat": 1, "stone": 2}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
