@@ -836,11 +836,13 @@ int nexus_v1_title_swtchr_command_execute(const uint8_t *source, size_t source_s
     uint8_t *high, *low;
     uint32_t response;
     if (!invoke || !result || source_size != 38640u || low_size != 0x100000u ||
-        high_size != 0x100000u || (target != 0x00208a28u && target != 0x00208aaau) ||
+        high_size != 0x100000u || (target != 0x00208a28u && target != 0x00208aaau &&
+         target != 0x00208e70u && target != 0x00208e98u) ||
         !angle_separate(source, source_size, low_ram, low_size) ||
         !angle_separate(source, source_size, high_ram, high_size) ||
         !angle_separate(high_ram, high_size, low_ram, low_size) ||
-        memcmp(low_ram + 0x8a18, source + 0x8a08, 0x1ac)) return 0;
+        memcmp(low_ram + 0x8a18, source + 0x8a08, 0x1ac) ||
+        memcmp(low_ram + 0x8e70, source + 0x8e60, 0x50)) return 0;
     for (size_t i = 0; i < source_size; ++i) {
         hash ^= source[i];
         hash *= UINT64_C(1099511628211);
@@ -852,10 +854,17 @@ int nexus_v1_title_swtchr_command_execute(const uint8_t *source, size_t source_s
         packet[2] = (uint8_t)r6;
         packet[3] = (uint8_t)r7;
         packet[4] = (uint8_t)r4;
-    } else {
+    } else if (target == 0x00208aaau) {
         packet[0] = 72;
         packet[1] = (uint8_t)r4;
         packet[4] = (uint8_t)r5;
+    } else {
+        call.r4 = 0x200;
+        packet[0] = target == 0x00208e70u ? 112 : 113;
+        packet[4] = (uint8_t)r4;
+        packet[5] = (uint8_t)(r5 >> 16);
+        packet[6] = (uint8_t)(r5 >> 8);
+        packet[7] = (uint8_t)r5;
     }
     high = malloc(high_size);
     low = malloc(low_size);

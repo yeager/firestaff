@@ -6781,3 +6781,7 @@ packet, records the status byte, compacts the remaining records and
 updates the queue flag after the status check. The implementation rejects
 queues larger than 255 entries. Retail SH-2 comparisons cover empty queues,
 sentinel fields and stopping at each tested entry.
+
+The command helper also models 00208E70 and 00208E98, including the
+512 status selector and the three low bytes of the second argument.
+The verifier compares both packets with retail SH-2 execution.

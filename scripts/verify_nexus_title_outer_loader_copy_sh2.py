@@ -2618,7 +2618,7 @@ def main():
             command.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
                 *([ctypes.c_uint32] * 5), ctypes.c_void_p, ctypes.c_size_t, tick_invoke_type,
                 ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
-            for target in (0x00208a28, 0x00208aaa):
+            for target in (0x00208a28, 0x00208aaa, 0x00208e70, 0x00208e98):
                 for command_args in ((0, 0, 0, 0), (0x1234, 0x5678, 0x9abc, 0xdef0),
                              (0xffffffff, 0x80000000, 0x12345678, 0xabcdef01)):
                     machine = SwtchrStatusMachine(before, high_seed)
