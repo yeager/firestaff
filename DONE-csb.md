@@ -16201,3 +16201,16 @@ and both GL paths.
 Median CPU time across three runs of 2,000 placements fell from 4.67
 to 2.60 microseconds for floor geometry and 9.18 to 4.81 for the flight
 packet. These local measurements exclude GPU drawing.
+
+## CSB PC-9801 pcrecomp recheck
+
+The existing local original CSB.EXE was checked again with the local
+pcrecomp checkout, Capstone and Unicorn. The reachable-candidate
+wrapper compared 32 instructions across 512 vectors. The four
+0x400-byte load-module windows compared 2,768, 2,048, 1,920 and
+2,000 pairs respectively. All comparisons agreed.
+
+These are isolated instruction comparisons with the wrappers' checksum
+and code-segment adjustments. They do not execute the game or verify
+FM Towns gameplay or video. The original executable and tool copies
+remain outside the repository.
