@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern adds the sculpted Choker.
 - CSB Modern adds the sculpted Lock Picks.
 - CSB Modern adds the sculpted Magnifier.
 - CSB Modern adds the sculpted charged Firestaff.

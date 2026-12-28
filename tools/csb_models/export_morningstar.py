@@ -15,7 +15,7 @@ def main():
                                  "stick", "throwing_star", "dart", "flamitt", "crossbow",
                                  "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword", "mace",
                                  "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn", "wand", "ring",
-                                 "complete_staff", "magnifier", "lock_picks"))
+                                 "complete_staff", "magnifier", "lock_picks", "choker"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -76,6 +76,8 @@ def main():
         materials = {"handle": 0, "rim": 2, "lens": 4}
     elif model == "lock_picks":
         materials = {"casebody": 0, "strap": 3, "stud": 4}
+    elif model == "choker":
+        materials = {"back": 0, "front": 1, "stone": 2, "bars": 4}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -160,6 +162,11 @@ def main():
                             band = 1
                         elif x > 1:
                             band = 2
+                    elif model == "choker" and material == 2:
+                        # G574 has a cyan glint on the upper left facet.
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        if x < -2.35 and z < 2.45 and y > 2.8:
+                            band = 3
                     elif model == "wand":
                         # Black tips, dark wood and the two bright G530 collars.
                         column = 10.5+(p[0]+q[0]+r[0])/3

@@ -4812,3 +4812,7 @@ Inspect the lens and handle in close views and natural throws.
 ## CSB G576 Lock Picks review
 
 Inspect the case and clasp during natural throws and close views.
+
+## CSB G574 Choker review
+
+Inspect the setting in close views and natural throws.

@@ -1102,6 +1102,36 @@ int csb_v22_lock_picks_textures(const uint8_t palette[16][3], uint8_t *color,
     return blade_palette(palette, color, detail, capacity, indices, roughness);
 }
 
+/* ReDMCSB DUNGEON.C G0237:256 maps junk 48 to aspect 75.
+ * DUNVIEW.C G0209:1499 adds 76 to M612 for G574. F0142:1226
+ * retains this aspect in flight. M564 entry 139 names the Choker. */
+#include "csb_v22_choker_mesh.inc"
+
+int csb_v22_choker_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(choker_faces)/sizeof(choker_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        float *triangle = vertices+i*24u;
+        sword_triangle(triangle, choker_points[choker_faces[i].a],
+                       choker_points[choker_faces[i].b],
+                       choker_points[choker_faces[i].c], 0);
+        /* Split each metal-mask band into two 16-texel palette strips. */
+        for (int j = 0; j < 3; ++j)
+            triangle[j*8+3] = 0.125f*choker_faces[i].material + 0.5f*triangle[j*8+3];
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_choker_textures(const uint8_t palette[16][3], uint8_t *color,
+                                 uint8_t *detail, size_t capacity)
+{
+    static const int indices[8] = {0,0,14,4,15,15,15,15};
+    static const uint8_t roughness[8] = {161,134,48,33,81,81,81,81};
+    return blade_palette(palette, color, detail, capacity, indices, roughness);
+}
+
 /* Bob-authored geometry follows F31 bitmap 532. The editable source and
  * deterministic export live in tools/csb_models. */
 #include "csb_v22_morningstar_mesh.inc"

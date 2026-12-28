@@ -15248,3 +15248,10 @@ F0267 permits up to 999 C01 moves. The preview accumulates rotation and
 ordered BUZZ targets across the chain before committing. Local tick tests
 and 1,106 controlled F31E/J probes passed. Cross-map and other effects
 remain guarded.
+
+## CSB G574 Choker
+
+GPT-6.3 Astra authored the black band and blue setting in Bob. Both
+original contours match before lighting. Geometry, export, original floor
+and staged flight passed on default and software GL. Depth and finish are
+inferred. Natural throws and close views remain open.
