@@ -31,7 +31,7 @@ static uint16_t delta(bool jp) { return jp?0u:0x83u; }
 static unsigned draw_shift(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
 {
     unsigned shift=theron_v1_selected_pixel_low_jp_draw_shift(b);
-    if (shift || !b || !c || c->pc<0x59b3u || c->pc>0x59b6u ||
+    if (shift || !b || !c || c->pc<0x59a3u || c->pc>0x59b6u ||
         b->mpr[5]!=0x70u) return shift;
     static const uint8_t outer[]={0x77,0x45,0x5c,0xce,0x77,0x45,0xa9,0xcc,
         0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
@@ -42,6 +42,27 @@ static unsigned draw_shift(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *
         !eq(b,0x21eb,0xad) || !eq(b,0x21ec,0xc6) ||
         !eq(b,0x21ed,0xac) || !eq(b,0x21ee,0xdb)) return 0;
     for (unsigned i=0;i<sizeof outer;i++) if (!eq(b,(uint16_t)(0x21ef+i),outer[i])) return 0;
+    /* The $4BFF inline root becomes $4CFF after INC $02.
+     * The saved pointer is $0000 on this frame. */
+    if (b->mpr[3]==0x6d && b->mpr[6]==0x69 &&
+        eq(b,0x21e4,0x6e) && eq(b,0x21e5,0x4b) &&
+        eq(b,0x21e1,0x00) && eq(b,0x21e2,0x00) && eq(b,0x21e3,0xff) &&
+        eq(b,0x4bfd,0x20) && eq(b,0x4bfe,0xa8) && eq(b,0x4bff,0x48)) {
+        uint8_t expected_sp=c->pc<=0x59b0u?0xe0:
+            (c->pc==0x59b1u || c->pc==0x59b3u)?0xe1:0xe2;
+        bool instruction=c->pc==0x59a3u || c->pc==0x59a4u || c->pc==0x59a6u ||
+            c->pc==0x59a8u || c->pc==0x59aau || c->pc==0x59acu || c->pc==0x59aeu ||
+            c->pc==0x59b0u || c->pc==0x59b1u || c->pc==0x59b3u ||
+            c->pc==0x59b4u || c->pc==0x59b6u;
+        bool pointer=c->pc<0x59acu ? eq(b,0x2001,0xff) && eq(b,0x2002,0x4b) :
+            c->pc<0x59b3u ? eq(b,0x2001,0xff) && eq(b,0x2002,0x4c) :
+            c->pc<0x59b6u ? eq(b,0x2001,0x00) && eq(b,0x2002,0x4c) :
+            eq(b,0x2001,0x00) && eq(b,0x2002,0x00);
+        if (instruction && c->sp==expected_sp && pointer &&
+            (c->pc<0x59a8u || eq(b,0x2003,0x05)) &&
+            (c->pc<0x59b0u || eq(b,0x2004,0x4c))) return 1;
+    }
+    if (c->pc<0x59b3u) return 0;
     /* $59A3 has saved the dispatch target in $03/$04. */
     if (b->mpr[3]==0x6d && b->mpr[6]==0x69 &&
         eq(b,0x21e4,0x6e) && eq(b,0x21e5,0x4b) &&
@@ -67,6 +88,8 @@ static uint16_t draw_caller(TheronV1SceneColdMappedBus *b,unsigned draw,
 {
     uint16_t threshold=theron_v1_selected_pixel_low_jp_threshold_caller(b);
     if (threshold) return threshold;
+    if (draw==1u && c && c->pc>=0x59acu && c->pc<=0x59b6u &&
+        eq(b,0x2003,0x05)) return 0x4bffu;
     if (draw==1u && c && c->pc>=0x59b3u && c->pc<=0x59b6u) {
         static const uint16_t roots[]={0x4bf7,0x4c50,0x4bff,0x4c18,0x4c2c,0x4c34};
         for (unsigned i=0;i<sizeof roots/sizeof roots[0];i++) {

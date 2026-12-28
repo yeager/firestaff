@@ -3909,10 +3909,18 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             bool clip_call=clip && pc==0xc3a5u && h->cpu.sp==0xe0u &&
                 lub_word(&h->bus,0x21e1u,0xc1e4u);
             bool clip_work=clip && theron_v1_startup_low_us_4b33_clip_frame(&h->bus,&h->cpu);
-            bool finish=clip && pc>=0xc3f8u && pc<0xc515u && h->cpu.sp<=0xe0u &&
-                lub_word(&h->bus,0x21e1u,0xc1e4u);
-            if (call || helper || post || clear || zero || clip_call || clip_work || finish) {
+            bool finish=clip && ((pc>=0xc3f8u && pc<0xc515u && h->cpu.sp<=0xe0u &&
+                lub_word(&h->bus,0x21e1u,0xc1e4u)) ||
+                theron_v1_startup_low_us_4b33_finish_clip_frame(&h->bus,&h->cpu) ||
+                theron_v1_startup_low_us_4b33_finish_multiply_frame(&h->bus,&h->cpu));
+            bool clip_tai=clip && pc==0xc39eu && h->cpu.sp==0xe0u;
+            if (call || helper || post || clear || zero || clip_call || clip_work || finish || clip_tai) {
                 unsigned cycles=0; uint8_t prior=h->cpu.p;
+                if (clip_tai) {
+                    if (!theron_v1_startup_low_us_4b33_clip_tai(&b->tia,&h->bus,&h->cpu,
+                        b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
+                    return step_loaded_tia(b,budget);
+                }
                 if (post && pc==0xc1e7u) {
                     if (!theron_v1_startup_low_us_4b33_clip_tii(&b->tia,&h->bus,&h->cpu,
                         b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
@@ -11030,6 +11038,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             h->bus.mpr[5]==0x70u &&
             (h->bus.mpr[6]==0x6bu || (b->startup_far_source.jp &&
              (theron_v1_selected_pixel_low_jp_draw_shift(&h->bus)==1u ||
+              (h->cpu.pc>=0x59a3u && h->cpu.pc<=0x59b6u && h->bus.mpr[6]==0x69u &&
+               h->bus.mpr[3]==0x6du && gr_word(&h->bus,0x21e4u,0x4b6eu)) ||
               gr_low_jp_scene_bitmap_tail_frame(&b->startup_bitmap_source,&h->bus,&h->cpu)))) &&
             theron_v1_selected_bitmap_tail_owns(&b->startup_bitmap_source,&h->bus,&h->cpu)) {
             if (h->cpu.pc==(b->startup_far_source.jp?0xb985u:0xba08u)) {

@@ -302,4 +302,26 @@ static inline TheronV1NativeSceneClipFinishResult theron_v1_startup_low_us_4b33_
  if(!theron_v1_startup_low_us_4b33_frame(&view)) return THERON_NATIVE_CLIP_FINISH_INVALID;
  return theron_v1_native_scene_clip_finish_step(source,b,c,cycles);
 }
+/* $C3F8 calls the live $C2D2 clip routine. Its return word stays at
+ * $21DF while the routine and its nested calls execute. */
+static inline bool theron_v1_startup_low_us_4b33_finish_clip_frame(
+ TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
+{
+ return b && b->bound && c && !(c->p&0x28u) && b->mpr[2]==0x68 &&
+  b->mpr[5]==0x70 && b->mpr[6]==0x69 && c->pc>=0xc2d2 && c->pc<0xc39e &&
+  c->sp<=0xde && lub_word(b,0x21df,0xc3fa) && lub_word(b,0x21e1,0xc1e4) &&
+  lub_word(b,0x2003,0xc1e2) &&
+  (lub_word(b,0x2001,0x4b35) || lub_word(b,0x2001,0x4b3e));
+}
+/* $C484 calls $5B0F. The multiply routine uses no stack temporaries,
+ * and its RTS returns to $C487 with the outer $C1E4 frame intact. */
+static inline bool theron_v1_startup_low_us_4b33_finish_multiply_frame(
+ TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
+{
+ return b && b->bound && c && !(c->p&0x28u) && b->mpr[2]==0x68 &&
+  b->mpr[5]==0x70 && b->mpr[6]==0x69 && c->pc>=0x5b0f && c->pc<=0x5b30 &&
+  c->sp==0xde && lub_word(b,0x21df,0xc486) && lub_word(b,0x21e1,0xc1e4) &&
+  lub_word(b,0x2003,0xc1e2) &&
+  (lub_word(b,0x2001,0x4b35) || lub_word(b,0x2001,0x4b3e));
+}
 #endif

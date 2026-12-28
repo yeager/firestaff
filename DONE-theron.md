@@ -1,3 +1,12 @@
+## 2026-12-28 — verify Modern input and regional continuations
+
+Modern presentation geometry and SDL pointer mapping pass the 4K and 32:9
+regressions. The physical pad test covers individual directions, buttons and
+chords. The JP inline bitmap pointer and US clip continuations use their
+source-qualified stack frames. Focused tests and native debug checks pass
+on trv2. Strict original-media replay remains partial at JP $4B6F (frame
+3385) and US $C2EB (frame 3147), with zero position changes.
+
 ## 2026-12-21 — compare native facing selection and collision gate
 
 ## 2026-12-28 — verify regional bitmap and clip handoffs

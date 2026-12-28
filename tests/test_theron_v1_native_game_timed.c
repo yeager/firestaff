@@ -522,6 +522,38 @@ int main(int argc,char **argv)
         assert(theron_v1_scene_cold_bus_read(&host->bus,0x2927,&v) && v==(gate_set==1 ? 0 : 0xff));
         game.pad_active=false; game.pad_boundary=false; game.pad_remaining=0;
     }
+    /* Exercise the original two-nibble poll through the physical port.
+     * Each single direction/button and several simultaneous inputs must
+     * survive the active-low reads and be written to the game's $28B8.
+     * $0F takes the source reset path and is covered above. */
+    static const uint8_t held_inputs[]={
+        0x00,0x01,0x02,0x04,0x08,0x10,0x20,0x40,0x80,
+        0x11,0x22,0x44,0x88,0x91,0x62,0xab
+    };
+    for (unsigned input=0;input<sizeof held_inputs;input++) {
+        game.raster=(TheronV1NativeGameRaster){.host=host,.audio=timed->audio,
+            .source=raster_source,.speed=THERON_CPU_CLOCK_HIGH,.active=true,.boundary=true};
+        host->cpu=(TheronV1ColdCpu){.pc=entry,.p=4,.sp=0xf0};
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x28b8,(uint8_t)~held_inputs[input]));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2922,0));
+        assert(theron_v1_host_physical_pad_publish(&stage->runtime.pad,held_inputs[input],true));
+        TheronV1NativeGameTimedResult result=THERON_NATIVE_GAME_TIMED_STEP;
+        for (unsigned i=0;i<200;i++) {
+            uint16_t vector=0;
+            result=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector);
+            if (result==THERON_NATIVE_GAME_TIMED_FRAME)
+                assert(theron_v1_cold_stage2_timed_next_frame(timed));
+            else if (result==THERON_NATIVE_GAME_TIMED_IRQ_HANDLER) break;
+            else assert(result==THERON_NATIVE_GAME_TIMED_STEP);
+            int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+            while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+        }
+        assert(result==THERON_NATIVE_GAME_TIMED_IRQ_HANDLER && host->cpu.pc==gate+9u);
+        uint8_t polled=0;
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x28b8,&polled));
+        assert(polled==held_inputs[input]);
+        game.pad_active=false; game.pad_boundary=false; game.pad_remaining=0;
+    }
     /* Continue the live zero gate with authenticated joypad and mapper
      * code. Controlled RAM covers both call paths and the no-call path. */
     TheronV1NativeJoypadSource joy={0};

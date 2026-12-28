@@ -10,12 +10,11 @@
 - Resolve any remaining timing and device ownership differences before
   declaring gameplay parity.
 
-The latest strict original-media replay reaches JP $59B3 at frame 3384
-and US $C39E at frame 3147. Both report zero position changes.
-Continue the threshold bitmap pointer restore and the US clip transfer
-from these boundaries.
-Modern supports native UHD and 32:9 presentation scaling. The selector and
-viewport geometry tests cover the corresponding settings and output mapping.
+The latest strict original-media replay reaches JP $4B6F at frame 3385
+and US $C2EB at frame 3147. Both report zero position changes.
+Continue the source-qualified JP scene return and US clip arithmetic.
+Modern supports UHD and 32:9 presentation scaling. Selector, geometry and
+SDL inventory pointer tests cover the corresponding settings and mapping.
 Physical display and complete interactive input verification remain open.
 
 The dated entries below preserve earlier investigation history.
