@@ -3943,11 +3943,12 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                 view->world.partyMapIndex, mapIndex, index,
                                 &directions)) return 0;
                         primitive.sourceCreatureMesh = 1u;
-                        int centerRat = draw->creatureType == DM1_CREATURE_PAIN_RAT &&
+                        int centerPose = (draw->creatureType == DM1_CREATURE_PAIN_RAT ||
+                                          draw->creatureType == DM1_CREATURE_STONE_GOLEM) &&
                             m11_dm1_pc34_center_lane(view, x, z, draw->depthIndex);
                         const struct CreatureAIState_Compat *single =
                             (draw->creatureType == 21 || draw->creatureType == 14 ||
-                             draw->creatureType == 24 || centerRat) ?
+                             draw->creatureType == 24 || centerPose) ?
                             m11_dm1_pc34_single_active(view, thing, mapIndex, x, z) : NULL;
                         if ((single || vexirkPair) && (draw->creatureType == 21 || m11_dm1_pc34_vexirk_cast(draw->graphicsId)))
                             primitive.sourceOituProfileMirror = (uint8_t)draw->mirrored;
@@ -3990,7 +3991,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             primitive.sourceOituProfileMirror = (uint8_t)draw->mirrored;
                             primitive.creatureAttack = (float)dm1_modern_wizard_eye_pose(
                                 draw->depthIndex, draw->graphicsId);
-                        } else if (single && centerRat) {
+                        } else if (single && draw->creatureType == DM1_CREATURE_STONE_GOLEM) {
+                            m11_dm1_pc34_golem_pose(&primitive, draw);
+                        } else if (single && draw->creatureType == DM1_CREATURE_PAIN_RAT) {
                             m11_dm1_pc34_pain_rat_pose(&primitive, draw);
                         } else if (draw->creatureType == 19) {
                             primitive.creatureAttack = (float)dm1_modern_materializer_cast(draw->graphicsId);

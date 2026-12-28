@@ -145,6 +145,53 @@ matching the east profile. These are controlled host results. The
 original map 3 Magenta Worm groups all contain two members and are
 outside this single-member check.
 
+## Centred Stone Golem projection
+
+G0219 line 1636 also uses coordinate set 1. The Stone Golem occupies
+a full square. F0115 lines 5242–5255 therefore keep cell 4 in **all**
+four headings. C696 zones 3309, 3294 and 3269 give inclusive bottoms
+119, 89 and 73. Counting from screen row 33 puts G609–612 at row 52,
+their D2 derivatives at 57 and D3 at 63, one row below the old draw.
+The centred F0129 sampler uses the native 64×101 bitmap. F0115 lines
+5524–5533 reflect G811 even with the ordinary flip bit clear.
+
+Repeat the diagnostic setup above with map 6 in slot 0. For D1 face
+north from (4,15) towards GROUP 113 at (4,14). For D2 and D3 face
+west from (16,29) and (17,29) towards GROUP 151 at (14,29).
+Set the low two facing bits as above. Only one G610 pixel remained
+lit in the stock darkness. In the **diagnostic copy only**, clear the
+high nibble of the little-endian word at byte 56 after exchanging the
+descriptors and before computing the checksum. This selects the
+stock difficulty-zero lighting in PANEL.C F0337 line 365. The
+east-facing D1 test copy had MD5 `1b69664641a5efc2abdfd2513d714b37`.
+The original executable and graphics stayed unchanged.
+
+The table gives the measured horizontal offsets from the base X in
+order of relative facing. Each of the 12 captures matched the host
+projection on **every opaque RGB texel**, excluding index 4. All
+vertical offsets were zero. Offsets describe the best matching
+positions within G0223's range. They do not identify the ACTIVE bits.
+
+| Distance | Base X,Y | Size | Rear | Right-facing profile | Front | Left-facing profile |
+| --- | --- | --- | --- | --- | --- | --- |
+| D1 | 80,52 | 64×101 | G611 +2 | G610 +2 | G609 +1 | G610 −2 |
+| D2 | 91,57 | 42×66 | G815 0 | G813 −1 | G811 −1 | G813 +1 |
+| D3 | 98,63 | 28×44 | G814 0 | G812 0 | G810 −1 | G812 −1 |
+
+The host test keeps the original map data and installs the bright
+palette. It compares row-major FNV-1a digests from the captures and
+checks the entire indexed viewport in Original and Modern. Both
+draws begin with the same RNG state for the field behind GROUP 113.
+Two controlled swings per depth exercise the ACTIVE attack and
+flip bits without a global cue. The profile and rear cases also set
+the attack bit to check that the club stays upright. These checks do
+not establish the timing of a swing in a natural encounter.
+
+Across 18 controlled poses, CPU and OpenGL material masks differed
+by at most two samples. Profile intersection over union with the
+source mask was about 72% at D1, 73% at D2 and 64% at D3. The meshes
+and their fit are unchanged.
+
 ## Regression scope
 
 `test_dm1_v1_creature_render_pc34_compat_integration` checks both
@@ -163,5 +210,5 @@ G820/G821 Mummy trio, G821 portal, map 11 Oitu overlap and G648.
 Both map 11 views leave six G654 texels behind the flask. The
 [ultrawide tests](../dm1/DM1_MODERN_ULTRAWIDE.md#ruster-turns-in-the-side-bands)
 verify both Ruster and Demon orientations against walls. The retail
-comparisons cover the centred Ruster and the visible Pain Rat
-poses above. The ultrawide extensions are host-only.
+comparisons cover the centred Ruster, the visible Pain Rat poses
+and the illuminated Stone Golem views above. The ultrawide extensions are host-only.

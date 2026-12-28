@@ -1,3 +1,9 @@
+## PC34 centred Stone Golem
+
+The [map 6 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-stone-golem-projection)
+covers all four headings at D1–D3. Original and Modern use the full-square
+anchor, reflected D2 front and per-creature swing selection.
+
 ## PC34 centred Pain Rat
 
 The Pain Rat uses the [original half-square anchors](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-pain-rat-projection)

@@ -1,4 +1,5 @@
 # Unreleased development notes
+- DM1 PC 3.4 corrects centred Stone Golem positions, distant views and swing reflections.
 - DM1 PC 3.4 corrects the height, scale and reflections of centred Pain Rats.
 - DM1 PC 3.4 positions centred Rusters at the original height and removes excess cyan from distant views.
 - DM1 PC 3.4 corrects reversed creature profiles in Original and Modern, including ultrawide side views.

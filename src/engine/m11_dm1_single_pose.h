@@ -3,6 +3,7 @@
 
 #include "m11_game_view.h"
 #include "dm1_modern_scene.h"
+#include "dm1_modern_creature_mesh.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "dm1_v1_creature_render_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
@@ -30,6 +31,24 @@ static inline void m11_dm1_pc34_pain_rat_pose(Dm1ModernPrimitive *p,
     p->creatureAttack=(float)(g==599 || g==790 || g==791);
 }
 
+/* G0219:1636, F0115:5321–5331. Both hands hold the club upright
+ * in profile even if ACTIVE has a strike. G811 has a special D2 flip. */
+static inline void m11_dm1_pc34_golem_pose(Dm1ModernPrimitive *p,
+    const M11_Dm1CreatureHostPresentationReceipt *draw)
+{
+    int g=draw->graphicsId;
+    p->creatureAttack=(float)(g==612 || g==816 || g==817);
+    p->sourceOituProfileMirror=(uint8_t)draw->mirrored;
+    if(g==610 || g==812 || g==813)p->sourceGolemForm=DM1_GOLEM_PROFILE;
+    if(g==611 || g==814 || g==815)p->sourceGolemForm=DM1_GOLEM_REAR;
+    /* The crown and toe both project ahead of the center. */
+    if(g==609 || g==610 || g==612){
+        float row=p->height/101.0f;
+        p->height-=row*(g==612?9.0f:7.0f);
+        if(g==610)p->previousY=p->y+=2.0f*row;
+    }
+}
+
 /* ReDMCSB DUNGEON.C F0147:1303-1310 uses ACTIVE_GROUP directions
  * on the party map. DUNVIEW.C F0115:5222,5242-5244,5299,5321-5344
  * selects the individual direction and aspect. A centred single creature
@@ -48,6 +67,7 @@ static inline const struct CreatureAIState_Compat *m11_dm1_pc34_single_active(
         things->groups[group].creatureType!=13 && things->groups[group].creatureType!=24 &&
         things->groups[group].creatureType!=10 &&
         things->groups[group].creatureType!=DM1_CREATURE_RUSTER &&
+        things->groups[group].creatureType!=DM1_CREATURE_STONE_GOLEM &&
         things->groups[group].creatureType!=DM1_CREATURE_PAIN_RAT) ||
        things->groups[group].count || !things->groups[group].health[0] ||
        mapIndex!=state->world.partyMapIndex || mapIndex!=state->world.party.mapIndex ||

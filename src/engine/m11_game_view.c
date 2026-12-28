@@ -77028,11 +77028,12 @@ static int m11_draw_creature_sprite_source_anchored(
         placement->source_depth_index > 2) {
         return 0;
     }
-    /* G0219:1631-1632, F0115:5242-5255. A centred Pain Rat or
-     * Ruster uses half-square cell 3 in profile and 4 otherwise.
-     * Limit these C696 coordinates to the straight D1C-D3C lane. */
-    int centerHalfSquare =
-        (creatureType == DM1_CREATURE_RUSTER || creatureType == DM1_CREATURE_PAIN_RAT) &&
+    /* G0219:1631–1632,1636, F0115:5242–5255. In coordinate set 1
+     * only half-square creatures use cell 3 in profile. The full-square
+     * Stone Golem stays in cell 4. Restrict C696 to D1C–D3C. */
+    int centerSet1 =
+        (creatureType == DM1_CREATURE_RUSTER || creatureType == DM1_CREATURE_PAIN_RAT ||
+         creatureType == DM1_CREATURE_STONE_GOLEM) &&
         m11_dm1_pc34_center_lane(state, sourceMapX, sourceMapY, placement->source_depth_index);
     const struct CreatureAIState_Compat *active = NULL;
     M11_Dm1VexirkMember pair;
@@ -77045,7 +77046,7 @@ static int m11_draw_creature_sprite_source_anchored(
         creatureDir = pair.facing;
         useAttackPose = pair.attacking;
     } else if ((creatureType == 21 || creatureType == 14 || creatureType == 13 ||
-                creatureType == 24 || centerHalfSquare) &&
+                creatureType == 24 || centerSet1) &&
         creatureOrdinal == 0 &&
         m11_dm1_pc34_layout_active(state)) {
         active = m11_dm1_pc34_single_active(
@@ -77085,7 +77086,7 @@ static int m11_draw_creature_sprite_source_anchored(
     }
     M11_AssetSlot clipped;
     unsigned char crop[64 * 56];
-    if (centerHalfSquare && active && placement->source_depth_index) {
+    if (centerSet1 && active && placement->source_depth_index) {
         /* F0115:5560-5606, F0675/M078. G795 is 52 pixels wide.
          * Use the shared F0129 sampler on the native bitmap so the
          * legacy derived cache cannot supply a different width. */
@@ -77093,10 +77094,16 @@ static int m11_draw_creature_sprite_source_anchored(
         unsigned int graphic = dm1_creature_native_sprite_for_view(
             creatureType, creatureDir, state->world.party.direction, useAttackPose);
         const M11_AssetSlot *native = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader, graphic);
-        int rat = creatureType == DM1_CREATURE_PAIN_RAT;
-        int expectedWidth = rat ? (graphic == 597 ? 112 : 64) : (graphic == 601 ? 80 : 48);
+        int expectedWidth = 64, expectedHeight = 101; /* Stone Golem G609–612 */
+        if (creatureType == DM1_CREATURE_PAIN_RAT) {
+            expectedWidth = graphic == 597 ? 112 : 64;
+            expectedHeight = 64;
+        } else if (creatureType == DM1_CREATURE_RUSTER) {
+            expectedWidth = graphic == 601 ? 80 : 48;
+            expectedHeight = 49;
+        }
         if (!native || !native->loaded || !native->pixels ||
-            native->width != expectedWidth || native->height != (rat ? 64 : 49)) return 0;
+            native->width != expectedWidth || native->height != expectedHeight) return 0;
         int w = (native->width * scale + (scale >> 1)) >> 5;
         int h = (native->height * scale + (scale >> 1)) >> 5;
         if ((size_t)w*h > sizeof(crop) || dm1_v1_viewport_3d_blit_wall_ornament_redmcsb_pc34(
@@ -77132,17 +77139,18 @@ static int m11_draw_creature_sprite_source_anchored(
     int assetWidth = (int)slot->width;
     drawX = M11_VIEWPORT_X + placement->source_anchor_x - assetWidth / 2;
     drawY = M11_VIEWPORT_Y + placement->source_anchor_y - (int)slot->height;
-    if (centerHalfSquare && active) {
+    if (centerSet1 && active) {
         /* C696 zones 3308/3309, 3293/3294, 3268/3269. COORD.C
          * F0635:2355-2358 uses an inclusive bottom for type 7.
          * DUNVIEW.C:5616-5620 applies the ACTIVE offsets via G0223. */
         static const int bottom[3][2] = {{119,111}, {89,85}, {73,70}};
         int depth = placement->source_depth_index;
-        int profile = (creatureDir ^ state->world.party.direction) & 1;
+        int halfProfile = creatureType != DM1_CREATURE_STONE_GOLEM &&
+            ((creatureDir ^ state->world.party.direction) & 1);
         unsigned char aspect = active->aspect[0];
         drawX = M11_VIEWPORT_X + 112 - (assetWidth + 1) / 2 +
             dm1_viewport_3d_object_source_shift_value(depth, dm1_creature_aspect_horizontal_offset(aspect));
-        drawY = M11_VIEWPORT_Y + bottom[depth][profile] + 1 - (int)slot->height +
+        drawY = M11_VIEWPORT_Y + bottom[depth][halfProfile] + 1 - (int)slot->height +
             dm1_viewport_3d_object_source_shift_value(depth, dm1_creature_aspect_vertical_offset(aspect));
     } else if (pairMember) {
         /* PC34 C696 type 7 has an inclusive bottom and rounds half-width

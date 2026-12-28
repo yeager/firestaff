@@ -1911,10 +1911,11 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         forward=(draw.sourceMapX-view->world.party.mapX)*dx[direction]+
                 (draw.sourceMapY-view->world.party.mapY)*dy[direction];
         if(!found || forward<1 || forward>5) goto fail;
-        int centerRat=draw.creatureType==DM1_CREATURE_PAIN_RAT &&
+        int centerPose=(draw.creatureType==DM1_CREATURE_PAIN_RAT ||
+                        draw.creatureType==DM1_CREATURE_STONE_GOLEM) &&
             m11_dm1_pc34_center_lane(view,draw.sourceMapX,draw.sourceMapY,draw.depthIndex);
         const struct CreatureAIState_Compat *single=(draw.creatureType==21 || draw.creatureType==14 ||
-                                                     draw.creatureType==13 || draw.creatureType==24 || centerRat)?
+                                                     draw.creatureType==13 || draw.creatureType==24 || centerPose)?
             m11_dm1_pc34_single_active(view,draw.groupThing,draw.sourceMapIndex,
                                      draw.sourceMapX,draw.sourceMapY):NULL;
         int singleFacing=single?m11_dm1_pc34_single_facing(single,&draw,direction):-1;
@@ -2155,7 +2156,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
              * direction. Reflect Bob's stalks with the indexed image. */
             primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
             primitive.creatureAttack=(float)dm1_modern_wizard_eye_pose(draw.depthIndex,draw.graphicsId);
-        }else if(single && centerRat)
+        }else if(single && draw.creatureType==DM1_CREATURE_PAIN_RAT)
             m11_dm1_pc34_pain_rat_pose(&primitive,&draw);
         else if(draw.creatureType==19)
             primitive.creatureAttack=(float)dm1_modern_materializer_cast(draw.graphicsId);
@@ -2165,24 +2166,9 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             m11_dm1_pc34_dragon_pose(&primitive,&draw,depth);
         else if((single || vexirkPair) && draw.creatureType==14)
             primitive.creatureAttack=(float)m11_dm1_pc34_vexirk_cast(draw.graphicsId);
-        else if(draw.creatureType==9){
-            /* G0219:1636, F0115:5321–5331. Both hands hold the
-             * club upright in G610 even if ACTIVE has a strike. */
-            int g=draw.graphicsId;
-            primitive.creatureAttack=(float)(g==612 || g==816 || g==817);
-            if(g==610 || g==812 || g==813){
-                primitive.sourceGolemForm=DM1_GOLEM_PROFILE;
-                primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
-            }
-            if(g==611 || g==814 || g==815)
-                primitive.sourceGolemForm=DM1_GOLEM_REAR;
-            /* The crown and toe both project ahead of the center. */
-            if(g==609 || g==610 || g==612){
-                float row=primitive.height/101.0f;
-                primitive.height-=row*(g==612?9.0f:7.0f);
-                if(g==610)primitive.previousY=primitive.y+=2.0f*row;
-            }
-        }else if(draw.creatureType==12){
+        else if(draw.creatureType==DM1_CREATURE_STONE_GOLEM)
+            m11_dm1_pc34_golem_pose(&primitive,&draw);
+        else if(draw.creatureType==12){
             /* G0219:1639, F0115:5321–5331. Both profiles carry the
              * shield ahead of the lead foot, including during a strike. */
             int g=draw.graphicsId;
