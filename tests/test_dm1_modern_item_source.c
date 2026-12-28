@@ -929,7 +929,7 @@ int main(void)
   }
   if(variant){
    if(supports[0]<32||supports[1])return 1;
-  }else if(supports[0]<3||!supports[1])return 1;
+  }else if(supports[0]<4||supports[1]<3)return 1;
   for(int d=0;d<4;d++)for(int mirror=0;mirror<=1;mirror++){
    static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
    M11_Dm1FloorItemHostPresentationReceipt r={0};
@@ -938,11 +938,11 @@ int main(void)
    r.assetWidth=variant?17:16;r.assetHeight=variant?9:7;r.sourceMirrored=mirror;
    p.width=r.assetWidth;p.height=r.assetHeight;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,subtype,d);
-   float side=(mirror?1.0f:-1.0f)*(variant?0.0f:1.0f);
+   float side=(mirror?1.0f:-1.0f)*(variant?0.0f:1.4f);
    if(!p.sourceItemMesh||p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3)||
-      p.x!=side*rightX[d]||p.z!=side*rightZ[d]||p.y!=(variant?0.42f:-0.5f)||
+      p.x!=side*rightX[d]||p.z!=side*rightZ[d]||p.y!=(variant?0.42f:0.29f)||
       p.previousX!=p.x||p.previousY!=p.y||p.previousZ!=p.z||
-      fabsf(p.width-(variant?31.55f:13.32f))>0.02f||fabsf(p.height-(variant?5.38f:3.47f))>0.02f)return 1;
+      fabsf(p.width-(variant?31.55f:13.34f))>0.02f||fabsf(p.height-(variant?5.38f:4.90f))>0.02f)return 1;
    for(int bad=0;bad<6;bad++){
     M11_Dm1FloorItemHostPresentationReceipt invalid=r;
     if(bad==0)invalid.sourceZone=2548;

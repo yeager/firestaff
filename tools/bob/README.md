@@ -21,6 +21,20 @@ result with the source in multiple views before authoring an animated model.
 Bob uses Z-up coordinates. Convert to Firestaff's Y-up convention before
 integrating any production mesh.
 
+## PC34 G572 Rabbit Foot
+
+DUNGEON.C G0237:254 links junk subtype 46 to icon 137 and aspect 73.
+DUNVIEW.C G0209:1496 selects the 16 × 7 image. The [paw](dm1_rabbit_foot.pipe)
+follows the pale taper at lower left and yellow tip at upper right. G46
+icon 137 shows the ring and cap in reverse orientation. Four individual
+toes and the fluted binding are inferred. The toes and the lip of the cap
+touch the floor. The CSB Corbum model also refers to G572 in its own
+catalogue and represents a faceted solid.
+
+```sh
+python3 -B tools/bob/export_dm1_rabbit_foot.py --work-dir .codex-scratch/rabbit-foot --output src/engine/dm1_modern_rabbit_foot_mesh.inc
+```
+
 ## PC34 G577 Magnifier
 
 DUNGEON.C G0237:258 assigns icon 193 and aspect 78 to junk subtype 50.

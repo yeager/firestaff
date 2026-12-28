@@ -112,15 +112,27 @@ const DM1ModernItemImport *dm1_modern_floor_rope_import(void)
 const DM1ModernItemImport *dm1_modern_rabbit_foot_import(void)
 {
     static const DM1ModernCreatureMaterial finishes[2]={
-        {{0.60f,0.59f,0.61f},0.93f,0.0f,{0}},
-        {{0.22f,0.078f,0.012f},0.65f,0.0f,{0}}
+        {{0.86f,0.93f,1.00f},0.93f,0.0f,{0}},
+        {{1.00f,0.85f,0.002f},0.32f,0.54f,{0}}
     };
     static DM1ModernCreatureMesh mesh;
     static DM1ModernCreatureSurface surfaces[COUNT(rabbit_foot_vertices)];
     static DM1ModernItemImport asset;
-    return build_item(rabbit_foot_vertices,COUNT(rabbit_foot_vertices),
+    if(asset.rest)return &asset;
+    if(!build_item(rabbit_foot_vertices,COUNT(rabbit_foot_vertices),
         rabbit_foot_indices,COUNT(rabbit_foot_indices),finishes,COUNT(finishes),
-        0.242513f,-0.317295f,3.193044f,&mesh,surfaces,&asset);
+        0.588179f,-1.156365f,4.997485f,&mesh,surfaces,&asset))return NULL;
+    /* G572 uses light grey and white fur. Darken the underside and
+     * vary the nap across the toes and arch. */
+    for(unsigned i=0;i<mesh.vertexCount;i++){
+        const BobItemPoint *v=rabbit_foot_vertices+i;
+        if(v->mat)continue;
+        float fibre=sinf(v->p[0]*12.0f+v->p[2]*10.0f+v->p[1]*3.6f);
+        float gain=0.84f+0.10f*v->n[1]+0.06f*fibre;
+        for(int c=0;c<3;c++)surfaces[i].baseColor[c]*=gain;
+        surfaces[i].roughness=mesh.vertices[i].roughness=0.93f+0.05f*fibre;
+    }
+    return &asset;
 }
 
 const DM1ModernItemImport *dm1_modern_magnifier_import(void)

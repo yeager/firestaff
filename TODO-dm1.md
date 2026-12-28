@@ -36,6 +36,12 @@ the explosions, the alternation with Lord Chaos or the final transition.
 Check alternating foot plants and cloth motion against PC34 views before
 replacing the fixed split stance.
 
+## Modern floor Rabbit Foot
+
+Compare a close drop and a side view before extending G572 beyond D1C.
+The two verified centre views have only 12 source pixels each. The
+shape of the toes and the cap remain an interpretation of icon 137.
+
 ## Modern floor Magnifier
 
 Check an actual mirrored drop of G577 and its surroundings. Map 9

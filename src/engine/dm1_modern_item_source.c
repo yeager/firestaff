@@ -292,11 +292,17 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         float pixel=p->width/item->assetWidth;
         float side=0;
         if(foot){
-            float scale=pixel*10.0f/9.199419f;
-            side=item->sourceMirrored?pixel:-pixel;
-            p->width=12.255981f*scale;
-            p->height=3.193044f*scale;
-            p->y-=0.5f*pixel;
+            /* Both D1C views occupy seven of ten projected columns.
+             * Fit that span and centre the pad and ring at column 4. */
+            float lo,hi,scale=pixel;
+            side=(item->sourceMirrored?1.4f:-1.4f)*pixel;
+            if(floor_projected_span(item,type,subtype,&lo,&hi) && hi>lo){
+                scale*=11.2f/(hi-lo);
+                side-=0.5f*(lo+hi)*scale;
+            }
+            p->width=13.343163f*scale;
+            p->height=4.90f*pixel;
+            p->y+=0.29f*pixel;
         }else{
             /* Keep the grip inside the original frame when perspective
              * widens the diagonal. The upright bezel retains its height. */

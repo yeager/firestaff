@@ -713,8 +713,9 @@
   lens with a cyan reflection in the nearest center square on the
   Modern DM1 floor.
 
-- Show a modeled Rabbit Foot in the nearest center square on the Modern
-  DM1 floor. Other views retain the original sprite.
+- Show the Rabbit Foot with white fur, separate toes and a gold ring
+  in the nearest center square on the Modern DM1 floor. Other views
+  retain the original sprite.
 
 - Show the Gem of Ages and Ekkhard Cross with the shared necklace model
   on the Modern DM1 floor while preserving their distinct icons.

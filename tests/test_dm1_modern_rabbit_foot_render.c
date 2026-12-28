@@ -34,6 +34,20 @@ static int lens_colors(const float *rgb,const uint16_t *ids)
  return 0;
 }
 
+/* PC34 G572 has yellow metal at the upper end of a white paw. */
+static int foot_colors(const float *rgb,const uint16_t *ids)
+{
+ unsigned gold=0,fur=0;
+ for(int i=0;i<N;i++)if(ids[i]==13){
+  const float *c=rgb+3*i;
+  if(c[0]>0.03f&&c[1]>0.6f*c[0]&&c[1]>2.0f*c[2])gold++;
+  if(c[0]>0.07f&&c[1]>0.8f*c[0]&&c[2]>0.7f*c[0])fur++;
+ }
+ if(gold>=32&&fur>=60)return 1;
+ fprintf(stderr,"G572 gold=%u fur=%u\n",gold,fur);
+ return 0;
+}
+
 static unsigned render(int mirror,int clipped,int lens)
 {
  Dm1ModernCamera camera={0};Dm1ModernPrimitive p;
@@ -63,9 +77,9 @@ static unsigned render(int mirror,int clipped,int lens)
 #ifdef DM1_FOOT_RENDER_GL
  Dm1ModernFrame gpu={W,H,gpuHdr,gpuDepth,NULL,NULL,gpuMaterial};
  if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 0;
- if(lens&&!clipped&&!lens_colors(gpuHdr,gpuMaterial))return 0;
+ if(!clipped&&!(lens?lens_colors(gpuHdr,gpuMaterial):foot_colors(gpuHdr,gpuMaterial)))return 0;
 #endif
- if(lens&&!clipped&&!lens_colors(hdr,material))return 0;
+ if(!clipped&&!(lens?lens_colors(hdr,material):foot_colors(hdr,material)))return 0;
  unsigned count=0,diff=0;
  int base=0,accent=0,baseX=0,accentX=0;
  for(int i=0;i<N;i++){

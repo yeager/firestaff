@@ -13423,20 +13423,21 @@ map 1 (15,31) in memory. Both renderers showed all three from
 
 ## Modern PC34 Rabbit Foot
 
-Junk row 46 requires icon 137 and G572 in C2500 row 8 (D1C). The
-16×7 graphic occupies columns 2–11. The Bob model interprets the
-pale and brown regions as a paw with three toes, a leather binding
-and a loop. The inventory and cursor retain their original icon.
-Bob reported no open or non-manifold edges. The export reproduced
-544 vertices and 1,068 triangles, and both magical box exports remained
-byte-identical after sharing the exporter.
+Junk row 46 requires icon 137 and G572 in C2500 row 8 (D1C).
+The 16 × 7 image uses white and light grey fur with a yellow tip.
+G46 icon 137 shows a ring and cap. The Bob model has a raised arch,
+four toes and a fluted gold binding. All seven solids are closed.
+Both the toes and the cap touch the ground. The export reproduced
+1,536 vertices and 3,048 triangles byte for byte.
 
-Focused identity, support, mirror, clipping and CPU/OpenGL tests passed.
-Original-media probes showed the mesh on both renderers from map 2
-(24,3,S) and map 4 (6,27,W). An earlier side view hid the paw and
-a distant view exposed a patch of mismatched floor. Keep the original
-sprite outside D1C. All six sampled CPU fallback frames matched the
-pre-change output byte for byte.
+Both original drops project to 12 opaque pixels in a 10 × 4 rectangle.
+At 4× the silhouette overlap (intersection over union) improved from
+46.40% to 74.07% for Thing 0xa8b5 on map 2 (24,3,S) and from 45.30%
+to 70.13% for Thing 0x282b on map 4 (6,27,W). CPU and OpenGL agreed
+on all 184 and 201 paw samples respectively. The second view also
+includes coins. Focused checks covered the two finishes, mirroring,
+clipping and ground contact. Other rows, inventory and leader cursor
+retain their original images.
 
 ## Modern PC34 Magnifier
 

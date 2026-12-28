@@ -628,13 +628,14 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             int x=r->destinationX,y=r->destinationY;
             int folded=r->graphicsId==506||r->graphicsId==522||r->graphicsId==523;
             unsigned opaque=folded?638:r->graphicsId==568?667:r->graphicsId==518?391:
-                            r->graphicsId==521?377:r->graphicsId==571?261:r->graphicsId==577?30:0;
+                            r->graphicsId==521?377:r->graphicsId==571?261:
+                            r->graphicsId==572?12:r->graphicsId==577?30:0;
+            int junk=r->graphicsId==571?45:r->graphicsId==572?46:r->graphicsId==577?50:-1;
             int left=x<0?0:x,right=x+r->destinationW;
             if(right>224)right=224;
             if(creatures || items!=1 || (r->graphicsId==554 && observedArmourSubtype!=3) ||
-               ((r->graphicsId==571 || r->graphicsId==577) &&
-                (p->sourceItemType!=THING_TYPE_JUNK || p->sourceItemDisplayTilt ||
-                 p->sourceItemSubtype!=(r->graphicsId==571 ? 45 : 50))) ||
+               (junk>=0 && (p->sourceItemType!=THING_TYPE_JUNK ||
+                            p->sourceItemDisplayTilt || p->sourceItemSubtype!=junk)) ||
                p->sourceMaskX!=left || p->sourceMaskY!=y ||
                p->sprite.width!=right-left || p->sprite.strideBytes!=4*r->destinationW ||
                !p->sprite.rgba8 || p->sprite.height!=r->destinationH ||
@@ -659,7 +660,8 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             }
             /* Previous silhouette overlap on G518, G521, G522 and G523
              * was 36%, 38%, 61% and 78% respectively. */
-            unsigned minPercent=r->graphicsId==506?83u:folded?85u:r->graphicsId==518?81u:75u;
+            unsigned minPercent=r->graphicsId==506?83u:folded?85u:r->graphicsId==518?81u:
+                                r->graphicsId==572?70u:75u; /* G572 had 46% on 12 source pixels. */
             if(opaque && 100*overlap<minPercent*(opaque*16+itemPixels-overlap))return 0;
             unsigned minimum=(unsigned)p->sprite.width*p->sprite.height*3;
             /* Allow isolated rasterization edge ties on other drivers. */
@@ -4927,9 +4929,9 @@ static int elven_huke_check(M11_GameViewState *s,const char *archive,
            garment_drop_check(s,indexed,rgba,0,506,0x984b,14);
 }
 
-/* DUNGEON.C G0237:185,200,253,258. The G518 receipt belongs to Mithral
- * Mail in the leg slot, G521 to the Poleyn of Darc, G571 to the rope
- * and G577 to the Magnifier. */
+/* DUNGEON.C G0237:185,200,253,254,258. The G518 receipt belongs to
+ * Mithral Mail in the leg slot, G521 to the Poleyn of Darc, G571 to
+ * the rope, G572 to the Rabbit Foot and G577 to the Magnifier. */
 static int floor_equipment_check(M11_GameViewState *s,const char *archive,
                             uint8_t *indexed,uint8_t *rgba)
 {
@@ -4939,6 +4941,7 @@ static int floor_equipment_check(M11_GameViewState *s,const char *archive,
         {11,24,28,3,0x1868,521,THING_TYPE_ARMOUR,50,124,114,36,17,377},
         {5,18,27,1,0x5875,518,THING_TYPE_ARMOUR,35,61,117,39,14,391},
         {8,17,1,3,0x68ab,571,THING_TYPE_JUNK,45,133,133,27,13,261},
+        {2,24,3,2,0xa8b5,572,THING_TYPE_JUNK,46,79,127,10,4,12},
         {9,17,3,1,0xa912,577,THING_TYPE_JUNK,50,136,125,11,6,30}
     };
     for(unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);i++){
