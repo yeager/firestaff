@@ -280,6 +280,7 @@ static const char scene_fragment_source[] =
     "visibility*=smoothstep(1.0-penumbra,1.0+penumbra,distance);"
     "if(visibility<=0.001)return 0.0;}return visibility;}\n"
 #include "csb_v22_pit_lighting_glsl.inc"
+#include "csb_v22_atmosphere_glsl.inc"
     /* Integrate only the ray interval inside each flame's finite light
      * sphere. Six midpoint samples share the surface shadow geometry.
      * The Henyey-Greenstein phase favors a restrained forward lobe. */
@@ -306,7 +307,8 @@ static const char scene_fragment_source[] =
      * scattering sample also occludes that sample's incident light. */
     "if(actor_shadow_count>0&&visibility>0.0)"
     "visibility*=actor_visibility(torch_lights[i].xyz,sample_pos);"
-    "integral+=exp(-atmosphere_density*t)*torch_lights[i].w*fade*"
+    /* Light traverses the medium on both legs of the scattering path. */
+    "integral+=atmospheric_transmission(atmosphere_density,t+sqrt(d2))*torch_lights[i].w*fade*"
     "visibility*phase*step_length/max(d2,0.04);}}"
     "return vec3(1.0,0.36,0.08)*integral*atmosphere_density*"
     "0.65*volumetric_scattering;}\n"
@@ -562,7 +564,8 @@ static const char scene_fragment_source[] =
     "visibility*=actor_visibility(torch_lights[i].xyz,world_pos);"
     "if(visibility<=0.0)continue;"
     "float fade=1.0-smoothstep(0.81,2.25,d2);"
-    "float power=torch_lights[i].w*fade*visibility/max(d2,0.04);"
+    "float power=torch_lights[i].w*fade*visibility/max(d2,0.04)*"
+    "atmospheric_transmission(atmosphere_density,sqrt(d2));"
     "radiance+=torch_brdf(n,v,delta*inversesqrt(d2),albedo,metal,rough)"
     "*vec3(1.0,0.36,0.08)*power;}}\n"
     "vec3 env_d=texture(diffuse_irradiance,env_uv(n)).rgb;\n"
@@ -587,7 +590,7 @@ static const char scene_fragment_source[] =
     "shade=max(shade,1.0-smoothstep(0.35,1.0,dot(q,q)));}}"
     "radiance*=1.0-0.24*shade;}\n"
     "float distance_to_eye=length(eye-world_pos);"
-    "float transmission=exp(-atmosphere_density*distance_to_eye);"
+    "float transmission=atmospheric_transmission(atmosphere_density,distance_to_eye);"
     /* Extinction removes chroma with distance. A cool, low-energy
      * ambient term represents suspended dust in the unlit dungeon. */
     "float haze=1.0-transmission;"

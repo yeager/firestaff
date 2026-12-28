@@ -15369,3 +15369,11 @@ Only the final square receives the arrival sensor. The local regression
 checks that a transit C004 stays untouched and failed on the baseline.
 Original F31E/J group-record probes passed. Natural drop routes and further
 transit combinations remain open.
+
+## CSB Modern atmospheric light paths
+
+Torch illumination now attenuates along the flame-to-surface path.
+Volumetric scattering includes both the flame-to-sample and sample-to-eye
+paths. GPU tests verified exponential transmission and multiplication across
+split paths. F31E/J armour and wide-scene tests passed. Natural scene
+appearance and the cost with many torches remain open.
