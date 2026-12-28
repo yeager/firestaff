@@ -1572,6 +1572,7 @@ static int prepare_flying_weapon(CSB_V22_GLViewportState *state,
         int built = model == 1 ? csb_v22_stone_club_textures(palette, color, detail, size) :
                     model == 2 ? csb_v22_bow_textures(palette, color, detail, size) :
                     model == 3 ? csb_v22_crossbow_textures(palette, color, detail, size) :
+                    model == 6 ? csb_v22_staff_textures(palette, color, detail, size) :
                     model == 7 ? csb_v22_morningstar_textures(palette, color, detail, size) :
                                  csb_v22_wood_club_textures(palette, color, detail, size);
         if (!built || ++state->next_texture_id == 0) return 0;
@@ -1615,7 +1616,7 @@ static int prepare_flying_weapon(CSB_V22_GLViewportState *state,
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
     draw->metallic = model == 1 ? 0.05f : 0;
-    draw->metallic_bands = (model == 7 || model == 3) ? 6u : 0u;
+    draw->metallic_bands = (model == 7 || model == 6 || model == 3) ? 6u : 0u;
     return 1;
 }
 
@@ -2463,7 +2464,7 @@ static int prepare_scene_actors(
                             state->weapon_color[model], state->weapon_detail[model],
                             sizeof(state->weapon_color[model]))
                         : staff
-                        ? csb_v22_wood_club_textures(active_palette_rgb6,
+                        ? csb_v22_staff_textures(active_palette_rgb6,
                             state->weapon_color[model], state->weapon_detail[model],
                             sizeof(state->weapon_color[model]))
                         : (arrow || slayer)
@@ -2510,7 +2511,7 @@ static int prepare_scene_actors(
                 draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
                 draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
                 draws[count].metallic = stone ? 0.05f : 0.0f;
-                draws[count].metallic_bands = (morningstar || crossbow) ? 6u :
+                draws[count].metallic_bands = (morningstar || staff || crossbow) ? 6u :
                     (arrow || slayer) ? 2u : 0u;
                 draws[count].actor_key = (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                 ++count;

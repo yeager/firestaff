@@ -721,16 +721,36 @@ int main(void)
         }
     }
     assert(!csb_v22_staff_build(front, 1, &n));
-    assert(csb_v22_staff_build(front, capacity, &n) && n == 600);
+    assert(csb_v22_staff_build(front, capacity, &n) && n == 5880);
+    assert(!csb_v22_staff_build(front, (size_t)n*8u-1, &n));
+    unsigned staff_bands = 0;
+    float ferrule_radius = 0, shaft_radius = 0;
     float staff_left = 0, staff_right = 0;
     for (int i = 0; i < n; ++i) {
         const float *v = front+i*8;
         for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
         assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+        unsigned band = (unsigned)(8*v[3]);
+        staff_bands |= 1u << band;
+        if (band >= 2) {
+            assert(v[0] < -0.27f);
+            ferrule_radius = fmaxf(ferrule_radius, fabsf(v[2]));
+        } else {
+            if (v[0] > 0.315f) assert(band == 1);
+            shaft_radius = fmaxf(shaft_radius, fabsf(v[2]));
+        }
         staff_left = fminf(staff_left, v[0]); staff_right = fmaxf(staff_right, v[0]);
     }
     assert(fabsf(staff_left + 0.9f*31.5f/82) < 0.00001f);
-    assert(fabsf(staff_right - 0.9f*31.5f/82) < 0.00001f);
+    assert(fabsf(staff_right - 0.9f*30.74f/82) < 0.00001f);
+    assert(staff_bands == 0x1f && ferrule_radius > shaft_radius && shaft_radius > 0.018f);
+    assert(!csb_v22_staff_textures(palette, color, detail, 1));
+    assert(csb_v22_staff_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    const int staff_indices[] = {5,3,2,13,1};
+    for (int i = 0; i < 5; ++i) for (int c = 0; c < 3; ++c)
+        assert(color[i*64+c] == (uint8_t)(palette[staff_indices[i]][c]*255.0f/63.0f+0.5f));
+    assert(detail[3*64+3] < detail[0*64+3]);
     assert(!csb_v22_morningstar_build(front, 1, &n));
     assert(csb_v22_morningstar_build(front, capacity, &n) && n == 2820);
     float morning_left = 0, morning_right = 0;

@@ -389,9 +389,9 @@ int csb_v22_slayer_build(float *vertices, size_t capacity, int *vertex_count)
     return 1;
 }
 
-static int arrow_palette(const uint8_t palette[16][3], uint8_t *color,
-                         uint8_t *detail, size_t capacity,
-                         const int indices[8], const int roughness[8])
+static int weapon_wood_palette(const uint8_t palette[16][3], uint8_t *color,
+                                uint8_t *detail, size_t capacity,
+                                const int indices[8], const int roughness[8])
 {
     if (!csb_v22_wood_club_textures(palette, color, detail, capacity)) return 0;
     for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) {
@@ -413,7 +413,7 @@ int csb_v22_slayer_textures(const uint8_t palette[16][3], uint8_t *color,
 {
     static const int indices[8] = {0,2,15,13,6,7,13,13};
     static const int roughness[8] = {163,155,85,110,215,202,161,161};
-    return arrow_palette(palette, color, detail, capacity, indices, roughness);
+    return weapon_wood_palette(palette, color, detail, capacity, indices, roughness);
 }
 
 int csb_v22_arrow_textures(const uint8_t palette[16][3], uint8_t *color,
@@ -421,7 +421,7 @@ int csb_v22_arrow_textures(const uint8_t palette[16][3], uint8_t *color,
 {
     static const int indices[8] = {5,3,15,13,8,11,13,13};
     static const int roughness[8] = {182,192,85,110,215,205,161,161};
-    return arrow_palette(palette, color, detail, capacity, indices, roughness);
+    return weapon_wood_palette(palette, color, detail, capacity, indices, roughness);
 }
 
 int csb_v22_slayer_flight_transform(float *vertices, int vertex_count,
@@ -765,37 +765,33 @@ int csb_v22_club_flight_transform(float *vertices, int vertex_count,
     return 1;
 }
 
+/* ReDMCSB DUNGEON.C G0237:108,133,138,141-143 maps six weapons,
+ * including Sling, to aspect 11. DUNVIEW.C G0209:1435 and F0115:4927-4933
+ * add 12 to DEFS.H M612:2391. G510 has one ferrule at the left. */
+#include "csb_v22_staff_mesh.inc"
+
 int csb_v22_staff_build(float *vertices, size_t capacity, int *vertex_count)
 {
-    /* F31 510 is a 64x4 shaft with a bright left cap. Multiple
-     * weapon identities share this native object aspect. */
-    enum { RINGS = 10, SIDES = 10, COUNT = (RINGS-1)*SIDES*6 + 2*SIDES*3 };
-    static const float x[RINGS] = {-31.5f,-30.5f,-27,-25,-12,4,18,27,30,31.5f};
-    static const float radius[RINGS] = {0.8f,1.8f,1.8f,1.3f,1.45f,
-                                       1.4f,1.35f,1.3f,1.4f,0.75f};
-    SwordPoint rings[RINGS][SIDES];
-    int n = 0;
-    if (!vertices || !vertex_count || capacity < (size_t)COUNT*8u) return 0;
-    for (int r = 0; r < RINGS; ++r) for (int s = 0; s < SIDES; ++s) {
-        float a = 6.28318530718f*s/SIDES;
-        rings[r][s] = (SwordPoint){x[r],2.0f+radius[r]*cosf(a),
-                                    radius[r]*sinf(a)};
+    size_t faces = sizeof(staff_faces)/sizeof(staff_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        float *triangle = vertices+i*24u;
+        sword_triangle(triangle, staff_points[staff_faces[i].a],
+                       staff_points[staff_faces[i].b], staff_points[staff_faces[i].c], 0);
+        /* Split each metal-mask band into two 16-texel palette strips. */
+        for (int j = 0; j < 3; ++j)
+            triangle[j*8+3] = 0.125f*staff_faces[i].material + 0.5f*triangle[j*8+3];
     }
-    for (int r = 0; r < RINGS-1; ++r) for (int s = 0; s < SIDES; ++s) {
-        int j = (s+1)%SIDES;
-        int material = r < 3 || r > 7 ? 1 : r == 3 ? 2 : 0;
-        sword_quad(vertices+n*8,rings[r][s],rings[r][j],rings[r+1][j],
-                   rings[r+1][s],material);
-        n += 6;
-    }
-    for (int end = 0; end < 2; ++end) for (int s = 0; s < SIDES; ++s) {
-        int r = end ? RINGS-1 : 0, j = (s+1)%SIDES;
-        sword_triangle(vertices+n*8,(SwordPoint){x[r],2,0},
-                       rings[r][end ? s : j],rings[r][end ? j : s],1);
-        n += 3;
-    }
-    *vertex_count = n;
-    return n == COUNT;
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_staff_textures(const uint8_t palette[16][3], uint8_t *color,
+                           uint8_t *detail, size_t capacity)
+{
+    static const int indices[8] = {5,3,2,13,1,1,1,1};
+    static const int roughness[8] = {172,184,115,86,143,143,143,143};
+    return weapon_wood_palette(palette, color, detail, capacity, indices, roughness);
 }
 
 /* Bob-authored geometry follows F31 bitmap 532. The editable source and

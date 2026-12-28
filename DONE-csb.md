@@ -14803,3 +14803,11 @@ An isolated O2 CPU run measured about 92 ms for diffuse convolution and
 8 ms for specular prefiltering, versus 6 ms and 2 ms at 64×32.
 The renderer caches four environments and prewarms source light rows.
 Dynamic uncached palette changes may still incur this startup cost.
+
+## CSB G510 shared weapon shaft
+
+GPT-6.3 Astra authored a Bob shaft with one metal ferrule for six
+source-linked weapon subtypes. The top-down projection matched the
+original silhouette and color indices after excluding the shadow.
+Geometry and F31E/J Modern GL passed on default and software GL.
+Natural throws and hand views remain open.

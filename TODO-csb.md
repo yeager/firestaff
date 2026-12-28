@@ -4709,3 +4709,8 @@ Compare the Slayer vanes and Arrow feather strips in natural flight.
 Measure uncached palette changes and startup on slower CPUs. Inspect
 rough and polished reflections in natural scenes on 4K displays.
 The lighting study remains bounded to a 256×128 input PFM.
+
+## CSB G510 weapon review
+
+Inspect the six shared shaft variants during natural throws and in-hand
+presentation.

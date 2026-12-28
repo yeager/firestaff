@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern adds a sculpted shared G510 weapon shaft.
 - CSB Modern uses a higher-resolution HDR environment and GGX prefilter.
 - CSB Modern adds separate sculpted Slayer and Arrow models.
 - CSB resolves bounded centered self-target teleporter rotations.

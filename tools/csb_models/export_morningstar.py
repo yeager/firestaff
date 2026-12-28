@@ -13,7 +13,7 @@ def main():
     parser.add_argument("--model", default="morningstar",
                         choices=("morningstar", "stone_club", "rock", "wood_club",
                                  "stick", "throwing_star", "dart", "flamitt", "crossbow",
-                                 "bow", "dagger", "axe", "slayer", "arrow"))
+                                 "bow", "dagger", "axe", "slayer", "arrow", "staff"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -46,6 +46,8 @@ def main():
         materials = {"shaft": 0, "socket": 1, "head": 2, "vanes": 4, "nock": 6}
     elif model == "arrow":
         materials = {"shaft": 0, "socket": 3, "head": 2, "vanes": 4, "nock": 6}
+    elif model == "staff":
+        materials = {"shaft": 0, "ferrule": 2}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -83,6 +85,17 @@ def main():
                             band = 0
                     elif model == "dart" and material == 6:
                         band = 7 if cross[1] > 0.65*math.sqrt(sum(t*t for t in cross)) else 6
+                    elif model == "staff":
+                        # G510 highlights the upper left quadrant in row 1.
+                        # The wooden end from column 60 is uniformly dark.
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        bright = -1 < z < 0 and y > 3
+                        if material == 0:
+                            band = 0 if bright and x < 28 else 1
+                        elif z > 1:
+                            band = 4
+                        elif bright and x > -31:
+                            band = 3
                     elif model == "arrow":
                         if material == 0:
                             band = 1 if cross[1] < 0 else 0
