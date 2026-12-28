@@ -10220,6 +10220,47 @@ static void test_csb_f0200_atari_invisible_adjacent(void)
 
 /* PROJEXPL.C F0230 MEDIA670 (F31): the hit threshold always
  * includes DungeonViewPaletteIndex << 1, even for night-vision creatures. */
+/* PROJEXPL.C F0230 calls F0303(PARRY), which includes the Firestaff
+ * action-hand modifier from CHAMPION.C:772-779. Equipping the source C027
+ * changes the hit threshold even with identical load and base experience. */
+static void test_csb_f0230_firestaff_parry(void)
+{
+    int different = 0;
+    for (unsigned tick = 0; tick < 256; ++tick) {
+        uint32_t final_seed[2];
+        for (int equipped = 0; equipped < 2; ++equipped) {
+            CSB_V1_RuntimeProfile p;
+            CSB_V1_DungeonData d;
+            uint8_t raw[160];
+            make_c38_giggler_steal_fixture(&p, &d, raw, sizeof(raw), tick);
+            raw[86] = 10; /* C10 attacks the champion in melee. */
+            p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+            CSB_V1_Champion *c = &p.party_state.Champions[0];
+            c->SkillExperienceValid = 1;
+            for (int slot = 0; slot < CSB_V1_SLOT_COUNT; ++slot)
+                c->Slots[slot] = THING_NONE;
+            memset(c->SkillExperience, 0, sizeof(c->SkillExperience));
+            memset(c->SkillTemporaryExperience, 0, sizeof(c->SkillTemporaryExperience));
+            if (equipped) {
+                d.thing_data_bases[THING_TYPE_WEAPON] = 120;
+                d.thing_type_counts[THING_TYPE_WEAPON] = 1;
+                test_put_le16(raw, 120, THING_ENDOFLIST);
+                test_put_le16(raw, 122, 7u); /* C027 Firestaff */
+                c->Slots[CSB_V1_SLOT_ACTION_HAND] = THING_TYPE_WEAPON << 10;
+                CHECK(csb_v1_runtime_object_icon_index(&p, THING_TYPE_WEAPON << 10) == 27 &&
+                      csb_v1_runtime_get_champion_skill_level(&p, 0, 7) == 2,
+                      "F0303 Firestaff increases PARRY from one to two");
+            }
+            (void)csb_v1_runtime_tick_v1(&p);
+            final_seed[equipped] = p.csbwin_random_seed;
+            p.dungeon_handle = NULL;
+            csb_v1_runtime_cleanup(&p);
+        }
+        if (final_seed[0] != final_seed[1]) ++different;
+    }
+    CHECK(different > 0, "F0230 melee uses the Firestaff-adjusted PARRY threshold");
+}
+
 static void test_csb_f0230_f31_night_vision_palette(void)
 {
     int different = 0;
@@ -25227,6 +25268,61 @@ static int test_original_f0283_inventory(const char *path)
     return !ok;
 }
 
+/* Bind the original C07 Firestaff record to F0303's PARRY lookup.
+ * The loaded copy is restored; the source file is never written. */
+static int test_original_f0303_firestaff_parry(const char *path)
+{
+    CSB_V1_DungeonData d;
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_Champion *c;
+    int found = 0, ok = 0;
+    FILE *source = fopen(path, "rb");
+    if (!source) return 77;
+    fclose(source);
+    memset(&d, 0, sizeof(d));
+    if (csb_v1_dungeon_load_from_file(&d, path) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) {
+        csb_v1_dungeon_free(&d);
+        return 1;
+    }
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d;
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.party_state_valid = 1;
+    p.party_state.ChampionCount = 1;
+    c = &p.party_state.Champions[0];
+    c->SkillExperienceValid = 1;
+    memset(c->SkillExperience, 0, sizeof(c->SkillExperience));
+    memset(c->SkillTemporaryExperience, 0, sizeof(c->SkillTemporaryExperience));
+    for (int slot = 0; slot < CSB_V1_SLOT_COUNT; ++slot) c->Slots[slot] = THING_NONE;
+    ok = csb_v1_runtime_get_champion_skill_level(&p, 0, 7) == 1;
+    for (int index = 0; index < d.thing_type_counts[THING_TYPE_WEAPON] && !found; ++index) {
+        uint16_t item = (uint16_t)((THING_TYPE_WEAPON << 10) | index);
+        int type, size;
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(
+            &d, item, &type, NULL, &size);
+        if (!record || type != THING_TYPE_WEAPON || size < 4) continue;
+        /* Change only the subtype in the loaded copy of a real C07 record. */
+        size_t offset = (size_t)(record - d.raw_data) + 2u;
+        uint16_t word = test_get_le16(d.raw_data, offset);
+        for (int complete = 0; complete < 2; ++complete) {
+            test_put_le16(d.raw_data, offset,
+                (uint16_t)((word & ~0x7fu) | (complete ? 45u : 7u)));
+            c->Slots[CSB_V1_SLOT_ACTION_HAND] = item;
+            ok = ok && csb_v1_runtime_object_icon_index(&p, item) == (complete ? 28 : 27) &&
+                csb_v1_runtime_get_champion_skill_level(&p, 0, 7) == (complete ? 3 : 2);
+        }
+        test_put_le16(d.raw_data, offset, word);
+        ++found;
+    }
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_free(&d);
+    if (found && ok) puts("Original CSB C07 records with controlled Firestaff subtypes apply F0303 PARRY modifiers.");
+    return !(found && ok);
+}
+
 /* Original door records supply the button and map-door ownership. The
  * projectile and closed state are controlled; the disk file is never written. */
 static int test_original_f0217_door(const char *path)
@@ -25637,6 +25733,8 @@ int main(int argc, char **argv)
         return test_original_f0220_door(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0217-door") == 0)
         return test_original_f0217_door(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0303-firestaff-parry") == 0)
+        return test_original_f0303_firestaff_parry(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0283-inventory") == 0)
         return test_original_f0283_inventory(argv[2]);
     if ((argc == 3 || argc == 4) && strcmp(argv[1], "--original-f0225-closed-teleporter") == 0)
@@ -25869,6 +25967,7 @@ int main(int argc, char **argv)
     test_c38_giggler_flee_duration();
     test_c38_giggler_f0308_luck();
     test_c38_giggler_action_hand_state();
+    test_csb_f0230_firestaff_parry();
     test_csb_f0230_f31_night_vision_palette();
     test_csb_f0200_atari_adjacent_sight();
     test_csb_f0200_atari_invisible_adjacent();

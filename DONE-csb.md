@@ -15958,3 +15958,13 @@ GL paths. Axe and Dagger retained one shape each per direction.
 Median CPU packet time across three runs of 2,000 placements fell from
 3.40 to 1.70 microseconds on the floor and 31.11 to 16.33 in side flight.
 These local measurements exclude GPU drawing.
+## CSB combat skill modifiers
+
+F0230 now obtains PARRY through F0303, including the equipped Firestaff
+and live temporary experience. F0231 uses the same source skill lookup
+for its action critical roll. The focused runtime suite passed 11,758
+checks; the previous code failed the Firestaff hit-threshold regression.
+The F31E/J original-dungeon probes use a loaded C07 record with controlled
+Firestaff and completed-Firestaff subtypes to verify the +1/+2 modifiers.
+Natural combat with these weapons and the complete action-critical path
+remain unverified in original gameplay.

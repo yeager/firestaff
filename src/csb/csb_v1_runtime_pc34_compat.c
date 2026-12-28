@@ -11516,7 +11516,11 @@ static int csb_v1_runtime_fill_defender_combat_snapshot(
         champion,
         CSB_V1_STAT_DEX,
         CSB_V1_STAT_CUR);
-    out->skillLevelParry = csb_v1_runtime_imported_skill_level(champion, 7);
+    /* F0230/F0313 use F0303(PARRY), including the equipped
+     * Firestaff and the live temporary-experience conversion. */
+    out->skillLevelParry = csb_v1_runtime_get_champion_skill_level(
+        profile, champion_index, 7);
+    if (out->skillLevelParry < 0) return 0;
     /* F0313 draws from (current vitality >> 3) + 1, even at zero. */
     out->statisticVitality = (uint8_t)champion->Statistics[
         CSB_V1_STAT_VIT][CSB_V1_STAT_CUR];
@@ -26371,9 +26375,12 @@ int csb_v1_runtime_perform_melee_action(
             attacker.dexterity -= (int)profile->dungeon_view_palette_index << 1;
         /* F0231's critical roll uses the action's G0496 skill, not a
          * fixed fighter skill. Ninja and weapon actions can differ. */
-        attacker.skillLevelAction =
-            csb_v1_runtime_imported_skill_level(champion,
-                dm1_v1_graphic560_action_skill_index_get_pc34(action_index));
+        /* F0231's critical roll calls F0303 with the action skill.
+         * Its Firestaff modifier applies to hidden skills as well. */
+        attacker.skillLevelAction = csb_v1_runtime_get_champion_skill_level(
+            profile, champion_index,
+            dm1_v1_graphic560_action_skill_index_get_pc34(action_index));
+        if (attacker.skillLevelAction < 0) return 0;
         csb_v1_runtime_fill_luck_snapshot(profile, champion, &attacker);
         attacker.wounds = champion->Wounds;
         csb_v1_runtime_build_melee_weapon_profile(
