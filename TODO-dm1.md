@@ -111,14 +111,6 @@ Check an actual mirrored drop of G577 and its surroundings. Map 9
 (18,2,S) retained the original sprite. The controlled projection test
 covers mirroring and clipping. The raised glass has a fixed reflection.
 
-## Modern 32:9 floor items
-
-Investigate the map 1 G561 RGB comparison at (9,2,W). The focused
-offscreen OpenGL replay at fcb40683dcb measured 478 total RGB error
-over 147 CPU samples against a limit of 441. All 147 samples changed.
-The visible item link check produced the same result. Keep the existing
-colour bound until the discrepancy is explained.
-
 ## Modern floor rope
 
 Check a naturally dropped G571 in a visible 32:9 side lane and in a pile.

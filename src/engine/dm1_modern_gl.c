@@ -580,7 +580,11 @@ static const char fragment_shader[]=
  "    float relief=fade*smoothstep(0.415,0.520,albedoSample.a);\n"
  "    vec3 broad=roughMap.gba-vec3(0.5);\n"
  "    albedo*=1.0+relief*broad.z*3.2;mapNormal.xy+=broad.xy*5.5*relief;}}}\n"
- " if(vTint< -1.5&&vSpriteLayer>=0.0&&meshDetailStrength>0.0){\n"
+ /* A lateral floor mesh has no central writer mask. Its UVs still
+  * use the same material 4 normal and roughness detail as on CPU. */
+ " bool meshDetail=vTint< -1.5&&meshDetailStrength>0.0&&\n"
+ "  (vSpriteLayer>=0.0||(vSpriteLayer== -1.0&&sourceMaterial==13.0));\n"
+ " if(meshDetail){\n"
  " vec2 detail=texture(normalMaps,vec3(vUv*8.0,4.0)).rg*2.0-1.0;\n"
  " mapNormal=normalize(vec3(detail*meshDetailStrength,1.0));}\n"
  " bool streaks=vTint< -13.5&&vTint> -21.5&&vSpriteLayer>=0.0;\n"
@@ -740,7 +744,7 @@ static const char fragment_shader[]=
  " vec3 l=normalize(lightDirection); vec3 h=normalize(v+l);\n"
  " float rough=clamp(sourceFloor?sourceFloorRoughness:roughMap.r,0.04,1.0);\n"
  " rough=clamp(rough+stoneFinish,0.04,1.0);\n"
- " if(vTint< -1.5&&vSpriteLayer>=0.0&&meshDetailStrength>0.0){\n"
+ " if(meshDetail){\n"
  " float detail=texture(roughnessMaps,vec3(vUv*8.0,4.0)).r;\n"
  " rough=clamp(rough*(1.0+meshDetailStrength*(detail-0.82)/0.82),0.04,1.0);}\n"
  " if(vSpriteLayer< -1.5)rough=clamp(rough*(1.0+(detail.b*2.0-1.0)*meshDetailStrength*0.4),0.04,1.0);\n"

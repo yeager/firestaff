@@ -272,17 +272,25 @@ canvas nor the opposite band contained any changed item pixels.
 
 | Map and pose | Thing | Item | Graphic | Side | CPU samples |
 | --- | --- | --- | --- | --- | --- |
-| 1 (9,2,W) | 0xe813 | Gold Key | G561 | Left | 148 |
-| 2 (26,19,W) | 0x2821 | Gold Key | G561 | Right | 162 |
+| 1 (9,2,W) | 0xe813 | Gold Key | G561 | Left | 147 |
+| 2 (26,19,W) | 0x2821 | Gold Key | G561 | Right | 159 |
 | 3 (1,19,N) | 0x2004 | Empty Flask | G579 | Right | 1273 |
-| 4 (22,25,E) | 0xe83c | Gem of Ages | G514 | Right | 213 |
-| 5 (21,2,W) | 0xe88f | Solid Key | G517 | Left | 148 |
+| 4 (22,25,E) | 0xe83c | Gem of Ages | G514 | Right | 117 |
+| 5 (21,2,W) | 0xe88f | Solid Key | G517 | Left | 147 |
 | 8 (9,22,S) | 0x9c0d | Scroll | G500 | Left | 1415 |
 
-The table records the original comparison. The later offscreen OpenGL
-recheck of the first Gold Key reached 147 changed samples and exceeded
-the RGB error bound on both sides of the link change. The issue is
-tracked in TODO-dm1.md.
+The CPU uses the normal and roughness maps of material 4 for mesh
+detail. OpenGL used to require a central visibility mask to sample
+those maps. A lateral floor mesh uses material 13 and has no such
+mask. The shader now recognizes that case independently of masked
+meshes. This is a Modern surface treatment of the original items.
+
+In the map 1 Gold Key comparison, all 147 CPU and OpenGL item samples
+coincided before the fix. Disabling mesh detail had no effect in
+OpenGL. With the fix, disabling detail changed 60 samples on map 1
+and 37 on map 2. At normal detail strength the sum of absolute RGB
+differences from CPU dropped from 478 to 286 on map 1. Map 2 totalled
+147. Both passed the existing mean error bound of one byte per channel.
 
 Map 1 (10,2,S) has two central draws. Map 9 (17,1,E) has a G577
 Magnifier whose fit requires the D1C rectangle. Both retain the

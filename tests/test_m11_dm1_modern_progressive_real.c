@@ -289,6 +289,20 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
             }
             fprintf(stderr,"G%d side mesh CPU samples=%u GPU changes=%u\n",
                     lateralExpected,object,changed);
+            if(lateralExpected==561 && unit==3){
+                /* G561 is an unmasked material-13 mesh. Turning off
+                 * normal and roughness detail must affect the key even
+                 * without a central F0115 visibility texture. */
+                unsigned detailed=0;
+                empty=*scene;empty.creatureMeshDetailStrength=0.0f;
+                if(!dm1_modern_gl_adapter_lateral(user,&empty,camera,revision,width,height,
+                                                   base,exposure))exit(1);
+                for(size_t j=0;j<n;j++)
+                    if(ids[j]==13 && memcmp(rgba+4*j,base+4*j,3))detailed++;
+                fprintf(stderr,"G561 detail changes=%u of %u, RGB error=%u\n",
+                        detailed,object,itemError);
+                if(!detailed)exit(1);
+            }
             if(lateralExpected==508){
                 /* Remove only (17,2) in the CPU control. In the native
                  * grid it hides the entire Basinet or about half. */
