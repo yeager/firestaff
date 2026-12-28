@@ -1,4 +1,7 @@
 # Unreleased development notes
+- CSB F31 new games start at the original dungeon entrance with an empty party.
+- CSB Modern adds sculpted shared key geometry for the two F31 key shapes.
+- CSB resolves bounded adjacent fireball, lightning and poison-bolt impacts.
 - CSB Modern adds the sculpted Hellion and Feral pendants.
 - CSB Modern adds the sculpted Moonstone.
 - CSB Modern adds the sculpted Mirror of Dawn.
