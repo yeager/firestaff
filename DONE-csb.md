@@ -10321,11 +10321,13 @@ On MINI map 2, original groups `0x107d`, `0x107e` and `0x1082` gave
 identical adjacent views between editions. From (4,16) facing north
 the four controlled aspect combinations of `0x107e` also matched.
 The earlier narrow fallback rejected wall item `0xa004` at (4,17).
-After routing native F31 through the layout-backed scene path, a private
-original MINI probe with C696 bound drew `0x107f` from (6,16) west.
-Both editions produced identical frames, and the other three sampled
-groups also drew. The probe placed the camera directly. Natural attacks
-and matched emulator comparisons remain open.
+After routing native F31 through the layout-backed scene path, the
+`csb_v22_mini_wall_gl_original` regression drew `0x107f` from (6,16) west.
+Both editions produced identical frames with visible red coals. The test
+reads a bounded prefix of the original archive and checks the member hashes
+before binding C696. The legacy viewport failed the same check. The camera
+was placed directly. Natural attacks and matched emulator comparisons remain
+open.
 
 ## V2.2 original F31 Black Flame in the isolated 3D viewport
 
@@ -18577,3 +18579,4 @@ The original F31E MINI.DAT queued theft test checks that the refresh
 is requested only for the selected action-hand scroll or chest, and
 that ready-hand theft and inactive inventory do not request it. This test
 does not exercise the complete SDL panel presentation or a natural theft.
+The focused M11 target also compiled and linked.
