@@ -36124,6 +36124,58 @@ int dm2_v1_runtime_test_interface_fixture(int place)
     }
 }
 
+/* Append private DB3 records to the two interface markers created by
+ * fixture(2). The retail media and original record pools remain unchanged. */
+int dm2_v1_runtime_test_interface_sensors(int require_sound)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_RecordPool *markers = &rt->record_pools.pools[2];
+    DM2_V1_RecordPool *sensors = &rt->record_pools.pools[3];
+    int index = sensors->record_count;
+    uint8_t *grown;
+    if (!markers->bytes || markers->record_count < 2 || !sensors->bytes ||
+        sensors->record_size < 8 || sensors->extension_count ||
+        index < 0 || index + 2 > 1024) return 0;
+    grown = realloc(sensors->bytes, (size_t)(index + 2) * sensors->record_size);
+    if (!grown) return 0;
+    sensors->bytes = grown;
+    memset(grown + (size_t)index * sensors->record_size, 0,
+           2u * sensors->record_size);
+    sensors->record_count += 2;
+    for (int i = 0; i < 2; ++i) {
+        uint8_t *marker = dm2_v1_record_pool_address_mut(&rt->record_pools,
+            (int16_t)((2 << 10) | (markers->record_count - 2 + i)));
+        uint8_t *sensor = dm2_v1_record_pool_address_mut(&rt->record_pools,
+            (int16_t)((3 << 10) | (index + i)));
+        if (!marker || !sensor) return 0;
+        dm2_runtime_record_wr16(rt, marker, (uint16_t)((3 << 10) | (index + i)));
+        dm2_runtime_record_wr16(rt, sensor, 0xfffeu);
+        /* Modes 2 and 3 seed matching and mismatching directional sensors. */
+        unsigned direction = (unsigned)(((DM2_V1_GameState *)rt->boot->dm2_state)->party_dir & 3);
+        unsigned sensor_direction = (direction + (require_sound == 3 ? 1u : 0u)) % 4u + 1u;
+        unsigned sensor_word = require_sound >= 2 ? (2u | (sensor_direction << 7)) : 1u;
+        dm2_runtime_record_wr16(rt, sensor + 2, (uint16_t)sensor_word);
+        /* Action 3 invokes on both arrival and departure. */
+        dm2_runtime_record_wr16(rt, sensor + 4, (uint16_t)(0x18u | (require_sound == 1 ? 0x40u : 0u)));
+        dm2_runtime_record_wr16(rt, sensor + 6, (uint16_t)(((9 + i) << 11) | ((7 + i) << 6)));
+    }
+    return 1;
+}
+
+int dm2_v1_runtime_test_interface_sensor_timer(int map, int x, int y, int action)
+{
+    const DM2_V1_SourceTimerQueue *queue = &g_dm2_runtime.timer_queue;
+    int count = 0;
+    for (size_t i = 0; i < queue->count; ++i) {
+        const DM2_V1_SourceTimer *timer = &queue->timers[i];
+        if (timer->type == 4u && (int)(timer->ticks_and_map >> 24) == map &&
+            (uint16_t)timer->value_a == (uint16_t)(x | (y << 8)) &&
+            (((uint16_t)timer->value_b >> 8) & 255u) == (unsigned)action)
+            ++count;
+    }
+    return count;
+}
+
 int dm2_v1_runtime_test_set_hero_mp(int index, int16_t mp)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
@@ -36383,10 +36435,17 @@ static int dm2_runtime_interface_plain_floor(
         int16_t next;
         const uint8_t *record;
         uint16_t word;
-        if (n >= 1024 || (((uint16_t)link >> 10) & 15u) != 2u ||
+        if (n >= 1024 || ((((uint16_t)link >> 10) & 15u) != 2u &&
+                       (((uint16_t)link >> 10) & 15u) != 3u) ||
             !(record = dm2_v1_record_pool_address(pools, (int16_t)link)) ||
             !dm2_v1_record_pool_next_link(pools, (int16_t)link, &next))
             return 0;
+        /* DB3 floor sensors are validated and planned transactionally by
+         * dm2_runtime_plan_party_floor before the party moves. */
+        if ((((uint16_t)link >> 10) & 15u) == 3u) {
+            link = next;
+            continue;
+        }
         word = dm2_runtime_record_rd16(&g_dm2_runtime, record + 2);
         /* Other DB2 actuators can fire during R_3CE7D party removal or
          * placement. Only interface markers are admitted here. */
@@ -36397,12 +36456,40 @@ static int dm2_runtime_interface_plain_floor(
     return 1;
 }
 
+#ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+static DM2_V1_SoundQueueReceipt dm2_test_interface_sound;
+static DM2_V1_SoundQueueState dm2_test_interface_sound_before;
+static DM2_V1_SoundSsoundEntry dm2_test_interface_entries[2];
+int dm2_v1_runtime_test_interface_sound_seed(void)
+{
+    DM2_V1_SoundQueueState *queue = &g_dm2_runtime.sound_queue;
+    /* A private sample binding makes the source class selection observable
+     * even when this retail session has not loaded the interface sound. */
+    dm2_test_interface_sound_before = *queue;
+    dm2_test_interface_entries[0] = (DM2_V1_SoundSsoundEntry){42, 0x0a, 0, (int8_t)0x88, -1};
+    dm2_test_interface_entries[1] = (DM2_V1_SoundSsoundEntry){43, 0x0a, (int8_t)0xfe, (int8_t)0x88, -1};
+    if (!dm2_v1_sound_queue_bind_entries(queue, dm2_test_interface_entries, 2, 2)) return 0;
+    queue->ssound_count = 2;
+    queue->positional_count = 0;
+    return 1;
+}
+int dm2_v1_runtime_test_interface_sound(int *sample, int *priority, int *volume)
+{
+    if (sample) *sample = dm2_test_interface_sound.sample_id;
+    if (priority) *priority = dm2_test_interface_sound.priority;
+    if (volume) *volume = dm2_test_interface_sound.volume;
+    g_dm2_runtime.sound_queue = dm2_test_interface_sound_before;
+    return dm2_test_interface_sound.queued_positional;
+}
+#endif
+
 static int dm2_runtime_hand_load_interface(void *ctx)
 {
     DM2_V1_RuntimeState *rt = ctx;
     DM2_V1_DungeonData *dungeon;
     DM2_V1_GameState *game;
     DM2_V1_MoveRecordToReceipt move;
+    DM2_V1_SourceTimerQueue planned_queue;
     int link, selector = -1, target_map = -1, tx = -1, ty = -1;
     if (!rt || !rt->boot || !rt->boot->dungeon_data ||
         !rt->boot->dm2_state || !rt->record_pools_valid ||
@@ -36471,16 +36558,24 @@ static int dm2_runtime_hand_load_interface(void *ctx)
             game->current_level, game->party_x, game->party_y) ||
         !dm2_runtime_interface_plain_floor(dungeon, &rt->record_pools,
             target_map, tx, ty)) return -1;
+    planned_queue = rt->timer_queue;
+    /* R_3BF83 removes the party before loading another map, then places it.
+     * MOVE_RECORD_TO skips sensor processing for a same-tile move. */
+    if ((target_map != game->current_level || game->party_x != tx || game->party_y != ty) &&
+        (!dm2_runtime_plan_party_floor(rt, dungeon, &planned_queue,
+             game->current_level, game->party_x, game->party_y, 0, game->party_dir & 3) ||
+         !dm2_runtime_plan_party_floor(rt, dungeon, &planned_queue,
+             target_map, tx, ty, 1, game->party_dir & 3))) return -1;
     memset(&move, 0, sizeof(move));
-    if (!dm2_v1_move_record_to(&rt->record_pools, dungeon, &rt->timer_queue,
+    if (!dm2_v1_move_record_to(&rt->record_pools, dungeon, &planned_queue,
             (int16_t)0xffff, (int16_t)game->party_x, (int16_t)game->party_y,
             (int16_t)tx, (int16_t)ty, (int16_t)game->party_dir,
             game->current_level, rt->tick_count, &move) || !move.valid ||
             !move.is_party_move || move.fail_closed) return -1;
     /* SKWINDOS/dm2bya.cpp:3397-3426 (R_3BF83) removes the party,
      * loads the destination map, then places it and rotates to the existing
-     * facing. Restrict both squares to interface-marker floors so no unbound
-     * actuator or creature movement is skipped. */
+     * facing. Unsupported actuators and creatures remain fail-closed. */
+    rt->timer_queue = planned_queue;
     if (target_map != game->current_level) {
         dm2_runtime_cancel_pending_on_party_map_change(rt, target_map);
         game->current_level = target_map;
@@ -36501,9 +36596,14 @@ static int dm2_runtime_hand_load_interface(void *ctx)
         env.party_y = (int16_t)ty;
         env.gametick = (int32_t)rt->tick_count;
         memset(&sound, 0, sizeof(sound));
-        (void)dm2_v1_sound_queue_noise_gen2(&rt->sound_queue, 0x0a, selector,
-            (int8_t)0x88, (int8_t)0xfe, (int16_t)tx, (int16_t)ty,
+        /* SKWINDOS/dm2byf.cpp:2471 passes the selector as the alternate
+         * third class, with 0x88 as the fixed second class. */
+        (void)dm2_v1_sound_queue_noise_gen2(&rt->sound_queue, 0x0a, (int8_t)0x88,
+            (int8_t)0xfe, (int8_t)selector, (int16_t)tx, (int16_t)ty,
             1, 0x8c, 0x80, &env, &sound);
+#ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+        dm2_test_interface_sound = sound;
+#endif
     }
     return 1;
 }

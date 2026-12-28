@@ -5332,3 +5332,29 @@ containing only interface markers or inert records, following SKWINDOS `dm2bya.c
 `dm2bye.cpp` R_3D93B. A seeded original-media DOS test verifies the map
 change and retained facing. Other actuator-bearing squares, resumed mutable-map
 ownership and natural command discovery remain unverified.
+
+## Interface transition sound selection
+
+The DOS interface transition now passes the fixed 0x88 sound class and the
+record selector in the order used by SKWINDOS/dm2byf.cpp:2471 and
+SKW_QUEUE_NOISE_GEN2. The original-media New Game test verifies the movement
+with a private two-entry sound binding and checks the selected sample, priority
+and volume. Cross-map and rejected-actuator cases also pass. The binding is
+synthetic and does not establish audible playback or retail sample availability.
+
+## DOS interface floor sensors
+
+Interface movement now plans supported DB3 type 1/2 floor transitions
+before committing the party move, using the same sensor planner as walking.
+SKWINDOS/dm2bya.cpp:3397-3426 and SKULLWIN/c_moverec.cpp:1790-1914
+describe the transition and sensor dispatch. Seeded DOS original-media tests
+verify source departure and destination arrival timers across maps and
+rollback when a sensor requires unsupported sound. The sensors are private
+test records. Other actuator types, creature interactions, resumed mutable
+maps and natural-play equivalence remain unverified.
+
+The seeded interface sensor test also verifies complete timer-queue exhaustion leaves the party and queue unchanged.
+
+A seeded type 2 directional sensor also verifies matching-facing arrival and departure timers.
+
+The directional fixture also checks mismatched facing and its inverse arrival action.

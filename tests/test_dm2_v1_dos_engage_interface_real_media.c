@@ -10,6 +10,12 @@
 extern void dm2_v1_runtime_test_hand_skill_exp(int, int);
 extern int dm2_v1_runtime_test_interface_fixture(int);
 extern int dm2_v1_runtime_test_interface_window(int);
+extern int dm2_v1_runtime_test_interface_sound(int *, int *, int *);
+extern int dm2_v1_runtime_test_interface_sound_seed(void);
+extern int dm2_v1_runtime_test_interface_sensors(int);
+extern int dm2_v1_runtime_test_interface_sensor_timer(int, int, int, int);
+extern uint32_t dm2_v1_runtime_test_timer_queue_fingerprint(void);
+extern int dm2_v1_runtime_test_fill_enchant_timer_queue(void);
 extern int dm2_v1_runtime_test_clear_hand_cooldown(int, int);
 extern int dm2_v1_runtime_test_hand_menu_slot(int, int, int);
 
@@ -98,6 +104,34 @@ int main(int argc, char **argv)
             goto done;
         }
         REQUIRE(dm2_v1_runtime_test_interface_fixture(2));
+        if (strcmp(argv[1], "sensors") == 0 || strcmp(argv[1], "sensor-sound") == 0 ||
+            strcmp(argv[1], "sensor-full") == 0 || strcmp(argv[1], "sensor-direction") == 0 || strcmp(argv[1], "sensor-mismatch") == 0) {
+            int mismatch = strcmp(argv[1], "sensor-mismatch") == 0;
+            int full = strcmp(argv[1], "sensor-full") == 0;
+            int reject = strcmp(argv[1], "sensor-sound") == 0;
+            uint32_t before;
+            REQUIRE(dm2_v1_runtime_test_interface_sensors(mismatch ? 3 : strcmp(argv[1], "sensor-direction") == 0 ? 2 : reject));
+            REQUIRE(dm2_v1_runtime_test_clear_hand_cooldown(0, 0));
+            if (full) REQUIRE(dm2_v1_runtime_test_fill_enchant_timer_queue());
+            before = dm2_v1_runtime_test_timer_queue_fingerprint();
+            if (reject || full) {
+                REQUIRE(!dm2_v1_runtime_proceed_hand_command(menu, &receipt));
+                REQUIRE(receipt.fail_closed && !receipt.interface_loaded);
+                REQUIRE(dm2_v1_runtime_test_timer_queue_fingerprint() == before);
+                REQUIRE(dm2_v1_runtime_get_party_pose(&map, &px, &py, &dir));
+                REQUIRE(map == old_map && px == old_x && py == old_y && dir == old_dir);
+            } else {
+                REQUIRE(dm2_v1_runtime_proceed_hand_command(menu, &receipt));
+                REQUIRE(receipt.interface_loaded && !receipt.fail_closed);
+                REQUIRE(dm2_v1_runtime_get_party_pose(&map, &px, &py, &dir));
+                REQUIRE(map > 0 && dir == old_dir);
+                REQUIRE(dm2_v1_runtime_test_interface_sensor_timer(old_map, 7, 9, 1) == 1);
+                REQUIRE(dm2_v1_runtime_test_interface_sensor_timer(map, 8, 10, mismatch ? 1 : 0) == 1);
+            }
+            puts("PASS: interface floor sensor transaction");
+            ok = 1;
+            goto done;
+        }
         REQUIRE(dm2_v1_runtime_test_clear_hand_cooldown(0, 0));
         REQUIRE(dm2_v1_runtime_proceed_hand_command(menu, &receipt));
         REQUIRE(receipt.interface_loaded && !receipt.fail_closed);
@@ -121,8 +155,14 @@ int main(int argc, char **argv)
     y = dm2_v1_runtime_get_party_y();
     REQUIRE(dm2_v1_runtime_test_interface_fixture(1));
     REQUIRE(dm2_v1_runtime_test_clear_hand_cooldown(0, 0));
+    REQUIRE(dm2_v1_runtime_test_interface_sound_seed());
     REQUIRE(dm2_v1_runtime_proceed_hand_command(menu, &receipt));
     REQUIRE(receipt.interface_loaded && !receipt.fail_closed);
+    {
+        int sample, priority, volume;
+        REQUIRE(dm2_v1_runtime_test_interface_sound(&sample, &priority, &volume));
+        REQUIRE(sample == 42 && priority == 0x8c && volume == 0x80);
+    }
     REQUIRE(dm2_v1_runtime_get_party_x() != x || dm2_v1_runtime_get_party_y() != y);
     puts("PASS: retail interface menu, no-match and same-map text match");
     ok = 1;
