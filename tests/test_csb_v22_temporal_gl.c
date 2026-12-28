@@ -115,6 +115,28 @@ int main(void)
             goto cleanup;
         }
     }
+    /* Reproject 0.3 texels to the right of a silhouette. The right
+     * history column belongs to a different surface and must not bleed
+     * into the compatible center column. */
+    for (int i=0;i<9;++i) {
+        motion[i*4]=0.1f; motion[i*4+1]=0.0f;
+        motion[i*4+2]=0.5f; motion[i*4+3]=1.0f;
+        depth[i]=i%3==2?0.8f:0.5f;
+        for (int c=0;c<3;++c) history[i*4+c]=i%3==2?1.0f:0.75f;
+    }
+    glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D,tex[1]);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA16F,3,3,0,GL_RGBA,GL_FLOAT,motion);
+    glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D,tex[2]);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,3,3,0,GL_RGBA,GL_FLOAT,history);
+    glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D,tex[3]);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_R32F,3,3,0,GL_RED,GL_FLOAT,depth);
+    glDrawArrays(GL_TRIANGLES,0,3);
+    glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+    if (glGetError()!=GL_NO_ERROR || !isfinite(pixel[0]) ||
+        fabsf(pixel[0]-0.53f)>0.0001f) {
+        fprintf(stderr,"Temporal silhouette: got %f expected 0.53\n",pixel[0]);
+        goto cleanup;
+    }
     puts("CSB temporal resolve: near, far and invalid history passed");
     result=0;
 cleanup:

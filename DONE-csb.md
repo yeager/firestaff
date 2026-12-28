@@ -14879,3 +14879,11 @@ suite passed 4,829 checks and 100 F31E/J integer-dispatched probes passed.
 The added probes use controlled in-memory C01 and group states in original
 C04 scenes. Other creature sizes, multiple creatures and off-map targets
 remain guarded. CSB has no native C01 records for natural comparison.
+
+## CSB Modern depth-aware temporal reconstruction
+
+Temporal resolve now reconstructs bilinear history from depth-compatible
+texels and scales its contribution by their coverage. A production-shader
+GL test checks a subpixel silhouette with a differently colored surface
+behind it. The temporal test and F31E/J Modern GL passed on default and
+software GL. Natural motion still needs visual and performance review.
