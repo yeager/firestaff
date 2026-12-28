@@ -17,6 +17,7 @@
 - CSB Modern tapers the stair edges to match the original artwork and keeps the Rockpiles and their red attacks visible ahead.
 - CSB Modern handles mirrored Rockpile attacks without rejecting the combat frame.
 
+- CSB Modern Zytaz now show a single fiery eye inside a dark shroud that grows denser as they attack.
 - CSB Modern Viper Demons coil their spiked tails beneath an armored torso and raise both sets of claws to attack.
 - CSB Modern keeps grouped Viper Demons within their own quarter cells so adjacent bodies stay separate. Centered demons retain their size.
 - CSB Modern keeps Rockpile groups in their own quarter cells so adjacent piles stay distinct and clear of walls. Centered Rockpiles keep their size.

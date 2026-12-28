@@ -680,6 +680,75 @@ static int check_flying_eye_placement(float *vertices, int count)
     return fitted_height == height && fabsf(fitted_depth - depth) < 0.00001f;
 }
 
+/* G647 and G648 are stippled versions of the denser G650 shroud.
+ * Test the native mask and active palette at source pixel centres.
+ * The G649 placeholder has no opaque pixels to project. */
+static int check_zytaz_projection(const uint8_t *graphics, size_t graphics_size,
+                                  const uint8_t active[16][3])
+{
+    const int widths[] = {64, 61, 3, 64}, deltas[] = {2, 3, 0, 2};
+    const int opaque[] = {1379, 624, 0, 3314};
+    const float unit = 0.9f/82;
+    uint8_t palette[256][3] = {{0}}, source[64*83*4];
+    uint8_t atlas[CSB_V22_BOB_TEXTURE_BYTES];
+    CSB_V22_MummyMesh *mesh = malloc(sizeof(*mesh));
+    CSB_V22_ActorPacket *packet = malloc(sizeof(*packet));
+    int ok = 0;
+    memcpy(palette, active, 16*3);
+    if (!mesh || !packet) goto done;
+    for (int pose = 0; pose < 4; ++pose) {
+        int w, h, filled = 0, covered = 0;
+        if (!csb_v22_fmtowns_zytaz_aspect_build(graphics, graphics_size,
+                palette, pose, source, sizeof(source), &w, &h) ||
+            w != widths[pose] || h != (pose == 2 ? 3 : 83)) goto done;
+        for (int i = 0; i < w*h; ++i) filled += source[i*4+3] != 0;
+        if (filled != opaque[pose]) goto done;
+        if (!filled) continue;
+        if (!csb_v22_bob_creature_build(19, deltas[pose], pose == 3,
+                active, atlas, sizeof(atlas), source, w, h, 0, mesh) ||
+            !mesh->smooth_normals ||
+            !csb_v22_actor_packet_from_mummy(mesh, 0, 0, packet)) goto done;
+        for (int i = 0; i < packet->vertex_count; ++i) {
+            const float *v = packet->vertices + i*8;
+            if (fabsf(v[3]*144 - (72 + 2*v[0]/unit)) > 0.001f ||
+                fabsf(v[4]*96 - (89 - v[1]/unit)) > 0.001f) goto done;
+        }
+        for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+            const uint8_t *src = source + (y*w+x)*4;
+            const uint8_t *tex = atlas + ((y+6)*144 + 72-w + x*2)*4;
+            if (src[3] != tex[3] || memcmp(tex, tex+4, 4)) goto done;
+            if (!src[3]) continue;
+            if (memcmp(src, tex, 4)) goto done;
+            float sx = (x + 0.5f - w*0.5f)*unit, sy = (h-y-0.5f)*unit;
+            for (int i = 0; i < packet->vertex_count; i += 3) {
+                const float *a = packet->vertices + i*8, *b = a+8, *c = b+8;
+                float bx = b[0]-a[0], by = b[1]-a[1];
+                float cx = c[0]-a[0], cy = c[1]-a[1];
+                float dx = sx-a[0], dy = sy-a[1], det = bx*cy-by*cx;
+                if (det <= 0) continue;
+                float u = (dx*cy-dy*cx)/det, v = (bx*dy-by*dx)/det;
+                if (u >= 0 && v >= 0 && u+v <= 1) {
+                    ++covered;
+                    break;
+                }
+            }
+        }
+        printf("CSB Zytaz G%d: coverage=%d/%d\n", 647+pose, covered, filled);
+        if (100*covered < 95*filled ||
+            !csb_v22_scene_fit_quarter_copy(packet->vertices, packet->vertex_count))
+            goto done;
+        for (int i = 0; i < packet->vertex_count; ++i) {
+            const float *v = packet->vertices + i*8;
+            if (fabsf(v[0]) > 0.24001f || fabsf(v[2]) > 0.24001f) goto done;
+        }
+    }
+    ok = 1;
+done:
+    free(mesh);
+    free(packet);
+    return ok;
+}
+
 /* Compare the visible atlas slots at native pixel centres, before lighting.
  * G607 has isolated points. G608 has overlapping translucent-looking veils,
  * so test its silhouette and yellow eyes. For other creatures check the
@@ -4209,6 +4278,52 @@ int main(int argc, char **argv)
                     getenv("FIRESTAFF_CSB_BOB_CAPTURE_DIR"), types[t]);
                 if (n < 0 || (size_t)n >= sizeof(path) ||
                     !write_capture(path, first)) goto cleanup;
+            }
+            if (types[t] == 19) {
+                /* All members face the same direction. Compare each
+                 * unflipped pose to its mirror and a cached repeat. */
+                static const int deltas[] = {2, 3, 0, 2};
+                static const char *const captures[] = {
+                    "FIRESTAFF_CSB_V22_ZYTAZ_CAPTURE", "FIRESTAFF_CSB_V22_ZYTAZ_SIDE_CAPTURE",
+                    "FIRESTAFF_CSB_V22_ZYTAZ_REAR_CAPTURE", "FIRESTAFF_CSB_V22_ZYTAZ_ATTACK_CAPTURE"
+                };
+                size_t changed[4] = {0};
+                GLuint primitives[4] = {0};
+                if (!check_zytaz_projection(graphics, graphics_size, initial_palette))
+                    goto cleanup;
+                for (int pose = 0; pose < 4; ++pose) {
+                    for (int step = 0; step < 3; ++step) {
+                        int delta = step == 1 && pose == 1 ? 1 : deltas[pose];
+                        int aspect = pose == 3 ? 0x80 : 0;
+                        if (step == 1) aspect |= pose == 2 ? 0xc0 : 0x40;
+                        if (step == 2 && pose == 1) aspect = 0xc0;
+                        group->directions = ((runtime->party_dir + 4 - delta) & 3)*0x55u;
+                        memset(group->aspect, aspect, sizeof(group->aspect));
+                        if (!step) {
+                            if (!viewport_primitive_count(&viewport, profile, runtime,
+                                    initial_palette, view_projection, first, pixels,
+                                    &viewport_quads, &primitives[pose])) goto cleanup;
+                        } else if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                initial_palette, view_projection, second,
+                                pixels, WIDTH * 4, &viewport_quads)) goto cleanup;
+                        if (!step && !write_capture(getenv(captures[pose]), first))
+                            goto cleanup;
+                        if (step == 1)
+                            for (i = 0; i < pixels; i += 4)
+                                changed[pose] += memcmp(first + i, second + i, 3) != 0;
+                        if (step == 2 && memcmp(first, second, pixels)) goto cleanup;
+                    }
+                    if (pose == 2 ? changed[pose] != 0 : changed[pose] < 100)
+                        goto cleanup;
+                }
+                /* G649 must submit fewer primitives than every visible pose. */
+                if (primitives[2]+1000 >= primitives[0] ||
+                    primitives[2]+1000 >= primitives[1] ||
+                    primitives[2]+1000 >= primitives[3]) goto cleanup;
+                printf("CSB Zytaz front/side/rear/attack primitives=%u/%u/%u/%u\n",
+                       primitives[0], primitives[1], primitives[2], primitives[3]);
+                printf("CSB Zytaz front/side/rear/attack flips=%zu/%zu/%zu/%zu restored=yes\n",
+                       changed[0], changed[1], changed[2], changed[3]);
             }
             if (types[t] == 10) {
                 /* G614 takes precedence over attack in F0115:5321-5334.

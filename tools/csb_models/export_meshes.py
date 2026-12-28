@@ -8,11 +8,15 @@ import math
 import pathlib
 import subprocess
 
+# F31E/J G647, G648 and G650 all span 83 source rows.
+ZYTAZ = (83 * 0.9 / 82, {
+    "shroud": "#121016", "iris": "#994623", "rim": "#ff3030", "pupil": "#0b0809"})
+
 MODELS = {
     "ruster": (0.538, {
         "shell": "#a46a37", "legs": "#68401f", "feelers": "#83a049", "scutes": "#788793"}),
-    "materializer": (0.922, {
-        "orb": "#2355a0", "strands": "#bc8044", "gem": "#6bb6e6"}),
+    "materializer": ZYTAZ,
+    "materializer_attack": ZYTAZ,
     "lord_order": (1.02, {
         "robe": "#c7c4b8", "face": "#8f603c", "trim": "#c09a45", "eyes": "#35291d"}),
     "mummy": (0.90, {

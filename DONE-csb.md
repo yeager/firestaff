@@ -11841,16 +11841,51 @@ The V2.2 GPU creature path uses rounded front/back surfaces with source
 silhouette sides. The shared mesh test passes and the GPU library builds.
 Full per-type visual verification remains open.
 
-## Bob-authored Modern models for missing creature graphics
+## CSB C19 Zytaz and the transparent G649 rear
 
-Modern now draws Ruster, Materializer/Zytaz and Lord Order as authored
+ReDMCSB DUNVIEW.C G0219:1646 gives M618+63 and transparency D.
+Both F31 editions decode G647 at 64×83 (pixel FNV-1a 8fbb13fd),
+G648 at 61×83 (8aafb29a), G649 at 3×3 (9a9fb9b0) and G650 at
+64×83 (eed15fdb). Only G649 is empty. DUNGEON.C G0243:718 gives
+0xE23D. F0115:5321–5360,5388,5465–5468 takes the side or rear
+before attack, reflects the side at delta 1 and uses bit 6 on the
+two frontal poses. When the rear is selected, Modern verifies all
+nine pixels are clear before omitting the draw and its shadow.
+
+The CSB Bob model has a folded shroud, a projecting eye and twelve
+tapering lobes. The eye and folds advance in attack. Each pose has
+923 vertices and 951 face records. Depth and surface properties
+are estimates. All surfaces use the active-palette source mask,
+including the sparse openings in G647 and G648. DUNVIEW.C:1748
+documents why colors 9 and A depend on the map. The DM1 Materializer
+remains unchanged.
+
+The projected mesh covers 1,370/1,379 opaque G647 pixel centers,
+608/624 for G648 and 3,261/3,314 for G650. The full atlas preserves
+the source alpha and opaque colors before lighting. Repeated Bob
+exports matched byte for byte and strict mode reported watertight
+parts without warnings. GCC and Clang checked normals, reflection
+and texture bounds. F31E/J X11 default and software GL checks
+substituted C19 on group 0x100a. Each visible pose submitted 3,932
+primitives including the room, compared with 127 for the rear.
+The C07 frame returned byte for byte.
+
+Separate fixed MINI map 0 checks substituted C19 for centered C22
+group 0x1027 and pack 0x1078. Each edition produced identical images
+for the eight paired views. Noncentered members fit within 0.48
+square. A natural encounter and live timing remain open.
+
+## Initial Bob-authored Modern models for missing creature graphics
+
+Modern now draws Ruster, Zytaz and Lord Order as authored
 volumetric meshes. The Bob scripts and deterministic exporter live in
 `tools/csb_models`. The runtime uses generated geometry and does not
 require Bob. The Ruster design references the shared DM1 F31 views. The
-Zytaz uses the shared DM1 silhouette and a blue orb. Lord Order has an
+initial Zytaz used the DM1 silhouette and a blue orb. The C19 work
+above supersedes that interpretation. Lord Order has an
 interpreted robe and face, with the F31 Grey Lord image projected onto
 front-facing surfaces as a visual reference. The F31 archive contains
-placeholder images for these missing views.
+placeholders for the Ruster, Lord Order and the rear of the Zytaz.
 
 The local geometry test checks four orientations, unit normals, texture
 bounds, attack spread and invalid inputs. Bob reports watertight parts
@@ -11859,7 +11894,7 @@ The F31E/J GL probe substitutes each type into an original dungeon group
 and checks visible rotation and exact restoration on hardware and Mesa.
 This proves the Modern draw path, not natural encounters for those types.
 Lord Order is absent from the original dungeons according to ReDMCSB
-GROUP.C:1763. Its appearance and the Ruster and Zytaz modeling remain
+GROUP.C:1763. Its appearance and the Ruster model remain
 interpretations. Original mode is unchanged.
 
 ## Bob-authored Modern Mummy
@@ -13317,15 +13352,15 @@ probe separately exercises indexed submission and invalid-map fallback.
 ## CSB Modern creature coverage audit
 
 The Modern viewport has volumetric dispatch for all 27 creature types
-defined by ReDMCSB DUNVIEW.C G0219:1627–1653. Twenty use matching
-shared authored geometry, Stone Golem and Skeleton use Tripo geometry,
-and Ruster, Mummy, Animated Armour, Materializer and Lord Order use Bob
+defined by ReDMCSB DUNVIEW.C G0219:1627–1653. Twenty use the
+shared actor adapter, Stone Golem and Skeleton use Tripo geometry,
+and Ruster, Mummy, Animated Armour, Zytaz and Lord Order use Bob
 geometry. The legacy fallback is not the selected path for these types.
 
 This is a dispatch and source audit. It does not establish visual parity
 for all natural encounters. Lord Order has no natural dungeon encounter
 in the inspected source, and some aspects are absent in the original.
-The Ruster, Materializer and Lord Order shapes remain interpretations
+The Ruster and Lord Order shapes remain interpretations
 of the available source references.
 
 

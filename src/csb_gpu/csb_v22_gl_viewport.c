@@ -61,6 +61,7 @@
 #include "csb_v22_mail_aketon.h"
 #include "csb_v1_viewport_pc34_compat.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
+#include "csb_v1_fmtowns_f0115_aspect.h"
 #include "csb_v1_inscription_presentation.h"
 #include "csb_v22_inscription_world.h"
 #include "dm1_v1_viewport_wall_ornament_ordinal_pc34_compat.h"
@@ -220,6 +221,7 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t *viper_demon_detail;
     uint8_t *oitu_detail;
     uint8_t mummy_detail[CSB_V22_BOB_TEXTURE_BYTES];
+    uint8_t zytaz_detail[CSB_V22_BOB_TEXTURE_BYTES];
     uint8_t armour_detail[CSB_V22_BOB_TEXTURE_BYTES];
     int shared_texture_valid[CSB_V22_SHARED_CREATURE_COUNT];
     uint64_t shared_texture_id[CSB_V22_SHARED_CREATURE_COUNT];
@@ -376,6 +378,7 @@ typedef struct CSB_V22_GLViewportState {
     const uint8_t *actor_graphics;
     size_t actor_graphics_size;
     int actor_cache_valid;
+    int zytaz_back_clear;
     int healthy;
     int hdr_active;
     float hdr_environment[CSB_V22_ENV_FLOATS];
@@ -2140,6 +2143,8 @@ int csb_v22_gl_viewport_open_scaled(
         !state->creature_aspects ||
         !csb_v22_bob_mummy_detail(state->mummy_detail,
                                   sizeof(state->mummy_detail)) ||
+        !csb_v22_bob_zytaz_detail(state->zytaz_detail,
+                                  sizeof(state->zytaz_detail)) ||
         !csb_v22_bob_armour_detail(state->armour_detail,
                                    sizeof(state->armour_detail)) ||
         !csb_v22_live_material_build_f31(profile, active_palette_rgb6,
@@ -2366,6 +2371,7 @@ static int prepare_scene_actors(
                sizeof(state->actor_palette_rgb6));
         state->actor_graphics = graphics;
         state->actor_graphics_size = graphics_size;
+        state->zytaz_back_clear = 0;
         state->actor_cache_valid = 1;
     }
     memcpy(palette, active_palette_rgb6, sizeof(palette[0]) * 16u);
@@ -3684,6 +3690,31 @@ static int prepare_scene_actors(
             if (!viewport_creature_visible(group, runtime->party_dir, member,
                     wide, cells, item, &visible)) return -1;
             if (!visible) continue;
+            int zytaz_offset = -1;
+            if (group->creature_type == 19) {
+                /* G0243:718, F0115:5321-5360,5465-5468. Side and
+                 * rear precede attack. Separate all reflected poses. */
+                int direction = (group->active_directions >> (member * 2)) & 3;
+                CSB_V1_FmtownsF0115AspectPlan plan = csb_v1_fmtowns_f0115_aspect_plan(
+                    0xe23d, runtime->party_dir, direction, group->active_aspects[member]);
+                zytaz_offset = plan.bitmap_offset;
+                mirror = plan.mirror;
+                if (zytaz_offset == 2) {
+                    /* Verify G649 before skipping it. An invisible actor
+                     * must use no draw slot and cast no shadow. */
+                    if (!state->zytaz_back_clear) {
+                        uint8_t back[3*3*4];
+                        if (!csb_v22_fmtowns_zytaz_aspect_build(
+                                graphics, graphics_size, palette, 2, back,
+                                sizeof(back), &width, &height) ||
+                            width != 3 || height != 3) return -1;
+                        for (int i = 0; i < 9; ++i)
+                            if (back[i*4+3]) return -1;
+                        state->zytaz_back_clear = 1;
+                    }
+                    continue;
+                }
+            }
             if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
             if (csb_v22_shared_creature_index(group->creature_type) >= 0) {
                 int direction = (group->active_directions >> (member * 2)) & 3;
@@ -4138,9 +4169,11 @@ static int prepare_scene_actors(
                             group->creature_type == 19 ? 1 : 2;
                 int direction = (group->active_directions >> (member * 2)) & 3;
                 int delta = (runtime->party_dir - direction + 4) & 3;
-                int attack = group->creature_type == 19 &&
-                             (group->active_aspects[member] & 0x80) != 0;
-                if (group->creature_type == 18) {
+                int attack = 0;
+                if (group->creature_type == 19) {
+                    attack = zytaz_offset == 3;
+                    slot = 252 + model * 8 + zytaz_offset * 2 + !!mirror;
+                } else if (group->creature_type == 18) {
                     if (!csb_v22_animated_armour_aspect_for_group_pc34(group,
                             runtime->party_dir, member, &armour_aspect, &mirror))
                         return -1;
@@ -4167,6 +4200,12 @@ static int prepare_scene_actors(
                                 source, sizeof(source), &source_width,
                                 &source_height)) return -1;
                         source_pixels = source;
+                    } else if (group->creature_type == 19) {
+                        if (!csb_v22_fmtowns_zytaz_aspect_build(
+                                graphics, graphics_size, palette, zytaz_offset,
+                                source, sizeof(source), &source_width, &source_height))
+                            return -1;
+                        source_pixels = source;
                     } else if (group->creature_type == 25) {
                         /* Lord Order has a placeholder in F31. The related
                          * Grey Lord supplies a reference for the robe. */
@@ -4181,17 +4220,27 @@ static int prepare_scene_actors(
                             delta, attack, active_palette_rgb6, cached->rgba,
                             sizeof(cached->rgba), source_pixels,
                             source_width, source_height,
-                            (group->creature_type == 10 || group->creature_type == 18)
-                                ? !!mirror : 0, &cached->mesh)) return -1;
+                            !!mirror, &cached->mesh)) return -1;
                     cached->width = CSB_V22_BOB_TEXTURE_WIDTH;
                     cached->height = CSB_V22_BOB_TEXTURE_HEIGHT;
                     cached->valid = 1;
                 }
+                /* G0243:718 gives C19 quarter-square size. Shrink the
+                 * local copy only for a noncentered group. */
+                int packed = group->creature_type == 19 && group->active_cells != 0xffu;
+                CSB_V22_ActorPacket *packet = &state->actor_packets[count];
                 if (!viewport_creature_position(group, runtime->party_dir, member,
                         wide, cells, item, &actor_x, &actor_z) ||
-                    !csb_v22_actor_packet_from_mummy(
-                        &cached->mesh, actor_x, actor_z,
-                        &state->actor_packets[count])) return -1;
+                    !csb_v22_actor_packet_from_mummy(&cached->mesh,
+                        packed ? 0 : actor_x, packed ? 0 : actor_z, packet)) return -1;
+                if (packed) {
+                    if (!csb_v22_scene_fit_quarter_copy(packet->vertices,
+                                                        packet->vertex_count)) return -1;
+                    for (int i = 0; i < packet->vertex_count; ++i) {
+                        packet->vertices[i*8] += actor_x;
+                        packet->vertices[i*8+2] += actor_z;
+                    }
+                }
                 draws[count].packet = &state->actor_packets[count];
                 draws[count].rgba = cached->rgba;
                 draws[count].rgba_size = CSB_V22_BOB_TEXTURE_BYTES;
@@ -4201,6 +4250,10 @@ static int prepare_scene_actors(
                 if (group->creature_type == 18) {
                     draws[count].detail_rgba = state->armour_detail;
                     draws[count].detail_size = sizeof(state->armour_detail);
+                }
+                if (group->creature_type == 19) {
+                    draws[count].detail_rgba = state->zytaz_detail;
+                    draws[count].detail_size = sizeof(state->zytaz_detail);
                 }
                 if (group->creature_type == 10) {
                     draws[count].detail_rgba = state->mummy_detail;

@@ -1,12 +1,30 @@
-# CSB Modern Zytaz. The shared DM1 F31 front and attack views show
-# a blue orb surrounded by twisting amber strands.
-orb = icosphere(1, 2) | scale(0.13) | move(0, -0.02, 0.79) | mat("zytaz_orb", color="#2355a0", metallic=0.4)
-def strand(a, t) = ( (0.035 + 0.11*sin(pi*t))*cos(a+3.4*t),
-                    (0.035 + 0.11*sin(pi*t))*sin(a+3.4*t),
-                    0.07+0.73*t )
-strands = join([tube([strand(a, j/10) for j in range(11)],
-                      [0.012+0.021*sin(pi*j/10) for j in range(11)], segs=6)
-                for a in [2*pi*i/6 for i in range(6)]],
-               torus(0.126, 0.012, segs=12, rings=6) | move(0, -0.02, 0.79)
-) | mat("zytaz_strands", color="#bc8044")
-gem = icosphere(1, 1) | scale(0.048, 0.022, 0.048) | move(0, -0.135, 0.80) | mat("zytaz_gem", color="#6bb6e6")
+# CSB C19 Zytaz. G0219:1646 and M618+63 give G647-650.
+# Both the stippled side and the denser front retain the central eye.
+# The flecks resolve into a broad shroud with torn trailing lobes in
+# G650. Coordinates use source pixels, Z up, toward the party along -Y.
+attack = 0
+def hood(z,w,d) = [(1+w*cos(a),sin(a)*(d+1.4*cos(6*a+z/10)),z)
+    for a in [i*pi/8 for i in range(16)]]
+_cowl = loft([[(0,1,25)],hood(31,25,9),hood(38,31,13),hood(44,30,15),
+    hood(51,27,17),hood(65,21,15),hood(71,19,13),
+    hood(77,16,11),hood(81,11,7),hood(82.6,6,4),[(1,0,83)]])
+# The outer fringes are short. Two long forks hang left of centre.
+# Sweep the front pleats forward when the eye materialises.
+def flap(i,x,y,z,w) = tube([(0.78*x,0.68*y,54),(0.96*x,y,44),
+    (x,y-2*attack,36),(x-0.8,y+1-3*attack,24+z*0.33),
+    (x+1.4*sin(i),y+3-4*attack,10+z*0.71),
+    (x-0.9,y+1-5*attack,z+1.9),(x+0.9,y-5*attack,z+0.32)],
+    [2.4,w,w,w*0.94,w*0.79,w*0.42,0.21],segs=5)
+_folds = [(-28,-1,26,4.7),(-22,-7,1,5.9),(-17,5,13,5.8),(-12,-9,16,6.1),
+    (-7,-5,0,6.8),(-3,4,12,4.3),(2,-9,21,5.3),(8,0,15,5.4),
+    (12,-7,1,5.2),(17,4,19,6),(22,-7,14,5.5),(28,0,17,5.7)]
+def rib(i) = tube([(i*3,-7,76),(i*4.5,-11,64),(i*5.7,-13,54),
+    (i*6.6,-14,44),(i*6,-12-3*attack,33),(i*5,-8-4*attack,25)],
+    [0.26,1.42,2.1,2.5,1.74,0.18],segs=5)
+shroud = join(_cowl,[flap(i,_folds[i][0],_folds[i][1],_folds[i][2],_folds[i][3]) for i in range(12)],
+    [rib(i) for i in (-3,-1,1,3)]) | mat("shroud",color="#121016")
+def eye(g) = g | move(1.5,-13-1.6*attack,65.5)
+iris = eye(icosphere(1,1) | scale(12.45,7.44,10.5)) | mat("iris",color="#994623")
+# The eye sits slightly right of centre.
+rim = eye(torus(1,0.12,segs=15,rings=5) | scale(11,9,10) | rot(90,0,0) | move(0,-3.4,0)) | mat("rim",color="#ff3030")
+pupil = eye(icosphere(1,0) | scale(3,1.45,2.6) | move(0,-7,0)) | mat("pupil",color="#0b0809")

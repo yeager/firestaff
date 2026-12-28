@@ -4104,14 +4104,13 @@ integration, then compare matching original emulator frames for scale
 and wall occlusion. The current GPU probe constructs type 18 in an
 original Rockpile pose; F31 startup maps contain only Rockpile and
 Mummy groups.
-## V2.2 Materializer back-image discrepancy
+## CSB Modern Zytaz in live play
 
-ReDMCSB `DUNVIEW.C` G0219:1646 lists type 19 front/side/back/attack,
-and `DUNGEON.C` G0243 MEDIA720:718 sets GraphicInfo `0xE23D`.
-The original F31 GRAPHICS.DAT item 649, the nominal back image, decodes
-to only 3x3 pixels while items 647/648/650 have normal dimensions.
-Resolve how F31 F0115 handles this source image before admitting type 19;
-do not treat the 3x3 image as a verified full back silhouette.
+Compare G647–650 against a natural F31 encounter in Tsugaru. In
+particular, verify the timing of the transition through the clear G649
+rear and the density of the two stippled poses at a distance. The Modern
+renderer now follows F0115 and the decoded alpha. The two MINI map 0
+groups used for the fixed camera checks were substituted.
 
 ## V2.2 Ruster source-image discrepancy
 
@@ -4398,7 +4397,7 @@ preparation step alone does not establish parity.
 Verify every creature type and animation in live Modern gameplay, including
 overlap and occlusion.
 
-- Review the Bob-authored Ruster, Zytaz and Lord Order in interactive
+- Review the Bob-authored Ruster and Lord Order in interactive
   Modern gameplay. Compare their silhouettes and colors against the
   available original editions. Replace interpreted details where better
   source evidence exists. The remaining types use shared volumetric models

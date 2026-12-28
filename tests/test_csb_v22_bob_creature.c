@@ -64,13 +64,39 @@ int main(void)
     assert(csb_v22_bob_creature_build(18, 2, 1, palette, rgba,
                                       sizeof(rgba), NULL, 0, 0, 0, mesh));
     assert(memcmp(mesh, previous, sizeof(*mesh)) != 0);
-    /* F0115:5465-5468 also flips G616 when bit 6 is set. */
-    for (int pose = 0; pose < 3; ++pose) {
-        int type = pose == 2 ? 10 : 18, attack = pose != 0;
-        assert(csb_v22_bob_creature_build(type, 2, attack, palette, rgba,
-                                          sizeof(rgba), NULL, 0, 0, 0, previous));
-        assert(csb_v22_bob_creature_build(type, 2, attack, palette, rgba,
-                                          sizeof(rgba), NULL, 0, 0, 1, mesh));
+    /* The F31 mask must retain single clear texels within the shroud. */
+    uint8_t shroud[64*83*4] = {0};
+    uint8_t *eye = shroud + (16*64+32)*4;
+    eye[0] = 224;
+    eye[3] = 255;
+    assert(csb_v22_bob_creature_build(19, 2, 0, palette, rgba,
+                                      sizeof(rgba), shroud, 64, 83, 0, previous));
+    assert(previous->smooth_normals);
+    size_t pixel = ((16+6)*144 + 72)*4;
+    assert(!memcmp(rgba + pixel, eye, 4) && !memcmp(rgba + pixel+4, eye, 4));
+    assert(!rgba[pixel-1] && !rgba[pixel+11]);
+    assert(!csb_v22_bob_creature_build(19, 2, 0, palette, rgba,
+                                       sizeof(rgba), shroud, 64, 82, 0, mesh));
+    assert(!csb_v22_bob_creature_build(19, 1, 0, palette, rgba,
+                                       sizeof(rgba), shroud, 64, 83, 0, mesh));
+    assert(!csb_v22_bob_creature_build(19, 0, 0, palette, rgba,
+                                       sizeof(rgba), shroud, 3, 3, 0, mesh));
+    assert(!csb_v22_bob_zytaz_detail(NULL, sizeof(rgba)));
+    assert(!csb_v22_bob_zytaz_detail(rgba, sizeof(rgba)-1));
+    assert(csb_v22_bob_zytaz_detail(rgba, sizeof(rgba)));
+    assert(rgba[pixel+3] < 60 && rgba[pixel+2] == 255);
+    assert(rgba[3] > 150 && rgba[2] >= 252 && rgba[4] != rgba[0]);
+    /* F0115:5465-5468 reflects the C19 side and both frontal poses. */
+    for (int pose = 0; pose < 6; ++pose) {
+        int type = pose < 2 ? 18 : pose == 2 ? 10 : 19;
+        int attack = pose == 1 || pose == 2 || pose == 5;
+        int delta = pose == 4 ? 3 : 2;
+        const uint8_t *source = type == 19 ? shroud : NULL;
+        int width = pose == 4 ? 61 : 64;
+        assert(csb_v22_bob_creature_build(type, delta, attack, palette, rgba,
+                                          sizeof(rgba), source, width, 83, 0, previous));
+        assert(csb_v22_bob_creature_build(type, delta == 3 ? 1 : delta, attack,
+                                          palette, rgba, sizeof(rgba), source, width, 83, 1, mesh));
         assert(mesh->quad_count == previous->quad_count);
         for (int i = 0; i < mesh->quad_count; ++i) {
             const CSB_V22_MummyMeshQuad *p = &previous->quads[i], *q = &mesh->quads[i];
