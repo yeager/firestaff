@@ -33,6 +33,41 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* G527 outer spans at the native sample centres, excluding the black
+ * shadow. The upper leaf and the gap in the lower leaf split three rows. */
+static void check_corn_contour(const float *vertices, int count)
+{
+    static const int spans[10][4] = {
+        {0,5,-1,-1},{1,9,19,19},{2,13,18,19},{3,20,-1,-1},{6,21,-1,-1},
+        {10,22,-1,-1},{14,24,-1,-1},{15,25,-1,-1},{14,21,23,25},{14,15,-1,-1}
+    };
+    unsigned rows[10] = {0}, bands = 0;
+    for (int i = 0; i < count; i += 3) {
+        const float *p = vertices+i*8;
+        float a = p[8]-p[0], b = p[9]-p[1], c = p[10]-p[2];
+        float d = p[16]-p[0], e = p[17]-p[1], f = p[18]-p[2];
+        float nx = b*f-c*e, ny = c*d-a*f, nz = a*e-b*d;
+        for (int j = 0; j < 3; ++j) {
+            const float *v = p+j*8;
+            assert(nx*v[5]+ny*v[6]+nz*v[7] > 0);
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            bands |= 1u << (unsigned)(4*v[3]);
+        }
+        if (nz >= 0) continue;
+        for (int y = 0; y < 10; ++y) for (int x = 0; x < 27; ++x) {
+            float dx = (x-13)*0.9f/82-p[0], dy = (9.5f-y)*0.9f/82-p[1];
+            float u = dx*e-dy*d, v = a*dy-b*dx;
+            if (u <= 0 && v <= 0 && u+v >= nz) rows[y] |= 1u<<x;
+        }
+    }
+    assert(bands == 15);
+    for (int y = 0; y < 10; ++y) for (int x = 0; x < 27; ++x) {
+        const int *s = spans[y];
+        int inside = (x >= s[0] && x <= s[1]) || (x >= s[2] && x <= s[3]);
+        assert(((rows[y] >> x) & 1u) == (unsigned)inside);
+    }
+}
+
 /* F31E/J G501 and G579. Measure outer widths across the transparent
  * neck and omit the black shadow. Row 15 is asymmetric by one pixel. */
 static void check_flask_contour(const float *vertices, int count)
@@ -160,6 +195,11 @@ int main(void)
             height = fmaxf(height, v[1]);
         }
         assert(fabsf(height - 0.9f*food_heights[subtype-29]/82.0f) < 0.00001f);
+        if (subtype == 30) {
+            assert(n == 14460);
+            check_corn_contour(front, n);
+            assert(!csb_v22_shared_food_build(subtype, front, 14460u*8u-1, &n));
+        }
         assert(csb_v22_shared_food_textures(subtype, palette, color, detail,
                                              CSB_V22_CHEST_TEXTURE_BYTES));
     }

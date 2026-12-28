@@ -4908,3 +4908,7 @@ Verify natural attacking-group teleports and lethal outcomes.
 ## CSB flask visual review
 
 Review glass transmission and natural throws in close views.
+
+## CSB G527 corn review
+
+Inspect leaf depth and natural throws in close views.

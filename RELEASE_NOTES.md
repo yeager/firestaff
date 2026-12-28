@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern adds sculpted corn husk leaves.
 - CSB Modern adds sculpted flask lips and grooved corks.
 - CSB clears attack state when supported creature groups teleport.
 - CSB Modern adds a sculpted waterskin strap.

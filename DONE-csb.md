@@ -15596,3 +15596,10 @@ on default and software GL. The sampled contour matched within one pixel.
 
 The focused suite passed 11,499 checks including a three-hop audible
 teleporter chain. Both original closed-teleporter probes passed.
+
+## CSB G527 corn
+
+GPT-6.3 Astra added three folded Bob leaves to the shared DM1 cob.
+All 270 sampled front contour points matched both F31 editions after
+excluding shadow. Floor and projectile GL, shared geometry and DM1 food
+CPU/GL checks passed on default and software GL. Leaf depth is inferred.
