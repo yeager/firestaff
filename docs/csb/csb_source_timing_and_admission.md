@@ -153,3 +153,18 @@ private memory. It checks facing, random state, unchanged linkage
 and a follow-up event. Both editions fail on baseline and pass
 after the correction. Adjacent-party attack handling and archenemy
 double moves remain outside this correction.
+
+## C37 wander blocked by the party
+
+ReDMCSB `GROUP.C` F0209:2188–2196 enters C6 when a wandering
+group's attempted step is blocked by the party and the creature can
+attack. The source uses the F0228 party direction and does not delete
+events for C37. The CSB bridge now handles this before the movement
+cadence check.
+
+The controlled original F31E/J regression uses a real group square,
+a Ruster with zero smell range facing away from the adjacent party,
+and a forced westward wander. It checks C6, the target and one
+creature follow-up event. Both editions fail against baseline and
+pass after the correction. The focused runtime accumulator passes.
+Other behavior states and special terrain remain outside this test.

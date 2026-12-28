@@ -10338,8 +10338,35 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                         /* GROUP.C:2165-2168 calls M004 only for the prior
                          * square, admitting it on the exact one-in-four
                          * zero result. */
-                        if ((!is_prior_square ||
-                             csb_v1_runtime_main_random2(profile) == 0) &&
+                        int prior_allowed = !is_prior_square ||
+                            csb_v1_runtime_main_random2(profile) == 0;
+                        if (prior_allowed && behavior == 0 &&
+                            profile->current_level == record->mapIndex &&
+                            wander_x == profile->party_x &&
+                            wander_y == profile->party_y &&
+                            !csb_v1_runtime_f0202_destination_is_blocked(
+                                profile, dungeon, record->mapIndex,
+                                wander_x, wander_y, creature_profile, 0) &&
+                            (!csb_v1_runtime_variant_uses_media720_attack_ticks(
+                                 profile->variant_id) ||
+                             csb_v1_runtime_creature_attack_ticks(
+                                 profile, (int)thing_record[4]) != 255)) {
+                            /* GROUP.C F0209:2188-2196: a C37 wander
+                             * blocked by the party enters C6 immediately.
+                             * F0181 is only called here for C30. */
+                            flags = (uint16_t)((flags & 0xFFF0u) | 6u);
+                            csb_v1_runtime_write_u16(thing_record + 14, flags);
+                            csb_v1_runtime_set_active_group_target(
+                                profile, group_thing, record->mapIndex,
+                                record->mapX, record->mapY,
+                                profile->party_x, profile->party_y);
+                            csb_v1_runtime_f0209_attack_entry(
+                                profile, group_thing, thing_record,
+                                record->mapIndex, record->mapX, record->mapY,
+                                party_primary, creature_count, creature_size, -1);
+                            return;
+                        }
+                        if (prior_allowed &&
                             !csb_v1_runtime_f0202_destination_is_blocked(
                                 profile, dungeon, record->mapIndex,
                                 wander_x, wander_y,

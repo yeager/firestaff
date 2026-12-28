@@ -20178,3 +20178,10 @@ A non-archenemy wandering group with all directions blocked and no
 adjacent party now performs the source facing fallback and its
 random draws. Controlled original F31E/J tests fail on baseline and
 pass after the correction. The focused runtime accumulator passes.
+
+## CSB C37 party-blocked wander attack
+
+A wandering group whose legal candidate is blocked by the party now
+enters source C6 attack when capable. Controlled original F31E/J
+regressions fail on baseline and pass after the change. The focused
+runtime accumulator passes.
