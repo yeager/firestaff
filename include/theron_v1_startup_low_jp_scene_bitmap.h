@@ -190,11 +190,14 @@ static inline bool gr_low_jp_scene_bitmap_mask_transfer(
  return s && s->jp && gr_low_jp_scene_bitmap_mask_frame(b,c) &&
      theron_v1_selected_bitmap_transfer_begin(s,t,b,c,ratio);
 }
+static inline bool gr_low_jp_scene_bitmap_tail_frame(
+ const TheronV1SelectedBitmapSource *,TheronV1SceneColdMappedBus *,
+ const TheronV1ColdCpu *);
 static inline bool gr_low_jp_scene_bitmap_tail_step(
  const TheronV1SelectedRectAddressSource *r,const TheronV1SelectedBitmapSource *s,
  TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,unsigned *cycles)
 {
- return s && s->jp && theron_v1_selected_pixel_low_jp_draw_shift(b)==3u &&
+ return gr_low_jp_scene_bitmap_tail_frame(s,b,c) &&
      theron_v1_selected_bitmap_tail_step(r,s,b,c,cycles);
 }
 
@@ -205,7 +208,60 @@ static inline bool gr_low_jp_scene_bitmap_tail_frame(
  const TheronV1SelectedBitmapSource *s,TheronV1SceneColdMappedBus *b,
  const TheronV1ColdCpu *c)
 {
- return s && s->jp && theron_v1_selected_pixel_low_jp_draw_shift(b)==3u &&
+ if (!s || !s->jp || !b || !c) return false;
+ if (theron_v1_selected_pixel_low_jp_draw_shift(b)==3u)
+     return theron_v1_selected_bitmap_tail_owns(s,b,c);
+ /* $59B1 restores $01. At $59B3 the caller pointer is no longer
+  * present, and the saved jump target in $03/$04 identifies this
+  * direct $4B58 caller as $4B5E. The tail owner checks the retained
+  * trampoline, source bytes and exact stack state. */
+ return c->pc>=0x59b3u && c->pc<=0x59b6u &&
+     gr_word(b,0x2003u,0x4b5eu) &&
      theron_v1_selected_bitmap_tail_owns(s,b,c);
+}
+
+
+/* $4B5E resumes after the direct bitmap restores $01/$02. PLX
+ * consumes the saved index above the $4621 trampoline. */
+static inline bool gr_low_jp_scene_bitmap_resume_frame(
+ TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
+{
+ static const uint8_t code[]={0xfa,0xbd,0xaf,0x29,0x85,0x8a,
+  0xbd,0xb3,0x29,0x85,0x8b,0xa0,0x46,0xa9,0x07,0x44,0x32};
+ if(!b || !c || (c->p&0x28u) || b->mpr[3]!=0x6du ||
+    b->mpr[5]!=0x70u || b->mpr[6]!=0x69u ||
+    !gr_low_jp_scene_caller_root(b) ||
+    !gr_code(b,0x4b5eu,code,sizeof code) ||
+    !gr_word(b,0x2003u,0x4b5eu)) return false;
+ switch(c->pc) {
+ case 0x4b5e: return c->sp==0xe4u;
+ case 0x4b5f: case 0x4b62: case 0x4b64: case 0x4b67:
+ case 0x4b69: case 0x4b6b: case 0x4b6d: return c->sp==0xe5u;
+ default: return false;
+ }
+}
+static inline bool gr_low_jp_scene_bitmap_resume_step(
+ TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ if(!cycles || !gr_low_jp_scene_bitmap_resume_frame(b,cpu)) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n;
+ switch(c.pc) {
+ case 0x4b5e:
+  if(!gr_pop(b,&c,&c.x)) return false;
+  gr_nz(&c,c.x); ++c.pc; n=4; break;
+ case 0x4b5f: case 0x4b64:
+  if(!lus_r(b,(uint16_t)((c.pc==0x4b5fu?0x29afu:0x29b3u)+c.x),&c.a)) return false;
+  gr_nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0x4b62: case 0x4b67:
+  if(!lus_w(b,c.pc==0x4b62u?0x208au:0x208bu,c.a)) return false;
+  c.pc+=2; n=4; break;
+ case 0x4b69: c.y=0x46; gr_nz(&c,c.y); c.pc+=2; n=2; break;
+ case 0x4b6b: c.a=7; gr_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0x4b6d:
+  if(!gr_push(b,&c,0x4bu) || !gr_push(b,&c,0x6eu)) return false;
+  c.pc=0x4ba1u; n=8; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
 }
 #endif
