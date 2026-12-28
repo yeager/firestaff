@@ -10499,6 +10499,30 @@ at (5,25) started mirrored. Its four controlled aspect combinations
 also matched. The wave shape and highlights remain approximations.
 A naturally triggered attack and matched emulator frames remain open.
 
+The pool and surge now use a dedicated linear normal and roughness
+map. The two slopes from `dm1_modern_scene.c` water_detail follow the
+same currents as the palette bands. A lower roughness at the white
+crests concentrates the reflected light. Droplets keep their curved
+mesh normals. The material stays opaque. F31 supplies the reference
+colors. The shape and wet response of the highlights are approximations.
+
+The albedo atlas with a distinct marker per ink and all eight C20
+vertex streams were byte-identical before and after the material
+change. GCC and Clang checked normal lengths, matching wave bands,
+white crest roughness and the separate droplet slot. The default
+and software F31E/J GL probes retained the same unlit overlaps and
+restored the original scene. All six MINI map 6 comparisons and four
+controlled aspects again matched across editions.
+
+In the 640×400 view of `0x102e` described above, the default driver
+showed broader highlights on blue surfaces. Within x=120..519 and
+y=60..349, select pixels where blue exceeded red by more than 45 in
+the preceding render. Of those, 31 pixels in the resting pose reached
+160 in both red and green before the change and 312 afterward.
+For the controlled unmirrored attack the count rose from 66 to 498.
+This measures the lighting change only. The actor material has no
+scene transmission or refraction.
+
 ## V2.2 original F31 Water Elemental in the isolated 3D viewport
 
 ReDMCSB `DUNVIEW.C` G0219:1647 maps type 20 front/attack art to native

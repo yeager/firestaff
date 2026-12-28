@@ -221,6 +221,7 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t *hellhound_detail;
     uint8_t *vexirk_detail;
     uint8_t *ant_man_detail;
+    uint8_t *water_elemental_detail;
     uint8_t *viper_demon_detail;
     uint8_t *oitu_detail;
     uint8_t mummy_detail[CSB_V22_BOB_TEXTURE_BYTES];
@@ -435,6 +436,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->hellhound_detail);
     free(state->vexirk_detail);
     free(state->ant_man_detail);
+    free(state->water_elemental_detail);
     free(state->viper_demon_detail);
     free(state->oitu_detail);
     for (slot = 0; slot < 4; ++slot) free(state->chest_templates[slot]);
@@ -3972,6 +3974,16 @@ static int prepare_scene_actors(
                         return -1;
                     }
                 }
+                if (group->creature_type == 20 && !state->water_elemental_detail) {
+                    state->water_elemental_detail = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
+                    if (!state->water_elemental_detail ||
+                        !csb_v22_water_elemental_detail(
+                            state->water_elemental_detail, CSB_V22_SHARED_TEXTURE_BYTES)) {
+                        free(state->water_elemental_detail);
+                        state->water_elemental_detail = NULL;
+                        return -1;
+                    }
+                }
                 if (group->creature_type == 22 && !state->viper_demon_detail) {
                     state->viper_demon_detail = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
                     if (!state->viper_demon_detail ||
@@ -4077,6 +4089,10 @@ static int prepare_scene_actors(
                 }
                 if (group->creature_type == 16) {
                     draws[count].detail_rgba = state->ant_man_detail;
+                    draws[count].detail_size = CSB_V22_SHARED_TEXTURE_BYTES;
+                }
+                if (group->creature_type == 20) {
+                    draws[count].detail_rgba = state->water_elemental_detail;
                     draws[count].detail_size = CSB_V22_SHARED_TEXTURE_BYTES;
                 }
                 if (group->creature_type == 22) {

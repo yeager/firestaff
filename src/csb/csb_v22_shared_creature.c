@@ -851,6 +851,49 @@ static float slime_field(float u, float v, int period)
     return top*(1-b) + bottom*b;
 }
 
+/* Use the two currents of dm1_modern_scene.c water_detail for both
+ * the F31 color bands and the slopes of the wet surface. */
+static float water_wave(float u, float v, float *slope)
+{
+    float a = 6.2831853f*(13*u - 6), b = 6.2831853f*(13*v - 5);
+    float h = a + 0.65f*sinf(b), k = b + 0.45f*sinf(2*a-b);
+    if (slope) {
+        float ch = cosf(h), ck = cosf(k), bend = 0.45f*cosf(2*a-b);
+        slope[0] = 0.19f*ch + 0.26f*bend*ck;
+        slope[1] = 0.13f*(1-bend)*ck + 0.1235f*cosf(b)*ch;
+    }
+    return 0.60f*sinf(h) + 0.40f*sinf(k);
+}
+
+/* The three water bands share their wave coordinates. Use the
+ * shared model's 0.9 relief and narrow the highlight on each crest.
+ * F31 supplies the colors. The surface roughness is an approximation. */
+int csb_v22_water_elemental_detail(uint8_t *detail, size_t capacity)
+{
+    if (!detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 144; ++x) {
+        float slope[2];
+        float wave = water_wave(x/143.0f, y/383.0f, slope);
+        float crest = fmaxf(0, wave - 0.60f);
+        float rough = 0.32f - 0.25f*(0.30f*wave + 1.35f*crest*crest);
+        float nx = -0.9f*slope[0], ny = -0.9f*slope[1];
+        float inv = 127.5f/sqrtf(1 + nx*nx + ny*ny);
+        uint8_t *p = detail + (y*576 + x)*4;
+        for (int m = 0; m < 3; ++m, p += 144*4) {
+            p[0] = (uint8_t)(128 + inv*nx);
+            p[1] = (uint8_t)(128 + inv*ny);
+            p[2] = (uint8_t)(128 + inv);
+            p[3] = (uint8_t)(255*rough + 0.5f);
+        }
+        /* The spray and thrown drops use their own curved normals.
+         * Their UVs select an ink by height, with no wave coordinates. */
+        p[0] = p[1] = 128;
+        p[2] = 255;
+        p[3] = y < 192 ? 72 : 54;
+    }
+    return 1;
+}
+
 /* G0219:1647 packs replacement ordinals 5 and 6 for inks 9 and 10.
  * Sample the shared water_detail waves in the active CSB palette. */
 static uint8_t water_ink(int material, float u, float v)
@@ -859,9 +902,7 @@ static uint8_t water_ink(int material, float u, float v)
         if (v > 0.5f) return u < 0.52f ? 0 : 12;
         return u < 0.50f ? 14 : 15;
     }
-    float a = 6.2831853f*(13*u - 6), b = 6.2831853f*(13*v - 5);
-    float wave = 0.60f*sinf(a + 0.65f*sinf(b)) +
-                 0.40f*sinf(b + 0.45f*sinf(2*a-b));
+    float wave = water_wave(u, v, NULL);
     if (wave > 0.98f) return 15;
     if (material == 1) return wave < -0.5f ? 9 : 14;
     if (wave > 0.76f) return 14;

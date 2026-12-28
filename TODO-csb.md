@@ -4136,7 +4136,8 @@ encounter before changing the three guarded 3D aspect paths.
 
 Record a naturally triggered Water Elemental attack and movement on
 MINI map 6. Compare the pool, spray and reflections with matched
-emulator frames. Both editions passed adjacent views of the six
+emulator frames. Check how the new highlights behave as the party
+approaches and turns. Both editions passed adjacent views of the six
 placed groups and controlled poses for group `0x102e` at (5,25).
 Those checks set the camera directly and selected the attack bit
 for the rising wave.

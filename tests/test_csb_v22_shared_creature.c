@@ -779,6 +779,31 @@ int main(void)
         }
     }
     assert(shell > 5000 && wood > 5000);
+    assert(!csb_v22_water_elemental_detail(NULL, CSB_V22_SHARED_TEXTURE_BYTES));
+    assert(!csb_v22_water_elemental_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
+    assert(csb_v22_water_elemental_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES));
+    uint8_t *water = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
+    assert(water && csb_v22_shared_creature_texture(20, palette, water,
+                                                     CSB_V22_SHARED_TEXTURE_BYTES));
+    int ripples = 0, crests = 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 144; ++x) {
+        int i = 4*(y*576+x);
+        const uint8_t *p = texture + i;
+        const uint8_t *drop = p + 3*144*4;
+        float nx = p[0]/127.5f-1, ny = p[1]/127.5f-1, nz = p[2]/127.5f-1;
+        assert(nz > 0.9f && fabsf(nx*nx + ny*ny + nz*nz - 1) < 0.015f);
+        assert(p[3] >= 48 && p[3] <= 102);
+        assert(!memcmp(p, p+144*4, 4) && !memcmp(p, p+288*4, 4));
+        ripples += fabsf(nx) > 0.06f && fabsf(ny) > 0.06f;
+        if (water[i] > 250 && water[i+1] > 250 && water[i+2] > 250) {
+            assert(p[3] <= 52); /* White crests catch a narrow highlight. */
+            ++crests;
+        }
+        assert(drop[0] == 128 && drop[1] == 128 && drop[2] == 255);
+        assert(drop[3] == (y < 192 ? 72 : 54));
+    }
+    assert(ripples > 10000 && crests > 200);
+    free(water);
     assert(!csb_v22_oitu_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
     assert(csb_v22_oitu_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES));
     unsigned sloped = 0;
