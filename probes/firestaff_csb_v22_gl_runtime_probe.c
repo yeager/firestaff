@@ -1152,16 +1152,20 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                    intersection, combined, red, yellow_hits, yellow);
             if (red < 70 || yellow_hits != 401 || yellow != 401) goto done;
         } else if (type == 0) {
-            printf("CSB Giant Scorpion G%d: overlap=%d/%d colors=%04x/%04x gold=%d yellow=%d fangs=%d\n",
-                   item, intersection, combined, mesh_colors, source_colors, gold, yellow_hits, sclera);
+            /* The union excludes the clear background. Require more
+             * matching inks as well as a correctly placed gold ramp. */
+            int matches = combined - different;
+            printf("CSB Giant Scorpion G%d: overlap=%d/%d colors=%04x/%04x gold=%d yellow=%d fangs=%d matches=%d\n",
+                   item, intersection, combined, mesh_colors, source_colors,
+                   gold, yellow_hits, sclera, matches);
             if (item == 584 && (arch < 130 || lower_claw < 110 || upper_finger < 95 ||
-                                gold < 390 || yellow_hits < 110 || sclera < 10)) goto done;
-            if (item == 585 && (arch < 585 || bulb < 95 ||
+                                matches < 875 || gold < 425 || yellow_hits < 110 || sclera < 10)) goto done;
+            if (item == 585 && (arch < 585 || bulb < 95 || matches < 1000 || gold < 450 ||
                                 upper_finger < 30 || lower_claw < 28)) goto done;
             if (item == 586 && (arch < 440 || upper_finger < 180 || lower_claw < 190 ||
-                                gold < 370 || yellow_hits < 85)) goto done;
+                                matches < 960 || gold < 425 || yellow_hits < 85)) goto done;
             if (item == 587 && (bulb < 245 || upper_finger < 75 || lower_claw < 420 ||
-                                gold < 440 || yellow_hits < 120 || sclera < 12)) goto done;
+                                matches < 1090 || gold < 505 || yellow_hits < 120 || sclera < 12)) goto done;
             if (mesh_colors != source_colors || gold < 300 || yellow_hits < 40 ||
                 (delta == 2 && sclera < 4)) goto done;
         } else if (type == 2) {

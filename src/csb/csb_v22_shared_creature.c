@@ -931,11 +931,14 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         if (type == 0) {
             float ny = v->ny / sqrtf(v->nx*v->nx + v->ny*v->ny + v->nz*v->nz);
             if (dm1_modern_scorpion_shell(type, index)) {
-                /* The shared shield, claws and plates carry different
-                 * UV scales. Keep shell tone on the local surface. */
-                float band = index >= 1873 ? 1 : 0;
+                /* The Bob pincers and tail start at 1873. Fit the
+                 * two rest UV ranges linearly down their strips so
+                 * a triangle cannot fold across several pit rows.
+                 * U still selects the gold ramp by surface angle. */
+                int band = index >= 1873;
                 out[3] = (band + 0.50f + 0.45f*ny)/4;
-                out[4] = 0.5f + 0.43f*sinf(2*v->u + 3*v->v);
+                out[4] = band ? 0.25f + 0.03f*v->u + 0.10f*v->v :
+                                0.50f - 0.025f*v->u - 0.05f*v->v;
             } else if (material == 1) {
                 out[3] = 0.16f; /* amber pupils */
             } else if (material == 3) {
@@ -1264,15 +1267,19 @@ static uint8_t scorpion_ink(int band, float u, float v)
     if (band == 2) return 0;
     if (band == 3) return v < 0.25f ? 15 : v < 0.5f ? 12 : v < 0.75f ? 1 : 2;
     float grain = slime_field(u,v*0.65f,10);
-    float ridge = u + (grain-0.5f)*0.17f;
+    float ridge = u + (grain-0.5f)*0.17f +
+                  (slime_field(u,v*3,45)-0.5f)*0.06f;
     if (band == 1 && grain > 0.79f && u > 0.45f)
-        return grain > 0.88f ? 4 : 14;
+        return grain > 0.85f ? 4 : 14;
     if (ridge < 0.08f) return 0;
-    return ridge < 0.30f ? 3 : ridge < 0.50f ? 5 : ridge < 0.74f ? 9 : 11;
+    return ridge < 0.31f ? 3 : ridge < 0.50f ? 5 : ridge < 0.74f ? 9 : 11;
 }
 
-/* G584..587 imply polished claw ridges and a darker, rougher
- * underside. Leave the eye sockets, fangs and sting smooth. */
+/* ReDMCSB DUNVIEW.C G0219:1627, F0115:5313-5331 select the four
+ * gold and brown G584..587 views. Adapt dm1_modern_scene.c's
+ * chitin_detail to CSB's 144 by 384 shell strips. U follows the
+ * underside-to-ridge ink ramp, V follows the Bob rest surface.
+ * Roughen recessed pits and keep the exposed ridges polished. */
 int csb_v22_scorpion_detail(uint8_t *detail, size_t capacity)
 {
     if (!detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
@@ -1280,11 +1287,20 @@ int csb_v22_scorpion_detail(uint8_t *detail, size_t capacity)
         float nx = 0, ny = 0, rough = x < 432 ? 0.26f : 0.34f;
         if (x < 288) {
             float u = (x%144)/143.0f, v = y/383.0f;
-            float rib = 28*u + 1.4f*sinf(9*v);
-            float strength = x < 144 ? 0.06f : 0.12f;
-            nx = strength*cosf(rib);
-            ny = 0.45f*nx*cosf(9*v);
-            rough = 0.58f - 0.28f*u + 0.04f*sinf(rib);
+            float a = 23*u + 31*v, b = 16*u - 43*v;
+            float ridge = 3*a + 1.3f*sinf(b);
+            float dx = 0.54f*b + 0.19f*sinf(a), dy = 0.70f*a + 0.29f*cosf(b);
+            dx -= floorf(dx + 0.5f);
+            dy -= floorf(dy + 0.5f);
+            float pit = fmaxf(0, 1 - 24*(dx*dx + dy*dy));
+            float slope = (x < 144 ? 0.22f : 0.26f)*cosf(ridge);
+            /* Fine grain follows the same field as the ink edges. */
+            float grain = slime_field(u,v*3,45);
+            nx = slope + 3.2f*pit*(dx + dy);
+            ny = 0.77f*slope + 3.2f*pit*(dy - dx);
+            nx += 0.50f*(grain - slime_field(u+1.0f/143,v*3,45));
+            ny += 0.50f*(grain - slime_field(u,(v+1.0f/383)*3,45));
+            rough = 0.52f - 0.09f*u - 0.055f*sinf(ridge) + 0.050f*pit*pit;
         }
         float inv = 1.0f/sqrtf(nx*nx + ny*ny + 1);
         size_t i = ((size_t)y * 576 + x)*4;

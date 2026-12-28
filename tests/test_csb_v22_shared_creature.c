@@ -225,6 +225,12 @@ int main(void)
                                 lower_finger += x > 101 && row >= 54 && row < 60 && v[2] < -0.2f;
                             }
                             assert((int)(v[3]*4) == (int)(vertices[(i-i%3)*8+3]*4));
+                            if (v[3] < 0.5f) {
+                                /* No shell edge may cross a long run of
+                                 * unrelated rows in the 384-texel strip. */
+                                const float *next = vertices + 8*(i-i%3+(i+1)%3);
+                                assert(fabsf(v[4] - next[4]) < 0.16f);
+                            }
                             continue;
                         }
                         /* No interpolation across the palette tiles. */
@@ -924,18 +930,25 @@ int main(void)
     assert(!csb_v22_scorpion_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
     assert(csb_v22_scorpion_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES));
     {
-        int ridges = 0;
+        int ridges[2] = {0}, pits[2] = {0};
         for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
             const uint8_t *p = texture + 4*(576*y+x);
             float nx = (p[0]-128.0f)/127, ny = (p[1]-128.0f)/127;
             float nz = (p[2]-128.0f)/127;
             assert(fabsf(nx*nx+ny*ny+nz*nz-1) < 0.025f);
             if (x < 288) {
-                ridges += abs((int)p[0]-128) > 5;
-                assert(p[3] >= 65 && p[3] <= 160);
-            } else assert(p[0] == 128 && p[1] == 128 && p[2] == 255);
+                ridges[x/144] += abs((int)p[0]-128) > 5 && abs((int)p[1]-128) > 5;
+                pits[x/144] += p[2] < 244;
+                assert(p[3] >= 90 && p[3] <= 160);
+            } else {
+                assert(p[0] == 128 && p[1] == 128 && p[2] == 255);
+                assert(p[3] == (x < 432 ? 66 : 87));
+            }
         }
-        assert(ridges > 50000);
+        for (int i = 0; i < 2; ++i) {
+            assert(ridges[i] > 35000);
+            assert(pits[i] > 1000 && pits[i] < 3000);
+        }
     }
     assert(!csb_v22_vexirk_detail(NULL, CSB_V22_SHARED_TEXTURE_BYTES));
     assert(!csb_v22_vexirk_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));

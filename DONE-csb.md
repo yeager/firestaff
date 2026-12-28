@@ -11631,6 +11631,36 @@ the change only from (1,19) facing south. All checked views with
 the original group aspects stayed the same. A naturally triggered
 attack and matching emulator frames remain open.
 
+## CSB Modern Giant Scorpion shell material
+
+ReDMCSB `DUNVIEW.C` G0219:1627 and F0115:5313-5331 with
+`DUNGEON.C` G0243:673 select the G584 through G587 views. All four
+show a gold and brown shell with blue or cyan accents. The C00 atlas
+now adapts the curved ridges and staggered pits of DM1's
+`chitin_detail` to the CSB shell strips. Fine grain follows the ink
+edges. The pits are rougher than the ridges. Linear coordinates from
+the Bob rest pose reduced the largest vertical span of a shell
+triangle from 330 texels to 56 on the 384-row atlas. The angular
+gold ramp and original palette slots remain in place.
+
+Exact visible ink matches in the four unlit projections rose from
+855/945/932/1067 to 895/1035/984/1112. Gold matches rose from
+409/430/387/469 to 447/467/452/534. Yellow matches changed from
+126/50/94/135 to 123/55/92/144. All four visible palette masks and
+silhouettes stayed unchanged. Ridge depth and roughness are inferred,
+and the blue marks and painted shadows remain approximate.
+
+GCC and Clang checks confirmed unchanged positions, mesh normals and
+horizontal texture coordinates in all eight direction and attack
+combinations. Strict Bob validation of the strike found 40 watertight
+parts with 69 closed components. Both compilers matched Bob within
+0.00002 native units. The shared geometry and original scene checks
+passed. F31E and F31J gave identical controlled MINI map 4 captures
+from the same cameras, including the forced strike on group `1072`.
+Default and software GL probes checked all four projections and
+restored the original Rockpile. Natural encounters and matched
+emulator frames remain open.
+
 ## CSB Modern Giant Scorpion poses and shell
 
 F31E/J G584..587 decode to 100×84, 105×84, 104×70 and 110×83
