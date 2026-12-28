@@ -4949,3 +4949,7 @@ Review reverse, depth and natural throws.
 ## CSB loose gem review
 
 Review cut depth and natural throws for all three gems.
+
+## CSB round flask review
+
+Review surface finish and natural poses.

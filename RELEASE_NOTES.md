@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern adds a source-fitted round flask mesh.
 - CSB Modern adds a source-fitted cut for the three loose gems.
 - CSB Modern adds a sculpted Dragon Steak.
 - CSB Modern adds a sculpted Shank bone and cut face.

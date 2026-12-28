@@ -2134,7 +2134,6 @@ static int prepare_potion_actor(
     memcpy(packet->vertices, *template,
            (size_t)packet->vertex_count * 8u * sizeof(float));
     for (int vertex = 0; vertex < packet->vertex_count; ++vertex) {
-        if (variant == 1) packet->vertices[vertex*8+1] *= 17.0f / 18.0f;
         packet->vertices[vertex*8+1] += height_offset;
         packet->vertices[vertex*8] += actor_x;
         packet->vertices[vertex*8+2] += actor_z;
@@ -3155,7 +3154,7 @@ static int prepare_scene_actors(
                     int variant = object.subtype_index <= 5 ? 3 :
                                   object.subtype_index <= 15 ? 0 :
                                   object.subtype_index <= 19 ? 1 : 2;
-                    float height = (variant == 1 ? 17.0f : 18.0f) * 0.9f / 82.0f;
+                    float height = (variant == 1 || variant == 3 ? 16.0f : 18.0f) * 0.9f / 82.0f;
                     if (!prepare_potion_actor(state, count, variant,
                             actor_x, actor_z, 0.5f - height * 0.5f,
                             (((uint32_t)group->handle & 0x3fffu) << 2) | 1u,

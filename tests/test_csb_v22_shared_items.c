@@ -33,6 +33,55 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* G566 and G567. Exclude the blank top row of G566 and both black
+ * cast shadows. Keep the dark patch inside the foot. */
+static void check_round_bottle(const float *vertices, int count)
+{
+    static const int spans[16][2] = {
+        {3,8},{2,9},{3,8},{4,7},{4,7},{4,7},{3,8},{2,9},
+        {1,10},{0,11},{0,11},{0,11},{0,11},{0,11},{1,10},{1,8}
+    };
+    float top = 0, radius = 0;
+    unsigned rows[16] = {0}, bands = 0;
+    int centre[16] = {0};
+    float depth[16] = {0};
+    for (int i = 0; i < count; i += 3) {
+        const float *p = vertices + i*8;
+        float a = p[8]-p[0], b = p[9]-p[1], c = p[10]-p[2];
+        float d = p[16]-p[0], e = p[17]-p[1], f = p[18]-p[2];
+        float nx = b*f-c*e, ny = c*d-a*f, nz = a*e-b*d;
+        for (int j = 0; j < 3; ++j) {
+            const float *v = p+j*8;
+            for (int k = 0; k < 8; ++k) assert(isfinite(v[k]));
+            assert(nx*v[5]+ny*v[6]+nz*v[7] > 0);
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            top = fmaxf(top, v[1]);
+            radius = fmaxf(radius, hypotf(v[0], v[2]));
+            assert(v[3] > 0 && v[3] < 1);
+            bands |= 1u << (unsigned)(8*v[3]);
+        }
+        if (nz <= 0) continue;
+        for (int y = 0; y < 16; ++y) for (int x = 0; x < 16; ++x) {
+            float dx = (x-5.5f)*0.9f/82-p[0], dy = (15.5f-y)*0.9f/82-p[1];
+            float u = dx*e-dy*d, v = a*dy-b*dx;
+            if (u < 0 || v < 0 || u+v > nz) continue;
+            rows[y] |= 1u << x;
+            float z = p[2]+(u*c+v*f)/nz;
+            if (x == 5 && z > depth[y]) {
+                depth[y] = z;
+                centre[y] = (int)(8*p[3]);
+            }
+        }
+    }
+    assert(bands == 255);
+    assert(fabsf(top - 0.9f*16/82) < 0.00001f);
+    assert(fabsf(radius - 0.9f*6/82) < 0.00001f);
+    assert(centre[0] == 4 && centre[1] == 5 && centre[2] == 6);
+    assert(centre[4] == 1 && centre[6] == 1 && centre[10] == 0);
+    for (int y = 0; y < 16; ++y)
+        assert(rows[y] == (1u << (spans[y][1]+1)) - (1u << spans[y][0]));
+}
+
 /* G502, G559 and G560 share a cut and the same reflected ridge. */
 static void check_gem_cut(const float *vertices, int count)
 {
@@ -363,17 +412,9 @@ int main(void)
     assert(!csb_v22_shared_potion_textures(4, palette, color, detail,
                                             CSB_V22_CHEST_TEXTURE_BYTES));
     assert(!csb_v22_shared_round_potion_build(front, 1, &n));
-    assert(csb_v22_shared_round_potion_build(front, capacity, &n) && n == 2448);
-    float round_top = 0, round_radius = 0;
-    for (int i = 0; i < n; ++i) {
-        const float *v = front + i*8;
-        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
-        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        round_top = fmaxf(round_top, v[1]);
-        round_radius = fmaxf(round_radius, hypotf(v[0], v[2]));
-    }
-    assert(fabsf(round_top - 0.9f*18.0f/82.0f) < 0.00001f);
-    assert(fabsf(round_radius - 0.9f*6.0f/82.0f) < 0.00001f);
+    assert(csb_v22_shared_round_potion_build(front, capacity, &n) && n == 6144);
+    assert(!csb_v22_shared_round_potion_build(front, (size_t)n*8u-1, &n));
+    check_round_bottle(front, n);
     assert(!csb_v22_shared_scroll_build(front, 1, &n));
     assert(csb_v22_shared_scroll_build(front, capacity, &n) && n == 6012);
     assert(!csb_v22_shared_scroll_build(front, (size_t)n*8u-1, &n));

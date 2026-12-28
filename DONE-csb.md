@@ -15676,3 +15676,11 @@ GPT-6.3 Astra fitted a shared Bob cut to the three source palettes.
 All 88 sampled contour points per gem matched both editions. The G514
 bezel retained its byte-identical compact gem. CSB floor and flight GL
 and DM1 amulet CPU/GL tests passed. Gem depth remains inferred.
+
+## CSB G566 and G567 round flasks
+
+GPT-6.3 Astra replaced the generic round flask profile with a Bob model.
+The original-media audit found 48 degenerate triangles per old round
+bottle across ten routes. The replacement removes them and matches
+256 sampled silhouette points per aspect and edition. Floor, wide flight
+and DM1 potion CPU/GL tests passed. Depth remains inferred.
