@@ -1,3 +1,20 @@
+## CSB Modern Viper Demon group spacing
+
+F31 G0243 gives C22 quarter-square occupancy. F0115 distinguishes the
+centered singleton from packed cells. The CSB renderer now fits each packed
+copy to 0.48 by 0.48 around its cell pivot, reusing the Rockpile transform.
+The rear pose narrows from 0.679 to 0.48 square and depth falls from 0.580
+to 0.48. Pose height, the shared mesh and centered singletons stay unchanged.
+
+Controlled RadeonSI captures loaded original F31E/J MINI map 0 and activated
+the placed groups through F0195. From (15,26) looking south, group 0x1078
+at (15,27) occupied cells 0x6c. Edge tests on the submitted triangles found
+crossings between four adjacent pairs before the change and none among the
+six pairs afterward. Across 40 fixed views, 14 frames changed around the
+packed groups. Centered group 0x1027 at (18,4) retained identical frames
+from both sides. The focused scene Things and wide creature tests passed
+for both editions. This exercise used fixed cameras and original placements.
+
 ## CSB Modern 4K and 32:9 scale benchmark
 
 The original-media wide benchmark rendered a controlled corridor on Mesa

@@ -1,3 +1,10 @@
+## CSB Modern Viper Demon follow-up
+
+Compare moving and attacking packs with Tsugaru, especially the narrower
+silhouette and lower body against the F31 artwork. The fixed map 0 views
+did not measure live timing or sustained performance. The map 2 probe
+found no adjacent plain-floor camera for group 0x1081.
+
 ## CSB Modern Flamitt review
 
 Compare G536 glove orientation and charge appearance in natural encounters

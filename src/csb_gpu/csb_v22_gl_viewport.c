@@ -3799,7 +3799,7 @@ static int prepare_scene_actors(
                                        group->creature_type == 16 ||
                                        group->creature_type == 17 ||
                                        group->creature_type == 20);
-                const int quarter = csb_v22_scene_quarter_rockpile(group);
+                const int quarter = csb_v22_scene_needs_quarter_fit(group);
                 /* Distinguish the fitted copy in both world and GPU caches. */
                 const int variant = quarter ? 0x20000 : 0;
                 world_pose = reflect ? -(17 + pose) : 17 + pose + variant;
@@ -3893,7 +3893,7 @@ static int prepare_scene_actors(
                     state->tripo_world_z[count] != actor_z) {
                     memcpy(state->tripo_world[count], state->shared_templates[pose],
                            (size_t)vertex_count * 8u * sizeof(float));
-                    if (quarter && !csb_v22_scene_fit_rockpile_copy(
+                    if (quarter && !csb_v22_scene_fit_quarter_copy(
                             state->tripo_world[count], vertex_count)) return -1;
                     if (reflect) {
                         /* Reverse each triangle after reflection to retain

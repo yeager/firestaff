@@ -665,7 +665,7 @@ int csb_v22_scene_fit_worm_template(float *vertices, int count, int delta)
                          delta & 1 ? 0.48f : 0.98f);
 }
 
-int csb_v22_scene_fit_rockpile_copy(float *vertices, int count)
+int csb_v22_scene_fit_quarter_copy(float *vertices, int count)
 {
     return fit_footprint(vertices, count, 0.48f, 0.48f);
 }

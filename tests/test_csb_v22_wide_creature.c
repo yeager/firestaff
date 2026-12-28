@@ -55,6 +55,41 @@ static int check_worm_template(int delta, float height)
     return 1;
 }
 
+static int check_demon_group(void)
+{
+    /* F31 MINI map 0 group 0x1078 at (15,27), viewed south from (15,26).
+     * Bounds from the C22 rear pose before translation to each cell. */
+    CSB_V22_SceneThing g = {0};
+    g.type = 4;
+    g.creature_type = 22;
+    g.active_group_resolved = 1;
+    g.depth = 1;
+    g.creature_count = 1;
+    g.active_cells = 0xff;
+    if (csb_v22_scene_needs_quarter_fit(&g)) return 0;
+    g.creature_count = 4;
+    g.active_cells = 0x6c;
+    if (!csb_v22_scene_needs_quarter_fit(&g)) return 0;
+    float vertices[] = {
+        -0.3395f, 0,       -0.2010f, 0, 1, 1, 0, 0,
+         0.3395f, 0.9549f,  0.3794f, 1, 0, 0, 1, 0
+    };
+    if (!csb_v22_scene_fit_quarter_copy(vertices, 2) ||
+        vertices[1] != 0 || vertices[9] != 0.9549f) return 0;
+    for (int member = 0; member < 4; ++member) {
+        float x, z;
+        if (!csb_v22_scene_creature_position_pc34(&g, 2, member, &x, &z) ||
+            x != (member < 2 ? 0.25f : -0.25f) ||
+            z != (member == 0 || member == 3 ? -0.75f : -1.25f)) return 0;
+    }
+    for (int i = 0; i < 2; ++i) {
+        const float edge = i ? 0.24f : -0.24f;
+        if (fabsf(vertices[i * 8] - edge) > 1e-6f ||
+            fabsf(vertices[i * 8 + 2] - edge) > 1e-6f) return 0;
+    }
+    return 1;
+}
+
 static int check_rockpile_pair(void)
 {
     /* F31 prison group 0x100a at (15,5), viewed south from (15,4). */
@@ -65,11 +100,11 @@ static int check_rockpile_pair(void)
     g.depth = 1;
     g.creature_count = 1;
     g.active_cells = 0xff;
-    if (csb_v22_scene_quarter_rockpile(&g)) return 0;
+    if (csb_v22_scene_needs_quarter_fit(&g)) return 0;
     g.active_cells = 1;
-    if (!csb_v22_scene_quarter_rockpile(&g)) return 0;
+    if (!csb_v22_scene_needs_quarter_fit(&g)) return 0;
     g.creature_count = 2;
-    if (!csb_v22_scene_quarter_rockpile(&g)) return 0;
+    if (!csb_v22_scene_needs_quarter_fit(&g)) return 0;
     for (int member = 0; member < 2; ++member) {
         float x, z;
         float vertices[] = {
@@ -78,7 +113,7 @@ static int check_rockpile_pair(void)
         };
         if (!csb_v22_scene_creature_position_pc34(&g, 2, member, &x, &z) ||
             x != (member ? 0.25f : -0.25f) || z != -0.75f ||
-            !csb_v22_scene_fit_rockpile_copy(vertices, 2)) return 0;
+            !csb_v22_scene_fit_quarter_copy(vertices, 2)) return 0;
         for (int i = 0; i < 2; ++i) {
             const float *v = vertices + i * 8;
             const float edge = i ? 0.24f : -0.24f;
@@ -91,7 +126,7 @@ static int check_rockpile_pair(void)
         }
     }
     g.creature_type = 15;
-    return !csb_v22_scene_quarter_rockpile(&g);
+    return !csb_v22_scene_needs_quarter_fit(&g);
 }
 
 static int check_worm_placement(void)
@@ -271,6 +306,7 @@ done:
 
 int main(int argc, char **argv)
 {
+    if (!check_demon_group()) { fputs("C22 footprint failed\n", stderr); return 1; }
     if (!check_rockpile_pair()) { fputs("C07 footprint failed\n", stderr); return 1; }
     if (!check_worm_placement()) { fputs("C15 footprint failed\n", stderr); return 1; }
     if (!check_local()) { fputs("Wide creature local check failed\n", stderr); return 1; }
