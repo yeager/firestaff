@@ -149,7 +149,8 @@
 - CSB Modern adds a sculpted waterskin strap.
 - CSB F31 candidate panels draw the original body slot frames and icons.
 - CSB F31 candidate panels show the original identity and statistics.
-- CSB Modern keeps motion blur and depth of field from mixing colors across grates and other depth edges.
+- CSB Modern keeps motion blur and depth of field from mixing colors
+  across grates and other depth edges, including at the screen borders.
 - CSB Modern depth of field follows sloping surfaces more consistently.
 - CSB Modern adds distinct sculpted Sar, Silver and Gor coin stamps.
 - CSB F31 new games start at the original dungeon entrance with an empty party.

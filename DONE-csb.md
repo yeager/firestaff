@@ -232,6 +232,26 @@ tolerance as temporal reprojection. F31E/J standard and wide GPU tests
 passed on default and software GL. The tests cover rendering and blur
 precision, with natural depth-edge quality still open for visual review.
 
+## CSB Modern blur at screen borders
+
+At each screen border the depth estimate compares two inward steps.
+A single jump to another surface can no longer establish a slope.
+An axis shorter than three texels uses zero slope. Interior estimates
+are unchanged. Motion blur, aperture blur and contact shading share
+this estimate.
+
+The G248 probe now computes the production slope on the original
+F31E/J index-10 mask (ReDMCSB DUNVIEW.C F0111, lines 4301–4336).
+The earlier blur check supplied a fixed zero slope. With controlled
+colors and depths, the old border estimate admitted the opposite
+color at 48 of 67,584 sample points per filter on the 96×88 mask.
+An 86×81 crop through all four edges produced 997 such samples.
+Both counts fell to zero in both editions on default and software
+GL. The aperture test checks affine slopes and depth jumps at corners
+plus one- and two-texel axes. Contact, temporal and original Modern
+GL probes also passed on both drivers. These checks cover controlled
+samples and do not establish natural motion quality.
+
 ## CSB Modern blur across depth boundaries
 
 The motion and aperture filters previously tested one nearest depth,

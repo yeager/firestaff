@@ -190,12 +190,22 @@ int main(void)
         {
             float depths[25];
             static const struct {
-                int x,y,step;
+                int size,x,y;
                 float sx,sy,offset_x,offset_y,sample,match;
+                int step_x,step_y;
+                float step_depth;
             } cases[]={
-                {2,2,0,0.004f,-0.002f,2,-1,0.510f,1},
-                {2,2,1,0.004f,-0.002f,2,-1,0.9f,0},
-                {0,0,0,0.004f,-0.002f,0,0,0.496f,1}
+                {5,2,2,0.004f,-0.002f,2,-1,0.510f,1, 0,0,0},
+                {5,2,2,0.004f,-0.002f,2,-1,0.9f,0, 3,2,0.9f},
+                /* Both signs of the inward gradient recover the same plane. */
+                {5,0,0,0.004f,-0.002f,1,1,0.498f,1, 0,0,0},
+                {5,4,4,0.004f,-0.002f,-1,-1,0.502f,1, 0,0,0},
+                /* A foreground or background corner has no such gradient. */
+                {5,0,4,0,0,1,0,0.492f,0, 0,4,0.9f},
+                {5,4,0,0,0,0,1,0.510f,0, 4,0,0.1f},
+                /* Tiny images have too few samples to establish a plane. */
+                {2,0,0,0,0,1,0,0.500f,0, 0,0,0},
+                {1,0,0,0,0,0,0,0.496f,1, 0,0,0}
             };
             glGenTextures(1,&depth_texture);
             glBindTexture(GL_TEXTURE_2D,depth_texture);
@@ -205,10 +215,12 @@ int main(void)
             glUniform1i(glGetUniformLocation(program,"post_test"),5);
             for (unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);++i) {
                 float pixel[4]={0};
-                for (int y=0;y<5;++y) for (int x=0;x<5;++x)
-                    depths[y*5+x]=0.5f+(x-2)*0.004f-(y-2)*0.002f;
-                if (cases[i].step) depths[2*5+3]=0.9f;
-                glTexImage2D(GL_TEXTURE_2D,0,GL_R32F,5,5,0,GL_RED,GL_FLOAT,depths);
+                int size=cases[i].size;
+                for (int y=0;y<size;++y) for (int x=0;x<size;++x)
+                    depths[y*size+x]=0.5f+(x-2)*0.004f-(y-2)*0.002f;
+                if (cases[i].step_depth)
+                    depths[cases[i].step_y*size+cases[i].step_x]=cases[i].step_depth;
+                glTexImage2D(GL_TEXTURE_2D,0,GL_R32F,size,size,0,GL_RED,GL_FLOAT,depths);
                 glUniform2f(glGetUniformLocation(program,"extent"),cases[i].x,cases[i].y);
                 glUniform2f(glGetUniformLocation(program,"velocity"),
                             cases[i].offset_x,cases[i].offset_y);

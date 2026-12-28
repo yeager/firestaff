@@ -87,8 +87,9 @@ Compare G542 floor and flight views in a natural encounter with Tsugaru.
 
 ## CSB Modern aperture review
 
-Review the final image around moving bars and partially obscured
-creatures at changing scene scales. The depth-filtering check isolates
+Review moving bars and partially obscured creatures as they enter
+and leave each screen edge at changing scene scales. Check contact
+shading at the same borders. The depth-filtering check isolates
 individual samples with controlled depths. The aperture disk remains
 a bounded approximation without lens aberrations.
 

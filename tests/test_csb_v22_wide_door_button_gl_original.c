@@ -59,8 +59,9 @@ static int check_door_materials(const uint8_t *indices,
         "vec4 m=r;vec2 uv=gl_FragCoord.xy/vec2(384,176);"
         "if(crop< -1.5){ivec2 ds=textureSize(atlas,0),dc=ivec2(uv*vec2(ds));"
         "vec4 center=texelFetch(atlas,dc,0);"
-        "vec4 m=post_blur_tap(atlas,atlas,uv,ds,dc,center.r,vec2(0),false);"
-        "vec4 a=post_blur_tap(atlas,atlas,uv,ds,dc,center.r,vec2(0),true);"
+        "vec2 slope=post_depth_plane(atlas,dc,ds,center.r);"
+        "vec4 m=post_blur_tap(atlas,atlas,uv,ds,dc,center.r,slope,false);"
+        "vec4 a=post_blur_tap(atlas,atlas,uv,ds,dc,center.r,slope,true);"
         "color=vec4(m.b/max(m.a,0.001),a.b/max(a.a,0.001),center.b,min(m.a,a.a));return;}"
         "if(crop<0.0){"
         /* Include a central ray exactly on the leaf join. */
@@ -200,20 +201,36 @@ static int check_door_materials(const uint8_t *indices,
         rgba[i]=rgba[i+3]?64:192;
         rgba[i+2]=rgba[i+3];
     }
-    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,SW,SH,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba);
     glUniform1f(crop_location,-2.0f);
-    glDrawArrays(GL_TRIANGLES,0,3);
-    glReadPixels(0,0,TW,TH,GL_RGBA,GL_UNSIGNED_BYTE,plain);
-    if (glGetError()!=GL_NO_ERROR) goto done;
-    int motion=0, aperture=0, partial=0;
-    for (int k=0;k<TW*TH*4;k+=4) {
-        motion+=plain[k]!=plain[k+2];
-        aperture+=plain[k+1]!=plain[k+2];
-        if (!plain[k+3]) goto done;
-        partial+=plain[k+3]<255;
+    /* A second framing cuts through openings on all four screen edges.
+     * Each outer texel needs a depth estimate without an outside sample. */
+    for (int inset=0;inset<=1;++inset) {
+        int x0=inset?5:0, y0=inset?2:0;
+        int width=inset?86:SW, height=inset?81:SH;
+        for (int y=0;y<height;++y)
+            memcpy(decorated+4*y*width,rgba+4*((y+y0)*SW+x0),4*width);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,width,height,0,GL_RGBA,GL_UNSIGNED_BYTE,decorated);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(0,0,TW,TH,GL_RGBA,GL_UNSIGNED_BYTE,plain);
+        if (glGetError()!=GL_NO_ERROR) goto done;
+        int motion=0, aperture=0, partial=0, edges=0;
+        for (int y=0;y<TH;++y) for (int x=0;x<TW;++x) {
+            int k=4*(y*TW+x);
+            motion+=plain[k]!=plain[k+2];
+            aperture+=plain[k+1]!=plain[k+2];
+            if (!plain[k+3]) goto done;
+            if (plain[k+3]==255) continue;
+            ++partial;
+            int sx=(2*x+1)*width/(2*TW), sy=(2*y+1)*height/(2*TH);
+            if (sx==0) edges|=1;
+            if (sx==width-1) edges|=2;
+            if (sy==0) edges|=4;
+            if (sy==height-1) edges|=8;
+        }
+        printf("G248 blur leaks: %dx%d motion=%d aperture=%d partial=%d edges=%x\n",
+               width,height,motion,aperture,partial,edges);
+        if (motion || aperture || (inset ? edges!=15 : partial!=fractional)) goto done;
     }
-    printf("G248 blur leaks: motion=%d aperture=%d partial=%d\n",motion,aperture,partial);
-    if (motion || aperture || partial!=fractional) goto done;
     for (int i=0;i<SW*SH*4;i+=4) rgba[i]=rgba[i+2]=0;
     /* Transparent texels have zero detail. Filtering must not invert
      * the visible iron's normal or introduce a polished rim. */
