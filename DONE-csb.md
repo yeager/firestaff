@@ -17599,3 +17599,14 @@ original-media probes rendered all 15 selected campaign views in both
 editions, including the three previously rejected views.
 This does not establish parity for lighting beyond the budget or scenes
 with more than 32 draws.
+
+## CSB Modern crowded focus sampling
+
+The 128-candidate focus pass now shares its budget among all potential
+creature subjects. With 32 subjects it samples up to four triangles each,
+so later subjects can contribute to the nearest-visible-depth selection.
+Scenes with at most 16 subjects retain up to eight samples per subject.
+
+The focused budget checks and GPU visibility test passed, as did the
+F31E/J armour and viewport tests. These checks do not measure focus
+stability during live combat or on a physical display.

@@ -15,6 +15,7 @@
 #include "csb_v22_source_projection.h"
 #include "csb_v22_wall_contact.h"
 #include "csb_v22_torch_wall_mask.h"
+#include "csb_v22_focus_budget.h"
 
 #include <math.h>
 
@@ -26,6 +27,8 @@ _Static_assert(CSB_V22_TORCH_MASK_WORDS == 12 &&
                "Update the torch wall mask shader layout");
 _Static_assert(CSB_V22_ENV_PREFILTER_LEVELS == 7,
                "Update the environment roughness shader scale");
+_Static_assert(CSB_V22_FOCUS_CAPACITY == 128,
+               "Update the focus shader candidate array");
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -2267,9 +2270,14 @@ static float halton(unsigned int index, unsigned int base)
 static int creature_focus_candidates(const CSB_V22_GLActorDraw *actors, int count,
                                      const float vp[16], const float jitter[2],
                                      const float *bottoms, const float *tops,
-                                     int width, int height, float out[128][4])
+                                     int width, int height,
+                                     float out[CSB_V22_FOCUS_CAPACITY][4])
 {
     int written = 0;
+    int subjects = 0;
+    for (int a = 0; a < count; ++a)
+        if (actors[a].dof_subject) ++subjects;
+    int sample_budget = csb_v22_focus_samples_per_subject(subjects);
     for (int a = 0; a < count; ++a) {
         const CSB_V22_ActorPacket *packet = actors[a].packet;
         const float *vertices;
@@ -2288,7 +2296,7 @@ static int creature_focus_candidates(const CSB_V22_GLActorDraw *actors, int coun
                        v[2*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS+1])/3.0f;
             if (y >= low && y <= high) ++eligible;
         }
-        int samples = eligible < 8 ? eligible : 8;
+        int samples = eligible < sample_budget ? eligible : sample_budget;
         for (int i = 0; i+2 < packet->vertex_count && sample < samples; i += 3) {
             const float *v = vertices + i*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
             float y = (v[1]+v[CSB_V22_ACTOR_PACKET_VERTEX_FLOATS+1]+
@@ -2324,7 +2332,7 @@ static int creature_focus_candidates(const CSB_V22_GLActorDraw *actors, int coun
                 float dx = (uz*vy-vz*uy)/det, dy = (ux*vz-vx*uz)/det;
                 tolerance += 0.75f*(fabsf(dx)+fabsf(dy));
             }
-            if (written == 128) return written;
+            if (written == CSB_V22_FOCUS_CAPACITY) return written;
             out[written][0] = x; out[written][1] = sy; out[written][2] = z;
             out[written][3] = fminf(tolerance, 0.0015f);
             ++written;
@@ -3574,7 +3582,7 @@ static int draw_internal(
     }
     int focus_count = 0;
     if (state->depth_of_field_strength > 0.0f) {
-        float candidates[128][4];
+        float candidates[CSB_V22_FOCUS_CAPACITY][4];
         focus_count = creature_focus_candidates(actors, actor_count, view_projection,
             jitter, focus_bottoms, focus_tops, state->scene_width, state->scene_height,
             candidates);

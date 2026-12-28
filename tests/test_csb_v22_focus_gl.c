@@ -5,6 +5,7 @@
 #include <GL/glext.h>
 #include <math.h>
 #include <stdio.h>
+#include "csb_v22_focus_budget.h"
 static const char fragment[] =
 #include "../src/csb_gpu/csb_v22_focus_glsl.inc"
     ;
@@ -25,6 +26,13 @@ static GLuint compile(GLenum type,const char *src)
 }
 int main(void)
 {
+    if (csb_v22_focus_samples_per_subject(0)!=0 ||
+        csb_v22_focus_samples_per_subject(1)!=8 ||
+        csb_v22_focus_samples_per_subject(16)!=8 ||
+        csb_v22_focus_samples_per_subject(17)!=7 ||
+        csb_v22_focus_samples_per_subject(32)!=4 ||
+        csb_v22_focus_samples_per_subject(128)!=1 ||
+        csb_v22_focus_samples_per_subject(129)!=0) return 1;
     SDL_Window *window=NULL;SDL_GLContext context=NULL;
     GLuint vs=0,fs=0,program=0,vao=0,fbo=0,tex=0,input=0;
     GLint linked=0;float pixel=0;int result=1;
