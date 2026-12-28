@@ -71875,31 +71875,28 @@ static int m11_restore_dm1_f0107_inscription_wall_patch(
     int fbH)
 {
     const M11_AssetSlot* wall;
-    const int dstX = dm1_v1_g0202_get_pc34(0);
-    const int dstRight = dm1_v1_g0202_get_pc34(1);
-    const int dstY = dm1_v1_g0202_get_pc34(2);
-    const int dstBottom = dm1_v1_g0202_get_pc34(3);
-    const int width = dstRight - dstX + 1;
-    const int height = dstBottom - dstY + 1;
-    const int sourceX = 94;
+    /* I34E DUNVIEW.C F0107:3682 uses M712 (-36) and C735.
+     * COORD.C G2002:157 gives (90,28,4,26).
+     * STARTUP2.C:656 binds the unflipped D1C bitmap. F0635 resolves
+     * the English GRAPHICS.DAT 696 zone 735 to (110,65). */
+    const int pc34 = m11_dm1_english_input_identity(state);
+    const int dstX = pc34 ? 110 : dm1_v1_g0202_get_pc34(0);
+    const int dstY = pc34 ? 65 : dm1_v1_g0202_get_pc34(2);
+    const int width = pc34 ? 4 : dm1_v1_g0202_get_pc34(1) - dstX + 1;
+    const int height = pc34 ? 26 : dm1_v1_g0202_get_pc34(3) - dstY + 1;
+    const int sourceX = pc34 ? 90 : 94;
     const int sourceY = 28;
-    const int flipped = m11_dm1_use_flipped_walls(state);
+    const int flipped = !pc34 && m11_dm1_use_flipped_walls(state);
     const unsigned int graphicIndex = m11_wallset_graphic_index_for_state(
         state, M11_GFX_WALLSET0_D1C);
     int y;
 
-    /* ReDMCSB's F20E/F20J F0107 route writes M648 directly into the
-     * F0635 C1000 inscription zones. G0202 is only used by the PC34
-     * MEDIA008/413 route; applying its patch admission to F20 can reject
-     * the native inscription before any glyph is drawn. */
+    /* Preserve the separate F20 inscription path. */
     if (state && state->assetLoader.dm1Fmtowns) {
         return 1;
     }
 
-    /* ReDMCSB DUNVIEW.C F0107:778 restores G202 from the current C10 D1C
-     * wall bitmap before M648 overlays its C10-transparent cells.  This is
-     * not a generic text backdrop: it is a 4x26 source crop whose position
-     * and pixels are part of the original wall composition. */
+    /* Apply the patch before M648 overlays its C10-transparent cells. */
     if (!state || !framebuffer || graphicIndex == M11_GFX_UNAVAILABLE ||
         width != 4 || height != 26 || sourceX + width > 160 ||
         sourceY + height > 111 || dstX < 0 || dstY < 0 ||
@@ -71918,6 +71915,7 @@ static int m11_restore_dm1_f0107_inscription_wall_patch(
         for (x = 0; x < width; ++x) {
             const int sx = flipped ? 159 - (sourceX + x) : sourceX + x;
             uint8_t pixel = wall->pixels[(sourceY + y) * (int)wall->width + sx];
+            if (pc34 && pixel == 10) continue; /* F0104:3145 */
             framebuffer[(M11_VIEWPORT_Y + dstY + y) * fbW +
                         M11_VIEWPORT_X + dstX + x] = pixel;
             if (s_m11_dm1_modern_wall_ornaments.allowInscriptions)

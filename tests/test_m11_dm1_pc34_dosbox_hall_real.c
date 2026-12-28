@@ -12,13 +12,14 @@
 
 static M11_GameViewState view;
 
-enum Arrow {
+enum HallClick {
     HALL_ENTRY, HALL_FORWARD, HALL_STRAFE_LEFT, HALL_STRAFE_RIGHT,
-    HALL_TURN_LEFT, HALL_BACKWARD, HALL_TURN_RIGHT
+    HALL_TURN_LEFT, HALL_BACKWARD, HALL_TURN_RIGHT,
+    HALL_MIRROR, HALL_RESURRECT
 };
 
 typedef struct {
-    enum Arrow arrow;
+    enum HallClick click;
     int x, y, direction;
     const char *rgb;
 } HallPose;
@@ -50,6 +51,21 @@ static const HallPose route[] = {
     { HALL_FORWARD,      4, 3, 0, "23826dbfb34d63af431592f66e7e5d3c" },
     { HALL_FORWARD,      4, 2, 0, "ae76bf976768f21b6d806de1d534680f" },
     { HALL_FORWARD,      4, 2, 0, "ae76bf976768f21b6d806de1d534680f" },
+    { HALL_TURN_RIGHT,   4, 2, 1, "066cf379fa73139baab011134f2a6968" },
+    { HALL_FORWARD,      5, 2, 1, "274595042a3585a64845b212a67a89a8" },
+    { HALL_FORWARD,      6, 2, 1, "3323c152ba09cb19b8122449f3007fcc" },
+    { HALL_STRAFE_RIGHT, 6, 3, 1, "047674fb90bf780c57ee5c55d10e494d" },
+    { HALL_FORWARD,      7, 3, 1, "8137ad0163700985d2c75e69ce413b55" },
+    { HALL_FORWARD,      8, 3, 1, "fb5c9882880bfe2c2258a66d1baf9ecf" },
+    { HALL_TURN_RIGHT,   8, 3, 2, "9ef1c3d64a08514c42e21869dac87fae" },
+    { HALL_FORWARD,      8, 4, 2, "0a7c45f0a5b213973c6413954cbb8089" },
+    { HALL_TURN_LEFT,    8, 4, 1, "e36585f76b408d1944ac9922f9924223" },
+    { HALL_FORWARD,      9, 4, 1, "695dfd1730c8f7d90251df9f58ab0cd8" },
+    { HALL_FORWARD,      10, 4, 1, "b52274bbfe47dd427a5277ecb6df6e9f" },
+    { HALL_TURN_LEFT,    10, 4, 0, "51f9bb5550a64b876263e9613170c105" },
+    { HALL_MIRROR,       10, 4, 0, "146a4ee3913c440884b3c14110eb933d" },
+    { HALL_RESURRECT,    10, 4, 0, "03df88442e82abf6b0c733c64b7d409c" },
+    { HALL_TURN_RIGHT,   10, 4, 1, "0cb41c9db50a0e1e5415fb335035b8c9" },
 };
 
 static int check_pose(size_t step)
@@ -59,9 +75,15 @@ static int check_pose(size_t step)
     uint8_t palette[256][3];
     char actual[33] = {0};
 
+    /* The candidate already occupies the provisional champion slot. */
+    const int iaido = step >= 36;
+    const int candidate = pose->click == HALL_MIRROR;
     if (view.world.party.mapIndex != 0 || view.world.party.mapX != pose->x ||
         view.world.party.mapY != pose->y || view.world.party.direction != pose->direction ||
-        view.world.party.championCount != 0) {
+        view.world.party.championCount != iaido ||
+        !!view.candidateMirrorPanelActive != candidate ||
+        (candidate && view.candidateMirrorOrdinal != 14) ||
+        (iaido && memcmp(view.world.party.champions[0].name, "IAIDO", 5))) {
         fprintf(stderr, "PC34 Hall step %zu expected (0,%d,%d,%d), got (%d,%d,%d,%d) with %d champions\n",
                 step, pose->x, pose->y, pose->direction, view.world.party.mapIndex,
                 view.world.party.mapX, view.world.party.mapY, view.world.party.direction,
@@ -94,20 +116,21 @@ static int drain_click(void)
     return !view.dm1V1MovementPipeline.commandQueue.count;
 }
 
-static int replay_arrows(void)
+static int replay_clicks(void)
 {
     static const int point[][2] = {
         [HALL_FORWARD] = {277,135}, [HALL_BACKWARD] = {277,157},
         [HALL_STRAFE_LEFT] = {248,157}, [HALL_STRAFE_RIGHT] = {306,157},
-        [HALL_TURN_LEFT] = {248,135}, [HALL_TURN_RIGHT] = {306,135}
+        [HALL_TURN_LEFT] = {248,135}, [HALL_TURN_RIGHT] = {306,135},
+        [HALL_MIRROR] = {112,83}, [HALL_RESURRECT] = {130,115}
     };
     if (!check_pose(0)) return 0;
     for (size_t step = 1; step < sizeof(route) / sizeof(route[0]); ++step) {
-        int x = point[route[step].arrow][0], y = point[route[step].arrow][1];
+        int x = point[route[step].click][0], y = point[route[step].click][1];
         M11_GameInputResult result = M11_GameView_HandlePointerButton(
             &view, x, y, M11_DM1_MOUSE_MASK_LEFT);
         if (result == M11_GAME_INPUT_IGNORED || !drain_click()) {
-            fprintf(stderr, "PC34 Hall step %zu failed at arrow (%d,%d)\n", step, x, y);
+            fprintf(stderr, "PC34 Hall step %zu failed at click (%d,%d)\n", step, x, y);
             return 0;
         }
         M11_GameView_HandlePointerButtonRelease(&view, x, y, M11_DM1_MOUSE_MASK_LEFT);
@@ -140,7 +163,7 @@ int main(void)
         /* Keep the native turn command checks independent of mouse input. */
         ok = check_pose(0);
         for (size_t step = 1; ok && step <= 4; ++step) {
-            M12_MenuInput turn = route[step].arrow == HALL_TURN_RIGHT
+            M12_MenuInput turn = route[step].click == HALL_TURN_RIGHT
                                      ? M12_MENU_INPUT_TURN_RIGHT : M12_MENU_INPUT_TURN_LEFT;
             ok = M11_GameView_HandleInput(&view, turn) != M11_GAME_INPUT_IGNORED &&
                  check_pose(step);
@@ -149,7 +172,7 @@ int main(void)
         M11_GameView_Init(&view);
         if (ok && M11_GameView_StartDm1(&view, archive)) {
             view.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
-            ok = replay_arrows();
+            ok = replay_clicks();
         } else {
             ok = 0;
         }

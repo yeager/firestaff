@@ -2,7 +2,7 @@
  * Real PC34 HoC M648 palette-material transition regression.
  *
  * ReDMCSB DUNVIEW.C F0128 rebuilds the viewport for every party tuple, then
- * F0107:3619-3638 blits M648's indexed glyphs with C10 as the only
+ * F0107:3681-3708 blits M648's indexed glyphs with C10 as the only
  * transparent source colour.  A prior corridor frame must not retain an
  * inscription palette/material receipt; conversely C10 pixels must preserve
  * the freshly rebuilt D1C wall beneath M648 for every HoC corridor transition.
@@ -14,6 +14,9 @@
 #include "m11_game_view.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "memory_movement_pc34_compat.h"
+#include "memory_graphics_dat_state_pc34_compat.h"
+#include "memory_graphics_dat_metadata_pc34_compat.h"
+#include "csb_v1_inscription_presentation.h"
 #include "screenshot_m11.h"
 
 #include <stdint.h>
@@ -29,10 +32,10 @@ enum {
     kWallSetFirstGraphic = 86,
     kWallSetGraphicCount = 40,
     kWallD1cGraphicOffset = 11,
-    kInscriptionPatchSourceX = 94,
+    kInscriptionPatchSourceX = 90,
     kInscriptionPatchSourceY = 28,
     kInscriptionPatchDestinationX = 110,
-    kInscriptionPatchDestinationY = 37,
+    kInscriptionPatchDestinationY = 65,
     kInscriptionPatchWidth = 4,
     kInscriptionPatchHeight = 26,
     /* PC34 map 0 can contain up to 32x32 corridor cells, with all four
@@ -470,7 +473,7 @@ static int verify_c10_preserves_d1c_wall(
                             offset * DM1_V1_INSCRIPTION_GLYPH_WIDTH + xx;
                         const int screenY = kViewportY + plan.textY + yy;
                         ++transparentPixels;
-                        /* F0107 restores G202's real D1C wall crop before
+                        /* F0107 restores M712's real D1C wall crop before
                          * M648. The patch owns these transparent cells;
                          * verify_f0107_wall_patch checks their source pixels. */
                         if (screenX >= kViewportX + kInscriptionPatchDestinationX &&
@@ -496,6 +499,25 @@ static int verify_c10_preserves_d1c_wall(
     return transparentPixels > 0;
 }
 
+/* The PC34 696 layout is stored uncompressed. Check the placement
+ * independently of the renderer against the original F0635 zone. */
+static int verify_c735_origin(const M11_AssetLoader *loader)
+{
+    const struct MemoryGraphicsDatRuntimeState_Compat *t = loader->runtimeState;
+    int x, y;
+    if (!loader->ownedBuffer || !t || t->graphicCount <= 696 ||
+        !t->compressedByteCounts || !t->decompressedByteCounts) return 0;
+    long offset = F0467_MEMORY_GetGraphicOffset_Compat(
+        t->format, t->graphicCount, t->compressedByteCounts, 696);
+    size_t size = t->compressedByteCounts[696];
+    return offset >= 0 && (size_t)offset <= loader->ownedBufferSize &&
+        size <= loader->ownedBufferSize - (size_t)offset &&
+        size == t->decompressedByteCounts[696] &&
+        csb_v1_media720_f0635_object_origin(loader->ownedBuffer + offset, size,
+            735, kInscriptionPatchWidth, kInscriptionPatchHeight, 0, 0, &x, &y) &&
+        x == kInscriptionPatchDestinationX && y == kInscriptionPatchDestinationY;
+}
+
 static int verify_f0107_wall_patch(
     const M11_GameViewState *state,
     const M11_Dm1InscriptionHostPresentationReceipt *receipt,
@@ -506,7 +528,6 @@ static int verify_f0107_wall_patch(
     const M11_AssetSlot *wall;
     const struct DungeonMapDesc_Compat *map;
     int graphicIndex;
-    int flipped;
     int compared = 0;
     int y;
 
@@ -525,17 +546,13 @@ static int verify_f0107_wall_patch(
         wall->width != 160 || wall->height != 111) {
         return 0;
     }
-    flipped = dm1_viewport_3d_use_flipped_walls_pc34(
-        state->world.party.mapX, state->world.party.mapY,
-        state->world.party.direction);
     for (y = 0; y < kInscriptionPatchHeight; ++y) {
         int x;
         for (x = 0; x < kInscriptionPatchWidth; ++x) {
             const int screenX = kViewportX + kInscriptionPatchDestinationX + x;
             const int screenY = kViewportY + kInscriptionPatchDestinationY + y;
-            const int sourceX = flipped
-                ? 160 - 1 - (kInscriptionPatchSourceX + x)
-                : kInscriptionPatchSourceX + x;
+            /* F0753 binds M712 to D1C before F0792 flips the main wall. */
+            const int sourceX = kInscriptionPatchSourceX + x;
             /* DRAWVIEW F0097's PC34 presenter ORs 0x10 into every C007
              * source pixel when copying to the final viewport page. Compare
              * the finalized VGA index, not the pre-present raw source byte. */
@@ -549,9 +566,9 @@ static int verify_f0107_wall_patch(
             if (withText[screenY * kFramebufferWidth + screenX] != expected) {
                 fprintf(stderr,
                         "F0107 patch pixel mismatch dst=(%d,%d) src=(%d,%d) "
-                        "flip=%d expected=%u actual=%u\n",
+                        "expected=%u actual=%u\n",
                         screenX, screenY, sourceX,
-                        kInscriptionPatchSourceY + y, flipped, expected,
+                        kInscriptionPatchSourceY + y, expected,
                         withText[screenY * kFramebufferWidth + screenX]);
                 return 0;
             }
@@ -590,6 +607,11 @@ int main(void)
     }
     state.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
     state.world.party.championCount = 0;
+    if (!verify_c735_origin(&state.assetLoader)) {
+        fprintf(stderr, "PC34 C735 wall patch origin mismatch\n");
+        M11_GameView_Shutdown(&state);
+        return 1;
+    }
     print_route_if_requested(&state);
     font = M11_AssetLoader_Load(&state.assetLoader,
                                 DM1_V1_INSCRIPTION_FONT_GRAPHIC_INDEX_PC34);

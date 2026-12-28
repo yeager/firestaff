@@ -13,9 +13,10 @@ the 2848×800 HDR side limit.
 
 ## PC34 Hall input replay
 
-Extend the [Hall mouse replay](docs/parity/DM1_PC34_DOSBOX_HALL.md)
-to entrance timing, cursor motion and recruitment. The current sequence
-compares settled frames beginning with the first playable view.
+Check stamina and elapsed ticks after recruiting Iaido in the
+[Hall mouse replay](docs/parity/DM1_PC34_DOSBOX_HALL.md). The next
+two forward steps differ from DOS by four stamina bar pixels each.
+Entrance timing and cursor motion remain open.
 
 ## PC34 Lord Chaos
 
