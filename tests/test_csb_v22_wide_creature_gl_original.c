@@ -264,6 +264,41 @@ int main(int argc, char **argv)
     if (csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,
             palette,projection,first,sizeof(first),W*4,&quads)) goto done;
     for (size_t i=0;i<sizeof(first);++i) if (first[i]!=0x53) goto done;
+    /* Exercise every F31 creature dispatch through the actual wide GL
+     * viewport. Keep the original group record and map placement, changing
+     * only its type and count in this private in-memory fixture. DUNGEON.C
+     * G0243 and DEFS.H GROUP define types 0 through 26 and the count bits.
+     * This checks visible 3D dispatch, not each creature's natural pose. */
+    runtime->active_group_state_count=1;
+    owner->cells=0xffu;
+    uint8_t old_type=dungeon.raw_data[record_offset+4];
+    uint8_t old_count=dungeon.raw_data[record_offset+14];
+    dungeon.raw_data[record_offset+14]&=(uint8_t)~0x60u;
+    for (int type=0;type<=26;++type) {
+        size_t visible=0;
+        dungeon.raw_data[record_offset+4]=(uint8_t)type;
+        if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,
+                palette,projection,first,sizeof(first),W*4,&quads)) {
+            fprintf(stderr,"F31 creature type %d failed to dispatch\n",type);
+            goto done;
+        }
+        for (size_t i=0;i<sizeof(first);i+=4) {
+            int delta=0;
+            for (int c=0;c<3;++c) {
+                int d=abs((int)first[i+c]-(int)second[i+c]);
+                if (d>delta) delta=d;
+            }
+            visible+=delta>=40;
+        }
+        if (visible<5) {
+            fprintf(stderr,"F31 creature type %d has no visible pixels\n",type);
+            goto done;
+        }
+    }
+    dungeon.raw_data[record_offset+4]=old_type;
+    dungeon.raw_data[record_offset+14]=old_count;
+    runtime->active_group_state_count=0;
+    printf("F31%s wide GPU: all 27 creature types visibly dispatched\n",argv[4]);
     printf("F31%s wide GPU: off-source creature changed=%zu quads=%d unresolved=rejected\n",
            argv[4],changed,quads);
     memcpy(dungeon.raw_data,backup,(size_t)dungeon.raw_size);

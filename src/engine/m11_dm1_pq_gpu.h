@@ -129,10 +129,12 @@ static inline int m11_pq_upload_pitch(const char *driver,int width)
     return driver && !strcmp(driver,"metal") ? width : ((width+63)&~63);
 }
 
-static inline int m11_pq_stage(M11_PQDisplay *pq,M11_PQImage *image,
-                               const uint16_t *src,int w,int h)
+typedef void (*M11_PQEncoder)(const M11_PQTable *,const uint16_t *,uint32_t *,int,int,int);
+
+static inline int m11_pq_stage_encoded(M11_PQDisplay *pq,M11_PQImage *image,
+                               const uint16_t *src,int w,int h,M11_PQEncoder encode)
 {
-    if (!src || w<=0 || h<=0 || w>3840 || h>2400 || !pq->table.white) return 0;
+    if (!src || !encode || w<=0 || h<=0 || w>7680 || h>4320 || !pq->table.white) return 0;
     SDL_GPUDevice *device=pq->device;
     if (w!=image->w || h!=image->h) {
         m11_pq_release(device,image);
@@ -158,9 +160,18 @@ static inline int m11_pq_stage(M11_PQDisplay *pq,M11_PQImage *image,
     }
     uint32_t *dst=SDL_MapGPUTransferBuffer(device,image->upload,true);
     if (!dst) return 0;
-    m11_pq_pack(&pq->table,src,dst,w,h,image->pitch);
+    encode(&pq->table,src,dst,w,h,image->pitch);
     SDL_UnmapGPUTransferBuffer(device,image->upload);
     return 1;
+}
+
+static inline int m11_pq_stage(M11_PQDisplay *pq,M11_PQImage *image,
+                               const uint16_t *src,int w,int h)
+{
+    /* DM1's staged layers retain their original bounds. CSB's wide
+     * presenter uses the explicit encoder entry point above. */
+    if (w>3840 || h>2400) return 0;
+    return m11_pq_stage_encoded(pq,image,src,w,h,m11_pq_pack);
 }
 
 static inline void m11_pq_upload(SDL_GPUCopyPass *pass,const M11_PQImage *image)

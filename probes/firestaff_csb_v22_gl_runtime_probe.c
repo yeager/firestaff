@@ -10,6 +10,7 @@
 #include "csb_v22_draw_packet.h"
 #include "csb_v22_actor_packet.h"
 #include "csb_v22_sword.h"
+#include "csb_v22_corbum.h"
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 #include "csb_v1_inscription_presentation.h"
@@ -375,17 +376,18 @@ done:
     return ok;
 }
 
-static int write_capture(const char *path, const uint8_t *rgba)
+static int write_capture_extent(const char *path, const uint8_t *rgba,
+                                int width, int height)
 {
     FILE *file;
     int y, x;
     if (!path) return 1;
     file = fopen(path, "wb");
     if (!file) return 0;
-    fprintf(file, "P6\n%d %d\n255\n", WIDTH, HEIGHT);
-    for (y = 0; y < HEIGHT; ++y) {
-        for (x = 0; x < WIDTH; ++x) {
-            if (fwrite(rgba + ((size_t)y * WIDTH + x) * 4u,
+    fprintf(file, "P6\n%d %d\n255\n", width, height);
+    for (y = 0; y < height; ++y) {
+        for (x = 0; x < width; ++x) {
+            if (fwrite(rgba + ((size_t)y * width + x) * 4u,
                        1, 3u, file) != 3u) {
                 fclose(file);
                 return 0;
@@ -393,6 +395,34 @@ static int write_capture(const char *path, const uint8_t *rgba)
         }
     }
     return fclose(file) == 0;
+}
+
+static int write_capture(const char *path, const uint8_t *rgba)
+{
+    return write_capture_extent(path, rgba, WIDTH, HEIGHT);
+}
+
+/* Optional diagnostic capture of the same controlled scene at native 4K.
+ * The viewport uses the currently selected materials. The caller owns
+ * the OpenGL context. */
+static int capture_4k(const char *path, const CSB_V1_BootProfile *profile,
+                           CSB_V1_RuntimeProfile *runtime,
+                           const uint8_t palette[16][3])
+{
+    const int width = 3840, height = 2160;
+    const size_t size = (size_t)width * height * 4u;
+    CSB_V22_GLViewport viewport = {0};
+    uint8_t *pixels = malloc(size);
+    float projection[16];
+    int quads = 0, ok = 0;
+    if (pixels && csb_v22_gl_frame_bridge_projection(width, height, projection) &&
+        csb_v22_gl_viewport_open(&viewport, width, height, profile, palette) &&
+        csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+            palette, projection, pixels, size, width * 4, &quads))
+        ok = write_capture_extent(path, pixels, width, height);
+    csb_v22_gl_viewport_close(&viewport);
+    free(pixels);
+    return ok;
 }
 
 /* A mirrored U coordinate and mirrored tangent-space X describe the
@@ -594,6 +624,71 @@ done:
     return ok;
 }
 
+/* Time complete shared-output frames with motion. A stationary camera
+ * isolates actor movement. The pan moves the whole view, including the
+ * actors, 112 pixels per frame so 0.15 blur reaches its 2160p cap. */
+static int bench_motion_extent(const CSB_V22_DrawPacket *packet,
+    const CSB_V22_LiveMaterialF31 *material, const float *environment,
+    int width, const CSB_V22_MummyMesh *mesh, CSB_V22_GLActorDraw subject,
+    CSB_V22_ActorPacket *poses)
+{
+    enum { HEIGHT_PX = 2160, ACTORS = 3, FRAMES = 9 };
+    CSB_V22_GLRenderer renderer = {0};
+    CSB_V22_GLActorDraw actors[2][ACTORS];
+    float projection[16], pan[2][16];
+    int ok = 0;
+    if (!csb_v22_gl_frame_bridge_projection(width, HEIGHT_PX, projection)) return 0;
+    for (int side = 0; side < 2; ++side) {
+        float sign = side ? 1.0f : -1.0f;
+        memcpy(pan[side], projection, sizeof(projection));
+        for (int k = 0; k < 16; k += 4)
+            pan[side][k] += sign * (112.0f / width) * projection[k+3];
+        for (int i = 0; i < ACTORS; ++i) {
+            CSB_V22_ActorPacket *pose = poses + side * ACTORS + i;
+            if (!csb_v22_actor_packet_from_mummy(mesh,
+                    (i-1)*0.625f + sign/32.0f, -0.5f, pose)) return 0;
+            actors[side][i] = subject;
+            actors[side][i].packet = pose;
+            actors[side][i].actor_key = i + 1u;
+        }
+    }
+    if (!csb_v22_gl_renderer_create(&renderer, width, HEIGHT_PX,
+            material->albedo_rgba, sizeof(material->albedo_rgba),
+            material->detail_rgba, sizeof(material->detail_rgba),
+            environment, CSB_V22_ENV_FLOATS) ||
+        !csb_v22_gl_renderer_set_temporal_aa(&renderer, 1) ||
+        !csb_v22_gl_renderer_set_motion_blur(&renderer, 0.15f) ||
+        !csb_v22_gl_renderer_shared_output(&renderer, 1)) goto done;
+    printf("CSB G624 shared motion renderer=%s\n", glGetString(GL_RENDERER));
+    for (int level = 0; level < 2; ++level) {
+        float scale = level ? 0.70f : 1.0f;
+        if (!csb_v22_gl_renderer_set_scene_scale(&renderer, scale)) goto done;
+        for (int camera = 0; camera < 2; ++camera) {
+            double samples[FRAMES];
+            if (!csb_v22_gl_renderer_reset_temporal_aa(&renderer)) goto done;
+            for (int frame = 0; frame < FRAMES + 3; ++frame) {
+                int side = frame & 1;
+                Uint64 start = SDL_GetTicksNS();
+                if (!csb_v22_gl_renderer_draw_with_actors(&renderer, packet,
+                        actors[camera ? 0 : side], ACTORS,
+                        camera ? pan[side] : projection, NULL, 0, 0)) goto done;
+                glFinish();
+                if (frame >= 3)
+                    samples[frame-3] = (double)(SDL_GetTicksNS()-start) / 1000000.0;
+            }
+            qsort(samples, FRAMES, sizeof(*samples), compare_milliseconds);
+            printf("CSB G624 shared motion %dx%d scale=%.2f mode=%s "
+                   "median_ms=%.3f max_ms=%.3f frames=%d readback=no\n",
+                   width, HEIGHT_PX, scale, camera ? "pan" : "actors",
+                   samples[FRAMES/2], samples[FRAMES-1], FRAMES);
+        }
+    }
+    ok = 1;
+done:
+    csb_v22_gl_renderer_destroy(&renderer);
+    return ok;
+}
+
 static int check_wide_extent(const CSB_V22_DrawPacket *packet,
     const CSB_V22_LiveMaterialF31 *material, const float *environment)
 {
@@ -733,7 +828,7 @@ static int check_quarter_placement(int type, float *vertices, int count)
         fitted_depth = fmaxf(fitted_depth, fabsf(v[2]));
     }
     return fitted_height == height &&
-           fabsf(fitted_depth - (type == 3 ? depth : 0.24f)) < 0.00001f;
+           fabsf(fitted_depth - fminf(depth, 0.24f)) < 0.00001f;
 }
 
 /* G647 and G648 are stippled versions of the denser G650 shroud.
@@ -806,8 +901,8 @@ done:
 }
 
 /* Compare the visible atlas slots at native pixel centres, before lighting.
- * G607 has isolated points. G608 has overlapping translucent-looking veils,
- * so test its silhouette and yellow eyes. Compare C13's shared Bob poses
+ * Compare every ink for the G607 lights and the G608 attack, including
+ * the gaps in the red veil. Compare C13's shared Bob poses
  * with their native frames, including the painted shadows in the original.
  * C14 checks the cast silhouette and hand and arc positions before
  * the robe texture adds the tie. Check all colors on the other actors. */
@@ -817,7 +912,6 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
     static const uint8_t eye[] = {9, 10, 0, 8, 11, 15, 7, 6, 13, 12, 5, 3};
     static const uint8_t hound[] = {0, 12, 8, 11, 1, 15, 3, 15};
     static const uint8_t rive[] = {13, 15, 0, 8, 11, 12};
-    static const uint8_t couatl[] = {6, 14, 0, 4, 15, 3, 8, 11, 7, 10, 5, 0};
     static const uint8_t vexirk[] = {1, 8, 0, 11};
     static const uint8_t ant[] = {9, 10, 0, 14, 8, 15, 3, 5, 12, 13};
     static const uint8_t muncher[] = {3, 5, 0, 8, 15, 11, 12, 13};
@@ -825,40 +919,40 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
     static const uint8_t chaos[] = {12, 1, 0, 9, 8, 11, 13, 10, 2};
     const uint8_t *slots = type == 1 ? slime : type == 3 ? eye :
                            type == 4 ? hound : type == 8 ? rive :
-                           type == 13 ? couatl : type == 14 ? vexirk :
+                           type == 14 ? vexirk :
                            type == 16 ? ant : type == 22 ? viper :
                            type == 23 ? chaos : muncher;
     const size_t slot_count = type == 1 ? sizeof(slime) : type == 3 ? sizeof(eye) :
                               type == 4 ? sizeof(hound) : type == 8 ? sizeof(rive) :
-                              type == 13 ? sizeof(couatl) : type == 14 ? sizeof(vexirk) :
+                              type == 14 ? sizeof(vexirk) :
                               type == 16 ? sizeof(ant) : type == 22 ? sizeof(viper) :
                               type == 23 ? sizeof(chaos) : sizeof(muncher);
     const int rows = type == 14 ? 1 :
-                     type == 3 || type == 13 || type == 16 || type == 22 || type == 23 ? 3 : 2;
+                     type == 3 || type == 16 || type == 22 || type == 23 ? 3 : 2;
     /* G0219:1627..1629,1633,1640 pack clear indices D, B, B, D and D. */
     const uint8_t clear = type == 1 || type == 2 ? 11 :
                           type == 0 || type == 6 || type == 13 ? 13 : 4;
     static const struct {
         int type, item, width, height, delta, attack, min_overlap;
     } poses[] = {
-        {0, 584, 100, 84, 2, 0, 61}, {0, 585, 105, 84, 3, 0, 60},
-        {0, 586, 104, 70, 0, 0, 64}, {0, 587, 110, 83, 2, 1, 67},
+        {0, 584, 100, 84, 2, 0, 78}, {0, 585, 105, 84, 3, 0, 83},
+        {0, 586, 104, 70, 0, 0, 79}, {0, 587, 110, 83, 2, 1, 83},
         {1, 588, 53, 64, 2, 0, 86}, {1, 589, 64, 67, 2, 1, 84},
-        {2, 590, 47, 48, 2, 0, 47}, {2, 591, 48, 48, 3, 0, 41},
-        {2, 592, 48, 48, 0, 0, 47},
+        {2, 590, 47, 48, 2, 0, 59}, {2, 591, 48, 48, 3, 0, 52},
+        {2, 592, 48, 48, 0, 0, 59},
         {3, 594, 64, 61, 2, 0, 81}, {3, 595, 63, 61, 2, 1, 78},
         {4, 596, 62, 64, 2, 0, 77}, {4, 597, 109, 64, 3, 0, 75},
-        {4, 598, 64, 64, 0, 0, 68}, {4, 599, 64, 64, 2, 1, 72},
+        {4, 598, 64, 64, 0, 0, 100}, {4, 599, 64, 64, 2, 1, 72},
         {6, 603, 61, 60, 2, 0, 73}, {6, 604, 60, 60, 2, 1, 71},
-        {8, 607, 64, 13, 2, 0, 100}, {8, 608, 64, 93, 2, 1, 55},
+        {8, 607, 64, 13, 2, 0, 100}, {8, 608, 64, 93, 2, 1, 100},
         {11, 617, 53, 80, 2, 0, 77}, {11, 618, 64, 99, 2, 1, 74},
-        {13, 623, 64, 96, 2, 0, 57}, {13, 624, 111, 93, 3, 0, 56},
-        {13, 625, 64, 96, 0, 0, 63}, {13, 626, 64, 90, 2, 1, 65},
-        {14, 630, 64, 56, 2, 1, 70},
-        {16, 635, 63, 80, 2, 0, 71}, {16, 636, 56, 74, 3, 0, 62},
+        {13, 623, 64, 96, 2, 0, 75}, {13, 624, 111, 93, 3, 0, 69},
+        {13, 625, 64, 96, 0, 0, 75}, {13, 626, 64, 90, 2, 1, 65},
+        {14, 630, 64, 56, 2, 1, 84},
+        {16, 635, 63, 80, 2, 0, 71}, {16, 636, 56, 74, 3, 0, 79},
         {16, 637, 62, 80, 0, 0, 71}, {16, 638, 49, 74, 2, 1, 70},
         {17, 639, 46, 34, 2, 0, 81}, {17, 640, 42, 35, 3, 0, 77},
-        {17, 641, 41, 35, 0, 0, 68}, {17, 642, 48, 48, 2, 1, 78},
+        {17, 641, 41, 35, 0, 0, 100}, {17, 642, 48, 48, 2, 1, 78},
         {20, 651, 95, 26, 2, 0, 81}, {20, 652, 85, 80, 2, 1, 78},
         {22, 657, 64, 87, 2, 0, 80}, {22, 658, 62, 90, 3, 0, 78},
         {22, 659, 64, 87, 0, 0, 81}, {22, 660, 64, 88, 2, 1, 78},
@@ -872,8 +966,9 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
     const float unit = 0.9f / 82.0f;
     int ok = 0, checked = 0;
     uint8_t *atlas = NULL;
-    if (type == 0 || type == 2 || type == 6 || type == 11 || type == 20 || type == 26) {
-        /* These models use continuous UVs. Recover DAC indices
+    if (type == 0 || type == 2 || type == 6 || type == 11 || type == 13 ||
+        type == 20 || type == 26) {
+        /* Continuous UVs or subdivided tiles. Recover DAC indices
          * from the generated atlas with a distinct red level per ink. */
         uint8_t palette[16][3] = {{0}};
         for (int i = 0; i < 16; ++i) palette[i][0] = 4*i;
@@ -893,9 +988,13 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         float dx_unit = type == 0 || item == 624 || item == 651 ? 0.98f/width :
                         type == 11 || type == 13 || type == 23 ? dy_unit : unit;
         int raw_hits = 0, raw_union = 0, yellow = 0, white = 0;
+        int arch = 0, bulb = 0, upper_finger = 0, lower_claw = 0;
+        int body_hits = 0, body_union = 0;
+        int wing_tips = 0, wing_gap = 0, fin = 0, cyan = 0, lip = 0;
+        int feelers = 0, feet = 0;
         unsigned source_colors = 0, mesh_colors = 0;
         int bark = 0, leaves = 0, arms = 0, navy = 0;
-        int red = 0, sclera = 0, silver = 0, blue = 0;
+        int red = 0, sclera = 0, silver = 0, blue = 0, ash = 0;
         int gold = 0, different = 0, intersection = 0, combined = 0, yellow_hits = 0, dark = 0;
         if (!vertices ||
             !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
@@ -936,20 +1035,83 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 mesh_colors |= 1u << projected;
                 raw_hits += projected != clear && source != clear;
                 raw_union += projected != clear || source != clear;
+                if (item == 584 && projected != clear && source != clear) {
+                    /* On G584 the two raised knees flank the tail.
+                     * The palms extend to opposite sides of the frame. */
+                    arch += (x < 35 || x > 62) && y <= 34;
+                    lower_claw += x < 10 && y >= 41 && y <= 56;
+                    upper_finger += x > 89 && y >= 51 && y <= 63;
+                }
+                if (item == 585 && projected != clear && source != clear) {
+                    /* Both F31 editions show the venom bulb behind the
+                     * raised claw and two distinct pairs of fingers. */
+                    arch += y < 18;
+                    bulb += x >= 73 && x <= 83 && y >= 22 && y <= 31;
+                    upper_finger += x > 88 && y >= 28 && y < 40;
+                    lower_claw += x > 92 && y >= 46 && y < 54;
+                }
+                if (item == 586 && projected != clear && source != clear) {
+                    /* In G586 the tail bends left above the back.
+                     * The pincers reach both edges above the knees. */
+                    arch += x < 46 && y <= 30;
+                    upper_finger += x < 16 && y < 33;
+                    lower_claw += x >= 85 && y < 33;
+                }
+                if (item == 587 && projected != clear && source != clear) {
+                    /* G587 leans the bulb right, leaving the raised
+                     * tips clear of the two lowered fingers. */
+                    bulb += x > 65 && y <= 24;
+                    upper_finger += x >= 20 && x < 35 && y > 30 && y < 41;
+                    lower_claw += (x < 35 || x > 78) && y >= 62 && y < 73;
+                }
+                if (item == 590 || item == 592) {
+                    /* Only G590 has black facial marks above row 23.
+                     * In G592 all black samples are painted shadow. */
+                    int body = source != clear && (source != 0 || (item == 590 && y < 23));
+                    body_hits += body && projected != clear;
+                    body_union += body || projected != clear;
+                }
+                if (item == 623) {
+                    /* Only the high wing reaches the first 23 rows.
+                     * G623 has two brown lip marks and a red fork. */
+                    wing_tips += y < 23 && source != clear && projected != clear;
+                    cyan += projected == 4 && source == 4;
+                    lip += projected == 3 && source == 3;
+                }
+                if (item == 625) {
+                    /* The head clears the 21-row gap between the wings. */
+                    wing_gap += y < 21 && x >= 26 && x < 38 && projected != clear;
+                    cyan += projected == 4 && source == 4;
+                }
+                if (item == 624) {
+                    /* The blue and cyan primaries meet below row five.
+                     * The forked tail reaches up to row 52. */
+                    wing_tips += y < 7 && projected != clear && source != clear;
+                    wing_gap += y < 4 && x >= 47 && x <= 51 && projected != clear;
+                    fin += y >= 52 && y <= 67 && x <= 28 && projected == 4 && source == 4;
+                }
                 /* F31 paints a long floor shadow under G635-638.
                  * Estimate body coverage independently of that shadow
                  * by excluding indices 0/C in the lower two fifths. */
                 if (type == 16 && 5*y > 3*height && (source == 0 || source == 12))
                     source = clear;
+                if (item == 636 && source != clear && projected != clear) {
+                    /* G636 has 48 samples at the crown before the club,
+                     * 104 at the raised foot and 66 at the planted foot. */
+                    feelers += y < 5 && x < 42;
+                    feet += (y >= 63 && x < 17) || (y >= 68 && x > 27);
+                }
                 different += projected != source;
                 intersection += projected != clear && source != clear;
                 combined += projected != clear || source != clear;
-                yellow_hits += projected == 11 && source == 11;
+                yellow_hits += projected == 11 && source == 11 &&
+                               (type != 14 || y < height/2);
                 dark += projected == 0 && source == 0;
                 gold += projected == 9 && source == 9;
                 red += projected == 8 && source == 8;
                 sclera += projected == 15 && source == 15;
                 silver += projected == 13 && source == 13;
+                ash += projected == 12 && source == 12;
                 blue += projected == 14 && source == 14;
                 navy += projected == 10 && source == 10;
                 bark += projected == source && (source == 3 || source == 5);
@@ -960,20 +1122,50 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
             }
         }
         if (type == 13) {
-            /* The shared mesh samples a subset of the native inks. Both
-             * wing tones must be visible, plus white teeth in the bite. */
+            /* G623 and G625 use every original ink. Other poses need both
+             * wing tones and the bite must show white teeth. */
             printf("CSB Couatl G%d: overlap=%d/%d colors=%04x/%04x white=%d\n",
                    item, intersection, combined, mesh_colors, source_colors, white);
             if ((mesh_colors & ~source_colors) || (mesh_colors & 0x4010) != 0x4010 ||
                 (attack && white < 40)) goto done;
+            if (item == 623) {
+                printf("CSB G623 high wing=%d cyan=%d blue=%d lip=%d tongue=%d\n",
+                       wing_tips, cyan, blue, lip, red);
+                if (mesh_colors != source_colors || wing_tips < 225 ||
+                    cyan < 220 || blue < 175 || lip != 2 || red < 4) goto done;
+            }
+            if (item == 625) {
+                printf("CSB G625 gap=%d cyan=%d blue=%d black=%d yellow=%d\n",
+                       wing_gap, cyan, blue, dark, yellow_hits);
+                if (mesh_colors != source_colors || wing_gap || cyan < 455 ||
+                    blue < 100 || dark < 240 || yellow_hits < 20) goto done;
+            }
+            if (item == 624) {
+                printf("CSB G624 tips=%d gap=%d cyan_fin=%d blue=%d\n",
+                       wing_tips, wing_gap, fin, blue);
+                if (wing_tips < 140 || wing_gap || fin < 70 || blue < 340) goto done;
+            }
         } else if (type == 14) {
-            /* Only yellow above the waist comes from the modeled arcs. */
+            /* F31E/J G630 has 401 yellow samples above the waist,
+             * including (12,20). The sash uses the robe atlas. */
             printf("CSB Vexirk G630: overlap=%d/%d red=%d arc_hits=%d yellow=%d\n",
                    intersection, combined, red, yellow_hits, yellow);
-            if (red < 60 || yellow_hits < 210 || yellow < 330 || yellow > 440) goto done;
+            if (red < 70 || yellow_hits != 401 || yellow != 401) goto done;
         } else if (type == 0) {
-            printf("CSB Giant Scorpion G%d: overlap=%d/%d colors=%04x/%04x gold=%d yellow=%d fangs=%d\n",
-                   item, intersection, combined, mesh_colors, source_colors, gold, yellow_hits, sclera);
+            /* The union excludes the clear background. Require more
+             * matching inks as well as a correctly placed gold ramp. */
+            int matches = combined - different;
+            printf("CSB Giant Scorpion G%d: overlap=%d/%d colors=%04x/%04x gold=%d yellow=%d fangs=%d matches=%d\n",
+                   item, intersection, combined, mesh_colors, source_colors,
+                   gold, yellow_hits, sclera, matches);
+            if (item == 584 && (arch < 130 || lower_claw < 110 || upper_finger < 95 ||
+                                matches < 875 || gold < 425 || yellow_hits < 110 || sclera < 10)) goto done;
+            if (item == 585 && (arch < 585 || bulb < 95 || matches < 1000 || gold < 450 ||
+                                upper_finger < 30 || lower_claw < 28)) goto done;
+            if (item == 586 && (arch < 440 || upper_finger < 180 || lower_claw < 190 ||
+                                matches < 960 || gold < 425 || yellow_hits < 85)) goto done;
+            if (item == 587 && (bulb < 245 || upper_finger < 75 || lower_claw < 420 ||
+                                matches < 1090 || gold < 505 || yellow_hits < 120 || sclera < 12)) goto done;
             if (mesh_colors != source_colors || gold < 300 || yellow_hits < 40 ||
                 (delta == 2 && sclera < 4)) goto done;
         } else if (type == 2) {
@@ -981,8 +1173,20 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
              * G590 and G591 show the pupils, grey rims and tongue. */
             printf("CSB Giggler G%d: overlap=%d/%d colors=%04x/%04x hide=%d arms=%d legs=%d\n",
                    item, intersection, combined, mesh_colors, source_colors, bark, arms, leaves);
+            if (item == 590) {
+                printf("CSB G590 body=%d/%d white=%d grey=%d black=%d\n",
+                       body_hits, body_union, sclera, silver, dark);
+                if (body_hits*100 < body_union*72 || arms < 88 || leaves < 40 ||
+                    sclera < 6 || silver < 6 || dark < 18) goto done;
+            }
+            if (item == 592) {
+                printf("CSB G592 body=%d/%d\n", body_hits, body_union);
+                if (body_hits*100 < body_union*72 || bark < 150 ||
+                    arms < 88 || leaves < 45) goto done;
+            }
             if (mesh_colors != (delta ? source_colors : source_colors & ~1u) ||
                 bark < 40 || arms < 44 || leaves < 21 ||
+                (item == 591 && (bark < 50 || arms < 90 || leaves < 90)) ||
                 (delta && (dark < 2 || silver < 2)) ||
                 (delta == 2 && (red < 2 || sclera < 4))) goto done;
         } else if (type == 6) {
@@ -1023,11 +1227,25 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                    intersection, combined, mesh_colors, source_colors, blue, sclera, yellow_hits);
             if (mesh_colors != source_colors || blue != 2 || sclera < 160 ||
                 yellow_hits < 70 || silver < 700 || bark < 60) goto done;
+        } else if (item == 598) {
+            /* F31E/J exposes one red eye with a yellow glint and
+             * nine white samples along the open muzzle. */
+            printf("CSB Hellhound G598: overlap=%d/%d differences=%d red=%d glint=%d teeth=%d ash=%d\n",
+                   intersection, combined, different, red, yellow_hits, sclera, ash);
+            if (mesh_colors != source_colors || different > 160 || red != 4 ||
+                yellow_hits != 1 || yellow != 1 || sclera != 9 || white != 9 ||
+                ash < 340) goto done;
+        } else if (item == 641) {
+            /* Both F31 editions have 558 occupied samples including
+             * 177 red ridges and 69 black seams on the rear lobes. */
+            printf("CSB Muncher G641: overlap=%d/%d differences=%d red=%d black=%d\n",
+                   intersection, combined, different, red, dark);
+            if (mesh_colors != source_colors || different > 80 || red < 160 || dark < 62)
+                goto done;
         } else if (type == 8) {
             printf("CSB Rive G%d: differences=%d overlap=%d/%d yellow=%d black=%d\n",
                    item, different, intersection, combined, yellow_hits, dark);
-            if ((!attack && different) || (attack && (yellow_hits < 200 || dark < 600)))
-                goto done;
+            if (different) goto done;
         } else {
             printf("CSB %s G%d: overlap=%d/%d colors=%04x/%04x raw=%d/%d\n",
                    type == 1 ? "Slime Devil" : type == 3 ? "Flying Eye" :
@@ -1044,6 +1262,12 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
              * Check their colors at original pixel positions. */
             if (type == 3 && (sclera < (attack ? 36 : 45) ||
                               red < (attack ? 190 : 140))) goto done;
+            if (item == 636) {
+                printf("CSB G636 crown=%d feet=%d eye=%d club=%d highlights=%d\n",
+                       feelers, feet, red, bark, blue);
+                if (100*raw_hits < 72*raw_union || feelers < 30 || feet < 145 ||
+                    red < 25 || bark < 90 || blue < 16) goto done;
+            }
             /* G657 and G658 expose a red belly. In G659 the dark
              * dorsal bands face the party. G660 raises gold scales. */
             if (type == 22 && (delta == 0 ? dark < 220 :
@@ -1053,7 +1277,8 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
             if (item == 599 && (yellow < 130 || white < 150)) goto done;
         }
         if (100*intersection < poses[pose].min_overlap*combined) goto done;
-        if ((type == 2 || type == 3 || type == 6) && !check_quarter_placement(type, vertices, count))
+        if ((type == 2 || type == 3 || type == 6 || type == 16) &&
+            !check_quarter_placement(type, vertices, count))
             goto done;
         ++checked;
     }
@@ -1133,6 +1358,71 @@ done:
     if (!ok) fprintf(stderr, "Rockpile check failed at %d colors=%u/%u\n",
                      stage, colors[8], colors[15]);
     free(vertices); free(detail); free(attack); free(front);
+    return ok;
+}
+
+/* ReDMCSB DUNVIEW.C G0219:1636, F0115:5321-5360,5529. Compare the
+ * profiles (G610 mirrored for delta 1), rear and attack at G609 scale
+ * before lighting. Align the 100-row G612 at the feet. */
+static int check_golem_projection(const uint8_t *graphics, size_t graphics_size,
+                                  int delta)
+{
+    enum { clear = 4 };
+    const int side = delta & 1, attack = delta == 2;
+    const int graphic = side ? 610 : 611 + attack;
+    const int width = side ? 51 : attack ? 57 : 63, height = attack ? 100 : 101;
+    const float unit = 0.9f/101;
+    int count = csb_v22_tripo_golem_vertex_count();
+    size_t capacity = (size_t)count * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+    float *vertices = malloc(capacity * sizeof(float));
+    uint8_t indexed[63*101];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    int hits = 0, combined = 0, crown = 0, covered = 0, stray = 0, ok = 0;
+    int club = 0, club_hits = 0;
+    if (!vertices || !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+            graphic, indexed, sizeof(indexed), &receipt) ||
+        receipt.width != width || receipt.height != height ||
+        !csb_v22_tripo_golem_build(delta, attack, vertices, capacity)) goto done;
+    for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
+        float sx = (x + 0.5f - width*0.5f)*unit, sy = (height-y-0.5f)*unit;
+        int column = delta == 1 ? width-1-x : x;
+        int source = indexed[y*width+column] != clear, projected = 0;
+        for (int i = 0; i < count; i += 3) {
+            const float *a = vertices + i*8, *b = a+8, *c = b+8;
+            float bx = b[0]-a[0], by = b[1]-a[1];
+            float cx = c[0]-a[0], cy = c[1]-a[1];
+            float dx = sx-a[0], dy = sy-a[1], det = bx*cy-by*cx;
+            if (det <= 0) continue;
+            float u = (dx*cy-dy*cx)/det, v = (bx*dy-by*dx)/det;
+            if (u >= 0 && v >= 0 && u+v <= 1) {
+                projected = 1;
+                break;
+            }
+        }
+        hits += source && projected;
+        combined += source || projected;
+        if (side && y < 50 && column >= 35) {
+            club += source;
+            club_hits += source && projected;
+        }
+        if (y < 12) {
+            crown += source;
+            covered += source && projected;
+            stray += projected && (attack || side ? !source : (x < 21 || x > 42));
+        }
+    }
+    printf("CSB Stone Golem G%d: overlap=%d/%d crown=%d/%d stray=%d\n",
+           graphic, hits, combined, covered, crown, stray);
+    if (side) {
+        printf("CSB G610 delta=%d club region=%d/%d\n", delta, club_hits, club);
+        ok = 100*hits >= 85*combined && crown == 251 && covered >= 235 &&
+             stray <= 12 && club == 418 && club_hits >= 340;
+    } else if (attack)
+        ok = 100*hits >= 84*combined && crown == 210 && covered >= 200 && stray <= 15;
+    else
+        ok = 100*hits >= 81*combined && crown == 212 && covered >= 200 && !stray;
+done:
+    free(vertices);
     return ok;
 }
 
@@ -1287,31 +1577,92 @@ static int check_fixed_item_projection(const uint8_t *graphics, size_t graphics_
         int palette[8];
         int (*build[2])(float *, size_t, int *);
     } models[] = {
+        {481, 14, 13, 4, {15,1,0,13},
+         {csb_v22_throwing_star_build, csb_v22_distant_throwing_star_build}},
         {520, 64, 14, 8, {5,3,0,15,1,12,12,12}, {csb_v22_mace_build, NULL}},
+        {529, 73, 9, 4, {11,8,14,4}, {csb_v22_sceptre_build, csb_v22_distant_sceptre_build}},
+        {531, 49, 4, 4, {12,12,8,5}, {csb_v22_dragon_spit_build, csb_v22_distant_dragon_spit_build}},
         {536, 24, 8, 4, {8,0,12,1}, {csb_v22_flamitt_build, csb_v22_distant_flamitt_build}},
+        {541, 80, 15, 8, {5,3,0,12,0,1,13,2},
+         {csb_v22_vorpal_blade_build, csb_v22_distant_vorpal_blade_build}},
+        {542, 64, 10, 4, {5,3,12,0},
+         {csb_v22_wood_club_build, csb_v22_distant_wood_club_build}},
+        {543, 63, 19, 4, {13,12,2,1},
+         {csb_v22_stone_club_build, csb_v22_distant_stone_club_build}},
         {546, 13, 7, 4, {13,12,2,1}, {csb_v22_rock_build, csb_v22_distant_rock_build}},
+        {550, 62, 14, 8, {7,6,13,1,2,2,8,8},
+         {csb_v22_serpent_staff_build, csb_v22_distant_serpent_staff_build}},
+        {564, 32, 14, 4, {3,5,3,0}, {csb_v22_horn_build, csb_v22_distant_horn_build}},
+        {573, 16, 15, 8, {8,11,5,0,4,4,4,4}, {csb_v22_corbum_build, csb_v22_distant_corbum_build}},
     };
     const size_t count = sizeof(models)/sizeof(models[0]);
     size_t model = 0;
     while (model < count && models[model].graphic != graphic) ++model;
     if (model == count) return 0;
     const int w = models[model].width, h = models[model].height;
-    uint8_t source[64*14];
+    uint8_t source[80*15];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
     if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size, graphic,
             source, sizeof(source), &receipt) ||
         receipt.width != w || receipt.height != h) return 0;
+    if (graphic == 541) {
+        /* G541 uses black for both steel and shadow. Keep the established
+         * lower contour by excluding just these shadow runs (row, x1, x2). */
+        static const uint8_t shadow[][3] = {
+            {5,24,24}, {8,21,21}, {8,35,37}, {8,56,60},
+            {9,3,8}, {9,10,14}, {9,20,23}, {9,31,40}, {9,54,56}, {9,62,62},
+            {10,4,14}, {10,20,24}, {10,29,32}, {10,39,41}, {10,51,52},
+            {11,23,28}, {11,42,49}
+        };
+        for (size_t i = 0; i < sizeof(shadow)/sizeof(shadow[0]); ++i) {
+            for (int x = shadow[i][1]; x <= shadow[i][2]; ++x) {
+                int offset = shadow[i][0]*w+x;
+                if (source[offset] != 0) return 0;
+                source[offset] = 10;
+            }
+        }
+    }
+    if (graphic == 564) {
+        /* Only the black runs beyond the horn are cast shadow. Preserve
+         * every black sample enclosed by the rolled lip. */
+        for (int y = 0; y < h; ++y) {
+            for (int x = w-1; x >= 0; --x) {
+                if (source[y*w+x] != 10 && source[y*w+x] != 0) break;
+                source[y*w+x] = 10;
+            }
+        }
+    }
     for (int distant = 0; distant <= 1; ++distant) {
-        int n, samples = 0;
+        int n, samples = 0, shade_differences = 0;
         if (!models[model].build[distant]) break;
         if (!models[model].build[distant](scratch->vertices,
                 sizeof(scratch->vertices)/sizeof(float), &n)) return 0;
+        if (graphic == 481) {
+            /* F0115:5741-5777 selects the unflipped G481 when flying
+             * left. Put the visible X/Y broadside into the sample plane. */
+            if (!csb_v22_throwing_star_flight_transform(scratch->vertices, n, 3, 0, 0))
+                return 0;
+            for (int i = 0; i < n; ++i) {
+                float *v = scratch->vertices + 8*i;
+                float z = v[2];
+                v[2] = 0.5f-v[1];
+                v[1] = z;
+            }
+        }
         for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
             int expected = source[y*w+x], actual = 10;
             /* G520 casts a shadow below the shaft and to the right of
              * the bevel. The other black pixels belong to the iron head. */
             if (graphic == 520 && expected == 0 &&
                 ((y >= 11 && x < 54) || x+y >= 70)) expected = 10;
+            /* G542 has a black knot and an enclosed split at (40,8).
+             * The black pixels beyond the lower rim are cast shadow. */
+            if (graphic == 542 && expected == 0 && y > 3 && !(x == 40 && y == 8))
+                expected = 10;
+            /* These weapons use black only for the cast shadow. */
+            if ((graphic == 529 || graphic == 531 || graphic == 543 || graphic == 550) &&
+                expected == 0)
+                expected = 10;
             if (graphic == 546 && expected == 0) expected = (x == 2 && y == 4) ? 1 : 10;
             float top = -INFINITY;
             for (int i = 0; i < n; i += 3) {
@@ -1328,12 +1679,21 @@ static int check_fixed_item_projection(const uint8_t *graphics, size_t graphics_
                 actual = models[model].palette[(int)(models[model].bands*a[3])];
                 top = height;
             }
-            if (actual != expected) {
+            /* The stone club's broad facets approximate the mottled
+             * surface. Its contour must still match at every sample. */
+            if (graphic == 543 && actual != 10 && expected != 10) {
+                shade_differences += actual != expected;
+            } else if (actual != expected) {
                 fprintf(stderr, "G%d distant=%d (%d,%d) got=%d expected=%d\n",
                         graphic, distant, x, y, actual, expected);
                 return 0;
             }
             samples += actual != 10;
+        }
+        if (graphic == 543) {
+            printf("CSB G543 distant=%d: %d/%d shade differences\n",
+                   distant, shade_differences, samples);
+            if (shade_differences > 99) return 0;
         }
         printf("CSB G%d distant=%d: %d occupied samples, %d triangles\n",
                graphic, distant, samples, n/3);
@@ -1369,6 +1729,221 @@ static int check_floor_distance(CSB_V22_GLViewport *viewport,
             projection, frame, bytes, WIDTH*4, &quads) ||
         memcmp(frame, near_frame, bytes)) return 0;
     printf("CSB Modern G%d D2: changed=%zu near restored=yes\n", graphic, changed);
+    return 1;
+}
+
+/* ReDMCSB DUNVIEW.C G0219:1640 and F0115:5321-5324 select G624
+ * for the side Couatl. Move a copy half a percent toward the eye
+ * along each projection ray. Both copies have the same silhouette.
+ * The hidden original must not pull focus through the nearer copy. */
+static int check_hidden_couatl_focus(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_DrawPacket *scene, const CSB_V22_GLActorDraw *subject,
+    const float projection[16], uint8_t *first, uint8_t *second, size_t pixels)
+{
+    CSB_V22_GLActorDraw pair[2] = {*subject, *subject};
+    CSB_V22_ActorPacket *front;
+    float eye[3];
+    if (subject->packet->vertex_count > CSB_V22_ACTOR_PACKET_MAX_VERTICES ||
+        !csb_v22_projection_eye(projection, eye)) return 0;
+    front = malloc(sizeof(*front));
+    if (!front) return 0;
+    *front = *subject->packet;
+    for (int i = 0; i < front->vertex_count; ++i) {
+        float *v = front->vertices + i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+        for (int c = 0; c < 3; ++c) v[c] = eye[c] + 0.995f * (v[c] - eye[c]);
+    }
+    pair[0].actor_key = 2;
+    pair[0].packet = front;
+    pair[0].dof_subject = pair[1].dof_subject = 0;
+    int ok = csb_v22_gl_renderer_set_depth_of_field(renderer, 0.65f) &&
+        csb_v22_gl_renderer_draw_with_actors(renderer, scene, pair, 2,
+            projection, first, pixels, WIDTH * 4);
+    pair[1].dof_subject = 1;
+    ok = ok && csb_v22_gl_renderer_draw_with_actors(renderer, scene, pair, 2,
+            projection, second, pixels, WIDTH * 4) && !memcmp(first, second, pixels);
+    free(front);
+    if (!ok) fputs("CSB hidden Couatl affected focus\n", stderr);
+    return ok;
+}
+
+/* ReDMCSB DUNVIEW.C G0219:1640 and F0115:5321-5324 select G624.
+ * Move a copy in front of the stationary side view at nearly the same
+ * depth. Zero history weight leaves velocity active but isolates the
+ * display gather. Vary only the stationary copy's emission between
+ * trials and compare its influence with and without motion blur. */
+static int check_couatl_motion(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_DrawPacket *scene, const CSB_V22_GLActorDraw *subject,
+    const float projection[16], uint8_t *first, uint8_t *second, size_t bytes)
+{
+    CSB_V22_GLActorDraw pair[2] = {*subject, *subject};
+    float eye[3];
+    if (subject->packet->vertex_count > CSB_V22_ACTOR_PACKET_MAX_VERTICES ||
+        !csb_v22_projection_eye(projection, eye)) return 0;
+    CSB_V22_ActorPacket *front = malloc(sizeof(*front));
+    uint8_t *plain = malloc(bytes), *lit = malloc(bytes);
+    int ok = front && plain && lit &&
+        csb_v22_gl_renderer_set_temporal_aa(renderer, 1) &&
+        csb_v22_gl_renderer_set_temporal_weight(renderer, 0.0f) &&
+        csb_v22_gl_renderer_set_bloom(renderer, 0.0f) &&
+        csb_v22_gl_renderer_set_depth_of_field(renderer, 0.0f);
+    pair[0].actor_key = 2;
+    pair[0].packet = front;
+    pair[1].emissive_bands = 15u;
+    for (int scaled = 0; ok && scaled < 2; ++scaled) {
+        size_t visible = 0, blurred = 0, leaks = 0;
+        float scale = scaled ? 0.70f : 1.0f;
+        uint8_t *frames[] = {plain, lit, first, second};
+        ok = csb_v22_gl_renderer_set_scene_scale(renderer, scale);
+        for (int trial = 0; ok && trial < 4; ++trial) {
+            *front = *subject->packet;
+            for (int i = 0; i < front->vertex_count; ++i) {
+                float *v = front->vertices + i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+                for (int c = 0; c < 3; ++c) v[c] = eye[c] + 0.995f * (v[c] - eye[c]);
+                v[0] -= 0.09375f;
+            }
+            pair[1].emissive_strength = (trial & 1) ? 4.0f : 0.0f;
+            ok = csb_v22_gl_renderer_reset_temporal_aa(renderer) &&
+                 csb_v22_gl_renderer_set_motion_blur(renderer, trial >= 2 ? 1.0f : 0.0f) &&
+                 csb_v22_gl_renderer_draw_with_actors(renderer, scene, pair, 2,
+                     projection, frames[trial], bytes, WIDTH * 4);
+            for (int i = 0; i < front->vertex_count; ++i)
+                front->vertices[i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS] += 0.125f;
+            ok = ok && csb_v22_gl_renderer_draw_with_actors(renderer, scene, pair, 2,
+                projection, frames[trial], bytes, WIDTH * 4);
+        }
+        if (ok) for (size_t p = 0; p < bytes; p += 4) {
+            blurred += memcmp(plain+p, first+p, 3) != 0;
+            if (memcmp(plain+p, lit+p, 3)) {
+                ++visible;
+                continue;
+            }
+            /* The unblurred SDR control can hide sub-code differences
+             * in linear color. Allow one step after tone mapping. */
+            for (int c = 0; c < 3; ++c)
+                if (abs(first[p+c] - second[p+c]) > 1) { ++leaks; break; }
+        }
+        printf("CSB G624 motion at %.2f: exposed=%zu blurred=%zu leaks=%zu\n",
+               scale, visible, blurred, leaks);
+        ok = ok && visible > 100 && blurred > 100 && !leaks;
+    }
+    free(plain);
+    free(lit);
+    free(front);
+    return ok && csb_v22_gl_renderer_set_motion_blur(renderer, 0.0f) &&
+           csb_v22_gl_renderer_set_bloom(renderer, 0.04f) &&
+           csb_v22_gl_renderer_set_temporal_weight(renderer, 0.85f);
+}
+
+/* G624 uses the same side silhouette as the hidden focus check above.
+ * Move the nearer copy to the right by a tile. Only its emission changes
+ * between trials. Its old shading must not follow the newly exposed copy
+ * on the left, even inside the depth tolerance. */
+static int check_temporal_reveal(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_DrawPacket *scene, const CSB_V22_GLActorDraw *subject,
+    const float projection[16], uint8_t *first, uint8_t *second, size_t bytes)
+{
+    CSB_V22_GLActorDraw pair[2] = {*subject, *subject};
+    float eye[3];
+    if (subject->packet->vertex_count > CSB_V22_ACTOR_PACKET_MAX_VERTICES ||
+        !csb_v22_projection_eye(projection, eye)) return 0;
+    CSB_V22_ActorPacket *front = malloc(sizeof(*front));
+    uint8_t *covered = malloc(bytes);
+    int ok = front && covered &&
+        csb_v22_gl_renderer_set_temporal_aa(renderer, 1) &&
+        csb_v22_gl_renderer_set_depth_of_field(renderer, 0.0f);
+    pair[0].actor_key = 2;
+    pair[0].packet = front;
+    pair[0].emissive_bands = 15u;
+    for (int scaled = 0; ok && scaled < 2; ++scaled) {
+        size_t visible = 0, leaked = 0, moved = 0;
+        float scale = scaled ? 0.70f : 1.0f;
+        ok = csb_v22_gl_renderer_set_scene_scale(renderer, scale);
+        for (int lit = 0; ok && lit < 2; ++lit) {
+            *front = *subject->packet;
+            for (int i = 0; i < front->vertex_count; ++i) {
+                float *v = front->vertices + i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+                for (int c = 0; c < 3; ++c) v[c] = eye[c] + 0.995f * (v[c] - eye[c]);
+            }
+            pair[0].emissive_strength = lit ? 4.0f : 0.0f;
+            ok = csb_v22_gl_renderer_reset_temporal_aa(renderer) &&
+                 csb_v22_gl_renderer_draw_with_actors(renderer, scene, pair, 2,
+                     projection, lit ? second : covered, bytes, WIDTH * 4);
+            if (ok && lit) for (size_t p = 0; p < bytes; p += 4)
+                if ((p/4) % WIDTH < WIDTH/2)
+                    visible += memcmp(covered+p, second+p, 3) != 0;
+            for (int i = 0; i < front->vertex_count; ++i)
+                front->vertices[i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS] += 1.0f;
+            ok = ok && csb_v22_gl_renderer_draw_with_actors(renderer, scene, pair, 2,
+                projection, lit ? second : first, bytes, WIDTH * 4);
+        }
+        if (ok) for (size_t p = 0; p < bytes; p += 4) {
+            int diff = memcmp(first+p, second+p, 3) != 0;
+            if ((p/4) % WIDTH < WIDTH/2) leaked += diff;
+            else moved += diff;
+        }
+        printf("CSB G624 reveal at %.2f: covered=%zu moved=%zu leaked=%zu\n",
+               scale, visible, moved, leaked);
+        ok = ok && visible > 100 && moved > 100 && !leaked;
+        for (size_t p = 3; ok && p < bytes; p += 4)
+            ok = first[p] == 255 && second[p] == 255;
+    }
+    /* The shared HDR compositor must receive opaque pixels too. */
+    if (ok) {
+        float *linear = malloc(bytes * sizeof(*linear));
+        ok = linear && csb_v22_gl_renderer_set_hdr_output(renderer, 4.0f) &&
+             csb_v22_gl_renderer_shared_output(renderer, 1) &&
+             csb_v22_gl_renderer_draw_with_actors(renderer, scene, pair, 2,
+                 projection, NULL, 0, 0) &&
+             csb_v22_gl_renderer_read_hdr(renderer, linear, bytes);
+        for (size_t p = 3; ok && p < bytes; p += 4) ok = linear[p] == 1.0f;
+        free(linear);
+    }
+    free(covered);
+    free(front);
+    return ok;
+}
+
+/* Pan the G624 scene one output pixel per frame. Offsetting clip x by
+ * a multiple of clip w gives a known translation at every depth. Ignore
+ * the newly exposed borders and measure a full eight-frame jitter cycle. */
+static int check_temporal_pan(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_DrawPacket *scene, const CSB_V22_GLActorDraw *actor,
+    const float projection[16], uint8_t *previous, uint8_t *current, size_t bytes)
+{
+    if (!csb_v22_gl_renderer_set_depth_of_field(renderer, 0.0f) ||
+        !csb_v22_gl_renderer_set_temporal_aa(renderer, 1)) return 0;
+    for (int scaled = 0; scaled < 2; ++scaled) {
+        uint64_t aligned = 0, unaligned = 0;
+        float scale = scaled ? 0.70f : 1.0f;
+        if (!csb_v22_gl_renderer_set_scene_scale(renderer, scale) ||
+            !csb_v22_gl_renderer_reset_temporal_aa(renderer)) return 0;
+        for (int frame = -8; frame < 8; ++frame) {
+            float pan[16];
+            memcpy(pan, projection, sizeof(pan));
+            for (int k = 0; k < 16; k += 4)
+                pan[k] += (2.0f * frame / WIDTH) * projection[k+3];
+            if (!csb_v22_gl_renderer_draw_with_actors(renderer, scene, actor, 1,
+                    pan, current, bytes, WIDTH * 4)) return 0;
+            if (frame >= 0) {
+                for (int y = 16; y < HEIGHT-16; ++y) for (int x = 16; x < WIDTH-16; ++x) {
+                    int p = (y*WIDTH+x)*4;
+                    for (int c = 0; c < 3; ++c) {
+                        aligned += abs(current[p+c]-previous[p+c-4]);
+                        unaligned += abs(current[p+c]-previous[p+c]);
+                    }
+                }
+            }
+            uint8_t *tmp = previous;
+            previous = current;
+            current = tmp;
+        }
+        double samples = 8.0 * (WIDTH-32) * (HEIGHT-32) * 3;
+        printf("CSB G624 temporal pan at %.2f: aligned=%.4f unaligned=%.4f\n",
+               scale, aligned/samples, unaligned/samples);
+        /* Matching the known pan should remove at least a third of the
+         * inter-frame difference while preserving a visible moving image. */
+        if (unaligned < samples || 3 * aligned >= 2 * unaligned) return 0;
+    }
     return 1;
 }
 
@@ -1511,7 +2086,7 @@ int main(int argc, char **argv)
                         strcmp(argv[4], "--bench-palette") == 0;
     int ok = 0, skipped = 0;
     if (argc < 4 || argc > 13) {
-        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-crowded | --bench-ghost | --bench-skeleton | --all-floor | --bench-temporal | --bench-motion | --bench-bridge | --bench-palette | --bench-readback | --bench-live-4k | --bench-live-32-9 | --bench-4k | --bench-32-9 | --bench-4k-shared | --bench-32-9-shared | --check-live-scale]\n",
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-crowded | --bench-ghost | --bench-skeleton | --all-floor | --bench-temporal | --bench-motion | --bench-bridge | --bench-palette | --bench-readback | --bench-live-4k | --bench-live-32-9 | --bench-4k | --bench-32-9 | --bench-4k-shared | --bench-32-9-shared | --bench-motion-4k-shared | --bench-motion-32-9-shared | --check-live-scale]\n",
               stderr);
         return 2;
     }
@@ -1729,6 +2304,21 @@ int main(int argc, char **argv)
                                wide ? 7680 : 3840, 2160);
         goto cleanup;
     }
+    if (argc == 5 && (!strcmp(argv[4], "--bench-motion-4k-shared") ||
+                      !strcmp(argv[4], "--bench-motion-32-9-shared"))) {
+        int wide = !strcmp(argv[4], "--bench-motion-32-9-shared");
+        CSB_V22_GLActorDraw subject = {0};
+        if (!csb_v22_fmtowns_couatl_aspect_build(graphics, graphics_size,
+                palette, CSB_V22_F31_COUATL_SIDE, active_rgba[0], sizeof(active_rgba[0]),
+                &subject.width, &subject.height)) goto cleanup;
+        subject.rgba = active_rgba[0];
+        subject.rgba_size = (size_t)subject.width * subject.height * 4u;
+        if (!csb_v22_mummy_mesh_build(subject.rgba, subject.rgba_size,
+                subject.width, subject.height, mummy_mesh)) goto cleanup;
+        ok = bench_motion_extent(&packet, material, environment, wide ? 7680 : 3840,
+                                 mummy_mesh, subject, group_packets);
+        goto cleanup;
+    }
     if (argc == 5 && (!strcmp(argv[4], "--bench-4k") ||
                       !strcmp(argv[4], "--bench-32-9") ||
                       !strcmp(argv[4], "--bench-4k-shared") ||
@@ -1870,11 +2460,7 @@ int main(int argc, char **argv)
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   second, pixels, WIDTH * 4) ||
         memcmp(first, second, pixels) != 0 ||
-        !write_capture(argc >= 5 && !bench && !bench_actors &&
-                           !bench_crowded && !bench_ghost &&
-                           !bench_skeleton && !bench_couatl && !all_floor &&
-                       !bench_temporal && !bench_motion && !bench_rock &&
-                       !bench_bridge && !bench_palette
+        !write_capture(argc >= 5 && strncmp(argv[4], "--", 2) != 0
                            ? argv[4] : NULL, first))
         goto cleanup;
     {
@@ -2574,7 +3160,15 @@ int main(int argc, char **argv)
                             &couatl_draw, 1, view_projection, actor_second, pixels,
                             WIDTH * 4) && memcmp(actor_first, actor_second, pixels) == 0;
                 }
+                if (drawn) drawn = check_hidden_couatl_focus(&fresh, &packet,
+                    &couatl_draw, view_projection, actor_first, actor_second, pixels);
                 couatl_draw.dof_subject = 0;
+                if (drawn) drawn = check_temporal_pan(&fresh, &packet,
+                    &couatl_draw, view_projection, actor_first, actor_second, pixels);
+                if (drawn) drawn = check_couatl_motion(&fresh, &packet,
+                    &couatl_draw, view_projection, actor_first, actor_second, pixels);
+                if (drawn) drawn = check_temporal_reveal(&fresh, &packet,
+                    &couatl_draw, view_projection, actor_first, actor_second, pixels);
             }
             csb_v22_gl_renderer_destroy(&fresh);
             if (!drawn) actor_ok = 0;
@@ -4924,7 +5518,11 @@ int main(int argc, char **argv)
             if (runtime->active_group_state[slot].valid &&
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) golem = &runtime->active_group_state[slot];
-        if (!golem || golem->aspect[0] & 0x80u) goto cleanup;
+        if (!golem || golem->aspect[0] & 0x80u ||
+            !check_golem_projection(graphics, graphics_size, 0) ||
+            !check_golem_projection(graphics, graphics_size, 1) ||
+            !check_golem_projection(graphics, graphics_size, 2) ||
+            !check_golem_projection(graphics, graphics_size, 3)) goto cleanup;
         old_directions = golem->directions;
         golem->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         record[4] = 9u; /* Source creature #09 on original C07 group. */
@@ -4952,7 +5550,8 @@ int main(int argc, char **argv)
             }
             goto cleanup;
         }
-        if (getenv("FIRESTAFF_CSB_V22_GOLEM_BUNDLED_CAPTURE")) {
+        if (getenv("FIRESTAFF_CSB_V22_GOLEM_BUNDLED_CAPTURE") ||
+            getenv("FIRESTAFF_CSB_V22_GOLEM_4K_CAPTURE")) {
             CSB_V22_GLViewport bundle = {0};
             SDL_unsetenv_unsafe("FIRESTAFF_CSB_HDRI");
             SDL_unsetenv_unsafe("FIRESTAFF_CSB_PBR_DIR");
@@ -4964,6 +5563,9 @@ int main(int argc, char **argv)
                     initial_palette, view_projection, saved, pixels,
                     WIDTH * 4, &viewport_quads);
             csb_v22_gl_viewport_close(&bundle);
+            if (drawn && getenv("FIRESTAFF_CSB_V22_GOLEM_4K_CAPTURE"))
+                drawn = capture_4k(getenv("FIRESTAFF_CSB_V22_GOLEM_4K_CAPTURE"),
+                    profile, runtime, initial_palette);
             SDL_setenv_unsafe("FIRESTAFF_CSB_HDRI", "", 1);
             SDL_setenv_unsafe("FIRESTAFF_CSB_PBR_DIR", "", 1);
             golem->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
@@ -4995,8 +5597,17 @@ int main(int argc, char **argv)
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
+        if (!write_capture(getenv("FIRESTAFF_CSB_V22_GOLEM_SIDE_CAPTURE"), saved))
+            goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             golem_side_changed += memcmp(saved + i, first + i, 3u) != 0;
+        golem->directions = (old_directions & ~3u) | ((runtime->party_dir + 1) & 3);
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, saved, pixels, WIDTH * 4,
+                &viewport_quads) || memcmp(first, saved, pixels) == 0 ||
+            !write_capture(getenv("FIRESTAFF_CSB_V22_GOLEM_PROFILE_CAPTURE"), saved))
+            goto cleanup;
         golem->directions = (old_directions & ~3u) | (runtime->party_dir & 3);
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -5012,6 +5623,8 @@ int main(int argc, char **argv)
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             golem_attack_changed += memcmp(saved + i, first + i, 3u) != 0;
+        if (!write_capture(getenv("FIRESTAFF_CSB_V22_GOLEM_ATTACK_CAPTURE"), saved))
+            goto cleanup;
         golem->aspect[0] &= 0x7fu;
         golem->directions = old_directions;
         record[4] = 7u;
@@ -6126,6 +6739,12 @@ int main(int argc, char **argv)
             if (pose == 0 && !write_capture(
                     getenv("FIRESTAFF_CSB_V22_GIGGLER_CAPTURE"), first))
                 goto cleanup;
+            if (pose == 1 && !write_capture(
+                    getenv("FIRESTAFF_CSB_V22_GIGGLER_SIDE_CAPTURE"), first))
+                goto cleanup;
+            if (pose == 2 && !write_capture(
+                    getenv("FIRESTAFF_CSB_V22_GIGGLER_REAR_CAPTURE"), first))
+                goto cleanup;
             for (i = 0; i < pixels; i += 4u)
                 changed[pose] += memcmp(first + i, second + i, 3u) != 0;
         }
@@ -6299,8 +6918,20 @@ int main(int argc, char **argv)
         for (i = 0; i < pixels; i += 4)
             camera_reprojection_changed +=
                 memcmp(saved + i, second + i, 3u) != 0;
+        /* Reset after a single depth swap. Replaying the same camera
+         * movement must give identical history blending with the two
+         * depth attachments now exchanging roles. Keep the zero-weight
+         * control in saved for the motion blur test below. */
         if (camera_reprojection_changed < 100u ||
-            !csb_v22_gl_renderer_set_temporal_weight(&renderer, 0.0f) ||
+            !csb_v22_gl_renderer_reset_temporal_aa(&renderer) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                      first, pixels, WIDTH * 4) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet,
+                                      moved_view_projection,
+                                      first, pixels, WIDTH * 4) ||
+            memcmp(first, second, pixels) != 0) goto cleanup;
+        puts("CSB temporal depth: camera replay on alternate attachments exact");
+        if (!csb_v22_gl_renderer_set_temporal_weight(&renderer, 0.0f) ||
             !csb_v22_gl_renderer_set_motion_blur(&renderer, 1.0f) ||
             !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                       first, pixels, WIDTH * 4) ||
@@ -9676,7 +10307,8 @@ int main(int argc, char **argv)
                     if ((graphics[fixed] == 546 || graphics[fixed] == 536 ||
                          graphics[fixed] == 549 || graphics[fixed] == 541 ||
                          graphics[fixed] == 529 || graphics[fixed] == 531 ||
-                         graphics[fixed] == 564 || graphics[fixed] == 520) &&
+                         graphics[fixed] == 564 || graphics[fixed] == 520 ||
+                         graphics[fixed] == 550) &&
                         !check_floor_distance(&viewport, profile, runtime, initial_palette,
                             view_projection, second, first, saved, group, next, graphics[fixed])) goto cleanup;
                     printf("CSB Modern fixed flying weapon %d: visible=%zu\n",
@@ -10374,13 +11006,19 @@ int main(int argc, char **argv)
                 if (type == 5 && subtype == 24) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                             type, subtype) != 543 || changed < 20u ||
+                        !check_fixed_item_projection(graphics, graphics_size, 543, actor_packet) ||
+                        !check_floor_distance(&viewport, profile, runtime, initial_palette,
+                            view_projection, first, second, saved, group_record, old_next,
+                            543) ||
                         !write_capture(getenv("FIRESTAFF_CSB_V22_STONE_CLUB_CAPTURE"),
                                        second)) goto cleanup;
                     printf("CSB V2.2 F31 stone club viewport: changed=%zu\n", changed);
                 }
                 if (type == 5 && subtype == 23) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
-                            type, subtype) != 542 || changed < 20u) goto cleanup;
+                            type, subtype) != 542 || changed < 20u ||
+                        !check_fixed_item_projection(graphics, graphics_size, 542, actor_packet))
+                        goto cleanup;
                     if (!check_floor_distance(&viewport, profile, runtime, initial_palette,
                             view_projection, first, second, saved, group_record, old_next,
                             542)) goto cleanup;
@@ -10444,7 +11082,11 @@ int main(int argc, char **argv)
                 }
                 if (type == 5 && subtype == 32) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
-                            type, subtype) != 548 || changed < 5u) goto cleanup;
+                            type, subtype) != 548 || changed < 5u ||
+                        !check_fixed_item_projection(graphics, graphics_size, 481, actor_packet) ||
+                        !check_floor_distance(&viewport, profile, runtime, initial_palette,
+                            view_projection, first, second, saved, group_record, old_next,
+                            548)) goto cleanup;
                     printf("CSB V2.2 F31 throwing star viewport: changed=%zu\n", changed);
                 }
                 if (type == 5 && subtype == 31) {
@@ -10463,12 +11105,19 @@ int main(int argc, char **argv)
                 }
                 if (type == 5 && subtype == 40) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
-                            type, subtype) != 550 || changed < 20u) goto cleanup;
+                            type, subtype) != 550 || changed < 20u ||
+                        !check_fixed_item_projection(graphics, graphics_size, 550, actor_packet))
+                        goto cleanup;
+                    if (!check_floor_distance(&viewport, profile, runtime, initial_palette,
+                            view_projection, first, second, saved, group_record, old_next,
+                            550)) goto cleanup;
                     printf("CSB V2.2 F31 Serpent Staff viewport: changed=%zu\n", changed);
                 }
                 if (type == 5 && subtype == 42) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
-                            type, subtype) != 529 || changed < 20u) goto cleanup;
+                            type, subtype) != 529 || changed < 20u ||
+                        !check_fixed_item_projection(graphics, graphics_size, 529, actor_packet))
+                        goto cleanup;
                     if (!check_floor_distance(&viewport, profile, runtime, initial_palette,
                             view_projection, first, second, saved, group_record, old_next,
                             529)) goto cleanup;
@@ -10476,7 +11125,9 @@ int main(int argc, char **argv)
                 }
                 if (type == 5 && subtype == 41) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
-                            type, subtype) != 531 || changed < 20u) goto cleanup;
+                            type, subtype) != 531 || changed < 20u ||
+                        !check_fixed_item_projection(graphics, graphics_size, 531, actor_packet))
+                        goto cleanup;
                     if (!check_floor_distance(&viewport, profile, runtime, initial_palette,
                             view_projection, first, second, saved, group_record, old_next,
                             531)) goto cleanup;
@@ -10484,7 +11135,9 @@ int main(int argc, char **argv)
                 }
                 if (type == 5 && subtype == 43) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
-                            type, subtype) != 564 || changed < 20u) goto cleanup;
+                            type, subtype) != 564 || changed < 20u ||
+                        !check_fixed_item_projection(graphics, graphics_size, 564, actor_packet))
+                        goto cleanup;
                     if (!check_floor_distance(&viewport, profile, runtime, initial_palette,
                             view_projection, first, second, saved, group_record, old_next,
                             564)) goto cleanup;
@@ -10605,7 +11258,9 @@ int main(int argc, char **argv)
                 }
                 if (type == 10 && (subtype == 47 || subtype == 51)) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
-                            type, subtype) != 573 || changed < 20u) goto cleanup;
+                            type, subtype) != 573 || changed < 20u ||
+                        !check_fixed_item_projection(graphics, graphics_size, 573, actor_packet))
+                        goto cleanup;
                     if (!check_floor_distance(&viewport, profile, runtime, initial_palette,
                             view_projection, first, second, saved, group_record, old_next,
                             573)) goto cleanup;
@@ -10613,7 +11268,9 @@ int main(int argc, char **argv)
                 }
                 if (type == 5 && subtype == 16) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
-                            type, subtype) != 541 || changed < 20u) goto cleanup;
+                            type, subtype) != 541 || changed < 20u ||
+                        !check_fixed_item_projection(graphics, graphics_size, 541, actor_packet))
+                        goto cleanup;
                     if (!check_floor_distance(&viewport, profile, runtime, initial_palette,
                             view_projection, first, second, saved, group_record, old_next,
                             541)) goto cleanup;

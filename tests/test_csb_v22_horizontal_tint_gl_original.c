@@ -21,12 +21,22 @@ static const char fragment[] =
 #include "../src/csb_gpu/csb_v22_horizontal_tint_glsl.inc"
 #include "../src/csb_gpu/csb_v22_horizontal_relief_glsl.inc"
 #include "../src/csb_gpu/csb_v22_horizontal_map_glsl.inc"
+#include "../src/csb_gpu/csb_v22_stone_grain_glsl.inc"
     "void main(){if(filtered==9){float w=horizontal_source_weight("
     "gl_FragCoord.xy/16.0*extent,extent);color=vec4(vec3(w),1);return;}"
+    "if(filtered==12){vec2 p=mix(floor_rect.xy,floor_rect.zw,gl_FragCoord.xy/extent);"
+    "color=source_spline_tint(atlas,p,floor_rect,true);return;}"
     "if(filtered==8){vec2 p=mix(floor_rect.xy,floor_rect.zw,gl_FragCoord.xy/extent);"
     "color=source_cubic_tint(atlas,p,floor_rect);return;}"
+    "if(filtered==11){vec2 q=gl_FragCoord.xy/16.0;"
+    "vec2 gx=vec2(0.6,0.8)*q.x,gy=vec2(-0.8,0.6)*q.y;"
+    "floor_grain_filter(gx,gy);color=vec4(gx,gy);return;}"
+    "if(filtered==10){vec2 q=gl_FragCoord.xy/8.0-1.0;"
+    "vec2 slope=wall_grain_slope(wall_grain*q*inversesqrt(5.0));"
+    "color=vec4(fract(wall_grain*q),slope*0.5+0.5);return;}"
     "if(filtered==7){vec3 p=vec3(gl_FragCoord.x*0.25-2.0,0,"
-    "gl_FragCoord.y*0.25-2.0);color=vec4(fract(horizontal_map_uv(p,map_pose)),0,1);return;}"
+    "gl_FragCoord.y*0.25-2.0);vec2 m=horizontal_map_uv(p,map_pose);"
+    "color=vec4(fract(floor_grain*m),fract(ceiling_grain*m));return;}"
     "if(filtered>=5){vec2 p=mix(floor_rect.xy,floor_rect.zw,gl_FragCoord.xy/extent);"
     "float v=(filtered==5?horizontal_filtered_tint(atlas,p,floor_rect,1.0):"
     "horizontal_floor_tint(atlas,p,floor_rect)).r;color=vec4(vec3(v),1);return;}"
@@ -195,13 +205,47 @@ int main(int argc,char **argv)
             float dx=dir==0?qx:dir==1?-qz:dir==2?-qx:qz;
             float dy=dir==0?qz:dir==1?qx:dir==2?-qz:-qx;
             float u=(mx+dx)*0.25f,v=(my+dy)*0.25f;
-            int a=(int)floorf((u-floorf(u))*255.0f+0.5f);
-            int b=(int)floorf((v-floorf(v))*255.0f+0.5f);
+            float fu=2*u-v,fv=u+2*v;
+            int a=(int)floorf((fu-floorf(fu))*255.0f+0.5f);
+            int b=(int)floorf((fv-floorf(fv))*255.0f+0.5f);
+            float cu=3*u-v,cv=u+3*v;
+            int c=(int)floorf((cu-floorf(cu))*255.0f+0.5f);
+            int d=(int)floorf((cv-floorf(cv))*255.0f+0.5f);
             size_t i=(size_t)(y*16+x)*4u;
             if (abs((int)result_pixels[i]-a)>1 ||
-                abs((int)result_pixels[i+1]-b)>1) goto done;
+                abs((int)result_pixels[i+1]-b)>1 ||
+                abs((int)result_pixels[i+2]-c)>1 ||
+                abs((int)result_pixels[i+3]-d)>1) goto done;
         }
     }
+    /* Sample two adjacent wall tiles. A slope transformed into the grain
+     * frame must keep its original length and direction on the wall. */
+    glUniform1i(glGetUniformLocation(program,"filtered"),10);
+    glDrawArrays(GL_TRIANGLES,0,3);
+    glReadPixels(0,0,16,16,GL_RGBA,GL_UNSIGNED_BYTE,result_pixels);
+    if (glGetError()!=GL_NO_ERROR) goto done;
+    for (int y=0;y<16;++y) for (int x=0;x<16;++x) {
+        float u=(x+0.5f)/8.0f-1,v=(y+0.5f)/8.0f-1;
+        float a=u+2*v,b=v-2*u;
+        float expected[4]={a-floorf(a),b-floorf(b),u*0.5f+0.5f,v*0.5f+0.5f};
+        for (int k=0;k<4;++k)
+            if (fabsf(result_pixels[(y*16+x)*4+k]-255*expected[k])>1.0f)
+                goto done;
+    }
+    /* The wider footprint may come from either rotated derivative.
+     * Sampling both axes at that width must remove the off-axis terms. */
+    glUniform1i(glGetUniformLocation(program,"filtered"),11);
+    glDrawArrays(GL_TRIANGLES,0,3);
+    glReadPixels(0,0,16,16,GL_RGBA,GL_UNSIGNED_BYTE,result_pixels);
+    if (glGetError()!=GL_NO_ERROR) goto done;
+    for (int y=0;y<16;++y) for (int x=0;x<16;++x) {
+        size_t i=(size_t)(y*16+x)*4u;
+        float width=((x>y?x:y)+0.5f)/16.0f;
+        if (fabsf(result_pixels[i]-width*255.0f)>1.0f ||
+            fabsf(result_pixels[i+3]-width*255.0f)>1.0f ||
+            result_pixels[i+1] || result_pixels[i+2]) goto done;
+    }
+    puts("F31 stone grain: floor and ceiling poses, floor filter and wall slopes passed");
     glUniform1i(glGetUniformLocation(program,"filtered"),0);
     /* The original aperture stays unchanged at every aspect ratio.
      * Outside it, the projected tint fades continuously to map material. */
@@ -344,6 +388,51 @@ int main(int argc,char **argv)
             fprintf(stderr,"Four-fetch floor filter error: %d\n",max_delta);
             goto done;
         }
+    }
+    /* Compare the production four-fetch stipple filter to a direct
+     * average of adjacent source pairs, interpolated with quadratic
+     * B-spline weights. Include fractional phases and all four edges. */
+    for (int wall=0;wall<=1;++wall) {
+        int item=wall?97:78;
+        int w=wall?160:CSB_V22_F31_HORIZONTAL_WIDTH;
+        int h=wall?111:CSB_V22_F31_FLOOR_HEIGHT;
+        int left=wall?1:CSB_V22_F31_FLOOR_X;
+        int bottom=wall?100:CSB_V22_F31_HORIZONTAL_Y;
+        if (!csb_v1_fmtowns_graphics_decode_item(graphics,(size_t)length,
+                (uint16_t)item,indexed,sizeof(indexed),&receipt) ||
+            receipt.width!=w || receipt.height!=h) goto done;
+        for (int y=0;y<h;++y) for (int x=0;x<w;++x)
+            atlas[(bottom+y)*CSB_V22_F31_ATLAS_WIDTH+left+x]=
+                (uint8_t)(indexed[(h-1-y)*w+x]*17);
+        glTexSubImage2D(GL_TEXTURE_2D,0,0,0,CSB_V22_F31_ATLAS_WIDTH,
+                        CSB_V22_F31_ATLAS_HEIGHT,GL_RED,GL_UNSIGNED_BYTE,atlas);
+        glUniform4f(glGetUniformLocation(program,"floor_rect"),
+            (left+.5f)/aw,(bottom+.5f)/ah,(left+w-.5f)/aw,(bottom+h-.5f)/ah);
+        glUniform1i(glGetUniformLocation(program,"filtered"),12);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(0,0,768,216,GL_RGBA,GL_UNSIGNED_BYTE,result_pixels);
+        if (glGetError()!=GL_NO_ERROR) goto done;
+        int peak=0;
+        for (int y=0;y<216;++y) for (int x=0;x<768;++x) {
+            float tx=(x+.5f)*(w-1)/768.0f,ty=(y+.5f)*(h-1)/216.0f;
+            int bx=(int)tx,by=(int)ty;
+            float u=tx-bx,v=ty-by,sum=0;
+            float wx[3]={0.5f*(1-u)*(1-u),0.5f+u*(1-u),0.5f*u*u};
+            float wy[3]={0.5f*(1-v)*(1-v),0.5f+v*(1-v),0.5f*v*v};
+            for (int j=0;j<3;++j) for (int i=0;i<3;++i)
+                for (int b=0;b<2;++b) for (int a=0;a<2;++a) {
+                    int sx=bx+i+a-1,sy=by+j+b-1;
+                    if (sx<0) sx=0;
+                    if (sx>=w) sx=w-1;
+                    if (sy<0) sy=0;
+                    if (sy>=h) sy=h-1;
+                    sum+=indexed[(h-1-sy)*w+sx]*17*wx[i]*wy[j]*0.25f;
+                }
+            int error=abs((int)result_pixels[(y*768+x)*4]-(int)lroundf(sum));
+            if (error>peak) peak=error;
+        }
+        printf("G%03d stipple filter max error %d/255\n",item,peak);
+        if (peak>2) goto done;
     }
     /* A high-contrast inset rectangle exposes edge errors that the
      * relatively smooth source raster can conceal. */

@@ -740,8 +740,8 @@ int csb_v22_throwing_star_textures(const uint8_t palette[16][3], uint8_t *color,
                                     uint8_t *detail, size_t capacity)
 {
     /* The F31E/J bevel changes from index 15 in G548 to 13 in G480/481.
-     * Reserve band 3 so both poses can use a single cached texture. */
-    static const int indices[4] = {15, 1, 1, 13};
+     * Both poses share the dark steel and black trailing bevel. */
+    static const int indices[4] = {15, 1, 0, 13};
     static const uint8_t roughness[4] = {58, 122, 151, 58};
     if (!palette || !color || !detail || capacity < CSB_V22_CHEST_TEXTURE_BYTES)
         return 0;
@@ -781,14 +781,15 @@ int csb_v22_throwing_star_flight_transform(float *vertices, int vertex_count,
         float px=v[0], py=v[1], pz=v[2], nx=v[5], ny=v[6], nz=v[7];
         if (v[3] < 0.25f) v[3] += 0.75f; /* G480/481 bevel */
         v[0] = x + dx[direction]*px + dz[direction]*py;
-        v[1] = 0.5f - pz;
+        /* DUNVIEW.C F0115:5741-5777 mirrors G481 for a rightward
+         * throw. Rolling the star upright puts its lower edge on top,
+         * giving that reflection on the half-turn symmetric blades. */
+        v[1] = 0.5f + pz;
         v[2] = z + dz[direction]*px - dx[direction]*py;
         v[5] = dx[direction]*nx + dz[direction]*ny;
-        v[6] = -nz;
+        v[6] = nz;
         v[7] = dz[direction]*nx - dx[direction]*ny;
     }
-    /* The flight basis has determinant -1. Preserve outward faces for culling. */
-    reverse_flight_triangle_winding(vertices, vertex_count);
     return 1;
 }
 
@@ -1058,8 +1059,10 @@ int csb_v22_distant_vorpal_blade_build(float *vertices, size_t capacity, int *ve
 int csb_v22_vorpal_blade_textures(const uint8_t palette[16][3], uint8_t *color,
                                  uint8_t *detail, size_t capacity)
 {
-    static const int indices[8] = {5,3,0,12,0,12,13,2};
-    static const int roughness[8] = {174,196,104,75,135,94,83,121};
+    /* The guard and ridge share index 12. The silver grip wrap has
+     * three shades in F31 G541, including the dark return at (10,8). */
+    static const int indices[8] = {5,3,0,12,0,1,13,2};
+    static const int roughness[8] = {174,196,104,75,135,139,83,121};
     return weapon_wood_palette(palette, color, detail, capacity, indices, roughness);
 }
 
@@ -1105,7 +1108,7 @@ int csb_v22_serpent_staff_textures(const uint8_t palette[16][3], uint8_t *color,
 }
 
 /* ReDMCSB DUNGEON.C G0237:146 maps weapon 42 to aspect 30.
- * DUNVIEW.C G0209:1453 adds 31 to DEFS.H M612:2391 for G529.
+ * DUNVIEW.C G0209:1454 adds 31 to DEFS.H M612:2391 for G529.
  * F31E M564 entry 66 names the Sceptre of Lyf. G0238:305 and
  * F0142:1219-1226 keep the same object aspect in flight. */
 #include "csb_v22_sceptre_mesh.inc"
@@ -1144,7 +1147,7 @@ int csb_v22_sceptre_textures(const uint8_t palette[16][3], uint8_t *color,
 }
 
 /* ReDMCSB DUNGEON.C G0237:145 maps weapon 41 to aspect 32.
- * DUNVIEW.C G0209:1455 adds 33 to DEFS.H M612:2391 for G531.
+ * DUNVIEW.C G0209:1456 adds 33 to DEFS.H M612:2391 for G531.
  * F31E M564 entry 65 names Dragon Spit. G0238:304 and
  * F0142:1219-1226 keep the same object aspect in flight. */
 #include "csb_v22_dragon_spit_mesh.inc"

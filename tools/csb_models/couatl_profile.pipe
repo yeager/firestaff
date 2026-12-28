@@ -1,0 +1,72 @@
+# CSB G623 (s = 0), G624 (s = -1) and G625 (s = 1) on the shared Bob 13-couatl.pipe.
+# Units are original columns, rows down from the top, and depth in rows.
+# The shared spine has four segments per interval between its 17 knots.
+# Each knot moves the section centre and scales its cross section.
+side_guide = [
+    (4.06,2.06,1), (2.182,-1.7,1.07), (0.346,-3.5,0.95),
+    (-0.39963,-2.8472,0.915), (-0.39963,-0.9944,0.83),
+    (-0.0539,0.75842,0.83), (-0.018,0.0056,1), (-0.3,-0.4472,1.01),
+    (0.1,0.4,1.105), (-0.1,1.8,0.8), (-0.4,0.7,0.77),
+    (-0.2,-0.2,0.85), (0.05,-0.8,0.92), (0.15,-1.2,0.825),
+    (0.45,-1.35,0.8), (0.9,-2.5,0.8), (1.35,-2.85,0.805)]
+# On the front view the inside of the two tight bends folds inwards
+# at full thickness. Taper those rings before moving the high arch.
+front_guide = [
+    (3.8,0.7,1.048), (3.15,0.1,1.036), (2.2,-1.0917,0.954),
+    (1.401,0.1848,0.9491), (0.8005,1.3209,0.7176), (0.7979,1.887,0.7069),
+    (2,1.0985,0.8783), (1.3,0.2991,0.8327), (1.2933,0.409,0.8769),
+    (1.4039,-0.3053,0.6274), (-1,-1.7028,0.876), (-0.8,-1.8,0.776),
+    (1,-1,0.898), (2.5,-0.1,0.95), (3.45,-0.2,0.978),
+    (3.95,0,1.108), (4,1.8,0.892)]
+# G625 turns away. The high arch passes between the wing roots.
+# Narrow the inner turns near sections 44 and 56 before bending them.
+rear_guide = [
+    (0.25,-1.45,1), (0.75,1.4,1.1875), (0.76,4.85,1.209),
+    (0.68,3.56,1.1839), (1.7,0.45,0.91175), (1.45,-2.3,0.66625),
+    (-0.1800001,0.2499999,0.965), (-1.261494,0.3790401,0.6990937), (-1.747268,1.704846,0.8975171),
+    (-1.682295,2.762617,0.6368233), (0.4422894,0.9966388,0.8997548), (0.2407028,-0.8417312,0.5917821),
+    (2.580041,0.5125147,0.7801251), (0.7983034,-0.86288,0.829681), (2.026463,0.2987151,0.5459493),
+    (0.5530567,2.210421,0.9138467), (0.25,3.2,0.88275)]
+guide = rear_guide if s>0 else (side_guide if s<0 else front_guide)
+sections = spline(guide,n=4)
+def coil_point(q,c,k) = (c[0]+k[0]+(q[0]-c[0])*k[2],c[1]+k[1]+(q[1]-c[1])*k[2],c[2]+(q[2]-c[2])*k[2])
+
+# Sweep the two wings about their own roots, keeping the spars,
+# coverts and vanes attached. Turn the forked fin about its root
+# and carry it with the first section of the moving coil.
+def disp(o,w,d) = (w[0],w[1],w[2],d-w[0]*o[0]-w[1]*o[1]-w[2]*o[2])
+def hinge(o,u,v,a,b) = (disp(o,u,a),disp(o,v,b))
+near_wing = hinge((77.5,31,1.67),(0.0075,0.14,0.085),(0.036571,0.170281,-0.156734),0,0)
+far_wing = hinge((77.5,31,-1.67),(-0.25,-0.08,0.09),(0.074758,-0.169354,0.145363),0,0)
+tail_fin = hinge((20.7,64,-9.2),(0,0.07,0.535),(0.02,0.05,-0.555),sections[0][0],sections[0][1])
+def shift(q,w) = w[0]*q[0]+w[1]*q[1]+w[2]*q[2]+w[3]
+def feather(q,m) = (q[0]+shift(q,m[0]),q[1]+shift(q,m[1]),q[2])
+
+# G623 banks the wings in opposite directions. The tips reach
+# opposite edges of the frame. The fork follows the tongue as the
+# head turns. Lower the tongue base to keep both branches attached.
+low_wing = hinge((25.41,28.03,10.6),(-0.140851,0.005414,0.107494),
+    (0.187087,-0.017792,-0.345932),-3.959633,-0.967279)
+high_wing = hinge((28.55,28.03,10.6),(-0.183365,-0.207779,0.260539),
+    (-0.168625,-0.214008,0.219921),5.977292,3.847757)
+front_fin = hinge((23.64,66.94,-8.92),(-0.12864,-0.368912,-0.321406),
+    (-0.370291,0.030115,-0.042414),sections[0][0],sections[0][1])
+muzzle = hinge((31.25,37.48,24.09),(0.146663,-0.096222,-0.168919),
+    (0.022058,-0.077396,-0.065211),sections[64][0],sections[64][1])
+def tongue_joint(d) = ((muzzle[0][0],muzzle[0][1],muzzle[0][2]+0.205,muzzle[0][3]-29*0.205),
+    (muzzle[1][0],muzzle[1][1],muzzle[1][2]+0.09,muzzle[1][3]-29*0.09+d))
+
+# The two G625 wings reach the top corners. Hold the tongue against
+# the far side of the muzzle and tilt the fin down to the last row.
+rear_right = hinge((33.73,30.84,-7.62),(-0.077844,-0.097307,0),
+    (0,-0.00408,-0.05956),-0.35,1.3)
+rear_left = hinge((30,31.35,-7.6),(-0.028779,0.163262,0.051766),
+    (0.096705,-0.268948,-0.253475),2.7,0.65)
+rear_fin = hinge((35.9,82.9,11.8),(0.0533,0,0),
+    (0,0.112577,0.013685),sections[0][0],sections[0][1])
+rear_head = hinge((27.86,24.88,-18.61),(-0.21244,0.05,0.3922),
+    (0.0487,-0.36086,-0.1015),sections[64][0],sections[64][1])
+print(sections)
+print([near_wing,far_wing,tail_fin] if s<0 else
+    ([rear_right,rear_left,rear_fin,rear_head] if s>0 else
+    [low_wing,high_wing,front_fin,muzzle,tongue_joint(0.9),tongue_joint(0)]))

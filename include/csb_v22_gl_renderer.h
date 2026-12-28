@@ -21,6 +21,12 @@ typedef struct CSB_V22_GLRenderer {
     void *state;
 } CSB_V22_GLRenderer;
 
+enum {
+    CSB_V22_ROCKPILE_STONE = 1,
+    CSB_V22_GOLEM_STONE = 2,
+    CSB_V22_GOLEM_ATTACK_STONE = 3
+};
+
 typedef struct CSB_V22_GLActorDraw {
     const CSB_V22_ActorPacket *packet;
     const uint8_t *rgba;
@@ -56,7 +62,7 @@ typedef struct CSB_V22_GLActorDraw {
     /* A creature may supply the cinematic focus point. Other Thing classes
      * remain ordinary scene geometry. */
     int dof_subject;
-    /* Optional object-space projection for the CSB Rockpile stone material.
+    /* Optional object-space projection for Rockpile and Stone Golem.
      * The basis reverses the source pose rotation and optional X reflection. */
     int rock_surface;
     float rock_origin[2], rock_basis[3];
@@ -117,6 +123,10 @@ int csb_v22_gl_renderer_load_shared_dungeon(
     CSB_V22_GLRenderer *renderer, const char *maps_directory,
     const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT]);
 void csb_v22_gl_renderer_unload_shared_dungeon(CSB_V22_GLRenderer *renderer);
+/* Returns the loaded texture width, or zero when no shared pack is active.
+ * 4K output requests 2048px maps with a 1024px fallback. Set
+ * FIRESTAFF_CSB_PBR_RESOLUTION to 1024 or 2048 to override the request. */
+int csb_v22_gl_renderer_shared_resolution(const CSB_V22_GLRenderer *renderer);
 
 /* Re-upload a complete source-derived material set after the active dungeon
  * palette changes. Requires the same current context as create/draw. */
@@ -210,6 +220,15 @@ int csb_v22_gl_renderer_reset_temporal_aa(CSB_V22_GLRenderer *renderer);
 int csb_v22_gl_renderer_set_motion_blur(
     CSB_V22_GLRenderer *renderer, float strength);
 
+/* Approximate flame radius for GGX highlights, in dungeon cells.
+ * Zero selects point-source specular lighting. */
+int csb_v22_gl_renderer_set_torch_specular_radius(
+    CSB_V22_GLRenderer *renderer, float radius);
+
+/* Diffuse floor bounce from local flames, in the range 0 to 1. */
+int csb_v22_gl_renderer_set_torch_floor_bounce(
+    CSB_V22_GLRenderer *renderer, float strength);
+
 /* Approximate the finite flame radius for solid wall penumbrae, in
  * dungeon cells. Zero selects hard shadows. Source door masks remain exact. */
 int csb_v22_gl_renderer_set_torch_shadow_radius(
@@ -218,6 +237,14 @@ int csb_v22_gl_renderer_set_torch_shadow_radius(
 /* Enable the actor proxy contribution to torch shadows. */
 int csb_v22_gl_renderer_set_torch_actor_shadows(
     CSB_V22_GLRenderer *renderer, int enabled);
+
+/* Enable actor proxy shadows from the camera-space key light. */
+int csb_v22_gl_renderer_set_key_actor_shadows(
+    CSB_V22_GLRenderer *renderer, int enabled);
+
+/* Strength of the floor contact profile under grounded actors. */
+int csb_v22_gl_renderer_set_actor_contact_strength(
+    CSB_V22_GLRenderer *renderer, float strength);
 
 /* Small-radius screen-space contact occlusion from the shared scene depth.
  * This is a local ambient darkening term, not a light-space shadow map. */

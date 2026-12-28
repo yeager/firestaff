@@ -3,43 +3,71 @@
     "uniform sampler2D current_hdr,motion_map,history_hdr,history_depth;"
     "uniform float history_weight;\n"
 #include "csb_v22_post_glsl.inc"
-    "void main(){vec3 current=texture(current_hdr,uv).rgb;"
+    /* Scaled scene color is linearly filtered for display. At the
+     * temporal grid even a slight subtexel error can import a bright
+     * neighbor before the owner checks. Read the current texel exactly. */
+    "void main(){ivec2 size=textureSize(current_hdr,0);"
+    "ivec2 cell=clamp(ivec2(uv*vec2(size)),ivec2(0),size-1);"
+    "vec4 sample_now=texelFetch(current_hdr,cell,0);"
+    "vec3 current=sample_now.rgb;float owner=round(sample_now.a);"
+    /* Scaled first frames copy scene color without reprojecting. */
+    "if(history_weight<=0.0||owner==0.0){result=vec4(current,owner);return;}"
     "vec4 motion=texture(motion_map,uv);"
     "vec2 old_uv=uv+motion.xy;"
-    "bool valid=history_weight>0.0&&motion.w>0.999&&"
+    "bool valid=motion.w>0.999&&"
     "all(greaterThanEqual(old_uv,vec2(0.0)))&&"
     "all(lessThanEqual(old_uv,vec2(1.0)));"
-    "if(!valid){result=vec4(current,1.0);return;}"
+    "if(!valid){result=vec4(current,owner);return;}"
     /* Reconstruct bilinear history only from depth-compatible texels.
      * Filtering color before testing depth leaks the other surface into
      * silhouettes during subpixel reprojection. */
-    "ivec2 size=textureSize(history_hdr,0);"
     "vec2 position=old_uv*vec2(size)-0.5;"
     "ivec2 base=ivec2(floor(position));vec2 f=fract(position);"
     "float predicted_depth=1.0-motion.z,coverage=0.0;"
-    "vec4 accepted=vec4(0.0);"
+    "vec4 accepted=vec4(0.0),depths;"
     "for(int y=0;y<2;y++)for(int x=0;x<2;x++){"
     "ivec2 p=clamp(base+ivec2(x,y),ivec2(0),size-1);"
-    "float d=texelFetch(history_depth,p,0).r;"
+    "float d=texelFetch(history_depth,p,0).r;depths[y*2+x]=d;"
     "if(abs(d-predicted_depth)<post_history_depth_tolerance("
     "max(d,predicted_depth)))accepted[y*2+x]=1.0;}"
-    /* Most pixels have four compatible history depths. Use the
-     * hardware's linear color filter for that case. At silhouettes,
-     * retain the individual depth-tested color reconstruction. */
+    /* The reprojected depth is at a subpixel position. On a slope
+     * it may disagree with every texel center. Recover full history
+     * only if the local gradient also predicts all four depths. A
+     * bilinear depth match alone could straddle an occluder. */
+    "bool complete=all(equal(accepted,vec4(1.0)));"
+    "if(!complete&&all(greaterThanEqual(base,ivec2(0)))&&all(lessThan(base+1,size))){"
+    "vec2 row=mix(depths.xz,depths.yw,f.x);"
+    "float interpolated=mix(row.x,row.y,f.y);"
+    "if(abs(interpolated-predicted_depth)<post_history_depth_tolerance("
+    "max(interpolated,predicted_depth))){"
+    "ivec2 q=ivec2(f+0.5);"
+    "vec2 slope=post_depth_plane(history_depth,base+q,size,depths[q.y*2+q.x]);"
+    "vec4 plane=predicted_depth-dot(slope,f)+vec4(0.0,slope,slope.x+slope.y);"
+    "complete=true;"
+    "for(int i=0;i<4;i++)if(abs(plane[i]-depths[i])>=post_history_depth_tolerance("
+    "max(plane[i],depths[i])))complete=false;}}"
+    /* Scene alpha is the maximum owner value (1). Only an all-scene
+     * footprint can filter to that value. Actor ranks can interpolate
+     * to a different valid rank, so compare those taps individually. */
     "vec3 prior=vec3(0.0);"
-    "if(all(equal(accepted,vec4(1.0)))){"
-    "prior=texture(history_hdr,old_uv).rgb;coverage=1.0;}"
-    "else{for(int y=0;y<2;y++)for(int x=0;x<2;x++){"
-    "float w=(x==0?1.0-f.x:f.x)*(y==0?1.0-f.y:f.y)*accepted[y*2+x];"
+    "if(complete&&owner==1.0){"
+    "vec4 filtered=texture(history_hdr,old_uv);"
+    "if(filtered.a==1.0){prior=filtered.rgb;coverage=1.0;}}"
+    "if(coverage==0.0){for(int y=0;y<2;y++)for(int x=0;x<2;x++){"
+    "if(!complete&&accepted[y*2+x]==0.0)continue;"
+    "float w=(x==0?1.0-f.x:f.x)*(y==0?1.0-f.y:f.y);"
     "if(w>0.0){ivec2 p=clamp(base+ivec2(x,y),ivec2(0),size-1);"
-    "prior+=texelFetch(history_hdr,p,0).rgb*w;coverage+=w;}}}"
-    "if(coverage<0.01){result=vec4(current,1.0);return;}"
+    "vec4 tap=texelFetch(history_hdr,p,0);"
+    "if(tap.a==owner){prior+=tap.rgb*w;coverage+=w;}}}}"
+    "if(coverage<0.01){result=vec4(current,owner);return;}"
     "prior/=coverage;"
-    "vec2 px=1.0/vec2(textureSize(current_hdr,0));"
+    /* The current neighborhood can include an independently lit
+     * actor or reactive surface. Neither can supply a bound for this
+     * owner's history, even at matching depths. */
     "vec3 lo=current,hi=current;"
     "for(int k=0;k<4;k++){"
-    "vec2 o=k==0?vec2(px.x,0.0):k==1?vec2(-px.x,0.0):"
-    "k==2?vec2(0.0,px.y):vec2(0.0,-px.y);"
-    "vec3 c=texture(current_hdr,uv+o).rgb;lo=min(lo,c);hi=max(hi,c);}"
+    "ivec2 o=k==0?ivec2(1,0):k==1?ivec2(-1,0):k==2?ivec2(0,1):ivec2(0,-1);"
+    "vec4 tap=texelFetch(current_hdr,clamp(cell+o,ivec2(0),size-1),0);"
+    "if(tap.a==owner){lo=min(lo,tap.rgb);hi=max(hi,tap.rgb);}}"
     "prior=clamp(prior,lo,hi);"
-    "result=vec4(mix(current,prior,history_weight*coverage),1.0);}\n"
+    "result=vec4(mix(current,prior,history_weight*coverage),owner);}\n"

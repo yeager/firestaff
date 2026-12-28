@@ -13,7 +13,15 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if defined(CSB_TEST_DUAL_QHD)
+enum { W=5120, H=1440, BYTES=W*H*4 };
+#elif defined(CSB_TEST_UHD)
+enum { W=3840, H=2160, BYTES=W*H*4 };
+#elif defined(CSB_TEST_WIDE_4K)
+enum { W=3840, H=1080, BYTES=W*H*4 };
+#else
 enum { W=768, H=216, BYTES=W*H*4 };
+#endif
 static uint8_t cpu[BYTES], expected[BYTES], gpu[BYTES];
 static uint8_t indices[320*200], hud_rgba[320*200*4];
 
@@ -216,8 +224,8 @@ int main(int argc, char **argv)
         !csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
             projection,gpu,sizeof(gpu),W*4,&shared_quads) ||
         shared_quads!=quads || memcmp(cpu,gpu,sizeof(cpu))) FAIL();
-    printf("F31%s 32:9 wide viewport/SDL: exact %d pixels, quads=%d, lazy capture/reset OK\n",
-           argv[4],W*H,quads);
+    printf("F31%s %dx%d viewport/SDL: exact %d pixels, quads=%d, lazy capture/reset OK\n",
+           argv[4],W,H,W*H,quads);
     result=0;
 done:
     if (compositor) csb_v22_wide_present_reset(compositor);

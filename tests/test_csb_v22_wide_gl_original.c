@@ -53,6 +53,200 @@ static int read_set(void *context, int level, int x, int y)
     return csb_v22_door_set_from_dungeon(context, level, x, y);
 }
 
+/* Compare the same original corridor floor and actor at controlled heights.
+ * Disable key and flame shadows to isolate floor contact shading. */
+static int check_actor_contact_height(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_WideDrawPacket *scene, CSB_V22_GLActorDraw draw,
+    const float projection[16], uint8_t *plain, uint8_t *shaded, int w, int h)
+{
+    static CSB_V22_WideDrawPacket floor_packet;
+    static CSB_V22_ActorPacket actor;
+    size_t size = (size_t)w*h*4u;
+    double darkness[3] = {0};
+    float bottom;
+    if (draw.packet->vertex_count > CSB_V22_ACTOR_PACKET_MAX_VERTICES) return 0;
+    floor_packet.vertex_count = 0;
+    for (int v = 0; v + 2 < scene->vertex_count; v += 3) {
+        const float *p = scene->vertices + v * CSB_V22_DRAW_VERTEX_FLOATS;
+        if (p[1] != 0.0f || p[6] != 1.0f) continue;
+        memcpy(floor_packet.vertices + floor_packet.vertex_count * CSB_V22_DRAW_VERTEX_FLOATS,
+               p, 3 * CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float));
+        floor_packet.vertex_count += 3;
+    }
+    if (!floor_packet.vertex_count) return 0;
+    actor = *draw.packet;
+    bottom = actor.vertices[1];
+    for (int v = 1; v < actor.vertex_count; ++v)
+        bottom = fminf(bottom, actor.vertices[v*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS+1]);
+    draw.packet = &actor;
+    draw.torch_light_intensity = 0;
+    if (!csb_v22_gl_renderer_set_key_actor_shadows(renderer, 0)) return 0;
+    const float heights[3] = {0.0f, 0.04f, 0.07f};
+    float prior = bottom;
+    for (int k = 0; k < 3; ++k) {
+        for (int v = 0; v < actor.vertex_count; ++v)
+            actor.vertices[v*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS+1] += heights[k]-prior;
+        prior = heights[k];
+        if (!csb_v22_gl_renderer_set_actor_contact_strength(renderer, 0) ||
+            !csb_v22_gl_renderer_draw_wide_with_actors(renderer, &floor_packet,
+                &draw, 1, projection, plain, size, w*4) ||
+            !csb_v22_gl_renderer_set_actor_contact_strength(renderer, 0.34f) ||
+            !csb_v22_gl_renderer_draw_wide_with_actors(renderer, &floor_packet,
+                &draw, 1, projection, shaded, size, w*4)) return 0;
+        for (size_t i = 0; i < size; i += 4) {
+            if (plain[i] > shaded[i]) darkness[k] += plain[i]-shaded[i];
+            if (shaded[i] > plain[i]+2) return 0;
+        }
+    }
+    printf("F31 contact height darkness: %.0f %.0f %.0f\n",
+           darkness[0], darkness[1], darkness[2]);
+    return csb_v22_gl_renderer_set_key_actor_shadows(renderer, 1) &&
+        darkness[0] > 100 && darkness[1] < darkness[0]*0.75 &&
+        darkness[2] < darkness[1]*0.4;
+}
+
+/* ReDMCSB DEFS.H M651 and DUNVIEW.C F0094:2053-2054 select G079.
+ * Isolate the ceiling triangles of the original wide corridor. The
+ * G613 blocker and torch positions are controlled Modern lighting. */
+static int check_actor_ceiling_shadow(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_WideDrawPacket *scene, CSB_V22_GLActorDraw draw,
+    const float projection[16], uint8_t *lit, uint8_t *shadow, int w, int h)
+{
+    static CSB_V22_WideDrawPacket ceiling;
+    size_t size = (size_t)w*h*4u;
+    float bounds[5];
+    if (!csb_v22_actor_shadow_bounds(draw.packet, bounds)) return 0;
+    ceiling.vertex_count = 0;
+    for (int v = 0; v + 2 < scene->vertex_count; v += 3) {
+        const float *p = scene->vertices + v * CSB_V22_DRAW_VERTEX_FLOATS;
+        if (p[1] != 1.0f || p[6] != -1.0f) continue;
+        memcpy(ceiling.vertices + ceiling.vertex_count * CSB_V22_DRAW_VERTEX_FLOATS,
+               p, 3 * CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float));
+        ceiling.vertex_count += 3;
+    }
+    if (!ceiling.vertex_count || !csb_v22_gl_renderer_set_bloom(renderer, 0.0f)) return 0;
+    float center = 0.5f*w*(1.0f + projection[0]*bounds[0] /
+                          (projection[11]*bounds[1] + projection[15]));
+    draw.torch_light_intensity = 0.65f;
+    draw.torch_light_position[2] = bounds[1];
+    for (int side = -1; side <= 1; ++side) {
+        size_t dark = 0, same_side = 0, bright = 0;
+        draw.torch_light_position[0] = bounds[0] + side * 0.38f;
+        draw.torch_light_position[1] = side ? 0.25f : bounds[4] + bounds[3]*0.5f;
+        if (!csb_v22_gl_renderer_set_torch_actor_shadows(renderer, 0) ||
+            !csb_v22_gl_renderer_draw_wide_with_actors(renderer, &ceiling,
+                &draw, 1, projection, lit, size, w*4) ||
+            !csb_v22_gl_renderer_set_torch_actor_shadows(renderer, 1) ||
+            !csb_v22_gl_renderer_draw_wide_with_actors(renderer, &ceiling,
+                &draw, 1, projection, shadow, size, w*4)) return 0;
+        for (size_t i = 0; i < size; i += 4) {
+            int x = (int)(i/4 % w);
+            if (lit[i] > shadow[i]+2) {
+                ++dark;
+                if ((x + 0.5f - center)*side > 0) ++same_side;
+            }
+            if (shadow[i] > lit[i]+2) ++bright;
+        }
+        printf("F31 actor ceiling shadow side=%d dark=%zu same_side=%zu bright=%zu\n",
+               side, dark, same_side, bright);
+        if (side && (dark < 100 || same_side > dark/8 || bright)) return 0;
+        if (!side && memcmp(lit, shadow, size)) return 0;
+    }
+    /* Move the only visible shadow to bit 31 of light 15. All earlier
+     * bodies are distinct so the coincident-proxy filter keeps them.
+     * Their distant lights must not alter any pixel of the last view. */
+    CSB_V22_GLActorDraw crowded[CSB_V22_GL_MAX_ACTORS];
+    int last = CSB_V22_GL_MAX_ACTORS - 1;
+    CSB_V22_ActorPacket *outside = calloc((size_t)last, sizeof(*outside));
+    if (!outside || draw.packet->vertex_count > CSB_V22_ACTOR_PACKET_MAX_VERTICES) {
+        free(outside);
+        return 0;
+    }
+    for (int i = 0; i < last; ++i) {
+        outside[i] = *draw.packet;
+        for (int v = 0; v < outside[i].vertex_count; ++v)
+            outside[i].vertices[v * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS] += 24.0f + i;
+        crowded[i] = draw;
+        crowded[i].packet = &outside[i];
+        crowded[i].torch_light_position[0] += 24.0f + i;
+        if (i >= 15) crowded[i].torch_light_intensity = 0.0f;
+    }
+    crowded[last] = draw;
+    int exact = csb_v22_gl_renderer_draw_wide_with_actors(renderer, &ceiling,
+        crowded, CSB_V22_GL_MAX_ACTORS, projection, lit, size, w*4) &&
+        !memcmp(lit, shadow, size);
+    free(outside);
+    if (!exact) return 0;
+    puts("F31 actor ceiling shadow at light 15, body 31: exact");
+    /* The camera key remains when the local flame is extinguished.
+     * Its shadow must still be present on the source ceiling. */
+    draw.torch_light_intensity = 0.0f;
+    if (!csb_v22_gl_renderer_set_key_actor_shadows(renderer, 0) ||
+        !csb_v22_gl_renderer_draw_wide_with_actors(renderer, &ceiling,
+            &draw, 1, projection, lit, size, w*4) ||
+        !csb_v22_gl_renderer_set_key_actor_shadows(renderer, 1) ||
+        !csb_v22_gl_renderer_draw_wide_with_actors(renderer, &ceiling,
+            &draw, 1, projection, shadow, size, w*4)) return 0;
+    size_t key_dark = 0, key_bright = 0;
+    for (size_t i = 0; i < size; i += 4) {
+        key_dark += lit[i] > shadow[i]+2;
+        key_bright += shadow[i] > lit[i]+2;
+    }
+    printf("F31 camera key ceiling shadow: dark=%zu bright=%zu\n",
+           key_dark, key_bright);
+    if (key_dark < 100 || key_bright) return 0;
+    /* The original ceiling receives warm floor bounce from a controlled
+     * local flame. Compare identical geometry and direct light. */
+    draw.torch_light_intensity = 0.65f;
+    draw.torch_light_position[0] = bounds[0] + 0.38f;
+    draw.torch_light_position[1] = 0.25f;
+    if (!csb_v22_gl_renderer_set_torch_floor_bounce(renderer, 0) ||
+        !csb_v22_gl_renderer_draw_wide_with_actors(renderer, &ceiling,
+            &draw, 1, projection, lit, size, w*4) ||
+        !csb_v22_gl_renderer_set_torch_floor_bounce(renderer, 0.18f) ||
+        !csb_v22_gl_renderer_draw_wide_with_actors(renderer, &ceiling,
+            &draw, 1, projection, shadow, size, w*4)) return 0;
+    size_t bounce_bright = 0, bounce_dark = 0;
+    for (size_t i = 0; i < size; i += 4) {
+        bounce_bright += shadow[i] > lit[i]+2;
+        bounce_dark += lit[i] > shadow[i]+2;
+    }
+    printf("F31 torch floor bounce ceiling: bright=%zu dark=%zu\n",
+           bounce_bright, bounce_dark);
+    if (bounce_bright < 100 || bounce_dark) return 0;
+    /* Give the original actor texture a controlled glossy metal response
+     * to isolate the finite-source specular lobe from diffuse lighting. */
+    CSB_V22_GLActorDraw original_draw = draw;
+    static uint8_t gloss[CSB_V22_F31_MUMMY_FRONT_RGBA_BYTES];
+    if (draw.width * draw.height * 4 > (int)sizeof(gloss)) return 0;
+    for (int i = 0; i < draw.width * draw.height * 4; i += 4) {
+        gloss[i] = 128; gloss[i+1] = 128; gloss[i+2] = 255; gloss[i+3] = 28;
+    }
+    draw.detail_rgba = gloss;
+    draw.detail_size = (size_t)draw.width * draw.height * 4u;
+    draw.metallic = 1.0f;
+    draw.torch_light_position[0] = bounds[0];
+    draw.torch_light_position[1] = bounds[4] + bounds[3]*0.5f;
+    draw.torch_light_position[2] = bounds[1] + 0.18f;
+    if (!csb_v22_gl_renderer_set_torch_specular_radius(renderer, 0) ||
+        !csb_v22_gl_renderer_draw_wide_with_actors(renderer, &ceiling,
+            &draw, 1, projection, lit, size, w*4) ||
+        !csb_v22_gl_renderer_set_torch_specular_radius(renderer, 0.1f) ||
+        !csb_v22_gl_renderer_draw_wide_with_actors(renderer, &ceiling,
+            &draw, 1, projection, shadow, size, w*4)) return 0;
+    size_t spec_changed = 0;
+    for (size_t i = 0; i < size; i += 4)
+        spec_changed += abs((int)lit[i] - (int)shadow[i]) > 2;
+    printf("F31 finite torch specular: %zu changed pixels\n", spec_changed);
+    if (!csb_v22_gl_renderer_set_torch_specular_radius(renderer, 0.04f) ||
+        spec_changed < 20) return 0;
+    draw = original_draw;
+    draw.torch_light_intensity = 0.65f;
+    if (!check_actor_contact_height(renderer, scene, draw, projection,
+                                    lit, shadow, w, h)) return 0;
+    return csb_v22_gl_renderer_set_bloom(renderer, 0.04f);
+}
+
 /* A controlled live-style group in a real F31 wide cell exercises the
  * placement adapter and shared GPU depth pass outside the native aperture. */
 static int check_off_center_actor(
@@ -117,7 +311,11 @@ static int check_off_center_actor(
         if (changed >= 20) {
             printf("F31 wide controlled mummy: %d off-aperture pixels at cell (%d,%d)\n",
                    changed, cell->depth, cell->lateral);
-            return 1;
+            /* The same corridor has a ceiling above D1R. Place the
+             * controlled blocker there for two opposing light angles. */
+            return csb_v22_actor_packet_from_mummy(&mesh, 1.0f, -1.0f, &actor) &&
+                check_actor_ceiling_shadow(renderer, packet, draw, projection,
+                                           base, rendered, width, height);
         }
     }
     return 0;

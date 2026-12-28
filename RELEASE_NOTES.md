@@ -1,6 +1,22 @@
 # Unreleased development notes
 - DM2 handles party-facing and inert floor actuators and matched inventory sensors.
 
+- CSB Modern broadens glossy highlights from nearby flames.
+
+- CSB Modern adds diffuse floor bounce from local flames.
+
+- CSB Modern uses an optional AVX2 path for faster HDR10 pixel packing.
+
+- CSB Modern grades grounded contact shading and fades it as actors lift.
+
+- CSB Modern adds actor shadows from the camera-space key light.
+
+- CSB Modern reduces source stipple in wall color and joint relief.
+
+- CSB Modern refines the Sceptre of Lyf and supports opt-in native HDR10 PQ output on compatible displays.
+
+- CSB resolves owned kinetic projectile chains through their source attack records.
+
 - CSB Modern reads only the world regions on eligible HDR panoramic frames.
 - CSB Modern restores G546 rock fractures and uses a lighter distance model.
 
@@ -36,12 +52,18 @@
 - Floor shadows in CSB Modern no longer darken the faces of coins or other thin objects.
 
 - CSB Modern softens torch shadows through grates and damaged doors.
+  Shadows move more smoothly as the torch passes the iron bars.
+- CSB Modern creatures now cast torch shadows on dungeon ceilings.
+- CSB Modern skips distant shadow casters when lighting crowded rooms
+  with multiple torches.
 
 - CSB Modern casts soft shadows on walls and their decorations when a
   creature stands between them and a torch.
 
 - CSB Modern separates floor shadows under widely spaced feet, including
   side views of Animated Armour and Mummies.
+
+- CSB Modern corrects false contact shadows on ceilings and floors at native 4K.
 
 - CSB Modern contact shading follows sloping surfaces without darkening
   the surface solely because of its depth gradient.
@@ -70,13 +92,13 @@
 - CSB Modern tapers the stair edges to match the original artwork and keeps the Rockpiles and their red attacks visible ahead.
 - CSB Modern handles mirrored Rockpile attacks without rejecting the combat frame.
 
-- CSB Modern Giant Scorpions keep their claws and arched tails inside the corridor. Their gold shell catches blue highlights and the sting sweeps to either side during attacks.
+- CSB Modern Giant Scorpions hold one open claw above the other both in profile and when facing the party. From behind, their pincers spread wide and the tail bends to the left. When they attack, both pincers open vertically and the sting sweeps to either side above the gold and blue shell. Curved ridges and small pits now break up the glare on the shell and claws.
 - CSB Modern keeps the Black Flame below the ceiling and shows red embers under dark, branching flames.
 - In CSB Modern the Water Elemental fits in one square and rises from a low blue pool into a wave with white spray. Light catches the ripples and the crest.
 - In CSB Modern the Grey Lord faces the party with open hands, blue eyes, a white beard and a gold-trimmed grey robe.
-- CSB Modern Gigglers now have blue arms, green legs and a brown face with wide eyes and a red tongue. Their running pose follows the direction they face.
+- CSB Modern Gigglers now have blue arms, green legs and a brown face with wide eyes and a red tongue. Facing the party, they raise one hand and tuck a knee under their chin. The side view shows the raised elbow clear of the mouth and a longer stride. From behind, you can see the fingers of the hanging hand spread apart as one foot lifts.
 - CSB Modern Screamers have brown roots and a yellow collar under a mottled green crown. Their roots stay clear of neighbors and sweep to either side during attacks.
-- CSB Modern Couatls bank their wings and change their coils as they turn. Their wings clear the ceiling and their jaws stay inside the corridor.
+- CSB Modern Couatls raise one wing and lower the other when facing the party. Their forked tongues extend past the closed jaws. In profile the wingtips separate and the forked tail follows the coil. From behind, both wings rise above the head and dark bands follow the curved back. Their wings clear the ceiling and their jaws stay inside the corridor.
 - CSB Modern Zytaz now show a single fiery eye inside a dark shroud that grows denser as they attack.
 - CSB Modern Viper Demons coil their spiked tails beneath an armored torso and raise both sets of claws to attack.
 - CSB Modern keeps grouped Viper Demons within their own quarter cells so adjacent bodies stay separate. Centered demons retain their size.
@@ -86,6 +108,8 @@
 - CSB Modern keeps Lord Chaos’s crown below the ceiling and his cloak black from behind. His eyes turn yellow as he raises his silver claws to attack.
 - CSB Modern adds source-light-aware diffuse bounce to grazing dungeon walls.
 - CSB Modern ambient haze dims with the dungeon lighting palette.
+- CSB Modern reduces shimmer on flagstones and removes repeated floor
+  and ceiling relief when shared materials are unavailable.
 - CSB Modern preserves active floor colors across the panoramic view and limits optional planar reflections to structural floors.
 - CSB corridor groups now defer generation when their destination is occupied.
 - CSB Modern adds restrained floor bounce and keeps neutral stone lighting closer to the original palette.
@@ -95,9 +119,9 @@
 - CSB Modern places the Rive’s lights in their original positions. Its four eyes and jagged white rim now follow the attack artwork more closely, and its upper strands clear the ceiling.
 - CSB Modern Flying Eyes spread red wings and curl their tails overhead when attacking. Their wings clear the walls when they share a corridor square.
 - CSB Modern Slime Devils now raise both hands and open their mouths to attack. Their horns and mottled skin follow the original artwork.
-- CSB Modern Hellhounds have dark fur, glowing red eyes and ivory fangs. They turn in profile and breathe fire when attacking.
-- CSB Modern gives the Ant Man its curved antennae, red eyes, segmented shell and a descending club strike. The side view and attack follow the original facing.
-- CSB Modern now shows the Muncher with three sets of snapping jaws and a hooked tail. The side mouths rise and the tail uncoils during an attack.
+- CSB Modern Hellhounds have dark fur, glowing red eyes and ivory fangs. They turn in profile and breathe fire when attacking. The rear view shows a Hellhound looking over its shoulder with one forepaw extended and its tail curled.
+- CSB Modern gives the Ant Man its curved antennae, red eyes, segmented shell and a descending club strike. In profile the antennae curl forward above a larger red eye, the jaws part and the trailing foot lifts as the Ant Man steps.
+- CSB Modern now shows the Muncher with three sets of snapping jaws and a hooked tail. The side mouths rise and the tail uncoils during an attack. A dedicated rear view shows the ridges behind the jaws and the three barbs on the curled tail.
 - CSB Modern Mummies now stride with one foot lifted, reach with staggered hands and raise both fists to attack. The four views follow the original poses and wrapped linen folds.
 - CSB Modern gives Animated Armour a walking stance, overlapping waist plates and separate sword movements for guard and attack. Side views and mirrored strikes now follow the original facing.
 - CSB Modern preserves the Horn of Fear’s recessed opening and raised bands with 27% fewer triangles at distance.
@@ -150,7 +174,15 @@
 - CSB Modern adds a sculpted waterskin strap.
 - CSB F31 candidate panels draw the original body slot frames and icons.
 - CSB F31 candidate panels show the original identity and statistics.
+- CSB Modern keeps motion blur and depth of field from mixing colors
+  across grates and other depth edges, including at the screen borders.
 - CSB Modern depth of field follows sloping surfaces more consistently.
+- CSB Modern keeps nearby masonry clearer around focused creatures and
+  adds finer stone grain to 2048-pixel walls and ceilings.
+- CSB Modern reduces stretched rock grain on ceilings and keeps the
+  original mortar pattern visible on close walls.
+- CSB Modern reduces streaks across the floor so the original flagstone
+  joints remain clearer under the shared stone texture.
 - CSB Modern adds distinct sculpted Sar, Silver and Gor coin stamps.
 - CSB F31 new games start at the original dungeon entrance with an empty party.
 - CSB Modern adds sculpted shared key geometry for the two F31 key shapes.
@@ -211,7 +243,8 @@
 - CSB Modern shares a sculpted model between the Wand and Teowand.
 - CSB requests both sounds for bounded two-hop creature teleporter routes.
 - CSB Modern renders the sculpted Horn of Fear on the floor and in flight.
-- CSB Modern checks creature visibility before selecting depth-of-field focus.
+- CSB Modern checks creature visibility at pixel centers so a hidden
+  creature is less likely to pull focus through a nearby object.
 - CSB Modern renders the sculpted Dragon Spit on the floor and in flight.
 - CSB Modern maps masonry detail onto the sides and lintels of wall frames.
 - DM1 Modern shows the curved handles and distinct front clasps on the green and blue magical boxes.
@@ -225,18 +258,23 @@
 - CSB Modern adapts scene resolution from native output using GPU timings when available.
 - CSB handles bounded absolute self-target teleporter rotation.
 - CSB Modern adds a sculpted shared G510 weapon shaft.
+- CSB Modern preserves glossy highlights on uniform surfaces when
+  normal maps are rounded to 8-bit color channels.
 - CSB Modern uses a higher-resolution HDR environment and GGX prefilter.
 - CSB Modern adds separate sculpted Slayer and Arrow models.
 - CSB resolves bounded centered self-target teleporter rotations.
 - CSB Modern filters wall visibility candidates per torch.
 - CSB Modern adds a sculpted twin-crescent Axe and Hardcleave.
-- CSB Modern caches contact occlusion for large scaled outputs.
+- CSB Modern limits bright and dark color fringes when sharpening
+  lower-resolution scenes for display.
+- CSB Modern keeps thin contact shadows from spreading across adjacent
+  pixels when upscaling cached shadows on large displays.
 - CSB Modern adds a sculpted Dagger with source-aligned flight.
 - CSB resolves up to two kinetic projectiles per relocation square.
 - CSB Modern adds a sculpted Claw Bow.
 - CSB Modern sculpts the shared Crossbow and Speedbow and the double-roll scroll.
 - CSB resolves bounded mixed-square kinetic projectile triples.
-- CSB Modern resolves multiscale bloom before display composition.
+- CSB Modern keeps the glow centered on moving sparks and other highlights.
 - CSB Modern wide views retain Flamitt, Rock and Stick during object-as-projectile flight.
 - CSB Modern models the Flamitt as a sculpted dark glove.
 - CSB resolves bounded kinetic pairs across distinct creature cells.
@@ -245,11 +283,28 @@
 - CSB Modern sculpts the Poison Dart and distinguishes its flight colors.
 - CSB Modern sculpts the throwing star and distinguishes its floor and flight bevels.
 - CSB resolves bounded source and destination kinetic impacts in order.
+- CSB Modern skips an extra color pass at native resolution when temporal
+  anti-aliasing starts or resets.
+- CSB Modern reuses the previous frame's depth texture during temporal
+  anti-aliasing, avoiding a full-size depth copy.
+- CSB Modern keeps the image steadier during camera pans with temporal
+  anti-aliasing enabled.
+- CSB Modern keeps motion blur from smearing a nearby creature's
+  colors across a moving creature.
+- CSB Modern reads color and depth together during motion blur to
+  speed up camera pans.
+- CSB Modern reduces color trails when nearby creatures overlap
+  and move apart.
+- CSB Modern reduces lingering highlights and shadows at overlapping creature edges.
 - CSB Modern tightens temporal depth rejection in distant scenes.
+- CSB Modern temporal anti-aliasing reduces flicker on sloping
+  surfaces while checking for abrupt depth changes.
 - CSB Modern sculpts the wooden stick with a hooked tip and forked branch.
 - CSB preserves source projectile grace events during Chaos movement.
 - CSB preserves destination projectile grace events during Chaos movement.
 - CSB Modern gives the wooden club a sculpted bark surface and recessed knot.
+- CSB Modern smooths motion blur as a camera pan starts or changes speed.
+- CSB Modern smooths the depth-of-field transition as blur grows beyond four pixels.
 - CSB Modern uses a balanced aperture disk for depth of field.
 - CSB Modern gameplay resolves bounded destination impacts against occupied creature cells.
 - CSB Modern identifies G546 as the Rock and renders a sculpted stone mesh.
@@ -587,6 +642,12 @@
 
 - CSB Modern shows red Rockpile attack arcs and a white eye using
   the active dungeon palette.
+- CSB Modern blends the Stone Golem's material across triangle edges
+  and replaces a visible grid with fine stone grain and subtle mineral
+  veins at close range.
+- In CSB Modern, the Stone Golem faces the correct direction in profile
+  and carries its club ahead of its brow. It swings the club forward
+  while keeping its head up and its feet planted.
 - CSB Modern offers optional seam-aware indexed Tripo Golem geometry,
   reducing its uploaded vertex count by about 68 percent.
 
@@ -1147,7 +1208,7 @@
 - Orient CSB Modern arrows and Slayers using the active projectile event.
 - Map CSB Modern weapon surfaces across their material bands for PBR detail.
 - Separate CSB Modern weapon metalness by material band.
-- Reduce CSB Modern bloom work with a quarter-resolution HDR pyramid.
+- Resolve CSB Modern bloom at quarter resolution before display composition.
 
 - Refine the Modern DM1 Ghost’s hooked fingers, drifting wisps and
   rightward attack curl using the existing Tripo study and Bob geometry.
@@ -1312,6 +1373,8 @@
 - Render Modern DM1 Pain Rats with a reviewed volumetric Tripo mesh, preserving their elongated body and tail.
 
 - Add authenticated Modern DM1 floor-item mesh imports with source occlusion and sprite fallback for unregistered items.
+- Lower the CSB Modern Stone Golem’s club when viewed from behind so
+  its head stands clear of the weapon.
 - Render Modern CSB Stone Golems with a volumetric, source-palette mesh and
   a projected Tripo texture and an interpreted attack pose. Matched encounter
   parity remains under review.
@@ -11251,3 +11314,6 @@ through $D1F6. Interactive native movement remains under verification.
   frames and shares them between reflection and primary passes.
 - CSB Modern refines the shared Mace and Mace of Order bevels and shaft
   highlights against the original G520 aspect.
+- CSB Modern revises the Horn of Fear opening and ribs at both detail levels.
+- CSB Modern can request native HDR10 ST2084 output with
+  `FIRESTAFF_CSB_HDR10=pq` on supported SDL 3.4 backends.

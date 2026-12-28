@@ -1,0 +1,12 @@
+# CSB G610. Brace the pelvis behind the shoulders, tuck the head
+# over the planted feet and pitch the club ahead of the brow.
+def ease(t) = t*t*(3-2*t)
+def fade(a,b,v) = ease(max(0,min(1,(v-a)/(b-a))))
+def soft(a,b) = min(a,b)-max(0,0.18-abs(a-b))**2/0.72
+def pitch(x,y,z) = max(0,soft(y-0.55,soft((-x-0.07)*1.75,(z+0.155)*1.4)))
+def brace(y) = -0.090*(1-fade(0.26,0.57,y))+0.045*(1-fade(0,0.25,y))
+def hip(y,z) = -0.029*fade(0.17,0.34,y)*(1-fade(0.36,0.5,y))*(1-fade(-0.1,0.02,z))
+def wrist(y,z) = 0.016*fade(0.07,0.12,z)*fade(0.38,0.47,y)*(1-fade(0.5,0.58,y))
+def crown(x,y) = -0.05*fade(0.69,0.88,y)*(1-fade(0.075,0.16,-x))
+def profile(x,y,z,t) = (x,y-0.39*t,z+0.61*t+brace(y)+hip(y,z)+wrist(y,z)+crown(x,y))
+def lower(p) = profile(p[0],p[1],p[2],pitch(p[0],p[1],p[2]))

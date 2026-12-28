@@ -69,15 +69,17 @@ int main(int argc,char **argv)
             bands|=1u<<(unsigned)(v[3]*8);
         }
         CHECK(bands==31);
-        int sparks=0;
+        /* F31 G573, including the black crust and the detached sparks. */
+        static const int expected_samples[]={39,32,22,6,15};
+        int samples[5]={0};
         for (int i=0;i<240;++i) {
             int band=projected_band(vertices,n,i%16,i/16);
             CHECK(band>=-1 && band<=4);
-            sparks+=band==4;
+            if (band>=0) ++samples[band];
             if (distant) CHECK(projection[i]==band);
             else projection[i]=band;
         }
-        CHECK(sparks==15);
+        for (int i=0;i<5;++i) CHECK(samples[i]==expected_samples[i]);
     }
     CHECK(csb_v1_viewport_f0115_first_object_native_graphic_pc34(10,47)==573);
     CHECK(csb_v1_viewport_f0115_first_object_native_graphic_pc34(10,51)==573);
@@ -107,10 +109,9 @@ int main(int argc,char **argv)
         CHECK(receipt.pixel_fnv1a==0x42ece3cbu);
         for (int i=0;i<240;++i) {
             int band=projection[i];
-            CHECK((band<0)==(pixels[i]==10));
-            CHECK((band==4)==(pixels[i]==4));
+            CHECK((band<0 ? 10 : indices[band])==pixels[i]);
         }
-        printf("F31 G573 Corbum and Zokathra: 240 contour and spark samples matched\n");
+        printf("F31 G573 Corbum and Zokathra: 240 contour and palette samples matched\n");
     } else puts("Corbum geometry, source mapping and material checks passed");
     return 0;
 }

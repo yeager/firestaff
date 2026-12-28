@@ -6,6 +6,187 @@ import pathlib
 import subprocess
 
 
+def wood_club_band(station, edge, triangle):
+    """G542. The top eleven bark strips share their layout through C14."""
+    # The grain opens around the knot. A smaller dark split crosses
+    # the pale lower rim between the shoulder and the flared head.
+    if (22 <= station <= 26 and edge == 3) or (station, edge) == (18, 7):
+        return 3
+    if ((station <= 4 and edge >= 8) or
+            (station <= 3 and edge == 7) or
+            (6 <= station <= 8 and edge >= 9) or
+            (station == 7 and edge in (7, 8)) or
+            (station == 8 and edge in (6, 8)) or
+            (11 <= station <= 19 and edge >= 9) or
+            (station, edge) in ((18, 8), (27, 10))):
+        return 2
+
+    # Individual ridges run along the grip, fork at the shoulder and
+    # taper across the diagonal of a loft quad where the fibres end.
+    ridges = ((), (), (5,), (6,), (3,), (4, 6, 7), (3, 7), (5,),
+              (4,), (3, 6, 9), (3, 4, 6), (3, 4, 7), (2, 5, 6, 8),
+              (4, 7), (4, 6), (4, 6, 7), (2, 5), (2, 4), (3, 5),
+              (4, 6), (3, 4, 5), (5, 7), (2, 6), (5, 6), (2, 5, 6),
+              (2, 5), (5, 6), (2, 5, 8), (5, 7), (3, 4, 5, 6),
+              (3, 6), (), ())
+    tips = ((4, 4, 1), (4, 7, 2), (7, 4, 2), (17, 5, 2), (17, 6, 1),
+            (18, 4, 2), (19, 2, 1), (19, 3, 1), (21, 2, 2), (21, 3, 1),
+            (22, 4, 1), (27, 4, 2), (28, 3, 1), (30, 4, 1))
+    return 0 if edge in ridges[station] or (station, edge, triangle) in tips else 1
+
+
+def stone_club_band(station, edge):
+    """G543. Follow the chipped rim and shoulders of the descending haft."""
+    # The light grey lip runs around the striking face and reappears
+    # in short segments where the haft catches the light underneath.
+    if station == 0:
+        return 1
+    if station == 23:
+        return 1 if edge >= 8 else 3
+    if ((edge >= 10 and station not in (8, 12, 13, 16, 19)) or
+            (edge <= 1 and station in (1, 2, 7, 14, 20)) or
+            (station, edge) in ((1, 2), (1, 8), (3, 9), (18, 9))):
+        return 1
+
+    # Short pale breaks between raised flakes. Each pair identifies
+    # the first and last facet of a fracture around a Bob section.
+    breaks = {2: (5, 6), 3: (5, 6), 4: (5, 7), 5: (4, 4), 6: (2, 3),
+              8: (8, 9), 9: (2, 3), 11: (3, 8), 12: (3, 4),
+              14: (4, 6), 15: (4, 6), 16: (5, 6), 18: (5, 6),
+              19: (5, 6), 20: (6, 7)}
+    if (station, edge) in ((8, 4), (9, 6), (13, 3)):
+        return 0
+    if station in breaks:
+        first, last = breaks[station]
+        if first <= edge <= last:
+            return 0
+
+    # The darker bands flank the broad grey face from head to grip.
+    shoulders = ((5, 7), (4, 8), (0, 7), (2, 6), (2, 6), (4, 7),
+                 (3, 6), (3, 7), (2, 9), (6, 9), (2, 9), (2, 8),
+                 (6, 7), (3, 8), (3, 8), (4, 8), (6, 8), (3, 8),
+                 (4, 8), (6, 8), (4, 8), (4, 8))
+    first, last = shoulders[station-1]
+    return 2 if first <= edge <= last else 3
+
+
+def corbum_band(station, edge, triangle):
+    """G573. Both cuts keep the same eight upper edges on every section."""
+    # The black crust wraps the narrow end. The brown rim follows
+    # the underside and breaks into the red core at the two shoulders.
+    if station >= 13 or (station == 12 and edge in (0, 7)):
+        return 3
+    if edge >= 7 or (station == 0 and not 2 <= edge <= 4):
+        return 2
+    if station >= 11:
+        return 1 if edge in (3, 5) else 2
+    if edge == 6 and (station in (3, 6, 7, 10) or (station == 9 and triangle == 1)):
+        return 2
+    if (station, edge) in ((4, 5), (10, 4)):
+        return 2
+
+    # Gold veins cross the red facets. Taper their ends along the
+    # triangulation diagonal where only half of a facet is bright.
+    veins = ((), (2, 3, 4), (2, 3), (0, 2, 3, 5), (0,), (1, 4, 6),
+             (1, 3), (0,), (0, 3, 5), (3,), (2,))
+    tips = ((4, 2, 2), (6, 2, 2), (6, 5, 1), (7, 3, 2), (7, 5, 2),
+            (8, 1, 1), (8, 6, 1), (9, 1, 2), (9, 4, 1), (9, 6, 2))
+    return int(edge in veins[station] or (station, edge, triangle) in tips)
+
+
+def horn_band(material, distant, start, p, end):
+    """G564. Follow the Bob loft faces around the body and rolled rim."""
+    if material == 0:
+        edge = start % (10 if distant else 14)
+        x = 15.5 + (p[0]+end[0])/2
+        # The elbow catches light on two long ridges. Short curved
+        # ribs take over towards the mouthpiece, with a tighter pitch.
+        if x < 8:
+            ridge = 0 if x < 3 else 1 if x < 6 else 2
+            return int(x > 0.1 and (edge == ridge or (x > 1 and edge == 4)))
+        if x >= 18.7:
+            shoulder = 0 if x < 20.5 else 6
+            return int((round(x) % 2 == 1) != (edge == shoulder))
+        if edge == 0:
+            return int(10.94 < x < 11.58 or 13.5 < x < 14.6 or x > 16.72)
+        if edge == 1:
+            return int(x < 10.94 or 11.58 < x < 13.5 or x > 14.6)
+        if edge in (2, 3):
+            return int(10.94 < x < 11.58 or 13.5 < x < 14.6 or
+                       15.8 < x < 16.72 or x > 18)
+        if x > 17:
+            return int(edge == 6 and x > 18)
+        if x < 11.58:
+            return int(edge == 6 or x < 9.53 or (edge == 5 and x < 10.94))
+        return int(round(x) % 2 == 0 or (edge == 6 and 14.6 < x < 15.8))
+
+    # Undo the tilt of the bell. The brightest part of the rolled
+    # edge is wider at the top and the lower return is in shadow.
+    edge = start % 24
+    height = p[1]-0.12*(p[2]-2.01)
+    outer = end[1]-0.12*(end[2]-2.01) > height
+    if outer:
+        if height < 5.6:
+            return 2
+        shaded = 10 <= edge <= 12 if height < 6 else 14 <= edge <= 22
+        return 2 if shaded else 1
+    if height > 6:
+        return 1 if 3 <= edge <= 13 else 2
+    # Broken reflected glints along the inner spiral of the throat.
+    glint = (3.8 < height < 4 and edge <= 2 or
+             3.6 < height < 3.8 and (5 <= edge <= 6 or 16 <= edge <= 21) or
+             height < 3.6 and 9 <= edge <= 10)
+    return 2 if glint else 3
+
+
+def serpent_band(material, distant, start, p, end):
+    """G550. The front faces of each Bob section are shared at C21 and C14."""
+    x = 30.5 + (p[0]+end[0])/2
+    if material == 1:
+        # Dark jaw below the eye, tapering to the narrow snout.
+        edge = start % (8 if distant else 12)
+        jaw = 4 if x < 55.29 else 3 if x < 57.69 else 2
+        return 3 if edge >= jaw else 0
+
+    edge = start % (7 if distant else 10)
+    if material == 0:
+        # The tail rolls from its dark underside over the shaft. Its
+        # next turn passes underneath, exposing the pale lower flank.
+        if x < 5.66:
+            return 1
+        if x < 6.32:
+            return int(edge >= 3)
+        if 17.51 < x < 20.36:
+            return int(edge < 2 or x > 19.39)
+        if x < 26.3:
+            return 0
+        # Dark scales break the long reflection at the lower bend.
+        narrow = (x < 31.46 or 37.56 < x < 38.56 or
+                  40.56 < x < 41.51 or 43.48 < x < 44.52)
+        return int(edge >= (2 if narrow else 3))
+
+    # Polished upper bevel, dark reflected stripe and grey shaft.
+    if x < 21.58:
+        if x < 0.5:
+            return 4
+        if 8.64 < x < 11.52 and edge == 3:
+            return 3
+        if 14.63 < x < 17.58 and edge == (1 if x < 15.53 else 2):
+            return 3
+        return 2 if edge < 2 else 4
+    if x < 32.55:
+        dark = edge < 2 or (edge == 2 and (x < 22.55 or 24.12 < x < 27.5))
+        return 3 if dark else 4
+    if x < 33.55:
+        return 3
+    if x < 47.03:
+        if edge < 2:
+            return 2
+        if edge == 2 and x > 43.38:
+            return 3
+    return 3 if x > 57.36 and edge < 3 else 4
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--work-dir", required=True, type=pathlib.Path)
@@ -106,9 +287,9 @@ def main():
     elif model in ("vorpal_blade", "vorpal_blade_far"):
         materials = {"grip": 0, "blade": 2, "guard": 4, "band": 6}
     elif model in ("serpent_staff", "serpent_staff_far"):
-        materials = {"coil": 0, "head": 0, "rod": 2, "eye": 6}
+        materials = {"coil": 0, "head": 1, "rod": 2, "eye": 6}
     elif model in ("sceptre", "sceptre_far"):
-        materials = {"stem": 0, "arch": 0, "crest": 0, "spur": 0,
+        materials = {"stem": 1, "arch": 0, "crest": 0, "spur": 0, "clasp": 0,
                      "upper": 0, "lower": 0, "stone": 2}
     elif model in ("dragon_spit", "dragon_spit_far"):
         materials = {"rod": 0, "socket": 1, "lip": 1, "rim": 1, "tip": 2}
@@ -205,6 +386,13 @@ def main():
             if len(indices) < 3 or min(indices) < 0 or max(indices) >= len(source_indices):
                 raise ValueError("Invalid face")
             indices = [source_indices[j] for j in indices]
+            star_cap = (model in ("throwing_star", "throwing_star_far") and
+                        material == 1 and len(indices) > 4)
+            if star_cap and model == "throwing_star":
+                # The blade fuller makes the end rings concave. Fan both
+                # caps from the leading edge, keeping Bob's winding.
+                lead = indices.index(min(indices))
+                indices = indices[lead:] + indices[:lead]
             cap = len(indices) > 4 and (slice_sides or steak or bread or round_bottle or model in (
                 "gem", "rock", "rock_far", "slayer_far", "arrow_far", "dart_far", "throwing_star_far", "stone_club_far", "wood_club_far",
                 "crossbow_far", "bow_far", "stick_far", "sword_far", "dagger_far", "corn_far", "cheese_far", "chest_far",
@@ -224,6 +412,11 @@ def main():
                 v = [r[k]-p[k] for k in range(3)]
                 cross = (u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2],
                          u[0]*v[1]-u[1]*v[0])
+                if star_cap:
+                    if i == 1:
+                        cap_normal = cross
+                    if sum(x*y for x, y in zip(cap_normal, cross)) <= 0:
+                        raise ValueError(f"Folded {model} cap")
                 if cap and (steak or model in ("rock", "rock_far")) and cross[0]*p[0] <= 0:
                     raise ValueError(f"Reversed {model} cap")
                 if cap and (bread or model == "gem") and cross[2]*p[2] <= 0:
@@ -377,6 +570,11 @@ def main():
                         # Darker fractured rock below the shoulders (F31 G543 and G546).
                         ny = cross[1] / math.sqrt(sum(t*t for t in cross))
                         band = 1 if ny < -0.65 else 3 if ny < 0.05 else 2
+                        if model in ("stone_club", "stone_club_far") and len(indices) == 4:
+                            sides = 16 if model == "stone_club_far" else 24
+                            station, edge = divmod(a-part_start, sides)
+                            if edge < 12:
+                                band = stone_club_band(station, edge)
                         if model in ("rock", "rock_far") and ny > 0:
                             # G546: a dark seam runs out to the point. The
                             # lower lip has two split, pale fracture edges.
@@ -392,10 +590,22 @@ def main():
                                 lip = row > 4.55 or x > 6.55 or abs(x-1) < 0.55 or abs(x-3) < 0.55
                                 band = 1 if lip else 3
                     elif model in ("throwing_star", "throwing_star_far"):
-                        # Only the honed edges catch the bright G548 highlights.
-                        ny = abs(cross[1]) / math.sqrt(sum(t*t for t in cross))
-                        if material == 1 and ny < 0.72:
-                            band = 0
+                        # F31 G481. Both faces have a polished leading edge
+                        # and a dark trailing bevel, with a bright hooked tip.
+                        band = 1
+                        if material == 1 and len(indices) == 4:
+                            sides = 8 if model == "throwing_star_far" else 16
+                            ring, edge = divmod(a-part_start, sides)
+                            blade, station = divmod(ring, 12)
+                            edge = min(edge, sides-1-edge)
+                            if station >= 9 or (station >= 3 and edge == 0):
+                                band = 0
+                            elif edge == sides//2-1:
+                                # The staggered shoulders have shorter dark
+                                # bevels where the four arms meet the hub.
+                                if not ((blade%2 and station in (1, 3)) or
+                                        (blade%2 == 0 and station == 0)):
+                                    band = 2
                     elif model in ("dart", "dart_far") and material == 6:
                         band = 7 if cross[1] > 0.65*math.sqrt(sum(t*t for t in cross)) else 6
                     elif model in ("sword", "sword_far"):
@@ -464,15 +674,12 @@ def main():
                         elif material == 4 and x < 1 and z > -1.42:
                             band = 1
                     elif model in ("corbum", "corbum_far") and material == 0:
-                        # G573 has gold flashes on a red centre, with a
-                        # brown lower rim and black along the right edge.
-                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
-                        if x > 6 or (x > 5.3 and z < -1.65):
-                            band = 3
-                        elif z > 5.45 or (y < 3.8 and z > 0) or (x > 4.65 and y < 3):
-                            band = 2
+                        if len(indices) == 4:
+                            sides = 12 if model == "corbum_far" else 16
+                            station, edge = divmod(a-part_start, sides)
+                            band = corbum_band(station, edge, i)
                         else:
-                            band = int(math.sin(4.72*x+2.9*z+5.23*y) > 0.1)
+                            band = 3 if p[0] > 0 else 2
                     elif model in ("bones", "bones_far"):
                         # G540 has paired dark sockets and a shaded nasal cavity.
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
@@ -546,58 +753,75 @@ def main():
                         elif 2.5 < column < 18.5:
                             band = 1
                     elif model in ("horn", "horn_far"):
-                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
-                        if material == 0:
-                            # Alternating raised bands on G564.
-                            if x < -6.5:
-                                band = int(abs(z+4.5) < 0.6)
-                            else:
-                                period = 2.71 if x < 3 else 2
-                                band = int((x+0.28*z+(8.08 if x < 3 else 7.08)) % period < 1.31)
-                        elif y-0.12*(z-2.01) > 5.94:
-                            band = 1
-                        elif y > 3 and ((x+9.46)/5.1)**2+((z-2.01)/4.25)**2 < 1:
-                            band = 2 if 3.72 < y < 3.94 else 3
-                    elif model in ("dragon_spit", "dragon_spit_far") and material == 2:
-                        # G531 darkens the lower facets and the very end.
-                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
-                        band = 3 if z > 0.06 or x + 0.78*z > 21.51 else 2
-                    elif model in ("sceptre", "sceptre_far"):
-                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
-                        # G529 shows a red underside and a pale rim on the stone.
-                        if material == 2:
-                            band = 3 if abs(z+0.38) < 1 and x < 33 else 2
-                        elif -26 < x < 20 and 0.53 < z < 2:
-                            band = 1
-                        elif 21.6 < x < 23.8 and z > 0:
-                            band = 1
-                    elif model in ("serpent_staff", "serpent_staff_far"):
-                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
-                        if material == 0:
-                            # G550 highlights the upper edge of each coil.
-                            band = int(cross[2] > 0.18*math.sqrt(sum(t*t for t in cross)))
+                        if len(indices) == 4:
+                            band = horn_band(material, model == "horn_far",
+                                             a-part_start, p, vertices[indices[-1]])
                         elif material == 2:
-                            # Pale reflection, dark middle and grey lower edge.
-                            side = z - (1.14-0.161*x)
-                            band = 2 if side < -0.5 and x < 17 else 3 if side < 0.16 else 4
+                            band = 3 if p[1] > 3 else 2
+                    elif model in ("dragon_spit", "dragon_spit_far") and material == 2:
+                        # G531. The sloped shoulder in dragon_spit.pipe
+                        # crosses row 1 (z=-0.5) at column 45.56.
+                        x, z = ((p[k]+q[k]+r[k])/3 for k in (0, 2))
+                        band = 3 if z > 0.06 or x + 0.625*(z+0.5) > 21.56 else 2
+                    elif model in ("sceptre", "sceptre_far"):
+                        # G529. Keep the red inlay on the lower stem and
+                        # stagger its two cuts at the neck of the fork.
+                        x = 36 + (p[0]+vertices[indices[-1]][0])/2
+                        if material == 1:
+                            z = (p[2]+q[2]+r[2])/3
+                            band = int(9 < x < 55.51 and z > 0.53)
+                            if 57.43 < x < 58.49:
+                                band = int(0 < z < 0.47 or z > 1.1)
+                            elif 58.49 < x < 59.38:
+                                band = int(z > 0.47)
+                        elif material == 2 and len(indices) == 4:
+                            # Follow the facets of the octagonal stone.
+                            edge = (a-part_start) % 8
+                            if x < 68.39:
+                                bright = (edge == 1 and x > 61.73) or (edge == 2 and 62.49 < x < 63.13)
+                            else:
+                                bright = x < 69.12 and edge in (0, 2)
+                            band = 3 if bright else 2
+                    elif model in ("serpent_staff", "serpent_staff_far"):
+                        if len(indices) == 4:
+                            band = serpent_band(material, model == "serpent_staff_far",
+                                                a-part_start, p, vertices[indices[-1]])
+                        elif material == 2:
+                            band = 4
+                        elif material == 1:
+                            band = 3
                     elif model in ("vorpal_blade", "vorpal_blade_far"):
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
                         if material == 0:
                             # G541 has a black pommel, then two brown tones.
-                            band = 4 if x < -35 else int(abs(z+0.5) > 1)
+                            sides = 10 if model == "vorpal_blade_far" else 14
+                            station = (a-part_start)//sides
+                            band = 4 if station < 5 or station >= 12 else int(abs(z+0.5) > 1)
                         elif material == 2:
-                            # Follow both faces of the raised ridge down the
-                            # blade. The final hook is black at the tip.
+                            # The raised ridge is polished on both faces.
+                            # Leave a gap at station 30 before the last glint.
                             sides = 8 if model == "vorpal_blade_far" else 12
-                            section = {index % sides for index in (a, b, c)}
-                            if x < 33 and len(section) == 2 and section & {sides//4, 3*sides//4}:
+                            station = (a-part_start)//sides
+                            section = {(index-part_start) % sides for index in (a, b, c)}
+                            if ((station < 30 or station == 31) and len(section) == 2 and
+                                    section & {sides//4, 3*sides//4}):
                                 band = 3
                         elif material == 4:
-                            if y > 1.8 and ((abs(z) < 3.2 and abs(x+20.05+0.98*z) < 1.01) or
-                                            (z < -5.3 and x < -15) or (z > 4.65 and z < 6.42 and x < -27.8)):
-                                band = 5
+                            # Polished facets on the two hooks and along the
+                            # diagonal guard. Both cuts keep the six upper edges.
+                            sides = 10 if model == "vorpal_blade_far" else 12
+                            station, edge = divmod(a-part_start, sides)
+                            if len(indices) == 4 and (
+                                    (station == 2 and edge < 2) or (station == 3 and edge < 3) or
+                                    (station in (6, 10) and edge in (3, 4)) or
+                                    (station == 7 and edge == 2 and z > 2.3) or
+                                    (station in (8, 9) and edge == 3) or
+                                    (station == 9 and edge == 4 and z < -0.5) or
+                                    (station == 16 and edge == 1)):
+                                band = 3
                         else:
-                            band = 6 if y > 2.45 and z < 0.9 else 7
+                            # Silver wrap, dark return and flared right edge.
+                            band = 4 if z > 1.35 else 5 if z > 0.6 else 7 if x > -26.8 else 6
                     elif model == "mace":
                         # G520. The Bob profile separates polished bevels
                         # and the inlaid rib from the dark iron cheeks.
@@ -703,16 +927,15 @@ def main():
                         x, _, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
                         band = int(ny < 0.6 or math.sin(4*z+math.sin(0.55*x)) < 0.2)
                     elif model in ("wood_club", "wood_club_far"):
-                        # G542: recessed knot, lower shaded edge and alternating
-                        # dark/light bark ridges. Coordinates are native pixels.
-                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
-                        ny = cross[1] / math.sqrt(sum(t*t for t in cross))
-                        if y > 5 and ((x-18.5)/3.5)**2 + ((z+2.2)/1.1)**2 < 1:
-                            band = 3
-                        elif z > 1 and ny < 0.3:
-                            band = 2
-                        elif ny < 0.45 or math.sin(3*z+0.65*math.sin(0.55*x)) < 0:
-                            band = 1
+                        sides = 16 if model == "wood_club_far" else 30
+                        station, edge = divmod(a-part_start, sides)
+                        if len(indices) == 4 and edge < 11:
+                            band = wood_club_band(station, edge, i)
+                        else:
+                            # Carry the shaded rim under the wood and
+                            # leave both end-grain caps the bark colour.
+                            rim_end = 13 if model == "wood_club_far" else 19
+                            band = 2 if len(indices) == 4 and edge < rim_end else 1
                     triangles.append((a, b, c, band))
     if len(vertices) != len(source_indices):
         # Capped lofts must use every source and centre vertex, with

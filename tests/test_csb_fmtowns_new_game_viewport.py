@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check all F31E new-game headings against verified native raster digests."""
+"""Check F31E/J new-game headings against verified native raster digests."""
 
 import hashlib
 import os
@@ -10,13 +10,17 @@ import tempfile
 
 
 def main():
-    probe, work_dir = sys.argv[1:]
+    probe, work_dir, edition = sys.argv[1:]
+    if edition not in ("en", "ja"):
+        raise ValueError("Expected en or ja")
+    env = os.environ.copy()
+    env["FIRESTAFF_CSB_FMTOWNS_GAME_LANGUAGE"] = edition
     data = os.environ.get("FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR")
     if not data or not Path(data).exists():
         print("SKIP: original FM Towns media not available")
         return 77
-    # Each source pose was compared against its matching paused F31E
-    # Tsugaru capture. The captures and RAM dumps remain private.
+    # Both editions were compared against matching paused Tsugaru
+    # captures. The captures and RAM dumps remain private.
     expected = {
         2: "dd987d665e8f519fd71a2e30a3f9876d5468892de870d5473af8a34805421642",
         3: "653d2d4afe6979be03db579b09940f395ac3d4c51a1f4a69849d0d189a7f19d5",
@@ -26,31 +30,31 @@ def main():
     with tempfile.TemporaryDirectory(dir=work_dir) as directory:
         for direction, digest in expected.items():
             output = Path(directory) / f"viewport-{direction}.raw"
-            command = [probe, "en", data, "--new-game", str(output)]
+            command = [probe, edition, data, "--new-game", str(output)]
             # Keep the default launch pose under test as well as the turns.
             if direction != 2:
                 command.extend(["9", "0", str(direction)])
-            run = subprocess.run(command, capture_output=True, text=True, check=True)
+            run = subprocess.run(command, capture_output=True, text=True, check=True, env=env)
             raster = output.read_bytes()
             if run.stdout.strip() != f"level=0 x=9 y=0 direction={direction}":
                 raise AssertionError(f"Unexpected new-game pose: {run.stdout!r}")
             if len(raster) != 224 * 136 or any(pixel > 15 for pixel in raster):
                 raise AssertionError("Invalid indexed viewport")
             if hashlib.sha256(raster).hexdigest() != digest:
-                raise AssertionError(f"F31E direction {direction} raster changed")
+                raise AssertionError(f"F31{edition.upper()} direction {direction} raster changed")
             # Export must never overwrite an existing file.
-            retry = subprocess.run(command, capture_output=True)
+            retry = subprocess.run(command, capture_output=True, env=env)
             if retry.returncode == 0 or output.read_bytes() != raster:
                 raise AssertionError("Existing output was not protected")
         # A missing save must still use the authenticated save path.
         missing = Path(directory) / "missing.raw"
         invalid = subprocess.run(
-            [probe, "en", data, str(Path(directory) / "missing.dat"), str(missing)],
-            capture_output=True,
+            [probe, edition, data, str(Path(directory) / "missing.dat"), str(missing)],
+            capture_output=True, env=env,
         )
         if invalid.returncode == 0 or missing.exists():
             raise AssertionError("Missing save was accepted")
-    print("F31E new-game four headings and 121856 indexed pixels verified")
+    print(f"F31{edition.upper()} new-game four headings and 121856 indexed pixels verified")
     return 0
 
 

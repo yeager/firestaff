@@ -1,5 +1,5 @@
-/* Isolate highlight extraction from geometry, temporal jitter and the
- * downstream blur. F31 G630 supplies a moving group of narrow sparks. */
+/* Isolate highlight extraction and glow from geometry and temporal
+ * jitter. F31 G630 supplies a moving group of narrow sparks. */
 #define GL_GLEXT_PROTOTYPES
 #include <GL/gl.h>
 #include <GL/glext.h>
@@ -19,6 +19,30 @@ static const char vertex[] =
 static const char fragment[] =
 #include "../src/csb_gpu/csb_v22_bloom_glsl.inc"
     ;
+
+static const char resolve_fragment[] =
+#include "../src/csb_gpu/csb_v22_bloom_resolve_glsl.inc"
+    ;
+
+static GLuint link_program(GLuint vs, const char *shader)
+{
+    GLuint fs = glCreateShader(GL_FRAGMENT_SHADER), program = glCreateProgram();
+    GLint linked = 0;
+    glShaderSource(fs, 1, &shader, NULL);
+    glCompileShader(fs);
+    glAttachShader(program, vs); glAttachShader(program, fs);
+    glLinkProgram(program); glGetProgramiv(program, GL_LINK_STATUS, &linked);
+    if (!linked) {
+        char log[1024] = {0};
+        glGetProgramInfoLog(program, sizeof(log), NULL, log);
+        fprintf(stderr, "Bloom shader failed to link. %s\n", log);
+        glGetShaderInfoLog(fs, sizeof(log), NULL, log);
+        fprintf(stderr, "%s\n", log);
+        glDeleteProgram(program);
+    }
+    glDeleteShader(fs);
+    return linked ? program : 0;
+}
 
 static unsigned char *read_file(const char *path, size_t *size)
 {
@@ -49,7 +73,45 @@ static void add_spark(double *ref, int x, int y, int w, int h, int bw, int bh,
 }
 
 enum { W = 448, H = 272, SW = 64, SH = 56 };
-static int check_scale(GLuint source, GLuint target, float scale,
+/* A centered, normalized blur preserves the energy and centroid of an
+ * interior source. Its variance adds to the input's on each axis. */
+static int check_glow(GLuint program, GLuint input, GLuint output,
+                      int w, int h, const float *before)
+{
+    static float after[(W/4)*(H/4)*4];
+    double energy[2] = {0}, x[2] = {0}, y[2] = {0}, xx[2] = {0}, yy[2] = {0};
+    glBindTexture(GL_TEXTURE_2D, output);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, w, h, 0, GL_RGBA, GL_FLOAT, NULL);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, output, 0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) return 0;
+    glBindTexture(GL_TEXTURE_2D, input);
+    glUseProgram(program);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glReadPixels(0, 0, w, h, GL_RGBA, GL_FLOAT, after);
+    if (glGetError() != GL_NO_ERROR) return 0;
+    for (int j = 0; j < 2; ++j) {
+        const float *map = j ? after : before;
+        for (int i = 0; i < w*h; ++i) {
+            double l = map[i*4]*0.2126 + map[i*4+1]*0.7152 + map[i*4+2]*0.0722;
+            int u = i%w, v = i/w;
+            energy[j] += l;
+            x[j] += l*u; y[j] += l*v;
+            xx[j] += l*u*u; yy[j] += l*v*v;
+        }
+        if (!(energy[j] > 0)) return 0;
+        x[j] /= energy[j]; y[j] /= energy[j];
+        xx[j] = xx[j]/energy[j] - x[j]*x[j];
+        yy[j] = yy[j]/energy[j] - y[j]*y[j];
+    }
+    double ratio = energy[1]/energy[0], drift = hypot(x[1]-x[0], y[1]-y[0]);
+    double vx = xx[1]-xx[0], vy = yy[1]-yy[0];
+    printf("G630 glow %dx%d energy %.5f drift %.5f variance %.5f/%.5f\n",
+           w, h, ratio, drift, vx, vy);
+    return fabs(ratio-1) < 0.003 && drift < 0.01 &&
+           fabs(vx-2) < 0.03 && fabs(vy-2) < 0.03;
+}
+
+static int check_scale(GLuint extract, GLuint resolve, const GLuint tex[3], float scale,
                        const uint8_t *indices, const float spark[3])
 {
     static float input[W*H*4], output[(W/4)*(H/4)*4];
@@ -59,12 +121,16 @@ static int check_scale(GLuint source, GLuint target, float scale,
     int bw = (w+3)/4, bh = (h+3)/4;
     float luma = spark[0]*0.2126f + spark[1]*0.7152f + spark[2]*0.0722f;
     if (luma <= 1.0f) return 0;
+    GLuint source = tex[0], target = tex[1];
     glBindTexture(GL_TEXTURE_2D, target);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, bw, bh, 0, GL_RGBA, GL_FLOAT, NULL);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target, 0);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) return 0;
     glViewport(0, 0, bw, bh);
-    glBindTexture(GL_TEXTURE_2D, source);
     int ok = 1;
     for (int move = 0; move < 3; ++move) {
         int left = move == 2 ? w-SW : (w-SW)/2 + move;
@@ -80,6 +146,9 @@ static int check_scale(GLuint source, GLuint target, float scale,
             ++count;
         }
         if (count != 401) return 0;
+        glUseProgram(extract);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target, 0);
+        glBindTexture(GL_TEXTURE_2D, source);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, w, h, 0, GL_RGBA, GL_FLOAT, input);
         glDrawArrays(GL_TRIANGLES, 0, 3);
         glReadPixels(0, 0, bw, bh, GL_RGBA, GL_FLOAT, output);
@@ -95,6 +164,8 @@ static int check_scale(GLuint source, GLuint target, float scale,
                w, h, move, count, ratio, max_error);
         /* Input and output are both rounded to half precision. */
         if (!isfinite(ratio) || fabs(ratio-1.0) > 0.005 || max_error > 0.003) ok = 0;
+        /* The last placement touches the edge, so its halo clips. */
+        if (move != 2 && !check_glow(resolve, target, tex[2], bw, bh, output)) ok = 0;
     }
     return ok;
 }
@@ -107,9 +178,8 @@ int main(int argc, char **argv)
     uint8_t *graphics, *exe;
     SDL_Window *window = NULL;
     SDL_GLContext context = NULL;
-    GLuint program = 0, vs = 0, fs = 0, vao = 0, fbo = 0, tex[2] = {0};
-    const char *v = vertex, *f = fragment;
-    GLint linked = 0;
+    GLuint program = 0, resolve = 0, vs = 0, vao = 0, fbo = 0, tex[3] = {0};
+    const char *v = vertex;
     float spark[3];
     /* Adaptive presets plus 65 percent for the height-only remainder. */
     static const float scales[] = {1.0f, 0.85f, 0.70f, 0.55f, 0.65f};
@@ -136,20 +206,11 @@ int main(int argc, char **argv)
         !(window = SDL_CreateWindow("CSB G630 bloom", W, H, SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN)) ||
         !(context = SDL_GL_CreateContext(window))) { result = 77; goto done; }
     vs = glCreateShader(GL_VERTEX_SHADER);
-    fs = glCreateShader(GL_FRAGMENT_SHADER);
     glShaderSource(vs, 1, &v, NULL); glCompileShader(vs);
-    glShaderSource(fs, 1, &f, NULL); glCompileShader(fs);
-    program = glCreateProgram();
-    glAttachShader(program, vs); glAttachShader(program, fs);
-    glLinkProgram(program); glGetProgramiv(program, GL_LINK_STATUS, &linked);
-    if (!linked) {
-        char log[1024] = {0};
-        glGetShaderInfoLog(fs, sizeof(log), NULL, log);
-        fprintf(stderr, "Bloom extraction shader failed to link. %s\n", log);
-        goto done;
-    }
-    glUseProgram(program);
-    glGenTextures(2, tex);
+    program = link_program(vs, fragment);
+    resolve = link_program(vs, resolve_fragment);
+    if (!program || !resolve) goto done;
+    glGenTextures(3, tex);
     glBindTexture(GL_TEXTURE_2D, tex[0]);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -159,14 +220,14 @@ int main(int argc, char **argv)
     glGenVertexArrays(1, &vao); glBindVertexArray(vao);
     result = 0;
     for (size_t i = 0; i < sizeof(scales)/sizeof(scales[0]); ++i)
-        if (!check_scale(tex[0], tex[1], scales[i], indices, spark)) result = 1;
+        if (!check_scale(program, resolve, tex, scales[i], indices, spark)) result = 1;
 done:
     if (vao) glDeleteVertexArrays(1, &vao);
     if (fbo) glDeleteFramebuffers(1, &fbo);
-    if (tex[0]) glDeleteTextures(2, tex);
+    if (tex[0]) glDeleteTextures(3, tex);
     if (program) glDeleteProgram(program);
     if (vs) glDeleteShader(vs);
-    if (fs) glDeleteShader(fs);
+    if (resolve) glDeleteProgram(resolve);
     if (context) SDL_GL_DestroyContext(context);
     if (window) SDL_DestroyWindow(window);
     SDL_Quit();

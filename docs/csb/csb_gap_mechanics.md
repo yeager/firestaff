@@ -15,7 +15,7 @@ does **not** claim a complete original-media playthrough or visual parity.
 |---|---|---|---|
 | 24-level CSB world | `CSB_MAX_LEVELS`, CSB dungeon world and loader | `csb_v1_decompdu_pc34_compat` | Bounded implementation verified |
 | compressed dungeon stream | `csb_v1_decompdu_pc34_compat.c` bit-packed decoder with explicit bounds checks | `csb_v1_decompdu_pc34_compat` | Bounded implementation verified |
-| ZOKATHRA object creation | Source requires C51 junk allocation, not a fireball or DM1 no-op | ReDMCSB `MENU.C:1994–2027`; false unused power helper/test removed | CSB live cast implementation and capture remain open |
+| ZOKATHRA object creation | Source requires C51 junk allocation, not a fireball or DM1 no-op | ReDMCSB `MENU.C:1994–2027`; `csb_zokathra_spell_record_original_E/J` authenticate F31 G0487 and exercise C51 transit | Bounded native cast verified; natural cast capture remains open |
 | Grey Lord | CSB Grey Lord proximity/attack classification helper | `csb_v1_grey_lord_combat_pc34_compat` | Bounded implementation verified |
 | CHANGE7_24 reincarnation | source-family vitals/stat/RNG path | `csb_v1_champion_per_stat_parity_pc34_compat`, `csb_v1_reincarnation_media_branch_pc34_compat` | Covered at runtime boundary |
 | CHANGE7_20 projectile cadence | CSB normalization keeps `+1` on every map | `csb_v1_projectile_speed_pc34_compat` | Scheduler verified |

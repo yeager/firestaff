@@ -38,7 +38,7 @@ int csb_v22_ceiling_pbr_build(int size, uint8_t *color, uint8_t *normal,
 {
     float *height;
     size_t pixels;
-    if (size < 64 || size > 1024 || (size & (size-1)) ||
+    if (size < 64 || size > 2048 || (size & (size-1)) ||
         !color || !normal || !orm || color == normal || color == orm ||
         normal == orm) return 0;
     pixels = (size_t)size * size;
@@ -55,6 +55,12 @@ int csb_v22_ceiling_pbr_build(int size, uint8_t *color, uint8_t *normal,
         float medium = noise(a*32.0f,b*32.0f,32);
         float grain = noise(a*128.0f,b*128.0f,128);
         float fine = noise(u*256.0f,v*256.0f,256);
+        /* The 2K map can resolve smaller grains. Rotate the extra octave
+         * off the mortar axes. Integer periods keep both seams continuous. */
+        if (size == 2048) {
+            float grit = noise((u+v)*512.0f,(1.0f+u-v)*512.0f,512);
+            fine += 0.30f*(grit-fine);
+        }
         float ridge = fabsf(noise(a*16.0f,b*16.0f,16)-0.5f)*2.0f;
         float crack = fmaxf(0.0f, 1.0f-ridge/0.055f) *
                       fminf(1.0f, fmaxf(0.0f, (medium-0.48f)*5.0f));

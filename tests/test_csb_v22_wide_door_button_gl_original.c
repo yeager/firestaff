@@ -53,8 +53,31 @@ static int check_door_materials(const uint8_t *indices,
         "uniform sampler2D atlas,details;uniform float crop;uniform vec4 panel;"
         "out vec4 color;"
 #include "../src/csb_gpu/csb_v22_grate_mask_glsl.inc"
+#include "../src/csb_gpu/csb_v22_post_glsl.inc"
+#include "../src/csb_gpu/csb_v22_blur_glsl.inc"
         "void main(){vec4 r=vec4(0.5/96.0,0.5/88.0,95.5/96.0,87.5/88.0);"
         "vec4 m=r;vec2 uv=gl_FragCoord.xy/vec2(384,176);"
+        "if(crop< -3.5){vec2 s=vec2(0.0625)/vec2(95,87),radius=vec2(0.04);"
+        "color=vec4(door_shadow_fraction(atlas,uv,radius,r,r),"
+        "door_shadow_fraction(atlas,uv+vec2(s.x,0),radius,r,r),"
+        "door_shadow_fraction(atlas,uv+vec2(0,s.y),radius,r,r),"
+        "door_shadow_fraction(atlas,uv,vec2(0),r,r));return;}"
+        "if(crop< -2.5){vec2 size=vec2(144,132),p=gl_FragCoord.xy/size;"
+        "vec3 c=texture(atlas,p).rgb,low=c,high=c;"
+        "for(int i=0;i<4;i++){"
+        "vec2 delta=i<2?vec2(1.0/96.0,0):vec2(0,1.0/88.0);"
+        "vec3 v=texture(atlas,p+(i%2==0?delta:-delta)).rgb;"
+        "low=min(low,v);high=max(high,v);}"
+        "vec3 v=post_spatial_resolve(atlas,p,size,vec2(0));"
+        "color=vec4(any(greaterThan(v-high,vec3(0.0001))),"
+        "any(greaterThan(low-v,vec3(0.0001))),"
+        "length(cross(v,c))>0.0001,length(v-c)>0.001);return;}"
+        "if(crop< -1.5){ivec2 ds=textureSize(atlas,0),dc=ivec2(uv*vec2(ds));"
+        "vec4 center=texelFetch(atlas,dc,0);"
+        "vec2 slope=post_depth_plane(atlas,dc,ds,center.r);"
+        "vec4 m=post_blur_tap(atlas,atlas,uv,ds,dc,center.r,slope,false,center.a);"
+        "vec4 a=post_blur_tap(atlas,atlas,uv,ds,dc,center.r,slope,true,0.0);"
+        "color=vec4(m.b/max(m.a,0.001),a.b/max(a.a,0.001),center.b,min(m.a,a.a));return;}"
         "if(crop<0.0){"
         /* Include a central ray exactly on the leaf join. */
         "if(gl_FragCoord.x==192.5)uv.x=0.5;"
@@ -186,6 +209,95 @@ static int check_door_materials(const uint8_t *indices,
     }
     printf("G248 split shadow: %d shared samples, %d seams\n",across,seams);
     if (across<100 || seams) goto done;
+    /* Shift a finite flame's projection by 1/16 source texel in each
+     * direction. Inside the panel the coverage change cannot exceed
+     * the displacement times the full alpha range, plus rounding. */
+    glUniform1f(crop_location,-4.0f);
+    glDrawArrays(GL_TRIANGLES,0,3);
+    glReadPixels(0,0,TW,TH,GL_RGBA,GL_UNSIGNED_BYTE,plain);
+    if (glGetError()!=GL_NO_ERROR) goto done;
+    int peak=0,moving=0,opaque=0,holes=0;
+    for (int y=TH/16;y<TH-TH/16;++y) for (int x=TW/16;x<TW-TW/16;++x) {
+        int k=(y*TW+x)*4;
+        for (int i=1;i<=2;++i) {
+            int change=abs((int)plain[k]-plain[k+i]);
+            if (change>peak) peak=change;
+            moving+=change>0;
+        }
+        opaque+=plain[k+3]==255;
+        holes+=plain[k+3]==0;
+    }
+    printf("G248 finite shadow motion: %d changed, peak %d/255\n",moving,peak);
+    if (moving<100 || peak>18 || !opaque || !holes ||
+        opaque+holes!=(TW-TW/8)*(TH-TH/8)) goto done;
+    /* Use the real G248 openings with controlled foreground and
+     * background depths in red and contrasting colors in blue. An
+     * interpolated tap must not admit light through an opaque bar. */
+    for (int i=0;i<SW*SH*4;i+=4) {
+        rgba[i]=rgba[i+3]?64:192;
+        rgba[i+2]=rgba[i+3];
+    }
+    glUniform1f(crop_location,-2.0f);
+    /* A second framing cuts through openings on all four screen edges.
+     * Each outer texel needs a depth estimate without an outside sample. */
+    for (int inset=0;inset<=1;++inset) {
+        int x0=inset?5:0, y0=inset?2:0;
+        int width=inset?86:SW, height=inset?81:SH;
+        for (int y=0;y<height;++y)
+            memcpy(decorated+4*y*width,rgba+4*((y+y0)*SW+x0),4*width);
+        /* Both surfaces are static. Give them the same owner so only
+         * depth can stop a motion tap crossing an opening. */
+        for (int k=3;k<width*height*4;k+=4) decorated[k]=255;
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,width,height,0,GL_RGBA,GL_UNSIGNED_BYTE,decorated);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(0,0,TW,TH,GL_RGBA,GL_UNSIGNED_BYTE,plain);
+        if (glGetError()!=GL_NO_ERROR) goto done;
+        int motion=0, aperture=0, partial=0, edges=0;
+        for (int y=0;y<TH;++y) for (int x=0;x<TW;++x) {
+            int k=4*(y*TW+x);
+            motion+=plain[k]!=plain[k+2];
+            aperture+=plain[k+1]!=plain[k+2];
+            if (!plain[k+3]) goto done;
+            if (plain[k+3]==255) continue;
+            ++partial;
+            int sx=(2*x+1)*width/(2*TW), sy=(2*y+1)*height/(2*TH);
+            if (sx==0) edges|=1;
+            if (sx==width-1) edges|=2;
+            if (sy==0) edges|=4;
+            if (sy==height-1) edges|=8;
+        }
+        printf("G248 blur leaks: %dx%d motion=%d aperture=%d partial=%d edges=%x\n",
+               width,height,motion,aperture,partial,edges);
+        if (motion || aperture || (inset ? edges!=15 : partial!=fractional)) goto done;
+    }
+    /* Scale the original G248 colors over a controlled cyan background.
+     * F0111 in DUNVIEW.C:4301-4336 blits through index 10. */
+    enum { RW=SW*3/2, RH=SH*3/2 };
+    for (int y=0;y<SH;++y) for (int x=0;x<SW;++x) {
+        int index=indices[(SH-1-y)*SW+x];
+        if (index==10) index=4;
+        for (int c=0;c<3;++c)
+            decorated[4*(y*SW+x)+c]=(palette[index][c]*255+31)/63;
+        decorated[4*(y*SW+x)+3]=255;
+    }
+    glTexImage2D(GL_TEXTURE_2D,0,GL_SRGB8_ALPHA8,SW,SH,0,GL_RGBA,GL_UNSIGNED_BYTE,decorated);
+    glUniform1f(crop_location,-3.0f);
+    glViewport(0,0,RW,RH);
+    glDrawArrays(GL_TRIANGLES,0,3);
+    glReadPixels(0,0,RW,RH,GL_RGBA,GL_UNSIGNED_BYTE,plain);
+    glViewport(0,0,TW,TH);
+    if (glGetError()!=GL_NO_ERROR) goto done;
+    int brighter=0,darker=0,hue=0,sharpened=0;
+    for (int i=0;i<RW*RH*4;i+=4) {
+        brighter+=plain[i]!=0;
+        darker+=plain[i+1]!=0;
+        hue+=plain[i+2]!=0;
+        sharpened+=plain[i+3]!=0;
+    }
+    printf("G248 upscale: above=%d below=%d hue=%d sharpened=%d\n",
+           brighter,darker,hue,sharpened);
+    if (brighter || darker || hue || sharpened<100) goto done;
+    for (int i=0;i<SW*SH*4;i+=4) rgba[i]=rgba[i+2]=0;
     /* Transparent texels have zero detail. Filtering must not invert
      * the visible iron's normal or introduce a polished rim. */
     if (!csb_v22_live_material_build_f31(profile,palette,&material)) goto done;

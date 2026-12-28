@@ -8,95 +8,144 @@ def pose(f,s,b,a) = a if attack else (s if walk else (b if rear else f))
 def ball(p,x,y,z) = icosphere(1,1) | scale(x,y,z) | move(p[0],p[1],p[2])
 def fleck(p,x,y,z) = icosphere(1,0) | scale(x,y,z) | move(p[0],p[1],p[2])
 def ring(z,w,d,f) = [(w*sin(a),f-d*cos(a),z) for a in [i*pi/9 for i in range(18)]]
-def place(k) = k | rot(0,0,90*walk+180*rear) | move(pose(0,-5,1,7),0,-2*walk-4*attack)
+# DUNVIEW.C G0219:1643, F0115:5321-5328,5465-5468 and DUNGEON.C
+# G0243:710. G636 takes precedence over attack. Build the unreflected
+# delta-three view in 56 by 74 units. Delta one reflects the same mesh.
+def place(k) = k | rot(0,0,90*walk+180*rear) | move(pose(0,-6,1,7),0,-2*walk-4*attack)
 # The high, flat skull narrows at the jaw. The two feelers sweep
 # outwards from the crown and curl down asymmetrically in G635.
-def head(k) = place(k | rot(4*walk,0,0,origin=(0,-6,68))
-    | move(0,-2+4.4*walk,-2*attack-1.9*walk))
+def head(k) = place(k | rot(-11*walk,0,0,origin=(0,-6,68))
+    | move(0,-2+4.1*walk,-2*attack-2.2*walk))
 _skull = loft([[(0,-9,59)],ring(60,4,4,-9),ring(62,7.6,6,-8),
     ring(66,8.6,8,-7),ring(70,9.3,8.6,-6),ring(73,8.7,7,-5),
     ring(74.6,5.6,5,-4),[(0,-4,75)]])
+# The two feelers bend forward past the eye at different depths.
+def sweep(s) = tube(spline([(-5.4,4*s,68),(-3+s,7*s,71),(2+3*s,9*s,73.4),
+    (5+3*s,10*s,72),(8+3*s,12*s,69.8)],n=3),
+    [0.82-0.04*i for i in range(13)],segs=7)
 def feeler(s) = tube(spline([(6*s,-4,72),(10*s,-5,76),
     (13*s,-6,78.5+s),(17*s,-7,77+s),(19*s,-7,74+s)],n=3),
     [1.01-0.059*i for i in range(13)],segs=6)
+# Part the mandibles in profile. The ivory tips follow their jaws.
+def mandible(k,s) = head(k | move(0,-1.2*s*walk,(s-0.3)*walk))
 def jaw(s) = tube([(5*s,-11,64.9),(5*s,-14,62),(4*s,-16,60),
     (3*s,-17,58),(2.3*s,-17.4,56.6)],[2.5,2.1,1.63,1.32,0.65],segs=9)
 def fang(s) = tube([(3.2*s,-17,59),(2.4*s,-18,57),
-    (1.3*s,-18.7,55.8)],[1.24,0.95,0.11],segs=7)
+    (1.3*s,-18.7,55.8)],[1.24+0.3*walk,0.95+0.15*walk,0.11+0.19*walk],segs=7)
 # Overlapping chest plates leave a black channel above the narrow
 # waist. A raised spine and two ridges define the back in G637.
 _trunk = loft([[(0,0,29)],ring(31,6,6,1),ring(35,10,7,1),ring(39,5.2,5,0),
-    ring(43,6,6,0),ring(47,8,7,-1),ring(51,10.2,7,-1),
+    ring(43,6,6-2*walk,0),ring(47,8,7,-1),ring(51,10.2,7,-1),
     ring(57,9.6,7,0),ring(60,9,6,0),ring(62,6,5,-1),[(0,-2,64)]])
-def rim(i,z,w,d) = [(w*sin(a),-d*cos(a),
+def rim(i,z,w,d) = [(w*sin(a),-(d+0.9*walk)*cos(a),
     z+4.9*i+1.6*abs(sin(a))-0.46*cos(4*a)) for a in [j*pi/9 for j in range(18)]]
 def plate(i) = loft([[(0,0,40+5*i)],rim(i,41.5,6.8+1.2*i,7),
-    rim(i,43,8.2+1.2*i,9.8+0.6*i+1.3*walk),
-    rim(i,44.5,8.7+1.2*i,10.1+0.67*i+1.7*walk),
-    rim(i,45.3,8.5+1.2*i,9.6+0.64*i+1.2*walk),
+    rim(i,43,8.2+1.2*i,9.8+0.6*i-2.2*walk),
+    rim(i,44.5,8.7+1.2*i,10.1+0.67*i-2.0*walk),
+    rim(i,45.3,8.5+1.2*i,9.6+0.64*i-2.1*walk),
     rim(i,46.6,6.5+i,7),[(0,0,48+5*i)]])
 def ridge(s) = tube([(1*s,6.5,42),(3*s,9.4,48),(4*s,10.7,54),(6*s,8.8,61)],
     [0.53,1.2,1.44,0.6],segs=7)
 def hip(s) = pose((5*s,0,35),(-4,5*s,33),(1+5*s,0,35),(7+5*s,0,37))
-def knee(s) = pose((10.4*s,-2,30),(-2+2*s,6*s,30),(1+10*s,2,30),(8+10.1*s,-4,32))
-def shin(s) = pose((10.5*s,-3,19),(4+9*s,6*s,19),(1+10*s,3,19),(8+10.1*s,-4,19))
-def ankle(s) = pose((10*s,1,5),(-8+13*s,6*s,6.2-1.2*s),(1+9*s,-1,5),(8+10*s,0,5))
+def knee(s) = pose((10.4*s,-2,30),(-3.6-0.75*s,6*s,30),(1+10*s,2,30),(8+10.1*s,-4,32))
+def shin(s) = pose((10.5*s,-3,19),(1.75+9.25*s,6*s,17.3+0.7*s),(1+10*s,3,19),(8+10.1*s,-4,19))
+def ankle(s) = pose((10*s,1,5),(-7.8+12*s,6*s,6.2-1.2*s),(1+9*s,-1,5),(8+10*s,0,5))
+# The trailing heel lifts while the far leg extends to the forward toes.
+def lead(s) = tube([hip(s),knee(s),(0,6,25),(4,6,21),shin(s),(10,6,15),
+    (7.7,6,11),ankle(s)],[4.4,4.6,3.9,3.1,3.2,2.1,1.61,1.5],segs=11)
+def trail(s) = tube([hip(s),knee(s),(-3.12,-6,26),(-4.25,-6,21),shin(s),
+    (-12,-6,15.4),(-15.9,-6,12.46),ankle(s)],
+    [4.6,4.6,2.25,1.12,2.15,1.92,1.98,2.36],segs=11)
 def leg(s) = tube(spline([hip(s),knee(s),shin(s),ankle(s)],n=3),
     [4.1,4.32,4.03,3.5,2.52,2.89,3.55,3.22,1.87,1.72],segs=11)
 def foot(k,s) = k | rot(0,0,90*walk+180*rear+9*s+walk*(1-s)*4)
     | move(ankle(s)[0],ankle(s)[1],ankle(s)[2]-5)
+# The pad tapers between the three raised toes. Only the leading
+# toes touch the floor in G636.
+def pad(s) = foot(loft([[(0,1,0.21)],ring(0.55,3.8,5.5,0.8-1.9*s),
+    ring(1.7,4.2,6.6,0.1-1.47*s),ring(3.2,4,6.34,0.3-1.66*s),
+    ring(5.24-1.25*s,3.67,5.12,1.2-0.8*s),[(0,0.5,6.7-1.3*s)]]),s)
+def claw(s,i) = foot(tube([(1.45*i,0,3.4),(2.6*i,-3,3.2),(3.8*i,-6-s,2.7),
+    (4.6*i,-8.7-1.9*s,1.97),(5*i,-11.1-2.8*s+abs(i),0.5)],
+    [2.4,2.4,2.2,1.86,0.58],segs=8),s)
 def toe(s,i) = foot(tube([(1.6*i,-1,4.7),(3*i,-4,4.4),
     (4.4*i,-7+abs(i),2.6),(5*i,-9+abs(i),0.17)],[1.9,1.64,1.35,0.25],segs=7),s)
 # The free hand curls behind the hip in profile. The club hand
 # crosses the chest on impact, leaving the opposite hand raised.
-def shoulder(s) = pose((13*s,0,59),(-12,6*s,54),(1-13*s,0,58),(7-13*s,0,57))
-def elbow(s) = pose((19,1,43),(7,6,38),(-20,-1,42),(-9,-2,49)) if s>0 else pose((-18,0,51),(-18,-7,39),(19,0,51),(20,1,51))
-_grip = pose((25,-10,56),(22.7,7,38),(-25,9,55),(-9,-13,35.6))
-_free = pose((-27,-7,39),(-13,-10,38),(27,7,39),(16,6,43))
+def shoulder(s) = pose((13*s,0,59),(-9.8,-10*s,52.6),(1-13*s,0,58),(7-13*s,0,57))
+def elbow(s) = pose((19,1,43),(7.5,-11,39.6),(-20,-1,42),(-9,-2,49)) if s>0 else pose(
+    (-18,0,51),(-18.9,8,39.0),(19,0,51),(20,1,51))
+_grip = pose((25,-10,56),(22.0,-11,38),(-25,9,55),(-9,-13,35.6))
+_free = pose((-27,-7,39),(-10,6,36.4),(27,7,39),(16,6,43))
 def hand(s) = _grip if s>0 else _free
 def along(a,b,t) = ((1-t)*a[0]+t*b[0],(1-t)*a[1]+t*b[1],(1-t)*a[2]+t*b[2])
 def upper(s) = tube([along(shoulder(s),elbow(s),t) for t in (0,0.22,0.47,0.74,0.97)],
-    [3.26,4.05,3.45,2.74,2.05],segs=10)
+    [3.26,4.05+0.45*walk,3.45+0.37*walk,2.74,2.05],segs=10)
+# G636 shows the outer arm edge below the shoulder plate and the
+# bent forearm crossing the waist behind the carapace.
+def reach(s) = tube(spline([elbow(s),(13,-11,37.8),(17,-11,37),hand(s)],n=2),
+    [2.4,2.5,2,1.6,2.2,2.84,2.56],segs=10)
 def fore(s) = tube([along(elbow(s),hand(s),t) for t in (0,0.24,0.41,0.69,1)],
     [2.4,3.54,3.32,2.08,1.82],segs=10)
 def grasp(k) = k | rot(0,-70*attack,0) | move(_grip[0],_grip[1],_grip[2])
-def knuckle(i) = grasp(tube([(2.8,-1,1.72*i),(0,-3.3,1.72*i),
-    (-3,-2.8,1.72*i)],[1.2,1.1,0.7],segs=7))
+def knuckle(i) = grasp(tube([(2.8,-1,1.72*i),(0,-3.3-0.5*walk,1.72*i),
+    (-3,-2.8-0.6*walk,1.72*i)],[1.2,1.1,0.7],segs=7))
+# Small paired plates taper below the belt at the front of the hip.
+def spur(s) = tube([(-4,s*6,33),(2,s*7,33),(6,s*7,32),(7,s*7,29),(7,s*7,26)],
+    [2.4,3.1,2.48,1.72,0.28],segs=10)
 def digit(i) = tube([(1.4*i,0,0),(2*i,-1,-2),(2.3*i,-2,-5),(2*i,-3,-6),(1.6*i,-4,-4.8)],
-    [1.16,1.21,1,0.79,0.19],segs=7) | move(_free[0],_free[1],_free[2])
+    [1.16,1.21,1,0.79,0.19],segs=7) | rot(0,-88*walk,0) | move(_free[0],_free[1],_free[2])
 # A tapered grip with a flared, irregular head. The G638 blow
 # points towards the party with the grain crossing the frame.
-def wield(k) = k | scale(1+0.45*attack,1,1) | rot(90*attack,pose(1,0,1,-7),-22*attack)
+def wield(k) = k | scale(1+0.45*attack-0.135*walk,1,1-0.005*walk)
+    | rot(90*attack,pose(1,0,1,-7),-22*attack)
     | move(_grip[0],_grip[1],_grip[2])
 def stave(z,w) = [(w*(1+0.08*sin(4*a+z*0.17))*sin(a),
     -w*cos(a),z) for a in [i*pi/7 for i in range(14)]]
 _club = loft([[(0,0,-9)],stave(-8,1.7),stave(0,2.4),stave(7,3.5),
     stave(12+4*walk,4.3),stave(17+10*walk,6.6),
-    stave(21+12*walk,5.8),[(0,0,21.5+12*walk)]])
+    stave(21+12*walk,5.8-1.6*walk),[(0,0,21.5+12*walk)]])
 def grain(a) = tube([(r*sin(a+0.01*z),-r*cos(a+0.01*z),z) for (r,z) in
-    [(3.1,5),(4.1,12+4*walk),(6.6,17+10*walk),(5.5,21+12*walk)]],
+    [(3.1,5),(4.1,12+4*walk),(6.6,17+10*walk),(5.5-1.4*walk,21+12*walk)]],
     [0.38,0.73,0.93,0.55],segs=6)
-shell = join(head(_skull),[head(feeler(s)) for s in (-1,1)],
-    [place(plate(i)) for i in range(4)],
-    place(loft([[(0,0,29)],ring(31,6.7,6,0),ring(34,11.75,8.4,0),
-        ring(37,11,7.8,0),ring(39,7.7,6.4,0),[(0,0,40)]])),
-    [ball(shoulder(s),5.4,4.2,3.9+1.1*walk) for s in (-1,1)],
-    [upper(s) for s in (-1,1)],[leg(s) for s in (-1,1)],
-    [ball(shin(s),4.1-1.2*walk,3.6,5.12-2.43*walk) for s in (-1,1)],
-    ball(_free,4.15,3.4,3.7),ball(_grip,4.1,3.51,4.6)) | mat("shell",color="#ffb600")
-joint = join([fore(s) for s in (-1,1)],[fleck(elbow(s),3.1,3.3,3.12) for s in (-1,1)],
-    [place(ridge(s)) for s in (-1,1)],[head(jaw(s)) for s in (-1,1)],
+shell = join(head(_skull),[head(feeler(s)) for s in (-1,1)] if walk==0 else [],
+    [place(plate(i) | move(0,0,(1.7-1.65*i)*walk)) for i in range(4)],
+    place(loft([[(0,0,29)],ring(31,6.7,6+2.8*walk,-5*walk),ring(34,11.75,8.4+2.65*walk,-3.6*walk),
+        ring(37,11,7.8+2.2*walk,-3*walk),ring(39,7.7,6.4+0.2*walk,-2.8*walk),[(0,0,40)]])),
+    [ball(shoulder(s),5.4+1.8*walk,4.2,3.9+2.4*walk) for s in (-1,1)],
+    [upper(s) for s in (-1,1)],
+    [trail(-1),lead(1)] if walk else [leg(s) for s in (-1,1)],
+    [ball(shin(s),4.1-(1.2-0.66*s)*walk,3.6,5.12-2.1*walk) for s in (-1,1)],
+    ball(_free,4.15,3.4,3.7),ball(_grip,4.1+1.45*walk,3.51,4.6+0.85*walk)) | mat("shell",color="#ffb600")
+joint = join([spur(s) for s in (-1,1)] if walk else [],
+    [sweep(s) for s in (-1,1)] if walk else [],
+    fore(-1),reach(1) if walk else fore(1),
+    [fleck(elbow(s),3.1,3.3,3.12) for s in (-1,1)],
+    [place(ridge(s) | move(0,-2.4*walk,0)) for s in (-1,1)],
+    [mandible(jaw(s),s) for s in (-1,1)],
     [place(tube([(s*3,-11,53),(s*6,-10,54),(s*10,-6,57)],[1,1.32,0.73],segs=7)) for s in (-1,1)],
-    [toe(s,i) for s in (-1,1) for i in (-1,0,1)],
-    [foot(ball((0,-2*walk,3.2),4.35,4+5.4*walk,2.87+0.25*walk),s) for s in (-1,1)],
+    [claw(s,i) if walk else toe(s,i) for s in (-1,1) for i in (-1,0,1)],
+    [pad(s) if walk else foot(ball((0,0,3.2),4.35,4,2.87),s) for s in (-1,1)],
     [knuckle(i) for i in (-1,0,1)],[digit(i) for i in (-1,0,1)]) | mat("joint",color="#da916d")
 dark = join(place(_trunk),head(ball((0,-13,61),5,3.6,3)),
     [head(ball((s*6.32,-10,67.1),3.48,3.4,3.14)) for s in (-1,1)]) | mat("dark",color="#000000")
-shine = join([fleck((shin(s)[0]+s,shin(s)[1]-3,21),1,1.2,2.1) for s in (-1,1)],
+# Raised facets catch the light across the brow, shoulder and shin.
+def facet(path) = tube(path,[0.44,0.87,0.67,0.39],segs=6)
+def facets() = join(
+    facet([(-8,-4,68),(-6,-7.5,67),(-5,-8.5,68),(-3,-6.7,69)]),
+    facet([(-6,-6,63),(-4,-7.6,61),(-1,-7.2,59),(3,-6,58)]),
+    facet([(-8,-13.6,56),(-7.5,-14,54),(-7,-14,52),(-8,-13.7,49)]),
+    facet([(-4,-13.2,50),(0,-14,51),(2,-13,50),(4,-12,48)]),
+    facet([(8,-13,41),(10,-13,40),(12,-12.9,39.5),(14,-12,38)]),
+    facet([(1,4,26),(4,3.5,24),(6,3.4,22),(8,4,20)]),
+    facet([(-16,-7,14),(-15,-7,15),(-13,-7,16),(-11,-7,16)]))
+shine = join(facets() if walk else [],
+    [fleck((shin(s)[0]+s,shin(s)[1]-3,21-3*walk),1,1.2,2.1) for s in (-1,1)],
     [fleck((hand(s)[0],hand(s)[1]-2.33,hand(s)[2]+1.8),2.3,1.64,1.45) for s in (-1,1)],
     head(ball((0,-14.5,67),0.92,1.12,3.37))) | mat("shine",color="#ffdb92")
-eye = join([head(ball((s*(6.55-0.8*rear),-11.2,68.3),3.08,3,2.58)) for s in (-1,1)]) | mat("eye",color="#ff0000")
-teeth = join([head(fang(s)) for s in (-1,1)]) | mat("teeth",color="#ffffff")
+eye = join([head(ball((s*(6.55-0.8*rear+1.5*walk),-11.2+2.32*walk,68.3-0.9*walk),
+    3.08,3+0.77*walk,2.58+walk)) for s in (-1,1)]) | mat("eye",color="#ff0000")
+teeth = join([mandible(fang(s),s) for s in (-1,1)]) | mat("teeth",color="#ffffff")
 wood = wield(_club) | mat("wood",color="#924924")
 bark = join([wield(grain(i*pi/4)) for i in range(8)]) | mat("bark",color="#b66d24")
 # C marks the recessed grain and D the mandible root in G635.
@@ -105,4 +154,5 @@ groove = join(wield(tube([(-2.6,-2.3,21+12*walk),(-1.6,-1.7,21.6+12*walk),
     [wield(tube([(2*sin(a),-2*cos(a),0),
     (4*sin(a),-4*cos(a),10+4*walk),(6.1*sin(a),-6.1*cos(a),17+10*walk)],
     [0.46,0.68,0.64],segs=5)) for a in [0.39+i*pi/2 for i in range(4)]]) | mat("groove",color="#494949")
-root = join([head(fleck((s*3.4,-17.35,59.65),1.85,1.5,1.75)) for s in (-1,1)]) | mat("root",color="#b6b6b6")
+root = join([head(fleck((s*(3.4+1.4*walk),-17.35+(2.52-0.6*s)*walk,59.65-0.6*walk),
+    1.85+0.55*walk,1.5+0.5*walk,1.75+0.4*walk)) for s in (-1,1)]) | mat("root",color="#b6b6b6")

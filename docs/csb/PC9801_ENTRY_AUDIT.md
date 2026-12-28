@@ -153,3 +153,21 @@ Four unrelocated instructions at offsets 0x2f06, 0x2f0a, 0x2fba and
 and far call were excluded. Four focused tests passed with Capstone.
 An emulator trace must still establish vector installation, retrieval and
 dispatch during a real game launch.
+
+## Additional isolated CSB load-module windows
+
+The window checker accepts repeatable `--offset` arguments and an existing
+private `--work-dir` for temporary original bytes. Without offsets it retains
+the original four windows. Each selected 0x400-byte window must fit in the
+authenticated load module.
+
+```sh
+python3 tools/verify_csb_pcrecomp.py --pcrecomp /private/pcrecomp \
+  --exe /private/CSB.EXE --work-dir /private/build \
+  --offset 0x1400 --offset 0x1800
+```
+
+The two additional local windows compared 2,016 and 1,808 instruction/vector
+pairs respectively, with no differences. These are isolated pcrecomp
+instruction checks, with the documented harness adjustments. They do not
+establish execution of the full program or video parity.

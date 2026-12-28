@@ -41,9 +41,24 @@ Confirm the pose against movement before reusing them.
 The 2× captures use viewport origins (0,106) for F31E and (0,102)
 for F31J. The Japanese movement controls are lower on the screen.
 Capture the language-selected game, and crop the native Firestaff
-frame at its edition's viewport origin before comparing. Both routes
-matched all 913,920 logical pixels each, with no nonuniform 2× blocks.
-These comparisons cover the recorded lighting and route only.
+frame at its edition's viewport origin before comparing.
+
+The older directory labeled as a Japanese route contained English
+frames after the language toggle. Its frames must not be used as F31J
+evidence.
+
+For standard 640×480 gameplay captures, the optional
+`csb_tsugaru_capture.py --edition f31e` or `--edition f31j` check
+rejects captures whose movement-control positions do not establish
+the requested edition. It checks the cyan control bands and rejects
+ambiguous layouts. Menus, hidden controls and other layouts require
+separate verification. The check does not authenticate the game
+executable or RAM pose. A new Tsugaru run kept the Japanese menu selected and used
+the Japanese movement controls. All 30 RAM-verified F31J poses matched
+the current native raster, with zero differing pixels out of 913,920
+and zero nonuniform blocks. The English route also matched 913,920
+pixels on re-export using its recorded poses. These checks cover the
+recorded lighting and camera poses, and do not test movement timing.
 
 ## Batch comparison
 
@@ -84,11 +99,42 @@ python3 tools/compare_csb_fmtowns_route.py /private/route.json \
 The work directory must already exist. Temporary indexed viewports
 are removed after each comparison. The probe changes only the camera
 pose and does not advance the saved simulation.
+
+To check bounded runtime movement instead of overriding the camera,
+add a `route` string to each relevant frame, such as `"route": "LFF"`.
+This requires the native probe. Each command string starts from the
+selected save or new-game state. The probe must reach the RAM pose
+declared for that frame. It rejects blocked moves and level changes.
+The comparison does not replay elapsed ticks or other game events.
+
+For poses in the original new-game state, use `--new-game` instead of
+`--save`. The `--data-dir` argument also accepts the local FM Towns
+JA-EN archive. The probe selects the manifest's language explicitly.
+New-game comparisons do not reproduce changes to creatures, doors or
+other dynamic state along the recorded route.
+
+The new-game probe reproduced all 30 fresh F31E poses and two sampled
+F31J poses without differing pixels. All 30 F31J frames also matched
+using their independently exported indexed viewports.
+
 Exit status 0 means every declared pose and pixel matched. Status 1
 indicates a pixel difference, and status 2 indicates invalid input or
 a pose mismatch. Keep manifests, dumps and captures outside Git.
 The tool checks the supplied pose against RAM and does not establish
 that the selected memory offset or lighting is correct.
+
+For standard full-screen gameplay captures, set
+`"check_edition_controls": true` in the manifest to check the movement
+control positions on every frame before rendering. A mislabeled or
+ambiguous layout is rejected. This option requires 640×480 captures
+with visible movement controls. Leave it disabled for other layouts
+and establish the edition independently. It does not authenticate
+the executable or replace the RAM pose check.
+
+Fresh F31E and F31J routes passed 30 frames each with zero differing pixels
+and zero nonuniform blocks. Each pose was read from the paused RAM dump.
+Relabeling the Japanese route as F31E was rejected. These checks cover
+fixed poses and do not establish movement timing.
 
 For captures with a live palette dump, add `palette_log` and
 `palette_page` to the manifest. Run `DUMP PALETTE` once while paused
@@ -124,6 +170,15 @@ simulate movement, time, doors or creature updates. Compare only
 frames whose other state still matches the saved state. Bind each
 capture to its paused Tsugaru RAM pose using the batch manifest above.
 
+To exercise bounded movement after loading the save, append `--route`
+and a command string after the output path. `F`, `B`, `l`, `r`, `L` and
+`R` mean forward, backward, strafe left, strafe right, turn left and turn
+right. The probe rejects blocked or unsupported steps and writes no
+viewport on failure. It accepts at most 32 commands and inserts no clock
+ticks. For example, append `--route LFF` to turn left and move twice.
+The original F31J save regression compares two such routes with their
+fixed-pose viewports. It does not establish emulator movement timing.
+
 For the tested Japanese save, a FAT12 disk image with 1024-byte sectors,
 8 sectors per track, 2 heads and 192 root entries let Tsugaru load the
 local `CSBGAME-JP.DAT` as `CSBGAME.DAT`. The captured saved pose at
@@ -131,6 +186,38 @@ map 0, (13,13), direction 1 matched all 30,464 native pixels at light
 row 0. A 512-entry root layout produced a damaged-game dialog in
 the emulator, even though a host FAT checker accepted the image.
 Keep disk wrappers and captures private.
+
+The FM Towns disk also needs its IPL4 boot sector. A host FAT12 format
+alone was rejected as an invalid save disk in Tsugaru. The local
+Tsugaru `-GENFD <private-image> 1232` template supplies the IPL4 sector
+and compatible geometry. Preserve its boot sector when inserting the
+local save, and mount the image with write access. Move the pointer
+outside the viewport before capturing.
+
+The private wrapper tool preserves the IPL4 sector and writes the save
+into an empty template. Create the template with the local Tsugaru
+`-GENFD <private-template> 1232` command, then run
+
+```sh
+python3 tools/csb_fmtowns_save_disk.py --template <private-template> \
+  --save <local-CSBGAME.DAT> --output <new-private-image>
+```
+
+The output must not exist. The tool rejects nonempty or incompatible
+templates. Do not commit the template, save or resulting disk.
+
+A repeated F31J capture with that wrapper and the authenticated save
+had RAM pose (13,13), direction 1. The native save probe matched all
+30,464 viewport pixels at light row 0, with zero nonuniform scaled
+blocks. The first capture still had the pointer over the floor and
+differed at 180 pixels. This check covers the initial saved frame
+only and does not establish movement or combat timing.
+
+Using the generated wrapper and the route comparison tool, three paused F31J frames
+after turning left and moving forward twice matched the native saved
+route probe. The RAM poses were (13,13,0), (13,12,0) and (13,11,0).
+All 91,392 viewport pixels matched with zero nonuniform blocks.
+This verifies the resulting views, not the delay between commands.
 
 The same Japanese save was compared over 11 paused frames, including
 the front-wall champion portrait. With the captured page 1 palette,
@@ -472,3 +559,25 @@ for the original and 198.47/197.18/196.11 for Modern. The ceiling crop
 averages of different rendering styles. They identify remaining lighting
 and material differences and do not establish frame-by-frame parity.
 Keep the captures and comparison outside Git.
+
+Palette logs are read sequentially. Every `16-Color Palette` header must
+be followed by complete Page0 and Page1 lines. A truncated dump is rejected
+even if later dumps could make the total count appear correct. This keeps
+palette entries aligned with the declared frames.
+
+The English and Japanese 30-pose routes were also re-rendered from the
+original local FM Towns archive with `--new-game` and the pose-confirmed
+probe. Each edition matched all 913,920 viewport pixels, with no
+nonuniform capture blocks. The probe sets camera poses without advancing
+the game clock.
+
+## F31 recruited portcullis and stair progression
+
+The original F31E/J new-game handoff regression now recruits DEMA and
+rejoins the documented map-0 route to (17,6) east. It publishes the next
+F0128 frame before clicking the source C05 zone, waits for C10 to open
+the portcullis, then walks through and takes the stair to map 1 (18,4)
+south. This verifies the live M11 input, runtime door event and map
+handoff together using the original media. The documented Tsugaru route
+uses Slogar, so this test does not claim matching encounter timing,
+combat outcomes or full-frame parity after recruitment.

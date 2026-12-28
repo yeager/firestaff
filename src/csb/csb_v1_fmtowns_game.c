@@ -1,6 +1,7 @@
 #include "csb_v1_fmtowns_game.h"
 
 #include "redmcsb_f7061_save_header_pc34_compat.h"
+#include "redmcsb_f7090_make_new_adventure_pc34_compat.h"
 #include "redmcsb_f7062_save_header_pc34_compat.h"
 #include "redmcsb_f7055_saveutil_pc34_compat.h"
 #include "fs_portable_compat.h"
@@ -217,6 +218,18 @@ done:
     if (fclose(source) != 0) ok = 0;
     if (!ok) remove(destination_path);
     return ok;
+}
+
+static int csb_v1_fmtowns_game_replace_file(const char *source_path,
+                                            const char *destination_path)
+{
+#if defined(_WIN32)
+    /* Win32 rename does not replace an existing save slot. Keep the
+     * destination intact if replacement fails. */
+    return MoveFileExA(source_path, destination_path, MOVEFILE_REPLACE_EXISTING) != 0;
+#else
+    return rename(source_path, destination_path) == 0;
+#endif
 }
 
 static void csb_v1_fmtowns_game_write_le16(unsigned char *bytes,
@@ -1373,7 +1386,8 @@ static int csb_v1_fmtowns_game_write_user_save_internal(
     CSB_V1_BootProfile *profile,
     const CSB_V1_FmtownsGameHandoffReceipt *game_receipt,
     const CSB_V1_FmtownsStartupPortraitReceipt *portraits,
-    const char *save_path, int rotate_backup)
+    const char *save_path, int rotate_backup,
+    const unsigned char *adventure_source_header)
 {
     CSB_V1_FmtownsUserSaveReceipt receipt;
     CSB_V1_RuntimeProfile *runtime;
@@ -1522,6 +1536,16 @@ static int csb_v1_fmtowns_game_write_user_save_internal(
             header, sizeof(header), CSB_V1_FMTOWNS_CSB_HEADER_KEY_WORD_INDEX)) {
         goto done;
     }
+    if (adventure_source_header) {
+        /* CEDTINCI.C F7090 copies the source noise, GameID+1 and
+         * Platform. The save writer rekeys the header below. */
+        memcpy(header + 256u, adventure_source_header + 256u, 40u);
+        csb_v1_fmtowns_game_write_le32(header + 0x134u,
+            csb_v1_fmtowns_game_read_le32(adventure_source_header + 0x134u) + 1u);
+        memcpy(header + CSB_V1_FMTOWNS_SAVE_HEADER_PLATFORM_OFFSET,
+               adventure_source_header + CSB_V1_FMTOWNS_SAVE_HEADER_PLATFORM_OFFSET, 2u);
+        header[CSB_V1_FMTOWNS_SAVE_HEADER_USELESS_OFFSET] = 2u;
+    }
     for (index = 0u; index < 5u; ++index) {
         keys[index] = csb_v1_fmtowns_game_read_le16(
             header + CSB_V1_FMTOWNS_SAVE_HEADER_KEYS_OFFSET + index * 2u);
@@ -1658,12 +1682,18 @@ static int csb_v1_fmtowns_game_write_user_save_internal(
             random_words, REDMCSB_F7062_RANDOM_WORDS,
             encoded_header, sizeof(encoded_header))) goto done;
     memcpy(file_bytes, encoded_header, sizeof(encoded_header));
-    if (snprintf(temp_path, sizeof(temp_path), "%s.firestaff-tmp", save_path) < 0 ||
-        strlen(temp_path) >= sizeof(temp_path) ||
-        !(file = fopen(temp_path, "wb")) ||
-        fwrite(file_bytes, 1u, file_size, file) != file_size ||
-        fclose(file) != 0) {
+    {
+        int written = snprintf(temp_path, sizeof(temp_path), "%s.firestaff-tmp", save_path);
+        if (written < 0 || (size_t)written >= sizeof(temp_path)) goto done;
+    }
+    if (!(file = fopen(temp_path, "wb")) ||
+        fwrite(file_bytes, 1u, file_size, file) != file_size) {
         if (file) fclose(file);
+        file = NULL;
+        remove(temp_path);
+        goto done;
+    }
+    if (fclose(file) != 0) {
         file = NULL;
         remove(temp_path);
         goto done;
@@ -1677,7 +1707,7 @@ static int csb_v1_fmtowns_game_write_user_save_internal(
             goto done;
         }
     }
-    if (rename(temp_path, save_path) != 0) {
+    if (!csb_v1_fmtowns_game_replace_file(temp_path, save_path)) {
         remove(temp_path);
         goto done;
     }
@@ -1717,7 +1747,7 @@ int csb_v1_fmtowns_game_write_user_save(
     const char *save_path)
 {
     return csb_v1_fmtowns_game_write_user_save_internal(
-        profile, game_receipt, NULL, save_path, 1);
+        profile, game_receipt, NULL, save_path, 1, NULL);
 }
 
 static int csb_v1_fmtowns_game_create_user_save_from_startup_internal(
@@ -1783,7 +1813,7 @@ static int csb_v1_fmtowns_game_create_user_save_from_startup_internal(
     free(startup_bytes);
     random_before = profile->runtime.csbwin_random_seed;
     if (!csb_v1_fmtowns_game_write_user_save_internal(
-            profile, game_receipt, portraits, staging_path, 0)) goto done;
+            profile, game_receipt, portraits, staging_path, 0, NULL)) goto done;
     /* The target was absent on entry and is checked again before publication.
      * Do not replace a slot another process has created while F7052 ran. */
     existing = fopen(save_path, "rb");
@@ -1801,6 +1831,54 @@ done:
         remove(staging_path);
     }
     return ok;
+}
+
+int csb_v1_fmtowns_game_write_loaded_utility_user_save(
+    CSB_V1_BootProfile *profile,
+    const CSB_V1_FmtownsGameHandoffReceipt *game_receipt,
+    const CSB_V1_PartyState *party,
+    const CSB_V1_FmtownsStartupPortraitReceipt *portraits,
+    const char *save_path)
+{
+    CSB_V1_FmtownsUserSaveReceipt receipt;
+    CSB_V1_FmtownsStartupState *source;
+    CSB_V1_BootProfile *private_profile;
+    int saved = 0;
+    if (!profile || !game_receipt || !party || !portraits || !save_path ||
+        !profile->runtime.csbwin_random_seed_valid ||
+        !csb_v1_fmtowns_utility_champion_names_unique(party)) return 0;
+    source = calloc(1u, sizeof(*source));
+    private_profile = calloc(1u, sizeof(*private_profile));
+    if (!source || !private_profile) goto done;
+    *private_profile = *profile;
+    memset(&private_profile->runtime, 0, sizeof(private_profile->runtime));
+    memset(&receipt, 0, sizeof(receipt));
+    /* CEDTINCD.C:109-129 and CEDTINC8.C F7052:72-86, 174-190.
+     * Reopen the selected CSBGAME, not MINI.DAT. Its map, clock, active
+     * groups, timeline and dungeon tail must remain one source GAME. */
+    if (!csb_v1_fmtowns_game_user_save_open(profile, game_receipt, save_path, &receipt) ||
+        !csb_v1_fmtowns_game_load_user_save_state(&receipt, source) ||
+        !csb_v1_fmtowns_game_apply_startup_state_private(source, &private_profile->runtime) ||
+        csb_v1_runtime_set_party_state(&private_profile->runtime, party) != 0)
+        goto done;
+    private_profile->runtime.csbwin_random_seed = profile->runtime.csbwin_random_seed;
+    private_profile->runtime.csbwin_random_seed_valid = 1;
+    saved = csb_v1_fmtowns_game_write_utility_user_save(
+        private_profile, game_receipt, portraits, save_path);
+    if (saved) profile->runtime.csbwin_random_seed = private_profile->runtime.csbwin_random_seed;
+done:
+    if (private_profile) {
+        if (private_profile->runtime.dungeon_handle) {
+            csb_v1_dungeon_free(private_profile->runtime.dungeon_handle);
+            free(private_profile->runtime.dungeon_handle);
+        }
+        free(private_profile);
+    }
+    if (source) {
+        csb_v1_fmtowns_game_startup_state_free(source);
+        free(source);
+    }
+    return saved;
 }
 
 int csb_v1_fmtowns_game_create_user_save_from_startup(
@@ -1833,7 +1911,124 @@ int csb_v1_fmtowns_game_write_utility_user_save(
     if (!portraits || !portraits->valid ||
         portraits->source_size != sizeof(portraits->source_bytes)) return 0;
     return csb_v1_fmtowns_game_write_user_save_internal(
-        profile, game_receipt, portraits, save_path, 1);
+        profile, game_receipt, portraits, save_path, 1, NULL);
+}
+
+static uint8_t csb_v1_fmtowns_adventure_random(void *context)
+{
+    return (uint8_t)csb_v1_fmtowns_game_next_source_random_word((uint32_t *)context);
+}
+
+static void csb_v1_fmtowns_adventure_empty_slot(
+    void *context, uint16_t champion, uint16_t slot, uint16_t thing)
+{
+    /* The admission gate below permits only empty slots, for which
+     * F7020 has no object modifier to remove. */
+    (void)context; (void)champion; (void)slot; (void)thing;
+}
+
+int csb_v1_fmtowns_game_make_new_adventure_pc34(
+    CSB_V1_BootProfile *profile,
+    const CSB_V1_FmtownsGameHandoffReceipt *game_receipt,
+    const CSB_V1_PartyState *party,
+    const CSB_V1_FmtownsStartupPortraitReceipt *portraits,
+    const char *save_path)
+{
+    CSB_V1_FmtownsUserSaveReceipt receipt;
+    CSB_V1_FmtownsStartupState *startup = NULL;
+    CSB_V1_BootProfile *private_profile = NULL;
+    CSB_V1_PartyState *destination = NULL;
+    CSB_V1_SaveHeader unused_source = {0}, unused_destination = {0};
+    unsigned char source_header[CSB_V1_FMTOWNS_SAVE_HEADER_BYTES];
+    unsigned char *mini = NULL;
+    uint16_t platform = 0, useless = 0;
+    uint32_t random_state;
+    char stage[1024], backup[1024];
+    FILE *file = NULL;
+    int staged = 0, saved = 0, i, j, stage_length;
+    if (!profile || !game_receipt || !party || !portraits || !save_path ||
+        !profile->runtime.csbwin_random_seed_valid ||
+        !csb_v1_fmtowns_utility_champion_names_unique(party) ||
+        !portraits->valid || portraits->source_size != sizeof(portraits->source_bytes) ||
+        !csb_v1_fmtowns_game_user_save_open(profile, game_receipt, save_path, &receipt) ||
+        receipt.party_champion_count != party->ChampionCount ||
+        /* F7086 calls F7272 with criterion 3: CSB prison or DM.
+         * This bounded owner supports only the CSB prison source. */
+        receipt.dungeon_id != CSB_V1_FMTOWNS_SAVE_HEADER_DUNGEON_CSB_PRISON ||
+        !csb_v1_fmtowns_game_original_backup_path(save_path, backup, sizeof(backup))) return 0;
+    stage_length = snprintf(stage, sizeof(stage), "%s.firestaff-adventure", save_path);
+    if (stage_length < 0 || (size_t)stage_length >= sizeof(stage)) return 0;
+    /* F7020/F7019 gives no modifier for a type-0 text thing.
+     * The original F31J prison save has 0x00ff in slot 29; F7090
+     * clears it just like an empty slot. Reject all other nonempty
+     * slots until object-modifier ownership is available. */
+    for (i = 0; i < party->ChampionCount; ++i)
+        for (j = 0; j < CSB_V1_SLOT_COUNT; ++j)
+            if (party->Champions[i].Slots[j] != 0xffffu &&
+                !(j == 29 && party->Champions[i].Slots[j] == 0x00ffu)) return 0;
+    if (!(file = fopen(save_path, "rb"))) return 0;
+    if (fread(source_header, 1u, sizeof(source_header), file) != sizeof(source_header)) {
+        fclose(file); return 0;
+    }
+    fclose(file); file = NULL;
+    if (!redmcsb_f7061_is_read_save_header_successful_pc34(
+            source_header, sizeof(source_header), CSB_V1_FMTOWNS_CSB_HEADER_KEY_WORD_INDEX))
+        return 0;
+    startup = calloc(1u, sizeof(*startup));
+    private_profile = calloc(1u, sizeof(*private_profile));
+    destination = calloc(1u, sizeof(*destination));
+    if (!startup || !private_profile || !destination) goto done;
+    *private_profile = *profile;
+    memset(&private_profile->runtime, 0, sizeof(private_profile->runtime));
+    /* CEDTINCD.C F7051 loads MINI into C1_GAME_DESTINATION.
+     * F7090 copies only the source champions into that world. */
+    if (!csb_v1_fmtowns_game_load_startup_state(game_receipt, startup) ||
+        !csb_v1_fmtowns_game_apply_startup_state_private(startup, &private_profile->runtime))
+        goto done;
+    *destination = private_profile->runtime.party_state;
+    memcpy(destination->Champions, party->Champions, sizeof(destination->Champions));
+    random_state = profile->runtime.csbwin_random_seed;
+    if (!redmcsb_f7090_make_new_adventure_pc34(
+            &unused_source, receipt.platform, &unused_destination, &platform, &useless,
+            party, destination, (uint16_t)party->ChampionCount,
+            csb_v1_fmtowns_adventure_random, csb_v1_fmtowns_adventure_empty_slot,
+            &random_state) ||
+        csb_v1_runtime_set_party_state(&private_profile->runtime, destination) != 0)
+        goto done;
+    private_profile->runtime.csbwin_random_seed = random_state;
+    private_profile->runtime.csbwin_random_seed_valid = 1;
+    mini = malloc(game_receipt->startup_mini_size);
+    if (!mini || !csb_v1_fmtowns_game_read_startup_span(
+            game_receipt, 0u, mini, game_receipt->startup_mini_size) ||
+        !(file = fopen(stage, "wbx"))) goto done;
+    staged = 1;
+    if (fwrite(mini, 1u, game_receipt->startup_mini_size, file) !=
+            game_receipt->startup_mini_size) goto done;
+    if (fclose(file) != 0) { file = NULL; goto done; }
+    file = NULL;
+    if (!csb_v1_fmtowns_game_write_user_save_internal(private_profile, game_receipt,
+            portraits, stage, 0, source_header)) goto done;
+    /* Publish only after a fully written, authenticated destination exists.
+     * Keep the original source slot as the native recovery sibling. */
+    if (!csb_v1_fmtowns_game_copy_file(save_path, backup) ||
+        !csb_v1_fmtowns_game_replace_file(stage, save_path)) goto done;
+    staged = 0;
+    profile->runtime.csbwin_random_seed = private_profile->runtime.csbwin_random_seed;
+    saved = 1;
+done:
+    if (file) fclose(file);
+    if (staged) remove(stage);
+    free(mini);
+    if (private_profile) {
+        if (private_profile->runtime.dungeon_handle) {
+            csb_v1_dungeon_free(private_profile->runtime.dungeon_handle);
+            free(private_profile->runtime.dungeon_handle);
+        }
+        free(private_profile);
+    }
+    if (startup) { csb_v1_fmtowns_game_startup_state_free(startup); free(startup); }
+    free(destination);
+    return saved;
 }
 
 int csb_v1_fmtowns_game_start_new_dungeon(CSB_V1_BootProfile *profile)
@@ -2146,7 +2341,8 @@ int csb_v1_fmtowns_game_user_save_open(
             header, sizeof(header), CSB_V1_FMTOWNS_CSB_HEADER_KEY_WORD_INDEX) ||
         0;
     if (!header_ok ||
-        header[CSB_V1_FMTOWNS_SAVE_HEADER_USELESS_OFFSET] != 1u ||
+        (header[CSB_V1_FMTOWNS_SAVE_HEADER_USELESS_OFFSET] != 1u &&
+         header[CSB_V1_FMTOWNS_SAVE_HEADER_USELESS_OFFSET] != 2u) ||
         header[CSB_V1_FMTOWNS_SAVE_HEADER_FORMAT_OFFSET] !=
             CSB_V1_FMTOWNS_SAVE_HEADER_FORMAT_C5 ||
         csb_v1_fmtowns_game_read_le16(

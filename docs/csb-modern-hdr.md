@@ -1,7 +1,9 @@
 # CSB Modern HDR output
 
 Set `FIRESTAFF_CSB_HDR10=1` before starting Firestaff to request SDL's linear
-HDR renderer. The supported SDL backends are Direct3D 12, Direct3D 11 and Metal.
+HDR renderer. Set `FIRESTAFF_CSB_HDR10=pq` to request the native 10-bit
+ST2084 swapchain when SDL 3.4 and the display backend support it. If native
+creation fails, the request falls back to the linear renderer. The supported SDL backends are Direct3D 12, Direct3D 11 and Metal.
 Software rendering and unsupported drivers retain the normal SDR path. CSB
 Modern checks the active renderer's HDR state and display headroom at runtime.
 It also requires a finite, positive SDR white point and rejects invalid
@@ -9,9 +11,11 @@ display properties. The CSB and DM1 HDR requests are independent when the
 shared SDL renderer is linear.
 Source-owned screens and the Original presenter remain SDR content.
 
-The GL renderer produces extended-range linear Rec.709 pixels. SDL and the
-operating system handle display conversion and transport. This does not force
-a particular monitor's HDR10 signaling or calibration. The current path reads
+The GL renderer produces extended-range linear Rec.709 pixels. In linear
+mode SDL and the operating system handle display conversion and transport.
+The optional native PQ path converts Rec.709 to BT.2020 and encodes ST2084
+into an R10G10B10A2 swapchain. It requires a supported swapchain and active
+HDR display properties. Neither mode controls monitor calibration. The current path reads
 the GL result back to CPU memory and uploads it to SDL, so it has a bandwidth
 cost, particularly at 4K and 32:9. Unsupported scene overlays fall back to SDR.
 CPU screenshots are converted to clipped sRGB on demand.
@@ -69,3 +73,35 @@ at most four read rectangles. The source HUD fills the omitted pixels
 before presentation. A failed partial read is replaced with a full
 read. The float fallback and layouts below that coverage retain the
 full readback. The optimization does not reduce SDL's full-frame upload.
+
+## Native PQ verification
+
+The staging test covers SDR page conversion, linear viewport replacement,
+invalid bounds and a 5120-pixel-wide PQ row with aligned upload padding.
+The existing DM1 PQ code tests cover known ST2084 and gamut values.
+A local X11 launch with the native request retained SDR presentation. No
+physical HDR10 swapchain or signal was verified on this host.
+
+Native PQ encoding runs on the CPU. Large frames are split into up to eight
+independent row ranges using SDL threads. If a thread cannot be created,
+the calling thread handles its range. A synthetic 3840×2160 encode took
+about 49–50 ms serial and 8–10 ms with the row split on this host. These
+short optimized-build measurements exclude GL readback, upload and
+presentation. Native PQ remains opt-in pending physical display tests.
+
+The staging layout regression also uses distinct RGB channels, an offset
+viewport touching the right and bottom edges, and destination sentinels.
+It checks channel placement, forced opaque alpha and rejection without
+writes for invalid bounds or insufficient capacity.
+
+## Metal upload rows
+
+SDL 3.4.14's Metal GPU upload uses the destination width for the
+source row stride. The shared PQ staging path therefore packs Metal
+rows tightly and retains 256-byte alignment on other drivers. The
+upload descriptor uses the stored pitch.
+
+The CPU regression compares tight and padded 65-pixel rows. The GPU
+readback test exercises a two-row texture and detects the mismatch on
+Metal. The local host has no Metal device, so the macOS CI run is
+needed to verify that backend.

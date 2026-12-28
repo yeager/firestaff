@@ -4145,7 +4145,7 @@ static int prepare_scene_actors(
                     static const float sine[4] = {0, -1, 0, 1};
                     draws[count].detail_rgba = state->rockpile_detail;
                     draws[count].detail_size = CSB_V22_SHARED_TEXTURE_BYTES;
-                    draws[count].rock_surface = 1;
+                    draws[count].rock_surface = CSB_V22_ROCKPILE_STONE;
                     draws[count].rock_origin[0] = actor_x;
                     draws[count].rock_origin[1] = actor_z;
                     draws[count].rock_basis[0] = cosine[delta];
@@ -4247,6 +4247,20 @@ static int prepare_scene_actors(
                 draws[count].height = golem ? CSB_V22_TRIPO_GOLEM_TEXTURE_HEIGHT : 96;
                 draws[count].detail_rgba = golem ? csb_v22_tripo_golem_pbr() : NULL;
                 draws[count].detail_size = golem ? CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES : 0;
+                /* ReDMCSB DUNVIEW.C G0219:1636 and F0115:5319-5334
+                 * select C09 direction and attack. Match pose_vertex's
+                 * rotation so the stone stays fixed to that source pose. */
+                if (golem) {
+                    static const float cosine[4] = {-1, 0, 1, 0};
+                    static const float sine[4] = {0, -1, 0, 1};
+                    draws[count].rock_surface = attack ? CSB_V22_GOLEM_ATTACK_STONE
+                                                       : CSB_V22_GOLEM_STONE;
+                    draws[count].rock_origin[0] = actor_x;
+                    draws[count].rock_origin[1] = actor_z;
+                    draws[count].rock_basis[0] = cosine[delta];
+                    draws[count].rock_basis[1] = sine[delta];
+                    draws[count].rock_basis[2] = 1.0f;
+                }
                 if (golem && state->indexed_golem) {
                     if (!state->golem_index_count) {
                         state->golem_index_count = csb_v22_tripo_golem_index_map(

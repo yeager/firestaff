@@ -28,13 +28,27 @@ class SelectionTests(unittest.TestCase):
                                      lambda off, size: [(b"A", "", "")], 2, 1)
         self.assertEqual(selected, [])
 
+    def test_start_offset_precedes_scan_limit(self):
+        image = MzImage(b"ABCDEFGH", 0, 0, frozenset())
+        selected = select_candidates(image, dict.fromkeys(range(8), 1),
+                                     lambda off, size: [(image.load[off:off+size], "", "")],
+                                     3, 2, start_offset=4)
+        self.assertEqual(selected, [(4, b"E"), (5, b"F")])
+
     def test_rejects_empty_or_incomplete_success(self):
         validate_result("2 distinct testable instructions\n4 (instruction, vector) pairs compared\nall agree", 2, 2)
+        with self.assertRaises(ValueError):
+            validate_result("0 distinct testable instructions\n0 (instruction, vector) pairs compared\nall agree", 0, 2)
         for output in ("0 distinct testable instructions",
                        "2 distinct testable instructions\n3 (instruction, vector) pairs compared\nall agree",
                        "2 distinct testable instructions\n4 (instruction, vector) pairs compared"):
             with self.subTest(output=output), self.assertRaises(ValueError):
                 validate_result(output, 2, 2)
+
+    def test_incomplete_result_reports_counts(self):
+        with self.assertRaisesRegex(ValueError, r"instructions 2/2, pairs 3/4"):
+            validate_result("2 distinct testable instructions\n"
+                            "3 (instruction, vector) pairs compared\nall agree", 2, 2)
 
 
 if __name__ == "__main__":

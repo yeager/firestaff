@@ -10,9 +10,10 @@ maps. An empty value selects source materials. Missing or incomplete maps
 retain the source material path.
 
 The renderer loads base color as sRGB and normal and ORM as linear data.
-It resamples the 2048px exports to 1024px mipmapped array layers to limit
-GPU memory use. Floor, ceiling, wall and door atlas regions select the
-corresponding material. Source alpha still controls holes and cutouts.
+The mipmapped arrays use the exported floor and door maps and a generated
+rock surface for walls and ceilings. Wall grain is rotated to avoid a
+visible match with the ceiling. The original artwork supplies the masonry
+joints. Source alpha still controls holes and cutouts.
 Supported GPUs use up to 8× anisotropic filtering for the shared maps.
 Other devices retain trilinear mip filtering.
 Actors, pits and fields retain their source-derived materials.
@@ -80,3 +81,30 @@ A one-pixel OpenGL test exercises the production GLSL with unit,
 shortened and bounded normals. The original F31E/J viewport probes also
 run with the bundled maps. These checks cover shader arithmetic and
 rendering, with interactive highlight stability still requiring review.
+
+## Texture resolution
+
+Modern requests 2048-pixel shared PBR layers when either the output width
+reaches 3840 or the height reaches 2160. Smaller outputs use 1024-pixel
+layers. Set `FIRESTAFF_CSB_PBR_RESOLUTION` to `1024` or `2048` to
+override this choice when the viewport opens. A failed large upload
+retries at 1024. Resampling the exported maps cannot add detail absent
+from that artwork.
+
+The 2048-pixel generated rock surface blends finer diagonal grain into
+the height field. Its color, normal and occlusion maps share this detail.
+The ceiling filter accounts for the higher frequency at grazing angles.
+Wall parallax travels at most a quarter of a source texel across both
+axes combined to avoid splitting narrow mortar joints.
+
+With a visible focus subject the viewport uses a virtual f/3.2 aperture
+at its default strength of 0.65. This keeps more of the nearby masonry
+in focus and gives less background separation at the same strength.
+The aperture and relief are Modern presentation choices.
+
+Three four-layer mipmapped RGBA arrays require approximately 256 MiB at
+2048 and 64 MiB at 1024, excluding other render targets and temporary
+CPU allocations. The focused GL test loads both resolutions and verifies
+unloading. On the local default driver, a five-frame 4K corridor benchmark
+measured 71.89 ms at 1024 and 72.26 ms at 2048 at native scene scale.
+This short static sample does not establish sustained frame rates.

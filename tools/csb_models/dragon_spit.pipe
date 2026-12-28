@@ -1,3 +1,5 @@
+# ReDMCSB DUNGEON.C G0237:145 and G0238:304, F0142:1219-1226.
+# DUNVIEW.C G0209:1456 and F0115:4927-4933 select G531.
 # G531 Dragon Spit. G044 C065 shows a thin black grip and orange tip.
 # Column and row follow the 49 by 4 floor graphic. Bob Z is elevation.
 # Keep the twelve tip facets and every turned ring at C14. The shaft,
@@ -35,10 +37,15 @@ lip = part([(39.57,1.81,0.58,0.78,2.38),(40.18,2,0.81,0.93,2.42),
 rim = part([(39.56,0.31,0.62,0.71,2.51),(40.17,0.1,0.64,0.79,2.63),
     (40.68,0.06,0.57,0.84,2.69),(41.15,0.03,0.51,0.78,2.77),
     (41.76,-0.16,0.16,0.23,2.81)],_edge) | mat("rim",color="#484848")
-# Broad red facets taper towards a brown point.
-tip = part([(40.52,1,0.62,0.81,2.57),(41.03,1,0.91,1.16,2.72),
-    (41.43,1,0.98,1.33,2.64),(41.91,1,1.32,1.61,2.29),
-    (42.73,1,1.49,1.73,2.12),(44.16,1,1.47,1.7,2.09),
-    (45.4,1,1.32,1.58,2.07),(46.19,1,1.12,1.31,2.06),
-    (46.65,1,0.77,0.94,2.05),(47.22,1,0.2,0.26,2.04)],12)
+# The red facet reaches column 46 only along the upper edge. Sweep
+# the shoulder forward there and roll the brown bevel into the point.
+# At x=45.56 the forward offset is 5/8 of the cross-section radius.
+def bevel(x,r,h,z,sweep) = [(x-24+sweep*cos(t),0.5+r*cos(t),z+h*sin(t))
+    for t in [i*pi/6 for i in range(12)]]
+tip = loft([bevel(x,r,h,z,sweep) for (x,r,h,z,sweep) in [
+    (40.52,0.62,0.81,2.57,0),(41.03,0.91,1.16,2.72,0),
+    (41.43,0.98,1.33,2.64,0),(41.91,1.32,1.61,2.29,0),
+    (42.73,1.49,1.73,2.12,0),(44.16,1.47,1.7,2.09,0.26),
+    (45.56,1.32,1.58,2.07,0.825),(46.19,1.12,1.31,2.06,0.35),
+    (46.65,0.77,0.94,2.05,0.11),(47.22,0.2,0.26,2.04,0)]])
     | mat("tip",color="#ff0000",roughness=0.23)

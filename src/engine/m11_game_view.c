@@ -23138,75 +23138,36 @@ static M11_GameInputResult m11_csb_fmtowns_utility_save_portrait(M11_GameViewSta
  * Keep the edited party in a private runtime, never the active dungeon. */
 static void m11_csb_fmtowns_utility_save_game(M11_GameViewState *state)
 {
-    CSB_V1_FmtownsGameHandoffReceipt game;
-    CSB_V1_FmtownsStartupState startup;
-    CSB_V1_BootProfile save_profile;
     CSB_V1_BootProfile *profile =
         (CSB_V1_BootProfile *)state->csbBootProfile;
     char path[FSP_PATH_MAX];
-    FILE *existing = NULL;
     int saved = 0;
-    /* F7001 choice 1 calls F7052 with C0_GAME_SOURCE.  Rebuild its
-     * source GAME from verified MINI.DAT in a private runtime: C06
-     * must never serialize whichever C03 session happens to be open.
-     * F7052 then receives C06's edited champion array and its raw
-     * encoded portraits on the native M746 medium. */
-    /* F7052 calls F7076 before opening M746. A duplicate or empty
-     * name anywhere in the party displays G7081, even when the selected
-     * champion has a valid name. F7074 owns this error (stage 3). */
+    /* F7001 calls F7052(C0_GAME_SOURCE) for the loaded source GAME.
+     * CEDTINC8.C:72-86, 101-114 and 174-190 write that game's
+     * global data, active groups, party, events and timeline. The
+     * source can be the prison or an already advanced adventure. */
     if (!csb_v1_fmtowns_utility_champion_names_unique(
             &state->csbFmtownsUtilityParty)) {
         state->csbFmtownsUtilitySaveDialogActive = 3;
         return;
     }
-    memset(&game, 0, sizeof(game));
-    memset(&startup, 0, sizeof(startup));
-    save_profile = *profile;
-    memset(&save_profile.runtime, 0, sizeof(save_profile.runtime));
-    if (csb_v1_fmtowns_game_handoff_open(
-            profile, state->csbFmtownsUtilityJapaneseEditorActive
-                ? CSB_FMTOWNS_SWITCH_JAPANESE : CSB_FMTOWNS_SWITCH_ENGLISH,
-            &game) &&
-        csb_v1_fmtowns_game_load_startup_state(&game, &startup) &&
-        csb_v1_fmtowns_game_apply_startup_state_private(
-            &startup, &save_profile.runtime) &&
-        csb_v1_runtime_set_party_state(
-            &save_profile.runtime, &state->csbFmtownsUtilityParty) == 0 &&
-        profile->runtime.csbwin_random_seed_valid &&
-        m11_csb_fmtowns_native_save_path(path, sizeof(path)) &&
-        dm1_v1_save_prepare_parent_directory_pc34(path)) {
-        const char *name = strrchr(path, '/');
-        name = name ? name + 1 : path;
-        save_profile.runtime.csbwin_random_seed =
-            profile->runtime.csbwin_random_seed;
-        save_profile.runtime.csbwin_random_seed_valid = 1;
-        existing = fopen(path, "rb");
-        if (strcmp(name, "CSBGAME.DAT") == 0) {
-            if (existing) {
-                fclose(existing);
-                existing = NULL;
-                saved = csb_v1_fmtowns_game_write_utility_user_save(
-                    &save_profile, &game,
+    if (profile) {
+        CSB_V1_FmtownsGameHandoffReceipt game;
+        memset(&game, 0, sizeof(game));
+        if (csb_v1_fmtowns_game_handoff_open(profile,
+                state->csbFmtownsUtilityJapaneseEditorActive
+                    ? CSB_FMTOWNS_SWITCH_JAPANESE : CSB_FMTOWNS_SWITCH_ENGLISH,
+                &game) && m11_csb_fmtowns_native_save_path(path, sizeof(path))) {
+            const char *name = strrchr(path, '/');
+            name = name ? name + 1 : path;
+            if (strcmp(name, "CSBGAME.DAT") == 0)
+                saved = csb_v1_fmtowns_game_write_loaded_utility_user_save(
+                    profile, &game, &state->csbFmtownsUtilityParty,
                     &state->csbFmtownsUtilityPortraitReceipt, path);
-            } else {
-                saved = csb_v1_fmtowns_game_create_utility_user_save_from_startup(
-                    &save_profile, &game,
-                    &state->csbFmtownsUtilityPortraitReceipt, path);
-            }
         }
     }
-    if (existing) fclose(existing);
-    /* F7052 consumes the shared source RNG even with a private dungeon. */
-    if (saved) profile->runtime.csbwin_random_seed =
-        save_profile.runtime.csbwin_random_seed;
-    if (save_profile.runtime.dungeon_handle) {
-        csb_v1_dungeon_free(save_profile.runtime.dungeon_handle);
-        free(save_profile.runtime.dungeon_handle);
-    }
-    csb_v1_fmtowns_game_startup_state_free(&startup);
     state->csbFmtownsUtilitySaveDialogActive = 0;
-    m11_set_status(state, "CSB FM TOWNS",
-                   saved ? "GAME SAVED" : "GAME SAVE REJECTED");
+    m11_set_status(state, "CSB FM TOWNS", saved ? "GAME SAVED" : "GAME SAVE REJECTED");
 }
 
 static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
@@ -23673,11 +23634,30 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
         !csb_v1_fmtowns_utility_menu_action_at(
             &state->csbFmtownsUtilityMenuReceipt, (int16_t)x, (int16_t)y,
             &hit)) return M11_GAME_INPUT_REDRAW;
-    if (state->csbFmtownsUtilityJapaneseEditorActive &&
-        hit.action == CSB_V1_FMTOWNS_UTILITY_ACTION_MAKE_NEW_ADVENTURE)
-        return M11_GAME_INPUT_REDRAW;
     if (hit.action == CSB_V1_FMTOWNS_UTILITY_ACTION_QUIT) {
         return m11_csb_fmtowns_utility_quit(state);
+    } else if (hit.action == CSB_V1_FMTOWNS_UTILITY_ACTION_MAKE_NEW_ADVENTURE) {
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+        CSB_V1_FmtownsGameHandoffReceipt game;
+        char path[FSP_PATH_MAX];
+        int saved = 0;
+        memset(&game, 0, sizeof(game));
+        /* CEDT006.C C13 calls F7051(destination), F7090 and F7052.
+         * The bounded native path accepts an authenticated, empty-handed
+         * CSB source. Other source types remain outside this transaction. */
+        if (profile && csb_v1_fmtowns_game_handoff_open(profile,
+                state->csbFmtownsUtilityJapaneseActive
+                    ? CSB_FMTOWNS_SWITCH_JAPANESE : CSB_FMTOWNS_SWITCH_ENGLISH,
+                &game) && m11_csb_fmtowns_native_save_path(path, sizeof(path))) {
+            const char *name = strrchr(path, '/');
+            name = name ? name + 1 : path;
+            if (strcmp(name, "CSBGAME.DAT") == 0)
+                saved = csb_v1_fmtowns_game_make_new_adventure_pc34(
+                    profile, &game, &state->csbFmtownsUtilityParty,
+                    &state->csbFmtownsUtilityPortraitReceipt, path);
+        }
+        m11_set_status(state, "CSB FM TOWNS",
+                       saved ? "NEW ADVENTURE SAVED" : "NEW ADVENTURE REJECTED");
     } else if (hit.action == CSB_V1_FMTOWNS_UTILITY_ACTION_REVERT) {
         if (!m11_csb_fmtowns_utility_revert_portrait(state))
             return M11_GAME_INPUT_IGNORED;
@@ -23708,10 +23688,6 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
             return M11_GAME_INPUT_IGNORED;
         }
     }
-    /* New-adventure still requires CEDT006's authentic file/edit
-     * transaction. It remains fail-closed; no synthetic host implementation
-     * is substituted. Revert, undo and the catalog-bound F7002 load above
-     * remain bounded to admitted F31 source records. */
     return M11_GAME_INPUT_REDRAW;
 }
 
@@ -48608,7 +48584,9 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
         /* F0331 marks G0424 only for food/water or skills/statistics.
          * Other panels keep their source content during time effects. */
         ((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.csbwin_inventory_time_effect_panel =
-            state->v1FoodWaterPanelActive || state->v1ChampionStatsPanelActive;
+            state->v1FoodWaterPanelActive ? CSB_V1_INVENTORY_PANEL_FOOD :
+            (state->v1ChampionStatsPanelActive ? CSB_V1_INVENTORY_PANEL_STATS :
+                                                CSB_V1_INVENTORY_PANEL_OTHER);
         /* COMMAND.C C145/C146 owns G0300. Publish the M11 input state
          * before F0002 so F0303/F0331 and damage see the resting party. */
         ((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.csbwin_party_sleeping =
@@ -89391,6 +89369,12 @@ static int m11_process_v1_mouth_click(M11_GameViewState* state) {
          * Commit only source-complete native families; all other authentic
          * object types fail closed without partial vitals/record/hand writes. */
         if (!profile) return 0;
+        /* F0349 reads the current G0424 panel at input time. A panel
+         * switch may have occurred since the last source tick. */
+        profile->runtime.csbwin_inventory_time_effect_panel =
+            state->v1FoodWaterPanelActive ? CSB_V1_INVENTORY_PANEL_FOOD :
+            (state->v1ChampionStatsPanelActive ? CSB_V1_INVENTORY_PANEL_STATS :
+                                                CSB_V1_INVENTORY_PANEL_OTHER);
         consumed_water =
             csb_v1_runtime_consume_water_potion_from_leader_hand_pc34(
                 &profile->runtime, championIndex);

@@ -1,11 +1,14 @@
 #include "csb_v22_shared_creature.h"
 #include "dm1_modern_creature_mesh.h"
 #include "csb_v22_ant_man.inc"
+#include "csb_v22_couatl_profile.inc"
 #include "csb_v22_flying_eye.inc"
+#include "csb_v22_giggler_profile.inc"
 #include "csb_v22_hellhound.inc"
 #include "csb_v22_muncher.inc"
 #include "csb_v22_rive_idle.inc"
 #include "csb_v22_rive_burst.inc"
+#include "csb_v22_scorpion_profile.inc"
 #include "csb_v22_slime_devil.inc"
 #include "csb_v22_viper_demon.inc"
 #include "csb_v22_vexirk_cast.inc"
@@ -73,9 +76,11 @@ static const CSB_SlotMesh rive[] = {SLOT_MESH(rive), SLOT_MESH(rive_burst)};
 
 /* G0219:1644 and M618+55 give G639-642, three jaws and a hooked
  * tail in CSB rather than the DM1 Giant Wasp. G0243:711 (0xF23D)
- * selects these poses. F0115 reflection is applied by the viewport. */
+ * selects these poses. DUNVIEW.C F0115:5321-5346 gives G641 priority
+ * over G642 at delta zero. The viewport handles F0115:5465-5468. */
 static const CSB_SlotMesh muncher[] = {
-    SLOT_MESH(muncher), SLOT_MESH(muncher_walk), SLOT_MESH(muncher_attack)
+    SLOT_MESH(muncher), SLOT_MESH(muncher_walk),
+    SLOT_MESH(muncher_back), SLOT_MESH(muncher_attack)
 };
 
 /* ReDMCSB DUNVIEW.C G0219:1643 identifies C16 as Ant Man in CSB.
@@ -101,7 +106,7 @@ static const CSB_SlotMesh viper_demon[] = {
     SLOT_MESH(viper_demon_rear), SLOT_MESH(viper_demon_attack)
 };
 
-static int slot_mesh_build(const CSB_SlotMesh *mesh, int type, int rear, float *vertices,
+static int slot_mesh_build(const CSB_SlotMesh *mesh, int type, float *vertices,
                            size_t capacity, int *vertex_count)
 {
     int rows = type == 3 || type == 16 || type == 22 ? 3 : 2;
@@ -143,23 +148,146 @@ static int slot_mesh_build(const CSB_SlotMesh *mesh, int type, int rear, float *
             out[5] = v[3];
             out[6] = v[4];
             out[7] = v[5];
-            if (rear) {
-                /* Turn G639 around and fit G641's 41x27 occupied area
-                 * above eight empty rows. Inverse scale the normals. */
-                const float sx = -41.0f/46.0f, sy = 27.0f/28.0f;
-                out[0] *= sx;
-                out[1] = (out[1] - 6*0.9f/82) * sy + 8*0.9f/82;
-                out[2] *= -1;
-                float nx = v[3]/sx, ny = v[4]/sy, nz = -v[5];
-                float len = sqrtf(nx*nx + ny*ny + nz*nz);
-                out[5] = nx/len;
-                out[6] = ny/len;
-                out[7] = nz/len;
-            }
         }
     }
     *vertex_count = (int)(faces * 3u);
     return 1;
+}
+
+/* The shared 13-couatl.pipe profile is the s=-1 sample. Part offsets
+ * follow tools/bake_dm1_bob_creatures.py. Each wing has a spar, five
+ * vanes and seven coverts. Move the entire assembly about its root. */
+static int couatl_joint(unsigned i)
+{
+    if (i < 2183) return -1;
+    if (i < 2303) return i >= 2243; /* wings */
+    if (i < 2383) return i >= 2343; /* spars */
+    if (i < 2623) return i >= 2503; /* vanes */
+    if (i < 2674) return 2;         /* forked fin */
+    if (i < 2782) return -1;        /* teeth and lips */
+    return i >= 3020;               /* coverts */
+}
+
+/* ReDMCSB DUNVIEW.C G0219:1640, F0115:5313-5331,5356-5359,
+ * 5387-5394,5465-5468 and DUNGEON.C G0243:706 give G623 for the
+ * resting front, G624 for the profile and G625 for the rear even
+ * with the attack bit set. Only the rear uses all 96 rows. Turn its
+ * X and Z axes here to read Bob's offsets in view coordinates. */
+static int couatl_pose(DM1ModernCreatureMesh *mesh, float centre, float width,
+                       int delta)
+{
+    const int side = delta == 3, rear = delta == 0;
+    const float sign = rear ? -1 : 1;
+    const float columns = side ? 111 : 64, rows = rear ? 96 : side ? 88 : 87;
+    const float column = width/columns, row = 1.8f/rows, depth = 1.8f/96;
+    const float (*sections)[3] = rear ? couatl_rear_sections :
+                                 side ? couatl_sections : couatl_front_sections;
+    const float (*joints)[2][4] = rear ? couatl_rear_joints :
+                                  side ? couatl_joints : couatl_front_joints;
+    if (mesh->vertexCount != 3258 || mesh->indexCount != 18876) return 0;
+    for (unsigned i = 0; i < mesh->indexCount; ++i)
+        if (mesh->indices[i] >= mesh->vertexCount) return 0;
+    for (unsigned i = 0; i < DM1_MODERN_COUATL_COIL; i += 16) {
+        const float *k = sections[i/16];
+        DM1ModernCreatureVertex *ring = mesh->vertices + i;
+        float x = 0, y = 0, z = 0;
+        for (int j = 0; j < 16; ++j) {
+            x += ring[j].x;
+            y += ring[j].y;
+            z += ring[j].z;
+        }
+        for (int j = 0; j < 16; ++j) {
+            ring[j].x += (ring[j].x - x/16)*(k[2]-1);
+            ring[j].y += (ring[j].y - y/16)*(k[2]-1) - k[1]*row;
+            ring[j].z += (ring[j].z - z/16)*(k[2]-1) + (side ? k[0]*column : 0);
+            if (!side) ring[j].x += sign*k[0]*column;
+        }
+    }
+    for (unsigned i = DM1_MODERN_COUATL_COIL; i < mesh->vertexCount; ++i) {
+        int joint = couatl_joint(i);
+        if (joint < 0) {
+            if (side) continue;
+            /* The shared front uses separate tongue and fork pieces. */
+            joint = rear ? 3 : i < 1082 ? 4 : i < 1127 ? 5 : 3;
+        }
+        DM1ModernCreatureVertex *v = mesh->vertices + i;
+        float *axis = side ? &v->z : &v->x;
+        float x = columns*0.5f + (sign*(*axis)-centre)/column, y = rows - v->y/row;
+        float z = (side ? -v->x : sign*v->z)/depth;
+        const float *a = joints[joint][0], *b = joints[joint][1];
+        *axis += sign*column*(a[0]*x + a[1]*y + a[2]*z + a[3]);
+        v->y -= row*(b[0]*x + b[1]*y + b[2]*z + b[3]);
+    }
+    /* Rebuild area-weighted normals on the moved Bob parts.
+     * Each part has its own indices. G624 keeps the original head. */
+    for (unsigned i = 0; i < mesh->vertexCount; ++i) {
+        DM1ModernCreatureVertex *v = mesh->vertices + i;
+        if (!side || i < DM1_MODERN_COUATL_COIL || couatl_joint(i) >= 0)
+            v->nx = v->ny = v->nz = 0;
+    }
+    for (unsigned i = 0; i < mesh->indexCount; i += 3) {
+        unsigned first = mesh->indices[i];
+        if (side && first >= DM1_MODERN_COUATL_COIL && couatl_joint(first) < 0) continue;
+        DM1ModernCreatureVertex *a = mesh->vertices + first;
+        DM1ModernCreatureVertex *b = mesh->vertices + mesh->indices[i+1];
+        DM1ModernCreatureVertex *c = mesh->vertices + mesh->indices[i+2];
+        float x = (b->y-a->y)*(c->z-a->z) - (b->z-a->z)*(c->y-a->y);
+        float y = (b->z-a->z)*(c->x-a->x) - (b->x-a->x)*(c->z-a->z);
+        float z = (b->x-a->x)*(c->y-a->y) - (b->y-a->y)*(c->x-a->x);
+        for (int j = 0; j < 3; ++j) {
+            DM1ModernCreatureVertex *v = mesh->vertices + mesh->indices[i+j];
+            v->nx += x;
+            v->ny += y;
+            v->nz += z;
+        }
+    }
+    for (unsigned i = 0; i < mesh->vertexCount; ++i) {
+        if (side && i >= DM1_MODERN_COUATL_COIL && couatl_joint(i) < 0) continue;
+        DM1ModernCreatureVertex *v = mesh->vertices + i;
+        float len = sqrtf(v->nx*v->nx + v->ny*v->ny + v->nz*v->nz);
+        if (!(len > 0)) return 0;
+        v->nx /= len;
+        v->ny /= len;
+        v->nz /= len;
+    }
+    return 1;
+}
+
+/* F31E/J G625 exposes the dark back, the yellow turn low on the
+ * left and cyan wing vanes bordered in blue. Keep the bands attached
+ * to the 16-point rings of 13-couatl.pipe as the spine turns. */
+static unsigned couatl_rear_slot(unsigned i, const DM1ModernCreatureVertex *v)
+{
+    if (i < DM1_MODERN_COUATL_COIL) {
+        const unsigned ring = i/16, scale = i%16, band = (2*ring + scale)%7;
+        if (ring >= 7 && ring <= 12 && (scale < 4 || scale >= 14))
+            return scale == 14 || !(ring%3) ? 10 : 7;
+        /* Small grey scales at the upper bend and on the neck. */
+        if (ring == 48 && scale == 13) return 12;
+        if ((ring == 49 || ring == 50) && (scale == 12 || scale == 3)) return 13;
+        if ((ring == 54 || ring == 60) && scale == 14) return 11;
+        if (ring >= 20) {
+            if ((scale == 2 || scale == 11) && v->nz > -0.7f) return 9;
+            if (band == 2 || band == 4 || band == 6 ||
+                ((scale == 6 || scale >= 14) && band != 1)) return 2;
+        }
+        return !band ? 9 : band == 1 && !(ring%3) ? 8 : 0;
+    }
+    if (i < 2183) return v->ny < -0.85f ? 7 : 9;
+    if (i < 2303) {
+        unsigned edge = (i - 2183)%12;
+        if (i < 2243) {
+            if (v->nx > 0.76f && v->ny > 0.1f) return 0;
+            return !edge || edge == 11 || v->nx < -0.16f ? 1 : 3;
+        }
+        if (v->nx < -0.3f && edge >= 8) return 0;
+        return edge <= 5 || v->nx > 0.65f ? 1 : 3;
+    }
+    if (i < 2383) return 0; /* spars */
+    if (i < 2623) return 3; /* vanes */
+    if (i < 2674) return v->ny < -0.77f ? 1 : 3; /* fork */
+    if (i < 2782) return 9;
+    return 1; /* coverts */
 }
 
 /* Bob part boundaries are checked by bake_dm1_bob_creatures.py for
@@ -169,30 +297,82 @@ static unsigned couatl_slot(const DM1ModernCreatureMesh *mesh, unsigned i,
 {
     const unsigned index = mesh->indices[i];
     const DM1ModernCreatureVertex *v = &mesh->vertices[index];
+    if (delta == 0) return couatl_rear_slot(index, v);
+    const int front = delta == 2 && !attack;
     if (index < DM1_MODERN_COUATL_COIL) {
         /* G626 turns the gold belly towards the party on the rising
          * arch. The returning loop keeps its green scales. */
         const unsigned ring = index / 16;
         int raised = attack && ring >= 25 && ring < 56;
-        float underside = delta == 2 && !attack ? -0.45f : -0.86f;
+        float underside = -0.86f;
+        if (front) {
+            /* The gold bands in G623 widen on the low loop and at
+             * the far elbow. The arch above the wings stays green. */
+            underside = -0.61f;
+            if (ring >= 47) underside = -1;
+            else if (ring >= 42 || (ring >= 21 && ring < 36)) underside = -0.18f;
+            else if (ring >= 15 && ring < 21) underside = -0.4f;
+        }
         if (raised ? v->nz > 0.64f : v->ny < underside)
             return ring % 3 == 0 ? 10 : 7;
         unsigned patch = (ring + index%16/2) % 6;
+        /* G623 has 58 grey marks on the scales. */
+        if (front && patch == 2 && !(ring % 2)) return 11;
         return patch == 0 ? 9 : patch == 1 && ring%2 ? 8 : 0;
     }
     if (index < 1127) return delta == 2 ? 6 : 2; /* forked tongue */
     if (index < 1339 || (index >= 2674 && index < 2722)) return 4;
     if (attack && index >= 2099 && index < 2183) return 5; /* palate */
-    if (v->material == 3) return 7; /* lower jaw */
+    /* G623 has a closed jaw and brown accents on the lip at row 42.
+     * The bite exposes more of the gold jaw and brown palate. */
+    if (front && index >= 2722 && index < 2782 && v->ny < -0.3f && v->nz > 0)
+        return 5;
+    if (v->material == 3) return front ? 9 : 7;
     if (v->material != 1) return v->material;
-    /* G623 banks the right wing towards us. G625 and G626 show
+    /* G624 shows the blue face of the near wing and the cyan face
+     * of the far wing. The leading ridges are green. */
+    if (delta == 3) {
+        int joint = couatl_joint(index);
+        if (joint == 2) return v->ny > 0.3f ? 1 : 3;
+        if (index >= 2183 && index < 2303 && v->ny > (joint ? 0.65f : 0.1f))
+            return 0;
+        return joint == 1 && v->ny > -0.3f ? 3 : 1;
+    }
+    /* G623 banks the right wing towards us. G626 shows
      * the cyan upper surfaces with a narrow blue trailing edge. */
     if (index >= 2623 && index < 2674) return 3;
+    if (front) {
+        /* Each of the two wing tubes has five 12-point rings. A green
+         * leading edge and a cyan fold border the raised blue wing. */
+        if (index >= 2183 && index < 2243) return v->nx < -0.55f ? 1 : 3;
+        if (index >= 2243 && index < 2303) {
+            unsigned edge = (index - 2243) % 12;
+            return !edge ? 0 : edge == 11 ? 3 : 1;
+        }
+        if (index >= 2383 && index < 2623) return index < 2503 ? 0 : 3;
+        return v->x > 0 ? 1 : 3;
+    }
     if (index >= 2383 && index < 2623 && (index-2383)%24 >= 16) return 1;
-    if (delta == 3) return v->ny < 0.5f ? 1 : 3;
-    if (delta == 2 && !attack) return v->x > 0 ? 1 : 3;
     if (attack) return index >= 2782 && (index-2782)%34 < 17 ? 1 : 3;
     return index >= 2383 && index < 2623 ? 1 : 3;
+}
+
+/* ReDMCSB DUNVIEW.C G0219:1627, F0115:5313-5343,5356-5359,
+ * 5387-5394,5465-5468 and DUNGEON.C G0243:673 select G584 or the
+ * G587 strike at delta two, G585 for both sides and G586 at delta
+ * zero even during an attack. Only the side pose uses Z/Y instead
+ * of X/Y. The viewport handles reflection, including the strike. */
+static void scorpion_joint(const ScorpionJoint *joint, float *axis, float *normal,
+                           DM1ModernCreatureVertex *v)
+{
+    const float *h = joint->h, *y = joint->y;
+    const float det = h[0]*y[1] - h[1]*y[0];
+    const float p = *axis, n = *normal;
+    *axis = h[0]*p + h[1]*v->y + h[2];
+    v->y = y[0]*p + y[1]*v->y + y[2];
+    /* Inverse transpose of the joint transform. */
+    *normal = (y[1]*n - y[0]*v->ny)/det;
+    v->ny = (h[0]*v->ny - h[1]*n)/det;
 }
 
 /* DUNVIEW.C G0219:1627 and M618 select F31E/J G584..587. The shared
@@ -201,55 +381,18 @@ static unsigned couatl_slot(const DM1ModernCreatureMesh *mesh, unsigned i,
  * Pose in the rig's local axes before turning the model. */
 static void scorpion_pose(DM1ModernCreatureMesh *mesh, int delta, int attack)
 {
-    const float px = 1.8f/84;
     const int side = delta == 3, rear = delta == 0;
     float left = INFINITY, right = -INFINITY, back = INFINITY, front = -INFINITY;
+    const ScorpionJoint *joint = side ? scorpion_profile : rear ? scorpion_rear :
+                                 attack ? scorpion_strike : scorpion_front;
+    float top = -INFINITY, bottom = INFINITY;
     for (unsigned i = 0; i < mesh->vertexCount; ++i) {
         DM1ModernCreatureVertex *v = &mesh->vertices[i];
-        float sx = 1, sy = 1, dx = 0, dy = 0, shear = 0;
-        if (i < 947) {
-            sy = rear ? 1.22f : 1.1f;
-            if (side) {
-                v->y -= 0.13f*v->z;
-                v->nz += 0.13f*v->ny;
-            }
-            dy = attack || side ? 0 : 3;
-        } else if (i < 1689) {
-            /* The knees behind the shield reach row 27 in G584.
-             * Keep the tips of the walking legs on the floor. */
-            sy = 1.19f;
-            if (!side && !rear) {
-                float t = fmaxf(0, fminf(1, 0.5f - 1.5f*v->z));
-                sy += 0.3f*t;
-                if (t > 0 && t < 1) v->nz += 0.45f*v->y*v->ny/sy;
-            }
-        } else if (i < 2329) {
-            /* G585 raises the pincers. G584 and G587 bring both
-             * opposing fingers inwards, crossing the lower shield. */
-            sy = side ? 1.59f : rear ? 1.48f : attack ? 0.84f : 0.87f;
-            dy = side ? 1 : rear ? 3 : attack ? 12 : 9;
-            if (side && v->x > 0) {
-                sy = 1.1f;
-                v->z += 3*px;
-            }
-            if (i >= 1873 && !side && !rear) {
-                shear = v->x > 0 ? -0.55f : 0.55f;
-                dx = -shear * (attack ? 33 : 29);
-                sx = 1.08f;
-            }
-        } else if (side) {
-            v->z += (i < 2725 ? 3 : 2)*px;
-        } else {
-            /* G586 shows a broader tail arch than G584. The G587
-             * venom bulb leans right over the open mouth. */
-            sx = rear ? 1.87f : attack ? 1.83f : 1.40f;
-            dx = rear ? 4 : 0;
-        }
-        v->x = sx*v->x + shear*v->z + dx*px;
-        v->y = sy*v->y + dy*px;
-        v->nx /= sx;
-        v->ny /= sy;
-        v->nz -= shear*v->nx;
+        if (i == joint->end) ++joint;
+        if (side) scorpion_joint(joint, &v->z, &v->nz, v);
+        else scorpion_joint(joint, &v->x, &v->nx, v);
+        top = fmaxf(top, v->y);
+        bottom = fminf(bottom, v->y);
         left = fminf(left, v->x);
         right = fmaxf(right, v->x);
         back = fminf(back, v->z);
@@ -258,11 +401,11 @@ static void scorpion_pose(DM1ModernCreatureMesh *mesh, int delta, int attack)
     /* DUNGEON.C G0243:673 gives C00 one full square. Keep the legs,
      * tail and both claw tips clear of neighboring walls. */
     const float sx = 0.98f/(right-left), sz = 0.98f/(front-back);
-    const float sy = (0.9f/82)*(attack ? 83 : rear ? 70 : 84)/1.8f;
+    const float sy = (0.9f/82)*(attack ? 83 : rear ? 70 : 84)/(top-bottom);
     for (unsigned i = 0; i < mesh->vertexCount; ++i) {
         DM1ModernCreatureVertex *v = &mesh->vertices[i];
         v->x = (v->x - (left+right)*0.5f)*sx;
-        v->y *= sy;
+        v->y = (v->y - bottom)*sy;
         v->z = (v->z - (back+front)*0.5f)*sz;
         v->nx /= sx;
         v->ny /= sy;
@@ -385,6 +528,90 @@ static void giggler_fit(int delta, float *out, float *nx, float *ny)
     *ny -= *nx*(taper*out[0] + shift)*dw;
     /* G592 shifts left to leave room for the painted shadow. */
     out[0] = sx*out[0] + shift*weight - (delta == 0 ? 3 : 0)*unit;
+}
+
+/* ReDMCSB DUNVIEW.C G0219:1629, F0115:5321-5332,5356-5359,
+ * 5465-5468 and DUNGEON.C G0243:680 select G592 at delta zero
+ * and G590 at delta two even on attack. Only G591 is reflected by
+ * the viewport at delta one.
+ * The Bob controls use native columns, rows and depth, after the hip
+ * shift above. Pin the grounded foot and high elbow in the last five
+ * rows at either end. Apply the inverse transpose to the normals. */
+static int giggler_pose_vertex(float *v, const CSB_GigglerGuide *pose, int delta)
+{
+    const CSB_GigglerControl *guide = pose->points;
+    const float radius2 = pose->radius2;
+    const float unit = 0.9f/82;
+    float x = (delta == 2 ? 23.5f : 24) + v[0]/unit;
+    float row = 48 - v[1]/unit, depth = v[2]/unit;
+    float edge = fminf(row, 48-row);
+    float t = fmaxf(0, fminf(1, edge/5));
+    float pin = t*t*(3-2*t), slope = 6*t*(1-t)*(row < 24 ? 0.2f : -0.2f);
+    float dx = 0, dy = 0, xx = 1, xy = 0, xz = 0, yx = 0, yy = 0, yz = 0;
+    for (size_t j = 0; j < pose->count; ++j) {
+        float a = x - guide[j].x;
+        float b = row - guide[j].row;
+        float c = depth - guide[j].depth;
+        float inv = 1/(radius2 + a*a + b*b + c*c);
+        float wx = radius2*inv*guide[j].dx;
+        float wy = radius2*inv*guide[j].dy;
+        dx += wx; dy += wy;
+        wx *= -2*inv; wy *= -2*inv;
+        xx += wx*a; xy += wx*b; xz += wx*c;
+        yx += wy*a; yy += wy*b; yz += wy*c;
+    }
+    yx *= pin; yy = 1 + yy*pin + dy*slope; yz *= pin;
+    float det = xx*yy - xy*yx;
+    if (!(det > 0)) return 0;
+    /* Rows point down. Only G591 reflects depth to put the high elbow
+     * in front and reveal the mouth. The caller reverses its winding. */
+    float nx = (yy*v[5] + yx*v[6])/det;
+    float ny = (xy*v[5] + xx*v[6])/det;
+    float nz = xz*nx - yz*ny - v[7];
+    float length = sqrtf(nx*nx + ny*ny + nz*nz);
+    if (!(length > 0) || !isfinite(length)) return 0;
+    v[0] += dx*unit;
+    v[1] -= dy*pin*unit;
+    if (delta == 3) v[2] = -v[2];
+    v[5] = nx/length;
+    v[6] = ny/length;
+    v[7] = (delta == 3 ? nz : -nz)/length;
+    return 1;
+}
+
+/* Fit once per shared vertex. Keep the corner UVs at material seams. */
+static int giggler_pose(const DM1ModernCreatureMesh *mesh, float *vertices, int delta)
+{
+    const CSB_GigglerGuide *pose = delta == 0 ? &giggler_rear_guide :
+                                  delta == 2 ? &giggler_front_guide : &giggler_profile_guide;
+    enum { points = 2667 };
+    uint16_t first[points] = {0};
+    if (mesh->vertexCount != points || mesh->indexCount > UINT16_MAX) return 0;
+    for (unsigned i = 0; i < mesh->indexCount; ++i) {
+        unsigned index = mesh->indices[i];
+        unsigned corner = delta == 2 ? i : i - i%3 + (2 - i%3);
+        float *v = vertices + corner*8;
+        if (!first[index]) {
+            if (!giggler_pose_vertex(v, pose, delta)) return 0;
+            first[index] = (uint16_t)(corner + 1);
+        } else {
+            const float *prev = vertices + (first[index]-1)*8;
+            for (int c = 0; c < 3; ++c) {
+                v[c] = prev[c];
+                v[c+5] = prev[c+5];
+            }
+        }
+        if (delta == 2 && v[3] >= 0.5f && v[4] >= 0.5f) {
+            /* The face occupies the last two atlas tiles. The two
+             * pupils in G590 straddle column 22.5 in the 47-wide
+             * frame. Reproject the eyes and mouth after posing. */
+            const float unit = 0.9f/82;
+            float x = v[0]/unit + 0.5f, y = 31 - v[1]/unit;
+            v[3] = (432.5f + 14*fminf(10, fmaxf(-10, x)))/576;
+            v[4] = (288.5f + 9*fminf(10, fmaxf(-10, y)))/384;
+        }
+    }
+    return 1;
 }
 
 /* 26-grey-lord.pipe and the part bounds in bake_dm1_bob_creatures.py.
@@ -522,17 +749,14 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     if (type == 1 || type == 3 || type == 8) {
         const CSB_SlotMesh *model = type == 1 ? slime_devil :
                                     type == 3 ? flying_eye : rive;
-        return slot_mesh_build(&model[attack], type, 0, vertices, capacity, vertex_count);
+        return slot_mesh_build(&model[attack], type, vertices, capacity, vertex_count);
     }
-    if (type == 4 || type == 16 || type == 22) {
+    if (type == 4 || type == 16 || type == 17 || type == 22) {
         int pose = delta & 1 ? 1 : delta == 0 ? 2 : attack ? 3 : 0;
         const CSB_SlotMesh *model = type == 4 ? hellhound :
-                                    type == 16 ? ant_man : viper_demon;
-        return slot_mesh_build(&model[pose], type, 0, vertices, capacity, vertex_count);
-    }
-    if (type == 17) {
-        int pose = delta & 1 ? 1 : delta == 2 && attack ? 2 : 0;
-        return slot_mesh_build(&muncher[pose], type, delta == 0, vertices, capacity, vertex_count);
+                                    type == 16 ? ant_man :
+                                    type == 17 ? muncher : viper_demon;
+        return slot_mesh_build(&model[pose], type, vertices, capacity, vertex_count);
     }
     /* ReDMCSB DUNVIEW.C G0219:1640-1642 and F0115:5321-5346.
      * Side and rear take precedence over G626, G630 and G634. */
@@ -662,6 +886,11 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         if (!(right > left)) { free(mesh); return 0; }
         centre = 0.5f * (left + right);
         stretch = width / (right - left);
+        if (type == 13 && !attack &&
+            !couatl_pose(mesh, centre/scale, (right-left)/scale, delta)) {
+            free(mesh);
+            return 0;
+        }
     }
     if (type == 15) {
         /* Both shared poses span 1.8 units. F31E/J G631..634 use
@@ -670,13 +899,13 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         rise = (attack ? 67.0f : heights[delta]) / shared_creatures[asset].height;
     }
     unsigned giggler_band = 0;
-    const int reverse = giggler && delta == 0;
+    const int reverse = giggler && (delta == 0 || delta == 3);
     for (unsigned i = 0; i < shared_count; ++i) {
         const unsigned index = mesh->indices[i];
         if (index >= mesh->vertexCount) { free(mesh); return 0; }
         const DM1ModernCreatureVertex *v = &mesh->vertices[index];
         /* G592 keeps the high elbow on the viewer's right as in
-         * G590. Reflect the rear stance and preserve winding. */
+         * G590. Reflect the rear stance in X and the profile in Z. */
         unsigned corner = reverse ? i - i%3 + (2 - i%3) : i;
         float *out = vertices + (size_t)corner * 8u;
         if (v->material >= 4 || !isfinite(v->u) || !isfinite(v->v)) {
@@ -702,11 +931,14 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         if (type == 0) {
             float ny = v->ny / sqrtf(v->nx*v->nx + v->ny*v->ny + v->nz*v->nz);
             if (dm1_modern_scorpion_shell(type, index)) {
-                /* The shared shield, claws and plates carry different
-                 * UV scales. Keep shell tone on the local surface. */
-                float band = index >= 1873 ? 1 : 0;
+                /* The Bob pincers and tail start at 1873. Fit the
+                 * two rest UV ranges linearly down their strips so
+                 * a triangle cannot fold across several pit rows.
+                 * U still selects the gold ramp by surface angle. */
+                int band = index >= 1873;
                 out[3] = (band + 0.50f + 0.45f*ny)/4;
-                out[4] = 0.5f + 0.43f*sinf(2*v->u + 3*v->v);
+                out[4] = band ? 0.25f + 0.03f*v->u + 0.10f*v->v :
+                                0.50f - 0.025f*v->u - 0.05f*v->v;
             } else if (material == 1) {
                 out[3] = 0.16f; /* amber pupils */
             } else if (material == 3) {
@@ -743,20 +975,30 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
             unsigned first = mesh->indices[i - i%3];
             unsigned slot = type == 13 ? couatl_slot(mesh, i - i%3, delta, attack) :
                 chaos_slot(&mesh->vertices[first], first, delta, attack);
-            out[3] = (slot%4 + 0.5f) / 4;
-            out[4] = (slot/4 + 0.5f) / 3;
+            /* G625 adds dark greys 1 and 2 either side of the grey
+             * C tile. Its centre stays at x=504 for every pose. */
+            if (type == 13 && slot >= 12) {
+                out[3] = (slot == 12 ? 456.0f : 552.0f)/576;
+                out[4] = 320.0f/384;
+            } else {
+                out[3] = (slot%4 + 0.5f) / 4;
+                out[4] = (slot/4 + 0.5f) / 3;
+            }
         }
         if (giggler) {
             const DM1ModernCreatureSurface *s = &giggler->surfaces[giggler->corners[i]];
             if (i%3 == 0) giggler_band = giggler_slot(giggler, i, delta);
-            if (giggler_band == 6) {
-                /* Map the eyes, mouth and tongue across UV seams. */
-                float x = 48*v->x/1.8f, y = 48 - 48*v->y/1.8f;
-                if (delta == 3) {
-                    /* G591 has one lower eye, on the near cheek. */
-                    x = fminf(0, 48*v->z/1.8f - 12);
-                    y -= 1.5f;
-                }
+            if (giggler_band == 6 && delta == 3) {
+                /* G591 has one lower eye, on the near cheek. G590
+                 * projects the face after moving the head. */
+                float x = fminf(0, 48*v->z/1.8f - 12);
+                float y = 48 - 48*v->y/1.8f - 1.5f;
+                /* Lower the eye into rows 14..17 while keeping the
+                 * tongue at its original height across UV seams. */
+                float t = fmaxf(0, fminf(1, (20-y)/3));
+                float eye = t*t*(3-2*t);
+                x -= 0.25f*(x+4.1f)*eye;
+                y -= 1.2f*eye;
                 out[3] = (432 + 14*fminf(10,fmaxf(-10,x)))/576;
                 out[4] = (288 + 9*fminf(10,fmaxf(-10,y - 17)))/384;
             } else {
@@ -784,7 +1026,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         float nx = (cs*v->nx + sn*v->nz) / stretch;
         float ny = v->ny / rise;
         float nz = -sn*v->nx + cs*v->nz;
-        if (reverse) {
+        if (reverse && delta == 0) {
             out[0] = -out[0];
             nx = -nx;
         }
@@ -833,10 +1075,14 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         out[6] = ny / length;
         out[7] = nz / length;
     }
+    if (giggler && !giggler_pose(mesh, vertices, delta)) {
+        free(mesh);
+        return 0;
+    }
     if (casting) {
         const CSB_SlotMesh arcs = SLOT_MESH(vexirk_cast);
         int arc_count;
-        if (!slot_mesh_build(&arcs, type, 0, vertices + shared_count*8u,
+        if (!slot_mesh_build(&arcs, type, vertices + shared_count*8u,
                              capacity - shared_count*8u, &arc_count)) {
             free(mesh);
             return 0;
@@ -1021,15 +1267,19 @@ static uint8_t scorpion_ink(int band, float u, float v)
     if (band == 2) return 0;
     if (band == 3) return v < 0.25f ? 15 : v < 0.5f ? 12 : v < 0.75f ? 1 : 2;
     float grain = slime_field(u,v*0.65f,10);
-    float ridge = u + (grain-0.5f)*0.17f;
+    float ridge = u + (grain-0.5f)*0.17f +
+                  (slime_field(u,v*3,45)-0.5f)*0.06f;
     if (band == 1 && grain > 0.79f && u > 0.45f)
-        return grain > 0.88f ? 4 : 14;
+        return grain > 0.85f ? 4 : 14;
     if (ridge < 0.08f) return 0;
-    return ridge < 0.30f ? 3 : ridge < 0.50f ? 5 : ridge < 0.74f ? 9 : 11;
+    return ridge < 0.31f ? 3 : ridge < 0.50f ? 5 : ridge < 0.74f ? 9 : 11;
 }
 
-/* G584..587 imply polished claw ridges and a darker, rougher
- * underside. Leave the eye sockets, fangs and sting smooth. */
+/* ReDMCSB DUNVIEW.C G0219:1627, F0115:5313-5331 select the four
+ * gold and brown G584..587 views. Adapt dm1_modern_scene.c's
+ * chitin_detail to CSB's 144 by 384 shell strips. U follows the
+ * underside-to-ridge ink ramp, V follows the Bob rest surface.
+ * Roughen recessed pits and keep the exposed ridges polished. */
 int csb_v22_scorpion_detail(uint8_t *detail, size_t capacity)
 {
     if (!detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
@@ -1037,11 +1287,20 @@ int csb_v22_scorpion_detail(uint8_t *detail, size_t capacity)
         float nx = 0, ny = 0, rough = x < 432 ? 0.26f : 0.34f;
         if (x < 288) {
             float u = (x%144)/143.0f, v = y/383.0f;
-            float rib = 28*u + 1.4f*sinf(9*v);
-            float strength = x < 144 ? 0.06f : 0.12f;
-            nx = strength*cosf(rib);
-            ny = 0.45f*nx*cosf(9*v);
-            rough = 0.58f - 0.28f*u + 0.04f*sinf(rib);
+            float a = 23*u + 31*v, b = 16*u - 43*v;
+            float ridge = 3*a + 1.3f*sinf(b);
+            float dx = 0.54f*b + 0.19f*sinf(a), dy = 0.70f*a + 0.29f*cosf(b);
+            dx -= floorf(dx + 0.5f);
+            dy -= floorf(dy + 0.5f);
+            float pit = fmaxf(0, 1 - 24*(dx*dx + dy*dy));
+            float slope = (x < 144 ? 0.22f : 0.26f)*cosf(ridge);
+            /* Fine grain follows the same field as the ink edges. */
+            float grain = slime_field(u,v*3,45);
+            nx = slope + 3.2f*pit*(dx + dy);
+            ny = 0.77f*slope + 3.2f*pit*(dy - dx);
+            nx += 0.50f*(grain - slime_field(u+1.0f/143,v*3,45));
+            ny += 0.50f*(grain - slime_field(u,(v+1.0f/383)*3,45));
+            rough = 0.52f - 0.09f*u - 0.055f*sinf(ridge) + 0.050f*pit*pit;
         }
         float inv = 1.0f/sqrtf(nx*nx + ny*ny + 1);
         size_t i = ((size_t)y * 576 + x)*4;
@@ -1339,7 +1598,7 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
             static const uint8_t slime_lower[] = {9, 5, 12, 3};
             static const uint8_t hound_lower[] = {1, 15, 3, 15};
             static const uint8_t viper_lower[] = {9, 10, 8, 11, 15, 13, 1, 2};
-            static const uint8_t couatl_lower[] = {15, 3, 8, 11, 7, 10, 5, 0};
+            static const uint8_t couatl_lower[] = {15, 3, 8, 11, 7, 10, 5, 12};
             static const uint8_t chaos_lower[] = {8, 11, 13, 10, 2, 0, 0, 0};
             static const uint8_t ant_lower[] = {8, 15, 3, 5, 12, 13, 0, 0};
             static const uint8_t rive_lower[] = {11, 12, 0, 8};
@@ -1362,6 +1621,8 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
                       : type == 13 ? couatl_lower[(row - 1)*4 + material]
                       : type == 16 ? ant_lower[(row - 1)*4 + material]
                       : type == 8 ? rive_lower[material] : muncher_lower[material];
+            if (type == 13 && row == 2 && material == 3)
+                color = x < 480 ? 1 : x >= 528 ? 2 : 12;
             size_t dst = ((size_t)y * 576u + x) * 4u;
             if (type == 14 && material == 0 && y >= 98 && y <= 178) {
                 /* Reconstruct the narrow sash edges at subpixel scale.

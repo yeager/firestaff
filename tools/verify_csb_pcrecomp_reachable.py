@@ -11,7 +11,7 @@ import sys
 import tempfile
 
 from audit_csb_pc9801_entry import audit_entry, parse_mz
-from verify_csb_pcrecomp import LOAD_SHA256
+from verify_csb_pcrecomp import LOAD_SHA256, validate_result
 
 
 def prepare_harness(root, work):
@@ -33,11 +33,14 @@ def prepare_harness(root, work):
     return harness
 
 
-def select_candidates(image, boundaries, collect, limit, scan_limit):
+def select_candidates(image, boundaries, collect, limit, scan_limit, start_offset=0):
     """Keep distinct instructions accepted individually by pcrecomp's harness."""
     selected, seen = [], set()
     base = image.entry_cs * 16
-    for ip, size in sorted(boundaries.items())[:scan_limit]:
+    eligible = ((ip, size) for ip, size in sorted(boundaries.items())
+                if base + ip >= start_offset)
+    from itertools import islice
+    for ip, size in islice(eligible, scan_limit):
         offset = base + ip
         if any(pos in image.relocations for pos in range(offset, offset + size)):
             continue
@@ -53,15 +56,6 @@ def select_candidates(image, boundaries, collect, limit, scan_limit):
     return selected
 
 
-def validate_result(output, count, vectors):
-    """Reject the harness's successful-but-empty and partially compared runs."""
-    instructions = re.search(r"(\d+) distinct testable instructions", output)
-    pairs = re.search(r"(\d+) \(instruction, vector\) pairs compared", output)
-    if (not instructions or not pairs or int(instructions[1]) != count
-            or int(pairs[1]) != count * vectors or "all agree" not in output):
-        raise ValueError("pcrecomp did not compare every selected vector")
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pcrecomp", type=Path, required=True)
@@ -70,6 +64,8 @@ def main():
                         help="existing private directory for temporary game bytes")
     parser.add_argument("--limit", type=int, default=8, help="maximum distinct instructions (1..32)")
     parser.add_argument("--scan-limit", type=int, default=256, help="maximum boundaries inspected (1..10000)")
+    parser.add_argument("--start-offset", type=lambda s: int(s, 0), default=0,
+                        help="first load-module byte offset to consider")
     parser.add_argument("--vectors", type=int, default=2, help="vectors per instruction (1..16)")
     args = parser.parse_args()
     if not (1 <= args.limit <= 32 and 1 <= args.scan_limit <= 10000 and 1 <= args.vectors <= 16):
@@ -78,6 +74,8 @@ def main():
         image = parse_mz(args.exe.read_bytes())
         if hashlib.sha256(image.load).hexdigest() != LOAD_SHA256:
             raise ValueError("Unexpected CSB load module")
+        if not 0 <= args.start_offset < len(image.load):
+            raise ValueError("start-offset must be inside the load module")
         if not args.work_dir.is_dir():
             raise ValueError("Work directory must already exist")
         audit = audit_entry(image)
@@ -99,7 +97,7 @@ def main():
                     offset=offset, length=size, filter=None))
 
             selected = select_candidates(image, audit["instruction_sizes"], collect,
-                                         args.limit, args.scan_limit)
+                                         args.limit, args.scan_limit, args.start_offset)
             if not selected:
                 raise ValueError("No individually testable candidate instructions")
             print("Selected load offsets:", " ".join(f"{off:#x}" for off, _ in selected), flush=True)

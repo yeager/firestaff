@@ -1,3 +1,28 @@
+## CSB Modern finite flame highlight review
+
+Review highlight width during natural torch motion on glossy objects.
+Profile crowded scenes and sustained GPU cost. The angular GGX broadening
+approximates an extended source without integrating its full shape.
+
+## CSB Modern torch bounce review
+
+Review local flame bounce at wall openings and during natural motion.
+The virtual source uses direct visibility and cannot resolve paths around
+corners. Measure sustained cost with several nearby flames on physical GPUs.
+
+## CSB Modern contact motion review
+
+Review contact shading during natural creature movement and uneven
+foot poses. The current height weight is shared by both feet.
+Measure sustained cost in crowded scenes on physical GPUs.
+
+## CSB Modern camera-key shadow review
+
+Review actor shadows from the camera key on floors, walls and ceilings
+during natural encounters, especially large Stone Golems near corners.
+The controlled F31E/J ceiling checks use ellipsoidal body proxies.
+Measure sustained frame cost in crowded scenes on physical GPUs.
+
 ## CSB Modern G546 natural throws
 
 Compare the rock's floor and flight silhouettes during a natural
@@ -66,6 +91,26 @@ square, other destination categories and more complex chains remain guarded.
 
 Inspect disocclusion and distant floor stability during fast turns and
 moving creature encounters. Measure temporal stability on physical displays.
+Check the stricter color bounds during natural overlaps and inspect
+thin features for shimmer after display scaling. Static geometry and
+separate parts of a single actor still share their respective tags.
+
+Check motion blur during natural attacks and turns with nearby actors.
+Check fine repeating patterns during slow acceleration, especially at
+two-pixel spacing and when the streak crosses a silhouette.
+Measure sustained UHD presentation and motion costs on other GPUs.
+The G624 benchmark isolates three moving actors and a fast pan.
+The current gather samples only the visible pose.
+
+Review overlap within a single moving mesh and the cost of checking
+individual color taps on large creatures. The G624 test covers two
+distinct actors with keys and a controlled translation.
+
+Check native temporal AA edge softness and the cost of the four additional
+texture reads during sustained high-resolution camera movement.
+
+Measure the frequency and cost of first frames after temporal resets
+during natural palette changes, turns and actor transitions.
 
 ## CSB Modern wooden stick review
 
@@ -87,8 +132,24 @@ Compare G542 floor and flight views in a natural encounter with Tsugaru.
 
 ## CSB Modern aperture review
 
-Inspect bright out-of-focus objects and depth boundaries in natural scenes.
-The disk is a bounded approximation and does not model lens aberrations.
+Review moving bars and partially obscured creatures as they enter
+and leave each screen edge at changing scene scales. Check contact
+shading at the same borders. The depth-filtering check isolates
+individual samples with controlled depths. The aperture disk remains
+a bounded approximation without lens aberrations.
+
+Review the f/3.2 aperture while the party moves between creatures.
+Watch for residual jumps around the four-pixel blur threshold,
+especially at occluding edges and when sampling nearest texels.
+Check for shimmer along close mortar joints and residual horizontal
+streaks on distant ceilings at grazing angles on a large display.
+Check the finer G079 and G097 grain during turns at reduced scene
+scales. The 4K comparison used a stationary camera and a controlled
+Golem group. Review the G078 stipple filter during full turns and
+steps, especially contrast at the distant horizon and the transition
+from the original projection to the wide floor. The camera test covers
+a short translation in a controlled corridor.
+Measure the finer material on additional GPUs and scene scales.
 
 ## CSB F0266 occupied-cell follow-up
 
@@ -197,6 +258,8 @@ and verify fixed-drop allocation during combat against original captures.
 ## CSB Modern large displays
 
 Measure sustained frame times on a physical 4K and 32:9 display.
+Check temporal depth reuse on discrete GPUs during sustained camera
+movement and repeated scene-scale changes, including actual presentation.
 Calibrate an asynchronous producer GPU timer against SDL composition
 and presentation before enabling adaptive scaling on the shared path.
 Skip unavailable query results without blocking and retain the CPU
@@ -225,6 +288,11 @@ The temporary harness adjustments remain necessary for this host.
 
 Review projected Tripo normals on the simplified mesh in matched
 interactive scenes on hardware and Mesa. Check seams and attack poses.
+
+Inspect the Stone Golem's mineral detail through a moving attack,
+especially near the hip bend and during the fade to distant views.
+Measure sustained rendering cost and review silhouette corners in
+a natural C09 encounter.
 
 ## CSB overlapping 3D fields
 
@@ -4067,9 +4135,16 @@ is bound. The legacy fallback still rejects wall Things without that layout.
 
 Compare a moving and biting C13 with matched F31 emulator frames. On
 MINI map 5 use the placed Couatl at (26,22) and the wall beside (27,6).
-Check the banked wing, tail position, palette and contact shadow as the
-party turns. The fixed views and controlled attack bit leave flight,
-live attack timing and occlusion during movement open.
+Check the G623 tongue, grey scale marks and wing angle as the Couatl
+turns. Verify G624 wing clearance, palette and shadow. From (26,23)
+facing north compare the G625 raised wings, dark bands around the two
+tight bends and the painted wing shadow against a moving emulator
+reference. Use the placed group for spacing checks because the C07
+substitution puts two full-size Couatls in one square.
+At (27,22) facing west, the near view crops the bottom of the loop
+both before and after the wing change. Compare the framing with the
+original before changing scale. The fixed views and controlled attack
+bit leave flight, live attack timing and occlusion during movement open.
 
 ## V2.2 live Vexirk verification
 
@@ -4097,15 +4172,19 @@ motion, including tight turns near walls. Investigate rejected views at
 
 Compare C16 movement, the leading foot, the club swing and the active
 map's colors 9 and 10 against matched F31 emulator views. Check the
-antennae and leg shadows during a natural encounter. The controlled
-test uses the original C07 group and its current map palette.
+forward antennae, trailing toes and leg shadows during a natural
+encounter. The controlled C07 substitution uses its current map palette.
+The two MINI map 6 side views of group `1073` use diagnostic directions
+and a second group obscures part of the stride.
 
 ## V2.2 live Muncher height and aspect verification
 
 Compare the C17 Muncher with matched F31 emulator views at D1-D3 and
 across source cells. Check the estimated 0.26 world-unit lift, the depth
-of the raised jaws and the tail curl. The original-media probe uses a
-substituted C07 group. Verify motion and attacks in a natural encounter.
+of the raised jaws and the tail curl. Check the transition to the
+separate G641 rear view during natural movement and attacks. Review
+the 73 differing palette samples on the rear lobes and tail under live
+lighting. The original-media probe uses a substituted C07 group.
 
 ## V2.2 live Animated Armour verification
 
@@ -4195,9 +4274,18 @@ Current Modern checks use controlled substitutions.
 
 ## V2.2 live Giant Scorpion verification
 
-Check the moving legs, claw tips, sting and G0219 coordinate set 1
-against matched F31 emulator frames. Map 4 checks cover saved groups
-and a diagnostic attack. A naturally triggered attack remains open.
+Check the moving legs, open claws, sting and G0219 coordinate set 1
+against matched F31 emulator frames. Compare the framing near walls
+on MINI map 4. In the close views east from (0,20) and west from
+(18,4), the frame still cuts off parts of the profile. In the G584
+front view south from (1,19), the raised claw on the right also
+reaches past the edge. Check both orientations of the front pose
+during a natural encounter. From (1,21) facing north, compare the
+G586 tail bend, claw openings and foot positions against matched
+emulator frames as the creature moves. During a naturally triggered
+G587 strike compare the vertical pincers, exposed fangs and sting
+on both sides of the head. Watch the shell ridges and blue marks as
+the creature turns, especially the bright plates above the rear legs.
 
 Compare the MINI map 4 view north from (18,4) with a matching emulator
 frame. The closed D2C fake wall covers the D3C field, so the Modern
@@ -4216,9 +4304,12 @@ Devils close together in a Rockpile group.
 ## V2.2 live Giggler verification
 
 Compare G590..592 against matched emulator frames during a live chase.
-Review the arm angles, silhouette, ground shadow and changes of stride
-as C02 turns. The MINI map 6 check uses a placed group and a selected
-camera. The front, rear and opposite profile use diagnostic directions.
+Check the G590 knees and tongue, G591 wrist and heel and G592 hanging
+fingers as C02 turns. The ear partly hides the far forearm from behind
+and the planted toes reach into the last five shadow rows. Review these
+along with the brown hide and remaining mesh contacts in motion. Only
+the reflected profile used the saved direction for the placed group on
+MINI map 6.
 
 ## V2.2 live Flying Eye height verification
 
@@ -4231,8 +4322,11 @@ dungeon or MINI. The original-media probe uses a Rockpile group.
 
 Compare all four C04 poses with matched F31 emulator frames during a
 natural CSB encounter. Check paw contact, the 109-pixel side view near
-walls and the reach of the flame. In the substituted Rockpile group a
-second Hellhound overlaps the first and meets the left wall.
+walls and the reach of the flame. Check G598's outstretched paw and
+the separation of the grey wisps around the ears in motion. Review
+the remaining 152 palette differences under live lighting. In the
+substituted Rockpile group a second Hellhound overlaps the first and
+meets the left wall.
 
 ## V2.2 live cache performance
 
@@ -4436,8 +4530,13 @@ overlap. The original-media tests exercise selected poses separately.
 
 Review the volumetric Golem during a natural encounter and compare its
 front, side, rear and attack poses with matched original frames. The
-original-media GL probe uses a synthetic group substitution. Refine the
-club swing and material detail if the encounter review exposes differences.
+original-media GL probe uses a synthetic group substitution. Compare the
+G610 club clearance near walls and between adjacent Golems during
+turns, along with the stance and stone bands on the bent legs.
+Check the G611 club at oblique angles. Review the
+G612 club against the forearm in motion, especially the foreshortened
+tip and the stone detail across the bent shoulder. The fixed projection
+check covers the silhouette and crown only.
 
 Compare the Animated Armour's stride, sword clearance and attack flip
 during a natural encounter with matched F31 frames. Check the rear
@@ -4522,8 +4621,9 @@ overrides do not replay simulation changes.
 ## CSB Modern door shadow review
 
 Review the nine-sample torch shadows in natural encounters with
-sliding, rising and destroyed doors. Check moving shadows for visible
-steps and compare steep angles and multiple overlapping cutouts.
+sliding, rising and destroyed doors. Extend the interior G248 motion
+check to the outer edges of moving leaves, grazing angles and multiple
+overlapping cutouts.
 Measure sustained cost with volumetric lighting at high resolutions.
 
 ## CSB Modern door edge review
@@ -4544,8 +4644,12 @@ remain outside its timing budget.
 Review wall joins and grazing-angle penumbrae in natural torch
 encounters. Compare the ellipsoid shadows on floors, walls and
 ornaments with detailed creature silhouettes, including natural flight.
+Check how shadows cross the ceiling and wall join as a light passes a
+tall creature. The G079 check isolates the ceiling in a fixed view.
 Evaluate sampled area lights and sustained performance with multiple
-nearby torches.
+nearby torches. The 4K G613 mask comparison uses a fixed formation.
+Measure dynamic crowds with changing light counts and atmospheric
+scattering on other GPUs.
 
 ## CSB F31J inscription framebuffer
 
@@ -4699,10 +4803,10 @@ the moving leaves retain their existing geometry.
 
 ## CSB Modern resolved bloom review
 
-Review the final glow around moving torches and Vexirk casts during
-adaptive scale changes. The G630 test isolates highlight extraction.
-Check temporal blending and the subsequent quarter-resolution blur
-in natural scenes. Measure sustained GPU timings at 4K and 32:9.
+Review moving torches and Vexirk casts during adaptive scale changes.
+Check the halo near screen edges and during temporal blending. The
+G630 centroid test covers interior placements at fixed scales.
+Measure sustained GPU timings at 4K and 32:9.
 
 ## CSB F0266 larger projectile chains
 
@@ -4739,8 +4843,8 @@ Review the dagger in natural floor and flight poses against Tsugaru.
 ## CSB Modern ultrawide contact cache review
 
 Measure the contact cache threshold on discrete GPUs and inspect moving
-depth boundaries on physical 32:9 displays. The current threshold and
-depth fallback are based on controlled offscreen comparisons.
+depth boundaries on physical 32:9 displays. Compare the scaled cache
+with direct contact during temporal jitter and camera movement.
 
 ## CSB G512 axe review
 
@@ -4785,10 +4889,15 @@ Inspect the shared sword mesh in natural throws and close views.
 
 ## CSB Modern distant temporal history review
 
-Inspect distant edges during camera motion for ghosting and history loss
-on a physical 4K or ultrawide display.
+Inspect distant edges and sloping floors during camera turns for ghosting
+and history loss on a physical 4K or ultrawide display. Measure sustained
+frame times with the extra depth checks on sloping surfaces.
 
 ## CSB Modern native contact cache review
+
+Check grazing ceilings and narrow shadow boundaries during motion
+at odd viewport sizes and non-integer scene scales. The half-size
+cache still interpolates between samples of compatible depth.
 
 Review moving depth edges and measure sustained native 4K and 32:9
 performance on discrete GPUs. The controlled corridor A/B is not a
@@ -4803,6 +4912,12 @@ Inspect the Mace and Mace of Order in natural throws and close views.
 Source-test mixed chains, occupied and cross-map C01 targets and projectile
 interactions before admitting them. Original CSB has no native C01 records
 for natural encounter comparison.
+
+## CSB Modern normal-map rounding review
+
+Check glints on glossy actors and iron doors during camera movement.
+Review subtle surface variation near the 8-bit rounding bound at mip
+transitions and reduced scene scales.
 
 ## CSB Modern grazing ceiling review
 
@@ -4842,13 +4957,13 @@ Inspect side returns and lintels at close range in natural wall encounters.
 ## CSB G531 Dragon Spit review
 
 Inspect the flared head in close views and through the C21 to C14 transition
-during natural throws. Review the red tip at column 46 on row 1, which
-G531 shades brown.
+during natural throws. The controlled projection now matches the brown tip.
 
 ## CSB Modern autofocus review
 
 Inspect focus transitions with partially occluded creatures and verify
-the eye region in natural encounters. The upper-body proxy is bounded.
+the eye region in natural encounters. Check distant and subpixel facets
+at reduced scene scale, where a triangle may cover no sampled center.
 
 ## CSB G564 Horn of Fear review
 
@@ -5113,7 +5228,12 @@ knot as the club turns in natural flight across C14.
 
 ## CSB F0266 remaining crossings
 
-Extend source-backed tests to multiple projectiles, non-kinetic impacts and non-corridor crossings. Review natural encounters.
+Owned kinetic pairs now resolve F0216 independently in F0266 scan order.
+A single adjacent fireball, lightning, poison bolt or poison cloud can
+follow owned kinetic impacts on a corridor. A single source explosive can
+also precede an adjacent kinetic or explosive impact. Extend source-backed
+tests to other mixed chains and non-corridor crossings. Review natural
+encounters and the remaining unowned projectile fallback.
 
 - Review floor and ceiling stability during continuous movement in Tsugaru-matched views, including wide and 4K output. The floor regression currently covers one fixed pose.
 
@@ -5154,9 +5274,9 @@ G545 head, nock and feathers. Check natural flight across C14.
 ## CSB scaled scene resolve review
 
 Review temporal stability and fine detail during natural movement at 70
-percent scale on 4K and 32:9 displays. The focused shader test covers
-bounded contrast and chroma, and the controlled corridor timing covers
-one local GPU and scene.
+percent scale on 4K and 32:9 displays. Compare colored contours against
+native rendering during motion and measure sustained frame times. The
+G248 check uses a controlled background and tests local channel bounds.
 
 ## CSB Giggler magic-map panel selection
 
@@ -5183,3 +5303,36 @@ drivers that report unusable elapsed times.
 
 Compare G520 Mace bevels and shaft highlights during natural throws and
 oblique views against Tsugaru.
+
+Compare G564 Horn of Fear depth and flight against Tsugaru during natural
+throws.
+
+## CSB native HDR10 validation
+
+Verify ST2084 swapchain negotiation and output on a physical HDR display.
+Profile the CPU PQ encoder at 4K and 32:9 and investigate GPU encoding.
+
+## CSB Modern Sceptre motion follow-up
+
+Compare G529 during natural throws against matched Tsugaru frames.
+The controlled tests cover the floor and flight projections only.
+
+## CSB F0349 panel presentation follow-up
+
+Compare the food/water/poisoned panel's final raster during natural
+consumption against Tsugaru. The focused original-media checks verify
+source redraw ownership and controlled consumable effects.
+
+
+## CSB F0338 torch timing follow-up
+
+The original MINI fixture checks the 512-tick charge boundary and
+palette refresh, including the final charge clearing DoNotDiscard.
+It borrows a real C05 record and controls the hand and charge; natural
+torch depletion and visual comparison during play remain open.
+
+## CSB Make New Adventure follow-up
+
+Implement F7020 modifier removal for equipped source champions and
+verify the complete utility interaction. DM source imports remain
+outside the bounded CSB-prison transfer.

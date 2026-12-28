@@ -10,7 +10,9 @@
     (CSB_V22_TRIPO_GOLEM_TEXTURE_WIDTH * CSB_V22_TRIPO_GOLEM_TEXTURE_HEIGHT * 4)
 
 /* The Tripo model is expanded once per direction and pose. Each vertex
- * contains position, UV and normal, in the common actor packet layout. */
+ * contains position, UV and normal, in the common actor packet layout.
+ * The side and front attack poses use the UV slot for rest YZ + (0.01, 0.5).
+ * This keeps the stone projections attached to the posed surface. */
 const uint8_t *csb_v22_tripo_golem_pbr(void);
 int csb_v22_tripo_golem_vertex_count(void);
 /* Build a seam-aware index map into the expanded pose. Both arrays have

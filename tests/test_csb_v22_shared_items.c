@@ -800,7 +800,7 @@ int main(void)
     for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[axe_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[2*64+3] < detail[6*64+3]);
-    int stone_outline[19][63];
+    int stone_near[19][63];
     for (int distant = 0; distant <= 1; ++distant) {
         int (*build)(float *, size_t, int *) =
             distant ? csb_v22_distant_stone_club_build : csb_v22_stone_club_build;
@@ -840,23 +840,31 @@ int main(void)
         for (int patch = 0; patch < 8; ++patch)
             assert(pale_vertices[patch] >= (distant ? 50 : 200));
         assert(stone_bands == 15 && stone_grip > 0 && stone_head > 2*stone_grip);
-        assert(fabsf(club_left + 0.9f*31/82) < 0.00001f);
-        assert(fabsf(club_right - 0.9f*31/82) < 0.00001f);
+        assert(fabsf(club_left + 0.9f*31.18f/82) < 0.00001f);
+        assert(fabsf(club_right - 0.9f*30.32f/82) < 0.00001f);
         assert(club_width > 0.07f && club_width < 0.12f);
-        /* G543 is 63 by 19. Keep the chipped head and taper at every
-         * source sample when switching to the C14 mesh. */
+        /* F31E/J G543 (10625dcf). The haft ends before the shadow
+         * at column 62. Preserve the same facets across the C14 switch. */
+        int samples = 0;
         for (int y = 0; y < 19; ++y) {
             for (int x = 0; x < 63; ++x) {
-                int solid = !!isfinite(item_surface(front, n, x-31, y-9, 4, NULL));
-                if (distant) assert(solid == stone_outline[y][x]);
-                else stone_outline[y][x] = solid;
+                int band = -1;
+                item_surface(front, n, x-31, y-9, 4, &band);
+                if (distant) assert(band == stone_near[y][x]);
+                else stone_near[y][x] = band;
+                if (band >= 0) ++samples;
+                if (x == 62) assert(band == -1);
+                if ((x == 6 && y == 0) || (x == 2 && y == 3) ||
+                    (x == 27 && y == 14) || (x == 61 && y == 17)) assert(band == 1);
             }
         }
+        assert(samples == 495);
     }
     assert(!csb_v22_stone_club_textures(palette, color, detail, 1));
     assert(csb_v22_stone_club_textures(palette, color, detail,
                                         CSB_V22_CHEST_TEXTURE_BYTES));
     assert(detail[3] >= 192);
+    int wood_near[10][64];
     for (int distant = 0; distant <= 1; ++distant) {
         int (*build)(float *, size_t, int *) =
             distant ? csb_v22_distant_wood_club_build : csb_v22_wood_club_build;
@@ -876,7 +884,11 @@ int main(void)
             wood_left = fminf(wood_left, v[0]);
             wood_right = fmaxf(wood_right, v[0]);
             if (v[0] < -0.20f) wood_grip = fmaxf(wood_grip, v[1]);
-            if (band == 3) {
+            if (band == 3 && v[2] > 0) {
+                /* The short split on the lower shoulder is separate
+                 * from the recessed knot above the head. */
+                assert(v[0] > 0.09f && v[0] < 0.11f);
+            } else if (band == 3) {
                 assert(v[0] > 0.13f && v[2] < 0);
                 knot_floor = fminf(knot_floor, v[1]);
             }
@@ -885,10 +897,24 @@ int main(void)
         }
         assert(wood_bands == 15 && wood_grip > 0 && 2*wood_grip < wood_height);
         assert(knot_floor > 0.06f && knot_floor < wood_height-0.02f);
-        assert(fabsf(wood_left + 31.5f*0.9f/82) < 0.00001f);
+        assert(fabsf(wood_left + 31.7f*0.9f/82) < 0.00001f);
         assert(fabsf(wood_right - 30.9f*0.9f/82) < 0.00001f);
         assert(wood_width > 0.054f && wood_width < 0.057f);
         assert(wood_height > 0.10f && wood_height < 0.12f);
+        /* G542 (F31E/J 93c349ec). All four materials and both the
+         * knot and the smaller split must survive the C14 switch. */
+        int counts[4] = {0};
+        for (int y = 0; y < 10; ++y) {
+            for (int x = 0; x < 64; ++x) {
+                int band = -1;
+                item_surface(front, n, x-31.5f, y-4.5f, 4, &band);
+                if (distant) assert(band == wood_near[y][x]);
+                else wood_near[y][x] = band;
+                if (band >= 0) ++counts[band];
+                if ((x == 40 && y == 8) || (x == 50 && y == 2)) assert(band == 3);
+            }
+        }
+        assert(counts[0] == 120 && counts[1] == 249 && counts[2] == 39 && counts[3] == 11);
         /* G542 shoulder tip and recessed knot in the broad head. */
         assert(isfinite(item_surface(front, n, -0.5f, -4.5f, 4, NULL)));
         assert(!isfinite(item_surface(front, n, -1.5f, -4.5f, 4, NULL)));
@@ -1193,7 +1219,7 @@ int main(void)
             else rock_outline[y][x] = band;
         }
     }
-    int star_outline[13][14];
+    int star_bands_near[13][14];
     for (int distant = 0; distant <= 1; ++distant) {
         int (*build)(float *, size_t, int *) =
             distant ? csb_v22_distant_throwing_star_build : csb_v22_throwing_star_build;
@@ -1208,32 +1234,53 @@ int main(void)
             assert(v[3] > 0 && v[3] < 0.75f && v[1] > 0);
             star_bands |= 1u << (unsigned)(4*v[3]);
             float radius = hypotf(v[0], v[2]);
-            assert(radius <= 7.5f*0.9f/82);
-            if (radius > 7.25f*0.9f/82) {
+            assert(radius <= 9.1f*0.9f/82);
+            if (radius > 8.86f*0.9f/82) {
                 assert(fabsf(v[0]) > 0.04f && fabsf(v[2]) > 0.04f);
                 tips |= 1u << ((v[0] > 0) + 2*(v[2] > 0));
             }
         }
         assert(star_bands == 7 && tips == 15);
-        /* G481 spans 14 by 13 samples. Preserve the broadside outline. */
+        /* F31E/J G481 (e34346cf) has 24 bright and 30 black samples
+         * along the bevels, 54 dark steel samples and 74 transparent. */
+        int samples[4] = {0};
         for (int row = 0; row < 13; ++row) {
             for (int x = 0; x < 14; ++x) {
-                int solid = !!isfinite(item_surface(front, n, x-6.5f, row-6, 4, NULL));
-                if (distant) assert(solid == star_outline[row][x]);
-                else star_outline[row][x] = solid;
+                int band = -1;
+                item_surface(front, n, x-6.5f, row-6, 4, &band);
+                assert(band >= -1 && band <= 2);
+                ++samples[band+1];
+                if (distant) assert(band == star_bands_near[row][x]);
+                else star_bands_near[row][x] = band;
             }
         }
+        assert(samples[0] == 74 && samples[1] == 24 && samples[2] == 54 && samples[3] == 30);
         for (int dir = 0; dir < 4; ++dir) {
             const float dx[4] = {0,1,0,-1}, dz[4] = {-1,0,1,0};
             memcpy(mirror, front, (size_t)n*8u*sizeof(float));
             assert(csb_v22_throwing_star_flight_transform(mirror, n, dir, 0.3f, -0.7f));
             for (int i = 0; i < n; ++i) {
-                /* Flight reflection reverses each triangle's winding. */
-                int source = i - i%3 + (i%3 ? 3-i%3 : 0);
-                const float *a = front+source*8, *b = mirror+i*8;
+                const float *a = front+i*8, *b = mirror+i*8;
                 assert(b[3] == (a[3] < 0.25f ? a[3]+0.75f : a[3]));
                 assert(fabsf((b[0]-0.3f)*dx[dir]+(b[2]+0.7f)*dz[dir]-a[0]) < 0.00001f);
                 assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1) < 0.0001f);
+            }
+            if (dir == 1 || dir == 3) {
+                /* Rotate the camera plane into item_surface's X/Z plane.
+                 * F0115 mirrors only the rightward broadside. */
+                for (int i = 0; i < n; ++i) {
+                    float *v = mirror+i*8;
+                    float z = v[2];
+                    v[0] -= 0.3f;
+                    v[2] = 0.5f-v[1];
+                    v[1] = z+0.7f;
+                }
+                for (int row = 0; row < 13; ++row) for (int x = 0; x < 14; ++x) {
+                    int band = -1;
+                    item_surface(mirror, n, x-6.5f, row-6, 4, &band);
+                    int expected = star_bands_near[row][dir == 1 ? 13-x : x];
+                    assert(band == (expected == 0 ? 3 : expected));
+                }
             }
         }
         memcpy(mirror, front, (size_t)n*8u*sizeof(float));
@@ -1243,7 +1290,7 @@ int main(void)
     assert(!csb_v22_throwing_star_textures(palette, color, detail, 1));
     assert(csb_v22_throwing_star_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
     for (int band = 0; band < 4; ++band) {
-        int index = (int[]){15,1,1,13}[band];
+        int index = (int[]){15,1,0,13}[band];
         for (int c = 0; c < 3; ++c)
             assert(color[band*128+c] == (uint8_t)(palette[index][c]*255.0f/63.0f+0.5f));
     }
@@ -1540,7 +1587,7 @@ int main(void)
             if (row < 0) assert(column > 23 && column < 27);
             if (row > 14) assert(column > 9 && column < 13);
             if (band == 3) {
-                if (column < 30 && row > 8) ridge_turns |= 1u;
+                if (column > 23 && column < 30 && row > 8) ridge_turns |= 1u;
                 if (column > 35 && column < 40 && row < 6.2f) ridge_turns |= 2u;
                 if (column > 44 && column < 50 && row > 9) ridge_turns |= 4u;
                 if (column > 56 && column < 61 && row < 6.3f) ridge_turns |= 8u;
@@ -1551,7 +1598,7 @@ int main(void)
         }
         assert(vorpal_bands == 255 && ridge_turns == 31);
         assert(fabsf(vorpal_left + 0.9f*39.5f/82) < 0.00001f);
-        assert(fabsf(vorpal_right - 0.9f*39.5f/82) < 0.00001f);
+        assert(fabsf(vorpal_right - 0.9f*39.52f/82) < 0.00001f);
         for (int x = 0; x < 80; ++x) {
             for (int row = 0; row < 15; ++row) {
                 int band = -1;
@@ -1560,6 +1607,14 @@ int main(void)
                 if (row == vorpal_top[x]) assert(band >= 0);
                 if (distant) assert(band == vorpal_near[row][x]);
                 else vorpal_near[row][x] = band;
+                /* G541 silver grip wrap, both guard glints and the break
+                 * in the ridge just before the point curves upward. */
+                if (x == 10 && row == 7) assert(band == 6);
+                if (x == 10 && row == 8) assert(band == 5);
+                if (x == 13 && row == 5) assert(band == 7);
+                if ((x == 10 && row == 13) || (x == 24 && row == 1)) assert(band == 3);
+                if ((x == 69 || x == 70) && row == 9) assert(band == 2);
+                if ((x == 68 || x == 71) && row == 9) assert(band == 3);
                 /* Black on either side of the light ridge and at both guard tips. */
                 if (x == 36 && (row == 5 || row == 7)) assert(band == 2);
                 if ((x == 25 && row == 0) || (x == 11 && row == 14)) assert(band == 4);
@@ -1568,7 +1623,7 @@ int main(void)
     }
     assert(!csb_v22_vorpal_blade_textures(palette, color, detail, 1));
     assert(csb_v22_vorpal_blade_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
-    const int vorpal_indices[] = {5,3,0,12,0,12,13,2};
+    const int vorpal_indices[] = {5,3,0,12,0,1,13,2};
     for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[vorpal_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[3*64+3] < detail[3]);
@@ -1579,13 +1634,16 @@ int main(void)
         {21,45,-1,-1},{15,29,38,43},{7,23,-1,-1},{3,20,-1,-1},
         {0,19,-1,-1},{0,6,-1,-1}
     };
+    int serpent_near[14][62];
+    float serpent_height[14][62];
     for (int distant = 0; distant <= 1; ++distant) {
         int (*build)(float *, size_t, int *) =
             distant ? csb_v22_distant_serpent_staff_build : csb_v22_serpent_staff_build;
         assert(!build(front, 1, &n));
-        assert(build(front, capacity, &n) && n == (distant ? 3984 : 5940));
+        assert(build(front, capacity, &n) && n == (distant ? 3984 : 5604));
         assert(!build(front, (size_t)n*8u-1, &n));
         unsigned serpent_bands = 0, coil_turns = 0;
+        int serpent_samples[7] = {0};
         float serpent_left = 0, serpent_right = 0;
         for (int i = 0; i < n; ++i) {
             const float *v = front+i*8;
@@ -1615,12 +1673,28 @@ int main(void)
             const int *span = serpent_spans[row];
             for (int x = 0; x < 62; ++x) {
                 int band = -1;
-                int solid = !!isfinite(item_surface(front, n, x-30.5f, row-6.5f, 8, &band));
+                float top = item_surface(front, n, x-30.5f, row-6.5f, 8, &band);
+                int solid = !!isfinite(top);
                 assert(solid == ((x >= span[0] && x <= span[1]) ||
                                  (x >= span[2] && x <= span[3])));
+                if (solid) {
+                    assert(band >= 0 && band < 7);
+                    ++serpent_samples[band];
+                }
                 assert((band == 6) == (row == 1 && (x == 52 || x == 53)));
+                if (band == 6) assert(top > 6.8f);
+                if (distant) {
+                    assert(band == serpent_near[row][x]);
+                    if (solid) assert(fabsf(top-serpent_height[row][x]) < 0.0001f);
+                } else {
+                    serpent_near[row][x] = band;
+                    serpent_height[row][x] = top;
+                }
             }
         }
+        assert(serpent_samples[0] == 72 && serpent_samples[1] == 32);
+        assert(serpent_samples[2] == 27 && serpent_samples[3] == 34);
+        assert(serpent_samples[4] == 65 && serpent_samples[6] == 2);
     }
     assert(!csb_v22_serpent_staff_textures(palette, color, detail, 1));
     assert(csb_v22_serpent_staff_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
@@ -1640,9 +1714,10 @@ int main(void)
         int (*build)(float *, size_t, int *) = distant ?
             csb_v22_distant_sceptre_build : csb_v22_sceptre_build;
         assert(!build(front, 1, &n));
-        assert(build(front, capacity, &n) && n == (distant ? 3648 : 5316));
+        assert(build(front, capacity, &n) && n == (distant ? 3996 : 5688));
         assert(!build(front, (size_t)n*8u-1, &n));
         unsigned sceptre_bands = 0, sceptre_parts = 0;
+        int sceptre_samples[4] = {0};
         for (int i = 0; i < n; ++i) {
             const float *v = front+i*8;
             for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
@@ -1668,13 +1743,25 @@ int main(void)
             const int *span = sceptre_spans[row];
             for (int x = 0; x < 73; ++x) {
                 int band = -1;
-                int solid = !!isfinite(item_surface(front, n, x-36, row-4, 4, &band));
+                float top = item_surface(front, n, x-36, row-4, 4, &band);
+                int solid = !!isfinite(top);
                 assert(solid == ((x >= span[0] && x <= span[1]) ||
                                  (x >= span[2] && x <= span[3])));
+                if (solid) {
+                    assert(band >= 0 && band < 4);
+                    ++sceptre_samples[band];
+                }
+                /* The gold clasp curls over the inset at (62,5) and (63,4). */
+                if (row == 5 && x == 62) assert(band == 0 && top > 5.4f);
+                if (row == 4 && x == 63) assert(band == 0 && top > 5.9f);
+                if (row == 4 && (x == 61 || x == 62)) assert(band == 2);
+                if (row == 4 && x >= 64 && x <= 68) assert(band == 3);
                 if (distant) assert(band == sceptre_near[row][x]);
                 else sceptre_near[row][x] = band;
             }
         }
+        assert(sceptre_samples[0] == 124 && sceptre_samples[1] == 50);
+        assert(sceptre_samples[2] == 25 && sceptre_samples[3] == 15);
     }
     assert(!csb_v22_sceptre_textures(palette, color, detail, 1));
     assert(csb_v22_sceptre_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
@@ -1682,8 +1769,7 @@ int main(void)
     for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[sceptre_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[6*64+3] < detail[3]);
-    /* G531 silhouette without the cast shadow. The existing tip extends the red
-       band through column 46 on row 1, one sample beyond the source. */
+    /* G531. The red facet ends at column 46 in row 0 and 45 in row 1. */
     static const int spit_spans[4][2] = {{39,46}, {0,47}, {39,46}, {41,42}};
     for (int distant = 0; distant <= 1; ++distant) {
         int (*build)(float *, size_t, int *) = distant ?
@@ -1724,8 +1810,17 @@ int main(void)
                 if (!solid) continue;
                 if (x < 39) assert(band == 0);
                 else if (row == 3 || x < (row == 1 ? 41 : 42)) assert(band == 1);
-                else assert(band == (row == 2 || x == 47 ? 3 : 2));
+                else assert(band == (row == 2 || (row == 1 && x >= 46) ? 3 : 2));
             }
+        }
+        /* Follow both sides of the bevel between source sample centres. */
+        for (int row = 0; row <= 1; ++row) {
+            float shoulder = 21.56f + (1-row)*0.625f;
+            int band = -1;
+            assert(isfinite(item_surface(front, n, shoulder-0.05f, row-1.5f, 4, &band)));
+            assert(band == 2);
+            assert(isfinite(item_surface(front, n, shoulder+0.05f, row-1.5f, 4, &band)));
+            assert(band == 3);
         }
     }
     assert(!csb_v22_dragon_spit_textures(palette, color, detail, 1));
@@ -1748,6 +1843,7 @@ int main(void)
         assert(build(front, capacity, &n) && n == (distant ? 4236 : 5820));
         assert(!build(front, (size_t)n*8u-1, &n));
         unsigned horn_bands = 0, horn_parts = 0;
+        int horn_samples[4] = {0};
         float throat = 0, lip = 0;
         for (int i = 0; i < n; ++i) {
             const float *v = front+i*8;
@@ -1776,11 +1872,19 @@ int main(void)
                 int band = -1;
                 int solid = !!isfinite(item_surface(front, n, x-15.5f, row-6.5f, 4, &band));
                 assert(solid == (x >= horn_spans[row][0] && x <= horn_spans[row][1]));
+                if (solid) {
+                    assert(band >= 0 && band < 4);
+                    ++horn_samples[band];
+                }
                 if (row == 8 && x == 6) assert(band == 3);
+                if (row == 8 && (x == 5 || x == 8)) assert(band == 2);
+                if (row == 2 && x >= 19 && x <= 27) assert(band == (x & 1));
                 if (distant) assert(band == horn_near[row][x]);
                 else horn_near[row][x] = band;
             }
         }
+        assert(horn_samples[0] == 59 && horn_samples[1] == 84);
+        assert(horn_samples[2] == 25 && horn_samples[3] == 41);
     }
     assert(!csb_v22_horn_textures(palette, color, detail, 1));
     assert(csb_v22_horn_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));

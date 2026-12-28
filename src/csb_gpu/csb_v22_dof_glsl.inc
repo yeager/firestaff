@@ -7,10 +7,13 @@
 "float z=(projection_z.y-ndc*projection_z.w)/denominator;"
 "float camera_z=-projection_z.w/projection_z.z;"
 "return abs(z-camera_z);}\n"
-/* A bounded virtual aperture in source-square units. The sensor scale
- * follows the vertical projection and render height. */
+/* Thin-lens pupil radius in source-square units, f / (2 * f-number).
+ * At the viewport's 0.65 strength use f/3.2. Full strength opens to f/2.08.
+ * The vertical projection already supplies the focal length in pixels. */
 "float dof_radius(float distance_to_eye,float focus,float pixels_per_unit,"
 "float strength){"
-"if(distance_to_eye<=1e-4||focus<=0.025||strength<=0.0)return 0.0;"
+"const float focal=0.025;"
+"if(distance_to_eye<=1e-4||focus<=focal||strength<=0.0)return 0.0;"
+"float radius=focal*strength/(2.0*2.08);"
 "float coc=abs(1.0/distance_to_eye-1.0/focus);"
-"return pixels_per_unit*0.04*strength*coc/max(1.0-0.025/focus,0.1);}\n"
+"return pixels_per_unit*radius*coc/max(1.0-focal/focus,0.1);}\n"

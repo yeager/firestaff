@@ -42,6 +42,10 @@
 
 #ifndef FIRESTAFF_CSB_V1_RUNTIME_PC34_COMPAT_H
 #define FIRESTAFF_CSB_V1_RUNTIME_PC34_COMPAT_H
+/* G0424 source panel ownership for F0331 and F0349. */
+#define CSB_V1_INVENTORY_PANEL_OTHER 0
+#define CSB_V1_INVENTORY_PANEL_STATS 1
+#define CSB_V1_INVENTORY_PANEL_FOOD 2
 #include "csb_v1_f31j_message_area.h"
 #include "csb_v1_amiga_message_area.h"
 #include "csb_v1_atari_message_area.h"
@@ -891,7 +895,7 @@ typedef struct {
     uint8_t csb_atari_message_font[768];
     int csbwin_inventory_champion_ordinal; /* G0423, zero = no inventory */
     int csb_f0193_panel_refresh_ordinal; /* selected F0300 owner, consumed by M11 */
-    int csbwin_inventory_time_effect_panel; /* G0424 is food/water or skills/statistics */
+    int csbwin_inventory_time_effect_panel; /* CSB_V1_INVENTORY_PANEL_* */
 } CSB_V1_RuntimeProfile;
 
 /* Bind the original 1024x6 M653 payload after runtime initialization.

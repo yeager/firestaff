@@ -24,6 +24,25 @@ static int giggler_band(const float *vertex)
     return slot == 7 ? 6 : slot;
 }
 
+/* The first 64 spans of 13-couatl.pipe join 16-point rings. A fold
+ * on the inside of a tight bend can turn a triangle against its smooth
+ * normals even though every individual vector remains normalized. */
+static void check_couatl_coil(const float *vertices, int count)
+{
+    const int triangles = 2 * (DM1_MODERN_COUATL_COIL - 16);
+    assert(count >= 3 * triangles);
+    for (int i = 0; i < triangles; ++i) {
+        const float *a = vertices + i*24, *b = a+8, *c = b+8;
+        float dot = 0;
+        for (int axis = 0; axis < 3; ++axis) {
+            int u = (axis+1)%3, v = (axis+2)%3;
+            float face = (b[u]-a[u])*(c[v]-a[v]) - (c[u]-a[u])*(b[v]-a[v]);
+            dot += face * (a[axis+5]+b[axis+5]+c[axis+5]);
+        }
+        assert(dot > 0);
+    }
+}
+
 int main(void)
 {
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
@@ -110,16 +129,108 @@ int main(void)
                     const int pose = direction == 2 && attack ? 4 : direction;
                     const float unit = type == 23 ? 0.99f/97 : type == 13 ? 0.99f/96 : 0.9f/82;
                     float top = 0, bottom = 1, left = 0, right = 0;
+                    int near_tip = 0, far_tip = 0, fin = 0;
+                    int high_wing = 0, low_wing = 0, tongue = 0, rear_head = 0;
+                    int upper_fixed = 0, upper_finger = 0, lower_fixed = 0, lower_finger = 0;
+                    unsigned planted = 0;
                     for (int i = 0; i < count; ++i) {
                         const float *v = vertices + i*8;
                         top = fmaxf(top, v[1]);
                         if (!fitted) continue;
+                        if (type == 13 && direction == 2 && !attack) {
+                            /* DUNVIEW.C G0219:1640, F0115:5313-5331.
+                             * G623 banks the wings and extends the fork. */
+                            float x = 32 + v[0]/unit, row = 96 - v[1]/unit;
+                            high_wing += x > 60 && row < 12;
+                            low_wing += x < 3 && row > 54 && row < 65;
+                            tongue += x > 40 && row > 45 && row < 50 && v[2] > 43*unit;
+                        }
+                        if (type == 13 && direction == 0) {
+                            /* DUNVIEW.C G0219:1640, F0115:5356-5359.
+                             * In G625 the raised wings clear the skull and
+                             * both branches of the fin reach the floor. */
+                            float x = 32 + v[0]/unit, row = 96 - v[1]/unit;
+                            if (x > 19 && x < 44 && v[2] < -12*unit) assert(row >= 20);
+                            rear_head += x > 14 && x < 25 && row >= 21 && row < 32 &&
+                                        v[2] < -16*unit;
+                            near_tip += row > 93 && x < 30;
+                            far_tip += row > 93 && x > 43;
+                        }
+                        if (type == 13 && (direction & 1)) {
+                            float x = 55.5f + v[0]*111/0.98f, row = 93 - v[1]/unit;
+                            near_tip += row < 4 && x < 46 && v[2] > 0;
+                            far_tip += row < 4 && x >= 52 && v[2] < -5*unit;
+                            fin += x > 18 && x < 27 && row > 50 && row < 56;
+                        }
                         bottom = fminf(bottom, v[1]);
                         left = fminf(left, v[0]);
                         right = fmaxf(right, v[0]);
                         assert(fabsf(v[2]) <= 0.4901f);
                         if (type == 0) {
+                            if (direction == 2 && !attack) {
+                                /* DUNVIEW.C G0219:1627, F0115:5313-5331.
+                                 * In G584 the right claw rises over the left.
+                                 * Check both pairs of tips in front of the legs. */
+                                float x = 50 + v[0]*100/0.98f, row = 84 - v[1]/unit;
+                                if (v[2] > 0.36f) {
+                                    upper_fixed += x > 70 && x < 75 && row > 34 && row < 39;
+                                    upper_finger += x > 69 && x < 76 && row > 40 && row < 44;
+                                    lower_fixed += x > 24 && x < 27 && row > 51 && row < 55;
+                                    lower_finger += x > 24 && x < 30 && row > 56 && row < 60;
+                                }
+                                /* Three planted feet on each side at distinct depths. */
+                                if (row > 83.98f) {
+                                    int foot = v[2] < -0.15f ? 0 : v[2] > 0.15f ? 2 : 1;
+                                    if (x > 8 && x < 25) planted |= 1u << foot;
+                                    if (x > 74 && x < 95) planted |= 1u << (foot+3);
+                                }
+                            } else if (direction == 2) {
+                                /* F0115:5331-5343,5465-5466. The G587 strike
+                                 * opens both claws vertically below the sting. */
+                                float x = 55 + v[0]*110/0.98f, row = 83 - v[1]/unit;
+                                if (v[2] > 0.36f) {
+                                    upper_fixed += x > 27 && x < 34 && row > 30 && row < 37;
+                                    upper_finger += x > 23 && x < 29 && row > 69 && row < 76;
+                                    lower_fixed += x > 86 && x < 94 && row > 30 && row < 38;
+                                    lower_finger += x > 87 && x < 94 && row > 69 && row < 77;
+                                    near_tip += x > 71 && x < 78 && row > 23 && row < 29;
+                                }
+                                if (row > 82.98f) {
+                                    int foot = v[2] < -0.4f ? 0 : v[2] < -0.15f ? 1 : 2;
+                                    if (x > 17 && x < 28) planted |= 1u << foot;
+                                    if (x > 90 && x < 100) planted |= 1u << (foot+3);
+                                }
+                            } else if (direction == 0) {
+                                /* F0115:5330-5331,5356-5359. Both G586 claws
+                                 * are behind the tail even if the group strikes. */
+                                float x = 52 + v[0]*104/0.98f, row = 70 - v[1]/unit;
+                                if (v[2] < -0.30f) {
+                                    upper_fixed += x > 9 && x < 15 && row > 12 && row < 17;
+                                    upper_finger += x > 10 && x < 16 && row > 17 && row < 20;
+                                    lower_fixed += x > 82 && x < 89 && row > 20 && row < 26;
+                                    lower_finger += x > 82 && x < 88 && row > 30 && row < 35;
+                                }
+                                if (row > 69.98f) {
+                                    if (x > 2 && x < 9 && v[2] < -0.15f) planted |= 1;
+                                    if (x > 30 && x < 40 && v[2] > 0.35f) planted |= 2;
+                                    if (x > 61 && x < 68 && v[2] > 0.35f) planted |= 4;
+                                    if (x > 92 && x < 99 && v[2] < -0.15f) planted |= 8;
+                                }
+                            } else if (direction & 1) {
+                                /* In G585 both pincers open, with the higher one nearer. */
+                                float x = 52.5f + v[0]*105/0.98f, row = 84 - v[1]/unit;
+                                upper_fixed += x > 92 && row < 23 && v[2] > 0.2f;
+                                upper_finger += x > 99 && row > 27 && row < 34 && v[2] > 0.2f;
+                                lower_fixed += x > 98 && row >= 47 && row < 52 && v[2] < -0.2f;
+                                lower_finger += x > 101 && row >= 54 && row < 60 && v[2] < -0.2f;
+                            }
                             assert((int)(v[3]*4) == (int)(vertices[(i-i%3)*8+3]*4));
+                            if (v[3] < 0.5f) {
+                                /* No shell edge may cross a long run of
+                                 * unrelated rows in the 384-texel strip. */
+                                const float *next = vertices + 8*(i-i%3+(i+1)%3);
+                                assert(fabsf(v[4] - next[4]) < 0.16f);
+                            }
                             continue;
                         }
                         /* No interpolation across the palette tiles. */
@@ -127,6 +238,34 @@ int main(void)
                         assert(v[4] == vertices[(i-i%3)*8+4]);
                     }
                     assert(fabsf(top - unit*heights[pose]) < 0.0001f);
+                    if (type == 0 && direction == 2 && !attack) {
+                        assert(upper_fixed > 35 && upper_finger > 95 &&
+                               lower_fixed > 35 && lower_finger > 75);
+                        assert(planted == 0x3f);
+                    }
+                    if (type == 0 && direction == 2 && attack) {
+                        assert(upper_fixed > 75 && upper_finger > 95 &&
+                               lower_fixed > 100 && lower_finger > 145);
+                        assert(near_tip > 170 && planted == 0x3f);
+                    }
+                    if (type == 0 && direction == 0) {
+                        assert(upper_fixed > 130 && upper_finger > 115 &&
+                               lower_fixed > 70 && lower_finger > 140);
+                        assert(planted == 0x0f);
+                    }
+                    if (type == 0 && (direction & 1))
+                        assert(upper_fixed > 80 && upper_finger > 75 &&
+                               lower_fixed > 80 && lower_finger > 100);
+                    if (type == 13 && direction == 2 && !attack) {
+                        assert(high_wing > 280 && low_wing > 120 && tongue > 75);
+                        check_couatl_coil(vertices, count);
+                    }
+                    if (type == 13 && direction == 0) {
+                        assert(rear_head > 4200 && near_tip > 35 && far_tip > 35);
+                        check_couatl_coil(vertices, count);
+                    }
+                    if (type == 13 && (direction & 1))
+                        assert(near_tip > 100 && far_tip > 100 && fin > 30);
                     if (fitted) {
                         const int shadow[] = {0, 5, 9, 5, 5};
                         const int widths[] = {64, 64, 54, 64, 59};
@@ -152,6 +291,9 @@ int main(void)
                     const float unit = 0.9f/82;
                     float low = 1, high = 0;
                     unsigned bands = 0;
+                    int elbow = 0, wrist = 0, heel = 0;
+                    int fingers = 0, knee = 0;
+                    int rear_thumb = 0, rear_fingers = 0, rear_knee = 0;
                     assert(count == 16038);
                     for (int i = 0; i < count; ++i) {
                         const float *v = vertices + i*8;
@@ -159,10 +301,26 @@ int main(void)
                         assert(band == giggler_band(vertices + (i-i%3)*8));
                         bands |= 1u << band;
                         assert(fabsf(v[0]) <= 24*unit + 0.0001f);
+                        if (band < 2) {
+                            elbow += v[0] < -7*unit && v[1] > 41*unit && v[2] > 12*unit;
+                            wrist += v[0] > 12*unit && v[1] > 34*unit && v[2] < -12*unit;
+                            fingers += v[0] < -21.5f*unit && v[1] > 43*unit && v[2] > 17*unit;
+                            rear_fingers += v[0] > 17*unit && v[1] < 28*unit && v[2] > 14*unit;
+                            rear_thumb += v[0] > 7*unit && v[0] < 12*unit &&
+                                          v[1] < 26*unit && v[2] > 13*unit;
+                        } else if (band == 4 || band == 5) {
+                            heel += v[0] < -17*unit && v[1] > 10*unit && v[1] < 20*unit;
+                            knee += v[0] > 0 && v[1] > 21*unit;
+                            rear_knee += v[0] < -4*unit && v[1] > 21*unit;
+                        }
                         low = fminf(low,v[1]);
                         high = fmaxf(high,v[1]);
                     }
                     assert(bands == (direction ? 0x7fu : 0x3fu));
+                    if (direction & 1) assert(elbow > 100 && wrist > 500 && heel > 20);
+                    if (direction == 2) assert(fingers > 10 && knee > 80);
+                    if (direction == 0)
+                        assert(rear_thumb > 25 && rear_fingers > 60 && rear_knee > 500);
                     assert(low == 0 && fabsf(high-48*unit) < 0.0001f);
                     assert(!csb_v22_shared_creature_build(type, direction, attack,
                         vertices, count*8u - 1u, &count));
@@ -310,6 +468,52 @@ int main(void)
                 }
             }
         assert(!csb_v22_shared_creature_build(type, 4, 0, vertices, capacity, &count));
+        if (type == 16) {
+            /* DUNVIEW.C F0115:5321-5328,5465-5468 selects G636 before
+             * attack. The viewport reflects the same mesh at delta one. */
+            assert(csb_v22_shared_creature_build(type, 3, 0,
+                reference, capacity, &reference_count));
+            for (int direction = 1; direction <= 3; direction += 2)
+                for (int attack = 0; attack < 2; ++attack) {
+                    assert(csb_v22_shared_creature_build(type, direction, attack,
+                        vertices, capacity, &count));
+                    assert(count == reference_count &&
+                        !memcmp(vertices, reference, count*8u*sizeof(float)));
+                }
+            const float unit = 0.9f/82;
+            int near_tip = 0, far_tip = 0;
+            float heel = 1, ground = 1;
+            for (int i = 0; i < reference_count; ++i) {
+                const float *v = reference + i*8;
+                if (v[1] > 72*unit && v[0] < 13*unit) {
+                    near_tip += v[2] > 5*unit;
+                    far_tip += v[2] < -9*unit && v[0] > 6*unit;
+                }
+                if (v[0] < -10*unit) heel = fminf(heel, v[1]);
+                if (v[0] > 0) ground = fminf(ground, v[1]);
+                assert(fabsf(v[2]) <= 17*unit + 0.00001f);
+            }
+            assert(near_tip && far_tip);
+            assert(heel > 2*unit && heel < 3*unit && ground == 0);
+        }
+        if (type == 4 || type == 17) {
+            /* DUNVIEW.C F0115:5321-5346 selects G598 or G641 at
+             * delta zero even when the attack flag is set. */
+            assert(csb_v22_shared_creature_build(type, 0, 0, reference, capacity, &reference_count));
+            assert(csb_v22_shared_creature_build(type, 0, 1, vertices, capacity, &count));
+            assert(count == reference_count && !memcmp(vertices, reference,
+                count*8u*sizeof(float)));
+            float near_z = 0, far_z = 0;
+            for (int i = 0; i < count; ++i) {
+                const float *v = vertices + i*8;
+                /* Only the Hellhound exposes ivory in this view. */
+                if (type == 17) assert(v[4] < 0.5f);
+                near_z = fmaxf(near_z, v[2]);
+                far_z = fminf(far_z, v[2]);
+            }
+            const float depth = type == 4 ? 82 : 25;
+            assert(fabsf(near_z - far_z - depth*0.9f/82) < 0.0001f);
+        }
         if (type == 1 || type == 3 || type == 8 || type == 11 || type == 14 || type == 20) {
             float front_height = 0, attack_height = 0;
             assert(csb_v22_shared_creature_build(type, 2, 0, reference, capacity, &count));
@@ -385,16 +589,34 @@ int main(void)
                 assert(!csb_v22_shared_creature_build(type, 2, 0, reference,
                     (size_t)reference_count*8u - 1u, &count));
                 /* G608 uses F, 0, 8, B and C. D belongs only to G607. */
-                unsigned mask = 0;
+                unsigned mask = 0, eyes = 0;
+                const float unit = 0.9f/82;
+                float veil_back = 0, veil_front = 0, crest = 0, floor = 1;
                 left = right = 0;
                 for (int i = 0; i < count; ++i) {
                     const float *v = vertices + i*8;
+                    int slot = (int)(4*v[3]) + 4*(int)(2*v[4]);
                     left = fminf(left, v[0]);
                     right = fmaxf(right, v[0]);
-                    mask |= 1u << ((int)(4*v[3]) + 4*(int)(2*v[4]));
+                    mask |= 1u << slot;
+                    if (slot == 1) floor = fminf(floor, v[1]);
+                    if (slot == 3) {
+                        veil_back = fminf(veil_back, v[2]);
+                        veil_front = fmaxf(veil_front, v[2]);
+                        crest = fmaxf(crest, v[1]);
+                    }
+                    if (slot == 4) {
+                        /* The upper eyes end at row 23. The lower pair
+                         * starts at row 28, on either side of the rift. */
+                        int row = v[1] > 67*0.99f/93 ? 0 : 2;
+                        assert(fabsf(v[0]) > 2*unit);
+                        eyes |= 1u << (row + (v[0] > 0));
+                    }
                 }
-                assert(fabsf(right - left - 64.0f*0.9f/82.0f) < 0.0001f);
-                assert(mask == 0x3eu);
+                assert(fabsf(right - left - 64*unit) < 0.0001f);
+                assert(mask == 0x3eu && eyes == 15u);
+                assert(fabsf(crest - attack_height) < 0.0001f && fabsf(floor) < 0.0001f);
+                assert(veil_back < -10*unit && veil_front > 5*unit);
                 assert(!csb_v22_shared_creature_build(type, 2, 1, reference,
                     (size_t)count*8u - 1u, &reference_count));
                 for (int direction = 0; direction < 4; ++direction) {
@@ -419,6 +641,7 @@ int main(void)
                      * the authored Bob parts in the shared index stream. */
                     int eyes = 0, hands = 0, sparks = 0;
                     float left = 0, right = 0, arc_left = 0, arc_right = 0;
+                    float arc_bottom = 1, arc_near = 0, arc_far = 1;
                     const float unit = 0.9f/82;
                     assert(mesh->indexCount == (unsigned)reference_count);
                     /* All shared points before light_cast retain their
@@ -427,7 +650,10 @@ int main(void)
                         const float *v = vertices + i*8;
                         if (i >= 22938) {
                             assert((int)(v[3] * 4) == 3);
-                            assert(v[1] >= 36*unit - 0.0001f && v[1] <= 56*unit + 0.0001f);
+                            assert(v[1] <= 56*unit + 0.0001f);
+                            arc_bottom = fminf(arc_bottom, v[1]);
+                            arc_near = fmaxf(arc_near, v[2]);
+                            arc_far = fminf(arc_far, v[2]);
                             arc_left = fminf(arc_left, v[0]);
                             arc_right = fmaxf(arc_right, v[0]);
                             ++sparks;
@@ -471,6 +697,11 @@ int main(void)
                     assert(fabsf(right - 24*unit) < 0.0001f);
                     assert(fabsf(arc_left + 32*unit) < 0.0001f);
                     assert(fabsf(arc_right - 32*unit) < 0.0001f);
+                    /* G630 has a lone spark on row 20. The branches
+                     * spread behind the palms and clear the fingertips. */
+                    assert(fabsf(arc_bottom - 35*unit) < 0.0001f);
+                    assert(fabsf(arc_near - 17*unit) < 0.0001f);
+                    assert(fabsf(arc_far - 3*unit) < 0.0001f);
                     /* Fit a copy as the viewport does for a packed
                      * group. Keep the hood, texture and height intact. */
                     memcpy(reference, vertices, count*8u*sizeof(float));
@@ -565,9 +796,18 @@ int main(void)
         }
         if (type == 3 || type == 4 || type == 13 || type == 16 || type == 17 ||
             type == 22 || type == 23) {
+            if (type == 13) {
+                /* Flanking marks in the final G625 tile. */
+                for (int ink = 1; ink <= 2; ++ink) {
+                    int x = ink == 1 ? 456 : 552;
+                    const uint8_t *pixel = texture + (320*576 + x)*4;
+                    for (int c = 0; c < 3; ++c)
+                        assert(pixel[c] == (uint8_t)(palette[ink][c]*(255.0f/63.0f)));
+                }
+            }
             const int eye[] = {9, 10, 0, 8, 11, 15, 7, 6, 13, 12, 5, 3};
             const int hound[] = {0, 12, 8, 11, 1, 15, 3, 15};
-            const int couatl[] = {6, 14, 0, 4, 15, 3, 8, 11, 7, 10, 5, 0};
+            const int couatl[] = {6, 14, 0, 4, 15, 3, 8, 11, 7, 10, 5, 12};
             const int ant[] = {9, 10, 0, 14, 8, 15, 3, 5, 12, 13};
             const int muncher[] = {3, 5, 0, 8, 15, 11, 12, 13};
             const int viper[] = {5, 3, 12, 0, 9, 10, 8, 11, 15, 13, 1, 2};
@@ -690,18 +930,25 @@ int main(void)
     assert(!csb_v22_scorpion_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
     assert(csb_v22_scorpion_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES));
     {
-        int ridges = 0;
+        int ridges[2] = {0}, pits[2] = {0};
         for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
             const uint8_t *p = texture + 4*(576*y+x);
             float nx = (p[0]-128.0f)/127, ny = (p[1]-128.0f)/127;
             float nz = (p[2]-128.0f)/127;
             assert(fabsf(nx*nx+ny*ny+nz*nz-1) < 0.025f);
             if (x < 288) {
-                ridges += abs((int)p[0]-128) > 5;
-                assert(p[3] >= 65 && p[3] <= 160);
-            } else assert(p[0] == 128 && p[1] == 128 && p[2] == 255);
+                ridges[x/144] += abs((int)p[0]-128) > 5 && abs((int)p[1]-128) > 5;
+                pits[x/144] += p[2] < 244;
+                assert(p[3] >= 90 && p[3] <= 160);
+            } else {
+                assert(p[0] == 128 && p[1] == 128 && p[2] == 255);
+                assert(p[3] == (x < 432 ? 66 : 87));
+            }
         }
-        assert(ridges > 50000);
+        for (int i = 0; i < 2; ++i) {
+            assert(ridges[i] > 35000);
+            assert(pits[i] > 1000 && pits[i] < 3000);
+        }
     }
     assert(!csb_v22_vexirk_detail(NULL, CSB_V22_SHARED_TEXTURE_BYTES));
     assert(!csb_v22_vexirk_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));

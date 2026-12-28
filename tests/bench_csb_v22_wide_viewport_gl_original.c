@@ -3,7 +3,8 @@
  * Run with DUNGEON.DAT GRAPHICS.DAT CHTWE/J.EXP E/J WIDTH HEIGHT FRAMES
  * and optionally SCENE_SCALE in the range 0.5 to 1.0. Set
  * FIRESTAFF_CSB_WIDE_BENCH_TEMPORAL=1 for the live presenter's temporal
- * AA and motion blur settings. */
+ * AA and motion blur settings. Use "reset" to restart temporal history
+ * before each draw and measure first frames separately. */
 #define GL_GLEXT_PROTOTYPES
 #include <GL/gl.h>
 #include <SDL3/SDL.h>
@@ -32,7 +33,8 @@ static double milliseconds(Uint64 start, Uint64 end)
 
 static int benchmark(CSB_V22_GLViewport *viewport, CSB_V1_BootProfile *profile,
     CSB_V1_RuntimeProfile *runtime, uint8_t palette[256][3], float projection[16],
-    int width, int height, int frames, uint8_t *pixels, size_t bytes, int shared)
+    int width, int height, int frames, uint8_t *pixels, size_t bytes, int shared,
+    int reset_history)
 {
     double submit[MAX_SAMPLES], total[MAX_SAMPLES];
     int quads=0;
@@ -40,6 +42,7 @@ static int benchmark(CSB_V22_GLViewport *viewport, CSB_V1_BootProfile *profile,
         Uint64 start, submitted, finished;
         unsigned texture=0;
         int ok;
+        if (reset_history && !csb_v22_gl_viewport_reset_temporal_aa(viewport)) return 0;
         glFinish();
         start=SDL_GetPerformanceCounter();
         if (shared) {
@@ -96,7 +99,8 @@ int main(int argc, char **argv)
     float projection[16];
     int result=1, level=-1, x, y, width, height, frames;
     const char *temporal_env=getenv("FIRESTAFF_CSB_WIDE_BENCH_TEMPORAL");
-    int temporal=temporal_env && !strcmp(temporal_env,"1");
+    int reset_history=temporal_env && !strcmp(temporal_env,"reset");
+    int temporal=reset_history || (temporal_env && !strcmp(temporal_env,"1"));
     float scene_scale=1.0f;
     size_t bytes;
     FILE *f;
@@ -157,6 +161,7 @@ int main(int argc, char **argv)
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE);
     window=SDL_CreateWindow("CSB wide viewport benchmark",32,32,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
     if (!window || !(context=SDL_GL_CreateContext(window))) { result=77; FAIL(); }
+    if (reset_history) puts("Resetting temporal history before each frame");
     printf("scene_scale=%.3f temporal=%d GL vendor=%s renderer=%s version=%s\n",scene_scale,temporal,
         (const char *)glGetString(GL_VENDOR),(const char *)glGetString(GL_RENDERER),
         (const char *)glGetString(GL_VERSION));
@@ -167,9 +172,9 @@ int main(int argc, char **argv)
         (temporal && (!csb_v22_gl_viewport_set_temporal_aa(&viewport,1) ||
                       !csb_v22_gl_viewport_set_motion_blur(&viewport,0.15f))) ||
         !benchmark(&viewport,&profile,runtime,palette,projection,width,height,frames,
-                   pixels,bytes,1) ||
+                   pixels,bytes,1,reset_history) ||
         !benchmark(&viewport,&profile,runtime,palette,projection,width,height,frames,
-                   pixels,bytes,0)) FAIL();
+                   pixels,bytes,0,reset_history)) FAIL();
     /* Optional raw RGBA capture of the last readback for local A/B review.
      * The caller chooses the destination outside the repository. */
     {
