@@ -1,3 +1,10 @@
+## Modern HDR display
+
+[Opt-in linear output](docs/dm1/DM1_MODERN_HDR_DISPLAY.md) preserves
+scene highlights in FP16 while keeping interface colours at SDR white.
+The SDL tests cover conversion and SDR fallback. Physical display
+validation remains open.
+
 ## PC34 centred Black Flame
 
 The [map 12 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-black-flame-projection)

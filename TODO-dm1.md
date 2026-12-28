@@ -1,3 +1,10 @@
+## Modern HDR display
+
+Verify [HDR output](docs/dm1/DM1_MODERN_HDR_DISPLAY.md) on physical
+Direct3D and Metal displays, including moves between monitors. Extend
+linear scene readback to progressive and ultrawide output and measure
+4K frame time before enabling higher internal resolutions in HDR.
+
 ## PC34 Lord Chaos
 
 Compare the derived D2 and D3 silhouettes on map 12 and follow a

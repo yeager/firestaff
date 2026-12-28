@@ -1,4 +1,5 @@
 # Unreleased development notes
+- DM1 Modern can send scene highlights to compatible HDR displays with `FIRESTAFF_DM1_MODERN_HDR10=1`. This experimental option uses the 1280×800 canvas. Screenshots and wide side views retain SDR brightness.
 - DM1 PC 3.4 positions Black Flames directly ahead at the original height and shows their individual attack and reflection changes.
 - DM1 PC 3.4 corrects the position and reflections of Ghosts directly ahead, including claw strikes in teleporters. Modern Ghosts now have thin, trailing green wisps and eight hooked fingers.
 - DM1 Modern keeps the map 3 Rockpile in 3D during attacks from the eastward and southward approaches.

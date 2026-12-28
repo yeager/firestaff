@@ -17,6 +17,9 @@
 #include <stdio.h>
 
 #include <SDL3/SDL.h>
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+#include "m11_dm1_hdr_display.h"
+#endif
 
 #if !SDL_VERSION_ATLEAST(3, 0, 0)
 /* Fall back to SDL2 header if someone pointed us at an SDL2 install via
@@ -94,6 +97,11 @@ typedef struct {
     M11_SharedCapture shared_capture;
     void *shared_context;
     SDL_Texture*  nextViewportTexture;
+    SDL_Texture *dm1HdrTexture;
+    uint16_t *dm1HdrPixels;
+    const unsigned char *dm1HdrCanvas;
+    int dm1HdrEnabled,dm1HdrBrightness;
+    float dm1HdrHeadroom;
     SDL_Texture*  dm1LateralTexture;
     unsigned char *dm1LateralPixels;
     size_t dm1LateralCapacity;
@@ -749,6 +757,7 @@ static int m11_refresh_presentation_dimensions(int* outWindowW,
 
 void M11_Render_SetDm1ModernCanvasFit(int enabled)
 {
+    g_state.dm1HdrCanvas=NULL;
     g_state.dm1_modern_canvas_fit = enabled ? 1 : 0;
 }
 
@@ -1333,6 +1342,101 @@ static void m11_framebuffer_to_rgba_special_resampled(const unsigned char* src,
 
 /* ---------------- Public API ---------------- */
 
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+static SDL_Renderer *m11_create_linear_renderer(SDL_Window *window)
+{
+    const char *requested=getenv("FIRESTAFF_DM1_MODERN_HDR10");
+    if (g_state.backendPreference==1 || !requested || strcmp(requested,"1") ||
+        !SDL_GetBooleanProperty(SDL_GetWindowProperties(window),
+                                SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN,false)) return NULL;
+    SDL_PropertiesID props=SDL_CreateProperties();
+    if (!props) return NULL;
+    SDL_Renderer *renderer=NULL;
+    if (SDL_SetPointerProperty(props,SDL_PROP_RENDERER_CREATE_WINDOW_POINTER,window) &&
+        SDL_SetNumberProperty(props,SDL_PROP_RENDERER_CREATE_OUTPUT_COLORSPACE_NUMBER,
+                             SDL_COLORSPACE_SRGB_LINEAR))
+        renderer=SDL_CreateRendererWithProperties(props);
+    SDL_DestroyProperties(props);
+    if (renderer) {
+        SDL_PropertiesID output=SDL_GetRendererProperties(renderer);
+        if (!m11_hdr_headroom(output) || !m11_hdr_native_fp16(output)) {
+            SDL_DestroyRenderer(renderer);
+            return NULL;
+        }
+    }
+    return renderer;
+}
+
+static float m11_dm1_hdr_headroom(void)
+{
+    /* SDL updates these properties after a display change. Recheck at
+     * submission as well as composition, even without a window resize. */
+    if (!g_state.initialised || !g_state.dm1_modern_canvas_fit || !g_state.dm1HdrEnabled ||
+        !SDL_GetBooleanProperty(SDL_GetWindowProperties(g_state.window),
+                                SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN,false)) return 0;
+    return m11_hdr_headroom(SDL_GetRendererProperties(g_state.renderer));
+}
+#endif
+
+int M11_Render_Dm1HDRAvailable(void)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    return m11_dm1_hdr_headroom()>1;
+#else
+    return 0;
+#endif
+}
+
+int M11_Render_QueueDm1HDR(const unsigned char *canvas,int scale,
+                           const unsigned char *ownership,const float *cpuRgb,float exposure)
+{
+    g_state.dm1HdrCanvas=NULL;
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    float headroom=m11_dm1_hdr_headroom();
+    if (!headroom || scale!=M11_HDR_SCALE || !canvas || !cpuRgb ||
+        !isfinite(exposure) || exposure<=0) return 0;
+    if (!g_state.dm1HdrTexture) {
+        SDL_PropertiesID props=SDL_CreateProperties();
+        SDL_Texture *texture=NULL;
+        if (props &&
+            SDL_SetNumberProperty(props,SDL_PROP_TEXTURE_CREATE_COLORSPACE_NUMBER,SDL_COLORSPACE_SRGB_LINEAR) &&
+            SDL_SetNumberProperty(props,SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER,SDL_PIXELFORMAT_RGBA64_FLOAT) &&
+            SDL_SetNumberProperty(props,SDL_PROP_TEXTURE_CREATE_ACCESS_NUMBER,SDL_TEXTUREACCESS_STREAMING) &&
+            SDL_SetNumberProperty(props,SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER,M11_HDR_WIDTH) &&
+            SDL_SetNumberProperty(props,SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER,M11_HDR_HEIGHT) &&
+            SDL_SetFloatProperty(props,SDL_PROP_TEXTURE_CREATE_SDR_WHITE_POINT_FLOAT,1.0f))
+            texture=SDL_CreateTextureWithProperties(g_state.renderer,props);
+        if (props) SDL_DestroyProperties(props);
+        if (!texture || texture->format!=SDL_PIXELFORMAT_RGBA64_FLOAT ||
+            SDL_GetNumberProperty(SDL_GetTextureProperties(texture),SDL_PROP_TEXTURE_COLORSPACE_NUMBER,0)
+                !=SDL_COLORSPACE_SRGB_LINEAR ||
+            !SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_NONE) ||
+            !SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_LINEAR)) {
+            if (texture) SDL_DestroyTexture(texture);
+            g_state.dm1HdrEnabled=0;
+            return 0;
+        }
+        g_state.dm1HdrTexture=texture;
+    }
+    if (!g_state.dm1HdrPixels)
+        g_state.dm1HdrPixels=malloc(M11_HDR_WIDTH*M11_HDR_HEIGHT*8u);
+    if (!g_state.dm1HdrPixels ||
+        !m11_hdr_encode(canvas,ownership,cpuRgb,exposure,headroom,g_state.globalBrightness,
+                        g_state.dm1HdrPixels) ||
+        !SDL_UpdateTexture(g_state.dm1HdrTexture,NULL,g_state.dm1HdrPixels,M11_HDR_WIDTH*8)) {
+        g_state.dm1HdrEnabled=0;
+        return 0;
+    }
+    g_state.dm1HdrCanvas=canvas;
+    g_state.dm1HdrBrightness=g_state.globalBrightness;
+    g_state.dm1HdrHeadroom=headroom;
+    return 1;
+#else
+    (void)canvas;(void)scale;(void)ownership;(void)cpuRgb;(void)exposure;
+    return 0;
+#endif
+}
+
 int M11_Render_Init(int windowWidth, int windowHeight, int scaleMode) {
     return M11_Render_InitWithWindowMode(windowWidth, windowHeight, scaleMode,
                                          M11_WINDOW_MODE_MAXIMIZED);
@@ -1408,8 +1512,11 @@ int M11_Render_InitWithWindowMode(int windowWidth, int windowHeight,
 #if SDL_VERSION_ATLEAST(3, 0, 0)
     /* SDL3 picks the best renderer when name is NULL. The software
        renderer is always available as a fallback. */
-    g_state.renderer = SDL_CreateRenderer(g_state.window,
-        g_state.backendPreference == 1 ? "software" : NULL);
+    g_state.renderer=m11_create_linear_renderer(g_state.window);
+    g_state.dm1HdrEnabled=g_state.renderer!=NULL;
+    if (!g_state.renderer)
+        g_state.renderer=SDL_CreateRenderer(g_state.window,
+            g_state.backendPreference==1 ? "software" : NULL);
 #else
     g_state.renderer = SDL_CreateRenderer(g_state.window, -1, 0);
 #endif
@@ -1542,6 +1649,12 @@ void M11_Render_Shutdown(void) {
     }
     M11_Render_ReleaseSharedGL();
     M11_Render_ClearNextViewportTexture();
+    if (g_state.dm1HdrTexture) SDL_DestroyTexture(g_state.dm1HdrTexture);
+    g_state.dm1HdrTexture=NULL;
+    free(g_state.dm1HdrPixels);
+    g_state.dm1HdrPixels=NULL;
+    g_state.dm1HdrCanvas=NULL;
+    g_state.dm1HdrEnabled=0;
     if (g_state.dm1LateralTexture) {
         SDL_DestroyTexture(g_state.dm1LateralTexture);
         g_state.dm1LateralTexture = NULL;
@@ -2104,6 +2217,7 @@ int M11_Render_PresentScaledIndexed(const unsigned char* framebuffer,
                                     int logicalWidth,
                                     int logicalHeight,
                                     int scale) {
+    g_state.dm1HdrCanvas=NULL;
     int scaledWidth;
     int scaledHeight;
     int uploadW;
@@ -2283,6 +2397,7 @@ int M11_Render_PresentIndexedToResolution(const unsigned char* framebuffer,
                                           int logicalHeight,
                                           int targetWidth,
                                           int targetHeight) {
+    g_state.dm1HdrCanvas=NULL;
     int destX = 0;
     int destY = 0;
     int destW = 0;
@@ -2463,6 +2578,7 @@ int M11_Render_PresentIndexedToResolutionWithSpecialPalette(
     int targetWidth,
     int targetHeight,
     int specialPalette) {
+    g_state.dm1HdrCanvas=NULL;
     int destX = 0;
     int destY = 0;
     int destW = 0;
@@ -2601,6 +2717,7 @@ int M11_Render_PresentIndexedToResolutionWithSpecialPalette(
 int M11_Render_PresentIndexed(const unsigned char* framebuffer,
                               int logicalWidth,
                               int logicalHeight) {
+    g_state.dm1HdrCanvas=NULL;
     int uploadW;
     int uploadH;
     int cpuNearestPresent = 0;
@@ -2843,6 +2960,7 @@ int M11_Render_PresentIndexedWithSpecialPalette(const unsigned char* framebuffer
                                                 int logicalWidth,
                                                 int logicalHeight,
                                                 int specialPalette) {
+    g_state.dm1HdrCanvas=NULL;
     int destX = 0;
     int destY = 0;
     int destW = 0;
@@ -3025,6 +3143,13 @@ unsigned char* M11_Render_AcquireRGBA(int logicalWidth, int logicalHeight) {
 int M11_Render_PresentRGBA(const unsigned char* rgba,
                            int logicalWidth,
                            int logicalHeight) {
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    int hdr=rgba && rgba==g_state.dm1HdrCanvas &&
+        logicalWidth==M11_HDR_WIDTH && logicalHeight==M11_HDR_HEIGHT &&
+        g_state.globalBrightness==g_state.dm1HdrBrightness &&
+        m11_dm1_hdr_headroom()==g_state.dm1HdrHeadroom;
+    g_state.dm1HdrCanvas=NULL;
+#endif
     if (!g_state.initialised) {
         return M11_RENDER_ERR_NOT_INIT;
     }
@@ -3109,9 +3234,12 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
     destRect.y = (float)destY;
     destRect.w = (float)destW;
     destRect.h = (float)destH;
-    if (!SDL_RenderTexture(g_state.renderer, g_state.texture, &sourceRect, &destRect)) {
-        return M11_RENDER_ERR_RENDERER;
+    if (hdr && !SDL_RenderTexture(g_state.renderer,g_state.dm1HdrTexture,&sourceRect,&destRect)) {
+        hdr=0;
+        g_state.dm1HdrEnabled=0;
     }
+    if (!hdr && !SDL_RenderTexture(g_state.renderer,g_state.texture,&sourceRect,&destRect))
+        return M11_RENDER_ERR_RENDERER;
     m11_apply_pixel_grid_overlay(destX, destY, destW, destH,
                                  logicalWidth, logicalHeight);
     if (!m11_draw_next_viewport_texture(destX, destY, destW, destH)) {
@@ -3881,6 +4009,7 @@ struct SDL_Renderer *M11_Render_GetSharedSDLRenderer(void)
 int M11_Render_PresentWideSharedGL(int width, int height,
     M11_SharedCapture capture, void *context)
 {
+    g_state.dm1HdrCanvas=NULL;
 #if SDL_VERSION_ATLEAST(3, 0, 0)
     int w, h;
     if (!capture || g_state.nextViewportTexture || !M11_Render_GetSharedSDLRenderer() ||
@@ -3904,6 +4033,7 @@ int M11_Render_PresentSharedGL(unsigned int texture, int viewport_width,
     const unsigned char *indices, const unsigned char palette[256][3],
     M11_SharedCapture capture, void *context)
 {
+    g_state.dm1HdrCanvas=NULL;
 #if SDL_VERSION_ATLEAST(3, 0, 0)
     SDL_PropertiesID props;
     SDL_FRect destination, page_destination;

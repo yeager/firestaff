@@ -1,0 +1,68 @@
+#ifndef FIRESTAFF_M11_DM1_HDR_DISPLAY_H
+#define FIRESTAFF_M11_DM1_HDR_DISPLAY_H
+
+#include <SDL3/SDL.h>
+#include "dm1_modern_hdr10.h"
+
+/* The supported postprocessed linear scene is 896x544 within the 4x
+ * canvas. Original artwork and all other owners use the SDR transfer. */
+enum { M11_HDR_SCALE=4, M11_HDR_WIDTH=320*4, M11_HDR_HEIGHT=200*4 };
+
+static inline float m11_hdr_headroom(SDL_PropertiesID props)
+{
+    if (!props || SDL_GetNumberProperty(props, SDL_PROP_RENDERER_OUTPUT_COLORSPACE_NUMBER, 0)
+                   != SDL_COLORSPACE_SRGB_LINEAR ||
+        !SDL_GetBooleanProperty(props, SDL_PROP_RENDERER_HDR_ENABLED_BOOLEAN, false)) return 0;
+    float white=SDL_GetFloatProperty(props, SDL_PROP_RENDERER_SDR_WHITE_POINT_FLOAT, 0);
+    float headroom=SDL_GetFloatProperty(props, SDL_PROP_RENDERER_HDR_HEADROOM_FLOAT, 0);
+    return isfinite(white) && white>0 && isfinite(headroom) && headroom>1 ? headroom : 0;
+}
+
+static inline int m11_hdr_native_fp16(SDL_PropertiesID props)
+{
+    const SDL_PixelFormat *formats=SDL_GetPointerProperty(
+        props, SDL_PROP_RENDERER_TEXTURE_FORMATS_POINTER, NULL);
+    if (formats) for (; *formats!=SDL_PIXELFORMAT_UNKNOWN; ++formats)
+        if (*formats==SDL_PIXELFORMAT_RGBA64_FLOAT) return 1;
+    return 0;
+}
+
+/* SDL's linear renderer scales relative white (1.0) by its current
+ * SDR white point. Applying that property here would scale twice. */
+static inline int m11_hdr_encode(const unsigned char *canvas, const unsigned char *ownership,
+                                const float *scene, float exposure, float headroom,
+                                int brightness, uint16_t *pixels)
+{
+    if (!canvas || !scene || !pixels || !isfinite(exposure) || exposure<=0 ||
+        !isfinite(headroom) || headroom<=1 || brightness<0 || brightness>200) return 0;
+    float transfer[256], row[M11_HDR_WIDTH*4];
+    for (int c=0;c<256;c++) {
+        int value=c*brightness/100;
+        transfer[c]=dm1_modern_srgb8_linear((uint8_t)(value>255?255:value));
+    }
+    const float sceneExposure=exposure*(brightness*0.01f);
+    if (!isfinite(sceneExposure)) return 0;
+    for (int y=0;y<M11_HDR_HEIGHT;y++) {
+        const int v=y-33*M11_HDR_SCALE;
+        for (int x=0;x<M11_HDR_WIDTH;x++) {
+            float *out=row+4*x;
+            if (brightness && x<224*M11_HDR_SCALE && v>=0 && v<136*M11_HDR_SCALE &&
+                (!ownership || ownership[(v/M11_HDR_SCALE)*224+x/M11_HDR_SCALE]==1)) {
+                dm1_modern_hdr_linear_rgb(scene+(v*224*M11_HDR_SCALE+x)*3,
+                                          sceneExposure,headroom,out);
+            } else {
+                const unsigned char *src=canvas+4*(y*M11_HDR_WIDTH+x);
+                for (int i=0;i<3;i++) out[i]=transfer[src[i]];
+            }
+            out[3]=1.0f;
+        }
+        /* D3D11/12 and Metal expose FP16 streaming textures. Avoid
+         * negotiation of an emulated 8-bit texture by uploading FP16. */
+        if (!SDL_ConvertPixelsAndColorspace(M11_HDR_WIDTH,1,
+                SDL_PIXELFORMAT_RGBA128_FLOAT,SDL_COLORSPACE_SRGB_LINEAR,0,row,M11_HDR_WIDTH*16,
+                SDL_PIXELFORMAT_RGBA64_FLOAT,SDL_COLORSPACE_SRGB_LINEAR,0,
+                pixels+y*M11_HDR_WIDTH*4,M11_HDR_WIDTH*8)) return 0;
+    }
+    return 1;
+}
+#endif

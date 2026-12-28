@@ -2,6 +2,7 @@
 #include "touch_click_zone_matrix_pc34_compat.h"
 
 #include <SDL3/SDL.h>
+#include "../src/engine/m11_dm1_hdr_display.h"
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -2136,7 +2137,80 @@ static void check_map_point_rejection_invariants(void) {
     CHECK(fbY == -456);
 }
 
+static void check_dm1_hdr_display(void)
+{
+    static const SDL_PixelFormat formats[]={SDL_PIXELFORMAT_RGBA32,SDL_PIXELFORMAT_RGBA64_FLOAT,
+                                            SDL_PIXELFORMAT_UNKNOWN};
+    SDL_PropertiesID props=SDL_CreateProperties();
+    CHECK(props!=0);
+    if (!props) return;
+    CHECK(!m11_hdr_native_fp16(props));
+    CHECK(SDL_SetPointerProperty(props,SDL_PROP_RENDERER_TEXTURE_FORMATS_POINTER,(void *)formats));
+    CHECK(m11_hdr_native_fp16(props));
+    CHECK(SDL_SetFloatProperty(props,SDL_PROP_RENDERER_HDR_HEADROOM_FLOAT,4));
+    CHECK(SDL_SetFloatProperty(props,SDL_PROP_RENDERER_SDR_WHITE_POINT_FLOAT,2.5f));
+    CHECK(SDL_SetBooleanProperty(props,SDL_PROP_RENDERER_HDR_ENABLED_BOOLEAN,true));
+    CHECK(!m11_hdr_headroom(props));
+    CHECK(SDL_SetNumberProperty(props,SDL_PROP_RENDERER_OUTPUT_COLORSPACE_NUMBER,SDL_COLORSPACE_SRGB_LINEAR));
+    CHECK(m11_hdr_headroom(props)==4);
+    CHECK(SDL_SetBooleanProperty(props,SDL_PROP_RENDERER_HDR_ENABLED_BOOLEAN,false));
+    CHECK(!m11_hdr_headroom(props));
+    CHECK(SDL_SetBooleanProperty(props,SDL_PROP_RENDERER_HDR_ENABLED_BOOLEAN,true));
+    CHECK(SDL_SetFloatProperty(props,SDL_PROP_RENDERER_HDR_HEADROOM_FLOAT,1));
+    CHECK(!m11_hdr_headroom(props));
+    CHECK(SDL_SetFloatProperty(props,SDL_PROP_RENDERER_HDR_HEADROOM_FLOAT,4));
+    CHECK(SDL_SetFloatProperty(props,SDL_PROP_RENDERER_SDR_WHITE_POINT_FLOAT,NAN));
+    CHECK(!m11_hdr_headroom(props));
+    SDL_DestroyProperties(props);
+
+    static uint8_t canvas[1280*800*4],owners[224*136];
+    static uint16_t half[1280*800*4];
+    static float scene[896*544*3];
+    /* Use separate owners for the scene, indexed art and a door overlay.
+     * Check both corners of the viewport and an exact scene/HUD boundary. */
+    memset(canvas,255,sizeof(canvas));
+    memset(owners,1,sizeof(owners));
+    owners[1]=0;
+    owners[2]=2;
+    canvas[1]=128;
+    scene[0]=4;
+    scene[1]=2;
+    scene[2]=1;
+    scene[(896*544-1)*3]=4;
+    CHECK(!m11_hdr_encode(canvas,owners,scene,NAN,4,100,half));
+    CHECK(!m11_hdr_encode(canvas,owners,scene,1,1,100,half));
+    CHECK(m11_hdr_encode(canvas,owners,scene,1,4,100,half));
+    float pixel[4]={0};
+    CHECK(SDL_ConvertPixelsAndColorspace(1,1,
+        SDL_PIXELFORMAT_RGBA64_FLOAT,SDL_COLORSPACE_SRGB_LINEAR,0,half,8,
+        SDL_PIXELFORMAT_RGBA128_FLOAT,SDL_COLORSPACE_SRGB_LINEAR,0,pixel,16));
+    CHECK(pixel[0]==1.0f && fabsf(pixel[1]-0.21586f)<0.001f && pixel[3]==1.0f);
+    const uint16_t *top=half+132*1280*4;
+    const uint16_t *bottom=half+(675*1280+895)*4;
+    /* A peak of four maps to 2.5, 1.25, 0.625 in binary16. */
+    CHECK(top[0]==0x4100 && top[1]==0x3d00 && top[2]==0x3900 && top[3]==0x3c00);
+    CHECK(top[-4*1280]==0x3c00 && !top[3*4] && top[4*4]==0x3c00 && top[8*4]==0x3c00);
+    CHECK(bottom[0]==0x4100 && bottom[4]==0x3c00 && bottom[1280*4]==0x3c00);
+    CHECK(m11_hdr_encode(canvas,NULL,scene,2,4,50,half));
+    CHECK(top[0]==0x4100 && !top[4*4] && half[0]<0x3c00 && half[3]==0x3c00);
+
+    CHECK(!M11_Render_Dm1HDRAvailable());
+    CHECK(!M11_Render_QueueDm1HDR(canvas,4,owners,scene,1));
+    M11_Render_SetBackendPreference(1);
+    CHECK(M11_Render_Init(640,400,M11_SCALE_FIT)==M11_RENDER_OK);
+    M11_Render_SetDm1ModernCanvasFit(1);
+    CHECK(!M11_Render_Dm1HDRAvailable());
+    CHECK(!M11_Render_QueueDm1HDR(canvas,4,owners,scene,1));
+    CHECK(M11_Render_PresentRGBA(canvas,1280,800)==M11_RENDER_OK);
+    int w,h;
+    const unsigned char *shot=M11_Render_GetPresentedRGBA(&w,&h);
+    CHECK(shot && w==1280 && h==800 && !memcmp(shot,canvas,sizeof(canvas)));
+    M11_Render_Shutdown();
+    M11_Render_SetBackendPreference(0);
+}
+
 int main(void) {
+    check_dm1_hdr_display();
     check_rect(1920, 1080, M11_SCALE_STRETCH, 0, M11_DISPLAY_ASPECT_16_9,
                0, 0, 1920, 1080);
     check_rect(1920, 1080, M11_SCALE_STRETCH, 0, M11_DISPLAY_ASPECT_4_3,

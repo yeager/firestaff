@@ -271,6 +271,15 @@ int M11_Render_PresentWideSharedGL(int width, int height,
     M11_SharedCapture capture, void *context);
 
 
+/* Opt-in DM1 Modern scene output. Queue the matching 1280x800 RGBA
+ * canvas immediately before PresentRGBA. The 896x544 scene is linear RGB
+ * before exposure. In the 224x136 ownership page only 1 selects scene
+ * colour. NULL means the entire viewport. The upload is synchronous and
+ * the ordinary SDR canvas remains available for capture and fallback. */
+int M11_Render_Dm1HDRAvailable(void);
+int M11_Render_QueueDm1HDR(const unsigned char *canvas,int scale,
+                           const unsigned char *ownership,const float *cpuRgb,float exposure);
+
 unsigned char* M11_Render_AcquireRGBA(int logicalWidth, int logicalHeight);
 
 /* Present a caller-owned or acquired 32-bit RGBA framebuffer, skipping the
