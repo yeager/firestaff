@@ -962,6 +962,28 @@ int main(int argc, char **argv)
                             &initial, 1, 0, 0, 0, title_initial_probe, &probe, &frame_result) &&
                         frame_result.source_state == 1 && !frame_result.processed;
                 }
+                if (installed) {
+                    static uint8_t before[sizeof(pixels)];
+                    Nexus_V1_TitleHostBinding *host = source_title.scene_binding;
+                    Nexus_V1_SceneCamera camera;
+                    Nexus_V1_SceneWindow window;
+                    initial.menu_active = 1;
+                    installed = nexus_v1_title_session_render_menu(&source_title,
+                        &initial, pixels, sizeof(pixels));
+                    camera = host->camera;
+                    window = host->window;
+                    memset(pixels, 0x5a, sizeof(pixels));
+                    memcpy(before, pixels, sizeof(before));
+                    initial.selection = NEXUS_V1_RETAIL_TITLE_MENU_CONTINUE;
+                    source_title.retail_menu_layout_valid = 0;
+                    installed = installed &&
+                        !nexus_v1_title_session_render_menu(&source_title, &initial,
+                            pixels, sizeof(pixels)) &&
+                        !memcmp(before, pixels, sizeof(before)) &&
+                        !memcmp(&camera, &host->camera, sizeof(camera)) &&
+                        !memcmp(&window, &host->window, sizeof(window));
+                    source_title.retail_menu_layout_valid = 1;
+                }
             }
             nexus_title_free(&source_title);
             if (!installed) fprintf(stderr, "Retail title bootstrap helper failed\n");

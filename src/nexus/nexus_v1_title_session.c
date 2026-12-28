@@ -124,8 +124,16 @@ int nexus_v1_title_session_render_menu(const Nexus_TitleScreen *title,
     if (s->source_bootstrap_menu) {
         /* The platform bootstrap has no published menu descriptor table yet.
          * Draw the authenticated source sprites over the source-owned scene. */
-        ok = title_session_render_scene(title, s, &s->host, rgba, capacity) &&
-            nexus_v1_retail_title_menu_overlay_rgba(title, state, 0, rgba, capacity);
+        Nexus_V1_SceneWindow input_window = s->host.window;
+        ok = title_session_render_scene(title, s, &s->host, s->menu_frame,
+                sizeof(s->menu_frame)) &&
+            nexus_v1_retail_title_menu_overlay_rgba(title, state, 0, s->menu_frame,
+                sizeof(s->menu_frame));
+        if (ok) memcpy(rgba, s->menu_frame, bytes);
+        else {
+            s->host.camera = input_camera;
+            s->host.window = input_window;
+        }
     } else {
         ok = state->configuration_active
             ? nexus_v1_title_host_render_configuration(title, state, rgba, capacity)
