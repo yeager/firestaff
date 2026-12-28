@@ -23735,7 +23735,8 @@ static void test_f0267_public_skips_transit_sensor(void)
  * reinitialize groups only when the final party map changes. */
 static void test_party_teleporter_group_handoff(void)
 {
-    for (int cross_map = 0; cross_map < 2; ++cross_map) {
+    for (int scenario = 0; scenario < 3; ++scenario) {
+        int cross_map = scenario != 0;
         CSB_V1_DungeonData d;
         CSB_V1_RuntimeProfile p;
         CSB_V1_InputCommandRuntimeResult result;
@@ -23781,6 +23782,14 @@ static void test_party_teleporter_group_handoff(void)
         }
         test_put_le16(raw, 146, 10u << 10);
         test_put_le16(raw, 176, 0xfffeu);
+        if (scenario == 2) {
+            /* A non-fixed C04 carries two junk objects. */
+            raw[148] = 1;
+            test_put_le16(raw, 146, 10u << 10);
+            d.thing_type_counts[10] = 2;
+            test_put_le16(raw, 176, (10u << 10) | 1u);
+            test_put_le16(raw, 180, THING_ENDOFLIST);
+        }
         csb_v1_runtime_init(&p, NULL);
         p.chaos_magic.magic_initialized = 1;
         p.dungeon_handle = &d;
@@ -23802,14 +23811,36 @@ static void test_party_teleporter_group_handoff(void)
         p.csbwin_random_seed_valid = 1;
         p.csbwin_random_seed = rng.seed = 0x1234u;
         cell = F0732_COMBAT_RngRandom_Compat(&rng, 4);
+        int second_cell = F0732_COMBAT_RngRandom_Compat(&rng, 4);
         DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
         CHECK(DM1_V1_InputCommandQueue_EnqueueEventPc34Compat(
                   &queue, (struct Dm1V1InputEventPc34Compat){
                       DM1_V1_INPUT_KIND_KEY, 0xAB35, 0, 0, 0 }) == 1,
               "handoff fixture queues forward movement");
-        CHECK(csb_v1_runtime_process_input_queue(&p, &queue, 0, 0, 0, &result) == 1 &&
-                  result.teleporter_transition_applied && p.current_level == cross_map,
-              "party follows the teleporter to its target map");
+        if (scenario == 2) {
+            uint16_t words[] = {0x0686u, (1u << 10) | (2u << 5) | 2u, 0x0f8bu};
+            CSB_V1_DSAImportedAction action = {0};
+            CSB_V1_CSBWinDSAFilterStackRunnerContext runner = {0};
+            p.csbwin_extended_features_valid = 1;
+            p.csbwin_extended_dsa_state.imported_actions = &action;
+            p.csbwin_extended_dsa_state.imported_action_count = 1;
+            p.csbwin_extended_dsa_state.imported_headers[7].valid = 1;
+            p.csbwin_extended_dsa_state.imported_headers[7].local_state = 1;
+            p.csbwin_extended_dsa_state.imported_headers[7].state_slot_count = 8;
+            action.dsa_id = 7; action.state_index = 4;
+            action.program_words = words; action.program_word_count = 3;
+            runner.programs = &p.csbwin_extended_dsa_state;
+            runner.dsa_id = 7; runner.state_index = 4;
+            p.csbwin_gameblock2_summary_valid = 1;
+            CHECK(csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
+                      &p, &runner, &action, NULL, 0, NULL) == 1 &&
+                      p.current_level == 1,
+                  "DSA TELEPORTPARTY removes the cross-map group with carried objects");
+        } else {
+            CHECK(csb_v1_runtime_process_input_queue(&p, &queue, 0, 0, 0, &result) == 1 &&
+                      result.teleporter_transition_applied && p.current_level == cross_map,
+                  "party follows the teleporter to its target map");
+        }
         CHECK(p.dungeon_view_palette_index == (cross_map ? 5 : 0),
               "F0003 refreshes F0337 only when the party changes maps");
         if (!cross_map) {
@@ -23826,6 +23857,12 @@ static void test_party_teleporter_group_handoff(void)
                   "cross-map arrival deletes the resident group");
             CHECK((test_get_le16(raw, 106) >> 14) == (unsigned)cell,
                   "F0188 uses the first RNG draw for the dropped possession");
+            if (scenario == 2) {
+                CHECK(test_get_le16(raw, 176) ==
+                          (uint16_t)((second_cell << 14) | (10u << 10) | 1u) &&
+                      test_get_le16(raw, 180) == THING_ENDOFLIST,
+                      "F0188 drops both objects in Slot order with consecutive RNG draws");
+            }
             CHECK(p.active_group_state_count == 1 &&
                       p.active_group_state[0].group_thing == survivor &&
                       p.active_group_state[0].map_index == 1,

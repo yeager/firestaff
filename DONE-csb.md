@@ -15427,3 +15427,12 @@ contour and sparks matched 240 source pixel centers in both editions.
 Geometry, export, original floor and staged flight passed on default and
 software GL. Facet depth and colors are inferred. Close views and natural
 throws remain open.
+
+## CSB DSA cross-map creature carried drops
+
+DSA TELEPORTPARTY now admits bounded distinct carried-object chains for
+the supported bare-square nonfixed group case. The local regression
+checks sequential drop RNG and F0194/F0195 handoff. Six assertions failed
+on the baseline and passed after the fix. Original F31E/J group-record
+probes passed. A natural TELEPORTPARTY chain and further sensor cases
+remain open.

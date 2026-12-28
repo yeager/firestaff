@@ -5971,6 +5971,27 @@ static int csb_v1_runtime_dsa_play_sound(void *user, int32_t sound_number,
     return 1;
 }
 
+/* GROUP.C F0188 walks the carried Slot chain in order. Admit only
+ * distinct, allocated object records, matching the bounded drop walker.
+ * Saved TIMER ownership is checked separately by the caller. */
+static int csb_v1_runtime_group_slot_objects_supported(
+    const CSB_V1_DungeonData *dungeon, uint16_t slot)
+{
+    uint16_t seen[64];
+    int count = 0;
+    while (slot != THING_ENDOFLIST && count < 64) {
+        int type, size;
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(
+            dungeon, slot, &type, NULL, &size);
+        if (!record || type < 5 || type > 13 || size < 4) return 0;
+        for (int i = 0; i < count; ++i)
+            if ((seen[i] & 0x3fffu) == (slot & 0x3fffu)) return 0;
+        seen[count++] = slot;
+        slot = csb_v1_runtime_read_u16(record);
+    }
+    return slot == THING_ENDOFLIST;
+}
+
 static int csb_v1_runtime_dsa_teleport_party(void *user,
                                              uint32_t destination_location)
 {
@@ -6194,20 +6215,20 @@ static int csb_v1_runtime_dsa_teleport_party(void *user,
                     !(csb_v1_runtime_read_u16(sensor + 4) & 0x0800u))
                     group_supported = 1;
             }
-            /* F0188 can also drop one carried weapon. Its random cell
-             * requires the live STRandom owner and no saved TIMER heap.
-             * Other chains and fixed drops remain outside this bridge. */
+            /* F0188 drops every carried object in Slot order before
+             * F0189 removes C04. On a bare square no intermediate
+             * sensor or transit can allocate a saved TIMER. */
             if (!profile->csbwin_body_runtime_summary_valid && creature &&
                 !(creature->attributes & CREATURE_ATTR_MASK_DROP_FIXED) &&
                 profile->csbwin_random_seed_valid &&
                 profile->csbwin_gameblock2_summary_valid &&
-                THING_GET_TYPE(slot) == THING_TYPE_WEAPON) {
-                int item_type, item_size;
-                const uint8_t *item = csb_v1_dungeon_get_thing_record(
-                    profile->dungeon_handle, slot, &item_type, NULL, &item_size);
-                group_supported = item && item_type == THING_TYPE_WEAPON &&
-                    item_size >= 4 && csb_v1_runtime_read_u16(item) == THING_ENDOFLIST;
-            }
+                slot != THING_ENDOFLIST &&
+                csb_v1_dungeon_get_first_thing(profile->dungeon_handle,
+                    level, x, y) == group.group_thing &&
+                csb_v1_runtime_read_u16(record) == THING_ENDOFLIST &&
+                csb_v1_runtime_group_slot_objects_supported(
+                    profile->dungeon_handle, slot))
+                group_supported = 1;
         }
         if (source_square >= 0 && ((source_square >> shift) & mask) == 1 &&
             ((target_square >> shift) & mask) == 1 && group_supported) {
