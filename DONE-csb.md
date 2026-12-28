@@ -16550,8 +16550,8 @@ The original F31E MINI fixture failed on slime before the change. It now
 passes source and destination crossings for both arrow and slime. The local
 accumulator suite also passed. An additional fixture hits two champions with
 slime from the source and destination in the same move. Multiple projectiles
-in one square, explosive magic, non-corridor crossings and natural encounters
-remain open.
+in one square were subsequently covered by the ordered-list extension below.
+Explosive magic, non-corridor crossings and natural encounters remain open.
 ## CSB G541 Vorpal Blade at C14
 
 Both original F31 editions decode G541 as 80 by 15 (pixel FNV-1a
@@ -16567,3 +16567,13 @@ Controlled F31E/J X11 and software GL checks restored the near frame
 exactly after D2 on the floor and in fixed flight. A separate F31E
 trace confirmed the change from 5,820 to 4,236 vertices and back on both
 paths. All 180 floor routes and wide projectile readback checks passed.
+
+## CSB F0266 ordered party crossings
+
+The corridor crossing now walks each C14 list in source order before the
+adjacent destination list, matching MOVESENS.C F0266. It resolves multiple
+kinetic or slime owners and skips C48 grace events. A controlled F31E MINI
+fixture failed with two same-cell slimes before the change and passed after it.
+The fixture also checks a grace-owned fireball alongside an active slime.
+The local accumulator suite passed. Explosive impacts and natural combat remain
+open for this party-crossing path.

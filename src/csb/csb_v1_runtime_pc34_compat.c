@@ -44547,7 +44547,7 @@ static int csb_v1_runtime_apply_wall_collision_f0366(
 }
 
 /* F0267 calls F0266 before moving the party. Bound the crossing to
- * ordinary adjacent corridors and one owned kinetic or slime C14 per square. The
+ * ordinary adjacent corridors and owned kinetic or slime C14s. The
  * destination check uses the intermediary cells from MOVESENS.C F0266
  * (source scan first, then destination scan). Explosion-backed projectiles
  * retain the existing fallback until their C15 ownership is supported. */
@@ -44557,8 +44557,8 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
     CSB_V1_DungeonData *d;
     CSB_V1_RuntimeProfile *before = NULL;
     uint8_t *raw_before = NULL;
-    int x, y, level, primary, slots[2] = {-1, -1};
-    int cells[2] = {-1, -1}, targets[2] = {-1, -1}, events[2] = {-1, -1};
+    int x, y, level, primary, slots[PROJECTILE_LIST_CAPACITY];
+    int targets[PROJECTILE_LIST_CAPACITY];
     int i, count = 0;
 
     if (!profile || !profile->party_state_valid ||
@@ -44573,52 +44573,65 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
             ((a >> 5) & 7) != 1 || ((b >> 5) & 7) != 1) return;
     }
     primary = nx > x ? 1 : nx < x ? 3 : ny > y ? 2 : 0;
+    /* F0266 walks each square's intrusive list in order. The source
+     * map fills empty leading cells only after the destination map is built. */
     for (i = 0; i < 2; ++i) {
         int px = i ? nx : x, py = i ? ny : y;
-        int all[PROJECTILE_LIST_CAPACITY], n = 0, c, slot = -1;
-        for (c = 0; c < 4; ++c) {
-            int found = csb_v1_runtime_collect_c14_slots_at_square(
-                d, level, px, py, c, all, PROJECTILE_LIST_CAPACITY);
-            if (found < 0 || (found && (n || found != 1))) return;
-            if (found) { n = found; slot = all[0]; cells[i] = c; }
-        }
-        if (!n) continue;
-        {
-            const struct ProjectileInstance_Compat *p = &profile->projectiles.entries[slot];
-            int e = csb_v1_runtime_find_c14_move_event(profile, slot, p);
+        int thing = csb_v1_dungeon_get_first_thing(d, level, px, py);
+        int mask = csb_v1_runtime_party_champion_cell_mask(profile);
+        int guard;
+        for (guard = 0; guard < 1024 && thing != THING_ENDOFLIST; ++guard) {
+            int type, index, size, cell, event, target = -1;
+            const uint8_t *record;
+            const struct ProjectileInstance_Compat *p;
+            if (thing < 0 || thing == THING_NONE) return;
+            record = csb_v1_dungeon_get_thing_record(d, (uint16_t)thing,
+                                                     &type, &index, &size);
+            if (!record || size < 2) return;
+            if (type != THING_TYPE_PROJECTILE) {
+                thing = csb_v1_runtime_read_u16(record);
+                continue;
+            }
+            cell = (thing >> 14) & 3;
+            if (index < 0 || index >= PROJECTILE_LIST_CAPACITY) return;
+            p = &profile->projectiles.entries[index];
+            event = csb_v1_runtime_find_c14_move_event(profile, index, p);
             if (!csb_v1_runtime_projectile_instance_active(p) ||
                 p->mapIndex != level || p->mapX != px || p->mapY != py ||
+                (p->cell & 3) != cell || event < 0) return;
+            if (profile->timeline_queue.events[event].type ==
+                    DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS) {
+                if (!p->firstMoveGraceFlag) return;
+                thing = csb_v1_runtime_read_u16(record);
+                continue;
+            }
+            if (profile->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE ||
                 (p->flags & (PROJECTILE_FLAG_CREATES_EXPLOSION |
                              PROJECTILE_FLAG_REMOVE_POTION_ON_IMPACT)) ||
                 (p->projectileCategory != PROJECTILE_CATEGORY_KINETIC &&
                  !(p->projectileCategory == PROJECTILE_CATEGORY_MAGICAL &&
                    p->projectileSubtype == PROJECTILE_SUBTYPE_SLIME)) ||
-                !csb_v1_runtime_projectile_has_f0216_source(profile->variant_id, p, d) ||
-                e < 0) return;
-            if (profile->timeline_queue.events[e].type ==
-                    DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS) continue;
-            if (profile->timeline_queue.events[e].type != DM1_EVENT_MOVE_PROJECTILE)
+                !csb_v1_runtime_projectile_has_f0216_source(profile->variant_id, p, d))
                 return;
-            events[i] = e;
-        }
-        if (!i) {
-            int mask = csb_v1_runtime_party_champion_cell_mask(profile);
-            int c = cells[i];
-            /* F0266 fills empty leading cells from their adjacent occupants
-             * only after it has built the destination map. */
-            if (!(mask & (1 << c))) {
-                if (c == primary) c = (primary + 3) & 3;
-                else if (c == ((primary + 1) & 3)) c = (primary + 2) & 3;
-                else c = -1;
+            if (!i) {
+                target = cell;
+                if (!(mask & (1 << target))) {
+                    if (target == primary) target = (primary + 3) & 3;
+                    else if (target == ((primary + 1) & 3)) target = (primary + 2) & 3;
+                    else target = -1;
+                }
+            } else {
+                target = cell == ((primary + 3) & 3) ? primary :
+                         cell == ((primary + 2) & 3) ? ((primary + 1) & 3) : -1;
             }
-            targets[i] = c >= 0 && (mask & (1 << c)) ? c : -1;
-        } else {
-            int c = cells[i] == ((primary + 3) & 3) ? primary :
-                    cells[i] == ((primary + 2) & 3) ? ((primary + 1) & 3) : -1;
-            int mask = csb_v1_runtime_party_champion_cell_mask(profile);
-            targets[i] = c >= 0 && (mask & (1 << c)) ? c : -1;
+            if (target >= 0 && (mask & (1 << target))) {
+                if (count >= PROJECTILE_LIST_CAPACITY) return;
+                slots[count] = index;
+                targets[count++] = target;
+            }
+            thing = csb_v1_runtime_read_u16(record);
         }
-        if (targets[i] >= 0) { slots[i] = slot; ++count; }
+        if (thing != THING_ENDOFLIST) return;
     }
     if (!count) return;
     before = malloc(sizeof(*before));
@@ -44626,7 +44639,7 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
     if (!before || !raw_before) { free(before); free(raw_before); return; }
     *before = *profile;
     memcpy(raw_before, d->raw_data, (size_t)d->raw_size);
-    for (i = 0; i < 2; ++i) {
+    for (i = 0; i < count; ++i) {
         struct ProjectileInstance_Compat *p;
         struct ProjectileTickResult_Compat impact;
         struct CellContentDigest_Compat digest;
@@ -44634,18 +44647,17 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
         CSB_V1_F0216ProjectileImpactContext context;
         uint16_t thing;
         uint8_t *record;
-        int size;
-        if (slots[i] < 0) continue;
+        int size, event;
         p = &profile->projectiles.entries[slots[i]];
         /* Deleting an earlier C14 can change heap positions, not event
          * indices. Find the live event again before retiring this owner. */
-        events[i] = csb_v1_runtime_find_c14_move_event(profile, slots[i], p);
-        if (events[i] < 0) goto rollback;
+        event = csb_v1_runtime_find_c14_move_event(profile, slots[i], p);
+        if (event < 0) goto rollback;
         memset(&digest, 0, sizeof(digest));
         digest.destMapIndex = level; digest.destMapX = x; digest.destMapY = y;
         digest.destHasChampion = 1;
         digest.destChampionCellMask = csb_v1_runtime_party_champion_cell_mask(profile);
-        context.event_index = (uint16_t)events[i];
+        context.event_index = (uint16_t)event;
         context.variant_id = profile->variant_id;
         context.dungeon = d; context.poison_attack = 0;
         rng.seed = profile->csbwin_random_seed;
@@ -44675,7 +44687,7 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
             !csb_v1_runtime_materialize_projectile_associated_object(profile, p, &impact))
             goto rollback;
         csb_v1_runtime_write_u16(record, 0xffffu);
-        if (!dm1v1_event_delete(&profile->timeline_queue, events[i]) ||
+        if (!dm1v1_event_delete(&profile->timeline_queue, event) ||
             !F0813_PROJECTILE_Despawn_Compat(&profile->projectiles, slots[i]))
             goto rollback;
     }

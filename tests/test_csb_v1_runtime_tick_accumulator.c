@@ -25785,9 +25785,10 @@ static int test_original_f0266_party_crossing(const char *path)
     if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
         csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0)
         goto fail;
-    for (int scenario = 0; scenario < 5; ++scenario) {
+    for (int scenario = 0; scenario < 7; ++scenario) {
         int destination = scenario & 1, slime = scenario >= 2;
-        int pair = scenario == 4;
+        int pair = scenario >= 4, same_square = scenario >= 5, grace = scenario == 6;
+        if (pair) destination = 0;
         CSB_V1_RuntimeProfile p;
         CSB_V1_InputCommandRuntimeResult result;
         struct Dm1V1InputCommandQueuePc34Compat queue;
@@ -25839,7 +25840,7 @@ static int test_original_f0266_party_crossing(const char *path)
             if (d.thing_type_counts[14] < 2) goto fail_current;
             test_put_le16(d.raw_data, d.thing_data_bases[14] + 8, 0xfffe);
             if (csb_dungeon_move_thing_between_levels_default((uint16_t)(c14 + 1),
-                    level, -1, 0, level, x + 1, y) != 0) goto fail_current;
+                    level, -1, 0, level, x + !same_square, y) != 0) goto fail_current;
         }
         csb_v1_runtime_init(&p, NULL);
         p.dungeon_handle=&d; p.variant_id=CSB_V1_VARIANT_FMTOWNS_EN;
@@ -25849,7 +25850,7 @@ static int test_original_f0266_party_crossing(const char *path)
         p.party_state.Champions[0].MaximumHealth=100;
         /* Eastward destination cell 0 crosses source cell 1. */
         p.party_state.Champions[0].Cell=destination ? 1 : 0;
-        if (pair) {
+        if (pair && !same_square) {
             p.champion_count=p.party_state.ChampionCount=2;
             p.party_state.Champions[1].CurrentHealth=100;
             p.party_state.Champions[1].MaximumHealth=100;
@@ -25869,18 +25870,30 @@ static int test_original_f0266_party_crossing(const char *path)
             goto fail_profile;
         queue_projectile_move_event(&p,&first);
         if (pair) {
-            input.mapX=x+1;
+            input.mapX=x+!same_square;
+            if (grace) {
+                input.subtype=PROJECTILE_SUBTYPE_FIREBALL;
+                input.associatedThing=0xff80;
+                input.firstMoveGraceFlag=1;
+            }
             if (!F0810_PROJECTILE_Create_Compat(&input,&p.projectiles,&slot,&first) || slot != 1)
                 goto fail_profile;
             queue_projectile_move_event(&p,&first);
+            if (grace) {
+                for (int e=0;e<p.timeline_queue.maxEvents;++e)
+                    if (p.timeline_queue.events[e].type == DM1_EVENT_MOVE_PROJECTILE &&
+                        p.timeline_queue.events[e].priority == slot)
+                        p.timeline_queue.events[e].type=DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS;
+            }
         }
         DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
         if (!DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
                 &queue,DM1_V1_COMMAND_MOVE_FORWARD,0,0) ||
             csb_v1_runtime_process_input_queue(&p,&queue,0,0,0,&result) != 1 ||
             !result.movement_step_applied || p.party_x != x+1 ||
-            p.projectiles.count != 0 || p.champion_pending_damage[0] == 0 ||
-            (pair && p.champion_pending_damage[1] == 0) ||
+            p.projectiles.count != (grace ? 1 : 0) || p.champion_pending_damage[0] == 0 ||
+            (grace && count_queued_event_type(&p, DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS) != 1) ||
+            (pair && !same_square && p.champion_pending_damage[1] == 0) ||
             p.csbwin_random_seed == 0x216u) {
             fprintf(stderr,"cross result applied %d x %d count %d damage %u seed %u\n",
                 result.movement_step_applied,p.party_x,p.projectiles.count,p.champion_pending_damage[0],p.csbwin_random_seed);
@@ -25890,7 +25903,7 @@ static int test_original_f0266_party_crossing(const char *path)
         /* Reload for the next independent crossing. */
         csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
         memset(&d,0,sizeof(d));
-        if (scenario < 4 &&
+        if (scenario < 6 &&
             (csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes)) != 0 ||
              csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
              csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0)) goto fail;
