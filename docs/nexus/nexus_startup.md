@@ -6656,3 +6656,15 @@ enclosing routine. Rejected callbacks leave both original RAM images
 and output arguments unchanged. The verifier checks the combined
 sequence against the source instructions, including service failure,
 pool exhaustion and callback rejection.
+
+`nexus_v1_title_swtchr_service_execute` executes the nonzero descriptor
+path at 0020621A. It applies the source's alignment, format selection,
+page count and record stores, then invokes 002069E0 on staged RAM.
+The zero descriptor path reads low addresses outside work RAM and
+remains unavailable. The SH-2 verifier compares the supported path
+across format flags and service results.
+
+`nexus_v1_title_swtchr_record_execute_native` connects this service to
+record allocation and initialization. The remaining 002069E0 operation
+is supplied by the host. The verifier checks the combined sequence and
+rollback on callback rejection.

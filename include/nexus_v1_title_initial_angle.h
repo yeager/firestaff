@@ -128,6 +128,21 @@ int nexus_v1_title_swtchr_record_execute(const uint8_t *source, size_t source_si
     uint32_t argument, Nexus_V1_SwtchrRamInvoke invoke, void *context,
     Nexus_V1_SwtchrCall *next, uint32_t *record_result);
 
+/* Execute 0020621A using the live source descriptor. The host executes
+ * the nested service on staged RAM. A zero descriptor address
+ * requires unmapped BIOS data and is currently unavailable. */
+int nexus_v1_title_swtchr_service_execute(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t destination, uint32_t descriptor, uint32_t id,
+    Nexus_V1_SwtchrRamInvoke invoke, void *context, uint32_t *result);
+
+/* Execute the record path and its 0020621A service together. The host
+ * handles the remaining 002069E0 call. */
+int nexus_v1_title_swtchr_record_execute_native(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t argument, Nexus_V1_SwtchrRamInvoke invoke, void *context,
+    Nexus_V1_SwtchrCall *next, uint32_t *record_result);
+
 /* The callback handles the source error handler or hardware initialization
  * on staged RAM only. Returning zero rejects the entire transfer. */
 typedef int (*Nexus_V1_TitleLoaderCall)(void *context, uint32_t address,
