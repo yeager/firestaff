@@ -1292,6 +1292,34 @@ The source Couatl mesh lifted by 0.22 units produced a distinct floor
 shadow under a controlled light, and toggling the proxy restored the
 frame exactly. This is a geometric test pose.
 
+## CSB Modern torch shadows on ceilings
+
+ReDMCSB DEFS.H M651 and DUNVIEW.C F0094 lines 2053–2054 select G079
+for the first ceiling set. PANEL.C F0337 selects the dungeon palette.
+Modern now applies its existing local torch shadow to the downward
+source plane at height one. The receiver uses the existing limits of
+32 body proxies and 16 lights without an additional rendering pass.
+
+The wide GL test isolates original ceiling triangles on map 0 at (11,5)
+facing east. It places a controlled G613 Mummy in D1R with a light
+0.38 squares to either side and bloom disabled. At 768 × 216 the old
+shader darkened no pixels in the first position on either driver.
+Both F31E and F31J showed 1,308 and 1,093 darker pixels on RadeonSI,
+and 1,313 and 1,091 on llvmpipe. Over 96% fell opposite the light,
+with no brightening above the two-step red threshold. A light inside
+the body gave byte-identical frames with shadows enabled and disabled.
+Wide and reusable GL tests passed for both editions and drivers.
+
+A private F31E timing control alternated all actor shadows off and on
+with readback, using the median of three 20-frame runs after three
+warmups. One body and light took 0.815/0.850 ms on RadeonSI and
+2.207/2.378 ms on llvmpipe. A stress grid of 16 bodies and lights
+took 3.316/5.077 ms and 12.103/12.817 ms respectively. The toggle
+includes proxy setup and checks on all receivers. These timings do
+not isolate the incremental ceiling cost or predict UHD performance.
+The ellipsoids approximate body silhouettes. Natural encounters and
+shadow continuity across wall joins still need review.
+
 ## CSB Modern torch shadows on walls and ornaments
 
 ReDMCSB PANEL.C F0337 lines 373–433 selects the dungeon palette.

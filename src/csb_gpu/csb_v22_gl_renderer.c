@@ -282,7 +282,7 @@ static const char scene_fragment_source[] =
     "occlusion+=horizontal*vertical;}"
     "if(occlusion>=1.0)return 0.0;}}"
     "return 1.0-occlusion;}\n"
-    /* Body proxies cast onto the floor and walls. A torch inside
+    /* Body proxies cast onto the floor, ceiling and walls. A torch inside
      * its own actor proxy does not shadow its light. */
     "float actor_visibility(vec3 light,vec3 point){float visibility=1.0;"
     "for(int j=0;j<actor_shadow_count;j++){vec4 b=actor_shadows[j];"
@@ -636,10 +636,12 @@ static const char scene_fragment_source[] =
     "float visibility=torch_visibility(i,world_pos);"
     "if(pit_shaft)visibility*=pit_light_visibility(world_pos,torch_lights[i].xyz);"
     /* ReDMCSB PANEL.C F0337:373-433 selects the dungeon palette.
-     * Modern adds local light. Let walls and ornaments (DUNVIEW.C
-     * F0107:3502) receive the same shadow, excluding actor surfaces. */
+     * Modern adds local light. G079 ceiling triangles, floor, walls
+     * and ornaments (DUNVIEW.C F0107:3502) share the same shadow.
+     * Limit the ceiling test to the downward-facing source plane. */
     "if(visibility>0.0&&actor_shadow_count>0&&"
     "((abs(world_pos.y)<0.015&&n0.y>0.85)||"
+    "(source_mask!=0&&abs(world_pos.y-1.0)<0.001&&n0.y< -0.95)||"
     "((source_mask!=0||decal_mode!=0)&&abs(n0.y)<0.05)))"
     "visibility*=actor_visibility(torch_lights[i].xyz,world_pos);"
     "if(visibility<=0.0)continue;"

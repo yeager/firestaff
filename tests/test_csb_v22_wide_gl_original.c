@@ -53,6 +53,56 @@ static int read_set(void *context, int level, int x, int y)
     return csb_v22_door_set_from_dungeon(context, level, x, y);
 }
 
+/* ReDMCSB DEFS.H M651 and DUNVIEW.C F0094:2053-2054 select G079.
+ * Isolate the ceiling triangles of the original wide corridor. The
+ * G613 blocker and torch positions are controlled Modern lighting. */
+static int check_actor_ceiling_shadow(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_WideDrawPacket *scene, CSB_V22_GLActorDraw draw,
+    const float projection[16], uint8_t *lit, uint8_t *shadow, int w, int h)
+{
+    static CSB_V22_WideDrawPacket ceiling;
+    size_t size = (size_t)w*h*4u;
+    float bounds[5];
+    if (!csb_v22_actor_shadow_bounds(draw.packet, bounds)) return 0;
+    ceiling.vertex_count = 0;
+    for (int v = 0; v + 2 < scene->vertex_count; v += 3) {
+        const float *p = scene->vertices + v * CSB_V22_DRAW_VERTEX_FLOATS;
+        if (p[1] != 1.0f || p[6] != -1.0f) continue;
+        memcpy(ceiling.vertices + ceiling.vertex_count * CSB_V22_DRAW_VERTEX_FLOATS,
+               p, 3 * CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float));
+        ceiling.vertex_count += 3;
+    }
+    if (!ceiling.vertex_count || !csb_v22_gl_renderer_set_bloom(renderer, 0.0f)) return 0;
+    float center = 0.5f*w*(1.0f + projection[0]*bounds[0] /
+                          (projection[11]*bounds[1] + projection[15]));
+    draw.torch_light_intensity = 0.65f;
+    draw.torch_light_position[2] = bounds[1];
+    for (int side = -1; side <= 1; ++side) {
+        size_t dark = 0, same_side = 0, bright = 0;
+        draw.torch_light_position[0] = bounds[0] + side * 0.38f;
+        draw.torch_light_position[1] = side ? 0.25f : bounds[4] + bounds[3]*0.5f;
+        if (!csb_v22_gl_renderer_set_torch_actor_shadows(renderer, 0) ||
+            !csb_v22_gl_renderer_draw_wide_with_actors(renderer, &ceiling,
+                &draw, 1, projection, lit, size, w*4) ||
+            !csb_v22_gl_renderer_set_torch_actor_shadows(renderer, 1) ||
+            !csb_v22_gl_renderer_draw_wide_with_actors(renderer, &ceiling,
+                &draw, 1, projection, shadow, size, w*4)) return 0;
+        for (size_t i = 0; i < size; i += 4) {
+            int x = (int)(i/4 % w);
+            if (lit[i] > shadow[i]+2) {
+                ++dark;
+                if ((x + 0.5f - center)*side > 0) ++same_side;
+            }
+            if (shadow[i] > lit[i]+2) ++bright;
+        }
+        printf("F31 actor ceiling shadow side=%d dark=%zu same_side=%zu bright=%zu\n",
+               side, dark, same_side, bright);
+        if (side && (dark < 100 || same_side > dark/8 || bright)) return 0;
+        if (!side && memcmp(lit, shadow, size)) return 0;
+    }
+    return csb_v22_gl_renderer_set_bloom(renderer, 0.04f);
+}
+
 /* A controlled live-style group in a real F31 wide cell exercises the
  * placement adapter and shared GPU depth pass outside the native aperture. */
 static int check_off_center_actor(
@@ -117,7 +167,11 @@ static int check_off_center_actor(
         if (changed >= 20) {
             printf("F31 wide controlled mummy: %d off-aperture pixels at cell (%d,%d)\n",
                    changed, cell->depth, cell->lateral);
-            return 1;
+            /* The same corridor has a ceiling above D1R. Place the
+             * controlled blocker there for two opposing light angles. */
+            return csb_v22_actor_packet_from_mummy(&mesh, 1.0f, -1.0f, &actor) &&
+                check_actor_ceiling_shadow(renderer, packet, draw, projection,
+                                           base, rendered, width, height);
         }
     }
     return 0;
