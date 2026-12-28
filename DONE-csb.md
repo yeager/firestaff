@@ -1,3 +1,20 @@
+## CSB Modern view from the Rockpile stairs
+
+F31E and F31J G114 measure 30 by 44 pixels. F0127 places the two halves
+at (0,58) and (194,58) in zones C811 and C812. The former full-width
+upward steps hid everything directly ahead. The occupied front-facing
+upward stair now uses three steps on each side of an open landing.
+The central 164 source columns stay clear. This is a Modern interpretation
+of the native artwork. Side views, descents and other cells are unchanged.
+
+The natural Slogar route drew all 27 sampled frames in each edition.
+At 640 by 400, the dark landing changed from no visible attack to two
+red arcs, then one. The original wide mesh test checks the landing
+projection and compares central geometry against the 32:9 mesh.
+The focused mesh test covers all four directions, stair orientations,
+windings and both slopes. The route and visual limitations are recorded
+in [the capture guide](docs/csb/TSUGARU_CAPTURE.md#slogar-and-the-rockpile-stairs).
+
 ## CSB Modern mirrored Rockpile combat
 
 F31 G0243 gives C07 GraphicInfo 0x0220. F0115:5466 flips an attack when
@@ -12,7 +29,7 @@ describe the private captures. The central RadeonSI viewport accepted all
 27 sampled frames per edition, up from 23. Ticks 70 through 73 included
 group 0x1007 with simultaneous 0x80 and 0xc0 attacks. Previously accepted
 frames stayed byte-identical. The original scene Things and wide creature
-tests passed. The stair view still hid the attack in this capture.
+tests passed. The separate stair landing change above restores its visibility.
 
 ## CSB Modern Ant Man wall clearance
 

@@ -1,8 +1,8 @@
 ## CSB Modern Slogar route follow-up
 
-Investigate the missing red arcs on the upward stair at map 1 (18,4)
-facing south. The source attack and its mirrored partner now submit, but
-the sampled LIGHT5 output matched the resting image. Also verify the
+Review the thinner, less branched Rockpile attack arcs and weaker amber
+highlights on map 1 (18,4) south. Check the landing's visible side seams
+under brighter light and during real-time movement. Verify the
 mirror portrait at (16,2) east and door button at (17,6) east in the full
 presentation path. Both were absent from the isolated central GL capture.
 

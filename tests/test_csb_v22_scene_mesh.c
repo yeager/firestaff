@@ -277,6 +277,29 @@ int main(void)
             }
         }
     }
+    /* Only front-facing up stairs in the occupied cell form a landing.
+     * Side and descending stairs retain four full steps. */
+    snapshot.cells[0].square_type = 3;
+    for (int dir = 0; dir < 4; ++dir) {
+        snapshot.party_direction = dir;
+        for (int bits = 0; bits < 4; ++bits) {
+            int landing = (bits & 1) && ((bits >> 1) != (dir & 1));
+            int floors = 0, ceilings = 0, steps = 0, risers = 0;
+            snapshot.cells[0].raw_square = 0x60 | (bits << 2);
+            assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+            check_winding(&mesh);
+            for (int q = 0; q < mesh.quad_count; ++q) {
+                const CSB_V22_MeshQuad *quad = &mesh.quads[q];
+                if (quad->source_square != 0) continue;
+                floors += quad->surface == CSB_V22_MESH_FLOOR;
+                ceilings += quad->surface == CSB_V22_MESH_CEILING;
+                steps += quad->surface == CSB_V22_MESH_STAIR_TREAD;
+                risers += quad->surface == CSB_V22_MESH_STAIR_RISER;
+            }
+            assert(floors == landing && ceilings == 1);
+            assert(steps == (landing ? 6 : 4) && risers == steps);
+        }
+    }
     puts("csb_v22_scene_mesh: quads, normals and admission passed");
     return 0;
 }

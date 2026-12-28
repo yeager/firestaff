@@ -1,5 +1,6 @@
 #include "csb_v22_scene_mesh.h"
 #include "csb_v22_scene_mesh_internal.h"
+#include "csb_v22_source_projection.h"
 
 #include <string.h>
 
@@ -46,6 +47,53 @@ static void map_last_stair_riser(CSB_V22_SceneMesh *mesh, float sign)
         CSB_V22_MeshVertex *v =
             &mesh->quads[mesh->quad_count - 1].vertices[vertex];
         v->v = sign > 0.0f ? v->y : 1.0f + v->y;
+    }
+}
+
+/* ReDMCSB DUNVIEW.C F0127:8252-8253 mirrors G114 in C811/C812.
+ * F31E/J covers x=[0,30), [194,224), y=[58,102). Invert native
+ * projection at each depth to keep the middle 164 pixels clear. */
+static void add_up_landing(CSB_V22_SceneMesh *mesh, int square)
+{
+    const float floor[4][3] = {
+        {-0.5f,0,0.5f}, {0.5f,0,0.5f}, {0.5f,0,-0.5f}, {-0.5f,0,-0.5f}
+    };
+    const float up[3] = {0, 1, 0}, front[3] = {0, 0, 1};
+    float p[16];
+    csb_v22_source_projection(224, 136, p);
+    const float inner = (82.0f / 112.0f) / p[0];
+    /* Three steps per edge across the middle half tile. At the far
+     * cell boundary the clearance ray would already be outside D0C. */
+    const float bottom = ((1.0f - 102.0f / 68.0f) * (p[15] + 0.25f*p[11])
+                          - p[13] - 0.25f*p[9]) / p[5];
+    const float top = ((1.0f - 58.0f / 68.0f) * (p[15] - 0.25f*p[11])
+                       - p[13] + 0.25f*p[9]) / p[5];
+    add_quad(mesh, square, CSB_V22_MESH_FLOOR, up, floor);
+    for (int step = 0; step < 3; ++step) {
+        float z0 = 0.25f - step / 6.0f;
+        float z1 = 0.25f - (step + 1) / 6.0f;
+        float x0 = inner * (p[15] + z0*p[11]);
+        float x1 = inner * (p[15] + z1*p[11]);
+        float y0 = bottom + (top - bottom) * step / 3.0f;
+        float y1 = bottom + (top - bottom) * (step + 1) / 3.0f;
+        for (int right = 0; right < 2; ++right) {
+            float l = right ? x0 : -0.5f, r = right ? 0.5f : -x0;
+            const float tread[4][3] = {
+                {l, y1, z0}, {r, y1, z0},
+                {right ? 0.5f : -x1, y1, z1}, {right ? x1 : -0.5f, y1, z1}
+            };
+            const float riser[4][3] = {
+                {l, y0, z0}, {r, y0, z0}, {r, y1, z0}, {l, y1, z0}
+            };
+            add_quad(mesh, square, CSB_V22_MESH_STAIR_TREAD, up, tread);
+            map_last_floor_piece(mesh, -0.5f, 0.5f);
+            add_quad(mesh, square, CSB_V22_MESH_STAIR_RISER, front, riser);
+            map_last_stair_riser(mesh, 1.0f);
+            for (int i = 0; i < 4; ++i) {
+                CSB_V22_MeshVertex *v = &mesh->quads[mesh->quad_count - 1].vertices[i];
+                v->u = v->x + 0.5f;
+            }
+        }
     }
 }
 
@@ -445,7 +493,10 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
                 (party_direction & 1);
             float previous = 0.0f;
             float sign = (cell->raw_square & 4) ? 1.0f : -1.0f;
-            for (step = 0; step < 4; ++step) {
+            if (!side && sign > 0 && cell->local.depth == 0 &&
+                cell->local.lateral == 0) {
+                add_up_landing(next, square);
+            } else for (step = 0; step < 4; ++step) {
                 float z0 = near_z - (float)step * 0.25f;
                 float z1 = z0 - 0.25f;
                 float height = sign * (float)(step + 1) * 0.25f;

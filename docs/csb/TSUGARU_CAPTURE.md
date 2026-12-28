@@ -320,3 +320,22 @@ wait, two advances, descent and each of 20 subsequent idle ticks. This
 checks rendering of natural runtime states independently of full-screen
 HUD and overlay composition. The original capture showed red attack arcs
 in darkness. Draw acceptance alone cannot establish their visibility.
+
+### Landing visibility check
+
+The original F31E attack capture contained red arcs. Before the landing
+change the accepted LIGHT5 attack and rest frames were identical. A
+private flat-floor diagnostic isolated the upward steps as the occluder.
+The final renderer keeps the floor and ceiling and places the treads and
+risers along the two edges. G114 and the C696 zone origins agreed across
+both editions.
+
+In each native replay, count pixels with red more than 20 above green
+in the unmodified 640 by 400 readback. The count was zero at tick 68,
+4,112 at tick 70 with attacks on both sides, 2,056 at tick 74 with one
+remaining attack and zero at tick 87. The six pre-descent samples stayed
+byte-identical. These are local RadeonSI observations, not portable pixel
+thresholds. Visual review confirmed the opening and both attacks. The
+Modern arcs are thinner and less branched, with weaker amber highlights.
+The brighter landing also showed side seams. The probe did not measure
+real-time presentation or align combat timing with Tsugaru.
