@@ -218,6 +218,28 @@ int main(int argc, char **argv)
             if (!isfinite(hdr[i]) || hdr[i]<0.0f || hdr[i]>4.01f) session_ok=0;
             if (hdr[i]>peak) peak=hdr[i];
         }
+        /* Adaptive HDR resizes only the scene. The full-size linear output
+         * remains readable after both a reduction and a restoration. */
+        for (int level=0;session_ok && level<2;++level) {
+            session_ok=csb_v22_gl_session_set_scene_scale(&session,level ? 1.0f : 0.70f) &&
+                csb_v22_gl_session_draw_wide(&session,&profile,runtime,palette,projection,&shared_quads) &&
+                csb_v22_gl_session_read_hdr(&session,hdr,W*H*4) &&
+                SDL_GL_GetCurrentContext()==context;
+            float resized_peak=0.0f;
+            for (size_t i=0;session_ok && i<W*H*4u;++i) {
+                if (!isfinite(hdr[i]) || hdr[i]<0.0f || hdr[i]>4.01f) session_ok=0;
+                if (hdr[i]>resized_peak) resized_peak=hdr[i];
+            }
+            /* A subpixel highlight can disappear at reduced resolution.
+             * Check the RGB image rather than requiring the same peak. */
+            int has_rgb=0;
+            for (size_t i=0;session_ok && i<W*H*4u;i+=4)
+                if (hdr[i]>0.01f || hdr[i+1]>0.01f || hdr[i+2]>0.01f) {
+                    has_rgb=1; break;
+                }
+            if (!has_rgb) session_ok=0;
+            printf("HDR resize level %d ok=%d peak=%.3f\n",level,session_ok,resized_peak);
+        }
         csb_v22_gl_session_close(&session);
         if (!session_ok || peak<=1.01f || SDL_GL_GetCurrentContext()!=context) FAIL();
         printf("F31%s private panoramic HDR session peak %.3f\n",argv[4],peak);

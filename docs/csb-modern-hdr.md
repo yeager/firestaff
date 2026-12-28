@@ -14,8 +14,11 @@ cost, particularly at 4K and 32:9. Unsupported scene overlays fall back to SDR.
 CPU screenshots are converted to clipped sRGB on demand.
 
 The panoramic presenter composites the source HUD in linear light and retains
-the same pointer mapping as SDR. Its HDR path uses the configured fixed scene
-scale. Adaptive GPU timing remains available on the shared SDR path.
+the same pointer mapping as SDR. Its HDR path adapts scene scale using the
+completed private-context draw and readback time. HUD composition and upload
+remain full size. Set `FIRESTAFF_CSB_WIDE_PERCENT` to a value from 50 to 100
+to select a fixed scale, or set `FIRESTAFF_CSB_WIDE_DYNAMIC_SCALE=0` to disable
+adaptation. The shared SDR path measures GPU time instead.
 
 The SDL dummy/software fallback test verifies that requesting HDR does not
 prevent SDR presentation. Physical HDR output, monitor negotiation and color

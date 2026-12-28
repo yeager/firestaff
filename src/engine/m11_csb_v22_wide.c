@@ -76,22 +76,27 @@ static int draw_hdr(const M11_GameViewState *view,
     const CSB_V1_BootProfile *profile, const CSB_V1_RuntimeProfile *runtime,
     const uint8_t palette[256][3], const uint8_t viewport_palette[16][3],
     const uint8_t *indices, int w, int h, int ox, int oy, int percent,
-    int discontinuity, float headroom)
+    int discontinuity, float headroom, int adaptive)
 {
     CSB_V22_WideFrame frame;
     size_t count;
+    Uint64 start = 0;
     int quads=0;
-    if (!csb_v22_wide_frame_build(w,h,ox,oy,percent,&frame) ||
-        (size_t)w > SIZE_MAX / (size_t)h / 4u) return 0;
+    if (w <= 0 || h <= 0 || (size_t)w > SIZE_MAX / (size_t)h / 4u) return 0;
     count=(size_t)w*(size_t)h*4u;
     if (count > SIZE_MAX / sizeof(float)) return 0;
     if (!s_wide.hdr_session.state) {
+        csb_v22_dynamic_scale_init(&s_wide.dynamic, adaptive);
         s_wide.hdr_pixels=malloc(count*sizeof(float));
         if (!s_wide.hdr_pixels) return 0;
         s_wide.hdr_count=count;
-        if (!csb_v22_gl_session_open_scaled(&s_wide.hdr_session,w,h,percent/100.0f,
-                profile,viewport_palette) ||
-            !csb_v22_gl_session_set_temporal_aa(&s_wide.hdr_session,1) ||
+        if (!csb_v22_gl_session_open_scaled(&s_wide.hdr_session,w,h,
+                adaptive ? 1.0f : percent/100.0f,profile,viewport_palette)) {
+            if (!adaptive || !csb_v22_gl_session_open_scaled(
+                    &s_wide.hdr_session,w,h,0.70f,profile,viewport_palette)) return 0;
+            s_wide.dynamic.level=2;
+        }
+        if (!csb_v22_gl_session_set_temporal_aa(&s_wide.hdr_session,1) ||
             !csb_v22_gl_session_set_motion_blur(&s_wide.hdr_session,0.15f)) return 0;
         s_wide.width=w; s_wide.height=h; s_wide.percent=percent;
         s_wide.profile=profile; s_wide.runtime=runtime;
@@ -99,21 +104,36 @@ static int draw_hdr(const M11_GameViewState *view,
         s_wide.executable=profile->fmtowns_executable_bytes;
         memcpy(s_wide.palette_copy,viewport_palette,sizeof(s_wide.palette_copy));
     }
+    if (!csb_v22_wide_frame_build(w,h,ox,oy,adaptive ?
+            (int)(100.0f*csb_v22_dynamic_scale_value(s_wide.dynamic.level)+0.5f) : percent,
+            &frame)) return 0;
     if (s_wide.hdr_headroom!=headroom) {
         if (!csb_v22_gl_session_set_hdr_output(&s_wide.hdr_session,headroom)) return 0;
         s_wide.hdr_headroom=headroom;
         discontinuity=1;
     }
+    if (s_wide.dynamic.enabled) start = SDL_GetTicksNS();
     if (((discontinuity || !s_wide.hdr_active) &&
           !csb_v22_gl_session_reset_temporal_aa(&s_wide.hdr_session)) ||
         !csb_v22_gl_session_set_fluxcages_suppressed(&s_wide.hdr_session,
             view->endgameDoNotDrawFluxcages) ||
         !csb_v22_gl_session_draw_wide(&s_wide.hdr_session,profile,runtime,
             viewport_palette,frame.projection,&quads) ||
-        !csb_v22_gl_session_read_hdr(&s_wide.hdr_session,s_wide.hdr_pixels,s_wide.hdr_count) ||
-        !csb_v22_wide_hud_composite_hdr(&frame.hud,indices,palette,
+        !csb_v22_gl_session_read_hdr(&s_wide.hdr_session,s_wide.hdr_pixels,s_wide.hdr_count)) return 0;
+    /* HDR readback completes the private-context draw. Measure it before
+     * HUD composition and upload, whose cost does not vary with scene scale. */
+    double ms = start ? (double)(SDL_GetTicksNS()-start)/1000000.0 : 0.0;
+    if (!csb_v22_wide_hud_composite_hdr(&frame.hud,indices,palette,
             s_wide.hdr_pixels,s_wide.hdr_count) ||
         !M11_Render_PresentCsbHdrFull(s_wide.hdr_pixels,w,h)) return 0;
+    if (start) {
+        int level=csb_v22_dynamic_scale_observe(&s_wide.dynamic,ms);
+        if (level>=0) {
+            int resized=csb_v22_gl_session_set_scene_scale(&s_wide.hdr_session,
+                csb_v22_dynamic_scale_value(level));
+            csb_v22_dynamic_scale_commit(&s_wide.dynamic,level,resized);
+        }
+    }
     s_wide.hdr_frame=frame;
     s_wide.hdr_active=1;
     return 1;
@@ -244,7 +264,7 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
     if (headroom>1.0f) {
         if (s_wide.viewport.state) M11_CsbV22Wide_Close();
         if (draw_hdr(view,profile,runtime,palette,viewport_palette,indices,w,h,ox,oy,
-                percent,discontinuity,headroom)) {
+                percent,discontinuity,headroom,adaptive)) {
             s_wide.adaptive_requested=adaptive;
             return 1;
         }

@@ -16841,3 +16841,19 @@ The same regression failed against the previous runtime because the projectile
 remained without an explosion. The full runtime tick accumulator passed
 11,763 assertions with dummy audio. Natural throws, other potion ownership
 and visual explosion presentation remain open.
+
+## CSB panoramic HDR adaptive scene scale
+
+The panoramic HDR presenter now uses the existing hysteresis policy on
+completed private-context draw and readback time. It keeps the HUD and
+output at drawable resolution. Fixed wide percentages and the explicit
+dynamic-scale disable setting still take precedence. A failed resize
+disables adaptation and retains the last successful scale.
+
+Both original F31 GL tests passed after exercising 100% to 70% to 100%
+scene resizing with a private HDR session, finite bounded output and
+context restoration. A small highlight fell below HDR white at 70% in
+the software GL test, so reduced scale can lose subpixel highlights.
+Automatic timing decisions and physical HDR display presentation remain
+unverified on a supported display backend. Readback and upload bandwidth
+remain full resolution.
