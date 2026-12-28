@@ -9,6 +9,8 @@
   graphics before accepting viewport input.
 - DM2 handles party-facing and inert floor actuators and matched inventory sensors.
 
+- Modern DM1 uses the shared parallel HDR10 encoder for large uploads, with a portable fallback.
+
 - CSB Modern broadens glossy highlights from nearby flames.
 
 - CSB Modern adds diffuse floor bounce from local flames.

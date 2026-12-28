@@ -1,6 +1,8 @@
 /* Exercise the native 10-bit upload and GPU blits without an HDR monitor. */
 #include <SDL3/SDL.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -62,6 +64,34 @@ static void verify_standby(M11_PQDisplay *pq,SDL_Window *window)
 #endif
 
 #if SDL_VERSION_ATLEAST(3, 4, 0)
+/* Compare the DM1 upload encoder against the scalar reference across
+ * multiple stripes, repeated rows, vector tails and padded uploads. */
+static void verify_parallel_encoding(void)
+{
+    enum { W=2051,H=1025,PITCH=2112 };
+    static M11_PQTable table;
+    uint16_t *src=malloc((size_t)W*H*4*sizeof(*src));
+    uint32_t *scalar=malloc((size_t)PITCH*H*sizeof(*scalar));
+    uint32_t *parallel=malloc((size_t)PITCH*H*sizeof(*parallel));
+    assert(src && scalar && parallel);
+    uint32_t seed=0x93241234u;
+    for (int y=0;y<H;y++) for (int x=0;x<W;x++) for (int c=0;c<4;c++) {
+        seed=seed*1664525u+1013904223u;
+        src[((size_t)y*W+x)*4+c]=(uint16_t)(seed>>16);
+    }
+    for (int y=1;y<H;y+=4)
+        memcpy(src+(size_t)y*W*4,src+(size_t)(y-1)*W*4,(size_t)W*8);
+    memset(scalar,0xa5,(size_t)PITCH*H*sizeof(*scalar));
+    memset(parallel,0xa5,(size_t)PITCH*H*sizeof(*parallel));
+    m11_pq_prepare(&table,203);
+    m11_pq_pack(&table,src,scalar,W,H,PITCH);
+    m11_pq_pack_parallel(&table,src,parallel,W,H,PITCH);
+    assert(!memcmp(scalar,parallel,(size_t)PITCH*H*sizeof(*scalar)));
+    free(parallel);
+    free(scalar);
+    free(src);
+}
+
 #define RGB10(r,g,b) (0xc0000000u | (r) | ((g)<<10) | ((b)<<20))
 static void verify_blits(M11_PQDisplay *pq)
 {
@@ -133,6 +163,7 @@ int main(void)
     assert(m11_pq_upload_pitch("vulkan",2848)==2880);
     assert(m11_pq_upload_pitch("metal",3840)==3840);
     static M11_PQDisplay pq;
+    verify_parallel_encoding();
     if (!SDL_Init(SDL_INIT_VIDEO)) return 77;
     SDL_Window *window=SDL_CreateWindow("PQ readback",320,200,SDL_WINDOW_HIDDEN);
     SDL_Renderer *renderer=window?SDL_CreateGPURenderer(NULL,window):NULL;

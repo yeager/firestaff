@@ -28,7 +28,7 @@ static int SDLCALL m11_csb_pq_stripe(void *data)
 /* Each worker owns complete rows in the mapped upload. The table is
  * immutable until all workers have joined. Failed thread creation simply
  * leaves that stripe to the calling thread. */
-static inline void m11_csb_pq_pack(const M11_PQTable *table,const uint16_t *src,
+static inline void m11_pq_pack_parallel(const M11_PQTable *table,const uint16_t *src,
     uint32_t *dst,int width,int height,int pitch)
 {
     enum { MAX_WORKERS=8 };
@@ -58,6 +58,13 @@ static inline void m11_csb_pq_pack(const M11_PQTable *table,const uint16_t *src,
         if (threads[i]) SDL_WaitThread(threads[i],NULL);
         else m11_csb_pq_stripe(&stripes[i]);
     }
+}
+
+/* Both games use the same BT.709 to BT.2020 PQ encoding. */
+static inline void m11_csb_pq_pack(const M11_PQTable *table,const uint16_t *src,
+    uint32_t *dst,int width,int height,int pitch)
+{
+    m11_pq_pack_parallel(table,src,dst,width,height,pitch);
 }
 
 #endif
