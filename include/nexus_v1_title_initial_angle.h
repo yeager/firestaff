@@ -100,6 +100,21 @@ typedef struct {
 Nexus_V1_LowDispatchResult nexus_v1_title_low_dispatch(uint8_t *low_ram,
     size_t low_size, uint32_t index, uint32_t argument, Nexus_V1_LowDispatchCall *call);
 
+typedef struct {
+    uint32_t target, r4, r5;
+} Nexus_V1_LowServiceCall;
+
+/* Prepare the source's index-three initialization before its 002004B2
+ * call. The caller owns execution of that service. */
+int nexus_v1_title_low_mode3_prepare(uint8_t *low_ram, size_t low_size,
+    Nexus_V1_LowServiceCall *call);
+
+/* Execute the index-three sound packet construction and queue insertion.
+ * The slot is -1 when the source queue is full. */
+int nexus_v1_title_low_mode3_sound(const uint8_t *dm, size_t dm_size,
+    uint8_t *high_ram, size_t high_size, const uint8_t *low_ram, size_t low_size,
+    int *slot);
+
 typedef enum {
     NEXUS_V1_TITLE_ENTRY_UNAVAILABLE = 0,
     NEXUS_V1_TITLE_ENTRY_READY,

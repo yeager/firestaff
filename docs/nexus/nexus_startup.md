@@ -6518,3 +6518,13 @@ The SH-2 verifier compares all indices and rejection paths against the
 captured dispatcher, including a changed table entry. The loader's final
 R5 value requires evidence from the system service return before a
 downstream routine that uses it can be executed.
+
+The index-three low routine initializes the descriptor at 002007F8 and
+calls through the trampoline at 002004B2. The captured master vector
+at 0020000C leads to 0602075C, whose live table selects 06020798 for
+command three. `nexus_v1_title_low_mode3_prepare` applies the descriptor
+stores. `nexus_v1_title_low_mode3_sound` builds the eight-byte packet
+from the descriptor's low bytes and inserts it into the first free
+060792EC queue slot. A full queue returns slot -1 for the caller to handle
+through the source error path at 06024084. The verifier compares packet
+construction with SH-2 execution and tests both free and full queues.

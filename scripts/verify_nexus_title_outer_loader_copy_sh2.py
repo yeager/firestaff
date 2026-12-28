@@ -73,6 +73,21 @@ class LowDispatchMachine(LoaderMachine):
             super().plain(pc)
 
 
+class SoundPacketMachine(LowDispatchMachine):
+    def read(self, address, size):
+        if 0x06000000 <= address <= 0x06100000 - size:
+            return int.from_bytes(self.high[address-0x06000000:address-0x06000000+size], "big")
+        return super().read(address, size)
+
+    def plain(self, pc):
+        op = self.read(pc, 2)
+        if op >> 8 == 0x84:  # MOV.B @(disp,Rm),R0
+            value = self.read(self.r[(op >> 4) & 15] + (op & 15), 1)
+            self.r[0] = (value if value < 128 else value - 256) & 0xffffffff
+        else:
+            super().plain(pc)
+
+
 class SystemCall(ctypes.Structure):
     _fields_ = [(name, ctypes.c_uint32) for name in ("service", "r4", "r5")] + [
         ("arguments", ctypes.c_uint)]
@@ -84,6 +99,10 @@ class SystemState(ctypes.Structure):
 
 class LowDispatchCall(ctypes.Structure):
     _fields_ = [("target", ctypes.c_uint32), ("argument", ctypes.c_uint32)]
+
+
+class LowServiceCall(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in ("target", "r4", "r5")]
 
 
 def main():
@@ -129,7 +148,12 @@ def main():
             'return nexus_v1_title_outer_loader_reset_header(d,n,h,hs,l,ls); }\n'
             '__attribute__((visibility("default"))) int low_dispatch(uint8_t *l,size_t n,'
             'uint32_t i,uint32_t a,Nexus_V1_LowDispatchCall *out) {'
-            'return nexus_v1_title_low_dispatch(l,n,i,a,out); }\n')
+            'return nexus_v1_title_low_dispatch(l,n,i,a,out); }\n'
+            '__attribute__((visibility("default"))) int low_mode3(uint8_t *l,size_t n,'
+            'Nexus_V1_LowServiceCall *out) {return nexus_v1_title_low_mode3_prepare(l,n,out); }\n'
+            '__attribute__((visibility("default"))) int low_sound(const uint8_t *d,size_t n,'
+            'uint8_t *h,size_t hs,const uint8_t *l,size_t ls,int *slot) {'
+            'return nexus_v1_title_low_mode3_sound(d,n,h,hs,l,ls,slot); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
                         "-ffunction-sections", "-Wl,--gc-sections", "-I", str(root / "include"),
                         str(work / "native.c"),
@@ -420,6 +444,55 @@ def main():
         if dispatch(l, len(l), 0, 0, ctypes.byref(call)) or bytes(l) != before:
             raise ValueError("Changed dispatcher code was admitted")
         print("PASS: low RAM dispatcher calls, rejected indices and code identity")
+        mode3 = ctypes.CDLL(str(work / "native.so")).low_mode3
+        mode3.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(LowServiceCall)]
+        machine = LowDispatchMachine(dm, low, high)
+        machine.r[15] = LOW + 0xff000
+        if machine.run(0x0020017e, {0x0020019a}) != 0x0020019a:
+            raise ValueError("Mode-three source did not reach service")
+        machine.plain(0x0020019c)  # JSR delay slot
+        l = (ctypes.c_ubyte * len(low)).from_buffer_copy(low)
+        service = LowServiceCall()
+        if (not mode3(l, len(l), ctypes.byref(service)) or
+                (service.target, service.r4, service.r5) !=
+                (machine.r[2], machine.r[4], machine.r[5]) or
+                bytes(l)[0x7f8:0x80c] != machine.low[0x7f8:0x80c]):
+            raise ValueError("Mode-three initialization differs")
+        l[0x17e] ^= 1
+        before = bytes(l)
+        if mode3(l, len(l), ctypes.byref(service)) or bytes(l) != before:
+            raise ValueError("Modified mode-three code was admitted")
+        print("PASS: low mode-three initialization and service arguments")
+        sound = ctypes.CDLL(str(work / "native.so")).low_sound
+        sound.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                          ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_int)]
+        for full in (False, True):
+            low_seed = bytearray(low)
+            # Distinct signed bytes verify the source's byte truncation.
+            low_seed[0x7f8:0x80c] = bytes.fromhex("000000010000001d0000002f00000080000000ff")
+            high_seed = bytearray(high)
+            high_seed[0x792ec:0x794ec] = (b"\x00" if full else b"\xff") * 512
+            if not full:
+                high_seed[0x792ec:0x792ee] = b"\x00\x01"
+            machine = SoundPacketMachine(dm, low_seed, high_seed)
+            machine.r[4] = LOW + 0x7f8
+            machine.r[15] = LOW + 0xff000
+            if machine.run(0x06020798, {0x060207bc}) != 0x060207bc:
+                raise ValueError("Sound packet source did not reach enqueue")
+            packet_offset = machine.r[15] - LOW
+            packet = machine.low[packet_offset:packet_offset+8]
+            h = (ctypes.c_ubyte * len(high_seed)).from_buffer_copy(high_seed)
+            l = (ctypes.c_ubyte * len(low_seed)).from_buffer_copy(low_seed)
+            slot = ctypes.c_int(-2)
+            accepted = sound(source, len(dm), h, len(h), l, len(l), ctypes.byref(slot))
+            if (not accepted or
+                    slot.value != (-1 if full else 1) or
+                    (not full and bytes(h)[0x792f4:0x792fc] != packet) or
+                    (full and bytes(h) != high_seed)):
+                raise ValueError(f"Mode-three sound queue differs accepted={accepted} slot={slot.value} "
+                                 f"packet={packet.hex()} before={high_seed[0x792ec:0x792fc].hex()} "
+                                 f"actual={bytes(h)[0x792ec:0x792fc].hex()}")
+        print("PASS: low mode-three sound packet and queue insertion")
 
 
 if __name__ == "__main__":

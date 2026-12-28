@@ -79,6 +79,67 @@ Nexus_V1_LowDispatchResult nexus_v1_title_low_dispatch(uint8_t *low_ram,
     return NEXUS_V1_LOW_DISPATCH_CALL;
 }
 
+int nexus_v1_title_low_mode3_prepare(uint8_t *low_ram, size_t low_size,
+    Nexus_V1_LowServiceCall *call)
+{
+    uint64_t hash = UINT64_C(1469598103934665603);
+    static const uint32_t values[5] = {1, 29, 47, 128, 0};
+    if (low_size != 0x100000u ||
+        !angle_separate(low_ram, low_size, call, sizeof(*call)) ||
+        angle_long(low_ram + 0x1a8) != 0x002007f8U ||
+        angle_long(low_ram + 0x1b0) != 0x002004b2U) return 0;
+    for (size_t i = 0x17e; i < 0x1a4; ++i) {
+        hash ^= low_ram[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0x6135ecf316c4c421)) return 0;
+    /* 00200188..00200196 initialize the five longwords. */
+    for (unsigned i = 0; i < 5; ++i) {
+        uint8_t *p = low_ram + 0x7f8 + 4 * i;
+        p[0] = (uint8_t)(values[i] >> 24);
+        p[1] = (uint8_t)(values[i] >> 16);
+        p[2] = (uint8_t)(values[i] >> 8);
+        p[3] = (uint8_t)values[i];
+    }
+    *call = (Nexus_V1_LowServiceCall){0x002004b2U, 3, 0x002007f8U};
+    return 1;
+}
+
+int nexus_v1_title_low_mode3_sound(const uint8_t *dm, size_t dm_size,
+    uint8_t *high_ram, size_t high_size, const uint8_t *low_ram, size_t low_size,
+    int *slot)
+{
+    uint8_t packet[8] = {0, 60, 13, 0, 0, 0, 0, 0};
+    int result = -1;
+    if (high_size != 0x100000u || low_size != 0x100000u ||
+        !angle_dm_verified(dm, dm_size) ||
+        !angle_separate(dm, dm_size, high_ram, high_size) ||
+        !angle_separate(dm, dm_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        !angle_separate(slot, sizeof(*slot), dm, dm_size) ||
+        !angle_separate(slot, sizeof(*slot), high_ram, high_size) ||
+        !angle_separate(slot, sizeof(*slot), low_ram, low_size) ||
+        angle_long(low_ram + 0xc) != 0x0602075cU ||
+        angle_long(high_ram + 0x2084c) != 0x0604a588U ||
+        angle_long(high_ram + 0x4a594) != 0x06020798U ||
+        angle_long(high_ram + 0x20858) != 0x0601fb3aU ||
+        angle_long(high_ram + 0x1fd50) != 0x060792ecU ||
+        memcmp(high_ram + 0x2075c, dm + 0x1075c, 0x14) ||
+        memcmp(high_ram + 0x20798, dm + 0x10798, 0x5c) ||
+        memcmp(high_ram + 0x1fb3a, dm + 0xfb3a, 0x54)) return 0;
+    /* 06020798 takes the low byte of each of the five descriptor longs. */
+    for (unsigned i = 0; i < 5; ++i) packet[3 + i] = low_ram[0x7fb + 4 * i];
+    for (unsigned i = 0; i < 64; ++i) {
+        uint8_t *entry = high_ram + 0x792ec + 8 * i;
+        if (entry[0] != 0xff || entry[1] != 0xff) continue;
+        memcpy(entry, packet, sizeof(packet));
+        result = (int)i;
+        break;
+    }
+    *slot = result;
+    return 1;
+}
+
 static int angle_loader_header(uint32_t address)
 {
     return address >= UINT32_C(0x00200000) &&
