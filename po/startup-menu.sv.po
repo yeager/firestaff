@@ -50,7 +50,7 @@ msgid "CHECK DUNGEON.DAT"
 msgstr "CHECK DUNGEON.DAT"
 
 #: src/engine/main_loop_m11.c:676 src/engine/main_loop_m11.c:14544
-#: src/engine/main_loop_m11.c:14567 src/ui/menu_startup_m12.c:1147
+#: src/engine/main_loop_m11.c:14567 src/ui/menu_startup_m12.c:1135
 msgid "ESC RETURNS TO MENU"
 msgstr "ESC ÅTERGÅR TILL MENYN"
 
@@ -66,11 +66,11 @@ msgstr "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 msgstr "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 
-#: src/ui/menu_startup_m12.c:326 src/ui/menu_startup_m12.c:6586
+#: src/ui/menu_startup_m12.c:326 src/ui/menu_startup_m12.c:6574
 msgid "ACCESSIBILITY"
 msgstr "TILLGÄNGLIGHET"
 
-#: src/ui/menu_startup_m12.c:326 src/ui/menu_startup_m12.c:6583
+#: src/ui/menu_startup_m12.c:326 src/ui/menu_startup_m12.c:6571
 msgid "AUDIO"
 msgstr "LJUD"
 
@@ -78,17 +78,17 @@ msgstr "LJUD"
 msgid "CONTROLS"
 msgstr "KONTROLLER"
 
-#: src/ui/menu_startup_m12.c:326 src/ui/menu_startup_m12.c:2110
-#: src/ui/menu_startup_m12.c:2122
+#: src/ui/menu_startup_m12.c:326 src/ui/menu_startup_m12.c:2098
+#: src/ui/menu_startup_m12.c:2110
 msgid "GAME"
 msgstr "SPEL"
 
-#: src/ui/menu_startup_m12.c:326 src/ui/menu_startup_m12.c:6568
-#: src/ui/menu_startup_m12.c:11863
+#: src/ui/menu_startup_m12.c:326 src/ui/menu_startup_m12.c:6556
+#: src/ui/menu_startup_m12.c:11851
 msgid "GRAPHICS"
 msgstr "GRAFIK"
 
-#: src/ui/menu_startup_m12.c:327 src/ui/menu_startup_m12.c:6589
+#: src/ui/menu_startup_m12.c:327 src/ui/menu_startup_m12.c:6577
 msgid "ONLINE"
 msgstr "ONLINE"
 
@@ -180,1682 +180,1682 @@ msgstr "Original-VGA"
 msgid "Palette Mode"
 msgstr "Palettläge"
 
-#: src/ui/menu_startup_m12.c:489 src/ui/menu_startup_m12.c:557
-#: src/ui/menu_startup_m12.c:563 src/ui/menu_startup_m12.c:566
-#: src/ui/menu_startup_m12.c:572
+#: src/ui/menu_startup_m12.c:489 src/ui/menu_startup_m12.c:553
+#: src/ui/menu_startup_m12.c:559 src/ui/menu_startup_m12.c:562
+#: src/ui/menu_startup_m12.c:568
 msgid "ORIGINAL"
 msgstr "ORIGINAL"
 
-#: src/ui/menu_startup_m12.c:530
+#: src/ui/menu_startup_m12.c:526
 msgid "DE"
 msgstr "DE"
 
-#: src/ui/menu_startup_m12.c:530
+#: src/ui/menu_startup_m12.c:526
 msgid "EN"
 msgstr "EN"
 
-#: src/ui/menu_startup_m12.c:530
+#: src/ui/menu_startup_m12.c:526
 msgid "FR"
 msgstr "FR"
 
-#: src/ui/menu_startup_m12.c:530
+#: src/ui/menu_startup_m12.c:526
 msgid "JA"
 msgstr "JA"
 
-#: src/ui/menu_startup_m12.c:530
+#: src/ui/menu_startup_m12.c:526
 msgid "SV"
 msgstr "SV"
 
-#: src/ui/menu_startup_m12.c:530
+#: src/ui/menu_startup_m12.c:526
 msgid "ZH"
 msgstr "ZH"
 
-#: src/ui/menu_startup_m12.c:531
+#: src/ui/menu_startup_m12.c:527
 msgid "CS"
 msgstr "CS"
 
-#: src/ui/menu_startup_m12.c:531
+#: src/ui/menu_startup_m12.c:527
 msgid "DA"
 msgstr "DA"
 
-#: src/ui/menu_startup_m12.c:531
+#: src/ui/menu_startup_m12.c:527
 msgid "ES"
 msgstr "ES"
 
-#: src/ui/menu_startup_m12.c:531
+#: src/ui/menu_startup_m12.c:527
 msgid "FI"
 msgstr "FI"
 
-#: src/ui/menu_startup_m12.c:531
+#: src/ui/menu_startup_m12.c:527
 msgid "HU"
 msgstr "HU"
 
-#: src/ui/menu_startup_m12.c:531
+#: src/ui/menu_startup_m12.c:527
 msgid "IT"
 msgstr "IT"
 
-#: src/ui/menu_startup_m12.c:532
+#: src/ui/menu_startup_m12.c:528
 msgid "ID"
 msgstr "ID"
 
-#: src/ui/menu_startup_m12.c:532
+#: src/ui/menu_startup_m12.c:528
 msgid "KO"
 msgstr "KO"
 
-#: src/ui/menu_startup_m12.c:532
+#: src/ui/menu_startup_m12.c:528
 msgid "NL"
 msgstr "NL"
 
-#: src/ui/menu_startup_m12.c:532
+#: src/ui/menu_startup_m12.c:528
 msgid "NO"
 msgstr "NO"
 
-#: src/ui/menu_startup_m12.c:532
+#: src/ui/menu_startup_m12.c:528
 msgid "PL"
 msgstr "PL"
 
-#: src/ui/menu_startup_m12.c:532
+#: src/ui/menu_startup_m12.c:528
 msgid "PT"
 msgstr "PT"
 
-#: src/ui/menu_startup_m12.c:532
+#: src/ui/menu_startup_m12.c:528
 msgid "RU"
 msgstr "RU"
 
-#: src/ui/menu_startup_m12.c:532
+#: src/ui/menu_startup_m12.c:528
 msgid "TR"
 msgstr "TR"
 
-#: src/ui/menu_startup_m12.c:533 src/ui/menu_startup_m12.c:539
-#: src/ui/menu_startup_m12.c:561 src/ui/menu_startup_m12.c:564
-#: src/ui/menu_startup_m12.c:6033 src/ui/menu_startup_m12.c:6177
+#: src/ui/menu_startup_m12.c:529 src/ui/menu_startup_m12.c:535
+#: src/ui/menu_startup_m12.c:557 src/ui/menu_startup_m12.c:560
+#: src/ui/menu_startup_m12.c:6021 src/ui/menu_startup_m12.c:6165
 msgid "AUTO"
 msgstr "AUTO"
 
-#: src/ui/menu_startup_m12.c:536
+#: src/ui/menu_startup_m12.c:532
 msgid "DEUTSCH"
 msgstr "DEUTSCH"
 
-#: src/ui/menu_startup_m12.c:536
+#: src/ui/menu_startup_m12.c:532
 msgid "ENGLISH"
 msgstr "ENGLISH"
 
-#: src/ui/menu_startup_m12.c:536
+#: src/ui/menu_startup_m12.c:532
 msgid "FRANÇAIS"
 msgstr "FRANSKA"
 
-#: src/ui/menu_startup_m12.c:536
+#: src/ui/menu_startup_m12.c:532
 msgid "SVENSKA"
 msgstr "SVENSKA"
 
-#: src/ui/menu_startup_m12.c:536
+#: src/ui/menu_startup_m12.c:532
 msgid "日本語"
 msgstr "日本語"
 
-#: src/ui/menu_startup_m12.c:536
+#: src/ui/menu_startup_m12.c:532
 msgid "简体中文"
 msgstr "简体中文"
 
-#: src/ui/menu_startup_m12.c:537
+#: src/ui/menu_startup_m12.c:533
 msgid "DANSK"
 msgstr "DANSKA"
 
-#: src/ui/menu_startup_m12.c:537
+#: src/ui/menu_startup_m12.c:533
 msgid "ESPAÑOL"
 msgstr "SPANSKA"
 
-#: src/ui/menu_startup_m12.c:537
+#: src/ui/menu_startup_m12.c:533
 msgid "ITALIANO"
 msgstr "ITALIENSKA"
 
-#: src/ui/menu_startup_m12.c:537
+#: src/ui/menu_startup_m12.c:533
 msgid "MAGYAR"
 msgstr "UNGERSKA"
 
-#: src/ui/menu_startup_m12.c:537
+#: src/ui/menu_startup_m12.c:533
 msgid "SUOMI"
 msgstr "FINSKA"
 
-#: src/ui/menu_startup_m12.c:537
+#: src/ui/menu_startup_m12.c:533
 msgid "ČEŠTINA"
 msgstr "TJECKISKA"
 
-#: src/ui/menu_startup_m12.c:538
+#: src/ui/menu_startup_m12.c:534
 msgid "NEDERLANDS"
 msgstr "NEDERLÄNDSKA"
 
-#: src/ui/menu_startup_m12.c:538
+#: src/ui/menu_startup_m12.c:534
 msgid "NORSK BOKMÅL"
 msgstr "NORSKT BOKMÅL"
 
-#: src/ui/menu_startup_m12.c:538
+#: src/ui/menu_startup_m12.c:534
 msgid "POLSKI"
 msgstr "POLSKA"
 
-#: src/ui/menu_startup_m12.c:538
+#: src/ui/menu_startup_m12.c:534
 msgid "PORTUGUÊS"
 msgstr "PORTUGISISKA"
 
-#: src/ui/menu_startup_m12.c:538
+#: src/ui/menu_startup_m12.c:534
 msgid "한국어"
 msgstr "한국어"
 
-#: src/ui/menu_startup_m12.c:539
+#: src/ui/menu_startup_m12.c:535
 msgid "BAHASA INDONESIA"
 msgstr "INDONESISKA"
 
-#: src/ui/menu_startup_m12.c:539
+#: src/ui/menu_startup_m12.c:535
 msgid "TÜRKÇE"
 msgstr "TURKISKA"
 
-#: src/ui/menu_startup_m12.c:539
+#: src/ui/menu_startup_m12.c:535
 msgid "РУССКИЙ"
 msgstr "RYSKA"
 
-#: src/ui/menu_startup_m12.c:543 src/ui/menu_startup_m12.c:559
-#: src/ui/menu_startup_m12.c:565 src/ui/menu_startup_m12.c:567
-#: src/ui/menu_startup_m12.c:568 src/ui/menu_startup_m12.c:569
-#: src/ui/menu_startup_m12.c:6163 src/ui/menu_startup_m12.c:6268
+#: src/ui/menu_startup_m12.c:539 src/ui/menu_startup_m12.c:555
+#: src/ui/menu_startup_m12.c:561 src/ui/menu_startup_m12.c:563
+#: src/ui/menu_startup_m12.c:564 src/ui/menu_startup_m12.c:565
+#: src/ui/menu_startup_m12.c:6151 src/ui/menu_startup_m12.c:6256
 msgid "OFF"
 msgstr "AV"
 
-#: src/ui/menu_startup_m12.c:543 src/ui/menu_startup_m12.c:559
+#: src/ui/menu_startup_m12.c:539 src/ui/menu_startup_m12.c:555
 #: src/ui/menu_startup_render_modern_m12.c:2655
 msgid "ON"
 msgstr "PÅ"
 
-#: src/ui/menu_startup_m12.c:544
+#: src/ui/menu_startup_m12.c:540
 msgid "FASTER"
 msgstr "SNABBARE"
 
-#: src/ui/menu_startup_m12.c:544
+#: src/ui/menu_startup_m12.c:540
 msgid "NORMAL"
 msgstr "NORMAL"
 
-#: src/ui/menu_startup_m12.c:544
+#: src/ui/menu_startup_m12.c:540
 msgid "SLOWER"
 msgstr "LÅNGSAMMARE"
 
-#: src/ui/menu_startup_m12.c:550
+#: src/ui/menu_startup_m12.c:546
 msgid "FIT"
 msgstr "ANPASSA"
 
-#: src/ui/menu_startup_m12.c:550
+#: src/ui/menu_startup_m12.c:546
 msgid "FIT SMOOTH"
 msgstr "MJUK ANPASSNING"
 
-#: src/ui/menu_startup_m12.c:560
+#: src/ui/menu_startup_m12.c:556
 msgid "LINEAR"
 msgstr "LINJÄR"
 
-#: src/ui/menu_startup_m12.c:560
+#: src/ui/menu_startup_m12.c:556
 msgid "NEAREST"
 msgstr "NÄRMASTE"
 
-#: src/ui/menu_startup_m12.c:561
+#: src/ui/menu_startup_m12.c:557
 msgid "OPENGL"
 msgstr "OPENGL"
 
-#: src/ui/menu_startup_m12.c:561
+#: src/ui/menu_startup_m12.c:557
 msgid "SDL"
 msgstr "SDL"
 
-#: src/ui/menu_startup_m12.c:561
+#: src/ui/menu_startup_m12.c:557
 msgid "SOFTWARE"
 msgstr "MJUKVARA"
 
-#: src/ui/menu_startup_m12.c:561
+#: src/ui/menu_startup_m12.c:557
 msgid "VULKAN"
 msgstr "VULKAN"
 
-#: src/ui/menu_startup_m12.c:562
+#: src/ui/menu_startup_m12.c:558
 msgid "AVAILABLE"
 msgstr "TILLGÄNGLIG"
 
-#: src/ui/menu_startup_m12.c:562 src/ui/menu_startup_m12.c:11888
-#: src/ui/menu_startup_m12.c:14072 src/ui/menu_startup_render_modern_m12.c:2240
+#: src/ui/menu_startup_m12.c:558 src/ui/menu_startup_m12.c:11876
+#: src/ui/menu_startup_m12.c:14060 src/ui/menu_startup_render_modern_m12.c:2240
 msgid "UNAVAILABLE"
 msgstr "OTILLGÄNGLIG"
 
-#: src/ui/menu_startup_m12.c:563
+#: src/ui/menu_startup_m12.c:559
 msgid "EXPANDED"
 msgstr "UTÖKAD"
 
-#: src/ui/menu_startup_m12.c:563
+#: src/ui/menu_startup_m12.c:559
 msgid "WIDESCREEN"
 msgstr "BREDBILD"
 
-#: src/ui/menu_startup_m12.c:564
+#: src/ui/menu_startup_m12.c:560
 msgid "GAMEPAD"
 msgstr "HANDKONTROLL"
 
-#: src/ui/menu_startup_m12.c:564
+#: src/ui/menu_startup_m12.c:560
 msgid "KEYBOARD+MOUSE"
 msgstr "TANGENTBORD+MUS"
 
-#: src/ui/menu_startup_m12.c:564
+#: src/ui/menu_startup_m12.c:560
 msgid "TOUCH"
 msgstr "PEKSKÄRM"
 
-#: src/ui/menu_startup_m12.c:565 src/ui/menu_startup_m12.c:568
+#: src/ui/menu_startup_m12.c:561 src/ui/menu_startup_m12.c:564
 msgid "FULL"
 msgstr "FULL"
 
-#: src/ui/menu_startup_m12.c:565
+#: src/ui/menu_startup_m12.c:561
 msgid "LARGE"
 msgstr "STOR"
 
-#: src/ui/menu_startup_m12.c:565
+#: src/ui/menu_startup_m12.c:561
 msgid "MINIMAL"
 msgstr "MINIMAL"
 
-#: src/ui/menu_startup_m12.c:566
+#: src/ui/menu_startup_m12.c:562
 msgid "FAST"
 msgstr "SNABB"
 
-#: src/ui/menu_startup_m12.c:566
+#: src/ui/menu_startup_m12.c:562
 msgid "SMOOTH"
 msgstr "MJUK"
 
-#: src/ui/menu_startup_m12.c:567
+#: src/ui/menu_startup_m12.c:563
 msgid "COORDS"
 msgstr "KOORDINATER"
 
-#: src/ui/menu_startup_m12.c:567
+#: src/ui/menu_startup_m12.c:563
 msgid "DRAW ORDER"
 msgstr "RITORDNING"
 
-#: src/ui/menu_startup_m12.c:567
+#: src/ui/menu_startup_m12.c:563
 msgid "QUEUE"
 msgstr "KÖ"
 
-#: src/ui/menu_startup_m12.c:568
+#: src/ui/menu_startup_m12.c:564
 msgid "QUICK"
 msgstr "SNABB"
 
-#: src/ui/menu_startup_m12.c:569
+#: src/ui/menu_startup_m12.c:565
 msgid "DEUT"
 msgstr "DEUT"
 
-#: src/ui/menu_startup_m12.c:569
+#: src/ui/menu_startup_m12.c:565
 msgid "PROT"
 msgstr "PROT"
 
-#: src/ui/menu_startup_m12.c:569
+#: src/ui/menu_startup_m12.c:565
 msgid "TRIT"
 msgstr "TRIT"
 
-#: src/ui/menu_startup_m12.c:570
+#: src/ui/menu_startup_m12.c:566
 msgid "AMIGA"
 msgstr "AMIGA"
 
-#: src/ui/menu_startup_m12.c:570
+#: src/ui/menu_startup_m12.c:566
 msgid "CGA"
 msgstr "CGA"
 
-#: src/ui/menu_startup_m12.c:570
+#: src/ui/menu_startup_m12.c:566
 msgid "CLASSIC"
 msgstr "KLASSISK"
 
-#: src/ui/menu_startup_m12.c:570
+#: src/ui/menu_startup_m12.c:566
 msgid "DARK"
 msgstr "MÖRK"
 
-#: src/ui/menu_startup_m12.c:571
+#: src/ui/menu_startup_m12.c:567
 msgid "DUNGEON"
 msgstr "FÄNGELSEHÅLA"
 
-#: src/ui/menu_startup_m12.c:571
+#: src/ui/menu_startup_m12.c:567
 msgid "STARS"
 msgstr "STJÄRNOR"
 
-#: src/ui/menu_startup_m12.c:571
+#: src/ui/menu_startup_m12.c:567
 msgid "STATIC"
 msgstr "BRUS"
 
-#: src/ui/menu_startup_m12.c:571
+#: src/ui/menu_startup_m12.c:567
 msgid "TORCH"
 msgstr "FACKLA"
 
-#: src/ui/menu_startup_m12.c:572
+#: src/ui/menu_startup_m12.c:568
 msgid "CUSTOM"
 msgstr "ANPASSAD"
 
-#: src/ui/menu_startup_m12.c:572
+#: src/ui/menu_startup_m12.c:568
 msgid "REMASTERED"
 msgstr "REMASTRAD"
 
-#: src/ui/menu_startup_m12.c:859 src/ui/menu_startup_m12.c:880
-#: src/ui/menu_startup_m12.c:11303 src/ui/menu_startup_m12.c:11746
+#: src/ui/menu_startup_m12.c:847 src/ui/menu_startup_m12.c:868
+#: src/ui/menu_startup_m12.c:11291 src/ui/menu_startup_m12.c:11734
 #: src/ui/menu_startup_render_modern_m12.c:1622
 #: src/ui/menu_startup_render_modern_m12.c:2919
 msgid "DUNGEON MASTER"
 msgstr "DUNGEON MASTER"
 
-#: src/ui/menu_startup_m12.c:860 src/ui/menu_startup_m12.c:890
-#: src/ui/menu_startup_m12.c:11305 src/ui/menu_startup_m12.c:11760
+#: src/ui/menu_startup_m12.c:848 src/ui/menu_startup_m12.c:878
+#: src/ui/menu_startup_m12.c:11293 src/ui/menu_startup_m12.c:11748
 #: src/ui/menu_startup_render_modern_m12.c:1624
 #: src/ui/menu_startup_render_modern_m12.c:2922
 msgid "CHAOS STRIKES BACK"
 msgstr "CHAOS STRIKES BACK"
 
-#: src/ui/menu_startup_m12.c:861 src/ui/menu_startup_m12.c:900
+#: src/ui/menu_startup_m12.c:849 src/ui/menu_startup_m12.c:888
 #: src/ui/menu_startup_render_modern_m12.c:1626
 msgid "DUNGEON MASTER II"
 msgstr "DUNGEON MASTER II"
 
-#: src/ui/menu_startup_m12.c:862
+#: src/ui/menu_startup_m12.c:850
 msgid "DUNGEON MASTER NEXUS"
 msgstr "DUNGEON MASTER NEXUS"
 
-#: src/ui/menu_startup_m12.c:864
+#: src/ui/menu_startup_m12.c:852
 msgid "THERON'S QUEST"
 msgstr "THERON'S QUEST"
 
-#: src/ui/menu_startup_m12.c:865
+#: src/ui/menu_startup_m12.c:853
 msgid "CSB UTILITY DISK (FM TOWNS)"
 msgstr "CSB-VERKTYGSDISK (FM TOWNS)"
 
-#: src/ui/menu_startup_m12.c:866
+#: src/ui/menu_startup_m12.c:854
 msgid "CSB UTILITY DISK — HINT ORACLE"
 msgstr "CSB-VERKTYGSDISK — LEDTRÅDSORAKEL"
 
-#: src/ui/menu_startup_m12.c:867 src/ui/menu_startup_m12.c:12844
-#: src/ui/menu_startup_m12.c:12847 src/ui/menu_startup_render_modern_m12.c:1996
+#: src/ui/menu_startup_m12.c:855 src/ui/menu_startup_m12.c:12832
+#: src/ui/menu_startup_m12.c:12835 src/ui/menu_startup_render_modern_m12.c:1996
 #: src/ui/menu_startup_render_modern_m12.c:2297
 msgid "MUSEUM OF LORE"
 msgstr "SPELENS HISTORIA"
 
-#: src/ui/menu_startup_m12.c:868 src/ui/menu_startup_m12.c:9609
-#: src/ui/menu_startup_m12.c:11499 src/ui/menu_startup_m12.c:12879
-#: src/ui/menu_startup_m12.c:12882 src/ui/menu_startup_m12.c:13029
+#: src/ui/menu_startup_m12.c:856 src/ui/menu_startup_m12.c:9597
+#: src/ui/menu_startup_m12.c:11487 src/ui/menu_startup_m12.c:12867
+#: src/ui/menu_startup_m12.c:12870 src/ui/menu_startup_m12.c:13017
 msgid "SETTINGS"
 msgstr "INSTÄLLNINGAR"
 
-#: src/ui/menu_startup_m12.c:881
+#: src/ui/menu_startup_m12.c:869
 msgid "THE ORIGINAL DUNGEON CRAWL"
 msgstr "DEN URSPRUNGLIGA DUNGEON CRAWLEN"
 
-#: src/ui/menu_startup_m12.c:883
+#: src/ui/menu_startup_m12.c:871
 msgid "1987 FTL GAMES"
 msgstr "1987 FTL GAMES"
 
-#: src/ui/menu_startup_m12.c:883
+#: src/ui/menu_startup_m12.c:871
 msgid "CHAMPIONS ENTER THE DUNGEON"
 msgstr "KÄMPARNA TRÄDER IN I FÄNGELSEHÅLAN"
 
-#: src/ui/menu_startup_m12.c:883
+#: src/ui/menu_startup_m12.c:871
 msgid "FOUR PORTRAITS BECOME A PARTY"
 msgstr "FYRA PORTRÄTT BLIR EN GRUPP"
 
-#: src/ui/menu_startup_m12.c:883
+#: src/ui/menu_startup_m12.c:871
 msgid "REAL TIME PRESSURE DEFINES THE LEGEND"
 msgstr "REALTIDSPRESS FORMAR LEGENDEN"
 
-#: src/ui/menu_startup_m12.c:883
+#: src/ui/menu_startup_m12.c:871
 msgid "THE FIRESTAFF IS THE CENTRAL RELIC"
 msgstr "FIRESTAFF ÄR DEN CENTRALA RELIKEN"
 
-#: src/ui/menu_startup_m12.c:884
+#: src/ui/menu_startup_m12.c:872
 msgid "KEY LORE THREADS"
 msgstr "CENTRALA HANDLINGSTRÅDAR"
 
-#: src/ui/menu_startup_m12.c:884
+#: src/ui/menu_startup_m12.c:872
 msgid "LORD CHAOS SHATTERS ORDER"
 msgstr "LORD CHAOS KROSSAR ORDNINGEN"
 
-#: src/ui/menu_startup_m12.c:884
+#: src/ui/menu_startup_m12.c:872
 msgid "RA RETURNS AS MASTER OF BALANCE"
 msgstr "RA ÅTERVÄNDER SOM BALANSENS MÄSTARE"
 
-#: src/ui/menu_startup_m12.c:884
+#: src/ui/menu_startup_m12.c:872
 msgid "THE DUNGEON IS BOTH TEST AND PRISON"
 msgstr "FÄNGELSEHÅLAN ÄR BÅDE PRÖVNING OCH FÄNGELSE"
 
-#: src/ui/menu_startup_m12.c:884
+#: src/ui/menu_startup_m12.c:872
 msgid "THE GREY LORD IS DIVIDED"
 msgstr "DEN GRÅ HERREN ÄR KLUVEN"
 
-#: src/ui/menu_startup_m12.c:885
+#: src/ui/menu_startup_m12.c:873
 msgid "FIRESTAFF RECORDS EVIDENCE NOT GUESSWORK"
 msgstr "FIRESTAFF DOKUMENTERAR BEVIS, INTE GISSNINGAR"
 
-#: src/ui/menu_startup_m12.c:885
+#: src/ui/menu_startup_m12.c:873
 msgid "GRAPHICS DAT AND DUNGEON DAT ARE VERIFIED"
 msgstr "GRAPHICS.DAT OCH DUNGEON.DAT ÄR VERIFIERADE"
 
-#: src/ui/menu_startup_m12.c:885
+#: src/ui/menu_startup_m12.c:873
 msgid "HASHED ORIGINAL DATA STAYS USER SUPPLIED"
 msgstr "HASHAD ORIGINALDATA TILLHANDAHÅLLS ALLTID AV ANVÄNDAREN"
 
-#: src/ui/menu_startup_m12.c:885
+#: src/ui/menu_startup_m12.c:873
 msgid "PC AND ATARI ST LINEAGE MATTERS"
 msgstr "PC- OCH ATARI ST-ARVET SPELAR ROLL"
 
-#: src/ui/menu_startup_m12.c:885
+#: src/ui/menu_startup_m12.c:873
 msgid "PRESERVATION NOTES"
 msgstr "BEVARANDEANTECKNINGAR"
 
-#: src/ui/menu_startup_m12.c:891
+#: src/ui/menu_startup_m12.c:879
 msgid "THE CHAMPIONS RETURN"
 msgstr "KÄMPARNA ÅTERVÄNDER"
 
-#: src/ui/menu_startup_m12.c:893
+#: src/ui/menu_startup_m12.c:881
 msgid "CSB REWARDS MAP MEMORY AND NERVE"
 msgstr "CSB BELÖNAR KARTMINNE OCH MOD"
 
-#: src/ui/menu_startup_m12.c:893
+#: src/ui/menu_startup_m12.c:881
 msgid "DUNGEON MASTER SYSTEMS BECOME DENSER"
 msgstr "DUNGEON MASTERS SYSTEM BLIR TÄTARE"
 
-#: src/ui/menu_startup_m12.c:893
+#: src/ui/menu_startup_m12.c:881
 msgid "EXPANSION AND SEQUEL DESIGN"
 msgstr "EXPANSIONS- OCH UPPFÖLJARDESIGN"
 
-#: src/ui/menu_startup_m12.c:893
+#: src/ui/menu_startup_m12.c:881
 msgid "FOUR PATHS TEST MASTERY"
 msgstr "FYRA VÄGAR PRÖVAR MÄSTERSKAP"
 
-#: src/ui/menu_startup_m12.c:893
+#: src/ui/menu_startup_m12.c:881
 msgid "THE CORBUM QUEST REPLACES SIMPLE DESCENT"
 msgstr "JAKTEN PÅ CORBUM ERSÄTTER DEN ENKLA NEDSTIGNINGEN"
 
-#: src/ui/menu_startup_m12.c:894
+#: src/ui/menu_startup_m12.c:882
 msgid "CHAOS STILL CASTS A LONG SHADOW"
 msgstr "CHAOS KASTAR FORTFARANDE EN LÅNG SKUGGA"
 
-#: src/ui/menu_startup_m12.c:894 src/ui/menu_startup_m12.c:904
+#: src/ui/menu_startup_m12.c:882 src/ui/menu_startup_m12.c:892
 msgid "LORE SHAPE"
 msgstr "HANDLINGENS FORM"
 
-#: src/ui/menu_startup_m12.c:894
+#: src/ui/menu_startup_m12.c:882
 msgid "RETURNING CHAMPIONS FACE A HARDER MAZE"
 msgstr "ÅTERVÄNDANDE KÄMPAR MÖTER EN SVÅRARE LABYRINT"
 
-#: src/ui/menu_startup_m12.c:894
+#: src/ui/menu_startup_m12.c:882
 msgid "THE PLAYER HUNTS CORBUM MATERIAL"
 msgstr "SPELAREN JAGAR CORBUM-MATERIAL"
 
-#: src/ui/menu_startup_m12.c:894
+#: src/ui/menu_startup_m12.c:882
 msgid "THE WORLD FEELS OLDER AND LESS SAFE"
 msgstr "VÄRLDEN KÄNNS ÄLDRE OCH MINDRE TRYGG"
 
-#: src/ui/menu_startup_m12.c:895 src/ui/menu_startup_m12.c:905
+#: src/ui/menu_startup_m12.c:883 src/ui/menu_startup_m12.c:893
 msgid "ARCHIVE STATUS"
 msgstr "ARKIVSTATUS"
 
-#: src/ui/menu_startup_m12.c:895
+#: src/ui/menu_startup_m12.c:883
 msgid "CSBGRAPH DAT AND CSB DAT ARE TRACKED"
 msgstr "CSBGRAPH.DAT OCH CSB.DAT SPÅRAS"
 
-#: src/ui/menu_startup_m12.c:895
+#: src/ui/menu_startup_m12.c:883
 msgid "LAUNCHER SHOWS READY ONLY WHEN MATCHED"
 msgstr "LAUNCHERN VISAR REDO ENDAST VID MATCHNING"
 
-#: src/ui/menu_startup_m12.c:895
+#: src/ui/menu_startup_m12.c:883
 msgid "MUSEUM CONTENT STAYS STATIC AND BOUNDED"
 msgstr "MUSEIINNEHÅLLET FÖRBLIR STATISKT OCH AVGRÄNSAT"
 
-#: src/ui/menu_startup_m12.c:895
+#: src/ui/menu_startup_m12.c:883
 msgid "VERSION SLOTS USE HASH EVIDENCE"
 msgstr "VERSIONSPLATSER ANVÄNDER HASH-BEVIS"
 
-#: src/ui/menu_startup_m12.c:901
+#: src/ui/menu_startup_m12.c:889
 msgid "THE LEGEND OUTSIDE THE FIRST DUNGEON"
 msgstr "LEGENDEN BORTOM DEN FÖRSTA FÄNGELSEHÅLAN"
 
-#: src/ui/menu_startup_m12.c:903
+#: src/ui/menu_startup_m12.c:891
 msgid "DM2 KEEPS THE PARTY SURVIVAL CORE"
 msgstr "DM2 BEHÅLLER KÄRNAN AV GRUPPÖVERLEVNAD"
 
-#: src/ui/menu_startup_m12.c:903
+#: src/ui/menu_startup_m12.c:891
 msgid "MINIONS AND WEATHER CHANGE THE RHYTHM"
 msgstr "HANDLANGARE OCH VÄDER FÖRÄNDRAR RYTMEN"
 
-#: src/ui/menu_startup_m12.c:903
+#: src/ui/menu_startup_m12.c:891
 msgid "OUTDOOR AND SHOP SPACES EXPAND THE FORM"
 msgstr "UTOMHUSMILJÖER OCH BUTIKER UTVIDGAR FORMEN"
 
-#: src/ui/menu_startup_m12.c:903
+#: src/ui/menu_startup_m12.c:891
 msgid "THE SERIES MOVES BEYOND THE ORIGINAL MAZE"
 msgstr "SERIEN GÅR BORTOM DEN URSPRUNGLIGA LABYRINTEN"
 
-#: src/ui/menu_startup_m12.c:903
+#: src/ui/menu_startup_m12.c:891
 msgid "THE SKULLKEEP ERA"
 msgstr "SKULLKEEP-ERAN"
 
-#: src/ui/menu_startup_m12.c:904
+#: src/ui/menu_startup_m12.c:892
 msgid "TECHNOLOGY AND MAGIC SHARE THE STAGE"
 msgstr "TEKNIK OCH MAGI DELAR SCENEN"
 
-#: src/ui/menu_startup_m12.c:904
+#: src/ui/menu_startup_m12.c:892
 msgid "THE PLAYER ASSEMBLES AND SURVIVES"
 msgstr "SPELAREN SAMLAR SIN GRUPP OCH ÖVERLEVER"
 
-#: src/ui/menu_startup_m12.c:904
+#: src/ui/menu_startup_m12.c:892
 msgid "THE TONE IS STRANGER AND MORE MECHANICAL"
 msgstr "TONEN ÄR FRÄMMANDE OCH MER MEKANISK"
 
-#: src/ui/menu_startup_m12.c:904
+#: src/ui/menu_startup_m12.c:892
 msgid "THE WORLD IS BROADER THAN MOUNT ANAIAS"
 msgstr "VÄRLDEN ÄR STÖRRE ÄN MOUNT ANAIAS"
 
-#: src/ui/menu_startup_m12.c:905
+#: src/ui/menu_startup_m12.c:893
 msgid "BINARY ASSETS REMAIN OUTSIDE THIS PASS"
 msgstr "BINÄRA TILLGÅNGAR OMFATTAS INTE AV DENNA OMGÅNG"
 
-#: src/ui/menu_startup_m12.c:905
+#: src/ui/menu_startup_m12.c:893
 msgid "CONTENT HERE IS A GUIDE NOT A DATA DUMP"
 msgstr "INNEHÅLLET HÄR ÄR EN GUIDE, INTE EN DATADUMP"
 
-#: src/ui/menu_startup_m12.c:905
+#: src/ui/menu_startup_m12.c:893
 msgid "DM2GRAPHICS DAT AND DM2DUNGEON DAT ARE TRACKED"
 msgstr "DM2GRAPHICS.DAT OCH DM2DUNGEON.DAT SPÅRAS"
 
-#: src/ui/menu_startup_m12.c:905
+#: src/ui/menu_startup_m12.c:893
 msgid "SUPPORTED VERSIONS CAN GROW OVER TIME"
 msgstr "ANTALET STÖDDA VERSIONER KAN VÄXA MED TIDEN"
 
-#: src/ui/menu_startup_m12.c:910
+#: src/ui/menu_startup_m12.c:898
 msgid "FIRESTAFF PROJECT"
 msgstr "FIRESTAFF-PROJEKTET"
 
-#: src/ui/menu_startup_m12.c:911
+#: src/ui/menu_startup_m12.c:899
 msgid "ABOUT AND CREDITS"
 msgstr "OM OCH MEDVERKANDE"
 
-#: src/ui/menu_startup_m12.c:913
+#: src/ui/menu_startup_m12.c:901
 msgid "DETERMINISTIC MODULAR MUSEUM GRADE"
 msgstr "DETERMINISTISK, MODULÄR, MUSEIKVALITET"
 
-#: src/ui/menu_startup_m12.c:913
+#: src/ui/menu_startup_m12.c:901
 msgid "OPEN DUNGEON MASTER ENGINE"
 msgstr "ÖPPEN DUNGEON MASTER-MOTOR"
 
-#: src/ui/menu_startup_m12.c:913
+#: src/ui/menu_startup_m12.c:901
 msgid "ORIGINAL DATA IS VERIFIED NOT BUNDLED"
 msgstr "ORIGINALDATA VERIFIERAS, MEDFÖLJER INTE"
 
-#: src/ui/menu_startup_m12.c:913
+#: src/ui/menu_startup_m12.c:901
 msgid "PROJECT PURPOSE"
 msgstr "PROJEKTETS SYFTE"
 
-#: src/ui/menu_startup_m12.c:913
+#: src/ui/menu_startup_m12.c:901
 msgid "V1 PRESERVES BASELINE BEHAVIOUR"
 msgstr "V1 BEVARAR URSPRUNGLIGT BETEENDE"
 
-#: src/ui/menu_startup_m12.c:914
+#: src/ui/menu_startup_m12.c:902
 msgid "CHRISTOPHE FONTANEL DOCUMENTED VITAL HISTORY"
 msgstr "CHRISTOPHE FONTANEL DOKUMENTERADE VIKTIG HISTORIA"
 
-#: src/ui/menu_startup_m12.c:914 src/ui/menu_startup_m12.c:12861
-#: src/ui/menu_startup_m12.c:12864
+#: src/ui/menu_startup_m12.c:902 src/ui/menu_startup_m12.c:12849
+#: src/ui/menu_startup_m12.c:12852
 msgid "CREDITS"
 msgstr "MEDVERKANDE"
 
-#: src/ui/menu_startup_m12.c:914
+#: src/ui/menu_startup_m12.c:902
 msgid "DANIEL NYLANDER 2026 GITHUB.COM/YEAGER/FIRESTAFF"
 msgstr "DANIEL NYLANDER 2026 GITHUB.COM/YEAGER/FIRESTAFF"
 
-#: src/ui/menu_startup_m12.c:914
+#: src/ui/menu_startup_m12.c:902
 msgid "FTL GAMES AND SOFTWARE HEAVEN CREATED THE ORIGINALS"
 msgstr "FTL GAMES OCH SOFTWARE HEAVEN SKAPADE ORIGINALEN"
 
-#: src/ui/menu_startup_m12.c:914
+#: src/ui/menu_startup_m12.c:902
 msgid "REDMCSB SKPROJECT SDL3 ZLIB DMWEB"
 msgstr "REDMCSB SKPROJECT SDL3 ZLIB DMWEB"
 
-#: src/ui/menu_startup_m12.c:915
+#: src/ui/menu_startup_m12.c:903
 msgid "NO CLAIM OF OFFICIAL AFFILIATION"
 msgstr "INGET ANSPRÅK PÅ OFFICIELL ANKNYTNING"
 
-#: src/ui/menu_startup_m12.c:915
+#: src/ui/menu_startup_m12.c:903
 msgid "PROJECT BOUNDARIES"
 msgstr "PROJEKTETS GRÄNSER"
 
-#: src/ui/menu_startup_m12.c:915
+#: src/ui/menu_startup_m12.c:903
 msgid "REGRESSION PROBES GUARD MENU STABILITY"
 msgstr "REGRESSIONSTESTER SKYDDAR MENYNS STABILITET"
 
-#: src/ui/menu_startup_m12.c:915
+#: src/ui/menu_startup_m12.c:903
 msgid "TRACKED TEXT STAYS ENGLISH IN THE REPO"
 msgstr "SPÅRAD TEXT FÖRBLIR ENGELSK I KODLAGRET"
 
-#: src/ui/menu_startup_m12.c:915
+#: src/ui/menu_startup_m12.c:903
 msgid "USER SUPPLIED RETAIL DATA IS REQUIRED"
 msgstr "ANVÄNDARENS EGEN BUTIKSDATA KRÄVS"
 
-#: src/ui/menu_startup_m12.c:920
+#: src/ui/menu_startup_m12.c:908
 msgid "TECHNICAL ARCHIVE"
 msgstr "TEKNISKT ARKIV"
 
-#: src/ui/menu_startup_m12.c:921
+#: src/ui/menu_startup_m12.c:909
 msgid "SOURCE EVIDENCE AND VERIFICATION"
 msgstr "KÄLLBEVIS OCH VERIFIERING"
 
-#: src/ui/menu_startup_m12.c:923
+#: src/ui/menu_startup_m12.c:911
 msgid "EVIDENCE MODEL"
 msgstr "BEVISMODELL"
 
-#: src/ui/menu_startup_m12.c:923
+#: src/ui/menu_startup_m12.c:911
 msgid "KNOWN FILES ARE MATCHED BY HASH"
 msgstr "KÄNDA FILER MATCHAS MED HASH"
 
-#: src/ui/menu_startup_m12.c:923
+#: src/ui/menu_startup_m12.c:911
 msgid "NO SILENT FALLBACK TO UNKNOWN ORIGINALS"
 msgstr "INGEN TYST RESERVLÖSNING TILL OKÄNDA ORIGINAL"
 
-#: src/ui/menu_startup_m12.c:923
+#: src/ui/menu_startup_m12.c:911
 msgid "RUNTIME PATHS REPORT MISSING DATA SAFELY"
 msgstr "KÖRTIDSVÄGAR RAPPORTERAR SAKNAD DATA SÄKERT"
 
-#: src/ui/menu_startup_m12.c:923
+#: src/ui/menu_startup_m12.c:911
 msgid "VERSION MATRICES STAY EXPLICIT"
 msgstr "VERSIONSMATRISER FÖRBLIR EXPLICITA"
 
-#: src/ui/menu_startup_m12.c:924
+#: src/ui/menu_startup_m12.c:912
 msgid "ESCAPE RETURNS BEFORE EXITING"
 msgstr "ESC ÅTERGÅR INNAN AVSLUT"
 
-#: src/ui/menu_startup_m12.c:924
+#: src/ui/menu_startup_m12.c:912
 msgid "KEYBOARD INPUT IS BOUNDED"
 msgstr "TANGENTBORDSINMATNING ÄR BEGRÄNSAD"
 
-#: src/ui/menu_startup_m12.c:924
+#: src/ui/menu_startup_m12.c:912
 msgid "MOUSE HITS ROUTE THROUGH SHARED STATE"
 msgstr "MUSKLICK ROUTAS GENOM DELAT TILLSTÅND"
 
-#: src/ui/menu_startup_m12.c:924
+#: src/ui/menu_startup_m12.c:912
 msgid "STARTUP MENU"
 msgstr "STARTMENY"
 
-#: src/ui/menu_startup_m12.c:924
+#: src/ui/menu_startup_m12.c:912
 msgid "UNKNOWN KEYS ARE NO OPS"
 msgstr "OKÄNDA TANGENTER GÖR INGET"
 
-#: src/ui/menu_startup_m12.c:925
+#: src/ui/menu_startup_m12.c:913
 msgid "ADD INTERVIEW AND TIMELINE SOURCES"
 msgstr "LÄGG TILL INTERVJU- OCH TIDSLINJEKÄLLOR"
 
-#: src/ui/menu_startup_m12.c:925
+#: src/ui/menu_startup_m12.c:913
 msgid "ADD MANUAL EXCERPT REFERENCES"
 msgstr "LÄGG TILL REFERENSER TILL MANUALUTDRAG"
 
-#: src/ui/menu_startup_m12.c:925
+#: src/ui/menu_startup_m12.c:913
 msgid "ADD SMALL CURATED SCREEN PANELS"
 msgstr "LÄGG TILL SMÅ KURATERADE SKÄRMPANELER"
 
-#: src/ui/menu_startup_m12.c:925
+#: src/ui/menu_startup_m12.c:913
 msgid "FUTURE MUSEUM WORK"
 msgstr "FRAMTIDA MUSEIARBETE"
 
-#: src/ui/menu_startup_m12.c:925
+#: src/ui/menu_startup_m12.c:913
 msgid "KEEP LARGE ASSETS OUT UNTIL LICENSED"
 msgstr "HÅLL STORA TILLGÅNGAR UTE TILLS DE ÄR LICENSIERADE"
 
-#: src/ui/menu_startup_m12.c:997
+#: src/ui/menu_startup_m12.c:985
 msgid "FULLSCREEN"
 msgstr "FULLSKÄRM"
 
-#: src/ui/menu_startup_m12.c:997
+#: src/ui/menu_startup_m12.c:985
 msgid "MAXIMIZED"
 msgstr "MAXIMERAT"
 
-#: src/ui/menu_startup_m12.c:997
+#: src/ui/menu_startup_m12.c:985
 msgid "WINDOWED"
 msgstr "FÖNSTER"
 
-#: src/ui/menu_startup_m12.c:1130
+#: src/ui/menu_startup_m12.c:1118
 msgid "FRONTEND PREVIEW"
 msgstr "FRONTEND-FÖRHANDSVISNING"
 
-#: src/ui/menu_startup_m12.c:1131
+#: src/ui/menu_startup_m12.c:1119
 msgid "SELECT A DESTINATION"
 msgstr "VÄLJ EN DESTINATION"
 
-#: src/ui/menu_startup_m12.c:1133
+#: src/ui/menu_startup_m12.c:1121
 msgid "STATUS"
 msgstr "STATUS"
 
-#: src/ui/menu_startup_m12.c:1134
+#: src/ui/menu_startup_m12.c:1122
 msgid "LAUNCHER DESTINATIONS"
 msgstr "LAUNCHER-DESTINATIONER"
 
-#: src/ui/menu_startup_m12.c:1135
+#: src/ui/menu_startup_m12.c:1123
 msgid "DATA DIR"
 msgstr "DATAMAPP"
 
-#: src/ui/menu_startup_m12.c:1136
+#: src/ui/menu_startup_m12.c:1124
 msgid "UP/DOWN MOVE   ENTER OPEN   ESC EXIT"
 msgstr "UPP/NER FLYTTA   ENTER ÖPPNA   ESC AVSLUTA"
 
-#: src/ui/menu_startup_m12.c:1137
+#: src/ui/menu_startup_m12.c:1125
 msgid "PERSISTED OPTIONS"
 msgstr "PERSISTERADE ALTERNATIV"
 
-#: src/ui/menu_startup_m12.c:1138 src/ui/menu_startup_m12.c:11861
-#: src/ui/menu_startup_m12.c:14084
+#: src/ui/menu_startup_m12.c:1126 src/ui/menu_startup_m12.c:11849
+#: src/ui/menu_startup_m12.c:14072
 msgid "LANGUAGE"
 msgstr "SPRÅK"
 
-#: src/ui/menu_startup_m12.c:1139
+#: src/ui/menu_startup_m12.c:1127
 msgid "GRAPHICS MODE"
 msgstr "GRAFIKLÄGE"
 
-#: src/ui/menu_startup_m12.c:1140
+#: src/ui/menu_startup_m12.c:1128
 msgid "RENDERER BACKEND"
 msgstr "RENDERINGS-BACKEND"
 
-#: src/ui/menu_startup_m12.c:1141
+#: src/ui/menu_startup_m12.c:1129
 msgid "RENDERER BACKEND UNAVAILABLE"
 msgstr "RENDERINGS-BACKEND OTILLGÄNGLIG"
 
-#: src/ui/menu_startup_m12.c:1142
+#: src/ui/menu_startup_m12.c:1130
 msgid "WINDOW MODE"
 msgstr "FÖNSTERLÄGE"
 
-#: src/ui/menu_startup_m12.c:1143
+#: src/ui/menu_startup_m12.c:1131
 msgid "CHANGES SAVE IMMEDIATELY TO CONFIG"
 msgstr "ÄNDRINGAR SPARAS DIREKT TILL KONFIG"
 
-#: src/ui/menu_startup_m12.c:1144 src/ui/menu_startup_m12.c:12194
-#: src/ui/menu_startup_m12.c:12237
+#: src/ui/menu_startup_m12.c:1132 src/ui/menu_startup_m12.c:12182
+#: src/ui/menu_startup_m12.c:12225
 msgid "LEFT/RIGHT CYCLE   ENTER ADVANCE   ESC BACK"
 msgstr "VÄNSTER/HÖGER CYKEL   ENTER AVANCERA   ESC TILLBAKA"
 
-#: src/ui/menu_startup_m12.c:1145
+#: src/ui/menu_startup_m12.c:1133
 msgid "ENTER OR ESC RETURNS TO MENU"
 msgstr "ENTER ELLER ESC ÅTERGÅR TILL MENYN"
 
-#: src/ui/menu_startup_m12.c:1146
+#: src/ui/menu_startup_m12.c:1134
 msgid "READY TO LAUNCH"
 msgstr "REDO ATT STARTA"
 
-#: src/ui/menu_startup_m12.c:1148
+#: src/ui/menu_startup_m12.c:1136
 msgid "VALIDATOR SCAFFOLD ONLY"
 msgstr "ENDAST VALIDATOR-MALL"
 
-#: src/ui/menu_startup_m12.c:1149
+#: src/ui/menu_startup_m12.c:1137
 msgid "ADD VERIFIED RETAIL HASHES"
 msgstr "LÄGG TILL VERIFIERADE DETALJHANDEL-HASHAR"
 
-#: src/ui/menu_startup_m12.c:1150
+#: src/ui/menu_startup_m12.c:1138
 msgid "GAME DATA NOT FOUND"
 msgstr "SPELDATA HITTADES INTE"
 
-#: src/ui/menu_startup_m12.c:1151
+#: src/ui/menu_startup_m12.c:1139
 msgid "CHECK FIRESTAFF DATA DIR"
 msgstr "KONTROLLERA FIRESTAFFS DATAMAPP"
 
-#: src/ui/menu_startup_m12.c:1152
+#: src/ui/menu_startup_m12.c:1140
 msgid "ORIGINAL FILES NOT FOUND"
 msgstr "ORIGINALFILER HITTADES INTE"
 
-#: src/ui/menu_startup_m12.c:1153
+#: src/ui/menu_startup_m12.c:1141
 msgid "COPY YOUR RETAIL GAME FILES INTO:"
 msgstr "KOPIERA DINA ORIGINALSPELFILER TILL:"
 
-#: src/ui/menu_startup_m12.c:1154
+#: src/ui/menu_startup_m12.c:1142
 msgid "ART SLOT READY"
 msgstr "KONSTSLOTS REDO"
 
-#: src/ui/menu_startup_m12.c:1155
+#: src/ui/menu_startup_m12.c:1143
 msgid "ART SLOT EMPTY"
 msgstr "KONSTSLOTS TOMT"
 
-#: src/ui/menu_startup_m12.c:1156
+#: src/ui/menu_startup_m12.c:1144
 msgid "DROP ART INTO SLOT"
 msgstr "SLÄPP KONST I SLOTSEN"
 
-#: src/ui/menu_startup_m12.c:1157
+#: src/ui/menu_startup_m12.c:1145
 msgid "CARD ART ACTIVE"
 msgstr "KORTKONST AKTIV"
 
-#: src/ui/menu_startup_m12.c:1158
+#: src/ui/menu_startup_m12.c:1146
 msgid "CARD ART SLOT"
 msgstr "KORTKONST-SLOTS"
 
-#: src/ui/menu_startup_m12.c:1159
+#: src/ui/menu_startup_m12.c:1147
 msgid "GAME DATA ARCHIVE NEEDS A TOOL"
 msgstr "SPELDATAARKIVET KRÄVER ETT VERKTYG"
 
-#: src/ui/menu_startup_m12.c:1160
+#: src/ui/menu_startup_m12.c:1148
 #, c-format
 msgid "ARCHIVE: %s  INSTALL: %s"
 msgstr "ARKIV: %s  INSTALLERA: %s"
 
-#: src/ui/menu_startup_m12.c:1161
+#: src/ui/menu_startup_m12.c:1149
 msgid "INSTALL IT, THEN RESCAN GAME DATA"
 msgstr "INSTALLERA DET OCH SKANNA OM SPELDATA"
 
-#: src/ui/menu_startup_m12.c:1162
+#: src/ui/menu_startup_m12.c:1150
 msgid "ARCHIVE SCANNING IS DISABLED"
 msgstr "ARKIVSKANNING ÄR AVSTÄNGD"
 
-#: src/ui/menu_startup_m12.c:1163
+#: src/ui/menu_startup_m12.c:1151
 #, c-format
 msgid "ARCHIVE: %s  OPTION: %s"
 msgstr "ARKIV: %s  ALTERNATIV: %s"
 
-#: src/ui/menu_startup_m12.c:1164
+#: src/ui/menu_startup_m12.c:1152
 msgid "RESTART WITH THE OPTION, THEN RESCAN GAME DATA"
 msgstr "STARTA OM MED ALTERNATIVET OCH SKANNA SEDAN OM SPELDATA"
 
-#: src/ui/menu_startup_m12.c:2112 src/ui/menu_startup_m12.c:10191
+#: src/ui/menu_startup_m12.c:2100 src/ui/menu_startup_m12.c:10179
 msgid "Dungeon Master"
 msgstr "Dungeon Master"
 
-#: src/ui/menu_startup_m12.c:2114 src/ui/menu_startup_m12.c:10191
+#: src/ui/menu_startup_m12.c:2102 src/ui/menu_startup_m12.c:10179
 msgid "Chaos Strikes Back"
 msgstr "Chaos Strikes Back"
 
-#: src/ui/menu_startup_m12.c:2117
+#: src/ui/menu_startup_m12.c:2105
 msgid "Dungeon Master II: The Legend of Skullkeep"
 msgstr "Dungeon Master II: The Legend of Skullkeep"
 
-#: src/ui/menu_startup_m12.c:2119
+#: src/ui/menu_startup_m12.c:2107
 msgid "Dungeon Master Nexus"
 msgstr "Dungeon Master Nexus"
 
-#: src/ui/menu_startup_m12.c:2121 src/ui/menu_startup_m12.c:10192
+#: src/ui/menu_startup_m12.c:2109 src/ui/menu_startup_m12.c:10180
 msgid "Theron's Quest"
 msgstr "Theron's Quest"
 
-#: src/ui/menu_startup_m12.c:2142 src/ui/menu_startup_m12.c:2923
-#: src/ui/menu_startup_m12.c:3032
+#: src/ui/menu_startup_m12.c:2130 src/ui/menu_startup_m12.c:2911
+#: src/ui/menu_startup_m12.c:3020
 msgid "STARTING"
 msgstr "STARTAR"
 
-#: src/ui/menu_startup_m12.c:2144
+#: src/ui/menu_startup_m12.c:2132
 msgid "CHECKING CACHED RESUME PATHS"
 msgstr "KONTROLLERAR SPARADE ÅTERUPPTAGNINGSSÖKVÄGAR"
 
-#: src/ui/menu_startup_m12.c:2146
+#: src/ui/menu_startup_m12.c:2134
 msgid "CHECKING DIRECT LAUNCH PATH"
 msgstr "KONTROLLERAR DIREKT STARTSÖKVÄG"
 
-#: src/ui/menu_startup_m12.c:2148
+#: src/ui/menu_startup_m12.c:2136
 msgid "CHECKING EXPLICIT FILE REQUEST"
 msgstr "KONTROLLERAR ANGIVEN FILBEGÄRAN"
 
-#: src/ui/menu_startup_m12.c:2150
+#: src/ui/menu_startup_m12.c:2138
 msgid "BUILDING SEARCH ROOTS"
 msgstr "BYGGER SÖKRÖTTER"
 
-#: src/ui/menu_startup_m12.c:2153 src/ui/menu_startup_m12.c:2155
-#: src/ui/menu_startup_m12.c:11023
+#: src/ui/menu_startup_m12.c:2141 src/ui/menu_startup_m12.c:2143
+#: src/ui/menu_startup_m12.c:11011
 msgid "CHECKING ORIGINAL FILE CANDIDATES"
 msgstr "KONTROLLERAR KANDIDATER FÖR ORIGINALFILER"
 
-#: src/ui/menu_startup_m12.c:2162
+#: src/ui/menu_startup_m12.c:2150
 msgid "MATCHING GAME VERSIONS"
 msgstr "MATCHAR SPELVERSIONER"
 
-#: src/ui/menu_startup_m12.c:2164
+#: src/ui/menu_startup_m12.c:2152
 msgid "MATCHING REQUIRED FILES"
 msgstr "MATCHAR NÖDVÄNDIGA FILER"
 
-#: src/ui/menu_startup_m12.c:2166 src/ui/menu_startup_m12.c:2171
-#: src/ui/menu_startup_m12.c:2548 src/ui/menu_startup_m12.c:2663
-#: src/ui/menu_startup_m12.c:2922 src/ui/menu_startup_m12.c:3031
-#: src/ui/menu_startup_m12.c:11021 src/ui/menu_startup_m12.c:11031
-#: src/ui/menu_startup_m12.c:12185 src/ui/menu_startup_m12.c:12231
-#: src/ui/menu_startup_m12.c:14949
+#: src/ui/menu_startup_m12.c:2154 src/ui/menu_startup_m12.c:2159
+#: src/ui/menu_startup_m12.c:2536 src/ui/menu_startup_m12.c:2651
+#: src/ui/menu_startup_m12.c:2910 src/ui/menu_startup_m12.c:3019
+#: src/ui/menu_startup_m12.c:11009 src/ui/menu_startup_m12.c:11019
+#: src/ui/menu_startup_m12.c:12173 src/ui/menu_startup_m12.c:12219
+#: src/ui/menu_startup_m12.c:14938
 msgid "SCANNING GAME DATA"
 msgstr "SÖKER EFTER SPELDATA"
 
-#: src/ui/menu_startup_m12.c:2168
+#: src/ui/menu_startup_m12.c:2156
 msgid "REFRESHING MEDIA METADATA"
 msgstr "UPPDATERAR MEDIEMETADATA"
 
-#: src/ui/menu_startup_m12.c:2173
+#: src/ui/menu_startup_m12.c:2161
 msgid "SCAN COMPLETE"
 msgstr "SKANNING KLAR"
 
-#: src/ui/menu_startup_m12.c:2175 src/ui/menu_startup_m12.c:2832
-#: src/ui/menu_startup_m12.c:3059 src/ui/menu_startup_m12.c:14902
+#: src/ui/menu_startup_m12.c:2163 src/ui/menu_startup_m12.c:2820
+#: src/ui/menu_startup_m12.c:3047 src/ui/menu_startup_m12.c:14891
 msgid "DATA SCAN CANCELLED"
 msgstr "DATASÖKNING AVBRUTEN"
 
-#: src/ui/menu_startup_m12.c:2215 src/ui/menu_startup_m12.c:3597
-#: src/ui/menu_startup_m12.c:6284 src/ui/menu_startup_m12.c:6524
+#: src/ui/menu_startup_m12.c:2203 src/ui/menu_startup_m12.c:3585
+#: src/ui/menu_startup_m12.c:6272 src/ui/menu_startup_m12.c:6512
 msgid "NOT SET"
 msgstr "INTE ANGIVEN"
 
-#: src/ui/menu_startup_m12.c:2331
+#: src/ui/menu_startup_m12.c:2319
 msgid "COPY GAME FILES TO Documents/Firestaff/data USING A FILE MANAGER"
 msgstr "KOPIERA SPELFILER TILL Documents/Firestaff/data MED EN FILHANTERARE"
 
-#: src/ui/menu_startup_m12.c:2333
+#: src/ui/menu_startup_m12.c:2321
 msgid "USE THE FILES APP TO COPY GAME FILES TO Firestaff/data IN THIS APP"
 msgstr "ANVÄND APPEN FILER FÖR ATT KOPIERA SPELFILER TILL Firestaff/data I DENNA APP"
 
-#: src/ui/menu_startup_m12.c:2335
+#: src/ui/menu_startup_m12.c:2323
 msgid "COPY ORIGINAL GAME FILES INTO THE DATA DIRECTORY"
 msgstr "KOPIERA ORIGINALSPELFILERNA TILL DATAKATALOGEN"
 
-#: src/ui/menu_startup_m12.c:2370
+#: src/ui/menu_startup_m12.c:2358
 msgid "NO GAME DATA FOUND"
 msgstr "INGEN SPELDATA HITTADES"
 
-#: src/ui/menu_startup_m12.c:2419 src/ui/menu_startup_m12.c:2753
+#: src/ui/menu_startup_m12.c:2407 src/ui/menu_startup_m12.c:2741
 #, c-format
 msgid "%d FOLDER REQUIRES ACCESS"
 msgstr "ÅTKOMST NEKADES TILL %d MAPP"
 
-#: src/ui/menu_startup_m12.c:2427 src/ui/menu_startup_m12.c:2760
+#: src/ui/menu_startup_m12.c:2415 src/ui/menu_startup_m12.c:2748
 msgid "ALLOW ACCESS IN SYSTEM SETTINGS, THEN RESCAN"
 msgstr "TILLÅT MAPPÅTKOMST I SYSTEMINSTÄLLNINGAR OCH SKANNA IGEN"
 
-#: src/ui/menu_startup_m12.c:2457 src/ui/menu_startup_m12.c:10941
-#: src/ui/menu_startup_m12.c:11090
+#: src/ui/menu_startup_m12.c:2445 src/ui/menu_startup_m12.c:10929
+#: src/ui/menu_startup_m12.c:11078
 msgid "TITLE START AVAILABLE"
 msgstr "TITELN KAN STARTAS"
 
-#: src/ui/menu_startup_m12.c:2504
+#: src/ui/menu_startup_m12.c:2492
 msgid "DATA DIRECTORY UPDATED"
 msgstr "DATAKATALOG UPPDATERAD"
 
-#: src/ui/menu_startup_m12.c:2505 src/ui/menu_startup_m12.c:3440
+#: src/ui/menu_startup_m12.c:2493 src/ui/menu_startup_m12.c:3428
 msgid "DATA DIRECTORY UNCHANGED"
 msgstr "DATAKATALOG OFÖRÄNDRAD"
 
-#: src/ui/menu_startup_m12.c:2662
+#: src/ui/menu_startup_m12.c:2650
 msgid "CANCELLING DATA SCAN"
 msgstr "AVBRYTER DATASÖKNING"
 
-#: src/ui/menu_startup_m12.c:2665
+#: src/ui/menu_startup_m12.c:2653
 msgid "WAITING FOR CURRENT FILE CHECK TO FINISH"
 msgstr "VÄNTAR PÅ ATT AKTUELL FILKONTROLL SKA SLUTFÖRAS"
 
-#: src/ui/menu_startup_m12.c:2833 src/ui/menu_startup_m12.c:3062
-#: src/ui/menu_startup_m12.c:11033 src/ui/menu_startup_m12.c:14905
+#: src/ui/menu_startup_m12.c:2821 src/ui/menu_startup_m12.c:3050
+#: src/ui/menu_startup_m12.c:11021 src/ui/menu_startup_m12.c:14894
 msgid "GAME AVAILABILITY WAS NOT UPDATED"
 msgstr "SPELTILLGÄNGLIGHETEN UPPDATERADES INTE"
 
-#: src/ui/menu_startup_m12.c:2874 src/ui/menu_startup_m12.c:3014
+#: src/ui/menu_startup_m12.c:2862 src/ui/menu_startup_m12.c:3002
 msgid "DATA DIRECTORY NOT FOUND"
 msgstr "DATAKATALOGEN HITTADES INTE"
 
-#: src/ui/menu_startup_m12.c:2875 src/ui/menu_startup_m12.c:3015
-#: src/ui/menu_startup_m12.c:3063 src/ui/menu_startup_m12.c:14906
+#: src/ui/menu_startup_m12.c:2863 src/ui/menu_startup_m12.c:3003
+#: src/ui/menu_startup_m12.c:3051 src/ui/menu_startup_m12.c:14895
 msgid "CHOOSE AN EXISTING FOLDER"
 msgstr "VÄLJ EN BEFINTLIG MAPP"
 
-#: src/ui/menu_startup_m12.c:3060 src/ui/menu_startup_m12.c:14903
+#: src/ui/menu_startup_m12.c:3048 src/ui/menu_startup_m12.c:14892
 msgid "DATA SCAN FAILED"
 msgstr "DATASÖKNINGEN MISSLYCKADES"
 
-#: src/ui/menu_startup_m12.c:3084
+#: src/ui/menu_startup_m12.c:3072
 msgid "SAVE MANIFEST EXPORTED"
 msgstr "SPARMANIFEST EXPORTERAT"
 
-#: src/ui/menu_startup_m12.c:3085
+#: src/ui/menu_startup_m12.c:3073
 msgid "SAVE FILES ARE NOT COPIED"
 msgstr "SPARFILER KOPIERAS INTE"
 
-#: src/ui/menu_startup_m12.c:3089
+#: src/ui/menu_startup_m12.c:3077
 msgid "EXPORT FAILED"
 msgstr "EXPORTEN MISSLYCKADES"
 
-#: src/ui/menu_startup_m12.c:3090
+#: src/ui/menu_startup_m12.c:3078
 msgid "CHECK YOUR SETTINGS FOLDER"
 msgstr "KONTROLLERA INSTÄLLNINGSMAPPEN"
 
-#: src/ui/menu_startup_m12.c:3204 src/ui/menu_startup_m12.c:3343
+#: src/ui/menu_startup_m12.c:3192 src/ui/menu_startup_m12.c:3331
 msgid "DM1 PC34 SAVE EXPORTED"
 msgstr "DM1 PC34-SPARFIL EXPORTERAD"
 
-#: src/ui/menu_startup_m12.c:3210 src/ui/menu_startup_m12.c:3350
+#: src/ui/menu_startup_m12.c:3198 src/ui/menu_startup_m12.c:3338
 msgid "PC34 EXPORT FAILED"
 msgstr "PC34-EXPORTEN MISSLYCKADES"
 
-#: src/ui/menu_startup_m12.c:3211
+#: src/ui/menu_startup_m12.c:3199
 msgid "CHECK QUICK RESUME SAVE"
 msgstr "KONTROLLERA SPARFILEN FÖR SNABB ÅTERUPPTAGNING"
 
-#: src/ui/menu_startup_m12.c:3238 src/ui/menu_startup_m12.c:14373
+#: src/ui/menu_startup_m12.c:3226 src/ui/menu_startup_m12.c:14362
 msgid "NO SAVES FOUND"
 msgstr "INGA SPARFILER HITTADES"
 
-#: src/ui/menu_startup_m12.c:3239
+#: src/ui/menu_startup_m12.c:3227
 msgid "SAVE A GAME FIRST"
 msgstr "SPARA ETT SPEL FÖRST"
 
-#: src/ui/menu_startup_m12.c:3351
+#: src/ui/menu_startup_m12.c:3339
 msgid "SELECT A VALID DM1 SAVE"
 msgstr "VÄLJ EN GILTIG DM1-SPARFIL"
 
-#: src/ui/menu_startup_m12.c:3378
+#: src/ui/menu_startup_m12.c:3366
 msgid "SAVE MANIFEST IMPORTED"
 msgstr "SPARMANIFEST IMPORTERAT"
 
-#: src/ui/menu_startup_m12.c:3379
+#: src/ui/menu_startup_m12.c:3367
 msgid "QUICK RESUME PATH UPDATED"
 msgstr "SÖKVÄG FÖR SNABB ÅTERUPPTAGNING UPPDATERAD"
 
-#: src/ui/menu_startup_m12.c:3384
+#: src/ui/menu_startup_m12.c:3372
 msgid "IMPORT FAILED"
 msgstr "IMPORTEN MISSLYCKADES"
 
-#: src/ui/menu_startup_m12.c:3385
+#: src/ui/menu_startup_m12.c:3373
 msgid "EXPORT A SAVE MANIFEST FIRST"
 msgstr "EXPORTERA ETT SPARMANIFEST FÖRST"
 
-#: src/ui/menu_startup_m12.c:3423
+#: src/ui/menu_startup_m12.c:3411
 msgid "CHOOSE GAME DATA FOLDER"
 msgstr "VÄLJ MAPP FÖR SPELDATA"
 
-#: src/ui/menu_startup_m12.c:3424
+#: src/ui/menu_startup_m12.c:3412
 msgid "THE LAUNCHER WILL RESCAN AFTER SELECTION"
 msgstr "STARTMENYN SÖKER IGEN EFTER VALET"
 
-#: src/ui/menu_startup_m12.c:3596 src/ui/menu_startup_m12.c:6458
+#: src/ui/menu_startup_m12.c:3584 src/ui/menu_startup_m12.c:6446
 msgid "CUSTOM MUSIC"
 msgstr "EGEN MUSIK"
 
-#: src/ui/menu_startup_m12.c:3601 src/ui/menu_startup_m12.c:3610
-#: src/ui/menu_startup_m12.c:14608 src/ui/menu_startup_m12.c:14613
+#: src/ui/menu_startup_m12.c:3589 src/ui/menu_startup_m12.c:3598
+#: src/ui/menu_startup_m12.c:14597 src/ui/menu_startup_m12.c:14602
 msgid "CUSTOM MUSIC FOLDER UNCHANGED"
 msgstr "MAPP FÖR EGEN MUSIK OFÖRÄNDRAD"
 
-#: src/ui/menu_startup_m12.c:3602 src/ui/menu_startup_m12.c:3639
-#: src/ui/menu_startup_m12.c:3697
+#: src/ui/menu_startup_m12.c:3590 src/ui/menu_startup_m12.c:3627
+#: src/ui/menu_startup_m12.c:3685
 msgid "NATIVE FILE DIALOG DISABLED"
 msgstr "SYSTEMETS FILDIALOG ÄR INAKTIVERAD"
 
-#: src/ui/menu_startup_m12.c:3611 src/ui/menu_startup_m12.c:3647
-#: src/ui/menu_startup_m12.c:3705
+#: src/ui/menu_startup_m12.c:3599 src/ui/menu_startup_m12.c:3635
+#: src/ui/menu_startup_m12.c:3693
 msgid "NOT ENOUGH MEMORY"
 msgstr "SLUT PÅ MINNE"
 
-#: src/ui/menu_startup_m12.c:3633
+#: src/ui/menu_startup_m12.c:3621
 msgid "CHOOSE UNICODE FONT"
 msgstr "VÄLJ UNICODE-TECKENSNITT"
 
-#: src/ui/menu_startup_m12.c:3634
+#: src/ui/menu_startup_m12.c:3622
 msgid "SELECT A BROAD TTF OR OTF FONT"
 msgstr "VÄLJ ETT TTF- ELLER OTF-TECKENSNITT MED BRETT TECKENSTÖD"
 
-#: src/ui/menu_startup_m12.c:3638 src/ui/menu_startup_m12.c:3646
-#: src/ui/menu_startup_m12.c:14645
+#: src/ui/menu_startup_m12.c:3626 src/ui/menu_startup_m12.c:3634
+#: src/ui/menu_startup_m12.c:14634
 msgid "UNICODE FONT UNCHANGED"
 msgstr "UNICODE-TECKENSNITT OFÖRÄNDRAT"
 
-#: src/ui/menu_startup_m12.c:3691
+#: src/ui/menu_startup_m12.c:3679
 msgid "CHOOSE V2.2 ARTPACK"
 msgstr "VÄLJ V2.2-GRAFIKPAKET"
 
-#: src/ui/menu_startup_m12.c:3692
+#: src/ui/menu_startup_m12.c:3680
 msgid "SELECT A .FSART FILE"
 msgstr "VÄLJ EN .FSART-FIL"
 
-#: src/ui/menu_startup_m12.c:3696 src/ui/menu_startup_m12.c:3704
-#: src/ui/menu_startup_m12.c:14686
+#: src/ui/menu_startup_m12.c:3684 src/ui/menu_startup_m12.c:3692
+#: src/ui/menu_startup_m12.c:14675
 msgid "V2.2 ARTPACK UNCHANGED"
 msgstr "V2.2-GRAFIKPAKET OFÖRÄNDRAT"
 
-#: src/ui/menu_startup_m12.c:6261
+#: src/ui/menu_startup_m12.c:6249
 msgid "NEEDS LOGIN"
 msgstr "KRÄVER INLOGGNING"
 
-#: src/ui/menu_startup_m12.c:6263 src/ui/menu_startup_m12.c:12186
-#: src/ui/menu_startup_m12.c:12232
+#: src/ui/menu_startup_m12.c:6251 src/ui/menu_startup_m12.c:12174
+#: src/ui/menu_startup_m12.c:12220
 msgid "READY"
 msgstr "REDO"
 
-#: src/ui/menu_startup_m12.c:6265
+#: src/ui/menu_startup_m12.c:6253
 msgid "BACKEND PENDING"
 msgstr "BAKÄNDE VÄNTAR"
 
-#: src/ui/menu_startup_m12.c:6290
+#: src/ui/menu_startup_m12.c:6278
 msgid "SET"
 msgstr "ANGE"
 
-#: src/ui/menu_startup_m12.c:6307 src/ui/menu_startup_m12.c:6520
+#: src/ui/menu_startup_m12.c:6295 src/ui/menu_startup_m12.c:6508
 msgid "EDITING"
 msgstr "REDIGERAR"
 
-#: src/ui/menu_startup_m12.c:6412
+#: src/ui/menu_startup_m12.c:6400
 msgid "SCALE"
 msgstr "SKALA"
 
-#: src/ui/menu_startup_m12.c:6413 src/ui/menu_startup_m12.c:14132
+#: src/ui/menu_startup_m12.c:6401 src/ui/menu_startup_m12.c:14120
 msgid "ASPECT RATIO"
 msgstr "BILDFÖRHÅLLANDE"
 
-#: src/ui/menu_startup_m12.c:6414
+#: src/ui/menu_startup_m12.c:6402
 msgid "PIXEL SNAP"
 msgstr "PIXELSNÄPP"
 
-#: src/ui/menu_startup_m12.c:6415
+#: src/ui/menu_startup_m12.c:6403
 msgid "FILTER"
 msgstr "FILTER"
 
-#: src/ui/menu_startup_m12.c:6416
+#: src/ui/menu_startup_m12.c:6404
 msgid "VSYNC"
 msgstr "VSYNC"
 
-#: src/ui/menu_startup_m12.c:6417
+#: src/ui/menu_startup_m12.c:6405
 msgid "FPS OVERLAY"
 msgstr "FPS-VISNING"
 
-#: src/ui/menu_startup_m12.c:6418
+#: src/ui/menu_startup_m12.c:6406
 msgid "VIEWPORT STYLE"
 msgstr "VYPORTSSTIL"
 
-#: src/ui/menu_startup_m12.c:6419
+#: src/ui/menu_startup_m12.c:6407
 msgid "INPUT MODE"
 msgstr "INMATNINGSLÄGE"
 
-#: src/ui/menu_startup_m12.c:6421
+#: src/ui/menu_startup_m12.c:6409
 msgid "TOUCH CONTROLS"
 msgstr "PEKKONTROLLER"
 
-#: src/ui/menu_startup_m12.c:6422
+#: src/ui/menu_startup_m12.c:6410
 msgid "MOVEMENT MODE"
 msgstr "RÖRELSELÄGE"
 
-#: src/ui/menu_startup_m12.c:6423
+#: src/ui/menu_startup_m12.c:6411
 msgid "SMOOTH TURN PAN"
 msgstr "MJUK VY VID SVÄNG"
 
-#: src/ui/menu_startup_m12.c:6424
+#: src/ui/menu_startup_m12.c:6412
 msgid "DATA DIRECTORY"
 msgstr "DATAKATALOG"
 
-#: src/ui/menu_startup_m12.c:6425
+#: src/ui/menu_startup_m12.c:6413
 msgid "ORIGINAL DATA"
 msgstr "ORIGINALDATA"
 
-#: src/ui/menu_startup_m12.c:6426
+#: src/ui/menu_startup_m12.c:6414
 msgid "DEBUG OVERLAY"
 msgstr "FELSÖKNINGSVISNING"
 
-#: src/ui/menu_startup_m12.c:6427
+#: src/ui/menu_startup_m12.c:6415
 msgid "DEVELOPER GATES"
 msgstr "UTVECKLARSPÄRRAR"
 
-#: src/ui/menu_startup_m12.c:6428
+#: src/ui/menu_startup_m12.c:6416
 msgid "MASTER VOLUME"
 msgstr "HUVUDVOLYM"
 
-#: src/ui/menu_startup_m12.c:6429
+#: src/ui/menu_startup_m12.c:6417
 msgid "MUSIC VOLUME"
 msgstr "MUSIKVOLYM"
 
-#: src/ui/menu_startup_m12.c:6430
+#: src/ui/menu_startup_m12.c:6418
 msgid "SFX VOLUME"
 msgstr "LJUDEFFEKTSVOLYM"
 
-#: src/ui/menu_startup_m12.c:6431
+#: src/ui/menu_startup_m12.c:6419
 msgid "MUTE AUDIO"
 msgstr "STÄNG AV LJUD"
 
-#: src/ui/menu_startup_m12.c:6432
+#: src/ui/menu_startup_m12.c:6420
 msgid "AUDIO DEVICE"
 msgstr "LJUDENHET"
 
-#: src/ui/menu_startup_m12.c:6433
+#: src/ui/menu_startup_m12.c:6421
 msgid "BRIGHTNESS"
 msgstr "LJUSSTYRKA"
 
-#: src/ui/menu_startup_m12.c:6434
+#: src/ui/menu_startup_m12.c:6422
 msgid "FONT SCALE"
 msgstr "TECKENSNITTSSTORLEK"
 
-#: src/ui/menu_startup_m12.c:6435
+#: src/ui/menu_startup_m12.c:6423
 msgid "UNICODE FONT"
 msgstr "UNICODE-TECKENSNITT"
 
-#: src/ui/menu_startup_m12.c:6436
+#: src/ui/menu_startup_m12.c:6424
 msgid "HIGH CONTRAST"
 msgstr "HÖG KONTRAST"
 
-#: src/ui/menu_startup_m12.c:6437
+#: src/ui/menu_startup_m12.c:6425
 msgid "COLORBLIND"
 msgstr "FÄRGBLINDHET"
 
-#: src/ui/menu_startup_m12.c:6438
+#: src/ui/menu_startup_m12.c:6426
 msgid "AUTO PAUSE"
 msgstr "AUTOMATISK PAUS"
 
-#: src/ui/menu_startup_m12.c:6439
+#: src/ui/menu_startup_m12.c:6427
 msgid "THEME"
 msgstr "TEMA"
 
-#: src/ui/menu_startup_m12.c:6440
+#: src/ui/menu_startup_m12.c:6428
 msgid "BACKGROUND"
 msgstr "BAKGRUND"
 
-#: src/ui/menu_startup_m12.c:6441
+#: src/ui/menu_startup_m12.c:6429
 msgid "QUICK RESUME"
 msgstr "SNABB ÅTERUPPTAGNING"
 
-#: src/ui/menu_startup_m12.c:6442
+#: src/ui/menu_startup_m12.c:6430
 msgid "V2.2 ARTPACK"
 msgstr "V2.2-GRAFIKPAKET"
 
-#: src/ui/menu_startup_m12.c:6443
+#: src/ui/menu_startup_m12.c:6431
 msgid "RETROACHIEVEMENTS"
 msgstr "RETROACHIEVEMENTS"
 
-#: src/ui/menu_startup_m12.c:6444
+#: src/ui/menu_startup_m12.c:6432
 msgid "RETROACHIEVEMENTS HARDCORE"
 msgstr "RETROACHIEVEMENTS HARDCORE"
 
-#: src/ui/menu_startup_m12.c:6445
+#: src/ui/menu_startup_m12.c:6433
 msgid "RETROACHIEVEMENTS USER"
 msgstr "RETROACHIEVEMENTS-ANVÄNDARE"
 
-#: src/ui/menu_startup_m12.c:6446
+#: src/ui/menu_startup_m12.c:6434
 msgid "RETROACHIEVEMENTS API TOKEN"
 msgstr "RETROACHIEVEMENTS API-TOKEN"
 
-#: src/ui/menu_startup_m12.c:6447
+#: src/ui/menu_startup_m12.c:6435
 msgid "RETROACHIEVEMENTS SERVER"
 msgstr "RETROACHIEVEMENTS-SERVER"
 
-#: src/ui/menu_startup_m12.c:6448 src/ui/menu_startup_m12.c:14328
+#: src/ui/menu_startup_m12.c:6436 src/ui/menu_startup_m12.c:14317
 msgid "SAVE BROWSER"
 msgstr "SPARFILSLÄSARE"
 
-#: src/ui/menu_startup_m12.c:6449
+#: src/ui/menu_startup_m12.c:6437
 msgid "SESSION TIMER"
 msgstr "SESSIONSTIMER"
 
-#: src/ui/menu_startup_m12.c:6450
+#: src/ui/menu_startup_m12.c:6438
 msgid "MINIMAP"
 msgstr "MINIKARTA"
 
-#: src/ui/menu_startup_m12.c:6451
+#: src/ui/menu_startup_m12.c:6439
 msgid "AUTOMAP"
 msgstr "AUTOMATISK KARTA"
 
-#: src/ui/menu_startup_m12.c:6452
+#: src/ui/menu_startup_m12.c:6440
 msgid "COMBAT LOG"
 msgstr "STRIDSLOGG"
 
-#: src/ui/menu_startup_m12.c:6453
+#: src/ui/menu_startup_m12.c:6441
 msgid "SOUNDTRACK"
 msgstr "MUSIKSPÅR"
 
-#: src/ui/menu_startup_m12.c:6454
+#: src/ui/menu_startup_m12.c:6442
 msgid "AMBIENT SOUND"
 msgstr "BAKGRUNDSLJUD"
 
-#: src/ui/menu_startup_m12.c:6455
+#: src/ui/menu_startup_m12.c:6443
 msgid "AMBIENT VOLUME"
 msgstr "BAKGRUNDSLJUDSVOLYM"
 
-#: src/ui/menu_startup_m12.c:6456
+#: src/ui/menu_startup_m12.c:6444
 msgid "UI SCALE"
 msgstr "GRÄNSSNITTSSTORLEK"
 
-#: src/ui/menu_startup_m12.c:6457
+#: src/ui/menu_startup_m12.c:6445
 msgid "UI FONT"
 msgstr "GRÄNSSNITTSTECKENSNITT"
 
-#: src/ui/menu_startup_m12.c:6459
+#: src/ui/menu_startup_m12.c:6447
 msgid "CUSTOM DUNGEONS"
 msgstr "EGNA FÄNGELSEHÅLOR"
 
-#: src/ui/menu_startup_m12.c:6460
+#: src/ui/menu_startup_m12.c:6448
 msgid "SCREENSHOTS"
 msgstr "SKÄRMBILDER"
 
-#: src/ui/menu_startup_m12.c:6461
+#: src/ui/menu_startup_m12.c:6449
 msgid "ARTPACK"
 msgstr "GRAFIKPAKET"
 
-#: src/ui/menu_startup_m12.c:6462
+#: src/ui/menu_startup_m12.c:6450
 msgid "STREAMER MODE"
 msgstr "STRÖMNINGSLÄGE"
 
-#: src/ui/menu_startup_m12.c:6466
+#: src/ui/menu_startup_m12.c:6454
 msgid "EXPORT DM1 PC34 SAVE"
 msgstr "EXPORTERA DM1 PC34-SPARFIL"
 
-#: src/ui/menu_startup_m12.c:6467
+#: src/ui/menu_startup_m12.c:6455
 msgid "EXPORT SAVE MANIFEST"
 msgstr "EXPORTERA SPARMANIFEST"
 
-#: src/ui/menu_startup_m12.c:6468
+#: src/ui/menu_startup_m12.c:6456
 msgid "IMPORT SAVE MANIFEST"
 msgstr "IMPORTERA SPARMANIFEST"
 
-#: src/ui/menu_startup_m12.c:6529
+#: src/ui/menu_startup_m12.c:6517
 msgid "OPEN..."
 msgstr "ÖPPNA..."
 
-#: src/ui/menu_startup_m12.c:6547
+#: src/ui/menu_startup_m12.c:6535
 msgid "WRITE PC34..."
 msgstr "SKRIV PC34..."
 
-#: src/ui/menu_startup_m12.c:6548
+#: src/ui/menu_startup_m12.c:6536
 msgid "WRITE..."
 msgstr "SKRIV..."
 
-#: src/ui/menu_startup_m12.c:6549
+#: src/ui/menu_startup_m12.c:6537
 msgid "READ..."
 msgstr "LÄS..."
 
-#: src/ui/menu_startup_m12.c:6565
+#: src/ui/menu_startup_m12.c:6553
 msgid "GENERAL"
 msgstr "ALLMÄNT"
 
-#: src/ui/menu_startup_m12.c:6571 src/ui/menu_startup_m12.c:14023
+#: src/ui/menu_startup_m12.c:6559 src/ui/menu_startup_m12.c:14011
 msgid "RENDERER"
 msgstr "RENDERING"
 
-#: src/ui/menu_startup_m12.c:6574
+#: src/ui/menu_startup_m12.c:6562
 msgid "INPUT"
 msgstr "INMATNING"
 
-#: src/ui/menu_startup_m12.c:6577
+#: src/ui/menu_startup_m12.c:6565
 msgid "DATA"
 msgstr "DATA"
 
-#: src/ui/menu_startup_m12.c:6580
+#: src/ui/menu_startup_m12.c:6568
 msgid "DEBUG"
 msgstr "FELSÖKNING"
 
-#: src/ui/menu_startup_m12.c:6591
+#: src/ui/menu_startup_m12.c:6579
 msgid "APPEARANCE"
 msgstr "UTSEENDE"
 
-#: src/ui/menu_startup_m12.c:7129 src/ui/menu_startup_m12.c:7230
-#: src/ui/menu_startup_m12.c:12187 src/ui/menu_startup_m12.c:12233
+#: src/ui/menu_startup_m12.c:7117 src/ui/menu_startup_m12.c:7218
+#: src/ui/menu_startup_m12.c:12175 src/ui/menu_startup_m12.c:12221
 msgid "DATA FILES NOT FOUND"
 msgstr "DATAFILER HITTADES INTE"
 
-#: src/ui/menu_startup_m12.c:7230
+#: src/ui/menu_startup_m12.c:7218
 msgid "ENTER FOR GAME MENU"
 msgstr "ENTER ÖPPNAR SPELMENYN"
 
-#: src/ui/menu_startup_m12.c:7231
+#: src/ui/menu_startup_m12.c:7219
 msgid "THIS GAME IS NOT SUPPORTED YET"
 msgstr "DETTA SPEL STÖDS INTE ÄN"
 
-#: src/ui/menu_startup_m12.c:7368
+#: src/ui/menu_startup_m12.c:7356
 msgid "NO DM1 SAVES FOUND"
 msgstr "INGA DM1-SPARFILER HITTADES"
 
-#: src/ui/menu_startup_m12.c:7369
+#: src/ui/menu_startup_m12.c:7357
 msgid "SAVE OR IMPORT DM1 FIRST"
 msgstr "SPARA ELLER IMPORTERA DM1 FÖRST"
 
-#: src/ui/menu_startup_m12.c:7801
+#: src/ui/menu_startup_m12.c:7789
 msgid "LOADING SAVE"
 msgstr "LÄSER IN SPARFIL"
 
-#: src/ui/menu_startup_m12.c:7843
+#: src/ui/menu_startup_m12.c:7831
 msgid "IMPORTING PARTY"
 msgstr "IMPORTERAR GRUPP"
 
-#: src/ui/menu_startup_m12.c:7881
+#: src/ui/menu_startup_m12.c:7869
 msgid "IMPORT DM1 PARTY TO CSB?"
 msgstr "IMPORTERA DM1-GRUPP TILL CSB?"
 
-#: src/ui/menu_startup_m12.c:7883
+#: src/ui/menu_startup_m12.c:7871
 msgid "ENTER IMPORTS / ESC CANCELS"
 msgstr "ENTER IMPORTERAR / ESC AVBRYTER"
 
-#: src/ui/menu_startup_m12.c:7895
+#: src/ui/menu_startup_m12.c:7883
 msgid "ESC SETTINGS"
 msgstr "ESC INSTÄLLNINGAR"
 
-#: src/ui/menu_startup_m12.c:7899
+#: src/ui/menu_startup_m12.c:7887
 msgid "ENTER LOAD   ACTION IMPORTS TO CSB   SAVE EXPORTS PC34   ESC SETTINGS"
 msgstr "ENTER LÄSER IN   ACTION IMPORTERAR TILL CSB   SAVE EXPORTERAR PC34   ESC INSTÄLLNINGAR"
 
-#: src/ui/menu_startup_m12.c:7901
+#: src/ui/menu_startup_m12.c:7889
 msgid "ENTER LOAD   ESC SETTINGS"
 msgstr "ENTER LÄS IN   ESC INSTÄLLNINGAR"
 
-#: src/ui/menu_startup_m12.c:9612
+#: src/ui/menu_startup_m12.c:9600
 msgid "SELECT TO VERIFY ORIGINAL DATA"
 msgstr "VÄLJ FÖR ATT VERIFIERA ORIGINALDATA"
 
-#: src/ui/menu_startup_m12.c:9623
+#: src/ui/menu_startup_m12.c:9611
 msgid "MISSING OR MISMATCHED"
 msgstr "SAKNAS ELLER STÄMMER INTE"
 
-#: src/ui/menu_startup_m12.c:10184
+#: src/ui/menu_startup_m12.c:10172
 msgid "Start or continue a game"
 msgstr "Starta eller fortsätt ett spel"
 
-#: src/ui/menu_startup_m12.c:10185
+#: src/ui/menu_startup_m12.c:10173
 msgid "Display, video, audio and controls"
 msgstr "Bild, video, ljud och kontroller"
 
-#: src/ui/menu_startup_m12.c:10186
+#: src/ui/menu_startup_m12.c:10174
 msgid "Museum, bestiary, spell reference and more"
 msgstr "Museum, bestiarium, trollformler och mer"
 
-#: src/ui/menu_startup_m12.c:10187
+#: src/ui/menu_startup_m12.c:10175
 msgid "Exit Firestaff"
 msgstr "Avsluta Firestaff"
 
-#: src/ui/menu_startup_m12.c:10192
+#: src/ui/menu_startup_m12.c:10180
 msgid "DM Nexus"
 msgstr "DM Nexus"
 
-#: src/ui/menu_startup_m12.c:10192
+#: src/ui/menu_startup_m12.c:10180
 msgid "Dungeon Master II"
 msgstr "Dungeon Master II"
 
-#: src/ui/menu_startup_m12.c:10201
+#: src/ui/menu_startup_m12.c:10189
 msgid "V1 / V2.0 / V2.1 / V2.2"
 msgstr "V1 / V2.0 / V2.1 / V2.2"
 
-#: src/ui/menu_startup_m12.c:10202 src/ui/menu_startup_m12.c:10203
+#: src/ui/menu_startup_m12.c:10190 src/ui/menu_startup_m12.c:10191
 msgid "V1 / V2"
 msgstr "V1 / V2"
 
-#: src/ui/menu_startup_m12.c:10204
+#: src/ui/menu_startup_m12.c:10192
 msgid "V1 / SATURN CAPTURE GATED"
 msgstr "V1 / SATURN-INSPELNING SPÄRRAD"
 
-#: src/ui/menu_startup_m12.c:10205
+#: src/ui/menu_startup_m12.c:10193
 msgid "V1 Only (Phase 1)"
 msgstr "Endast V1 (fas 1)"
 
-#: src/ui/menu_startup_m12.c:10208 src/ui/menu_startup_m12.c:10209
-#: src/ui/menu_startup_m12.c:10210 src/ui/menu_startup_m12.c:10211
-#: src/ui/menu_startup_m12.c:10212
+#: src/ui/menu_startup_m12.c:10196 src/ui/menu_startup_m12.c:10197
+#: src/ui/menu_startup_m12.c:10198 src/ui/menu_startup_m12.c:10199
+#: src/ui/menu_startup_m12.c:10200
 msgid "No data files"
 msgstr "Inga datafiler"
 
-#: src/ui/menu_startup_m12.c:10942
+#: src/ui/menu_startup_m12.c:10930
 msgid "MENU AND CAPTURE PROOFS NOT READY"
 msgstr "MENY OCH BILDFÅNGST ÄR INTE KLARA"
 
-#: src/ui/menu_startup_m12.c:10943
+#: src/ui/menu_startup_m12.c:10931
 msgid "TITLE START"
 msgstr "STARTA TITELN"
 
-#: src/ui/menu_startup_m12.c:10944
+#: src/ui/menu_startup_m12.c:10932
 msgid "VERIFIED SOURCE DATA"
 msgstr "VERIFIERADE SPELDATA"
 
-#: src/ui/menu_startup_m12.c:11094
+#: src/ui/menu_startup_m12.c:11082
 msgid "VERIFIED TITLE START; MENU AND CAPTURE STILL GATED"
 msgstr "TITELSTART VERIFIERAD; MENY OCH BILDFÅNGST ÅTERSTÅR"
 
-#: src/ui/menu_startup_m12.c:11148
+#: src/ui/menu_startup_m12.c:11136
 msgid "New Game (Original)"
 msgstr "Nytt spel (original)"
 
-#: src/ui/menu_startup_m12.c:11149
+#: src/ui/menu_startup_m12.c:11137
 msgid "New Game (Original + Filters)"
 msgstr "Nytt spel (original + filter)"
 
-#: src/ui/menu_startup_m12.c:11150
+#: src/ui/menu_startup_m12.c:11138
 msgid "New Game (Original 10x Upscale)"
 msgstr "Nytt spel (original 10x uppskalning)"
 
-#: src/ui/menu_startup_m12.c:11151
+#: src/ui/menu_startup_m12.c:11139
 msgid "Continue Saved Game"
 msgstr "Fortsätt sparat spel"
 
-#: src/ui/menu_startup_m12.c:11152
+#: src/ui/menu_startup_m12.c:11140
 msgid "New Game (Modern Graphics)"
 msgstr "Nytt spel (modern grafik)"
 
-#: src/ui/menu_startup_m12.c:11160
+#: src/ui/menu_startup_m12.c:11148
 msgid "Museum of Lore"
 msgstr "Historiemuseum"
 
-#: src/ui/menu_startup_m12.c:11161
+#: src/ui/menu_startup_m12.c:11149
 msgid "Manual / Docs"
 msgstr "Manual/dokumentation"
 
-#: src/ui/menu_startup_m12.c:11162
+#: src/ui/menu_startup_m12.c:11150
 msgid "Bestiary"
 msgstr "Bestiarium"
 
-#: src/ui/menu_startup_m12.c:11163
+#: src/ui/menu_startup_m12.c:11151
 msgid "Spell Reference"
 msgstr "Trollformelsreferens"
 
-#: src/ui/menu_startup_m12.c:11164
+#: src/ui/menu_startup_m12.c:11152
 msgid "Map Viewer"
 msgstr "Kartvisare"
 
-#: src/ui/menu_startup_m12.c:11165
+#: src/ui/menu_startup_m12.c:11153
 msgid "Item Encyclopedia"
 msgstr "Föremålsencyklopedi"
 
-#: src/ui/menu_startup_m12.c:11166
+#: src/ui/menu_startup_m12.c:11154
 msgid "Changelog"
 msgstr "Ändringslogg"
 
-#: src/ui/menu_startup_m12.c:11167
+#: src/ui/menu_startup_m12.c:11155
 msgid "Screenshot Gallery"
 msgstr "Skärmbildsgalleri"
 
-#: src/ui/menu_startup_m12.c:11196
+#: src/ui/menu_startup_m12.c:11184
 msgid "NO DATA SOURCE YET"
 msgstr "INGEN DATAKÄLLA ÄN"
 
-#: src/ui/menu_startup_m12.c:11269
+#: src/ui/menu_startup_m12.c:11257
 msgid "Up/Down Navigate  |  Enter Select"
 msgstr "Upp/ned navigerar  |  Enter väljer"
 
-#: src/ui/menu_startup_m12.c:11293
+#: src/ui/menu_startup_m12.c:11281
 msgid "Escape Back  |  Up/Down Navigate  |  Enter Select"
 msgstr "Escape tillbaka  |  Upp/ned navigerar  |  Enter väljer"
 
-#: src/ui/menu_startup_m12.c:11322
+#: src/ui/menu_startup_m12.c:11310
 msgid "Escape Back  |  Up/Down Navigate  |  Enter Start"
 msgstr "Escape tillbaka  |  Upp/ned navigerar  |  Enter startar"
 
-#: src/ui/menu_startup_m12.c:11346
+#: src/ui/menu_startup_m12.c:11334
 msgid "Escape Back  |  Up/Down Navigate  |  Enter Open"
 msgstr "Escape tillbaka  |  Upp/ned navigerar  |  Enter öppnar"
 
-#: src/ui/menu_startup_m12.c:11490
+#: src/ui/menu_startup_m12.c:11478
 msgid "< > Switch tab   Up/Down Navigate   Enter Change"
 msgstr "< > byter flik   Upp/ned navigerar   Enter ändrar"
 
-#: src/ui/menu_startup_m12.c:12149 src/ui/menu_startup_render_modern_m12.c:2450
+#: src/ui/menu_startup_m12.c:12137 src/ui/menu_startup_render_modern_m12.c:2450
 msgid "NO SUPPORTED NATIVE PLATFORM"
 msgstr "INGEN NATIV PLATTFORM SOM STÖDS"
 
-#: src/ui/menu_startup_m12.c:12150
+#: src/ui/menu_startup_m12.c:12138
 msgid "ESC BACK"
 msgstr "ESC BACK"
 
-#: src/ui/menu_startup_m12.c:12173 src/ui/menu_startup_m12.c:14009
+#: src/ui/menu_startup_m12.c:12161 src/ui/menu_startup_m12.c:13997
 msgid "V2.1 UPSCALED"
 msgstr "V2.1 UPP-SKALAD"
 
-#: src/ui/menu_startup_m12.c:13996
+#: src/ui/menu_startup_m12.c:13984
 msgid "GAME OPTIONS"
 msgstr "SPELALTERNATIV"
 
-#: src/ui/menu_startup_m12.c:14037
+#: src/ui/menu_startup_m12.c:14025
 msgid "ARCHITECTURE"
 msgstr "ARKITEKTUR"
 
-#: src/ui/menu_startup_m12.c:14050
+#: src/ui/menu_startup_m12.c:14038
 msgid "VERSION"
 msgstr "VERSION"
 
-#: src/ui/menu_startup_m12.c:14071
+#: src/ui/menu_startup_m12.c:14059
 msgid "PATCH"
 msgstr "PATCH"
 
-#: src/ui/menu_startup_m12.c:14097
+#: src/ui/menu_startup_m12.c:14085
 msgid "CHEATS"
 msgstr "FUSK"
 
-#: src/ui/menu_startup_m12.c:14110
+#: src/ui/menu_startup_m12.c:14098
 msgid "SPEED"
 msgstr "HASTIGHET"
 
-#: src/ui/menu_startup_m12.c:14122
+#: src/ui/menu_startup_m12.c:14110
 msgid "ENABLE CHEATS TO UNLOCK SPEED / HOTKEYS"
 msgstr "AKTIVERA FUSK FÖR ATT LÅSA UPP HASTIGHET / SNABBKNAPPAR"
 
-#: src/ui/menu_startup_m12.c:14144
+#: src/ui/menu_startup_m12.c:14132
 msgid "LOCKED BY V1 ORIGINAL MODE"
 msgstr "LÅST AV V1 ORIGINAL-LÄGET"
 
-#: src/ui/menu_startup_m12.c:14154
+#: src/ui/menu_startup_m12.c:14142
 msgid "RESOLUTION"
 msgstr "UPPLÖSNING"
 
-#: src/ui/menu_startup_m12.c:14168
+#: src/ui/menu_startup_m12.c:14157
 msgid "LOCKED BY V2.0 FILTERED MODE"
 msgstr "LÅST AV V2.0-LÄGE MED FILTER"
 
-#: src/ui/menu_startup_m12.c:14189
+#: src/ui/menu_startup_m12.c:14178
 msgid "> DATA FILES NOT FOUND"
 msgstr "> DATAFILER HITTADES INTE"
 
-#: src/ui/menu_startup_m12.c:14191
+#: src/ui/menu_startup_m12.c:14180
 msgid "> RENDERER UNAVAILABLE"
 msgstr "> RENDERARE OTILLGÄNGLIG"
 
-#: src/ui/menu_startup_m12.c:14192
+#: src/ui/menu_startup_m12.c:14181
 msgid "> LAUNCH"
 msgstr "> STARTA"
 
-#: src/ui/menu_startup_m12.c:14205
+#: src/ui/menu_startup_m12.c:14194
 msgid "ESC: BACK  ARROWS: NAVIGATE  ENTER: SELECT"
 msgstr "ESC: TILLBAKA  PILAR: NAVIGERA  ENTER: VÄLJ"
 
-#: src/ui/menu_startup_m12.c:14603
+#: src/ui/menu_startup_m12.c:14592
 msgid "CUSTOM MUSIC FOLDER SELECTED"
 msgstr "MAPP FÖR EGEN MUSIK VALD"
 
-#: src/ui/menu_startup_m12.c:14609
+#: src/ui/menu_startup_m12.c:14598
 msgid "NO FOLDER SELECTED"
 msgstr "INGEN MAPP VALD"
 
-#: src/ui/menu_startup_m12.c:14614
+#: src/ui/menu_startup_m12.c:14603
 msgid "FOLDER MISSING OR PATH TOO LONG"
 msgstr "MAPP SAKNAS ELLER SÖKVÄG FÖR LÅNG"
 
-#: src/ui/menu_startup_m12.c:14639
+#: src/ui/menu_startup_m12.c:14628
 msgid "UNICODE FONT SELECTED"
 msgstr "UNICODE-TECKENSNITT VALT"
 
-#: src/ui/menu_startup_m12.c:14647 src/ui/menu_startup_m12.c:14688
+#: src/ui/menu_startup_m12.c:14636 src/ui/menu_startup_m12.c:14677
 msgid "NO FILE SELECTED"
 msgstr "INGEN FIL VALD"
 
-#: src/ui/menu_startup_m12.c:14648 src/ui/menu_startup_m12.c:14689
+#: src/ui/menu_startup_m12.c:14637 src/ui/menu_startup_m12.c:14678
 msgid "FILE PATH TOO LONG"
 msgstr "FILSÖKVÄGEN ÄR FÖR LÅNG"
 
-#: src/ui/menu_startup_m12.c:14673
+#: src/ui/menu_startup_m12.c:14662
 msgid "V2.2 ARTPACK SELECTED"
 msgstr "V2.2-GRAFIKPAKET VALT"
 
-#: src/ui/menu_startup_m12.c:14679
+#: src/ui/menu_startup_m12.c:14668
 msgid "V2.2 ARTPACK REJECTED"
 msgstr "V2.2-GRAFIKPAKET AVVISAT"
 
