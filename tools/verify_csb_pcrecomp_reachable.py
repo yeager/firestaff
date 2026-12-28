@@ -11,7 +11,7 @@ import sys
 import tempfile
 
 from audit_csb_pc9801_entry import audit_entry, parse_mz
-from verify_csb_pcrecomp import LOAD_SHA256
+from verify_csb_pcrecomp import LOAD_SHA256, validate_result
 
 
 def prepare_harness(root, work):
@@ -51,15 +51,6 @@ def select_candidates(image, boundaries, collect, limit, scan_limit):
             if len(selected) == limit:
                 break
     return selected
-
-
-def validate_result(output, count, vectors):
-    """Reject the harness's successful-but-empty and partially compared runs."""
-    instructions = re.search(r"(\d+) distinct testable instructions", output)
-    pairs = re.search(r"(\d+) \(instruction, vector\) pairs compared", output)
-    if (not instructions or not pairs or int(instructions[1]) != count
-            or int(pairs[1]) != count * vectors or "all agree" not in output):
-        raise ValueError("pcrecomp did not compare every selected vector")
 
 
 def main():

@@ -30,6 +30,8 @@ class SelectionTests(unittest.TestCase):
 
     def test_rejects_empty_or_incomplete_success(self):
         validate_result("2 distinct testable instructions\n4 (instruction, vector) pairs compared\nall agree", 2, 2)
+        with self.assertRaises(ValueError):
+            validate_result("0 distinct testable instructions\n0 (instruction, vector) pairs compared\nall agree", 0, 2)
         for output in ("0 distinct testable instructions",
                        "2 distinct testable instructions\n3 (instruction, vector) pairs compared\nall agree",
                        "2 distinct testable instructions\n4 (instruction, vector) pairs compared"):

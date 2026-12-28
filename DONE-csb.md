@@ -19055,3 +19055,8 @@ Controlled original F31E/J dungeon tests check both invalid-owner rollbacks,
 the resulting C15 type and power, and the reaction count. All eight new
 cases fail on the preceding runtime. Natural encounters, lethal bursts
 and other mixed combinations remain unverified.
+
+The window checker now rejects empty or incomplete successful harness
+output. Its validation is shared with the reachable-candidate checker.
+The focused Python tests and the 0x1c00/0x2000 and 32-candidate local
+pcrecomp runs passed with this stricter check.
