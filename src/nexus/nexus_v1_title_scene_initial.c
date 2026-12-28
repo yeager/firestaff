@@ -1585,7 +1585,12 @@ int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
         !initial_dm_verified(dm, dm_size)) return 0;
     config = ram + 0x80af8 + layer * 0x4c;
     priority = (uint32_t)initial_long(ram + 0x4b94c + layer * 4);
-    if (memcmp(config + 1, configs[layer] + 1, 31) ||
+    /* NBG1 changes from the platform's 8bpp format to the title's
+     * 4bpp tile format. Both descriptors occur in the retail title path. */
+    if ((layer == 1U
+            ? (config[5] > 1U || memcmp(config + 1, configs[layer] + 1, 4) ||
+               memcmp(config + 6, configs[layer] + 6, 26))
+            : memcmp(config + 1, configs[layer] + 1, 31)) ||
         ram[0x96148] || ram[0x96149] || priority > 7U) return 0;
     memcpy(map_registers + 0x28, ram + 0x952a0, 0x28);
     if (layer == 0U) {

@@ -858,46 +858,56 @@ int main(int argc, char **argv)
         uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
         if (!owned || !expected) return 94;
         for (unsigned layer = 0; layer < 2; ++layer) {
-            for (unsigned enabled = 0; enabled < 2; ++enabled) {
-                Nexus_V1_TitleState2Call call = enabled ? NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL :
-                    NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL;
-                size_t cfg = 0x80af8 + layer * 0x4c;
-                memcpy(owned,ram,0x100000);
-                owned[cfg] = (uint8_t)!enabled;
-                memset(owned + 0x95286,0x5a,128);
-                owned[0x96148] = owned[0x96149] = 0;
-                owned[0x9617d - layer] = 0x55;
-                owned[0x961a4] = 1;
-                store_longword(owned + 0x4b94c + layer*4,4);
-                memcpy(expected,owned,0x100000);
-                if (nexus_v1_title_state2_normal_display(dm,555144,owned,0x100000,1,
-                        call,3) || memcmp(owned,expected,0x100000)) return 95;
-                expected[cfg] = (uint8_t)enabled;
-                if (enabled) expected[0x95299] |= (uint8_t)(1U << layer);
-                else expected[0x95299] &= (uint8_t)~(1U << layer);
-                expected[0x952a1 - layer] = layer ? 0x40 : 0x13;
-                memset(expected + 0x952a8 + layer*2,0,2);
-                expected[0x952b3] = layer ? 0x52 : 0x58;
-                expected[0x952b5] = layer ? 0x0a : 0x50;
-                memset(expected + 0x952b8 + layer*4,layer ? 0x17 : 0,4);
-                expected[0x9617d - layer] = enabled ? 4 : 0;
-                expected[0x961a4] |= 0x20;
-                if (!layer && !expected[0x97404] && !expected[0x97405])
-                    expected[0x97405] = 1;
-                if (!nexus_v1_title_state2_normal_display(dm,555144,owned,0x100000,1,
-                        call,layer) || memcmp(owned,expected,0x100000)) {
-                    for (size_t j = 0; j < 0x100000; ++j)
-                        if (owned[j] != expected[j]) {
-                            fprintf(stderr, "normal layer %u enabled %u offset %zx got %02x expected %02x\n",
-                                layer, enabled, j, owned[j], expected[j]);
-                            break;
-                        }
-                    return 96;
+            for (unsigned format = 0; format < (layer ? 2U : 1U); ++format) {
+                for (unsigned enabled = 0; enabled < 2; ++enabled) {
+                    Nexus_V1_TitleState2Call call = enabled ? NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL :
+                        NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL;
+                    size_t cfg = 0x80af8 + layer * 0x4c;
+                    memcpy(owned,ram,0x100000);
+                    if (layer) owned[cfg + 5] = (uint8_t)format;
+                    owned[cfg] = (uint8_t)!enabled;
+                    memset(owned + 0x95286,0x5a,128);
+                    owned[0x96148] = owned[0x96149] = 0;
+                    owned[0x9617d - layer] = 0x55;
+                    owned[0x961a4] = 1;
+                    store_longword(owned + 0x4b94c + layer*4,4);
+                    memcpy(expected,owned,0x100000);
+                    if (nexus_v1_title_state2_normal_display(dm,555144,owned,0x100000,1,
+                            call,3) || memcmp(owned,expected,0x100000)) return 95;
+                    expected[cfg] = (uint8_t)enabled;
+                    if (enabled) expected[0x95299] |= (uint8_t)(1U << layer);
+                    else expected[0x95299] &= (uint8_t)~(1U << layer);
+                    expected[0x952a1 - layer] = layer ? (uint8_t)(0x40 | (format << 4)) : 0x13;
+                    memset(expected + 0x952a8 + layer*2,0,2);
+                    expected[0x952b3] = layer ? 0x52 : 0x58;
+                    expected[0x952b5] = layer ? 0x0a : 0x50;
+                    memset(expected + 0x952b8 + layer*4,layer ? 0x17 : 0,4);
+                    expected[0x9617d - layer] = enabled ? 4 : 0;
+                    expected[0x961a4] |= 0x20;
+                    if (!layer && !expected[0x97404] && !expected[0x97405])
+                        expected[0x97405] = 1;
+                    if (!nexus_v1_title_state2_normal_display(dm,555144,owned,0x100000,1,
+                            call,layer) || memcmp(owned,expected,0x100000)) {
+                        for (size_t j = 0; j < 0x100000; ++j)
+                            if (owned[j] != expected[j]) {
+                                fprintf(stderr, "normal layer %u enabled %u offset %zx got %02x expected %02x\n",
+                                    layer, enabled, j, owned[j], expected[j]);
+                                break;
+                            }
+                        return 96;
+                    }
+                    owned[cfg + 1] ^= 0x80;
+                    memcpy(expected,owned,0x100000);
+                    if (nexus_v1_title_state2_normal_display(dm,555144,owned,0x100000,1,
+                            call,layer) || memcmp(owned,expected,0x100000)) return 97;
+                    if (layer) {
+                        owned[cfg + 1] ^= 0x80;
+                        owned[cfg + 5] = 2;
+                        memcpy(expected, owned, 0x100000);
+                        if (nexus_v1_title_state2_normal_display(dm,555144,owned,0x100000,1,
+                                call,layer) || memcmp(owned,expected,0x100000)) return 216;
+                    }
                 }
-                owned[cfg + 1] ^= 0x80;
-                memcpy(expected,owned,0x100000);
-                if (nexus_v1_title_state2_normal_display(dm,555144,owned,0x100000,1,
-                        call,layer) || memcmp(owned,expected,0x100000)) return 97;
             }
         }
         free(owned); free(expected);
