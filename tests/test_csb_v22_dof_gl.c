@@ -12,10 +12,11 @@ static const char fragment[] =
     "#version 330 core\n"
     "uniform vec4 projection_z;uniform float depth,focus,scale,strength;out vec4 color;\n"
     "uniform int post_test,sample_index;uniform vec2 extent,velocity;"
-    "uniform sampler2D depth_map;\n"
+    "uniform sampler2D depth_map,spatial_scene;\n"
 #include "../src/csb_gpu/csb_v22_dof_glsl.inc"
 #include "../src/csb_gpu/csb_v22_post_glsl.inc"
-    "void main(){if(post_test==6){ivec2 p=ivec2(extent),ds=textureSize(depth_map,0);"
+    "void main(){if(post_test==7){color=vec4(post_spatial_resolve(spatial_scene,velocity,extent),1);return;}"
+    "if(post_test==6){ivec2 p=ivec2(extent),ds=textureSize(depth_map,0);"
     "ivec2 q=clamp(p+ivec2(velocity),ivec2(0),ds-1);"
     "float c=texelFetch(depth_map,p,0).r,sd=texelFetch(depth_map,q,0).r;"
     "vec2 slope=post_depth_plane(depth_map,p,ds,c);"
@@ -291,7 +292,46 @@ int main(void)
             }
         }
     }
-    puts("CSB DOF GLSL: perspective distances and thin-lens radii passed");
+    {
+        /* Native resolution is unchanged. Reduced scenes recover local
+         * luminance contrast without changing chroma or exceeding the
+         * neighborhood, including for extended-range highlights. */
+        const float levels[9]={0.4f,0.4f,0.4f,0.2f,0.6f,0.8f,0.4f,0.4f,0.4f};
+        float samples[9*4], pixel[4];
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D,depth_texture);
+        for (int i=0;i<9;++i) {
+            samples[4*i]=levels[i]; samples[4*i+1]=levels[i]*0.5f;
+            samples[4*i+2]=levels[i]*0.25f; samples[4*i+3]=1;
+        }
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,3,3,0,GL_RGBA,GL_FLOAT,samples);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+        glUniform1i(glGetUniformLocation(program,"spatial_scene"),1);
+        glUniform1i(glGetUniformLocation(program,"post_test"),7);
+        glUniform2f(glGetUniformLocation(program,"velocity"),0.5f,0.5f);
+        for (int scaled=0;scaled<2;++scaled) {
+            float expected=scaled?0.6975f:0.6f;
+            glUniform2f(glGetUniformLocation(program,"extent"),scaled?8:3,scaled?4:3);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+            if (glGetError()!=GL_NO_ERROR || fabsf(pixel[0]-expected)>0.0001f ||
+                fabsf(pixel[1]-expected*0.5f)>0.0001f ||
+                fabsf(pixel[2]-expected*0.25f)>0.0001f) {
+                fprintf(stderr,"Spatial resolve %d: %.5f %.5f %.5f\n",scaled,pixel[0],pixel[1],pixel[2]);
+                goto cleanup;
+            }
+        }
+        for (int i=0;i<9;++i) samples[4*i]=samples[4*i+1]=samples[4*i+2]=i==4?4.0f:0.1f;
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,3,3,0,GL_RGBA,GL_FLOAT,samples);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+        if (glGetError()!=GL_NO_ERROR || fabsf(pixel[0]-4.0f)>0.0001f) goto cleanup;
+        glActiveTexture(GL_TEXTURE0);
+    }
+    puts("CSB DOF and spatial resolve GLSL passed");
     result=0;
 cleanup:
     if (context) {

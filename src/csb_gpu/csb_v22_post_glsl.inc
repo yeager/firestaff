@@ -7,6 +7,24 @@
 "vec2 pixels=velocity*extent;float magnitude=length(pixels);"
 "float limit=8.0*post_pixel_scale(extent.y);"
 "return velocity*min(1.0,limit/max(magnitude,1e-6));}\n"
+/* Recover a little contrast after scene scaling. Work in linear luminance,
+ * preserve the RGB ratios and bound the result by the local neighborhood.
+ * Native-resolution frames bypass the extra texture samples. */
+"vec3 post_spatial_resolve(sampler2D scene,vec2 uv,vec2 extent){"
+"vec3 center=texture(scene,uv).rgb;vec2 size=vec2(textureSize(scene,0));"
+"float reduction=1.0-min(size.x/extent.x,size.y/extent.y);"
+"if(reduction<=0.0)return center;"
+"vec2 texel=1.0/size;vec3 luma=vec3(0.2126,0.7152,0.0722);"
+"float c=dot(center,luma);"
+"float a=dot(texture(scene,uv+vec2(texel.x,0)).rgb,luma);"
+"float b=dot(texture(scene,uv-vec2(texel.x,0)).rgb,luma);"
+"float d=dot(texture(scene,uv+vec2(0,texel.y)).rgb,luma);"
+"float e=dot(texture(scene,uv-vec2(0,texel.y)).rgb,luma);"
+"float lo=min(c,min(min(a,b),min(d,e)));"
+"float hi=max(c,max(max(a,b),max(d,e)));"
+"float strength=0.65*smoothstep(0.0,0.30,reduction);"
+"float sharpened=clamp(c+strength*(c-0.25*(a+b+d+e)),lo,hi);"
+"return c>0.00001?center*(sharpened/c):center;}\n"
 /* Perspective depth approaches one with distance. A fixed depth tolerance
  * admits large world-space changes in the distance. Bound the tolerance
  * using reciprocal depth and allow a small precision floor. */

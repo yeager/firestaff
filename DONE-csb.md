@@ -18339,3 +18339,15 @@ and rejects a dead champion. Only the behavior nibble is set to the F0193
 attack state in the loaded copy. GROUP.C F0193 and F0175 supply the ownership
 and creature-count rules. This checks source ownership, not a naturally
 executed theft or its combat timing.
+
+## CSB Modern scaled scene luminance resolve
+
+The display pass now restores bounded local luminance contrast when the
+scene is rendered below output resolution. The RGB ratios remain unchanged
+and the native-resolution path skips the four neighborhood samples.
+The production GLSL test checks native bypass, scaled contrast, chroma and
+an extended-range highlight bound. F31E/J wide floor tests and the wide
+viewport shader tests passed with software GL. A controlled F31E corridor
+on the local Radeon at 3840x2160 measured 41.80 ms median shared at native
+scale and 27.02 ms at 70 percent, over three samples each. These include GL
+completion and do not establish sustained gameplay throughput.

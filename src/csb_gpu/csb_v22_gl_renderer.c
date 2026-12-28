@@ -771,7 +771,7 @@ static const char display_fragment_source[] =
 #include "csb_v22_post_glsl.inc"
 #include "csb_v22_contact_glsl.inc"
     "void main(){vec2 sample_uv=vec2(uv.x,1.0-uv.y);"
-    "vec3 radiance=texture(hdr_scene,sample_uv).rgb;\n"
+    "vec3 radiance=post_spatial_resolve(hdr_scene,sample_uv,display_extent);\n"
     "if(motion_blur_strength>0.0&&history_ready>0.5){"
     "vec4 motion=texture(motion_map,sample_uv);"
     "if(motion.w>0.999){"

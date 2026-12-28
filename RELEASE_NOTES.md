@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern restores bounded luminance detail when rendering below output resolution.
+
 - CSB Modern now renders the map 4 view north from (18,4) when the closed
   fake wall hides the distant teleporter field.
 
