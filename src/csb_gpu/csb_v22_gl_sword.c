@@ -476,18 +476,36 @@ int csb_v22_slayer_flight_transform(float *vertices, int vertex_count,
  * G0238:290 and G0210:1512 select G454–456 (M613:2388 + 0).
  * G515 faces right. The shaft shares the Slayer flight axis. */
 #include "csb_v22_arrow_mesh.inc"
+#include "csb_v22_arrow_far_mesh.inc"
+
+static void weapon_strip_triangle(float *triangle, const SwordPoint *points,
+    int a, int b, int c, int strip)
+{
+    sword_triangle(triangle, points[a], points[b], points[c], 0);
+    /* Split each metal-mask band into two 16-texel palette strips. */
+    for (int j = 0; j < 3; ++j)
+        triangle[j*8+3] = 0.125f*strip + 0.5f*triangle[j*8+3];
+}
 
 int csb_v22_arrow_build(float *vertices, size_t capacity, int *vertex_count)
 {
     size_t faces = sizeof(arrow_faces)/sizeof(arrow_faces[0]);
     if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
     for (size_t i = 0; i < faces; ++i) {
-        float *triangle = vertices+i*24u;
-        sword_triangle(triangle, arrow_points[arrow_faces[i].a],
-                       arrow_points[arrow_faces[i].b], arrow_points[arrow_faces[i].c], 0);
-        /* Split each metal-mask band into two 16-texel palette strips. */
-        for (int j = 0; j < 3; ++j)
-            triangle[j*8+3] = 0.125f*arrow_faces[i].material + 0.5f*triangle[j*8+3];
+        weapon_strip_triangle(vertices+i*24u, arrow_points,
+            arrow_faces[i].a, arrow_faces[i].b, arrow_faces[i].c, arrow_faces[i].material);
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_distant_arrow_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(arrow_far_faces)/sizeof(arrow_far_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        weapon_strip_triangle(vertices+i*24u, arrow_far_points,
+            arrow_far_faces[i].a, arrow_far_faces[i].b, arrow_far_faces[i].c, arrow_far_faces[i].material);
     }
     *vertex_count = (int)(faces*3u);
     return 1;
@@ -690,21 +708,12 @@ int csb_v22_throwing_star_flight_transform(float *vertices, int vertex_count,
 #include "csb_v22_dart_mesh.inc"
 #include "csb_v22_dart_far_mesh.inc"
 
-static void dart_triangle(float *triangle, const SwordPoint *points,
-    int a, int b, int c, int strip)
-{
-    sword_triangle(triangle, points[a], points[b], points[c], 0);
-    /* Split each metal-mask band into two 16-texel palette strips. */
-    for (int j = 0; j < 3; ++j)
-        triangle[j*8+3] = 0.125f*strip + 0.5f*triangle[j*8+3];
-}
-
 int csb_v22_dart_build(float *vertices, size_t capacity, int *vertex_count)
 {
     size_t faces = sizeof(dart_faces)/sizeof(dart_faces[0]);
     if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
     for (size_t i = 0; i < faces; ++i) {
-        dart_triangle(vertices+i*24u, dart_points,
+        weapon_strip_triangle(vertices+i*24u, dart_points,
             dart_faces[i].a, dart_faces[i].b, dart_faces[i].c, dart_faces[i].material);
     }
     *vertex_count = (int)(faces*3u);
@@ -716,7 +725,7 @@ int csb_v22_distant_dart_build(float *vertices, size_t capacity, int *vertex_cou
     size_t faces = sizeof(dart_far_faces)/sizeof(dart_far_faces[0]);
     if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
     for (size_t i = 0; i < faces; ++i) {
-        dart_triangle(vertices+i*24u, dart_far_points,
+        weapon_strip_triangle(vertices+i*24u, dart_far_points,
             dart_far_faces[i].a, dart_far_faces[i].b, dart_far_faces[i].c, dart_far_faces[i].material);
     }
     *vertex_count = (int)(faces*3u);

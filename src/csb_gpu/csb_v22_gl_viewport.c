@@ -146,7 +146,8 @@ enum {
     CSB_WEAPON_MODELS = FIRST_FIXED_ITEM + FIXED_ITEM_COUNT,
     /* C14 shapes reuse the palette of their near model. */
     BONES_FAR_SHAPE = CSB_WEAPON_MODELS, STICK_FAR_SHAPE,
-    WOOD_CLUB_FAR_SHAPE, STONE_CLUB_FAR_SHAPE, STAR_FAR_SHAPE, DART_FAR_SHAPE, CSB_WEAPON_SHAPES
+    WOOD_CLUB_FAR_SHAPE, STONE_CLUB_FAR_SHAPE, STAR_FAR_SHAPE, DART_FAR_SHAPE,
+    ARROW_FAR_SHAPE, CSB_WEAPON_SHAPES
 };
 
 enum { BLADE_SWORD, BLADE_AXE, BLADE_DAGGER, BLADE_SWORD_FAR, BLADE_SHAPES };
@@ -1577,8 +1578,8 @@ static int prepare_coin_actor(CSB_V22_GLViewportState *state, int subtype,
     return 1;
 }
 
-/* G542 and G543 each reuse their source palette for the G471..473
- * and G468..470 flight poses. Only the vertex cache varies at C14. */
+/* G542, G543 and G515 share their floor palettes with the corresponding
+ * projectile poses. Only the vertex cache varies at C14. */
 static int prepare_weapon_shape(CSB_V22_GLViewportState *state, int model,
     int distant, CSB_V22_ActorPacket *packet)
 {
@@ -1598,16 +1599,17 @@ static int prepare_weapon_shape(CSB_V22_GLViewportState *state, int model,
     static const struct {
         int shape;
         int (*build)(float *, size_t, int *);
-    } clubs[] = {
-        {WOOD_CLUB_FAR_SHAPE, csb_v22_distant_wood_club_build},
-        {STONE_CLUB_FAR_SHAPE, csb_v22_distant_stone_club_build}
+    } far_models[sizeof(builds)/sizeof(builds[0])] = {
+        [0] = {WOOD_CLUB_FAR_SHAPE, csb_v22_distant_wood_club_build},
+        [1] = {STONE_CLUB_FAR_SHAPE, csb_v22_distant_stone_club_build},
+        [5] = {ARROW_FAR_SHAPE, csb_v22_distant_arrow_build}
     };
-    const int reduced = distant && (size_t)model < sizeof(clubs)/sizeof(clubs[0]);
-    const int shape = reduced ? clubs[model].shape : model;
+    const int reduced = distant && far_models[model].build;
+    const int shape = reduced ? far_models[model].shape : model;
     if (!state->weapon_template[shape]) {
         const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
         int (*build)(float *, size_t, int *) =
-            reduced ? clubs[model].build : builds[model];
+            reduced ? far_models[model].build : builds[model];
         float *vertices = malloc(capacity * sizeof(float));
         if (!vertices || !build(vertices, capacity, &state->weapon_vertex_count[shape])) {
             free(vertices);
@@ -1930,23 +1932,11 @@ static int prepare_small_weapon(CSB_V22_GLViewportState *state, int star, int di
 
 static int prepare_flying_arrow(
     CSB_V22_GLViewportState *state, CSB_V22_ActorPacket *packet,
-    int slayer, int direction, float x, float z, const uint8_t palette[16][3],
+    int slayer, int direction, int distant, float x, float z, const uint8_t palette[16][3],
     CSB_V22_GLActorDraw *draw)
 {
     const int model = slayer ? 4 : 5;
-    const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
-    if (!state->weapon_template[model]) {
-        state->weapon_template[model] = malloc(capacity * sizeof(float));
-        if (!state->weapon_template[model] ||
-            !(slayer ? csb_v22_slayer_build(state->weapon_template[model], capacity,
-                                  &state->weapon_vertex_count[model])
-                     : csb_v22_arrow_build(state->weapon_template[model], capacity,
-                                  &state->weapon_vertex_count[model]))) {
-            free(state->weapon_template[model]);
-            state->weapon_template[model] = NULL;
-            return 0;
-        }
-    }
+    if (!prepare_weapon_shape(state, model, distant, packet)) return 0;
     if (!state->weapon_texture_valid[model]) {
         if (!(slayer ? csb_v22_slayer_textures : csb_v22_arrow_textures)(
                 palette, state->weapon_color[model], state->weapon_detail[model],
@@ -1955,12 +1945,7 @@ static int prepare_flying_arrow(
         state->weapon_texture_id[model] = state->next_texture_id;
         state->weapon_texture_valid[model] = 1;
     }
-    packet->vertex_count = state->weapon_vertex_count[model];
-    packet->extended_vertices = NULL;
-    packet->extended_shape_id = slayer ? UINT32_C(0x534c4159) : UINT32_C(0x41525257);
     packet->extended_shape_id ^= (uint32_t)(direction + 1) * UINT32_C(0x9e3779b9);
-    memcpy(packet->vertices, state->weapon_template[model],
-           (size_t)packet->vertex_count * 8u * sizeof(float));
     if (!(slayer ? csb_v22_slayer_flight_transform(packet->vertices,
                           packet->vertex_count, direction, x, z)
                  : csb_v22_arrow_flight_transform(packet->vertices,
@@ -3330,6 +3315,8 @@ static int prepare_scene_actors(
                         packet = &state->actor_packets[count];
                         if (!prepare_flying_arrow(state, packet,
                                 weapon.subtype_index == 28, (direction-runtime->party_dir+4)&3,
+                                csb_v22_item_is_distant(group->depth,
+                                    (group->cell - runtime->party_dir + 4) & 3),
                                 actor_x, actor_z, active_palette_rgb6,
                                 &draws[count])) return -1;
                         draws[count].actor_key =

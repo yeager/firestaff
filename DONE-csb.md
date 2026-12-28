@@ -16178,3 +16178,26 @@ the floor. DM1 item rendering passed on CPU and both GL paths.
 Median CPU packet time across three runs of 2,000 placements fell from
 3.13 to 1.51 microseconds on the floor and 9.34 to 4.58 in flight.
 These measurements exclude GPU drawing.
+
+
+## CSB G515 Arrow at C14
+
+Both original F31 editions agree on G515 (db898a07) and the three
+G454 through G456 flight graphics. The Bob model keeps all seven stripes
+on each feather, the raised ridge and the open back of the point.
+The distant mesh uses 1,076 triangles instead of 1,992. Both meshes
+matched all 230 G515 silhouette samples, including 82 foreground pixels.
+Projected silhouettes overlapped by at least 96.8% at four angles.
+The near packet and all 70 earlier exports remained identical.
+
+Both editions passed default and software GL with 180 floor objects.
+A local scenario omitted the creature draw during projectile measurements.
+The floor and all four flight directions submitted 5,976, 3,228 and 5,976
+vertices at D1, D2 and D1. All near frames returned exactly. D2 changed
+118 to 503 pixels in flight and 547 to 555 on the floor. Slayer retained
+its own geometry in every direction. DM1 item rendering passed on CPU
+and both GL paths.
+
+Median CPU time across three runs of 2,000 placements fell from 4.67
+to 2.60 microseconds for floor geometry and 9.18 to 4.81 for the flight
+packet. These local measurements exclude GPU drawing.

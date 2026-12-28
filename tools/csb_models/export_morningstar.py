@@ -14,7 +14,7 @@ def main():
                         choices=("morningstar", "stone_club", "stone_club_far", "rock", "wood_club", "wood_club_far",
                                  "stick", "stick_far", "throwing_star", "throwing_star_far",
                                  "dart", "dart_far", "flamitt", "crossbow",
-                                 "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword", "sword_far", "mace",
+                                 "bow", "dagger", "axe", "slayer", "arrow", "arrow_far", "staff", "sword", "sword_far", "mace",
                                  "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn", "wand", "ring",
                                  "complete_staff", "magnifier", "lock_picks", "choker",
                                  "rabbit_foot", "rope", "dawn_mirror", "moonstone", "pendant",
@@ -34,6 +34,7 @@ def main():
     round_bottle = model in ("round_potion", "round_potion_far")
     script, settings = {
         "sword_far": ("sword", ["--set", "_distant=1"]),
+        "arrow_far": ("arrow", ["--set", "_distant=1"]),
         "dart_far": ("dart", ["--set", "_distant=1"]),
         "throwing_star_far": ("throwing_star", ["--set", "_distant=1"]),
         "stone_club_far": ("stone_club", ["--set", "_distant=1"]),
@@ -71,7 +72,7 @@ def main():
         materials = {"bits": 0, "socket": 4, "ash": 6}
     elif model == "slayer":
         materials = {"shaft": 0, "socket": 1, "head": 2, "vanes": 4, "nock": 6}
-    elif model == "arrow":
+    elif model in ("arrow", "arrow_far"):
         materials = {"shaft": 0, "socket": 3, "head": 2, "vanes": 4, "nock": 6}
     elif model == "staff":
         materials = {"shaft": 0, "ferrule": 2}
@@ -181,7 +182,7 @@ def main():
                 raise ValueError("Invalid face")
             indices = [source_indices[j] for j in indices]
             cap = len(indices) > 4 and (slice_sides or steak or bread or round_bottle or model in (
-                "gem", "dart_far", "throwing_star_far", "stone_club_far", "wood_club_far",
+                "gem", "arrow_far", "dart_far", "throwing_star_far", "stone_club_far", "wood_club_far",
                 "stick_far", "sword_far", "corn_far", "cheese_far", "chest_far",
                 "shank_far", "apple_far", "waterskin_far"))
             if cap:
@@ -582,7 +583,7 @@ def main():
                             band = 4
                         elif bright and x > -31:
                             band = 3
-                    elif model == "arrow":
+                    elif model in ("arrow", "arrow_far"):
                         if material == 0:
                             band = 1 if cross[1] < 0 else 0
                         elif material == 2:

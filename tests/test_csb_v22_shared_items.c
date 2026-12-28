@@ -1264,58 +1264,76 @@ int main(void)
         assert(!csb_v22_blade_flight_transform(mirror, n, 510, 0, 0, 0));
         assert(memcmp(mirror, front, (size_t)n*8u*sizeof(float)) == 0);
     }
-    assert(!csb_v22_arrow_build(front, 1, &n));
-    assert(csb_v22_arrow_build(front, capacity, &n) && n == 5976);
-    assert(!csb_v22_arrow_build(front, (size_t)n*8u-1, &n));
-    unsigned arrow_bands = 0, feather_stripes[2] = {0,0};
-    float arrow_head_span = 0;
-    float arrow_left = 0, arrow_right = 0;
-    for (int i = 0; i < n; ++i) {
-        const float *v = front+i*8;
-        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
-        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
-        unsigned band = (unsigned)(8*v[3]);
-        arrow_bands |= 1u << band;
-        if (band == 2 || band == 3) {
-            assert(v[0] > 0.19f);
-            arrow_head_span = fmaxf(arrow_head_span, fabsf(v[2]));
-        } else if (band == 4 || band == 5) {
-            assert(v[0] < -0.14f);
-            float stripe = (v[0]+fabsf(v[2]))*82/0.9f+21;
-            int k = (int)stripe;
-            /* Sample stripe centres on the faces before the outer taper. */
-            if (fabsf(v[2]) < 0.016f && fabsf(v[7]) < 0.999f &&
-                fabsf(stripe-k-0.5f) < 0.01f) {
-                assert(k >= 0 && k < 7 && band == 4u+(unsigned)(k%2));
-                feather_stripes[v[2] > 0] |= 1u << k;
+    for (int distant = 0; distant <= 1; ++distant) {
+        int (*build)(float *, size_t, int *) =
+            distant ? csb_v22_distant_arrow_build : csb_v22_arrow_build;
+        assert(!build(front, 1, &n));
+        assert(build(front, capacity, &n) && n == (distant ? 3228 : 5976));
+        assert(!build(front, (size_t)n*8u-1, &n));
+        unsigned arrow_bands = 0, feather_stripes[2] = {0,0};
+        float arrow_head_span = 0;
+        float arrow_left = 0, arrow_right = 0;
+        for (int i = 0; i < n; ++i) {
+            const float *v = front+i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+            unsigned band = (unsigned)(8*v[3]);
+            arrow_bands |= 1u << band;
+            if (band == 2 || band == 3) {
+                assert(v[0] > 0.19f);
+                arrow_head_span = fmaxf(arrow_head_span, fabsf(v[2]));
+            } else if (band == 4 || band == 5) {
+                assert(v[0] < -0.14f);
+                float stripe = (v[0]+fabsf(v[2]))*82/0.9f+21;
+                int k = (int)stripe;
+                /* Sample stripe centres on the faces before the outer taper. */
+                if (fabsf(v[2]) < 0.016f && fabsf(v[7]) < 0.999f &&
+                    fabsf(stripe-k-0.5f) < 0.01f) {
+                    assert(k >= 0 && k < 7 && band == 4u+(unsigned)(k%2));
+                    feather_stripes[v[2] > 0] |= 1u << k;
+                }
+            }
+            arrow_left = fminf(arrow_left, v[0]); arrow_right = fmaxf(arrow_right, v[0]);
+        }
+        assert(arrow_bands == 0x7f && arrow_head_span > 0.024f);
+        assert(feather_stripes[0] == 0x7f && feather_stripes[1] == 0x7f);
+        assert(!csb_v22_arrow_flight_transform(front, n, 4, 0, 0));
+        assert(fabsf(arrow_left + 0.9f*22.5f/82) < 0.00001f);
+        assert(fabsf(arrow_right - 0.9f*22.5f/82) < 0.00001f);
+        /* G515 non-shadow spans, including the open back of the point. */
+        static const int spans[5][4] = {
+            {0,6,41,42}, {1,7,42,44}, {2,45,-1,-1}, {1,7,42,44}, {0,6,41,42}
+        };
+        for (int row = 0; row < 5; ++row) {
+            const int *r = spans[row];
+            for (int x = 0; x < 46; ++x) {
+                int solid = (x >= r[0] && x <= r[1]) || (x >= r[2] && x <= r[3]);
+                /* Outer samples lie on the exact tip and feather edges.
+                 * Step inside by a ten-thousandth of a pixel for rounding. */
+                float px = x == 0 ? -22.4999f : x == 45 ? 22.4999f : x-22.5f;
+                assert(!!isfinite(item_surface(front, n, px, row-2, 8, NULL)) == solid);
             }
         }
-        arrow_left = fminf(arrow_left, v[0]); arrow_right = fmaxf(arrow_right, v[0]);
+        for (int direction = 0; direction < 4; ++direction) {
+            memcpy(mirror, front, (size_t)n*8u*sizeof(float));
+            assert(csb_v22_arrow_flight_transform(mirror, n, direction, 0.3f, -0.7f));
+            const float dx[4] = {0,1,0,-1}, dz[4] = {-1,0,1,0};
+            for (int i = 0; i < n; ++i) {
+                const float *a = front+i*8, *b = mirror+i*8;
+                float forward = (b[0]-0.3f)*dx[direction]+(b[2]+0.7f)*dz[direction];
+                assert(fabsf(b[1]-0.5f-a[1]+0.85f*0.9f/82.0f) < 0.00001f);
+                assert(fabsf(forward-a[0]) < 0.00001f);
+                assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1) < 0.0001f);
+            }
+        }
     }
-    assert(arrow_bands == 0x7f && arrow_head_span > 0.024f);
-    assert(feather_stripes[0] == 0x7f && feather_stripes[1] == 0x7f);
     assert(!csb_v22_arrow_textures(palette, color, detail, 1));
     assert(csb_v22_arrow_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
     const int arrow_indices[] = {5,3,15,13,8,11,13};
     for (int i = 0; i < 7; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[arrow_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[2*64+3] < detail[4*64+3]);
-    assert(!csb_v22_arrow_flight_transform(front, n, 4, 0, 0));
-    assert(fabsf(arrow_left + 0.9f*22.5f/82) < 0.00001f);
-    assert(fabsf(arrow_right - 0.9f*22.5f/82) < 0.00001f);
-    for (int direction = 0; direction < 4; ++direction) {
-        memcpy(mirror, front, (size_t)n*8u*sizeof(float));
-        assert(csb_v22_arrow_flight_transform(mirror, n, direction, 0.3f, -0.7f));
-        const float dx[4] = {0,1,0,-1}, dz[4] = {-1,0,1,0};
-        for (int i = 0; i < n; ++i) {
-            const float *a = front+i*8, *b = mirror+i*8;
-            float forward = (b[0]-0.3f)*dx[direction]+(b[2]+0.7f)*dz[direction];
-            assert(fabsf(b[1]-0.5f-a[1]+0.85f*0.9f/82.0f) < 0.00001f);
-            assert(fabsf(forward-a[0]) < 0.00001f);
-            assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1) < 0.0001f);
-        }
-    }
     assert(!csb_v22_staff_build(front, 1, &n));
     assert(csb_v22_staff_build(front, capacity, &n) && n == 5880);
     assert(!csb_v22_staff_build(front, (size_t)n*8u-1, &n));

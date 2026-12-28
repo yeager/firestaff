@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern preserves both striped feathers and the open-backed Arrow point with fewer triangles at distance.
 - CSB Modern preserves the Poison Dart’s four collars, swept vanes and flight colours with fewer triangles at distance.
 - CSB Modern preserves all four points of the Throwing Star while reducing distant geometry.
 - CSB Modern shared OpenGL output supports adaptive scene resolution without pixel readback.

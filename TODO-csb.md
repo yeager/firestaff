@@ -5067,3 +5067,9 @@ samples. Check edge visibility during natural throws across C14.
 
 Inspect the dark sample at column 23 under the vanes and the visibility
 of the needle in natural combat across C14.
+
+
+## CSB G515 distance review
+
+Inspect the seven feather stripes and silver point in natural arrow
+flight at the C14 transition, especially in the narrow G454 view.
