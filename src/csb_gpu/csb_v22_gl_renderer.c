@@ -421,6 +421,13 @@ static const char scene_fragment_source[] =
     "coverage=grate_coverage(albedo_atlas,uv,grate_rect);"
     "else coverage=texelFetch(albedo_atlas,p,0).a;}"
     "if(coverage<0.5)discard;\n"
+    /* F0111 applies G439 as a cutout. After testing the damaged mask,
+     * sample the surviving timber, rivets and Ra rays from their intact
+     * source material. Do not move the mask, shadow or relief geometry. */
+    "if(source_mask!=0&&decal_mode==0){"
+    "for(int i=8;i<=10;i++){vec4 cut=shared_rects[i];"
+    "if(all(greaterThanEqual(uv,cut.xy))&&all(lessThanEqual(uv,cut.zw))){"
+    "uv=shared_rects[i-3].xy+(uv-cut.xy);break;}}}"
     "vec3 albedo=source.rgb;\n"
     "vec4 detail=texture(detail_atlas,uv);float normal_length=actor_detail_mips!=0?filtered_normal_length(detail.rgb):1.0;\n"
     "float metal=material_metallic,ao=1.0;"
@@ -3266,6 +3273,15 @@ static int draw_internal(
                      1, native_riveted);
         glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[7]"),
                      1, native_ra);
+        const float y0=(CSB_V22_F31_DAMAGED_Y+0.5f)/CSB_V22_F31_ATLAS_HEIGHT;
+        const float y1=(CSB_V22_F31_DAMAGED_Y+87.5f)/CSB_V22_F31_ATLAS_HEIGHT;
+        const float damaged[3][4] = {
+            {native_timber[0], y0, native_timber[2], y1},
+            {native_riveted[0], y0, native_riveted[2], y1},
+            {native_ra[0], y0, native_ra[2], y1}
+        };
+        glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[8]"),
+                     3, &damaged[0][0]);
     }
     glUniform1f(glGetUniformLocation(state->scene_program,
                                     "atmosphere_density"),

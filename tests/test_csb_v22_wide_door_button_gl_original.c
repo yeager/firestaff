@@ -848,12 +848,22 @@ int main(int argc, char **argv)
     printf("F31%s G257 visible rays: %d/%d, spill: %d\n",argv[4],lit,rays,spill);
     if (rays<1900 || lit*100<rays*95 || spill>0) FAIL();
     /* C3791..3 keep the lower 23, 45 and 67 rows of G257.
-     * Check the moving mask and its shared readback at each position. */
-    for (int choice=0;choice<16;++choice) {
+     * The final case applies the fixed C15 destruction mask. F0111
+     * keeps panel pixels under index 9 and cuts holes under index 10. */
+    uint8_t damage[96*88];
+    if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,439,
+            damage,sizeof(damage),&part) || part.width!=96 || part.height!=88) FAIL();
+    int intact=0;
+    for (size_t i=0;i<sizeof(damage);++i) {
+        if (damage[i]!=9 && damage[i]!=10) FAIL();
+        intact+=damage[i]==9;
+    }
+    if (intact!=3270) FAIL();
+    for (int choice=0;choice<17;++choice) {
         const int state=1+choice/4, flip=choice%4;
-        const int rows=state==4 ? 88 : 22*state+1;
+        const int rows=state>=4 ? 88 : 22*state+1;
         profile.f31_doors=(CSB_V1_F31DoorFrame){
-            0,19,1,2,{(uint8_t)flip},{(uint8_t)state}};
+            0,19,1,2,{(uint8_t)flip},{(uint8_t)(state==5 ? 0 : state)}};
         uint32_t seed=runtime->csbwin_random_seed;
         const double bottom=1.0-rows/88.0;
         dungeon.raw_data[panel]=(uint8_t)(0x98|state);
@@ -880,13 +890,18 @@ int main(int argc, char **argv)
                 if (flip&1) u=95-u;
                 const uint8_t *p=decorated+4*(y*W+x);
                 int yellow=p[0]>p[2]+55 && p[1]>p[2]+55;
-                if (decoded[v*96+u]==11) { ++rays; lit+=yellow; }
-                else spill+=yellow;
+                if (decoded[v*96+u]==11 && (state!=5 || damage[v*96+u]==9)) {
+                    ++rays;
+                    lit+=yellow;
+                } else spill+=yellow;
             }
         }
         printf("F31%s G257 state %d flip %d visible rays: %d/%d, spill: %d\n",
                argv[4],state,flip,lit,rays,spill);
-        if (rays<400*state || lit*100<rays*85 || spill) FAIL();
+        if (state==5) {
+            if (rays<750 || lit*100<rays*97 || spill ||
+                frame_primitives+ra_triangles!=flat_primitives) FAIL();
+        } else if (rays<400*state || lit*100<rays*85 || spill) FAIL();
     }
     memset(&profile.f31_doors,0,sizeof(profile.f31_doors));
     dungeon.raw_data[panel]=0x9c;
@@ -928,6 +943,26 @@ int main(int argc, char **argv)
     }
     printf("F31%s G254 rivet contrast: %d/%d\n",argv[4],visible_rivets,rivets);
     if (rivets!=44 || visible_rivets!=rivets) FAIL();
+    /* The surviving left stile retains G251's smooth board face or
+     * G254's dark inset edge. Neither can carry the full relief mesh. */
+    dungeon.raw_data[panel]=0x9d;
+    for (int set=1;set<=2;++set) {
+        dungeon.map_door_set1[0]=set;
+        if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
+                &quads,&frame_primitives) ||
+            frame_primitives+ra_triangles!=flat_primitives) FAIL();
+        int grain=0, edge=0;
+        for (int y=44;y<136;++y) {
+            for (int x=286;x<294;++x) {
+                int k=(y*W+x)*4;
+                grain+=abs(plain[k-4*W]+plain[k+4*W]-2*plain[k]);
+            }
+            edge+=plain[(y*W+290)*4]-plain[(y*W+294)*4];
+        }
+        printf("F31%s damaged set %d grain %.2f, edge %.2f\n",
+               argv[4],set,grain/(92.0*8),edge/92.0);
+        if ((set==1 && grain>5*92*8) || (set==2 && edge<15*92)) FAIL();
+    }
     result=0;
 done:
     csb_v22_gl_viewport_close(&viewport);

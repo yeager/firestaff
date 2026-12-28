@@ -119,8 +119,9 @@ outcomes and natural timing.
 ## CSB Modern Ra door review
 
 Reach a set-three door in the MINI adventure and compare its opening
-and destruction with Tsugaru. Check oblique motion and the fixed overlay
-on destroyed leaves. Controlled tests cover F0111 reflections on closed
+and destruction with Tsugaru. Check oblique motion and flips under
+the destruction mask. The fixed D1C mask and material are verified.
+Controlled tests cover F0111 reflections on closed
 and rising front panels at D1C, D2C and D3C. Check the first preview
 before a committed F0128 page and natural timing separately.
 
@@ -133,8 +134,8 @@ depth and twin grips during flight.
 
 Find a natural set-two encounter and compare G254 against Tsugaru.
 Review oblique views, natural movement and destruction. Controlled front
-views cover all three rising states. Only complete closed front panels
-have modeled rails and fasteners.
+views cover all three rising states and the damaged material at D1C.
+Only complete closed front panels have modeled rails and fasteners.
 
 ## CSB Modern door frame
 

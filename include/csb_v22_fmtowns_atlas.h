@@ -23,6 +23,8 @@
 #define CSB_V22_F31_RIVETED_Y 257
 #define CSB_V22_F31_RA_X 197
 #define CSB_V22_F31_RA_Y 257
+/* G439-masked sets 1..3 reuse the intact columns. */
+#define CSB_V22_F31_DAMAGED_Y 346
 #define CSB_V22_F31_ATLAS_RGBA_BYTES \
     (CSB_V22_F31_ATLAS_WIDTH * CSB_V22_F31_ATLAS_HEIGHT * 4)
 

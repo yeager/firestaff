@@ -347,6 +347,22 @@ through two per edition, with 531 controlled D1C crops from 177 adjacent
 views. Some viewpoints were teleporters. These checks cover geometry
 and shadow bounds without establishing natural movement or timing.
 
+## CSB Modern damaged door materials
+
+F0111 applies G439 after drawing the door. F31E/J both have 3,270
+index-9 pixels that retain the underlying panel and 5,178 index-10
+cutouts. Modern now tests the damaged coverage first and shades the
+surviving pixels with the corresponding G251, G254 or G257 material.
+The full closed relief remains absent and the shadow keeps its mask.
+
+At the original prison door (19,2), the controlled D1C test switches
+the door state in memory and substitutes the riveted and Ra sets.
+At 704×216, only 10 of 789 expected G257 samples were yellow with shared
+PBR and 732 without it. Both paths now preserve all 789 with zero spill
+into holes. Both editions passed the G251 board and G254 inset checks,
+including software GL with shared PBR. Natural destruction timing and
+random flips still need verification.
+
 ## CSB Modern Ra door
 
 Closed front set-three panels use 18 faceted highlights fitted to the

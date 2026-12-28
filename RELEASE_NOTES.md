@@ -240,6 +240,7 @@
 - CSB resolves a single owned source projectile before Chaos relocation.
 - CSB Modern shows a recessed stone door track when looking sideways from inside a doorway.
 - CSB Modern keeps torch shadows aligned with the visible iron grate as it rises.
+- Damaged doors in CSB Modern retain their wood grain, metal finish or golden Ra pattern around the opening.
 - CSB Modern adds source-fitted timber boards and filtered grain to closed set-one doors.
 - CSB Modern smooths the closed iron grate contour between source texels.
 - CSB suppresses direct Chaos group reactions after victory on the party map.
