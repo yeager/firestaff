@@ -6416,3 +6416,12 @@ subsequent title-state dispatch separate.
 The SH-2 verifier compares the original prefix with the native projection
 at the threshold, with a pending service, with a set latch and across
 signed overflow. It also checks rollback on callback failure.
+
+
+The owned title session can run the outer prefix and the state dispatcher
+as one frame through `nexus_v1_title_session_step_outer_frame`.
+The session retains its previous RAM and presentation state until both
+steps succeed. Tests exercise failure in the prefix and in the following
+state-zero transfer using the retail bootstrap. External callbacks remain
+responsible for their hardware effects. The main host idle loop still needs
+to schedule this source frame path with the original camera motion.

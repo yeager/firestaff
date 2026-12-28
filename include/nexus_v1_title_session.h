@@ -317,6 +317,15 @@ int nexus_v1_title_session_step_frame_from_work_ram(Nexus_TitleScreen *title,
     uint16_t buttons, int probe_result, Nexus_V1_TitleState0ApplyCall call,
     void *context, Nexus_V1_TitleFrameResult *result);
 
+/* Run the retail outer-frame prefix before the source state dispatcher.
+ * The callback handles external effects in source order. The session and
+ * outputs remain unchanged on failure. The caller supplies the probe result
+ * for 0601EC24 and the source tick count. */
+int nexus_v1_title_session_step_outer_frame(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
+    uint16_t buttons, int probe_result, Nexus_V1_TitleState0ApplyCall call,
+    void *context, int *triggered, Nexus_V1_TitleFrameResult *result);
+
 /* Render the owned menu, reusing an unchanged frame when possible. The
  * source assets borrowed by the session must remain immutable. */
 int nexus_v1_title_session_render_menu(const Nexus_TitleScreen *title,

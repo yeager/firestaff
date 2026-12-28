@@ -21,6 +21,69 @@
 #include <stdlib.h>
 #include <string.h>
 
+typedef struct { unsigned count; int fail; } OuterPrefixProbe;
+
+static int title_outer_prefix_probe(void *context,
+    const Nexus_V1_TitleState0Event *event, uint8_t *ram, size_t size)
+{
+    OuterPrefixProbe *probe = context;
+    (void)ram;
+    /* The session owns these transfers and also reports them to the host. */
+    if (size == 0x100000u &&
+        (event->call == 0x06023080U || event->call == 0x0603f644U))
+        return !(probe->fail == 2 && event->call == 0x06023080U);
+    if (size != 0x100000u || probe->count >= 2 ||
+        event->call != (probe->count ? 0x0601ebceU : 0x0601ec24U)) return 0;
+    ++probe->count;
+    return probe->fail != 1 || probe->count != 2;
+}
+
+static int verify_title_outer_frame(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state)
+{
+    const uint8_t *current = title->scene_binding->scene->work_ram_high;
+    uint8_t *original = malloc(0x100000u), *seed = malloc(0x100000u);
+    Nexus_V1_TitleFrameResult frame;
+    OuterPrefixProbe probe = {0, 1};
+    int triggered = -1, ok = 0;
+    if (!original || !seed) goto done;
+    memcpy(original, current, 0x100000u);
+    memcpy(seed, original, 0x100000u);
+    memset(seed + 0x80c8c, 0, 4);
+    memset(seed + 0x82d54, 0, 4);
+    memset(seed + 0x82d58, 0, 4);
+    seed[0x82d5a] = 5;
+    seed[0x82d5b] = 0x27;
+    if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, state))
+        goto done;
+    if (nexus_v1_title_session_step_outer_frame(title, state, 1, 0, 0, 1,
+            title_outer_prefix_probe, &probe, &triggered, &frame) ||
+        probe.count != 2 || triggered != -1 ||
+        memcmp(title->scene_binding->scene->work_ram_high, seed, 0x100000u)) goto restore;
+    /* Failure in the state handler must roll back the completed prefix too. */
+    probe = (OuterPrefixProbe){0, 2};
+    if (nexus_v1_title_session_step_outer_frame(title, state, 1, 0, 0, 1,
+            title_outer_prefix_probe, &probe, &triggered, &frame) ||
+        probe.count != 2 || triggered != -1 ||
+        memcmp(title->scene_binding->scene->work_ram_high, seed, 0x100000u)) goto restore;
+    probe = (OuterPrefixProbe){0, 0};
+    if (!nexus_v1_title_session_step_outer_frame(title, state, 1, 0, 0, 1,
+            title_outer_prefix_probe, &probe, &triggered, &frame) ||
+        triggered != 1 || probe.count != 2 || frame.source_state != 0 ||
+        !frame.processed) goto restore;
+    current = title->scene_binding->scene->work_ram_high;
+    if (current[0x82d57] != 1 || current[0x82d5a] != 5 ||
+        current[0x82d5b] != 0x28 || current[0x82d1b] != 1) goto restore;
+    ok = 1;
+restore:
+    if (!nexus_v1_title_session_update_from_work_ram(title, original, 0x100000u, 1, state))
+        ok = 0;
+done:
+    free(seed);
+    free(original);
+    return ok;
+}
+
 typedef struct {
     int calls, accept, valid;
 } TitleMapProbe;
@@ -1030,7 +1093,8 @@ int main(int argc, char **argv)
                 Nexus_V1_RetailTitleMenuState initial;
                 Nexus_V1_TitleFrameResult frame_result;
                 nexus_v1_retail_title_menu_init(&initial);
-                installed = nexus_v1_title_session_step_frame_from_work_ram(&source_title,
+                installed = verify_title_outer_frame(&source_title, &initial) &&
+                    nexus_v1_title_session_step_frame_from_work_ram(&source_title,
                     &initial, 1, 0, 0, 0, NULL, NULL, &frame_result) &&
                     frame_result.source_state == 0 && frame_result.processed &&
                     source_title.scene_binding->scene->work_ram_high[0x82d1b] == 1;

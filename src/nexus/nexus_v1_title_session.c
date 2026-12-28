@@ -1513,6 +1513,52 @@ int nexus_v1_title_session_step_frame_from_work_ram(Nexus_TitleScreen *title,
         camera_word, buttons, probe_result, call, context, result);
 }
 
+int nexus_v1_title_session_step_outer_frame(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
+    uint16_t buttons, int probe_result, Nexus_V1_TitleState0ApplyCall call,
+    void *context, int *triggered, Nexus_V1_TitleFrameResult *result)
+{
+    struct Nexus_V1_TitleSession *session, *saved;
+    Nexus_V1_TitleFrameResult frame;
+    uint8_t *staged;
+    int trigger, ok = 0;
+    if (!title || !(session = title->owned_scene_session) ||
+        title->scene_binding != &session->host || !session->ram || !state ||
+        !triggered || !result) return 0;
+    saved = malloc(sizeof(*saved));
+    staged = malloc(0x100000u);
+    if (!saved || !staged) {
+        free(staged);
+        free(saved);
+        return 0;
+    }
+    *saved = *session;
+    memcpy(staged, session->ram, 0x100000u);
+    if (!nexus_v1_title_outer_prelude_apply(session->host.dm, session->host.dm_size,
+            staged, 0x100000u, 1, ticks, probe_result, call, context, &trigger))
+        goto done;
+    /* Retain the original RAM until both publications succeed. The update
+     * routine owns and frees the temporary RAM pointer supplied here. */
+    session->ram = staged;
+    staged = NULL;
+    if (!nexus_v1_title_session_update_from_work_ram(title, session->ram,
+            0x100000u, 1, state) ||
+        !nexus_v1_title_session_step_frame_from_work_ram(title, state, ticks,
+            mask, buttons, probe_result, call, context, &frame)) {
+        free(session->ram);
+        *session = *saved;
+        goto done;
+    }
+    free(saved->ram);
+    *triggered = trigger;
+    *result = frame;
+    ok = 1;
+done:
+    free(staged);
+    free(saved);
+    return ok;
+}
+
 static uint32_t title_session_read_long(const uint8_t *p)
 {
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
