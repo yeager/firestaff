@@ -1,5 +1,5 @@
 # Unreleased development notes
-- In DM1 Modern, the Mummy’s bandages now follow the chest and waist more closely, keeping the diagonal folds visible during attacks.
+- In DM1 Modern, a raised bandage crosses the Mummy's cheeks below the eyes, and diagonal chest and waist folds remain visible during attacks.
 - English DM1 PC 3.4 updates the stamina bar after walking on the original champion redraw schedule.
 - English DM1 PC 3.4 restores the original stone pattern behind wall inscriptions in the Hall of Champions.
 - DM1 Modern restores Mummy linen, Screamer foliage and other creature surface details in OpenGL 32:9 side views.

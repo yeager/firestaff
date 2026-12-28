@@ -1,3 +1,9 @@
+## Modern Mummy cheek wrap
+
+Fitted a [diagonal linen turn](docs/dm1/tripo-creature-import.md#mummy-face-and-linen)
+under the sockets and over the bridge. The mesh checks cover its slope
+and depth through the strike. The combined figure has 5,460 triangles.
+
 ## Modern Mummy torso wraps
 
 Reshaped four [Bob linen turns](docs/dm1/tripo-creature-import.md#mummy-torso-wraps)

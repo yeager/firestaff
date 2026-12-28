@@ -416,9 +416,9 @@ and the sculpt retains angular stone plates.
 
 ## Mummy (ID 10) and Python setup
 
-The Mummy adds 904 triangles of rolled linen and 60 facial triangles
+The Mummy adds 916 triangles of rolled linen and 60 facial triangles
 to the 4,484 triangles of the realistic Tripo study. The combined
-mesh uses 2,730 positions and 5,448 triangles. The local GLB has SHA-256
+mesh uses 2,738 positions and 5,460 triangles. The local GLB has SHA-256
 `78cf5c5026cfebba7349cca8b5ef0abf8ef29ee529309b54c443c295c77fbec2`.
 The original G613–G616 views guide its pale linen, dark sockets, forward
 reach, split stance and raised hands. The importer blends three relaxation
@@ -429,7 +429,7 @@ original corner UVs. CPU and GL apply it over the sampled vertex colors.
 Bob 1.3.1 evaluates `assets-v2/creatures/modern3d/bob/details/10-mummy.pipe`
 to position the shoulders, elbows, wrists and knees. G614 shows one wrist
 above the other. The forearms rotate separately and the two hands rise
-together for the strike. Ten closed Bob lofts form the brow, collar,
+together for the strike. Eleven closed Bob lofts form the brow, cheek, collar,
 crossed chest, waist, hip, thigh and calf turns. The inset rims darken the
 folds and the linen uses zero metallic weight across the UV seams.
 
@@ -469,6 +469,13 @@ and the transition between the two original mouth shapes are inferred.
 The original-media replay checks floor and door ownership separately
 from shading. It does not compare the 3D frame pixel for pixel to DOS.
 
+The cheek wrap follows the pale strip below the eye openings in G613
+rows 10–12. A closed, four-ring loft descends from the high cheek over
+the bridge and tucks into the opposite cheek above the opening jaw.
+This diagonal and its projection are inferred. Reducing the collar and
+calf rings from ten to eight samples each recovers 48 of the 60 added
+triangles. The cheek remains fixed to the skull through the strike.
+
 ### Mummy torso wraps
 
 The circular turns cut through the broad front of the Tripo torso.
@@ -481,12 +488,12 @@ A front depth check on the resting runtime mesh counted 63,982 visible
 samples on those four turns before the edit and 88,895 after it. To
 repeat, project along −Z onto 440×640 sample centres at 0.001 spacing
 from the lower left corner (−0.220, 0.842). Keep the highest Z at each
-sample across all triangles and count those owned by vertices 2354–2569
+sample across all triangles and count those owned by vertices 2346–2561
 (zero based). This measures exposed geometry, not game pixels.
 
 The original PC34 replay at ticks 446 and 464 showed more continuous
-diagonal folds on CPU and offscreen OpenGL. The shoulders, face and
-feet retain their earlier geometry. Bob reported 14 closed components
+diagonal folds on CPU and offscreen OpenGL. The shoulders and feet retain
+their earlier geometry. Bob reported 15 closed components
 at rest, both gait extremes, half strike and full strike. Separate
 turns still overlap the underlying cloth.
 
