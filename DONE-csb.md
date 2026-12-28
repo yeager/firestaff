@@ -15656,3 +15656,9 @@ GL and DM1 food CPU/GL tests passed. Thickness and dimples are inferred.
 
 F0282 cancellation now closes the first candidate's spell panel when
 the caster is cleared. F31E/J passed cancel, reopen and resurrection.
+
+## CSB G504 Shank
+
+GPT-6.3 Astra fitted a Bob bone and cut face to the shared roast.
+All 253 sampled silhouette points matched both editions. Floor and flight
+GL and DM1 food CPU/GL tests passed. Joint depth remains inferred.

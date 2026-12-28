@@ -4937,3 +4937,7 @@ Review bore depth and folds during natural throws.
 ## CSB G570 Screamer Slice review
 
 Review thickness and dimples during natural play.
+
+## CSB G504 Shank review
+
+Review the joint depth and natural throws.

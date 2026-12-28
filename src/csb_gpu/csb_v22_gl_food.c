@@ -11,6 +11,84 @@ typedef struct { unsigned short a, b, c; unsigned char material; } FoodFace;
 #include "csb_v22_bread_mesh.inc"
 #include "csb_v22_worm_round_mesh.inc"
 #include "csb_v22_screamer_slice_mesh.inc"
+#include "csb_v22_shank_bone_mesh.inc"
+
+/* ReDMCSB DUNGEON.C G0237:243 and DUNVIEW.C G0209:1429,
+ * F0115:4927-4933 select G504. F31E names C174 SHANK. The black
+ * silhouette in both G504 and icon G047 C174 is the dark roast.
+ * Fit the shared meat to the long taper and add the two joint ends. */
+static int shank_build(const DM1ModernCreatureMesh *mesh, float *vertices,
+                       size_t capacity, int *vertex_count)
+{
+    enum { FACES = sizeof(shank_bone_faces)/sizeof(shank_bone_faces[0]) };
+    static const struct { float col, base, scale; } profile[] = {
+        {2,-2.16f,1.27f},{4,-2,1.215f},{5,-1.27f,1},{7,-0.81f,0.975f},
+        {8,-0.52f,0.9f},{11,0,0.965f},{12,0.16f,0.96f},{13,0.66f,0.9f},
+        {14,0.69f,0.941f},{16,0.65f,0.94f},{18,0.51f,0.96f},
+        {19,1.1f,0.92f},{20,1.53f,0.85f},{21,0.74f,0.89f},{22.5f,-0.52f,1.03f}
+    };
+    const float unit = 0.9f/82;
+    size_t count = FACES*3u, n = 0;
+    for (unsigned i = 0; i < mesh->indexCount; ++i)
+        if (mesh->vertices[mesh->indices[i]].material == 1) ++count;
+    if (count > capacity/8u) return 0;
+    for (unsigned i = 0; i < mesh->indexCount; ++i) {
+        const DM1ModernCreatureVertex *p = mesh->vertices + mesh->indices[i];
+        if (p->material != 1) continue;
+        float *v = vertices+8u*n++;
+        float col = 10.55f+p->x*(11/1.8f)*2.31f, y = p->y*(11/1.8f);
+        size_t k = 1;
+        while (k+1 < sizeof(profile)/sizeof(profile[0]) && col > profile[k].col) ++k;
+        float width = profile[k].col-profile[k-1].col;
+        float ds = (profile[k].scale-profile[k-1].scale)/width;
+        float db = (profile[k].base-profile[k-1].base)/width;
+        float sy = profile[k-1].scale+ds*(col-profile[k-1].col);
+        float h = sy*y+profile[k-1].base+db*(col-profile[k-1].col);
+        float ny = p->ny/sy, nx = p->nx/2.31f-(db+y*ds)*ny, nz = p->nz/1.6f;
+        float inv = 1.0f/sqrtf(nx*nx+ny*ny+nz*nz);
+        v[0] = (col-11)*unit; v[1] = fminf(11,h)*unit;
+        v[2] = p->z*(11/1.8f)*1.6f*unit;
+        v[3] = 0.0625f; v[4] = 0.45f;
+        v[5] = nx*inv; v[6] = ny*inv; v[7] = nz*inv;
+    }
+    /* The broken light streak below the centre follows the grain
+     * down to the underside. Keep material indices constant per face. */
+    for (size_t i = 0; i < n; i += 3) {
+        float *p = vertices+8*i;
+        float col = 11+(p[0]+p[8]+p[16])/(3*unit);
+        float h = (p[1]+p[9]+p[17])/(3*unit);
+        float z = (p[2]+p[10]+p[18])/(3*unit);
+        int grain = (col > 6 && col < 11 && fabsf(h-2.5f) < 0.39f) ||
+                    (col > 11 && col < 13 && fabsf(h-3.5f) < 0.39f) ||
+                    (col > 15 && col < 18 && fabsf(h-4.5f) < 0.39f);
+        int edge = (col > 8 && col < 13 && h < 0.7f) ||
+                   (col > 13 && col < 19 && h < 1.8f);
+        if (edge || (z > 0 && grain))
+            p[3] = p[11] = p[19] = 0.1875f;
+    }
+    for (unsigned i = 0; i < FACES; ++i) {
+        Point p[] = {shank_bone_points[shank_bone_faces[i].a],
+                     shank_bone_points[shank_bone_faces[i].b],
+                     shank_bone_points[shank_bone_faces[i].c]};
+        Point a = {p[1].x-p[0].x,p[1].y-p[0].y,p[1].z-p[0].z};
+        Point b = {p[2].x-p[0].x,p[2].y-p[0].y,p[2].z-p[0].z};
+        float x = a.y*b.z-a.z*b.y, y = a.z*b.x-a.x*b.z, z = a.x*b.y-a.y*b.x;
+        float inv = 1.0f/sqrtf(x*x+y*y+z*z);
+        unsigned band = shank_bone_faces[i].material;
+        float col = 11+(p[0].x+p[1].x+p[2].x)/3;
+        float h = (p[0].y+p[1].y+p[2].y)/3;
+        if (band == 2 && col > 2.4f && h > 1) band = 4;
+        if (band == 3 && (col > 21.75f || h < 3.8f)) band = 1;
+        for (int j = 0; j < 3; ++j) {
+            float *v = vertices+8u*n++;
+            v[0] = p[j].x*unit; v[1] = p[j].y*unit; v[2] = p[j].z*unit;
+            v[3] = (band+0.5f)/8; v[4] = band == 3 ? 0.37f : 0.46f;
+            v[5] = x*inv; v[6] = y*inv; v[7] = z*inv;
+        }
+    }
+    *vertex_count = (int)n;
+    return n == count;
+}
 
 /* ReDMCSB DUNGEON.C G0237:239 and DUNVIEW.C G0209:1449,
  * F0115:4927-4933 select G524. The F31 loaf has a straight cut face
@@ -280,6 +358,7 @@ int csb_v22_shared_food_build(int subtype, float *vertices, size_t capacity,
     if (subtype == 29) return apple_build(asset->rest, vertices, capacity, vertex_count);
     if (subtype == 30) return corn_build(asset->rest, vertices, capacity, vertex_count);
     if (subtype == 32) return cheese_build(asset->rest, vertices, capacity, vertex_count);
+    if (subtype == 35) return shank_build(asset->rest, vertices, capacity, vertex_count);
     float scale = (0.9f * height[subtype-29] / 82.0f) / 1.8f;
     for (unsigned i = 0; i < asset->rest->indexCount; ++i) {
         const DM1ModernCreatureVertex *v = asset->rest->vertices + asset->rest->indices[i];
@@ -324,6 +403,8 @@ int csb_v22_shared_food_textures(int subtype, const uint8_t palette[16][3],
     } else if (subtype == 34) {
         nearest[0] = 8; nearest[1] = 5; nearest[2] = 3; nearest[3] = 7;
         nearest[4] = 6; nearest[5] = 11; nearest[6] = 13; nearest[7] = 1;
+    } else if (subtype == 35) {
+        nearest[0] = 0; nearest[1] = 12; nearest[2] = 15; nearest[3] = 8; nearest[4] = 13;
     } else {
         const DM1ModernItemImport *asset = dm1_modern_item_import_checked(10, subtype);
         if (!asset || asset->materialCount > 4) return 0;
@@ -343,7 +424,7 @@ int csb_v22_shared_food_textures(int subtype, const uint8_t palette[16][3],
     }
     for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) {
         size_t i = ((size_t)y*128u+x)*4u;
-        int material = x / (subtype == 33 || subtype == 34 ? 16 : 32);
+        int material = x / (subtype >= 33 && subtype <= 35 ? 16 : 32);
         float shade = 0.72f + 0.28f*(float)(x % 32)/31.0f;
         if (subtype == 33) {
             float fibre = cosf(4*x+1.6f*sinf(y*0.41f))*sinf(0.7f*y);
@@ -370,6 +451,7 @@ int csb_v22_shared_food_textures(int subtype, const uint8_t palette[16][3],
             detail[i+2] = 254;
             detail[i+3] = (uint8_t)(214+grain*14);
         } else {
+            if (subtype == 35) shade = 0.94f;
             detail[i] = detail[i+1] = 128; detail[i+2] = 255;
             detail[i+3] = (uint8_t)(y*255.0f/63.0f + 0.5f);
         }

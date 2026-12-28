@@ -77,6 +77,12 @@ static void check_food_contour(const float *vertices, int count, int subtype)
         {1,25,-1,-1},{1,25,-1,-1},{2,24,-1,-1},{3,23,-1,-1},
         {4,22,-1,-1},{6,20,-1,-1},{10,16,-1,-1}
     };
+    /* G504 uses black on the shank itself. */
+    static const int shank[11][4] = {
+        {14,19,-1,-1},{12,20,-1,-1},{10,21,-1,-1},{9,22,-1,-1},
+        {7,22,-1,-1},{6,22,-1,-1},{4,22,-1,-1},{3,22,-1,-1},
+        {0,19,-1,-1},{0,18,-1,-1},{1,12,-1,-1}
+    };
     static const struct {
         int width, height, centre, vertices;
         unsigned bands;
@@ -87,9 +93,10 @@ static void check_food_contour(const float *vertices, int count, int subtype)
         {27,16,12,7128,15,bread},
         {29,15,12,12552,7,cheese},
         {21,24,10,18816,63,slice},
-        {30,23,13,17664,255,worm}
+        {30,23,13,17664,255,worm},
+        {23,11,11,8904,31,shank}
     };
-    assert(subtype >= 29 && subtype <= 34);
+    assert(subtype >= 29 && subtype <= 35);
     int index = subtype-29;
     int width = cases[index].width, height = cases[index].height;
     int centre = cases[index].centre;
@@ -135,6 +142,9 @@ static void check_food_contour(const float *vertices, int count, int subtype)
         assert(centre_band[2] >= 3 && centre_band[2] <= 5);
         assert(centre_band[4] == 6 && centre_band[5] == 7);
         assert(depth[5] < depth[4] && centre_band[17] == 0);
+    }
+    if (subtype == 35) {
+        assert(centre_band[5] == 0 && centre_band[7] == 1);
     }
     int differences = 0;
     for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
@@ -272,7 +282,7 @@ int main(void)
             height = fmaxf(height, v[1]);
         }
         assert(fabsf(height - 0.9f*food_heights[subtype-29]/82.0f) < 0.00001f);
-        if (subtype <= 34) {
+        if (subtype <= 35) {
             check_food_contour(front, n, subtype);
             assert(!csb_v22_shared_food_build(subtype, front, (size_t)n*8u-1, &n));
         }
