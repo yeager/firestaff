@@ -13,6 +13,7 @@ const DM1ModernItemImport *dm1_modern_waterskin_import(void);
 const DM1ModernItemImport *dm1_modern_coin_import(unsigned variant);
 const DM1ModernItemImport *dm1_modern_compass_import(void);
 const DM1ModernItemImport *dm1_modern_boulder_import(void);
+const DM1ModernItemImport *dm1_modern_moonstone_import(int icon);
 const DM1ModernItemImport *dm1_modern_dawn_mirror_import(int icon);
 const DM1ModernItemImport *dm1_modern_corbamite_import(void);
 const DM1ModernItemImport *dm1_modern_jeweled_crown_import(void);
@@ -159,6 +160,7 @@ const DM1ModernItemImport *dm1_modern_item_import(unsigned type,unsigned subtype
     /* PC34 gems C26..C28 and food C29..C36 have distinct source graphics. */
     if(type==THING_TYPE_JUNK){
         if(subtype==25u)return dm1_modern_boulder_import();
+        if(subtype==39u)return dm1_modern_moonstone_import(1);
         if(subtype==44u)return dm1_modern_dawn_mirror_import(1);
         if(subtype==47u)return dm1_modern_corbamite_import();
         if(subtype==0u)return dm1_modern_compass_import();

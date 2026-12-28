@@ -3,7 +3,7 @@
 import argparse
 import pathlib
 
-from export_dm1_magic_box import export
+from export_dm1_magic_box import export_poses
 
 
 def main():
@@ -14,17 +14,8 @@ def main():
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
     source = pathlib.Path(__file__).with_name("dm1_dawn_mirror.pipe")
-    output = args.output
-    parts = []
-    for icon, name in enumerate(("dawn_mirror", "dawn_icon")):
-        scene = args.work_dir / (name + ".pipe")
-        scene.write_text(source.read_text().replace("_icon = 0", f"_icon = {icon}"))
-        args.output = args.work_dir / (name + ".inc")
-        export(args, args.work_dir / (name + ".obj"), scene, name,
-               {"frame": 0, "pane": 1, "handle": 0, "inlay": 2},
-               "BobItemPoint", __file__, flat_material=None)
-        parts.append(args.output.read_text())
-    output.write_text("\n".join(parts))
+    export_poses(args, source, ("dawn_mirror", "dawn_icon"),
+                 {"frame": 0, "pane": 1, "handle": 0, "inlay": 2}, __file__)
 
 
 if __name__ == "__main__":

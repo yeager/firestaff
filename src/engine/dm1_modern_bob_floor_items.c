@@ -10,6 +10,7 @@ typedef struct { float p[3],n[3]; unsigned char mat; } BobItemPoint;
 #include "dm1_modern_magnifier_mesh.inc"
 #include "dm1_modern_corbamite_mesh.inc"
 #include "dm1_modern_dawn_mirror_mesh.inc"
+#include "dm1_modern_moonstone_mesh.inc"
 #include "dm1_modern_leg_plate_mesh.inc"
 #include "dm1_modern_elven_garment_mesh.inc"
 #include "dm1_modern_silk_shirt_mesh.inc"
@@ -496,4 +497,32 @@ const DM1ModernItemImport *dm1_modern_dawn_mirror_import(int icon)
     return build_item(dawn_mirror_vertices,COUNT(dawn_mirror_vertices),
         dawn_mirror_indices,COUNT(dawn_mirror_indices),finishes[0],3,
         0,0,14.0f,&mesh[0],floorSurface,&asset[0]);
+}
+
+/* G557 and G045 icon 122 both use green 7 and 6 on a white chain.
+ * The held pose opens the two loops and hangs the gem vertically. */
+const DM1ModernItemImport *dm1_modern_moonstone_import(int icon)
+{
+    static const DM1ModernCreatureMaterial finishes[]={
+        {{0.93f,0.93f,0.95f},0.24f,0.42f,{0}},
+        {{0.76f,0.77f,0.81f},0.21f,0.52f,{0}},
+        {{0.005f,0.63f,0.004f},0.16f,0.09f,{0}}
+    };
+    /* The tiny G557 chain has no black outline. Preserve a diffuse
+     * white reflection and the green stone in the self-shadowed bends. */
+    static const DM1ModernCreatureMaterial folded[]={
+        {{0.93f,0.93f,0.95f},0.24f,0.42f,{0.40f,0.40f,0.41f}},
+        {{0.76f,0.77f,0.81f},0.21f,0.52f,{0.31f,0.32f,0.34f}},
+        {{0.005f,0.63f,0.004f},0.16f,0.09f,{0,0.28f,0}}
+    };
+    static DM1ModernCreatureMesh mesh[2];
+    static DM1ModernItemImport asset[2];
+    static DM1ModernCreatureSurface floorSurface[COUNT(moonstone_vertices)];
+    static DM1ModernCreatureSurface iconSurface[COUNT(moonstone_icon_vertices)];
+    if(icon)return build_item(moonstone_icon_vertices,COUNT(moonstone_icon_vertices),
+        moonstone_icon_indices,COUNT(moonstone_icon_indices),finishes,COUNT(finishes),
+        0,0,2.58f,&mesh[1],iconSurface,&asset[1]);
+    return build_item(moonstone_vertices,COUNT(moonstone_vertices),
+        moonstone_indices,COUNT(moonstone_indices),folded,COUNT(folded),
+        0,0,8.2f,&mesh[0],floorSurface,&asset[0]);
 }

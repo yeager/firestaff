@@ -4742,7 +4742,7 @@ static int held_item_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,
 {
     static uint8_t before[320*200],restored[320*200],native[320*200];
     static uint8_t base[1280*800*4],epx[640*400*4];
-    int l,t,w,h,at=0,treasure=graphic==573||graphic==563;
+    int l,t,w,h,at=0,treasure=graphic==573||graphic==563||graphic==557;
     unsigned type,sub,changed=0,shadow=0;
     M11_GameView_HandlePointerMove(s,x,y);
     M11_GameView_Draw(s,before,320,200);
@@ -4757,7 +4757,8 @@ static int held_item_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,
     memcpy(native,frame,sizeof(native));
     if(!M11_GameView_Dm1ModernLeaderCursorFrame(s,frame,restored,&l,&t,&w,&h,&type,&sub)||
        memcmp(before,restored,sizeof(before))||t!=y-8||
-       (treasure ? l!=x-8||w!=16||h!=15||type!=THING_TYPE_JUNK||sub!=(graphic==563?44u:47u) :
+       (treasure ? l!=x-8||w!=16||h!=(graphic==557?16:15)||type!=THING_TYPE_JUNK||
+                   sub!=(graphic==557?39u:graphic==563?44u:47u) :
                 l!=x-6||w!=12||h!=16||type!=THING_TYPE_POTION)||
        dm1_item_sprite_index(type,sub)!=graphic)return 0;
     while(at<320*200 && native[at]==before[at])at++;
@@ -7719,6 +7720,61 @@ static int oitu_pickup_check(M11_GameViewState *s,const char *archive,uint8_t *f
         }
     }
     return oitu_distance_check(s,archive,frame,rgba);
+}
+
+static int moonstone_colors(const uint8_t *rgba,int x,int y,int folded)
+{
+    int height=folded?32:64;
+    unsigned green=0,white=0;
+    for(int j=4*y;j<4*y+height;j++)for(int i=4*x;i<4*x+64;i++){
+        const uint8_t *c=rgba+(j*1280+i)*4;
+        green+=c[1]>75&&c[1]>2*c[0]&&c[1]>2*c[2];
+        white+=c[0]>165&&c[1]>165&&c[2]>165;
+    }
+    printf("PC34 Moonstone %s green=%u white=%u\n",folded?"G557":"icon 122",green,white);
+    return folded?green>90&&white>500:green>150&&white>300;
+}
+
+/* Walk to Chani, remove her Moonstone and drop the original Thing
+ * with F0374. F0115 draws the folded G557 in the left D0C cell. */
+static int moonstone_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
+{
+    int left=M11_DM1_MOUSE_MASK_LEFT,slot=CHAMPION_SLOT_NECK;
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    torch_walk(s,"5555511122222115115111112166");
+    if(!pointer_click(s,frame,112,83,left)||s->candidateMirrorOrdinal!=5||
+       !pointer_click(s,frame,130,115,left)||s->world.party.championCount!=1)return 0;
+    torch_walk(s,"66");
+    if(!pointer_click(s,frame,54,14,left)||!s->inventoryPanelActive)return 0;
+    M11_GameView_HandlePointerMove(s,219,140);
+    M11_GameView_Draw(s,frame,320,200);
+    int x,y;
+    unsigned type,sub;
+    if(!M11_GameView_Dm1ModernInventoryIcon(s,frame,slot,&x,&y,&type,&sub)||
+       type!=THING_TYPE_JUNK||sub!=39||
+       !M11_Dm1ModernProgressiveCompose(s,frame,rgba,1280*800*4))return 0;
+    if(!moonstone_colors(rgba,x,y,0)||!pointer_click(s,frame,x+8,y+8,left)||
+       DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(s)!=122||
+       !pointer_click(s,frame,54,14,left)||s->inventoryPanelActive||
+       !held_item_check(s,frame,rgba,557,270,163)||
+       !pointer_click(s,frame,80,155,left)||s->leaderHandObjectPresent)return 0;
+    M11_GameView_Draw(s,frame,320,200);
+    M11_Dm1FloorItemHostPresentationReceipt r={0};
+    M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+    uint64_t creatures=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    int previous=presentSuccess;
+#endif
+    if(!r.valid||r.sourceThing!=0xa802||r.graphicsId!=557||
+       r.destinationX!=60||r.destinationY!=156||r.destinationW!=16||r.destinationH!=8||
+       !M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&creatures,&items)||
+       creatures||items!=1)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")&&presentSuccess!=previous+1)return 0;
+#endif
+    return moonstone_colors(rgba,r.destinationX,r.destinationY,1)&&
+           pointer_click(s,frame,65,162,left)&&
+           DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(s)==122;
 }
 
 /* Original map 4 Mirror of Dawn at the teleporter exit, or map 8
@@ -11002,6 +11058,8 @@ int main(void)
     if(!wall_ring_check(&view,indexed,rgba))goto done;
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);
+    if(!M11_GameView_StartDm1(&view,archive)||!moonstone_check(&view,indexed,rgba))goto done;
+    M11_GameView_Shutdown(&view);M11_GameView_Init(&view);
     if(!M11_GameView_StartDm1(&view,archive)||!treasure_pickup_check(&view,indexed,rgba,0))goto done;
     M11_GameView_Shutdown(&view);M11_GameView_Init(&view);
     if(!M11_GameView_StartDm1(&view,archive)||!treasure_pickup_check(&view,indexed,rgba,1))goto done;

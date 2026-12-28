@@ -6,6 +6,7 @@
 - DM1 PC 3.4 follows a lone Materializer’s facing and attack directly ahead. Modern now shows its sparks and retreating core at medium and long range.
 - DM1 PC 3.4 corrects centred Lord Chaos casts and distant crown and cloak projection.
 - DM1 Modern keeps the map 13 Dragon visible in 3D during the verified fireball cast and in profile when approaching from the west.
+- DM1 Modern shows Chani’s green Moonstone on a silver chain that folds when dropped on clear floor.
 - DM1 Modern shows the Mirror of Dawn’s blue back on clear floor and its silver face in the leader’s hand and backpack.
 - DM1 Modern shows Corbamite as a red and yellow crystal with cyan sparks on the floor, in the leader’s hand and in the backpack.
 - DM1 Modern can send scene highlights to compatible HDR displays with `FIRESTAFF_DM1_MODERN_HDR10=1`. Direct3D 11, Direct3D 12 and Metal can activate HDR after an SDR start when the linear renderer is available. The experimental GPU path supports adaptive high-resolution canvases and HDR side views up to a 2848×800 side grid. Screenshots remain SDR.

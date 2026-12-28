@@ -155,6 +155,12 @@ CPU and OpenGL checks cover [stairs and a pit beyond the crop](docs/dm1/DM1_MODE
 Objects and creatures still require full-width validation. A drawable
 resize drops the old crop before it can expose unverified columns.
 
+## Modern Moonstone
+
+The [Moonstone](docs/dm1/tripo-item-import.md#moonstone) uses separate
+neck and floor poses. Focused CPU and GL tests walked to Chani, removed
+her original necklace, dropped it on the Hall floor and picked it up.
+
 ## Modern Mirror of Dawn
 
 [Two Bob poses](docs/dm1/tripo-item-import.md#mirror-of-dawn) preserve

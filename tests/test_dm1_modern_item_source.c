@@ -89,34 +89,39 @@ int main(void)
   }
   things.junks=NULL;things.junkCount=0;things.rawThingData[THING_TYPE_JUNK]=NULL;
  }
- /* G563 shows the blue back. Icon 134 shows the glass. */
- {
+ /* G557 folds the necklace. G563 shows the blue mirror back.
+  * The F0033 icons require separate display meshes. */
+ for(unsigned moon=0;moon<2;moon++){
+  int graphic=moon?557:563;
+  unsigned subtype=moon?39u:44u;
   struct DungeonJunk_Compat junk[1]={{0}};
   unsigned char raw[4]={0};
   unsigned short thing=(unsigned short)(THING_TYPE_JUNK<<10);
   things.loaded=1;things.junks=junk;things.junkCount=1;
   things.thingCounts[THING_TYPE_JUNK]=1;
   things.rawThingData[THING_TYPE_JUNK]=raw;
-  junk[0].type=raw[2]=44;
-  if(dm1_v1_dungeon_get_object_icon_index_pc34(&things,thing,0)!=134||
-     !dm1_modern_item_identity(&things,thing,563,&type,&sub)||
-     type!=THING_TYPE_JUNK||sub!=44)return 1;
+  junk[0].type=raw[2]=(unsigned char)subtype;
+  if(dm1_v1_dungeon_get_object_icon_index_pc34(&things,thing,0)!=(moon?122:134)||
+     !dm1_modern_item_identity(&things,thing,graphic,&type,&sub)||
+     type!=THING_TYPE_JUNK||sub!=subtype)return 1;
   const DM1ModernItemImport *back=dm1_modern_floor_item_import_checked(type,sub);
   const DM1ModernItemImport *face=dm1_modern_item_import_checked(type,sub);
-  if(!back||!face||back==face||back->materialCount!=3||face->materialCount!=3||
-     back->materials[1].baseColor[0]>0.05f||face->materials[1].baseColor[0]<0.8f)return 1;
+  if(!back||!face||back==face||back->materialCount!=3||face->materialCount!=3)return 1;
+  if(moon){
+   if(back->materials[2].baseColor[1]<0.5f||face->materials[2].baseColor[2]>0.05f)return 1;
+  }else if(back->materials[1].baseColor[0]>0.05f||face->materials[1].baseColor[0]<0.8f)return 1;
   M11_Dm1FloorItemHostPresentationReceipt r={0};
   Dm1ModernPrimitive p={0};
-  r.sourceZone=2500;r.graphicsId=563;r.assetWidth=30;r.assetHeight=13;r.sourceMirrored=1;
+  r.sourceZone=2500;r.graphicsId=graphic;r.assetWidth=moon?16:30;r.assetHeight=moon?8:13;r.sourceMirrored=1;
   dm1_modern_bind_floor_mesh(&p,&r,type,sub,0);
   if(!p.sourceItemMesh||!p.sourceItemMirror||dm1_modern_item_pose(&p)!=back)return 1;
   p.sourceItemDisplayTilt=1;
   if(dm1_modern_item_pose(&p)!=face)return 1;
-  r.assetWidth=29;
+  r.assetWidth--;
   dm1_modern_bind_floor_mesh(&p,&r,type,sub,0);
   if(p.sourceItemMesh||dm1_modern_item_identity(&things,thing,562,&type,&sub))return 1;
   raw[2]=43;
-  if(dm1_modern_item_identity(&things,thing,563,&type,&sub))return 1;
+  if(dm1_modern_item_identity(&things,thing,graphic,&type,&sub))return 1;
   things.junks=NULL;things.junkCount=0;things.rawThingData[THING_TYPE_JUNK]=NULL;
  }
  /* G573 is shared by the stone and spell. Only icon 138 depicts

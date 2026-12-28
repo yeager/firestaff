@@ -56,6 +56,12 @@ Check the distant turn against F0115. On the torch route at tick
 faces south. D3 and D2 still show the rear. Check C696 placement
 and ACTIVE offsets separately from the D1C attack selection.
 
+## Modern Moonstone
+
+Check the map 9 Moonstone at (12,27), including smaller projections,
+obstructions and dark palette levels. Review the minimum brightness of
+the folded chain in those views.
+
 ## Modern Mirror of Dawn
 
 Review the original map 4 TP50 exit. At (7,19,N) some pixels behind

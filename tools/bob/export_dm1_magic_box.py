@@ -121,5 +121,20 @@ def export(args, obj, source, name, names, point_type, generator, box_map=False,
     print(f"{name}: {len(vertices)} vertices, {len(triangles)} triangles")
 
 
+def export_poses(args, source, names, materials, generator):
+    """Combine the floor and inventory scenes in one generated C include."""
+    output = args.output
+    parts = []
+    for icon, name in enumerate(names):
+        scene = args.work_dir / (name + ".pipe")
+        scene.write_text(source.read_text().replace("_icon = 0", f"_icon = {icon}"))
+        args.output = args.work_dir / (name + ".inc")
+        export(args, args.work_dir / (name + ".obj"), scene, name,
+               materials, "BobItemPoint", generator, flat_material=None)
+        parts.append(args.output.read_text())
+    args.output = output
+    output.write_text("\n".join(parts))
+
+
 if __name__ == "__main__":
     main()

@@ -2575,7 +2575,7 @@ static int progressive_sandal_drop(const M11_GameViewState *view)
            progressive_bare_item_floor(view,&r,4);
 }
 
-/* F0127:8294, F0115:5109. A folded garment or Mirror of Dawn can
+/* F0127:8294, F0115:5109. A garment, mirror or Moonstone can
  * be resolved locally even with equipment behind a mirror wall.
  * Require the entire draw rectangle and a margin around the model
  * to reveal only G78 floor under the item. */
@@ -2589,7 +2589,9 @@ static int progressive_single_near_item(const M11_GameViewState *view)
     M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
     int cell=(r.sourceCell+4-view->world.party.direction)&3;
     int blue=r.graphicsId==568,mirror=r.graphicsId==563;
-    int width=mirror?30:blue?61:64,height=mirror?13:blue?18:16;
+    int moon=r.graphicsId==557;
+    int width=moon?16:mirror?30:blue?61:64;
+    int height=moon?8:mirror?13:blue?18:16;
     if(!r.valid || !r.floorItemLane || r.sourceZone!=2500 ||
        r.sourceZoneRow!=dm1_viewport_3d_f0115_c2500_c2900_row(0,0) ||
        r.sourceMapIndex!=view->world.party.mapIndex || r.sourceMapX!=view->world.party.mapX ||
@@ -2601,9 +2603,9 @@ static int progressive_single_near_item(const M11_GameViewState *view)
         * minus half the width rounded up (COORD.C F0635:2355-2357). */
        r.destinationX!=(cell?158:66)+((r.sourceCell&1)?-3:2)-(width+1)/2 ||
        !dm1_modern_item_identity(view->world.things,r.sourceThing,r.graphicsId,&type,&subtype) ||
-       type!=(mirror?THING_TYPE_JUNK:THING_TYPE_ARMOUR))return 0;
-    if(mirror){
-        if(subtype!=44u)return 0;
+       type!=(mirror||moon?THING_TYPE_JUNK:THING_TYPE_ARMOUR))return 0;
+    if(mirror||moon){
+        if(subtype!=(moon?39u:44u))return 0;
     }else if(blue){
         if(dm1_modern_blue_garment_icon(subtype)<0)return 0;
     }else if(r.graphicsId==506){
@@ -2779,7 +2781,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
         /* Keep the original writer when a floor-only item falls outside
          * its verified views or the receipt fails the fit checks. */
         if(!primitive.sourceItemMesh&&
-           ((type==THING_TYPE_JUNK&&(subtype==44u||subtype==46u||subtype==47u||subtype==50u||subtype==51u))||
+           ((type==THING_TYPE_JUNK&&(subtype==39u||subtype==44u||subtype==46u||subtype==47u||subtype==50u||subtype==51u))||
             (type==THING_TYPE_ARMOUR&&(dm1_modern_elven_garment_icon(subtype)>=0||
                                        dm1_modern_floor_mail_icon(subtype)>=0||
                                        dm1_modern_folded_robe_icon(subtype)>=0||
@@ -3084,6 +3086,10 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
     }
     if(type==THING_TYPE_ARMOUR&&subtype==3u){
         p.height=p.width*(3.6f/44.0f);
+        p.sourceItemDisplayTilt=1;
+    }
+    if(type==THING_TYPE_JUNK&&subtype==39u){
+        p.height=p.width*(2.58f/21.6f);
         p.sourceItemDisplayTilt=1;
     }
     if(type==THING_TYPE_JUNK&&subtype==44u){

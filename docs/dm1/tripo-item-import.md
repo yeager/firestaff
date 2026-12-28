@@ -311,6 +311,37 @@ red surface, a dark meniscus and a metallic grey stopper. It does not provide
 physical transmission or refraction. The regular live Thing, graphic, draw
 order and occlusion checks still own admission. Projectile presentation retains its existing path.
 
+## Moonstone
+
+ReDMCSB DUNGEON.C G0237:247 assigns JUNK 39 to aspect 58 and
+icon 122. DUNVIEW.C G0209:1481 and F0115:4922–4933 select G557.
+The PC34 16×8 floor image folds the chain into two loops with the
+stone at lower left. G045 icon 122 shows the same green stone in a
+vertical setting on an open chain. Both use palette entries 6 and 7
+for the stone and 15 for the bright metal.
+
+The Bob scene reuses the folded chain and bezel profiles from the CSB
+Moonstone in afe0cc7323. The second pose traces the open chain of the
+PC34 icon. Depth and reflectance are inferred. An emissive material
+term keeps the narrow folded chain and gem visible in their own shadow.
+Bob 1.3.1 found both meshes closed. The floor mesh has 744 vertices and
+1,476 triangles. The display mesh has 432 vertices and 852 triangles.
+
+```sh
+python3 tools/bob/export_dm1_moonstone.py --work-dir build-moonstone \
+  --output src/engine/dm1_modern_moonstone_mesh.inc
+bob inspect build-moonstone/moonstone.obj
+bob inspect build-moonstone/moonstone_icon.obj
+```
+
+The focused PC34 replay uses ordinary movement and clicks to recruit
+Chani. It checks icon 122 in her neck slot, removes the necklace and
+checks the F0702 pointer before dropping it in the left D0C cell via
+F0374. The original Thing 0xa802 draws G557 at (60,156) and remains
+available for pickup. At 1280×800 the CPU and OpenGL runs each counted
+130 green and 660 white floor samples. The separate map 9 instance
+and distant projections have not been verified.
+
 ## Mirror of Dawn
 
 ReDMCSB DUNGEON.C G0237:252 and OBJECT.C F0033:147–213 associate
