@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB resolves bounded centered self-target teleporter rotations.
 - CSB Modern filters wall visibility candidates per torch.
 - CSB Modern adds a sculpted twin-crescent Axe and Hardcleave.
 - CSB Modern caches contact occlusion for large scaled outputs.

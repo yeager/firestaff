@@ -4693,3 +4693,9 @@ Review both crescent silhouettes in natural Axe and Hardcleave encounters.
 
 Measure per-light wall filtering in natural scenes with several torches,
 including masked doors and grazing penumbrae, on additional GPU drivers.
+
+## CSB F0267 self-target teleporter limits
+
+Absolute, audible, off-map, noncentered and attacking cases remain
+guarded. Original CSB dungeons have no C01 records for a natural
+encounter comparison.

@@ -45377,6 +45377,43 @@ static int csb_v1_runtime_f0225_inert_teleporter(
     return !open || !(csb_v1_runtime_read_u16(record + 2) & 0x2000u);
 }
 
+/* MOVESENS.C F0267:475-535,850-887 stops following a self-target C01.
+ * F0262:78-107 rotates the group and GROUP.C F0180 restarts wandering.
+ * Admit relative rotation for one centered, active, non-attacking
+ * Chaos with no audible effect. */
+static int csb_v1_runtime_f0225_self_teleporter(
+    CSB_V1_RuntimeProfile *profile, uint16_t group,
+    int level, int x, int y, int nx, int ny)
+{
+    const CSB_V1_DungeonData *d = profile->dungeon_handle;
+    CSB_V1_F0176CreatureOrdinalReceiptPc34 ordinal;
+    CSB_V1_RuntimeActiveGroupState *active;
+    const uint8_t *r, *g;
+    int thing = csb_v1_dungeon_get_first_thing(d, level, nx, ny), type, size;
+    uint16_t word;
+    if (thing < 0 || !(r = csb_v1_dungeon_get_thing_record(
+            d, (uint16_t)thing, &type, NULL, &size)) ||
+        type != THING_TYPE_TELEPORTER || size < 6 ||
+        csb_v1_runtime_read_u16(r) != THING_ENDOFLIST) return 0;
+    word = csb_v1_runtime_read_u16(r + 2);
+    if (!(word & 0x2000u) || (word & 0x9000u) ||
+        (word & 31u) != (unsigned)nx || ((word >> 5) & 31u) != (unsigned)ny ||
+        (csb_v1_runtime_read_u16(r + 4) >> 8) != level) return 0;
+    g = csb_v1_dungeon_get_thing_record(d, group, &type, NULL, &size);
+    active = csb_v1_runtime_active_group_state_for_thing(profile, group);
+    if (!(g && type == THING_TYPE_GROUP && size >= 16 && g[4] == 23 &&
+        (csb_v1_runtime_read_u16(g + 14) & 15u) != 6u &&
+        ((csb_v1_runtime_read_u16(g + 14) >> 5) & 3u) == 0 &&
+        active && active->map_index == level && active->map_x == x &&
+        active->map_y == y &&
+        csb_v1_runtime_f0176_effective_creature_ordinal_receipt_pc34(
+            profile, group, level, x, y, 0, &ordinal) && ordinal.group_cells == 0xff))
+        return 0;
+    /* Return rotation + 1 so an identity rotation is distinguishable
+     * from an unsupported C01. */
+    return ((word >> 10) & 3u) + 1;
+}
+
 /* F0267 links the group through F0276, which handles C001/C002/C007 floor
  * sensors after the link. Restrict this path to one sensor and an
  * otherwise isolated source group. Only the directly supported C10
@@ -45433,7 +45470,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
     int destination_projectile_cell = -1, destination_projectile = 0;
     int destination_ignore_impacts = 0;
     int source_pair_cells[2] = {-1, -1}, destination_pair_cells[2] = {-1, -1};
-    int source_pair = 0, destination_pair = 0;
+    int source_pair = 0, destination_pair = 0, self_teleporter = 0;
     int intermediary_source_cell = -1, intermediary_creature_index = -1;
     int intermediary_creature_count = 0;
     uint16_t group;
@@ -45518,6 +45555,9 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             (!(square & 0x08) && !(square & 0x10) ? 1 :
              csb_v1_runtime_f0225_inert_teleporter(
                  d, profile->current_level, nx, ny, (square & 0x08) != 0));
+        self_teleporter = square_type == 5 && (square & 8) ?
+            csb_v1_runtime_f0225_self_teleporter(
+                profile, group, profile->current_level, x, y, nx, ny) : 0;
         int destination_only_projectile = 0;
         int floor_sensor = ordinary && (square & 0x10) &&
             csb_v1_runtime_f0225_floor_sensor(
@@ -45601,7 +45641,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             }
         }
         if (source_projectile < 0 ||
-            (!ordinary && !plain_door && !inert_teleporter) ||
+            (!ordinary && !plain_door && !inert_teleporter && !self_teleporter) ||
             (ordinary && (square & 0x10) && !floor_sensor && !destination_only_projectile) ||
             csb_v1_runtime_group_destination_has_party_or_group(
                 profile, profile->current_level, nx, ny)) {
@@ -45746,9 +45786,12 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
           }
           { CSB_V1_RuntimeActiveGroupState *active =
                 csb_v1_runtime_active_group_state_for_thing(profile, group);
-            /* Same-map F0267 retains the active group's cells, directions,
-             * and LastMoveTime. Only relocate the runtime lookup coordinates. */
+            /* Same-map F0267 retains LastMoveTime. F0262 reduces a
+             * centered self-target's directions to its low two bits. */
             if (active) {
+                if (self_teleporter)
+                    active->directions = (uint16_t)(
+                        (active->directions + self_teleporter - 1) & 3u); /* F0262 */
                 active->prior_map_x = active->map_x;
                 active->prior_map_y = active->map_y;
                 active->map_index = profile->current_level;
@@ -45757,6 +45800,11 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
           }
           (void)csb_v1_runtime_schedule_c37_group_event(
               profile, profile->current_level, nx, ny, 23, 1);
+          /* MOVESENS.C F0267: after F0180 starts wandering, F0181
+           * deletes the old square's group events for a teleported group. */
+          if (self_teleporter)
+              csb_v1_runtime_delete_group_events_at_square(
+                  profile, profile->current_level, x, y);
       }
     }
     free(before); free(raw_before); free(preview);

@@ -14762,3 +14762,14 @@ readback runs on Mesa RadeonSI measured 11.87–11.94 ms before and
 6.91–7.19 ms after. A single-light probe was approximately unchanged.
 This synthetic scene does not establish performance in natural combat
 or on other GPU drivers.
+
+## CSB F0267 centered self-target teleporters
+
+The bounded F0267 path handles relative rotations 0–3 for one centered,
+active, non-attacking Chaos on a silent open self-target C01. F0262
+normalizes the direction and F0181 removes old-square events after
+the new C37 is scheduled. The tick suite passed 4,677 checks.
+All 44 integer-dispatched F31E/J probes passed. CSB's original
+dungeons contain no C01, so the new cases inject a controlled C01
+into the in-memory original C04 scene. They do not prove a natural
+CSB teleporter encounter.
