@@ -256,6 +256,25 @@ static int check_actor_ceiling_shadow(CSB_V22_GLRenderer *renderer,
         rough_changed += abs((int)lit[i] - (int)shadow[i]) > 2;
     printf("F31 rough diffuse ceiling: %zu changed pixels\n", rough_changed);
     if (rough_changed < 100) return 0;
+    /* Isolate environment specular occlusion on the original corridor.
+     * With source specular disabled, the same switch must be inert. */
+    size_t spec_pixels = 0;
+    for (int spec = 1; spec >= 0; --spec) {
+        if (!csb_v22_gl_renderer_set_source_specular_light(renderer, (float)spec) ||
+            !csb_v22_gl_renderer_set_specular_occlusion(renderer, 0) ||
+            !csb_v22_gl_renderer_draw_wide(renderer, scene, projection, lit, size, w*4) ||
+            !csb_v22_gl_renderer_set_specular_occlusion(renderer, 1) ||
+            !csb_v22_gl_renderer_draw_wide(renderer, scene, projection, shadow, size, w*4))
+            return 0;
+        size_t changed = 0;
+        for (size_t i = 0; i < size; i += 4)
+            changed += abs((int)lit[i] - (int)shadow[i]) > 1;
+        if (spec) spec_pixels = changed;
+        else if (memcmp(lit, shadow, size)) return 0;
+    }
+    printf("F31 environment specular occlusion: %zu changed pixels\n", spec_pixels);
+    if (!spec_pixels || !csb_v22_gl_renderer_set_source_specular_light(renderer, 1))
+        return 0;
     return csb_v22_gl_renderer_set_bloom(renderer, 0.04f);
 }
 

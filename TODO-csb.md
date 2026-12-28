@@ -1,3 +1,8 @@
+## CSB Modern environment specular occlusion review
+
+Review reflected highlights in floor contacts and material recesses during
+movement. Measure sustained cost on physical GPUs.
+
 ## CSB Modern oblique flame projection review
 
 Review shadows from slanted flame rays at door corners during motion.

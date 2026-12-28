@@ -220,6 +220,10 @@ int csb_v22_gl_renderer_reset_temporal_aa(CSB_V22_GLRenderer *renderer);
 int csb_v22_gl_renderer_set_motion_blur(
     CSB_V22_GLRenderer *renderer, float strength);
 
+/* Apply material occlusion to environment specular reflections. */
+int csb_v22_gl_renderer_set_specular_occlusion(
+    CSB_V22_GLRenderer *renderer, float strength);
+
 /* Blend rough diffuse response into direct light, from Lambert (0)
  * to Oren-Nayar (1). */
 int csb_v22_gl_renderer_set_rough_diffuse(

@@ -1,3 +1,15 @@
+## CSB Modern environment specular occlusion
+
+Material occlusion now attenuates environment reflections using a
+roughness- and view-dependent visibility estimate. Full visibility
+retains the original reflection response. Pit visibility remains separate.
+
+F31E/J wide GL tests passed on default and software GL. The controlled
+source scene changed 1,601 and 1,593 pixels respectively. The test with
+source specular disabled remained byte-exact. A 40-frame readback sample
+measured 1.431 to 1.480 ms on default GL and 2.300 to 2.465 ms on software
+GL. These short measurements cannot establish sustained GPU cost.
+
 ## CSB Modern oblique flame projection
 
 A spherical flame now projects a wider vertical footprint onto oblique

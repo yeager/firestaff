@@ -134,7 +134,7 @@ typedef struct CSB_V22_GLState {
     float depth_of_field_strength;
     float planar_height, planar_strength, planar_ripple_amplitude, planar_ripple_phase;
     GLuint planar_fbo, planar_color, planar_depth;
-    float torch_shadow_radius, torch_floor_bounce, torch_specular_radius, rough_diffuse_strength;
+    float torch_shadow_radius, torch_floor_bounce, torch_specular_radius, rough_diffuse_strength, specular_occlusion_strength;
     int torch_actor_shadows, key_actor_shadows;
     int temporal_aa, history_valid, history_index;
     unsigned int jitter_index;
@@ -250,7 +250,7 @@ static const char scene_fragment_source[] =
     "vec4 wall_info[372]; vec4 wall_masks[186];};\n"
     "const float pi=3.14159265359;\n"
     "float cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}"
-    "uniform float torch_shadow_radius,torch_floor_bounce,torch_specular_radius,rough_diffuse_strength;\n"
+    "uniform float torch_shadow_radius,torch_floor_bounce,torch_specular_radius,rough_diffuse_strength,specular_occlusion_strength;\n"
 #include "csb_v22_grate_mask_glsl.inc"
 #include "csb_v22_shadow_projection_glsl.inc"
 #include "csb_v22_rock_projection_glsl.inc"
@@ -350,6 +350,7 @@ static const char scene_fragment_source[] =
     "0.65*volumetric_scattering;}\n"
 #include "csb_v22_ggx_glsl.inc"
 #include "csb_v22_rough_diffuse_glsl.inc"
+#include "csb_v22_specular_occlusion_glsl.inc"
     /* GGX direct lighting for the bounded, world-space flame sources. */
     "vec3 torch_brdf(vec3 n,vec3 v,vec3 l,vec3 albedo,float metal,float rough,float angular_radius){"
     "float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001);"
@@ -599,6 +600,7 @@ static const char scene_fragment_source[] =
     /* Only the source mesh extends below the floor, along pit shafts.
      * Actors and decals retain their own material lighting. */
     "bool pit_shaft=source_mask!=0&&planar_pass==0&&pit_shaft_surface(world_pos,n0);"
+    "float material_ao=ao;"
     "if(pit_shaft)ao*=pit_indirect_visibility(-world_pos.y);"
 
 
@@ -741,8 +743,12 @@ static const char scene_fragment_source[] =
     "env_s=source_masonry_indirect(source.rgb,env_s);}"
     "vec2 brdf=texture(brdf_lut,vec2(nv,rough)).rg;\n"
     "vec3 env_f=mix(f,f0*brdf.x+brdf.y,integrated_reflection);\n"
+    /* Pit visibility is already applied to the reflection separately. */
+    "float env_visibility=mix(1.0,specular_occlusion(nv,material_ao,rough),"
+    "specular_occlusion_strength);"
     "radiance+=albedo*(1.0-metal)*0.96*env_d*diffuse_ibl_strength*ao+"
-    "env_f*env_s*source_specular_light*(pit_shaft?pit_indirect_visibility(-world_pos.y):1.0);\n"
+    "env_f*env_s*source_specular_light*env_visibility*"
+    "(pit_shaft?pit_indirect_visibility(-world_pos.y):1.0);\n"
     "float facing=max(dot(n,v),0.0);float core=emissive_core*facing*facing;"
     "radiance+=mix(albedo,vec3(1.0,0.88,0.62),core)*emission;\n"
     /* G86 is a monochrome stone track in F31. Restrain the warm indirect
@@ -1353,6 +1359,7 @@ int csb_v22_gl_renderer_create_scaled(
     state->torch_floor_bounce = 0.18f;
     state->torch_specular_radius = 0.04f;
     state->rough_diffuse_strength = 0.65f;
+    state->specular_occlusion_strength = 1.0f;
     state->torch_actor_shadows = 1;
     state->key_actor_shadows = 1;
     state->scene_program = link_program(scene_vertex_source,
@@ -2124,6 +2131,18 @@ int csb_v22_gl_renderer_set_depth_of_field(
     if (!state || !isfinite(strength) || strength < 0.0f || strength > 1.0f)
         return 0;
     state->depth_of_field_strength = strength;
+    return 1;
+}
+
+int csb_v22_gl_renderer_set_specular_occlusion(
+    CSB_V22_GLRenderer *renderer, float strength)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    if (!state || !isfinite(strength) || strength < 0.0f || strength > 1.0f)
+        return 0;
+    state->specular_occlusion_strength = strength;
+    state->history_valid = 0;
+    state->jitter_index = 0;
     return 1;
 }
 
@@ -3599,6 +3618,8 @@ static int draw_internal(
                 state->torch_specular_radius);
     glUniform1f(glGetUniformLocation(state->scene_program, "rough_diffuse_strength"),
                 state->rough_diffuse_strength);
+    glUniform1f(glGetUniformLocation(state->scene_program, "specular_occlusion_strength"),
+                state->specular_occlusion_strength);
     glUniform1i(glGetUniformLocation(state->scene_program, "torch_light_count"),
                 torch_light_count);
     if (torch_light_count)
