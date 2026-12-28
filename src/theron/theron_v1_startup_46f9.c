@@ -100,7 +100,7 @@ static bool step(TheronV1SceneColdMappedBus *b,
   d=off==0?5u:off==1?6u:off==8?6u:off==9?5u:7u;
   if(direct) d-=3u;
   if(c.sp!=(uint8_t)((special?root:low?0xe0u:0xedu)-d) ||
-     (special?false:!frame(b,c.sp,d,jp)) ||
+     ((special || low)?false:!frame(b,c.sp,d,jp)) ||
      !sw(b,c.sp,d-(direct?1u:4u),(uint16_t)(scan+6u)) ||
      (!direct && !sw(b,c.sp,d-2u,(uint16_t)(entry+5u))) ||
      (off>=7u && b->mpr[3]!=0x6b)) return false;
@@ -124,7 +124,7 @@ static bool step(TheronV1SceneColdMappedBus *b,
   unsigned off=(unsigned)(c.pc-scan);
   d=direct?0u:3u;
   if(c.sp!=(uint8_t)((special?root:low?0xe0u:0xedu)-d) ||
-     (special?false:!frame(b,c.sp,d,jp)) ||
+     ((special || low)?false:!frame(b,c.sp,d,jp)) ||
      (!direct && !sw(b,c.sp,1,(uint16_t)(entry+5u))) ||
      (off>=7u && b->mpr[3]!=0x6b)) return false;
   switch(off) {
@@ -157,7 +157,7 @@ static bool step(TheronV1SceneColdMappedBus *b,
   unsigned off=(unsigned)(c.pc-entry);
   d=off==0?0u:off<=4?1u:off==6?1u:0u;
   if(c.sp!=(uint8_t)((special?root:low?0xe0u:0xedu)-d) ||
-     (!special && !frame(b,c.sp,d,jp)) ||
+     (!special && !low && !frame(b,c.sp,d,jp)) ||
      (off>=6u && b->mpr[3]!=0x6b)) return false;
   switch(off) {
   case 0: if(!push(b,&c,c.x)) return false; ++c.pc; n=3; break;
