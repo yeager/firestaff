@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern preserves the Moonstone’s chain and pale reflection with 33% fewer triangles at distance.
 - CSB Modern preserves the Choker’s blue stone and black band with 30% fewer triangles at distance.
 - CSB Modern preserves the Lock Picks case and bright clasp with 41% fewer triangles at distance.
 - CSB Modern preserves the Mirror of Dawn’s rim and glint with 44% fewer triangles at distance.

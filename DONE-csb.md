@@ -16674,3 +16674,17 @@ an original C01 to the destination and points it back to the source square.
 Both source and destination projectile cases failed before the change and
 passed afterward, including the teleport transition. The accumulator suite
 passed. Stair transitions and projectile-bearing chained arrivals remain open.
+## CSB G557 Moonstone at C14
+
+Both original F31 editions agree on G557 (16 by 8, pixel FNV-1a
+3013463a) and G045 (2166f051, icon 122). The Bob distance mesh uses
+992 triangles versus 1,476. It retains each bend of the chain and all
+levels of the setting. GCC and Clang projection checks matched all 128
+original palette indices before lighting, including the eight samples on
+the inset stone. The near packet and repeat exports were byte-identical.
+
+Controlled X11 and software GL checks on both editions restored the
+near frames exactly after D2 on the floor and in fixed flight. A separate
+F31E trace confirmed 4,428 to 2,976 vertices and back on both paths.
+All 180 floor routes and wide projectile readback checks passed.
+The depth and finish remain inferred.

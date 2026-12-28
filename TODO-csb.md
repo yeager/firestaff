@@ -4838,7 +4838,8 @@ glint and grip through the C21 to C14 transition. The G563 black trim at
 
 ## CSB G557 Moonstone review
 
-Inspect the stone in close views and natural throws.
+Inspect the chain bends and stone reflection during close views and
+natural throws through the C21 to C14 transition.
 
 ## CSB G558 pendant review
 

@@ -1,5 +1,7 @@
 # G557 Moonstone. The white chain runs around two bends before
 # returning under the bright rectangular setting from G045 icon 122.
+# Keep each chain turn and each level of the inset setting at C14.
+_distant = 0
 _path = [(6.36,5.34,0.84),(7.13,5.04,0.8),(7.75,4.39,0.72),
     (8.04,4.05,0.63),(7.82,3.58,0.56),(7.13,3,0.51),
     (6.54,2.38,0.48),(5.87,2.08,0.49),(5.14,2.19,0.51),
@@ -15,13 +17,15 @@ _path = [(6.36,5.34,0.84),(7.13,5.04,0.8),(7.75,4.39,0.72),
     (12.08,4.15,0.54),(11.03,4.91,0.53),(10.02,5.21,0.55),
     (9.17,5.84,0.58),(8.06,6.1,0.61),(7.18,6.14,0.64),
     (6.58,6.12,0.69)]
-chain = tube([(x-7.5,3.5-y,z) for (x,y,z) in _path],0.41,segs=12)
+chain = tube([(x-7.5,3.5-y,z) for (x,y,z) in _path],0.41,segs=8 if _distant else 12)
     | mat("chain",color="#ffffff",metallic=0.85)
-def corner(a,b,c,z) = [(-3+u,-2.5+v,z)
-    for (u,v) in [(a,b-c),(a-0.3*c,b-0.3*c),(a-c,b),
+def facets(a,b,c) = [(a,b-c),(a-c,b),(-a+c,b),(-a,b-c),
+    (-a,-b+c),(-a+c,-b),(a-c,-b),(a,-b+c)] if _distant else [
+        (a,b-c),(a-0.3*c,b-0.3*c),(a-c,b),
         (-a+c,b),(-a+0.3*c,b-0.3*c),(-a,b-c),
         (-a,-b+c),(-a+0.3*c,-b+0.3*c),(-a+c,-b),
-        (a-c,-b),(a-0.3*c,-b+0.3*c),(a,-b+c)]]
+        (a-c,-b),(a-0.3*c,-b+0.3*c),(a,-b+c)]
+def corner(a,b,c,z) = [(-3+u,-2.5+v,z) for (u,v) in facets(a,b,c)]
 def setting(p) = loft([corner(a,b,c,z) for (a,b,c,z) in p])
 bezel = setting([(2.21,1.12,0.29,0.06),(2.58,1.37,0.34,0.16),
     (2.78,1.52,0.39,0.47),(2.83,1.56,0.38,0.81),
