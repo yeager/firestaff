@@ -12,6 +12,7 @@ int csb_v22_axe_build(float *vertices, size_t capacity, int *vertex_count);
 int csb_v22_axe_textures(const uint8_t palette[16][3], uint8_t *color,
                         uint8_t *detail, size_t capacity);
 int csb_v22_stone_club_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_distant_stone_club_build(float *vertices, size_t capacity, int *vertex_count);
 int csb_v22_stone_club_textures(const uint8_t palette[16][3], uint8_t *color,
                                 uint8_t *detail, size_t capacity);
 int csb_v22_wood_club_build(float *vertices, size_t capacity, int *vertex_count);

@@ -16026,3 +16026,37 @@ Modern GL probes passed. Disabling the shader change made the regression
 fail. This measures reduced high-frequency variation in one view. It
 does not establish temporal stability during free movement or full
 visual parity with the original.
+
+
+## CSB G543 Stone Club at C14
+
+Both original F31 editions agree on G543 (10625dcf) and the three
+G468 through G470 projectile graphics. The distant Bob mesh keeps all
+25 profile sections and eight pale fracture patches. It uses 960 triangles
+instead of 1,836. Both meshes agreed at every G543 sample and matched
+1,166 of the 1,197 original samples after excluding the cast shadow.
+Projected near and distant silhouettes overlapped by at least 98.0%
+across four angles. The near packet and 67 prior exports were unchanged.
+
+A local test scenario exercised a controlled G470 throw and G543 floor
+placement at D1, D2 and D1. Both F31 editions passed on default and
+software GL with exact near restoration and all 180 floor objects drawn.
+The instrumented draws submitted 5,508, 2,880 and 5,508 vertices.
+All twelve flight variants passed geometry checks. DM1 item rendering
+passed on CPU and both GL paths.
+
+Median CPU time across three runs of 2,000 placements fell from 4.47
+to 2.27 microseconds for floor geometry and 8.15 to 4.28 for the G470
+flight packet. These local measurements exclude GPU drawing.
+
+
+## CSB F0366 party map collision context
+
+F0366 now probes the runtime party map rather than the globally selected
+dungeon map. Temporary world-map selections could otherwise block a corridor
+or allow a step into a wall. Invalid party map indices fail closed.
+
+The focused original CDATA MINI test selected a different map with the
+opposite square type, then checked both movement outcomes. The baseline
+failed and the corrected probe passed. This checks map ownership under a
+deliberately different global context, not a natural gameplay capture.

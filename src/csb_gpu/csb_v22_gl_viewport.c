@@ -146,7 +146,7 @@ enum {
     CSB_WEAPON_MODELS = FIRST_FIXED_ITEM + FIXED_ITEM_COUNT,
     /* C14 shapes reuse the palette of their near model. */
     BONES_FAR_SHAPE = CSB_WEAPON_MODELS, STICK_FAR_SHAPE,
-    WOOD_CLUB_FAR_SHAPE, CSB_WEAPON_SHAPES
+    WOOD_CLUB_FAR_SHAPE, STONE_CLUB_FAR_SHAPE, CSB_WEAPON_SHAPES
 };
 
 enum { BLADE_SWORD, BLADE_AXE, BLADE_DAGGER, BLADE_SWORD_FAR, BLADE_SHAPES };
@@ -1577,8 +1577,8 @@ static int prepare_coin_actor(CSB_V22_GLViewportState *state, int subtype,
     return 1;
 }
 
-/* The G542 floor mesh and G471..473 flight poses share the same
- * source palette. Only the vertex cache varies with C14 distance. */
+/* G542 and G543 each reuse their source palette for the G471..473
+ * and G468..470 flight poses. Only the vertex cache varies at C14. */
 static int prepare_weapon_shape(CSB_V22_GLViewportState *state, int model,
     int distant, CSB_V22_ActorPacket *packet)
 {
@@ -1595,12 +1595,19 @@ static int prepare_weapon_shape(CSB_V22_GLViewportState *state, int model,
     _Static_assert(sizeof(builds)/sizeof(builds[0]) == sizeof(ids)/sizeof(ids[0]),
                    "weapon shape cache size");
     if (model < 0 || (size_t)model >= sizeof(builds)/sizeof(builds[0])) return 0;
-    const int reduced = model == 0 && distant;
-    const int shape = reduced ? WOOD_CLUB_FAR_SHAPE : model;
+    static const struct {
+        int shape;
+        int (*build)(float *, size_t, int *);
+    } clubs[] = {
+        {WOOD_CLUB_FAR_SHAPE, csb_v22_distant_wood_club_build},
+        {STONE_CLUB_FAR_SHAPE, csb_v22_distant_stone_club_build}
+    };
+    const int reduced = distant && (size_t)model < sizeof(clubs)/sizeof(clubs[0]);
+    const int shape = reduced ? clubs[model].shape : model;
     if (!state->weapon_template[shape]) {
         const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
         int (*build)(float *, size_t, int *) =
-            reduced ? csb_v22_distant_wood_club_build : builds[model];
+            reduced ? clubs[model].build : builds[model];
         float *vertices = malloc(capacity * sizeof(float));
         if (!vertices || !build(vertices, capacity, &state->weapon_vertex_count[shape])) {
             free(vertices);

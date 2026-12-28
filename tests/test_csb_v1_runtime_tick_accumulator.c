@@ -25840,8 +25840,82 @@ fail:
     return 1;
 }
 
+/* F0366 must inspect the party map, even while a host operation has
+ * temporarily selected another map. The original dungeon remains in RAM. */
+static int test_original_f0366_map_context(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    uint8_t bytes[32684];
+    FILE *f = fopen(path, "rb");
+    unsigned checksum = 0;
+    int tested = 0;
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) goto fail;
+    csb_v1_dungeon_set_current(&d);
+    for (int want_open = 0; want_open < 2; ++want_open) {
+        int found = 0;
+        for (int l = 0; l < d.level_count && !found; ++l)
+            for (int x = 1; x < d.level_widths[l] && !found; ++x)
+                for (int y = 0; y < d.level_heights[l] && !found; ++y) {
+                    int src = csb_v1_dungeon_get_raw_square(&d,l,x-1,y);
+                    int dst = csb_v1_dungeon_get_raw_square(&d,l,x,y);
+                    /* Plain source and destination avoid sensor and group effects. */
+                    if (src < 0 || (src & 0xf0) != 0x20 || dst < 0 ||
+                        (want_open ? (dst & 0xf0) != 0x20 : (dst & 0xf0) != 0))
+                        continue;
+                    for (int other = 0; other < d.level_count && !found; ++other) {
+                        int alternate = csb_v1_dungeon_get_raw_square(&d,other,x,y);
+                        CSB_V1_RuntimeProfile p;
+                        CSB_V1_InputCommandRuntimeResult result;
+                        struct Dm1V1InputCommandQueuePc34Compat queue;
+                        if (other == l || alternate < 0 ||
+                            (want_open ? (alternate & 0xe0) != 0 :
+                                         (alternate & 0xe0) != 0x20)) continue;
+                        csb_v1_dungeon_set_current_level(other);
+                        csb_v1_runtime_init(&p, NULL);
+                        p.dungeon_handle = &d; p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+                        p.current_level = l; p.party_x = x-1; p.party_y = y; p.party_dir = 1;
+                        p.party_state_valid = 1; p.champion_count = p.party_state.ChampionCount = 1;
+                        p.party_state.Champions[0].CurrentHealth = 100;
+                        p.party_state.Champions[0].MaximumHealth = 100;
+                        DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+                        if (!DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+                                &queue, DM1_V1_COMMAND_MOVE_FORWARD,0,0) ||
+                            csb_v1_runtime_process_input_queue(&p,&queue,0,0,0,&result) != 1 ||
+                            !!result.movement_step_applied != want_open ||
+                            p.party_x != (want_open ? x : x-1)) {
+                            p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
+                            goto fail_current;
+                        }
+                        p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
+                        found = 1; ++tested;
+                    }
+                }
+        if (!found) goto fail_current;
+    }
+    csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+    if (tested == 2) puts("F0366 uses the original party map for open and blocked steps.");
+    return tested != 2;
+fail_current:
+    csb_v1_dungeon_unload();
+fail:
+    csb_v1_dungeon_free(&d);
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 3 && strcmp(argv[1], "--original-f0366-map-context") == 0)
+        return test_original_f0366_map_context(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0266-party-crossing") == 0)
         return test_original_f0266_party_crossing(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-cross-map-scent") == 0)

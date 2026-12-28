@@ -4444,10 +4444,12 @@ static int csb_v1_runtime_default_wall_probe(
          * the hash-verified dungeon loaded by the runtime boot boundary. */
         return 1;
     }
-    level = csb_v1_dungeon_get_current_level();
-    if (level < 0 || level >= dungeon->level_count) {
-        level = 0;
-    }
+    /* CLIKMENU.C F0366:264-290 tests the party's current map.
+     * Other bounded world operations may temporarily select a different
+     * global map while the runtime profile still owns the party location. */
+    if (!profile) return 1;
+    level = profile->current_level;
+    if (level < 0 || level >= dungeon->level_count) return 1;
     raw_square = csb_v1_dungeon_get_raw_square(dungeon, level, map_x, map_y);
     if (raw_square < 0) return 1;
     square_type = (dungeon->square_bytes == 1)

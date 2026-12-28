@@ -5045,3 +5045,9 @@ knot as the club turns in natural flight across C14.
 Extend source-backed tests to multiple projectiles, non-kinetic impacts and non-corridor crossings. Review natural encounters.
 
 - Review floor and ceiling stability during continuous movement in Tsugaru-matched views, including wide and 4K output. The floor regression currently covers one fixed pose.
+
+
+## CSB G543 distance review
+
+Compare the 31 remaining outline differences along the head and haft
+with the original G543 image. Review the pale patches in natural flight.

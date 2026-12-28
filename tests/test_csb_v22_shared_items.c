@@ -772,31 +772,59 @@ int main(void)
     assert(fabsf(axe_left + 0.9f*32/82) < 0.00001f);
     assert(fabsf(axe_right - 0.9f*32/82) < 0.00001f);
     assert(fabsf(axe_width - 0.9f*8/82) < 0.00001f);
-    assert(!csb_v22_stone_club_build(front, 1, &n));
-    assert(csb_v22_stone_club_build(front, capacity, &n) && n == 5508);
-    assert(!csb_v22_stone_club_build(front, (size_t)n*8u-1, &n));
-    unsigned stone_bands = 0;
-    float stone_head = 0, stone_grip = 0;
-    float club_left = 0, club_right = 0, club_width = 0;
-    for (int i = 0; i < n; ++i) {
-        const float *v = front+i*8;
-        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
-        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
-        stone_bands |= 1u << (unsigned)(4*v[3]);
-        if (v[0] < -0.22f) stone_head = fmaxf(stone_head, v[1]);
-        if (v[0] > 0.26f) {
-            assert(v[2] > 0.04f);
-            stone_grip = fmaxf(stone_grip, v[1]);
+    int stone_outline[19][63];
+    for (int distant = 0; distant <= 1; ++distant) {
+        int (*build)(float *, size_t, int *) =
+            distant ? csb_v22_distant_stone_club_build : csb_v22_stone_club_build;
+        assert(!build(front, 1, &n));
+        assert(build(front, capacity, &n) && n == (distant ? 2880 : 5508));
+        assert(!build(front, (size_t)n*8u-1, &n));
+        unsigned stone_bands = 0;
+        /* The eight pale fracture patches run from head to grip. */
+        static const float flakes[] = {-24, -16, -10, -3, 4, 11, 19, 25};
+        int pale_vertices[8] = {0};
+        float stone_head = 0, stone_grip = 0;
+        float club_left = 0, club_right = 0, club_width = 0;
+        for (int i = 0; i < n; ++i) {
+            const float *v = front+i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+            unsigned band = (unsigned)(4*v[3]);
+            stone_bands |= 1u << band;
+            if (band == 0) {
+                int patch = 0;
+                float x = v[0]*82/0.9f;
+                while (patch < 7 && x > (flakes[patch]+flakes[patch+1])*0.5f)
+                    ++patch;
+                ++pale_vertices[patch];
+            }
+            if (v[0] < -0.22f) stone_head = fmaxf(stone_head, v[1]);
+            if (v[0] > 0.26f) {
+                assert(v[2] > 0.04f);
+                stone_grip = fmaxf(stone_grip, v[1]);
+            }
+            club_left = fminf(club_left, v[0]);
+            club_right = fmaxf(club_right, v[0]);
+            club_width = fmaxf(club_width, fabsf(v[2]));
         }
-        club_left = fminf(club_left, v[0]);
-        club_right = fmaxf(club_right, v[0]);
-        club_width = fmaxf(club_width, fabsf(v[2]));
+        /* Neighbouring shoulders overlap slightly around the second patch. */
+        for (int patch = 0; patch < 8; ++patch)
+            assert(pale_vertices[patch] >= (distant ? 50 : 200));
+        assert(stone_bands == 15 && stone_grip > 0 && stone_head > 2*stone_grip);
+        assert(fabsf(club_left + 0.9f*31/82) < 0.00001f);
+        assert(fabsf(club_right - 0.9f*31/82) < 0.00001f);
+        assert(club_width > 0.07f && club_width < 0.12f);
+        /* G543 is 63 by 19. Keep the chipped head and taper at every
+         * source sample when switching to the C14 mesh. */
+        for (int y = 0; y < 19; ++y) {
+            for (int x = 0; x < 63; ++x) {
+                int solid = !!isfinite(item_surface(front, n, x-31, y-9, 4, NULL));
+                if (distant) assert(solid == stone_outline[y][x]);
+                else stone_outline[y][x] = solid;
+            }
+        }
     }
-    assert(stone_bands == 15 && stone_grip > 0 && stone_head > 2*stone_grip);
-    assert(fabsf(club_left + 0.9f*31/82) < 0.00001f);
-    assert(fabsf(club_right - 0.9f*31/82) < 0.00001f);
-    assert(club_width > 0.07f && club_width < 0.12f);
     assert(!csb_v22_stone_club_textures(palette, color, detail, 1));
     assert(csb_v22_stone_club_textures(palette, color, detail,
                                         CSB_V22_CHEST_TEXTURE_BYTES));
@@ -1134,10 +1162,11 @@ int main(void)
     }
     assert(!csb_v22_dart_flight_transform(front, n, 4, 0, 0));
     {
-        for (int variant = 0; variant < 3; ++variant) {
-            int club = variant == 1;
+        for (int variant = 0; variant < 4; ++variant) {
+            int club = variant & 1;
             int object = club ? 543 : 542, first = club ? 468 : 471;
-            assert(variant == 2 ? csb_v22_distant_wood_club_build(front, capacity, &n)
+            assert(variant == 3 ? csb_v22_distant_stone_club_build(front, capacity, &n)
+                        : variant == 2 ? csb_v22_distant_wood_club_build(front, capacity, &n)
                         : club ? csb_v22_stone_club_build(front, capacity, &n)
                         : csb_v22_wood_club_build(front, capacity, &n));
             for (int graphic = first; graphic < first+3; ++graphic)

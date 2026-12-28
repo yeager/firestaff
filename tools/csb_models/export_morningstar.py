@@ -11,7 +11,7 @@ def main():
     parser.add_argument("--work-dir", required=True, type=pathlib.Path)
     parser.add_argument("--output", required=True, type=pathlib.Path)
     parser.add_argument("--model", default="morningstar",
-                        choices=("morningstar", "stone_club", "rock", "wood_club", "wood_club_far",
+                        choices=("morningstar", "stone_club", "stone_club_far", "rock", "wood_club", "wood_club_far",
                                  "stick", "stick_far", "throwing_star", "dart", "flamitt", "crossbow",
                                  "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword", "sword_far", "mace",
                                  "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn", "wand", "ring",
@@ -33,6 +33,7 @@ def main():
     round_bottle = model in ("round_potion", "round_potion_far")
     script, settings = {
         "sword_far": ("sword", ["--set", "_distant=1"]),
+        "stone_club_far": ("stone_club", ["--set", "_distant=1"]),
         "wood_club_far": ("wood_club", ["--set", "_distant=1"]),
         "bones_far": ("bones", ["--set", "_distant=1"]),
         "stick_far": ("stick", ["--set", "_distant=1"]),
@@ -48,7 +49,7 @@ def main():
     source_indices = []
     material = None
     materials = {"wood": 0, "iron": 1, "head": 2}
-    if model in ("stone_club", "rock"):
+    if model in ("stone_club", "stone_club_far", "rock"):
         materials = {"stone": 2, "pale": 0}
     elif model == "throwing_star":
         materials = {"steel": 1, "boss": 2}
@@ -177,7 +178,7 @@ def main():
                 raise ValueError("Invalid face")
             indices = [source_indices[j] for j in indices]
             cap = len(indices) > 4 and (slice_sides or steak or bread or round_bottle or model in (
-                "gem", "wood_club_far", "stick_far", "sword_far", "corn_far", "cheese_far", "chest_far", "shank_far", "apple_far", "waterskin_far"))
+                "gem", "stone_club_far", "wood_club_far", "stick_far", "sword_far", "corn_far", "cheese_far", "chest_far", "shank_far", "apple_far", "waterskin_far"))
             if cap:
                 # Fan out from an interior point and verify the winding
                 # even where the food profile is concave.
@@ -341,7 +342,7 @@ def main():
                                 x = (p[0]+q[0]+r[0])/3+12-15*t
                                 d = min(abs(t-c0+0.013*(x-6)) for c0 in (0.24, 0.52, 0.79))
                                 band = 2 if d < 0.023 else 1 if d < 0.055 else 0
-                    elif model in ("stone_club", "rock") and material == 2:
+                    elif model in ("stone_club", "stone_club_far", "rock") and material == 2:
                         # Darker fractured rock below the shoulders (F31 G543 and G546).
                         ny = cross[1] / math.sqrt(sum(t*t for t in cross))
                         band = 1 if ny < -0.65 else 3 if ny < 0.05 else 2
