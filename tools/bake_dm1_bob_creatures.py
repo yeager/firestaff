@@ -371,6 +371,8 @@ def bake(directory):
         if not rest or rest.keys() != low.keys() or rest.keys() != high.keys() or rest.keys() != strike.keys():
             raise ValueError(f"{path}: mismatched gait parts")
         if path.name.startswith("14-"):
+            if list(rest)[0] != "light_eyes" or len(rest["light_eyes"][0]) != 84:
+                raise ValueError(f"{path}: check the Vexirk eye focus range")
             visibility = [vexirk_visibility(pose) for pose in (rest, strike)]
             eye_light = vexirk_eye_light(strike)
         if path.name.startswith(("09-", "12-", "13-", "16-", "18-", "24-", "25-", "26-")):

@@ -23,37 +23,26 @@
 int dm1_modern_creature_focus(const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,float *distance,int *verifiedEye)
 {
- const Dm1ModernPrimitive *target=NULL;
- float nearest=64.0f,fx,fz,half;
+ const Dm1ModernPrimitive *target;
+ float nearest,fx,fz;
  if(distance)*distance=0.0f;
  if(verifiedEye)*verifiedEye=0;
- if(!scene||!camera||!distance||!isfinite(camera->yawRadians)||
-    !isfinite(camera->fieldOfViewRadians)||camera->fieldOfViewRadians<=0.1f||
-    camera->fieldOfViewRadians>=3.0f||scene->primitiveCount<0||
-    scene->primitiveCount>DM1_MODERN_PRIMITIVE_CAPACITY)return 0;
- fx=cosf(camera->yawRadians);fz=sinf(camera->yawRadians);
- half=tanf(camera->fieldOfViewRadians*0.5f);
- for(int i=0;i<scene->primitiveCount;i++){
-  const Dm1ModernPrimitive *p=&scene->primitives[i];
-  float x=p->x-camera->x,z=p->z-camera->z;
-  float forward=x*fx+z*fz,side=-x*fz+z*fx;
-  if(p->kind!=DM1_MODERN_CREATURE||forward<=0.1f||forward>=nearest||
-     fabsf(side)>forward*half+p->width*0.5f||
-     fabsf(p->y)>forward*half*(136.0f/224.0f)+p->height*0.5f)continue;
-  target=p;nearest=forward;
- }
+ if(!distance)return 0;
+ target=dm1_modern_dof_target(scene,camera,&nearest);
  if(!target)return 0;
+ fx=cosf(camera->yawRadians);fz=sinf(camera->yawRadians);
  *distance=nearest;
- /* G639–642 have an identified pair of compound eyes in the Bob mesh.
-  * For other types the source center is the conservative focus fallback. */
- if(target->sourceCreatureType==17&&target->sourceCreatureMesh){
+ /* Only explicitly modelled eye vertices define an eye plane. */
+ if((target->sourceCreatureType==17||target->sourceCreatureType==14)&&target->sourceCreatureMesh){
   const DM1ModernCreatureMesh *mesh=dm1_creature_draw_mesh(target,
        target->creaturePhase,target->creatureAttack);
   if(mesh){
    float scale=dm1_creature_pose_horizontal_scale(mesh,target->width,
                               target->height,target->sourceCreatureType);
    float sum=0.0f;unsigned count=0;
-   for(unsigned i=0;i<mesh->vertexCount;i++)if(dm1_modern_wasp_eye(17,i)){
+   for(unsigned i=0;i<mesh->vertexCount;i++)if(
+      dm1_modern_wasp_eye(target->sourceCreatureType,i)||
+      dm1_modern_vexirk_eye(target->sourceCreatureType,i)){
     float pos[3],normal[3];
     dm1_creature_transform(target,&mesh->vertices[i],scale,pos,normal);
     sum+=(pos[0]-camera->x)*fx+(pos[2]-camera->z)*fz;count++;

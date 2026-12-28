@@ -61,6 +61,12 @@ static inline int dm1_modern_wasp_eye(int type,unsigned index){
     return type==17 && index>=1061u && index<1061u+168u;
 }
 
+/* The paired G627–630 eyes are the first two 42-vertex Bob parts.
+ * The spell arcs later in the mesh are not part of the focus plane. */
+static inline int dm1_modern_vexirk_eye(int type,unsigned index){
+    return type==14 && index<84u;
+}
+
 typedef struct DM1ModernCreatureVertex {
     float x,y,z,nx,ny,nz,u,v,roughness;
     uint8_t material;

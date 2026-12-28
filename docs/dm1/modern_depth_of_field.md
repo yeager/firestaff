@@ -1,7 +1,8 @@
 # Modern DM1 depth of field
 
 The Modern presenter focuses on the visible creature nearest the camera
-centre. Its forward distance is the focus plane. Foreground and focus-plane
+centre. For the Giant Wasp and Vexirk, the focus plane uses the posed
+eye geometry. Other creatures use their source center. Foreground and focus-plane
 pixels remain sharp, while the background receives a bounded disk filter
 whose radius increases with distance. Nearer samples are rejected when
 filtering the background to reduce silhouette halos. The HUD is composed
@@ -16,11 +17,11 @@ no visible creature, the effect is inactive. Set
 Focus transitions use elapsed time and reset on camera cuts or after a
 long interruption. The filter is a real-time far-field approximation.
 It does not simulate foreground bokeh or a physical lens aperture.
-The selector rejects creatures outside the horizontal field of view and
+The shared selector rejects creatures outside the horizontal field of view and
 checks the center sight line against solid cells using the renderer's
 source door-side rule. A partially visible creature may be skipped when
 its center is hidden. A focused test covers a blocked corridor and both
-door orientations.
+door orientations, eye focus and competition between central and off-axis targets.
 The focused CPU and offscreen OpenGL tests cover depth rejection and
 presenter agreement. Full gameplay and hardware performance checks remain
 open.

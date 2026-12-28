@@ -1,4 +1,5 @@
 # Unreleased development notes
+- DM1 Modern focuses on the posed eyes of Giant Wasps and Vexirks when visible, and uses the same visibility and framing rules for all depth-of-field targets.
 - DM1 PC 3.4 positions and scales lone Couatls directly ahead using their active offsets. Modern keeps the open jaw in frame as the party backs away.
 - DM1 PC 3.4 follows a lone Materializer’s facing and attack directly ahead. Modern now shows its sparks and retreating core at medium and long range.
 - DM1 PC 3.4 corrects centred Lord Chaos casts and distant crown and cloak projection.
