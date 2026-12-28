@@ -4,6 +4,7 @@
 Run with a directory outside the repository for intermediate OBJ files.
 """
 import argparse
+import math
 import pathlib
 import subprocess
 
@@ -76,6 +77,37 @@ def export_model(name, height, colors, directory, bob, *, max_faces=1024):
     scale = height / reference_height
     points = [(x * scale, z * scale, -y * scale) for x, y, z in vertices]
     return points, faces
+
+
+def actor_mesh_lines(prefix, points, faces, parts):
+    """Emit indexed triangles and smooth normals in the CSB shared actor layout."""
+    normals = [[0.0] * 3 for _ in points]
+    triangles = []
+    for a, b, c, d, part in faces:
+        for i, j, k in [(a, b, c), (a, c, d)]:
+            if j == k:
+                continue
+            u = [x - y for x, y in zip(points[j], points[i])]
+            v = [x - y for x, y in zip(points[k], points[i])]
+            normal = [u[t-2]*v[t-1] - u[t-1]*v[t-2] for t in range(3)]
+            if math.hypot(*normal) < 1e-10:
+                raise ValueError("Degenerate triangle")
+            for index in (i, j, k):
+                for t in range(3):
+                    normals[index][t] += normal[t]
+            triangles.append((i, j, k, parts[part]))
+    lines = [f"static const float {prefix}_points[][6] = {{"]
+    for point, normal in zip(points, normals):
+        length = math.hypot(*normal)
+        if not length or not all(map(math.isfinite, (*point, length))):
+            raise ValueError("Invalid vertex")
+        values = (*point, *(v / length for v in normal))
+        lines.append("    {" + ",".join(f"{v:.8f}f" for v in values) + "},")
+    lines += ["};", f"static const unsigned short {prefix}_faces[][4] = {{"]
+    lines += ["    {%d,%d,%d,%d}," % face for face in triangles]
+    lines += ["};"]
+    print(f"{prefix}: {len(points)} vertices, {len(triangles)} triangles")
+    return lines
 
 
 def main():

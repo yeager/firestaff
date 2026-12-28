@@ -1,5 +1,6 @@
 #include "csb_v22_shared_creature.h"
 #include "dm1_modern_creature_mesh.h"
+#include "csb_v22_muncher.inc"
 #include "csb_v22_rive_idle.inc"
 #include "csb_v22_rive_burst.inc"
 
@@ -33,6 +34,14 @@ int csb_v22_shared_creature_index(int type)
     return -1;
 }
 
+typedef struct {
+    const float (*points)[6];
+    const unsigned short (*indices)[4];
+    size_t faces;
+} CSB_SlotMesh;
+
+#define SLOT_MESH(name) {name##_points, name##_faces, sizeof(name##_faces) / sizeof(name##_faces[0])}
+
 /* ReDMCSB DEFS.H:2392 and DUNVIEW.C G0219:1635, F0115:5315-5394
  * select M618+23 for C08 at rest. F31E/J G607 is 64x13 with only
  * 61 white and 11 grey pixels. F0115:5337 selects G608 in attack.
@@ -40,19 +49,25 @@ int csb_v22_shared_creature_index(int type)
  * DUNGEON.C G0243:691 sets GraphicInfo 0x5225. Neither pose has a
  * side or rear view (F0115:5321-5331). The viewport still applies
  * the explicit mirror bit for both poses (F0115:5466-5468). */
-static int rive_build(int attack, float *vertices,
-                      size_t capacity, int *vertex_count)
+static const CSB_SlotMesh rive[] = {SLOT_MESH(rive), SLOT_MESH(rive_burst)};
+
+/* G0219:1644 and M618+55 give G639-642, three jaws and a hooked
+ * tail in CSB rather than the DM1 Giant Wasp. G0243:711 (0xF23D)
+ * selects these poses. F0115 reflection is applied by the viewport. */
+static const CSB_SlotMesh muncher[] = {
+    SLOT_MESH(muncher), SLOT_MESH(muncher_walk), SLOT_MESH(muncher_attack)
+};
+
+static int slot_mesh_build(const CSB_SlotMesh *mesh, int rear, float *vertices,
+                           size_t capacity, int *vertex_count)
 {
-    const float (*points)[6] = attack ? rive_burst_points : rive_points;
-    const unsigned short (*indices)[4] = attack ? rive_burst_faces : rive_faces;
-    const size_t faces = attack ? sizeof(rive_burst_faces) / sizeof(rive_burst_faces[0])
-                                : sizeof(rive_faces) / sizeof(rive_faces[0]);
+    size_t faces = mesh->faces;
     if (faces * 3u > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
         capacity < faces * 3u * 8u) return 0;
     for (size_t i = 0; i < faces; ++i) {
-        const unsigned short *face = indices[i];
+        const unsigned short *face = mesh->indices[i];
         for (int j = 0; j < 3; ++j) {
-            const float *v = points[face[j]];
+            const float *v = mesh->points[face[j]];
             float *out = vertices + (i*3u + j)*8u;
             out[0] = v[0];
             out[1] = v[1];
@@ -62,6 +77,19 @@ static int rive_build(int attack, float *vertices,
             out[5] = v[3];
             out[6] = v[4];
             out[7] = v[5];
+            if (rear) {
+                /* Turn G639 around and fit G641's 41x27 occupied area
+                 * above eight empty rows. Inverse scale the normals. */
+                const float sx = -41.0f/46.0f, sy = 27.0f/28.0f;
+                out[0] *= sx;
+                out[1] = (out[1] - 6*0.9f/82) * sy + 8*0.9f/82;
+                out[2] *= -1;
+                float nx = v[3]/sx, ny = v[4]/sy, nz = -v[5];
+                float len = sqrtf(nx*nx + ny*ny + nz*nz);
+                out[5] = nx/len;
+                out[6] = ny/len;
+                out[7] = nz/len;
+            }
         }
     }
     *vertex_count = (int)(faces * 3u);
@@ -82,7 +110,11 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     if (asset < 0 || !vertices || !vertex_count || delta < 0 || delta > 3 ||
         (attack != 0 && attack != 1)) return 0;
     if (type == 8)
-        return rive_build(attack, vertices, capacity, vertex_count);
+        return slot_mesh_build(&rive[attack], 0, vertices, capacity, vertex_count);
+    if (type == 17) {
+        int pose = delta & 1 ? 1 : delta == 2 && attack ? 2 : 0;
+        return slot_mesh_build(&muncher[pose], delta == 0, vertices, capacity, vertex_count);
+    }
     cs = cosine[delta];
     sn = sine[delta];
     mesh = (DM1ModernCreatureMesh *)malloc(sizeof(*mesh));
@@ -219,12 +251,13 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
         int material = x / 144;
         float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
         float shade;
-        if (type == 8) {
-            /* The top row holds D/F/0/8. The lower row adds G608's
-             * yellow eyes (B) and grey particles (C). */
-            static const uint8_t lower[] = {11, 12, 0, 8};
+        if (type == 8 || type == 17) {
+            /* The lower row adds the Rive's eyes and grey particles
+             * or the Muncher's teeth and horn tips. */
+            static const uint8_t rive_lower[] = {11, 12, 0, 8};
+            static const uint8_t muncher_lower[] = {15, 11, 12, 13};
             int color = y < 192 ? shared_creatures[asset].colors[material]
-                                : lower[material];
+                      : type == 8 ? rive_lower[material] : muncher_lower[material];
             size_t dst = ((size_t)y * 576u + x) * 4u;
             for (int c = 0; c < 3; ++c)
                 rgba[dst+c] = (uint8_t)(palette[color][c] * (255.0f/63.0f));

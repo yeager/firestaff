@@ -10133,6 +10133,29 @@ dungeon pose gives front/side/back/attack deltas of
 type restores the frame exactly. The English GPU capture was visually
 inspected. This verifies isolated presentation, not live encounter
 behavior or matched emulator parity.
+## CSB C17 Muncher jaws and hooked tail
+
+ReDMCSB DUNVIEW.C G0219:1644 and DEFS.H M618:2392 give G639-642.
+Both original editions have matching pixel FNV-1a hashes 618896c7,
+23e3aded, ba50ee07 and 2d464164. The CSB Muncher has three sets of
+teeth, two small horns and a hooked tail. DM1 retains its Giant Wasp.
+
+The local Bob source gives each mouth a recessed throat and staggered
+teeth. The front and profile each use 4,406 triangles. The rear turns
+the resting pose and fits it to the occupied area in G641. The strike uses
+4,886 triangles to raise both outer jaws and extend the tail. The
+viewport now applies the G0243:711 and F0115:5465-5468 mirror rules.
+
+Before lighting, front, profile, rear and attack silhouette intersection
+over union rose from 19.4%, 17.7%, 18.2% and 20.2% to 84.2%, 80.0%,
+71.7% and 81.5%. Each projection uses the same visible palette indices
+as its source. Strict Bob checks passed with watertight parts. Repeated
+exports matched byte for byte, including both existing Rive poses.
+GCC and Clang passed the geometry checks. F31E/J X11 and software GL
+probes verified four poses, front and attack flips, both side directions
+and exact restoration of the C07 group frame. The four F31E captures
+were reviewed. Depth, surface finish and flight height remain estimates.
+
 ## V2.2 original F31 Giant Wasp in the isolated 3D viewport
 
 ReDMCSB `DUNVIEW.C` G0219:1644 maps type 17 front/side/back/attack

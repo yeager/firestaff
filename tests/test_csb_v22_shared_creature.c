@@ -25,6 +25,7 @@ int main(void)
     palette[2][0] = palette[2][1] = palette[2][2] = 36;
     palette[5][0] = 36; palette[5][1] = 18;
     palette[12][0] = palette[12][1] = palette[12][2] = 18;
+    palette[13][0] = palette[13][1] = palette[13][2] = 45;
     palette[14][2] = 63;
     palette[15][0] = palette[15][1] = palette[15][2] = 63;
     for (unsigned t = 0; t < sizeof(types)/sizeof(types[0]); ++t) {
@@ -37,7 +38,25 @@ int main(void)
                 assert(csb_v22_shared_creature_build(type, direction, attack,
                     vertices, capacity, &count));
                 assert(count > 1000 && count % 3 == 0);
-                if (type == 8 && attack)
+                if (type == 17) {
+                    const float unit = 0.9f/82;
+                    const int widths[] = {41, 42, 46, 42, 48};
+                    const int heights[] = {35, 35, 34, 35, 48};
+                    const int floors[] = {8, 3, 6, 3, 0};
+                    int pose = attack && direction == 2 ? 4 : direction;
+                    float left = 0, right = 0, top = 0, bottom = 1;
+                    for (int i = 0; i < count; ++i) {
+                        left = fminf(left, vertices[i*8]);
+                        right = fmaxf(right, vertices[i*8]);
+                        top = fmaxf(top, vertices[i*8+1]);
+                        bottom = fminf(bottom, vertices[i*8+1]);
+                    }
+                    assert(fabsf(right - left - unit * widths[pose]) < 0.0001f);
+                    assert(fabsf(top - unit * heights[pose]) < 0.0001f);
+                    assert(fabsf(bottom - unit * floors[pose]) < 0.0001f);
+                    assert(!csb_v22_shared_creature_build(type, direction, attack,
+                        vertices, count*8u - 1u, &count));
+                } else if (type == 8 && attack)
                     assert(count != reference_count);
                 else
                     assert(count == reference_count);
@@ -48,7 +67,7 @@ int main(void)
                 for (int i = 0; i < count; ++i) {
                     const float *v = vertices + i*8;
                     const float *front = reference + i*8;
-                    if (!attack && type != 8) {
+                    if (!attack && type != 8 && type != 17) {
                         /* +Z is model forward. Delta 3 means the creature
                          * faces the viewer's right, delta 1 the left. */
                         float x = direction == 0 ? -front[0] :
@@ -177,6 +196,15 @@ int main(void)
         if (type == 8) {
             const int colors[] = {13, 15, 0, 8, 11, 12};
             for (int slot = 0; slot < 6; ++slot) {
+                size_t x = 72 + 144*(slot % 4), y = 96 + 192*(slot / 4);
+                const uint8_t *pixel = texture + (y*576 + x)*4;
+                for (int c = 0; c < 3; ++c)
+                    assert(pixel[c] == (uint8_t)(palette[colors[slot]][c]*(255.0f/63.0f)));
+            }
+        }
+        if (type == 17) {
+            const int colors[] = {3, 5, 0, 8, 15, 11, 12, 13};
+            for (int slot = 0; slot < 8; ++slot) {
                 size_t x = 72 + 144*(slot % 4), y = 96 + 192*(slot / 4);
                 const uint8_t *pixel = texture + (y*576 + x)*4;
                 for (int c = 0; c < 3; ++c)

@@ -3785,12 +3785,13 @@ static int prepare_scene_actors(
                     break;
                 }
                 pose = asset * 8 + delta * 2 + attack;
-                /* These source aspects have only front/attack images.
-                 * Preserve their explicit mirror bit in the 3D placement. */
+                /* Preserve explicit front and attack flips. C17 also
+                 * uses F0115's reflected side pose for delta 1. */
                 reflect = !!mirror && (group->creature_type == 1 ||
                                        group->creature_type == 3 ||
                                        group->creature_type == 8 ||
                                        group->creature_type == 11 ||
+                                       group->creature_type == 17 ||
                                        group->creature_type == 20);
                 world_pose = reflect ? -(17 + pose) : 17 + pose;
                 if (!state->shared_templates[pose]) {

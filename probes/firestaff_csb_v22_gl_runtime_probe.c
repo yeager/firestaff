@@ -654,30 +654,42 @@ done:
 
 /* Compare the visible atlas slots at native pixel centres, before lighting.
  * G607 has isolated points. G608 has overlapping translucent-looking veils,
- * so test its silhouette and yellow eyes rather than exact layer order. */
-static int check_rive_projection(const uint8_t *graphics, size_t graphics_size)
+ * so test its silhouette and yellow eyes. For C17 check both the
+ * silhouette and the complete visible palette of each aspect. */
+static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, int type)
 {
-    static const uint8_t slots[] = {13, 15, 0, 8, 11, 12};
+    static const uint8_t rive[] = {13, 15, 0, 8, 11, 12};
+    static const uint8_t muncher[] = {3, 5, 0, 8, 15, 11, 12, 13};
+    const uint8_t *slots = type == 8 ? rive : muncher;
+    const size_t slot_count = type == 8 ? sizeof(rive) : sizeof(muncher);
     uint8_t indexed[64 * 93];
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
     float *vertices = malloc(capacity * sizeof(float));
     const float unit = 0.9f / 82.0f;
     int ok = 0;
-    for (int attack = 0; attack <= 1; ++attack) {
+    for (int pose = 0; pose < (type == 8 ? 2 : 4); ++pose) {
         CSB_V1_FmtownsItemDecodeReceipt receipt;
-        int height = attack ? 93 : 13, count;
+        const int widths[] = {46, 42, 41, 48}, heights[] = {34, 35, 35, 48};
+        const int deltas[] = {2, 3, 0, 2}, minimum_overlap[] = {81, 77, 68, 78};
+        int attack = type == 8 ? pose : pose == 3;
+        int item = (type == 8 ? 607 : 639) + pose;
+        int width = type == 8 ? 64 : widths[pose];
+        int height = type == 8 ? (attack ? 93 : 13) : heights[pose];
+        int delta = type == 8 ? 2 : deltas[pose], count;
+        unsigned source_colors = 0, mesh_colors = 0;
         int different = 0, intersection = 0, combined = 0, eyes = 0, dark = 0;
         if (!vertices ||
             !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
-                607 + attack, indexed, sizeof(indexed), &receipt) ||
-            receipt.width != 64 || receipt.height != height ||
-            !csb_v22_shared_creature_build(8, 2, attack, vertices, capacity, &count))
+                item, indexed, sizeof(indexed), &receipt) ||
+            receipt.width != width || receipt.height != height ||
+            !csb_v22_shared_creature_build(type, delta, attack, vertices, capacity, &count))
             goto done;
         for (int y = 0; y < height; ++y) {
-            float sy = (height - y - 0.5f) * (attack ? 0.99f / height : unit);
-            for (int x = 0; x < 64; ++x) {
-                float sx = (x - 31.5f) * unit, nearest = -INFINITY;
-                uint8_t source = indexed[y*64 + x], projected = 4;
+            float sy = (height - y - 0.5f) * (item == 608 ? 0.99f / height : unit);
+            for (int x = 0; x < width; ++x) {
+                float sx = (x + 0.5f - width*0.5f) * unit, nearest = -INFINITY;
+                uint8_t source = indexed[y*width + x], projected = 4;
+                if (source > 15) goto done;
                 for (int i = 0; i < count; i += 3) {
                     const float *a = vertices + i*8, *b = a+8, *c = b+8;
                     float bx = b[0]-a[0], by = b[1]-a[1];
@@ -689,10 +701,12 @@ static int check_rive_projection(const uint8_t *graphics, size_t graphics_size)
                     float z = a[2] + u*(b[2]-a[2]) + v*(c[2]-a[2]);
                     if (z <= nearest) continue;
                     int slot = (int)(4*a[3]) + 4*(int)(2*a[4]);
-                    if (slot < 0 || (size_t)slot >= sizeof(slots)) goto done;
+                    if (slot < 0 || (size_t)slot >= slot_count) goto done;
                     projected = slots[slot];
                     nearest = z;
                 }
+                source_colors |= 1u << source;
+                mesh_colors |= 1u << projected;
                 different += projected != source;
                 intersection += projected != 4 && source != 4;
                 combined += projected != 4 || source != 4;
@@ -700,8 +714,15 @@ static int check_rive_projection(const uint8_t *graphics, size_t graphics_size)
                 dark += projected == 0 && source == 0;
             }
         }
+        if (type == 17) {
+            printf("CSB Muncher G%d: overlap=%d/%d colors=%04x/%04x\n",
+                   item, intersection, combined, mesh_colors, source_colors);
+            if (mesh_colors != source_colors ||
+                100*intersection < minimum_overlap[pose]*combined) goto done;
+            continue;
+        }
         printf("CSB Rive G%d: differences=%d overlap=%d/%d yellow=%d black=%d\n",
-               607 + attack, different, intersection, combined, eyes, dark);
+               item, different, intersection, combined, eyes, dark);
         if ((!attack && different) ||
             (attack && (100*intersection < 55*combined || eyes < 200 || dark < 600)))
             goto done;
@@ -4196,7 +4217,7 @@ int main(int argc, char **argv)
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) ghost = &runtime->active_group_state[slot];
         if (!ghost || ghost->aspect[0] & 0xc0u ||
-            !check_rive_projection(graphics, graphics_size)) goto cleanup;
+            !check_slot_projection(graphics, graphics_size, 8)) goto cleanup;
         record[4] = 8u; /* Source C08 art on the original C07 group pose. */
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -4997,7 +5018,8 @@ int main(int argc, char **argv)
             if (runtime->active_group_state[slot].valid &&
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) wasp = &runtime->active_group_state[slot];
-        if (!wasp || wasp->aspect[0] & 0x80u) goto cleanup;
+        if (!wasp || wasp->aspect[0] & 0xc0u ||
+            !check_slot_projection(graphics, graphics_size, 17)) goto cleanup;
         old_directions = wasp->directions;
         wasp->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         record[4] = 17u; /* Source creature #17 on original C07 pose. */
@@ -5014,6 +5036,8 @@ int main(int argc, char **argv)
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
+        if (!write_capture(getenv("FIRESTAFF_CSB_V22_WASP_SIDE_CAPTURE"), saved))
+            goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             wasp_side_changed += memcmp(saved + i, first + i, 3u) != 0;
         wasp->directions = (old_directions & ~3u) | (runtime->party_dir & 3);
@@ -5021,6 +5045,8 @@ int main(int argc, char **argv)
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
+        if (!write_capture(getenv("FIRESTAFF_CSB_V22_WASP_REAR_CAPTURE"), saved))
+            goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             wasp_back_changed += memcmp(saved + i, first + i, 3u) != 0;
         wasp->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
@@ -5029,9 +5055,31 @@ int main(int argc, char **argv)
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
+        if (!write_capture(getenv("FIRESTAFF_CSB_V22_WASP_ATTACK_CAPTURE"), saved))
+            goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             wasp_attack_changed += memcmp(saved + i, first + i, 3u) != 0;
-        wasp->aspect[0] &= 0x7fu;
+        /* F0115 uses independent front/attack flip bits and reflects
+         * G640 for delta 1. Check both orientations of each image. */
+        size_t flipped[3] = {0};
+        for (int pose = 0; pose < 3; ++pose) {
+            for (int flip = 0; flip < 2; ++flip) {
+                int facing = pose == 1 ? (flip ? 3 : 1) : 2;
+                wasp->directions = (old_directions & ~3u) |
+                    ((runtime->party_dir + facing) & 3);
+                wasp->aspect[0] = (wasp->aspect[0] & 0x3fu) |
+                    (pose == 2 ? 0x80u : 0) | (pose != 1 && flip ? 0x40u : 0);
+                if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                        initial_palette, view_projection, flip ? saved : first,
+                        pixels, WIDTH * 4, &viewport_quads)) goto cleanup;
+            }
+            for (i = 0; i < pixels; i += 4u)
+                flipped[pose] += memcmp(saved + i, first + i, 3u) != 0;
+            if (flipped[pose] < 100) goto cleanup;
+        }
+        printf("CSB Muncher front/side/attack flips=%zu/%zu/%zu\n",
+               flipped[0], flipped[1], flipped[2]);
+        wasp->aspect[0] &= 0x3fu;
         wasp->directions = old_directions;
         record[4] = 7u;
         if (wasp_changed < 100u || wasp_side_changed < 100u ||

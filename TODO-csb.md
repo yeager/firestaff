@@ -4059,15 +4059,13 @@ attack aspects. Verify live movement and attacks after M11 integration,
 then compare matched original emulator frames. The current GPU probe
 constructs type 16 in an original Rockpile pose; F31 startup maps
 contain only Rockpile and Mummy groups.
-## V2.2 live Giant Wasp height and aspect verification
+## V2.2 live Muncher height and aspect verification
 
-The isolated 3D viewport draws original F31 Giant Wasp front/side/back/
-attack art and lifts it using the source's higher coordinate set 2.
-Calibrate the estimated 0.26 world-unit lift at D1-D3 and across source
-cells against matched original emulator frames. Verify live movement
-and attack after M11 integration. The current GPU probe constructs
-type 17 in an original Rockpile pose; F31 startup maps contain only
-Rockpile and Mummy groups.
+Compare the C17 Muncher with matched F31 emulator views at D1-D3 and
+across source cells. Check the estimated 0.26 world-unit lift, the depth
+of the raised jaws and the tail curl. The original-media probe uses a
+substituted C07 group. Verify motion and attacks in a natural encounter.
+
 ## V2.2 live Animated Armour verification
 
 The isolated 3D viewport draws original F31 Animated Armour front/
@@ -4407,7 +4405,7 @@ Review the shared Bob Red Dragon in a natural CSB encounter. Compare the
 F31 silhouette, scale markings and attack with a matched emulator frame.
 Review the shared Giant Scorpion's claws, tail and attack in a natural
 encounter against the F31 source views.
-Review the shared Pain Rat, Trolin, Giant Wasp, Oitu, Demon and Lord
+Review the shared Pain Rat, Trolin, Oitu, Demon and Lord
 Chaos in natural encounters. Check their active-map colors, scale and
 attack poses against matched source frames.
 Review the shared Giggler, Screamer, Rockpile, Couatl, Magenta
