@@ -2,8 +2,10 @@
 
 Verify [HDR output](docs/dm1/DM1_MODERN_HDR_DISPLAY.md) on physical
 Direct3D and Metal displays, including startup on SDR and moves
-between monitors. Explicit BT.2020/PQ swapchain output and HDR10
-metadata remain open. Check the actual Vulkan surface format. Measure
+between monitors. Verify the opt-in BT.2020/PQ swapchain on real
+HDR10 hardware, including return to menus, clipping and reference
+white. HDR10 metadata is still missing. Check the actual Vulkan
+surface format on the linear fallback. Measure
 4K frame time and memory including the two SDL textures before raising
 the 2848×800 HDR side limit.
 

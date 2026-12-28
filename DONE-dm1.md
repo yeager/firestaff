@@ -1,3 +1,12 @@
+## Modern direct PQ output
+
+The [opt-in SDL GPU path](docs/dm1/DM1_MODERN_HDR_DISPLAY.md#direct-pq-output)
+packs the finished Modern frame and side views into 10-bit BT.2020
+with ST 2084. The transfer and gamut vectors passed. Vulkan readback
+preserved all test colours. A simulated display received the original
+PC34 G630 cast and a subsequent SDR frame. Physical HDR10 output
+and mastering metadata remain open.
+
 ## Modern HDR display
 
 [Opt-in linear output](docs/dm1/DM1_MODERN_HDR_DISPLAY.md) preserves

@@ -1,11 +1,55 @@
 # Modern DM1 HDR display output
 
-Enable HDR for the target monitor in the operating system. Before
-launching Firestaff, set `FIRESTAFF_DM1_MODERN_HDR10=1` and choose
-Modern DM1 with the automatic renderer. Leave the variable unset
-for the usual SDR output.
+Enable HDR for the target monitor in the operating system. Choose
+Modern DM1 with the automatic renderer. Set the environment variable
+before launch.
 
-## Display contract
+| `FIRESTAFF_DM1_MODERN_HDR10` | Preferred output | Fallback |
+| --- | --- | --- |
+| unset | SDR | SDR |
+| `1` | Linear floating point | SDR |
+| `pq` | Experimental BT.2020 with ST 2084 | Linear at startup when available, otherwise SDR |
+
+## Direct PQ output
+
+Start on an HDR monitor. The PQ path requires SDL 3.4 or newer, a
+window with HDR enabled and usable headroom, a GPU device that supports
+[HDR10 composition](https://wiki.libsdl.org/SDL3/SDL_GPUSwapchainComposition)
+on that window and a sampleable R10G10B10A2 texture. Software rendering
+uses SDR. A failed capability check at launch tries the linear path.
+
+The [SDL GPU renderer](https://wiki.libsdl.org/SDL3/SDL_CreateGPURenderer)
+owns the window throughout. Firestaff borrows its device and requests
+the [ST 2084 swapchain](https://wiki.libsdl.org/SDL3/SDL_SetGPUSwapchainParameters)
+only for eligible Modern frames. It verifies the 10-bit format, stages
+the already composited image, then submits a separate GPU command
+buffer. Each frame has one presenter. Menus and fallback frames restore
+the renderer's SDR swapchain. Loss of headroom, late viewport textures,
+an active pixel grid and missing side data trigger SDR. A runtime
+upload or submission failure disables HDR until restart. Screenshots
+still use the SDR canvas.
+
+The FP16 composition preserves interface white and scene highlights.
+On Windows the SDR white level in scRGB units is multiplied by 80
+cd/m². Other systems use the 203 cd/m² reference white from
+[ITU-R BT.2408](https://www.itu.int/dms_pub/itu-r/opb/rep/R-REP-BT.2408-6-2023-PDF-E.pdf#page=7).
+The display range is capped at 10,000 cd/m². The CPU applies the
+[BT.709 to BT.2020 matrix](https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2087-0-201510-I%21%21PDF-E.pdf#page=6)
+before encoding each channel to full-range PQ. Half-code thresholds
+are precomputed, so each pixel needs no power functions. SDL's built-in
+GPU blit scales the packed values in PQ space. Side crops round to
+whole source columns at the outer edges. SDL's swapchain API does not
+expose HDR10 mastering or content-light metadata. Firestaff submits
+neither MaxCLL nor MaxFALL.
+
+At 3840×2400 the main 10-bit upload is 35.2 MiB. The optional
+2848×800 side upload is 8.8 MiB including pitch padding. Matching
+GPU textures, in-flight copies, SDR fallback and the shared FP16
+staging buffers are additional. A cached side upload can be reused
+while lighting, brightness, geometry and reference white remain
+unchanged.
+
+## Linear display output
 
 The renderer must support linear sRGB output and native RGBA16F
 textures, with finite positive SDR white and headroom of at least 1.
@@ -26,13 +70,9 @@ hue. Source interface colours, surviving spells and pressure plate
 pixels are converted from sRGB at SDR brightness. A relative white of
 1.0 lets SDL apply the system white level once. The floating-point
 texture uses linear sRGB primaries. SDL and the display compositor
-handle the physical output transfer. Firestaff does not generate an
-explicit PQ/BT.2020 swapchain or set HDR10 mastering metadata.
-SDL's [ST 2084 composition](https://wiki.libsdl.org/SDL3/SDL_GPUSwapchainComposition)
-belongs to its GPU API. Firestaff presents through SDL_Renderer.
-The [SDL 3.4.14 Direct3D 11 renderer](https://github.com/libsdl-org/SDL/blob/release-3.4.14/src/render/direct3d11/SDL_render_d3d11.c#L2918-L2922)
-rejects a request for HDR10 output. Encoding the existing linear
-texture with PQ would apply an incorrect transfer.
+handle the physical output transfer. This path keeps linear textures
+throughout. The [SDL 3.4.14 Direct3D 11 renderer](https://github.com/libsdl-org/SDL/blob/release-3.4.14/src/render/direct3d11/SDL_render_d3d11.c#L2918-L2922)
+rejects a request for HDR10 output through its renderer API.
 
 The upload belongs to one matching canvas. The renderer checks
 headroom again before presenting. Unsupported displays, the software
@@ -82,6 +122,24 @@ both grids must agree on visible geometry. The lighting cache tracks
 display headroom and global brightness as well as scene and exposure.
 
 ## Verification
+
+The transfer test compares 36,001 luminance levels to the forward PQ
+equation and checks reference RGB vectors. At 203 cd/m², white is
+code 594. The GPU test read back all three primary colours, white,
+black borders and both vertically flipped sides from an offscreen
+Vulkan R10G10B10A2 target. The test device reported no HDR10
+swapchain support. A native PC34 Mummy replay with `pq` requested
+used the SDR fallback.
+
+A separate local probe simulated display properties, swapchain
+negotiation and acquisition. It substituted a real Vulkan 10-bit
+texture for the display target. At 1280×800 with headroom of four
+times reference white, the map 8 G630 cast
+after three idle ticks at (22,25,E) reached code 699. All 1,685
+pixels above reference white were in the dungeon viewport. A
+subsequent SDR frame requested the ordinary composition again.
+This verifies staged data and GPU blits. The physical swapchain,
+display luminance, mode changes and metadata remain unverified.
 
 The display test simulates an SDR start followed by HDR activation,
 loss and recovery through separate SDL window and renderer properties.

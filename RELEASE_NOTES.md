@@ -10,6 +10,7 @@
 - DM1 Modern shows Chani’s green Moonstone on a silver chain that folds when dropped on clear floor.
 - DM1 Modern shows the Mirror of Dawn’s blue back on clear floor and its silver face in the leader’s hand and backpack.
 - DM1 Modern shows Corbamite as a red and yellow crystal with cyan sparks on the floor, in the leader’s hand and in the backpack.
+- DM1 Modern adds experimental 10-bit BT.2020/PQ output with `FIRESTAFF_DM1_MODERN_HDR10=pq` on compatible SDL 3.4 GPU displays. Physical HDR10 verification and mastering metadata remain open.
 - DM1 Modern can send scene highlights to compatible HDR displays with `FIRESTAFF_DM1_MODERN_HDR10=1`. Direct3D 11, Direct3D 12 and Metal can activate HDR after an SDR start when the linear renderer is available. The experimental GPU path supports adaptive high-resolution canvases and HDR side views up to a 2848×800 side grid. Screenshots remain SDR.
 - DM1 PC 3.4 positions Black Flames directly ahead at the original height and shows their individual attack and reflection changes.
 - DM1 PC 3.4 corrects the position and reflections of Ghosts directly ahead, including claw strikes in teleporters. Modern Ghosts now have thin, trailing green wisps and eight hooked fingers.

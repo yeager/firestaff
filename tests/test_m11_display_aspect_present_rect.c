@@ -3,6 +3,7 @@
 
 #include <SDL3/SDL.h>
 #include "../src/engine/m11_dm1_hdr_display.h"
+#include "../src/engine/m11_dm1_pq_gpu.h"
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -2163,6 +2164,28 @@ static void check_dm1_hdr_display(void)
         CHECK(SDL_SetStringProperty(props,SDL_PROP_RENDERER_NAME_STRING,drivers[i]));
         CHECK(m11_hdr_keep_renderer(window,props));
     }
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+    /* The GPU path gets live HDR state from the window. Its associated
+     * renderer intentionally keeps an SDR backbuffer for menus. */
+    CHECK(!m11_pq_headroom(window));
+    CHECK(SDL_SetBooleanProperty(window,SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN,true));
+    CHECK(SDL_SetFloatProperty(window,SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT,4));
+    CHECK(!m11_pq_headroom(window));
+    CHECK(SDL_SetFloatProperty(window,SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT,2.5f));
+    CHECK(m11_pq_headroom(window)==4);
+#ifdef SDL_PLATFORM_WINDOWS
+    CHECK(m11_pq_white(window)==200);
+#else
+    CHECK(m11_pq_white(window)==203);
+#endif
+    CHECK(SDL_SetFloatProperty(window,SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT,1000));
+    CHECK(fabsf(m11_pq_headroom(window)*m11_pq_white(window)-10000)<0.01f);
+    CHECK(SDL_SetFloatProperty(window,SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT,INFINITY));
+    CHECK(!m11_pq_headroom(window));
+    CHECK(SDL_SetFloatProperty(window,SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT,4));
+    CHECK(SDL_SetBooleanProperty(window,SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN,false));
+    CHECK(!m11_pq_headroom(window));
+#endif
     /* Launch on SDR, then move to HDR. Neither property alone is enough. */
     CHECK(m11_hdr_linear_range(props)==1 && !m11_hdr_headroom(window,props));
     CHECK(SDL_SetBooleanProperty(window,SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN,true));
