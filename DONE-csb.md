@@ -10337,6 +10337,38 @@ type 7 restores the frame byte for byte. The English GPU capture was
 visually inspected. This verifies isolated rendering, not a live Oitu
 encounter, exact wall occlusion or matched emulator parity.
 
+## CSB C22 Viper Demon in Modern 3D
+
+ReDMCSB DUNVIEW.C G0219:1649 and DEFS.H M618+73 select G657–660.
+F31E/J both decode the front at 64×87 (pixel FNV-1a c310dd8f),
+side at 62×90 (5286f6ae), back at 64×87 (b5982ebf) and strike at
+64×88 (27060032). G658 leaves four clear rows under the coil.
+DUNGEON.C G0243:722 gives 0x53BD. F0115:5321–5337 and 5465–5468
+select the pose and reflect the front, side or attack.
+
+The editable CSB Bob model has a spiked serpent tail, curved belly
+plates, a broad mantle, a pendant and a horned head with two fangs.
+Both sets of claws rise during the strike. Twelve slots use the active
+palette, including indices 9 and A for the lower scales. Depth, surface
+normals and roughness are inferred. DM1 keeps its two-legged Demon.
+
+Native silhouette intersection over union inside the four image bounds
+rose from 51.4/37.1/51.5/54.3% to 83.6/81.6/84.5/82.1%. Each projected
+palette index set matches the source before lighting. The rear has
+2,808 vertices and 5,216 triangles. The other poses each have 2,720
+vertices and 5,052 triangles. Bob reported watertight parts without
+warnings. C22, C01, C04, C08 and C16 exports repeated byte for byte.
+GCC and Clang checked geometry and materials. The wide placement and
+X11 default and software GL checks passed on both editions, including
+the three reflection checks and exact restoration of the C07 frame.
+
+Fixed F31E/J MINI map 0 views checked centered group 0x1027 from
+(17,4) and (19,4) and pack 0x1078 from (15,26) facing south. All
+vertices stayed inside their source square and clear of walls. The
+four members occupied separate 0.48-square footprints with a 0.02 gap.
+The same check passed with a controlled strike by member 0. These
+views do not establish live attack timing or emulator parity.
+
 ## V2.2 original F31 Demon in the isolated 3D viewport
 
 ReDMCSB `DUNVIEW.C` G0219:1649 maps creature type 22 to native

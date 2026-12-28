@@ -33,6 +33,8 @@ int csb_v22_flying_eye_detail(uint8_t *detail, size_t capacity);
 int csb_v22_hellhound_detail(uint8_t *detail, size_t capacity);
 /* Linear tangent normal RGB and roughness A for the Ant Man and club. */
 int csb_v22_ant_man_detail(uint8_t *detail, size_t capacity);
+/* Linear tangent normal RGB and roughness A for the Viper Demon. */
+int csb_v22_viper_demon_detail(uint8_t *detail, size_t capacity);
 /* Linear tangent normal RGB and roughness A for the Oitu shell. */
 int csb_v22_oitu_detail(uint8_t *detail, size_t capacity);
 

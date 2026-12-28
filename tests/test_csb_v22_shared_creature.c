@@ -51,7 +51,7 @@ int main(void)
                 assert(csb_v22_shared_creature_build(type, direction, attack,
                     vertices, capacity, &count));
                 assert(count > 1000 && count % 3 == 0);
-                if (type == 4 || type == 16 || type == 17) {
+                if (type == 4 || type == 16 || type == 17 || type == 22) {
                     const float unit = 0.9f/82;
                     const int hound_widths[] = {64, 109, 62, 109, 64};
                     const int hound_heights[] = {64, 64, 64, 64, 64};
@@ -59,10 +59,14 @@ int main(void)
                     const int ant_heights[] = {80, 74, 80, 74, 74};
                     const int muncher_widths[] = {41, 42, 46, 42, 48};
                     const int muncher_heights[] = {35, 35, 34, 35, 48};
+                    const int viper_widths[] = {64, 62, 64, 62, 64};
+                    const int viper_heights[] = {87, 90, 87, 90, 88};
                     const int *widths = type == 4 ? hound_widths :
-                                        type == 16 ? ant_widths : muncher_widths;
+                                        type == 16 ? ant_widths :
+                                        type == 22 ? viper_widths : muncher_widths;
                     const int *heights = type == 4 ? hound_heights :
-                                         type == 16 ? ant_heights : muncher_heights;
+                                         type == 16 ? ant_heights :
+                                         type == 22 ? viper_heights : muncher_heights;
                     const int floors[] = {8, 3, 6, 3, 0};
                     int pose = attack && direction == 2 ? 4 : direction;
                     float left = 0, right = 0, top = 0, bottom = 1;
@@ -74,7 +78,8 @@ int main(void)
                     }
                     assert(fabsf(right - left - unit * widths[pose]) < 0.0001f);
                     assert(fabsf(top - unit * heights[pose]) < 0.0001f);
-                    assert(fabsf(bottom - unit * (type == 17 ? floors[pose] : 0)) < 0.0001f);
+                    int padding = type == 17 ? floors[pose] : type == 22 && (pose & 1) ? 4 : 0;
+                    assert(fabsf(bottom - unit * padding) < 0.0001f);
                     assert(!csb_v22_shared_creature_build(type, direction, attack,
                         vertices, count*8u - 1u, &count));
                 } else if ((type == 1 || type == 3 || type == 8) && attack)
@@ -106,7 +111,7 @@ int main(void)
                     const float *v = vertices + i*8;
                     const float *front = reference + i*8;
                     if (!attack && type != 1 && type != 3 && type != 4 && type != 8 &&
-                        type != 16 && type != 17) {
+                        type != 16 && type != 17 && type != 22) {
                         /* +Z is model forward. Delta 3 means the creature
                          * faces the viewer's right, delta 1 the left. */
                         float x = direction == 0 ? -front[0] :
@@ -306,15 +311,16 @@ int main(void)
                     assert(pixel[c] == (uint8_t)(palette[colors[slot]][c]*(255.0f/63.0f)));
             }
         }
-        if (type == 3 || type == 4 || type == 16 || type == 17) {
+        if (type == 3 || type == 4 || type == 16 || type == 17 || type == 22) {
             const int eye[] = {9, 10, 0, 8, 11, 15, 7, 6, 13, 12, 5, 3};
             const int hound[] = {0, 12, 8, 11, 1, 15, 3, 15};
             const int ant[] = {9, 10, 0, 14, 8, 15, 3, 5, 12, 13};
             const int muncher[] = {3, 5, 0, 8, 15, 11, 12, 13};
+            const int viper[] = {5, 3, 12, 0, 9, 10, 8, 11, 15, 13, 1, 2};
             const int *colors = type == 3 ? eye : type == 4 ? hound :
-                                type == 16 ? ant : muncher;
-            int height = type == 3 || type == 16 ? 128 : 192;
-            int slots = type == 3 ? 12 : type == 16 ? 10 : 8;
+                                type == 16 ? ant : type == 22 ? viper : muncher;
+            int height = type == 3 || type == 16 || type == 22 ? 128 : 192;
+            int slots = type == 3 || type == 22 ? 12 : type == 16 ? 10 : 8;
             for (int slot = 0; slot < slots; ++slot) {
                 size_t x = 72 + 144*(slot % 4), y = height/2 + height*(slot / 4);
                 const uint8_t *pixel = texture + (y*576 + x)*4;
@@ -445,6 +451,23 @@ int main(void)
         }
     }
     assert(membrane > 2*128*144*3/4);
+    assert(!csb_v22_viper_demon_detail(NULL, CSB_V22_SHARED_TEXTURE_BYTES));
+    assert(!csb_v22_viper_demon_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
+    assert(csb_v22_viper_demon_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES));
+    int scales = 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
+        const uint8_t *p = texture + (y*576 + x)*4;
+        int slot = (y/128)*4 + x/144;
+        assert(p[2] >= 252);
+        if (slot < 2 || (slot >= 4 && slot <= 6)) {
+            assert(p[3] > 80);
+            scales += abs((int)p[0] - 128) + abs((int)p[1] - 128) > 6;
+        } else {
+            assert(p[0] == 128 && p[1] == 128 && p[2] == 255);
+            if (slot == 7) assert(p[3] < 55);
+        }
+    }
+    assert(scales > 5*128*144*3/4);
     assert(!csb_v22_hellhound_detail(NULL, CSB_V22_SHARED_TEXTURE_BYTES));
     assert(!csb_v22_hellhound_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
     assert(csb_v22_hellhound_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES));

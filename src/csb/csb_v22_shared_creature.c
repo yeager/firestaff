@@ -7,6 +7,7 @@
 #include "csb_v22_rive_idle.inc"
 #include "csb_v22_rive_burst.inc"
 #include "csb_v22_slime_devil.inc"
+#include "csb_v22_viper_demon.inc"
 
 #include <math.h>
 #include <stdlib.h>
@@ -26,7 +27,7 @@ static const struct {
     {14, 49, {1,8,0,11}}, {15, 59, {10,5,0,9}},
     {16, 80, {9,10,0,14}}, {17, 34, {3,5,0,8}},
     {20, 80, {14,9,13,15}},
-    {21, 77, {10,9,0,2}}, {22, 87, {5,3,0,8}},
+    {21, 77, {10,9,0,2}}, {22, 87, {5,3,12,0}},
     {23, 97, {12,1,0,9}}, {24, 94, {9,10,0,8}},
     {26, 90, {13,2,0,15}}
 };
@@ -92,10 +93,17 @@ static const CSB_SlotMesh hellhound[] = {
     SLOT_MESH(hellhound_rear), SLOT_MESH(hellhound_attack)
 };
 
+/* G0219:1649 and M618+73 give G657-660. The CSB Demon has a
+ * coiled lower body and spiked tail. G0243:722 gives 0x53BD. */
+static const CSB_SlotMesh viper_demon[] = {
+    SLOT_MESH(viper_demon), SLOT_MESH(viper_demon_walk),
+    SLOT_MESH(viper_demon_rear), SLOT_MESH(viper_demon_attack)
+};
+
 static int slot_mesh_build(const CSB_SlotMesh *mesh, int type, int rear, float *vertices,
                            size_t capacity, int *vertex_count)
 {
-    int rows = type == 3 || type == 16 ? 3 : 2;
+    int rows = type == 3 || type == 16 || type == 22 ? 3 : 2;
     size_t faces = mesh->faces;
     if (faces * 3u > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
         capacity < faces * 3u * 8u) return 0;
@@ -119,6 +127,9 @@ static int slot_mesh_build(const CSB_SlotMesh *mesh, int type, int rear, float *
                 /* Leave a margin even across the 109-pixel G597 side. */
                 out[3] += v[0] * 0.18f;
                 out[4] += (0.35f - v[1]) * 0.57f;
+            } else if (type == 22) {
+                out[3] += v[0] * 0.32f;
+                out[4] += (0.495f - v[1]) * 0.298f;
             } else if (type == 16) {
                 /* C16 uses a local projection within each material tile.
                  * Keep the outer pixels free for filtering. */
@@ -165,9 +176,10 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
                                     type == 3 ? flying_eye : rive;
         return slot_mesh_build(&model[attack], type, 0, vertices, capacity, vertex_count);
     }
-    if (type == 4 || type == 16) {
+    if (type == 4 || type == 16 || type == 22) {
         int pose = delta & 1 ? 1 : delta == 0 ? 2 : attack ? 3 : 0;
-        const CSB_SlotMesh *model = type == 4 ? hellhound : ant_man;
+        const CSB_SlotMesh *model = type == 4 ? hellhound :
+                                    type == 16 ? ant_man : viper_demon;
         return slot_mesh_build(&model[pose], type, 0, vertices, capacity, vertex_count);
     }
     if (type == 17) {
@@ -462,6 +474,34 @@ int csb_v22_ant_man_detail(uint8_t *detail, size_t capacity)
 static float rockpile_field(float u, float v, int nx, int ny);
 static float rockpile_height(int material, float u, float v);
 
+int csb_v22_viper_demon_detail(uint8_t *detail, size_t capacity)
+{
+    static const float roughness[] = {
+        0.49f, 0.53f, 0.32f, 0.58f, 0.43f, 0.46f,
+        0.40f, 0.18f, 0.27f, 0.30f, 0.38f, 0.32f
+    };
+    if (!detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
+        int slot = (y/128)*4 + x/144;
+        float nx = 0, ny = 0, rough = roughness[slot];
+        if (slot < 2 || (slot >= 4 && slot <= 6)) {
+            /* Offset adjacent rows of scales by half a pitch. */
+            float u = (x%144)/143.0f, v = (y%128)/127.0f;
+            float a = 38*u + 42*v, b = 38*u - 42*v;
+            nx = 0.08f*(sinf(a) + sinf(b));
+            ny = 0.09f*(sinf(a) - sinf(b));
+            rough += 0.039f*(cosf(a) + cosf(b));
+        }
+        float inv = 1.0f/sqrtf(nx*nx + ny*ny + 1);
+        size_t i = ((size_t)y * 576 + x)*4;
+        detail[i] = (uint8_t)(128 + 127*nx*inv);
+        detail[i+1] = (uint8_t)(128 + 127*ny*inv);
+        detail[i+2] = (uint8_t)(128 + 127*inv);
+        detail[i+3] = (uint8_t)(255*rough + 0.5f);
+    }
+    return 1;
+}
+
 int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
                                     uint8_t *rgba, size_t capacity)
 {
@@ -476,23 +516,25 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
         float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
         float shade;
         if (type == 1 || type == 3 || type == 4 || type == 8 ||
-            type == 16 || type == 17 ||
+            type == 16 || type == 17 || type == 22 ||
             (type == 14 && material == 0)) {
-            /* C03 and C16 need two extra rows. C01, C04, C08
+            /* C03, C16 and C22 need two extra rows. C01, C04, C08
              * and C17 use one extra row each. */
             static const uint8_t eye_lower[] = {11, 15, 7, 6, 13, 12, 5, 3};
             static const uint8_t slime_lower[] = {9, 5, 12, 3};
             static const uint8_t hound_lower[] = {1, 15, 3, 15};
+            static const uint8_t viper_lower[] = {9, 10, 8, 11, 15, 13, 1, 2};
             static const uint8_t ant_lower[] = {8, 15, 3, 5, 12, 13, 0, 0};
             static const uint8_t rive_lower[] = {11, 12, 0, 8};
             static const uint8_t muncher_lower[] = {15, 11, 12, 13};
-            int row = y / (type == 3 || type == 16 ? 128 : 192);
+            int row = y / (type == 3 || type == 16 || type == 22 ? 128 : 192);
             int color = type == 14 ? vexirk_tie((x - 1.0f) / 141.0f,
                                                 (y - 1.0f) / 381.0f)
                       : !row ? shared_creatures[asset].colors[material]
                       : type == 1 ? slime_lower[material]
                       : type == 3 ? eye_lower[(row - 1)*4 + material]
                       : type == 4 ? hound_lower[material]
+                      : type == 22 ? viper_lower[(row - 1)*4 + material]
                       : type == 16 ? ant_lower[(row - 1)*4 + material]
                       : type == 8 ? rive_lower[material] : muncher_lower[material];
             size_t dst = ((size_t)y * 576u + x) * 4u;

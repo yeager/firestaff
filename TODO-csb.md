@@ -21,10 +21,11 @@ exceeding 32 draws.
 
 ## CSB Modern Viper Demon follow-up
 
-Compare moving and attacking packs with Tsugaru, especially the narrower
-silhouette and lower body against the F31 artwork. The fixed map 0 views
-did not measure live timing or sustained performance. The map 2 probe
-found no adjacent plain-floor camera for group 0x1081.
+Compare the movement, tail depth and attack timing of the C22 Bob model
+with matched Tsugaru frames. Fixed F31E/J MINI map 0 views cover the
+centered demon and a pack of four with a controlled attack. Check sustained
+performance during live play. The map 2 probe found no adjacent plain-floor
+camera for group 0x1081.
 
 ## CSB Modern Flamitt review
 
@@ -4145,10 +4146,9 @@ scale need a matched reference before claiming visual parity.
 
 ## V2.2 live Demon verification
 
-The isolated 3D viewport draws original F31 Demon front/side/back/
-attack images. Verify a live moving and attacking encounter after M11
-integration, then compare matching original emulator frames. The GPU
-probe uses a constructed type-22 group on a Rockpile pose.
+Check the Viper Demon against moving emulator frames as described in
+the C22 follow-up above. The four-pose Modern GL probe still substitutes
+type 22 on the Rockpile group to isolate the renderer.
 
 ## V2.2 live Lord Chaos verification
 
@@ -4432,7 +4432,7 @@ Review the shared Bob Red Dragon in a natural CSB encounter. Compare the
 F31 silhouette, scale markings and attack with a matched emulator frame.
 Review the shared Giant Scorpion's claws, tail and attack in a natural
 encounter against the F31 source views.
-Review the shared Oitu, Demon and Lord Chaos in natural
+Review the shared Oitu and Lord Chaos in natural
 encounters. Check their active-map colors, scale and
 attack poses against matched source frames.
 Review the shared Giggler, Screamer, Rockpile, Couatl, Magenta

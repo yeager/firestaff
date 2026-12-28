@@ -14,6 +14,8 @@
 - CSB Modern keeps Ant Man groups clear of corridor walls and preserves their height.
 - CSB Modern tapers the stair edges to match the original artwork and keeps the Rockpiles and their red attacks visible ahead.
 - CSB Modern handles mirrored Rockpile attacks without rejecting the combat frame.
+
+- CSB Modern Viper Demons coil their spiked tails beneath an armored torso and raise both sets of claws to attack.
 - CSB Modern keeps grouped Viper Demons within their own quarter cells so adjacent bodies stay separate. Centered demons retain their size.
 - CSB Modern keeps Rockpile groups in their own quarter cells so adjacent piles stay distinct and clear of walls. Centered Rockpiles keep their size.
 - CSB Modern Armoured Worms fit their half of the corridor, keeping their tails visible in tight spaces. Their side profile is lower and their jaws rise higher during frontal attacks.

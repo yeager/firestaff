@@ -692,13 +692,14 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
     static const uint8_t rive[] = {13, 15, 0, 8, 11, 12};
     static const uint8_t ant[] = {9, 10, 0, 14, 8, 15, 3, 5, 12, 13};
     static const uint8_t muncher[] = {3, 5, 0, 8, 15, 11, 12, 13};
+    static const uint8_t viper[] = {5, 3, 12, 0, 9, 10, 8, 11, 15, 13, 1, 2};
     const uint8_t *slots = type == 1 ? slime : type == 3 ? eye :
                            type == 4 ? hound : type == 8 ? rive :
-                           type == 16 ? ant : muncher;
+                           type == 16 ? ant : type == 22 ? viper : muncher;
     const size_t slot_count = type == 1 ? sizeof(slime) : type == 3 ? sizeof(eye) :
                               type == 4 ? sizeof(hound) : type == 8 ? sizeof(rive) :
-                              type == 16 ? sizeof(ant) : sizeof(muncher);
-    const int rows = type == 3 || type == 16 ? 3 : 2;
+                              type == 16 ? sizeof(ant) : type == 22 ? sizeof(viper) : sizeof(muncher);
+    const int rows = type == 3 || type == 16 || type == 22 ? 3 : 2;
     /* DUNVIEW.C G0219:1628 uses packed 0x0B for the Slime Devil. */
     const uint8_t clear = type == 1 ? 11 : 4;
     static const struct {
@@ -712,7 +713,9 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {16, 635, 63, 80, 2, 0, 71}, {16, 636, 56, 74, 3, 0, 62},
         {16, 637, 62, 80, 0, 0, 71}, {16, 638, 49, 74, 2, 1, 70},
         {17, 639, 46, 34, 2, 0, 81}, {17, 640, 42, 35, 3, 0, 77},
-        {17, 641, 41, 35, 0, 0, 68}, {17, 642, 48, 48, 2, 1, 78}
+        {17, 641, 41, 35, 0, 0, 68}, {17, 642, 48, 48, 2, 1, 78},
+        {22, 657, 64, 87, 2, 0, 80}, {22, 658, 62, 90, 3, 0, 78},
+        {22, 659, 64, 87, 0, 0, 81}, {22, 660, 64, 88, 2, 1, 78}
     };
     uint8_t indexed[109 * 64];
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
@@ -786,7 +789,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
             printf("CSB %s G%d: overlap=%d/%d colors=%04x/%04x raw=%d/%d\n",
                    type == 1 ? "Slime Devil" : type == 3 ? "Flying Eye" :
                    type == 4 ? "Hellhound" :
-                   type == 16 ? "Ant Man" : "Muncher",
+                   type == 16 ? "Ant Man" : type == 22 ? "Viper Demon" : "Muncher",
                    item, intersection, combined,
                    mesh_colors, source_colors, raw_hits, raw_union);
             if (mesh_colors != source_colors) goto done;
@@ -798,6 +801,10 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
              * Check their colors at original pixel positions. */
             if (type == 3 && (sclera < (attack ? 36 : 45) ||
                               red < (attack ? 190 : 140))) goto done;
+            /* G657 and G658 expose a red belly. In G659 the dark
+             * dorsal bands face the party. G660 raises gold scales. */
+            if (type == 22 && (delta == 0 ? dark < 220 :
+                              attack ? gold < 170 : red < 90)) goto done;
             /* G599 has 196 yellow and 233 white pixels. Both layers
              * of the flame must extend beyond the eyes and fangs. */
             if (item == 599 && (yellow < 130 || white < 150)) goto done;
@@ -4764,7 +4771,8 @@ int main(int argc, char **argv)
             }
             /* F0115 reflects the side for delta 1. The front and
              * attack bits have different rules for these groups. */
-            if (types[type] == 4 || types[type] == 16 || types[type] == 17) {
+            if (types[type] == 4 || types[type] == 16 || types[type] == 17 ||
+                types[type] == 22) {
                 size_t flipped[3] = {0};
                 for (int pose = 0; pose < 3; ++pose) {
                     for (int flip = 0; flip < 2; ++flip) {
@@ -4780,12 +4788,13 @@ int main(int argc, char **argv)
                     for (i = 0; i < pixels; i += 4u)
                         flipped[pose] += memcmp(saved + i, first + i, 3u) != 0;
                     /* G0243:683 and :710 ignore 0x40 on the front image. */
-                    if (types[type] != 17 && pose == 0
+                    if ((types[type] == 4 || types[type] == 16) && pose == 0
                             ? flipped[pose] != 0 : flipped[pose] < 100)
                         goto cleanup;
                 }
                 printf("CSB %s front/side/attack flips=%zu/%zu/%zu\n",
-                       types[type] == 4 ? "Hellhound" : types[type] == 16 ? "Ant Man" : "Muncher",
+                       types[type] == 4 ? "Hellhound" : types[type] == 16 ? "Ant Man" :
+                       types[type] == 22 ? "Viper Demon" : "Muncher",
                        flipped[0], flipped[1], flipped[2]);
             }
             printf("CSB shared creature %u front/side/back/attack=%zu/%zu/%zu/%zu\n",
@@ -5344,25 +5353,29 @@ int main(int argc, char **argv)
             if (runtime->active_group_state[slot].valid &&
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) demon = &runtime->active_group_state[slot];
-        if (!demon || demon->aspect[0] & 0xc0u) goto cleanup;
+        static const char *const captures[] = {
+            "FIRESTAFF_CSB_V22_DEMON_CAPTURE", "FIRESTAFF_CSB_V22_DEMON_SIDE_CAPTURE",
+            "FIRESTAFF_CSB_V22_DEMON_REAR_CAPTURE", "FIRESTAFF_CSB_V22_DEMON_ATTACK_CAPTURE"
+        };
+        if (!demon || demon->aspect[0] & 0xc0u ||
+            !check_slot_projection(graphics, graphics_size, 22)) goto cleanup;
+        uint8_t old_aspect = demon->aspect[0];
         old_directions = demon->directions;
         record[4] = 22u; /* ReDMCSB DUNVIEW.C G0219:1649 Demon. */
         for (pose = 0; pose < 4; ++pose) {
+            int delta = pose == 1 ? 3 : pose == 2 ? 0 : 2;
             demon->directions = (old_directions & ~3u) |
-                                (unsigned)(pose == 0 || pose == 3 ? 3 :
-                                           pose == 1 ? 0 : 1);
-            demon->aspect[0] = pose == 3 ? 0x80u : 0u;
+                                ((runtime->party_dir + 4 - delta) & 3);
+            demon->aspect[0] = old_aspect | (pose == 3 ? 0x80u : 0u);
             if (!csb_v22_gl_viewport_draw(
                     &viewport, profile, runtime, initial_palette,
                     view_projection, first, pixels, WIDTH * 4,
                     &viewport_quads)) goto cleanup;
-            if (pose == 0 && !write_capture(
-                    getenv("FIRESTAFF_CSB_V22_DEMON_CAPTURE"), first))
-                goto cleanup;
+            if (!write_capture(getenv(captures[pose]), first)) goto cleanup;
             for (i = 0; i < pixels; i += 4u)
                 changed[pose] += memcmp(first + i, second + i, 3u) != 0;
         }
-        demon->aspect[0] = 0u;
+        demon->aspect[0] = old_aspect;
         demon->directions = old_directions;
         record[4] = 7u;
         if (changed[0] < 100u || changed[1] < 100u ||
@@ -5372,7 +5385,7 @@ int main(int argc, char **argv)
                 view_projection, first, pixels, WIDTH * 4,
                 &viewport_quads) ||
             memcmp(first, second, pixels) != 0) goto cleanup;
-        printf("CSB V2.2 original Demon: front=%zu side=%zu back=%zu attack=%zu restored=yes\n",
+        printf("CSB V2.2 Modern Viper Demon: front=%zu side=%zu back=%zu attack=%zu restored=yes\n",
                changed[0], changed[1], changed[2], changed[3]);
     }
     {

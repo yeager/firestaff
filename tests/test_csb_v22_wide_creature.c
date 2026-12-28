@@ -114,7 +114,7 @@ static int check_ant_man_group(void)
 static int check_demon_group(void)
 {
     /* F31 MINI map 0 group 0x1078 at (15,27), viewed south from (15,26).
-     * Bounds from the C22 rear pose before translation to each cell. */
+     * G657 front pose, 64 by 87 with 60 units of inferred depth. */
     CSB_V22_SceneThing g = {0};
     g.type = 4;
     g.creature_type = 22;
@@ -126,12 +126,13 @@ static int check_demon_group(void)
     g.creature_count = 4;
     g.active_cells = 0x6c;
     if (!csb_v22_scene_needs_quarter_fit(&g)) return 0;
+    const float unit = 0.9f/82;
     float vertices[] = {
-        -0.3395f, 0,       -0.2010f, 0, 1, 1, 0, 0,
-         0.3395f, 0.9549f,  0.3794f, 1, 0, 0, 1, 0
+        -32*unit, 0,       -30*unit, 0, 1, 1, 0, 0,
+         32*unit, 87*unit,  30*unit, 1, 0, 0, 1, 0
     };
     if (!csb_v22_scene_fit_quarter_copy(vertices, 2) ||
-        vertices[1] != 0 || vertices[9] != 0.9549f) return 0;
+        vertices[1] != 0 || vertices[9] != 87*unit) return 0;
     for (int member = 0; member < 4; ++member) {
         float x, z;
         if (!csb_v22_scene_creature_position_pc34(&g, 2, member, &x, &z) ||
