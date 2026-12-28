@@ -1,4 +1,6 @@
 # Unreleased development notes
+- CSB Modern preserves active floor colors across the panoramic view and limits optional planar reflections to structural floors.
+- CSB corridor groups now defer generation when their destination is occupied.
 - CSB Modern adds restrained floor bounce and keeps neutral stone lighting closer to the original palette.
 - CSB panoramic HDR adapts scene scale and prefers packed half-float transfer, with a float fallback.
 - CSB party crossings now resolve supported champion-thrown Ven and Ful Bombs.
