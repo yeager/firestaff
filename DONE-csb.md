@@ -13410,6 +13410,35 @@ and restoration. They do not prove matched emulator parity or natural
 encounter animation. The attack deformation and material boundaries
 remain interpreted approximations.
 
+## CSB Modern Stone Golem front stance
+
+ReDMCSB DUNVIEW.C G0219:1636, F0115:5321–5360 and DEFS.H M618:2392
+give G609 for C09 facing the party outside the attack. F31E and F31J
+agree on the 61 by 101 graphic (pixel FNV-1a 6834dfd1). The imported
+CSB Tripo stance placed the crown and raised club too far to the left.
+The Bob recipe in `tools/csb_models/golem_front.pipe` centres the chest,
+braces the hips and brings the outer shoulder and club inside the half
+square. The feet below height 0.08 stay planted through the strike.
+The shader reads rest X from the UV slot for the stone projection.
+
+Run `python3 tools/csb_models/export_golem_rear.py` to reproduce all
+four Bob tables. The front offsets move 3,568 points in X only. The
+result spans −0.24523 to 0.24761 squares. Bob inspection retained
+4,002 vertices, 7,999 faces, three open and 33 non-manifold edges.
+GCC and Clang geometry checks found no reversed triangles. A binary
+comparison preserved the index map and the other seven direction and
+attack combinations.
+
+At original pixel centres, intersection over union rose from
+3,873/4,897 to 3,979/4,566. The top twelve rows of the crown and club
+now cover 362/400 pixels with four extra, up from 314 with 59 extra.
+F31E/J probes passed on default and software GL. In the 640 by 400
+F31E scene, the 29,687 changed RGB pixels fell inside x 303–485 and
+y 58–281 inclusive. Both profile captures and the attack matched the
+previous build. Indexed and expanded captures agreed for all four
+of those frames including the front stance. These checks use a C09
+substitution in a C07 group. Natural encounters remain open.
+
 ## CSB Modern Stone Golem profiles
 
 ReDMCSB DUNVIEW.C F0115:5242,5321–5324,5529 selects G610 at odd

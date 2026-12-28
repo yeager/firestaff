@@ -201,6 +201,7 @@ static const char scene_vertex_source[] =
     "void main(){vertex_uv=texture_uv;world_pos=position;"
     "decal_uvq=vec3(texture_uv,surface_normal.x);"
     "golem_yza=vec3(0.0);"
+    "if(rock_surface==2&&rock_basis.x==1.0)golem_yza.x=texture_uv.x-0.5;"
     "if(rock_surface==2&&rock_basis.x==0.0)golem_yza.xy=texture_uv-vec2(0.01,0.5);"
     "if(rock_surface==3){vec2 xz=position.xz-rock_origin;"
     "golem_yza=golem_rest(vec2(position.y,dot(rock_basis.yx,xz)),texture_uv,rock_basis.x);}"

@@ -99,13 +99,38 @@ int main(void)
         assert(fabsf(world[i*8+6] - local[i*8+6]) < 0.00001f);
         assert(fabsf(world[i*8+7] + local[i*8+7]) < 0.00001f);
     }
+    /* G609 adjusts X only. G610 preserves X as the negative depth of
+     * the right-facing profile. Combine the two unchanged components
+     * with that depth to check all poses against the imported surface. */
+    assert(csb_v22_tripo_golem_build(2, 0, world, floats));
+    float *original = malloc(floats * sizeof(float));
+    assert(original);
+    memcpy(original, world, floats * sizeof(float));
+    int centered = 0;
+    for (int i = 0; i < count; ++i) {
+        const float *front = world + 8*i;
+        original[8*i] = -local[8*i+2];
+        assert(fabsf(front[0]) < 0.25f);
+        assert(fabsf(front[3] - 0.5f - original[8*i]) < 1e-6f);
+        assert(fabsf(front[4] - 0.01f - front[1]) < 1e-6f);
+        if (front[1] <= 0.08f) assert(front[0] == original[8*i]);
+        if (front[1] > 0.80f && fabsf(front[0]) < 0.10f) {
+            assert(fabsf(front[0] - original[8*i] - 0.03f) < 1e-6f);
+            ++centered;
+        }
+    }
+    assert(centered > 0);
+    for (int i = 0; i < count; i += 3) {
+        float a[3], b[3];
+        triangle_normal(original + 8*i, a);
+        triangle_normal(world + 8*i, b);
+        assert(a[0]*b[0] + a[1]*b[1] + a[2]*b[2] > 0);
+    }
     /* F0115:5242,5529. G610 points to +X at delta 3. Check the
      * club, braced stance, stone coordinates and rotated winding. */
-    assert(csb_v22_tripo_golem_build(2, 0, world, floats));
     int club_tip = 0, braced = 0;
     for (int i = 0; i < count; ++i) {
-        const float *rest = world + 8*i, *side = local + 8*i;
-        assert(side[2] == -rest[0]);
+        const float *rest = original + 8*i, *side = local + 8*i;
         assert(fabsf(side[3] - 0.01f - rest[1]) < 1e-6f);
         assert(fabsf(side[4] - 0.5f - rest[2]) < 1e-6f);
         assert(fabsf(side[0]) < 0.25f);
@@ -121,18 +146,18 @@ int main(void)
     assert(club_tip > 0 && braced > 0);
     for (int i = 0; i < count; i += 3) {
         float a[3], b[3];
-        triangle_normal(world + 8*i, a);
+        triangle_normal(original + 8*i, a);
         triangle_normal(local + 8*i, b);
         assert(a[2]*b[0] + a[1]*b[1] - a[0]*b[2] > 0);
     }
-    /* G611 lowers only the raised club and shoulder. Compare to the
-     * rigid half-turn, including winding and the rest-space UVs. */
+    /* G611 lowers only the raised club and shoulder. The diagnostic
+     * rear attack retains the original atlas coordinates for comparison. */
     assert(csb_v22_tripo_golem_build(0, 0, world, floats));
-    assert(csb_v22_tripo_golem_build(2, 0, local, floats));
+    assert(csb_v22_tripo_golem_build(0, 1, local, floats));
     int lowered = 0;
     for (int i = 0; i < count; ++i) {
-        const float *front = local + 8*i, *rear = world + 8*i;
-        assert(front[3] == rear[3] && front[4] == rear[4]);
+        const float *front = original + 8*i, *rear = world + 8*i;
+        assert(local[8*i+3] == rear[3] && local[8*i+4] == rear[4]);
         if (front[0] == -rear[0] && front[1] == rear[1] && front[2] == -rear[2])
             continue;
         assert(front[0] < -0.10f && front[1] > 0.72f && front[2] > -0.11f);
@@ -142,11 +167,12 @@ int main(void)
     assert(lowered > 0);
     for (int i = 0; i < count; i += 3) {
         float a[3], b[3];
-        triangle_normal(local + 8*i, a);
+        triangle_normal(original + 8*i, a);
         triangle_normal(world + 8*i, b);
         assert(-a[0]*b[0] + a[1]*b[1] - a[2]*b[2] > 0);
     }
     assert(csb_v22_tripo_golem_build(2, 0, world, floats));
+    assert(csb_v22_tripo_golem_build(2, 0, local, floats));
     assert(memcmp(world, local, floats * sizeof(float)) == 0);
     {
         int varied = 0;
@@ -154,13 +180,12 @@ int main(void)
             varied += texture[i] != texture[i-4];
         assert(varied > 100);
     }
-    assert(csb_v22_tripo_golem_build(2, 0, world, floats));
     assert(csb_v22_tripo_golem_build(2, 1, local, floats));
     {
         int changed = 0, club = 0;
         float neutral_forward = -1, attack_forward = -1, crown = 0;
         for (int i = 0; i < count; ++i) {
-            const float *rest = world + i*8, *strike = local + i*8;
+            const float *rest = original + i*8, *strike = local + i*8;
             changed += fabsf(strike[1] - rest[1]) > 0.001f;
             neutral_forward = fmaxf(neutral_forward, rest[2]);
             attack_forward = fmaxf(attack_forward, strike[2]);
@@ -169,6 +194,7 @@ int main(void)
             assert(strike[0] == rest[0]);
             assert(fabsf(strike[3] - 0.01f - rest[1]) < 1e-6f);
             assert(fabsf(strike[4] - 0.5f - rest[2]) < 1e-6f);
+            if (rest[1] <= 0.08f) assert(strike[0] == world[8*i]);
             if (rest[1] <= 0.4f) {
                 assert(fabsf(strike[1] - rest[1]) < 1e-6f);
                 assert(strike[2] == rest[2]);
@@ -183,11 +209,12 @@ int main(void)
         assert(club > 0 && crown > 0.88f && crown <= 0.9f);
         for (int i = 0; i < count; i += 3) {
             float a[3], b[3];
-            triangle_normal(world + 8*i, a);
+            triangle_normal(original + 8*i, a);
             triangle_normal(local + 8*i, b);
             assert(a[0]*b[0] + a[1]*b[1] + a[2]*b[2] > 0);
         }
     }
+    free(original);
     palette[0][0] = 64;
     assert(!csb_v22_tripo_golem_texture(colors, texture, CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES));
     packet.vertex_count = count;

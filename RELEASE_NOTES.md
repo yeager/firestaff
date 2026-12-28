@@ -645,7 +645,8 @@
   and replaces a visible grid with fine stone grain and subtle mineral
   veins at close range.
 - In CSB Modern, the Stone Golem faces the correct direction in profile
-  and carries its club ahead of its brow. It swings the club forward
+  and carries its club ahead of its brow. The front stance leaves room
+  for a neighbouring creature. The Golem swings its club forward
   while keeping its head up and its feet planted.
 - CSB Modern offers optional seam-aware indexed Tripo Golem geometry,
   reducing its uploaded vertex count by about 68 percent.

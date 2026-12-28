@@ -10,6 +10,7 @@ typedef struct CSB_TripoTriangle {
 } CSB_TripoTriangle;
 #include "csb_v22_tripo_golem.inc"
 #include "csb_v22_tripo_golem_rear.inc"
+#include "csb_v22_tripo_golem_front.inc"
 #include "csb_v22_tripo_golem_side.inc"
 #include "csb_v22_tripo_golem_attack.inc"
 #include "csb_v22_tripo_golem_albedo.inc"
@@ -136,9 +137,15 @@ int csb_v22_tripo_golem_build(int delta, int attack, float *vertices,
      * signed YZ offsets in hundred-thousandths of a dungeon square. */
     _Static_assert(sizeof(tripo_golem_side)/sizeof(tripo_golem_side[0]) == vertex_count,
                    "Regenerate the G610 pose after editing the mesh");
+    /* F0115:5321-5360 uses G609 at delta 2 outside the attack.
+     * The front stance shifts X only, in the same units as G610. */
+    _Static_assert(sizeof(tripo_golem_front)/sizeof(tripo_golem_front[0]) == vertex_count,
+                   "Regenerate the G609 pose after editing the mesh");
     int profile = (delta & 1) && !attack;
+    int front = delta == 2 && !attack;
     for (int i = 0; i < vertex_count; ++i) {
         CSB_TripoVertex v = tripo_golem_vertices[i];
+        if (front) v.x += tripo_golem_front[i] * 0.00001f;
         if (profile) {
             v.y += tripo_golem_side[i][0] * 0.00001f;
             v.z += tripo_golem_side[i][1] * 0.00001f;
@@ -193,7 +200,11 @@ int csb_v22_tripo_golem_build(int delta, int attack, float *vertices,
             u = fminf(1, fmaxf(0, (p[ua]-low[ua])/(high[ua]-low[ua])));
             t = fminf(1, fmaxf(0, (p[va]-low[va])/(high[va]-low[va])));
             for (int c = 0; c < 3; ++c) vertices[cursor++] = posed[index][c];
-            if (profile || (delta == 2 && attack)) {
+            if (front) {
+                /* The G609 material needs rest X. Y and Z do not move. */
+                vertices[cursor++] = v->x + 0.5f;
+                vertices[cursor++] = v->y + 0.01f;
+            } else if (profile || (delta == 2 && attack)) {
                 /* G610 and G612 use triplanar projection. Pass the original YZ
                  * in the UV slot, biased into (0,1). X never changes. */
                 vertices[cursor++] = v->y + 0.01f;

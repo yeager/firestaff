@@ -1,0 +1,11 @@
+# G609. Centre the chest and brow over the original stance. Keep the
+# soles fixed through G612, and draw the club tip and outer shoulder
+# in so a pair of figures can stand abreast without crossing.
+def ease(t) = t*t*(3-2*t)
+def fade(a,b,v) = ease(max(0,min(1,(v-a)/(b-a))))
+def brace(y) = fade(0.08,0.235,y)
+def pelvis(x,y) = 0.012*(1-fade(0.40,0.63,y))-0.020*fade(0,0.23,x)*(1-fade(0.20,0.31,y))
+def elbow(x,y) = 0.004*fade(0,0.21,-x)*fade(0.40,0.60,y)*(1-fade(0.65,0.77,y))
+def fit(x,y) = x+brace(y)*(2.12*max(0,-x-0.16)**2-2.50*max(0,x-0.16)**2)
+def align(x,y) = fit(x+brace(y)*(0.030+pelvis(x,y)+elbow(x,y)),y)
+def lower(p) = (align(p[0],p[1]),p[1],p[2])

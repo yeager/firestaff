@@ -1362,15 +1362,16 @@ done:
 }
 
 /* ReDMCSB DUNVIEW.C G0219:1636, F0115:5321-5360,5529. Compare the
- * profiles (G610 mirrored for delta 1), rear and attack at G609 scale
+ * front, profiles (G610 mirrored for delta 1), rear and attack at G609 scale
  * before lighting. Align the 100-row G612 at the feet. */
 static int check_golem_projection(const uint8_t *graphics, size_t graphics_size,
-                                  int delta)
+                                  int delta, int attack)
 {
     enum { clear = 4 };
-    const int side = delta & 1, attack = delta == 2;
-    const int graphic = side ? 610 : 611 + attack;
-    const int width = side ? 51 : attack ? 57 : 63, height = attack ? 100 : 101;
+    const int side = delta & 1, front = delta == 2 && !attack;
+    const int graphic = front ? 609 : side ? 610 : 611 + attack;
+    const int width = front ? 61 : side ? 51 : attack ? 57 : 63;
+    const int height = attack ? 100 : 101;
     const float unit = 0.9f/101;
     int count = csb_v22_tripo_golem_vertex_count();
     size_t capacity = (size_t)count * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
@@ -1408,12 +1409,14 @@ static int check_golem_projection(const uint8_t *graphics, size_t graphics_size,
         if (y < 12) {
             crown += source;
             covered += source && projected;
-            stray += projected && (attack || side ? !source : (x < 21 || x > 42));
+            stray += projected && (delta ? !source : (x < 21 || x > 42));
         }
     }
     printf("CSB Stone Golem G%d: overlap=%d/%d crown=%d/%d stray=%d\n",
            graphic, hits, combined, covered, crown, stray);
-    if (side) {
+    if (front)
+        ok = 100*hits >= 87*combined && crown == 400 && covered >= 360 && stray <= 8;
+    else if (side) {
         printf("CSB G610 delta=%d club region=%d/%d\n", delta, club_hits, club);
         ok = 100*hits >= 85*combined && crown == 251 && covered >= 235 &&
              stray <= 12 && club == 418 && club_hits >= 340;
@@ -5519,10 +5522,11 @@ int main(int argc, char **argv)
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) golem = &runtime->active_group_state[slot];
         if (!golem || golem->aspect[0] & 0x80u ||
-            !check_golem_projection(graphics, graphics_size, 0) ||
-            !check_golem_projection(graphics, graphics_size, 1) ||
-            !check_golem_projection(graphics, graphics_size, 2) ||
-            !check_golem_projection(graphics, graphics_size, 3)) goto cleanup;
+            !check_golem_projection(graphics, graphics_size, 0, 0) ||
+            !check_golem_projection(graphics, graphics_size, 1, 0) ||
+            !check_golem_projection(graphics, graphics_size, 2, 0) ||
+            !check_golem_projection(graphics, graphics_size, 2, 1) ||
+            !check_golem_projection(graphics, graphics_size, 3, 0)) goto cleanup;
         old_directions = golem->directions;
         golem->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         record[4] = 9u; /* Source creature #09 on original C07 group. */

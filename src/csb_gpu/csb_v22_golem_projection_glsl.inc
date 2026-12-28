@@ -52,7 +52,8 @@
 "vec3 p=rock_local(pos-vec3(rock_origin.x,0.0,rock_origin.y));"
 "vec3 n=normalize(rock_local(normal));"
 "float c=cos(yza.z),s=sin(yza.z);mat2 lean=mat2(c,s,-s,c);"
-/* G610 and G612 supply rest YZ. Only the attack leans the torso. */
+/* G609 supplies rest X, G610 and G612 rest YZ. Only G612 leans. */
+"if(rock_surface==2&&rock_basis.x==1.0)p.x=yza.x;"
 "if(rock_surface==3||rock_basis.x==0.0)p.yz=yza.xy;"
 "if(rock_surface==3)n.yz=transpose(lean)*n.yz;"
 "vec3 w=n*n;w*=w;w/=dot(w,vec3(1.0));"
