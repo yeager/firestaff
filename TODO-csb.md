@@ -4945,3 +4945,7 @@ Review the joint depth and natural throws.
 ## CSB G565 Dragon Steak review
 
 Review reverse, depth and natural throws.
+
+## CSB loose gem review
+
+Review cut depth and natural throws for all three gems.

@@ -15669,3 +15669,10 @@ GPT-6.3 Astra authored the 3,328-triangle closed steak mesh. All 250
 silhouette samples matched both editions. Floor and flight GL and DM1
 food CPU/GL tests passed. Reverse and depth remain inferred. The eight
 food objects now have sampled contour checks.
+
+## CSB G502, G559 and G560 loose gems
+
+GPT-6.3 Astra fitted a shared Bob cut to the three source palettes.
+All 88 sampled contour points per gem matched both editions. The G514
+bezel retained its byte-identical compact gem. CSB floor and flight GL
+and DM1 amulet CPU/GL tests passed. Gem depth remains inferred.

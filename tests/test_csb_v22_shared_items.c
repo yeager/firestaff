@@ -33,6 +33,39 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* G502, G559 and G560 share a cut and the same reflected ridge. */
+static void check_gem_cut(const float *vertices, int count)
+{
+    static const int span[8][2] = {{2,4},{1,6},{0,8},{0,10},{0,10},{1,9},{1,7},{2,5}};
+    static const int centre[8] = {-1,0,1,1,1,0,2,3};
+    unsigned bands = 0, rows[8] = {0};
+    int ridge[8] = {-1,-1,-1,-1,-1,-1,-1,-1};
+    for (int i = 0; i < count; i += 3) {
+        const float *p = vertices + i*8;
+        float a = p[8]-p[0], b = p[9]-p[1], c = p[10]-p[2];
+        float d = p[16]-p[0], e = p[17]-p[1], f = p[18]-p[2];
+        float nx = b*f-c*e, ny = c*d-a*f, nz = a*e-b*d;
+        assert(nx*p[5]+ny*p[6]+nz*p[7] > 0);
+        assert(fabsf(p[5]*p[5]+p[6]*p[6]+p[7]*p[7]-1) < 0.0001f);
+        assert(p[3] > 0 && p[3] < 1 && p[3] == p[11] && p[3] == p[19]);
+        int band = (int)(4*p[3]);
+        bands |= 1u << band;
+        if (nz <= 0) continue;
+        for (int y = 0; y < 8; ++y) for (int x = 0; x < 11; ++x) {
+            float dx = (x-5)*0.9f/82-p[0], dy = (7.5f-y)*0.9f/82-p[1];
+            float u = dx*e-dy*d, v = a*dy-b*dx;
+            if (u < 0 || v < 0 || u+v > nz) continue;
+            rows[y] |= 1u << x;
+            if (x == 5) ridge[y] = band;
+        }
+    }
+    assert(bands == 15);
+    for (int y = 0; y < 8; ++y) {
+        assert(rows[y] == (1u << (span[y][1]+1)) - (1u << span[y][0]));
+        assert(ridge[y] == centre[y]);
+    }
+}
+
 /* F31 native sample centres without the cast shadows. G527 has split
  * spans in the husk. G525 is symmetric except for its lower right rim. */
 static void check_food_contour(const float *vertices, int count, int subtype)
@@ -262,23 +295,24 @@ int main(void)
     palette[14][2] = 63;
     palette[9][0] = 63; palette[9][1] = 45;
     palette[7][1] = 54;
+    uint8_t gem_palette[16][3] = {{0}};
+    for (int i = 0; i < 16; ++i) gem_palette[i][0] = (uint8_t)(4*i);
     for (int subtype = 26; subtype <= 28; ++subtype) {
+        static const int expected[3][4] = {{4,15,14,12},{8,11,5,12},{7,15,6,12}};
         assert(!csb_v22_shared_gem_build(subtype, front, 1, &n));
         assert(csb_v22_shared_gem_build(subtype, front, capacity, &n));
-        assert(n == 912);
-        float height = 0;
-        for (int i = 0; i < n; ++i) {
-            height = fmaxf(height, front[i*8+1]);
-            assert(front[i*8+3] == 0.5f);
-        }
-        float expected = 0.9f*8/82.0f;
-        assert(fabsf(height-expected) < 0.00001f);
-        assert(csb_v22_shared_gem_textures(subtype, palette, color, detail,
+        assert(n == 1008);
+        check_gem_cut(front, n);
+        assert(!csb_v22_shared_gem_build(subtype, front, (size_t)n*8u-1, &n));
+        assert(csb_v22_shared_gem_textures(subtype, gem_palette, color, detail,
                                            CSB_V22_CHEST_TEXTURE_BYTES));
-        assert(color[3] == 255 && detail[2] == 255);
-        int expected_index = subtype == 26 ? 14 : subtype == 27 ? 9 : 7;
-        for (int c = 0; c < 3; ++c)
-            assert(color[c] == (uint8_t)(palette[expected_index][c]*255.0f/63.0f + 0.5f));
+        for (int k = 0; k < 4; ++k) {
+            int i = (32*k+16)*4;
+            int index = expected[subtype-26][k];
+            assert(color[i] == (uint8_t)(gem_palette[index][0]*255.0f/63.0f + 0.5f));
+            assert(color[i+3] == 255 && detail[i+2] == 255);
+        }
+        assert(detail[32*4+3] < detail[3]);
     }
     assert(!csb_v22_shared_gem_build(25, front, capacity, &n));
     const int food_heights[] = {13,10,16,15,23,23,11,10};

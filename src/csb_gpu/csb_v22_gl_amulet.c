@@ -1,5 +1,5 @@
 #include "csb_v22_amulet.h"
-#include "csb_v22_shared_gem.h"
+#include "dm1_modern_item_mesh.h"
 
 #include <math.h>
 
@@ -21,11 +21,20 @@ int csb_v22_amulet_build(float *vertices, size_t capacity, int *vertex_count)
     _Static_assert(sizeof(amulet_points)/sizeof(amulet_points[0]) == POINTS,
                    "Bob link and bezel resolution");
     const float unit = 0.9f/82.0f;
-    int gem_count = 0;
+    /* The bezel takes the compact DM1 cut, independent of loose F31 gems. */
+    const DM1ModernItemImport *asset = dm1_modern_item_import_checked(10, 26);
     if (!vertices || !vertex_count || capacity < (GOLD+912u)*8u ||
-        !csb_v22_shared_gem_build(26, vertices + GOLD*8u,
-                                 capacity - GOLD*8u, &gem_count) ||
-        gem_count != 912) return 0;
+        !asset || asset->rest->indexCount != 912) return 0;
+    const int gem_count = (int)asset->rest->indexCount;
+    const float scale = (0.9f * 8 / 82.0f) / 1.8f;
+    for (int i = 0; i < gem_count; ++i) {
+        const DM1ModernCreatureVertex *v = asset->rest->vertices + asset->rest->indices[i];
+        const DM1ModernCreatureSurface *s = asset->surfaces + asset->corners[i];
+        float *out = vertices + (GOLD+i)*8u;
+        out[0] = v->x*scale; out[1] = v->y*scale; out[2] = v->z*scale;
+        out[4] = (0.5f + 62.0f*fminf(1, fmaxf(0, s->roughness))) / 64.0f;
+        out[5] = v->nx; out[6] = v->ny; out[7] = v->nz;
+    }
 
     /* Bob orders each torus around the wire, then around the link.
      * Symmetric chords on an ellipse are parallel to its tangents,
