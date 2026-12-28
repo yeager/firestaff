@@ -187,7 +187,7 @@ int main(void)
             } cases[]={
                 {2,2,0,0.004f,-0.002f,2,-1,0.510f,1},
                 {2,2,1,0.004f,-0.002f,2,-1,0.9f,0},
-                {0,0,0,0,0,0,0,0.496f,1}
+                {0,0,0,0.004f,-0.002f,0,0,0.496f,1}
             };
             glGenTextures(1,&depth_texture);
             glBindTexture(GL_TEXTURE_2D,depth_texture);

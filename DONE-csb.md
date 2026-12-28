@@ -17862,6 +17862,11 @@ Rockpile projection and F31E/J wide GL tests passed. A natural Slogar
 capture showed no obvious new artifacts. The extra depth samples need
 measurement on physical 4K GPUs.
 
+The shared depth-plane helper also uses a one-sided slope at the image
+border, where the second neighbor is unavailable. Before this correction
+the right-edge fixture reported 0.100656 false occlusion on a plane.
+The contact fixture now covers all four edges and two corners.
+
 ## CSB HDR renderer capability fallback
 
 The CSB opt-in driver loop now checks the created renderer's linear

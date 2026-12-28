@@ -12,11 +12,11 @@ static const char vertex[] =
     "uv=p;gl_Position=vec4(p*2.0-1.0,0,1);}";
 static const char fragment[] =
     "#version 330 core\n"
-    "in vec2 uv;out vec4 result;uniform sampler2D depths;"
+    "in vec2 uv;out vec4 result;uniform sampler2D depths;uniform vec2 sample_point;"
 #include "../src/csb_gpu/csb_v22_post_glsl.inc"
 #include "../src/csb_gpu/csb_v22_contact_glsl.inc"
-    "void main(){float c=texture(depths,uv).r;"
-    "result=vec4(contact_occlusion(depths,uv,c),0,0,1);}";
+    "void main(){float c=texture(depths,sample_point).r;"
+    "result=vec4(contact_occlusion(depths,sample_point,c),0,0,1);}";
 
 static GLuint compile(GLenum type,const char *source)
 {
@@ -67,16 +67,21 @@ int main(void)
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE) goto cleanup;
     glGenVertexArrays(1,&vao);glBindVertexArray(vao);glViewport(0,0,1,1);
     glUseProgram(program);glUniform1i(glGetUniformLocation(program,"depths"),0);
-    for (int scenario=0;scenario<4;++scenario) {
+    for (int scenario=0;scenario<10;++scenario) {
         float slope=scenario==0?0.0f:scenario==2?-0.001f:0.001f;
         for (int y=0;y<7;++y) for (int x=0;x<7;++x)
             depth[y*7+x]=0.5f+(x-3)*slope+(y-3)*slope;
         if (scenario==3) depth[3*7+4]-=0.012f;
+        glUniform2f(glGetUniformLocation(program,"sample_point"),
+                    scenario==4||scenario==8?0.5f/7:
+                    scenario==5||scenario==9?6.5f/7:0.5f,
+                    scenario==6||scenario==8?0.5f/7:
+                    scenario==7||scenario==9?6.5f/7:0.5f);
         glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,tex[0]);
         glTexImage2D(GL_TEXTURE_2D,0,GL_R32F,7,7,0,GL_RED,GL_FLOAT,depth);
         glDrawArrays(GL_TRIANGLES,0,3);glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
         if (glGetError()!=GL_NO_ERROR || !isfinite(pixel[0]) ||
-            (scenario<3 && pixel[0]>0.0001f) || (scenario==3 && pixel[0]<0.05f)) {
+            (scenario!=3 && pixel[0]>0.0001f) || (scenario==3 && pixel[0]<0.05f)) {
             fprintf(stderr,"Contact scenario %d: %f\n",scenario,pixel[0]);goto cleanup;
         }
     }
