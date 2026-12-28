@@ -6391,3 +6391,16 @@ checks that adjacent CRAM bytes remain unchanged.
 The source bootstrap regression also checks the state-four timeout after
 prompt acceptance. Once the outer handoff is requested, subsequent title
 steps preserve the work RAM until the outer owner handles the transition.
+
+
+The title normal-display operation accepts both NBG1 character formats seen
+in the retail platform setup and the title tile path. The native operation
+is checked against the original SH-2 instructions for all three normal
+backgrounds using the authenticated title HUD work-RAM capture. The
+verification also exercises enable and disable with different register seeds.
+
+The independent bootstrap test includes the bounds-context initialization
+after the depth setup. This publishes the live scene pointers and bounds
+records at 060969AC and 060969C0. The optional real-DGN test compares the
+composed bootstrap against the independently executed stages. The test
+passes with the Japanese DM.BIN, LEV00.DGN and retained title work RAM.
