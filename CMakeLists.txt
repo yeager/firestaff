@@ -10639,6 +10639,14 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 src/csb/csb_v22_fmtowns_material.c src/csb/csb_v22_material.c)
             target_link_libraries(test_csb_v22_wide_gl_original PRIVATE
                 firestaff_csb_v22_gpu)
+            add_executable(test_csb_v22_mini_wall_gl_original
+                tests/test_csb_v22_mini_wall_gl_original.c)
+            target_link_libraries(test_csb_v22_mini_wall_gl_original PRIVATE
+                firestaff_csb_v22_gpu)
+            add_test(NAME csb_v22_mini_wall_gl_original
+                COMMAND test_csb_v22_mini_wall_gl_original
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip")
+            set_tests_properties(csb_v22_mini_wall_gl_original PROPERTIES SKIP_RETURN_CODE 77)
             add_executable(test_csb_v22_wide_viewport_shared_gl_original
                 tests/test_csb_v22_wide_viewport_shared_gl_original.c)
             target_link_libraries(test_csb_v22_wide_viewport_shared_gl_original PRIVATE
