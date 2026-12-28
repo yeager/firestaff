@@ -606,6 +606,10 @@ def main():
             '__attribute__((visibility("default"))) int swtchr_record_finish(uint8_t *h,size_t hs,'
             'uint8_t *l,size_t ls,uint32_t r,uint32_t s,uint32_t *out) {'
             'return nexus_v1_title_swtchr_record_finish(h,hs,l,ls,r,s,out); }\n'
+            '__attribute__((visibility("default"))) int swtchr_record_execute(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t a,Nexus_V1_SwtchrRamInvoke cb,'
+            'void *ctx,Nexus_V1_SwtchrCall *next,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_record_execute(s,n,h,hs,l,ls,a,cb,ctx,next,r); }\n'
             '__attribute__((visibility("default"))) int boot_header(const uint8_t *s,size_t n,'
             'uint8_t *l,size_t z) { return nexus_v1_title_low_boot_header(s,n,l,z); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
@@ -1417,6 +1421,60 @@ def main():
                             f"record={record:x} service={service:x} diff={diff}/{hdiff} "
                             f"result={result.value:x}/{expected:x}")
             print("PASS: SWTCHR record initialization and return against retail SH-2")
+            execute = lib.swtchr_record_execute
+            ram_invoke_type = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p,
+                ctypes.POINTER(SwtchrCall), ctypes.c_void_p, ctypes.c_void_p,
+                ctypes.POINTER(ctypes.c_uint32))
+            execute.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ram_invoke_type, ctypes.c_void_p,
+                ctypes.POINTER(SwtchrCall), ctypes.POINTER(ctypes.c_uint32)]
+            for occupied, service, accept in ((0, 1, True), (1, 0, True), (2, 1, True), (0, 1, False)):
+                seed = bytearray(before)
+                seed[0x10:0x10+len(swtchr)] = swtchr
+                seed[0x961c:0x9620] = (0x00280000).to_bytes(4, "big")
+                for off, value in ((0x80000, 2), (0x80098, 1), (0x800a0, 0x00290000),
+                                   (0x800a4, 2), (0x80c60, int(occupied > 0)),
+                                   (0x80d08, int(occupied > 1))):
+                    seed[off:off+4] = value.to_bytes(4, "big")
+                high_case = bytearray(high_seed)
+                machine = SwtchrStatusMachine(seed, high_case)
+                allocation = machine.prepare_record(1)
+                expected_record = 0
+                expected_calls = []
+                if allocation[0] == 0x00204774:
+                    record = allocation[1]
+                    machine.initialize_record(record)
+                    expected_calls.append((0x0020621a, record + 12, allocation[2], 1))
+                    machine.write(0x06080000, 4, 0x12345678)
+                    machine.write(0x002a0000, 4, 0x87654321)
+                    expected_record = machine.finish_record(record, service)
+                    expected_call = (0x00204660, 0 if expected_record else 0xfffffff6, 0, 0)
+                else:
+                    expected_call = allocation
+                ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                calls = []
+                @ram_invoke_type
+                def execute_call(_ctx, event, hp, lp, result):
+                    call = event.contents
+                    calls.append(tuple(getattr(call, key) for key in ("target", "r4", "r5", "r6")))
+                    ctypes.memmove(hp + 0x80000, bytes.fromhex("12345678"), 4)
+                    ctypes.memmove(lp + 0xa0000, bytes.fromhex("87654321"), 4)
+                    result[0] = service
+                    return int(accept)
+                next_call, result = SwtchrCall(), ctypes.c_uint32(0xabcdef01)
+                ok = execute(swtchr, len(swtchr), hr, len(hr), ram, len(ram), 1, execute_call,
+                             None, ctypes.byref(next_call), ctypes.byref(result))
+                if calls != expected_calls:
+                    raise ValueError("SWTCHR record service call differs")
+                if not accept:
+                    if ok or bytes(ram) != seed or bytes(hr) != high_case or result.value != 0xabcdef01:
+                        raise ValueError("Rejected SWTCHR service published state")
+                elif (not ok or result.value != expected_record or bytes(ram) != machine.low or
+                      bytes(hr) != machine.high or
+                      tuple(getattr(next_call, key) for key in ("target", "r4", "r5", "r6")) != expected_call):
+                    raise ValueError("SWTCHR record execution differs from SH-2")
+            print("PASS: SWTCHR record execution and rollback")
         if args.boot:
             boot = args.boot.read_bytes()
             if hashlib.sha256(boot).hexdigest() != "8a026f155af27cfd43a33b29f7da5b75ee7b09b2c4f016fc3be1ebb4787d20b6":

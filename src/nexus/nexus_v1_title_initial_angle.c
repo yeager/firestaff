@@ -453,6 +453,47 @@ int nexus_v1_title_swtchr_record_finish(uint8_t *high_ram, size_t high_size,
     return 1;
 }
 
+int nexus_v1_title_swtchr_record_execute(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t argument, Nexus_V1_SwtchrRamInvoke invoke, void *context,
+    Nexus_V1_SwtchrCall *next, uint32_t *record_result)
+{
+    uint8_t *high, *low;
+    Nexus_V1_SwtchrCall call;
+    uint32_t record = 0, service_result = 0;
+    if (!invoke || !next || !record_result || high_size != 0x100000u ||
+        low_size != 0x100000u || !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        !angle_separate(source, source_size, high_ram, high_size) ||
+        !angle_separate(source, source_size, low_ram, low_size)) return 0;
+    high = malloc(high_size);
+    low = malloc(low_size);
+    if (!high || !low) goto fail;
+    memcpy(high, high_ram, high_size);
+    memcpy(low, low_ram, low_size);
+    if (!nexus_v1_title_swtchr_record_prepare(source, source_size, high, high_size,
+            low, low_size, argument, &call)) goto fail;
+    if (call.target == 0x00204774u) {
+        uint32_t address = call.r4;
+        if (!nexus_v1_title_swtchr_record_init(source, source_size, high, high_size,
+                low, low_size, address, call.r5, call.r6, &call) ||
+            !invoke(context, &call, high, low, &service_result) ||
+            !nexus_v1_title_swtchr_record_finish(high, high_size, low, low_size,
+                address, service_result, &record)) goto fail;
+        call = (Nexus_V1_SwtchrCall){ 0x00204660u, record ? 0u : UINT32_C(0xfffffff6), 0, 0 };
+    }
+    memcpy(high_ram, high, high_size);
+    memcpy(low_ram, low, low_size);
+    *next = call;
+    *record_result = record;
+    free(high);
+    free(low);
+    return 1;
+fail:
+    free(high);
+    free(low);
+    return 0;
+}
+
 int nexus_v1_title_low_boot_header(const uint8_t *boot, size_t boot_size,
     uint8_t *low_ram, size_t low_size)
 {

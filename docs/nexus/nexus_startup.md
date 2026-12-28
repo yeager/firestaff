@@ -6647,3 +6647,12 @@ clears the two callback fields on a successful return and returns the
 record address, or returns zero on failure. The verifier compares the
 initialization and return stores with retail SH-2 execution in both
 work RAM regions. Execution of 0020621A remains a separate requirement.
+
+`nexus_v1_title_swtchr_record_execute` connects validation, allocation,
+initialization and the 0020621A service call. The host supplies that
+service through a callback operating on staged work RAM. The function
+returns the next status call and the record address used by the
+enclosing routine. Rejected callbacks leave both original RAM images
+and output arguments unchanged. The verifier checks the combined
+sequence against the source instructions, including service failure,
+pool exhaustion and callback rejection.

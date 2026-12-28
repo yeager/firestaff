@@ -116,6 +116,18 @@ int nexus_v1_title_swtchr_record_finish(uint8_t *high_ram, size_t high_size,
     uint8_t *low_ram, size_t low_size, uint32_t record, uint32_t service_result,
     uint32_t *result);
 
+typedef int (*Nexus_V1_SwtchrRamInvoke)(void *context, const Nexus_V1_SwtchrCall *call,
+    uint8_t *high_ram, uint8_t *low_ram, uint32_t *result);
+
+/* Execute the 0020385A allocation and 00204774 initialization through
+ * the 0020621A service. Publish both RAM images only on success. The
+ * returned call is the following status service, with the record in
+ * record_result for the enclosing routine's return path. */
+int nexus_v1_title_swtchr_record_execute(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t argument, Nexus_V1_SwtchrRamInvoke invoke, void *context,
+    Nexus_V1_SwtchrCall *next, uint32_t *record_result);
+
 /* The callback handles the source error handler or hardware initialization
  * on staged RAM only. Returning zero rejects the entire transfer. */
 typedef int (*Nexus_V1_TitleLoaderCall)(void *context, uint32_t address,
