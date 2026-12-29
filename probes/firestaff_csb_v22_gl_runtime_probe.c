@@ -1579,7 +1579,7 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
 {
     static const int widths[] = {118, 144, 115, 120};
     static const int deltas[] = {2, 3, 0, 2};
-    static const int minimum[] = {79, 75, 73, 72};
+    static const int minimum[] = {81, 75, 73, 72};
     static const int feet[] = {700, 940, 480, 640};
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
     float *vertices = malloc(capacity * sizeof(float));
@@ -1590,7 +1590,7 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
         const int width = widths[pose], height = pose == 2 ? 93 : 94;
         const float dx = 0.98f/(pose == 1 ? 144 : 120), dy = 0.98f/120;
         int hits = 0, combined = 0, lower = 0, eye = 0, teeth = 0;
-        int nostril = 0, excess = 0;
+        int nostril = 0, excess = 0, ridge = 0;
         if (!vertices || !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
                 665+pose, indexed, sizeof(indexed), &receipt) ||
             receipt.width != width || receipt.height != height ||
@@ -1617,14 +1617,18 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
             combined += source || projected;
             if (!source || !projected) continue;
             ++hits;
+            /* The G665 spine rises above the shoulders at row six.
+             * Keep the curled tail out of this upper torso region. */
+            ridge += !pose && x >= 30 && x < 91 && y >= 5 && y < 23;
             lower += y >= height-18;
         }
         printf("CSB Red Dragon G%d overlap=%d/%d lower=%d\n",
                665+pose, hits, combined, lower);
         if (!pose) {
-            printf("CSB G665 eye=%d teeth=%d nostril=%d excess=%d\n",
-                   eye, teeth, nostril, excess);
-            if (eye < 9 || teeth < 45 || nostril < 7 || excess > 1) goto done;
+            printf("CSB G665 eye=%d teeth=%d nostril=%d excess=%d ridge=%d\n",
+                   eye, teeth, nostril, excess, ridge);
+            if (eye < 15 || teeth < 45 || nostril < 7 || excess > 1 ||
+                ridge < 550) goto done;
         }
         if (100*hits < minimum[pose]*combined || lower < feet[pose]) goto done;
     }

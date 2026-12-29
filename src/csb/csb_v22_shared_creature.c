@@ -1111,11 +1111,33 @@ static void dragon_rest(DM1ModernCreatureVertex *v, unsigned i)
         v->nx = r[0][0]*nx + r[0][1]*ny + r[0][2]*nz;
         v->ny = r[1][0]*nx + r[1][1]*ny + r[1][2]*nz;
         v->nz = r[2][0]*nx + r[2][1]*ny + r[2][2]*nz;
+        const float depth = 0.98f/144;
+        if ((i >= 1991 && i < 2024) || (i >= 2057 && i < 2077)) {
+            /* G665 has a diagonal yellow eye from (48,45) to (55,52).
+             * Fit the near iris and its slit together, then centre the
+             * slit on the exposed surface. Keep their rest-space UVs. */
+            const float dx = v->x + 8*unit;
+            const float dy = v->y - 46*unit;
+            const float nx0 = v->nx, ny0 = v->ny;
+            const float det = 1.1f*1.2f - 0.55f*0.65f;
+            v->x = 1.1f*dx - 0.55f*dy - 7.9f*unit;
+            v->y = 1.2f*dy - 0.65f*dx + 45.3f*unit;
+            v->z += 0.25f*depth;
+            v->nx = (1.2f*nx0 + 0.65f*ny0)/det;
+            v->ny = (0.55f*nx0 + 1.1f*ny0)/det;
+            if (i >= 2057) {
+                v->x -= 1.15f*unit;
+                v->y += 0.8f*unit;
+                v->z += 1.25f*depth;
+            }
+        } else if ((i >= 2024 && i < 2057) || (i >= 2077 && i < 2097)) {
+            /* Keep the far eye behind the snout in perspective too. */
+            v->x -= 3*unit;
+        }
         /* The two dark_socket nostril pairs sit on opposite slopes of
          * the turned snout. G665 has eight dark samples at x=69..71,
          * rows 62..65. Seat both pairs in the skull, keeping only the
          * near one visible. Depth is measured across 144 columns. */
-        const float depth = 0.98f/144;
         if (i >= 1956 && i < 1980) {
             /* Flatten the outer arch and its inner oval along the
              * slope of the muzzle. Both roots cross the skull surface. */
@@ -1136,6 +1158,32 @@ static void dragon_rest(DM1ModernCreatureVertex *v, unsigned i)
             v->y = 28*unit + 0.45f*(v->y - 29.45f*unit);
             v->z = 43*depth + 0.45f*(v->z - 48.45f*depth);
         }
+    } else if (i < 342) {
+        /* G665 peaks on the spine near x=63 at row six. Slope
+         * the upper rib cage away from that crest to both shoulders.
+         * Transform the normal by the inverse transpose of the fit. */
+        const float x = v->x/unit - 5;
+        const float h = fmaxf(0, v->y/unit - 44);
+        const float radius = sqrtf(x*x + 4);
+        const float rise = 0.125f - 0.0075f*radius;
+        v->y += h*rise*unit;
+        if (h > 0) {
+            v->ny /= 1 + rise;
+            v->nx += 0.0075f*h*x/radius*v->ny;
+        }
+        v->x = 1.04f*v->x - 1.5f*unit;
+        v->nx /= 1.04f;
+    } else if (i >= 477 && i < 1057) {
+        /* Draw in the hindquarters while keeping the rear claws
+         * behind the splayed forepaws. */
+        const float side = v->x < 0 ? -1.0f : 1.0f;
+        v->x += side*(0.75f*unit - 0.055f*v->y);
+        v->ny += 0.055f*side*v->nx;
+    } else if (i < 1210) {
+        /* Tuck the bent neck and gorget beneath the shoulder line. */
+        v->z -= 14*(0.98f/144);
+        v->y = 0.85f*v->y + 3*unit;
+        v->ny /= 0.85f;
     } else if (i >= 3762) {
         /* The loop emerges above the left shoulder at row 35. Keep
          * its crown at row zero and transform normals by inverse transpose. */

@@ -699,6 +699,12 @@ int main(void)
                             eye_v0 = fminf(eye_v0, v[4]);
                             eye_v1 = fmaxf(eye_v1, v[4]);
                         }
+                        /* In G665 the bent neck used to stand proud of
+                         * the upper rib cage and form a circular patch.
+                         * The chest here ends at depth 112 of 144. */
+                        if (delta == 2 && !attack && fabsf(v[0]) < 15*unit &&
+                            v[1] > 65*unit)
+                            assert(v[2] < (113-72)*(0.98f/144));
                         if (side && (int)(4*v[3]) == 3) /* raised eyes */
                             assert(v[0] > 0.35f && v[1] > 0.56f);
                     }

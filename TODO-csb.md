@@ -4374,8 +4374,10 @@ matched F31 emulator frame. Check side clearance next to a wall, the
 scale markings, attack reach and occlusion at a doorway. Review the
 G665 lowered jaw and curled tail as the dragon turns or strikes. Check
 the fitted nostril at oblique angles and inspect the brow, shoulder
-seams and angular claws at close range. Measure
-frame times during the encounter. The controlled GL poses use a substituted
+seams and angular claws at close range. The fixed map 9 front view
+still puts the eye about five pixels below the Tsugaru reference
+at 448×272. Check its slope as the head moves. Measure frame times
+during the encounter. The controlled GL poses use a substituted
 group. The separate MINI map 9 test uses the placed dragon with a fixed
 camera in each edition. Reaching it through gameplay remains open.
 

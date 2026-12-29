@@ -14454,6 +14454,41 @@ check direction and attack changes and restoration on hardware and Mesa.
 The geometry is an interpretation of the source views. Natural encounter
 review and matched emulator captures remain open.
 
+## CSB Modern G665 spine and diagonal eye
+
+The matched F31E Tsugaru view at MINI map 9 (6,19,N) shows a single
+sloping back. A 3840×2160 Modern capture at the same square showed a
+round raised patch above the head. It came from the bent neck sticking
+through the rib cage. The resting CSB fit now tucks the neck and collar
+under the shoulders, raises the spine to row six, draws in the upper
+hindquarters and tilts the visible eye and slit. The fit transforms the
+normals with the surfaces. The DM1 Bob model, UVs and CSB G666–668
+packets are unchanged.
+
+In the unlit G665 projection the neck alone covered 654 samples before
+the change and none after. The probe checks the upper torso in columns
+30–90 and rows 5–22. Silhouette intersection over union there rose from
+513/612 to 561/619. Full-frame overlap rose from 5,953/7,442 to
+5,992/7,386. The eye covers 16 of 20 original yellow samples, up from
+11. The teeth still match at 54 positions and the nostril at all eight,
+with no excess in the muzzle region. The geometry test also bounds the
+depth of the upper chest to catch a protruding neck.
+
+For the lit F31E check, yellow samples selected with the MINI wall
+test thresholds were mapped to 448×272. The ratio of their spreads
+along the two principal axes rose from 1.10 to 3.29, compared with
+3.78 in Tsugaru. The long axis slopes down 41° to the right in Modern
+and 48° in Tsugaru. The Modern centre (206.2,154.9) is still lower
+and slightly to the left of the original (208.2,150.1).
+
+Strict Bob evaluation reproduced 4,038 vertices and 7,588 triangles.
+GCC and Clang agreed on all packets. A local intersection check found
+one connected group of solids, no self-crossings within individual
+solids and no reversed triangles. Both editions passed desktop and
+software GL runtime, MINI wall, wide creature and shared viewport
+checks. The map 9 captures used fixed party positions and F0093 sets
+10 and 11. No natural encounter was played.
+
 ## CSB Modern G665 muzzle
 
 On the resting front, F31E and F31J show one dark nostril in columns
