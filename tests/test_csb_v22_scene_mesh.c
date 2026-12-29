@@ -332,7 +332,31 @@ int main(void)
                 assert(quad->vertices[v].v >= 0 && quad->vertices[v].v <= 1);
             }
         }
-        assert(treads == 9 && risers == 6 && timber == 24 && ceilings == 1);
+        assert(treads == 7 && risers == 6 && timber == 24 && ceilings == 1);
+        /* G118 supplies the D2C view. Both detailed cells can coexist. */
+        int farther = -1;
+        for (int i = 0; i < CSB_V22_SCENE_SNAPSHOT_CELLS; ++i)
+            if (snapshot.cells[i].local.depth == 2 &&
+                snapshot.cells[i].local.lateral == 0) farther = i;
+        assert(farther >= 0);
+        snapshot.cells[farther].square_type = 3;
+        snapshot.cells[farther].raw_square = 0x68;
+        assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+        check_winding(&mesh);
+        treads = risers = timber = ceilings = 0;
+        for (int q = 0; q < mesh.quad_count; ++q) {
+            const CSB_V22_MeshQuad *quad = &mesh.quads[q];
+            if (quad->source_square != farther) continue;
+            treads += quad->surface == CSB_V22_MESH_STAIR_TREAD;
+            risers += quad->surface == CSB_V22_MESH_STAIR_RISER;
+            timber += quad->surface == CSB_V22_MESH_DOOR;
+            ceilings += quad->surface == CSB_V22_MESH_CEILING;
+            for (int v = 0; v < 4; ++v) {
+                assert(quad->vertices[v].u >= 0 && quad->vertices[v].u <= 1);
+                assert(quad->vertices[v].v >= 0 && quad->vertices[v].v <= 1);
+            }
+        }
+        assert(treads == 7 && risers == 6 && timber == 24 && ceilings == 1);
         snapshot.party_direction = 1; /* side-facing */
         assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
         int side_steps = 0, side_timber = 0;

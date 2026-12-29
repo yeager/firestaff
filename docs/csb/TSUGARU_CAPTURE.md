@@ -761,3 +761,9 @@ lower stair crop. The source image and captures remain local.
 The Modern stair is a perspective fit to the painted D1C view. The
 raised bands do not represent the lower level's physical elevation.
 Compare movement and the other stair views separately.
+
+For the D2C comparison, use `--stair-d2` with a new output file.
+Resume at map 0 (12,0) facing south. G118 is placed at native (63,24)
+in the F31E capture. The decoded nontransparent pixels matched the
+capture at that offset. The GL test checks the brown rail samples at
+both D1C and D2C, including a 32:9 viewport. Keep the captures private.

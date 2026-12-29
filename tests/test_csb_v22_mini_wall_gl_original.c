@@ -42,15 +42,17 @@ static float source_crop_mean(const uint8_t *frame, int x0, int y0, int x1, int 
 /* G120's brown indices identify the source rails. The projection preserves
  * their scale at a wider aspect ratio and shifts them about the screen center. */
 static int check_stair_rails(const uint8_t *frame, int width,
-                             const uint8_t pixels[152*92], int matched[2],
-                             int samples[2])
+                             const uint8_t *pixels, int distance,
+                             int matched[2], int samples[2])
 {
-    for (int y = 0; y < 92; ++y) for (int x = 0; x < 152; ++x) {
-        int index = pixels[y*152+x];
+    int w = distance == 1 ? 152 : 98, h = distance == 1 ? 92 : 61;
+    int ox = distance == 1 ? 35 : 63, oy = distance == 1 ? 17 : 24;
+    for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+        int index = pixels[y*w+x];
         if (index != 3 && index != 5) continue;
-        int side = x >= 76;
-        int px = (int)(width*0.5f + (35+x-112)*(H/136.0f));
-        int py = (int)((17+y)*(H/136.0f));
+        int side = x >= w/2;
+        int px = (int)(width*0.5f + (ox+x-112)*(H/136.0f));
+        int py = (int)((oy+y)*(H/136.0f));
         int found = 0;
         ++samples[side];
         for (int dy = -5; dy <= 5 && !found; ++dy)
@@ -164,15 +166,16 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
         if (!group || group[4] != 24 || !creature_palette(&dungeon, palette, 0, light) ||
             csb_v1_dungeon_f0162_get_square_first_object_pc34(
                 &dungeon, 9, ja ? 4 : 6, 18) != 0x106a) goto done;
-    } else if (scene == 3) {
+    } else if (scene >= 3) {
         CSB_V1_FmtownsItemDecodeReceipt stairs;
         /* ReDMCSB F0172 and F0124 select the front down stair G120.
          * The unmodified MINI has square 0x68 at (12,2). */
         int square = csb_v1_dungeon_f0151_get_square_pc34(&dungeon, 0, 12, 2);
         if (square != 0x68 ||
             !csb_v1_fmtowns_graphics_decode_item(graphics, p->fmtowns_graphics_size,
-                120, stair_pixels, sizeof(stair_pixels), &stairs) ||
-            stairs.width != 152 || stairs.height != 92) {
+                scene == 3 ? 120 : 118, stair_pixels, sizeof(stair_pixels), &stairs) ||
+            stairs.width != (scene == 3 ? 152 : 98) ||
+            stairs.height != (scene == 3 ? 92 : 61)) {
             fprintf(stderr, "F31%c stair source square=%x\n", ja ? 'J' : 'E', square);
             goto done;
         }
@@ -188,22 +191,24 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
     r->variant_id = p->variant_id = ja ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
     r->dungeon_handle = &dungeon;
     /* Face the placed scene from one square away without changing it. */
-    r->current_level = scene == 3 ? 0 : scene == 2 ? 5 : scene ? 9 : 2;
-    r->party_x = r->party_state.PartyMapX = scene == 3 ? 12 : scene == 2 ? 10 : scene && ja ? 3 : 6;
-    r->party_y = r->party_state.PartyMapY = scene == 3 ? 1 : scene == 2 ? 15 : scene ? (ja ? 18 : 19) : 16;
-    r->party_dir = r->party_state.PartyDirection = scene == 3 ? 2 : scene == 2 ? 2 : scene ? (ja ? 1 : 0) : 3;
+    r->current_level = scene >= 3 ? 0 : scene == 2 ? 5 : scene ? 9 : 2;
+    r->party_x = r->party_state.PartyMapX = scene >= 3 ? 12 : scene == 2 ? 10 : scene && ja ? 3 : 6;
+    r->party_y = r->party_state.PartyMapY = scene == 4 ? 0 : scene == 3 ? 1 : scene == 2 ? 15 : scene ? (ja ? 18 : 19) : 16;
+    r->party_dir = r->party_state.PartyDirection = scene >= 2 ? 2 : scene ? (ja ? 1 : 0) : 3;
     if (csb_v1_runtime_f0195_group_add_all_active_groups(r) <= 0 ||
         !csb_v22_source_projection(W, H, projection) ||
         !csb_v22_gl_viewport_open(&viewport, W, H, p, palette) ||
         !csb_v22_gl_viewport_draw(&viewport, p, r, palette, projection, frames[ja],
                                   sizeof(frames[ja]), W*4, &quads) || quads <= 0)
         goto done;
-    if (scene == 3) {
+    if (scene >= 3) {
         int samples[2] = {0}, matched[2] = {0};
-        int rails = check_stair_rails(frames[ja], W, stair_pixels, matched, samples);
-        float bottom = source_crop_mean(frames[ja], 200, 190, 248, 210);
-        printf("F31%c D1C stair bottom=%.2f rail matches=%d/%d,%d/%d quads=%d\n",
-               ja ? 'J' : 'E', bottom, matched[0], samples[0], matched[1], samples[1], quads);
+        int distance = scene - 2;
+        int rails = check_stair_rails(frames[ja], W, stair_pixels, distance, matched, samples);
+        float bottom = distance == 1 ? source_crop_mean(frames[ja], 200, 190, 248, 210) :
+                                       source_crop_mean(frames[ja], 204, 148, 244, 166);
+        printf("F31%c D%dC stair bottom=%.2f rail matches=%d/%d,%d/%d quads=%d\n",
+               ja ? 'J' : 'E', distance, bottom, matched[0], samples[0], matched[1], samples[1], quads);
         ok = bottom > 40 && rails;
         if (ok) {
             enum { WIDE = 1422 };
@@ -215,10 +220,10 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
                  csb_v22_gl_viewport_draw(&wide, p, r, palette, projection,
                      wide_frame, sizeof(wide_frame), WIDE*4, &wide_quads) &&
                  wide_quads > 0 &&
-                 check_stair_rails(wide_frame, WIDE, stair_pixels,
+                 check_stair_rails(wide_frame, WIDE, stair_pixels, distance,
                                    wide_matched, wide_samples);
-            printf("F31%c 32:9 D1C rail matches=%d/%d,%d/%d quads=%d\n",
-                   ja ? 'J' : 'E', wide_matched[0], wide_samples[0],
+            printf("F31%c 32:9 D%dC rail matches=%d/%d,%d/%d quads=%d\n",
+                   ja ? 'J' : 'E', distance, wide_matched[0], wide_samples[0],
                    wide_matched[1], wide_samples[1], wide_quads);
             csb_v22_gl_viewport_close(&wide);
         }
@@ -320,6 +325,7 @@ int main(int argc, char **argv)
              !draw(image, &cd, 0, 1, 0) || !draw(image, &cd, 1, 1, 0) ||
              !draw(image, &cd, 0, 2, 0) || !draw(image, &cd, 1, 2, 0) ||
              !draw(image, &cd, 0, 3, 0) || !draw(image, &cd, 1, 3, 0) ||
+             !draw(image, &cd, 0, 4, 0) || !draw(image, &cd, 1, 4, 0) ||
              !draw(image, &cd, 0, 2, 5) || !draw(image, &cd, 1, 2, 5);
     if (result) fprintf(stderr, "F31 MINI wall, creature or stair check failed\n");
 done:

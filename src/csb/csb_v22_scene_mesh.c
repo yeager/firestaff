@@ -176,30 +176,40 @@ static void add_stair_timber(CSB_V22_SceneMesh *mesh, int square,
     }
 }
 
-/* DUNVIEW.C F0124:7753-7780 selects C822/G120 for front D1C down
- * stairs. Its 152x92 F31 painting sits at (35,17), including two raised
- * rails and six stone bands. Fit those bands to the native projection,
- * as for the D0C up landing. This is a local perspective fit to the
- * painted view, not a reconstruction of the unobserved lower level. */
-static void add_down_front_d1(CSB_V22_SceneMesh *mesh, int square)
+/* DUNVIEW.C F0124:7753-7780 and F0121:7260-7285 select C822/G120
+ * and C819/G118 for front D1C/D2C down stairs. The F31 paintings include
+ * two raised rails and six stone bands. Fit the bands to the native
+ * projection, as for the D0C up landing. This is a local perspective fit,
+ * not a reconstruction of the unobserved lower level. */
+static void add_down_front(CSB_V22_SceneMesh *mesh, int square, int distance)
 {
     const float up[3] = {0, 1, 0}, front[3] = {0, 0, 1};
-    const float rows[6] = {97, 84, 68, 54, 36, 18};
-    const float depth[7] = {-0.72f,-0.85f,-0.98f,-1.11f,-1.24f,-1.37f,-1.49f};
-    const float widths[7] = {48,50,52,54,56,58,59};
+    static const float rows[2][6] = {
+        {97,84,68,54,36,18}, {80,75,68,48,37,24}
+    };
+    static const float depths[2][7] = {
+        {-0.72f,-0.85f,-0.98f,-1.11f,-1.24f,-1.37f,-1.49f},
+        {-1.72f,-1.82f,-1.94f,-2.06f,-2.18f,-2.34f,-2.49f}
+    };
+    static const float widths[2][7] = {
+        {48,50,52,54,56,58,59}, {28,30,32,34,36,37,38}
+    };
+    int view = distance - 1;
+    float near_z = 0.5f - (float)distance;
+    const float *depth = depths[view];
     float p[16], height = 0, half_width[7];
     csb_v22_source_projection(224, 136, p);
     for (int i = 0; i < 7; ++i)
-        half_width[i] = fminf(0.495f, widths[i]*(p[15] + depth[i]*p[11])/(112.0f*p[0]));
+        half_width[i] = fminf(0.495f, widths[view][i]*(p[15] + depth[i]*p[11])/(112.0f*p[0]));
     /* Close the gap between the near floor and the fitted stair. The
      * narrow flanks continue to the adjacent walls beside the rails. */
     {
         const float threshold[4][3] = {
-            {-0.5f,0,-0.5f},{0.5f,0,-0.5f},
+            {-0.5f,0,near_z},{0.5f,0,near_z},
             {0.5f,0,depth[0]},{-0.5f,0,depth[0]}
         };
         add_quad(mesh, square, CSB_V22_MESH_STAIR_TREAD, up, threshold);
-        map_last_floor_piece(mesh, -0.5f, -0.5f);
+        map_last_floor_piece(mesh, -0.5f, near_z);
         const float slope[3] = {0, 0.618f, 0.786f};
         for (int side = -1; side <= 1; side += 2) {
             float flank[4][3] = {
@@ -212,14 +222,19 @@ static void add_down_front_d1(CSB_V22_SceneMesh *mesh, int square)
                 memcpy(flank[1], flank[3], sizeof(swap));
                 memcpy(flank[3], swap, sizeof(swap));
             }
-            add_quad(mesh, square, CSB_V22_MESH_STAIR_TREAD, slope, flank);
-            map_last_floor_piece(mesh, -0.5f, -0.5f);
+            add_quad(mesh, square, CSB_V22_MESH_WALL, slope, flank);
+            for (int v = 0; v < 4; ++v) {
+                CSB_V22_MeshVertex *vertex = &mesh->quads[mesh->quad_count - 1].vertices[v];
+                vertex->u = side < 0 ? (v == 1 || v == 2 ? 1.0f : 0.0f) :
+                                       (v >= 2 ? 1.0f : 0.0f);
+                vertex->v = vertex->y;
+            }
         }
     }
     for (int step = 0; step < 6; ++step) {
         float z0 = depth[step], z1 = depth[step + 1];
         float w = p[15] + z1*p[11];
-        float next_height = fminf(0.98f, ((1.0f - rows[step]/68.0f)*w -
+        float next_height = fminf(0.98f, ((1.0f - rows[view][step]/68.0f)*w -
                              p[13] - z1*p[9])/p[5]);
         const float tread[4][3] = {
             {-half_width[step],height,z0},{half_width[step],height,z0},
@@ -230,17 +245,23 @@ static void add_down_front_d1(CSB_V22_SceneMesh *mesh, int square)
             {half_width[step+1],next_height,z1},{-half_width[step+1],next_height,z1}
         };
         add_quad(mesh, square, CSB_V22_MESH_STAIR_TREAD, up, tread);
-        map_last_floor_piece(mesh, -0.5f, -0.5f);
+        map_last_floor_piece(mesh, -0.5f, near_z);
         add_quad(mesh, square, CSB_V22_MESH_STAIR_RISER, front, riser);
         map_last_stair_riser(mesh, 1.0f);
         height = next_height;
     }
     for (int side = -1; side <= 1; side += 2) {
-        float post_base[3] = {side*0.36f, 0.015f, -0.73f};
-        float post_top[3] = {side*0.465f, 0.31f, -0.85f};
-        float cap_outer[3] = {side*0.48f, 0.425f, -0.54f};
-        add_stair_timber(mesh, square, post_base, post_top, 0.026f, 0.024f, 0);
-        add_stair_timber(mesh, square, post_top, cap_outer, 0.026f, 0.031f, 1);
+        float post_base[3] = {side*(view ? 0.32f : 0.36f), 0.015f,
+                              view ? -1.73f : -0.73f};
+        float post_top[3] = {side*(view ? 0.43f : 0.465f),
+                             view ? 0.40f : 0.31f, view ? -1.91f : -0.85f};
+        float cap_outer[3] = {side*0.48f, view ? 0.41f : 0.425f,
+                              view ? -1.54f : -0.54f};
+        float scale = view ? 0.72f : 1.0f;
+        add_stair_timber(mesh, square, post_base, post_top,
+                         0.026f*scale, 0.024f*scale, 0);
+        add_stair_timber(mesh, square, post_top, cap_outer,
+                         0.026f*scale, 0.031f*scale, 1);
     }
 }
 
@@ -644,9 +665,10 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
             if (!side && sign > 0 && cell->local.depth == 0 &&
                 cell->local.lateral == 0) {
                 add_up_landing(next, square);
-            } else if (!side && sign < 0 && cell->local.depth == 1 &&
+            } else if (!side && sign < 0 &&
+                       (cell->local.depth == 1 || cell->local.depth == 2) &&
                        cell->local.lateral == 0) {
-                add_down_front_d1(next, square);
+                add_down_front(next, square, cell->local.depth);
             } else for (step = 0; step < 4; ++step) {
                 float z0 = near_z - (float)step * 0.25f;
                 float z1 = z0 - 0.25f;

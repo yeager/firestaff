@@ -36,6 +36,18 @@ static uint32_t fingerprint(const uint8_t *p, size_t size)
     return hash;
 }
 
+typedef struct FixturePose {
+    unsigned x, y, direction, level;
+} FixturePose;
+
+static FixturePose fixture_pose(int scene, int japanese)
+{
+    if (scene == 1) return (FixturePose){10, 15, 2, 5};
+    if (scene == 2) return (FixturePose){12, 1, 2, 0};
+    if (scene == 3) return (FixturePose){12, 0, 2, 0};
+    return japanese ? (FixturePose){3, 18, 1, 9} : (FixturePose){6, 19, 0, 9};
+}
+
 static int edit_part(uint8_t *part, size_t size, uint8_t *header, int index,
                      int operation, int japanese, int scene)
 {
@@ -48,12 +60,12 @@ static int edit_part(uint8_t *part, size_t size, uint8_t *header, int index,
             read_word(part+16) != 2 || read_word(part+18) != 4 ||
             read_word(part+30) != 8 || read_word(part+46) != GROUP_COUNT)
             return 0;
-        /* Face C24 on map 9, C01 on map 5, or the front down stair
-         * on map 0 in the original MINI. */
-        write_word(part+12, scene == 2 ? 12 : scene == 1 ? 10 : japanese ? 3 : 6);
-        write_word(part+14, scene == 2 ? 1 : scene == 1 ? 15 : japanese ? 18 : 19);
-        write_word(part+16, scene ? 2 : japanese ? 1 : 0);
-        write_word(part+18, scene == 2 ? 0 : scene == 1 ? 5 : 9);
+        /* Face C24, C01 or the front down stair in the original MINI. */
+        FixturePose pose = fixture_pose(scene, japanese);
+        write_word(part+12, pose.x);
+        write_word(part+14, pose.y);
+        write_word(part+16, pose.direction);
+        write_word(part+18, pose.level);
         write_word(part+30, 0);
     } else if (operation == 1) {
         /* The original active groups belong to map 4. */
@@ -75,6 +87,7 @@ static int verify_fixture(const uint8_t *mini, int japanese, int scene)
     uint8_t header[HEADER_BYTES], part[PARTY_BYTES];
     const size_t offsets[3] = {GLOBAL_OFFSET, GROUP_OFFSET, PARTY_OFFSET};
     const size_t sizes[3] = {GLOBAL_BYTES, GROUP_BYTES*GROUP_COUNT, PARTY_BYTES};
+    FixturePose pose = fixture_pose(scene, japanese);
     memcpy(header, mini, sizeof(header));
     if (!redmcsb_f7061_is_read_save_header_successful_pc34(header, sizeof(header), 29))
         return 0;
@@ -83,10 +96,10 @@ static int verify_fixture(const uint8_t *mini, int japanese, int scene)
         if (!redmcsb_f7057_read_save_part_with_checksum_pc34(
                 part, sizes[i], (uint16_t)read_word(header + 0x138 + 2*i),
                 (uint16_t)read_word(header + 0x158 + 2*i))) return 0;
-        if (i == 0 && (read_word(part+12) != (scene == 2 ? 12u : scene == 1 ? 10u : japanese ? 3u : 6u) ||
-                       read_word(part+14) != (scene == 2 ? 1u : scene == 1 ? 15u : japanese ? 18u : 19u) ||
-                       read_word(part+16) != (scene ? 2u : japanese ? 1u : 0u) ||
-                       read_word(part+18) != (scene == 2 ? 0u : scene == 1 ? 5u : 9u) ||
+        if (i == 0 && (read_word(part+12) != pose.x ||
+                       read_word(part+14) != pose.y ||
+                       read_word(part+16) != pose.direction ||
+                       read_word(part+18) != pose.level ||
                        read_word(part+30) != 0)) return 0;
         if (i == 1) for (int j = 0; j < GROUP_COUNT; ++j)
             if (read_word(part + j*GROUP_BYTES) != 0xffffu) return 0;
@@ -99,16 +112,19 @@ int main(int argc, char **argv)
 {
     uint8_t mini[MAX_MINI_BYTES], header[HEADER_BYTES], encoded[HEADER_BYTES];
     uint16_t random_words[REDMCSB_F7062_RANDOM_WORDS];
-    int scene = argc > 1 && (!strcmp(argv[1], "--slime") ||
+    int scene = argc > 1 && (!strcmp(argv[1], "--stair-d2") ||
+                              !strcmp(argv[1], "--check-stair-d2")) ? 3 :
+                argc > 1 && (!strcmp(argv[1], "--slime") ||
                               !strcmp(argv[1], "--check-slime")) ? 1 :
                 argc > 1 && (!strcmp(argv[1], "--stair") ||
                               !strcmp(argv[1], "--check-stair")) ? 2 : 0;
     int check_only = argc > 1 && (!strcmp(argv[1], "--check") ||
                                   !strcmp(argv[1], "--check-slime") ||
-                                  !strcmp(argv[1], "--check-stair"));
+                                  !strcmp(argv[1], "--check-stair") ||
+                                  !strcmp(argv[1], "--check-stair-d2"));
     if (argc != (scene && !check_only ? 4 : 3)) {
-        fprintf(stderr, "Usage: %s [--slime|--stair] MINI.DAT new-save | "
-                        "--check[-slime|-stair] MINI.DAT\n", argv[0]);
+        fprintf(stderr, "Usage: %s [--slime|--stair|--stair-d2] MINI.DAT new-save | "
+                        "--check[-slime|-stair|-stair-d2] MINI.DAT\n", argv[0]);
         return 1;
     }
     const char *input = check_only || scene ? argv[2] : argv[1];

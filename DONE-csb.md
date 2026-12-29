@@ -22858,6 +22858,21 @@ The same original-media test renders a 1422 by 400 viewport at 32:9.
 Both editions retained the same source rail matches at the wider aspect
 ratio on software GL and the local AMD GPU. This checks projection and
 submission at that size, with no sustained frame-rate measurement.
+
+## CSB Modern front D2C down stair
+
+F0121 in DUNVIEW.C selects C819/G118 for the centered D2 down view.
+The F31E Tsugaru capture from map 0 (12,0) facing south matched all
+4,897 nontransparent G118 samples at native offset (63,24). The Modern
+view now fits its stone bands, threshold, flanks and timber to that
+projection. D1 and D2 detail can coexist in the same scene.
+
+The original MINI GL test passed F31E/J on AMD and software GL at
+640x400 and 1422x400. The software render matched 125/160 left and
+149/156 right brown G118 samples within five output pixels. The local
+mesh test checks both cells together, winding and UV bounds. The
+projection remains an approximation of the source painting. Movement,
+D3 and side views still need matched comparisons.
 ## CSB F0266 empty destination projectile census
 
 DUNGEON.C F0161:1730–1746 returns ENDOFLIST for a square without a
