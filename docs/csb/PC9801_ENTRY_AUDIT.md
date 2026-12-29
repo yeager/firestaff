@@ -171,3 +171,13 @@ The two additional local windows compared 2,016 and 1,808 instruction/vector
 pairs respectively, with no differences. These are isolated pcrecomp
 instruction checks, with the documented harness adjustments. They do not
 establish execution of the full program or video parity.
+
+## Additional vector check at 0x1400
+
+The reachable-candidate wrapper was run again against the local original
+CSB.EXE with `--start-offset 0x1400 --limit 8 --vectors 4`, using pcrecomp,
+Capstone 5.0.9 and Unicorn 2.1.4. The selected offsets were 0x1408, 0x140b,
+0x140e, 0x1410, 0x1417, 0x1419, 0x141f and 0x1424. All 32 isolated
+instruction/vector pairs agreed. This adds synthetic instruction coverage
+only. It does not establish that the launcher executes those paths or that
+the PC-9801 framebuffer matches Firestaff.
