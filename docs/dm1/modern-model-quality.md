@@ -152,7 +152,7 @@ identities and procedural scene paths outside the import catalogue.
 | object-10-42-floor Blue magic box | object | 12 | 9 | 8 | 8 | 11 | 11 | 4 | 63 |
 | object-10-43-display Green magic box, display | object | 12 | 9 | 8 | 8 | 11 | 8 | 4 | 60 |
 | object-10-43-floor Green magic box, floor | object | 12 | 9 | 8 | 8 | 11 | 12 | 4 | 64 |
-| object-10-44-display Mirror of Dawn, face | object | 12 | 6 | 8 | 8 | 9 | 7 | 3 | 53 |
+| object-10-44-display Mirror of Dawn, face | object | 12 | 6 | 8 | 8 | 13 | 12 | 5 | 64 |
 | object-10-44-floor Mirror of Dawn, back | object | 12 | 9 | 8 | 8 | 9 | 11 | 4 | 61 |
 | object-10-45-display Rope, display | object | 12 | 9 | 8 | 8 | 10 | 8 | 3 | 58 |
 | object-10-45-floor Rope, floor | object | 12 | 9 | 8 | 8 | 13 | 11 | 5 | 66 |
