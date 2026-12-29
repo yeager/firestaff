@@ -83,7 +83,7 @@ identities and procedural scene paths outside the import catalogue.
 | creature-26 Grey Lord | creature | 10 | 8 | 7 | 7 | 11 | 12 | 4 | 59 |
 | object-00-00-wall Wall ring | object | 12 | 9 | 8 | 8 | 13 | 12 | 5 | 67 |
 | object-06-01-floor Folded hide | object | 12 | 9 | 8 | 8 | 12 | 10 | 5 | 64 |
-| object-06-03-display Sandals, display | object | 12 | 9 | 8 | 8 | 6 | 7 | 2 | 52 |
+| object-06-03-display Sandals, display | object | 12 | 9 | 8 | 8 | 12 | 11 | 5 | 65 |
 | object-06-03-floor Sandals, splayed | object | 12 | 9 | 8 | 8 | 11 | 11 | 4 | 63 |
 | object-06-04-display Leather boots | object | 12 | 9 | 8 | 8 | 9 | 7 | 3 | 56 |
 | object-06-05-display Robe | object | 12 | 9 | 8 | 8 | 11 | 10 | 4 | 62 |

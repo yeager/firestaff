@@ -42,7 +42,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "496 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "2584 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -57,16 +57,16 @@
         "evidence": "PC34 G0237/G0209 matches G554 for Thing bindings 6/3 display. Authoring inputs were not rebuilt."
       },
       "detail": {
-        "score": 6,
-        "evidence": "Separate soles and angular straps."
+        "score": 12,
+        "evidence": "The CPU inventory pose resolves three rounded straps on each shoe, a heel loop, raised toes and separate footbeds."
       },
       "reference": {
-        "score": 7,
-        "evidence": "PC34 G554, base icon 112. The pair is present but straps stand too high."
+        "score": 11,
+        "evidence": "PC34 G554, icon 112. Dark leather, close heels and outward toes match the icon. The bands are wider than the fine brown marks."
       },
       "photorealism": {
-        "score": 2,
-        "evidence": "Sharp triangular straps resemble fins."
+        "score": 5,
+        "evidence": "The straps curve over the footbeds and join low side cords. The finish is smooth and the two shoes have identical wear."
       }
     },
     "geometry_owner": "object-06-03-display"
