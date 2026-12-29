@@ -4459,8 +4459,11 @@ right red wing samples in rows 0–40.
 
 Compare all four C04 poses with matched F31 emulator frames during a
 natural CSB encounter. Check the G596 teeth and eye glints as the
-muzzle turns, especially at 4K. Check paw contact and the 109-pixel
-side view near walls. Compare the G599 jet’s reach and timing during
+muzzle turns, especially at 4K. Check paw contact and G597 placement
+against F0115. On MINI map 1 at (10,20,S) the left wall clips the
+tail at delta three and the muzzle at delta one. Review the grey
+coat markings and the 19 extra white samples in the profile.
+Compare the G599 jet’s reach and timing during
 a live attack. Review the angular tips at 4K with motion and
 reflections enabled. Check G598's outstretched paw and the
 separation of the grey wisps around the ears in motion. Review

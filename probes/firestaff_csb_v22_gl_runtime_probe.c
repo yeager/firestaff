@@ -942,7 +942,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {2, 590, 47, 48, 2, 0, 59}, {2, 591, 48, 48, 3, 0, 59},
         {2, 592, 48, 48, 0, 0, 65},
         {3, 594, 64, 61, 2, 0, 87}, {3, 595, 63, 61, 2, 1, 84},
-        {4, 596, 62, 64, 2, 0, 77}, {4, 597, 109, 64, 3, 0, 75},
+        {4, 596, 62, 64, 2, 0, 77}, {4, 597, 109, 64, 3, 0, 88},
         {4, 598, 64, 64, 0, 0, 100}, {4, 599, 64, 64, 2, 1, 76},
         {6, 603, 61, 60, 2, 0, 73}, {6, 604, 60, 60, 2, 1, 71},
         {8, 607, 64, 13, 2, 0, 100}, {8, 608, 64, 93, 2, 1, 100},
@@ -1155,7 +1155,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                  * by excluding indices 0/C in the lower two fifths. */
                 if (type == 16 && 5*y > 3*height && (source == 0 || source == 12))
                     source = clear;
-                if (item == 596 || item == 635) red_area += projected == 8;
+                if (item == 596 || item == 597 || item == 635) red_area += projected == 8;
                 if (item == 635) {
                     /* The club begins beyond the crown. Distinguish the
                      * small red mouth below the eyes from the two lenses. */
@@ -1389,6 +1389,14 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                        red, red_area, yellow_hits, yellow, sclera, white);
                 if (red != 14 || red_area > 19 || yellow_hits != 2 || yellow != 2 ||
                     sclera < 28 || white > 48 || 100*raw_hits < 81*raw_union) goto done;
+            }
+            /* G597 has one eye in rows 13-15 and 54 ivory samples
+             * along the open jaws. Check the grey coat markings too. */
+            if (item == 597) {
+                printf("CSB G597 eye=%d/%d glint=%d/%d teeth=%d/%d ash=%d\n",
+                       red, red_area, yellow_hits, yellow, sclera, white, ash);
+                if (red != 11 || red_area != 11 || yellow_hits != 1 || yellow != 1 ||
+                    sclera < 45 || white > 70 || ash < 160) goto done;
             }
             if (item == 599) {
                 printf("CSB G599 eyes=%d glints=%d tips=%d red=%d yellow=%d/%d white=%d/%d\n",

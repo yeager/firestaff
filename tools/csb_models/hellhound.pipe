@@ -14,13 +14,13 @@ def trunk(q,x,z) = (pose(-1,-4,-5)+q*sin(_yaw)+x*cos(_yaw),
     x*sin(_yaw)-q*cos(_yaw),z+pose(5,1.7,-7))
 def barrel(p,w,b,t) = [trunk(p,w*cos(a)*(1+0.07*sin(a)),(t+b+(t-b)*sin(a))/2)
     for a in [i*pi/9 for i in range(18)]]
-_body = loft([[trunk(-42,0,40)],barrel(-39,9,30,50),barrel(-33,14,28,54),
-    barrel(-26,15,26,56),barrel(-19,14,27,55),barrel(-13,13,28,53),
-    barrel(-6,13,26,53),barrel(1,15,22,54),barrel(8,16,19,56),
+_body = loft([[trunk(-42,0,40)],barrel(-39,9,30,50+walk),barrel(-33,14,28,54+walk),
+    barrel(-26,15,26,56),barrel(-19,14,27,55+walk),barrel(-13,13,28-4*walk,53+walk),
+    barrel(-6,13,26-6*walk,53),barrel(1,15,22-3*walk,54),barrel(8,16,19,56),
     barrel(15,17,21,58),barrel(22,16,22,59),barrel(28,14,28,59),
     barrel(32,10,32,55),[trunk(35,0,45)]])
 def tail(p) = pose([(-12,33,49),(-18,38,53),(-22,37,48),(-25,33,43),(-30,29,42)],
-    [(-35,0,47),(-45,0,45),(-50,0,35),(-49,1,25),(-52,2,11)],
+    [(-35,0,47),(-45,0,45),(-50,0,35),(-49,1,25),(-53.11,2,9.21)],
     [(-12,33,38),(-26,34,41),(-27,30,53),(-22,29,60),(-21,28,63)])[p]
 # Keep the inside of the tight G596 bend clear of the root.
 _tail = tube(spline([tail(i) for i in range(5)],n=3),
@@ -30,21 +30,21 @@ _tail = tube(spline([tail(i) for i in range(5)],n=3),
 # side view and the far paw is tucked beneath the ribs.
 def shoulder(i) = trunk(16 if i<2 else -26,(-1 if i%2==0 else 1)*(10 if i<2 else 9),39)
 def joint(i) = pose([(-6,-19,25),(15,-17,25),(-18,26,29),(-5,25,30)],
-    [(11,-10,24),(26,10,25),(-41,-10,25),(-27,10,27)],
+    [(10,-10,24),(26,10,25),(-38,-10,26),(-23,10,27)],
     [(-7,-20,22),(11,-18,25),(-20,26,21),(-5,24,20)])[i]
 def wrist(i) = pose([(-2,-24,8),(20,-23,8),(-17,22,22),(-5,20,22)],
-    [(15,-10,7),(37,10,11),(-42,-10,13),(-17,10,16)],
+    [(16,-10,9),(35,10,12),(-40.5,-10,14),(-19,10,17)],
     [(-6,-26,16),(17,-27,18),(-18,20,10),(-6,20,19)])[i]
 def paw(i) = pose([(1,-28,3.3),(22,-28,4),(-15,17,17),(-4,15,16)],
-    [(17,-10,3),(43,10,6),(-32,-10,6),(-12,10,13)],
+    [(17,-10,3),(40,10,6),(-31.5,-10,6),(-13,10,12.5)],
     [(-5.3,-31,11.3),(21,-28,13),(-16,17,6),(-3,15,16)])[i]
 def leg(i) = tube(spline([shoulder(i),joint(i),wrist(i),paw(i)],n=3),
     [7.6,8.35,7.4,5.95,4.75,4.24,3.8,3.8,3.7,3.4],segs=8)
-def pad(i) = oval(paw(i),5.24+walk,5,3.22)
-def toe(i,j) = seed((paw(i)[0]+3*j*(1-walk)+3.6*walk,
+def pad(i) = oval(paw(i),4.33 if walk and i==0 else 5.24+walk,5,3.22)
+def toe(i,j) = seed((paw(i)[0]+3*j*(1-walk)+(2.26 if i==0 else 3.6)*walk,
     paw(i)[1]+3*j*walk-2.8*(1-walk),paw(i)[2]-0.73),2.16,2.54,1.96)
 def skull(k) = k | rot(pose(3,-2,0),0,pose(3,90,1))
-    | move(pose(13,30,1.61),pose(-36,0,-36),pose(38,49,55))
+    | move(pose(13,27.78,1.61),pose(-36,0,-36),pose(38,49,55))
 # DUNVIEW.C G0219:1631 and F0115:5315-5331 select the G596 front.
 # The eyes straddle column 44. The mouth turns further to the right.
 def muzzle(y) = 2.4*_front*max(0,(-y-7)/14)
@@ -71,8 +71,7 @@ def canine(s) = tube([(-1.03,-18.1,-8.86),(-0.77,-18.7,-11.8),
 def attack_fang(s) = tube([(5.23*s,-15,-7.39),(5.67*s,-17.1,-9.6),
     (5.52*s,-18.54,-11.6),(4.57*s,-18.83,-13.7),
     (4.19*s,-18.84,-15.58)],[1.38,1.34,1.17,0.79,0.11],segs=9)
-def tusk(s) = attack_fang(s) if attack else canine(s) if _front else tube([(7*s,-16,-8),(7.7*s,-16.3,-10.9),
-    (7.4*s,-16.8,-13.1),(6.4*s,-17,-15)],[1.68,1.22,0.86,0.13],segs=8)
+def tusk(s) = attack_fang(s) if attack else canine(s)
 def tooth(j) = (cone(0.13,0.93,2.52,segs=6)
     | move(1.65*j+2.56,-18.53+0.16*j*j,-9.84) if _front else
     cone(0.13,0.95,2.7,segs=6) | move((2.2-0.64*attack)*j,-18.95+0.1*j*j-1.42*attack,-10.1+1.32*attack))
@@ -82,9 +81,7 @@ def sidefang(i) = (cone(0.14,0.91,2.7,segs=6)
 def attack_lower(s) = tube([(5.6*s,-18.6,-17),(5.07*s,-19.8,-15.5),
     (5.43*s,-19.86,-14.21)],[1.19,0.85,0.12],segs=7)
 def lower(s) = attack_lower(s) if attack else tube([(s*2.75+2.91,-19.95,-15.81),(s*3.1+2.87,-20.35,-15.36),
-    (s*3.26+2.93,-20.33,-14.27)],[1.34,0.9,0.14],segs=7) if _front else tube([
-    (s*5,-19,-17),(s*5.2,-19.8,-15.6),(s*5.3,-19.6,-14)],
-    [1.24,0.86,0.14],segs=7)
+    (s*3.26+2.93,-20.33,-14.27)],[1.34,0.9,0.14],segs=7)
 def hackle(p,s) = tube([trunk(p+3,6*s,51),trunk(p,7*s,55),
     trunk(p-4,9*s,56+2*sin(p)),trunk(p-9,11*s,54+2*sin(p))],
     [2.4,2.9,1.68,0.13],segs=6)
@@ -127,9 +124,75 @@ def core() = join(stream([(22.2,35.3,38.85,54.32),(25,34.34,39.16,57.5),
     tongue([(33,41,71),(32,44,73),(32.52,47.87,75)],[1.58,1.12,0.27]),
     tongue([(39.31,44,73),(39.6,47,75),(37.14,50.75,77)],[1.7,1.25,0.32]),
     tongue([(42,43.84,72),(41.92,46,73.52),(44.41,48.19,75)],[1.63,1.1,0.2]))
+# ReDMCSB DUNVIEW.C G0219:1631 and F0115:5321-5328 select
+# G597 at either odd delta. The unmirrored profile faces right.
+# Map native columns and rows to the same body frame as the legs.
+def side(x,r,d) = (0.9725*x-53.545,d,65.005-1.01914*r)
+def section(x,t,b,w) = [side(x,(t+b+(b-t)*sin(a))/2,w*cos(a))
+    for a in [i*pi/8 for i in range(16)]]
+def trace(p,r) = tube([side(v[0],v[1],v[2]) for v in p],r,segs=8)
+_profile_head = loft([[side(68,18,0)],section(72,10,33,7),section(77,8,36,11),
+    section(83,6.6,34,13.7),section(87,6.5,31,14),section(90,6.3,25,12.3),
+    section(94,8,23,11),section(98,11,25.9,10),section(102,16.9,26.57,8.35),
+    section(105.4,19.06,26.3,6.7),section(107.16,20.44,25.35,5),[side(108.2,22,0)]])
+_profile_jaw = loft([[side(79,30,0)],section(84,23,35.6,11.3),section(89,25.2,37.6,10.11),
+    section(94,30,40,9.42),section(98,32.72,42.4,8.16),section(101.9,33.43,43.7,7.53),
+    section(104.68,29.3,42.7,7.39),section(107.46,32,39,5.08),[side(109,35.25,0)]])
+# The black throat remains visible between the two rows of teeth.
+_throat = oval(side(96,27.56,0),9.33,4.87,8.36)
+_ears = join(trace([(84,12,-7),(81,7,-9),(76.7,3,-10),(73.27,1.3,-11)],
+    [4.67,4.75,2.77,0.28]),trace([(93,14,5),(97,9,6),(101.37,4.83,6.93),
+        (104.5,1.39,7.1)],[4.71,5.08,3.71,0.48]))
+_ear_trim = join(trace([(87,10,-10),(82,5.6,-12.56),(77.35,2.35,-12.02),
+    (73.34,1.32,-11)],[0.12,0.83,1.08,0.17]),trace([(91.2,10.67,3),
+    (97.1,7.29,1.25),(100.2,4.73,2.13),(103.6,2.48,5.62)],[0.34,1.36,1.15,0.16]))
+_profile_marks = join(_ear_trim,
+    trace([(16,11,-4),(21,17,-12.12),(23,21,-13.71),(24.5,26.21,-14.5)],
+        [0.24,1.03,1.02,0.14]),
+    trace([(26,11,-6),(32,15.77,-11.8),(34,21,-13.86),(35,25.9,-14),
+        (33.4,31,-12.1),(29.72,34.4,-9.3)],[0.22,0.98,1.11,0.81,0.85,0.16]),
+    trace([(42.29,12.41,-5.7),(45.71,15.5,-10.51),(50.24,19.01,-13.39),
+        (53.5,24.41,-13.21)],[0.31,1.18,1.13,0.19]),
+    trace([(14,12,0),(24,10.05,-6.8),(33,10.7,-8),(44,12,-7.7),
+        (52,15,-9.7),(58,14,-11)],[0.12,1.39,1.6,1.97,1.42,0.16]),
+    trace([(79,9,-9),(84.24,11.58,-12.41),(87.46,11.87,-13.21),(91.24,15,-11.11)],
+        [0.44,1.18,1.04,0.12]),
+    trace([(79,17,-14),(85,18.54,-14.51),(89,20.2,-13.97),(92,21,-10.51)],
+        [0.46,0.84,0.93,0.27]),
+    trace([(85,21,-11.44),(87,24,-13.48),(90.19,27.23,-12),
+        (95.29,32.72,-9.41),(99.96,34.92,-7.12),(103.21,34.83,-5.7)],
+        [0.34,0.97,1.31,1.33,1.27,0.16]),
+    trace([(91.37,18,-10.65),(97,19.6,-10.12),(101,21,-8.5),(104.14,22.17,-7.11)],
+        [0.12,1.19,1.24,0.39]),
+    oval(side(104.35,22.43,-5.32),3.65,2.76,3.45))
+_profile_nose = oval(side(105.4,22.61,-7.76),1.69,1.16,1.47)
+_profile_eye = oval((0,0,0),2.73,2.7,1.59) | rot(0,22,0)
+    | move(31.31,-13.82,50.16)
+_profile_glint = oval(side(87.49,14.46,-16.31),0.58,0.79,0.67)
+# The rear teeth follow the sloping mouth. The two longer canines
+# break its outline near columns 98 and 103.
+_profile_ivory = join(trace([(85.16,21.16,-12.07),(88.45,22.64,-13.73),
+    (89.48,25.63,-13.16),(92.45,27.67,-12.31),(94.65,30.36,-10.21),
+    (97.14,32.79,-8.82),(101.75,33.65,-7.5),(103.74,33.46,-5.33)],
+    [0.59,0.94,0.52,0.66,0.61,0.78,0.66,0.15]),
+    trace([(90.91,22.87,-7.42),(92.41,24.34,-11.17),(94.52,25.36,-9.24)],
+        [0.72,0.84,0.13]),
+    trace([(96.6,25.6,-7.15),(98.4,26.74,-7.59),(98.47,29.16,-7.69)],
+        [0.78,1.09,0.09]),
+    trace([(99.81,25.28,-5.85),(100.75,27.21,-7.14),(101.53,28.93,-6.75)],
+        [0.83,0.71,0.09]),
+    trace([(104.29,24.76,-4.81),(103.82,26.51,-6.06),(104.42,28.64,-5.8)],
+        [1.39,1.31,0.16]),
+    trace([(103.9,34.42,-4.57),(103.55,31.43,-7.64),(102.36,29.69,-7.88),
+        (101.74,28.74,-7.27)],[0.81,0.91,0.63,0.13]),
+    trace([(97.38,34,-6.12),(96.94,32.31,-8.52),(96.26,30.19,-9.23)],
+        [1.14,0.69,0.14]))
+_profile_spark = trace([(97.4,25.16,-6.17),(100.32,26.59,-8.29),
+    (103.52,26.75,-7.35),(105.92,26.06,-4.71)],[0.39,0.61,0.71,0.24])
+_face = (join(_profile_head,_profile_jaw,_throat,_ears,_profile_nose) if walk else
+    join(skull(_head),skull(_jaw),[skull(ear(s)) for s in (-1,1)]))
 _coat = join(_body,_tail,[leg(i) for i in range(4)],
-    [pad(i) for i in range(4)],skull(_head),skull(_jaw),
-    [skull(ear(s)) for s in (-1,1)], [ruff(s,j) for s in (-1,1) for j in range(5)],
+    [pad(i) for i in range(4)],_face,[ruff(s,j) for s in (-1,1) for j in range(5)],
     [hackle(p,s) for s in (-1,1) for p in (13,19,25)])
 # Separate the shoulder, ribs and folded hock with tapered tendons.
 def tendon(i,t) = ((1-t)*joint(i)[0]+t*wrist(i)[0]+(1.5 if i%2 else -1.5)
@@ -146,12 +209,19 @@ _nose = loft([[(0,-19.8,-7.21)],muzzle_ring(-6.75,1.52,1.24),
 _ash = join([tube([tendon(i,t) for t in (0.03,0.29,0.55,0.79)],
     [0.31,1.51,1.01,0.19],segs=6) for i in range(4)],
     [lock(q,x,s) for s in (-1,1) for (q,x) in ((-16,3),(-19,0),(-22,-5),(17,5),(21,1),(24,-4))],
-    [skull(cheek(s)) for s in (-1,1)],[skull(brow(s)) for s in (-1,1)],
+    _profile_marks if walk else join([skull(cheek(s)) for s in (-1,1)],[skull(brow(s)) for s in (-1,1)]),
     [toe(i,j) for i in range(4) for j in (-1,0,1)],
-    skull(_nose if _front or attack else oval((0,-20,-4.2),5.6,2.32,2.38)) | move(2.24*_front,0,-0.31*_front))
-_mane = join([ruff(s,j) for s in (-1,1) for j in (0.5,2.5,4.5)],
+    [] if walk else skull(_nose) | move(2.24*_front,0,-0.31*_front))
+_crest = trace([(93,10,-3),(92,6,-3.6),(89.1,3.8,-4.23),(87.57,0.06,-4.8)],
+    [1.46,1.16,0.72,0.12])
+_tufts = join(_crest,
+    trace([(88,9,-3),(88,7,-4.2),(85.46,5.1,-4.91),(84.6,3,-4.7)],[1.73,1.25,0.79,0.12]),
+    trace([(90,9,-4),(90,6.1,-3.6),(88,3.7,-3.5),(87,1.42,-3.2)],[1.29,1.23,0.63,0.17]),
+    trace([(94,10,-2.5),(93.88,6.11,-2.88),(92.3,4.3,-2.71),(92.8,1.5,-2.41)],
+        [1.71,1.12,0.84,0.15]))
+_mane = join(_tufts if walk else [],[ruff(s,j) for s in (-1,1) for j in (0.5,2.5,4.5)],
     [hackle(p,s) for p in (10,16,22) for s in (-1,1)])
-_ivory = join([skull(tusk(s)) for s in (-1,1)],[skull(tooth(j)) for j in range(-2,3)],
+_ivory = _profile_ivory if walk else join([skull(tusk(s)) for s in (-1,1)],[skull(tooth(j)) for j in range(-2,3)],
     [skull(lower(s)) for s in (-1,1)],[skull(sidefang(i)) for i in range(3*attack,5)])
 # G596 rows 24-26 have eight red pixels on the left, six on the
 # right and a yellow glint in each eye. Follow the lower brow.
@@ -163,21 +233,19 @@ def glint(s) = seed((0.52+s*7,-14.16,1.03),0.7,0.94,0.71)
 def watch(s) = oval((0,0,0),2.1,2.65,1.66) | rot(0,-29*s,0)
     | move(-0.1+s*7.14,-11.93,0.26)
 def flash(s) = oval((-0.29+s*7.25,-14.36,0.31),0.59,1.03,0.68)
-_eyes = join([skull(watch(s) if attack else iris(s) if _front else oval(
-    (s*(7+6.6*walk),-8.8+6.4*walk,1.4),2.8,2.1,1.7)) for s in (-1,1)])
-_pupils = join([skull(flash(s) if attack else glint(s) if _front else seed(
-    (s*(7+9.3*walk),-10.76+7.56*walk,1.49),1.82 if walk else 0.94,1.63,1.03)) for s in (-1,1)])
+_eyes = _profile_eye if walk else join([skull(watch(s) if attack else iris(s)) for s in (-1,1)])
+_pupils = _profile_glint if walk else join([skull(flash(s) if attack else glint(s)) for s in (-1,1)])
 _red = (join(_eyes,flare()) if attack else _eyes)
 _yellow = (join(_pupils,glow()) if attack else _pupils)
-_spark = (core() if attack else
-    skull(oval((2.73,-20.24,-16.09),2.6,1.34,0.68) if _front else oval((0,-18,-9),2.54,1.3,1.31)))
+_spark = (core() if attack else _profile_spark if walk else
+    skull(oval((2.73,-20.24,-16.09),2.6,1.34,0.68)))
 # Interpret the dark breaks in the grey muzzle as recessed nostrils.
 def nostril(s) = oval((0,0,0),1.19,0.91,0.74) | rot(0,-33*s,0)
     | move(2.26+2.14*s-2.24*attack,-21.12,-4.51)
 _nostrils = join([skull(nostril(s)) for s in (-1,1)])
 # G599 has a single darker fleck at the edge of the flame.
 _ember = (seed(flame(46.43,38.47,66.59),0.83,1.01,0.84) if attack else
-    skull(seed((0,-20,-4.1),1.1,2.48,1.1)))
+    oval(side(98.4,23.71,-7.47),1.12,2.29,0.94) if walk else skull(seed((0,-20,-4.1),1.1,2.48,1.1)))
 
 # G598 looks back over the right shoulder. ReDMCSB DUNVIEW.C
 # G0219:1631 and F0115:5321-5346 select DEFS.H M618:2392 plus 14 at delta zero.

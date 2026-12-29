@@ -12837,6 +12837,48 @@ group `101e` at (10,21), with C04 owning F0093 sets 3 and 2. E and J
 frames matched within each driver. The camera was fixed for inspection.
 Movement and a naturally reached encounter remain unchecked.
 
+## CSB Modern G597 Hellhound profile
+
+ReDMCSB `DUNVIEW.C` G0219:1631, F0115:5321–5328 and `DUNGEON.C`
+G0243:683 select G597 at either odd direction delta. F0115:5465
+flips the profile at delta one. Both F31 editions decode 109 by 64
+pixels with FNV-1a `4c0ce1ab`.
+
+The CSB Bob model follows the long rib cage, staggered paws and
+separate ear tips. The open jaws support both rows of ivory teeth.
+In unlit projection the tilted eye matches all 11 red samples and
+the single yellow glint, up from four red and no yellow. Ivory
+matches rose from 7 to 47 of 54, with 19 extra white samples.
+Grey matches rose from 56 to 170 of 711. Silhouette intersection
+over union rose from 3815/4783 to 4199/4708. Both palette masks are
+`9913`. The original-media probe checks the silhouette, eye, ivory
+and grey markings.
+
+Bob 1.3.1 found eight watertight material groups and warned about
+the narrow gap between the grey brow and red eye. Both meet the
+head. A local triangle intersection check found one connected group
+of 98 parts, including the two previously detached teeth, with no
+detected crossings within individual parts. Repeating
+`tools/csb_models/export_hellhound.py` reproduced 3,346 vertices
+and 6,300 triangles. GCC and Clang agreed on all four C04 vertex
+packets. G596, G598 and G599 stayed byte-identical.
+
+Both editions passed the full original-media GL probe with default
+and software rendering. The fixed 3840 × 2160 check used MINI map 1
+group `101e` at (10,21), looking south from (10,20) with F0093
+sets 3 and 2. For the centered group at odd deltas, F0115:5248–5249
+selects column 3 in coordinate set 1, D1C (111,111) at G0224:1855.
+The check set direction 3 or 1 and cleared the aspect in memory.
+E and J frames matched for each direction on each GL driver.
+The left wall still clips the tail at delta three and the muzzle
+at delta one. The profile spans about 1.20 squares. Depth and coat
+markings are estimates. Motion and natural encounters remain open.
+
+Both wide GL checks passed. The separate MINI wall test at
+`a9c19e1b7f` exceeded its C01 dark floor bound of 55. Near means
+were 56.05 on default GL and 56.34 on software GL, identical before
+and after the C04 change.
+
 ## CSB Modern G598 Hellhound rear view
 
 ReDMCSB DUNVIEW.C G0219:1631 and DEFS.H M618:2392 give G596
