@@ -8588,7 +8588,9 @@ static int dm2_v1_boot_door_temp_light(
 {
     static const uint8_t moving_distance_darkness[] = {0u, 0u, 5u, 19u, 36u};
     uint8_t distance = (command->kind == DM2_V1_GDAT_DOOR_PANEL ||
-                        command->kind == DM2_V1_GDAT_DOOR_BUTTON)
+                        command->kind == DM2_V1_GDAT_DOOR_BUTTON ||
+                        command->kind == DM2_V1_GDAT_DOOR_OVERLAY_ORNATE ||
+                        command->kind == DM2_V1_GDAT_DOOR_OVERLAY_DESTROYED_MASK)
         ? command->draw_distance : 0u;
     size_t size = 0u;
     if (!gfx || light > 64u || distance >= sizeof(moving_distance_darkness))
@@ -8679,7 +8681,9 @@ int dm2_v1_boot_gdat_door_overlay_apply_light_palette(
         int top_frame = command->kind == DM2_V1_GDAT_DOOR_FRAME &&
             command->rect_table_hash && command->rect_row_hash;
         if (command->kind != DM2_V1_GDAT_DOOR_PANEL &&
-            command->kind != DM2_V1_GDAT_DOOR_BUTTON && !top_frame &&
+            command->kind != DM2_V1_GDAT_DOOR_BUTTON &&
+            command->kind != DM2_V1_GDAT_DOOR_OVERLAY_ORNATE &&
+            command->kind != DM2_V1_GDAT_DOOR_OVERLAY_DESTROYED_MASK && !top_frame &&
             command->kind != DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT &&
             command->kind != DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT) {
             continue;
@@ -8689,7 +8693,9 @@ int dm2_v1_boot_gdat_door_overlay_apply_light_palette(
          * GRAPHICSSET conversion. Transparency is tested during the blit. */
         DM2_V1_BootGraphicsDat *gfx = (DM2_V1_BootGraphicsDat *)profile->graphics_dat;
         uint8_t distance = (command->kind == DM2_V1_GDAT_DOOR_PANEL ||
-                            command->kind == DM2_V1_GDAT_DOOR_BUTTON)
+                            command->kind == DM2_V1_GDAT_DOOR_BUTTON ||
+                            command->kind == DM2_V1_GDAT_DOOR_OVERLAY_ORNATE ||
+                            command->kind == DM2_V1_GDAT_DOOR_OVERLAY_DESTROYED_MASK)
             ? command->draw_distance : 0u;
         const uint8_t *conversion = NULL;
         if (top_frame) darkness = c_light_parameter;

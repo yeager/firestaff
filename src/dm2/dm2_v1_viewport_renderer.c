@@ -9912,7 +9912,20 @@ static void dm2_v1_render_doors_with_stair_capture(
                          * the active GDAT palette just like the base door
                          * panel.  Keeping these pixels on the raw blitter
                          * made real logical indices bypass dtPalette16. */
-                        dm2_v1_blit_door_capture(
+                        const DM2_V1_GdatDoorOverlayM11Command *overlay_command = NULL;
+                        const DM2_V1_GdatDoorOverlayM11CommandPlan *overlay =
+                            s->gdat_door_overlay_material_plan;
+                        for (int j = 0; overlay && j < overlay->command_count; ++j) {
+                            const DM2_V1_GdatDoorOverlayM11Command *c = &overlay->commands[j];
+                            if (c->kind == (overlay_i == 0 ? DM2_V1_GDAT_DOOR_OVERLAY_ORNATE
+                                    : DM2_V1_GDAT_DOOR_OVERLAY_DESTROYED_MASK) &&
+                                c->view_square == door->view_square &&
+                                c->gdat_index == overlay_indices[overlay_i]) {
+                                overlay_command = c;
+                                break;
+                            }
+                        }
+                        dm2_v1_blit_door_capture_mapped(
                             s, vp,
                             stride,
                             blit.dst_rect.x,
@@ -9926,7 +9939,11 @@ static void dm2_v1_render_doors_with_stair_capture(
                             blit.src_rect.h,
                             blit.src_stride,
                             blit.transparent_color, 0,
-                            &s->gdat_sprite_palette_consumed_count, replay, door->source_pass < 0 ? 20 : door->source_pass);
+                            &s->gdat_sprite_palette_consumed_count, replay,
+                            door->source_pass < 0 ? 20 : door->source_pass,
+                            overlay_command && overlay_command->direct_temp_palette &&
+                                overlay_command->lit_palette256_hash
+                                ? overlay_command->lit_palette256 : NULL);
                         ++door_overlay_asset_count;
                         if (s->source_materials_required) {
                             materials[i][material_kind].consumed = 1;

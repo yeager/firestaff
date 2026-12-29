@@ -5531,3 +5531,9 @@ When a conversion exists, the source uses the live light parameter directly.
 The PC source-table test covers stationary and moving C4/C8 routes at six
 light levels. The expanded 21-test selection passed. Matched DOS motion
 captures and conversion rows absent from the installed media remain unverified.
+
+Default ornate and destroyed-door overlays now bind source distance and
+consume the same stationary or moving QUERY_TEMP_PICST palette routes as
+their source calls. The PC source-table test covers both overlay kinds in
+C4 and C8. The 21-test door selection passed. Exact composite ordering
+and motion still require matched DOS captures.

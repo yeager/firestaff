@@ -688,11 +688,13 @@ static void test_real_pc_scene_opaque_light_palettes(DM2_V1_BootProfile *profile
         static const unsigned distance_darkness[4] = {0u, 0u, 12u, 28u};
         static const unsigned moving_darkness[4] = {0u, 0u, 5u, 19u};
         for (unsigned moving = 0u; direct_ok && moving <= 1u; ++moving)
-        for (unsigned route = 0u; direct_ok && route <= 12u; ++route)
+        for (unsigned route = 0u; direct_ok && route <= 20u; ++route)
         for (unsigned light = 0u; direct_ok && light <= 50u; light += 10u) {
             DM2_V1_GdatDoorOverlayM11CommandPlan doors = {0};
             doors.command_count = 1u;
-            doors.commands[0].kind = route >= 9u ? DM2_V1_GDAT_DOOR_BUTTON
+            doors.commands[0].kind = route >= 17u ? DM2_V1_GDAT_DOOR_OVERLAY_DESTROYED_MASK
+                : route >= 13u ? DM2_V1_GDAT_DOOR_OVERLAY_ORNATE
+                : route >= 9u ? DM2_V1_GDAT_DOOR_BUTTON
                 : route ? DM2_V1_GDAT_DOOR_PANEL : DM2_V1_GDAT_DOOR_FRAME;
             doors.commands[0].direct_scene_palette = route == 0u;
             doors.commands[0].direct_temp_palette = route != 0u;
@@ -750,7 +752,7 @@ static void test_real_pc_scene_opaque_light_palettes(DM2_V1_BootProfile *profile
         for (unsigned moving = 0u; local_ok && moving <= 1u; ++moving)
         for (unsigned distance = 0u; local_ok && distance < 4u; ++distance)
         for (unsigned style = 1u; local_ok && style <= 5u; style += 4u)
-        for (unsigned kind = 0u; local_ok && kind < 5u; ++kind)
+        for (unsigned kind = 0u; local_ok && kind < 7u; ++kind)
         for (unsigned light = 0u; local_ok && light <= 50u; light += 10u) {
             if (distance && kind >= 1u && kind <= 3u) continue;
             DM2_V1_GdatDoorOverlayM11CommandPlan doors = {0};
@@ -769,6 +771,8 @@ static void test_real_pc_scene_opaque_light_palettes(DM2_V1_BootProfile *profile
                 : kind == 2u ? DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT
                 : kind == 3u ? DM2_V1_GDAT_DOOR_FRAME
                 : kind == 4u ? DM2_V1_GDAT_DOOR_BUTTON
+                : kind == 5u ? DM2_V1_GDAT_DOOR_OVERLAY_ORNATE
+                : kind == 6u ? DM2_V1_GDAT_DOOR_OVERLAY_DESTROYED_MASK
                 : DM2_V1_GDAT_DOOR_PANEL;
             if (kind == 3u) {
                 doors.commands[0].rect_table_hash = 1u;
