@@ -18048,7 +18048,10 @@ static int csb_v1_runtime_process_object_wall_sensors_at(
                     (uint16_t)scan) == cell &&
                 csb_v1_dungeon_get_thing_record(
                     dungeon, (uint16_t)scan, &scan_type, NULL, NULL) &&
-                scan_type > 4 && scan_type < 14) {
+                /* F0276:1641-1655 counts every Thing above GROUP
+                 * in the wall cell, including C14/C15. Their F0032
+                 * object type is -1, so they differ from a held object. */
+                scan_type > 4) {
                 int scan_object_type = csb_v1_runtime_object_type_from_thing(
                     dungeon, (uint16_t)scan);
                 if (scan_object_type == object_type) {

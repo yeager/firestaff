@@ -28148,7 +28148,7 @@ static int test_original_f0373_alcove_group_guard(const char *path)
 /* Original C001 and C01 records, with a controlled live C15 and target.
  * F0267 invokes F0276 at the destination of a teleported C15. */
 /* F0276 passes CM1_CELL_ANY to F0272 for wall object arrivals. */
-static int test_original_f0276_wall_rotation(const char *path)
+static int test_original_f0276_wall_rotation_case(const char *path, int occupied)
 {
     static const int dx[4]={0,1,0,-1}, dy[4]={-1,0,1,0};
     CSB_V1_DungeonData d;
@@ -28233,22 +28233,57 @@ static int test_original_f0276_wall_rotation(const char *path)
         test_put_le16(d.raw_data,(int)(r-d.raw_data)+6,0x0010u);
         test_put_le16(d.raw_data,(int)(w-d.raw_data)+2,0);
     }
+    if (occupied) {
+        /* F0276:1641-1655 counts C14/C15 in the wall cell as objects.
+         * Use an unused original C15 record as a controlled occupant. */
+        int tail=first, occupant=-1;
+        for (int i=0;i<d.thing_type_counts[15];++i) {
+            uint16_t t=(uint16_t)((15<<10)|i);
+            const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,t,NULL,NULL,NULL);
+            if (r && test_get_le16(r,0)==THING_NONE) {
+                occupant=(int)(t | (sensor & 0xc000)); break;
+            }
+        }
+        if (occupant<0) goto fail;
+        for (int n=0;n<128;++n) {
+            const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,(uint16_t)tail,NULL,NULL,NULL);
+            if (!r) goto fail;
+            int next=test_get_le16(r,0);
+            if (next==THING_ENDOFLIST) {
+                test_put_le16(d.raw_data,(int)(r-d.raw_data),(uint16_t)occupant);
+                break;
+            }
+            if (n==127) goto fail;
+            tail=next;
+        }
+        const uint8_t *r=csb_v1_dungeon_get_thing_record(&d,(uint16_t)occupant,NULL,NULL,NULL);
+        test_put_le16(d.raw_data,(int)(r-d.raw_data),THING_ENDOFLIST);
+        /* F0163 links the held object after the C15. */
+    }
     csb_v1_runtime_init(&p,NULL);
     p.dungeon_handle=&d; p.current_level=level; p.party_x=x-dx[dir]; p.party_y=y-dy[dir];
     p.party_dir=dir; p.party_state_valid=1; p.leader_index=0;
     p.party_state.ChampionCount=1; p.party_state.LeaderHandThing=(uint16_t)weapon;
     if (!csb_v1_runtime_drop_leader_hand_into_alcove_pc34(&p,0) ||
-        csb_v1_dungeon_get_first_thing(&d,level,x,y)!=second) {
+        csb_v1_dungeon_get_first_thing(&d,level,x,y)!=(occupied ? first : second)) {
         fprintf(stderr,"F0276 wall rotation failed at %d,%d,%d cell %d\n",
             level,x,y,(sensor>>14)&3);
         p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p); goto fail;
     }
     p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
     csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
-    puts("Original CSB wall object arrival rotates sensors across cells.");
+
     return 0;
 fail:
     csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d); return 1;
+}
+
+static int test_original_f0276_wall_rotation(const char *path)
+{
+    int result=test_original_f0276_wall_rotation_case(path,0);
+    if (!result) result=test_original_f0276_wall_rotation_case(path,1);
+    if (!result) puts("Original CSB wall object arrival respects C15 occupancy and sensor rotation.");
+    return result;
 }
 
 static int test_original_f0267_c15_sensor_case(const char *path, int once)

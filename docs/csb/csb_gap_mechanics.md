@@ -56,3 +56,18 @@ rejection, one-shot disabling, and no repeated C001 effect. The test controls
 the post-F0280 leader state; it does not establish a complete live UI
 recruitment or emulator timing comparison. Other editions and arbitrary
 modified sensor chains remain outside this regression.
+
+### F0276 wall-cell occupancy by projectiles and explosions
+
+ReDMCSB MOVESENS.C F0276:1641–1655 classifies every Thing above
+C04_GROUP in the clicked wall cell as an object, including C14 and C15.
+DUNGEON.C F0141 returns no object-info index for those types, so F0032
+reports type -1. They suppress C001 when a held object crosses that cell,
+and count as a different type for C003. The native wall arrival scan now
+includes them.
+
+The original F31E MINI wall-rotation test uses a real C001 and C10 record,
+with a controlled unused C15 linked into the same cell. The C001 rotates
+when unobstructed and remains in place with the C15 present. The latter
+fails on the previous scan. This checks sensor classification, not a
+naturally reached explosion on a wall or a live projectile lifecycle.
