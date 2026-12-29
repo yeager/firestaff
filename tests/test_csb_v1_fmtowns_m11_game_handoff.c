@@ -3106,6 +3106,27 @@ static void check_f31_saved_f0349_food(M11_GameViewState *view)
               runtime->audio_runtime.totalRequests == audio_before + 1u &&
               runtime->audio_runtime.lastPlayedSoundIndex == CSB_V1_SOUND_SWALLOW,
           "F31 saved F0349 requests one C08 swallow after the fourth delay");
+    /* Reuse the original Thing in a controlled hand fixture. A missing
+     * host clock must still complete the source's C08 request once. */
+    {
+        const uint32_t clock_num = view->v1FoodVblankHzNumerator;
+        const uint32_t clock_den = view->v1FoodVblankHzDenominator;
+        const uint32_t sounds = runtime->audio_runtime.totalRequests;
+        view->v1FoodVblankHzNumerator = 0;
+        view->v1FoodVblankHzDenominator = 0;
+        leader->Load = (uint16_t)(leader->Load + (unsigned int)weight);
+        runtime->party_state.LeaderHandThing = food_thing;
+        CHECK(M11_GameView_HandlePointerButton(
+                  view, 64, 54, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                  M11_GAME_INPUT_REDRAW &&
+                  runtime->party_state.LeaderHandThing == THING_NONE &&
+                  !view->v1FoodCommandPending &&
+                  runtime->audio_runtime.totalRequests == sounds + 1u &&
+                  runtime->audio_runtime.lastPlayedSoundIndex == CSB_V1_SOUND_SWALLOW,
+              "F31 F0349 requests one C08 when the mouth clock is unavailable");
+        view->v1FoodVblankHzNumerator = clock_num;
+        view->v1FoodVblankHzDenominator = clock_den;
+    }
 }
 
 static void verify_original_equipment_mastery(CSB_V1_RuntimeProfile *runtime)

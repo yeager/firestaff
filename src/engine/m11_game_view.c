@@ -89365,6 +89365,7 @@ static int m11_process_v1_mouth_click(M11_GameViewState* state) {
         int consumed_potion = 0;
         int drank_waterskin = 0;
         int consumed_food = 0;
+        int food_animation_started = 0;
         /* CSB C070 must never enter the DM1 live-inventory transaction.
          * Commit only source-complete native families; all other authentic
          * object types fail closed without partial vitals/record/hand writes. */
@@ -89402,6 +89403,7 @@ static int m11_process_v1_mouth_click(M11_GameViewState* state) {
             foodAnimation.consumed = 1;
             foodAnimation.removeLeaderHandObject = 1;
             if (m11_start_v1_mouth_animation(state, &foodAnimation)) {
+                food_animation_started = 1;
                 state->v1FoodCommandPending = 1;
                 state->v1FoodCsbSourceMode = 1;
                 state->v1FoodPaletteWaitPending = 0;
@@ -89414,6 +89416,11 @@ static int m11_process_v1_mouth_click(M11_GameViewState* state) {
                     ++state->v1FoodPresentationSerial;
             }
         }
+        /* PANEL.C F0349:1941-1945 requests C08 after the mouth
+         * animation. Without a usable source clock (or if animation setup
+         * failed), there is no completion callback to make that request. */
+        if (consumed_food && !food_animation_started)
+            (void)csb_v1_runtime_request_food_swallow_pc34(&profile->runtime);
         /* F0349 retains G0424's current panel for drinks and food.
          * The CSB mirror already publishes G4055 and its refreshed icon;
          * the generic hand setter also clears the food panel. */

@@ -21639,3 +21639,12 @@ probe, which replayed the six accepted commands. All 274,176 viewport
 pixels matched, with no nonuniform scaled blocks. The blocked attempts
 were compared at the unchanged native pose. Rejected-command behavior
 and timing remain unverified.
+
+## CSB F0349 food swallow without a mouth clock
+
+PANEL.C F0349:1928-1949 requests C08 after the food mouth animation.
+The CSB host now requests it immediately if the source-clock animation
+cannot start. The normal animated path still requests it on completion.
+The original saved-dungeon handoff test exercises both paths with a
+controlled original food Thing. This checks request count and timing,
+not playback on a physical audio device.
