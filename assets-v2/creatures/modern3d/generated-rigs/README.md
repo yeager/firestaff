@@ -17,10 +17,12 @@ The files contain the native geometry, linear material-slot colors,
 skin, corrections and sampled animation. They contain no images,
 external resources, original game files or private GLB inputs.
 
-The verified mesh revision is `5db4c7e2b17`. The updated Materializer
-uses paired fork controls and the corresponding coil parents. The
-binding script for these exports has SHA-256
-`f0034fae4b274ce0088e89eebac6d22138448d08383318bf5cf78bb6dfab9efe`.
+The original mesh set was verified at `5db4c7e2b17`. The updated
+Materializer uses paired fork controls and the corresponding coil parents.
+The Mummy was rebuilt from the fitted multiview proportions and Bob
+linen at `0e63185effa`. Its 16 joints still control 2,738 vertices.
+The binding script for these exports has SHA-256
+`b860d1506c92fbc1dbb27e6b81a9eef0e566868fdb73aef03f6f6b49d029513f`.
 
 The output is separate
 from the game renderer and omits texture atlases, runtime lighting,
@@ -73,7 +75,7 @@ depend heavily on corrective deformation.
 | 7 | Rockpile | 38 | 29.62% | 29.62% | 35.98% | 4.81e-07 |
 | 8 | Ghost | 16 | 9.53% | 11.28% | 37.70% | 6e-07 |
 | 9 | Stone Golem | 16 | 15.46% | 15.46% | 8.48% | 3.62e-07 |
-| 10 | Mummy | 16 | 4.87% | 4.87% | 17.94% | 3.63e-07 |
+| 10 | Mummy | 16 | 5.22% | 5.22% | 14.59% | 4.78e-07 |
 | 11 | Black Flame | 31 | 54.25% | 53.93% | 52.44% | 3.63e-07 |
 | 12 | Skeleton | 17 | 9.09% | 9.09% | 10.43% | 4.82e-07 |
 | 13 | Couatl | 14 | 27.59% | 27.59% | 29.43% | 5.37e-07 |
