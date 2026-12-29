@@ -6934,15 +6934,24 @@ int dm2_v1_dungeon_stone_room_input_receipt(const DM2_V1_DungeonData *d,int leve
 int dm2_v1_dungeon_stone_room_base_cell(const DM2_V1_StoneRoomInputReceipt *in,DM2_V1_StoneRoomBaseCellReceipt *out){if(!out)return 0;
     memset(out,0,sizeof(*out));if(!in||!in->valid)return 0;out->w2=in->tile_w2;out->w0=(uint8_t)(in->tile_w2>>5);memset(out->w6,0xff,sizeof(out->w6));out->valid=1;return 1;}
 
-int dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
-    const DM2_V1_DungeonData *d, const DM2_V1_AssetLoader *loader,
-    int level, int x, int y, uint32_t tick, int direction,
+static uint16_t dm2_v1_c_light_owner_word(
+    const DM2_V1_DungeonData *d, const DM2_V1_RecordPoolSet *pools,
+    const uint8_t *p)
+{
+    if (!pools) return dm2_v1_dungeon_read_record_u16(d, p);
+    return pools->source_words_big_endian ?
+        (uint16_t)(((uint16_t)p[0] << 8) | p[1]) :
+        (uint16_t)(p[0] | ((uint16_t)p[1] << 8));
+}
+
+static int dm2_v1_c_light_stone_room_receipt(
+    const DM2_V1_DungeonData *d, const DM2_V1_RecordPoolSet *pools,
+    const DM2_V1_AssetLoader *loader, int level, int x, int y,
+    int raw, int first, uint32_t tick, int direction,
     DM2_V1_CLightStoneRoomReceipt *out)
 {
     DM2_V1_QueryOrnateAnimFrameReceipt animation;
     uint16_t graphicsset_word = 0u;
-    int raw;
-    int first;
     int graphicsset;
     unsigned raw_class;
     unsigned first_type = DM2_THING_TYPE_COUNT;
@@ -6952,8 +6961,9 @@ int dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
     if (!out) return 0;
     memset(out, 0, sizeof(*out));
     if (!d || !loader || !loader->loaded) return 0;
-    raw = dm2_v1_dungeon_get_tile_raw(d, level, x, y);
-    first = dm2_v1_dungeon_get_first_thing(d, level, x, y);
+    if (level < 0 || x < 0 || y < 0 || raw > 0xff || first < -1 ||
+        first > 0xffff || (pools && (!pools->valid ||
+        !pools->record_graph_complete || d->g1_w0_chains_disabled))) return 0;
     raw_class = raw < 0 ? DM2_THING_TYPE_COUNT : (unsigned)raw >> 5;
     if (first >= 0) first_type = ((unsigned)first >> 10) & 0x0fu;
     /* SKProject c_gui_vp.cpp::DM2_SUMMARIZE_STONE_ROOM:2497-3100:
@@ -6995,7 +7005,7 @@ int dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
         if (summary_root != DM2_THING_END_MARKER &&
             (((summary_root >> 10) & 0x0fu) <= 3u)) {
             uint16_t link = summary_root;
-            if (!dm2_v1_dungeon_record_list_traversal_allowed(d)) return 0;
+            if (!pools && !dm2_v1_dungeon_record_list_traversal_allowed(d)) return 0;
             while (link != DM2_THING_END_MARKER) {
                 const uint8_t *record;
                 uint16_t next;
@@ -7003,13 +7013,18 @@ int dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
                 int size = 0;
                 if (type >= 4) break;
                 if (type > 3 || ++length > 256u) return 0;
-                record = dm2_v1_dungeon_get_thing_record(
-                    d, link, &type, NULL, &size);
+                if (pools) {
+                    size = pools->pools[type].record_size;
+                    record = dm2_v1_record_pool_address(pools, (int16_t)link);
+                } else {
+                    record = dm2_v1_dungeon_get_thing_record(
+                        d, link, &type, NULL, &size);
+                }
                 if (!record || type > 3 || size < 2) return 0;
                 if (type == 2) {
                     uint16_t word2;
                     if (size < 4) return 0;
-                    word2 = dm2_v1_dungeon_read_record_u16(d, record + 2);
+                    word2 = dm2_v1_c_light_owner_word(d, pools, record + 2);
                     if ((word2 & 0x0006u) == 0x0002u) {
                         unsigned ext_usage = (word2 >> 8) & 0x1fu;
                         uint8_t ornament = (uint8_t)(word2 >> 3);
@@ -7062,8 +7077,8 @@ int dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
                     unsigned subtype;
                     int floor_count;
                     if (size < 6) return 0;
-                    word2 = dm2_v1_dungeon_read_record_u16(d, record + 2);
-                    word4 = dm2_v1_dungeon_read_record_u16(d, record + 4);
+                    word2 = dm2_v1_c_light_owner_word(d, pools, record + 2);
+                    word4 = dm2_v1_c_light_owner_word(d, pools, record + 4);
                     active_status = word4 & 1u;
                     ordinal = word4 >> 12;
                     if (ordinal != 0u) {
@@ -7117,7 +7132,15 @@ int dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
                 }
 next_class2_ornament:
                 {
-                    int next_link = dm2_v1_dungeon_get_next_thing(d, link);
+                    int next_link;
+                    if (pools) {
+                        int16_t pool_next;
+                        if (!dm2_v1_record_pool_next_link(pools, (int16_t)link,
+                                                         &pool_next)) return 0;
+                        next_link = (uint16_t)pool_next;
+                    } else {
+                        next_link = dm2_v1_dungeon_get_next_thing(d, link);
+                    }
                     if (next_link < 0 || next_link == (int)link) return 0;
                     next = (uint16_t)next_link;
                 }
@@ -7171,6 +7194,30 @@ next_class2_ornament:
     out->ornament_source_hash = animation.receipt_hash;
     out->valid = 1;
     return 1;
+}
+
+int dm2_v1_c_light_stone_room_pool_receipt(
+    const DM2_V1_DungeonData *d, const DM2_V1_RecordPoolSet *pools,
+    const DM2_V1_AssetLoader *loader, int level, int x, int y,
+    int raw, int first, uint32_t tick, int direction,
+    DM2_V1_CLightStoneRoomReceipt *out)
+{
+    if (!pools) {
+        if (out) memset(out, 0, sizeof(*out));
+        return 0;
+    }
+    return dm2_v1_c_light_stone_room_receipt(d, pools, loader, level, x, y,
+                                            raw, first, tick, direction, out);
+}
+
+int dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
+    const DM2_V1_DungeonData *d, const DM2_V1_AssetLoader *loader,
+    int level, int x, int y, uint32_t tick, int direction,
+    DM2_V1_CLightStoneRoomReceipt *out)
+{
+    return dm2_v1_c_light_stone_room_receipt(d, NULL, loader, level, x, y,
+        dm2_v1_dungeon_get_tile_raw(d, level, x, y),
+        dm2_v1_dungeon_get_first_thing(d, level, x, y), tick, direction, out);
 }
 
 int dm2_v1_dungeon_c_light_stone_room_receipt(
@@ -8184,16 +8231,6 @@ static int dm2_v1_c_light_floor_frame(
     return *out_hash != 0u;
 }
 
-static uint16_t dm2_v1_c_light_floor_record_word(
-    const DM2_V1_DungeonData *d, const DM2_V1_RecordPoolSet *pools,
-    const uint8_t *p)
-{
-    if (!pools) return dm2_v1_dungeon_read_record_u16(d, p);
-    return pools->source_words_big_endian ?
-        (uint16_t)(((uint16_t)p[0] << 8) | p[1]) :
-        (uint16_t)(p[0] | ((uint16_t)p[1] << 8));
-}
-
 static int dm2_v1_c_light_flags4_record_floor(
     const DM2_V1_DungeonData *d, const DM2_V1_RecordPoolSet *pools,
     const DM2_V1_AssetLoader *loader, int level, int x, int y,
@@ -8248,7 +8285,7 @@ static int dm2_v1_c_light_flags4_record_floor(
             uint16_t frame;
             unsigned ext_usage;
             if (size < 4) return 0;
-            w2 = dm2_v1_c_light_floor_record_word(d, pools, record + 2);
+            w2 = dm2_v1_c_light_owner_word(d, pools, record + 2);
             if ((w2 & 0x6u) == 0x2u) {
                 ext_usage = (unsigned)w2 >> 11;
                 /* Ext usages 6 and 7 have no summary-floor assignment.
@@ -8272,8 +8309,8 @@ static int dm2_v1_c_light_flags4_record_floor(
             uint16_t action;
             uint16_t w4;
             if (size < 6) return 0;
-            w2 = dm2_v1_c_light_floor_record_word(d, pools, record + 2);
-            w4 = dm2_v1_c_light_floor_record_word(d, pools, record + 4);
+            w2 = dm2_v1_c_light_owner_word(d, pools, record + 2);
+            w4 = dm2_v1_c_light_owner_word(d, pools, record + 4);
             if ((w4 >> 12) != 0u) {
                 uint8_t ornament;
                 uint16_t frame = 0u;

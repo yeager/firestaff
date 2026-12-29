@@ -4180,9 +4180,13 @@ static int dm2_runtime_mode7_on_node(
         node.stone_room = &room;
     } else if ((raw >> 5) == 2 || (raw >> 5) == 5) {
         branch = 32u;
-        if (!dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
-                dungeon, loader, map, x, y,
-                (uint32_t)rt->tick_count, source_facing, &room)) goto unknown;
+        if (dm2_runtime_map_candidate(rt)) {
+            if (!dm2_v1_c_light_stone_room_pool_receipt(
+                    dungeon, &rt->record_pools, loader, map, x, y, raw, first,
+                    (uint32_t)rt->tick_count, source_facing, &room)) goto unknown;
+        } else if (!dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
+                       dungeon, loader, map, x, y,
+                       (uint32_t)rt->tick_count, source_facing, &room)) goto unknown;
         node.stone_room = &room;
     } else if ((raw >> 5) == 3 || (raw >> 5) == 4) {
         branch = 36u;
@@ -33838,9 +33842,12 @@ static int dm2_runtime_light_cell(DM2_V1_RuntimeState *rt,
     if (*raw == dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y) &&
         *first == dm2_v1_dungeon_get_first_thing(dungeon, map, x, y)) return 1;
     if (simple_empty_allowed == 2 &&
-        ((*raw >> 5) == 0 || *raw == 0x30) && *first >= 0)
+        ((*raw >> 5) == 0 || *raw == 0x30 || (*raw >> 5) == 2 ||
+         ((*raw >> 5) == 5 && ((*first >> 10) & 0x0f) == 1)) && *first >= 0)
         return rt->record_pools_valid && rt->record_pools.record_graph_complete &&
             dm2_v1_record_pool_address(&rt->record_pools, (int16_t)*first) != NULL;
+    if (simple_empty_allowed == 2 && (*raw >> 5) == 2 && *first == -1)
+        return 1;
     return *first == -1 && !(*raw & 0x10) &&
            ((simple_empty_allowed == 1 && (*raw >> 5) <= 1) ||
             (simple_empty_allowed == 2 && (*raw >> 5) == 0));

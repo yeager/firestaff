@@ -1891,6 +1891,11 @@ int dm2_v1_dungeon_c_light_class1_flags4_receipt(
 int dm2_v1_c_light_class1_flags4_pool_receipt(
     const struct DM2_V1_RecordPoolSet *pools, int level, int x, int y,
     int raw, int first, DM2_V1_CLightStoneRoomReceipt *out);
+int dm2_v1_c_light_stone_room_pool_receipt(
+    const DM2_V1_DungeonData *d, const struct DM2_V1_RecordPoolSet *pools,
+    const DM2_V1_AssetLoader *loader, int level, int x, int y,
+    int raw, int first, uint32_t tick, int direction,
+    DM2_V1_CLightStoneRoomReceipt *out);
 /* c_light.cpp:202-481, class-2 no-record ceiling-ornament branch only.
  * The caller owns the running accumulators; this receipt never claims that
  * the party, creature, other tile, weather, or darkness inputs are complete. */

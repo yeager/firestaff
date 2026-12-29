@@ -5594,3 +5594,9 @@ branches and complete matched light walks remain open.
 The flags-4 class-1 summary now validates the saved record chain rather
 than the mounted chain. The media test compares both receipts and rejects
 a deliberately broken temporary link. Other class summaries remain pending.
+
+The flags-4 stone-room summary now resolves its record prefix from the
+saved pool. Across the installed FM Towns maps, the light-ops test compares
+eligible class-2 summaries and rejects a temporary self-link. The focused
+DOS resume tests also pass. Directional flags-3 and remaining record
+summaries still require saved-owner verification.
