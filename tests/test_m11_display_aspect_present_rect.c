@@ -2397,6 +2397,9 @@ int main(void) {
                0, 129, 1920, 822);
     check_rect(1920, 1080, M11_SCALE_FIT, 0, M11_DISPLAY_ASPECT_32_9,
                0, 270, 1920, 540);
+    check_rect(1920, 1080, M11_SCALE_FIT, 0, M11_DISPLAY_ASPECT_21_9,
+               0, 129, 1920, 822);
+    check_map_edges(2520, 1080, M11_SCALE_FIT, 0, M11_DISPLAY_ASPECT_21_9);
     check_map_edges(1512, 982, M11_SCALE_FIT, 0, M11_DISPLAY_ASPECT_CONTENT);
     check_map_edges(3024, 1964, M11_SCALE_FIT, 0, M11_DISPLAY_ASPECT_CONTENT);
     check_map_edges(3600, 2092, M11_SCALE_FIT, 0, M11_DISPLAY_ASPECT_CONTENT);

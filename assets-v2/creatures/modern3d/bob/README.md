@@ -437,6 +437,11 @@ at offset 2176. The renderer measures each pair from foot to knee in
 the resting pose. The exact widths of the brown and yellow bands are
 inferred.
 
+Each pale foot uses three four-point rings. The middle ring dips
+below the joint before the claw turns inward and upward to the bone
+tip in the Blender study. The bend is inferred. All six claws share
+their tibia transforms and occupy vertices 2176 through 2247.
+
 ## Animated Armour G643–G646
 
 [18-animated-armour.pipe](18-animated-armour.pipe) articulates the
@@ -495,11 +500,17 @@ supply amber VGA values (56,40,0) and (56,32,0) in full light.
 The core has cyan (4) above deep blue (14) with a white spot (15)
 in G647 and G650. Modern uses a solid orb with a shaded highlight.
 
-G648 retains the core and 112 sparks along the coil paths. G649 has
-58 opaque samples, all in the core. On verified D1 receipts, both
-renderers hide the lost strands and their floor shadow. The 320
-triangles of the G649 core fit columns 24–38 and rows 3–15. The
-indexed source still determines ownership. Derived and mismatched
+G648 retains the core and 112 sparks along the coil paths. Each
+step in the five lists moves a spark by an eighth of the local
+segment along its tangent before the lateral drift. The two endpoints
+of each path and the top bend stay anchored. The steps follow the
+[map 11 profiles](../../../../docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-materializer-projection).
+The same sparks remain on the full coils in G647 and G650.
+
+G649 has 58 opaque samples, all in the core. Both renderers hide
+the lost strands and their floor shadow. The 320 triangles of the
+G649 core fit columns 24–38 and rows 3–15. The derived profiles
+and cores use their own verified bounds at D2 and D3. Mismatched
 receipts keep the full model.
 
 ## Water Elemental G651–G652
@@ -507,6 +518,11 @@ receipts keep the full model.
 [20-water-elemental.pipe](20-water-elemental.pipe) revises the existing DM1
 study. The 112×27 pool pulls its rim inward as the central swell and twelve
 ridges rise into the 112×80 splash. The highest jet sits left of center.
+In G652 the middle of the column fills the space between the ridges.
+The five jets taper over their last three rings. The central fork
+ends below both neighbors and the outer jet bends to the right.
+The [map 10 masks](../../../../docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-water-elemental-projection)
+measure the combined outline in both reflections.
 On map 10 the two deep blues at indices 9 and 10 have blue channel
 values of 162 and 130 with no red or green. Cobalt ridges and white
 spray follow indices 14 and 15. The native renderers vary the gloss

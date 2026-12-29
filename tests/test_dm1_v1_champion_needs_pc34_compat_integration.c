@@ -411,6 +411,20 @@ static void test_movement_delay_source_word(void) {
     dm1_needs_apply_time_effects(&c, &longIdle, &b);
     ASSERT(b.stamina_delta > a.stamina_delta,
            "a true 300-tick source delay still grants the idle bonus");
+    /* Check both edition policies at each source threshold after wrap. */
+    const unsigned delays[] = {0, 80, 81, 100, 101, 250, 251, 500, 501};
+    for (unsigned policy = 0; policy < 2; ++policy) {
+        for (unsigned i = 0; i < sizeof(delays) / sizeof(delays[0]); ++i) {
+            DM1_NeedsTickContext short_ctx = {1000u, 1000u - delays[i], 0};
+            DM1_NeedsTickContext long_ctx = {66536u, 1000u - delays[i], 0};
+            dm1_needs_apply_time_effects_with_policy(&c, &short_ctx, &a,
+                (DM1_NeedsEditionPolicy)policy);
+            dm1_needs_apply_time_effects_with_policy(&c, &long_ctx, &b,
+                (DM1_NeedsEditionPolicy)policy);
+            ASSERT_EQ(b.stamina_delta, a.stamina_delta,
+                      "both edition policies use the wrapped source word");
+        }
+    }
 }
 
 static void test_scent_decay_preserves_newest_entry(void) {

@@ -3,6 +3,7 @@
 
 #include <SDL3/SDL.h>
 #include "m11_dm1_pq.h"
+#include "m11_csb_pq_threads.h"
 #include "dm1_modern_lateral_layout.h"
 
 #if SDL_VERSION_ATLEAST(3, 4, 0)
@@ -171,7 +172,7 @@ static inline int m11_pq_stage(M11_PQDisplay *pq,M11_PQImage *image,
     /* DM1's staged layers retain their original bounds. CSB's wide
      * presenter uses the explicit encoder entry point above. */
     if (w>3840 || h>2400) return 0;
-    return m11_pq_stage_encoded(pq,image,src,w,h,m11_pq_pack);
+    return m11_pq_stage_encoded(pq,image,src,w,h,m11_pq_pack_parallel);
 }
 
 static inline void m11_pq_upload(SDL_GPUCopyPass *pass,const M11_PQImage *image)

@@ -350,6 +350,10 @@ Bob 1.3.1 evaluates `assets-v2/creatures/modern3d/bob/details/08-ghost.pipe`
 at rest and on attack. Its hood, wisps, arms, eight hooked fingers and
 tapered mouth add 2,548 triangles. Each control point in `p` gives the
 rest position followed by the strike position in Bob coordinates.
+The eight hooks use a shared radius profile with wider roots on the
+two outer fingers. The middle pair on the right curves farther inward
+than its counterpart on the left. The [map 3 comparison](../parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-ghost-projection)
+covers both reflections and all three depths.
 G608 raises the hands above the hood and opens the green mouth. The
 eyes stay level on screen in the taller frame. The tail curls right.
 The runtime applies signed offsets in Bob units and recalculates

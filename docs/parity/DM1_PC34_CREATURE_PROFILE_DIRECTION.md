@@ -344,6 +344,30 @@ with their source masks. CPU and OpenGL masks agreed exactly in 16
 of 18 controlled poses. The two D1 strikes differed by one sample
 each. The strikes were exercised on the host only.
 
+## Centred Materializer projection
+
+On map 11, GROUP 0x1084 at (16,22) shows the G648 spark profile
+on a side turn. ReDMCSB DUNVIEW.C G0219:1646 and F0115:5321–5344
+select this form before the attack bitmap. The controlled PC34 test
+sets both ACTIVE directions in turn, with the attack bit set and a
+conflicting stored group direction. The two columns of each pair
+give unmirrored and mirrored mask intersection over union at 896×544.
+
+| Camera | Profile | Source samples | Previous | Revised |
+| --- | --- | ---: | ---: | ---: |
+| (15,22,E) | G648 | 323 | 27.16% / 26.71% | 31.07% / 30.99% |
+| (16,24,N) | G889 | 138 | 24.63% / 23.89% | 29.18% / 28.80% |
+| (16,25,N) | G888 | 54 | 23.98% / 25.05% | 27.71% / 28.52% |
+
+The [Bob model](../../assets-v2/creatures/modern3d/bob/README.md#materializer-g647g650)
+moves 62 of 112 sparks along the coils. Their radii and the core
+are unchanged. Projected coverage stays between 323 and 329 equivalent
+pixels at D1, 139 and 141 at D2, and 60 and 61 at D3. The two D1
+views with a one-sample CPU/OpenGL difference were the mirrored
+profile and the frontal attack. The other thirteen masks matched.
+These projections helped fit the spacing. They do not measure other
+animation phases, retail timing or a natural encounter.
+
 ## Centred Water Elemental projection
 
 Map 10 GROUP 150 at (7,28) has one Water Elemental in cell 4.
@@ -398,13 +422,15 @@ uses the three blues as base colors. Lighting changes the result.
 
 The shallower fan and lower front lip improve the intersection
 over union of the mesh and source masks at all three distances.
-The surge keeps the same vertex positions at full extension.
+The revised G652 surge broadens the middle of the water column
+and separates the five jets. The G651 fan and lip are unchanged.
+Surge scores below use the unmirrored view at 896×544.
 
-| Distance | Former pool | Revised pool | Surge |
-| --- | ---: | ---: | ---: |
-| D1 | 52% | 80% | 73% |
-| D2 | 71% | 77% | 77% |
-| D3 | 71% | 73% | 79% |
+| Distance | Former pool | Revised pool | Former surge | Revised surge |
+| --- | ---: | ---: | ---: | ---: |
+| D1 | 52% | 80% | 73.3% | 75.2% |
+| D2 | 71% | 77% | 76.5% | 78.0% |
+| D3 | 71% | 73% | 78.7% | 79.9% |
 
 CPU and OpenGL material masks agreed exactly in eleven of the twelve
 views. The reflected D3 strike differed by one sample.
@@ -500,21 +526,27 @@ stay level and the claws rise into the band above the resting Ghost.
 The [articulated shroud](../dm1/tripo-creature-import.md#ghost-id-8)
 keeps the two eye shells and gives each hand four fine hooks. G607
 occupies columns 1–60 of the 64-column frame. G608 uses the full width.
+The hooked fingers now follow separate curves on each side. The
+middle pair on the viewer's right bends inward, and the fingers
+thicken through the turn before narrowing to the tips. The two
+outer fingers meet the shoulder arcs at rest. The Tripo eyes and
+the drifting tail are unchanged.
+
 At four times the original resolution, dividing the number of mesh
-samples by 16 gives a D1 resting area of 390 pixels against 388 in the
-original. The earlier mesh covered 1,144. The strike covers 466 against
-502 in the original, down from 1,300.
+samples by 16 gives a D1 resting area of 367 pixels against 388 in the
+original. The strike covers 480 against 502. Before the finger changes
+the corresponding areas were 390 and 466.
 
 | Intersection over union | D1 | D2 | D3 |
 | --- | ---: | ---: | ---: |
-| G607 and derivatives, previous | 13% | 15% | 15% |
-| G607 and derivatives, revised | 34% | 24% | 19% |
-| G608 and derivatives, previous | 15% | 14% | 15% |
-| G608 and derivatives, revised | 32% | 27% | 22% |
+| G607 and derivatives, previous | 33.9% | 24.4% | 18.5% |
+| G607 and derivatives, revised | 44.1% | 30.8% | 23.6% |
+| G608 and derivatives, previous | 32.3% | 27.1% | 21.9% |
+| G608 and derivatives, revised | 32.9% | 28.9% | 23.6% |
 
-The fine outlines still miss individual dots, particularly at D3.
-CPU and OpenGL material masks agreed exactly in eleven of twelve
-views. One sample differed on the unreflected D1 strike.
+The table uses the unreflected views. The fine outlines still miss
+individual dots, particularly at D3. CPU and OpenGL material masks
+agreed exactly in all twelve controlled map 3 views.
 
 From the D1 entry square, ordinary host idle ticks selected G608
 at +3, reflected it at +5, changed it back at +6 and restored G607
