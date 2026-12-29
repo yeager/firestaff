@@ -147,7 +147,7 @@ typedef struct CSB_V22_GLState {
     float previous_torch_emission[CSB_V22_GL_MAX_ACTORS];
     uint32_t previous_actor_key[CSB_V22_GL_MAX_ACTORS];
     uint64_t history_signature;
-    GLuint scene_program, structure_program, temporal_program, bloom_program, bloom_resolve_program, contact_program, display_program;
+    GLuint scene_program, structure_program, temporal_program, bloom_program, bloom_resolve_program, contact_program, display_program, native_display_program;
     int shared_output, hdr_frame_valid;
     float hdr_output_headroom;
     GLuint hdr_display_color;
@@ -875,11 +875,16 @@ static const char contact_fragment_source[] =
 static const char display_fragment_source[] =
     "#version 330 core\n"
     "in vec2 uv; out vec4 result; uniform sampler2D hdr_scene;\n"
-    "uniform sampler2D motion_map,scene_depth,bloom_scene,contact_scene,focus_scene;"
-    "uniform float use_contact_map;"
-    "uniform float exposure,bloom_strength,motion_blur_strength,history_ready,contact_occlusion_strength;"
+    "uniform sampler2D motion_map,scene_depth,bloom_scene,contact_scene,focus_scene;\n"
+    "#ifdef CSB_NATIVE_DISPLAY\nconst float use_contact_map=0.0;\n"
+    "#else\nuniform float use_contact_map;\n#endif\n"
+    "uniform float exposure,bloom_strength,motion_blur_strength,contact_occlusion_strength;\n"
+    "#ifdef CSB_NATIVE_DISPLAY\nconst float history_ready=0.0;\n"
+    "#else\nuniform float history_ready;\n#endif\n"
     "uniform float hdr_headroom;"
-    "uniform float dof_strength,dof_has_focus;uniform bool dof_linear;"
+    "uniform float dof_strength,dof_has_focus;\n"
+    "#ifdef CSB_NATIVE_DISPLAY\nconst bool dof_linear=false;\n"
+    "#else\nuniform bool dof_linear;\n#endif\n"
     "uniform vec4 dof_projection_z;uniform float dof_pixels_per_unit;"
     "uniform vec2 jitter_delta_uv,jitter_uv,display_extent;\n"
 #include "csb_v22_dof_glsl.inc"
@@ -889,8 +894,14 @@ static const char display_fragment_source[] =
     /* Geometry and temporal history stay on the jittered scene grid.
      * Sample that grid at the projected location of each stable output
      * pixel. Otherwise the Halton offset moves the displayed image. */
-    "void main(){vec2 sample_uv=vec2(uv.x,1.0-uv.y)+jitter_uv;"
+    "void main(){\n"
+    "#ifdef CSB_NATIVE_DISPLAY\n"
+    "vec2 sample_uv=vec2(uv.x,1.0-uv.y);"
+    "vec3 radiance=texture(hdr_scene,sample_uv).rgb;\n"
+    "#else\n"
+    "vec2 sample_uv=vec2(uv.x,1.0-uv.y)+jitter_uv;"
     "vec3 radiance=post_spatial_resolve(hdr_scene,sample_uv,display_extent,jitter_uv);\n"
+    "#endif\n"
     "if(motion_blur_strength>0.0&&history_ready>0.5){"
     "vec4 motion=texture(motion_map,sample_uv);"
     "if(motion.w>0.999){"
@@ -1016,24 +1027,23 @@ static GLuint link_program(const char *vertex, const char *fragment)
     return program;
 }
 
-/* Compile a structural variant to eliminate actor, decal and field paths
- * from the main dungeon fragment shader. Other draws retain the general
- * program. The optional variant can fail independently on older drivers. */
-static GLuint link_structure_program(void)
+/* Insert a compile-time mode after the GLSL version directive. Optional
+ * variants fall back to their general program if compilation fails. */
+static GLuint link_defined_program(const char *vertex, const char *fragment,
+                                   const char *define)
 {
     static const char version[] = "#version 330 core\n";
-    static const char define[] = "#define CSB_STRUCTURE\n";
-    const size_t v = sizeof(version) - 1, d = sizeof(define) - 1;
-    size_t n = strlen(scene_fragment_source);
+    const size_t v = sizeof(version) - 1, d = strlen(define);
+    size_t n = strlen(fragment);
     char *source;
     GLuint program;
-    if (n < v || memcmp(scene_fragment_source, version, v)) return 0;
+    if (n < v || memcmp(fragment, version, v)) return 0;
     source = malloc(n + d + 1);
     if (!source) return 0;
     memcpy(source, version, v);
     memcpy(source + v, define, d);
-    memcpy(source + v + d, scene_fragment_source + v, n - v + 1);
-    program = link_program(scene_vertex_source, source);
+    memcpy(source + v + d, fragment + v, n - v + 1);
+    program = link_program(vertex, source);
     free(source);
     return program;
 }
@@ -1235,6 +1245,7 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     if (state->structure_program) glDeleteProgram(state->structure_program);
     if (state->temporal_program) glDeleteProgram(state->temporal_program);
     if (state->display_program) glDeleteProgram(state->display_program);
+    if (state->native_display_program) glDeleteProgram(state->native_display_program);
     if (state->bloom_program) glDeleteProgram(state->bloom_program);
     if (state->bloom_resolve_program) glDeleteProgram(state->bloom_resolve_program);
     if (state->contact_program) glDeleteProgram(state->contact_program);
@@ -1411,11 +1422,14 @@ int csb_v22_gl_renderer_create_scaled(
     state->key_actor_shadows = 1;
     state->scene_program = link_program(scene_vertex_source,
                                         scene_fragment_source);
-    state->structure_program = link_structure_program();
+    state->structure_program = link_defined_program(scene_vertex_source,
+        scene_fragment_source, "#define CSB_STRUCTURE\n");
     state->temporal_program = link_program(display_vertex_source,
                                            temporal_fragment_source);
     state->display_program = link_program(display_vertex_source,
                                           display_fragment_source);
+    state->native_display_program = link_defined_program(display_vertex_source,
+        display_fragment_source, "#define CSB_NATIVE_DISPLAY\n");
     state->bloom_program = link_program(display_vertex_source,
                                         bloom_fragment_source);
     state->bloom_resolve_program = link_program(display_vertex_source,
@@ -4237,8 +4251,14 @@ static int draw_internal(
         glActiveTexture(GL_TEXTURE3);
         glBindTexture(GL_TEXTURE_2D, state->bloom_resolve_color);
     }
-    glUseProgram(state->display_program);
-    glUniform2f(glGetUniformLocation(state->display_program, "display_extent"),
+    /* Native, non-temporal frames have zero jitter, no motion history,
+     * nearest color and direct contact shading. Compile out the other
+     * paths only for this exact configuration. */
+    GLuint display_program = !state->temporal_aa &&
+        state->width == state->scene_width && state->height == state->scene_height &&
+        state->native_display_program ? state->native_display_program : state->display_program;
+    glUseProgram(display_program);
+    glUniform2f(glGetUniformLocation(display_program, "display_extent"),
                 (float)state->width, (float)state->height);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, state->temporal_aa
@@ -4247,41 +4267,41 @@ static int draw_internal(
     glBindTexture(GL_TEXTURE_2D, state->motion_color);
     glActiveTexture(GL_TEXTURE2);
     glBindTexture(GL_TEXTURE_2D, state->hdr_depth);
-    glUniform1i(glGetUniformLocation(state->display_program, "hdr_scene"), 0);
-    glUniform1i(glGetUniformLocation(state->display_program, "motion_map"), 1);
-    glUniform1i(glGetUniformLocation(state->display_program, "scene_depth"), 2);
-    glUniform1i(glGetUniformLocation(state->display_program, "bloom_scene"), 3);
+    glUniform1i(glGetUniformLocation(display_program, "hdr_scene"), 0);
+    glUniform1i(glGetUniformLocation(display_program, "motion_map"), 1);
+    glUniform1i(glGetUniformLocation(display_program, "scene_depth"), 2);
+    glUniform1i(glGetUniformLocation(display_program, "bloom_scene"), 3);
     glActiveTexture(GL_TEXTURE4);
     glBindTexture(GL_TEXTURE_2D, state->contact_color);
-    glUniform1i(glGetUniformLocation(state->display_program, "contact_scene"), 4);
-    glUniform1f(glGetUniformLocation(state->display_program, "use_contact_map"),
+    glUniform1i(glGetUniformLocation(display_program, "contact_scene"), 4);
+    glUniform1f(glGetUniformLocation(display_program, "use_contact_map"),
         csb_v22_contact_cache_needed(state->width, state->height,
                        state->scene_width, state->scene_height) ? 1.0f : 0.0f);
-    glUniform1f(glGetUniformLocation(state->display_program,
+    glUniform1f(glGetUniformLocation(display_program,
                                     "motion_blur_strength"),
                 state->motion_blur_strength);
-    glUniform1f(glGetUniformLocation(state->display_program,
+    glUniform1f(glGetUniformLocation(display_program,
                                     "contact_occlusion_strength"),
                 state->contact_occlusion_strength);
     {
         glActiveTexture(GL_TEXTURE5);
         glBindTexture(GL_TEXTURE_2D, state->focus_color);
-        glUniform1i(glGetUniformLocation(state->display_program, "focus_scene"), 5);
-        glUniform1i(glGetUniformLocation(state->display_program, "dof_linear"),
+        glUniform1i(glGetUniformLocation(display_program, "focus_scene"), 5);
+        glUniform1i(glGetUniformLocation(display_program, "dof_linear"),
                     state->temporal_aa || state->width != state->scene_width ||
                     state->height != state->scene_height);
-        glUniform1f(glGetUniformLocation(state->display_program, "dof_strength"),
+        glUniform1f(glGetUniformLocation(display_program, "dof_strength"),
                     state->depth_of_field_strength);
-        glUniform1f(glGetUniformLocation(state->display_program, "dof_has_focus"),
+        glUniform1f(glGetUniformLocation(display_program, "dof_has_focus"),
                     focus_count ? 1.0f : 0.0f);
-        glUniform4f(glGetUniformLocation(state->display_program, "dof_projection_z"),
+        glUniform4f(glGetUniformLocation(display_program, "dof_projection_z"),
                     view_projection[10], view_projection[14],
                     view_projection[11], view_projection[15]);
-        glUniform1f(glGetUniformLocation(state->display_program, "dof_pixels_per_unit"),
+        glUniform1f(glGetUniformLocation(display_program, "dof_pixels_per_unit"),
                     0.5f * state->height * fabsf(view_projection[5]) /
                     fmaxf(fabsf(view_projection[11]), 1e-6f));
     }
-    glUniform1f(glGetUniformLocation(state->display_program,
+    glUniform1f(glGetUniformLocation(display_program,
                                     "history_ready"),
                 state->temporal_aa && state->history_valid ? 1.0f : 0.0f);
     {
@@ -4291,17 +4311,17 @@ static int draw_internal(
             state->history_valid ?
                 (jitter[1] - state->previous_jitter[1]) * 0.5f : 0.0f
         };
-        glUniform2fv(glGetUniformLocation(state->display_program,
+        glUniform2fv(glGetUniformLocation(display_program,
                                           "jitter_delta_uv"), 1, delta);
-        glUniform2f(glGetUniformLocation(state->display_program, "jitter_uv"),
+        glUniform2f(glGetUniformLocation(display_program, "jitter_uv"),
                     jitter[0] * 0.5f, jitter[1] * 0.5f);
     }
-    glUniform1f(glGetUniformLocation(state->display_program, "exposure"),
+    glUniform1f(glGetUniformLocation(display_program, "exposure"),
                 state->exposure);
-    glUniform1f(glGetUniformLocation(state->display_program,
+    glUniform1f(glGetUniformLocation(display_program,
                                     "bloom_strength"),
                 state->bloom_strength);
-    glUniform1f(glGetUniformLocation(state->display_program, "hdr_headroom"),
+    glUniform1f(glGetUniformLocation(display_program, "hdr_headroom"),
                 state->hdr_output_headroom);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     if (!(output_stride & 3))

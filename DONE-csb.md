@@ -1,3 +1,24 @@
+## CSB Modern native display shader
+
+Native-resolution frames without temporal AA now use an optional display
+variant with zero jitter, direct contact evaluation and nearest-color
+depth-of-field gathers. Scaled and temporal frames retain the general
+shader. A failed variant link falls back to the general shader.
+
+On the local accelerated radeonsi 9950X3D iGPU, the original F31E
+C22 benchmark used three alternating three-frame runs. At 4K native,
+median display time changed from 26.32 to 19.54 ms and median completion
+from 88.13 to 80.83 ms. At 7680x2160 native, display time changed from
+55.30 to 42.41 ms and completion from 193.24 to 183.98 ms. Scene costs
+varied between runs. Scaled output uses the general shader.
+
+Original F31E/J 4K moving-camera captures differed by at most one
+8-bit channel value in eight pixels per edition. Temporal and scaled
+captures matched exactly. Software depth-of-field and original wide GL
+tests passed. Other GPU drivers, startup compilation and sustained
+gameplay with presentation remain unmeasured.
+
+
 ## CSB Modern close-range Red Dragon shell
 
 The C24 body now uses a 1152 × 768 material atlas. Its shell evaluates

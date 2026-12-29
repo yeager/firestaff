@@ -5307,7 +5307,8 @@ Review natural throws and crust depth, and measure sustained frame times.
 ## CSB Modern high-resolution throughput
 
 The integrated GPU benchmark remains below 60 fps at 70% scene scale.
-The scaled contact cache reduced display time on the local Radeon.
+The scaled contact cache and native display variant reduced display time
+on the local Radeon.
 Profile remaining scene and post costs on other GPUs, then measure
 sustained gameplay with the HUD and presentation enabled.
 
