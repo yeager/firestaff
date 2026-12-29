@@ -673,16 +673,16 @@
   },
   "object-10-25-display": {
     "detail": {
-      "score": 7,
-      "evidence": "Broken facets and small edge protrusions."
+      "score": 12,
+      "evidence": "Shallow diagonal fissures break the rounded mass. Mineral mottling and a chipped rear surface appear in the three-quarter views."
     },
     "reference": {
-      "score": 8,
-      "evidence": "PC34 G575, base icon 128. Grey mass agrees but the rear view looks flat."
+      "score": 13,
+      "evidence": "PC34 G575 and icon 128. The CPU silhouette rises to the right and overlaps the normalized floor mask by 93.0%. The crown is rounder and the base less angular."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "Uniform planes lack granular rock texture."
+      "score": 6,
+      "evidence": "Roughness varies across stone and seams. The shaded front still lacks small granular chips and the grooves look soft."
     }
   },
   "object-10-26-display": {

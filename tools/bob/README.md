@@ -370,3 +370,24 @@ The optional box projection in the shared exporter chooses each face's
 widest plane for the ring pattern. It splits UV seams after calculating
 the smooth normals and omits collinear triangles from the OBJ fan.
 The mesh test checks that each remaining UV triangle has nonzero area.
+
+## PC34 G575 boulder
+
+ReDMCSB `DUNGEON.C` G0237 line 233 links junk subtype 25 to icon 128.
+The [Bob source](dm1_boulder.pipe) follows the low left shoulder and
+higher crown of G575. The depth, fissures and back are inferred. Its
+14-unit height maps to the full 1.8-unit local range. The earlier CSB
+import left a height of 0.158 in the same range.
+
+In the 448 × 272 CPU boulder test the visible material-13 bounds changed
+from 193 × 24 to 194 × 127 pixels. Cropping each mask to its bounds and
+scaling both it and the PC34 G575 alpha mask to 230 × 140 with nearest
+neighbour sampling gave 88.0% intersection over union before and 93.0%
+after. The normalized masks compare outlines only. The test scene does
+not verify live floor placement.
+
+```sh
+python3 -B tools/bob/export_dm1_boulder.py \
+    --work-dir .codex-scratch/boulder \
+    --output src/engine/dm1_modern_boulder_mesh.inc
+```

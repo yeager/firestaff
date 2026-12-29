@@ -83607,10 +83607,8 @@ add_library(firestaff_dm1_modern_creature_mesh STATIC
     src/csb_gpu/csb_v22_gl_plate_cuirass.c
     src/engine/dm1_modern_plate_greaves.c
     src/csb_gpu/csb_v22_gl_plate_greaves.c
-    src/engine/dm1_modern_boulder.c
     src/engine/dm1_modern_key.c
     src/csb_gpu/csb_v22_gl_key.c
-    src/csb_gpu/csb_v22_gl_boulder.c
     src/engine/dm1_modern_jeweled_crown.c
     src/csb_gpu/csb_v22_gl_golden_halter.c
     src/csb_gpu/csb_v22_gl_jeweled_crown.c

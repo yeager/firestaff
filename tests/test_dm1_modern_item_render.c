@@ -695,6 +695,7 @@ int main(void)
   const DM1ModernItemImport *rock=dm1_modern_item_import_checked(THING_TYPE_JUNK,25);
   unsigned coverage;
   float lo=INFINITY,hi=-INFINITY;
+  float darkest=1,brightest=0,smoothest=1,roughest=0;
   if(!rock||rock->materialCount!=1||rock->rest->indexCount<100||
      rock->materials[0].metallic!=0||rock->materials[0].roughness<0.7f)return 1;
   for(unsigned i=0;i<rock->rest->vertexCount;i++){
@@ -703,7 +704,23 @@ int main(void)
    if(v->material||!isfinite(n)||fabsf(n-1)>0.001f)return 1;
    lo=fminf(lo,v->y);hi=fmaxf(hi,v->y);
   }
-  if(fabsf(lo)>0.0001f||hi<0.05f||!render(0,&coverage)||coverage<100)return 1;
+  for(unsigned i=0;i<rock->surfaceCount;i++){
+   const DM1ModernCreatureSurface *s=rock->surfaces+i;
+   darkest=fminf(darkest,s->baseColor[0]);brightest=fmaxf(brightest,s->baseColor[0]);
+   smoothest=fminf(smoothest,s->roughness);roughest=fmaxf(roughest,s->roughness);
+  }
+  /* A raw CSB height of 0.158 collapsed G575 to a thin slice.
+   * Check both the normalized height and the visible 23:14 aspect. */
+  if(fabsf(lo)>0.0001f||fabsf(hi-1.8f)>0.0001f||brightest-darkest<0.2f||
+     roughest-smoothest<0.08f||!render(0,&coverage)||coverage<100)return 1;
+  int left=W,right=-1,top=H,bottom=-1;
+  for(int y=0;y<H;y++)for(int x=0;x<W;x++)if(material[y*W+x]==13){
+   if(x<left)left=x;
+   if(x>right)right=x;
+   if(y<top)top=y;
+   if(y>bottom)bottom=y;
+  }
+  if(right<=left||fabsf((float)(bottom-top+1)/(right-left+1)-14.0f/23.0f)>0.09f)return 1;
  }
 #endif
 #if defined(DM1_ITEM_ROBE_TEST)

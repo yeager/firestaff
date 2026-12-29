@@ -6,6 +6,7 @@
 
 typedef struct { float p[3],n[3]; unsigned char mat; } BobItemPoint;
 #include "dm1_modern_floor_rope_mesh.inc"
+#include "dm1_modern_boulder_mesh.inc"
 #include "dm1_modern_rabbit_foot_mesh.inc"
 #include "dm1_modern_magnifier_mesh.inc"
 #include "dm1_modern_corbamite_mesh.inc"
@@ -54,6 +55,40 @@ static const DM1ModernItemImport *build_item(
     if(!dm1_modern_item_import_valid(&candidate))return NULL;
     *asset=candidate;
     return asset;
+}
+
+/* DUNGEON.C G0237:233. G575 and icon 128 show a grey boulder
+ * with a dark base. Normalize the full 14-pixel rise for both views. */
+const DM1ModernItemImport *dm1_modern_boulder_import(void)
+{
+    static const DM1ModernCreatureMaterial stone[]={
+        {{0.29f,0.29f,0.29f},0.86f,0.0f,{0}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface surfaces[COUNT(boulder_vertices)];
+    static DM1ModernItemImport asset;
+    if(asset.rest)return &asset;
+    if(!build_item(boulder_vertices,COUNT(boulder_vertices),boulder_indices,
+        COUNT(boulder_indices),stone,1,0.0587025f,0.0834452f,14.0f,
+        &mesh,surfaces,&asset))return NULL;
+    for(unsigned i=0;i<mesh.vertexCount;i++){
+        DM1ModernCreatureVertex *v=mesh.vertices+i;
+        DM1ModernCreatureSurface *s=surfaces+i;
+        float x=v->x,y=boulder_vertices[i].p[1],z=v->z;
+        /* Use rest-space stone grain so coincident UV seams and
+         * mirrored copies have the same finish. */
+        float grain=sinf(1.34f*x+2.3f*z+0.87f*y)*cosf(3.13f*y-0.8f*z);
+        float vein=sinf(1.2f*x+0.67f*z-0.85f*y+0.42f*grain);
+        float seam=expf(-19.0f*vein*vein);
+        float gain=(0.24f+0.88f*fminf(1.0f,y/9.0f))*
+                   (1.0f+0.31f*grain-0.45f*seam);
+        for(int k=0;k<3;k++)s->baseColor[k]*=gain;
+        s->roughness+=0.075f*seam-0.06f*grain;
+        unsigned axis=boulder_axis[i];
+        s->u=v->u=0.5f+(axis==0?z:x)/24.0f;
+        s->v=v->v=0.5f+(axis==1?z:y-7.0f)/18.0f;
+    }
+    return &asset;
 }
 
 const DM1ModernItemImport *dm1_modern_wall_ring_import(void)
