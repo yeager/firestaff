@@ -30899,8 +30899,93 @@ done:
     return !ok;
 }
 
+/* F0267/F0139 on the original F31E MINI C01 0:(6,30) -> 3:(2,18).
+ * The C04 is moved to the approach square to control the trigger; the C01,
+ * map creature lists and original C04 are unmodified in the first case. */
+static int test_original_f0267_map_admission(const char *path)
+{
+    FILE *file = fopen(path, "rb");
+    uint8_t *bytes;
+    uint32_t hash = UINT32_C(2166136261);
+    long size;
+    int failed = 0;
+    if (!file) return 77;
+    if (fseek(file, 0, SEEK_END) || (size = ftell(file)) != 42776 ||
+        fseek(file, 0, SEEK_SET)) { fclose(file); return 1; }
+    bytes = malloc((size_t)size);
+    if (!bytes || fread(bytes, 1, (size_t)size, file) != (size_t)size) {
+        free(bytes); fclose(file); return 1;
+    }
+    fclose(file);
+    for (long i = 0; i < size; ++i) hash = (hash ^ bytes[i]) * UINT32_C(16777619);
+    if (hash != UINT32_C(0x494999c9)) { free(bytes); return 1; }
+
+    for (int allowed = 0; allowed < 2; ++allowed) {
+        CSB_V1_DungeonData d = {0};
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_F0175GroupThingReceiptPc34 group;
+        CSB_V1_F0252F0266GroupMoveTransactionReceiptPc34 receipt;
+        struct DM1_DispatchRecord_V1 move = {0};
+        struct DM1_Event_V1 event = {0};
+        int ok = 0;
+        if (csb_v1_dungeon_load_source_bytes(&d, bytes + 10092,
+                (int)size - 10092) ||
+            csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+            csb_v1_dungeon_initialize_new_game_things_pc34(&d)) {
+            csb_v1_dungeon_free(&d); failed = 1; break;
+        }
+        csb_v1_dungeon_set_current(&d);
+        csb_v1_dungeon_set_current_level(0);
+        if (!csb_v1_runtime_f0175_group_thing_receipt_pc34(&d, 0, 0, 4, &group) ||
+            d.raw_data[group.group_record_offset + 4] != 11 ||
+            test_get_le16(d.raw_data, group.group_record_offset + 2) != THING_ENDOFLIST ||
+            csb_dungeon_move_thing_between_levels_default(
+                group.group_thing, 0, 0, 4, 0, 7, 30)) {
+            csb_v1_dungeon_set_current(NULL); csb_v1_dungeon_free(&d);
+            failed = 1; break;
+        }
+        /* C12 is allowed on map 3. This control changes only the C04 type;
+         * the target, map lists and movement route remain original. */
+        if (allowed) d.raw_data[group.group_record_offset + 4] = 12;
+        csb_v1_runtime_init(&p, NULL);
+        p.dungeon_handle = &d;
+        p.current_level = 1; /* Both source and destination are off-party. */
+        p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+        p.party_x = 2; p.party_y = 2;
+        p.game_time = 100;
+        p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 6;
+        event.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+        event.map_time = DM1_MAP_TIME_MAKE(0, 110);
+        event.b_mapX = 7; event.b_mapY = 30;
+        move.eventType = DM1_EVENT_MOVE_GROUP_SILENT;
+        move.mapIndex = 0; move.mapX = 6; move.mapY = 30;
+        move.cell = group.group_thing & 255; move.effect = group.group_thing >> 8;
+        if (csb_v1_runtime_add_timeline_event(&p, &event) >= 0 &&
+            csb_v1_runtime_f0252_f0266_group_move_transaction_pc34(&p, &move, &receipt) &&
+            receipt.committed && receipt.group_destroyed_by_consequence == !allowed &&
+            (allowed ?
+                csb_v1_dungeon_get_first_thing(&d, 3, 2, 18) == group.group_thing :
+                (csb_v1_dungeon_get_first_thing(&d, 3, 2, 18) < 0 &&
+                 test_get_le16(d.raw_data, group.group_record_offset) == THING_NONE &&
+                 test_get_le16(d.raw_data, group.group_record_offset + 6) == 0 &&
+                 p.active_group_state_count == 0 && p.timeline_queue.eventCount == 0))) {
+            ok = 1;
+        }
+        p.dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(&p);
+        csb_v1_dungeon_set_current(NULL);
+        csb_v1_dungeon_free(&d);
+        if (!ok) failed = 1;
+    }
+    free(bytes);
+    if (!failed) puts("F31E F0267 final-map admission and allowed control passed.");
+    return failed;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 3 && strcmp(argv[1], "--original-f0267-map-admission") == 0)
+        return test_original_f0267_map_admission(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-mirror-wall-click") == 0)
         return test_original_mirror_following_wall_click(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-torch-charge-boundary") == 0)

@@ -24,3 +24,22 @@ coverage is deliberately bounded: it validates the parser and event mechanics,
 not complete dungeon/campaign parity. Original-media captures must still prove
 real CSB map traversal, endgame presentation, sensor sequences and save/reload
 without substituting fixture data.
+
+## F0267 off-party final-map admission
+
+ReDMCSB MOVESENS.C F0267 checks F0139 after a teleporter chain.
+A disallowed creature drops possessions through F0187/F0188 and is
+deleted through F0189. The runtime now handles a single cross-map hop
+between empty corridors, with both maps off the party, an isolated
+teleporter and a possession-free group without fixed drops. It unlinks
+the group, clears health and removes its pending group events.
+
+The original F31E MINI contains C01 map 0 (6,30) to map 3 (2,18).
+Its C04 type 11 is excluded by the destination map's creature list.
+The focused `--original-f0267-map-admission` test relocates that group
+to the approach square to control the trigger; a type 12 control is
+accepted on the same map. The original C01 and map lists are unchanged.
+This does not prove a natural route to the C01. The test fails against
+the prior runtime, which leaves the excluded group alive at the target.
+Occupied targets, carried or fixed drops, party involvement and longer
+chains remain outside this correction.
