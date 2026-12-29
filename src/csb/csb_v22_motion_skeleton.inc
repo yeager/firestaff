@@ -89,6 +89,11 @@ static void motion_skeleton(float *v,size_t n,const float origin[3],int dir,
         float *q=v+8*i, x=q[0]-origin[0], z=q[2]-origin[2];
         float pos[3]={cs[dir]*x-sn[dir]*z,q[1]-origin[1],sn[dir]*x+cs[dir]*z};
         float norm[3]={cs[dir]*q[5]-sn[dir]*q[7],q[6],sn[dir]*q[5]+cs[dir]*q[7]};
+        /* Rescale extreme bind normals before rotation so the blended
+         * length can be squared safely. Preserve zero normals. */
+        float scale=fmaxf(fabsf(norm[0]),fmaxf(fabsf(norm[1]),fabsf(norm[2])));
+        if(scale>0 && (scale<1e-4f || scale>1e4f))
+            for(int a=0;a<3;++a) norm[a]/=scale;
         float h=pos[1]/height, lat=pos[0]/width, fwd=pos[2]/width;
         float w[BONE_COUNT]={0};
         if(animal==ROOTED) {
@@ -109,10 +114,16 @@ static void motion_skeleton(float *v,size_t n,const float origin[3],int dir,
             float upper=smooth_weight(.18f,.82f,h);
             w[ROOT]=1-upper; w[BODY]=upper*.65f; w[HEAD]=upper*.35f;
         } else if(animal==SERPENT) {
-            float head=smooth_weight(-.12f,.62f,fwd);
-            float tail=1-smooth_weight(-.8f,-.2f,fwd);
-            w[HEAD]=head; w[TAIL]=tail;
-            w[BODY]=1-head-tail;
+            /* C13: ReDMCSB DUNVIEW.C G0219:1640 and F0115:5313-5331,
+             * 5356-5359 select views. Modern pitch blends the body with
+             * one end at a time, keeping complementary weights. */
+            if(fwd<-.2f) {
+                w[BODY]=smooth_weight(-.8f,-.2f,fwd);
+                w[TAIL]=1-w[BODY];
+            } else {
+                w[HEAD]=smooth_weight(-.12f,.62f,fwd);
+                w[BODY]=1-w[HEAD];
+            }
         } else {
             float side=smooth_weight(.18f,.65f,fabsf(lat));
             float limb=side*(animal==AIRBORNE ? 1.0f :

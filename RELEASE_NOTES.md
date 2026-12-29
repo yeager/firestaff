@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern keeps Couatl surface normals at unit length during motion even when the input normals are unusually small or large.
+
 - In CSB Modern, the Black Flame keeps its attack motion when it turns away from the party.
 
 - In CSB Modern, the Oitu now sways between its feet and thrusts its jaws forward during a frontal attack.

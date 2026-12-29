@@ -588,8 +588,32 @@ static void check_muncher(const float origin[3])
     }
 }
 
+static void check_couatl_blend(void)
+{
+    const float origin[3]={0};
+    /* Unit radius and height. Sample both smoothstep midpoints and
+     * the body between them, with parallel normals at different scales. */
+    const float bind[]={
+        0,1,1,0,0,0,1,0,
+        .25f,.5f,-.5f,0,0,0,1e-30f,0,
+        .25f,.5f,-.16f,0,0,0,1,0,
+        .25f,.5f,.25f,0,0,0,1e30f,0
+    };
+    float moved[4*8];
+    assert(csb_v22_creature_motion_copy(moved,bind,4,origin,13,2,1,1,4)==1);
+    /* Equal blends of two pitch rotations point halfway between them. */
+    const float pitch[]={.09f,(-.06f+.035f)*.5f,.035f,(.035f+.09f)*.5f};
+    for(int i=0;i<4;++i) {
+        const float expected[]={0,cosf(pitch[i]),sinf(pitch[i])};
+        /* Pitch preserves lateral position when weights sum to one. */
+        assert(fabsf(moved[8*i]-bind[8*i])<1e-7f);
+        assert(separation(moved+8*i+5,expected)<1e-6f);
+    }
+}
+
 int main(void)
 {
+    check_couatl_blend();
     const float origin[3]={10,2,-4};
     const float bind[24]={10,2,-4,0,0,0,1,0,
                           10,2.9f,-4,1,0,0,0,1,

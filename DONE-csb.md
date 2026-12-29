@@ -1,3 +1,14 @@
+## CSB Modern C13 deformation stability
+
+The Couatl uses complementary body and end weights. The generic rig
+rescales extreme nonzero normals before blending. The motion test checks
+lateral position and unit normal direction at both blend midpoints and
+in the body. Bob reproduced all four profile guides. The F31E and F31J
+original-media GL probes passed the view, attack and restoration checks.
+ReDMCSB DUNVIEW.C G0219:1640 and F0115:5313–5331 describe sprite
+selection. The pitch is an original Modern interpretation. Matched
+emulator comparisons remain open in TODO-csb.md.
+
 ## CSB Modern C11 attack motion through turns
 
 ReDMCSB DUNGEON.C G0243:699 gives C11 GraphicInfo 0x0225.
