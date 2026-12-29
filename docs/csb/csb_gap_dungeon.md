@@ -37,7 +37,7 @@ the group, clears health and removes its pending group events.
 The original F31E MINI contains C01 map 0 (6,30) to map 3 (2,18).
 Its C04 type 11 is excluded by the destination map's creature list.
 The focused `--original-f0267-map-admission` test relocates that group
-to the approach square to control the trigger; a type 12 control is
+to the approach square to control the trigger. A type 12 control is
 accepted on the same map. The original C01 and map lists are unchanged.
 This does not prove a natural route to the C01. The test fails against
 the prior runtime, which leaves the excluded group alive at the target.

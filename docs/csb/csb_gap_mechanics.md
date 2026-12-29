@@ -53,7 +53,7 @@ The original FM Towns F31E and F31J full DUNGEON.DAT files each contain
 six C127/C001 same-cell pairs. The focused original-media test checks two
 pairs, including distinct remote door targets, no-leader and wrong-ordinal
 rejection, one-shot disabling, and no repeated C001 effect. The test controls
-the post-F0280 leader state; it does not establish a complete live UI
+the post-F0280 leader state. It does not establish a complete live UI
 recruitment or emulator timing comparison. Other editions and arbitrary
 modified sensor chains remain outside this regression.
 
@@ -135,7 +135,7 @@ or emulator timing.
 ## CSB F0266 thrown nonweapon impacts on an opening pit
 
 CHAMPION.C F0328 permits a hand object to be thrown. PROJEXPL.C
-F0216:283–302 uses RANDOM(4) and F0140 weight for non-C05 objects;
+F0216:283–302 uses RANDOM(4) and F0140 weight for non-C05 objects.
 F0217 returns the associated object through F0267 on impact.
 The CSB opening-square bridge now authenticates C06 armour, C07
 scrolls and non-bomb C08 potions alongside C10 junk before resolving
@@ -161,7 +161,7 @@ Nested, cyclic and invalid chains fail closed before random draws.
 The original MINI test uses a real nonempty C09 and checks the F0216
 attack and RNG, its return below the pit, and preservation of its Slot.
 It also rejects nested and cyclic variants of that record without
-advancing the RNG. The prior runtime fails the C09 case; the full local
+advancing the RNG. The prior runtime fails the C09 case. The full local
 accumulator passes with the fix. Natural encounters and nested
 containers remain unverified.
 

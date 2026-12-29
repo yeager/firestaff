@@ -167,7 +167,7 @@ same scene texel as the direct kernel.
 On the local accelerated radeonsi 9950X3D iGPU, the original F31E C22
 4K shared-output benchmark at 70 percent changed median completion time
 from 64.57 to 59.22 ms across three four-frame runs. Display-pass median
-fell from 29.89 to 23.82 ms; the new cache pass took 4.14 ms. At 50 percent
+fell from 29.89 to 23.82 ms. The new cache pass took 4.14 ms. At 50 percent
 completion changed from 47.90 to 44.03 ms. F31J at 80 percent changed
 from 74.41 to 71.63 ms. At 85–90 percent the results were noisy and did
 not show a consistent gain, so the new policy excludes those scales.
@@ -333,8 +333,8 @@ matching slopes, reducing pulses as small sparks cross the threshold.
 
 The F31E/J G630 bloom GL tests passed on default and software GL. The
 original mask and palette were also tested at controlled luminances
-0.9, 1.0 and 1.1. Near-knee inputs use float32 to isolate extraction;
-bright inputs retain the half-float scene test. Natural motion remains
+0.9, 1.0 and 1.1. Near-knee inputs use float32 to isolate extraction.
+Bright inputs retain the half-float scene test. Natural motion remains
 unverified. The extraction tap count is unchanged.
 
 ## CSB Modern continuous filtered aperture
@@ -22158,8 +22158,8 @@ The original MINI fixture covers both rear-cell fallbacks and a
 rear-only formation that does not enable the destination scan. The
 first fallback failed against the previous runtime. The focused MINI
 test and controlled F31E/J door, fake-wall and stair crossing tests pass
-afterward. The fixture controls formation and projectile placement;
-natural combat timing remains unverified.
+afterward. The fixture controls formation and projectile placement.
+Natural combat timing remains unverified.
 
 ## CSB F0266 impacts when a pit opens under the party
 
@@ -22170,7 +22170,7 @@ are identical, using the exact champion cell without an adjacent pass.
 
 The original MINI fixture opens a controlled pit beneath the party with
 an owned C14. Before the fix the matching projectile remained active.
-Afterward it is retired and its C05 lands below the pit; a projectile
+Afterward it is retired and its C05 lands below the pit. A projectile
 in a different cell remains active. Existing controlled F31E/J crossing
 tests also pass. Natural encounters and other unsupported projectile
 chains remain unverified.
@@ -22194,7 +22194,7 @@ the group, and stops its move if the impact kills the group.
 
 The original MINI fixture relocates a real Skeleton and weapon onto
 a controlled opening pit. The matching C14 is retired and requests
-C30; a C14 in an unoccupied cell survives. The matching case failed
+C30. A C14 in an unoccupied cell survives. The matching case failed
 before the change. Existing MINI and F31E/J crossing checks pass.
 Multiple, magical, unowned and natural encounters remain unverified.
 
@@ -22215,7 +22215,7 @@ remain unverified.
 ## CSB F0249 fire and lightning group impacts
 
 The opening-square C04 bridge now admits one owned fireball or
-lightning C14. F0266 calls F0217 before moving the group; F0217
+lightning C14. F0266 calls F0217 before moving the group. F0217
 applies the direct hit and creates the F0213 explosion at the
 projectile square. The source-aware path checks the C14/C15/C25
 receipt and initial burst before completing the impact.
@@ -22250,7 +22250,7 @@ per-impact path can resolve this bounded pair without interleaved bursts.
 
 The original MINI Skeleton fixture checks both orders, two C15/C25
 receipts, centered cloud and one direct-hit reaction. The old guard
-left both projectiles active; the focused test passes after the change.
+left both projectiles active. The focused test passes after the change.
 Placements are controlled. Other mixed spell chains and natural encounters
 remain unverified.
 
@@ -22263,7 +22263,7 @@ reporting the obstruction and requesting F0209's C31 reaction.
 
 The F31E/J dungeon fixtures place a real group on a source door or
 fake-wall square and set its passable state in memory. Both editions
-now report a group bump and queue C31; the old square-type-only
+now report a group bump and queue C31. The old square-type-only
 classification failed on the door. This covers controlled bumps,
 including the existing reaction eligibility gate, and does not
 establish natural encounter timing.
@@ -22407,7 +22407,7 @@ A 24-frame static Mummy readback check on software GL gave ordinary
 packet times of 212/200/142 ms before and 206/206/148 ms after.
 Identified packets gave 182/174/130 ms and 191/154/137 ms. These
 short noisy runs do not establish a performance change. Ordinary
-packets add a relative Y calculation per vertex; no shader pass was
+packets add a relative Y calculation per vertex. No shader pass was
 added. Sustained physical GPU cost remains unmeasured.
 
 ## CSB Modern continuous torch scattering samples
@@ -22466,12 +22466,13 @@ and sustained GPU cost remain unmeasured.
 ## CSB F0266 thrown nonweapon impacts on an opening pit
 
 CHAMPION.C F0328 permits a hand object to be thrown. PROJEXPL.C
-F0216:283–302 uses RANDOM(4) and F0140 weight for non-C05 objects;
+F0216:283–302 uses RANDOM(4) and F0140 weight for non-C05 objects.
 F0217 returns the associated object through F0267 on impact.
 The CSB opening-square bridge now authenticates C06 armour, C07
 scrolls and non-bomb C08 potions alongside C10 junk before resolving
 their impacts. Bombs retain their separate consumption path.
-C09 containers and other unsupported owners remain guarded.
+This initial change kept C09 containers guarded. The following
+flat-container change adds bounded C09 support.
 
 The original MINI regression relocates real records to a controlled
 opening pit, checks the F0216 attack and RNG sequence, then verifies
@@ -22492,7 +22493,7 @@ Nested, cyclic and invalid chains fail closed before random draws.
 The original MINI test uses a real nonempty C09 and checks the F0216
 attack and RNG, its return below the pit, and preservation of its Slot.
 It also rejects nested and cyclic variants of that record without
-advancing the RNG. The prior runtime fails the C09 case; the full local
+advancing the RNG. The prior runtime fails the C09 case. The full local
 accumulator passes with the fix. Natural encounters and nested
 containers remain unverified.
 
