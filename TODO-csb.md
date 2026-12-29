@@ -4404,6 +4404,12 @@ groups.
 
 ## V2.2 live Red Dragon size and occlusion verification
 
+Check the G668 tail and tongue as the mouth opens during a real
+fireball cast. The controlled pose still loses some yellow eye
+samples, the tongue looks pale under frontal light and there is no
+matched attack emulator frame. Check the raised G666 forefoot,
+the G667 rear claws and the eye just visible beyond the rear shoulder.
+
 Verify the centred Modern dragon in a natural encounter against a
 matched F31 emulator frame. Check side clearance next to a wall, the
 scale markings, attack reach and occlusion at a doorway. Review the

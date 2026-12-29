@@ -14957,6 +14957,42 @@ check direction and attack changes and restoration on hardware and Mesa.
 The geometry is an interpretation of the source views. Natural encounter
 review and matched emulator captures remain open.
 
+## CSB Modern G668 attack and four-view review
+
+The item 558 notes label the four Red Dragon graphics 0527–0530.
+F31E and F31J use G665–668 (decoded FNV-1a 3c6407f1, 3e86a077,
+f1012745 and 3de68e92). ReDMCSB DUNVIEW.C G0219:1651 sets the
+transparent index to 4 and the replacements to 0xCB. F0093:2805–2815
+and DRAWVIEW.C F0695:682–697 turn the ochre and tan base indices
+9 and 10 into dark reds on MINI map 9. The base and active palette
+views were compared separately with the four 3D views.
+
+The CSB G668 copy now raises its shoulders, tucks in the rear feet,
+slants both eyes with their sockets and tapers the lower jaw. A new
+Bob tail rises behind the right shoulder and a two-lobed tongue uses
+the three grey inks 12, 1 and 2. Both shared Bob poses passed strict
+evaluation at 28 parts, 4,038 vertices and 7,588 triangles. The two
+new closed parts keep that budget. Regenerate with
+`python3 tools/csb_models/export_dragon_attack.py`. Two runs agreed.
+
+At native pixel centres the G668 silhouette improved from 6,023/8,207
+to 6,160/7,738 including the painted shadow. Eye matches increased
+from zero to 20 of 42. The upper right region (x > 95, y < 25)
+went from zero to 111 of 111 opaque samples, plus 29 extra pixels.
+G665–667 stayed at 5,992/7,386, 7,743/10,082 and 6,032/8,112.
+Both original editions passed the focused projection checks. GCC
+and Clang passed the shared creature tests including the new tongue
+and tail face normals.
+
+Offscreen GL captures at 1344×816 used MINI group 0x106a on map 9
+at (6,19,N) in F31E and (3,18,E) in F31J. The resting aspect 0x40
+showed the eye on the left. The attack tail was on the right at
+0x80 and left at 0xC0. Before and after the attack change, at most
+14 pixels differed by one channel step per non-attack frame. These
+were controlled poses, without a natural attack or matched emulator
+comparison. The G666 snout still sits low in perspective and the
+G667 near eye was not visible in the rear capture.
+
 ## CSB Modern G665 spine and diagonal eye
 
 The matched F31E Tsugaru view at MINI map 9 (6,19,N) shows a single

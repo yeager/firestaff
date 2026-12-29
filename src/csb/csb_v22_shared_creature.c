@@ -2,6 +2,7 @@
 #include "dm1_modern_creature_mesh.h"
 #include "csb_v22_ant_man.inc"
 #include "csb_v22_couatl_profile.inc"
+#include "csb_v22_dragon_attack.inc"
 #include "csb_v22_flying_eye.inc"
 #include "csb_v22_giggler_profile.inc"
 #include "csb_v22_hellhound.inc"
@@ -1840,6 +1841,70 @@ static int dragon_pose(DM1ModernCreatureMesh *mesh, int delta, int attack)
         v->ny = (v->ny/sy - slope*v->nz)/(unit*dy);
         v->nz /= depth;
         if (delta == 2 && !attack) dragon_rest(v, i);
+        if (delta == 2 && attack) {
+            /* The G668 spine rises above the ears. Round off the shoulders
+             * and pull the rear claws behind the forelegs. */
+            if (i >= 90 && i < 342) {
+                float x = v->x/unit, h = fmaxf(0, y-44);
+                float r = sqrtf(x*x+4);
+                float rise = 0.35f-0.012f*r;
+                v->y += h*rise*unit;
+                if (h > 0) {
+                    v->ny /= 1+rise;
+                    v->nx += 0.012f*h*x/r*v->ny;
+                }
+            } else if (i >= 477 && i < 1057) {
+                float upper = fmaxf(0, y-28);
+                v->x -= 0.17f*upper*unit;
+                if (upper > 0) v->ny += 0.17f*v->nx;
+                v->y = (0.80f*y + 21)*unit;
+                v->ny /= 0.80f;
+            } else if ((i >= 1901 && i < 1943) || (i >= 1991 && i < 2097)) {
+                /* Keep the eyes, sockets and slits together. The
+                 * nostrils at 1943..1990 stay fixed on the muzzle. */
+                float d = v->x > 0 ? 1 : -1;
+                v->y += (0.21f*(d*v->x/unit-16)-5.25f)*unit;
+                v->nx -= 0.21f*d*v->ny;
+                v->x += (1.8f+2.55f*d)*unit;
+                v->z += 3.2f*depth;
+            } else if (i >= 1528 && i < 1727) {
+                v->y -= 3.8f*unit;
+            } else if (i >= 3414 && i < 3762) {
+                /* The shared model stands on its hind claws. Seat both
+                 * front feet on the floor when those claws lift. */
+                v->y = fmaxf(0, v->y - 0.091f*unit);
+            } else if (i >= 2276 && i < 2634) {
+                /* Close the two sides of the lower jaw towards its tip. */
+                float k = 0.34f+0.013f*y;
+                v->x *= k;
+                v->nx /= k;
+                v->ny -= 0.013f*v->x/(unit*k)*v->nx;
+            }
+        }
+    }
+    if (delta == 2 && attack) {
+        /* DUNVIEW.C G0219:1651, F0115:5321-5358. G668 has a cleft
+         * tongue tapering to the lower teeth. Replace only dark_tongue
+         * in the CSB attack copy, preserving the jaw and tooth ranges. */
+        if (mesh->indexCount != 22764) return 0;
+        for (unsigned i = 0; i < 90; ++i) {
+            DM1ModernCreatureVertex *v = mesh->vertices + i;
+            v->x = (dragon_tongue[i][0]+150)*(unit/100);
+            v->y = (2400 + 0.965f*(dragon_tongue[i][1]-2400))*(unit/100);
+            v->z = dragon_tongue[i][2]*(depth/100);
+        }
+        for (unsigned i = 0; i < 528; ++i)
+            mesh->indices[i] = dragon_tongue_indices[i];
+        /* The shared tail crosses the forehead. G668 has a narrow
+         * rising point on the right, with a gap above the shoulder. */
+        for (unsigned i = 0; i < 276; ++i) {
+            DM1ModernCreatureVertex *v = mesh->vertices + 3762 + i;
+            v->x = dragon_tail[i][0]*(unit/100);
+            v->y = dragon_tail[i][1]*(unit/100);
+            v->z = (dragon_tail[i][2]-7200)*(depth/100);
+        }
+        return rebuild_part_normals(mesh, 0, 90, 0, 528) &&
+               rebuild_part_normals(mesh, 3762, 4038, 21120, 22764);
     }
     return 1;
 }
@@ -2131,6 +2196,10 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
             /* The first 90 vertices of 24-red-dragon.pipe are the
              * tongue. G668 rows 45..70 show grey inside a black mouth. */
             out[4] = index < 90 ? 0.75f : 0.25f;
+            if (attack && index < 90) {
+                out[3] = (2.5f + dragon_tongue[index][0]/2100.0f)/4;
+                out[4] = 0.52f + (dragon_tongue[index][1]-2400)/13000.0f;
+            }
         }
         if (type == 0) {
             float ny = v->ny / sqrtf(v->nx*v->nx + v->ny*v->ny + v->nz*v->nz);
@@ -3383,6 +3452,21 @@ int csb_v22_red_dragon_material(const uint8_t palette[16][3],
                 detail[dst+1] = (uint8_t)(128+127*ny/length);
                 detail[dst+2] = (uint8_t)(128+127/length);
                 detail[dst+3] = (uint8_t)(255*(0.40f+0.035f*ridge)+0.5f);
+            } else if (band == 2 && sy >= 194 && sy <= 282) {
+                /* G668 rows 44..68 use 12 in the cleft and 1,2 on
+                 * the twin grey lobes. Their highlights meet at the tip. */
+                float offset = fabsf(sx/143-0.5f)*21;
+                float high = fminf(1, fmaxf(0, (sy/383-0.52f)*4.8f));
+                float crest = offset - 5.4f*high;
+                float light = fmaxf(0, 1-0.19f*crest*crest);
+                float groove = fminf(1, offset*0.55f + 1-high*1.3f);
+                groove = fmaxf(0, groove);
+                for (int c = 0; c < 3; ++c) {
+                    float lobe = palette[1][c]*(1-light)+palette[2][c]*light;
+                    float grey = groove*lobe+(1-groove)*palette[12][c];
+                    rgba[dst+c] = (uint8_t)(grey*(255.0f/63.0f)+0.5f);
+                }
+                detail[dst+3] = 174;
             } else if (band == 3) {
                 /* A yellow iris with a dark rim, as in G665. Evaluate
                  * the radial fibers at atlas resolution instead of

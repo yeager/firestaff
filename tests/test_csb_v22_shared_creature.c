@@ -887,6 +887,17 @@ int main(void)
                     assert(csb_v22_shared_creature_build(24, delta, attack,
                         vertices, capacity, &count));
                     assert(count == 22764);
+                    if (delta == 2 && attack) {
+                        /* The G668 tongue and tail are closed Bob parts.
+                         * The mouth must use its grey strip above the
+                         * dark throat and below the rest pose sample. */
+                        for (int j = 0; j < 528; j += 3) {
+                            check_face_normal(vertices + j*8);
+                            assert(vertices[j*8+4] > 0.51f && vertices[j*8+4] < 0.74f);
+                        }
+                        for (int j = 21120; j < count; j += 3)
+                            check_face_normal(vertices + j*8);
+                    }
                     if (delta != 2) {
                         assert(csb_v22_shared_creature_build(24, side ? 3 : 0, 0,
                             reference, capacity, &reference_count));

@@ -1820,7 +1820,7 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
         const int width = widths[pose], height = pose == 2 ? 93 : 94;
         const float dx = 0.98f/(pose == 1 ? 144 : 120), dy = 0.98f/120;
         int hits = 0, combined = 0, lower = 0, eye = 0, teeth = 0;
-        int nostril = 0, excess = 0, ridge = 0;
+        int nostril = 0, excess = 0, ridge = 0, tail = 0, spill = 0;
         if (!vertices || !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
                 665+pose, indexed, sizeof(indexed), &receipt) ||
             receipt.width != width || receipt.height != height ||
@@ -1832,7 +1832,7 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
             int ink = indexed[y*width+x], source = ink != 4, column = -1;
             /* G665 has one yellow eye. Restrict the tooth check to the
              * slanted jaw so pale claws cannot satisfy it. */
-            int iris = !pose && ink == 11;
+            int iris = (!pose || pose == 3) && ink == 11;
             int tooth = !pose && x >= 44 && x < 82 && y >= 58 && y < 79 &&
                         (ink == 1 || ink == 12 || ink == 13 || ink == 15);
             /* G665 has eight black snout samples. Check the surrounding
@@ -1840,6 +1840,10 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
             int muzzle = !pose && x >= 58 && x < 77 && y >= 53 && y < 68;
             int projected = projected_hit(vertices, count, sx, sy,
                                           iris || tooth || muzzle ? &column : NULL);
+            if (pose == 3 && x > 95 && y < 25) {
+                tail += source && projected;
+                spill += !source && projected;
+            }
             nostril += muzzle && column == 2 && ink == 0;
             excess += muzzle && column == 2 && ink != 0;
             eye += iris && column == 3;
@@ -1859,6 +1863,12 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
                    eye, teeth, nostril, excess, ridge);
             if (eye < 15 || teeth < 45 || nostril < 7 || excess > 1 ||
                 ridge < 550) goto done;
+        }
+        if (pose == 3) {
+            /* The G668 tail sweeps up on the right, clear of the brow.
+             * The two eyes occupy 42 samples between rows 26 and 31. */
+            printf("CSB G668 eye=%d tail=%d spill=%d\n", eye, tail, spill);
+            if (eye < 18 || tail < 105 || spill > 35 || 100*hits < 79*combined) goto done;
         }
         if (100*hits < minimum[pose]*combined || lower < feet[pose]) goto done;
     }
