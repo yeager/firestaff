@@ -996,6 +996,20 @@ int main(void)
                          * followed by three digits with distinct claws. */
                         for (int j = 11898; j < 12828; j += 3)
                             check_face_normal(vertices + j*8);
+                        if (!attack) {
+                            /* G665. The old horn extended 30 samples to
+                             * the left. Keep the new seven folds over
+                             * the cheek and the long fangs on the gum. */
+                            for (int j = 8760; j < 9870; j += 3) {
+                                check_face_normal(vertices + j*8);
+                                for (int k = 0; k < 3; ++k)
+                                    assert(vertices[8*(j+k)] > -25*unit);
+                            }
+                            for (int j = 11898; j < 12078; ++j) {
+                                assert(vertices[8*j] > -2*unit);
+                                assert(vertices[8*j+1] > 18*unit);
+                            }
+                        }
                         for (int foot = 19248; foot < 21120; foot += 936) {
                             for (int j = 0; j < 936; j += 3) {
                                 const float *v = vertices + (foot+j)*8;

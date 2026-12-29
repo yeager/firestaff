@@ -5,14 +5,17 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 
-def evaluate(name, filename):
+def evaluate(name, filename, metadata=None):
     source = Path(__file__).with_name(filename).resolve()
     with TemporaryDirectory(dir=source.parent) as work:
         obj = Path(work) / "dragon.obj"
         result = subprocess.check_output(
             ["bob", "eval", "--strict", "--scene", "--json", "--out", obj, source],
             text=True)
-        parts = json.loads(result)["parts"]
+        scene = json.loads(result)
+        parts = scene["parts"]
+        if metadata is not None:
+            metadata.extend(map(json.loads, scene["log"]))
         if list(parts) != name.split():
             raise ValueError(f"Unexpected parts in {filename}")
         for key, part in parts.items():
@@ -69,7 +72,18 @@ def main():
     lines.append("};")
     append_mesh(lines, "foot", *evaluate("palm digit talon", "dragon_foot.pipe"), [20, 32, 18])
     append_mesh(lines, "neck", *evaluate("neck", "dragon_neck.pipe"), [153])
-    append_mesh(lines, "enamel", *evaluate("fang middle short", "dragon_fang.pipe"), [17, 15, 14])
+    metadata = []
+    enamel = evaluate("fang middle short", "dragon_fang.pipe", metadata)
+    append_mesh(lines, "enamel", *enamel, [17, 15, 14])
+    gum, = metadata
+    if len(gum) != 12 or any(len(row) != 6 or min(row[3:5]) <= 0 for row in gum):
+        raise ValueError("Invalid G665 gum line")
+    lines.append("static const float dragon_gum[12][6] = {")
+    for row in gum:
+        lines.append("    {" + ", ".join(f"{v:.2f}f" for v in row) + "},")
+    lines.append("};")
+    brow = evaluate("lid far arch lip bridge crease muzzle", "dragon_brow.pipe")
+    append_mesh(lines, "brow", *brow, [36, 36, 35, 35, 20, 19, 18])
     target = root / "src/csb/csb_v22_dragon_attack.inc"
     target.write_text("\n".join(lines + [""]))
 

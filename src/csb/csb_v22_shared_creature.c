@@ -1697,7 +1697,12 @@ static void dragon_rest(DM1ModernCreatureVertex *v, unsigned i)
             }
         } else if ((i >= 2024 && i < 2057) || (i >= 2077 && i < 2097)) {
             /* Keep the far eye behind the snout in perspective too. */
-            v->x -= 3*unit;
+            v->x -= 7*unit;
+        }
+        /* Seat the sockets under the new orbital folds. */
+        if (i >= 1901 && i < 1943) {
+            v->z -= (i < 1922 ? 3.0f : 8.0f)*depth;
+            if (i >= 1922) v->x -= 4*unit;
         }
         /* The two dark_socket nostril pairs sit on opposite slopes of
          * the turned snout. G665 has eight dark samples at x=69..71,
@@ -1727,13 +1732,17 @@ static void dragon_rest(DM1ModernCreatureVertex *v, unsigned i)
          * together. Lift the skull behind the brow without shifting
          * the slanted eye or the nostril samples on the muzzle. */
         if (i < 90 || i >= 2276) {
-            v->y -= 0.15f*unit + 0.14f*v->x;
-            v->nx += 0.14f*v->ny;
+            if (i >= 2562) {
+                v->z -= 2*depth;
+                v->x += 2.2f*unit;
+            }
+            v->y += 1.1f*unit - 0.10f*v->x;
+            v->nx += 0.10f*v->ny;
         } else if (i >= 1210 && i < 1528 && v->y > 47*unit) {
             float h = v->y - 47*unit;
-            v->x += 0.73f*h;
-            v->y += 0.35f*h;
-            v->ny = (v->ny - 0.73f*v->nx)/1.35f;
+            v->x += 0.57f*h;
+            v->y += 0.55f*h;
+            v->ny = (v->ny - 0.57f*v->nx)/1.55f;
         }
     } else if (i < 342) {
         /* G665 peaks on the spine near x=63 at row six. Slope
@@ -1856,8 +1865,8 @@ static int dragon_forefeet(DM1ModernCreatureMesh *mesh, int attack)
 }
 
 /* Replace the twelve irregular upper teeth in the local pose copy.
- * Derive a root and length from each shared tooth before turning the
- * muzzle. The three casts keep the original per-tooth triangle counts. */
+ * The turned G665 gum follows the slant of the muzzle. In G668,
+ * fit the same shapes to the roots of the raised attack jaw. */
 static int dragon_fangs(DM1ModernCreatureMesh *mesh, int attack)
 {
     const float unit = 0.98f/120;
@@ -1868,22 +1877,32 @@ static int dragon_fangs(DM1ModernCreatureMesh *mesh, int attack)
         unsigned point = tooth < 2 ? 0 : tooth < 7 ? 17 : 32;
         unsigned first = tooth < 2 ? 0 : tooth < 7 ? 90 : 168;
         DM1ModernCreatureVertex *v = mesh->vertices + base;
-        float top = -INFINITY, bottom = INFINITY, x = 0, z = 0;
-        for (unsigned j = 0; j < n; ++j) {
-            top = fmaxf(top, v[j].y);
-            bottom = fminf(bottom, v[j].y);
-            x += v[j].x;
-            z += v[j].z;
-        }
-        float length = (top-bottom)*(attack ? 1.22f : 1.07f);
-        float radius = unit*(tooth < 2 ? 1.45f : tooth < 7 ? 1.40f : 1.25f);
-        for (unsigned j = 0; j < n; ++j) {
-            const int16_t *p = dragon_enamel[point+j];
-            v[j].x = x/n + radius*p[0]/100;
-            v[j].y = top + length*p[1]/100;
-            v[j].z = z/n + radius*(p[2]+26)/100;
-            nearest = fmaxf(nearest, v[j].z);
-            if (!attack) dragon_rest(v+j, base+j);
+        if (attack) {
+            float top = -INFINITY, bottom = INFINITY, x = 0, z = 0;
+            for (unsigned j = 0; j < n; ++j) {
+                top = fmaxf(top, v[j].y);
+                bottom = fminf(bottom, v[j].y);
+                x += v[j].x;
+                z += v[j].z;
+            }
+            float length = (top-bottom)*1.29f;
+            float radius = unit*(tooth < 2 ? 1.52f : tooth < 7 ? 1.44f : 1.30f);
+            for (unsigned j = 0; j < n; ++j) {
+                const int16_t *p = dragon_enamel[point+j];
+                v[j].x = x/n + radius*p[0]/100;
+                v[j].y = top + length*p[1]/100;
+                v[j].z = z/n + radius*(p[2]+26)/100;
+                nearest = fmaxf(nearest, v[j].z);
+            }
+        } else {
+            const float *g = dragon_gum[tooth];
+            for (unsigned j = 0; j < n; ++j) {
+                const int16_t *p = dragon_enamel[point+j];
+                float t = -p[1]*0.01f;
+                v[j].x = (g[0]+g[4]*p[0]*0.01f+g[5]*t*t)*unit;
+                v[j].y = (g[1]-g[3]*t)*unit;
+                v[j].z = (g[2]-72 + g[4]*p[2]*0.01f + 1.8f*t - 0.88f*(1-t))*(0.98f/144);
+            }
         }
         for (unsigned j = 0; j < 6*(n-2); ++j)
             mesh->indices[next++] = base + dragon_enamel_indices[first+j] - point;
@@ -2011,7 +2030,21 @@ static int dragon_pose(DM1ModernCreatureMesh *mesh, int delta, int attack)
         }
         for (unsigned i = 0; i < 906; ++i)
             mesh->indices[i+5958] = 1057 + dragon_neck_indices[i];
-        return rebuild_part_normals(mesh, 1057, 1210, 5958, 6864);
+        /* G665. Seat the folds around the slanted eye and the upper
+         * gum over the tooth roots. Keep each body_brow component
+         * inside the skull's existing weighted range. */
+        for (unsigned i = 0; i < 199; ++i) {
+            DM1ModernCreatureVertex *v = mesh->vertices + 1528 + i;
+            v->x = dragon_brow[i][0]*(unit/100);
+            v->y = dragon_brow[i][1]*(unit/100);
+            v->z = (dragon_brow[i][2]-7200)*(depth/100);
+            v->u = 0.64f + v->x/(185*unit);
+            v->v = 0.49f - v->y/(205*unit);
+        }
+        for (unsigned i = 0; i < 1110; ++i)
+            mesh->indices[i+8760] = 1528 + dragon_brow_indices[i];
+        return rebuild_part_normals(mesh, 1528, 1727, 8760, 9870) &&
+               rebuild_part_normals(mesh, 1057, 1210, 5958, 6864);
     }
     if (delta == 2 && attack) {
         /* DUNVIEW.C G0219:1651, F0115:5321-5358. G668 has a cleft

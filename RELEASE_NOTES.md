@@ -1,6 +1,8 @@
 # Unreleased development notes
 
 - CSB Modern adds joint-driven creature motion and tracks movement from live group positions.
+- CSB Modern fits the Red Dragon’s brow to its cheek and tapers the
+  upper teeth along the slanted jaw.
 
 - Added editable joint pivots and skin weights for the Skeleton’s
   sword, shield and stride in all four CSB Modern poses. The motion

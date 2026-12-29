@@ -7,6 +7,24 @@ restored Mummy and Red Dragon frames in controlled scenes. The authored
 Dragon and Skeleton rigs and procedural joint hierarchies preserve UVs.
 See [creature rigging](docs/csb/MODERN_CREATURE_RIGGING.md) for the source
 references, authoring files and remaining validation limits.
+## CSB Red Dragon orbital folds and gum line
+
+Reviewed the G665 muzzle in a 3840 × 2160 F31E MINI map 9 frame.
+The two long spikes beside the visible eye now taper into seven
+Bob folds along the cheek, brow, lip and bridge. The skull rises
+into the wider neck, the sockets sit deeper and the jaw closes
+toward the gum. The G665 roots and sweep are editable in
+dragon_fang.pipe. G668 fits the same tapered teeth to its open jaw.
+The changes preserve the eleven rig ranges, component counts and
+22,764 expanded corners. They leave the shared DM1 model alone.
+
+Both F31E/J projection probes passed. G665 mask overlap changed
+from 6075/7220 to 6071/7199. Eye and nostril hits stayed at 16 and
+8. Pale tooth hits fell from 61 to 58 and the right claw from 55
+to 54. G666 and G667 renders stayed byte identical and G668 retained
+6429/7807 overlap. GCC and Clang checked normals and pose bounds.
+A standalone motion API wrapper rendered opposing gait and strike
+phases. Facets on the teeth and a crease at the neck remain visible.
 
 ## CSB Modern Skeleton joint weights
 

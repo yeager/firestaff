@@ -29,8 +29,8 @@ and popping when F0115 switches between different bind geometries.
 
 ## CSB Red Dragon joint transitions
 
-Review the new Bob forefeet and neck in motion. The G665 crest still
-has a visible seam where it enters the skull. The side and rear share
+Review G665 gum attachment and the residual neck crease in live
+combat. Compare tooth highlights and the near eye across light levels. The side and rear share
 the old feet, and the G666 muzzle sits lower than in the source.
 Check all four views in natural play after the static MINI review.
 

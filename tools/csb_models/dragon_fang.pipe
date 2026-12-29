@@ -1,8 +1,19 @@
 # Three lengths of G665/G668 upper tooth. From buried root to hooked
 # tip, Y is inward toward the throat. Preserve each shared slot count.
 def enamel(n,y,z,r) = [(r*cos(a),y-r*sin(a),z) for a in linspace(0,2*pi*(n-1)/n,n)]
-fang = loft([[(0,0,0)],enamel(5,0,-0.13,0.94),enamel(5,0,-0.38,1),
-    enamel(5,0.32,-0.73,0.64),[(0,1.1,-1)]])
-middle = loft([enamel(5,0,0,0.83),enamel(5,0.03,-0.46,1),enamel(5,0.86,-1,0.05)])
-short = loft([[(0,0,0)],enamel(4,0,-0.18,0.95),enamel(4,0.01,-0.43,1),
-    enamel(4,0.28,-0.73,0.62),[(0,0.8,-1)]])
+fang = loft([[(0,0,0)],enamel(5,0,-0.16,1),enamel(5,0.03,-0.38,0.85),
+    enamel(5,0.28,-0.73,0.43),[(0,0.85,-1)]])
+middle = loft([enamel(5,0.3,0,0.95),enamel(5,-0.34,-0.43,0.96),enamel(5,0.60,-1,0.06)])
+short = loft([[(0,0,0)],enamel(4,0.15,-0.10,0.94),enamel(4,-0.18,-0.37,1),
+    enamel(4,0.24,-0.72,0.48),[(0,0.64,-1)]])
+
+# G665 gum line. Root X, height, depth, crown length, radius,
+# inward sweep. Keep the two long fangs first in the skull span.
+print([
+    (  1.1,29,139.5,8.1,1.57,-1.8), (  5,27,136.8,8.4,1.58,-1.4),
+    ( -2,31,139,6.6,1.45,-1.4), (  8,25,133.7,6.1,1.42,-0.9),
+    ( -5.3,32,138,5.5,1.42,-0.4), ( 10.7,24,130.3,6.6,1.38,-0.8),
+    ( 13.1,24,126,5.5,1.24,-0.4), ( -8,34,136.2,5.3,1.2,-0.5),
+    (-10,34,135,4.7,1,-0.7), (13,23,118,4,1,-0.5),
+    ( 12.5,22,115,4,1,-0.3), ( 10,23,114,4,1,-0.4)
+])
