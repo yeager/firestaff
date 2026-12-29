@@ -4393,7 +4393,9 @@ during a naturally triggered strike under changing torchlight.
 Compare a moving Lord Chaos with matched F31 emulator frames. Check
 the active palette, crown clearance and claw positions. Follow the
 two crown points, brown mask detail and red G662 cloak folds as he
-turns in each direction. Check the gaps between the upper G663
+turns in each direction. Review the angular bends of the G661
+bindings at the elbows and recover more of the dark red flecks
+outside the two front folds. Check the gaps between the upper G663
 cloak tips and the uneven hem as he turns away. Compare the G664
 sleeve bend, grey glove and four silver tips through a cast and its
 reflection. Neither MINI edition had a placed C23 group in the map

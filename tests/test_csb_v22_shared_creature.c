@@ -497,6 +497,23 @@ int main(void)
                         for (int j = 2640; j < 9120; j += 3)
                             check_face_normal(vertices + j*8);
                     }
+                    if (type == 23 && direction == 2 && !attack) {
+                        /* The dark red G661 bindings flare over both sleeves,
+                         * then return towards the knees. */
+                        int outer = 0, inner = 0;
+                        assert(count == 15900);
+                        for (int j = 12264; j < 13224; j += 3) {
+                            const float *v = vertices + j*8;
+                            check_face_normal(v);
+                            if ((int)(4*v[3]) + 4*(int)(3*v[4]) != 7) continue;
+                            float x = fabsf(v[0]/unit), row = 97 - v[1]/unit;
+                            if (row > 45 && row < 61 && x > 13)
+                                outer |= v[0] < 0 ? 1 : 2;
+                            if (row > 70 && row < 83 && x < 12)
+                                inner |= v[0] < 0 ? 1 : 2;
+                        }
+                        assert(inner == 3 && outer == 3);
+                    }
                     if (type == 23 && direction == 2 && attack) {
                         /* The G664 sleeve used to fold through itself at
                          * the elbow. Check the sleeve, cuff and hand. */

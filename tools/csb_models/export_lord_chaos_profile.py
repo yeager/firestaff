@@ -1,4 +1,4 @@
-"""Export the CSB G662 and G663 cloak and mask guides for the shared Bob Lord Chaos."""
+"""Export the CSB G661–G663 cloak and mask guides for the shared Bob Lord Chaos."""
 import json
 from pathlib import Path
 import subprocess
@@ -18,9 +18,9 @@ def main():
                             input=recipe, capture_output=True, check=True, text=True)
     data = json.loads(output.stdout)
     parts = data["parts"]
-    if len(parts) != 42 or not all(p["watertight"] for p in parts.values()):
+    if len(parts) != 44 or not all(p["watertight"] and p["volume"] > 0 for p in parts.values()):
         raise ValueError("Unexpected shared Bob Lord Chaos pose")
-    cloak, joints, mantle, edges = map(json.loads, data["log"])
+    cloak, joints, mantle, edges, welts = map(json.loads, data["log"])
     if (cloak[0][0] != 0 or cloak[-1][0] != 94 or
             any(a[0] >= b[0] for a, b in zip(cloak, cloak[1:]))):
         raise ValueError("Invalid cloak row order")
@@ -45,6 +45,13 @@ def main():
     lines.extend(f"    {row(key)}," for key in mantle)
     lines += ["};", "static const float chaos_rear_edges[20][4] = {"]
     lines.extend(f"    {row(key)}," for key in edges)
+    if [list(map(len, w)) for w in welts] != [[1] + [10]*8 + [1]]*2:
+        raise ValueError("Unexpected front welt topology")
+    lines += ["};", "static const int16_t chaos_welts[][3] = {"]
+    points = [tuple(round(100*d) for d in (x-27, y, z))
+              for w in welts for ring in w for x, y, z in ring]
+    for i in range(0, len(points), 4):
+        lines.append("    " + " ".join("{%d,%d,%d}," % point for point in points[i:i+4]))
     target = root / "src/csb/csb_v22_lord_chaos_profile.inc"
     target.write_text("\n".join(lines + ["};", ""]))
 

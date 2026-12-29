@@ -590,6 +590,21 @@ static void chaos_front(DM1ModernCreatureMesh *mesh, int attack)
     }
 }
 
+/* G661, DUNVIEW.C G0219:1650 and F0115:5313-5331. Fit the shared
+ * front folds in hundredths of a native pixel from the floor centre. */
+static int chaos_welt_pose(DM1ModernCreatureMesh *mesh, float centre, float width)
+{
+    if (mesh->vertexCount != 2782 || mesh->indexCount != 15900) return 0;
+    for (unsigned i = 2150; i < 2314; ++i) {
+        DM1ModernCreatureVertex *v = mesh->vertices + i;
+        const int16_t *p = chaos_welts[i-2150];
+        v->x = centre + width/5400*p[0];
+        v->y = 1.8f/9700*p[1];
+        v->z = 1.8f/9700*p[2];
+    }
+    return rebuild_part_normals(mesh, 2150, 2314, 12264, 13224);
+}
+
 /* G663, DUNVIEW.C G0219:1650 and F0115:5313-5331,5356-5359.
  * The rear silhouette is entirely black. The ten dark_mantle rings
  * bulge on alternate sides, and the two edges curl independently.
@@ -712,6 +727,21 @@ static int chaos_strike(DM1ModernCreatureMesh *mesh, float centre, float width)
 static unsigned chaos_slot(const DM1ModernCreatureVertex *v, unsigned index,
                            int delta, int attack)
 {
+    if (delta == 2 && !attack) {
+        /* G661 has a narrow red binding on the forward ridge of each
+         * fold. The mirrored loft starts each face one ring higher. */
+        if (index >= 2150 && index < 2314) {
+            unsigned k = (index-2150)%82;
+            if (!k || k == 81) return 2;
+            unsigned ring = (k-1)/10, edge = (k-1)%10;
+            if (index >= 2232 && ring) --ring;
+            if (edge == 7 && (ring == 1 || ring == 2 || ring == 4 || ring == 5 || ring == 6))
+                return ring == 6 && index < 2232 ? 3 : 7;
+            return edge == 6 ? 1 : edge == 8 ? 0 : 2;
+        }
+        if (index < 442 || (index >= 1604 && index < 1864))
+            return v->nz > 0.83f ? 0 : 2;
+    }
     /* G663 is entirely black, including the hem and every fold. */
     if (!delta) return 2;
     if (delta == 3) {
@@ -2025,6 +2055,8 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         centre = 0.5f * (left + right);
         stretch = width / (right - left);
         if ((type == 13 && !couatl_pose(mesh, centre/scale, (right-left)/scale, delta, attack)) ||
+            (type == 23 && delta == 2 && !attack &&
+             !chaos_welt_pose(mesh, centre/scale, (right-left)/scale)) ||
             (type == 23 && delta == 0 && !chaos_rear(mesh, (right-left)/scale)) ||
             (type == 23 && delta == 3 && !chaos_profile(mesh, centre/scale, (right-left)/scale)) ||
             (type == 23 && attack && !chaos_strike(mesh, centre/scale, (right-left)/scale))) {

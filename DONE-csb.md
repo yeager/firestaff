@@ -12421,6 +12421,31 @@ group `0x1027`. Both profile directions matched byte for byte between
 English and Japanese editions on each of the default and software
 drivers. A natural encounter comparison remains open.
 
+## CSB Modern Lord Chaos G661 front folds
+
+The CSB resting front now fits the two mirrored ten-point welts of
+the shared Bob model independently. The red ridges follow the sleeves
+before turning towards the knees. Black recesses separate the grey
+robe panels. The other poses and the shared source remain unchanged.
+ReDMCSB `DUNVIEW.C` G0219:1650 and F0115:5313–5331 select the front.
+Strict Bob evaluation found 42 shared parts and two fitted welts
+watertight with positive volume. Running
+`python3 tools/csb_models/export_lord_chaos_profile.py` twice gave
+identical output.
+
+On F31E and F31J G661 (54×97, FNV-1a `73764546`), unlit palette
+matches rose from 1,175 to 1,665. Exact matches for indices 9 and 10
+rose from 3 to 49 of 243, with 251 projected samples. Black matches
+rose from 663 to 1,304. Silhouette overlap stayed at 3,786/4,301 and
+all four red eye samples still matched. GCC and Clang passed the
+shared creature tests, including face normals on both folds. The
+focused original-media projection check passed for G661–G664.
+
+Offscreen GL gave identical 3840×2160 front captures in both MINI
+editions at map 0 (19,4,W) with group 0x1027 replaced by C23.
+The front ridges still bend sharply and most individual dark red
+flecks remain unmatched. This was a controlled pose.
+
 ## CSB Modern Lord Chaos G663 rear cloak
 
 In both F31 editions G663 (64×96, FNV-1a `aadef259`) has 5,031

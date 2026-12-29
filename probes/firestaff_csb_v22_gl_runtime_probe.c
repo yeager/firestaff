@@ -1333,6 +1333,13 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 (item == 663 && (mesh_colors != 0x11 || dark != intersection)) ||
                 (item == 664 && (yellow_hits != 6 || red < 35)))
                 goto done;
+            if (item == 661) {
+                /* Map 0 maps inks 9 and 10 to the two darker mantle reds. */
+                printf("CSB G661 folds=%d/%d black=%d matching=%d\n",
+                       gold, navy, dark, combined - different);
+                if (gold + navy < 45 || dark < 1250 || combined - different < 1600)
+                    goto done;
+            }
             if (item == 662) {
                 /* A single red eye, brown nose guard and the two map inks
                  * in the cloak folds are visible in the source profile. */
