@@ -8314,6 +8314,34 @@ static int treasure_pickup_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rg
     }
     printf("PC34 G%d blue=%u red=%u yellow=%u cyan=%u icon%d changed=%d\n",
            graphic,blue,red,yellow,cyan,icon,changed);
+    if(mirror){
+        /* OBJECT.C F0033, icon 134. Compare the 4x host footprint to
+         * each source colour region. The cyan grip inlay used to sit
+         * too high even though the overall silhouette matched. */
+        enum { MASK, RIM, CYAN, PANE, GRIP, REGIONS };
+        unsigned hit[REGIONS]={0},either[REGIONS]={0};
+        const unsigned minimum[REGIONS]={85,46,15,79,31};
+        const uint8_t *bg=rgba+4*(4*y*1280+4*x);
+        for(int j=0;j<64;j++)for(int i=0;i<64;i++){
+            int index=frame[(y+j/4)*320+x+i/4];
+            const uint8_t *c=bg+4*(j*1280+i);
+            /* Rows 10..12 carry the four cyan grip pixels.
+             * The other six cyan marks belong to the rim. */
+            int inlay=c[1]>c[0]+30&&c[2]>c[0]+30&&abs(c[2]-c[1])<20;
+            int native[REGIONS]={index!=12,index==14,index==4,
+                index==13||index==15,index==4&&j>=40};
+            int model[REGIONS]={memcmp(c,bg,3)!=0,c[2]>c[1]+30,
+                inlay,c[0]>120,inlay&&j>=40};
+            for(int k=0;k<REGIONS;k++){
+                hit[k]+=native[k]&&model[k];
+                either[k]+=native[k]||model[k];
+            }
+        }
+        for(int k=0;k<REGIONS;k++){
+            printf("PC34 icon 134 region %d overlap %u/%u\n",k,hit[k],either[k]);
+            if(!either[k]||100*hit[k]<minimum[k]*either[k])return 0;
+        }
+    }
     return changed>500 && (!mirror || silver>500);
 }
 

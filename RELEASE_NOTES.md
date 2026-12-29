@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- DM1 Modern brings the Mirror of Dawn frame and turquoise grip closer to its original inventory icon.
+
 - DM1 Modern corrects Boulder height and renders supported 3D items in all eight champion status-hand slots.
 
 - DM1 Modern refines Mummy, Demon and Vexirk proportions using Tripo studies and adds modeled folds and bindings to clothing and sandals.

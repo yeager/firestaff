@@ -350,6 +350,8 @@ her original necklace, dropped it on the Hall floor and picked it up.
 the blue back of G563 and silver face of icon 134. CPU and GL passed
 a controlled map 4 pickup, Hall drop, second pickup, cursor and backpack
 check with the original Thing 0x2895. The TP50 exit keeps native G563.
+The revised inventory grip increased cyan stripe overlap from 2.4% to
+35.0% and overall icon silhouette overlap from 84.3% to 86.3%.
 
 ## Modern Corbamite
 

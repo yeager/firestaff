@@ -114,6 +114,8 @@ the folded chain in those views.
 Review the original map 4 TP50 exit. At (7,19,N) some pixels behind
 G563 have no confirmed G78 owner. Preserve the native image until the
 underlying writers can be identified. Check distant views and piles.
+Icon 134 still needs its cyan rim glints and a closer fit to the four
+cyan grip pixels.
 
 ## Modern Corbamite
 

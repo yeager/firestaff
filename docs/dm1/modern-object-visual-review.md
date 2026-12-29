@@ -57,6 +57,14 @@ evidence. Each model has one reviewed floor angle. Other viewpoints,
 inventory appearances and physical response under different lighting
 remain unverified. No source artwork or captures are distributed.
 
+## Mirror of Dawn inventory revision
+
+Astra 6.3 reviewed the [updated display pose](tripo-item-import.md#mirror-of-dawn)
+against PC34 icon 134 and the original and revised inventory captures.
+The blue frame is visible in the host image. This observation supersedes
+the initial isolated preview. The new review covers one inventory view,
+with no independent lighting study. The floor score remains unchanged.
+
 ## Visual scoring limits
 
 Detail out of 20 rewards modeled seams, joins and distinct secondary
