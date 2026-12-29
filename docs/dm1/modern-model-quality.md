@@ -48,7 +48,7 @@ for each score in the assessment files.
 
 ## Assessments
 
-This report covers 27 creature meshes and 83 static object imports. 110 assessments have no pending criteria. 0 have earned 100 points.
+This report covers 27 creature meshes and 84 static object imports. 111 assessments have no pending criteria. 0 have earned 100 points.
 The [object inventory](modern-object-quality.md) lists unmodeled source
 identities and procedural scene paths outside the import catalogue.
 
@@ -107,6 +107,7 @@ identities and procedural scene paths outside the import catalogue.
 | object-06-38-display Closed helmet | object | 12 | 9 | 8 | 8 | 10 | 9 | 4 | 60 |
 | object-06-39-display Torso plate | object | 12 | 9 | 8 | 8 | 8 | 8 | 3 | 56 |
 | object-06-40-floor Leg plate | object | 12 | 9 | 8 | 8 | 13 | 12 | 5 | 67 |
+| object-06-41-display Foot plate, display | object | 12 | 9 | 8 | 8 | 10 | 10 | 5 | 62 |
 | object-06-41-floor Foot plate | object | 12 | 9 | 8 | 8 | 9 | 9 | 3 | 58 |
 | object-06-44-display Lyte cuirass | object | 12 | 9 | 8 | 8 | 8 | 9 | 3 | 57 |
 | object-06-46-display Lyte greaves, display | object | 12 | 9 | 8 | 8 | 8 | 9 | 3 | 57 |
