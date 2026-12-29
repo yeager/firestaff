@@ -14033,3 +14033,10 @@ C14 fireball keeps its native projected pixels over the relit scene.
 The controlled original-media replay checks the cast latch, draw order,
 projectile ownership and exact 4× fireball output on CPU and OpenGL.
 Other projectile poses remain subject to the existing fallback.
+
+## Mouth-action vital caps
+
+ReDMCSB PANEL.C F0349:1922-1927 caps current health and stamina
+after every successful mouth action. The live consumable helpers now
+apply the same caps for food and charged water as for potions. Rejected
+uses leave the champion unchanged. Focused tests cover all three paths.

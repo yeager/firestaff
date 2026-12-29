@@ -13,6 +13,8 @@
 
 - DM1 Modern gives the Giant Wasp six hooked claws that follow its legs through the strike.
 
+- Apply original health and stamina caps after eating food or drinking from a waterskin.
+
 - CSB Modern broadens glossy highlights from nearby flames.
 
 - CSB Modern adds diffuse floor bounce from local flames.

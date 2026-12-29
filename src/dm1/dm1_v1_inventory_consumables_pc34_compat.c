@@ -34,6 +34,16 @@ static int clamp_max_pc34(int value, int maximum)
     return value > maximum ? maximum : value;
 }
 
+/* PANEL.C F0349:1922-1927 clamps both vitals after every successful
+ * mouth action, including ordinary food and charged water. */
+static void clamp_mouth_vitals_pc34(DM1ConsumableChampionPc34* champion)
+{
+    if (champion->currentStamina > champion->maximumStamina)
+        champion->currentStamina = champion->maximumStamina;
+    if (champion->currentHealth > champion->maximumHealth)
+        champion->currentHealth = champion->maximumHealth;
+}
+
 DM1ConsumableStatisticRulesPc34
 dm1_inventory_statistic_rules_for_graphics_md5_pc34(const char* graphicsMd5)
 {
@@ -169,6 +179,7 @@ int dm1_inventory_consume_water_junk_pc34(DM1ConsumableChampionPc34* champion,
     }
     champion->water = (int16_t)clamp_max_pc34((int)champion->water + 800,
                                                DM1_CONSUMABLE_FOOD_WATER_MAX_PC34);
+    clamp_mouth_vitals_pc34(champion);
     if (outResult) {
         outResult->kind = DM1_CONSUMABLE_RESULT_WATER_JUNK;
         outResult->consumed = 1;
@@ -191,6 +202,7 @@ int dm1_inventory_consume_food_junk_pc34(DM1ConsumableChampionPc34* champion,
     }
     champion->food = (int16_t)clamp_max_pc34((int)champion->food + amount,
                                               DM1_CONSUMABLE_FOOD_WATER_MAX_PC34);
+    clamp_mouth_vitals_pc34(champion);
     if (outResult) {
         outResult->kind = DM1_CONSUMABLE_RESULT_FOOD_JUNK;
         outResult->consumed = 1;
@@ -291,12 +303,7 @@ int dm1_inventory_consume_potion_pc34(DM1ConsumableChampionPc34* champion,
         break;
     }
 
-    if (champion->currentStamina > champion->maximumStamina) {
-        champion->currentStamina = champion->maximumStamina;
-    }
-    if (champion->currentHealth > champion->maximumHealth) {
-        champion->currentHealth = champion->maximumHealth;
-    }
+    clamp_mouth_vitals_pc34(champion);
 
     if (outResult) {
         outResult->kind = DM1_CONSUMABLE_RESULT_POTION;
