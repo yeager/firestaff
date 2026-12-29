@@ -81,3 +81,10 @@ to avoid reclaiming live records. The existing original F31E/J
 (21,20) to the C01 approach. It verifies the packed rotation, conditional
 cell and optional-drop RNG order, linked drops and event retirement.
 Larger groups and carried objects on fixed-drop creatures remain guarded.
+
+The same route covers the original map-7 three- and four-screamer
+groups at (23,23) and (21,22). The focused test checks all four group
+sizes, using the original C01 and a controlled approach. The preflight
+requires two unused C10 records per creature. F0188's descending order
+and F0186's conditional random draws are preserved. Other fixed-drop
+types and carried possessions on a fixed-drop creature remain guarded.

@@ -8789,7 +8789,7 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
         /* MOVESENS.C F0267 checks F0139 after resolving the chain.
          * Bound this case to an off-party, single-hop C01 with an empty
          * corridor on both ends. F0188 may drop up to two flat carried
-         * objects or the fixed possessions of one or two screamers.
+         * objects or the fixed possessions of up to four screamers.
          * Unsupported ownership and chains remain on the guarded path. */
         if (chain_guard == 0 && !self_target && source_level == current_map_index &&
             source_level >= 0 && source_level != profile->current_level &&
@@ -15285,8 +15285,8 @@ static int csb_v1_runtime_has_free_fixed_drop_records(
 /* MOVESENS.C F0267:657-662 calls GROUP.C F0188 on the destination
  * map before returning to the source for F0189. The admitted destination
  * is an empty off-party corridor. Bound carried objects to two flat
- * records, or fixed drops to one centered screamer or two noncentered
- * screamers with an empty slot and sufficient free junk records. Other
+ * records, or fixed drops to one centered screamer or up to four
+ * noncentered screamers with an empty slot and sufficient free junk records. Other
  * chains need separate evidence. F0188 saves each next link before
  * placing the current object.
  * The destination map is not the party map, so F0064's deferred sound
@@ -15313,7 +15313,7 @@ static int csb_v1_runtime_discard_excluded_group_with_possessions(
         unsigned count_minus_one = (csb_v1_runtime_read_u16(group + 14) >> 5) & 3u;
         if (slot != THING_ENDOFLIST ||
             !((count_minus_one == 0 && group[5] == 0xFF) ||
-              (count_minus_one == 1 && group[5] != 0xFF)) ||
+              (count_minus_one >= 1 && group[5] != 0xFF)) ||
             !csb_v1_runtime_has_free_fixed_drop_records(dungeon, 10,
                 2 * (int)(count_minus_one + 1))) return 0;
     }

@@ -23165,3 +23165,19 @@ The red/orange mask overlaps 16/35 union pixels on the left and
 a black floor gap. Local geometry checks cover both signs and sides.
 F31E/J fixture checks pass. These controlled views do not establish
 movement continuity or the geometry below the visible floor.
+
+## CSB F0267 three- and four-screamer fixed drops
+
+The bounded off-party excluded-map hop now handles three and four
+noncentered screamers with an empty Slot. It requires two free C10
+records per creature before beginning the transaction. F0188 visits
+the creatures in descending order and F0186 resolves each drop.
+
+The focused original F31E/J MINI check uses the map-7 groups at
+(23,23) and (21,22), moved to the controlled C01 approach. It verifies
+packed rotation, conditional cell and optional-drop RNG order, linked
+objects and event retirement. Invalid group cells, exhausted pools and
+late insertion failure remain rejected or rolled back. The previous
+runtime fails both outcomes for each larger group in both editions.
+The full local accumulator passes. Natural group movement and other
+fixed-drop creature types remain unverified.

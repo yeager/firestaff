@@ -31804,8 +31804,11 @@ static int test_original_f0267_fixed_screamer(const char *path)
     if (hash != (size == 42776 ? UINT32_C(0x494999c9) : UINT32_C(0x284799d1))) {
         free(bytes); return 1;
     }
-    for (int iteration = 0; iteration < 10; ++iteration) {
-        int pair = iteration >= 5;
+    for (int iteration = 0; iteration < 20; ++iteration) {
+        static const int group_x[] = {24, 21, 23, 21};
+        static const int group_y[] = {21, 20, 23, 22};
+        static const uint8_t original_cells[] = {0xff, 0x06, 0x1b, 0xc6};
+        int count_minus_one = iteration / 5;
         int scenario = iteration % 5;
         CSB_V1_DungeonData d = {0};
         CSB_V1_RuntimeProfile p;
@@ -31826,14 +31829,15 @@ static int test_original_f0267_fixed_screamer(const char *path)
         csb_v1_dungeon_set_current(&d);
         csb_v1_dungeon_set_current_level(0);
         if (!csb_v1_runtime_f0175_group_thing_receipt_pc34(
-                &d, 7, pair ? 21 : 24, pair ? 20 : 21, &group) ||
+                &d, 7, group_x[count_minus_one], group_y[count_minus_one], &group) ||
             d.raw_data[group.group_record_offset + 4] != 6 ||
-            d.raw_data[group.group_record_offset + 5] != (pair ? 0x06 : 0xff) ||
-            ((test_get_le16(d.raw_data, group.group_record_offset + 14) >> 5) & 3u) != (unsigned)pair ||
+            d.raw_data[group.group_record_offset + 5] != original_cells[count_minus_one] ||
+            ((test_get_le16(d.raw_data, group.group_record_offset + 14) >> 5) & 3u) != (unsigned)count_minus_one ||
             test_get_le16(d.raw_data, group.group_record_offset + 2) != THING_ENDOFLIST ||
             csb_dungeon_move_thing_between_levels_default(
-                group.group_thing, 7, pair ? 21 : 24, pair ? 20 : 21, 7, 2, 6)) goto cleanup_fixed;
-        if (pair) {
+                group.group_thing, 7, group_x[count_minus_one], group_y[count_minus_one],
+                7, 2, 6)) goto cleanup_fixed;
+        if (count_minus_one) {
             int tele = csb_v1_dungeon_get_first_thing(&d, 7, 2, 7);
             int kind = -1;
             const uint8_t *record = tele < 0 ? NULL :
@@ -31844,18 +31848,21 @@ static int test_original_f0267_fixed_screamer(const char *path)
             /* Quarter-square creatures retain their cells on absolute
              * teleporters and rotate each packed cell on relative ones. */
             if (word & 0x1000u) rotation = 0;
-            expected_cells = 0x06;
-            for (int creature = 0; creature < 2; ++creature) {
+            expected_cells = original_cells[count_minus_one];
+            for (int creature = 0; creature <= count_minus_one; ++creature) {
                 unsigned shift = (unsigned)creature * 2u;
-                unsigned cell = (0x06u >> shift) & 3u;
+                unsigned cell = (original_cells[count_minus_one] >> shift) & 3u;
                 expected_cells = (uint8_t)((expected_cells & ~(3u << shift)) |
                     (((cell + rotation) & 3u) << shift));
             }
         }
         if (scenario == 2) {
             uint16_t flags = test_get_le16(d.raw_data, group.group_record_offset + 14);
-            test_put_le16(d.raw_data, group.group_record_offset + 14,
-                          (uint16_t)(flags + 0x20u));
+            if (count_minus_one)
+                d.raw_data[group.group_record_offset + 5] = 0xff;
+            else
+                test_put_le16(d.raw_data, group.group_record_offset + 14,
+                              (uint16_t)(flags + 0x20u));
         } else if (scenario == 3) {
             /* Fail the final insertion after the fixed drops have begun. */
             int column = 25;
@@ -31914,8 +31921,8 @@ static int test_original_f0267_fixed_screamer(const char *path)
                 cells == expected_cells;
             /* F0188 visits the highest creature index first. F0186
              * randomizes a centered cell, or one in four noncentered cells. */
-            for (int creature = pair; creature >= 0; --creature) {
-                int source_cell = pair ? (cells >> (2 * creature)) & 3 : 0xff;
+            for (int creature = count_minus_one; creature >= 0; --creature) {
+                int source_cell = count_minus_one ? (cells >> (2 * creature)) & 3 : 0xff;
                 for (int item = 0; item < 2; ++item) {
                     const uint8_t *junk;
                     int kind = -1;
@@ -31937,7 +31944,7 @@ static int test_original_f0267_fixed_screamer(const char *path)
                 }
             }
             ok = ok && next == THING_ENDOFLIST &&
-                free_before - free_after == dropped && dropped >= pair + 1 &&
+                free_before - free_after == dropped && dropped >= count_minus_one + 1 &&
                 test_get_le16(d.raw_data, group.group_record_offset) == THING_NONE &&
                 test_get_le16(d.raw_data, group.group_record_offset + 6) == 0 &&
                 p.csbwin_random_seed == expected && p.timeline_queue.eventCount == 0;
