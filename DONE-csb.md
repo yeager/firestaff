@@ -1,3 +1,13 @@
+## CSB Modern Skeleton source fit
+
+The shared Bob Skeleton stance changed the G619 blade and G621 rear
+shield projection. Refit the exposed blade to the F31 columns and the
+outer shield to the source frame, carrying normals through the local
+transforms. The original CDATA and CJDATA projections now give G619
+64 blade and 262 shield samples, and G621 64 blade and 151 shield
+samples. Both G620 profiles and G622 also pass. This verifies static
+source projections with the current shared mesh.
+
 ## CSB Modern humanoid packet skinning
 
 The Mummy and Animated Armour skin matcher now follows the actor

@@ -1151,6 +1151,9 @@ static void skeleton_guard(const DM1ModernCreatureVertex *v, float *out)
         out[0] += 0.5f*0.25f*(v->x + 0.39f + 0.5f*(v->y - 1.07f));
         out[5] /= 1.25f;
         out[6] -= 0.125f*out[5];
+        /* G619's blade approaches column zero above the guard. */
+        out[0] -= 0.006375f + 0.0614f*(out[1] - 0.54f);
+        out[6] += 0.0614f*out[5];
         float length = sqrtf(out[5]*out[5] + out[6]*out[6] + out[7]*out[7]);
         for (int k = 5; k < 8; ++k) out[k] /= length;
     }
@@ -1181,6 +1184,42 @@ static void skeleton_rear(const DM1ModernCreatureVertex *v, float *out)
         float right = c*nx - s*ny;
         ny = s*nx + c*ny;
         nx = right;
+        /* G621's exposed blade rises toward the right edge, from
+         * column 44 at the guard to 55 at the tip. Fit the shared
+         * blade's lean in the rear view without moving the skull. */
+        out[0] += 0.0066f + 0.0952f*(out[1] - 0.54f);
+        ny -= 0.0952f*nx;
+    }
+    float length = sqrtf(nx*nx + ny*ny + nz*nz);
+    out[5] = nx/length;
+    out[6] = ny/length;
+    out[7] = nz/length;
+}
+
+/* G619/G621 place the shield outside the body. The updated shared Bob
+ * stance narrows that edge. Fit the outer region continuously, leaving
+ * the central skull and spine unchanged. Transform normals by the
+ * inverse transpose of the local position map. */
+static void skeleton_shield_edge(float *out, int rear)
+{
+    const float sign = rear ? -1.0f : 1.0f;
+    const float weight = sign*out[0] - 0.15f;
+    if (weight <= 0) return;
+    const float spread = rear ? -0.0114f : 0.18f;
+    const float rise = rear ? 0.8393f : 0.5635f;
+    float nx = out[5], ny = out[6], nz = out[7];
+    float cross = rise*sign*(out[1] - 0.53f);
+    out[0] += sign*spread*weight;
+    out[1] += rise*weight*(out[1] - 0.53f);
+    ny /= 1 + rise*weight;
+    nx = (nx - cross*ny)/(1 + spread);
+    if (!rear && out[0] > 0.30f) {
+        /* G619 is 61 columns wide. Compress only the outer rim so
+         * the fitted shield stays inside the source frame. */
+        float edge = out[0] - 0.30f;
+        float divisor = 1 + 8*edge;
+        out[0] = 0.30f + edge/divisor;
+        nx *= divisor*divisor;
     }
     float length = sqrtf(nx*nx + ny*ny + nz*nz);
     out[5] = nx/length;
@@ -1260,8 +1299,10 @@ int csb_v22_shared_skeleton_build(int delta, int attack, float *vertices,
             skeleton_strike(v, out);
         } else if (delta == 2) {
             skeleton_guard(v, out);
+            skeleton_shield_edge(out, 0);
         } else if (delta == 0) {
             skeleton_rear(v, out);
+            skeleton_shield_edge(out, 1);
         } else {
             out[0] = sign*0.5f*v->z;
             out[1] = 0.5f*v->y;
