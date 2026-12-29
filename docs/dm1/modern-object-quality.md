@@ -1,9 +1,11 @@
 # DM1 Modern object quality audit
 
 The [assessments](modern-object-quality.json) cover every distinct static
-import returned by the native object catalog at `e5997337eda`, including
+import returned by the native object catalog, including
 floor-only models, display variants and the masked G272 wall ring.
-A model here is a mesh plus its material and corner data. There are **76
+Measurements include the revised G570 Screamer Slice, G569 Worm Round
+and G565 Dragon Steak. A model here is a mesh plus its material and
+corner data. There are **76
 imports using 59 rest-mesh buffers**. Shared geometry does not necessarily
 mean shared appearance. For example, the three gems have one cut and
 different pigments. The `geometry_owner` field identifies the first catalog

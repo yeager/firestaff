@@ -2022,11 +2022,11 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "3584 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "4704 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
-        "score": 7,
-        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish is uniform. Lighting response untested."
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
       },
       "motion": {
         "score": 8,
@@ -2058,7 +2058,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "3648 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "4416 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -2130,7 +2130,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "4032 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "3328 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
