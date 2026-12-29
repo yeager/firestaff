@@ -14151,3 +14151,15 @@ The Ghost and Vexirk still require corrective shapes for accurate attacks.
 Bob also revises the leather and suede boots with turned cuffs, dark
 linings and outward toes. CPU and OpenGL checks passed. Both boots still
 stand upright in the floor view, where the source tips one boot.
+
+## Modern Boulder and status hands
+
+The Bob Boulder now follows the PC34 G575 height and fractured outline.
+Normalized CPU silhouette overlap rose from 88% to 93%. Focused CPU and
+OpenGL checks passed. Live floor placement remains unverified.
+
+Modern also renders supported non-weapon inventory models in the eight
+champion status-hand slots. Original mode and unsupported or obscured
+icons retain their indexed artwork. Focused PC34 CPU and OpenGL checks
+covered both hands, opposite-hand protection and inventory and chest
+regressions. A complete current-source build remains necessary.

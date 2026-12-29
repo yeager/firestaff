@@ -8553,7 +8553,8 @@ The chest, selected flasks, food, gems, coins, scroll, waterskin, compass,
 rope, magical box and jewel amulets have source-bound models. Modern inventory
 renders supported non-weapon identities. Extend coverage to remaining PC34
 type/subtype identities and verify live overlaps with walls and creatures.
-Held-item 3D presentation and full inventory coverage remain open.
+Champion status-hand slots now support verified inventory models.
+Other held-item presentation and full inventory coverage remain open.
 
 
 ## Modern authored mesh visibility
