@@ -1,0 +1,120 @@
+/* Render an authenticated VDC/VCE capture through the Modern SDL presenter.
+ * The Python driver validates the private state before sending its device data. */
+#include "theron_v1_vdc_vce_frame.h"
+#include "theron_v1_viewport_native_frame.h"
+#include "render_sdl_m11.h"
+#include <SDL3/SDL.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int present(const Theron_V1_Viewport *vp, const uint32_t *pixels, int width, int height, int aspect)
+{
+    uint8_t palette[256][3]={{0}};
+    for (unsigned i=0;i<vp->host_palette_source_count;i++) {
+        uint32_t color=vp->palette.entries[vp->host_palette_source_indices[i]].rgba;
+        palette[i][0]=(uint8_t)(color>>16);
+        palette[i][1]=(uint8_t)(color>>8);
+        palette[i][2]=(uint8_t)color;
+    }
+    if (M11_Render_Init(width,height,M11_SCALE_FIT)!=M11_RENDER_OK) return 1;
+    M11_Render_SetModernPresentationActive(1);
+    M11_Render_SetDisplayAspectMode(aspect);
+    M11_Render_SetScaleMode(M11_SCALE_2X);
+    M11_Render_SetIntegerScaling(1);
+    M11_Render_SetPresentationFitAspect(1);
+    int ok=M11_Render_SetIndexedPaletteRgb8(palette)==M11_RENDER_OK &&
+        M11_Render_PresentIndexedToResolution(vp->fb.data,320,200,width,height)==M11_RENDER_OK;
+    if (ok && aspect==M11_DISPLAY_ASPECT_32_9 && width==3840 && height==2160) {
+        int fx=-1,fy=-1;
+        if (!M11_Render_MapWindowToFramebuffer(1920,1080,&fx,&fy) ||
+            fx!=1920 || fy!=1080 ||
+            M11_Render_MapWindowToFramebuffer(1920,100,&fx,&fy)) ok=0;
+    }
+    SDL_Surface *surface=ok?SDL_RenderReadPixels(M11_Render_GetRenderer(),NULL):NULL;
+    unsigned mismatches=0;
+    if (!surface || surface->w!=width || surface->h!=height) ok=0;
+    if (!ok) fprintf(stderr,"Modern SDL readback failed at %dx%d, surface %dx%d, SDL %s\n",
+        width,height,surface?surface->w:0,surface?surface->h:0,SDL_GetError());
+    if (ok) {
+        /* Sample the center of every original pixel to avoid edge rounding
+         * differences between SDL render drivers. */
+        int ratio=aspect==M11_DISPLAY_ASPECT_32_9 ? 32 :
+                  aspect==M11_DISPLAY_ASPECT_21_9 ? 21 : 16;
+        int contentWidth=width, contentHeight=width*9/ratio;
+        if (contentHeight>height) {
+            contentHeight=height;
+            contentWidth=height*ratio/9;
+        }
+        int left=(width-contentWidth)/2, top=(height-contentHeight)/2;
+        for (unsigned y=0;y<200;y++) for (unsigned x=0;x<320;x++) {
+            int dx=left+(int)((2u*x+1u)*(unsigned)contentWidth/640u);
+            int dy=top+(int)((2u*y+1u)*(unsigned)contentHeight/400u);
+            uint8_t r,g,b,a;
+            uint32_t expected=pixels[y*320u+x];
+            if (!SDL_ReadSurfacePixel(surface,dx,dy,&r,&g,&b,&a) ||
+                r!=(uint8_t)(expected>>16) || g!=(uint8_t)(expected>>8) ||
+                b!=(uint8_t)expected || a!=255u) ++mismatches;
+        }
+        /* Letterbox and pillarbox regions remain black. */
+        if (left>0) {
+            uint8_t r,g,b,a;
+            if (!SDL_ReadSurfacePixel(surface,left/2,height/2,&r,&g,&b,&a) || r || g || b)
+                ++mismatches;
+        }
+        if (top>0) {
+            for (int side=0;side<2;side++) {
+                uint8_t r,g,b,a;
+                int y=side ? height-top/2 : top/2;
+                if (!SDL_ReadSurfacePixel(surface,width/2,y,&r,&g,&b,&a) || r || g || b)
+                    ++mismatches;
+            }
+        }
+    }
+    printf("Modern SDL %dx%d %s, %u mismatches\n",width,height,aspect==M11_DISPLAY_ASPECT_32_9?"32:9":aspect==M11_DISPLAY_ASPECT_21_9?"21:9":"16:9",mismatches);
+    if (surface) SDL_DestroySurface(surface);
+    M11_Render_Shutdown();
+    return !ok || mismatches!=0;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc!=4) return 2;
+    int width=atoi(argv[1]), height=atoi(argv[2]);
+    int aspect=strcmp(argv[3],"32:9")==0 ? M11_DISPLAY_ASPECT_32_9 :
+        strcmp(argv[3],"21:9")==0 ? M11_DISPLAY_ASPECT_21_9 :
+        strcmp(argv[3],"16:9")==0 ? M11_DISPLAY_ASPECT_16_9 : -1;
+    if (aspect<0 || !((width==3840 && height==2160) ||
+        (width==3840 && height==1080 && aspect==M11_DISPLAY_ASPECT_32_9) ||
+        (width==3440 && height==1440 && aspect==M11_DISPLAY_ASPECT_21_9))) return 2;
+    static Theron_V1_VdcDevice vdc;
+    static TheronV1VcePalettePorts vce;
+    static uint32_t pixels[320u*200u];
+    uint8_t words[1024],registers[8];
+    const unsigned indices[]={5,7,8,9};
+    theron_v1_vdc_device_init(&vdc);
+    theron_v1_vce_palette_init(&vce);
+    if (fread(vdc.vram,1,sizeof vdc.vram,stdin)!=sizeof vdc.vram ||
+        fread(vdc.sat,1,sizeof vdc.sat,stdin)!=sizeof vdc.sat ||
+        fread(words,1,sizeof words,stdin)!=sizeof words ||
+        fread(registers,1,sizeof registers,stdin)!=sizeof registers ||
+        fgetc(stdin)!=EOF || ferror(stdin)) return 1;
+    for (unsigned i=0;i<512;i++)
+        vce.colors[i]=(uint16_t)(words[2*i]|((unsigned)words[2*i+1]<<8));
+    for (unsigned i=0;i<4;i++)
+        vdc.ports.registers[indices[i]]=(uint16_t)(registers[2*i]|
+            ((unsigned)registers[2*i+1]<<8));
+    if (!theron_v1_vdc_vce_render_frame(&vdc,&vce,vdc.ports.registers[7],
+        vdc.ports.registers[8],320,200,pixels,320,64000)) return 1;
+    Theron_V1_Viewport vp={0};
+    vp.initialized=1;
+    vp.fb.data=malloc(1);
+    if (!vp.fb.data || !theron_vp_publish_native_scanout(&vp,pixels,320,64000,320,200)) {
+        free(vp.fb.data);
+        return 1;
+    }
+    int result=present(&vp,pixels,width,height,aspect);
+    free(vp.fb.data);
+    return result;
+}
