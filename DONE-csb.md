@@ -1,3 +1,20 @@
+## CSB Modern Skeleton joint weights
+
+The C12 Bob rig has a ten-joint hierarchy with separate pivots for
+G619–622, articulated sword and shield arms, hip and knee flexion,
+and thirty weighted ranges. The grip and sword move together, as do
+the shield and strap. Rebuild with tools/csb_models/export_skeleton_rig.py.
+The exporter evaluates all four shared poses with strict Bob checks
+and validates the 82 part boundaries before emitting joint data.
+
+F31E/J bind projections remain 948/1704 front, 875/1575 both profiles,
+805/1578 rear and 1079/1724 strike. The GCC and Clang mesh tests check
+bind identity, alternating support, gear distances, UVs and normals.
+A local cycle sweep checked packed and ordinary groups. The packed
+sword shoulder retracts when its blade would cross the 0.24 boundary.
+An offline F31E MINI map 9 substitution compared bind and opposing
+phases in four views. Dispatch and viewport timing are separate.
+
 ## CSB Modern Stone Golem rear balance
 
 Compared the existing Tripo mesh with local F31E/J G609–612. The Bob

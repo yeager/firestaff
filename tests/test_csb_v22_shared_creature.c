@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "../src/csb/csb_v22_dragon_rig.inc"
+#include "../src/csb/csb_v22_skeleton_rig.inc"
 
 /* Sample the CSB cloth atlas at source rows in the 49-pixel pose. */
 static void check_tie(const uint8_t *texture, const uint8_t rgb[3],
@@ -48,6 +49,59 @@ static void check_couatl_coil(const float *vertices, int count)
     assert(count >= 3 * triangles);
     for (int i = 0; i < triangles; ++i) {
         check_face_normal(vertices + i*24);
+    }
+}
+
+static float skeleton_distance(const float *packet, int a, int b)
+{
+    float d = 0;
+    for (int j = 0; j < 3; ++j) {
+        float v = packet[8*a+j]-packet[8*b+j];
+        d += v*v;
+    }
+    return sqrtf(d);
+}
+
+static void check_skeleton_motion(float *bind, float *work, size_t capacity)
+{
+    const float origin[3] = {2, 0.25f, -3};
+    for (int dir = 0; dir < 4; ++dir) for (int state = 0; state < 3; ++state) {
+        int n, attack = dir == 2 && state == 2;
+        assert(csb_v22_shared_skeleton_build(dir, attack, bind, capacity, &n));
+        assert(n == 22428);
+        for (int i = 0; i < n; ++i)
+            for (int j = 0; j < 3; ++j) bind[8*i+j] += origin[j];
+        size_t bytes = (size_t)n*8*sizeof(float);
+        memcpy(work, bind, bytes);
+        assert(!skeleton_motion(work, n-3, origin, dir, state, 1, 0));
+        assert(skeleton_motion(work, n, origin, dir, state, 1, 0));
+        assert(!memcmp(work, bind, bytes));
+        unsigned period = state == 1 ? 16 : 32;
+        for (unsigned tick = period/4; tick < period; tick += period/2) {
+            memcpy(work, bind, bytes);
+            assert(skeleton_motion(work, n, origin, dir, state, 1, tick));
+            int moved = 0;
+            for (int i = 0; i < n; ++i) {
+                const float *v = work+8*i, *a = bind+8*i;
+                assert(v[1] >= origin[1]-1e-5f);
+                if (attack) {
+                    assert(fabsf(v[0]-origin[0]) < 0.24001f);
+                    assert(fabsf(v[2]-origin[2]) < 0.24001f);
+                }
+                assert(v[3] == a[3] && v[4] == a[4]);
+                assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 1e-4f);
+                int changed = memcmp(v, a, 3*sizeof(float)) != 0;
+                if (i >= 12726 && i < 14406)
+                    assert(changed == (state == 1 && ((i < 13566) == (tick < period/2))));
+                if (i >= 17742 && i < 18024) moved += changed;
+            }
+            assert(moved);
+            /* Grip to blade tip and shield strap to boss stay rigid. */
+            assert(fabsf(skeleton_distance(bind, 16206, 18003) -
+                         skeleton_distance(work, 16206, 18003)) < 1e-5f);
+            assert(fabsf(skeleton_distance(bind, 18600, 20400) -
+                         skeleton_distance(work, 18600, 20400)) < 1e-5f);
+        }
     }
 }
 
@@ -247,6 +301,7 @@ int main(void)
     uint8_t palette[16][3] = {{0}};
     const int types[] = {0, 1, 2, 3, 4, 6, 7, 8, 11, 13, 14, 15, 16, 17, 20, 21, 22, 23, 24, 26};
     assert(vertices && reference && texture);
+    check_skeleton_motion(vertices, reference, capacity);
     check_skeleton_profile(vertices, reference, capacity);
     check_skeleton_rear(vertices, capacity);
     check_skeleton_front(vertices, capacity, 0);

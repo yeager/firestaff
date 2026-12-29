@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Added editable joint pivots and skin weights for the Skeleton’s
+  sword, shield and stride in all four CSB Modern poses.
+
 - CSB Modern aligns the Stone Golem’s rear stance with the F31 view.
 - Added and tested Red Dragon joint weights for CSB Modern idle,
   walk and attack poses.
