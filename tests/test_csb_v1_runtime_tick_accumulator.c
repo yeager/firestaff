@@ -27476,6 +27476,86 @@ done:
     return ok ? 0 : 1;
 }
 
+/* F0300 sets PANEL for an action-hand chest or scroll even if its
+ * champion does not own G0423. F0301 sets it only for the selected owner. */
+static int test_original_f0300_panel(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    uint8_t bytes[32684];
+    unsigned checksum = 0;
+    int initialized = 0, ok = 0;
+    FILE *f = fopen(path, "rb");
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    csb_v1_runtime_init(&p, NULL);
+    initialized = 1;
+    p.dungeon_handle = &d;
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.party_state_valid = 1;
+    p.party_state.ChampionCount = 2;
+    for (int c = 0; c < 2; ++c) {
+        p.party_state.Champions[c].CurrentHealth = 100;
+        for (int k = 0; k < CSB_V1_SLOT_COUNT; ++k)
+            p.party_state.Champions[c].Slots[k] = THING_NONE;
+    }
+    for (int kind = 0; kind < 2; ++kind) {
+        int type = kind ? THING_TYPE_CONTAINER : THING_TYPE_SCROLL;
+        uint16_t item = THING_NONE;
+        for (int i = 0; i < d.thing_type_counts[type]; ++i) {
+            uint16_t t = (uint16_t)((type << 10) | i);
+            int icon = csb_v1_runtime_object_icon_index(&p, t);
+            if ((kind && icon == 144) || (!kind && icon >= 30 && icon <= 31)) {
+                item = t; break;
+            }
+        }
+        if (item == THING_NONE) goto done;
+        for (int selected = 0; selected < 3; ++selected) {
+            CSB_V1_Champion *c = &p.party_state.Champions[0];
+            p.csbwin_inventory_champion_ordinal = selected; /* none, owner, other */
+            c->Attributes = 0;
+            if (!csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+                    &p, 0, CSB_V1_SLOT_ACTION_HAND, item) ||
+                !!(c->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_PANEL) != (selected == 1))
+                goto done;
+            c->Attributes = 0;
+            if (!csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+                    &p, 0, CSB_V1_SLOT_ACTION_HAND, THING_NONE) ||
+                !(c->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_PANEL) ||
+                !!(c->Attributes & 0x4000u) != (selected == 1))
+                goto done;
+        }
+        /* F0328 has its own F0300 bridge for an action-hand throw. */
+        {
+            CSB_V1_Champion *c = &p.party_state.Champions[0];
+            int projectile = -1;
+            p.csbwin_inventory_champion_ordinal = 2;
+            if (!csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+                    &p, 0, CSB_V1_SLOT_ACTION_HAND, item)) goto done;
+            c->Attributes = 0;
+            if (!csb_v1_runtime_throw_action_hand(&p, 0, &projectile) ||
+                projectile < 0 ||
+                !(c->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_PANEL) ||
+                (c->Attributes & 0x4000u)) goto done;
+        }
+    }
+    ok = 1;
+done:
+    if (initialized) { p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); }
+    csb_v1_dungeon_free(&d);
+    printf("F0300/F0301 original action panel ownership: %s\n", ok ? "PASS" : "FAIL");
+    return !ok;
+}
+
 static int test_original_f0331_panel(const char *path)
 {
     CSB_V1_DungeonData d = {0};
@@ -31165,6 +31245,8 @@ int main(int argc, char **argv)
         return test_original_f0300_slot_redraw(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0284-compass-inventory") == 0)
         return test_original_f0284_compass_inventory(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0300-panel") == 0)
+        return test_original_f0300_panel(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0331-panel") == 0)
         return test_original_f0331_panel(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0368-candidate") == 0)

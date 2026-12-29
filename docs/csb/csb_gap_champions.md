@@ -58,3 +58,17 @@ native CSB character and runtime paths preserve that formulation. DM1 is
 different: its PC 3.4 and Amiga 2.x packages require second-operand-first,
 and that selection is handled at DM1 native handoff rather than shared with
 CSB. This is executable provenance, never a Modern-mode setting.
+
+## F0300 action-hand panel invalidation
+
+CHAMPION.C F0300 marks PANEL when removing an action-hand chest or
+scroll regardless of G0423's selected inventory champion. F0301 marks
+the corresponding addition only for the selected champion. Both mark
+VIEWPORT only for that selected champion. The native slot and F0328
+throw bridges now preserve this distinction.
+
+The focused original F31E MINI test uses authentic chest and scroll
+records with controlled inventory ownership. It checks addition,
+removal and action-hand throwing with no selection, the owner selected,
+or another champion selected where applicable. The nonselected removal
+failed before the fix. This checks redraw flags, not a live UI capture.

@@ -20805,15 +20805,16 @@ int csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
         csb_v1_runtime_object_modifiers_pc34(profile, c, slot, item, factor);
         c->Load = (uint16_t)(c->Load + factor * weight);
         c->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
-        /* CHAMPION.C F0300/F0301 mark G0423's viewport after a slot
-         * change. An action-hand chest or scroll also changes F0347's
-         * panel content. Other champions do not own that display. */
-        if (profile->csbwin_inventory_champion_ordinal == champion_index + 1) {
+        /* CHAMPION.C F0300 marks PANEL on action-hand chest/scroll
+         * removal for any champion. F0301 requires G0423's selected
+         * champion for the corresponding addition. VIEWPORT remains
+         * selected-only in both functions. */
+        if (profile->csbwin_inventory_champion_ordinal == champion_index + 1)
             c->Attributes |= 0x4000u; /* MASK0x4000_VIEWPORT */
-            if (slot == CSB_V1_SLOT_ACTION_HAND &&
-                (icon == 144 || (icon >= 30 && icon <= 31)))
-                c->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_PANEL;
-        }
+        if (slot == CSB_V1_SLOT_ACTION_HAND &&
+            (icon == 144 || (icon >= 30 && icon <= 31)) &&
+            (!pass || profile->csbwin_inventory_champion_ordinal == champion_index + 1))
+            c->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_PANEL;
         if (slot == CSB_V1_SLOT_ACTION_HAND) {
             c->Attributes |= 0x8000u;
             /* CHAMPION.C F0300/F0301 call F0388 when the changed
@@ -24033,11 +24034,12 @@ static void csb_v1_runtime_finish_throw_f0300_pc34(
      * selected-inventory redraw flags also apply to throws. The cursor
      * route uses a temporary slot and never calls this helper. */
     champion->Attributes |= 0x8000u; /* MASK0x8000_ACTION_HAND */
-    if (profile->csbwin_inventory_champion_ordinal == champion_index + 1) {
+    if (profile->csbwin_inventory_champion_ordinal == champion_index + 1)
         champion->Attributes |= 0x4000u; /* MASK0x4000_VIEWPORT */
-        if (icon == 144 || (icon >= 30 && icon <= 31))
-            champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_PANEL;
-    }
+    /* F0300 marks PANEL for an action-hand chest or scroll even when
+     * another champion owns the inventory viewport. */
+    if (icon == 144 || (icon >= 30 && icon <= 31))
+        champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_PANEL;
     if (profile->acting_champion_ordinal == champion_index + 1) {
         profile->acting_champion_ordinal = 0;
         profile->f0388_clear_acting_pending = 1;
