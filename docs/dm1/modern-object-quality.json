@@ -6,7 +6,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "2672 vertices and 5276 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5276 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -42,7 +42,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1488 vertices and 496 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "496 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -78,7 +78,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "2704 vertices and 5348 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5348 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -114,7 +114,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "2592 vertices and 864 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "864 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -150,7 +150,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1716 vertices and 572 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "572 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -186,7 +186,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "2514 vertices and 5004 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5004 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -222,7 +222,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1716 vertices and 572 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "572 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -258,7 +258,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "2639 vertices and 5238 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5238 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -294,7 +294,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "2190 vertices and 4356 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "4356 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -330,7 +330,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "3544 vertices and 5444 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5444 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -366,7 +366,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "2736 vertices and 912 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "912 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -402,7 +402,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "3252 vertices and 1084 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1084 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -438,7 +438,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "2592 vertices and 864 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "864 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -474,7 +474,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "804 vertices and 1560 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1560 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -510,7 +510,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "2844 vertices and 948 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "948 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -546,7 +546,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "3132 vertices and 1044 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1044 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -582,7 +582,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "3132 vertices and 1044 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1044 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -618,7 +618,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1500 vertices and 500 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "500 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 6,
@@ -654,7 +654,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "3965 vertices and 5054 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5054 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -690,7 +690,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1500 vertices and 500 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "500 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 6,
@@ -726,7 +726,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "3965 vertices and 5054 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5054 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -762,7 +762,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "2477 vertices and 3246 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "3246 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -798,7 +798,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "2940 vertices and 980 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "980 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -834,7 +834,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "4086 vertices and 1388 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1388 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -870,7 +870,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "2756 vertices and 5436 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5436 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -906,7 +906,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "2504 vertices and 1192 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1192 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -942,7 +942,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "4086 vertices and 1388 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1388 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -978,7 +978,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "2280 vertices and 760 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "760 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -1014,7 +1014,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "2504 vertices and 1192 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1192 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -1050,7 +1050,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "4086 vertices and 1388 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1388 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -1086,7 +1086,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "2280 vertices and 760 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "760 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -1122,7 +1122,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "2504 vertices and 1192 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1192 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -1158,7 +1158,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "2736 vertices and 912 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "912 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -1194,7 +1194,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "692 vertices and 1368 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1368 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -1230,7 +1230,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "2050 vertices and 2704 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "2704 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -1266,7 +1266,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1452 vertices and 1408 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1408 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -1302,7 +1302,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1408 vertices and 1344 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1344 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -1338,7 +1338,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1452 vertices and 1408 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1408 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -1374,7 +1374,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1408 vertices and 1344 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1344 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -1410,7 +1410,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1605 vertices and 3000 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "3000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -1446,7 +1446,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "3072 vertices and 1024 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1024 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -1482,7 +1482,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1387 vertices and 2088 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "2088 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -1518,7 +1518,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "922 vertices and 1840 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1840 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -1554,7 +1554,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "770 vertices and 736 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "736 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -1590,7 +1590,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "770 vertices and 736 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "736 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -1626,7 +1626,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "770 vertices and 736 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "736 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -1662,7 +1662,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1260 vertices and 420 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "420 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -1698,7 +1698,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1260 vertices and 420 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "420 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -1734,7 +1734,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "480 vertices and 160 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "160 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 6,
@@ -1770,7 +1770,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "252 vertices and 304 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "304 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 6,
@@ -1806,7 +1806,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "252 vertices and 304 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "304 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 6,
@@ -1842,7 +1842,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "252 vertices and 304 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "304 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 6,
@@ -1878,7 +1878,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1295 vertices and 2368 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "2368 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -1914,7 +1914,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "3144 vertices and 4800 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "4800 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -1950,7 +1950,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "2665 vertices and 5120 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5120 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 7,
@@ -1986,7 +1986,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1840 vertices and 3424 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "3424 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -2022,7 +2022,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1881 vertices and 3584 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "3584 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 7,
@@ -2058,7 +2058,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "2096 vertices and 3648 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "3648 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -2094,7 +2094,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1290 vertices and 2320 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "2320 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -2130,7 +2130,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "2328 vertices and 4032 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "4032 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -2166,7 +2166,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "432 vertices and 852 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "852 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -2202,7 +2202,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "744 vertices and 1476 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1476 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -2238,7 +2238,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "584 vertices and 1156 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1156 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -2274,7 +2274,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "992 vertices and 1972 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1972 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -2310,7 +2310,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "516 vertices and 1016 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1016 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -2346,7 +2346,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1104 vertices and 2168 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "2168 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -2382,7 +2382,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "524 vertices and 912 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "912 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -2418,7 +2418,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1194 vertices and 2344 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "2344 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -2454,7 +2454,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1072 vertices and 2128 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "2128 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 6,
@@ -2490,7 +2490,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1072 vertices and 2128 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "2128 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -2526,7 +2526,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "2610 vertices and 5208 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5208 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -2562,7 +2562,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "2538 vertices and 5064 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5064 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -2598,7 +2598,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1536 vertices and 3048 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "3048 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -2634,7 +2634,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1728 vertices and 720 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "720 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -2670,7 +2670,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1948 vertices and 3888 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "3888 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -2706,7 +2706,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "2698 vertices and 5064 triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5064 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,

@@ -126,7 +126,7 @@ def assess(asset, aliases, graphic):
     if graphic == 533 and stable == n:
         compass = " Only the displayed needle moved on a direction change."
     return dict(
-        geometry=criterion(geometry, f"{asset['vertices']} vertices and {asset['faces']} triangles span {span}. "
+        geometry=criterion(geometry, f"{asset['faces']} indexed triangles span {span}. "
             f"{asset['unused']} unused vertices, {asset['collapsed']} zero-area faces, "
             f"{asset['bad_normals']} invalid corner normals. Visible completeness untested."),
         materials=criterion(materials,

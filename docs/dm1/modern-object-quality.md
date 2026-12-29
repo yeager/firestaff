@@ -60,6 +60,12 @@ assigns these points under the common 100-point rubric.
 | Motion /10 | 4 for matching pose lookups across every alias, 4 for stable vertex transforms across creature gait and attack at four headings | Correct placement and behavior in live scenes |
 | Source /10 | 4 for a traceable catalog identity, 4 for the expected PC34 aspect or documented G272 gate | Reproduction from editable inputs |
 
+The probe also returns the native vertex count. The portable report uses
+indexed triangle counts because [cuirass welding](../../src/engine/dm1_modern_plate_cuirass.c)
+compares all eight floating-point attributes exactly. Optimized Clang
+and default GCC builds produced 4,083 and 4,086 vertices respectively
+from the same 1,388 triangles, with identical score inputs.
+
 Corner normals use the renderer's vertex fallback when all three surface
 normal components are zero. The squared length tolerance is 0.01.
 Variation means a channel differs from the first indexed corner by more
