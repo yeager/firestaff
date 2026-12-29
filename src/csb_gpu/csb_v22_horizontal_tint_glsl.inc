@@ -123,8 +123,12 @@
 "return mix(mix(texelFetch(atlas,a,0),texelFetch(atlas,ivec2(b.x,a.y),0),f.x),"
 "mix(texelFetch(atlas,ivec2(a.x,b.y),0),texelFetch(atlas,b,0),f.x),f.y);}"
 
-/* The ceiling's source stipple is filtered before a restrained tint is
- * mixed into the world-space material. Outside the source aperture the
- * mean remains stable. */
+/* G079's broad light gradient survives a four-tap box filter. The
+ * bilinear taps cover a 4x4 source-texel footprint, suppressing the
+ * alternating stipple before its luminance drives the PBR material.
+ * Outside the source aperture, retain the stable material mean. */
 "vec3 horizontal_ceiling_source_tint(sampler2D atlas,vec2 p,vec4 rect,vec3 mean,float weight){"
-"return mix(mean,source_spline_tint(atlas,p,rect,true).rgb,0.25*weight);}\n"
+"if(weight<=0.0)return mean;vec2 d=1.5/vec2(textureSize(atlas,0));vec3 sum=vec3(0.0);"
+"for(int y=-1;y<=1;y+=2)for(int x=-1;x<=1;x+=2)"
+"sum+=texture(atlas,clamp(p+vec2(x,y)*d,rect.xy,rect.zw)).rgb;"
+"return mix(mean,sum*0.25,0.75*weight);}" "\n"

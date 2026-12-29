@@ -221,8 +221,8 @@ int main(void)
             pixels[1][0]-pixels[1][2]>=pixels[0][0]-pixels[0][2] ||
             pixels[1][0]-pixels[1][2]>12) goto cleanup;
     }
-    /* Floor flagstone highlights must survive above the reference
-     * luminance. Ceiling and unmasked materials retain their old gain. */
+    /* Floor and ceiling highlights retain source luminance above the
+     * reference. Unmasked materials keep the original gain. */
     {
         static const float levels[]={0.1f,0.344f,0.516f,0.688f,0.9f};
         const float stone[3]={0.2f,0.2f,0.2f};
@@ -231,7 +231,7 @@ int main(void)
         for (int layer=0;layer<=1;++layer) for (int masked=0;masked<=1;++masked)
             for (unsigned i=0;i<sizeof(levels)/sizeof(levels[0]);++i) {
                 float l=levels[i],source[3]={l,l,l};
-                float gain=layer==0&&masked ? fminf(2.2f,fmaxf(0.25f,powf(l/0.344f,1.35f))) :
+                float gain=masked ? fminf(2.2f,fmaxf(0.25f,powf(l/0.344f,1.35f))) :
                                               fminf(1.0f,l/0.344f);
                 int expected=(int)lroundf(255*0.2f*gain);
                 unsigned char pixel[4]={0};
@@ -241,7 +241,7 @@ int main(void)
                 glDrawArrays(GL_TRIANGLES,0,3);
                 glReadPixels(0,0,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
                 if (glGetError()!=GL_NO_ERROR || abs((int)pixel[0]-expected)>1) {
-                    fprintf(stderr,"floor luminance layer %d mask %d level %.3f: %u != %d\n",
+                    fprintf(stderr,"horizontal luminance layer %d mask %d level %.3f: %u != %d\n",
                             layer,masked,l,pixel[0],expected);
                     goto cleanup;
                 }

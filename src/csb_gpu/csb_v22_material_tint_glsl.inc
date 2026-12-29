@@ -7,7 +7,7 @@
 "vec3 tint=mix(vec3(1.0),source/max(source_luma,0.001),"
 "smoothstep(0.01,0.08,source_luma));"
 "float palette_weight=masked!=0?0.9:(layer<3?0.9:0.35);"
-"float gain=layer==0&&masked!=0?clamp(pow(source_luma/0.344,1.35),0.25,2.2):"
+"float gain=(layer==0||layer==1)&&masked!=0?clamp(pow(source_luma/0.344,1.35),0.25,2.2):"
 "layer==2&&masked!=0?clamp(source_luma/0.32,0.3,1.2):"
 "min(1.0,source_luma/0.344);"
 "return mix(stone,dot(stone,weights)*tint,palette_weight)*gain;}\n"

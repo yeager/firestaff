@@ -102,6 +102,22 @@ static void spline_weights(float f,float w[4])
     w[3]=f3/6.0f;
 }
 
+/* Independent bilinear reference in source texel coordinates. */
+static float ceiling_box_sample(const uint8_t *atlas,float x,float y)
+{
+    x=fminf(223.0f,fmaxf(0.0f,x));
+    y=fminf(38.0f,fmaxf(0.0f,y));
+    int x0=(int)floorf(x), y0=(int)floorf(y);
+    int x1=x0<223?x0+1:x0, y1=y0<38?y0+1:y0;
+    float fx=x-x0, fy=y-y0;
+    int base=CSB_V22_F31_HORIZONTAL_Y*CSB_V22_F31_ATLAS_WIDTH+CSB_V22_F31_CEILING_X;
+    float a=atlas[base+y0*CSB_V22_F31_ATLAS_WIDTH+x0]*(1-fx)+
+            atlas[base+y0*CSB_V22_F31_ATLAS_WIDTH+x1]*fx;
+    float b=atlas[base+y1*CSB_V22_F31_ATLAS_WIDTH+x0]*(1-fx)+
+            atlas[base+y1*CSB_V22_F31_ATLAS_WIDTH+x1]*fx;
+    return a*(1-fy)+b*fy;
+}
+
 int main(int argc,char **argv)
 {
     static const int sizes[][2]={{224,136},{448,272},{768,216}};
@@ -192,8 +208,9 @@ int main(int argc,char **argv)
     glUniform4f(glGetUniformLocation(program,"ceiling_rect"),
         (CSB_V22_F31_CEILING_X+.5f)/aw,(CSB_V22_F31_HORIZONTAL_Y+.5f)/ah,
         (CSB_V22_F31_CEILING_X+223.5f)/aw,(CSB_V22_F31_HORIZONTAL_Y+38.5f)/ah);
-    /* The original G079 retains low-frequency variation after its
-     * alternating stipple is filtered. Check the restrained source tint. */
+    /* The original G079 gradient survives the 4x4 box filter without
+     * retaining its alternating stipple. Compare with bilinear samples
+     * calculated from the decoded source texels on the CPU. */
     float ceiling_mean=0.0f;
     for (int y=0;y<39;++y) for (int x=0;x<224;++x)
         ceiling_mean+=atlas[(CSB_V22_F31_HORIZONTAL_Y+y)*CSB_V22_F31_ATLAS_WIDTH+
@@ -207,20 +224,22 @@ int main(int argc,char **argv)
     glUniform1f(glGetUniformLocation(program,"ceiling_mean_test"),ceiling_mean);
     glUniform2f(glGetUniformLocation(program,"extent"),16,16);
     glViewport(0,0,16,16);
-    glUniform1i(glGetUniformLocation(program,"filtered"),14);
-    glDrawArrays(GL_TRIANGLES,0,3);
-    glReadPixels(0,0,16,16,GL_RGBA,GL_UNSIGNED_BYTE,reference_pixels);
     glUniform1i(glGetUniformLocation(program,"filtered"),13);
     glDrawArrays(GL_TRIANGLES,0,3);
     glReadPixels(0,0,16,16,GL_RGBA,GL_UNSIGNED_BYTE,result_pixels);
     int low=255,high=0;
-    for (int i=0;i<16*16;++i) {
-        int want=(int)lroundf(0.75f*ceiling_mean*255.0f+0.25f*reference_pixels[i*4]);
-        if (abs((int)result_pixels[i*4]-want)>2) goto done;
-        if (result_pixels[i*4]<low) low=result_pixels[i*4];
-        if (result_pixels[i*4]>high) high=result_pixels[i*4];
+    for (int y=0;y<16;++y) for (int x=0;x<16;++x) {
+        float sx=(x+0.5f)*223.0f/16.0f, sy=(y+0.5f)*38.0f/16.0f;
+        float sum=0;
+        for (int dy=-1;dy<=1;dy+=2) for (int dx=-1;dx<=1;dx+=2)
+            sum+=ceiling_box_sample(atlas,sx+dx*1.5f,sy+dy*1.5f);
+        int want=(int)lroundf(0.25f*ceiling_mean*255.0f+0.75f*sum/4.0f);
+        int actual=result_pixels[(y*16+x)*4];
+        if (abs(actual-want)>2) goto done;
+        if (actual<low) low=actual;
+        if (actual>high) high=actual;
     }
-    printf("F31 G079 restrained ceiling tint range: %d..%d/255\n",low,high);
+    printf("F31 G079 filtered ceiling tint range: %d..%d/255\n",low,high);
     if (high-low<2) goto done;
     for (int x=0;x<4;++x) for (int y=0;y<4;++y)
         for (int dir=0;dir<4;++dir)

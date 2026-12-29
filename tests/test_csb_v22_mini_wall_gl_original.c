@@ -264,6 +264,9 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
         float wall_mean = source_crop_mean(frames[ja], 80, 45, 140, 110);
         float floor_far = source_crop_mean(frames[ja], 80, 180, 140, 215);
         float floor_near = source_crop_mean(frames[ja], 80, 250, 140, 270);
+        float ceiling_near = source_crop_mean(frames[ja], 80, 2, 140, 12);
+        float ceiling_mid = source_crop_mean(frames[ja], 80, 12, 140, 24);
+        float ceiling_far = source_crop_mean(frames[ja], 80, 24, 140, 36);
         printf("F31%c C01 light=%d wall mean=%.2f\n", ja ? 'J' : 'E', light, wall_mean);
         if (light == 5) {
             printf("F31%c dark floor far=%.2f near=%.2f\n",
@@ -271,12 +274,20 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
             ok = wall_mean < 40 && floor_far < 55 && floor_near < 65;
             goto done;
         }
+        /* The unmodified F31E/J map-5 view in Tsugaru has ceiling means
+         * 195, 173 and 125 in these source-coordinate crops. The wider
+         * bounds allow Modern relief and perspective lighting. */
+        printf("F31%c ceiling near=%.2f mid=%.2f far=%.2f\n",
+               ja ? 'J' : 'E', ceiling_near, ceiling_mid, ceiling_far);
         /* Source floor means in these crops are 152.2 and 179.9. */
         printf("F31%c floor far=%.2f near=%.2f\n", ja ? 'J' : 'E', floor_far, floor_near);
         ok = green > 10000 &&
              wall_mean > 85 && wall_mean < 112 &&
              floor_far > 125 && floor_far < 170 &&
              floor_near > 155 && floor_near < 200 &&
+             ceiling_near > 185 && ceiling_near < 220 &&
+             ceiling_mid > 150 && ceiling_mid < 190 &&
+             ceiling_far > 95 && ceiling_far < 150 &&
              fabsf(left - (W*0.5f + (172+dx-224)*scale)) < 8 &&
              fabsf(right - (W*0.5f + (273+dx-224)*scale)) < 8 &&
              fabsf(top - (94+dy)*scale) < 8 &&
