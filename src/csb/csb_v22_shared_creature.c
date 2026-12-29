@@ -2379,6 +2379,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
                        type == 14 && attack ? 56.0f/49.0f :
                        type == 20 ? (attack ? 1.0f : 26.0f/80.0f) : 1.0f;
     float stretch = 1, centre = 0, lift = 0;
+    float couatl_left = 0, couatl_bottom = 0;
     if (giggler || type == 6 || type == 11 || type == 13 || type == 20 || type == 23) {
         /* F31E/J G603/604 keep their normal scale. Leave 0.01 at the
          * ceiling for taller actors. G623..626 leave 9/5/0/5 rows of
@@ -2432,6 +2433,25 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
             free(mesh);
             return 0;
         }
+        if (type == 13 && delta == 3) {
+            /* The fitted G624 rings can extend beyond the source square
+             * and its five-row shadow. Measure the posed extremities. */
+            float bottom = INFINITY, left = INFINITY;
+            for (unsigned i = 0; i < mesh->vertexCount; ++i) {
+                const DM1ModernCreatureVertex *v = &mesh->vertices[i];
+                float x = (scale*(cs*v->x + sn*v->z) - centre)*stretch;
+                float y = scale*v->y*rise + lift;
+                bottom = fminf(bottom, y);
+                left = fminf(left, x);
+            }
+            couatl_left = fmaxf(0, -0.49f - left);
+            couatl_bottom = fmaxf(0, 5*(0.99f/96) - bottom);
+            if (left >= -0.4f || bottom >= 0.2f) { free(mesh); return 0; }
+            /* Taper the correction to zero away from the lower and left
+             * extremities, keeping the eye, fin and fork guides in place. */
+            couatl_left /= (-0.4f - left)*(-0.4f - left);
+            couatl_bottom /= (0.2f - bottom)*(0.2f - bottom);
+        }
     }
     if (type == 15) {
         /* Both shared poses span 1.8 units. F31E/J G631..634 use
@@ -2456,6 +2476,13 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         out[0] = (scale * (cs*v->x + sn*v->z) - centre) * stretch;
         out[1] = scale * v->y * rise + lift;
         out[2] = scale * (-sn*v->x + cs*v->z);
+        float couatl_dx = 0, couatl_dy = 0;
+        if (couatl_left || couatl_bottom) {
+            couatl_dx = fmaxf(0, -0.4f - out[0]);
+            couatl_dy = fmaxf(0, 0.2f - out[1]);
+            out[0] += couatl_left*couatl_dx*couatl_dx;
+            out[1] += couatl_bottom*couatl_dy*couatl_dy;
+        }
         unsigned material = v->material;
         if (type == 14) {
             /* F31E/J G627 and G630 retain red eyes (8). Only the
@@ -2605,6 +2632,9 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         float nx = (cs*v->nx + sn*v->nz) / stretch;
         float ny = v->ny / rise;
         float nz = -sn*v->nx + cs*v->nz;
+        /* Inverse transpose of the tapered position map's Jacobian. */
+        if (couatl_dx) nx /= 1 - 2*couatl_left*couatl_dx;
+        if (couatl_dy) ny /= 1 - 2*couatl_bottom*couatl_dy;
         if (reverse && delta == 0) {
             out[0] = -out[0];
             nx = -nx;

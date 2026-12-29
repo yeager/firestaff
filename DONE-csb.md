@@ -1,3 +1,17 @@
+## CSB Modern G624 Couatl profile bounds
+
+F31E/J G624 spans the square and leaves five rows of painted shadow.
+The posed Bob coil extended to row 4.478 and 0.0064 units beyond
+the left edge. Taper the correction near those extremities and transform
+the normals with the local scale. The eye, fork and fin guides retain
+their positions outside the corrected region.
+
+The shared creature test passes with the source bounds unchanged.
+The original CDATA and CJDATA projections pass G623–626. G624 has
+144 matching upper tips, no spill into the protected gap, 75 cyan fin
+samples, 352 blue samples, 4 glints and 56 gold samples. This checks
+static projected source views, not animated combat or full gameplay.
+
 ## CSB Modern G590 Giggler jaw and fingertips
 
 ReDMCSB DUNVIEW.C G0219:1629 and F0115:5321–5360,5465–5468
