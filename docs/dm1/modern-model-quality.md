@@ -85,7 +85,7 @@ identities and procedural scene paths outside the import catalogue.
 | object-06-01-floor Folded hide | object | 12 | 9 | 8 | 8 | 12 | 10 | 5 | 64 |
 | object-06-03-display Sandals, display | object | 12 | 9 | 8 | 8 | 12 | 11 | 5 | 65 |
 | object-06-03-floor Sandals, splayed | object | 12 | 9 | 8 | 8 | 11 | 11 | 4 | 63 |
-| object-06-04-display Leather boots | object | 12 | 9 | 8 | 8 | 9 | 7 | 3 | 56 |
+| object-06-04-display Leather boots | object | 12 | 9 | 8 | 8 | 13 | 11 | 6 | 67 |
 | object-06-05-display Robe | object | 12 | 9 | 8 | 8 | 11 | 10 | 4 | 62 |
 | object-06-06-floor Folded robe skirt | object | 12 | 9 | 8 | 8 | 12 | 12 | 5 | 66 |
 | object-06-07-display Fine robe | object | 12 | 9 | 8 | 8 | 11 | 11 | 4 | 63 |
@@ -94,7 +94,7 @@ identities and procedural scene paths outside the import catalogue.
 | object-06-13-floor Elven garment | object | 12 | 9 | 8 | 8 | 13 | 12 | 5 | 67 |
 | object-06-15-display Elven boots | object | 12 | 9 | 8 | 8 | 9 | 10 | 3 | 59 |
 | object-06-16-display Leather jerkin | object | 12 | 9 | 8 | 8 | 7 | 8 | 3 | 55 |
-| object-06-18-display Suede boots | object | 12 | 9 | 8 | 8 | 9 | 10 | 3 | 59 |
+| object-06-18-display Suede boots | object | 12 | 9 | 8 | 8 | 13 | 11 | 5 | 66 |
 | object-06-23-display Jeweled crown | object | 12 | 9 | 8 | 8 | 12 | 10 | 4 | 63 |
 | object-06-25-display Open helmet | object | 12 | 9 | 8 | 8 | 11 | 11 | 4 | 63 |
 | object-06-28-display Round shield | object | 12 | 9 | 8 | 8 | 11 | 10 | 4 | 62 |

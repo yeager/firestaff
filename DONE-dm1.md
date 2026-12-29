@@ -14147,3 +14147,7 @@ The Ghost now has two articulated inner wisps. The [Vexirk trial](docs/dm1/tripo
 informed a native robe and sash adjustment. The raw export was rejected
 because of artifacts and missing rigging. Bob also revised display sandals.
 The Ghost and Vexirk still require corrective shapes for accurate attacks.
+
+Bob also revises the leather and suede boots with turned cuffs, dark
+linings and outward toes. CPU and OpenGL checks passed. Both boots still
+stand upright in the floor view, where the source tips one boot.

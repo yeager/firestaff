@@ -114,7 +114,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "864 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "3344 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -129,16 +129,16 @@
         "evidence": "PC34 G0237/G0209 matches G507 for Thing bindings 6/4 display, 6/4 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
-        "score": 9,
-        "evidence": "Cuff rim, layered sole and three stripes."
+        "score": 13,
+        "evidence": "The paired shafts return inside the cuffs. The CPU render resolves the turned tops, ankle creases and raised sole edges."
       },
       "reference": {
-        "score": 7,
-        "evidence": "PC34 G507, base icon 114. Brown upper is far lighter than the dark boot icon."
+        "score": 11,
+        "evidence": "PC34 G507, icon 114. Charcoal leather and outward toes match the icon. The floor pair stays upright instead of tipping one boot over."
       },
       "photorealism": {
-        "score": 3,
-        "evidence": "Cylindrical shaft lacks a hollow interior."
+        "score": 6,
+        "evidence": "Hollow shafts and curved insteps catch light. Identical smooth uppers lack scuffs and grain."
       }
     },
     "geometry_owner": "object-06-04-display"
@@ -438,7 +438,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "864 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "3344 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -453,16 +453,16 @@
         "evidence": "PC34 G0237/G0209 matches G528 for Thing bindings 6/18 display, 6/18 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
-        "score": 9,
-        "evidence": "Instep stripes, cuff and layered sole."
+        "score": 13,
+        "evidence": "Recessed cuffs, a rear seam, folded ankles and a raised welt replace the flat instep stripes."
       },
       "reference": {
-        "score": 10,
-        "evidence": "PC34 G528, base icon 113. Tan pair matches the boot colour, grey sole is subtle."
+        "score": 11,
+        "evidence": "PC34 G528, icon 113. Red-brown uppers and dark soles agree with the icon. The floor pose is more symmetrical than G528."
       },
       "photorealism": {
-        "score": 3,
-        "evidence": "Cylindrical uppers lack suede nap."
+        "score": 5,
+        "evidence": "The continuous vamp and dark lining help the form. The matte upper lacks visible suede fibres."
       }
     },
     "geometry_owner": "object-06-04-display"
