@@ -31,6 +31,25 @@ overwrite its cache. `asset_find_by_hash` and
 `asset_find_by_hash_iso_case_duplicate` passed on Linux without `7zz`. The 7z
 cases were not run or changed.
 
+## 2026-12-29 — UI SCALE for host-owned in-game text
+
+In V2.0, V2.1 and V2.2, UI SCALE 150 and 200 now enlarge the text Firestaff
+draws over the game: the session timer reminder and dialog, the return
+confirmation, host plaques, rest and death notices, the F10 panel, the FPS
+counter, achievement notifications, the combat log and the host map labels.
+Text that does not fit wraps or steps down to the largest size that does.
+Source-owned text and imagery are not scaled, and Original mode is unchanged.
+
+The F10 panel, the return confirmation and host plaques take their pointer
+areas from the layout they draw. This also corrects plaque choices in the
+replaced V2 HUD, which previously tested the original dialog's click zones.
+
+`m11_host_text_ui_scale` compares 100% frames with hashes recorded before the
+change, checks Original mode at every setting, clicks drawn choices, tabs and
+rows, and checks 19 translations at 150 and 200. It uses no original media.
+See [docs/UI_SCALE.md](docs/UI_SCALE.md) for the inventory and the checks that
+were not run.
+
 ## 2026-12-28 — Refresh DM1 source references
 
 The DM1 catalog updater now replaces stale I34E source locations before

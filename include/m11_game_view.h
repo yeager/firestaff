@@ -2806,6 +2806,9 @@ void M11_GameView_DrawGraphicsPopup(const M11_GameViewState* state,
  * ticks, so the overlay never alters V1 game cadence. */
 void M11_GameView_RecordPresentedFrame(M11_GameViewState* state,
                                        uint64_t nowMs);
+/* Text scale (1..3) of host-owned dialogs: the larger of FONT SCALE and,
+ * outside Original mode, UI SCALE. */
+int M11_GameView_GetHostDialogTextScale(const M11_GameViewState* state);
 void M11_GameView_DrawFpsOverlay(const M11_GameViewState* state,
                                  unsigned char* framebuffer,
                                  int framebufferWidth,

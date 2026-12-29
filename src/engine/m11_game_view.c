@@ -183,6 +183,7 @@ enum {
 #include "firestaff_theron_media_classify.h"
 #include "firestaff_x68k_media_receipt.h"
 #include "config_m12.h"
+#include "ui_scale_m11.h"
 #include "firestaff_accessibility.h"
 #include "firestaff/csb/v1/startup_sequence_pc34_compat.h"
 #include "firestaff/csb/v1/startup_entrance_pointer_pc34_compat.h"
@@ -20468,6 +20469,9 @@ static void m11_draw_glyph(unsigned char* framebuffer,
     }
 }
 
+static const char* m11_translate_for_state(const M11_GameViewState* state,
+                                           const char* sourceText);
+
 /* Forward declaration for original-font text renderer */
 static void m11_draw_text_original(
     const M11_FontState* font,
@@ -20592,6 +20596,382 @@ static unsigned char m11_ra_overlay_color(unsigned int rgba,
     return M11_COLOR_BLACK;
 }
 
+/* ── Host-owned text and the UI SCALE setting ───────────────────────
+ * UI SCALE (100/150/200) enlarges only text that Firestaff itself draws
+ * over the game: timer dialogs, the return confirmation, notices, the F10
+ * panel, FPS and achievement overlays, the host map and host plaques.
+ * Source-owned text and imagery never consult these helpers. Original mode
+ * always resolves to 1, so its frames are identical at every setting.
+ * The bitmap fonts have no sub-pixel grid; ui_scale_m11.h defines the
+ * integer steps 100 -> 1, 150 -> 2 and 200 -> 3. */
+static int m11_host_text_scale(const M11_GameViewState* state) {
+    if (!state || state->presentationMode == M12_PRESENTATION_V1_ORIGINAL) {
+        return 1;
+    }
+    return M11_UIScale_GetFontScale();
+}
+
+/* Timer and return dialogs also honour the older FONT SCALE setting. */
+int M11_GameView_GetHostDialogTextScale(const M11_GameViewState* state) {
+    int scale = state ? state->fontScale : 1;
+    const int host = m11_host_text_scale(state);
+    if (scale < 1) scale = 1;
+    if (scale > 3) scale = 3;
+    return host > scale ? host : scale;
+}
+
+enum {
+    M11_HOST_TEXT_MAX_LINES = 4,
+    M11_HOST_TEXT_LINE_BYTES = 160,
+    M11_HOST_TEXT_LINE_STEP = 8
+};
+
+typedef struct {
+    int scale;
+    int count;
+    int sourceFont;
+    int width;
+    char line[M11_HOST_TEXT_MAX_LINES][M11_HOST_TEXT_LINE_BYTES];
+} M11_HostTextBlock;
+
+/* M653 advances one eight-pixel cell per byte (font_m11.h). The host 5x7
+ * font advances once per UTF-8 codepoint. Measure what will be drawn. */
+static int m11_host_text_span(const char* text, size_t bytes, int scale,
+                              int sourceFont) {
+    size_t i;
+    int glyphs = 0;
+    if (sourceFont) return (int)bytes * M11_FONT_CHAR_CELL_WIDTH * scale;
+    for (i = 0; i < bytes; ++i) {
+        if (((unsigned char)text[i] & 0xc0u) != 0x80u) ++glyphs;
+    }
+    return glyphs > 0 ? glyphs * (5 * scale + 1) - 1 : 0;
+}
+
+/* Input handling has no active render pass, so the font choice comes from
+ * the state. This keeps click rectangles equal to the drawn layout. */
+static int m11_host_uses_source_font(const M11_GameViewState* state) {
+    return state && state->originalFontAvailable &&
+           M11_Font_IsLoaded(&state->originalFont);
+}
+
+/* Word-wrap at one scale. Returns 0 when the text does not fit. With force,
+ * break overlong words at codepoints and drop what exceeds maxLines. */
+static int m11_host_text_wrap(const char* text, int maxWidth, int maxLines,
+                              int scale, int sourceFont, int force,
+                              M11_HostTextBlock* out) {
+    const char* p = text ? text : "";
+    memset(out, 0, sizeof(*out));
+    out->scale = scale;
+    out->sourceFont = sourceFont;
+    if (maxLines > M11_HOST_TEXT_MAX_LINES) maxLines = M11_HOST_TEXT_MAX_LINES;
+    while (*p == ' ') ++p;
+    while (*p) {
+        size_t end = 0, best = 0, hard = 0;
+        int span;
+        if (out->count >= maxLines) return force;
+        while (p[end]) {
+            size_t next = end + 1;
+            while (((unsigned char)p[next] & 0xc0u) == 0x80u) ++next;
+            if (next >= M11_HOST_TEXT_LINE_BYTES ||
+                m11_host_text_span(p, next, scale, sourceFont) > maxWidth) {
+                break;
+            }
+            end = next;
+            hard = end;
+            if (p[end] == ' ' || p[end] == '\0') best = end;
+        }
+        if (best == 0) {
+            if (!force || hard == 0) return 0;
+            best = hard;
+        }
+        while (best > 1 && p[best - 1] == ' ') --best;
+        memcpy(out->line[out->count], p, best);
+        out->line[out->count][best] = '\0';
+        span = m11_host_text_span(p, best, scale, sourceFont);
+        if (span > out->width) out->width = span;
+        ++out->count;
+        p += best;
+        while (*p == ' ') ++p;
+    }
+    return 1;
+}
+
+/* Choose the largest scale, up to the requested one, at which the whole
+ * text fits. Long translations wrap first and only then shrink. */
+static void m11_host_text_fit(const char* text, int maxWidth, int maxLines,
+                              int maxScale, int sourceFont,
+                              M11_HostTextBlock* out) {
+    int scale;
+    for (scale = maxScale; scale >= 1; --scale) {
+        if (m11_host_text_wrap(text, maxWidth, maxLines, scale, sourceFont,
+                               0, out)) {
+            return;
+        }
+    }
+    (void)m11_host_text_wrap(text, maxWidth, maxLines, 1, sourceFont, 1, out);
+}
+
+static int m11_host_text_height(const M11_HostTextBlock* block) {
+    return block->count * M11_HOST_TEXT_LINE_STEP * block->scale;
+}
+
+static void m11_draw_host_text(unsigned char* framebuffer,
+                               int framebufferWidth, int framebufferHeight,
+                               int x, int y, int width, int centered,
+                               const M11_HostTextBlock* block,
+                               const M11_TextStyle* style) {
+    const int savedOverride = g_m11_font_scale_override;
+    int i;
+    g_m11_font_scale_override = block->scale;
+    for (i = 0; i < block->count; ++i) {
+        const int span = m11_host_text_span(block->line[i],
+            strlen(block->line[i]), block->scale, block->sourceFont);
+        m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
+                      centered ? x + (width - span) / 2 : x,
+                      y + i * M11_HOST_TEXT_LINE_STEP * block->scale,
+                      block->line[i], style);
+    }
+    g_m11_font_scale_override = savedOverride;
+}
+
+/* One line, vertically centred in a slot. */
+static void m11_draw_host_slot_text(unsigned char* framebuffer,
+                                    int framebufferWidth,
+                                    int framebufferHeight,
+                                    int x, int y, int width, int height,
+                                    int maxScale, int sourceFont,
+                                    const char* text,
+                                    const M11_TextStyle* style) {
+    M11_HostTextBlock block;
+    m11_host_text_fit(text, width, 1, maxScale, sourceFont, &block);
+    m11_draw_host_text(framebuffer, framebufferWidth, framebufferHeight,
+                       x, y + (height - 7 * block.scale) / 2, width, 0,
+                       &block, style);
+}
+
+/* Centred title + body notice used for the enlarged rest/death panels. */
+static void m11_draw_host_notice(const M11_GameViewState* state,
+                                 unsigned char* framebuffer,
+                                 int framebufferWidth, int framebufferHeight,
+                                 unsigned char border,
+                                 const char* title,
+                                 const M11_TextStyle* titleStyle,
+                                 const char* body,
+                                 const M11_TextStyle* bodyStyle) {
+    const int sourceFont = m11_host_uses_source_font(state);
+    const int maxText = framebufferWidth - 32;
+    const int scale = M11_GameView_GetHostDialogTextScale(state);
+    M11_HostTextBlock head, text;
+    int w, h, x, y;
+    m11_host_text_fit(title, maxText, 2, scale, sourceFont, &head);
+    m11_host_text_fit(body, maxText, 3, scale, sourceFont, &text);
+    w = (head.width > text.width ? head.width : text.width) + 24;
+    h = m11_host_text_height(&head) + m11_host_text_height(&text) + 20;
+    x = (framebufferWidth - w) / 2;
+    y = (framebufferHeight - h) / 2;
+    m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                  x, y, w, h, M11_COLOR_BLACK);
+    m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
+                  x, y, w, h, border);
+    m11_draw_host_text(framebuffer, framebufferWidth, framebufferHeight,
+                       x + 12, y + 8, w - 24, 1, &head, titleStyle);
+    m11_draw_host_text(framebuffer, framebufferWidth, framebufferHeight,
+                       x + 12, y + 12 + m11_host_text_height(&head),
+                       w - 24, 1, &text, bodyStyle);
+}
+
+/* The Firestaff plaque frame, used where no source dialog backdrop owns the
+ * page. Renderer and pointer input share this layout. */
+typedef struct {
+    int scale;
+    int x, y, w, h;
+    int textY;
+    int choiceCount;
+    int stacked;
+    int choiceY;
+    int choiceStep;
+    M11_HostTextBlock text;
+    M11_HostTextBlock choice[4];
+} M11_HostPlaqueLayout;
+
+static void m11_host_plaque_layout_for(const M11_GameViewState* state,
+                                       M11_HostPlaqueLayout* out) {
+    const int sourceFont = m11_host_uses_source_font(state);
+    int requested = state->showDebugHUD ? 1 :
+        M11_GameView_GetHostDialogTextScale(state);
+    int scale, choiceScale, i;
+    if (m11_host_text_scale(state) == 1) requested = 1;
+    memset(out, 0, sizeof(*out));
+    out->scale = 1;
+    out->x = 30;
+    out->y = 50;
+    out->w = 260;
+    out->h = 80;
+    out->choiceCount = state->dialogChoiceCount;
+    if (out->choiceCount < 0) out->choiceCount = 0;
+    if (out->choiceCount > 4) out->choiceCount = 4;
+    out->choiceY = out->y + out->h - 18;
+    out->choiceStep = 18;
+    for (scale = requested; scale > 1; --scale) {
+        const int w = M11_FB_WIDTH - 16;
+        if (!m11_host_text_wrap(state->dialogOverlayText, w - 24,
+                                M11_HOST_TEXT_MAX_LINES, scale, sourceFont,
+                                0, &out->text)) continue;
+        /* A long choice may need a smaller size than the message. */
+        for (choiceScale = scale; choiceScale >= 1; --choiceScale) {
+            const int step = 7 * choiceScale + 6;
+            const int slotW = out->choiceCount > 0 ? w / out->choiceCount : w;
+            int h, rows, fits = 1, sideBySide = 1;
+            for (i = 0; i < out->choiceCount; ++i) {
+                if (m11_host_text_span(state->dialogChoices[i],
+                        strlen(state->dialogChoices[i]), choiceScale,
+                        sourceFont) > slotW - 8) sideBySide = 0;
+            }
+            for (i = 0; i < out->choiceCount; ++i) {
+                if (!m11_host_text_wrap(state->dialogChoices[i],
+                        (sideBySide ? slotW : w) - 8, 1, choiceScale,
+                        sourceFont, 0, &out->choice[i])) fits = 0;
+            }
+            /* Without choices the dismiss hint occupies the bottom row. */
+            rows = out->choiceCount > 0 && !sideBySide ? out->choiceCount : 1;
+            h = 12 + m11_host_text_height(&out->text) + 8 + rows * step + 4;
+            if (!fits || h > M11_FB_HEIGHT - 8) continue;
+            out->scale = scale;
+            out->x = 8;
+            out->w = w;
+            out->h = h;
+            out->y = (M11_FB_HEIGHT - h) / 2;
+            out->textY = out->y + 12;
+            out->stacked = !sideBySide;
+            out->choiceStep = step;
+            out->choiceY = out->y + h - 4 - rows * step;
+            return;
+        }
+    }
+}
+
+static int m11_host_plaque_choice_rect(const M11_HostPlaqueLayout* layout,
+                                       int index, int* x, int* y,
+                                       int* w, int* h) {
+    if (index < 0 || index >= layout->choiceCount) return 0;
+    if (layout->stacked) {
+        *x = layout->x;
+        *w = layout->w;
+        *y = layout->choiceY + index * layout->choiceStep;
+    } else {
+        *w = layout->w / layout->choiceCount;
+        *x = layout->x + index * *w;
+        *y = layout->choiceY;
+    }
+    *h = layout->choiceStep;
+    return 1;
+}
+
+static void m11_draw_host_plaque(const M11_GameViewState* state,
+                                 const M11_HostPlaqueLayout* layout,
+                                 unsigned char* framebuffer,
+                                 int framebufferWidth,
+                                 int framebufferHeight) {
+    int i, x, y, w, h;
+    m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                  layout->x, layout->y, layout->w, layout->h, M11_COLOR_BLACK);
+    m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
+                  layout->x, layout->y, layout->w, layout->h, M11_COLOR_YELLOW);
+    m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
+                  layout->x + 2, layout->y + 2, layout->w - 4, layout->h - 4,
+                  M11_COLOR_BROWN);
+    m11_draw_host_text(framebuffer, framebufferWidth, framebufferHeight,
+                       layout->x + 12, layout->textY, layout->w - 24, 0,
+                       &layout->text, &g_text_shadow);
+    for (i = 0; i < layout->choiceCount; ++i) {
+        if (!m11_host_plaque_choice_rect(layout, i, &x, &y, &w, &h)) continue;
+        m11_draw_host_text(framebuffer, framebufferWidth, framebufferHeight,
+                           x + 4, y + 3, w - 8, 1, &layout->choice[i],
+                           &g_text_small);
+    }
+    if (layout->choiceCount == 0) {
+        M11_HostTextBlock hint;
+        m11_host_text_fit(m11_translate_for_state(state,
+                              "PRESS ANY KEY TO DISMISS"),
+                          layout->w - 24, 1, layout->scale,
+                          m11_host_uses_source_font(state), &hint);
+        m11_draw_host_text(framebuffer, framebufferWidth, framebufferHeight,
+                           layout->x + 12, layout->choiceY + 3,
+                           layout->w - 24, 1, &hint, &g_text_small);
+    }
+}
+
+/* Enlarged achievement notification. The command list still supplies the
+ * accent colour and text; only the host panel is laid out again. */
+static void m11_draw_ra_overlay_scaled(
+    const M11_GameViewState* state, unsigned char* framebuffer,
+    int framebufferWidth, int framebufferHeight,
+    const Firestaff_RA_OverlayCommand* commands, size_t count,
+    unsigned char ui_bank) {
+    enum { PANEL_X = 6, PANEL_Y = 6, TEXT_X = 50, MAX_TEXTS = 3 };
+    const int sourceFont = m11_host_uses_source_font(state);
+    const int panelW = framebufferWidth - 2 * PANEL_X;
+    const int textW = panelW - TEXT_X - 8;
+    const Firestaff_RA_OverlayCommand* texts[MAX_TEXTS];
+    M11_HostTextBlock blocks[MAX_TEXTS];
+    M11_HostTextBlock badge;
+    M11_TextStyle style = g_text_small;
+    unsigned char accent = M11_COLOR_LIGHT_CYAN | ui_bank;
+    int textCount = 0, scale, i, y, height = 0;
+    size_t c;
+    for (c = 0; c < count; ++c) {
+        if (commands[c].type == FIRESTAFF_RA_OVERLAY_COMMAND_BADGE) {
+            accent = m11_ra_overlay_color(commands[c].rgba, commands[c].type) |
+                     ui_bank;
+        } else if (commands[c].type == FIRESTAFF_RA_OVERLAY_COMMAND_TEXT &&
+                   textCount < MAX_TEXTS) {
+            texts[textCount++] = &commands[c];
+        }
+    }
+    if (textCount == 0) return;
+    for (scale = m11_host_text_scale(state); scale >= 1; --scale) {
+        int fits = 1;
+        height = 12;
+        for (i = 0; i < textCount; ++i) {
+            if (!m11_host_text_wrap(texts[i]->text, textW,
+                                    M11_HOST_TEXT_MAX_LINES, scale,
+                                    sourceFont, scale == 1, &blocks[i])) {
+                fits = 0;
+                break;
+            }
+            height += m11_host_text_height(&blocks[i]) + 4;
+        }
+        if (fits && (scale == 1 || height <= framebufferHeight * 2 / 3)) break;
+    }
+    if (height < 50) height = 50;
+    m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                  PANEL_X, PANEL_Y, panelW, height, M11_COLOR_BLACK | ui_bank);
+    m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                  PANEL_X, PANEL_Y, 3, height, accent);
+    m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                  PANEL_X + 8, PANEL_Y + 8, 34, 34, accent);
+    m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                  PANEL_X + 10, PANEL_Y + 10, 30, 30,
+                  M11_COLOR_BLACK | ui_bank);
+    style.color |= ui_bank;
+    style.shadowColor |= ui_bank;
+    m11_host_text_fit("RA", 28, 1, m11_host_text_scale(state), sourceFont,
+                      &badge);
+    m11_draw_host_text(framebuffer, framebufferWidth, framebufferHeight,
+                       PANEL_X + 11, PANEL_Y + 8 + (34 - 7 * badge.scale) / 2,
+                       28, 1, &badge, &style);
+    style.shadowDx = 0;
+    style.shadowDy = 0;
+    y = PANEL_Y + 8;
+    for (i = 0; i < textCount; ++i) {
+        style.color = m11_ra_overlay_color(texts[i]->rgba, texts[i]->type) |
+                      ui_bank;
+        m11_draw_host_text(framebuffer, framebufferWidth, framebufferHeight,
+                           PANEL_X + TEXT_X, y, textW, 0, &blocks[i], &style);
+        y += m11_host_text_height(&blocks[i]) + 4;
+    }
+}
+
 static void m11_draw_ra_overlay(const M11_GameViewState* state,
                                 unsigned char* framebuffer,
                                 int framebufferWidth,
@@ -20616,6 +20996,12 @@ static void m11_draw_ra_overlay(const M11_GameViewState* state,
         framebufferHeight,
         commands,
         sizeof(commands) / sizeof(commands[0]));
+    if (count > 0 && m11_host_text_scale(state) > 1) {
+        m11_draw_ra_overlay_scaled(state, framebuffer, framebufferWidth,
+                                   framebufferHeight, commands, count,
+                                   ui_bank);
+        return;
+    }
     for (i = 0; i < count; ++i) {
         Firestaff_RA_OverlayCommand* cmd = &commands[i];
         unsigned char color = m11_ra_overlay_color(cmd->rgba, cmd->type) | ui_bank;
@@ -26751,9 +27137,7 @@ static void m11_format_session_timer_reminder_line(
         return;
     }
     out[0] = '\0';
-    scale = state ? state->fontScale : 1;
-    if (scale < 1) scale = 1;
-    if (scale > 3) scale = 3;
+    scale = M11_GameView_GetHostDialogTextScale(state);
     if (scale >= 3) {
         m11_format_session_timer_compact_remaining(
             state ? &state->sessionTimerRuntime : NULL, out, outSize);
@@ -26785,6 +27169,9 @@ static void m11_format_session_timer_reminder_line(
  * Source: ReDMCSB M11_GameView_Draw sessionTimerForcedPauseDialogActive
  * block (file-scope coordinates), font constants from
  * G2089_C8_InscriptionCharacterWidth=8 / G2083_C3=6 visible rows. */
+static int m11_forced_pause_dialog_max_text_pixel_width(
+    const M11_ForcedPauseDialogLayout* layout);
+
 static void m11_forced_pause_dialog_clamp_box(
     M11_ForcedPauseDialogLayout* layout,
     int framebufferWidth,
@@ -26822,14 +27209,14 @@ static void m11_forced_pause_dialog_clamp_box(
     }
 }
 
-static void m11_forced_pause_dialog_layout_for(
+static void m11_forced_pause_dialog_layout_at(
     const M11_GameViewState* state,
     int framebufferWidth,
     int framebufferHeight,
+    int scale,
     M11_ForcedPauseDialogLayout* outLayout)
 {
     char remaining[SESSION_TIMER_RUNTIME_TEXT_CAPACITY];
-    int scale;
     int titleX;
     int line1X;
     int line2X;
@@ -26855,9 +27242,6 @@ static void m11_forced_pause_dialog_layout_for(
         return;
     }
     memset(outLayout, 0, sizeof(*outLayout));
-    scale = state ? state->fontScale : 1;
-    if (scale < 1) scale = 1;
-    if (scale > 3) scale = 3;
     outLayout->scale = scale;
 
     SessionTimerRuntime_FormatRemaining(
@@ -26968,13 +27352,34 @@ static void m11_forced_pause_dialog_layout_for(
                                       framebufferHeight);
 }
 
-static void m11_return_confirm_dialog_layout_for(
+/* UI SCALE may request more than a translation has room for. Step down to
+ * the largest scale at which every line fits. FONT SCALE alone keeps its
+ * existing layout, including in Original mode. */
+static void m11_forced_pause_dialog_layout_for(
     const M11_GameViewState* state,
     int framebufferWidth,
     int framebufferHeight,
+    M11_ForcedPauseDialogLayout* outLayout)
+{
+    int scale = M11_GameView_GetHostDialogTextScale(state);
+    if (!outLayout) return;
+    for (;; --scale) {
+        m11_forced_pause_dialog_layout_at(state, framebufferWidth,
+                                          framebufferHeight, scale, outLayout);
+        if (scale <= 1 || m11_host_text_scale(state) == 1 ||
+            m11_forced_pause_dialog_max_text_pixel_width(outLayout) <=
+                outLayout->boxW - 8 * scale) return;
+    }
+}
+
+static void m11_return_confirm_dialog_layout_at(
+    const M11_GameViewState* state,
+    int framebufferWidth,
+    int framebufferHeight,
+    int scale,
+    int shortenPrompt,
     M11_ReturnConfirmDialogLayout* outLayout)
 {
-    int scale;
     int promptAdvance;
     int choice0Advance;
     int choice1Advance;
@@ -26990,9 +27395,6 @@ static void m11_return_confirm_dialog_layout_for(
         return;
     }
     memset(outLayout, 0, sizeof(*outLayout));
-    scale = state ? state->fontScale : 1;
-    if (scale < 1) scale = 1;
-    if (scale > 3) scale = 3;
     outLayout->scale = scale;
 
     if (scale >= 3) {
@@ -27039,7 +27441,7 @@ static void m11_return_confirm_dialog_layout_for(
     if (boxW < 120) {
         boxW = 120;
     }
-    boxH = (scale == 1) ? 50 : (50 + ((scale - 1) * 12));
+    boxH = (scale == 1) ? 50 : (42 + ((scale - 1) * 20));
     if (boxH > framebufferHeight - 8) {
         boxH = framebufferHeight - 8;
     }
@@ -27059,7 +27461,7 @@ static void m11_return_confirm_dialog_layout_for(
     if (promptX < boxX + scale * 6) {
         promptX = boxX + scale * 6;
     }
-    if (promptAdvance > innerW && scale < 3) {
+    if (promptAdvance > innerW && scale < 3 && shortenPrompt) {
         snprintf(outLayout->prompt, sizeof(outLayout->prompt),
                  "RETURN TO MENU?");
         promptAdvance = (int)strlen(outLayout->prompt) *
@@ -27078,6 +27480,30 @@ static void m11_return_confirm_dialog_layout_for(
     outLayout->promptY = boxY + (scale == 1 ? 18 : scale * 9);
     outLayout->choiceY = boxY + boxH - (scale == 1 ? 16 : (scale * 9));
     outLayout->choiceW = boxW / 2;
+}
+
+static void m11_return_confirm_dialog_layout_for(
+    const M11_GameViewState* state,
+    int framebufferWidth,
+    int framebufferHeight,
+    M11_ReturnConfirmDialogLayout* outLayout)
+{
+    int scale = M11_GameView_GetHostDialogTextScale(state);
+    if (!outLayout) return;
+    for (;; --scale) {
+        const int last = scale <= 1 || m11_host_text_scale(state) == 1;
+        int cell, choiceW;
+        m11_return_confirm_dialog_layout_at(state, framebufferWidth,
+                                            framebufferHeight, scale, last,
+                                            outLayout);
+        cell = M11_FONT_CHAR_CELL_WIDTH * scale;
+        choiceW = outLayout->choiceW - 4;
+        if (last ||
+            ((int)strlen(outLayout->prompt) * cell <=
+                 outLayout->boxW - 12 * scale &&
+             (int)strlen(outLayout->choice0) * cell <= choiceW &&
+             (int)strlen(outLayout->choice1) * cell <= choiceW)) return;
+    }
 }
 
 static int m11_forced_pause_dialog_max_text_pixel_width(
@@ -27187,9 +27613,7 @@ static void m11_reminder_banner_layout_for(
     }
     (void)framebufferHeight;
     memset(outLayout, 0, sizeof(*outLayout));
-    scale = state ? state->fontScale : 1;
-    if (scale < 1) scale = 1;
-    if (scale > 3) scale = 3;
+    scale = M11_GameView_GetHostDialogTextScale(state);
     outLayout->scale = scale;
 
     /* Box geometry stays at the source-locked (4, 4, 312, 28)
@@ -27454,6 +27878,21 @@ static void m11_copy_endgame_rect(const DM1_V1_EndgameRectPc34* rect,
     if (outH) *outH = rect->h;
 }
 
+static int m11_v1_chrome_mode_enabled(const M11_GameViewState* state);
+
+/* True where M11_GameView_Draw reaches the host plaque: DM1 and catalog
+ * routes in a non-Original presentation that replaces the V1 chrome. The
+ * other games return from their own renderer before that branch. */
+static int m11_host_plaque_active(const M11_GameViewState* state) {
+    return state && !state->showDebugHUD &&
+           state->presentationMode != M12_PRESENTATION_V1_ORIGINAL &&
+           state->sourceKind != M11_GAME_SOURCE_CSB_BOOT &&
+           state->sourceKind != M11_GAME_SOURCE_DM2_BOOT &&
+           state->sourceKind != M11_GAME_SOURCE_NEXUS_DGN &&
+           state->sourceKind != M11_GAME_SOURCE_THERON_TRACK02 &&
+           !m11_v1_chrome_mode_enabled(state);
+}
+
 static int m11_dialog_choice_at_point(const M11_GameViewState* state,
                                       int x,
                                       int y) {
@@ -27481,6 +27920,19 @@ static int m11_dialog_choice_at_point(const M11_GameViewState* state,
         if (y >= hitY && y < hitY + 25) {
             if (x >= cdlgX && x < cdlgX + choiceW) return 1;       /* YES */
             if (x >= cdlgX + choiceW && x < cdlgX + 2 * choiceW) return 2; /* NO */
+        }
+        return 0;
+    }
+
+    /* Without V1 chrome the renderer paints the Firestaff plaque instead of
+     * the C000 dialog, so its choices are not at the source zones. */
+    if (m11_host_plaque_active(state)) {
+        M11_HostPlaqueLayout plaque;
+        int px, py, pw, ph;
+        m11_host_plaque_layout_for(state, &plaque);
+        for (i = 0; i < plaque.choiceCount; ++i) {
+            if (m11_host_plaque_choice_rect(&plaque, i, &px, &py, &pw, &ph) &&
+                x >= px && x < px + pw && y >= py && y < py + ph) return i + 1;
         }
         return 0;
     }
@@ -53884,6 +54336,87 @@ enum {
     M11_GRAPHICS_POPUP_TAB_H = 12
 };
 
+/* Renderer and pointer input share this geometry. At scale 1 it is the
+ * original right-edge panel. Larger text uses the whole canvas and pages
+ * the rows when they no longer fit. */
+typedef struct {
+    int scale;
+    int x, y, w, h;
+    int closeX, closeY, closeW, closeH;
+    int pageX, pageY, pageW, pageH;
+    int pageIndex, pageCount;
+    int tabX, tabY, tabW, tabH, tabsW;
+    int rowsX, rowsY, rowsW, rowH;
+    int firstRow, visibleRows;
+    int valueX;
+} M11_GraphicsPopupLayout;
+
+static int m11_graphics_popup_row_count(const M11_GameViewState* state,
+                                        int page);
+
+static void m11_graphics_popup_layout_for(const M11_GameViewState* state,
+                                          M11_GraphicsPopupLayout* out) {
+    const int scale = m11_host_text_scale(state);
+    const int rowCount = m11_graphics_popup_row_count(
+        state, state->graphicsPopupPage);
+    memset(out, 0, sizeof(*out));
+    out->scale = scale;
+    out->pageCount = 1;
+    if (scale == 1) {
+        out->x = M11_GRAPHICS_POPUP_X;
+        out->y = M11_GRAPHICS_POPUP_Y;
+        out->w = M11_GRAPHICS_POPUP_W;
+        out->h = M11_GRAPHICS_POPUP_H;
+        out->closeX = out->x + 154;
+        out->closeY = out->y + 6;
+        out->closeW = 28;
+        out->closeH = 12;
+        out->tabX = out->x + M11_GRAPHICS_POPUP_CONTENT_X;
+        out->tabY = out->y + M11_GRAPHICS_POPUP_TAB_Y;
+        out->tabW = M11_GRAPHICS_POPUP_TAB_W;
+        out->tabH = M11_GRAPHICS_POPUP_TAB_H;
+        out->tabsW = M11_GRAPHICS_POPUP_CONTENT_W;
+        out->rowsX = out->tabX;
+        out->rowsY = out->y + 40;
+        out->rowsW = M11_GRAPHICS_POPUP_CONTENT_W;
+        out->rowH = 10;
+        out->visibleRows = 11;
+        out->valueX = out->x + 100;
+        return;
+    }
+    out->x = 4;
+    out->y = 4;
+    out->w = M11_FB_WIDTH - 8;
+    out->h = M11_FB_HEIGHT - 8;
+    out->closeW = 6 * (5 * scale + 1) + 3;
+    out->closeH = 7 * scale + 4;
+    out->closeX = out->x + out->w - 4 - out->closeW;
+    out->closeY = out->y + 2;
+    /* Four tabs: seven, seven, seven and six English glyphs at scale 2. */
+    out->tabX = out->x + 1;
+    out->tabY = out->closeY + out->closeH + 2;
+    out->tabW = 80;
+    out->tabH = 18;
+    out->tabsW = out->w - 2;
+    out->rowsX = out->x + 4;
+    out->rowsY = out->tabY + out->tabH + 2;
+    out->rowsW = out->w - 8;
+    out->rowH = 7 * scale + 2;
+    out->visibleRows = (out->y + out->h - 2 - out->rowsY) / out->rowH;
+    out->valueX = out->rowsX + 148;
+    /* Pages, unlike a scrolling window, keep a row under the pointer while
+     * it is selected and then adjusted with a second click. */
+    out->pageCount = (rowCount + out->visibleRows - 1) / out->visibleRows;
+    out->pageIndex = state->graphicsPopupSelectedRow / out->visibleRows;
+    out->firstRow = out->pageIndex * out->visibleRows;
+    if (out->pageCount > 1) {
+        out->pageW = 3 * (5 * scale + 1) + 3;
+        out->pageH = out->closeH;
+        out->pageX = out->closeX - 6 - out->pageW;
+        out->pageY = out->closeY;
+    }
+}
+
 static int m11_graphics_popup_row_count(const M11_GameViewState* state,
                                         int page) {
     if (page == M11_GRAPHICS_POPUP_PAGE_PRESENTATION) return 9;
@@ -59287,6 +59820,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
     if (state->graphicsPopupActive) {
         const int leftClick = (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0;
         const int rightClick = (buttonMask & DM1_V1_MOUSE_MASK_RIGHT_PC34) != 0;
+        M11_GraphicsPopupLayout popup;
         if (!leftClick && !rightClick) {
             return M11_GAME_INPUT_REDRAW;
         }
@@ -59296,20 +59830,26 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
          * could only be stepped forward.  Keep tabs and the close button
          * left-click-only so the standard right-click decrement gesture
          * cannot accidentally dismiss or change page. */
-        if (m11_point_in_rect(x, y, M11_GRAPHICS_POPUP_X + 154,
-                              M11_GRAPHICS_POPUP_Y + 6, 28, 12)) {
+        m11_graphics_popup_layout_for(state, &popup);
+        if (m11_point_in_rect(x, y, popup.closeX, popup.closeY,
+                              popup.closeW, popup.closeH)) {
             if (!leftClick) return M11_GAME_INPUT_REDRAW;
             state->graphicsPopupActive = 0;
             return M11_GAME_INPUT_REDRAW;
         }
-        if (m11_point_in_rect(x, y,
-                              M11_GRAPHICS_POPUP_X + M11_GRAPHICS_POPUP_CONTENT_X,
-                              M11_GRAPHICS_POPUP_Y + M11_GRAPHICS_POPUP_TAB_Y,
-                              M11_GRAPHICS_POPUP_CONTENT_W,
-                              M11_GRAPHICS_POPUP_TAB_H)) {
+        if (popup.pageCount > 1 &&
+            m11_point_in_rect(x, y, popup.pageX, popup.pageY,
+                              popup.pageW, popup.pageH)) {
+            const int step = leftClick ? 1 : popup.pageCount - 1;
+            state->graphicsPopupSelectedRow =
+                ((popup.pageIndex + step) % popup.pageCount) *
+                popup.visibleRows;
+            return M11_GAME_INPUT_REDRAW;
+        }
+        if (m11_point_in_rect(x, y, popup.tabX, popup.tabY,
+                              popup.tabsW, popup.tabH)) {
             if (!leftClick) return M11_GAME_INPUT_REDRAW;
-            int tab = (x - (M11_GRAPHICS_POPUP_X + M11_GRAPHICS_POPUP_CONTENT_X)) /
-                      M11_GRAPHICS_POPUP_TAB_W;
+            int tab = (x - popup.tabX) / popup.tabW;
             if (tab < 0) tab = 0;
             if (tab >= M11_GRAPHICS_POPUP_PAGE_COUNT)
                 tab = M11_GRAPHICS_POPUP_PAGE_COUNT - 1;
@@ -59317,11 +59857,9 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             state->graphicsPopupSelectedRow = 0;
             return M11_GAME_INPUT_REDRAW;
         }
-        if (m11_point_in_rect(x, y,
-                              M11_GRAPHICS_POPUP_X + M11_GRAPHICS_POPUP_CONTENT_X,
-                              M11_GRAPHICS_POPUP_Y + 40,
-                              M11_GRAPHICS_POPUP_CONTENT_W, 110)) {
-            int row = (y - (M11_GRAPHICS_POPUP_Y + 40)) / 10;
+        if (m11_point_in_rect(x, y, popup.rowsX, popup.rowsY, popup.rowsW,
+                              popup.visibleRows * popup.rowH)) {
+            int row = popup.firstRow + (y - popup.rowsY) / popup.rowH;
             if (row >= 0 && row < m11_graphics_popup_row_count(state, state->graphicsPopupPage)) {
                 if (row == state->graphicsPopupSelectedRow) {
                     return m11_graphics_popup_adjust(state, rightClick ? -1 : 1)
@@ -100420,6 +100958,11 @@ static void m11_draw_fullscreen_map(const M11_GameViewState* state,
     int cellSize;
     int offsetX, offsetY;
     int gx, gy;
+    const int savedFontScale = g_m11_font_scale_override;
+    const int hostScale = m11_host_text_scale(state);
+    const int textScale = M11_GameView_GetHostDialogTextScale(state);
+    /* Room for the title above the grid and the hint below it. */
+    const int titleH = hostScale > 1 ? 8 * textScale + 6 : 18;
 
     if (!state || !state->active || !state->world.dungeon) return;
     if (state->world.party.mapIndex < 0 ||
@@ -100446,6 +100989,8 @@ static void m11_draw_fullscreen_map(const M11_GameViewState* state,
     m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
                   panelX, panelY, panelW, panelH, M11_COLOR_DARK_GRAY);
 
+    if (hostScale > 1) g_m11_font_scale_override = textScale;
+
     /* Title — compact, no debug dimensions */
     {
         char mapTitle[32];
@@ -100460,14 +101005,15 @@ static void m11_draw_fullscreen_map(const M11_GameViewState* state,
     /* Compute cell size to fit map in available area */
     {
         int availW = panelW - 12;
-        int availH = panelH - 28; /* title + footer headroom */
+        int availH = hostScale > 1 ? panelH - 2 * titleH
+                                   : panelH - 28; /* title + footer */
         int cw = availW / mapW;
         int ch = availH / mapH;
         cellSize = cw < ch ? cw : ch;
         if (cellSize < 2) cellSize = 2;
         if (cellSize > 12) cellSize = 12;
         offsetX = panelX + 6 + (availW - mapW * cellSize) / 2;
-        offsetY = panelY + 18 + (availH - mapH * cellSize) / 2;
+        offsetY = panelY + titleH + (availH - mapH * cellSize) / 2;
     }
 
     /* Draw each tile */
@@ -100509,13 +101055,15 @@ static void m11_draw_fullscreen_map(const M11_GameViewState* state,
 
     /* Footer — minimal dismiss hint, not a keybinding cheat sheet */
     {
-        int fs = state->fontScale > 1 ? state->fontScale : 1;
+        int fs = hostScale > 1 ? textScale
+                 : state->fontScale > 1 ? state->fontScale : 1;
         int footerH = 8 * fs + 4;
         M11_TextStyle footerStyle = g_text_small;
         footerStyle.color = M11_COLOR_DARK_GRAY;
         m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
                       panelX + 6, panelY + panelH - footerH, "PRESS M", &footerStyle);
     }
+    g_m11_font_scale_override = savedFontScale;
 }
 
 /* ── Full inventory panel (I key) ──
@@ -103553,6 +104101,30 @@ static void m11_theron_draw_mouse_controls(
     }
 }
 
+static void m11_draw_graphics_popup_row(unsigned char* framebuffer,
+                                        int framebufferWidth,
+                                        int framebufferHeight,
+                                        const M11_GraphicsPopupLayout* popup,
+                                        int row,
+                                        const char* label,
+                                        const char* value,
+                                        const M11_TextStyle* style) {
+    const int y = popup->rowsY + (row - popup->firstRow) * popup->rowH;
+    if (popup->scale == 1) {
+        m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
+                      popup->x + 8, y + 2, label, style);
+        m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
+                      popup->valueX, y + 2, value, style);
+        return;
+    }
+    m11_draw_host_slot_text(framebuffer, framebufferWidth, framebufferHeight,
+        popup->rowsX, y, popup->valueX - popup->rowsX - 4, popup->rowH,
+        popup->scale, 0, label, style);
+    m11_draw_host_slot_text(framebuffer, framebufferWidth, framebufferHeight,
+        popup->valueX, y, popup->rowsX + popup->rowsW - popup->valueX,
+        popup->rowH, popup->scale, 0, value, style);
+}
+
 void M11_GameView_DrawGraphicsPopup(const M11_GameViewState* state,
                                     unsigned char* framebuffer,
                                     int framebufferWidth,
@@ -103571,6 +104143,7 @@ void M11_GameView_DrawGraphicsPopup(const M11_GameViewState* state,
     M12_Config config;
     int i, slot, rowCount, v2;
     char value[40];
+    M11_GraphicsPopupLayout popup;
     M11_TextStyle title = g_text_title;
     M11_TextStyle normal = g_text_small;
     M11_TextStyle selected = g_text_small;
@@ -103592,34 +104165,60 @@ void M11_GameView_DrawGraphicsPopup(const M11_GameViewState* state,
     title.color = M11_COLOR_YELLOW;
     normal.color = M11_COLOR_WHITE;
     selected.color = M11_COLOR_LIGHT_GREEN;
+    m11_graphics_popup_layout_for(state, &popup);
     m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
-                  M11_GRAPHICS_POPUP_X, M11_GRAPHICS_POPUP_Y,
-                  M11_GRAPHICS_POPUP_W, M11_GRAPHICS_POPUP_H,
-                  M11_COLOR_BLACK);
+                  popup.x, popup.y, popup.w, popup.h, M11_COLOR_BLACK);
     m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
-                  M11_GRAPHICS_POPUP_X, M11_GRAPHICS_POPUP_Y,
-                  M11_GRAPHICS_POPUP_W, M11_GRAPHICS_POPUP_H,
-                  M11_COLOR_LIGHT_BLUE);
+                  popup.x, popup.y, popup.w, popup.h, M11_COLOR_LIGHT_BLUE);
+    if (popup.scale > 1) {
+        /* The enlarged FPS counter occupies the title's corner. */
+        if (!state->fpsOverlayEnabled) {
+            m11_draw_host_slot_text(framebuffer, framebufferWidth,
+                framebufferHeight, popup.x + 6, popup.closeY,
+                (popup.pageCount > 1 ? popup.pageX : popup.closeX) -
+                    popup.x - 10,
+                popup.closeH, popup.scale, 0, "GRAPHICS", &title);
+        }
+        m11_draw_host_slot_text(framebuffer, framebufferWidth,
+            framebufferHeight, popup.closeX + 2, popup.closeY,
+            popup.closeW - 2, popup.closeH, popup.scale, 0, "F10  X", &normal);
+        if (popup.pageCount > 1) {
+            snprintf(value, sizeof(value), "%d/%d", popup.pageIndex + 1,
+                     popup.pageCount);
+            m11_draw_host_slot_text(framebuffer, framebufferWidth,
+                framebufferHeight, popup.pageX + 2, popup.pageY,
+                popup.pageW - 2, popup.pageH, popup.scale, 0, value,
+                &selected);
+        }
+    } else {
     m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
                   M11_GRAPHICS_POPUP_X + 6, M11_GRAPHICS_POPUP_Y + 5,
                   "GRAPHICS", &title);
     m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
                   M11_GRAPHICS_POPUP_X + 154, M11_GRAPHICS_POPUP_Y + 8,
                   "F10  X", &normal);
+    }
     for (i = 0; i < M11_GRAPHICS_POPUP_PAGE_COUNT; ++i) {
-        int tabX = M11_GRAPHICS_POPUP_X + M11_GRAPHICS_POPUP_CONTENT_X +
-                   i * M11_GRAPHICS_POPUP_TAB_W;
+        int tabX = popup.tabX + i * popup.tabW;
+        const int tabRight = i + 1 == M11_GRAPHICS_POPUP_PAGE_COUNT
+            ? popup.tabX + popup.tabsW : tabX + popup.tabW;
         int activeTab = i == state->graphicsPopupPage;
         M11_TextStyle tabStyle = activeTab ? selected : normal;
         if (activeTab) {
             m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
-                          tabX, M11_GRAPHICS_POPUP_Y + M11_GRAPHICS_POPUP_TAB_Y,
-                          M11_GRAPHICS_POPUP_TAB_W - 1,
-                          M11_GRAPHICS_POPUP_TAB_H, M11_COLOR_DARK_GRAY);
+                          tabX, popup.tabY, tabRight - tabX - 1,
+                          popup.tabH, M11_COLOR_DARK_GRAY);
             m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
-                          tabX, M11_GRAPHICS_POPUP_Y + M11_GRAPHICS_POPUP_TAB_Y,
-                          M11_GRAPHICS_POPUP_TAB_W - 1,
-                          M11_GRAPHICS_POPUP_TAB_H, M11_COLOR_LIGHT_BLUE);
+                          tabX, popup.tabY, tabRight - tabX - 1,
+                          popup.tabH, M11_COLOR_LIGHT_BLUE);
+        }
+        if (popup.scale > 1) {
+            /* Tabs share one row, so their text stops at scale 2. */
+            m11_draw_host_slot_text(framebuffer, framebufferWidth,
+                framebufferHeight, tabX + 2, popup.tabY,
+                tabRight - tabX - 4, popup.tabH, 2, 0,
+                m11_translate_shell_ui(tabNames[i]), &tabStyle);
+            continue;
         }
         /* The longest labels are seven 6px cells (42px), exactly fitting the
          * 43px inner tab.  Keep this explicit instead of relying on a later
@@ -103638,7 +104237,9 @@ void M11_GameView_DrawGraphicsPopup(const M11_GameViewState* state,
         M11_TextStyle line = i == state->graphicsPopupSelectedRow ? selected :
                              ((!v2 && (state->graphicsPopupPage == M11_GRAPHICS_POPUP_PAGE_FILTERS ||
                                        state->graphicsPopupPage == M11_GRAPHICS_POPUP_PAGE_EFFECTS)) ? title : normal);
-        int y = M11_GRAPHICS_POPUP_Y + 42 + i * 10;
+        if (i < popup.firstRow || i >= popup.firstRow + popup.visibleRows) {
+            continue;
+        }
         value[0] = '\0';
         if (state->graphicsPopupPage == M11_GRAPHICS_POPUP_PAGE_PRESENTATION) {
             switch (i) {
@@ -103694,10 +104295,8 @@ void M11_GameView_DrawGraphicsPopup(const M11_GameViewState* state,
                 case 4: snprintf(value, sizeof(value), "%dX", config.csbV2ScalePercent / 100); break;
                 default: snprintf(value, sizeof(value), "%s", config.csbV2BilinearEnabled ? "ON" : "OFF"); break;
             }
-            m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
-                          M11_GRAPHICS_POPUP_X + 8, y, csbFilters[i], &line);
-            m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
-                          M11_GRAPHICS_POPUP_X + 100, y, value, &line);
+            m11_draw_graphics_popup_row(framebuffer, framebufferWidth,
+                framebufferHeight, &popup, i, csbFilters[i], value, &line);
             continue;
         } else if (state->graphicsPopupPage == M11_GRAPHICS_POPUP_PAGE_FILTERS &&
                    state->sourceKind == M11_GAME_SOURCE_THERON_TRACK02) {
@@ -103712,20 +104311,16 @@ void M11_GameView_DrawGraphicsPopup(const M11_GameViewState* state,
                 case 4: snprintf(value, sizeof(value), "%dX", config.theronV2ScalePercent / 100); break;
                 default: snprintf(value, sizeof(value), "%s", config.theronV2BilinearEnabled ? "ON" : "OFF"); break;
             }
-            m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
-                          M11_GRAPHICS_POPUP_X + 8, y, theronFilters[i], &line);
-            m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
-                          M11_GRAPHICS_POPUP_X + 100, y, value, &line);
+            m11_draw_graphics_popup_row(framebuffer, framebufferWidth,
+                framebufferHeight, &popup, i, theronFilters[i], value, &line);
             continue;
         } else if ((state->graphicsPopupPage == M11_GRAPHICS_POPUP_PAGE_FILTERS ||
                     state->graphicsPopupPage == M11_GRAPHICS_POPUP_PAGE_EFFECTS) &&
                    state->sourceKind != M11_GAME_SOURCE_BUILTIN_CATALOG &&
                    state->sourceKind != M11_GAME_SOURCE_CSB_BOOT &&
                    state->sourceKind != M11_GAME_SOURCE_THERON_TRACK02) {
-            m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
-                          M11_GRAPHICS_POPUP_X + 8, y, "SOURCE LOCKED", &line);
-            m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
-                          M11_GRAPHICS_POPUP_X + 100, y, "REAL CHAIN NEEDED", &line);
+            m11_draw_graphics_popup_row(framebuffer, framebufferWidth,
+                framebufferHeight, &popup, i, "SOURCE LOCKED", "REAL CHAIN NEEDED", &line);
             continue;
         } else if (state->graphicsPopupPage == M11_GRAPHICS_POPUP_PAGE_FILTERS) {
             switch (i) {
@@ -103753,11 +104348,8 @@ void M11_GameView_DrawGraphicsPopup(const M11_GameViewState* state,
                 default: snprintf(value, sizeof(value), "%s", config.dm1V2SmoothTurnPanEnabled ? "ON" : "OFF"); break;
             }
         }
-        m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
-                      M11_GRAPHICS_POPUP_X + 8, y,
-                      m11_translate_shell_ui(rows[i]), &line);
-        m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
-                      M11_GRAPHICS_POPUP_X + 100, y, value, &line);
+        m11_draw_graphics_popup_row(framebuffer, framebufferWidth,
+                framebufferHeight, &popup, i, m11_translate_shell_ui(rows[i]), value, &line);
     }
 }
 
@@ -103795,6 +104387,21 @@ void M11_GameView_DrawFpsOverlay(const M11_GameViewState* state,
     }
     style.color = M11_COLOR_YELLOW;
     snprintf(text, sizeof(text), "FPS %u", state->fpsOverlayValue);
+    if (m11_host_text_scale(state) > 1) {
+        M11_HostTextBlock block;
+        int boxW, boxH;
+        m11_host_text_fit(text, framebufferWidth - 16, 1,
+                          m11_host_text_scale(state), 0, &block);
+        boxW = block.width + 6;
+        boxH = 7 * block.scale + 4;
+        m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                      4, 4, boxW, boxH, M11_COLOR_BLACK);
+        m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
+                      4, 4, boxW, boxH, M11_COLOR_LIGHT_BLUE);
+        m11_draw_host_text(framebuffer, framebufferWidth, framebufferHeight,
+                           7, 6, block.width, 0, &block, &style);
+        return;
+    }
     m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                   4, 4, 48, 11, M11_COLOR_BLACK);
     m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
@@ -107993,6 +108600,7 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         int textY;
         int drewSourceBackdrop = 0;
         int drewReturnConfirmModal = 0;
+        int drewHostPlaque = 0;
         if (state->returnToMenuConfirmActive && !state->quitGuardActive) {
             M11_ReturnConfirmDialogLayout confirmLayout;
             /* Dim the current game content heavily — the actual game view
@@ -108020,6 +108628,9 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
             dlgW = confirmLayout.boxW;
             dlgH = confirmLayout.boxH;
             drewSourceBackdrop = 0;
+            if (m11_host_text_scale(state) > 1) {
+                g_m11_font_scale_override = confirmLayout.scale;
+            }
             m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
                           confirmLayout.promptX, confirmLayout.promptY,
                           confirmLayout.prompt, &g_text_shadow);
@@ -108041,6 +108652,7 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                         label, &g_text_small);
                 }
             }
+            g_m11_font_scale_override = state->fontScale;
             drewReturnConfirmModal = 1;
         } else if (m11_v1_chrome_mode_enabled(state)) {
             drewSourceBackdrop = m11_draw_dm_dialog_backdrop(
@@ -108055,7 +108667,17 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
             !drewSourceBackdrop && !state->returnToMenuConfirmActive) {
             return;
         }
-        if (!drewSourceBackdrop && !state->returnToMenuConfirmActive) {
+        if (!drewReturnConfirmModal && m11_host_plaque_active(state)) {
+            M11_HostPlaqueLayout plaque;
+            m11_host_plaque_layout_for(state, &plaque);
+            if (plaque.scale > 1) {
+                m11_draw_host_plaque(state, &plaque, framebuffer,
+                                     framebufferWidth, framebufferHeight);
+                drewHostPlaque = 1;
+            }
+        }
+        if (!drewHostPlaque && !drewSourceBackdrop &&
+            !state->returnToMenuConfirmActive) {
             m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                           dlgX, dlgY, dlgW, dlgH, M11_COLOR_BLACK);
             m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
@@ -108089,7 +108711,7 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         }
         /* Word-wrap the dialog text into the box.  Source-dialog mode uses the
          * C469 zone width decision instead of the old fixed 40-character cut. */
-        if (drewReturnConfirmModal) {
+        if (drewReturnConfirmModal || drewHostPlaque) {
             /* The scale-aware return modal draws its own prompt and choices
              * above; skip the generic plaque/choice renderer so the text
              * does not double-paint or reuse the fixed 40-character split. */
@@ -108163,7 +108785,7 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                               dlgX + 12, textY + 14, line2, &g_text_shadow);
             }
         }
-        if (!drewReturnConfirmModal &&
+        if (!drewReturnConfirmModal && !drewHostPlaque &&
             (state->showDebugHUD || !m11_v1_chrome_mode_enabled(state))) {
             if (state->dialogChoiceCount > 0) {
                 int i;
@@ -108194,7 +108816,21 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
     }
 
     /* Rest / death overlay */
-    if (state->partyDead&&!m11_dm1_loss_owner(state)) {
+    if (m11_host_text_scale(state) > 1 && !m11_dm1_loss_owner(state) &&
+        (state->partyDead || state->resting)) {
+        if (state->partyDead) {
+            m11_draw_host_notice(state, framebuffer, framebufferWidth,
+                framebufferHeight, M11_COLOR_LIGHT_RED,
+                m11_translate_for_state(state, "GAME OVER"), &g_text_title,
+                m11_translate_for_state(state, "LOAD SAVE OR ESC TO MENU"),
+                &g_text_shadow);
+        } else {
+            m11_draw_host_notice(state, framebuffer, framebufferWidth,
+                framebufferHeight, M11_COLOR_LIGHT_BLUE,
+                m11_translate_for_state(state, "RESTING..."), &g_text_shadow,
+                m11_translate_for_state(state, "R TO WAKE"), &g_text_small);
+        }
+    } else if (state->partyDead&&!m11_dm1_loss_owner(state)) {
         m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                       60, 70, 200, 60, M11_COLOR_BLACK);
         m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
@@ -108432,7 +109068,8 @@ static void m11_draw_session_timer_overlay(
     g_drawState = state;
     g_activeOriginalFont = state->originalFontAvailable
         ? &state->originalFont : NULL;
-    g_m11_font_scale_override = state->fontScale;
+    g_m11_font_scale_override = m11_host_text_scale(state) > 1
+        ? M11_GameView_GetHostDialogTextScale(state) : state->fontScale;
 
     /* ── Session-timer runtime overlay (in-game UX boundary) ────────
      * Draw the reminder banner + forced-pause confirm dialog on top of
@@ -108481,6 +109118,9 @@ static void m11_draw_session_timer_overlay(
         M11_TextStyle pauseStyle = g_text_small;
         m11_forced_pause_dialog_layout_for(state, framebufferWidth,
                                            framebufferHeight, &pauseLayout);
+        if (m11_host_text_scale(state) > 1) {
+            g_m11_font_scale_override = pauseLayout.scale;
+        }
         m11_dim_rect(framebuffer, framebufferWidth, framebufferHeight,
                      0, 0, framebufferWidth, framebufferHeight, 5);
         m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,

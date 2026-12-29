@@ -1,0 +1,12 @@
+    {0x03354262u, 0x03354262u}, /* reminder */
+    {0x024a83cdu, 0x024a83cdu}, /* forced-pause */
+    {0xe382dee9u, 0xe382dee9u}, /* return-confirm */
+    {0xa1d605efu, 0x837ff7e8u}, /* plaque */
+    {0x658ecaf6u, 0x2795f507u}, /* plaque-choices */
+    {0x80165d69u, 0x80165d69u}, /* rest */
+    {0x1bf2ad29u, 0x1bf2ad29u}, /* death */
+    {0xd3880c43u, 0xd3880c43u}, /* achievement */
+    {0xcd45d84eu, 0xb1154ceau}, /* f10-panel */
+    {0x596acc6cu, 0x596acc6cu}, /* fps */
+    {0x6a0d4901u, 0x6a0d4901u}, /* combat-log */
+    {0xcc00c7dcu, 0xcc00c7dcu}, /* map */

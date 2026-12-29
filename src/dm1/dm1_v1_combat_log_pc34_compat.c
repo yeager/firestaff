@@ -10,6 +10,7 @@
 #include "dm1_v1_combat_log_pc34_compat.h"
 #include "m11_qol_runtime.h"
 #include "font_m11.h"
+#include "ui_scale_m11.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -154,7 +155,8 @@ static void put_pixel(unsigned char* fb, int fbW, int fbH,
 }
 
 static int draw_glyph_minifont(unsigned char* fb, int fbW, int fbH,
-                               int x, int y, char ch, unsigned char color) {
+                               int x, int y, char ch, unsigned char color,
+                               int scale) {
     const unsigned char* glyph;
     int gx, gy;
     int idx;
@@ -170,19 +172,26 @@ static int draw_glyph_minifont(unsigned char* fb, int fbW, int fbH,
         unsigned char row = glyph[gy];
         for (gx = 0; gx < 3; ++gx) {
             if (row & (1u << (2 - gx))) {
-                put_pixel(fb, fbW, fbH, x + gx, y + gy, color);
+                int sx, sy;
+                for (sy = 0; sy < scale; ++sy) {
+                    for (sx = 0; sx < scale; ++sx) {
+                        put_pixel(fb, fbW, fbH, x + gx * scale + sx,
+                                  y + gy * scale + sy, color);
+                    }
+                }
             }
         }
     }
-    return 4; /* glyph width + 1px spacing */
+    return 4 * scale; /* glyph width + 1px spacing */
 }
 
 static int draw_text_minifont(unsigned char* fb, int fbW, int fbH,
-                              int x, int y, const char* text, unsigned char color) {
+                              int x, int y, const char* text, unsigned char color,
+                              int scale) {
     int px = x;
     if (!text) return 0;
     while (*text) {
-        px += draw_glyph_minifont(fb, fbW, fbH, px, y, *text, color);
+        px += draw_glyph_minifont(fb, fbW, fbH, px, y, *text, color, scale);
         ++text;
     }
     return px - x;
@@ -203,6 +212,10 @@ void DM1_CombatLog_Render(M11_GameViewState* state,
     unsigned char fontFg = 15; /* white */
     unsigned char fontBg = 0;  /* black background dither */
     int useOriginalFont = 0;
+    /* Host text: UI SCALE applies outside Original mode only. */
+    const int scale = state &&
+        state->presentationMode != M12_PRESENTATION_V1_ORIGINAL
+            ? M11_UIScale_GetFontScale() : 1;
 
     if (!fb || fbW <= 0 || fbH <= 0) return;
     if (!M11_QolRuntime_GetCombatLogEnabled()) return;
@@ -227,6 +240,7 @@ void DM1_CombatLog_Render(M11_GameViewState* state,
     } else {
         lineH = 6;
     }
+    lineH *= scale;
 
     maxLines = M11_QolRuntime_GetCombatLogMaxLines();
     if (maxLines < 1) maxLines = 1;
@@ -235,6 +249,12 @@ void DM1_CombatLog_Render(M11_GameViewState* state,
     displayLines = 5;
     if (displayLines > maxLines) displayLines = maxLines;
     if (displayLines > g_count) displayLines = g_count;
+
+    /* Larger rows show fewer entries instead of leaving the bar. */
+    if (scale > 1 && displayLines > (fbH / 3 - 4) / lineH) {
+        displayLines = (fbH / 3 - 4) / lineH;
+        if (displayLines < 1) displayLines = 1;
+    }
 
     barH = displayLines * lineH + 4;
     if (barH > fbH / 3) barH = fbH / 3;
@@ -263,6 +283,13 @@ void DM1_CombatLog_Render(M11_GameViewState* state,
         const DM1_V1_CombatLogEntryPc34* e = &g_ring[slot];
         int ly = barY + 2 + i * lineH;
         unsigned char color;
+        int textScale = scale;
+        /* A long entry keeps the largest size at which it is complete. */
+        while (textScale > 1 &&
+               (int)strlen(e->text) * (useOriginalFont ? 8 : 4) * textScale >
+                   fbW - 4) {
+            --textScale;
+        }
         switch (e->type) {
             case DM1_V1_COMBAT_LOG_TYPE_CHAMP_HIT:    color = 14; break; /* yellow */
             case DM1_V1_COMBAT_LOG_TYPE_CREATURE_HIT: color = 12; break; /* red */
@@ -272,10 +299,11 @@ void DM1_CombatLog_Render(M11_GameViewState* state,
         }
         if (useOriginalFont) {
             M11_Font_DrawString(&state->originalFont, fb, fbW, fbH,
-                                2, ly, e->text, color, -1, 1);
+                                2, ly, e->text, color, -1, textScale);
         } else {
             (void)fontBg;
-            draw_text_minifont(fb, fbW, fbH, 2, ly, e->text, color);
+            draw_text_minifont(fb, fbW, fbH, 2, ly, e->text, color,
+                               textScale);
         }
     }
 }

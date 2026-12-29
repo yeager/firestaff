@@ -20,8 +20,9 @@
  *     presented physical size is source size x presentation scale.
  *
  *  2. The M11 UI scale percent (100/150/200, ui_scale_m11.h) scales
- *     modern launcher text, but is not consumed by the in-game hit-test
- *     or HUD-geometry path.  Game hit-zone geometry therefore stays
+ *     modern launcher text and Firestaff's own in-game panels, which own
+ *     their pointer layouts.  The source hit-test and HUD-geometry path
+ *     does not consume it.  Source hit-zone geometry therefore stays
  *     UI-scale independent.  The audit pins that finding (identical
  *     floor counts at every percent) and also records the hypothetical
  *     M11_UIScale_Apply-adjusted sizes for a future UI-scale-aware HUD.

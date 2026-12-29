@@ -1518,11 +1518,14 @@ for commit `3fd0f5886`.
   transform and verify each host-owned HUD layer before claiming full
   coverage. Visual parity remains deferred.
 
-- Extend UI SCALE to host-owned in-game HUD text. The modern M12 launcher and both scan-progress
-  surfaces now scale menu text from the saved 100/150/200 setting; controls
-  and their pointer rectangles remain in the same canvas coordinates. The
-  scan/menu regression verifies changed text pixels and the same tab hit at
-  100% and 200%. Game-HUD scaling remains open.
+- Finish UI SCALE coverage.
+  UI SCALE now covers the launcher, scan progress and the host-owned in-game
+  text listed in [docs/UI_SCALE.md](docs/UI_SCALE.md). Still at 100%: text in
+  fixed artwork cells (the V2.2 party slots, the Theron mouse pad, the
+  non-source inventory and spell workbenches), debug HUD text and the
+  start-up failure pages. These need a new layout, not larger glyphs. Check
+  the enlarged panels in a real window with authenticated DM1, CSB and DM2
+  media.
 
 - Extend the AMBIENT combat context beyond DM1. AMBIENT now plays (see
   DONE.md), but only DM1 has a proven source timestamp for creature attacks.

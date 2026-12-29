@@ -310,9 +310,7 @@ static void m11_ax_format_session_timer_reminder_line(
         return;
     }
     out[0] = '\0';
-    scale = state ? state->fontScale : 1;
-    if (scale < 1) scale = 1;
-    if (scale > 3) scale = 3;
+    scale = M11_GameView_GetHostDialogTextScale(state);
     if (scale >= 3) {
         seconds = SessionTimerRuntime_RemainingSeconds(
             state ? &state->sessionTimerRuntime : NULL);

@@ -36926,6 +36926,25 @@ endif()
         LABELS "tier2;m11;ui-scale;accessibility"
     )
 
+    # UI SCALE on host-owned in-game text: 100% frames match the recorded
+    # baseline, 150/200 enlarge the text, Original mode never changes, and
+    # clicks land on what is drawn. Needs no original game media.
+    add_executable(test_m11_host_text_ui_scale
+        tests/test_m11_host_text_ui_scale.c
+    )
+    target_link_libraries(test_m11_host_text_ui_scale PRIVATE firestaff_m11)
+    if(NOT MSVC)
+        target_compile_options(test_m11_host_text_ui_scale PRIVATE -Wall -Wextra -O2)
+    endif()
+    add_test(
+        NAME m11_host_text_ui_scale
+        COMMAND test_m11_host_text_ui_scale "${CMAKE_CURRENT_SOURCE_DIR}/po"
+    )
+    set_tests_properties(m11_host_text_ui_scale PROPERTIES
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy"
+        LABELS "tier1;m11;ui-scale;accessibility"
+    )
+
     # M11 colorblind daltonization gate. Pins the 3x3 fixed-point
     # matrix contract for the four modes (Off / Deuteranopia /
     # Protanopia / Tritanopia), the OFF-mode short-circuit, the
