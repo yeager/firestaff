@@ -430,6 +430,32 @@ int main(void)
             if (mesh.quads[q].source_square == sides[0])
                 up_treads += mesh.quads[q].surface == CSB_V22_MESH_STAIR_TREAD;
         assert(up_treads == 4);
+        /* G122 is shared by the D2 side-up and side-down source views. */
+        for (int i = 0; i < CSB_V22_SCENE_SNAPSHOT_CELLS; ++i) {
+            snapshot.cells[i].square_type = 1;
+            snapshot.cells[i].raw_square = 0x20;
+            if (snapshot.cells[i].local.depth == 2 &&
+                (snapshot.cells[i].local.lateral == -1 ||
+                 snapshot.cells[i].local.lateral == 1)) {
+                int side = snapshot.cells[i].local.lateral > 0;
+                sides[side] = i;
+                snapshot.cells[i].square_type = 3;
+                snapshot.cells[i].raw_square = side ? 0x60 : 0x64;
+            }
+        }
+        assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+        check_winding(&mesh);
+        for (int side = 0; side < 2; ++side) {
+            int floor = 0, timber = 0, ceiling = 0;
+            for (int q = 0; q < mesh.quad_count; ++q) {
+                const CSB_V22_MeshQuad *quad = &mesh.quads[q];
+                if (quad->source_square != sides[side]) continue;
+                floor += quad->surface == CSB_V22_MESH_FLOOR;
+                timber += quad->surface == CSB_V22_MESH_STAIR_TIMBER;
+                ceiling += quad->surface == CSB_V22_MESH_CEILING;
+            }
+            assert(floor == 1 && timber == 6 && ceiling == 1);
+        }
     }
     puts("csb_v22_scene_mesh: quads, normals and admission passed");
     return 0;

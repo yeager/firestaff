@@ -23151,3 +23151,17 @@ static entry candidates starting at 0x2400 in the reachable audit. The
 same check starting at 0x1800 selected eight instructions and all 128
 instruction/vector comparisons agreed with x86. This is a bounded
 instruction check and does not establish runtime or video parity.
+
+## CSB Modern D2 side-stair rail
+
+DUNVIEW.C F0119/F0120 select the same G122 side image for up and
+down stairs at D2, with a horizontal mirror on the right. Controlled
+F31E Tsugaru views matched all 39 painted G122 samples at native
+offsets (60,55) and (156,56). The Modern fit preserves the visible
+floor and adds a solid timber rail on either side.
+
+The red/orange mask overlaps 16/35 union pixels on the left and
+16/36 on the right. The previous render had no rail samples and left
+a black floor gap. Local geometry checks cover both signs and sides.
+F31E/J fixture checks pass. These controlled views do not establish
+movement continuity or the geometry below the visible floor.

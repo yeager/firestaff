@@ -268,23 +268,29 @@ static void add_down_front(CSB_V22_SceneMesh *mesh, int square, int distance)
     }
 }
 
-/* DUNVIEW.C F0122 selects C826/C827 for the D1 side down stair.
- * The F31 G124 painting exposes a short timber rail along the near
- * edge, with the corridor floor continuing below it. Fit that rail
- * in depth so it remains solid during a lateral camera movement. */
-static void add_down_side_d1(CSB_V22_SceneMesh *mesh, int square, int lateral)
+/* DUNVIEW.C F0122/F0123 select C826/C827 for D1 side down stairs.
+ * F0119/F0120 use C826/C827 for the shared D2 side image. F31 G124
+ * and G122 expose a short rail above the continuing corridor floor.
+ * Fit it in depth so it remains solid during lateral camera movement. */
+static void add_side_stair_rail(CSB_V22_SceneMesh *mesh, int square,
+                                int lateral, int distance)
 {
     const float up[3] = {0, 1, 0};
     float left = (float)lateral - 0.5f, right = left + 1.0f;
+    float near_z = 0.5f - (float)distance;
     const float floor[4][3] = {
-        {left,0,-0.5f},{right,0,-0.5f},{right,0,-1.5f},{left,0,-1.5f}
+        {left,0,near_z},{right,0,near_z},
+        {right,0,near_z-1.0f},{left,0,near_z-1.0f}
     };
     float edge = lateral > 0 ? left + 0.02f : right - 0.02f;
-    float start[3] = {edge, 0.425f, -0.615f};
-    float end[3] = {edge, 0.372f, -1.09f};
+    float start[3] = {edge, distance == 1 ? 0.425f : 0.452f,
+                      distance == 1 ? -0.615f : -1.535f};
+    float end[3] = {edge, distance == 1 ? 0.372f : 0.399f,
+                    distance == 1 ? -1.09f : -2.036f};
     add_quad(mesh, square, CSB_V22_MESH_FLOOR, up, floor);
-    map_last_floor_piece(mesh, left, -0.5f);
-    add_stair_timber(mesh, square, start, end, 0.015f, 0.030f, 0);
+    map_last_floor_piece(mesh, left, near_z);
+    add_stair_timber(mesh, square, start, end, 0.015f,
+                     distance == 1 ? 0.030f : 0.027f, 0);
 }
 
 /* A destroyed door's cutout must occupy the same world positions on both
@@ -687,9 +693,12 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
             if (!side && sign > 0 && cell->local.depth == 0 &&
                 cell->local.lateral == 0) {
                 add_up_landing(next, square);
-            } else if (side && sign < 0 && cell->local.depth == 1 &&
+            } else if (side &&
+                       ((sign < 0 && cell->local.depth == 1) ||
+                        cell->local.depth == 2) &&
                        (cell->local.lateral == -1 || cell->local.lateral == 1)) {
-                add_down_side_d1(next, square, cell->local.lateral);
+                add_side_stair_rail(next, square, cell->local.lateral,
+                                    cell->local.depth);
             } else if (!side && sign < 0 &&
                        (cell->local.depth >= 1 && cell->local.depth <= 3) &&
                        cell->local.lateral == 0) {
