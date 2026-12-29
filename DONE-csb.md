@@ -112,6 +112,18 @@ Rear counts changed from 10,817 to 8,180 and 11,570 to 8,797.
 This is a fixed-light highlight proxy. The reduction is most visible
 across the rump and tail. Stretched UVs and hard joins remain visible.
 
+## CSB Modern G667 tail taper
+
+Adjusted the last two Bob control points, penultimate ring and tip radii
+in `dragon_rear_tail.pipe`. Two runs of `python3 tools/csb_models/export_dragon_attack.py`
+produced identical C tables. The exporter aligns the entire rear sweep
+to the frame bounds. On local F31E and F31J graphics, the CPU projection
+covered 76 of 81 samples in the upper-left 20×24 region (previously 69),
+with three extra samples (previously six). Full rear overlap changed from
+6,647/8,089 to 6,652/8,087. G665, G666 and G668 counts were unchanged.
+The focused C24 motion and face-normal assertions passed. This check
+used static source rasters and controlled poses, without live GL capture.
+
 ## CSB Modern G667 Red Dragon rear
 
 ReDMCSB DUNVIEW.C G0219:1651 and F0115:5321–5358 select G667

@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- CSB Modern brings the Red Dragon’s rear tail tip closer to the original outline.
 - CSB Modern widens the Materializer's side cowl to cover the source outline.
 - CSB Modern animates the Vexirk’s hood, robe and arms and keeps the spell arcs aligned with its hands.
 

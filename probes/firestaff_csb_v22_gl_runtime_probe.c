@@ -1916,7 +1916,7 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
         }
         if (pose == 2) {
             printf("CSB G667 tail=%d spill=%d\n", tail, spill);
-            if (tail < 60 || spill > 12) goto done;
+            if (tail < 75 || spill > 4) goto done;
         }
         if (pose == 3) {
             /* The G668 tail sweeps up on the right, clear of the brow.
