@@ -3,6 +3,10 @@
 Compare the updated C19 side, front and attack views in the live viewport.
 The E/J source-pixel projection tests establish coverage, not final visual
 quality or independent animation parity.
+## CSB Modern Vexirk visual review
+
+Check the hood and sleeve joins, hem contact and G630 spark alignment in
+natural encounters, including a packed group transitioning out of a cast.
 
 ## CSB Modern animation review
 

@@ -84606,7 +84606,7 @@ if(BUILD_TESTING AND CSB_V2_SOURCES)
     if(NOT MSVC)
         target_compile_options(test_csb_v22_creature_motion PRIVATE -UNDEBUG)
     endif()
-    target_link_libraries(test_csb_v22_creature_motion PRIVATE firestaff_csb_v2 m)
+    target_link_libraries(test_csb_v22_creature_motion PRIVATE firestaff_csb_v2 firestaff_dm1_modern_creature_mesh m)
     add_test(NAME csb_v22_creature_motion COMMAND test_csb_v22_creature_motion)
 endif()
 

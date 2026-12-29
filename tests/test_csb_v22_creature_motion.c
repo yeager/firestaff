@@ -1,7 +1,53 @@
 #include "csb_v22_creature_motion.h"
+#include "csb_v22_shared_creature.h"
 #include <assert.h>
 #include <math.h>
 #include <string.h>
+
+static float separation(const float *a, const float *b)
+{
+    float x=a[0]-b[0], y=a[1]-b[1], z=a[2]-b[2];
+    return sqrtf(x*x+y*y+z*z);
+}
+
+static void check_vexirk_dispatch(const float origin[3])
+{
+    static float bind[24258*8], moved[24258*8];
+    for (int pose=0; pose<6; ++pose) for (int state=0; state<3; ++state) {
+        int n, cast=pose>=4, dir=cast ? 2 : pose;
+        assert(csb_v22_shared_creature_build(14,dir,cast,bind,24258*8,&n));
+        assert(n==(cast ? 24258 : 23994));
+        if (pose==5) csb_v22_vexirk_fit_cast(bind,n);
+        for (int i=0; i<n; ++i)
+            for (int k=0; k<3; ++k) bind[i*8+k]+=origin[k];
+        assert(!csb_v22_creature_motion_copy(moved,bind,n-3,origin,14,dir,state,1,4));
+        assert(!memcmp(moved,bind,(n-3)*8*sizeof(float)));
+        assert(csb_v22_creature_motion_copy(moved,bind,n,origin,14,dir,state,0,
+                                            state==1 ? 4 : 0)==1);
+        assert(!memcmp(moved,bind,n*8*sizeof(float)));
+        for (int tick=4; tick<=28; tick+=8) {
+            assert(csb_v22_creature_motion_copy(moved,bind,n,origin,14,dir,state,1,tick)==1);
+            assert(memcmp(moved,bind,3*sizeof(float)));
+            int pinned=0;
+            for (int i=0; i<n; ++i) {
+                const float *a=bind+i*8, *b=moved+i*8;
+                assert(a[3]==b[3] && a[4]==b[4]);
+                assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1)<.0001f);
+                assert(separation(a,b)<.05f);
+                if (a[1]<origin[1]+.04f) {
+                    assert(!memcmp(a,b,8*sizeof(float)));
+                    ++pinned;
+                }
+                /* Both hands and all replacement sparks move rigidly. */
+                if (cast && (i>=22938 || (i>=16518 && i<20610)))
+                    assert(fabsf(separation(a,bind+16518*8)-
+                                 separation(b,moved+16518*8))<.00001f);
+            }
+            assert(pinned);
+        }
+    }
+}
+
 
 static void check_skeleton_dispatch(const float origin[3])
 {
@@ -69,12 +115,13 @@ int main(void)
                           10.4f,2.7f,-4,1,1,1,0,0};
     float a[24],b[24];
     check_skeleton_dispatch(origin);
+    check_vexirk_dispatch(origin);
     check_grey_lord_dispatch(origin);
     for (int type=0;type<27;++type) {
         int supported=csb_v22_creature_motion_supported(type);
         assert(supported==1);
         for (int dir=0;dir<4;++dir) for(int state=0;state<3;++state) {
-            int result=(type==12 || type==22 || type==24 || type==26) ? 0 : supported;
+            int result=(type==12 || type==14 || type==22 || type==24 || type==26) ? 0 : supported;
             assert(csb_v22_creature_motion_copy(a,bind,3,origin,type,dir,state,1,7)==result);
             assert(csb_v22_creature_motion_copy(b,bind,3,origin,type,dir,state,1,7)==result);
             assert(!memcmp(a,b,sizeof a));
@@ -108,7 +155,7 @@ int main(void)
     }
     /* Zero locomotion is the bind pose for every procedural skeleton.
      * Rotated normals remain unit length and UVs remain unchanged above. */
-    for(int type=0;type<27;++type) if(type!=12 && type!=22 && type!=24 && type!=26)
+    for(int type=0;type<27;++type) if(type!=12 && type!=14 && type!=22 && type!=24 && type!=26)
         for(int dir=0;dir<4;++dir) {
             assert(csb_v22_creature_motion_copy(a,bind,3,origin,type,dir,1,0,9)==1);
             for(int j=0;j<24;++j) assert(fabsf(a[j]-bind[j])<0.00002f);

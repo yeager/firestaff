@@ -42,6 +42,14 @@ is disabled for deformed packets so corner correspondence stays intact.
   and joint guides. A 64-tick breathing loop moves the head, sleeves,
   hands, folds and cords while keeping the hem grounded. G670 supplies
   only a front view. Depth and motion are inferred.
+- Vexirk C14 uses the editable joint and corner tables in
+  `src/csb/csb_v22_vexirk_rig.inc`. The hood carries the face, eyes and seam.
+  The sash follows the robe as its motion fades toward the hem. The arms
+  swing independently during walking and move together with the discharge
+  on the G630 mesh. The 26 Bob parts expand to 23,994 corners. G630 replaces
+  the final four light parts after the first 22,938 corners with 1,320 arc corners.
+  Recheck the spans against `14-vexirk.pipe` after any part reordering,
+  even if the total count stays unchanged.
 - Skeleton C12 uses `skeleton_rig.pipe` and `export_skeleton_rig.py`.
   The weapon and shield follow the hands. Packed and centred poses have
   separate placement constraints.
@@ -77,7 +85,7 @@ pose-specific pivots and weights tied to the model's vertex order.
 | C11 Black Flame | Procedural soft body |
 | C12 Skeleton | Authored skeleton |
 | C13 Couatl | Procedural serpent |
-| C14 Vexirk | Procedural upright |
+| C14 Vexirk | Authored robe, hood and paired arms |
 | C15 Magenta Worm | Procedural serpent |
 | C16 Trolin | Procedural upright |
 | C17 Giant Wasp | Procedural airborne |

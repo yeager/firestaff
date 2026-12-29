@@ -6,7 +6,7 @@
 #include <stdint.h>
 
 /* Modern joint profiles are approximations of the F31 silhouettes.
- * Authored pose-specific rigs are used for C10, C12, C18, C24, C25 and C26. */
+ * Authored pose-specific rigs are used for C10, C12, C14, C18, C24, C25 and C26. */
 typedef struct MotionProfile {
     float pelvis, chest, shoulder, width, swing;
     int anatomy;
@@ -29,7 +29,7 @@ static const MotionProfile profiles[27] = {
     {0,0,0,0,.04f,SOFT_BODY},
     {0,0,0,0,0,RIGID}, /* C12 handled by separate authored rig */
     {.30f,.55f,.70f,.30f,.10f,SERPENT},
-    {.30f,.56f,.70f,.30f,.08f,UPRIGHT},
+    {0,0,0,0,0,RIGID}, /* C14 Vexirk */
     {.30f,.55f,.70f,.30f,.10f,SERPENT},
     {.30f,.56f,.68f,.29f,.10f,UPRIGHT},
     {.30f,.56f,.70f,.28f,.12f,AIRBORNE},
@@ -51,7 +51,7 @@ static const MotionProfile profiles[27] = {
 
 int csb_v22_creature_motion_supported(int type)
 {
-    return type==12 || type==24 || type==26 || (type>=0 && type<27 && profiles[type].anatomy!=RIGID);
+    return type==12 || type==14 || type==24 || type==26 || (type>=0 && type<27 && profiles[type].anatomy!=RIGID);
 }
 
 static float smooth_weight(float a, float b, float x)
@@ -63,6 +63,7 @@ static float smooth_weight(float a, float b, float x)
 }
 
 #include "csb_v22_motion_skeleton.inc"
+#include "csb_v22_vexirk_rig.inc"
 
 int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
     int type, int dir, int state, float locomotion, uint32_t tick)
@@ -78,6 +79,7 @@ int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
     }
     if (type==12) return skeleton_motion(v,n,origin,dir,state,locomotion,tick);
     if (type==22) return viper_motion(v,n,origin,dir,state,locomotion,tick);
+    if (type==14) return vexirk_motion(v,n,origin,dir,state,locomotion,tick);
     if (type==24) return dragon_motion(v,n,origin,dir,state,locomotion,tick);
     if (type==26) return grey_lord_motion(v,n,origin,state,locomotion,tick);
     if (type==10 || type==18 || type==25) {

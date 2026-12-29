@@ -5,6 +5,13 @@ FM Towns E/J checks cover all 16 selected edge samples and 624/624
 visible G648 pixel centers. The tests also exercise motion packet
 deformation and normal lengths. Front and attack share the cowl, so
 live visual comparison remains open.
+## CSB Modern Vexirk rig
+
+C14 now uses four authored joints. Local Bob evaluation matched topology
+across rest, both gait extremes and strike. The focused C motion test passed
+all three states on four facings and both full and fitted casts, checking
+the stationary hem, palm-to-arc distances, UVs, normals and bind recovery.
+The original F31E/J material test separately matched G627–630 across editions.
 
 ## CSB Modern Lord Order rig
 

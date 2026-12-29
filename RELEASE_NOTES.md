@@ -1,6 +1,7 @@
 # Unreleased development notes
 
 - CSB Modern widens the Materializer's side cowl to cover the source outline.
+- CSB Modern animates the Vexirk’s hood, robe and arms and keeps the spell arcs aligned with its hands.
 
 - CSB Modern gives Lord Order articulated idle, walking and attack motion. The animation is inferred because G669 is transparent.
 - CSB Modern anchors the Demon's lower coil while its upper body moves.
