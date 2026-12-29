@@ -5563,3 +5563,9 @@ square. Authenticated C48 grace projectiles are also preserved on the
 party map. C49s in unoccupied F0176 cells and authenticated C05s
 against nonmaterial groups can also be preserved. Damaging occupied-cell
 impacts and natural generator exhaustion remain open.
+
+## CSB Modern minified masonry motion
+
+Review G097 tint and relief during grazing camera movement and measure
+sustained GPU cost at reduced scene scales. The supersampled source test
+covers one controlled footprint.

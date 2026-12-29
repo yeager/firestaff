@@ -82,6 +82,23 @@
 "vec4 d=texture(atlas,clamp(vec2(r.x,r.y),rect.xy,rect.zw));"
 "return a*wl.x*wl.y+b*wr.x*wl.y+c*wl.x*wr.y+d*wr.x*wr.y;}\n"
 
+/* The source wall is reused on distant and oblique faces. Integrate the
+ * reconstructed tint over the pixel footprint once it spans multiple
+ * source texels. Two-point Gaussian quadrature per screen axis keeps
+ * the filter bounded and preserves the center of the painted joints. */
+"vec4 wall_source_tint(sampler2D atlas,vec2 p,vec4 rect,vec2 dx,vec2 dy){"
+"vec2 size=vec2(textureSize(atlas,0));"
+"float footprint=max(length(dx*size),length(dy*size));"
+"vec4 center=source_spline_tint(atlas,p,rect,true);"
+"float blend=smoothstep(1.25,2.25,footprint);"
+"if(blend<=0.0)return center;"
+"vec2 a=dx*0.288675135,b=dy*0.288675135;"
+"vec4 filtered=source_spline_tint(atlas,p-a-b,rect,true)+"
+"source_spline_tint(atlas,p+a-b,rect,true)+"
+"source_spline_tint(atlas,p-a+b,rect,true)+"
+"source_spline_tint(atlas,p+a+b,rect,true);"
+"return mix(center,filtered*0.25,blend); }\n"
+
 "vec4 source_cubic_tint(sampler2D atlas,vec2 p,vec4 rect){"
 "return source_spline_tint(atlas,p,rect,false);}\n"
 

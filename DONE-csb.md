@@ -22642,3 +22642,20 @@ cell. The previous guard prevents reclamation with a C05; the new path
 reclaims the group and preserves the projectile and C49 event. The
 HARM control remains guarded. The full local accumulator passes.
 Natural encounters and damaging impacts during reclamation remain open.
+
+## CSB Modern minified source masonry
+
+G097 wall tint and source relief now integrate the reconstructed source
+samples across the pixel footprint when it spans multiple source texels.
+The filter blends in between 1.25 and 2.25 texels per screen pixel. It
+uses four bounded quadrature points per texture, with the original
+center sample retained during the transition. Native coverage is unchanged.
+
+A controlled F31E/J original G097 raster test compared 64x48 sampling
+against a 4x supersampled source spline. Mean absolute error fell from
+7.600 to 1.065 byte values on AMD and from 7.601 to 1.061 on software GL.
+The wide GL tests passed on both drivers. The original distant C24 front
+focus pose produced only two changed pixels with the filtered backdrop,
+so the test retains its exact fallback check and adds a nearer front pose
+with a stronger visible focus effect. Natural motion and sustained GPU
+cost remain unmeasured.

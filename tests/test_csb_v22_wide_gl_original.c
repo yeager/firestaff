@@ -717,7 +717,7 @@ static int check_actor_vertical_motion(CSB_V22_GLRenderer *renderer,
 static int check_creature_eye_focus(CSB_V22_GLRenderer *renderer,
     const CSB_V22_WideDrawPacket *scene, const uint8_t palette[256][3],
     const float projection[16], uint8_t *a, uint8_t *b, int w, int h,
-    int type, int attack)
+    int type, int attack, int near_front)
 {
     static CSB_V22_ActorPacket packet;
     static float vertices_data[CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES *
@@ -761,7 +761,7 @@ static int check_creature_eye_focus(CSB_V22_GLRenderer *renderer,
         float *p=vertices_data+i*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
         p[0]-=(left+right)*0.5f;
         if (type==3) p[1]+=0.26f;
-        p[2]+=(type==24 ? -0.38f : -0.65f)-(back+front)*0.5f;
+        p[2]+=(type==24 ? (near_front ? -0.15f : -0.38f) : -0.65f)-(back+front)*0.5f;
     }
     draw.packet=&packet; draw.rgba=texture; draw.rgba_size=sizeof(texture);
     draw.width=CSB_V22_SHARED_TEXTURE_WIDTH;
@@ -778,8 +778,13 @@ static int check_creature_eye_focus(CSB_V22_GLRenderer *renderer,
             projection,b,size,w*4)) return 0;
     for (size_t i=0;i<size;i+=4)
         changed+=abs((int)a[i]-(int)b[i])>2;
-    printf("F31 C%02d pose %d eye focus: %zu changed pixels\n",type,attack,changed);
-    if (changed<(type==24 ? 3u : 20u)) return 0;
+    printf("F31 C%02d pose %d near=%d eye focus: %zu changed pixels\n",
+           type,attack,near_front,changed);
+    /* The far front pose can cover only a few output pixels. Retain
+     * its focus/fallback check and separately require a clear effect in
+     * the nearer front pose, using the same authored eye geometry. */
+    size_t minimum=type==24 ? (near_front ? 20u : attack ? 3u : 1u) : 20u;
+    if (changed<minimum) return 0;
     /* Remove the iris atlas assignment from this controlled packet.
      * A missing anchor must produce exactly the ordinary body focus. */
     for (int i=0;i<vertices;++i) {
@@ -1298,11 +1303,13 @@ int main(int argc, char **argv)
             (const uint8_t (*)[3])palette,projection,W,H)) goto done;
     if (!check_reflected_ceiling_filter(&renderer,rects,projection,W,H)) goto done;
     if (!check_creature_eye_focus(&renderer,&wide,(const uint8_t (*)[3])palette,
-            projection,a,b,W,H,3,0) ||
+            projection,a,b,W,H,3,0,0) ||
         !check_creature_eye_focus(&renderer,&wide,(const uint8_t (*)[3])palette,
-            projection,a,b,W,H,24,0) ||
+            projection,a,b,W,H,24,0,0) ||
         !check_creature_eye_focus(&renderer,&wide,(const uint8_t (*)[3])palette,
-            projection,a,b,W,H,24,1)) goto done;
+            projection,a,b,W,H,24,0,1) ||
+        !check_creature_eye_focus(&renderer,&wide,(const uint8_t (*)[3])palette,
+            projection,a,b,W,H,24,1,0)) goto done;
     /* The source RGB6 row is unchanged here. Isolate the Modern
      * specular response, then restore the default for the equivalence test. */
     if (!csb_v22_gl_renderer_set_source_specular_light(&renderer, 0.0f) ||

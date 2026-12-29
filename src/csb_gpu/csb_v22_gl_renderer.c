@@ -524,8 +524,8 @@ static const char scene_fragment_source[] =
     "if(projected)detail=vec4(0.5,0.5,1.0,0.90);"
     "else if(abs(world_normal.y)<0.05&&all(greaterThanEqual(uv,wr.xy))&&"
     "all(lessThanEqual(uv,wr.zw))){"
-    "albedo=source_spline_tint(albedo_atlas,uv,wr,true).rgb;"
-    "detail=source_spline_tint(detail_atlas,uv,wr,true);}"
+    "albedo=wall_source_tint(albedo_atlas,uv,wr,uv_dx,uv_dy).rgb;"
+    "detail=wall_source_tint(detail_atlas,uv,wr,uv_dx,uv_dy);}"
     /* Both G248 slots need alpha-weighted tint. In the G439 slot a
      * transparent source pixel must not color the remaining iron. */
     "for(int i=3;i<=4;i++){vec4 r=shared_rects[i];"
@@ -549,7 +549,7 @@ static const char scene_fragment_source[] =
      * the original joint positions. Coverage remains unfiltered. */
     "if(i>=2&&source_mask!=0)source=(i==3||i==4)?"
     "grate_tint(albedo_atlas,uv,r):i==2?"
-    "source_spline_tint(albedo_atlas,uv,r,true):source_linear_tint(albedo_atlas,uv,r);"
+    "wall_source_tint(albedo_atlas,uv,r,uv_dx,uv_dy):source_linear_tint(albedo_atlas,uv,r);"
     "vec2 extent=max(r.zw-r.xy,vec2(0.000001));vec2 p=(uv-r.xy)/extent;"
     "vec2 gx=uv_dx/extent,gy=uv_dy/extent;"
     /* The normal frame and material sampler share the same map-space
@@ -615,7 +615,7 @@ static const char scene_fragment_source[] =
      * supplies fine detail without a second set of brick joints. */
     "if(i==2&&source_mask!=0){vec3 grain=detail.rgb*2.0-1.0;"
     "grain.xy=wall_grain_slope(grain.xy);"
-    "vec3 joint=source_spline_tint(detail_atlas,uv,r,true).rgb*2.0-1.0;"
+    "vec3 joint=wall_source_tint(detail_atlas,uv,r,uv_dx,uv_dy).rgb*2.0-1.0;"
     "vec3 relief=normalize(vec3(grain.xy*0.28+joint.xy,max(grain.z,0.1)));"
     "detail.rgb=relief*0.5+0.5;}"
     "normal_length=filtered_normal_length(detail.rgb);"

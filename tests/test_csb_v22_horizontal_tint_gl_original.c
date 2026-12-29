@@ -22,7 +22,11 @@ static const char fragment[] =
 #include "../src/csb_gpu/csb_v22_horizontal_relief_glsl.inc"
 #include "../src/csb_gpu/csb_v22_horizontal_map_glsl.inc"
 #include "../src/csb_gpu/csb_v22_stone_grain_glsl.inc"
-    "void main(){if(filtered==13||filtered==14){"
+    "void main(){if(filtered==15||filtered==16){"
+    "vec2 p=mix(floor_rect.xy,floor_rect.zw,gl_FragCoord.xy/extent);"
+    "color=filtered==15?source_spline_tint(atlas,p,floor_rect,true):"
+    "wall_source_tint(atlas,p,floor_rect,dFdx(p),dFdy(p));return;}"
+    "if(filtered==13||filtered==14){"
     "vec2 p=mix(ceiling_rect.xy,ceiling_rect.zw,gl_FragCoord.xy/extent);"
     "vec3 v=filtered==13?horizontal_ceiling_source_tint(atlas,p,ceiling_rect,"
     "vec3(ceiling_mean_test),1.0):source_spline_tint(atlas,p,ceiling_rect,true).rgb;"
@@ -467,6 +471,37 @@ int main(int argc,char **argv)
         }
         printf("G%03d stipple filter max error %d/255\n",item,peak);
         if (peak>2) goto done;
+        if (wall) {
+            /* Compare a minified G097 wall against a 4x supersampled
+             * source spline. The unfiltered low-resolution image is the
+             * baseline, and both use the same source rectangle. */
+            enum { LW=64,LH=48,S=4 };
+            static uint8_t baseline[LW*LH*4], filtered_wall[LW*LH*4];
+            glUniform1i(glGetUniformLocation(program,"filtered"),15);
+            glUniform2f(glGetUniformLocation(program,"extent"),LW*S,LH*S);
+            glViewport(0,0,LW*S,LH*S); glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,LW*S,LH*S,GL_RGBA,GL_UNSIGNED_BYTE,reference_pixels);
+            glUniform2f(glGetUniformLocation(program,"extent"),LW,LH);
+            glViewport(0,0,LW,LH); glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,LW,LH,GL_RGBA,GL_UNSIGNED_BYTE,baseline);
+            glUniform1i(glGetUniformLocation(program,"filtered"),16);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,LW,LH,GL_RGBA,GL_UNSIGNED_BYTE,filtered_wall);
+            if (glGetError()!=GL_NO_ERROR) goto done;
+            double error[2]={0};
+            for (int y=0;y<LH;++y) for (int x=0;x<LW;++x) {
+                double expected=0;
+                for (int j=0;j<S;++j) for (int i=0;i<S;++i)
+                    expected+=reference_pixels[((y*S+j)*LW*S+x*S+i)*4];
+                expected/=S*S;
+                error[0]+=fabs(baseline[(y*LW+x)*4]-expected);
+                error[1]+=fabs(filtered_wall[(y*LW+x)*4]-expected);
+            }
+            printf("G097 minified wall MAE %.3f -> %.3f\n",
+                   error[0]/(LW*LH),error[1]/(LW*LH));
+            if (error[1]>=0.9*error[0]) goto done;
+            glViewport(0,0,768,216);
+        }
     }
     /* A high-contrast inset rectangle exposes edge errors that the
      * relatively smooth source raster can conceal. */
