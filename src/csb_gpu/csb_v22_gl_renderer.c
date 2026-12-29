@@ -716,7 +716,8 @@ static const char scene_fragment_source[] =
     "all(greaterThanEqual(uv,shared_rects[0].xy))&&"
     "all(lessThanEqual(uv,shared_rects[0].zw)))"
     "radiance+=albedo*(1.0-metal)*(0.45+3.5*smoothstep(0.7,1.6,length(light_delta))*source_fog_light"
-    "+source_floor_near_bounce(-world_pos.z,source_fog_light))*ao;"
+    "+source_floor_near_bounce(-world_pos.z,source_fog_light)"
+    "+source_floor_far_bounce(-world_pos.z,source_fog_light))*ao;"
     /* Approximate diffuse stone bounce on grazing faces and on the
      * camera-facing masonry. The latter keeps the D1C G97 wall legible
      * under inverse-square lighting. The source light row controls it. */

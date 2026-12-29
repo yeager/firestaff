@@ -23404,3 +23404,22 @@ Both pools are preflighted. Original F31E/J MINI tests pass for item
 order, curse bits, cells, RNG, event retirement and guarded failures.
 The previous runtime fails both focused checks. The full local
 accumulator passes. Natural timing and other layouts remain unverified.
+## CSB Modern distant flagstone illumination
+
+Controlled F31E Tsugaru stair-side views show that the visible floor
+at two to three tiles is brighter than Modern's existing fill.
+In grayscale source-masked regions, D1-right/left and D2-right/left
+source means are 106.7/106.6/106.8/106.6. Modern's previous means
+are 90.3/94.2/98.0/91.2 and the revised means are
+98.8/101.4/104.4/99.3. Mean absolute error falls by 0.5–2.1
+levels in these regions. The added diffuse lobe follows the source
+light and fades before the horizon.
+
+The map-5 far-floor mean similarly moves from 90.1 to 96.2 against
+101.4 in the source-masked region. These are approximate comparisons
+of projected geometry with source paintings. The mask cannot remove
+every occlusion or alignment error. Horizon error is essentially
+unchanged with the narrower fade. Original F31E/J mini and horizontal
+source GL tests and the normal-filter GL test pass on AMD and software.
+Natural movement, full shadow contrast and sustained GPU cost remain
+unverified.

@@ -38,6 +38,12 @@
  * restrained diffuse lobe before the distant floor fill takes over. */
 "float source_floor_near_bounce(float depth,float source_light){"
 "return 0.35*source_light*(1.0-smoothstep(0.7,1.3,depth));}\n"
+/* The D3 floor painting retains light beyond the middle floor.
+ * Fade the extra lobe before the source horizon, where the original
+ * image and the projected world geometry no longer agree precisely. */
+"float source_floor_far_bounce(float depth,float source_light){"
+"return 0.90*source_light*smoothstep(2.0,2.4,depth)*"
+"(1.0-smoothstep(2.8,3.4,depth));}\n"
 "float source_masonry_ceiling_bounce(float normal_light,float source_light){"
 "return 0.45*source_light+0.4375*source_masonry_grazing_bounce(normal_light,source_light);}\n"
 /* Broaden the indirect ceiling lobe at intermediate torch distances.
