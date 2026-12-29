@@ -586,6 +586,23 @@ int main(void)
                             if (x > 36 && x < 39 && row >= 93 && row < 94.5f) ++fin;
                             continue;
                         }
+                        if (type == 23 && (direction & 1) &&
+                            v[3] >= 0.5f && v[4] >= 256.0f/384) {
+                            /* G662 maps the near cloak into two continuous
+                             * fold tiles. Each triangle stays in one tile. */
+                            const float *first = vertices + (i-i%3)*8;
+                            int tile = (int)(v[3]*576)/144;
+                            assert(tile == 2 || tile == 3);
+                            assert((int)(first[3]*576)/144 == tile);
+                            assert(v[4] < 1 && first[4] >= 256.0f/384);
+                            float column = 32 + v[0]/unit;
+                            float row = 94 - v[1]/(0.99f/94);
+                            float u = (v[3]*576 - tile*144)*64/144;
+                            float t = (v[4]*384 - 256)*94/128;
+                            assert(fabsf(u - fminf(63.75f, fmaxf(0.25f, column))) < 0.001f);
+                            assert(fabsf(t - fminf(93.6f, fmaxf(0.4f, row))) < 0.001f);
+                            continue;
+                        }
                         /* No interpolation across the palette tiles. */
                         assert(v[3] == vertices[(i-i%3)*8+3]);
                         assert(v[4] == vertices[(i-i%3)*8+4]);

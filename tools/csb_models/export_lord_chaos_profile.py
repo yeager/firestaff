@@ -20,7 +20,7 @@ def main():
     parts = data["parts"]
     if len(parts) != 44 or not all(p["watertight"] and p["volume"] > 0 for p in parts.values()):
         raise ValueError("Unexpected shared Bob Lord Chaos pose")
-    cloak, joints, mantle, edges, welts = map(json.loads, data["log"])
+    cloak, joints, mantle, edges, welts, folds = map(json.loads, data["log"])
     if (cloak[0][0] != 0 or cloak[-1][0] != 94 or
             any(a[0] >= b[0] for a, b in zip(cloak, cloak[1:]))):
         raise ValueError("Invalid cloak row order")
@@ -52,6 +52,12 @@ def main():
               for w in welts for ring in w for x, y, z in ring]
     for i in range(0, len(points), 4):
         lines.append("    " + " ".join("{%d,%d,%d}," % point for point in points[i:i+4]))
+    if (len(folds) != 3 or any(len(f) != 8 or
+            any(a[0] >= b[0] for a, b in zip(f, f[1:])) for f in folds)):
+        raise ValueError("Invalid side cloak fold guides")
+    lines += ["};", "static const float chaos_profile_folds[3][8][2] = {"]
+    for fold in folds:
+        lines.append("    {" + ", ".join(row(k) for k in fold) + "},")
     target = root / "src/csb/csb_v22_lord_chaos_profile.inc"
     target.write_text("\n".join(lines + ["};", ""]))
 

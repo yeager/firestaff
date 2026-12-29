@@ -971,7 +971,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
     int ok = 0, checked = 0;
     uint8_t *atlas = NULL;
     if (type == 0 || type == 2 || type == 6 || type == 11 || type == 13 ||
-        type == 20 || type == 26) {
+        type == 20 || type == 23 || type == 26) {
         /* Continuous UVs or subdivided tiles. Recover DAC indices
          * from the generated atlas with a distinct red level per ink. */
         uint8_t palette[16][3] = {{0}};
@@ -1012,6 +1012,8 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         int bark = 0, leaves = 0, arms = 0, navy = 0;
         int red = 0, sclera = 0, silver = 0, blue = 0, ash = 0;
         int gold = 0, different = 0, intersection = 0, combined = 0, yellow_hits = 0, dark = 0;
+        int fold_samples = 0;
+        double fold_error = 0, flat_error = 0;
         if (!vertices ||
             !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
                 item, indexed, sizeof(indexed), &receipt) ||
@@ -1024,6 +1026,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
             for (int x = 0; x < width; ++x) {
                 float sx = (x + 0.5f - width*0.5f) * dx_unit, nearest = -INFINITY;
                 uint8_t source = indexed[y*width + x], projected = clear;
+                int fold_ink = -1, flat_ink = 0;
                 if (source > 15) goto done;
                 for (int i = 0; i < count; i += 3) {
                     const float *a = vertices + i*8, *b = a+8, *c = b+8;
@@ -1035,11 +1038,25 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                     if (u < 0 || v < 0 || u+v > 1) continue;
                     float z = a[2] + u*(b[2]-a[2]) + v*(c[2]-a[2]);
                     if (z <= nearest) continue;
+                    fold_ink = -1;
                     if (atlas || item == 657) {
                         int tx = (int)(576*(a[3] + u*(b[3]-a[3]) + v*(c[3]-a[3])));
                         int ty = (int)(384*(a[4] + u*(b[4]-a[4]) + v*(c[4]-a[4])));
                         if (tx < 0 || tx >= 576 || ty < 0 || ty >= 384) goto done;
-                        projected = item == 657 ? csb_v22_viper_front_ink(tx, ty)
+                        if (type == 23) {
+                            if (item == 662 && tx >= 288 && ty >= 256) {
+                                /* Quantize the reconstructed continuous fold
+                                 * to the closest native black/grey ink. */
+                                int ink = atlas[(ty*576+tx)*4];
+                                fold_ink = ink;
+                                flat_ink = (int)((tx >= 432 ? 12 : 1)*4*255.0f/63.0f);
+                                projected = ink < 8 ? 0 : ink < 100 ? 1 : 12;
+                            } else {
+                                int slot = (int)(4*a[3]) + 4*(int)(rows*a[4]);
+                                if (slot < 0 || (size_t)slot >= slot_count) goto done;
+                                projected = slots[slot];
+                            }
+                        } else projected = item == 657 ? csb_v22_viper_front_ink(tx, ty)
                                                : atlas[(ty*576+tx)*4]/16;
                         if (item == 623 && tx < 144 && ty >= 76 && ty < 120)
                             projected = atlas[(ty*576+tx)*4+1] >= 128 ? 6 : 3;
@@ -1053,6 +1070,14 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                         projected = slots[slot];
                     }
                     nearest = z;
+                }
+                if (item == 662 && fold_ink >= 0 && (source == 0 || source == 1 || source == 12)) {
+                    /* Compare continuous crease shading with the former flat
+                     * panel in the probe's linear ink-index palette. */
+                    float expected = source*4*255.0f/63.0f;
+                    fold_error += (fold_ink-expected)*(fold_ink-expected);
+                    flat_error += (flat_ink-expected)*(flat_ink-expected);
+                    ++fold_samples;
                 }
                 source_colors |= 1u << source;
                 mesh_colors |= 1u << projected;
@@ -1346,8 +1371,11 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                  * in the cloak folds are visible in the source profile. */
                 printf("CSB G662 eye=%d nose=%d folds=%d/%d black=%d matching=%d\n",
                        red_area, bark, gold, navy, dark, combined - different);
+                printf("CSB G662 panel samples=%d crease error=%.0f flat=%.0f\n",
+                       fold_samples, fold_error, flat_error);
                 if (red_area != 1 || bark != 1 || gold < 7 || navy < 25 ||
-                    dark < 1100 || combined - different < 1970) goto done;
+                    dark < 1100 || combined - different < 1970 || fold_samples < 900 ||
+                    fold_error > 0.94*flat_error) goto done;
             }
             if (item == 664) {
                 /* In G664 each of the four claws ends in two silver

@@ -53,3 +53,12 @@ left_rows = welt_rows([(14,4,18),(14,87,17,1.3,3),(16,82,17,2,4),
 front_right = loft(right_rows)
 front_left = loft(left_rows)
 print([right_rows,left_rows])
+
+# G662: the visible cloak panel turns down and forward. These three
+# creases follow the dark strokes in the native 64-column side view.
+# Each knot is (row, column); the runtime interpolates between knots.
+profile_folds = [
+    [(36,23),(44,22),(52,21),(60,23),(68,26),(76,31),(84,37),(91,40)],
+    [(48,19),(52,17),(60,15),(64,18),(68,20),(72,22),(80,25),(88,30)],
+    [(44,26),(52,28),(60,31),(64,35),(68,38),(72,40),(80,41),(88,39)]]
+print(profile_folds)

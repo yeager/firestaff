@@ -24572,3 +24572,26 @@ provisional scores are recorded in the figure review. A fresh Tsugaru
 comparison is described in [the capture notes](docs/csb/TSUGARU_CAPTURE.md).
 The Dragon still has brighter claws and a lower head in the controlled
 scene. Natural timing and final photographic quality remain open.
+
+## CSB Modern Lord Chaos G662 continuous cloak creases
+
+The G662 side view now maps the near cloak panel to continuous shaded
+folds instead of a single flat ink per triangle. The three curved
+guides follow the native dark strokes through the turn towards the
+hem. Bob exports the row/column guides from
+`tools/csb_models/lord_chaos_profile.pipe`. Only the CSB side panel
+uses the two dedicated atlas tiles. Front, rear and attack geometry
+and their material slots remain unchanged.
+
+On both original F31E/J graphics files the unlit G662 projection keeps
+4,095/4,399 silhouette samples, the single eye and the nose mark.
+For 996 samples of native inks 0, 1 and C in the mapped panel, squared
+error in the probe's linear ink-index palette fell from 15,235,206
+to 13,012,050 against the flat-panel baseline. This is a relative
+ink-index measure, not a physical color or rendered-lighting metric.
+Exact quantized ink matches are 2,014 versus 2,016 before the change.
+The shared creature and motion tests passed, including a focused
+four-direction motion check on the actual C23 packets. C23 still uses
+the procedural motion profile and the reconstructed folds are
+view-dependent. Natural encounter appearance and a dedicated cloth
+normal map remain open.

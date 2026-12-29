@@ -729,6 +729,45 @@ static int chaos_strike(DM1ModernCreatureMesh *mesh, float centre, float width)
            rebuild_part_normals(mesh, 1964, 2102, 11220, 11988);
 }
 
+/* G662's broad near cloak panel has three curved inked folds. The Bob
+ * guides follow their centres in native columns and rows. Cubic tangents
+ * keep the reconstructed creases continuous between the source landmarks. */
+static float chaos_fold_column(unsigned fold, float row)
+{
+    const float (*p)[2] = chaos_profile_folds[fold];
+    unsigned i = 0;
+    while (i < 6 && row > p[i+1][0]) ++i;
+    float span = p[i+1][0] - p[i][0];
+    float t = fminf(1, fmaxf(0, (row-p[i][0])/span));
+    unsigned a = i ? i-1 : i, b = i+2 < 8 ? i+2 : i+1;
+    float m0 = (p[i+1][1]-p[a][1])/(p[i+1][0]-p[a][0])*span;
+    float m1 = (p[b][1]-p[i][1])/(p[b][0]-p[i][0])*span;
+    return (2*t*t*t-3*t*t+1)*p[i][1] + (t*t*t-2*t*t+t)*m0 +
+           (-2*t*t*t+3*t*t)*p[i+1][1] + (t*t*t-t*t)*m1;
+}
+
+static void chaos_profile_ink(float column, float row, int dark_cloth,
+                              const uint8_t palette[16][3], uint8_t *rgba)
+{
+    float shade = 0, ridge = 0;
+    for (unsigned i = 0; i < 3; ++i) {
+        const float (*p)[2] = chaos_profile_folds[i];
+        float fade = fminf(1, fmaxf(0, fminf(row-p[0][0], p[7][0]-row)/3));
+        float dx = column - chaos_fold_column(i, row);
+        float trough = expf(-2.2f*dx*dx);
+        float shoulder = expf(-0.65f*(dx-1.6f)*(dx-1.6f));
+        shade = fmaxf(shade, fade*trough);
+        ridge = fmaxf(ridge, fade*shoulder);
+    }
+    for (unsigned c = 0; c < 3; ++c) {
+        float cloth = palette[dark_cloth ? 1 : 12][c];
+        if (!dark_cloth) cloth += 0.10f*ridge*(palette[1][c]-cloth);
+        float color = cloth*(1-shade) + palette[0][c]*shade;
+        rgba[c] = (uint8_t)(color*(255.0f/63.0f) + 0.5f);
+    }
+    rgba[3] = 255;
+}
+
 static unsigned chaos_slot(const DM1ModernCreatureVertex *v, unsigned index,
                            int delta, int attack)
 {
@@ -2682,7 +2721,19 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
                 chaos_slot(&mesh->vertices[first], first, delta, attack);
             /* G625 adds dark greys 1 and 2 either side of the grey
              * C tile. Its centre stays at x=504 for every pose. */
-            if (type == 13 && !delta && couatl_joint(first) == 2) {
+            if (type == 23 && delta == 3 && !attack && first >= 442 && first < 644 && slot < 2) {
+                /* Map the near panel continuously into the dedicated G662
+                 * fold tile. Other poses retain their original atlas slots. */
+                const float unit = 0.99f/97;
+                float column = 32 + out[0]/unit;
+                float row = 94 - out[1]/(0.99f/94);
+                column = fminf(63.75f, fmaxf(0.25f, column));
+                row = fminf(93.6f, fmaxf(0.4f, row));
+                out[3] = ((slot == 1 ? 288 : 432) + 144*column/64)/576;
+                out[4] = (256 + 128*row/94)/384;
+            } else if (type == 13 && !delta && couatl_joint(first) == 2) {
+                /* G625 adds dark greys 1 and 2 either side of the grey C
+                 * tile. Its centre stays at x=504 for every pose. */
                 /* Map the fin above the flat cyan swatch. */
                 const float unit = 0.99f/96;
                 out[3] = (504 + 6*(out[0]/unit - 5))/576;
@@ -3723,7 +3774,11 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
             if (type == 13 && row == 2 && material == 3)
                 color = x < 480 ? 1 : x >= 528 ? 2 : 12;
             size_t dst = ((size_t)y * 576u + x) * 4u;
-            if (type == 13 && material == 3 && y < 58) {
+            if (type == 23 && x >= 288 && y >= 256) {
+                int tile = x >= 432 ? 432 : 288;
+                chaos_profile_ink((x + 0.5f-tile)*64/144,
+                                  (y + 0.5f-256)*94/128, tile == 288, palette, rgba+dst);
+            } else if (type == 13 && material == 3 && y < 58) {
                 couatl_fin_ink((x + 0.5f - 504)/6, (y + 0.5f - 4)/3, palette, rgba+dst);
             } else if (type == 13 && !material && y >= 76 && y < 120) {
                 /* The lip follows the green snout except at columns 33 and 44. */
