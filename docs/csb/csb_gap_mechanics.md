@@ -209,3 +209,18 @@ cell and checks an empty-cell C49 survives reclamation. It also checks
 occupied-cell and mismatched-event rejection. The previous guard fails
 the empty-cell case. The full local accumulator passes. Impact damage,
 lethal outcomes and naturally exhausted pools remain unverified here.
+
+
+## CSB F0165 nonmaterial immunity to thrown weapons
+
+PROJEXPL.C F0217:532 returns false for a nonmaterial creature
+hit by a C05 before F0216 or random draws. F0266 therefore leaves
+that projectile intact. The F0165 bridge now permits this authenticated
+C05 case during group removal. Other occupied-cell C49 impacts,
+including HARM Non-Material, remain guarded.
+
+The original MINI exhaustion fixture controls a Ghost and an occupied
+cell. The previous guard prevents reclamation with a C05; the new path
+reclaims the group and preserves the projectile and C49 event. The
+HARM control remains guarded. The full local accumulator passes.
+Natural encounters and damaging impacts during reclamation remain open.

@@ -5558,5 +5558,6 @@ forward motion. Sustained GPU cost remains unmeasured.
 
 Off-map group reclamation preserves an independent C14 on the same
 square. Authenticated C48 grace projectiles are also preserved on the
-party map. C49s in unoccupied F0176 cells can also be preserved.
-Occupied-cell impacts and natural generator exhaustion remain open.
+party map. C49s in unoccupied F0176 cells and authenticated C05s
+against nonmaterial groups can also be preserved. Damaging occupied-cell
+impacts and natural generator exhaustion remain open.

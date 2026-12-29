@@ -25189,8 +25189,21 @@ static uint16_t csb_v1_runtime_discard_group_f0165_pc34(uint16_t type, void *use
                             if (event_type == DM1_EVENT_MOVE_PROJECTILE) {
                                 CSB_V1_F0176CreatureOrdinalReceiptPc34 ordinal;
                                 if (!csb_v1_runtime_f0176_effective_creature_ordinal_receipt_pc34(
-                                        p, candidate, map, x, y, (t >> 14) & 3, &ordinal) ||
-                                    ordinal.creature_ordinal) goto invalid;
+                                        p, candidate, map, x, y, (t >> 14) & 3, &ordinal))
+                                    goto invalid;
+                                if (ordinal.creature_ordinal) {
+                                    const struct ProjectileInstance_Compat *projectile =
+                                        &p->projectiles.entries[t & 0x3ff];
+                                    /* PROJEXPL.C F0217:532 rejects C05 against
+                                     * nonmaterial creatures before F0216 or RNG.
+                                     * Do not extend this to HARM or fireball. */
+                                    if (!(ordinal.creature_attributes.attributes &
+                                          CREATURE_ATTR_MASK_NON_MATERIAL) ||
+                                        projectile->projectileCategory != PROJECTILE_CATEGORY_KINETIC ||
+                                        THING_GET_TYPE((uint16_t)projectile->reserved1) != THING_TYPE_WEAPON ||
+                                        !csb_v1_runtime_projectile_has_f0216_source(
+                                            p->variant_id, projectile, d)) goto invalid;
+                                }
                             } else if (event_type != DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS) {
                                 goto invalid;
                             }
