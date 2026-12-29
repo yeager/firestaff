@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- CSB Modern fits the front D1 up stair and its timber rails to the
+  original F31 view.
+
 - CSB Modern keeps floor and ceiling source tint attached to the
   dungeon during camera translation.
 

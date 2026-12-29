@@ -23224,3 +23224,19 @@ and 61/143 on the right before the one-row right-view adjustment.
 Local tests check the stone, timber and winding. F31E/J fixture
 checks pass. The shape is a projection fit, and natural movement
 between the side and front views remains open.
+
+## CSB Modern front D1 up stair
+
+ReDMCSB DUNVIEW.C F0124 selects C809 for the front D1 up stair.
+The F31 G113 bitmap matched 12,684 non-background pixels in a
+controlled Tsugaru F31E view at native offset (32,9). Modern fits six
+risers, the upper opening and two sloping timber rails to that view.
+The rest of the front-up distance handling remains unchanged.
+
+The mesh tests check winding, UV bounds, the opening and coexistence
+with an unchanged D2 stair. The original F31E/J GL test decodes G113
+and checks both rail masks at standard and 32:9 widths. Its first AMD
+run matched 521/521 left and 504/504 right source samples within the
+test's five-pixel search radius. This is a geometric colour-region
+check. The stone texture, rail joints and upper-level transition still
+need visual review during movement.

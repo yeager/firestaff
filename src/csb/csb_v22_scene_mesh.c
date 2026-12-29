@@ -177,6 +177,58 @@ static void add_stair_timber(CSB_V22_SceneMesh *mesh, int square,
     }
 }
 
+/* DUNVIEW.C F0124:7753-7762 selects C809 for the F31 D1C up stair.
+ * Its G113 bitmap matches the controlled F31E view at (32,9). Fit the
+ * six visible risers and the two sloping wall rails to that projection.
+ * The top continues beyond the visible ceiling into the upper level. */
+static void add_up_front_d1(CSB_V22_SceneMesh *mesh, int square)
+{
+    static const float z[7] = {-0.80f,-0.94f,-1.06f,-1.18f,-1.30f,-1.40f,-1.49f};
+    static const float row[6] = {95,76,61,48,39,24};
+    const float up[3] = {0,1,0}, front[3] = {0,0,1};
+    const float threshold[4][3] = {
+        {-0.5f,0,-0.5f},{0.5f,0,-0.5f},{0.5f,0,-0.8f},{-0.5f,0,-0.8f}
+    };
+    float p[16], height = 0;
+    csb_v22_source_projection(224, 136, p);
+    add_quad(mesh, square, CSB_V22_MESH_STAIR_TREAD, up, threshold);
+    map_last_floor_piece(mesh, -0.5f, -0.5f);
+    for (int step = 0; step < 6; ++step) {
+        float w = p[15] + z[step]*p[11];
+        float h = ((1.0f - row[step]/68.0f)*w - p[13] - z[step]*p[9])/p[5];
+        const float riser[4][3] = {
+            {-0.5f,height,z[step]},{0.5f,height,z[step]},
+            {0.5f,h,z[step]},{-0.5f,h,z[step]}
+        };
+        const float tread[4][3] = {
+            {-0.5f,h,z[step]},{0.5f,h,z[step]},
+            {0.5f,h,z[step+1]},{-0.5f,h,z[step+1]}
+        };
+        add_quad(mesh, square, CSB_V22_MESH_STAIR_RISER, front, riser);
+        map_last_stair_riser(mesh, 1.0f);
+        add_quad(mesh, square, CSB_V22_MESH_STAIR_TREAD, up, tread);
+        map_last_floor_piece(mesh, -0.5f, -0.5f);
+        height = h;
+    }
+    /* Close the visible last riser at the upper stair opening. */
+    {
+        const float top[4][3] = {
+            {-0.4f,height,-1.49f},{0.4f,height,-1.49f},
+            {0.4f,1.1374f,-1.49f},{-0.4f,1.1374f,-1.49f}
+        };
+        add_quad(mesh, square, CSB_V22_MESH_STAIR_RISER, front, top);
+        /* The upper landing is in the next level's coordinates. */
+        for (int v = 0; v < 4; ++v)
+            mesh->quads[mesh->quad_count - 1].vertices[v].v =
+                mesh->quads[mesh->quad_count - 1].vertices[v].y - 0.1374f;
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        const float start[3] = {side*0.45f,0.4174f,-0.55f};
+        const float end[3] = {side*0.35f,1.1374f,-1.49f};
+        add_stair_timber(mesh, square, start, end, 0.026f, 0.025f, 0);
+    }
+}
+
 /* DUNVIEW.C F0124:7753-7780, F0121:7260-7285 and F0118:6668-6693
  * select C822/G120, C819/G118 and C816/G116 for front D1C/D2C/D3C
  * down stairs. The F31 paintings include
@@ -732,6 +784,9 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
             if (!side && sign > 0 && cell->local.depth == 0 &&
                 cell->local.lateral == 0) {
                 add_up_landing(next, square);
+            } else if (!side && sign > 0 && cell->local.depth == 1 &&
+                       cell->local.lateral == 0) {
+                add_up_front_d1(next, square);
             } else if (side &&
                        (cell->local.depth == 1 || cell->local.depth == 2) &&
                        (cell->local.lateral == -1 || cell->local.lateral == 1)) {
@@ -816,7 +871,43 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
                     {right, 1, near_z}, {left, 1, near_z}
                 };
                 const float down[3] = {0, -1, 0};
-                add_quad(next, square, CSB_V22_MESH_CEILING, down, ceiling);
+                if (!side && sign > 0 && cell->local.depth == 1 &&
+                    cell->local.lateral == 0) {
+                    /* The F31 D1C stair painting covers the ceiling at the
+                     * stair opening. Keep the two narrow side returns. */
+                    for (int edge = 0; edge < 2; ++edge) {
+                        float l = edge ? 0.4f : -0.5f;
+                        float r = edge ? 0.5f : -0.4f;
+                        const float strip[4][3] = {
+                            {l,1,far_z},{r,1,far_z},{r,1,near_z},{l,1,near_z}
+                        };
+                        add_quad(next, square, CSB_V22_MESH_CEILING, down, strip);
+                        map_last_floor_piece(next, -0.5f, near_z);
+                        /* Returns above the opening hide the void beside
+                         * the upper riser when seen from below. */
+                        float x = edge ? 0.4f : -0.4f;
+                        const float normal[3] = {edge ? -1.0f : 1.0f,0,0};
+                        float wall[4][3] = {
+                            {x,1,near_z},{x,1,far_z},
+                            {x,1.1374f,far_z},{x,1.1374f,near_z}
+                        };
+                        if (edge) {
+                            for (int axis = 0; axis < 3; ++axis) {
+                                float swap = wall[1][axis];
+                                wall[1][axis] = wall[3][axis];
+                                wall[3][axis] = swap;
+                            }
+                        }
+                        add_quad(next, square, CSB_V22_MESH_WALL, normal,
+                                 (const float (*)[3])wall);
+                        for (int v = 0; v < 4; ++v) {
+                            CSB_V22_MeshVertex *vertex =
+                                &next->quads[next->quad_count - 1].vertices[v];
+                            vertex->u = near_z - vertex->z;
+                            vertex->v = vertex->y - 1.0f;
+                        }
+                    }
+                } else add_quad(next, square, CSB_V22_MESH_CEILING, down, ceiling);
             }
         } else {
             return 0;

@@ -5624,3 +5624,9 @@ are covered by controlled F31E/J MINI tests. Other fixed-drop creatures,
 combined fixed and carried drops, longer or nested possessions, exhausted
 pools, occupied destinations and natural theft-to-teleporter timing remain
 unverified.
+
+## CSB Modern front up stair follow-up
+
+Review the D1 upper opening and rail joints during a natural stair
+transition. Capture matching D2C and D3C front-up views before fitting
+their geometry to G111 and G109.

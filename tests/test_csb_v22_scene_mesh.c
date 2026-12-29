@@ -300,6 +300,49 @@ int main(void)
             assert(steps == (landing ? 6 : 4) && risers == steps);
         }
     }
+    /* F31 C809/G113 fits six front D1C risers and two wall rails. */
+    {
+        int stair = -1, farther = -1;
+        for (int i = 0; i < CSB_V22_SCENE_SNAPSHOT_CELLS; ++i) {
+            snapshot.cells[i].square_type = 1;
+            snapshot.cells[i].raw_square = 0x20;
+            if (snapshot.cells[i].local.lateral == 0) {
+                if (snapshot.cells[i].local.depth == 1) stair = i;
+                if (snapshot.cells[i].local.depth == 2) farther = i;
+            }
+        }
+        assert(stair >= 0 && farther >= 0);
+        snapshot.party_direction = 2;
+        snapshot.cells[stair].square_type = 3;
+        snapshot.cells[stair].raw_square = 0x6c;
+        snapshot.cells[farther].square_type = 3;
+        snapshot.cells[farther].raw_square = 0x6c;
+        assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+        check_winding(&mesh);
+        int treads = 0, risers = 0, rails = 0, ceilings = 0, far_steps = 0;
+        for (int q = 0; q < mesh.quad_count; ++q) {
+            const CSB_V22_MeshQuad *quad = &mesh.quads[q];
+            if (quad->source_square == farther)
+                far_steps += quad->surface == CSB_V22_MESH_STAIR_TREAD;
+            if (quad->source_square != stair) continue;
+            treads += quad->surface == CSB_V22_MESH_STAIR_TREAD;
+            risers += quad->surface == CSB_V22_MESH_STAIR_RISER;
+            ceilings += quad->surface == CSB_V22_MESH_CEILING;
+            if (quad->surface == CSB_V22_MESH_STAIR_TIMBER) {
+                ++rails;
+                assert(quad->door_shadow_skip == 2);
+            }
+            for (int v = 0; v < 4; ++v) {
+                assert(quad->vertices[v].u >= 0 && quad->vertices[v].u <= 1);
+                assert(quad->vertices[v].v >= 0 && quad->vertices[v].v <= 1);
+                if (quad->surface == CSB_V22_MESH_CEILING)
+                    assert(quad->vertices[v].x <= -0.4f ||
+                           quad->vertices[v].x >= 0.4f);
+            }
+        }
+        assert(treads == 7 && risers == 7 && rails == 12 && ceilings == 2);
+        assert(far_steps == 4);
+    }
     /* F31 C822/G120 is a painted front D1C down stair with timber rails.
      * Only that view gets the projection fit; other stair views stay intact. */
     {
