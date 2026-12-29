@@ -53961,12 +53961,13 @@ static int m11_graphics_popup_display_aspect(int aspectRatio) {
         case M12_ASPECT_16_9: return M11_DISPLAY_ASPECT_16_9;
         case M12_ASPECT_16_10: return M11_DISPLAY_ASPECT_16_10;
         case M12_ASPECT_32_9: return M11_DISPLAY_ASPECT_32_9;
+        case M12_ASPECT_21_9: return M11_DISPLAY_ASPECT_21_9;
         default: return M11_DISPLAY_ASPECT_CONTENT;
     }
 }
 
 static const char* m11_graphics_popup_aspect_name(int aspectRatio) {
-    static const char* const names[] = { "ORIGINAL", "4:3", "16:9", "16:10", "32:9" };
+    static const char* const names[] = { "ORIGINAL", "4:3", "16:9", "16:10", "32:9", "21:9" };
     if (aspectRatio < M12_ASPECT_ORIGINAL || aspectRatio >= M12_ASPECT_COUNT)
         aspectRatio = M12_ASPECT_ORIGINAL;
     return names[aspectRatio];
@@ -54047,6 +54048,8 @@ static int m11_graphics_popup_adjust(M11_GameViewState* state, int delta) {
                 if (!m11_graphics_popup_apply_mode(state,
                     m11_graphics_popup_toggle_user_mode(state->presentationMode))) return 0;
                 config.graphicsIndex = state->presentationMode;
+                config.gameResolution[slot] = M12_Resolution_ForGame(
+                    config.gameResolution[slot], slot, state->presentationMode);
                 M12_Resolution_Dimensions(config.gameResolution[slot],
                                           &state->presentationWidth,
                                           &state->presentationHeight);
@@ -54054,8 +54057,10 @@ static int m11_graphics_popup_adjust(M11_GameViewState* state, int delta) {
             case 1: config.scaleModeIndex = m11_graphics_popup_cycle(config.scaleModeIndex, delta, 6); (void)M11_Render_SetScaleMode(config.scaleModeIndex); break;
             case 2: config.scalingFilterIndex = !config.scalingFilterIndex; (void)M11_Render_SetScaleFilter(config.scalingFilterIndex); break;
             case 3:
-                config.gameAspectRatio[slot] = m11_graphics_popup_cycle(
-                    config.gameAspectRatio[slot], delta, M12_ASPECT_COUNT);
+                config.gameAspectRatio[slot] = M12_CycleAspect(
+                    config.gameAspectRatio[slot], delta,
+                    state->sourceKind == M11_GAME_SOURCE_THERON_TRACK02 &&
+                    state->presentationMode == M12_PRESENTATION_V22_MODERN);
                 (void)M11_Render_SetDisplayAspectMode(
                     m11_graphics_popup_display_aspect(config.gameAspectRatio[slot]));
                 break;
@@ -54066,7 +54071,8 @@ static int m11_graphics_popup_adjust(M11_GameViewState* state, int delta) {
                 state->fpsOverlayEnabled = config.showFpsOverlay;
                 break;
             case 7:
-                config.gameResolution[slot] = m11_graphics_popup_cycle(config.gameResolution[slot], delta, M12_RES_COUNT);
+                config.gameResolution[slot] = M12_CycleResolution(
+                    config.gameResolution[slot], delta, slot, state->presentationMode);
                 M12_Resolution_Dimensions(config.gameResolution[slot], &state->presentationWidth, &state->presentationHeight);
                 break;
             case 8: config.windowModeIndex = m11_graphics_popup_cycle(config.windowModeIndex, delta, 3); (void)M11_Render_SetWindowMode(config.windowModeIndex); break;
@@ -103530,8 +103536,9 @@ void M11_GameView_DrawGraphicsPopup(const M11_GameViewState* state,
                      * actually using; only an uninitialised view falls back
                      * to the persisted preference. */
                     if (w <= 0 || h <= 0) {
-                        M12_Resolution_Dimensions(config.gameResolution[slot],
-                                                  &w, &h);
+                        M12_Resolution_Dimensions(M12_Resolution_ForGame(
+                            config.gameResolution[slot], slot, state->presentationMode),
+                            &w, &h);
                     }
                     snprintf(value, sizeof(value), "%dX%d", w, h);
                     break;

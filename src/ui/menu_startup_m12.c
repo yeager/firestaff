@@ -451,7 +451,7 @@ static const char* m12_selected_version_label(const M12_StartupMenuState* state,
                                               int gameIndex,
                                               int shortLabel);
 static void m12_init_game_options(M12_GameOptions* opts);
-static void m12_cycle_game_opt_with_mode(M12_GameOptions* opts, int row, int delta, int presentationMode);
+static void m12_cycle_game_opt_with_mode(M12_GameOptions* opts, int row, int delta, int presentationMode, int gameSlot);
 static void m12_enforce_mode_constraints(M12_GameOptions* opts, int presentationMode);
 static void m12_probe_quick_resume(M12_StartupMenuState* state);
 static int m12_is_csb_original_save_basename(const char* name);
@@ -486,7 +486,7 @@ int M11_GameView_ExportQuickSaveAsDM1PC34(const char* quickSavePath,
 const char *m12_localized_main_label(int index);
 const char *m12_localized_extras_label(int index);
 
-static const char* g_aspectRatios[] = {_("ORIGINAL"), "4:3", "16:9", "16:10", "32:9"};
+static const char* g_aspectRatios[] = {_("ORIGINAL"), "4:3", "16:9", "16:10", "32:9", "21:9"};
 typedef struct {
     int width;
     int height;
@@ -507,7 +507,9 @@ static const M12_ResolutionSize g_resolutionSizes[] = {
     M12_RES_SIZE(3840, 2160),
     M12_RES_SIZE(3840, 1080),
     M12_RES_SIZE(5120, 1440),
-    M12_RES_SIZE(7680, 2160)
+    M12_RES_SIZE(7680, 2160),
+    M12_RES_SIZE(2560, 1080),
+    M12_RES_SIZE(3440, 1440)
 };
 #undef M12_RES_SIZE
 _Static_assert(sizeof(g_resolutionSizes) / sizeof(g_resolutionSizes[0]) == M12_RES_COUNT,
@@ -615,6 +617,42 @@ int M12_PresentationMode_AllowsResolutionChoice(int presentationMode) {
     return presentationMode == M12_PRESENTATION_V20_FILTERED ||
            presentationMode == M12_PRESENTATION_V21_UPSCALED ||
            presentationMode == M12_PRESENTATION_V22_MODERN;
+}
+
+int M12_CycleAspect(int aspect, int delta, int allowTheronWide) {
+    /* Keep the persisted 32:9 index and cycle 21:9 before it. */
+    static const int wideOrder[] = { M12_ASPECT_ORIGINAL, M12_ASPECT_4_3,
+        M12_ASPECT_16_9, M12_ASPECT_16_10, M12_ASPECT_21_9, M12_ASPECT_32_9 };
+    if (!allowTheronWide) {
+        if (aspect < 0 || aspect >= M12_ASPECT_21_9) aspect = M12_ASPECT_ORIGINAL;
+        return m12_cycle_index(aspect, delta, M12_ASPECT_21_9);
+    }
+    int index=0;
+    for (int i=0;i<M12_ASPECT_COUNT;i++) if (wideOrder[i]==aspect) index=i;
+    return wideOrder[m12_cycle_index(index,delta,M12_ASPECT_COUNT)];
+}
+
+/* Preserve stored resolution IDs. Ultrawide choices are available in
+ * Theron Modern, whose output is limited to 3840x2160. */
+int M12_Resolution_ForGame(int resolution, int gameSlot, int presentationMode) {
+    resolution = m12_clamp_index(resolution, M12_RES_COUNT);
+    if (gameSlot != M12_GAME_SELECT_THERON ||
+        presentationMode != M12_PRESENTATION_V22_MODERN) {
+        return resolution >= M12_RES_3840x1080 ? M12_RES_3840x2160 : resolution;
+    }
+    if (g_resolutionSizes[resolution].width > 3840 ||
+        g_resolutionSizes[resolution].height > 2160) {
+        return M12_RES_3840x1080;
+    }
+    return resolution;
+}
+
+int M12_CycleResolution(int resolution, int delta, int gameSlot, int presentationMode) {
+    resolution = M12_Resolution_ForGame(resolution, gameSlot, presentationMode);
+    do {
+        resolution = m12_cycle_index(resolution, delta, M12_RES_COUNT);
+    } while (M12_Resolution_ForGame(resolution, gameSlot, presentationMode) != resolution);
+    return resolution;
 }
 
 int M12_Resolution_Dimensions(int resolution, int* outWidth, int* outHeight) {
@@ -758,7 +796,7 @@ static int m12_dm1_dungeon_language(const M12_StartupMenuState* state) {
 
 static void m12_request_dm1_language_scan(M12_StartupMenuState* state);
 
-static void m12_cycle_game_opt_with_mode(M12_GameOptions* opts, int row, int delta, int presentationMode) {
+static void m12_cycle_game_opt_with_mode(M12_GameOptions* opts, int row, int delta, int presentationMode, int gameSlot) {
     if (!opts) {
         return;
     }
@@ -795,14 +833,19 @@ static void m12_cycle_game_opt_with_mode(M12_GameOptions* opts, int row, int del
             }
             break;
         case M12_GAME_OPT_ROW_ASPECT:
-            opts->aspectRatio = m12_cycle_index(opts->aspectRatio, delta, M12_ASPECT_COUNT);
+            opts->aspectRatio = M12_CycleAspect(opts->aspectRatio, delta,
+                gameSlot == M12_GAME_SELECT_THERON &&
+                opts->presentationModeIndex == M12_PRESENTATION_V22_MODERN);
             break;
         case M12_GAME_OPT_ROW_RESOLUTION:
-            opts->resolution = m12_cycle_index(opts->resolution, delta, M12_RES_COUNT);
+            opts->resolution = M12_CycleResolution(opts->resolution, delta, gameSlot,
+                opts->presentationModeIndex);
             break;
         default:
             break;
     }
+    opts->resolution = M12_Resolution_ForGame(opts->resolution, gameSlot,
+                                               opts->presentationModeIndex);
 }
 
 static void m12_enforce_mode_constraints(M12_GameOptions* opts, int presentationMode) {
@@ -5343,6 +5386,9 @@ static void m12_apply_loaded_config(M12_StartupMenuState* state,
         state->gameOptions[gi].aspectRatio = config.gameAspectRatio[gi];
         state->gameOptions[gi].resolution = config.gameResolution[gi];
         m12_clamp_game_options(&state->gameOptions[gi]);
+        state->gameOptions[gi].resolution = M12_Resolution_ForGame(
+            state->gameOptions[gi].resolution, gi,
+            state->gameOptions[gi].presentationModeIndex);
     }
     /* Push DM1 V2.0 filter chain to the SDL renderer (no-op when V1). */
     M11_Render_SetV2Filters(config.dm1V2CrtScanlinesEnabled,
@@ -7154,20 +7200,6 @@ static void m12_activate_selected(M12_StartupMenuState* state) {
             state->view = M12_MENU_VIEW_GAME_OPTIONS;
             state->launchRequested = 0;
             state->quickResumeLaunchRequested = 0;
-            if (state->gameOptions[gi].presentationModeIndex ==
-                M12_PRESENTATION_V22_MODERN) {
-                /* Theron has no admitted V2.2 art pack. Match direct
-                 * --game behavior by resolving a stale global V2.2 choice
-                 * to its supported V2.1 presentation. */
-                state->gameOptions[gi].presentationModeIndex =
-                    M12_PRESENTATION_V21_UPSCALED;
-                state->settings.graphicsIndex =
-                    M12_PRESENTATION_V21_UPSCALED;
-                m12_apply_presentation_card_preset(
-                    state, M12_PRESENTATION_V21_UPSCALED);
-                m12_enforce_mode_constraints(
-                    &state->gameOptions[gi], M12_PRESENTATION_V21_UPSCALED);
-            }
             M12_StartupMenu_HandleInput(state, M12_MENU_INPUT_ACCEPT);
             /* Launch errors can be reported after this selection returns to
              * M11. Every such message must return to the game list. */
@@ -8139,7 +8171,7 @@ static void m12_startup_menu_handle_input(M12_StartupMenuState* state,
                             state->gameOptions[gi].architectureIndex, -1);
                     } else {
                         m12_cycle_game_opt_with_mode(&state->gameOptions[gi],
-                                           state->gameOptSelectedRow, -1, pmode);
+                                           state->gameOptSelectedRow, -1, pmode, gi);
                         if (gi==0 && state->gameOptSelectedRow==M12_GAME_OPT_ROW_LANGUAGE)
                             m12_request_dm1_language_scan(state);
                     }
@@ -8166,7 +8198,7 @@ static void m12_startup_menu_handle_input(M12_StartupMenuState* state,
                             state->gameOptions[gi].architectureIndex, 1);
                     } else {
                         m12_cycle_game_opt_with_mode(&state->gameOptions[gi],
-                                           state->gameOptSelectedRow, 1, pmode);
+                                           state->gameOptSelectedRow, 1, pmode, gi);
                         if (gi==0 && state->gameOptSelectedRow==M12_GAME_OPT_ROW_LANGUAGE)
                             m12_request_dm1_language_scan(state);
                     }
@@ -8358,7 +8390,7 @@ static void m12_startup_menu_handle_input(M12_StartupMenuState* state,
                             state->gameOptions[gi].architectureIndex, 1);
                     } else {
                         m12_cycle_game_opt_with_mode(&state->gameOptions[gi],
-                                           state->gameOptSelectedRow, 1, pmode);
+                                           state->gameOptSelectedRow, 1, pmode, gi);
                         if (gi==0 && state->gameOptSelectedRow==M12_GAME_OPT_ROW_LANGUAGE)
                             m12_request_dm1_language_scan(state);
                     }
@@ -15829,6 +15861,8 @@ M12_LaunchIntent M12_StartupMenu_GetLaunchIntent(const M12_StartupMenuState* sta
         intent.options.resolution < M12_RES_640x400) {
         intent.options.resolution = M12_RES_640x400;
     }
+    intent.options.resolution = M12_Resolution_ForGame(intent.options.resolution,
+        gi, pmode);
     M12_Resolution_Dimensions(intent.options.resolution,
                               &intent.resolutionWidth,
                               &intent.resolutionHeight);

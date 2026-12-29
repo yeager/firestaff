@@ -1,0 +1,60 @@
+#ifndef THERON_V1_NATIVE_SCENE_JP_RENDER_TRANSFER_H
+#define THERON_V1_NATIVE_SCENE_JP_RENDER_TRANSFER_H
+#include "theron_v1_native_scene_jp_render_replay.h"
+
+/* Restore the selected record after its two alternating source transfers. */
+static inline bool jb29_render_transfer_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={
+  0xa5,0x8f,0xf3,0x19,0xd1,0x82,0x20,0x08,0x00,0xf3,0x1d,0x41,
+  0x62,0x20,0x20,0x00,0x85,0xc4,0xa5,0xa3,0x85,0x9b,0xa9,0x04,
+  0x38,0xe5,0x91,0xc5,0xc4,0x90,0x02,0xa5,0xc4,0x85,0x97,0xa5,
+  0xbe,0x85,0xa0,0xa5,0xbf,0x85,0xa1,0xa5,0xa2,0x85,0xc3,0xa5,
+  0x9e,0x85,0x9d,0xa6,0x92,0xa4,0x97,0xa5,0x91,0x4c,
+ };
+ if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=0xecu ||
+    !jb29_render_clip_frame(b) ||
+    !jb29_code(b,0x21ef,(const uint8_t[]){0x07,0xce,0x70,0x0e,0xa2},5) ||
+    !jb29_code(b,0xd072,code,sizeof code) ||
+    !jb29_code(b,0xd0ac,(const uint8_t[]){0x3c,0xd5},2)) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v;
+ switch(c.pc) {
+ case 0xd072: case 0xd084: case 0xd095: case 0xd099: case 0xd09d:
+ case 0xd0a1: case 0xd0a9: {
+  uint8_t a=c.pc==0xd072u?0x8fu:c.pc==0xd084u?0xa3u:c.pc==0xd095u?0xbeu:
+   c.pc==0xd099u?0xbfu:c.pc==0xd09du?0xa2u:c.pc==0xd0a1u?0x9eu:0x91u;
+  if(!jb29_read(b,(uint16_t)(0x2000u|a),&c.a)) return false;
+  jb29_nz(&c,c.a); c.pc+=2; n=4; break;
+ }
+ case 0xd082: case 0xd086: case 0xd093: case 0xd097: case 0xd09b:
+ case 0xd09f: case 0xd0a3: {
+  uint8_t a=c.pc==0xd082u?0xc4u:c.pc==0xd086u?0x9bu:c.pc==0xd093u?0x97u:
+   c.pc==0xd097u?0xa0u:c.pc==0xd09bu?0xa1u:c.pc==0xd09fu?0xc3u:0x9du;
+  if(!jb29_write(b,(uint16_t)(0x2000u|a),c.a)) return false;
+  c.pc+=2; n=4; break;
+ }
+ case 0xd088: c.a=4; jb29_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0xd08a: c.p|=1u; ++c.pc; n=2; break;
+ case 0xd08b:
+  if(!jb29_read(b,0x2091,&v)) return false;
+  jb29_adc(&c,(uint8_t)~v); c.pc+=2; n=4; break;
+ case 0xd08d:
+  if(!jb29_read(b,0x20c4,&v)) return false;
+  c.p=(uint8_t)((c.p&~1u)|(c.a>=v)); jb29_nz(&c,(uint8_t)(c.a-v));
+  c.pc+=2; n=4; break;
+ case 0xd08f: c.pc=(c.p&1u)?0xd093:0xd091; n=(c.p&1u)?4:2; break;
+ case 0xd091:
+  if(!jb29_read(b,0x20c4,&c.a)) return false;
+  jb29_nz(&c,c.a); c.pc+=2; n=4; break;
+ case 0xd0a5: case 0xd0a7:
+  if(!jb29_read(b,c.pc==0xd0a5u?0x2092:0x2097,&v)) return false;
+  if(c.pc==0xd0a5u) c.x=v; else c.y=v;
+  jb29_nz(&c,v); c.pc+=2; n=4; break;
+ case 0xd074: case 0xd07b: return false; /* Timed TAI is dispatched by the caller. */
+ case 0xd0ab: c.pc=0xd53c; n=4; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+#endif

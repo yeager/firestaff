@@ -980,7 +980,7 @@ TheronV1NativeMainInitResult theron_v1_native_main_init_step(
             f.external_resume_pc=(uint16_t)(base+5u);
             result=THERON_MAIN_INIT_FAR_CHILD; break;
         case 5: NEED(pop(b,&c,&c.x)); nz(&c,c.x); ++c.pc; n=4; break;
-        case 6: NEED(pop(b,&c,&c.a)); nz(&c,c.a); ++c.pc; n=4; break;
+        case 6: NEED(pop(b,&c,&c.y)); nz(&c,c.y); ++c.pc; n=4; break;
         case 7: {
             uint8_t lo,hi;
             NEED(rd(b,0x203au,&lo) && rd(b,0x203bu,&hi) &&

@@ -78,6 +78,7 @@ typedef struct {
     int displayAspectMode;
     int presentationFillWindow;
     int presentationFitWindow;
+    int presentationFitAspect;
     int paletteLevel;
     int windowMode;
     int integerScaling;
@@ -354,7 +355,7 @@ static int m11_validate_window_mode(int mode) {
 }
 
 static int m11_validate_display_aspect(int mode) {
-    return mode >= M11_DISPLAY_ASPECT_4_3 && mode <= M11_DISPLAY_ASPECT_32_9;
+    return mode >= M11_DISPLAY_ASPECT_4_3 && mode <= M11_DISPLAY_ASPECT_21_9;
 }
 
 static int m11_window_mode_from_sdl_window(void) {
@@ -495,6 +496,9 @@ int M11_Render_ComputePresentationRect(int windowW,
     } else if (displayAspectMode == M11_DISPLAY_ASPECT_16_10) {
         ratioW = 16;
         ratioH = 10;
+    } else if (displayAspectMode == M11_DISPLAY_ASPECT_21_9) {
+        ratioW = 21;
+        ratioH = 9;
     } else {
         ratioW = 32;
         ratioH = 9;
@@ -784,6 +788,11 @@ static int m11_refresh_presentation_dimensions(int* outWindowW,
     return 1;
 }
 
+void M11_Render_SetPresentationFitAspect(int enabled)
+{
+    g_state.presentationFitAspect = enabled ? 1 : 0;
+}
+
 void M11_Render_SetDm1ModernCanvasFit(int enabled)
 {
     g_state.dm1HdrCanvas=NULL;
@@ -817,6 +826,10 @@ int M11_Render_ComputeActivePresentationRect(
     M11_Render_ResolvePresentationPolicy(g_state.dm1_modern_canvas_fit,
         g_state.displayAspectMode, g_state.scaleMode, g_state.integerScaling,
         &aspect, &scale, &integer);
+    if (g_state.presentationFitAspect) {
+        scale = M11_SCALE_FIT;
+        integer = 0;
+    }
     if (g_state.presentationFitWindow) {
         aspect = M11_DISPLAY_ASPECT_CONTENT;
         scale = M11_SCALE_FIT;
@@ -1768,6 +1781,7 @@ int M11_Render_InitWithWindowMode(int windowWidth, int windowHeight,
     g_state.displayAspectMode = M11_DISPLAY_ASPECT_CONTENT; /* content-native aspect */
     g_state.presentationFillWindow = 0;
     g_state.presentationFitWindow = 0;
+    g_state.presentationFitAspect = 0;
     g_state.dm1_modern_canvas_fit = 0;
     g_state.paletteLevel = 0;
     g_state.windowMode = M11_WINDOW_MODE_WINDOWED;
@@ -4152,6 +4166,7 @@ int M11_Render_SetPresentationFillWindow(int enabled) {
     }
     g_state.presentationFillWindow = enabled;
     g_state.presentationFitWindow = 0;
+    if (enabled) g_state.presentationFitAspect = 0;
     return M11_RENDER_OK;
 }
 

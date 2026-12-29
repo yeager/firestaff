@@ -6,6 +6,46 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+/* Optional private trace, first authenticated by
+ * verify_theron_us_scene_dispatch_source.py. The two calls only write
+ * stack RAM, so no uncaptured gameplay RAM is used as an input. */
+static void us_observed_calls(const TheronV1NativeSceneReferenceSource *source,
+    TheronV1SceneColdMappedBus *bus,uint8_t *ram,const char *path)
+{
+    FILE *f=fopen(path,"rb"); assert(f);
+    char line[1024];
+    TheronV1ColdCpu observed[3]={{0}};
+    unsigned found=0;
+    while (fgets(line,sizeof line,f)) {
+        unsigned window,step,pc,physical,op,o1,o2,a,x,y,p,sp;
+        int n=sscanf(line,"theron_c852_instruction window=%u step=%u logical_pc=%x "
+            "physical_pc=%x opcode=%x operand1=%x operand2=%x a=%x x=%x y=%x p=%x s=%x",
+            &window,&step,&pc,&physical,&op,&o1,&o2,&a,&x,&y,&p,&sp);
+        if (n!=12 || window!=0 || step<7 || step>9) continue;
+        assert(step==7u+found);
+        observed[found++]=(TheronV1ColdCpu){.pc=pc,.a=a,.x=x,.y=y,.p=p,.sp=sp};
+        if (found==3) break;
+    }
+    fclose(f); assert(found==3);
+    assert(observed[0].pc==0x5039 && observed[1].pc==0x5040 &&
+        observed[2].pc==0x4fc7);
+    const uint8_t mpr[]={0xff,0xf8,0x68,0x74,0x79,0x70,0x6e,0};
+    memcpy(bus->mpr,mpr,sizeof mpr);
+    TheronV1ColdCpu cpu=observed[0];
+    for (unsigned i=0;i<2;i++) {
+        unsigned cycles=0;
+        assert(theron_v1_native_scene_reference_step(source,bus,&cpu,&cycles)==
+            THERON_NATIVE_REFERENCE_STEP);
+        assert(cycles==(i?7u:8u));
+        assert(cpu.pc==observed[i+1].pc && cpu.a==observed[i+1].a &&
+            cpu.x==observed[i+1].x && cpu.y==observed[i+1].y &&
+            cpu.p==observed[i+1].p && cpu.sp==observed[i+1].sp);
+    }
+    assert(ram[0x100u+(uint8_t)(cpu.sp+1u)]==0x42u &&
+        ram[0x100u+(uint8_t)(cpu.sp+2u)]==0x50u &&
+        ram[0x100u+(uint8_t)(cpu.sp+3u)]==0x3au &&
+        ram[0x100u+(uint8_t)(cpu.sp+4u)]==0x50u);
+}
 static void run(const char *path,const char *md5,bool jp)
 {
     FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
@@ -26,6 +66,8 @@ static void run(const char *path,const char *md5,bool jp)
     TheronV1SceneColdMappedBus bus;
     const uint8_t mpr[]={0xff,0xf8,0x68,0x69,0x6a,0x70,0x69,0};
     assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    if (!jp && getenv("FIRESTAFF_THERON_US_SCENE_DISPATCH_TRACE"))
+        us_observed_calls(&s,&bus,ram,getenv("FIRESTAFF_THERON_US_SCENE_DISPATCH_TRACE"));
     const uint8_t vals[]={0,1,7,45,46,0x80,0xff};
     for (unsigned i=0;i<sizeof vals;i++) for (unsigned j=0;j<sizeof vals;j++) {
         /* Complete one live path per region; other valid coordinates

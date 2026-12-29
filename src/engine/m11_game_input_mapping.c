@@ -742,7 +742,7 @@ int M11_MapPresentedGamePointToSourceForPresentation(int presentationMode,
  * direction: given a framebuffer coordinate (0..319, 0..199) used by
  * the source-locked ReDMCSB COMMAND.C / COORD.C dispatch, where on
  * the active presented surface (640x400 for V20_FILTERED, or the
- * user-selected 320x200..7680x2160 for Original host targets,
+ * user-selected 320x200..7680x2160 host targets, including ultrawide,
  * V21_UPSCALED, or V22_MODERN)
  * does that hit-test appear? This helper is the canonical answer.
  *

@@ -2,6 +2,7 @@
 #include "config_m12.h"
 #include "menu_startup_m12.h"
 #include "render_sdl_m11.h"
+#include "m11_game_view.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,27 +27,78 @@ int main(int argc,char **argv)
     assert(loaded.gameAspectRatio[M12_GAME_SELECT_THERON]==M12_ASPECT_32_9);
     assert(loaded.gameResolution[M12_GAME_SELECT_THERON]==M12_RES_3840x2160);
     assert(M12_PresentationMode_AllowsResolutionChoice(loaded.graphicsIndex));
+    /* Keep Modern within 3840x2160 and skip oversized choices. */
+    const int theron=M12_GAME_SELECT_THERON, modern=M12_PRESENTATION_V22_MODERN;
+    assert(M12_CycleResolution(M12_RES_3840x1080,1,theron,modern)==M12_RES_2560x1080);
+    assert(M12_CycleResolution(M12_RES_2560x1080,-1,theron,modern)==M12_RES_3840x1080);
+    assert(M12_Resolution_ForGame(M12_RES_5120x1440,theron,modern)==M12_RES_3840x1080);
+    assert(M12_Resolution_ForGame(M12_RES_7680x2160,theron,modern)==M12_RES_3840x1080);
+    assert(M12_CycleResolution(M12_RES_3840x2160,1,0,modern)==M12_RES_320x200);
+    assert(M12_Resolution_ForGame(M12_RES_7680x2160,theron,M12_PRESENTATION_V21_UPSCALED)==M12_RES_3840x2160);
+    for (int i=0, r=0;i<M12_RES_COUNT*2;i++) {
+        int rw=0,rh=0;
+        r=M12_CycleResolution(r,1,theron,modern);
+        assert(M12_Resolution_Dimensions(r,&rw,&rh) && rw<=3840 && rh<=2160);
+    }
     int w=0,h=0;
     assert(M12_Resolution_Dimensions(loaded.gameResolution[M12_GAME_SELECT_THERON],&w,&h));
     assert(w==3840 && h==2160);
+    config.gameResolution[M12_GAME_SELECT_THERON]=M12_RES_3840x1080;
+    assert(M12_Config_Save(&config));
+    assert(M12_Config_Load(&loaded,NULL));
+    assert(loaded.gameResolution[M12_GAME_SELECT_THERON]==M12_RES_3840x1080);
+    int wideW,wideH;
+    assert(M12_Resolution_Dimensions(loaded.gameResolution[M12_GAME_SELECT_THERON],&wideW,&wideH));
+    assert(wideW==3840 && wideH==1080);
+    assert(M12_Resolution_Dimensions(M12_RES_3440x1440,&wideW,&wideH));
+    assert(wideW==3440 && wideH==1440);
+    assert(M12_Resolution_Dimensions(M12_RES_2560x1080,&wideW,&wideH));
+    assert(wideW==2560 && wideH==1080);
+    config.gameResolution[M12_GAME_SELECT_THERON]=M12_RES_3840x2160;
+    assert(M12_Config_Save(&config));
+    assert(M12_Config_Load(&loaded,NULL));
+    assert(M12_CycleAspect(M12_ASPECT_21_9,1,1)==M12_ASPECT_32_9);
+    assert(M12_CycleAspect(M12_ASPECT_32_9,1,0)==M12_ASPECT_ORIGINAL);
     int x,y,rw,rh,fx,fy;
+    assert(M11_Render_ComputePresentationRect(3440,1440,2560,1440,M11_SCALE_FIT,0,
+        M11_DISPLAY_ASPECT_21_9,&x,&y,&rw,&rh)==M11_RENDER_OK);
+    assert(y==0 && rh==1440 && rw==3360 && x==40);
+    assert(M11_Render_MapPointToDrawableFramebuffer(1720,720,3440,1440,
+        3440,1440,w,h,M11_SCALE_FIT,0,M11_DISPLAY_ASPECT_21_9,&fx,&fy));
+    assert(fx==1920 && fy==1080);
+    assert(!M11_Render_MapPointToDrawableFramebuffer(10,720,3440,1440,
+        3440,1440,w,h,M11_SCALE_FIT,0,M11_DISPLAY_ASPECT_21_9,&fx,&fy));
     assert(M11_Render_ComputePresentationRect(3840,2160,w,h,M11_SCALE_FIT,0,
         M11_DISPLAY_ASPECT_32_9,&x,&y,&rw,&rh)==M11_RENDER_OK);
     assert(x==0 && y==540 && rw==3840 && rh==1080);
-    assert(M11_Render_ComputePresentationRect(5120,1440,w,h,M11_SCALE_FIT,0,
-        M11_DISPLAY_ASPECT_32_9,&x,&y,&rw,&rh)==M11_RENDER_OK);
-    assert(x==0 && y==0 && rw==5120 && rh==1440);
-    assert(M11_Render_ComputePresentationRect(7680,2160,w,h,M11_SCALE_FIT,0,
-        M11_DISPLAY_ASPECT_32_9,&x,&y,&rw,&rh)==M11_RENDER_OK);
-    assert(x==0 && y==0 && rw==7680 && rh==2160);
-    assert(M11_Render_MapPointToDrawableFramebuffer(3840,1080,7680,2160,
-        7680,2160,w,h,M11_SCALE_FIT,0,M11_DISPLAY_ASPECT_32_9,&fx,&fy));
-    assert(fx==1920 && fy==1080);
     assert(M11_Render_MapPointToDrawableFramebuffer(1920,1080,3840,2160,
         3840,2160,w,h,M11_SCALE_FIT,0,M11_DISPLAY_ASPECT_32_9,&fx,&fy));
     assert(fx==1920 && fy==1080);
     assert(!M11_Render_MapPointToDrawableFramebuffer(1920,100,3840,2160,
         3840,2160,w,h,M11_SCALE_FIT,0,M11_DISPLAY_ASPECT_32_9,&fx,&fy));
+    /* The same viewport and inverse mapping must work on standard and
+     * HiDPI drawables across the supported ultrawide aspects. */
+    const int aspects[]={M11_DISPLAY_ASPECT_16_9,M11_DISPLAY_ASPECT_21_9,
+                         M11_DISPLAY_ASPECT_32_9};
+    const int windows[][2]={{1920,1080},{3440,1440},{3840,2160},{3840,1080}};
+    for (unsigned a=0;a<sizeof aspects/sizeof aspects[0];a++) {
+        for (unsigned v=0;v<sizeof windows/sizeof windows[0];v++) {
+            int ww=windows[v][0],wh=windows[v][1];
+            for (int density=1;density<=2;density++) {
+                int dw=ww*density,dh=wh*density;
+                assert(M11_Render_ComputePresentationRect(dw,dh,3840,2160,
+                    M11_SCALE_FIT,0,aspects[a],&x,&y,&rw,&rh)==M11_RENDER_OK);
+                assert(x>=0 && y>=0 && rw>0 && rh>0 && x+rw<=dw && y+rh<=dh);
+                assert(M11_Render_MapPointToDrawableFramebuffer(ww/2,wh/2,
+                    ww,wh,dw,dh,3840,2160,M11_SCALE_FIT,0,aspects[a],&fx,&fy));
+                assert(abs(fx-1920)<=2 && abs(fy-1080)<=2);
+                if (y>0) assert(!M11_Render_MapPointToDrawableFramebuffer(
+                    ww/2,0,ww,wh,dw,dh,3840,2160,M11_SCALE_FIT,0,aspects[a],&fx,&fy));
+                if (x>0) assert(!M11_Render_MapPointToDrawableFramebuffer(
+                    0,wh/2,ww,wh,dw,dh,3840,2160,M11_SCALE_FIT,0,aspects[a],&fx,&fy));
+            }
+        }
+    }
     M12_StartupMenuState *state=calloc(1,sizeof *state);
     assert(state);
     state->activatedIndex=M12_GAME_SELECT_THERON;
@@ -66,8 +118,51 @@ int main(int argc,char **argv)
     assert(intent.presentationMode==M12_PRESENTATION_V22_MODERN);
     assert(intent.options.aspectRatio==M12_ASPECT_32_9);
     assert(intent.resolutionWidth==3840 && intent.resolutionHeight==2160);
+    state->gameOptions[theron].resolution=M12_RES_7680x2160;
+    intent=M12_StartupMenu_GetLaunchIntent(state);
+    assert(intent.resolutionWidth==3840 && intent.resolutionHeight==1080);
     assert(!intent.valid); /* No authenticated campaign media in this fixture. */
+    /* Selecting Theron from the main menu must retain Modern through
+     * the direct activation path, even if media admission blocks launch. */
+    state->view=M12_MENU_VIEW_MAIN;
+    state->selectedIndex=theron;
+    state->activatedIndex=-1;
+    state->gameOptions[theron].presentationModeIndex=modern;
+    state->gameOptions[theron].resolution=M12_RES_3840x1080;
+    M12_StartupMenu_HandleInput(state,M12_MENU_INPUT_ACCEPT);
+    assert(state->activatedIndex==theron);
+    assert(state->gameOptions[theron].presentationModeIndex==modern);
+    intent=M12_StartupMenu_GetLaunchIntent(state);
+    assert(intent.presentationMode==modern);
+    assert(intent.resolutionWidth==3840 && intent.resolutionHeight==1080);
     free(state);
+    /* Exercise the public F10 input path with a stale wide preference.
+     * Switching to Modern must normalize it before applying dimensions. */
+    M11_GameViewState *view=calloc(1,sizeof *view);
+    assert(view);
+    M12_Config_SetDefaults(&config);
+    config.gameResolution[theron]=M12_RES_7680x2160;
+    assert(M12_Config_Save(&config));
+    view->active=1;
+    view->sourceKind=M11_GAME_SOURCE_THERON_TRACK02;
+    view->theronNativeFrontend=view; /* Presence only on the popup path. */
+    view->presentationMode=M12_PRESENTATION_V21_UPSCALED;
+    assert(M11_GameView_HandleInput(view,M12_MENU_INPUT_GRAPHICS_POPUP)==M11_GAME_INPUT_REDRAW);
+    assert(M11_GameView_HandleInput(view,M12_MENU_INPUT_RIGHT)==M11_GAME_INPUT_REDRAW);
+    assert(view->presentationMode==modern);
+    assert(view->presentationWidth==3840 && view->presentationHeight==1080);
+    assert(M12_Config_Load(&loaded,NULL));
+    assert(loaded.gameResolution[theron]==M12_RES_3840x1080);
+    view->graphicsPopupSelectedRow=7;
+    assert(M11_GameView_HandleInput(view,M12_MENU_INPUT_RIGHT)==M11_GAME_INPUT_REDRAW);
+    assert(M12_Config_Load(&loaded,NULL));
+    assert(loaded.gameResolution[theron]==M12_RES_2560x1080);
+    assert(view->presentationWidth==2560 && view->presentationHeight==1080);
+    assert(M11_GameView_HandleInput(view,M12_MENU_INPUT_LEFT)==M11_GAME_INPUT_REDRAW);
+    assert(M12_Config_Load(&loaded,NULL));
+    assert(loaded.gameResolution[theron]==M12_RES_3840x1080);
+    assert(view->presentationWidth==3840 && view->presentationHeight==1080);
+    free(view);
     assert(remove(argv[1])==0);
     return 0;
 }

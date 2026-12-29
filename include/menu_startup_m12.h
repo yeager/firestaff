@@ -232,6 +232,7 @@ typedef enum {
     M12_ASPECT_16_9,
     M12_ASPECT_16_10,
     M12_ASPECT_32_9,
+    M12_ASPECT_21_9,
     M12_ASPECT_COUNT
 } M12_AspectRatio;
 
@@ -250,6 +251,8 @@ typedef enum {
     M12_RES_3840x1080,
     M12_RES_5120x1440,
     M12_RES_7680x2160,
+    M12_RES_2560x1080,
+    M12_RES_3440x1440,
     M12_RES_COUNT
 } M12_Resolution;
 
@@ -893,6 +896,9 @@ int M12_StartupMenu_GetPresentationMode(const M12_StartupMenuState* state);
 const char* M12_StartupMenu_GetPresentationModeLabel(const M12_StartupMenuState* state);
 int M12_PresentationMode_AllowsResolutionChoice(int presentationMode);
 int M12_Resolution_Dimensions(int resolution, int* outWidth, int* outHeight);
+int M12_Resolution_ForGame(int resolution, int gameSlot, int presentationMode);
+int M12_CycleResolution(int resolution, int delta, int gameSlot, int presentationMode);
+int M12_CycleAspect(int aspect, int delta, int allowTheronWide);
 int M12_StartupMenu_GetRendererBackend(const M12_StartupMenuState* state);
 const char* M12_StartupMenu_GetRendererBackendLabel(const M12_StartupMenuState* state);
 const char* M12_StartupMenu_GetRendererBackendStatusLabel(const M12_StartupMenuState* state);
