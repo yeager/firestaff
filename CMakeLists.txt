@@ -10871,8 +10871,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 set_tests_properties(csb_v22_wide_shared_gl_original_${_edition}
                     PROPERTIES SKIP_RETURN_CODE 77)
             endforeach()
-            add_executable(test_csb_v22_shared_items
-                tests/test_csb_v22_shared_items.c
+            add_library(csb_v22_test_item_objects OBJECT
                 src/csb_gpu/csb_v22_gl_chest.c
                 src/csb_gpu/csb_v22_gl_amulet.c
                 src/csb_gpu/csb_v22_gl_coin.c
@@ -10901,11 +10900,30 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 src/csb_gpu/csb_v22_gl_scroll.c
                 src/csb_gpu/csb_v22_gl_flask.c
                 src/csb_gpu/csb_v22_gl_waterskin.c)
+            target_include_directories(csb_v22_test_item_objects PRIVATE include)
+            add_executable(csb_v22_object_measure
+                tools/csb_quality/object_measure.c
+                src/csb_gpu/csb_v22_corbum.c
+                $<TARGET_OBJECTS:csb_v22_test_item_objects>)
+            target_include_directories(csb_v22_object_measure PRIVATE include)
+            target_link_libraries(csb_v22_object_measure PRIVATE
+                firestaff_dm1_modern_creature_mesh m)
+            add_test(NAME csb_v22_object_measure COMMAND csb_v22_object_measure)
+            if(Python3_Interpreter_FOUND)
+                add_test(NAME csb_v22_object_score
+                    COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1
+                        ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/csb_quality/test_objects.py
+                        $<TARGET_FILE:csb_v22_object_measure>)
+            endif()
+            add_executable(test_csb_v22_shared_items
+                tests/test_csb_v22_shared_items.c
+                $<TARGET_OBJECTS:csb_v22_test_item_objects>)
             target_include_directories(test_csb_v22_shared_items PRIVATE
                 ${CMAKE_CURRENT_SOURCE_DIR}/include)
             target_link_libraries(test_csb_v22_shared_items PRIVATE
                 firestaff_dm1_modern_creature_mesh m)
             if(NOT MSVC)
+                target_compile_options(csb_v22_test_item_objects PRIVATE -UNDEBUG)
                 target_compile_options(test_csb_v22_shared_items PRIVATE -UNDEBUG)
             endif()
             add_test(NAME csb_v22_shared_items COMMAND test_csb_v22_shared_items)

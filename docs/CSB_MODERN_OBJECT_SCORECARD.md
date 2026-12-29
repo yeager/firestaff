@@ -1,0 +1,204 @@
+# CSB Modern object quality scorecard
+
+The Modern viewport calls 101 object geometry builders. The 121 measured
+packets cover 80 regular and 41 distant variants, including both chest
+orientations, lit and unlit torches, all eight food subtypes at both
+distances and three subtypes each for coins and gems. The packets contain
+179,506 triangles in total. This counts shared geometry each time a
+separate builder or variant emits it. A packet is the model before
+placement. Its name is the builder name without the CSB prefix or build
+suffix. A number after a dot is the subtype or chest mirror flag.
+
+**109 packets pass all four structural checks. Visual review is pending
+for every packet.** A measured 40/40 earns no overall rating by itself.
+The corn cob has 3,226 unpaired edge uses, the most in this set. Both
+chest variants have 93 triangles with weak or reversed normal alignment.
+Check these areas in a rendered view before deciding whether to edit the
+models. Separate surfaces, overlapping shells and quantization can all
+affect edge counts.
+
+The original F31E/J floor-object test decodes 180 object mappings per
+edition. Several mappings share a shape or change only a texture. These
+counts cannot be subtracted to deduce missing objects. The inventory
+excludes palette-only changes, the original sprite fallback, environmental
+geometry, graphics selectors, projectile transforms and
+[creatures](CSB_MODERN_FIGURE_SCORECARD.md). The measurements do not check
+which builder a specific dungeon record selects or how it looks in play.
+
+## Reproduce
+
+Use the Linux OpenGL test configuration with Python available. The
+measurement executable needs no graphics context. Keep the report inputs
+and original media in a private work directory outside the source tree.
+
+```sh
+cmake --build "$BUILD" --target csb_v22_object_measure test_csb_v22_shared_items -j1
+"$BUILD/csb_v22_object_measure" > "$WORK/objects.tsv"
+python3 tools/csb_quality/object_score.py "$WORK/objects.tsv"
+ctest --test-dir "$BUILD" -R '^csb_v22_(object_(measure|score)|shared_items)$' --output-on-failure -j2
+```
+
+The Python inventory compares the measurement rows against the builder
+symbols in `src/csb_gpu/csb_v22_gl_viewport.c`, including function pointers.
+Update the variant ranges and the C enumeration when changing the dispatch.
+A missing or duplicate row fails the check. Refresh the table after asset
+changes. Do not reuse reviews after geometry, material or renderer changes.
+
+## Scoring
+
+The first three measurements use the figure rubric. Object edge pairing
+takes the five points reserved for creature motion in that rubric.
+
+- Geometry earns 15 points times the fraction of triangles with cross
+  product length above 1e-10 in a packet spanning over 0.0001 on each axis.
+- UV earns 10 points times the fraction of corners inside the unit square
+  with tolerance 0.00001. Constant palette coordinates are valid here.
+- Normals earn 10 points times the fraction of lengths in [0.85, 1.15]
+  times the fraction of solid triangles whose average normal has dot
+  product above 0.1 with the unit face normal.
+- Edge pairing earns 5 points times the fraction of directed edge uses
+  with exactly one opposite partner. Round positions to one millionth
+  of a scene unit and ignore UV and shading splits. Collapsed edges
+  fail this check. Pairing alone cannot establish watertightness.
+
+For a reviewed total, pass `--reviews "$WORK/reviews.json"`. Use an object
+keyed by packet name. Each value needs a nonempty `reviewer`, an ISO
+`date`, specific `notes`, two distinct local evidence files named by
+`original` and `modern` relative to the review file, and four integer
+ratings from 0 to 5. The script records both SHA-256 digests and each
+rating. A reviewer must verify the image contents, viewpoint, active
+palette, distance and asset revision.
+
+Use the figure scale for `detail` (15 points), `reference` (20),
+`material` (15) and `photoreal` (10). Compare contours, proportions,
+recognizable features and colors with the original. Check material
+response and plausible depth from multiple views at the intended scale.
+Reserve 5 for fully supported results. Leave an entry absent when a
+criterion cannot be assessed. The table then shows Pending and omits the
+overall score.
+
+## Baseline
+
+| Packet | Triangles | Flat or degenerate | UV outside | Nonunit | Misaligned | Unpaired uses | Measured /40 | Visual /60 | Total /100 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| shared_food.30 | 4820 | 0 | 0 | 0 | 0 | 3226 | 38.885 | Pending | — |
+| f31_coin.8 | 800 | 0 | 0 | 0 | 0 | 320 | 39.333 | Pending | — |
+| f31_coin.7 | 940 | 0 | 0 | 0 | 0 | 320 | 39.433 | Pending | — |
+| f31_coin.6 | 1304 | 0 | 0 | 0 | 0 | 320 | 39.591 | Pending | — |
+| iron_helmet | 948 | 0 | 0 | 0 | 0 | 192 | 39.662 | Pending | — |
+| shared_chest.0 | 3000 | 0 | 0 | 0 | 93 | 24 | 39.677 | Pending | — |
+| shared_chest.1 | 3000 | 0 | 0 | 0 | 93 | 24 | 39.677 | Pending | — |
+| f31_waterskin | 2048 | 0 | 0 | 0 | 0 | 384 | 39.688 | Pending | — |
+| shared_food.29 | 2900 | 0 | 0 | 0 | 0 | 260 | 39.851 | Pending | — |
+| shared_food.35 | 2968 | 0 | 0 | 0 | 0 | 220 | 39.876 | Pending | — |
+| f31_flask | 1944 | 0 | 0 | 0 | 0 | 96 | 39.918 | Pending | — |
+| complete_staff | 1536 | 0 | 0 | 0 | 0 | 52 | 39.944 | Pending | — |
+| amulet | 1840 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| arrow | 1992 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| ashes | 1456 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| axe | 1988 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| blue_box | 1224 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| bones | 2020 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| boots | 864 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| boulder | 160 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| bow | 1944 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| choker | 1400 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| closed_helmet | 980 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| compass | 1024 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| corbum | 720 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| crossbow | 1700 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| dagger | 1636 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| dart | 1972 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| dawn_mirror | 1960 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_arrow | 1076 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_ashes | 1052 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_axe | 1088 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_bones | 1388 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_bow | 1248 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_chest.0 | 672 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_chest.1 | 672 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_choker | 976 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_corbum | 480 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_crossbow | 1140 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_dagger | 960 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_dart | 976 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_dawn_mirror | 1100 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_dragon_spit | 992 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_flamitt | 1240 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_food.29 | 736 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_food.30 | 704 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_food.31 | 936 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_food.32 | 864 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_food.33 | 608 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_food.34 | 768 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_food.35 | 918 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_food.36 | 880 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_horn | 1412 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_lock_picks | 736 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_moonstone | 992 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_pendant | 1272 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_rock | 728 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_rope | 1324 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_round_potion | 768 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_sceptre | 1332 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_serpent_staff | 1328 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_slayer | 976 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_staff | 984 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_stick | 960 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_stone_club | 960 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_sword | 1056 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_throwing_star | 960 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_vorpal_blade | 1412 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_waterskin | 968 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| distant_wood_club | 1088 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| dragon_spit | 1628 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| firestaff | 1000 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| flamitt | 1896 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| golden_halter | 1368 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| green_box | 1400 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| horn | 1940 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| jeweled_crown | 1560 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| key | 420 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| leather_jerkin | 1084 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| leather_sandals | 496 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| lock_picks | 1240 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| mace | 1968 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| magnifier | 1936 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| mail_aketon | 500 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| moonstone | 1476 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| morningstar | 940 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| pendant | 1972 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| plate_cuirass | 1388 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| plate_gauntlets | 1016 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| plate_greaves | 760 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| rabbit_foot | 1776 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| ring | 1720 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| rock | 1544 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| rope | 1988 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| round_shield | 1952 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| sceptre | 1896 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| serpent_staff | 1868 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| shared_food.31 | 2376 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| shared_food.32 | 4184 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| shared_food.33 | 6272 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| shared_food.34 | 5888 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| shared_food.36 | 3328 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| shared_gem.26 | 336 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| shared_gem.27 | 336 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| shared_gem.28 | 336 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| shared_round_potion | 2048 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| shared_scroll | 2004 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| slayer | 1888 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| staff | 1960 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| stick | 2008 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| stone_club | 1836 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| sword | 2004 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| throwing_star | 2000 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| torch | 812 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| torch_lit | 920 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| upright_boots | 912 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| vorpal_blade | 1940 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| wand | 1916 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| wood_club | 2036 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| wooden_shield | 1044 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |
+| woven_robe | 572 | 0 | 0 | 0 | 0 | 0 | 40.000 | Pending | — |

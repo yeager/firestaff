@@ -18,6 +18,9 @@
 - CSB Modern gives the Red Dragon three splayed claws per forefoot,
   curved upper teeth and a visible neck in its resting front view.
 
+- CSB Modern adds a quality report for 121 object model variants.
+  It records mesh checks separately from visual review.
+
 - CSB Modern retains its panoramic rendering session when the source palette changes.
 
 - CSB Modern fits the front D1 up stair and its timber rails to the

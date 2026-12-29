@@ -5320,6 +5320,13 @@ Verify natural attacking-group teleports and lethal outcomes.
 
 Review glass transmission and natural throws in close views.
 
+## CSB Modern object review
+
+Compare all object packets against F31 and Modern captures using the
+[object scorecard](docs/CSB_MODERN_OBJECT_SCORECARD.md). Inspect G527
+cob edges, coin rims, helmet and waterskin seams, and G498 chest
+normal orientation in both mirror states before changing geometry.
+
 ## CSB G527 corn review
 
 Inspect leaf depth and natural throws in close views.

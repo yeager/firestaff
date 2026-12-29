@@ -19639,6 +19639,15 @@ on default and software GL. The sampled contour matched within one pixel.
 The focused suite passed 11,499 checks including a three-hop audible
 teleporter chain. Both original closed-teleporter probes passed.
 
+## CSB Modern object packet measurements
+
+The [object scorecard](docs/CSB_MODERN_OBJECT_SCORECARD.md) measures
+121 packets from 101 viewport builders. It reports 12 packets with
+unpaired edge uses including both chest orientations with 93 normal
+alignment flags each. The 60 visual points remain unscored. The two
+quality checks and shared item test passed. The existing original
+floor object probe separately decoded 180 mappings per F31 edition.
+
 ## CSB G527 corn
 
 GPT-6.3 Astra added three folded Bob leaves to the shared DM1 cob.
