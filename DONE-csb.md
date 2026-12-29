@@ -21959,3 +21959,24 @@ Identified packets gave 182/174/130 ms and 191/154/137 ms. These
 short noisy runs do not establish a performance change. Ordinary
 packets add a relative Y calculation per vertex; no shader pass was
 added. Sustained physical GPU cost remains unmeasured.
+
+## CSB Modern continuous torch scattering samples
+
+The six-sample scattering quadrature now blends its angular and
+uniform coordinates near the transition. The sample weights use the
+same blend of their distance Jacobians. Both the perpendicular-distance
+and closest-approach gates reach zero smoothly. The number of lighting
+samples and shadow tests is unchanged.
+
+A controlled GL test samples a smooth spatial response across the
+0.4-square boundary in 0.0001-square steps. The largest integral step
+fell from 0.524547 to 0.000166. Both ends of the closest-approach gate
+are also tested. The existing 10,000-sample reference comparison
+continues to pass. F31E/J wide and atmosphere GL passed on default and
+software GL.
+
+With original F31E art and one controlled flame, three 24-frame
+software readback runs took 248/249/312 ms before and 234/276/219 ms
+after. The measurements vary too much to establish a performance
+change. The transition adds coordinate and weight arithmetic for nearby
+flames. Natural motion and physical GPU cost remain unmeasured.

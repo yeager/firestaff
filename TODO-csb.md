@@ -5495,3 +5495,9 @@ Measure sustained temporal resolve cost on physical GPUs.
 Review temporal blur on vertically moving objects and actors during
 natural play. The controlled original Mummy translation verifies the
 renderer motion path without establishing source flight timing.
+
+## CSB Modern scattering transition review
+
+Review torch-lit haze during camera motion and across shadow boundaries.
+The six-sample quadrature remains an approximation. Measure sustained
+cost with several nearby flames on physical GPUs.

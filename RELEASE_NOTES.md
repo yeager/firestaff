@@ -1,4 +1,6 @@
 # Unreleased development notes
+
+- CSB Modern smooths the transition between nearby and distant torch scattering samples.
 - DM2 handles party-facing and inert floor actuators and matched inventory sensors.
 
 - CSB Modern tracks vertical actor movement in temporal reprojection and motion blur.

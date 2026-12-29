@@ -10,9 +10,23 @@ static const char fragment[] =
     "out vec4 color;"
 #include "../src/csb_gpu/csb_v22_atmosphere_glsl.inc"
 #include "../src/csb_gpu/csb_v22_scatter_sampling_glsl.inc"
-    "void main(){if(gl_FragCoord.y>2.0){"
+    "void main(){if(gl_FragCoord.y>4.0){"
+    "float i=float(int(gl_FragCoord.x));bool reverse=gl_FragCoord.y>5.0;"
+    "float b=reverse?2.3995+i*0.0001:-0.3995-i*0.0001;"
+    "ScatterInterval interval=scatter_interval(b,0.01,0.0,2.0);float sum=0.0;"
+    "for(int j=0;j<6;j++){float weight;float t=scatter_sample(interval,j,weight);"
+    "float q=(t-(reverse?1.5:0.5))/0.1;"
+    "sum+=weight*exp(-q*q)/max(0.01+(t-b)*(t-b),0.04);}"
+    "color=vec4(sum,0,0,1);return;}"
+    "if(gl_FragCoord.y>3.0){"
+    "float p=0.3995+float(int(gl_FragCoord.x))*0.0001;"
+    "ScatterInterval interval=scatter_interval(1.0,p*p,0.0,2.0);float sum=0.0;"
+    "for(int j=0;j<6;j++){float weight;float t=scatter_sample(interval,j,weight);"
+    "float q=(t-0.5)/0.1;sum+=weight*exp(-q*q)/max(p*p+(t-1.0)*(t-1.0),0.04);}"
+    "color=vec4(sum,0,0,1);return;}"
+    "if(gl_FragCoord.y>2.0){"
     "float p=float(int(gl_FragCoord.x))*0.04;"
-    "vec4 interval=scatter_interval(1.0,p*p,0.0,2.0);float sum=0.0;"
+    "ScatterInterval interval=scatter_interval(1.0,p*p,0.0,2.0);float sum=0.0;"
     "for(int j=0;j<6;j++){float weight;float t=scatter_sample(interval,j,weight);"
     "sum+=weight/max(p*p+(t-1.0)*(t-1.0),0.04);}"
     "color=vec4(sum,0,0,1);return;}"
@@ -43,7 +57,7 @@ int main(void)
 {
     SDL_Window *window=NULL;SDL_GLContext context=NULL;
     GLuint vs=0,fs=0,program=0,vao=0,fbo=0,tex=0;
-    GLint linked=0;float pixels[11*3*4];int result=1;
+    GLint linked=0;float pixels[11*6*4];int result=1;
     if (!SDL_Init(SDL_INIT_VIDEO) ||
         !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3) ||
         !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3) ||
@@ -56,13 +70,13 @@ int main(void)
     glLinkProgram(program);glGetProgramiv(program,GL_LINK_STATUS,&linked);
     if (!linked) goto done;
     glGenTextures(1,&tex);glBindTexture(GL_TEXTURE_2D,tex);
-    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,11,3,0,GL_RGBA,GL_FLOAT,NULL);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,11,6,0,GL_RGBA,GL_FLOAT,NULL);
     glGenFramebuffers(1,&fbo);glBindFramebuffer(GL_FRAMEBUFFER,fbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,tex,0);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE) goto done;
     glGenVertexArrays(1,&vao);glBindVertexArray(vao);glUseProgram(program);
-    glViewport(0,0,11,3);glDrawArrays(GL_TRIANGLES,0,3);
-    glReadPixels(0,0,11,3,GL_RGBA,GL_FLOAT,pixels);
+    glViewport(0,0,11,6);glDrawArrays(GL_TRIANGLES,0,3);
+    glReadPixels(0,0,11,6,GL_RGBA,GL_FLOAT,pixels);
     if (glGetError()!=GL_NO_ERROR) goto done;
     for (int i=0;i<33;++i) {
         const float *p=pixels+i*4;
@@ -90,6 +104,19 @@ int main(void)
         if (!isfinite(p[0]) || fabsf(p[0]-expected)>0.00001f ||
             fabsf(p[1]-expected)>0.00001f || p[2]!=1 || p[3]!=1)
             goto done;
+    }
+    {
+        float largest=0;
+        for (int row=3;row<6;++row) for (int i=1;i<11;++i) {
+            int k=row*11+i;
+            if (!isfinite(pixels[k*4]) || !isfinite(pixels[(k-1)*4]) ||
+                pixels[k*4+1]!=0 || pixels[k*4+2]!=0 || pixels[k*4+3]!=1)
+                goto done;
+            float delta=fabsf(pixels[k*4]-pixels[(k-1)*4]);
+            largest=fmaxf(largest,delta);
+        }
+        printf("CSB scatter switch maximum step: %.6f\n",largest);
+        if (!isfinite(largest) || largest>0.01f) goto done;
     }
     result=0;
 done:

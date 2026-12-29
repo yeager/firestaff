@@ -331,7 +331,7 @@ static const char scene_fragment_source[] =
     "if(disc<=0.0)continue;float root=sqrt(disc);"
     "float lo=max(0.0,b-root),hi=min(distance_to_eye,b+root);"
     "if(hi<=lo)continue;"
-    "vec4 interval=scatter_interval(b,max(dot(to_light,to_light)-b*b,0.0),lo,hi);"
+    "ScatterInterval interval=scatter_interval(b,max(dot(to_light,to_light)-b*b,0.0),lo,hi);"
     "for(int j=0;j<6;j++){float step_length;"
     "float t=scatter_sample(interval,j,step_length);"
     "vec3 sample_pos=eye+ray*t,delta=torch_lights[i].xyz-sample_pos;"
