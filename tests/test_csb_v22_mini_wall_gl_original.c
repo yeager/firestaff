@@ -130,6 +130,36 @@ static float down_edge_error(const uint8_t *frame, int width,
     return error/6;
 }
 
+/* G112 is the central 32-column crop of G113, drawn at C808/C810.
+ * Compare changes in row brightness to retain the source step bands while
+ * allowing the Modern stone material to have a different average value. */
+static float up_edge_correlation(const uint8_t *frame, int width,
+                                 const uint8_t *pixels, const uint8_t palette[256][3],
+                                 int right)
+{
+    float source[100], rendered[100], sx = 0, sy = 0, xx = 0, yy = 0, xy = 0;
+    for (int y = 0; y < 100; ++y) {
+        float a = 0, b = 0;
+        for (int x = 8; x < 26; ++x) {
+            int index = pixels[y*32+x];
+            int native_x = right ? 447-(2*x+1) : 2*x+1;
+            int px = (int)(width*0.5f + (native_x-224)*(H/272.0f));
+            int py = (int)((2*(9+y)+1)*(H/272.0f));
+            if (px < 0 || px >= width || py < 0 || py >= H) return -1;
+            const uint8_t *c = frame + 4*(py*width+px);
+            a += (palette[index][0]+palette[index][1]+palette[index][2])*255.0f/189.0f;
+            b += (c[0]+c[1]+c[2])/3.0f;
+        }
+        source[y] = a/18; rendered[y] = b/18;
+    }
+    for (int y = 2; y < 100; ++y) {
+        float x = source[y]-source[y-2], z = rendered[y]-rendered[y-2];
+        sx += x; sy += z; xx += x*x; yy += z*z; xy += x*z;
+    }
+    float denominator = sqrtf((xx-sx*sx/98)*(yy-sy*sy/98));
+    return denominator > 0 ? (xy-sx*sy/98)/denominator : -1;
+}
+
 /* G125 at C832/C833 supplies the near side-stair timber. */
 static int check_side_edge_rail(const uint8_t *frame, int width,
                                 const uint8_t *pixels, int right, int *matched, int *samples)
@@ -280,6 +310,13 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
             goto done;
         }
         csb_v1_fmtowns_f0093_viewport_palette(palette, 0, 10, 11);
+    } else if (scene == 16 || scene == 17) {
+        CSB_V1_FmtownsItemDecodeReceipt stairs;
+        if (csb_v1_dungeon_f0151_get_square_pc34(&dungeon, 1, 12, 29) != 0x6c ||
+            !csb_v1_fmtowns_graphics_decode_item(graphics, p->fmtowns_graphics_size,
+                112, stair_pixels, sizeof(stair_pixels), &stairs) ||
+            stairs.width != 32 || stairs.height != 100) goto done;
+        csb_v1_fmtowns_f0093_viewport_palette(palette, 0, 10, 11);
     } else if (scene == 14 || scene == 15) {
         CSB_V1_FmtownsItemDecodeReceipt stairs;
         if (csb_v1_dungeon_f0151_get_square_pc34(&dungeon, scene == 15 ? 7 : 0,
@@ -325,10 +362,10 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
     r->variant_id = p->variant_id = ja ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
     r->dungeon_handle = &dungeon;
     /* Face the placed scene from one square away without changing it. */
-    r->current_level = scene == 15 ? 7 : (scene == 6 || scene == 8 || scene == 9) ? 1 : scene >= 3 ? 0 : scene == 2 ? 5 : scene ? 9 : 2;
-    r->party_x = r->party_state.PartyMapX = scene == 15 ? 11 : scene == 14 ? 4 : scene == 13 ? 6 : scene == 5 ? 18 : scene == 7 ? 9 : scene >= 3 ? 12 : scene == 2 ? 10 : scene && ja ? 3 : 6;
-    r->party_y = r->party_state.PartyMapY = scene == 15 ? 16 : scene == 14 ? 12 : scene == 13 ? 6 : scene == 12 ? 1 : (scene == 10 || scene == 11) ? 2 : scene == 6 ? 28 : scene == 8 ? 27 : scene == 9 ? 26 : scene == 5 ? 12 : scene == 7 ? 5 : scene == 4 ? 0 : scene == 3 ? 1 : scene == 2 ? 15 : scene ? (ja ? 18 : 19) : 16;
-    r->party_dir = r->party_state.PartyDirection = scene == 15 ? 3 : scene == 14 ? 1 : scene == 13 ? 2 : (scene == 5 || scene == 11 || scene == 12) ? 1 : scene == 7 ? 0 : scene >= 2 ? 2 : scene ? (ja ? 1 : 0) : 3;
+    r->current_level = (scene == 16 || scene == 17) ? 1 : scene == 15 ? 7 : (scene == 6 || scene == 8 || scene == 9) ? 1 : scene >= 3 ? 0 : scene == 2 ? 5 : scene ? 9 : 2;
+    r->party_x = r->party_state.PartyMapX = scene == 16 ? 11 : scene == 17 ? 13 : scene == 15 ? 11 : scene == 14 ? 4 : scene == 13 ? 6 : scene == 5 ? 18 : scene == 7 ? 9 : scene >= 3 ? 12 : scene == 2 ? 10 : scene && ja ? 3 : 6;
+    r->party_y = r->party_state.PartyMapY = (scene == 16 || scene == 17) ? 28 : scene == 15 ? 16 : scene == 14 ? 12 : scene == 13 ? 6 : scene == 12 ? 1 : (scene == 10 || scene == 11) ? 2 : scene == 6 ? 28 : scene == 8 ? 27 : scene == 9 ? 26 : scene == 5 ? 12 : scene == 7 ? 5 : scene == 4 ? 0 : scene == 3 ? 1 : scene == 2 ? 15 : scene ? (ja ? 18 : 19) : 16;
+    r->party_dir = r->party_state.PartyDirection = (scene == 16 || scene == 17) ? 2 : scene == 15 ? 3 : scene == 14 ? 1 : scene == 13 ? 2 : (scene == 5 || scene == 11 || scene == 12) ? 1 : scene == 7 ? 0 : scene >= 2 ? 2 : scene ? (ja ? 1 : 0) : 3;
     if (csb_v1_runtime_f0195_group_add_all_active_groups(r) <= 0 ||
         !csb_v22_source_projection(W, H, projection) ||
         !csb_v22_gl_viewport_open(&viewport, W, H, p, palette) ||
@@ -350,6 +387,27 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
         float wall = source_crop_mean(frames[ja], 105, 65, 120, 90);
         printf("F31%c D2 side wall mean=%.2f\n", ja ? 'J' : 'E', wall);
         ok = wall > 115 && wall < 150;
+        goto done;
+    }
+    if (scene == 16 || scene == 17) {
+        int right = scene == 17;
+        float correlation = up_edge_correlation(frames[ja], W, stair_pixels, palette, right);
+        enum { WIDE = 1422 };
+        static uint8_t wide_frame[WIDE*H*4];
+        CSB_V22_GLViewport wide = {0};
+        int wide_quads = 0;
+        printf("F31%c D1%c up band correlation=%.3f\n", ja ? 'J' : 'E', right ? 'R' : 'L', correlation);
+        ok = correlation > 0.13f && csb_v22_source_projection(WIDE, H, projection) &&
+             csb_v22_gl_viewport_open(&wide, WIDE, H, p, palette) &&
+             csb_v22_gl_viewport_draw(&wide, p, r, palette, projection,
+                 wide_frame, sizeof(wide_frame), WIDE*4, &wide_quads) && wide_quads > 0;
+        if (ok) {
+            float wide_correlation = up_edge_correlation(wide_frame, WIDE, stair_pixels, palette, right);
+            printf("F31%c 32:9 D1%c up band correlation=%.3f\n",
+                   ja ? 'J' : 'E', right ? 'R' : 'L', wide_correlation);
+            ok = wide_correlation > 0.13f;
+        }
+        csb_v22_gl_viewport_close(&wide);
         goto done;
     }
     if (scene == 14 || scene == 15) {
@@ -575,6 +633,8 @@ int main(int argc, char **argv)
              !draw(image, &cd, 0, 13, 0) || !draw(image, &cd, 1, 13, 0) ||
              !draw(image, &cd, 0, 14, 0) || !draw(image, &cd, 1, 14, 0) ||
              !draw(image, &cd, 0, 15, 0) || !draw(image, &cd, 1, 15, 0) ||
+             !draw(image, &cd, 0, 16, 0) || !draw(image, &cd, 1, 16, 0) ||
+             !draw(image, &cd, 0, 17, 0) || !draw(image, &cd, 1, 17, 0) ||
              !draw(image, &cd, 0, 2, 5) || !draw(image, &cd, 1, 2, 5);
     if (result) fprintf(stderr, "F31 MINI wall, creature or stair check failed\n");
 done:

@@ -54,6 +54,8 @@ static FixturePose fixture_pose(int scene, int japanese)
     if (scene == 10) return (FixturePose){11, 28, 1, 1};
     if (scene == 11) return (FixturePose){12, 28, 2, 1};
     if (scene == 12) return (FixturePose){12, 27, 2, 1};
+    if (scene == 20) return (FixturePose){11, 28, 2, 1};
+    if (scene == 21) return (FixturePose){13, 28, 2, 1};
     if (scene == 19) return (FixturePose){11, 16, 3, 7};
     if (scene == 18) return (FixturePose){4, 12, 1, 0};
     if (scene == 17) return (FixturePose){6, 6, 2, 0};
@@ -128,7 +130,11 @@ int main(int argc, char **argv)
 {
     uint8_t mini[MAX_MINI_BYTES], header[HEADER_BYTES], encoded[HEADER_BYTES];
     uint16_t random_words[REDMCSB_F7062_RANDOM_WORDS];
-    int scene = argc > 1 && (!strcmp(argv[1], "--stair-front-down-d1-right") ||
+    int scene = argc > 1 && (!strcmp(argv[1], "--stair-front-up-d1-left") ||
+                              !strcmp(argv[1], "--check-stair-front-up-d1-left")) ? 20 :
+                argc > 1 && (!strcmp(argv[1], "--stair-front-up-d1-right") ||
+                              !strcmp(argv[1], "--check-stair-front-up-d1-right")) ? 21 :
+                argc > 1 && (!strcmp(argv[1], "--stair-front-down-d1-right") ||
                               !strcmp(argv[1], "--check-stair-front-down-d1-right")) ? 19 :
                 argc > 1 && (!strcmp(argv[1], "--stair-front-down-d1-left") ||
                               !strcmp(argv[1], "--check-stair-front-down-d1-left")) ? 18 :
@@ -166,7 +172,8 @@ int main(int argc, char **argv)
                               !strcmp(argv[1], "--check-slime")) ? 1 :
                 argc > 1 && (!strcmp(argv[1], "--stair") ||
                               !strcmp(argv[1], "--check-stair")) ? 2 : 0;
-    int check_only = argc > 1 && (!strcmp(argv[1], "--check-stair-front-down-d1-right") ||
+    int check_only = argc > 1 && (!strcmp(argv[1], "--check-stair-front-up-d1-left") ||
+                                  !strcmp(argv[1], "--check-stair-front-up-d1-right") ||!strcmp(argv[1], "--check-stair-front-down-d1-right") ||
                                   !strcmp(argv[1], "--check-stair-front-down-d1-left") ||
                                   !strcmp(argv[1], "--check-stair-side-d0-left") ||!strcmp(argv[1], "--check-stair-side-d0-right") ||!strcmp(argv[1], "--check-stair-side-d0") ||
                                   !strcmp(argv[1], "--check-stair-front-down-d0") ||
@@ -189,12 +196,12 @@ int main(int argc, char **argv)
                         "--stair-side-right|--stair-side-left|"
                         "--stair-side-d2-right|--stair-side-d2-left|"
                         "--stair-side-up-right|--stair-side-up-left|--stair-front-up-d1|"
-                        "--stair-front-down-d1-right|--stair-front-up-d2|--stair-front-up-d3|--stair-front-down-d0|--stair-side-d0|--stair-side-d0-right|--stair-side-d0-left|--stair-front-down-d1-left] MINI.DAT new-save | "
+                        "--stair-front-up-d1-left|--stair-front-up-d1-right|--stair-front-down-d1-right|--stair-front-up-d2|--stair-front-up-d3|--stair-front-down-d0|--stair-side-d0|--stair-side-d0-right|--stair-side-d0-left|--stair-front-down-d1-left] MINI.DAT new-save | "
                         "--check[-slime|-stair|-stair-d2|-stair-d3|"
                         "-stair-side-right|-stair-side-left|"
                         "-stair-side-d2-right|-stair-side-d2-left|"
                         "-stair-side-up-right|-stair-side-up-left|-stair-front-up-d1|"
-                        "-stair-front-down-d1-right|-stair-front-up-d2|-stair-front-up-d3|-stair-front-down-d0|-stair-side-d0|-stair-side-d0-right|-stair-side-d0-left|-stair-front-down-d1-left] MINI.DAT\n", argv[0]);
+                        "-stair-front-up-d1-left|-stair-front-up-d1-right|-stair-front-down-d1-right|-stair-front-up-d2|-stair-front-up-d3|-stair-front-down-d0|-stair-side-d0|-stair-side-d0-right|-stair-side-d0-left|-stair-front-down-d1-left] MINI.DAT\n", argv[0]);
         return 1;
     }
     const char *input = check_only || scene ? argv[2] : argv[1];

@@ -23637,8 +23637,9 @@ at (192,18), with a horizontal flip. The left capture matches all
 2,912 after the flip.
 
 The original F31E/J GL test measures mean absolute error across six
-G119 row bands using the source palette. Software gives 15.24 for
-D1L and 12.84 for D1R at standard and 32:9 widths. The previous mesh
+G119 row bands using the source palette. AMD gives 14.29 for
+D1L and 12.56 for D1R. Software gives 15.24 and 12.84 at standard
+and 32:9 widths. The previous mesh
 scores 25.58 for D1L on AMD and fails the bound of 20. The scene mesh
 test covers both lateral placements, winding and absence of timber.
 The save fixture checks both original editions. The geometry and
@@ -23677,3 +23678,21 @@ F31E/J MINI tests pass for item order, identities, cells, RNG and
 failure guards. The previous runtime fails both focused checks. The
 full local accumulator passes. Other carried layouts and natural timing
 remain unverified.
+
+## CSB Modern front D1L/R ascending stair
+
+DUNVIEW.C F0122/F0123 select G112 at C808/C810. G112 matches
+columns 66–97 of G113 exactly, without its central timber. Controlled
+F31E Tsugaru captures from map 1 (11,28,S) and (13,28,S) match all
+3,200 G112 pixels at the left and mirrored right placements.
+
+Modern fits the G112 stone bands into the lateral view, retaining
+the floor and ceiling. The original F31E/J GL test measures the
+correlation of two-row brightness changes against the source palette.
+AMD gives 0.250/0.177 for D1L/R and software gives 0.250/0.178 at
+standard and 32:9 widths. The previous mesh gives 0.109/0.086 on
+AMD and fails the 0.13 bound. The scene test checks both placements,
+winding and absence of timber. The fit improves band alignment while
+the average grayscale error in the left screenshot crop rises from
+38.63 to 39.70 levels. Material lighting and natural transitions
+remain approximate.

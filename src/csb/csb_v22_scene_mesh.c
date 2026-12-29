@@ -224,7 +224,7 @@ static void add_down_landing(CSB_V22_SceneMesh *mesh, int square)
  * Its G113 bitmap matches the controlled F31E view at (32,9). Fit the
  * six visible risers and the two sloping wall rails to that projection.
  * The top continues beyond the visible ceiling into the upper level. */
-static void add_up_front_d1(CSB_V22_SceneMesh *mesh, int square)
+static void add_up_front_d1(CSB_V22_SceneMesh *mesh, int square, int rails)
 {
     static const float z[7] = {-0.80f,-0.94f,-1.06f,-1.18f,-1.30f,-1.40f,-1.49f};
     static const float row[6] = {95,76,61,48,39,24};
@@ -265,10 +265,31 @@ static void add_up_front_d1(CSB_V22_SceneMesh *mesh, int square)
             mesh->quads[mesh->quad_count - 1].vertices[v].v =
                 mesh->quads[mesh->quad_count - 1].vertices[v].y - 0.1374f;
     }
-    for (int side = -1; side <= 1; side += 2) {
+    if (rails) for (int side = -1; side <= 1; side += 2) {
         const float start[3] = {side*0.45f,0.4174f,-0.55f};
         const float end[3] = {side*0.35f,1.1374f,-1.49f};
         add_stair_timber(mesh, square, start, end, 0.026f, 0.025f, 0);
+    }
+}
+
+/* F0122/F0123 use G112 at C808/C810. G112 is exactly the
+ * central 32 columns of G113, with no central timber. Fit that slice
+ * into the outer view while retaining the continuing floor. */
+static void add_up_front_edge(CSB_V22_SceneMesh *mesh, int square, int lateral)
+{
+    float p[16];
+    int first = mesh->quad_count;
+    csb_v22_source_projection(224, 136, p);
+    add_up_front_d1(mesh, square, 0);
+    for (int q = first; q < mesh->quad_count; ++q) {
+        for (int v = 0; v < 4; ++v) {
+            CSB_V22_MeshVertex *vertex = &mesh->quads[q].vertices[v];
+            float w = p[15] + vertex->z*p[11];
+            float t = vertex->x + 0.5f;
+            float left = lateral < 0 ? -1.5f : w;
+            float right = lateral < 0 ? -w : 1.5f;
+            vertex->x = left + t*(right-left);
+        }
     }
 }
 
@@ -892,7 +913,10 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
                 (party_direction & 1);
             float previous = 0.0f;
             float sign = (cell->raw_square & 4) ? 1.0f : -1.0f;
-            if (!side && sign < 0 && cell->local.depth == 1 &&
+            if (!side && sign > 0 && cell->local.depth == 1 &&
+                (cell->local.lateral == -1 || cell->local.lateral == 1)) {
+                add_up_front_edge(next, square, cell->local.lateral);
+            } else if (!side && sign < 0 && cell->local.depth == 1 &&
                 (cell->local.lateral == -1 || cell->local.lateral == 1)) {
                 add_down_front_edge(next, square, cell->local.lateral);
             } else if (side && cell->local.depth == 0 &&
@@ -930,7 +954,7 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
                 add_down_landing(next, square);
             } else if (!side && sign > 0 && cell->local.depth == 1 &&
                        cell->local.lateral == 0) {
-                add_up_front_d1(next, square);
+                add_up_front_d1(next, square, 1);
             } else if (!side && sign > 0 &&
                        (cell->local.depth == 2 || cell->local.depth == 3) &&
                        cell->local.lateral == 0) {

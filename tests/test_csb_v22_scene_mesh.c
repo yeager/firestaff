@@ -576,6 +576,39 @@ int main(void)
             assert(tread == 7 && riser == 6 && timber == 0 && ceiling == 1);
         }
     }
+    /* The G112 outer D1 up slice has stone bands without the central
+     * G113 timber. Both sides retain the ceiling and the near threshold. */
+    {
+        int sides[2] = {-1, -1};
+        for (int i = 0; i < CSB_V22_SCENE_SNAPSHOT_CELLS; ++i) {
+            snapshot.cells[i].square_type = 1;
+            snapshot.cells[i].raw_square = 0x20;
+            if (snapshot.cells[i].local.depth == 1 &&
+                (snapshot.cells[i].local.lateral == -1 ||
+                 snapshot.cells[i].local.lateral == 1)) {
+                int side = snapshot.cells[i].local.lateral > 0;
+                sides[side] = i;
+                snapshot.cells[i].square_type = 3;
+                snapshot.cells[i].raw_square = 0x64;
+            }
+        }
+        snapshot.party_direction = 1;
+        assert(sides[0] >= 0 && sides[1] >= 0);
+        assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+        check_winding(&mesh);
+        for (int side = 0; side < 2; ++side) {
+            int tread = 0, riser = 0, timber = 0, ceiling = 0;
+            for (int q = 0; q < mesh.quad_count; ++q) {
+                const CSB_V22_MeshQuad *quad = &mesh.quads[q];
+                if (quad->source_square != sides[side]) continue;
+                tread += quad->surface == CSB_V22_MESH_STAIR_TREAD;
+                riser += quad->surface == CSB_V22_MESH_STAIR_RISER;
+                timber += quad->surface == CSB_V22_MESH_STAIR_TIMBER;
+                ceiling += quad->surface == CSB_V22_MESH_CEILING;
+            }
+            assert(tread == 7 && riser == 7 && timber == 0 && ceiling == 1);
+        }
+    }
     puts("csb_v22_scene_mesh: quads, normals and admission passed");
     return 0;
 }

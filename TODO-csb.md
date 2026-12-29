@@ -5712,3 +5712,6 @@ exhausted-pool reclamation remain outside the bounded path.
 Verify other fixed-drop creatures carrying objects, nested or longer
 Slot chains and natural excluded-map timing. Exhausted-pool reclamation
 remains outside the bounded path.
+
+- Compare natural D1L/R front-up stair transitions and improve the
+  G112 material brightness against Tsugaru.
