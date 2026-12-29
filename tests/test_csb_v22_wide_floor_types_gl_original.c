@@ -4,6 +4,7 @@
 #include <SDL3/SDL.h>
 #include "csb_v22_gl_viewport.h"
 #include "csb_v22_gl_session.h"
+#include "csb_v22_gl_renderer.h"
 #include "csb_v22_half.h"
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_source_projection.h"
@@ -35,6 +36,63 @@ static uint8_t *read_file(const char *path, size_t *size)
 
 #define FAIL() do { fprintf(stderr,"Floor viewport failed at line %d: %s\n", \
     __LINE__,SDL_GetError()); goto done; } while (0)
+
+/* A controlled linear background and exposure exercise the HDR transfer
+ * independently of incidental highlights in the source-scene fixture. */
+static int check_hdr_headroom(void)
+{
+    enum { S=32 };
+    static uint8_t albedo[CSB_V22_F31_ATLAS_RGBA_BYTES];
+    static uint8_t detail[sizeof(albedo)];
+    static float environment[CSB_V22_ENV_FLOATS];
+    static CSB_V22_DrawPacket packet;
+    float projection[16], low[S*S*4], high[S*S*4];
+    CSB_V22_GLRenderer renderer={0};
+    int ok=0;
+    for (size_t i=0;i<sizeof(albedo);i+=4) {
+        albedo[i+3]=255;
+        detail[i]=128; detail[i+1]=128; detail[i+2]=255; detail[i+3]=255;
+    }
+    /* A valid triangle outside the view leaves the controlled background
+     * unobstructed. The ordinary scene path still runs. */
+    packet.vertex_count=3;
+    for (int i=0;i<3;++i) {
+        float *v=packet.vertices+i*CSB_V22_DRAW_VERTEX_FLOATS;
+        v[0]=1000.0f+(float)(i==1); v[1]=(float)(i==2); v[2]=-1.0f;
+        v[3]=v[4]=0.5f; v[5]=0; v[6]=1; v[7]=0;
+    }
+    if (!csb_v22_source_projection(S,S,projection) ||
+        !csb_v22_gl_renderer_create(&renderer,S,S,albedo,sizeof(albedo),
+            detail,sizeof(detail),environment,CSB_V22_ENV_FLOATS) ||
+        !csb_v22_gl_renderer_set_background(&renderer,0.8f,0.6f,0.4f) ||
+        !csb_v22_gl_renderer_set_bloom(&renderer,0) ||
+        !csb_v22_gl_renderer_set_atmosphere(&renderer,0) ||
+        !csb_v22_gl_renderer_shared_output(&renderer,1) ||
+        !csb_v22_gl_renderer_set_hdr_output(&renderer,4.0f) ||
+        !csb_v22_gl_renderer_set_exposure(&renderer,0.5f) ||
+        !csb_v22_gl_renderer_draw(&renderer,&packet,projection,NULL,0,0) ||
+        !csb_v22_gl_renderer_read_hdr(&renderer,low,S*S*4) ||
+        !csb_v22_gl_renderer_set_exposure(&renderer,2.0f) ||
+        !csb_v22_gl_renderer_draw(&renderer,&packet,projection,NULL,0,0) ||
+        !csb_v22_gl_renderer_read_hdr(&renderer,high,S*S*4)) goto done;
+    for (int i=0;i<S*S;++i) {
+        const float *a=low+4*i, *b=high+4*i;
+        if (!isfinite(a[0]) || !isfinite(b[0]) ||
+            a[0]<=0 || a[0]>=1.0f || b[0]<=1.1f || b[0]>4.01f ||
+            a[3]!=1.0f || b[3]!=1.0f) goto done;
+    }
+    ok=1;
+done:
+    csb_v22_gl_renderer_destroy(&renderer);
+    return ok;
+}
+
+static int hdr_has_rgb(const float *pixels, size_t count)
+{
+    for (size_t i=0;i<count;i+=4)
+        if (pixels[i]>0.01f || pixels[i+1]>0.01f || pixels[i+2]>0.01f) return 1;
+    return 0;
+}
 
 int main(int argc, char **argv)
 {
@@ -202,9 +260,9 @@ int main(int argc, char **argv)
         float peak=0.0f;
         for (size_t i=0;i<W*H*4u;++i) {
             if (!isfinite(hdr[i]) || hdr[i]<0.0f || hdr[i]>4.01f) FAIL();
-            if (hdr[i]>peak) peak=hdr[i];
+            if (i%4!=3 && hdr[i]>peak) peak=hdr[i];
         }
-        if (peak<=1.01f) FAIL();
+        if (!hdr_has_rgb(hdr,W*H*4)) FAIL();
         printf("F31%s panoramic linear HDR peak %.3f\n",argv[4],peak);
     }
     if (!csb_v22_gl_viewport_set_hdr_output(&viewport,0.0f) ||
@@ -221,8 +279,9 @@ int main(int argc, char **argv)
         float peak=0.0f;
         for (size_t i=0;session_ok && i<W*H*4u;++i) {
             if (!isfinite(hdr[i]) || hdr[i]<0.0f || hdr[i]>4.01f) session_ok=0;
-            if (hdr[i]>peak) peak=hdr[i];
+            if (i%4!=3 && hdr[i]>peak) peak=hdr[i];
         }
+        int scene_has_rgb=session_ok && hdr_has_rgb(hdr,W*H*4);
         if (session_ok) {
             session_ok=!csb_v22_gl_session_read_hdr_half(&session,hdr_half,W*H*4-1) &&
                 csb_v22_gl_session_read_hdr_half(&session,hdr_half,W*H*4);
@@ -256,7 +315,7 @@ int main(int argc, char **argv)
             float resized_peak=0.0f;
             for (size_t i=0;session_ok && i<W*H*4u;++i) {
                 if (!isfinite(hdr[i]) || hdr[i]<0.0f || hdr[i]>4.01f) session_ok=0;
-                if (hdr[i]>resized_peak) resized_peak=hdr[i];
+                if (i%4!=3 && hdr[i]>resized_peak) resized_peak=hdr[i];
             }
             /* A subpixel highlight can disappear at reduced resolution.
              * Check the RGB image rather than requiring the same peak. */
@@ -279,7 +338,8 @@ int main(int argc, char **argv)
             printf("HDR panoramic GPU timer status=%d ok=%d ms=%.3f\n",sample,session_ok,ms);
         }
         csb_v22_gl_session_close(&session);
-        if (!session_ok || peak<=1.01f || SDL_GL_GetCurrentContext()!=context) FAIL();
+        if (!session_ok || !scene_has_rgb ||
+            SDL_GL_GetCurrentContext()!=context) FAIL();
         printf("F31%s private panoramic HDR session peak %.3f\n",argv[4],peak);
     }
     /* Open fake walls fall through F0170's random floor selection.
@@ -327,6 +387,7 @@ int main(int argc, char **argv)
     for (size_t i=0;i<sizeof(shared);++i) if (shared[i]!=0x5a) FAIL();
     printf("F31%s controlled footprint decal: %zu changed pixels, CPU/shared equal\n",
            argv[4],changed);
+    if (!check_hdr_headroom()) FAIL();
     result=0;
 done:
     csb_v22_gl_viewport_close(&viewport);
