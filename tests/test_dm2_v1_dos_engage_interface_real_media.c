@@ -76,6 +76,7 @@ static int test_resume_interface(const char *archive, int cross)
                 owner->map_tiles[offset] ^= 2u;
             CHECK(dm2_v1_runtime_test_light_cell(3, xx, yy, 1, &raw, &first));
             CHECK(raw == owner->map_tiles[offset] && first == -1);
+            CHECK(dm2_v1_runtime_test_light_cell(3, xx, yy, 3, &raw, &first));
             CHECK(!!dm2_v1_runtime_test_light_cell(3, xx, yy, 2, &raw, &first) ==
                   ((owner->map_tiles[offset] >> 5) == 0));
             CHECK(!dm2_v1_runtime_test_light_cell(3, xx, yy, 0, &raw, &first));
@@ -103,6 +104,31 @@ static int test_resume_interface(const char *archive, int cross)
             CHECK(dm2_v1_runtime_test_light_cell(3, xx, yy, 2, &raw, &first));
             CHECK(raw == owner->map_tiles[offset] && first == root);
             CHECK(!dm2_v1_runtime_test_light_cell(3, xx, yy, 1, &raw, &first));
+            owner->map_tiles[offset] = before;
+            tested = 1;
+        }
+        CHECK(tested);
+        tested = 0;
+        for (int map = 0; map < dungeon->level_count && !tested; ++map)
+        for (int xx = 0; xx < dungeon->level_widths[map] && !tested; ++xx)
+        for (int yy = 0; yy < dungeon->level_heights[map] && !tested; ++yy) {
+            uint16_t root;
+            size_t offset = owner->map_tile_offsets[map] +
+                (size_t)xx * dungeon->level_heights[map] + yy;
+            int raw, first;
+            uint8_t before;
+            if (offset >= owner->map_tiles_size ||
+                (owner->map_tiles[offset] >> 5) != 2 ||
+                !dm2_v1_sksave_map_owner_tile_record_link(owner, map, xx, yy, &root) ||
+                root == 0xfffeu ||
+                !dm2_v1_record_pool_address(pools, (int16_t)root)) continue;
+            before = owner->map_tiles[offset];
+            owner->map_tiles[offset] ^= 1u;
+            if (owner->map_tiles[offset] == dm2_v1_dungeon_get_tile_raw(dungeon, map, xx, yy))
+                owner->map_tiles[offset] ^= 2u;
+            CHECK(dm2_v1_runtime_test_light_cell(map, xx, yy, 3, &raw, &first));
+            CHECK(raw == owner->map_tiles[offset] && first == root);
+            CHECK(!dm2_v1_runtime_test_light_cell(map, xx, yy, 1, &raw, &first));
             owner->map_tiles[offset] = before;
             tested = 1;
         }

@@ -5600,3 +5600,9 @@ saved pool. Across the installed FM Towns maps, the light-ops test compares
 eligible class-2 summaries and rejects a temporary self-link. The focused
 DOS resume tests also pass. Directional flags-3 and remaining record
 summaries still require saved-owner verification.
+
+The flags-3 class-2 empty and class-5 stone-room paths now use saved
+pool summaries on resume. The DOS fixture checks saved class admission,
+and the FM Towns media test compares class-2 pooled summaries. The
+special class-5 sensor/creature fallback and other flags-3 record paths
+still need saved-owner receipts.

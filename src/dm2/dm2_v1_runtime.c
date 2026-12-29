@@ -4101,14 +4101,18 @@ static int dm2_runtime_mode7_on_node(
     node.weather_index = (uint8_t)rt->weather_chain.storm_active;
     node.weather_delta = (uint8_t)rt->weather_chain.day_word;
     if (!dm2_runtime_light_cell(rt, dungeon, map, x, y,
-            source_flags == 3u ? 1 : source_flags == 4u ? 2 : 0,
+            source_flags == 3u ? 3 : source_flags == 4u ? 2 : 0,
             &raw, &first)) goto unknown;
     node.source_tile_type = (uint8_t)(raw >> 5);
     if (source_flags == 3u && (raw >> 5) == 0) {
         branch = 34u;
     } else if (source_flags == 3u && (raw >> 5) == 5) {
         branch = 27u;
-        if (!dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
+        if (dm2_runtime_map_candidate(rt)) {
+            if (!dm2_v1_c_light_stone_room_pool_receipt(
+                    dungeon, &rt->record_pools, loader, map, x, y, raw, first,
+                    (uint32_t)rt->tick_count, source_facing, &room)) goto unknown;
+        } else if (!dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
                 dungeon, loader, map, x, y,
                 (uint32_t)rt->tick_count, source_facing, &room) &&
             !dm2_v1_dungeon_c_light_class5_sensor_creature_receipt(
@@ -4119,10 +4123,14 @@ static int dm2_runtime_mode7_on_node(
         node.prepass = &prepass;
     } else if (source_flags == 3u && (raw >> 5) == 2 && first == -1) {
         branch = 33u;
-        if (!dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
+        if (dm2_runtime_map_candidate(rt)) {
+            if (!dm2_v1_c_light_stone_room_pool_receipt(
+                    dungeon, &rt->record_pools, loader, map, x, y, raw, first,
+                    (uint32_t)rt->tick_count, source_facing, &room)) goto unknown;
+        } else if (!dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
                 dungeon, loader, map, x, y,
-                (uint32_t)rt->tick_count, source_facing, &room) ||
-            !dm2_runtime_mode7_flags3_evidence(
+                (uint32_t)rt->tick_count, source_facing, &room)) goto unknown;
+        if (!dm2_runtime_mode7_flags3_evidence(
                 rt, map, x, y, &room, &prepass)) goto unknown;
         node.stone_room = &room;
         node.prepass = &prepass;
@@ -33841,6 +33849,12 @@ static int dm2_runtime_light_cell(DM2_V1_RuntimeState *rt,
     }
     if (*raw == dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y) &&
         *first == dm2_v1_dungeon_get_first_thing(dungeon, map, x, y)) return 1;
+    if (simple_empty_allowed == 3 &&
+        ((*raw >> 5) == 2 || ((*raw >> 5) == 5 && ((*first >> 10) & 0x0f) == 1))) {
+        if (*first == -1) return (*raw >> 5) == 2;
+        return rt->record_pools_valid && rt->record_pools.record_graph_complete &&
+            dm2_v1_record_pool_address(&rt->record_pools, (int16_t)*first) != NULL;
+    }
     if (simple_empty_allowed == 2 &&
         ((*raw >> 5) == 0 || *raw == 0x30 || (*raw >> 5) == 2 ||
          ((*raw >> 5) == 5 && ((*first >> 10) & 0x0f) == 1)) && *first >= 0)
@@ -33849,7 +33863,7 @@ static int dm2_runtime_light_cell(DM2_V1_RuntimeState *rt,
     if (simple_empty_allowed == 2 && (*raw >> 5) == 2 && *first == -1)
         return 1;
     return *first == -1 && !(*raw & 0x10) &&
-           ((simple_empty_allowed == 1 && (*raw >> 5) <= 1) ||
+           (((simple_empty_allowed == 1 || simple_empty_allowed == 3) && (*raw >> 5) <= 1) ||
             (simple_empty_allowed == 2 && (*raw >> 5) == 0));
 }
 
