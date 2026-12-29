@@ -166,7 +166,7 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
         if (!group || group[4] != 24 || !creature_palette(&dungeon, palette, 0, light) ||
             csb_v1_dungeon_f0162_get_square_first_object_pc34(
                 &dungeon, 9, ja ? 4 : 6, 18) != 0x106a) goto done;
-    } else if (scene >= 3) {
+    } else if (scene == 3 || scene == 4) {
         CSB_V1_FmtownsItemDecodeReceipt stairs, timber;
         static uint8_t wood[96*88];
         /* G251's index 10 is transparent in door cutouts. The Modern
@@ -190,6 +190,10 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
             goto done;
         }
         csb_v1_fmtowns_f0093_viewport_palette(palette, 0, 10, 11);
+    } else if (scene == 5) {
+        /* F31 MINI map 0 at (18,12,E), beside the down stair.
+         * The unobstructed left wall uses the D2 front masonry painting. */
+        csb_v1_fmtowns_f0093_viewport_palette(palette, 0, 10, 11);
     } else {
         csb_v1_fmtowns_f0093_viewport_palette(palette, 0, 10, 11);
         if (csb_v1_dungeon_f0162_get_square_first_object_pc34(&dungeon, 2, 5, 16) != 0x107f ||
@@ -202,15 +206,24 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
     r->dungeon_handle = &dungeon;
     /* Face the placed scene from one square away without changing it. */
     r->current_level = scene >= 3 ? 0 : scene == 2 ? 5 : scene ? 9 : 2;
-    r->party_x = r->party_state.PartyMapX = scene >= 3 ? 12 : scene == 2 ? 10 : scene && ja ? 3 : 6;
-    r->party_y = r->party_state.PartyMapY = scene == 4 ? 0 : scene == 3 ? 1 : scene == 2 ? 15 : scene ? (ja ? 18 : 19) : 16;
-    r->party_dir = r->party_state.PartyDirection = scene >= 2 ? 2 : scene ? (ja ? 1 : 0) : 3;
+    r->party_x = r->party_state.PartyMapX = scene == 5 ? 18 : scene >= 3 ? 12 : scene == 2 ? 10 : scene && ja ? 3 : 6;
+    r->party_y = r->party_state.PartyMapY = scene == 5 ? 12 : scene == 4 ? 0 : scene == 3 ? 1 : scene == 2 ? 15 : scene ? (ja ? 18 : 19) : 16;
+    r->party_dir = r->party_state.PartyDirection = scene == 5 ? 1 : scene >= 2 ? 2 : scene ? (ja ? 1 : 0) : 3;
     if (csb_v1_runtime_f0195_group_add_all_active_groups(r) <= 0 ||
         !csb_v22_source_projection(W, H, projection) ||
         !csb_v22_gl_viewport_open(&viewport, W, H, p, palette) ||
         !csb_v22_gl_viewport_draw(&viewport, p, r, palette, projection, frames[ja],
                                   sizeof(frames[ja]), W*4, &quads) || quads <= 0)
         goto done;
+    if (scene == 5) {
+        /* Tsugaru F31E at (18,12,E) has mean grey 145.7 in this
+         * unobstructed D2 wall crop. F31J shares the same wall graphics.
+         * The front fill should preserve the wall without lighting rails. */
+        float wall = source_crop_mean(frames[ja], 10, 45, 55, 75);
+        printf("F31%c D2 front wall mean=%.2f\n", ja ? 'J' : 'E', wall);
+        ok = wall > 132 && wall < 160;
+        goto done;
+    }
     if (scene >= 3) {
         int samples[2] = {0}, matched[2] = {0};
         int distance = scene - 2;
@@ -347,6 +360,7 @@ int main(int argc, char **argv)
              !draw(image, &cd, 0, 2, 0) || !draw(image, &cd, 1, 2, 0) ||
              !draw(image, &cd, 0, 3, 0) || !draw(image, &cd, 1, 3, 0) ||
              !draw(image, &cd, 0, 4, 0) || !draw(image, &cd, 1, 4, 0) ||
+             !draw(image, &cd, 0, 5, 0) || !draw(image, &cd, 1, 5, 0) ||
              !draw(image, &cd, 0, 2, 5) || !draw(image, &cd, 1, 2, 5);
     if (result) fprintf(stderr, "F31 MINI wall, creature or stair check failed\n");
 done:

@@ -14,7 +14,7 @@ static const char fragment[] =
     "uniform vec3 stone,source,footprint_dx,footprint_dy; uniform sampler2D details; out vec4 color;\n"
 #include "../src/csb_gpu/csb_v22_normal_filter_glsl.inc"
 #include "../src/csb_gpu/csb_v22_material_tint_glsl.inc"
-    "void main(){if(mode==7){color=vec4(vec3(source_ceiling_bounce_spread(l)*0.5),1);return;}if(mode==6){color=vec4(vec3(source_masonry_ceiling_bounce(l,r)),1);return;}if(mode==5){color=vec4(vec3(source_masonry_grazing_bounce(l,r)),1);return;}if(mode==4){color=vec4(source_masonry_indirect(source,stone),1);return;}"
+    "void main(){if(mode==9){color=vec4(vec3(source_masonry_front_bounce(l,r)*0.5),1);return;}if(mode==7){color=vec4(vec3(source_ceiling_bounce_spread(l)*0.5),1);return;}if(mode==6){color=vec4(vec3(source_masonry_ceiling_bounce(l,r)),1);return;}if(mode==5){color=vec4(vec3(source_masonry_grazing_bounce(l,r)),1);return;}if(mode==4){color=vec4(source_masonry_indirect(source,stone),1);return;}"
     "if(mode==8){color=vec4(vec3(100.0*ceiling_grain_footprint("
     "footprint_dx,footprint_dy,footprint,layer)),1);return;}"
     "if(mode==3){color=vec4(vec3(100.0*ceiling_pixel_footprint("
@@ -264,6 +264,24 @@ int main(void)
                 float expected=i ? light[c] : light[c]*0.18f+luma*0.82f;
                 if (glGetError()!=GL_NO_ERROR ||
                     abs((int)pixel[c]-(int)lroundf(255*expected))>1) goto cleanup;
+            }
+        }
+    }
+    /* The F31 front-wall fill rises only at intermediate depth. Its
+     * source-light scaling keeps the dark palette row dark. */
+    {
+        static const float depths[]={0.0f,0.5f,1.5f,2.5f,3.5f};
+        for (int light=0;light<=1;++light) {
+            glUniform1f(glGetUniformLocation(program,"r"),(float)light);
+            for (unsigned i=0;i<sizeof(depths)/sizeof(depths[0]);++i) {
+                unsigned char pixel[4]={0};
+                float expected=(i==2?1.15f:0.60f)*light*0.5f;
+                glUniform1i(glGetUniformLocation(program,"mode"),9);
+                glUniform1f(glGetUniformLocation(program,"l"),depths[i]);
+                glDrawArrays(GL_TRIANGLES,0,3);
+                glReadPixels(0,0,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
+                if (glGetError()!=GL_NO_ERROR ||
+                    abs((int)pixel[0]-(int)lroundf(255*expected))>1) goto cleanup;
             }
         }
     }

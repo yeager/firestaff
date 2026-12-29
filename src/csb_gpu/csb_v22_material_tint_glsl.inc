@@ -23,6 +23,12 @@
  * becomes tangential. The source light row controls its strength. */
 "float source_masonry_grazing_bounce(float normal_light,float source_light){"
 "return 0.80*(1.0-smoothstep(0.15,0.65,max(normal_light,0.0)))*source_light;}\n"
+/* F31's intermediate front-wall paintings retain more diffuse light
+ * than inverse-square shading alone. Near side paintings and the
+ * distant horizon keep their original response. */
+"float source_masonry_front_bounce(float depth,float source_light){"
+"return (0.60+0.55*smoothstep(0.7,1.3,depth)*"
+"(1.0-smoothstep(1.7,2.4,depth)))*source_light;}\n"
 "float source_masonry_ceiling_bounce(float normal_light,float source_light){"
 "return 0.45*source_light+0.4375*source_masonry_grazing_bounce(normal_light,source_light);}\n"
 /* Broaden the indirect ceiling lobe at intermediate torch distances.
