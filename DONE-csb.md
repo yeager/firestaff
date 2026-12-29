@@ -21699,6 +21699,9 @@ blocks. Other rejection causes and movement timing remain unverified.
 The original-media CTest checks the observed pose and indexed viewport
 digest for both editions, and confirms that strict mode rejects the
 same blocked commands without writing a viewport.
+The route comparison tool can also request observation mode per
+new-game frame. Two wall-blocked captures per edition matched through
+the tool, with zero differing or nonuniform pixels.
 
 ## CSB F0349 food swallow without a mouth clock
 

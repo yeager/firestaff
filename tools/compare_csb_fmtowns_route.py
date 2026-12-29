@@ -61,12 +61,13 @@ def read_tsugaru_palettes(path, page):
 
 
 def read_probe_viewport(probe, data_dir, save, edition, pose, work_dir, new_game=False,
-                        route=None):
+                        route=None, observe_wall_blocks=False):
     """Render a verified pose in a private, explicitly selected work directory."""
     with tempfile.TemporaryDirectory(dir=work_dir) as directory:
         output = Path(directory) / "viewport.idx"
         language = "en" if edition == "f31e" else "ja"
-        source = ("--route" if route is not None else "--new-game") if new_game else str(save.resolve())
+        source = (("--route-observe" if observe_wall_blocks else "--route")
+                  if route is not None else "--new-game") if new_game else str(save.resolve())
         command = [str(probe.resolve()), language, str(data_dir.resolve()), source, str(output)]
         if route is not None:
             command.extend([route] if new_game else ["--route", route])
@@ -128,6 +129,11 @@ def compare_route(manifest_path, *, probe=None, data_dir=None, save=None, work_d
         if commands is not None and (probe is None or not isinstance(commands, str) or
                 not 1 <= len(commands) <= 32 or any(c not in "FLRBlr" for c in commands)):
             raise ValueError("frame route requires a probe and 1..32 valid commands")
+        observe = frame.get("observe_wall_blocks", False)
+        if type(observe) is not bool:
+            raise ValueError("observe_wall_blocks must be a boolean")
+        if observe and (not new_game or commands is None):
+            raise ValueError("observe_wall_blocks requires a new-game route")
         pose = frame["pose"]
         if (not isinstance(pose, list) or len(pose) != 3 or
                 any(type(value) is not int for value in pose)):
@@ -139,7 +145,7 @@ def compare_route(manifest_path, *, probe=None, data_dir=None, save=None, work_d
             if check_controls:
                 validate_game_controls(image, edition)
             indices = (read_probe_viewport(probe, data_dir, save, edition, actual, work_dir,
-                                           new_game, commands)
+                                           new_game, commands, observe)
                        if probe is not None else (root / frame["indexed"]).read_bytes())
             if palettes is None and light == 3 and 7 in indices:
                 raise ValueError("LIGHT3 leaves register 7 undefined")

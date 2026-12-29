@@ -50,6 +50,25 @@ class RouteComparisonTest(unittest.TestCase):
                     self.assertEqual(route.compare_route(
                         path, probe=root / "probe", data_dir=root, work_dir=root,
                         new_game=True), [((13, 11, 0), 0, 0)])
+                manifest["frames"][0]["observe_wall_blocks"] = True
+                path.write_text(json.dumps(manifest), encoding="utf-8")
+                def render_observed(command, **kwargs):
+                    self.assertEqual(command[3], "--route-observe")
+                    self.assertEqual(command[-1], "LFF")
+                    Path(command[4]).write_bytes(bytes([3]) * (224 * 136))
+                    return subprocess.CompletedProcess(command, 0, b"level=1 x=13 y=11 direction=0")
+
+                with patch.object(route.subprocess, "run", side_effect=render_observed):
+                    self.assertEqual(route.compare_route(
+                        path, probe=root / "probe", data_dir=root, work_dir=root,
+                        new_game=True), [((13, 11, 0), 0, 0)])
+                with self.assertRaisesRegex(ValueError, "requires a new-game route"):
+                    route.compare_route(path, **options)
+                manifest["frames"][0]["observe_wall_blocks"] = 1
+                path.write_text(json.dumps(manifest), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "must be a boolean"):
+                    route.compare_route(path, **options)
+                del manifest["frames"][0]["observe_wall_blocks"]
                 manifest["frames"][0]["route"] = "LFX"
                 path.write_text(json.dumps(manifest), encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "valid commands"):

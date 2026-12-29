@@ -107,6 +107,12 @@ selected save or new-game state. The probe must reach the RAM pose
 declared for that frame. It rejects blocked moves and level changes.
 The comparison does not replay elapsed ticks or other game events.
 
+For a new-game route that includes wall-blocked movement, set
+`"observe_wall_blocks": true` on that frame. The probe dispatches each
+command and accepts an unchanged pose only for an in-bounds wall.
+The default strict route rejects blocked movement. Observation mode
+requires `--new-game` and a frame with a `route`.
+
 A saved F31J Tsugaru run also verified four facing directions at one
 position. Six successive turn captures, including two turns back through
 previous directions, matched the native routed viewports with zero
