@@ -58,6 +58,8 @@ MANIFEST = """\
 8 20 display 579 Empty flask
 9 0 display 498 Chest
 10 0 display 533 Compass
+10 4 floor 539 Ashes
+10 5 floor 540 Bones
 10 1 display 505 Waterskin
 10 2 display 514 Amulet
 10 6 display 503 SAR coin
@@ -91,6 +93,8 @@ MANIFEST = """\
 10 45 floor 571 Rope, floor
 10 46 floor 572 Rabbit's foot
 10 47 display 573 Corbamite
+10 48 floor 574 Choker
+10 49 floor 576 Lock Picks
 10 50 floor 577 Magnifier
 0 0 wall 272 Wall ring
 """
@@ -161,10 +165,9 @@ def build(lines):
                 raise ValueError("Duplicate import")
             assets[row["asset"]] = row
     expected_missing = {(5, i) for i in range(46)}
-    expected_missing |= {(10, i) for i in (4, 5, 48, 49, 52)}
     covered = {(t, sub) for t, sub, role in by_binding if role != "wall"}
-    if (missing != expected_missing or len(covered) != 129 or missing & covered or
-            len(by_binding) != 212 or len({a["geometry"] for a in assets.values()}) != 59):
+    if (missing != expected_missing or len(covered) != 134 or missing & covered or
+            len(by_binding) != 217 or len({a["geometry"] for a in assets.values()}) != 63):
         raise ValueError("Object coverage changed. Review the manifest and coverage notes.")
     records = []
     ids = {}

@@ -11,6 +11,19 @@ const DM1ModernItemImport *dm1_modern_item_import_checked(unsigned type,unsigned
 /* Floor-only meshes preserve the individual inventory and leader-cursor
  * icons when an item has only a floor model. */
 const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,unsigned subtype);
+/* G0237 junk rows 4, 5, 48, 49 and 52. Icon 147 is champion
+ * remains, distinct from 198 even though F0115 draws both with G540. */
+static inline int dm1_modern_floor_find_icon(unsigned subtype)
+{
+    switch(subtype){
+    case 4:return 146;
+    case 5:return 147;
+    case 48:return 139;
+    case 49:return 192;
+    case 52:return 198;
+    default:return -1;
+    }
+}
 /* G562 and G578 include the handle in their projected height. */
 #define DM1_MODERN_FLOOR_BOX_HEIGHT 11.4f
 /* G571 fills 32 px across its 34.170135-unit span. The item transform

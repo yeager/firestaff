@@ -5,8 +5,8 @@ import returned by the native object catalog, including
 floor-only models, display variants and the masked G272 wall ring.
 Measurements include the revised G570 Screamer Slice, G569 Worm Round
 and G565 Dragon Steak. A model here is a mesh plus its material and
-corner data. There are **76
-imports using 59 rest-mesh buffers**. Shared geometry does not necessarily
+corner data. There are **80
+imports using 63 rest-mesh buffers**. Shared geometry does not necessarily
 mean shared appearance. For example, the three gems have one cut and
 different pigments. The `geometry_owner` field identifies the first catalog
 entry sharing the same native rest buffer. A display role records catalog
@@ -15,9 +15,9 @@ availability. It does not claim that every inventory slot uses a 3D model.
 ## Coverage and exclusions
 
 The [PC34 object mapping](../../src/dm1/dm1_v1_object_aspects_pc34.inc)
-uses ReDMCSB G0237 and G0209. Of 180 source identities, 129 have at least
+uses ReDMCSB G0237 and G0209. Of 180 source identities, 134 have at least
 one mesh. A single import can serve many identities. The probe resolves
-211 item roles plus the wall fixture. The following **51 source identities
+216 item roles plus the wall fixture. The following **46 source identities
 have no catalog mesh** and do not receive model scores.
 
 | Thing type | Covered | Unmodeled subtypes |
@@ -27,11 +27,28 @@ have no catalog mesh** and do not receive model scores.
 | 7 Scroll | 1/1 | None |
 | 8 Potion | 21/21 | None |
 | 9 Container | 1/1 | None |
-| 10 Junk | 48/53 | 4 (G539), 5 (G540), 48 (G574), 49 (G576), 52 (G540) |
+| 10 Junk | 53/53 | None |
 
 Cape (icon 80) and Powertowers (icon 142) reuse the G522 folded hide
 and G521 leg plate respectively on the floor only. Their inventory icons
 remain native.
+
+The [shared Bob floor imports](../../src/engine/dm1_modern_bob_finds.inc)
+use the existing editable [CSB pipelines](../../tools/csb_models/) and
+their indexed meshes. A controlled C2500 D1C test replaces the subtype
+of the Rabbit’s Foot at map 2, viewed south from (24,3). It measures
+projected mask intersection over union at 4× and checks the GPU against
+CPU material coverage. These are controlled placements. Natural dungeon
+placements, other angles and inventory models are unverified. These
+imports carry face color and roughness. The procedural grain from the
+CSB Ashes texture is absent.
+
+| Floor graphic | Junk subtype | Native icon | Mask overlap |
+| --- | --- | --- | ---: |
+| G539 Ashes | 4 | 146 | 86.2% |
+| G540 Bones | 5, 52 | 147, 198 | 70.8% |
+| G574 Choker | 48 | 139 | 73.9% |
+| G576 Lock Picks | 49 | 192 | 76.9% |
 
 The G number is the object's primary floor graphic. It does not substitute
 for the individual inventory icon, flipped view or alcove pose. The
@@ -85,7 +102,7 @@ vertices move.
 
 Detail, reference fidelity and photorealism receive no automatic points.
 The [reviewed observations](modern-object-visual-review.md) cover three
-isolated projections per import and the available PC34 references. The
+isolated projections for each of the initial 76 imports and the available PC34 references. The
 [review file](modern-object-visual-review.json) maps object IDs to those
 criterion names and their reviewed score and evidence. A missing review
 leaves the score null. An automated score alone cannot reach 100.

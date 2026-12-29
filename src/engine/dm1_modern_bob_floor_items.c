@@ -697,3 +697,5 @@ const DM1ModernItemImport *dm1_modern_pendant_import(unsigned icon)
         pendant_indices,COUNT(pendant_indices),floorFinish,COUNT(floorFinish),
         0,1.05f,7.36f,&mesh[0],floorSurface,&asset[0]);
 }
+
+#include "dm1_modern_bob_finds.inc"

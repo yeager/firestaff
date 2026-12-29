@@ -802,6 +802,16 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                             r->graphicsId==562?70:r->graphicsId==578?120:0;
             int junk=r->graphicsId==562?43:r->graphicsId==578?42:
                      r->graphicsId==571?45:r->graphicsId==572?46:r->graphicsId==577?50:-1;
+            /* Controlled D1C slot on map 2. Compare the projected
+             * source mask and the GL material IDs against the CPU. */
+            int shared=r->graphicsId==539||r->graphicsId==540||
+                       r->graphicsId==574||r->graphicsId==576;
+            if(shared){
+                if(p->sourceItemType!=THING_TYPE_JUNK||!p->sourceItemDisplayTilt||
+                   p->sourceItemMirror!=r->sourceMirrored||
+                   dm1_item_sprite_index(THING_TYPE_JUNK,p->sourceItemSubtype)!=r->graphicsId)return 0;
+                opaque=r->graphicsId==539?201:r->graphicsId==540?429:r->graphicsId==574?35:29;
+            }
             int left=x<0?0:x,right=x+r->destinationW;
             if(right>224)right=224;
             if(creatures || items!=1 || (r->graphicsId==554 && observedArmourSubtype!=3) ||
@@ -820,9 +830,9 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 different+=ids[i]!=frame->materialId[i];
                 int sx=(i%896)/4,sy=(i/896)/4+33;
                 gpu+=frame->materialId[i]==13;
-                /* These three cases cross the wall and floor boundary
+                /* These cases cross the wall and floor boundary
                  * at row 126. The other drops lie fully on the floor. */
-                int crosses=r->graphicsId==518 || r->graphicsId==521 || r->graphicsId==577;
+                int crosses=shared || r->graphicsId==518 || r->graphicsId==521 || r->graphicsId==577;
                 int surface=crosses && sy<126?1:2;
                 if(scene->sourceSurfaceOwner[(sy-33)*224+sx]!=surface ||
                    sx<x-6 || sx>=x+r->destinationW+6 ||
@@ -835,6 +845,8 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             unsigned minPercent=r->graphicsId==506?83u:folded?85u:r->graphicsId==518?81u:
                                 r->graphicsId==562||r->graphicsId==578?84u:
                                 r->graphicsId==572?70u:75u; /* G572 had 46% on 12 source pixels. */
+            if(shared)minPercent=r->graphicsId==539?84u:r->graphicsId==540?69u:
+                                r->graphicsId==574?72u:75u;
             if(opaque && 100*overlap<minPercent*(opaque*16+itemPixels-overlap))return 0;
             unsigned minimum=(unsigned)p->sprite.width*p->sprite.height*3;
             /* Allow isolated rasterization edge ties on other drivers. */
@@ -8800,6 +8812,52 @@ done:
 }
 #endif
 
+/* Use a controlled subtype in the original Rabbit's Foot slot. F0115
+ * must still use each PC34 bitmap and the same C2500 square owner. */
+static int shared_floor_check(M11_GameViewState *s,const char *archive,
+                              uint8_t *indexed,uint8_t *rgba)
+{
+    static const int rows[][5]={{4,146,539,48,14},{5,147,540,80,20},
+        {52,198,540,80,20},{48,139,574,15,9},{49,192,576,15,8}};
+    if(!creature_approach(s,archive,indexed,2,24,3,2))return 0;
+    unsigned short thing=0xa8b5;
+    unsigned i=THING_GET_INDEX(thing);
+    struct DungeonThings_Compat *t=s->world.things;
+    if(i>=(unsigned)t->junkCount||t->junks[i].type!=46)return 0;
+    uint8_t *raw=t->rawThingData[THING_TYPE_JUNK]+i*s_thingDataByteCount[THING_TYPE_JUNK];
+    uint8_t saved=raw[2];
+    for(unsigned n=0;n<sizeof(rows)/sizeof(rows[0]);n++){
+        int sub=rows[n][0];
+        t->junks[i].type=sub;
+        raw[2]=(saved&0x80u)|sub;
+        M11_GameView_Draw(s,indexed,320,200);
+        M11_Dm1FloorItemHostPresentationReceipt r={0};
+        M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+        if(!r.valid||r.sourceThing!=thing||r.graphicsId!=rows[n][2]||
+           r.sourceZone!=2500||r.sourceZoneRow!=8||
+           r.assetWidth!=rows[n][3]||r.assetHeight!=rows[n][4]||
+           dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=rows[n][1]||
+           dm1_modern_item_import_checked(THING_TYPE_JUNK,sub))return 0;
+        uint64_t creatures=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+        checkFloorObject=&r;
+#endif
+        int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        checkFloorObject=NULL;
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")&&presentSuccess!=before+1)return 0;
+#endif
+        if(!ok||creatures||items!=1)return 0;
+        raw[2]=sub==5?52:5;
+        unsigned ty,st;
+        if(dm1_modern_item_identity(t,thing,r.graphicsId,&ty,&st))return 0;
+    }
+    t->junks[i].type=46;
+    raw[2]=saved;
+    return 1;
+}
+
 /* F0291 status boxes 0..7 are distinct from the inventory hand slots.
  * Hold the same real apple in either hand opposite a weapon or floor-only key. */
 static int status_hand_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgba)
@@ -11404,7 +11462,8 @@ int main(void)
     M11_GameView_Shutdown(&view);M11_GameView_Init(&view);
     if(!M11_GameView_StartDm1(&view,archive))goto done;
     view.presentationMode=M12_PRESENTATION_V22_MODERN;
-    if(!status_hand_check(&view,indexed,rgba))goto done;
+    if(!status_hand_check(&view,indexed,rgba)||
+       !shared_floor_check(&view,archive,indexed,rgba))goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     dm1_modern_backend_register_materials(NULL,NULL);
     dm1_modern_backend_register_present(NULL,NULL);

@@ -1476,6 +1476,78 @@
     "geometry_owner": "object-10-00-display"
   },
   {
+    "id": "object-10-04-floor",
+    "name": "Ashes",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1456 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G539 for Thing bindings 10/4 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": null,
+        "evidence": "No rendered close-up review of small features or seams."
+      },
+      "reference": {
+        "score": null,
+        "evidence": "No visual comparison to the PC34 G539 object or its inventory art."
+      },
+      "photorealism": {
+        "score": null,
+        "evidence": "Lighting and material realism have no visual review."
+      }
+    },
+    "geometry_owner": "object-10-04-floor"
+  },
+  {
+    "id": "object-10-05-floor",
+    "name": "Bones",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "2020 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G540 for Thing bindings 10/5 floor, 10/52 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": null,
+        "evidence": "No rendered close-up review of small features or seams."
+      },
+      "reference": {
+        "score": null,
+        "evidence": "No visual comparison to the PC34 G540 object or its inventory art."
+      },
+      "photorealism": {
+        "score": null,
+        "evidence": "Lighting and material realism have no visual review."
+      }
+    },
+    "geometry_owner": "object-10-05-floor"
+  },
+  {
     "id": "object-10-01-display",
     "name": "Waterskin",
     "kind": "object",
@@ -2662,6 +2734,78 @@
       }
     },
     "geometry_owner": "object-10-47-display"
+  },
+  {
+    "id": "object-10-48-floor",
+    "name": "Choker",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1400 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G574 for Thing bindings 10/48 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": null,
+        "evidence": "No rendered close-up review of small features or seams."
+      },
+      "reference": {
+        "score": null,
+        "evidence": "No visual comparison to the PC34 G574 object or its inventory art."
+      },
+      "photorealism": {
+        "score": null,
+        "evidence": "Lighting and material realism have no visual review."
+      }
+    },
+    "geometry_owner": "object-10-48-floor"
+  },
+  {
+    "id": "object-10-49-floor",
+    "name": "Lock Picks",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1240 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G576 for Thing bindings 10/49 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": null,
+        "evidence": "No rendered close-up review of small features or seams."
+      },
+      "reference": {
+        "score": null,
+        "evidence": "No visual comparison to the PC34 G576 object or its inventory art."
+      },
+      "photorealism": {
+        "score": null,
+        "evidence": "Lighting and material realism have no visual review."
+      }
+    },
+    "geometry_owner": "object-10-49-floor"
   },
   {
     "id": "object-10-50-floor",

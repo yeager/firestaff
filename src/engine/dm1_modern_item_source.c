@@ -210,6 +210,9 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
     if(type==THING_TYPE_JUNK&&(sub>=42u&&sub<=44u)&&
        (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
         dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=(int)sub+90))return 0;
+    if(type==THING_TYPE_JUNK&&dm1_modern_floor_find_icon(sub)>=0&&
+       (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
+        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=dm1_modern_floor_find_icon(sub)))return 0;
     unsigned expected=dm1_item_sprite_index(type,sub);
     if(!expected || (expected!=(unsigned)graphic &&
        !(type==THING_TYPE_CONTAINER&&sub==0u&&expected==498u&&graphic==499)))return 0;
@@ -348,6 +351,31 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         p->x+=side*rightX[direction&3];p->z+=side*rightZ[direction&3];
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
         p->previousX=p->x;p->previousY=p->y;p->previousZ=p->z;
+        return;
+    }
+    /* F0115, C2500 D1C. The Bob exports use source pixels. The
+     * renderer fits their XZ diameter, not the graphic's native width. */
+    if(type==THING_TYPE_JUNK&&dm1_modern_floor_find_icon(subtype)>=0){
+        static const struct { int graphic,w,h; float diameter,rise,lift; } fits[]={
+            {539,48,14,48.186409f,5.91f,1.5f},{540,80,20,79.311936f,10.3f,1.25f},
+            {574,15,9,15.749603f,3.58f,0},{576,15,8,14.752912f,4.092482f,0.35f}
+        };
+        unsigned i=subtype==4?0:subtype==48?2:subtype==49?3:1;
+        if(item->sourceZone!=2500||item->sourceZoneRow!=8||
+           item->graphicsId!=fits[i].graphic||item->assetWidth!=fits[i].w||
+           item->assetHeight!=fits[i].h){
+            p->sourceItemMesh=0;
+            return;
+        }
+        float pixel=p->width/fits[i].w;
+        /* G539/540/574/576 show the upper face. Reuse the 55 degree
+         * pitch and register the crest against the native D1C mask. */
+        p->width=fits[i].diameter*pixel;
+        p->sourceItemDisplayTilt=1;
+        p->height=fits[i].rise*pixel;
+        p->y+=pixel*fits[i].lift;
+        p->previousY=p->y;
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
         return;
     }
     /* G575 is the 23x14 boulder. Its Bob geometry sits on the floor. */

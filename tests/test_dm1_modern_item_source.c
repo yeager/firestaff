@@ -124,6 +124,31 @@ int main(void)
   if(dm1_modern_item_identity(&things,thing,graphic,&type,&sub))return 1;
   things.junks=NULL;things.junkCount=0;things.rawThingData[THING_TYPE_JUNK]=NULL;
  }
+ /* Shared Bob finds only replace the verified D1C floor lane. */
+ {
+  static const unsigned rows[][4]={{4,539,48,14},{5,540,80,20},{52,540,80,20},
+                                   {48,574,15,9},{49,576,15,8}};
+  for(unsigned i=0;i<sizeof(rows)/sizeof(rows[0]);i++){
+   M11_Dm1FloorItemHostPresentationReceipt r={0};
+   Dm1ModernPrimitive p={0};
+   unsigned v=rows[i][0];
+   r.graphicsId=rows[i][1];r.assetWidth=rows[i][2];r.assetHeight=rows[i][3];
+   r.sourceZone=2500;r.sourceZoneRow=8;
+   p.width=1;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,v,0);
+   if(!p.sourceItemMesh||!p.sourceItemDisplayTilt||!dm1_modern_item_pose(&p)||
+      dm1_modern_item_import_checked(THING_TYPE_JUNK,v))return 1;
+   r.sourceZoneRow=5;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,v,0);
+   if(p.sourceItemMesh)return 1;
+   r.sourceZoneRow=8;r.sourceZone=2548;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,v,0);
+   if(p.sourceItemMesh)return 1;
+   r.sourceZone=2500;r.assetWidth--;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,v,0);
+   if(p.sourceItemMesh)return 1;
+  }
+ }
  /* G558 is shared by the Hellion and Pendant Feral. A stale
   * raw subtype must still be rejected even when the sprite matches. */
  {

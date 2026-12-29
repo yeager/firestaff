@@ -2802,7 +2802,8 @@ static int progressive_bind_items(const M11_GameViewState *view,
         /* Keep the original writer when a floor-only item falls outside
          * its verified views or the receipt fails the fit checks. */
         if(!primitive.sourceItemMesh&&
-           ((type==THING_TYPE_JUNK&&((subtype>=39u&&subtype<=41u)||subtype==44u||subtype==46u||subtype==47u||subtype==50u||subtype==51u))||
+           ((type==THING_TYPE_JUNK&&(dm1_modern_floor_find_icon(subtype)>=0||
+                                      (subtype>=39u&&subtype<=41u)||subtype==44u||subtype==46u||subtype==47u||subtype==50u||subtype==51u))||
             (type==THING_TYPE_ARMOUR&&(dm1_modern_elven_garment_icon(subtype)>=0||
                                        dm1_modern_floor_mail_icon(subtype)>=0||
                                        dm1_modern_folded_robe_icon(subtype)>=0||
