@@ -5,7 +5,7 @@
 #include "csb_v22_wide_cells.h"
 
 /* Standalone Modern geometry. Each cell emits at most the base quad limit,
- * with one additional centered D1 stair detail allowance. Door panels use
+ * with additional centered D1/D2/D3 stair detail allowances. Door panels use
  * source alpha masks and are not fully opaque.
  * Transparent teleporter fields and all Things are deliberately excluded. */
 #define CSB_V22_WIDE_MAX_QUADS (CSB_V22_WIDE_MAX_CELLS * CSB_V22_CELL_BASE_MAX_QUADS + CSB_V22_STAIR_DETAIL_EXTRA_QUADS)
