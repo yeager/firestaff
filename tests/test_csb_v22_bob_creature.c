@@ -221,6 +221,26 @@ int main(void)
         assert(varied > 1000);
     }
     {
+        uint8_t albedo[CSB_V22_BOB_TEXTURE_BYTES];
+        for (int y = 0; y < 96; ++y) for (int x = 0; x < 144; ++x) {
+            size_t i = 4u*((size_t)y*144+x);
+            int color = x < 72 ? 30+y : 255;
+            albedo[i] = albedo[i+1] = albedo[i+2] = (uint8_t)color;
+            albedo[i+3] = 255;
+        }
+        assert(!csb_v22_bob_armour_surface_detail(albedo, sizeof(albedo),
+                                                   rgba, sizeof(rgba)-1));
+        assert(!csb_v22_bob_armour_surface_detail(albedo, sizeof(albedo),
+                                                   albedo, sizeof(albedo)));
+        assert(csb_v22_bob_armour_surface_detail(albedo, sizeof(albedo),
+                                                  rgba, sizeof(rgba)));
+        size_t mid = 4u*(48u*144u+30u), seam = 4u*(20u*144u+71u);
+        assert(rgba[mid+1] < 128 && rgba[mid+3] > 110 && rgba[mid+3] < 135);
+        assert(abs((int)rgba[seam]-128) <= 1); /* Ignore adjacent atlas tiles. */
+        assert(!csb_v22_bob_creature_build(18, 2, 0, palette, rgba,
+            sizeof(rgba), albedo, 1, 1, 0, mesh));
+    }
+    {
         uint8_t before[sizeof(rgba)];
         assert(!csb_v22_bob_armour_detail(rgba, sizeof(rgba)-1));
         assert(csb_v22_bob_armour_detail(rgba, sizeof(rgba)));

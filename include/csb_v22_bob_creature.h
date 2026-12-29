@@ -24,6 +24,10 @@ int csb_v22_bob_zytaz_detail(uint8_t *rgba, size_t capacity);
 /* Modern brushed plate normals in RGB and roughness in A for the armour atlas. */
 int csb_v22_bob_armour_detail(uint8_t *rgba, size_t capacity);
 
+/* Align visible plate relief to the selected F31 aspect. */
+int csb_v22_bob_armour_surface_detail(const uint8_t *albedo, size_t albedo_size,
+                                        uint8_t *detail, size_t capacity);
+
 /* Modern cloth normals in RGB and roughness in A for the Mummy atlas. */
 int csb_v22_bob_mummy_detail(uint8_t *rgba, size_t capacity);
 

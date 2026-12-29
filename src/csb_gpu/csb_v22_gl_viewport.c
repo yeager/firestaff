@@ -244,7 +244,8 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t mummy_detail[8][CSB_V22_BOB_TEXTURE_BYTES];
     uint8_t lord_order_detail[CSB_V22_BOB_TEXTURE_BYTES];
     uint8_t zytaz_detail[CSB_V22_BOB_TEXTURE_BYTES];
-    uint8_t armour_detail[CSB_V22_BOB_TEXTURE_BYTES];
+    /* Source-aligned plate relief is cached per aspect and mirror. */
+    uint8_t armour_detail[8][CSB_V22_BOB_TEXTURE_BYTES];
     int shared_texture_valid[CSB_V22_SHARED_CREATURE_COUNT];
     uint64_t shared_texture_id[CSB_V22_SHARED_CREATURE_COUNT];
     uint64_t next_texture_id;
@@ -2180,8 +2181,6 @@ int csb_v22_gl_viewport_open_scaled(
                                        sizeof(state->lord_order_detail)) ||
         !csb_v22_bob_zytaz_detail(state->zytaz_detail,
                                   sizeof(state->zytaz_detail)) ||
-        !csb_v22_bob_armour_detail(state->armour_detail,
-                                   sizeof(state->armour_detail)) ||
         !csb_v22_live_material_build_f31(profile, active_palette_rgb6,
                                           &state->material_cache[0].material) ||
         !viewport_environment(state, state->material_cache[0].material,
@@ -4461,6 +4460,12 @@ static int prepare_scene_actors(
                                 source, sizeof(source), &source_width,
                                 &source_height)) return -1;
                         source_pixels = source;
+                    } else if (group->creature_type == 18) {
+                        if (!csb_v22_fmtowns_animated_armour_aspect_build(
+                                graphics, graphics_size, palette, armour_aspect,
+                                source, sizeof(source), &source_width,
+                                &source_height)) return -1;
+                        source_pixels = source;
                     } else if (group->creature_type == 19) {
                         if (!csb_v22_fmtowns_zytaz_aspect_build(
                                 graphics, graphics_size, palette, zytaz_offset,
@@ -4479,6 +4484,10 @@ static int prepare_scene_actors(
                             sizeof(cached->rgba), source_pixels,
                             source_width, source_height,
                             !!mirror, &cached->mesh)) return -1;
+                    if (group->creature_type == 18 &&
+                        !csb_v22_bob_armour_surface_detail(cached->rgba,
+                            sizeof(cached->rgba), state->armour_detail[slot-276],
+                            sizeof(state->armour_detail[slot-276]))) return -1;
                     if (group->creature_type == 10 &&
                         !csb_v22_bob_mummy_surface_detail(cached->rgba,
                             sizeof(cached->rgba), state->mummy_detail[slot],
@@ -4512,8 +4521,8 @@ static int prepare_scene_actors(
                 draws[count].height = cached->height;
                 draws[count].metallic = group->creature_type == 18 ? 0.65f : 0.0f;
                 if (group->creature_type == 18) {
-                    draws[count].detail_rgba = state->armour_detail;
-                    draws[count].detail_size = sizeof(state->armour_detail);
+                    draws[count].detail_rgba = state->armour_detail[slot-276];
+                    draws[count].detail_size = sizeof(state->armour_detail[slot-276]);
                 }
                 if (group->creature_type == 25) {
                     draws[count].detail_rgba = state->lord_order_detail;

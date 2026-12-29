@@ -50,6 +50,22 @@ emulator captures in the private build directory. Record the edition,
 graphic IDs, pose, palette ownership, light row and renderer when comparing
 images. See [Tsugaru capture](TSUGARU_CAPTURE.md) for controlled captures.
 
+## Animated Armour
+
+F31 G643–G646 supply the front, side, rear and attack images selected by
+ReDMCSB `DUNVIEW.C` G0219 and F0115. Both editions use grey steel
+shading, bright blade pixels and sparse red and brown weapon details.
+Modern now projects the selected image onto view-facing polygons of the
+existing fitted mesh. Hidden faces retain box projection with F31 steel
+inks. Plate relief follows the projected image conservatively, with
+brushed iron detail on the remaining faces.
+
+The original-media material test checks all four aspects and mirrors at
+light rows 0 and 4, including source color interpolation, relief direction
+and unchanged geometry. Bright pixels in the original also encode lighting.
+The estimated normal and roughness are interpretations and the test does
+not prove visual parity during motion.
+
 ## Mummy
 
 F31 G613–G616 supply the front, side, rear and attack images selected by

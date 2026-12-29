@@ -10,6 +10,7 @@
 #include "csb_v1_boot.h"
 
 #include <stdio.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -134,6 +135,85 @@ static int check_mummy_surface(const uint8_t *graphics, size_t graphics_size,
     return ok;
 }
 
+/* G643-G646 own the visible steel shading and weapon colors. Check the
+ * source-to-atlas projection without changing the fitted mesh positions. */
+static int check_armour_surface(const uint8_t *graphics, size_t graphics_size,
+                                const uint8_t palette[256][3])
+{
+    static const int direction[4] = {2, 3, 0, 2};
+    static const int widths[4] = {60, 63, 55, 60};
+    uint8_t source[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+    uint8_t albedo[CSB_V22_BOB_TEXTURE_BYTES], detail[CSB_V22_BOB_TEXTURE_BYTES];
+    CSB_V22_MummyMesh *mesh = malloc(sizeof(*mesh));
+    CSB_V22_MummyMesh *plain = malloc(sizeof(*plain));
+    int ok = mesh && plain;
+    for (int aspect = 0; aspect < 4 && ok; ++aspect) {
+        int w = 0, h = 0;
+        ok = csb_v22_fmtowns_animated_armour_aspect_build(graphics, graphics_size,
+            palette, (CSB_V22_F31_AnimatedArmourAspect)aspect,
+            source, sizeof(source), &w, &h) && w == widths[aspect] &&
+            h == (aspect == 1 ? 88 : 89);
+        for (int mirror = 0; mirror < 2 && ok; ++mirror) {
+            ok = csb_v22_bob_creature_build(18, direction[aspect], aspect == 3,
+                palette, albedo, sizeof(albedo), source, w, h, mirror, mesh) &&
+                csb_v22_bob_armour_surface_detail(albedo, sizeof(albedo),
+                                                  detail, sizeof(detail)) &&
+                csb_v22_bob_creature_build(18, direction[aspect], aspect == 3,
+                    palette, albedo + 0, sizeof(albedo), NULL, 0, 0, mirror, plain);
+            if (!ok) break;
+            /* Build the source atlas again after the geometry-only control. */
+            ok = csb_v22_bob_creature_build(18, direction[aspect], aspect == 3,
+                palette, albedo, sizeof(albedo), source, w, h, mirror, mesh);
+            if (!ok || mesh->quad_count != plain->quad_count) { ok = 0; break; }
+            int projected = 0, matches = 0, edges = 0;
+            for (int q = 0; q < mesh->quad_count; ++q) {
+                projected += mesh->quads[q].vertices[0].u < 0.5f;
+                for (int k = 0; k < 4; ++k) {
+                    const CSB_V22_MummyMeshVertex *a = &mesh->quads[q].vertices[k];
+                    const CSB_V22_MummyMeshVertex *b = &plain->quads[q].vertices[k];
+                    if (a->x != b->x || a->y != b->y || a->z != b->z) ok = 0;
+                }
+            }
+            for (int y = 2; y < 94; ++y) for (int x = 2; x < 70; ++x) {
+                float sx = x*(w-1)/71.0f, sy = y*(h-1)/95.0f;
+                int ix = (int)sx, iy = (int)sy;
+                float fx = sx-ix, fy = sy-iy, sum = 0, expected[3] = {0};
+                for (int j = 0; j < 2; ++j) for (int i = 0; i < 2; ++i) {
+                    int xx = ix+i, yy = iy+j;
+                    float weight = (i ? fx : 1-fx)*(j ? fy : 1-fy);
+                    if (xx >= w || yy >= h || weight <= 0) continue;
+                    const uint8_t *p = source + 4*(yy*w+xx);
+                    if (!p[3]) continue;
+                    sum += weight;
+                    for (int c = 0; c < 3; ++c) expected[c] += weight*p[c];
+                }
+                size_t at = 4u*((size_t)y*144+x);
+                if (sum > 0) {
+                    for (int c = 0; c < 3; ++c) {
+                        int d = (int)albedo[at+c] - (int)(expected[c]/sum+0.5f);
+                        if (d < -1 || d > 1) ok = 0;
+                    }
+                    ++matches;
+                }
+                float dy = 0;
+                static const float weight[3] = {0.2126f, 0.7152f, 0.0722f};
+                for (int c = 0; c < 3; ++c)
+                    dy += weight[c]*((int)albedo[at+2*144*4+c] -
+                                     albedo[at-2*144*4+c]);
+                int ny = (int)detail[at+1] - 128;
+                if (fabsf(dy) > 40) {
+                    if (dy*ny >= 0) ok = 0;
+                    ++edges;
+                }
+            }
+            if (projected < 10 || matches < 1000 || edges < 100) ok = 0;
+        }
+    }
+    free(plain);
+    free(mesh);
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     static const int expected_width[] = {224, 224, 160, 96, 139, 144, 32, 96, 96, 96, 96, 96, 96, 96};
@@ -214,9 +294,11 @@ int main(int argc, char **argv)
     uint8_t dim_palette[256][3];
     if (!csb_v22_fmtowns_base_palette_rgb6(executable, executable_size, 4,
                                           dim_palette) ||
+        !check_armour_surface(graphics, graphics_size, palette) ||
+        !check_armour_surface(graphics, graphics_size, dim_palette) ||
         !check_mummy_surface(graphics, graphics_size, palette) ||
         !check_mummy_surface(graphics, graphics_size, dim_palette)) {
-        fputs("FAIL: original F31 Mummy surface projection\n", stderr);
+        fputs("FAIL: original F31 creature surface projection\n", stderr);
         free(graphics); free(executable); free(pixels); free(atlas); free(detail);
         return 1;
     }

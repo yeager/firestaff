@@ -171,6 +171,37 @@ int csb_v22_bob_mummy_detail(uint8_t *rgba, size_t capacity)
  * half this follows each F31 view's wrap boundaries. In the other half it
  * follows the matching box-projected cloth tiles. Never differentiate across
  * tile borders, which would introduce false ridges between materials. */
+/* The visible armour uses the selected F31 image. Its highlights describe
+ * lighting as well as relief, so use only a restrained gradient for the
+ * normal. Retain the brushed-iron field on the box-projected hidden faces. */
+int csb_v22_bob_armour_surface_detail(const uint8_t *albedo, size_t albedo_size,
+                                      uint8_t *detail, size_t capacity)
+{
+    if (!albedo || !detail || albedo == detail ||
+        albedo_size < CSB_V22_BOB_TEXTURE_BYTES ||
+        capacity < CSB_V22_BOB_TEXTURE_BYTES ||
+        !csb_v22_bob_armour_detail(detail, capacity)) return 0;
+    for (int y = 0; y < 96; ++y) for (int x = 0; x < 72; ++x) {
+        int xl = x > 1 ? x-2 : 0, xr = x < 70 ? x+2 : 71;
+        int yu = y > 1 ? y-2 : 0, yd = y < 94 ? y+2 : 95;
+        float dx = 0, dy = 0, center = 0;
+        static const float weight[3] = {0.2126f, 0.7152f, 0.0722f};
+        for (int c = 0; c < 3; ++c) {
+            dx += weight[c]*(albedo[(y*144+xr)*4+c]-albedo[(y*144+xl)*4+c]);
+            dy += weight[c]*(albedo[(yd*144+x)*4+c]-albedo[(yu*144+x)*4+c]);
+            center += weight[c]*albedo[(y*144+x)*4+c];
+        }
+        float nx = -0.22f*dx/255, ny = -0.28f*dy/255;
+        float inv = 1/sqrtf(1+nx*nx+ny*ny);
+        size_t i = 4u*((size_t)y*144+x);
+        detail[i] = (uint8_t)(127.5f*(1+nx*inv)+0.5f);
+        detail[i+1] = (uint8_t)(127.5f*(1+ny*inv)+0.5f);
+        detail[i+2] = (uint8_t)(127.5f*(1+inv)+0.5f);
+        detail[i+3] = (uint8_t)(255*(0.39f+0.12f*(1-center/255))+0.5f);
+    }
+    return 1;
+}
+
 int csb_v22_bob_mummy_surface_detail(const uint8_t *albedo, size_t albedo_size,
                                       uint8_t *detail, size_t capacity)
 {
@@ -368,8 +399,12 @@ static void build_texture(int type, const int *indices, size_t count,
                  * its recesses. Keep the unprojected sides neutral too,
                  * rather than quantizing the authored beige to one ink. */
                 static const int mummy_inks[3] = {13, 15, 2};
+                /* G643-G646 use neutral steel, bright edges and dark
+                 * visor pixels. Keep these inks on the hidden plate faces. */
+                static const int armour_inks[4] = {2, 13, 15, 12};
                 int ink = type == 10 ? mummy_inks[part < 3 ? part : 0]
-                                      : indices[part < (int)count ? part : 0];
+                        : type == 18 ? armour_inks[part]
+                        : indices[part < (int)count ? part : 0];
                 float base = palette[ink][c] * (255.0f / 63.0f);
                 pixels[dst+c] = (uint8_t)fminf(255.0f, base*shade);
             }
@@ -417,6 +452,10 @@ int csb_v22_bob_creature_build(
         else model = attacking ? &mummy_attack : &mummy;
         break;
     case 18:
+        if (source_rgba &&
+            (source_width != ((direction_delta & 1) ? 63 :
+                              !direction_delta ? 55 : 60) ||
+             source_height != ((direction_delta & 1) ? 88 : 89))) return 0;
         if (direction_delta & 1) model = &armour_walk;
         /* G0243:712 (0xA3BD) selects G645 before the attack
          * bit at delta zero (DUNVIEW.C F0115:5331-5334). */
@@ -562,10 +601,10 @@ int csb_v22_bob_creature_build(
                     q.vertices[k].v = (6 + 83 - q.vertices[k].y/unit)/96;
                 } else if (source_rgba && creature_type != 25 &&
                     !(creature_type == 10 && face->color == 2) &&
-                    (creature_type == 10
+                    (creature_type == 10 || creature_type == 18
                                       ? q.normal[2] > 0.55f
                                       : local_n[2] > 0.55f)) {
-                    float front_u = creature_type == 10
+                    float front_u = (creature_type == 10 || creature_type == 18)
                         ? (q.vertices[k].x-view_min)/(view_max-view_min)
                         : (v->x-low[0])/(high[0]-low[0]);
                     float front_v = (high[1]-v->y)/(high[1]-low[1]);
