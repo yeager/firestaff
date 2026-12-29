@@ -21630,3 +21630,12 @@ Controlled F31E/J dungeon tests kill one of two champions and check
 selected, other-owner and no-inventory cases. The selected case
 failed before the change. These tests cover the runtime mirror and
 death processing, not a physical mouse or a natural combat death.
+
+## CSB F31J mixed-turn emulator comparison
+
+Nine fresh Tsugaru captures covered forward movement, two turns and
+two blocked movement attempts. The original archive supplied the native
+probe, which replayed the six accepted commands. All 274,176 viewport
+pixels matched, with no nonuniform scaled blocks. The blocked attempts
+were compared at the unchanged native pose. Rejected-command behavior
+and timing remain unverified.

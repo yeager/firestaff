@@ -606,3 +606,18 @@ south. This verifies the live M11 input, runtime door event and map
 handoff together using the original media. The documented Tsugaru route
 uses Slogar, so this test does not claim matching encounter timing,
 combat outcomes or full-frame parity after recruitment.
+
+## F31J turn and blocked-movement comparison
+
+A fresh Tsugaru new-game route used forward, forward, right turn, forward,
+forward, left turn, forward and backward. The nine captured poses were
+checked against the Japanese RAM direction and coordinates. The first
+six commands changed the pose through (9,0) south, (9,1) south,
+(9,2) south, (9,2) west, (8,2) west, (7,2) west and (7,2) south.
+The last forward and backward attempts left the emulator at (7,2) south.
+
+The native probe replayed the six accepted commands from the original
+FM Towns archive. Its viewport matched all 274,176 sampled pixels,
+with zero nonuniform scaled blocks. The last two comparisons reused the
+unchanged native pose. They do not prove native handling of rejected
+commands or movement timing. Captures and RAM dumps remain private.
