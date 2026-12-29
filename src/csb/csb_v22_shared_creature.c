@@ -1088,6 +1088,58 @@ static int worm_profile(DM1ModernCreatureMesh *mesh)
     return 1;
 }
 
+/* G665 has a low, turned head with one visible eye at columns 48..55
+ * and a descending tooth row. Work on the fitted CSB copy in scene
+ * units. The part ranges follow 24-red-dragon.pipe. */
+static void dragon_rest(DM1ModernCreatureVertex *v, unsigned i)
+{
+    const float unit = 0.98f/120;
+    if (i < 90 || (i >= 1210 && i < 2634)) {
+        /* Rotate tongue, skull, jaw, eyes and teeth together about
+         * (61,50,122) in the 118x94x144 fit. X/Y/Z angles in degrees
+         * are -22, 40, -20. Place the jaw at the near depth limit. */
+        static const float r[3][3] = {
+            { 0.71984631f,  0.09084464f,  0.68816316f},
+            {-0.26200263f,  0.95362370f,  0.14817710f},
+            {-0.64278761f, -0.28696530f,  0.71026404f},
+        };
+        float x = v->x - 2*unit, y = v->y - 50*unit, z = v->z - 50*(0.98f/144);
+        float nx = v->nx, ny = v->ny, nz = v->nz;
+        v->x = r[0][0]*x + r[0][1]*y + r[0][2]*z - 4.0f*unit;
+        v->y = r[1][0]*x + r[1][1]*y + r[1][2]*z + 30.0f*unit;
+        v->z = r[2][0]*x + r[2][1]*y + r[2][2]*z + 45.6589f*(0.98f/144);
+        v->nx = r[0][0]*nx + r[0][1]*ny + r[0][2]*nz;
+        v->ny = r[1][0]*nx + r[1][1]*ny + r[1][2]*nz;
+        v->nz = r[2][0]*nx + r[2][1]*ny + r[2][2]*nz;
+    } else if (i >= 3762) {
+        /* The loop emerges above the left shoulder at row 35. Keep
+         * its crown at row zero and transform normals by inverse transpose. */
+        v->x = 0.9f*v->x - 0.18f*(v->y-94*unit) - 9.9f*unit;
+        v->y = 0.5f*(v->y + 94*unit);
+        v->nx /= 0.9f;
+        v->ny = (v->ny + 0.18f*v->nx)/0.5f;
+    } else if (i >= 2634) {
+        /* Pull the left arm back with its foot. Splay each paw to
+         * its outer talon at x = +/-59 and keep the toes grounded. */
+        int left = v->x < 0;
+        if (i < 3414) {
+            v->x = 0.91f*v->x - 3*unit;
+            v->nx /= 0.91f;
+        } else if (left) {
+            v->x = 1.36f*(v->x + 57.55f*unit) - 59*unit;
+            v->nx /= 1.36f;
+        } else {
+            v->x = 1.16f*(v->x - 59*unit) + 59*unit;
+            v->nx /= 1.16f;
+        }
+        if (left) {
+            v->z -= 12.0f*unit;
+            v->y *= 1.10f;
+            v->ny /= 1.10f;
+        }
+    }
+}
+
 /* ReDMCSB DUNGEON.C G0243:731 gives C24 a single full square.
  * F31E/J G665/667/668 span 118/115/120 columns. Fit the widest
  * frontal pose between the walls and keep one vertical scale when
@@ -1150,6 +1202,7 @@ static int dragon_pose(DM1ModernCreatureMesh *mesh, int delta, int attack)
         v->nz /= sz*dz;
         v->ny = (v->ny/sy - slope*v->nz)/(unit*dy);
         v->nz /= depth;
+        if (delta == 2 && !attack) dragon_rest(v, i);
     }
     return 1;
 }

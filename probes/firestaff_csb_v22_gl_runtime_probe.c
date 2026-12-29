@@ -1390,8 +1390,11 @@ done:
     return ok;
 }
 
-static int projected_at(const float *vertices, int count, float sx, float sy)
+/* For silhouette checks any hit suffices. For material checks resolve
+ * the visible atlas column at the nearest front-facing triangle. */
+static int projected_hit(const float *vertices, int count, float sx, float sy, int *column)
 {
+    float nearest = -INFINITY;
     for (int i = 0; i < count; i += 3) {
         const float *a = vertices + i*8, *b = a+8, *c = b+8;
         float bx = b[0]-a[0], by = b[1]-a[1];
@@ -1400,10 +1403,20 @@ static int projected_at(const float *vertices, int count, float sx, float sy)
         if (det <= 0) continue;
         float u = (dx*cy-dy*cx)/det, v = (bx*dy-by*dx)/det;
         if (u >= 0 && v >= 0 && u+v <= 1) {
-            return 1;
+            if (!column) return 1;
+            float z = a[2] + u*(b[2]-a[2]) + v*(c[2]-a[2]);
+            if (z > nearest) {
+                nearest = z;
+                *column = (int)(4*a[3]);
+            }
         }
     }
-    return 0;
+    return nearest > -INFINITY;
+}
+
+static int projected_at(const float *vertices, int count, float sx, float sy)
+{
+    return projected_hit(vertices, count, sx, sy, NULL);
 }
 
 /* F0115:5321-5324,5529 selects G632 at either side. Measure the
@@ -1500,8 +1513,8 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
 {
     static const int widths[] = {118, 144, 115, 120};
     static const int deltas[] = {2, 3, 0, 2};
-    static const int minimum[] = {67, 75, 73, 72};
-    static const int feet[] = {520, 940, 480, 640};
+    static const int minimum[] = {79, 75, 73, 72};
+    static const int feet[] = {700, 940, 480, 640};
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
     float *vertices = malloc(capacity * sizeof(float));
     uint8_t indexed[144*94];
@@ -1510,7 +1523,7 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
     for (int pose = 0; pose < 4; ++pose) {
         const int width = widths[pose], height = pose == 2 ? 93 : 94;
         const float dx = 0.98f/(pose == 1 ? 144 : 120), dy = 0.98f/120;
-        int hits = 0, combined = 0, lower = 0;
+        int hits = 0, combined = 0, lower = 0, eye = 0, teeth = 0;
         if (!vertices || !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
                 665+pose, indexed, sizeof(indexed), &receipt) ||
             receipt.width != width || receipt.height != height ||
@@ -1519,8 +1532,16 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
         for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
             float sx = (x+0.5f - width*0.5f)*dx;
             float sy = (height-y-0.5f)*dy;
-            int source = indexed[y*width+x] != 4;
-            int projected = projected_at(vertices, count, sx, sy);
+            int ink = indexed[y*width+x], source = ink != 4, column = -1;
+            /* G665 has one yellow eye. Restrict the tooth check to the
+             * slanted jaw so pale claws cannot satisfy it. */
+            int iris = !pose && ink == 11;
+            int tooth = !pose && x >= 44 && x < 82 && y >= 58 && y < 79 &&
+                        (ink == 1 || ink == 12 || ink == 13 || ink == 15);
+            int projected = projected_hit(vertices, count, sx, sy,
+                                          iris || tooth ? &column : NULL);
+            eye += iris && column == 3;
+            teeth += tooth && column == 1;
             combined += source || projected;
             if (!source || !projected) continue;
             ++hits;
@@ -1528,6 +1549,10 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
         }
         printf("CSB Red Dragon G%d overlap=%d/%d lower=%d\n",
                665+pose, hits, combined, lower);
+        if (!pose) {
+            printf("CSB G665 eye=%d teeth=%d\n", eye, teeth);
+            if (eye < 9 || teeth < 45) goto done;
+        }
         if (100*hits < minimum[pose]*combined || lower < feet[pose]) goto done;
     }
     ok = 1;

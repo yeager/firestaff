@@ -14148,6 +14148,36 @@ check direction and attack changes and restoration on hardware and Mesa.
 The geometry is an interpretation of the source views. Natural encounter
 review and matched emulator captures remain open.
 
+## CSB Modern G665 Red Dragon resting front
+
+The F31E and F31J resting front has one visible eye at columns 48–55,
+rows 45–52, and a descending row of teeth. The CSB adapter now turns
+the shared Bob skull, eyes, jaws and tongue together. It pulls the
+nearby foreleg back in depth, spreads the paws and tucks the tail above
+the shoulder. The forefeet stay grounded. G0219:1651 and F0115:5321–5358,
+5529 in ReDMCSB DUNVIEW.C select this aspect and its reflection.
+
+The new G665 measurements supersede the earlier resting fit below.
+Orthographic silhouette intersection over union, including the painted
+floor shadow, rose from 5,583/8,162 to 5,953/7,442. Hits in the bottom
+18 rows rose from 553 to 720. The GL probe checks the nearest material
+at each source feature. The eye material now hits 11 of the 20 yellow
+samples. The ivory material hits 54 of 146 pale samples in the tooth
+region. Neither material hit its target region before the change. The
+counts describe placement before lighting and filtering.
+
+Strict Bob evaluation of the existing 24-red-dragon.pipe scene and
+inspection of the fitted output found 4,038 vertices, 7,588 triangles
+and closed surfaces. GCC and Clang agreed on all four poses. No triangle
+reversed, all UVs matched, and G666–668 vertex packets were unchanged.
+Default and software GL passed both editions in the runtime probe, wide
+creature and shared viewport tests and the MINI wall test. Separate
+3840 by 2160 views used original MINI map 9 group 0x106a at the fixed
+cameras below. Both retained the original reflection bit 0x40. Close
+views still show angular claws and overlapping sculpted parts at the
+brow and shoulders. A natural approach and a matched emulator view
+remain open.
+
 ## Shared Red Dragon geometry in CSB Modern
 
 CSB now reuses the existing Bob Dragon geometry through a CSB adapter.
