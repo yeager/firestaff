@@ -1110,13 +1110,13 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                  * by excluding indices 0/C in the lower two fifths. */
                 if (type == 16 && 5*y > 3*height && (source == 0 || source == 12))
                     source = clear;
+                if (item == 596 || item == 635) red_area += projected == 8;
                 if (item == 635) {
                     /* The club begins beyond the crown. Distinguish the
                      * small red mouth below the eyes from the two lenses. */
                     feelers += y < 7 && x >= 10 && x < 49 &&
                                source != clear && projected != clear;
                     lip += y == 22 && source == 8 && projected == 8;
-                    red_area += projected == 8;
                 }
                 if (item == 636 && source != clear && projected != clear) {
                     /* G636 has 48 samples at the crown before the club,
@@ -1315,6 +1315,14 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
              * the MINI map 0 palette replaces with dark red. */
             if (type == 22 && (delta == 0 ? dark < 220 :
                               attack ? gold < 170 : red < 90)) goto done;
+            /* G596 has fourteen red samples, with a yellow glint in
+             * each eye. Bound the total area as well as exact hits. */
+            if (item == 596) {
+                printf("CSB G596 eyes=%d/%d glints=%d/%d teeth=%d/%d\n",
+                       red, red_area, yellow_hits, yellow, sclera, white);
+                if (red != 14 || red_area > 19 || yellow_hits != 2 || yellow != 2 ||
+                    sclera < 28 || white > 48 || 100*raw_hits < 81*raw_union) goto done;
+            }
             /* G599 has 196 yellow and 233 white pixels. Both layers
              * of the flame must extend beyond the eyes and fangs. */
             if (item == 599 && (yellow < 130 || white < 150)) goto done;

@@ -4446,7 +4446,8 @@ dungeon or MINI. The original-media probe uses a Rockpile group.
 ## V2.2 live Hellhound verification
 
 Compare all four C04 poses with matched F31 emulator frames during a
-natural CSB encounter. Check paw contact, the 109-pixel side view near
+natural CSB encounter. Check the G596 teeth and eye glints as the
+muzzle turns, especially at 4K. Check paw contact, the 109-pixel side view near
 walls and the reach of the flame. Check G598's outstretched paw and
 the separation of the grey wisps around the ears in motion. Review
 the remaining 152 palette differences under live lighting. In the

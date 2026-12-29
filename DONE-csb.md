@@ -12646,6 +12646,38 @@ G0243:683 reflection. The front stayed fixed, side and attack flipped
 and the substituted C07 frame was restored exactly. All four F31E
 captures were reviewed. Wall clearance in a natural encounter is open.
 
+## CSB Modern G596 Hellhound front
+
+ReDMCSB `DUNVIEW.C` G0219:1631, F0115:5315–5331 and `DUNGEON.C`
+G0243:683 select G596 for a resting C04 at direction delta two.
+F31E and F31J decode 62 by 64 pixels with FNV-1a `45ff508c`.
+The CSB Bob model follows the lowered brows and the muzzle turning
+to the right. Two small teeth now meet the upper jaw. The dark
+nostrils use the coat material. Their depth and the shape of the
+lower incisors are estimates.
+
+The unlit projection covers all 14 red eye samples and both yellow
+glints, up from two red and one yellow. Ivory matches rose from 18
+to 29 of 41. The mesh projects four extra red and 17 extra ivory
+samples. Silhouette intersection over union rose from 2214/2742 to
+2217/2727 with both palette masks at `9913`.
+
+Adjusting the hind legs and the inside of the tail bend resolved
+three self-crossings in the front pose. A local triangle intersection
+check found one connected group of 96 parts without detected crossings
+within individual parts. G596 uses 2,916 vertices and 5,448 triangles.
+Bob 1.3.1 reported eight watertight front material groups. Repeating
+`tools/csb_models/export_hellhound.py` reproduced the arrays.
+G597–599 stayed byte-identical, including G598's existing wisp gap.
+GCC and Clang passed the shared geometry checks and agreed on all
+four vertex packets.
+
+Both F31 editions passed the default and software GL probes. A separate
+3840 × 2160 check looked south from (10,20) at the placed MINI map 1
+group `101e` at (10,21), with C04 owning F0093 sets 3 and 2. E and J
+frames matched within each driver. The camera was fixed for inspection.
+Movement and a naturally reached encounter remain unchecked.
+
 ## CSB Modern G598 Hellhound rear view
 
 ReDMCSB DUNVIEW.C G0219:1631 and DEFS.H M618:2392 give G596
