@@ -22953,3 +22953,20 @@ cyclic and three-object rejection and the existing late-insertion
 rollback case. The previous runtime fails the two-object case in both
 editions. The full local accumulator passes. Ownership and the approach
 are controlled; natural theft and teleporter timing remain unverified.
+
+## CSB Modern stair timber and original GL smoke coverage
+
+The centered D1/D2 down-stair rails now sample opaque interior timber
+from the original source images. The fitted stone and rail geometry
+remains an approximation of the original projection. The original GL
+smoke probe now expects 86 source quads in its controlled pose, including
+the added stair bands and flanks. Both F31E and F31J pass the complete
+software GL smoke test. The count checks scene submission, not visual
+equivalence of every quad.
+
+## CSB Modern full-height HDR10 readback
+
+The opt-in full-size GPU test uploads and reads back the PQ fixture at
+3840x2160 and 7680x2160. The AMD Vulkan and llvmpipe Vulkan runs matched
+the sampled values. The test does not establish physical HDR display
+output, swapchain negotiation or sustained frame rate.

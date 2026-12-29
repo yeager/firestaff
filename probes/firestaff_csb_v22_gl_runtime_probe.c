@@ -41,7 +41,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { WIDTH = 640, HEIGHT = 400 };
+/* The source pose includes the centered D1 down stair. Its fitted bands
+ * and flanks add seven source-facing quads to the former 79-quad scene. */
+enum { WIDTH = 640, HEIGHT = 400, PROBE_SCENE_QUADS = 86 };
 
 /* Count actual submitted primitives so a visible raster quad cannot satisfy
  * the fixed-item flight mesh regression. */
@@ -2513,7 +2515,7 @@ int main(int argc, char **argv)
     runtime->party_x = 8;
     runtime->party_y = 15;
     runtime->party_dir = 3;
-    if (!build_packet(runtime, material, &packet, &quads) || quads != 79)
+    if (!build_packet(runtime, material, &packet, &quads) || quads != PROBE_SCENE_QUADS)
         goto cleanup;
     if (!SDL_Init(SDL_INIT_VIDEO)) { skipped = 1; goto cleanup; }
     if (argc == 5 && strcmp(argv[4], "--check-shared-output") == 0) {
@@ -2770,7 +2772,7 @@ int main(int argc, char **argv)
         if (!csb_v22_gl_viewport_open(&viewport, WIDTH, HEIGHT, profile, initial_palette) ||
             !csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
                 view_projection, second, pixels, WIDTH*4, &viewport_quads) ||
-            viewport_quads != 79 || memcmp(first, second, pixels) == 0) goto cleanup;
+            viewport_quads != PROBE_SCENE_QUADS || memcmp(first, second, pixels) == 0) goto cleanup;
         csb_v22_gl_viewport_close(&viewport);
         SDL_setenv_unsafe("FIRESTAFF_CSB_RENDER_SCALE", "invalid", 1);
         if (!csb_v22_gl_viewport_open(&viewport, WIDTH, HEIGHT, profile, initial_palette) ||
@@ -2853,7 +2855,7 @@ int main(int argc, char **argv)
         for (int set = 0; set < 4; ++set) {
             dungeon.map_door_set0[0] = dungeon.map_door_set1[0] = set;
             if (!build_packet(runtime, material, &packet, &quads) ||
-                quads != 79 ||
+                quads != PROBE_SCENE_QUADS ||
                 !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                            second, pixels, WIDTH * 4)) goto cleanup;
             if (set == 0) memcpy(saved, second, pixels);
@@ -4353,7 +4355,7 @@ int main(int argc, char **argv)
                                   initial_palette, view_projection,
                                   second, pixels, WIDTH * 4,
                                   &viewport_quads) ||
-        viewport_quads != 79 || memcmp(first, second, pixels) != 0)
+        viewport_quads != PROBE_SCENE_QUADS || memcmp(first, second, pixels) != 0)
         goto cleanup;
     if (!csb_v22_gl_renderer_set_atmosphere(&renderer, 0.0f)) goto cleanup;
     if (getenv("FIRESTAFF_CSB_BUNDLED_TEST")) {
@@ -4425,7 +4427,7 @@ int main(int argc, char **argv)
         !csb_v22_gl_session_draw(
             &session, profile, runtime, initial_palette, view_projection,
             saved, pixels, WIDTH * 4, &viewport_quads) ||
-        viewport_quads != 79 || memcmp(saved, second, pixels) != 0 ||
+        viewport_quads != PROBE_SCENE_QUADS || memcmp(saved, second, pixels) != 0 ||
         SDL_GL_GetCurrentContext() != context ||
         SDL_GL_GetCurrentWindow() != window)
         goto cleanup;
@@ -4616,7 +4618,7 @@ int main(int argc, char **argv)
                                   changed_palette, view_projection,
                                   second, pixels, WIDTH * 4,
                                   &viewport_quads) ||
-        viewport_quads != 79 || memcmp(first, second, pixels) == 0)
+        viewport_quads != PROBE_SCENE_QUADS || memcmp(first, second, pixels) == 0)
         goto cleanup;
     {
         CSB_V22_GLViewport dynamic_viewport = {0};
@@ -4627,7 +4629,7 @@ int main(int argc, char **argv)
                 &dynamic_viewport, profile, runtime, changed_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads) &&
-            viewport_quads == 79 && memcmp(saved, second, pixels) == 0;
+            viewport_quads == PROBE_SCENE_QUADS && memcmp(saved, second, pixels) == 0;
         csb_v22_gl_viewport_close(&dynamic_viewport);
         if (!dynamic_ok) goto cleanup;
     }
@@ -4644,7 +4646,7 @@ int main(int argc, char **argv)
     if (csb_v22_gl_viewport_draw(&viewport, profile, runtime,
                                  initial_palette, view_projection,
                                  second, pixels, WIDTH * 4,
-                                 &viewport_quads) || viewport_quads != 79 ||
+                                 &viewport_quads) || viewport_quads != PROBE_SCENE_QUADS ||
         memcmp(saved, second, pixels) != 0) goto cleanup;
     runtime->current_level = 0;
     if (bench) {
