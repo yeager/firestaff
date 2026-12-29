@@ -75,6 +75,7 @@
 - CSB Modern specializes native non-temporal display shading.
 
 - CSB Modern reconstructs finer Red Dragon shell relief at close range.
+  Rounded scale surfaces soften broad highlights across the back and tail.
 
 - CSB Modern shades the Red Dragon's yellow irises and dark rims.
 

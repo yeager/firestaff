@@ -3854,8 +3854,15 @@ static float dragon_shell_field(float u, float v, float *gx, float *gy)
     float height = 0.94f+0.012f*centres[nearest][2];
     float h = height*t*t*(3-2*t);
     float slope = height*6*t*(1-t)/0.38f;
-    if (gx) *gx = slope*36*(bx/fmaxf(d2,1e-6f)-ax/fmaxf(d1,1e-6f));
-    if (gy) *gy = slope*72*(by/fmaxf(d2,1e-6f)-ay/fmaxf(d1,1e-6f));
+    /* The Bob height plateaus on each crown. Add a shallow dome
+     * only to the microrelief, tapering to zero at the joint. The
+     * height used to blend F0093 inks 9 and 10 remains unchanged. */
+    float dome = 0.32f;
+    float scale = 1-dome*d1*d1;
+    if (gx) *gx = 36*(scale*slope*(bx/fmaxf(d2,1e-6f)-ax/fmaxf(d1,1e-6f))
+                       - 2*dome*h*ax);
+    if (gy) *gy = 72*(scale*slope*(by/fmaxf(d2,1e-6f)-ay/fmaxf(d1,1e-6f))
+                       - 2*dome*h*ay);
     return h;
 }
 
@@ -3938,8 +3945,8 @@ int csb_v22_red_dragon_material(const uint8_t palette[16][3],
                  * samples. Keep its bright flecks distinct from the
                  * two F0093-replaced shell inks, including in dim light. */
                 float fleck = dragon_shell_fleck(u,v,fleck_x_warp[y],fleck_y_warp[x]);
-                float nx = -0.10f*gx/143 + 0.045f*grain;
-                float ny = -0.10f*gy/383 + 0.035f*grain;
+                float nx = -0.18f*gx/143;
+                float ny = -0.18f*gy/383;
                 float length = sqrtf(1+nx*nx+ny*ny);
                 float blend = (0.40f+0.48f*h)*(0.97f+0.06f*grain);
                 for (int c = 0; c < 3; ++c) {
@@ -3950,8 +3957,8 @@ int csb_v22_red_dragon_material(const uint8_t palette[16][3],
                 detail[dst] = (uint8_t)(128+127*nx/length);
                 detail[dst+1] = (uint8_t)(128+127*ny/length);
                 detail[dst+2] = (uint8_t)(128+127/length);
-                detail[dst+3] = (uint8_t)(255*(0.68f+0.10f*(0.5f-h)+
-                                                0.06f*grain)+0.5f);
+                detail[dst+3] = (uint8_t)(255*(0.708f+0.108f*(0.5f-h)+
+                                                0.026f*grain)+0.5f);
             } else if (band == 1) {
                 /* Keratin growth lines on the pale talons and teeth.
                  * The source colour remains the basis of the material. */

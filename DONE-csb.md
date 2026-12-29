@@ -73,6 +73,23 @@ Dragon and Skeleton rigs and procedural joint hierarchies preserve UVs.
 See [creature rigging](docs/csb/MODERN_CREATURE_RIGGING.md) for the source
 references, authoring files and remaining validation limits.
 
+## CSB Modern Red Dragon scale highlights
+
+A GPT-6.3 Astra review of G665–668 and the map 9 views identified
+broad highlights over the muzzle, shoulders and tail. The CSB shell
+now uses the slope of a rounded scale crown in the existing Bob
+field, with rougher recesses. The full F0093 row 0 colour atlas and
+the three other detail bands compared byte for byte with the previous
+version. GCC and Clang checked normals, roughness, rig and palette
+on C24. The four original F31E/J projection checks passed.
+
+In controlled 1344×816 software GL views of MINI group 0x106a, bright
+red-region samples (R > 80, R > 2G, R > 2B, G > 70) fell from
+4,980 to 4,029 in the unflipped E front and from 5,396 to 4,395 in J.
+Rear counts changed from 10,817 to 8,180 and 11,570 to 8,797.
+This is a fixed-light highlight proxy. The reduction is most visible
+across the rump and tail. Stretched UVs and hard joins remain visible.
+
 ## CSB Modern G667 Red Dragon rear
 
 ReDMCSB DUNVIEW.C G0219:1651 and F0115:5321–5358 select G667

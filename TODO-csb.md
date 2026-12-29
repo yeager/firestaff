@@ -37,6 +37,8 @@ Check all four views in natural play after the static MINI review.
 
 ## CSB Modern Red Dragon shell review
 
+Check the rounded scale highlights under moving torches. Inspect
+stretched flecks on the upper legs and along the G667 tail.
 Review the shared shell tile on the dragon's joints and tail during
 natural turns. A controlled F31E Tsugaru front was compared. Check
 other poses and natural encounters at 4K. Check palette changes in a live

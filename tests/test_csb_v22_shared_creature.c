@@ -1762,6 +1762,7 @@ int main(void)
         csb_v1_fmtowns_f0093_viewport_palette(active, 0, 10, 11);
         assert(csb_v22_red_dragon_material(active, material, material+size, size));
         int relief = 0, roughness = 0, iris = 0, keratin = 0, flecks = 0;
+        int steep = 0, matte = 0;
         for (int y = 0; y < CSB_V22_DRAGON_HEIGHT; ++y)
             for (int x = 0; x < CSB_V22_DRAGON_WIDTH; ++x) {
                 size_t i = 4u*((size_t)y*CSB_V22_DRAGON_WIDTH+x);
@@ -1779,6 +1780,8 @@ int main(void)
                     relief += abs((int)p[0]-128) > 8 || abs((int)p[1]-128) > 8;
                     assert(p[3] >= 150 && p[3] <= 198);
                     roughness += p[3] >= 160 && p[3] <= 190;
+                    steep += abs((int)p[0]-128) > 16 || abs((int)p[1]-128) > 16;
+                    matte += p[3] >= 190;
                 } else if (x < CSB_V22_DRAGON_WIDTH/2) {
                     assert(p[3] >= 92 && p[3] <= 112);
                     keratin += abs((int)p[0]-128) > 5;
@@ -1788,6 +1791,11 @@ int main(void)
             }
         fprintf(stderr,"Dragon material relief=%d rough=%d iris=%d keratin=%d flecks=%d\n",
                 relief,roughness,iris,keratin,flecks);
+        /* G665–668. Keep the raised scale edges and rough recesses
+         * without making most of the shell steep or uniformly matte. */
+        const int hide = CSB_V22_DRAGON_WIDTH/4 * CSB_V22_DRAGON_HEIGHT;
+        assert(steep > hide/4 && steep < hide/2);
+        assert(matte > hide/6 && matte < hide/3);
         assert(relief > 40000 && roughness > 40000 && iris > 10000 &&
                keratin > 20000 && flecks > 500 && flecks < 10000);
         size_t centre = 4u*((size_t)(CSB_V22_DRAGON_HEIGHT/2)*
