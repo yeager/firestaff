@@ -23841,3 +23841,11 @@ These timings establish the cost of this controlled scene on this
 device. They do not measure M11 composition, display presentation,
 natural gameplay or sustained frame pacing. The 60 Hz target remains
 open, particularly at 4K and 32:9.
+
+## CSB F0267 skeleton with carried object
+
+A centered C12 with one flat C10 now drops its fixed falchion and shield
+before the carried object. Both pools are preflighted. Original F31E/J
+MINI tests pass for ordering, identity, RNG and guarded failures. The
+previous runtime fails both focused checks. The full local accumulator
+passes. Other layouts and natural timing remain open.

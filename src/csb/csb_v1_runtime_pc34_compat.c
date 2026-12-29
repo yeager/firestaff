@@ -15365,11 +15365,19 @@ static int csb_v1_runtime_discard_excluded_group_with_possessions(
     }
     if (group[4] == 12) {
         /* GROUP.C F0186:583-585 / DUNGEON.C G0245: a mandatory
-         * falchion and wooden shield. Avoid reclaiming either pool. */
-        if (slot != THING_ENDOFLIST || group[5] != 0xff ||
+         * falchion and wooden shield. A centered skeleton may also
+         * carry one flat C10, dropped after the fixed possessions. */
+        if (group[5] != 0xff ||
             ((csb_v1_runtime_read_u16(group + 14) >> 5) & 3u) != 0 ||
             !csb_v1_runtime_has_free_fixed_drop_records(dungeon, 5, 1) ||
             !csb_v1_runtime_has_free_fixed_drop_records(dungeon, 6, 1)) return 0;
+        if (slot != THING_ENDOFLIST) {
+            const uint8_t *carried;
+            int type, size;
+            carried = csb_v1_dungeon_get_thing_record(dungeon, slot, &type, NULL, &size);
+            if (!carried || type != 10 || size < 4 ||
+                csb_v1_runtime_read_u16(carried) != THING_ENDOFLIST) return 0;
+        }
     }
     if (group[4] == 9) {
         /* GROUP.C F0186:585-587 / DUNGEON.C G0246: one
@@ -15420,7 +15428,7 @@ static int csb_v1_runtime_discard_excluded_group_with_possessions(
         return 0;
     rng.seed = profile->csbwin_random_seed;
     /* F0188 drops fixed possessions before walking GROUP.Slot. */
-    if (!count || group[4] == 9 || group[4] == 18) {
+    if (!count || group[4] == 9 || group[4] == 12 || group[4] == 18) {
         int index = (csb_v1_runtime_read_u16(group + 14) >> 5) & 3;
         for (; index >= 0; --index) {
             int cell = rotated_cells == 0xFF ? 0xFF :

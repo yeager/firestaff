@@ -181,3 +181,10 @@ F0188 drops 24 cursed G0248 items in descending creature order before
 the carried object. Preflight requires eight C05 and sixteen C06 records.
 F31E/J MINI tests verify item, cell and RNG ordering, carried identity,
 event retirement and failure rollback. Other layouts remain open.
+
+F0267 also accepts a centered C12 carrying one flat C10. The original
+map-3 (2,3) skeleton supplies the carried identity. F0188 emits the
+G0245 falchion and shield before that object. The F31E/J MINI tests
+verify order, random cells, RNG and event retirement, plus exhausted
+weapon/armour pools, an invalid Slot and failed insertion rollback.
+Other combined layouts and natural timing remain open.

@@ -5733,3 +5733,8 @@ and exhausted-pool reclamation remain outside the bounded path.
 
 Other C18 group and carried layouts, natural crossing timing and
 exhausted-pool reclamation remain outside the bounded path.
+
+## CSB F0267 skeleton carried follow-up
+
+Other C12 group and carried layouts, natural crossing timing and
+exhausted-pool reclamation remain outside the bounded path.
