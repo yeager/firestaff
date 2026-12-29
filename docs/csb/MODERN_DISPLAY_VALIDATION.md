@@ -45,3 +45,22 @@ on this GPU. None of these settings met a 16.7 ms frame budget in this
 view. The short run does not establish sustained performance or
 separate individual GPU passes. Profile the passes and review quality
 at reduced scales before selecting an automatic policy.
+
+## Repeating the fixed-view sample
+
+Build the opt-in target `bench_csb_v22_fmtowns_scene_gl_original` and
+pass the local FM Towns archive as the first argument. The remaining
+arguments select edition, width, height, measured frames, scene scale
+and output mode. For example
+
+```sh
+cmake --build BUILD_DIR --target bench_csb_v22_fmtowns_scene_gl_original -j1
+BUILD_DIR/bench_csb_v22_fmtowns_scene_gl_original ARCHIVE.zip E 3840 2160 4 0.7 shared
+BUILD_DIR/bench_csb_v22_fmtowns_scene_gl_original ARCHIVE.zip J 7680 2160 4 0.5 readback
+```
+
+The probe authenticates the extracted source members in memory and
+reports the GL renderer and completed draw time distribution. One
+warmup is excluded. Shared output avoids CPU pixel readback, but still
+waits for GPU completion. The scene is fixed and does not include
+display presentation or gameplay simulation.

@@ -10084,6 +10084,10 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             tests/bench_csb_v22_wide_viewport_gl_original.c)
         target_link_libraries(bench_csb_v22_wide_viewport_gl_original PRIVATE
             firestaff_csb_v22_gpu)
+        add_executable(bench_csb_v22_fmtowns_scene_gl_original EXCLUDE_FROM_ALL
+            tests/bench_csb_v22_fmtowns_scene_gl_original.c)
+        target_link_libraries(bench_csb_v22_fmtowns_scene_gl_original PRIVATE
+            firestaff_csb_v22_gpu firestaff_zip_extract)
         if(BUILD_TESTING)
             add_executable(test_csb_v22_corbum tests/test_csb_v22_corbum.c)
             target_link_libraries(test_csb_v22_corbum PRIVATE firestaff_csb_v22_gpu)
