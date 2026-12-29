@@ -5590,3 +5590,7 @@ The D1C fit uses a depth approximation for the source bitmap.
 Compare front-wall fill at more source depths and light rows. Check
 side-wall, floor and ceiling brightness against matched Tsugaru poses.
 The map-5 crop does not establish full-scene lighting parity.
+
+Review distant floor fill during lateral movement and at stair
+transitions. The controlled floor crops do not establish shadow
+contrast or full-scene lighting parity.

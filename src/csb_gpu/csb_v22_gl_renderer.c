@@ -709,12 +709,13 @@ static const char scene_fragment_source[] =
     "float diffuse_response=rough_diffuse(n,v,l,rough,rough_diffuse_strength);"
     "vec3 radiance=(albedo*(1.0-metal)*(vec3(1.0)-f)/pi*diffuse_response+spec*source_specular_light)*nl*intensity*pit_direct*key_visibility;\n"
     "radiance+=albedo*(1.0-metal)*0.12*ao;\n"
-    /* The source floor remains legible between the torch and the horizon.
-     * Add a diffuse bounce on the base stone plane, retaining its PBR relief. */
+    /* F31 draws the floor with the active light row across the view.
+     * Approximate its distant diffuse fill as the local key falls off.
+     * Stair treads share the floor atlas and receive the same fill. */
     "if(source_mask!=0&&shared_enabled!=0&&decal_mode==0&&n0.y>0.95&&"
-    "abs(world_pos.y)<0.001&&all(greaterThanEqual(uv,shared_rects[0].xy))&&"
+    "all(greaterThanEqual(uv,shared_rects[0].xy))&&"
     "all(lessThanEqual(uv,shared_rects[0].zw)))"
-    "radiance+=albedo*(1.0-metal)*0.45*ao;"
+    "radiance+=albedo*(1.0-metal)*(0.45+3.5*smoothstep(0.7,1.6,length(light_delta))*source_fog_light)*ao;"
     /* Approximate diffuse stone bounce on grazing faces and on the
      * camera-facing masonry. The latter keeps the D1C G97 wall legible
      * under inverse-square lighting. The source light row controls it. */

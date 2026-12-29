@@ -24,6 +24,21 @@ static uint8_t frames[2][W * H * 4];
  * Read just this prefix and validate the individual members in memory. */
 static const size_t prefix = 1581u * CSB_FMTOWNS_CD_RAW_SECTOR_SIZE;
 
+/* Map a crop from the doubled 448x272 source viewport to this render. */
+static float source_crop_mean(const uint8_t *frame, int x0, int y0, int x1, int y1)
+{
+    float scale = H / 272.0f;
+    int sum = 0, count = 0;
+    for (int y = (int)(y0*scale); y < (int)(y1*scale); ++y)
+        for (int x = (int)(W*0.5f + (x0-224)*scale);
+             x < (int)(W*0.5f + (x1-224)*scale); ++x) {
+            const uint8_t *c = frame + 4*(y*W+x);
+            sum += c[0] + c[1] + c[2];
+            count += 3;
+        }
+    return count ? (float)sum / count : 0.0f;
+}
+
 static int member(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
                   const char *dir, const char *name, uint8_t *out, size_t size,
                   uint32_t expected)
@@ -145,7 +160,6 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
         goto done;
     if (dragon == 2) {
         int left = W, right = 0, top = H, bottom = 0, green = 0;
-        int wall_sum = 0, wall_count = 0;
         for (int y = 0; y < H; ++y) for (int x = W/3; x < 3*W/4; ++x) {
             const uint8_t *c = frames[ja] + 4*(y*W+x);
             if (c[1] > 35 && 100*c[1] > 118*c[0] && 100*c[1] > 115*c[2]) {
@@ -166,21 +180,22 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
         int dx = ja ? 2 : 0, dy = ja ? 4 : 0;
         /* The same source captures give mean grey 97.69 in the
          * unobstructed wall crop (80,45)-(140,110). */
-        for (int y = (int)(45*scale); y < (int)(110*scale); ++y)
-            for (int x = (int)(W*0.5f + (80-224)*scale);
-                 x < (int)(W*0.5f + (140-224)*scale); ++x) {
-                const uint8_t *c = frames[ja] + 4*(y*W+x);
-                wall_sum += c[0] + c[1] + c[2];
-                wall_count += 3;
-            }
-        float wall_mean = (float)wall_sum / wall_count;
+        float wall_mean = source_crop_mean(frames[ja], 80, 45, 140, 110);
+        float floor_far = source_crop_mean(frames[ja], 80, 180, 140, 215);
+        float floor_near = source_crop_mean(frames[ja], 80, 250, 140, 270);
         printf("F31%c C01 light=%d wall mean=%.2f\n", ja ? 'J' : 'E', light, wall_mean);
         if (light == 5) {
-            ok = wall_mean < 40;
+            printf("F31%c dark floor far=%.2f near=%.2f\n",
+                   ja ? 'J' : 'E', floor_far, floor_near);
+            ok = wall_mean < 40 && floor_far < 55 && floor_near < 55;
             goto done;
         }
+        /* Source floor means in these crops are 152.2 and 179.9. */
+        printf("F31%c floor far=%.2f near=%.2f\n", ja ? 'J' : 'E', floor_far, floor_near);
         ok = green > 10000 &&
              wall_mean > 85 && wall_mean < 112 &&
+             floor_far > 125 && floor_far < 170 &&
+             floor_near > 155 && floor_near < 200 &&
              fabsf(left - (W*0.5f + (172+dx-224)*scale)) < 8 &&
              fabsf(right - (W*0.5f + (273+dx-224)*scale)) < 8 &&
              fabsf(top - (94+dy)*scale) < 8 &&

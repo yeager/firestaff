@@ -733,3 +733,10 @@ to its output size. The source-light-scaled front-wall fill measured
 100.11 on the local AMD GPU, compared with 64.55 before the change.
 This is a display-space comparison of a single wall crop. The fill is
 a Modern approximation and needs further depth and light-row review.
+
+The map-5 floor crops (80,180)-(140,215) and (80,250)-(140,270)
+measured 152.2 and 179.9 in the source. With the distant floor fill,
+the AMD render measured 143.29 and 175.13. The original MINI GL test
+also checks the darkest palette row. The fill is a Modern estimate
+for the source's view-wide light, with the same treatment on stair
+treads. A separate entrance view retained a brighter near-floor crop.

@@ -22771,3 +22771,20 @@ The original MINI GL test also renders the darkest source palette row
 in both editions. The wall crop measures 13.21 on the AMD GPU and
 stays below the test's 40-value limit. This checks attenuation of the
 fill with the source light row.
+
+## CSB Modern distant floor fill
+
+The F31 source draws floor images under the active light row across
+the view. The Modern floor now receives a bounded diffuse fill as the
+local key light falls off. Stair treads share the floor atlas and use
+the same fill. The source light row attenuates the added term.
+
+In the controlled map-5 crops, original F31E/J far and near floor means
+were 152.2 and 179.9. The AMD render measured 143.29 and 175.13 after
+the change. The original MINI GL test checks both crops and the darkest
+light row. A separate entrance comparison improved the far and middle
+floor crops but left the nearest crop brighter than the source.
+
+This fill approximates the source's view-wide illumination. It has no
+physical counterpart in the source and still needs visual review of
+lateral views, stair transitions and shadow contrast.
