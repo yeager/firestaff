@@ -1327,7 +1327,7 @@ int main(void)
         assert(!csb_v22_red_dragon_material(palette, material, material, size));
         assert(!csb_v22_red_dragon_material(palette, material, material+size, size-1));
         assert(csb_v22_red_dragon_material(palette, material, material+size, size));
-        int relief = 0, roughness = 0, iris = 0;
+        int relief = 0, roughness = 0, iris = 0, keratin = 0;
         for (int y = 0; y < CSB_V22_DRAGON_HEIGHT; ++y)
             for (int x = 0; x < CSB_V22_DRAGON_WIDTH; ++x) {
                 size_t i = 4u*((size_t)y*CSB_V22_DRAGON_WIDTH+x);
@@ -1339,11 +1339,22 @@ int main(void)
                 if (x < CSB_V22_DRAGON_WIDTH/4) {
                     relief += abs((int)p[0]-128) > 8 || abs((int)p[1]-128) > 8;
                     roughness += p[3] != 150;
+                } else if (x < CSB_V22_DRAGON_WIDTH/2) {
+                    assert(p[3] >= 92 && p[3] <= 112);
+                    keratin += abs((int)p[0]-128) > 5;
                 } else if (x >= 3*CSB_V22_DRAGON_WIDTH/4) {
                     iris += p[3] > 65;
                 }
             }
-        assert(relief > 40000 && roughness > 40000 && iris > 10000);
+        assert(relief > 40000 && roughness > 40000 && iris > 10000 &&
+               keratin > 20000);
+        size_t centre = 4u*((size_t)(CSB_V22_DRAGON_HEIGHT/2)*
+                            CSB_V22_DRAGON_WIDTH+7*CSB_V22_DRAGON_WIDTH/8);
+        size_t rim = 4u*((size_t)(CSB_V22_DRAGON_HEIGHT/2)*
+                         CSB_V22_DRAGON_WIDTH+CSB_V22_DRAGON_WIDTH-1);
+        assert(2*material[centre] > 3*material[rim] &&
+               material[centre] == material[centre+1] &&
+               material[centre+2] == 0);
         free(material);
     }
     assert(!csb_v22_red_dragon_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));

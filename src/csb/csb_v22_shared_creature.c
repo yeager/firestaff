@@ -2686,6 +2686,48 @@ int csb_v22_red_dragon_material(const uint8_t palette[16][3],
                 detail[dst+2] = (uint8_t)(128+127/length);
                 detail[dst+3] = (uint8_t)(255*(0.59f+0.10f*(0.5f-h)+
                                                 0.06f*grain)+0.5f);
+            } else if (band == 1) {
+                /* Keratin growth lines on the pale talons and teeth.
+                 * The source colour remains the basis of the material. */
+                float u = sx/143, v = sy/383;
+                float phase = 6.2831853f*(21*u+0.24f*sinf(6.2831853f*v));
+                float fine = 6.2831853f*(47*u+0.32f*sinf(12.566371f*v));
+                float ridge = 0.65f*cosf(phase)+0.35f*cosf(fine);
+                float nx = 0.16f*ridge, ny = 0.025f*sinf(phase);
+                float length = sqrtf(1+nx*nx+ny*ny);
+                for (int c = 0; c < 3; ++c) {
+                    float warm = palette[11][c]*(255.0f/63.0f);
+                    float color = 0.94f*rgba[dst+c]+0.06f*warm;
+                    rgba[dst+c] = (uint8_t)(color*(0.89f+0.055f*ridge)+0.5f);
+                }
+                detail[dst] = (uint8_t)(128+127*nx/length);
+                detail[dst+1] = (uint8_t)(128+127*ny/length);
+                detail[dst+2] = (uint8_t)(128+127/length);
+                detail[dst+3] = (uint8_t)(255*(0.40f+0.035f*ridge)+0.5f);
+            } else if (band == 3) {
+                /* A yellow iris with a dark rim, as in G665. Evaluate
+                 * the radial fibers at atlas resolution instead of
+                 * enlarging the shared low-resolution sample. */
+                float a = 2*sx/143-1, b = 2*sy/383-1;
+                float r = sqrtf(a*a+b*b), angle = atan2f(b,a);
+                float rim = fminf(1, fmaxf(0, (r-0.70f)/0.28f));
+                rim = rim*rim*(3-2*rim);
+                float twist = angle+0.055f*sinf(7*angle+11*r)+
+                                    0.025f*sinf(13*angle-7*r);
+                float radial = fminf(1, r/0.32f);
+                float fiber = 0.80f+radial*(0.075f*cosf(27*twist+5*r)+
+                              0.045f*cosf(43*twist-9*r));
+                for (int c = 0; c < 3; ++c) {
+                    float color = palette[11][c]*fiber*(1-rim)+
+                                  palette[10][c]*0.55f*rim;
+                    rgba[dst+c] = (uint8_t)(color*(255.0f/63.0f)+0.5f);
+                }
+                float nx = 0.045f*rim*a, ny = 0.045f*rim*b;
+                float length = sqrtf(1+nx*nx+ny*ny);
+                detail[dst] = (uint8_t)(128+127*nx/length);
+                detail[dst+1] = (uint8_t)(128+127*ny/length);
+                detail[dst+2] = (uint8_t)(128+127/length);
+                detail[dst+3] = (uint8_t)(255*(0.28f+0.17f*rim)+0.5f);
             }
         }
     free(base);

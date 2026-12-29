@@ -1,3 +1,17 @@
+## CSB Modern Red Dragon keratin and iris
+
+The high-resolution C24 atlas now evaluates the pale claw and tooth
+growth lines with their own roughness. The yellow iris retains the
+source palette and dark rim, with gently varied radial fibers and
+lower peak brightness. The slit remains separate geometry.
+
+The material test checks the keratin roughness and normal variation,
+iris colour and rim contrast. All five F31E/J original Modern, wide and
+MINI GL tests passed on software GL. A controlled 4K map 9 capture was
+inspected. The iris remains small in the source and its appearance is
+an authored interpretation. Natural encounters and matched emulator
+comparison remain open.
+
 ## CSB Modern native display shader
 
 Native-resolution frames without temporal AA now use an optional display

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern refines Red Dragon keratin and yellow iris shading.
+
 - CSB Modern specializes native non-temporal display shading.
 
 - CSB Modern reconstructs finer Red Dragon shell relief at close range.
