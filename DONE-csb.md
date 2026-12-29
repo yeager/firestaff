@@ -14202,6 +14202,32 @@ check direction and attack changes and restoration on hardware and Mesa.
 The geometry is an interpretation of the source views. Natural encounter
 review and matched emulator captures remain open.
 
+## CSB Modern G665 muzzle
+
+On the resting front, F31E and F31J show one dark nostril in columns
+69–71 and rows 62–65. The shared Bob head exposed both angular arches
+above the turned muzzle. The CSB fit now seats the two pairs of
+`dark_socket` parts against the skull. The near arch and inner oval
+follow the slope of the snout. The far pair falls behind it in this view.
+Only vertices 1943–1990 move. The eye UVs and other poses are unchanged.
+
+The native projection probe checks the visible material over columns
+58–76 and rows 53–67. It previously hit two of the eight black samples
+and covered 38 extra samples. It now hits all eight with zero extra.
+Silhouette overlap remains 5,953/7,442, with the same 11 eye and 54
+tooth matches. In an offline check, rays from (60,29,119) in the fitted
+118 by 94 by 144 coordinates through the near nostril vertices showed
+maximum extension past the skull falling from 2.29 to 0.63 frontal
+pixel widths. Both near parts have vertices inside the skull surface.
+
+Strict Bob evaluation reproduced 4,038 vertices and 7,588 triangles.
+Inspection found closed surfaces with no flipped triangles in the fit.
+GCC and Clang agreed on all four packets. Both editions passed the
+runtime probe, MINI wall and wide creature and shared viewport tests
+on desktop and software GL. Fixed map 9 views at 3840 by 2160 confirmed
+the smaller nostril in both editions and both rendering modes. The low polygon count still shows at close range. The
+claws and the other dragon poses retain their previous geometry.
+
 ## CSB Modern G665 Red Dragon resting front
 
 The F31E and F31J resting front has one visible eye at columns 48–55,

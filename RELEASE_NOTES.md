@@ -28,7 +28,7 @@
 
 - CSB Modern filters grazing ceiling normals in planar reflections.
 
-- In CSB Modern the resting Red Dragon crouches over its forepaws with its head turned low and its tail curled above one shoulder.
+- In CSB Modern the resting Red Dragon crouches over its forepaws with its head turned low and its tail curled above one shoulder. The nostril now sits closer to the snout.
 - CSB Modern can focus on the Red Dragon’s visible eyes.
 
 - CSB Modern can focus on the Flying Eye's visible iris.

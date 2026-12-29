@@ -1524,6 +1524,7 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
         const int width = widths[pose], height = pose == 2 ? 93 : 94;
         const float dx = 0.98f/(pose == 1 ? 144 : 120), dy = 0.98f/120;
         int hits = 0, combined = 0, lower = 0, eye = 0, teeth = 0;
+        int nostril = 0, excess = 0;
         if (!vertices || !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
                 665+pose, indexed, sizeof(indexed), &receipt) ||
             receipt.width != width || receipt.height != height ||
@@ -1538,8 +1539,13 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
             int iris = !pose && ink == 11;
             int tooth = !pose && x >= 44 && x < 82 && y >= 58 && y < 79 &&
                         (ink == 1 || ink == 12 || ink == 13 || ink == 15);
+            /* G665 has eight black snout samples. Check the surrounding
+             * red hide too, so a second exposed arch cannot pass. */
+            int muzzle = !pose && x >= 58 && x < 77 && y >= 53 && y < 68;
             int projected = projected_hit(vertices, count, sx, sy,
-                                          iris || tooth ? &column : NULL);
+                                          iris || tooth || muzzle ? &column : NULL);
+            nostril += muzzle && column == 2 && ink == 0;
+            excess += muzzle && column == 2 && ink != 0;
             eye += iris && column == 3;
             teeth += tooth && column == 1;
             combined += source || projected;
@@ -1550,8 +1556,9 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
         printf("CSB Red Dragon G%d overlap=%d/%d lower=%d\n",
                665+pose, hits, combined, lower);
         if (!pose) {
-            printf("CSB G665 eye=%d teeth=%d\n", eye, teeth);
-            if (eye < 9 || teeth < 45) goto done;
+            printf("CSB G665 eye=%d teeth=%d nostril=%d excess=%d\n",
+                   eye, teeth, nostril, excess);
+            if (eye < 9 || teeth < 45 || nostril < 7 || excess > 1) goto done;
         }
         if (100*hits < minimum[pose]*combined || lower < feet[pose]) goto done;
     }

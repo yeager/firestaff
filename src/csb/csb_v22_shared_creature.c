@@ -1111,6 +1111,31 @@ static void dragon_rest(DM1ModernCreatureVertex *v, unsigned i)
         v->nx = r[0][0]*nx + r[0][1]*ny + r[0][2]*nz;
         v->ny = r[1][0]*nx + r[1][1]*ny + r[1][2]*nz;
         v->nz = r[2][0]*nx + r[2][1]*ny + r[2][2]*nz;
+        /* The two dark_socket nostril pairs sit on opposite slopes of
+         * the turned snout. G665 has eight dark samples at x=69..71,
+         * rows 62..65. Seat both pairs in the skull, keeping only the
+         * near one visible. Depth is measured across 144 columns. */
+        const float depth = 0.98f/144;
+        if (i >= 1956 && i < 1980) {
+            /* Flatten the outer arch and its inner oval along the
+             * slope of the muzzle. Both roots cross the skull surface. */
+            int rim = i < 1969;
+            float sx = rim ? 0.40f : 0.90f;
+            float sy = rim ? 0.47f : 0.70f;
+            const float sz = 0.67f;
+            float slope = (rim ? -0.18f : -0.80f)*depth/unit;
+            float dx = v->x - 4.6f*unit;
+            v->x = (rim ? 11.8f : 11.25f)*unit + sx*dx;
+            v->y = (rim ? 30.4f : 30.2f)*unit + sy*(v->y - 36.65f*unit);
+            v->z = (rim ? 53.6f : 55.15f)*depth + sz*(v->z - 60.9f*depth) + slope*dx;
+            v->nz /= sz;
+            v->nx = (v->nx - slope*v->nz)/sx;
+            v->ny /= sy;
+        } else if (i >= 1943 && i < 1991) {
+            v->x = 13.6f*unit + 0.45f*(v->x - 14*unit);
+            v->y = 28*unit + 0.45f*(v->y - 29.45f*unit);
+            v->z = 43*depth + 0.45f*(v->z - 48.45f*depth);
+        }
     } else if (i >= 3762) {
         /* The loop emerges above the left shoulder at row 35. Keep
          * its crown at row zero and transform normals by inverse transpose. */
