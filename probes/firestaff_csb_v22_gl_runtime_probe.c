@@ -976,7 +976,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         uint8_t palette[16][3] = {{0}};
         for (int i = 0; i < 16; ++i) palette[i][0] = 4*i;
         if (type == 13) {
-            /* Distinguish the two accents blended into the cyan G625 fin. */
+            /* Separate the G623 lip and G625 fin accents at half coverage. */
             palette[6][1] = palette[14][2] = 63;
         }
         atlas = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
@@ -1040,6 +1040,8 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                         if (tx < 0 || tx >= 576 || ty < 0 || ty >= 384) goto done;
                         projected = item == 657 ? csb_v22_viper_front_ink(tx, ty)
                                                : atlas[(ty*576+tx)*4]/16;
+                        if (item == 623 && tx < 144 && ty >= 76 && ty < 120)
+                            projected = atlas[(ty*576+tx)*4+1] >= 128 ? 6 : 3;
                         if (item == 625 && tx >= 432 && ty < 58) {
                             const uint8_t *rgb = atlas + (ty*576+tx)*4;
                             projected = rgb[1] >= 128 ? 6 : rgb[2] >= 128 ? 14 : 4;
@@ -1150,6 +1152,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                     wing_tips += y < 23 && source != clear && projected != clear;
                     cyan += projected == 4 && source == 4;
                     lip += projected == 3 && source == 3;
+                    mouth_hits += projected == 3;
                 }
                 if (item == 626) {
                     /* The two grey cheeks flank the open mouth in G626. */
@@ -1240,9 +1243,9 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
             if (mesh_colors != source_colors || (mesh_colors & 0x4010) != 0x4010 ||
                 (attack && white < 40)) goto done;
             if (item == 623) {
-                printf("CSB G623 high wing=%d cyan=%d blue=%d lip=%d tongue=%d\n",
-                       wing_tips, cyan, blue, lip, red);
-                if (wing_tips < 225 ||
+                printf("CSB G623 high wing=%d cyan=%d blue=%d lip=%d/%d tongue=%d eyes=%d\n",
+                       wing_tips, cyan, blue, lip, mouth_hits, red, sclera);
+                if (wing_tips < 225 || white != 2 || sclera != 2 || mouth_hits != 2 ||
                     cyan < 220 || blue < 175 || lip != 2 || red < 4) goto done;
             }
             if (item == 625) {

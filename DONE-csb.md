@@ -11504,6 +11504,38 @@ group `108c` at (26,22) changed only when viewed from (26,21) facing
 south. A controlled attack also changed only that view. All four fixed
 views matched across editions. Live flight remains unchecked.
 
+## CSB Modern Couatl G623 closed jaw
+
+F31E and F31J G623 have three white samples at (28,38), (31,39)
+and (44,39). None lie on the exposed teeth seen in G626. The old
+resting pose showed 22 white samples, including 18 below the eyes.
+The CSB Bob guide now draws the tooth rows back, raises the jaw,
+narrows the snout and seats the eyes in their dark sockets. Both lip
+pieces meet and blend green and brown from the active palette. The
+shared DM1 `13-couatl.pipe` and all 480 eye and tooth triangles remain.
+
+At native pixel centers both eye glints match. The white sample at
+(31,39) remains unmatched. The projected brown area fell from 16
+samples to two at the original (33,42) and (44,42). The tongue
+retains four of five red hits. Exact visible ink matches rose from 888
+to 911 with the two lip inks classified at half coverage. Silhouette
+intersection over union changed from 2,087/2,714 to 2,086/2,712.
+Grey scale coverage remains limited.
+
+Repeated strict Bob exports matched byte for byte. GCC and Clang
+agreed on all eight combinations of facing and attack. G624, G625
+and G626 kept their original vertex streams. All 9,438 edges still
+have two incident faces. All 56 parts remain connected without
+self-intersections inside individual parts. Closing the jaw increased
+contacts between parts from 5,016 to 5,640 intersecting triangle pairs.
+The 56 faces opposing their smooth normals remained outside the teeth.
+
+The controlled 3840×2160 MINI map 5 camera at (26,21,S) showed group
+`0x108C` in its original direction, then with the reflection bit set.
+Each draw matched between F31E and F31J within AMD and within software
+GL. Both editions passed the original GL and wide tests on each driver.
+Live bite timing and matched emulator frames remain open.
+
 ## CSB Modern Couatl G624 side profile
 
 ReDMCSB `DUNVIEW.C` G0219:1640 and F0115:5321-5324,5465-5468

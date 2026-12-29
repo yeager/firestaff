@@ -302,6 +302,7 @@ int main(void)
                     float top = 0, bottom = 1, left = 0, right = 0;
                     int near_tip = 0, far_tip = 0, fin = 0, snout = 0;
                     int high_wing = 0, low_wing = 0, tongue = 0, rear_head = 0;
+                    int lip = 0, resting_white = 0;
                     int upper_fixed = 0, upper_finger = 0, lower_fixed = 0, lower_finger = 0;
                     unsigned planted = 0;
                     for (int i = 0; i < count; ++i) {
@@ -422,6 +423,22 @@ int main(void)
                             }
                             continue;
                         }
+                        if (type == 13 && direction == 2 && !attack) {
+                            /* The white teeth tuck behind the closed lips in
+                             * G623. Keep all eye and tooth triangles intact. */
+                            float row = 96 - v[1]/unit;
+                            if (v[4] == 0.5f && v[3] == 0.125f) {
+                                assert(row < 45 && v[2] < 39*unit);
+                                ++resting_white;
+                            }
+                            if (v[3] < 0.25f && v[4]*384 >= 76 && v[4]*384 < 120) {
+                                float x = 32 + v[0]/unit;
+                                assert(fabsf(v[3]*576 - (72 + 6*(x-36.5f))) < 0.001f);
+                                assert(fabsf(v[4]*384 - (96 + 8*(row-42.5f))) < 0.001f);
+                                ++lip;
+                                continue;
+                            }
+                        }
                         if (type == 13 && direction == 0 && v[4]*384 < 58) {
                             /* Only G625 maps the fin above the flat cyan swatch.
                              * The joined web reaches row 93 between both tips. */
@@ -457,7 +474,10 @@ int main(void)
                                lower_fixed > 80 && lower_finger > 100);
                     if (type == 13 && direction == 2) {
                         if (attack) assert(tongue > 220);
-                        else assert(high_wing > 280 && low_wing > 120 && tongue > 75);
+                        else {
+                            assert(high_wing > 280 && low_wing > 120 && tongue > 75);
+                            assert(lip == 336 && resting_white == 1440);
+                        }
                         check_couatl_coil(vertices, count);
                     }
                     if (type == 13 && direction == 0) {

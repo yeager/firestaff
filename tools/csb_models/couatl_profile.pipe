@@ -78,6 +78,21 @@ muzzle = hinge((31.25,37.48,24.09),(0.146663,-0.096222,-0.168919),
 def tongue_joint(d) = ((muzzle[0][0],muzzle[0][1],muzzle[0][2]+0.205,muzzle[0][3]-29*0.205),
     (muzzle[1][0],muzzle[1][1],muzzle[1][2]+0.09,muzzle[1][3]-29*0.09+d))
 
+# G623 has no exposed fangs. Fold the teeth under the closed muzzle,
+# lift the lower jaw and draw the cheeks in to uncover the eyes.
+# The origin is at the top left of the 64 by 96 image.
+def rest_part(x,y,sx,sy,dx,dy) = (
+    (sx*(1+muzzle[0][0])-1,sx*muzzle[0][1],sx*muzzle[0][2],sx*muzzle[0][3]+(1-sx)*x+dx),
+    (sy*muzzle[1][0],sy*(1+muzzle[1][1])-1,sy*muzzle[1][2],sy*muzzle[1][3]+(1-sy)*y+dy))
+front_teeth = rest_part(36.75,42,0.83,1,0,-2.15)
+front_jaw = rest_part(36,47.2,1,1.12,0,-0.25)
+front_snout = rest_part(36.68,39.6,0.96,1,-0.1,0)
+front_eye_r = rest_part(45,39.5,0.72,0.76,-0.3,-0.05)
+front_eye_l = rest_part(28.3,38.9,0.72,0.76,0.15,-0.05)
+front_lip_r = rest_part(37,42,0.94,1,-0.38,0.15)
+front_lip_l = rest_part(37,42,0.94,1,0.38,0.15)
+front_depth = [0,0,0,0,0,0,-4.4,2.6,0,0.18,-0.02,-0.42,-0.42]
+
 # The two G625 wings reach the top corners. Hold the tongue against
 # the far side of the muzzle and tilt the fin down to the last row.
 rear_right = hinge((33.73,30.84,-7.62),(-0.077844,-0.097307,0),
@@ -113,5 +128,6 @@ print(sections)
 print([bite_left,bite_right,bite_fin,bite_head,bite_tongue,bite_fork,bite_fangs,bite_teeth,bite_throat] if hit else
     ([near_wing,far_wing,tail_fin,side_snout,side_nose,side_jaw,side_socket,side_teeth,side_tongue,side_eye] if s<0 else
     ([rear_right,rear_left,rear_fin,rear_head,rear_tips] if s>0 else
-    [low_wing,high_wing,front_fin,muzzle,tongue_joint(0.9),tongue_joint(0)])))
-print(side_depth if s<0 else [])
+    [low_wing,high_wing,front_fin,muzzle,tongue_joint(0.9),tongue_joint(0),
+    front_teeth,front_jaw,front_snout,front_eye_r,front_eye_l,front_lip_r,front_lip_l])))
+print(side_depth if s<0 else (front_depth if s==0 and not hit else []))

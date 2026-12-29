@@ -274,6 +274,13 @@ static int couatl_pose(DM1ModernCreatureMesh *mesh, float centre, float width,
         } else if (joint < 0) {
             /* Both frontal poses use separate tongue and fork pieces. */
             joint = rear ? 3 : i < 1082 ? 4 : i < 1127 ? 5 : 3;
+            if (!rear && !attack) {
+                if ((i >= 1211 && i < 1339) || (i >= 2674 && i < 2722)) joint = 6;
+                else if (i >= 1895 && i < 2057) joint = 7; /* lower jaw */
+                else if (i >= 1501 && i < 1663) joint = 8; /* snout */
+                else if (i >= 1127 && i < 1211) joint = i < 1169 ? 9 : 10; /* eyes */
+                else if (i >= 2722 && i < 2782) joint = i < 2752 ? 11 : 12; /* lips */
+            }
             if (attack && i >= 1211 && i < 1259) joint = 6; /* upper fangs */
             if (attack && i >= 1307 && i < 1339) joint = 7; /* lower teeth */
             if (attack && i >= 2088 && i < 2099) joint = 8; /* throat */
@@ -288,6 +295,7 @@ static int couatl_pose(DM1ModernCreatureMesh *mesh, float centre, float width,
         *axis += sign*column*(a[0]*x + a[1]*y + a[2]*z + a[3]);
         v->y -= row*(b[0]*x + b[1]*y + b[2]*z + b[3]);
         if (side) v->x *= couatl_depth[joint];
+        else if (!rear && !attack) v->z += depth*couatl_front_depth[joint];
     }
     return rebuild_part_normals(mesh, 0, mesh->vertexCount, 0, mesh->indexCount);
 }
@@ -443,10 +451,6 @@ static unsigned couatl_slot(const DM1ModernCreatureMesh *mesh, unsigned i,
             return edge == 2 && v->ny < 0 ? 1 : 3;
         }
     }
-    /* G623 has a closed jaw and brown accents on the lip at row 42.
-     * The bite exposes more of the gold jaw and brown palate. */
-    if (front && index >= 2722 && index < 2782 && v->ny < -0.3f && v->nz > 0)
-        return 5;
     if (v->material == 3) return front ? 9 : 7;
     if (v->material != 1) return v->material;
     /* G624 shows the blue face of the near wing and the cyan face
@@ -2082,6 +2086,11 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
                 const float unit = 0.99f/96;
                 out[3] = (504 + 6*(out[0]/unit - 5))/576;
                 out[4] = (4 + 3*out[1]/unit)/384;
+            } else if (type == 13 && delta == 2 && !attack && first >= 2722 && first < 2782) {
+                /* G623 has a closed jaw with two brown marks at row 42. */
+                const float unit = 0.99f/96;
+                out[3] = (72 + 6*(out[0]/unit - 4.5f))/576;
+                out[4] = (96 + 8*(53.5f - out[1]/unit))/384;
             } else if (type == 13 && slot >= 12) {
                 out[3] = (slot == 12 ? 456.0f : 552.0f)/576;
                 out[4] = 320.0f/384;
@@ -3034,6 +3043,14 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
             size_t dst = ((size_t)y * 576u + x) * 4u;
             if (type == 13 && material == 3 && y < 58) {
                 couatl_fin_ink((x + 0.5f - 504)/6, (y + 0.5f - 4)/3, palette, rgba+dst);
+            } else if (type == 13 && !material && y >= 76 && y < 120) {
+                /* The lip follows the green snout except at columns 33 and 44. */
+                float dx = fminf(fabsf(x + 0.5f - 54), fabsf(x + 0.5f - 120))/6;
+                float dy = (y + 0.5f - 96)/5;
+                float mark = fminf(1, fmaxf(0, 1.65f - 2*(dx*dx + dy*dy)));
+                for (int c = 0; c < 3; ++c)
+                    rgba[dst+c] = (uint8_t)((palette[6][c]*(1-mark) +
+                                             palette[3][c]*mark)*(255.0f/63.0f));
             } else if (type == 15 && material == 2 && y >= 232) {
                 /* G633 has brown edges (3/5) and two map inks (9/A)
                  * across the plates. Meet at the same brown seam. */
