@@ -762,7 +762,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "3246 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "3592 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -777,16 +777,16 @@
         "evidence": "PC34 G0237/G0209 matches G518 for Thing bindings 6/37 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
-        "score": 7,
-        "evidence": "Paired forms with rimmed openings and toes."
+        "score": 12,
+        "evidence": "Three views show recessed cuff mouths, bound rims, gathered ankles and seams crossing both toes."
       },
       "reference": {
-        "score": 6,
-        "evidence": "PC34 G518, base icon 115. Two legs remain distinct but checked texture is absent."
+        "score": 9,
+        "evidence": "PC34 G518, icon 115. The two feet turn outward and CPU ring relief suggests the checked silver. The side view hides most of the second stocking."
       },
       "photorealism": {
-        "score": 2,
-        "evidence": "Blocky bases and round caps obscure fabric drape."
+        "score": 5,
+        "evidence": "A continuous drape connects toes to cuffs. The ridges still look angular and the dark cuff interiors end shallowly."
       }
     },
     "geometry_owner": "object-06-37-floor"

@@ -76,7 +76,7 @@ identities and procedural scene paths outside the import catalogue.
 | creature-19 Materializer | creature | 9 | 8 | 7 | 9 | 10 | 6 | 2 | 51 |
 | creature-20 Water Elemental | creature | 9 | 8 | 7 | 8 | 11 | 12 | 3 | 58 |
 | creature-21 Oitu | creature | 9 | 7 | 8 | 9 | 10 | 7 | 4 | 54 |
-| creature-22 Demon | creature | 9 | 6 | 8 | 9 | 9 | 9 | 3 | 53 |
+| creature-22 Demon | creature | 10 | 6 | 8 | 9 | 9 | 10 | 3 | 55 |
 | creature-23 Lord Chaos | creature | 11 | 8 | 7 | 9 | 13 | 12 | 5 | 65 |
 | creature-24 Red Dragon | creature | 12 | 9 | 8 | 9 | 14 | 11 | 6 | 69 |
 | creature-25 Lord Order | creature | 10 | 8 | 7 | 7 | 11 | 13 | 4 | 60 |
@@ -103,7 +103,7 @@ identities and procedural scene paths outside the import catalogue.
 | object-06-33-floor Mail leggings | object | 12 | 9 | 8 | 8 | 10 | 9 | 4 | 60 |
 | object-06-34-display Mithral aketon | object | 12 | 9 | 8 | 8 | 12 | 10 | 5 | 64 |
 | object-06-35-floor Mithral leggings | object | 12 | 9 | 8 | 8 | 10 | 9 | 4 | 60 |
-| object-06-37-floor Hosen | object | 12 | 9 | 8 | 8 | 7 | 6 | 2 | 52 |
+| object-06-37-floor Hosen | object | 12 | 9 | 8 | 8 | 12 | 9 | 5 | 63 |
 | object-06-38-display Closed helmet | object | 12 | 9 | 8 | 8 | 10 | 9 | 4 | 60 |
 | object-06-39-display Torso plate | object | 12 | 9 | 8 | 8 | 8 | 8 | 3 | 56 |
 | object-06-40-floor Leg plate | object | 12 | 9 | 8 | 8 | 13 | 12 | 5 | 67 |

@@ -14136,3 +14136,9 @@ remains outside the runtime because of visible geometry defects.
 Bob now generates folded robe and aketon meshes with separate finishes.
 CPU and OpenGL focused tests passed. The [quality report](docs/dm1/modern-model-quality.md)
 records remaining visual gaps.
+
+The [Demon fit](docs/dm1/tripo-creature-import.md) retains the native
+rig and improves the four normalized source-mask comparisons. The raw
+Tripo geometry remains unsuitable for direct use. Bob also generates
+continuous mail stockings with recessed cuffs and bound toes. Focused
+CPU and OpenGL tests passed.

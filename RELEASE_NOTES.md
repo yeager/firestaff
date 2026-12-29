@@ -1,6 +1,6 @@
 # Unreleased development notes
 
-- DM1 Modern refines Mummy proportions using a Tripo study and adds modeled folds and bindings to robes and aketons.
+- DM1 Modern refines Mummy and Demon proportions using Tripo studies and adds modeled folds and bindings to robes, aketons and mail stockings.
 
 - DM1 Modern adds a seven-criterion model quality report and corrects three food mesh assignments.
 
