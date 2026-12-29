@@ -1,3 +1,13 @@
+## CSB Modern creature motion
+
+Added a bounded map-coordinate locomotion tracker and connected the Modern
+viewport to the creature motion API. The tracker ignores repeated renders at
+the same simulation tick. The original F31E/J GL probes compare changed and
+restored Mummy and Red Dragon frames in controlled scenes. The authored
+Dragon and Skeleton rigs and procedural joint hierarchies preserve UVs.
+See [creature rigging](docs/csb/MODERN_CREATURE_RIGGING.md) for the source
+references, authoring files and remaining validation limits.
+
 ## CSB Modern Skeleton joint weights
 
 The C12 Bob rig has a ten-joint hierarchy with separate pivots for

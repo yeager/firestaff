@@ -1,6 +1,7 @@
 /* Exercise the consumer against actual Bob builder packets, including
  * independently mirrored and quarter-fitted source poses. */
 #include "csb_v22_bob_creature.h"
+#include "csb_v22_creature_motion.h"
 #include "csb_v22_actor_packet.h"
 #include <assert.h>
 #include <math.h>
@@ -62,6 +63,12 @@ int main(void)
             }
             assert(csb_v22_humanoid_skin(second,packet->vertex_count,
                 origin,type,dir,state,1,tick)==1);
+            assert(!memcmp(second,packet->vertices,bytes));
+            /* The public dispatcher must use the authored rig for the
+             * actual Bob packet, including its mirror and quarter fit. */
+            memcpy(second,saved,bytes);
+            assert(csb_v22_creature_motion(second,packet->vertex_count,origin,
+                type,dir,state,1,tick)==1);
             assert(!memcmp(second,packet->vertices,bytes));
             for (int i=0;i<packet->vertex_count;++i) {
                 float *p=packet->vertices+8*i,*q=saved+8*i;

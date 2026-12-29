@@ -1,3 +1,12 @@
+## CSB Modern animation review
+
+Review all creature joints in natural encounters, including foot contact,
+turns, attacks and transitions between source poses. The procedural rigs
+need individual anatomical review. Simulation-tick sampling and the
+controlled original-media probes do not establish smooth motion at every
+display refresh rate. Continue improving the Red Dragon's head, teeth and
+surface seams toward the requested photorealistic quality.
+
 ## CSB Skeleton animation review
 
 Verify the C12 motion API in the viewport through a natural turn,

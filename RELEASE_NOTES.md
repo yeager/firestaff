@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern adds joint-driven creature motion and tracks movement from live group positions.
+
 - Added editable joint pivots and skin weights for the Skeleton’s
   sword, shield and stride in all four CSB Modern poses. The motion
   API now applies these weights to the high-detail model.

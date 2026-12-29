@@ -30,6 +30,7 @@
 #include "csb_v22_shared_creature.h"
 #include "csb_v22_tripo_golem.h"
 #include "csb_v22_bob_creature.h"
+#include "csb_v22_creature_motion.h"
 #include "csb_v22_mummy_aspect_pc34.h"
 #include "csb_v22_scene_things_pc34.h"
 #include "csb_v22_scene_cell.h"
@@ -2569,7 +2570,7 @@ int main(int argc, char **argv)
     uint8_t initial_palette[16][3];
     uint8_t changed_palette[16][3];
     uint8_t mummy_rgba[CSB_V22_F31_MUMMY_FRONT_RGBA_BYTES];
-    uint8_t mummy_detail[CSB_V22_BOB_TEXTURE_BYTES];
+    uint8_t mummy_detail[CSB_V22_GL_MAX_ACTORS][CSB_V22_BOB_TEXTURE_BYTES];
     uint8_t active_rgba[CSB_V22_GL_MAX_ACTORS]
                        [CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
     float environment[CSB_V22_ENV_FLOATS];
@@ -5515,8 +5516,6 @@ int main(int argc, char **argv)
         if (!composed || SDL_GL_GetCurrentContext() != context)
             goto cleanup;
     }
-    if (!csb_v22_bob_mummy_detail(mummy_detail, sizeof(mummy_detail)))
-        goto cleanup;
     for (i = 0; i < (size_t)active_resolved.count; ++i) {
         const CSB_V22_SceneThing *group = &active_resolved.items[i];
         int member;
@@ -5554,6 +5553,15 @@ int main(int argc, char **argv)
                 !csb_v22_actor_packet_from_mummy(
                     mummy_mesh, actor_x, actor_z,
                     &group_packets[active_actor_count])) goto cleanup;
+            /* Independently apply the idle rig used by the viewport.
+             * The original group has not moved at this checkpoint. */
+            uint32_t motion_key = csb_v22_scene_creature_key(group->handle, member);
+            float motion_origin[3] = {actor_x, 0.0f, actor_z};
+            int motion_state = group->active_aspects[member] & 0x80u ? 2 : 0;
+            if (csb_v22_creature_motion(group_packets[active_actor_count].vertices,
+                    group_packets[active_actor_count].vertex_count, motion_origin,
+                    10, delta, motion_state, 0.0f,
+                    runtime->tick_count + (motion_key & 15u)) != 1) goto cleanup;
             group_draws[active_actor_count].packet =
                 &group_packets[active_actor_count];
             group_draws[active_actor_count].rgba = rgba;
@@ -5564,8 +5572,11 @@ int main(int argc, char **argv)
             /* Match prepare_scene_actors for these placed C10 bodies
              * before comparing the direct draw with the viewport. */
             group_draws[active_actor_count].body_shadow_subject = 1;
-            group_draws[active_actor_count].detail_rgba = mummy_detail;
-            group_draws[active_actor_count].detail_size = sizeof(mummy_detail);
+            if (!csb_v22_bob_mummy_surface_detail(rgba, (size_t)width * height * 4u,
+                    mummy_detail[active_actor_count],
+                    sizeof(mummy_detail[active_actor_count]))) goto cleanup;
+            group_draws[active_actor_count].detail_rgba = mummy_detail[active_actor_count];
+            group_draws[active_actor_count].detail_size = sizeof(mummy_detail[active_actor_count]);
             group_draws[active_actor_count].dof_subject = 1;
             group_draws[active_actor_count].actor_key =
                 (((uint32_t)group->handle & 0x3fffu) << 2) |
@@ -5667,6 +5678,25 @@ int main(int argc, char **argv)
         memcmp(first, second, pixels) != 0 ||
         !write_capture(getenv("FIRESTAFF_CSB_MUMMY_CAPTURE"), first))
         goto cleanup;
+    /* A fixed original-media group must deform as simulation time advances,
+     * and return exactly to the same image when the tick is restored. */
+    {
+        uint32_t tick = runtime->tick_count;
+        size_t animated = 0;
+        runtime->tick_count = tick + 8u;
+        int drawn = csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+            initial_palette, view_projection, first, pixels, WIDTH * 4,
+            &viewport_quads);
+        runtime->tick_count = tick;
+        if (!drawn) goto cleanup;
+        for (i = 0; i < pixels; i += 4)
+            animated += memcmp(first + i, second + i, 3u) != 0;
+        if (animated < 20u || !csb_v22_gl_viewport_draw(&viewport, profile,
+                runtime, initial_palette, view_projection, first, pixels,
+                WIDTH * 4, &viewport_quads) || memcmp(first, second, pixels))
+            goto cleanup;
+        printf("CSB original Mummy idle motion: changed=%zu restored=yes\n", animated);
+    }
     if (!csb_v22_gl_renderer_set_depth_of_field(&renderer, 0.0f) ||
         !csb_v22_gl_renderer_set_atmosphere(&renderer, 0.0f)) goto cleanup;
     if (getenv("FIRESTAFF_CSB_V22_MUMMY_BUNDLED_CAPTURE")) {
@@ -6407,6 +6437,24 @@ int main(int argc, char **argv)
                 for (i = 0; i < pixels; i += 4u)
                     pose_changes[pose] += memcmp(first + i, saved + i, 3u) != 0;
             if (pose == 0 || pose == 2 || pose == 5) memcpy(saved, first, pixels);
+        }
+        memcpy(saved, first, pixels);
+        /* Exercise the live C24 rig on the same F31 group and palette.
+         * The changed image must be reversible without rebuilding the scene. */
+        {
+            uint32_t tick = runtime->tick_count;
+            size_t moved = 0;
+            runtime->tick_count = tick + 4u;
+            int drawn = csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                dragon_palette, view_projection, first, pixels, WIDTH*4, &viewport_quads);
+            runtime->tick_count = tick;
+            if (!drawn) goto cleanup;
+            for (i = 0; i < pixels; i += 4u)
+                moved += memcmp(first + i, saved + i, 3u) != 0;
+            if (moved < 20u || !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    dragon_palette, view_projection, first, pixels, WIDTH*4,
+                    &viewport_quads) || memcmp(first, saved, pixels)) goto cleanup;
+            printf("CSB original Red Dragon rig motion: changed=%zu restored=yes\n", moved);
         }
         /* Revisit both exact palettes in the same viewport. The restored
          * attack must match even when its material is reused from cache. */

@@ -10057,7 +10057,6 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             src/csb_gpu/csb_v22_gl_waterskin.c
             src/csb/csb_v22_wall_ubo.c
             src/csb/csb_v22_wall_contact.c
-            src/csb/csb_v22_creature_motion.c
             src/csb/csb_v22_wide_door_decor.c
             src/csb_gpu/csb_v22_gl_renderer.c
             src/csb_gpu/csb_v22_gl_viewport.c
@@ -84414,9 +84413,30 @@ if(BUILD_TESTING AND Python3_Interpreter_FOUND)
     set_tests_properties(csb_fmtowns_save_disk PROPERTIES LABELS "csb;fmtowns;capture")
 endif()
 
-if(BUILD_TESTING)
-    add_executable(test_csb_v22_creature_motion tests/test_csb_v22_creature_motion.c src/csb/csb_v22_creature_motion.c)
+if(BUILD_TESTING AND CSB_V2_SOURCES)
+    add_executable(test_csb_v22_creature_motion tests/test_csb_v22_creature_motion.c)
     target_include_directories(test_csb_v22_creature_motion PRIVATE include)
-    target_link_libraries(test_csb_v22_creature_motion PRIVATE m)
+    if(NOT MSVC)
+        target_compile_options(test_csb_v22_creature_motion PRIVATE -UNDEBUG)
+    endif()
+    target_link_libraries(test_csb_v22_creature_motion PRIVATE firestaff_csb_v2 m)
     add_test(NAME csb_v22_creature_motion COMMAND test_csb_v22_creature_motion)
+endif()
+
+if(BUILD_TESTING)
+    add_executable(test_csb_v22_creature_locomotion tests/test_csb_v22_creature_locomotion.c src/csb/csb_v22_creature_locomotion.c)
+    target_include_directories(test_csb_v22_creature_locomotion PRIVATE include)
+    if(NOT MSVC)
+        target_compile_options(test_csb_v22_creature_locomotion PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME csb_v22_creature_locomotion COMMAND test_csb_v22_creature_locomotion)
+endif()
+
+if(BUILD_TESTING AND CSB_V2_SOURCES)
+    add_executable(test_csb_v22_humanoid_skin tests/test_csb_v22_humanoid_skin.c)
+    target_link_libraries(test_csb_v22_humanoid_skin PRIVATE firestaff_csb_v2)
+    if(NOT MSVC)
+        target_compile_options(test_csb_v22_humanoid_skin PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME csb_v22_humanoid_skin COMMAND test_csb_v22_humanoid_skin)
 endif()

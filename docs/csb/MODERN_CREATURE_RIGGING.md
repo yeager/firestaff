@@ -1,0 +1,113 @@
+# CSB Modern creature motion
+
+Modern uses the original F31 creature aspects to choose a facing, mirror and
+attack pose. ReDMCSB `DUNVIEW.C` F0115:5319–5334 gives side and rear
+precedence over the frontal attack. `GROUP.C` F0179:187–308 updates
+bitmap aspects and offsets independently of movement. The 3D joints and
+motion curves are Modern authoring choices. The source bitmaps do not
+contain a skeleton, skin weights or a continuous animation track.
+
+## Runtime
+
+The viewport places a bind packet before applying motion. Its vertex layout
+is position XYZ, UV, then normal XYZ. Cached bind packets remain unchanged.
+The simulation tick drives idle and attack motion. The locomotion tracker
+observes changes in the group's map position or occupied cell, independent
+of the camera. It decays the gait after six ticks and ignores changes within
+the same tick. The first observation cannot establish movement. A group
+unseen for more than 16 ticks starts a new observation.
+
+The motion API lives in `include/csb_v22_creature_motion.h`. It accepts an
+actor's ground anchor, source direction, state, gait strength and tick.
+Weighted joint transforms preserve UVs and transform normals. Source pose
+changes can change topology. The renderer must discard incompatible
+history when the bind identity changes. The implementation uses bounded
+CPU skinning of expanded triangles and keeps per-actor storage for large
+packets. The viewport supplies a bind identity and a stable group-member key
+to the renderer. The temporal pass stores previous world positions for each
+expanded corner. A changed bind identity or vertex count invalidates history.
+The motion-blur pass uses the resulting per-corner velocity. Indexed drawing
+is disabled for deformed packets so corner correspondence stays intact.
+
+## Authoring
+
+- Red Dragon C24 uses the Bob rig in `tools/csb_models/dragon_rig.pipe` and
+  `export_dragon_rig.py`. The four source poses have distinct pivots.
+  The neck, jaw, limbs and tail use weighted transforms.
+- Skeleton C12 uses `skeleton_rig.pipe` and `export_skeleton_rig.py`.
+  The weapon and shield follow the hands. Packed and centred poses have
+  separate placement constraints.
+- Mummy C10 and Animated Armour C18 have editable rig definitions and
+  generated tables described in `tools/csb_models/README-humanoid-rig.md`.
+  The rig tables reference the existing Bob mesh order. The runtime
+  validates the packet against the bind pose before applying the weights.
+  Unrecognized packets use the procedural fallback.
+- Other creatures use a procedural joint hierarchy and spatial weights
+  fitted to their broad anatomy. These weights are approximations and
+  require individual visual review. Rooted and rocky creatures keep their
+  ground contacts while upper parts move.
+
+## Creature coverage
+
+The rig family describes the current motion implementation. A procedural
+family uses spatial weights and a shared hierarchy. An authored rig uses
+pose-specific pivots and weights tied to the model's vertex order.
+
+| Creature | Rig family |
+| --- | --- |
+| C00 Scorpion | Procedural four-legged |
+| C01 Slime Devil | Procedural soft body |
+| C02 Giggler | Procedural upright |
+| C03 Flying Eye | Procedural airborne |
+| C04 Hellhound | Procedural four-legged |
+| C05 Ruster | Procedural four-legged |
+| C06 Screamer | Procedural rooted |
+| C07 Rockpile | Procedural rocky |
+| C08 Rive | Procedural airborne |
+| C09 Stone Golem | Procedural upright |
+| C10 Mummy | Authored humanoid |
+| C11 Black Flame | Procedural soft body |
+| C12 Skeleton | Authored skeleton |
+| C13 Couatl | Procedural serpent |
+| C14 Vexirk | Procedural upright |
+| C15 Magenta Worm | Procedural serpent |
+| C16 Trolin | Procedural upright |
+| C17 Giant Wasp | Procedural airborne |
+| C18 Animated Armour | Authored humanoid |
+| C19 Zytaz | Procedural airborne |
+| C20 Water Elemental | Procedural soft body |
+| C21 Oitu | Procedural four-legged |
+| C22 Demon | Procedural upright |
+| C23 Lord Chaos | Procedural upright |
+| C24 Red Dragon | Authored dragon |
+| C25 Lord Order | Procedural upright |
+| C26 Grey Lord | Procedural upright |
+
+This inventory describes animation support. It does not certify the
+photorealistic quality of the underlying geometry. See
+[the source inventory](MODERN_CREATURE_REFERENCES.md) for available F31
+views and geometry provenance.
+
+## Verification and limits
+
+The focused motion tests cover valid directions, states, deterministic
+output, UV preservation, normal lengths and bind behaviour. The locomotion
+test covers map and cell changes, repeated ticks, expiry and tick wrap.
+The F31E/J OpenGL original-media probes exercise the actual viewport with
+controlled source groups, including changed and restored frames for the
+Mummy and Red Dragon. The humanoid test compares the public dispatcher
+against the authored rig for 144 real Bob packet and state combinations.
+The wide GL test checks motion with a stationary first corner and verifies
+that changing the topology identity resets history. They also check source pose selection and palette
+restoration. These controlled substitutions do not establish natural
+encounter timing, foot planting during real movement or visual parity for
+all creatures.
+
+A private local CPU probe at GCC `-O2` measured approximately 0.09–0.71 ms
+per procedural or dragon packet on the development host, using 30 copies
+of actual shared meshes. The measurement excludes rendering, texture uploads
+and frame pacing. It is not a hardware performance guarantee.
+
+Motion is a Modern interpretation. Animation currently samples simulation
+ticks. Review the joints, contact, attack transitions and texture seams in
+natural play. Original mode continues to use the original graphics.

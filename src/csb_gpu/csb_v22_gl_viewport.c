@@ -28,6 +28,8 @@
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_mummy_mesh.h"
 #include "csb_v22_bob_creature.h"
+#include "csb_v22_creature_motion.h"
+#include "csb_v22_creature_locomotion.h"
 #include "csb_v22_tripo_skeleton.h"
 #include "csb_v22_tripo_golem.h"
 #include "csb_v22_shared_creature.h"
@@ -389,6 +391,9 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t potion_texture_id[4];
     uint8_t potion_color[4][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t potion_detail[4][CSB_V22_CHEST_TEXTURE_BYTES];
+    CSB_V22_LocomotionTracker locomotion;
+    float *motion_world[CSB_V22_GL_MAX_ACTORS];
+    size_t motion_capacity[CSB_V22_GL_MAX_ACTORS];
     float *tripo_world[CSB_V22_GL_MAX_ACTORS];
     int tripo_world_pose[CSB_V22_GL_MAX_ACTORS];
     float tripo_world_x[CSB_V22_GL_MAX_ACTORS], tripo_world_z[CSB_V22_GL_MAX_ACTORS];
@@ -501,8 +506,10 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->waterskin_template[0]);
     free(state->waterskin_template[1]);
     free(state->amulet_template);
-    for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot)
+    for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot) {
         free(state->tripo_world[slot]);
+        free(state->motion_world[slot]);
+    }
     if (state->creature_aspects)
         for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
             free(state->creature_aspects[slot]);
@@ -2331,6 +2338,90 @@ static int viewport_creature_position(
         return 1;
     }
     return csb_v22_scene_creature_position_pc34(group, direction, member, x, z);
+}
+
+/* Identify the bind topology independently of placement and animation.
+ * Authored extended packets already carry a stable shape identity. */
+static uint64_t viewport_bind_shape_id(const CSB_V22_ActorPacket *packet,
+                                       float x, float z)
+{
+    uint64_t hash = UINT64_C(14695981039346656037);
+    const uint64_t prime = UINT64_C(1099511628211);
+    hash = (hash ^ (uint32_t)packet->vertex_count) * prime;
+    if (packet->extended_shape_id) {
+        hash = (hash ^ UINT32_C(0x80000000)) * prime;
+        hash = (hash ^ packet->extended_shape_id) * prime;
+    } else {
+        const float *vertices = csb_v22_actor_packet_vertices(packet);
+        for (int i = 0; i < packet->vertex_count; ++i) {
+            const float *v = vertices + i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+            int32_t p[3] = { (int32_t)lroundf((v[0]-x)*4096.0f),
+                             (int32_t)lroundf(v[1]*4096.0f),
+                             (int32_t)lroundf((v[2]-z)*4096.0f) };
+            for (int c = 0; c < 3; ++c) hash = (hash ^ (uint32_t)p[c]) * prime;
+            for (int c = 3; c < 8; ++c) {
+                uint32_t bits;
+                memcpy(&bits, &v[c], sizeof(bits));
+                hash = (hash ^ bits) * prime;
+            }
+        }
+    }
+    return hash ? hash : 1;
+}
+
+/* Animate a private packet after placement. Cached bind geometry must remain
+ * immutable, particularly the high-detail shared and Tripo templates. */
+static int viewport_animate_creature(CSB_V22_GLViewportState *state, int slot,
+    CSB_V22_GLActorDraw *draw, const CSB_V22_SceneThing *group, int member,
+    const CSB_V1_RuntimeProfile *runtime, float x, float z)
+{
+    CSB_V22_ActorPacket *packet = &state->actor_packets[slot];
+    uint32_t key = csb_v22_scene_creature_key(group->handle, member);
+    int cell = group->active_cells == 0xffu ? 4 :
+        (group->active_cells >> (member * 2)) & 3;
+    int direction = (group->active_directions >> (member * 2)) & 3;
+    int delta = (runtime->party_dir - direction + 4) & 3;
+    /* F0115 selects side and rear before the frontal attack aspect.
+     * These types have no directional source image, so their rig basis
+     * must remain stable when only the group's facing changes. */
+    int type = group->creature_type;
+    int attack = delta == 2 && type != 2 && type != 26 &&
+                 !!(group->active_aspects[member] & 0x80u);
+    int rig_delta = (type == 1 || type == 3 || type == 6 || type == 7 || type == 8 ||
+                     type == 11 || type == 20 || type == 26) ? 2 : delta;
+    float locomotion = csb_v22_creature_locomotion(&state->locomotion, key,
+        runtime->current_level, group->creature_type, group->map_x, group->map_y,
+        cell, runtime->tick_count);
+    int motion_state = attack ? 2 : locomotion > 0 ? 1 : 0;
+    float origin[3] = {x, (group->creature_type == 3 || group->creature_type == 17)
+                         ? 0.26f : 0.0f, z};
+    if (!csb_v22_creature_motion_supported(group->creature_type)) return 1;
+    draw->deformation_id = viewport_bind_shape_id(packet, x, z);
+    const float *input = csb_v22_actor_packet_vertices(packet);
+    size_t floats = (size_t)packet->vertex_count * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+    float *output = packet->vertices;
+    if (packet->vertex_count > CSB_V22_ACTOR_PACKET_MAX_VERTICES) {
+        if (state->motion_capacity[slot] < floats) {
+            float *p = realloc(state->motion_world[slot], floats * sizeof(float));
+            if (!p) return 0;
+            state->motion_world[slot] = p;
+            state->motion_capacity[slot] = floats;
+        }
+        output = state->motion_world[slot];
+    }
+    int result = csb_v22_creature_motion_copy(output, input, packet->vertex_count,
+        origin, group->creature_type, rig_delta, motion_state, locomotion,
+        runtime->tick_count + (key & 15u));
+    if (result != 1) return 0;
+    if (packet->vertex_count > CSB_V22_ACTOR_PACKET_MAX_VERTICES)
+        packet->extended_vertices = output;
+    packet->extended_shape_id = 0;
+    /* Indexed representatives describe the bind pose and cannot be reused
+     * after deformation. The renderer accepts expanded triangles. */
+    draw->indices = NULL;
+    draw->representatives = NULL;
+    draw->indexed_vertex_count = 0;
+    return 1;
 }
 
 static int prepare_scene_actors(
@@ -4275,6 +4366,8 @@ static int prepare_scene_actors(
                     csb_v22_scene_creature_key(group->handle, member);
                 draws[count].dof_subject = 1;
                 draws[count].body_shadow_subject = 1;
+                if (!viewport_animate_creature(state, count, &draws[count], group,
+                        member, runtime, actor_x, actor_z)) return -1;
                 /* Flying Eye G594/595 uses atlas cell 7 for the iris,
                  * as defined in export_flying_eye.py. */
                 if (group->creature_type == 3) draws[count].dof_eye_slot = 8;
@@ -4419,6 +4512,8 @@ static int prepare_scene_actors(
                     csb_v22_scene_creature_key(group->handle, member);
                 draws[count].dof_subject = 1;
                 draws[count].body_shadow_subject = 1;
+                if (!viewport_animate_creature(state, count, &draws[count], group,
+                        member, runtime, actor_x, actor_z)) return -1;
                 ++count;
                 continue;
             }
@@ -4541,6 +4636,8 @@ static int prepare_scene_actors(
                     csb_v22_scene_creature_key(group->handle, member);
                 draws[count].dof_subject = 1;
                 draws[count].body_shadow_subject = 1;
+                if (!viewport_animate_creature(state, count, &draws[count], group,
+                        member, runtime, actor_x, actor_z)) return -1;
                 ++count;
                 continue;
             }
@@ -4867,6 +4964,8 @@ static int prepare_scene_actors(
                 csb_v22_scene_creature_key(group->handle, member);
             draws[count].dof_subject = 1;
                 draws[count].body_shadow_subject = 1;
+                if (!viewport_animate_creature(state, count, &draws[count], group,
+                        member, runtime, actor_x, actor_z)) return -1;
             ++count;
         }
     }
