@@ -11423,3 +11423,6 @@ through $D1F6. Interactive native movement remains under verification.
 - CSB Modern revises the Horn of Fear opening and ribs at both detail levels.
 - CSB Modern can request native HDR10 ST2084 output with
   `FIRESTAFF_CSB_HDR10=pq` on supported SDL 3.4 backends.
+
+- CSB Modern keeps the floor intact when viewing an occupied stair
+  from the side, matching the original D0C drawing path.

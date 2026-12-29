@@ -23423,3 +23423,16 @@ unchanged with the narrower fade. Original F31E/J mini and horizontal
 source GL tests and the normal-filter GL test pass on AMD and software.
 Natural movement, full shadow contrast and sustained GPU cost remain
 unverified.
+
+## CSB Modern occupied side stair
+
+DUNVIEW.C F0127 draws no side-stair bitmap in D0C. F0098 supplies the
+floor and ceiling. A controlled F31E Tsugaru view at map 0 (12,2,E)
+shows the uninterrupted floor below the wall. Modern now retains the
+floor and ceiling in this occupied side view for either stair direction.
+
+The mesh test checks all party directions and both stair directions.
+The original F31E/J GL test checks the source square and the rendered
+floor and wall crops. The F31E screenshot crop means are 188.5 and 183.8.
+AMD Modern measured 193.8 and 202.1. The source and Modern materials
+remain approximate. Natural sideways stair entry and exit are unverified.

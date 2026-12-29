@@ -277,8 +277,7 @@ int main(void)
             }
         }
     }
-    /* Front-facing stairs in the occupied cell expose a landing or the
-     * near rails. Side stairs retain their four full steps. */
+    /* D0C exposes the landing, near rails or the unchanged side floor. */
     snapshot.cells[0].square_type = 3;
     for (int dir = 0; dir < 4; ++dir) {
         snapshot.party_direction = dir;
@@ -298,8 +297,8 @@ int main(void)
                 risers += quad->surface == CSB_V22_MESH_STAIR_RISER;
                 rails += quad->surface == CSB_V22_MESH_STAIR_TIMBER;
             }
-            assert(floors == (landing || down) && ceilings == 1);
-            assert(steps == (landing ? 6 : down ? 0 : 4) && risers == steps);
+            assert(floors == 1 && ceilings == 1);
+            assert(steps == (landing ? 6 : 0) && risers == steps);
             assert(rails == (down ? 24 : 0));
         }
     }

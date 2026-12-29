@@ -879,7 +879,18 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
                 (party_direction & 1);
             float previous = 0.0f;
             float sign = (cell->raw_square & 4) ? 1.0f : -1.0f;
-            if (!side && sign > 0 && cell->local.depth == 0 &&
+            if (side && cell->local.depth == 0 &&
+                cell->local.lateral == 0) {
+                /* DUNVIEW.C F0127 has no side-stair bitmap case in D0C.
+                 * The occupied square retains the floor drawn by F0098. */
+                const float floor[4][3] = {
+                    {left,0,near_z},{right,0,near_z},
+                    {right,0,far_z},{left,0,far_z}
+                };
+                const float up[3] = {0,1,0};
+                add_quad(next, square, CSB_V22_MESH_FLOOR, up, floor);
+                map_last_floor_piece(next, left, near_z);
+            } else if (!side && sign > 0 && cell->local.depth == 0 &&
                 cell->local.lateral == 0) {
                 add_up_landing(next, square);
             } else if (!side && sign < 0 && cell->local.depth == 0 &&

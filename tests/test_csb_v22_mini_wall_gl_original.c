@@ -227,6 +227,12 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
             goto done;
         }
         csb_v1_fmtowns_f0093_viewport_palette(palette, 0, 10, 11);
+    } else if (scene == 11) {
+        /* F0127 has no side-stair painting in D0C. The original
+         * map-0 square is a down stair viewed across its orientation. */
+        if (csb_v1_dungeon_f0151_get_square_pc34(&dungeon, 0, 12, 2) != 0x68)
+            goto done;
+        csb_v1_fmtowns_f0093_viewport_palette(palette, 0, 10, 11);
     } else if (scene == 10) {
         CSB_V1_FmtownsItemDecodeReceipt stairs;
         if (csb_v1_dungeon_f0151_get_square_pc34(&dungeon, 0, 12, 2) != 0x68 ||
@@ -251,8 +257,8 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
     /* Face the placed scene from one square away without changing it. */
     r->current_level = (scene == 6 || scene == 8 || scene == 9) ? 1 : scene >= 3 ? 0 : scene == 2 ? 5 : scene ? 9 : 2;
     r->party_x = r->party_state.PartyMapX = scene == 5 ? 18 : scene == 7 ? 9 : scene >= 3 ? 12 : scene == 2 ? 10 : scene && ja ? 3 : 6;
-    r->party_y = r->party_state.PartyMapY = scene == 10 ? 2 : scene == 6 ? 28 : scene == 8 ? 27 : scene == 9 ? 26 : scene == 5 ? 12 : scene == 7 ? 5 : scene == 4 ? 0 : scene == 3 ? 1 : scene == 2 ? 15 : scene ? (ja ? 18 : 19) : 16;
-    r->party_dir = r->party_state.PartyDirection = scene == 5 ? 1 : scene == 7 ? 0 : scene >= 2 ? 2 : scene ? (ja ? 1 : 0) : 3;
+    r->party_y = r->party_state.PartyMapY = (scene == 10 || scene == 11) ? 2 : scene == 6 ? 28 : scene == 8 ? 27 : scene == 9 ? 26 : scene == 5 ? 12 : scene == 7 ? 5 : scene == 4 ? 0 : scene == 3 ? 1 : scene == 2 ? 15 : scene ? (ja ? 18 : 19) : 16;
+    r->party_dir = r->party_state.PartyDirection = (scene == 5 || scene == 11) ? 1 : scene == 7 ? 0 : scene >= 2 ? 2 : scene ? (ja ? 1 : 0) : 3;
     if (csb_v1_runtime_f0195_group_add_all_active_groups(r) <= 0 ||
         !csb_v22_source_projection(W, H, projection) ||
         !csb_v22_gl_viewport_open(&viewport, W, H, p, palette) ||
@@ -274,6 +280,18 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
         float wall = source_crop_mean(frames[ja], 105, 65, 120, 90);
         printf("F31%c D2 side wall mean=%.2f\n", ja ? 'J' : 'E', wall);
         ok = wall > 115 && wall < 150;
+        goto done;
+    }
+    if (scene == 11) {
+        /* Tsugaru F31E at (12,2,E) has continuous floor in this crop.
+         * Check the near floor separately from the wall above it. */
+        float floor = source_crop_mean(frames[ja], 80, 250, 330, 268);
+        float wall = source_crop_mean(frames[ja], 80, 144, 330, 214);
+        printf("F31%c D0C side stair floor=%.2f wall=%.2f\n",
+               ja ? 'J' : 'E', floor, wall);
+        /* Source E crop means are 188.5 and 183.8 respectively.
+         * Geometry and lighting differ, so allow a bounded deviation. */
+        ok = floor > 158 && floor < 219 && wall > 149 && wall < 219;
         goto done;
     }
     if (scene == 10) {
@@ -443,6 +461,7 @@ int main(int argc, char **argv)
              !draw(image, &cd, 0, 8, 0) || !draw(image, &cd, 1, 8, 0) ||
              !draw(image, &cd, 0, 9, 0) || !draw(image, &cd, 1, 9, 0) ||
              !draw(image, &cd, 0, 10, 0) || !draw(image, &cd, 1, 10, 0) ||
+             !draw(image, &cd, 0, 11, 0) || !draw(image, &cd, 1, 11, 0) ||
              !draw(image, &cd, 0, 2, 5) || !draw(image, &cd, 1, 2, 5);
     if (result) fprintf(stderr, "F31 MINI wall, creature or stair check failed\n");
 done:
