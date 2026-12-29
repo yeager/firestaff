@@ -876,6 +876,12 @@ static int add_material(const DM2_V1_AssetLoader *loader,
                        ? 0 : (int)command->draw_distance - 1))) {
         return 0;
     }
+    if (kind == DM2_V1_GDAT_DOOR_BUTTON) {
+        uint8_t stretch, light;
+        if (!resolve_draw_door_distance(door->view_square,
+                                        &command->draw_distance, &stretch, &light))
+            return 0;
+    }
     raw = dm2_v1_asset_load_sized(loader, category, index, field, &raw_size);
     command->pixels = dm2_v1_asset_load_image_field(loader, category, index,
                                                       field, &width, &height, &format);
@@ -926,7 +932,7 @@ static int add_material(const DM2_V1_AssetLoader *loader,
     command->door_open_pct = door->door_open_pct;
     command->movement_active = movement_active ? 1u : 0u;
     command->direct_temp_palette =
-        (kind == DM2_V1_GDAT_DOOR_PANEL ||
+        (kind == DM2_V1_GDAT_DOOR_PANEL || kind == DM2_V1_GDAT_DOOR_BUTTON ||
          kind == DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT ||
          kind == DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT) &&
         (format == DM2_IMG_FMT_IMG9 || format == DM2_IMG_FMT_U8);

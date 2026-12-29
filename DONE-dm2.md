@@ -5518,3 +5518,9 @@ Bound native C4 upper door frames now use DRAW_DUNGEON_GRAPHIC's direct
 light mapping without a GRAPHICSSET conversion. The source-table test
 covers the direct frame route separately from temporary panel and jamb
 routes. The expanded door selection passed 21/21.
+
+Default door buttons now bind the source view distance for
+DRAW_DEFAULT_DOOR_BUTTON's QUERY_TEMP_PICST palette conversion and light.
+The renderer consumes full C8 mappings for default buttons and retains
+the custom wall-button route. Source-table checks cover C4 and C8
+distance/light combinations. The expanded door selection passed 21/21.

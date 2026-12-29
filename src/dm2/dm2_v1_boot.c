@@ -8621,7 +8621,8 @@ int dm2_v1_boot_gdat_door_overlay_apply_light_palette(
             darkness = c_light_parameter;
             if (command->direct_temp_palette) {
                 DM2_V1_BootGraphicsDat *gfx = (DM2_V1_BootGraphicsDat *)profile->graphics_dat;
-                if (command->kind == DM2_V1_GDAT_DOOR_PANEL) {
+                if (command->kind == DM2_V1_GDAT_DOOR_PANEL ||
+                    command->kind == DM2_V1_GDAT_DOOR_BUTTON) {
                     distance = command->draw_distance;
                     if (!dm2_v1_gdat_door_light_palette_darkness(
                             c_light_parameter, distance, &darkness))
@@ -8664,7 +8665,8 @@ int dm2_v1_boot_gdat_door_overlay_apply_light_palette(
         }
         int top_frame = command->kind == DM2_V1_GDAT_DOOR_FRAME &&
             command->rect_table_hash && command->rect_row_hash;
-        if (command->kind != DM2_V1_GDAT_DOOR_PANEL && !top_frame &&
+        if (command->kind != DM2_V1_GDAT_DOOR_PANEL &&
+            command->kind != DM2_V1_GDAT_DOOR_BUTTON && !top_frame &&
             command->kind != DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT &&
             command->kind != DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT) {
             continue;
@@ -8674,7 +8676,8 @@ int dm2_v1_boot_gdat_door_overlay_apply_light_palette(
          * GRAPHICSSET conversion. Transparency is tested during the blit. */
         DM2_V1_BootGraphicsDat *gfx = (DM2_V1_BootGraphicsDat *)profile->graphics_dat;
         size_t conversion_size = 0u;
-        uint8_t distance = command->kind == DM2_V1_GDAT_DOOR_PANEL
+        uint8_t distance = (command->kind == DM2_V1_GDAT_DOOR_PANEL ||
+                            command->kind == DM2_V1_GDAT_DOOR_BUTTON)
             ? command->draw_distance : 0u;
         const uint8_t *conversion = top_frame ? NULL : dm2_v1_asset_load_typed_sized(&gfx->loader,
             DM2_GDAT_CATEGORY_GRAPHICSSET, command->graphicsset_index,
