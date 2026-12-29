@@ -23967,6 +23967,13 @@ first frame. Both editions passed on software GL and AMD. Natural torch
 transitions and sustained frame pacing during repeated palette changes
 remain unmeasured.
 
+The live M11 wide presenter also passes an F31E/J palette round trip
+using original media and a controlled corridor. The test checks the
+source HUD pixels while the world dims and brightens. It accounts for
+the different English and Japanese HUD layouts. This exercises the
+presenter path and source palette rows. Natural lighting transitions
+remain open.
+
 ## CSB Modern closed D1C grille
 
 The original F31 full-dungeon view at level 0 (19,1,S) shows G441 on

@@ -28,14 +28,17 @@ static int check_capture(int width, int height, int viewport_y,
     for (int y=0;y<height;++y) for (int x=0;x<width;++x) {
         int sx,sy;
         const uint8_t *p=pixels+((size_t)y*width+x)*4u;
-        if (x>=width-right) {
+        if (x>=width-right && (viewport_y==31 || y<bottom)) {
             sx=224+(int)((int64_t)(x-(width-right))*96/right);
-            sy=(int)((int64_t)y*200/height);
+            sy=(int)((int64_t)y*(viewport_y==33 ? viewport_y+136 : 200) /
+                     (viewport_y==33 ? bottom : height));
         } else if (x<left && y<top) {
             sx=(int)((int64_t)x*224/left);
             sy=(int)((int64_t)y*viewport_y/top);
-        } else if (x<left && y>=bottom) {
-            sx=(int)((int64_t)x*224/left);
+        } else if (y>=bottom && x<(viewport_y==33 ? left+right : left)) {
+            int sw=viewport_y==33 ? 320 : 224;
+            int dw=viewport_y==33 ? left+right : left;
+            sx=(int)((int64_t)x*sw/dw);
             sy=viewport_y+136+(int)((int64_t)(y-bottom)*(200-viewport_y-136)/(height-bottom));
         } else {
             if (x>=left && x<width-right && y>=top && y<bottom &&
@@ -49,11 +52,34 @@ static int check_capture(int width, int height, int viewport_y,
         unsigned index=page[sy*320+sx];
         for (int c=0;c<3;++c) {
             uint8_t v=palette[index][c];
-            if (p[c]!=(uint8_t)((v<<2)|(v>>4))) return 0;
+            if (p[c]!=(uint8_t)((v<<2)|(v>>4))) {
+                fprintf(stderr,"HUD mismatch at %d,%d channel %d: %u != %u\n",
+                        x,y,c,p[c],(unsigned)((v<<2)|(v>>4)));
+                return 0;
+            }
         }
         if (p[3]!=255) return 0;
     }
+    if (samples<=10 || varied<=5)
+        fprintf(stderr,"World samples %d, varied %d\n",samples,varied);
     return samples>10 && varied>5 && M11_Render_GetPresentedRGBA(NULL,NULL)==pixels;
+}
+
+/* Sample only the world between the source HUD strips. */
+static double world_brightness(int width, int height, int viewport_y)
+{
+    int w=0,h=0,n=0;
+    uint64_t sum=0;
+    const uint8_t *pixels=M11_Render_GetPresentedRGBA(&w,&h);
+    if (!pixels || w!=width || h!=height) return -1.0;
+    int left=(224*height+100)/200, right=(96*height+100)/200;
+    int top=(viewport_y*height+100)/200, bottom=((viewport_y+136)*height+100)/200;
+    for (int y=top;y<bottom;y+=4) for (int x=left;x<width-right;x+=4) {
+        const uint8_t *p=pixels+((size_t)y*width+x)*4u;
+        sum+=(unsigned)p[0]+p[1]+p[2];
+        ++n;
+    }
+    return n ? (double)sum/n : -1.0;
 }
 
 int main(int argc, char **argv)
@@ -137,6 +163,26 @@ int main(int argc, char **argv)
     CHECK(M11_Render_GetPresentedRGBA(&w,&h) && w==1280 && h==360);
     CHECK(check_capture(1280,360,variant==CSB_V1_VARIANT_FMTOWNS_JA ? 31 : 33,
                         page,(const uint8_t (*)[3])palette));
+    {
+        uint8_t dim[256][3];
+        int viewport_y=variant==CSB_V1_VARIANT_FMTOWNS_JA ? 31 : 33;
+        double before=world_brightness(1280,360,viewport_y);
+        CHECK(before>0 && csb_v22_fmtowns_base_palette_rgb6(
+            launch.profile->fmtowns_executable_bytes,
+            launch.profile->fmtowns_executable_size,1,dim));
+        memcpy(view->csbFmtownsDungeonRegistersRgb6,dim,16u*3u);
+        launch.profile->runtime.dungeon_view_palette_index=1;
+        CHECK(M11_CsbV22Present_Draw(view,page));
+        CHECK(M11_CsbV22Wide_MapPointer(640,180,&x,&y)==1);
+        CHECK(check_capture(1280,360,viewport_y,page,(const uint8_t (*)[3])palette));
+        double dimmed=world_brightness(1280,360,viewport_y);
+        CHECK(dimmed>0 && dimmed<before*0.98);
+        memcpy(view->csbFmtownsDungeonRegistersRgb6,palette,16u*3u);
+        launch.profile->runtime.dungeon_view_palette_index=0;
+        CHECK(M11_CsbV22Present_Draw(view,page));
+        CHECK(M11_CsbV22Wide_MapPointer(640,180,&x,&y)==1);
+        CHECK(world_brightness(1280,360,viewport_y)>dimmed*1.03);
+    }
     /* A changed source HUD must invalidate the cached texture and capture. */
     for (size_t i=0;i<sizeof(page);++i) page[i]^=7;
     CHECK(M11_CsbV22Present_Draw(view,page));
