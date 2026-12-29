@@ -1,3 +1,12 @@
+## Editable Modern creature rigs
+
+All 27 default creature meshes have [editable GLB rigs](assets-v2/creatures/modern3d/generated-rigs/README.md)
+with Idle, Walk and Attack clips. The [native rig adapter](docs/dm1/modern-creature-rigs.md)
+shares their bindings and preserves source motion with corrective deformation.
+The 27 exports passed glTF validation and all 81 sampled Blender clips
+passed coordinate checks. Some clips depend substantially on corrective
+shapes. Photorealism and all directional forms remain unverified.
+
 ## Native creature palette ownership
 
 PC34 D2/D3 creature draws now use the map's ordered F0093 replacements.

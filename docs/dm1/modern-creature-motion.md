@@ -75,10 +75,10 @@ two gait extremes and a strike. It exports vertex offsets. Rotating a
 joint while authoring those endpoints does not export a live bone.
 The [runtime builder](../../src/engine/dm1_modern_creature_mesh.c)
 blends offsets and rebuilds normals. Nine imported meshes use a fitted
-shear and additional per-vertex motion. The Dragon also carries two parented runtime joints with one rigid binding
-per attached part. Skeleton, Trolin, Animated Armour and Rockpile use
-weighted runtime controls described in [runtime skinning](../dm1-modern-skinning.md).
-These are partial bindings. The other models still use baked or procedural motion.
+shear and additional per-vertex motion. The initial Dragon and humanoid
+adapters used partial runtime controls. All 27 default meshes now also
+have shared editable joint bindings and corrective pose controls described
+in [the rig guide](modern-creature-rigs.md).
 
 The [game loop](../../src/engine/main_loop_m11.c) advances phase by
 0.22 radians per game tick with member offsets. The [mesh cache](../../include/dm1_modern_creature_transform.h)

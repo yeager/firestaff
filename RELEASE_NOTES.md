@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- DM1 Modern includes editable skeletal rigs and Idle, Walk and Attack clips for all 27 creatures.
+
 - Modern DM1 Vexirk robe and sash colors follow the active PC34 light palette in verified front and attack views.
 
 - DM1 PC34 creature colors now follow the map's ordered palette replacements at D2 and D3.

@@ -26,12 +26,10 @@ condyles and heels that cross that line. The Rockpile idle is an artistic
 addition because the native front and attack graphics do not supply a
 walking cycle.
 
-These are runtime control bindings. Bob-authored pose displacements and
-source-specific procedural adjustments still drive other models and poses.
-The project does not yet provide editable skeletal hierarchies, persistent
-painted weights or animation clips for every model. Future adapters should
-bind actual model regions and pivots, retain source-specific pose ownership,
-and validate CPU and GL output before enabling them.
+These original adapters remain part of the source pose builder. All 27
+default meshes now also have editable skeletal hierarchies, persistent
+weights and sampled clips in [the rig guide](dm1/modern-creature-rigs.md).
+The native adapter uses corrective motion to retain the source deformation.
 
 Run `ctest -R '^dm1_modern_skinning$' --output-on-failure` in a configured
 build. The focused test covers pivot rotation, blending, invalid inputs,
