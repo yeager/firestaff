@@ -1,3 +1,16 @@
+## CSB Modern humanoid packet skinning
+
+The Mummy and Animated Armour skin matcher now follows the actor
+packet's position-based triangle omission after applying the Bob winding.
+Distinct Bob indices can occupy the same position. Both matching and
+deformation use the same emitted corner order.
+
+The focused test failed on the previous matcher. It now passes 144
+Mummy/Armour packet and motion-state cases, including mirrored and
+quarter-fitted views. The C09 skin test also passes 24 pose/state cases.
+These checks use authored Bob geometry and test packet correspondence,
+motion and normals. They do not establish live encounter animation parity.
+
 ## CSB Modern G624 Couatl profile bounds
 
 F31E/J G624 spans the square and leaves five rows of painted shadow.

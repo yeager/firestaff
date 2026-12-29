@@ -58,21 +58,34 @@ static void csb_rig_view_fit(const CSB_RigPose *rig, CSB_RigView *v)
     v->sz=fminf(1.0f,0.48f/(hi[1]-lo[1]));
 }
 
+/* Match the Bob builder's winding and the actor packet's omission of
+ * the second triangle when its last two positions coincide. Distinct
+ * source indices can share a position, including after a mirror. */
+static int csb_rig_packet_order(const CSB_RigPose *rig, const CSB_BobFace *face,
+                                 const CSB_RigView *view, const int **order)
+{
+    static const int normal[4]={0,1,2,3};
+    static const int mirror_quad[4]={0,3,2,1}, mirror_tri[4]={0,2,1,1};
+    *order=view->mirror < 0 ?
+        (face->vertex[2]==face->vertex[3] ? mirror_tri : mirror_quad) : normal;
+    const CSB_BobVertex *a=&rig->bind[face->vertex[(*order)[2]]];
+    const CSB_BobVertex *b=&rig->bind[face->vertex[(*order)[3]]];
+    return a->x==b->x && a->y==b->y && a->z==b->z ? 3 : 6;
+}
+
 static int csb_rig_match(const CSB_RigPose *rig, const CSB_RigView *view,
                          const float *vertices, size_t count,
-                         const float origin[3], size_t *quads)
+                         const float origin[3])
 {
-    static const int normal_order[4]={0,1,2,3};
-    static const int mirror_quad[4]={0,3,2,1}, mirror_tri[4]={0,2,1,1};
     static const int triangles[6]={0,1,2,0,2,3};
     size_t i=0;
     for (size_t f=0;f<rig->face_count;++f) {
         const CSB_BobFace *face=&rig->faces[f];
         if (!csb_rig_face_visible(rig,face)) continue;
-        const int *order=view->mirror < 0 ?
-            (face->vertex[2]==face->vertex[3] ? mirror_tri : mirror_quad) : normal_order;
-        if (count-i < 6) return 0;
-        for (int k=0;k<6;++k) {
+        const int *order;
+        int limit=csb_rig_packet_order(rig,face,view,&order);
+        if (count-i < (size_t)limit) return 0;
+        for (int k=0;k<limit;++k) {
             float p[3];
             const float *q=vertices+8*(i+(size_t)k);
             csb_rig_view_point(view,&rig->bind[face->vertex[order[triangles[k]]]],p);
@@ -85,10 +98,9 @@ static int csb_rig_match(const CSB_RigPose *rig, const CSB_RigView *view,
                 if (!isfinite(q[c]) || fabsf(q[c]-expected)>tolerance) return 0;
             }
         }
-        i+=6;
+        i+=(size_t)limit;
     }
     if (i!=count) return 0;
-    *quads=i/6;
     return 1;
 }
 
@@ -222,7 +234,6 @@ int csb_v22_humanoid_skin(float *vertices, size_t count, const float origin[3],
     const CSB_RigPose *poses[2]={NULL,NULL};
     CSB_RigView chosen={0};
     const CSB_RigPose *rig=NULL;
-    size_t quads=0;
     if (!vertices || !origin || !count || count > SIZE_MAX/(8*sizeof(float)) ||
         dir<0 || dir>3 || state<0 || state>2 || !isfinite(locomotion) ||
         locomotion<0 || locomotion>1 ||
@@ -245,7 +256,7 @@ int csb_v22_humanoid_skin(float *vertices, size_t count, const float origin[3],
                 CSB_RigView v={cosine[dir],sine[dir],mirror ? -1.0f : 1.0f,
                                1,1,0,0};
                 if (fit) csb_rig_view_fit(poses[p],&v);
-                if (csb_rig_match(poses[p],&v,vertices,count,origin,&quads)) {
+                if (csb_rig_match(poses[p],&v,vertices,count,origin)) {
                     chosen=v; rig=poses[p]; break;
                 }
             }
@@ -255,15 +266,13 @@ int csb_v22_humanoid_skin(float *vertices, size_t count, const float origin[3],
     CSB_RigTransform bones[CSB_RIG_BONE_COUNT];
     csb_rig_transforms(rig,type,state,locomotion,tick,bones);
     static const int triangles[6]={0,1,2,0,2,3};
-    static const int normal_order[4]={0,1,2,3};
-    static const int mirror_quad[4]={0,3,2,1}, mirror_tri[4]={0,2,1,1};
     size_t i=0;
     for (size_t f=0;f<rig->face_count;++f) {
         const CSB_BobFace *face=&rig->faces[f];
         if (!csb_rig_face_visible(rig,face)) continue;
-        const int *order=chosen.mirror<0 ?
-            (face->vertex[2]==face->vertex[3] ? mirror_tri : mirror_quad) : normal_order;
-        for (int k=0;k<6;++k) {
+        const int *order;
+        int limit=csb_rig_packet_order(rig,face,&chosen,&order);
+        for (int k=0;k<limit;++k) {
             unsigned short index=face->vertex[order[triangles[k]]];
             csb_rig_deform_vertex(vertices+8*i,&rig->bind[index],&rig->weights[index],
                                   &chosen,bones);

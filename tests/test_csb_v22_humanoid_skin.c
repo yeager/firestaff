@@ -37,7 +37,7 @@ int main(void)
     uint8_t palette[16][3]={{0}};
     const float origin[3]={1.25f,0.125f,-3.75f};
     assert(mesh && packet && saved && second && texture);
-    int cases=0, moved=0;
+    int cases=0, moved=0, triangles=0;
     for (int type=10;type<=18;type+=8)
     for (int dir=0;dir<4;++dir)
     for (int attack=0;attack<2;++attack)
@@ -46,6 +46,18 @@ int main(void)
         assert(csb_v22_bob_creature_build(type,dir,attack,palette,texture,
             CSB_V22_BOB_TEXTURE_BYTES,NULL,0,0,mirror,mesh));
         assert(csb_v22_actor_packet_from_mummy(mesh,0,0,packet));
+        /* Bob can use distinct source indices for coincident corners.
+         * The packet omits that second triangle by position, even when
+         * the face is not an explicit repeated-index triangle. */
+        int emitted=0;
+        for (int q=0;q<mesh->quad_count;++q) {
+            const CSB_V22_MummyMeshVertex *a=&mesh->quads[q].vertices[2];
+            const CSB_V22_MummyMeshVertex *b=&mesh->quads[q].vertices[3];
+            int triangle=a->x==b->x && a->y==b->y && a->z==b->z;
+            emitted+=triangle ? 3 : 6;
+            triangles+=triangle;
+        }
+        assert(packet->vertex_count==emitted);
         if (fit) fit_quarter(packet->vertices,packet->vertex_count);
         for (int i=0;i<packet->vertex_count;++i)
             for (int c=0;c<3;++c) packet->vertices[8*i+c]+=origin[c];
@@ -100,7 +112,7 @@ int main(void)
         assert(csb_v22_humanoid_skin(packet->vertices,packet->vertex_count,
             origin,type,dir,1,NAN,4)==-1 && !memcmp(second,packet->vertices,bytes));
     }
-    assert(moved>1000);
+    assert(moved>1000 && triangles>0);
     printf("CSB humanoid skin: %d source packet/state cases, %d moved corners\n",cases,moved);
     free(texture); free(second); free(saved); free(packet); free(mesh);
     return 0;
