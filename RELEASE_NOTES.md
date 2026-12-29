@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern skips wall parallax work where the first height sample is zero.
+
 - CSB Modern specializes dungeon shading when no local torch lights are present.
 
 - CSB Modern reuses depth planes across motion and aperture gathers.

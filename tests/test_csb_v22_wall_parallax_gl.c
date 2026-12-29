@@ -88,6 +88,19 @@ int main(void)
     const float expected_weight[4]={0.0f,7.0f/27.0f,20.0f/27.0f,1.0f};
     for (int i=0;i<4;++i)
         if (fabsf(pixels[(11+i)*4]-expected_weight[i])>0.0001f) goto done;
+    /* Uniform bright height is zero and must return the original UV.
+     * A dark first sample still moves along the projected ray. */
+    for (int i=0;i<3;++i) {
+        const float levels[3]={0.1f,0.2f,0.8f};
+        const float c=levels[i];
+        const float rgba[4]={c,c,c,1.0f};
+        glBindTexture(GL_TEXTURE_2D,input);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,1,1,0,GL_RGBA,GL_FLOAT,rgba);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(1,0,1,1,GL_RGBA,GL_FLOAT,pixels);
+        if (glGetError()!=GL_NO_ERROR ||
+            (i==0 ? fabsf(pixels[0])<0.001f : fabsf(pixels[0])>0.0001f)) goto done;
+    }
     result=0;
 done:
     if (context) {

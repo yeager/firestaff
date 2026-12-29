@@ -1,3 +1,21 @@
+## CSB Modern bright-wall parallax fast path
+
+The first height sample on bright wall stone returns the input UV when
+its luminance reaches 0.20. The shader now checks that case before
+building the tangent frame and projected ray. Dark mortar retains the
+bounded march and reuses the first sample.
+
+On the accelerated radeonsi 9950X3D iGPU, three alternating original
+F31E C22 runs of three frames changed median scene time at 7680x2160
+native from 138.32 to 122.27 ms, and completion from 183.68 to
+166.95 ms. Native 4K scene time changed from 55.21 to 53.92 ms.
+The fixed scene and variable GPU clocks limit generalization.
+
+F31E/J captures at 4K native, 4K/70% temporal motion and 7680x2160
+native were byte-identical. The focused bright/dark parallax test and
+original E/J wide software GL passed. Other drivers and sustained
+gameplay remain unmeasured.
+
 ## CSB Modern zero-torch structural shading
 
 When the scene has no local torch lights, the dungeon mesh can use a
