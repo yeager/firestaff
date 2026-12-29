@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern reconstructs finer Red Dragon shell relief at close range.
+
 - CSB Modern shades the Red Dragon's yellow irises and dark rims.
 
 - CSB Modern caches contact shading at reduced scene scales on 4K outputs.

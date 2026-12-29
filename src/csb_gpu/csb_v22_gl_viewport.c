@@ -229,7 +229,8 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t *ant_man_detail;
     uint8_t *water_elemental_detail;
     uint8_t *viper_demon_detail;
-    uint8_t *red_dragon_detail;
+    uint8_t *red_dragon_material;
+    uint64_t red_dragon_id;
     uint8_t *viper_front_material;
     uint64_t viper_front_id;
     uint8_t *oitu_detail;
@@ -448,7 +449,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->ant_man_detail);
     free(state->water_elemental_detail);
     free(state->viper_demon_detail);
-    free(state->red_dragon_detail);
+    free(state->red_dragon_material);
     free(state->oitu_detail);
     for (slot = 0; slot < 4; ++slot) free(state->chest_templates[slot]);
     for (slot = 0; slot < 3; ++slot) free(state->gem_templates[slot]);
@@ -2388,6 +2389,7 @@ static int prepare_scene_actors(
         memset(state->shared_texture_valid, 0, sizeof(state->shared_texture_valid));
         state->rockpile_attack_texture_valid = 0;
         state->viper_front_id = 0;
+        state->red_dragon_id = 0;
         for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
             if (state->creature_aspects[slot])
                 state->creature_aspects[slot]->valid = 0;
@@ -3902,7 +3904,8 @@ static int prepare_scene_actors(
                     }
                 }
                 const int viper_front = group->creature_type == 22 && delta == 2 && !attack;
-                if (!viper_front && !state->shared_texture_valid[asset]) {
+                const int red_dragon = group->creature_type == 24;
+                if (!viper_front && !red_dragon && !state->shared_texture_valid[asset]) {
                     if (!state->shared_rgba[asset])
                         state->shared_rgba[asset] = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
                     if (!state->shared_rgba[asset]) return -1;
@@ -4015,16 +4018,6 @@ static int prepare_scene_actors(
                         return -1;
                     }
                 }
-                if (group->creature_type == 24 && !state->red_dragon_detail) {
-                    state->red_dragon_detail = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
-                    if (!state->red_dragon_detail ||
-                        !csb_v22_red_dragon_detail(state->red_dragon_detail,
-                                                   CSB_V22_SHARED_TEXTURE_BYTES)) {
-                        free(state->red_dragon_detail);
-                        state->red_dragon_detail = NULL;
-                        return -1;
-                    }
-                }
                 if (group->creature_type == 21 && !state->oitu_detail) {
                     state->oitu_detail = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
                     if (!state->oitu_detail ||
@@ -4130,10 +4123,6 @@ static int prepare_scene_actors(
                     draws[count].detail_rgba = state->viper_demon_detail;
                     draws[count].detail_size = CSB_V22_SHARED_TEXTURE_BYTES;
                 }
-                if (group->creature_type == 24) {
-                    draws[count].detail_rgba = state->red_dragon_detail;
-                    draws[count].detail_size = CSB_V22_SHARED_TEXTURE_BYTES;
-                }
                 if (group->creature_type == 21) {
                     draws[count].detail_rgba = state->oitu_detail;
                     draws[count].detail_size = CSB_V22_SHARED_TEXTURE_BYTES;
@@ -4141,6 +4130,25 @@ static int prepare_scene_actors(
                 draws[count].width = CSB_V22_SHARED_TEXTURE_WIDTH;
                 draws[count].height = CSB_V22_SHARED_TEXTURE_HEIGHT;
                 draws[count].texture_id = state->shared_texture_id[asset];
+                if (red_dragon) {
+                    const size_t size = CSB_V22_DRAGON_BYTES;
+                    if (!state->red_dragon_id) {
+                        if (!state->red_dragon_material)
+                            state->red_dragon_material = malloc(2*size);
+                        uint8_t *material = state->red_dragon_material;
+                        if (!material || !csb_v22_red_dragon_material(
+                                active_palette_rgb6, material, material+size, size) ||
+                            ++state->next_texture_id == 0) return -1;
+                        state->red_dragon_id = state->next_texture_id;
+                    }
+                    draws[count].width = CSB_V22_DRAGON_WIDTH;
+                    draws[count].height = CSB_V22_DRAGON_HEIGHT;
+                    draws[count].rgba_size = size;
+                    draws[count].detail_size = size;
+                    draws[count].rgba = state->red_dragon_material;
+                    draws[count].detail_rgba = state->red_dragon_material+size;
+                    draws[count].texture_id = state->red_dragon_id;
+                }
                 if (group->creature_type == 11) {
                     /* Only hot coals and flame tips emit. Keep the
                      * charcoal and ash under ordinary scene lighting. */

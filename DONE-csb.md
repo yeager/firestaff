@@ -1,3 +1,20 @@
+## CSB Modern close-range Red Dragon shell
+
+The C24 body now uses a 1152 × 768 material atlas. Its shell evaluates
+the periodic scale centres from the shared Bob baker continuously,
+with a softened height transition, fine grain and corresponding tangent
+normals and roughness. The other atlas bands retain the shared source
+material through bilinear reconstruction. The active map palette supplies
+the shell colours. The paired atlas is cached until the palette changes.
+
+The local material test checks normal lengths, relief, roughness and the
+preserved eye band. Original F31E/J Modern, wide creature and MINI GL
+tests passed on software GL, including the map 9 Dragon. A controlled
+3840 × 2160 accelerated capture was inspected. The atlas consumes about
+3.375 MiB per map, or 6.75 MiB for the pair. The authored relief remains
+an interpretation of the original sprite. Natural encounters and a
+matched emulator view remain unverified.
+
 ## CSB Modern Red Dragon iris shading
 
 The two Bob light-eye components now receive separate rest-space

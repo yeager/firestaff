@@ -1319,6 +1319,33 @@ int main(void)
         }
     }
     assert(!csb_v22_red_dragon_detail(NULL, CSB_V22_SHARED_TEXTURE_BYTES));
+    {
+        const size_t size = CSB_V22_DRAGON_BYTES;
+        uint8_t *material = malloc(2*size);
+        assert(material);
+        assert(!csb_v22_red_dragon_material(NULL, material, material+size, size));
+        assert(!csb_v22_red_dragon_material(palette, material, material, size));
+        assert(!csb_v22_red_dragon_material(palette, material, material+size, size-1));
+        assert(csb_v22_red_dragon_material(palette, material, material+size, size));
+        int relief = 0, roughness = 0, iris = 0;
+        for (int y = 0; y < CSB_V22_DRAGON_HEIGHT; ++y)
+            for (int x = 0; x < CSB_V22_DRAGON_WIDTH; ++x) {
+                size_t i = 4u*((size_t)y*CSB_V22_DRAGON_WIDTH+x);
+                const uint8_t *p = material+size+i;
+                float nx = (p[0]-128.0f)/127, ny = (p[1]-128.0f)/127;
+                float nz = (p[2]-128.0f)/127;
+                assert(material[i+3] == 255);
+                assert(fabsf(nx*nx+ny*ny+nz*nz-1) < 0.035f);
+                if (x < CSB_V22_DRAGON_WIDTH/4) {
+                    relief += abs((int)p[0]-128) > 8 || abs((int)p[1]-128) > 8;
+                    roughness += p[3] != 150;
+                } else if (x >= 3*CSB_V22_DRAGON_WIDTH/4) {
+                    iris += p[3] > 65;
+                }
+            }
+        assert(relief > 40000 && roughness > 40000 && iris > 10000);
+        free(material);
+    }
     assert(!csb_v22_red_dragon_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
     assert(csb_v22_red_dragon_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES));
     {

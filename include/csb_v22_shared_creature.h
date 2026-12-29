@@ -57,6 +57,12 @@ int csb_v22_viper_front_material(const uint8_t palette_rgb6[16][3],
 int csb_v22_viper_demon_detail(uint8_t *detail, size_t capacity);
 /* Linear tangent normal RGB and roughness A for the Red Dragon. */
 int csb_v22_red_dragon_detail(uint8_t *detail, size_t capacity);
+/* Reconstruct the Red Dragon material at twice the shared atlas size. */
+#define CSB_V22_DRAGON_WIDTH (2 * CSB_V22_SHARED_TEXTURE_WIDTH)
+#define CSB_V22_DRAGON_HEIGHT (2 * CSB_V22_SHARED_TEXTURE_HEIGHT)
+#define CSB_V22_DRAGON_BYTES (4 * CSB_V22_SHARED_TEXTURE_BYTES)
+int csb_v22_red_dragon_material(const uint8_t palette_rgb6[16][3],
+                                 uint8_t *rgba, uint8_t *detail, size_t capacity);
 /* Linear tangent normal RGB and roughness A for the Oitu shell. */
 int csb_v22_oitu_detail(uint8_t *detail, size_t capacity);
 

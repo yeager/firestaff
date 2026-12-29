@@ -2533,6 +2533,140 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
     return 1;
 }
 
+/* Continuous counterpart of dragon_scales() in the Bob baker. The
+ * periodic 6x6 centres and heights use its seed 24. Evaluating the
+ * distances directly avoids magnifying the 64x64 baked tile at 4K. */
+static float dragon_shell_field(float u, float v, float *gx, float *gy)
+{
+    static const float centres[36][3] = {
+    {-0.0700740f, -0.1254313f, 2.3056252f},
+    {0.0047294f, 0.0552312f, 0.4796036f},
+    {0.0514989f, 0.0474530f, -4.6343767f},
+    {-0.3056279f, 0.2764721f, -2.8758443f},
+    {0.2367514f, 0.1791892f, -0.0308956f},
+    {-0.0665650f, 0.1567863f, -2.6863841f},
+    {-0.3466286f, 0.3273428f, 1.8519854f},
+    {0.0754139f, 0.2238726f, 2.3492040f},
+    {-0.1238568f, -0.3391077f, 4.7238850f},
+    {-0.2394025f, -0.0899565f, 3.9393869f},
+    {-0.0449010f, 0.1053820f, 1.2293279f},
+    {-0.0950080f, 0.1594798f, 1.6338849f},
+    {0.1594022f, -0.3294605f, 2.0985535f},
+    {-0.3087950f, 0.1722205f, -3.8648106f},
+    {-0.0331027f, -0.0255233f, -4.1597489f},
+    {0.0722303f, 0.3065933f, 3.8746132f},
+    {0.2812876f, -0.1423001f, 3.3109672f},
+    {0.1672885f, -0.1303192f, -0.5284638f},
+    {-0.2105275f, -0.2301062f, -2.7392865f},
+    {0.2370922f, -0.2618025f, -4.1065691f},
+    {-0.1737487f, -0.2278275f, 2.6405701f},
+    {0.2238143f, -0.2197750f, -1.8826244f},
+    {-0.2155340f, 0.0014623f, 1.1361677f},
+    {0.2329384f, 0.2997594f, -0.9746615f},
+    {-0.1236320f, -0.1399546f, -0.6033213f},
+    {-0.2984897f, -0.2938498f, -0.7108096f},
+    {0.2418848f, 0.1612761f, -2.0513593f},
+    {-0.1837654f, 0.1384932f, 1.1450829f},
+    {-0.1897388f, 0.2583799f, 0.2472378f},
+    {0.1197776f, -0.1803521f, -3.5623017f},
+    {0.2139452f, -0.1874401f, 2.5231288f},
+    {0.2586895f, -0.1292653f, 3.1919967f},
+    {0.0665288f, 0.2610581f, 0.3533131f},
+    {0.1061259f, 0.2781793f, 2.0538287f},
+    {-0.1606730f, -0.1163238f, 1.8884092f},
+    {-0.2647757f, 0.2074504f, 1.0080262f},
+    };
+    float x = u*36, y = v*72;
+    int ix = (int)floorf(x), iy = (int)floorf(y), nearest = 0;
+    float d1 = INFINITY, d2 = INFINITY;
+    float ax = 0, ay = 0, bx = 0, by = 0;
+    for (int j = -1; j <= 1; ++j) for (int i = -1; i <= 1; ++i) {
+        int cx = ix+i, cy = iy+j;
+        int cell = ((cy%6+6)%6)*6 + (cx%6+6)%6;
+        float dx = x-(cx+0.5f+centres[cell][0]);
+        float dy = y-(cy+0.5f+centres[cell][1]);
+        float d = dx*dx+dy*dy;
+        if (d < d1) {
+            d2 = d1; bx = ax; by = ay;
+            d1 = d; ax = dx; ay = dy; nearest = cell;
+        } else if (d < d2) {
+            d2 = d; bx = dx; by = dy;
+        }
+    }
+    d1 = sqrtf(d1); d2 = sqrtf(d2);
+    float t = fminf(1, fmaxf(0, (d2-d1)/0.38f));
+    float height = 0.94f+0.012f*centres[nearest][2];
+    float h = height*t*t*(3-2*t);
+    float slope = height*6*t*(1-t)/0.38f;
+    if (gx) *gx = slope*36*(bx/fmaxf(d2,1e-6f)-ax/fmaxf(d1,1e-6f));
+    if (gy) *gy = slope*72*(by/fmaxf(d2,1e-6f)-ay/fmaxf(d1,1e-6f));
+    return h;
+}
+
+int csb_v22_red_dragon_material(const uint8_t palette[16][3],
+                                 uint8_t *rgba, uint8_t *detail, size_t capacity)
+{
+    const size_t base_size = CSB_V22_SHARED_TEXTURE_BYTES;
+    uint8_t *base;
+    if (!palette || !rgba || !detail || rgba == detail ||
+        capacity < CSB_V22_DRAGON_BYTES) return 0;
+    base = malloc(2*base_size);
+    if (!base) return 0;
+    if (!csb_v22_shared_creature_texture(24, palette, base, base_size) ||
+        !csb_v22_red_dragon_detail(base+base_size, base_size)) {
+        free(base);
+        return 0;
+    }
+    for (int y = 0; y < CSB_V22_DRAGON_HEIGHT; ++y)
+        for (int x = 0; x < CSB_V22_DRAGON_WIDTH; ++x) {
+            int band = x/288;
+            float sx = fminf(143, fmaxf(0, ((x%288)+0.5f)*0.5f-0.5f));
+            float sy = fminf(383, fmaxf(0, (y+0.5f)*0.5f-0.5f));
+            int x0 = (int)sx, y0 = (int)sy;
+            int x1 = x0 < 143 ? x0+1 : x0, y1 = y0 < 383 ? y0+1 : y0;
+            float a = sx-x0, b = sy-y0;
+            size_t pos[4] = {
+                4u*((size_t)y0*576+band*144+x0),
+                4u*((size_t)y0*576+band*144+x1),
+                4u*((size_t)y1*576+band*144+x0),
+                4u*((size_t)y1*576+band*144+x1)
+            };
+            size_t dst = 4u*((size_t)y*CSB_V22_DRAGON_WIDTH+x);
+            for (int c = 0; c < 4; ++c) {
+                float weights[4] = {(1-a)*(1-b), a*(1-b), (1-a)*b, a*b};
+                float color = 0, normal = 0;
+                for (int k = 0; k < 4; ++k) {
+                    color += weights[k]*base[pos[k]+c];
+                    normal += weights[k]*base[base_size+pos[k]+c];
+                }
+                rgba[dst+c] = (uint8_t)(color+0.5f);
+                detail[dst+c] = (uint8_t)(normal+0.5f);
+            }
+            if (band == 0) {
+                /* The shared tile supplies scale shape. Fine grain adds
+                 * surface variation between its edges at close range. */
+                float u = sx/143, v = sy/383;
+                float gx, gy;
+                float h = dragon_shell_field(u,v,&gx,&gy);
+                float grain = rockpile_field(u,v,113,227)-0.5f;
+                float nx = -0.18f*gx/143 + 0.045f*grain;
+                float ny = -0.18f*gy/383 + 0.035f*grain;
+                float length = sqrtf(1+nx*nx+ny*ny);
+                float blend = (0.40f+0.48f*h)*(0.97f+0.06f*grain);
+                for (int c = 0; c < 3; ++c)
+                    rgba[dst+c] = (uint8_t)((palette[10][c]*(1-blend)+
+                        palette[9][c]*blend)*(255.0f/63.0f)+0.5f);
+                detail[dst] = (uint8_t)(128+127*nx/length);
+                detail[dst+1] = (uint8_t)(128+127*ny/length);
+                detail[dst+2] = (uint8_t)(128+127/length);
+                detail[dst+3] = (uint8_t)(255*(0.59f+0.10f*(0.5f-h)+
+                                                0.06f*grain)+0.5f);
+            }
+        }
+    free(base);
+    return 1;
+}
+
 int csb_v22_rockpile_attack_texture(const uint8_t palette[16][3],
                                      uint8_t *rgba, size_t capacity)
 {
