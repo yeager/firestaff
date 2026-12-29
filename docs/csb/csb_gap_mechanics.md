@@ -85,3 +85,18 @@ timeline. It verifies the group is removed, smoke exists, and the drop
 sound rather than the smoke advance owns the available slot. The previous
 ordering fails this check. This is a controlled capacity boundary, not a
 claim of natural queue exhaustion or emulator timing parity.
+
+### F0252 Lord Chaos retry into a closed door
+
+ReDMCSB TIMELINE.C F0252:1537–1565 uses PROJEXPL.C F0223:951–952
+to admit a random neighboring square by type. C00 door squares are
+admitted regardless of door state. F0267 then checks party/group
+occupancy rather than the ordinary movement door collision rule.
+
+The native retry now admits a closed door with a solitary C00 record.
+Mixed door lists retain the conservative retry fallback. A focused F31E
+MINI test uses an original door, corridor and group, with the group
+controlled as Lord Chaos and a seed selecting that door. It checks the
+group is linked after C00 and the event is not requeued. The previous
+guard fails this test. The test does not establish a natural Chaos
+encounter or support arbitrary modified door lists.

@@ -11084,10 +11084,24 @@ static int csb_v1_runtime_apply_move_group_timeline_record_uncommitted(
                 int square = csb_v1_dungeon_get_raw_square(
                     dungeon, target_level, x, y);
                 int type = square < 0 ? -1 : (square >> 5) & 7;
-                if (dungeon->square_bytes == 1 &&
-                    (type == 1 || type == 2 || type == 4 || type == 5) &&
-                    !csb_v1_runtime_group_destination_is_blocked(
-                        dungeon, target_level, x, y) &&
+                int allowed = type == 1 || type == 2 || type == 4 || type == 5;
+                int blocked = csb_v1_runtime_group_destination_is_blocked(
+                    dungeon, target_level, x, y);
+                if (type == 4 && blocked) {
+                    int first = csb_v1_dungeon_get_first_thing(
+                        dungeon, target_level, x, y);
+                    int thing_type, thing_size;
+                    const uint8_t *door = first < 0 ? NULL :
+                        csb_v1_dungeon_get_thing_record(
+                            dungeon, (uint16_t)first, &thing_type, NULL, &thing_size);
+                    /* F0223 tests square type only. F0252 then calls F0267,
+                     * which does not reject a closed C00. Bound this to a
+                     * solitary door record until mixed lists are owned. */
+                    if (door && thing_type == THING_TYPE_DOOR && thing_size >= 4 &&
+                        csb_v1_runtime_read_u16(door) == THING_ENDOFLIST)
+                        blocked = 0;
+                }
+                if (dungeon->square_bytes == 1 && allowed && !blocked &&
                     !csb_v1_runtime_group_destination_has_party_or_group(
                         profile, target_level, x, y)) {
                     target_x = x;

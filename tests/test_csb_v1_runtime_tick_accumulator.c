@@ -28101,6 +28101,118 @@ done:
     return !ok;
 }
 
+/* F0252 retries a blocked Lord Chaos on an adjacent square. F0223
+ * accepts C00 doors by square type even when closed. */
+static int test_original_f0252_chaos_closed_door(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_F0175GroupThingReceiptPc34 group;
+    CSB_V1_F0252F0266GroupMoveTransactionReceiptPc34 receipt;
+    struct DM1_DispatchRecord_V1 event = {0};
+    static const int dx[4] = {-1, 1, 0, 0}, dy[4] = {0, 0, -1, 1};
+    uint8_t bytes[32684];
+    FILE *f = fopen(path, "rb");
+    unsigned checksum = 0;
+    int level = -1, door_x = -1, door_y = -1, tx = -1, ty = -1;
+    int gx = -1, gy = -1, direction = -1, ok = 0;
+    uint32_t seed;
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes))) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    csb_v1_dungeon_set_current(&d);
+    for (int l = 0; l < d.level_count && level < 0; ++l)
+        for (int x = 1; x + 1 < d.level_widths[l] && level < 0; ++x)
+            for (int y = 1; y + 1 < d.level_heights[l] && level < 0; ++y) {
+                int square = csb_v1_dungeon_get_raw_square(&d, l, x, y);
+                int first = csb_v1_dungeon_get_first_thing(&d, l, x, y);
+                int type, size;
+                const uint8_t *door = first < 0 ? NULL :
+                    csb_v1_dungeon_get_thing_record(&d, (uint16_t)first, &type, NULL, &size);
+                if (square < 0 || (square & 0xe7) != 0x84 ||
+                    !door || type != THING_TYPE_DOOR || size < 4 ||
+                    test_get_le16(door, 0) != THING_ENDOFLIST) continue;
+                for (int dir = 0; dir < 4 && level < 0; ++dir) {
+                    int xx = x - dx[dir], yy = y - dy[dir];
+                    if (((csb_v1_dungeon_get_raw_square(&d, l, xx, yy) >> 5) & 7) != 1 ||
+                        csb_v1_dungeon_get_first_thing(&d, l, xx, yy) < 0)
+                        continue;
+                    for (int ax = 0; ax < d.level_widths[l] && level < 0; ++ax)
+                        for (int ay = 0; ay < d.level_heights[l] && level < 0; ++ay) {
+                            if ((ax == xx && ay == yy) || (ax == x && ay == y)) continue;
+                            if (!csb_v1_runtime_f0175_group_thing_receipt_pc34(
+                                    &d, l, ax, ay, &group)) continue;
+                            level = l; door_x = x; door_y = y; tx = xx; ty = yy;
+                            gx = ax; gy = ay; direction = dir;
+                        }
+                }
+            }
+    if (level < 0) goto done;
+    /* F0266's linked-group path requires a cardinally adjacent source.
+     * Move the original group to an ordinary corridor beside the target. */
+    {
+        int sx = -1, sy = -1;
+        for (int dir = 0; dir < 4; ++dir) {
+            int xx = tx + dx[dir], yy = ty + dy[dir];
+            if (xx == door_x && yy == door_y) continue;
+            if (((csb_v1_dungeon_get_raw_square(&d, level, xx, yy) >> 5) & 7) == 1 &&
+                csb_v1_dungeon_get_first_thing(&d, level, xx, yy) < 0) {
+                sx = xx; sy = yy; break;
+            }
+        }
+        if (sx < 0) goto done;
+        csb_v1_dungeon_set_current_level(level);
+        if ((sx != gx || sy != gy) && csb_dungeon_move_thing_between_levels_default(
+                group.group_thing, level, gx, gy, level, sx, sy)) goto done;
+        gx = sx; gy = sy;
+    }
+    {
+        uint8_t *record = d.raw_data + group.group_record_offset;
+        record[4] = 23; /* controlled Lord Chaos on an original group */
+        record[5] = 0xff;
+        test_put_le16(record, 6, 1000);
+        test_put_le16(record, 14, (uint16_t)(test_get_le16(record, 14) & ~0x6fu));
+    }
+    for (seed = 0; seed < 100000u; ++seed) {
+        struct RngState_Compat rng = {seed};
+        if (F0732_COMBAT_RngRandom_Compat(&rng, 4) == 0 &&
+            F0732_COMBAT_RngRandom_Compat(&rng, 4) == direction) break;
+    }
+    if (seed == 100000u) goto done;
+    csb_v1_dungeon_set_current_level(level);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d; p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.current_level = level; p.party_x = tx; p.party_y = ty;
+    p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = seed;
+    event.eventType = DM1_EVENT_MOVE_GROUP_SILENT;
+    event.mapIndex = level; event.mapX = tx; event.mapY = ty;
+    event.cell = group.group_thing & 0xffu;
+    event.effect = group.group_thing >> 8;
+    ok = csb_v1_runtime_f0252_f0266_group_move_transaction_pc34(&p, &event, &receipt) &&
+         receipt.committed && !receipt.retry_scheduled &&
+         csb_v1_dungeon_get_first_thing(&d, level, gx, gy) != group.group_thing;
+    if (ok) {
+        int thing = csb_v1_dungeon_get_first_thing(&d, level, door_x, door_y);
+        ok = thing >= 0 && THING_GET_TYPE(thing) == THING_TYPE_DOOR &&
+             csb_v1_dungeon_f0159_get_next_thing_pc34(&d, (uint16_t)thing) == group.group_thing;
+    }
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+done:
+    csb_v1_dungeon_unload();
+    csb_v1_dungeon_free(&d);
+    if (ok) puts("F0252 Lord Chaos can retry into an original closed C00 door.");
+    return !ok;
+}
+
 /* Bind a controlled active-group cell on a real dungeon record. The
  * original dungeon stays in memory and is never written back. */
 static int test_original_f0217_group_cells(const char *path)
@@ -31286,6 +31398,8 @@ int main(int argc, char **argv)
         return test_original_f0373_alcove_group_guard(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0190-drop-before-smoke") == 0)
         return test_original_f0190_drop_before_smoke(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0252-chaos-closed-door") == 0)
+        return test_original_f0252_chaos_closed_door(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0217-group-cells") == 0)
         return test_original_f0217_group_cells(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0220-zytaz") == 0)
