@@ -8683,6 +8683,16 @@ if(CSB_V2_SOURCES)
         target_compile_options(firestaff_csb_v2 PRIVATE -Wall -Wextra -O2)
     endif()
     if(BUILD_TESTING)
+        add_executable(csb_v22_quality_measure tools/csb_quality/measure.c)
+        target_link_libraries(csb_v22_quality_measure PRIVATE
+            firestaff_csb_v2 firestaff_dm1_modern_creature_mesh)
+        add_test(NAME csb_v22_quality_measure COMMAND csb_v22_quality_measure)
+        find_package(Python3 COMPONENTS Interpreter QUIET)
+        if(Python3_Interpreter_FOUND)
+            add_test(NAME csb_v22_quality_score
+                COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1
+                    ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/csb_quality/test_score.py)
+        endif()
         add_executable(test_csb_v22_fmtowns_material_original
             tests/test_csb_v22_fmtowns_material_original.c)
         target_include_directories(test_csb_v22_fmtowns_material_original PRIVATE include)
