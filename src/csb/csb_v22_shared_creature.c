@@ -3312,13 +3312,22 @@ int csb_v22_red_dragon_material(const uint8_t palette[16][3],
                 float gx, gy;
                 float h = dragon_shell_field(u,v,&gx,&gy);
                 float grain = rockpile_field(u,v,113,227)-0.5f;
+                /* G665..668 use ink 8 on 5.6–14.3% of the red hide
+                 * samples. Keep its bright flecks distinct from the
+                 * two F0093-replaced shell inks, including in dim light. */
+                float fleck = 0.65f*rockpile_field(u,v,47,101) +
+                              0.35f*rockpile_field(u,v,109,223);
+                fleck = fminf(1, fmaxf(0, (fleck-0.72f)/0.12f));
+                fleck = fleck*fleck*(3-2*fleck);
                 float nx = -0.18f*gx/143 + 0.045f*grain;
                 float ny = -0.18f*gy/383 + 0.035f*grain;
                 float length = sqrtf(1+nx*nx+ny*ny);
                 float blend = (0.40f+0.48f*h)*(0.97f+0.06f*grain);
-                for (int c = 0; c < 3; ++c)
-                    rgba[dst+c] = (uint8_t)((palette[10][c]*(1-blend)+
-                        palette[9][c]*blend)*(255.0f/63.0f)+0.5f);
+                for (int c = 0; c < 3; ++c) {
+                    float shell = palette[10][c]*(1-blend)+palette[9][c]*blend;
+                    rgba[dst+c] = (uint8_t)(((1-fleck)*shell+
+                        fleck*palette[8][c])*(255.0f/63.0f)+0.5f);
+                }
                 detail[dst] = (uint8_t)(128+127*nx/length);
                 detail[dst+1] = (uint8_t)(128+127*ny/length);
                 detail[dst+2] = (uint8_t)(128+127/length);

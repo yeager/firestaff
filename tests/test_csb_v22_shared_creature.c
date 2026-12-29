@@ -1540,7 +1540,7 @@ int main(void)
         memcpy(active, palette, sizeof(palette));
         csb_v1_fmtowns_f0093_viewport_palette(active, 0, 10, 11);
         assert(csb_v22_red_dragon_material(active, material, material+size, size));
-        int relief = 0, roughness = 0, iris = 0, keratin = 0;
+        int relief = 0, roughness = 0, iris = 0, keratin = 0, flecks = 0;
         for (int y = 0; y < CSB_V22_DRAGON_HEIGHT; ++y)
             for (int x = 0; x < CSB_V22_DRAGON_WIDTH; ++x) {
                 size_t i = 4u*((size_t)y*CSB_V22_DRAGON_WIDTH+x);
@@ -1550,10 +1550,11 @@ int main(void)
                 assert(material[i+3] == 255);
                 assert(fabsf(nx*nx+ny*ny+nz*nz-1) < 0.035f);
                 if (x < CSB_V22_DRAGON_WIDTH/4) {
-                    /* The two scale colours are RGB6 (24,0,0) and
-                     * (32,0,0). Yellow belongs to the iris. */
-                    assert(material[i] >= 97 && material[i] <= 130);
+                    /* F0093 replaces the two shell inks. Ink 8
+                     * remains bright red and supplies sparse flecks. */
+                    assert(material[i] >= 97);
                     assert(!material[i+1] && !material[i+2]);
+                    flecks += material[i] > 170;
                     relief += abs((int)p[0]-128) > 8 || abs((int)p[1]-128) > 8;
                     roughness += p[3] != 150;
                 } else if (x < CSB_V22_DRAGON_WIDTH/2) {
@@ -1563,8 +1564,10 @@ int main(void)
                     iris += p[3] > 65;
                 }
             }
+        fprintf(stderr,"Dragon material relief=%d rough=%d iris=%d keratin=%d flecks=%d\n",
+                relief,roughness,iris,keratin,flecks);
         assert(relief > 40000 && roughness > 40000 && iris > 10000 &&
-               keratin > 20000);
+               keratin > 20000 && flecks > 500 && flecks < 10000);
         size_t centre = 4u*((size_t)(CSB_V22_DRAGON_HEIGHT/2)*
                             CSB_V22_DRAGON_WIDTH+7*CSB_V22_DRAGON_WIDTH/8);
         size_t rim = 4u*((size_t)(CSB_V22_DRAGON_HEIGHT/2)*
@@ -1572,14 +1575,19 @@ int main(void)
         assert(2*material[centre] > 3*material[rim] &&
                material[centre] == material[centre+1] &&
                material[centre+2] == 0);
-        /* F0695 writes black to both shell inks at light row four. */
+        /* F0695 writes black to both shell inks at light row four.
+         * The unreplaced ink 8 remains dim red in G8155. */
+        active[8][0] = 27;
         csb_v1_fmtowns_f0093_viewport_palette(active, 4, 10, 11);
         assert(csb_v22_red_dragon_material(active, material, material+size, size));
+        flecks = 0;
         for (int y = 0; y < CSB_V22_DRAGON_HEIGHT; ++y)
             for (int x = 0; x < CSB_V22_DRAGON_WIDTH/4; ++x) {
                 size_t i = 4u*((size_t)y*CSB_V22_DRAGON_WIDTH+x);
-                assert(!material[i] && !material[i+1] && !material[i+2]);
+                assert(material[i] <= 110 && !material[i+1] && !material[i+2]);
+                flecks += material[i] > 35;
             }
+        assert(flecks > 500);
         free(material);
     }
     assert(!csb_v22_red_dragon_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));

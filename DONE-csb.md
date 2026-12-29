@@ -24029,3 +24029,22 @@ triggers it in both directions. Both editions fail against the previous
 runtime and pass with the fix. The full local accumulator passes
 11,777 checks. These are controlled transitions, not a natural-play
 or emulator timing comparison.
+## CSB Modern Red Dragon source palette and shell flecks
+
+The original catalogue's 0527–0530 correspond to F31 G665–G668.
+The base palette renders their shell ochre. On maps 3 and 9, C24
+owns the F0093 replacements for inks 9 and 10, producing red. The
+separate ink 8 remains bright red and has 386, 900, 980 and 399
+samples in the four original views respectively.
+
+Modern now adds sparse red flecks to the continuous scale material.
+Their placement is procedural and follows the source ink distribution
+in aggregate. The source does not contain a photographic surface map.
+The shared material test checks the flecks and the dim-light response.
+The F31E/J original-media tests check all four indexed views, transparency
+and output colours at light rows 0 and 4. The controlled Modern GL scene
+passes on software GL and AMD with the updated material. Natural turns,
+other palette owners and visual approval at 4K remain open.
+
+See [Modern creature references](docs/csb/MODERN_CREATURE_REFERENCES.md)
+for the four-view workflow and known coverage gaps.
