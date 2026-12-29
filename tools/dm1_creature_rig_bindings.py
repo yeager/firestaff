@@ -152,7 +152,12 @@ def biped(r):
         elbow = r.add("Elbow"+suffix, arm, elbows[side])
         hand = r.add("Wrist"+suffix, elbow, wrists[side])
         leg = r.add("Hip"+suffix, pelvis, (.51*x, hip_y, 0))
-        knee = r.add("Knee"+suffix, leg, (.7*x, hip_y*.55, .07))
+        # G658 bends both knees forward. Bob's offset stride places
+        # their centres at different heights and depths at phase zero.
+        knee_head = (.7*x, hip_y*.55, .07)
+        if k == 22:
+            knee_head = [(-.36, .466, .233), (.36, .404, .166)][side]
+        knee = r.add("Knee"+suffix, leg, knee_head)
         foot = r.add("Ankle"+suffix, knee, (.8*x, .12, -.076*sign if k == 10 else 0))
         if k in (2, 10):
             for i, (vx, y, z) in enumerate(r.points):
@@ -611,7 +616,7 @@ REST_FINGERPRINTS = (
     "cc136d2e563e44857be358e761e4df9446833d4c574d4ef140d6e0274df107f8",  # 19 Materializer
     "433a8fab5d63dd7331fd70a0ff3a3039e184f42cc5f3968644009a9790b66586",  # 20 Water Elemental
     "d5a59f85e91b890421b5107548702a9171b73c3fb899f1afa6ff1f3815d12da2",  # 21 Oitu
-    "fcfefc960e20214c7d9d21976d8e25799836ff4d76c15016fd701e80755d75a9",  # 22 Demon
+    "7f1f85965677e9403bda83aa332267962b098308faabe59175fa47afb665f503",  # 22 Demon
     "55f1a4f6910e38443875e7a90a38d1ff4e278d51eac2e03ac326c795861e74fb",  # 23 Lord Chaos
     "232f0f134cfa5dede8bff2c9772fdfa5b0ee8ed8a2e45600fa5aaa549ae77461",  # 24 Red Dragon
     "759721a47c814aeeef9d1a82a987be7bdd9a3c5884ad74fea39ee191e8fe8218",  # 25 Lord Order

@@ -977,6 +977,18 @@ int main(void){
      CHECK(shoulders[edge].y>shoulders[0].y+0.06f);
     }
    }
+   /* G657 raises one narrow hook. G658 keeps both knees well
+    * ahead of the waist in the offset stance. Bob emits ten points
+    * on each tip ring and 42 points per kneecap. */
+   float tip[2]={0},knee[2]={0};
+   for(unsigned side=0;side<2;side++){
+    for(unsigned j=0;j<10;j++)
+     tip[side]+=a.vertices[1845+80*side+j].y/10;
+    for(unsigned j=0;j<42;j++)
+     knee[side]+=a.vertices[2211+42*side+j].z/42;
+   }
+   CHECK(tip[1]>1.59f&&tip[1]>tip[0]+0.45f);
+   CHECK(knee[0]>0.13f&&knee[1]>0.22f&&knee[0]+knee[1]>0.38f);
    DM1ModernCreatureMaterial coils,gold;
    CHECK(dm1_modern_creature_material(t,1,&coils)&&dm1_modern_creature_material(t,3,&gold));
    CHECK(coils.baseColor[2]>coils.baseColor[0]*5&&gold.emissive[1]>0.4f);

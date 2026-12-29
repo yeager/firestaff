@@ -62,8 +62,10 @@ body_cheek = head(stem([(0.105,-0.423,1.611),(0.15,-0.319,1.638),(0.191,-0.166,1
 
 # Taper the curling forelimbs to points. The wrists coil inward at
 # rest and spread to either side of the muzzle in the attack frame.
-def arm(d) = tube(spline([(0.342*d,0.017,1.489),(0.482*d,-0.11,1.348),(0.611*d,-0.193,1.123),(0.6*d,-0.245,0.99),(0.484*d,-0.321,0.944),(0.273*d,-0.479,1.002),(0.165*d,-0.62,1.093)],n=3),r=0.077,segs=9) | rot(s*6*d,0,0,origin=(0,0,1.49))
-def curl(d) = tube([(0.182*d,-0.591,1.073),(0.148*d,-0.665-0.075*hit,1.121),(d*(0.133+0.028*hit),-0.707-0.184*hit,1.191),(d*(0.173+0.079*hit),-0.691-0.283*hit,1.276),(d*(0.25+0.061*hit),-0.641-0.393*hit,1.336),(d*(0.327+0.065*hit),-0.602-0.478*hit,1.327),(d*(0.381+0.028*hit),-0.585-0.568*hit,1.266),(d*(0.407-0.041*hit),-0.578-0.637*hit,1.206)],r=[0.083,0.074,0.066,0.052,0.04,0.026,0.014,0.003],segs=10) | rot(s*6*d,0,0,origin=(0,0,1.49))
+def arm(d) = tube(spline([(0.342*d,0.017,1.489),(0.482*d,-0.11,1.364),(0.611*d,-0.193,1.123),(0.6*d,-0.245,0.954),(0.484*d,-0.321,0.893),(0.273*d,-0.479,0.962),(0.165*d,-0.62,1.093)],n=3),r=0.091,segs=9) | rot(s*6*d,0,0,origin=(0,0,1.49))
+# One hook climbs past the brow in G657 and G658. Both reach forward for G660.
+def lift(d) = (1-d)*0.5*(1-hit)+0.06*hit
+def curl(d) = tube([(0.182*d,-0.591,1.073),(0.148*d,-0.665-0.075*hit,1.121),(d*(0.133+0.028*hit),-0.707-0.184*hit,1.191),(d*(0.173+0.079*hit),-0.691-0.283*hit,1.276+0.03*lift(d)),(d*(0.25+0.061*hit),-0.641-0.393*hit,1.336+0.08*lift(d)),(d*(0.327+0.065*hit),-0.602-0.478*hit-0.036*lift(d),1.327+0.17*lift(d)),(d*(0.381+0.028*hit),-0.585-0.568*hit-0.081*lift(d),1.266+0.34*lift(d)),(d*(0.407-0.041*hit),-0.578-0.637*hit-0.21*lift(d),1.206+0.54*lift(d))],r=[0.083,0.074,0.066,0.052,0.04,0.026,0.014,0.003],segs=10) | rot(s*6*d,0,0,origin=(0,0,1.49))
 def bicep(d) = egg(0.501*d,-0.125,1.297,0.098,0.102,0.181) | rot(-19, -31*d,0,origin=(0.501*d,-0.125,1.297)) | rot(s*6*d,0,0,origin=(0,0,1.49))
 body_bicep_l = bicep(1)
 body_bicep_r = bicep(-1)
@@ -72,10 +74,11 @@ body_arm_r = arm(-1)
 accent_curl_l = curl(1)
 accent_curl_r = curl(-1)
 
-# Bent thighs and offset, split feet give both legs a profile.
+# G658 pushes the bent knees forward of the waist. The Tripo study
+# suggests a deeper stance. Keep the two planted feet and gait pivots.
 def stride(k,d) = k | rot(d*(7*s+6-4*hit),0,0,origin=(0,0.1,0.808))
-def haunch(d) = stride(tube([(0.113*d,0.125,0.81),(d*0.214,0.116,0.768),(d*0.304,0.016,0.672),(d*0.376,-0.093,0.549),(d*0.394,-0.117,0.452)],r=[0.15,0.178,0.169,0.131,0.102],segs=10),d)
-def shin(d) = stride(stem([(d*0.39,-0.115,0.474),(d*0.377,-0.086,0.404),(d*0.328,0.069,0.25),(d*0.301,0.154,0.136),(d*0.377,0.073,0.065)],[0.098,0.091,0.077,0.06,0.066]),d)
+def haunch(d) = stride(tube([(0.113*d,0.125,0.81),(d*0.214,0.116,0.768),(d*0.304,-0.038,0.672),(d*0.376,-0.187,0.549),(d*0.394,-0.218,0.452)],r=[0.15,0.178,0.193,0.16,0.122],segs=10),d)
+def shin(d) = stride(stem([(d*0.39,-0.215,0.474),(d*0.377,-0.175,0.404),(d*0.328,0.033,0.25),(d*0.301,0.154,0.136),(d*0.377,0.073,0.065)],[0.108,0.101,0.09,0.069,0.066]),d)
 def toes(d,j) = stride(stem([(d*(0.348+j*0.008),0.111,0.078),(d*(0.406+j*0.028),-0.016,0.058),(d*(0.497+j*0.058),-0.206+j*0.046,0.035)],[0.069,0.051,0.012]),d)
 body_thigh_l = haunch(1)
 body_thigh_r = haunch(-1)
@@ -85,8 +88,8 @@ dark_hoof_l = toes(1,1)
 dark_hoof_r = toes(-1,1)
 dark_claw_l = toes(1,-1)
 dark_claw_r = toes(-1,-1)
-def knee(d) = stride(egg(0.391*d,-0.117,0.461,0.104,0.117,0.127),d)
-def calf(d) = stride(egg(0.348*d,0.016,0.322,0.087,0.098,0.153) | rot(43,0,0,origin=(0.348*d,0.016,0.322)),d)
+def knee(d) = stride(egg(0.391*d,-0.218,0.461,0.119,0.127,0.134),d)
+def calf(d) = stride(egg(0.348*d,-0.051,0.322,0.098,0.115,0.179) | rot(52,0,0,origin=(0.348*d,-0.051,0.322)),d)
 def foot(d) = stride(egg(0.385*d,0.049,0.068,0.086,0.121,0.069),d)
 accent_knee_l = knee(1)
 accent_knee_r = knee(-1)
