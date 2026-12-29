@@ -16,6 +16,7 @@ typedef struct CSB_TripoTriangle {
 #include "csb_v22_tripo_golem_attack.inc"
 #include "csb_v22_tripo_golem_albedo.inc"
 #include "csb_v22_tripo_golem_pbr.inc"
+#include "csb_v22_golem_rig.inc"
 
 #define TRIPO_FACE_COUNT (sizeof(tripo_golem_faces) / sizeof(tripo_golem_faces[0]))
 
@@ -49,6 +50,59 @@ static void pose_vertex(const CSB_TripoVertex *v, int delta, int attack, float p
     p[0] = cosine[delta]*x + sine[delta]*z;
     p[1] = y;
     p[2] = -sine[delta]*x + cosine[delta]*z;
+}
+
+/* Produce the same source-indexed pose for mesh expansion and skinning. */
+static int golem_pose(int delta, int attack, float (*posed)[3])
+{
+    enum { vertex_count = sizeof(tripo_golem_vertices) /
+                          sizeof(tripo_golem_vertices[0]) };
+    /* G0219:1636 and DEFS.H M618:2392 give G584 + 25 + 1 = G610.
+     * Both profiles use the same Bob stance. The side table stores
+     * signed YZ offsets in hundred-thousandths of a dungeon square. */
+    _Static_assert(sizeof(tripo_golem_side)/sizeof(tripo_golem_side[0]) == vertex_count,
+                   "Regenerate the G610 pose after editing the mesh");
+    /* F0115:5321-5360 uses G609 at delta 2 outside the attack.
+     * The front stance shifts X only, in the same units as G610. */
+    _Static_assert(sizeof(tripo_golem_front)/sizeof(tripo_golem_front[0]) == vertex_count,
+                   "Regenerate the G609 pose after editing the mesh");
+    int profile = (delta & 1) && !attack;
+    int front = delta == 2 && !attack;
+    for (int i = 0; i < vertex_count; ++i) {
+        CSB_TripoVertex v = tripo_golem_vertices[i];
+        if (front) v.x += tripo_golem_front[i] * 0.00001f;
+        if (profile) {
+            v.y += tripo_golem_side[i][0] * 0.00001f;
+            v.z += tripo_golem_side[i][1] * 0.00001f;
+        }
+        pose_vertex(&v, delta, attack, posed[i]);
+    }
+    /* ReDMCSB DUNVIEW.C G0219:1636, F0115:5321-5360 and DEFS.H
+     * M618:2392 select G611 for C09 from behind. Unlike G609, the
+     * club clears the crown. Counterbalance shoulders and legs before
+     * rebuilding normals, keeping the original mesh for UV projection. */
+    if (delta == 0 && !attack) {
+        for (size_t j = 0; j < sizeof(tripo_golem_rear)/sizeof(tripo_golem_rear[0]); ++j) {
+            unsigned i = tripo_golem_rear[j].index;
+            if (i >= vertex_count) return 0;
+            pose_vertex(&tripo_golem_rear[j].point, delta, attack, posed[i]);
+        }
+        _Static_assert(sizeof(tripo_golem_balance)/sizeof(tripo_golem_balance[0]) == vertex_count,
+                       "Regenerate the G611 pose after editing the mesh");
+        for (int i = 0; i < vertex_count; ++i)
+            posed[i][0] -= tripo_golem_balance[i] * 0.00001f;
+    }
+    /* G0219:1636 and DEFS.H M618:2392 give G584 + 25 + 3 = G612.
+     * The Bob swing moves the connected forearm and club before the
+     * torso lean. All affected points remain above the hip blend. */
+    if (delta == 2 && attack) {
+        for (size_t j = 0; j < sizeof(tripo_golem_attack)/sizeof(tripo_golem_attack[0]); ++j) {
+            unsigned i = tripo_golem_attack[j].index;
+            if (i >= vertex_count) return 0;
+            pose_vertex(&tripo_golem_attack[j].point, delta, attack, posed[i]);
+        }
+    }
+    return 1;
 }
 
 static void accumulate_normals(const float (*points)[3], float (*normals)[3],
@@ -133,51 +187,9 @@ int csb_v22_tripo_golem_build(int delta, int attack, float *vertices,
         !vertices || capacity < TRIPO_FACE_COUNT * 3 * 8 ||
         TRIPO_FACE_COUNT * 3 > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES)
         return 0;
-    /* G0219:1636 and DEFS.H M618:2392 give G584 + 25 + 1 = G610.
-     * Both profiles use the same Bob stance. The side table stores
-     * signed YZ offsets in hundred-thousandths of a dungeon square. */
-    _Static_assert(sizeof(tripo_golem_side)/sizeof(tripo_golem_side[0]) == vertex_count,
-                   "Regenerate the G610 pose after editing the mesh");
-    /* F0115:5321-5360 uses G609 at delta 2 outside the attack.
-     * The front stance shifts X only, in the same units as G610. */
-    _Static_assert(sizeof(tripo_golem_front)/sizeof(tripo_golem_front[0]) == vertex_count,
-                   "Regenerate the G609 pose after editing the mesh");
+    if (!golem_pose(delta, attack, posed)) return 0;
     int profile = (delta & 1) && !attack;
     int front = delta == 2 && !attack;
-    for (int i = 0; i < vertex_count; ++i) {
-        CSB_TripoVertex v = tripo_golem_vertices[i];
-        if (front) v.x += tripo_golem_front[i] * 0.00001f;
-        if (profile) {
-            v.y += tripo_golem_side[i][0] * 0.00001f;
-            v.z += tripo_golem_side[i][1] * 0.00001f;
-        }
-        pose_vertex(&v, delta, attack, posed[i]);
-    }
-    /* ReDMCSB DUNVIEW.C G0219:1636, F0115:5321-5360 and DEFS.H
-     * M618:2392 select G611 for C09 from behind. Unlike G609, the
-     * club clears the crown. Counterbalance shoulders and legs before
-     * rebuilding normals, keeping the original mesh for UV projection. */
-    if (delta == 0 && !attack) {
-        for (size_t j = 0; j < sizeof(tripo_golem_rear)/sizeof(tripo_golem_rear[0]); ++j) {
-            unsigned i = tripo_golem_rear[j].index;
-            if (i >= vertex_count) return 0;
-            pose_vertex(&tripo_golem_rear[j].point, delta, attack, posed[i]);
-        }
-        _Static_assert(sizeof(tripo_golem_balance)/sizeof(tripo_golem_balance[0]) == vertex_count,
-                       "Regenerate the G611 pose after editing the mesh");
-        for (int i = 0; i < vertex_count; ++i)
-            posed[i][0] -= tripo_golem_balance[i] * 0.00001f;
-    }
-    /* G0219:1636 and DEFS.H M618:2392 give G584 + 25 + 3 = G612.
-     * The Bob swing moves the connected forearm and club before the
-     * torso lean. All affected points remain above the hip blend. */
-    if (delta == 2 && attack) {
-        for (size_t j = 0; j < sizeof(tripo_golem_attack)/sizeof(tripo_golem_attack[0]); ++j) {
-            unsigned i = tripo_golem_attack[j].index;
-            if (i >= vertex_count) return 0;
-            pose_vertex(&tripo_golem_attack[j].point, delta, attack, posed[i]);
-        }
-    }
     accumulate_normals((const float (*)[3])posed, normals, vertex_count);
     for (size_t i = 0; i < TRIPO_FACE_COUNT; ++i) {
         const CSB_TripoTriangle *face = &tripo_golem_faces[i];
@@ -280,3 +292,5 @@ int csb_v22_tripo_golem_place(const float *local, int count,
     }
     return 1;
 }
+
+#include "csb_v22_golem_skin.inc"
