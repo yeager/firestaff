@@ -96,3 +96,21 @@ The revised finish reduces normal amplitude, raises roughness and uses
 bounded procedural flecks. These are artistic choices informed by the
 source palette. The capture is a fixed scene and does not measure frame
 pacing or establish HDR10 output.
+
+## Post-merge temporal and motion sample
+
+The fixed F31E C22 scene was measured on the local Ryzen 9 9950X3D
+radeonsi GPU with Mesa 26.2.4. Six completed draws followed one warmup.
+Camera motion was enabled in every run. Shared output excludes window
+presentation and gameplay. The medians below are milliseconds.
+
+| Output | Scene scale | Temporal off | Temporal on |
+| --- | --- | --- | --- |
+| 3840 × 2160 | 50% | 47.48 | 64.79 |
+| 3840 × 2160 | 70% | 69.58 | 89.16 |
+| 7680 × 2160 | 50% | 96.26 | 123.47 |
+| 7680 × 2160 | 70% | 138.09 | 173.59 |
+
+These short samples show the cost of temporal processing and output size on
+this integrated GPU. They do not establish sustained frame pacing, discrete
+GPU performance or HDR10 display negotiation. None met a 16.7 ms budget.
