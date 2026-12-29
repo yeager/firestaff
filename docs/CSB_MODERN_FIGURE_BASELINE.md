@@ -78,3 +78,12 @@ weighted cloth and arm motion. Its source is G670 front only. The other
 directions and idle movement are inferred. F31E/J projection tests and
 controlled GL tests passed. The sheets remain provisional and do not
 establish natural encounter parity or photorealism.
+
+## Post-merge projection refresh
+
+The updated shared meshes required CSB-specific adjustments to the Skeleton
+guard, Vexirk robe and Red Dragon head and rear tail. The controlled F31E/J
+projection and GL tests passed. The rear Dragon silhouette overlap rose from
+77.1% to 82.2% in the controlled view. The current sheets were reviewed again
+and their hashes recorded. The score remains provisional. The models still
+show simplified surfaces, and natural encounters and 4K motion require review.

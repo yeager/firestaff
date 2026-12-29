@@ -24502,3 +24502,17 @@ The GL probe verified the grain projection and invalid-input rejection.
 The shared-item and wide viewport tests passed. All 363 controlled
 catalog images matched across editions. Angular highlights and natural
 gameplay appearance remain open for review.
+
+## CSB Modern post-merge visual evidence
+
+After integrating the shared mesh changes, the Skeleton guard, Vexirk robe
+and Dragon head and rear tail were fitted to their CSB source projections.
+The Dragon rear silhouette overlap improved from 77.1% to 82.2% in the
+controlled view. Both editions passed the focused Modern and wide GL tests,
+the stone and torch and chest material tests, and the shared creature test.
+
+The private F31E sheets were regenerated and reviewed. Their hashes and
+provisional notes are in the figure review records. All 27 figure measurement
+rows and the scoring tests passed. The separate object measurement tests
+also passed. These checks do not establish photorealism or natural encounter
+parity. Close-range lighting and 4K motion remain open.
