@@ -32,8 +32,11 @@ def main():
         raise ValueError("Unsupported active raster")
     payload = (var("VDC0", "VRAM", 65536) + var("VDC0", "SAT", 512) +
                var("VCE", "color_table", 1024) + registers)
-    cases = [(3840, 2160, "16:9"), (3840, 2160, "32:9"),
-             (3840, 1080, "32:9"), (3440, 1440, "21:9")]
+    cases = [(1920, 1200, "16:10"), (2560, 1600, "16:10"),
+             (3840, 1600, "21:9"),
+             (3840, 2160, "16:9"), (4096, 2160, "16:9"), (3840, 2160, "32:9"),
+             (3840, 1080, "32:9"), (3440, 1440, "21:9"),
+             (5120, 1440, "32:9")]
     for width, height, aspect in cases:
         result = subprocess.run([sys.argv[1], str(width), str(height), aspect],
                                 input=payload, timeout=120)

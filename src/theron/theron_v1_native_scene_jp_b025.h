@@ -4,13 +4,24 @@
 #include "theron_v1_scene_cold_mapped_bus.h"
 #include "theron_v1_scene_cold_host.h"
 #include "theron_v1_native_scene_jp_b501.h"
+#include "theron_v1_native_scene_jp_b5ce.h"
 
 /* Bank $70 patches the JSR operand at $B026/$B027 from the descriptor
  * pointer at $01/$02. The actor returns here after the $B022 JSR. */
 static inline bool theron_v1_native_scene_jp_b025_owns(
     TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
 {
-    if (jb501_owns(b,c)) return true;
+    if (b && b->bound && c && c->pc==0xb025u && c->sp==0xf9u &&
+        !(c->p&0x28u) && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
+        b->mpr[2]==0x68 && b->mpr[3]==0x74 && b->mpr[4]==0x7b &&
+        b->mpr[5]==0x70 && b->mpr[6]==0x69 && b->mpr[7]==0 &&
+        jb29_code(b,0x2001,(const uint8_t[]){0x3b,0xa2,0xeb,0xaf},4) &&
+        jb29_code(b,0xa239,(const uint8_t[]){0x20,0xe8,0xaf,0x94,0xa0,1,0,0x9b,0xb6},9) &&
+        jb29_code(b,0xb025,(const uint8_t[]){0x20,0x9b,0xb6,0xa9,7,0x4c,0xa3,0x59},8) &&
+        jb29_code(b,0xb69b,(const uint8_t[]){0xa5,0x47,0x8d,0x3e,0x29,0xc9,0,0xd0,0x19,
+          0x64,0x0a,0x20,0xdf,0xc1},14) &&
+        jb29_code(b,0x21fa,(const uint8_t[]){0,0,0x29,0x42,0x76,0x40},6)) return true;
+    if (jb501_owns(b,c) || jb5ce_owns(b,c)) return true;
     uint8_t cursor=0;
     if (b && b->bound && theron_v1_scene_cold_bus_read(b,0x2001,&cursor) &&
         cursor==0x4d && b && b->bound && c && c->pc==0xb025u && c->sp==0xf9u &&
@@ -61,6 +72,18 @@ static inline bool theron_v1_native_scene_jp_b025_owns(
             }
         if(matched) return true;
     }
+    /* $A242 selects $B775. The cursor points at the JSR operand
+     * until the callee returns to $B028. */
+    if (b && b->bound && c && c->pc==0xb025u && c->sp==0xf9u &&
+        !(c->p&0x28u) && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
+        b->mpr[2]==0x68 && b->mpr[3]==0x74 && b->mpr[4]==0x7b &&
+        b->mpr[5]==0x70 && b->mpr[6]==0x69 && b->mpr[7]==0 &&
+        jb29_code(b,0x2001,(const uint8_t[]){0x44,0xa2},2) &&
+        jb29_code(b,0xa242,(const uint8_t[]){0x20,0xe8,0xaf,0x94,0xa0,0,0xff,0x75,0xb7},9) &&
+        jb29_code(b,0xb025,(const uint8_t[]){0x20,0x75,0xb7,0xa9,7,0x4c,0xa3,0x59},8) &&
+        jb29_code(b,0xb775,(const uint8_t[]){0x20,0x88,0xaf,0xf0,7},5) &&
+        jb29_code(b,0x21fa,(const uint8_t[]){0,0,0x29,0x42,0x76,0x40},6))
+        return true;
     /* $A21E selects $B431. The subentry advances the descriptor cursor
      * to $A220 before the actor returns to the patched JSR. */
     if (b && b->bound && c && c->pc==0xb025u && c->sp==0xf9u &&

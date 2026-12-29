@@ -214,9 +214,18 @@ static inline TheronUsB0Result theron_v1_native_scene_us_b0_draw_step(
                ub0_code(b,at,(const uint8_t[]){0x4b,0xb3},2);
     bool second=ub0_code(b,at,(const uint8_t[]){0x0d,0xb4},2) ||
                 ub0_code(b,at,(const uint8_t[]){0x14,0xb4},2);
+    bool descriptor7=ub0_code(b,0xb0a9,(const uint8_t[]){0x1e,0xb7},2);
+    bool descriptor6=ub0_code(b,0xb0a9,(const uint8_t[]){0x51,0xb6},2);
+    bool descriptor4=ub0_code(b,0xb0a9,(const uint8_t[]){0x84,0xb5},2);
     bool descriptor3=ub0_code(b,0xb0a9,(const uint8_t[]){0xb4,0xb4},2);
     bool descriptor2=ub0_code(b,0xb0a9,(const uint8_t[]){0xeb,0xb3},2);
-    if(descriptor3 ? !(ub0_code(b,at,(const uint8_t[]){0xc7,0xb4},2) &&
+    if(descriptor7 ? !(ub0_code(b,at,(const uint8_t[]){0x36,0xb7},2) &&
+        ub0_code(b,0xb734,(const uint8_t[]){0x20,0xbf,0xad},3)) :
+       descriptor6 ? !(ub0_code(b,at,(const uint8_t[]){0x73,0xb6},2) &&
+        ub0_code(b,0xb671,(const uint8_t[]){0x20,0xbf,0xad},3)) :
+       descriptor4 ? !(ub0_code(b,at,(const uint8_t[]){0xa6,0xb5},2) &&
+        ub0_code(b,0xb5a4,(const uint8_t[]){0x20,0xbf,0xad},3)) :
+       descriptor3 ? !(ub0_code(b,at,(const uint8_t[]){0xc7,0xb4},2) &&
         ub0_code(b,0xb4c5,(const uint8_t[]){0x20,0xbf,0xad},3)) :
        descriptor2 ? !(second && ub0_code(b,0xb40b,
         (const uint8_t[]){0x20,0xbf,0xad,0xa5,0x4f,0xa2,0x09,0x20,0xbf,0xad},10)) : !first)

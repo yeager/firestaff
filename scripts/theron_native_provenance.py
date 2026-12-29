@@ -11,6 +11,7 @@ SCHEMA = 2
 REQUIRED = (
     "CMakeLists.txt",
     "cmake/TheronNativeProvenance.cmake",
+    "cmake/TheronNativeProvenance.cmake",
     "scripts/theron_native_provenance.py",
     "tests/test_theron_v1_native_frontend.c",
     "src/shared/firestaff_zip_extract.c",

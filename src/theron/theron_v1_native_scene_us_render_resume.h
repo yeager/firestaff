@@ -37,6 +37,12 @@ static inline bool ub0_render_resume_step(TheronV1SceneColdMappedBus *b,
     case 0xaf9d:
         if(!jb29_pop(b,&c,&lo) || !jb29_pop(b,&c,&hi) ||
            !((hi==0xb3u && (lo==0x44u || lo==0x4bu)) ||
+             (hi==0xb7u && lo==0x36u &&
+              jb29_code(b,0xb0a9,(const uint8_t[]){0x1e,0xb7},2)) ||
+             (hi==0xb6u && lo==0x73u &&
+              jb29_code(b,0xb0a9,(const uint8_t[]){0x51,0xb6},2)) ||
+             (hi==0xb5u && lo==0xa6u &&
+              jb29_code(b,0xb0a9,(const uint8_t[]){0x84,0xb5},2)) ||
              (hi==0xb4u && lo==0xc7u &&
               jb29_code(b,0xb0a9,(const uint8_t[]){0xb4,0xb4},2)) ||
              (hi==0xb4u && (lo==0x0du || lo==0x14u) &&

@@ -238,6 +238,27 @@ def valid_receipt(receipt, mode):
     return isinstance(changes, int) and (changes > 0 if mode == "move" else changes == 0)
 
 
+def replay_environment(region, mode, trace_pose_chain=False):
+    """Isolate replay inputs from ambient world settings."""
+    env = {key: value for key, value in os.environ.items()
+           if not key.startswith("FIRESTAFF_THERON_WORLD_")}
+    env.update({
+        "FIRESTAFF_THERON_WORLD_PROBE": "script",
+        "FIRESTAFF_THERON_WORLD_PROBE_FRAME": "4399",
+        "FIRESTAFF_THERON_WORLD_PROBE_SCRIPT": cold_plan(mode != "control"),
+        "FIRESTAFF_THERON_WORLD_DIAGNOSTICS": "1",
+        "FIRESTAFF_THERON_WORLD_VERIFY_REPLAY": "1",
+    })
+    if region == "jp":
+        env["FIRESTAFF_THERON_WORLD_VERIFY_MOTION"] = mode
+    else:
+        env["FIRESTAFF_THERON_WORLD_VERIFY_US_MOTION"] = "1"
+    if trace_pose_chain:
+        env["FIRESTAFF_THERON_WORLD_TRACE_POSE_GATE"] = "1"
+        env["FIRESTAFF_THERON_WORLD_TRACE_POSE_CHAIN"] = "1"
+    return env
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--executable", type=Path, required=True,
@@ -251,6 +272,8 @@ def main():
     selection.add_argument("--case", action="append",
                            choices=("jp-control", "jp-move", "us-replay"),
                            help="run a specific replay; repeat to select multiple cases")
+    parser.add_argument("--trace-pose-chain", action="store_true",
+                        help="include bounded pose-chain diagnostics in private logs")
     parser.add_argument("--timeout", type=int, default=600,
                         help="seconds per replay (default 600)")
     args = parser.parse_args()
@@ -288,19 +311,7 @@ def main():
     results = []
     for (region, mode), log in zip(cases, logs):
         executable_sha256 = executable_digest(executable)
-        env = {key: value for key, value in os.environ.items()
-               if not key.startswith("FIRESTAFF_THERON_WORLD_")}
-        env.update({
-            "FIRESTAFF_THERON_WORLD_PROBE": "script",
-            "FIRESTAFF_THERON_WORLD_PROBE_FRAME": "4399",
-            "FIRESTAFF_THERON_WORLD_PROBE_SCRIPT": cold_plan(mode != "control"),
-            "FIRESTAFF_THERON_WORLD_DIAGNOSTICS": "1",
-            "FIRESTAFF_THERON_WORLD_VERIFY_REPLAY": "1",
-        })
-        if region == "jp":
-            env["FIRESTAFF_THERON_WORLD_VERIFY_MOTION"] = mode
-        else:
-            env["FIRESTAFF_THERON_WORLD_VERIFY_US_MOTION"] = "1"
+        env = replay_environment(region, mode, args.trace_pose_chain)
         descriptor = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(descriptor, "w", encoding="utf-8") as output:
             try:

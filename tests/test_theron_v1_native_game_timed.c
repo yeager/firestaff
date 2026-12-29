@@ -9,6 +9,17 @@
 #include "theron_v1_native_game_abi_power.h"
 #include "theron_v1_native_game_timed.h"
 #include "src/theron/theron_v1_native_scene_us_b0a8.h"
+#include "src/theron/theron_v1_native_scene_us_b584.h"
+#include "src/theron/theron_v1_native_scene_us_b00b.h"
+#include "src/theron/theron_v1_native_scene_us_b0b0.h"
+#include "src/theron/theron_v1_native_scene_us_b5cf.h"
+#include "src/theron/theron_v1_native_scene_us_b651.h"
+#include "src/theron/theron_v1_native_scene_us_b71e.h"
+#include "src/theron/theron_v1_native_scene_us_b7f8.h"
+#include "src/theron/theron_v1_native_scene_us_b82c.h"
+#include "src/theron/theron_v1_native_scene_us_b851.h"
+#include "src/theron/theron_v1_native_scene_us_b8aa.h"
+#include "src/theron/theron_v1_native_scene_us_ac32.h"
 #include "theron_v1_startup_sprite_target.h"
 #include "src/theron/theron_v1_native_scene_us_render_clip.h"
 #include "src/theron/theron_v1_native_scene_us_render_service.h"
@@ -76,6 +87,54 @@ static void project(TheronV1SceneColdMappedBus *bus,const uint8_t *track,size_t 
     }
     bus->mpr[page]=saved;
 }
+/* Exercise the paired US caller guards using bytes from the authenticated
+ * Track 02. Only the live cursor, patched dispatch operand and negative
+ * corruption cases are changed. */
+static void check_us_bitfield_callers(TheronV1SceneColdMappedBus *bus,
+    const uint8_t *track,size_t n,bool iso)
+{
+    static const struct { uint16_t outer, jsr; } cases[]={
+        {0xa235,0xb5ad},{0xa23e,0xb67a},{0xa247,0xb745},
+        {0xa250,0xb7f8},{0xa259,0xb851},{0xa262,0xb8aa}
+    };
+    enum { count=sizeof cases/sizeof cases[0] };
+    uint8_t dispatch[count][2];
+    assert(bus->mpr[5]==0x70);
+    for(unsigned i=0;i<count;i++) {
+        project(bus,track,n,false,iso,0x70,cases[i].outer,9,5);
+        project(bus,track,n,false,iso,0x70,cases[i].jsr,3,5);
+        assert(ub0_code(bus,cases[i].outer,(const uint8_t[]){0x20,0x6b,0xb0},3));
+        assert(ub0_code(bus,cases[i].jsr,(const uint8_t[]){0x20,0x0b,0xb0},3));
+        for(unsigned j=0;j<2;j++)
+            assert(theron_v1_scene_cold_bus_read(bus,
+                (uint16_t)(cases[i].outer+7u+j),&dispatch[i][j]));
+    }
+    for(unsigned i=0;i<count;i++) {
+        uint16_t cursor=(uint16_t)(cases[i].jsr+2u);
+        assert(theron_v1_scene_cold_bus_write(bus,0x21f6,(uint8_t)cursor));
+        assert(theron_v1_scene_cold_bus_write(bus,0x21f7,(uint8_t)(cursor>>8)));
+        for(unsigned j=0;j<count;j++) {
+            for(unsigned k=0;k<2;k++)
+                assert(theron_v1_scene_cold_bus_write(bus,(uint16_t)(0xb0a9u+k),dispatch[j][k]));
+            /* The first caller has no dispatcher operand constraint. */
+            assert(ub_us_bitfield_caller(bus)==(i==0 || i==j));
+        }
+        for(unsigned k=0;k<2;k++)
+            assert(theron_v1_scene_cold_bus_write(bus,(uint16_t)(0xb0a9u+k),dispatch[i][k]));
+        uint16_t addresses[]={0x21f6,0x21f7,cases[i].jsr,
+            (uint16_t)(cases[i].jsr+1u),(uint16_t)(cases[i].jsr+2u),0xb0a9,0xb0aa};
+        unsigned limit=i==0?5u:7u;
+        for(unsigned k=0;k<limit;k++) {
+            uint8_t original;
+            assert(theron_v1_scene_cold_bus_read(bus,addresses[k],&original));
+            assert(theron_v1_scene_cold_bus_write(bus,addresses[k],(uint8_t)(original^1u)));
+            assert(!ub_us_bitfield_caller(bus));
+            assert(theron_v1_scene_cold_bus_write(bus,addresses[k],original));
+            assert(ub_us_bitfield_caller(bus));
+        }
+    }
+}
+
 int main(int argc,char **argv)
 {
     assert(argc==6);
@@ -2754,6 +2813,512 @@ int main(int argc,char **argv)
 
 
 
+
+        /* The fourth inline scene record selects $B584. */
+        project(&host->bus,t2,n2,false,false,0x70,0xa235,9,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xb584,0x38,5);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xb0a9,0x84));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xb0aa,0xb5));
+        for(unsigned i=0;i<6;i++)
+            assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21fau+i),
+              (const uint8_t[]){0,0,0x2c,0x42,0x76,0x40}[i]));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2047,0));
+        host->cpu=(TheronV1ColdCpu){.pc=0xb0a8,.sp=0xf9,.p=0x81};
+        game.scene_chain_enabled=true; game.scene_phase=48u;
+        assert(ub584_owns(&host->bus,&host->cpu));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xa23c,0));
+        assert(!ub584_owns(&host->bus,&host->cpu));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xa23c,0x84));
+        second_steps=0;
+        while(host->cpu.pc!=0xc1dfu && second_steps++<20)
+            assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,UINT64_MAX,&vector)==
+                THERON_NATIVE_GAME_TIMED_STEP);
+        assert(second_steps<20 && host->cpu.sp==0xf5 && game.scene_phase==11u);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x21f6,&second_value) && second_value==0x98);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x21f7,&second_value) && second_value==0xb5);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f8,0xaa));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f9,0xb0));
+        project(&host->bus,t2,n2,false,false,0x70,0xadbf,15,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xaf9e,2,5);
+        host->cpu=(TheronV1ColdCpu){.pc=0xb5a0,.sp=0xf7,.p=3};
+        game.scene_phase=224u; second_steps=0;
+        while(host->cpu.pc!=0xb0abu && second_steps++<30)
+            assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,UINT64_MAX,&vector)==
+                THERON_NATIVE_GAME_TIMED_STEP);
+        assert(second_steps<30 && host->cpu.sp==0xf9 && game.scene_phase==224u);
+        /* The nonempty fourth descriptor calls the $AC32 lookup. */
+        for(unsigned i=0;i<4;i++)
+            assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21f6u+i),
+              (const uint8_t[]){0xac,0xb5,0xaa,0xb0}[i]));
+        project(&host->bus,t2,n2,false,false,0x70,0xac32,0x59,5);
+        project(&host->bus,t2,n2,false,false,0x68,0x44ed,10,2);
+        project(&host->bus,t2,n2,false,false,0x68,0x450b,10,2);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x204d,0x20));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2029,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2000,0x68));
+        host->cpu=(TheronV1ColdCpu){.pc=0xac32,.sp=0xf5,.p=1,.x=6,.y=1};
+        game.scene_phase=225u; second_steps=0;
+        while(host->cpu.pc!=0xac3du && second_steps++<20)
+            assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,UINT64_MAX,&vector)==
+                THERON_NATIVE_GAME_TIMED_STEP);
+        assert(second_steps<20 && host->cpu.sp==0xf4 && host->cpu.y==0x20);
+        /* Execute the nonempty lookup against the authentic bank table,
+         * including the four self-modified inline clip bytes. */
+        project(&host->bus,t2,n2,false,false,0x74,0x6000,8192,3);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2029,0));
+        second_steps=0;
+        while(host->cpu.pc!=0xc1dfu && second_steps++<100)
+            assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,UINT64_MAX,&vector)==
+                THERON_NATIVE_GAME_TIMED_STEP);
+        assert(second_steps<100 && host->cpu.sp==0xf3 && game.scene_phase==11u);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x21f4,&second_value) && second_value==0x85);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x21f5,&second_value) && second_value==0xac);
+
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x204d,0));
+        host->cpu=(TheronV1ColdCpu){.pc=0xac32,.sp=0xf5,.p=1};
+        game.scene_phase=225u; second_steps=0;
+        while(game.scene_phase==225u && second_steps++<10)
+            assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,UINT64_MAX,&vector)==
+                THERON_NATIVE_GAME_TIMED_STEP);
+        assert(second_steps<10 && host->cpu.pc==0xb5ad && host->cpu.sp==0xf7 &&
+            game.scene_phase==224u);
+
+        /* $B5AD's live bitfield call uses the $FB42 far descriptor.
+         * Project both code banks and table data from the authenticated US track. */
+        memcpy(host->bus.mpr,(const uint8_t[]){0xff,0xf8,0x68,0x74,0x7b,0x70,0x69,0},8);
+        project(&host->bus,t2,n2,false,false,0x70,0xb00b,0x60,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xb5ad,3,5);
+        project(&host->bus,t2,n2,false,false,0x68,0x45e3,0x4d,2);
+        project(&host->bus,t2,n2,false,false,0x68,0x44ed,10,2);
+        project(&host->bus,t2,n2,false,false,0x6f,0xdb42,0x5e,6);
+        project(&host->bus,t2,n2,false,false,0x74,0x6000,8192,3);
+        for(unsigned i=0;i<10;i++)
+            assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21f6u+i),
+              (const uint8_t[]){0xaf,0xb5,0xaa,0xb0,0,0,0x2c,0x42,0x76,0x40}[i]));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2029,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2042,3));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2043,2));
+        host->cpu=(TheronV1ColdCpu){.pc=0xb00b,.sp=0xf5,.p=3,.x=6,.y=1};
+        bool finished=false; unsigned cost=0,steps=0;
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f6,0));
+        assert(!ub00_step(&host->bus,&host->cpu,&cost,&finished));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f6,0xaf));
+        game.scene_phase=226u;
+        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,UINT64_MAX,&vector)==
+            THERON_NATIVE_GAME_TIMED_STEP);
+        assert(host->cpu.pc==0xb012 && game.scene_phase==226u);
+        while(!finished && steps++<2000) {
+            uint16_t at=host->cpu.pc;
+            if(!ub00_step(&host->bus,&host->cpu,&cost,&finished)) {
+                fprintf(stderr,"B00B failed pc=%04x sp=%02x p=%02x mpr6=%02x step=%u\n",
+                  at,host->cpu.sp,host->cpu.p,host->bus.mpr[6],steps);
+                assert(false);
+            }
+            assert(cost>0);
+        }
+        assert(finished && host->cpu.pc==0xb5b0 && host->cpu.sp==0xf7 && host->bus.mpr[6]==0x69);
+        uint8_t copied=0;
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x2032,&copied) && copied==3);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x2033,&copied) && copied==2);
+
+        /* The sixth descriptor reaches $DB42 with the $B67A bitfield
+         * caller. This is the exact nested frame captured by strict replay. */
+        project(&host->bus,t2,n2,false,false,0x70,0xb67a,3,5);
+        uint8_t saved_target_lo,saved_target_hi;
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0xb0a9,&saved_target_lo));
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0xb0aa,&saved_target_hi));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xb0a9,0x51));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xb0aa,0xb6));
+        const uint8_t sixth_db_frame[]={0x27,0x46,0x69,0x1a,0xb0,0x7c,0xb6,
+          0xaa,0xb0,0,0,0x2c,0x42,0x76,0x40};
+        for(unsigned i=0;i<sizeof sixth_db_frame;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21f1u+i),sixth_db_frame[i]));
+        host->bus.mpr[6]=0x6f;
+        assert(ubdb_frame(&host->bus));
+        host->cpu=(TheronV1ColdCpu){.pc=0xdb42,.sp=0xf0,.p=2,.a=0,.x=8,.y=0xff};
+        unsigned db_cost=0;
+        assert(ubdb_step(&host->bus,&host->cpu,&db_cost) &&
+          host->cpu.pc==0xdb43 && host->cpu.x==0 && db_cost==2);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f6,0));
+        assert(!ubdb_frame(&host->bus));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f6,0x7c));
+        host->bus.mpr[6]=0x69;
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xb0a9,saved_target_lo));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xb0aa,saved_target_hi));
+
+        /* The fifth descriptor uses the $B0B0 command parser. */
+        memcpy(host->bus.mpr,(const uint8_t[]){0xff,0xf8,0x68,0x74,0x7b,0x70,0x69,0},8);
+        project(&host->bus,t2,n2,false,false,0x70,0xb0b0,0x48,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xb5b9,0x2e,5);
+        project(&host->bus,t2,n2,false,false,0x68,0x5983,0x3b,2);
+        for(unsigned pass=0;pass<2;pass++) {
+          for(unsigned i=0;i<10;i++)
+            assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21f6u+i),
+              (const uint8_t[]){0xbb,0xb5,0xaa,0xb0,0,0,0x2c,0x42,0x76,0x40}[i]));
+          assert(theron_v1_scene_cold_bus_write(&host->bus,0x2001,0x37));
+          assert(theron_v1_scene_cold_bus_write(&host->bus,0x2002,0xa2));
+          assert(theron_v1_scene_cold_bus_write(&host->bus,0x2047,pass?0xf1:0));
+          host->cpu=(TheronV1ColdCpu){.pc=0xb0b0,.sp=0xf5,.p=3,.x=4,.y=0xff};
+          unsigned n=0,steps=0; Ub0ParserResult r=UB0P_STEP;
+          while(r==UB0P_STEP && steps++<300) {
+            uint16_t at=host->cpu.pc;
+            r=ub0p_step(&host->bus,&host->cpu,&n);
+            if(r==UB0P_INVALID) fprintf(stderr,"B0B0 failed %04x sp=%02x step=%u\n",at,host->cpu.sp,steps);
+          }
+          assert(steps<300 && n>0);
+          if(pass) assert(r==UB0P_CALL && host->cpu.pc==0xb5e7 && host->cpu.sp==0xf2);
+          else {
+            assert(r==UB0P_DONE && host->cpu.pc==0xb5cf && host->cpu.sp==0xf7);
+            uint8_t v;
+            assert(theron_v1_scene_cold_bus_read(&host->bus,0x2001,&v) && v==0x37);
+            assert(theron_v1_scene_cold_bus_read(&host->bus,0x2002,&v) && v==0xa2);
+          }
+        }
+
+        /* Post-parser $B5CF: inline $A62B argument and $B0F8 predicate. */
+        project(&host->bus,t2,n2,false,false,0x70,0xb5cf,0x18,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xa62b,0x20,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xa6ea,5,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xb0f8,0x0d,5);
+        for(unsigned pass=0;pass<3;pass++) {
+          const uint8_t frame[]={0xaa,0xb0,0,0,0x2c,0x42,0x76,0x40};
+          for(unsigned i=0;i<sizeof frame;i++)
+            assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21f8u+i),frame[i]));
+          assert(theron_v1_scene_cold_bus_write(&host->bus,0x2001,0x37));
+          assert(theron_v1_scene_cold_bus_write(&host->bus,0x2002,0xa2));
+          assert(theron_v1_scene_cold_bus_write(&host->bus,0x204b,0xfe));
+          assert(theron_v1_scene_cold_bus_write(&host->bus,0x204c,0xff));
+          assert(theron_v1_scene_cold_bus_write(&host->bus,0x271c,pass==2?1:0));
+          assert(theron_v1_scene_cold_bus_write(&host->bus,0x2047,pass==1?0xa0:0));
+          assert(theron_v1_scene_cold_bus_write(&host->bus,0x2048,0x0c));
+          host->cpu=(TheronV1ColdCpu){.pc=0xb5cf,.sp=0xf7,.p=0x80};
+          unsigned n=0,steps=0; UbPostResult r=UBPOST_STEP;
+          while(r==UBPOST_STEP && steps++<200) {
+            uint16_t at=host->cpu.pc;
+            r=ubpost_step(&host->bus,&host->cpu,&n);
+            if(r==UBPOST_INVALID) fprintf(stderr,"B5CF failed %04x sp=%02x step=%u\n",at,host->cpu.sp,steps);
+          }
+          assert(steps<200 && n>0);
+          if(pass==1) assert(r==UBPOST_CALL && host->cpu.pc==0xc188 && host->cpu.sp==0xf5);
+          else {
+            assert(r==UBPOST_DONE && host->cpu.pc==0xb0ab && host->cpu.sp==0xf9);
+            uint8_t v;
+            assert(theron_v1_scene_cold_bus_read(&host->bus,0x2001,&v) && v==0x37);
+            assert(theron_v1_scene_cold_bus_read(&host->bus,0x2002,&v) && v==0xa2);
+          }
+        }
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f8,0xab));
+        host->cpu=(TheronV1ColdCpu){.pc=0xb5cf,.sp=0xf7};
+        unsigned bad_post_cycles=0;
+        assert(ubpost_step(&host->bus,&host->cpu,&bad_post_cycles)==UBPOST_INVALID);
+
+        /* Sixth descriptor: $B651, selected by the $A23E inline record. */
+        project(&host->bus,t2,n2,false,false,0x70,0xb651,0x63,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xa23e,9,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xb0a8,8,5);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xb0a9,0x51));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xb0aa,0xb6));
+        for(unsigned i=0;i<6;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21fau+i),
+            (const uint8_t[]){0,0,0x2c,0x42,0x76,0x40}[i]));
+        host->cpu=(TheronV1ColdCpu){.pc=0xb0a8,.sp=0xf9,.p=0x81};
+        assert(ub651_owns(&host->bus,&host->cpu));
+        unsigned sixth_cycles=0;
+        assert(ub651_step(&host->bus,&host->cpu,&sixth_cycles)==UB0_STEP &&
+          host->cpu.pc==0xb651 && host->cpu.sp==0xf7 && sixth_cycles==7);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2047,0));
+        TheronUsB0Result sixth=UB0_STEP;
+        for(unsigned k=0;k<7;k++) {
+          sixth=ub651_step(&host->bus,&host->cpu,&sixth_cycles);
+          assert(sixth==UB0_STEP);
+        }
+        assert(host->cpu.pc==0xb663);
+        assert(ub651_step(&host->bus,&host->cpu,&sixth_cycles)==UB0_CLIP &&
+          host->cpu.pc==0xc1df && host->cpu.sp==0xf5);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2050,0));
+        host->cpu.pc=0xb66d; host->cpu.sp=0xf7;
+        for(unsigned k=0;k<2;k++) {
+          uint16_t at=host->cpu.pc;
+          TheronUsB0Result v=ub651_step(&host->bus,&host->cpu,&sixth_cycles);
+          if(v!=UB0_STEP) fprintf(stderr,"sixth failed %04x sp=%02x frame=%d k=%u\n",
+             at,host->cpu.sp,ub651_frame(&host->bus,true),k);
+          assert(v==UB0_STEP);
+        }
+        assert(host->cpu.pc==0xb671);
+        assert(ub651_step(&host->bus,&host->cpu,&sixth_cycles)==UB0_DRAW &&
+          host->cpu.pc==0xadbf && host->cpu.sp==0xf5);
+        host->cpu.pc=0xb674; host->cpu.sp=0xf7;
+        assert(ub651_step(&host->bus,&host->cpu,&sixth_cycles)==UB0_STEP &&
+          host->cpu.pc==0xb0ab && host->cpu.sp==0xf9);
+        /* The sixth post-call uses $A62B with its own inline record. */
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x271c,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x204b,0xfe));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x204c,0xff));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2047,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2001,0x40));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2002,0xa2));
+        host->cpu=(TheronV1ColdCpu){.pc=0xb69c,.sp=0xf7,.p=0x80};
+        unsigned post_steps=0;
+        while(host->cpu.pc!=0xb0ab && post_steps++<100) {
+          uint16_t at=host->cpu.pc;
+          TheronUsB0Result v=ub651_step(&host->bus,&host->cpu,&sixth_cycles);
+          if(v!=UB0_STEP) fprintf(stderr,"sixth post failed %04x sp=%02x\n",at,host->cpu.sp);
+          assert(v==UB0_STEP);
+        }
+        assert(post_steps<100 && host->cpu.sp==0xf9);
+        uint8_t cursor;
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x2001,&cursor) && cursor==0x40);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x2002,&cursor) && cursor==0xa2);
+        /* $A6EC enters the inline helper with a saved cursor on stack.
+         * Its $59A5 tail remains owned by the sixth descriptor. */
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f6,0x40));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f7,0xa2));
+        host->cpu=(TheronV1ColdCpu){.pc=0xa6ec,.sp=0xf5,.p=1,.a=4};
+        game.scene_phase=229u;
+        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,UINT64_MAX,&vector)==
+          THERON_NATIVE_GAME_TIMED_STEP);
+        assert(host->cpu.pc==0x59a5 && host->cpu.sp==0xf5 && game.scene_phase==229u);
+        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,UINT64_MAX,&vector)==
+          THERON_NATIVE_GAME_TIMED_STEP);
+        assert(host->cpu.pc==0x59a6 && game.scene_phase==229u);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xa245,0));
+        assert(!ub651_frame(&host->bus,false));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xa245,0x51));
+
+        /* Seventh descriptor, live $47=$03: $B71E branches to the
+         * $AC32 lookup and then the $B00B bitfield call. */
+        project(&host->bus,t2,n2,false,false,0x70,0xb71e,0x62,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xa247,9,5);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xb0a9,0x1e));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xb0aa,0xb7));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2047,3));
+        host->cpu=(TheronV1ColdCpu){.pc=0xb0a8,.sp=0xf9,.p=0x91,.a=0xff,.x=0x20};
+        assert(ub71_owns(&host->bus,&host->cpu));
+        unsigned seventh_cycles=0;
+        assert(ub71_step(&host->bus,&host->cpu,&seventh_cycles)==UB0_STEP &&
+          host->cpu.pc==0xb71e && host->cpu.sp==0xf7);
+        for(unsigned i=0;i<5;i++)
+          assert(ub71_step(&host->bus,&host->cpu,&seventh_cycles)==UB0_STEP);
+        assert(host->cpu.pc==0xb742 && host->cpu.x==7);
+        assert(ub71_step(&host->bus,&host->cpu,&seventh_cycles)==UB0_CALL &&
+          host->cpu.pc==0xac32 && ubac32_frame(&host->bus));
+        host->cpu.pc=0xb745; host->cpu.sp=0xf7;
+        assert(ub71_step(&host->bus,&host->cpu,&seventh_cycles)==UB0_CALL &&
+          host->cpu.pc==0xb00b);
+        host->bus.mpr[6]=0x6f;
+        const uint8_t seventh_db[]={0x27,0x46,0x69,0x1a,0xb0,0x47,0xb7,0xaa,0xb0,0,0,0x2c,0x42,0x76,0x40};
+        for(unsigned i=0;i<sizeof seventh_db;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21f1u+i),seventh_db[i]));
+        assert(ubdb_frame(&host->bus));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f6,0));
+        assert(!ubdb_frame(&host->bus));
+        host->bus.mpr[6]=0x69;
+
+        /* Eighth descriptor: $B7F8 enters $B00B before the inline parser. */
+        project(&host->bus,t2,n2,false,false,0x70,0xb7f8,0x34,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xa250,9,5);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xb0a9,0xf8));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xb0aa,0xb7));
+        for(unsigned i=0;i<6;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21fau+i),
+            (const uint8_t[]){0,0,0x2c,0x42,0x76,0x40}[i]));
+        host->cpu=(TheronV1ColdCpu){.pc=0xb0a8,.sp=0xf9,.p=0x13};
+        game.scene_phase=231u;
+        assert(ub7f8_owns(&host->bus,&host->cpu));
+        unsigned eighth_cycles=0;
+        assert(ub7f8_step(&host->bus,&host->cpu,&eighth_cycles)==UB0_STEP &&
+          host->cpu.pc==0xb7f8);
+        assert(ub7f8_step(&host->bus,&host->cpu,&eighth_cycles)==UB0_CALL &&
+          host->cpu.pc==0xb00b && host->cpu.sp==0xf5);
+        host->bus.mpr[6]=0x6f;
+        const uint8_t eighth_db[]={0x27,0x46,0x69,0x1a,0xb0,0xfa,0xb7,0xaa,0xb0,0,0,0x2c,0x42,0x76,0x40};
+        for(unsigned i=0;i<sizeof eighth_db;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21f1u+i),eighth_db[i]));
+        assert(ubdb_frame(&host->bus));
+        host->bus.mpr[6]=0x69;
+        host->cpu.pc=0xb7fb; host->cpu.sp=0xf7; host->cpu.p=2;
+        assert(ub7f8_step(&host->bus,&host->cpu,&eighth_cycles)==UB0_STEP &&
+          host->cpu.pc==0xb804);
+        assert(ub7f8_step(&host->bus,&host->cpu,&eighth_cycles)==UB0_CALL &&
+          host->cpu.pc==0xb0b0);
+        Ub0ParserResult eighth_parser=ub0p_step(&host->bus,&host->cpu,&eighth_cycles);
+        assert(eighth_parser==UB0P_STEP && host->cpu.pc==0x5983);
+        /* The eighth post-call restores the inline cursor and returns. */
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x271c,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x204b,0xfe));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x204c,0xff));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2047,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2001,0x52));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2002,0xa2));
+        host->cpu=(TheronV1ColdCpu){.pc=0xb814,.sp=0xf7,.p=0x80};
+        unsigned eighth_steps=0;
+        while(host->cpu.pc!=0xb0ab && eighth_steps++<100)
+          assert(ub7f8_step(&host->bus,&host->cpu,&eighth_cycles)==UB0_STEP);
+        assert(eighth_steps<100 && host->cpu.sp==0xf9);
+        uint8_t eighth_cursor;
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x2001,&eighth_cursor) && eighth_cursor==0x52);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x2002,&eighth_cursor) && eighth_cursor==0xa2);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xb0a9,0));
+        assert(!ub7f8_frame(&host->bus,false));
+
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xb0a9,0xf8));
+        /* $B0ED dispatches $B82C for the eighth descriptor's inline clip. */
+        project(&host->bus,t2,n2,false,false,0x70,0xb82c,11,5);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xb0ee,0x2c));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xb0ef,0xb8));
+        const uint8_t cb_frame[]={4,0x52,0xa2,0xaa,0xb0,0,0,0x2c,0x42,0x76,0x40};
+        for(unsigned i=0;i<sizeof cb_frame;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21f5u+i),cb_frame[i]));
+        /* $B00B has remapped the data pages by the live clip return.
+         * The callback and parser code remain in pages 5 and 2. */
+        host->bus.mpr[3]=0x78; host->bus.mpr[4]=0x79;
+        host->cpu=(TheronV1ColdCpu){.pc=0xb0ed,.sp=0xf4,.p=1,.a=0xb8,.y=4};
+        assert(ub0p_step(&host->bus,&host->cpu,&eighth_cycles)==UB0P_CALL &&
+          host->cpu.pc==0xb82c && host->cpu.sp==0xf2);
+        assert(ub82_step(&host->bus,&host->cpu,&eighth_cycles) &&
+          host->cpu.pc==0xc1df && host->cpu.sp==0xf0);
+        host->cpu.pc=0xb836; host->cpu.sp=0xf2;
+        assert(ub82_step(&host->bus,&host->cpu,&eighth_cycles) &&
+          host->cpu.pc==0xb0f0 && host->cpu.sp==0xf4);
+        assert(ub0p_step(&host->bus,&host->cpu,&eighth_cycles)==UB0P_STEP &&
+          host->cpu.pc==0xb0f1 && host->cpu.y==4);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x271c,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x204b,0xfe));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x204c,0xff));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2047,0));
+        host->cpu=(TheronV1ColdCpu){.pc=0xb814,.sp=0xf7,.p=0x80};
+        unsigned mapped_steps=0;
+        while(host->cpu.pc!=0xb0ab && mapped_steps++<100)
+          assert(ub7f8_step(&host->bus,&host->cpu,&eighth_cycles)==UB0_STEP);
+        assert(mapped_steps<100 && host->cpu.sp==0xf9);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f6,0));
+        assert(!ub82_frame(&host->bus));
+        host->bus.mpr[3]=0x40;
+        assert(!ub82_frame(&host->bus));
+        host->bus.mpr[3]=0x74; host->bus.mpr[4]=0x7b;
+
+        /* Ninth inline descriptor and its distinct clip callback. */
+        project(&host->bus,t2,n2,false,false,0x70,0xb851,0x34,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xa259,9,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xb885,11,5);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xb0a9,0x51));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xb0aa,0xb8));
+        const uint8_t ninth_outer[]={0,0,0x2c,0x42,0x76,0x40};
+        for(unsigned i=0;i<sizeof ninth_outer;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21fau+i),ninth_outer[i]));
+        host->bus.mpr[3]=0x74; host->bus.mpr[4]=0x79;
+        host->cpu=(TheronV1ColdCpu){.pc=0xb0a8,.sp=0xf9,.p=0x13};
+        assert(ub851_owns(&host->bus,&host->cpu));
+        assert(ub851_step(&host->bus,&host->cpu,&eighth_cycles)==UB0_STEP && host->cpu.pc==0xb851);
+        assert(ub851_step(&host->bus,&host->cpu,&eighth_cycles)==UB0_CALL && host->cpu.pc==0xb00b);
+        host->cpu.pc=0xb854; host->cpu.sp=0xf7; host->cpu.p=2;
+        assert(ub851_step(&host->bus,&host->cpu,&eighth_cycles)==UB0_STEP && host->cpu.pc==0xb85d);
+        assert(ub851_step(&host->bus,&host->cpu,&eighth_cycles)==UB0_CALL && host->cpu.pc==0xb0b0);
+        assert(ub0p_step(&host->bus,&host->cpu,&eighth_cycles)==UB0P_STEP && host->cpu.pc==0x5983);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xb0ee,0x85));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xb0ef,0xb8));
+        const uint8_t ninth_cb[]={5,0x5b,0xa2,0xaa,0xb0,0,0,0x2c,0x42,0x76,0x40};
+        for(unsigned i=0;i<sizeof ninth_cb;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21f5u+i),ninth_cb[i]));
+        host->cpu=(TheronV1ColdCpu){.pc=0xb0ed,.sp=0xf4,.p=1,.a=0xb8,.y=5};
+        assert(ub0p_step(&host->bus,&host->cpu,&eighth_cycles)==UB0P_CALL && host->cpu.pc==0xb885);
+        assert(ub82_step(&host->bus,&host->cpu,&eighth_cycles) && host->cpu.pc==0xc1df);
+        host->cpu.pc=0xb88f; host->cpu.sp=0xf2;
+        assert(ub82_step(&host->bus,&host->cpu,&eighth_cycles) && host->cpu.pc==0xb0f0);
+        assert(ub0p_step(&host->bus,&host->cpu,&eighth_cycles)==UB0P_STEP && host->cpu.y==5);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f6,0));
+        assert(!ub82_frame(&host->bus));
+
+        /* The ninth descriptor reaches $B00B with page 4 remapped to $79. */
+        const uint8_t ninth_ret[]={0x53,0xb8,0xaa,0xb0,0,0,0x2c,0x42,0x76,0x40};
+        for(unsigned i=0;i<sizeof ninth_ret;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21f6u+i),ninth_ret[i]));
+        host->bus.mpr[3]=0x74; host->bus.mpr[4]=0x79; host->bus.mpr[6]=0x69;
+        host->cpu=(TheronV1ColdCpu){.pc=0xb00b,.sp=0xf5,.p=0};
+        bool ninth_done=false;
+        assert(ub00_step(&host->bus,&host->cpu,&eighth_cycles,&ninth_done) &&
+          host->cpu.pc==0xb012 && !ninth_done);
+        const uint8_t ninth_db[]={0x27,0x46,0x69,0x1a,0xb0};
+        for(unsigned i=0;i<sizeof ninth_db;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21f1u+i),ninth_db[i]));
+        host->bus.mpr[6]=0x6f;
+        assert(ubdb_frame(&host->bus));
+        host->bus.mpr[4]=0x78;
+        assert(!ubdb_frame(&host->bus));
+        host->bus.mpr[4]=0x79;
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f6,0));
+        assert(!ubdb_frame(&host->bus));
+
+        /* The tenth descriptor contains two independent inline clips. */
+        project(&host->bus,t2,n2,false,false,0x70,0xb8aa,0x3e,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xa262,9,5);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xb0a9,0xaa));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xb0aa,0xb8));
+        const uint8_t tenth_outer[]={0,0,0x2c,0x42,0x76,0x40};
+        for(unsigned i=0;i<sizeof tenth_outer;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21fau+i),tenth_outer[i]));
+        host->bus.mpr[3]=0x74; host->bus.mpr[4]=0x79; host->bus.mpr[6]=0x69;
+        host->cpu=(TheronV1ColdCpu){.pc=0xb0a8,.sp=0xf9,.p=0};
+        assert(ub8aa_owns(&host->bus,&host->cpu));
+        assert(ub8aa_step(&host->bus,&host->cpu,&eighth_cycles)==UB0_STEP && host->cpu.pc==0xb8aa);
+        assert(ub8aa_step(&host->bus,&host->cpu,&eighth_cycles)==UB0_CALL && host->cpu.pc==0xb00b);
+        const uint8_t tenth_ret[]={0xac,0xb8,0xaa,0xb0,0,0,0x2c,0x42,0x76,0x40};
+        for(unsigned i=0;i<sizeof tenth_ret;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21f6u+i),tenth_ret[i]));
+        host->cpu.sp=0xf5; host->cpu.p=0;
+        assert(ub00_step(&host->bus,&host->cpu,&eighth_cycles,&ninth_done));
+        host->cpu=(TheronV1ColdCpu){.pc=0xb8ad,.sp=0xf7,.p=0};
+        assert(ub8aa_step(&host->bus,&host->cpu,&eighth_cycles)==UB0_STEP && host->cpu.pc==0xb8af);
+        assert(ub8aa_step(&host->bus,&host->cpu,&eighth_cycles)==UB0_CLIP && host->cpu.pc==0xc1df);
+        host->cpu.pc=0xb8b6; host->cpu.sp=0xf7;
+        assert(ub8aa_step(&host->bus,&host->cpu,&eighth_cycles)==UB0_CLIP && host->cpu.pc==0xc1df);
+        host->cpu.pc=0xb8bd; host->cpu.sp=0xf7;
+        assert(ub8aa_step(&host->bus,&host->cpu,&eighth_cycles)==UB0_CALL && host->cpu.pc==0xb0b0);
+        const uint8_t tenth_parser[]={0xbf,0xb8,0xaa,0xb0,0,0,0x2c,0x42,0x76,0x40};
+        for(unsigned i=0;i<sizeof tenth_parser;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21f6u+i),tenth_parser[i]));
+        assert(ub0p_step(&host->bus,&host->cpu,&eighth_cycles)==UB0P_STEP && host->cpu.pc==0x5983);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f6,0xe0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f7,0xb8));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xb0ee,0xe0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xb0ef,0xb8));
+        host->cpu=(TheronV1ColdCpu){.pc=0xb0ed,.sp=0xf4,.p=1,.a=0xb8,.y=5};
+        assert(ub0p_step(&host->bus,&host->cpu,&eighth_cycles)==UB0P_CALL && host->cpu.pc==0xb8e0);
+        assert(ub8aa_callback_step(&host->bus,&host->cpu,&eighth_cycles) && host->cpu.pc==0xc1df);
+        host->cpu.pc=0xb8e7; host->cpu.sp=0xf2;
+        assert(ub8aa_callback_step(&host->bus,&host->cpu,&eighth_cycles) && host->cpu.pc==0xb0f0);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f6,0));
+        assert(!ub8aa_callback_step(&host->bus,&host->cpu,&eighth_cycles));
+        check_us_bitfield_callers(&host->bus,t2,n2,iso);
+
+        /* The last US descriptor dispatches to the authenticated cleanup. */
+        TheronV1NativeSceneSubentrySource us_cleanup={0};
+        assert(theron_v1_native_scene_subentry_read(t2,n2,argv[2],&us_cleanup));
+        game.scene_subentry=us_cleanup; game.scene_subentry_enabled=true;
+        game.scene_chain_enabled=true; game.scene_prelude_active=false;
+        game.scene_prelude_call=false; game.scene_phase=148u;
+        host->bus.mpr[2]=0x68; host->bus.mpr[3]=0x74; host->bus.mpr[4]=0x79;
+        host->bus.mpr[5]=0x70; host->bus.mpr[6]=0x69;
+        project(&host->bus,t2,n2,false,false,0x68,0x59a5,21,2);
+        project(&host->bus,t2,n2,false,false,0x68,0x422a,3,2);
+        project(&host->bus,t2,n2,false,false,0x70,0xa26b,20,5);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2003,0x6b));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2004,0xa2));
+        const uint8_t cleanup_frame[]={0x2c,0x42,0x76,0x40};
+        for(unsigned i=0;i<sizeof cleanup_frame;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21fcu+i),cleanup_frame[i]));
+        host->cpu=(TheronV1ColdCpu){.pc=0x59b8,.sp=0xfb,.p=2};
+        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,UINT64_MAX,&finish_vector)==
+          THERON_NATIVE_GAME_TIMED_STEP);
+        assert(host->cpu.pc==0xa26b && game.scene_phase==30u && !game.scene_prelude_call);
+        unsigned cleanup_steps=0;
+        while(host->cpu.pc!=0x422d && cleanup_steps++<20)
+          assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,UINT64_MAX,&finish_vector)==
+            THERON_NATIVE_GAME_TIMED_STEP);
+        assert(cleanup_steps==8 && host->cpu.sp==0xfd && game.scene_phase==30u);
+        uint8_t cleanup_value;
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x271e,&cleanup_value) && cleanup_value==0xdf);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x279e,&cleanup_value) && cleanup_value==0xff);
 
     }
     free(valid);

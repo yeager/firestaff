@@ -1,5 +1,9 @@
 #include "theron_v1_native_scene_jp_b025.h"
 #include "theron_v1_native_scene_jp_b775.h"
+#include "theron_v1_native_scene_jp_db42.h"
+#include "theron_v1_native_scene_jp_bscan.h"
+#include "theron_v1_native_scene_jp_blookup.h"
+#include "theron_v1_native_scene_jp_b501.h"
 #include "theron_v1_track02.h"
 
 #include <assert.h>
@@ -67,6 +71,210 @@ int main(void)
  assert(jb775_step(&b,&c,&cycles) && c.pc==0xaf91);
  assert(jb775_step(&b,&c,&cycles) && c.pc==0xaf93);
  assert(jb775_step(&b,&c,&cycles) && c.pc==0x45dd && c.sp==0xf3);
- puts("PASS: authentic JP B501 zero and row trampoline handoffs");
+ /* The live $B52C callback returns to $B536, which calls $B02D.
+  * The scan saves the original $A229 cursor before scanning $B539. */
+ ram[1]=0x29; ram[2]=0xa2;
+ const uint8_t scanframe[]={0x38,0xb5,0x27,0xb0,0,0,0x29,0x42,0x76,0x40};
+ memcpy(ram+0x1f6,scanframe,sizeof scanframe);
+ c=(TheronV1ColdCpu){.pc=0xb02d,.sp=0xf5,.p=0x03,.a=0,.x=4,.y=0xff};
+ assert(jbscan501_entry(&b));
+ ram[0x1f6]^=1; assert(!jbscan501_entry(&b)); ram[0x1f6]^=1;
+ b.mpr[4]^=1; assert(!jbscan501_entry(&b)); b.mpr[4]^=1;
+ assert(jbscan_step(&b,&c,&cycles) && c.pc==0x5981 && c.sp==0xf3 && cycles==7);
+ /* $5981 saves the old cursor, installs the inline cursor and returns. */
+ ram[0x1f2]=0x29; ram[0x1f3]=0xa2;
+ ram[1]=0x38; ram[2]=0xb5; c.pc=0xb030; c.sp=0xf5;
+ ram[0x1f6]=0x29; ram[0x1f7]=0xa2;
+ ram[1]=0x38; ram[2]=0xb5; ram[0x47]=0x20;
+ for(unsigned i=0;i<256 && c.pc!=0x59a3;i++)
+  assert(jbscan_step(&b,&c,&cycles));
+ assert(c.pc==0x59a3);
+ for(unsigned i=0;i<32 && c.pc!=0xb54c;i++)
+  assert(jbscan_tail_step(&b,&c,&cycles));
+ assert(c.pc==0xb54c && c.sp==0xf7 && ram[1]==0x29 && ram[2]==0xa2);
+ assert(jblookup501_frame(&b));
+ assert(jb501_step(&b,&c,&cycles)==0 && c.pc==0xb54f);
+ assert(jb501_step(&b,&c,&cycles)==0 && c.pc==0xb551);
+ assert(jb501_step(&b,&c,&cycles)==5 && c.pc==0xa61d && c.sp==0xf5);
+ assert(jblookup_step(&b,&c,&cycles) && c.pc==0x5981 && c.sp==0xf3);
+ /* Resume after the shared $5981 routine, with the original cursor saved. */
+ ram[0x1f6]=0x29; ram[0x1f7]=0xa2;
+ ram[1]=0x53; ram[2]=0xb5; ram[3]=0x20; ram[4]=0xa6;
+ ram[0x4b]=0xfe; ram[0x4c]=0xff; c.pc=0xa620; c.sp=0xf5;
+ for(unsigned i=0;i<32 && c.pc!=0x59a3;i++)
+  assert(jblookup_step(&b,&c,&cycles));
+ assert(c.pc==0x59a3);
+ for(unsigned i=0;i<32 && c.pc!=0xb557;i++)
+  assert(jblookup_tail_step(&b,&c,&cycles));
+ assert(c.pc==0xb557 && c.sp==0xf7 && ram[1]==0x29 && ram[2]==0xa2);
+ /* $B557 calls the predicate with the observed $47=$20. */
+ assert(jb501_step(&b,&c,&cycles)==6 && c.pc==0xb075 && c.sp==0xf5);
+ assert(jbpred501_frame(&b));
+ ram[0x1f6]^=1; assert(!jbpred_step(&b,&c,&cycles)); ram[0x1f6]^=1;
+ b.mpr[4]^=1; assert(!jbpred501_frame(&b)); b.mpr[4]^=1;
+ for(unsigned i=0;i<8 && c.pc!=0xb55a;i++)
+  assert(jbpred_step(&b,&c,&cycles));
+ assert(c.pc==0xb55a && c.sp==0xf7 && !(c.p&2u));
+ assert(jb501_step(&b,&c,&cycles)==0 && c.pc==0xb563);
+ assert(jb501_step(&b,&c,&cycles)==2 && c.pc==0xb028 && c.sp==0xf9);
+ /* The next $A230 record selects $B5CE through the patched $B025. */
+ assert(theron_v1_scene_cold_bus_write(&b,0xb026,0xce));
+ assert(theron_v1_scene_cold_bus_write(&b,0xb027,0xb5));
+ ram[1]=0x32; ram[2]=0xa2; ram[3]=0xeb; ram[4]=0xaf;
+ ram[0x1fa]=0; ram[0x1fb]=0;
+ c=(TheronV1ColdCpu){.pc=0xb025,.sp=0xf9,.p=0x81,.a=0xff,.x=2,.y=1};
+ assert(jb5ce_owns(&b,&c));
+ ram[1]^=1; assert(!jb5ce_owns(&b,&c)); ram[1]^=1;
+ b.mpr[4]^=1; assert(!jb5ce_owns(&b,&c)); b.mpr[4]^=1;
+ assert(theron_v1_native_scene_jp_b025_step(&b,&c,&cycles));
+ assert(c.pc==0xb5ce && c.sp==0xf7 && cycles==7);
+ ram[0x712]=0x31; ram[0x718]=0x42; ram[0x47]=0x20; ram[0x4d]=0;
+ for(unsigned i=0;i<32 && c.pc!=0xb5f7;i++)
+  assert(jb5ce_step(&b,&c,&cycles));
+ assert(c.pc==0xb5f7 && c.sp==0xf7 && ram[0x71d]==0x31 && ram[0x71e]==0x42);
+ /* $B5F7 enters the same row trampoline with its own return frame. */
+ assert(jb5ce_step(&b,&c,&cycles) && c.pc==0xaf88 && c.sp==0xf5);
+ assert(jb775_copy_frame(&b));
+ ram[0x1f6]^=1; assert(!jb775_copy_frame(&b)); ram[0x1f6]^=1;
+ ram[0x32]=ram[0x42]; ram[0x33]=ram[0x43]; c.pc=0xaf8f;
+ assert(jb775_step(&b,&c,&cycles) && c.pc==0xaf91);
+ assert(jb775_step(&b,&c,&cycles) && c.pc==0xaf93);
+ assert(jb775_step(&b,&c,&cycles) && c.pc==0x45dd && c.sp==0xf3);
+ /* The callback's mapper frame retains the $B5F9 return. */
+ const uint8_t dbframe[]={0x21,0x46,0x69,0x97,0xaf,0xf9,0xb5,0x27,0xb0,0,0,0x29,0x42,0x76,0x40};
+ memcpy(ram+0x1f1,dbframe,sizeof dbframe);
+ assert(theron_v1_scene_cold_bus_set_mpr(&b,6,0x6f));
+ assert(jbdb_frame(&b));
+ ram[0x1f6]^=1; assert(!jbdb_frame(&b)); ram[0x1f6]^=1;
+ assert(theron_v1_scene_cold_bus_set_mpr(&b,6,0x69));
+ c.pc=0xafe5; c.sp=0xf5;
+ assert(jb775_step(&b,&c,&cycles) && c.pc==0xafe7);
+ assert(jb775_step(&b,&c,&cycles) && c.pc==0xb5fa && c.sp==0xf7);
+ assert(jb5ce_step(&b,&c,&cycles) && c.pc==0xb603);
+ /* $B603 scans the next inline descriptor list and restores $A232. */
+ assert(jb5ce_step(&b,&c,&cycles) && c.pc==0xb02d && c.sp==0xf5);
+ assert(jbscan5ce_entry(&b));
+ ram[0x1f6]^=1; assert(!jbscan5ce_entry(&b)); ram[0x1f6]^=1;
+ assert(jbscan_step(&b,&c,&cycles) && c.pc==0x5981);
+ ram[0x1f6]=0x32; ram[0x1f7]=0xa2;
+ ram[1]=0x05; ram[2]=0xb6; c.pc=0xb030; c.sp=0xf5;
+ assert(jbscan5ce_frame(&b));
+ for(unsigned i=0;i<256 && c.pc!=0x59a3;i++)
+  assert(jbscan_step(&b,&c,&cycles));
+ assert(c.pc==0x59a3);
+ for(unsigned i=0;i<32 && c.pc!=0xb619;i++)
+  assert(jbscan_tail_step(&b,&c,&cycles));
+ assert(c.pc==0xb619 && c.sp==0xf7 && ram[1]==0x32 && ram[2]==0xa2);
+ assert(jb5ce_step(&b,&c,&cycles) && c.pc==0xb61c);
+ assert(jb5ce_step(&b,&c,&cycles) && c.pc==0xb61e);
+ /* $B61E uses the shared lookup, retaining the $B5CE outer frame. */
+ assert(jb5ce_step(&b,&c,&cycles) && c.pc==0xa61d && c.sp==0xf5);
+ assert(jblookup5ce_frame(&b));
+ assert(jblookup_step(&b,&c,&cycles) && c.pc==0x5981 && c.sp==0xf3);
+ ram[0x1f6]=0x32; ram[0x1f7]=0xa2;
+ ram[1]=0x20; ram[2]=0xb6; ram[3]=0x20; ram[4]=0xa6;
+ ram[0x4b]=0xfe; ram[0x4c]=0xff; c.pc=0xa620; c.sp=0xf5;
+ for(unsigned i=0;i<32 && c.pc!=0x59a3;i++)
+  assert(jblookup_step(&b,&c,&cycles));
+ assert(c.pc==0x59a3);
+ for(unsigned i=0;i<32 && c.pc!=0xb624;i++)
+  assert(jblookup_tail_step(&b,&c,&cycles));
+ assert(c.pc==0xb624 && c.sp==0xf7 && ram[1]==0x32 && ram[2]==0xa2);
+ assert(jb5ce_step(&b,&c,&cycles) && c.pc==0xb075 && c.sp==0xf5);
+ ram[0x1f6]^=1; assert(!jbpred_step(&b,&c,&cycles)); ram[0x1f6]^=1;
+ for(unsigned i=0;i<8 && c.pc!=0xb627;i++)
+  assert(jbpred_step(&b,&c,&cycles));
+ assert(c.pc==0xb627 && c.sp==0xf7 && !(c.p&2u));
+ assert(jb5ce_step(&b,&c,&cycles) && c.pc==0xb630);
+ assert(jb5ce_step(&b,&c,&cycles) && c.pc==0xb028 && c.sp==0xf9);
+ /* The $B5CE return uses the same $B028 tail and reaches $A239. */
+ assert(c.pc==0xb028 && c.sp==0xf9);
+ ram[1]^=1; assert(!theron_v1_native_scene_jp_b028_step(&b,&c,&cycles)); ram[1]^=1;
+ for(unsigned i=0;i<32 && c.pc!=0xa239;i++)
+  assert(theron_v1_native_scene_jp_b028_step(&b,&c,&cycles));
+ assert(c.pc==0xa239 && c.sp==0xfb && ram[1]==0 && ram[2]==0);
+ assert(jb29_code(&b,0xa239,(const uint8_t[]){0x20,0xe8,0xaf,0x94,0xa0,1,0,0x9b,0xb6},9));
+ /* $A239 selects $B69B in the $74/$7B bank pair. */
+ assert(theron_v1_scene_cold_bus_write(&b,0xb026,0x9b));
+ assert(theron_v1_scene_cold_bus_write(&b,0xb027,0xb6));
+ ram[1]=0x3b; ram[2]=0xa2; ram[3]=0xeb; ram[4]=0xaf; ram[0x47]=0x20;
+ c=(TheronV1ColdCpu){.pc=0xb025,.sp=0xf9,.p=0x91,.x=0x20};
+ assert(theron_v1_native_scene_jp_b025_owns(&b,&c));
+ ram[1]^=1; assert(!theron_v1_native_scene_jp_b025_owns(&b,&c)); ram[1]^=1;
+ assert(theron_v1_native_scene_jp_b025_step(&b,&c,&cycles) && c.pc==0xb69b);
+ for(unsigned i=0;i<16 && c.pc!=0xb6c2;i++) assert(jb69_step(&b,&c,&cycles));
+ assert(c.pc==0xb6c2 && c.sp==0xf7 && c.x==7);
+ assert(jb69_step(&b,&c,&cycles) && c.pc==0xaf88 && c.sp==0xf5);
+ assert(jb775_copy_frame(&b));
+ ram[0x1f6]^=1; assert(!jb775_copy_frame(&b)); ram[0x1f6]^=1;
+ ram[0x32]=ram[0x42]; ram[0x33]=ram[0x43]; c.pc=0xaf8f;
+ assert(jb775_step(&b,&c,&cycles) && c.pc==0xaf91);
+ assert(jb775_step(&b,&c,&cycles) && c.pc==0xaf93);
+ assert(jb775_step(&b,&c,&cycles) && c.pc==0x45dd && c.sp==0xf3);
+ const uint8_t altframe[]={0x21,0x46,0x69,0x97,0xaf,0xc4,0xb6,0x27,0xb0,0,0,0x29,0x42,0x76,0x40};
+ memcpy(ram+0x1f1,altframe,sizeof altframe);
+ assert(theron_v1_scene_cold_bus_set_mpr(&b,6,0x6f));
+ assert(jbdb_frame(&b));
+ ram[0x1f6]^=1; assert(!jbdb_frame(&b)); ram[0x1f6]^=1;
+ assert(theron_v1_scene_cold_bus_set_mpr(&b,6,0x69));
+ c.pc=0xafe5; c.sp=0xf5;
+ assert(jb775_step(&b,&c,&cycles) && c.pc==0xafe7);
+ assert(jb775_step(&b,&c,&cycles) && c.pc==0xb6c5 && c.sp==0xf7);
+ assert(jb69_step(&b,&c,&cycles) && c.pc==0xb6d5);
+ /* $B6D5 scans the $B69B inline descriptors, saving $A23B. */
+ assert(jb69_step(&b,&c,&cycles) && c.pc==0xb02d && c.sp==0xf5);
+ assert(jbscan69alt_entry(&b));
+ ram[0x1f6]^=1; assert(!jbscan69alt_entry(&b)); ram[0x1f6]^=1;
+ assert(jbscan_step(&b,&c,&cycles) && c.pc==0x5981);
+ ram[0x1f6]=0x3b; ram[0x1f7]=0xa2;
+ ram[1]=0xd7; ram[2]=0xb6; c.pc=0xb030; c.sp=0xf5;
+ assert(jbscan69alt_frame(&b));
+ for(unsigned i=0;i<256 && c.pc!=0x59a3;i++)
+  assert(jbscan_step(&b,&c,&cycles));
+ assert(c.pc==0x59a3);
+ for(unsigned i=0;i<32 && c.pc!=0xb6e5;i++)
+  assert(jbscan_tail_step(&b,&c,&cycles));
+ assert(c.pc==0xb6e5 && c.sp==0xf7 && ram[1]==0x3b && ram[2]==0xa2);
+ assert(jb69_step(&b,&c,&cycles) && c.pc==0xb6e8);
+ assert(jb69_step(&b,&c,&cycles) && c.pc==0xb6ea);
+ /* $B6EA reuses the lookup with the $B69B outer frame. */
+ assert(jb69_step(&b,&c,&cycles) && c.pc==0xa61d && c.sp==0xf5);
+ assert(jblookup69alt_frame(&b));
+ assert(jblookup_step(&b,&c,&cycles) && c.pc==0x5981);
+ ram[0x1f6]=0x3b; ram[0x1f7]=0xa2;
+ ram[1]=0xec; ram[2]=0xb6; ram[3]=0x20; ram[4]=0xa6;
+ ram[0x4b]=0xfe; ram[0x4c]=0xff; c.pc=0xa620; c.sp=0xf5;
+ for(unsigned i=0;i<32 && c.pc!=0x59a3;i++)
+  assert(jblookup_step(&b,&c,&cycles));
+ assert(c.pc==0x59a3);
+ for(unsigned i=0;i<32 && c.pc!=0xb6f0;i++)
+  assert(jblookup_tail_step(&b,&c,&cycles));
+ assert(c.pc==0xb6f0 && c.sp==0xf7 && ram[1]==0x3b && ram[2]==0xa2);
+ assert(jb69_step(&b,&c,&cycles) && c.pc==0xb075);
+ ram[0x1f6]^=1; assert(!jbpred_step(&b,&c,&cycles)); ram[0x1f6]^=1;
+ for(unsigned i=0;i<8 && c.pc!=0xb6f3;i++)
+  assert(jbpred_step(&b,&c,&cycles));
+ assert(c.pc==0xb6f3 && !(c.p&2u));
+ assert(jb69_step(&b,&c,&cycles) && c.pc==0xb6fc);
+ assert(jb69_step(&b,&c,&cycles) && c.pc==0xb028 && c.sp==0xf9);
+ /* The $B69B lookup returns through $B028 to the next $A242 record. */
+ assert(c.pc==0xb028 && c.sp==0xf9);
+ ram[1]^=1; assert(!theron_v1_native_scene_jp_b028_step(&b,&c,&cycles)); ram[1]^=1;
+ for(unsigned i=0;i<32 && c.pc!=0xa242;i++)
+  assert(theron_v1_native_scene_jp_b028_step(&b,&c,&cycles));
+ assert(c.pc==0xa242 && c.sp==0xfb && ram[1]==0 && ram[2]==0);
+ assert(jb29_code(&b,0xa242,(const uint8_t[]){0x20,0xe8,0xaf,0x94,0xa0,0,0xff,0x75,0xb7},9));
+ /* $A242 selects $B775 in the $74/$7B bank pair. */
+ assert(theron_v1_scene_cold_bus_write(&b,0xb026,0x75));
+ assert(theron_v1_scene_cold_bus_write(&b,0xb027,0xb7));
+ ram[1]=0x44; ram[2]=0xa2;
+ c=(TheronV1ColdCpu){.pc=0xb025,.sp=0xf9,.p=0x13};
+ assert(theron_v1_native_scene_jp_b025_owns(&b,&c));
+ ram[1]^=1; assert(!theron_v1_native_scene_jp_b025_owns(&b,&c)); ram[1]^=1;
+ ram[0x1fc]^=1; assert(!theron_v1_native_scene_jp_b025_owns(&b,&c)); ram[0x1fc]^=1;
+  b.mpr[4]=0x00; assert(!theron_v1_native_scene_jp_b025_owns(&b,&c)); b.mpr[4]=0x7b;
+ assert(theron_v1_native_scene_jp_b025_step(&b,&c,&cycles) && c.pc==0xb775 && c.sp==0xf7 && cycles==7);
+ assert(jb775_step(&b,&c,&cycles) && c.pc==0xaf88 && c.sp==0xf5 && jb775_copy_frame(&b));
+ puts("PASS: authentic JP B501/B5CE row handoffs");
  return 0;
 }

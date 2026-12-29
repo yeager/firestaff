@@ -19,6 +19,9 @@ python3 scripts/verify_theron_native_replay.py \
   --output-dir "$REPLAY_DIR" --case jp-control
 ```
 
+Use `--trace-pose-chain` to include bounded pose-chain diagnostics in
+the private logs. Ambient world-probe settings are isolated from the replay.
+
 The available cases are `jp-control`, `jp-move`, and `us-replay`. Repeat
 `--case` to select several, or omit it to run all cases. `--source-root` can
 select a matching checkout when the runner is invoked elsewhere.
@@ -86,10 +89,10 @@ direct $55DA builder call has a separate stack-frame regression.
 ## Modern output
 
 Theron Modern uses the native VDC/VCE raster with the host presentation
-scaler. The launcher and in-game graphics panel offer 3840x2160,
-3840x1080, 2560x1080 and 3440x1440 output. Theron Modern limits output
-to 3840x2160. Oversized 32:9 selections map to 3840x1080.
-Select 21:9 or 32:9 separately to
+scaler. The launcher and in-game graphics panel offer 3840x2160 UHD and 4096x2160 DCI 4K,
+1920x1200, 2560x1600, 2560x1080, 3440x1440, 3840x1600 and
+32:9 output at 3840x1080 and 5120x1440. Modern is limited to the DCI 4K
+pixel count (4096x2160). Select 21:9 or 32:9 separately to
 fit the image to an ultrawide viewport. The host scaler stretches the native
 raster to the selected aspect. The game camera retains its original field
 of view. The 3840x2160 output with 32:9 uses letterboxing. Pointer input is
@@ -198,3 +201,9 @@ verification. The US fixtures distinguish the self-patched $B0A8 to
 $B3EB descriptor from the original $B322 descriptor and check the
 $A225 saved pointer against the authenticated $A223 caller. These
 bounded checks do not establish a playable dungeon.
+
+The JP timed scene path also recognizes the authenticated $AF88 copy
+frame after the $B69B continuation. The US path checks the $B82C
+inline callback and its saved return frame. These owners extend the
+bounded scene execution. Strict regional replay still stops later in
+the scene code and remains necessary for gameplay verification.

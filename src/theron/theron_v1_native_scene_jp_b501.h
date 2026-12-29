@@ -83,6 +83,27 @@ static inline int jb501_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
   c.pc=0xc1df; n=7; r=1; break;
  case 0xb536: if(!jb29_push(b,&c,0xb5) || !jb29_push(b,&c,0x38)) return -1;
   c.pc=0xb02d; n=7; r=4; break;
+ case 0xb557:
+  if(!jb29_code(b,0xb557,(const uint8_t[]){0x20,0x75,0xb0,0xd0,7,0x20,0x88,0xc1,
+    0xc2,0x66,0x11,0x82,0x60},13) ||
+     !jb29_push(b,&c,0xb5) || !jb29_push(b,&c,0x59)) return -1;
+  c.pc=0xb075; n=7; r=6; break;
+ case 0xb55a:
+  if(c.p&2u) return -1;
+  c.pc=0xb563; n=4; break;
+ case 0xb563:
+  ++c.sp; if(!jb29_read(b,(uint16_t)(0x2100u|c.sp),&lo)) return -1;
+  ++c.sp; if(!jb29_read(b,(uint16_t)(0x2100u|c.sp),&hi) || lo!=0x27 || hi!=0xb0) return -1;
+  c.pc=0xb028; n=7; r=2; break;
+ case 0xb54c:
+  if(!jb29_code(b,0xb54c,(const uint8_t[]){0xad,0x1c,0x27,0xd0,6,0x20,0x1d,0xa6,0x32,0,7},11) ||
+     !jb29_read(b,0x271c,&c.a)) return -1;
+  jb29_nz(&c,c.a); c.pc=0xb54f; n=5; break;
+ case 0xb54f:
+  if(c.p&2u) { c.pc=0xb551; n=2; } else { c.pc=0xb557; n=4; } break;
+ case 0xb551:
+  if(!jb29_push(b,&c,0xb5) || !jb29_push(b,&c,0x53)) return -1;
+  c.pc=0xa61d; n=7; r=5; break;
  case 0xb51d: if(!jb29_read(b,0x204e,&c.a) || c.a!=0) return -1;
   jb29_nz(&c,c.a); c.pc+=2; n=4; break;
  case 0xb51f: c.x=0x0a; jb29_nz(&c,c.x); c.pc+=2; n=2; break;

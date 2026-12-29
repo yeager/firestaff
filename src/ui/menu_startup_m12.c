@@ -509,7 +509,12 @@ static const M12_ResolutionSize g_resolutionSizes[] = {
     M12_RES_SIZE(5120, 1440),
     M12_RES_SIZE(7680, 2160),
     M12_RES_SIZE(2560, 1080),
-    M12_RES_SIZE(3440, 1440)
+    M12_RES_SIZE(3440, 1440),
+    M12_RES_SIZE(4096, 2160),
+    M12_RES_SIZE(1920, 1200),
+    M12_RES_SIZE(2560, 1600),
+    M12_RES_SIZE(3840, 1600),
+    M12_RES_SIZE(5120, 2160)
 };
 #undef M12_RES_SIZE
 _Static_assert(sizeof(g_resolutionSizes) / sizeof(g_resolutionSizes[0]) == M12_RES_COUNT,
@@ -632,16 +637,18 @@ int M12_CycleAspect(int aspect, int delta, int allowTheronWide) {
     return wideOrder[m12_cycle_index(index,delta,M12_ASPECT_COUNT)];
 }
 
-/* Preserve stored resolution IDs. Ultrawide choices are available in
- * Theron Modern, whose output is limited to 3840x2160. */
+/* Preserve stored IDs while limiting Modern to DCI 4K pixel count and 32:9. */
 int M12_Resolution_ForGame(int resolution, int gameSlot, int presentationMode) {
     resolution = m12_clamp_index(resolution, M12_RES_COUNT);
     if (gameSlot != M12_GAME_SELECT_THERON ||
         presentationMode != M12_PRESENTATION_V22_MODERN) {
         return resolution >= M12_RES_3840x1080 ? M12_RES_3840x2160 : resolution;
     }
-    if (g_resolutionSizes[resolution].width > 3840 ||
-        g_resolutionSizes[resolution].height > 2160) {
+    if (resolution == M12_RES_7680x2160) return M12_RES_5120x1440;
+    if (resolution == M12_RES_5120x2160) return M12_RES_3840x1600;
+    if (g_resolutionSizes[resolution].height > 2160 ||
+        g_resolutionSizes[resolution].width * g_resolutionSizes[resolution].height > 4096 * 2160 ||
+        g_resolutionSizes[resolution].width * 9 > g_resolutionSizes[resolution].height * 32) {
         return M12_RES_3840x1080;
     }
     return resolution;
@@ -649,6 +656,27 @@ int M12_Resolution_ForGame(int resolution, int gameSlot, int presentationMode) {
 
 int M12_CycleResolution(int resolution, int delta, int gameSlot, int presentationMode) {
     resolution = M12_Resolution_ForGame(resolution, gameSlot, presentationMode);
+    if (gameSlot == M12_GAME_SELECT_THERON && presentationMode == M12_PRESENTATION_V22_MODERN) {
+        /* Cycle DCI 4K after UHD without changing persisted resolution IDs. */
+        static const int order[] = {
+            M12_RES_320x200, M12_RES_640x400, M12_RES_800x600, M12_RES_1024x768,
+            M12_RES_1280x960, M12_RES_1600x1000, M12_RES_1920x1080, M12_RES_1920x1200,
+            M12_RES_2560x1440, M12_RES_2560x1600,
+            M12_RES_3200x2000, M12_RES_3840x2160, M12_RES_4096x2160, M12_RES_3840x1080,
+            M12_RES_5120x1440, M12_RES_7680x2160, M12_RES_2560x1080, M12_RES_3440x1440,
+            M12_RES_3840x1600, M12_RES_5120x2160
+        };
+        _Static_assert(sizeof order / sizeof order[0] == M12_RES_COUNT, "Resolution cycle must be complete");
+        for (int i=0; i<M12_RES_COUNT; i++) {
+            if (order[i]==resolution) {
+                int next = i;
+                do {
+                    next = m12_cycle_index(next,delta,M12_RES_COUNT);
+                } while (M12_Resolution_ForGame(order[next], gameSlot, presentationMode) != order[next]);
+                return order[next];
+            }
+        }
+    }
     do {
         resolution = m12_cycle_index(resolution, delta, M12_RES_COUNT);
     } while (M12_Resolution_ForGame(resolution, gameSlot, presentationMode) != resolution);

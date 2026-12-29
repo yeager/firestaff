@@ -62,6 +62,20 @@ TheronV1NativeRowCallResult theron_v1_native_scene_row_call_step(
     if (b->mpr[6]==0x6f) {
         uint8_t target=0;
         if(!rd(b,0x21f6,&target)) return THERON_NATIVE_ROW_CALL_INVALID;
+        if(target==0xc4u) {
+            uint8_t lo,hi;
+            if(b->mpr[4]!=0x7bu || b->mpr[3]!=0x74u ||
+               !rd(b,0xb026,&lo) || !rd(b,0xb027,&hi) || lo!=0x9bu || hi!=0xb6u ||
+               !rd(b,0xb6c2,&lo) || !rd(b,0xb6c3,&hi) || lo!=0x20u || hi!=0x88u)
+                return THERON_NATIVE_ROW_CALL_INVALID;
+        }
+        if(target==0xf9u) {
+            uint8_t lo,hi;
+            if(b->mpr[4]!=0x7bu || b->mpr[3]!=0x74u ||
+               !rd(b,0xb026,&lo) || !rd(b,0xb027,&hi) || lo!=0xceu || hi!=0xb5u ||
+               !rd(b,0xb5f7,&lo) || !rd(b,0xb5f8,&hi) || lo!=0x20u || hi!=0x88u)
+                return THERON_NATIVE_ROW_CALL_INVALID;
+        }
         if(target==0x2cu) {
             uint8_t lo,hi;
             if(b->mpr[4]!=0x7bu || b->mpr[3]!=0x74u ||
@@ -78,8 +92,9 @@ TheronV1NativeRowCallResult theron_v1_native_scene_row_call_step(
         for(unsigned i=0;i<sizeof frame;i++) {
             uint8_t v;
             if(!rd(b,(uint16_t)(0x21f3u+i),&v) ||
-               v!=(i==3u && (target==0xd0u || target==0x2cu)?target:
-                    i==4u && target==0x2cu?0xb5u:frame[i]))
+               v!=(i==3u && (target==0xd0u || target==0x2cu || target==0xf9u || target==0xc4u)?target:
+                    i==4u && target==0xc4u?0xb6u:
+                    i==4u && (target==0x2cu || target==0xf9u)?0xb5u:frame[i]))
                 return THERON_NATIVE_ROW_CALL_INVALID;
         }
     }

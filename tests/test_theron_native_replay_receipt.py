@@ -5,9 +5,11 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shutil
 import tempfile
 import sys
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -20,6 +22,19 @@ import theron_native_provenance as provenance
 
 
 class ReceiptTests(unittest.TestCase):
+    def test_trace_environment_is_explicit(self):
+        with patch.dict(os.environ, {
+            "FIRESTAFF_THERON_WORLD_TRACE_POSE_CHAIN": "1",
+            "FIRESTAFF_THERON_WORLD_PROBE_FRAME": "2",
+        }):
+            normal = replay.replay_environment("us", "replay")
+            traced = replay.replay_environment("jp", "control", True)
+        self.assertNotIn("FIRESTAFF_THERON_WORLD_TRACE_POSE_CHAIN", normal)
+        self.assertEqual(normal["FIRESTAFF_THERON_WORLD_PROBE_FRAME"], "4399")
+        self.assertEqual(traced["FIRESTAFF_THERON_WORLD_TRACE_POSE_CHAIN"], "1")
+        self.assertEqual(traced["FIRESTAFF_THERON_WORLD_TRACE_POSE_GATE"], "1")
+        self.assertEqual(traced["FIRESTAFF_THERON_WORLD_VERIFY_MOTION"], "control")
+
     def test_source_digest_covers_shared_zip_and_headers(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -42,6 +57,45 @@ class ReceiptTests(unittest.TestCase):
             self.assertEqual(provenance.source_digest(root), initial)
             source.with_name("new.c").write_bytes(b"new")
             self.assertNotEqual(provenance.source_digest(root), initial)
+
+    @unittest.skipUnless(shutil.which("cmake") and
+                         (shutil.which("cc") or shutil.which("gcc") or shutil.which("cl")),
+                         "CMake and a C compiler are required")
+    def test_build_receipt_tracks_added_and_removed_sources(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "source"
+            build = Path(directory) / "build"
+            for name in provenance.REQUIRED:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"fixture")
+            for name in ("cmake/TheronNativeProvenance.cmake",
+                         "scripts/theron_native_provenance.py"):
+                shutil.copyfile(ROOT / name, root / name)
+            (root / "src/theron").mkdir(parents=True)
+            (root / "main.c").write_text("int main(void) { return 0; }\n")
+            (root / "CMakeLists.txt").write_text(
+                "cmake_minimum_required(VERSION 3.20)\n"
+                "project(receipt C)\n"
+                "find_package(Python3 REQUIRED COMPONENTS Interpreter)\n"
+                "add_custom_target(firestaff_theron)\n"
+                "add_custom_target(firestaff_zip_extract)\n"
+                "add_executable(probe main.c)\n"
+                "include(cmake/TheronNativeProvenance.cmake)\n"
+                "theron_bind_replay_provenance(probe)\n")
+            subprocess.run(["cmake", "-S", str(root), "-B", str(build)],
+                           check=True, capture_output=True)
+            generated = build / "generated/theron_native_provenance.c"
+            def check_receipt():
+                subprocess.run(["cmake", "--build", str(build), "--target", "probe"],
+                               check=True, capture_output=True)
+                self.assertIn(provenance.source_digest(root)["sha256"], generated.read_text())
+            check_receipt()
+            source = root / "src/theron/extra.c"
+            source.write_text("int extra;\n")
+            check_receipt()
+            source.unlink()
+            check_receipt()
 
     def test_source_digest_inputs_trigger_cmake_regeneration(self):
         cmake = (ROOT / "cmake/TheronNativeProvenance.cmake").read_text(encoding="utf-8")

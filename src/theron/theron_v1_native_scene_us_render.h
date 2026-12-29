@@ -9,6 +9,15 @@ static inline bool ub0_render_caller_return(TheronV1SceneColdMappedBus *b)
 {
  if(jb29_code(b,0x21f6,(const uint8_t[]){0x44,0xb3},2) ||
     jb29_code(b,0x21f6,(const uint8_t[]){0x4b,0xb3},2)) return true;
+ if(jb29_code(b,0x21f6,(const uint8_t[]){0x36,0xb7},2))
+  return jb29_code(b,0xb0a9,(const uint8_t[]){0x1e,0xb7},2) &&
+   jb29_code(b,0xb734,(const uint8_t[]){0x20,0xbf,0xad},3);
+ if(jb29_code(b,0x21f6,(const uint8_t[]){0x73,0xb6},2))
+  return jb29_code(b,0xb0a9,(const uint8_t[]){0x51,0xb6},2) &&
+   jb29_code(b,0xb671,(const uint8_t[]){0x20,0xbf,0xad},3);
+ if(jb29_code(b,0x21f6,(const uint8_t[]){0xa6,0xb5},2))
+  return jb29_code(b,0xb0a9,(const uint8_t[]){0x84,0xb5},2) &&
+   jb29_code(b,0xb5a4,(const uint8_t[]){0x20,0xbf,0xad},3);
  if(jb29_code(b,0x21f6,(const uint8_t[]){0xc7,0xb4},2))
   return jb29_code(b,0xb0a9,(const uint8_t[]){0xb4,0xb4},2) &&
    jb29_code(b,0xb4c5,(const uint8_t[]){0x20,0xbf,0xad},3);
@@ -24,6 +33,15 @@ static inline bool ub0_render_caller_frame(TheronV1SceneColdMappedBus *b)
  if(x==5u || x==7u)
   return jb29_code(b,0x21f6,x==5u?(const uint8_t[]){0x44,0xb3}:
                                       (const uint8_t[]){0x4b,0xb3},2);
+ if(x==12u) return jb29_code(b,0xb0a9,(const uint8_t[]){0x1e,0xb7},2) &&
+  jb29_code(b,0xb734,(const uint8_t[]){0x20,0xbf,0xad},3) &&
+  jb29_code(b,0x21f6,(const uint8_t[]){0x36,0xb7},2);
+ if(x==11u) return jb29_code(b,0xb0a9,(const uint8_t[]){0x51,0xb6},2) &&
+  jb29_code(b,0xb671,(const uint8_t[]){0x20,0xbf,0xad},3) &&
+  jb29_code(b,0x21f6,(const uint8_t[]){0x73,0xb6},2);
+ if(x==10u) return jb29_code(b,0xb0a9,(const uint8_t[]){0x84,0xb5},2) &&
+  jb29_code(b,0xb5a4,(const uint8_t[]){0x20,0xbf,0xad},3) &&
+  jb29_code(b,0x21f6,(const uint8_t[]){0xa6,0xb5},2);
  if(x==8u) return jb29_code(b,0xb0a9,(const uint8_t[]){0xb4,0xb4},2) &&
   jb29_code(b,0xb4c5,(const uint8_t[]){0x20,0xbf,0xad},3) &&
   jb29_code(b,0x21f6,(const uint8_t[]){0xc7,0xb4},2);

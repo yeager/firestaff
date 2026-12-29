@@ -1,11 +1,10 @@
 ## 2026-12-29 — Modern output and native scene ownership
 
-Theron Modern offers 21:9 and 32:9 presentation with UHD and ultrawide
-resolution choices, including 3840x2160, 3840x1080 and 3440x1440. SDL software
-readback of authentic raster data matches the expected pixels at these sizes.
-Theron Modern caps output at 3840x2160 and maps oversized 32:9 selections
-to 3840x1080. The launcher and graphics panel use the same
-presentation settings. Modern fits the selected aspect even with global fixed scaling enabled. The native
+Theron Modern offers 21:9 and 32:9 presentation with up to the DCI 4K
+pixel count. Choices include 3840x2160, 4096x2160, 3840x1080 and 5120x1440.
+SDL software readback of authentic raster data matches the expected pixels.
+The launcher and graphics panel use the same presentation settings. Modern
+fits the selected aspect even with global fixed scaling enabled. The native
 raster is stretched to that aspect and the camera retains its original field
 of view. Physical display and GPU driver behavior remain unverified.
 

@@ -42,10 +42,11 @@ static int present(const Theron_V1_Viewport *vp, const uint32_t *pixels, int wid
          * differences between SDL render drivers. */
         int ratio=aspect==M11_DISPLAY_ASPECT_32_9 ? 32 :
                   aspect==M11_DISPLAY_ASPECT_21_9 ? 21 : 16;
-        int contentWidth=width, contentHeight=width*9/ratio;
+        int ratioHeight=aspect==M11_DISPLAY_ASPECT_16_10 ? 10 : 9;
+        int contentWidth=width, contentHeight=width*ratioHeight/ratio;
         if (contentHeight>height) {
             contentHeight=height;
-            contentWidth=height*ratio/9;
+            contentWidth=height*ratio/ratioHeight;
         }
         int left=(width-contentWidth)/2, top=(height-contentHeight)/2;
         for (unsigned y=0;y<(unsigned)vp->fb.h;y++) for (unsigned x=0;x<(unsigned)vp->fb.w;x++) {
@@ -72,7 +73,7 @@ static int present(const Theron_V1_Viewport *vp, const uint32_t *pixels, int wid
             }
         }
     }
-    printf("Modern SDL %dx%d %s, %u mismatches\n",width,height,aspect==M11_DISPLAY_ASPECT_32_9?"32:9":aspect==M11_DISPLAY_ASPECT_21_9?"21:9":"16:9",mismatches);
+    printf("Modern SDL %dx%d %s, %u mismatches\n",width,height,aspect==M11_DISPLAY_ASPECT_32_9?"32:9":aspect==M11_DISPLAY_ASPECT_21_9?"21:9":aspect==M11_DISPLAY_ASPECT_16_10?"16:10":"16:9",mismatches);
     if (surface) SDL_DestroySurface(surface);
     M11_Render_Shutdown();
     return !ok || mismatches!=0;
@@ -84,9 +85,15 @@ int main(int argc, char **argv)
     int width=atoi(argv[1]), height=atoi(argv[2]);
     int aspect=strcmp(argv[3],"32:9")==0 ? M11_DISPLAY_ASPECT_32_9 :
         strcmp(argv[3],"21:9")==0 ? M11_DISPLAY_ASPECT_21_9 :
-        strcmp(argv[3],"16:9")==0 ? M11_DISPLAY_ASPECT_16_9 : -1;
-    if (aspect<0 || !((width==3840 && height==2160) ||
+        strcmp(argv[3],"16:9")==0 ? M11_DISPLAY_ASPECT_16_9 :
+        strcmp(argv[3],"16:10")==0 ? M11_DISPLAY_ASPECT_16_10 : -1;
+    if (aspect<0 || !((width==1920 && height==1200 && aspect==M11_DISPLAY_ASPECT_16_10) ||
+        (width==2560 && height==1600 && aspect==M11_DISPLAY_ASPECT_16_10) ||
+        (width==3840 && height==1600 && aspect==M11_DISPLAY_ASPECT_21_9) ||
+        (width==4096 && height==2160 && aspect==M11_DISPLAY_ASPECT_16_9) ||
+        (width==3840 && height==2160) ||
         (width==3840 && height==1080 && aspect==M11_DISPLAY_ASPECT_32_9) ||
+        (width==5120 && height==1440 && aspect==M11_DISPLAY_ASPECT_32_9) ||
         (width==3440 && height==1440 && aspect==M11_DISPLAY_ASPECT_21_9))) return 2;
     static Theron_V1_VdcDevice vdc;
     static TheronV1VcePalettePorts vce;

@@ -17,6 +17,24 @@ static inline bool ub0_render_third_pointer(TheronV1SceneColdMappedBus *b)
   jb29_code(b,0xb0a9,(const uint8_t[]){0xb4,0xb4},2) &&
   jb29_code(b,0xa22c,(const uint8_t[]){0x20,0x6b,0xb0,0x90,0xa0,2,0,0xb4,0xb4},9);
 }
+static inline bool ub0_render_fourth_pointer(TheronV1SceneColdMappedBus *b)
+{
+ return jb29_code(b,0x21f2,(const uint8_t[]){0x37,0xa2},2) &&
+  jb29_code(b,0xb0a9,(const uint8_t[]){0x84,0xb5},2) &&
+  jb29_code(b,0xa235,(const uint8_t[]){0x20,0x6b,0xb0,0x4a,0xa0,1,0xff,0x84,0xb5},9);
+}
+static inline bool ub0_render_sixth_pointer(TheronV1SceneColdMappedBus *b)
+{
+ return jb29_code(b,0x21f2,(const uint8_t[]){0x40,0xa2},2) &&
+  jb29_code(b,0xb0a9,(const uint8_t[]){0x51,0xb6},2) &&
+  jb29_code(b,0xa23e,(const uint8_t[]){0x20,0x6b,0xb0,0x82,0xa0,1,1,0x51,0xb6},9);
+}
+static inline bool ub0_render_seventh_pointer(TheronV1SceneColdMappedBus *b)
+{
+ return jb29_code(b,0x21f2,(const uint8_t[]){0x49,0xa2},2) &&
+  jb29_code(b,0xb0a9,(const uint8_t[]){0x1e,0xb7},2) &&
+  jb29_code(b,0xa247,(const uint8_t[]){0x20,0x6b,0xb0,0x94,0xa0,1,0,0x1e,0xb7},9);
+}
 static inline bool ub0_render_saved_code(TheronV1SceneColdMappedBus *b,uint16_t at,
  const uint8_t *code,unsigned n)
 {
@@ -25,12 +43,15 @@ static inline bool ub0_render_saved_code(TheronV1SceneColdMappedBus *b,uint16_t 
   code[n-1u]==0xa2u &&
   jb29_code(b,at,code,n-2u) &&
   ((code[n-2u]==0x1cu && ub0_render_second_pointer(b)) ||
-   (code[n-2u]==0x2eu && ub0_render_third_pointer(b)));
+   (code[n-2u]==0x2eu && ub0_render_third_pointer(b)) ||
+   (code[n-2u]==0x37u && ub0_render_fourth_pointer(b)) ||
+   (code[n-2u]==0x40u && ub0_render_sixth_pointer(b)) ||
+   (code[n-2u]==0x49u && ub0_render_seventh_pointer(b)));
 }
 static inline bool ub0_render_saved_or_outer(TheronV1SceneColdMappedBus *b)
 {
  return jb29_code(b,0x21f2,(const uint8_t[]){0x42,0xaf},2) ||
-        ub0_render_second_pointer(b) || ub0_render_third_pointer(b);
+        ub0_render_second_pointer(b) || ub0_render_third_pointer(b) || ub0_render_fourth_pointer(b) || ub0_render_sixth_pointer(b) || ub0_render_seventh_pointer(b);
 }
 static inline bool ub0_render_clip_frame(TheronV1SceneColdMappedBus *b)
 {

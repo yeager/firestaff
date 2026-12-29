@@ -2169,6 +2169,19 @@ int main(int argc,char **argv)
                         fputc('\n',stderr);
                         fprintf(stderr,"WORLD stopped registers a=%02x x=%02x y=%02x\n",
                             stopped.cpu.a,stopped.cpu.x,stopped.cpu.y);
+                        if (trace_chain && !jp) {
+                            unsigned bank=stopped.mpr[stopped.cpu.pc>>13];
+                            unsigned offset=(stopped.cpu.pc&0x1fffu);
+                            if (bank>=0x68u && bank<=0x87u) {
+                                unsigned index=(bank-0x68u)*8192u+offset;
+                                if (index+8u<=262144u) {
+                                    fprintf(stderr,"WORLD stopped mapped bank=%02x code=",bank);
+                                    for (unsigned j=0;j<8u;j++)
+                                        fprintf(stderr,"%s%02x",j ? "," : "",cd[index+j]);
+                                    fputc(10,stderr);
+                                }
+                            }
+                        }
                         fprintf(stderr,"WORLD stopped direct-page 2001-2004=%02x,%02x,%02x,%02x\n",
                             ram[1],ram[2],ram[3],ram[4]);
                         fprintf(stderr,"WORLD stopped ram d6=%02x d8=%02x d9=%02x "
@@ -2267,6 +2280,20 @@ int main(int argc,char **argv)
             "bank-qualified-boundaries=%u%u%u%u%u%u position-changes=%u\n",
             world_probe,frames,result,theron_v1_native_frontend_pc(s),
             seen[0],seen[1],seen[2],seen[3],seen[4],seen[5],position_changes);
+        if (trace_chain && !jp && (theron_v1_native_frontend_pc(s)==0xb00bu ||
+            theron_v1_native_frontend_pc(s)==0xb0b0u ||
+            theron_v1_native_frontend_pc(s)==0xb5cfu ||
+            theron_v1_native_frontend_pc(s)==0xb0a8u)) {
+            fprintf(stderr,"WORLD US %04X frame=%u bank=%02x data=%02x,%02x "
+                "slot=%02x cursor=%02x,%02x,%02x,%02x ground=%02x,%02x "
+                "post=%02x,%02x,%02x stack=",
+                (unsigned)theron_v1_native_frontend_pc(s),frames,ram[0x29],ram[0x42],ram[0x43],
+                ram[0xda],ram[1],ram[2],ram[3],ram[4],ram[0x47],ram[0x48],
+                ram[0x4b],ram[0x4c],ram[0x71c]);
+            for (unsigned i=0xf0;i<=0xff;i++)
+                fprintf(stderr,"%s%02x",i==0xf0?"":",",ram[0x100u+i]);
+            fputc(10,stderr);
+        }
         if (diagnostics && result==THERON_FRONTEND_FRAME) {
             uint8_t mask,status;
             if (theron_v1_native_frontend_debug_cd_irq(s,&mask,&status))
