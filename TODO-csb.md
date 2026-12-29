@@ -4252,8 +4252,8 @@ export has nonfinite tangents and lacks the shared casting pose.
 ## V2.2 live Armoured Worm corridor verification
 
 Review the narrower Armoured Worm profile, body arch, segmentation
-and tail tip against matched F31 encounters. The fitted G632 silhouette
-covers only 10 of the 49 original red tip pixels. Check paired groups in
+and forked tail against matched F31 encounters. The fitted red material
+covers 45 of 49 original tip pixels before occlusion. Check paired groups in
 motion, including tight turns near walls. Investigate rejected views at
 (22,18) looking east and west on map 4. Verify natural attack timing.
 

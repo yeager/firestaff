@@ -1401,12 +1401,22 @@ static int check_worm_profile(const uint8_t *graphics, size_t graphics_size)
         combined += color != 4 || projected;
         if (color == 4 || !projected) continue;
         ++hits;
-        tail += color == 8;
+        /* Only credit a red source pixel if the red stem material
+         * itself projects there. A brown ring may overlap the fork. */
+        if (color == 8) {
+            for (int j = 0; j < count; j += 3) {
+                const float *v = vertices + j*8;
+                if ((int)(4*v[3]) == 1 && v[4] < 0.5f && projected_at(v, 3, sx, sy)) {
+                    ++tail;
+                    break;
+                }
+            }
+        }
         jaw += color == 15;
     }
     printf("CSB Worm G632 overlap=%d/%d tail=%d jaw=%d\n",
            hits, combined, tail, jaw);
-    ok = 100*hits >= 80*combined && tail >= 9 && jaw >= 30;
+    ok = 100*hits >= 80*combined && tail >= 40 && jaw >= 30;
 done:
     free(vertices);
     return ok;

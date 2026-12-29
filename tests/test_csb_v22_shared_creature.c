@@ -25,6 +25,18 @@ static int giggler_band(const float *vertex)
     return slot == 7 ? 6 : slot;
 }
 
+static void check_face_normal(const float *a)
+{
+    const float *b = a+8, *c = b+8;
+    float dot = 0;
+    for (int axis = 0; axis < 3; ++axis) {
+        int u = (axis+1)%3, v = (axis+2)%3;
+        float face = (b[u]-a[u])*(c[v]-a[v]) - (c[u]-a[u])*(b[v]-a[v]);
+        dot += face * (a[axis+5]+b[axis+5]+c[axis+5]);
+    }
+    assert(dot > 0);
+}
+
 /* The first 64 spans of 13-couatl.pipe join 16-point rings. A fold
  * on the inside of a tight bend can turn a triangle against its smooth
  * normals even though every individual vector remains normalized. */
@@ -33,14 +45,7 @@ static void check_couatl_coil(const float *vertices, int count)
     const int triangles = 2 * (DM1_MODERN_COUATL_COIL - 16);
     assert(count >= 3 * triangles);
     for (int i = 0; i < triangles; ++i) {
-        const float *a = vertices + i*24, *b = a+8, *c = b+8;
-        float dot = 0;
-        for (int axis = 0; axis < 3; ++axis) {
-            int u = (axis+1)%3, v = (axis+2)%3;
-            float face = (b[u]-a[u])*(c[v]-a[v]) - (c[u]-a[u])*(b[v]-a[v]);
-            dot += face * (a[axis+5]+b[axis+5]+c[axis+5]);
-        }
-        assert(dot > 0);
+        check_face_normal(vertices + i*24);
     }
 }
 
@@ -202,6 +207,8 @@ int main(void)
                     assert(count == 24258 && reference_count == 23994);
                     assert(!csb_v22_shared_creature_build(type, direction, attack,
                         vertices, count*8u - 1u, &count));
+                } else if (type == 15 && (direction & 1)) {
+                    assert(count == reference_count + 2*180);
                 } else if ((type == 1 || type == 3 || type == 8) && attack)
                     assert(count != reference_count);
                 else
@@ -564,7 +571,9 @@ int main(void)
              * profiles, reflected in the viewport at delta 1. */
             assert(csb_v22_shared_creature_build(15, 3, 0,
                 reference, capacity, &reference_count));
-            assert(reference_count == 16296);
+            assert(reference_count == 16296 + 2*180);
+            assert(!csb_v22_shared_creature_build(15, 3, 0, vertices,
+                16296u*8u, &count));
             for (int delta = 1; delta <= 3; delta += 2)
                 for (int attack = 0; attack < 2; ++attack) {
                     assert(csb_v22_shared_creature_build(15, delta, attack,
@@ -578,12 +587,13 @@ int main(void)
                 int tile = (int)(4*v[3]);
                 if (tile == 1 && v[4] < 0.5f) {
                     assert(v[0] < -0.5f && v[1] > 0.35f);
+                    if (i%3 == 0) check_face_normal(v);
                     ++tip;
                 }
                 arch += tile == 0 && fabsf(v[0]) < 0.12f && v[1] > 0.39f;
                 teeth += tile == 3 && v[0] > 0.55f;
             }
-            assert(tip && arch && teeth);
+            assert(tip == 3*180 && arch && teeth);
         }
         if (type == 24) {
             /* F0115:5242,5321,5529. One centred dragon. Both sides

@@ -20117,6 +20117,28 @@ the square-list flag set; the corrected runtime reclaims the slot and
 queues step 0. The full focused accumulator passed. Natural altar
 placement and multi-stage rebirth timing remain unverified here.
 
+## CSB Modern Armoured Worm G632 tail fork
+
+G632 has three red tips reaching rows 0, 2 and 6. The CSB adapter
+reuses the closed Bob accent_tail three times in profile only. The
+fork adds 64 indexed vertices and 120 triangles to the profile. The
+other poses and the body of the side pose are byte-identical in the
+local geometry comparison. The half-square footprint is unchanged.
+
+The original F31E/J GL probe now checks the projected red material
+itself. It covers 45 of 49 red source positions, up from 10 positions
+covered by the entire silhouette. Full overlap rose from 2482/3035
+to 2519/3035 (83.0%). This measures geometry before depth testing.
+Separate fixed cameras on MINI map 4 showed the fork on both sides
+of 0x108b with the actual LIGHT0 replacements. Both profiles matched
+between E and J in default and software GL. The front and rear views
+were unchanged from the same renderer without the fork.
+
+Strict GCC and Clang checks passed, including tail face normals,
+profile capacity and attack selection. Bob reported 2,878 vertices,
+5,552 triangles and no boundary or nonmanifold edges in the fitted
+profile. The shared mesh and DM1 remain unchanged.
+
 ## CSB Modern Armoured Worm G632 profile and shell
 
 ReDMCSB DUNVIEW.C G0219:1642 and F0115:5321-5324,5529 select the same

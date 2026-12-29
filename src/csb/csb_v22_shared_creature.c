@@ -910,6 +910,37 @@ static int oitu_profile(DM1ModernCreatureMesh *mesh)
     return start == mesh->vertexCount;
 }
 
+enum { WORM_POINTS = 2814, WORM_STEM = 32 };
+
+static int worm_stem(unsigned i)
+{
+    return (i >= DM1_MODERN_WORM_HIDE_VERTICES &&
+            i < DM1_MODERN_WORM_HIDE_VERTICES + WORM_STEM) || i >= WORM_POINTS;
+}
+
+/* G632 has three red points on rows 0, 2 and 6. Reuse the closed
+ * four-ring accent_tail from 15-magenta-worm.pipe for each. */
+static int worm_fork(DM1ModernCreatureMesh *mesh)
+{
+    const unsigned start = DM1_MODERN_WORM_HIDE_VERTICES;
+    if (mesh->vertexCount != WORM_POINTS ||
+        WORM_POINTS + 2*WORM_STEM > DM1_MODERN_CREATURE_MAX_VERTICES) return 0;
+    const unsigned original = mesh->indexCount;
+    for (unsigned j = 0; j < 2; ++j) {
+        const unsigned base = mesh->vertexCount;
+        for (unsigned i = 0; i < WORM_STEM; ++i)
+            mesh->vertices[mesh->vertexCount++] = mesh->vertices[start+i];
+        for (unsigned i = 0; i < original; ++i) {
+            unsigned k = mesh->indices[i];
+            if (k < start || k >= start + WORM_STEM) continue;
+            if (mesh->indexCount >= DM1_MODERN_DETAILED_MAX_INDICES) return 0;
+            mesh->indices[mesh->indexCount++] = base + (k-start);
+        }
+        if (mesh->indexCount != original + (j+1)*180) return 0;
+    }
+    return 1;
+}
+
 /* DUNVIEW.C G0219:1642 and F0115:5321-5324,5529. G632 shows
  * the tooth ring even in profile. Lift the middle of the shared
  * 15-magenta-worm.pipe coil above the ground and turn its tail
@@ -922,8 +953,9 @@ static int worm_profile(DM1ModernCreatureMesh *mesh)
         {0,0.82f,3.4f}, {20,0.8f,3.4f}, {30,0.97f,6}, {46,0.87f,14},
         {57,1.10f,12}, {65,1.28f,8}, {75,1.45f,3}, {90,1.47f,1}, {112,1.54f,1}
     };
-    float left = INFINITY, right = -INFINITY, floor = INFINITY, top = -INFINITY;
-    if (mesh->vertexCount != 2814) return 0;
+    float left = INFINITY, right = -INFINITY, floor = INFINITY;
+    float fork_top = 0;
+    if (!worm_fork(mesh)) return 0;
     for (unsigned i = 0; i < mesh->vertexCount; ++i) {
         left = fminf(left, mesh->vertices[i].z);
         right = fmaxf(right, mesh->vertices[i].z);
@@ -932,9 +964,33 @@ static int worm_profile(DM1ModernCreatureMesh *mesh)
     for (unsigned i = 0; i < mesh->vertexCount; ++i) {
         DM1ModernCreatureVertex *v = mesh->vertices + i;
         float x = (v->z-left)/dx, y = v->y/dy;
-        const int tip = i >= DM1_MODERN_WORM_HIDE_VERTICES && i < 1200;
         /* Carry normals through the inverse transpose of each shear. */
-        if (i < 24*DM1_MODERN_WORM_RING || tip) {
+        if (worm_stem(i)) {
+            /* Column, reach, height, rise, thickness and bend. The
+             * diagonal Bob stem runs from (16.8,34.9) to (24.9,42.9)
+             * in source units. Measure along and across that axis. */
+            static const float points[][6] = {
+                {16.3f,9.3f,36.3f,6,1.05f,4.7f},
+                {12.3f,12.1f,36.4f,4.3f,1.1f,2.25f},
+                {13,10,35.6f,1.1f,0.8f,-1.7f}
+            };
+            const float *p = points[i < WORM_POINTS ? 0 : 1 + (i-WORM_POINTS)/WORM_STEM];
+            float t = (x+y-51.75f)/16.1f, n = (x-y+18.1f)*0.707107f;
+            v->z = left + dx*(p[0] - p[1]*t);
+            v->y = p[2] + p[3]*t + p[4]*n + p[5]*t*(1-t);
+            fork_top = fmaxf(fork_top, v->y);
+            float slope = (p[3] + p[5]*(1-2*t))/16.1f;
+            float radius = p[4]*0.707107f;
+            float ny = (v->nz*dx/dy - v->ny)/(2*radius);
+            v->nz = ((slope-radius)*ny - v->ny)*dy/dx*(16.1f/p[1]);
+            v->ny = ny;
+            /* The root cap faces +Z. Give it additional weight at
+             * the first ring where the bend would shade it inward. */
+            if (t < 0.1f)
+                v->nz += 0.5f*sqrtf(v->nx*v->nx + ny*ny + v->nz*v->nz);
+            continue;
+        }
+        if (i < 24*DM1_MODERN_WORM_RING) {
             /* Bend towards the neck up to row 17, then turn the
              * tip back. The two cubics meet with a common tangent. */
             float a = fminf(1, fmaxf(0, (y-17)/9));
@@ -942,10 +998,6 @@ static int worm_profile(DM1ModernCreatureMesh *mesh)
             x += 9*a*a*(3-2*a) - 27*b*b*(2-b);
             float slope = 6*a*(1-a) - (27.0f/17)*b*(4-3*b);
             v->ny -= slope*dx/dy*v->nz;
-            if (tip) {
-                x = 1.36f*x - 4;
-                v->nz /= 1.36f;
-            }
             v->z = left + x*dx;
             if (y < 17) {
                 y = 0.8f*y + 3.4f;
@@ -964,13 +1016,16 @@ static int worm_profile(DM1ModernCreatureMesh *mesh)
         }
         v->y = y;
         floor = fminf(floor, y);
-        top = fmaxf(top, y);
     }
     /* Restore the shared builder's original height and ground contact. */
     for (unsigned i = 0; i < mesh->vertexCount; ++i) {
         DM1ModernCreatureVertex *v = mesh->vertices + i;
-        v->y = (v->y-floor)*1.8f/(top-floor);
-        v->ny *= (top-floor)/43;
+        /* The body uses the original 43-row height. The upper
+         * point touches the top row after the fork is posed. */
+        float base = worm_stem(i) ? 0 : floor;
+        float height = worm_stem(i) ? fork_top : 43;
+        v->y = (v->y-base)*1.8f/(height-base);
+        v->ny *= (height-base)/43;
     }
     return 1;
 }
@@ -1109,8 +1164,9 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     int built = type == 13 && delta != 2
         ? dm1_modern_couatl_mesh(delta ? DM1_COUATL_PROFILE : DM1_COUATL_REAR, 0, mesh)
         : dm1_modern_creature_mesh_build_pose(type, phase, (float)attack, mesh);
-    if (!built || (giggler && (giggler->rest->indexCount != mesh->indexCount ||
-                               mesh->indexCount % 3)) ||
+    if (!built || (type == 15 && delta == 3 && !worm_profile(mesh)) ||
+        (giggler && (giggler->rest->indexCount != mesh->indexCount ||
+                     mesh->indexCount % 3)) ||
         mesh->indexCount > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
         capacity < (size_t)mesh->indexCount * 8u) {
         free(mesh);
@@ -1146,7 +1202,6 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     }
     /* The nominal Mummy reference is 82 pixels for 0.9 scene units. */
     float scale = (0.9f * shared_creatures[asset].height / 82.0f) / 1.8f;
-    if (type == 15 && delta == 3 && !worm_profile(mesh)) { free(mesh); return 0; }
     if (type == 24 && !dragon_pose(mesh, delta, attack)) { free(mesh); return 0; }
     if (type == 0 || type == 24) scale = 1;
     if (oitu_side) {
@@ -1260,7 +1315,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
                 out[4] = index < DM1_MODERN_WORM_HIDE_VERTICES
                     ? (2 + 20*v->v)/384 : 0.98f;
             } else if (material == 1) {
-                out[4] = index < 1200 ? 0.25f : 0.75f;
+                out[4] = worm_stem(index) ? 0.25f : 0.75f;
             }
         }
         if (type == 24 && material == 2) {
