@@ -1,3 +1,19 @@
+## CSB Modern C08 Rive clearance
+
+At attack tick 8 the previous shared airborne motion took G608 down
+to -0.002676 in direction 0 and up to 1.002598 in direction 3. A focused
+before/after mesh probe now measures 0 to 0.99 in every direction.
+The Modern pulse contracts both sides while preserving each vertex's
+height and depth. Astra reviewed the pose bounds and lateral deformation.
+Strict Bob scene exports matched both OBJ inputs and regeneration matched
+both committed mesh tables byte for byte.
+
+The focused motion test covers both poses, all directions and states,
+zero and partial travel, full travel, both peaks, bind return, UVs and
+normal lengths. F31E/J software GL probes checked the original G607/G608
+projections and controlled substitutions with reflection and restoration.
+These checks do not establish original animation timing or live parity.
+
 ## CSB Modern C03 Flying Eye wing motion
 
 The outer wings now rise and fall together above the eye. Astra checked

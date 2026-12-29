@@ -10,6 +10,43 @@ static float separation(const float *a, const float *b)
     return sqrtf(x*x+y*y+z*z);
 }
 
+static void check_rive(const float origin[3])
+{
+    enum { capacity=CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES*8 };
+    static float bind[capacity], moved[capacity];
+    for (int attack=0;attack<2;++attack) for (int dir=0;dir<4;++dir) {
+        int n;
+        assert(csb_v22_shared_creature_build(8,dir,attack,bind,capacity,&n));
+        for (int i=0;i<n;++i)
+            for (int k=0;k<3;++k) bind[8*i+k]+=origin[k];
+        assert(csb_v22_creature_motion_copy(moved,bind,n,origin,8,dir,1,0,4)==1);
+        assert(!memcmp(bind,moved,n*8*sizeof(float)));
+        const float travel=dir&1 ? .5f : 1;
+        for (int state=0;state<3;++state) {
+            const unsigned peak=state==1 ? 4 : 8;
+            const float amount=state==1 ? .045f*travel : state==2 ? .04f : .025f;
+            assert(csb_v22_creature_motion_copy(moved,bind,n,origin,8,dir,state,travel,2*peak)==1);
+            assert(!memcmp(bind,moved,n*8*sizeof(float)));
+            for (unsigned tick=peak;tick<=3*peak;tick+=2*peak) {
+                assert(csb_v22_creature_motion_copy(moved,bind,n,origin,8,dir,state,travel,tick)==1);
+                int left=0, right=0;
+                for (int i=0;i<n;++i) {
+                    const float *a=bind+8*i, *b=moved+8*i;
+                    const float x=a[0]-origin[0], y=a[1]-origin[1];
+                    assert(!memcmp(a+1,b+1,4*sizeof(float)));
+                    assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1)<.0001f);
+                    assert(fabsf(b[0]-origin[0])<=fabsf(x));
+                    const float t=attack ? y/.99f : (y*82/.9f-1)/12;
+                    assert(fabsf(a[0]-b[0]-x*amount*4*t*(1-t))<.00001f);
+                    if (b[0]-a[0]>.001f) ++left;
+                    if (a[0]-b[0]>.001f) ++right;
+                }
+                assert(left && right);
+            }
+        }
+    }
+}
+
 static void check_flying_eye(const float origin[3])
 {
     enum { capacity=CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES*8 };
@@ -412,6 +449,7 @@ int main(void)
     check_skeleton_dispatch(origin);
     check_screamer_motion(origin);
     check_flying_eye(origin);
+    check_rive(origin);
     check_giggler(origin);
     check_worm(origin);
     check_water(origin);

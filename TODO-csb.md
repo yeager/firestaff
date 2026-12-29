@@ -5052,6 +5052,10 @@ occlusion and the source palette roles before enabling presentation.
 
 ## CSB Modern Rive attack
 
+Check the inferred lateral pulse and cadence through the G607/G608
+transition in a natural encounter. Review light distortion up close,
+hardware frame pacing and reflected attacks against emulator captures.
+
 Verify a natural encounter when a dungeon containing C08 is available.
 Review the spacing of the red veil and the depth of the floor lights
 from several distances. The controlled F31E/J probes cover both poses

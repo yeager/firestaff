@@ -123,6 +123,30 @@ int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
     unsigned frame=(tick/step)&7u;
     float fraction=(float)(tick%step)/(float)step;
     float phase=wave[frame]+fraction*(wave[(frame+1)&7u]-wave[frame]);
+    /* ReDMCSB DUNVIEW.C G0219:1635, F0115:5321-5346 and DUNGEON.C
+     * G0243:691 select G607 lights or G608 burst without side views.
+     * Infer a symmetric Modern pulse inside each Bob pose's bounds.
+     * Preserve the low lights' clear row and the burst's ceiling gap. */
+    if (type==8) {
+        const float pulse=phase*phase*(state==1 ? .045f*locomotion : state==2 ? .04f : .025f);
+        if (pulse==0) return 1;
+        float bottom=height;
+        for (size_t i=0;i<n;++i) bottom=fminf(bottom,v[8*i+1]-origin[1]);
+        const float span=height-bottom;
+        if (span<1e-5f) return 1;
+        for (size_t i=0;i<n;++i) {
+            float *q=v+8*i;
+            const float t=(q[1]-origin[1]-bottom)/span;
+            const float x=q[0]-origin[0], contraction=4*pulse*t*(1-t);
+            q[0]-=x*contraction;
+            /* Inverse transpose of the height-dependent lateral scale. */
+            q[5]/=1-contraction;
+            q[6]+=q[5]*x*4*pulse*(1-2*t)/span;
+            float length=sqrtf(q[5]*q[5]+q[6]*q[6]+q[7]*q[7]);
+            if (length>0) for (int k=5;k<8;++k) q[k]/=length;
+        }
+        return 1;
+    }
     /* ReDMCSB DUNVIEW.C G0219:1630 and F0115:5315-5336 select
      * G594/G595, not a wing cycle. In both fixed-facing Bob exports
      * the resting shell ends below .415 and the raised attack tail
