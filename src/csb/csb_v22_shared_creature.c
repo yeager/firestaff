@@ -3416,8 +3416,8 @@ int csb_v22_red_dragon_material(const uint8_t palette[16][3],
                 /* G665..668 use ink 8 on 5.6–14.3% of the red hide
                  * samples. Keep its bright flecks distinct from the
                  * two F0093-replaced shell inks, including in dim light. */
-                float fleck = 0.65f*rockpile_field(u,v,47,101) +
-                              0.35f*rockpile_field(u,v,109,223);
+                float fleck = 0.65f*rockpile_field(u,v,101,211) +
+                              0.35f*rockpile_field(u,v,223,449);
                 fleck = fminf(1, fmaxf(0, (fleck-0.72f)/0.12f));
                 fleck = fleck*fleck*(3-2*fleck);
                 float nx = -0.18f*gx/143 + 0.045f*grain;
