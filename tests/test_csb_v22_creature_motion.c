@@ -10,6 +10,47 @@ static float separation(const float *a, const float *b)
     return sqrtf(x*x+y*y+z*z);
 }
 
+static void check_water(const float origin[3])
+{
+    enum { capacity=CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES*8 };
+    static float bind[capacity], moved[capacity];
+    for (int state=0;state<3;++state) for (int dir=0;dir<4;++dir) {
+        int n;
+        assert(csb_v22_shared_creature_build(20,dir,state==2,bind,capacity,&n));
+        float height=0;
+        for (int i=0;i<n;++i) {
+            height=fmaxf(height,bind[8*i+1]);
+            for (int k=0;k<3;++k) bind[8*i+k]+=origin[k];
+        }
+        int peak=state==1 ? 4 : 8;
+        if (state==1) {
+            assert(csb_v22_creature_motion_copy(moved,bind,n,origin,20,dir,state,0,peak)==1);
+            assert(!memcmp(bind,moved,n*8*sizeof(float)));
+        }
+        for (int sign=-1;sign<=1;sign+=2) {
+            int fixed=0, rising=0;
+            assert(csb_v22_creature_motion_copy(moved,bind,n,origin,20,dir,state,1,
+                                                sign>0 ? peak : 3*peak)==1);
+            for (int i=0;i<n;++i) {
+                const float *a=bind+8*i, *b=moved+8*i;
+                if (a[1]-origin[1]<.099f*height) {
+                    assert(!memcmp(a,b,8*sizeof(float)));
+                    ++fixed;
+                }
+                if (a[1]-origin[1]>.8f*height) {
+                    assert(sign*(b[1]-a[1])>.01f*height);
+                    float r=hypotf(a[0]-origin[0],a[2]-origin[2]);
+                    if (r>.01f) assert(sign*(r-hypotf(b[0]-origin[0],b[2]-origin[2]))>0);
+                    ++rising;
+                }
+                assert(a[3]==b[3] && a[4]==b[4]);
+                assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1)<.0001f);
+            }
+            assert(fixed && rising);
+        }
+    }
+}
+
 static void check_scorpion_walk(const float origin[3])
 {
     enum { count=16332 };
@@ -233,6 +274,7 @@ int main(void)
     float a[24],b[24];
     check_skeleton_dispatch(origin);
     check_screamer_motion(origin);
+    check_water(origin);
     check_scorpion_walk(origin);
     check_rockpile_motion(origin);
     check_vexirk_dispatch(origin);

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- In CSB Modern, the Water Elemental now rises and spreads in pulses while the edge of the pool stays planted.
+
 - CSB Modern alternates the Giant Scorpion’s leg pairs as it walks, keeping its shell, claws and tail steady.
 
 - CSB Modern keeps the Rockpile’s base planted as the upper stones rock and the eye moves with its lightning.

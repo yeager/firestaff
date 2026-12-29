@@ -1,3 +1,15 @@
+## CSB Modern C20 Water Elemental pulse
+
+The upper wash and jets narrow as they rise, with a fixed lower tenth
+and inverse-transpose normals. The motion is inferred from the Bob
+poses. Both passed strict Bob evaluation. Astra reviewed the deformation
+statically. The motion test checks all headings and both extrema in idle,
+walk and attack. Local F31E and F31J projection tests passed unchanged
+color and overlap thresholds at rest and at both walk and attack peaks.
+The earlier 4.5% attack coefficient missed the G652 gold threshold on
+descent (341 of 350 required). The final 2.2% coefficient gave 360
+on descent and 374 on ascent. Tests used existing build dependencies.
+
 ## CSB Modern C00 alternating leg lift
 
 The 16,332-corner walking packet lifts left legs 1/3 with right 2/4

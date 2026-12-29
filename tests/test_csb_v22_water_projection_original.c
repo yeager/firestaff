@@ -1,5 +1,6 @@
 /* Compare the CSB Water Elemental's projected currents with F31 G651/652.
  * The palette encodes ink IDs for measurement, independent of map lighting. */
+#include "csb_v22_creature_motion.h"
 #include "csb_v22_shared_creature.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 
@@ -7,7 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-static int compare(const uint8_t *graphics, size_t bytes, int attack)
+static int compare(const uint8_t *graphics, size_t bytes, int attack, int peak)
 {
     const int width=attack ? 85 : 95, height=attack ? 80 : 26;
     const int item=attack ? 652 : 651;
@@ -27,6 +28,8 @@ static int compare(const uint8_t *graphics, size_t bytes, int attack)
        !csb_v22_shared_creature_build(20,2,attack,vertices,capacity,&count) ||
        !csb_v22_shared_creature_texture(20,(const uint8_t (*)[3])palette,
                                        atlas,CSB_V22_SHARED_TEXTURE_BYTES)) goto done;
+    if(peak && csb_v22_creature_motion(vertices,count,(float[3]){0},20,2,
+                                      attack ? 2 : 1,1,peak*(attack ? 8 : 4))!=1) goto done;
     for(int y=0;y<height;++y) for(int x=0;x<width;++x) {
         float sx=(x+0.5f-width*0.5f)*(attack ? unit : 0.98f/width);
         float sy=(height-y-0.5f)*unit, nearest=-INFINITY;
@@ -57,8 +60,8 @@ static int compare(const uint8_t *graphics, size_t bytes, int attack)
         white+=projected==15;
         dark+=projected==0 && source==0;
     }
-    printf("G%d overlap=%d/%d currents=%d/%d blue=%d white=%d\n",
-           item,overlap,combined,gold,navy,blue,white);
+    printf("G%d quarter=%d overlap=%d/%d currents=%d/%d blue=%d white=%d\n",
+           item,peak,overlap,combined,gold,navy,blue,white);
     ok=mesh_colors==source_colors && 100*overlap>=(attack ? 78 : 81)*combined &&
        gold>=(attack ? 350 : 120) && navy>=(attack ? 420 : 150) &&
        blue>=(attack ? 250 : 95) && white>=45 && white<=140 && (!attack || dark>=7);
@@ -81,7 +84,12 @@ int main(int argc, char **argv)
         free(bytes); fclose(f); return 1;
     }
     fclose(f);
-    int ok=compare(bytes,(size_t)n,0) && compare(bytes,(size_t)n,1);
+    int ok=1;
+    for(int attack=0;attack<=1;++attack) {
+        ok &= compare(bytes,(size_t)n,attack,0);
+        ok &= compare(bytes,(size_t)n,attack,1);
+        ok &= compare(bytes,(size_t)n,attack,3);
+    }
     free(bytes);
     return !ok;
 }

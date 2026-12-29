@@ -4425,6 +4425,10 @@ absence from saves or later dungeon data; obtain a matched emulator
 encounter before changing the three guarded 3D aspect paths.
 ## V2.2 live Water Elemental verification
 
+Check the inferred pulse at the walk-to-attack transition, especially
+jet clipping and contact between the fixed hem and moving wash.
+Controlled G651/G652 projections do not establish natural timing.
+
 Record a naturally triggered Water Elemental attack and movement on
 MINI map 6. Compare the pool, spray and reflections with matched
 emulator frames. Check how the new highlights behave as the party

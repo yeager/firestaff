@@ -102,6 +102,31 @@ int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
     unsigned frame=(tick/step)&7u;
     float fraction=(float)(tick%step)/(float)step;
     float phase=wave[frame]+fraction*(wave[(frame+1)&7u]-wave[frame]);
+    /* ReDMCSB DUNVIEW.C G0219:1647 and F0115:5315-5334 select
+     * G651/G652. Infer a pulse from 20-water-elemental.pipe's narrowing
+     * rim and rising jets. Keep the lowest tenth fixed in either pose. */
+    if (type==20) {
+        const float pulse=phase*(state==1 ? .07f*locomotion : state==2 ? .022f : .03f);
+        if (pulse==0) return 1;
+        for (size_t i=0;i<n;++i) {
+            float *q=v+8*i;
+            const float t=(q[1]-origin[1])/height-.1f;
+            if (t<=0) continue;
+            const float x=q[0]-origin[0], z=q[2]-origin[2];
+            const float rise=pulse*t*t, scale=1-rise;
+            q[0]-=rise*x;
+            q[1]+=rise*height;
+            q[2]-=rise*z;
+            /* Inverse transpose of the height-dependent radial scale
+             * and vertical displacement, including their shear. */
+            q[5]/=scale;
+            q[7]/=scale;
+            q[6]=(q[6]+2*pulse*t*(x*q[5]+z*q[7])/height)/(1+2*pulse*t);
+            float length=sqrtf(q[5]*q[5]+q[6]*q[6]+q[7]*q[7]);
+            if (length>0) for (int k=5;k<8;++k) q[k]/=length;
+        }
+        return 1;
+    }
     /* DUNVIEW.C G0219:1627 and F0115:5315-5334 select G584-587,
      * without gait frames. Infer lift from stride in 00-giant-scorpion.pipe
      * (46-51). Bob parts 9-12 expand in left odd/even, right odd/even
