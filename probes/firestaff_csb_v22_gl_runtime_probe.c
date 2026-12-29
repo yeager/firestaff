@@ -6393,6 +6393,18 @@ int main(int argc, char **argv)
                     pose_changes[pose] += memcmp(first + i, saved + i, 3u) != 0;
             if (pose == 0 || pose == 2 || pose == 5) memcpy(saved, first, pixels);
         }
+        /* Revisit both exact palettes in the same viewport. The restored
+         * attack must match even when its material is reused from cache. */
+        memcpy(saved, first, pixels);
+        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                initial_palette, view_projection, first, pixels, WIDTH*4, &viewport_quads) ||
+            memcmp(first,saved,pixels)==0) goto cleanup;
+        uint64_t dragon_builds=csb_v22_gl_viewport_dragon_material_builds(&viewport);
+        if (!dragon_builds || !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                dragon_palette, view_projection, first, pixels, WIDTH*4, &viewport_quads) ||
+            memcmp(first,saved,pixels)!=0 ||
+            csb_v22_gl_viewport_dragon_material_builds(&viewport)!=dragon_builds)
+            goto cleanup;
         /* Optional native 4K inspection of the canonical G665-facing pose.
          * Keep the same original map, palette and source mirror selection. */
         if (getenv("FIRESTAFF_CSB_V22_DRAGON_4K_CAPTURE")) {

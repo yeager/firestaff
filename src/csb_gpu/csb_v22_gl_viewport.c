@@ -231,7 +231,11 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t *ant_man_detail;
     uint8_t *water_elemental_detail;
     uint8_t *viper_demon_detail;
-    uint8_t *red_dragon_material;
+    uint8_t *red_dragon_material[2];
+    uint8_t red_dragon_palette[2][16][3];
+    uint64_t red_dragon_cache_id[2];
+    uint64_t red_dragon_builds;
+    int red_dragon_slot;
     uint64_t red_dragon_id;
     uint8_t *viper_front_material;
     uint64_t viper_front_id;
@@ -454,7 +458,8 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->ant_man_detail);
     free(state->water_elemental_detail);
     free(state->viper_demon_detail);
-    free(state->red_dragon_material);
+    free(state->red_dragon_material[0]);
+    free(state->red_dragon_material[1]);
     free(state->oitu_detail);
     for (slot = 0; slot < 4; ++slot) free(state->chest_templates[slot]);
     for (slot = 0; slot < 3; ++slot) free(state->gem_templates[slot]);
@@ -4170,20 +4175,36 @@ static int prepare_scene_actors(
                 if (red_dragon) {
                     const size_t size = CSB_V22_DRAGON_BYTES;
                     if (!state->red_dragon_id) {
-                        if (!state->red_dragon_material)
-                            state->red_dragon_material = malloc(2*size);
-                        uint8_t *material = state->red_dragon_material;
-                        if (!material || !csb_v22_red_dragon_material(
-                                active_palette_rgb6, material, material+size, size) ||
-                            ++state->next_texture_id == 0) return -1;
-                        state->red_dragon_id = state->next_texture_id;
+                        int slot;
+                        for (slot = 0; slot < 2; ++slot)
+                            if (state->red_dragon_cache_id[slot] &&
+                                !memcmp(state->red_dragon_palette[slot],
+                                        active_palette_rgb6, 16u * 3u)) break;
+                        if (slot == 2) {
+                            slot = !state->red_dragon_cache_id[0] ? 0 :
+                                   !state->red_dragon_cache_id[1] ? 1 :
+                                   1 - state->red_dragon_slot;
+                            state->red_dragon_cache_id[slot] = 0;
+                            if (!state->red_dragon_material[slot])
+                                state->red_dragon_material[slot] = malloc(2 * size);
+                            uint8_t *material = state->red_dragon_material[slot];
+                            if (!material || !csb_v22_red_dragon_material(
+                                    active_palette_rgb6, material, material + size, size) ||
+                                ++state->next_texture_id == 0) return -1;
+                            memcpy(state->red_dragon_palette[slot],
+                                   active_palette_rgb6, 16u * 3u);
+                            state->red_dragon_cache_id[slot] = state->next_texture_id;
+                            ++state->red_dragon_builds;
+                        }
+                        state->red_dragon_slot = slot;
+                        state->red_dragon_id = state->red_dragon_cache_id[slot];
                     }
                     draws[count].width = CSB_V22_DRAGON_WIDTH;
                     draws[count].height = CSB_V22_DRAGON_HEIGHT;
                     draws[count].rgba_size = size;
                     draws[count].detail_size = size;
-                    draws[count].rgba = state->red_dragon_material;
-                    draws[count].detail_rgba = state->red_dragon_material+size;
+                    draws[count].rgba = state->red_dragon_material[state->red_dragon_slot];
+                    draws[count].detail_rgba = draws[count].rgba + size;
                     draws[count].texture_id = state->red_dragon_id;
                 }
                 if (group->creature_type == 11) {
@@ -6810,4 +6831,12 @@ unsigned int csb_v22_gl_viewport_shared_output(CSB_V22_GLViewport *viewport, int
     if (!state) return 0;
     state->shared_output = !!enabled;
     return csb_v22_gl_renderer_shared_output(&state->renderer, enabled);
+}
+
+uint64_t csb_v22_gl_viewport_dragon_material_builds(
+    const CSB_V22_GLViewport *viewport)
+{
+    const CSB_V22_GLViewportState *state =
+        viewport ? (const CSB_V22_GLViewportState *)viewport->state : NULL;
+    return state ? state->red_dragon_builds : 0;
 }

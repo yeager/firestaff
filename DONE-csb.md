@@ -24156,3 +24156,12 @@ GROUP.C:1763 says the original dungeons contain no C25 groups. The
 Lord Order appearance is an authored interpretation and has no original
 silhouette to compare against. Natural encounter and visual parity
 remain unproven.
+## CSB Modern Red Dragon palette material reuse
+
+The viewport keeps two exact Dragon palette materials and their texture
+identities. Returning to a retained palette avoids rebuilding the CPU
+material. GPU residency remains subject to the renderer's texture cache.
+The F31E/J original-media GL probe switches palettes and returns to the
+Dragon palette. It verifies an exact restored frame and an unchanged
+CPU material build count on the return. Both editions passed on AMD.
+This does not measure sustained frame pacing during natural light changes.

@@ -29,6 +29,9 @@ normal or roughness maps. The material and 3D shape are interpretations.
 The shell finish uses restrained normal relief and a rougher surface to
 reduce the broad plastic-looking highlights in the controlled scene.
 These physical parameters are artistic choices and have no source PBR values.
+The viewport retains the two most recent exact Dragon palette materials.
+Returning to a retained palette reuses its CPU material and texture identity.
+The GPU may still evict its copy under texture-cache pressure.
 Check the head direction, silhouette, limb placement, tail and attack mouth
 against all four views, then inspect the lit scene and moving turns.
 

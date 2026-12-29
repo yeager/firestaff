@@ -84,6 +84,10 @@ int csb_v22_gl_viewport_read_hdr_half(CSB_V22_GLViewport *viewport, uint16_t *rg
 int csb_v22_gl_viewport_set_floor_normal_filter(
     CSB_V22_GLViewport *viewport, int enabled);
 
+/* Diagnostic count of successful Dragon CPU material builds in this viewport. */
+uint64_t csb_v22_gl_viewport_dragon_material_builds(
+    const CSB_V22_GLViewport *viewport);
+
 /* Bind the source G0077 endgame flag. A change resets temporal history. */
 int csb_v22_gl_viewport_set_fluxcages_suppressed(
     CSB_V22_GLViewport *viewport, int suppressed);
