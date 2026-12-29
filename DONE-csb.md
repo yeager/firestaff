@@ -1,3 +1,20 @@
+## CSB Modern C21 Oitu motion
+
+ReDMCSB DUNVIEW.C G0219:1648 and F0115:5321–5346,5529 select
+G653–656. Only the frontal strike advances up to four fitted rows.
+Idle and travel sway by half a row and up to two rows respectively.
+These distances and the viewport timing are Modern choices. The
+lateral bend ends at 0.345 squares, inside the nearest fitted foot,
+so the low needle follows the body without moving either foot.
+
+Strict Bob regeneration reproduced both guide tables. The motion
+test failed on the generic gait and passed with the lateral bend,
+including reflected profiles, partial travel, needle displacement,
+UVs and normal checks. Local F31E/J hardware GL probes used rebuilt
+motion and shared creature objects with existing probe objects and
+libraries. The five controlled Oitu views replace Rockpiles and
+restore the scene. Natural encounters and emulator timing remain open.
+
 ## CSB Modern C09 walk-to-idle transition
 
 The Stone Golem now blends joint angles toward the current idle phase

@@ -123,6 +123,35 @@ int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
     unsigned frame=(tick/step)&7u;
     float fraction=(float)(tick%step)/(float)step;
     float phase=wave[frame]+fraction*(wave[(frame+1)&7u]-wave[frame]);
+    /* ReDMCSB DUNVIEW.C G0219:1648, F0115:5321-5346,5529 and
+     * DUNGEON.C G0243:721. Only frontal G656 strikes. The viewport
+     * already reflects G654. In the fitted Bob poses the feet start
+     * beyond .346 squares laterally, but the strike needle dips below
+     * the raised foot. Flex across the stance instead of by height.
+     * Travel in fitted rows and the bend limits are Modern estimates. */
+    if (type==21) {
+        const int axis=(dir&1) ? 0 : 2, side=2-axis;
+        const float rows=state==2 && dir==2 ? 2*(1+phase) :
+                         phase*(state==1 ? 2*locomotion : .5f);
+        const float shift=(dir<2 ? -1 : 1)*rows*.9f/82;
+        if (shift==0) return 1;
+        for (size_t i=0;i<n;++i) {
+            float *q=v+8*i;
+            const float x=q[side]-origin[side];
+            const float t=(fabsf(x)-.27f)/.075f;
+            if (t>=1) continue;
+            if (t<=0) {
+                q[axis]+=shift;
+                continue;
+            }
+            q[axis]+=shift*(1-t*t*(3-2*t));
+            /* Inverse transpose of the lateral shear. */
+            q[5+side]+=q[5+axis]*copysignf(1,x)*shift*6*t*(1-t)/.075f;
+            float length=sqrtf(q[5]*q[5]+q[6]*q[6]+q[7]*q[7]);
+            if (length>0) for (int k=5;k<8;++k) q[k]/=length;
+        }
+        return 1;
+    }
     /* ReDMCSB DUNVIEW.C G0219:1644, F0115:5321-5346 and DUNGEON.C
      * G0243:711 select G639-642. The Bob mouths are not wing joints.
      * Infer rigid Modern hover within the 6/3/8 clear rows below the

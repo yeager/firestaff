@@ -1,3 +1,10 @@
+## CSB Modern C21 live motion
+
+Compare G654 turns and G656 onset and recovery with matched F31
+encounters. Inspect leg flex near the planted and raised feet at full
+stride. The viewport cycle does not simulate individual footfalls.
+Recheck lateral limits if the Bob joint guides change.
+
 ## CSB Modern C04 Hellhound live motion
 
 Check paw contact through natural square changes and the reflected G597

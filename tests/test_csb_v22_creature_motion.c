@@ -496,6 +496,57 @@ static void check_grey_lord_dispatch(const float origin[3])
     assert(!memcmp(moved,bind,sizeof bind));
 }
 
+static void check_oitu(const float origin[3])
+{
+    enum { capacity=CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES*8 };
+    static float bind[capacity], moved[capacity];
+    for (int dir=0;dir<4;++dir) for (int state=0;state<3;++state) {
+        int n;
+        assert(csb_v22_shared_creature_build(21,dir,state==2,bind,capacity,&n));
+        for (int i=0;i<n;++i) {
+            if (dir==1) {
+                bind[8*i]*=-1;
+                bind[8*i+5]*=-1;
+            }
+            for (int k=0;k<3;++k) bind[8*i+k]+=origin[k];
+        }
+        const int axis=(dir&1) ? 0 : 2, side=2-axis;
+        const int strike=state==2 && dir==2;
+        for (int step=-2;step<=2;++step) {
+            const float weight=fabsf((float)step)*.5f;
+            const int tick=(step<0 ? 3 : 1)*(state==1 ? 4 : 8);
+            const float rows=strike ? (step<0 ? 0 : 4) :
+                (state==1 ? 2*weight : .5f)*(step<0 ? -1 : 1);
+            const float shift=(dir<2 ? -1 : 1)*rows*.9f/82;
+            assert(csb_v22_creature_motion_copy(moved,bind,n,origin,21,dir,state,weight,tick)==1);
+            if (!shift) assert(!memcmp(bind,moved,n*8*sizeof(float)));
+            int feet=0, needle=0, bent=0;
+            for (int i=0;i<n;++i) {
+                const float *a=bind+8*i, *b=moved+8*i;
+                const float x=a[side]-origin[side];
+                assert(a[side]==b[side] && a[1]==b[1] && a[3]==b[3] && a[4]==b[4]);
+                assert(fabsf(b[axis]-origin[axis])<.49f);
+                if ((int)(4*a[3])==1) {
+                    assert(!memcmp(a,b,8*sizeof(float)));
+                    ++feet;
+                }
+                if (fabsf(x)<.27f) {
+                    assert(fabsf(b[axis]-a[axis]-shift)<1e-6f);
+                    assert(!memcmp(a+5,b+5,3*sizeof(float)));
+                    needle+=fabsf(x)<.02f && a[1]-origin[1]<.18f && a[2]-origin[2]>.30f;
+                } else if (fabsf(b[side+5]-a[side+5])>.001f) {
+                    float t=(fabsf(x)-.27f)/.075f;
+                    float slope=-copysignf(1,x)*shift*6*t*(1-t)/.075f;
+                    assert(fabsf(b[5+axis]*(a[5+side]-slope*a[5+axis])-b[5+side]*a[5+axis])<1e-5f);
+                    ++bent;
+                }
+                assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1)<.0001f);
+            }
+            assert(feet && (!strike || needle) && (!shift || bent));
+        }
+    }
+}
+
 static void check_muncher(const float origin[3])
 {
     enum { capacity=CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES*8 };
@@ -548,6 +599,7 @@ int main(void)
     check_screamer_motion(origin);
     check_flying_eye(origin);
     check_muncher(origin);
+    check_oitu(origin);
     check_planted_lean(origin,4);
     check_planted_lean(origin,16);
     check_rive(origin);
