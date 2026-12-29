@@ -83665,6 +83665,26 @@ if(BUILD_TESTING AND Python3_Interpreter_FOUND AND Python3_VERSION VERSION_GREAT
             --glbs "${CMAKE_CURRENT_SOURCE_DIR}/assets-v2/creatures/modern3d/generated-rigs")
     set_tests_properties(dm1_modern_creature_bindings PROPERTIES
         LABELS "dm1;pc34;modern;render")
+    add_executable(dump_dm1_object_quality tools/dump_dm1_object_quality.c)
+    target_link_libraries(dump_dm1_object_quality PRIVATE
+        firestaff_dm1_modern_creature_mesh)
+    add_test(NAME dm1_modern_object_quality
+        COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/score_dm1_objects.py"
+            "$<TARGET_FILE:dump_dm1_object_quality>" --check)
+    add_test(NAME dm1_modern_object_quality_unit
+        COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_score_dm1_objects.py")
+    set_tests_properties(dm1_modern_object_quality dm1_modern_object_quality_unit
+        PROPERTIES LABELS "dm1;modern;quality")
+    add_test(NAME dm1_modern_model_quality
+        COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/audit_dm1_model_quality.py" --check)
+    add_test(NAME dm1_modern_model_quality_unit
+        COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_audit_dm1_model_quality.py")
+    set_tests_properties(dm1_modern_model_quality dm1_modern_model_quality_unit
+        PROPERTIES LABELS "dm1;modern;quality")
 endif()
 add_executable(test_csb_v22_shared_creature
     tests/test_csb_v22_shared_creature.c src/csb/csb_v22_shared_creature.c)

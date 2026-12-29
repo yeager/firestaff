@@ -1,16 +1,17 @@
-## Modern creature rigs
+## Modern model quality
 
-Extend editable runtime joints beyond the Dragon's neck and jaw.
-The [motion audit](docs/dm1/modern-creature-motion.md) identifies
-remaining baked motion and Rockpile's stationary idle pose.
-Verify each converted model against its available native references.
+Raise the [103 assessed model scores](docs/dm1/modern-model-quality.md)
+toward 100 through source-faithful geometry, materials and animation.
+Verify close views under varied lighting and in the live renderer.
+The [object inventory](docs/dm1/modern-object-quality.md) lists 53 source
+identities without a catalog mesh and procedural paths outside this review.
+Review alternate creature forms and animation contact before full credit.
 
-## Modern creature appearance
+## Tripo candidates
 
-Review anatomy, surface detail, materials and lighting for each of the
-[27 models](docs/dm1/modern-creature-views.md) against every available
-native pose. Label inferred angles and mirrored profiles. Photorealism
-remains unverified, including for the revised Skeleton.
+Evaluate the [Mummy trial](docs/dm1/tripo-mummy-quality-trial.md) after
+local cleanup. Its source-shadow artifacts and missing rig prevent integration.
+Keep each asset within the user's 90-credit limit.
 
 ## Modern Giant Wasp claws
 

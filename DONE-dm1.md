@@ -1,3 +1,12 @@
+## Modern model quality audit
+
+The [quality report](docs/dm1/modern-model-quality.md) scores all 27
+creature meshes and 76 static object imports against seven criteria.
+It records source comparisons and visual limitations. No model earned 100.
+The review corrected the Screamer Slice, Worm Round and Dragon Steak
+geometry assignments. The [Tripo trial](docs/dm1/tripo-mummy-quality-trial.md)
+remains a private candidate pending cleanup and rigging.
+
 ## Editable Modern creature rigs
 
 All 27 default creature meshes have [editable GLB rigs](assets-v2/creatures/modern3d/generated-rigs/README.md)

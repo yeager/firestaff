@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- DM1 Modern adds a seven-criterion model quality report and corrects three food mesh assignments.
+
 - DM1 Modern includes editable skeletal rigs and Idle, Walk and Attack clips for all 27 creatures.
 
 - Modern DM1 Vexirk robe and sash colors follow the active PC34 light palette in verified front and attack views.
