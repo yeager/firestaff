@@ -5480,3 +5480,8 @@ outside the rendered view. Measure sustained cost on physical GPUs.
 Measure direct native contact shading against the former half cache
 on physical 4K and ultrawide GPUs in sustained scenes. Short software
 GL runs gave mixed timing results.
+
+## CSB Modern temporal border motion
+
+Review newly revealed pixels at the screen edges during natural turns.
+Measure sustained temporal resolve cost on physical GPUs.

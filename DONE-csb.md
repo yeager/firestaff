@@ -21844,3 +21844,24 @@ Shared completion times were 108/133/137 ms with the half cache and
 122/117/120 ms direct. Readback times were 113/128/132 ms and
 123/145/145 ms respectively. The short, noisy measurements do not
 establish a performance gain. Physical GPU cost remains unmeasured.
+
+## CSB Modern temporal history at viewport borders
+
+Reprojection now discards history taps outside the previous viewport.
+The remaining taps retain their bilinear weights, so missing coverage
+reduces history strength. Interior footprints keep the existing
+filtered fast path.
+
+A controlled GL test covers all four edges and two corners. At 0.05
+of a three-texel-wide image, the old resolve used full history weight
+and returned 0.65. The corrected value is 0.51, reflecting the 65%
+available footprint. The corner tests account for both axes.
+
+F31E/J wide and temporal GL tests passed on default and software GL.
+A controlled original F31E view with a subpixel translation changed
+84 of 121,856 RGB pixels, at most two 8-bit levels. Three short 1080p
+software GL benchmark runs with temporal AA and motion blur gave
+shared completion medians of 39/39/44 ms before and 41/44/41 ms after.
+Readback medians were 44/39/47 ms and 37/42/40 ms. These noisy samples
+do not establish a performance change. Natural motion and physical GPU
+cost remain unmeasured.

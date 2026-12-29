@@ -272,6 +272,47 @@ int main(void)
             goto cleanup;
         }
     }
+    /* A reprojected footprint can straddle the previous viewport even
+     * when its center is inside. Missing taps must reduce history weight. */
+    {
+        static const float points[][2]={{0.05f,0.5f},{0.95f,0.5f},
+            {0.5f,0.05f},{0.5f,0.95f},{0.05f,0.05f},{0.95f,0.95f}};
+        for (int i=0;i<9;++i) {
+            motion[4*i]=motion[4*i+1]=0;
+            motion[4*i+2]=0.5f;motion[4*i+3]=1;
+            depth[i]=0.5f;
+            for (int c=0;c<3;++c) history[4*i+c]=0.75f;
+            history[4*i+3]=1;
+        }
+        glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,tex[1]);
+        glTexSubImage2D(GL_TEXTURE_2D,0,0,0,3,3,GL_RGBA,GL_FLOAT,motion);
+        glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_2D,tex[2]);
+        glTexSubImage2D(GL_TEXTURE_2D,0,0,0,3,3,GL_RGBA,GL_FLOAT,history);
+        glActiveTexture(GL_TEXTURE3);glBindTexture(GL_TEXTURE_2D,tex[3]);
+        glTexSubImage2D(GL_TEXTURE_2D,0,0,0,3,3,GL_RED,GL_FLOAT,depth);
+        for (unsigned k=0;k<sizeof(points)/sizeof(points[0]);++k) {
+            float x=points[k][0],y=points[k][1];
+            int cell=(int)(y*3)*3+(int)(x*3);
+            for (int i=0;i<9;++i) {
+                for (int c=0;c<3;++c) current[4*i+c]=i==cell?0.25f:1.0f;
+                current[4*i+3]=1;
+            }
+            glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,tex[0]);
+            glTexSubImage2D(GL_TEXTURE_2D,0,0,0,3,3,GL_RGBA,GL_FLOAT,current);
+            glUniform2f(glGetUniformLocation(program,"offset"),x-0.5f,y-0.5f);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+            float cx=fminf(1.0f,fminf(x,1.0f-x)*3+0.5f);
+            float cy=fminf(1.0f,fminf(y,1.0f-y)*3+0.5f);
+            float expected=0.25f+0.4f*cx*cy;
+            if (glGetError()!=GL_NO_ERROR || fabsf(pixel[0]-expected)>0.0001f) {
+                fprintf(stderr,"Temporal border %u: got %.5f expected %.5f\n",
+                        k,pixel[0],expected);
+                goto cleanup;
+            }
+        }
+        glUniform2f(glGetUniformLocation(program,"offset"),0,0);
+    }
     puts("CSB temporal resolve: depth, ownership and invalid history passed");
     result=0;
 cleanup:

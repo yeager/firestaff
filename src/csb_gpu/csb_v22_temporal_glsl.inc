@@ -23,6 +23,7 @@
      * silhouettes during subpixel reprojection. */
     "vec2 position=old_uv*vec2(size)-0.5;"
     "ivec2 base=ivec2(floor(position));vec2 f=fract(position);"
+    "bool inside=all(greaterThanEqual(base,ivec2(0)))&&all(lessThan(base+1,size));"
     "float predicted_depth=1.0-motion.z,coverage=0.0;"
     "vec4 accepted=vec4(0.0),depths;"
     "for(int y=0;y<2;y++)for(int x=0;x<2;x++){"
@@ -35,7 +36,7 @@
      * only if the local gradient also predicts all four depths. A
      * bilinear depth match alone could straddle an occluder. */
     "bool complete=all(equal(accepted,vec4(1.0)));"
-    "if(!complete&&all(greaterThanEqual(base,ivec2(0)))&&all(lessThan(base+1,size))){"
+    "if(!complete&&inside){"
     "vec2 row=mix(depths.xz,depths.yw,f.x);"
     "float interpolated=mix(row.x,row.y,f.y);"
     "if(abs(interpolated-predicted_depth)<post_history_depth_tolerance("
@@ -50,13 +51,16 @@
      * footprint can filter to that value. Actor ranks can interpolate
      * to a different valid rank, so compare those taps individually. */
     "vec3 prior=vec3(0.0);"
-    "if(complete&&owner==1.0){"
+    "if(complete&&inside&&owner==1.0){"
     "vec4 filtered=texture(history_hdr,old_uv);"
     "if(filtered.a==1.0){prior=filtered.rgb;coverage=1.0;}}"
     "if(coverage==0.0){for(int y=0;y<2;y++)for(int x=0;x<2;x++){"
     "if(!complete&&accepted[y*2+x]==0.0)continue;"
     "float w=(x==0?1.0-f.x:f.x)*(y==0?1.0-f.y:f.y);"
-    "if(w>0.0){ivec2 p=clamp(base+ivec2(x,y),ivec2(0),size-1);"
+    "ivec2 p=base+ivec2(x,y);"
+    /* Missing previous-viewport taps reduce coverage instead of
+     * replicating the edge texel, even when old_uv itself is inside. */
+    "if(w>0.0&&(inside||(all(greaterThanEqual(p,ivec2(0)))&&all(lessThan(p,size))))){"
     "vec4 tap=texelFetch(history_hdr,p,0);"
     "if(tap.a==owner){prior+=tap.rgb*w;coverage+=w;}}}}"
     "if(coverage<0.01){result=vec4(current,owner);return;}"
