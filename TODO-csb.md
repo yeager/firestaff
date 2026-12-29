@@ -4291,9 +4291,11 @@ export has nonfinite tangents and lacks the shared casting pose.
 
 Review the narrower Armoured Worm profile, body arch, segmentation
 and forked tail against matched F31 encounters. The fitted red material
-covers 45 of 49 original tip pixels before occlusion. Check paired groups in
-motion, including tight turns near walls. Investigate rejected views at
-(22,18) looking east and west on map 4. Verify natural attack timing.
+covers 45 of 49 original profile tip pixels before occlusion. Check
+the G633 shell points, raised head and three red tips as the worm turns
+away. Check paired groups in motion, including tight turns near walls.
+Investigate rejected views at (22,18) looking east and west on map 4.
+Verify natural attack timing.
 
 ## V2.2 live Ant Man verification
 

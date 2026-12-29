@@ -279,6 +279,8 @@ int main(void)
                     assert(count == 24258 && reference_count == 23994);
                     assert(!csb_v22_shared_creature_build(type, direction, attack,
                         vertices, count*8u - 1u, &count));
+                } else if (type == 15 && !direction) {
+                    assert(count == reference_count + 4*180);
                 } else if (type == 15 && (direction & 1)) {
                     assert(count == reference_count + 2*180);
                 } else if ((type == 1 || type == 3 || type == 8) && attack)
@@ -657,7 +659,7 @@ int main(void)
                     if (!attack && type != 0 && type != 1 && type != 2 && type != 3 &&
                         type != 4 && type != 6 && type != 8 && type != 11 &&
                         type != 13 && type != 16 && type != 17 && type != 20 &&
-                        type != 21 && !(type == 15 && (direction & 1)) &&
+                        type != 21 && !(type == 15 && direction != 2) &&
                         type != 22 && type != 23 && type != 24 && type != 26) {
                         /* +Z is model forward. Delta 3 means the creature
                          * faces the viewer's right, delta 1 the left. */
@@ -670,6 +672,8 @@ int main(void)
                         assert(fabsf(v[0] - x) < 0.0001f);
                         assert(fabsf(v[2] - z) < 0.0001f);
                     }
+                    if (type == 15 && direction && (int)(4*v[3]) == 2)
+                        assert(v[4]*384 < 232); /* clearance above the G633 strip */
                     for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
                     assert(v[1] >= -0.0001f && v[1] <= 1.10f);
                     assert(v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
@@ -706,6 +710,34 @@ int main(void)
                 teeth += tile == 3 && v[0] > 0.55f;
             }
             assert(tip == 3*180 && arch && teeth);
+
+            /* G633 keeps the red tips on the near loop and two shell
+             * points above the jaw. All 18 folds stay right side out. */
+            assert(csb_v22_shared_creature_build(15, 0, 0,
+                vertices, capacity, &count));
+            assert(count == 16296 + 4*180);
+            assert(!csb_v22_shared_creature_build(15, 0, 0, reference,
+                count*8u - 1u, &reference_count));
+            tip = 0;
+            int horns = 0;
+            const float unit = 0.9f/82;
+            for (int i = 0; i < count; ++i) {
+                const float *v = vertices + i*8;
+                int tile = (int)(4*v[3]);
+                if (tile == 1 && v[4] < 0.5f) {
+                    assert(v[1] > 16*unit && v[1] < 29*unit && v[2] > 46*unit);
+                    ++tip;
+                }
+                if (tile == 2 && v[4]*384 > 232) {
+                    assert(fabsf(v[4] - vertices[(i-i%3)*8+4])*384 < 35);
+                    if (v[1] > 57*unit) {
+                        assert(v[2] < -32*unit);
+                        horns |= v[0] < -14*unit ? 1 : v[0] > 9*unit ? 2 : 0;
+                    }
+                }
+                if (i%3 == 0 && (i < 7176 || i >= 16296)) check_face_normal(v);
+            }
+            assert(tip == 3*180 && horns == 3);
         }
         if (type == 24) {
             /* F0115:5242,5321,5529. One centred dragon. Both sides
@@ -1241,6 +1273,17 @@ int main(void)
                     {5,15,3}, {70,2,5}, {66,10,9}, {70,16,10}, {120,331,11},
                     {216,96,8}, {216,288,5}, {360,96,0}, {504,96,15}
                 };
+                /* Both fold ends share the brown seam. The middle of
+                 * the plate blends the map's two replacement colours. */
+                const uint8_t *seam = texture + 4*(576*240+360);
+                const uint8_t *plate = texture + 4*(576*308+360);
+                assert(!memcmp(seam, texture + 4*(576*376+360), 4));
+                for (int c = 0; c < 3; ++c) {
+                    assert(seam[c] == (uint8_t)(active[5][c]*(255.0f/63.0f)));
+                    float a = active[9][c]*(255.0f/63.0f);
+                    float b = active[10][c]*(255.0f/63.0f);
+                    assert(plate[c] >= (int)fminf(a,b) && plate[c] <= (int)fmaxf(a,b));
+                }
                 for (unsigned j = 0; j < sizeof(samples)/sizeof(samples[0]); ++j) {
                     const int *s = samples[j];
                     const uint8_t *rgb = texture + 4*(s[1]*576+s[0]);

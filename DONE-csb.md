@@ -21216,6 +21216,39 @@ the square-list flag set; the corrected runtime reclaims the slot and
 queues step 0. The full focused accumulator passed. Natural altar
 placement and multi-stage rebirth timing remain unverified here.
 
+## CSB Modern Armoured Worm G633 rear coil
+
+ReDMCSB `DUNVIEW.C` G0219:1642 and F0115:5330–5331,5356–5359
+select G633 at direction delta zero, including during attacks. The
+57×58 F31E/J bitmap (FNV-1a `5af55317`) has two shell points over
+the far jaw and a three-pronged red fork over the near coil. The CSB
+adapter moves the 73 shared rings, lip, hooks and teeth. Four extra
+copies of the closed tail stem supply two prongs and two shell points.
+The half-square footprint is unchanged. The rear plates blend map
+inks 9/A and brown 3/5 using the strip below the throat in the atlas.
+
+Regenerate the ring guides with `python3 tools/csb_models/export_worm_rear.py`.
+Strict Bob evaluation found six closed parts and the export repeated
+byte for byte. The fitted mesh has 2,942 vertices and 5,672 triangles,
+with no open or nonmanifold edges. All coil and tip triangles now face
+along their smooth normals. The jaw assembly still has 14 triangles
+facing against their smooth normals. GCC and Clang agreed on all directions
+and both attack flags. The three other views kept their vertex streams.
+
+At native pixel centers the unlit silhouette overlap rose from
+1,344/2,440 (55.1%) to 1,993/2,088 (95.5%). The upper 14 rows now
+match 213 of 227 opaque samples, up from zero. The visible red fork
+covers 44 of 46 source positions and the white teeth remain hidden.
+
+A fixed 3840×2160 view on MINI map 4 from (22,14,N) used the original
+group `0x108B` at (22,13) with F0093 sets 0 and 2. E/J frames matched
+exactly in software GL and on AMD after one warm-up draw. On AMD the
+first draw differed by one channel level at 204 pixels. Reversing
+edition order swapped the two frames. The previous mesh showed the
+same effect at 258 pixels. In software GL the side views were unchanged
+and the front differed at three pixels by at most two channel levels.
+The fixed cameras establish neither turn timing nor emulator parity.
+
 ## CSB Modern Armoured Worm G632 tail fork
 
 G632 has three red tips reaching rows 0, 2 and 6. The CSB adapter

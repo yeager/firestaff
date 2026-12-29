@@ -1647,6 +1647,42 @@ done:
     return ok;
 }
 
+/* F0115:5330-5331,5356-5359. G633 shows the shell and the near
+ * fork from behind. Unlike the profile, the teeth are hidden. */
+static int check_worm_rear(const uint8_t *graphics, size_t graphics_size)
+{
+    enum { width = 57, height = 58 };
+    size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
+    float *vertices = malloc(capacity * sizeof(float));
+    uint8_t indexed[width*height];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    int hits = 0, combined = 0, shell = 0, tips = 0, tail = 0, teeth = 0, count, ok = 0;
+    if (!vertices || !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+            633, indexed, sizeof(indexed), &receipt) ||
+        receipt.width != width || receipt.height != height ||
+        !csb_v22_shared_creature_build(15, 0, 0, vertices, capacity, &count) ||
+        !csb_v22_scene_fit_worm_template(vertices, count, 0)) goto done;
+    for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
+        float sx = (x+0.5f - width*0.5f)*(0.48f/width);
+        float sy = (height-y-0.5f)*(0.9f/82);
+        int color = indexed[y*width+x], column = -1;
+        int projected = projected_hit(vertices, count, sx, sy, &column);
+        combined += color != 4 || projected;
+        teeth += column == 3;
+        if (color == 4 || !projected) continue;
+        ++hits;
+        shell += y < 14;
+        tips += y == 0 && column == 2;
+        tail += color == 8 && column == 1;
+    }
+    printf("CSB Worm G633 overlap=%d/%d shell=%d tips=%d tail=%d teeth=%d\n",
+           hits, combined, shell, tips, tail, teeth);
+    ok = 100*hits >= 94*combined && shell >= 207 && tips == 2 && tail >= 42 && teeth == 0;
+done:
+    free(vertices);
+    return ok;
+}
+
 /* G0219:1648 and F0115:5321-5346,5529. Both Oitu profiles use
  * the same G654 geometry. Compare its native direction before the
  * viewport reflects it. Test all four poses in the same full
@@ -6668,7 +6704,8 @@ int main(int argc, char **argv)
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) worm = &runtime->active_group_state[slot];
         if (!worm || worm->aspect[0] & 0x80u ||
-            !check_worm_profile(graphics, graphics_size)) goto cleanup;
+            !check_worm_profile(graphics, graphics_size) ||
+            !check_worm_rear(graphics, graphics_size)) goto cleanup;
         /* DUNVIEW.C:1747. On MINI map 4 Scorpion and Flying Eye own
          * registers 9 and 10, overriding the old Magenta Worm sets. */
         uint8_t worm_palette[256][3] = {0};

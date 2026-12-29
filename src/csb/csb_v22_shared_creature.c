@@ -16,6 +16,7 @@
 #include "csb_v22_slime_devil.inc"
 #include "csb_v22_viper_demon.inc"
 #include "csb_v22_vexirk_cast.inc"
+#include "csb_v22_worm_rear.inc"
 
 #include <math.h>
 #include <stdlib.h>
@@ -1183,13 +1184,13 @@ static int worm_stem(unsigned i)
 
 /* G632 has three red points on rows 0, 2 and 6. Reuse the closed
  * four-ring accent_tail from 15-magenta-worm.pipe for each. */
-static int worm_fork(DM1ModernCreatureMesh *mesh)
+static int worm_fork(DM1ModernCreatureMesh *mesh, unsigned copies)
 {
     const unsigned start = DM1_MODERN_WORM_HIDE_VERTICES;
     if (mesh->vertexCount != WORM_POINTS ||
-        WORM_POINTS + 2*WORM_STEM > DM1_MODERN_CREATURE_MAX_VERTICES) return 0;
+        WORM_POINTS + copies*WORM_STEM > DM1_MODERN_CREATURE_MAX_VERTICES) return 0;
     const unsigned original = mesh->indexCount;
-    for (unsigned j = 0; j < 2; ++j) {
+    for (unsigned j = 0; j < copies; ++j) {
         const unsigned base = mesh->vertexCount;
         for (unsigned i = 0; i < WORM_STEM; ++i)
             mesh->vertices[mesh->vertexCount++] = mesh->vertices[start+i];
@@ -1218,7 +1219,7 @@ static int worm_profile(DM1ModernCreatureMesh *mesh)
     };
     float left = INFINITY, right = -INFINITY, floor = INFINITY;
     float fork_top = 0;
-    if (!worm_fork(mesh)) return 0;
+    if (!worm_fork(mesh, 2)) return 0;
     for (unsigned i = 0; i < mesh->vertexCount; ++i) {
         left = fminf(left, mesh->vertices[i].z);
         right = fmaxf(right, mesh->vertices[i].z);
@@ -1291,6 +1292,71 @@ static int worm_profile(DM1ModernCreatureMesh *mesh)
         v->ny *= (height-base)/43;
     }
     return 1;
+}
+
+/* ReDMCSB DUNVIEW.C G0219:1642 and F0115:5330-5331,5356-5359.
+ * Delta zero shows G633 even during a strike. Its two raised shell
+ * points sit above the far jaw, with the red fork on the near loop.
+ * Reuse the 73 rings of 15-magenta-worm.pipe and four more copies
+ * of its closed accent_tail for the other two tips and both horns. */
+static int worm_rear(DM1ModernCreatureMesh *mesh)
+{
+    static const float circle[16] = {
+        1, 0.92387953f, 0.70710678f, 0.38268343f, 0, -0.38268343f, -0.70710678f,
+        -0.92387953f, -1, -0.92387953f, -0.70710678f, -0.38268343f, 0,
+        0.38268343f, 0.70710678f, 0.92387953f
+    };
+    float left = INFINITY, right = -INFINITY, near_z = INFINITY, far_z = -INFINITY;
+    float low = INFINITY, high = -INFINITY;
+    if (mesh->indexCount != 16296 || !worm_fork(mesh, 4)) return 0;
+    for (unsigned i = 0; i < WORM_POINTS; ++i) {
+        const DM1ModernCreatureVertex *v = mesh->vertices + i;
+        left = fminf(left, -v->x);
+        right = fmaxf(right, -v->x);
+        near_z = fminf(near_z, v->z);
+        far_z = fmaxf(far_z, v->z);
+    }
+    if (!(right > left && far_z > near_z)) return 0;
+    for (unsigned i = 0; i < mesh->vertexCount; ++i) {
+        DM1ModernCreatureVertex *v = mesh->vertices + i;
+        float x, y, z;
+        if (i < DM1_MODERN_WORM_HIDE_VERTICES || worm_stem(i)) {
+            /* Centre and two radial axes, in 1/256 of a native pixel.
+             * The hide uses 16 points per ring, the tips use eight. */
+            unsigned k = i < WORM_POINTS ? i : 1200 + i-WORM_POINTS;
+            unsigned ring = k < 1168 ? k/16 : 73 + (k-1168)/8;
+            unsigned j = k < 1168 ? k%16 : 2*(k%8);
+            const int16_t *r = worm_rear_sections[ring];
+            float u = circle[j], w = circle[(j+12)%16];
+            x = (r[0] + r[3]*u + r[6]*w)/256;
+            y = (r[1] + r[4]*u + r[7]*w)/256;
+            z = (r[2] + r[5]*u + r[8]*w)/256;
+            if (i >= WORM_POINTS + 2*WORM_STEM) v->material = 0;
+        } else {
+            /* Turn the lip, teeth and gullet together into the last
+             * ring. The right hook curls out beyond the shell. */
+            float a = 57*(-v->x-left)/(right-left) - 28.8f;
+            float b = 14 - v->y*(58/1.8f);
+            float c = 112*(far_z-v->z)/(far_z-near_z) - 15;
+            x = 26 + 0.91f*a + 0.45f*c;
+            y = 18 + 0.72f*b;
+            z = 14 - 0.52f*a + 0.82f*c;
+            if (i >= 2638 && i < 2726) {
+                a = x-36; b = y-20; c = z-19;
+                x = 33.256f + 1.496f*a - 0.766f*b - 0.939f*c;
+                y = 16.291f + 1.410f*a + 1.578f*b + 0.500f*c;
+            }
+        }
+        v->x = (28.5f-x)*(1.8f/58);
+        v->y = 58-y;
+        v->z = (56-z)*(1.8f/58);
+        low = fminf(low, v->y);
+        high = fmaxf(high, v->y);
+    }
+    if (!(high > low)) return 0;
+    for (unsigned i = 0; i < mesh->vertexCount; ++i)
+        mesh->vertices[i].y = (mesh->vertices[i].y-low)*1.8f/(high-low);
+    return rebuild_part_normals(mesh, 0, mesh->vertexCount, 0, mesh->indexCount);
 }
 
 /* G665 has a low, turned head with one visible eye at columns 48..55
@@ -1581,6 +1647,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         ? dm1_modern_couatl_mesh(delta ? DM1_COUATL_PROFILE : DM1_COUATL_REAR, 0, mesh)
         : dm1_modern_creature_mesh_build_pose(type, phase, (float)attack, mesh);
     if (!built || (type == 15 && delta == 3 && !worm_profile(mesh)) ||
+        (type == 15 && delta == 0 && !worm_rear(mesh)) ||
         (giggler && (giggler->rest->indexCount != mesh->indexCount ||
                      mesh->indexCount % 3)) ||
         mesh->indexCount > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
@@ -1737,9 +1804,24 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
              * folds, with a dark underside and a separate red tail. */
             if (material == 0) {
                 float ny = v->ny/sqrtf(v->nx*v->nx + v->ny*v->ny + v->nz*v->nz);
-                out[3] = (0.50f + 0.46f*ny)/4;
-                out[4] = index < DM1_MODERN_WORM_HIDE_VERTICES
-                    ? (2 + 20*v->v)/384 : 0.98f;
+                if (!delta && (index < DM1_MODERN_WORM_HIDE_VERTICES ||
+                               index >= WORM_POINTS + 2*WORM_STEM)) {
+                    /* The rear loop exposes the side of each annulus at
+                     * close range. Give each fold the full height of the
+                     * unused strip below the throat. Keep the two sides
+                     * of a seam in separate triangles. */
+                    unsigned ring = index/16;
+                    unsigned start = mesh->indices[i-i%3]/16;
+                    float t = index < DM1_MODERN_WORM_HIDE_VERTICES
+                        ? (ring - (start/4)*4)*0.25f
+                        : (1 + (index-WORM_POINTS)%32/8)*0.25f;
+                    out[3] = (2.50f + 0.46f*ny)/4;
+                    out[4] = (240.5f + 136*t)/384;
+                } else {
+                    out[3] = (0.50f + 0.46f*ny)/4;
+                    out[4] = index < DM1_MODERN_WORM_HIDE_VERTICES
+                        ? (2 + 20*v->v)/384 : 0.98f;
+                }
             } else if (material == 1) {
                 out[4] = worm_stem(index) ? 0.25f : 0.75f;
             }
@@ -2740,7 +2822,23 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
             if (type == 13 && row == 2 && material == 3)
                 color = x < 480 ? 1 : x >= 528 ? 2 : 12;
             size_t dst = ((size_t)y * 576u + x) * 4u;
-            if (type == 14 && material == 0 && y >= 98 && y <= 178) {
+            if (type == 15 && material == 2 && y >= 232) {
+                /* G633 has brown edges (3/5) and two map inks (9/A)
+                 * across the plates. Meet at the same brown seam. */
+                float t = fminf(1, fmaxf(0, (y-240)/136.0f));
+                float grain = slime_field(u, t, 19);
+                float band = fminf(1, 7*fminf(t, 1-t));
+                float ridge = 0.5f + 0.5f*cosf(6.2831853f*(2.5f*u - 0.28f*t +
+                                    0.23f*t*t + 0.10f*grain));
+                float bright = (0.08f + 0.72f*ridge)*(1.0f - 0.72f*t);
+                float lit = fminf(1, fmaxf(0, (u-0.09f)*5));
+                band *= band*(3 - 2*band)*lit;
+                for (int c = 0; c < 3; ++c) {
+                    float edge = palette[3][c]*(1-lit) + palette[5][c]*lit;
+                    float shell = palette[10][c]*(1-bright) + palette[9][c]*bright;
+                    rgba[dst+c] = (uint8_t)((edge*(1-band)+shell*band)*(255.0f/63.0f));
+                }
+            } else if (type == 14 && material == 0 && y >= 98 && y <= 178) {
                 /* Reconstruct the narrow sash edges at subpixel scale.
                  * The source row and arc coordinates remain unchanged. */
                 float u0 = (x - 1.0f)/141.0f, v0 = (y - 1.0f)/381.0f;
