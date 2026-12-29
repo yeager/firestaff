@@ -3,8 +3,9 @@
 The controlled F31E viewport review covers C00–C26. These are provisional
 visual judgments from four poses under one scene light. They do not establish
 photorealism, material response under multiple lights, natural encounter
-placement or 4K motion quality. The source reference uses the base DAC.
-The Dragon capture uses the F0093 row 0 red owner for maps 3/9.
+placement or 4K motion quality. The source reference uses the base DAC except
+for Water Elemental and Dragon. Their controlled references and captures
+use the F0093 row 0 owners for maps 6 and 3/9 respectively.
 The images show two controlled actors per view. The C05 and C25 F31
 references are unillustrated, and C26 has only a front view.
 
@@ -55,7 +56,8 @@ Build the Modern original-media GL test and the F31 reference decoder in
 a local build. Follow the [reference exporter](csb/MODERN_CREATURE_REFERENCES.md)
 to produce a private F31E reference directory. Run the E GL test with
 `FIRESTAFF_CSB_PRIVATE_ALL_CAPTURE` set to an existing private directory,
-then assemble the sheets with the following command.
+then assemble the sheets with the following command. Export the references
+with `--review-f0093` to match the controlled map palettes.
 
 ```sh
 python3 tools/csb_models/modern_review_sheet.py \

@@ -702,7 +702,7 @@
     "reference_availability": "available",
     "reviewed_geometry_revision": "5b61e6fc00",
     "evidence_sha256": {
-      "csb-review-18.png": "4fdd45b1625d19c73445b861b4f5bcbf8380629a39cd793145ad4e4a276a9ce1"
+      "csb-review-18.png": "c9d1e68375926e1410ab97126cdfcbb0831911d51e5b1be7dfa76b3245c13d7f"
     },
     "detail": {
       "score": 3,
@@ -741,7 +741,7 @@
     "reference_availability": "partial",
     "reviewed_geometry_revision": "5b61e6fc00",
     "evidence_sha256": {
-      "csb-review-18.png": "4fdd45b1625d19c73445b861b4f5bcbf8380629a39cd793145ad4e4a276a9ce1"
+      "csb-review-18.png": "c9d1e68375926e1410ab97126cdfcbb0831911d51e5b1be7dfa76b3245c13d7f"
     },
     "detail": {
       "score": 2,
@@ -778,13 +778,13 @@
     "date": "2026-12-29",
     "provisional": true,
     "reference_availability": "partial",
-    "reviewed_geometry_revision": "5b61e6fc00",
+    "reviewed_geometry_revision": "2540ad5f13",
     "evidence_sha256": {
-      "csb-review-18.png": "4fdd45b1625d19c73445b861b4f5bcbf8380629a39cd793145ad4e4a276a9ce1"
+      "csb-review-18.png": "c9d1e68375926e1410ab97126cdfcbb0831911d51e5b1be7dfa76b3245c13d7f"
     },
     "detail": {
       "score": 2,
-      "notes": "The water mound and attack splash are identifiable.",
+      "notes": "The low pool and five attack jets are distinct. The surface remains stylized.",
       "evidence": [
         "csb-review-18.png"
       ]
@@ -798,7 +798,7 @@
     },
     "material": {
       "score": 1,
-      "notes": "The bright colored bands do not convey convincing water response.",
+      "notes": "The active blue palette matches map 6, but the opaque bands still look like solid material.",
       "evidence": [
         "csb-review-18.png"
       ]
@@ -810,7 +810,7 @@
         "csb-review-18.png"
       ]
     },
-    "reviewed_render_revision": "04a302b806"
+    "reviewed_render_revision": "5f6b46e185"
   },
   "21": {
     "reviewer": "Codex controlled viewport review",
@@ -936,7 +936,7 @@
     "reference_availability": "available",
     "reviewed_geometry_revision": "6334785015",
     "evidence_sha256": {
-      "csb-review-24.png": "892beb5e7ead37ecf4b14a07b50b87c854bf93fb1e68e8a4d13d6db10b2d27f3"
+      "csb-review-24.png": "fec0b61c5fa807a1c7a45ab68a9fee78f68f48efe948608b67db453a66838ac0"
     },
     "detail": {
       "score": 3,
@@ -973,13 +973,13 @@
     "date": "2026-12-29",
     "provisional": true,
     "reference_availability": "unillustrated",
-    "reviewed_geometry_revision": "5b61e6fc00",
+    "reviewed_geometry_revision": "5f6b46e185",
     "evidence_sha256": {
-      "csb-review-24.png": "892beb5e7ead37ecf4b14a07b50b87c854bf93fb1e68e8a4d13d6db10b2d27f3"
+      "csb-review-24.png": "fec0b61c5fa807a1c7a45ab68a9fee78f68f48efe948608b67db453a66838ac0"
     },
     "detail": {
       "score": 2,
-      "notes": "The robe and face are authored with broad forms.",
+      "notes": "The inferred face, beard and pleats are more distinct. Hands remain simple.",
       "evidence": [
         "csb-review-24.png"
       ]
@@ -987,7 +987,7 @@
     "reference": null,
     "material": {
       "score": 1,
-      "notes": "The robe has broad shading with little fine weave.",
+      "notes": "The gold trim and cloth separate clearly, with broad folds and limited weave.",
       "evidence": [
         "csb-review-24.png"
       ]
@@ -999,7 +999,7 @@
         "csb-review-24.png"
       ]
     },
-    "reviewed_render_revision": "04a302b806"
+    "reviewed_render_revision": "5f6b46e185"
   },
   "26": {
     "reviewer": "Codex controlled viewport review",
@@ -1008,7 +1008,7 @@
     "reference_availability": "partial",
     "reviewed_geometry_revision": "5b61e6fc00",
     "evidence_sha256": {
-      "csb-review-24.png": "892beb5e7ead37ecf4b14a07b50b87c854bf93fb1e68e8a4d13d6db10b2d27f3"
+      "csb-review-24.png": "fec0b61c5fa807a1c7a45ab68a9fee78f68f48efe948608b67db453a66838ac0"
     },
     "detail": {
       "score": 2,

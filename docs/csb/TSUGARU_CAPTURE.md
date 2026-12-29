@@ -775,3 +775,20 @@ Resume at map 0 (12,0) facing south. G118 is placed at native (63,24)
 in the F31E capture. The decoded nontransparent pixels matched the
 capture at that offset. The GL test checks the brown rail samples at
 both D1C and D2C, including a 32:9 viewport. Keep the captures private.
+
+## December 29 Red Dragon matched facing
+
+Fresh F31E and F31J Tsugaru captures used the controlled Dragon MINI
+fixture at magical light 99. RAM confirmed E (direction 0, X 6, Y 19,
+map 9) at 0x90306 and J (direction 1, X 3, Y 18, map 9) at 0x904E6.
+The Modern comparison used the same MINI map, the source mirror bit
+0x40 and the F0093 row 0 palette. The GL frame was 1344 × 816.
+
+At the normalized 448 × 272 viewport, a red-threshold bounding box was
+(110,52)–(333,233) in the source and (109,73)–(342,223) in Modern E.
+Modern J measured (109,73)–(344,222). The threshold depends on color
+and dithering, so these bounds are indicative. The facing and yellow
+eye agree broadly. Modern has brighter claws, more exposed teeth, a
+lower head and more scale relief. The controlled save does not establish
+natural encounter timing or pixel parity. Keep the captures and RAM
+receipts in the private build directory.

@@ -24556,3 +24556,19 @@ provisional notes are in the figure review records. All 27 figure measurement
 rows and the scoring tests passed. The separate object measurement tests
 also passed. These checks do not establish photorealism or natural encounter
 parity. Close-range lighting and 4K motion remain open.
+
+## CSB Modern inferred Lord Order and matched Dragon review
+
+Astra 6.3 and Bob reshaped the inferred C25 face, beard, shoulders and
+pleated robe. The runtime now smooths the curved surfaces while retaining
+sharp edges. G669 is transparent, so the appearance has no native creature
+reference. Bob exports were deterministic. The focused Bob test and both
+F31 original-media Modern and wide GL tests passed.
+
+The controlled review now uses the F0093 map 6 blue owner for C20 and
+the map 3/9 red owner for C24. Source exports preserved transparency and
+changed only the replaced indices. The regenerated sheet hashes and
+provisional scores are recorded in the figure review. A fresh Tsugaru
+comparison is described in [the capture notes](docs/csb/TSUGARU_CAPTURE.md).
+The Dragon still has brighter claws and a lower head in the controlled
+scene. Natural timing and final photographic quality remain open.
