@@ -12070,6 +12070,35 @@ The English GPU capture was visually inspected. This verifies the
 isolated viewport path, not a live Swamp Slime encounter or matched
 emulator parity.
 
+## CSB Modern Giggler G592 planted leg and raised hand
+
+ReDMCSB DUNVIEW.C G0219:1629, F0115:5321-5332,5356-5359,5465-5468
+and DUNGEON.C G0243:680 select the rear view at delta zero. The CSB
+guide now uses 78 Bob controls on the existing Tripo Giggler. They
+widen the planted shin, bend the foot outward and spread the far hand.
+The ground contact, corner UVs and the other two poses are unchanged.
+Regenerate with `python3 tools/csb_models/export_giggler_profile.py`.
+
+On both F31 editions, unlit G592 overlap increased from 632/1038 to
+689/1031 including the painted shadow. Excluding black shadow pixels,
+body overlap increased from 612/833 to 663/832. Coverage of the planted
+leg below row 29 went from 41/74 to 65/74 and the raised hand above
+row 9 from 18/33 to 22/33. Exact arm, leg and hide ink matches rose
+from 99, 49 and 154 to 121, 71 and 177 respectively.
+
+Strict GCC and Clang builds agreed on the three meshes. The G592
+positions matched Bob to within 0.00001 native units. The closed
+mesh has 2,667 vertices and 5,346 faces. No face flipped. The offline
+segment-triangle check found the same 97 intersecting pairs with no
+shared vertices as before.
+
+Default and software GL checks passed on F31E and F31J. Separate local
+checks used the MINI map 6 F0093 replacements from C20, sets 4 and 5.
+At (18,26) facing east the original group 0x1096 showed its reflected
+profile. Overriding its direction exposed G592. Only this diagnostic
+rear view changed. The front and both profiles matched their previous
+frames exactly. Live movement and matched emulator checks remain open.
+
 ## CSB Modern Giggler G592 rear
 
 ReDMCSB `DUNVIEW.C` G0219:1629, F0115:5321-5332,5356-5359,5465-5468

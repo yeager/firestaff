@@ -940,7 +940,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {0, 586, 104, 70, 0, 0, 79}, {0, 587, 110, 83, 2, 1, 83},
         {1, 588, 53, 64, 2, 0, 86}, {1, 589, 64, 67, 2, 1, 84},
         {2, 590, 47, 48, 2, 0, 59}, {2, 591, 48, 48, 3, 0, 59},
-        {2, 592, 48, 48, 0, 0, 59},
+        {2, 592, 48, 48, 0, 0, 65},
         {3, 594, 64, 61, 2, 0, 81}, {3, 595, 63, 61, 2, 1, 78},
         {4, 596, 62, 64, 2, 0, 77}, {4, 597, 109, 64, 3, 0, 75},
         {4, 598, 64, 64, 0, 0, 100}, {4, 599, 64, 64, 2, 1, 72},
@@ -991,6 +991,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         int raw_hits = 0, raw_union = 0, yellow = 0, white = 0;
         int arch = 0, bulb = 0, upper_finger = 0, lower_claw = 0;
         int body_hits = 0, body_union = 0, heel_hits = 0, wrist_hits = 0;
+        int shin_hits = 0, hand_hits = 0;
         int wing_tips = 0, wing_gap = 0, fin = 0, cyan = 0, lip = 0;
         int feelers = 0, feet = 0;
         unsigned source_colors = 0, mesh_colors = 0;
@@ -1076,6 +1077,12 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                     if (item == 591 && body && projected != clear) {
                         heel_hits += x < 8 && y >= 24;
                         wrist_hits += x >= 38 && y < 19;
+                    }
+                    if (item == 592 && body && projected != clear) {
+                        /* The planted shin and foot occupy 74 samples.
+                         * The far fingertips occupy 33 above the ear. */
+                        shin_hits += x <= 20 && y >= 30;
+                        hand_hits += x < 12 && y < 9;
                     }
                 }
                 if (item == 623) {
@@ -1193,9 +1200,10 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                     bark < 62 || arms < 125 || leaves < 115) goto done;
             }
             if (item == 592) {
-                printf("CSB G592 body=%d/%d\n", body_hits, body_union);
-                if (body_hits*100 < body_union*72 || bark < 150 ||
-                    arms < 88 || leaves < 45) goto done;
+                printf("CSB G592 body=%d/%d shin=%d hand=%d\n",
+                       body_hits, body_union, shin_hits, hand_hits);
+                if (body_hits*100 < body_union*78 || shin_hits < 62 || hand_hits < 20 ||
+                    bark < 170 || arms < 115 || leaves < 65) goto done;
             }
             if (mesh_colors != (delta ? source_colors : source_colors & ~1u) ||
                 bark < 40 || arms < 44 || leaves < 21 ||

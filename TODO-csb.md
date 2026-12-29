@@ -4408,8 +4408,9 @@ Compare G590..592 against matched emulator frames during a live chase.
 Check the G590 knees and tongue, G591 wrist and heel and G592 hanging
 fingers as C02 turns. The G591 projection still misses 13 of the 39
 heel positions and 21 of 61 wrist positions in the source regions.
-The ear partly hides the far forearm from behind
-and the planted toes reach into the last five shadow rows. Review these
+From behind the ear still partly hides the far forearm. The G592
+projection misses 9 of 74 planted leg samples and 11 of 33 raised hand
+samples. The toes reach into the last five shadow rows. Review these
 along with the brown hide and remaining mesh contacts in motion. Only
 the reflected profile used the saved direction for the placed group on
 MINI map 6.
