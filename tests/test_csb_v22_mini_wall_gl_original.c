@@ -197,8 +197,8 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
             goto done;
         }
         csb_v1_fmtowns_f0093_viewport_palette(palette, 0, 10, 11);
-    } else if (scene == 5) {
-        /* F31 MINI map 0 at (18,12,E), beside the down stair.
+    } else if (scene == 5 || scene == 7) {
+        /* F31 MINI map 0 beside the down stair.
          * The unobstructed left wall uses the D2 front masonry painting. */
         csb_v1_fmtowns_f0093_viewport_palette(palette, 0, 10, 11);
     } else {
@@ -213,9 +213,9 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
     r->dungeon_handle = &dungeon;
     /* Face the placed scene from one square away without changing it. */
     r->current_level = scene == 6 ? 1 : scene >= 3 ? 0 : scene == 2 ? 5 : scene ? 9 : 2;
-    r->party_x = r->party_state.PartyMapX = scene == 5 ? 18 : scene >= 3 ? 12 : scene == 2 ? 10 : scene && ja ? 3 : 6;
-    r->party_y = r->party_state.PartyMapY = scene == 6 ? 28 : scene == 5 ? 12 : scene == 4 ? 0 : scene == 3 ? 1 : scene == 2 ? 15 : scene ? (ja ? 18 : 19) : 16;
-    r->party_dir = r->party_state.PartyDirection = scene == 5 ? 1 : scene >= 2 ? 2 : scene ? (ja ? 1 : 0) : 3;
+    r->party_x = r->party_state.PartyMapX = scene == 5 ? 18 : scene == 7 ? 9 : scene >= 3 ? 12 : scene == 2 ? 10 : scene && ja ? 3 : 6;
+    r->party_y = r->party_state.PartyMapY = scene == 6 ? 28 : scene == 5 ? 12 : scene == 7 ? 5 : scene == 4 ? 0 : scene == 3 ? 1 : scene == 2 ? 15 : scene ? (ja ? 18 : 19) : 16;
+    r->party_dir = r->party_state.PartyDirection = scene == 5 ? 1 : scene == 7 ? 0 : scene >= 2 ? 2 : scene ? (ja ? 1 : 0) : 3;
     if (csb_v1_runtime_f0195_group_add_all_active_groups(r) <= 0 ||
         !csb_v22_source_projection(W, H, projection) ||
         !csb_v22_gl_viewport_open(&viewport, W, H, p, palette) ||
@@ -229,6 +229,14 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
         float wall = source_crop_mean(frames[ja], 10, 45, 55, 75);
         printf("F31%c D2 front wall mean=%.2f\n", ja ? 'J' : 'E', wall);
         ok = wall > 132 && wall < 160;
+        goto done;
+    }
+    if (scene == 7) {
+        /* Tsugaru F31E at (9,5,N) has mean grey 134.4 in this
+         * unobstructed side-wall strip. The F31J wall art is identical. */
+        float wall = source_crop_mean(frames[ja], 105, 65, 120, 90);
+        printf("F31%c D2 side wall mean=%.2f\n", ja ? 'J' : 'E', wall);
+        ok = wall > 115 && wall < 150;
         goto done;
     }
     if (scene >= 3) {
@@ -371,6 +379,7 @@ int main(int argc, char **argv)
              !draw(image, &cd, 0, 4, 0) || !draw(image, &cd, 1, 4, 0) ||
              !draw(image, &cd, 0, 5, 0) || !draw(image, &cd, 1, 5, 0) ||
              !draw(image, &cd, 0, 6, 0) || !draw(image, &cd, 1, 6, 0) ||
+             !draw(image, &cd, 0, 7, 0) || !draw(image, &cd, 1, 7, 0) ||
              !draw(image, &cd, 0, 2, 5) || !draw(image, &cd, 1, 2, 5);
     if (result) fprintf(stderr, "F31 MINI wall, creature or stair check failed\n");
 done:

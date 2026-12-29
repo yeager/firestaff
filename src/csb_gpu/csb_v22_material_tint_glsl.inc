@@ -29,6 +29,11 @@
 "float source_masonry_front_bounce(float depth,float source_light){"
 "return (0.60+0.55*smoothstep(0.7,1.3,depth)*"
 "(1.0-smoothstep(1.7,2.4,depth)))*source_light;}\n"
+/* Side-wall paintings retain a little more light in the middle
+ * distance. The narrower lobe preserves the adjacent near and far art. */
+"float source_masonry_side_bounce(float depth,float source_light){"
+"return 0.30*source_light*smoothstep(0.9,1.4,depth)*"
+"(1.0-smoothstep(1.6,2.05,depth));}\n"
 "float source_masonry_ceiling_bounce(float normal_light,float source_light){"
 "return 0.45*source_light+0.4375*source_masonry_grazing_bounce(normal_light,source_light);}\n"
 /* Broaden the indirect ceiling lobe at intermediate torch distances.
