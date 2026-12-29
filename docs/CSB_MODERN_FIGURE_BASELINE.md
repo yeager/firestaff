@@ -69,3 +69,12 @@ library versions can produce different files. In that case review the new
 images and update the records rather than bypassing the hash check.
 Use the measurement command in the scorecard to produce metrics.jsonl.
 The controlled screenshot tests are not emulator captures.
+
+## December 29 refresh
+
+The refreshed sheets include the corrected Couatl profile, the Screamer
+surface relief and the fitted Grey Lord cowl and hem. Grey Lord uses
+weighted cloth and arm motion. Its source is G670 front only. The other
+directions and idle movement are inferred. F31E/J projection tests and
+controlled GL tests passed. The sheets remain provisional and do not
+establish natural encounter parity or photorealism.
