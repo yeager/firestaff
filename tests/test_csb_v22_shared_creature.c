@@ -388,7 +388,7 @@ int main(void)
                     const float unit = 0.9f/82;
                     float low = 1, high = 0;
                     unsigned bands = 0;
-                    int elbow = 0, wrist = 0, heel = 0;
+                    int elbow = 0, wrist = 0, heel = 0, fingertips = 0, raised_heel = 0;
                     int fingers = 0, knee = 0;
                     int rear_thumb = 0, rear_fingers = 0, rear_knee = 0;
                     assert(count == 16038);
@@ -401,12 +401,14 @@ int main(void)
                         if (band < 2) {
                             elbow += v[0] < -7*unit && v[1] > 41*unit && v[2] > 12*unit;
                             wrist += v[0] > 12*unit && v[1] > 34*unit && v[2] < -12*unit;
+                            fingertips += v[0] > 20*unit && v[1] > 35*unit && v[2] < -12*unit;
                             fingers += v[0] < -21.5f*unit && v[1] > 43*unit && v[2] > 17*unit;
                             rear_fingers += v[0] > 17*unit && v[1] < 28*unit && v[2] > 14*unit;
                             rear_thumb += v[0] > 7*unit && v[0] < 12*unit &&
                                           v[1] < 26*unit && v[2] > 13*unit;
                         } else if (band == 4 || band == 5) {
                             heel += v[0] < -17*unit && v[1] > 10*unit && v[1] < 20*unit;
+                            raised_heel += v[0] < -20*unit && v[1] > 15*unit && v[1] < 25*unit;
                             knee += v[0] > 0 && v[1] > 21*unit;
                             rear_knee += v[0] < -4*unit && v[1] > 21*unit;
                         }
@@ -414,7 +416,10 @@ int main(void)
                         high = fmaxf(high,v[1]);
                     }
                     assert(bands == (direction ? 0x7fu : 0x3fu));
-                    if (direction & 1) assert(elbow > 100 && wrist > 500 && heel > 20);
+                    if (direction & 1) {
+                        assert(elbow > 100 && wrist > 500 && heel > 20);
+                        assert(fingertips > 265 && raised_heel > 35);
+                    }
                     if (direction == 2) assert(fingers > 10 && knee > 80);
                     if (direction == 0)
                         assert(rear_thumb > 25 && rear_fingers > 60 && rear_knee > 500);

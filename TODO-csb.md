@@ -4406,7 +4406,9 @@ Devils close together in a Rockpile group.
 
 Compare G590..592 against matched emulator frames during a live chase.
 Check the G590 knees and tongue, G591 wrist and heel and G592 hanging
-fingers as C02 turns. The ear partly hides the far forearm from behind
+fingers as C02 turns. The G591 projection still misses 13 of the 39
+heel positions and 21 of 61 wrist positions in the source regions.
+The ear partly hides the far forearm from behind
 and the planted toes reach into the last five shadow rows. Review these
 along with the brown hide and remaining mesh contacts in motion. Only
 the reflected profile used the saved direction for the placed group on

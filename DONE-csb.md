@@ -12130,6 +12130,38 @@ camera at (18,26) facing east saw group `1096` with palette sets 4 and
 profile and the other directions stayed unchanged. Live movement and
 matched emulator frames remain open.
 
+## CSB Modern Giggler G591 heel and wrist
+
+ReDMCSB DUNVIEW.C G0219:1629, F0115:5321-5324,5465-5468 and
+DUNGEON.C G0243:680 select one 48 by 48 side image. The CSB adapter
+keeps the existing shared import and applies 52 Bob controls to the
+profile. The free heel bends back across rows 24-32. The extra curl
+also transforms its normals. The shared asset, G590 and G592 geometry,
+profile UVs and viewport reflection are unchanged.
+
+Run `python3 tools/csb_models/export_giggler_profile.py` to rebuild the
+guides. Strict GCC and Clang agreed on all three poses. The G591
+positions matched Bob to within 0.00001 native units, with 2,667
+vertices, 5,346 faces and no reversed faces, boundary or nonmanifold
+edges. An offline segment-triangle check found 92 intersecting pairs
+without shared vertices, down from 93, with no new pairs detected.
+
+F31E/J default and software GL gave G591 silhouette overlap 692/1147
+(up from 619/1166) including the painted shadow. Excluding black outside
+the face gives 670/941 (up from 596/961). The heel covers 26/39 source
+positions, previously 7, and the raised wrist 40/61, previously 31.
+Exact arm and leg ink matches rose from 99/95 to 133/122. Exact hide
+matches rose from 54 to 66. The ten visible source inks are present.
+
+The controlled C07 substitution uses MINI map 6 LIGHT0 sets 4/5.
+Separate local checks used C20's actual replacements on that map and
+placed group 0x1096 from (18,26) facing east. Both editions showed
+the reflected profile in the saved direction. The other directions
+were diagnostic overrides. Front and rear views matched their prior
+frames exactly under the same map 6 palette. The new probe palette
+also changes the surrounding scene in controlled captures. The fixed
+camera does not test a chase.
+
 ## CSB Modern Giggler G591 profile
 
 ReDMCSB DUNVIEW.C G0219:1629, F0115:5321-5324,5465-5468 and

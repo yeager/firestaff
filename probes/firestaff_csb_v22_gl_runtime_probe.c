@@ -939,7 +939,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {0, 584, 100, 84, 2, 0, 78}, {0, 585, 105, 84, 3, 0, 83},
         {0, 586, 104, 70, 0, 0, 79}, {0, 587, 110, 83, 2, 1, 83},
         {1, 588, 53, 64, 2, 0, 86}, {1, 589, 64, 67, 2, 1, 84},
-        {2, 590, 47, 48, 2, 0, 59}, {2, 591, 48, 48, 3, 0, 52},
+        {2, 590, 47, 48, 2, 0, 59}, {2, 591, 48, 48, 3, 0, 59},
         {2, 592, 48, 48, 0, 0, 59},
         {3, 594, 64, 61, 2, 0, 81}, {3, 595, 63, 61, 2, 1, 78},
         {4, 596, 62, 64, 2, 0, 77}, {4, 597, 109, 64, 3, 0, 75},
@@ -990,7 +990,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                         type == 11 || type == 13 || type == 23 ? dy_unit : unit;
         int raw_hits = 0, raw_union = 0, yellow = 0, white = 0;
         int arch = 0, bulb = 0, upper_finger = 0, lower_claw = 0;
-        int body_hits = 0, body_union = 0;
+        int body_hits = 0, body_union = 0, heel_hits = 0, wrist_hits = 0;
         int wing_tips = 0, wing_gap = 0, fin = 0, cyan = 0, lip = 0;
         int feelers = 0, feet = 0;
         unsigned source_colors = 0, mesh_colors = 0;
@@ -1065,12 +1065,18 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                     upper_finger += x >= 20 && x < 35 && y > 30 && y < 41;
                     lower_claw += (x < 35 || x > 78) && y >= 62 && y < 73;
                 }
-                if (item == 590 || item == 592) {
-                    /* Only G590 has black facial marks above row 23.
-                     * In G592 all black samples are painted shadow. */
-                    int body = source != clear && (source != 0 || (item == 590 && y < 23));
+                if (item >= 590 && item <= 592) {
+                    /* Keep black facial marks. G591's painted shadow
+                     * reaches the right edge as high as row 21. */
+                    int face = (item == 590 && y < 23) ||
+                               (item == 591 && x >= 27 && x <= 33 && y <= 25);
+                    int body = source != clear && (source != 0 || face);
                     body_hits += body && projected != clear;
                     body_union += body || projected != clear;
+                    if (item == 591 && body && projected != clear) {
+                        heel_hits += x < 8 && y >= 24;
+                        wrist_hits += x >= 38 && y < 19;
+                    }
                 }
                 if (item == 623) {
                     /* Only the high wing reaches the first 23 rows.
@@ -1180,6 +1186,12 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 if (body_hits*100 < body_union*72 || arms < 88 || leaves < 40 ||
                     sclera < 6 || silver < 6 || dark < 18) goto done;
             }
+            if (item == 591) {
+                printf("CSB G591 body=%d/%d heel=%d wrist=%d\n",
+                       body_hits, body_union, heel_hits, wrist_hits);
+                if (body_hits*100 < body_union*70 || heel_hits < 24 || wrist_hits < 38 ||
+                    bark < 62 || arms < 125 || leaves < 115) goto done;
+            }
             if (item == 592) {
                 printf("CSB G592 body=%d/%d\n", body_hits, body_union);
                 if (body_hits*100 < body_union*72 || bark < 150 ||
@@ -1187,7 +1199,6 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
             }
             if (mesh_colors != (delta ? source_colors : source_colors & ~1u) ||
                 bark < 40 || arms < 44 || leaves < 21 ||
-                (item == 591 && (bark < 50 || arms < 90 || leaves < 90)) ||
                 (delta && (dark < 2 || silver < 2)) ||
                 (delta == 2 && (red < 2 || sclera < 4))) goto done;
         } else if (type == 6) {
@@ -6997,6 +7008,11 @@ int main(int argc, char **argv)
                     0x100au) giggler = &runtime->active_group_state[slot];
         if (!giggler || giggler->aspect[0] & 0xc0u ||
             !check_slot_projection(graphics, graphics_size, 2)) goto cleanup;
+        /* C02 uses fixed inks. MINI map 6 supplies the surrounding
+         * palette from C20, the last owner of registers 9 and 10. */
+        uint8_t giggler_palette[256][3] = {0};
+        memcpy(giggler_palette, initial_palette, sizeof(initial_palette));
+        csb_v1_fmtowns_f0093_viewport_palette(giggler_palette, 0, 4, 5);
         old_directions = giggler->directions;
         record[4] = 2u; /* ReDMCSB DUNVIEW.C G0219:1629 Giggler. */
         for (pose = 0; pose < 3; ++pose) {
@@ -7004,7 +7020,7 @@ int main(int argc, char **argv)
             giggler->directions = (old_directions & ~3u) |
                                   ((runtime->party_dir + 4 - delta) & 3);
             if (!csb_v22_gl_viewport_draw(
-                    &viewport, profile, runtime, initial_palette,
+                    &viewport, profile, runtime, giggler_palette,
                     view_projection, first, pixels, WIDTH * 4,
                     &viewport_quads)) goto cleanup;
             if (pose == 0 && !write_capture(

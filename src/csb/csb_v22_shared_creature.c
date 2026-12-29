@@ -570,6 +570,21 @@ static int giggler_pose_vertex(float *v, const CSB_GigglerGuide *pose, int delta
     float nx = (yy*v[5] + yx*v[6])/det;
     float ny = (xy*v[5] + xx*v[6])/det;
     float nz = xz*nx - yz*ny - v[7];
+    if (delta == 3) {
+        /* G591: curl the free heel four rows up and four columns
+         * back. Fall off before the knee or the hanging fingers.
+         * Carry the normal through this last bend in scene axes. */
+        float u = fminf(1, fmaxf(0, (12 - (x+dx))/6));
+        float w = fminf(1, fmaxf(0, (row+dy*pin-24)/8));
+        float a = u*u*(3-2*u), b = w*w*(3-2*w);
+        float sx = 4*u*(1-u)*b, sy = -3*w*(1-w)*a;
+        float area = 1 + sx + sy;
+        float normal = ((1+sy)*nx + sx*ny)/area;
+        ny = (sy*nx + (1+sx)*ny)/area;
+        nx = normal;
+        v[0] -= 4*a*b*unit;
+        v[1] += 4*a*b*unit;
+    }
     float length = sqrtf(nx*nx + ny*ny + nz*nz);
     if (!(length > 0) || !isfinite(length)) return 0;
     v[0] += dx*unit;
