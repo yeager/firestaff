@@ -53,11 +53,11 @@ static float expected(const CSB_V22_DrawPacket *packet,float x,float z,float *si
     }
     float nearest=fminf(distance[0],distance[1]);
     float t=fminf(1,fmaxf(0,nearest/CSB_V22_CONTACT_RADIUS));
-    *single=0.55f+0.45f*t*t*(3-2*t);
+    *single=0.80f+0.20f*t*t*(3-2*t);
     float visibility=1.0f;
     for (int axis=0;axis<2;++axis) {
         float t=fminf(1,fmaxf(0,distance[axis]/CSB_V22_CONTACT_RADIUS));
-        visibility*=0.55f+0.45f*t*t*(3-2*t);
+        visibility*=0.80f+0.20f*t*t*(3-2*t);
     }
     return visibility;
 }

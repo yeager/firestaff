@@ -23,7 +23,9 @@
 "d=min(d,contact_wall_distance(p,mask));}"
 /* Independent perpendicular walls occlude more of the ambient hemisphere.
  * Parallel segments share the nearest distance and are not counted twice. */
-"vec2 visibility=mix(vec2(0.55),vec2(1.0),smoothstep(vec2(0),vec2(0.16),d));"
+/* The source floor already carries dark stone joints. Keep the
+ * ambient contact restrained so those joints do not double-darken. */
+"vec2 visibility=mix(vec2(0.80),vec2(1.0),smoothstep(vec2(0),vec2(0.16),d));"
 "return visibility.x*visibility.y;}\n"
 /* The same source wall meets the floor and ceiling at Y=0 and Y=1.
  * Fade ambient occlusion over the contact radius on the wall face. */

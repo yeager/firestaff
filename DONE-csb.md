@@ -23474,6 +23474,7 @@ preflights ten free C10 records. Original F31E/J MINI tests cover
 optional outcomes, cell and RNG order, event retirement and guarded
 failures. The previous runtime fails both focused checks. The full
 local accumulator passes. Other layouts and natural timing remain open.
+
 ## CSB Modern intermediate ceiling illumination
 
 The controlled F31E Tsugaru stair-side views show a brighter ceiling
@@ -23492,6 +23493,7 @@ ceiling and Modern's world-space relief still differ. Original F31E/J
 mini and horizontal source GL tests and the normal-filter GL test pass
 on AMD and software. Natural movement, full shadow contrast and
 sustained GPU cost remain unverified.
+
 
 ## CSB Modern near side-stair edge
 
@@ -23526,3 +23528,21 @@ preflights three C10 records. Original F31E/J MINI tests pass for
 rotated cells, conditional RNG, event retirement and guarded failures.
 The previous runtime fails both focused checks. The full local
 accumulator passes. Other layouts and natural timing remain open.
+
+## CSB Modern floor contact shading
+
+The Modern wall-contact term was darkening the source flagstone
+joints twice. In controlled F31E Tsugaru stair-side views, grayscale
+floor pixels with the previous contact visibility below 0.80 had
+source means of 155.0/167.3/165.1/163.5/166.1 for D1-right/left,
+D2-right/left and D3. The previous Modern means were
+131.1/143.8/134.0/136.7/134.3. Raising the per-axis contact minimum
+from 0.55 to 0.80 gives 142.0/152.4/145.6/147.0/145.9. Mean absolute
+error drops by 6–9 levels in these masked regions. The contact radius,
+corner combination and vertical wall contact remain unchanged.
+
+The original F31E/J wall-contact GL test passes 48 source views and
+40,176 distance samples per edition on AMD and software. The mini-wall
+GL test also passes on both. This is a Modern ambient approximation.
+The mask cannot exclude all projection and occlusion errors, and
+natural movement and full direct-shadow contrast remain unverified.
