@@ -22741,6 +22741,8 @@ static void test_csb_f0225_kinetic_then_fireball(void)
         continue;
     }
     CHECK(result == 1 && p.projectiles.count == 0 &&
+          test_get_le16(raw, 76) == 10000 &&
+          CREATURE_GetProfile_Compat(23)->baseDefense == 255 &&
           p.explosions.count == 2 && found_burst &&
           count_queued_event_type(&p, DM1_EVENT_EXPLOSION) == 2 &&
           count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) >= 1 &&

@@ -15601,8 +15601,14 @@ static int csb_v1_runtime_apply_explosion_group_action(
                 }
                 /* GROUP.C F0191:965 draws before F0190:826-829 rejects
                  * Defense=255 in the MEDIA720 CSB editions. */
-                if (creature_profile && creature_profile->baseDefense == 255)
+                if (creature_profile && creature_profile->baseDefense == 255) {
+                    /* F0190 accepts the hit but leaves immune creatures
+                     * unchanged. Count the processed slot so F0213 does not
+                     * mistake a valid immune group for an unowned target
+                     * and roll back the explosion and its RNG draws. */
+                    applied++;
                     continue;
+                }
                 if (damage >= (int)hp) {
                     if (!csb_v1_runtime_pack_dead_group_creature(
                         profile,

@@ -21,3 +21,15 @@ CSBGAME.DAT compatibility, or pixel equivalence. The next credible evidence is
 a real-media combat capture containing Grey Lord behaviour and a save/reload
 transition, replayed through the native Firestaff runtime. Synthetic fixtures
 remain useful only for isolation; they cannot satisfy that parity claim.
+
+## Immune groups and initial fireball bursts
+
+F0190 rejects damage for base defense 255 after the F0191 damage draw.
+The native explosion bridge now counts such a slot as processed, while
+leaving its health unchanged. Otherwise F0213's required-owner path
+mistook the valid immune group for a failed application and rolled back
+the entire mixed F0266 projectile transaction.
+
+The accumulator's kinetic/fireball cases verify that the burst and
+projectile cleanup complete and that the C23 Chaos health stays intact.
+This is a controlled fixture, not a natural combat replay.
