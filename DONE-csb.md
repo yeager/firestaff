@@ -22853,6 +22853,11 @@ The projected bands are a Modern fit to the painted view. Their height
 profile does not describe the actual lower level. The rail material is
 an approximation. Other distances, turning and walking down the stairs
 still need matched visual comparisons.
+
+The same original-media test renders a 1422 by 400 viewport at 32:9.
+Both editions retained the same source rail matches at the wider aspect
+ratio on software GL and the local AMD GPU. This checks projection and
+submission at that size, with no sustained frame-rate measurement.
 ## CSB F0266 empty destination projectile census
 
 DUNGEON.C F0161:1730–1746 returns ENDOFLIST for a square without a

@@ -39,6 +39,32 @@ static float source_crop_mean(const uint8_t *frame, int x0, int y0, int x1, int 
     return count ? (float)sum / count : 0.0f;
 }
 
+/* G120's brown indices identify the source rails. The projection preserves
+ * their scale at a wider aspect ratio and shifts them about the screen center. */
+static int check_stair_rails(const uint8_t *frame, int width,
+                             const uint8_t pixels[152*92], int matched[2],
+                             int samples[2])
+{
+    for (int y = 0; y < 92; ++y) for (int x = 0; x < 152; ++x) {
+        int index = pixels[y*152+x];
+        if (index != 3 && index != 5) continue;
+        int side = x >= 76;
+        int px = (int)(width*0.5f + (35+x-112)*(H/136.0f));
+        int py = (int)((17+y)*(H/136.0f));
+        int found = 0;
+        ++samples[side];
+        for (int dy = -5; dy <= 5 && !found; ++dy)
+            for (int dx = -5; dx <= 5 && !found; ++dx) {
+                if (px+dx < 0 || px+dx >= width || py+dy < 0 || py+dy >= H) continue;
+                const uint8_t *c = frame + 4*((py+dy)*width+px+dx);
+                found = c[0] > 45 && 4*c[0] > 5*c[1] && 5*c[1] > 6*c[2];
+            }
+        matched[side] += found;
+    }
+    return samples[0] > 100 && samples[1] > 100 &&
+           matched[0] > samples[0]/3 && matched[1] > samples[1]/3;
+}
+
 static int member(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
                   const char *dir, const char *name, uint8_t *out, size_t size,
                   uint32_t expected)
@@ -173,31 +199,29 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
                                   sizeof(frames[ja]), W*4, &quads) || quads <= 0)
         goto done;
     if (scene == 3) {
-        /* G120 is placed at native (35,17). Its indices 3 and 5
-         * are the brown rail in the F31E/J Tsugaru capture. Compare
-         * against a small neighborhood to allow for geometric fitting. */
         int samples[2] = {0}, matched[2] = {0};
-        for (int y = 0; y < 92; ++y) for (int x = 0; x < 152; ++x) {
-            int index = stair_pixels[y*152+x];
-            if (index != 3 && index != 5) continue;
-            int side = x >= 76;
-            int px = (int)(W*0.5f + (35+x-112)*(H/136.0f));
-            int py = (int)((17+y)*(H/136.0f));
-            int found = 0;
-            ++samples[side];
-            for (int dy = -5; dy <= 5 && !found; ++dy)
-                for (int dx = -5; dx <= 5 && !found; ++dx) {
-                    if (px+dx < 0 || px+dx >= W || py+dy < 0 || py+dy >= H) continue;
-                    const uint8_t *c = frames[ja] + 4*((py+dy)*W+px+dx);
-                    found = c[0] > 45 && 4*c[0] > 5*c[1] && 5*c[1] > 6*c[2];
-                }
-            matched[side] += found;
-        }
+        int rails = check_stair_rails(frames[ja], W, stair_pixels, matched, samples);
         float bottom = source_crop_mean(frames[ja], 200, 190, 248, 210);
         printf("F31%c D1C stair bottom=%.2f rail matches=%d/%d,%d/%d quads=%d\n",
                ja ? 'J' : 'E', bottom, matched[0], samples[0], matched[1], samples[1], quads);
-        ok = bottom > 40 && samples[0] > 100 && samples[1] > 100 &&
-             matched[0] > samples[0]/3 && matched[1] > samples[1]/3;
+        ok = bottom > 40 && rails;
+        if (ok) {
+            enum { WIDE = 1422 };
+            static uint8_t wide_frame[WIDE*H*4];
+            CSB_V22_GLViewport wide = {0};
+            int wide_quads = 0, wide_samples[2] = {0}, wide_matched[2] = {0};
+            ok = csb_v22_source_projection(WIDE, H, projection) &&
+                 csb_v22_gl_viewport_open(&wide, WIDE, H, p, palette) &&
+                 csb_v22_gl_viewport_draw(&wide, p, r, palette, projection,
+                     wide_frame, sizeof(wide_frame), WIDE*4, &wide_quads) &&
+                 wide_quads > 0 &&
+                 check_stair_rails(wide_frame, WIDE, stair_pixels,
+                                   wide_matched, wide_samples);
+            printf("F31%c 32:9 D1C rail matches=%d/%d,%d/%d quads=%d\n",
+                   ja ? 'J' : 'E', wide_matched[0], wide_samples[0],
+                   wide_matched[1], wide_samples[1], wide_quads);
+            csb_v22_gl_viewport_close(&wide);
+        }
         goto done;
     }
     if (scene == 2) {
