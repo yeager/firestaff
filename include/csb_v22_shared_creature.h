@@ -55,6 +55,8 @@ int csb_v22_viper_front_material(const uint8_t palette_rgb6[16][3],
                                 uint8_t *rgba, uint8_t *detail, size_t capacity);
 /* Linear tangent normal RGB and roughness A for the Viper Demon. */
 int csb_v22_viper_demon_detail(uint8_t *detail, size_t capacity);
+/* Linear tangent normal RGB and roughness A for the Red Dragon. */
+int csb_v22_red_dragon_detail(uint8_t *detail, size_t capacity);
 /* Linear tangent normal RGB and roughness A for the Oitu shell. */
 int csb_v22_oitu_detail(uint8_t *detail, size_t capacity);
 

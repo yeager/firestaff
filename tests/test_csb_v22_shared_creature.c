@@ -1199,7 +1199,7 @@ int main(void)
             csb_v1_fmtowns_f0093_viewport_palette(active, 0, 10, 11);
             assert(csb_v22_shared_creature_texture(24, active, texture,
                                                      CSB_V22_SHARED_TEXTURE_BYTES));
-            int dark = 0, body = 0, flecks = 0;
+            int dark = 0, body = 0, transitions = 0;
             for (int y = 0; y < 384; ++y) for (int x = 0; x < 144; ++x) {
                 const uint8_t *scale = texture + 4*(y*576+x);
                 const uint8_t *claw = scale + 4*144;
@@ -1207,14 +1207,16 @@ int main(void)
                 const uint8_t *eye = scale + 4*432;
                 assert(scale[1] == 0 && scale[2] == 0);
                 dark += scale[0] < 110;
-                body += scale[0] == 129;
-                flecks += scale[0] > 200;
+                body += scale[0] > 120;
+                transitions += scale[0] >= 110 && scale[0] <= 120;
+                assert(scale[0] >= active[10][0]*(255.0f/63.0f)-1 &&
+                       scale[0] <= active[9][0]*(255.0f/63.0f)+1);
                 assert(claw[0] > 220 && claw[0] == claw[1] && claw[1] == claw[2]);
                 assert(mouth[0] == (y < 192 ? 0 : 109) &&
                        mouth[0] == mouth[1] && mouth[1] == mouth[2]);
                 assert(eye[0] >= 254 && eye[1] >= 254 && !eye[2]);
             }
-            assert(dark > 100 && body > 1000 && flecks > 100);
+            assert(dark > 100 && body > 1000 && transitions > 1000);
         }
         for (size_t i = 3; i < CSB_V22_SHARED_TEXTURE_BYTES; i += 4)
             assert(texture[i] == 255);
@@ -1304,6 +1306,32 @@ int main(void)
             assert(ridges[i] > 35000);
             assert(pits[i] > 1000 && pits[i] < 3000);
         }
+    }
+    assert(!csb_v22_red_dragon_detail(NULL, CSB_V22_SHARED_TEXTURE_BYTES));
+    assert(!csb_v22_red_dragon_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
+    assert(csb_v22_red_dragon_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES));
+    {
+        int scale_normals = 0, claw_normals = 0, rough_values = 0;
+        int min_rough = 255, max_rough = 0;
+        for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
+            const uint8_t *p = texture + 4*(576*y+x);
+            float nx = (p[0]-128.0f)/127, ny = (p[1]-128.0f)/127;
+            float nz = (p[2]-128.0f)/127;
+            assert(fabsf(nx*nx+ny*ny+nz*nz-1) < 0.025f);
+            if (x < 144) {
+                scale_normals += abs((int)p[0]-128) > 8 || abs((int)p[1]-128) > 8;
+                if (p[3] < min_rough) min_rough = p[3];
+                if (p[3] > max_rough) max_rough = p[3];
+                rough_values += p[3] != 133;
+            } else if (x < 288) {
+                claw_normals += abs((int)p[0]-128) > 5;
+            } else {
+                assert(p[0] == 128 && p[1] == 128 && p[2] == 255);
+                assert(p[3] == (x < 432 ? 140 : 56));
+            }
+        }
+        assert(scale_normals > 10000 && claw_normals > 10000);
+        assert(rough_values > 10000 && max_rough-min_rough > 10);
     }
     assert(!csb_v22_vexirk_detail(NULL, CSB_V22_SHARED_TEXTURE_BYTES));
     assert(!csb_v22_vexirk_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));

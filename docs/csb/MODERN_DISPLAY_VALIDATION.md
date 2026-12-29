@@ -75,3 +75,10 @@ reports the GL renderer and completed draw time distribution. One
 warmup is excluded. Shared output avoids CPU pixel readback, but still
 waits for GPU completion. The scene is fixed and does not include
 display presentation or gameplay simulation.
+
+Set `FIRESTAFF_CSB_SCENE_BENCH_TEMPORAL=1` to enable temporal AA
+and motion blur at strength 0.15. Set
+`FIRESTAFF_CSB_SCENE_BENCH_MOTION=1` to translate the camera laterally
+by 0.0125 square per frame. The first draw still serves as warmup.
+These options can be combined to measure history processing with
+controlled camera movement. Actor animation and gameplay remain fixed.

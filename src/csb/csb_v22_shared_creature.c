@@ -2247,6 +2247,54 @@ static int worm_ink(int material, int x, int y, int base)
     return mark < 4 && x > 80 ? 5 : 10;
 }
 
+/* G665..668 use red body registers 9 and 10. Reuse the periodic Bob
+ * dragon shell tile, sampling it bilinearly in the CSB body UVs. */
+static float dragon_scale_height(float u, float v)
+{
+    const int size = DM1_MODERN_DRAGON_SCALE_SIZE;
+    float x = u*3*size, y = v*6*size;
+    int ix = (int)floorf(x), iy = (int)floorf(y);
+    float a = x-floorf(x), b = y-floorf(y);
+    int x0 = (ix%size+size)%size, x1 = (x0+1)%size;
+    int y0 = (iy%size+size)%size, y1 = (y0+1)%size;
+    float top = dm1_modern_dragon_scales[y0*size+x0]*(1-a) +
+                dm1_modern_dragon_scales[y0*size+x1]*a;
+    float bottom = dm1_modern_dragon_scales[y1*size+x0]*(1-a) +
+                   dm1_modern_dragon_scales[y1*size+x1]*a;
+    return fminf(1, fmaxf(0, (top*(1-b)+bottom*b-105.0f)/50.0f));
+}
+
+int csb_v22_red_dragon_detail(uint8_t *detail, size_t capacity)
+{
+    static const float roughness[4] = {0.59f, 0.39f, 0.55f, 0.22f};
+    const float du = 1.0f/143, dv = 1.0f/383;
+    if (!detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
+        int material = x/144;
+        float u = (x%144)/143.0f, v = y/383.0f;
+        float nx = 0, ny = 0, rough = roughness[material];
+        if (material == 0) {
+            nx = -0.55f*(dragon_scale_height(u+du,v)-dragon_scale_height(u-du,v));
+            ny = -0.55f*(383.0f/143)*
+                (dragon_scale_height(u,v+dv)-dragon_scale_height(u,v-dv));
+            rough += 0.10f*(0.5f-dragon_scale_height(u,v));
+        } else if (material == 1) {
+            /* Fine growth lines in the pale claws and teeth. */
+            float phase = 6.2831853f*(u*21 + 0.24f*sinf(v*6.2831853f));
+            nx = 0.15f*cosf(phase);
+            ny = 0.025f*cosf(phase);
+            rough += 0.025f*sinf(phase);
+        }
+        float length = sqrtf(1+nx*nx+ny*ny);
+        size_t i = 4u*((size_t)y*576+x);
+        detail[i] = (uint8_t)(127.5f+127.5f*nx/length+0.5f);
+        detail[i+1] = (uint8_t)(127.5f+127.5f*ny/length+0.5f);
+        detail[i+2] = (uint8_t)(127.5f+127.5f/length+0.5f);
+        detail[i+3] = (uint8_t)(255*rough+0.5f);
+    }
+    return 1;
+}
+
 int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
                                     uint8_t *rgba, size_t capacity)
 {
@@ -2260,6 +2308,17 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
         int material = x / 144;
         float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
         float shade;
+        if (type == 24 && material == 0) {
+            float height = dragon_scale_height(u,v);
+            float blend = 0.12f+0.88f*height;
+            size_t dst = 4u*((size_t)y*576+x);
+            for (int c = 0; c < 3; ++c) {
+                float color = palette[10][c]*(1-blend)+palette[9][c]*blend;
+                rgba[dst+c] = (uint8_t)(color*(255.0f/63.0f)+0.5f);
+            }
+            rgba[dst+3] = 255;
+            continue;
+        }
         if (type == 0 || type == 1 || type == 2 || type == 3 || type == 4 || type == 6 || type == 8 ||
             type == 11 || type == 13 || type == 15 || type == 16 || type == 17 || type == 20 || type == 22 || type == 23 || type == 26 ||
             (type == 14 && material == 0)) {
@@ -2352,33 +2411,13 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
             float b = fabsf(sinf(3.14159265f * v*34.0f));
             float seam = fminf(a, b);
             shade = material < 2 ? 0.88f + 0.12f*fminf(1, seam*3.0f) : 1;
-            if (type == 24 && material == 0) shade = fminf(1, seam*2);
-        }
-        float fleck = 0;
-        if (material == 0 && type == 24) {
-            /* G665..668 use 8 for highlights, 9 and 10 for scales,
-             * 11 for eyes and 15 for teeth and claws. G0219:1651
-             * selects 0xCB for the two map-dependent body colours. */
-            float sx = u*36.0f, sy = v*70.0f;
-            unsigned ix = (unsigned)floorf(sx), iy = (unsigned)floorf(sy);
-            unsigned hash = (ix*73856093u) ^ (iy*19349663u);
-            hash ^= hash >> 13;
-            hash *= 1274126177u;
-            if ((hash & 255u) < 54u) {
-                float dx = (sx-floorf(sx)-0.5f)*2.8f;
-                float dy = (sy-floorf(sy)-0.5f)*2.8f;
-                fleck = fmaxf(0, 1.0f-dx*dx-dy*dy);
-            }
         }
         size_t dst = ((size_t)y * 576u + (size_t)x) * 4u;
         for (int c = 0; c < 3; ++c) {
             int ink = shared_creatures[asset].colors[material];
             if (type == 24 && material == 2 && y >= 192) ink = 1;
             float base = palette[ink][c] * (255.0f/63.0f) * shade;
-            if (type == 24 && material == 0)
-                base += palette[10][c] * (255.0f/63.0f) * (1-shade);
-            float red = palette[8][c] * (255.0f/63.0f);
-            rgba[dst+c] = (uint8_t)(base*(1-fleck) + red*fleck);
+            rgba[dst+c] = (uint8_t)base;
         }
         rgba[dst+3] = 255;
     }

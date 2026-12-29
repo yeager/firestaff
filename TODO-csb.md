@@ -1,3 +1,9 @@
+## CSB Modern Red Dragon shell review
+
+Review the shared shell tile on the dragon's joints and tail during
+natural turns. Compare a matched F31 emulator frame and inspect the
+eyes and teeth at 4K.
+
 ## CSB Modern structural shader performance review
 
 Measure the structural variant on other GPU drivers and in varied

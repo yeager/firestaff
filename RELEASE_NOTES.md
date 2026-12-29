@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- CSB Modern gives the Red Dragon a shared sculpted shell relief and
+  separate claw roughness.
+
 - CSB Modern specializes dungeon shading to reduce scene-pass GPU work.
 
 - CSB Modern smooths the transition between nearby and distant torch scattering samples.

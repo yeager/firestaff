@@ -1,3 +1,19 @@
+## CSB Modern Red Dragon shell materials
+
+The C24 body samples the shared Bob dragon shell tile in the CSB
+actor UVs. Its albedo blends the active map's registers 9 and 10,
+and its tangent normals and roughness follow the same height field.
+Claws have separate growth lines. The mouth and eyes keep their
+source palette slots. Original mode and DM1 materials are unchanged.
+
+The local material test checks palette bounds, normal length, roughness
+variation and the unchanged mouth and eye colors. Original F31E/J MINI
+map 9 captures at 3840 × 2160 showed red bodies with the map's resolved
+palette. The wide and full Modern GL probes also passed with software GL.
+The source tile is reused on the shared mesh, so its projection can
+stretch at joints. Natural motion and a matched emulator capture remain
+open, as do the shape and shading of the eyes and teeth.
+
 ## CSB Modern structural shader specialization
 
 The dungeon mesh uses a structural fragment variant with fixed source,
