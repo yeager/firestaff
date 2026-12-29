@@ -6152,7 +6152,9 @@ The installed DOS EN hand-row census contains no action 39 row. Verify
 action 39 through another authentic edition if one provides it, and
 exercise light XP during natural play. DOS EN actions 6 and 38 now pass
 through real hand rows with their source XP values. Saved-map dynamic
-lighting remains unverified.
+lighting now includes mutable tile/link identity and reads simple empty cells
+from the saved owner. Verify full saved-map light walks and source receipt
+helpers for changed record-bearing cells against original captures.
 
 Verify same-pass door occlusion in matched authentic DOS poses. Complete
 side-cell post-leaf frame masks and missile-only slot ordering. The

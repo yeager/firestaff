@@ -26,6 +26,7 @@ extern uint32_t dm2_v1_runtime_test_timer_queue_fingerprint(void);
 extern int dm2_v1_runtime_test_fill_enchant_timer_queue(void);
 extern int dm2_v1_runtime_test_clear_hand_cooldown(int, int);
 extern int dm2_v1_runtime_test_hand_menu_slot(int, int, int);
+extern int dm2_v1_runtime_test_light_cell(int, int, int, int, int *, int *);
 
 /* Resume uses the saved tile links, which can differ from the mounted dungeon. */
 static int test_resume_interface(const char *archive, int cross)
@@ -54,6 +55,33 @@ static int test_resume_interface(const char *archive, int cross)
     CHECK(dm2_v1_boot_commit_sksave_resume_session(launch.profile));
     CHECK(dm2_v1_runtime_live_missile_selector_context(&dungeon, &pools, &loader));
     CHECK(dm2_v1_runtime_get_party_pose(&m, &px, &py, &old_dir));
+    if (!cross) {
+        int tested = 0;
+        DM2_V1_SksaveMapOwner *owner = &candidate->sksave_map_owner;
+        for (int xx = 0; xx < dungeon->level_widths[3] && !tested; ++xx)
+        for (int yy = 0; yy < dungeon->level_heights[3] && !tested; ++yy) {
+            uint16_t root;
+            size_t offset = owner->map_tile_offsets[3] +
+                (size_t)xx * dungeon->level_heights[3] + yy;
+            int raw, first;
+            uint8_t before;
+            if (offset >= owner->map_tiles_size ||
+                !dm2_v1_sksave_map_owner_tile_record_link(owner, 3, xx, yy, &root) ||
+                root != 0xfffeu || (owner->map_tiles[offset] >> 5) > 1 ||
+                (owner->map_tiles[offset] & 0x10u)) continue;
+            before = owner->map_tiles[offset];
+            owner->map_tiles[offset] ^= 1u;
+            /* Ensure the saved value differs from the mounted source. */
+            if (owner->map_tiles[offset] == dm2_v1_dungeon_get_tile_raw(dungeon, 3, xx, yy))
+                owner->map_tiles[offset] ^= 2u;
+            CHECK(dm2_v1_runtime_test_light_cell(3, xx, yy, 1, &raw, &first));
+            CHECK(raw == owner->map_tiles[offset] && first == -1);
+            CHECK(!dm2_v1_runtime_test_light_cell(3, xx, yy, 0, &raw, &first));
+            owner->map_tiles[offset] = before;
+            tested = 1;
+        }
+        CHECK(tested);
+    }
     for (int level = 0; level < dungeon->level_count; ++level)
     for (int xx = 0; xx < dungeon->level_widths[level]; ++xx)
     for (int yy = 0; yy < dungeon->level_heights[level]; ++yy) {

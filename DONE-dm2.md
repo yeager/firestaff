@@ -5566,3 +5566,12 @@ between plain floors on different maps. Floor planning reads saved tile links
 and tile values. Natural command selection and additional interactions remain open.
 The resumed step fixture now seeds the saved DB3 owner and checks rejection
 of an unsupported sensor type after verifying arrival and departure timers.
+
+## Resumed lighting source ownership
+
+The light identity now includes saved tile bytes, column indices and ground
+links. The source walk reads saved cells and admits differing empty wall and
+floor cells. It rejects differing cells requiring mounted-dungeon receipt
+helpers. The light identity test covers mutations of each saved array, and
+the DOS resume fixture verifies saved-cell reads and strict rejection.
+Complete saved-map light walks still require matched original captures.

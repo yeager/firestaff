@@ -15,6 +15,8 @@ typedef struct {
     const DM2_V1_CLightMapDescriptorReceipt *map;
     int graphics_style;
     const DM2_V1_DungeonData *dungeon;
+    /* Resumed games own mutable tile and ground-link arrays separately. */
+    const DM2_V1_SksaveMapOwner *saved_map;
     const DM2_V1_RecordPoolSet *records;
     const DM2_V1_AssetLoader *gdat;
     const DM2_V1_GameState *game;

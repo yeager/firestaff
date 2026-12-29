@@ -1,4 +1,5 @@
 # Unreleased development notes
+- DM2 tracks saved-map changes in lighting and reads resumed empty cells from the saved map.
 - DM2 uses live saved-map records for interface target clearing and plain-floor transitions on resume.
 - DM2 applies source lighting to all 256 indices of upper door frames.
 - DM2 preserves direct palette indices in 8-bit door graphics.

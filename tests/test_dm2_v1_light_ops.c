@@ -432,6 +432,28 @@ static void test_light_identity_original_media(
     in.champion_inventory_objects = inventory;
     in.champion_inventory_count = sizeof(inventory) / sizeof(inventory[0]);
     assert(dm2_v1_light_source_identity(&in, &base) && base.valid);
+    {
+        DM2_V1_SksaveMapOwner saved = {0};
+        uint8_t tiles[2] = {0x20u, 0x00u};
+        uint16_t columns[1] = {0u}, links[1] = {0xffffu};
+        saved.valid = 1;
+        saved.map_tiles = tiles; saved.map_tiles_size = sizeof(tiles);
+        saved.column_indices = columns; saved.column_index_count = 1;
+        saved.ground_stack_links = links; saved.ground_stack_count = 1;
+        in.saved_map = &saved;
+        assert(dm2_v1_light_source_identity(&in, &changed) && changed.dungeon != base.dungeon);
+        base = changed;
+        tiles[0] ^= 1u;
+        assert(dm2_v1_light_source_identity(&in, &changed) && changed.combined != base.combined);
+        tiles[0] ^= 1u; columns[0] ^= 1u;
+        assert(dm2_v1_light_source_identity(&in, &changed) && changed.combined != base.combined);
+        columns[0] ^= 1u; links[0] ^= 1u;
+        assert(dm2_v1_light_source_identity(&in, &changed) && changed.combined != base.combined);
+        saved.valid = 0;
+        assert(!dm2_v1_light_source_identity(&in, &changed));
+        in.saved_map = NULL;
+        assert(dm2_v1_light_source_identity(&in, &base));
+    }
     assert(dm2_v1_light_source_identity_fold(UINT64_C(0x100000000)) !=
            dm2_v1_light_source_identity_fold(0u));
     assert(dm2_v1_light_source_identity_fold(1u) !=

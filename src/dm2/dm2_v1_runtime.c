@@ -757,6 +757,11 @@ static int32_t __attribute__((unused)) dm2_runtime_mac_key_can_handle(
 }
 
 static DM2_V1_RuntimeState g_dm2_runtime;
+static const DM2_V1_GameLoadRuntimeSessionCandidate *dm2_runtime_map_candidate(
+    const DM2_V1_RuntimeState *rt);
+static int dm2_runtime_light_cell(DM2_V1_RuntimeState *rt,
+    const DM2_V1_DungeonData *dungeon, int map, int x, int y,
+    int simple_empty_allowed, int *raw, int *first);
 
 /* savegames1.w_00 is the source light word. Keep its canonical byte
  * representation synchronized for source identity and session restoration. */
@@ -791,6 +796,10 @@ int dm2_v1_runtime_light_source_identity(
     inputs.map = &map;
     inputs.graphics_style = rt->map_graphics_style;
     inputs.dungeon = dungeon;
+    {
+        const DM2_V1_GameLoadRuntimeSessionCandidate *saved = dm2_runtime_map_candidate(rt);
+        inputs.saved_map = saved ? &saved->sksave_map_owner : NULL;
+    }
     inputs.records = &rt->record_pools;
     inputs.gdat = dm2_v1_boot_asset_loader(rt->boot);
     inputs.game = game;
@@ -3589,9 +3598,7 @@ static int dm2_runtime_light_mode8_step(
     if (nx < 0 || ny < 0 || nx >= dungeon->level_widths[map] ||
         ny >= dungeon->level_heights[map])
         DM2_LIGHT_EDGE_RETURN(1u, 0);
-    raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, nx, ny);
-    first = dm2_v1_dungeon_get_first_thing(dungeon, map, nx, ny);
-    if (raw < 0) return -1;
+    if (!dm2_runtime_light_cell(rt, dungeon, map, nx, ny, 1, &raw, &first)) return -1;
     if ((raw >> 5) == 0 && first == -1) {
         /* The source's empty floor has no record or teleporter branch. */
         branch = 2u;
@@ -3657,8 +3664,7 @@ static int dm2_runtime_light_mode8_step(
             if (dest_map != rt->c_light_visibility.current_map &&
                 dest_map != rt->c_light_visibility.alternate_map)
                 DM2_LIGHT_EDGE_RETURN(8u, 0);
-            dest_raw = dm2_v1_dungeon_get_tile_raw(
-                dungeon, dest_map, dest_x, dest_y);
+            dest_raw = dm2_runtime_map_tile(rt, dest_map, dest_x, dest_y);
             if (dest_raw < 0) return -1;
             {
                 int admission = dm2_v1_1c9a_light_arg6_destination_admission(
@@ -3770,9 +3776,7 @@ static int dm2_runtime_mode7_read_tile(void *context, int map, int x,
     DM2_RuntimeMode7Walk *walk = (DM2_RuntimeMode7Walk *)context;
     int raw;
     if (!walk || !walk->rt || !walk->rt->boot || !out_tile) return 0;
-    raw = dm2_v1_dungeon_get_tile_raw(
-        (DM2_V1_DungeonData *)walk->rt->boot->dungeon_data,
-        map, x, y);
+    raw = dm2_runtime_map_tile(walk->rt, map, x, y);
     if (raw < 0 || raw > 255) return 0;
     *out_tile = (uint8_t)raw;
     return 1;
@@ -3805,9 +3809,7 @@ static int dm2_runtime_mode7_step(
     ny = y + dy[direction];
     if (nx < 0 || ny < 0 || nx >= dungeon->level_widths[map] ||
         ny >= dungeon->level_heights[map]) DM2_LIGHT_EDGE_RETURN(19u, 0);
-    raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, nx, ny);
-    first = dm2_v1_dungeon_get_first_thing(dungeon, map, nx, ny);
-    if (raw < 0 || first < -1) return -1;
+    if (!dm2_runtime_light_cell(walk->rt, dungeon, map, nx, ny, 1, &raw, &first)) return -1;
     admitted = dm2_v1_mode7_go_there_tile_admission((uint8_t)raw, first);
     if (admitted < 0 && raw == 0xb8 && walk->rt->record_pools_valid) {
         branch = 20u;
@@ -4098,9 +4100,8 @@ static int dm2_runtime_mode7_on_node(
         rt->weather_chain.day_word > 5) goto unknown;
     node.weather_index = (uint8_t)rt->weather_chain.storm_active;
     node.weather_delta = (uint8_t)rt->weather_chain.day_word;
-    raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
-    first = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
-    if (raw < 0 || first < -1) goto unknown;
+    if (!dm2_runtime_light_cell(rt, dungeon, map, x, y, source_flags == 3u,
+            &raw, &first)) goto unknown;
     node.source_tile_type = (uint8_t)(raw >> 5);
     if (source_flags == 3u && (raw >> 5) == 0) {
         branch = 34u;
@@ -4206,7 +4207,7 @@ static void dm2_runtime_try_light_mode8(DM2_V1_RuntimeState *rt, int x, int y)
     DM2_V1_SkprojectGetTeleporterDetailReceipt detail_receipt;
     uint32_t prepass_hash;
     uint64_t prepass_identity;
-    int raw_start;
+    int raw_start, first_start;
     if (!rt || !rt->source_party_valid ||
         !rt->c_light_map_descriptor.valid ||
         !rt->c_light_map_descriptor.dynamic_light)
@@ -4226,9 +4227,8 @@ static void dm2_runtime_try_light_mode8(DM2_V1_RuntimeState *rt, int x, int y)
     if (!dm2_v1_runtime_light_source_identity(&identity) ||
         !identity.valid) return;
     dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data;
-    raw_start = dm2_v1_dungeon_get_tile_raw(
-        dungeon, rt->dungeon_level, x, y);
-    if (raw_start < 0) return;
+    if (!dm2_runtime_light_cell(rt, dungeon, rt->dungeon_level, x, y,
+                               1, &raw_start, &first_start)) return;
     prepass_identity = dm2_runtime_light_proof_mix(identity.combined,
         ((uint64_t)(uint8_t)rt->dungeon_level << 24) |
         ((uint64_t)(uint8_t)x << 16) | ((uint64_t)(uint8_t)y << 8) |
@@ -33805,6 +33805,42 @@ typedef struct {
     int16_t level;
     uint32_t hash;
 } DM2_RuntimeLightQuery;
+
+/* Light walks must observe resumed tile/link owners. Source receipt helpers
+ * still inspect mounted dungeon data, so admit differing saved cells only
+ * for the empty floor/wall branches that do not call those helpers. */
+static int dm2_runtime_light_cell(DM2_V1_RuntimeState *rt,
+    const DM2_V1_DungeonData *dungeon, int map, int x, int y,
+    int simple_empty_allowed, int *raw, int *first)
+{
+    const DM2_V1_GameLoadRuntimeSessionCandidate *saved = dm2_runtime_map_candidate(rt);
+    *raw = dm2_runtime_map_tile(rt, map, x, y);
+    if (*raw < 0) return 0;
+    if (!saved) {
+        *first = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+        return *first >= -1;
+    }
+    {
+        uint16_t link;
+        if (!dm2_v1_sksave_map_owner_tile_record_link(
+                &saved->sksave_map_owner, map, x, y, &link)) return 0;
+        *first = link == 0xfffeu ? -1 : (int)link;
+    }
+    if (*raw == dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y) &&
+        *first == dm2_v1_dungeon_get_first_thing(dungeon, map, x, y)) return 1;
+    return simple_empty_allowed && *first == -1 && !(*raw & 0x10) &&
+           ((*raw >> 5) == 0 || (*raw >> 5) == 1);
+}
+
+#ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+int dm2_v1_runtime_test_light_cell(int map, int x, int y, int simple,
+                                   int *raw, int *first)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    return rt->boot && raw && first && dm2_runtime_light_cell(rt,
+        rt->boot->dungeon_data, map, x, y, simple, raw, first);
+}
+#endif
 
 static uint32_t dm2_runtime_light_hash_step(uint32_t hash, uint16_t value)
 {
