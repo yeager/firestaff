@@ -934,9 +934,9 @@
     "date": "2026-12-29",
     "provisional": true,
     "reference_availability": "available",
-    "reviewed_geometry_revision": "46aaec199c",
+    "reviewed_geometry_revision": "6334785015",
     "evidence_sha256": {
-      "csb-review-24.png": "1ba171f384ba27af5d59573b0a513225845c8acabd008848033448b734f93289"
+      "csb-review-24.png": "892beb5e7ead37ecf4b14a07b50b87c854bf93fb1e68e8a4d13d6db10b2d27f3"
     },
     "detail": {
       "score": 3,
@@ -961,12 +961,12 @@
     },
     "photoreal": {
       "score": 2,
-      "notes": "The dragon has mass but still looks stylized.",
+      "notes": "The rounded scale relief softens broad highlights. Streaks and hard joins remain stylized.",
       "evidence": [
         "csb-review-24.png"
       ]
     },
-    "reviewed_render_revision": "46aaec199c"
+    "reviewed_render_revision": "6334785015"
   },
   "25": {
     "reviewer": "Codex controlled viewport review",
@@ -975,7 +975,7 @@
     "reference_availability": "unillustrated",
     "reviewed_geometry_revision": "5b61e6fc00",
     "evidence_sha256": {
-      "csb-review-24.png": "1ba171f384ba27af5d59573b0a513225845c8acabd008848033448b734f93289"
+      "csb-review-24.png": "892beb5e7ead37ecf4b14a07b50b87c854bf93fb1e68e8a4d13d6db10b2d27f3"
     },
     "detail": {
       "score": 2,
@@ -1008,7 +1008,7 @@
     "reference_availability": "partial",
     "reviewed_geometry_revision": "5b61e6fc00",
     "evidence_sha256": {
-      "csb-review-24.png": "1ba171f384ba27af5d59573b0a513225845c8acabd008848033448b734f93289"
+      "csb-review-24.png": "892beb5e7ead37ecf4b14a07b50b87c854bf93fb1e68e8a4d13d6db10b2d27f3"
     },
     "detail": {
       "score": 2,
