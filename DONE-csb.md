@@ -76,6 +76,23 @@ Software depth-of-field and original wide GL checks passed. Other
 drivers and sustained gameplay remain unmeasured.
 
 
+## CSB Modern Red Dragon palette controls
+
+C24 owns both replacements on MINI maps 3 and 9 in both editions.
+G665 uses 5,857 pixels of indices 8, 9 and 10 together and 20 yellow
+pixels of index 11. The high-resolution material test now checks the
+entire shell against the F0093/F0695 reds at full light and black at
+light row four. GCC and Clang passed.
+
+At 448 by 272 on map 9 the placed dragon views in F31E/J had
+16,272/17,096 red and 94/94 yellow pixels with the MINI GL thresholds
+over the full frame. Using the executable base palette alone gave
+315/749 red and 17,043/17,027 yellow. The active palette agreed with
+the red body and yellow eye in the matched F31E Tsugaru view. Cycling
+all six light rows and the base palette in one viewport restored the
+earlier active frame exactly on default and software GL. These were
+controlled register changes. The production material is unchanged.
+
 ## CSB Modern Red Dragon colour regression
 
 The original MINI map 9 GL probe now checks that the controlled Dragon

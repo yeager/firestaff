@@ -1354,7 +1354,12 @@ int main(void)
         assert(!csb_v22_red_dragon_material(NULL, material, material+size, size));
         assert(!csb_v22_red_dragon_material(palette, material, material, size));
         assert(!csb_v22_red_dragon_material(palette, material, material+size, size-1));
-        assert(csb_v22_red_dragon_material(palette, material, material+size, size));
+        /* F31 G0219:1651, F0093 and F0695. On maps 3 and 9 C24 owns
+         * both shell inks. The executable base row alone is ochre. */
+        uint8_t active[256][3] = {0};
+        memcpy(active, palette, sizeof(palette));
+        csb_v1_fmtowns_f0093_viewport_palette(active, 0, 10, 11);
+        assert(csb_v22_red_dragon_material(active, material, material+size, size));
         int relief = 0, roughness = 0, iris = 0, keratin = 0;
         for (int y = 0; y < CSB_V22_DRAGON_HEIGHT; ++y)
             for (int x = 0; x < CSB_V22_DRAGON_WIDTH; ++x) {
@@ -1365,6 +1370,10 @@ int main(void)
                 assert(material[i+3] == 255);
                 assert(fabsf(nx*nx+ny*ny+nz*nz-1) < 0.035f);
                 if (x < CSB_V22_DRAGON_WIDTH/4) {
+                    /* The two scale colours are RGB6 (24,0,0) and
+                     * (32,0,0). Yellow belongs to the iris. */
+                    assert(material[i] >= 97 && material[i] <= 130);
+                    assert(!material[i+1] && !material[i+2]);
                     relief += abs((int)p[0]-128) > 8 || abs((int)p[1]-128) > 8;
                     roughness += p[3] != 150;
                 } else if (x < CSB_V22_DRAGON_WIDTH/2) {
@@ -1383,6 +1392,14 @@ int main(void)
         assert(2*material[centre] > 3*material[rim] &&
                material[centre] == material[centre+1] &&
                material[centre+2] == 0);
+        /* F0695 writes black to both shell inks at light row four. */
+        csb_v1_fmtowns_f0093_viewport_palette(active, 4, 10, 11);
+        assert(csb_v22_red_dragon_material(active, material, material+size, size));
+        for (int y = 0; y < CSB_V22_DRAGON_HEIGHT; ++y)
+            for (int x = 0; x < CSB_V22_DRAGON_WIDTH/4; ++x) {
+                size_t i = 4u*((size_t)y*CSB_V22_DRAGON_WIDTH+x);
+                assert(!material[i] && !material[i+1] && !material[i+2]);
+            }
         free(material);
     }
     assert(!csb_v22_red_dragon_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));

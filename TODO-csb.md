@@ -2,7 +2,10 @@
 
 Review the shared shell tile on the dragon's joints and tail during
 natural turns. A controlled F31E Tsugaru front was compared. Check
-other poses and natural encounters at 4K.
+other poses and natural encounters at 4K. Check palette changes in a live
+transition to map 3 or 9. Investigate the 818 background pixels at
+x=372..447 that differ between fresh and reused 448 by 272 views of
+the placed dragon on map 9.
 
 ## CSB Modern structural shader performance review
 
