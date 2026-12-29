@@ -1554,14 +1554,10 @@ int csb_v22_gl_renderer_create_scaled(
     upload_texture(state->contact_color, GL_RG32F,
                    csb_v22_contact_cache_needed(state->width, state->height,
                        state->scene_width, state->scene_height)
-                       ? csb_v22_contact_cache_dimension(state->scene_width,
-                           state->scene_width == state->width &&
-                           state->scene_height == state->height) : 1,
+                       ? state->scene_width : 1,
                    csb_v22_contact_cache_needed(state->width, state->height,
                        state->scene_width, state->scene_height)
-                       ? csb_v22_contact_cache_dimension(state->scene_height,
-                           state->scene_width == state->width &&
-                           state->scene_height == state->height) : 1,
+                       ? state->scene_height : 1,
                    GL_RG, GL_FLOAT, NULL, GL_LINEAR, GL_CLAMP_TO_EDGE);
     glGenFramebuffers(1, &state->contact_fbo);
     glBindFramebuffer(GL_FRAMEBUFFER, state->contact_fbo);
@@ -1745,11 +1741,9 @@ int csb_v22_gl_renderer_set_scene_scale(
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) goto done;
     upload_texture(textures[8], GL_RG32F,
                    csb_v22_contact_cache_needed(state->width, state->height, width, height)
-                       ? csb_v22_contact_cache_dimension(width,
-                           width == state->width && height == state->height) : 1,
+                       ? width : 1,
                    csb_v22_contact_cache_needed(state->width, state->height, width, height)
-                       ? csb_v22_contact_cache_dimension(height,
-                           width == state->width && height == state->height) : 1,
+                       ? height : 1,
                    GL_RG, GL_FLOAT,
                    NULL, GL_LINEAR, GL_CLAMP_TO_EDGE);
     glBindFramebuffer(GL_FRAMEBUFFER, fbos[4]);
@@ -4143,11 +4137,7 @@ static int draw_internal(
         (csb_v22_contact_cache_needed(state->width, state->height,
                        state->scene_width, state->scene_height))) {
         glBindFramebuffer(GL_FRAMEBUFFER, state->contact_fbo);
-        int native = state->scene_width == state->width &&
-                     state->scene_height == state->height;
-        int cw = csb_v22_contact_cache_dimension(state->scene_width, native);
-        int ch = csb_v22_contact_cache_dimension(state->scene_height, native);
-        glViewport(0, 0, cw, ch);
+        glViewport(0, 0, state->scene_width, state->scene_height);
         glUseProgram(state->contact_program);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, state->hdr_depth);

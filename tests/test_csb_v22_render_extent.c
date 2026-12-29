@@ -14,11 +14,9 @@ int main(void)
     assert(!csb_v22_render_extent_valid(INT_MAX, INT_MAX));
     assert(!csb_v22_contact_cache_needed(3840, 2160, 2688, 1512));
     assert(csb_v22_contact_cache_needed(7680, 2160, 5376, 1512));
-    assert(csb_v22_contact_cache_needed(7680, 2160, 7680, 2160));
-    assert(csb_v22_contact_cache_needed(3840, 2160, 3840, 2160));
+    assert(!csb_v22_contact_cache_needed(7680, 2160, 7680, 2160));
+    assert(!csb_v22_contact_cache_needed(3840, 2160, 3840, 2160));
     assert(!csb_v22_contact_cache_needed(1920, 1080, 1920, 1080));
-    assert(csb_v22_contact_cache_dimension(3841, 1) == 1921);
-    assert(csb_v22_contact_cache_dimension(5376, 0) == 5376);
     assert(!csb_v22_contact_cache_needed(7680, 2160, 0, 1512));
     assert(!csb_v22_contact_cache_needed(7680, 2160, 7681, 1512));
     for (int percent = 50; percent <= 100; ++percent) {

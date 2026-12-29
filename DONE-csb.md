@@ -17571,7 +17571,7 @@ software GL. Natural motion still needs visual and performance review.
 
 ## CSB Modern depth ties in contact shading
 
-At native 4K the contact pass uses a half-size texture. Its sample
+The former native 4K contact pass used a half-size texture. Its sample
 centers lie between scene texels. Hardware nearest filtering could
 choose a different depth row from the integer cell used to estimate
 the surface slope. That darkened otherwise planar ceilings and floors.
@@ -17607,7 +17607,7 @@ including stationary temporal precision and the linear HDR comparison.
 
 ## CSB Modern native 4K and ultrawide contact cache
 
-Native outputs of at least eight million pixels now resolve contact
+Native outputs of at least eight million pixels previously resolved contact
 occlusion at half resolution, with the existing depth check and direct
 shader fallback at discontinuities. The scaled ultrawide path retains
 its scene-resolution cache. The opt-in wide benchmark can capture raw
@@ -21788,3 +21788,23 @@ an independently computed clipped kernel. Interior energy remains
 1.0. Default GL interpolation has a small permitted precision error.
 The test does not recover light from sources outside the camera view
 or establish natural motion quality on physical GPUs.
+
+## CSB Modern native contact evaluation
+
+Native output now evaluates contact at the display pixel. The native
+half-size cache and its pass are no longer allocated or drawn.
+Large scaled outputs retain their scene-resolution cache. This removes
+about 16.6 MB of contact texture storage at native 4K and avoids
+interpolating contact across different surfaces.
+
+The contact GL and extent tests passed, as did F31E/J wide GL on
+default and software GL. A controlled original F31E 4K corridor
+matched the forced direct reference byte for byte. Against the former
+half cache, 3,833 of 8,294,400 RGB pixels differed, by at most two
+8-bit levels.
+
+Three interleaved llvmpipe runs used one measured frame after warmup.
+Shared completion times were 108/133/137 ms with the half cache and
+122/117/120 ms direct. Readback times were 113/128/132 ms and
+123/145/145 ms respectively. The short, noisy measurements do not
+establish a performance gain. Physical GPU cost remains unmeasured.

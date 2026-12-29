@@ -5473,3 +5473,9 @@ and checks runtime ownership only.
 Review bright sparks entering and leaving the viewport during
 natural movement. The clipped bloom kernel cannot include sources
 outside the rendered view. Measure sustained cost on physical GPUs.
+
+## CSB Modern native contact performance
+
+Measure direct native contact shading against the former half cache
+on physical 4K and ultrawide GPUs in sustained scenes. Short software
+GL runs gave mixed timing results.

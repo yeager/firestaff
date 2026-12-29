@@ -9,24 +9,16 @@ static inline int csb_v22_render_extent_valid(int width, int height)
            (unsigned long long)width * (unsigned long long)height <= 16777216ULL;
 }
 
-/* Use a depth-aware contact pass for large scaled outputs and a
- * half-resolution cache at native 4K and above. */
+/* Cache at scene resolution when large outputs upscale the scene.
+ * Native outputs evaluate contact directly at each display pixel. */
 static inline int csb_v22_contact_cache_needed(int width, int height,
                                               int scene_width, int scene_height)
 {
     return csb_v22_render_extent_valid(width, height) &&
            scene_width > 0 && scene_height > 0 &&
            scene_width <= width && scene_height <= height &&
-           (((scene_width < width || scene_height < height) &&
-             (unsigned long long)width * (unsigned long long)height >= 12000000ULL) ||
-            (scene_width == width && scene_height == height &&
-             (unsigned long long)width * (unsigned long long)height >= 8000000ULL));
-}
-
-static inline int csb_v22_contact_cache_dimension(int scene_dimension,
-                                                  int native_scale)
-{
-    return native_scale ? (scene_dimension + 1) / 2 : scene_dimension;
+           (scene_width < width || scene_height < height) &&
+           (unsigned long long)width * (unsigned long long)height >= 12000000ULL;
 }
 
 /* UI scales are whole percentages. Avoid rounding an exact integer upward
