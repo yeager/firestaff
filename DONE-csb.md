@@ -11652,6 +11652,36 @@ type 7 restores the frame byte for byte. The English GPU capture was
 visually inspected. This verifies isolated rendering, not a live Oitu
 encounter, exact wall occlusion or matched emulator parity.
 
+## CSB Modern Viper Demon G657 surface at 4K
+
+The resting front now filters the original Tripo bake at two samples
+per axis. The viewport creates a 1152 by 768 atlas pair only for this
+pose. The two projections are padded separately. Smoothly filtered
+material masks place overlapping scales on the hide and fine striations
+on the belly. A subtler grain breaks up the metal highlights. The pupils,
+fangs and pendant insets follow rows 8–10, 15–17 and 26 of G657.
+F0093/F0695 still supply the active colors. The added relief is a Modern
+interpretation of the skin, based on the baked sculpt normals, color
+and roughness. The runtime never needs the private GLB.
+
+Repeating the Blender and Bob import described below reproduced the
+checked-in table byte for byte. All five direction and attack samples
+kept their previous vertex buffers. GCC and Clang checked texture bounds,
+unit normals, scale variation, map 0 inks and facial details. The original
+F31E/J GL probe retained 3,594/3,772 silhouette overlap and 3,137 leading
+ink matches in the bake, before filtering and lighting. G658–660
+captures were unchanged across both editions and drivers. The original
+wide creature, shared viewport and MINI wall checks passed. The fixed
+4K views matched between editions on each driver. See
+[the display checks](docs/csb/MODERN_DISPLAY_VALIDATION.md) for crop
+measurements and limitations.
+
+The viewport caches 6.75 MiB of color and detail data for G657, up from
+1.69 MiB. This excludes GL copies and mipmaps. Five local CPU builds
+of the material took 21.8–24.0 ms each. The viewport reuses the result
+until the active palette or graphics change. These measurements exclude
+texture upload and rendering.
+
 ## CSB Modern Viper Demon G657 sculpt
 
 ReDMCSB DUNVIEW.C G0219:1649, F0115:5321-5337,5465-5468 and

@@ -4166,7 +4166,7 @@ static int prepare_scene_actors(
                     draws[count].rock_basis[2] = reflect ? -1.0f : 1.0f;
                 }
                 if (viper_front) {
-                    const size_t size = CSB_V22_SHARED_TEXTURE_BYTES;
+                    const size_t size = CSB_V22_VIPER_FRONT_BYTES;
                     if (!state->viper_front_id) {
                         if (!state->viper_front_material)
                             state->viper_front_material = malloc(2*size);
@@ -4176,6 +4176,10 @@ static int prepare_scene_actors(
                             ++state->next_texture_id == 0) return -1;
                         state->viper_front_id = state->next_texture_id;
                     }
+                    draws[count].width = CSB_V22_VIPER_FRONT_WIDTH;
+                    draws[count].height = CSB_V22_VIPER_FRONT_HEIGHT;
+                    draws[count].rgba_size = size;
+                    draws[count].detail_size = size;
                     draws[count].rgba = state->viper_front_material;
                     draws[count].detail_rgba = state->viper_front_material + size;
                     draws[count].texture_id = state->viper_front_id;

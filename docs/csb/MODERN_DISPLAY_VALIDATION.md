@@ -16,11 +16,22 @@ of approximately 901,000 KiB and 1,297,000 KiB. These times include
 archive loading, initialization, rendering and PPM output. They are
 not frame times or evidence of sustained real-time performance.
 
-The 4K crop revealed visible color steps in the G657 surface bake.
-Review higher-resolution surface reconstruction and material seams
-during movement. The fixed view does not establish natural animation
-timing, physical GPU performance or HDR10 display negotiation.
-Captures and original game media remain outside the repository.
+The initial 4K crop showed color steps on the G657 hide and breastplate.
+A second pass at 3840 × 2160 reconstructed the material at 1152 × 768,
+using the same map, camera, shared dungeon PBR maps and HDRI. F31E and
+F31J RGB frames matched byte for byte within each driver, both on
+desktop GL and with `LIBGL_ALWAYS_SOFTWARE=1`.
+
+In the software GL crops, 17,921 of 48,285 horizontal and vertical
+neighbor pairs on the arm had identical RGB before the change, compared
+with 6,636 afterward. The 180 × 135 patch starts at (1280,655) from the
+upper left of the full frame. In a 160 × 52 patch at (1840,1020), the
+99th percentile of the mean absolute channel difference between neighbors
+fell from 15.0 to 12.3 on an 8-bit scale. These measurements describe
+local variation. Visual inspection showed distinct overlapping scales
+and less sharply stepped color boundaries. The claws and tail still
+show projection seams. Movement, animation timing and HDR10 negotiation
+require separate checks. Captures and media remain outside the repository.
 
 ## Local AMD accelerated GL sample
 

@@ -134,28 +134,33 @@ static void check_skeleton_rear(float *vertices, size_t capacity)
     assert(blade && shield && skull && foot);
 }
 
-static void check_viper_front(uint8_t *rgba, const uint8_t palette[16][3])
+static void check_viper_front(const uint8_t palette[16][3])
 {
-    const size_t size = CSB_V22_SHARED_TEXTURE_BYTES;
+    const size_t size = CSB_V22_VIPER_FRONT_BYTES;
+    const int width = CSB_V22_VIPER_FRONT_WIDTH;
+    uint8_t *rgba = malloc(size);
     uint8_t *detail = malloc(size);
     uint8_t active[256][3] = {0};
-    int shifted = 0, relief = 0;
+    int shifted = 0, relief = 0, distinct = 0;
     unsigned inks = 0;
-    assert(detail);
+    assert(rgba && detail);
     assert(csb_v22_viper_front_ink(576, 0) == -1);
     assert(csb_v22_viper_front_ink(0, -1) == -1);
     assert(!csb_v22_viper_front_material(NULL, rgba, detail, size));
     assert(!csb_v22_viper_front_material(palette, NULL, detail, size));
     assert(!csb_v22_viper_front_material(palette, rgba, NULL, size));
+    assert(!csb_v22_viper_front_material(palette, rgba, rgba, size));
     assert(!csb_v22_viper_front_material(palette, rgba, detail, size-1));
     active[10][0] = 64;
     assert(!csb_v22_viper_front_material(active, rgba, detail, size));
     memcpy(active, palette, 16*3);
     csb_v1_fmtowns_f0093_viewport_palette(active, 0, 10, 11);
     assert(csb_v22_viper_front_material(active, rgba, detail, size));
-    for (int y = 61; y < 322; ++y) for (int x = 48; x < 240; ++x) {
-        size_t i = 4*(y*576+x);
-        int ink = csb_v22_viper_front_ink(x, y);
+    for (int y = 122; y < 644; ++y) for (int x = 96; x < 480; ++x) {
+        size_t i = 4*(y*width+x);
+        int ink = csb_v22_viper_front_ink(x/2, y/2);
+        if (!(x&1) && (ink == 3 || ink == 5))
+            distinct += abs(detail[i]-detail[i+4]) + abs(detail[i+1]-detail[i+5]) > 5;
         assert(ink >= 0 && ink < 16 && rgba[i+3] == 255);
         inks |= 1u << ink;
         if (ink == 9 || ink == 10)
@@ -167,7 +172,21 @@ static void check_viper_front(uint8_t *rgba, const uint8_t palette[16][3])
         assert(detail[i+3] >= 70 && detail[i+3] <= 206);
         relief += fabsf(nx) + fabsf(ny) > 0.04f;
     }
-    assert(inks == 0xbf2bu && shifted > 2000 && relief > 6000);
+    assert(inks == 0xbf2bu && shifted > 8000 && relief > 24000);
+    /* Adjacent subtexels on the hide must carry their own scale normals. */
+    assert(distinct > 12000);
+    /* Slit pupils, yellow irises, fangs and red insets from G657. */
+    for (int sign = -1; sign <= 1; sign += 2) {
+        size_t eye = 4*((122+55)*width + 96+6*37+sign*27);
+        size_t yellow = eye + 4*sign*6;
+        size_t fang = 4*((122+101)*width + 96+6*37+sign*9);
+        size_t gem = 4*((122+159)*width + 96+6*34+sign*12);
+        assert(rgba[eye] < 30 && rgba[eye+1] < 30);
+        assert(rgba[yellow] > 210 && rgba[yellow+1] > 210 && rgba[yellow+2] < 10);
+        assert(rgba[fang] > 225 && rgba[fang+1] > 225 && rgba[fang+2] > 225);
+        assert(rgba[gem] > 225 && rgba[gem+1] < 10 && rgba[gem+2] < 10);
+    }
+    free(rgba);
     free(detail);
 }
 
@@ -1337,7 +1356,7 @@ int main(void)
         }
     }
     assert(membrane > 2*128*144*3/4);
-    check_viper_front(texture, palette);
+    check_viper_front(palette);
     assert(!csb_v22_viper_demon_detail(NULL, CSB_V22_SHARED_TEXTURE_BYTES));
     assert(!csb_v22_viper_demon_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
     assert(csb_v22_viper_demon_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES));

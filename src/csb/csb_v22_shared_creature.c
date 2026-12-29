@@ -17,6 +17,7 @@
 
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
 /* F31 front heights and DAC indices for body, accent, dark and light.
  * The models are shared, while these colors follow the active CSB map. */
@@ -1954,7 +1955,7 @@ int csb_v22_hellhound_detail(uint8_t *detail, size_t capacity)
             float u = (x%144)/143.0f, v = (y%192)/191.0f;
             float grain = sinf(300*u + 140*v + 6*sinf(16*v + 9*u));
             nx = 0.16f*grain;
-            ny = 0.09f*grain + 0.07f*cosf(130*v + 27*u);
+            ny = 0.045f*grain + 0.07f*cosf(130*v + 27*u);
             rough += 0.08f*grain;
         }
         float inv = 1.0f/sqrtf(nx*nx + ny*ny + 1);
@@ -2019,29 +2020,184 @@ int csb_v22_viper_front_ink(int x, int y)
     return viper_front_texel(x, y)[0];
 }
 
-/* G657 samples two orthographic projections of the sculpt. Each
- * texel blends two F31 colours and carries surface detail. */
+/* Each projected sample has two live F31 inks, a normal difference and
+ * the sculpt's roughness. Filter the material masks along with the inks
+ * so scales fade at the metal rim, horns, eyes and claws. */
+enum { VIPER_NX = 3, VIPER_NY, VIPER_ROUGH, VIPER_HIDE, VIPER_BELLY };
+
+static void viper_sample(const uint8_t *t, const uint8_t palette[16][3], float out[8])
+{
+    float w = t[2]/255.0f;
+    for (int c = 0; c < 3; ++c)
+        out[c] = ((1-w)*palette[t[0]][c] + w*palette[t[1]][c])*(255.0f/63.0f);
+    out[VIPER_NX] = (t[3]-128)/127.0f;
+    out[VIPER_NY] = (t[4]-128)/127.0f;
+    out[VIPER_ROUGH] = t[5];
+    out[VIPER_HIDE] = out[VIPER_BELLY] = 0;
+    for (int j = 0; j < 2; ++j) {
+        float amount = j ? w : 1-w;
+        if (t[j] == 3 || t[j] == 5) out[VIPER_HIDE] += amount;
+        if (t[j] >= 8 && t[j] <= 10) out[VIPER_BELLY] += amount;
+    }
+}
+
+/* G657's yellow eyes sit under a dark brow. Restore their narrow
+ * downward slopes, slit pupils and the two red insets on the pendant
+ * after filtering. Positions are in the 64 by 87 source projection. */
+static void viper_accents(float col, float row, const uint8_t palette[16][3], float s[8])
+{
+    float span = fabsf(col-37);
+    if (row < 13 && span < 8) {
+        float a = (span-4.9f)/2.28f;
+        float b = (row-9.45f + 0.73f*a)/1.13f;
+        float d = a*a + b*b;
+        if (d >= 2.5f) return;
+        float iris = fminf(1, fmaxf(0, 3.8f - 3.2f*d));
+        float slit = (span-4.55f)/0.44f;
+        float pupil = fminf(1, fmaxf(0, 1.8f - 1.5f*(slit*slit +
+                                                  (b+0.46f)*(b+0.46f))));
+        float blend = fminf(1, 2.5f-d);
+        for (int c = 0; c < 3; ++c) {
+            float yellow = (1-pupil)*palette[11][c]*(1-0.22f*d) + pupil*palette[0][c];
+            float lid = palette[10][c];
+            s[c] += blend*((lid + iris*(yellow-lid))*(255.0f/63.0f) - s[c]);
+        }
+        s[VIPER_NX] += iris*0.28f*a*(col > 37 ? 1 : -1);
+        s[VIPER_NY] += iris*0.33f*b;
+        s[VIPER_ROUGH] += iris*(80-s[VIPER_ROUGH]);
+        s[VIPER_HIDE] *= 1-blend;
+    }
+    if (row > 13 && row < 19 && span < 4) {
+        /* White fangs flank the red tongue (rows 15 through 17). */
+        float t = row-17.0f;
+        float a = (span-1.55f+0.12f*t)/fmaxf(0.08f, 0.36f-0.18f*t);
+        float fang = fminf(1, fmaxf(0, 1.8f - a*a - 0.63f*t*t));
+        for (int c = 0; c < 3; ++c)
+            s[c] += fang*(palette[15][c]*(255.0f/63.0f) - s[c]);
+        s[VIPER_NX] += fang*0.36f*a*(col > 37 ? 1 : -1);
+        s[VIPER_NY] += fang*0.25f*t;
+        s[VIPER_HIDE] *= 1-fang;
+    }
+    /* Unlike the snout, the collar is centred on column 34. */
+    span = fabsf(col-34);
+    if (row > 23 && row < 30 && span < 4) {
+        float a = (span-2.0f)/0.88f, b = (row-26.5f)/0.69f;
+        float gem = fminf(1, fmaxf(0, 1.58f - a*a - b*b));
+        for (int c = 0; c < 3; ++c)
+            s[c] += gem*(palette[8][c]*(255.0f/63.0f)*(0.80f+0.2f*gem)-s[c]);
+        s[VIPER_NX] += gem*0.35f*a*(col > 34 ? 1 : -1);
+        s[VIPER_NY] += gem*0.35f*b;
+    }
+}
+
+static void viper_relief(int x, int y, const float s[8], uint8_t *color, uint8_t *detail)
+{
+    float nx = s[VIPER_NX], ny = s[VIPER_NY], rough = s[VIPER_ROUGH];
+    float u = x/576.0f, v = y/768.0f;
+    float grain = rockpile_field(u, v, 251, 293)-0.5f;
+    float shade = 0.99f + 0.045f*grain;
+    nx += 0.032f*grain;
+    ny += 0.03f*(rockpile_field(v, u, 313, 277)-0.5f);
+    rough += 8*grain;
+
+    if (s[VIPER_HIDE] > 0) {
+        /* Overlapping rounded scales. Curve the rows around the
+         * muscles and tail with the sculpt's tangent normals. */
+        float a = x*0.095f + nx*0.72f + 0.24f*sinf(y*0.049f);
+        float b = y*0.143f + ny*0.64f + 0.36f*sinf(x*0.043f);
+        float row = floorf(b);
+        a += 0.5f*row;
+        float dx = a-floorf(a)-0.5f;
+        float dy = b-row+1.65f*dx*dx;
+        if (dy > 1) {
+            dx += dx > 0 ? -0.5f : 0.5f;
+            dy = b-row-1+1.65f*dx*dx;
+        }
+        float lip = fmaxf(0, 5*dy-4);
+        nx += s[VIPER_HIDE]*dx*(0.39f + 0.29f*lip);
+        ny += s[VIPER_HIDE]*(0.17f*(dy-0.45f)+0.18f*lip);
+        shade += s[VIPER_HIDE]*(0.076f - 0.21f*dx*dx - 0.16f*lip);
+        rough += s[VIPER_HIDE]*(23*lip - 10);
+    }
+    if (s[VIPER_BELLY] > 0) {
+        /* The red belly has wide smooth scutes with fine longitudinal
+         * striae following the sweep of the coil. */
+        float rib = sinf(1.09f*x + 0.31f*y + 0.9f*sinf(y*0.085f));
+        nx += s[VIPER_BELLY]*0.054f*rib;
+        shade += s[VIPER_BELLY]*(0.037f*rib - 0.23f*fabsf(ny) - 0.17f*fabsf(nx));
+    }
+    for (int c = 0; c < 3; ++c)
+        color[c] = (uint8_t)fminf(255, s[c]*shade+0.5f);
+    color[3] = 255;
+    float nz = sqrtf(fmaxf(0.01f, 1-nx*nx-ny*ny));
+    float inv = 127/sqrtf(nx*nx+ny*ny+nz*nz);
+    detail[0] = (uint8_t)(128.5f+nx*inv);
+    detail[1] = (uint8_t)(128.5f+ny*inv);
+    detail[2] = (uint8_t)(128.5f+nz*inv);
+    detail[3] = (uint8_t)fmaxf(70, fminf(206, rough+0.5f));
+}
+
+/* The mirrored kernels sample either side of the baked texel centre
+ * at +/-1/4. Both sum to one, preserving flat palette colours. */
+static void viper_filter(int phase, const float a[8], const float b[8],
+                         const float c[8], float out[8])
+{
+    float w = phase ? 0.13f : 0.38f;
+    for (int k = 0; k < 8; ++k)
+        out[k] = w*a[k] + 0.49f*b[k] + (0.51f-w)*c[k];
+}
+
 int csb_v22_viper_front_material(const uint8_t palette[16][3],
                                 uint8_t *rgba, uint8_t *detail, size_t capacity)
 {
-    if (!palette || !rgba || !detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES)
-        return 0;
+    if (!palette || !rgba || !detail || rgba == detail ||
+        capacity < CSB_V22_VIPER_FRONT_BYTES) return 0;
     for (int i = 0; i < 16; ++i)
         for (int c = 0; c < 3; ++c)
             if (palette[i][c] > 63) return 0;
-    for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
-        const uint8_t *texel = viper_front_texel(x, y);
-        float w = texel[2]/255.0f;
-        size_t i = ((size_t)y * 576 + x)*4;
-        for (int c = 0; c < 3; ++c)
-            rgba[i+c] = (uint8_t)(((1-w)*palette[texel[0]][c] +
-                                    w*palette[texel[1]][c])*(255.0f/63.0f));
-        rgba[i+3] = 255;
-        float nx = (texel[3]-128)/127.0f, ny = (texel[4]-128)/127.0f;
-        detail[i] = texel[3];
-        detail[i+1] = texel[4];
-        detail[i+2] = (uint8_t)(128 + 127*sqrtf(fmaxf(0, 1-nx*nx-ny*ny)));
-        detail[i+3] = texel[5];
+    /* Filter each 192x261 projection separately, streaming three rows
+     * with one extra sample at each end. Clamp the outer padding before
+     * GL builds mips to limit colour bleed between the two views. */
+    const int width = CSB_V22_VIPER_FRONT_WIDTH;
+    float rows[3][194][8];
+    for (int side = 0; side < 2; ++side) {
+        for (int y = -1; y <= 261; ++y) {
+            float (*next)[8] = rows[(y+1)%3];
+            for (int x = 0; x < 194; ++x)
+                viper_sample(viper_front_texel(side*288 + 47+x, 61+y), palette, next[x]);
+            if (y < 1) continue;
+            for (int j = 0; j < 2; ++j) {
+                float (*top)[8] = rows[(y-1)%3], (*mid)[8] = rows[y%3];
+                float line[3][8];
+                int row = 2*(y-1)+j;
+                size_t start = 4*((size_t)(row+122)*width + side*576);
+                for (int x = 0; x < 194; ++x) {
+                    viper_filter(j, top[x], mid[x], next[x], line[x%3]);
+                    if (x < 2) continue;
+                    for (int i = 0; i < 2; ++i) {
+                        int col = 2*(x-2)+i;
+                        size_t dst = start + 4*(96+col);
+                        float s[8];
+                        viper_filter(i, line[(x-2)%3], line[(x-1)%3], line[x%3], s);
+                        if (side == 0 && row < 180)
+                            viper_accents((col+0.5f)/6, (row+0.5f)/6, palette, s);
+                        viper_relief(col+96, row+122, s, rgba+dst, detail+dst);
+                    }
+                }
+                for (int x = 0; x < 96; ++x) {
+                    memcpy(rgba+start+4*x, rgba+start+4*96, 4);
+                    memcpy(detail+start+4*x, detail+start+4*96, 4);
+                    memcpy(rgba+start+4*(480+x), rgba+start+4*479, 4);
+                    memcpy(detail+start+4*(480+x), detail+start+4*479, 4);
+                }
+            }
+        }
+    }
+    for (int y = 0; y < CSB_V22_VIPER_FRONT_HEIGHT; ++y) {
+        if (y >= 122 && y < 644) continue;
+        size_t src = 4*width*(y < 122 ? 122 : 643);
+        memcpy(rgba+4*y*width, rgba+src, 4*width);
+        memcpy(detail+4*y*width, detail+src, 4*width);
     }
     return 1;
 }

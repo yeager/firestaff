@@ -110,6 +110,9 @@ int main(void)
         free(normal);
         free(large);
     }
+    assert(csb_v22_actor_texture_size_valid(1152,768));
+    assert(!csb_v22_actor_texture_size_valid(1152,769));
+    assert(!csb_v22_actor_texture_size_valid(1153,768));
     assert(csb_v22_actor_texture_size_valid(32,123));
     assert(!csb_v22_actor_texture_size_valid(32,124));
     assert(!csb_v22_actor_texture_size_valid(33,123));

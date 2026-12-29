@@ -150,9 +150,10 @@ Compare the G657 Tripo front with the Bob profile, rear and strike in
 motion against matched Tsugaru frames. Watch the transition at the
 rattle, arm depth, shoulder highlights, projection seams at oblique angles
 and attack timing. Fixed F31E/J MINI map 0 views cover the
-centered demon and a pack of four with a controlled attack. Check sustained
-performance during live play. The map 2 probe found no adjacent plain-floor
-camera for group 0x1081.
+centered demon and a pack of four with a controlled attack. Review the
+new G657 scales in motion and check the claw and tail seams at 4K.
+Measure first appearance and palette changes during live play. The map 2
+probe found no adjacent plain-floor camera for group 0x1081.
 
 ## CSB Modern Flamitt review
 
