@@ -1,4 +1,4 @@
-"""Export the CSB G623 through G625 section and joint guides for the shared Bob Couatl."""
+"""Export the CSB G623 through G626 section and joint guides for the shared Bob Couatl."""
 import json
 from pathlib import Path
 import subprocess
@@ -8,9 +8,9 @@ def row(values):
     return "{" + ", ".join(f"{n:.8f}f" for n in values) + "}"
 
 
-def pose_lines(recipe, sample, prefix, count):
+def pose_lines(recipe, sample, prefix, count, hit=0):
     output = subprocess.run(["bob", "eval", "--strict", "--scene", "--json",
-                             "--set", f"s={sample}", "-"], input=recipe,
+                             "--set", f"s={sample}", "--set", f"hit={hit}", "-"], input=recipe,
                             capture_output=True, check=True, text=True)
     data = json.loads(output.stdout)
     parts = data["parts"]
@@ -39,6 +39,7 @@ def main():
     lines += pose_lines(recipe, -1, "couatl", 3)
     lines += pose_lines(recipe, 0, "couatl_front", 6)
     lines += pose_lines(recipe, 1, "couatl_rear", 4)
+    lines += pose_lines(recipe, 0, "couatl_bite", 9, hit=1)
     target = root / "src/csb/csb_v22_couatl_profile.inc"
     target.write_text("\n".join(lines + [""]))
 

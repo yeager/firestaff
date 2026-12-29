@@ -11543,6 +11543,35 @@ restored the original Rockpile frame. On MINI map 5 only the rear
 view north from (26,23) changed in either edition. Controlled camera
 checks did not cover natural turns or matching emulator frames.
 
+## CSB Modern Couatl G626 bite
+
+ReDMCSB `DUNVIEW.C` G0219:1640 and F0115:5321-5346,5465-5468
+with `DUNGEON.C` G0243:706 select G626 at delta two with the attack
+bit set. Both F31 editions decode a 64 by 90 image with index FNV-1a
+`76f7619b`. The last five rows are reserved for the painted shadow.
+
+The CSB Bob guide now lowers the wings, opens the coil behind the head
+and positions the upper fangs and lower teeth around the tongue. Grey
+cheeks and brow edges restore the two missing palette indices. The
+shared DM1 model is unchanged. Strict Bob export produced 34 watertight
+groups per pose and repeated byte for byte. Offline checks found no
+nonadjacent triangle crossings within parts, down from 60 near coil
+rings 50 through 54. GCC and Clang agreed on all eight direction and
+attack combinations. Only the frontal bite packet changed.
+
+The original-media GL probe passed F31E and F31J on default and software
+GL. Unlit silhouette overlap rose from 2044/3025 to 2222/2633 and the
+palette mask from `edf9` to `fdfd`. Exact white hits rose from 7 to 21
+of 44, red from 27 to 32 of 57 and blue from 2 to 20 of 47. Narrowing
+the cyan wings reduced the projected cyan area from 626 to 339 pixels
+and exact cyan hits from 283 to 254 of 343.
+
+Controlled 3840 by 2160 views on MINI map 5 looked south from (26,21)
+at group `108c` in (26,22) with aspect `80` or `c0` and the map palette.
+Each orientation matched between editions on each driver. The jaw
+remains angular and the adjacent Couatl clips at the left edge. These
+checks cover fixed views with a forced attack bit.
+
 ## CSB Modern Couatl poses and square bounds
 
 ReDMCSB `DUNVIEW.C` G0219:1640 and F0115:5321-5360,5465-5468

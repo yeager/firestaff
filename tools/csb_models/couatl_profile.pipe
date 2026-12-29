@@ -1,4 +1,5 @@
-# CSB G623 (s = 0), G624 (s = -1) and G625 (s = 1) on the shared Bob 13-couatl.pipe.
+# CSB G623 (s = 0), G624 (s = -1), G625 (s = 1) and G626 (hit = 1)
+# use the shared Bob 13-couatl.pipe.
 # Units are original columns, rows down from the top, and depth in rows.
 # The shared spine has four segments per interval between its 17 knots.
 # Each knot moves the section centre and scales its cross section.
@@ -27,7 +28,16 @@ rear_guide = [
     (-1.682295,2.762617,0.6368233), (0.4422894,0.9966388,0.8997548), (0.2407028,-0.8417312,0.5917821),
     (2.580041,0.5125147,0.7801251), (0.7983034,-0.86288,0.829681), (2.026463,0.2987151,0.5459493),
     (0.5530567,2.210421,0.9138467), (0.25,3.2,0.88275)]
-guide = rear_guide if s>0 else (side_guide if s<0 else front_guide)
+# G626 lowers both wings and tightens the coil behind the head.
+# Narrow the neck around ring 52 to keep the throat bend from folding.
+bite_guide = [
+    (-3,3,1.022), (-1.2,1.3,0.9316), (-0.3,1.61385,0.7696),
+    (1.18,1.71352,0.6268), (0.97,1.16924,0.7188), (2.04,2.08769,0.7044),
+    (1.66,1.86,0.674), (0,0.58,0.762), (-0.6,0.18,0.88),
+    (0.25,1,0.888), (-0.82195,0.58648,0.96421), (-2.19001,-0.01337,0.95901),
+    (-2.99946,-0.03425,1.11834), (-1.66858,0.93857,0.6202), (-0.59956,0.79209,0.81274),
+    (0.4,1,1), (0.4,0.7,1)]
+guide = bite_guide if hit else (rear_guide if s>0 else (side_guide if s<0 else front_guide))
 sections = spline(guide,n=4)
 def coil_point(q,c,k) = (c[0]+k[0]+(q[0]-c[0])*k[2],c[1]+k[1]+(q[1]-c[1])*k[2],c[2]+(q[2]-c[2])*k[2])
 
@@ -66,7 +76,25 @@ rear_fin = hinge((35.9,82.9,11.8),(0.0533,0,0),
     (0,0.112577,0.013685),sections[0][0],sections[0][1])
 rear_head = hinge((27.86,24.88,-18.61),(-0.21244,0.05,0.3922),
     (0.0487,-0.36086,-0.1015),sections[64][0],sections[64][1])
+# Keep the tongue and its fork inside the open jaws in the bite.
+bite_left = hinge((28.62,14.46,13.3),(-0.064324,-0.048998,0.066923),
+    (0.1572,-0.0938,-0.06606),0.6,8)
+bite_right = hinge((35.3,14.46,13.3),(-0.067027,0.011569,-0.123787),
+    (-0.23594,-0.07086,-0.15162),0.4,8)
+bite_fin = hinge((36.93,64.35,-8.83),(-0.17,0.04,0.05062),
+    (0.02,-0.72,-0.012),sections[0][0],sections[0][1])
+bite_head = hinge((34.13,17.67,21.41),(0.0045,0.062,-0.0124),
+    (-0.057537,0.105677,-0.038977),0.85,2.26)
+bite_tongue = hinge((33.7,32.5,35),(0.06,0,0),(0,-0.24,0),0.7,-0.14)
+bite_fork = hinge((33.7,32.5,35),(0.06,0,0),(0,-0.48,0),0.7,-1.04)
+# The two long fangs flank the upper palate at columns 30 and 37.
+# The shorter pair rises from the lower jaw either side of the fork.
+bite_fangs = hinge((33.7,5,0),(-0.43,0,0),(0,-0.1,0),0.3,1)
+bite_teeth = hinge((33.7,29,0),(-0.27,0,0),(0,0.14,0),0.7,1.45)
+# Open the dark inner ring of the throat inside the brown rim.
+bite_throat = hinge((33.7,17,28),(0.24,0.062,-0.0124),(-0.057537,0.16,-0.038977),0.8,2.1)
 print(sections)
-print([near_wing,far_wing,tail_fin] if s<0 else
+print([bite_left,bite_right,bite_fin,bite_head,bite_tongue,bite_fork,bite_fangs,bite_teeth,bite_throat] if hit else
+    ([near_wing,far_wing,tail_fin] if s<0 else
     ([rear_right,rear_left,rear_fin,rear_head] if s>0 else
-    [low_wing,high_wing,front_fin,muzzle,tongue_joint(0.9),tongue_joint(0)]))
+    [low_wing,high_wing,front_fin,muzzle,tongue_joint(0.9),tongue_joint(0)])))

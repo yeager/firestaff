@@ -4264,6 +4264,8 @@ At (27,22) facing west, the near view crops the bottom of the loop
 both before and after the wing change. Compare the framing with the
 original before changing scale. The fixed views and controlled attack
 bit leave flight, live attack timing and occlusion during movement open.
+From (26,21) facing south compare the G626 jaw, forked tongue and blue
+and cyan wing edges as the Couatl turns and bites.
 
 ## V2.2 live Vexirk verification
 

@@ -180,19 +180,22 @@ static int couatl_joint(unsigned i)
 /* ReDMCSB DUNVIEW.C G0219:1640, F0115:5313-5331,5356-5359,
  * 5387-5394,5465-5468 and DUNGEON.C G0243:706 give G623 for the
  * resting front, G624 for the profile and G625 for the rear even
- * with the attack bit set. Only the rear uses all 96 rows. Turn its
- * X and Z axes here to read Bob's offsets in view coordinates. */
+ * with the attack bit set. G626 bites only at delta two and leaves
+ * five rows for the painted shadow. Only the rear uses all 96 rows.
+ * Turn its X and Z axes to read Bob's offsets in view coordinates. */
 static int couatl_pose(DM1ModernCreatureMesh *mesh, float centre, float width,
-                       int delta)
+                       int delta, int attack)
 {
     const int side = delta == 3, rear = delta == 0;
     const float sign = rear ? -1 : 1;
-    const float columns = side ? 111 : 64, rows = rear ? 96 : side ? 88 : 87;
+    const float columns = side ? 111 : 64, rows = rear ? 96 : side ? 88 : attack ? 85 : 87;
     const float column = width/columns, row = 1.8f/rows, depth = 1.8f/96;
     const float (*sections)[3] = rear ? couatl_rear_sections :
-                                 side ? couatl_sections : couatl_front_sections;
+                                 side ? couatl_sections :
+                                 attack ? couatl_bite_sections : couatl_front_sections;
     const float (*joints)[2][4] = rear ? couatl_rear_joints :
-                                  side ? couatl_joints : couatl_front_joints;
+                                  side ? couatl_joints :
+                                  attack ? couatl_bite_joints : couatl_front_joints;
     if (mesh->vertexCount != 3258 || mesh->indexCount != 18876) return 0;
     for (unsigned i = 0; i < mesh->indexCount; ++i)
         if (mesh->indices[i] >= mesh->vertexCount) return 0;
@@ -216,8 +219,11 @@ static int couatl_pose(DM1ModernCreatureMesh *mesh, float centre, float width,
         int joint = couatl_joint(i);
         if (joint < 0) {
             if (side) continue;
-            /* The shared front uses separate tongue and fork pieces. */
+            /* Both frontal poses use separate tongue and fork pieces. */
             joint = rear ? 3 : i < 1082 ? 4 : i < 1127 ? 5 : 3;
+            if (attack && i >= 1211 && i < 1259) joint = 6; /* upper fangs */
+            if (attack && i >= 1307 && i < 1339) joint = 7; /* lower teeth */
+            if (attack && i >= 2088 && i < 2099) joint = 8; /* throat */
         }
         DM1ModernCreatureVertex *v = mesh->vertices + i;
         float *axis = side ? &v->z : &v->x;
@@ -331,7 +337,29 @@ static unsigned couatl_slot(const DM1ModernCreatureMesh *mesh, unsigned i,
     }
     if (index < 1127) return delta == 2 ? 6 : 2; /* forked tongue */
     if (index < 1339 || (index >= 2674 && index < 2722)) return 4;
-    if (attack && index >= 2099 && index < 2183) return 5; /* palate */
+    if (attack) {
+        /* G626 has dark grey cheeks, grey edges on both green brow
+         * shields and a brown rim around a recessed black throat. */
+        if (index < 1501) return v->nz > 0.1f ? 13 : 9;
+        /* The underside of the open muzzle continues the palate. */
+        if (index < 1663 && v->ny < -0.5f) return 5;
+        if (index >= 1663 && index < 1727) {
+            unsigned ridge = (index-1663)%32;
+            if (ridge >= 8 && ridge < 17 && v->ny < -0.5f) return 11;
+            return ridge < 24 ? 9 : 0;
+        }
+        if (index >= 1895 && index < 2057) return v->ny < -0.5f ? 9 : 0;
+        if (index >= 2057 && index < 2088)
+            return v->ny > 0.4f ? 10 : 5;
+        if (index >= 2099 && index < 2183) return v->nz > 0.7f ? 10 : 5;
+        if (index >= 2183 && index < 2303) {
+            /* The inner two edges of each wing are green. */
+            unsigned edge = (index-2183)%12;
+            if (index >= 2243) edge = (17-edge)%12;
+            if (edge < 2) return 0;
+            return edge == 2 && v->ny < 0 ? 1 : 3;
+        }
+    }
     /* G623 has a closed jaw and brown accents on the lip at row 42.
      * The bite exposes more of the gold jaw and brown palate. */
     if (front && index >= 2722 && index < 2782 && v->ny < -0.3f && v->nz > 0)
@@ -1484,8 +1512,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         if (!(right > left)) { free(mesh); return 0; }
         centre = 0.5f * (left + right);
         stretch = width / (right - left);
-        if (type == 13 && !attack &&
-            !couatl_pose(mesh, centre/scale, (right-left)/scale, delta)) {
+        if (type == 13 && !couatl_pose(mesh, centre/scale, (right-left)/scale, delta, attack)) {
             free(mesh);
             return 0;
         }

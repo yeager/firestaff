@@ -950,7 +950,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {8, 607, 64, 13, 2, 0, 100}, {8, 608, 64, 93, 2, 1, 100},
         {11, 617, 53, 80, 2, 0, 77}, {11, 618, 64, 99, 2, 1, 74},
         {13, 623, 64, 96, 2, 0, 75}, {13, 624, 111, 93, 3, 0, 69},
-        {13, 625, 64, 96, 0, 0, 75}, {13, 626, 64, 90, 2, 1, 65},
+        {13, 625, 64, 96, 0, 0, 75}, {13, 626, 64, 90, 2, 1, 83},
         {14, 630, 64, 56, 2, 1, 84},
         {16, 635, 63, 80, 2, 0, 71}, {16, 636, 56, 74, 3, 0, 79},
         {16, 637, 62, 80, 0, 0, 71}, {16, 638, 49, 74, 2, 1, 70},
@@ -1142,6 +1142,11 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                     cyan += projected == 4 && source == 4;
                     lip += projected == 3 && source == 3;
                 }
+                if (item == 626) {
+                    /* The two grey cheeks flank the open mouth in G626. */
+                    cyan += projected == 4 && source == 4;
+                    lip += projected == 2 && source == 2;
+                }
                 if (item == 625) {
                     /* The head clears the 21-row gap between the wings. */
                     wing_gap += y < 21 && x >= 26 && x < 38 && projected != clear;
@@ -1209,8 +1214,8 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
             }
         }
         if (type == 13) {
-            /* G623 and G625 use every original ink. Other poses need both
-             * wing tones and the bite must show white teeth. */
+            /* All poses need both wing tones. The profile lacks two
+             * original inks while the other poses use the full set. */
             printf("CSB Couatl G%d: overlap=%d/%d colors=%04x/%04x white=%d\n",
                    item, intersection, combined, mesh_colors, source_colors, white);
             if ((mesh_colors & ~source_colors) || (mesh_colors & 0x4010) != 0x4010 ||
@@ -1226,6 +1231,12 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                        wing_gap, cyan, blue, dark, yellow_hits);
                 if (mesh_colors != source_colors || wing_gap || cyan < 455 ||
                     blue < 100 || dark < 240 || yellow_hits < 20) goto done;
+            }
+            if (item == 626) {
+                printf("CSB G626 cheeks=%d teeth=%d tongue=%d cyan=%d blue=%d\n",
+                       lip, sclera, red, cyan, blue);
+                if (mesh_colors != source_colors || lip < 25 || sclera < 19 ||
+                    red < 30 || cyan < 245 || blue < 16) goto done;
             }
             if (item == 624) {
                 printf("CSB G624 tips=%d gap=%d cyan_fin=%d blue=%d\n",

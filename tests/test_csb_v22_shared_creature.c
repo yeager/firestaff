@@ -314,6 +314,15 @@ int main(void)
                             low_wing += x < 3 && row > 54 && row < 65;
                             tongue += x > 40 && row > 45 && row < 50 && v[2] > 43*unit;
                         }
+                        if (type == 13 && direction == 2 && attack) {
+                            /* In G626 the fork stops inside the lower lip.
+                             * At this depth only the tongue and teeth remain. */
+                            float row = 90 - v[1]/unit;
+                            if (v[2] > 36*unit && row > 30) {
+                                assert(row < 36);
+                                ++tongue;
+                            }
+                        }
                         if (type == 13 && direction == 0) {
                             /* DUNVIEW.C G0219:1640, F0115:5356-5359.
                              * In G625 the raised wings clear the skull and
@@ -425,8 +434,9 @@ int main(void)
                     if (type == 0 && (direction & 1))
                         assert(upper_fixed > 80 && upper_finger > 75 &&
                                lower_fixed > 80 && lower_finger > 100);
-                    if (type == 13 && direction == 2 && !attack) {
-                        assert(high_wing > 280 && low_wing > 120 && tongue > 75);
+                    if (type == 13 && direction == 2) {
+                        if (attack) assert(tongue > 220);
+                        else assert(high_wing > 280 && low_wing > 120 && tongue > 75);
                         check_couatl_coil(vertices, count);
                     }
                     if (type == 13 && direction == 0) {
