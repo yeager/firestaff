@@ -24,6 +24,10 @@ static int test_setenv(const char* name, const char* value) {
 }
 #endif
 
+/* Private home, so parallel scanner tests cannot overwrite the cache under
+ * test and the developer's own scan cache stays untouched. */
+#define TEST_HOME "asset_find_by_hash_test_home"
+
 static int write_fixture(const char* path) {
     static const char payload[] = "Firestaff hash identity fixture v1\n";
     FILE* fp = fopen(path, "wb");
@@ -595,6 +599,10 @@ static void cleanup_fixture(void) {
     remove("asset_find_by_hash_test_tmp/nested_amiga_second.adf");
     RMDIR("asset_find_by_hash_test_tmp/nested");
     RMDIR("asset_find_by_hash_test_tmp");
+    remove(TEST_HOME "/.firestaff/cache/asset_scan_cache_v2.dat");
+    RMDIR(TEST_HOME "/.firestaff/cache");
+    RMDIR(TEST_HOME "/.firestaff");
+    RMDIR(TEST_HOME);
 }
 
 static int path_has_fixture_name(const char* path) {
@@ -639,7 +647,7 @@ static int scan_cache_has_entry(const char* needle) {
     char line[ASSET_PATH_MAX + 64];
     FILE* fp;
     if (!home || !needle ||
-        snprintf(path, sizeof(path), "%s/.firestaff/cache/asset_scan_cache.dat", home) >=
+        snprintf(path, sizeof(path), "%s/.firestaff/cache/asset_scan_cache_v2.dat", home) >=
             (int)sizeof(path)) {
         return 0;
     }
@@ -673,6 +681,11 @@ int main(void) {
      * opts in to host extraction. */
     if (!test_setenv("FIRESTAFF_ENABLE_EXTERNAL_ARCHIVE_TOOLS", "1")) {
         fprintf(stderr, "could not enable external archive import fixtures\n");
+        return 1;
+    }
+    if (MKDIR(TEST_HOME) != 0 || !test_setenv("HOME", TEST_HOME)) {
+        cleanup_fixture();
+        fprintf(stderr, "could not isolate the scan cache\n");
         return 1;
     }
     if (MKDIR("asset_find_by_hash_test_tmp") != 0 ||
@@ -903,6 +916,13 @@ int main(void) {
         cleanup_fixture();
         fprintf(stderr, "MD5 all-list ZIP lookup failed: matched=%d,%d path=%s\n",
                 matched[0], matched[1], outPaths[1]);
+        return 1;
+    }
+    /* ZIP members are hashed natively, so this checks the scan cache even
+     * where no external archive tool is installed. */
+    if (!scan_cache_has_entry("archive.zip::dm2/RENAMED.BIN")) {
+        cleanup_fixture();
+        fprintf(stderr, "ZIP member digest was not recorded in the scan cache\n");
         return 1;
     }
     memset(outPaths, 0, sizeof(outPaths));

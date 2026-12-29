@@ -46,10 +46,11 @@ skipped original 7z/RAR/SIT candidates, so these results do not prove every
 installed edition is discovered. A candidate cache for ISO member MD5s passed
 its focused ISO regression test, but produced no measurable total warm-scan
 improvement over the earlier roughly five-second sample, so it was discarded.
-The broader `asset_find_by_hash` test has a stale assertion for the pre-v2
-cache filename. With that test-only path corrected experimentally, it advances
-to a separate nested 7z/ADF duplicate-match failure. Both need investigation
-before changing scanner-cache behavior. Build-folder inspection
+The stale pre-v2 cache filename in the `asset_find_by_hash` test is now
+corrected (see DONE.md). Where `7zz` is installed, a separate nested 7z/ADF
+duplicate-match failure was reported behind it. That failure has not been
+reproduced or investigated since, and 7z work is currently out of scope.
+Build-folder inspection
 found no stale Firestaff build safe to delete: the sole external build was
 used during this session.
 

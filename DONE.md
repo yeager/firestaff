@@ -20,6 +20,17 @@ silence when off, stopped, missing, unsupported or corrupt. Scene selection is
 tested with synthetic view states. No original media or audio hardware was
 used.
 
+## 2026-12-29 — Correct the scanner test's cache filename
+
+`asset_find_by_hash` now reads `asset_scan_cache_v2.dat`, the file the scanner
+writes. Its only cache-content checks ran when `7zz` was installed, so hosts
+without it passed despite the stale name. A new assertion checks the digest of
+a natively read ZIP member; it fails with the old name and passes with the new
+one. The test also uses a private home, so parallel scanner tests cannot
+overwrite its cache. `asset_find_by_hash` and
+`asset_find_by_hash_iso_case_duplicate` passed on Linux without `7zz`. The 7z
+cases were not run or changed.
+
 ## 2026-12-28 — Refresh DM1 source references
 
 The DM1 catalog updater now replaces stale I34E source locations before
