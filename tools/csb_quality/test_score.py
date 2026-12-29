@@ -33,6 +33,16 @@ class ScoreTests(unittest.TestCase):
         result = score_figure(perfect_row(0), review, path.parent)
         self.assertTrue(result["perfect"])
         self.assertEqual(result["earned"], 100)
+        hashed = copy.deepcopy(review)
+        hashed["evidence_sha256"] = {path.name: "0" * 64}
+        with self.assertRaises(ValueError):
+            score_figure(perfect_row(0), hashed, path.parent)
+        provisional = copy.deepcopy(review)
+        provisional["provisional"] = True
+        self.assertFalse(score_figure(perfect_row(0), provisional, path.parent)["perfect"])
+        provisional["provisional"] = "yes"
+        with self.assertRaises(ValueError):
+            score_figure(perfect_row(0), provisional, path.parent)
         partial = copy.deepcopy(review)
         partial["reference_availability"] = "partial"
         with self.assertRaises(ValueError):

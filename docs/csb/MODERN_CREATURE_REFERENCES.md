@@ -145,7 +145,7 @@ The runtime may mirror or derive an aspect according to F0115.
 | C02 Giggler | 590–592 | Front, side, rear | Shared mesh |
 | C03 Flying Eye | 594–595 | Front, attack | Shared mesh |
 | C04 Hellhound | 596–599 | Front, side, rear, attack | Shared mesh |
-| C05 Ruster | 600–602 | Front, side, rear | Bob |
+| C05 Ruster | 600–602 | Empty 3×3 placeholders in F31E/J | Bob, inferred from shared DM1 design |
 | C06 Screamer | 603–604 | Front, attack | Shared mesh |
 | C07 Rockpile | 605–606 | Front, attack | Shared mesh |
 | C08 Rive | 607–608 | Rest, burst | Shared mesh |
@@ -159,7 +159,7 @@ The runtime may mirror or derive an aspect according to F0115.
 | C16 Trolin | 635–638 | Front, side, rear, attack | Shared mesh |
 | C17 Giant Wasp | 639–642 | Front, side, rear, attack | Shared mesh |
 | C18 Animated Armour | 643–646 | Front, side, rear, attack | Bob |
-| C19 Zytaz | 647–650 | Front, side, rear, attack | Bob |
+| C19 Zytaz | 647–650 | Front, side, attack; G649 is an empty placeholder | Bob |
 | C20 Water Elemental | 651–652 | Rest, attack | Shared mesh |
 | C21 Oitu | 653–656 | Front, side, rear, attack | Shared mesh |
 | C22 Demon | 657–660 | Front, side, rear, attack | Shared mesh |

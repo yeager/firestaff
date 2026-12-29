@@ -57,6 +57,15 @@ def score_figure(row, review, base):
     availability = review.get("reference_availability", "unknown")
     if availability not in ("available", "partial", "unillustrated", "unknown"):
         raise ValueError("invalid reference availability")
+    hashes = review.get("evidence_sha256", {})
+    if not isinstance(hashes, dict):
+        raise ValueError("evidence_sha256 must be an object")
+    for name, digest in hashes.items():
+        if (not isinstance(name, str) or not name or not isinstance(digest, str)
+                or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest)):
+            raise ValueError("invalid evidence hash")
+        if not (base / name).is_file() or evidence_digest(base / name) != digest:
+            raise ValueError("evidence hash mismatch: " + name)
     for key in VISUAL:
         item = review.get(key)
         if item is None:
@@ -91,7 +100,10 @@ def score_figure(row, review, base):
             raise ValueError("maximum reference score needs source and Modern evidence")
         fractions[key] = value / 5
     earned = sum(WEIGHTS[k] * v for k, v in fractions.items())
-    complete = all(k in fractions for k in WEIGHTS)
+    provisional = review.get("provisional", False)
+    if type(provisional) is not bool:
+        raise ValueError("provisional must be a boolean")
+    complete = all(k in fractions for k in WEIGHTS) and not provisional
     # A perfect score requires every criterion, with no rounding up.
     perfect = complete and all(v == 1 for v in fractions.values())
     return {"type": row["type"], "earned": earned, "complete": complete,
@@ -124,6 +136,8 @@ def main():
     parser.add_argument("metrics", nargs="?", type=Path)
     parser.add_argument("--reviews", type=Path)
     parser.add_argument("--template", action="store_true")
+    parser.add_argument("--evidence-dir", type=Path,
+                        help="Directory containing private review evidence")
     args = parser.parse_args()
     if args.template:
         print(json.dumps({str(t): {"reference_availability": "unknown",
@@ -135,7 +149,7 @@ def main():
     try:
         rows = [json.loads(line) for line in args.metrics.read_text().splitlines() if line.strip()]
         reviews = json.loads(args.reviews.read_text()) if args.reviews else {}
-        base = args.reviews.parent if args.reviews else Path.cwd()
+        base = args.evidence_dir or (args.reviews.parent if args.reviews else Path.cwd())
         results = score_all(rows, reviews, base)
         print("| Type | Geometry | UV | Normals | Motion | Earned | Review | Reference |")
         print("|---|---:|---:|---:|---:|---:|---|---|")

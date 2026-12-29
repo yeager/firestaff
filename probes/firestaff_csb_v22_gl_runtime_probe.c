@@ -5819,6 +5819,38 @@ int main(int argc, char **argv)
         if (!group) goto cleanup;
         old_directions = group->directions;
         memcpy(old_aspects, group->aspect, sizeof(old_aspects));
+        /* Optional private review captures from the live viewport. The fixture
+         * controls direction and attack for every type without changing the
+         * original dungeon. C24 uses the F0093 row 0 owner for maps 3/9.
+         * The other types use the fixture's initial palette. */
+        if (getenv("FIRESTAFF_CSB_PRIVATE_ALL_CAPTURE")) {
+            for (int type = 0; type < 27; ++type) {
+                for (int pose = 0; pose < 5; ++pose) {
+                    int delta = pose == 4 ? 2 : pose;
+                    char path[512];
+                    uint8_t dragon_palette[256][3] = {{0}};
+                    const uint8_t (*capture_palette)[3] = initial_palette;
+                    record[4] = (uint8_t)type;
+                    group->directions = (uint16_t)(((runtime->party_dir + delta) & 3) * 0x55u);
+                    memset(group->aspect, pose == 4 ? 0x80 : 0, sizeof(group->aspect));
+                    if (type == 24) {
+                        memcpy(dragon_palette, initial_palette, sizeof(initial_palette));
+                        csb_v1_fmtowns_f0093_viewport_palette(dragon_palette, 0, 10, 11);
+                        capture_palette = (const uint8_t (*)[3])dragon_palette;
+                    }
+                    if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                            capture_palette, view_projection, first, pixels, WIDTH*4,
+                            &viewport_quads)) goto cleanup;
+                    int n = snprintf(path, sizeof(path), "%s/C%02d-p%d.ppm",
+                                     getenv("FIRESTAFF_CSB_PRIVATE_ALL_CAPTURE"), type, pose);
+                    if (n < 0 || (size_t)n >= sizeof(path) ||
+                        !write_capture(path, first)) goto cleanup;
+                }
+            }
+            record[4] = 7;
+            group->directions = old_directions;
+            memcpy(group->aspect, old_aspects, sizeof(old_aspects));
+        }
         for (int t = 0; t < 4; ++t) {
             size_t visible_delta = 0, rotation_delta = 0;
             record[4] = (uint8_t)types[t];
