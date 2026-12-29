@@ -12,7 +12,7 @@ int main(void)
     float a[24],b[24];
     for (int type=0;type<27;++type) {
         int supported=csb_v22_creature_motion_supported(type);
-        assert(supported==(type!=6 && type!=7));
+        assert(supported==1);
         for (int dir=0;dir<4;++dir) for(int state=0;state<3;++state) {
             int result=type==24 ? 0 : supported;
             assert(csb_v22_creature_motion_copy(a,bind,3,origin,type,dir,state,1,7)==result);
@@ -67,12 +67,17 @@ int main(void)
     }
     assert(csb_v22_creature_motion_copy(a,bind,3,origin,10,2,2,1.0f,8)==1);
     assert(!memcmp(bind,(float[]){10,2,-4},3*sizeof(float)));
-    assert(csb_v22_creature_motion_copy(a,bind,3,origin,6,0,0,1.0f,0)==0);
+    assert(csb_v22_creature_motion_copy(a,bind,3,origin,24,0,0,1.0f,0)==0);
     assert(!memcmp(a,bind,sizeof a));
     assert(csb_v22_creature_motion_copy(a,bind,3,origin,10,5,0,1.0f,0)==-1);
     memcpy(a,bind,sizeof a);
-    assert(csb_v22_creature_motion(a,3,origin,6,0,0,1.0f,0)==0);
-    assert(!memcmp(a,bind,sizeof a));
+    for(int type=6;type<=7;++type) for(int dir=0;dir<4;++dir)
+        for(int state=0;state<3;++state) {
+            assert(csb_v22_creature_motion_copy(a,bind,3,origin,type,dir,state,1,7)==1);
+            assert(!memcmp(a,bind,3*sizeof(float))); /* Ground anchor. */
+            assert(memcmp(a+8,bind+8,3*sizeof(float))); /* Crown moves. */
+        }
+    memcpy(a,bind,sizeof a);
     assert(csb_v22_creature_motion(a,3,origin,10,4,0,1.0f,0)==-1);
     assert(!memcmp(a,bind,sizeof a));
     return 0;

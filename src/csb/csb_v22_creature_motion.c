@@ -12,7 +12,7 @@ typedef struct MotionProfile {
     int anatomy;
 } MotionProfile;
 
-enum { UPRIGHT, FOUR_LEG, SERPENT, AIRBORNE, SOFT_BODY, RIGID };
+enum { UPRIGHT, FOUR_LEG, SERPENT, AIRBORNE, SOFT_BODY, ROOTED, ROCK, RIGID };
 /* F31 G000..G026 silhouettes. Joint fractions are V2.2 approximations
  * of the authored local volumes, not a reconstruction of native animation.
  * Stationary screamers and rockpiles keep their rigid source poses. */
@@ -23,7 +23,7 @@ static const MotionProfile profiles[27] = {
     {.30f,.56f,.70f,.28f,.07f,AIRBORNE},
     {.30f,.55f,.70f,.30f,.12f,FOUR_LEG},
     {.30f,.55f,.70f,.30f,.09f,FOUR_LEG},
-    {0,0,0,0,0,RIGID}, {0,0,0,0,0,RIGID},
+    {0,0,0,0,.045f,ROOTED}, {0,0,0,0,.055f,ROCK},
     {.30f,.56f,.70f,.28f,.06f,AIRBORNE},
     {.31f,.58f,.70f,.32f,.06f,UPRIGHT},
     {.29f,.56f,.68f,.29f,.10f,UPRIGHT},
@@ -96,6 +96,24 @@ int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
         float chest=smooth_weight(p->chest-0.15f,p->chest+0.15f,h);
         float arm=smooth_weight(p->shoulder-0.12f,p->shoulder+0.12f,h)*
             smooth_weight(p->width*width,p->width*width+0.45f*width,fabsf(lateral));
+        if (p->anatomy==ROOTED || p->anatomy==ROCK) {
+            /* The screamer's stalk bends progressively. Rockpile
+             * keeps its lower stones planted and tilts the crown.
+             * These are source-silhouette approximations. */
+            float weight=p->anatomy==ROOTED ? h*h :
+                smooth_weight(0.18f,0.82f,h);
+            float a=amplitude*weight, c=cosf(a), s=sinf(a);
+            float ny=c*y-s*forward, nf=s*y+c*forward;
+            q[0]=origin[0]+cs[dir]*lateral+sn[dir]*nf;
+            q[1]=origin[1]+ny;
+            q[2]=origin[2]-sn[dir]*lateral+cs[dir]*nf;
+            float nl=cs[dir]*q[5]-sn[dir]*q[7];
+            float nz=sn[dir]*q[5]+cs[dir]*q[7];
+            float nny=c*q[6]-s*nz, nnf=s*q[6]+c*nz;
+            q[5]=cs[dir]*nl+sn[dir]*nnf; q[6]=nny;
+            q[7]=-sn[dir]*nl+cs[dir]*nnf;
+            continue;
+        }
         if (p->anatomy==SOFT_BODY) {
             /* Compress the amorphous body vertically around its floor
              * contact, with reciprocal horizontal expansion. */
