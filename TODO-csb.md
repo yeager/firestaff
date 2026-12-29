@@ -1,3 +1,8 @@
+## CSB Modern reflected ceiling review
+
+Review grazing ceiling reflections during turns and measure the
+half-resolution planar pass on physical GPUs.
+
 ## CSB Modern Red Dragon focus review
 
 Review front and attack eye focus during turns and partial occlusion.

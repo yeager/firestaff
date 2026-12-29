@@ -1,3 +1,16 @@
+## CSB Modern reflected ceiling normals
+
+The planar pass now filters unresolved ceiling normal slopes using its
+own world-space pixel footprint. Direct ceiling filtering remains
+enabled by default. A separate control permits comparison of both paths.
+
+F31E/J wide GL passed with default and forced software offscreen GL.
+The controlled source floor/ceiling comparison changed 16,418/16,482
+reflection-only pixels respectively. The old mirrored-pass exclusion
+produced zero changed pixels in the baseline probe. The filter reuses
+existing derivatives and adds no texture fetches. Planar reflections
+remain opt-in. Natural motion and physical GPU cost remain unmeasured.
+
 ## CSB Modern Red Dragon eye focus
 
 The focus pass now uses the Red Dragon's authored light_eye material

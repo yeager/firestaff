@@ -473,6 +473,56 @@ static int check_actor_wall_shadow(CSB_V22_GLRenderer *renderer,
 /* A controlled horizontal reflecting floor and vertical source-art plaque.
  * Only pixels unaffected by the direct plaque are counted, so a change
  * there requires its reflection rather than the primary decal draw. */
+static int check_reflected_ceiling_filter(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_AtlasRect *rects, const float projection[16], int w, int h)
+{
+    static CSB_V22_WideDrawPacket packet;
+    static const float pos[3][4][3]={
+        {{-2,0,0.5f},{2,0,0.5f},{2,0,-4},{-2,0,-4}},
+        {{-2,1,-4},{2,1,-4},{2,1,0.5f},{-2,1,0.5f}},
+        {{-2,0,-4},{2,0,-4},{2,1,-4},{-2,1,-4}}};
+    static const int order[6]={0,1,2,0,2,3};
+    size_t size=(size_t)w*h*4, changed=0;
+    uint8_t *direct0=malloc(size), *direct1=malloc(size);
+    uint8_t *mirror0=malloc(size), *mirror1=malloc(size);
+    int ok=0;
+    if (!direct0||!direct1||!mirror0||!mirror1 ||
+        csb_v22_gl_renderer_set_ceiling_normal_filter(NULL,1) ||
+        csb_v22_gl_renderer_set_ceiling_normal_filter(renderer,-1) ||
+        csb_v22_gl_renderer_set_ceiling_normal_filter(renderer,2)) goto done;
+    memset(&packet,0,sizeof(packet));
+    for (int face=0;face<3;++face) for (int k=0;k<6;++k) {
+        int c=order[k];
+        const CSB_V22_AtlasRect *r=&rects[face==0 ? 0 : face==1 ? 1 : 2];
+        float *p=packet.vertices+packet.vertex_count++*CSB_V22_DRAW_VERTEX_FLOATS;
+        memcpy(p,pos[face][c],3*sizeof(float));
+        p[3]=c==1||c==2 ? r->u1 : r->u0;
+        p[4]=c>=2 ? r->v0 : r->v1;
+        p[5]=0; p[6]=face==0 ? 1 : face==1 ? -1 : 0;
+        p[7]=face==2 ? 1 : 0;
+    }
+    if (!csb_v22_gl_renderer_set_planar_reflection(renderer,0,0) ||
+        !csb_v22_gl_renderer_set_ceiling_normal_filter(renderer,0) ||
+        !csb_v22_gl_renderer_draw_wide(renderer,&packet,projection,direct0,size,w*4) ||
+        !csb_v22_gl_renderer_set_ceiling_normal_filter(renderer,1) ||
+        !csb_v22_gl_renderer_draw_wide(renderer,&packet,projection,direct1,size,w*4) ||
+        !csb_v22_gl_renderer_set_planar_reflection(renderer,0,1) ||
+        !csb_v22_gl_renderer_draw_wide(renderer,&packet,projection,mirror1,size,w*4) ||
+        !csb_v22_gl_renderer_set_ceiling_normal_filter(renderer,0) ||
+        !csb_v22_gl_renderer_draw_wide(renderer,&packet,projection,mirror0,size,w*4))
+        goto done;
+    for (size_t p=0;p<size;p+=4)
+        if (!memcmp(direct0+p,direct1+p,3) && memcmp(mirror0+p,mirror1+p,3))
+            ++changed;
+    printf("F31 reflected ceiling normal filter: %zu reflection-only pixels\n",changed);
+    ok=changed>=20;
+done:
+    if (!csb_v22_gl_renderer_set_ceiling_normal_filter(renderer,1) ||
+        !csb_v22_gl_renderer_set_planar_reflection(renderer,0,0)) ok=0;
+    free(direct0); free(direct1); free(mirror0); free(mirror1);
+    return ok;
+}
+
 static int check_creature_eye_focus(CSB_V22_GLRenderer *renderer,
     const CSB_V22_WideDrawPacket *scene, const uint8_t palette[256][3],
     const float projection[16], uint8_t *a, uint8_t *b, int w, int h,
@@ -836,6 +886,7 @@ int main(int argc, char **argv)
         goto done;
     if (!check_planar_source_decal(&renderer,rects,graphics,gs,
             (const uint8_t (*)[3])palette,projection,W,H)) goto done;
+    if (!check_reflected_ceiling_filter(&renderer,rects,projection,W,H)) goto done;
     if (!check_creature_eye_focus(&renderer,&wide,(const uint8_t (*)[3])palette,
             projection,a,b,W,H,3,0) ||
         !check_creature_eye_focus(&renderer,&wide,(const uint8_t (*)[3])palette,

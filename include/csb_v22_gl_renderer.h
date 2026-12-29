@@ -270,6 +270,9 @@ int csb_v22_gl_renderer_set_contact_occlusion(
 /* Filter unresolved world-space floor normal slopes at grazing angles. */
 int csb_v22_gl_renderer_set_floor_normal_filter(
     CSB_V22_GLRenderer *renderer, int enabled);
+/* Filter unresolved ceiling slopes in direct and planar views. */
+int csb_v22_gl_renderer_set_ceiling_normal_filter(
+    CSB_V22_GLRenderer *renderer, int enabled);
 
 /* Linear HDR output for a capable compositor. Zero restores SDR; otherwise
  * headroom is 1..16 times SDR white. Draw using shared output, then read
