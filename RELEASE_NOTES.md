@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- In CSB Modern, the Ant Man now leans into its stride and attack while keeping its club rigid and its toes in place.
+
 - In CSB Modern, the Hellhound now leans into its stride and lunges as it breathes fire. Its low paws and the tip of the flame stay planted.
 
 - In CSB Modern, the Rive now pulses sideways so its attack stays above the floor and below the ceiling in every direction.

@@ -128,10 +128,16 @@ int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
      * the G599 jet reaches the floor. Anchor its tip with the low paws,
      * bending up to the jaw (lowest attack fang above 35 of 64 units).
      * The viewport has already reflected G597 at delta 1. */
-    if (type==4) {
+    /* C16: ReDMCSB DUNGEON.C G0243:710 and DUNVIEW.C G0219:1643,
+     * F0115:5321-5346,5465-5468 select G635-638 with the same side
+     * reflection. The lowest club point in ant_man.pipe is at 34.98%
+     * of G638 height. Finish the Modern bend below it so the club and
+     * grip travel together while G636 retains its lifted trailing foot. */
+    if (type==4 || type==16) {
         const float reach=state==2 ? .035f*(1+phase) :
                           phase*(state==1 ? .05f*locomotion : .01f);
-        bend_above(v,n,origin[1],height,20.f/64,14.f/64,(dir&1) ? 0 : 2,
+        bend_above(v,n,origin[1],height,type==16 ? .15f : 20.f/64,
+                   type==16 ? .19f : 14.f/64,(dir&1) ? 0 : 2,
                    dir<2 ? -reach : reach);
         return 1;
     }

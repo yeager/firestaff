@@ -4391,7 +4391,9 @@ Verify natural attack timing.
 
 ## V2.2 live Ant Man verification
 
-Compare C16 movement, the leading foot, the club swing and the active
+Check the C16 lean at the knee and the transition into the fixed toe
+region, especially as the G638 club recovers. Compare stride timing,
+the leading foot, the club swing and the active
 map's colors 9 and 10 against matched F31 emulator views. Check the
 forward antennae, trailing toes and leg shadows during a natural
 encounter. The controlled C07 substitution uses its current map palette.

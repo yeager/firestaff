@@ -1,3 +1,20 @@
+## CSB Modern C16 Ant Man motion
+
+G635–638 now lean along the facing axis. The lowest 15% stays fixed
+in each pose, preserving the raised trailing foot in G636. The bend
+ends at 34%, below the lowest club vertex (34.98% in G638). Astra
+reviewed the ReDMCSB view selection, reflection and club bounds.
+Strict Bob scene exports matched all four OBJ inputs and the rebuilt
+C mesh table matched byte for byte.
+
+The focused motion test failed on the generic gait and passed with
+the new bend across idle, weighted travel and frontal attack recovery.
+It checks planted vertices, rigid upper translation, UVs and normals.
+Offscreen GL probes passed G635–638 projections, flip checks and scene
+restoration with original F31E/J data, rebuilt motion and shared meshes
+linked against existing build libraries. The lean is a Modern estimate.
+No emulator timing comparison or live encounter was recorded.
+
 ## CSB Modern C04 Hellhound motion
 
 G596–599 now use a facing-aware upper-body lean. The lowest 20 of
