@@ -240,7 +240,8 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t *viper_front_material;
     uint64_t viper_front_id;
     uint8_t *oitu_detail;
-    uint8_t mummy_detail[CSB_V22_BOB_TEXTURE_BYTES];
+    /* Each F31 aspect and mirror owns relief derived from its albedo. */
+    uint8_t mummy_detail[8][CSB_V22_BOB_TEXTURE_BYTES];
     uint8_t lord_order_detail[CSB_V22_BOB_TEXTURE_BYTES];
     uint8_t zytaz_detail[CSB_V22_BOB_TEXTURE_BYTES];
     uint8_t armour_detail[CSB_V22_BOB_TEXTURE_BYTES];
@@ -2175,8 +2176,6 @@ int csb_v22_gl_viewport_open_scaled(
         CSB_V22_VIEWPORT_CREATURE_ASPECTS, sizeof(*state->creature_aspects));
     if (!state->d0c_pattern || !state->d0c_overlay || !state->actor_packets ||
         !state->creature_aspects ||
-        !csb_v22_bob_mummy_detail(state->mummy_detail,
-                                  sizeof(state->mummy_detail)) ||
         !csb_v22_bob_lord_order_detail(state->lord_order_detail,
                                        sizeof(state->lord_order_detail)) ||
         !csb_v22_bob_zytaz_detail(state->zytaz_detail,
@@ -4480,6 +4479,10 @@ static int prepare_scene_actors(
                             sizeof(cached->rgba), source_pixels,
                             source_width, source_height,
                             !!mirror, &cached->mesh)) return -1;
+                    if (group->creature_type == 10 &&
+                        !csb_v22_bob_mummy_surface_detail(cached->rgba,
+                            sizeof(cached->rgba), state->mummy_detail[slot],
+                            sizeof(state->mummy_detail[slot]))) return -1;
                     cached->width = CSB_V22_BOB_TEXTURE_WIDTH;
                     cached->height = CSB_V22_BOB_TEXTURE_HEIGHT;
                     cached->valid = 1;
@@ -4522,8 +4525,8 @@ static int prepare_scene_actors(
                     draws[count].detail_size = sizeof(state->zytaz_detail);
                 }
                 if (group->creature_type == 10) {
-                    draws[count].detail_rgba = state->mummy_detail;
-                    draws[count].detail_size = sizeof(state->mummy_detail);
+                    draws[count].detail_rgba = state->mummy_detail[slot];
+                    draws[count].detail_size = sizeof(state->mummy_detail[slot]);
                 }
                 draws[count].actor_key =
                     csb_v22_scene_creature_key(group->handle, member);

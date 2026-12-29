@@ -1,5 +1,6 @@
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_fmtowns_mummy_material.h"
+#include "csb_v22_bob_creature.h"
 #include "csb_v22_tripo_skeleton.h"
 #include "csb_v22_fmtowns_atlas.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
@@ -78,6 +79,61 @@ static int check_dragon_palette(const uint8_t *graphics, size_t graphics_size,
     return 1;
 }
 
+/* Exercise the exact four source aspects used by the Modern projection.
+ * The bitmap owns the wrap edges, so relief must follow those same edges. */
+static int check_mummy_surface(const uint8_t *graphics, size_t graphics_size,
+                               const uint8_t palette[256][3])
+{
+    static const int direction[4] = {2, 3, 0, 2};
+    uint8_t source[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+    uint8_t albedo[CSB_V22_BOB_TEXTURE_BYTES], detail[CSB_V22_BOB_TEXTURE_BYTES];
+    CSB_V22_MummyMesh *mesh = malloc(sizeof(*mesh));
+    int ok = mesh != NULL;
+    for (int aspect = 0; aspect < 4 && ok; ++aspect) {
+        int w = 0, h = 0, matches = 0, edges = 0, projected = 0;
+        ok = csb_v22_fmtowns_mummy_aspect_build(graphics, graphics_size,
+            palette, (CSB_V22_F31_MummyAspect)aspect, source, sizeof(source), &w, &h);
+        for (int mirror = 0; mirror < 2 && ok; ++mirror) {
+            ok = csb_v22_bob_creature_build(10, direction[aspect], aspect == 3,
+                palette, albedo, sizeof(albedo), source, w, h, mirror, mesh) &&
+                csb_v22_bob_mummy_surface_detail(albedo, sizeof(albedo),
+                                                  detail, sizeof(detail));
+            if (!ok) break;
+            for (int q = 0; q < mesh->quad_count; ++q)
+                projected += mesh->quads[q].vertices[0].u < 0.5f;
+            for (int y = 2; y < 94; ++y) for (int x = 2; x < 70; ++x) {
+                float sx = x*(w-1)/71.0f, sy = y*(h-1)/95.0f;
+                int ix = (int)sx, iy = (int)sy;
+                float fx = sx-ix, fy = sy-iy, sum = 0, expected = 0;
+                for (int j = 0; j < 2; ++j) for (int i = 0; i < 2; ++i) {
+                    int xx = ix+i, yy = iy+j;
+                    float weight = (i ? fx : 1-fx)*(j ? fy : 1-fy);
+                    if (xx >= w || yy >= h || weight <= 0) continue;
+                    const uint8_t *p = source + 4*(yy*w+xx);
+                    if (!p[3] || (yy > h/4 && p[0]+p[1]+p[2] < 90)) continue;
+                    sum += weight;
+                    expected += weight*p[0];
+                }
+                size_t at = 4u*((size_t)y*144+x);
+                if (sum > 0) {
+                    int d = (int)albedo[at] - (int)(expected/sum+0.5f);
+                    if (d < -9 || d > 1) ok = 0;
+                    ++matches;
+                }
+                int dy = (int)albedo[at+2*144*4] - albedo[at-2*144*4];
+                int ny = (int)detail[at+1] - 128;
+                if (dy > 40 || dy < -40) {
+                    if (dy*ny >= 0) ok = 0;
+                    ++edges;
+                }
+            }
+        }
+        if (matches < 1000 || edges < 100 || projected < 10) ok = 0;
+    }
+    free(mesh);
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     static const int expected_width[] = {224, 224, 160, 96, 139, 144, 32, 96, 96, 96, 96, 96, 96, 96};
@@ -154,6 +210,15 @@ int main(int argc, char **argv)
             free(graphics); free(executable); free(pixels); free(atlas); free(detail);
             return 1;
         }
+    }
+    uint8_t dim_palette[256][3];
+    if (!csb_v22_fmtowns_base_palette_rgb6(executable, executable_size, 4,
+                                          dim_palette) ||
+        !check_mummy_surface(graphics, graphics_size, palette) ||
+        !check_mummy_surface(graphics, graphics_size, dim_palette)) {
+        fputs("FAIL: original F31 Mummy surface projection\n", stderr);
+        free(graphics); free(executable); free(pixels); free(atlas); free(detail);
+        return 1;
     }
     for (surface = 0; surface < CSB_V22_F31_SURFACE_COUNT; ++surface) {
         int width = 0, height = 0;

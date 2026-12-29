@@ -188,6 +188,25 @@ int main(void)
         assert(projected == 0 && rgba[0] != 120);
     }
     {
+        uint8_t albedo[CSB_V22_BOB_TEXTURE_BYTES];
+        for (int y = 0; y < 96; ++y) for (int x = 0; x < 144; ++x) {
+            size_t i = 4u*((size_t)y*144+x);
+            int color = x < 72 ? 30+y : x < 108 ? 240 : 10;
+            albedo[i] = albedo[i+1] = albedo[i+2] = (uint8_t)color;
+            albedo[i+3] = 255;
+        }
+        assert(!csb_v22_bob_mummy_surface_detail(albedo, sizeof(albedo),
+                                                    rgba, sizeof(rgba)-1));
+        assert(!csb_v22_bob_mummy_surface_detail(albedo, sizeof(albedo),
+                                                    albedo, sizeof(albedo)));
+        assert(csb_v22_bob_mummy_surface_detail(albedo, sizeof(albedo),
+                                                  rgba, sizeof(rgba)));
+        size_t mid = 4u*(48u*144u+30u), seam = 4u*(20u*144u+107u);
+        assert(rgba[mid+1] < 128); /* Brightening downwards tilts up. */
+        assert(abs((int)rgba[seam]-128) <= 3); /* No relief across tiles. */
+        assert(rgba[mid+3] >= 220 && rgba[mid+3] <= 234);
+    }
+    {
         assert(!csb_v22_bob_mummy_detail(rgba, sizeof(rgba)-1));
         assert(csb_v22_bob_mummy_detail(rgba, sizeof(rgba)));
         int varied = 0;

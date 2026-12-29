@@ -50,6 +50,23 @@ emulator captures in the private build directory. Record the edition,
 graphic IDs, pose, palette ownership, light row and renderer when comparing
 images. See [Tsugaru capture](TSUGARU_CAPTURE.md) for controlled captures.
 
+## Mummy
+
+F31 G613–G616 supply the front, side, rear and attack images selected by
+ReDMCSB `DUNVIEW.C` G0219 and F0115. Both editions use black, dark grey,
+grey and white in the shroud. The fitted mesh projects each selected
+image onto its visible faces. Its relief now follows the same projected
+wrap edges, and the remaining box-projected cloth uses the F31 grey
+inks. The former independent band pattern could cross the source wraps.
+No source geometry changes. Black trailing ribbons remain excluded from
+the color projection so they do not appear on the limbs.
+
+The original-media material test checks all four aspects, both mirrors
+and light rows 0 and 4 for source color alignment and relief direction.
+The relief is inferred from bitmap brightness. It is not a measured
+cloth normal map, and this test does not establish visual parity at
+every angle.
+
 ## Skeleton
 
 F31 G619–G622 provide the front, side, rear and attack references. ReDMCSB

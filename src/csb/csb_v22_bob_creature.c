@@ -91,13 +91,12 @@ static float mummy_cloth_phase(float u, float v, float bands)
                             0.12f*sinf(8.0f*u + 3.0f*v));
 }
 
+/* Keep the F31 wrap boundaries. The bitmap already contains the folds;
+ * adding a second periodic set of bands creates false crossing seams. */
 static void mummy_projected_cloth(uint8_t color[3], int x, int y)
 {
-    float u = x / 71.0f, v = y / 95.0f;
-    float phase = mummy_cloth_phase(u, v, 13.0f);
-    float seam = powf(fmaxf(0, cosf(phase)), 12.0f);
-    float shade = 0.88f - 0.19f*seam +
-                  0.015f*sinf(100.0f*u + 12.0f*v);
+    float thread = sinf(0.91f*x + 0.17f*y) * sinf(0.23f*y - 0.11f*x);
+    float shade = 0.985f + 0.015f*thread;
     for (int c = 0; c < 3; ++c)
         color[c] = (uint8_t)(color[c]*shade + 0.5f);
 }
@@ -164,6 +163,43 @@ int csb_v22_bob_mummy_detail(uint8_t *rgba, size_t capacity)
             rgba[i+2] = (uint8_t)(127.5f*(1.0f + inv) + 0.5f);
             rgba[i+3] = (uint8_t)(255.0f*(0.90f - 0.035f*fabsf(fold)) + 0.5f);
         }
+    }
+    return 1;
+}
+
+/* Derive relief from the exact atlas sampled by the mesh. In the projected
+ * half this follows each F31 view's wrap boundaries. In the other half it
+ * follows the matching box-projected cloth tiles. Never differentiate across
+ * tile borders, which would introduce false ridges between materials. */
+int csb_v22_bob_mummy_surface_detail(const uint8_t *albedo, size_t albedo_size,
+                                      uint8_t *detail, size_t capacity)
+{
+    if (!albedo || !detail || albedo == detail ||
+        albedo_size < CSB_V22_BOB_TEXTURE_BYTES ||
+        capacity < CSB_V22_BOB_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < 96; ++y) for (int x = 0; x < 144; ++x) {
+        int left = x < 72 ? 0 : 72 + ((x-72)/36)*36;
+        int right = x < 72 ? 71 : left+35;
+        int top = x < 72 ? 0 : (y/48)*48;
+        int bottom = x < 72 ? 95 : top+47;
+        int xl = x-2 < left ? left : x-2, xr = x+2 > right ? right : x+2;
+        int yu = y-2 < top ? top : y-2, yd = y+2 > bottom ? bottom : y+2;
+        float dx = 0, dy = 0, center = 0;
+        for (int c = 0; c < 3; ++c) {
+            static const float weight[3] = {0.2126f, 0.7152f, 0.0722f};
+            dx += weight[c]*(albedo[(y*144+xr)*4+c]-albedo[(y*144+xl)*4+c]);
+            dy += weight[c]*(albedo[(yd*144+x)*4+c]-albedo[(yu*144+x)*4+c]);
+            center += weight[c]*albedo[(y*144+x)*4+c];
+        }
+        float thread = sinf(0.91f*x + 0.17f*y)*sinf(0.23f*y - 0.11f*x);
+        float nx = -0.65f*dx/255.0f + 0.018f*thread;
+        float ny = -1.05f*dy/255.0f + 0.012f*thread;
+        float inv = 1.0f/sqrtf(1+nx*nx+ny*ny);
+        size_t i = ((size_t)y*144+x)*4u;
+        detail[i] = (uint8_t)(127.5f*(1+nx*inv)+0.5f);
+        detail[i+1] = (uint8_t)(127.5f*(1+ny*inv)+0.5f);
+        detail[i+2] = (uint8_t)(127.5f*(1+inv)+0.5f);
+        detail[i+3] = (uint8_t)(255*(0.91f-0.035f*center/255.0f)+0.5f);
     }
     return 1;
 }
@@ -328,8 +364,13 @@ static void build_texture(int type, const int *indices, size_t count,
             }
             shade = 0.96f + pattern + grain * 0.055f;
             for (int c = 0; c < 3; ++c) {
-                float base = palette[indices[part < (int)count ? part : 0]][c]
-                             * (255.0f / 63.0f);
+                /* G613-G616 use DAC 2, 13 and 15 for the shroud and
+                 * its recesses. Keep the unprojected sides neutral too,
+                 * rather than quantizing the authored beige to one ink. */
+                static const int mummy_inks[3] = {13, 15, 2};
+                int ink = type == 10 ? mummy_inks[part < 3 ? part : 0]
+                                      : indices[part < (int)count ? part : 0];
+                float base = palette[ink][c] * (255.0f / 63.0f);
                 pixels[dst+c] = (uint8_t)fminf(255.0f, base*shade);
             }
             pixels[dst+3] = 255;
