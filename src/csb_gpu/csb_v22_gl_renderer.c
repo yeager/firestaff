@@ -146,6 +146,11 @@ typedef struct CSB_V22_GLState {
     float previous_torch_intensity[CSB_V22_GL_MAX_ACTORS];
     float previous_torch_emission[CSB_V22_GL_MAX_ACTORS];
     uint32_t previous_actor_key[CSB_V22_GL_MAX_ACTORS];
+    uint64_t previous_deformation_id[CSB_V22_GL_MAX_ACTORS];
+    int previous_deformation_count[CSB_V22_GL_MAX_ACTORS];
+    float *previous_positions[CSB_V22_GL_MAX_ACTORS];
+    size_t previous_position_capacity[CSB_V22_GL_MAX_ACTORS];
+    GLuint previous_position_vbo;
     uint64_t history_signature;
     GLuint scene_program, structure_program, no_torch_structure_program, temporal_program, bloom_program, bloom_resolve_program, contact_program, display_program, native_display_program;
     int shared_output, hdr_frame_valid;
@@ -195,6 +200,8 @@ static const char scene_vertex_source[] =
     "layout(location=0) in vec3 position;\n"
     "layout(location=1) in vec2 texture_uv;\n"
     "layout(location=2) in vec3 surface_normal;\n"
+    "layout(location=3) in vec3 previous_position;\n"
+    "uniform int deformation_motion;out vec3 previous_world_pos;\n"
     "out vec2 vertex_uv; out vec3 decal_uvq; out vec3 world_pos; out vec3 world_normal;\n"
     "uniform int decal_mode;uniform vec3 decal_normal;\n"
     "uniform mat4 view_projection; uniform vec2 jitter_ndc;\n"
@@ -202,6 +209,7 @@ static const char scene_vertex_source[] =
     "out vec3 golem_yza;"
 #include "csb_v22_golem_pose_glsl.inc"
     "void main(){vertex_uv=texture_uv;world_pos=position;"
+    "previous_world_pos=deformation_motion!=0?previous_position:position;"
     "decal_uvq=vec3(texture_uv,surface_normal.x);"
     "golem_yza=vec3(0.0);"
     "if(rock_surface==2&&rock_basis.x==1.0)golem_yza.x=texture_uv.x-0.5;"
@@ -214,6 +222,7 @@ static const char scene_vertex_source[] =
 static const char scene_fragment_source[] =
     "#version 330 core\n"
     "in vec2 vertex_uv; in vec3 decal_uvq; in vec3 world_pos; in vec3 world_normal;\n"
+    "in vec3 previous_world_pos;uniform int deformation_motion;\n"
     "#ifdef CSB_STRUCTURE\nconst int decal_mode=0;\n#else\nuniform int decal_mode;\n#endif\n"
     "layout(location=0) out vec4 result;"
     "layout(location=1) out vec4 motion;\n"
@@ -870,7 +879,8 @@ static const char scene_fragment_source[] =
      * and changing water or field coverage owns 0 (never reusable). */
     "result=vec4(radiance,ripple_pixel?0.0:previous_offset_owner.w);"
     "vec4 old=previous_view_projection*"
-    "vec4(world_pos+previous_offset_owner.xyz,1.0);"
+    "vec4(deformation_motion!=0?previous_world_pos:"
+    "world_pos+previous_offset_owner.xyz,1.0);"
     "vec3 ndc=old.xyz/max(old.w,0.00001);"
     "vec2 old_uv=(ndc.xy+previous_jitter)*0.5+0.5;"
     /* Store displacement, not absolute UVs. Half-float absolute UVs
@@ -1291,6 +1301,9 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     if (state->bloom_resolve_program) glDeleteProgram(state->bloom_resolve_program);
     if (state->contact_program) glDeleteProgram(state->contact_program);
     if (state->focus_program) glDeleteProgram(state->focus_program);
+    if (state->previous_position_vbo) glDeleteBuffers(1, &state->previous_position_vbo);
+    for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i)
+        free(state->previous_positions[i]);
     if (state->vbo) glDeleteBuffers(1, &state->vbo);
     if (state->scene_vbo) glDeleteBuffers(1, &state->scene_vbo);
     if (state->scene_vao) glDeleteVertexArrays(1, &state->scene_vao);
@@ -2675,6 +2688,55 @@ static uint64_t hash_actor_shape(uint64_t hash,
     return hash;
 }
 
+/* Keep one world-space position per expanded corner. The caller guarantees
+ * correspondence through deformation_id; UVs and normals stay in the current
+ * packet. Snapshots are written only after all passes have consumed them. */
+static int save_deformation_positions(CSB_V22_GLState *state, int slot,
+                                      const CSB_V22_GLActorDraw *actor, int keyed)
+{
+    const int count = actor->packet->vertex_count;
+    const float *source = csb_v22_actor_packet_vertices(actor->packet);
+    state->previous_deformation_id[slot] = 0;
+    state->previous_deformation_count[slot] = 0;
+    if (!keyed || !actor->deformation_id) return 1;
+    const size_t needed = (size_t)count * 3u;
+    if (needed > state->previous_position_capacity[slot]) {
+        float *positions = realloc(state->previous_positions[slot],
+                                   needed * sizeof(float));
+        if (!positions) return 0;
+        state->previous_positions[slot] = positions;
+        state->previous_position_capacity[slot] = needed;
+    }
+    for (int i = 0; i < count; ++i)
+        memcpy(state->previous_positions[slot] + (size_t)i * 3u,
+               source + (size_t)i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS,
+               3u * sizeof(float));
+    state->previous_deformation_id[slot] = actor->deformation_id;
+    state->previous_deformation_count[slot] = count;
+    return 1;
+}
+
+static int bind_deformation_positions(CSB_V22_GLState *state, int prior,
+                                      const CSB_V22_GLActorDraw *actor)
+{
+    if (!state->history_valid || prior < 0 || !actor->actor_key ||
+        !actor->deformation_id ||
+        state->previous_deformation_id[prior] != actor->deformation_id ||
+        state->previous_deformation_count[prior] != actor->packet->vertex_count ||
+        !state->previous_positions[prior]) return 0;
+    if (!state->previous_position_vbo) {
+        glGenBuffers(1, &state->previous_position_vbo);
+        if (!state->previous_position_vbo) return 0;
+    }
+    glBindBuffer(GL_ARRAY_BUFFER, state->previous_position_vbo);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)actor->packet->vertex_count *
+                 3u * sizeof(float)), state->previous_positions[prior], GL_DYNAMIC_DRAW);
+    glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), NULL);
+    glEnableVertexAttribArray(3);
+    glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
+    return 1;
+}
+
 static int previous_actor_slot(const CSB_V22_GLState *state,
                                const CSB_V22_GLActorDraw *actor,
                                int current_slot, int keyed)
@@ -3581,7 +3643,10 @@ static int draw_internal(
                                    sizeof(actor->width));
             signature = hash_bytes(signature, &actor->height,
                                    sizeof(actor->height));
-            signature = hash_actor_shape(signature, actor->packet);
+            signature = hash_bytes(signature, &actor->deformation_id,
+                                   sizeof(actor->deformation_id));
+            if (!actor->deformation_id || !keyed)
+                signature = hash_actor_shape(signature, actor->packet);
             signature = hash_bytes(signature, &actor->metallic, sizeof(actor->metallic));
             signature = hash_bytes(signature, &actor->body_shadow_subject,
                                    sizeof(actor->body_shadow_subject));
@@ -4000,6 +4065,7 @@ static int draw_internal(
     glUniform2fv(glGetUniformLocation(program,
                                       "previous_jitter"), 1,
                  state->history_valid ? state->previous_jitter : jitter);
+    glUniform1i(glGetUniformLocation(program, "deformation_motion"), 0);
     glUniform4f(glGetUniformLocation(program,
                                     "previous_offset_owner"), 0.0f, 0.0f, 0.0f, 1.0f);
     }
@@ -4175,6 +4241,10 @@ static int draw_internal(
         {
         int prior = previous_actor_slot(
             state, actor, actor_index, keyed);
+        int deformation = !planar_pass && keyed &&
+            bind_deformation_positions(state, prior, actor);
+        glUniform1i(glGetUniformLocation(state->scene_program, "deformation_motion"),
+                    deformation);
         glUniform4f(glGetUniformLocation(state->scene_program,
                                         "previous_offset_owner"),
                     state->history_valid && prior >= 0
@@ -4187,8 +4257,9 @@ static int draw_internal(
                         ? state->previous_actor_z[prior] -
                           csb_v22_actor_packet_vertices(actor->packet)[2] : 0.0f,
                     actor_owner[actor_index]);
-        }
-        if (!draw_indexed_actor(state, actor)) {
+        /* The history attribute follows expanded corners, so indexed
+         * submission is only valid for the rigid path. */
+        if (deformation || !draw_indexed_actor(state, actor)) {
             glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
             glBufferData(GL_ARRAY_BUFFER,
                          (GLsizeiptr)actor->packet->vertex_count *
@@ -4196,7 +4267,10 @@ static int draw_internal(
                          csb_v22_actor_packet_vertices(actor->packet), GL_DYNAMIC_DRAW);
             glDrawArrays(GL_TRIANGLES, 0, actor->packet->vertex_count);
         }
+        if (deformation) glDisableVertexAttribArray(3);
+        }
     }
+    glUniform1i(glGetUniformLocation(state->scene_program, "deformation_motion"), 0);
     glUniform1ui(glGetUniformLocation(state->scene_program, "receiver_shadow_bit"), 0);
     glUniform1i(glGetUniformLocation(state->scene_program, "rock_surface"), 0);
     /* The F0133 field is a transparent overlay above the scene. The
@@ -4485,7 +4559,11 @@ static int draw_internal(
                sizeof(state->previous_view_projection));
         memcpy(state->previous_jitter, jitter, sizeof(jitter));
         state->history_signature = signature;
+        int snapshots_valid = 1;
         for (actor_index = 0; actor_index < actor_count; ++actor_index) {
+            if (!save_deformation_positions(state, actor_index,
+                                            &actors[actor_index], keyed))
+                snapshots_valid = 0;
             state->previous_actor_x[actor_index] =
                 csb_v22_actor_packet_vertices(actors[actor_index].packet)[0];
             state->previous_actor_y[actor_index] =
@@ -4499,9 +4577,14 @@ static int draw_internal(
             state->previous_torch_emission[actor_index] =
                 actors[actor_index].emissive_strength;
         }
+        for (; actor_index < CSB_V22_GL_MAX_ACTORS; ++actor_index) {
+            state->previous_actor_key[actor_index] = 0;
+            state->previous_deformation_id[actor_index] = 0;
+            state->previous_deformation_count[actor_index] = 0;
+        }
         state->history_index = temporal_index;
-        state->history_valid = 1;
-        state->jitter_index = (state->jitter_index + 1u) & 7u;
+        state->history_valid = snapshots_valid;
+        state->jitter_index = snapshots_valid ? (state->jitter_index + 1u) & 7u : 0;
     }
     if (decal_failed) {
         state->history_valid = 0;

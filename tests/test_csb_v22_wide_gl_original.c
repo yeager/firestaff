@@ -660,6 +660,36 @@ static int check_actor_vertical_motion(CSB_V22_GLRenderer *renderer,
     }
     placed=packet;
     draw.packet=&packet; draw.torch_light_intensity=0; draw.actor_key=123;
+    /* The first corner stays fixed while the rest of the source packet
+     * bends. A rigid translation vector cannot describe this motion.
+     * Changing the topology identity must instead seed fresh history. */
+    for (int topology_change=0; topology_change<2; ++topology_change) {
+        for (int blur=0;blur<2;++blur) {
+            packet=placed;
+            draw.deformation_id=456;
+            if (!csb_v22_gl_renderer_set_temporal_aa(renderer,1) ||
+                !csb_v22_gl_renderer_reset_temporal_aa(renderer) ||
+                !csb_v22_gl_renderer_set_motion_blur(renderer,(float)blur) ||
+                !csb_v22_gl_renderer_draw_wide_with_actors(renderer,scene,&draw,1,
+                    projection,blur ? blurred : plain,size,w*4)) return 0;
+            for (int v=1;v<packet.vertex_count;++v) {
+                float *p=packet.vertices+v*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+                p[1]+=0.12f;
+            }
+            if (topology_change) draw.deformation_id=457;
+            if (!csb_v22_gl_renderer_draw_wide_with_actors(renderer,scene,&draw,1,
+                    projection,blur ? blurred : plain,size,w*4)) return 0;
+        }
+        size_t changed=0;
+        for (size_t p=0;p<size;p+=4)
+            changed+=abs((int)plain[p]-(int)blurred[p])>2;
+        printf("F31 deformation motion topology_change=%d changed=%zu\n",
+               topology_change,changed);
+        if ((!topology_change && changed<20) ||
+            (topology_change && memcmp(plain,blurred,size))) return 0;
+    }
+    draw.deformation_id=0;
+    packet=placed;
     for (int shape=0;shape<2;++shape) {
         placed.extended_shape_id=shape ? 123u : 0u;
         for (int blur=0;blur<2;++blur) {

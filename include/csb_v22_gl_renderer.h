@@ -78,6 +78,11 @@ typedef struct CSB_V22_GLActorDraw {
      * Invalid or nonidentical attributes fall back to the expanded draw. */
     const uint16_t *indices, *representatives;
     int indexed_vertex_count;
+    /* Optional stable expanded-corner topology identity for deforming actors.
+     * Requires a unique nonzero actor_key. Change this when corner order,
+     * UVs or topology changes, even if the vertex count stays the same.
+     * Zero retains rigid motion and existing indexed submission behavior. */
+    uint64_t deformation_id;
 } CSB_V22_GLActorDraw;
 
 /* ReDMCSB DUNVIEW.C F0115:4547-4579 traverses visible Thing chains
@@ -221,9 +226,10 @@ int csb_v22_gl_renderer_set_temporal_weight(
     CSB_V22_GLRenderer *renderer, float weight);
 int csb_v22_gl_renderer_reset_temporal_aa(CSB_V22_GLRenderer *renderer);
 
-/* Camera and source-actor translation blur of resolved HDR, with depth
- * rejection and an eight-pixel maximum radius. Requires temporal history;
- * shape changes and long jumps invalidate it. */
+/* Camera and source-actor motion blur of resolved HDR, with depth
+ * rejection and an eight-pixel maximum radius. Requires temporal history.
+ * Nonzero deformation IDs also reproject matching expanded actor corners.
+ * Unidentified shape changes and long jumps invalidate history. */
 int csb_v22_gl_renderer_set_motion_blur(
     CSB_V22_GLRenderer *renderer, float strength);
 
