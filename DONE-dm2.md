@@ -5471,3 +5471,10 @@ The player-tile DRAW_DOOR call in SKULLWIN/c_gui_vp.cpp passes frame flags
 6 before the panel. Its viewport route now includes the source jambs and
 default button in that pre-panel pass. The DOS GDAT fixture verifies their
 consumption alongside the panel, including movement selection.
+
+The source-scheduled top frame now uses table1d6efd and table1d6f0b
+from SKULLWIN/dm2data.cpp and binds the selected GRAPHICSSET image to
+its RAW4 destination. The initial top frame is painted before the panel.
+The DOS GDAT test exercises all six D1/D2 top-frame routes. Center-frame
+jambs run in the initial pass, and D3 lateral jambs follow their separate
+pre-panel and post-panel flags.

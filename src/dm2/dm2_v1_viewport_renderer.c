@@ -3842,6 +3842,25 @@ int dm2_v1_viewport_door_frame_field_for_square(int view_square)
     }
 }
 
+int dm2_v1_viewport_door_top_frame_source(int view_square, int *out_field,
+                                          int *out_rect_number)
+{
+    /* SKULLWIN/dm2data.cpp table1d6efd and table1d6f0b, indexed by
+     * table1d6ad0 cell. DRAW_DOOR_FRAMES tests the top-frame flag first. */
+    static const int fields[14] = {
+        -1, -1, -1, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, -1, -1, -1, -1, -1
+    };
+    static const int rects[14] = {
+        0, 0, 0, 0x2f2, 0x2f1, 0x2f3, 0x2ef, 0x2ee, 0x2f0, 0, 0, 0, 0, 0
+    };
+    int cell = dm2_v1_viewport_skproject_cell_for_square(view_square);
+    if (!out_field || !out_rect_number || cell < 0 || cell >= 14 ||
+        fields[cell] < 0 || !rects[cell]) return 0;
+    *out_field = fields[cell];
+    *out_rect_number = rects[cell];
+    return 1;
+}
+
 int dm2_v1_viewport_door_frame_graphic_index_for_square(int view_square)
 {
     int field = dm2_v1_viewport_door_frame_field_for_square(view_square);
@@ -4771,9 +4790,15 @@ int dm2_v1_viewport_build_door_render_plan(
             row->panel_gdat_index =
                 dm2_v1_viewport_door_panel_graphic_index_for_square(square);
         }
-        row->frame_gdat_index =
-            source_scheduler && source_pass == 20 ? 0 :
-            dm2_v1_viewport_door_frame_graphic_index_for_square(square);
+        if (source_scheduler) {
+            int field, rect_number;
+            row->frame_gdat_index =
+                dm2_v1_viewport_door_top_frame_source(square, &field, &rect_number)
+                    ? DM2_V1_VIEWPORT_GFX_DOOR_FRAME_FIELD_BASE - field : 0;
+        } else {
+            row->frame_gdat_index =
+                dm2_v1_viewport_door_frame_graphic_index_for_square(square);
+        }
         for (int side = 0; side < 2; ++side) {
             int field, rect_number, mirror_flip, offset_x, offset_y;
             if (dm2_v1_viewport_door_side_frame_source_for_movement(
@@ -4826,6 +4851,8 @@ int dm2_v1_viewport_build_door_render_plan(
             dm2_v1_viewport_door_visible_panel_rect(&panel_rect,
                                                     row->door_open_pct);
         row->frame_rect = dm2_v1_viewport_wall_frame_rect(square);
+        if (source_scheduler && row->frame_gdat_index && !row->frame_rect.w)
+            row->frame_rect = panel_rect;
         if (vs->door_button || vs->door_wall_button) {
             if (!dm2_v1_viewport_door_button_rect_for_square_from_source(
                     s, square, &row->button_rect)) {
@@ -9572,10 +9599,59 @@ static void dm2_v1_render_doors_with_stair_capture(
         int frame_drawn_asset = 0;
         int button_drawn_asset = 0;
         const int player_tile_frames_first = door->source_pass == 20;
+        const int center_frames_first = door->source_pass >= 0 &&
+            (door->view_square == DM2_SQ_D0C || door->view_square == DM2_SQ_D1C ||
+             door->view_square == DM2_SQ_D2C || door->view_square == DM2_SQ_D3C);
+        const int split_side_frames = door->source_pass >= 0 &&
+            (door->view_square == DM2_SQ_D3L || door->view_square == DM2_SQ_D3R);
+        int top_field = -1, top_rect = 0;
+        const int source_top = s->source_materials_required && door->source_pass >= 0 &&
+            dm2_v1_viewport_door_top_frame_source(door->view_square, &top_field, &top_rect) &&
+            door->frame_gdat_index == DM2_V1_VIEWPORT_GFX_DOOR_FRAME_FIELD_BASE - top_field;
 
-        /* DRAW_DOOR_TILE(0) passes flags 6 in RG4 and zero in RG2.
-         * DRAW_DOOR therefore paints its frames before the panel. */
-        for (int phase = player_tile_frames_first ? 0 : 1; phase <= 1; ++phase) {
+        /* DRAW_DOOR_TILE passes the initial frame flags in RG4.
+         * DRAW_DOOR paints the top frame before the panel. */
+        for (int phase = 0; phase <= 1; ++phase) {
+        if (phase == 0 && source_top && !custom_wall_button_only && !source_no_frames) {
+            const DM2_V1_GdatDoorOverlayM11Command *c = NULL;
+            const DM2_V1_GdatDoorOverlayM11CommandPlan *p =
+                s->gdat_door_overlay_material_plan;
+            for (int j = 0; p && j < p->command_count; ++j) {
+                if (p->commands[j].kind == DM2_V1_GDAT_DOOR_FRAME &&
+                    p->commands[j].view_square == door->view_square &&
+                    p->commands[j].gdat_index == door->frame_gdat_index) {
+                    c = &p->commands[j];
+                    break;
+                }
+            }
+            if (!c || c->rect_number != top_rect || !c->geometry_hash ||
+                !c->rect_width || !c->rect_height ||
+                c->source_width != c->rect_width || c->source_height != c->rect_height ||
+                c->source_x + c->source_width > c->width ||
+                c->source_y + c->source_height > c->height) {
+                dm2_v1_block_source_material(s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_DOOR);
+                return;
+            }
+            memcpy(s->active_asset_palette16, c->palette16, sizeof(s->active_asset_palette16));
+            s->active_asset_palette_hash = c->palette_hash;
+            s->active_asset_palette_ready = 1;
+            dm2_v1_blit_door_capture(s, vp, stride, c->rect_x, c->rect_y,
+                c->rect_width, c->rect_height, c->pixels, c->source_x, c->source_y,
+                c->source_width, c->source_height, c->width, (int)s->gdat_scene_colorkey,
+                0, &s->gdat_material_palette_door_frame_consumed_count, replay,
+                door->source_pass < 0 ? 20 : door->source_pass);
+            ++door_asset_count;
+            frame_drawn_asset = 1;
+            materials[i][DM2_DOOR_MATERIAL_FRAME].consumed = 1;
+            s->last_door_frame_asset_blit_valid = 1;
+            s->last_door_frame_asset_blit = (DM2_V1_DoorAssetBlit){
+                c->gdat_index, {c->source_x, c->source_y, c->source_width, c->source_height},
+                {c->rect_x, c->rect_y, c->rect_width, c->rect_height}, c->width,
+                (int)s->gdat_scene_colorkey};
+            s->last_door_frame_asset_src_w = c->width;
+            s->last_door_frame_asset_src_h = c->height;
+            s->last_door_frame_asset_src_stride = c->width;
+        }
         if (phase == 1) {
         if (!custom_wall_button_only && s->source_materials_required &&
             door->panel_visible_rect.w > 0 &&
@@ -9852,8 +9928,10 @@ static void dm2_v1_render_doors_with_stair_capture(
         /* SKULLWIN/c_gui_vp.cpp::DM2_DRAW_DOOR also calls
          * DM2_DRAW_DOOR_FRAMES after the panel when its rear-frame flags
          * are set. The player-tile call uses the pre-panel pass. */
-        if (!player_tile_frames_first || phase == 0) {
+        if (split_side_frames ||
+            phase == (player_tile_frames_first || center_frames_first ? 0 : 1)) {
         if (!custom_wall_button_only && !source_no_frames &&
+            !source_top &&
             door->frame_gdat_index != 0 &&
             door->frame_rect.w > 0 &&
             door->frame_rect.h > 0) {
@@ -9942,6 +10020,11 @@ static void dm2_v1_render_doors_with_stair_capture(
                 const DM2_V1_GdatDoorOverlayM11Command *command = NULL;
                 const int wanted_gdat = door->side_frame_gdat_index[side];
 
+                /* DRAW_DOOR_TILE passes flags 2/4 in opposite passes for
+                 * cells 12 and 13. DRAW_DOOR_FRAMES draws left on bit 2. */
+                if (split_side_frames &&
+                    phase != (side == (door->view_square == DM2_SQ_D3L ? 0 : 1) ? 0 : 1))
+                    continue;
                 if (wanted_gdat == 0) continue;
                 if (!s->gdat_door_overlay_material_plan ||
                     s->gdat_scene_colorkey > 0xffu) {
@@ -9997,7 +10080,7 @@ static void dm2_v1_render_doors_with_stair_capture(
                 ++door_asset_count;
             }
         }
-        if (door->button_gdat_index != 0 &&
+        if ((!split_side_frames || phase == 1) && door->button_gdat_index != 0 &&
             door->button_rect.w > 0 && door->button_rect.h > 0) {
             const uint8_t *button_pixels = NULL;
             int button_w = 0;

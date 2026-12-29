@@ -6171,5 +6171,5 @@ matched DOS emulator captures. The source-table and local GDAT binding tests
 cover panel and jamb selection and overlapping jamb pixels. Compare complete
 frame placement and same-pass occlusion with matched DOS emulator captures.
 Verify the player-tile pre-panel frame pass against matched DOS captures.
-Trace the initial frame flags of the other door passes and their static
-object occlusion separately.
+Verify initial and final frame passes against matched DOS captures, including
+static object occlusion and moving-view lighting.

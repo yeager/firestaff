@@ -544,6 +544,50 @@ static int bind_door_side_frame_geometry(
            metadata.metadata_hash != 0u && command->geometry_hash != 0u;
 }
 
+static int bind_door_top_frame_geometry(
+    const DM2_V1_AssetLoader *loader, const DM2_V1_DoorRender *door,
+    DM2_V1_GdatDoorOverlayM11Command *command)
+{
+    DM2_V1_GdatImageMetadata metadata;
+    DM2_V1_DoorRawRect rect;
+    const uint8_t *table, *row;
+    size_t size = 0u;
+    int field, number, sx = 0, sy = 0;
+    if (!dm2_v1_viewport_door_top_frame_source(door->view_square, &field, &number) ||
+        door->frame_gdat_index != DM2_V1_VIEWPORT_GFX_DOOR_FRAME_FIELD_BASE - field ||
+        !dm2_v1_asset_load_image_metadata(loader, DM2_GDAT_CATEGORY_GRAPHICSSET,
+            door->graphicsset_index, field, &metadata)) return 0;
+    table = dm2_v1_asset_load_typed_sized(loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL,
+        0, DM2_GDAT_ENTRY_TYPE_RAW4, 0, &size);
+    row = find_raw4_row(table, size, (uint16_t)number, loader->big_endian);
+    if (!table || !row || query_raw4_blit_rect(table, size, (uint16_t)number,
+            command->width, command->height, metadata.query_offset_x,
+            metadata.query_offset_y,
+            metadata.query_offset_x != 0 || metadata.query_offset_y != 0,
+            -1, loader->big_endian, &rect, &sx, &sy) != 1 ||
+        sx < 0 || sy < 0 || sx + rect.w > command->width ||
+        sy + rect.h > command->height || rect.x > INT16_MAX ||
+        rect.y > INT16_MAX || rect.w > UINT16_MAX || rect.h > UINT16_MAX) return 0;
+    command->rect_number = (uint16_t)number;
+    command->source_x = (uint16_t)sx;
+    command->source_y = (uint16_t)sy;
+    command->source_width = command->rect_width = (uint16_t)rect.w;
+    command->source_height = command->rect_height = (uint16_t)rect.h;
+    command->rect_x = (int16_t)rect.x;
+    command->rect_y = (int16_t)rect.y;
+    command->rect_table_hash = hash_bytes(2166136261u, table, size);
+    command->rect_row_hash = hash_bytes(2166136261u, row, 8u);
+    command->geometry_hash = hash_u32(2166136261u, command->rect_number);
+    command->geometry_hash = hash_u32(command->geometry_hash, (uint16_t)rect.x);
+    command->geometry_hash = hash_u32(command->geometry_hash, (uint16_t)rect.y);
+    command->geometry_hash = hash_u32(command->geometry_hash,
+        ((uint32_t)command->rect_width << 16) | command->rect_height);
+    command->geometry_hash = hash_u32(command->geometry_hash, metadata.metadata_hash);
+    command->geometry_hash = hash_u32(command->geometry_hash, command->rect_table_hash);
+    command->geometry_hash = hash_u32(command->geometry_hash, command->rect_row_hash);
+    return command->geometry_hash && command->rect_table_hash && command->rect_row_hash;
+}
+
 /* SKWINSPX v0/skglobal.cpp glbTabYAxisDistance and
  * v4/SkWinCore.cpp DRAW_DOOR: D0/D1/D2/D3 center cells are 0/3/6/11.
  * The initial 0x40 stretch is overridden for D0 by the source's mandatory
@@ -731,7 +775,13 @@ static int resolve_material_address(const DM2_V1_DoorRender *door, int kind,
          * source scene receipt. */
         *out_index = door->graphicsset_index;
         if (*out_index < 0 || *out_index > 0xff) return 0;
-        *out_field = dm2_v1_viewport_door_frame_field_for_square(door->view_square);
+        {
+            int field, rect_number;
+            *out_field = dm2_v1_viewport_door_top_frame_source(
+                door->view_square, &field, &rect_number) &&
+                gdat_index == DM2_V1_VIEWPORT_GFX_DOOR_FRAME_FIELD_BASE - field
+                ? field : dm2_v1_viewport_door_frame_field_for_square(door->view_square);
+        }
         break;
     case DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT:
     case DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT: {
@@ -941,6 +991,14 @@ static int add_material(const DM2_V1_AssetLoader *loader,
                                            command->geometry_hash);
         command->selection_hash = hash_u32(command->selection_hash,
                                            (uint32_t)(horizontal_part + 1));
+    } else if (kind == DM2_V1_GDAT_DOOR_FRAME) {
+        int field, rect_number;
+        if (dm2_v1_viewport_door_top_frame_source(
+                door->view_square, &field, &rect_number) &&
+            door->frame_gdat_index == DM2_V1_VIEWPORT_GFX_DOOR_FRAME_FIELD_BASE - field) {
+            if (!bind_door_top_frame_geometry(loader, door, command)) return 0;
+            command->selection_hash = hash_u32(command->selection_hash, command->geometry_hash);
+        }
     } else if (kind == DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT ||
                kind == DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT) {
         const int side = kind == DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT ? 0 : 1;
@@ -959,7 +1017,8 @@ static int add_material(const DM2_V1_AssetLoader *loader,
          * or the selected panel rectangle for ornate/destroyed overlays.
          * Side jambs already carry their independently queried RAW4 crop. */
         command->color_key = 10u; /* DM2_COLOR_TRANSPARENT in V1 */
-        if (kind != DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT &&
+        if ((kind != DM2_V1_GDAT_DOOR_FRAME || !command->geometry_hash) &&
+            kind != DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT &&
             kind != DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT) {
             DM2_V1_ViewportRect rect = kind == DM2_V1_GDAT_DOOR_FRAME
                 ? door->frame_rect : kind == DM2_V1_GDAT_DOOR_BUTTON

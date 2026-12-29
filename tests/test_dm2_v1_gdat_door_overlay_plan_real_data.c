@@ -423,9 +423,13 @@ int main(void)
             door_plan.doors[0].panel_gdat_index =
                 dm2_v1_viewport_door_panel_graphic_index_for_record(
                     distance_square, 0, 0);
-            door_plan.doors[0].frame_gdat_index =
-                dm2_v1_viewport_door_frame_graphic_index_for_square(
-                    distance_square);
+            {
+                int field, rect_number;
+                if (!dm2_v1_viewport_door_top_frame_source(
+                        distance_square, &field, &rect_number)) goto fail;
+                door_plan.doors[0].frame_gdat_index =
+                    DM2_V1_VIEWPORT_GFX_DOOR_FRAME_FIELD_BASE - field;
+            }
             door_plan.doors[0].graphicsset_index =
                 DM2_V1_VIEWPORT_GFX_WALL_DEFAULT_GRAPHICSSET;
             door_plan.doors[0].panel_rect =
@@ -879,6 +883,51 @@ int main(void)
     dm2_v1_render_doors(&viewport);
     if (viewport.asset_door_panel_drawn_count != 0 ||
         (viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_DOOR) == 0u) goto fail;
+    {
+        static const struct { int square, field, rect; } tops[] = {
+            {DM2_SQ_D1C, 0x12, 0x2f2}, {DM2_SQ_D1L, 0x13, 0x2f1},
+            {DM2_SQ_D1R, 0x14, 0x2f3}, {DM2_SQ_D2C, 0x15, 0x2ef},
+            {DM2_SQ_D2L, 0x16, 0x2ee}, {DM2_SQ_D2R, 0x17, 0x2f0}
+        };
+        for (size_t i = 0; i < sizeof(tops) / sizeof(tops[0]); ++i) {
+            DM2_V1_DoorRenderPlan live = {0};
+            DM2_V1_GdatDoorOverlayM11CommandPlan commands = {0};
+            const DM2_V1_GdatDoorOverlayM11Command *top = NULL;
+            memset(framebuffer, 0, sizeof(framebuffer));
+            dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
+            viewport.squares[tops[i].square].flags = DM2_SQF_HAS_DOOR;
+            viewport.squares[tops[i].square].door_gfx_admitted = 1;
+            viewport.squares[tops[i].square].door_state = 4;
+            viewport.squares[tops[i].square].door_opening_dir = 1;
+            dm2_v1_viewport_set_source_materials_required(&viewport, 1);
+            bind_scene_control(&viewport);
+            dm2_v1_viewport_set_asset_loader(&viewport, &loader);
+            if (!dm2_v1_viewport_build_door_render_plan(&viewport, &live) ||
+                live.door_count != 1 ||
+                live.doors[0].frame_gdat_index !=
+                    DM2_V1_VIEWPORT_GFX_DOOR_FRAME_FIELD_BASE - tops[i].field ||
+                !dm2_v1_gdat_door_overlay_m11_command_plan_build(
+                    &loader, &live, &commands)) goto fail;
+            for (int j = 0; j < commands.command_count; ++j)
+                if (commands.commands[j].kind == DM2_V1_GDAT_DOOR_FRAME &&
+                    commands.commands[j].view_square == tops[i].square)
+                    top = &commands.commands[j];
+            if (!top || top->field != tops[i].field || top->rect_number != tops[i].rect ||
+                !top->rect_row_hash || !top->geometry_hash ||
+                !top->rect_width || !top->rect_height) {
+                dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
+                goto fail;
+            }
+            dm2_v1_viewport_set_gdat_door_overlay_material_plan(&viewport, &commands);
+            dm2_v1_render_doors(&viewport);
+            if (viewport.asset_door_frame_drawn_count < 1 ||
+                (viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_DOOR)) {
+                dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
+                goto fail;
+            }
+            dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
+        }
+    }
     printf("PASS: canonical GDAT door plan hash=%08x commands=%u reaches M11 directly\n",
            material_plan.command_hash, (unsigned)material_plan.command_count);
     dm2_v1_gdat_door_overlay_m11_command_plan_free(&material_plan);
