@@ -39,7 +39,7 @@ static int member(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
 /* Read the ordered owners as M11 does in m11_csb_runtime_f0093_map.
  * DUNVIEW.C G0219:1651, F0093:2805-2815 and DRAWVIEW.C F0695:682-697. */
 static int creature_palette(const CSB_V1_DungeonData *d, uint8_t rgb[256][3],
-                            int slime)
+                            int slime, int light)
 {
     struct DungeonMapDesc_Compat map = {0};
     CSB_V1_F0093Graphics558ReceiptPc34 graphics;
@@ -60,7 +60,7 @@ static int creature_palette(const CSB_V1_DungeonData *d, uint8_t rgb[256][3],
         !csb_v1_f0093_build_replacement_palette_receipt_pc34(&map, &graphics, &owners) ||
         owners.palette_9.source_creature_type != (slime ? 0 : 24) ||
         owners.palette_10.source_creature_type != (slime ? 13 : 24)) return 0;
-    csb_v1_fmtowns_f0093_viewport_palette(rgb, 0,
+    csb_v1_fmtowns_f0093_viewport_palette(rgb, light,
         owners.palette_9.replacement_set_index, owners.palette_10.replacement_set_index);
     static const uint8_t reds[2][3] = {{32,0,0}, {24,0,0}};
     return slime ? owners.palette_9.replacement_set_index == 0 &&
@@ -68,7 +68,8 @@ static int creature_palette(const CSB_V1_DungeonData *d, uint8_t rgb[256][3],
                    !memcmp(rgb+9, reds, sizeof(reds));
 }
 
-static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd, int ja, int dragon)
+static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
+                int ja, int dragon, int light)
 {
     static uint8_t mini[43208], graphics[402676], exe[284416], layout[10000];
     const char *dir = ja ? "CJDATA" : "CDATA";
@@ -92,7 +93,7 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd, int ja, 
                 p->fmtowns_executable_size, ja ? 0xf937db45u : 0x3da136f6u) ||
         !csb_v1_fmtowns_graphics_copy_raw_item(graphics, p->fmtowns_graphics_size,
             696, layout, sizeof(layout), &receipt) || !receipt.valid ||
-        !csb_v22_fmtowns_base_palette_rgb6(exe, p->fmtowns_executable_size, 0, palette))
+        !csb_v22_fmtowns_base_palette_rgb6(exe, p->fmtowns_executable_size, light, palette))
         goto done;
     p->fmtowns_graphics_bytes = graphics;
     p->fmtowns_executable_bytes = exe;
@@ -112,13 +113,13 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd, int ja, 
                 589, pixels, sizeof(pixels), &attack) ||
             rest.width != 53 || rest.height != 64 ||
             attack.width != 64 || attack.height != 67 ||
-            !group || group[4] != 1 || !creature_palette(&dungeon, palette, 1) ||
+            !group || group[4] != 1 || !creature_palette(&dungeon, palette, 1, light) ||
             csb_v1_dungeon_f0162_get_square_first_object_pc34(
                 &dungeon, 5, 10, 16) != 0x1092) goto done;
     } else if (dragon) {
         const uint8_t *group = csb_v1_dungeon_get_thing_record(
             &dungeon, 0x106a, NULL, NULL, NULL);
-        if (!group || group[4] != 24 || !creature_palette(&dungeon, palette, 0) ||
+        if (!group || group[4] != 24 || !creature_palette(&dungeon, palette, 0, light) ||
             csb_v1_dungeon_f0162_get_square_first_object_pc34(
                 &dungeon, 9, ja ? 4 : 6, 18) != 0x106a) goto done;
     } else {
@@ -128,6 +129,7 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd, int ja, 
             goto done;
     }
     csb_v1_runtime_init(r, NULL);
+    if (csb_v1_runtime_set_dungeon_view_palette_index(r, light) != 0) goto done;
     r->variant_id = p->variant_id = ja ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
     r->dungeon_handle = &dungeon;
     /* Face the placed dragon from one square away without changing it. */
@@ -154,8 +156,9 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd, int ja, 
                 ++green;
             }
         }
-        printf("F31%c C01 green=%d bounds=%d,%d-%d,%d\n",
-               ja ? 'J' : 'E', green, left, top, right, bottom);
+        if (light == 0)
+            printf("F31%c C01 green=%d bounds=%d,%d-%d,%d\n",
+                   ja ? 'J' : 'E', green, left, top, right, bottom);
         /* Tsugaru at (10,15,S) shows G588 green bounds 172..273,
          * 94..221 in F31E and 174..275, 98..225 in F31J, after cropping
          * the respective 448x272 viewports. Scale by viewport height. */
@@ -171,7 +174,11 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd, int ja, 
                 wall_count += 3;
             }
         float wall_mean = (float)wall_sum / wall_count;
-        printf("F31%c C01 wall mean=%.2f\n", ja ? 'J' : 'E', wall_mean);
+        printf("F31%c C01 light=%d wall mean=%.2f\n", ja ? 'J' : 'E', light, wall_mean);
+        if (light == 5) {
+            ok = wall_mean < 40;
+            goto done;
+        }
         ok = green > 10000 &&
              wall_mean > 85 && wall_mean < 112 &&
              fabsf(left - (W*0.5f + (172+dx-224)*scale)) < 8 &&
@@ -227,10 +234,11 @@ int main(int argc, char **argv)
     if (!window || !(context = SDL_GL_CreateContext(window))) goto done;
     result = firestaff_zip_extract_range_by_name(argv[1], name, 0, prefix, &image, &size) ||
              size != prefix || csb_v1_fmtowns_cd_parse(image, size, &cd) ||
-             !draw(image, &cd, 0, 0) || !draw(image, &cd, 1, 0) ||
+             !draw(image, &cd, 0, 0, 0) || !draw(image, &cd, 1, 0, 0) ||
              memcmp(frames[0], frames[1], sizeof(frames[0])) != 0 ||
-             !draw(image, &cd, 0, 1) || !draw(image, &cd, 1, 1) ||
-             !draw(image, &cd, 0, 2) || !draw(image, &cd, 1, 2);
+             !draw(image, &cd, 0, 1, 0) || !draw(image, &cd, 1, 1, 0) ||
+             !draw(image, &cd, 0, 2, 0) || !draw(image, &cd, 1, 2, 0) ||
+             !draw(image, &cd, 0, 2, 5) || !draw(image, &cd, 1, 2, 5);
     if (result) fprintf(stderr, "F31 MINI wall, Black Flame or Dragon check failed\n");
 done:
     free(image);

@@ -22732,3 +22732,8 @@ This is a Modern lighting approximation. The original source provides
 indexed wall images and palette rows, which do not encode physical
 bounce light. The entrance side-wall discrepancy and floor and ceiling
 brightness remain open for broader comparison.
+
+The original MINI GL test also renders the darkest source palette row
+in both editions. The wall crop measures 13.21 on the AMD GPU and
+stays below the test's 40-value limit. This checks attenuation of the
+fill with the source light row.
