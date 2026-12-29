@@ -58,6 +58,14 @@ Modern fit is checked with the original MINI GL probe. The controlled
 save establishes a visual reference for this pose. It does not
 establish natural encounter timing or pixel-exact Modern parity.
 
+The optional `FIRESTAFF_CSB_V22_DRAGON_4K_CAPTURE` probe output renders
+the corresponding facing and active palette at 3840 × 2160. The probe
+substitutes the group in a controlled original dungeon scene. Its walls
+and floor therefore differ from the Tsugaru map 9 capture. Compare the
+creature's silhouette, orientation and colour separately from the scene.
+The 4K frame still shows a stylised torso and faceted claws. Organic
+head and limb transitions need further visual review.
+
 ## Matched F31 routes
 
 The tested English and Japanese routes each cover 30 poses in map 0.
