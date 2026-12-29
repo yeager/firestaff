@@ -6393,6 +6393,15 @@ int main(int argc, char **argv)
                     pose_changes[pose] += memcmp(first + i, saved + i, 3u) != 0;
             if (pose == 0 || pose == 2 || pose == 5) memcpy(saved, first, pixels);
         }
+        /* Optional native 4K inspection of the canonical G665-facing pose.
+         * Keep the same original map, palette and source mirror selection. */
+        if (getenv("FIRESTAFF_CSB_V22_DRAGON_4K_CAPTURE")) {
+            dragon->directions = (old_directions & ~3u) |
+                ((runtime->party_dir + 4 - 2) & 3);
+            dragon->aspect[0] = (old_aspect & 0x3fu) | 0x40u;
+            if (!capture_4k(getenv("FIRESTAFF_CSB_V22_DRAGON_4K_CAPTURE"),
+                            profile, runtime, dragon_palette)) goto cleanup;
+        }
         dragon->directions = old_directions;
         dragon->aspect[0] = old_aspect;
         dragon->cells = old_cells;

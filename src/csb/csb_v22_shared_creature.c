@@ -2826,6 +2826,7 @@ int csb_v22_ant_man_detail(uint8_t *detail, size_t capacity)
 }
 
 static float rockpile_field(float u, float v, int nx, int ny);
+static float rockpile_noise(int x, int y, int nx, int ny);
 static float rockpile_height(int material, float u, float v);
 
 static const uint8_t *viper_front_texel(int x, int y)
@@ -3367,11 +3368,30 @@ static float dragon_shell_field(float u, float v, float *gx, float *gy)
     return h;
 }
 
+/* Small, irregular spots in UV space. Keep the radius inside each cell
+ * so a spot cannot become a long streak across adjacent cells. */
+static float dragon_shell_fleck(float u, float v, float warp_x, float warp_y)
+{
+    const int nx = 100, ny = 267;
+    float x = u*nx + warp_x, y = v*ny + warp_y;
+    int ix = (int)floorf(x), iy = (int)floorf(y);
+    float density = 0.48f + 0.90f*(rockpile_field(u,v,7,13)-0.5f);
+    if (rockpile_noise(ix+7,iy+11,nx,ny) > density) return 0;
+    float cx = 0.29f + 0.42f*rockpile_noise(ix,iy,nx,ny);
+    float cy = 0.29f + 0.42f*rockpile_noise(iy+17,ix+31,ny,nx);
+    float radius = 0.12f + 0.115f*rockpile_noise(ix+23,iy+41,nx,ny);
+    float dx = x-ix-cx, dy = y-iy-cy;
+    float t = fminf(1, fmaxf(0, (radius-sqrtf(dx*dx+dy*dy))/0.065f));
+    return t*t*(3-2*t)*(0.65f+0.35f*rockpile_noise(ix+47,iy+19,nx,ny));
+}
+
 int csb_v22_red_dragon_material(const uint8_t palette[16][3],
                                  uint8_t *rgba, uint8_t *detail, size_t capacity)
 {
     const size_t base_size = CSB_V22_SHARED_TEXTURE_BYTES;
     uint8_t *base;
+    float fleck_x_warp[CSB_V22_DRAGON_HEIGHT];
+    float fleck_y_warp[CSB_V22_DRAGON_WIDTH/4];
     if (!palette || !rgba || !detail || rgba == detail ||
         capacity < CSB_V22_DRAGON_BYTES) return 0;
     base = malloc(2*base_size);
@@ -3380,6 +3400,16 @@ int csb_v22_red_dragon_material(const uint8_t palette[16][3],
         !csb_v22_red_dragon_detail(base+base_size, base_size)) {
         free(base);
         return 0;
+    }
+    /* Each warp depends on only one coordinate. Evaluate it once per
+     * row or column when the active palette changes. */
+    for (int y=0;y<CSB_V22_DRAGON_HEIGHT;++y) {
+        float v=fminf(383, fmaxf(0, (y+0.5f)*0.5f-0.5f))/383;
+        fleck_x_warp[y]=0.8f*sinf(106.81415f*v)+0.4f*sinf(194.77874f*v);
+    }
+    for (int x=0;x<CSB_V22_DRAGON_WIDTH/4;++x) {
+        float u=fminf(143, fmaxf(0, (x+0.5f)*0.5f-0.5f))/143;
+        fleck_y_warp[x]=0.7f*sinf(81.68141f*u)+0.3f*sinf(182.21237f*u);
     }
     for (int y = 0; y < CSB_V22_DRAGON_HEIGHT; ++y)
         for (int x = 0; x < CSB_V22_DRAGON_WIDTH; ++x) {
@@ -3416,10 +3446,7 @@ int csb_v22_red_dragon_material(const uint8_t palette[16][3],
                 /* G665..668 use ink 8 on 5.6–14.3% of the red hide
                  * samples. Keep its bright flecks distinct from the
                  * two F0093-replaced shell inks, including in dim light. */
-                float fleck = 0.65f*rockpile_field(u,v,101,211) +
-                              0.35f*rockpile_field(u,v,223,449);
-                fleck = fminf(1, fmaxf(0, (fleck-0.72f)/0.12f));
-                fleck = fleck*fleck*(3-2*fleck);
+                float fleck = dragon_shell_fleck(u,v,fleck_x_warp[y],fleck_y_warp[x]);
                 float nx = -0.10f*gx/143 + 0.045f*grain;
                 float ny = -0.10f*gy/383 + 0.035f*grain;
                 float length = sqrtf(1+nx*nx+ny*ny);

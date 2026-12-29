@@ -82,3 +82,17 @@ and motion blur at strength 0.15. Set
 by 0.0125 square per frame. The first draw still serves as warmup.
 These options can be combined to measure history processing with
 controlled camera movement. Actor animation and gameplay remain fixed.
+## Red Dragon native 4K review
+
+The original-media GL probe accepts
+`FIRESTAFF_CSB_V22_DRAGON_4K_CAPTURE` as a new output PPM path. It
+captures the controlled G665-facing C24 pose at 3840 × 2160 using the
+active map 9 palette. Supply the original F31 dungeon, graphics and
+matching executable to `test_csb_v22_modern_gl_original`.
+
+The local AMD run produced a 3840 × 2160 frame. Inspection showed broad
+shell highlights and streak-like red marks with the earlier material.
+The revised finish reduces normal amplitude, raises roughness and uses
+bounded procedural flecks. These are artistic choices informed by the
+source palette. The capture is a fixed scene and does not measure frame
+pacing or establish HDR10 output.
