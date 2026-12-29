@@ -386,8 +386,10 @@ typedef struct CSB_V22_GLViewportState {
     float *tripo_world[CSB_V22_GL_MAX_ACTORS];
     int tripo_world_pose[CSB_V22_GL_MAX_ACTORS];
     float tripo_world_x[CSB_V22_GL_MAX_ACTORS], tripo_world_z[CSB_V22_GL_MAX_ACTORS];
-    uint8_t tripo_rgba[CSB_V22_TRIPO_TEXTURE_BYTES];
+    uint8_t tripo_rgba[CSB_V22_SKELETON_SURFACE_BYTES];
+    uint8_t skeleton_detail[CSB_V22_SKELETON_SURFACE_BYTES];
     int tripo_texture_valid;
+    uint64_t skeleton_texture_id;
     uint8_t tripo_golem_rgba[CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES];
     int tripo_golem_texture_valid;
     CSB_V22_ViewportCreatureAspect **creature_aspects;
@@ -4296,8 +4298,10 @@ static int prepare_scene_actors(
                     place = csb_v22_tripo_skeleton_place;
                     texture = state->tripo_rgba;
                     if (!state->tripo_texture_valid) {
-                        if (!csb_v22_tripo_skeleton_texture(active_palette_rgb6,
-                                texture, sizeof(state->tripo_rgba))) return -1;
+                        if (!csb_v22_skeleton_surface(active_palette_rgb6, texture,
+                                state->skeleton_detail, sizeof(state->tripo_rgba)) ||
+                            ++state->next_texture_id == 0) return -1;
+                        state->skeleton_texture_id = state->next_texture_id;
                         state->tripo_texture_valid = 1;
                     }
                 }
@@ -4349,11 +4353,22 @@ static int prepare_scene_actors(
                 draws[count].packet = packet;
                 draws[count].rgba = texture;
                 draws[count].rgba_size = golem ? CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES
-                                               : CSB_V22_TRIPO_TEXTURE_BYTES;
-                draws[count].width = golem ? CSB_V22_TRIPO_GOLEM_TEXTURE_WIDTH : 144;
-                draws[count].height = golem ? CSB_V22_TRIPO_GOLEM_TEXTURE_HEIGHT : 96;
-                draws[count].detail_rgba = golem ? csb_v22_tripo_golem_pbr() : NULL;
-                draws[count].detail_size = golem ? CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES : 0;
+                                               : CSB_V22_SKELETON_SURFACE_BYTES;
+                draws[count].width = golem ? CSB_V22_TRIPO_GOLEM_TEXTURE_WIDTH
+                                           : CSB_V22_SKELETON_SURFACE_WIDTH;
+                draws[count].height = golem ? CSB_V22_TRIPO_GOLEM_TEXTURE_HEIGHT
+                                            : CSB_V22_SKELETON_SURFACE_HEIGHT;
+                draws[count].detail_rgba = golem ? csb_v22_tripo_golem_pbr()
+                                                  : state->skeleton_detail;
+                draws[count].detail_size = golem ? CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES
+                                                  : CSB_V22_SKELETON_SURFACE_BYTES;
+                /* G619-G622: pale bone, dark wood, oak shield and steel
+                 * blade. The fitted four-view UV bands keep the materials
+                 * attached when the source selects a different pose. */
+                if (!golem) {
+                    draws[count].metallic_bands = 8u;
+                    draws[count].texture_id = state->skeleton_texture_id;
+                }
                 /* ReDMCSB DUNVIEW.C G0219:1636 and F0115:5319-5334
                  * select C09 direction and attack. Match pose_vertex's
                  * rotation so the stone stays fixed to that source pose. */

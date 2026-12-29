@@ -151,3 +151,88 @@ int csb_v22_tripo_skeleton_place(const float *local, int count,
     }
     return 1;
 }
+
+/* The Skeleton study's Blender materials use 4-octave noise and a
+ * 0.0016-distance bump at strength 0.42. Its GLB retains the base PBR
+ * factors but omits those nodes. Sample a deterministic 2-D approximation
+ * in the fitted mesh's rest UVs. The four bands follow
+ * csb_v22_shared_skeleton_build, including the separately assigned hilt.
+ * The active F31 DAC supplies the hues, so lighting and map palettes remain
+ * owned by the game. G619 uses white, black and brown inks. */
+static float skeleton_noise(int x, int y)
+{
+    uint32_t h = (uint32_t)x * 374761393u + (uint32_t)y * 668265263u;
+    h = (h ^ (h >> 13)) * 1274126177u;
+    return (float)((h ^ (h >> 16)) & 65535u) / 65535.0f;
+}
+
+static float skeleton_field(float x, float y)
+{
+    float value = 0, weight = 0.5333333f;
+    for (int octave = 0; octave < 4; ++octave) {
+        int ix = (int)floorf(x), iy = (int)floorf(y);
+        float u = x-ix, v = y-iy;
+        u = u*u*(3-2*u);
+        v = v*v*(3-2*v);
+        float a = skeleton_noise(ix,iy)*(1-u) + skeleton_noise(ix+1,iy)*u;
+        float b = skeleton_noise(ix,iy+1)*(1-u) + skeleton_noise(ix+1,iy+1)*u;
+        value += weight*(a*(1-v)+b*v);
+        x = 2*x + 17.13f;
+        y = 2*y + 9.71f;
+        weight *= 0.5f;
+    }
+    return value;
+}
+
+int csb_v22_skeleton_surface(const uint8_t palette[16][3],
+                              uint8_t *albedo, uint8_t *detail, size_t capacity)
+{
+    /* Blender skeleton.blend: noise scales 80, 135 and 137; roughness
+     * from the aged ivory, chestnut hide and honed steel materials.
+     * Slot 1 is the recessed shield edge, not an emissive eye. */
+    static const float roughness[4] = {0.54f, 0.76f, 0.62f, 0.24f};
+    static const float frequency[4] = {80, 96, 135, 137};
+    if (!palette || !albedo || !detail || albedo == detail ||
+        capacity < CSB_V22_SKELETON_SURFACE_BYTES) return 0;
+    for (int i = 0; i < 16; ++i)
+        for (int c = 0; c < 3; ++c)
+            if (palette[i][c] > 63) return 0;
+    for (int y = 0; y < CSB_V22_SKELETON_SURFACE_HEIGHT; ++y)
+        for (int x = 0; x < CSB_V22_SKELETON_SURFACE_WIDTH; ++x) {
+            int band = x / (CSB_V22_SKELETON_SURFACE_WIDTH/4);
+            float u = (float)(x % (CSB_V22_SKELETON_SURFACE_WIDTH/4)) /
+                      (CSB_V22_SKELETON_SURFACE_WIDTH/4-1);
+            float v = (float)y/(CSB_V22_SKELETON_SURFACE_HEIGHT-1);
+            float f = frequency[band], px = u*f + 13*band, py = v*f;
+            float grain = skeleton_field(px,py);
+            float dx = skeleton_field(px+0.12f,py)-skeleton_field(px-0.12f,py);
+            float dy = skeleton_field(px,py+0.12f)-skeleton_field(px,py-0.12f);
+            float nx = -0.75f*dx, ny = -0.75f*dy;
+            float inv = 1/sqrtf(1+nx*nx+ny*ny);
+            float t = fminf(1, fmaxf(0, (grain-0.24f)/0.49f));
+            size_t i = 4u*((size_t)y*CSB_V22_SKELETON_SURFACE_WIDTH+x);
+            for (int c = 0; c < 3; ++c) {
+                /* White/grey bone, dark recess, brown wood and pale steel
+                 * correspond to F31 G619. Retain the current map's DAC. */
+                float dark, light;
+                if (band == 0) { dark = palette[13][c]; light = palette[15][c]; }
+                else if (band == 1) { dark = palette[0][c]; light = palette[3][c]; }
+                else if (band == 2) { dark = palette[3][c]; light = palette[10][c]; }
+                else { dark = palette[13][c]; light = palette[15][c]; }
+                /* Preserve the Tripo study's four authored color
+                 * tendencies without replacing the active F31 DAC or
+                 * lifting black at low light. */
+                const unsigned char *source = tripo_skeleton_colors[band];
+                float mean = (source[0]+source[1]+source[2])/3.0f;
+                float tint = 1.0f + 0.18f*(source[c]/mean - 1.0f);
+                float color = (dark*(1-t)+light*t)*(255.0f/63.0f)*tint;
+                albedo[i+c] = (uint8_t)(fminf(255, color)+0.5f);
+            }
+            albedo[i+3] = 255;
+            detail[i] = (uint8_t)(127.5f+127.5f*nx*inv+0.5f);
+            detail[i+1] = (uint8_t)(127.5f+127.5f*ny*inv+0.5f);
+            detail[i+2] = (uint8_t)(127.5f+127.5f*inv+0.5f);
+            detail[i+3] = (uint8_t)(255*(roughness[band]+0.08f*(0.5f-grain))+0.5f);
+        }
+    return 1;
+}

@@ -47,14 +47,29 @@ emulator captures in the private build directory. Record the edition,
 graphic IDs, pose, palette ownership, light row and renderer when comparing
 images. See [Tsugaru capture](TSUGARU_CAPTURE.md) for controlled captures.
 
+## Skeleton
+
+F31 G619–G622 provide the front, side, rear and attack references. ReDMCSB
+`DUNVIEW.C` G0219 and F0115 select the aspect and mirroring. The viewport
+retains the fitted four-view geometry from the shared Skeleton study. Its
+UV bands now receive a CSB-specific surface using the Tripo study's color
+tendencies, the active F31 DAC and the editable Skeleton study's ivory,
+hide and steel roughness and procedural noise settings. Steel is metallic.
+The noise is a two-dimensional approximation of the Blender nodes, not a
+baked texture from the Tripo export. The source graphics do not supply PBR
+maps. The original-media material test checks G619's ink distribution in
+both editions, and the wide creature GL test checks dispatch. These checks
+do not establish photographic realism or validate every angle in motion.
+
 ## Coverage
 
 The existing creature aspect selection is not evidence that every model was
 authored from four views. In particular, the Stone Golem's imported finish
 was studied from its front view, while side, rear and attack use pose
-adaptations. The Skeleton viewport currently selects Bob geometry despite
-an available Tripo import. Lord Order now uses authored materials because
-its native graphic is transparent. Grey Lord is a separate identity.
+adaptations. The Skeleton retains the fitted shared geometry and uses
+the surface adaptation described above. Lord Order uses authored
+materials because its native graphic is transparent. Grey Lord is a
+separate identity.
 Some source creatures have fewer than four distinct aspects. Review each
 identity against its available graphics and document inferred surfaces.
 Do not treat passing geometry or palette tests as visual approval.

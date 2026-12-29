@@ -1,5 +1,6 @@
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_fmtowns_mummy_material.h"
+#include "csb_v22_tripo_skeleton.h"
 #include "csb_v22_fmtowns_atlas.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 #include "csb_v1_fmtowns_f0093_viewport_palette.h"
@@ -121,6 +122,38 @@ int main(int argc, char **argv)
         fputs("FAIL: original source palette or media\n", stderr);
         free(graphics); free(executable); free(pixels); free(atlas); free(detail);
         return 1;
+    }
+    {
+        /* G619 supplies the source color evidence for the Modern Skeleton
+         * surface. Decode indices before any material conversion. */
+        uint8_t indexed[160u*112u];
+        CSB_V1_FmtownsItemDecodeReceipt receipt;
+        unsigned inks[16] = {0};
+        size_t bytes = CSB_V22_SKELETON_SURFACE_BYTES;
+        uint8_t *base = malloc(bytes), *normal = malloc(bytes);
+        int valid = base && normal &&
+            csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size, 619u,
+                indexed, sizeof(indexed), &receipt) &&
+            csb_v22_skeleton_surface(palette, base, normal, bytes);
+        if (valid) {
+            for (size_t k = 0; k < receipt.pixel_count; ++k)
+                if (indexed[k] < 16) ++inks[indexed[k]];
+            valid = inks[0] > 100 && inks[3] > 100 &&
+                    inks[13] > 0 && inks[15] > 100;
+            for (int band = 0; band < 4 && valid; ++band) {
+                size_t p = 4u*(CSB_V22_SKELETON_SURFACE_WIDTH/8u +
+                    band*(CSB_V22_SKELETON_SURFACE_WIDTH/4u));
+                valid = base[p+3] == 255 &&
+                    (band == 3 ? normal[p+3] < 80 : normal[p+3] > 110);
+            }
+        }
+        free(normal);
+        free(base);
+        if (!valid) {
+            fputs("FAIL: original F31 Skeleton surface evidence\n", stderr);
+            free(graphics); free(executable); free(pixels); free(atlas); free(detail);
+            return 1;
+        }
     }
     for (surface = 0; surface < CSB_V22_F31_SURFACE_COUNT; ++surface) {
         int width = 0, height = 0;

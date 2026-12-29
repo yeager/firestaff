@@ -19,6 +19,31 @@ int main(void)
            count <= CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES);
     for (int i = 0; i < 16; ++i)
         for (int c = 0; c < 3; ++c) palette[i][c] = (uint8_t)(i * 4);
+    {
+        size_t bytes = CSB_V22_SKELETON_SURFACE_BYTES;
+        uint8_t *base = malloc(bytes), *detail = malloc(bytes);
+        assert(base && detail);
+        assert(!csb_v22_skeleton_surface(palette, base, detail, bytes-1));
+        assert(!csb_v22_skeleton_surface(palette, base, base, bytes));
+        assert(csb_v22_skeleton_surface(palette, base, detail, bytes));
+        unsigned changes = 0, normals = 0;
+        for (size_t i = 0; i < bytes; i += 4) {
+            unsigned band = (unsigned)((i/4) % CSB_V22_SKELETON_SURFACE_WIDTH) /
+                            (CSB_V22_SKELETON_SURFACE_WIDTH/4);
+            unsigned rough = detail[i+3];
+            assert(base[i+3] == 255);
+            assert(rough >= (band == 3 ? 50 : 110) && rough <= (band == 3 ? 75 : 210));
+            assert(detail[i+2] > 245);
+            normals += detail[i] != 128 || detail[i+1] != 128;
+            if (i >= 4) changes += base[i] != base[i-4];
+        }
+        assert(changes > 100 && normals > 1000);
+        palette[0][0] = 64;
+        assert(!csb_v22_skeleton_surface(palette, base, detail, bytes));
+        palette[0][0] = 0;
+        free(detail);
+        free(base);
+    }
     assert(csb_v22_tripo_skeleton_texture(palette, texture, sizeof(texture)));
     assert(!csb_v22_tripo_skeleton_texture(palette, texture, sizeof(texture)-1));
     for (size_t i = 3; i < sizeof(texture); i += 4) assert(texture[i] == 255);
