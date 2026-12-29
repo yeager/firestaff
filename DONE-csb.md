@@ -14818,6 +14818,35 @@ exactly. Nonfinite wall bounds were rejected. In a short 640x400 test,
 hardware lit/unlit p50 was 1.869/1.326 ms and Mesa was 2.545/1.995 ms.
 The test includes readback and does not establish 4K performance.
 
+## CSB Modern Oitu frontal attack
+
+ReDMCSB DUNVIEW.C G0219:1648 and F0115:5321-5346 select G656 only
+for a frontal attack. The CSB adapter now gives G655 precedence from
+behind even when passed the attack bit directly. The shared Bob
+21-oitu.pipe attack used 1.078 squares across. Twelve CSB joint guides
+raise the knees, bow the legs and open the jaws inside a 0.98-square
+width at the original 77-row height. The UVs, shared model, DM1 and
+ordinary front, rear and side geometry are unchanged.
+
+Run `python3 tools/csb_models/export_oitu_profile.py` to rebuild both
+Bob guides. Repeat exports matched. Strict GCC and Clang produced
+identical geometry. Bob reported 51 closed parts and the fitted strike
+retained 2,710 vertices and 5,200 triangles, with no reversed faces,
+boundary or nonmanifold edges.
+
+Projected against 106 by 77 G656 in the same full square, silhouette
+intersection over union improved from 1846/4443 to 2535/3832. The
+top 26 rows cover 952/1235 source pixels, up from 597. Rows 56-76
+cover 143/374, up from 90, including the painted shadow. Original
+F31E/J default and software GL passed. The centered C07 substitution
+uses MINI map 7 LIGHT0 sets 8/9. Separately, a local check on the
+original MINI map 7 confirmed C21 owns both registers with RGB6
+(56,40,0) and (56,32,0). Looking north from (12,21) at 0x1045 in
+the cluster, controlled facing and attack changes produced matching
+English and Japanese views in each renderer. Only the attack image
+changed from the same renderer with the previous model. These fixed
+poses do not establish natural attack timing or emulator parity.
+
 ## CSB Modern Oitu side view
 
 ReDMCSB DUNVIEW.C G0219:1648, F0115:5321–5324,5529 and DEFS.H

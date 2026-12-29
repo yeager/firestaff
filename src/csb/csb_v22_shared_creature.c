@@ -7,6 +7,7 @@
 #include "csb_v22_hellhound.inc"
 #include "csb_v22_muncher.inc"
 #include "csb_v22_oitu_profile.inc"
+#include "csb_v22_oitu_strike.inc"
 #include "csb_v22_rive_idle.inc"
 #include "csb_v22_rive_burst.inc"
 #include "csb_v22_scorpion_profile.inc"
@@ -910,6 +911,37 @@ static int oitu_profile(DM1ModernCreatureMesh *mesh)
     return start == mesh->vertexCount;
 }
 
+/* G0219:1648 and F0115:5330-5346. Raise the shared attack's upper
+ * legs across G656 and draw the feet inside C21's full square.
+ * Keep the original depth and carry normals through each joint. */
+static int oitu_strike(DM1ModernCreatureMesh *mesh)
+{
+    const float rows = 77.0f/1.8f, dx = 0.98f/106, dy = 0.9f/82;
+    unsigned start = 0;
+    if (mesh->vertexCount != OITU_STRIKE_VERTICES) return 0;
+    for (size_t j = 0; j < sizeof(oitu_strike_spans)/sizeof(oitu_strike_spans[0]); ++j) {
+        const float *g = oitu_strike_guides[oitu_strike_spans[j].joint];
+        for (; start < oitu_strike_spans[j].end; ++start) {
+            DM1ModernCreatureVertex *v = &mesh->vertices[start];
+            float x = v->x*rows, y = v->y*rows;
+            float t = (y-8)/49, u = (fabsf(x)-10)/33;
+            float lean = g[1] + 4*g[5]*(1-2*t)/49;
+            float rise = 4*g[6]*(1-2*u)*copysignf(1, x)/33;
+            float det = g[0]*g[3] - lean*rise;
+            if (!(det > 0)) return 0;
+            float nx = (g[3]*v->nx - rise*v->ny)/det;
+            float ny = (g[0]*v->ny - lean*v->nx)/det;
+            v->x = (g[0]*(x+53) + g[1]*y + g[2] + 4*g[5]*t*(1-t) - 53)*dx;
+            v->y = (g[3]*y + g[4] + 4*g[6]*u*(1-u))*dy;
+            v->z *= rows*dy;
+            v->nx = nx/dx;
+            v->ny = ny/dy;
+            v->nz /= dy;
+        }
+    }
+    return start == mesh->vertexCount;
+}
+
 enum { WORM_POINTS = 2814, WORM_STEM = 32 };
 
 static int worm_stem(unsigned i)
@@ -1131,10 +1163,10 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
      * F0115:5465-5468 also allows front and attack flips. */
     /* G0243:731 (0x97BD) likewise selects G666/667 before G668. */
     if ((type == 0 || type == 23 || type == 24) && delta != 2) attack = 0;
-    /* G0243:721 (0xA3BD) selects G654 before checking attack.
+    /* G0243:721 (0xA3BD) selects G654 and G655 before checking attack.
      * Both sides use one template, mirrored by the viewport at delta 1. */
     const int oitu_side = type == 21 && (delta & 1);
-    if (oitu_side) attack = 0;
+    if (type == 21 && delta != 2) attack = 0;
     /* G0243:680 (0x6198) selects only G590, G591 and G592.
      * G590 plants the right foot. G591 and G592 plant the left.
      * Use the two Bob stride endpoints of the shared import. */
@@ -1204,8 +1236,11 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     float scale = (0.9f * shared_creatures[asset].height / 82.0f) / 1.8f;
     if (type == 24 && !dragon_pose(mesh, delta, attack)) { free(mesh); return 0; }
     if (type == 0 || type == 24) scale = 1;
-    if (oitu_side) {
-        if (!oitu_profile(mesh)) { free(mesh); return 0; }
+    if (oitu_side || (type == 21 && attack)) {
+        if (!(oitu_side ? oitu_profile(mesh) : oitu_strike(mesh))) {
+            free(mesh);
+            return 0;
+        }
         /* The guide already places the profile in scene coordinates. */
         cs = 1;
         sn = 0;

@@ -1422,21 +1422,23 @@ done:
     return ok;
 }
 
-/* G0219:1648 and F0115:5321-5324,5529. Both Oitu profiles use
+/* G0219:1648 and F0115:5321-5346,5529. Both Oitu profiles use
  * the same G654 geometry. Compare its native direction before the
- * viewport reflects it. Include the painted ground shadow. */
-static int check_oitu_profile(const uint8_t *graphics, size_t graphics_size)
+ * viewport reflects it. Test G656 in the same full square.
+ * Include the painted ground shadow. */
+static int check_oitu_pose(const uint8_t *graphics, size_t graphics_size, int strike)
 {
-    enum { width = 94, height = 81, clear = 4 };
+    const int width = strike ? 106 : 94, height = strike ? 77 : 81;
+    const int graphic = strike ? 656 : 654, clear = 4;
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
     float *vertices = malloc(capacity * sizeof(float));
-    uint8_t indexed[width*height];
+    uint8_t indexed[106*77];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
     int hits = 0, combined = 0, knees = 0, lower = 0, count, ok = 0;
     if (!vertices || !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
-            654, indexed, sizeof(indexed), &receipt) ||
+            graphic, indexed, sizeof(indexed), &receipt) ||
         receipt.width != width || receipt.height != height ||
-        !csb_v22_shared_creature_build(21, 3, 0, vertices, capacity, &count)) goto done;
+        !csb_v22_shared_creature_build(21, strike ? 2 : 3, strike, vertices, capacity, &count)) goto done;
     for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
         float sx = (x + 0.5f - width*0.5f)*(0.98f/width);
         float sy = (height-y-0.5f)*(0.9f/82);
@@ -1448,9 +1450,10 @@ static int check_oitu_profile(const uint8_t *graphics, size_t graphics_size)
         knees += y < 26;
         lower += y >= 56;
     }
-    printf("CSB Oitu G654 overlap=%d/%d knees=%d lower=%d\n",
-           hits, combined, knees, lower);
-    ok = 100*hits >= 68*combined && knees >= 420 && lower >= 225;
+    printf("CSB Oitu G%d overlap=%d/%d knees=%d lower=%d\n",
+           graphic, hits, combined, knees, lower);
+    ok = strike ? 100*hits >= 65*combined && knees >= 940 && lower >= 140
+                : 100*hits >= 68*combined && knees >= 420 && lower >= 225;
 done:
     free(vertices);
     return ok;
@@ -6730,7 +6733,13 @@ int main(int argc, char **argv)
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) oitu = &runtime->active_group_state[slot];
         if (!oitu || oitu->aspect[0] & 0xc0u ||
-            !check_oitu_profile(graphics, graphics_size)) goto cleanup;
+            !check_oitu_pose(graphics, graphics_size, 0) ||
+            !check_oitu_pose(graphics, graphics_size, 1)) goto cleanup;
+        /* MINI map 7 allows 21,17,18,7,2,6 in that order. C21 owns
+         * both F0093 replacements (G0219:1648, 0xA9). */
+        uint8_t oitu_palette[256][3] = {0};
+        memcpy(oitu_palette, initial_palette, sizeof(initial_palette));
+        csb_v1_fmtowns_f0093_viewport_palette(oitu_palette, 0, 8, 9);
         /* DUNGEON.C G0243:721, DEFS.H:1597,1614 assign one full
          * square to C21. Replace the paired Rockpiles for this probe. */
         const uint8_t old_cells = oitu->cells, old_count = record[14];
@@ -6744,7 +6753,7 @@ int main(int argc, char **argv)
                                (unsigned)((runtime->party_dir + 4 - deltas[pose]) & 3);
             oitu->aspect[0] = pose == 3 ? 0x80u : 0u;
             if (!csb_v22_gl_viewport_draw(
-                    &viewport, profile, runtime, initial_palette,
+                    &viewport, profile, runtime, oitu_palette,
                     view_projection, first, pixels, WIDTH * 4,
                     &viewport_quads)) goto cleanup;
             if (!write_capture(getenv(captures[pose]), first)) goto cleanup;

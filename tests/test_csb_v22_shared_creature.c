@@ -662,6 +662,35 @@ int main(void)
             assert(near_knee && far_knee && planted && lifted);
             assert(!csb_v22_shared_creature_build(21, 3, 0,
                 vertices, count*8u-1u, &count));
+
+            /* F0115:5330-5346. The attack bit cannot replace the
+             * rear G655. Only the open jaws in G656 face forward. */
+            assert(csb_v22_shared_creature_build(21, 0, 0,
+                reference, capacity, &reference_count));
+            assert(csb_v22_shared_creature_build(21, 0, 1,
+                vertices, capacity, &count));
+            assert(count == reference_count &&
+                !memcmp(vertices, reference, count*8u*sizeof(float)));
+            assert(csb_v22_shared_creature_build(21, 2, 1,
+                vertices, capacity, &count));
+            assert(count == 15600);
+            int high_left = 0, high_right = 0, needle = 0;
+            float left = 0, right = 0, bottom = 1, top = 0;
+            for (int i = 0; i < count; ++i) {
+                const float *v = vertices + i*8;
+                assert(fabsf(v[0]) < 0.49f && fabsf(v[2]) < 0.49f);
+                left = fminf(left, v[0]);
+                right = fmaxf(right, v[0]);
+                bottom = fminf(bottom, v[1]);
+                top = fmaxf(top, v[1]);
+                if (v[1] > 69*(0.9f/82) && fabsf(v[0]) < 0.31f) {
+                    high_left += v[0] < 0;
+                    high_right += v[0] > 0;
+                }
+                needle += fabsf(v[0]) < 0.02f && v[1] < 0.18f && v[2] > 0.30f;
+            }
+            assert(left < -0.48f && right > 0.48f && high_left && high_right && needle);
+            assert(bottom == 0 && fabsf(top - 77*(0.9f/82)) < 0.0001f);
         }
         if (type == 16) {
             /* DUNVIEW.C F0115:5321-5328,5465-5468 selects G636 before
