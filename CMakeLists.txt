@@ -71359,7 +71359,8 @@ set_tests_properties(dm2_v1_dos_m11_chest_real_media PROPERTIES
     LABELS "dm2;dos;chest;m11;real-media;skip-safe")
 
 add_executable(test_dm2_v1_dos_action_chest_real_media
-    tests/test_dm2_v1_dos_action_chest_real_media.c)
+    tests/test_dm2_v1_dos_action_chest_real_media.c
+    $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>)
 add_executable(test_dm2_v1_dos_potion_antidote_real_media
     tests/test_dm2_v1_dos_potion_antidote_real_media.c
     $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>)

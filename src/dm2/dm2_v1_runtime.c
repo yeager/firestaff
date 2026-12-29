@@ -18749,8 +18749,20 @@ static int dm2_runtime_shop_tile_has_item(
     return -1;
 }
 
+/* The source GUI sets v1d67bc to 5 for the selected hand chest.
+ * Only admit that mode while the runtime owns the matching detached slots. */
+static int dm2_runtime_party_hand_mode(DM2_V1_RuntimeState *rt)
+{
+    uint16_t owner, slots[8];
+    if (rt->source_party.curacthero == 0 && !rt->open_chest_valid) return 0;
+    if (rt->open_chest_valid &&
+        dm2_v1_runtime_get_active_hand_chest(&owner, slots) &&
+        owner == rt->open_chest_object) return 5;
+    return -1;
+}
+
 static int dm2_runtime_shop_party_has_item(
-    DM2_V1_RuntimeState *rt, uint16_t distinctive, int no_hand_containers)
+    DM2_V1_RuntimeState *rt, uint16_t distinctive, int hand_mode)
 {
     if (!rt || !rt->source_party_valid || !rt->record_pools_valid ||
         rt->source_party.heros_in_party < 0 ||
@@ -18786,10 +18798,19 @@ static int dm2_runtime_shop_party_has_item(
             if (nested != 0) return nested;
         }
     }
-    /* SKULLWIN/c_querydb.cpp:4323 checks hand containers only in mode 5.
-     * With the champion panel closed and no detached chest, that mode is
-     * inactive. Other callers must leave the unresolved mode unknown. */
-    return no_hand_containers ? 0 : -1;
+    /* SKULLWIN/c_querydb.cpp:4323 checks the eight detached slots only
+     * when v1d67bc is 5. Their contents are not linked to the open chest. */
+    if (hand_mode == 5) {
+        if (!rt->open_chest_valid) return -1;
+        for (int slot = 0; slot < 8; ++slot) {
+            uint16_t item = rt->open_chest_slots[slot], found_type;
+            if (item == (uint16_t)DM2_V1_RECORD_HANDLE_NULL) continue;
+            if (!dm2_runtime_shop_item_distinctive_type(rt, item, &found_type))
+                return -1;
+            if (found_type == distinctive) return 1;
+        }
+    }
+    return hand_mode == 0 || hand_mode == 5 ? 0 : -1;
 }
 
 static int dm2_runtime_shop_stock_is_eligible(
@@ -18826,7 +18847,8 @@ static int dm2_runtime_shop_stock_is_eligible(
         if (on_tile < 0) return -1;
     }
     if ((subtype_word & 0x1000u) != 0u && !on_tile) {
-        in_party = dm2_runtime_shop_party_has_item(context->runtime, item, 0);
+        in_party = dm2_runtime_shop_party_has_item(
+            context->runtime, item, dm2_runtime_party_hand_mode(context->runtime));
         if (in_party <= 0) return in_party;
     }
     return 1;
@@ -35636,10 +35658,8 @@ static int dm2_runtime_plan_party_floor(
         int inventory_match = -1;
         if (dm2_actu_type_for_pool(sensors[i], &rt->record_pools) == 8) {
             unsigned itemtype = dm2_actu_w2_for_pool(sensors[i], &rt->record_pools) >> 7;
-            int no_hand_containers = rt->source_party.curacthero == 0 &&
-                                     !rt->open_chest_valid;
             inventory_match = dm2_runtime_shop_party_has_item(
-                rt, (uint16_t)itemtype, no_hand_containers);
+                rt, (uint16_t)itemtype, dm2_runtime_party_hand_mode(rt));
         }
         if (!dm2_v1_plan_party_floor_sensor(sensors[i],
                 rt->record_pools.source_words_big_endian, arriving,
@@ -36168,8 +36188,49 @@ int dm2_v1_runtime_test_interface_fixture(int place)
     }
 }
 
-/* Append private DB3 records to the two interface markers created by
- * fixture(2). The retail media and original record pools remain unchanged. */
+/* Check a detached chest item through the source mode-5 query.
+ * The fixture temporarily clears other inventory and the chest tail. */
+int dm2_v1_runtime_test_floor_inventory_open_chest(void)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    int16_t items[DM2_MAX_HEROES][DM2_NUM_ITEMS];
+    uint32_t held = rt->leader_hand_object;
+    int hero = rt->source_party.curacthero - 1;
+    int hand = rt->source_party.curactmode;
+    int result = 0;
+    uint8_t *chest;
+    uint8_t chest_link[2];
+    if (dm2_runtime_party_hand_mode(rt) != 5 || hero < 0 ||
+        hero >= rt->source_party.heros_in_party || hand < 0 || hand > 1)
+        return 0;
+    chest = dm2_v1_record_pool_address_mut(&rt->record_pools, (int16_t)rt->open_chest_object);
+    if (!chest) return 0;
+    memcpy(chest_link, chest + 2, 2);
+    chest[2] = 0xfeu; chest[3] = 0xffu;
+    for (int h = 0; h < rt->source_party.heros_in_party; ++h) {
+        memcpy(items[h], rt->source_party.hero[h].item, sizeof(items[h]));
+        for (int slot = 0; slot < DM2_NUM_ITEMS; ++slot)
+            rt->source_party.hero[h].item[slot] = (int16_t)0xffffu;
+    }
+    rt->source_party.hero[hero].item[hand] = items[hero][hand];
+    rt->leader_hand_object = 0;
+    for (int slot = 0; slot < 8; ++slot) {
+        uint16_t item = rt->open_chest_slots[slot], type;
+        if (item == 0xffffu || !dm2_runtime_shop_item_distinctive_type(rt, item, &type))
+            continue;
+        if (dm2_runtime_shop_party_has_item(rt, type, -1) == -1 &&
+            dm2_runtime_shop_party_has_item(rt, type, dm2_runtime_party_hand_mode(rt)) == 1) {
+            result = 1;
+            break;
+        }
+    }
+    for (int h = 0; h < rt->source_party.heros_in_party; ++h)
+        memcpy(rt->source_party.hero[h].item, items[h], sizeof(items[h]));
+    rt->leader_hand_object = held;
+    memcpy(chest + 2, chest_link, 2);
+    return result;
+}
+
 /* Verify the closed-panel inventory predicate against the live party.
  * The test restores the selected champion before returning. */
 int dm2_v1_runtime_test_floor_inventory_absent(void)
@@ -36180,9 +36241,9 @@ int dm2_v1_runtime_test_floor_inventory_absent(void)
     if (!rt->source_party_valid || rt->open_chest_valid) return 0;
     rt->source_party.curacthero = 0;
     for (unsigned type = 0; type <= 511u; ++type) {
-        int known = rt->source_party.curacthero == 0 && !rt->open_chest_valid;
+        int known = dm2_runtime_party_hand_mode(rt);
         if (dm2_runtime_shop_party_has_item(rt, (uint16_t)type, known) == 0 &&
-            dm2_runtime_shop_party_has_item(rt, (uint16_t)type, 0) == -1) {
+            dm2_runtime_shop_party_has_item(rt, (uint16_t)type, -1) == -1) {
             result = 1;
             break;
         }
@@ -36191,6 +36252,8 @@ int dm2_v1_runtime_test_floor_inventory_absent(void)
     return result;
 }
 
+/* Append private DB3 records to the two interface markers created by
+ * fixture(2). The retail media and original record pools remain unchanged. */
 int dm2_v1_runtime_test_interface_sensors(int require_sound)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;

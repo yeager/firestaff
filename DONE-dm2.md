@@ -5403,3 +5403,13 @@ resolves an absent item after a complete bounded inventory search.
 The DOS fixture checks this negative result against the live party and
 retains the unknown-mode result for other callers. Active hand-container
 mode remains unresolved when no match is found.
+
+The floor query now also searches the eight detached slots when the active
+hand chest and its runtime owner agree. The DOS chest fixture isolates a
+detached item and verifies the mode-5 match. Other active panel modes remain
+unresolved when the search has no match.
+
+The shop stock filter now uses the same bounded hand-mode owner as floor
+queries. The detached-slot and closed-panel predicates are covered by the DOS
+fixtures. Natural shop navigation with an open chest and other panel modes
+remain unverified.
