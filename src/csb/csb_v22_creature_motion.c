@@ -9,7 +9,46 @@
  * The feet remain pinned. Other creatures retain their authored poses. */
 typedef struct MotionProfile {
     float pelvis, chest, shoulder, width, swing;
+    int anatomy;
 } MotionProfile;
+
+enum { UPRIGHT, FOUR_LEG, SERPENT, AIRBORNE, SOFT_BODY, RIGID };
+/* F31 G000..G026 silhouettes. Joint fractions are V2.2 approximations
+ * of the authored local volumes, not a reconstruction of native animation.
+ * Stationary screamers and rockpiles keep their rigid source poses. */
+static const MotionProfile profiles[27] = {
+    {.30f,.55f,.70f,.30f,.10f,FOUR_LEG}, /* scorpion */
+    {0,0,0,0,.045f,SOFT_BODY},          /* slime */
+    {.29f,.56f,.68f,.29f,.10f,UPRIGHT}, /* giggler */
+    {.30f,.56f,.70f,.28f,.07f,AIRBORNE},
+    {.30f,.55f,.70f,.30f,.12f,FOUR_LEG},
+    {.30f,.55f,.70f,.30f,.09f,FOUR_LEG},
+    {0,0,0,0,0,RIGID}, {0,0,0,0,0,RIGID},
+    {.30f,.56f,.70f,.28f,.06f,AIRBORNE},
+    {.31f,.58f,.70f,.32f,.06f,UPRIGHT},
+    {.29f,.56f,.68f,.29f,.10f,UPRIGHT},
+    {0,0,0,0,.04f,SOFT_BODY},
+    {.29f,.56f,.68f,.29f,.11f,UPRIGHT},
+    {.30f,.55f,.70f,.30f,.10f,SERPENT},
+    {.30f,.56f,.70f,.30f,.08f,UPRIGHT},
+    {.30f,.55f,.70f,.30f,.10f,SERPENT},
+    {.30f,.56f,.68f,.29f,.10f,UPRIGHT},
+    {.30f,.56f,.70f,.28f,.12f,AIRBORNE},
+    {.31f,.58f,.70f,.32f,.075f,UPRIGHT},
+    {.30f,.56f,.70f,.28f,.06f,AIRBORNE},
+    {0,0,0,0,.045f,SOFT_BODY},
+    {.30f,.55f,.70f,.30f,.10f,FOUR_LEG},
+    {.30f,.56f,.70f,.30f,.09f,UPRIGHT},
+    {.30f,.56f,.70f,.30f,.08f,UPRIGHT},
+    {0,0,0,0,0,RIGID}, /* C24 handled by separate authored rig */
+    {.30f,.56f,.70f,.30f,.08f,UPRIGHT},
+    {.30f,.56f,.70f,.30f,.06f,UPRIGHT}
+};
+
+int csb_v22_creature_motion_supported(int type)
+{
+    return type>=0 && type<27 && type!=24 && profiles[type].anatomy!=RIGID;
+}
 
 static float smooth_weight(float a, float b, float x)
 {
@@ -20,11 +59,9 @@ static float smooth_weight(float a, float b, float x)
 int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
     int type, int dir, int state, float locomotion, uint32_t tick)
 {
-    static const MotionProfile mummy={0.29f,0.56f,0.68f,0.29f,0.10f};
-    static const MotionProfile armour={0.31f,0.58f,0.70f,0.32f,0.075f};
     static const float wave[8]={0,0.70710678f,1,0.70710678f,0,-0.70710678f,-1,-0.70710678f};
     static const float cs[4]={-1,0,1,0}, sn[4]={0,1,0,-1};
-    const MotionProfile *p=type==10 ? &mummy : type==18 ? &armour : NULL;
+    const MotionProfile *p=csb_v22_creature_motion_supported(type) ? &profiles[type] : NULL;
     if (!isfinite(locomotion) || locomotion<0 || locomotion>1 ||
         !v || !origin || !n || dir<0 || dir>3 || state<0 || state>2) return -1;
     if (!p) return 0;
@@ -49,21 +86,55 @@ int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
         float chest=smooth_weight(p->chest-0.15f,p->chest+0.15f,h);
         float arm=smooth_weight(p->shoulder-0.12f,p->shoulder+0.12f,h)*
             smooth_weight(p->width*width,p->width*width+0.45f*width,fabsf(lateral));
+        if (p->anatomy==SOFT_BODY) {
+            /* Compress the amorphous body vertically around its floor
+             * contact, with reciprocal horizontal expansion. */
+            float sy=1+amplitude, sx=1/sqrtf(sy);
+            q[0]=origin[0]+x*sx; q[1]=origin[1]+y*sy;
+            q[2]=origin[2]+z*sx;
+            float nx=q[5]/sx, ny=q[6]/sy, nz=q[7]/sx;
+            float len=sqrtf(nx*nx+ny*ny+nz*nz);
+            if (len>1e-8f) { q[5]=nx/len; q[6]=ny/len; q[7]=nz/len; }
+            continue;
+        }
+        if (p->anatomy==SERPENT) {
+            /* A traveling lateral bend, strongest away from the head.
+             * The derivative supplies the corresponding normal rotation. */
+            float t=forward/width;
+            float bend=amplitude*width*sinf(3.14159265f*t);
+            float slope=amplitude*3.14159265f*cosf(3.14159265f*t);
+            q[0]+=cs[dir]*bend; q[2]-=sn[dir]*bend;
+            float nl=cs[dir]*q[5]-sn[dir]*q[7];
+            float nf=sn[dir]*q[5]+cs[dir]*q[7]-slope*nl;
+            q[5]=cs[dir]*nl+sn[dir]*nf;
+            q[7]=-sn[dir]*nl+cs[dir]*nf;
+            float len=sqrtf(q[5]*q[5]+q[6]*q[6]+q[7]*q[7]);
+            if (len>1e-8f) { q[5]/=len; q[6]/=len; q[7]/=len; }
+            continue;
+        }
         float angle=amplitude*(0.3f*hip+0.7f*chest);
         float bend=amplitude*arm*(lateral<0 ? -1 : 1);
         /* Rotate forward/height about chest, with independently weighted arms. */
+        if (p->anatomy==FOUR_LEG) {
+            float foot=1-smooth_weight(0.10f,0.40f,h);
+            bend=amplitude*foot*(lateral*forward<0 ? -1 : 1);
+            angle=amplitude*0.25f*chest;
+        } else if (p->anatomy==AIRBORNE) {
+            bend=amplitude*smooth_weight(0.25f*width,width,fabsf(lateral));
+            angle=amplitude*0.25f*chest;
+        }
         float a=angle+bend, c=cosf(a), s=sinf(a);
         float dy=y-height*p->chest;
         float ny=c*dy-s*forward, nf=s*dy+c*forward;
         q[0]=origin[0]+cs[dir]*lateral+sn[dir]*nf;
         q[1]=origin[1]+height*p->chest+ny;
         q[2]=origin[2]-sn[dir]*lateral+cs[dir]*nf;
-        float nl=cs[dir]*q[3]-sn[dir]*q[5];
-        float nz=sn[dir]*q[3]+cs[dir]*q[5];
-        float nny=c*q[4]-s*nz, nnf=s*q[4]+c*nz;
-        q[3]=cs[dir]*nl+sn[dir]*nnf;
-        q[4]=nny;
-        q[5]=-sn[dir]*nl+cs[dir]*nnf;
+        float nl=cs[dir]*q[5]-sn[dir]*q[7];
+        float nz=sn[dir]*q[5]+cs[dir]*q[7];
+        float nny=c*q[6]-s*nz, nnf=s*q[6]+c*nz;
+        q[5]=cs[dir]*nl+sn[dir]*nnf;
+        q[6]=nny;
+        q[7]=-sn[dir]*nl+cs[dir]*nnf;
     }
     return 1;
 }
