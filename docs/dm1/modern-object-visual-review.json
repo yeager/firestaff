@@ -43,16 +43,16 @@
   },
   "object-06-04-display": {
     "detail": {
-      "score": 9,
-      "evidence": "Cuff rim, layered sole and three stripes."
+      "score": 13,
+      "evidence": "The paired shafts return inside the cuffs. The CPU render resolves the turned tops, ankle creases and raised sole edges."
     },
     "reference": {
-      "score": 7,
-      "evidence": "PC34 G507, base icon 114. Brown upper is far lighter than the dark boot icon."
+      "score": 11,
+      "evidence": "PC34 G507, icon 114. Charcoal leather and outward toes match the icon. The floor pair stays upright instead of tipping one boot over."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "Cylindrical shaft lacks a hollow interior."
+      "score": 6,
+      "evidence": "Hollow shafts and curved insteps catch light. Identical smooth uppers lack scuffs and grain."
     }
   },
   "object-06-05-display": {
@@ -169,16 +169,16 @@
   },
   "object-06-18-display": {
     "detail": {
-      "score": 9,
-      "evidence": "Instep stripes, cuff and layered sole."
+      "score": 13,
+      "evidence": "Recessed cuffs, a rear seam, folded ankles and a raised welt replace the flat instep stripes."
     },
     "reference": {
-      "score": 10,
-      "evidence": "PC34 G528, base icon 113. Tan pair matches the boot colour, grey sole is subtle."
+      "score": 11,
+      "evidence": "PC34 G528, icon 113. Red-brown uppers and dark soles agree with the icon. The floor pose is more symmetrical than G528."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "Cylindrical uppers lack suede nap."
+      "score": 5,
+      "evidence": "The continuous vamp and dark lining help the form. The matte upper lacks visible suede fibres."
     }
   },
   "object-06-23-display": {

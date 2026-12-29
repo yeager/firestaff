@@ -25,11 +25,31 @@ int main(void)
         CHECK(mesh.vertices[2].nz==1 && mesh.vertices[3].ny==1);
     }
     static const unsigned types[]={4,18,15,56,3};
-    static const unsigned counts[]={2592,2592,2736,2736,1324};
+    static const unsigned counts[]={1692,1692,2736,2736,1324};
+    static const unsigned indices[]={10032,10032,2736,2736,7752};
+    /* A suede lookup first must also initialize the leather shading. */
+    const DM1ModernItemImport *suede=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,18);
+    const DM1ModernItemImport *dark=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,4);
+    CHECK(suede&&dark&&dark->rest==suede->rest&&dark->surfaces!=suede->surfaces);
+    CHECK(dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,4)==dark);
+    CHECK(dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,18)==suede);
+    unsigned lining=0,toeCaps=0;
+    for(unsigned i=0;i<dark->surfaceCount;i++){
+        const DM1ModernCreatureVertex *v=dark->rest->vertices+i;
+        const DM1ModernCreatureSurface *s=dark->surfaces+i;
+        const DM1ModernCreatureSurface *t=suede->surfaces+i;
+        unsigned shoe=v->x>0?1u:2u;
+        CHECK(s->metallic==0&&t->metallic==0&&t->roughness>s->roughness);
+        if(v->material)continue;
+        CHECK(s->baseColor[0]<0.08f&&t->baseColor[0]>s->baseColor[0]*4.0f);
+        if(v->y>0.8f&&s->baseColor[0]<0.012f)lining|=shoe;
+        if(v->y<0.45f&&fabsf(v->x)>12.5f)toeCaps|=shoe;
+    }
+    CHECK(lining==3&&toeCaps==3);
     for(unsigned k=0;k<sizeof(types)/sizeof(types[0]);k++){
         const DM1ModernItemImport *a=dm1_modern_item_import(THING_TYPE_ARMOUR,types[k]);
         CHECK(a && dm1_modern_item_import_valid(a));
-        CHECK(a->rest->vertexCount==counts[k] && a->rest->indexCount==(types[k]==3?7752:counts[k]));
+        CHECK(a->rest->vertexCount==counts[k] && a->rest->indexCount==indices[k]);
         unsigned materials=0;
         for(unsigned i=0;i<a->rest->vertexCount;i++){
             const DM1ModernCreatureVertex *v=&a->rest->vertices[i];

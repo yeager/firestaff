@@ -175,6 +175,27 @@ All four pieces meet the steel and stay above its support plane. If
 either steel matrix changes, check the attachments and both centroids
 again. Only the DM1 floor import adds this leather to the shared plate.
 
+## PC34 leather and suede boots
+
+ReDMCSB `DUNGEON.C` G0237 lines 154 and 168 select icons 114 and
+113 respectively. [The tall boot profile](dm1_tall_boots.pipe) follows
+the turned cuffs, narrow ankles and outward toes. The linings, back
+seams and welt thickness are inferred. Both finishes share a mesh,
+with darker leather and rougher brown suede. The other footwear
+families retain their geometry.
+
+The CPU and OpenGL leather tests cover the inventory proportions
+and the 74 × 24 G507 and G528 floor proportions, including the
+mirrored floor view. The runtime keeps the same model for both
+views. It captures the spread of the toes but leaves both boots
+upright in the floor view where the source shows a tipped pair.
+
+```sh
+python3 -B tools/bob/export_dm1_tall_boots.py \
+    --work-dir .codex-scratch/tall-boots \
+    --output src/engine/dm1_modern_tall_boots_mesh.inc
+```
+
 ## PC34 G554 and icon 112 sandals
 
 DUNGEON.C G0237 line 153 assigns armour subtype 3 and icon 112 to

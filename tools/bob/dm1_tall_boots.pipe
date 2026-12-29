@@ -1,0 +1,37 @@
+# DUNGEON.C G0237:154,168. Icons 114 and 113 have tall turned tops,
+# narrow ankles and outward-pointing toes. G507 and G528 share the
+# pose with separate finishes. Heights and heel construction inferred.
+def pair(m) = join([m | rotate(0,0,-42) | move(4.95,2.1,0) | scale(s,1,1) for s in (-1,1)])
+# Each row gives the vertical level, heel, forefoot, side radius and
+# toe lift. A slanted series of rows carries the vamp into the shin.
+def point(z,h,f,r,l,t) = ((h+f)/2+(f-h)*cos(t)/2,
+    r*sin(t)*(1-0.085*cos(2*t)+0.048*cos(t)),z+l*cos(t))
+def ring(z,h,f,r,l) = [point(z,h,f,r,l,i*pi/8) for i in range(16)]
+_bottom = loft([ring(z,h,f,r,l) for (z,h,f,r,l) in [
+    (0,-3.1,10.6,2.96,0),(0.14,-3.42,11.02,3.11,0),
+    (0.63,-3.57,11.52,3.23,0.44),(0.84,-3.52,11.49,3.24,0.41),
+    (0.98,-3.36,11.25,3.1,0.42)]])
+# The collar returns inside the shaft, leaving a recessed opening.
+_profile = [(0.8,-3.4,11.1,3.08,0.39),(1.41,-3.43,11.19,3.11,0.29),
+    (2.12,-3.52,10.84,3.07,0.21),(2.65,-3.55,9.85,3.01,0.02),
+    (3.17,-3.42,7.92,2.88,-0.23),(3.81,-3.14,5.83,2.75,-0.46),
+    (4.39,-3.07,4.23,2.63,-0.41),(4.79,-3.27,3.54,2.84,-0.39),
+    (5.18,-3.06,3.09,2.57,-0.21),(5.5,-3.14,3.43,2.74,0.03),
+    (5.95,-3.28,3.12,2.75,0.05),(6.37,-3.01,2.89,2.53,-0.05),
+    (7.5,-3.05,2.94,2.61,0),(9.05,-3.39,3.08,2.78,0),
+    (11.52,-3.67,3.13,3.06,-0.06),(12.48,-3.61,3.17,3.02,0.04),
+    (12.52,-4.09,3.71,3.51,0.04),(12.82,-4.23,3.85,3.65,0.02),
+    (14.2,-4.31,3.96,3.75,0.05),(15.28,-4.39,4.06,3.76,0.13),
+    (15.52,-4.31,3.97,3.69,0.13),(15.59,-4.08,3.74,3.49,0.13),
+    (15.47,-3.86,3.52,3.24,0.13),(14.64,-3.73,3.39,3.11,0.06),
+    (13.35,-3.54,3.22,2.97,0.07),(12.26,-3.21,2.84,2.65,0),
+    (10.53,-3.15,2.77,2.52,0),(7.22,-2.62,2.44,2.21,0)]
+_upper = loft([ring(z,h,f,r,l) for (z,h,f,r,l) in _profile])
+# Raised welt and a narrow line of piping along the folded cuff.
+def welt(z,h,f,r,l,thick) = tube([point(z,h,f,r,l,i*pi/9) for i in range(19)],thick,segs=5)
+_edge = welt(0.94,-3.45,11.37,3.21,0.41,0.13)
+_cuff = welt(12.88,-4.22,3.87,3.66,0.02,0.115)
+_seam = tube([(h,0,z-l) for (z,h,f,r,l) in _profile[1:16]],0.09,segs=5)
+upper = pair(_upper) | mat("upper",color="#2f2c2a",roughness=0.56)
+outsole = pair(_bottom) | mat("outsole",color="#191714",roughness=0.84)
+trim = pair(join(_edge,_cuff,_seam)) | mat("trim",color="#595653",roughness=0.48)

@@ -25,7 +25,7 @@ static float mailSaved[N*3];
 static unsigned greavesSubtype=46,greavesFloor;
 #endif
 #ifdef DM1_ITEM_JERKIN_TEST
-static unsigned leatherSubtype=16;
+static unsigned leatherSubtype=16,bootFloor,bootMirror;
 #endif
 #ifdef DM1_ITEM_CUIRASS_TEST
 static unsigned cuirassSubtype=39;
@@ -347,6 +347,9 @@ static int render(int clipped,unsigned *coverage)
  if(leatherSubtype==3){
   p.height=p.width*(3.6f/44.0f);
   p.sourceItemDisplayTilt=1;
+ }else if(leatherSubtype==4||leatherSubtype==18){
+  p.height=bootFloor?p.width*(24.0f/74.0f):0.75f;
+  p.sourceItemMirror=bootMirror;
  }else p.height=p.width*(leatherSubtype==16?16.0f:10.0f)/64.0f;
 #endif
 #ifdef DM1_ITEM_CUIRASS_TEST
@@ -970,6 +973,14 @@ int main(void)
   leatherSubtype=3;
   if(!render(0,&full)||full<100||!render(1,&clipped)||clipped>=full||
      !render(2,&wall)||wall||!render(4,&smooth)||smooth!=full)return 1;
+  /* Icons 114/113 share the pose, including G507/G528 side-cell flips. */
+  for(bootFloor=0;bootFloor<=1;bootFloor++)for(bootMirror=0;bootMirror<=bootFloor;bootMirror++){
+   leatherSubtype=4;
+   if(!render(0,&full)||full<100||!render(1,&clipped)||clipped>=full||
+      !render(2,&wall)||wall)return 1;
+   leatherSubtype=18;
+   if(!render(0,&smooth)||smooth!=full)return 1;
+  }
   leatherSubtype=16;
  }
 #endif
