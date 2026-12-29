@@ -5684,3 +5684,8 @@ D0L/R views do not prove transition timing or occlusion.
 
 Other C07 layouts, carried possessions, natural excluded-map timing and
 exhausted-pool reclamation remain outside the bounded path.
+
+## CSB F0267 worm follow-up
+
+Other C15 layouts, carried possessions, natural excluded-map timing and
+exhausted-pool reclamation remain outside the bounded path.

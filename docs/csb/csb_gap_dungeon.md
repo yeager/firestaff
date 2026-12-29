@@ -134,3 +134,11 @@ map 6. Eight seeds cover all optional-drop combinations and verify item,
 cell and RNG order. Exhausted pools, invalid cells and failed destination
 insertion preserve the group and RNG. Other layouts and carried
 possessions remain open.
+
+F0186/G0252 specifies one mandatory and two optional worm rounds.
+F0267 now accepts one noncentered C15 with an empty Slot and three free
+C10 records. The original F31E/J MINI test moves the map-4 worm at
+(21,18) to the map-7 C01 leading to map 6. It verifies the rotated cell,
+conditional random cell selection, item order, RNG and event retirement.
+Exhausted junk, a centered encoding and late insertion failure preserve
+the group and RNG. Other layouts and natural timing remain open.

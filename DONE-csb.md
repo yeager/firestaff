@@ -23517,3 +23517,12 @@ Original F31E/J MINI tests cover all eight optional combinations, item
 and RNG order, event retirement and guarded failures. The previous
 runtime fails both focused checks. The full local accumulator passes.
 Other layouts and natural timing remain open.
+
+## CSB F0267 noncentered worm
+
+A single noncentered C15 with an empty Slot now drops F0186/G0252's
+mandatory and optional worm rounds on an excluded-map hop. The runtime
+preflights three C10 records. Original F31E/J MINI tests pass for
+rotated cells, conditional RNG, event retirement and guarded failures.
+The previous runtime fails both focused checks. The full local
+accumulator passes. Other layouts and natural timing remain open.

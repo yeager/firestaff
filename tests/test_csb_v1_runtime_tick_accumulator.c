@@ -32677,8 +32677,157 @@ cleanup:
     return failed;
 }
 
+/* F0267 reaches a map excluding C15. F0188/F0186 must drop the
+ * noncentered worm's a mandatory worm round and two optional rounds on the destination map. */
+static int test_original_f0267_worm(const char *path)
+{
+    FILE *file = fopen(path, "rb");
+    uint8_t *bytes;
+    uint32_t hash = UINT32_C(2166136261);
+    long size;
+    int failed = 0;
+    if (!file) return 77;
+    if (fseek(file, 0, SEEK_END) ||
+        ((size = ftell(file)) != 42776 && size != 43208) ||
+        fseek(file, 0, SEEK_SET)) { fclose(file); return 1; }
+    bytes = malloc((size_t)size);
+    if (!bytes || fread(bytes, 1, (size_t)size, file) != (size_t)size) {
+        free(bytes); fclose(file); return 1;
+    }
+    fclose(file);
+    for (long i = 0; i < size; ++i) hash = (hash ^ bytes[i]) * UINT32_C(16777619);
+    if (hash != (size == 42776 ? UINT32_C(0x494999c9) : UINT32_C(0x284799d1))) {
+        free(bytes); return 1;
+    }
+    for (int scenario = 0; scenario < 11; ++scenario) {
+        CSB_V1_DungeonData d = {0};
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_F0175GroupThingReceiptPc34 group;
+        CSB_V1_F0252F0266GroupMoveTransactionReceiptPc34 receipt;
+        struct DM1_DispatchRecord_V1 move = {0};
+        struct DM1_Event_V1 event = {0};
+        static const uint32_t seeds[11] = {0, 1, 11, 12, 24, 34, 36, 45, 6, 6, 6};
+        uint32_t seed = seeds[scenario], expected = seed;
+        int initialized = 0, ok = 0, before = 0, after = 0;
+        unsigned expected_source_cell;
+        if (csb_v1_dungeon_load_source_bytes(&d, bytes + 10092, (int)size - 10092) ||
+            csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+            csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto cleanup;
+        csb_v1_dungeon_set_current(&d);
+        csb_v1_dungeon_set_current_level(0);
+        if (!csb_v1_runtime_f0175_group_thing_receipt_pc34(&d, 4, 21, 18, &group) ||
+            d.raw_data[group.group_record_offset + 4] != 15 ||
+            d.raw_data[group.group_record_offset + 5] != 0x06 ||
+            (test_get_le16(d.raw_data, group.group_record_offset + 14) & 0x60u) ||
+            test_get_le16(d.raw_data, group.group_record_offset + 2) != THING_ENDOFLIST ||
+            csb_dungeon_move_thing_between_levels_default(
+                group.group_thing, 4, 21, 18, 7, 2, 6)) goto cleanup;
+        {
+            int tele = csb_v1_dungeon_get_first_thing(&d, 7, 2, 7), type = -1;
+            const uint8_t *record = tele < 0 ? NULL :
+                csb_v1_dungeon_get_thing_record(&d, (uint16_t)tele, &type, NULL, NULL);
+            unsigned rotation;
+            if (!record || type != 1) goto cleanup;
+            rotation = (test_get_le16(record, 2) >> 10) & 3u;
+            if (test_get_le16(record, 2) & 0x1000u) rotation = 0;
+            expected_source_cell = (2u + rotation) & 3u;
+        }
+        if (scenario == 8) {
+            /* Exhaust either pool without reclaiming live records. */
+            for (unsigned index = 0; index < 1024; ++index) {
+                const uint8_t *r = csb_v1_dungeon_get_thing_record(
+                    &d, (uint16_t)((10u << 10) | index), NULL, NULL, NULL);
+                if (!r) break;
+                if (test_get_le16(r, 0) == THING_NONE)
+                    test_put_le16((uint8_t *)r, 0, THING_ENDOFLIST);
+            }
+        } else if (scenario == 9) {
+            d.raw_data[group.group_record_offset + 5] = 0xff;
+        } else if (scenario == 10) {
+            int column = 25;
+            for (int level = 0; level < 6; ++level) column += d.level_widths[level];
+            test_put_le16(d.raw_data, 44 + d.level_count * 16 + column * 2,
+                          (uint16_t)d.square_first_thing_count);
+        }
+        csb_v1_runtime_init(&p, NULL); initialized = 1;
+        p.dungeon_handle = &d; p.current_level = 1;
+        p.variant_id = size == 42776 ? CSB_V1_VARIANT_FMTOWNS_EN : CSB_V1_VARIANT_FMTOWNS_JA;
+        p.party_x = 2; p.party_y = 2; p.game_time = 100;
+        p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = seed;
+        event.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+        event.map_time = DM1_MAP_TIME_MAKE(7, 110);
+        event.b_mapX = 2; event.b_mapY = 6;
+        move.eventType = DM1_EVENT_MOVE_GROUP_SILENT;
+        move.mapIndex = 7; move.mapX = 2; move.mapY = 7;
+        move.cell = group.group_thing & 255; move.effect = group.group_thing >> 8;
+        for (unsigned index = 0; index < 1024; ++index) {
+            const uint8_t *r = csb_v1_dungeon_get_thing_record(
+                &d, (uint16_t)((10u << 10) | index), NULL, NULL, NULL);
+            if (!r) break;
+            if (test_get_le16(r, 0) == THING_NONE) ++before;
+        }
+        if (csb_v1_runtime_add_timeline_event(&p, &event) < 0 ||
+            !csb_v1_runtime_f0252_f0266_group_move_transaction_pc34(&p, &move, &receipt) ||
+            !receipt.committed) goto cleanup;
+        for (unsigned index = 0; index < 1024; ++index) {
+            const uint8_t *r = csb_v1_dungeon_get_thing_record(
+                &d, (uint16_t)((10u << 10) | index), NULL, NULL, NULL);
+            if (!r) break;
+            if (test_get_le16(r, 0) == THING_NONE) ++after;
+        }
+        if (scenario < 8) {
+            int next = csb_v1_dungeon_get_first_thing(&d, 6, 25, 16);
+            int junk_dropped = 0;
+            unsigned source_cell = d.raw_data[group.group_record_offset + 5] & 3u;
+            ok = source_cell == expected_source_cell &&
+                receipt.group_destroyed_by_consequence &&
+                test_get_le16(d.raw_data, group.group_record_offset) == THING_NONE &&
+                p.timeline_queue.eventCount == 0;
+            for (int item = 0; item < 3; ++item) {
+                int kind = -1;
+                unsigned cell;
+                const uint8_t *r;
+                if (item && test_source_random(&expected, 2) != 0) continue;
+                cell = source_cell;
+                if (test_source_random(&expected, 4) == 0)
+                    cell = (unsigned)test_source_random(&expected, 4);
+                r = next < 0 || next == THING_ENDOFLIST ? NULL :
+                    csb_v1_dungeon_get_thing_record(&d, (uint16_t)next, &kind, NULL, NULL);
+                if (!r || kind != 10 || ((unsigned)next >> 14) != cell ||
+                    (test_get_le16(r, 2) & 127u) != 34u) {
+                    ok = 0;
+                    break;
+                }
+                next = test_get_le16(r, 0);
+                if (kind == 10) ++junk_dropped;
+            }
+            ok = ok && next == THING_ENDOFLIST && before - after == junk_dropped &&
+                p.csbwin_random_seed == expected;
+        } else {
+            int tele = csb_v1_dungeon_get_first_thing(&d, 7, 2, 7);
+            ok = before == after && !receipt.group_destroyed_by_consequence && tele >= 0 &&
+                csb_v1_dungeon_f0159_get_next_thing_pc34(&d, (uint16_t)tele) == group.group_thing &&
+                test_get_le16(d.raw_data, group.group_record_offset) != THING_NONE &&
+                p.csbwin_random_seed == seed && p.timeline_queue.eventCount == 1;
+        }
+cleanup:
+        if (initialized) { p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); }
+        csb_v1_dungeon_set_current(NULL);
+        csb_v1_dungeon_free(&d);
+        if (!ok) {
+            fprintf(stderr, "F0267 noncentered worm case %d failed (%ld bytes)\n", scenario, size);
+            failed = 1;
+        }
+    }
+    free(bytes);
+    if (!failed) puts("F0267 original noncentered worm drops and guarded rollback passed.");
+    return failed;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 3 && strcmp(argv[1], "--original-f0267-worm") == 0)
+        return test_original_f0267_worm(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0267-rockpile") == 0)
         return test_original_f0267_rockpile(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0267-dragon") == 0)
